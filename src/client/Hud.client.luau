@@ -166,13 +166,13 @@ end
 local levelText =
 	label(badge, { Position = UDim2.fromOffset(0, 43), Size = UDim2.new(1, 0, 0, 20), Text = "LV: 1", TextSize = 15 })
 
-local body = make("CanvasGroup", {
+local backing = make("CanvasGroup", {
 	Position = UDim2.fromOffset(LEFT + 58, TOP),
 	Size = UDim2.fromOffset(434, 78),
 	BackgroundTransparency = 1,
 	GroupTransparency = 0.28,
 }, gui)
-rows(body, 0, 0, slant(434, 72), DARK, 1)
+rows(backing, 0, 0, slant(434, 72), DARK, 1)
 for _, line in { { 0, 0, 434 }, { 0, 72, 362 } } do
 	make("Frame", {
 		Position = UDim2.fromOffset(line[1], line[2]),
@@ -180,9 +180,9 @@ for _, line in { { 0, 0, 434 }, { 0, 72, 362 } } do
 		BackgroundColor3 = EDGE,
 		BorderSizePixel = 0,
 		ZIndex = 2,
-	}, body)
+	}, backing)
 end
-local panel = make("Frame", { Position = body.Position, Size = body.Size, BackgroundTransparency = 1 }, gui)
+local panel = make("Frame", { Position = backing.Position, Size = backing.Size, BackgroundTransparency = 1 }, gui)
 label(panel, {
 	Position = UDim2.fromOffset(10, 4),
 	Size = UDim2.fromOffset(96, 46),
@@ -194,13 +194,13 @@ label(panel, {
 local BAR_X = 112
 local function bar(widths: { number }, y: number, colour: Color3, tag: string, numbersY: number, numbersRight: number)
 	local height, full = #widths, widths[1]
-	local rim = {}
+	local outline = {}
 	for i, width in widths do
-		rim[i] = width + 3
+		outline[i] = width + 3
 	end
-	table.insert(rim, 1, full + 3)
-	table.insert(rim, widths[height] + 3)
-	rows(panel, BAR_X - 2, y - 2, rim, colour, 2)
+	table.insert(outline, 1, full + 3)
+	table.insert(outline, widths[height] + 3)
+	rows(panel, BAR_X - 2, y - 2, outline, colour, 2)
 	rows(panel, BAR_X, y, widths, Color3.fromRGB(16, 22, 26), 3)
 	-- the pale trail shows what was just lost
 	local lag = rows(panel, BAR_X, y, widths, Color3.fromRGB(235, 240, 245), 3)
