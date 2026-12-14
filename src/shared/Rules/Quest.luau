@@ -16,7 +16,10 @@ function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 		return false, "locked"
 	end
 	-- an upgrade made before taking the quest would otherwise leave it impossible
-	p.quests.active[id] = if quest.kind == "craft" and p.weapon.upgrade > 0 then quest.count else 0
+	-- so would "talk to the person you are already talking to", which only showed a greyed out 0/1
+	local already = (quest.kind == "craft" and p.weapon.upgrade > 0)
+		or (quest.kind == "talk" and quest.targets[quest.npc])
+	p.quests.active[id] = if already then quest.count else 0
 	if quest.gives then
 		p.weapon.id = quest.gives
 	end

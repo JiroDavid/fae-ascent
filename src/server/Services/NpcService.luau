@@ -66,9 +66,6 @@ function NpcService.start()
 			if #Quest.record(character, { kind = "talk", target = id }) > 0 then
 				PlayerData.changed(player)
 			end
-			if id == "tower_keeper" and character.quests.active.shadow_at_gate then
-				AnalyticsLog.step(player, "reach gate")
-			end
 			dialogue:FireClient(player, id)
 		end)
 	end
@@ -113,6 +110,9 @@ function NpcService.start()
 		local ok = Quest.accept(character, id)
 		if ok then
 			AnalyticsLog.step(player, "accept first quest")
+			if id == "shadow_at_gate" then
+				AnalyticsLog.step(player, "reach gate")
+			end
 		end
 		return ok
 	end)

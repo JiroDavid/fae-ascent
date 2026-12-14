@@ -55,4 +55,11 @@ return {
 		p.weapon.upgrade = 1
 		assert(Quest.accept(p, "sharper_edge") and Quest.turnIn(p, "sharper_edge", "blacksmith"))
 	end,
+	["a talk quest aimed at its own giver can be handed in straight away"] = function()
+		local p = Progression.newProfile()
+		p.quests.done.earn_supper = true
+		assert(Quest.accept(p, "shadow_at_gate"))
+		assert(p.quests.active.shadow_at_gate == 1)
+		assert(Quest.turnIn(p, "shadow_at_gate", "tower_keeper"))
+	end,
 }
