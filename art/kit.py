@@ -36,19 +36,51 @@ def tube(g, z0, z1, r0, r1, colour, n=10, cx=0.0, cy=0.0):
     g.add(verts, faces, colour)
 
 
-def clump(g, centre, radius, colours, squash=0.82):
-    """A lumpy ball of leaves: a jittered sphere reads as hand painted foliage."""
+def tuft(g, p, normal, size, colour):
+    """One pointed leaf, drooping along the surface. A closed tetrahedron, so it has no backface."""
+    n = normal.normalized()
+    down = Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), -1.0))
+    t = down - n * down.dot(n)
+    t = t.normalized() if t.length > 0.05 else n.orthogonal().normalized()
+    side = n.cross(t).normalized() * size * 0.42
+    verts = [p - t * size * 0.35 + n * size * 0.3, p + side, p + t * size * 0.85 + n * size * 0.28, p - side]
+    g.add(verts, [(0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)], colour)
+
+
+def shade(colour, k):
+    return (min(colour[0] * k, 1.0), min(colour[1] * k, 1.0), min(colour[2] * k, 1.0), 1.0)
+
+
+def clump(g, centre, radius, colours, squash=0.82, leaves=1.0, others=()):
+    """A soft ball of leaves: a smooth core covered in pointed tufts, lighter towards the top."""
     tmp = bmesh.new()
-    bmesh.ops.create_icosphere(tmp, subdivisions=2, radius=radius)
+    bmesh.ops.create_icosphere(tmp, subdivisions=2, radius=radius * 0.9)
     tmp.verts.ensure_lookup_table()
     c = Vector(centre)
     verts = []
     for v in tmp.verts:
-        k = 1 + rng.uniform(-0.14, 0.2)
+        k = 1 + rng.uniform(-0.06, 0.08)
         verts.append(c + Vector((v.co.x * k, v.co.y * k, v.co.z * k * squash)))
     faces = [tuple(v.index for v in f.verts) for f in tmp.faces]
     tmp.free()
-    g.add(verts, faces, rng.choice(colours))
+    colour = rng.choice(colours)
+    g.bm.faces.ensure_lookup_table()
+    start = len(g.bm.faces)
+    g.add(verts, faces, colour)
+    g.bm.faces.ensure_lookup_table()
+    for i in range(start, len(g.bm.faces)):
+        g.bm.faces[i].smooth = True
+    count = int(radius * radius * 11 * leaves)
+    for i in range(count):
+        z = 1 - 2 * (i + 0.5) / count
+        a = i * 2.39996
+        r = math.sqrt(1 - z * z)
+        n = Vector((math.cos(a) * r, math.sin(a) * r, z))
+        p = c + Vector((n.x, n.y, n.z * squash)) * radius * 0.9
+        # leaves buried inside a neighbouring clump are never seen
+        if p.z < 0 or any((p - Vector(o)).length < s * 0.78 for o, s in others):
+            continue
+        tuft(g, p, n, rng.uniform(0.75, 1.05) * min(1.0, 0.45 + radius * 0.2), shade(colour, 1.0 + 0.3 * z + rng.uniform(-0.08, 0.08)))
 
 
 def tree(colours):
@@ -59,11 +91,13 @@ def tree(colours):
     for a in (0.3, 2.4, 4.4):
         g.beam((0, 0, 6.0), (math.cos(a) * 3.2, math.sin(a) * 3.2, 9.6), 0.45, 0.45, bark, (0, 0, 1))
         g.beam((0, 0, 0.9), (math.cos(a + 1) * 2.1, math.sin(a + 1) * 2.1, 0.05), 0.6, 0.6, bark, (0, 0, 1))
-    clump(g, (0, 0, 13.0), 4.3, colours)
+    balls = [((0, 0, 13.0), 4.3)]
     for i in range(7):
         a = i * 0.9
-        clump(g, (math.cos(a) * 3.3, math.sin(a) * 3.3, 10.6 + (i % 3) * 1.1), rng.uniform(2.3, 3.0), colours)
-    clump(g, (0.8, -0.4, 16.0), 2.6, colours)
+        balls.append(((math.cos(a) * 3.3, math.sin(a) * 3.3, 10.6 + (i % 3) * 1.1), rng.uniform(2.3, 3.0)))
+    balls.append(((0.8, -0.4, 16.0), 2.6))
+    for i, (c, r) in enumerate(balls):
+        clump(g, c, r, colours, others=balls[:i] + balls[i + 1:])
     return [g]
 
 
@@ -78,6 +112,15 @@ def pine():
         verts = rim + [(0, 0, z + 5.0), (0, 0, z + 0.6)]
         faces = [(k, (k + 1) % n, n) for k in range(n)] + [((k + 1) % n, k, n + 1) for k in range(n)]
         g.add(verts, faces, greens[i])
+        for row in range(5):
+            f = row / 5
+            count = int(34 * (1 - f * 0.75))
+            for k in range(count):
+                a = 2 * math.pi * (k + 0.5 * (row % 2)) / count
+                rr = r * (1 - f) * 0.9
+                p = Vector((math.cos(a) * rr, math.sin(a) * rr, z + 5.0 * f + 0.05))
+                n = Vector((math.cos(a) * 5.0, math.sin(a) * 5.0, r))
+                tuft(g, p, n, 1.25 - f * 0.55, shade(greens[i], 1.0 + 0.25 * f + rng.uniform(-0.1, 0.1)))
     return [g]
 
 
@@ -106,7 +149,8 @@ def stall(cloth):
     g.box((0, 0, 3.15), (9.6, 4.6, 0.3), TIMBER, bevel=0.0)
     for x in (-4.4, 4.4):
         for y in (-1.9, 1.9):
-            g.box((x, y, 4.6), (0.45, 0.45, 9.2), TIMBER_DARK, bevel=0.0)
+            top = 8.7 if y < 0 else 9.5
+            g.box((x, y, top / 2), (0.45, 0.45, top), TIMBER_DARK, bevel=0.0)
     stripes = [hexc(cloth), hexc("F7F0E0")]
     for i in range(8):
         x0, x1 = -5.2 + i * 1.3, -3.9 + i * 1.3
@@ -176,17 +220,48 @@ def fence():
 def bush():
     g = Group("x")
     for c, r in (((0, 0, 1.3), 1.9), ((1.6, 0.4, 0.9), 1.35), ((-1.5, -0.3, 0.9), 1.45), ((0.2, -1.3, 0.8), 1.1)):
-        clump(g, c, r, LEAF)
+        clump(g, c, r, LEAF, leaves=1.6)
     for i in range(9):
         a, k = i * 2.4, 0.6 + (i % 3) * 0.6
         g.blob((math.cos(a) * k * 1.6, math.sin(a) * k, 2.2 + rng.uniform(-0.3, 0.6)), 0.22, rng.choice(FLOWER))
     return [g]
 
 
+def boulder(g, centre, radius, squash):
+    """Flat facets cut at random planes, so it reads as stone and not as a soft ball."""
+    tmp = bmesh.new()
+    bmesh.ops.create_icosphere(tmp, subdivisions=3, radius=radius)
+    cuts = [(Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 1))).normalized(), radius * rng.uniform(0.68, 0.86)) for _ in range(9)]
+    for v in tmp.verts:
+        for n, d in cuts:
+            over = v.co.dot(n) - d
+            if over > 0:
+                v.co -= n * over
+    c = Vector(centre)
+    tmp.verts.ensure_lookup_table()
+    verts = [c + Vector((v.co.x, v.co.y, v.co.z * squash)) for v in tmp.verts]
+    faces = [tuple(v.index for v in f.verts) for f in tmp.faces]
+    tmp.free()
+    g.add(verts, faces, rng.choice(STONE))
+
+
+def blade(g, p, lean, height, colour):
+    side = Vector((-lean.y, lean.x, 0)).normalized() * 0.12
+    back = Vector((lean.x, lean.y, 0)).normalized() * 0.08
+    verts = [p - side, p + side, p + back, p + Vector((lean.x * height * 0.45, lean.y * height * 0.45, height))]
+    g.add(verts, [(0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)], colour)
+
+
 def rock():
     g = Group("x")
-    for c, r, s in (((0, 0, 1.4), 2.3, 0.75), ((2.0, 0.6, 0.7), 1.3, 0.8), ((-1.7, -0.9, 0.5), 0.9, 0.75)):
-        clump(g, c, r, STONE, s)
+    for c, r, s in (((0, 0, 1.3), 2.4, 0.78), ((2.1, 0.5, 0.65), 1.35, 0.8), ((-1.8, -0.9, 0.45), 0.95, 0.75)):
+        boulder(g, c, r, s)
+    for k in range(9):
+        a = k * 0.71
+        base = Vector((math.cos(a) * 2.5, math.sin(a) * 1.9, 0.0))
+        for i in range(5):
+            lean = Vector((math.cos(a) + rng.uniform(-0.7, 0.7), math.sin(a) + rng.uniform(-0.7, 0.7), 0)).normalized()
+            blade(g, base + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0)), lean, rng.uniform(0.6, 1.2), rng.choice(LEAF))
     return [g]
 
 
