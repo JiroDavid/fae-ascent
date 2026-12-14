@@ -1,11 +1,11 @@
-"""The minotaur bust over the world tree gate, facing -Y. Coordinates are relative to the middle of its head.
+"""The minotaur head over the world tree gate, facing -Y. Coordinates are relative to the middle of its head.
 Exec'd by spire.py, which calls minotaur(collection, origin)."""
 import math
 import random
 
 import bmesh
 import bpy
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 TAU = math.tau
 
@@ -21,6 +21,8 @@ FUR, FUR_DARK, FUR_LIGHT = srgb("6B4A30"), srgb("33231A"), srgb("9A7550")
 HIDE, NOSE, BONE, BONE_DARK = srgb("7C5A42"), srgb("2A1D1C"), srgb("B69C76"), srgb("4A3A2A")
 LEATHER, IRON, GOLD, VINE = srgb("4A2F22"), srgb("5A565C"), srgb("B8923F"), srgb("45602E")
 EERIE = srgb("C98CFF")
+MOUTH, TOOTH = srgb("4A1218"), srgb("D9CDB0")
+SCALE = 1.35
 
 
 def add_ball(bm, centre, radii, subdiv=3):
@@ -79,7 +81,7 @@ def finish(name, bm, coll, origin, paint):
             c = paint(loop.vert.co, f)
             loop[layer] = (c.x, c.y, c.z, 1.0)
     for v in bm.verts:
-        v.co += origin
+        v.co = v.co * SCALE + origin
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -106,17 +108,17 @@ def head_skin():
     add_ball(bm, (0, 4, 6), (40, 36, 40))
     add_ball(bm, (0, -12, 26), (34, 30, 22))
     for s in (-1, 1):
-        add_ball(bm, (s * 22, -26, 17), (19, 16, 11))  # brows
+        # brows drop hard toward the middle
+        tube(bm, curve([(s * 5, -44, 12), (s * 18, -40, 17), (s * 32, -28, 27), (s * 40, -14, 31)], 8), [8, 9.5, 10, 10, 9.5, 9, 8.5, 8, 6], 10)
         add_ball(bm, (s * 25, -10, -12), (17, 22, 24))  # cheeks
-        add_ball(bm, (s * 13, -58, -22), (13, 14, 13))  # nostril mounds
-        add_ball(bm, (s * 92, 14, -92), (44, 34, 34))  # shoulders
-        add_ball(bm, (s * 50, 16, -84), (50, 32, 36))
-        tube(bm, curve([(s * 34, 2, 14), (s * 60, -8, 8), (s * 80, -12, -6)], 8), [13, 12.5, 13, 13, 12, 10, 8, 5, 2], 10)
+        add_ball(bm, (s * 15, -58, -20), (14, 14, 13))  # flared nostrils
+        add_ball(bm, (s * 22, -16, -50), (12, 18, 20))  # jaw hinges
+        tube(bm, curve([(s * 34, 2, 12), (s * 56, 8, 6), (s * 70, 18, -6)], 8), [13, 12.5, 12.5, 12, 11, 9, 7, 4.5, 1.5], 10)
     add_ball(bm, (0, -34, -10), (21, 30, 30))  # bridge of the muzzle
-    add_ball(bm, (0, -46, -24), (24, 24, 20))
-    add_ball(bm, (0, -36, -42), (19, 22, 13))  # jaw
-    add_ball(bm, (0, 10, -46), (44, 36, 46))  # neck
-    add_ball(bm, (0, 6, -96), (66, 34, 40))  # chest
+    add_ball(bm, (0, -46, -22), (25, 25, 17))
+    add_ball(bm, (0, -32, -64), (19, 27, 9))  # dropped jaw
+    add_ball(bm, (0, -10, -55), (24, 22, 17))
+    add_ball(bm, (0, 14, -38), (36, 28, 38))  # the stub that meets the wall
     mesh = bpy.data.meshes.new("skin")
     bm.to_mesh(mesh)
     bm.free()
@@ -137,8 +139,9 @@ def head_skin():
         dent = near(p, (17, -36, 5), 13) * 11  # eye sockets
         dent += near(p, (13, -71, -20), 9) * 13  # nostrils
         if p.y < -30:
-            dent += max(0.0, 1 - abs(p.z + 36 + (abs(p.x) * 0.12)) / 3.2) * 5  # mouth
             dent += max(0.0, 1 - abs(p.x) / 2.6) * max(0.0, 1 - abs(p.z + 30) / 12) * 2.5  # cleft
+        if p.y < -36 and abs(p.x) < 18 and -16 < p.z < 4:
+            dent += math.sin(p.z * 1.25) * 2.2 * (1 - abs(p.x) / 18)  # snarl wrinkles
         if p.y < -18:
             dent += max(0.0, 1 - abs(p.x) / 3) * max(0.0, 1 - abs(p.z - 24) / 16) * 3  # brow furrow
         furry = 1.0 - max(near(p, (0, -62, -24), 30), 0.0)
@@ -156,8 +159,8 @@ def paint_skin(p, face):
     c = mix(c, HIDE, near(p, (0, -50, -28), 40) * 2.2)  # bare muzzle
     c = mix(c, NOSE, (near(p, (0, -70, -20), 30) * 4.0) if p.y < -46 else 0)
     c = mix(c, FUR_DARK, near(p, (17, -36, 5), 19) * 2.0)
-    c = mix(c, NOSE, max(0.0, 1 - abs(p.z + 36 + abs(p.x) * 0.12) / 3.6) if p.y < -34 else 0)
-    c = mix(c, FUR_DARK, (-p.z - 66) / 40)  # chest falls into shade
+    c = mix(c, NOSE, (1 - abs(p.z + 47) / 11) * 2 if p.y < -20 and abs(p.x) < 22 else 0)  # lips
+    c = mix(c, FUR_DARK, p.y / 30)  # the neck falls into shade
     c = mix(c, HIDE, near(p, (66, -14, -2), 20) * 1.6)  # inner ear
     return c
 
@@ -174,7 +177,7 @@ def tufts(bm, rng, skin_points):
 def horns(bm):
     spots = []
     for s in (-1, 1):
-        path = curve([(s * 26, 0, 30), (s * 62, -4, 40), (s * 100, -12, 48), (s * 130, -24, 70), (s * 141, -36, 108), (s * 134, -46, 140)], 46)
+        path = curve([(s * 26, 0, 30), (s * 62, -4, 40), (s * 100, -12, 48), (s * 130, -30, 66), (s * 138, -54, 98), (s * 124, -80, 122)], 46)
         radii = [17 * (1 - i / 46) ** 0.55 + 0.6 + (1.5 if i % 4 == 0 and i < 30 else 0) for i in range(47)]
         for vert, i, a in tube(bm, path, radii, 14, 0.12):
             spots.append((vert, i))
@@ -202,7 +205,7 @@ def minotaur(coll, origin):
     for f in faces:
         p = f.calc_center_median()
         face_clear = p.y < -18 and abs(p.x) < 42 and -48 < p.z < 30
-        mane = (-20 < p.z and p.y > -22) or (p.z < -28 and p.y < -4 and abs(p.x) < 52) or p.z > 30
+        mane = (-20 < p.z and p.y > -22) or (-70 < p.z < -30 and -30 < p.y and abs(p.x) > 16) or p.z < -68 or p.z > 36
         if mane and not face_clear and abs(p.x) < 56 and p.z > -78:
             picks.append((p.copy(), f.normal.copy()))
         if len(picks) >= 420:
@@ -245,22 +248,22 @@ def minotaur(coll, origin):
         for f in list(gear.faces)[start:]:
             kind[f] = label
 
-    tag(GOLD, lambda: torus(gear, (0, -72, -33), 10, 2.0))
+    tag(GOLD, lambda: torus(gear, (0, -73, -25), 8, 1.8))
+    tag(MOUTH, lambda: add_ball(gear, (0, -30, -48), (17, 22, 9), 2))
+    tag(MOUTH, lambda: tube(gear, curve([(0, -24, -54), (0, -44, -55), (0, -55, -59)], 6), [9, 9, 8.5, 8, 7, 5, 2], 8))  # tongue
+    for x in (-17, -12, -6, 0, 6, 12, 17):
+        big = abs(x) == 12
+        front = -68 + abs(x) * 0.75
+        tag(TOOTH, lambda x=x, big=big, front=front: tube(gear, [(x, front, -35), (x, front - 1, -40), (x, front - 1, -51 if big else -44)], [3.2 if big else 2.4, 2.4 if big else 1.8, 0.2], 6))
+        if x:
+            tag(TOOTH, lambda x=x, big=big, front=front: tube(gear, [(x, front + 12, -59), (x, front + 11, -54), (x, front + 10, -43 if big else -50)], [3.2 if big else 2.2, 2.2 if big else 1.6, 0.2], 6))
     for s in (-1, 1):
-        # layered plates over each shoulder
-        for k, (dx, dz, r) in enumerate(((0, 0, 38), (14, -14, 34), (25, -30, 29))):
-            tag(IRON if k == 0 else LEATHER, lambda s=s, dx=dx, dz=dz, r=r: add_ball(gear, (s * (94 + dx), -2, -66 + dz), (r, r * 0.92, r * 0.5), 2))
-            for j in range(7):
-                a = math.pi * (j + 0.5) / 7
-                tag(GOLD, lambda s=s, dx=dx, dz=dz, r=r, a=a: add_ball(gear, (s * (94 + dx) + math.cos(a) * r * 0.86, -2 - math.sin(a) * r * 0.8, -66 + dz + 2), (3, 3, 3), 1))
-        tag(LEATHER, lambda s=s: tube(gear, curve([(s * 86, -30, -70), (s * 40, -30, -104), (0, -32, -122)], 8), [8] * 9, 6))
         for x, drop in ((58, 58), (96, 44), (126, 72)):
             top = Vector((s * x, -14 if x < 100 else -30, 36 if x < 100 else 62))
             path = curve([top + Vector((0, 0, 14)), top + Vector((s * 3, -6, -drop * 0.5)), top + Vector((s * -2, -3, -drop))], 9)
             tag(VINE, lambda path=path: tube(gear, path, [2.2] * 10, 5, 0.6))
             for p in path[2::2]:
                 tag(VINE, lambda p=p: add_ball(gear, p + Vector((rng.uniform(-3, 3), -2, 0)), (4.5, 2, 3.2), 1))
-    tag(IRON, lambda: add_ball(gear, (0, -32, -122), (13, 7, 13), 2))
     gear.faces.ensure_lookup_table()
     by_index = {i: kind.get(f, IRON) for i, f in enumerate(gear.faces)}
     gear.faces.index_update()
@@ -273,6 +276,15 @@ def minotaur(coll, origin):
 
     eyes = bmesh.new()
     for s in (-1, 1):
-        add_ball(eyes, (s * 17, -34, 5), (9, 5.5, 5.5), 2)
+        eye = bmesh.new()
+        add_ball(eye, (0, 0, 0), (11, 5, 4), 2)
+        tilt = Matrix.Rotation(-s * 0.42, 3, "Y")
+        for v in eye.verts:
+            v.co = tilt @ v.co + Vector((s * 18, -35, 5))
+        temp = bpy.data.meshes.new("eye")
+        eye.to_mesh(temp)
+        eye.free()
+        eyes.from_mesh(temp)
+        bpy.data.meshes.remove(temp)
     made.append(finish("MinotaurGlow_Body", eyes, coll, origin, lambda p, f: EERIE))
     return made
