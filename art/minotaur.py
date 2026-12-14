@@ -1,13 +1,14 @@
-"""The minotaur head over the world tree gate, facing -Y. Coordinates are relative to the middle of its head.
+"""The carved stone minotaur head over the world tree gate, facing -Y. Coordinates are relative to its middle.
 Exec'd by spire.py, which calls minotaur(collection, origin)."""
 import math
 import random
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector, noise
+from mathutils import Vector, noise
 
 TAU = math.tau
+SCALE = 1.35
 
 
 def srgb(h):
@@ -17,47 +18,73 @@ def srgb(h):
     return Vector([lin(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4)])
 
 
-FUR, FUR_DARK, FUR_LIGHT = srgb("6B4A30"), srgb("33231A"), srgb("9A7550")
-HIDE, NOSE, BONE, BONE_DARK = srgb("7C5A42"), srgb("2A1D1C"), srgb("B69C76"), srgb("4A3A2A")
-LEATHER, IRON, GOLD, VINE = srgb("4A2F22"), srgb("5A565C"), srgb("B8923F"), srgb("45602E")
-EERIE = srgb("C98CFF")
-MOUTH, TOOTH = srgb("4A1218"), srgb("D9CDB0")
-SCALE = 1.35
+STONES = [srgb(c) for c in ("76727A", "6A6670", "838089", "716C6E")]
+DEEP, CARVE = srgb("26232B"), srgb("3A363E")
+HORN, HORN_TIP = srgb("8D877A"), srgb("4E4A45")
+IRON, MOSS, VINE = srgb("4A464C"), srgb("49622F"), srgb("3F5A2C")
+EERIE = srgb("D58CFF")
 
 
-def add_ball(bm, centre, radii, subdiv=3):
-    tmp = bmesh.new()
-    bmesh.ops.create_icosphere(tmp, subdivisions=subdiv, radius=1)
-    tmp.verts.ensure_lookup_table()
-    verts = [bm.verts.new(Vector(centre) + Vector((v.co.x * radii[0], v.co.y * radii[1], v.co.z * radii[2]))) for v in tmp.verts]
-    for f in tmp.faces:
-        bm.faces.new([verts[v.index] for v in f.verts])
-    tmp.free()
+class Sculpt:
+    def __init__(self, seed):
+        self.bm = bmesh.new()
+        self.col = self.bm.loops.layers.float_color.new("col")
+        self.rng = random.Random(seed)
 
+    def paint(self, faces, colour, moss=True):
+        for f in faces:
+            f.normal_update()
+            c = colour * self.rng.uniform(0.9, 1.08)
+            p = f.calc_center_median()
+            if moss and f.normal.z > 0.35 and noise.noise(p * 0.07) > -0.1:
+                c = c.lerp(MOSS, min(1.0, f.normal.z * 0.9))
+            for loop in f.loops:
+                loop[self.col] = (c.x, c.y, c.z, 1.0)
 
-def tube(bm, pts, radii, n=10, wobble=0.0):
-    """A capped tube along a path; returns (vertex, ring index, angle) triples."""
-    pts = [Vector(p) for p in pts]
-    u = Vector((0.13, 1.0, 0.31))
-    rings, made = [], []
-    for i, p in enumerate(pts):
-        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        u = (u - t * u.dot(t)).normalized()
-        v = t.cross(u)
-        ring = []
-        for k in range(n):
-            a = TAU * k / n
-            r = radii[i] * (1 + wobble * noise.noise(Vector((k * 1.7, i * 0.9, 0.3))))
-            vert = bm.verts.new(p + (u * math.cos(a) + v * math.sin(a)) * r)
-            ring.append(vert)
-            made.append((vert, i, a))
-        rings.append(ring)
-    for a_, b_ in zip(rings, rings[1:]):
-        for k in range(n):
-            bm.faces.new((a_[k], a_[(k + 1) % n], b_[(k + 1) % n], b_[k]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
-    return made
+    def hull(self, points, colour=None, bevel=1.1, moss=True):
+        """One chiselled block: the convex shell of the points, edges knocked off."""
+        before = set(self.bm.faces)
+        verts = [self.bm.verts.new(p) for p in points]
+        made = bmesh.ops.convex_hull(self.bm, input=verts)
+        unused = [v for v in made.get("geom_interior", []) if isinstance(v, bmesh.types.BMVert) and v.is_valid]
+        if unused:
+            bmesh.ops.delete(self.bm, geom=list(set(unused)), context="VERTS")
+        faces = [f for f in self.bm.faces if f not in before]
+        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+        if bevel:
+            edges = list({e for f in faces for e in f.edges})
+            bmesh.ops.bevel(self.bm, geom=edges, offset=bevel, segments=1, affect="EDGES", profile=0.5)
+            faces = [f for f in self.bm.faces if f not in before]
+        self.paint(faces, colour if colour is not None else self.rng.choice(STONES), moss)
+
+    def pair(self, points, colour=None, bevel=1.1, moss=True):
+        colour = colour if colour is not None else self.rng.choice(STONES)
+        for s in (1, -1):
+            self.hull([(s * x, y, z) for x, y, z in points], colour, bevel, moss)
+
+    def tube(self, pts, radii, colour, n=8, moss=True):
+        pts = [Vector(p) for p in pts]
+        u = Vector((0.13, 1.0, 0.31))
+        rings = []
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            u = (u - t * u.dot(t)).normalized()
+            v = t.cross(u)
+            rings.append([self.bm.verts.new(p + (u * math.cos(TAU * k / n) + v * math.sin(TAU * k / n)) * radii[i]) for k in range(n)])
+        faces = [self.bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])) for a, b in zip(rings, rings[1:]) for k in range(n)]
+        faces += [self.bm.faces.new(list(reversed(rings[0]))), self.bm.faces.new(rings[-1])]
+        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+        self.paint(faces, colour, moss)
+
+    def finish(self, name, coll, origin):
+        for v in self.bm.verts:
+            v.co = v.co * SCALE + origin
+        mesh = bpy.data.meshes.new(name)
+        self.bm.to_mesh(mesh)
+        self.bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        coll.objects.link(obj)
+        return obj
 
 
 def curve(keys, steps):
@@ -73,218 +100,123 @@ def curve(keys, steps):
     return out
 
 
-def finish(name, bm, coll, origin, paint):
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    layer = bm.loops.layers.float_color.new("col")
-    for f in bm.faces:
-        for loop in f.loops:
-            c = paint(loop.vert.co, f)
-            loop[layer] = (c.x, c.y, c.z, 1.0)
-    for v in bm.verts:
-        v.co = v.co * SCALE + origin
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    if name != "MinotaurGear_Body":
-        mesh.shade_smooth()
-    obj = bpy.data.objects.new(name, mesh)
-    coll.objects.link(obj)
-    return obj
+def mirrored(points):
+    return points + [(-x, y, z) for x, y, z in points if x]
 
 
-def mix(a, b, t):
-    return a.lerp(b, max(0.0, min(1.0, t)))
+def head(g):
+    g.hull(mirrored([(38, 0, 28), (44, 0, 0), (30, 0, -30), (20, 32, 30), (30, 32, -30), (0, -20, 36), (24, -20, 30), (34, -18, -8), (22, -24, -30), (0, -28, 0)]))
+    # forehead: a diamond boss between two plates
+    g.hull(mirrored([(0, -40, 40), (11, -32, 26), (0, -45, 18), (0, -18, 48), (14, -20, 34), (0, -30, 10)]), STONES[2])
+    g.pair([(4, -34, 18), (12, -31, 40), (30, -18, 38), (38, -14, 22), (20, -31, 18), (20, -10, 46), (6, -22, 36)])
+    # brows that dive to the middle: the scowl
+    g.pair([(2, -47, 4), (3, -38, 18), (22, -47, 16), (40, -32, 31), (46, -16, 36), (44, -30, 20), (20, -26, 24), (10, -48, 8)], STONES[2], 1.4)
+    g.pair([(5, -35, 9), (36, -28, 22), (34, -30, -2), (10, -38, -5), (20, -18, 6)], DEEP, 0, False)
+    g.pair([(22, -32, -5), (40, -26, 3), (48, -4, -8), (38, -18, -32), (20, -38, -24), (24, -4, -36), (42, -2, 16)])
+    g.pair([(36, -22, -6), (46, -8, 4), (50, 2, -14), (38, -16, -24)], STONES[1])
+    # long broad muzzle
+    g.hull(mirrored([(9, -45, 9), (15, -40, -4), (15, -64, -24), (8, -66, -17), (20, -24, -18), (0, -52, 9), (0, -68, -16)]), STONES[0])
+    g.pair([(3, -52, -2), (10, -50, -4), (13, -62, -20), (4, -66, -18), (4, -44, -6)], STONES[2], 0.7)
+    g.hull(mirrored([(24, -56, -26), (28, -48, -44), (18, -70, -28), (20, -68, -50), (20, -30, -30), (22, -34, -52), (0, -73, -26), (0, -72, -50)]), STONES[1], 1.6)
+    g.pair([(8, -68, -28), (24, -64, -28), (30, -52, -42), (22, -74, -42), (11, -74, -45), (20, -50, -24)], STONES[2], 1.3)
+    g.pair([(13, -76, -34), (20, -74.5, -34), (21, -74.5, -40), (15, -76.5, -42), (16, -66, -37)], DEEP, 0, False)
+    # closed, turned-down mouth and a heavy chin
+    g.pair([(0, -74, -49), (16, -72, -52), (25, -52, -58), (24, -50, -54), (15, -70, -48), (0, -66, -53)], DEEP, 0, False)
+    g.hull(mirrored([(17, -64, -56), (13, -56, -70), (22, -30, -56), (15, -24, -68), (0, -70, -57), (0, -60, -72), (20, -44, -53)]), STONES[0], 1.6)
+    g.pair([(20, -32, -32), (38, -12, -28), (32, -6, -56), (18, -32, -60), (22, -2, -40)], STONES[3])
+    g.hull(mirrored([(36, 20, -20), (28, 32, -72), (24, -8, -64), (32, 8, -8), (0, 36, -40), (0, -14, -70)]), STONES[1])
+    # pointed ears
+    g.pair([(40, -8, 3), (46, 8, 12), (78, -2, -8), (50, -13, -13), (44, 8, -14)])
+    g.pair([(47, -12, 1), (68, -7, -6), (52, -15, -9), (56, -4, -3)], CARVE, 0, False)
+    # a crown of chips
+    for x, z, tx, tz in ((0, 42, 0, 68), (13, 42, 18, 62), (26, 40, 34, 56), (37, 33, 50, 42)):
+        for s in (1, -1) if x else (1,):
+            g.hull([(s * (x - 4), -20, z - 3), (s * (x + 5), -18, z - 4), (s * x, -10, z - 2), (s * x, -24, z - 4), (s * tx, -22, tz)], STONES[3], 0.5)
+    # carved lines on the cheeks
+    for s in (1, -1):
+        for a, b in (((24, -39, -8), (36, -29, -14)), ((36, -29, -14), (30, -33, -24)), ((8, -39, 34), (20, -34, 31)), ((20, -34, 31), (22, -35, 22))):
+            g.tube([(s * a[0], a[1], a[2]), (s * b[0], b[1], b[2])], [1.1, 1.1], CARVE, 4, False)
 
 
-def near(p, at, radius):
-    """1 at `at`, fading to 0 at `radius`; both sides of the face when x is mirrored."""
-    d = (Vector((abs(p.x), p.y, p.z)) - Vector(at)).length
-    return max(0.0, 1 - d / radius)
+def key_band(g, path, radii, first, last, repeats=6):
+    """A raised meander carved round the horn between two collars."""
+    def at(t, angle, lift):
+        i = min(int(t), len(path) - 2)
+        f = t - i
+        p = path[i].lerp(path[i + 1], f)
+        axis = (path[i + 1] - path[i]).normalized()
+        u = axis.orthogonal().normalized()
+        v = axis.cross(u)
+        r = radii[i] * (1 - f) + radii[i + 1] * f + lift
+        return p + (u * math.cos(angle) + v * math.sin(angle)) * r
+
+    for edge in (first, last):
+        ends = [path[edge].lerp(path[edge - 1], 0.5), path[edge].lerp(path[edge + 1], 0.5)]
+        g.tube(ends, [radii[edge] + 2.4] * 2, STONES[3], 8, False)
+    low, high = first + 1.0, last - 1.0
+    key = ((0.0, 0.0), (1.0, 0.0), (1.0, 0.7), (0.4, 0.7), (0.4, 0.35), (0.65, 0.35))
+    for k in range(repeats):
+        start = TAU * k / repeats
+        pts = [at(low + (high - low) * h, start + TAU / repeats * w * 0.95, 0.9) for h, w in key]
+        for a, b in zip(pts, pts[1:]):
+            g.tube([a, b], [0.9, 0.9], CARVE, 4, False)
 
 
-def head_skin():
-    """Overlapping masses fused by a voxel remesh, then carved."""
-    bm = bmesh.new()
-    add_ball(bm, (0, 4, 6), (40, 36, 40))
-    add_ball(bm, (0, -12, 26), (34, 30, 22))
+def horn_path(s):
+    return curve([(s * 28, 2, 30), (s * 60, 0, 37), (s * 100, -4, 34), (s * 138, -10, 40), (s * 165, -18, 63), (s * 172, -26, 100)], 40)
+
+
+def horns(g):
+    radii = [16 * (1 - i / 40) ** 0.6 + 0.5 for i in range(41)]
     for s in (-1, 1):
-        # brows drop hard toward the middle
-        tube(bm, curve([(s * 5, -44, 12), (s * 18, -40, 17), (s * 32, -28, 27), (s * 40, -14, 31)], 8), [8, 9.5, 10, 10, 9.5, 9, 8.5, 8, 6], 10)
-        add_ball(bm, (s * 25, -10, -12), (17, 22, 24))  # cheeks
-        add_ball(bm, (s * 15, -58, -20), (14, 14, 13))  # flared nostrils
-        add_ball(bm, (s * 22, -16, -50), (12, 18, 20))  # jaw hinges
-        tube(bm, curve([(s * 34, 2, 12), (s * 56, 8, 6), (s * 70, 18, -6)], 8), [13, 12.5, 12.5, 12, 11, 9, 7, 4.5, 1.5], 10)
-    add_ball(bm, (0, -34, -10), (21, 30, 30))  # bridge of the muzzle
-    add_ball(bm, (0, -46, -22), (25, 25, 17))
-    add_ball(bm, (0, -32, -64), (19, 27, 9))  # dropped jaw
-    add_ball(bm, (0, -10, -55), (24, 22, 17))
-    add_ball(bm, (0, 14, -38), (36, 28, 38))  # the stub that meets the wall
-    mesh = bpy.data.meshes.new("skin")
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new("skin", mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    remesh = obj.modifiers.new("r", "REMESH")
-    remesh.mode, remesh.voxel_size = "VOXEL", 2.4
-    smooth = obj.modifiers.new("s", "SMOOTH")
-    smooth.factor, smooth.iterations = 0.6, 4
-    graph = bpy.context.evaluated_depsgraph_get()
-    done = bmesh.new()
-    done.from_mesh(obj.evaluated_get(graph).to_mesh())
-    bpy.data.objects.remove(obj)
-
-    done.normal_update()
-    for v in done.verts:
-        p = v.co
-        dent = near(p, (17, -36, 5), 13) * 11  # eye sockets
-        dent += near(p, (13, -71, -20), 9) * 13  # nostrils
-        if p.y < -30:
-            dent += max(0.0, 1 - abs(p.x) / 2.6) * max(0.0, 1 - abs(p.z + 30) / 12) * 2.5  # cleft
-        if p.y < -36 and abs(p.x) < 18 and -16 < p.z < 4:
-            dent += math.sin(p.z * 1.25) * 2.2 * (1 - abs(p.x) / 18)  # snarl wrinkles
-        if p.y < -18:
-            dent += max(0.0, 1 - abs(p.x) / 3) * max(0.0, 1 - abs(p.z - 24) / 16) * 3  # brow furrow
-        furry = 1.0 - max(near(p, (0, -62, -24), 30), 0.0)
-        ridge = noise.noise(Vector((p.x * 0.19, p.y * 0.19, p.z * 0.07))) * 2.6 + noise.noise(p * 0.48) * 1.1
-        v.co = p + v.normal * (ridge * furry - dent)
-    bmesh.ops.triangulate(done, faces=done.faces)
-    return done
+        path = horn_path(s)
+        g.tube(path[:28], radii[:28], HORN, 9)
+        g.tube(path[27:34], radii[27:34], HORN.lerp(HORN_TIP, 0.4), 9)
+        g.tube(path[33:], radii[33:], HORN_TIP, 9)
+        g.tube(path[:3], [radii[0] + 4] * 3, STONES[1], 9)
+        key_band(g, path, radii, 8, 16)
+        key_band(g, path, radii, 22, 28)
 
 
-def paint_skin(p, face):
-    streak = noise.noise(Vector((p.x * 0.3, p.y * 0.3, p.z * 0.06)))
-    patch = noise.noise(p * 0.045 + Vector((7, 0, 0)))
-    c = mix(FUR, FUR_LIGHT, streak * 1.8)
-    c = mix(c, FUR_DARK, -streak * 1.6 + patch * 0.9)
-    c = mix(c, HIDE, near(p, (0, -50, -28), 40) * 2.2)  # bare muzzle
-    c = mix(c, NOSE, (near(p, (0, -70, -20), 30) * 4.0) if p.y < -46 else 0)
-    c = mix(c, FUR_DARK, near(p, (17, -36, 5), 19) * 2.0)
-    c = mix(c, NOSE, (1 - abs(p.z + 47) / 11) * 2 if p.y < -20 and abs(p.x) < 22 else 0)  # lips
-    c = mix(c, FUR_DARK, p.y / 30)  # the neck falls into shade
-    c = mix(c, HIDE, near(p, (66, -14, -2), 20) * 1.6)  # inner ear
-    return c
-
-
-def tufts(bm, rng, skin_points):
-    """Locks of mane: thin cones laid along the fur."""
-    for p, n in skin_points:
-        down = Vector((n.x * 0.5, n.y * 0.5 - 0.2, -1.0 if p.z < 20 else 1.0)).normalized()
-        length = rng.uniform(7, 17)
-        mid = p + n * rng.uniform(1.5, 4) + down * length * 0.5
-        tube(bm, [p - n * 2, mid, mid + down * length * 0.55 + n * 1.5], [rng.uniform(2.4, 4.0), 2.1, 0.15], 4)
-
-
-def horns(bm):
-    spots = []
+def dressing(g, rng):
+    """The ring through the nose and the creepers the tree has hung on him."""
+    ring = [(math.cos(TAU * i / 24) * 17, -77 + math.sin(TAU * i / 24) * 2, -57 + math.sin(TAU * i / 24) * 17) for i in range(25)]
+    g.tube(ring, [3.6] * 25, IRON, 8, False)
     for s in (-1, 1):
-        path = curve([(s * 26, 0, 30), (s * 62, -4, 40), (s * 100, -12, 48), (s * 130, -30, 66), (s * 138, -54, 98), (s * 124, -80, 122)], 46)
-        radii = [17 * (1 - i / 46) ** 0.55 + 0.6 + (1.5 if i % 4 == 0 and i < 30 else 0) for i in range(47)]
-        for vert, i, a in tube(bm, path, radii, 14, 0.12):
-            spots.append((vert, i))
-        # carved bands
-        for at in (7, 13):
-            tube(bm, [path[at - 1], path[at], path[at + 1]], [radii[at] + 2.0] * 3, 14)
-    return spots
+        path = horn_path(s)
+        # wound round the horn
+        for start, turns in ((5, 2), (19, 2.5)):
+            coil = []
+            for i in range(30):
+                t = start + i / 29 * 7
+                p = path[int(t)].lerp(path[int(t) + 1], t - int(t))
+                a = i / 29 * turns * TAU
+                r = 16 * (1 - t / 40) ** 0.6 + 2.2
+                coil.append(p + Vector((0, math.cos(a) * r, math.sin(a) * r)))
+            g.tube(coil, [1.4] * 30, VINE, 5, False)
+        for at, drop in ((9, 34), (15, 62), (21, 40), (27, 74), (32, 36)):
+            top = path[at] - Vector((0, 8, 6))
+            hang = curve([top, top + Vector((s * rng.uniform(-6, 6), -3, -drop * 0.5)), top + Vector((s * rng.uniform(-9, 9), 0, -drop))], 7)
+            g.tube(hang, [1.7 - i * 0.15 for i in range(8)], VINE, 5, False)
+            for p in hang[1::2]:
+                leaf = p + Vector((rng.uniform(-4, 4), -2, 0))
+                g.hull([leaf + Vector(v) for v in ((-4, 0, 0), (0, -1.5, 2.2), (4, 0, 0), (0, 0, -2.6), (0, 1.5, 0))], MOSS, 0, False)
 
 
-def torus(bm, centre, radius, thick, n=28):
-    pts = [(centre[0] + math.cos(TAU * i / n) * radius, centre[1], centre[2] + math.sin(TAU * i / n) * radius) for i in range(n + 1)]
-    tube(bm, pts, [thick] * (n + 1), 8)
+def eyes(g):
+    g.pair([(8, -40, 0), (15, -44, 8), (34, -36, 16), (28, -39, 5), (16, -43, -2), (20, -32, 6)], EERIE, 0, False)
 
 
 def minotaur(coll, origin):
-    rng = random.Random(71)
     origin = Vector(origin)
-
-    skin = head_skin()
-    skin.normal_update()
-    skin.faces.ensure_lookup_table()
-    picks = []
-    faces = list(skin.faces)
-    rng.shuffle(faces)
-    for f in faces:
-        p = f.calc_center_median()
-        face_clear = p.y < -18 and abs(p.x) < 42 and -48 < p.z < 30
-        mane = (-20 < p.z and p.y > -22) or (-70 < p.z < -30 and -30 < p.y and abs(p.x) > 16) or p.z < -68 or p.z > 36
-        if mane and not face_clear and abs(p.x) < 56 and p.z > -78:
-            picks.append((p.copy(), f.normal.copy()))
-        if len(picks) >= 420:
-            break
-    keep = bpy.data.meshes.new("dense")
-    skin.to_mesh(keep)
-    skin.free()
-    holder = bpy.data.objects.new("dense", keep)
-    bpy.context.scene.collection.objects.link(holder)
-    holder.modifiers.new("d", "DECIMATE").ratio = min(1.0, 9800 / max(1, len(keep.polygons)))
-    graph = bpy.context.evaluated_depsgraph_get()
-    body = bmesh.new()
-    body.from_mesh(holder.evaluated_get(graph).to_mesh())
-    bpy.data.objects.remove(holder)
-    tufts(body, rng, picks)
-    made = [finish("Minotaur_Body", body, coll, origin, paint_skin)]
-
-    bone = bmesh.new()
-    spots = horns(bone)
-    bone.verts.ensure_lookup_table()
-    along = {v.co.to_tuple(3): i for v, i in spots}
-
-    def paint_horn(p, face):
-        i = along.get(p.to_tuple(3))
-        if i is None:  # the carved bands
-            return mix(BONE_DARK, GOLD, noise.noise(p * 0.5) * 1.5 + 0.25)
-        c = mix(BONE, BONE_DARK, (i - 24) / 22)
-        c = mix(c, BONE_DARK, noise.noise(Vector((p.x * 0.5, p.y * 0.1, p.z * 0.5))) * 1.4)
-        return mix(c, BONE_DARK, 0.6 if i % 4 == 0 and i < 30 else 0)
-
-    made.append(finish("MinotaurHorn_Body", bone, coll, origin, paint_horn))
-
-    gear = bmesh.new()
-    kind = {}
-
-    def tag(label, build):
-        start = len(gear.faces)
-        build()
-        gear.faces.ensure_lookup_table()
-        for f in list(gear.faces)[start:]:
-            kind[f] = label
-
-    tag(GOLD, lambda: torus(gear, (0, -73, -25), 8, 1.8))
-    tag(MOUTH, lambda: add_ball(gear, (0, -30, -48), (17, 22, 9), 2))
-    tag(MOUTH, lambda: tube(gear, curve([(0, -24, -54), (0, -44, -55), (0, -55, -59)], 6), [9, 9, 8.5, 8, 7, 5, 2], 8))  # tongue
-    for x in (-17, -12, -6, 0, 6, 12, 17):
-        big = abs(x) == 12
-        front = -68 + abs(x) * 0.75
-        tag(TOOTH, lambda x=x, big=big, front=front: tube(gear, [(x, front, -35), (x, front - 1, -40), (x, front - 1, -51 if big else -44)], [3.2 if big else 2.4, 2.4 if big else 1.8, 0.2], 6))
-        if x:
-            tag(TOOTH, lambda x=x, big=big, front=front: tube(gear, [(x, front + 12, -59), (x, front + 11, -54), (x, front + 10, -43 if big else -50)], [3.2 if big else 2.2, 2.2 if big else 1.6, 0.2], 6))
-    for s in (-1, 1):
-        for x, drop in ((58, 58), (96, 44), (126, 72)):
-            top = Vector((s * x, -14 if x < 100 else -30, 36 if x < 100 else 62))
-            path = curve([top + Vector((0, 0, 14)), top + Vector((s * 3, -6, -drop * 0.5)), top + Vector((s * -2, -3, -drop))], 9)
-            tag(VINE, lambda path=path: tube(gear, path, [2.2] * 10, 5, 0.6))
-            for p in path[2::2]:
-                tag(VINE, lambda p=p: add_ball(gear, p + Vector((rng.uniform(-3, 3), -2, 0)), (4.5, 2, 3.2), 1))
-    gear.faces.ensure_lookup_table()
-    by_index = {i: kind.get(f, IRON) for i, f in enumerate(gear.faces)}
-    gear.faces.index_update()
-
-    def paint_gear(p, face):
-        c = by_index.get(face.index, IRON)
-        return mix(c, c * 0.45, noise.noise(p * 0.13) * 1.6)
-
-    made.append(finish("MinotaurGear_Body", gear, coll, origin, paint_gear))
-
-    eyes = bmesh.new()
-    for s in (-1, 1):
-        eye = bmesh.new()
-        add_ball(eye, (0, 0, 0), (11, 5, 4), 2)
-        tilt = Matrix.Rotation(-s * 0.42, 3, "Y")
-        for v in eye.verts:
-            v.co = tilt @ v.co + Vector((s * 18, -35, 5))
-        temp = bpy.data.meshes.new("eye")
-        eye.to_mesh(temp)
-        eye.free()
-        eyes.from_mesh(temp)
-        bpy.data.meshes.remove(temp)
-    made.append(finish("MinotaurGlow_Body", eyes, coll, origin, lambda p, f: EERIE))
+    made = []
+    for name, seed, build in (
+        ("Minotaur_Body", 3, head),
+        ("MinotaurHorn_Body", 5, horns),
+        ("MinotaurGear_Body", 7, lambda g: dressing(g, random.Random(9))),
+        ("MinotaurGlow_Body", 11, eyes),
+    ):
+        g = Sculpt(seed)
+        build(g)
+        made.append(g.finish(name, coll, origin))
     return made

@@ -80,7 +80,7 @@ if bpy.app.background:
     lens, size = 27, (900, 1300)
     if "--idol" in __import__("sys").argv:
         eye, target = Vector((90, -900, 400)), Vector((0, -340, 430))
-        lens, size = 62, (1200, 850)
+        lens, size = 42, (1200, 850)
     cam.location, cam.data.lens, cam.data.clip_end = eye, lens, 20000
     cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam

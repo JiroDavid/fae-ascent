@@ -25,8 +25,8 @@ return {
 	CragSnow_Body = Vector3.new(-3.056, 430.887, -2.204),
 	Fountain_Body = Vector3.new(0, 9.842, 0),
 	FountainWater_Body = Vector3.new(0, 7.775, 0),
-	Minotaur_Body = Vector3.new(-0.219, 451.289, -81.182),
-	MinotaurHorn_Body = Vector3.new(0.011, 560.303, -107.879),
-	MinotaurGear_Body = Vector3.new(0.839, 479.25, -121.886),
-	MinotaurGlow_Body = Vector3.new(0.108, 476.75, -113.25),
+	Minotaur_Body = Vector3.new(0, 465.514, -93.478),
+	MinotaurHorn_Body = Vector3.new(-0.141, 544.613, -69.647),
+	MinotaurGear_Body = Vector3.new(-3.23, 456.475, -108.719),
+	MinotaurGlow_Body = Vector3.new(0, 479.45, -117.3),
 }

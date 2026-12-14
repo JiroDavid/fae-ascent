@@ -1773,7 +1773,7 @@ local function theTower()
 	for _, name in { "Minotaur", "MinotaurHorn", "MinotaurGear" } do
 		Kit.place(name, gate, arena)
 	end
-	local eyes = giant("MinotaurGlow", gate, arena, Color3.fromRGB(138, 62, 232), Enum.Material.Neon)
+	local eyes = giant("MinotaurGlow", gate, arena, Color3.fromRGB(178, 82, 240), Enum.Material.Neon)
 	lightOn(eyes, 40, 1);
 	(eyes:FindFirstChildOfClass("PointLight") :: PointLight).Color = EERIE
 	Kit.collide("Portal", gate, arena)

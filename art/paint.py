@@ -26,7 +26,7 @@ def math_(tree, op, a, b=None):
     return n.outputs[0]
 
 
-def painter(name, image, reach=1.8):
+def painter(name, image, reach=1.8, cracks=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     t = mat.node_tree
@@ -64,6 +64,24 @@ def painter(name, image, reach=1.8):
     edge = math_(t, "MINIMUM", math_(t, "MULTIPLY", math_(t, "SUBTRACT", 1.0, dot.outputs["Value"]), 8.0), 1.0)
     value = math_(t, "MULTIPLY", math_(t, "MULTIPLY", blotch, shade), height.outputs[0])
     value = math_(t, "ADD", value, math_(t, "MULTIPLY", edge, 0.22))
+    if cracks:
+        cell = node(t, "ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+        cell.inputs["Scale"].default_value = 0.045
+        warp = node(t, "ShaderNodeVectorMath", operation="ADD")
+        t.links.new(geo.outputs["Position"], warp.inputs[0])
+        jitter = node(t, "ShaderNodeTexNoise")
+        jitter.inputs["Scale"].default_value = 0.09
+        t.links.new(geo.outputs["Position"], jitter.inputs["Vector"])
+        push = node(t, "ShaderNodeVectorMath", operation="SCALE")
+        t.links.new(jitter.outputs["Color"], push.inputs[0])
+        push.inputs["Scale"].default_value = 14
+        t.links.new(push.outputs[0], warp.inputs[1])
+        t.links.new(warp.outputs[0], cell.inputs["Vector"])
+        seam = node(t, "ShaderNodeMapRange", clamp=True)
+        t.links.new(cell.outputs["Distance"], seam.inputs["Value"])
+        seam.inputs["From Max"].default_value = 0.022
+        seam.inputs["To Min"].default_value = 0.45
+        value = math_(t, "MULTIPLY", value, seam.outputs[0])
     scaled = node(t, "ShaderNodeVectorMath", operation="SCALE")
     t.links.new(attr.outputs["Color"], scaled.inputs[0])
     t.links.new(value, scaled.inputs["Scale"])
@@ -109,7 +127,7 @@ for obj in bpy.data.collections["fae_kit"].objects:
     size = 64 if obj.name.endswith("Glow") else 1024 if obj.name.split("_")[0] in ("HouseA", "HouseB", "HouseC", "Wall", "WallTower", "Gate", "Doors", "Watch", "Buttress", "Band", "HallFront", "HallSides", "HallBack", "HallFloor", "HallRoof", "HallRoofR", "HallRoofG", "RuinArch", "RuinWall", "Minotaur", "MinotaurHorn", "MinotaurGear") else 512 if obj.name.split("_")[0] in ("FountainWater", "Fountain", "RuinColumn", "RuinPillar", "RuinFallen", "Rubble", "Rune", "Shelf", "Goods", "Hearth", "Forge", "Notice", "Rug", "Counter", "Table") else 512 if obj.name.split("_")[0] in ("TreeA", "Blossom", "Pine", "Bush") else 256
     image = bpy.data.images.new(obj.name, size, size)
     obj.data.materials.clear()
-    obj.data.materials.append(painter(obj.name + "_bake", image, obj.get("ao", 1.8)))
+    obj.data.materials.append(painter(obj.name + "_bake", image, obj.get("ao", 1.8), obj.name.startswith("Minotaur")))
     bpy.ops.object.bake(type="EMIT", margin=4)
     image.filepath_raw = os.path.join(OUT, obj.name + ".png")
     image.file_format = "PNG"
