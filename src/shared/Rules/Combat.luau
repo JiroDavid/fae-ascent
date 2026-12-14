@@ -22,4 +22,14 @@ function Combat.inReach(dx: number, dz: number, fx: number, fz: number, range: n
 	return dx * dx + dz * dz <= range * range and dx * fx + dz * fz >= 0
 end
 
+function Combat.credit(damageBy: { [number]: number }): { number }
+	local credited = {}
+	for userId, damage in damageBy do
+		if damage > 0 then
+			table.insert(credited, userId)
+		end
+	end
+	return credited
+end
+
 return Combat

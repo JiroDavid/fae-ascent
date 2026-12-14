@@ -33,8 +33,11 @@ function PlayerData.changed(player: Player)
 	if not account then
 		return
 	end
+	local character = account.slots[account.active]
+	player:SetAttribute("Armed", character.weapon.id ~= "")
+	player:SetAttribute("Level", character.level)
 	changed:FireClient(player, {
-		character = account.slots[account.active],
+		character = character,
 		gems = account.gems,
 		spins = account.spins,
 	})
