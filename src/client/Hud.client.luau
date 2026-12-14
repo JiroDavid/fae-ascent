@@ -104,7 +104,7 @@ goalDot.Rotation = 45
 
 -- status plate beside the minimap
 local plate =
-	Theme.panelFrame(gui, { Position = UDim2.fromOffset(14 + SIZE + 12, 12), Size = UDim2.fromOffset(268, 108) })
+	Theme.panelFrame(gui, { Position = UDim2.fromOffset(14 + SIZE + 12, 12), Size = UDim2.fromOffset(268, 92) })
 Theme.text(plate, {
 	Position = UDim2.fromOffset(12, 6),
 	Size = UDim2.fromOffset(180, 20),
@@ -176,7 +176,6 @@ local function bar(label: string, y: number, colour: Color3, height: number)
 end
 local healthBar = bar("HP", 37, Theme.health, 17)
 local manaBar = bar("MP", 60, Theme.mana, 14)
-local staminaBar = bar("ST", 80, Theme.stamina, 10)
 local xpBack = make("Frame", {
 	Position = UDim2.new(0, 10, 1, -8),
 	Size = UDim2.new(1, -20, 0, 3),
@@ -185,6 +184,64 @@ local xpBack = make("Frame", {
 }, plate)
 local xpFill =
 	make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, xpBack)
+
+-- stamina: a thin white line under the character that drains in from both ends
+local staminaGui = screen("Stamina", 3, true)
+local LINE = 360
+local holder = make(
+	"CanvasGroup",
+	{
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.66),
+		Size = UDim2.fromOffset(LINE, 9),
+		BackgroundTransparency = 1,
+		GroupTransparency = 1,
+	},
+	staminaGui
+)
+local function line(height: number, colour: Color3, transparency: number, z: number): Frame
+	local f = make(
+		"Frame",
+		{
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 0, 0, height),
+			BackgroundColor3 = colour,
+			BackgroundTransparency = transparency,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		},
+		holder
+	)
+	-- needle tips
+	make(
+		"UIGradient",
+		{
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.07, 0),
+				NumberSequenceKeypoint.new(0.93, 0),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		},
+		f
+	)
+	return f
+end
+line(1, Color3.new(1, 1, 1), 0.7, 1) -- the spent part stays as a faint hairline
+local edge = line(5, Color3.new(0, 0, 0), 0.65, 2)
+local fill = line(3, Color3.new(1, 1, 1), 0, 3)
+local fullSince = 0
+local function stamina(value: number, dt: number)
+	local ratio = math.clamp(value / 100, 0, 1)
+	fill.Size = UDim2.new(ratio, 0, 0, 3)
+	edge.Size = UDim2.new(ratio, 0, 0, 5)
+	fill.BackgroundColor3 = if ratio < 0.25 then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
+	-- out of the way once it has been full for a moment
+	fullSince = if ratio >= 0.995 then fullSince + dt else 0
+	local want = if fullSince > 0.8 then 1 else 0
+	holder.GroupTransparency += (want - holder.GroupTransparency) * math.min(1, dt * 10)
+end
 
 -- screen edge tint for damage, healing and level ups
 local fx = screen("ScreenEffects", 1, false)
@@ -362,7 +419,7 @@ RunService.PreRender:Connect(function(dt: number)
 	local mana = player:GetAttribute("Mana") or 100
 	healthBar(hum.Health, hum.MaxHealth, dt)
 	manaBar(mana, player:GetAttribute("MaxMana") or 100, dt)
-	staminaBar(player:GetAttribute("Stamina") or 100, 100, dt)
+	stamina(player:GetAttribute("Stamina") or 100, dt)
 
 	if player:GetAttribute("Effects") ~= false then
 		if hum.Health < lastHealth - 0.5 then
