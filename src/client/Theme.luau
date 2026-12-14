@@ -50,7 +50,9 @@ function Theme.fit(gui: ScreenGui)
 	local scale = Theme.make("UIScale", {}, gui)
 	local camera = workspace.CurrentCamera
 	local function apply()
-		scale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.62, 1)
+		local view = camera.ViewportSize
+		-- narrow windows shrink by width too, or the status panel runs under the quest box
+		scale.Scale = math.clamp(math.min(view.Y / 760, view.X / 1150), 0.55, 1)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(apply)
 	apply()

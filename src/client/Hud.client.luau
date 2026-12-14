@@ -36,15 +36,14 @@ local ring = make(
 	{ Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(SIZE, SIZE), BackgroundTransparency = 1 },
 	gui
 )
-local clip = make(
-	"CanvasGroup",
-	{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(60, 80, 60), BorderSizePixel = 0 },
-	ring
-)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, clip)
-local rim = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, ring)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, rim)
-make("UIStroke", { Color = Theme.panel, Thickness = 3 }, rim)
+local clip = make("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(60, 80, 60),
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+}, ring)
+local rim = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, ring)
+make("UIStroke", { Color = Theme.panel, Thickness = 2, Transparency = 0.2 }, rim)
 local scroll = MapImage.minimap(clip, SCALE, SIZE)
 make("TextLabel", {
 	BackgroundTransparency = 1,
@@ -264,7 +263,7 @@ local staminaGui = screen("Stamina", 3, true)
 local LINE = 360
 local holder = make("CanvasGroup", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.66),
+	Position = UDim2.fromScale(0.5, 0.72),
 	Size = UDim2.fromOffset(LINE, 9),
 	BackgroundTransparency = 1,
 	GroupTransparency = 1,
