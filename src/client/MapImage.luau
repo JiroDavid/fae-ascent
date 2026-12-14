@@ -144,7 +144,8 @@ end
 local function sharp(): any
 	if not image then
 		local ok, result = pcall(AssetService.CreateEditableImage, AssetService, { Size = Vector2.new(SHARP, SHARP) })
-		if not ok then
+		-- without the setting it warns and hands back nothing instead of erroring
+		if not ok or not result then
 			return nil
 		end
 		image = result

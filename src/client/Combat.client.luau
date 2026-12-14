@@ -469,6 +469,10 @@ RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1,
 		return
 	end
 	shake = math.max(0, shake - dt * 3.5)
+	-- the engine's default replicates in after our first write, so hold the limit
+	if player.CameraMaxZoomDistance ~= (if locked then 11 else 18) then
+		applyLock()
+	end
 	offset = offset:Lerp(if locked then SHOULDER else Vector3.zero, math.min(1, dt * 12))
 	local jolt = if player:GetAttribute("Shake") == false then 0 else shake
 	camera.CFrame *= CFrame.new(offset + Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * jolt)
