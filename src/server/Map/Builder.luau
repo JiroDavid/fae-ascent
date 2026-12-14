@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
+local Kit = require(script.Parent.Kit)
 
 local terrain = workspace.Terrain
 local world: Folder
@@ -221,6 +222,10 @@ end
 -- street furniture ------------------------------------------------------------
 
 local function barrel(x: number, z: number, parent: Instance)
+	if Kit.has("Barrel") then
+		Kit.solid(Kit.place("Barrel", at(x, z), parent).Body, Enum.CollisionFidelity.Hull)
+		return
+	end
 	local y = ground(x, z)
 	cylinder(Vector3.new(x, y, z), 3, 2.4, WOOD, Enum.Material.WoodPlanks, parent)
 	for _, h in { 0.7, 2.3 } do
@@ -236,6 +241,10 @@ local function barrel(x: number, z: number, parent: Instance)
 end
 
 local function crate(x: number, z: number, turn: number, parent: Instance)
+	if Kit.has("Crate") then
+		Kit.solid(Kit.place("Crate", at(x, z, turn), parent).Body, Enum.CollisionFidelity.Box)
+		return
+	end
 	local y = ground(x, z)
 	box(
 		CFrame.new(x, y + 1.2, z) * CFrame.Angles(0, turn, 0),
@@ -254,6 +263,12 @@ local function crate(x: number, z: number, turn: number, parent: Instance)
 end
 
 local function lamp(x: number, z: number, parent: Instance)
+	if Kit.has("Lamp") then
+		local made = Kit.place("Lamp", at(x, z), parent)
+		Kit.solid(made.Body, Enum.CollisionFidelity.Hull)
+		lightOn(made.Glow, 24, 1.3)
+		return
+	end
 	local y = ground(x, z)
 	cylinder(Vector3.new(x, y, z), 0.6, 1.8, DARKSTONE, Enum.Material.Slate, parent)
 	box(CFrame.new(x, y + 4.6, z), Vector3.new(0.5, 9, 0.5), IRON, Enum.Material.Metal, parent)
@@ -263,6 +278,10 @@ local function lamp(x: number, z: number, parent: Instance)
 end
 
 local function bench(x: number, z: number, turn: number, parent: Instance)
+	if Kit.has("Bench") then
+		Kit.solid(Kit.place("Bench", at(x, z, turn), parent).Body, Enum.CollisionFidelity.Box)
+		return
+	end
 	local base = at(x, z, turn)
 	box(base * CFrame.new(0, 1.5, 0), Vector3.new(6, 0.4, 1.8), WOOD, Enum.Material.WoodPlanks, parent)
 	trim(base * CFrame.new(0, 2.8, 0.85), Vector3.new(6, 1.6, 0.3), WOOD, Enum.Material.WoodPlanks, parent)
@@ -272,6 +291,10 @@ local function bench(x: number, z: number, turn: number, parent: Instance)
 end
 
 local function stall(x: number, z: number, turn: number, colour: Color3, parent: Instance)
+	if Kit.has("Stall") then
+		Kit.solid(Kit.place("Stall", at(x, z, turn), parent).Body, Enum.CollisionFidelity.Hull)
+		return
+	end
 	local base = at(x, z, turn)
 	box(base * CFrame.new(0, 1.6, 0), Vector3.new(9, 3.2, 4), WOOD, Enum.Material.WoodPlanks, parent)
 	for _, sx in { -4.2, 4.2 } do
@@ -316,7 +339,13 @@ local function leafTree(x: number, z: number, scale: number, turn: number, kind:
 	local y = ground(x, z)
 	local base = CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0)
 	local trunk = 9 * scale
-	cylinder(Vector3.new(x, y - 0.5, z), trunk, 1.8 * scale, WOOD, Enum.Material.Wood, parent)
+	local stem = cylinder(Vector3.new(x, y - 0.5, z), trunk, 1.8 * scale, WOOD, Enum.Material.Wood, parent)
+	local asset = if kind == "pine" then "Pine" elseif kind == "blossom" then "Blossom" else "TreeA"
+	if Kit.has(asset) then
+		stem.Transparency, stem.CastShadow = 1, false
+		Kit.place(asset, base, parent, Vector3.one * scale)
+		return
+	end
 	if kind == "pine" then
 		for i = 0, 3 do
 			local wide = (11 - i * 2.4) * scale
@@ -390,6 +419,16 @@ local function house(b: Map.Building, parent: Instance)
 	local sideways = math.abs(math.sin(b.turn)) > 0.5
 	local wide, deep = (if sideways then b.hz else b.hx) * 2, (if sideways then b.hx else b.hz) * 2
 	local base = at(b.x, b.z, b.turn)
+	local asset = if b.storeys == 1 then "HouseB" elseif b.storeys == 2 then "HouseA" else "HouseC"
+	if Kit.has(asset) then
+		-- the kit house is 18.5 by 17 studs with its trim; stretch it onto this plot
+		local sx, sz = wide / 18.5, deep / 17
+		local sy = math.clamp((sx + sz) / 2, 0.75, 1)
+		local made = Kit.place(asset, base, parent, Vector3.new(sx, sy, sz))
+		Kit.solid(made.Body, Enum.CollisionFidelity.Box)
+		Kit.solid(made.Roof, Enum.CollisionFidelity.Hull)
+		return
+	end
 	local roof, plaster = ROOFS[b.style % #ROOFS + 1], PLASTER[b.style // 7 % #PLASTER + 1]
 	local stone = b.style % 4 == 0
 	local wall = if stone then STONE else plaster
@@ -1002,6 +1041,8 @@ local function city()
 					crate(px, pz, n, props)
 				elseif n % 17 == 0 then
 					bench(px, pz, n, props)
+				elseif Kit.has("Bush") then
+					Kit.place("Bush", at(px, pz, n), props, Vector3.one * 0.6)
 				else
 					ball(
 						Vector3.new(px, ground(px, pz) + 0.6, pz),
@@ -1585,6 +1626,11 @@ local function wilds()
 		local s, y = prop.scale, ground(prop.x, prop.z)
 		if prop.kind == "tree" or prop.kind == "pine" or prop.kind == "blossom" then
 			leafTree(prop.x, prop.z, s, prop.turn, prop.kind, trees)
+		elseif prop.kind == "rock" and Kit.has("Rock") then
+			local made = Kit.place("Rock", at(prop.x, prop.z, prop.turn), small, Vector3.one * s * 0.85)
+			Kit.solid(made.Body, Enum.CollisionFidelity.Hull)
+		elseif prop.kind == "bush" and Kit.has("Bush") then
+			Kit.place("Bush", at(prop.x, prop.z, prop.turn), small, Vector3.one * s)
 		elseif prop.kind == "rock" then
 			box(
 				CFrame.new(prop.x, y + s, prop.z) * CFrame.Angles(prop.turn * 0.1, prop.turn, 0.2),
