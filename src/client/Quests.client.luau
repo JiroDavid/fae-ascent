@@ -10,6 +10,7 @@ local Npcs = require(Shared.Data.Npcs)
 local Quests = require(Shared.Data.Quests)
 local Recipes = require(Shared.Data.Recipes)
 local Progression = require(Shared.Rules.Progression)
+local Tips = require(Shared.Rules.Tips)
 
 local player = Players.LocalPlayer
 local ORDER = { "first_blade", "sharper_edge", "earn_supper", "shadow_at_gate" }
@@ -54,6 +55,18 @@ end
 local tracker = label(
 	gui,
 	{ Position = UDim2.fromOffset(16, 70), Size = UDim2.fromOffset(250, 220), Text = "Loading your save..." }
+)
+
+local tip = label(
+	gui,
+	{
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 44),
+		Size = UDim2.new(0.6, 0, 0, 40),
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(255, 235, 150),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}
 )
 
 local window = make("Frame", {
@@ -255,6 +268,7 @@ local function refresh()
 		table.insert(lines, table.concat(bag, ", "))
 	end
 	tracker.Text = table.concat(lines, "\n")
+	tip.Text = Tips.current(p) or ""
 	local npcs = workspace:FindFirstChild("Npcs")
 	local model = npcs and nextNpc and npcs:FindFirstChild(nextNpc)
 	marker.Adornee = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?

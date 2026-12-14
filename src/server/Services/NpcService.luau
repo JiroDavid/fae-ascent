@@ -45,7 +45,7 @@ local function build(id: string, folder: Folder, onTalk: (Player) -> ())
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "Talk", Npcs[id].name
 	prompt.MaxActivationDistance = 9
-	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.ButtonY
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = root
 	prompt.Triggered:Connect(onTalk)
@@ -66,7 +66,7 @@ function NpcService.start()
 			if #Quest.record(character, { kind = "talk", target = id }) > 0 then
 				PlayerData.changed(player)
 			end
-			if id == "tower_keeper" then
+			if id == "tower_keeper" and character.quests.active.shadow_at_gate then
 				AnalyticsLog.step(player, "reach gate")
 			end
 			dialogue:FireClient(player, id)

@@ -68,7 +68,7 @@ function GatherService.start()
 		prompt.ActionText, prompt.ObjectText = node.verb, Items[node.item].name
 		prompt.HoldDuration = 2
 		prompt.MaxActivationDistance = 8
-		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.ButtonY
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = part
 		part.Parent = folder

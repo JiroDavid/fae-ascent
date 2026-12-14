@@ -9,7 +9,11 @@ return {
 	end,
 	["unknown item and bad count refused"] = function()
 		local p = Progression.newProfile()
-		assert(not Inventory.add(p, "nope", 1) and not Inventory.add(p, "carrot", -1) and not Inventory.add(p, "carrot", 1.5))
+		assert(
+			not Inventory.add(p, "nope", 1)
+				and not Inventory.add(p, "carrot", -1)
+				and not Inventory.add(p, "carrot", 1.5)
+		)
 	end,
 	["removing the last one clears the entry"] = function()
 		local p = Progression.newProfile()

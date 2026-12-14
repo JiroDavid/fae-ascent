@@ -78,7 +78,8 @@ local function telegraph(at: Vector3, size: number, time: number)
 	Debris:AddItem(p, time + 0.05)
 end
 
-local function prey(zone: Zone): (BasePart?, Humanoid?)
+local function prey(zone: Zone, from: Vector3): (BasePart?, Humanoid?)
+	local roots, hums, points = {}, {}, {}
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -89,8 +90,14 @@ local function prey(zone: Zone): (BasePart?, Humanoid?)
 			and hum.Health > 0
 			and ((root.Position - zone.centre) * Vector3.new(1, 0, 1)).Magnitude < zone.radius
 		then
-			return root, hum
+			table.insert(roots, root)
+			table.insert(hums, hum)
+			table.insert(points, { root.Position.X, root.Position.Z })
 		end
+	end
+	local best = Combat.nearest(from.X, from.Z, points)
+	if best then
+		return roots[best], hums[best]
 	end
 	return nil, nil
 end
@@ -174,7 +181,7 @@ local function spawnMob(kind: string, home: Vector3)
 			pose(0, flinch * 1.4, 1 - flinch)
 			return
 		end
-		local target, victim = prey(zone)
+		local target, victim = prey(zone, position)
 		local goal = if target
 			then target.Position
 			else home + Vector3.new(math.sin(clock * 0.3 + home.Z) * 5, 0, math.cos(clock * 0.23 + home.X) * 5)

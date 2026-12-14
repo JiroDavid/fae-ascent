@@ -480,9 +480,11 @@ RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1,
 	end
 end)
 
-hitFx.OnClientEvent:Connect(function(position: Vector3, damage: number)
-	freeze = 0.07
-	shake = math.max(shake, 0.3)
+hitFx.OnClientEvent:Connect(function(position: Vector3, damage: number, attacker: number)
+	if attacker == player.UserId then
+		freeze = 0.07
+		shake = math.max(shake, 0.3)
+	end
 	sound(128314503038887, 0.5, math.random(95, 115) / 100)
 	sparks(position, PALE, 22, 28)
 	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + Vector3.new(math.random(-2, 2), 2, 0)), PALE)

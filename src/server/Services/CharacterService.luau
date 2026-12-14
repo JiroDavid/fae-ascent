@@ -66,7 +66,7 @@ function CharacterService.refresh(player: Player)
 	local char = player.Character
 	local character = PlayerData.get(player)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not (char and character and hum) then
+	if not (char and character and hum) or hum.Health <= 0 then
 		return
 	end
 	local maxHealth = Progression.stats(character.level).maxHealth

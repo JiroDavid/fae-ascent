@@ -21,17 +21,6 @@ local function weaponAttack(character: Progression.Profile): number
 	return attack + character.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 end
 
-local function inShape(move: string, rel: Vector3, range: number): boolean
-	if move == "starfall" then
-		return rel.Magnitude <= range
-	elseif move == "crescent" then
-		return rel.Magnitude <= range and rel.Z < 0 and math.abs(rel.X) < 8
-	elseif move == "voidStep" then
-		return math.abs(rel.X) < 7 and rel.Z > -4 and rel.Z < 28
-	end
-	return Combat.inReach(rel.X, rel.Z, 0, -1, range)
-end
-
 function CombatService.start(mobs: Folder)
 	local useMove = Net.event("UseMove")
 	local hitFx = Net.event("HitFx")
@@ -51,17 +40,20 @@ function CombatService.start(mobs: Folder)
 		end
 		local times = lastUsed[player] or {}
 		lastUsed[player] = times
+		local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		-- small allowance for network jitter
-		if not Combat.canUse(times, id, os.clock() + 0.08) then
+		if not origin or not Combat.begin(times, id, os.clock() + 0.1) then
 			return
 		end
-		times[id] = os.clock()
+		-- the dash moves the client before the hit lands, so void step is measured from where it began
+		local from = origin.CFrame
 		task.wait(Moves[id].hit)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not root or hum.Health <= 0 then
 			return
 		end
 		local damage = Combat.damage(id, Progression.stats(character.level).power, weaponAttack(character))
+		local frame = if id == "voidStep" then from else root.CFrame
 		local targets = mobs:GetChildren()
 		local dummies = workspace:FindFirstChild("Dummies")
 		if dummies then
@@ -72,14 +64,13 @@ function CombatService.start(mobs: Folder)
 		for _, model in targets do
 			local target = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local targetHum = model:FindFirstChildOfClass("Humanoid")
-			if
-				target
-				and targetHum
-				and targetHum.Health > 0
-				and inShape(id, root.CFrame:PointToObjectSpace(target.Position), Moves[id].range)
-			then
+			if target and targetHum and targetHum.Health > 0 then
+				local rel = frame:PointToObjectSpace(target.Position)
+				if not Combat.hits(id, rel.X, rel.Y, rel.Z) then
+					continue
+				end
 				AnalyticsLog.step(player, "first hit")
-				hitFx:FireAllClients(target.Position, damage)
+				hitFx:FireAllClients(target.Position, damage, player.UserId)
 				MobService.hit(model :: Model, player, damage)
 			end
 		end
