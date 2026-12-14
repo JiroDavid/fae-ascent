@@ -3,7 +3,8 @@
 local Map = {}
 
 Map.SIZE = 1000 -- half width of the world
-Map.GROUND = 2
+-- smooth terrain renders flat ground on the 4 stud voxel line, so build to that
+Map.GROUND = 4
 -- the walled city fills the south end, the tower stands at the north
 Map.CITY = { x0 = -270, x1 = 270, z0 = 250, z1 = 800 }
 Map.PLAZA = { x = 0, z = 520, r = 42 }

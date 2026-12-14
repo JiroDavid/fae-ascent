@@ -45,7 +45,7 @@ local function build(id: string, folder: Folder, onTalk: (Player) -> ())
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
-	model:PivotTo(CFrame.lookAt(place.position, Vector3.new(0, place.position.Y, 10)))
+	model:PivotTo(CFrame.lookAt(place.position, place.position + Vector3.new(0, 0, if id == "cook" then -10 else 10)))
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayName = Npcs[id].name
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
