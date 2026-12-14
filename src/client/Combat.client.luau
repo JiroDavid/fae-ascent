@@ -490,6 +490,46 @@ RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1,
 	end
 end)
 
+-- pops in large, settles, then drifts up and fades; other players' hits stay small
+local function damageNumber(position: Vector3, damage: number, mine: boolean)
+	local offset = Vector3.new(math.random(-20, 20) / 10, 2 + math.random(0, 10) / 10, math.random(-10, 10) / 10)
+	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + offset), PALE)
+	anchor.Transparency = 1
+	local heavy = damage >= 30
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 90)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Bangers
+	label.TextSize = (if heavy then 54 else 38) * (if mine then 1 else 0.6)
+	label.TextColor3 = if heavy then Color3.fromRGB(255, 176, 60) else Color3.new(1, 1, 1)
+	label.Text = tostring(damage)
+	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = if heavy then Color3.fromRGB(120, 24, 20) else Color3.fromRGB(20, 22, 36)
+	stroke.Parent = label
+	local pop = Instance.new("UIScale")
+	pop.Scale = 2
+	pop.Parent = label
+	TweenService:Create(pop, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	TweenService
+		:Create(
+			anchor,
+			TweenInfo.new(0.9, Enum.EasingStyle.Quad),
+			{ Position = anchor.Position + Vector3.new(0, 3.5, 0) }
+		)
+		:Play()
+	local fade = TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.55)
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+	Debris:AddItem(anchor, 0.95)
+end
+
 hitFx.OnClientEvent:Connect(function(position: Vector3, damage: number, attacker: number)
 	if attacker == player.UserId then
 		freeze = 0.07
@@ -497,23 +537,7 @@ hitFx.OnClientEvent:Connect(function(position: Vector3, damage: number, attacker
 	end
 	sound(128314503038887, 0.5, math.random(95, 115) / 100)
 	sparks(position, PALE, 22, 28)
-	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + Vector3.new(math.random(-2, 2), 2, 0)), PALE)
-	anchor.Transparency = 1
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(120, 50)
-	gui.AlwaysOnTop = true
-	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Bangers
-	label.TextSize = if damage >= 30 then 42 else 30
-	label.TextColor3 = if damage >= 30 then Color3.fromRGB(255, 120, 150) else PALE
-	label.TextStrokeTransparency = 0
-	label.Text = tostring(damage)
-	label.Parent = gui
-	TweenService:Create(anchor, TweenInfo.new(0.7), { Position = anchor.Position + Vector3.new(0, 3, 0) }):Play()
-	Debris:AddItem(anchor, 0.7)
+	damageNumber(position, damage, attacker == player.UserId)
 end)
 
 local hud = Instance.new("ScreenGui")

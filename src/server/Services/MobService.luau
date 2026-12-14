@@ -13,6 +13,7 @@ local PlayerData = require(script.Parent.PlayerDataService)
 local CharacterService = require(script.Parent.CharacterService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local ground = require(script.Parent.Ground)
+local Net = require(ReplicatedStorage.Shared.Net)
 
 type Look = { body: BasePart, parts: { [BasePart]: CFrame }, height: number }
 type Zone = { centre: Vector3, radius: number, speed: number, reach: number, windup: number }
@@ -107,6 +108,8 @@ local function prey(zone: Zone, from: Vector3, within: number?): (BasePart?, Hum
 	return nil, nil
 end
 
+local xpFx = Net.event("XpFx")
+
 local function reward(model: Model, kind: string)
 	local damage = damageBy[model] or {}
 	damageBy[model] = nil
@@ -116,6 +119,7 @@ local function reward(model: Model, kind: string)
 		if player and character then
 			local coins = character.coins
 			local levels = Reward.kill(character, kind)
+			xpFx:FireClient(player, model:GetPivot().Position, Mobs[kind].xp)
 			AnalyticsLog.coins(player, character.coins - coins, character.coins, kind)
 			AnalyticsLog.step(player, "first kill")
 			if levels > 0 then
