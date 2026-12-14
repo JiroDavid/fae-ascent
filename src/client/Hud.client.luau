@@ -401,6 +401,8 @@ local function replan()
 	end
 	goal = Guide.target(character, root.Position.X, root.Position.Z)
 	path = if goal then Route.find(root.Position.X, root.Position.Z, goal.x, goal.z) else {}
+	-- the place markers leave the quest destination to the quest beacon
+	player:SetAttribute("Goal", if goal then Vector3.new(goal.x, 0, goal.z) else nil)
 end
 
 local lastLevel: number? = nil

@@ -185,18 +185,14 @@ local function sky()
 		{ StarCount = 5000, MoonAngularSize = 17, SunAngularSize = 11, CelestialBodiesShown = true },
 		Lighting
 	)
-	effect(
-		"Atmosphere",
-		{
-			Density = 0.27,
-			Offset = 0.2,
-			Haze = 1.2,
-			Glare = 0,
-			Color = Color3.fromRGB(72, 86, 140),
-			Decay = Color3.fromRGB(34, 38, 84),
-		},
-		Lighting
-	)
+	effect("Atmosphere", {
+		Density = 0.27,
+		Offset = 0.2,
+		Haze = 1.2,
+		Glare = 0,
+		Color = Color3.fromRGB(72, 86, 140),
+		Decay = Color3.fromRGB(34, 38, 84),
+	}, Lighting)
 	effect("Clouds", { Cover = 0.46, Density = 0.22, Color = Color3.fromRGB(150, 164, 214) }, terrain)
 	effect("BloomEffect", { Intensity = 0.8, Size = 34, Threshold = 1 }, Lighting)
 	effect("SunRaysEffect", { Intensity = 0.04, Spread = 0.6 }, Lighting)
