@@ -87,6 +87,7 @@ local function lightOn(p: BasePart, range: number, brightness: number)
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = GLOW, range, brightness
 	light.Parent = p
+	light:AddTag("NightLight")
 end
 
 local function group(name: string, always: boolean?): Model
@@ -370,15 +371,17 @@ end
 
 local function window(base: CFrame, x: number, y: number, z: number, lit: boolean, parent: Instance)
 	trim(base * CFrame.new(x, y, z), Vector3.new(3, 3.6, 0.3), BEAM, Enum.Material.Wood, parent)
-	trim(
+	local pane = trim(
 		base * CFrame.new(x, y, z - 0.12),
 		Vector3.new(2.4, 3, 0.2),
 		if lit then GLOW else Color3.fromRGB(122, 168, 206),
 		if lit then Enum.Material.Neon else Enum.Material.Glass,
 		parent
-	).Transparency = if lit
-		then 0.15
-		else 0
+	)
+	if lit then
+		pane.Transparency = 0.15
+		pane:AddTag("NightLight")
+	end
 	trim(base * CFrame.new(x, y, z - 0.26), Vector3.new(0.22, 3, 0.1), BEAM, Enum.Material.Wood, parent)
 	trim(base * CFrame.new(x, y, z - 0.26), Vector3.new(2.4, 0.22, 0.1), BEAM, Enum.Material.Wood, parent)
 end
