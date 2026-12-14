@@ -140,14 +140,28 @@ local function paint(PIXELS: number): buffer
 	return pixels
 end
 
--- needs "Allow Mesh & Image APIs" in the experience's security settings
+-- needs "Allow Mesh & Image APIs" in the experience's security settings. Without it the calls
+-- only warn, so write a pixel and read it back to find out
+local usable: boolean? = nil
+local function canDraw(): boolean
+	if usable == nil then
+		local ok, value = pcall(function()
+			local probe = AssetService:CreateEditableImage({ Size = Vector2.new(1, 1) })
+			local pixel = buffer.create(4)
+			buffer.fill(pixel, 0, 255)
+			probe:WritePixelsBuffer(Vector2.zero, Vector2.one, pixel)
+			local back = buffer.readu8(probe:ReadPixelsBuffer(Vector2.zero, Vector2.one), 0)
+			probe:Destroy()
+			return back
+		end)
+		usable = ok and value == 255
+	end
+	return usable == true
+end
+
 local function sharp(): any
-	if not image then
-		local ok, result = pcall(AssetService.CreateEditableImage, AssetService, { Size = Vector2.new(SHARP, SHARP) })
-		-- without the setting it warns and hands back nothing instead of erroring
-		if not ok or not result then
-			return nil
-		end
+	if not image and canDraw() then
+		local result = AssetService:CreateEditableImage({ Size = Vector2.new(SHARP, SHARP) })
 		image = result
 		content = Content.fromObject(result)
 		task.spawn(function()
