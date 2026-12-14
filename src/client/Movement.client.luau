@@ -545,3 +545,29 @@ player:GetAttributeChangedSignal("Outfit"):Connect(function()
 		rig(player.Character)
 	end
 end)
+
+-- ladders: walk into one to go up. Connected last so it wins over wall running and gliding
+local CollectionService = game:GetService("CollectionService")
+RunService.PreSimulation:Connect(function(dt: number)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (root and hum) or hum.MoveDirection.Magnitude < 0.1 then
+		return
+	end
+	for _, tagged in CollectionService:GetTagged("Ladder") do
+		local ladder = tagged :: BasePart
+		local at = ladder.CFrame:PointToObjectSpace(root.Position)
+		-- it lets go a little above the top, so you clear the deck edge
+		local near = math.abs(at.X) < 2.2 and math.abs(at.Z) < 2.5 and math.abs(at.Y) < ladder.Size.Y / 2 + 3
+		local side = if at.Z < 0 then -1 else 1
+		local towards = hum.MoveDirection:Dot(ladder.CFrame.LookVector * side) > 0.3
+		if near and towards then
+			-- hold the body against the rungs, or walking carries it straight through
+			local held = ladder.CFrame * CFrame.new(at.X, at.Y + 20 * dt, side * 1.3)
+			root.CFrame = root.CFrame.Rotation + held.Position
+			root.AssemblyLinearVelocity = Vector3.new(0, 20, 0)
+			hum:ChangeState(Enum.HumanoidStateType.Climbing)
+		end
+	end
+end)

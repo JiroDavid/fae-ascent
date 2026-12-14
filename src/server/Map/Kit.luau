@@ -2,13 +2,19 @@
 -- places the Blender kit; templates live in ServerStorage.FaeKit, imported from art/out/kit.fbx
 local ServerStorage = game:GetService("ServerStorage")
 
-local Data = require(script.Parent.KitData)
+local Data: { [string]: Vector3 } = {}
+for _, source in { require(script.Parent.KitData), require(script.Parent.LandData) } do
+	for name, offset in source :: any do
+		Data[name] = offset
+	end
+end
 
 local GLOW = Color3.fromRGB(196, 112, 58)
+local SEAL = Color3.fromRGB(96, 190, 255)
 
 -- what you bump into, in the asset's own studs: size, centre, and whether it shows.
 -- Shown ones sit just inside the walls so the camera stops at them too.
-type Collider = { Vector3 | boolean }
+type Collider = { any } -- size, centre, shows, class ("Part" unless given)
 local function house(eave: number): { Collider }
 	local ground = 10.2
 	local list: { Collider } = {
@@ -26,7 +32,33 @@ local function house(eave: number): { Collider }
 	return list
 end
 
+local function watch(): { Collider }
+	local list: { Collider } = {
+		{ Vector3.new(15, 0.8, 15), Vector3.new(0, 28, 0), false },
+		{ Vector3.new(0.6, 4, 15), Vector3.new(-7.1, 30.4, 0), false },
+		{ Vector3.new(0.6, 4, 15), Vector3.new(7.1, 30.4, 0), false },
+		{ Vector3.new(15, 4, 0.6), Vector3.new(0, 30.4, 7.1), false },
+		{ Vector3.new(5.4, 4, 0.6), Vector3.new(-4.7, 30.4, -7.1), false },
+		{ Vector3.new(5.4, 4, 0.6), Vector3.new(4.7, 30.4, -7.1), false },
+		{ Vector3.new(3, 34, 1), Vector3.new(0, 13, -7.9), false, "Ladder" },
+	}
+	for _, x in { -5.5, 5.5 } do
+		for _, z in { -5.5, 5.5 } do
+			table.insert(list, { Vector3.new(1.4, 28, 1.4), Vector3.new(x, 14, z), false })
+		end
+	end
+	return list
+end
+
 local COLLIDERS: { [string]: { Collider } } = {
+	Wall = {
+		{ Vector3.new(24, 24, 6.4), Vector3.new(0, 12, 0), true },
+		{ Vector3.new(24, 1.2, 8.4), Vector3.new(0, 24.6, 0), false },
+	},
+	WallTower = { { Vector3.new(19.4, 40, 19.4), Vector3.new(0, 20, 0), true, "Cylinder" } },
+	Gate = { { Vector3.new(24, 11, 9.6), Vector3.new(0, 28.5, 0), true } },
+	Watch = watch(),
+	Doors = { { Vector3.new(50, 60, 2), Vector3.new(0, 30, 0.5), false } },
 	HouseA = house(18.6),
 	HouseB = house(10.2),
 	HouseC = house(27),
@@ -62,7 +94,7 @@ function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector
 		if template then
 			local p = template:Clone()
 			p.Size = template.Size * by
-			p.CFrame = origin * CFrame.new((Data :: { [string]: Vector3 })[key] * by)
+			p.CFrame = origin * CFrame.new(Data[key] * by)
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 			if suffix == "Glow" then
 				for _, child in p:GetChildren() do
@@ -71,8 +103,13 @@ function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector
 					end
 				end
 				p.TextureID, p.Material, p.Color, p.CastShadow = "", Enum.Material.Neon, GLOW, false
-				p:SetAttribute("NightColor", GLOW)
-				p:AddTag("NightLight")
+				if name == "Doors" then
+					-- the tower's seal is magic, so it stays lit and blue
+					p.Color = SEAL
+				else
+					p:SetAttribute("NightColor", GLOW)
+					p:AddTag("NightLight")
+				end
 			end
 			p.Parent = parent
 			placed[suffix] = p
@@ -84,14 +121,26 @@ end
 function Kit.collide(name: string, origin: CFrame, parent: Instance, scale: Vector3?)
 	local by = scale or Vector3.one
 	for _, c in COLLIDERS[name] or {} do
-		local p = Instance.new("Part")
+		local size, centre = c[1] * by, c[2] * by
+		local p: BasePart = Instance.new("Part")
 		p.Name = "Collider"
 		p.Anchored = true
-		p.Size = (c[1] :: Vector3) * by
-		p.CFrame = origin * CFrame.new((c[2] :: Vector3) * by)
+		p.Size = size
+		p.CFrame = origin * CFrame.new(centre)
+		if c[4] == "Cylinder" then
+			-- a cylinder's long axis is X, so stand it on end
+			(p :: Part).Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(size.Y, size.X, size.Z)
+			p.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		end
 		p.Transparency = if c[3] then 0 else 1
 		p.Color, p.Material = Color3.fromRGB(214, 200, 176), Enum.Material.SmoothPlastic
 		p.CastShadow, p.CanTouch = false, false
+		if c[4] == "Ladder" then
+			-- the client climbs it; solid, it would block the way onto the deck
+			p.CanCollide, p.CanQuery = false, false
+			p:AddTag("Ladder")
+		end
 		p.Parent = parent
 	end
 end

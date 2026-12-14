@@ -878,6 +878,17 @@ local function walls()
 			return
 		end
 		local frame = CFrame.lookAt((a + b) / 2 + Vector3.new(0, Map.GROUND, 0), Vector3.new(bx, Map.GROUND, bz))
+		if Kit.has("Wall") then
+			local count = math.max(1, math.round(length / 24))
+			local scale = Vector3.new(length / (count * 24), 1, 1)
+			for i = 1, count do
+				local piece = frame * CFrame.new(0, 0, -length / 2 + (i - 0.5) * length / count)
+				piece *= CFrame.Angles(0, math.pi / 2, 0)
+				Kit.place("Wall", piece, w, scale)
+				Kit.collide("Wall", piece, w, scale)
+			end
+			return
+		end
 		box(frame * CFrame.new(0, 12, 0), Vector3.new(7, 26, length), STONE, Enum.Material.Brick, w)
 		trim(frame * CFrame.new(0, 24.6, 0), Vector3.new(8.6, 1.4, length), DARKSTONE, Enum.Material.Slate, w)
 		for d = -length / 2 + 3, length / 2 - 3, 8 do
@@ -885,6 +896,12 @@ local function walls()
 		end
 	end
 	local function tower(x: number, z: number)
+		if Kit.has("WallTower") then
+			local origin = CFrame.new(x, Map.GROUND, z)
+			Kit.place("WallTower", origin, w)
+			Kit.collide("WallTower", origin, w)
+			return
+		end
 		cylinder(Vector3.new(x, Map.GROUND - 1, z), 40, 20, STONE, Enum.Material.Brick, w)
 		cylinder(Vector3.new(x, Map.GROUND + 38, z), 3, 23, DARKSTONE, Enum.Material.Slate, w)
 		for i = 0, 3 do
@@ -923,6 +940,11 @@ local function walls()
 				ROOFS[1],
 				w
 			)
+		end
+		if Kit.has("Gate") then
+			Kit.place("Gate", frame, w)
+			Kit.collide("Gate", frame, w)
+			continue
 		end
 		box(frame * CFrame.new(0, 29, 0), Vector3.new(gap * 2 + 2, 10, 11), STONE, Enum.Material.Brick, w)
 		gable(frame * CFrame.new(0, 34, 0), gap * 2 + 2, 12, 9, ROOFS[2], w)
@@ -1245,6 +1267,12 @@ end
 
 local function watchtower(x: number, z: number, parent: Instance)
 	local y = ground(x, z)
+	if Kit.has("Watch") then
+		local made = Kit.place("Watch", at(x, z), parent)
+		Kit.collide("Watch", at(x, z), parent)
+		lightOn(made.Glow, 30, 1.2)
+		return
+	end
 	for _, dx in { -5, 5 } do
 		for _, dz in { -5, 5 } do
 			box(CFrame.new(x + dx, y + 14, z + dz), Vector3.new(1.4, 28, 1.4), WOOD, Enum.Material.Wood, parent)
@@ -1512,11 +1540,21 @@ local function theTower()
 		local tall = 250
 		local fade = math.clamp((i - FADE_FROM) / (TIERS - FADE_FROM), 0, 1)
 		local tier = { cylinder(Vector3.new(x, y, z), tall, width, STONE, Enum.Material.Limestone, t) }
+		local function add(name: string, origin: CFrame, scale: Vector3?)
+			for _, p in Kit.place(name, origin, t, scale) do
+				table.insert(tier, p)
+			end
+		end
 		if i < TIERS then
-			table.insert(
-				tier,
-				cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
-			)
+			if Kit.has("Band") then
+				local across = (width + 14) / 108.8
+				add("Band", CFrame.new(x, y + tall - 6, z), Vector3.new(across, 1.4, across))
+			else
+				table.insert(
+					tier,
+					cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
+				)
+			end
 			local ring = cylinder(
 				Vector3.new(x, y + tall + 1, z),
 				3,
@@ -1531,7 +1569,13 @@ local function theTower()
 		for k = 0, 11 do
 			local out = CFrame.new(x, y, z) * CFrame.Angles(0, k / 12 * math.pi * 2, 0)
 			-- the detail is only worth drawing where it can be made out
-			if i <= FADE_FROM then
+			-- the great doors take the south face of the first tier
+			local atDoors = i == 1 and k == 6
+			if i <= FADE_FROM and Kit.has("Buttress") then
+				if not atDoors then
+					add("Buttress", out * CFrame.new(0, 0, -width / 2 + 0.8))
+				end
+			elseif i <= FADE_FROM then
 				table.insert(
 					tier,
 					trim(
@@ -1545,6 +1589,14 @@ local function theTower()
 			end
 			if i <= 10 then
 				for level = 1, 3 do
+					if i == 1 and level == 1 and (k == 5 or k == 6) then
+						continue
+					end
+					if Kit.has("Window") then
+						local face = out * CFrame.Angles(0, math.pi / 12, 0)
+						add("Window", face * CFrame.new(0, tall * level / 4, -width / 2), Vector3.one * 1.5)
+						continue
+					end
 					trim(
 						out * CFrame.Angles(0, math.pi / 12, 0) * CFrame.new(0, tall * level / 4, -width / 2),
 						Vector3.new(5, 16, 2),
@@ -1606,6 +1658,12 @@ local function theTower()
 	end
 	-- great doors at the foot
 	local front = z + widths[1] / 2
+	if Kit.has("Doors") then
+		local origin = CFrame.new(x, ground(x, front), front + 1.5) * CFrame.Angles(0, math.pi, 0)
+		Kit.place("Doors", origin, arena)
+		Kit.collide("Doors", origin, arena)
+		return
+	end
 	arch(Vector3.new(x - 24, 0, front + 6), Vector3.new(x + 24, 0, front + 6), 44, arena)
 	trim(
 		CFrame.new(x, ground(x, front) + 24, front + 1),
