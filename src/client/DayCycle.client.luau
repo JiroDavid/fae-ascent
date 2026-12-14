@@ -51,7 +51,9 @@ local function light(instance: Instance, on: boolean)
 		instance.Enabled = on
 	elseif instance:IsA("BasePart") then
 		instance.Material = if on then Enum.Material.Neon else Enum.Material.Glass
-		instance.Color = if on then rgb(255, 206, 128) else rgb(122, 168, 206)
+		-- large glowing panes need a deeper colour or bloom turns them white
+		local warm = instance:GetAttribute("NightColor") or rgb(255, 206, 128)
+		instance.Color = if on then warm :: Color3 else rgb(122, 168, 206)
 	end
 end
 CollectionService:GetInstanceAddedSignal("NightLight"):Connect(function(instance)
