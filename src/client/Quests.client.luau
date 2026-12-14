@@ -57,17 +57,14 @@ local tracker = label(
 	{ Position = UDim2.fromOffset(16, 70), Size = UDim2.fromOffset(250, 220), Text = "Loading your save..." }
 )
 
-local tip = label(
-	gui,
-	{
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 44),
-		Size = UDim2.new(0.6, 0, 0, 40),
-		TextSize = 16,
-		TextColor3 = Color3.fromRGB(255, 235, 150),
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}
-)
+local tip = label(gui, {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 44),
+	Size = UDim2.new(0.6, 0, 0, 40),
+	TextSize = 16,
+	TextColor3 = Color3.fromRGB(255, 235, 150),
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
 
 local window = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),

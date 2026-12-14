@@ -39,6 +39,8 @@ return {
 		assert(not Combat.hits("starfall", 0, -20, 0))
 	end,
 	["enemies go for the closest player"] = function()
+		assert(Combat.nearest(0, 0, { { 12, 0 } }, 9) == nil)
+		assert(Combat.nearest(0, 0, { { 8, 0 } }, 9) == 1)
 		assert(Combat.nearest(0, 0, { { 10, 0 }, { 0, -3 }, { 5, 5 } }) == 2)
 		assert(Combat.nearest(0, 0, {}) == nil)
 	end,

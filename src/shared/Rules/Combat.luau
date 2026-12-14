@@ -47,11 +47,11 @@ function Combat.hits(moveId: string, dx: number, dy: number, dz: number): boolea
 end
 
 -- index of the closest {x, z} point
-function Combat.nearest(x: number, z: number, points: { { number } }): number?
+function Combat.nearest(x: number, z: number, points: { { number } }, within: number?): number?
 	local best: number?, closest = nil, math.huge
 	for i, point in points do
 		local distance = (point[1] - x) ^ 2 + (point[2] - z) ^ 2
-		if distance < closest then
+		if distance < closest and (within == nil or distance <= within * within) then
 			best, closest = i, distance
 		end
 	end

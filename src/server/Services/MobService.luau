@@ -78,7 +78,7 @@ local function telegraph(at: Vector3, size: number, time: number)
 	Debris:AddItem(p, time + 0.05)
 end
 
-local function prey(zone: Zone, from: Vector3): (BasePart?, Humanoid?)
+local function prey(zone: Zone, from: Vector3, within: number?): (BasePart?, Humanoid?)
 	local roots, hums, points = {}, {}, {}
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
@@ -95,7 +95,7 @@ local function prey(zone: Zone, from: Vector3): (BasePart?, Humanoid?)
 			table.insert(points, { root.Position.X, root.Position.Z })
 		end
 	end
-	local best = Combat.nearest(from.X, from.Z, points)
+	local best = Combat.nearest(from.X, from.Z, points, within)
 	if best then
 		return roots[best], hums[best]
 	end
@@ -181,7 +181,8 @@ local function spawnMob(kind: string, home: Vector3)
 			pose(0, flinch * 1.4, 1 - flinch)
 			return
 		end
-		local target, victim = prey(zone, position)
+		-- slimes leave you alone until you get close or hit one, so a new player is not swarmed
+		local target, victim = prey(zone, position, if kind == "slime" and hum.Health >= hum.MaxHealth then 9 else nil)
 		local goal = if target
 			then target.Position
 			else home + Vector3.new(math.sin(clock * 0.3 + home.Z) * 5, 0, math.cos(clock * 0.23 + home.X) * 5)
