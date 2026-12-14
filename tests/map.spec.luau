@@ -6,6 +6,17 @@ local function overlaps(a, b)
 end
 
 return {
+	["the frontier has height worth flying over"] = function()
+		assert(Map.SIZE >= 5000)
+		assert(Map.height(2000, -2700) < Map.GROUND, "no river in the gorge")
+		assert(Map.height(-2500, -800) > 280, "no mesa")
+		assert(Map.material(Map.greatLake.x + 500, Map.greatLake.z) == "Water")
+		local peak = 0
+		for x = -4000, 4000, 100 do
+			peak = math.max(peak, Map.height(x, -3600))
+		end
+		assert(peak > 600, peak)
+	end,
 	["you spawn at one end and the tower is at the other"] = function()
 		assert(Map.spawn[2] > 600 and Map.tower[2] < -700)
 		assert(Map.inCity(Map.spawn[1], Map.spawn[2]))
@@ -14,7 +25,7 @@ return {
 		assert(Map.height(0, 500) == Map.GROUND and Map.height(200, 300) == Map.GROUND)
 		assert(Map.material(Map.areas.lake.x, Map.areas.lake.z) == "Water")
 		assert(Map.material(120, Map.riverAt(120)) == "Water")
-		assert(Map.height(990, 0) > Map.GROUND + 40)
+		assert(Map.height(4990, 0) > Map.GROUND + 200)
 	end,
 	["the city is dense and nothing sits on a street or another building"] = function()
 		local all = Map.buildings()

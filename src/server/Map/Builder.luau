@@ -132,40 +132,64 @@ local function paintTerrain()
 	terrain.WaterColor = Color3.fromRGB(62, 140, 176)
 	terrain.WaterTransparency, terrain.WaterReflectance = 0.45, 0.7
 	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 9
-	local CHUNK, VOXEL, LOW, HIGH = 64, 4, -16, 192
-	local layers = (HIGH - LOW) / VOXEL
-	for cx = -Map.SIZE, Map.SIZE - 1, CHUNK * VOXEL do
-		for cz = -Map.SIZE, Map.SIZE - 1, CHUNK * VOXEL do
-			local nx = math.min(CHUNK, (Map.SIZE - cx) / VOXEL)
-			local nz = math.min(CHUNK, (Map.SIZE - cz) / VOXEL)
-			local materials, occupancy = {}, {}
+	-- only a shell under the surface is filled: solid ground to the floor was too much for Team Create to sync
+	local CHUNK, VOXEL, FLOOR = 64, 4, -48
+	local cells = Map.SIZE * 2 / VOXEL
+	local heights = table.create((CHUNK + 2) ^ 2, 0)
+	local done = 0
+	for ox = 0, cells - 1, CHUNK do
+		for oz = 0, cells - 1, CHUNK do
+			local nx, nz = math.min(CHUNK, cells - ox), math.min(CHUNK, cells - oz)
+			local x0, z0 = -Map.SIZE + ox * VOXEL, -Map.SIZE + oz * VOXEL
+			local low, high = math.huge, -math.huge
+			-- one column of margin so slopes can be read at the chunk's edge
+			for i = 0, nx + 1 do
+				for k = 0, nz + 1 do
+					-- smooth terrain draws its surface 2 studs above the filled voxels
+					local h = Map.height(x0 + (i - 0.5) * VOXEL, z0 + (k - 0.5) * VOXEL) - 2
+					heights[i * (CHUNK + 2) + k + 1] = h
+					low, high = math.min(low, h), math.max(high, h)
+				end
+			end
+			local bottom = math.max(FLOOR, math.floor((low - 20) / VOXEL) * VOXEL)
+			local top = math.ceil((math.max(high, Map.GROUND) + 8) / VOXEL) * VOXEL
+			local layers = (top - bottom) / VOXEL
+			local materials, occupancy = table.create(nx), table.create(nx)
 			for i = 1, nx do
-				materials[i], occupancy[i] = {}, {}
+				materials[i], occupancy[i] = table.create(layers), table.create(layers)
 				for j = 1, layers do
 					materials[i][j], occupancy[i][j] = table.create(nz, Enum.Material.Air), table.create(nz, 0)
 				end
 				for k = 1, nz do
-					local x, z = cx + (i - 0.5) * VOXEL, cz + (k - 0.5) * VOXEL
-					-- smooth terrain draws its surface 2 studs above the filled voxels
-					local height = Map.height(x, z) - 2
+					local x, z = x0 + (i - 0.5) * VOXEL, z0 + (k - 0.5) * VOXEL
+					local at_ = i * (CHUNK + 2) + k + 1
+					local height = heights[at_]
+					local slope = math.max(
+						math.abs(heights[at_ + 1] - heights[at_ - 1]),
+						math.abs(heights[at_ + CHUNK + 2] - heights[at_ - CHUNK - 2])
+					)
 					local name = Map.material(x, z)
 					local water = name == "Water"
-					local surface = (Enum.Material :: any)[if water then "Sand" else name]
+					-- anything too steep to stand on is bare rock
+					local surface = (Enum.Material :: any)[if slope > 9 then "Rock" elseif water then "Sand" else name]
+					local deep = math.max(8, slope + 4)
 					for j = 1, layers do
-						local bottom = LOW + (j - 1) * VOXEL
-						local fill = math.clamp((height - bottom) / VOXEL, 0, 1)
+						local under = bottom + (j - 1) * VOXEL
+						local fill = math.clamp((height - under) / VOXEL, 0, 1)
 						if fill > 0 then
-							materials[i][j][k] = if height - bottom > 8 then Enum.Material.Rock else surface
+							materials[i][j][k] = if height - under > deep then Enum.Material.Rock else surface
 							occupancy[i][j][k] = fill
-						elseif water and bottom < Map.GROUND - 3 then
+						elseif water and under < Map.GROUND - 3 then
 							materials[i][j][k] = Enum.Material.Water
 							occupancy[i][j][k] = 1
 						end
 					end
 				end
 			end
-			local region = Region3.new(Vector3.new(cx, LOW, cz), Vector3.new(cx + nx * VOXEL, HIGH, cz + nz * VOXEL))
+			local region = Region3.new(Vector3.new(x0, bottom, z0), Vector3.new(x0 + nx * VOXEL, top, z0 + nz * VOXEL))
 			terrain:WriteVoxels(region, VOXEL, materials, occupancy)
+			done += 1
+			workspace:SetAttribute("BuildProgress", done / math.ceil(cells / CHUNK) ^ 2)
 			task.wait()
 		end
 	end
@@ -1801,23 +1825,19 @@ local function theTower()
 	end
 end
 
--- peaks all round, so the world never shows an edge
+-- giant peaks beyond the rim, so the world never shows an edge
 local function mountains()
 	local m = group("Mountains", true)
 	local n = 0
 	for side = 0, 3 do
 		local turn = CFrame.Angles(0, side * math.pi / 2, 0)
-		for along = -1200, 1200, 300 do
+		for along = -Map.SIZE, Map.SIZE - 1, 760 do
 			n += 1
 			local name = if n % 2 == 0 then "Peak" else "Crag"
-			local scale = 1.05 + math.noise(n * 0.73, 0.4) * 0.6
-			local out = Map.SIZE + (if name == "Peak" then 240 else 185) * scale
-			-- the back of the tower needs room in the north
-			if side == 0 and math.abs(along) < 600 then
-				out += 450
-			end
+			local scale = 2.2 + math.noise(n * 0.73, 0.4) * 2.2
+			local out = Map.SIZE + (if name == "Peak" then 220 else 170) * scale + math.noise(n * 1.31, 0.7) * 500
 			local spot = turn:PointToWorldSpace(Vector3.new(along, 0, -out))
-			local origin = CFrame.new(spot.X, Map.GROUND - 30, spot.Z) * CFrame.Angles(0, n * 1.7, 0)
+			local origin = CFrame.new(spot.X, 0, spot.Z) * CFrame.Angles(0, n * 1.7, 0)
 			giant(name, origin, m, Color3.fromRGB(96, 104, 128), Enum.Material.Rock, scale)
 			giant(name .. "Snow", origin, m, Color3.fromRGB(226, 232, 248), Enum.Material.Snow, scale)
 		end

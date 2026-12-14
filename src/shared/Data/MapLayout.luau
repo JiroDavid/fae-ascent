@@ -2,7 +2,9 @@
 -- Floor 1 as data: the world builder, the minimap and the game services all read this
 local Map = {}
 
-Map.SIZE = 1000 -- half width of the world
+Map.SIZE = 5000 -- half width of the world
+-- inside this the hand-laid floor, beyond it the frontier; they blend over 500 studs
+Map.CORE = 1000
 Map.GROUND = 2
 -- the walled city fills the south end, the tower stands at the north
 Map.CITY = { x0 = -270, x1 = 270, z0 = 250, z1 = 800 }
@@ -178,7 +180,110 @@ local function riverDepth(x: number, z: number): number
 	return smooth((19 - math.abs(z - Map.riverAt(x)) + math.noise(x / 25, z / 25, 4.4) * 4) / 9)
 end
 
+-- the frontier: the big landforms beyond the old floor ------------------------
+
+-- the gorge that runs down the east side
+Map.canyon = {
+	{ 2000, -2700 },
+	{ 1800, -1300 },
+	{ 2300, -100 },
+	{ 2050, 1100 },
+	{ 2600, 2300 },
+	{ 2450, 3700 },
+}
+Map.greatLake = { x = -2700, z = 2300, r = 850, isle = 170 }
+-- flat-topped heights worth flying up to: x, z, radius, height
+Map.mesas = {
+	{ -2500, -800, 300, 300 },
+	{ -2000, -1900, 220, 420 },
+	{ -3500, 200, 380, 240 },
+	{ 700, 3100, 260, 260 },
+	{ -700, 3600, 200, 340 },
+	{ 3800, -900, 320, 360 },
+	{ 3500, 1500, 240, 280 },
+	{ 800, -2300, 230, 330 },
+}
+
+local function canyonDistance(x: number, z: number): number
+	local best = math.huge
+	for i = 1, #Map.canyon - 1 do
+		local a, b = Map.canyon[i], Map.canyon[i + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+		best = math.min(best, math.sqrt((x - a[1] - dx * t) ^ 2 + (z - a[2] - dz * t) ^ 2))
+	end
+	return best + math.noise(x / 90, z / 90, 3.3) * 34 + math.noise(x / 28, z / 28, 1.7) * 9
+end
+Map.canyonDistance = canyonDistance
+
+local function frontier(x: number, z: number): number
+	local rolling = 34
+		+ math.noise(x / 620, z / 620, 4.2) * 110
+		+ math.noise(x / 210, z / 210, 8.8) * 42
+		+ math.noise(x / 60, z / 60, 2.6) * 6
+	local land = math.max(0, rolling)
+
+	-- the great range across the north
+	local north = smooth(1 - math.abs(z + 3600 + math.noise(x / 900, 0.4) * 500) / 1100)
+	if north > 0 then
+		local ridged = 1 - math.abs(math.noise(x / 420, z / 420, 6.1)) * 1.6
+		land += north ^ 1.4 * (360 + 420 * math.max(0, ridged) + math.noise(x / 110, z / 110, 9) * 50)
+	end
+
+	for _, m in Map.mesas do
+		local d = math.sqrt((x - m[1]) ^ 2 + (z - m[2]) ^ 2) + math.noise(x / 75, z / 75, 5) * 46
+		local rise = smooth((m[3] - d) / 55)
+		if rise > 0 then
+			land = land + (m[4] - land) * rise
+		end
+	end
+
+	-- highland cut by the gorge: cliffs down to a river
+	local c = canyonDistance(x, z)
+	if c < 1100 then
+		local high = 250 + math.noise(x / 180, z / 180, 7) * 46
+		local shoulder = smooth((1100 - c) / 500)
+		land = land + (math.max(land, high) - land) * shoulder
+		-- two steps down, so there are ledges to build on
+		local lower = smooth((c - 190) / 36) * 0.55 + smooth((c - 135) / 30) * 0.45
+		land = 8 + (land - 8) * lower
+		if c < 62 then
+			land = 8 - 18 * smooth((62 - c) / 20)
+		end
+	end
+
+	local lake = Map.greatLake
+	local d = math.sqrt((x - lake.x) ^ 2 + (z - lake.z) ^ 2)
+		+ math.noise(x / 420, z / 420, 0.9) * 430
+		+ math.noise(x / 130, z / 130, 2.9) * 110
+	if d < lake.r + 260 then
+		land = land * smooth((d - lake.r) / 260)
+		if d < lake.r then
+			land = -34 * smooth((lake.r - d) / 90)
+			local isle = math.sqrt((x - lake.x) ^ 2 + (z - lake.z) ^ 2)
+			land += 62 * smooth((lake.isle - isle) / 60)
+		end
+	end
+
+	-- the rim of the world
+	local edge = math.max(math.abs(x), math.abs(z))
+	local rim = smooth((edge - 4500) / 420)
+	if rim > 0 then
+		land += rim * (420 + math.noise(x / 260, z / 260, 5.5) * 220)
+	end
+	return Map.GROUND + land
+end
+
+-- how much of the frontier applies here
+local function outward(x: number, z: number): number
+	return smooth((math.max(math.abs(x), math.abs(z)) - Map.CORE) / 500)
+end
+
 function Map.height(x: number, z: number): number
+	local away = outward(x, z)
+	if away >= 1 then
+		return frontier(x, z)
+	end
 	local lake, river = lakeDepth(x, z), riverDepth(x, z)
 	if lake > 0 then
 		return Map.GROUND - lake * 14
@@ -190,13 +295,28 @@ function Map.height(x: number, z: number): number
 	local d = math.sqrt((x - ridge.x) ^ 2 + (z - ridge.z) ^ 2)
 	local plateau = smooth((ridge.r + 70 - d) / 90) * 22
 	local lift = math.max(math.max(0, hills) * wildness(x, z), plateau * smooth((Map.roadDistance(x, z) - 10) / 40))
-	local edge = math.max(math.abs(x), math.abs(z))
-	local wall = smooth((edge - 860) / 120) * (100 + math.noise(x / 90, z / 90, 5.5) * 70)
-	return Map.GROUND + lift + wall
+	local core = Map.GROUND + lift
+	if away > 0 then
+		return core + (frontier(x, z) - core) * away
+	end
+	return core
 end
 
 -- an Enum.Material name
 function Map.material(x: number, z: number): string
+	if math.max(math.abs(x), math.abs(z)) > Map.CORE + 200 then
+		local height = Map.height(x, z)
+		if height < Map.GROUND - 2 then
+			return "Water"
+		elseif height < Map.GROUND + 3 and canyonDistance(x, z) > 62 then
+			return "Sand"
+		elseif height > Map.GROUND + 500 then
+			return "Snow"
+		elseif height > Map.GROUND + 380 then
+			return "Rock"
+		end
+		return if math.noise(x / 160, z / 160, 9) > 0.18 then "LeafyGrass" else "Grass"
+	end
 	if lakeDepth(x, z) > 0.12 or riverDepth(x, z) > 0.2 then
 		return "Water"
 	elseif lakeDepth(x, z) > 0 or riverDepth(x, z) > 0 then
@@ -403,6 +523,33 @@ function Map.scatter(): { Prop }
 			if kind then
 				table.insert(props, { kind = kind, x = x, z = z, scale = scale, turn = turn })
 			end
+		end
+	end
+	-- woods out on the frontier: bigger trees, read from the air
+	for gx = -4500, 4500, 46 do
+		for gz = -4500, 4500, 46 do
+			local x, z = gx + (rand() - 0.5) * 38, gz + (rand() - 0.5) * 38
+			local roll, scale, turn = rand(), 1.3 + rand() * 1.1, rand() * math.pi * 2
+			if math.max(math.abs(x), math.abs(z)) < 900 then
+				continue
+			end
+			local wood = math.noise(x / 390, z / 390, 12.5)
+			if roll > (if wood > 0.16 then 0.72 elseif wood > -0.1 then 0.05 else 0.012) then
+				continue
+			end
+			local height = Map.height(x, z)
+			local steep = math.abs(Map.height(x + 8, z) - height) + math.abs(Map.height(x, z + 8) - height)
+			if height < Map.GROUND + 1 or height > Map.GROUND + 420 or steep > 7 then
+				continue
+			end
+			if math.max(math.abs(x), math.abs(z)) < Map.CORE + 200 and Map.roadDistance(x, z) <= 10 then
+				continue
+			end
+			if Map.material(x, z) == "Water" then
+				continue
+			end
+			local kind = if height > Map.GROUND + 130 then "pine" elseif roll < 0.04 then "rock" else "tree"
+			table.insert(props, { kind = kind, x = x, z = z, scale = scale, turn = turn })
 		end
 	end
 	scattered = props

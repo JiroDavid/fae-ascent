@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Map = require(ReplicatedStorage:WaitForChild("Shared").Data.MapLayout)
 
 local SHARP = 768 -- pixels across when the picture can be a real image
-local CELL = 8 -- studs per tile otherwise
+local CELL = 16 -- studs per tile otherwise
 local COLOURS: { [string]: { number } } = {
 	Grass = { 112, 160, 76 },
 	LeafyGrass = { 82, 128, 60 },
