@@ -26,7 +26,7 @@ def math_(tree, op, a, b=None):
     return n.outputs[0]
 
 
-def painter(name, image):
+def painter(name, image, reach=1.8):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     t = mat.node_tree
@@ -46,7 +46,7 @@ def painter(name, image):
     blotch = math_(t, "ADD", math_(t, "MULTIPLY", noise(0.28), 0.55), math_(t, "MULTIPLY", noise(1.7), 0.25))
     blotch = math_(t, "ADD", blotch, 0.6)
     ao = node(t, "ShaderNodeAmbientOcclusion", samples=16)
-    ao.inputs["Distance"].default_value = 1.8
+    ao.inputs["Distance"].default_value = reach
     shade = math_(t, "ADD", math_(t, "MULTIPLY", ao.outputs["AO"], 0.55), 0.45)
     sep = node(t, "ShaderNodeSeparateXYZ")
     t.links.new(geo.outputs["Position"], sep.inputs[0])
@@ -106,10 +106,10 @@ for obj in bpy.data.collections["fae_kit"].objects:
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.002)
     bpy.ops.uv.pack_islands(margin=0.002, shape_method="AABB")
     bpy.ops.object.mode_set(mode="OBJECT")
-    size = 64 if obj.name.endswith("Glow") else 1024 if obj.name.split("_")[0] in ("HouseA", "HouseB", "HouseC", "Wall", "WallTower", "Gate", "Doors", "Watch", "Buttress", "Band", "HallFront", "HallSides", "HallBack", "HallFloor", "HallRoof", "HallRoofR", "HallRoofG", "RuinArch", "RuinWall") else 512 if obj.name.split("_")[0] in ("FountainWater", "Fountain", "RuinColumn", "RuinPillar", "RuinFallen", "Rubble", "Rune", "Shelf", "Goods", "Hearth", "Forge", "Notice", "Rug", "Counter", "Table") else 512 if obj.name.split("_")[0] in ("TreeA", "Blossom", "Pine", "Bush") else 256
+    size = 64 if obj.name.endswith("Glow") else 1024 if obj.name.split("_")[0] in ("HouseA", "HouseB", "HouseC", "Wall", "WallTower", "Gate", "Doors", "Watch", "Buttress", "Band", "HallFront", "HallSides", "HallBack", "HallFloor", "HallRoof", "HallRoofR", "HallRoofG", "RuinArch", "RuinWall", "Minotaur", "MinotaurHorn", "MinotaurGear") else 512 if obj.name.split("_")[0] in ("FountainWater", "Fountain", "RuinColumn", "RuinPillar", "RuinFallen", "Rubble", "Rune", "Shelf", "Goods", "Hearth", "Forge", "Notice", "Rug", "Counter", "Table") else 512 if obj.name.split("_")[0] in ("TreeA", "Blossom", "Pine", "Bush") else 256
     image = bpy.data.images.new(obj.name, size, size)
     obj.data.materials.clear()
-    obj.data.materials.append(painter(obj.name + "_bake", image))
+    obj.data.materials.append(painter(obj.name + "_bake", image, obj.get("ao", 1.8)))
     bpy.ops.object.bake(type="EMIT", margin=4)
     image.filepath_raw = os.path.join(OUT, obj.name + ".png")
     image.file_format = "PNG"

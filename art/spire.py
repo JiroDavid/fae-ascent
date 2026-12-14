@@ -341,11 +341,6 @@ def portal():
     for i, (w, z) in enumerate(((400, 424), (330, 450), (220, 474))):
         for k in range(7):
             stone.box(((k - 3) * w / 7 + rng.uniform(-6, 6), -8 + i * 5, z + rng.uniform(-5, 5)), (w / 7 - 3, 50 - i * 6, 28), DEAD[(i + k) % 3], Matrix.Rotation(rng.uniform(-0.09, 0.09), 3, "Y"), 5)
-    # a horned idol over the arch
-    trim_.blob((0, -44, 448), 34, hexc("6B5A45"), 1.15)
-    for s in (-1, 1):
-        limb(trim_, [(s * 24, -46, 462), (s * 92, -54, 478), (s * 128, -60, 548)], 14, 1.5, hexc("6B5A45"), 10, 4, 7, s)
-        glow.blob((s * 13, -76, 452), 6, EERIE)
     for k in range(8):
         stone.box((0, -48 - (8 - k) * 6, k * 1.5 + 0.75), (340 - k * 10, 12, 1.5), DEAD[k % 3], bevel=0.2)
     stone.box((0, -18, 6), (260, 72, 12), DEAD[0], bevel=0.6)
@@ -485,6 +480,13 @@ for i, groups in enumerate(flat + baked):
         obj.data.calc_loop_triangles()
         total[obj.name] = len(obj.data.loop_triangles)
         obj.data.update()
+# the idol over the arch, baked so its fur and carving show
+exec(open(ART + r"\minotaur.py").read(), ns_m := {})
+for o in ns_m["minotaur"](coll, (0, -62, 458)):
+    o["flat"] = False
+    o["ao"] = 14.0
+    o.data.calc_loop_triangles()
+    total[o.name] = len(o.data.loop_triangles)
 bpy.context.view_layer.update()
 for o in coll.objects:
     assert max(o.dimensions) < 2048, (o.name, tuple(o.dimensions))

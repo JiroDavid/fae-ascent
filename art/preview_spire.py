@@ -52,7 +52,7 @@ for z, scale, turn in ((700, 1.0, 0.4), (1420, 0.86, 2.3), (2180, 0.72, 4.4)):
         put(part, (0, 0, z), scale, turn)
 for z, scale in ((1060, 1.0), (1800, 0.9), (2600, 0.75)):
     put("Ring_Body", (0, 0, z), scale, z)
-for part in ("Portal_Body", "PortalTrim_Body", "PortalDoor_Body", "PortalGlow_Body", "PortalRoots_Body", "PortalMoss_Body"):
+for part in ("Portal_Body", "PortalTrim_Body", "PortalDoor_Body", "PortalGlow_Body", "PortalRoots_Body", "PortalMoss_Body", "Minotaur_Body", "MinotaurHorn_Body", "MinotaurGear_Body", "MinotaurGlow_Body"):
     put(part, (0, -290, 0))
 if not globals().get("AT"):
     for i in range(9):
@@ -77,7 +77,11 @@ if bpy.app.background:
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
     eye, target = Vector((520, -2100, 130)), Vector((0, 0, 820))
-    cam.location, cam.data.lens, cam.data.clip_end = eye, 27, 20000
+    lens, size = 27, (900, 1300)
+    if "--idol" in __import__("sys").argv:
+        eye, target = Vector((90, -900, 400)), Vector((0, -340, 430))
+        lens, size = 62, (1200, 850)
+    cam.location, cam.data.lens, cam.data.clip_end = eye, lens, 20000
     cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
@@ -91,6 +95,6 @@ if bpy.app.background:
     scene.view_settings.view_transform = "Standard"
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 24
-    scene.render.resolution_x, scene.render.resolution_y = 900, 1300
+    scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.filepath = ART + r"\out\spire.png"
     bpy.ops.render.render(write_still=True)
