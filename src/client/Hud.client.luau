@@ -229,13 +229,13 @@ local function line(height: number, colour: Color3, transparency: number, z: num
 	return f
 end
 line(1, Color3.new(1, 1, 1), 0.7, 1) -- the spent part stays as a faint hairline
-local edge = line(5, Color3.new(0, 0, 0), 0.65, 2)
+local shadow = line(5, Color3.new(0, 0, 0), 0.65, 2)
 local fill = line(3, Color3.new(1, 1, 1), 0, 3)
 local fullSince = 0
 local function stamina(value: number, dt: number)
 	local ratio = math.clamp(value / 100, 0, 1)
 	fill.Size = UDim2.new(ratio, 0, 0, 3)
-	edge.Size = UDim2.new(ratio, 0, 0, 5)
+	shadow.Size = UDim2.new(ratio, 0, 0, 5)
 	fill.BackgroundColor3 = if ratio < 0.25 then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
 	-- out of the way once it has been full for a moment
 	fullSince = if ratio >= 0.995 then fullSince + dt else 0
