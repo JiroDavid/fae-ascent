@@ -96,6 +96,17 @@ function PlayerData.start()
 	end)
 
 	if RunService:IsStudio() then
+		local reset = Instance.new("BindableEvent")
+		reset.Name = "DevResetCharacter"
+		reset.Parent = ServerStorage
+		reset.Event:Connect(function(player: Player)
+			local account = PlayerData.account(player)
+			if account then
+				account.slots[account.active] = Progression.newProfile()
+				PlayerData.changed(player)
+			end
+		end)
+
 		local grant = Instance.new("BindableEvent")
 		grant.Name = "DevGrantCoins"
 		grant.Parent = ServerStorage
