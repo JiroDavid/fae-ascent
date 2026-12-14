@@ -180,27 +180,38 @@ local function effect(class: string, props: { [string]: any }, parent: Instance)
 end
 
 local function sky()
-	effect("Atmosphere", {
-		Density = 0.25,
-		Offset = 0.22,
-		Haze = 1.4,
-		Glare = 0.2,
-		Color = Color3.fromRGB(196, 214, 240),
-		Decay = Color3.fromRGB(120, 150, 196),
-	}, Lighting)
-	effect("Clouds", { Cover = 0.62, Density = 0.32, Color = Color3.fromRGB(255, 250, 245) }, terrain)
-	effect("BloomEffect", { Intensity = 0.35, Size = 28, Threshold = 1.4 }, Lighting)
-	effect("SunRaysEffect", { Intensity = 0.07, Spread = 0.7 }, Lighting)
 	effect(
-		"ColorCorrectionEffect",
-		{ Saturation = 0.14, Contrast = 0.09, Brightness = 0.01, TintColor = Color3.fromRGB(255, 250, 244) },
+		"Sky",
+		{ StarCount = 5000, MoonAngularSize = 17, SunAngularSize = 11, CelestialBodiesShown = true },
 		Lighting
 	)
-	Lighting.ClockTime, Lighting.GeographicLatitude = 14.6, 28
-	Lighting.Brightness, Lighting.ExposureCompensation = 2.6, 0.05
-	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(92, 96, 112), Color3.fromRGB(140, 148, 164)
-	Lighting.GlobalShadows, Lighting.ShadowSoftness = true, 0.25
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.8, 0.8
+	effect(
+		"Atmosphere",
+		{
+			Density = 0.27,
+			Offset = 0.2,
+			Haze = 1.2,
+			Glare = 0,
+			Color = Color3.fromRGB(72, 86, 140),
+			Decay = Color3.fromRGB(34, 38, 84),
+		},
+		Lighting
+	)
+	effect("Clouds", { Cover = 0.46, Density = 0.22, Color = Color3.fromRGB(150, 164, 214) }, terrain)
+	effect("BloomEffect", { Intensity = 0.8, Size = 34, Threshold = 1 }, Lighting)
+	effect("SunRaysEffect", { Intensity = 0.04, Spread = 0.6 }, Lighting)
+	effect(
+		"ColorCorrectionEffect",
+		{ Saturation = 0.12, Contrast = 0.1, Brightness = 0.03, TintColor = Color3.fromRGB(226, 232, 255) },
+		Lighting
+	)
+	-- a full moon standing over the tower, bright enough to play by
+	Lighting.ClockTime, Lighting.GeographicLatitude = 20.6, -35
+	Lighting.Brightness, Lighting.ExposureCompensation = 2.2, 0.3
+	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(84, 90, 140), Color3.fromRGB(112, 126, 190)
+	Lighting.ColorShift_Top = Color3.fromRGB(150, 175, 255)
+	Lighting.GlobalShadows, Lighting.ShadowSoftness = true, 0.2
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.7, 1
 	-- not every permission level may change the renderer
 	pcall(function()
 		(Lighting :: any).Technology = Enum.Technology.Future
@@ -251,7 +262,7 @@ local function lamp(x: number, z: number, parent: Instance)
 	box(CFrame.new(x, y + 4.6, z), Vector3.new(0.5, 9, 0.5), IRON, Enum.Material.Metal, parent)
 	local bulb = trim(CFrame.new(x, y + 9.6, z), Vector3.new(1.2, 1.5, 1.2), GLOW, Enum.Material.Neon, parent)
 	trim(CFrame.new(x, y + 10.55, z), Vector3.new(1.9, 0.4, 1.9), IRON, Enum.Material.Metal, parent)
-	lightOn(bulb, 16, 0.7)
+	lightOn(bulb, 24, 1.3)
 end
 
 local function bench(x: number, z: number, turn: number, parent: Instance)
@@ -414,7 +425,7 @@ local function house(b: Map.Building, parent: Instance)
 				parent
 			)
 		end
-		local lit = (b.style + s) % 3 == 0
+		local lit = (b.style + s) % 3 ~= 0
 		if s == 0 then
 			window(base, w / 4 + 0.6, y + 4.6, front, lit, parent)
 		else
@@ -1612,6 +1623,9 @@ local function wilds()
 end
 
 local Builder = {}
+
+-- relight without repainting the whole floor
+Builder.light = sky
 
 function Builder.build(): number
 	local old = workspace:FindFirstChild("World")
