@@ -34,6 +34,16 @@ JET = 0.7  # how far the upper floor juts out
 EAVE = BASE + G + U
 RISE, OVER, SIDE = 9.0, 2.0, 1.3
 
+# kit.py runs this file with a dict called P to make variants
+P = globals().get("P", {})
+FLOORS = P.get("floors", 2)
+RISE = P.get("rise", RISE)
+ROOF = [hexc(c) for c in P["roof"]] if "roof" in P else ROOF
+SHUTTER = hexc(P["shutter"]) if "shutter" in P else SHUTTER
+PLASTER = hexc(P["plaster"]) if "plaster" in P else PLASTER
+JET = JET if FLOORS > 1 else 0.0
+EAVE = BASE + G + U * (FLOORS - 1)
+
 
 class Group:
     def __init__(self, name):
@@ -65,6 +75,8 @@ class Group:
         m = rot or Matrix.Identity(3)
         c = Vector(centre)
         h = Vector(size) / 2
+        if min(size) < 0.6:
+            bevel = 0.0
         verts = [c + m @ Vector((sx * h.x, sy * h.y, sz * h.z)) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
         faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
         self.add(verts, faces, color, bevel)
@@ -135,9 +147,6 @@ for z, h in ((0.0, 0.85), (0.85, 0.75)):
 
 # -- walls ------------------------------------------------------------------
 body.box((0, 0, BASE + G / 2), (W - 0.2, D - 0.2, G), PLASTER, bevel=0.12)
-body.box((0, 0, BASE + G + U / 2), (W + JET, D + JET * 2, U), PLASTER, bevel=0.12)
-
-
 def frame(y_front, y_back, half, z0, z1, braces):
     for y, out in ((y_front, (0, -1, 0)), (y_back, (0, 1, 0))):
         for x in (-half, half):
@@ -153,16 +162,20 @@ def frame(y_front, y_back, half, z0, z1, braces):
         body.beam((x, mid, z0), (x, mid, z1), 0.55, 0.5, TIMBER, out)
 
 
-frame(-hd + 0.05, hd - 0.05, hw - 0.05, BASE, BASE + G, [])
 uf, ub, uh = -hd - JET, hd + JET, (W + JET) / 2
-frame(uf, ub, uh, BASE + G, EAVE, [-2.6, 2.6])
-for s in (-1, 1):
-    body.beam((s * uh, uf - 0.02, BASE + G + 0.6), (s * 2.9, uf - 0.02, BASE + G + 3.4), 0.45, 0.4, TIMBER)
-    body.beam((s * uh, -hd - 0.1, BASE + G - 1.8), (s * uh, uf, BASE + G), 0.5, 0.5, TIMBER_DARK, (s, 0, 0))
-# joist ends under the jetty
-for i in range(9):
-    x = -hw + 0.8 + i * (W - 1.6) / 8
-    body.box((x, -hd - JET / 2, BASE + G - 0.25), (0.55, JET + 0.5, 0.55), TIMBER_DARK, bevel=0.08)
+frame(-hd + 0.05, hd - 0.05, hw - 0.05, BASE, BASE + G, [])
+for level in range(FLOORS - 1):
+    z0 = BASE + G + U * level
+    body.box((0, 0, z0 + U / 2), (W + JET, D + JET * 2, U), PLASTER, bevel=0.12)
+    frame(uf, ub, uh, z0, z0 + U, [-2.6, 2.6])
+    for s in (-1, 1):
+        body.beam((s * uh, uf - 0.02, z0 + 0.6), (s * 2.9, uf - 0.02, z0 + 3.4), 0.45, 0.4, TIMBER)
+if FLOORS > 1:
+    for s in (-1, 1):
+        body.beam((s * uh, -hd - 0.1, BASE + G - 1.8), (s * uh, uf, BASE + G), 0.5, 0.5, TIMBER_DARK, (s, 0, 0))
+    for i in range(9):
+        x = -hw + 0.8 + i * (W - 1.6) / 8
+        body.box((x, -hd - JET / 2, BASE + G - 0.25), (0.55, JET + 0.5, 0.55), TIMBER_DARK, bevel=0.08)
 
 
 # -- windows ----------------------------------------------------------------
@@ -200,16 +213,18 @@ def window(cx, cz, y, w, h, shutters=True, box=True, out=-1, axis="x"):
     _ = normal
 
 
-for x in (-5.2, 5.2):
-    window(x, BASE + G + 4.4, uf, 2.5, 3.2)
-window(0, BASE + G + 4.4, uf, 2.9, 3.4, shutters=False)
+for level in range(FLOORS - 1):
+    z = BASE + G + U * level + 4.4
+    for x in (-5.2, 5.2):
+        window(x, z, uf, 2.5, 3.2)
+    window(0, z, uf, 2.9, 3.4, shutters=False)
+    for side in (-1, 1):
+        window(0, z, side * uh, 2.4, 3.0, box=False, out=side, axis="y")
+    for x in (-4.2, 4.2):
+        window(x, z, ub, 2.4, 3.0, shutters=False, box=False, out=1)
 window(4.3, BASE + 4.3, -hd + 0.1, 3.4, 3.6)
 for side in (-1, 1):
-    window(0, BASE + G + 4.4, side * uh, 2.4, 3.0, box=False, out=side, axis="y")
     window(-2.8, BASE + 4.3, side * hw, 2.2, 3.0, box=False, out=side, axis="y")
-for x in (-4.2, 4.2):
-    window(x, BASE + G + 4.4, ub, 2.4, 3.0, shutters=False, box=False, out=1)
-
 
 # -- arched door with a stone surround --------------------------------------
 def arch(cx, half, spring, z0, n=8):
@@ -267,7 +282,7 @@ for side in (-1, 1):
         verts = [(x, y, z) for x in (-half_len + 0.2, half_len - 0.2) for y, z in ((y0, z0 - 0.45), (y1, z1 - 0.45), (y1, z1 - 0.1), (y0, z0 - 0.1))]
         faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
         roof.add(verts, faces, TIMBER_DARK)
-    ROWS = 13
+    ROWS = 10
     for r in range(ROWS):
         t0, t1 = r / ROWS, min(1.0, (r + 1.45) / ROWS)
         y0, z0 = roof_point(t0, side)
@@ -281,7 +296,7 @@ for side in (-1, 1):
             normal = -normal
         x = -half_len - (0.75 if r % 2 else 0.0)
         while x < half_len - 0.05:
-            w = rng.uniform(1.35, 1.75)
+            w = rng.uniform(1.8, 2.3)
             a, b = max(x, -half_len), min(x + w, half_len)
             x += w
             if b - a < 0.35:
@@ -376,19 +391,20 @@ def barrel(cx, cy, r, h, n=10):
 
 barrel(-7.6, -hd - 1.2, 0.95, 2.4)
 
-# -- into the scene ----------------------------------------------------------
-for name in ("Cube", "Light", "Camera"):
-    old = bpy.data.objects.get(name)
-    if old:
-        bpy.data.objects.remove(old, do_unlink=True)
-coll = bpy.data.collections.get("fae_kit")
-if coll:
-    for o in list(coll.objects):
-        bpy.data.objects.remove(o, do_unlink=True)
-else:
-    coll = bpy.data.collections.new("fae_kit")
-    bpy.context.scene.collection.children.link(coll)
-objects = [g.build(coll) for g in (body, roof, glow)]
-for o in objects:
-    o.data.calc_loop_triangles()
-    print(o.name, "tris", len(o.data.loop_triangles), "size", tuple(round(v, 1) for v in o.dimensions))
+if not P:
+    # -- into the scene ----------------------------------------------------------
+    for name in ("Cube", "Light", "Camera"):
+        old = bpy.data.objects.get(name)
+        if old:
+            bpy.data.objects.remove(old, do_unlink=True)
+    coll = bpy.data.collections.get("fae_kit")
+    if coll:
+        for o in list(coll.objects):
+            bpy.data.objects.remove(o, do_unlink=True)
+    else:
+        coll = bpy.data.collections.new("fae_kit")
+        bpy.context.scene.collection.children.link(coll)
+    objects = [g.build(coll) for g in (body, roof, glow)]
+    for o in objects:
+        o.data.calc_loop_triangles()
+        print(o.name, "tris", len(o.data.loop_triangles), "size", tuple(round(v, 1) for v in o.dimensions))
