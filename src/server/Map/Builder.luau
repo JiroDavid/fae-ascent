@@ -144,7 +144,8 @@ local function paintTerrain()
 				end
 				for k = 1, nz do
 					local x, z = cx + (i - 0.5) * VOXEL, cz + (k - 0.5) * VOXEL
-					local height = Map.height(x, z)
+					-- smooth terrain draws its surface 2 studs above the filled voxels
+					local height = Map.height(x, z) - 2
 					local name = Map.material(x, z)
 					local water = name == "Water"
 					local surface = (Enum.Material :: any)[if water then "Sand" else name]
@@ -154,7 +155,7 @@ local function paintTerrain()
 						if fill > 0 then
 							materials[i][j][k] = if height - bottom > 8 then Enum.Material.Rock else surface
 							occupancy[i][j][k] = fill
-						elseif water and bottom < Map.GROUND - 1 then
+						elseif water and bottom < Map.GROUND - 3 then
 							materials[i][j][k] = Enum.Material.Water
 							occupancy[i][j][k] = 1
 						end
