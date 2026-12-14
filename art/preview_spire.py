@@ -52,7 +52,7 @@ for z, scale, turn in ((700, 1.0, 0.4), (1420, 0.86, 2.3), (2180, 0.72, 4.4)):
         put(part, (0, 0, z), scale, turn)
 for z, scale in ((1060, 1.0), (1800, 0.9), (2600, 0.75)):
     put("Ring_Body", (0, 0, z), scale, z)
-for part in ("Portal_Body", "PortalTrim_Body", "PortalDoor_Body", "PortalGlow_Body", "PortalRoots_Body", "PortalMoss_Body", "Minotaur_Body", "MinotaurHorn_Body", "MinotaurGear_Body", "MinotaurGlow_Body"):
+for part in ("Portal_Body", "PortalTrim_Body", "PortalDoor_Body", "PortalGlow_Body", "PortalRoots_Body", "PortalMoss_Body", "Skull_Body", "SkullTeeth_Body", "SkullHorn_Body", "SkullSpikes_Body", "SkullGlow_Body"):
     put(part, (0, -290, 0))
 if not globals().get("AT"):
     for i in range(9):

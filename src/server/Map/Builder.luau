@@ -1794,10 +1794,10 @@ local function theTower()
 	giant("PortalGlow", gate, arena, EERIE, Enum.Material.Neon)
 	giant("PortalRoots", gate, arena, BARK, rock).CastShadow = true
 	giant("PortalMoss", gate, arena, MOSSGREEN, Enum.Material.Grass)
-	for _, name in { "Minotaur", "MinotaurHorn", "MinotaurGear" } do
+	for _, name in { "Skull", "SkullTeeth", "SkullHorn", "SkullSpikes" } do
 		Kit.place(name, gate, arena)
 	end
-	local eyes = giant("MinotaurGlow", gate, arena, Color3.fromRGB(178, 82, 240), Enum.Material.Neon)
+	local eyes = giant("SkullGlow", gate, arena, Color3.fromRGB(106, 40, 214), Enum.Material.Neon)
 	lightOn(eyes, 40, 1);
 	(eyes:FindFirstChildOfClass("PointLight") :: PointLight).Color = EERIE
 	Kit.collide("Portal", gate, arena)

@@ -480,9 +480,9 @@ for i, groups in enumerate(flat + baked):
         obj.data.calc_loop_triangles()
         total[obj.name] = len(obj.data.loop_triangles)
         obj.data.update()
-# the idol over the arch, baked so its fur and carving show
-exec(open(ART + r"\minotaur.py").read(), ns_m := {})
-for o in ns_m["minotaur"](coll, (0, -66, 470)):
+# the skull over the arch, baked so its cracks show
+exec(open(ART + r"\skull.py").read(), ns_m := {})
+for o in ns_m["skull"](coll, (0, -66, 470)):
     o["flat"] = False
     o["ao"] = 14.0
     o.data.calc_loop_triangles()
