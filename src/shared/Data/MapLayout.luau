@@ -203,6 +203,12 @@ function Map.material(x: number, z: number): string
 	local height = Map.height(x, z)
 	local road_ = Map.roadDistance(x, z)
 	if Map.inCity(x, z) then
+		-- bare stone under the halls, or grass pokes through their floors
+		for _, hall in Map.halls do
+			if math.abs(x - hall.x) < hall.hx + 4 and math.abs(z - hall.z) < hall.hz + 4 then
+				return "Pavement"
+			end
+		end
 		local plaza = Map.PLAZA
 		if (x - plaza.x) ^ 2 + (z - plaza.z) ^ 2 < plaza.r ^ 2 then
 			return "Pavement"

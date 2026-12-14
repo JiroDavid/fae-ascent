@@ -595,6 +595,45 @@ local function hall(h: Map.Hall, index: number, parent: Instance)
 			0.8
 		)
 	end
+	-- timber framing, stone footing and upper windows so the big walls are not blank
+	for _, side in { -1, 1 } do
+		local piece = (wide - door) / 2
+		local mid = door / 2 + piece / 2
+		trim(
+			base * CFrame.new(side * mid, 1.6, -deep / 2 - 0.15),
+			Vector3.new(piece, 3.2, 0.3),
+			DARKSTONE,
+			Enum.Material.Cobblestone,
+			parent
+		)
+		trim(
+			base * CFrame.new(side * (wide / 2 + 0.1), 1.6, 0),
+			Vector3.new(0.3, 3.2, deep),
+			DARKSTONE,
+			Enum.Material.Cobblestone,
+			parent
+		)
+		trim(
+			base * CFrame.new(side * mid, 11, -deep / 2 - 0.2),
+			Vector3.new(piece, 0.7, 0.3),
+			BEAM,
+			Enum.Material.Wood,
+			parent
+		)
+		trim(
+			base * CFrame.new(side * (wide / 2 + 0.15), 11, 0),
+			Vector3.new(0.3, 0.7, deep),
+			BEAM,
+			Enum.Material.Wood,
+			parent
+		)
+		window(base, side * mid, 14, -deep / 2 - 0.1, true, parent)
+		for _, z in { -deep / 4, deep / 4 } do
+			local face = base * CFrame.new(side * (wide / 2 + 0.1), 0, z) * CFrame.Angles(0, -side * math.pi / 2, 0)
+			window(face, 0, 14, 0, z < 0, parent)
+			trim(face * CFrame.new(5, 7, 0), Vector3.new(0.6, 14, 0.3), BEAM, Enum.Material.Wood, parent)
+		end
+	end
 	box(base * CFrame.new(0, tall - 2, -deep / 2 + 0.7), Vector3.new(door, 4, 1.4), BEAM, Enum.Material.Wood, parent)
 	trim(
 		base * CFrame.new(0, 0.3, -deep / 2 - 2),
