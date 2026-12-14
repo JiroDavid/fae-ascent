@@ -46,6 +46,11 @@ function Combat.hits(moveId: string, dx: number, dy: number, dz: number): boolea
 	return Combat.inReach(dx, dz, 0, -1, range)
 end
 
+-- 6 mana a second
+function Combat.regen(mana: number, elapsed: number, max: number): number
+	return math.min(max, mana + elapsed * 6)
+end
+
 -- index of the closest {x, z} point
 function Combat.nearest(x: number, z: number, points: { { number } }, within: number?): number?
 	local best: number?, closest = nil, math.huge

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
+local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -16,9 +17,13 @@ local ground = require(script.Parent.Ground)
 type Look = { body: BasePart, parts: { [BasePart]: CFrame }, height: number }
 type Zone = { centre: Vector3, radius: number, speed: number, reach: number, windup: number }
 
+local function centre(id: string): Vector3
+	return Vector3.new(Map.areas[id].x, 0, Map.areas[id].z)
+end
+
 local ZONES: { [string]: Zone } = {
-	slime = { centre = Vector3.new(85, 0, -16), radius = 28, speed = 8, reach = 4.5, windup = 0.7 },
-	oni = { centre = Vector3.new(-85, 0, -16), radius = 29, speed = 9, reach = 6.5, windup = 0.8 },
+	slime = { centre = centre("meadow"), radius = Map.areas.meadow.r, speed = 8, reach = 4.5, windup = 0.7 },
+	oni = { centre = centre("cloister"), radius = 70, speed = 9, reach = 6.5, windup = 0.8 },
 }
 
 local MobService = {}
@@ -265,11 +270,13 @@ function MobService.start(): Folder
 	folder = Instance.new("Folder")
 	folder.Name = "Mobs"
 	folder.Parent = workspace
-	for i = 1, 6 do
-		local angle = i * math.pi / 3
-		spawnMob("slime", ZONES.slime.centre + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14))
+	for i = 1, 12 do
+		local angle, reach = i * 2.4, 16 + (i * 17) % 44
+		spawnMob("slime", ZONES.slime.centre + Vector3.new(math.cos(angle) * reach, 0, math.sin(angle) * reach))
 	end
-	for _, offset in { Vector3.new(-12, 0, -12), Vector3.new(-16, 0, 6), Vector3.new(2, 0, 14) } do
+	for _, offset in
+		{ Vector3.new(-20, 0, -20), Vector3.new(24, 0, -12), Vector3.new(-14, 0, 26), Vector3.new(18, 0, 22) }
+	do
 		spawnMob("oni", ZONES.oni.centre + offset)
 	end
 	return folder

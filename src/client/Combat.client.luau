@@ -258,6 +258,10 @@ local function play(name: string)
 	if os.clock() < (ready[name] or 0) then
 		return
 	end
+	local rule = require(Shared.Data.Moves)[string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2)]
+	if (player:GetAttribute("Mana") or 100) < (rule.mana or 0) then
+		return
+	end
 	ready[name] = os.clock() + move.cooldown
 	current = { move = move, hit = false }
 	char:SetAttribute("Attacking", true)
@@ -443,8 +447,10 @@ local locked = true
 local offset = Vector3.zero
 
 local function applyLock()
-	player.CameraMaxZoomDistance = if locked then 11 else 40
-	player.CameraMinZoomDistance = if locked then 11 else 0.5
+	-- never far enough out to scout the whole map
+	player.CameraMinZoomDistance = 8
+	player.CameraMaxZoomDistance = if locked then 11 else 18
+	player.CameraMinZoomDistance = if locked then 11 else 8
 	if not locked then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
@@ -516,8 +522,8 @@ local function label(parent: Instance, text: string, size: UDim2, position: UDim
 	l.Position = position
 	l.Font = Enum.Font.GothamBold
 	l.TextSize = textSize
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.3
+	l.TextColor3 = Color3.fromRGB(46, 48, 54)
+	l.TextStrokeTransparency = 1
 	l.Text = text
 	l.ZIndex = 3
 	l.Parent = parent
@@ -527,7 +533,7 @@ end
 local row = Instance.new("Frame")
 row.AnchorPoint = Vector2.new(0.5, 1)
 row.Position = UDim2.new(0.5, 0, 1, -90)
-row.Size = UDim2.fromOffset(372, 78)
+row.Size = UDim2.fromOffset(372, 80)
 row.BackgroundTransparency = 1
 row.Parent = hud
 local layout = Instance.new("UIListLayout")
@@ -548,14 +554,18 @@ for i, info in
 do
 	local box = Instance.new("Frame")
 	box.LayoutOrder = i
-	box.Size = UDim2.fromOffset(84, 78)
-	box.BackgroundColor3 = Color3.fromRGB(88, 50, 150)
+	box.Size = UDim2.fromOffset(80, 80)
+	box.BackgroundColor3 = Color3.fromRGB(244, 244, 240)
+	box.BackgroundTransparency = 0.1
 	box.BorderSizePixel = 0
 	box.ClipsDescendants = true
 	box.Parent = row
-	Instance.new("UICorner").Parent = box
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = box
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.new(1, 1, 1)
 	stroke.Parent = box
 	local shade = Instance.new("Frame")
 	shade.AnchorPoint = Vector2.new(0, 1)
@@ -566,9 +576,14 @@ do
 	shade.BorderSizePixel = 0
 	shade.ZIndex = 2
 	shade.Parent = box
-	label(box, info[1], UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 6), if i == 1 then 16 else 22)
-	label(box, info[2], UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 1, -22), 12)
-	local timer = label(box, "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 28), 20)
+	local shadeRound = Instance.new("UICorner")
+	shadeRound.CornerRadius = UDim.new(0, 20)
+	shadeRound.Parent = shade
+	label(box, info[1], UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 12), if i == 1 then 15 else 24)
+	label(box, info[2], UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 1, -30), 11)
+	local timer = label(box, "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 30), 20)
+	timer.TextColor3 = Color3.new(1, 1, 1)
+	timer.TextStrokeTransparency = 0.1
 	-- tapping the box fires the same input action as the key
 	local tap = Instance.new("TextButton")
 	tap.Text, tap.BackgroundTransparency, tap.ZIndex = "", 1, 3
@@ -583,10 +598,11 @@ do
 	table.insert(slots, { names = info[3], shade = shade, timer = timer, stroke = stroke })
 end
 local camHint = label(hud, "V: camera lock", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
-camHint.TextTransparency = 0.2
+camHint.TextColor3 = Color3.new(1, 1, 1)
+camHint.TextStrokeTransparency = 0.3
 camHint.Text = "T talk   Shift sprint   F dash   I menu   M map   V camera"
 camHint.Size = UDim2.fromOffset(520, 18)
-camHint.Position = UDim2.new(0.5, -260, 1, -186)
+camHint.Position = UDim2.new(0.5, -260, 1, -192)
 camHint.Visible = game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Touch
 hud.Parent = player:WaitForChild("PlayerGui")
 

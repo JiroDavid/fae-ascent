@@ -8,10 +8,13 @@ local Lighting = game:GetService("Lighting")
 local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Data.Outfits) :: any
 local change = ReplicatedStorage:WaitForChild("ChangeLook") :: RemoteEvent
 local player = Players.LocalPlayer
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local MapImage = require(script.Parent:WaitForChild("MapImage"))
+local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 
-local INK = Color3.fromRGB(24, 16, 40)
-local ACCENT = Color3.fromRGB(88, 50, 150)
-local PALE = Color3.fromRGB(230, 215, 255)
+local INK = Theme.panel
+local ACCENT = Theme.accent
+local PALE = Theme.soft
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Menus"
@@ -38,8 +41,8 @@ local function text(parent: Instance, value: string, size: UDim2, position: UDim
 		Position = position,
 		Font = Enum.Font.GothamBold,
 		TextSize = textSize,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.4,
+		TextColor3 = Theme.ink,
+		TextStrokeTransparency = 1,
 	}, parent)
 end
 local function button(parent: Instance, value: string, size: UDim2, position: UDim2, click: () -> ()): TextButton
@@ -150,53 +153,52 @@ toggle("Camera shake", "Shake", 84)
 toggle("Music", "Music", 124)
 toggle("Sound effects", "Sfx", 164)
 
--- map: world x -125..75, z -90..60
-local MIN, SPAN = Vector2.new(-125, -107), Vector2.new(245, 184)
-local map = window("WORLD MAP", Vector2.new(640, 540))
-local board = make("Frame", {
+-- full map of the floor, hidden under fog until you have been there
+local BOARD = 560
+local map = window("VERDANT SANCTUARY", Vector2.new(BOARD + 40, BOARD + 90))
+local board = make("CanvasGroup", {
 	Position = UDim2.fromOffset(20, 50),
-	Size = UDim2.fromOffset(600, 450),
+	Size = UDim2.fromOffset(BOARD, BOARD),
+	BorderSizePixel = 0,
 	BackgroundColor3 = Color3.fromRGB(46, 44, 56),
-	ClipsDescendants = true,
 }, map)
 corner(board)
 local count = text(map, "", UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -32), 14)
 
+-- the outer mountains are cropped off
+local SPAN = 900
+MapImage.full(board, SPAN)
 local function toMap(x: number, z: number): UDim2
-	return UDim2.fromScale((x - MIN.X) / SPAN.X, (z - MIN.Y) / SPAN.Y)
+	return UDim2.fromScale((x / SPAN + 1) / 2, (z / SPAN + 1) / 2)
 end
 
-local regions = {
-	{ name = "Sakura Temple", x = 0, z = -56, w = 62, h = 34, round = 0.15, color = Color3.fromRGB(196, 74, 78) },
-	{ name = "Training Courtyard", x = 0, z = -16, w = 44, h = 44, round = 0.1, color = Color3.fromRGB(186, 164, 140) },
-	{ name = "Torii Path", x = 0, z = 33, w = 34, h = 50, round = 0.3, color = Color3.fromRGB(232, 140, 172) },
-	{ name = "Frog Pond", x = 35, z = 5, w = 26, h = 26, round = 0.5, color = Color3.fromRGB(70, 166, 190) },
-	{ name = "Shiba Shrine", x = -24, z = 20, w = 14, h = 18, round = 0.3, color = Color3.fromRGB(226, 160, 80) },
-	{ name = "Slime Meadow", x = 85, z = -16, w = 58, h = 58, round = 0.5, color = Color3.fromRGB(110, 190, 90) },
-	{ name = "Oni Grounds", x = -85, z = -16, w = 64, h = 64, round = 0.5, color = Color3.fromRGB(120, 38, 48) },
-}
 local found: { [string]: boolean } = {}
-local tiles = {}
-for _, r in regions do
-	local centre = toMap(r.x, r.z)
-	local tile = make("Frame", {
+local tiles: { [string]: { fog: Frame, label: TextLabel } } = {}
+local total, areas = 0, 0
+for id, area in Map.areas do
+	areas += 1
+	local size = area.r / SPAN
+	local fog = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = centre,
-		Size = UDim2.fromScale(r.w / SPAN.X, r.h / SPAN.Y),
-		BackgroundColor3 = Color3.fromRGB(92, 90, 102),
+		Position = toMap(area.x, area.z),
+		Size = UDim2.fromScale(size * 1.15, size * 1.15),
+		BackgroundColor3 = Color3.fromRGB(40, 42, 52),
+		BackgroundTransparency = 0.18,
+		BorderSizePixel = 0,
+		ZIndex = 2,
 	}, board)
-	make("UICorner", { CornerRadius = UDim.new(r.round, 0) }, tile)
-	make("UIStroke", { Color = Color3.fromRGB(20, 18, 28), Thickness = 2 }, tile)
-	local name = text(tile, "?", UDim2.fromScale(1, 1), UDim2.new(), 30)
-	name.TextWrapped = true
-	tiles[r.name] = { tile = tile, label = name }
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fog)
+	local name = text(board, "?", UDim2.fromOffset(150, 34), toMap(area.x, area.z), 24)
+	name.AnchorPoint, name.ZIndex, name.TextWrapped = Vector2.new(0.5, 0.5), 3, true
+	name.TextColor3, name.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
+	tiles[id] = { fog = fog, label = name }
 end
 local me = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Size = UDim2.fromOffset(26, 26),
 	BackgroundTransparency = 1,
 	Text = "▲",
-	TextColor3 = Color3.new(1, 1, 1),
+	TextColor3 = ACCENT,
 	TextStrokeTransparency = 0,
 	TextSize = 22,
 	Font = Enum.Font.GothamBold,
@@ -204,16 +206,16 @@ local me = make("TextLabel", {
 }, board)
 
 local banner = text(gui, "", UDim2.new(1, 0, 0, 70), UDim2.fromScale(0, 0.14), 34)
-banner.TextTransparency, banner.TextStrokeTransparency = 1, 1
-local total = 0
-local function discover(r: any)
-	found[r.name] = true
+banner.TextColor3, banner.TextTransparency, banner.TextStrokeTransparency = Color3.new(1, 1, 1), 1, 1
+local function discover(id: string)
+	found[id] = true
 	total += 1
-	local entry = tiles[r.name]
-	TweenService:Create(entry.tile, TweenInfo.new(1), { BackgroundColor3 = r.color }):Play()
-	entry.label.Text, entry.label.TextSize = r.name, 14
-	count.Text = `Discovered {total} / {#regions}`
-	banner.Text = "DISCOVERED\n" .. r.name
+	local area, entry = Map.areas[id], tiles[id]
+	TweenService:Create(entry.fog, TweenInfo.new(1), { BackgroundTransparency = 1 }):Play()
+	entry.label.Text = if area.levels then `{area.name}\nLv {area.levels}` else area.name
+	entry.label.TextSize = 13
+	count.Text = `Discovered {total} / {areas}`
+	banner.Text = "DISCOVERED\n" .. area.name
 	banner.TextTransparency, banner.TextStrokeTransparency = 0, 0.2
 	TweenService:Create(
 		banner,
@@ -221,23 +223,9 @@ local function discover(r: any)
 		{ TextTransparency = 1, TextStrokeTransparency = 1 }
 	):Play()
 end
-count.Text = `Discovered 0 / {#regions}`
-
-local stamina = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -192),
-	Size = UDim2.fromOffset(240, 8),
-	BackgroundColor3 = INK,
-}, gui)
-corner(stamina)
-local fill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(120, 230, 150) }, stamina)
-corner(fill)
+count.Text = `Discovered 0 / {areas}`
 
 RunService.PreRender:Connect(function()
-	local value = (player:GetAttribute("Stamina") or 100) / 100
-	fill.Size = UDim2.fromScale(value, 1)
-	fill.BackgroundColor3 = if value < 0.3 then Color3.fromRGB(240, 110, 90) else Color3.fromRGB(120, 230, 150)
-	stamina.Visible = value < 0.995
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -246,9 +234,9 @@ RunService.PreRender:Connect(function()
 	local p, look = root.Position, root.CFrame.LookVector
 	me.Position = toMap(p.X, p.Z)
 	me.Rotation = math.deg(math.atan2(look.X, -look.Z))
-	for _, r in regions do
-		if not found[r.name] and math.abs(p.X - r.x) < r.w / 2 and math.abs(p.Z - r.z) < r.h / 2 then
-			discover(r)
+	for id, area in Map.areas do
+		if not found[id] and (p.X - area.x) ^ 2 + (p.Z - area.z) ^ 2 < area.r ^ 2 then
+			discover(id)
 		end
 	end
 end)

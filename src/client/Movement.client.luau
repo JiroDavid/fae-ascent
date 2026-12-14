@@ -88,12 +88,17 @@ local function rig(char: Model)
 	end
 end
 
-local CENTRE = Vector3.new(-85, 0, -16)
 local stamina, rest = 100, 0
 local exhausted = false
 local function inCombatZone(position: Vector3): boolean
-	local flat = Vector3.new(1, 0, 1)
-	return ((position - CENTRE) * flat).Magnitude < 32 or ((position - Vector3.new(85, 0, -16)) * flat).Magnitude < 31
+	local Map = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Data.MapLayout)
+	for _, id in { "meadow", "cloister" } do
+		local area = Map.areas[id]
+		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
+			return true
+		end
+	end
+	return false
 end
 local function spend(amount: number): boolean
 	if stamina < amount then
@@ -515,7 +520,7 @@ RunService.PreRender:Connect(function(dt: number)
 	end
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	local rush = math.clamp((speed - 22) / 60, 0, 1)
-	camera.FieldOfView += (70 + rush * 24 - camera.FieldOfView) * math.min(1, dt * 8)
+	camera.FieldOfView += (70 + rush * 10 - camera.FieldOfView) * math.min(1, dt * 8)
 	if player:GetAttribute("Effects") ~= false and rush > 0.12 and math.random() < rush then
 		local angle, radius = math.random() * math.pi * 2, math.random(70, 140) / 10
 		local cf = camera.CFrame * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -22)

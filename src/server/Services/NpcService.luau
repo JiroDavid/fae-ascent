@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
+local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Quests = require(ReplicatedStorage.Shared.Data.Quests)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local Quest = require(ReplicatedStorage.Shared.Rules.Quest)
@@ -16,10 +17,16 @@ local ground = require(script.Parent.Ground)
 
 local REACH = 12
 local PLACES: { [string]: { position: Vector3, colour: Color3 } } = {
-	guide = { position = Vector3.new(5, 3, -1), colour = Color3.fromRGB(150, 220, 255) },
-	blacksmith = { position = Vector3.new(-15, 3, -10), colour = Color3.fromRGB(120, 90, 70) },
-	cook = { position = Vector3.new(15, 3, -12), colour = Color3.fromRGB(235, 200, 150) },
-	tower_keeper = { position = Vector3.new(6, 3, -36), colour = Color3.fromRGB(90, 60, 150) },
+	guide = { position = Vector3.new(Map.npcs.guide[1], 3, Map.npcs.guide[2]), colour = Color3.fromRGB(150, 220, 255) },
+	blacksmith = {
+		position = Vector3.new(Map.npcs.blacksmith[1], 3, Map.npcs.blacksmith[2]),
+		colour = Color3.fromRGB(120, 90, 70),
+	},
+	cook = { position = Vector3.new(Map.npcs.cook[1], 3, Map.npcs.cook[2]), colour = Color3.fromRGB(235, 200, 150) },
+	tower_keeper = {
+		position = Vector3.new(Map.npcs.tower_keeper[1], 3, Map.npcs.tower_keeper[2]),
+		colour = Color3.fromRGB(90, 60, 150),
+	},
 }
 
 local NpcService = {}

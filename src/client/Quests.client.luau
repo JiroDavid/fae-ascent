@@ -11,11 +11,12 @@ local Quests = require(Shared.Data.Quests)
 local Recipes = require(Shared.Data.Recipes)
 local Progression = require(Shared.Rules.Progression)
 local Tips = require(Shared.Rules.Tips)
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
 local ORDER = { "first_blade", "sharper_edge", "earn_supper", "shadow_at_gate" }
-local INK = Color3.fromRGB(24, 16, 40)
-local ACCENT = Color3.fromRGB(88, 50, 150)
+local INK = Theme.panel
+local ACCENT = Theme.accent
 
 local character: Progression.Profile? = nil
 local talking: string? = nil
@@ -52,10 +53,23 @@ local function label(parent: Instance, props: { [string]: any }): TextLabel
 	return l
 end
 
-local tracker = label(
-	gui,
-	{ Position = UDim2.fromOffset(16, 70), Size = UDim2.fromOffset(250, 220), Text = "Loading your save..." }
-)
+-- quest panel on the right, under the menu buttons
+local panel = Theme.panelFrame(gui, {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -12, 0, 52),
+	Size = UDim2.fromOffset(250, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+})
+make("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, panel)
+local tracker = label(panel, {
+	Position = UDim2.fromOffset(14, 0),
+	Size = UDim2.new(1, -20, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	TextColor3 = Theme.ink,
+	TextStrokeTransparency = 1,
+	Text = "Loading your save...",
+})
+make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, tracker)
 
 local tip = label(gui, {
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -83,8 +97,20 @@ local function fit()
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
-local title = label(window, { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -70, 0, 24), TextSize = 18 })
-local body = label(window, { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -32, 0, 90) })
+local title = label(window, {
+	Position = UDim2.fromOffset(16, 10),
+	Size = UDim2.new(1, -70, 0, 24),
+	TextSize = 19,
+	TextColor3 = Color3.fromRGB(196, 116, 8),
+	TextStrokeTransparency = 1,
+})
+local body = label(window, {
+	Position = UDim2.fromOffset(16, 42),
+	Size = UDim2.new(1, -32, 0, 88),
+	TextSize = 16,
+	TextColor3 = Theme.ink,
+	TextStrokeTransparency = 1,
+})
 local list = make(
 	"Frame",
 	{ BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 134), Size = UDim2.new(1, -32, 1, -144) },
@@ -117,7 +143,7 @@ local function button(text: string, click: (() -> ())?)
 		TextSize = 14,
 		TextWrapped = true,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundColor3 = if click then ACCENT else Color3.fromRGB(60, 56, 70),
+		BackgroundColor3 = if click then ACCENT else Color3.fromRGB(150, 150, 154),
 	}, list)
 	make("UICorner", {}, b)
 	if click then
@@ -237,7 +263,7 @@ local function refresh()
 	if not p then
 		return
 	end
-	local lines = { `Lv {p.level}   XP {p.xp}/{Progression.xpToNext(p.level)}   Coins {p.coins}` }
+	local lines = { `QUESTS          {p.coins} coins` }
 	local nextNpc: string? = nil
 	for _, id in ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]

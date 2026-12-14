@@ -29,6 +29,17 @@ function CombatService.start(mobs: Folder)
 		lastUsed[player] = nil
 	end)
 
+	task.spawn(function()
+		while true do
+			local elapsed = task.wait(0.25)
+			for _, player in Players:GetPlayers() do
+				local max = 95 + 5 * (player:GetAttribute("Level") or 1)
+				player:SetAttribute("MaxMana", max)
+				player:SetAttribute("Mana", Combat.regen(player:GetAttribute("Mana") or max, elapsed, max))
+			end
+		end
+	end)
+
 	useMove.OnServerEvent:Connect(function(player: Player, id: unknown)
 		if type(id) ~= "string" or not Moves[id] then
 			return
@@ -41,10 +52,15 @@ function CombatService.start(mobs: Folder)
 		local times = lastUsed[player] or {}
 		lastUsed[player] = times
 		local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local cost = Moves[id].mana or 0
+		if (player:GetAttribute("Mana") or 0) < cost then
+			return
+		end
 		-- small allowance for network jitter
 		if not origin or not Combat.begin(times, id, os.clock() + 0.1) then
 			return
 		end
+		player:SetAttribute("Mana", (player:GetAttribute("Mana") or 0) - cost)
 		-- the dash moves the client before the hit lands, so void step is measured from where it began
 		local from = origin.CFrame
 		task.wait(Moves[id].hit)
