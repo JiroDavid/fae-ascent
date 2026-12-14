@@ -1,15 +1,34 @@
 --!strict
 -- run once in Edit mode to (re)create Floor 1 from MapLayout; the result is saved with the place
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 
 local terrain = workspace.Terrain
 local world: Folder
 
-local STONE = Color3.fromRGB(176, 172, 160)
+local STONE = Color3.fromRGB(186, 180, 168)
+local DARKSTONE = Color3.fromRGB(122, 118, 112)
 local MOSS = Color3.fromRGB(106, 132, 84)
 local WOOD = Color3.fromRGB(122, 86, 58)
+local BEAM = Color3.fromRGB(82, 56, 40)
+local GLOW = Color3.fromRGB(255, 206, 128)
+local IRON = Color3.fromRGB(52, 50, 56)
+
+local ROOFS = {
+	Color3.fromRGB(158, 66, 58),
+	Color3.fromRGB(64, 92, 142),
+	Color3.fromRGB(78, 118, 92),
+	Color3.fromRGB(178, 108, 56),
+	Color3.fromRGB(92, 72, 112),
+}
+local PLASTER = {
+	Color3.fromRGB(238, 228, 204),
+	Color3.fromRGB(224, 200, 168),
+	Color3.fromRGB(214, 222, 224),
+	Color3.fromRGB(236, 212, 190),
+}
 
 local function part(props: { [string]: any }, parent: Instance?): BasePart
 	local p = Instance.new(props.Class or "Part") :: any
@@ -24,30 +43,82 @@ local function part(props: { [string]: any }, parent: Instance?): BasePart
 	return p
 end
 
-local function group(name: string): Model
-	local m = Instance.new("Model")
-	m.Name = name
-	m.Parent = world
-	return m
-end
-
 local function decor(props: { [string]: any }, parent: Instance?): BasePart
 	props.CanCollide, props.CanTouch, props.CanQuery, props.CastShadow = false, false, false, false
 	return part(props, parent)
+end
+
+local function box(at: CFrame, size: Vector3, colour: Color3, material: Enum.Material, parent: Instance): BasePart
+	return part({ CFrame = at, Size = size, Color = colour, Material = material }, parent)
+end
+
+local function trim(at: CFrame, size: Vector3, colour: Color3, material: Enum.Material, parent: Instance): BasePart
+	return decor({ CFrame = at, Size = size, Color = colour, Material = material }, parent)
+end
+
+local function cylinder(
+	at: Vector3,
+	height: number,
+	width: number,
+	colour: Color3,
+	material: Enum.Material,
+	parent: Instance
+): BasePart
+	return part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, width, width),
+		CFrame = CFrame.new(at + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = colour,
+		Material = material,
+	}, parent)
+end
+
+local function ball(at: Vector3, width: number, colour: Color3, material: Enum.Material, parent: Instance): BasePart
+	return decor({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * width,
+		CFrame = CFrame.new(at),
+		Color = colour,
+		Material = material,
+	}, parent)
+end
+
+local function lightOn(p: BasePart, range: number, brightness: number)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = GLOW, range, brightness
+	light.Parent = p
+end
+
+local function group(name: string, always: boolean?): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	-- landmarks stay loaded so they can be seen from across the floor
+	if always then
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	end
+	m.Parent = world
+	return m
 end
 
 local function ground(x: number, z: number): number
 	return Map.height(x, z)
 end
 
+local function at(x: number, z: number, turn: number?): CFrame
+	return CFrame.new(x, ground(x, z), z) * CFrame.Angles(0, turn or 0, 0)
+end
+
+-- terrain ---------------------------------------------------------------------
+
 local function paintTerrain()
 	terrain:Clear()
 	local colours = {
-		Grass = Color3.fromRGB(96, 142, 66),
+		Grass = Color3.fromRGB(98, 146, 64),
 		LeafyGrass = Color3.fromRGB(74, 116, 54),
-		Ground = Color3.fromRGB(128, 102, 72),
-		Cobblestone = Color3.fromRGB(142, 136, 124),
-		Pavement = Color3.fromRGB(150, 148, 136),
+		Ground = Color3.fromRGB(140, 112, 80),
+		Cobblestone = Color3.fromRGB(138, 130, 118),
+		Limestone = Color3.fromRGB(176, 164, 142),
+		Pavement = Color3.fromRGB(168, 162, 148),
 		Rock = Color3.fromRGB(116, 112, 108),
 		Slate = Color3.fromRGB(104, 100, 104),
 		Mud = Color3.fromRGB(104, 76, 52),
@@ -56,7 +127,10 @@ local function paintTerrain()
 	for name, colour in colours do
 		terrain:SetMaterialColor((Enum.Material :: any)[name], colour)
 	end
-	local CHUNK, VOXEL, LOW, HIGH = 64, 4, -16, 176
+	terrain.WaterColor = Color3.fromRGB(62, 140, 176)
+	terrain.WaterTransparency, terrain.WaterReflectance = 0.45, 0.7
+	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 9
+	local CHUNK, VOXEL, LOW, HIGH = 64, 4, -16, 192
 	local layers = (HIGH - LOW) / VOXEL
 	for cx = -Map.SIZE, Map.SIZE - 1, CHUNK * VOXEL do
 		for cz = -Map.SIZE, Map.SIZE - 1, CHUNK * VOXEL do
@@ -94,238 +168,837 @@ local function paintTerrain()
 	end
 end
 
-local function tree(prop: Map.Prop, parent: Instance)
-	local s, y = prop.scale, ground(prop.x, prop.z)
-	local at = CFrame.new(prop.x, y, prop.z) * CFrame.Angles(0, prop.turn, 0)
-	local upright = CFrame.Angles(0, 0, math.rad(90))
-	local trunk = 9 * s
-	part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(trunk, 2 * s, 2 * s),
-		CFrame = at * CFrame.new(0, trunk / 2 - 0.5, 0) * upright,
-		Color = WOOD,
-		Material = Enum.Material.Wood,
-	}, parent)
-	if prop.kind == "pine" then
-		for i = 0, 3 do
-			local wide = (11 - i * 2.4) * s
-			part({
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(3.2 * s, wide, wide),
-				CFrame = at * CFrame.new(0, trunk * 0.55 + i * 3 * s, 0) * upright,
-				Color = Color3.fromRGB(46, 88 + i * 8, 56),
-				Material = Enum.Material.Grass,
-				CanCollide = false,
-			}, parent)
-		end
-		return
+-- sky and light ---------------------------------------------------------------
+
+local function effect(class: string, props: { [string]: any }, parent: Instance)
+	local found = parent:FindFirstChildOfClass(class) or Instance.new(class)
+	for key, value in props do
+		(found :: any)[key] = value
 	end
-	local leaf = if prop.kind == "blossom" then Color3.fromRGB(246, 178, 206) else Color3.fromRGB(82, 138, 62)
-	for i, offset in
-		{
-			Vector3.new(0, trunk + 2 * s, 0),
-			Vector3.new(2.8 * s, trunk, 1.2 * s),
-			Vector3.new(-2.4 * s, trunk + 0.5 * s, -1.6 * s),
-		}
-	do
-		part({
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * (if i == 1 then 9 else 6.5) * s,
-			CFrame = at * CFrame.new(offset),
-			Color = leaf:Lerp(Color3.new(1, 1, 1), (i - 1) * 0.07),
-			Material = Enum.Material.Grass,
-			CanCollide = false,
-		}, parent)
+	found.Parent = parent
+end
+
+local function sky()
+	effect("Atmosphere", {
+		Density = 0.25,
+		Offset = 0.22,
+		Haze = 1.4,
+		Glare = 0.2,
+		Color = Color3.fromRGB(196, 214, 240),
+		Decay = Color3.fromRGB(120, 150, 196),
+	}, Lighting)
+	effect("Clouds", { Cover = 0.62, Density = 0.32, Color = Color3.fromRGB(255, 250, 245) }, terrain)
+	effect("BloomEffect", { Intensity = 0.35, Size = 28, Threshold = 1.4 }, Lighting)
+	effect("SunRaysEffect", { Intensity = 0.07, Spread = 0.7 }, Lighting)
+	effect(
+		"ColorCorrectionEffect",
+		{ Saturation = 0.14, Contrast = 0.09, Brightness = 0.01, TintColor = Color3.fromRGB(255, 250, 244) },
+		Lighting
+	)
+	Lighting.ClockTime, Lighting.GeographicLatitude = 14.6, 28
+	Lighting.Brightness, Lighting.ExposureCompensation = 2.6, 0.05
+	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(92, 96, 112), Color3.fromRGB(140, 148, 164)
+	Lighting.GlobalShadows, Lighting.ShadowSoftness = true, 0.25
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.8, 0.8
+	-- not every permission level may change the renderer
+	pcall(function()
+		(Lighting :: any).Technology = Enum.Technology.Future
+	end)
+	pcall(function()
+		(Lighting :: any).LightingStyle = Enum.LightingStyle.Realistic
+	end)
+end
+
+-- street furniture ------------------------------------------------------------
+
+local function barrel(x: number, z: number, parent: Instance)
+	local y = ground(x, z)
+	cylinder(Vector3.new(x, y, z), 3, 2.4, WOOD, Enum.Material.WoodPlanks, parent)
+	for _, h in { 0.7, 2.3 } do
+		trim(
+			CFrame.new(x, y + h, z) * CFrame.Angles(0, 0, math.rad(90)),
+			Vector3.new(0.3, 2.55, 2.55),
+			IRON,
+			Enum.Material.Metal,
+			parent
+		).Shape =
+			Enum.PartType.Cylinder
 	end
 end
 
-local function scatter()
-	local trees, small = group("Trees"), group("Plants")
-	for n, prop in Map.scatter() do
-		local s, y = prop.scale, ground(prop.x, prop.z)
-		if prop.kind == "tree" or prop.kind == "pine" or prop.kind == "blossom" then
-			tree(prop, trees)
-		elseif prop.kind == "rock" then
-			part({
-				Size = Vector3.new(5, 3.5, 4) * s,
-				CFrame = CFrame.new(prop.x, y + s, prop.z) * CFrame.Angles(prop.turn * 0.1, prop.turn, 0.2),
-				Color = Color3.fromRGB(128, 126, 120),
-				Material = Enum.Material.Slate,
-			}, small)
-		elseif prop.kind == "bush" then
-			decor({
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * 3.5 * s,
-				CFrame = CFrame.new(prop.x, y + 0.8, prop.z),
-				Color = Color3.fromRGB(70, 122, 58),
-				Material = Enum.Material.Grass,
-			}, small)
-		else
-			local petals = {
-				Color3.fromRGB(255, 214, 90),
-				Color3.fromRGB(236, 130, 190),
-				Color3.fromRGB(150, 170, 255),
-				Color3.new(1, 1, 1),
-			}
-			for i = 0, 4 do
-				local angle = prop.turn + i * 2.4
-				decor({
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.one * 0.7,
-					Color = petals[n % #petals + 1],
-					Material = Enum.Material.SmoothPlastic,
-					CFrame = CFrame.new(
-						prop.x + math.cos(angle) * i,
-						ground(prop.x, prop.z) + 1.4,
-						prop.z + math.sin(angle) * i
-					),
-				}, small)
-			end
+local function crate(x: number, z: number, turn: number, parent: Instance)
+	local y = ground(x, z)
+	box(
+		CFrame.new(x, y + 1.2, z) * CFrame.Angles(0, turn, 0),
+		Vector3.one * 2.4,
+		WOOD,
+		Enum.Material.WoodPlanks,
+		parent
+	)
+	trim(
+		CFrame.new(x, y + 1.2, z) * CFrame.Angles(0, turn, 0),
+		Vector3.new(2.5, 0.3, 2.5),
+		BEAM,
+		Enum.Material.Wood,
+		parent
+	)
+end
+
+local function lamp(x: number, z: number, parent: Instance)
+	local y = ground(x, z)
+	cylinder(Vector3.new(x, y, z), 0.6, 1.8, DARKSTONE, Enum.Material.Slate, parent)
+	box(CFrame.new(x, y + 4.6, z), Vector3.new(0.5, 9, 0.5), IRON, Enum.Material.Metal, parent)
+	local bulb = trim(CFrame.new(x, y + 9.6, z), Vector3.new(1.2, 1.5, 1.2), GLOW, Enum.Material.Neon, parent)
+	trim(CFrame.new(x, y + 10.55, z), Vector3.new(1.9, 0.4, 1.9), IRON, Enum.Material.Metal, parent)
+	lightOn(bulb, 16, 0.7)
+end
+
+local function bench(x: number, z: number, turn: number, parent: Instance)
+	local base = at(x, z, turn)
+	box(base * CFrame.new(0, 1.5, 0), Vector3.new(6, 0.4, 1.8), WOOD, Enum.Material.WoodPlanks, parent)
+	trim(base * CFrame.new(0, 2.8, 0.85), Vector3.new(6, 1.6, 0.3), WOOD, Enum.Material.WoodPlanks, parent)
+	for _, side in { -2.5, 2.5 } do
+		trim(base * CFrame.new(side, 0.7, 0), Vector3.new(0.4, 1.4, 1.6), IRON, Enum.Material.Metal, parent)
+	end
+end
+
+local function stall(x: number, z: number, turn: number, colour: Color3, parent: Instance)
+	local base = at(x, z, turn)
+	box(base * CFrame.new(0, 1.6, 0), Vector3.new(9, 3.2, 4), WOOD, Enum.Material.WoodPlanks, parent)
+	for _, sx in { -4.2, 4.2 } do
+		for _, sz in { -1.7, 1.7 } do
+			trim(base * CFrame.new(sx, 4.4, sz), Vector3.new(0.4, 8.8, 0.4), BEAM, Enum.Material.Wood, parent)
 		end
-		if n % 60 == 0 then
-			task.wait()
+	end
+	for i = 0, 5 do
+		trim(
+			base * CFrame.new(-4 + i * 1.6, 8.9, -0.3) * CFrame.Angles(math.rad(-14), 0, 0),
+			Vector3.new(1.6, 0.25, 6.4),
+			if i % 2 == 0 then colour else Color3.fromRGB(246, 240, 224),
+			Enum.Material.Fabric,
+			parent
+		)
+	end
+	local goods = {
+		Color3.fromRGB(230, 90, 60),
+		Color3.fromRGB(250, 190, 60),
+		Color3.fromRGB(120, 170, 70),
+		Color3.fromRGB(150, 90, 170),
+	}
+	for i = 0, 7 do
+		ball(
+			(base * CFrame.new(-3.4 + i * 0.95, 3.6, (i % 3) * 0.6 - 0.6)).Position,
+			0.9,
+			goods[i % 4 + 1],
+			Enum.Material.SmoothPlastic,
+			parent
+		)
+	end
+end
+
+local function banner(x: number, z: number, height: number, colour: Color3, parent: Instance)
+	local y = ground(x, z)
+	box(CFrame.new(x, y + height / 2, z), Vector3.new(0.5, height, 0.5), IRON, Enum.Material.Metal, parent)
+	trim(CFrame.new(x + 1.6, y + height - 3.4, z), Vector3.new(3, 6, 0.2), colour, Enum.Material.Fabric, parent)
+	ball(Vector3.new(x, y + height + 0.4, z), 1, GLOW, Enum.Material.Metal, parent)
+end
+
+local function leafTree(x: number, z: number, scale: number, turn: number, kind: string, parent: Instance)
+	local y = ground(x, z)
+	local base = CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0)
+	local trunk = 9 * scale
+	cylinder(Vector3.new(x, y - 0.5, z), trunk, 1.8 * scale, WOOD, Enum.Material.Wood, parent)
+	if kind == "pine" then
+		for i = 0, 3 do
+			local wide = (11 - i * 2.4) * scale
+			local tier = cylinder(
+				Vector3.new(x, y + trunk * 0.45 + i * 3 * scale, z),
+				3 * scale,
+				wide,
+				Color3.fromRGB(44, 86 + i * 9, 58),
+				Enum.Material.Grass,
+				parent
+			)
+			tier.CanCollide = false
+		end
+		return
+	end
+	local leaf = if kind == "blossom" then Color3.fromRGB(246, 178, 206) else Color3.fromRGB(76, 134, 58)
+	local clumps = {
+		{ Vector3.new(0, trunk + 2.4 * scale, 0), 8 },
+		{ Vector3.new(3 * scale, trunk, 1.2 * scale), 6 },
+		{ Vector3.new(-2.8 * scale, trunk + 0.6 * scale, -1.6 * scale), 6.2 },
+		{ Vector3.new(0.4 * scale, trunk + 0.2 * scale, -3 * scale), 5 },
+		{ Vector3.new(-0.8 * scale, trunk + 5 * scale, 0.8 * scale), 4.6 },
+	}
+	for i, clump in clumps do
+		ball(
+			(base * CFrame.new(clump[1])).Position,
+			clump[2] * scale,
+			leaf:Lerp(Color3.fromRGB(220, 240, 150), (i - 1) * 0.06),
+			Enum.Material.Grass,
+			parent
+		)
+	end
+end
+
+-- houses ----------------------------------------------------------------------
+
+-- gable roof with its ridge running along the width
+local function gable(base: CFrame, width: number, depth: number, rise: number, colour: Color3, parent: Instance)
+	for _, side in { -1, 1 } do
+		part({
+			Class = "WedgePart",
+			Size = Vector3.new(width + 2.4, rise, depth / 2 + 1.2),
+			CFrame = base
+				* CFrame.new(0, rise / 2, side * (depth / 4 + 0.6))
+				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
+			Color = colour,
+			Material = Enum.Material.Slate,
+		}, parent)
+	end
+	trim(base * CFrame.new(0, rise, 0), Vector3.new(width + 2.8, 0.7, 1), BEAM, Enum.Material.Wood, parent)
+end
+
+local function window(base: CFrame, x: number, y: number, z: number, lit: boolean, parent: Instance)
+	trim(base * CFrame.new(x, y, z), Vector3.new(3, 3.6, 0.3), BEAM, Enum.Material.Wood, parent)
+	trim(
+		base * CFrame.new(x, y, z - 0.12),
+		Vector3.new(2.4, 3, 0.2),
+		if lit then GLOW else Color3.fromRGB(122, 168, 206),
+		if lit then Enum.Material.Neon else Enum.Material.Glass,
+		parent
+	).Transparency = if lit
+		then 0.15
+		else 0
+	trim(base * CFrame.new(x, y, z - 0.26), Vector3.new(0.22, 3, 0.1), BEAM, Enum.Material.Wood, parent)
+	trim(base * CFrame.new(x, y, z - 0.26), Vector3.new(2.4, 0.22, 0.1), BEAM, Enum.Material.Wood, parent)
+end
+
+local function house(b: Map.Building, parent: Instance)
+	local sideways = math.abs(math.sin(b.turn)) > 0.5
+	local wide, deep = (if sideways then b.hz else b.hx) * 2, (if sideways then b.hx else b.hz) * 2
+	local base = at(b.x, b.z, b.turn)
+	local roof, plaster = ROOFS[b.style % #ROOFS + 1], PLASTER[b.style // 7 % #PLASTER + 1]
+	local stone = b.style % 4 == 0
+	local wall = if stone then STONE else plaster
+	local material = if stone then Enum.Material.Brick else Enum.Material.Plaster
+	local tall = 9.5
+	box(
+		base * CFrame.new(0, 0.6, 0),
+		Vector3.new(wide + 0.6, 1.2, deep + 0.6),
+		DARKSTONE,
+		Enum.Material.Cobblestone,
+		parent
+	)
+	for s = 0, b.storeys - 1 do
+		local y = 1.2 + s * tall
+		-- upper floors jut out over the street
+		local w, d = wide + (if s > 0 then 0.8 else 0), deep + (if s > 0 then 1 else 0)
+		local front = -d / 2 - 0.12
+		box(base * CFrame.new(0, y + tall / 2, 0), Vector3.new(w, tall, d), wall, material, parent)
+		trim(
+			base * CFrame.new(0, y + tall - 0.3, 0),
+			Vector3.new(w + 0.4, 0.6, d + 0.4),
+			BEAM,
+			Enum.Material.Wood,
+			parent
+		)
+		for _, side in { -1, 1 } do
+			trim(
+				base * CFrame.new(side * (w / 2 - 0.2), y + tall / 2, front + 0.1),
+				Vector3.new(0.6, tall, 0.3),
+				BEAM,
+				Enum.Material.Wood,
+				parent
+			)
+		end
+		local lit = (b.style + s) % 3 == 0
+		if s == 0 then
+			window(base, w / 4 + 0.6, y + 4.6, front, lit, parent)
+		else
+			window(base, -w / 4, y + 4.6, front, lit, parent)
+			window(base, w / 4, y + 4.6, front, not lit, parent)
+		end
+	end
+	trim(
+		base * CFrame.new(-wide / 5, 4.7, -deep / 2 - 0.15),
+		Vector3.new(4.4, 7.4, 0.4),
+		BEAM,
+		Enum.Material.Wood,
+		parent
+	)
+	trim(
+		base * CFrame.new(-wide / 5, 4.4, -deep / 2 - 0.35),
+		Vector3.new(3.4, 6.6, 0.3),
+		WOOD,
+		Enum.Material.WoodPlanks,
+		parent
+	)
+	trim(
+		base * CFrame.new(-wide / 5, 1.3, -deep / 2 - 1.2),
+		Vector3.new(5, 0.6, 2.2),
+		DARKSTONE,
+		Enum.Material.Slate,
+		parent
+	)
+	local top = 1.2 + b.storeys * tall
+	gable(base * CFrame.new(0, top, 0), wide + 0.8, deep + 1, math.min(9, deep * 0.45), roof, parent)
+	trim(base * CFrame.new(wide / 4, top + 5.5, deep / 6), Vector3.new(2, 7, 2), DARKSTONE, Enum.Material.Brick, parent)
+	if b.style % 3 == 1 then
+		trim(
+			base * CFrame.new(-wide / 5, 9.3, -deep / 2 - 1.5) * CFrame.Angles(math.rad(-22), 0, 0),
+			Vector3.new(6, 0.3, 3.2),
+			roof,
+			Enum.Material.Fabric,
+			parent
+		)
+	elseif b.style % 3 == 2 then
+		trim(
+			base * CFrame.new(wide / 4 + 0.6, 3.2, -deep / 2 - 0.7),
+			Vector3.new(3.4, 0.8, 1),
+			WOOD,
+			Enum.Material.Wood,
+			parent
+		)
+		for i = -1, 1 do
+			ball(
+				(base * CFrame.new(wide / 4 + 0.6 + i, 3.9, -deep / 2 - 0.7)).Position,
+				1.1,
+				ROOFS[(b.style + i + 1) % #ROOFS + 1],
+				Enum.Material.Grass,
+				parent
+			)
 		end
 	end
 end
+
+-- enterable halls -------------------------------------------------------------
+
+local function table_(base: CFrame, parent: Instance)
+	box(base * CFrame.new(0, 2.6, 0), Vector3.new(5, 0.4, 3.4), WOOD, Enum.Material.WoodPlanks, parent)
+	trim(base * CFrame.new(0, 1.3, 0), Vector3.new(0.6, 2.4, 0.6), BEAM, Enum.Material.Wood, parent)
+	for _, side in { -2.6, 2.6 } do
+		box(base * CFrame.new(0, 1.5, side), Vector3.new(3.6, 0.4, 1.2), BEAM, Enum.Material.Wood, parent)
+		trim(base * CFrame.new(0, 0.7, side), Vector3.new(0.4, 1.3, 0.4), BEAM, Enum.Material.Wood, parent)
+	end
+	trim(
+		base * CFrame.new(1, 3.1, 0.5),
+		Vector3.new(0.6, 0.7, 0.6),
+		Color3.fromRGB(196, 140, 80),
+		Enum.Material.Wood,
+		parent
+	)
+	trim(
+		base * CFrame.new(-1.2, 2.95, -0.4),
+		Vector3.new(1.4, 0.3, 1.4),
+		Color3.fromRGB(236, 230, 214),
+		Enum.Material.SmoothPlastic,
+		parent
+	)
+end
+
+local function shelf(base: CFrame, parent: Instance)
+	box(base * CFrame.new(0, 4, 0), Vector3.new(7, 8, 1.4), BEAM, Enum.Material.Wood, parent)
+	for row = 0, 2 do
+		for i = 0, 6 do
+			trim(
+				base * CFrame.new(-3 + i, 2 + row * 2.4, -0.55),
+				Vector3.new(0.7, 1.2 + (i + row) % 3 * 0.25, 0.7),
+				ROOFS[(i + row) % #ROOFS + 1],
+				Enum.Material.SmoothPlastic,
+				parent
+			)
+		end
+	end
+end
+
+local function chandelier(base: CFrame, parent: Instance)
+	trim(base, Vector3.new(0.2, 4, 0.2), IRON, Enum.Material.Metal, parent)
+	local ring = trim(
+		base * CFrame.new(0, -2.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Vector3.new(0.4, 5, 5),
+		IRON,
+		Enum.Material.Metal,
+		parent
+	)
+	ring.Shape = Enum.PartType.Cylinder
+	local flame = ball((base * CFrame.new(0, -1.8, 0)).Position, 1.2, GLOW, Enum.Material.Neon, parent)
+	lightOn(flame, 30, 1.2)
+end
+
+local function hall(h: Map.Hall, index: number, parent: Instance)
+	-- local -Z is the door side
+	local base = at(h.x, h.z, if h.door == -1 then 0 else math.pi)
+	local wide, deep, tall = h.hx * 2, h.hz * 2, 17
+	local roof = ROOFS[index % #ROOFS + 1]
+	local plaster = PLASTER[index % #PLASTER + 1]
+	local door = 11
+	box(base * CFrame.new(0, 0.2, 0), Vector3.new(wide, 0.6, deep), WOOD, Enum.Material.WoodPlanks, parent)
+	box(
+		base * CFrame.new(0, tall / 2, deep / 2 - 0.7),
+		Vector3.new(wide, tall, 1.4),
+		plaster,
+		Enum.Material.Plaster,
+		parent
+	)
+	for _, side in { -1, 1 } do
+		box(
+			base * CFrame.new(side * (wide / 2 - 0.7), tall / 2, 0),
+			Vector3.new(1.4, tall, deep - 2.8),
+			plaster,
+			Enum.Material.Plaster,
+			parent
+		)
+		local piece = (wide - door) / 2
+		box(
+			base * CFrame.new(side * (door / 2 + piece / 2), tall / 2, -deep / 2 + 0.7),
+			Vector3.new(piece, tall, 1.4),
+			plaster,
+			Enum.Material.Plaster,
+			parent
+		)
+		window(base, side * (door / 2 + piece / 2), 7, -deep / 2 - 0.1, true, parent)
+		for _, z in { -deep / 2, deep / 2 } do
+			box(
+				base * CFrame.new(side * (wide / 2 - 0.5), tall / 2, z * 0.97),
+				Vector3.new(1.8, tall, 1.8),
+				BEAM,
+				Enum.Material.Wood,
+				parent
+			)
+		end
+		window(
+			base * CFrame.new(side * (wide / 2 + 0.1), 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0),
+			0,
+			7,
+			0,
+			true,
+			parent
+		)
+		banner(
+			(base * CFrame.new(side * (door / 2 + 2), 0, -deep / 2 - 3)).Position.X,
+			(base * CFrame.new(side * (door / 2 + 2), 0, -deep / 2 - 3)).Position.Z,
+			14,
+			roof,
+			parent
+		)
+		lightOn(
+			trim(
+				base * CFrame.new(side * (door / 2 + 0.8), 9, -deep / 2 - 0.6),
+				Vector3.new(0.8, 1.2, 0.8),
+				GLOW,
+				Enum.Material.Neon,
+				parent
+			),
+			14,
+			0.8
+		)
+	end
+	box(base * CFrame.new(0, tall - 2, -deep / 2 + 0.7), Vector3.new(door, 4, 1.4), BEAM, Enum.Material.Wood, parent)
+	trim(
+		base * CFrame.new(0, 0.3, -deep / 2 - 2),
+		Vector3.new(door + 4, 0.6, 4),
+		DARKSTONE,
+		Enum.Material.Slate,
+		parent
+	)
+	box(base * CFrame.new(0, tall + 0.4, 0), Vector3.new(wide + 0.6, 0.8, deep + 0.6), BEAM, Enum.Material.Wood, parent)
+	gable(base * CFrame.new(0, tall + 0.8, 0), wide, deep, math.min(15, deep * 0.4), roof, parent)
+
+	local board = trim(
+		base * CFrame.new(0, tall - 2, -deep / 2 - 0.3),
+		Vector3.new(door + 6, 3, 0.4),
+		BEAM,
+		Enum.Material.Wood,
+		parent
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.SizingMode, gui.PixelsPerStud = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 40
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
+	label.Text, label.TextScaled, label.Font = h.name, true, Enum.Font.Antique
+	label.TextColor3 = Color3.fromRGB(255, 236, 180)
+	label.Parent = gui
+	gui.Parent = board
+
+	trim(base * CFrame.new(0, 0.55, 2), Vector3.new(door, 0.1, deep - 10), roof, Enum.Material.Fabric, parent)
+	chandelier(base * CFrame.new(0, tall - 1, 0), parent)
+	local back = deep / 2 - 2.6
+	if h.id == "guild" then
+		box(base * CFrame.new(0, 2, back - 5), Vector3.new(14, 4, 2.4), BEAM, Enum.Material.WoodPlanks, parent)
+		trim(base * CFrame.new(0, 9, back + 0.9), Vector3.new(16, 9, 0.4), WOOD, Enum.Material.Wood, parent)
+		for i = 0, 8 do
+			trim(
+				base * CFrame.new(-6 + i % 5 * 3, 7.5 + i // 5 * 3.2, back + 0.6),
+				Vector3.new(2.2, 2.6, 0.2),
+				Color3.fromRGB(240, 228, 196),
+				Enum.Material.SmoothPlastic,
+				parent
+			)
+		end
+		for _, x in { -18, 18 } do
+			table_(base * CFrame.new(x, 0, -4), parent)
+			table_(base * CFrame.new(x, 0, 10), parent)
+		end
+	elseif h.id == "smithy" then
+		box(base * CFrame.new(-12, 3, back - 2), Vector3.new(8, 6, 6), DARKSTONE, Enum.Material.Brick, parent)
+		lightOn(
+			trim(
+				base * CFrame.new(-12, 2.6, back - 5.1),
+				Vector3.new(4, 2.6, 0.3),
+				Color3.fromRGB(255, 120, 40),
+				Enum.Material.Neon,
+				parent
+			),
+			20,
+			1.5
+		)
+		box(base * CFrame.new(-12, 11, back - 1), Vector3.new(4, 10, 3), DARKSTONE, Enum.Material.Brick, parent)
+		box(base * CFrame.new(-9, 1.4, 0), Vector3.new(1.8, 1.8, 1.8), WOOD, Enum.Material.Wood, parent)
+		box(base * CFrame.new(-9, 2.8, 0), Vector3.new(4, 1, 1.6), IRON, Enum.Material.Metal, parent)
+		for i = 0, 5 do
+			trim(
+				base * CFrame.new(6 + i * 2.2, 8, back + 0.6),
+				Vector3.new(0.5, 6, 0.2),
+				Color3.fromRGB(206, 214, 224),
+				Enum.Material.Metal,
+				parent
+			)
+			trim(
+				base * CFrame.new(6 + i * 2.2, 5.2, back + 0.5),
+				Vector3.new(1.4, 0.4, 0.3),
+				BEAM,
+				Enum.Material.Wood,
+				parent
+			)
+		end
+		for _, x in { 14, 17 } do
+			barrel(
+				(base * CFrame.new(x, 0, back - 6)).Position.X,
+				(base * CFrame.new(x, 0, back - 6)).Position.Z,
+				parent
+			)
+		end
+	elseif h.id == "tavern" or h.id == "inn" or h.id == "bakery" then
+		box(
+			base * CFrame.new(wide / 4, 2, back - 5),
+			Vector3.new(wide / 2 - 6, 4, 2.4),
+			WOOD,
+			Enum.Material.WoodPlanks,
+			parent
+		)
+		shelf(base * CFrame.new(wide / 4, 0, back), parent)
+		box(base * CFrame.new(-wide / 4, 3, back), Vector3.new(8, 6, 2.6), DARKSTONE, Enum.Material.Brick, parent)
+		lightOn(
+			trim(
+				base * CFrame.new(-wide / 4, 2, back - 1.4),
+				Vector3.new(4, 2.4, 0.3),
+				Color3.fromRGB(255, 130, 50),
+				Enum.Material.Neon,
+				parent
+			),
+			18,
+			1.2
+		)
+		for _, x in { -wide / 3.2, wide / 3.2 } do
+			table_(base * CFrame.new(x, 0, -deep / 6), parent)
+		end
+		table_(base * CFrame.new(-wide / 3.2, 0, deep / 8), parent)
+		if h.id == "bakery" then
+			for i = 0, 6 do
+				ball(
+					(base * CFrame.new(wide / 4 - 6 + i * 2, 4.5, back - 5)).Position,
+					1.3,
+					Color3.fromRGB(214, 156, 84),
+					Enum.Material.Sand,
+					parent
+				)
+			end
+		end
+	elseif h.id == "library" then
+		for _, x in { -14, -6, 6, 14 } do
+			shelf(base * CFrame.new(x, 0, back), parent)
+		end
+		for _, side in { -1, 1 } do
+			shelf(base * CFrame.new(side * (wide / 2 - 2.4), 0, 0) * CFrame.Angles(0, side * math.pi / 2, 0), parent)
+		end
+		table_(base * CFrame.new(-7, 0, 0), parent)
+		table_(base * CFrame.new(7, 0, 0), parent)
+	else
+		box(base * CFrame.new(0, 2, back - 5), Vector3.new(12, 4, 2.4), WOOD, Enum.Material.WoodPlanks, parent)
+		shelf(base * CFrame.new(-8, 0, back), parent)
+		shelf(base * CFrame.new(8, 0, back), parent)
+		for i, x in { -wide / 3, wide / 3 } do
+			crate((base * CFrame.new(x, 0, -6)).Position.X, (base * CFrame.new(x, 0, -6)).Position.Z, i, parent)
+			barrel((base * CFrame.new(x, 0, 2)).Position.X, (base * CFrame.new(x, 0, 2)).Position.Z, parent)
+		end
+	end
+end
+
+-- city ------------------------------------------------------------------------
+
+local function walls()
+	local w = group("Walls", true)
+	local c = Map.CITY
+	local function run(ax: number, az: number, bx: number, bz: number)
+		local a, b = Vector3.new(ax, 0, az), Vector3.new(bx, 0, bz)
+		local length = (b - a).Magnitude
+		if length < 1 then
+			return
+		end
+		local frame = CFrame.lookAt((a + b) / 2 + Vector3.new(0, Map.GROUND, 0), Vector3.new(bx, Map.GROUND, bz))
+		box(frame * CFrame.new(0, 12, 0), Vector3.new(7, 26, length), STONE, Enum.Material.Brick, w)
+		trim(frame * CFrame.new(0, 24.6, 0), Vector3.new(8.6, 1.4, length), DARKSTONE, Enum.Material.Slate, w)
+		for d = -length / 2 + 3, length / 2 - 3, 8 do
+			box(frame * CFrame.new(0, 27, d), Vector3.new(8, 3.6, 3.6), STONE, Enum.Material.Brick, w)
+		end
+	end
+	local function tower(x: number, z: number)
+		cylinder(Vector3.new(x, Map.GROUND - 1, z), 40, 20, STONE, Enum.Material.Brick, w)
+		cylinder(Vector3.new(x, Map.GROUND + 38, z), 3, 23, DARKSTONE, Enum.Material.Slate, w)
+		for i = 0, 3 do
+			local size = 22 - i * 5.5
+			cylinder(Vector3.new(x, Map.GROUND + 41 + i * 4, z), 4, size, ROOFS[2], Enum.Material.Slate, w)
+		end
+		ball(Vector3.new(x, Map.GROUND + 59, z), 2.6, GLOW, Enum.Material.Neon, w)
+	end
+	local gap = 16
+	run(c.x0, c.z0, -gap, c.z0)
+	run(gap, c.z0, c.x1, c.z0)
+	run(c.x0, c.z1, c.x1, c.z1)
+	for _, x in { c.x0, c.x1 } do
+		run(x, c.z0, x, 520 - gap)
+		run(x, 520 + gap, x, c.z1)
+	end
+	for _, x in { c.x0, c.x1 } do
+		for _, z in { c.z0, 430 - 45, 650, c.z1 } do
+			tower(x, z)
+		end
+	end
+	for _, x in { -135, 135 } do
+		tower(x, c.z0)
+		tower(x, c.z1)
+	end
+	-- gatehouses
+	for _, gate in { { 0, c.z0, 0 }, { c.x0, 520, math.pi / 2 }, { c.x1, 520, math.pi / 2 } } do
+		local frame = at(gate[1], gate[2], gate[3])
+		for _, side in { -1, 1 } do
+			local p = (frame * CFrame.new(side * (gap + 6), 0, 0)).Position
+			tower(p.X, p.Z)
+			banner(
+				(frame * CFrame.new(side * 12, 0, -12)).Position.X,
+				(frame * CFrame.new(side * 12, 0, -12)).Position.Z,
+				18,
+				ROOFS[1],
+				w
+			)
+		end
+		box(frame * CFrame.new(0, 29, 0), Vector3.new(gap * 2 + 2, 10, 11), STONE, Enum.Material.Brick, w)
+		gable(frame * CFrame.new(0, 34, 0), gap * 2 + 2, 12, 9, ROOFS[2], w)
+		trim(frame * CFrame.new(0, 22.5, 0), Vector3.new(gap * 2, 3, 4), DARKSTONE, Enum.Material.Slate, w)
+	end
+end
+
+local function plaza()
+	local p = group("Plaza")
+	local x, z, y = Map.PLAZA.x, Map.PLAZA.z, Map.GROUND
+	cylinder(Vector3.new(x, y - 0.6, z), 1.4, 46, STONE, Enum.Material.Marble, p)
+	cylinder(Vector3.new(x, y, z), 3, 26, STONE, Enum.Material.Marble, p)
+	cylinder(Vector3.new(x, y + 0.4, z), 2.7, 23, Color3.fromRGB(90, 180, 220), Enum.Material.Glass, p).Transparency =
+		0.25
+	cylinder(Vector3.new(x, y, z), 10, 5, STONE, Enum.Material.Marble, p)
+	cylinder(Vector3.new(x, y + 9, z), 1.2, 12, STONE, Enum.Material.Marble, p)
+	cylinder(Vector3.new(x, y + 10, z), 6, 2.4, STONE, Enum.Material.Marble, p)
+	local crystal = trim(
+		CFrame.new(x, y + 20, z) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		Vector3.one * 5,
+		Color3.fromRGB(120, 214, 255),
+		Enum.Material.Neon,
+		p
+	)
+	lightOn(crystal, 40, 1.5)
+	local glow = crystal:FindFirstChildOfClass("PointLight") :: PointLight
+	glow.Color = crystal.Color
+	local spray = Instance.new("ParticleEmitter")
+	spray.Color, spray.Size = ColorSequence.new(Color3.fromRGB(190, 236, 255)), NumberSequence.new(0.5, 0.1)
+	spray.Lifetime, spray.Rate, spray.Speed = NumberRange.new(1.2, 1.6), 60, NumberRange.new(10, 14)
+	spray.Acceleration, spray.SpreadAngle = Vector3.new(0, -30, 0), Vector2.new(22, 22)
+	spray.Parent = trim(CFrame.new(x, y + 16, z), Vector3.one, STONE, Enum.Material.Marble, p)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2 + math.pi / 8
+		local px, pz = x + math.cos(a) * 33, z + math.sin(a) * 33
+		if Map.roadDistance(px, pz) > 6 then
+			if i % 2 == 0 then
+				bench(px, pz, -a + math.pi / 2, p)
+			else
+				stall(px, pz, -a - math.pi / 2, ROOFS[i % #ROOFS + 1], p)
+			end
+		end
+		lamp(x + math.cos(a) * 40, z + math.sin(a) * 40, p)
+	end
+end
+
+local function city()
+	local houses = group("Houses")
+	for i, b in Map.buildings() do
+		house(b, houses)
+		if i % 25 == 0 then
+			task.wait()
+		end
+	end
+	local halls = group("Halls")
+	for i, h in Map.halls do
+		hall(h, i, halls)
+		task.wait()
+	end
+	walls()
+	plaza()
+
+	local props = group("CityProps")
+	local c = Map.CITY
+	local function openAt(x: number, z: number, room: number): boolean
+		if Map.roadDistance(x, z) < 8 or (x - Map.PLAZA.x) ^ 2 + (z - Map.PLAZA.z) ^ 2 < 44 ^ 2 then
+			return false
+		end
+		if
+			(math.abs(x) < 24 and z > 722)
+			or (x > 24 and x < 80 and z > 720 and z < 758)
+			or (math.abs(x - 14) < 8 and math.abs(z - 276) < 8)
+		then
+			return false
+		end
+		for _, b in Map.buildings() do
+			if math.abs(x - b.x) < b.hx + room and math.abs(z - b.z) < b.hz + room then
+				return false
+			end
+		end
+		for _, h in Map.halls do
+			if math.abs(x - h.x) < h.hx + room + 2 and math.abs(z - h.z) < h.hz + room + 2 then
+				return false
+			end
+		end
+		return true
+	end
+	-- lamps down every street
+	for r, road in Map.roads do
+		if Map.widths[r] >= 13 then
+			for i = 1, #road - 1 do
+				local a, b = Vector2.new(road[i][1], road[i][2]), Vector2.new(road[i + 1][1], road[i + 1][2])
+				local length = (b - a).Magnitude
+				if length > 20 and Map.inCity(a.X, a.Y) and Map.inCity(b.X, b.Y) then
+					local unit = (b - a).Unit
+					local side = Vector2.new(-unit.Y, unit.X) * (Map.widths[r] / 2 + 1.2)
+					for d = 20, length - 16, 42 do
+						local p = a + unit * d + side
+						lamp(p.X, p.Y, props)
+					end
+				end
+			end
+		end
+		task.wait()
+	end
+	-- whatever space is left gets trees, crates, barrels and benches
+	local n = 0
+	for x = c.x0 + 12, c.x1 - 12, 9 do
+		for z = c.z0 + 12, c.z1 - 12, 9 do
+			local px, pz = x + math.noise(x / 7, z / 7, 1.5) * 5, z + math.noise(x / 7, z / 7, 9.5) * 5
+			if openAt(px, pz, 2) then
+				n += 1
+				if n % 7 == 0 then
+					leafTree(px, pz, 0.7, n, if n % 21 == 0 then "blossom" else "tree", props)
+				elseif n % 5 == 0 then
+					barrel(px, pz, props)
+				elseif n % 5 == 1 then
+					crate(px, pz, n, props)
+				elseif n % 17 == 0 then
+					bench(px, pz, n, props)
+				else
+					ball(
+						Vector3.new(px, ground(px, pz) + 0.6, pz),
+						2.4,
+						Color3.fromRGB(72, 126, 56),
+						Enum.Material.Grass,
+						props
+					)
+				end
+			end
+		end
+		task.wait()
+	end
+	for _, z in { 290, 380, 470, 600, 690 } do
+		banner(-13, z, 16, ROOFS[2], props)
+		banner(12, z, 16, ROOFS[2], props)
+	end
+	for i, x in { -72, -54, -36, 36, 54, 72 } do
+		stall(x, 510 - 1, 0, ROOFS[i % #ROOFS + 1], props)
+	end
+	-- training yard and the spawn square
+	local yard = group("TrainingYard")
+	trim(
+		at(52, 738) * CFrame.new(0, 0.1, 0),
+		Vector3.new(52, 0.3, 30),
+		Color3.fromRGB(190, 164, 120),
+		Enum.Material.Sand,
+		yard
+	)
+	for _, x in { 27, 77 } do
+		for _, z in { 724, 752 } do
+			banner(x, z, 9, ROOFS[1], yard)
+		end
+	end
+	for _, side in { -1, 1 } do
+		lamp(side * 14, 762, yard)
+		leafTree(side * 22, 772, 1.1, side, "blossom", yard)
+		bench(side * 16, 748, side * math.pi / 2, yard)
+	end
+	cylinder(Vector3.new(0, Map.GROUND - 0.8, 752), 1.1, 18, STONE, Enum.Material.Marble, yard)
+end
+
+-- countryside -----------------------------------------------------------------
 
 local function pillar(x: number, z: number, height: number, parent: Instance, broken: boolean?)
 	local y = ground(x, z)
 	local h = if broken then height * (0.35 + math.abs(math.noise(x / 7, z / 7))) else height
-	part({
-		Size = Vector3.new(5, 1.5, 5),
-		CFrame = CFrame.new(x, y + 0.5, z),
-		Color = STONE,
-		Material = Enum.Material.Limestone,
-	}, parent)
-	part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(h, 3, 3),
-		CFrame = CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = STONE,
-		Material = Enum.Material.Limestone,
-	}, parent)
-	if not broken then
-		part({
-			Size = Vector3.new(4.5, 1.5, 4.5),
-			CFrame = CFrame.new(x, y + h + 0.5, z),
-			Color = STONE,
-			Material = Enum.Material.Limestone,
-		}, parent)
+	box(CFrame.new(x, y + 0.5, z), Vector3.new(5, 1.5, 5), STONE, Enum.Material.Limestone, parent)
+	cylinder(Vector3.new(x, y, z), h, 3, STONE, Enum.Material.Limestone, parent)
+	if broken then
+		trim(
+			CFrame.new(x, y + h, z) * CFrame.Angles(0.2, 0, 0.15),
+			Vector3.new(3.4, 0.6, 3.4),
+			MOSS,
+			Enum.Material.Grass,
+			parent
+		)
 	else
-		decor({
-			Size = Vector3.new(3.4, 0.6, 3.4),
-			CFrame = CFrame.new(x, y + h, z) * CFrame.Angles(0.2, 0, 0.15),
-			Color = MOSS,
-			Material = Enum.Material.Grass,
-		}, parent)
+		box(CFrame.new(x, y + h + 0.5, z), Vector3.new(4.5, 1.5, 4.5), STONE, Enum.Material.Limestone, parent)
 	end
 end
 
--- pointed stone arch spanning from one pillar to the other
 local function arch(a: Vector3, b: Vector3, height: number, parent: Instance)
 	local y = math.max(ground(a.X, a.Z), ground(b.X, b.Z))
-	local left = Vector3.new(a.X, y + height, a.Z)
-	local right = Vector3.new(b.X, y + height, b.Z)
+	local left, right = Vector3.new(a.X, y + height, a.Z), Vector3.new(b.X, y + height, b.Z)
 	local apex = (left + right) / 2 + Vector3.new(0, (right - left).Magnitude * 0.45, 0)
 	pillar(a.X, a.Z, height, parent)
 	pillar(b.X, b.Z, height, parent)
 	for _, from in { left, right } do
 		local mid = (from + apex) / 2 + Vector3.new(0, 1.2, 0)
 		for _, span in { { from, mid }, { mid, apex } } do
-			local p, q = span[1], span[2]
-			part({
-				Size = Vector3.new(2.6, 2, (q - p).Magnitude + 1),
-				CFrame = CFrame.lookAt((p + q) / 2, q),
-				Color = STONE,
-				Material = Enum.Material.Limestone,
-			}, parent)
+			box(
+				CFrame.lookAt((span[1] + span[2]) / 2, span[2]),
+				Vector3.new(2.6, 2, (span[2] - span[1]).Magnitude + 1),
+				STONE,
+				Enum.Material.Limestone,
+				parent
+			)
 		end
 	end
 end
 
-local function vine(x: number, y: number, z: number, parent: Instance)
-	for i = 0, 5 do
-		decor({
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * (1.8 - i * 0.15),
-			CFrame = CFrame.new(x + math.sin(i) * 0.5, y - i * 1.3, z),
-			Color = MOSS,
-			Material = Enum.Material.Grass,
-		}, parent)
-	end
-end
-
-local function cottage(x: number, z: number, turn: number, roof: Color3, parent: Instance)
-	local at = CFrame.new(x, ground(x, z), z) * CFrame.Angles(0, turn, 0)
-	part({
-		Size = Vector3.new(18, 11, 14),
-		CFrame = at * CFrame.new(0, 5.5, 0),
-		Color = Color3.fromRGB(232, 220, 196),
-		Material = Enum.Material.Plaster,
-	}, parent)
-	part({
-		Size = Vector3.new(18.6, 1.2, 14.6),
-		CFrame = at * CFrame.new(0, 0.6, 0),
-		Color = STONE,
-		Material = Enum.Material.Cobblestone,
-	}, parent)
-	for _, side in { -1, 1 } do
-		part({
-			Class = "WedgePart",
-			Size = Vector3.new(20, 7, 9),
-			CFrame = at * CFrame.new(0, 14.5, side * 4.5) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
-			Color = roof,
-			Material = Enum.Material.Slate,
-		}, parent)
-		decor({
-			Size = Vector3.new(3.4, 3.4, 0.3),
-			CFrame = at * CFrame.new(side * 5, 6.5, -7.1),
-			Color = Color3.fromRGB(255, 214, 140),
-			Material = Enum.Material.Neon,
-			Transparency = 0.2,
-		}, parent)
-	end
-	part({
-		Size = Vector3.new(4, 7, 0.6),
-		CFrame = at * CFrame.new(0, 3.5, -7.1),
-		Color = WOOD,
-		Material = Enum.Material.WoodPlanks,
-	}, parent)
-end
-
-local function lamp(x: number, z: number, parent: Instance)
-	local y = ground(x, z)
-	part({
-		Size = Vector3.new(0.7, 8, 0.7),
-		CFrame = CFrame.new(x, y + 4, z),
-		Color = Color3.fromRGB(54, 46, 40),
-		Material = Enum.Material.Metal,
-	}, parent)
-	local bulb = decor({
-		Size = Vector3.new(1.4, 1.6, 1.4),
-		CFrame = CFrame.new(x, y + 8.6, z),
-		Color = Color3.fromRGB(255, 208, 128),
-		Material = Enum.Material.Neon,
-	}, parent)
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = bulb.Color, 18, 0.8
-	light.Parent = bulb
-end
-
 local function sign(x: number, z: number, text: string, parent: Instance)
 	local y = ground(x, z)
-	part({
-		Size = Vector3.new(0.8, 6, 0.8),
-		CFrame = CFrame.new(x, y + 3, z),
-		Color = WOOD,
-		Material = Enum.Material.Wood,
-	}, parent)
-	local board = part({
-		Size = Vector3.new(9, 2.6, 0.5),
-		CFrame = CFrame.new(x, y + 6, z),
-		Color = WOOD,
-		Material = Enum.Material.WoodPlanks,
-	}, parent)
+	box(CFrame.new(x, y + 3, z), Vector3.new(0.8, 6, 0.8), WOOD, Enum.Material.Wood, parent)
+	local board = box(CFrame.new(x, y + 6, z), Vector3.new(10, 2.8, 0.5), WOOD, Enum.Material.WoodPlanks, parent)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face, gui.SizingMode, gui.PixelsPerStud = face, Enum.SurfaceGuiSizingMode.PixelsPerStud, 40
@@ -338,185 +1011,261 @@ local function sign(x: number, z: number, text: string, parent: Instance)
 	end
 end
 
-local function town()
-	local t = group("Town")
-	local roofs = { Color3.fromRGB(150, 70, 66), Color3.fromRGB(72, 96, 140), Color3.fromRGB(86, 122, 88) }
-	for i, spot in Map.cottages do
-		cottage(spot[1], spot[2], math.atan2(spot[1], spot[2]), roofs[i % 3 + 1], t)
-		task.wait()
-	end
-	-- ruined boundary ring with arched gates where the roads leave
-	for i = 0, 47 do
-		local a, b = i / 48 * math.pi * 2, (i + 1) / 48 * math.pi * 2
-		local r = Map.TOWN - 4
-		local p, q = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), Vector3.new(math.cos(b) * r, 0, math.sin(b) * r)
-		if Map.roadDistance(p.X, p.Z) < 11 or Map.roadDistance((p.X + q.X) / 2, (p.Z + q.Z) / 2) < 9 then
-			continue
-		end
-		if i % 4 == 0 and Map.roadDistance(q.X, q.Z) >= 11 then
-			arch(p, q, 14, t)
-			vine((p.X + q.X) / 2, ground(p.X, p.Z) + 18, (p.Z + q.Z) / 2, t)
-		else
-			pillar(p.X, p.Z, 14, t, true)
-		end
-	end
-	for _, gate in { { 0, 126 }, { 0, -126 } } do
-		arch(Vector3.new(gate[1] - 12, 0, gate[2]), Vector3.new(gate[1] + 12, 0, gate[2]), 18, t)
-		vine(gate[1] - 9, ground(gate[1], gate[2]) + 20, gate[2], t)
-	end
-	for _, spot in
-		{ { -10, 60 }, { 10, 60 }, { -10, 100 }, { 10, 100 }, { -60, 10 }, { 60, 8 }, { -10, -100 }, { 10, -100 } }
-	do
-		lamp(spot[1], spot[2], t)
-	end
-	-- forge beside the smith and a cook pot beside the cook
-	local bx, bz = Map.npcs.blacksmith[1] - 7, Map.npcs.blacksmith[2] - 2
-	part({
-		Size = Vector3.new(5, 4, 4),
-		CFrame = CFrame.new(bx, ground(bx, bz) + 2, bz),
-		Color = Color3.fromRGB(92, 82, 78),
-		Material = Enum.Material.Brick,
-	}, t)
-	decor({
-		Size = Vector3.new(2.4, 1.6, 0.3),
-		CFrame = CFrame.new(bx, ground(bx, bz) + 1.8, bz + 2.1),
-		Color = Color3.fromRGB(255, 120, 40),
-		Material = Enum.Material.Neon,
-	}, t)
-	part({
-		Size = Vector3.new(3, 1.4, 1.4),
-		CFrame = CFrame.new(bx + 3.5, ground(bx, bz) + 1.4, bz + 3),
-		Color = Color3.fromRGB(58, 58, 64),
-		Material = Enum.Material.Metal,
-	}, t)
-	local cx, cz = Map.npcs.cook[1] + 6, Map.npcs.cook[2]
-	part({
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * 3.5,
-		CFrame = CFrame.new(cx, ground(cx, cz) + 1.6, cz),
-		Color = Color3.fromRGB(46, 44, 48),
-		Material = Enum.Material.Metal,
-	}, t)
-	decor({
-		Size = Vector3.new(2.6, 0.5, 2.6),
-		CFrame = CFrame.new(cx, ground(cx, cz) + 0.3, cz),
-		Color = Color3.fromRGB(255, 130, 40),
-		Material = Enum.Material.Neon,
-	}, t)
-	-- market stalls along the south street
-	for i, side in { -1, 1, -1, 1 } do
-		local x, z = side * 19, 56 + math.floor((i - 1) / 2) * 26
-		local y = ground(x, z)
-		part({
-			Size = Vector3.new(4, 3, 9),
-			CFrame = CFrame.new(x, y + 1.5, z),
-			Color = WOOD,
-			Material = Enum.Material.WoodPlanks,
-		}, t)
-		for _, dz in { -4, 4 } do
-			part({
-				Size = Vector3.new(0.5, 8, 0.5),
-				CFrame = CFrame.new(x + side * 2, y + 4, z + dz),
-				Color = WOOD,
-				Material = Enum.Material.Wood,
-			}, t)
-		end
-		decor({
-			Size = Vector3.new(6, 0.4, 10),
-			CFrame = CFrame.new(x, y + 8, z) * CFrame.Angles(0, 0, side * 0.2),
-			Color = roofs[i % 3 + 1],
-			Material = Enum.Material.Fabric,
-		}, t)
-	end
-end
-
-local function landmarks()
-	local signs = group("Signs")
-	sign(10, 140, "Slime Meadow ->", signs)
-	sign(-10, 140, "<- Boar Woods", signs)
-	sign(-52, 14, "<- Old Quarry", signs)
-	sign(56, 14, "Mirror Lake ->", signs)
-	sign(11, -142, "Cathedral", signs)
-	sign(14, -250, "Cloister ->", signs)
-	sign(-14, -250, "<- Wolf Ridge", signs)
-	sign(14, -600, "Tower Gate", signs)
-	for i = 1, #Map.roads do
-		local road = Map.roads[i]
-		for s = 1, #road - 1 do
-			local a, b = Vector2.new(road[s][1], road[s][2]), Vector2.new(road[s + 1][1], road[s + 1][2])
-			local length, side = (b - a).Magnitude, Vector2.new(-(b - a).Unit.Y, (b - a).Unit.X)
-			for d = 40, length - 10, 70 do
-				local p = a + (b - a).Unit * d + side * 10
-				if p.Magnitude > Map.TOWN then
-					lamp(p.X, p.Y, signs)
+local function bridges()
+	local b = group("Bridges", true)
+	for r, road in Map.roads do
+		for i = 1, #road - 1 do
+			local from, to = Vector2.new(road[i][1], road[i][2]), Vector2.new(road[i + 1][1], road[i + 1][2])
+			local side0, side1 = from.Y - Map.riverAt(from.X), to.Y - Map.riverAt(to.X)
+			if (side0 > 0) ~= (side1 > 0) then
+				local t = side0 / (side0 - side1)
+				local p = from + (to - from) * t
+				local unit = (to - from).Unit
+				local width = Map.widths[r] + 2
+				local frame = CFrame.lookAt(
+					Vector3.new(p.X, Map.GROUND + 0.4, p.Y),
+					Vector3.new(p.X + unit.X, Map.GROUND + 0.4, p.Y + unit.Y)
+				)
+				local length = 52 / math.max(0.45, math.abs(unit.Y))
+				box(frame, Vector3.new(width, 1.2, length), STONE, Enum.Material.Cobblestone, b)
+				for _, side in { -1, 1 } do
+					box(
+						frame * CFrame.new(side * (width / 2 - 0.6), 2, 0),
+						Vector3.new(1.2, 2.8, length),
+						STONE,
+						Enum.Material.Brick,
+						b
+					)
+					for _, z in { -length / 2, 0, length / 2 } do
+						box(
+							frame * CFrame.new(side * (width / 2 - 0.6), 2.4, z),
+							Vector3.new(2.2, 4.4, 2.2),
+							DARKSTONE,
+							Enum.Material.Brick,
+							b
+						)
+					end
+				end
+				for _, z in { -length / 5, length / 5 } do
+					box(frame * CFrame.new(0, -5, z), Vector3.new(width - 2, 10, 3), DARKSTONE, Enum.Material.Brick, b)
 				end
 			end
 		end
 	end
+end
 
-	local meadow, orchard = group("Meadow"), Map.areas.orchard
-	for i = 0, 40 do
-		local a = i / 41 * math.pi * 2
-		local m = Map.areas.meadow
-		local x, z = m.x + math.cos(a) * m.r, m.z + math.sin(a) * m.r
-		if Map.roadDistance(x, z) > 10 then
-			local y = ground(x, z)
-			part({
-				Size = Vector3.new(0.8, 4, 0.8),
-				CFrame = CFrame.new(x, y + 2, z),
-				Color = WOOD,
-				Material = Enum.Material.Wood,
-			}, meadow)
-			part({
-				Size = Vector3.new(0.4, 0.6, 9),
-				CFrame = CFrame.new(x, y + 2.8, z) * CFrame.Angles(0, -a, 0),
-				Color = WOOD,
-				Material = Enum.Material.Wood,
-			}, meadow)
+local function cottage(x: number, z: number, turn: number, style: number, parent: Instance)
+	house({ x = x, z = z, hx = 9, hz = 7.5, turn = turn, storeys = 1, style = style }, parent)
+end
+
+local function windmill(x: number, z: number, parent: Instance)
+	local y = ground(x, z)
+	for i = 0, 4 do
+		cylinder(
+			Vector3.new(x, y + i * 8, z),
+			8,
+			20 - i * 2,
+			if i % 2 == 0 then STONE else PLASTER[1],
+			Enum.Material.Brick,
+			parent
+		)
+	end
+	for i = 0, 2 do
+		cylinder(Vector3.new(x, y + 40 + i * 3, z), 3, 14 - i * 4, ROOFS[1], Enum.Material.Slate, parent)
+	end
+	local hub = CFrame.new(x, y + 36, z + 9)
+	ball(hub.Position, 3, BEAM, Enum.Material.Wood, parent)
+	for i = 0, 3 do
+		local blade = hub * CFrame.Angles(0, 0, i * math.pi / 2 + 0.4)
+		trim(blade * CFrame.new(0, 12, 0.6), Vector3.new(0.7, 24, 0.7), BEAM, Enum.Material.Wood, parent)
+		trim(blade * CFrame.new(2.4, 14, 0.6), Vector3.new(4.4, 18, 0.2), PLASTER[1], Enum.Material.Fabric, parent)
+	end
+end
+
+local function camp(x: number, z: number, parent: Instance)
+	for i = 0, 2 do
+		local a = i * 2.1
+		local px, pz = x + math.cos(a) * 11, z + math.sin(a) * 11
+		gable(at(px, pz, -a + math.pi / 2), 7, 8, 5.5, ROOFS[i % #ROOFS + 1], parent)
+	end
+	local y = ground(x, z)
+	for i = 0, 5 do
+		trim(
+			CFrame.new(x + math.cos(i) * 2, y + 0.4, z + math.sin(i) * 2),
+			Vector3.one * 1.1,
+			DARKSTONE,
+			Enum.Material.Slate,
+			parent
+		)
+	end
+	local fire = ball(Vector3.new(x, y + 1.2, z), 1.8, Color3.fromRGB(255, 130, 40), Enum.Material.Neon, parent)
+	lightOn(fire, 24, 1.6)
+	local flames = Instance.new("Fire")
+	flames.Size, flames.Heat = 4, 8
+	flames.Parent = fire
+	crate(x + 7, z + 2, 0.4, parent)
+	barrel(x - 6, z - 4, parent)
+end
+
+local function watchtower(x: number, z: number, parent: Instance)
+	local y = ground(x, z)
+	for _, dx in { -5, 5 } do
+		for _, dz in { -5, 5 } do
+			box(CFrame.new(x + dx, y + 14, z + dz), Vector3.new(1.4, 28, 1.4), WOOD, Enum.Material.Wood, parent)
 		end
 	end
+	box(CFrame.new(x, y + 28, z), Vector3.new(15, 1, 15), WOOD, Enum.Material.WoodPlanks, parent)
+	for _, side in { -7, 7 } do
+		trim(CFrame.new(x + side, y + 30.5, z), Vector3.new(0.6, 3, 14), WOOD, Enum.Material.WoodPlanks, parent)
+		trim(CFrame.new(x, y + 30.5, z + side), Vector3.new(14, 3, 0.6), WOOD, Enum.Material.WoodPlanks, parent)
+	end
+	gable(CFrame.new(x, y + 35, z), 13, 14, 7, ROOFS[4], parent)
+end
+
+local function countryside()
+	local land = group("Landmarks")
+	for _, s in
+		{
+			{ 16, 215, "City of Aster" },
+			{ -16, 190, "<- Boar Woods" },
+			{ 16, 172, "Slime Meadow ->" },
+			{ -16, -130, "Wolf Ridge" },
+			{ 18, -176, "Cathedral ->" },
+			{ 16, -560, "Tower Gate" },
+			{ -292, 500, "<- Old Quarry" },
+			{ -300, 544, "Orchard" },
+			{ 292, 500, "Mirror Lake ->" },
+		}
+	do
+		sign(s[1] :: number, s[2] :: number, s[3] :: string, land)
+	end
+	-- lamps and fences along the country roads
+	for r, road in Map.roads do
+		if Map.widths[r] >= 8 then
+			for i = 1, #road - 1 do
+				local a, b = Vector2.new(road[i][1], road[i][2]), Vector2.new(road[i + 1][1], road[i + 1][2])
+				if Map.inCity(a.X, a.Y) or Map.inCity(b.X, b.Y) then
+					continue
+				end
+				local unit, length = (b - a).Unit, (b - a).Magnitude
+				local side = Vector2.new(-unit.Y, unit.X) * (Map.widths[r] / 2 + 3)
+				for d = 12, length - 8, 11 do
+					local p = a + unit * d + side * (if i % 2 == 0 then 1 else -1)
+					if math.abs(p.Y - Map.riverAt(p.X)) < 34 or ground(p.X, p.Y) < Map.GROUND - 0.5 then
+						continue
+					end
+					if d % 66 < 11 then
+						lamp(p.X, p.Y, land)
+					else
+						local frame = CFrame.lookAt(
+							Vector3.new(p.X, ground(p.X, p.Y), p.Y),
+							Vector3.new(p.X + unit.X, ground(p.X, p.Y), p.Y + unit.Y)
+						)
+						box(frame * CFrame.new(0, 1.6, 0), Vector3.new(0.7, 3.2, 0.7), WOOD, Enum.Material.Wood, land)
+						trim(frame * CFrame.new(0, 2.4, 0), Vector3.new(0.35, 0.5, 11), WOOD, Enum.Material.Wood, land)
+					end
+				end
+			end
+		end
+		task.wait()
+	end
+	bridges()
+
 	local farm = group("Farm")
-	for gx = -54, 54, 12 do
-		for gz = -36, 36, 7 do
+	local orchard = Map.areas.orchard
+	for gx = -36, 36, 12 do
+		for gz = -34, 34, 7 do
 			local x, z = orchard.x + gx, orchard.z + gz
-			if math.abs(gx) > 8 then
+			if Map.roadDistance(x, z) > 9 then
 				local y = ground(x, z)
-				decor({
-					Size = Vector3.new(0.5, 1.2, 0.5),
-					CFrame = CFrame.new(x, y + 1.6, z),
-					Color = Color3.fromRGB(90, 160, 60),
-					Material = Enum.Material.Grass,
-				}, farm)
-				decor({
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.one * 1.1,
-					CFrame = CFrame.new(x, y + 0.8, z),
-					Color = Color3.fromRGB(255, 140, 40),
-				}, farm)
+				trim(
+					CFrame.new(x, y + 1.6, z),
+					Vector3.new(0.5, 1.2, 0.5),
+					Color3.fromRGB(90, 160, 60),
+					Enum.Material.Grass,
+					farm
+				)
+				ball(Vector3.new(x, y + 0.8, z), 1.1, Color3.fromRGB(255, 140, 40), Enum.Material.SmoothPlastic, farm)
 			end
 		end
 	end
-	cottage(62, 352, math.pi * 0.2, Color3.fromRGB(150, 70, 66), farm)
-	task.wait()
+	windmill(orchard.x - 72, orchard.z + 40, farm)
+	windmill(-330, 700, farm)
+	for i, spot in { { -390, 680 }, { -470, 690 }, { -360, 540 } } do
+		cottage(spot[1], spot[2], i * 1.3, i * 11, farm)
+	end
+	for i = 0, 14 do
+		local x, z = -330 - (i % 5) * 9, 730 + i // 5 * 9
+		cylinder(Vector3.new(x, ground(x, z), z), 3.4, 5, Color3.fromRGB(220, 188, 96), Enum.Material.Sand, farm)
+	end
+	-- hamlets and camps out on the roads
+	local hamlets = group("Hamlets")
+	for i, spot in
+		{
+			{ 34, 90, -1.6 },
+			{ -34, 60, 1.6 },
+			{ 36, 40, -1.6 },
+			{ 330, 500, 0.4 },
+			{ 360, 466, -0.6 },
+			{ -480, 450, 2.4 },
+			{ -450, 430, 0.8 },
+			{ -450, 200, 1.6 },
+			{ 420, 220, -2.2 },
+			{ 300, 620, -0.3 },
+			{ 340, 650, 0.9 },
+			{ 390, 600, -1.4 },
+		}
+	do
+		cottage(spot[1], spot[2], spot[3], i * 13 + 3, hamlets)
+		barrel(spot[1] + 12, spot[2] + 8, hamlets)
+		lamp(spot[1] - 12, spot[2] - 8, hamlets)
+	end
+	for _, spot in
+		{ { -40, -420 }, { -330, 240 }, { 420, -250 }, { -250, -250 }, { 600, 120 }, { 400, 700 }, { -600, 560 } }
+	do
+		camp(spot[1], spot[2], land)
+		task.wait()
+	end
+	for _, spot in { { 40, 200 }, { -48, -540 }, { 560, -200 }, { -620, -80 }, { 300, 180 }, { 560, 520 } } do
+		watchtower(spot[1], spot[2], land)
+	end
+	-- old ruins and standing stones scattered between the sights
+	for n, spot in
+		{
+			{ -200, -180 },
+			{ 340, -120 },
+			{ -620, -300 },
+			{ 640, -480 },
+			{ 220, -520 },
+			{ -240, -620 },
+			{ 620, 660 },
+			{ -660, 200 },
+		}
+	do
+		for i = 0, 6 do
+			local a = i / 7 * math.pi * 2
+			pillar(spot[1] + math.cos(a) * 16, spot[2] + math.sin(a) * 16, 14, land, (i + n) % 3 ~= 0)
+		end
+		arch(Vector3.new(spot[1] - 9, 0, spot[2] + 22), Vector3.new(spot[1] + 9, 0, spot[2] + 22), 12, land)
+	end
 
 	local lake, dock = Map.areas.lake, group("Dock")
-	for x = lake.x - lake.r - 6, lake.x - lake.r + 38, 4 do
-		part({
-			Size = Vector3.new(3.8, 0.8, 10),
-			CFrame = CFrame.new(x, Map.GROUND + 0.6, lake.z),
-			Color = WOOD,
-			Material = Enum.Material.WoodPlanks,
-		}, dock)
+	for x = lake.x - lake.r - 14, lake.x - lake.r + 40, 4 do
+		box(CFrame.new(x, Map.GROUND + 0.5, lake.z), Vector3.new(3.8, 0.8, 10), WOOD, Enum.Material.WoodPlanks, dock)
 		if x % 12 < 4 then
 			for _, side in { -5, 5 } do
-				part({
-					Size = Vector3.new(1, 10, 1),
-					CFrame = CFrame.new(x, Map.GROUND - 3, lake.z + side),
-					Color = WOOD,
-					Material = Enum.Material.Wood,
-				}, dock)
+				box(CFrame.new(x, Map.GROUND - 3, lake.z + side), Vector3.new(1, 10, 1), WOOD, Enum.Material.Wood, dock)
 			end
 		end
+	end
+	for _, spot in { { 450, 300 }, { 470, 380 }, { 560, 290 } } do
+		local frame = CFrame.new(spot[1], Map.GROUND - 0.4, spot[2]) * CFrame.Angles(0, spot[1] / 40, 0)
+		box(frame, Vector3.new(6, 1, 13), WOOD, Enum.Material.WoodPlanks, dock)
+		for _, side in { -3, 3 } do
+			trim(frame * CFrame.new(side, 1, 0), Vector3.new(0.6, 1.6, 13), BEAM, Enum.Material.Wood, dock)
+		end
+		trim(frame * CFrame.new(0, 8, 0), Vector3.new(0.6, 15, 0.6), BEAM, Enum.Material.Wood, dock)
+		trim(frame * CFrame.new(0, 10, 2.6), Vector3.new(0.2, 9, 5), PLASTER[1], Enum.Material.Fabric, dock)
 	end
 
 	local quarry, q = group("Quarry"), Map.areas.quarry
@@ -525,110 +1274,219 @@ local function landmarks()
 		local x, z = q.x + math.cos(a) * (q.r - 6), q.z + math.sin(a) * (q.r - 6)
 		if Map.roadDistance(x, z) > 16 then
 			local tall = 9 + (i * 7) % 11
-			part({
-				Size = Vector3.new(16, tall, 12),
-				CFrame = CFrame.new(x, ground(x, z) + tall / 2 - 1, z) * CFrame.Angles(0, -a + math.pi / 2, 0),
-				Color = Color3.fromRGB(122, 112, 104),
-				Material = Enum.Material.Rock,
-			}, quarry)
+			box(
+				CFrame.new(x, ground(x, z) + tall / 2 - 1, z) * CFrame.Angles(0, -a + math.pi / 2, 0),
+				Vector3.new(16, tall, 12),
+				Color3.fromRGB(122, 112, 104),
+				Enum.Material.Rock,
+				quarry
+			)
 		end
 	end
-	for _, dx in { -10, 10 } do
-		for _, dz in { -30, -40 } do
-			part({
-				Size = Vector3.new(1.2, 16, 1.2),
-				CFrame = CFrame.new(q.x + dx, ground(q.x, q.z) + 8, q.z + dz),
-				Color = WOOD,
-				Material = Enum.Material.Wood,
-			}, quarry)
-		end
+	watchtower(q.x, q.z - 40, quarry)
+	for i = 0, 7 do
+		crate(q.x - 30 + i * 4, q.z + 40, i, quarry)
 	end
-	part({
-		Size = Vector3.new(24, 1, 14),
-		CFrame = CFrame.new(q.x, ground(q.x, q.z) + 16, q.z - 35),
-		Color = WOOD,
-		Material = Enum.Material.WoodPlanks,
-	}, quarry)
 
-	local church, c = group("Cathedral"), Map.areas.cathedral
+	local meadow, m = group("Meadow"), Map.areas.meadow
+	for i = 0, 46 do
+		local a = i / 47 * math.pi * 2
+		local x, z = m.x + math.cos(a) * m.r, m.z + math.sin(a) * m.r
+		if Map.roadDistance(x, z) > 9 and ground(x, z) > Map.GROUND - 0.5 then
+			local y = ground(x, z)
+			box(CFrame.new(x, y + 2, z), Vector3.new(0.8, 4, 0.8), WOOD, Enum.Material.Wood, meadow)
+			trim(
+				CFrame.new(x, y + 2.8, z) * CFrame.Angles(0, -a, 0),
+				Vector3.new(0.4, 0.6, 10),
+				WOOD,
+				Enum.Material.Wood,
+				meadow
+			)
+		end
+	end
+
+	local church, c = group("Cathedral", true), Map.areas.cathedral
 	for i = -3, 3 do
 		for _, side in { -1, 1 } do
 			local x, z = c.x + side * 34, c.z + i * 22
 			if i < 3 then
-				arch(Vector3.new(x, 0, z), Vector3.new(x, 0, z + 22), 24, church)
+				arch(Vector3.new(x, 0, z), Vector3.new(x, 0, z + 22), 26, church)
 			end
 			if i % 2 == 0 then
-				decor({
-					Size = Vector3.new(0.4, 14, 10),
-					CFrame = CFrame.new(x, ground(x, z) + 15, z + 11),
-					Material = Enum.Material.Glass,
-					Transparency = 0.45,
-					Color = if i % 4 == 0 then Color3.fromRGB(120, 190, 255) else Color3.fromRGB(255, 190, 120),
-				}, church)
-				vine(x - side * 2, ground(x, z) + 26, z + 4, church)
+				trim(
+					CFrame.new(x, ground(x, z) + 16, z + 11),
+					Vector3.new(0.4, 16, 10),
+					if i % 4 == 0 then Color3.fromRGB(120, 190, 255) else Color3.fromRGB(255, 190, 120),
+					Enum.Material.Glass,
+					church
+				).Transparency =
+					0.45
 			end
 		end
 		task.wait()
 	end
-	arch(Vector3.new(c.x - 34, 0, c.z - 66), Vector3.new(c.x + 34, 0, c.z - 66), 30, church)
+	arch(Vector3.new(c.x - 34, 0, c.z - 66), Vector3.new(c.x + 34, 0, c.z - 66), 34, church)
 
 	local cloister, k = group("Cloister"), Map.areas.cloister
 	for i = -3, 3 do
 		for _, side in { -1, 1 } do
-			pillar(k.x + i * 20, k.z + side * 60, 16, cloister, (i + side) % 3 == 0)
+			pillar(k.x + i * 20, k.z + side * 62, 18, cloister, (i + side) % 3 == 0)
 			if i % 2 ~= 0 then
-				pillar(k.x + side * 60, k.z + i * 20, 16, cloister, true)
+				pillar(k.x + side * 62, k.z + i * 20, 18, cloister, true)
 			end
 		end
 	end
 
 	local ridge, w = group("Ridge"), Map.areas.ridge
-	for i = 0, 8 do
-		local a = i / 9 * math.pi * 2
-		local x, z = w.x + math.cos(a) * 60, w.z + math.sin(a) * 60
-		part({
-			Size = Vector3.new(5, 14 + i % 3 * 4, 4),
-			CFrame = CFrame.new(x, ground(x, z) + 5, z) * CFrame.Angles(0.1, -a, 0.12),
-			Color = Color3.fromRGB(108, 104, 110),
-			Material = Enum.Material.Slate,
-		}, ridge)
+	for i = 0, 10 do
+		local a = i / 11 * math.pi * 2
+		local x, z = w.x + math.cos(a) * 66, w.z + math.sin(a) * 66
+		box(
+			CFrame.new(x, ground(x, z) + 6, z) * CFrame.Angles(0.1, -a, 0.12),
+			Vector3.new(5, 16 + i % 3 * 5, 4),
+			Color3.fromRGB(108, 104, 110),
+			Enum.Material.Slate,
+			ridge
+		)
 	end
+end
 
-	local arena, g = group("TowerGate"), Map.areas.arena
-	for i = 0, 15 do
-		local a = i / 16 * math.pi * 2
-		local x, z = g.x + math.cos(a) * 80, g.z + math.sin(a) * 80
+local function theTower()
+	local t = group("Tower", true)
+	local arena, a = group("TowerGate", true), Map.areas.arena
+	for i = 0, 19 do
+		local angle = i / 20 * math.pi * 2
+		local x, z = a.x + math.cos(angle) * 80, a.z + math.sin(angle) * 80
 		if Map.roadDistance(x, z) > 14 then
-			pillar(x, z, 26, arena)
+			pillar(x, z, 30, arena)
 		end
 	end
-	-- the tower itself, tall enough to see from town
-	local tz = g.z - 130
-	local base = ground(g.x, tz)
-	for i, size in { 90, 72, 56, 42, 30 } do
-		part({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(80, size, size),
-			CFrame = CFrame.new(g.x, base + 40 + (i - 1) * 78, tz) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = STONE,
-			Material = Enum.Material.Limestone,
-		}, arena)
-		decor({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(3, size + 3, size + 3),
-			CFrame = CFrame.new(g.x, base + 78 * i, tz) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(140, 210, 255),
-			Material = Enum.Material.Neon,
-			Transparency = 0.35,
-		}, arena)
+	for _, z in { -540, -570 } do
+		banner(-14, z, 24, ROOFS[2], arena)
+		banner(12, z, 24, ROOFS[2], arena)
 	end
-	arch(Vector3.new(g.x - 18, 0, tz + 48), Vector3.new(g.x + 18, 0, tz + 48), 30, arena)
-	decor({
-		Size = Vector3.new(34, 36, 2),
-		CFrame = CFrame.new(g.x, base + 18, tz + 46),
-		Color = Color3.fromRGB(40, 24, 70),
-		Material = Enum.Material.ForceField,
-	}, arena)
+	local x, z = Map.tower[1], Map.tower[2]
+	local base = ground(x, z) - 20
+	local y = base
+	-- eight narrowing tiers that run up through the clouds
+	local widths = { 190, 164, 144, 126, 108, 92, 76, 60 }
+	for i, width in widths do
+		local tall = if i < 4 then 230 else 260
+		cylinder(Vector3.new(x, y, z), tall, width, STONE, Enum.Material.Limestone, t)
+		cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
+		cylinder(Vector3.new(x, y + tall + 1, z), 3, width + 16, Color3.fromRGB(140, 214, 255), Enum.Material.Neon, t).Transparency =
+			0.2
+		for k = 0, 11 do
+			local angle = k / 12 * math.pi * 2
+			local out = CFrame.new(x, y, z) * CFrame.Angles(0, angle, 0)
+			trim(
+				out * CFrame.new(0, tall / 2 - 8, -width / 2),
+				Vector3.new(7, tall - 24, 7),
+				STONE,
+				Enum.Material.Brick,
+				t
+			)
+			for level = 1, 3 do
+				trim(
+					out * CFrame.Angles(0, math.pi / 12, 0) * CFrame.new(0, tall * level / 4, -width / 2),
+					Vector3.new(5, 16, 2),
+					GLOW,
+					Enum.Material.Neon,
+					t
+				)
+			end
+		end
+		y += tall
+		task.wait()
+	end
+	for i = 0, 4 do
+		cylinder(Vector3.new(x, y + i * 28, z), 28, 52 - i * 11, ROOFS[2], Enum.Material.Slate, t)
+	end
+	local star = ball(Vector3.new(x, y + 160, z), 26, Color3.fromRGB(150, 224, 255), Enum.Material.Neon, t)
+	star.Name = "Beacon"
+	-- a sea of cloud the tower breaks through
+	local seed = 5
+	local function rand(): number
+		seed = (seed * 16807) % 2147483647
+		return seed / 2147483647
+	end
+	for _, level in { 560, 1080 } do
+		for _ = 1, 90 do
+			local angle, reach = rand() * math.pi * 2, 90 + rand() * 260
+			local size = 60 + rand() * 90
+			local puff = ball(
+				Vector3.new(x + math.cos(angle) * reach, level + rand() * 30, z + math.sin(angle) * reach),
+				size,
+				Color3.new(1, 1, 1),
+				Enum.Material.SmoothPlastic,
+				t
+			)
+			puff.Shape = Enum.PartType.Block
+			puff.Size = Vector3.new(size, size * 0.3, size * 0.8)
+			puff.Transparency = 0.55
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = puff
+		end
+	end
+	-- great doors at the foot
+	local front = z + widths[1] / 2
+	arch(Vector3.new(x - 24, 0, front + 6), Vector3.new(x + 24, 0, front + 6), 44, arena)
+	trim(
+		CFrame.new(x, ground(x, front) + 24, front + 1),
+		Vector3.new(44, 48, 3),
+		Color3.fromRGB(48, 28, 84),
+		Enum.Material.ForceField,
+		arena
+	)
+end
+
+local function wilds()
+	local trees, small = group("Trees"), group("Plants")
+	local petals = {
+		Color3.fromRGB(255, 214, 90),
+		Color3.fromRGB(236, 130, 190),
+		Color3.fromRGB(150, 170, 255),
+		Color3.new(1, 1, 1),
+	}
+	for n, prop in Map.scatter() do
+		local s, y = prop.scale, ground(prop.x, prop.z)
+		if prop.kind == "tree" or prop.kind == "pine" or prop.kind == "blossom" then
+			leafTree(prop.x, prop.z, s, prop.turn, prop.kind, trees)
+		elseif prop.kind == "rock" then
+			box(
+				CFrame.new(prop.x, y + s, prop.z) * CFrame.Angles(prop.turn * 0.1, prop.turn, 0.2),
+				Vector3.new(5, 3.5, 4) * s,
+				Color3.fromRGB(128, 126, 120),
+				Enum.Material.Slate,
+				small
+			)
+		elseif prop.kind == "bush" then
+			ball(Vector3.new(prop.x, y + 0.8, prop.z), 3.6 * s, Color3.fromRGB(70, 122, 58), Enum.Material.Grass, small)
+			ball(
+				Vector3.new(prop.x + 1.6 * s, y + 0.5, prop.z + s),
+				2.4 * s,
+				Color3.fromRGB(88, 140, 62),
+				Enum.Material.Grass,
+				small
+			)
+		else
+			for i = 0, 4 do
+				local angle = prop.turn + i * 2.4
+				local px, pz = prop.x + math.cos(angle) * i, prop.z + math.sin(angle) * i
+				ball(
+					Vector3.new(px, ground(px, pz) + 1.4, pz),
+					0.7,
+					petals[n % #petals + 1],
+					Enum.Material.SmoothPlastic,
+					small
+				)
+			end
+		end
+		if n % 80 == 0 then
+			task.wait()
+		end
+	end
 end
 
 local Builder = {}
@@ -641,15 +1499,19 @@ function Builder.build(): number
 	world = Instance.new("Folder")
 	world.Name = "World"
 	world.Parent = workspace
-	local air = game:GetService("Lighting"):FindFirstChildOfClass("Atmosphere")
-	if air then
-		-- thin enough to see the tower from town on a map this size
-		air.Density, air.Haze, air.Glare = 0.24, 1, 0
-	end
+	sky()
 	paintTerrain()
-	town()
-	landmarks()
-	scatter()
+	city()
+	countryside()
+	theTower()
+	wilds()
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if spawn then
+		spawn.CFrame = CFrame.lookAt(
+			Vector3.new(Map.spawn[1], Map.GROUND + 0.25, Map.spawn[2]),
+			Vector3.new(Map.spawn[1], Map.GROUND + 0.25, Map.spawn[2] - 10)
+		)
+	end
 	return #world:GetDescendants()
 end
 

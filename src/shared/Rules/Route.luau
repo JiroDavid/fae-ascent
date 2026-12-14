@@ -24,10 +24,10 @@ for _, road in Map.roads do
 		end
 	end
 end
--- roads that start near each other are joined
+-- roads that share a point are joined there
 for a = 1, #nodes do
 	for b = a + 1, #nodes do
-		if gap(nodes[a][1], nodes[a][2], nodes[b][1], nodes[b][2]) < 105 then
+		if gap(nodes[a][1], nodes[a][2], nodes[b][1], nodes[b][2]) < 3 then
 			link(a, b)
 		end
 	end
@@ -47,7 +47,7 @@ end
 -- {x, z} points from start to goal, following roads for long trips
 function Route.find(fx: number, fz: number, tx: number, tz: number): { { number } }
 	local direct = { { fx, fz }, { tx, tz } }
-	if gap(fx, fz, tx, tz) < 90 then
+	if gap(fx, fz, tx, tz) < 26 then
 		return direct
 	end
 	local start, goal = nearest(fx, fz), nearest(tx, tz)

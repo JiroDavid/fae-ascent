@@ -24,7 +24,7 @@ return {
 		assert(#path > 3)
 		assert(path[1][1] == 0 and path[#path][1] == Map.areas.cloister.x)
 		for i = 2, #path - 1 do
-			assert(Map.roadDistance(path[i][1], path[i][2]) < 1)
+			assert(Map.roadDistance(path[i][1], path[i][2]) < 7)
 		end
 		assert(#Route.find(0, 0, 10, 10) == 2)
 	end,

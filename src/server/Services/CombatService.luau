@@ -11,8 +11,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
-local ground = require(script.Parent.Ground)
 
+local Map = require(game:GetService("ReplicatedStorage").Shared.Data.MapLayout)
 local CombatService = {}
 
 local function weaponAttack(character: Progression.Profile): number
@@ -107,7 +107,7 @@ function CombatService.start(mobs: Folder)
 				d.Anchored = true
 			end
 		end
-		model:PivotTo(CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
+		model:PivotTo(CFrame.lookAt(position, Vector3.new(Map.spawn[1], position.Y, Map.spawn[2])))
 		model.Parent = dummies
 		local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 		hum.MaxHealth, hum.Health = 250, 250
@@ -118,8 +118,8 @@ function CombatService.start(mobs: Folder)
 			spawnDummy(position)
 		end)
 	end
-	for _, x in { -7, 0, 7 } do
-		task.spawn(spawnDummy, Vector3.new(x, ground(x, -18) + 3, -18))
+	for _, spot in Map.dummies do
+		task.spawn(spawnDummy, Vector3.new(spot[1], Map.GROUND + 3, spot[2]))
 	end
 end
 

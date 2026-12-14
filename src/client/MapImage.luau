@@ -108,19 +108,23 @@ local function paint(PIXELS: number): buffer
 			disc(prop.x, prop.z, 2.5, 240, 208, 110)
 		end
 	end
-	local roofs = { { 168, 80, 74 }, { 82, 108, 156 }, { 96, 136, 98 } }
-	for i, spot in Map.cottages do
-		local roof = roofs[i % 3 + 1]
-		box(spot[1], spot[2], 17, 14, roof[1], roof[2], roof[3])
+	local roofs = { { 158, 72, 66 }, { 72, 100, 148 }, { 86, 124, 98 }, { 172, 110, 62 }, { 100, 82, 118 } }
+	for _, b in Map.buildings() do
+		local roof = roofs[b.style % #roofs + 1]
+		box(b.x, b.z, b.hx * 2, b.hz * 2, roof[1], roof[2], roof[3])
 	end
-	box(0, -56, 46, 28, 176, 58, 62) -- temple
-	for i = 0, 47 do
-		local a = i / 48 * math.pi * 2
-		local x, z = math.cos(a) * (Map.TOWN - 4), math.sin(a) * (Map.TOWN - 4)
-		if Map.roadDistance(x, z) >= 11 then
-			disc(x, z, 4, 204, 200, 188)
-		end
+	for i, h in Map.halls do
+		local roof = roofs[i % #roofs + 1]
+		box(h.x, h.z, h.hx * 2, h.hz * 2, roof[1] + 30, roof[2] + 30, roof[3] + 30)
 	end
+	local c = Map.CITY
+	for _, z in { c.z0, c.z1 } do
+		box((c.x0 + c.x1) / 2, z, c.x1 - c.x0, 8, 196, 190, 178)
+	end
+	for _, x in { c.x0, c.x1 } do
+		box(x, (c.z0 + c.z1) / 2, 8, c.z1 - c.z0, 196, 190, 178)
+	end
+	disc(Map.PLAZA.x, Map.PLAZA.z, 20, 96, 180, 214)
 	local church, k, gate = Map.areas.cathedral, Map.areas.cloister, Map.areas.arena
 	for i = -3, 3 do
 		box(church.x - 34, church.z + i * 22, 7, 14, 190, 186, 174)
@@ -133,7 +137,7 @@ local function paint(PIXELS: number): buffer
 		local a = i / 16 * math.pi * 2
 		disc(gate.x + math.cos(a) * 80, gate.z + math.sin(a) * 80, 4, 204, 200, 188)
 	end
-	disc(gate.x, gate.z - 130, 45, 208, 206, 214)
+	disc(Map.tower[1], Map.tower[2], 95, 208, 206, 214)
 	local lake = Map.areas.lake
 	box(lake.x - lake.r + 16, lake.z, 44, 10, 134, 96, 62) -- dock
 

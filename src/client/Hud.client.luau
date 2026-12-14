@@ -102,130 +102,192 @@ local goalDot = dot(Theme.accent, 11, 4)
 goalDot.Rotation = 45
 (goalDot:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0, 2)
 
--- status plate beside the minimap
-local plate =
-	Theme.panelFrame(gui, { Position = UDim2.fromOffset(14 + SIZE + 12, 12), Size = UDim2.fromOffset(268, 92) })
-Theme.text(plate, {
-	Position = UDim2.fromOffset(12, 6),
-	Size = UDim2.fromOffset(180, 20),
-	Text = player.DisplayName,
-	TextSize = 16,
-	TextTruncate = Enum.TextTruncate.AtEnd,
-})
-local levelText = Theme.text(plate, {
-	Position = UDim2.new(1, -82, 0, 6),
-	Size = UDim2.fromOffset(70, 20),
-	TextXAlignment = Enum.TextXAlignment.Right,
-	TextColor3 = Theme.accent,
-	TextSize = 17,
-	Text = "Lv 1",
-})
-make("Frame", {
-	Position = UDim2.fromOffset(10, 29),
-	Size = UDim2.new(1, -20, 0, 1),
-	BackgroundColor3 = Theme.soft,
-	BorderSizePixel = 0,
-	BackgroundTransparency = 0.5,
-}, plate)
+-- status panel beside the minimap: level badge, name, and slant-cut HP and MP bars
+local DARK = Color3.fromRGB(24, 27, 33)
+local EDGE = Color3.fromRGB(196, 204, 214)
+local LEFT, TOP = 14 + SIZE + 10, 14
+local WHITE = Color3.new(1, 1, 1)
 
-local function bar(label: string, y: number, colour: Color3, height: number)
-	Theme.text(
-		plate,
-		{ Position = UDim2.fromOffset(12, y), Size = UDim2.fromOffset(28, height), Text = label, TextSize = 13 }
-	)
-	local back = make("Frame", {
-		Position = UDim2.fromOffset(42, y),
-		Size = UDim2.new(1, -54, 0, height),
-		BackgroundColor3 = Color3.fromRGB(70, 72, 78),
+local function label(parent: Instance, props: { [string]: any }): TextLabel
+	props.BackgroundTransparency = 1
+	props.Font = props.Font or Enum.Font.Oswald
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 0.55
+	props.ZIndex = props.ZIndex or 5
+	return make("TextLabel", props, parent) :: any
+end
+
+-- Roblox has no slanted frames, so each shape is a stack of rows, every row a little shorter
+local function rows(parent: Instance, x: number, y: number, widths: { number }, colour: Color3, z: number): { Frame }
+	local out = {}
+	for i, width in widths do
+		out[i] = make("Frame", {
+			Position = UDim2.fromOffset(x, y + i - 1),
+			Size = UDim2.fromOffset(width, if i == #widths then 1 else 2),
+			BackgroundColor3 = colour,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, parent)
+	end
+	return out
+end
+
+local function slant(width: number, height: number): { number }
+	local widths = {}
+	for i = 1, height do
+		widths[i] = width - (i - 1)
+	end
+	return widths
+end
+
+local badge = make("Frame", {
+	Position = UDim2.fromOffset(LEFT, TOP + 6),
+	Size = UDim2.fromOffset(52, 66),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.25,
+	BorderSizePixel = 0,
+}, gui)
+make("UIStroke", { Color = EDGE, Transparency = 0.55, Thickness = 1 }, badge)
+local emblem = make("Frame", {
+	Position = UDim2.fromOffset(9, 7),
+	Size = UDim2.fromOffset(34, 34),
+	BackgroundColor3 = Color3.fromRGB(92, 98, 108),
+	BorderSizePixel = 0,
+}, badge)
+for _, size in { UDim2.fromOffset(20, 6), UDim2.fromOffset(6, 20) } do
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = size,
+		BackgroundColor3 = WHITE,
 		BorderSizePixel = 0,
-	}, plate)
-	make("UICorner", { CornerRadius = UDim.new(0, 3) }, back)
+	}, emblem)
+end
+local levelText =
+	label(badge, { Position = UDim2.fromOffset(0, 43), Size = UDim2.new(1, 0, 0, 20), Text = "LV: 1", TextSize = 15 })
+
+local body = make("CanvasGroup", {
+	Position = UDim2.fromOffset(LEFT + 58, TOP),
+	Size = UDim2.fromOffset(434, 78),
+	BackgroundTransparency = 1,
+	GroupTransparency = 0.28,
+}, gui)
+rows(body, 0, 0, slant(434, 72), DARK, 1)
+for _, line in { { 0, 0, 434 }, { 0, 72, 362 } } do
+	make("Frame", {
+		Position = UDim2.fromOffset(line[1], line[2]),
+		Size = UDim2.fromOffset(line[3], 1),
+		BackgroundColor3 = EDGE,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, body)
+end
+local panel = make("Frame", { Position = body.Position, Size = body.Size, BackgroundTransparency = 1 }, gui)
+label(panel, {
+	Position = UDim2.fromOffset(10, 4),
+	Size = UDim2.fromOffset(96, 46),
+	Text = player.DisplayName,
+	TextScaled = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+
+local BAR_X = 112
+local function bar(widths: { number }, y: number, colour: Color3, tag: string, numbersY: number, numbersRight: number)
+	local height, full = #widths, widths[1]
+	local rim = {}
+	for i, width in widths do
+		rim[i] = width + 3
+	end
+	table.insert(rim, 1, full + 3)
+	table.insert(rim, widths[height] + 3)
+	rows(panel, BAR_X - 2, y - 2, rim, colour, 2)
+	rows(panel, BAR_X, y, widths, Color3.fromRGB(16, 22, 26), 3)
 	-- the pale trail shows what was just lost
-	local lag = make("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(250, 250, 250),
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
-	}, back)
-	local fill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = colour, BorderSizePixel = 0 }, back)
-	make("UICorner", { CornerRadius = UDim.new(0, 3) }, fill)
-	make("UICorner", { CornerRadius = UDim.new(0, 3) }, lag)
-	make(
-		"UIGradient",
-		{ Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 190)) },
-		fill
-	)
-	local value = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -6, 1, 0),
-		Font = Enum.Font.GothamBold,
-		TextSize = 12,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.2,
+	local lag = rows(panel, BAR_X, y, widths, Color3.fromRGB(235, 240, 245), 3)
+	local fill = rows(panel, BAR_X, y, widths, colour, 4)
+	for i, row in fill do
+		local t = (i - 1) / math.max(height - 1, 1)
+		row.BackgroundColor3 = if t < 0.35
+			then colour:Lerp(WHITE, 0.45 - t)
+			else colour:Lerp(Color3.new(0, 0, 0), (t - 0.35) * 0.3)
+	end
+	local tagText = label(panel, {
+		Position = UDim2.fromOffset(numbersRight - 150, numbersY),
+		Size = UDim2.fromOffset(150, 18),
+		TextSize = 16,
+		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 3,
-	}, back)
-	local shown = 1
+	})
+	local tagColour = colour:Lerp(WHITE, 0.25):ToHex()
+	local shown, drawn, lagged = 1, -1, -1
+	local function size(strip: { Frame }, ratio: number)
+		for i, row in strip do
+			row.Size = UDim2.fromOffset(math.clamp(ratio * full - (i - 1), 0, widths[i]), row.Size.Y.Offset)
+		end
+	end
 	return function(now: number, max: number, dt: number)
 		local ratio = math.clamp(now / math.max(max, 1), 0, 1)
 		shown = if ratio > shown then ratio else math.max(ratio, shown - dt * 0.5)
-		fill.Size = UDim2.fromScale(ratio, 1)
-		lag.Size = UDim2.fromScale(shown, 1)
-		value.Text = `{math.ceil(now)} / {math.floor(max)}`
+		if ratio ~= drawn then
+			drawn = ratio
+			size(fill, ratio)
+		end
+		if shown ~= lagged then
+			lagged = shown
+			size(lag, shown)
+		end
+		tagText.Text = `<font color="#{tagColour}">{tag}</font>  {math.ceil(now)} / {math.floor(max)}`
 	end
 end
-local healthBar = bar("HP", 37, Theme.health, 17)
-local manaBar = bar("MP", 60, Theme.mana, 14)
+
+-- the health bar steps down to a thinner tail, leaving room for its numbers underneath
+local healthWidths = slant(300, 24)
+for i = 14, #healthWidths do
+	healthWidths[i] = 176 - (i - 14)
+end
+local healthBar = bar(healthWidths, 9, Theme.health, "HP", 21, 394)
+local manaBar = bar(slant(278, 11), 42, Theme.mana, "MP", 54, 372)
+rows(panel, 418, 9, slant(16, 14), Theme.accent, 3)
+
 local xpBack = make("Frame", {
-	Position = UDim2.new(0, 10, 1, -8),
-	Size = UDim2.new(1, -20, 0, 3),
-	BackgroundColor3 = Color3.fromRGB(150, 150, 150),
+	Position = UDim2.fromOffset(LEFT + 58, TOP + 77),
+	Size = UDim2.fromOffset(362, 2),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.4,
 	BorderSizePixel = 0,
-}, plate)
+}, gui)
 local xpFill =
 	make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, xpBack)
 
 -- stamina: a thin white line under the character that drains in from both ends
 local staminaGui = screen("Stamina", 3, true)
 local LINE = 360
-local holder = make(
-	"CanvasGroup",
-	{
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.66),
-		Size = UDim2.fromOffset(LINE, 9),
-		BackgroundTransparency = 1,
-		GroupTransparency = 1,
-	},
-	staminaGui
-)
+local holder = make("CanvasGroup", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.66),
+	Size = UDim2.fromOffset(LINE, 9),
+	BackgroundTransparency = 1,
+	GroupTransparency = 1,
+}, staminaGui)
 local function line(height: number, colour: Color3, transparency: number, z: number): Frame
-	local f = make(
-		"Frame",
-		{
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, 0, 0, height),
-			BackgroundColor3 = colour,
-			BackgroundTransparency = transparency,
-			BorderSizePixel = 0,
-			ZIndex = z,
-		},
-		holder
-	)
+	local f = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundColor3 = colour,
+		BackgroundTransparency = transparency,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, holder)
 	-- needle tips
-	make(
-		"UIGradient",
-		{
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.07, 0),
-				NumberSequenceKeypoint.new(0.93, 0),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		},
-		f
-	)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.07, 0),
+			NumberSequenceKeypoint.new(0.93, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, f)
 	return f
 end
 line(1, Color3.new(1, 1, 1), 0.7, 1) -- the spent part stays as a faint hairline
@@ -346,7 +408,7 @@ local lastLevel: number? = nil
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	character = snapshot.character
 	local p = snapshot.character :: Progression.Profile
-	levelText.Text = `Lv {p.level}`
+	levelText.Text = `LV: {p.level}`
 	xpFill.Size = UDim2.fromScale(math.clamp(p.xp / Progression.xpToNext(p.level), 0, 1), 1)
 	if lastLevel and p.level > lastLevel then
 		flash(Theme.accent, 0.9)
