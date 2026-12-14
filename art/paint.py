@@ -96,6 +96,8 @@ scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 24
 for obj in bpy.data.collections["fae_kit"].objects:
+    if obj.get("flat"):
+        continue
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -104,7 +106,7 @@ for obj in bpy.data.collections["fae_kit"].objects:
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.002)
     bpy.ops.uv.pack_islands(margin=0.002, shape_method="AABB")
     bpy.ops.object.mode_set(mode="OBJECT")
-    size = 64 if obj.name.endswith("Glow") else 1024 if obj.name.split("_")[0] in ("HouseA", "HouseB", "HouseC", "Wall", "WallTower", "Gate", "Doors", "Watch", "Buttress", "Band", "HallFront", "HallSides", "HallBack", "HallFloor", "HallRoof", "HallRoofR", "HallRoofG") else 512 if obj.name.split("_")[0] in ("Shelf", "Goods", "Hearth", "Forge", "Notice", "Rug", "Counter", "Table") else 512 if obj.name.split("_")[0] in ("TreeA", "Blossom", "Pine", "Bush") else 256
+    size = 64 if obj.name.endswith("Glow") else 1024 if obj.name.split("_")[0] in ("HouseA", "HouseB", "HouseC", "Wall", "WallTower", "Gate", "Doors", "Watch", "Buttress", "Band", "HallFront", "HallSides", "HallBack", "HallFloor", "HallRoof", "HallRoofR", "HallRoofG", "RuinArch", "RuinWall") else 512 if obj.name.split("_")[0] in ("FountainWater", "Fountain", "RuinColumn", "RuinPillar", "RuinFallen", "Rubble", "Rune", "Shelf", "Goods", "Hearth", "Forge", "Notice", "Rug", "Counter", "Table") else 512 if obj.name.split("_")[0] in ("TreeA", "Blossom", "Pine", "Bush") else 256
     image = bpy.data.images.new(obj.name, size, size)
     obj.data.materials.clear()
     obj.data.materials.append(painter(obj.name + "_bake", image))

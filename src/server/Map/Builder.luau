@@ -188,7 +188,7 @@ local function sky()
 		Lighting
 	)
 	effect("Atmosphere", {
-		Density = 0.27,
+		Density = 0.22,
 		Offset = 0.2,
 		Haze = 1.2,
 		Glare = 0,
@@ -1055,31 +1055,81 @@ local function walls()
 	end
 end
 
+local WATER = "rbxassetid://115081210428144"
+
+-- a stream of water arcing from one point to another
+local function pour(from: Vector3, to: Vector3, rise: number, wide: number, spread: number, parent: Instance): Beam
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local out = if flat.Magnitude > 0.01 then flat.Unit else Vector3.xAxis
+	local first = (out + Vector3.yAxis * rise).Unit
+	local anchor = trim(CFrame.new(from), Vector3.one * 0.2, STONE, Enum.Material.SmoothPlastic, parent)
+	anchor.Transparency = 1
+	local ends = {
+		CFrame.fromMatrix(from, first, first:Cross(out:Cross(Vector3.yAxis)).Unit),
+		CFrame.fromMatrix(to, -Vector3.yAxis, out),
+	}
+	local points = {}
+	for i, world_ in ends do
+		local point = Instance.new("Attachment")
+		point.CFrame = anchor.CFrame:ToObjectSpace(world_)
+		point.Parent = anchor
+		points[i] = point
+	end
+	local reach = (to - from).Magnitude
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = points[1], points[2]
+	beam.CurveSize0, beam.CurveSize1 = reach * 0.25, reach * 0.4
+	beam.Width0, beam.Width1 = wide, spread
+	beam.Texture, beam.TextureMode = WATER, Enum.TextureMode.Wrap
+	beam.TextureLength, beam.TextureSpeed = reach * 0.6, 1.1
+	beam.Color = ColorSequence.new(Color3.fromRGB(196, 232, 255))
+	beam.Transparency = NumberSequence.new(0.12, 0.3)
+	beam.LightEmission, beam.LightInfluence = 0.25, 0.6
+	beam.FaceCamera, beam.Segments = true, 20
+	beam.Parent = anchor
+	return beam
+end
+
+local function fountain(x: number, y: number, z: number, parent: Instance)
+	local origin = CFrame.new(x, y, z)
+	local made = Kit.place("Fountain", origin, parent)
+	Kit.collide("Fountain", origin, parent)
+	Kit.place("FountainWater", origin, parent).Body.Transparency = 0.2
+	local function on(a: number, r: number, h: number): Vector3
+		return Vector3.new(x + math.cos(a) * r, y + h, z + math.sin(a) * r)
+	end
+	for i = 0, 13 do
+		local a = i / 14 * math.pi * 2
+		pour(on(a, 7.3, 9), on(a, 10.6, 1.8), 0.5, 1.6, 2.4, parent)
+		if i % 2 == 0 then
+			local splash = Instance.new("ParticleEmitter")
+			splash.Color = ColorSequence.new(Color3.fromRGB(220, 244, 255))
+			splash.Size, splash.Transparency = NumberSequence.new(0.35, 0.1), NumberSequence.new(0.3, 1)
+			splash.Lifetime, splash.Rate, splash.Speed = NumberRange.new(0.4, 0.6), 14, NumberRange.new(3, 5)
+			splash.Acceleration, splash.SpreadAngle = Vector3.new(0, -18, 0), Vector2.new(50, 50)
+			local spot = trim(CFrame.new(on(a, 10.6, 1.8)), Vector3.one * 0.2, STONE, Enum.Material.Marble, parent)
+			spot.Transparency = 1
+			splash.Parent = spot
+		end
+	end
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2 + 0.2
+		pour(on(a, 3.9, 14.4), on(a, 5.6, 8.7), 0.5, 1, 1.5, parent)
+	end
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		pour(on(a, 0.4, 18.6), on(a, 2.8, 14.1), 2.6, 0.5, 0.9, parent)
+	end
+	lightOn(made.Body, 34, 0.8)
+	local glow = made.Body:FindFirstChildOfClass("PointLight") :: PointLight
+	glow.Color = Color3.fromRGB(130, 200, 255)
+end
+
 local function plaza()
 	local p = group("Plaza")
 	local x, z, y = Map.PLAZA.x, Map.PLAZA.z, Map.GROUND
 	cylinder(Vector3.new(x, y - 0.6, z), 1.4, 46, STONE, Enum.Material.Marble, p)
-	cylinder(Vector3.new(x, y, z), 3, 26, STONE, Enum.Material.Marble, p)
-	cylinder(Vector3.new(x, y + 0.4, z), 2.7, 23, Color3.fromRGB(90, 180, 220), Enum.Material.Glass, p).Transparency =
-		0.25
-	cylinder(Vector3.new(x, y, z), 10, 5, STONE, Enum.Material.Marble, p)
-	cylinder(Vector3.new(x, y + 9, z), 1.2, 12, STONE, Enum.Material.Marble, p)
-	cylinder(Vector3.new(x, y + 10, z), 6, 2.4, STONE, Enum.Material.Marble, p)
-	local crystal = trim(
-		CFrame.new(x, y + 20, z) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
-		Vector3.one * 5,
-		Color3.fromRGB(120, 214, 255),
-		Enum.Material.Neon,
-		p
-	)
-	lightOn(crystal, 40, 1.5)
-	local glow = crystal:FindFirstChildOfClass("PointLight") :: PointLight
-	glow.Color = crystal.Color
-	local spray = Instance.new("ParticleEmitter")
-	spray.Color, spray.Size = ColorSequence.new(Color3.fromRGB(190, 236, 255)), NumberSequence.new(0.5, 0.1)
-	spray.Lifetime, spray.Rate, spray.Speed = NumberRange.new(1.2, 1.6), 60, NumberRange.new(10, 14)
-	spray.Acceleration, spray.SpreadAngle = Vector3.new(0, -30, 0), Vector2.new(22, 22)
-	spray.Parent = trim(CFrame.new(x, y + 16, z), Vector3.one, STONE, Enum.Material.Marble, p)
+	fountain(x, y + 0.8, z, p)
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2 + math.pi / 8
 		local px, pz = x + math.cos(a) * 33, z + math.sin(a) * 33
@@ -1218,7 +1268,23 @@ end
 
 -- countryside -----------------------------------------------------------------
 
+-- a piece from the ruin set, sunk a little so it sits in uneven ground
+local function ruin(name: string, x: number, z: number, turn: number, parent: Instance, scale: number?)
+	local origin = CFrame.new(x, ground(x, z) - 0.4, z) * CFrame.Angles(0, turn, 0)
+	local made = Kit.place(name, origin, parent, Vector3.one * (scale or 1))
+	Kit.collide(name, origin, parent, Vector3.one * (scale or 1))
+	if made.Glow then
+		lightOn(made.Glow, 16, 1);
+		(made.Glow:FindFirstChildOfClass("PointLight") :: PointLight).Color = made.Glow.Color
+	end
+end
+
 local function pillar(x: number, z: number, height: number, parent: Instance, broken: boolean?)
+	if Kit.has("RuinColumn") then
+		local turn = math.noise(x / 9, z / 9, 2) * 6
+		ruin(if broken then "RuinColumn" else "RuinPillar", x, z, turn, parent, height / 18)
+		return
+	end
 	local y = ground(x, z)
 	local h = if broken then height * (0.35 + math.abs(math.noise(x / 7, z / 7))) else height
 	box(CFrame.new(x, y + 0.5, z), Vector3.new(5, 1.5, 5), STONE, Enum.Material.Limestone, parent)
@@ -1237,6 +1303,11 @@ local function pillar(x: number, z: number, height: number, parent: Instance, br
 end
 
 local function arch(a: Vector3, b: Vector3, height: number, parent: Instance)
+	if Kit.has("RuinArch") then
+		local mid, span = (a + b) / 2, b - a
+		ruin("RuinArch", mid.X, mid.Z, math.atan2(-span.Z, span.X), parent, span.Magnitude / 18)
+		return
+	end
 	local y = math.max(ground(a.X, a.Z), ground(b.X, b.Z))
 	local left, right = Vector3.new(a.X, y + height, a.Z), Vector3.new(b.X, y + height, b.Z)
 	local apex = (left + right) / 2 + Vector3.new(0, (right - left).Magnitude * 0.45, 0)
@@ -1398,7 +1469,7 @@ local function countryside()
 			{ 16, 172, "Slime Meadow ->" },
 			{ -16, -130, "Wolf Ridge" },
 			{ 18, -176, "Cathedral ->" },
-			{ 16, -560, "Tower Gate" },
+			{ 16, -430, "Tower Gate" },
 			{ -292, 500, "<- Old Quarry" },
 			{ -300, 544, "Orchard" },
 			{ 292, 500, "Mirror Lake ->" },
@@ -1504,16 +1575,22 @@ local function countryside()
 			{ -620, -300 },
 			{ 640, -480 },
 			{ 220, -520 },
-			{ -240, -620 },
+			{ -300, -640 },
 			{ 620, 660 },
 			{ -660, 200 },
 		}
 	do
-		for i = 0, 6 do
-			local a = i / 7 * math.pi * 2
-			pillar(spot[1] + math.cos(a) * 16, spot[2] + math.sin(a) * 16, 14, land, (i + n) % 3 ~= 0)
+		local x, z = spot[1], spot[2]
+		for i = -1, 1 do
+			local a = n + i * 0.8
+			ruin("Rune", x + math.sin(a) * 13, z + math.cos(a) * 13, a, land, 1 + (i + n) % 3 * 0.25)
 		end
-		arch(Vector3.new(spot[1] - 9, 0, spot[2] + 22), Vector3.new(spot[1] + 9, 0, spot[2] + 22), 12, land)
+		pillar(x - 14, z + 8, 16, land, true)
+		pillar(x + 15, z + 5, 18, land, n % 2 == 0)
+		ruin("RuinFallen", x + 6, z - 12, n * 1.7, land)
+		ruin("Rubble", x - 8, z - 9, n, land, 1.4)
+		ruin("Rubble", x + 2, z + 4, n * 2.6, land)
+		arch(Vector3.new(x - 9, 0, z + 22), Vector3.new(x + 9, 0, z + 22), 12, land)
 	end
 
 	local lake, dock = Map.areas.lake, group("Dock")
@@ -1572,27 +1649,23 @@ local function countryside()
 		end
 	end
 
+	-- a roofless nave: arches and broken window walls, nothing left hanging
 	local church, c = group("Cathedral", true), Map.areas.cathedral
-	for i = -3, 3 do
+	for i = -3, 2 do
 		for _, side in { -1, 1 } do
-			local x, z = c.x + side * 34, c.z + i * 22
-			if i < 3 then
-				arch(Vector3.new(x, 0, z), Vector3.new(x, 0, z + 22), 26, church)
-			end
+			local x, z = c.x + side * 34, c.z + i * 22 + 11
+			ruin(if (i + side) % 2 == 0 then "RuinArch" else "RuinWall", x, z, side * math.pi / 2, church)
 			if i % 2 == 0 then
-				trim(
-					CFrame.new(x, ground(x, z) + 16, z + 11),
-					Vector3.new(0.4, 16, 10),
-					if i % 4 == 0 then Color3.fromRGB(120, 190, 255) else Color3.fromRGB(255, 190, 120),
-					Enum.Material.Glass,
-					church
-				).Transparency =
-					0.45
+				ruin("Rubble", x - side * 6, z + 5, i + side, church, 1.3)
 			end
 		end
 		task.wait()
 	end
-	arch(Vector3.new(c.x - 34, 0, c.z - 66), Vector3.new(c.x + 34, 0, c.z - 66), 34, church)
+	ruin("RuinArch", c.x, c.z - 66, 0, church, 1.4)
+	ruin("RuinWall", c.x - 26, c.z - 66, 0, church, 1.1)
+	ruin("RuinWall", c.x + 26, c.z - 66, math.pi, church, 1.1)
+	ruin("RuinFallen", c.x - 12, c.z + 20, 0.5, church)
+	ruin("RuinFallen", c.x + 16, c.z - 34, 2.2, church)
 
 	local cloister, k = group("Cloister"), Map.areas.cloister
 	for i = -3, 3 do
@@ -1608,15 +1681,35 @@ local function countryside()
 	for i = 0, 10 do
 		local a = i / 11 * math.pi * 2
 		local x, z = w.x + math.cos(a) * 66, w.z + math.sin(a) * 66
-		box(
-			CFrame.new(x, ground(x, z) + 6, z) * CFrame.Angles(0.1, -a, 0.12),
-			Vector3.new(5, 16 + i % 3 * 5, 4),
-			Color3.fromRGB(108, 104, 110),
-			Enum.Material.Slate,
-			ridge
-		)
+		if Map.roadDistance(x, z) > 9 then
+			ruin("Rune", x, z, math.pi / 2 - a, ridge, 1.3 + i % 3 * 0.3)
+		end
 	end
 end
+
+-- too big to bake: each piece of the tower wears a Roblox material, which stays sharp at any size
+local function giant(
+	name: string,
+	origin: CFrame,
+	parent: Instance,
+	colour: Color3,
+	material: Enum.Material,
+	scale: number?
+): MeshPart
+	local p = Kit.place(name, origin, parent, Vector3.one * (scale or 1)).Body
+	for _, child in p:GetChildren() do
+		if child:IsA("SurfaceAppearance") then
+			child:Destroy()
+		end
+	end
+	p.TextureID, p.Color, p.Material, p.CastShadow = "", colour, material, false
+	return p
+end
+
+local BARK = Color3.fromRGB(86, 70, 62)
+local DEADSTONE = Color3.fromRGB(112, 106, 118)
+local MOSSGREEN = Color3.fromRGB(78, 108, 56)
+local EERIE = Color3.fromRGB(176, 124, 255)
 
 local function theTower()
 	local t = group("Tower", true)
@@ -1624,157 +1717,105 @@ local function theTower()
 	for i = 0, 19 do
 		local angle = i / 20 * math.pi * 2
 		local x, z = a.x + math.cos(angle) * 80, a.z + math.sin(angle) * 80
-		if Map.roadDistance(x, z) > 14 then
-			pillar(x, z, 30, arena)
+		if Map.roadDistance(x, z) > 14 and z > -545 then
+			pillar(x, z, 30, arena, i % 3 == 0)
 		end
 	end
-	for _, z in { -540, -570 } do
+	for _, z in { -450, -490 } do
 		banner(-14, z, 24, ROOFS[2], arena)
 		banner(12, z, 24, ROOFS[2], arena)
 	end
+
 	local x, z = Map.tower[1], Map.tower[2]
-	local base = ground(x, z) - 20
-	local y = base
-	-- no roof: the shaft barely narrows, climbs far past the clouds and fades into the sky
-	local widths = { 190, 178, 168, 160, 154, 150, 148, 146 }
-	local TIERS, FADE_FROM = 34, 20
-	for i = 1, TIERS do
-		local width = widths[math.min(i, #widths)]
-		local tall = 250
-		local fade = math.clamp((i - FADE_FROM) / (TIERS - FADE_FROM), 0, 1)
-		local tier = { cylinder(Vector3.new(x, y, z), tall, width, STONE, Enum.Material.Limestone, t) }
-		local function add(name: string, origin: CFrame, scale: Vector3?)
-			for _, p in Kit.place(name, origin, t, scale) do
-				table.insert(tier, p)
-			end
+	local foot = CFrame.new(x, Map.GROUND, z) * CFrame.Angles(0, math.pi, 0)
+	local function lift(height: number, turn: number?): CFrame
+		return foot * CFrame.new(0, height, 0) * CFrame.Angles(0, turn or 0, 0)
+	end
+	local rock, slate = Enum.Material.Rock, Enum.Material.Slate
+
+	giant("Spire", foot, t, BARK, rock).CastShadow = true
+	giant("SpireMoss", foot, t, MOSSGREEN, Enum.Material.Grass)
+	giant("SpireGlow", foot, t, EERIE, Enum.Material.Neon)
+	giant("Boughs", foot, t, BARK, rock)
+	giant("BoughMoss", foot, t, MOSSGREEN, Enum.Material.Grass)
+	giant("Crown", foot, t, BARK, rock)
+	giant("Canopy", foot, t, Color3.fromRGB(44, 68, 56), Enum.Material.Grass)
+	-- the trunk runs up past the clouds and thins into the sky
+	for i = 0, 4 do
+		local shaft = giant("Shaft", lift(630 + i * 610, i * 0.7), t, BARK, rock, 1 - i * 0.04)
+		shaft.Transparency = math.max(0, i - 2) * 0.3
+	end
+	for i, level in { { 700, 1, 0.4 }, { 1420, 0.86, 2.3 }, { 2180, 0.72, 4.4 } } do
+		local height, scale, turn = level[1], level[2], level[3]
+		local origin = lift(height, turn)
+		giant("Isle", origin, t, Color3.fromRGB(98, 88, 86), rock, scale)
+		giant("IsleTop", origin, t, MOSSGREEN, Enum.Material.Grass, scale)
+		giant("IsleRuin", origin, t, DEADSTONE, slate, scale)
+		-- water spilling off the broken floors
+		for k = 0, 2 do
+			local angle = i * 2.1 + k * math.pi * 2 / 3
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local lip = Vector3.new(x, Map.GROUND + height - 8, z) + out * 350 * scale
+			local fall = pour(lip, lip + out * 60 - Vector3.new(0, 420, 0), 0, 24 * scale, 60 * scale, t)
+			fall.TextureSpeed, fall.TextureLength, fall.FaceCamera = 0.3, 150, true
 		end
-		if i < TIERS then
-			if Kit.has("Band") then
-				local across = (width + 14) / 108.8
-				add("Band", CFrame.new(x, y + tall - 6, z), Vector3.new(across, 1.4, across))
-			else
-				table.insert(
-					tier,
-					cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
-				)
-			end
-			local ring = cylinder(
-				Vector3.new(x, y + tall + 1, z),
-				3,
-				width + 16,
-				Color3.fromRGB(140, 214, 255),
-				Enum.Material.Neon,
-				t
-			)
-			ring.Transparency = 0.2
-			table.insert(tier, ring)
+		giant("Ring", lift(height + 370, i * 1.9), t, DEADSTONE, rock, scale)
+	end
+
+	-- the great gate: a whole floor could walk through it
+	local gate = foot * CFrame.new(0, 0, -290)
+	giant("Portal", gate, arena, DEADSTONE, slate).CastShadow = true
+	giant("PortalTrim", gate, arena, Color3.fromRGB(112, 92, 68), Enum.Material.CorrodedMetal)
+	giant("PortalDoor", gate, arena, Color3.fromRGB(46, 38, 56), Enum.Material.CorrodedMetal)
+	giant("PortalGlow", gate, arena, EERIE, Enum.Material.Neon)
+	giant("PortalRoots", gate, arena, BARK, rock).CastShadow = true
+	giant("PortalMoss", gate, arena, MOSSGREEN, Enum.Material.Grass)
+	Kit.collide("Portal", gate, arena)
+	local seal = trim(gate * CFrame.new(0, 190, -6), Vector3.one, DEADSTONE, Enum.Material.Slate, arena)
+	seal.Transparency = 1
+	lightOn(seal, 60, 3);
+	(seal:FindFirstChildOfClass("PointLight") :: PointLight).Color = EERIE
+
+	-- the trunk and its buttress roots are solid
+	local function block(size: Vector3, cf: CFrame, round: boolean?)
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.Transparency, p.CastShadow, p.CanTouch = "Collider", true, 1, false, false
+		if round then
+			p.Shape, p.Size = Enum.PartType.Cylinder, Vector3.new(size.Y, size.X, size.Z)
+			p.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
+		else
+			p.Size, p.CFrame = size, cf
 		end
-		for k = 0, 11 do
-			local out = CFrame.new(x, y, z) * CFrame.Angles(0, k / 12 * math.pi * 2, 0)
-			-- the detail is only worth drawing where it can be made out
-			-- the great doors take the south face of the first tier
-			local atDoors = i == 1 and k == 6
-			if i <= FADE_FROM and Kit.has("Buttress") then
-				if not atDoors then
-					add("Buttress", out * CFrame.new(0, 0, -width / 2 + 0.8))
-				end
-			elseif i <= FADE_FROM then
-				table.insert(
-					tier,
-					trim(
-						out * CFrame.new(0, tall / 2 - 8, -width / 2),
-						Vector3.new(7, tall - 24, 7),
-						STONE,
-						Enum.Material.Brick,
-						t
-					)
-				)
+		p.Parent = t
+	end
+	block(Vector3.new(496, 500, 496), CFrame.new(x, 230, z), true)
+	for _, degrees in { -12, 28, 58, 92, 125, 156, 192 } do
+		local turned = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(degrees), 0)
+		block(Vector3.new(140, 90, 70), turned * CFrame.new(310, 40, 0))
+	end
+end
+
+-- peaks all round, so the world never shows an edge
+local function mountains()
+	local m = group("Mountains", true)
+	local n = 0
+	for side = 0, 3 do
+		local turn = CFrame.Angles(0, side * math.pi / 2, 0)
+		for along = -1200, 1200, 300 do
+			n += 1
+			local name = if n % 2 == 0 then "Peak" else "Crag"
+			local scale = 1.05 + math.noise(n * 0.73, 0.4) * 0.6
+			local out = Map.SIZE + (if name == "Peak" then 240 else 185) * scale
+			-- the back of the tower needs room in the north
+			if side == 0 and math.abs(along) < 600 then
+				out += 450
 			end
-			if i <= 10 then
-				for level = 1, 3 do
-					if i == 1 and level == 1 and (k == 5 or k == 6) then
-						continue
-					end
-					if Kit.has("Window") then
-						local face = out * CFrame.Angles(0, math.pi / 12, 0)
-						add("Window", face * CFrame.new(0, tall * level / 4, -width / 2), Vector3.one * 1.5)
-						continue
-					end
-					trim(
-						out * CFrame.Angles(0, math.pi / 12, 0) * CFrame.new(0, tall * level / 4, -width / 2),
-						Vector3.new(5, 16, 2),
-						GLOW,
-						Enum.Material.Neon,
-						t
-					)
-				end
-			end
-		end
-		for _, p in tier do
-			p.Transparency = math.max(p.Transparency, fade)
-			p.CastShadow = i <= 3
-		end
-		y += tall
-		if i % 6 == 0 then
-			task.wait()
+			local spot = turn:PointToWorldSpace(Vector3.new(along, 0, -out))
+			local origin = CFrame.new(spot.X, Map.GROUND - 30, spot.Z) * CFrame.Angles(0, n * 1.7, 0)
+			giant(name, origin, m, Color3.fromRGB(96, 104, 128), Enum.Material.Rock, scale)
+			giant(name .. "Snow", origin, m, Color3.fromRGB(226, 232, 248), Enum.Material.Snow, scale)
 		end
 	end
-	-- a sea of cloud the tower breaks through
-	local seed = 5
-	local function rand(): number
-		seed = (seed * 16807) % 2147483647
-		return seed / 2147483647
-	end
-	local function puff(at_: Vector3, size: number)
-		local p = trim(
-			CFrame.new(at_),
-			Vector3.new(size, size * 0.5, size),
-			Color3.fromRGB(246, 249, 255),
-			Enum.Material.SmoothPlastic,
-			t
-		)
-		p.Transparency = 0.12
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-	end
-	for _, level in { 560, 1080 } do
-		for i = 0, 27 do
-			local angle = i / 28 * math.pi * 2 + rand() * 0.2
-			local reach = 80 + rand() * 190
-			local heart = Vector3.new(x + math.cos(angle) * reach, level + rand() * 24, z + math.sin(angle) * reach)
-			local size = 46 + rand() * 40
-			puff(heart, size)
-			for k = 0, 4 do
-				local a2 = k * 1.26 + rand()
-				puff(
-					heart
-						+ Vector3.new(
-							math.cos(a2) * size * 0.45,
-							(rand() - 0.6) * size * 0.14,
-							math.sin(a2) * size * 0.45
-						),
-					size * (0.45 + rand() * 0.3)
-				)
-			end
-		end
-	end
-	-- great doors at the foot
-	local front = z + widths[1] / 2
-	if Kit.has("Doors") then
-		local origin = CFrame.new(x, ground(x, front), front + 1.5) * CFrame.Angles(0, math.pi, 0)
-		Kit.place("Doors", origin, arena)
-		Kit.collide("Doors", origin, arena)
-		return
-	end
-	arch(Vector3.new(x - 24, 0, front + 6), Vector3.new(x + 24, 0, front + 6), 44, arena)
-	trim(
-		CFrame.new(x, ground(x, front) + 24, front + 1),
-		Vector3.new(44, 48, 3),
-		Color3.fromRGB(48, 28, 84),
-		Enum.Material.ForceField,
-		arena
-	)
 end
 
 local function wilds()
@@ -1848,6 +1889,7 @@ function Builder.build(): number
 	city()
 	countryside()
 	theTower()
+	mountains()
 	wilds()
 	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	if spawn then

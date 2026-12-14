@@ -3,14 +3,22 @@
 local ServerStorage = game:GetService("ServerStorage")
 
 local Data: { [string]: Vector3 } = {}
-for _, source in { require(script.Parent.KitData), require(script.Parent.LandData), require(script.Parent.HallData) } do
+for _, source in
+	{
+		require(script.Parent.KitData),
+		require(script.Parent.LandData),
+		require(script.Parent.HallData),
+		require(script.Parent.SpireData),
+		require(script.Parent.RuinData),
+	}
+do
 	for name, offset in source :: any do
 		Data[name] = offset
 	end
 end
 
 local GLOW = Color3.fromRGB(196, 112, 58)
-local SEAL = Color3.fromRGB(96, 190, 255)
+local SEAL = Color3.fromRGB(176, 124, 255)
 
 -- what you bump into, in the asset's own studs: size, centre, and whether it shows.
 -- Shown ones sit just inside the walls so the camera stops at them too.
@@ -59,7 +67,47 @@ local function roof(): { Collider }
 	return { { Vector3.new(45, 0.4, 37), Vector3.new(0, 20.2, 0), false } }
 end
 
+-- the gate of the world tree: sealed doors, stepped arches, monoliths and stairs
+local function portal(): { Collider }
+	local list: { Collider } = {
+		{ Vector3.new(230, 330, 16), Vector3.new(0, 165, 22), false },
+		{ Vector3.new(430, 430, 90), Vector3.new(0, 215, 75), false },
+		{ Vector3.new(260, 12, 72), Vector3.new(0, 6, -18), false },
+	}
+	for k = 0, 7 do
+		local size = Vector3.new(340 - k * 10, 1.5, 12)
+		table.insert(list, { size, Vector3.new(0, k * 1.5 + 0.75, -48 - (8 - k) * 6), false })
+	end
+	for _, side in { -1, 1 } do
+		for i = 0, 3 do
+			local half = 110 + (3 - i) * 24
+			table.insert(list, { Vector3.new(26, 220, 18), Vector3.new(side * (half + 13), 110, -36 + i * 18), false })
+		end
+		table.insert(list, { Vector3.new(84, 460, 72), Vector3.new(side * 244, 230, -30), false })
+		table.insert(list, { Vector3.new(56, 130, 48), Vector3.new(side * 300, 60, -84), false })
+	end
+	return list
+end
+
 local COLLIDERS: { [string]: { Collider } } = {
+	Portal = portal(),
+	Fountain = {
+		{ Vector3.new(33.6, 3, 33.6), Vector3.new(0, 1.5, 0), false, "Cylinder" },
+		{ Vector3.new(6, 17, 6), Vector3.new(0, 8.5, 0), false, "Cylinder" },
+	},
+	RuinColumn = solid(Vector3.new(5, 10, 5), Vector3.new(0, 5, 0)),
+	RuinPillar = solid(Vector3.new(5, 19, 5), Vector3.new(0, 9.5, 0)),
+	RuinArch = {
+		{ Vector3.new(4, 17, 3.8), Vector3.new(-9, 8.5, 0), false },
+		{ Vector3.new(4, 17, 3.8), Vector3.new(9, 8.5, 0), false },
+	},
+	RuinWall = {
+		{ Vector3.new(7.6, 22, 2.6), Vector3.new(7.2, 11, 0), false },
+		{ Vector3.new(7.6, 12, 2.6), Vector3.new(-7.2, 6, 0), false },
+		{ Vector3.new(7, 6, 2.6), Vector3.new(0, 3, 0), false },
+	},
+	RuinFallen = solid(Vector3.new(15, 3.6, 4), Vector3.new(-0.7, 1.8, 0.5)),
+	Rune = solid(Vector3.new(6, 12, 2.4), Vector3.new(0, 6, 0)),
 	-- hall walls: shown ones hide inside the wall so the camera stops there
 	HallFront = {
 		{ Vector3.new(18.4, 20, 1), Vector3.new(-14.8, 10, -19.2), true },
@@ -138,8 +186,8 @@ function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector
 					end
 				end
 				p.TextureID, p.Material, p.Color, p.CastShadow = "", Enum.Material.Neon, GLOW, false
-				if name == "Doors" then
-					-- the tower's seal is magic, so it stays lit and blue
+				if name == "Doors" or name == "Rune" then
+					-- old magic, so it stays lit and violet
 					p.Color = SEAL
 				else
 					p:SetAttribute("NightColor", GLOW)

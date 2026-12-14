@@ -8,7 +8,7 @@ Map.GROUND = 2
 Map.CITY = { x0 = -270, x1 = 270, z0 = 250, z1 = 800 }
 Map.PLAZA = { x = 0, z = 520, r = 42 }
 Map.spawn = { 0, 752 }
-Map.tower = { 0, -800 }
+Map.tower = { 0, -930 }
 Map.dummies = { { 36, 738 }, { 52, 738 }, { 68, 738 } }
 
 function Map.inCity(x: number, z: number): boolean
@@ -31,7 +31,7 @@ Map.areas = {
 	ridge = { name = "Wolf Ridge", x = -430, z = -470, r = 130, levels = "6-8" },
 	cathedral = { name = "Overgrown Cathedral", x = 210, z = -250, r = 100 },
 	cloister = { name = "Ruined Cloister", x = 470, z = -420, r = 90, levels = "8-10" },
-	arena = { name = "Tower Gate", x = 0, z = -620, r = 100 },
+	arena = { name = "Tower Gate", x = 0, z = -490, r = 90 },
 } :: { [string]: Area }
 
 -- enterable buildings: centre, half size, which way the door faces (-1 north, 1 south)
@@ -113,7 +113,7 @@ end
 road(6, { 0, 752 }, { 52, 752 }, { 52, 738 })
 road(6, { 0, 276 }, { 14, 276 })
 -- country roads
-road(14, { 0, 250 }, { 0, 180 }, { 0, 40 }, { 0, -60 }, { 0, -160 }, { 0, -340 }, { 0, -500 }, { 0, -620 }, { 0, -700 })
+road(14, { 0, 250 }, { 0, 180 }, { 0, 40 }, { 0, -60 }, { 0, -160 }, { 0, -340 }, { 0, -500 }, { 0, -560 })
 road(11, { 0, 180 }, { 130, 160 }, { 250, 120 })
 road(10, { 0, -160 }, { 100, -240 }, { 210, -250 })
 road(9, { 210, -250 }, { 330, -340 }, { 470, -420 })
@@ -154,6 +154,8 @@ local function wildness(x: number, z: number): number
 	local c = Map.CITY
 	local outside = math.max(c.x0 - x, x - c.x1, c.z0 - z, z - c.z1)
 	local wild = math.min(smooth((outside - 30) / 90), smooth((Map.roadDistance(x, z) - 14) / 60))
+	-- the flat forecourt under the tower gate
+	wild = math.min(wild, smooth(math.max(math.abs(x) - 360, z + 480) / 80))
 	for id, area in Map.areas do
 		if id ~= "ridge" and id ~= "town" then
 			local d = math.sqrt((x - area.x) ^ 2 + (z - area.z) ^ 2)
@@ -371,7 +373,12 @@ function Map.scatter(): { Prop }
 				continue
 			end
 			local kind: string? = nil
-			if near(x, z, "meadow", 0) then
+			-- nothing grows inside the trunk, and only scrub in front of the gate
+			if (x - Map.tower[1]) ^ 2 + (z - Map.tower[2]) ^ 2 < 280 ^ 2 then
+				kind = nil
+			elseif math.abs(x) < 340 and z < -420 then
+				kind = if roll < 0.04 then "bush" elseif roll < 0.07 then "rock" else nil
+			elseif near(x, z, "meadow", 0) then
 				kind = if roll < 0.4 then "flowers" else nil
 			elseif near(x, z, "woods", 20) then
 				kind = if roll < 0.85 then "pine" elseif roll < 0.95 then "bush" else "rock"

@@ -25,7 +25,7 @@ for _, id in { "meadow", "orchard", "woods", "quarry", "lake", "ridge", "cathedr
 end
 table.insert(
 	list,
-	{ id = "tower", name = "The Tower", kind = "tower", x = Map.tower[1], z = Map.tower[2] + 100, height = 70 }
+	{ id = "tower", name = "The Tower", kind = "tower", x = Map.tower[1], z = Map.tower[2] + 430, height = 70 }
 )
 
 function Waypoints.all(): { Poi }
