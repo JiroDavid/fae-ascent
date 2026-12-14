@@ -223,7 +223,8 @@ end
 
 local function barrel(x: number, z: number, parent: Instance)
 	if Kit.has("Barrel") then
-		Kit.solid(Kit.place("Barrel", at(x, z), parent).Body, Enum.CollisionFidelity.Hull)
+		Kit.place("Barrel", at(x, z), parent)
+		Kit.collide("Barrel", at(x, z), parent)
 		return
 	end
 	local y = ground(x, z)
@@ -265,7 +266,7 @@ end
 local function lamp(x: number, z: number, parent: Instance)
 	if Kit.has("Lamp") then
 		local made = Kit.place("Lamp", at(x, z), parent)
-		Kit.solid(made.Body, Enum.CollisionFidelity.Hull)
+		Kit.collide("Lamp", at(x, z), parent)
 		lightOn(made.Glow, 24, 1.3)
 		return
 	end
@@ -279,7 +280,8 @@ end
 
 local function bench(x: number, z: number, turn: number, parent: Instance)
 	if Kit.has("Bench") then
-		Kit.solid(Kit.place("Bench", at(x, z, turn), parent).Body, Enum.CollisionFidelity.Box)
+		Kit.place("Bench", at(x, z, turn), parent)
+		Kit.collide("Bench", at(x, z, turn), parent)
 		return
 	end
 	local base = at(x, z, turn)
@@ -292,7 +294,8 @@ end
 
 local function stall(x: number, z: number, turn: number, colour: Color3, parent: Instance)
 	if Kit.has("Stall") then
-		Kit.solid(Kit.place("Stall", at(x, z, turn), parent).Body, Enum.CollisionFidelity.Hull)
+		Kit.place("Stall", at(x, z, turn), parent)
+		Kit.collide("Stall", at(x, z, turn), parent)
 		return
 	end
 	local base = at(x, z, turn)
@@ -423,10 +426,9 @@ local function house(b: Map.Building, parent: Instance)
 	if Kit.has(asset) then
 		-- the kit house is 18.5 by 17 studs with its trim; stretch it onto this plot
 		local sx, sz = wide / 18.5, deep / 17
-		local sy = math.clamp((sx + sz) / 2, 0.75, 1)
-		local made = Kit.place(asset, base, parent, Vector3.new(sx, sy, sz))
-		Kit.solid(made.Body, Enum.CollisionFidelity.Box)
+		local made = Kit.place(asset, base, parent, Vector3.new(sx, (sx + sz) / 2, sz))
 		Kit.solid(made.Roof, Enum.CollisionFidelity.Hull)
+		Kit.collide(asset, base, parent, Vector3.new(sx, (sx + sz) / 2, sz))
 		return
 	end
 	local roof, plaster = ROOFS[b.style % #ROOFS + 1], PLASTER[b.style // 7 % #PLASTER + 1]
@@ -1189,7 +1191,7 @@ local function bridges()
 end
 
 local function cottage(x: number, z: number, turn: number, style: number, parent: Instance)
-	house({ x = x, z = z, hx = 9, hz = 7.5, turn = turn, storeys = 1, style = style }, parent)
+	house({ x = x, z = z, hx = 12.5, hz = 11.5, turn = turn, storeys = 1, style = style }, parent)
 end
 
 local function windmill(x: number, z: number, parent: Instance)

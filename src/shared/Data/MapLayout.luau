@@ -310,9 +310,9 @@ function Map.buildings(): { Building }
 	end
 	local c = Map.CITY
 	for _, street in { 340, 430, 520, 610, 700, 270 } do
-		for x = c.x0 + 18, c.x1 - 18, 19 do
+		for x = c.x0 + 22, c.x1 - 22, 27 do
 			for _, side in { -1, 1 } do
-				local wide, deep = 15 + rand() * 4, 14 + rand() * 5
+				local wide, deep = 24 + rand() * 3, 22 + rand() * 3
 				add(
 					x,
 					street + side * ((if street == 520 then 9 else 6.5) + 4 + deep / 2),
@@ -324,9 +324,9 @@ function Map.buildings(): { Building }
 		end
 	end
 	for _, street in { -210, -105, 0, 105, 210 } do
-		for z = c.z0 + 18, c.z1 - 18, 19 do
+		for z = c.z0 + 22, c.z1 - 22, 27 do
 			for _, side in { -1, 1 } do
-				local wide, deep = 15 + rand() * 4, 14 + rand() * 5
+				local wide, deep = 24 + rand() * 3, 22 + rand() * 3
 				add(
 					street + side * ((if street == 0 then 11 else 6.5) + 4 + deep / 2),
 					z,
@@ -337,9 +337,9 @@ function Map.buildings(): { Building }
 			end
 		end
 	end
-	for x = c.x0 + 16, c.x1 - 16, 13 do
-		for z = c.z0 + 16, c.z1 - 16, 13 do
-			local wide, deep = 10 + rand() * 6, 10 + rand() * 5
+	for x = c.x0 + 20, c.x1 - 20, 7 do
+		for z = c.z0 + 20, c.z1 - 20, 7 do
+			local wide, deep = 20 + rand() * 4, 19 + rand() * 3
 			add(x + (rand() - 0.5) * 6, z + (rand() - 0.5) * 6, wide, deep, math.floor(rand() * 4) * math.pi / 2)
 		end
 	end

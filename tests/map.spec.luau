@@ -18,7 +18,7 @@ return {
 	end,
 	["the city is dense and nothing sits on a street or another building"] = function()
 		local all = Map.buildings()
-		assert(#all > 130, #all)
+		assert(#all > 90, #all)
 		for i, a in all do
 			assert(Map.inCity(a.x, a.z), "outside walls")
 			assert(Map.roadDistance(a.x, a.z) > math.min(a.hx, a.hz) + 3, "on a street")
