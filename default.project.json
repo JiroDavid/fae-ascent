@@ -1,0 +1,12 @@
+{
+  "name": "anime-fighter",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" },
+      "Vendor": { "$path": "vendor" }
+    },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } }
+  }
+}

@@ -1,0 +1,6 @@
+*.rbxl
+*.rbxl.lock
+place/
+spike/
+.superpowers/
+roblox.yml
