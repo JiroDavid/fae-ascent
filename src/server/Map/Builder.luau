@@ -534,7 +534,7 @@ local function hall(h: Map.Hall, index: number, parent: Instance)
 	local roof = ROOFS[index % #ROOFS + 1]
 	local plaster = PLASTER[index % #PLASTER + 1]
 	local door = 11
-	box(base * CFrame.new(0, 0.2, 0), Vector3.new(wide, 0.6, deep), WOOD, Enum.Material.WoodPlanks, parent)
+	box(base * CFrame.new(0, 0.5, 0), Vector3.new(wide, 1.2, deep), WOOD, Enum.Material.WoodPlanks, parent)
 	box(
 		base * CFrame.new(0, tall / 2, deep / 2 - 0.7),
 		Vector3.new(wide, tall, 1.4),
@@ -622,9 +622,48 @@ local function hall(h: Map.Hall, index: number, parent: Instance)
 	label.Parent = gui
 	gui.Parent = board
 
-	trim(base * CFrame.new(0, 0.55, 2), Vector3.new(door, 0.1, deep - 10), roof, Enum.Material.Fabric, parent)
+	trim(base * CFrame.new(0, 1.15, 2), Vector3.new(door, 0.1, deep - 10), roof, Enum.Material.Fabric, parent)
 	chandelier(base * CFrame.new(0, tall - 1, 0), parent)
 	local back = deep / 2 - 2.6
+	for _, side in { -1, 1 } do
+		for _, z in { -deep / 4, deep / 4 } do
+			box(
+				base * CFrame.new(side * (wide / 2 - 2), tall / 2, z),
+				Vector3.new(1.2, tall, 1.2),
+				BEAM,
+				Enum.Material.Wood,
+				parent
+			)
+			trim(
+				base * CFrame.new(side * (wide / 2 - 1.55), 10, z + 4),
+				Vector3.new(0.2, 7, 4),
+				roof,
+				Enum.Material.Fabric,
+				parent
+			)
+		end
+		local corner = (base * CFrame.new(side * (wide / 2 - 4), 0, -deep / 2 + 4)).Position
+		barrel(corner.X, corner.Z, parent)
+		local inner = (base * CFrame.new(side * (wide / 2 - 4), 0, back - 1)).Position
+		crate(inner.X, inner.Z, side, parent)
+		trim(
+			base * CFrame.new(side * 9, 1.4, -deep / 2 + 3),
+			Vector3.new(2, 1.6, 2),
+			ROOFS[4],
+			Enum.Material.Brick,
+			parent
+		)
+		ball(
+			(base * CFrame.new(side * 9, 3, -deep / 2 + 3)).Position,
+			2.6,
+			Color3.fromRGB(76, 134, 58),
+			Enum.Material.Grass,
+			parent
+		)
+	end
+	for _, z in { -deep / 4, deep / 4 } do
+		trim(base * CFrame.new(0, tall - 0.3, z), Vector3.new(wide - 2.8, 1, 1.4), BEAM, Enum.Material.Wood, parent)
+	end
 	if h.id == "guild" then
 		box(base * CFrame.new(0, 2, back - 5), Vector3.new(14, 4, 2.4), BEAM, Enum.Material.WoodPlanks, parent)
 		trim(base * CFrame.new(0, 9, back + 0.9), Vector3.new(16, 9, 0.4), WOOD, Enum.Material.Wood, parent)
@@ -932,6 +971,10 @@ local function city()
 	end
 	for i, x in { -72, -54, -36, 36, 54, 72 } do
 		stall(x, 510 - 1, 0, ROOFS[i % #ROOFS + 1], props)
+	end
+	for i, z in { 636, 658, 680 } do
+		stall(-17, z, -math.pi / 2, ROOFS[(i + 1) % #ROOFS + 1], props)
+		stall(17, z, math.pi / 2, ROOFS[(i + 3) % #ROOFS + 1], props)
 	end
 	-- training yard and the spawn square
 	local yard = group("TrainingYard")
@@ -1410,23 +1453,38 @@ local function theTower()
 		seed = (seed * 16807) % 2147483647
 		return seed / 2147483647
 	end
+	local function puff(at_: Vector3, size: number)
+		local p = trim(
+			CFrame.new(at_),
+			Vector3.new(size, size * 0.5, size),
+			Color3.fromRGB(246, 249, 255),
+			Enum.Material.SmoothPlastic,
+			t
+		)
+		p.Transparency = 0.12
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
 	for _, level in { 560, 1080 } do
-		for _ = 1, 90 do
-			local angle, reach = rand() * math.pi * 2, 90 + rand() * 260
-			local size = 60 + rand() * 90
-			local puff = ball(
-				Vector3.new(x + math.cos(angle) * reach, level + rand() * 30, z + math.sin(angle) * reach),
-				size,
-				Color3.new(1, 1, 1),
-				Enum.Material.SmoothPlastic,
-				t
-			)
-			puff.Shape = Enum.PartType.Block
-			puff.Size = Vector3.new(size, size * 0.3, size * 0.8)
-			puff.Transparency = 0.55
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = puff
+		for i = 0, 27 do
+			local angle = i / 28 * math.pi * 2 + rand() * 0.2
+			local reach = 80 + rand() * 190
+			local heart = Vector3.new(x + math.cos(angle) * reach, level + rand() * 24, z + math.sin(angle) * reach)
+			local size = 46 + rand() * 40
+			puff(heart, size)
+			for k = 0, 4 do
+				local a2 = k * 1.26 + rand()
+				puff(
+					heart
+						+ Vector3.new(
+							math.cos(a2) * size * 0.45,
+							(rand() - 0.6) * size * 0.14,
+							math.sin(a2) * size * 0.45
+						),
+					size * (0.45 + rand() * 0.3)
+				)
+			end
 		end
 	end
 	-- great doors at the foot
