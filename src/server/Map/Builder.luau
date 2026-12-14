@@ -1450,42 +1450,66 @@ local function theTower()
 	local x, z = Map.tower[1], Map.tower[2]
 	local base = ground(x, z) - 20
 	local y = base
-	-- eight narrowing tiers that run up through the clouds
-	local widths = { 190, 164, 144, 126, 108, 92, 76, 60 }
-	for i, width in widths do
-		local tall = if i < 4 then 230 else 260
-		cylinder(Vector3.new(x, y, z), tall, width, STONE, Enum.Material.Limestone, t)
-		cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
-		cylinder(Vector3.new(x, y + tall + 1, z), 3, width + 16, Color3.fromRGB(140, 214, 255), Enum.Material.Neon, t).Transparency =
-			0.2
-		for k = 0, 11 do
-			local angle = k / 12 * math.pi * 2
-			local out = CFrame.new(x, y, z) * CFrame.Angles(0, angle, 0)
-			trim(
-				out * CFrame.new(0, tall / 2 - 8, -width / 2),
-				Vector3.new(7, tall - 24, 7),
-				STONE,
-				Enum.Material.Brick,
+	-- no roof: the shaft barely narrows, climbs far past the clouds and fades into the sky
+	local widths = { 190, 178, 168, 160, 154, 150, 148, 146 }
+	local TIERS, FADE_FROM = 34, 20
+	for i = 1, TIERS do
+		local width = widths[math.min(i, #widths)]
+		local tall = 250
+		local fade = math.clamp((i - FADE_FROM) / (TIERS - FADE_FROM), 0, 1)
+		local tier = { cylinder(Vector3.new(x, y, z), tall, width, STONE, Enum.Material.Limestone, t) }
+		if i < TIERS then
+			table.insert(
+				tier,
+				cylinder(Vector3.new(x, y + tall - 10, z), 14, width + 12, DARKSTONE, Enum.Material.Slate, t)
+			)
+			local ring = cylinder(
+				Vector3.new(x, y + tall + 1, z),
+				3,
+				width + 16,
+				Color3.fromRGB(140, 214, 255),
+				Enum.Material.Neon,
 				t
 			)
-			for level = 1, 3 do
-				trim(
-					out * CFrame.Angles(0, math.pi / 12, 0) * CFrame.new(0, tall * level / 4, -width / 2),
-					Vector3.new(5, 16, 2),
-					GLOW,
-					Enum.Material.Neon,
-					t
+			ring.Transparency = 0.2
+			table.insert(tier, ring)
+		end
+		for k = 0, 11 do
+			local out = CFrame.new(x, y, z) * CFrame.Angles(0, k / 12 * math.pi * 2, 0)
+			-- the detail is only worth drawing where it can be made out
+			if i <= FADE_FROM then
+				table.insert(
+					tier,
+					trim(
+						out * CFrame.new(0, tall / 2 - 8, -width / 2),
+						Vector3.new(7, tall - 24, 7),
+						STONE,
+						Enum.Material.Brick,
+						t
+					)
 				)
 			end
+			if i <= 10 then
+				for level = 1, 3 do
+					trim(
+						out * CFrame.Angles(0, math.pi / 12, 0) * CFrame.new(0, tall * level / 4, -width / 2),
+						Vector3.new(5, 16, 2),
+						GLOW,
+						Enum.Material.Neon,
+						t
+					)
+				end
+			end
+		end
+		for _, p in tier do
+			p.Transparency = math.max(p.Transparency, fade)
+			p.CastShadow = i <= 3
 		end
 		y += tall
-		task.wait()
+		if i % 6 == 0 then
+			task.wait()
+		end
 	end
-	for i = 0, 4 do
-		cylinder(Vector3.new(x, y + i * 28, z), 28, 52 - i * 11, ROOFS[2], Enum.Material.Slate, t)
-	end
-	local star = ball(Vector3.new(x, y + 160, z), 26, Color3.fromRGB(150, 224, 255), Enum.Material.Neon, t)
-	star.Name = "Beacon"
 	-- a sea of cloud the tower breaks through
 	local seed = 5
 	local function rand(): number
