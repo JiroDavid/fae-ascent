@@ -1,0 +1,109 @@
+--!strict
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+
+local LOAD_FAILED = "Your save could not load. Please rejoin."
+
+local store = ProfileStore.New("PlayerData_v1", Progression.newAccount())
+local sessions: { [Player]: any } = {}
+
+local PlayerData = {}
+
+function PlayerData.account(player: Player): Progression.Account?
+	local session = sessions[player]
+	return session and session.Data
+end
+
+function PlayerData.get(player: Player): Progression.Profile?
+	local account = PlayerData.account(player)
+	return account and account.slots[account.active]
+end
+
+local changed: RemoteEvent
+
+function PlayerData.changed(player: Player)
+	local account = PlayerData.account(player)
+	if not account then
+		return
+	end
+	changed:FireClient(player, {
+		character = account.slots[account.active],
+		gems = account.gems,
+		spins = account.spins,
+	})
+end
+
+local function load(player: Player)
+	local ok, session = pcall(function()
+		return store:StartSessionAsync(tostring(player.UserId), {
+			Cancel = function()
+				return player.Parent ~= Players
+			end,
+		})
+	end)
+	if not ok or not session then
+		if not ok then
+			warn("save load failed:", session)
+		end
+		player:Kick(LOAD_FAILED)
+		return
+	end
+	session:AddUserId(player.UserId)
+	session:Reconcile()
+	-- Reconcile does not reach inside the slot list, so fill new fields per character
+	for _, character in session.Data.slots do
+		for key, value in Progression.newProfile() :: any do
+			if (character :: any)[key] == nil then
+				(character :: any)[key] = value
+			end
+		end
+	end
+	session.OnSessionEnd:Connect(function()
+		sessions[player] = nil
+		player:Kick(LOAD_FAILED)
+	end)
+	if player.Parent ~= Players then
+		session:EndSession()
+		return
+	end
+	sessions[player] = session
+	PlayerData.changed(player)
+end
+
+function PlayerData.start()
+	changed = Net.event("ProfileChanged")
+	Net.event("Ready").OnServerEvent:Connect(PlayerData.changed)
+
+	Players.PlayerAdded:Connect(load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		local session = sessions[player]
+		if session then
+			session:EndSession()
+		end
+	end)
+
+	if RunService:IsStudio() then
+		local grant = Instance.new("BindableEvent")
+		grant.Name = "DevGrantCoins"
+		grant.Parent = ServerStorage
+		grant.Event:Connect(function(player: Player, amount: number)
+			local character = PlayerData.get(player)
+			if character then
+				character.coins += amount
+				PlayerData.changed(player)
+			end
+		end)
+	end
+end
+
+return PlayerData
