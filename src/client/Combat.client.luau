@@ -492,8 +492,8 @@ end)
 
 -- pops in large, settles, then drifts up and fades; other players' hits stay small
 local function damageNumber(position: Vector3, damage: number, mine: boolean)
-	local offset = Vector3.new(math.random(-20, 20) / 10, 2 + math.random(0, 10) / 10, math.random(-10, 10) / 10)
-	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + offset), PALE)
+	local jitter = Vector3.new(math.random(-20, 20) / 10, 2 + math.random(0, 10) / 10, math.random(-10, 10) / 10)
+	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + jitter), PALE)
 	anchor.Transparency = 1
 	local heavy = damage >= 30
 	local gui = Instance.new("BillboardGui")
@@ -524,9 +524,9 @@ local function damageNumber(position: Vector3, damage: number, mine: boolean)
 			{ Position = anchor.Position + Vector3.new(0, 3.5, 0) }
 		)
 		:Play()
-	local fade = TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.55)
-	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
-	TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+	local vanish = TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.55)
+	TweenService:Create(label, vanish, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, vanish, { Transparency = 1 }):Play()
 	Debris:AddItem(anchor, 0.95)
 end
 
