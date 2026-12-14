@@ -14,6 +14,8 @@ if exist "%ROOT%art\kit.blend" (
 )
 
 :claude
+rem "start.bat apps" opens the programs only, for when Claude runs this itself
+if /I "%~1"=="apps" exit /b 0
 echo.
 echo In Studio: open the Rojo plugin and press Connect if it is not connected.
 echo.
