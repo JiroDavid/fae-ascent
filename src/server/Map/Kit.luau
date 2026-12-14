@@ -3,7 +3,7 @@
 local ServerStorage = game:GetService("ServerStorage")
 
 local Data: { [string]: Vector3 } = {}
-for _, source in { require(script.Parent.KitData), require(script.Parent.LandData) } do
+for _, source in { require(script.Parent.KitData), require(script.Parent.LandData), require(script.Parent.HallData) } do
 	for name, offset in source :: any do
 		Data[name] = offset
 	end
@@ -50,7 +50,42 @@ local function watch(): { Collider }
 	return list
 end
 
+-- one solid block: size, centre
+local function solid(size: Vector3, centre: Vector3): { Collider }
+	return { { size, centre, false } }
+end
+
+local function roof(): { Collider }
+	return { { Vector3.new(45, 0.4, 37), Vector3.new(0, 20.2, 0), false } }
+end
+
 local COLLIDERS: { [string]: { Collider } } = {
+	-- hall walls: shown ones hide inside the wall so the camera stops there
+	HallFront = {
+		{ Vector3.new(18.4, 20, 1), Vector3.new(-14.8, 10, -19.2), true },
+		{ Vector3.new(18.4, 20, 1), Vector3.new(14.8, 10, -19.2), true },
+		{ Vector3.new(11.2, 6, 1), Vector3.new(0, 17, -19.2), true },
+	},
+	HallSides = {
+		{ Vector3.new(1, 20, 38), Vector3.new(-23.2, 10, 0), true },
+		{ Vector3.new(1, 20, 38), Vector3.new(23.2, 10, 0), true },
+	},
+	HallBack = { { Vector3.new(46, 20, 1), Vector3.new(0, 10, 19.2), true } },
+	HallFloor = {
+		{ Vector3.new(47.4, 1.1, 39.4), Vector3.new(0, 0.55, 0), false },
+		{ Vector3.new(15, 0.56, 4), Vector3.new(0, 0.28, -22), false },
+	},
+	HallRoof = roof(),
+	HallRoofR = roof(),
+	HallRoofG = roof(),
+	Table = solid(Vector3.new(5.6, 3, 5.6), Vector3.new(0, 1.5, 0)),
+	Counter = solid(Vector3.new(13, 4.1, 3), Vector3.new(0, 2.05, 0)),
+	Shelf = solid(Vector3.new(9, 10.4, 2), Vector3.new(0, 5.2, 0)),
+	Goods = solid(Vector3.new(9, 10.4, 2), Vector3.new(0, 5.2, 0)),
+	Bed = solid(Vector3.new(4.6, 2.4, 8), Vector3.new(0, 1.2, 0)),
+	Hearth = solid(Vector3.new(9, 19, 3.2), Vector3.new(0, 9.5, 0)),
+	Forge = solid(Vector3.new(9, 19, 3.2), Vector3.new(0, 9.5, 0)),
+	Anvil = solid(Vector3.new(2.8, 3.7, 1.8), Vector3.new(0, 1.85, 0)),
 	Wall = {
 		{ Vector3.new(24, 24, 6.4), Vector3.new(0, 12, 0), true },
 		{ Vector3.new(24, 1.2, 8.4), Vector3.new(0, 24.6, 0), false },

@@ -579,7 +579,110 @@ local function chandelier(base: CFrame, parent: Instance)
 	lightOn(flame, 30, 1.2)
 end
 
+-- the kit hall: a shell stretched onto the plot, then furniture by trade
+local function kitHall(h: Map.Hall, index: number, parent: Instance)
+	-- local -Z is the door side
+	local base = at(h.x, h.z, if h.door == -1 then 0 else math.pi)
+	local wide, deep = h.hx * 2, h.hz * 2
+	local scale = Vector3.new(wide / 48, 1, deep / 40)
+	local roofs = { "HallRoof", "HallRoofR", "HallRoofG" }
+	for _, name in { "HallFront", "HallSides", "HallBack", "HallFloor", roofs[index % 3 + 1] } do
+		Kit.place(name, base, parent, scale)
+		Kit.collide(name, base, parent, scale)
+	end
+
+	-- x and z from the hall's centre, facing the door unless turned
+	local function put(name: string, x: number, y: number, z: number, turn: number?)
+		local origin = base * CFrame.new(x, y, z) * CFrame.Angles(0, turn or 0, 0)
+		local made = Kit.place(name, origin, parent)
+		Kit.collide(name, origin, parent)
+		return made
+	end
+	local function fire(name: string, x: number, z: number)
+		lightOn(put(name, x, 1.1, z).Glow, 22, 1.4)
+	end
+	local floor, back = 1.1, deep / 2 - 3.2
+
+	for _, side in { -1, 1 } do
+		local spot = (base * CFrame.new(side * 9, 0, -deep / 2 - 3)).Position
+		banner(spot.X, spot.Z, 14, ROOFS[index % #ROOFS + 1], parent)
+		put("Plant", side * (wide / 2 - 4), floor, -deep / 2 + 4)
+	end
+	local board = trim(
+		base * CFrame.new(0, 15.6, -deep / 2 - 0.9),
+		Vector3.new(13, 2.6, 0.4),
+		BEAM,
+		Enum.Material.WoodPlanks,
+		parent
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.SizingMode, gui.PixelsPerStud = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 40
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
+	label.Text, label.TextScaled, label.Font = h.name, true, Enum.Font.Antique
+	label.TextColor3 = Color3.fromRGB(255, 236, 180)
+	label.Parent = gui
+	gui.Parent = board
+	put("Rug", 0, floor, -1)
+	lightOn(put("Chandelier", 0, 19.6, 0).Glow, 40, 1.1)
+
+	if h.id == "guild" then
+		put("Counter", 0, floor, back - 5)
+		put("Notice", 0, floor, back + 1.2)
+		for _, x in { -18, 18 } do
+			put("Table", x, floor, -4)
+			put("Table", x, floor, 10)
+		end
+	elseif h.id == "smithy" then
+		fire("Forge", -12, back)
+		put("Anvil", -9, floor, 0)
+		put("Rack", 11, floor + 1, back + 1.6)
+		for _, x in { 14, 17 } do
+			local spot = (base * CFrame.new(x, 0, back - 6)).Position
+			barrel(spot.X, spot.Z, parent)
+		end
+	elseif h.id == "tavern" or h.id == "inn" or h.id == "bakery" then
+		put("Counter", wide / 4, floor, back - 5)
+		put("Goods", wide / 4, floor, back + 0.6)
+		fire("Hearth", -wide / 4, back)
+		if h.id == "inn" then
+			for i = -1, 1 do
+				put("Bed", -wide / 2 + 5, floor, i * 7 - 1, math.pi / 2)
+			end
+		else
+			put("Table", -wide / 3.2, floor, -deep / 6)
+			put("Table", -wide / 3.2, floor, deep / 8)
+		end
+		put("Table", wide / 3.2, floor, -deep / 6)
+		if h.id == "bakery" then
+			put("Bread", wide / 4, floor + 4.1, back - 5)
+		end
+	elseif h.id == "library" then
+		for _, x in { -14, -5, 5, 14 } do
+			put("Shelf", x, floor, back + 0.6)
+		end
+		for _, side in { -1, 1 } do
+			put("Shelf", side * (wide / 2 - 2.8), floor, 0, side * math.pi / 2)
+		end
+		put("Table", -8, floor, 0)
+		put("Table", 8, floor, 0)
+	else
+		put("Counter", 0, floor, back - 5)
+		put("Goods", -8, floor, back + 0.6)
+		put("Goods", 8, floor, back + 0.6)
+		for i, x in { -wide / 3, wide / 3 } do
+			local a, b = (base * CFrame.new(x, 0, -6)).Position, (base * CFrame.new(x, 0, 2)).Position
+			crate(a.X, a.Z, i, parent)
+			barrel(b.X, b.Z, parent)
+		end
+	end
+end
+
 local function hall(h: Map.Hall, index: number, parent: Instance)
+	if Kit.has("HallFront") then
+		kitHall(h, index, parent)
+		return
+	end
 	-- local -Z is the door side
 	local base = at(h.x, h.z, if h.door == -1 then 0 else math.pi)
 	local wide, deep, tall = h.hx * 2, h.hz * 2, 17
