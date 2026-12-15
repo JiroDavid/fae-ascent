@@ -12,8 +12,15 @@ main{display:grid;grid-template-columns:300px 1fr;gap:20px;padding:20px}
 .grid div{background:#1d2027;border-radius:8px;overflow:hidden;font-size:12px;color:#9aa0ac}
 .grid img{width:100%;display:block}.grid span{display:block;padding:4px 8px}
 small{color:#8a8f9c}
+#bar{margin:0;padding:12px 22px;background:#1d2027;border-top:1px solid #2a2e38}
+#bar .t{display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px;color:#9aa0ac}
+#bar .track{height:16px;border-radius:99px;background:#2a2e38;overflow:hidden;position:relative}
+#bar .fill{height:100%;background:linear-gradient(90deg,#2f6b3f,#8bd49c);transition:width .6s}
+#bar .part{position:absolute;top:0;height:100%;background:#f2c260;opacity:.55;transition:all .6s}
+.mini{height:6px;border-radius:99px;background:#2a2e38;overflow:hidden;margin-top:6px}.mini i{display:block;height:100%;background:#8bd49c}.doing .mini i{background:#f2c260}.step{flex-direction:column;gap:0}.sub{margin:8px 0 2px 14px;font-size:12px;color:#c9c3a8}.sub .mini{margin-top:3px;margin-bottom:6px}.row{display:flex;justify-content:space-between;gap:10px}
 </style>
 <header><h1>Fae Ascent: City of Aster</h1><span class="pill" id="bl"></span><span class="pill" id="tk"></span><small id="now"></small></header>
+<div id="bar"><div class="t"><b id="pct"></b><span id="cnt"></span></div><div class="track"><div class="fill" id="fill"></div><div class="part" id="part"></div></div></div>
 <main><section><h3>Build order</h3><div id="steps"></div><h3>Latest files</h3><div id="fbx"></div></section>
 <section><h3>Newest preview <small id="cap"></small></h3><img class="big" id="big"><div class="grid" id="grid"></div></section></main>
 <script>
@@ -23,7 +30,12 @@ async function tick(){
   now.textContent="updated "+d.now;
   bl.textContent="Blender: "+(d.blender?"open":"closed");bl.className="pill"+(d.blender?" on":"");
   tk.textContent=d.active_tasks?d.active_tasks+" job(s) working":"idle";tk.className="pill"+(d.active_tasks?" on":"");
-  steps.innerHTML=d.progress.steps.map(s=>`<div class="step ${s.state}">${s.state=="done"?"&#10003;":s.state=="doing"?"&#9654;":"&#9675;"} ${s.name}</div>`).join("");
+  const st=d.progress.steps,n=st.length,dn=st.filter(x=>x.state=='done').length,dg=st.filter(x=>x.state=='doing').length;
+  const tot=st.reduce((t,x)=>t+(x.state=='done'?100:x.state=='doing'?(x.pct||0):0),0)/n;const a=dn/n*100,b=tot-a;
+  fill.style.width=a+'%';part.style.left=a+'%';part.style.width=b+'%';
+  pct.textContent=Math.round(tot)+'% of the map plan';cnt.textContent=dn+' done, '+dg+' in progress, '+(n-dn-dg)+' to do';
+  const pc=x=>x.state=="done"?100:x.state=="doing"?(x.pct||0):0;
+  steps.innerHTML=st.map(x=>`<div class="step ${x.state}"><div class="row"><span>${x.state=="done"?"&#10003;":x.state=="doing"?"&#9654;":"&#9675;"} ${x.name}</span><small>${pc(x)}%</small></div><div class="mini"><i style="width:${pc(x)}%"></i></div>${(x.sub||[]).map(y=>`<div class="sub"><div class="row"><span>${y.name}</span><small>${y.pct}%</small></div><div class="mini"><i style="width:${y.pct}%"></i></div></div>`).join("")}</div>`).join("");
   fbx.innerHTML=d.fbx.map(f=>`<div class="step todo">${f.name} ${f.mb} MB <small>${f.ago}</small></div>`).join("");
   if(d.pics.length){const p=d.pics[0];const key=p.name+p.v;
     if(key!==last){last=key;big.src="/img/"+p.name+"?v="+p.v;cap.textContent=p.name+" ("+p.ago+")";

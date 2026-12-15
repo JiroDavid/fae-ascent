@@ -15,6 +15,27 @@ if "craft" in sys.argv:  # craft set (craft.py): flat paint under CraftPalette, 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "CraftPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "craft", "MODULE": "CraftData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "housesb" in sys.argv:  # tier 3 houses set B (housesb.py): flat paint under HousesBPalette, then export
+    built = {"__name__": "housesb"}
+    exec(open(ART + r"\housesb.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HousesBPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "housesb", "MODULE": "HousesBData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "housesa" in sys.argv:  # tier 3 houses set A (housesa.py): flat paint under HousesAPalette, then export
+    built = {"__name__": "housesa"}
+    exec(open(ART + r"\housesa.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HousesAPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "housesa", "MODULE": "HousesAData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "smallshops" in sys.argv:  # tier 2 small buildings (smallshops.py): flat paint under SmallShopsPalette, then export
+    built = {"__name__": "smallshops"}
+    exec(open(ART + r"\smallshops.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "SmallShopsPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "smallshops", "MODULE": "SmallShopsData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "social" in sys.argv:  # social set (social.py): flat paint under SocialPalette, then export
     built = {"__name__": "social"}
     exec(open(ART + r"\social.py").read(), built)

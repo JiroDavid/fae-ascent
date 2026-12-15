@@ -29,12 +29,40 @@ def ago(ts):
     return f"{s}s ago" if s < 90 else f"{s // 60} min ago" if s < 5400 else f"{s // 3600} h ago"
 
 
+def estimate(sub):
+    prefix = sub["prefix"]
+    since = sub.get("since", 0)
+    if sub.get("state") == "done":
+        return 100
+    src = [f for f in glob.glob(os.path.join(ART, prefix + "*.py")) if os.path.getmtime(f) >= since]
+    size = sum(os.path.getsize(f) for f in src)
+    pct = min(size / sub.get("expected_bytes", 80000), 1.0) * 45
+    try:
+        if f'"{prefix}"' in open(os.path.join(ART, "build.py")).read():
+            pct += 5
+    except OSError:
+        pass
+    fbx = os.path.join(OUT, prefix + ".fbx")
+    if os.path.exists(fbx) and os.path.getmtime(fbx) >= since:
+        pct += 25
+    pics = [f for f in glob.glob(os.path.join(PREVIEW, prefix + "_*.png")) if os.path.getmtime(f) >= since]
+    pct += min(len(pics), 8) * 2.5
+    return int(min(pct, 95))
+
+
 def status():
     now = time.time()
     pics = sorted(glob.glob(os.path.join(PREVIEW, "*.png")), key=os.path.getmtime, reverse=True)[:12]
     fbx = sorted(glob.glob(os.path.join(OUT, "*.fbx")), key=os.path.getmtime, reverse=True)[:5]
     live = [f for f in glob.glob(os.path.join(TASKS, "*.output")) if now - os.path.getmtime(f) < 90]
     steps = json.load(open(os.path.join(HERE, "progress.json")))
+    for st in steps["steps"]:
+        subs = st.get("sub") or []
+        for sub in subs:
+            if "prefix" in sub:
+                sub["pct"] = estimate(sub)
+        if subs and st["state"] == "doing":
+            st["pct"] = int(sum(x["pct"] for x in subs) / len(subs))
     return {
         "now": time.strftime("%H:%M:%S"),
         "blender": blender_running(),

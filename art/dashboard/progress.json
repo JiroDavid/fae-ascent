@@ -31,7 +31,7 @@
   },
   {
    "name": "Castle grandeur redesign (spires, grand portal, tall windows), Opus high",
-   "state": "doing"
+   "state": "done"
   },
   {
    "name": "Plaza flicker fix",
@@ -42,8 +42,42 @@
    "state": "done"
   },
   {
-   "name": "Batch 1 (9 buildings): craft and civic placed; social finishing",
-   "state": "doing"
+   "name": "Batch 1 (9 Tier 2 buildings): done and placed",
+   "state": "done"
+  },
+  {
+   "name": "Batch 2: Tier 3 houses and small shops (3 Opus agents building: #28-34, #35-40, Apothecary/Tailor/Stables/Barracks)",
+   "state": "doing",
+   "pct": 30,
+   "sub": [
+    {
+     "name": "Houses #28-34 (built, fixing 43 flicker spots)",
+     "pct": 30,
+     "prefix": "housesa",
+     "since": 1797365813.9450848,
+     "expected_bytes": 90000
+    },
+    {
+     "name": "Houses #35-40 (placed)",
+     "pct": 30,
+     "prefix": "housesb",
+     "since": 1797365813.9450848,
+     "expected_bytes": 90000,
+     "state": "done"
+    },
+    {
+     "name": "Apothecary, Tailor, Stables, Barracks (placed)",
+     "pct": 30,
+     "prefix": "smallshops",
+     "since": 1797365813.9450848,
+     "expected_bytes": 90000,
+     "state": "done"
+    }
+   ]
+  },
+  {
+   "name": "City density pass (next, after batch 2): infill houses, slim towers, cover bare ground with floor, paths, roads, foliage",
+   "state": "todo"
   },
   {
    "name": "Harbour, docks and lighthouse",
@@ -64,6 +98,10 @@
   {
    "name": "Sword x magic theme pass: motifs on existing buildings (banners, finials, glows, monuments)",
    "state": "todo"
+  },
+  {
+   "name": "Collaborator handoff doc for friend (skills, animation, sfx, UI) written",
+   "state": "done"
   }
  ]
 }
