@@ -231,7 +231,7 @@ local function sky()
 		Lighting
 	)
 	-- a full moon standing over the tower, bright enough to play by
-	Lighting.ClockTime, Lighting.GeographicLatitude = 20.6, -35
+	Lighting.ClockTime, Lighting.GeographicLatitude = 20.6, 12
 	Lighting.Brightness, Lighting.ExposureCompensation = 2.2, 0.3
 	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(84, 90, 140), Color3.fromRGB(112, 126, 190)
 	Lighting.ColorShift_Top = Color3.fromRGB(150, 175, 255)
@@ -1525,44 +1525,36 @@ local function theTower()
 		banner(12, z, 24, ROOFS[2], arena)
 	end
 
-	local x, z = Map.tower[1], Map.tower[2]
-	local foot = CFrame.new(x, Map.TOWER_Y, z) * CFrame.Angles(0, math.pi, 0)
-	local function lift(height: number, turn: number?): CFrame
-		return foot * CFrame.new(0, height, 0) * CFrame.Angles(0, turn or 0, 0)
-	end
-	local rock, slate = Enum.Material.Rock, Enum.Material.Slate
+	local x, towerZ = Map.tower[1], Map.tower[2]
+	local foot = CFrame.new(x, Map.TOWER_Y, towerZ) * CFrame.Angles(0, math.pi, 0)
 
-	giant("Spire", foot, t, BARK, rock).CastShadow = true
-	giant("SpireMoss", foot, t, MOSSGREEN, Enum.Material.Grass)
-	giant("SpireGlow", foot, t, EERIE, Enum.Material.Neon)
-	giant("Boughs", foot, t, BARK, rock)
-	giant("BoughMoss", foot, t, MOSSGREEN, Enum.Material.Grass)
-	giant("Crown", foot, t, BARK, rock)
-	giant("Canopy", foot, t, Color3.fromRGB(44, 68, 56), Enum.Material.Grass)
-	-- the trunk runs up past the clouds and thins into the sky
-	for i = 0, 4 do
-		local shaft = giant("Shaft", lift(630 + i * 610, i * 0.7), t, BARK, rock, 1 - i * 0.04)
-		shaft.Transparency = math.max(0, i - 2) * 0.3
+	local rock, slate = Enum.Material.Rock, Enum.Material.Slate
+	for _, mesh in Kit.place("Tower", foot, t) do
+		mesh.CastShadow = true
 	end
-	for i, level in { { 700, 1, 0.4 }, { 1420, 0.86, 2.3 }, { 2180, 0.72, 4.4 } } do
-		local height, scale, turn = level[1], level[2], level[3]
-		local origin = lift(height, turn)
-		giant("Isle", origin, t, Color3.fromRGB(98, 88, 86), rock, scale)
-		giant("IsleTop", origin, t, MOSSGREEN, Enum.Material.Grass, scale)
-		giant("IsleRuin", origin, t, DEADSTONE, slate, scale)
-		-- water spilling off the broken floors
-		for k = 0, 2 do
-			local angle = i * 2.1 + k * math.pi * 2 / 3
-			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			local lip = Vector3.new(x, Map.TOWER_Y + height - 8, z) + out * 350 * scale
-			local fall = pour(lip, lip + out * 60 - Vector3.new(0, 420, 0), 0, 24 * scale, 60 * scale, t)
-			fall.TextureSpeed, fall.TextureLength, fall.FaceCamera = 0.3, 150, true
+	-- curtains of light fall from the floating halos
+	local z, radius = 46, 244
+	for i, height in { 360, 330, 305, 280, 256, 232, 206, 180 } do
+		local top = z + height
+		if i == 2 or i == 4 or i == 6 then
+			local ring = radius * 1.7
+			for k = 0, 17 do
+				local angle = k / 18 * math.pi * 2
+				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+				local lip = Vector3.new(x, Map.TOWER_Y + top + 90, towerZ) + out * ring
+				local fall = pour(lip, lip + out * 6 - Vector3.new(0, 210, 0), 0, 5, 14, t)
+				fall.TextureSpeed, fall.TextureLength, fall.FaceCamera = 0.25, 90, true
+				fall.Color = ColorSequence.new(Color3.fromRGB(190, 226, 255))
+				fall.Transparency = NumberSequence.new(0.35, 1)
+				fall.LightEmission = 1
+			end
 		end
-		giant("Ring", lift(height + 370, i * 1.9), t, DEADSTONE, rock, scale)
+		z = top + 14
+		radius *= if i % 2 == 1 then 0.96 else 0.9
 	end
 
 	-- the great gate: a whole floor could walk through it
-	local gate = foot * CFrame.new(0, 0, -290)
+	local gate = foot * CFrame.new(0, 0, -345)
 	giant("Portal", gate, arena, DEADSTONE, slate).CastShadow = true
 	giant("PortalTrim", gate, arena, Color3.fromRGB(112, 92, 68), Enum.Material.CorrodedMetal)
 	giant("PortalDoor", gate, arena, Color3.fromRGB(46, 38, 56), Enum.Material.CorrodedMetal)
@@ -1593,11 +1585,8 @@ local function theTower()
 		end
 		p.Parent = t
 	end
-	block(Vector3.new(496, 500, 496), CFrame.new(x, 230, z), true)
-	for _, degrees in { -12, 28, 58, 92, 125, 156, 192 } do
-		local turned = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(degrees), 0)
-		block(Vector3.new(140, 90, 70), turned * CFrame.new(310, 40, 0))
-	end
+	block(Vector3.new(600, 90, 600), CFrame.new(x, Map.TOWER_Y + 5, towerZ), true)
+	block(Vector3.new(470, 1500, 470), CFrame.new(x, Map.TOWER_Y + 750, towerZ), true)
 end
 
 -- banks of fog round the rim, so the world fades out and never shows an edge

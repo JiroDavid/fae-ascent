@@ -5,7 +5,9 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local DayCycle = require(ReplicatedStorage:WaitForChild("Shared").Rules.DayCycle)
+local Rules = ReplicatedStorage:WaitForChild("Shared").Rules
+local DayCycle = require(Rules.DayCycle)
+local Weather = require(Rules.Weather)
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -28,6 +30,7 @@ local LOOK = {
 		Decay = { rgb(120, 150, 196), rgb(34, 38, 84) },
 	},
 	Clouds = { Cover = { 0.62, 0.46 }, Density = { 0.32, 0.22 }, Color = { rgb(255, 250, 245), rgb(150, 164, 214) } },
+	SunRaysEffect = { Intensity = { 0.16, 0.04 }, Spread = { 0.7, 0.6 } },
 	BloomEffect = { Intensity = { 0.35, 0.8 }, Size = { 28, 34 }, Threshold = { 1.4, 1 } },
 	ColorCorrectionEffect = {
 		Contrast = { 0.09, 0.1 },
@@ -35,6 +38,9 @@ local LOOK = {
 		TintColor = { rgb(255, 250, 244), rgb(226, 232, 255) },
 	},
 }
+-- storm and spring tints
+local STORM_CLOUD, STORM_AIR = rgb(84, 92, 118), rgb(104, 120, 150)
+local PETAL_AIR, PETAL_TINT = rgb(255, 216, 230), rgb(255, 236, 244)
 -- sunrise and sunset warm the horizon
 local GOLD = rgb(255, 170, 110)
 
@@ -80,6 +86,45 @@ local function apply()
 			end
 		end
 	end
+	local now = workspace:GetServerTimeNow()
+	local sky = Weather.sky(now, workspace:GetAttribute("WeatherOverride"))
+	local rain, spring = sky.rain, sky.spring
+	local flash = Weather.flash(now, rain)
+	if rain > 0 or spring > 0 then
+		Lighting.Brightness *= 1 - 0.32 * rain * (1 - night * 0.4)
+		local air = find("Atmosphere") :: any
+		if air then
+			air.Density += 0.14 * rain
+			air.Color = air.Color:Lerp(STORM_AIR, rain * 0.75):Lerp(PETAL_AIR, spring * 0.4 * (1 - night))
+		end
+		local clouds = find("Clouds") :: any
+		if clouds then
+			clouds.Cover += (0.94 - clouds.Cover) * rain - 0.2 * spring
+			clouds.Density += (0.62 - clouds.Density) * rain
+			clouds.Color = clouds.Color:Lerp(STORM_CLOUD, rain * 0.85)
+		end
+		local grade = find("ColorCorrectionEffect") :: any
+		if grade then
+			grade.Saturation = 0.12 + 0.22 * spring - 0.05 * rain
+			grade.TintColor = grade.TintColor:Lerp(PETAL_TINT, spring * 0.9 * (1 - night))
+		end
+		local bloom = find("BloomEffect") :: any
+		if bloom then
+			bloom.Intensity += 0.3 * spring
+		end
+		local rays = find("SunRaysEffect") :: any
+		if rays then
+			rays.Intensity *= 1 - rain
+		end
+	end
+	if flash > 0 then
+		Lighting.ExposureCompensation += flash * 1.7
+		Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(rgb(255, 255, 255), flash * 0.55)
+		local bloom = find("BloomEffect") :: any
+		if bloom then
+			bloom.Intensity += flash * 0.6
+		end
+	end
 	local on = night > 0.5
 	if on ~= lampsOn then
 		lampsOn = on
@@ -94,11 +139,4 @@ local function apply()
 	end
 end
 
-local since = 1
-RunService.Heartbeat:Connect(function(dt: number)
-	since += dt
-	if since > 0.1 then
-		since = 0
-		apply()
-	end
-end)
+RunService.Heartbeat:Connect(apply)

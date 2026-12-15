@@ -1,0 +1,65 @@
+--!strict
+-- rain and spring petals fall in a box that follows the camera; the sky itself is handled in DayCycle
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Weather = require(ReplicatedStorage:WaitForChild("Shared").Rules.Weather)
+
+local function emitter(parent: Instance, properties: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Rate = 0
+	e.LightEmission = 0.2
+	e.LockedToPart = false
+	for name, value in properties do
+		(e :: any)[name] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+local box = Instance.new("Part")
+box.Name = "WeatherBox"
+box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = true, false, false, false
+box.Transparency = 1
+box.Size = Vector3.new(150, 1, 150)
+box.Parent = workspace
+
+local drops = emitter(box, {
+	Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	Color = ColorSequence.new(Color3.fromRGB(215, 232, 255)),
+	Transparency = NumberSequence.new(0.3),
+	Size = NumberSequence.new(1.4),
+	Lifetime = NumberRange.new(0.8, 1),
+	Speed = NumberRange.new(120, 140),
+	EmissionDirection = Enum.NormalId.Bottom,
+	Orientation = Enum.ParticleOrientation.VelocityParallel,
+	Squash = NumberSequence.new(-4),
+	Acceleration = Vector3.new(-14, -40, 0),
+	LightInfluence = 0.3,
+})
+local petals = emitter(box, {
+	Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	Color = ColorSequence.new(Color3.fromRGB(255, 190, 215), Color3.fromRGB(255, 232, 240)),
+	Transparency = NumberSequence.new(0.1),
+	Size = NumberSequence.new(1.0),
+	Lifetime = NumberRange.new(7, 10),
+	Speed = NumberRange.new(2, 5),
+	EmissionDirection = Enum.NormalId.Bottom,
+	Rotation = NumberRange.new(0, 360),
+	RotSpeed = NumberRange.new(-120, 120),
+	Acceleration = Vector3.new(4, -2, 2),
+	SpreadAngle = Vector2.new(40, 40),
+	LightEmission = 0.5,
+	LightInfluence = 0.2,
+})
+
+RunService.RenderStepped:Connect(function()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local sky = Weather.sky(workspace:GetServerTimeNow(), workspace:GetAttribute("WeatherOverride"))
+	box.Position = camera.CFrame.Position + Vector3.new(0, 70, 0)
+	drops.Rate = 6000 * sky.rain
+	petals.Rate = 300 * sky.spring
+end)

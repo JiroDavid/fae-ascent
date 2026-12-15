@@ -9,6 +9,7 @@ for _, source in
 		require(script.Parent.LandData),
 		require(script.Parent.HallData),
 		require(script.Parent.SpireData),
+		require(script.Parent.TowerData),
 		require(script.Parent.RuinData),
 		require(script.Parent.HomeData),
 		require(script.Parent.GrandData),
@@ -237,7 +238,10 @@ function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector
 					end
 				end
 				p.TextureID, p.Material, p.Color, p.CastShadow = "", Enum.Material.Neon, GLOW, false
-				if name == "Doors" or name == "Rune" then
+				if name == "Tower" then
+					-- always lit: the windows and halos of the floor's tower
+					p.Color = Color3.fromRGB(190, 224, 255)
+				elseif name == "Doors" or name == "Rune" then
 					-- old magic, so it stays lit and violet
 					p.Color = SEAL
 				elseif ELVEN[name] then

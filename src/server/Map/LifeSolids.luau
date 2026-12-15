@@ -92,20 +92,16 @@ return {
 	Cow = {
 		{ Vector3.new(3.51, 4.05, 6.75), Vector3.new(0, 2.7, 0), 0, false },
 	},
-	CropGreen = {
-	},
-	CropGold = {
-	},
-	CropRed = {
-	},
+	CropGreen = {},
+	CropGold = {},
+	CropRed = {},
 	RailFence = {
 		{ Vector3.new(20, 3.8, 0.7), Vector3.new(0, 1.9, 0), 0, false },
 	},
 	Haystack = {
 		{ Vector3.new(5.6, 4, 5.6), Vector3.new(0, 2, 0), 0, false },
 	},
-	FlowerBed = {
-	},
+	FlowerBed = {},
 	Hedge = {
 		{ Vector3.new(20.6, 3.2, 2.6), Vector3.new(0, 1.6, 0), 0, false },
 	},
