@@ -20,20 +20,28 @@ LAY = json.load(open(ART + r"\plan\foundation_layout.json"))
 RND = random.Random(7)
 SEABED = LAY["seabed"]
 
-WALLC = tints("D2CAB9", "CBC3B2", "D8D1C1", "C6BEAC")
-WALLD = tints("B8AF9D", "B0A795")
-COPE = tints("E2DCCD", "DCD5C5")
-PAVEC = tints("DCD5C5", "D5CEBE", "E1DBCC", "D0C8B7", "D8D0BF")
-COBC = tints("C9C0AE", "C2B9A6", "CEC6B4", "BDB4A1", "C6BDAA")
+exec(open(ART + r"\city_palette.py").read(), globals())
+
+
+def fit(family, n):
+    """n tints cycled from one CITY_* family: list lengths stay as before so rng.choice draws (and geometry) do not change."""
+    return tints(*(family[i % len(family)] for i in range(n)))
+
+
+WALLC = fit(CITY_STONE, 4)
+WALLD = fit(CITY_STONE_DARK, 2)
+COPE = fit(CITY_TRIM, 2)
+PAVEC = fit(CITY_PAVE, 5)
+COBC = fit(CITY_STONE_DARK[2:] + CITY_STONE_DARK[:2], 5)
 GUTC = hexc("A89F8E")
-KERBC = hexc("BCB3A1")
-STEPC = tints("D7D0C0", "CFC8B7")
-LAWNC = tints("9DB27B", "95AC74", "A3B783", "8FA66E")
+KERBC = hexc(CITY_STONE_DARK[1])
+STEPC = fit(CITY_STONE, 2)
+LAWNC = fit(CITY_LAWN, 4)
 BEDC = hexc("8C7A5C")
-WOODC = tints("8A6847", "7C5C3D", "94714E")
-POSTC = hexc("5E4531")
+WOODC = fit(CITY_TIMBER, 3)
+POSTC = hexc(CITY_TIMBER_DARK[0])
 DARKC = hexc("4E4943")
-IRONC = hexc("3A3634")
+IRONC = hexc(CITY_IRON)
 MARK = {"t1": hexc("FF2A2A"), "t2": hexc("FF9A00"), "t3": hexc("1E7BFF"), "open": hexc("1FD94B"), "line": hexc("FFFFFF"),
         "keep": hexc("FF33CC"), "join": hexc("FFE600")}
 TIERC = {1: MARK["t1"], 2: MARK["t2"], 3: MARK["t3"]}

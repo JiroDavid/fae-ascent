@@ -8,17 +8,26 @@ ART = r"E:\Roblox Games\anime-fighter\art"
 LIB = True
 exec(open(ART + r"\city.py").read(), globals())
 
-IVORY = tints("EFE5CF", "E7DBC2", "F4EDDD", "DDCFB3", "EAE0C8")
-IVORY_D = tints("D3C4A6", "CBBB9C", "DACBAE")
-PAVE = tints("DCCFB4", "D2C2A4", "E4D8C0", "CBB99A", "D8C6A8", "E8DDC6")
-WARM = tints("C99E78", "BF936C", "D1AA86", "B88A63")
-SLATE = tints("7E918E", "6F8381", "8A9C98", "758986")
-TEAL = tints("3E8C84", "4A9A90", "367E77", "58A89C", "43918A")
-TERRA2 = tints("C4683F", "B85D37", "CF7448", "AD5532", "D27F52")
-AZURE = hexc("2B4E9B")
-CRIMSON = hexc("9E2F33")
-ROYAL = hexc("4B3A86")
-TEALCLOTH = hexc("2F7C74")
+exec(open(ART + r"\city_palette.py").read(), globals())
+
+
+def fit(family, n):
+    """n tints cycled from one CITY_* family: list lengths stay as before so rng.choice draws (and geometry) do not change."""
+    return tints(*(family[i % len(family)] for i in range(n)))
+
+
+IVORY = fit(CITY_STONE[2:3] + CITY_TRIM + CITY_STONE[:2], 5)
+IVORY_D = fit(CITY_STONE_DARK, 3)
+PAVE = fit(CITY_PAVE, 6)
+WARM = fit(CITY_STONE_DARK, 4)          # darker paving bands
+SLATE = fit(CITY_GREEN_ROOF, 4)         # grey-green accent bands and the star slab
+TEAL = fit(CITY_TEAL, 5)
+TERRA2 = fit(CITY_TERRA, 5)
+AZURE = hexc(CITY_NAVY)
+CRIMSON = hexc(CITY_WINE)
+ROYAL = hexc(CITY_NAVY)
+TEALCLOTH = hexc(CITY_TEAL_DARK[0])
+OAK, OAK2, IRON = hexc(CITY_TIMBER_DARK[0]), hexc(CITY_TIMBER[1]), hexc(CITY_IRON)
 BRONZE = hexc("8C6A3C")
 SOIL = hexc("5E4632")
 WATER = hexc("6CC3E0")
@@ -788,7 +797,7 @@ def arcade(name, a0d, a1d, v, start_style, end_style):
             a.box(a.props, mk, (0, -1.6, 6.2), (0.3, 1.4, 0.3), IRON)
             lantern(a, mk, 0, -2.3, 5.4, 2)
         if v in (0, 2) and k in (3, N - 3):
-            cloth(a, mk, 0, -1.65, 11.0, 2.8, 6.2, SLATE[1] if v == 0 else hexc("C9A23A"))
+            cloth(a, mk, 0, -1.65, 11.0, 2.8, 6.2, SLATE[1] if v == 0 else hexc(CITY_GOLD))
         if v == 3 and k % 3 == 1:
             g = colframe(R_OUT, th[k])
             a.box(a.props, g, (0, 1.7, 7.8), (0.25, 1.6, 0.25), IRON)
@@ -799,6 +808,172 @@ def arcade(name, a0d, a1d, v, start_style, end_style):
     pavilion(a, a0 + pw / 2, start_style, 1, accent)
     pavilion(a, a1 - pw / 2, end_style, -1, accent)
     return a
+
+
+# -- z-fight cleanup (after castle.py / guildhall.py): a piece sharing a plane with a bigger one steps out a hair ---------------------
+def _area2d(poly):
+    return 0.5 * sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(len(poly)))
+
+
+def _clip(subject, clipper):
+    out = subject
+    if _area2d(clipper) < 0:
+        clipper = clipper[::-1]
+    for i in range(len(clipper)):
+        a, b = clipper[i - 1], clipper[i]
+        inp, out = out, []
+        if not inp:
+            break
+        side = lambda q: (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])  # noqa: E731
+        for j in range(len(inp)):
+            cur, prev = inp[j], inp[j - 1]
+            sc, sp = side(cur), side(prev)
+            if sc >= 0:
+                if sp < 0:
+                    f = sp / (sp - sc)
+                    out.append((prev[0] + (cur[0] - prev[0]) * f, prev[1] + (cur[1] - prev[1]) * f))
+                out.append(cur)
+            elif sp >= 0:
+                f = sp / (sp - sc)
+                out.append((prev[0] + (cur[0] - prev[0]) * f, prev[1] + (cur[1] - prev[1]) * f))
+    return out
+
+
+def defight(assets, passes=80, gap0=0.07):
+    """Every asset shares the plaza pivot, so all their groups are cleaned together. Pieces (connected islands) never change shape:
+    the smaller of two same-facing coplanar overlapping pieces moves 0.07 to 0.12 out along its face normal, repeated until clean."""
+    import time
+    from mathutils.geometry import tessellate_polygon
+    t_start = time.time()
+    groups = [g for a in assets for _, g in a.groups()]
+    owner, size, faces, isl_verts = {}, {}, [], {}
+    for gi, g in enumerate(groups):
+        bent = []
+        for f in g.bm.faces:
+            if len(f.verts) > 3:
+                f.normal_update()
+                d0 = f.normal.dot(f.verts[0].co)
+                if any(abs(f.normal.dot(v.co) - d0) > 0.002 for v in f.verts):
+                    bent.append(f)
+        if bent:
+            bmesh.ops.triangulate(g.bm, faces=bent)
+        g.bm.verts.index_update()
+        parent = list(range(len(g.bm.verts)))
+
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for e in g.bm.edges:
+            a_, b_ = root(e.verts[0].index), root(e.verts[1].index)
+            if a_ != b_:
+                parent[a_] = b_
+        for v in g.bm.verts:
+            isl_verts.setdefault((gi, root(v.index)), []).append(v)
+        for f in g.bm.faces:
+            f.normal_update()
+            isl = (gi, root(f.verts[0].index))
+            ar = f.calc_area()
+            size[isl] = size.get(isl, 0.0) + ar
+            if ar > 0.002:
+                faces.append((f, isl, f.normal.copy()))
+    by_isl = {}
+    for k, (f, isl, n) in enumerate(faces):
+        by_isl.setdefault(isl, []).append(k)
+
+    def keys_of(k):
+        f, isl, n = faces[k]
+        out = []
+        opts = [sorted({math.floor(c * 300), math.ceil(c * 300)}) for c in n]
+        off = math.floor(n.dot(f.verts[0].co) / 0.06)
+        for a_ in opts[0]:
+            for b_ in opts[1]:
+                for c_ in opts[2]:
+                    nq = Vector((a_, b_, c_))
+                    if nq.length < 1e-6:
+                        continue
+                    nq.normalize()
+                    if nq.dot(n) < 0.9999:
+                        continue
+                    out += [(a_, b_, c_, off), (a_, b_, c_, off + 1)]
+        return out
+    buckets, fkeys = {}, {}
+    for k in range(len(faces)):
+        fkeys[k] = keys_of(k)
+        for key in fkeys[k]:
+            buckets.setdefault(key, set()).add(k)
+    lock, dirty, total = {}, None, 0
+    for step in range(passes):
+        gap = gap0 + 0.017 * (step % 4)
+        todo = buckets.keys() if dirty is None else {key for isl in dirty for k in by_isl.get(isl, ()) for key in fkeys[k]}
+        move, seen = {}, set()
+        for key in todo:
+            items = buckets.get(key)
+            if not items or len(items) < 2 or len({faces[k][1] for k in items}) < 2:
+                continue
+            n = faces[next(iter(items))][2]
+            u = n.orthogonal().normalized()
+            w = n.cross(u)
+            cells = {}
+            for k in items:
+                f, isl, fn = faces[k]
+                pts = [(v.co.dot(u), v.co.dot(w)) for v in f.verts]
+                lo = (min(p[0] for p in pts), min(p[1] for p in pts))
+                hi = (max(p[0] for p in pts), max(p[1] for p in pts))
+                rec = (k, isl, f.verts[0].co.copy(), pts, lo, hi, fn, [v.co.copy() for v in f.verts])
+                for cx in range(int(lo[0] // 6), int(hi[0] // 6) + 1):
+                    for cy in range(int(lo[1] // 6), int(hi[1] // 6) + 1):
+                        cells.setdefault((cx, cy), []).append(rec)
+            for cell in cells.values():
+                for i in range(len(cell)):
+                    for j in range(i + 1, len(cell)):
+                        A_, B_ = cell[i], cell[j]
+                        if A_[1] == B_[1] or A_[6].dot(B_[6]) < 0.9995:
+                            continue
+                        pair = (min(A_[0], B_[0]), max(A_[0], B_[0]))
+                        if pair in seen:
+                            continue
+                        seen.add(pair)
+                        if A_[4][0] >= B_[5][0] - 0.02 or B_[4][0] >= A_[5][0] - 0.02 or A_[4][1] >= B_[5][1] - 0.02 or B_[4][1] >= A_[5][1] - 0.02:
+                            continue
+                        if max(abs(A_[6].dot(q - A_[2])) for q in B_[7]) > 0.035 or max(abs(B_[6].dot(q - B_[2])) for q in A_[7]) > 0.035:
+                            continue
+                        ta = [[A_[3][q] for q in t] for t in tessellate_polygon([[Vector((p[0], p[1], 0)) for p in A_[3]]])]
+                        tb = [[B_[3][q] for q in t] for t in tessellate_polygon([[Vector((p[0], p[1], 0)) for p in B_[3]]])]
+                        if sum(abs(_area2d(c)) for x in ta for y in tb for c in [_clip(x, y)] if len(c) >= 3) <= 0.004:
+                            continue
+                        small, big = (A_, B_) if size[A_[1]] <= size[B_[1]] else (B_, A_)
+                        behind = any(lk.dot(small[6]) < -0.5 for lk in lock.get(small[1], ()))
+                        vec = small[6] * (small[6].dot(big[2] - small[2]) + (-gap if behind else gap))
+                        if vec.length < 1e-6:
+                            continue
+                        old = move.get(small[1])
+                        if old is None or old.length < vec.length:
+                            move[small[1]] = vec
+        if not move:
+            if dirty is not None:
+                dirty = None
+                continue
+            print("defight clean after", step, "passes,", total, "pieces moved,", round(time.time() - t_start, 1), "s")
+            return
+        for isl, d in move.items():
+            for v in isl_verts[isl]:
+                v.co += d
+            for k in by_isl.get(isl, ()):
+                for key in fkeys[k]:
+                    buckets[key].discard(k)
+                fkeys[k] = keys_of(k)
+                for key in fkeys[k]:
+                    buckets.setdefault(key, set()).add(k)
+            if d.length > 1e-6:
+                dn = d.normalized()
+                if not any(abs(lk.dot(dn)) > 0.5 for lk in lock.get(isl, ())):
+                    lock.setdefault(isl, []).append(dn)
+        total += len(move)
+        dirty = set(move) if step % 8 != 7 else None
+        print("defight pass", step, "moved", len(move), round(time.time() - t_start, 1), "s")
+    print("defight NOT clean after", passes, "passes")
 
 
 def zcheck():
@@ -833,32 +1008,6 @@ def zcheck():
         key = (round(cn.x * 300), round(cn.y * 300), round(cn.z * 300), round(d * 25))
         buckets.setdefault(key, []).append((idx, sgn, cn, d))
 
-    def area2d(poly):
-        return 0.5 * sum(poly[i][0] * poly[i - 1][1] - poly[i - 1][0] * poly[i][1] for i in range(len(poly)))
-
-    def clip(subject, clipper):
-        out = subject
-        if area2d(clipper) < 0:
-            clipper = clipper[::-1]
-        for i in range(len(clipper)):
-            a, b = clipper[i - 1], clipper[i]
-            inp, out = out, []
-            if not inp:
-                break
-            side = lambda q: (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])
-            for j in range(len(inp)):
-                cur, prev = inp[j], inp[j - 1]
-                sc, sp = side(cur), side(prev)
-                if sc >= 0:
-                    if sp < 0:
-                        f = sp / (sp - sc)
-                        out.append((prev[0] + (cur[0] - prev[0]) * f, prev[1] + (cur[1] - prev[1]) * f))
-                    out.append(cur)
-                elif sp >= 0:
-                    f = sp / (sp - sc)
-                    out.append((prev[0] + (cur[0] - prev[0]) * f, prev[1] + (cur[1] - prev[1]) * f))
-        return out
-
     same, opposite, seen, report = 0, 0, set(), {}
     keys = list(buckets)
     for key in keys:
@@ -888,8 +1037,13 @@ def zcheck():
                         continue
                     if tris[A[0]][1] in ("disc", "ring") and tris[Bq[0]][1] in ("disc", "ring"):
                         continue
-                    inter = clip(A[3], Bq[3])
-                    if len(inter) >= 3 and abs(area2d(inter)) > 0.004:
+                    ta, tb = tris[A[0]][0], tris[Bq[0]][0]
+                    na = (ta[1] - ta[0]).cross(ta[2] - ta[0]).normalized()
+                    nb = (tb[1] - tb[0]).cross(tb[2] - tb[0]).normalized()
+                    if max(abs(na.dot(q - ta[0])) for q in tb) > 0.03 or max(abs(nb.dot(q - tb[0])) for q in ta) > 0.03:
+                        continue
+                    inter = _clip(A[3], Bq[3])
+                    if len(inter) >= 3 and abs(_area2d(inter)) > 0.004:
                         if A[1] == Bq[1]:
                             same += 1
                         else:
@@ -915,5 +1069,6 @@ def zcheck():
 ASSETS = [fountain(), floor()] + [arcade(*spec) for spec in ARCS]
 for _a in ASSETS:
     _a.solids = []
+defight(ASSETS)
 SOLIDS = publish(ASSETS, 700)
 zcheck()

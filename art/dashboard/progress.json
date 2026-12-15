@@ -27,14 +27,42 @@
   },
   {
    "name": "Aster Castle",
+   "state": "done"
+  },
+  {
+   "name": "Castle grandeur redesign (spires, grand portal, tall windows), Opus high",
    "state": "doing"
   },
   {
-   "name": "Shops, workshops and houses (33 more)",
-   "state": "todo"
+   "name": "Plaza flicker fix",
+   "state": "done"
+  },
+  {
+   "name": "Colour unification: one shared palette, recolour castle, cathedral, guild hall, plaza, foundation",
+   "state": "done"
+  },
+  {
+   "name": "Batch 1 (9 buildings): craft and civic placed; social finishing",
+   "state": "doing"
   },
   {
    "name": "Harbour, docks and lighthouse",
+   "state": "todo"
+  },
+  {
+   "name": "Ground dressing: paving textures, footpaths, grass patches, mini fountains, street furniture (ref NEW/street_asset_library_ref.png)",
+   "state": "todo"
+  },
+  {
+   "name": "Interiors: roomier, NPC spots, sit prompts, drink shop (plan first)",
+   "state": "todo"
+  },
+  {
+   "name": "Flying magic buildings: mini floating islands, blimps, hot air balloons (idea, not scheduled)",
+   "state": "todo"
+  },
+  {
+   "name": "Sword x magic theme pass: motifs on existing buildings (banners, finials, glows, monuments)",
    "state": "todo"
   }
  ]

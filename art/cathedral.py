@@ -1,5 +1,5 @@
 """Cathedral of the Star, plot #2 of the City of Aster, in TRUE WORLD COORDINATES: one FBX, insert at the world origin
-like foundation.fbx. Mondstadt style: pale warm limestone, twin west towers with slate spires, a rose window over the
+like foundation.fbx. Mondstadt style: pale warm limestone, twin west towers with teal copper spires, a rose window over the
 portal facing the plaza, buttressed aisles with flyers, a transept, a lantern tower over the crossing, a polygonal apse,
 and a cloister walk along the north aisle looking down on the Cloister Garden.
 Local frame: origin at the plot centre on the platform top (plots.json), front door towards local -Y = the plot's
@@ -19,18 +19,28 @@ rng.seed(202)
 PLOT = next(p for p in json.load(open(ART + r"\plan\plots.json"))["plots"] if p["id"] == 2)
 M = frame(PLOT["centre"][0], PLOT["centre"][1], PLOT["floor"], PLOT["yaw"])
 
-LIME = tints("E3DACA", "DBD1BE", "E8E0D2", "D6CCB8", "DFD5C3")
-LIMED = tints("C4B9A4", "BBAF99")
-TRIM = tints("EFE8DA", "E9E1D1")
+exec(open(ART + r"\city_palette.py").read(), globals())
+
+
+def fit(family, n):
+    """n tints cycled from one CITY_* family: list lengths stay as before so rng.choice draws (and geometry) do not change."""
+    return tints(*(family[i % len(family)] for i in range(n)))
+
+
+LIME = fit(CITY_STONE, 5)
+LIMED = fit(CITY_STONE_DARK, 2)
+TRIM = fit(CITY_TRIM, 2)
 CORE_C = hexc("9A9080")
-SLATE = tints("5D7398", "6880A4", "54698D", "7187AA", "5B7196")
-DECK = hexc("3E4658")
-SPIRE_RIB = hexc("46546E")
-SPIRE_RIB2 = hexc("8A8F9C")
-NAVY = hexc("2C4A86")
-BRONZE = hexc("B98A3E")
-CLOTH = hexc("F1E6CC")
-PEW = tints("6F4730", "6A432D", "75502F")
+SLATE = fit(CITY_GREEN_ROOF, 5)   # main roofs: grey-green, no slate blue
+SPIRE = fit(CITY_TEAL, 5)         # spires and pinnacle caps: teal copper
+DECK = hexc("3F4F49")
+SPIRE_RIB = hexc(CITY_TEAL_DARK[2])
+SPIRE_RIB2 = hexc(CITY_TEAL_DARK[1])
+NAVY = hexc(CITY_NAVY)
+BRONZE = hexc(CITY_GOLD)
+CLOTH = hexc(CITY_PLASTER[0])
+PEW = fit(CITY_TIMBER, 3)
+OAK, OAK2, IRON, TERRA = hexc(CITY_TIMBER_DARK[0]), hexc(CITY_TIMBER[1]), hexc(CITY_IRON), fit(CITY_TERRA, 5)
 GLASSES = tints("3E6FD0", "C0455C", "E0A93A", "4AA078", "7C55B8", "5A8FE0")
 GLOWC = hexc("FFD592")
 
@@ -440,31 +450,31 @@ def pinnacle(m, x, y, z, s, kind, g=None):
     A.box(st, m, (x, y, z + 2.75 * s), (s * 1.25, s * 1.25, 0.3 * s), TRIM[1])
     top = z + 2.9 * s
     if kind == "spike":
-        A.tube(A.roof, m, x, y, top, top + 4.2 * s, 0.62 * s, 0.05, rng.choice(SLATE), 4)
+        A.tube(A.roof, m, x, y, top, top + 4.2 * s, 0.62 * s, 0.05, rng.choice(SPIRE), 4)
         A.props.blob(m @ Vector((x, y, top + 4.3 * s)), 0.22 * s, GOLD)
     elif kind == "orb":
         A.tube(st, m, x, y, top, top + 2.2 * s, 0.6 * s, 0.25 * s, TRIM[0], 8)
         A.props.blob(m @ Vector((x, y, top + 2.6 * s)), 0.45 * s, GOLD)
     elif kind == "star":
-        A.tube(A.roof, m, x, y, top, top + 3.0 * s, 0.6 * s, 0.08, rng.choice(SLATE), 8)
+        A.tube(A.roof, m, x, y, top, top + 3.0 * s, 0.6 * s, 0.08, rng.choice(SPIRE), 8)
         ext(g, m @ frame(x, y, 0), star(0, top + 3.6 * s, 0.75 * s, 0.32 * s, 4), "y", -0.1, 0.1, GOLD)
     elif kind == "crown":
         for sx in (-1, 1):
             for sy in (-1, 1):
                 A.tube(st, m, x + sx * 0.38 * s, y + sy * 0.38 * s, top, top + 1.3 * s, 0.18 * s, 0.04, TRIM[0], 4)
-        A.tube(A.roof, m, x, y, top, top + 3.4 * s, 0.4 * s, 0.05, SLATE[1], 8)
+        A.tube(A.roof, m, x, y, top, top + 3.4 * s, 0.4 * s, 0.05, SPIRE[1], 8)
         A.props.blob(m @ Vector((x, y, top + 3.5 * s)), 0.2 * s, GOLD)
     elif kind == "lantern":
         for sx in (-1, 1):
             for sy in (-1, 1):
                 A.box(st, m, (x + sx * 0.4 * s, y + sy * 0.4 * s, top + 0.7 * s), (0.2 * s, 0.2 * s, 1.4 * s), TRIM[0])
         A.box(A.glow, m, (x, y, top + 0.7 * s), (0.45 * s, 0.45 * s, 0.9 * s), GLOWC)
-        A.tube(A.roof, m, x, y, top + 1.4 * s, top + 3.2 * s, 0.72 * s, 0.05, SLATE[3], 4)
+        A.tube(A.roof, m, x, y, top + 1.4 * s, top + 3.2 * s, 0.72 * s, 0.05, SPIRE[3], 4)
     elif kind == "gablet":
         for k in range(4):
             gm = m @ frame(x, y, top, k * PI / 2)
             ext(st, gm, [(-0.5 * s, 0), (0.5 * s, 0), (0, 0.9 * s)], "y", -0.5 * s - 0.08 * k, 0.1, TRIM[k % 2])
-        A.tube(A.roof, m, x, y, top + 0.5 * s, top + 3.4 * s, 0.45 * s, 0.05, SLATE[0], 8)
+        A.tube(A.roof, m, x, y, top + 0.5 * s, top + 3.4 * s, 0.45 * s, 0.05, SPIRE[0], 8)
         A.props.blob(m @ Vector((x, y, top + 3.5 * s)), 0.2 * s, GOLD)
 
 
@@ -479,7 +489,7 @@ def statue(m, x, y, z, h, kind, robe=None, face=0.0):
     A.box(g, f, (0, 0, 5.0 * s), (1.65 * s, 0.85 * s, 1.0 * s), robe)
     g.blob(f @ Vector((0, -0.05 * s, 6.05 * s)), 0.55 * s, TRIM[0])
     if kind == "sword":
-        A.box(g, f, (0, -0.9 * s, 3.4 * s), (0.22 * s, 0.12 * s, 4.2 * s), hexc("D8DCE4"))
+        A.box(g, f, (0, -0.9 * s, 3.4 * s), (0.22 * s, 0.12 * s, 4.2 * s), TRIM[0])
         A.box(g, f, (0, -0.9 * s, 5.4 * s), (1.1 * s, 0.2 * s, 0.22 * s), GOLD)
         A.beam(f, (-0.75 * s, 0, 5.0 * s), (-0.1 * s, -0.85 * s, 5.5 * s), 0.38 * s, 0.38 * s, robe, (0, 0, 1), g)
         A.beam(f, (0.75 * s, 0, 5.0 * s), (0.1 * s, -0.85 * s, 5.5 * s), 0.38 * s, 0.38 * s, robe, (0, 0, 1), g)
@@ -833,9 +843,9 @@ def tower(key):
             A.box(A.stonework, F.f, (x, -F.t / 2 + 0.6, TOWER_TOP + 1.9), (0.7, 0.7, 2.2), TRIM[i % 2])
         A.box(A.stonework, F.f, (0, -F.t / 2 + 0.6, TOWER_TOP + 3.25), (F.L - 3.6, 1.0, 0.5), TRIM[0])
     if north:
-        spire(cx, cy, TOWER_TOP + 0.8, 7.4, 34.5, [SLATE[2], SLATE[0], SLATE[4]], 4, SPIRE_RIB, GOLD, (0.3, 0.62), "star")
+        spire(cx, cy, TOWER_TOP + 0.8, 7.4, 34.5, [SPIRE[2], SPIRE[0], SPIRE[4]], 4, SPIRE_RIB, GOLD, (0.3, 0.62), "star")
     else:
-        spire(cx, cy, TOWER_TOP + 0.8, 7.0, 33.5, [SLATE[0], SLATE[2], SLATE[1]], 8, SPIRE_RIB2, TRIM[0], (0.22, 0.5, 0.75), "vane")
+        spire(cx, cy, TOWER_TOP + 0.8, 7.0, 33.5, [SPIRE[0], SPIRE[2], SPIRE[1]], 8, SPIRE_RIB2, TRIM[0], (0.22, 0.5, 0.75), "vane")
     # the clock on the north tower, a long banner on the south
     F = faces["front"]
     if north:
@@ -1079,7 +1089,7 @@ def crossing():
     A.tube(A.stonework, m, 0, 0, z0 + 8.0, z0 + 9.0, 6.5, 6.5, TRIM[0], 8)
     bell(M, 0, 52.0, z0 + 2.0, 1.8)
     A.box(A.glow, M, (0, 52.0, z0 + 6.6), (1.2, 1.2, 1.2), GLOWC)
-    spire(0.0, 52.0, z0 + 9.0, 6.0, 17.5, [SLATE[2], SLATE[4]], 4, SPIRE_RIB, GOLD, (0.4,), "cross")
+    spire(0.0, 52.0, z0 + 9.0, 6.0, 17.5, [SPIRE[2], SPIRE[4]], 4, SPIRE_RIB, GOLD, (0.4,), "cross")
 
 
 def choir():
@@ -1204,7 +1214,7 @@ def interior():
                 A.box(A.props, M, (xe - sgn * 0.2 * (1 if xe == x0 else -1), y + 0.2, FL + 1.5), (0.3, 2.2, 3.0), OAK)
     # a runner up the nave, chandeliers, a font in the narthex, banners on the piers
     A.box(A.props, M, (0, -32.0, FL + 0.06), (3.6, 120.0, 0.12), NAVY)
-    A.box(A.props, M, (0, -32.0, FL + 0.08), (2.6, 120.0, 0.12), hexc("3A5CA0"))
+    A.box(A.props, M, (0, -32.0, FL + 0.08), (2.6, 120.0, 0.12), NAVY)
     for y in (-58.0, -28.0, 2.0, 30.0):
         A.beam(M, (0, y, 61.5), (0, y, 34.0), 0.2, 0.2, IRON, (1, 0, 0), A.props)
         A.tube(A.props, M, 0, y, 33.4, 33.9, 3.6, 3.6, IRON, 12)

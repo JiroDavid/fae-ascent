@@ -63,12 +63,13 @@ def at(x, y, z):
 
 
 SHOTS = {
-    "front": (at(120, -215, 85), at(-5, -20, 55), 30),
-    "back": (at(-135, 205, 95), at(0, 10, 55), 30),
-    "entrance": (at(18, -100, 12), at(0, -58, 17), 26),
+    "front": (at(115, -232, 72), at(-4, -12, 62), 27),
+    "portal": (at(15, -104, 12), at(0, -66, 27), 30),
+    "skyline": (at(14, -470, -44), at(0, -20, 70), 46),
+    "back": (at(-140, 225, 92), at(0, 10, 62), 28),
     "top": (at(0.01, 0, 470), at(0, 0, 0), 36),
-    "hall": (at(-27, -42, 12.5), at(16, -12, 15), 16),
-    "plaza": (at(14, -470, -44), at(0, -30, 62), 50),
+    "hall": (at(-21, -47.5, 12.5), at(12, -19, 15), 16),
+    "window": (at(31, -74, 27), at(22, -52, 24), 34),
 }
 
 for name, (e, c, lens) in SHOTS.items():
@@ -77,6 +78,6 @@ for name, (e, c, lens) in SHOTS.items():
     camera.lens = lens
     eye.location = e
     eye.rotation_euler = (c - e).to_track_quat("-Z", "Y").to_euler()
-    scene.render.filepath = OUT + "\\castle_" + name + ".png"
+    scene.render.filepath = OUT + "\\castle2_" + name + ".png"
     bpy.ops.render.render(write_still=True)
     print("shot", name)

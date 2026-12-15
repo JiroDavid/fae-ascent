@@ -18,14 +18,30 @@ rng.seed(303)
 PLOT = next(p for p in json.load(open(ART + r"\plan\plots.json"))["plots"] if p["id"] == 3)
 M = frame(PLOT["centre"][0], PLOT["centre"][1], PLOT["floor"], PLOT["yaw"])
 
-LIME = tints("D9CFBC", "D1C6B0", "DED5C4", "CABFA9", "D5C9B3")
-LIMED = tints("BFB39D", "B6AA94")
-TRIM = tints("E7DFCF", "E0D7C5")
+exec(open(ART + r"\city_palette.py").read(), globals())
+
+
+def fit(family, n):
+    """n tints cycled from one CITY_* family: list lengths stay as before so rng.choice draws (and geometry) do not change."""
+    return tints(*(family[i % len(family)] for i in range(n)))
+
+
+LIME = fit(CITY_STONE, 5)
+LIMED = fit(CITY_STONE_DARK, 2)
+TRIM = fit(CITY_TRIM, 2)
 CORE_C = hexc("8C8272")
-PLASTER_IN = hexc("EFE3C8")
-NAVY = hexc("2C4A86")
-BRONZE = hexc("B98A3E")
-CORK = hexc("8A6440")
+PLASTER_IN = hexc(CITY_PLASTER[0])
+NAVY = hexc(CITY_NAVY)
+BRONZE = hexc(CITY_GOLD)
+CORK = hexc(CITY_TIMBER[2])
+TERRA = fit(CITY_TERRA, 5)             # hall and wing roofs, dormers
+TEAL = fit(CITY_TEAL, 5)               # tower spire and bartizan caps
+TEALD = fit(CITY_TEAL_DARK, 3)
+PLASTERS = fit(CITY_PLASTER, 4)
+STONES = fit(CITY_STONE_DARK, 5)
+OAK, OAK2, LIGHTWOOD, IRON = hexc(CITY_TIMBER_DARK[0]), hexc(CITY_TIMBER[1]), hexc(CITY_TIMBER[2]), hexc(CITY_IRON)
+TIMBER, TIMBER_DARK = hexc(CITY_TIMBER[0]), hexc(CITY_TIMBER_DARK[1])
+SHUT = dict(SHUT, blue=hexc(CITY_NAVY))
 PAPER = tints("F4EBD6", "EFE0BE", "F7F0E0", "E9D9B5")
 
 FL, MASON_TOP, CEIL, Z2, H2 = 1.5, 18.4, 18.0, 20.2, 12.8
@@ -723,7 +739,7 @@ def upper_storey():
             t = -PI / 2 + s * (-0.6 + k * 0.9)
             A.box(A.glow, M, (x + math.cos(t) * 2.55, y + math.sin(t) * 2.55, Z2 + 6.5), (0.5, 0.5, 2.6), GLOW, 0.0,
                   Matrix.Rotation(t, 3, "Z"))
-        A.cone(M, x, y, Z3 - 0.05, 3.2, 11, TERRA, 7, 16, False)
+        A.cone(M, x, y, Z3 - 0.05, 3.2, 11, TEAL, 7, 16, False)
     # emblem banners on the wing fronts and either side of the door, bunting along the hall front
     for s, nm in ((-1, "West"), (1, "East")):
         banner(nm, M, s * 34.75, -24.0, Z3 - 0.8, 4.4, 10.5)
@@ -805,7 +821,7 @@ def clock_tower():
 
 
 def spire(cx, cy, z0, half0, height, rows=11, K=10):
-    """A square bell-cast spire: a closed core and rows of terracotta tiles, hips and a gold finial with a weathervane."""
+    """A square bell-cast spire: a closed core and rows of teal copper tiles, hips and a gold finial with a weathervane."""
     def r(t):
         return 0.35 + (half0 - 0.35) * (1 - t) ** 1.35
 
@@ -819,7 +835,7 @@ def spire(cx, cy, z0, half0, height, rows=11, K=10):
         core += [(cx + sx * rr, cy + sy * rr, zt(t)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     faces = [(4 * k + i, 4 * k + (i + 1) % 4, 4 * (k + 1) + (i + 1) % 4, 4 * (k + 1) + i) for k in range(K) for i in range(4)]
     faces += [(3, 2, 1, 0), (4 * K, 4 * K + 1, 4 * K + 2, 4 * K + 3)]
-    A.add(A.roof, M, core, faces, TERRA[2])
+    A.add(A.roof, M, core, faces, TEALD[0])
     sides = (((0, -1), (1, 0)), ((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((-1, 0), (0, -1)))
 
     def point(n, tv, t, u, lift):
@@ -840,11 +856,11 @@ def spire(cx, cy, z0, half0, height, rows=11, K=10):
                 outline = [(t0, u0 + 0.02), (t0, u1 - 0.02), (t1, u1 - 0.02), (t1, u0 + 0.02)]
                 lifts = (0.32, 0.32, 0.06, 0.06)
                 verts = [point(n, tv, t, uu, l) for (t, uu), l in zip(outline, lifts)] + [point(n, tv, t, uu, l - 0.22) for (t, uu), l in zip(outline, lifts)]
-                A.add(A.roof, M, verts, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(k, (k + 1) % 4, (k + 1) % 4 + 4, k + 4) for k in range(4)], rng.choice(TERRA))
+                A.add(A.roof, M, verts, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(k, (k + 1) % 4, (k + 1) % 4 + 4, k + 4) for k in range(4)], rng.choice(TEAL))
     for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         a = (cx + sx * (r(0) + 0.35), cy + sy * (r(0) + 0.35), zt(0) + 0.2)
         b = (cx + sx * (r(0.93) + 0.3), cy + sy * (r(0.93) + 0.3), zt(0.93) + 0.2)
-        A.beam(M, a, b, 0.75, 0.75, TERRA[2], (sx, sy, 0), A.roof)
+        A.beam(M, a, b, 0.75, 0.75, TEALD[0], (sx, sy, 0), A.roof)
         A.props.blob(M @ Vector(a) + Vector((0, 0, 0.5)), 0.5, GOLD)
     top = zt(1.0)
     A.tube(A.props, M, cx, cy, top - 0.4, top + 1.8, 0.75, 0.45, TRIM[0], 8)
@@ -881,7 +897,7 @@ def forecourt():
     A.use("Stone_Base")
     for s in (-1, 1):
         A.box(A.stonework, M, (s * 17, -15.3, 0.9), (7.4, 2.2, 2.6), LIME[3], 0.15)
-        A.box(A.props, M, (s * 17, -15.3, 2.3), (6.8, 1.6, 0.3), hexc("6B4A33"))
+        A.box(A.props, M, (s * 17, -15.3, 2.3), (6.8, 1.6, 0.3), hexc(CITY_TIMBER_DARK[0]))
         for i in range(11):
             A.props.blob(M @ Vector((s * 17 - 3.0 + i * 0.6, -15.3 + rng.uniform(-0.4, 0.4), 2.75)), rng.uniform(0.5, 0.75), rng.choice(LEAF), 0.8)
             if i % 2 == 0:
