@@ -1,0 +1,3877 @@
+{
+ "about": "City of Aster plots, fitted to the real island by art/plan/layout.py. Blender x, y; Roblox position = (-x, floor, y); yaw turns the plot about the vertical, same number in Blender and Roblox; each building's front door faces its local -Y (Blender) / -Z (Roblox) before the yaw. w is the front width, d the depth. floor is the height its ground floor sits at.",
+ "plots": [
+  {
+   "id": 1,
+   "name": "Aster Castle",
+   "tier": 1,
+   "centre": [
+    -886.0,
+    -28.0
+   ],
+   "roblox": [
+    886.0,
+    236.286,
+    -28.0
+   ],
+   "yaw": 1.571,
+   "w": 190,
+   "d": 230,
+   "corners": [
+    [
+     -771.0,
+     -123.0
+    ],
+    [
+     -771.0,
+     67.0
+    ],
+    [
+     -1001.0,
+     67.0
+    ],
+    [
+     -1001.0,
+     -123.0
+    ]
+   ],
+   "ground_centre": 230.486,
+   "ground_corners": [
+    225.007,
+    224.249,
+    234.485,
+    235.062
+   ],
+   "ground_min": 224.249,
+   "ground_max": 235.575,
+   "slope": 11.326,
+   "floor": 236.286,
+   "levelled": true,
+   "terrace_height": 12.153,
+   "front": [
+    1.0,
+    0.0
+   ],
+   "door_faces": "east",
+   "max_height": 160,
+   "street": "Castle Forecourt",
+   "street_gap": 1.0,
+   "moved": 4.0,
+   "plan_centre": [
+    -850,
+    -30
+   ],
+   "notes": "levelling terrace 12.2 high at its low side, floor at 236.286",
+   "yaw_deg": 90.0
+  },
+  {
+   "id": 2,
+   "name": "Cathedral of the Star",
+   "tier": 1,
+   "centre": [
+    177.685,
+    -291.165
+   ],
+   "roblox": [
+    -177.685,
+    145.196,
+    -291.165
+   ],
+   "yaw": -1.571,
+   "w": 90,
+   "d": 220,
+   "corners": [
+    [
+     67.69,
+     -246.17
+    ],
+    [
+     67.69,
+     -336.17
+    ],
+    [
+     287.69,
+     -336.17
+    ],
+    [
+     287.69,
+     -246.17
+    ]
+   ],
+   "ground_centre": 135.925,
+   "ground_corners": [
+    144.303,
+    142.116,
+    131.319,
+    132.404
+   ],
+   "ground_min": 131.319,
+   "ground_max": 144.303,
+   "slope": 12.984,
+   "floor": 145.196,
+   "levelled": true,
+   "terrace_height": 13.955,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "max_height": 130,
+   "street": "Cathedral Forecourt",
+   "street_gap": 16.685,
+   "moved": 24.0,
+   "plan_centre": [
+    200,
+    -300
+   ],
+   "notes": "levelling terrace 14.0 high at its low side, floor at 145.196; moved 24 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -90.0
+  },
+  {
+   "id": 3,
+   "name": "Adventurers' Guild Hall",
+   "tier": 1,
+   "centre": [
+    40.0,
+    58.0
+   ],
+   "roblox": [
+    -40.0,
+    148.836,
+    58.0
+   ],
+   "yaw": 0.0,
+   "w": 96,
+   "d": 70,
+   "corners": [
+    [
+     -8.0,
+     23.0
+    ],
+    [
+     88.0,
+     23.0
+    ],
+    [
+     88.0,
+     93.0
+    ],
+    [
+     -8.0,
+     93.0
+    ]
+   ],
+   "ground_centre": 143.885,
+   "ground_corners": [
+    147.983,
+    141.009,
+    140.149,
+    146.737
+   ],
+   "ground_min": 140.149,
+   "ground_max": 147.983,
+   "slope": 7.834,
+   "floor": 148.836,
+   "levelled": true,
+   "terrace_height": 8.896,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 110,
+   "street": "Guild Yard",
+   "street_gap": 7.0,
+   "moved": 0.0,
+   "plan_centre": [
+    40,
+    55
+   ],
+   "notes": "levelling terrace 8.9 high at its low side, floor at 148.836",
+   "yaw_deg": 0.0
+  },
+  {
+   "id": 4,
+   "name": "Star Fountain",
+   "tier": 1,
+   "centre": [
+    -300.0,
+    -25.0
+   ],
+   "roblox": [
+    300.0,
+    173.081,
+    -25.0
+   ],
+   "yaw": 0.0,
+   "w": 56,
+   "d": 56,
+   "round": 28.0,
+   "corners": [
+    [
+     -328.0,
+     -53.0
+    ],
+    [
+     -272.0,
+     -53.0
+    ],
+    [
+     -272.0,
+     3.0
+    ],
+    [
+     -328.0,
+     3.0
+    ]
+   ],
+   "ground_centre": 173.081,
+   "ground_corners": [
+    173.081,
+    173.081,
+    173.081,
+    173.081
+   ],
+   "ground_min": 173.081,
+   "ground_max": 173.082,
+   "slope": 0.0,
+   "floor": 173.081,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 45,
+   "street": "Central Plaza",
+   "moved": 0.0,
+   "plan_centre": [
+    -300,
+    -25
+   ],
+   "notes": "built (plaza.py)",
+   "built": "built (plaza.py)",
+   "yaw_deg": 0.0
+  },
+  {
+   "id": 5,
+   "name": "Main Gate",
+   "tier": 1,
+   "centre": [
+    903.6,
+    -272.1
+   ],
+   "roblox": [
+    -903.6,
+    106.11,
+    -272.1
+   ],
+   "yaw": 3.142,
+   "w": 77.0,
+   "d": 36.0,
+   "corners": [
+    [
+     942.09,
+     -254.08
+    ],
+    [
+     865.09,
+     -254.12
+    ],
+    [
+     865.11,
+     -290.12
+    ],
+    [
+     942.11,
+     -290.08
+    ]
+   ],
+   "ground_centre": 93.023,
+   "ground_corners": [
+    91.006,
+    114.402,
+    105.971,
+    95.879
+   ],
+   "ground_min": 91.006,
+   "ground_max": 114.402,
+   "slope": 23.397,
+   "floor": 106.11,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "max_height": 45,
+   "street": "Main Street / North Bridge",
+   "moved": 3.22,
+   "plan_centre": [
+    905,
+    -275
+   ],
+   "notes": "frame built in the foundation (towers, arch, portcullis); add doors, banners, decoration",
+   "built": "frame built in the foundation (towers, arch, portcullis); add doors, banners, decoration",
+   "yaw_deg": 180.0
+  },
+  {
+   "id": 6,
+   "name": "Lighthouse",
+   "tier": 1,
+   "centre": [
+    1640.0,
+    330.0
+   ],
+   "roblox": [
+    -1640.0,
+    81.6,
+    330.0
+   ],
+   "yaw": 0.0,
+   "w": 36,
+   "d": 36,
+   "round": 18.0,
+   "corners": [
+    [
+     1622.0,
+     312.0
+    ],
+    [
+     1658.0,
+     312.0
+    ],
+    [
+     1658.0,
+     348.0
+    ],
+    [
+     1622.0,
+     348.0
+    ]
+   ],
+   "ground_centre": 80.0,
+   "ground_corners": [
+    80.0,
+    80.0,
+    80.0,
+    80.0
+   ],
+   "ground_min": 80.0,
+   "ground_max": 80.0,
+   "slope": 0.0,
+   "floor": 81.6,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 95,
+   "street": "Lighthouse Stair",
+   "moved": 0.0,
+   "plan_centre": [
+    1640,
+    330
+   ],
+   "notes": "plinth built; lighthouse goes on it",
+   "built": "plinth built; lighthouse goes on it",
+   "yaw_deg": 0.0
+  },
+  {
+   "id": 7,
+   "name": "Castle Gatehouse",
+   "tier": 2,
+   "centre": [
+    -692.0,
+    -25.0
+   ],
+   "roblox": [
+    692.0,
+    224.178,
+    -25.0
+   ],
+   "yaw": 1.571,
+   "w": 70,
+   "d": 44,
+   "corners": [
+    [
+     -669.99,
+     -60.0
+    ],
+    [
+     -670.01,
+     10.0
+    ],
+    [
+     -714.01,
+     10.0
+    ],
+    [
+     -713.99,
+     -60.0
+    ]
+   ],
+   "ground_centre": 222.815,
+   "ground_corners": [
+    221.896,
+    221.572,
+    222.938,
+    223.501
+   ],
+   "ground_min": 221.572,
+   "ground_max": 223.575,
+   "slope": 2.004,
+   "floor": 224.178,
+   "front": [
+    1.0,
+    0.0
+   ],
+   "door_faces": "east",
+   "max_height": 40,
+   "street": "Castle Stair",
+   "moved": 94.895,
+   "plan_centre": [
+    -598,
+    -12
+   ],
+   "notes": "frame built in the foundation; add the gatehouse building around it; moved 95 studs from the masterplan spot to sit on clear ground",
+   "built": "frame built in the foundation; add the gatehouse building around it",
+   "yaw_deg": 90.0
+  },
+  {
+   "id": 8,
+   "name": "Royal Barracks",
+   "tier": 2,
+   "centre": [
+    -685.821,
+    -204.882
+   ],
+   "roblox": [
+    685.821,
+    223.017,
+    -204.882
+   ],
+   "yaw": 3.142,
+   "w": 100,
+   "d": 46,
+   "corners": [
+    [
+     -635.82,
+     -181.88
+    ],
+    [
+     -735.82,
+     -181.88
+    ],
+    [
+     -735.82,
+     -227.88
+    ],
+    [
+     -635.82,
+     -227.88
+    ]
+   ],
+   "ground_centre": 219.144,
+   "ground_corners": [
+    217.217,
+    222.205,
+    221.604,
+    216.548
+   ],
+   "ground_min": 216.548,
+   "ground_max": 222.205,
+   "slope": 5.658,
+   "floor": 223.017,
+   "levelled": true,
+   "terrace_height": 6.604,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "max_height": 34,
+   "street": "Barracks Yard",
+   "street_gap": 54.179,
+   "moved": 112.0,
+   "plan_centre": [
+    -720,
+    -220
+   ],
+   "notes": "levelling terrace 6.6 high at its low side, floor at 223.017; moved 112 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 180.0
+  },
+  {
+   "id": 9,
+   "name": "Star Tower (observatory)",
+   "tier": 2,
+   "centre": [
+    -953.948,
+    133.29
+   ],
+   "roblox": [
+    953.948,
+    233.749,
+    133.29
+   ],
+   "yaw": 2.954,
+   "w": 46,
+   "d": 46,
+   "round": 23.0,
+   "corners": [
+    [
+     -927.06,
+     151.6
+    ],
+    [
+     -972.26,
+     160.17
+    ],
+    [
+     -980.83,
+     114.98
+    ],
+    [
+     -935.64,
+     106.41
+    ]
+   ],
+   "ground_centre": 231.755,
+   "ground_corners": [
+    230.49,
+    232.685,
+    233.104,
+    231.042
+   ],
+   "ground_min": 230.676,
+   "ground_max": 232.865,
+   "slope": 2.189,
+   "floor": 233.749,
+   "levelled": true,
+   "terrace_height": 3.351,
+   "front": [
+    0.186,
+    0.982
+   ],
+   "door_faces": "south",
+   "max_height": 100,
+   "street": "Observatory Walk",
+   "street_gap": 7.393,
+   "moved": 52.0,
+   "plan_centre": [
+    -985,
+    175
+   ],
+   "notes": "levelling terrace 3.4 high at its low side, floor at 233.749; moved 52 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 169.3
+  },
+  {
+   "id": 10,
+   "name": "Plaza Colonnade",
+   "tier": 2,
+   "centre": [
+    -300.0,
+    -25.0
+   ],
+   "roblox": [
+    300.0,
+    166.881,
+    -25.0
+   ],
+   "yaw": 0.0,
+   "w": 355.8,
+   "d": 355.8,
+   "round": 177.9,
+   "corners": [
+    [
+     -477.9,
+     -202.9
+    ],
+    [
+     -122.1,
+     -202.9
+    ],
+    [
+     -122.1,
+     152.9
+    ],
+    [
+     -477.9,
+     152.9
+    ]
+   ],
+   "ground_centre": 173.081,
+   "ground_corners": [
+    148.799,
+    162.83,
+    132.28,
+    148.082
+   ],
+   "ground_min": 166.056,
+   "ground_max": 173.082,
+   "slope": 7.025,
+   "floor": 166.881,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 72,
+   "street": "Central Plaza",
+   "moved": 0.0,
+   "plan_centre": [
+    -300,
+    -25
+   ],
+   "notes": "built (plaza.py)",
+   "built": "built (plaza.py)",
+   "yaw_deg": 0.0
+  },
+  {
+   "id": 11,
+   "name": "Town Hall",
+   "tier": 2,
+   "centre": [
+    137.345,
+    -156.019
+   ],
+   "roblox": [
+    -137.345,
+    142.514,
+    -156.019
+   ],
+   "yaw": 1.571,
+   "w": 90,
+   "d": 60,
+   "corners": [
+    [
+     167.35,
+     -201.02
+    ],
+    [
+     167.35,
+     -111.02
+    ],
+    [
+     107.35,
+     -111.02
+    ],
+    [
+     107.35,
+     -201.02
+    ]
+   ],
+   "ground_centre": 139.666,
+   "ground_corners": [
+    137.9,
+    137.891,
+    141.071,
+    141.663
+   ],
+   "ground_min": 137.891,
+   "ground_max": 141.706,
+   "slope": 3.815,
+   "floor": 142.514,
+   "levelled": true,
+   "terrace_height": 4.793,
+   "front": [
+    1.0,
+    0.0
+   ],
+   "door_faces": "east",
+   "max_height": 70,
+   "street": "Forge Lane",
+   "street_gap": 12.655,
+   "moved": 28.0,
+   "plan_centre": [
+    110,
+    -160
+   ],
+   "notes": "levelling terrace 4.8 high at its low side, floor at 142.514; moved 28 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 90.0
+  },
+  {
+   "id": 12,
+   "name": "Silver Stag Tavern",
+   "tier": 2,
+   "centre": [
+    245.0,
+    -118.0
+   ],
+   "roblox": [
+    -245.0,
+    136.715,
+    -118.0
+   ],
+   "yaw": 2.976,
+   "w": 74,
+   "d": 56,
+   "corners": [
+    [
+     286.12,
+     -96.5
+    ],
+    [
+     213.13,
+     -84.27
+    ],
+    [
+     203.88,
+     -139.5
+    ],
+    [
+     276.87,
+     -151.73
+    ]
+   ],
+   "ground_centre": 135.183,
+   "ground_corners": [
+    134.058,
+    136.276,
+    136.515,
+    133.77
+   ],
+   "ground_min": 133.77,
+   "ground_max": 136.515,
+   "slope": 2.745,
+   "floor": 136.715,
+   "levelled": false,
+   "front": [
+    0.165,
+    0.986
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 14.657,
+   "moved": 0.0,
+   "plan_centre": [
+    245,
+    -118
+   ],
+   "notes": "",
+   "yaw_deg": 170.5
+  },
+  {
+   "id": 13,
+   "name": "Hall of Records (library)",
+   "tier": 2,
+   "centre": [
+    344.0,
+    -136.536
+   ],
+   "roblox": [
+    -344.0,
+    133.641,
+    -136.536
+   ],
+   "yaw": 2.926,
+   "w": 66,
+   "d": 50,
+   "corners": [
+    [
+     381.59,
+     -119.19
+    ],
+    [
+     317.12,
+     -105.05
+    ],
+    [
+     306.41,
+     -153.88
+    ],
+    [
+     370.88,
+     -168.03
+    ]
+   ],
+   "ground_centre": 131.197,
+   "ground_corners": [
+    129.504,
+    132.899,
+    132.607,
+    129.337
+   ],
+   "ground_min": 129.323,
+   "ground_max": 132.899,
+   "slope": 3.577,
+   "floor": 133.641,
+   "levelled": true,
+   "terrace_height": 4.494,
+   "front": [
+    0.214,
+    0.977
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 14.704,
+   "moved": 4.0,
+   "plan_centre": [
+    342,
+    -140
+   ],
+   "notes": "levelling terrace 4.5 high at its low side, floor at 133.641",
+   "yaw_deg": 167.6
+  },
+  {
+   "id": 14,
+   "name": "Apothecary",
+   "tier": 2,
+   "centre": [
+    428.0,
+    -150.0
+   ],
+   "roblox": [
+    -428.0,
+    128.452,
+    -150.0
+   ],
+   "yaw": 2.905,
+   "w": 48,
+   "d": 40,
+   "corners": [
+    [
+     456.02,
+     -136.18
+    ],
+    [
+     409.35,
+     -124.93
+    ],
+    [
+     399.98,
+     -163.82
+    ],
+    [
+     446.65,
+     -175.07
+    ]
+   ],
+   "ground_centre": 125.926,
+   "ground_corners": [
+    124.148,
+    127.595,
+    127.638,
+    124.522
+   ],
+   "ground_min": 124.148,
+   "ground_max": 127.638,
+   "slope": 3.49,
+   "floor": 128.452,
+   "levelled": true,
+   "terrace_height": 4.524,
+   "front": [
+    0.234,
+    0.972
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 13.255,
+   "moved": 8.0,
+   "plan_centre": [
+    428,
+    -158
+   ],
+   "notes": "levelling terrace 4.5 high at its low side, floor at 128.452",
+   "yaw_deg": 166.4
+  },
+  {
+   "id": 15,
+   "name": "Aster Exchange (bank)",
+   "tier": 2,
+   "centre": [
+    505.0,
+    -180.0
+   ],
+   "roblox": [
+    -505.0,
+    123.619,
+    -180.0
+   ],
+   "yaw": 1.516,
+   "w": 60,
+   "d": 48,
+   "corners": [
+    [
+     527.31,
+     -211.28
+    ],
+    [
+     530.62,
+     -151.37
+    ],
+    [
+     482.69,
+     -148.72
+    ],
+    [
+     479.38,
+     -208.63
+    ]
+   ],
+   "ground_centre": 121.06,
+   "ground_corners": [
+    120.491,
+    119.765,
+    122.275,
+    122.79
+   ],
+   "ground_min": 119.765,
+   "ground_max": 122.79,
+   "slope": 3.026,
+   "floor": 123.619,
+   "levelled": true,
+   "terrace_height": 3.983,
+   "front": [
+    0.998,
+    -0.055
+   ],
+   "door_faces": "east",
+   "max_height": 50,
+   "street": "Forge Lane",
+   "street_gap": 10.332,
+   "moved": 0.0,
+   "plan_centre": [
+    505,
+    -180
+   ],
+   "notes": "levelling terrace 4.0 high at its low side, floor at 123.619",
+   "yaw_deg": 86.9
+  },
+  {
+   "id": 16,
+   "name": "Tailor and Outfitter",
+   "tier": 2,
+   "centre": [
+    600.0,
+    -205.0
+   ],
+   "roblox": [
+    -600.0,
+    119.204,
+    -205.0
+   ],
+   "yaw": 2.806,
+   "w": 50,
+   "d": 40,
+   "corners": [
+    [
+     630.2,
+     -194.36
+    ],
+    [
+     582.99,
+     -177.88
+    ],
+    [
+     569.8,
+     -215.64
+    ],
+    [
+     617.01,
+     -232.12
+    ]
+   ],
+   "ground_centre": 117.832,
+   "ground_corners": [
+    116.761,
+    118.049,
+    119.004,
+    117.617
+   ],
+   "ground_min": 116.761,
+   "ground_max": 119.004,
+   "slope": 2.243,
+   "floor": 119.204,
+   "levelled": false,
+   "front": [
+    0.329,
+    0.944
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 15.852,
+   "moved": 0.0,
+   "plan_centre": [
+    600,
+    -205
+   ],
+   "notes": "",
+   "yaw_deg": 160.8
+  },
+  {
+   "id": 17,
+   "name": "Wayfarer's Inn",
+   "tier": 2,
+   "centre": [
+    690.0,
+    -245.0
+   ],
+   "roblox": [
+    -690.0,
+    117.768,
+    -245.0
+   ],
+   "yaw": 2.729,
+   "w": 84,
+   "d": 58,
+   "corners": [
+    [
+     740.1,
+     -235.25
+    ],
+    [
+     663.13,
+     -201.6
+    ],
+    [
+     639.9,
+     -254.75
+    ],
+    [
+     716.87,
+     -288.4
+    ]
+   ],
+   "ground_centre": 114.677,
+   "ground_corners": [
+    112.268,
+    115.7,
+    116.976,
+    113.519
+   ],
+   "ground_min": 112.268,
+   "ground_max": 116.976,
+   "slope": 4.707,
+   "floor": 117.768,
+   "levelled": true,
+   "terrace_height": 5.704,
+   "front": [
+    0.401,
+    0.916
+   ],
+   "door_faces": "south-east",
+   "max_height": 52,
+   "street": "Main Street",
+   "street_gap": 10.689,
+   "moved": 0.0,
+   "plan_centre": [
+    690,
+    -245
+   ],
+   "notes": "levelling terrace 5.7 high at its low side, floor at 117.768",
+   "yaw_deg": 156.4
+  },
+  {
+   "id": 18,
+   "name": "General Store",
+   "tier": 2,
+   "centre": [
+    163.0,
+    25.0
+   ],
+   "roblox": [
+    -163.0,
+    138.601,
+    25.0
+   ],
+   "yaw": -1.571,
+   "w": 56,
+   "d": 44,
+   "corners": [
+    [
+     141.0,
+     53.0
+    ],
+    [
+     141.0,
+     -3.0
+    ],
+    [
+     185.0,
+     -3.0
+    ],
+    [
+     185.0,
+     53.0
+    ]
+   ],
+   "ground_centre": 137.682,
+   "ground_corners": [
+    138.287,
+    138.378,
+    137.062,
+    137.178
+   ],
+   "ground_min": 137.062,
+   "ground_max": 138.401,
+   "slope": 1.339,
+   "floor": 138.601,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "max_height": 50,
+   "street": "Garden Lane",
+   "street_gap": 13.0,
+   "moved": 12.0,
+   "plan_centre": [
+    175,
+    25
+   ],
+   "notes": "",
+   "yaw_deg": -90.0
+  },
+  {
+   "id": 19,
+   "name": "Smithy",
+   "tier": 2,
+   "centre": [
+    370.47,
+    -290.369
+   ],
+   "roblox": [
+    -370.47,
+    130.907,
+    -290.369
+   ],
+   "yaw": 3.016,
+   "w": 76,
+   "d": 56,
+   "corners": [
+    [
+     411.68,
+     -267.35
+    ],
+    [
+     336.28,
+     -257.83
+    ],
+    [
+     329.26,
+     -313.39
+    ],
+    [
+     404.66,
+     -322.91
+    ]
+   ],
+   "ground_centre": 129.635,
+   "ground_corners": [
+    127.743,
+    130.64,
+    130.686,
+    129.0
+   ],
+   "ground_min": 127.743,
+   "ground_max": 130.707,
+   "slope": 2.964,
+   "floor": 130.907,
+   "levelled": false,
+   "front": [
+    0.125,
+    0.992
+   ],
+   "door_faces": "south",
+   "max_height": 42,
+   "street": "Forge Lane",
+   "street_gap": 13.162,
+   "moved": 28.0,
+   "plan_centre": [
+    375,
+    -318
+   ],
+   "notes": "moved 28 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 172.8
+  },
+  {
+   "id": 20,
+   "name": "Artisans' Workshop",
+   "tier": 2,
+   "centre": [
+    470.0,
+    -300.0
+   ],
+   "roblox": [
+    -470.0,
+    128.844,
+    -300.0
+   ],
+   "yaw": 3.061,
+   "w": 72,
+   "d": 54,
+   "corners": [
+    [
+     508.05,
+     -275.97
+    ],
+    [
+     436.28,
+     -270.2
+    ],
+    [
+     431.95,
+     -324.03
+    ],
+    [
+     503.72,
+     -329.8
+    ]
+   ],
+   "ground_centre": 125.692,
+   "ground_corners": [
+    123.042,
+    126.597,
+    128.067,
+    124.711
+   ],
+   "ground_min": 123.042,
+   "ground_max": 128.067,
+   "slope": 5.026,
+   "floor": 128.844,
+   "levelled": true,
+   "terrace_height": 6.039,
+   "front": [
+    0.081,
+    0.997
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Forge Lane",
+   "street_gap": 13.835,
+   "moved": 12.0,
+   "plan_centre": [
+    470,
+    -312
+   ],
+   "notes": "levelling terrace 6.0 high at its low side, floor at 128.844",
+   "yaw_deg": 175.4
+  },
+  {
+   "id": 21,
+   "name": "Armoury",
+   "tier": 2,
+   "centre": [
+    563.0,
+    -292.0
+   ],
+   "roblox": [
+    -563.0,
+    123.25,
+    -292.0
+   ],
+   "yaw": -2.68,
+   "w": 60,
+   "d": 46,
+   "corners": [
+    [
+     579.62,
+     -258.05
+    ],
+    [
+     525.9,
+     -284.76
+    ],
+    [
+     546.38,
+     -325.95
+    ],
+    [
+     600.1,
+     -299.24
+    ]
+   ],
+   "ground_centre": 120.91,
+   "ground_corners": [
+    119.497,
+    122.447,
+    122.359,
+    119.298
+   ],
+   "ground_min": 119.298,
+   "ground_max": 122.485,
+   "slope": 3.186,
+   "floor": 123.25,
+   "levelled": true,
+   "terrace_height": 4.13,
+   "front": [
+    -0.445,
+    0.895
+   ],
+   "door_faces": "south-west",
+   "max_height": 50,
+   "street": "Forge Lane",
+   "street_gap": 13.016,
+   "moved": 12.0,
+   "plan_centre": [
+    563,
+    -304
+   ],
+   "notes": "levelling terrace 4.1 high at its low side, floor at 123.25",
+   "yaw_deg": -153.6
+  },
+  {
+   "id": 22,
+   "name": "Harbourmaster's Office",
+   "tier": 2,
+   "centre": [
+    941.549,
+    81.656
+   ],
+   "roblox": [
+    -941.549,
+    107.973,
+    81.656
+   ],
+   "yaw": -3.142,
+   "w": 52,
+   "d": 42,
+   "corners": [
+    [
+     967.55,
+     102.66
+    ],
+    [
+     915.55,
+     102.66
+    ],
+    [
+     915.55,
+     60.66
+    ],
+    [
+     967.55,
+     60.66
+    ]
+   ],
+   "ground_centre": 104.916,
+   "ground_corners": [
+    103.74,
+    107.108,
+    106.002,
+    102.8
+   ],
+   "ground_min": 102.8,
+   "ground_max": 107.108,
+   "slope": 4.308,
+   "floor": 107.973,
+   "levelled": true,
+   "terrace_height": 5.415,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Harbour Quay",
+   "street_gap": 14.761,
+   "moved": 68.0,
+   "plan_centre": [
+    955,
+    15
+   ],
+   "notes": "levelling terrace 5.4 high at its low side, floor at 107.973; moved 68 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -180.0
+  },
+  {
+   "id": 23,
+   "name": "Great Warehouse",
+   "tier": 2,
+   "centre": [
+    784.0,
+    50.392
+   ],
+   "roblox": [
+    -784.0,
+    115.704,
+    50.392
+   ],
+   "yaw": -2.832,
+   "w": 96,
+   "d": 54,
+   "corners": [
+    [
+     821.51,
+     90.72
+    ],
+    [
+     730.06,
+     61.51
+    ],
+    [
+     746.49,
+     10.07
+    ],
+    [
+     837.94,
+     39.28
+    ]
+   ],
+   "ground_centre": 112.662,
+   "ground_corners": [
+    111.99,
+    114.944,
+    113.578,
+    109.972
+   ],
+   "ground_min": 109.972,
+   "ground_max": 114.944,
+   "slope": 4.972,
+   "floor": 115.704,
+   "levelled": true,
+   "terrace_height": 5.976,
+   "front": [
+    -0.305,
+    0.952
+   ],
+   "door_faces": "south",
+   "max_height": 44,
+   "street": "Harbour Road",
+   "street_gap": 13.801,
+   "moved": 12.0,
+   "plan_centre": [
+    790,
+    40
+   ],
+   "notes": "levelling terrace 6.0 high at its low side, floor at 115.704",
+   "yaw_deg": -162.3
+  },
+  {
+   "id": 24,
+   "name": "Fish Market (open hall)",
+   "tier": 2,
+   "centre": [
+    873.0,
+    90.0
+   ],
+   "roblox": [
+    -873.0,
+    112.118,
+    90.0
+   ],
+   "yaw": -2.883,
+   "w": 56,
+   "d": 36,
+   "corners": [
+    [
+     895.47,
+     114.56
+    ],
+    [
+     841.33,
+     100.25
+    ],
+    [
+     850.53,
+     65.44
+    ],
+    [
+     904.67,
+     79.75
+    ]
+   ],
+   "ground_centre": 109.322,
+   "ground_corners": [
+    108.653,
+    111.297,
+    109.904,
+    107.177
+   ],
+   "ground_min": 107.177,
+   "ground_max": 111.297,
+   "slope": 4.121,
+   "floor": 112.118,
+   "levelled": true,
+   "terrace_height": 5.226,
+   "front": [
+    -0.256,
+    0.967
+   ],
+   "door_faces": "south",
+   "max_height": 50,
+   "street": "Harbour Road",
+   "street_gap": 9.067,
+   "moved": 12.0,
+   "plan_centre": [
+    885,
+    90
+   ],
+   "notes": "levelling terrace 5.2 high at its low side, floor at 112.118",
+   "yaw_deg": -165.2
+  },
+  {
+   "id": 25,
+   "name": "Shipwright's Yard",
+   "tier": 2,
+   "centre": [
+    846.429,
+    187.443
+   ],
+   "roblox": [
+    -846.429,
+    114.843,
+    187.443
+   ],
+   "yaw": 0.984,
+   "w": 76,
+   "d": 46,
+   "corners": [
+    [
+     844.53,
+     143.07
+    ],
+    [
+     886.63,
+     206.34
+    ],
+    [
+     848.33,
+     231.82
+    ],
+    [
+     806.23,
+     168.55
+    ]
+   ],
+   "ground_centre": 112.661,
+   "ground_corners": [
+    112.127,
+    110.722,
+    112.573,
+    114.101
+   ],
+   "ground_min": 110.722,
+   "ground_max": 114.101,
+   "slope": 3.379,
+   "floor": 114.843,
+   "levelled": true,
+   "terrace_height": 4.348,
+   "front": [
+    0.833,
+    -0.554
+   ],
+   "door_faces": "north-east",
+   "max_height": 50,
+   "street": "Harbour Quay",
+   "street_gap": 13.638,
+   "moved": 36.0,
+   "plan_centre": [
+    815,
+    205
+   ],
+   "notes": "levelling terrace 4.3 high at its low side, floor at 114.843; moved 36 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 56.4
+  },
+  {
+   "id": 26,
+   "name": "Gate Guard Barracks",
+   "tier": 2,
+   "centre": [
+    948.637,
+    -178.5
+   ],
+   "roblox": [
+    -948.637,
+    92.011,
+    -178.5
+   ],
+   "yaw": -1.571,
+   "w": 44,
+   "d": 60,
+   "corners": [
+    [
+     918.64,
+     -156.5
+    ],
+    [
+     918.64,
+     -200.5
+    ],
+    [
+     978.64,
+     -200.5
+    ],
+    [
+     978.64,
+     -156.5
+    ]
+   ],
+   "ground_centre": 89.51,
+   "ground_corners": [
+    90.706,
+    91.229,
+    88.449,
+    87.832
+   ],
+   "ground_min": 87.832,
+   "ground_max": 91.229,
+   "slope": 3.397,
+   "floor": 92.011,
+   "levelled": true,
+   "terrace_height": 4.352,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 99.216,
+   "moved": 40.0,
+   "plan_centre": [
+    985,
+    -205
+   ],
+   "notes": "levelling terrace 4.4 high at its low side, floor at 92.011; moved 40 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -90.0
+  },
+  {
+   "id": 27,
+   "name": "Stables",
+   "tier": 2,
+   "centre": [
+    848.509,
+    -75.538
+   ],
+   "roblox": [
+    -848.509,
+    110.666,
+    -75.538
+   ],
+   "yaw": 0.0,
+   "w": 58,
+   "d": 34,
+   "corners": [
+    [
+     819.51,
+     -92.54
+    ],
+    [
+     877.51,
+     -92.54
+    ],
+    [
+     877.51,
+     -58.54
+    ],
+    [
+     819.51,
+     -58.54
+    ]
+   ],
+   "ground_centre": 108.051,
+   "ground_corners": [
+    109.564,
+    106.132,
+    106.442,
+    109.883
+   ],
+   "ground_min": 106.132,
+   "ground_max": 109.883,
+   "slope": 3.752,
+   "floor": 110.666,
+   "levelled": true,
+   "terrace_height": 4.741,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 50,
+   "street": "Main Street",
+   "street_gap": 130.665,
+   "moved": 120.0,
+   "plan_centre": [
+    900,
+    -160
+   ],
+   "notes": "levelling terrace 4.7 high at its low side, floor at 110.666; moved 120 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 0.0
+  },
+  {
+   "id": 28,
+   "name": "Herbalist's Cottage",
+   "tier": 3,
+   "centre": [
+    120.596,
+    213.015
+   ],
+   "roblox": [
+    -120.596,
+    138.968,
+    213.015
+   ],
+   "yaw": 0.785,
+   "w": 44,
+   "d": 34,
+   "corners": [
+    [
+     117.06,
+     185.44
+    ],
+    [
+     148.17,
+     216.55
+    ],
+    [
+     124.13,
+     240.59
+    ],
+    [
+     93.02,
+     209.48
+    ]
+   ],
+   "ground_centre": 137.646,
+   "ground_corners": [
+    137.816,
+    136.904,
+    137.637,
+    138.768
+   ],
+   "ground_min": 136.904,
+   "ground_max": 138.768,
+   "slope": 1.864,
+   "floor": 138.968,
+   "levelled": false,
+   "front": [
+    0.707,
+    -0.707
+   ],
+   "door_faces": "north-east",
+   "max_height": 40,
+   "street": "Garden Lane",
+   "street_gap": 13.601,
+   "moved": 48.0,
+   "plan_centre": [
+    90,
+    250
+   ],
+   "notes": "moved 48 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 45.0
+  },
+  {
+   "id": 29,
+   "name": "Scholar's House",
+   "tier": 3,
+   "centre": [
+    194.086,
+    275.692
+   ],
+   "roblox": [
+    -194.086,
+    136.968,
+    275.692
+   ],
+   "yaw": 0.289,
+   "w": 44,
+   "d": 34,
+   "corners": [
+    [
+     177.83,
+     253.13
+    ],
+    [
+     220.01,
+     265.66
+    ],
+    [
+     210.34,
+     298.25
+    ],
+    [
+     168.16,
+     285.73
+    ]
+   ],
+   "ground_centre": 136.32,
+   "ground_corners": [
+    136.498,
+    136.166,
+    136.007,
+    136.768
+   ],
+   "ground_min": 136.007,
+   "ground_max": 136.768,
+   "slope": 0.761,
+   "floor": 136.968,
+   "levelled": false,
+   "front": [
+    0.285,
+    -0.959
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Garden Lane",
+   "street_gap": 14.393,
+   "moved": 60.0,
+   "plan_centre": [
+    185,
+    335
+   ],
+   "notes": "moved 60 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 16.6
+  },
+  {
+   "id": 30,
+   "name": "Tower House",
+   "tier": 3,
+   "centre": [
+    204.672,
+    179.256
+   ],
+   "roblox": [
+    -204.672,
+    136.84,
+    179.256
+   ],
+   "yaw": -2.356,
+   "w": 38,
+   "d": 38,
+   "corners": [
+    [
+     204.67,
+     206.13
+    ],
+    [
+     177.8,
+     179.26
+    ],
+    [
+     204.67,
+     152.39
+    ],
+    [
+     231.54,
+     179.26
+    ]
+   ],
+   "ground_centre": 136.508,
+   "ground_corners": [
+    136.39,
+    136.614,
+    136.64,
+    136.498
+   ],
+   "ground_min": 136.39,
+   "ground_max": 136.64,
+   "slope": 0.25,
+   "floor": 136.84,
+   "levelled": false,
+   "front": [
+    -0.707,
+    0.707
+   ],
+   "door_faces": "south-west",
+   "max_height": 40,
+   "street": "Garden Lane",
+   "street_gap": 13.721,
+   "moved": 28.0,
+   "plan_centre": [
+    225,
+    160
+   ],
+   "notes": "moved 28 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -135.0
+  },
+  {
+   "id": 31,
+   "name": "Twin-Gable Family House",
+   "tier": 3,
+   "centre": [
+    303.246,
+    329.031
+   ],
+   "roblox": [
+    -303.246,
+    135.087,
+    329.031
+   ],
+   "yaw": 1.374,
+   "w": 52,
+   "d": 36,
+   "corners": [
+    [
+     315.82,
+     300.01
+    ],
+    [
+     325.98,
+     351.01
+    ],
+    [
+     290.68,
+     358.05
+    ],
+    [
+     280.51,
+     307.05
+    ]
+   ],
+   "ground_centre": 133.88,
+   "ground_corners": [
+    134.418,
+    132.662,
+    133.426,
+    134.887
+   ],
+   "ground_min": 132.662,
+   "ground_max": 134.887,
+   "slope": 2.225,
+   "floor": 135.087,
+   "levelled": false,
+   "front": [
+    0.981,
+    -0.196
+   ],
+   "door_faces": "east",
+   "max_height": 40,
+   "street": "Well Court",
+   "street_gap": 15.288,
+   "moved": 24.0,
+   "plan_centre": [
+    280,
+    335
+   ],
+   "notes": "moved 24 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 78.7
+  },
+  {
+   "id": 32,
+   "name": "Wine Merchant's House",
+   "tier": 3,
+   "centre": [
+    439.0,
+    290.0
+   ],
+   "roblox": [
+    -439.0,
+    131.339,
+    290.0
+   ],
+   "yaw": -1.571,
+   "w": 46,
+   "d": 36,
+   "corners": [
+    [
+     421.0,
+     313.0
+    ],
+    [
+     421.0,
+     267.0
+    ],
+    [
+     457.0,
+     267.0
+    ],
+    [
+     457.0,
+     313.0
+    ]
+   ],
+   "ground_centre": 129.721,
+   "ground_corners": [
+    130.118,
+    131.139,
+    129.164,
+    128.326
+   ],
+   "ground_min": 128.326,
+   "ground_max": 131.139,
+   "slope": 2.813,
+   "floor": 131.339,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "max_height": 40,
+   "street": "Well Court",
+   "street_gap": 13.0,
+   "moved": 16.0,
+   "plan_centre": [
+    455,
+    290
+   ],
+   "notes": "",
+   "yaw_deg": -90.0
+  },
+  {
+   "id": 33,
+   "name": "Old Adventurer's House",
+   "tier": 3,
+   "centre": [
+    380.0,
+    352.0
+   ],
+   "roblox": [
+    -380.0,
+    132.272,
+    352.0
+   ],
+   "yaw": -0.0,
+   "w": 42,
+   "d": 30,
+   "corners": [
+    [
+     359.0,
+     337.0
+    ],
+    [
+     401.0,
+     337.0
+    ],
+    [
+     401.0,
+     367.0
+    ],
+    [
+     359.0,
+     367.0
+    ]
+   ],
+   "ground_centre": 130.832,
+   "ground_corners": [
+    132.072,
+    130.41,
+    129.567,
+    131.148
+   ],
+   "ground_min": 129.567,
+   "ground_max": 132.072,
+   "slope": 2.505,
+   "floor": 132.272,
+   "levelled": false,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Well Court",
+   "street_gap": 4.0,
+   "moved": 16.0,
+   "plan_centre": [
+    380,
+    368
+   ],
+   "notes": "",
+   "yaw_deg": -0.0
+  },
+  {
+   "id": 34,
+   "name": "Bakery House",
+   "tier": 3,
+   "centre": [
+    405.427,
+    59.292
+   ],
+   "roblox": [
+    -405.427,
+    134.218,
+    59.292
+   ],
+   "yaw": -0.0,
+   "w": 44,
+   "d": 36,
+   "corners": [
+    [
+     383.43,
+     41.29
+    ],
+    [
+     427.43,
+     41.29
+    ],
+    [
+     427.43,
+     77.29
+    ],
+    [
+     383.43,
+     77.29
+    ]
+   ],
+   "ground_centre": 131.832,
+   "ground_corners": [
+    132.856,
+    130.009,
+    130.665,
+    133.42
+   ],
+   "ground_min": 130.009,
+   "ground_max": 133.42,
+   "slope": 3.411,
+   "floor": 134.218,
+   "levelled": true,
+   "terrace_height": 4.473,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Market Square",
+   "street_gap": 15.292,
+   "moved": 36.0,
+   "plan_centre": [
+    410,
+    95
+   ],
+   "notes": "levelling terrace 4.5 high at its low side, floor at 134.218; moved 36 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -0.0
+  },
+  {
+   "id": 35,
+   "name": "Carpenter's House",
+   "tier": 3,
+   "centre": [
+    509.0,
+    242.646
+   ],
+   "roblox": [
+    -509.0,
+    129.268,
+    242.646
+   ],
+   "yaw": -0.331,
+   "w": 52,
+   "d": 38,
+   "corners": [
+    [
+     478.23,
+     233.13
+    ],
+    [
+     527.41,
+     216.22
+    ],
+    [
+     539.77,
+     252.16
+    ],
+    [
+     490.59,
+     269.07
+    ]
+   ],
+   "ground_centre": 126.868,
+   "ground_corners": [
+    128.456,
+    126.133,
+    125.216,
+    127.405
+   ],
+   "ground_min": 125.216,
+   "ground_max": 128.456,
+   "slope": 3.24,
+   "floor": 129.268,
+   "levelled": true,
+   "terrace_height": 4.279,
+   "front": [
+    -0.325,
+    -0.946
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Garden Lane",
+   "street_gap": 13.559,
+   "moved": 72.0,
+   "plan_centre": [
+    545,
+    305
+   ],
+   "notes": "levelling terrace 4.3 high at its low side, floor at 129.268; moved 72 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -19.0
+  },
+  {
+   "id": 36,
+   "name": "Garden Villa",
+   "tier": 3,
+   "centre": [
+    588.969,
+    212.899
+   ],
+   "roblox": [
+    -588.969,
+    125.519,
+    212.899
+   ],
+   "yaw": -0.676,
+   "w": 56,
+   "d": 40,
+   "corners": [
+    [
+     554.61,
+     214.8
+    ],
+    [
+     598.31,
+     179.78
+    ],
+    [
+     623.33,
+     211.0
+    ],
+    [
+     579.62,
+     246.01
+    ]
+   ],
+   "ground_centre": 122.877,
+   "ground_corners": [
+    124.694,
+    122.259,
+    121.152,
+    123.148
+   ],
+   "ground_min": 121.152,
+   "ground_max": 124.694,
+   "slope": 3.542,
+   "floor": 125.519,
+   "levelled": true,
+   "terrace_height": 4.565,
+   "front": [
+    -0.626,
+    -0.78
+   ],
+   "door_faces": "north-west",
+   "max_height": 40,
+   "street": "Garden Lane",
+   "street_gap": 14.552,
+   "moved": 80.0,
+   "plan_centre": [
+    645,
+    270
+   ],
+   "notes": "levelling terrace 4.6 high at its low side, floor at 125.519; moved 80 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -38.7
+  },
+  {
+   "id": 37,
+   "name": "Captain's House",
+   "tier": 3,
+   "centre": [
+    724.03,
+    133.79
+   ],
+   "roblox": [
+    -724.03,
+    117.822,
+    133.79
+   ],
+   "yaw": 0.309,
+   "w": 44,
+   "d": 36,
+   "corners": [
+    [
+     708.55,
+     109.95
+    ],
+    [
+     750.46,
+     123.34
+    ],
+    [
+     739.51,
+     157.63
+    ],
+    [
+     697.6,
+     144.24
+    ]
+   ],
+   "ground_centre": 116.553,
+   "ground_corners": [
+    116.635,
+    115.443,
+    116.335,
+    117.622
+   ],
+   "ground_min": 115.443,
+   "ground_max": 117.622,
+   "slope": 2.18,
+   "floor": 117.822,
+   "levelled": false,
+   "front": [
+    0.304,
+    -0.953
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Harbour Road",
+   "street_gap": 12.907,
+   "moved": 52.0,
+   "plan_centre": [
+    715,
+    185
+   ],
+   "notes": "moved 52 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 17.7
+  },
+  {
+   "id": 38,
+   "name": "Merchant's Townhouse",
+   "tier": 3,
+   "centre": [
+    738.842,
+    -165.474
+   ],
+   "roblox": [
+    -738.842,
+    114.166,
+    -165.474
+   ],
+   "yaw": -0.417,
+   "w": 42,
+   "d": 36,
+   "corners": [
+    [
+     712.35,
+     -173.43
+    ],
+    [
+     750.76,
+     -190.43
+    ],
+    [
+     765.33,
+     -157.51
+    ],
+    [
+     726.92,
+     -140.52
+    ]
+   ],
+   "ground_centre": 112.908,
+   "ground_corners": [
+    113.966,
+    112.069,
+    111.704,
+    113.659
+   ],
+   "ground_min": 111.704,
+   "ground_max": 113.966,
+   "slope": 2.262,
+   "floor": 114.166,
+   "levelled": false,
+   "front": [
+    -0.405,
+    -0.914
+   ],
+   "door_faces": "north-west",
+   "max_height": 40,
+   "street": "Main Street",
+   "street_gap": 0.747,
+   "moved": 174.0,
+   "plan_centre": [
+    645,
+    -312
+   ],
+   "notes": "moved 174 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": -23.9
+  },
+  {
+   "id": 39,
+   "name": "Fisherman's Cottage",
+   "tier": 3,
+   "centre": [
+    780.441,
+    150.728
+   ],
+   "roblox": [
+    -780.441,
+    115.821,
+    150.728
+   ],
+   "yaw": 0.309,
+   "w": 34,
+   "d": 28,
+   "corners": [
+    [
+     768.51,
+     132.22
+    ],
+    [
+     800.89,
+     142.56
+    ],
+    [
+     792.38,
+     169.24
+    ],
+    [
+     759.99,
+     158.89
+    ]
+   ],
+   "ground_centre": 114.808,
+   "ground_corners": [
+    114.953,
+    113.948,
+    114.606,
+    115.621
+   ],
+   "ground_min": 113.948,
+   "ground_max": 115.621,
+   "slope": 1.672,
+   "floor": 115.821,
+   "levelled": false,
+   "front": [
+    0.304,
+    -0.953
+   ],
+   "door_faces": "north",
+   "max_height": 40,
+   "street": "Harbour Road",
+   "street_gap": 15.846,
+   "moved": 120.0,
+   "plan_centre": [
+    755,
+    268
+   ],
+   "notes": "moved 120 studs from the masterplan spot to sit on clear ground",
+   "yaw_deg": 17.7
+  },
+  {
+   "id": 40,
+   "name": "Keeper's Cottage",
+   "tier": 3,
+   "centre": [
+    1640.0,
+    287.0
+   ],
+   "roblox": [
+    -1640.0,
+    80.2,
+    287.0
+   ],
+   "yaw": 3.142,
+   "w": 26,
+   "d": 18,
+   "corners": [
+    [
+     1653.0,
+     296.01
+    ],
+    [
+     1627.0,
+     295.99
+    ],
+    [
+     1627.0,
+     277.99
+    ],
+    [
+     1653.0,
+     278.01
+    ]
+   ],
+   "ground_centre": 80.0,
+   "ground_corners": [
+    80.0,
+    80.0,
+    80.0,
+    80.0
+   ],
+   "ground_min": 80.0,
+   "ground_max": 80.0,
+   "slope": 0.0,
+   "floor": 80.2,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "max_height": 40,
+   "street": "Lighthouse Plinth",
+   "moved": 15.0,
+   "plan_centre": [
+    1625,
+    287
+   ],
+   "notes": "",
+   "yaw_deg": 180.0
+  }
+ ],
+ "foundation": {
+  "sea_level_assumed": 0.0,
+  "dock_deck": 4.0,
+  "wall": {
+   "thickness": 10.0,
+   "walk_above_inside_ground": 18.0,
+   "walk_clear_width": 7.3,
+   "outer_parapet": 4.0,
+   "inner_rail": 3.4,
+   "merlon": "3 long, 2.6 gaps, 3 high",
+   "buttress_every": 24,
+   "total_length": 4667.1
+  },
+  "curtain": {
+   "thickness": 8.0,
+   "walk_above_castle_ground": 12.0,
+   "total_length": 602.7
+  },
+  "towers": [
+   {
+    "id": 1,
+    "x": 807.25,
+    "y": 362.56,
+    "roblox": [
+     -807.25,
+     141.465,
+     362.56
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 84.794,
+    "ground": 113.465,
+    "top": 141.465,
+    "height_above_ground": 28.0,
+    "big": true
+   },
+   {
+    "id": 2,
+    "x": 786.19,
+    "y": 294.38,
+    "roblox": [
+     -786.19,
+     148.077,
+     294.38
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 106.475,
+    "ground": 113.756,
+    "top": 148.077,
+    "height_above_ground": 34.321,
+    "big": true
+   },
+   {
+    "id": 3,
+    "x": 55.75,
+    "y": 343.09,
+    "roblox": [
+     -55.75,
+     176.264,
+     343.09
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 137.448,
+    "ground": 144.32,
+    "top": 176.264,
+    "height_above_ground": 31.944,
+    "big": true
+   },
+   {
+    "id": 4,
+    "x": -23.78,
+    "y": 346.01,
+    "roblox": [
+     23.78,
+     163.022,
+     346.01
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 121.928,
+    "ground": 129.782,
+    "top": 163.022,
+    "height_above_ground": 33.24,
+    "big": true
+   },
+   {
+    "id": 5,
+    "x": -702.94,
+    "y": 310.73,
+    "roblox": [
+     702.94,
+     193.426,
+     310.73
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 154.386,
+    "ground": 163.204,
+    "top": 193.426,
+    "height_above_ground": 30.222,
+    "big": true
+   },
+   {
+    "id": 6,
+    "x": -706.65,
+    "y": 252.12,
+    "roblox": [
+     706.65,
+     258.1,
+     252.12
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 216.534,
+    "ground": 223.539,
+    "top": 258.1,
+    "height_above_ground": 34.561,
+    "big": true
+   },
+   {
+    "id": 7,
+    "x": -629.93,
+    "y": -255.99,
+    "roblox": [
+     629.93,
+     251.586,
+     -255.99
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 210.161,
+    "ground": 217.015,
+    "top": 251.586,
+    "height_above_ground": 34.571,
+    "big": true
+   },
+   {
+    "id": 8,
+    "x": -636.27,
+    "y": -318.14,
+    "roblox": [
+     636.27,
+     233.222,
+     -318.14
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 150.024,
+    "ground": 205.222,
+    "top": 233.222,
+    "height_above_ground": 28.0,
+    "big": true
+   },
+   {
+    "id": 9,
+    "x": 4.45,
+    "y": -380.8,
+    "roblox": [
+     -4.45,
+     183.409,
+     -380.8
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 122.549,
+    "ground": 152.845,
+    "top": 183.409,
+    "height_above_ground": 30.564,
+    "big": true
+   },
+   {
+    "id": 10,
+    "x": 38.8,
+    "y": -347.29,
+    "roblox": [
+     -38.8,
+     176.925,
+     -347.29
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 137.861,
+    "ground": 145.402,
+    "top": 176.925,
+    "height_above_ground": 31.523,
+    "big": true
+   },
+   {
+    "id": 11,
+    "x": 814.73,
+    "y": -258.88,
+    "roblox": [
+     -814.73,
+     143.842,
+     -258.88
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 102.128,
+    "ground": 109.193,
+    "top": 143.842,
+    "height_above_ground": 34.649,
+    "big": true
+   },
+   {
+    "id": 12,
+    "x": 1018.14,
+    "y": -182.69,
+    "roblox": [
+     -1018.14,
+     121.844,
+     -182.69
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 80.728,
+    "ground": 87.166,
+    "top": 121.844,
+    "height_above_ground": 34.678,
+    "big": true
+   },
+   {
+    "id": 13,
+    "x": 1072.14,
+    "y": -158.06,
+    "roblox": [
+     -1072.14,
+     123.458,
+     -158.06
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 71.353,
+    "ground": 95.458,
+    "top": 123.458,
+    "height_above_ground": 28.0,
+    "big": true
+   },
+   {
+    "id": 14,
+    "x": 1048.03,
+    "y": 88.73,
+    "roblox": [
+     -1048.03,
+     129.554,
+     88.73
+    ],
+    "shape": "round",
+    "radius_or_half_side": 14.0,
+    "base": 73.349,
+    "ground": 101.554,
+    "top": 129.554,
+    "height_above_ground": 28.0,
+    "big": true
+   },
+   {
+    "id": 15,
+    "x": 902.55,
+    "y": 306.58,
+    "roblox": [
+     -902.55,
+     123.513,
+     306.58
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 82.217,
+    "ground": 88.246,
+    "top": 123.513,
+    "height_above_ground": 35.267,
+    "big": false
+   },
+   {
+    "id": 16,
+    "x": 646.02,
+    "y": 351.9,
+    "roblox": [
+     -646.02,
+     147.924,
+     351.9
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 112.095,
+    "ground": 118.398,
+    "top": 147.924,
+    "height_above_ground": 29.526,
+    "big": false
+   },
+   {
+    "id": 17,
+    "x": 497.56,
+    "y": 383.31,
+    "roblox": [
+     -497.56,
+     158.184,
+     383.31
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 119.987,
+    "ground": 125.915,
+    "top": 158.184,
+    "height_above_ground": 32.269,
+    "big": false
+   },
+   {
+    "id": 18,
+    "x": 353.78,
+    "y": 389.69,
+    "roblox": [
+     -353.78,
+     166.486,
+     389.69
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 125.258,
+    "ground": 131.186,
+    "top": 166.486,
+    "height_above_ground": 35.3,
+    "big": false
+   },
+   {
+    "id": 19,
+    "x": 202.25,
+    "y": 383.17,
+    "roblox": [
+     -202.25,
+     165.363,
+     383.17
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 130.37,
+    "ground": 136.352,
+    "top": 165.363,
+    "height_above_ground": 29.011,
+    "big": false
+   },
+   {
+    "id": 20,
+    "x": -160.06,
+    "y": 337.68,
+    "roblox": [
+     160.06,
+     167.386,
+     337.68
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 129.204,
+    "ground": 135.337,
+    "top": 167.386,
+    "height_above_ground": 32.049,
+    "big": false
+   },
+   {
+    "id": 21,
+    "x": -296.5,
+    "y": 335.41,
+    "roblox": [
+     296.5,
+     176.039,
+     335.41
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 135.143,
+    "ground": 141.145,
+    "top": 176.039,
+    "height_above_ground": 34.894,
+    "big": false
+   },
+   {
+    "id": 22,
+    "x": -431.74,
+    "y": 316.1,
+    "roblox": [
+     431.74,
+     175.325,
+     316.1
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 140.278,
+    "ground": 146.305,
+    "top": 175.325,
+    "height_above_ground": 29.02,
+    "big": false
+   },
+   {
+    "id": 23,
+    "x": -567.02,
+    "y": 299.02,
+    "roblox": [
+     567.02,
+     185.638,
+     299.02
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 147.026,
+    "ground": 153.382,
+    "top": 185.638,
+    "height_above_ground": 32.256,
+    "big": false
+   },
+   {
+    "id": 24,
+    "x": -856.66,
+    "y": 234.92,
+    "roblox": [
+     856.66,
+     263.593,
+     234.92
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 222.894,
+    "ground": 228.651,
+    "top": 263.593,
+    "height_above_ground": 34.942,
+    "big": false
+   },
+   {
+    "id": 25,
+    "x": -991.37,
+    "y": 165.87,
+    "roblox": [
+     991.37,
+     262.834,
+     165.87
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 228.065,
+    "ground": 234.282,
+    "top": 262.834,
+    "height_above_ground": 28.552,
+    "big": false
+   },
+   {
+    "id": 26,
+    "x": -1061.29,
+    "y": 35.83,
+    "roblox": [
+     1061.29,
+     268.993,
+     35.83
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 231.694,
+    "ground": 237.468,
+    "top": 268.993,
+    "height_above_ground": 31.525,
+    "big": false
+   },
+   {
+    "id": 27,
+    "x": -1035.4,
+    "y": -116.13,
+    "roblox": [
+     1035.4,
+     271.405,
+     -116.13
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 230.939,
+    "ground": 236.708,
+    "top": 271.405,
+    "height_above_ground": 34.697,
+    "big": false
+   },
+   {
+    "id": 28,
+    "x": -920.75,
+    "y": -208.75,
+    "roblox": [
+     920.75,
+     260.635,
+     -208.75
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 225.766,
+    "ground": 231.637,
+    "top": 260.635,
+    "height_above_ground": 28.998,
+    "big": false
+   },
+   {
+    "id": 29,
+    "x": -778.98,
+    "y": -262.81,
+    "roblox": [
+     778.98,
+     256.842,
+     -262.81
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 218.52,
+    "ground": 224.936,
+    "top": 256.842,
+    "height_above_ground": 31.906,
+    "big": false
+   },
+   {
+    "id": 30,
+    "x": -477.85,
+    "y": -330.56,
+    "roblox": [
+     477.85,
+     184.55,
+     -330.56
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 143.451,
+    "ground": 149.44,
+    "top": 184.55,
+    "height_above_ground": 35.11,
+    "big": false
+   },
+   {
+    "id": 31,
+    "x": -310.97,
+    "y": -338.1,
+    "roblox": [
+     310.97,
+     171.267,
+     -338.1
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 136.273,
+    "ground": 142.144,
+    "top": 171.267,
+    "height_above_ground": 29.123,
+    "big": false
+   },
+   {
+    "id": 32,
+    "x": -153.67,
+    "y": -362.6,
+    "roblox": [
+     153.67,
+     168.404,
+     -362.6
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 130.249,
+    "ground": 136.184,
+    "top": 168.404,
+    "height_above_ground": 32.22,
+    "big": false
+   },
+   {
+    "id": 33,
+    "x": 194.83,
+    "y": -381.13,
+    "roblox": [
+     -194.83,
+     169.741,
+     -381.13
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 128.665,
+    "ground": 134.601,
+    "top": 169.741,
+    "height_above_ground": 35.14,
+    "big": false
+   },
+   {
+    "id": 34,
+    "x": 361.67,
+    "y": -391.54,
+    "roblox": [
+     -361.67,
+     159.619,
+     -391.54
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 125.091,
+    "ground": 130.705,
+    "top": 159.619,
+    "height_above_ground": 28.914,
+    "big": false
+   },
+   {
+    "id": 35,
+    "x": 516.19,
+    "y": -360.87,
+    "roblox": [
+     -516.19,
+     157.552,
+     -360.87
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 118.852,
+    "ground": 125.264,
+    "top": 157.552,
+    "height_above_ground": 32.288,
+    "big": false
+   },
+   {
+    "id": 36,
+    "x": 676.64,
+    "y": -315.57,
+    "roblox": [
+     -676.64,
+     151.43,
+     -315.57
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 110.07,
+    "ground": 116.167,
+    "top": 151.43,
+    "height_above_ground": 35.263,
+    "big": false
+   },
+   {
+    "id": 37,
+    "x": 1150.18,
+    "y": -68.67,
+    "roblox": [
+     -1150.18,
+     103.613,
+     -68.67
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 69.032,
+    "ground": 74.47,
+    "top": 103.613,
+    "height_above_ground": 29.143,
+    "big": false
+   },
+   {
+    "id": 38,
+    "x": 1159.63,
+    "y": 49.26,
+    "roblox": [
+     -1159.63,
+     107.415,
+     49.26
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 70.101,
+    "ground": 75.405,
+    "top": 107.415,
+    "height_above_ground": 32.01,
+    "big": false
+   },
+   {
+    "id": 39,
+    "x": -591.027,
+    "y": -188.274,
+    "roblox": [
+     591.027,
+     245.038,
+     -188.274
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 208.642,
+    "ground": 215.727,
+    "top": 245.038,
+    "height_above_ground": 29.311,
+    "big": false
+   },
+   {
+    "id": 40,
+    "x": -608.233,
+    "y": -102.566,
+    "roblox": [
+     608.233,
+     242.21,
+     -102.566
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 211.491,
+    "ground": 218.798,
+    "top": 242.21,
+    "height_above_ground": 23.412,
+    "big": false
+   },
+   {
+    "id": 41,
+    "x": -586.041,
+    "y": 97.419,
+    "roblox": [
+     586.041,
+     243.764,
+     97.419
+    ],
+    "shape": "round",
+    "radius_or_half_side": 10.0,
+    "base": 209.576,
+    "ground": 217.405,
+    "top": 243.764,
+    "height_above_ground": 26.359,
+    "big": false
+   },
+   {
+    "id": 42,
+    "x": -604.856,
+    "y": 207.783,
+    "roblox": [
+     604.856,
+     247.566,
+     207.783
+    ],
+    "shape": "square",
+    "radius_or_half_side": 9.0,
+    "base": 211.351,
+    "ground": 218.08,
+    "top": 247.566,
+    "height_above_ground": 29.486,
+    "big": false
+   }
+  ],
+  "gates": [
+   {
+    "name": "Main Gate",
+    "x": 903.6,
+    "y": -272.1,
+    "yaw": 0.0,
+    "floor": 106.11,
+    "width": 16.0,
+    "crown": 21.0,
+    "spring": 13.0,
+    "depth": 36.0,
+    "top": 137.11,
+    "tower_top": 148.11
+   },
+   {
+    "name": "Harbour Water Gate",
+    "x": 976.44,
+    "y": 219.555,
+    "yaw": 0.906,
+    "floor": 108.22,
+    "width": 18.0,
+    "crown": 20.0,
+    "spring": 11.0,
+    "depth": 24.0,
+    "top": 135.22,
+    "tower_top": 144.22
+   },
+   {
+    "name": "Castle Gatehouse",
+    "x": -692.0,
+    "y": -25.0,
+    "yaw": 1.571,
+    "floor": 224.178,
+    "width": 16.0,
+    "crown": 20.0,
+    "spring": 12.0,
+    "depth": 44.0,
+    "top": 252.178,
+    "tower_top": 262.178
+   }
+  ],
+  "streets": [
+   {
+    "name": "Main Street",
+    "width": 30.0,
+    "length": 878.2,
+    "kerb": true
+   },
+   {
+    "name": "Harbour Road",
+    "width": 22.0,
+    "length": 410.7,
+    "kerb": true
+   },
+   {
+    "name": "Forge Lane",
+    "width": 16.0,
+    "length": 605.8,
+    "kerb": true
+   },
+   {
+    "name": "Garden Lane",
+    "width": 16.0,
+    "length": 793.1,
+    "kerb": true
+   },
+   {
+    "name": "Courtyard Lane",
+    "width": 14.0,
+    "length": 27.4,
+    "kerb": true
+   },
+   {
+    "name": "Chapel Walk",
+    "width": 14.0,
+    "length": 194.2,
+    "kerb": false
+   },
+   {
+    "name": "Chapel Close",
+    "width": 14.0,
+    "length": 14.0,
+    "kerb": true
+   },
+   {
+    "name": "South Walk",
+    "width": 14.0,
+    "length": 50.0,
+    "kerb": false
+   },
+   {
+    "name": "Barracks Lane",
+    "width": 14.0,
+    "length": 92.0,
+    "kerb": true
+   },
+   {
+    "name": "Garden Walk",
+    "width": 14.0,
+    "length": 90.0,
+    "kerb": true
+   },
+   {
+    "name": "Observatory Walk",
+    "width": 12.0,
+    "length": 37.7,
+    "kerb": true
+   }
+  ],
+  "stairs": [
+   {
+    "name": "Plaza East Steps",
+    "width": 36.0,
+    "from": [
+     -122.1,
+     -25.0
+    ],
+    "to": [
+     -27.0,
+     -25.0
+    ],
+    "length": 95.1,
+    "z_from": 166.881,
+    "z_to": 150.229,
+    "rise": 1.189,
+    "tread": 2.002,
+    "treads": 15
+   },
+   {
+    "name": "Castle Stair",
+    "width": 30.0,
+    "from": [
+     -477.9,
+     -25.0
+    ],
+    "to": [
+     -670.0,
+     -25.0
+    ],
+    "length": 192.1,
+    "z_from": 166.881,
+    "z_to": 224.178,
+    "rise": 1.219,
+    "tread": 2.511,
+    "treads": 48
+   },
+   {
+    "name": "Plaza North Steps",
+    "width": 14.0,
+    "from": [
+     -300.0,
+     -202.9
+    ],
+    "to": [
+     -300.0,
+     -223.0
+    ],
+    "length": 20.1,
+    "z_from": 166.881,
+    "z_to": 159.754,
+    "rise": 1.188,
+    "tread": 2.01,
+    "treads": 7
+   },
+   {
+    "name": "Plaza South Steps",
+    "width": 14.0,
+    "from": [
+     -300.0,
+     152.9
+    ],
+    "to": [
+     -300.0,
+     173.0
+    ],
+    "length": 20.1,
+    "z_from": 166.881,
+    "z_to": 160.908,
+    "rise": 1.195,
+    "tread": 2.01,
+    "treads": 6
+   },
+   {
+    "name": "Gate Causeway",
+    "width": 24.0,
+    "from": [
+     818.6,
+     -237.1
+    ],
+    "to": [
+     881.6,
+     -237.1
+    ],
+    "length": 63.0,
+    "z_from": 111.19,
+    "z_to": 108.65,
+    "rise": 0.847,
+    "tread": 1.0,
+    "treads": 14
+   },
+   {
+    "name": "Gate Terrace Steps",
+    "width": 16.0,
+    "from": [
+     903.6,
+     -220.1
+    ],
+    "to": [
+     903.6,
+     -190.1
+    ],
+    "length": 30.0,
+    "z_from": 106.11,
+    "z_to": 93.452,
+    "rise": 1.151,
+    "tread": 2.0,
+    "treads": 12
+   },
+   {
+    "name": "Chapel Steps",
+    "width": 14.0,
+    "from": [
+     -140.0,
+     -262.0
+    ],
+    "to": [
+     -57.0,
+     -262.0
+    ],
+    "length": 83.0,
+    "z_from": 156.737,
+    "z_to": 153.191,
+    "rise": 1.182,
+    "tread": 2.0,
+    "treads": 8
+   },
+   {
+    "name": "Quay Steps",
+    "width": 18.0,
+    "from": [
+     946.5,
+     152.0
+    ],
+    "to": [
+     967.0,
+     226.96
+    ],
+    "length": 77.7,
+    "z_from": 106.727,
+    "z_to": 107.474,
+    "rise": 0.746,
+    "tread": 2.018,
+    "treads": 4
+   },
+   {
+    "name": "Harbour Steps",
+    "width": 20.0,
+    "from": [
+     985.88,
+     212.15
+    ],
+    "to": [
+     1212.0,
+     140.0
+    ],
+    "length": 237.4,
+    "z_from": 107.095,
+    "z_to": 93.597,
+    "rise": 1.125,
+    "tread": 3.004,
+    "treads": 15
+   },
+   {
+    "name": "Harbour Steps Lower",
+    "width": 20.0,
+    "from": [
+     1212.0,
+     140.0
+    ],
+    "to": [
+     1212.0,
+     350.0
+    ],
+    "length": 210.0,
+    "z_from": 91.276,
+    "z_to": 5.196,
+    "rise": 1.196,
+    "tread": 2.0,
+    "treads": 73
+   },
+   {
+    "name": "Lighthouse Stair",
+    "width": 12.0,
+    "from": [
+     1385.0,
+     330.0
+    ],
+    "to": [
+     1578.0,
+     330.0
+    ],
+    "length": 193.0,
+    "z_from": 4.0,
+    "z_to": 80.5,
+    "rise": 1.195,
+    "tread": 2.0,
+    "treads": 65
+   },
+   {
+    "name": "Wall stair 1",
+    "width": 6.4,
+    "from": [
+     1002.17,
+     248.14
+    ],
+    "to": [
+     956.54,
+     274.32
+    ],
+    "length": 52.6,
+    "z_from": 83.753,
+    "z_to": 104.197,
+    "rise": 1.203,
+    "tread": 2.8,
+    "treads": 18
+   },
+   {
+    "name": "Wall stair 2",
+    "width": 6.4,
+    "from": [
+     626.1,
+     350.93
+    ],
+    "to": [
+     574.65,
+     361.87
+    ],
+    "length": 52.6,
+    "z_from": 119.386,
+    "z_to": 140.744,
+    "rise": 1.187,
+    "tread": 2.644,
+    "treads": 19
+   },
+   {
+    "name": "Wall stair 3",
+    "width": 6.4,
+    "from": [
+     323.8,
+     381.58
+    ],
+    "to": [
+     274.02,
+     380.37
+    ],
+    "length": 49.8,
+    "z_from": 132.365,
+    "z_to": 151.972,
+    "rise": 1.225,
+    "tread": 2.8,
+    "treads": 17
+   },
+   {
+    "name": "Wall stair 4",
+    "width": 6.4,
+    "from": [
+     -309.92,
+     325.23
+    ],
+    "to": [
+     -359.39,
+     319.47
+    ],
+    "length": 49.8,
+    "z_from": 141.467,
+    "z_to": 161.398,
+    "rise": 1.172,
+    "tread": 2.635,
+    "treads": 18
+   },
+   {
+    "name": "Wall stair 5",
+    "width": 6.4,
+    "from": [
+     -1011.12,
+     161.68
+    ],
+    "to": [
+     -1024.51,
+     116.62
+    ],
+    "length": 47.0,
+    "z_from": 235.083,
+    "z_to": 253.365,
+    "rise": 1.219,
+    "tread": 2.8,
+    "treads": 16
+   },
+   {
+    "name": "Wall stair 6",
+    "width": 6.4,
+    "from": [
+     -1008.76,
+     -145.72
+    ],
+    "to": [
+     -971.66,
+     -169.76
+    ],
+    "length": 44.2,
+    "z_from": 235.6,
+    "z_to": 252.002,
+    "rise": 1.172,
+    "tread": 2.8,
+    "treads": 15
+   },
+   {
+    "name": "Wall stair 7",
+    "width": 6.4,
+    "from": [
+     -418.61,
+     -325.69
+    ],
+    "to": [
+     -374.41,
+     -326.25
+    ],
+    "length": 44.2,
+    "z_from": 146.64,
+    "z_to": 162.893,
+    "rise": 1.161,
+    "tread": 2.8,
+    "treads": 15
+   },
+   {
+    "name": "Wall stair 8",
+    "width": 6.4,
+    "from": [
+     237.84,
+     -381.58
+    ],
+    "to": [
+     282.03,
+     -382.66
+    ],
+    "length": 44.2,
+    "z_from": 133.027,
+    "z_to": 149.793,
+    "rise": 1.198,
+    "tread": 2.8,
+    "treads": 15
+   },
+   {
+    "name": "Wall stair 9",
+    "width": 6.4,
+    "from": [
+     546.45,
+     -339.71
+    ],
+    "to": [
+     588.13,
+     -324.98
+    ],
+    "length": 44.2,
+    "z_from": 123.021,
+    "z_to": 139.047,
+    "rise": 1.233,
+    "tread": 3.015,
+    "treads": 14
+   },
+   {
+    "name": "Wall stair 10",
+    "width": 6.4,
+    "from": [
+     1157.31,
+     -54.94
+    ],
+    "to": [
+     1163.04,
+     -8.29
+    ],
+    "length": 47.0,
+    "z_from": 74.727,
+    "z_to": 92.747,
+    "rise": 1.201,
+    "tread": 2.8,
+    "treads": 16
+   },
+   {
+    "name": "Wall stair 11",
+    "width": 6.4,
+    "from": [
+     -620.74,
+     -87.37
+    ],
+    "to": [
+     -644.73,
+     -60.8
+    ],
+    "length": 35.8,
+    "z_from": 219.645,
+    "z_to": 233.008,
+    "rise": 1.215,
+    "tread": 2.8,
+    "treads": 12
+   },
+   {
+    "name": "Wall stair 12",
+    "width": 6.4,
+    "from": [
+     -601.06,
+     200.96
+    ],
+    "to": [
+     -634.55,
+     220.15
+    ],
+    "length": 38.6,
+    "z_from": 217.67,
+    "z_to": 231.964,
+    "rise": 1.191,
+    "tread": 2.8,
+    "treads": 13
+   }
+  ],
+  "bridge": {
+   "x": 903.6,
+   "y0": -290.6,
+   "y1": -600.0,
+   "z": 106.11,
+   "w": 28.0,
+   "clear": 25.0,
+   "pier": 10.0,
+   "spring": 78.11
+  },
+  "bridge_far_end": {
+   "blender": [
+    903.6,
+    -600.0,
+    106.11
+   ],
+   "roblox": [
+    -903.6,
+    106.11,
+    -600.0
+   ],
+   "heading": "Blender -Y, Roblox -Z",
+   "deck_width": 28.0
+  },
+  "docks": [
+   {
+    "name": "Dock Quay",
+    "kind": "quay",
+    "deck": 4.0
+   },
+   {
+    "name": "Pier 1",
+    "kind": "pier",
+    "deck": 4.0,
+    "length": 150,
+    "width": 12.0
+   },
+   {
+    "name": "Pier 2",
+    "kind": "pier",
+    "deck": 4.0,
+    "length": 150,
+    "width": 12.0
+   },
+   {
+    "name": "Pier 3",
+    "kind": "pier",
+    "deck": 4.0,
+    "length": 150,
+    "width": 12.0
+   },
+   {
+    "name": "Lighthouse Landing",
+    "kind": "quay",
+    "deck": 4.0
+   }
+  ],
+  "lighthouse": {
+   "centre": [
+    1640.0,
+    330.0
+   ],
+   "pad_z": 80.0,
+   "plinth_r": 22.0,
+   "plinth_z": 81.6
+  }
+ },
+ "notes": [
+  "Main Gate passage centred at (903.6, -272.1), floor 106.11 (highest rock under the passage 105.3)",
+  "castle curtain wall along the castle pad's inner edge (603 studs), gatehouse at (-692.0, -25.0)",
+  "North Bridge: from the gate at y -290.6 to y -600.0, deck 106.11, 3 arches of 50; far end Blender (903.6, -600.0, 106.11), Roblox (-903.6, 106.11, -600.0), heading Blender -Y = Roblox -Z",
+  "Harbour Steps: upper flight 237 long east from the water gate to a turning landing at 92.5, lower flight 210 long south over the bay to the docks at deck 4.0",
+  "12 stairs up to the wall-walk",
+  "plot #1 Aster Castle levelled: ground differs 11.3 under it, terrace 12.2 high",
+  "plot #2 Cathedral of the Star moved 24 studs",
+  "plot #2 Cathedral of the Star levelled: ground differs 13.0 under it, terrace 14.0 high",
+  "plot #3 Adventurers' Guild Hall levelled: ground differs 7.8 under it, terrace 8.9 high",
+  "plot #8 Royal Barracks moved 112 studs",
+  "plot #8 Royal Barracks levelled: ground differs 5.7 under it, terrace 6.6 high",
+  "plot #9 Star Tower (observatory) moved 52 studs",
+  "plot #9 Star Tower (observatory) levelled: ground differs 2.2 under it, terrace 3.4 high",
+  "plot #11 Town Hall moved 28 studs",
+  "plot #11 Town Hall levelled: ground differs 3.8 under it, terrace 4.8 high",
+  "plot #13 Hall of Records (library) levelled: ground differs 3.6 under it, terrace 4.5 high",
+  "plot #14 Apothecary levelled: ground differs 3.5 under it, terrace 4.5 high",
+  "plot #15 Aster Exchange (bank) levelled: ground differs 3.0 under it, terrace 4.0 high",
+  "plot #17 Wayfarer's Inn levelled: ground differs 4.7 under it, terrace 5.7 high",
+  "plot #19 Smithy moved 28 studs",
+  "plot #20 Artisans' Workshop levelled: ground differs 5.0 under it, terrace 6.0 high",
+  "plot #21 Armoury levelled: ground differs 3.2 under it, terrace 4.1 high",
+  "plot #22 Harbourmaster's Office moved 68 studs",
+  "plot #22 Harbourmaster's Office levelled: ground differs 4.3 under it, terrace 5.4 high",
+  "plot #23 Great Warehouse levelled: ground differs 5.0 under it, terrace 6.0 high",
+  "plot #24 Fish Market (open hall) levelled: ground differs 4.1 under it, terrace 5.2 high",
+  "plot #25 Shipwright's Yard moved 36 studs",
+  "plot #25 Shipwright's Yard levelled: ground differs 3.4 under it, terrace 4.3 high",
+  "plot #26 Gate Guard Barracks moved 40 studs",
+  "plot #26 Gate Guard Barracks levelled: ground differs 3.4 under it, terrace 4.4 high",
+  "plot #27 Stables moved 120 studs",
+  "plot #27 Stables levelled: ground differs 3.8 under it, terrace 4.7 high",
+  "plot #28 Herbalist's Cottage moved 48 studs",
+  "plot #29 Scholar's House moved 60 studs",
+  "plot #30 Tower House moved 28 studs",
+  "plot #31 Twin-Gable Family House moved 24 studs",
+  "plot #34 Bakery House moved 36 studs",
+  "plot #34 Bakery House levelled: ground differs 3.4 under it, terrace 4.5 high",
+  "plot #35 Carpenter's House moved 72 studs",
+  "plot #35 Carpenter's House levelled: ground differs 3.2 under it, terrace 4.3 high",
+  "plot #36 Garden Villa moved 80 studs",
+  "plot #36 Garden Villa levelled: ground differs 3.5 under it, terrace 4.6 high",
+  "plot #37 Captain's House moved 52 studs",
+  "plot #38 Merchant's Townhouse moved 174 studs",
+  "plot #39 Fisherman's Cottage moved 120 studs"
+ ]
+}

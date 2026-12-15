@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>Fae Ascent build progress</title>
+<style>
+body{margin:0;background:#15171c;color:#e8e6df;font:15px system-ui,sans-serif}
+header{padding:14px 22px;background:#1d2027;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}
+.pill{padding:4px 12px;border-radius:99px;background:#2a2e38}.on{background:#2f6b3f}
+main{display:grid;grid-template-columns:300px 1fr;gap:20px;padding:20px}
+.step{padding:8px 12px;margin-bottom:6px;border-radius:8px;background:#1d2027;display:flex;gap:10px}
+.done{color:#8bd49c}.doing{color:#f2c260;background:#2b2819}.todo{color:#8a8f9c}
+.big{width:100%;border-radius:10px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
+.grid div{background:#1d2027;border-radius:8px;overflow:hidden;font-size:12px;color:#9aa0ac}
+.grid img{width:100%;display:block}.grid span{display:block;padding:4px 8px}
+small{color:#8a8f9c}
+</style>
+<header><h1>Fae Ascent: City of Aster</h1><span class="pill" id="bl"></span><span class="pill" id="tk"></span><small id="now"></small></header>
+<main><section><h3>Build order</h3><div id="steps"></div><h3>Latest files</h3><div id="fbx"></div></section>
+<section><h3>Newest preview <small id="cap"></small></h3><img class="big" id="big"><div class="grid" id="grid"></div></section></main>
+<script>
+let last="";
+async function tick(){
+  const d=await (await fetch("/api")).json();
+  now.textContent="updated "+d.now;
+  bl.textContent="Blender: "+(d.blender?"open":"closed");bl.className="pill"+(d.blender?" on":"");
+  tk.textContent=d.active_tasks?d.active_tasks+" job(s) working":"idle";tk.className="pill"+(d.active_tasks?" on":"");
+  steps.innerHTML=d.progress.steps.map(s=>`<div class="step ${s.state}">${s.state=="done"?"&#10003;":s.state=="doing"?"&#9654;":"&#9675;"} ${s.name}</div>`).join("");
+  fbx.innerHTML=d.fbx.map(f=>`<div class="step todo">${f.name} ${f.mb} MB <small>${f.ago}</small></div>`).join("");
+  if(d.pics.length){const p=d.pics[0];const key=p.name+p.v;
+    if(key!==last){last=key;big.src="/img/"+p.name+"?v="+p.v;cap.textContent=p.name+" ("+p.ago+")";
+      grid.innerHTML=d.pics.slice(1).map(q=>`<div><img src="/img/${q.name}?v=${q.v}"><span>${q.name} ${q.ago}</span></div>`).join("");}}
+}
+tick();setInterval(tick,4000);
+</script>

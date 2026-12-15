@@ -1,0 +1,41 @@
+{
+ "title": "City of Aster build",
+ "steps": [
+  {
+   "name": "Island terrain (rock cliff, pads)",
+   "state": "done"
+  },
+  {
+   "name": "City masterplan approved",
+   "state": "done"
+  },
+  {
+   "name": "Plaza: Star Fountain and Colonnade",
+   "state": "done"
+  },
+  {
+   "name": "Adventurers' Guild Hall",
+   "state": "done"
+  },
+  {
+   "name": "Foundation: walls, gates, streets, stair, bridge, plot markings",
+   "state": "done"
+  },
+  {
+   "name": "Cathedral of the Star",
+   "state": "done"
+  },
+  {
+   "name": "Aster Castle",
+   "state": "doing"
+  },
+  {
+   "name": "Shops, workshops and houses (33 more)",
+   "state": "todo"
+  },
+  {
+   "name": "Harbour, docks and lighthouse",
+   "state": "todo"
+  }
+ ]
+}
