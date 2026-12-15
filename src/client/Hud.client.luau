@@ -328,7 +328,7 @@ local function flash(colour: Color3, strength: number)
 	tint, tintColour = math.max(tint, strength), colour
 end
 
--- dot cursor
+-- dot cursor, and the locked crosshair: dot, four chevrons and a slowly turning ring
 local cursorGui = screen("Cursor", 20, false)
 cursorGui.IgnoreGuiInset = true
 local cursor = make("Frame", {
@@ -339,6 +339,66 @@ local cursor = make("Frame", {
 }, cursorGui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, cursor)
 make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.5, Transparency = 0.25 }, cursor)
+
+local CROSS = 132
+local crosshair = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.fromOffset(CROSS, CROSS),
+	BackgroundTransparency = 1,
+	Visible = false,
+}, cursorGui)
+local function stroke(parent: Instance, x: number, y: number, w: number, rotation: number): Frame
+	local b = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, 2),
+		Rotation = rotation,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+	}, parent)
+	make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1, Transparency = 0.45 }, b)
+	return b
+end
+local middle = CROSS / 2
+local centreDot = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromOffset(middle, middle),
+	Size = UDim2.fromOffset(6, 6),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, crosshair)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, centreDot)
+make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.2, Transparency = 0.35 }, centreDot)
+
+local arrows: { Frame } = {}
+for k = 0, 3 do
+	local arm = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(middle, middle),
+		Size = UDim2.fromOffset(CROSS, CROSS),
+		BackgroundTransparency = 1,
+		Rotation = k * 90,
+	}, crosshair)
+	stroke(arm, middle - 3.2, middle, 9, -45)
+	stroke(arm, middle + 3.2, middle, 9, 45)
+	table.insert(arrows, arm)
+end
+
+local turning = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromOffset(middle, middle),
+	Size = UDim2.fromOffset(CROSS, CROSS),
+	BackgroundTransparency = 1,
+}, crosshair)
+local DASHES, RING = 24, 56
+for i = 0, DASHES - 1 do
+	if i % 6 ~= 5 then
+		local a = math.rad(i * 360 / DASHES)
+		stroke(turning, middle + math.sin(a) * RING, middle - math.cos(a) * RING, 11, math.deg(a)).BackgroundTransparency =
+			0.25
+	end
+end
+local ringAngle = 0
 
 -- guide: chevrons along the road and a marker over the destination
 local trail = make("Folder", { Name = "GuideTrail" }, workspace)
@@ -460,13 +520,28 @@ end
 
 RunService.PreRender:Connect(function(dt: number)
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	cursor.Visible = mouse
+	local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+	cursor.Visible = mouse and not held
+	crosshair.Visible = mouse and held
 	UserInputService.MouseIconEnabled = not mouse
 	if mouse then
-		local at = if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-			then workspace.CurrentCamera.ViewportSize / 2
-			else UserInputService:GetMouseLocation()
+		local at = if held then workspace.CurrentCamera.ViewportSize / 2 else UserInputService:GetMouseLocation()
 		cursor.Position = UDim2.fromOffset(at.X, at.Y)
+		crosshair.Position = UDim2.fromOffset(at.X, at.Y)
+	end
+	if crosshair.Visible then
+		local rush = player:GetAttribute("Rush") or 0
+		ringAngle = (ringAngle + dt * (12 + rush * 70)) % 360
+		turning.Rotation = ringAngle
+		local reach = 17 + rush * 15
+		for _, arm in arrows do
+			for _, b in arm:GetChildren() do
+				if b:IsA("Frame") then
+					b.Position = UDim2.fromOffset(b.Position.X.Offset, middle - reach)
+				end
+			end
+		end
+		turning.Size = UDim2.fromOffset(CROSS + rush * 18, CROSS + rush * 18)
 	end
 
 	local char = player.Character

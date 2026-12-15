@@ -475,7 +475,10 @@ RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1,
 	end
 	offset = offset:Lerp(if locked then SHOULDER else Vector3.zero, math.min(1, dt * 12))
 	local jolt = if player:GetAttribute("Shake") == false then 0 else shake
-	camera.CFrame *= CFrame.new(offset + Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * jolt)
+	local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2
+	camera.CFrame *= CFrame.new(
+		offset + Vector3.new(math.random() - 0.5, math.random() - 0.5, drift * 0) * jolt + Vector3.new(0, 0, drift)
+	)
 	local alive = hum.Health > 0
 	local ui = player:GetAttribute("UIOpen") == true
 	hum.AutoRotate = not locked or ui
@@ -625,7 +628,7 @@ do
 	end
 	table.insert(slots, { names = info[3], shade = shade, timer = timer, stroke = stroke })
 end
-local camHint = label(hud, "V: camera lock", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
+local camHint = label(hud, "V: lock crosshair", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
 camHint.TextColor3 = Color3.new(1, 1, 1)
 camHint.TextStrokeTransparency = 0.3
 camHint.Text = "T talk   Shift sprint   F dash   I menu   M map   V camera"

@@ -512,15 +512,19 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 end)
 
--- field of view and wind streaks sell the speed
+-- field of view is held at 70 and only opens up with speed; the camera also drifts back a little
+local smoothRush = 0
 RunService.PreRender:Connect(function(dt: number)
 	local _, root = parts()
 	if not root then
 		return
 	end
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	local rush = math.clamp((speed - 22) / 60, 0, 1)
-	camera.FieldOfView += (70 + rush * 10 - camera.FieldOfView) * math.min(1, dt * 8)
+	local wanted = math.clamp((speed - 24) / 70, 0, 1)
+	smoothRush += (wanted - smoothRush) * math.min(1, dt * (if wanted > smoothRush then 4 else 2.2))
+	local rush = smoothRush
+	player:SetAttribute("Rush", rush)
+	camera.FieldOfView = 70 + rush * 13
 	if player:GetAttribute("Effects") ~= false and rush > 0.12 and math.random() < rush then
 		local angle, radius = math.random() * math.pi * 2, math.random(70, 140) / 10
 		local cf = camera.CFrame * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -22)
