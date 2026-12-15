@@ -341,6 +341,7 @@ local cursor = make("Frame", {
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, cursor)
 make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.5, Transparency = 0.25 }, cursor)
 
+local USE_CROSSHAIR = false -- the dynamic crosshair is parked; the plain dot is back
 local CROSS = 104
 local function pic(id: number): string
 	return if id > 0 then `rbxassetid://{id}` else ""
@@ -514,8 +515,8 @@ end)
 RunService.PreRender:Connect(function(dt: number)
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-	cursor.Visible = mouse and not held
-	crosshair.Visible = mouse and held
+	cursor.Visible = mouse and not (held and USE_CROSSHAIR)
+	crosshair.Visible = mouse and held and USE_CROSSHAIR
 	UserInputService.MouseIconEnabled = not mouse
 	if mouse then
 		local at = if held then workspace.CurrentCamera.ViewportSize / 2 else UserInputService:GetMouseLocation()
