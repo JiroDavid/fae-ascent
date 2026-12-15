@@ -153,6 +153,12 @@ def building():
     a.box(a.props, base, (1.8, 0, top + 30.2), (2.2, 0.3, 2.0), GOLD)
     a.solid(base, (0, 0, (H1 + H2) / 2 + 1), (W - 1, D - 1, H1 + H2 + 2))
     a.solid(base, (0, 0, z3 + 10), (W - 6, D - 8, 20))
+    # the big banner on the cross gable, hung from a pole under the ridge
+    gy = -39.4
+    a.box(a.props, base, (0, gy, z3 + 14.4), (11.5, 0.7, 0.7), IRON)
+    a.box(a.props, base, (-5.9, gy, z3 + 14.4), (1.0, 1.0, 1.0), GOLD, 0.3)
+    a.box(a.props, base, (5.9, gy, z3 + 14.4), (1.0, 1.0, 1.0), GOLD, 0.3)
+    a.banner(base, 0, gy - 0.3, z3 + 14.0, 8.6, 13.5, RED)
     # banners, lanterns and bunting at the player's size
     for s in (-1, 1):
         a.banner(base, s * 25, -D / 2 - 3.2, z2 + 11, 5, 13, RED)

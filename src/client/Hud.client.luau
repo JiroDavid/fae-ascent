@@ -13,6 +13,7 @@ local Route = require(Shared.Rules.Route)
 local Progression = require(Shared.Rules.Progression)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
+local UiArt = require(script.Parent:WaitForChild("UiArt"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -340,65 +341,51 @@ local cursor = make("Frame", {
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, cursor)
 make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.5, Transparency = 0.25 }, cursor)
 
-local CROSS = 132
+local CROSS = 104
+local function pic(id: number): string
+	return if id > 0 then `rbxassetid://{id}` else ""
+end
 local crosshair = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Size = UDim2.fromOffset(CROSS, CROSS),
 	BackgroundTransparency = 1,
 	Visible = false,
 }, cursorGui)
-local function stroke(parent: Instance, x: number, y: number, w: number, rotation: number): Frame
-	local b = make("Frame", {
+local function layer(id: number): ImageLabel
+	return make("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(w, 2),
-		Rotation = rotation,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
-	}, parent)
-	make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1, Transparency = 0.45 }, b)
-	return b
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = pic(id),
+	}, crosshair)
 end
-local middle = CROSS / 2
-local centreDot = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromOffset(middle, middle),
-	Size = UDim2.fromOffset(6, 6),
-	BackgroundColor3 = Color3.new(1, 1, 1),
-	BorderSizePixel = 0,
-}, crosshair)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, centreDot)
-make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.2, Transparency = 0.35 }, centreDot)
-
-local arrows: { Frame } = {}
+local turning = layer(UiArt.crosshairDiamond)
+layer(UiArt.crosshairCore)
+local arrows: { ImageLabel } = {}
 for k = 0, 3 do
 	local arm = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(middle, middle),
-		Size = UDim2.fromOffset(CROSS, CROSS),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Rotation = k * 90,
 	}, crosshair)
-	stroke(arm, middle - 3.2, middle, 9, -45)
-	stroke(arm, middle + 3.2, middle, 9, 45)
-	table.insert(arrows, arm)
-end
-
-local turning = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromOffset(middle, middle),
-	Size = UDim2.fromOffset(CROSS, CROSS),
-	BackgroundTransparency = 1,
-}, crosshair)
-local DASHES, RING = 24, 56
-for i = 0, DASHES - 1 do
-	if i % 6 ~= 5 then
-		local a = math.rad(i * 360 / DASHES)
-		stroke(turning, middle + math.sin(a) * RING, middle - math.cos(a) * RING, 11, math.deg(a)).BackgroundTransparency =
-			0.25
-	end
+	table.insert(
+		arrows,
+		make("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = pic(UiArt.crosshairChevron),
+		}, arm)
+	)
 end
 local ringAngle = 0
+-- springs give the crosshair a bounce: it overshoots and settles instead of easing out
+local spread, spreadSpeed = 0, 0
+local lastState = Enum.HumanoidStateType.None
 
 -- guide: chevrons along the road and a marker over the destination
 local trail = make("Folder", { Name = "GuideTrail" }, workspace)
@@ -518,6 +505,12 @@ local function areaName(position: Vector3): string
 	return "Verdant Sanctuary"
 end
 
+UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		spreadSpeed += 5
+	end
+end)
+
 RunService.PreRender:Connect(function(dt: number)
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
@@ -530,18 +523,17 @@ RunService.PreRender:Connect(function(dt: number)
 		crosshair.Position = UDim2.fromOffset(at.X, at.Y)
 	end
 	if crosshair.Visible then
-		local rush = player:GetAttribute("Rush") or 0
-		ringAngle = (ringAngle + dt * (12 + rush * 70)) % 360
+		local rush = (player:GetAttribute("Rush") or 0) :: number
+		local step = math.min(dt, 1 / 30)
+		spreadSpeed += (230 * (rush * 1.4 - spread) - 9 * spreadSpeed) * step
+		spread += spreadSpeed * step
+		ringAngle = (ringAngle + dt * (16 + math.abs(spreadSpeed) * 22 + rush * 60)) % 360
 		turning.Rotation = ringAngle
-		local reach = 17 + rush * 15
-		for _, arm in arrows do
-			for _, b in arm:GetChildren() do
-				if b:IsA("Frame") then
-					b.Position = UDim2.fromOffset(b.Position.X.Offset, middle - reach)
-				end
-			end
+		local grow = 1 + math.max(-0.2, spread) * 0.16
+		turning.Size = UDim2.fromScale(grow, grow)
+		for _, tip in arrows do
+			tip.Position = UDim2.new(0.5, 0, 0.5, -spread * 9)
 		end
-		turning.Size = UDim2.fromOffset(CROSS + rush * 18, CROSS + rush * 18)
 	end
 
 	local char = player.Character
@@ -549,6 +541,13 @@ RunService.PreRender:Connect(function(dt: number)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and hum) then
 		return
+	end
+	local state = hum:GetState()
+	if state ~= lastState then
+		if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Landed then
+			spreadSpeed += if state == Enum.HumanoidStateType.Landed then 7 else 4
+		end
+		lastState = state
 	end
 	local position, look = root.Position, root.CFrame.LookVector
 	scroll(position.X, position.Z)
