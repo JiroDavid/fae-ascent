@@ -21,8 +21,8 @@ local LOOK = {
 		ColorShift_Top = { rgb(0, 0, 0), rgb(150, 175, 255) },
 	},
 	Atmosphere = {
-		Density = { 0.25, 0.27 },
-		Haze = { 1.4, 1.2 },
+		Density = { 0.3, 0.3 },
+		Haze = { 2.2, 2.2 },
 		Glare = { 0.2, 0 },
 		Color = { rgb(196, 214, 240), rgb(72, 86, 140) },
 		Decay = { rgb(120, 150, 196), rgb(34, 38, 84) },

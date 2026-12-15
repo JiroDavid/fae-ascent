@@ -14,15 +14,15 @@ return {
 		assert(Guide.target(p, 0, 10).x == Map.npcs.guide[1])
 		p.quests.active = { earn_supper = 0 }
 		p.quests.done = { first_blade = true, sharper_edge = true }
-		assert(Guide.target(p, -340, 0).label == "Copper Ore")
+		assert(Guide.target(p, -1790, 1500).label == "Copper Ore")
 		p.quests.active = {}
 		p.quests.done = { first_blade = true, sharper_edge = true, earn_supper = true, shadow_at_gate = true }
 		assert(Guide.target(p, 0, 10) == nil)
 	end,
 	["long trips follow the roads"] = function()
-		local path = Route.find(0, 0, Map.areas.cloister.x, Map.areas.cloister.z)
+		local path = Route.find(Map.spawn[1], Map.spawn[2], Map.areas.cloister.x, Map.areas.cloister.z)
 		assert(#path > 3)
-		assert(path[1][1] == 0 and path[#path][1] == Map.areas.cloister.x)
+		assert(path[1][1] == Map.spawn[1] and path[#path][1] == Map.areas.cloister.x)
 		for i = 2, #path - 1 do
 			assert(Map.roadDistance(path[i][1], path[i][2]) < 7)
 		end

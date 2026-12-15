@@ -119,7 +119,7 @@ function CombatService.start(mobs: Folder)
 		end)
 	end
 	for _, spot in Map.dummies do
-		task.spawn(spawnDummy, Vector3.new(spot[1], Map.GROUND + 3, spot[2]))
+		task.spawn(spawnDummy, Vector3.new(spot[1], Map.height(spot[1], spot[2]) + 3, spot[2]))
 	end
 end
 

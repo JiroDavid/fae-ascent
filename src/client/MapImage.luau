@@ -117,12 +117,12 @@ local function paint(PIXELS: number): buffer
 		local roof = roofs[i % #roofs + 1]
 		box(h.x, h.z, h.hx * 2, h.hz * 2, roof[1] + 30, roof[2] + 30, roof[3] + 30)
 	end
-	local c = Map.CITY
-	for _, z in { c.z0, c.z1 } do
-		box((c.x0 + c.x1) / 2, z, c.x1 - c.x0, 8, 196, 190, 178)
-	end
-	for _, x in { c.x0, c.x1 } do
-		box(x, (c.z0 + c.z1) / 2, 8, c.z1 - c.z0, 196, 190, 178)
+	for i, a in Map.town do
+		local b = Map.town[i % #Map.town + 1]
+		local steps = math.ceil(math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) / 10)
+		for k = 0, steps do
+			disc(a[1] + (b[1] - a[1]) * k / steps, a[2] + (b[2] - a[2]) * k / steps, 9, 196, 190, 178)
+		end
 	end
 	disc(Map.PLAZA.x, Map.PLAZA.z, 20, 96, 180, 214)
 	local church, k, gate = Map.areas.cathedral, Map.areas.cloister, Map.areas.arena
@@ -138,8 +138,7 @@ local function paint(PIXELS: number): buffer
 		disc(gate.x + math.cos(a) * 80, gate.z + math.sin(a) * 80, 4, 204, 200, 188)
 	end
 	disc(Map.tower[1], Map.tower[2], 95, 208, 206, 214)
-	local lake = Map.areas.lake
-	box(lake.x - lake.r + 16, lake.z, 44, 10, 134, 96, 62) -- dock
+	box(-2170, 1330, 120, 10, 134, 96, 62) -- dock
 
 	return pixels
 end

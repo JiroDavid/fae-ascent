@@ -11,7 +11,7 @@ end
 
 return {
 	["in the city you see at most four nearby halls and the tower"] = function()
-		local shown = Waypoints.pick(0, 610, nil)
+		local shown = Waypoints.pick(Map.spawn[1], Map.spawn[2], nil)
 		local halls, others = 0, 0
 		for _, entry in shown do
 			if entry.poi.kind == "hall" then
@@ -25,9 +25,9 @@ return {
 	end,
 	["outside the walls you see the three nearest places and no halls"] = function()
 		local lake = Map.areas.lake
-		local shown = Waypoints.pick(330, 200, nil)
+		local shown = Waypoints.pick(-1300, 1400, nil)
 		assert(#shown == 4, #shown)
-		assert(ids(shown).lake and ids(shown).meadow and ids(shown).tower, lake.name)
+		assert(ids(shown).lake and ids(shown).orchard and ids(shown).tower, lake.name)
 		for _, entry in shown do
 			assert(entry.poi.kind ~= "hall")
 		end
@@ -40,6 +40,6 @@ return {
 			end
 		end
 		assert(not ids(Waypoints.pick(door.x, door.z + 5, nil)).smithy)
-		assert(not ids(Waypoints.pick(0, 610, { x = door.x, z = door.z })).smithy)
+		assert(not ids(Waypoints.pick(Map.spawn[1], Map.spawn[2], { x = door.x, z = door.z })).smithy)
 	end,
 }

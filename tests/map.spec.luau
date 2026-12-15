@@ -1,4 +1,5 @@
 local Map = require("../src/shared/Data/MapLayout")
+local Land = require("../src/shared/Data/Land")
 local Route = require("../src/shared/Rules/Route")
 
 local function overlaps(a, b)
@@ -6,39 +7,69 @@ local function overlaps(a, b)
 end
 
 return {
-	["the frontier has height worth flying over"] = function()
-		assert(Map.SIZE >= 5000)
-		assert(Map.height(2000, -2700) < Map.GROUND, "no river in the gorge")
-		assert(Map.height(-2500, -800) > 280, "no mesa")
-		assert(Map.material(Map.greatLake.x + 500, Map.greatLake.z) == "Water")
-		local peak = 0
-		for x = -4000, 4000, 100 do
-			peak = math.max(peak, Map.height(x, -3600))
+	["the town climbs from the harbour to the crown hill"] = function()
+		local function near(x, z, h)
+			assert(
+				math.abs(Map.height(x, z) - (Map.GROUND + h)) < 3,
+				`{x},{z} is {Map.height(x, z)}, want {Map.GROUND + h}`
+			)
 		end
-		assert(peak > 600, peak)
+		near(800, 2450, 4)
+		near(-520, 2620, 30)
+		near(700, 2100, 80)
+		near(-1000, 1950, 140)
+		assert(Map.inCity(Map.spawn[1], Map.spawn[2]))
+		assert(Map.height(Map.spawn[1], Map.spawn[2]) > Map.GROUND + 1)
+	end,
+	["there is water in the bay, the canal, the gorge and the lake"] = function()
+		for _, spot in { { 0, 3600 }, { 350, 2700 }, { -260, 2000 }, { 200, -420 }, { -2700, 1500 } } do
+			assert(Map.material(spot[1], spot[2]) == "Water", `dry at {spot[1]},{spot[2]}`)
+		end
+	end,
+	["the tower is a long flight from the town gate, with heights on the way"] = function()
+		assert(1640 - Map.areas.arena.z > 3500)
+		assert(Map.height(-2300, -1500) > 320, "no mesa")
+		local peak = 0
+		for x = -3000, 3000, 100 do
+			peak = math.max(peak, Map.height(x, -3500))
+		end
+		assert(peak > 120, peak)
+	end,
+	["every road can be walked, or bridges what it cannot"] = function()
+		for r, road in Map.roads do
+			for i = 1, #road - 1 do
+				local ax, az, bx, bz = road[i][1], road[i][2], road[i + 1][1], road[i + 1][2]
+				local length = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+				local last: number? = nil
+				for d = 0, length, 6 do
+					local x, z = ax + (bx - ax) * d / length, az + (bz - az) * d / length
+					if Land.chasm(x, z) then
+						last = nil
+						continue
+					end
+					local h = Map.height(x, z)
+					assert(h > Map.GROUND - 0.5, `road {r} in water at {math.round(x)},{math.round(z)}`)
+					assert(
+						not last or math.abs(h - (last :: number)) < 6,
+						`road {r} steep at {math.round(x)},{math.round(z)}`
+					)
+					last = h
+				end
+			end
+		end
 	end,
 	["you spawn at one end and the tower is at the other"] = function()
-		assert(Map.spawn[2] > 600 and Map.tower[2] < -700)
-		assert(Map.inCity(Map.spawn[1], Map.spawn[2]))
+		assert(Map.spawn[2] > 2000 and Map.tower[2] < -2000)
 	end,
-	["the city is flat, the lake and river are water, the rim is mountain"] = function()
-		assert(Map.height(0, 500) == Map.GROUND and Map.height(200, 300) == Map.GROUND)
-		assert(Map.material(Map.areas.lake.x, Map.areas.lake.z) == "Water")
-		assert(Map.material(120, Map.riverAt(120)) == "Water")
-		assert(Map.height(4990, 0) > Map.GROUND + 200)
-	end,
-	["the city is dense and nothing sits on a street or another building"] = function()
-		local all = Map.buildings()
-		assert(#all > 90, #all)
-		for i, a in all do
-			assert(Map.inCity(a.x, a.z), "outside walls")
-			assert(Map.roadDistance(a.x, a.z) > math.min(a.hx, a.hz) + 3, "on a street")
-			for j = i + 1, #all do
-				assert(not overlaps(a, all[j]), "buildings overlap")
+	["buildings stand on flat ground"] = function()
+		for _, h in Map.halls do
+			local centre = Map.height(h.x, h.z)
+			for _, dx in { -h.hx, h.hx } do
+				for _, dz in { -h.hz, h.hz } do
+					assert(math.abs(Map.height(h.x + dx, h.z + dz) - centre) < 1, h.id)
+				end
 			end
-			for _, hall in Map.halls do
-				assert(not overlaps(a, hall), "covers " .. hall.name)
-			end
+			assert(centre > Map.GROUND + 1, h.id)
 		end
 	end,
 	["the townspeople stand inside their own halls"] = function()
