@@ -4,8 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
 local Land = require(ReplicatedStorage.Shared.Data.Land)
+local Town = require(game:GetService("ReplicatedStorage").Shared.Data.Town)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Kit = require(script.Parent.Kit)
+local Places = require(script.Parent.Places)
 
 local terrain = workspace.Terrain
 local world: Folder
@@ -303,59 +305,6 @@ local function lamp(x: number, z: number, parent: Instance)
 	lightOn(bulb, 24, 1.3)
 end
 
-local function bench(x: number, z: number, turn: number, parent: Instance)
-	if Kit.has("Bench") then
-		Kit.place("Bench", at(x, z, turn), parent)
-		Kit.collide("Bench", at(x, z, turn), parent)
-		return
-	end
-	local base = at(x, z, turn)
-	box(base * CFrame.new(0, 1.5, 0), Vector3.new(6, 0.4, 1.8), WOOD, Enum.Material.WoodPlanks, parent)
-	trim(base * CFrame.new(0, 2.8, 0.85), Vector3.new(6, 1.6, 0.3), WOOD, Enum.Material.WoodPlanks, parent)
-	for _, side in { -2.5, 2.5 } do
-		trim(base * CFrame.new(side, 0.7, 0), Vector3.new(0.4, 1.4, 1.6), IRON, Enum.Material.Metal, parent)
-	end
-end
-
-local function stall(x: number, z: number, turn: number, colour: Color3, parent: Instance)
-	if Kit.has("Stall") then
-		Kit.place("Stall", at(x, z, turn), parent)
-		Kit.collide("Stall", at(x, z, turn), parent)
-		return
-	end
-	local base = at(x, z, turn)
-	box(base * CFrame.new(0, 1.6, 0), Vector3.new(9, 3.2, 4), WOOD, Enum.Material.WoodPlanks, parent)
-	for _, sx in { -4.2, 4.2 } do
-		for _, sz in { -1.7, 1.7 } do
-			trim(base * CFrame.new(sx, 4.4, sz), Vector3.new(0.4, 8.8, 0.4), BEAM, Enum.Material.Wood, parent)
-		end
-	end
-	for i = 0, 5 do
-		trim(
-			base * CFrame.new(-4 + i * 1.6, 8.9, -0.3) * CFrame.Angles(math.rad(-14), 0, 0),
-			Vector3.new(1.6, 0.25, 6.4),
-			if i % 2 == 0 then colour else Color3.fromRGB(246, 240, 224),
-			Enum.Material.Fabric,
-			parent
-		)
-	end
-	local goods = {
-		Color3.fromRGB(230, 90, 60),
-		Color3.fromRGB(250, 190, 60),
-		Color3.fromRGB(120, 170, 70),
-		Color3.fromRGB(150, 90, 170),
-	}
-	for i = 0, 7 do
-		ball(
-			(base * CFrame.new(-3.4 + i * 0.95, 3.6, (i % 3) * 0.6 - 0.6)).Position,
-			0.9,
-			goods[i % 4 + 1],
-			Enum.Material.SmoothPlastic,
-			parent
-		)
-	end
-end
-
 local function banner(x: number, z: number, height: number, colour: Color3, parent: Instance)
 	local y = ground(x, z)
 	box(CFrame.new(x, y + height / 2, z), Vector3.new(0.5, height, 0.5), IRON, Enum.Material.Metal, parent)
@@ -368,10 +317,13 @@ local function leafTree(x: number, z: number, scale: number, turn: number, kind:
 	local base = CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0)
 	local trunk = 9 * scale
 	local stem = cylinder(Vector3.new(x, y - 0.5, z), trunk, 1.8 * scale, WOOD, Enum.Material.Wood, parent)
-	local asset = if kind == "pine" then "Pine" elseif kind == "blossom" then "Blossom" else "TreeA"
+	local asset = if kind == "pine"
+		then "Wood3"
+		elseif kind == "blossom" then "Wood2"
+		else "Wood" .. (1 + math.floor(turn * 7) % 4)
 	if Kit.has(asset) then
 		stem.Transparency, stem.CastShadow = 1, false
-		Kit.place(asset, base, parent, Vector3.one * scale)
+		Kit.place(asset, base, parent, Vector3.one * scale * 0.5)
 		return
 	end
 	if kind == "pine" then
@@ -444,110 +396,13 @@ local function window(base: CFrame, x: number, y: number, z: number, lit: boolea
 end
 
 local function house(b: Map.Building, parent: Instance)
-	local sideways = math.abs(math.sin(b.turn)) > 0.5
-	local wide, deep = (if sideways then b.hz else b.hx) * 2, (if sideways then b.hx else b.hz) * 2
-	local base = at(b.x, b.z, b.turn)
-	local asset = if b.storeys == 1 then "HouseB" elseif b.storeys == 2 then "HouseA" else "HouseC"
-	if Kit.has(asset) then
-		-- the kit house is 18.5 by 17 studs with its trim; stretch it onto this plot
-		local sx, sz = wide / 18.5, deep / 17
-		local made = Kit.place(asset, base, parent, Vector3.new(sx, (sx + sz) / 2, sz))
-		Kit.solid(made.Roof, Enum.CollisionFidelity.Hull)
-		Kit.collide(asset, base, parent, Vector3.new(sx, (sx + sz) / 2, sz))
-		return
+	local name = Town.HOMES[b.shape][1]
+	local origin = at(b.x, b.z, b.turn)
+	for suffix, mesh in Kit.place(name, origin, parent) do
+		-- a thousand roofs throwing shade is what costs frames
+		mesh.CastShadow = suffix:match("^Roof") ~= nil
 	end
-	local roof, plaster = ROOFS[b.style % #ROOFS + 1], PLASTER[b.style // 7 % #PLASTER + 1]
-	local stone = b.style % 4 == 0
-	local wall = if stone then STONE else plaster
-	local material = if stone then Enum.Material.Brick else Enum.Material.Plaster
-	local tall = 9.5
-	box(
-		base * CFrame.new(0, 0.6, 0),
-		Vector3.new(wide + 0.6, 1.2, deep + 0.6),
-		DARKSTONE,
-		Enum.Material.Cobblestone,
-		parent
-	)
-	for s = 0, b.storeys - 1 do
-		local y = 1.2 + s * tall
-		-- upper floors jut out over the street
-		local w, d = wide + (if s > 0 then 0.8 else 0), deep + (if s > 0 then 1 else 0)
-		local front = -d / 2 - 0.12
-		box(base * CFrame.new(0, y + tall / 2, 0), Vector3.new(w, tall, d), wall, material, parent)
-		trim(
-			base * CFrame.new(0, y + tall - 0.3, 0),
-			Vector3.new(w + 0.4, 0.6, d + 0.4),
-			BEAM,
-			Enum.Material.Wood,
-			parent
-		)
-		for _, side in { -1, 1 } do
-			trim(
-				base * CFrame.new(side * (w / 2 - 0.2), y + tall / 2, front + 0.1),
-				Vector3.new(0.6, tall, 0.3),
-				BEAM,
-				Enum.Material.Wood,
-				parent
-			)
-		end
-		local lit = (b.style + s) % 3 ~= 0
-		if s == 0 then
-			window(base, w / 4 + 0.6, y + 4.6, front, lit, parent)
-		else
-			window(base, -w / 4, y + 4.6, front, lit, parent)
-			window(base, w / 4, y + 4.6, front, not lit, parent)
-		end
-	end
-	trim(
-		base * CFrame.new(-wide / 5, 4.7, -deep / 2 - 0.15),
-		Vector3.new(4.4, 7.4, 0.4),
-		BEAM,
-		Enum.Material.Wood,
-		parent
-	)
-	trim(
-		base * CFrame.new(-wide / 5, 4.4, -deep / 2 - 0.35),
-		Vector3.new(3.4, 6.6, 0.3),
-		WOOD,
-		Enum.Material.WoodPlanks,
-		parent
-	)
-	trim(
-		base * CFrame.new(-wide / 5, 1.3, -deep / 2 - 1.2),
-		Vector3.new(5, 0.6, 2.2),
-		DARKSTONE,
-		Enum.Material.Slate,
-		parent
-	)
-	local top = 1.2 + b.storeys * tall
-	gable(base * CFrame.new(0, top, 0), wide + 0.8, deep + 1, math.min(9, deep * 0.45), roof, parent)
-	trim(base * CFrame.new(wide / 4, top + 5.5, deep / 6), Vector3.new(2, 7, 2), DARKSTONE, Enum.Material.Brick, parent)
-	if b.style % 3 == 1 then
-		trim(
-			base * CFrame.new(-wide / 5, 9.3, -deep / 2 - 1.5) * CFrame.Angles(math.rad(-22), 0, 0),
-			Vector3.new(6, 0.3, 3.2),
-			roof,
-			Enum.Material.Fabric,
-			parent
-		)
-	elseif b.style % 3 == 2 then
-		trim(
-			base * CFrame.new(wide / 4 + 0.6, 3.2, -deep / 2 - 0.7),
-			Vector3.new(3.4, 0.8, 1),
-			WOOD,
-			Enum.Material.Wood,
-			parent
-		)
-		for i = -1, 1 do
-			ball(
-				(base * CFrame.new(wide / 4 + 0.6 + i, 3.9, -deep / 2 - 0.7)).Position,
-				1.1,
-				ROOFS[(b.style + i + 1) % #ROOFS + 1],
-				Enum.Material.Grass,
-				parent
-			)
-		end
-	end
+	Kit.collide(name, origin, parent)
 end
 
 -- enterable halls -------------------------------------------------------------
@@ -609,12 +464,19 @@ local function kitHall(h: Map.Hall, index: number, parent: Instance)
 	-- local -Z is the door side
 	local base = at(h.x, h.z, if h.door == -1 then 0 else math.pi)
 	local wide, deep = h.hx * 2, h.hz * 2
-	local scale = Vector3.new(wide / 48, 1, deep / 40)
-	local roofs = { "HallRoof", "HallRoofR", "HallRoofG" }
-	for _, name in { "HallFront", "HallSides", "HallBack", "HallFloor", roofs[index % 3 + 1] } do
-		Kit.place(name, base, parent, scale)
-		Kit.collide(name, base, parent, scale)
-	end
+	local model: { [string]: string } = {
+		guild = "GuildHall",
+		smithy = "Smithy",
+		tavern = "Tavern",
+		bakery = "Bakery",
+		library = "Library",
+		tailor = "Tailor",
+		inn = "Inn",
+		store = "TradingPost",
+	}
+	Kit.place(model[h.id], base, parent)
+	Kit.collide(model[h.id], base, parent)
+	box(base * CFrame.new(0, 0.1, 0), Vector3.new(wide - 8, 0.6, deep - 4), WOOD, Enum.Material.WoodPlanks, parent)
 
 	-- x and z from the hall's centre, facing the door unless turned
 	local function put(name: string, x: number, y: number, z: number, turn: number?)
@@ -623,10 +485,10 @@ local function kitHall(h: Map.Hall, index: number, parent: Instance)
 		Kit.collide(name, origin, parent)
 		return made
 	end
+	local floor, back = 0.4, deep / 2 - 5
 	local function fire(name: string, x: number, z: number)
-		lightOn(put(name, x, 1.1, z).Glow, 22, 1.4)
+		lightOn(put(name, x, floor, z).Glow, 22, 1.4)
 	end
-	local floor, back = 1.1, deep / 2 - 3.2
 
 	for _, side in { -1, 1 } do
 		local spot = (base * CFrame.new(side * 9, 0, -deep / 2 - 3)).Position
@@ -634,7 +496,7 @@ local function kitHall(h: Map.Hall, index: number, parent: Instance)
 		put("Plant", side * (wide / 2 - 4), floor, -deep / 2 + 4)
 	end
 	local board = trim(
-		base * CFrame.new(0, 15.6, -deep / 2 - 0.9),
+		base * CFrame.new(0, 15.4, -deep / 2 - 2),
 		Vector3.new(13, 2.6, 0.4),
 		BEAM,
 		Enum.Material.WoodPlanks,
@@ -649,7 +511,7 @@ local function kitHall(h: Map.Hall, index: number, parent: Instance)
 	label.Parent = gui
 	gui.Parent = board
 	put("Rug", 0, floor, -1)
-	lightOn(put("Chandelier", 0, 19.6, 0).Glow, 40, 1.1)
+	lightOn(put("Chandelier", 0, 17.6, 0).Glow, 40, 1.1)
 
 	if h.id == "guild" then
 		put("Counter", 0, floor, back - 5)
@@ -996,77 +858,6 @@ end
 
 -- city ------------------------------------------------------------------------
 
-local function walls()
-	local w = group("Walls", true)
-	local function piece(a: Vector3, b: Vector3)
-		local length = (b - a).Magnitude
-		local middle = (a + b) / 2
-		local y = ground(middle.X, middle.Z)
-		-- no wall across the harbour mouth or the canal
-		if y < Map.GROUND + 1 then
-			return
-		end
-		local frame = CFrame.lookAt(Vector3.new(middle.X, y, middle.Z), Vector3.new(b.X, y, b.Z))
-		local scale = Vector3.new(length / 24, 1, 1)
-		if Kit.has("Wall") then
-			local turned = frame * CFrame.Angles(0, math.pi / 2, 0)
-			Kit.place("Wall", turned, w, scale)
-			Kit.collide("Wall", turned, w, scale)
-			-- footing, so a step in the ground never shows daylight
-			box(frame * CFrame.new(0, -10, 0), Vector3.new(7, 20, length), DARKSTONE, Enum.Material.Brick, w)
-			return
-		end
-		box(frame * CFrame.new(0, 6, 0), Vector3.new(7, 40, length), STONE, Enum.Material.Brick, w)
-	end
-	local function tower(x: number, z: number)
-		local y = ground(x, z)
-		if y < Map.GROUND + 1 then
-			return
-		end
-		if Kit.has("WallTower") then
-			local origin = CFrame.new(x, y, z)
-			Kit.place("WallTower", origin, w)
-			Kit.collide("WallTower", origin, w)
-			box(CFrame.new(x, y - 10, z), Vector3.new(18, 20, 18), DARKSTONE, Enum.Material.Brick, w)
-			return
-		end
-		cylinder(Vector3.new(x, y - 1, z), 40, 20, STONE, Enum.Material.Brick, w)
-	end
-	-- the north gate, where the country road leaves
-	local gx, gz = -260, 1622
-	local corners = Map.town
-	for i, a in corners do
-		local b = corners[i % #corners + 1]
-		local from, to = Vector3.new(a[1], 0, a[2]), Vector3.new(b[1], 0, b[2])
-		local count = math.max(1, math.round((to - from).Magnitude / 24))
-		for k = 1, count do
-			local p0, p1 = from:Lerp(to, (k - 1) / count), from:Lerp(to, k / count)
-			local middle = (p0 + p1) / 2
-			if (middle - Vector3.new(gx, 0, gz)).Magnitude > 26 then
-				piece(p0, p1)
-			end
-		end
-		tower(a[1], a[2])
-		local far = (to - from).Magnitude
-		for d = 220, far - 160, 220 do
-			local p = from:Lerp(to, d / far)
-			if (p - Vector3.new(gx, 0, gz)).Magnitude > 60 then
-				tower(p.X, p.Z)
-			end
-		end
-		task.wait()
-	end
-	for _, side in { -1, 1 } do
-		tower(gx + side * 30, gz + side * 4)
-		banner(gx + side * 14, gz - 14, 18, ROOFS[1], w)
-	end
-	if Kit.has("Gate") then
-		local frame = CFrame.new(gx, ground(gx, gz), gz)
-		Kit.place("Gate", frame, w)
-		Kit.collide("Gate", frame, w)
-	end
-end
-
 local WATER = "rbxassetid://115081210428144"
 
 -- a stream of water arcing from one point to another
@@ -1103,65 +894,110 @@ local function pour(from: Vector3, to: Vector3, rise: number, wide: number, spre
 end
 
 local function fountain(x: number, y: number, z: number, parent: Instance)
+	local BIG = 1.75
 	local origin = CFrame.new(x, y, z)
-	local made = Kit.place("Fountain", origin, parent)
-	Kit.collide("Fountain", origin, parent)
-	Kit.place("FountainWater", origin, parent).Body.Transparency = 0.2
+	local made = Kit.place("Fountain", origin, parent, Vector3.one * BIG)
+	Kit.collide("Fountain", origin, parent, Vector3.one * BIG)
+	Kit.place("FountainWater", origin, parent, Vector3.one * BIG).Body.Transparency = 0.2
 	local function on(a: number, r: number, h: number): Vector3
-		return Vector3.new(x + math.cos(a) * r, y + h, z + math.sin(a) * r)
+		return Vector3.new(x + math.cos(a) * r * BIG, y + h * BIG, z + math.sin(a) * r * BIG)
+	end
+	local function spray(at_: Vector3, rate: number, speed: number, size: number, fall: number, spread: number)
+		local spot = trim(CFrame.new(at_), Vector3.one * 0.2, STONE, Enum.Material.Marble, parent)
+		spot.Transparency = 1
+		local e = Instance.new("ParticleEmitter")
+		e.Color = ColorSequence.new(Color3.fromRGB(214, 244, 255))
+		e.Size, e.Transparency = NumberSequence.new(size, size * 0.3), NumberSequence.new(0.25, 1)
+		e.Lifetime, e.Rate, e.Speed = NumberRange.new(0.8, 1.3), rate, NumberRange.new(speed * 0.8, speed)
+		e.Acceleration, e.SpreadAngle = Vector3.new(0, -fall, 0), Vector2.new(spread, spread)
+		e.LightEmission = 0.5
+		e.Parent = spot
 	end
 	for i = 0, 13 do
 		local a = i / 14 * math.pi * 2
-		pour(on(a, 7.3, 9), on(a, 10.6, 1.8), 0.5, 1.6, 2.4, parent)
+		pour(on(a, 7.3, 9), on(a, 10.6, 1.8), 0.5, 2.8, 4.2, parent)
 		if i % 2 == 0 then
-			local splash = Instance.new("ParticleEmitter")
-			splash.Color = ColorSequence.new(Color3.fromRGB(220, 244, 255))
-			splash.Size, splash.Transparency = NumberSequence.new(0.35, 0.1), NumberSequence.new(0.3, 1)
-			splash.Lifetime, splash.Rate, splash.Speed = NumberRange.new(0.4, 0.6), 14, NumberRange.new(3, 5)
-			splash.Acceleration, splash.SpreadAngle = Vector3.new(0, -18, 0), Vector2.new(50, 50)
-			local spot = trim(CFrame.new(on(a, 10.6, 1.8)), Vector3.one * 0.2, STONE, Enum.Material.Marble, parent)
-			spot.Transparency = 1
-			splash.Parent = spot
+			spray(on(a, 10.6, 1.8), 16, 7, 0.8, 22, 50)
 		end
 	end
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2 + 0.2
-		pour(on(a, 3.9, 14.4), on(a, 5.6, 8.7), 0.5, 1, 1.5, parent)
+		pour(on(a, 3.9, 14.4), on(a, 5.6, 8.7), 0.5, 1.8, 2.6, parent)
 	end
 	for i = 0, 5 do
 		local a = i / 6 * math.pi * 2
-		pour(on(a, 0.4, 18.6), on(a, 2.8, 14.1), 2.6, 0.5, 0.9, parent)
+		pour(on(a, 0.4, 18.6), on(a, 2.8, 14.1), 2.6, 0.9, 1.6, parent)
 	end
-	lightOn(made.Body, 34, 0.8)
+	-- a ring of high jets arcing in from the edge of the square
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2 + 0.13
+		local from = Vector3.new(x + math.cos(a) * 36, y + 0.6, z + math.sin(a) * 36)
+		cylinder(from - Vector3.new(0, 1, 0), 2.4, 3.2, STONE, Enum.Material.Marble, parent)
+		pour(from + Vector3.new(0, 1.6, 0), on(a, 9, 2.2), 3.2, 0.7, 1.8, parent)
+		spray(on(a, 9, 2.2), 10, 6, 0.6, 24, 40)
+	end
+	spray(on(0, 0, 19), 60, 26, 1.3, 30, 9)
+	-- the heart crystal, turning light over the square
+	local heart = Vector3.new(x, y + 31 * BIG, z)
+	local crystal = Color3.fromRGB(56, 176, 255)
+	for i, size in { 4.2, 2.8 } do
+		local gem = trim(
+			CFrame.new(heart) * CFrame.Angles(math.rad(45), i * math.pi / 4, math.rad(35.26)),
+			Vector3.one * size,
+			crystal,
+			Enum.Material.Neon,
+			parent
+		)
+		gem.Transparency = if i == 1 then 0.7 else 0
+		if i == 1 then
+			gem.Material = Enum.Material.Glass
+		end
+		if i == 2 then
+			lightOn(gem, 60, 1.2)
+			local glow = gem:FindFirstChildOfClass("PointLight") :: PointLight
+			glow.Color = crystal
+			local motes = Instance.new("ParticleEmitter")
+			motes.Color = ColorSequence.new(crystal)
+			motes.Size, motes.Transparency = NumberSequence.new(0.6, 0), NumberSequence.new(0.1, 1)
+			motes.Lifetime, motes.Rate, motes.Speed = NumberRange.new(2, 3.5), 22, NumberRange.new(2, 6)
+			motes.SpreadAngle, motes.LightEmission = Vector2.new(180, 180), 1
+			motes.Parent = gem
+		end
+	end
+	for i = 0, 2 do
+		local tilt = CFrame.new(heart) * CFrame.Angles(math.rad(60 * i + 20), math.rad(60 * i), 0)
+		for k = 0, 23 do
+			local a, b = k / 24 * math.pi * 2, (k + 1) / 24 * math.pi * 2
+			local from = tilt * Vector3.new(math.cos(a), 0, math.sin(a)) * (6.5 + i * 1.6)
+			local to = tilt * Vector3.new(math.cos(b), 0, math.sin(b)) * (6.5 + i * 1.6)
+			trim(
+				CFrame.lookAt((from + to) / 2, to),
+				Vector3.new(0.55, 0.55, (to - from).Magnitude + 0.15),
+				Color3.fromRGB(232, 196, 110),
+				Enum.Material.Metal,
+				parent
+			)
+		end
+	end
+	lightOn(made.Body, 60, 1)
 	local glow = made.Body:FindFirstChildOfClass("PointLight") :: PointLight
 	glow.Color = Color3.fromRGB(130, 200, 255)
 end
 
 local function plaza()
-	local p = group("Plaza")
+	local p = group("Plaza", true)
 	local x, z = Map.PLAZA.x, Map.PLAZA.z
 	local y = ground(x, z)
-	cylinder(Vector3.new(x, y - 0.6, z), 1.4, 46, STONE, Enum.Material.Marble, p)
+	cylinder(Vector3.new(x, y - 0.6, z), 1.4, 80, STONE, Enum.Material.Marble, p)
 	fountain(x, y + 0.8, z, p)
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2 + math.pi / 8
-		local px, pz = x + math.cos(a) * 33, z + math.sin(a) * 33
-		if Map.roadDistance(px, pz) > 6 then
-			if i % 2 == 0 then
-				bench(px, pz, -a + math.pi / 2, p)
-			else
-				stall(px, pz, -a - math.pi / 2, ROOFS[i % #ROOFS + 1], p)
-			end
-		end
-		lamp(x + math.cos(a) * 40, z + math.sin(a) * 40, p)
-	end
 end
 
+-- the walled town: houses, halls and everything Town.props lists
 local function city()
 	local houses = group("Houses")
 	for i, b in Map.buildings() do
 		house(b, houses)
-		if i % 25 == 0 then
+		if i % 40 == 0 then
 			task.wait()
 		end
 	end
@@ -1170,114 +1006,39 @@ local function city()
 		hall(h, i, halls)
 		task.wait()
 	end
-	walls()
 	plaza()
 
-	local props = group("CityProps")
-	local c = Map.CITY
-	local function openAt(x: number, z: number, room: number): boolean
-		if not Map.inCity(x, z) or Map.material(x, z) == "Water" or ground(x, z) < Map.GROUND + 1 then
-			return false
+	local groups: { [string]: Model } = {}
+	local shaded = { Walls = true, Square = true, Court = true, Precinct = true }
+	for i, prop in Map.townProps() do
+		local parent = groups[prop.group]
+		if not parent then
+			-- the walls are the town's outline, so they never stream away
+			parent = group(prop.group, prop.group == "Walls")
+			groups[prop.group] = parent
 		end
-		if Map.roadDistance(x, z) < 8 or (x - Map.PLAZA.x) ^ 2 + (z - Map.PLAZA.z) ^ 2 < 66 ^ 2 then
-			return false
+		local y = prop.y or ground(prop.x, prop.z)
+		local origin = CFrame.new(prop.x, y, prop.z) * CFrame.Angles(0, prop.turn, 0)
+		local scale = if prop.scale then Vector3.one * prop.scale else nil
+		-- a wall piece stretches along its run only
+		if prop.scale and (prop.name == "WallSeg" or prop.name == "LowWall" or prop.name == "RockWall") then
+			scale = Vector3.new(prop.scale, 1, 1)
 		end
-		for _, b in Map.buildings() do
-			if math.abs(x - b.x) < b.hx + room and math.abs(z - b.z) < b.hz + room then
-				return false
-			end
+		for _, mesh in Kit.place(prop.name, origin, parent, scale) do
+			mesh.CastShadow = shaded[prop.group] == true
 		end
-		for _, h in Map.halls do
-			if math.abs(x - h.x) < h.hx + room + 2 and math.abs(z - h.z) < h.hz + room + 2 then
-				return false
-			end
+		Kit.collide(prop.name, origin, parent, scale)
+		if i % 60 == 0 then
+			task.wait()
 		end
-		return true
 	end
-	-- lamps down every street
-	for r, road in Map.roads do
-		if Map.widths[r] >= 13 then
-			for i = 1, #road - 1 do
-				local a, b = Vector2.new(road[i][1], road[i][2]), Vector2.new(road[i + 1][1], road[i + 1][2])
-				local length = (b - a).Magnitude
-				if length > 20 and Map.inCity(a.X, a.Y) and Map.inCity(b.X, b.Y) then
-					local unit = (b - a).Unit
-					local side = Vector2.new(-unit.Y, unit.X) * (Map.widths[r] / 2 + 1.2)
-					for d = 20, length - 16, 42 do
-						local p = a + unit * d + side
-						lamp(p.X, p.Y, props)
-					end
-				end
-			end
-		end
-		task.wait()
-	end
-	-- whatever space is left gets trees, crates, barrels and benches
-	local n = 0
-	for x = c.x0 + 12, c.x1 - 12, 26 do
-		for z = c.z0 + 12, c.z1 - 12, 26 do
-			local px, pz = x + math.noise(x / 7, z / 7, 1.5) * 5, z + math.noise(x / 7, z / 7, 9.5) * 5
-			if openAt(px, pz, 2) then
-				n += 1
-				if n % 7 == 0 then
-					leafTree(px, pz, 0.7, n, if n % 21 == 0 then "blossom" else "tree", props)
-				elseif n % 5 == 0 then
-					barrel(px, pz, props)
-				elseif n % 5 == 1 then
-					crate(px, pz, n, props)
-				elseif n % 17 == 0 then
-					bench(px, pz, n, props)
-				elseif Kit.has("Bush") then
-					Kit.place("Bush", at(px, pz, n), props, Vector3.one * 0.6)
-				else
-					ball(
-						Vector3.new(px, ground(px, pz) + 0.6, pz),
-						2.4,
-						Color3.fromRGB(72, 126, 56),
-						Enum.Material.Grass,
-						props
-					)
-				end
-			end
-		end
-		task.wait()
-	end
-	for _, z in { 290, 380, 470, 600, 690 } do
-		banner(-13, z, 16, ROOFS[2], props)
-		banner(12, z, 16, ROOFS[2], props)
-	end
-	for i, x in { -72, -54, -36, 36, 54, 72 } do
-		stall(x, 510 - 1, 0, ROOFS[i % #ROOFS + 1], props)
-	end
-	for i, z in { 636, 658, 680 } do
-		stall(-17, z, -math.pi / 2, ROOFS[(i + 1) % #ROOFS + 1], props)
-		stall(17, z, math.pi / 2, ROOFS[(i + 3) % #ROOFS + 1], props)
-	end
-	-- training yard and the spawn square
+
 	local yard = group("TrainingYard")
 	trim(
-		at(52, 738) * CFrame.new(0, 0.1, 0),
-		Vector3.new(52, 0.3, 30),
+		at(Map.dummies[2][1], Map.dummies[2][2]) * CFrame.new(0, 0.1, 0),
+		Vector3.new(14, 0.3, 52),
 		Color3.fromRGB(190, 164, 120),
 		Enum.Material.Sand,
-		yard
-	)
-	for _, x in { 27, 77 } do
-		for _, z in { 724, 752 } do
-			banner(x, z, 9, ROOFS[1], yard)
-		end
-	end
-	for _, side in { -1, 1 } do
-		lamp(side * 14, 762, yard)
-		leafTree(side * 22, 772, 1.1, side, "blossom", yard)
-		bench(side * 16, 748, side * math.pi / 2, yard)
-	end
-	cylinder(
-		Vector3.new(Map.spawn[1], ground(Map.spawn[1], Map.spawn[2]) - 0.8, Map.spawn[2]),
-		1.1,
-		18,
-		STONE,
-		Enum.Material.Marble,
 		yard
 	)
 end
@@ -1364,6 +1125,20 @@ local function bridges()
 	local function span(a: Vector3, c: Vector3, width: number)
 		local length = (c - a).Magnitude
 		local frame = CFrame.lookAt((a + c) / 2, c)
+		local castle = length > 200
+		if castle then
+			local flat = CFrame.lookAt(a, Vector3.new(c.X, a.Y, c.Z))
+			for _, t in { 0.03, 0.5, 0.97 } do
+				local p = a:Lerp(c, t)
+				local origin = CFrame.new(p) * flat.Rotation
+				Kit.place("BridgeTower", origin, b)
+				Kit.collide("BridgeTower", origin, b)
+			end
+			for d = 60, length - 40, 66 do
+				local p = a:Lerp(c, d / length)
+				Kit.place("Pier", CFrame.new(p) * flat.Rotation, b)
+			end
+		end
 		box(frame * CFrame.new(0, -0.6, 0), Vector3.new(width, 1.2, length + 3), STONE, Enum.Material.Cobblestone, b)
 		for _, side in { -1, 1 } do
 			local edge = frame * CFrame.new(side * (width / 2 - 0.6), 0, 0)
@@ -1375,7 +1150,7 @@ local function bridges()
 		for d = -length / 2 + 40, length / 2 - 30, 70 do
 			local p = (frame * CFrame.new(0, 0, d)).Position
 			local bed = ground(p.X, p.Z)
-			if p.Y - bed > 8 then
+			if p.Y - bed > 8 and not castle then
 				box(
 					CFrame.lookAlong(
 						Vector3.new(p.X, (p.Y + bed) / 2 - 3, p.Z),
@@ -1396,7 +1171,8 @@ local function bridges()
 			local last, open = from, false
 			for d = 0, length + 4, 4 do
 				local p = from + (to - from) * math.min(1, d / math.max(length, 1))
-				if Land.chasm(p.X, p.Y) then
+				-- the canal has its own stone bridges; this is for the gorge
+				if Land.chasm(p.X, p.Y) and Land.gorgeDistance(p.X, p.Y) < Land.GORGE_HALF then
 					open = true
 				else
 					if open then
@@ -1417,7 +1193,9 @@ local function bridges()
 end
 
 local function cottage(x: number, z: number, turn: number, style: number, parent: Instance)
-	house({ x = x, z = z, hx = 12.5, hz = 11.5, turn = turn, storeys = 1, style = style }, parent)
+	local shape = 1 + style % #Town.HOMES
+	local home = Town.HOMES[shape]
+	house({ x = x, z = z, hx = home[2], hz = home[3], turn = turn, shape = shape, style = style }, parent)
 end
 
 local function windmill(x: number, z: number, parent: Instance)
@@ -1572,10 +1350,7 @@ local function countryside()
 		{
 			{ -186, 1270, -1.6 },
 			{ -110, 1190, 1.6 },
-			{ 240, 830, -1.6 },
 			{ -1330, 1530, 0.4 },
-			{ -340, 730, -0.6 },
-			{ 560, 420, 2.4 },
 			{ 620, 1250, -2.2 },
 			{ -2000, 1440, 0.9 },
 		}
@@ -1584,7 +1359,7 @@ local function countryside()
 		barrel(spot[1] + 12, spot[2] + 8, hamlets)
 		lamp(spot[1] - 12, spot[2] - 8, hamlets)
 	end
-	for _, spot in { { 320, 900 }, { -600, 820 }, { 700, -150 }, { -900, -1000 }, { 1300, -1650 }, { -1500, 1300 } } do
+	for _, spot in { { 700, -150 }, { -900, -1000 }, { 1300, -1650 }, { -1500, 1300 } } do
 		camp(spot[1], spot[2], land)
 		task.wait()
 	end
@@ -1594,7 +1369,6 @@ local function countryside()
 	-- old ruins and standing stones scattered between the sights
 	for n, spot in
 		{
-			{ -500, 250 },
 			{ 900, -200 },
 			{ -1600, -900 },
 			{ 1500, -1400 },
@@ -1884,8 +1658,8 @@ local function wilds()
 		elseif prop.kind == "rock" and Kit.has("Rock") then
 			local made = Kit.place("Rock", at(prop.x, prop.z, prop.turn), small, Vector3.one * s * 0.85)
 			Kit.solid(made.Body, Enum.CollisionFidelity.Hull)
-		elseif prop.kind == "bush" and Kit.has("Bush") then
-			Kit.place("Bush", at(prop.x, prop.z, prop.turn), small, Vector3.one * s)
+		elseif prop.kind == "bush" and Kit.has("Shrub1") then
+			Kit.place("Shrub" .. (1 + n % 2), at(prop.x, prop.z, prop.turn), small, Vector3.one * s * 0.55)
 		elseif prop.kind == "rock" then
 			box(
 				CFrame.new(prop.x, y + s, prop.z) * CFrame.Angles(prop.turn * 0.1, prop.turn, 0.2),
@@ -1939,6 +1713,7 @@ function Builder.build(): number
 	paintTerrain()
 	city()
 	countryside()
+	Places.build(world)
 	theTower()
 	fogBanks()
 	wilds()

@@ -4,63 +4,88 @@ local Land = {}
 
 Land.SIZE = 4000 -- half width of the world
 Land.SEA = 2
-Land.TOWN_BASE = 30
+Land.TOWN_BASE = 14
 Land.TOWER_Y = 90
 
 export type Point = { number }
 export type Pad = { x: number, z: number, hx: number, hz: number, y: number?, fade: number? }
 
 Land.town = {
-	{ -1150, 1750 },
-	{ -500, 1600 },
-	{ 250, 1680 },
-	{ 900, 1950 },
-	{ 1150, 2350 },
-	{ 850, 2700 },
-	{ 250, 2680 },
-	{ -150, 2980 },
-	{ -850, 2900 },
-	{ -1300, 2500 },
-	{ -1400, 2050 },
+	{ -1450, 2100 },
+	{ -1350, 1720 },
+	{ -900, 1620 },
+	{ 500, 1620 },
+	{ 950, 1760 },
+	{ 1150, 2100 },
+	{ 1100, 2600 },
+	{ 880, 2900 },
+	{ 600, 2960 },
+	{ -100, 2980 },
+	{ -850, 2920 },
+	{ -1300, 2600 },
 }
--- heights above the sea inside the walls; anything not listed is the homes level
+-- heights above the sea inside the walls; anything not listed is the town level
 Land.levels = {
 	{
 		name = "harbour",
-		height = 4,
-		shape = {
-			{ -220, 2700 },
-			{ 100, 2420 },
-			{ 620, 2360 },
-			{ 1150, 2350 },
-			{ 850, 2700 },
-			{ 250, 2680 },
-			{ -150, 2980 },
-		},
+		height = 6,
+		shape = { { 20, 2560 }, { 420, 2400 }, { 900, 2520 }, { 920, 2900 }, { 600, 2990 }, { 100, 3000 }, { 0, 2850 } },
 	},
 	{
-		name = "temple",
+		name = "precinct",
+		height = 24,
+		shape = { { 595, 1945 }, { 915, 1945 }, { 915, 2265 }, { 595, 2265 } },
+	},
+	{
+		name = "castle",
 		height = 80,
-		shape = { { 150, 1750 }, { 850, 1980 }, { 950, 2250 }, { 450, 2380 }, { 50, 2200 } },
-	},
-	{
-		name = "crown",
-		height = 140,
-		shape = { { -1300, 1950 }, { -800, 1650 }, { -350, 1700 }, { -300, 2150 }, { -700, 2400 }, { -1250, 2350 } },
+		shape = { { -1290, 1970 }, { -950, 1970 }, { -950, 2350 }, { -1290, 2350 } },
 	},
 }
 -- streets climb between levels, so the land ramps along them and stands as a cliff elsewhere
 Land.streets = {
-	{ { -260, 1640 }, { -200, 1900 }, { -420, 2250 }, { -280, 2550 }, { -180, 2550 }, { 90, 2540 } },
-	{ { -420, 2250 }, { -700, 2050 }, { -850, 1900 } },
-	{ { -420, 2250 }, { 100, 2350 }, { 600, 2300 }, { 950, 2350 } },
-	{ { 100, 2350 }, { 380, 2050 } },
-	{ { -280, 2550 }, { -500, 2800 } },
-	{ { -280, 2550 }, { -650, 2500 }, { -1000, 2200 } },
+	-- in at the gate and down to the great plaza
+	{ { -260, 1620 }, { -260, 1760 }, { -260, 2000 }, { -285, 2160 }, { -290, 2200 }, { -300, 2350 }, { -300, 2418 } },
+	-- the front lane, out to the fields
+	{ { -260, 1760 }, { -620, 1760 }, { -900, 1775 }, { -1220, 1780 } },
+	-- the castle ramp
+	{ { -285, 2160 }, { -620, 2160 }, { -950, 2160 }, { -985, 2160 } },
+	-- over the canal to the old square and the cathedral
+	{ { -260, 1760 }, { 60, 1760 }, { 250, 1760 }, { 250, 1830 }, { 250, 1948 } },
+	{ { 250, 1760 }, { 620, 1780 }, { 880, 1800 }, { 1020, 2050 } },
+	{ { -260, 2000 }, { 60, 2000 }, { 198, 2000 } },
+	{ { 302, 2000 }, { 440, 2000 }, { 560, 2100 }, { 650, 2100 } },
+	{ { -300, 2350 }, { -80, 2355 }, { 250, 2300 }, { 250, 2200 }, { 250, 2052 } },
+	-- round the square's fountain
+	{ { 198, 2000 }, { 250, 1948 }, { 302, 2000 }, { 250, 2052 }, { 198, 2000 } },
+	-- the harbour front
+	{ { 250, 2300 }, { 500, 2370 }, { 850, 2430 }, { 1030, 2320 }, { 1020, 2050 } },
+	{ { -300, 2542 }, { -300, 2720 }, { -150, 2870 }, { 10, 2830 } },
+	-- the western quarters
+	{ { -362, 2480 }, { -500, 2620 }, { -660, 2650 }, { -950, 2620 }, { -1220, 2500 } },
+	{ { -660, 2650 }, { -620, 2420 }, { -620, 2160 } },
+	{ { -620, 1760 }, { -640, 1950 }, { -620, 2160 } },
+	{ { -660, 2650 }, { -760, 2830 } },
 }
-Land.canal = { { -300, 1620 }, { -260, 2000 }, { -120, 2350 }, { 120, 2700 }, { 250, 2800 } }
+-- long straight runs get a kink so the lanes wind; the joints keep their places
+for s, street in Land.streets do
+	local bent = { street[1] }
+	for i = 2, #street do
+		local a, b = street[i - 1], street[i]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local long = math.sqrt(dx * dx + dz * dz)
+		if long > 120 then
+			local off = if (s + i) % 2 == 0 then 13 else -13
+			table.insert(bent, { (a[1] + b[1]) / 2 - dz / long * off, (a[2] + b[2]) / 2 + dx / long * off })
+		end
+		table.insert(bent, b)
+	end
+	Land.streets[s] = bent
+end
+Land.canal = { { -80, 1500 }, { -80, 1850 }, { -108, 2150 }, { -70, 2400 }, { 70, 2580 }, { 200, 2700 } }
 Land.CANAL_HALF = 22
-Land.harbour = { { 130, 2560 }, { 330, 2500 }, { 620, 2560 }, { 700, 2720 }, { 480, 3150 }, { 150, 3150 } }
+Land.harbour =
+	{ { 120, 2640 }, { 420, 2520 }, { 780, 2580 }, { 800, 2800 }, { 640, 3250 }, { 140, 3250 }, { 60, 2900 } }
 
 Land.gorge = {
 	{ -4200, -900 },
@@ -135,7 +160,7 @@ local function within(shape: { Point }, x: number, z: number): number
 end
 
 function Land.inTown(x: number, z: number): boolean
-	return x > -1400 and x < 1150 and z > 1600 and z < 2980 and within(Land.town, x, z) > 0
+	return x > -1460 and x < 1160 and z > 1610 and z < 2990 and within(Land.town, x, z) > 0
 end
 
 local function streetDistance(x: number, z: number): number
@@ -258,7 +283,7 @@ local function natural(x: number, z: number): number
 end
 
 local function shaped(x: number, z: number): number
-	if x < -1680 or x > 1430 or z < 1320 or z > 3260 then
+	if x < -1950 or x > 1650 or z < 1100 or z > 3480 then
 		return natural(x, z)
 	end
 	local inside = within(Land.town, x, z)
@@ -266,9 +291,10 @@ local function shaped(x: number, z: number): number
 		return townLevel(x, z)
 	end
 	local out = natural(x, z)
-	if inside > -260 and out > Land.SEA then
+	-- a level strip outside the walls, so no hill buries them
+	if inside > -450 and out > Land.SEA then
 		local edge = townLevel(x, z)
-		return edge + (out - edge) * smooth(-inside / 260)
+		return edge + (out - edge) * smooth((-inside - 90) / 360)
 	end
 	return out
 end
@@ -300,12 +326,17 @@ function Land.height(x: number, z: number): number
 	end
 
 	-- water cut through the town
-	if x > -420 and x < 760 and z > 1560 and z < 3220 then
+	if x > -200 and x < 860 and z > 1480 and z < 3320 then
 		if z < 2830 and lineDistance(Land.canal, x, z) < Land.CANAL_HALF then
 			height = Land.SEA - 10
 		elseif within(Land.harbour, x, z) > 0 then
 			height = Land.SEA - 14
 		end
+	end
+	-- the sandbar the lighthouse stands on
+	local bar = math.sqrt(((x - 790) / 1.7) ^ 2 + (z - 3170) ^ 2)
+	if bar < 70 then
+		height = math.max(height, Land.SEA - 14 + 19 * smooth((70 - bar) / 36))
 	end
 	return height
 end

@@ -28,6 +28,15 @@ local PLACES: { [string]: { position: Vector3, colour: Color3 } } = {
 		colour = Color3.fromRGB(90, 60, 150),
 	},
 }
+for id, colour in
+	{
+		elf_elder = Color3.fromRGB(226, 232, 214),
+		flight_master = Color3.fromRGB(96, 196, 176),
+		elf_weaver = Color3.fromRGB(150, 120, 196),
+	}
+do
+	PLACES[id] = { position = Vector3.new(Map.npcs[id][1], 3, Map.npcs[id][2]), colour = colour }
+end
 
 local NpcService = {}
 
@@ -47,6 +56,20 @@ local function build(id: string, folder: Folder, onTalk: (Player) -> ())
 	root.Anchored = true
 	model:PivotTo(CFrame.lookAt(place.position, place.position + Vector3.new(0, 0, if id == "cook" then -10 else 10)))
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local head = model:FindFirstChild("Head") :: BasePart
+	if string.find(id, "elf") or id == "flight_master" then
+		for _, side in { -1, 1 } do
+			local ear = Instance.new("WedgePart")
+			ear.Name = "Ear"
+			ear.Size = Vector3.new(0.18, 0.34, 0.95)
+			ear.CFrame = head.CFrame
+				* CFrame.new(side * 0.72, 0.18, 0.1)
+				* CFrame.Angles(math.rad(18), side * math.rad(58), 0)
+			ear.Color, ear.Material = head.Color, Enum.Material.SmoothPlastic
+			ear.Anchored, ear.CanCollide = true, false
+			ear.Parent = model
+		end
+	end
 	hum.DisplayName = Npcs[id].name
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	local prompt = Instance.new("ProximityPrompt")

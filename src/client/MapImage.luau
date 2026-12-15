@@ -124,6 +124,13 @@ local function paint(PIXELS: number): buffer
 			disc(a[1] + (b[1] - a[1]) * k / steps, a[2] + (b[2] - a[2]) * k / steps, 9, 196, 190, 178)
 		end
 	end
+	for _, tree in Map.village().giants do
+		disc(tree.x, tree.z, 62 * tree.scale, 44, 98, 52)
+		disc(tree.x - 8, tree.z - 8, 36 * tree.scale, 66, 128, 62)
+	end
+	for _, mark in Map.landmarks do
+		disc(mark.x, mark.z, mark.r * 0.6, 214, 208, 196)
+	end
 	disc(Map.PLAZA.x, Map.PLAZA.z, 20, 96, 180, 214)
 	local church, k, gate = Map.areas.cathedral, Map.areas.cloister, Map.areas.arena
 	for i = -3, 3 do

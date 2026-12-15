@@ -10,6 +10,17 @@ for _, source in
 		require(script.Parent.HallData),
 		require(script.Parent.SpireData),
 		require(script.Parent.RuinData),
+		require(script.Parent.HomeData),
+		require(script.Parent.GrandData),
+		require(script.Parent.WildData),
+		require(script.Parent.FloraData),
+		require(script.Parent.CityHallData),
+		require(script.Parent.CityHomeData),
+		require(script.Parent.CityGreatData),
+		require(script.Parent.CottageData),
+		require(script.Parent.WallData),
+		require(script.Parent.HarbourData),
+		require(script.Parent.LifeData),
 	}
 do
 	for name, offset in source :: any do
@@ -151,6 +162,36 @@ local COLLIDERS: { [string]: { Collider } } = {
 	Bench = { { Vector3.new(6.2, 1.7, 1.7), Vector3.new(0, 0.85, 0), false } },
 }
 
+local ROUND = { WallTurret = true, GateHouse = true, WaterGate = true, Citadel = true, Library = true, Beacon = true }
+
+-- sets built from parts.py carry their own colliders
+for _, solids in
+	{
+		require(script.Parent.HomeSolids),
+		require(script.Parent.GrandSolids),
+		require(script.Parent.WildSolids),
+		require(script.Parent.FloraSolids),
+		require(script.Parent.CityHallSolids),
+		require(script.Parent.CityHomeSolids),
+		require(script.Parent.CityGreatSolids),
+		require(script.Parent.CottageSolids),
+		require(script.Parent.WallSolids),
+		require(script.Parent.HarbourSolids),
+		require(script.Parent.LifeSolids),
+	}
+do
+	for name, rows in solids :: any do
+		local list: { Collider } = {}
+		for _, row in rows do
+			-- a square block pokes out of a round tower, so those stay unseen
+			table.insert(list, { row[1], row[2], row[4] and not ROUND[name], "Part", row[3] })
+		end
+		COLLIDERS[name] = list
+	end
+end
+
+local ELVEN = { HutA = true, HutB = true, HutC = true, Lantern = true, Ring = true }
+
 local templates: { [string]: MeshPart } = {}
 local folder = ServerStorage:FindFirstChild("FaeKit")
 if folder then
@@ -161,17 +202,27 @@ if folder then
 	end
 end
 
+-- an asset is every mesh called Name_Something, however many it was cut into
+local suffixes: { [string]: { string } } = {}
+for key in templates do
+	local name, suffix = key:match("^(.-)_(%w+)$")
+	if name and Data[key] then
+		suffixes[name] = suffixes[name] or {}
+		table.insert(suffixes[name], suffix)
+	end
+end
+
 local Kit = {}
 
 function Kit.has(name: string): boolean
-	return templates[name .. "_Body"] ~= nil
+	return suffixes[name] ~= nil
 end
 
 -- origin is the ground point; the parts never collide unless the caller turns it on
 function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector3?): { [string]: MeshPart }
 	local by = scale or Vector3.one
 	local placed = {}
-	for _, suffix in { "Body", "Roof", "Glow" } do
+	for _, suffix in suffixes[name] or {} do
 		local key = name .. "_" .. suffix
 		local template = templates[key]
 		if template then
@@ -189,6 +240,8 @@ function Kit.place(name: string, origin: CFrame, parent: Instance, scale: Vector
 				if name == "Doors" or name == "Rune" then
 					-- old magic, so it stays lit and violet
 					p.Color = SEAL
+				elseif ELVEN[name] then
+					p.Color = Color3.fromRGB(150, 236, 190)
 				else
 					p:SetAttribute("NightColor", GLOW)
 					p:AddTag("NightLight")
@@ -215,6 +268,9 @@ function Kit.collide(name: string, origin: CFrame, parent: Instance, scale: Vect
 			(p :: Part).Shape = Enum.PartType.Cylinder
 			p.Size = Vector3.new(size.Y, size.X, size.Z)
 			p.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		end
+		if c[5] then
+			p.CFrame *= CFrame.Angles(0, c[5], 0)
 		end
 		p.Transparency = if c[3] then 0 else 1
 		p.Color, p.Material = Color3.fromRGB(214, 200, 176), Enum.Material.SmoothPlastic

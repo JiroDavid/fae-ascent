@@ -1,6 +1,8 @@
 --!strict
 -- Floor 1 as data: the world builder, the minimap and the game services all read this
 local Land = require("./Land")
+local Town = require("./Town")
+local Village = require("./Village")
 
 local Map = {}
 
@@ -8,20 +10,22 @@ Map.SIZE = Land.SIZE
 Map.GROUND = Land.SEA
 Map.TOWER_Y = Land.SEA + Land.TOWER_Y
 -- the box round the walled city; Map.inCity follows the walls themselves
-Map.CITY = { x0 = -1400, x1 = 1150, z0 = 1600, z1 = 2980 }
-Map.PLAZA = { x = -180, z = 2550, r = 60 }
-Map.spawn = { -180, 2600 }
+Map.CITY = { x0 = -1450, x1 = 1150, z0 = 1620, z1 = 2980 }
+Map.PLAZA = { x = -300, z = 2480, r = 62 }
+Map.spawn = { -300, 2530 }
 Map.tower = { 0, -2700 }
-Map.dummies = { { -150, 2500 }, { -134, 2500 }, { -118, 2500 } }
+Map.dummies = { { -262, 2462 }, { -262, 2480 }, { -262, 2498 } }
 Map.inCity = Land.inTown
 Map.height = Land.height
 Map.town = Land.town
+Map.landmarks = Town.landmarks
 
 export type Area = { name: string, x: number, z: number, r: number, levels: string? }
 Map.areas = {
 	town = { name = "City of Aster", x = -150, z = 2300, r = 1300 },
 	meadow = { name = "Slime Meadow", x = 500, z = 1300, r = 85, levels = "1-3" },
 	orchard = { name = "Orchard Fields", x = -700, z = 1330, r = 100 },
+	village = { name = "Sylvareth", x = Village.x, z = Village.z, r = Village.r },
 	woods = { name = "Boar Woods", x = -900, z = 500, r = 130, levels = "3-6" },
 	quarry = { name = "Old Quarry", x = -1800, z = 1500, r = 85 },
 	lake = { name = "Mirror Lake", x = -2040, z = 1330, r = 130 },
@@ -34,21 +38,24 @@ Map.areas = {
 -- enterable buildings: centre, half size, which way the door faces (-1 north, 1 south)
 export type Hall = { id: string, name: string, x: number, z: number, hx: number, hz: number, door: number }
 Map.halls = {
-	{ id = "guild", name = "Adventurers' Guild", x = -470, z = 2330, hx = 30, hz = 24, door = -1 },
-	{ id = "smithy", name = "Brannoc's Forge", x = -620, z = 2420, hx = 24, hz = 20, door = 1 },
-	{ id = "tavern", name = "The Gilded Ladle", x = -340, z = 2620, hx = 28, hz = 22, door = -1 },
-	{ id = "store", name = "General Store", x = -480, z = 2600, hx = 22, hz = 20, door = -1 },
-	{ id = "bakery", name = "Honeycrust Bakery", x = -560, z = 2800, hx = 22, hz = 20, door = -1 },
-	{ id = "library", name = "Library", x = 450, z = 2050, hx = 24, hz = 20, door = 1 },
-	{ id = "tailor", name = "Threadwell Tailor", x = -350, z = 2470, hx = 20, hz = 18, door = 1 },
-	{ id = "inn", name = "Lantern Inn", x = -820, z = 2560, hx = 26, hz = 22, door = -1 },
+	{ id = "guild", name = "Adventurers' Guild", x = 160, z = 2130, hx = 34, hz = 28, door = -1 },
+	{ id = "smithy", name = "Brannoc's Forge", x = -420, z = 1835, hx = 23, hz = 20, door = -1 },
+	{ id = "tavern", name = "The Gilded Ladle", x = -410, z = 2420, hx = 29, hz = 23, door = 1 },
+	{ id = "store", name = "Trading Post", x = -180, z = 2420, hx = 24, hz = 21, door = 1 },
+	{ id = "bakery", name = "Honeycrust Bakery", x = -440, z = 2080, hx = 23, hz = 20, door = 1 },
+	{ id = "library", name = "Library", x = 345, z = 2130, hx = 27, hz = 21, door = -1 },
+	{ id = "tailor", name = "Threadwell Tailor", x = -190, z = 2090, hx = 21, hz = 19, door = -1 },
+	{ id = "inn", name = "Lantern Inn", x = -500, z = 2525, hx = 29, hz = 23, door = -1 },
 } :: { Hall }
 
 Map.npcs = {
-	guide = { -470, 2325 },
-	blacksmith = { -620, 2413 },
-	cook = { -340, 2628 },
-	tower_keeper = { -235, 1690 },
+	guide = { 160, 2136 },
+	blacksmith = { -420, 1842 },
+	cook = { -410, 2410 },
+	tower_keeper = { -232, 1665 },
+	elf_elder = { -20, 410 },
+	flight_master = { -175, 345 },
+	elf_weaver = { 40, 610 },
 } :: { [string]: { number } }
 
 Map.nodes = {
@@ -67,6 +74,13 @@ for _, hall in Map.halls do
 	table.insert(Land.pads, { x = hall.x, z = hall.z, hx = hall.hx + 8, hz = hall.hz + 8 })
 end
 table.insert(Land.pads, { x = Map.PLAZA.x, z = Map.PLAZA.z, hx = 45, hz = 45 })
+for _, mark in Town.landmarks do
+	-- the lighthouse has its sandbar and the castle its rock
+	if mark.id ~= "cathedral" then
+		continue
+	end
+	table.insert(Land.pads, { x = mark.x, z = mark.z, hx = mark.r * 0.8, hz = mark.r * 0.8, fade = 40 })
+end
 for _, id in { "meadow", "orchard", "woods", "quarry", "ridge", "cathedral", "cloister", "arena" } do
 	local area = Map.areas[id]
 	table.insert(Land.pads, { x = area.x, z = area.z, hx = area.r * 0.75, hz = area.r * 0.75, fade = 150 })
@@ -96,13 +110,18 @@ for _, hall in Map.halls do
 	end
 	road(6, best, door, { hall.x, hall.z })
 end
-road(6, { -180, 2550 }, { -180, 2600 })
-road(6, { -180, 2550 }, { -134, 2500 })
-road(6, { -260, 1640 }, { -235, 1690 })
+road(12, { -300, 2418 }, { -300, 2448 })
+road(6, { -300, 2510 }, { -300, 2542 })
+road(6, { -300, 2448 }, { -262, 2480 })
+road(6, { -260, 1620 }, { -232, 1665 })
+road(14, { -1220, 1780 }, { -1400, 1910 }, { -1530, 1945 })
+road(14, { 1030, 2320 }, { 1125, 2350 }, { 1250, 2362 })
+road(6, { -262, 2480 }, { -300, 2510 })
+road(6, { -300, 2448 }, { -362, 2480 }, { -300, 2510 })
 -- country roads
 road(
 	14,
-	{ -260, 1640 },
+	{ -260, 1620 },
 	{ -260, 1540 },
 	{ -150, 1250 },
 	{ 200, 800 },
@@ -148,6 +167,10 @@ function Map.material(x: number, z: number): string
 	if height < Map.GROUND - 1 then
 		return "Water"
 	end
+	-- the lighthouse's sandbar is all beach
+	if ((x - 790) / 1.7) ^ 2 + (z - 3170) ^ 2 < 70 ^ 2 then
+		return "Sand"
+	end
 	if Land.inTown(x, z) then
 		-- bare stone under the halls, or grass pokes through their floors
 		for _, hall in Map.halls do
@@ -155,14 +178,29 @@ function Map.material(x: number, z: number): string
 				return "Pavement"
 			end
 		end
-		local plaza = Map.PLAZA
-		if (x - plaza.x) ^ 2 + (z - plaza.z) ^ 2 < plaza.r ^ 2 then
+		for _, f in Town.fountains do
+			if (x - f[1]) ^ 2 + (z - f[2]) ^ 2 < f[3] ^ 2 then
+				return "Pavement"
+			end
+		end
+		if Town.inside(Town.castle, x, z) then
 			return "Pavement"
+		end
+		for _, farm in Town.farms do
+			if Town.inside(farm, x, z) then
+				return "Mud"
+			end
+		end
+		if Town.inside(Town.pasture, x, z) then
+			return "Grass"
+		end
+		if Town.inside(Town.market, x, z) then
+			return "Cobblestone"
 		end
 		local road_ = Map.roadDistance(x, z)
 		if road_ < 9 then
 			return "Cobblestone"
-		elseif road_ < 24 then
+		elseif road_ < 16 then
 			return "Limestone"
 		end
 		return "Grass"
@@ -201,11 +239,33 @@ local function random(seed: number): () -> number
 	end
 end
 
-export type Building = { x: number, z: number, hx: number, hz: number, turn: number, storeys: number, style: number }
+export type Building = Town.Building
+export type Giant = Village.Giant
 
--- the houses you cannot enter; they come back with the new residence kit
+local planned: Village.Plan? = nil
+-- the elven wood: giant trees, decks, bridges and stairs
+function Map.village(): Village.Plan
+	local plan = planned
+		or Village.plan({ height = Map.height, roadDistance = Map.roadDistance, areas = Map.areas :: any })
+	planned = plan
+	return plan
+end
+
+local houses: { Building }? = nil
+local world = { height = Map.height, material = Map.material, roadDistance = Map.roadDistance, halls = Map.halls }
+-- the houses you cannot enter
 function Map.buildings(): { Building }
-	return {}
+	local built = houses or Town.houses(world)
+	houses = built
+	return built
+end
+
+local placed: { Town.Prop }? = nil
+-- walls, bridges, stalls, people and everything else that makes the town
+function Map.townProps(): { Town.Prop }
+	local list = placed or Town.props(world, Map.buildings())
+	placed = list
+	return list
 end
 
 export type Prop = { kind: string, x: number, z: number, scale: number, turn: number }

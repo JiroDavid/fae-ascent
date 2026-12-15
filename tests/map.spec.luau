@@ -1,6 +1,7 @@
 local Map = require("../src/shared/Data/MapLayout")
 local Land = require("../src/shared/Data/Land")
 local Route = require("../src/shared/Rules/Route")
+local Town = require("../src/shared/Data/Town")
 
 local function overlaps(a, b)
 	return math.abs(a.x - b.x) < a.hx + b.hx and math.abs(a.z - b.z) < a.hz + b.hz
@@ -14,15 +15,15 @@ return {
 				`{x},{z} is {Map.height(x, z)}, want {Map.GROUND + h}`
 			)
 		end
-		near(800, 2450, 4)
-		near(-520, 2620, 30)
-		near(700, 2100, 80)
-		near(-1000, 1950, 140)
+		near(700, 2520, 6)
+		near(-520, 2620, 14)
+		near(700, 2100, 24)
+		near(-1100, 2000, 80)
 		assert(Map.inCity(Map.spawn[1], Map.spawn[2]))
 		assert(Map.height(Map.spawn[1], Map.spawn[2]) > Map.GROUND + 1)
 	end,
 	["there is water in the bay, the canal, the gorge and the lake"] = function()
-		for _, spot in { { 0, 3600 }, { 350, 2700 }, { -260, 2000 }, { 200, -420 }, { -2700, 1500 } } do
+		for _, spot in { { 0, 3600 }, { 350, 2700 }, { -93, 2000 }, { 200, -420 }, { -2700, 1500 } } do
 			assert(Map.material(spot[1], spot[2]) == "Water", `dry at {spot[1]},{spot[2]}`)
 		end
 	end,
@@ -54,6 +55,26 @@ return {
 						`road {r} steep at {math.round(x)},{math.round(z)}`
 					)
 					last = h
+				end
+			end
+		end
+	end,
+	["no street runs through a hall, a field or the market"] = function()
+		local solid = { Town.market, Town.pasture, table.unpack(Town.farms) }
+		for _, orchard in Town.orchards do
+			table.insert(solid, orchard)
+		end
+		for _, h in Map.halls do
+			table.insert(solid, { x0 = h.x - h.hx, z0 = h.z - h.hz, x1 = h.x + h.hx, z1 = h.z + h.hz })
+		end
+		for i, street in Land.streets do
+			for k = 1, #street - 1 do
+				local a, b = street[k], street[k + 1]
+				for t = 0, 1, 0.02 do
+					local x, z = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+					for n, r in solid do
+						assert(not Town.inside(r, x, z, 4), `street {i} crosses {n} at {math.round(x)},{math.round(z)}`)
+					end
 				end
 			end
 		end
@@ -95,6 +116,43 @@ return {
 		end
 		for _, node in Map.nodes do
 			assert(Map.material(node.x, node.z) ~= "Water", node.item)
+		end
+	end,
+	["the town is full of houses of many shapes, none on a road or in the water"] = function()
+		local built, shapes, kinds = Map.buildings(), {}, 0
+		assert(#built > 400, #built)
+		for _, b in built do
+			if not shapes[b.shape] then
+				shapes[b.shape] = true
+				kinds += 1
+			end
+			assert(Map.inCity(b.x, b.z) and Map.roadDistance(b.x, b.z) > 9)
+			assert(Map.material(b.x, b.z) ~= "Water")
+		end
+		assert(kinds >= 8, kinds)
+	end,
+	["the elven wood is dense and every bridged deck can be walked up to"] = function()
+		local plan = Map.village()
+		assert(#plan.giants > 130, #plan.giants)
+		assert(#plan.decks > 40 and #plan.links > 30, `{#plan.decks} decks, {#plan.links} bridges`)
+		for _, tree in plan.giants do
+			assert(Map.roadDistance(tree.x, tree.z) > 30 or Map.inCity(tree.x, tree.z))
+		end
+		local reached = {}
+		for _, stair in plan.stairs do
+			reached[stair.deck] = true
+		end
+		local grew = true
+		while grew do
+			grew = false
+			for _, link in plan.links do
+				if reached[link.a] ~= reached[link.b] then
+					reached[link.a], reached[link.b], grew = true, true, true
+				end
+			end
+		end
+		for i = 1, #plan.decks do
+			assert(reached[i], `deck {i} has no way up`)
 		end
 	end,
 	["scatter is the same every time and keeps off roads, water and the city"] = function()
