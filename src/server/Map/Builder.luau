@@ -1127,17 +1127,42 @@ local function bridges()
 		local frame = CFrame.lookAt((a + c) / 2, c)
 		local castle = length > 200
 		if castle then
-			local flat = CFrame.lookAt(a, Vector3.new(c.X, a.Y, c.Z))
-			for _, t in { 0.03, 0.5, 0.97 } do
-				local p = a:Lerp(c, t)
-				local origin = CFrame.new(p) * flat.Rotation
-				Kit.place("BridgeTower", origin, b)
-				Kit.collide("BridgeTower", origin, b)
+			-- a masonry viaduct: arched bays on piers that stand on the gorge floor, a gate tower at each end
+			local deck = (a.Y + c.Y) / 2
+			if math.abs(a.Y - c.Y) > 6 then
+				deck = math.max(a.Y, c.Y)
 			end
-			for d = 60, length - 40, 66 do
-				local p = a:Lerp(c, d / length)
-				Kit.place("Pier", CFrame.new(p) * flat.Rotation, b)
+			local from, to = Vector3.new(a.X, deck, a.Z), Vector3.new(c.X, deck, c.Z)
+			local rot = CFrame.lookAt(from, Vector3.new(to.X, deck, to.Z)).Rotation
+			local run = from + (to - from).Unit * 14
+			local stop = to - (to - from).Unit * 14
+			local reach = (stop - run).Magnitude
+			local bays = math.max(1, math.round(reach / 60))
+			local each = reach / bays
+			for _, end_ in { run, stop } do
+				local origin = CFrame.new(end_) * rot
+				Kit.place("ViaGate", origin, b)
+				Kit.collide("ViaGate", origin, b)
 			end
+			for i = 0, bays - 1 do
+				local mid = run + (stop - run).Unit * (each * (i + 0.5))
+				local origin = CFrame.new(mid) * rot
+				local scale = Vector3.new(1, 1, each / 60)
+				Kit.place("ViaBay", origin, b, scale)
+				Kit.collide("ViaBay", origin, b, scale)
+			end
+			for i = 0, bays do
+				local p = run + (stop - run).Unit * (each * i)
+				local bed = ground(p.X, p.Z)
+				local top = deck - 30
+				if top - bed > 6 then
+					local origin = CFrame.new(p.X, top, p.Z) * rot
+					local scale = Vector3.new(1, (top - bed + 4) / 106, 1)
+					Kit.place("ViaPier", origin, b, scale)
+					Kit.collide("ViaPier", origin, b, scale)
+				end
+			end
+			return
 		end
 		box(frame * CFrame.new(0, -0.6, 0), Vector3.new(width, 1.2, length + 3), STONE, Enum.Material.Cobblestone, b)
 		for _, side in { -1, 1 } do
@@ -1533,16 +1558,19 @@ local function theTower()
 		mesh.CastShadow = true
 	end
 	-- curtains of light fall from the floating halos
-	local z, radius = 46, 244
-	for i, height in { 360, 330, 305, 280, 256, 232, 206, 180 } do
+	local z, radius = 14, 400
+	local shaft = {}
+	for i = 1, 16 do
+		local height = 330 - 6 * (i - 1)
 		local top = z + height
-		if i == 2 or i == 4 or i == 6 then
+		table.insert(shaft, { z, top, radius })
+		if i % 3 == 0 then
 			local ring = radius * 1.7
-			for k = 0, 17 do
-				local angle = k / 18 * math.pi * 2
+			for k = 0, 23 do
+				local angle = k / 24 * math.pi * 2
 				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 				local lip = Vector3.new(x, Map.TOWER_Y + top + 90, towerZ) + out * ring
-				local fall = pour(lip, lip + out * 6 - Vector3.new(0, 210, 0), 0, 5, 14, t)
+				local fall = pour(lip, lip + out * 6 - Vector3.new(0, 260, 0), 0, 5, 14, t)
 				fall.TextureSpeed, fall.TextureLength, fall.FaceCamera = 0.25, 90, true
 				fall.Color = ColorSequence.new(Color3.fromRGB(190, 226, 255))
 				fall.Transparency = NumberSequence.new(0.35, 1)
@@ -1550,11 +1578,11 @@ local function theTower()
 			end
 		end
 		z = top + 14
-		radius *= if i % 2 == 1 then 0.96 else 0.9
+		radius *= if i % 2 == 1 then 0.985 else 0.97
 	end
 
 	-- the great gate: a whole floor could walk through it
-	local gate = foot * CFrame.new(0, 0, -345)
+	local gate = foot * CFrame.new(0, 0, -352)
 	giant("Portal", gate, arena, DEADSTONE, slate).CastShadow = true
 	giant("PortalTrim", gate, arena, Color3.fromRGB(112, 92, 68), Enum.Material.CorrodedMetal)
 	giant("PortalDoor", gate, arena, Color3.fromRGB(46, 38, 56), Enum.Material.CorrodedMetal)
@@ -1585,8 +1613,15 @@ local function theTower()
 		end
 		p.Parent = t
 	end
-	block(Vector3.new(600, 90, 600), CFrame.new(x, Map.TOWER_Y + 5, towerZ), true)
-	block(Vector3.new(470, 1500, 470), CFrame.new(x, Map.TOWER_Y + 750, towerZ), true)
+	block(Vector3.new(1000, 90, 1000), CFrame.new(x, Map.TOWER_Y + 5, towerZ), true)
+	for _, tier in shaft do
+		local mid = (tier[1] + tier[2]) / 2
+		block(
+			Vector3.new(tier[3] * 1.9, tier[2] - tier[1] + 14, tier[3] * 1.9),
+			CFrame.new(x, Map.TOWER_Y + mid, towerZ),
+			true
+		)
+	end
 end
 
 -- banks of fog round the rim, so the world fades out and never shows an edge

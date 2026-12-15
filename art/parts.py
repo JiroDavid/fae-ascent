@@ -374,18 +374,22 @@ class Asset:
             self.box(g, m, (p.x, p.y, z + 1.4), (2.8, depth, 2.8), rng.choice(WALL), tilt=rot)
 
 
-def split(obj, coll, most=17000):
-    """Cut a mesh too big for Roblox into Name, Name2, Name3 by face order."""
+def split(obj, coll, most=17000, tall=1400):
+    """Cut a mesh too big for Roblox (too many triangles, or taller than the engine's mesh limit) into Name, Name2, Name3."""
     obj.data.calc_loop_triangles()
     total = len(obj.data.loop_triangles)
     pieces = -(-total // most)
-    if pieces < 2:
+    high = max((v.co.z for v in obj.data.vertices), default=0) - min((v.co.z for v in obj.data.vertices), default=0)
+    if pieces < 2 and high <= tall:
         return [obj]
     faces = [len(p.vertices) - 2 for p in obj.data.polygons]
-    owner, run = [], 0
-    for count in faces:
-        owner.append(min(pieces - 1, run * pieces // total))
+    keys, run = [], 0
+    for count, poly in zip(faces, obj.data.polygons):
+        keys.append((min(pieces - 1, run * pieces // total), int(poly.center.z // tall)))
         run += count
+    order = sorted(set(keys))
+    owner = [order.index(k) for k in keys]
+    pieces = len(order)
     made = []
     for n in range(pieces):
         copy = obj.copy()
