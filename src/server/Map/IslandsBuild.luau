@@ -183,8 +183,8 @@ local function forge(isle: Island): Sample
 
 		local surface, under = M.Basalt, M.Basalt
 		local patch = fbm(dx, dz, 170, 12, 3)
-		if patch > 0.16 then
-			surface = M.Slate
+		if patch > 0.16 then --forge
+			surface = M.Cobblestone
 		elseif patch < -0.2 then
 			surface = M.Asphalt
 		end
@@ -340,6 +340,7 @@ function IslandsBuild.colours()
 		[M.CrackedLava] = Color3.fromRGB(255, 98, 24),
 		[M.Limestone] = Color3.fromRGB(188, 194, 220),
 		[M.Mud] = Color3.fromRGB(46, 58, 82),
+		[M.Cobblestone] = Color3.fromRGB(88, 54, 46),
 	}
 	for material, colour in set do
 		Terrain:SetMaterialColor(material, colour)
