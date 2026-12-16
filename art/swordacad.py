@@ -31,9 +31,6 @@ for key in PARTS:
     if key not in ONLY:
         continue
     globals()["build_" + key]()
-    if key == "yard":
-        _all = A.groups
-        A.groups = lambda: [(n, g) for n, g in _all() if "Stone_Base" not in n]
     defight()
     facefix()
 

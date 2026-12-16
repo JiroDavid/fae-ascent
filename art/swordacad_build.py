@@ -297,24 +297,7 @@ def build_yard():
     flags(A.stonework, 20.9, 46.6, -37.0, -29.0, 0.16, PAVE, 3.0, 0.1)
     flags(A.stonework, -13.4, -9.9, 45.8, 49.9, 0.16, PAVE, 3.0, 0.1)
     flags(A.stonework, 9.9, 21.4, 45.8, 49.9, 0.16, PAVE, 3.0, 0.1)
-    # the sword monument in the forecourt
     A.use("Stone_Base")
-    for k, (w, z0, z1, col) in enumerate(((8.4, 0.0, 1.0, LIMED[0]), (6.6, 1.0, 2.0, TRIM[1]), (4.0, 2.0, 5.4, LIME[2]))):
-        A.box(A.stonework, M, (0, -68, (z0 + z1) / 2), (w, w, z1 - z0), col, 0.12)
-    A.box(A.stonework, M, (0, -68, 5.65), (4.6, 4.6, 0.5), TRIM[0], 0.1)
-    b = A.R["Body_Frame"]
-    A.box(b, M, (0, -68, 11.5), (1.1, 0.4, 12.0), BLADE)
-    A.add(b, M, [(-0.55, -68.2, 5.6), (0.55, -68.2, 5.6), (0, -68.2, 4.9), (-0.55, -67.8, 5.6), (0.55, -67.8, 5.6), (0, -67.8, 4.9)],
-          [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], BLADE)
-    A.box(b, M, (0, -68, 17.9), (6.0, 0.9, 0.8), GOLD)
-    for s in (-1, 1):
-        A.props.blob(W(s * 3.2, -68, 17.9), 0.55, GOLD)
-    A.box(b, M, (0, -68, 19.8), (0.7, 0.7, 3.0), LEATHER[0])
-    A.props.blob(W(0, -68, 21.7), 0.8, GOLD)
-    A.box(A.props, M, (0, -68.25, 11.5), (0.18, 0.06, 10.0), TRIM[1])
-    A.box(A.props, M, (0, -70.35, 3.7), (2.8, 0.1, 1.4), GOLD)
-    for sx_, sy_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        brazier(sx_ * 5.6, -68 + sy_ * 5.6, 0.12)
     for x in (-15.0, 5.0):
         sword_rack(x, -60.0, 0.0, 0.12, 6, 6.4)
     flag_pole("CourtW", -20.0, -74.0, 0.12, 12.0, 3.2, 7.0)
