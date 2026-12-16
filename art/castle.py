@@ -50,9 +50,10 @@ TEAL = fit(CITY_TEAL, 5)               # spires, pinnacle tips, turret caps
 TEALD = fit(CITY_TEAL_DARK, 3)
 GREENR = fit(CITY_GREEN_ROOF, 5)       # hall, keep and wing roofs, the Royal Tower spire
 GREENRD = fit(CITY_GREEN_ROOF[2:] + CITY_GREEN_ROOF[:2], 4)
-ROYAL = hexc(CITY_NAVY)
-WINE = hexc(CITY_WINE)
 GOLD = hexc(CITY_GOLD)
+ROYAL = hexc(CITY_PLASTER[0])          # royal white: banners, pennants and crest discs (gold and white, no blue or red)
+WINE = GOLD                           # rugs and cushions in gold
+DARKGLASS = hexc(CITY_TEAL_DARK[0])
 GLOW = hexc(CITY_PLASTER[0])           # lit glass (the Glow meshes turn neon in Studio)
 PAVE = fit(CITY_PAVE, 5)
 OAK, OAK2, LIGHTWOOD, IRON = hexc(CITY_TIMBER_DARK[0]), hexc(CITY_TIMBER[1]), hexc(CITY_TIMBER[2]), hexc(CITY_IRON)
@@ -60,8 +61,8 @@ TIMBER, TIMBER_DARK = hexc(CITY_TIMBER[0]), hexc(CITY_TIMBER_DARK[1])
 WATER = fit(CITY_TEAL, 2)
 HEDGE = fit(CITY_LAWN, 4)
 LEAF = fit(CITY_LAWN, 4)
-FLOWER = [WINE, GOLD, hexc(CITY_PLASTER[1])]
-GLASS = [ROYAL, hexc(CITY_TEAL[2]), hexc(CITY_TEAL_DARK[2]), GOLD, WINE]
+FLOWER = [ROYAL, GOLD, hexc(CITY_PLASTER[1])]
+GLASS = [DARKGLASS, hexc(CITY_TEAL[2]), hexc(CITY_TEAL_DARK[2]), GOLD, ROYAL]
 
 FL = 5.1          # walking level of the podium, terrace and great hall
 PT = 4.8          # podium core top (paving on top)
@@ -607,7 +608,7 @@ def lancet_dress(f, x, w, sill, spring, thru=False, T=2.5, style=0, door=False, 
     pspandrels(g, f, x, spring, half, y0, y1, LIME[1])
     gy = (T * 0.45, T * 0.45 + 0.12) if thru else (-0.14, -0.04)
     if not door:
-        extrude(A.glow if lit else A.trac, f, pointed(x, sill, spring, half), "y", gy[0], gy[1], GLOW if lit else ROYAL)
+        extrude(A.glow if lit else A.trac, f, pointed(x, sill, spring, half), "y", gy[0], gy[1], GLOW if lit else DARKGLASS)
     rad = 0.9 + 0.12 * w
     arch_ring(g, f, x, spring, half, 0.08, rad, -1.95, 0.1, TRIM[0])
     if w >= 2.4:
@@ -988,7 +989,7 @@ def banner(name, f, x, y, z, w, h, colour=ROYAL, emblem=True):
     for s in (-1, 1):
         A.box(g, f, (x + s * (w / 2 - 0.3), y - 0.15, z - h * 0.5), (0.3, 0.14, h * 0.8), GOLD)
     if emblem:
-        extrude(g, f, star(x, z - h * 0.42, w * 0.26, w * 0.11, 4), "y", y - 0.24, y - 0.1, GOLD)
+        extrude(g, f, star(x, z - h * 0.42, w * 0.26, w * 0.11, 4), "y", y - 0.24, y - 0.1, ROYAL if colour == GOLD else GOLD)
 
 
 def flag_mast(x, y, height, colour):

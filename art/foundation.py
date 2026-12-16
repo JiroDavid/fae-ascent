@@ -741,7 +741,7 @@ def tower(t):
     if sq:
         base -= 1.37
         box("Wall", (cx, cy, (base + top) / 2), (2 * r, 2 * r, top - base), WALLC[t["id"] % 3], 0.0, name=name, mode="ground",
-            cols=[DARKC, PAVEC[0], WALLC[0], WALLC[1], WALLC[0], WALLC[1]])
+            cols=[WALLC[0], WALLC[1], WALLC[0], WALLC[1], DARKC, PAVEC[0]])
         box("Wall", (cx, cy, (base - 0.5 + grd + 3) / 2), (2 * r + 2.4, 2 * r + 2.4, grd + 3 - base + 0.5), WALLD[0])
     else:
         base -= 1.37
@@ -832,7 +832,7 @@ def gate(g):
         else:
             r = g["tower_side"] / 2
             box("Wall", (px, py, (base - 0.4 + g["tower_top"]) / 2), (2 * r, 2 * r, g["tower_top"] - base + 0.4), WALLC[1], yaw, name=g["name"] + " tower",
-                mode="ground", cols=[DARKC, PAVEC[0], WALLC[0], WALLC[1], WALLC[0], WALLC[1]])
+                mode="ground", cols=[WALLC[0], WALLC[1], WALLC[0], WALLC[1], DARKC, PAVEC[0]])
             crown(px, py, r, g["tower_top"], True, True) if abs(math.sin(yaw * 2)) < 0.01 else None
             if abs(math.sin(yaw * 2)) >= 0.01:
                 for j in range(4):

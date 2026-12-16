@@ -25,6 +25,6 @@ RULES = """
 - Walls: CITY_STONE only (CITY_STONE_DARK for plinths and quoins, CITY_TRIM for window frames and cornices). No other wall colours.
 - House, shop and tavern roofs: CITY_TERRA. Towers, spires, domes, turrets and gate roofs: CITY_TEAL (CITY_TEAL_DARK for ribs).
   Large halls, cathedral and castle main roofs: CITY_GREEN_ROOF with CITY_TEAL spires. No slate blue.
-- Timber frames, doors, beams and furniture: CITY_TIMBER and CITY_TIMBER_DARK. Banners: CITY_NAVY with CITY_GOLD trim, wine only for small accents.
+- Timber frames, doors, beams and furniture: CITY_TIMBER and CITY_TIMBER_DARK. Castle banners and accents: gold and white (royal). Blue banners will mean magic and red banners swords, both to be redesigned later.
 - Small tint variation within a family is fine and wanted, but never leave the family.
 """
