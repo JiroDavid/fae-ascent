@@ -65,6 +65,13 @@ if "rows2" in sys.argv:  # density pass rows C, D, E (rows2.py): flat paint unde
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows2Palette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows2", "MODULE": "Rows2Data", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "banners" in sys.argv:  # street banner poles (banners.py): flat paint under BannersPalette, then export
+    built = {"__name__": "banners"}
+    exec(open(ART + r"\banners.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "BannersPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "banners", "MODULE": "BannersData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
