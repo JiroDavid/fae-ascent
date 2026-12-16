@@ -17,9 +17,6 @@ sys.path.insert(0, ART + r"\plan")
 import fterrain as T  # noqa: E402
 
 LAY = json.load(open(ART + r"\plan\foundation_layout.json"))
-OMIT_PLOTS = {22, 23, 24}
-LAY["plots"] = [p for p in LAY["plots"] if p["id"] not in OMIT_PLOTS]
-LAY["terraces"] = [t for t in LAY["terraces"] if t.get("plot") not in OMIT_PLOTS]
 RND = random.Random(7)
 SEABED = LAY["seabed"]
 

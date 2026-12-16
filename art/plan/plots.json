@@ -1319,48 +1319,48 @@
    "name": "Harbourmaster's Office",
    "tier": 2,
    "centre": [
-    941.549,
-    81.656
+    860,
+    100
    ],
    "roblox": [
-    -941.549,
-    107.973,
-    81.656
+    -860,
+    112.206,
+    100
    ],
    "yaw": -3.142,
-   "w": 52,
-   "d": 42,
+   "w": 30,
+   "d": 24,
    "corners": [
     [
-     967.55,
-     102.66
+     875.0,
+     112.0
     ],
     [
-     915.55,
-     102.66
+     845.0,
+     112.0
     ],
     [
-     915.55,
-     60.66
+     845.0,
+     88.0
     ],
     [
-     967.55,
-     60.66
+     875.0,
+     88.0
     ]
    ],
-   "ground_centre": 104.916,
+   "ground_centre": 110.306,
    "ground_corners": [
-    103.74,
-    107.108,
-    106.002,
-    102.8
+    109.815,
+    111.406,
+    110.785,
+    109.16
    ],
-   "ground_min": 102.8,
-   "ground_max": 107.108,
-   "slope": 4.308,
-   "floor": 107.973,
+   "ground_min": 109.16,
+   "ground_max": 111.406,
+   "slope": 2.246,
+   "floor": 112.206,
    "levelled": true,
-   "terrace_height": 5.415,
+   "terrace_height": 3.046,
    "front": [
     0.0,
     1.0
@@ -1368,140 +1368,152 @@
    "door_faces": "south",
    "max_height": 50,
    "street": "Harbour Quay",
-   "street_gap": 14.761,
-   "moved": 68.0,
+   "street_gap": 14.0,
+   "moved": 127.5,
    "plan_centre": [
     955,
     15
    ],
-   "notes": "levelling terrace 5.4 high at its low side, floor at 107.973; moved 68 studs from the masterplan spot to sit on clear ground",
-   "yaw_deg": -180.0
+   "notes": "relocated 2026-12-16 after the Sword Academy took the old spot; floor 112.206",
+   "yaw_deg": -180.0,
+   "plan_size": [
+    30,
+    24
+   ]
   },
   {
    "id": 23,
    "name": "Great Warehouse",
    "tier": 2,
    "centre": [
-    784.0,
-    50.392
+    912,
+    100
    ],
    "roblox": [
-    -784.0,
-    115.704,
-    50.392
+    -912,
+    110.338,
+    100
    ],
-   "yaw": -2.832,
-   "w": 96,
-   "d": 54,
+   "yaw": -3.142,
+   "w": 60,
+   "d": 36,
    "corners": [
     [
-     821.51,
-     90.72
+     942.0,
+     118.0
     ],
     [
-     730.06,
-     61.51
+     882.0,
+     118.0
     ],
     [
-     746.49,
-     10.07
+     882.0,
+     82.0
     ],
     [
-     837.94,
-     39.28
+     942.0,
+     82.0
     ]
    ],
-   "ground_centre": 112.662,
+   "ground_centre": 107.258,
    "ground_corners": [
-    111.99,
-    114.944,
-    113.578,
-    109.972
+    105.75,
+    109.538,
+    108.595,
+    104.897
    ],
-   "ground_min": 109.972,
-   "ground_max": 114.944,
-   "slope": 4.972,
-   "floor": 115.704,
+   "ground_min": 104.897,
+   "ground_max": 109.538,
+   "slope": 4.641,
+   "floor": 110.338,
    "levelled": true,
-   "terrace_height": 5.976,
+   "terrace_height": 5.441,
    "front": [
-    -0.305,
-    0.952
+    0.0,
+    1.0
    ],
    "door_faces": "south",
    "max_height": 44,
-   "street": "Harbour Road",
-   "street_gap": 13.801,
-   "moved": 12.0,
+   "street": "Harbour Quay",
+   "street_gap": 14.0,
+   "moved": 136.0,
    "plan_centre": [
     790,
     40
    ],
-   "notes": "levelling terrace 6.0 high at its low side, floor at 115.704",
-   "yaw_deg": -162.3
+   "notes": "relocated 2026-12-16 after the Sword Academy took the old spot; floor 110.338",
+   "yaw_deg": -180.0,
+   "plan_size": [
+    60,
+    36
+   ]
   },
   {
    "id": 24,
    "name": "Fish Market (open hall)",
    "tier": 2,
    "centre": [
-    873.0,
-    90.0
+    968,
+    64
    ],
    "roblox": [
-    -873.0,
-    112.118,
-    90.0
+    -968,
+    105.426,
+    64
    ],
-   "yaw": -2.883,
-   "w": 56,
-   "d": 36,
+   "yaw": -3.142,
+   "w": 36,
+   "d": 56,
    "corners": [
     [
-     895.47,
-     114.56
+     986.0,
+     92.0
     ],
     [
-     841.33,
-     100.25
+     950.0,
+     92.0
     ],
     [
-     850.53,
-     65.44
+     950.0,
+     36.0
     ],
     [
-     904.67,
-     79.75
+     986.0,
+     36.0
     ]
    ],
-   "ground_centre": 109.322,
+   "ground_centre": 102.852,
    "ground_corners": [
-    108.653,
-    111.297,
-    109.904,
-    107.177
+    102.355,
+    104.626,
+    103.305,
+    101.22
    ],
-   "ground_min": 107.177,
-   "ground_max": 111.297,
-   "slope": 4.121,
-   "floor": 112.118,
+   "ground_min": 101.22,
+   "ground_max": 104.626,
+   "slope": 3.406,
+   "floor": 105.426,
    "levelled": true,
-   "terrace_height": 5.226,
+   "terrace_height": 4.206,
    "front": [
-    -0.256,
-    0.967
+    0.0,
+    1.0
    ],
    "door_faces": "south",
    "max_height": 50,
-   "street": "Harbour Road",
-   "street_gap": 9.067,
-   "moved": 12.0,
+   "street": "Harbour Quay",
+   "street_gap": 14.0,
+   "moved": 87.0,
    "plan_centre": [
     885,
     90
    ],
-   "notes": "levelling terrace 5.2 high at its low side, floor at 112.118",
-   "yaw_deg": -165.2
+   "notes": "relocated 2026-12-16 after the Sword Academy took the old spot; floor 105.426",
+   "yaw_deg": -180.0,
+   "plan_size": [
+    36,
+    56
+   ]
   },
   {
    "id": 25,
