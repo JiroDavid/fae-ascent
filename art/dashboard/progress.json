@@ -51,8 +51,8 @@
    "pct": 30
   },
   {
-   "name": "City density pass: plan done (59 houses, 8 towers, paving, trees); builders running",
-   "state": "doing",
+   "name": "City density pass: 59 houses, 8 towers, paving and trees (placed, saved)",
+   "state": "done",
    "pct": 10,
    "sub": [
     {
@@ -101,9 +101,22 @@
      "name": "Rows K, L, M: Main Street, Chantry, Guild Close (12 houses)",
      "prefix": "rows5",
      "since": 1797380820.6545482,
-     "expected_bytes": 110000
+     "expected_bytes": 110000,
+     "state": "done"
     }
    ]
+  },
+  {
+   "name": "Colour fix: lighter wood and dirt on every set (palette sheets swapped in Studio)",
+   "state": "doing"
+  },
+  {
+   "name": "Fill the empty dirt plot west of the plaza with a house",
+   "state": "todo"
+  },
+  {
+   "name": "Textures pass: ground and wood surface textures from the surface sheet (paving, dirt paths, cobble, boardwalks)",
+   "state": "todo"
   },
   {
    "name": "Harbour, docks and lighthouse",
