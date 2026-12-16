@@ -72,6 +72,13 @@ if "banners" in sys.argv:  # street banner poles (banners.py): flat paint under 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "BannersPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "banners", "MODULE": "BannersData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "harbourset" in sys.argv:  # harbour buildings set 1 (harbourset.py): flat paint under HarbourSetPalette, then export
+    built = {"__name__": "harbourset"}
+    exec(open(ART + r"\harbourset.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HarbourSetPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "harbourset", "MODULE": "HarbourSetData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
