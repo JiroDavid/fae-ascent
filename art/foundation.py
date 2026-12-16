@@ -821,7 +821,9 @@ def gate(g):
         for z in (bottom + 0.4, bottom + 2.2):
             half = math.sqrt(max(0.0, hw * hw - max(0.0, z - spring) ** 2)) if z > spring else hw
             box("Trim", W(0, y, z), (2 * half - 0.3, 0.4, 0.4), IRONC, yaw)
-    # flanking towers
+    # flanking towers (the Castle Gatehouse keeps only their footings: highset.py builds hollow towers on them)
+    if g["name"] == "Castle Gatehouse":
+        g = dict(g, tower_top=fz - 0.6)
     for sx in (-1, 1):
         px, py, _ = W(sx * g["tower_dx"], 0, 0)
         if g.get("tower_r"):
@@ -833,8 +835,8 @@ def gate(g):
             r = g["tower_side"] / 2
             box("Wall", (px, py, (base - 0.4 + g["tower_top"]) / 2), (2 * r, 2 * r, g["tower_top"] - base + 0.4), WALLC[1], yaw, name=g["name"] + " tower",
                 mode="ground", cols=[WALLC[0], WALLC[1], WALLC[0], WALLC[1], DARKC, PAVEC[0]])
-            crown(px, py, r, g["tower_top"], True, True) if abs(math.sin(yaw * 2)) < 0.01 else None
-            if abs(math.sin(yaw * 2)) >= 0.01:
+            crown(px, py, r, g["tower_top"], True, True) if g["name"] != "Castle Gatehouse" and abs(math.sin(yaw * 2)) < 0.01 else None
+            if g["name"] != "Castle Gatehouse" and abs(math.sin(yaw * 2)) >= 0.01:
                 for j in range(4):
                     a = yaw + math.pi / 2 * j
                     box("Wall", (px + math.cos(a) * r * 0.7, py + math.sin(a) * r * 0.7, g["tower_top"] + 1.6), (2.6, 2.6, 3.4), WALLC[j % 3], yaw)

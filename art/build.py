@@ -93,6 +93,13 @@ if "lighthouse" in sys.argv:  # lighthouse, harbour set 3 (lighthouse.py): flat 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "LighthousePalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "lighthouse", "MODULE": "LighthouseData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "highset" in sys.argv:  # gatehouse, barracks and star tower (highset.py): flat paint under HighSetPalette, then export
+    built = {"__name__": "highset"}
+    exec(open(ART + r"\highset.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HighSetPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "highset", "MODULE": "HighSetData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
