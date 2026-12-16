@@ -88,8 +88,15 @@ def kind(x, y):
     return "grass"
 
 
+
+
+def mix(a, b, t):
+    return "".join(f"{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}" for i in (0, 2, 4))
+
+
+TAN = [mix(CITY_TIMBER[2], CITY_STONE_DARK[0], t) for t in (0.5, 0.58)]
 SHADES = {"cobble": CITY_PAVE, "kerb": CITY_STONE_DARK, "flag": CITY_PAVE + CITY_TRIM, "apron": CITY_STONE,
-          "yard": (CITY_TIMBER[2], CITY_STONE_DARK[1]), "dirt": CITY_TIMBER[2:], "grass": CITY_LAWN}
+          "yard": TAN, "dirt": TAN, "grass": (CITY_LAWN[1], CITY_LAWN[0], CITY_LAWN[2])}
 TINT = {k: tints(*v) for k, v in SHADES.items()}
 
 
@@ -98,15 +105,25 @@ def shade(k, x, y):
     if k in ("flag", "apron"):
         rng_ = random.Random(int(x // 6) * 31 + int((y + (3 if int(x // 6) % 2 else 0)) // 6) * 977)
     if k in ("grass", "dirt", "yard"):
-        v = noise.noise(Vector((x / 7.0, y / 7.0, 9.0))) * 1.6 + 0.5
-        return TINT[k][int(max(0.0, min(0.999, v)) * len(TINT[k]))]
+        v = noise.noise(Vector((x / 26.0, y / 26.0, 9.0)))
+        if k == "grass":
+            return TINT[k][0 if v < -0.12 else 2 if v > 0.22 else 1]
+        return TINT[k][1 if v > 0.1 else 0]
     return rng_.choice(TINT[k])
+
+
+def jitter(i, j):
+    x, y = X0 + i * C, Y0 + j * C
+    return (x + noise.noise(Vector((x / 3.1, y / 3.1, 1.0))) * C * 0.6,
+            y + noise.noise(Vector((x / 3.1, y / 3.1, 2.0))) * C * 0.6)
 
 
 chunks = {}
 nx, ny = int((X1 - X0) / C), int((Y1 - Y0) / C)
-H = {(i, j): height(X0 + i * C, Y0 + j * C) for i in range(nx + 1) for j in range(ny + 1)}
+V = {(i, j): jitter(i, j) for i in range(nx + 1) for j in range(ny + 1)}
+H = {(i, j): height(*V[(i, j)]) for i in range(nx + 1) for j in range(ny + 1)}
 count = {}
+spot = []
 for i in range(nx):
     for j in range(ny):
         zs = [H[(i, j)], H[(i + 1, j)], H[(i + 1, j + 1)], H[(i, j + 1)]]
@@ -124,13 +141,15 @@ for i in range(nx):
         corners = []
         for (a, b), z in zip(((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)), zs):
             if (a, b) not in seen:
-                seen[(a, b)] = bm.verts.new((X0 + a * C, Y0 + b * C, z + LIFT + 0.002 * ((a + b) % 2)))
+                seen[(a, b)] = bm.verts.new((V[(a, b)][0], V[(a, b)][1], z + LIFT + 0.002 * ((a + b) % 2)))
             corners.append(seen[(a, b)])
         face = bm.faces.new(corners)
         colour = shade(k, x, y)
         for loop in face.loops:
             loop[layer] = colour
         count[k] = count.get(k, 0) + 1
+        if k in ("grass", "dirt"):
+            spot.append((k, i, j, sum(zs) / 4 + LIFT))
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -142,5 +161,48 @@ for (a, b), (bm, _, _) in sorted(chunks.items()):
     bm.to_mesh(mesh)
     bm.free()
     coll.objects.link(bpy.data.objects.new(mesh.name, mesh))
+
+# tufts, flowers and pebbles, each its own deletable item after export
+bm = bmesh.new()
+layer = bm.loops.layers.float_color.new("col")
+
+
+def pyramid(x, y, z, r, h, colour, lean=(0.0, 0.0), sides=3):
+    base = [bm.verts.new((x + r * math.cos(2 * math.pi * k / sides), y + r * math.sin(2 * math.pi * k / sides), z)) for k in range(sides)]
+    tip = bm.verts.new((x + lean[0], y + lean[1], z + h))
+    for k in range(sides):
+        face = bm.faces.new((base[k], base[(k + 1) % sides], tip))
+        for loop in face.loops:
+            loop[layer] = colour
+
+
+BLADE = tints(CITY_LAWN[3], CITY_LAWN[1])
+BLOOM = tints(CITY_TRIM[0], CITY_GOLD)
+STONE = tints(CITY_STONE_DARK[0], CITY_STONE_DARK[1])
+dress = random.Random(41)
+dress.shuffle(spot)
+placed = []
+for k, i, j, z in spot:
+    x, y = V[(i, j)]
+    if len(placed) >= 220 or any(math.hypot(x - a, y - b) < 7.0 for a, b in placed):
+        continue
+    placed.append((x, y))
+    if k == "grass" and dress.random() < 0.75:
+        for n in range(5):
+            a = n * 1.26
+            dx, dy = math.cos(a) * 0.35, math.sin(a) * 0.35
+            pyramid(x + dx, y + dy, z - 0.05, 0.22, dress.uniform(0.8, 1.4), BLADE[n % 2], (dx * 1.2, dy * 1.2))
+        if dress.random() < 0.3:
+            bloom = dress.choice(BLOOM)
+            for dx, dy in ((0.0, 0.0), (0.55, 0.3), (-0.4, 0.5)):
+                pyramid(x + dx, y + dy, z + 0.8, 0.28, 0.3, bloom, sides=4)
+    else:
+        for dx, dy, r in ((0.0, 0.0, 0.6), (0.7, 0.35, 0.34), (-0.45, 0.55, 0.26)):
+            pyramid(x + dx, y + dy, z - 0.05, r, r * 0.8, dress.choice(STONE), sides=5)
+mesh = bpy.data.meshes.new("GroundDetail_Props")
+bm.to_mesh(mesh)
+bm.free()
+coll.objects.link(bpy.data.objects.new(mesh.name, mesh))
+print("details", len(placed))
 SOLIDS = None
 print("GROUNDDRESS", len(chunks), "meshes", count)
