@@ -142,7 +142,7 @@ def curtain(p0, p1, gaps=()):
 def build_walls():
     part("Walls", 7001)
     C = [Vector((-HX, -HY)), Vector((HX, -HY)), Vector((HX, HY)), Vector((-HX, HY))]
-    SEGS = {0: [(9.3, HX - 16.3), (HX + 16.3, 2 * HX - 9.3)],
+    SEGS = {0: [(9.3, HX - 17.9), (HX + 17.9, 2 * HX - 9.3)],
             1: [(9.3, HY - 43.6), (HY - 22.4, 2 * HY - 9.3)],
             2: [(9.3, 2 * HX - 9.3)],
             3: [(9.3, 2 * HY - 9.3)]}
@@ -154,10 +154,10 @@ def build_walls():
             gaps = ()
             if i == 0 and t0 < HX:
                 c = (t0 + t1) / 2
-                gaps = ((-22.5 + HX - c, -17.5 + HX - c),)
+                gaps = ((-24.1 + HX - c, -19.1 + HX - c),)
             curtain(p0, p1, gaps)
     # the stair to the west wall walk, against the inner face (bottom at the north-west bastion, top by the gatehouse)
-    stone_stair(-41.5, -77.9, WALK, 24.0, 3.2, 13)
+    stone_stair(-43.1, -77.9, WALK, 24.0, 3.2, 13)
     # corner bastions
     for k, (cx, cy) in enumerate(((-HX, -HY), (HX, -HY), (HX, HY), (-HX, HY))):
         o = rect(cx - 9, cy - 9, cx + 9, cy + 9)
@@ -178,55 +178,55 @@ def build_walls():
 def build_gate():
     part("Gate", 7501, 0.0, -HY, 0.0)
     for s in (-1, 1):
-        o = rect(6, -6.5, 16, 5.5) if s > 0 else rect(-16, -6.5, -6, 5.5)
-        lo, hi = ground_box(M, s * 6 - (10 if s < 0 else 0), -8.0, s * 6 + (10 if s > 0 else 0), 7.0)
+        o = rect(7.6, -6.5, 17.6, 5.5) if s > 0 else rect(-17.6, -6.5, -7.6, 5.5)
+        lo, hi = ground_box(M, s * 7.6 - (10 if s < 0 else 0), -8.0, s * 7.6 + (10 if s > 0 else 0), 7.0)
         side = 1 if s > 0 else 3
         keep(o, lo - 1.6, 25.0, slits=[(0, 0.0, 10.0), (0, 0.0, 17.5), (side, 0.0, 13.0)])
         A.use("Stone_Base")
         extrude(A.stonework, M, [(p[0], p[1]) for p in offset(o, 1.5)], "z", lo - 1.6, max(hi, 0.0) - 0.05, LIMED[0])
         A.use("Stone_Walls")
-    lo, hi = ground_box(M, -6, -6, 6, 5)
+    lo, hi = ground_box(M, -7.6, -6, 7.6, 5)
     zb = lo - 1.6
     A.use("Stone_Walls")
-    A.box(A.stonework, M, (0, -0.5, (13.45 + 18.6) / 2), (11.8, 9.4, 18.6 - 13.45), CORE_C)
-    for a, b in (((-6, -5.5), (6, -5.5)), ((6, 4.5), (-6, 4.5))):
+    A.box(A.stonework, M, (0, -0.5, (15.7 + 21.3) / 2), (15.4, 9.4, 21.3 - 15.7), CORE_C)
+    for a, b in (((-7.6, -5.5), (7.6, -5.5)), ((7.6, 4.5), (-7.6, 4.5))):
         F = Face(a, b)
-        masonry(F.f, -6.0, 6.0, zb, 17.8, [(-4.95, 4.95, -5.0, 13.45)], thick=1.0, big=3.4, courses=(1.75, 2.0, 2.25),
+        masonry(F.f, -7.6, 7.6, zb, 20.5, [(-6.55, 6.55, -5.0, 15.5)], thick=1.0, big=3.4, courses=(1.75, 2.0, 2.25),
                 colours=LIME + LIMED[:1], bevel=0.0, out_max=0.2)
-        arch_dress(F.f, 0.0, 0.0, 8.5, 9.6, 1.8, glass=False, tracery=False, jamb_from=0.02, sill_stone=False, base=0.0)
-        battlement(F.f, -6.0, 6.0, 17.8, 1.6, 2.2, 2.6, y_out=-1.35)
-        corbels(F.f, -5.0, 5.0, 17.8, -1.35, 1.0)
-    flags(A.stonework, -5.9, 5.9, -4.1, 3.1, 19.0, LIMED + LIME[:2], 3.0, 0.35)
+        arch_dress(F.f, 0.0, 0.0, 9.0, 13.0, 1.8, glass=False, tracery=False, jamb_from=0.02, sill_stone=False, base=0.0)
+        battlement(F.f, -7.6, 7.6, 20.5, 1.6, 2.2, 2.6, y_out=-1.35)
+        corbels(F.f, -6.6, 6.6, 20.5, -1.35, 1.0)
+    flags(A.stonework, -7.5, 7.5, -4.1, 3.1, 21.7, LIMED + LIME[:2], 3.0, 0.35)
     # passage: plank ceiling on beams, raised portcullis, open leaves, lanterns, paving and the apron
     b = A.R["Body_Interior"]
-    A.box(b, M, (0, -0.5, 13.25), (9.7, 9.4, 0.4), OAK2)
+    A.box(b, M, (0, -0.5, 15.35), (13.2, 9.4, 0.4), OAK2)
     for y in (-3.0, 0.0, 3.0):
-        A.box(b, M, (0, y, 12.65), (9.7, 0.8, 0.8), OAK)
-    for k in range(11):
-        A.box(A.props, M, (-4.5 + k * 0.9, -4.6, 12.85), (0.3, 0.3, 1.2), IRON)
-        A.add(A.props, M, [(-4.65 + k * 0.9, -4.75, 12.25), (-4.35 + k * 0.9, -4.75, 12.25), (-4.5 + k * 0.9, -4.6, 11.7),
-                           (-4.65 + k * 0.9, -4.45, 12.25), (-4.35 + k * 0.9, -4.45, 12.25)],
+        A.box(b, M, (0, y, 14.75), (13.2, 0.8, 0.8), OAK)
+    for k in range(15):
+        A.box(A.props, M, (-6.3 + k * 0.9, -4.6, 14.95), (0.3, 0.3, 1.2), IRON)
+        A.add(A.props, M, [(-6.45 + k * 0.9, -4.75, 14.35), (-6.15 + k * 0.9, -4.75, 14.35), (-6.3 + k * 0.9, -4.6, 13.8),
+                           (-6.45 + k * 0.9, -4.45, 14.35), (-6.15 + k * 0.9, -4.45, 14.35)],
               [(0, 1, 2), (1, 4, 2), (4, 3, 2), (3, 0, 2), (0, 3, 4, 1)], IRON)
-    A.box(A.props, M, (0, -4.6, 12.75), (9.6, 0.25, 0.3), IRON)
+    A.box(A.props, M, (0, -4.6, 14.85), (13.0, 0.25, 0.3), IRON)
     for s in (-1, 1):
-        A.box(b, M, (s * 4.45, 1.6, 6.1), (0.4, 4.8, 12.0), OAK2)
-        for z in (2.3, 6.0, 10.0):
-            A.box(A.props, M, (s * 4.2, 1.6, z), (0.12, 4.4, 0.4), IRON)
-        A.box(A.props, M, (s * 4.15, -0.6, 6.0), (0.2, 0.5, 0.5), GOLD)
-        wall_lantern(wf(s * 4.85, -2.2, 0, -s * PI / 2), 0, 7.5, 2.0)
+        A.box(b, M, (s * 6.1, 1.6, 7.3), (0.4, 4.8, 14.4), OAK2)
+        for z in (2.3, 7.0, 12.0):
+            A.box(A.props, M, (s * 5.85, 1.6, z), (0.12, 4.4, 0.4), IRON)
+        A.box(A.props, M, (s * 5.8, -0.6, 7.0), (0.2, 0.5, 0.5), GOLD)
+        wall_lantern(wf(s * 6.5, -2.2, 0, -s * PI / 2), 0, 8.5, 2.0)
     A.use("Stone_Base")
-    A.box(A.stonework, M, (0, -8.65, (zb + 0.0 - 0.25) / 2), (30.0, 1.5, -0.25 - zb), CORE_C)
-    paving(M, -15.0, 15.0, -9.4, -7.9, 0.12, PAVE, 2.6)
-    paving(M, -4.8, 4.8, -7.9, 3.0, 0.12, PAVE, 2.8)
+    A.box(A.stonework, M, (0, -8.65, (zb + 0.0 - 0.25) / 2), (35.0, 1.5, -0.25 - zb), CORE_C)
+    paving(M, -17.0, 17.0, -9.4, -7.9, 0.12, PAVE, 2.6)
+    paving(M, -6.4, 6.4, -7.9, 3.0, 0.12, PAVE, 2.8)
     A.use("Stone_Walls")
     # crests and banners
-    big_crest(wf(0, -6.9, 0), 0, 19.6, 3.4)
-    big_crest(wf(0, 5.9, 0, PI), 0, 19.6, 2.8)
+    big_crest(wf(0, -6.9, 0), 0, 22.3, 3.4)
+    big_crest(wf(0, 5.9, 0, PI), 0, 22.3, 2.8)
     for s in (-1, 1):
-        wall_banner(f"GateFront{'W' if s < 0 else 'E'}", wf(0, -7.75, 0), s * 11.0, 22.5, 3.6, 11.5)
-        wall_banner(f"GateBack{'W' if s < 0 else 'E'}", wf(0, 6.75, 0, PI), s * 11.0, 21.5, 3.0, 9.0)
-        flag_pole(f"GateTower{'W' if s < 0 else 'E'}", s * 11.0, -0.5, 25.0, 9.0, 3.0, 6.0)
-        brazier(s * 8.5, 8.6, 0.0)
+        wall_banner(f"GateFront{'W' if s < 0 else 'E'}", wf(0, -7.75, 0), s * 12.6, 22.5, 3.6, 11.5)
+        wall_banner(f"GateBack{'W' if s < 0 else 'E'}", wf(0, 6.75, 0, PI), s * 12.6, 21.5, 3.0, 9.0)
+        flag_pole(f"GateTower{'W' if s < 0 else 'E'}", s * 12.6, -0.5, 25.0, 9.0, 3.0, 6.0)
+        brazier(s * 9.5, 8.6, 0.0)
     npc(-3.0, 6.0, 0.12)
     npc(3.0, -8.6, 0.12)
 
