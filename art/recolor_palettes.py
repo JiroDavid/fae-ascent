@@ -24,3 +24,5 @@ for p in sorted(glob.glob(f"{SRC}/*Palette.png")):
                 r2,g2,b2=colorsys.hsv_to_rgb(h2,s2,v2)
                 px[x,y]=(round(r2*255),round(g2*255),round(b2*255),a); n+=1
     im.save(f"{DST}/{name}.png"); print(name,im.size,n)
+
+# pastel pass (2026-12-16): s*0.62, v+(1-v)*0.26 on every used pixel, after the brown fix; output art/out/recolor2
