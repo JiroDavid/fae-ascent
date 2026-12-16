@@ -1,0 +1,6087 @@
+{
+ "about": "City of Aster density pass (planning only, made by art/plan/density_plan.py). Infill row houses (tier 4, id 41 and up), slim towers, new lanes and squares on the bare ground Jiro circled. Same conventions as plots.json: Blender x, y; Roblox = (-x, floor, y); yaw turns the plot about the vertical, front door on local -Y (Blender) / -Z (Roblox) before the yaw; w is the front width, d the depth; floor is the ground-floor height. Existing plots 1-40 and everything built stay where they are.",
+ "summary": {
+  "houses": 59,
+  "row_blocks": 14,
+  "towers": 8,
+  "lanes": 15,
+  "squares": 4,
+  "full_interiors": 17,
+  "ground_floor_interiors": 42
+ },
+ "plots": [
+  {
+   "id": 41,
+   "name": "Weavers Row - Weaver's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -331.0,
+    -282.0
+   ],
+   "roblox": [
+    331.0,
+    143.13,
+    -282.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -316.0,
+     -269.0
+    ],
+    [
+     -346.0,
+     -269.0
+    ],
+    [
+     -346.0,
+     -295.0
+    ],
+    [
+     -316.0,
+     -295.0
+    ]
+   ],
+   "ground_centre": 142.37,
+   "ground_corners": [
+    141.88,
+    142.9,
+    142.93,
+    141.86
+   ],
+   "ground_min": 141.85,
+   "ground_max": 142.93,
+   "slope": 1.08,
+   "floor": 143.13,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -331.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.76,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    42
+   ],
+   "character": "Weaver's House",
+   "facade": "loom window: a wide low ground-floor window with a timber lintel",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row A Weavers Row, house 1; character: Weaver's House - loom window: a wide low ground-floor window with a timber lintel; roof: hipped roof with a small turret corner; shares a party wall with #42"
+  },
+  {
+   "id": 42,
+   "name": "Weavers Row - Dyer's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -359.0,
+    -281.0
+   ],
+   "roblox": [
+    359.0,
+    144.16,
+    -281.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -346.0,
+     -269.0
+    ],
+    [
+     -372.0,
+     -269.0
+    ],
+    [
+     -372.0,
+     -293.0
+    ],
+    [
+     -346.0,
+     -293.0
+    ]
+   ],
+   "ground_centre": 143.4,
+   "ground_corners": [
+    142.9,
+    143.91,
+    143.95,
+    142.93
+   ],
+   "ground_min": 142.9,
+   "ground_max": 143.96,
+   "slope": 1.06,
+   "floor": 144.16,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -359.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.78,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    41
+   ],
+   "character": "Dyer's House",
+   "facade": "dyed cloth drying on poles under the eaves",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 0,
+   "notes": "row A Weavers Row, house 2; character: Dyer's House - dyed cloth drying on poles under the eaves; roof: stepped stone gable; shares a party wall with #41"
+  },
+  {
+   "id": 43,
+   "name": "Weavers Row - Cooper's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -392.0,
+    -283.0
+   ],
+   "roblox": [
+    392.0,
+    145.77,
+    -283.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 32,
+   "d": 28,
+   "corners": [
+    [
+     -376.0,
+     -269.0
+    ],
+    [
+     -408.0,
+     -269.0
+    ],
+    [
+     -408.0,
+     -297.0
+    ],
+    [
+     -376.0,
+     -297.0
+    ]
+   ],
+   "ground_centre": 144.79,
+   "ground_corners": [
+    144.08,
+    145.5,
+    145.57,
+    144.12
+   ],
+   "ground_min": 144.07,
+   "ground_max": 145.57,
+   "slope": 1.5,
+   "floor": 145.77,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -392.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 38,
+   "storeys": 3,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 1.0,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    44
+   ],
+   "character": "Cooper's House",
+   "facade": "barrel-hoop sign and a side cart door",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row A Weavers Row, house 3; character: Cooper's House - barrel-hoop sign and a side cart door; roof: side gable with two dormers; shares a party wall with #44"
+  },
+  {
+   "id": 44,
+   "name": "Weavers Row - Chandler's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -421.0,
+    -281.0
+   ],
+   "roblox": [
+    421.0,
+    146.98,
+    -281.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -408.0,
+     -269.0
+    ],
+    [
+     -434.0,
+     -269.0
+    ],
+    [
+     -434.0,
+     -293.0
+    ],
+    [
+     -408.0,
+     -293.0
+    ]
+   ],
+   "ground_centre": 146.14,
+   "ground_corners": [
+    145.5,
+    146.72,
+    146.78,
+    145.56
+   ],
+   "ground_min": 145.5,
+   "ground_max": 146.78,
+   "slope": 1.28,
+   "floor": 146.98,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -421.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.88,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    43
+   ],
+   "character": "Chandler's House",
+   "facade": "candle shop counter with a fold-down shutter",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 0,
+   "notes": "row A Weavers Row, house 4; character: Chandler's House - candle shop counter with a fold-down shutter; roof: cross gable with a bay; shares a party wall with #43"
+  },
+  {
+   "id": 45,
+   "name": "Weavers Row - Potter's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -453.0,
+    -282.0
+   ],
+   "roblox": [
+    453.0,
+    148.55,
+    -282.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -438.0,
+     -269.0
+    ],
+    [
+     -468.0,
+     -269.0
+    ],
+    [
+     -468.0,
+     -295.0
+    ],
+    [
+     -438.0,
+     -295.0
+    ]
+   ],
+   "ground_centre": 147.63,
+   "ground_corners": [
+    146.91,
+    148.29,
+    148.35,
+    146.97
+   ],
+   "ground_min": 146.91,
+   "ground_max": 148.35,
+   "slope": 1.44,
+   "floor": 148.55,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -453.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.95,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    46
+   ],
+   "character": "Potter's House",
+   "facade": "kiln chimney at the back, pots on the sill",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row A Weavers Row, house 5; character: Potter's House - kiln chimney at the back, pots on the sill; roof: gable with an outside stair; shares a party wall with #46"
+  },
+  {
+   "id": 46,
+   "name": "Weavers Row - Cobbler's House",
+   "tier": 4,
+   "block": "A",
+   "block_name": "Weavers Row",
+   "zone": "Z4",
+   "centre": [
+    -482.0,
+    -281.0
+   ],
+   "roblox": [
+    482.0,
+    149.81,
+    -281.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -468.0,
+     -269.0
+    ],
+    [
+     -496.0,
+     -269.0
+    ],
+    [
+     -496.0,
+     -293.0
+    ],
+    [
+     -468.0,
+     -293.0
+    ]
+   ],
+   "ground_centre": 148.95,
+   "ground_corners": [
+    148.29,
+    149.56,
+    149.61,
+    148.35
+   ],
+   "ground_min": 148.29,
+   "ground_max": 149.61,
+   "slope": 1.31,
+   "floor": 149.81,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -482.0,
+    -269.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.88,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    45
+   ],
+   "character": "Cobbler's House",
+   "facade": "boot sign on an iron bracket, low bow window",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row A Weavers Row, house 6; character: Cobbler's House - boot sign on an iron bracket, low bow window; roof: jettied upper floor, gable to the lane; shares a party wall with #45"
+  },
+  {
+   "id": 47,
+   "name": "Spindle Row - Rope-maker's House",
+   "tier": 4,
+   "block": "B",
+   "block_name": "Spindle Row",
+   "zone": "Z4",
+   "centre": [
+    -337.0,
+    -243.0
+   ],
+   "roblox": [
+    337.0,
+    143.35,
+    -243.0
+   ],
+   "yaw": -0.0,
+   "yaw_deg": -0.0,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -352.0,
+     -255.0
+    ],
+    [
+     -322.0,
+     -255.0
+    ],
+    [
+     -322.0,
+     -231.0
+    ],
+    [
+     -352.0,
+     -231.0
+    ]
+   ],
+   "ground_centre": 142.62,
+   "ground_corners": [
+    143.13,
+    142.09,
+    142.15,
+    143.14
+   ],
+   "ground_min": 142.09,
+   "ground_max": 143.15,
+   "slope": 1.06,
+   "floor": 143.35,
+   "levelled": false,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -337.0,
+    -255.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.76,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    48
+   ],
+   "character": "Rope-maker's House",
+   "facade": "rope coils on wall pegs, long side passage",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 4,
+   "notes": "row B Spindle Row, house 1; character: Rope-maker's House - rope coils on wall pegs, long side passage; roof: half-hipped roof and a balcony; shares a party wall with #48"
+  },
+  {
+   "id": 48,
+   "name": "Spindle Row - Scribe's House",
+   "tier": 4,
+   "block": "B",
+   "block_name": "Spindle Row",
+   "zone": "Z4",
+   "centre": [
+    -366.0,
+    -243.0
+   ],
+   "roblox": [
+    366.0,
+    144.44,
+    -243.0
+   ],
+   "yaw": -0.0,
+   "yaw_deg": -0.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -380.0,
+     -255.0
+    ],
+    [
+     -352.0,
+     -255.0
+    ],
+    [
+     -352.0,
+     -231.0
+    ],
+    [
+     -380.0,
+     -231.0
+    ]
+   ],
+   "ground_centre": 143.66,
+   "ground_corners": [
+    144.24,
+    143.13,
+    143.14,
+    144.22
+   ],
+   "ground_min": 143.12,
+   "ground_max": 144.24,
+   "slope": 1.12,
+   "floor": 144.44,
+   "levelled": false,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -366.0,
+    -255.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.78,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    47
+   ],
+   "character": "Scribe's House",
+   "facade": "tall narrow house with a study oriel on the upper floor",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 10,
+   "notes": "row B Spindle Row, house 2; character: Scribe's House - tall narrow house with a study oriel on the upper floor; roof: steep gable to the lane; shares a party wall with #47"
+  },
+  {
+   "id": 49,
+   "name": "Spindle Row - Fletcher's House",
+   "tier": 4,
+   "block": "B",
+   "block_name": "Spindle Row",
+   "zone": "Z4",
+   "centre": [
+    -400.0,
+    -243.0
+   ],
+   "roblox": [
+    400.0,
+    146.06,
+    -243.0
+   ],
+   "yaw": -0.0,
+   "yaw_deg": -0.0,
+   "w": 32,
+   "d": 24,
+   "corners": [
+    [
+     -416.0,
+     -255.0
+    ],
+    [
+     -384.0,
+     -255.0
+    ],
+    [
+     -384.0,
+     -231.0
+    ],
+    [
+     -416.0,
+     -231.0
+    ]
+   ],
+   "ground_centre": 145.1,
+   "ground_corners": [
+    145.86,
+    144.4,
+    144.4,
+    145.85
+   ],
+   "ground_min": 144.39,
+   "ground_max": 145.86,
+   "slope": 1.47,
+   "floor": 146.06,
+   "levelled": false,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -400.0,
+    -255.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.94,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    50
+   ],
+   "character": "Fletcher's House",
+   "facade": "arrow-bundle sign, open loft hatch with a hoist beam",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 0,
+   "notes": "row B Spindle Row, house 3; character: Fletcher's House - arrow-bundle sign, open loft hatch with a hoist beam; roof: hipped roof with a small turret corner; shares a party wall with #50"
+  },
+  {
+   "id": 50,
+   "name": "Spindle Row - Tinker's House",
+   "tier": 4,
+   "block": "B",
+   "block_name": "Spindle Row",
+   "zone": "Z4",
+   "centre": [
+    -429.0,
+    -244.0
+   ],
+   "roblox": [
+    429.0,
+    147.27,
+    -244.0
+   ],
+   "yaw": -0.0,
+   "yaw_deg": -0.0,
+   "w": 26,
+   "d": 22,
+   "corners": [
+    [
+     -442.0,
+     -255.0
+    ],
+    [
+     -416.0,
+     -255.0
+    ],
+    [
+     -416.0,
+     -233.0
+    ],
+    [
+     -442.0,
+     -233.0
+    ]
+   ],
+   "ground_centre": 146.46,
+   "ground_corners": [
+    147.07,
+    145.86,
+    145.85,
+    147.07
+   ],
+   "ground_min": 145.85,
+   "ground_max": 147.07,
+   "slope": 1.23,
+   "floor": 147.27,
+   "levelled": false,
+   "front": [
+    -0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -429.0,
+    -255.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 26,
+   "storeys": 2,
+   "street": "Weavers Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.8,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    49
+   ],
+   "character": "Tinker's House",
+   "facade": "pots and pans hung from the jetty beam",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 0,
+   "notes": "row B Spindle Row, house 4; character: Tinker's House - pots and pans hung from the jetty beam; roof: stepped stone gable; shares a party wall with #49"
+  },
+  {
+   "id": 51,
+   "name": "Podium Row West - Glass-cutter's House",
+   "tier": 4,
+   "block": "C",
+   "block_name": "Podium Row West",
+   "zone": "Z4",
+   "centre": [
+    -410.11,
+    -209.67
+   ],
+   "roblox": [
+    410.11,
+    146.64,
+    -209.67
+   ],
+   "yaw": 2.604,
+   "yaw_deg": 149.2,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -391.94,
+     -206.53
+    ],
+    [
+     -415.99,
+     -192.19
+    ],
+    [
+     -428.28,
+     -212.8
+    ],
+    [
+     -404.23,
+     -227.14
+    ]
+   ],
+   "ground_centre": 145.59,
+   "ground_corners": [
+    144.77,
+    145.9,
+    146.44,
+    145.3
+   ],
+   "ground_min": 144.77,
+   "ground_max": 146.44,
+   "slope": 1.67,
+   "floor": 146.64,
+   "levelled": false,
+   "front": [
+    0.512,
+    0.859
+   ],
+   "door_faces": "south-east",
+   "door": [
+    -403.96,
+    -199.36
+   ],
+   "door_to_path": 0.91,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Podium Ring North-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.36,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Glass-cutter's House",
+   "facade": "small leaded panes and a glowing mana-crystal lamp in the window",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 0,
+   "notes": "row C Podium Row West, house 1; character: Glass-cutter's House - small leaded panes and a glowing mana-crystal lamp in the window; roof: side gable with two dormers; floor 1.4 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 52,
+   "name": "Podium Row West - Bookbinder's House",
+   "tier": 4,
+   "block": "C",
+   "block_name": "Podium Row West",
+   "zone": "Z4",
+   "centre": [
+    -436.92,
+    -190.77
+   ],
+   "roblox": [
+    436.92,
+    147.92,
+    -190.77
+   ],
+   "yaw": 2.451,
+   "yaw_deg": 140.4,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -419.25,
+     -189.79
+    ],
+    [
+     -439.3,
+     -173.24
+    ],
+    [
+     -454.58,
+     -191.74
+    ],
+    [
+     -434.54,
+     -208.3
+    ]
+   ],
+   "ground_centre": 146.89,
+   "ground_corners": [
+    146.06,
+    147.05,
+    147.72,
+    146.74
+   ],
+   "ground_min": 146.06,
+   "ground_max": 147.72,
+   "slope": 1.66,
+   "floor": 147.92,
+   "levelled": false,
+   "front": [
+    0.637,
+    0.771
+   ],
+   "door_faces": "south-east",
+   "door": [
+    -429.28,
+    -181.52
+   ],
+   "door_to_path": 0.98,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Podium Ring North-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.44,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Bookbinder's House",
+   "facade": "stepped gable, books stacked on the window seat",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 12,
+   "notes": "row C Podium Row West, house 2; character: Bookbinder's House - stepped gable, books stacked on the window seat; roof: cross gable with a bay; floor 1.4 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 53,
+   "name": "Podium Row West - Locksmith's House",
+   "tier": 4,
+   "block": "C",
+   "block_name": "Podium Row West",
+   "zone": "Z4",
+   "centre": [
+    -461.24,
+    -167.22
+   ],
+   "roblox": [
+    461.24,
+    149.25,
+    -167.22
+   ],
+   "yaw": 2.294,
+   "yaw_deg": 131.4,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -442.32,
+     -170.53
+    ],
+    [
+     -462.16,
+     -148.03
+    ],
+    [
+     -480.16,
+     -163.91
+    ],
+    [
+     -460.32,
+     -186.41
+    ]
+   ],
+   "ground_centre": 148.12,
+   "ground_corners": [
+    147.2,
+    148.24,
+    149.05,
+    148.01
+   ],
+   "ground_min": 147.2,
+   "ground_max": 149.05,
+   "slope": 1.85,
+   "floor": 149.25,
+   "levelled": false,
+   "front": [
+    0.75,
+    0.661
+   ],
+   "door_faces": "south-east",
+   "door": [
+    -452.24,
+    -159.28
+   ],
+   "door_to_path": 0.74,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Podium Ring North-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.62,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Locksmith's House",
+   "facade": "iron-studded door and a giant key sign",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row C Podium Row West, house 3; character: Locksmith's House - iron-studded door and a giant key sign; roof: gable with an outside stair; floor 1.6 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 54,
+   "name": "Podium Row West - Lamp-maker's House",
+   "tier": 4,
+   "block": "C",
+   "block_name": "Podium Row West",
+   "zone": "Z4",
+   "centre": [
+    -480.72,
+    -139.61
+   ],
+   "roblox": [
+    480.72,
+    150.23,
+    -139.61
+   ],
+   "yaw": 2.136,
+   "yaw_deg": 122.4,
+   "w": 26,
+   "d": 22,
+   "corners": [
+    [
+     -464.47,
+     -144.69
+    ],
+    [
+     -478.4,
+     -122.74
+    ],
+    [
+     -496.98,
+     -134.52
+    ],
+    [
+     -483.05,
+     -156.48
+    ]
+   ],
+   "ground_centre": 149.2,
+   "ground_corners": [
+    148.37,
+    149.17,
+    150.03,
+    149.23
+   ],
+   "ground_min": 148.37,
+   "ground_max": 150.03,
+   "slope": 1.66,
+   "floor": 150.23,
+   "levelled": false,
+   "front": [
+    0.845,
+    0.536
+   ],
+   "door_faces": "south-east",
+   "door": [
+    -471.43,
+    -133.72
+   ],
+   "door_to_path": 1.0,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Podium Ring North-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.56,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Lamp-maker's House",
+   "facade": "three hanging lanterns across the front",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row C Podium Row West, house 4; character: Lamp-maker's House - three hanging lanterns across the front; roof: jettied upper floor, gable to the lane; floor 1.6 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 55,
+   "name": "Bellwright Row - Saddler's House",
+   "tier": 4,
+   "block": "D",
+   "block_name": "Bellwright Row",
+   "zone": "Z4",
+   "centre": [
+    -275.0,
+    -284.0
+   ],
+   "roblox": [
+    275.0,
+    141.25,
+    -284.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 30,
+   "d": 28,
+   "corners": [
+    [
+     -260.0,
+     -270.0
+    ],
+    [
+     -290.0,
+     -270.0
+    ],
+    [
+     -290.0,
+     -298.0
+    ],
+    [
+     -260.0,
+     -298.0
+    ]
+   ],
+   "ground_centre": 140.55,
+   "ground_corners": [
+    140.13,
+    141.05,
+    140.99,
+    140.03
+   ],
+   "ground_min": 140.03,
+   "ground_max": 141.05,
+   "slope": 1.02,
+   "floor": 141.25,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -275.0,
+    -270.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.65,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Saddler's House",
+   "facade": "arched cart door, harness on a rail",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row D Bellwright Row, house 1; character: Saddler's House - arched cart door, harness on a rail; roof: half-hipped roof and a balcony"
+  },
+  {
+   "id": 56,
+   "name": "Bellwright Row - Net-mender's House",
+   "tier": 4,
+   "block": "D",
+   "block_name": "Bellwright Row",
+   "zone": "Z4",
+   "centre": [
+    -242.0,
+    -283.0
+   ],
+   "roblox": [
+    242.0,
+    140.21,
+    -283.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 28,
+   "d": 26,
+   "corners": [
+    [
+     -228.0,
+     -270.0
+    ],
+    [
+     -256.0,
+     -270.0
+    ],
+    [
+     -256.0,
+     -296.0
+    ],
+    [
+     -228.0,
+     -296.0
+    ]
+   ],
+   "ground_centre": 139.52,
+   "ground_corners": [
+    139.16,
+    140.01,
+    139.9,
+    139.01
+   ],
+   "ground_min": 139.01,
+   "ground_max": 140.01,
+   "slope": 1.01,
+   "floor": 140.21,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -242.0,
+    -270.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.61,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    57
+   ],
+   "character": "Net-mender's House",
+   "facade": "outside stair to the upper door, nets on the rail",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row D Bellwright Row, house 2; character: Net-mender's House - outside stair to the upper door, nets on the rail; roof: steep gable to the lane; shares a party wall with #57"
+  },
+  {
+   "id": 57,
+   "name": "Bellwright Row - Mason's House",
+   "tier": 4,
+   "block": "D",
+   "block_name": "Bellwright Row",
+   "zone": "Z4",
+   "centre": [
+    -213.0,
+    -283.0
+   ],
+   "roblox": [
+    213.0,
+    139.36,
+    -283.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -198.0,
+     -270.0
+    ],
+    [
+     -228.0,
+     -270.0
+    ],
+    [
+     -228.0,
+     -296.0
+    ],
+    [
+     -198.0,
+     -296.0
+    ]
+   ],
+   "ground_centre": 138.6,
+   "ground_corners": [
+    138.19,
+    139.16,
+    139.01,
+    138.0
+   ],
+   "ground_min": 138.0,
+   "ground_max": 139.16,
+   "slope": 1.15,
+   "floor": 139.36,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -213.0,
+    -270.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.66,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    56
+   ],
+   "character": "Mason's House",
+   "facade": "stone ground floor with heavy quoins, carved crest",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row D Bellwright Row, house 3; character: Mason's House - stone ground floor with heavy quoins, carved crest; roof: hipped roof with a small turret corner; shares a party wall with #56"
+  },
+  {
+   "id": 58,
+   "name": "Bellwright Row - Retired Guard's House",
+   "tier": 4,
+   "block": "D",
+   "block_name": "Bellwright Row",
+   "zone": "Z4",
+   "centre": [
+    -180.0,
+    -283.0
+   ],
+   "roblox": [
+    180.0,
+    138.26,
+    -283.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 28,
+   "d": 26,
+   "corners": [
+    [
+     -166.0,
+     -270.0
+    ],
+    [
+     -194.0,
+     -270.0
+    ],
+    [
+     -194.0,
+     -296.0
+    ],
+    [
+     -166.0,
+     -296.0
+    ]
+   ],
+   "ground_centre": 137.48,
+   "ground_corners": [
+    137.1,
+    138.06,
+    137.87,
+    136.86
+   ],
+   "ground_min": 136.86,
+   "ground_max": 138.06,
+   "slope": 1.2,
+   "floor": 138.26,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -180.0,
+    -270.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 38,
+   "storeys": 3,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.65,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Retired Guard's House",
+   "facade": "crossed-sword plaque over the door, flower boxes",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 12,
+   "notes": "row D Bellwright Row, house 4; character: Retired Guard's House - crossed-sword plaque over the door, flower boxes; roof: stepped stone gable"
+  },
+  {
+   "id": 59,
+   "name": "Chapel Row - Herb-seller's House",
+   "tier": 4,
+   "block": "E",
+   "block_name": "Chapel Row",
+   "zone": "Z5",
+   "centre": [
+    -273.0,
+    -242.0
+   ],
+   "roblox": [
+    273.0,
+    141.31,
+    -242.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -288.0,
+     -254.0
+    ],
+    [
+     -258.0,
+     -254.0
+    ],
+    [
+     -258.0,
+     -230.0
+    ],
+    [
+     -288.0,
+     -230.0
+    ]
+   ],
+   "ground_centre": 140.63,
+   "ground_corners": [
+    141.04,
+    140.15,
+    140.25,
+    141.11
+   ],
+   "ground_min": 140.15,
+   "ground_max": 141.11,
+   "slope": 0.97,
+   "floor": 141.31,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -273.0,
+    -254.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.73,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    60
+   ],
+   "character": "Herb-seller's House",
+   "facade": "herb bundles drying under the eaves, green door",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row E Chapel Row, house 1; character: Herb-seller's House - herb bundles drying under the eaves, green door; roof: side gable with two dormers; shares a party wall with #60"
+  },
+  {
+   "id": 60,
+   "name": "Chapel Row - Baker's Cottage",
+   "tier": 4,
+   "block": "E",
+   "block_name": "Chapel Row",
+   "zone": "Z5",
+   "centre": [
+    -245.0,
+    -242.0
+   ],
+   "roblox": [
+    245.0,
+    140.45,
+    -242.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -258.0,
+     -254.0
+    ],
+    [
+     -232.0,
+     -254.0
+    ],
+    [
+     -232.0,
+     -230.0
+    ],
+    [
+     -258.0,
+     -230.0
+    ]
+   ],
+   "ground_centre": 139.81,
+   "ground_corners": [
+    140.15,
+    139.37,
+    139.49,
+    140.25
+   ],
+   "ground_min": 139.37,
+   "ground_max": 140.25,
+   "slope": 0.88,
+   "floor": 140.45,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -245.0,
+    -254.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.71,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    59
+   ],
+   "character": "Baker's Cottage",
+   "facade": "bread oven bulging from the side wall, flour sacks",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 12,
+   "notes": "row E Chapel Row, house 2; character: Baker's Cottage - bread oven bulging from the side wall, flour sacks; roof: cross gable with a bay; shares a party wall with #59"
+  },
+  {
+   "id": 61,
+   "name": "Chapel Row - Rune-carver's House",
+   "tier": 4,
+   "block": "E",
+   "block_name": "Chapel Row",
+   "zone": "Z5",
+   "centre": [
+    -212.0,
+    -242.0
+   ],
+   "roblox": [
+    212.0,
+    139.57,
+    -242.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 32,
+   "d": 24,
+   "corners": [
+    [
+     -228.0,
+     -254.0
+    ],
+    [
+     -196.0,
+     -254.0
+    ],
+    [
+     -196.0,
+     -230.0
+    ],
+    [
+     -228.0,
+     -230.0
+    ]
+   ],
+   "ground_centre": 138.82,
+   "ground_corners": [
+    139.25,
+    138.24,
+    138.38,
+    139.37
+   ],
+   "ground_min": 138.24,
+   "ground_max": 139.37,
+   "slope": 1.13,
+   "floor": 139.57,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -212.0,
+    -254.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.83,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    62
+   ],
+   "character": "Rune-carver's House",
+   "facade": "carved rune band round the door frame, faint blue glow",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row E Chapel Row, house 3; character: Rune-carver's House - carved rune band round the door frame, faint blue glow; roof: gable with an outside stair; shares a party wall with #62"
+  },
+  {
+   "id": 62,
+   "name": "Chapel Row - Sword-polisher's House",
+   "tier": 4,
+   "block": "E",
+   "block_name": "Chapel Row",
+   "zone": "Z5",
+   "centre": [
+    -183.0,
+    -243.0
+   ],
+   "roblox": [
+    183.0,
+    138.57,
+    -243.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 26,
+   "d": 22,
+   "corners": [
+    [
+     -196.0,
+     -254.0
+    ],
+    [
+     -170.0,
+     -254.0
+    ],
+    [
+     -170.0,
+     -232.0
+    ],
+    [
+     -196.0,
+     -232.0
+    ]
+   ],
+   "ground_centre": 137.88,
+   "ground_corners": [
+    138.24,
+    137.36,
+    137.51,
+    138.37
+   ],
+   "ground_min": 137.36,
+   "ground_max": 138.37,
+   "slope": 1.01,
+   "floor": 138.57,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -183.0,
+    -254.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 26,
+   "storeys": 2,
+   "street": "Chapel Walk",
+   "street_gap": 1.0,
+   "front_step_rise": 0.77,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    61
+   ],
+   "character": "Sword-polisher's House",
+   "facade": "whetstone wheel under a lean-to, crossed swords sign",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row E Chapel Row, house 4; character: Sword-polisher's House - whetstone wheel under a lean-to, crossed swords sign; roof: jettied upper floor, gable to the lane; shares a party wall with #61"
+  },
+  {
+   "id": 63,
+   "name": "Tanners Row - Crystal-cutter's House",
+   "tier": 4,
+   "block": "F",
+   "block_name": "Tanners Row",
+   "zone": "Z1",
+   "centre": [
+    -499.0,
+    230.0
+   ],
+   "roblox": [
+    499.0,
+    149.92,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 32,
+   "d": 26,
+   "corners": [
+    [
+     -483.0,
+     243.0
+    ],
+    [
+     -515.0,
+     243.0
+    ],
+    [
+     -515.0,
+     217.0
+    ],
+    [
+     -483.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 148.78,
+   "ground_corners": [
+    147.89,
+    149.66,
+    149.72,
+    147.92
+   ],
+   "ground_min": 147.89,
+   "ground_max": 149.72,
+   "slope": 1.83,
+   "floor": 149.92,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -499.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 1.15,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    64
+   ],
+   "character": "Crystal-cutter's House",
+   "facade": "mana crystals on the window ledge, teal glow",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row F Tanners Row, house 1; character: Crystal-cutter's House - mana crystals on the window ledge, teal glow; roof: half-hipped roof and a balcony; shares a party wall with #64"
+  },
+  {
+   "id": 64,
+   "name": "Tanners Row - Washerwoman's House",
+   "tier": 4,
+   "block": "F",
+   "block_name": "Tanners Row",
+   "zone": "Z1",
+   "centre": [
+    -469.0,
+    231.0
+   ],
+   "roblox": [
+    469.0,
+    148.12,
+    231.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -455.0,
+     243.0
+    ],
+    [
+     -483.0,
+     243.0
+    ],
+    [
+     -483.0,
+     219.0
+    ],
+    [
+     -455.0,
+     219.0
+    ]
+   ],
+   "ground_centre": 147.14,
+   "ground_corners": [
+    146.42,
+    147.89,
+    147.92,
+    146.43
+   ],
+   "ground_min": 146.41,
+   "ground_max": 147.92,
+   "slope": 1.51,
+   "floor": 148.12,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -469.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.97,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    63
+   ],
+   "character": "Washerwoman's House",
+   "facade": "laundry line between upper windows, wash tub at the door",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row F Tanners Row, house 2; character: Washerwoman's House - laundry line between upper windows, wash tub at the door; roof: steep gable to the lane; shares a party wall with #63"
+  },
+  {
+   "id": 65,
+   "name": "Tanners Row - Minstrel's House",
+   "tier": 4,
+   "block": "F",
+   "block_name": "Tanners Row",
+   "zone": "Z1",
+   "centre": [
+    -436.0,
+    230.0
+   ],
+   "roblox": [
+    436.0,
+    146.43,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -421.0,
+     243.0
+    ],
+    [
+     -451.0,
+     243.0
+    ],
+    [
+     -451.0,
+     217.0
+    ],
+    [
+     -421.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 145.47,
+   "ground_corners": [
+    144.77,
+    146.21,
+    146.23,
+    144.77
+   ],
+   "ground_min": 144.76,
+   "ground_max": 146.23,
+   "slope": 1.48,
+   "floor": 146.43,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -436.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.95,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    66
+   ],
+   "character": "Minstrel's House",
+   "facade": "balcony with a lute hung on the wall",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row F Tanners Row, house 3; character: Minstrel's House - balcony with a lute hung on the wall; roof: hipped roof with a small turret corner; shares a party wall with #66"
+  },
+  {
+   "id": 66,
+   "name": "Tanners Row - Mapmaker's House",
+   "tier": 4,
+   "block": "F",
+   "block_name": "Tanners Row",
+   "zone": "Z1",
+   "centre": [
+    -404.0,
+    230.0
+   ],
+   "roblox": [
+    404.0,
+    144.97,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 34,
+   "d": 26,
+   "corners": [
+    [
+     -387.0,
+     243.0
+    ],
+    [
+     -421.0,
+     243.0
+    ],
+    [
+     -421.0,
+     217.0
+    ],
+    [
+     -387.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 144.0,
+   "ground_corners": [
+    143.3,
+    144.77,
+    144.77,
+    143.3
+   ],
+   "ground_min": 143.28,
+   "ground_max": 144.77,
+   "slope": 1.49,
+   "floor": 144.97,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -404.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.95,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    65
+   ],
+   "character": "Mapmaker's House",
+   "facade": "round attic window, painted map on the shutter",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 12,
+   "notes": "row F Tanners Row, house 4; character: Mapmaker's House - round attic window, painted map on the shutter; roof: stepped stone gable; shares a party wall with #65"
+  },
+  {
+   "id": 67,
+   "name": "Tanners Row - Toymaker's House",
+   "tier": 4,
+   "block": "F",
+   "block_name": "Tanners Row",
+   "zone": "Z1",
+   "centre": [
+    -369.0,
+    231.0
+   ],
+   "roblox": [
+    369.0,
+    143.34,
+    231.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -355.0,
+     243.0
+    ],
+    [
+     -383.0,
+     243.0
+    ],
+    [
+     -383.0,
+     219.0
+    ],
+    [
+     -355.0,
+     219.0
+    ]
+   ],
+   "ground_centre": 142.57,
+   "ground_corners": [
+    142.04,
+    143.14,
+    143.13,
+    142.03
+   ],
+   "ground_min": 142.02,
+   "ground_max": 143.14,
+   "slope": 1.12,
+   "floor": 143.34,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -369.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.75,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Toymaker's House",
+   "facade": "carved wooden figures on the sill, bright shutters",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row F Tanners Row, house 5; character: Toymaker's House - carved wooden figures on the sill, bright shutters; roof: side gable with two dormers"
+  },
+  {
+   "id": 68,
+   "name": "Cobblers Row - Tanner's House",
+   "tier": 4,
+   "block": "G",
+   "block_name": "Cobblers Row",
+   "zone": "Z1",
+   "centre": [
+    -261.0,
+    230.0
+   ],
+   "roblox": [
+    261.0,
+    139.19,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -246.0,
+     243.0
+    ],
+    [
+     -276.0,
+     243.0
+    ],
+    [
+     -276.0,
+     217.0
+    ],
+    [
+     -246.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 138.37,
+   "ground_corners": [
+    137.76,
+    138.99,
+    138.98,
+    137.76
+   ],
+   "ground_min": 137.75,
+   "ground_max": 138.99,
+   "slope": 1.24,
+   "floor": 139.19,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -261.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.8,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Tanner's House",
+   "facade": "hides stretched on a frame at the side",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 12,
+   "notes": "row G Cobblers Row, house 1; character: Tanner's House - hides stretched on a frame at the side; roof: cross gable with a bay"
+  },
+  {
+   "id": 69,
+   "name": "Cobblers Row - Smith's Widow's House",
+   "tier": 4,
+   "block": "G",
+   "block_name": "Cobblers Row",
+   "zone": "Z1",
+   "centre": [
+    -226.0,
+    230.0
+   ],
+   "roblox": [
+    226.0,
+    137.79,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 32,
+   "d": 26,
+   "corners": [
+    [
+     -210.0,
+     243.0
+    ],
+    [
+     -242.0,
+     243.0
+    ],
+    [
+     -242.0,
+     217.0
+    ],
+    [
+     -210.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 136.89,
+   "ground_corners": [
+    136.19,
+    137.59,
+    137.59,
+    136.19
+   ],
+   "ground_min": 136.18,
+   "ground_max": 137.59,
+   "slope": 1.42,
+   "floor": 137.79,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -226.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.88,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    70
+   ],
+   "character": "Smith's Widow's House",
+   "facade": "old anvil used as a door step, ivy on the wall",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row G Cobblers Row, house 2; character: Smith's Widow's House - old anvil used as a door step, ivy on the wall; roof: gable with an outside stair; shares a party wall with #70"
+  },
+  {
+   "id": 70,
+   "name": "Cobblers Row - Brewer's House",
+   "tier": 4,
+   "block": "G",
+   "block_name": "Cobblers Row",
+   "zone": "Z1",
+   "centre": [
+    -196.0,
+    231.0
+   ],
+   "roblox": [
+    196.0,
+    136.39,
+    231.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -182.0,
+     243.0
+    ],
+    [
+     -210.0,
+     243.0
+    ],
+    [
+     -210.0,
+     219.0
+    ],
+    [
+     -182.0,
+     219.0
+    ]
+   ],
+   "ground_centre": 135.53,
+   "ground_corners": [
+    134.89,
+    136.19,
+    136.18,
+    134.88
+   ],
+   "ground_min": 134.87,
+   "ground_max": 136.19,
+   "slope": 1.32,
+   "floor": 136.39,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -196.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.83,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    69
+   ],
+   "character": "Brewer's House",
+   "facade": "barrel stack and a hop vine over the door",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row G Cobblers Row, house 3; character: Brewer's House - barrel stack and a hop vine over the door; roof: jettied upper floor, gable to the lane; shares a party wall with #69"
+  },
+  {
+   "id": 71,
+   "name": "Cobblers Row - Apprentice Mage's House",
+   "tier": 4,
+   "block": "G",
+   "block_name": "Cobblers Row",
+   "zone": "Z1",
+   "centre": [
+    -163.0,
+    230.0
+   ],
+   "roblox": [
+    163.0,
+    134.9,
+    230.0
+   ],
+   "yaw": -3.142,
+   "yaw_deg": -180.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -148.0,
+     243.0
+    ],
+    [
+     -178.0,
+     243.0
+    ],
+    [
+     -178.0,
+     217.0
+    ],
+    [
+     -148.0,
+     217.0
+    ]
+   ],
+   "ground_centre": 133.94,
+   "ground_corners": [
+    133.2,
+    134.7,
+    134.69,
+    133.19
+   ],
+   "ground_min": 133.18,
+   "ground_max": 134.7,
+   "slope": 1.52,
+   "floor": 134.9,
+   "levelled": false,
+   "front": [
+    -0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -163.0,
+    243.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.93,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Apprentice Mage's House",
+   "facade": "crooked chimney with a mana-crystal finial",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row G Cobblers Row, house 4; character: Apprentice Mage's House - crooked chimney with a mana-crystal finial; roof: half-hipped roof and a balcony"
+  },
+  {
+   "id": 72,
+   "name": "Potters Row - Broom-maker's House",
+   "tier": 4,
+   "block": "H",
+   "block_name": "Potters Row",
+   "zone": "Z1",
+   "centre": [
+    -500.0,
+    270.0
+   ],
+   "roblox": [
+    500.0,
+    149.94,
+    270.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -515.0,
+     257.0
+    ],
+    [
+     -485.0,
+     257.0
+    ],
+    [
+     -485.0,
+     283.0
+    ],
+    [
+     -515.0,
+     283.0
+    ]
+   ],
+   "ground_centre": 148.86,
+   "ground_corners": [
+    149.67,
+    148.02,
+    148.11,
+    149.74
+   ],
+   "ground_min": 148.02,
+   "ground_max": 149.74,
+   "slope": 1.72,
+   "floor": 149.94,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -500.0,
+    257.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 1.11,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Broom-maker's House",
+   "facade": "brooms leaning by the door, thatched porch hood",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row H Potters Row, house 1; character: Broom-maker's House - brooms leaning by the door, thatched porch hood; roof: steep gable to the lane"
+  },
+  {
+   "id": 73,
+   "name": "Potters Row - Clockmaker's House",
+   "tier": 4,
+   "block": "H",
+   "block_name": "Potters Row",
+   "zone": "Z1",
+   "centre": [
+    -465.0,
+    270.0
+   ],
+   "roblox": [
+    465.0,
+    148.1,
+    270.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 32,
+   "d": 26,
+   "corners": [
+    [
+     -481.0,
+     257.0
+    ],
+    [
+     -449.0,
+     257.0
+    ],
+    [
+     -449.0,
+     283.0
+    ],
+    [
+     -481.0,
+     283.0
+    ]
+   ],
+   "ground_centre": 147.01,
+   "ground_corners": [
+    147.8,
+    146.15,
+    146.28,
+    147.9
+   ],
+   "ground_min": 146.15,
+   "ground_max": 147.9,
+   "slope": 1.75,
+   "floor": 148.1,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -465.0,
+    257.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 1.15,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    74
+   ],
+   "character": "Clockmaker's House",
+   "facade": "small clock face in the gable",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row H Potters Row, house 2; character: Clockmaker's House - small clock face in the gable; roof: hipped roof with a small turret corner; shares a party wall with #74"
+  },
+  {
+   "id": 74,
+   "name": "Potters Row - Candle-dipper's House",
+   "tier": 4,
+   "block": "H",
+   "block_name": "Potters Row",
+   "zone": "Z1",
+   "centre": [
+    -436.0,
+    269.0
+   ],
+   "roblox": [
+    436.0,
+    146.47,
+    269.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -449.0,
+     257.0
+    ],
+    [
+     -423.0,
+     257.0
+    ],
+    [
+     -423.0,
+     281.0
+    ],
+    [
+     -449.0,
+     281.0
+    ]
+   ],
+   "ground_centre": 145.56,
+   "ground_corners": [
+    146.15,
+    144.9,
+    145.04,
+    146.27
+   ],
+   "ground_min": 144.9,
+   "ground_max": 146.27,
+   "slope": 1.36,
+   "floor": 146.47,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -436.0,
+    257.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.97,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    73
+   ],
+   "character": "Candle-dipper's House",
+   "facade": "wax-dripped shutters, rack of candles",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 0,
+   "notes": "row H Potters Row, house 3; character: Candle-dipper's House - wax-dripped shutters, rack of candles; roof: stepped stone gable; shares a party wall with #73"
+  },
+  {
+   "id": 75,
+   "name": "Potters Row - Cartwright's House",
+   "tier": 4,
+   "block": "H",
+   "block_name": "Potters Row",
+   "zone": "Z1",
+   "centre": [
+    -404.0,
+    270.0
+   ],
+   "roblox": [
+    404.0,
+    145.08,
+    270.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -419.0,
+     257.0
+    ],
+    [
+     -389.0,
+     257.0
+    ],
+    [
+     -389.0,
+     283.0
+    ],
+    [
+     -419.0,
+     283.0
+    ]
+   ],
+   "ground_centre": 144.13,
+   "ground_corners": [
+    144.72,
+    143.43,
+    143.6,
+    144.88
+   ],
+   "ground_min": 143.43,
+   "ground_max": 144.88,
+   "slope": 1.45,
+   "floor": 145.08,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -404.0,
+    257.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 1.03,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    76
+   ],
+   "character": "Cartwright's House",
+   "facade": "spare wheel on the wall, wide timber gate",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row H Potters Row, house 4; character: Cartwright's House - spare wheel on the wall, wide timber gate; roof: side gable with two dormers; shares a party wall with #76"
+  },
+  {
+   "id": 76,
+   "name": "Potters Row - Embroiderer's House",
+   "tier": 4,
+   "block": "H",
+   "block_name": "Potters Row",
+   "zone": "Z1",
+   "centre": [
+    -375.0,
+    269.0
+   ],
+   "roblox": [
+    375.0,
+    143.79,
+    269.0
+   ],
+   "yaw": 0.0,
+   "yaw_deg": 0.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -389.0,
+     257.0
+    ],
+    [
+     -361.0,
+     257.0
+    ],
+    [
+     -361.0,
+     281.0
+    ],
+    [
+     -389.0,
+     281.0
+    ]
+   ],
+   "ground_centre": 142.94,
+   "ground_corners": [
+    143.43,
+    142.32,
+    142.48,
+    143.59
+   ],
+   "ground_min": 142.32,
+   "ground_max": 143.59,
+   "slope": 1.27,
+   "floor": 143.79,
+   "levelled": false,
+   "front": [
+    0.0,
+    -1.0
+   ],
+   "door_faces": "north",
+   "door": [
+    -375.0,
+    257.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Tanners Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.93,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    75
+   ],
+   "character": "Embroiderer's House",
+   "facade": "embroidered banner hung from the upper window",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 0,
+   "notes": "row H Potters Row, house 5; character: Embroiderer's House - embroidered banner hung from the upper window; roof: cross gable with a bay; shares a party wall with #75"
+  },
+  {
+   "id": 77,
+   "name": "Podium Row South-West - Spice-seller's House",
+   "tier": 4,
+   "block": "I",
+   "block_name": "Podium Row South-West",
+   "zone": "Z1",
+   "centre": [
+    -344.52,
+    185.34
+   ],
+   "roblox": [
+    344.52,
+    142.53,
+    185.34
+   ],
+   "yaw": 0.209,
+   "yaw_deg": 12.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -355.73,
+     170.7
+    ],
+    [
+     -328.34,
+     176.5
+    ],
+    [
+     -333.31,
+     199.98
+    ],
+    [
+     -360.7,
+     194.18
+    ]
+   ],
+   "ground_centre": 141.75,
+   "ground_corners": [
+    142.28,
+    141.2,
+    141.25,
+    142.33
+   ],
+   "ground_min": 141.2,
+   "ground_max": 142.33,
+   "slope": 1.13,
+   "floor": 142.53,
+   "levelled": false,
+   "front": [
+    0.207,
+    -0.978
+   ],
+   "door_faces": "north",
+   "door": [
+    -342.04,
+    173.6
+   ],
+   "door_to_path": 0.77,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Podium Ring South-West",
+   "street_gap": 1.0,
+   "front_step_rise": 0.79,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Spice-seller's House",
+   "facade": "striped awning over a spice counter",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row I Podium Row South-West, house 1; character: Spice-seller's House - striped awning over a spice counter; roof: gable with an outside stair; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 78,
+   "name": "Podium Row South-West - Fishwife's House",
+   "tier": 4,
+   "block": "I",
+   "block_name": "Podium Row South-West",
+   "zone": "Z1",
+   "centre": [
+    -376.0,
+    176.12
+   ],
+   "roblox": [
+    376.0,
+    143.86,
+    176.12
+   ],
+   "yaw": 0.361,
+   "yaw_deg": 20.7,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -383.92,
+     160.3
+    ],
+    [
+     -359.6,
+     169.49
+    ],
+    [
+     -368.08,
+     191.94
+    ],
+    [
+     -392.4,
+     182.75
+    ]
+   ],
+   "ground_centre": 143.04,
+   "ground_corners": [
+    143.49,
+    142.44,
+    142.63,
+    143.66
+   ],
+   "ground_min": 142.44,
+   "ground_max": 143.66,
+   "slope": 1.22,
+   "floor": 143.86,
+   "levelled": false,
+   "front": [
+    0.353,
+    -0.935
+   ],
+   "door_faces": "north",
+   "door": [
+    -371.76,
+    164.89
+   ],
+   "door_to_path": 0.96,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Podium Ring South-West",
+   "street_gap": 1.0,
+   "front_step_rise": 0.91,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Fishwife's House",
+   "facade": "salt-cod rack, blue painted door",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row I Podium Row South-West, house 2; character: Fishwife's House - salt-cod rack, blue painted door; roof: jettied upper floor, gable to the lane; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 79,
+   "name": "Podium Row South-West - Scholar's Lodging",
+   "tier": 4,
+   "block": "I",
+   "block_name": "Podium Row South-West",
+   "zone": "Z1",
+   "centre": [
+    -406.63,
+    161.69
+   ],
+   "roblox": [
+    406.63,
+    145.49,
+    161.69
+   ],
+   "yaw": 0.519,
+   "yaw_deg": 29.7,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -413.7,
+     143.84
+    ],
+    [
+     -387.65,
+     158.71
+    ],
+    [
+     -399.56,
+     179.55
+    ],
+    [
+     -425.61,
+     164.68
+    ]
+   ],
+   "ground_centre": 144.43,
+   "ground_corners": [
+    144.94,
+    143.66,
+    143.98,
+    145.29
+   ],
+   "ground_min": 143.66,
+   "ground_max": 145.29,
+   "slope": 1.63,
+   "floor": 145.49,
+   "levelled": false,
+   "front": [
+    0.496,
+    -0.868
+   ],
+   "door_faces": "north-east",
+   "door": [
+    -400.68,
+    151.27
+   ],
+   "door_to_path": 0.95,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Podium Ring South-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.24,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Scholar's Lodging",
+   "facade": "window-seat bay and book-lined loft",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row I Podium Row South-West, house 3; character: Scholar's Lodging - window-seat bay and book-lined loft; roof: half-hipped roof and a balcony; floor 1.2 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 80,
+   "name": "Podium Row South-West - Old Adventurer's Lodging",
+   "tier": 4,
+   "block": "I",
+   "block_name": "Podium Row South-West",
+   "zone": "Z1",
+   "centre": [
+    -433.99,
+    141.86
+   ],
+   "roblox": [
+    433.99,
+    146.97,
+    141.86
+   ],
+   "yaw": 0.677,
+   "yaw_deg": 38.8,
+   "w": 26,
+   "d": 22,
+   "corners": [
+    [
+     -437.24,
+     125.14
+    ],
+    [
+     -416.97,
+     141.42
+    ],
+    [
+     -430.74,
+     158.58
+    ],
+    [
+     -451.01,
+     142.3
+    ]
+   ],
+   "ground_centre": 145.93,
+   "ground_corners": [
+    146.27,
+    145.11,
+    145.59,
+    146.77
+   ],
+   "ground_min": 145.11,
+   "ground_max": 146.77,
+   "slope": 1.66,
+   "floor": 146.97,
+   "levelled": false,
+   "front": [
+    0.626,
+    -0.78
+   ],
+   "door_faces": "north-east",
+   "door": [
+    -427.1,
+    133.28
+   ],
+   "door_to_path": 0.82,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Podium Ring South-West",
+   "street_gap": 1.0,
+   "front_step_rise": 1.35,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Old Adventurer's Lodging",
+   "facade": "battered shield and spear crossed over the door",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row I Podium Row South-West, house 4; character: Old Adventurer's Lodging - battered shield and spear crossed over the door; roof: steep gable to the lane; floor 1.4 above the lane at the door: 2 front steps; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 81,
+   "name": "Podium Row South-East - Gardener's House",
+   "tier": 4,
+   "block": "J",
+   "block_name": "Podium Row South-East",
+   "zone": "Z1",
+   "centre": [
+    -255.48,
+    185.34
+   ],
+   "roblox": [
+    255.48,
+    139.22,
+    185.34
+   ],
+   "yaw": -0.209,
+   "yaw_deg": -12.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -271.66,
+     176.5
+    ],
+    [
+     -244.27,
+     170.7
+    ],
+    [
+     -239.3,
+     194.18
+    ],
+    [
+     -266.69,
+     199.98
+    ]
+   ],
+   "ground_centre": 138.3,
+   "ground_corners": [
+    139.02,
+    137.96,
+    137.57,
+    138.67
+   ],
+   "ground_min": 137.57,
+   "ground_max": 139.02,
+   "slope": 1.45,
+   "floor": 139.22,
+   "levelled": false,
+   "front": [
+    -0.207,
+    -0.978
+   ],
+   "door_faces": "north",
+   "door": [
+    -257.96,
+    173.6
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Podium Ring South-East",
+   "street_gap": 1.0,
+   "front_step_rise": 0.68,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Gardener's House",
+   "facade": "climbing roses over the whole front",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row J Podium Row South-East, house 1; character: Gardener's House - climbing roses over the whole front; roof: hipped roof with a small turret corner; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 82,
+   "name": "Podium Row South-East - Woodcarver's House",
+   "tier": 4,
+   "block": "J",
+   "block_name": "Podium Row South-East",
+   "zone": "Z1",
+   "centre": [
+    -222.02,
+    175.36
+   ],
+   "roblox": [
+    222.02,
+    138.0,
+    175.36
+   ],
+   "yaw": -0.371,
+   "yaw_deg": -21.3,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -240.35,
+     169.62
+    ],
+    [
+     -212.4,
+     158.74
+    ],
+    [
+     -203.69,
+     181.1
+    ],
+    [
+     -231.65,
+     191.98
+    ]
+   ],
+   "ground_centre": 136.96,
+   "ground_corners": [
+    137.8,
+    136.7,
+    136.09,
+    137.25
+   ],
+   "ground_min": 136.09,
+   "ground_max": 137.8,
+   "slope": 1.71,
+   "floor": 138.0,
+   "levelled": false,
+   "front": [
+    -0.363,
+    -0.932
+   ],
+   "door_faces": "north",
+   "door": [
+    -226.37,
+    164.18
+   ],
+   "door_to_path": 0.97,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Podium Ring South-East",
+   "street_gap": 1.0,
+   "front_step_rise": 0.68,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Woodcarver's House",
+   "facade": "carved bargeboards and a carved bear by the door",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 12,
+   "notes": "row J Podium Row South-East, house 2; character: Woodcarver's House - carved bargeboards and a carved bear by the door; roof: stepped stone gable; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 83,
+   "name": "Podium Row South-East - Bell-founder's House",
+   "tier": 4,
+   "block": "J",
+   "block_name": "Podium Row South-East",
+   "zone": "Z1",
+   "centre": [
+    -192.04,
+    159.77
+   ],
+   "roblox": [
+    192.04,
+    136.76,
+    159.77
+   ],
+   "yaw": -0.529,
+   "yaw_deg": -30.3,
+   "w": 26,
+   "d": 22,
+   "corners": [
+    [
+     -208.81,
+     156.83
+    ],
+    [
+     -186.36,
+     143.72
+    ],
+    [
+     -175.27,
+     162.71
+    ],
+    [
+     -197.71,
+     175.83
+    ]
+   ],
+   "ground_centre": 135.75,
+   "ground_corners": [
+    136.56,
+    135.68,
+    134.92,
+    135.85
+   ],
+   "ground_min": 134.92,
+   "ground_max": 136.56,
+   "slope": 1.64,
+   "floor": 136.76,
+   "levelled": false,
+   "front": [
+    -0.504,
+    -0.863
+   ],
+   "door_faces": "north-west",
+   "door": [
+    -197.59,
+    150.27
+   ],
+   "door_to_path": 0.74,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Podium Ring South-East",
+   "street_gap": 1.0,
+   "front_step_rise": 0.55,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Bell-founder's House",
+   "facade": "small bronze bell under the gable",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row J Podium Row South-East, house 3; character: Bell-founder's House - small bronze bell under the gable; roof: side gable with two dormers; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 84,
+   "name": "Podium Row South-East - Hatter's House",
+   "tier": 4,
+   "block": "J",
+   "block_name": "Podium Row South-East",
+   "zone": "Z1",
+   "centre": [
+    -164.56,
+    141.98
+   ],
+   "roblox": [
+    164.56,
+    135.75,
+    141.98
+   ],
+   "yaw": -0.681,
+   "yaw_deg": -39.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -182.99,
+     141.48
+    ],
+    [
+     -161.25,
+     123.84
+    ],
+    [
+     -146.13,
+     142.48
+    ],
+    [
+     -167.87,
+     160.11
+    ]
+   ],
+   "ground_centre": 134.64,
+   "ground_corners": [
+    135.55,
+    134.74,
+    133.7,
+    134.58
+   ],
+   "ground_min": 133.7,
+   "ground_max": 135.55,
+   "slope": 1.86,
+   "floor": 135.75,
+   "levelled": false,
+   "front": [
+    -0.63,
+    -0.777
+   ],
+   "door_faces": "north-west",
+   "door": [
+    -172.12,
+    132.66
+   ],
+   "door_to_path": 0.97,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Podium Ring South-East",
+   "street_gap": 1.0,
+   "front_step_rise": 0.5,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Hatter's House",
+   "facade": "hat-shaped sign, bay window with hats",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 12,
+   "notes": "row J Podium Row South-East, house 4; character: Hatter's House - hat-shaped sign, bay window with hats; roof: cross gable with a bay; faces the plaza podium across the ring lane: keep the roof ridge at or under the height limit so the plaza still sees over it"
+  },
+  {
+   "id": 85,
+   "name": "Lamplighters Row - Mercenary's Lodging",
+   "tier": 4,
+   "block": "K",
+   "block_name": "Lamplighters Row",
+   "zone": "Z6",
+   "centre": [
+    -1.04,
+    -55.88
+   ],
+   "roblox": [
+    1.04,
+    149.64,
+    -55.88
+   ],
+   "yaw": 3.039,
+   "yaw_deg": 174.1,
+   "w": 28,
+   "d": 26,
+   "corners": [
+    [
+     14.21,
+     -44.38
+    ],
+    [
+     -13.64,
+     -41.52
+    ],
+    [
+     -16.3,
+     -67.38
+    ],
+    [
+     11.56,
+     -70.24
+    ]
+   ],
+   "ground_centre": 148.11,
+   "ground_corners": [
+    146.78,
+    148.84,
+    149.44,
+    147.42
+   ],
+   "ground_min": 146.78,
+   "ground_max": 149.44,
+   "slope": 2.66,
+   "floor": 149.64,
+   "levelled": false,
+   "front": [
+    0.102,
+    0.995
+   ],
+   "door_faces": "south",
+   "door": [
+    0.28,
+    -42.95
+   ],
+   "door_to_path": 1.32,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Main Street",
+   "street_gap": 1.0,
+   "front_step_rise": 1.88,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    86
+   ],
+   "character": "Mercenary's Lodging",
+   "facade": "sword rack by the door, crossed-sword banner",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row K Lamplighters Row, house 1; character: Mercenary's Lodging - sword rack by the door, crossed-sword banner; roof: gable with an outside stair; shares a party wall with #86; floor 1.9 above the lane at the door: 2 front steps"
+  },
+  {
+   "id": 86,
+   "name": "Lamplighters Row - Midwife's House",
+   "tier": 4,
+   "block": "K",
+   "block_name": "Lamplighters Row",
+   "zone": "Z6",
+   "centre": [
+    25.82,
+    -58.64
+   ],
+   "roblox": [
+    -25.82,
+    147.62,
+    -58.64
+   ],
+   "yaw": 3.039,
+   "yaw_deg": 174.1,
+   "w": 26,
+   "d": 26,
+   "corners": [
+    [
+     40.07,
+     -47.03
+    ],
+    [
+     14.21,
+     -44.38
+    ],
+    [
+     11.56,
+     -70.24
+    ],
+    [
+     37.42,
+     -72.9
+    ]
+   ],
+   "ground_centre": 146.12,
+   "ground_corners": [
+    144.83,
+    146.78,
+    147.42,
+    145.47
+   ],
+   "ground_min": 144.83,
+   "ground_max": 147.42,
+   "slope": 2.59,
+   "floor": 147.62,
+   "levelled": false,
+   "front": [
+    0.102,
+    0.995
+   ],
+   "door_faces": "south",
+   "door": [
+    27.14,
+    -45.71
+   ],
+   "door_to_path": 1.54,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Main Street",
+   "street_gap": 1.0,
+   "front_step_rise": 1.87,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    85
+   ],
+   "character": "Midwife's House",
+   "facade": "lantern over the door kept lit, herb pots",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 12,
+   "notes": "row K Lamplighters Row, house 2; character: Midwife's House - lantern over the door kept lit, herb pots; roof: jettied upper floor, gable to the lane; shares a party wall with #85; floor 1.9 above the lane at the door: 2 front steps"
+  },
+  {
+   "id": 87,
+   "name": "Lamplighters Row - Archivist's House",
+   "tier": 4,
+   "block": "K",
+   "block_name": "Lamplighters Row",
+   "zone": "Z6",
+   "centre": [
+    57.65,
+    -61.9
+   ],
+   "roblox": [
+    -57.65,
+    145.37,
+    -61.9
+   ],
+   "yaw": 3.039,
+   "yaw_deg": 174.1,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     73.9,
+     -50.5
+    ],
+    [
+     44.05,
+     -47.44
+    ],
+    [
+     41.4,
+     -73.3
+    ],
+    [
+     71.24,
+     -76.37
+    ]
+   ],
+   "ground_centre": 143.74,
+   "ground_corners": [
+    142.37,
+    144.53,
+    145.17,
+    142.99
+   ],
+   "ground_min": 142.37,
+   "ground_max": 145.17,
+   "slope": 2.8,
+   "floor": 145.37,
+   "levelled": false,
+   "front": [
+    0.102,
+    0.995
+   ],
+   "door_faces": "south",
+   "door": [
+    58.98,
+    -48.97
+   ],
+   "door_to_path": 1.51,
+   "max_height": 38,
+   "storeys": 3,
+   "street": "Main Street",
+   "street_gap": 1.0,
+   "front_step_rise": 2.0,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    88
+   ],
+   "character": "Archivist's House",
+   "facade": "tall arched upper window, scroll racks",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row K Lamplighters Row, house 3; character: Archivist's House - tall arched upper window, scroll racks; roof: half-hipped roof and a balcony; shares a party wall with #88; floor 2.0 above the lane at the door: 2 front steps"
+  },
+  {
+   "id": 88,
+   "name": "Lamplighters Row - Healer's House",
+   "tier": 4,
+   "block": "K",
+   "block_name": "Lamplighters Row",
+   "zone": "Z6",
+   "centre": [
+    84.61,
+    -63.67
+   ],
+   "roblox": [
+    -84.61,
+    143.14,
+    -63.67
+   ],
+   "yaw": 3.039,
+   "yaw_deg": 174.1,
+   "w": 24,
+   "d": 24,
+   "corners": [
+    [
+     97.77,
+     -52.95
+    ],
+    [
+     73.9,
+     -50.5
+    ],
+    [
+     71.45,
+     -74.38
+    ],
+    [
+     95.32,
+     -76.83
+    ]
+   ],
+   "ground_centre": 141.84,
+   "ground_corners": [
+    140.82,
+    142.37,
+    142.94,
+    141.35
+   ],
+   "ground_min": 140.82,
+   "ground_max": 142.94,
+   "slope": 2.12,
+   "floor": 143.14,
+   "levelled": false,
+   "front": [
+    0.102,
+    0.995
+   ],
+   "door_faces": "south",
+   "door": [
+    85.83,
+    -51.73
+   ],
+   "door_to_path": 1.33,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Main Street",
+   "street_gap": 1.0,
+   "front_step_rise": 1.6,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    87
+   ],
+   "character": "Healer's House",
+   "facade": "white door with a green crystal sign",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row K Lamplighters Row, house 4; character: Healer's House - white door with a green crystal sign; roof: steep gable to the lane; shares a party wall with #87; floor 1.6 above the lane at the door: 2 front steps"
+  },
+  {
+   "id": 89,
+   "name": "Chantry Row - Jeweller's House",
+   "tier": 4,
+   "block": "L",
+   "block_name": "Chantry Row",
+   "zone": "Z6",
+   "centre": [
+    -20.0,
+    -100.0
+   ],
+   "roblox": [
+    20.0,
+    151.65,
+    -100.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 28,
+   "d": 26,
+   "corners": [
+    [
+     -33.0,
+     -86.0
+    ],
+    [
+     -33.0,
+     -114.0
+    ],
+    [
+     -7.0,
+     -114.0
+    ],
+    [
+     -7.0,
+     -86.0
+    ]
+   ],
+   "ground_centre": 150.3,
+   "ground_corners": [
+    150.98,
+    151.45,
+    149.61,
+    149.1
+   ],
+   "ground_min": 149.1,
+   "ground_max": 151.45,
+   "slope": 2.35,
+   "floor": 151.65,
+   "levelled": false,
+   "front": [
+    -1.0,
+    -0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    -33.0,
+    -100.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Chantry Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.26,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    90
+   ],
+   "character": "Jeweller's House",
+   "facade": "barred bay window, crystal sign",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row L Chantry Row, house 1; character: Jeweller's House - barred bay window, crystal sign; roof: hipped roof with a small turret corner; shares a party wall with #90"
+  },
+  {
+   "id": 90,
+   "name": "Chantry Row - Fiddler's House",
+   "tier": 4,
+   "block": "L",
+   "block_name": "Chantry Row",
+   "zone": "Z6",
+   "centre": [
+    -21.0,
+    -127.0
+   ],
+   "roblox": [
+    21.0,
+    152.0,
+    -127.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -33.0,
+     -114.0
+    ],
+    [
+     -33.0,
+     -140.0
+    ],
+    [
+     -9.0,
+     -140.0
+    ],
+    [
+     -9.0,
+     -114.0
+    ]
+   ],
+   "ground_centre": 150.81,
+   "ground_corners": [
+    151.45,
+    151.8,
+    150.17,
+    149.75
+   ],
+   "ground_min": 149.75,
+   "ground_max": 151.8,
+   "slope": 2.04,
+   "floor": 152.0,
+   "levelled": false,
+   "front": [
+    -1.0,
+    -0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    -33.0,
+    -127.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Chantry Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.19,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    89
+   ],
+   "character": "Fiddler's House",
+   "facade": "tiny balcony and painted music notes on the shutters",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 0,
+   "notes": "row L Chantry Row, house 2; character: Fiddler's House - tiny balcony and painted music notes on the shutters; roof: stepped stone gable; shares a party wall with #89"
+  },
+  {
+   "id": 91,
+   "name": "Chantry Row - Watchman's House",
+   "tier": 4,
+   "block": "L",
+   "block_name": "Chantry Row",
+   "zone": "Z6",
+   "centre": [
+    -20.0,
+    -166.0
+   ],
+   "roblox": [
+    20.0,
+    152.31,
+    -166.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     -33.0,
+     -151.0
+    ],
+    [
+     -33.0,
+     -181.0
+    ],
+    [
+     -7.0,
+     -181.0
+    ],
+    [
+     -7.0,
+     -151.0
+    ]
+   ],
+   "ground_centre": 151.2,
+   "ground_corners": [
+    151.91,
+    152.11,
+    150.44,
+    150.17
+   ],
+   "ground_min": 150.17,
+   "ground_max": 152.11,
+   "slope": 1.94,
+   "floor": 152.31,
+   "levelled": false,
+   "front": [
+    -1.0,
+    -0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    -33.0,
+    -166.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Chantry Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.11,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    92
+   ],
+   "character": "Watchman's House",
+   "facade": "lantern hook and a watch rattle by the door",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 12,
+   "notes": "row L Chantry Row, house 3; character: Watchman's House - lantern hook and a watch rattle by the door; roof: side gable with two dormers; shares a party wall with #92"
+  },
+  {
+   "id": 92,
+   "name": "Chantry Row - Stonecutter's House",
+   "tier": 4,
+   "block": "L",
+   "block_name": "Chantry Row",
+   "zone": "Z6",
+   "centre": [
+    -21.0,
+    -194.0
+   ],
+   "roblox": [
+    21.0,
+    152.33,
+    -194.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     -33.0,
+     -181.0
+    ],
+    [
+     -33.0,
+     -207.0
+    ],
+    [
+     -9.0,
+     -207.0
+    ],
+    [
+     -9.0,
+     -181.0
+    ]
+   ],
+   "ground_centre": 151.37,
+   "ground_corners": [
+    152.11,
+    152.11,
+    150.57,
+    150.58
+   ],
+   "ground_min": 150.57,
+   "ground_max": 152.13,
+   "slope": 1.56,
+   "floor": 152.33,
+   "levelled": false,
+   "front": [
+    -1.0,
+    -0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    -33.0,
+    -194.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Chantry Lane",
+   "street_gap": 1.0,
+   "front_step_rise": 0.04,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    91
+   ],
+   "character": "Stonecutter's House",
+   "facade": "rough-cut stone front, chisel sign",
+   "roof": "cross gable with a bay",
+   "garden_depth_behind": 0,
+   "notes": "row L Chantry Row, house 4; character: Stonecutter's House - rough-cut stone front, chisel sign; roof: cross gable with a bay; shares a party wall with #91"
+  },
+  {
+   "id": 93,
+   "name": "Guild Close Row - Wool-merchant's House",
+   "tier": 4,
+   "block": "M",
+   "block_name": "Guild Close Row",
+   "zone": "Z2",
+   "centre": [
+    59.0,
+    167.0
+   ],
+   "roblox": [
+    -59.0,
+    141.99,
+    167.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     46.0,
+     182.0
+    ],
+    [
+     46.0,
+     152.0
+    ],
+    [
+     72.0,
+     152.0
+    ],
+    [
+     72.0,
+     182.0
+    ]
+   ],
+   "ground_centre": 140.78,
+   "ground_corners": [
+    141.51,
+    141.79,
+    140.17,
+    139.89
+   ],
+   "ground_min": 139.89,
+   "ground_max": 141.79,
+   "slope": 1.9,
+   "floor": 141.99,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    46.0,
+    167.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Guild Close",
+   "street_gap": 1.0,
+   "front_step_rise": 0.2,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [
+    94
+   ],
+   "character": "Wool-merchant's House",
+   "facade": "wool bales hoisted to the loft door",
+   "roof": "gable with an outside stair",
+   "garden_depth_behind": 12,
+   "notes": "row M Guild Close Row, house 1; character: Wool-merchant's House - wool bales hoisted to the loft door; roof: gable with an outside stair; shares a party wall with #94"
+  },
+  {
+   "id": 94,
+   "name": "Guild Close Row - Mana-lamp Keeper's House",
+   "tier": 4,
+   "block": "M",
+   "block_name": "Guild Close Row",
+   "zone": "Z2",
+   "centre": [
+    58.0,
+    195.0
+   ],
+   "roblox": [
+    -58.0,
+    141.71,
+    195.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 26,
+   "d": 24,
+   "corners": [
+    [
+     46.0,
+     208.0
+    ],
+    [
+     46.0,
+     182.0
+    ],
+    [
+     70.0,
+     182.0
+    ],
+    [
+     70.0,
+     208.0
+    ]
+   ],
+   "ground_centre": 140.7,
+   "ground_corners": [
+    141.49,
+    141.51,
+    140.01,
+    140.0
+   ],
+   "ground_min": 139.98,
+   "ground_max": 141.51,
+   "slope": 1.53,
+   "floor": 141.71,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    46.0,
+    195.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 30,
+   "storeys": 2,
+   "street": "Guild Close",
+   "street_gap": 1.0,
+   "front_step_rise": 0.07,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    93
+   ],
+   "character": "Mana-lamp Keeper's House",
+   "facade": "rack of crystal lamp globes, teal glow at dusk",
+   "roof": "jettied upper floor, gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row M Guild Close Row, house 2; character: Mana-lamp Keeper's House - rack of crystal lamp globes, teal glow at dusk; roof: jettied upper floor, gable to the lane; shares a party wall with #93"
+  },
+  {
+   "id": 95,
+   "name": "Guild Close Row - Pie-seller's House",
+   "tier": 4,
+   "block": "M",
+   "block_name": "Guild Close Row",
+   "zone": "Z2",
+   "centre": [
+    59.0,
+    227.0
+   ],
+   "roblox": [
+    -59.0,
+    141.98,
+    227.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 30,
+   "d": 26,
+   "corners": [
+    [
+     46.0,
+     242.0
+    ],
+    [
+     46.0,
+     212.0
+    ],
+    [
+     72.0,
+     212.0
+    ],
+    [
+     72.0,
+     242.0
+    ]
+   ],
+   "ground_centre": 140.76,
+   "ground_corners": [
+    141.78,
+    141.51,
+    139.89,
+    140.12
+   ],
+   "ground_min": 139.89,
+   "ground_max": 141.78,
+   "slope": 1.9,
+   "floor": 141.98,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    46.0,
+    227.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Guild Close",
+   "street_gap": 1.0,
+   "front_step_rise": 0.21,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    96
+   ],
+   "character": "Pie-seller's House",
+   "facade": "hatch window counter, steam vent",
+   "roof": "half-hipped roof and a balcony",
+   "garden_depth_behind": 12,
+   "notes": "row M Guild Close Row, house 3; character: Pie-seller's House - hatch window counter, steam vent; roof: half-hipped roof and a balcony; shares a party wall with #96"
+  },
+  {
+   "id": 96,
+   "name": "Guild Close Row - Basket-weaver's House",
+   "tier": 4,
+   "block": "M",
+   "block_name": "Guild Close Row",
+   "zone": "Z2",
+   "centre": [
+    58.0,
+    256.0
+   ],
+   "roblox": [
+    -58.0,
+    142.55,
+    256.0
+   ],
+   "yaw": -1.571,
+   "yaw_deg": -90.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     46.0,
+     270.0
+    ],
+    [
+     46.0,
+     242.0
+    ],
+    [
+     70.0,
+     242.0
+    ],
+    [
+     70.0,
+     270.0
+    ]
+   ],
+   "ground_centre": 141.26,
+   "ground_corners": [
+    142.35,
+    141.78,
+    140.23,
+    140.77
+   ],
+   "ground_min": 140.23,
+   "ground_max": 142.35,
+   "slope": 2.12,
+   "floor": 142.55,
+   "levelled": false,
+   "front": [
+    -1.0,
+    0.0
+   ],
+   "door_faces": "west",
+   "door": [
+    46.0,
+    256.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 28,
+   "storeys": 2,
+   "street": "Guild Close",
+   "street_gap": 1.0,
+   "front_step_rise": 0.34,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [
+    95
+   ],
+   "character": "Basket-weaver's House",
+   "facade": "baskets stacked to the eaves",
+   "roof": "steep gable to the lane",
+   "garden_depth_behind": 0,
+   "notes": "row M Guild Close Row, house 4; character: Basket-weaver's House - baskets stacked to the eaves; roof: steep gable to the lane; shares a party wall with #95"
+  },
+  {
+   "id": 97,
+   "name": "Castle Mews Row - Printer's House",
+   "tier": 4,
+   "block": "N",
+   "block_name": "Castle Mews Row",
+   "zone": "Z3",
+   "centre": [
+    -878.0,
+    -158.0
+   ],
+   "roblox": [
+    878.0,
+    230.7,
+    -158.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 32,
+   "d": 24,
+   "corners": [
+    [
+     -862.0,
+     -146.0
+    ],
+    [
+     -894.0,
+     -146.0
+    ],
+    [
+     -894.0,
+     -170.0
+    ],
+    [
+     -862.0,
+     -170.0
+    ]
+   ],
+   "ground_centre": 229.69,
+   "ground_corners": [
+    229.06,
+    230.5,
+    230.31,
+    228.85
+   ],
+   "ground_min": 228.85,
+   "ground_max": 230.5,
+   "slope": 1.65,
+   "floor": 230.7,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -878.0,
+    -146.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 36,
+   "storeys": 3,
+   "street": "Castle Mews",
+   "street_gap": 1.0,
+   "front_step_rise": 0.89,
+   "interior": "full",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Printer's House",
+   "facade": "broadsheets pinned on the wall",
+   "roof": "hipped roof with a small turret corner",
+   "garden_depth_behind": 12,
+   "notes": "row N Castle Mews Row, house 1; character: Printer's House - broadsheets pinned on the wall; roof: hipped roof with a small turret corner"
+  },
+  {
+   "id": 98,
+   "name": "Castle Mews Row - Dye-vat House",
+   "tier": 4,
+   "block": "N",
+   "block_name": "Castle Mews Row",
+   "zone": "Z3",
+   "centre": [
+    -912.0,
+    -158.0
+   ],
+   "roblox": [
+    912.0,
+    232.03,
+    -158.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 28,
+   "d": 24,
+   "corners": [
+    [
+     -898.0,
+     -146.0
+    ],
+    [
+     -926.0,
+     -146.0
+    ],
+    [
+     -926.0,
+     -170.0
+    ],
+    [
+     -898.0,
+     -170.0
+    ]
+   ],
+   "ground_centre": 231.16,
+   "ground_corners": [
+    230.67,
+    231.83,
+    231.63,
+    230.48
+   ],
+   "ground_min": 230.48,
+   "ground_max": 231.83,
+   "slope": 1.35,
+   "floor": 232.03,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -912.0,
+    -146.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 32,
+   "storeys": 3,
+   "street": "Castle Mews",
+   "street_gap": 1.0,
+   "front_step_rise": 0.75,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Dye-vat House",
+   "facade": "coloured vats under a lean-to roof",
+   "roof": "stepped stone gable",
+   "garden_depth_behind": 12,
+   "notes": "row N Castle Mews Row, house 2; character: Dye-vat House - coloured vats under a lean-to roof; roof: stepped stone gable"
+  },
+  {
+   "id": 99,
+   "name": "Castle Mews Row - Smokehouse Cottage",
+   "tier": 4,
+   "block": "N",
+   "block_name": "Castle Mews Row",
+   "zone": "Z3",
+   "centre": [
+    -945.0,
+    -158.0
+   ],
+   "roblox": [
+    945.0,
+    233.38,
+    -158.0
+   ],
+   "yaw": 3.142,
+   "yaw_deg": 180.0,
+   "w": 30,
+   "d": 24,
+   "corners": [
+    [
+     -930.0,
+     -146.0
+    ],
+    [
+     -960.0,
+     -146.0
+    ],
+    [
+     -960.0,
+     -170.0
+    ],
+    [
+     -930.0,
+     -170.0
+    ]
+   ],
+   "ground_centre": 232.48,
+   "ground_corners": [
+    231.99,
+    233.18,
+    232.96,
+    231.79
+   ],
+   "ground_min": 231.79,
+   "ground_max": 233.18,
+   "slope": 1.38,
+   "floor": 233.38,
+   "levelled": false,
+   "front": [
+    0.0,
+    1.0
+   ],
+   "door_faces": "south",
+   "door": [
+    -945.0,
+    -146.0
+   ],
+   "door_to_path": 0.7,
+   "max_height": 34,
+   "storeys": 3,
+   "street": "Castle Mews",
+   "street_gap": 1.0,
+   "front_step_rise": 0.77,
+   "interior": "ground floor",
+   "enterable": true,
+   "party_walls": [],
+   "character": "Smokehouse Cottage",
+   "facade": "smoke louvre on the ridge",
+   "roof": "side gable with two dormers",
+   "garden_depth_behind": 8,
+   "notes": "row N Castle Mews Row, house 3; character: Smokehouse Cottage - smoke louvre on the ridge; roof: side gable with two dormers"
+  }
+ ],
+ "row_blocks": [
+  {
+   "block": "A",
+   "name": "Weavers Row",
+   "zone": "Z4",
+   "path": "Weavers Lane",
+   "houses": [
+    41,
+    42,
+    43,
+    44,
+    45,
+    46
+   ],
+   "count": 6,
+   "curved": false,
+   "full_interiors": [
+    41,
+    43
+   ],
+   "job": 1,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "B",
+   "name": "Spindle Row",
+   "zone": "Z4",
+   "path": "Weavers Lane",
+   "houses": [
+    47,
+    48,
+    49,
+    50
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    49
+   ],
+   "job": 1,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "C",
+   "name": "Podium Row West",
+   "zone": "Z4",
+   "path": "Podium Ring North-West",
+   "houses": [
+    51,
+    52,
+    53,
+    54
+   ],
+   "count": 4,
+   "curved": true,
+   "full_interiors": [
+    53
+   ],
+   "job": 2,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "D",
+   "name": "Bellwright Row",
+   "zone": "Z4",
+   "path": "Chapel Walk",
+   "houses": [
+    55,
+    56,
+    57,
+    58
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    55
+   ],
+   "job": 2,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "E",
+   "name": "Chapel Row",
+   "zone": "Z5",
+   "path": "Chapel Walk",
+   "houses": [
+    59,
+    60,
+    61,
+    62
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    61
+   ],
+   "job": 2,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "F",
+   "name": "Tanners Row",
+   "zone": "Z1",
+   "path": "Tanners Lane",
+   "houses": [
+    63,
+    64,
+    65,
+    66,
+    67
+   ],
+   "count": 5,
+   "curved": false,
+   "full_interiors": [
+    63,
+    66
+   ],
+   "job": 3,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "G",
+   "name": "Cobblers Row",
+   "zone": "Z1",
+   "path": "Tanners Lane",
+   "houses": [
+    68,
+    69,
+    70,
+    71
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    69
+   ],
+   "job": 4,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "H",
+   "name": "Potters Row",
+   "zone": "Z1",
+   "path": "Tanners Lane",
+   "houses": [
+    72,
+    73,
+    74,
+    75,
+    76
+   ],
+   "count": 5,
+   "curved": false,
+   "full_interiors": [
+    72,
+    73
+   ],
+   "job": 3,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "I",
+   "name": "Podium Row South-West",
+   "zone": "Z1",
+   "path": "Podium Ring South-West",
+   "houses": [
+    77,
+    78,
+    79,
+    80
+   ],
+   "count": 4,
+   "curved": true,
+   "full_interiors": [
+    79
+   ],
+   "job": 4,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "J",
+   "name": "Podium Row South-East",
+   "zone": "Z1",
+   "path": "Podium Ring South-East",
+   "houses": [
+    81,
+    82,
+    83,
+    84
+   ],
+   "count": 4,
+   "curved": true,
+   "full_interiors": [
+    82
+   ],
+   "job": 4,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "K",
+   "name": "Lamplighters Row",
+   "zone": "Z6",
+   "path": "Main Street",
+   "houses": [
+    85,
+    86,
+    87,
+    88
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    87
+   ],
+   "job": 5,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "L",
+   "name": "Chantry Row",
+   "zone": "Z6",
+   "path": "Chantry Lane",
+   "houses": [
+    89,
+    90,
+    91,
+    92
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    91
+   ],
+   "job": 5,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "M",
+   "name": "Guild Close Row",
+   "zone": "Z2",
+   "path": "Guild Close",
+   "houses": [
+    93,
+    94,
+    95,
+    96
+   ],
+   "count": 4,
+   "curved": false,
+   "full_interiors": [
+    93
+   ],
+   "job": 5,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  },
+  {
+   "block": "N",
+   "name": "Castle Mews Row",
+   "zone": "Z3",
+   "path": "Castle Mews",
+   "houses": [
+    97,
+    98,
+    99
+   ],
+   "count": 3,
+   "curved": false,
+   "full_interiors": [
+    97
+   ],
+   "job": 1,
+   "brief": "terraced row, every house a different facade (see each plot's character, facade and roof); shared party walls where the gap is 0, 3 to 6 stud dirt alleys elsewhere; CITY_STONE walls, CITY_PLASTER upper floors, CITY_TIMBER frames, CITY_TERRA roofs"
+  }
+ ],
+ "towers": [
+  {
+   "id": "T1",
+   "name": "Weavers Watch",
+   "zone": "Z4",
+   "centre": [
+    -560,
+    -292
+   ],
+   "roblox": [
+    560,
+    154.91,
+    -292
+   ],
+   "radius": 9,
+   "base_radius": 12.0,
+   "height_above_floor": 56,
+   "floor": 154.91,
+   "ground_min": 151.88,
+   "ground_max": 152.91,
+   "base_height": 3.02,
+   "enterable": true,
+   "role": "enterable stair tower: spiral stair to the balcony and a lookout room under the cone",
+   "clear_of_view_lines_by": 225.0,
+   "notes": "round limestone shaft r9 on a raised round base r12 (3.0 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T2",
+   "name": "Bellwright Tower",
+   "zone": "Z4",
+   "centre": [
+    -150,
+    -300
+   ],
+   "roblox": [
+    150,
+    138.65,
+    -300
+   ],
+   "radius": 8,
+   "base_radius": 11.0,
+   "height_above_floor": 50,
+   "floor": 138.65,
+   "ground_min": 135.76,
+   "ground_max": 136.65,
+   "base_height": 2.89,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 124.0,
+   "notes": "round limestone shaft r8 on a raised round base r11 (2.9 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T3",
+   "name": "Tanners Spire",
+   "zone": "Z1",
+   "centre": [
+    -330,
+    297
+   ],
+   "roblox": [
+    330,
+    143.91,
+    297
+   ],
+   "radius": 9,
+   "base_radius": 12.0,
+   "height_above_floor": 54,
+   "floor": 143.91,
+   "ground_min": 140.96,
+   "ground_max": 141.91,
+   "base_height": 2.95,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 3.0,
+   "notes": "round limestone shaft r9 on a raised round base r12 (3.0 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T4",
+   "name": "Southwall Tower",
+   "zone": "Z1",
+   "centre": [
+    -118,
+    284
+   ],
+   "roblox": [
+    118,
+    134.51,
+    284
+   ],
+   "radius": 8,
+   "base_radius": 11.0,
+   "height_above_floor": 48,
+   "floor": 134.51,
+   "ground_min": 131.33,
+   "ground_max": 132.51,
+   "base_height": 3.18,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 156.0,
+   "notes": "round limestone shaft r8 on a raised round base r11 (3.2 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T5",
+   "name": "Guild Close Tower",
+   "zone": "Z2",
+   "centre": [
+    62,
+    304
+   ],
+   "roblox": [
+    -62,
+    145.06,
+    304
+   ],
+   "radius": 9,
+   "base_radius": 12.0,
+   "height_above_floor": 58,
+   "floor": 145.06,
+   "ground_min": 141.3,
+   "ground_max": 143.06,
+   "base_height": 3.76,
+   "enterable": true,
+   "role": "enterable stair tower: spiral stair to the balcony and a lookout room under the cone",
+   "clear_of_view_lines_by": 302.78,
+   "notes": "round limestone shaft r9 on a raised round base r12 (3.8 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T6",
+   "name": "Lamplighter Tower",
+   "zone": "Z6",
+   "centre": [
+    74,
+    -110
+   ],
+   "roblox": [
+    -74,
+    146.23,
+    -110
+   ],
+   "radius": 8,
+   "base_radius": 11.0,
+   "height_above_floor": 50,
+   "floor": 146.23,
+   "ground_min": 142.56,
+   "ground_max": 144.23,
+   "base_height": 3.67,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 36.73,
+   "notes": "round limestone shaft r8 on a raised round base r11 (3.7 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T7",
+   "name": "Dyers Tower",
+   "zone": "Z1",
+   "centre": [
+    -548,
+    262
+   ],
+   "roblox": [
+    548,
+    154.2,
+    262
+   ],
+   "radius": 8,
+   "base_radius": 11.0,
+   "height_above_floor": 46,
+   "floor": 154.2,
+   "ground_min": 150.93,
+   "ground_max": 152.2,
+   "base_height": 3.27,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 222.0,
+   "notes": "round limestone shaft r8 on a raised round base r11 (3.3 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  },
+  {
+   "id": "T8",
+   "name": "Chapel Tower",
+   "zone": "Z5",
+   "centre": [
+    -180,
+    -208
+   ],
+   "roblox": [
+    180,
+    140.34,
+    -208
+   ],
+   "radius": 8,
+   "base_radius": 11.0,
+   "height_above_floor": 48,
+   "floor": 140.34,
+   "ground_min": 137.59,
+   "ground_max": 138.34,
+   "base_height": 2.75,
+   "enterable": false,
+   "role": "decorative slim tower (solid inside)",
+   "clear_of_view_lines_by": 94.0,
+   "notes": "round limestone shaft r8 on a raised round base r11 (2.8 above the low ground, 3 steps), teal cone roof (CITY_TEAL, CITY_TEAL_DARK ribs) with a gold star finial, wrap-round timber balcony 2/3 up, crossed-sword relief over the door, a glowing mana crystal in a lantern cage under the roof, slit windows spiralling up"
+  }
+ ],
+ "lanes": [
+  {
+   "name": "Weavers Lane",
+   "zone": "Z4",
+   "width": 12,
+   "paving": "B",
+   "pts": [
+    [
+     -300,
+     -262
+    ],
+    [
+     -535,
+     -262
+    ]
+   ],
+   "ground_z": [
+    141.38,
+    151.3
+   ],
+   "length": 235.0,
+   "max_grade": "1 in 21.1",
+   "joins": "Chapel Walk at the foot of the Plaza North Steps"
+  },
+  {
+   "name": "Podium Ring North-West",
+   "zone": "Z4",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -313.74,
+     -221.52
+    ],
+    [
+     -335.34,
+     -218.8
+    ],
+    [
+     -356.5,
+     -213.72
+    ],
+    [
+     -376.97,
+     -206.34
+    ],
+    [
+     -396.51,
+     -196.74
+    ],
+    [
+     -414.86,
+     -185.05
+    ],
+    [
+     -431.82,
+     -171.4
+    ],
+    [
+     -447.16,
+     -155.96
+    ],
+    [
+     -460.71,
+     -138.93
+    ],
+    [
+     -472.3,
+     -120.51
+    ],
+    [
+     -481.78,
+     -100.92
+    ],
+    [
+     -489.05,
+     -80.4
+    ],
+    [
+     -494.01,
+     -59.21
+    ]
+   ],
+   "ground_z": [
+    141.91,
+    142.6,
+    143.35,
+    144.16,
+    145.0,
+    145.86,
+    146.7,
+    147.49,
+    148.22,
+    148.88,
+    149.46,
+    149.94,
+    150.3
+   ],
+   "length": 261.18,
+   "max_grade": "1 in 23.8",
+   "joins": "Spindle Link beside the Plaza North Steps; runs round the podium foot towards the Castle Stair"
+  },
+  {
+   "name": "Spindle Link",
+   "zone": "Z4",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -314,
+     -224
+    ],
+    [
+     -314,
+     -262
+    ]
+   ],
+   "ground_z": [
+    141.9,
+    141.83
+   ],
+   "length": 38.0,
+   "max_grade": "1 in 236.2",
+   "joins": "Podium Ring North-West and Weavers Lane"
+  },
+  {
+   "name": "Podium Ring South-West",
+   "zone": "Z1",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -320.59,
+     170.92
+    ],
+    [
+     -342.3,
+     167.4
+    ],
+    [
+     -363.49,
+     161.49
+    ],
+    [
+     -383.88,
+     153.25
+    ],
+    [
+     -403.23,
+     142.79
+    ],
+    [
+     -421.29,
+     130.24
+    ],
+    [
+     -437.83,
+     115.75
+    ],
+    [
+     -452.66,
+     99.51
+    ],
+    [
+     -465.59,
+     81.72
+    ],
+    [
+     -476.46,
+     62.59
+    ],
+    [
+     -485.12,
+     42.38
+    ]
+   ],
+   "ground_z": [
+    140.95,
+    141.8,
+    142.66,
+    143.56,
+    144.47,
+    145.44,
+    146.43,
+    147.38,
+    148.27,
+    149.05,
+    149.71
+   ],
+   "length": 219.94,
+   "max_grade": "1 in 21.8",
+   "joins": "Well Lane West and Dyers Lane"
+  },
+  {
+   "name": "Podium Ring South-East",
+   "zone": "Z1",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -279.41,
+     170.92
+    ],
+    [
+     -259.04,
+     167.7
+    ],
+    [
+     -239.12,
+     162.36
+    ],
+    [
+     -219.87,
+     154.97
+    ],
+    [
+     -201.5,
+     145.61
+    ],
+    [
+     -184.21,
+     134.38
+    ],
+    [
+     -168.18,
+     121.4
+    ],
+    [
+     -153.6,
+     106.82
+    ],
+    [
+     -140.62,
+     90.79
+    ],
+    [
+     -129.39,
+     73.5
+    ]
+   ],
+   "ground_z": [
+    139.37,
+    138.59,
+    137.82,
+    137.07,
+    136.36,
+    135.71,
+    135.12,
+    134.63,
+    134.23,
+    133.94
+   ],
+   "length": 185.58,
+   "max_grade": "1 in 26.0",
+   "joins": "Well Lane East"
+  },
+  {
+   "name": "Well Lane West",
+   "zone": "Z1",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -318,
+     172
+    ],
+    [
+     -318,
+     236
+    ]
+   ],
+   "ground_z": [
+    140.84,
+    140.61
+   ],
+   "length": 64.0,
+   "max_grade": "1 in 136.1",
+   "joins": "Podium Ring South-West and Tanners Well"
+  },
+  {
+   "name": "Well Lane East",
+   "zone": "Z1",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -282,
+     172
+    ],
+    [
+     -282,
+     236
+    ]
+   ],
+   "ground_z": [
+    139.46,
+    139.22
+   ],
+   "length": 64.0,
+   "max_grade": "1 in 124.5",
+   "joins": "Podium Ring South-East and Tanners Well"
+  },
+  {
+   "name": "Tanners Lane",
+   "zone": "Z1",
+   "width": 12,
+   "paving": "B",
+   "pts": [
+    [
+     -525,
+     250
+    ],
+    [
+     -125,
+     250
+    ]
+   ],
+   "ground_z": [
+    150.23,
+    132.04
+   ],
+   "length": 400.0,
+   "max_grade": "1 in 17.4",
+   "joins": "South Walk (extended) at Tanners Well"
+  },
+  {
+   "name": "South Walk Link",
+   "zone": "Z1",
+   "width": 14,
+   "paving": "B",
+   "pts": [
+    [
+     -300,
+     223
+    ],
+    [
+     -300,
+     250
+    ]
+   ],
+   "ground_z": [
+    139.92,
+    139.95
+   ],
+   "length": 27.0,
+   "max_grade": "1 in 311.7",
+   "joins": "South Walk and the Plaza South Steps"
+  },
+  {
+   "name": "Dyers Lane",
+   "zone": "Z1",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -525,
+     250
+    ],
+    [
+     -525,
+     72
+    ],
+    [
+     -489,
+     44
+    ]
+   ],
+   "ground_z": [
+    150.23,
+    151.54,
+    149.9
+   ],
+   "length": 223.61,
+   "max_grade": "1 in 27.5",
+   "joins": "Tanners Lane and the Podium Ring South"
+  },
+  {
+   "name": "Chantry Lane",
+   "zone": "Z6",
+   "width": 12,
+   "paving": "B",
+   "pts": [
+    [
+     -22,
+     -45
+    ],
+    [
+     -40,
+     -63
+    ],
+    [
+     -40,
+     -210
+    ]
+   ],
+   "ground_z": [
+    149.52,
+    151.13,
+    152.49
+   ],
+   "length": 172.46,
+   "max_grade": "1 in 15.6",
+   "joins": "Main Street at the top of the Plaza East Steps and the Cathedral Forecourt"
+  },
+  {
+   "name": "Court Passage",
+   "zone": "Z6",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -40,
+     -145.5
+    ],
+    [
+     0,
+     -145.5
+    ]
+   ],
+   "ground_z": [
+    152.33,
+    149.6
+   ],
+   "length": 40.0,
+   "max_grade": "1 in 13.9",
+   "joins": "Chantry Lane and Lamplighters Court"
+  },
+  {
+   "name": "Guildside Lane",
+   "zone": "Z2",
+   "width": 12,
+   "paving": "B",
+   "pts": [
+    [
+     116,
+     135
+    ],
+    [
+     -45,
+     135
+    ]
+   ],
+   "ground_z": [
+    138.27,
+    148.5
+   ],
+   "length": 161.0,
+   "max_grade": "1 in 13.8",
+   "joins": "Garden Lane"
+  },
+  {
+   "name": "Guild Close",
+   "zone": "Z2",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     40,
+     135
+    ],
+    [
+     40,
+     316
+    ]
+   ],
+   "ground_z": [
+    142.44,
+    144.05
+   ],
+   "length": 181.0,
+   "max_grade": "1 in 34.9",
+   "joins": "Guildside Lane"
+  },
+  {
+   "name": "Castle Mews",
+   "zone": "Z3",
+   "width": 10,
+   "paving": "B",
+   "pts": [
+    [
+     -750,
+     -140
+    ],
+    [
+     -980,
+     -140
+    ]
+   ],
+   "ground_z": [
+    223.73,
+    234.03
+   ],
+   "length": 230.0,
+   "max_grade": "1 in 20.2",
+   "joins": "Barracks Lane"
+  }
+ ],
+ "squares": [
+  {
+   "name": "Weavers Square",
+   "zone": "Z4",
+   "centre": [
+    -535,
+    -262
+   ],
+   "w": 36,
+   "d": 36,
+   "poly": [
+    [
+     -553.0,
+     -280.0
+    ],
+    [
+     -517.0,
+     -280.0
+    ],
+    [
+     -517.0,
+     -244.0
+    ],
+    [
+     -553.0,
+     -244.0
+    ]
+   ],
+   "ground_min": 150.5,
+   "ground_max": 152.12,
+   "feature": "well"
+  },
+  {
+   "name": "Tanners Well",
+   "zone": "Z1",
+   "centre": [
+    -300,
+    252
+   ],
+   "w": 44,
+   "d": 34,
+   "poly": [
+    [
+     -322.0,
+     235.0
+    ],
+    [
+     -278.0,
+     235.0
+    ],
+    [
+     -278.0,
+     269.0
+    ],
+    [
+     -322.0,
+     269.0
+    ]
+   ],
+   "ground_min": 139.06,
+   "ground_max": 140.89,
+   "feature": "mini fountain (T1_FOUNTAIN_HERALDRY)"
+  },
+  {
+   "name": "Lamplighters Court",
+   "zone": "Z6",
+   "centre": [
+    22,
+    -130
+   ],
+   "w": 48,
+   "d": 44,
+   "poly": [
+    [
+     -2.0,
+     -152.0
+    ],
+    [
+     46.0,
+     -152.0
+    ],
+    [
+     46.0,
+     -108.0
+    ],
+    [
+     -2.0,
+     -108.0
+    ]
+   ],
+   "ground_min": 145.48,
+   "ground_max": 149.82,
+   "feature": "mini fountain (T1_FOUNTAIN_HERALDRY)"
+  },
+  {
+   "name": "Guild Back Court",
+   "zone": "Z2",
+   "centre": [
+    40,
+    135
+   ],
+   "w": 30,
+   "d": 30,
+   "poly": [
+    [
+     25.0,
+     120.0
+    ],
+    [
+     55.0,
+     120.0
+    ],
+    [
+     55.0,
+     150.0
+    ],
+    [
+     25.0,
+     150.0
+    ]
+   ],
+   "ground_min": 141.22,
+   "ground_max": 143.77,
+   "feature": "market well trough (MARKET_WELL_TROUGH)"
+  }
+ ],
+ "proposed_foundation_fixes": [
+  {
+   "name": "Plaza North Steps lower flight",
+   "a": [
+    -300.0,
+    -223.0
+   ],
+   "b": [
+    -300.0,
+    -268.0
+   ],
+   "width": 14.0,
+   "z_from": 159.754,
+   "z_to": 141.823,
+   "steps": 15,
+   "rise": 1.195,
+   "tread": 3.0,
+   "sits_over": "the first 45 studs of Chapel Walk (its north leg)",
+   "why": "the existing stair ends (or starts) about 18 to 20 studs above the ground here; this lower flight carries it down to the walk so the new quarters can be reached on foot. Needs Jiro's OK: it is a foundation change (nothing moves)."
+  },
+  {
+   "name": "Plaza South Steps lower flight",
+   "a": [
+    -300.0,
+    173.0
+   ],
+   "b": [
+    -300.0,
+    222.0
+   ],
+   "width": 14.0,
+   "z_from": 160.908,
+   "z_to": 140.369,
+   "steps": 17,
+   "rise": 1.208,
+   "tread": 2.882,
+   "sits_over": "South Walk (all of it)",
+   "why": "the existing stair ends (or starts) about 18 to 20 studs above the ground here; this lower flight carries it down to the walk so the new quarters can be reached on foot. Needs Jiro's OK: it is a foundation change (nothing moves)."
+  },
+  {
+   "name": "Chapel Steps lower flight",
+   "a": [
+    -140.0,
+    -262.0
+   ],
+   "b": [
+    -172.0,
+    -262.0
+   ],
+   "width": 14.0,
+   "z_from": 156.737,
+   "z_to": 137.82,
+   "steps": 16,
+   "rise": 1.182,
+   "tread": 2.0,
+   "sits_over": "the east end of Chapel Walk",
+   "why": "the existing stair ends (or starts) about 18 to 20 studs above the ground here; this lower flight carries it down to the walk so the new quarters can be reached on foot. Needs Jiro's OK: it is a foundation change (nothing moves)."
+  }
+ ],
+ "builder_jobs": [
+  {
+   "job": 1,
+   "name": "West rows",
+   "blocks": [
+    "A",
+    "B",
+    "N"
+   ],
+   "note": "Weavers Lane both sides and Castle Mews on Castle Hill (Castle Mews is the one finer row: castle servants and guards)",
+   "houses": [
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    97,
+    98,
+    99
+   ],
+   "count": 13
+  },
+  {
+   "job": 2,
+   "name": "Chapel and podium west",
+   "blocks": [
+    "C",
+    "D",
+    "E"
+   ],
+   "note": "the curved Podium Row West plus both sides of Chapel Walk",
+   "houses": [
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62
+   ],
+   "count": 12
+  },
+  {
+   "job": 3,
+   "name": "Tanners west",
+   "blocks": [
+    "F",
+    "H"
+   ],
+   "note": "Tanners Lane west, both sides, ending on Tanners Well",
+   "houses": [
+    63,
+    64,
+    65,
+    66,
+    67,
+    72,
+    73,
+    74,
+    75,
+    76
+   ],
+   "count": 10
+  },
+  {
+   "job": 4,
+   "name": "South podium and Cobblers",
+   "blocks": [
+    "G",
+    "I",
+    "J"
+   ],
+   "note": "the two curved podium rows south of the plaza and Cobblers Row",
+   "houses": [
+    68,
+    69,
+    70,
+    71,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+   ],
+   "count": 12
+  },
+  {
+   "job": 5,
+   "name": "East of the plaza and the guild",
+   "blocks": [
+    "K",
+    "L",
+    "M"
+   ],
+   "note": "Main Street row, Chantry Lane and Guild Close",
+   "houses": [
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96
+   ],
+   "count": 12
+  },
+  {
+   "job": 6,
+   "name": "Ground cover",
+   "blocks": [],
+   "note": "all lanes, squares, gardens, alleys, footpaths, tree wells, lawn trees, flower beds and street furniture from density_zones.json",
+   "count": 0
+  },
+  {
+   "job": 7,
+   "name": "Slim towers",
+   "blocks": [],
+   "note": "8 slim towers T1-T8 from one shared kit with a different top per tower; T1 and T5 enterable",
+   "count": 0
+  }
+ ],
+ "checks": {
+  "house_overlaps": 0,
+  "party_walls": 19,
+  "min_gap_between_houses": [
+   3.86,
+   "#49-#51"
+  ],
+  "min_clearance": {
+   "lane": [
+    0.5,
+    "#90 to Court Passage",
+    0.5,
+    "PASS"
+   ],
+   "new square": [
+    2.0,
+    "#68 to Tanners Well",
+    0.5,
+    "PASS"
+   ],
+   "new tower": [
+    5.49,
+    "#58 to T2",
+    2.0,
+    "PASS"
+   ],
+   "old plot": [
+    21.17,
+    "#95 to #28 Herbalist's Cottage",
+    6.0,
+    "PASS"
+   ],
+   "plaza": [
+    13.0,
+    "#79 to plaza podium",
+    4.0,
+    "PASS"
+   ],
+   "square": [
+    3.0,
+    "#92 to Cathedral Forecourt",
+    2.0,
+    "PASS"
+   ],
+   "street": [
+    1.0,
+    "#55 to Chapel Walk",
+    1.0,
+    "PASS"
+   ],
+   "terrace": [
+    19.99,
+    "#99 to Plot 1 terrace",
+    2.0,
+    "PASS"
+   ],
+   "wall": [
+    9.31,
+    "#99 to Wall 04 (west)",
+    6.0,
+    "PASS"
+   ]
+  },
+  "doors_over_12_from_a_path": [],
+  "max_door_to_path": [
+   1.54,
+   "#86"
+  ],
+  "houses_levelled_on_platforms": [],
+  "max_slope_under_a_house": 2.8,
+  "max_platform_height": 0,
+  "front_steps_needed": [
+   [
+    51,
+    1.36
+   ],
+   [
+    52,
+    1.44
+   ],
+   [
+    53,
+    1.62
+   ],
+   [
+    54,
+    1.56
+   ],
+   [
+    79,
+    1.24
+   ],
+   [
+    80,
+    1.35
+   ],
+   [
+    85,
+    1.88
+   ],
+   [
+    86,
+    1.87
+   ],
+   [
+    87,
+    2.0
+   ],
+   [
+    88,
+    1.6
+   ]
+  ],
+  "tower_problems": {},
+  "tower_view_gaps": {
+   "T1": [
+    225.0,
+    "plaza west view (Castle Stair)"
+   ],
+   "T2": [
+    124.0,
+    "plaza north steps axis"
+   ],
+   "T3": [
+    3.0,
+    "plaza south steps axis"
+   ],
+   "T4": [
+    156.0,
+    "plaza south steps axis"
+   ],
+   "T5": [
+    302.78,
+    "plaza east view (Main Street)"
+   ],
+   "T6": [
+    36.73,
+    "plaza east view (Main Street)"
+   ],
+   "T7": [
+    222.0,
+    "plaza south steps axis"
+   ],
+   "T8": [
+    94.0,
+    "plaza north steps axis"
+   ]
+  },
+  "lanes": {
+   "Weavers Lane": {
+    "length": 235.0,
+    "z_from": 141.38,
+    "z_to": 151.16,
+    "max_grade": "1 in 21.1",
+    "problems": []
+   },
+   "Podium Ring North-West": {
+    "length": 261.18,
+    "z_from": 141.91,
+    "z_to": 150.28,
+    "max_grade": "1 in 23.8",
+    "problems": []
+   },
+   "Spindle Link": {
+    "length": 38.0,
+    "z_from": 141.9,
+    "z_to": 141.83,
+    "max_grade": "1 in 236.2",
+    "problems": []
+   },
+   "Podium Ring South-West": {
+    "length": 219.94,
+    "z_from": 140.95,
+    "z_to": 149.6,
+    "max_grade": "1 in 21.8",
+    "problems": []
+   },
+   "Podium Ring South-East": {
+    "length": 185.58,
+    "z_from": 139.37,
+    "z_to": 133.96,
+    "max_grade": "1 in 26.0",
+    "problems": []
+   },
+   "Well Lane West": {
+    "length": 64.0,
+    "z_from": 140.84,
+    "z_to": 140.61,
+    "max_grade": "1 in 136.1",
+    "problems": []
+   },
+   "Well Lane East": {
+    "length": 64.0,
+    "z_from": 139.46,
+    "z_to": 139.22,
+    "max_grade": "1 in 124.5",
+    "problems": []
+   },
+   "Tanners Lane": {
+    "length": 400.0,
+    "z_from": 150.23,
+    "z_to": 132.04,
+    "max_grade": "1 in 17.4",
+    "problems": []
+   },
+   "South Walk Link": {
+    "length": 27.0,
+    "z_from": 139.92,
+    "z_to": 139.94,
+    "max_grade": "1 in 311.7",
+    "problems": []
+   },
+   "Dyers Lane": {
+    "length": 223.61,
+    "z_from": 150.23,
+    "z_to": 150.03,
+    "max_grade": "1 in 27.5",
+    "problems": []
+   },
+   "Chantry Lane": {
+    "length": 172.46,
+    "z_from": 149.52,
+    "z_to": 152.49,
+    "max_grade": "1 in 15.6",
+    "problems": []
+   },
+   "Court Passage": {
+    "length": 40.0,
+    "z_from": 152.33,
+    "z_to": 149.6,
+    "max_grade": "1 in 13.9",
+    "problems": []
+   },
+   "Guildside Lane": {
+    "length": 161.0,
+    "z_from": 138.27,
+    "z_to": 148.43,
+    "max_grade": "1 in 13.8",
+    "problems": []
+   },
+   "Guild Close": {
+    "length": 181.0,
+    "z_from": 142.44,
+    "z_to": 144.02,
+    "max_grade": "1 in 34.9",
+    "problems": []
+   },
+   "Castle Mews": {
+    "length": 230.0,
+    "z_from": 223.73,
+    "z_to": 233.95,
+    "max_grade": "1 in 20.2",
+    "problems": []
+   }
+  },
+  "squares": {
+   "Weavers Square": {
+    "ground_min": 150.5,
+    "ground_max": 152.12,
+    "slope": 1.62,
+    "problems": []
+   },
+   "Tanners Well": {
+    "ground_min": 139.06,
+    "ground_max": 140.89,
+    "slope": 1.84,
+    "problems": []
+   },
+   "Lamplighters Court": {
+    "ground_min": 145.48,
+    "ground_max": 149.82,
+    "slope": 4.35,
+    "problems": []
+   },
+   "Guild Back Court": {
+    "ground_min": 141.22,
+    "ground_max": 143.77,
+    "slope": 2.55,
+    "problems": []
+   }
+  },
+  "walkable_from_plaza_now": {
+   "row_blocks_reached": [
+    "K",
+    "L",
+    "M",
+    "N"
+   ],
+   "row_blocks_cut_off": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J"
+   ],
+   "new_lanes_cut_off": [
+    "Weavers Lane",
+    "Podium Ring North-West",
+    "Spindle Link",
+    "Podium Ring South-West",
+    "Podium Ring South-East",
+    "Well Lane West",
+    "Well Lane East",
+    "Tanners Lane",
+    "South Walk Link",
+    "Dyers Lane"
+   ]
+  },
+  "walkable_from_plaza_with_lower_flights": {
+   "row_blocks_reached": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N"
+   ],
+   "row_blocks_cut_off": [],
+   "new_lanes_cut_off": []
+  }
+ }
+}

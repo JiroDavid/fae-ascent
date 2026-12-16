@@ -46,45 +46,71 @@
    "state": "done"
   },
   {
-   "name": "Batch 2: Tier 3 houses and small shops (3 Opus agents building: #28-34, #35-40, Apothecary/Tailor/Stables/Barracks)",
-   "state": "doing",
-   "pct": 30,
-   "sub": [
-    {
-     "name": "Houses #28-34 (built, fixing 43 flicker spots)",
-     "pct": 30,
-     "prefix": "housesa",
-     "since": 1797365813.9450848,
-     "expected_bytes": 90000
-    },
-    {
-     "name": "Houses #35-40 (placed)",
-     "pct": 30,
-     "prefix": "housesb",
-     "since": 1797365813.9450848,
-     "expected_bytes": 90000,
-     "state": "done"
-    },
-    {
-     "name": "Apothecary, Tailor, Stables, Barracks (placed)",
-     "pct": 30,
-     "prefix": "smallshops",
-     "since": 1797365813.9450848,
-     "expected_bytes": 90000,
-     "state": "done"
-    }
-   ]
+   "name": "Batch 2: Apothecary, Tailor, Stables, Barracks and 13 Tier 3 houses (placed, saved)",
+   "state": "done",
+   "pct": 30
   },
   {
-   "name": "City density pass (next, after batch 2): infill houses, slim towers, cover bare ground with floor, paths, roads, foliage",
-   "state": "todo"
+   "name": "City density pass: plan done (59 houses, 8 towers, paving, trees); builders running",
+   "state": "doing",
+   "pct": 10,
+   "sub": [
+    {
+     "name": "Rows A, B, N: Weavers Lane and Castle Mews (13 houses) (placed)",
+     "prefix": "rows1",
+     "since": 1797375973.8602042,
+     "expected_bytes": 110000,
+     "state": "done"
+    },
+    {
+     "name": "Rows C, D, E: podium west and Chapel Walk (12 houses) (placed)",
+     "prefix": "rows2",
+     "since": 1797375973.8602042,
+     "expected_bytes": 110000,
+     "state": "done"
+    },
+    {
+     "name": "Rows F, H: Tanners Lane west (10 houses) (placed)",
+     "prefix": "rows3",
+     "since": 1797375973.8602042,
+     "expected_bytes": 100000,
+     "state": "done"
+    },
+    {
+     "name": "Ground cover, stair flights, trees and street furniture (placed)",
+     "prefix": "dground",
+     "since": 1797375973.8602042,
+     "expected_bytes": 120000,
+     "state": "done"
+    },
+    {
+     "name": "Eight slim towers (placed)",
+     "prefix": "dtowers",
+     "since": 1797375973.8602042,
+     "expected_bytes": 60000,
+     "state": "done"
+    },
+    {
+     "name": "Rows G, I, J: Cobblers and south podium (12 houses) (placed)",
+     "prefix": "rows4",
+     "since": 1797380820.6545482,
+     "expected_bytes": 110000,
+     "state": "done"
+    },
+    {
+     "name": "Rows K, L, M: Main Street, Chantry, Guild Close (12 houses)",
+     "prefix": "rows5",
+     "since": 1797380820.6545482,
+     "expected_bytes": 110000
+    }
+   ]
   },
   {
    "name": "Harbour, docks and lighthouse",
    "state": "todo"
   },
   {
-   "name": "Ground dressing: paving textures, footpaths, grass patches, mini fountains, street furniture (ref NEW/street_asset_library_ref.png)",
+   "name": "Ground dressing: leftover street furniture and finishing (most now in density pass)",
    "state": "todo"
   },
   {

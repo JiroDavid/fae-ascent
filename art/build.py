@@ -15,6 +15,56 @@ if "craft" in sys.argv:  # craft set (craft.py): flat paint under CraftPalette, 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "CraftPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "craft", "MODULE": "CraftData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "dground" in sys.argv or "dgreen" in sys.argv:  # density pass job 6 ground cover and lower flights (dground.py) / planting and street furniture (dgreen.py)
+    NAME = "dground" if "dground" in sys.argv else "dgreen"
+    built = {"__name__": NAME}
+    exec(open(ART + "\\" + NAME + ".py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", {"dground": "DGroundPalette", "dgreen": "DGreenPalette"}[NAME]), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": NAME, "MODULE": {"dground": "DGroundData", "dgreen": "DGreenData"}[NAME], "SOLIDS": None})
+    sys.exit(0)
+if "rows1" in sys.argv:  # density pass job 1 row houses (rows1.py): flat paint under Rows1Palette, then export
+    built = {"__name__": "rows1"}
+    exec(open(ART + r"\rows1.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows1Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows1", "MODULE": "Rows1Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "rows3" in sys.argv:  # density pass job 3 row houses, Tanners Lane west (rows3.py): flat paint under Rows3Palette, then export
+    built = {"__name__": "rows3"}
+    exec(open(ART + r"\rows3.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows3Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows3", "MODULE": "Rows3Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "rows4" in sys.argv:  # density pass job 4 row houses G, I, J south of the plaza (rows4.py): flat paint under Rows4Palette, then export
+    built = {"__name__": "rows4"}
+    exec(open(ART + r"\rows4.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows4Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows4", "MODULE": "Rows4Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "rows5" in sys.argv:  # density pass job 5 row houses K, L, M east of the plaza and the guild (rows5.py): flat paint under Rows5Palette, then export
+    built = {"__name__": "rows5"}
+    exec(open(ART + r"\rows5.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows5Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows5", "MODULE": "Rows5Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "dtowers" in sys.argv:  # density pass slim towers T1-T8 (dtowers.py): flat paint under DTowersPalette, then export
+    built = {"__name__": "dtowers"}
+    exec(open(ART + r"\dtowers.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "DTowersPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "dtowers", "MODULE": "DTowersData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "rows2" in sys.argv:  # density pass rows C, D, E (rows2.py): flat paint under Rows2Palette, then export
+    built = {"__name__": "rows2"}
+    exec(open(ART + r"\rows2.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows2Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows2", "MODULE": "Rows2Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "housesb" in sys.argv:  # tier 3 houses set B (housesb.py): flat paint under HousesBPalette, then export
     built = {"__name__": "housesb"}
     exec(open(ART + r"\housesb.py").read(), built)
