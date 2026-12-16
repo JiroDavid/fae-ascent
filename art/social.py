@@ -397,9 +397,9 @@ def inn():
     A.box(A.body, M, (21.0, -14.0, 7.975), (1.2, 0.6, 14.05), OAK)
 
     # -- stair up the east wall to the landing over the reception ---------------------------------------------------------
-    stair(28.6, 34.3, 18.3, -6.2, FL, UF, 14, rail_side=28.95, rail_from=4)
+    stair(28.6, 34.3, 14.0, -6.2, FL, UF, 14, rail_side=28.95, rail_from=4)
     for k in range(5):
-        A.box(A.body, M, (28.45, 15.0 - k * 4.8, 2.8), (0.3, 3.6, 3.0), LIGHTWOOD)
+        A.box(A.body, M, (28.45, 11.0 - k * 4.4, 2.8), (0.3, 3.4, 3.0), LIGHTWOOD)
     # key board on the stair side behind the desk
     A.box(A.props, M, (28.4, -1.5, 7.0), (0.4, 5.6, 4.6), OAK)
     for i in range(5):
