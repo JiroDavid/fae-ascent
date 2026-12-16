@@ -100,6 +100,13 @@ if "highset" in sys.argv:  # gatehouse, barracks and star tower (highset.py): fl
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HighSetPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "highset", "MODULE": "HighSetData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "grounddress" in sys.argv:  # ground layer test patch (grounddress.py): flat paint under GroundPalette, then export
+    built = {"__name__": "grounddress"}
+    exec(open(ART + r"\grounddress.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "GroundPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "grounddress", "MODULE": "GroundData", "SOLIDS": None})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
