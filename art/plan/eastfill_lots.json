@@ -1,0 +1,4691 @@
+{
+"about": "East side filler houses (job H): reads east_layout3.json and writes eastfill_lots.json for art/eastfill.py.\nFor each planned lot: the side whose middle is nearest a road becomes the front (door), the frame is turned so the front\nis local -Y, the floor height comes from the baked terrain (fterrain.py), the roof kind is remapped (magic -> red,\nsword -> orange), a design is chosen to fit the footprint with no two neighbours alike, and the lot is given to a set.\nAlso checks every lot against roads, walks, areas, plots, density plots, towers, lanes, squares, walls and academies.\nRun with a Python that has shapely: /tmp/gv/bin/python art/plan/eastfill_plan.py",
+"lots": [
+{
+"id": 6,
+"c": [
+104.9,
+-64.7
+],
+"w": 15,
+"d": 18,
+"yaw": 173.8,
+"front": "+y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 141.304,
+"ground_min": 139.972,
+"ground_max": 141.204,
+"street_z": 140.348,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 5887,
+"neighbours": [
+7
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 7,
+"c": [
+123.8,
+-66.8
+],
+"w": 23,
+"d": 18,
+"yaw": 173.8,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.389,
+"ground_min": 138.834,
+"ground_max": 140.289,
+"street_z": 139.328,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": true,
+"variant": 210,
+"neighbours": [
+6,
+8
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 8,
+"c": [
+150.8,
+-71.7
+],
+"w": 22,
+"d": 21,
+"yaw": 171.5,
+"front": "+y",
+"road_gap": 3.68,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 139.037,
+"ground_min": 137.75,
+"ground_max": 138.937,
+"street_z": 138.131,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 3369,
+"neighbours": [
+7,
+112
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 9,
+"c": [
+298.1,
+-97.0
+],
+"w": 17,
+"d": 19,
+"yaw": 167.6,
+"front": "+y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 134.111,
+"ground_min": 133.313,
+"ground_max": 134.011,
+"street_z": 133.759,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 4285,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 10,
+"c": [
+395.3,
+-122.4
+],
+"w": 17,
+"d": 25,
+"yaw": 166.5,
+"front": "+y",
+"road_gap": 3.55,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 129.331,
+"ground_min": 127.951,
+"ground_max": 129.231,
+"street_z": 128.672,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": true,
+"variant": 7599,
+"neighbours": [
+137
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 11,
+"c": [
+471.5,
+-139.5
+],
+"w": 18,
+"d": 21,
+"yaw": 163.8,
+"front": "+y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 123.856,
+"ground_min": 122.4,
+"ground_max": 123.756,
+"street_z": 122.984,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": false,
+"variant": 1829,
+"neighbours": [
+138
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 12,
+"c": [
+573.4,
+-170.4
+],
+"w": 18,
+"d": 21,
+"yaw": 160.7,
+"front": "+y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.837,
+"ground_min": 117.862,
+"ground_max": 118.737,
+"street_z": 118.07,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": false,
+"variant": 1738,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 13,
+"c": [
+648.4,
+-196.5
+],
+"w": 23,
+"d": 20,
+"yaw": 158.8,
+"front": "+y",
+"road_gap": 3.85,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 116.8,
+"ground_min": 115.703,
+"ground_max": 116.7,
+"street_z": 115.997,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 3633,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 14,
+"c": [
+753.6,
+-244.1
+],
+"w": 23,
+"d": 19,
+"yaw": 151.6,
+"front": "+y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 112.402,
+"ground_min": 110.796,
+"ground_max": 112.302,
+"street_z": 111.273,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": false,
+"variant": 546,
+"neighbours": [
+15,
+140
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 15,
+"c": [
+772.0,
+-255.6
+],
+"w": 15,
+"d": 22,
+"yaw": 153.0,
+"front": "+y",
+"road_gap": 3.32,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 111.332,
+"ground_min": 109.94,
+"ground_max": 111.232,
+"street_z": 110.244,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 3753,
+"neighbours": [
+14
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 16,
+"c": [
+96.0,
+-7.4
+],
+"w": 17,
+"d": 20,
+"yaw": -6.2,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 141.306,
+"ground_min": 140.067,
+"ground_max": 141.206,
+"street_z": 140.701,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": true,
+"variant": 9150,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 17,
+"c": [
+176.8,
+-18.5
+],
+"w": 23,
+"d": 18,
+"yaw": -9.3,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.654,
+"ground_min": 136.914,
+"ground_max": 137.554,
+"street_z": 137.256,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 1123,
+"neighbours": [
+18
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 18,
+"c": [
+199.9,
+-19.8
+],
+"w": 23,
+"d": 23,
+"yaw": -9.3,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.033,
+"ground_min": 136.423,
+"ground_max": 136.933,
+"street_z": 136.689,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 5997,
+"neighbours": [
+17,
+19
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 19,
+"c": [
+219.8,
+-24.6
+],
+"w": 14,
+"d": 20,
+"yaw": -9.3,
+"front": "-y",
+"road_gap": 3.44,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.512,
+"ground_min": 136.094,
+"ground_max": 136.412,
+"street_z": 136.243,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": false,
+"variant": 1101,
+"neighbours": [
+18,
+20
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 20,
+"c": [
+233.8,
+-25.8
+],
+"w": 14,
+"d": 22,
+"yaw": -9.3,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 136.241,
+"ground_min": 135.777,
+"ground_max": 136.141,
+"street_z": 135.937,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 1889,
+"neighbours": [
+19,
+21
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 21,
+"c": [
+247.4,
+-29.6
+],
+"w": 14,
+"d": 19,
+"yaw": -9.3,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 135.948,
+"ground_min": 135.438,
+"ground_max": 135.848,
+"street_z": 135.599,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": true,
+"variant": 2668,
+"neighbours": [
+20,
+22
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 22,
+"c": [
+268.4,
+-31.4
+],
+"w": 22,
+"d": 23,
+"yaw": -11.2,
+"front": "-y",
+"road_gap": 3.24,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.579,
+"ground_min": 134.858,
+"ground_max": 135.479,
+"street_z": 135.119,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": false,
+"variant": 8006,
+"neighbours": [
+21,
+23
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 23,
+"c": [
+289.8,
+-36.9
+],
+"w": 17,
+"d": 21,
+"yaw": -12.4,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.059,
+"ground_min": 134.4,
+"ground_max": 134.959,
+"street_z": 134.59,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": false,
+"variant": 8229,
+"neighbours": [
+22,
+24
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 24,
+"c": [
+305.6,
+-41.9
+],
+"w": 16,
+"d": 18,
+"yaw": -12.4,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 134.66,
+"ground_min": 133.956,
+"ground_max": 134.56,
+"street_z": 134.169,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 5517,
+"neighbours": [
+23,
+25
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 25,
+"c": [
+322.4,
+-44.6
+],
+"w": 14,
+"d": 20,
+"yaw": -12.4,
+"front": "-y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 134.201,
+"ground_min": 133.436,
+"ground_max": 134.101,
+"street_z": 133.645,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 8949,
+"neighbours": [
+24
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 26,
+"c": [
+486.1,
+-83.9
+],
+"w": 19,
+"d": 20,
+"yaw": -16.2,
+"front": "-y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 123.977,
+"ground_min": 122.424,
+"ground_max": 123.877,
+"street_z": 123.063,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 3333,
+"neighbours": [
+27
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 27,
+"c": [
+508.4,
+-87.8
+],
+"w": 22,
+"d": 25,
+"yaw": -16.2,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.548,
+"ground_min": 120.98,
+"ground_max": 122.448,
+"street_z": 121.612,
+"terrain_kinds": [
+1
+],
+"design": "courtyard",
+"mirror": true,
+"variant": 448,
+"neighbours": [
+26,
+28
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 28,
+"c": [
+529.2,
+-96.9
+],
+"w": 23,
+"d": 19,
+"yaw": -16.2,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 121.155,
+"ground_min": 119.763,
+"ground_max": 121.055,
+"street_z": 120.349,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": false,
+"variant": 1440,
+"neighbours": [
+27,
+29
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 29,
+"c": [
+551.8,
+-99.8
+],
+"w": 22,
+"d": 26,
+"yaw": -16.2,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 119.922,
+"ground_min": 118.769,
+"ground_max": 119.822,
+"street_z": 119.262,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 440,
+"neighbours": [
+28,
+30
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 30,
+"c": [
+575.0,
+-110.2
+],
+"w": 22,
+"d": 20,
+"yaw": -18.6,
+"front": "-y",
+"road_gap": 3.36,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.798,
+"ground_min": 117.786,
+"ground_max": 118.698,
+"street_z": 118.278,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": true,
+"variant": 8621,
+"neighbours": [
+29,
+31
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 31,
+"c": [
+596.5,
+-116.5
+],
+"w": 18,
+"d": 22,
+"yaw": -19.3,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 117.932,
+"ground_min": 117.128,
+"ground_max": 117.832,
+"street_z": 117.582,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": false,
+"variant": 8817,
+"neighbours": [
+30,
+32
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 32,
+"c": [
+614.9,
+-122.9
+],
+"w": 17,
+"d": 22,
+"yaw": -19.3,
+"front": "-y",
+"road_gap": 3.56,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 117.332,
+"ground_min": 116.612,
+"ground_max": 117.232,
+"street_z": 117.045,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 6297,
+"neighbours": [
+31,
+33
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 33,
+"c": [
+635.2,
+-130.1
+],
+"w": 22,
+"d": 22,
+"yaw": -19.3,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 116.853,
+"ground_min": 116.02,
+"ground_max": 116.753,
+"street_z": 116.506,
+"terrain_kinds": [
+1
+],
+"design": "courtyard",
+"mirror": false,
+"variant": 7350,
+"neighbours": [
+32,
+34
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 34,
+"c": [
+655.6,
+-135.1
+],
+"w": 20,
+"d": 26,
+"yaw": -19.3,
+"front": "-y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 116.32,
+"ground_min": 115.511,
+"ground_max": 116.22,
+"street_z": 115.998,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": true,
+"variant": 2794,
+"neighbours": [
+33,
+35
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 35,
+"c": [
+677.0,
+-144.4
+],
+"w": 23,
+"d": 24,
+"yaw": -22.6,
+"front": "-y",
+"road_gap": 3.27,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 115.786,
+"ground_min": 114.848,
+"ground_max": 115.686,
+"street_z": 115.413,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": true,
+"variant": 6879,
+"neighbours": [
+34,
+36
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 36,
+"c": [
+698.2,
+-153.4
+],
+"w": 22,
+"d": 24,
+"yaw": -23.6,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 115.14,
+"ground_min": 114.117,
+"ground_max": 115.04,
+"street_z": 114.736,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 5436,
+"neighbours": [
+35
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 37,
+"c": [
+768.7,
+-188.7
+],
+"w": 19,
+"d": 19,
+"yaw": -28.4,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 111.892,
+"ground_min": 110.499,
+"ground_max": 111.792,
+"street_z": 111.34,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 9609,
+"neighbours": [
+38
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 38,
+"c": [
+785.7,
+-196.2
+],
+"w": 14,
+"d": 22,
+"yaw": -28.4,
+"front": "-y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 110.793,
+"ground_min": 109.584,
+"ground_max": 110.693,
+"street_z": 110.376,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 2221,
+"neighbours": [
+37,
+39
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 39,
+"c": [
+802.1,
+-204.9
+],
+"w": 16,
+"d": 21,
+"yaw": -23.7,
+"front": "-y",
+"road_gap": 4.08,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 109.822,
+"ground_min": 107.429,
+"ground_max": 109.722,
+"street_z": 109.33,
+"terrain_kinds": [
+1,
+3
+],
+"design": "hallhouse",
+"mirror": true,
+"variant": 503,
+"neighbours": [
+38
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 40,
+"c": [
+515.5,
+-22.0
+],
+"w": 23,
+"d": 19,
+"yaw": 209.2,
+"front": "+y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 123.886,
+"ground_min": 121.838,
+"ground_max": 123.786,
+"street_z": 123.376,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": false,
+"variant": 2544,
+"neighbours": [
+41
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 41,
+"c": [
+534.7,
+-13.0
+],
+"w": 18,
+"d": 21,
+"yaw": 206.1,
+"front": "+y",
+"road_gap": 3.73,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.759,
+"ground_min": 120.932,
+"ground_max": 122.659,
+"street_z": 122.311,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": true,
+"variant": 9056,
+"neighbours": [
+40,
+42
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 42,
+"c": [
+559.2,
+-3.1
+],
+"w": 24,
+"d": 24,
+"yaw": 204.8,
+"front": "+y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 121.577,
+"ground_min": 119.516,
+"ground_max": 121.477,
+"street_z": 121.0,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 3253,
+"neighbours": [
+41,
+43
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 43,
+"c": [
+579.6,
+5.3
+],
+"w": 16,
+"d": 26,
+"yaw": 204.8,
+"front": "+y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 120.383,
+"ground_min": 118.738,
+"ground_max": 120.283,
+"street_z": 120.024,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 3014,
+"neighbours": [
+42,
+44
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 44,
+"c": [
+597.6,
+16.4
+],
+"w": 22,
+"d": 21,
+"yaw": 204.8,
+"front": "+y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 119.623,
+"ground_min": 117.987,
+"ground_max": 119.523,
+"street_z": 119.225,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 7714,
+"neighbours": [
+43,
+45
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 45,
+"c": [
+621.2,
+24.9
+],
+"w": 17,
+"d": 23,
+"yaw": 199.3,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.584,
+"ground_min": 117.245,
+"ground_max": 118.484,
+"street_z": 118.303,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 8956,
+"neighbours": [
+44,
+46
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 46,
+"c": [
+640.0,
+31.5
+],
+"w": 23,
+"d": 23,
+"yaw": 199.3,
+"front": "+y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.046,
+"ground_min": 116.593,
+"ground_max": 117.946,
+"street_z": 117.655,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": false,
+"variant": 8975,
+"neighbours": [
+45,
+47
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 47,
+"c": [
+658.6,
+39.0
+],
+"w": 17,
+"d": 21,
+"yaw": 199.3,
+"front": "+y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 117.367,
+"ground_min": 116.218,
+"ground_max": 117.267,
+"street_z": 117.125,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": true,
+"variant": 771,
+"neighbours": [
+46,
+48
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 48,
+"c": [
+674.5,
+45.1
+],
+"w": 17,
+"d": 20,
+"yaw": 199.3,
+"front": "+y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 116.92,
+"ground_min": 115.857,
+"ground_max": 116.82,
+"street_z": 116.702,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": true,
+"variant": 9536,
+"neighbours": [
+47,
+49
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 49,
+"c": [
+691.8,
+51.7
+],
+"w": 20,
+"d": 19,
+"yaw": 199.3,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "orange",
+"layout_kind": "sword",
+"floor": 116.536,
+"ground_min": 115.448,
+"ground_max": 116.436,
+"street_z": 116.29,
+"terrain_kinds": [
+1
+],
+"design": "barrack",
+"mirror": true,
+"variant": 8985,
+"neighbours": [
+48,
+50
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 50,
+"c": [
+715.2,
+57.0
+],
+"w": 17,
+"d": 24,
+"yaw": 197.9,
+"front": "+y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "orange",
+"layout_kind": "sword",
+"floor": 115.963,
+"ground_min": 114.778,
+"ground_max": 115.863,
+"street_z": 115.739,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": true,
+"variant": 415,
+"neighbours": [
+49
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 52,
+"c": [
+502.8,
+26.2
+],
+"w": 23,
+"d": 20,
+"yaw": 28.3,
+"front": "-y",
+"road_gap": 3.29,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 125.573,
+"ground_min": 123.407,
+"ground_max": 125.473,
+"street_z": 123.832,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 4201,
+"neighbours": [
+53
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 53,
+"c": [
+523.1,
+35.9
+],
+"w": 19,
+"d": 19,
+"yaw": 24.8,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 124.344,
+"ground_min": 122.442,
+"ground_max": 124.244,
+"street_z": 122.794,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": false,
+"variant": 2894,
+"neighbours": [
+52,
+54
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 54,
+"c": [
+543.3,
+48.0
+],
+"w": 24,
+"d": 24,
+"yaw": 24.8,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 123.619,
+"ground_min": 121.295,
+"ground_max": 123.519,
+"street_z": 121.71,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": true,
+"variant": 5172,
+"neighbours": [
+53,
+55
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 55,
+"c": [
+564.4,
+57.2
+],
+"w": 22,
+"d": 23,
+"yaw": 24.8,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.502,
+"ground_min": 120.425,
+"ground_max": 122.402,
+"street_z": 120.731,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": true,
+"variant": 8713,
+"neighbours": [
+54,
+56
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 56,
+"c": [
+583.7,
+63.8
+],
+"w": 18,
+"d": 19,
+"yaw": 24.2,
+"front": "-y",
+"road_gap": 3.41,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 121.389,
+"ground_min": 119.756,
+"ground_max": 121.289,
+"street_z": 119.955,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 8232,
+"neighbours": [
+55
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 57,
+"c": [
+635.3,
+86.0
+],
+"w": 18,
+"d": 25,
+"yaw": 19.3,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 119.541,
+"ground_min": 117.953,
+"ground_max": 119.441,
+"street_z": 118.124,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": false,
+"variant": 3846,
+"neighbours": [
+58
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 58,
+"c": [
+656.3,
+89.6
+],
+"w": 24,
+"d": 18,
+"yaw": 19.3,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.719,
+"ground_min": 117.344,
+"ground_max": 118.619,
+"street_z": 117.561,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 4580,
+"neighbours": [
+57,
+59
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 59,
+"c": [
+677.1,
+99.5
+],
+"w": 18,
+"d": 23,
+"yaw": 19.3,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 118.165,
+"ground_min": 116.875,
+"ground_max": 118.065,
+"street_z": 116.998,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 7506,
+"neighbours": [
+58,
+164
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 60,
+"c": [
+817.16,
+140.38
+],
+"w": 19,
+"d": 19,
+"yaw": 14.9,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 113.959,
+"ground_min": 112.644,
+"ground_max": 113.859,
+"street_z": 112.928,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": false,
+"variant": 3885,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 62,
+"c": [
+863.38,
+149.62
+],
+"w": 11,
+"d": 13,
+"yaw": 14.9,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 111.826,
+"ground_min": 110.805,
+"ground_max": 111.726,
+"street_z": 110.988,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 4664,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 63,
+"c": [
+142.0,
+68.9
+],
+"w": 20,
+"d": 25,
+"yaw": 270.0,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 138.73,
+"ground_min": 137.692,
+"ground_max": 138.63,
+"street_z": 138.632,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 1277,
+"neighbours": [
+64,
+141
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 64,
+"c": [
+142.5,
+90.6
+],
+"w": 15,
+"d": 25,
+"yaw": 265.9,
+"front": "+y",
+"road_gap": 4.03,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 138.483,
+"ground_min": 137.519,
+"ground_max": 138.383,
+"street_z": 138.375,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 6591,
+"neighbours": [
+63,
+65
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 65,
+"c": [
+144.9,
+107.3
+],
+"w": 14,
+"d": 24,
+"yaw": 257.2,
+"front": "+y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 138.211,
+"ground_min": 137.337,
+"ground_max": 138.111,
+"street_z": 138.045,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 8462,
+"neighbours": [
+64,
+66
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 66,
+"c": [
+147.5,
+121.0
+],
+"w": 14,
+"d": 23,
+"yaw": 257.2,
+"front": "+y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 137.956,
+"ground_min": 137.178,
+"ground_max": 137.856,
+"street_z": 137.792,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 8022,
+"neighbours": [
+65,
+67
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 67,
+"c": [
+152.1,
+136.9
+],
+"w": 19,
+"d": 25,
+"yaw": 257.2,
+"front": "+y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 137.714,
+"ground_min": 136.952,
+"ground_max": 137.614,
+"street_z": 137.524,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 1454,
+"neighbours": [
+66,
+68
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 68,
+"c": [
+157.1,
+159.8
+],
+"w": 16,
+"d": 22,
+"yaw": 227.9,
+"front": "+y",
+"road_gap": 3.85,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.307,
+"ground_min": 136.798,
+"ground_max": 137.207,
+"street_z": 137.078,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 4492,
+"neighbours": [
+67,
+154
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 69,
+"c": [
+218.0,
+215.3
+],
+"w": 15,
+"d": 21,
+"yaw": 188.1,
+"front": "+y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 136.495,
+"ground_min": 136.289,
+"ground_max": 136.395,
+"street_z": 136.296,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 3763,
+"neighbours": [
+70
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 70,
+"c": [
+232.8,
+217.9
+],
+"w": 15,
+"d": 20,
+"yaw": 188.1,
+"front": "+y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 136.465,
+"ground_min": 136.245,
+"ground_max": 136.365,
+"street_z": 136.264,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 4475,
+"neighbours": [
+69
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 71,
+"c": [
+273.9,
+224.3
+],
+"w": 16,
+"d": 19,
+"yaw": 188.1,
+"front": "+y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.28,
+"ground_min": 135.961,
+"ground_max": 136.18,
+"street_z": 136.014,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 8075,
+"neighbours": [
+72
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 72,
+"c": [
+293.3,
+226.0
+],
+"w": 23,
+"d": 21,
+"yaw": 188.1,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 136.177,
+"ground_min": 135.706,
+"ground_max": 136.077,
+"street_z": 135.831,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": true,
+"variant": 1326,
+"neighbours": [
+71,
+73
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 73,
+"c": [
+314.9,
+227.2
+],
+"w": 18,
+"d": 24,
+"yaw": 185.9,
+"front": "+y",
+"road_gap": 3.85,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.948,
+"ground_min": 135.379,
+"ground_max": 135.848,
+"street_z": 135.528,
+"terrain_kinds": [
+1
+],
+"design": "courtyard",
+"mirror": true,
+"variant": 100,
+"neighbours": [
+72,
+74
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 74,
+"c": [
+334.8,
+223.8
+],
+"w": 16,
+"d": 24,
+"yaw": 165.3,
+"front": "+y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 135.69,
+"ground_min": 134.919,
+"ground_max": 135.59,
+"street_z": 135.057,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": true,
+"variant": 9680,
+"neighbours": [
+73,
+75
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 75,
+"c": [
+351.6,
+218.9
+],
+"w": 15,
+"d": 25,
+"yaw": 165.3,
+"front": "+y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.37,
+"ground_min": 134.456,
+"ground_max": 135.27,
+"street_z": 134.63,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 3401,
+"neighbours": [
+74,
+76
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 76,
+"c": [
+370.3,
+217.1
+],
+"w": 22,
+"d": 19,
+"yaw": 165.3,
+"front": "+y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 134.897,
+"ground_min": 133.668,
+"ground_max": 134.797,
+"street_z": 134.036,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 1548,
+"neighbours": [
+75,
+77
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 77,
+"c": [
+392.3,
+208.3
+],
+"w": 21,
+"d": 25,
+"yaw": 165.3,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 134.188,
+"ground_min": 132.606,
+"ground_max": 134.088,
+"street_z": 133.062,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": false,
+"variant": 5532,
+"neighbours": [
+76,
+78
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 78,
+"c": [
+410.1,
+205.2
+],
+"w": 15,
+"d": 22,
+"yaw": 165.4,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 133.177,
+"ground_min": 131.836,
+"ground_max": 133.077,
+"street_z": 132.17,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 9007,
+"neighbours": [
+77,
+79
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 79,
+"c": [
+430.8,
+201.3
+],
+"w": 23,
+"d": 19,
+"yaw": 165.3,
+"front": "+y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 132.229,
+"ground_min": 130.507,
+"ground_max": 132.129,
+"street_z": 131.071,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 7101,
+"neighbours": [
+78,
+80
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 80,
+"c": [
+453.3,
+193.6
+],
+"w": 16,
+"d": 21,
+"yaw": 160.9,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 130.804,
+"ground_min": 129.408,
+"ground_max": 130.704,
+"street_z": 129.767,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": false,
+"variant": 9365,
+"neighbours": [
+79,
+81
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 81,
+"c": [
+471.4,
+186.3
+],
+"w": 19,
+"d": 23,
+"yaw": 160.9,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 129.848,
+"ground_min": 128.341,
+"ground_max": 129.748,
+"street_z": 128.768,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": false,
+"variant": 6898,
+"neighbours": [
+80,
+82
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 82,
+"c": [
+490.5,
+180.2
+],
+"w": 21,
+"d": 22,
+"yaw": 160.9,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 128.78,
+"ground_min": 127.321,
+"ground_max": 128.68,
+"street_z": 127.784,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 7563,
+"neighbours": [
+81,
+83
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 83,
+"c": [
+510.2,
+172.9
+],
+"w": 21,
+"d": 23,
+"yaw": 161.0,
+"front": "+y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 127.668,
+"ground_min": 126.256,
+"ground_max": 127.568,
+"street_z": 126.775,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": true,
+"variant": 1336,
+"neighbours": [
+82,
+84
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 84,
+"c": [
+532.7,
+166.1
+],
+"w": 22,
+"d": 21,
+"yaw": 160.9,
+"front": "+y",
+"road_gap": 3.55,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 126.432,
+"ground_min": 124.954,
+"ground_max": 126.332,
+"street_z": 125.536,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": false,
+"variant": 2876,
+"neighbours": [
+83,
+85
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 85,
+"c": [
+552.6,
+146.5
+],
+"w": 20,
+"d": 26,
+"yaw": 123.0,
+"front": "+y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 125.294,
+"ground_min": 123.32,
+"ground_max": 125.194,
+"street_z": 123.672,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": false,
+"variant": 1331,
+"neighbours": [
+84,
+86
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 86,
+"c": [
+567.9,
+128.4
+],
+"w": 23,
+"d": 20,
+"yaw": 123.0,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 124.048,
+"ground_min": 122.144,
+"ground_max": 123.948,
+"street_z": 122.61,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": false,
+"variant": 8218,
+"neighbours": [
+85,
+87
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 87,
+"c": [
+579.9,
+111.8
+],
+"w": 18,
+"d": 18,
+"yaw": 123.0,
+"front": "+y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.833,
+"ground_min": 121.272,
+"ground_max": 122.733,
+"street_z": 121.635,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 4928,
+"neighbours": [
+86,
+88
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 88,
+"c": [
+587.0,
+93.8
+],
+"w": 14,
+"d": 24,
+"yaw": 102.0,
+"front": "+y",
+"road_gap": 4.92,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 122.072,
+"ground_min": 120.352,
+"ground_max": 121.972,
+"street_z": 120.504,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 9581,
+"neighbours": [
+87
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 89,
+"c": [
+100.0,
+26.4
+],
+"w": 19,
+"d": 15,
+"yaw": 90.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.868,
+"ground_min": 139.817,
+"ground_max": 140.768,
+"street_z": 139.755,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 503,
+"neighbours": [
+90
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 90,
+"c": [
+100.0,
+46.4
+],
+"w": 21,
+"d": 15,
+"yaw": 90.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.771,
+"ground_min": 139.634,
+"ground_max": 140.671,
+"street_z": 139.619,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": true,
+"variant": 2748,
+"neighbours": [
+89,
+91
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 91,
+"c": [
+100.5,
+68.4
+],
+"w": 23,
+"d": 15,
+"yaw": 90.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.507,
+"ground_min": 139.321,
+"ground_max": 140.407,
+"street_z": 139.36,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 440,
+"neighbours": [
+90,
+92
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 92,
+"c": [
+100.2,
+92.56
+],
+"w": 19,
+"d": 16,
+"yaw": 86.1,
+"front": "-y",
+"road_gap": 2.83,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.209,
+"ground_min": 138.985,
+"ground_max": 140.109,
+"street_z": 139.03,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": true,
+"variant": 8730,
+"neighbours": [
+91,
+93
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 93,
+"c": [
+96.81,
+112.5
+],
+"w": 13,
+"d": 26,
+"yaw": 77.2,
+"front": "-y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.274,
+"ground_min": 138.705,
+"ground_max": 140.174,
+"street_z": 138.755,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 5611,
+"neighbours": [
+92
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 96,
+"c": [
+158.1,
+222.1
+],
+"w": 16,
+"d": 18,
+"yaw": 45.0,
+"front": "-y",
+"road_gap": 3.51,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.038,
+"ground_min": 136.533,
+"ground_max": 136.938,
+"street_z": 136.585,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 4396,
+"neighbours": [
+97,
+151
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 97,
+"c": [
+169.4,
+238.4
+],
+"w": 23,
+"d": 25,
+"yaw": 45.0,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.964,
+"ground_min": 136.411,
+"ground_max": 136.864,
+"street_z": 136.457,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 4807,
+"neighbours": [
+96,
+151,
+152
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 98,
+"c": [
+233.4,
+264.0
+],
+"w": 17,
+"d": 25,
+"yaw": 8.1,
+"front": "-y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 136.3,
+"ground_min": 135.915,
+"ground_max": 136.2,
+"street_z": 136.167,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": false,
+"variant": 7098,
+"neighbours": [
+99,
+153
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 99,
+"c": [
+252.0,
+264.1
+],
+"w": 20,
+"d": 20,
+"yaw": 8.1,
+"front": "-y",
+"road_gap": 3.52,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.206,
+"ground_min": 135.741,
+"ground_max": 136.106,
+"street_z": 136.045,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 1781,
+"neighbours": [
+98,
+100
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 100,
+"c": [
+273.4,
+270.1
+],
+"w": 24,
+"d": 26,
+"yaw": 8.1,
+"front": "-y",
+"road_gap": 3.45,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.049,
+"ground_min": 135.341,
+"ground_max": 135.949,
+"street_z": 135.847,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 669,
+"neighbours": [
+99,
+101,
+155
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 101,
+"c": [
+297.9,
+271.6
+],
+"w": 21,
+"d": 22,
+"yaw": 8.1,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.773,
+"ground_min": 134.994,
+"ground_max": 135.673,
+"street_z": 135.548,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 3064,
+"neighbours": [
+100,
+155
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 102,
+"c": [
+360.5,
+262.6
+],
+"w": 18,
+"d": 18,
+"yaw": -14.7,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 134.627,
+"ground_min": 133.54,
+"ground_max": 134.527,
+"street_z": 134.333,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": true,
+"variant": 9065,
+"neighbours": [
+103
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 103,
+"c": [
+376.9,
+261.9
+],
+"w": 14,
+"d": 25,
+"yaw": -14.7,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 134.099,
+"ground_min": 132.803,
+"ground_max": 133.999,
+"street_z": 133.822,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 2398,
+"neighbours": [
+102,
+104
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 104,
+"c": [
+391.7,
+257.5
+],
+"w": 17,
+"d": 24,
+"yaw": -14.6,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 133.602,
+"ground_min": 132.113,
+"ground_max": 133.502,
+"street_z": 133.22,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": false,
+"variant": 9443,
+"neighbours": [
+103,
+105
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 105,
+"c": [
+409.1,
+250.9
+],
+"w": 20,
+"d": 20,
+"yaw": -14.7,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 132.877,
+"ground_min": 131.263,
+"ground_max": 132.777,
+"street_z": 132.361,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 8440,
+"neighbours": [
+104,
+106
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 106,
+"c": [
+428.3,
+249.0
+],
+"w": 18,
+"d": 26,
+"yaw": -14.7,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 131.899,
+"ground_min": 130.196,
+"ground_max": 131.799,
+"street_z": 131.404,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 1749,
+"neighbours": [
+105,
+107
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 107,
+"c": [
+449.8,
+241.1
+],
+"w": 23,
+"d": 22,
+"yaw": -15.6,
+"front": "-y",
+"road_gap": 3.3,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 130.872,
+"ground_min": 129.047,
+"ground_max": 130.772,
+"street_z": 130.243,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 6692,
+"neighbours": [
+106,
+161
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 108,
+"c": [
+541.31,
+212.35
+],
+"w": 12,
+"d": 26,
+"yaw": -19.1,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 126.045,
+"ground_min": 124.855,
+"ground_max": 125.945,
+"street_z": 125.675,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 4569,
+"neighbours": [
+162
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 109,
+"c": [
+602.5,
+158.7
+],
+"w": 24,
+"d": 25,
+"yaw": -57.0,
+"front": "-y",
+"road_gap": 3.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.81,
+"ground_min": 120.915,
+"ground_max": 122.71,
+"street_z": 122.296,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": true,
+"variant": 9056,
+"neighbours": [
+110
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 110,
+"c": [
+615.6,
+138.5
+],
+"w": 24,
+"d": 25,
+"yaw": -57.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 121.789,
+"ground_min": 119.954,
+"ground_max": 121.689,
+"street_z": 121.229,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": false,
+"variant": 8199,
+"neighbours": [
+109,
+111
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 111,
+"c": [
+626.3,
+116.5
+],
+"w": 21,
+"d": 21,
+"yaw": -62.2,
+"front": "-y",
+"road_gap": 2.53,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 120.68,
+"ground_min": 119.117,
+"ground_max": 120.58,
+"street_z": 120.193,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 9084,
+"neighbours": [
+110
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 112,
+"c": [
+167.5,
+-95.0
+],
+"w": 18,
+"d": 22,
+"yaw": 90.0,
+"front": "+y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 138.418,
+"ground_min": 137.351,
+"ground_max": 138.318,
+"street_z": 137.302,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 5809,
+"neighbours": [
+8
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 113,
+"c": [
+188.4,
+-230.4
+],
+"w": 20,
+"d": 18,
+"yaw": 150.1,
+"front": "+y",
+"road_gap": 0.28,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.242,
+"ground_min": 135.965,
+"ground_max": 137.142,
+"street_z": 136.391,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": true,
+"variant": 1392,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 114,
+"c": [
+306.0,
+-252.4
+],
+"w": 22,
+"d": 20,
+"yaw": 172.8,
+"front": "+y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 132.24,
+"ground_min": 131.315,
+"ground_max": 132.14,
+"street_z": 131.742,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 4112,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 115,
+"c": [
+566.4,
+-238.8
+],
+"w": 23,
+"d": 19,
+"yaw": 263.6,
+"front": "+y",
+"road_gap": 2.93,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 120.342,
+"ground_min": 118.986,
+"ground_max": 120.242,
+"street_z": 120.015,
+"terrain_kinds": [
+1
+],
+"design": "twingable",
+"mirror": false,
+"variant": 3003,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 116,
+"c": [
+211.0,
+-157.6
+],
+"w": 23,
+"d": 19,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.691,
+"ground_min": 135.738,
+"ground_max": 136.591,
+"street_z": 136.633,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": true,
+"variant": 4234,
+"neighbours": [
+117
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 117,
+"c": [
+211.5,
+-180.1
+],
+"w": 22,
+"d": 20,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 3.5,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 136.59,
+"ground_min": 135.526,
+"ground_max": 136.49,
+"street_z": 136.539,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 2791,
+"neighbours": [
+116,
+118
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 118,
+"c": [
+233.9,
+-198.8
+],
+"w": 23,
+"d": 21,
+"yaw": -7.8,
+"front": "-y",
+"road_gap": 3.48,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 135.569,
+"ground_min": 134.438,
+"ground_max": 135.469,
+"street_z": 134.893,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 8953,
+"neighbours": [
+117,
+119
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 119,
+"c": [
+255.8,
+-200.8
+],
+"w": 21,
+"d": 23,
+"yaw": -7.8,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 134.66,
+"ground_min": 133.595,
+"ground_max": 134.56,
+"street_z": 134.002,
+"terrain_kinds": [
+1
+],
+"design": "courtyard",
+"mirror": true,
+"variant": 7095,
+"neighbours": [
+118,
+120
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 120,
+"c": [
+274.3,
+-202.3
+],
+"w": 16,
+"d": 25,
+"yaw": -7.8,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 133.829,
+"ground_min": 132.962,
+"ground_max": 133.729,
+"street_z": 133.265,
+"terrain_kinds": [
+1
+],
+"design": "catslide",
+"mirror": false,
+"variant": 5043,
+"neighbours": [
+119,
+121
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 121,
+"c": [
+290.7,
+-208.0
+],
+"w": 18,
+"d": 18,
+"yaw": -7.8,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 133.155,
+"ground_min": 132.254,
+"ground_max": 133.055,
+"street_z": 132.601,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 5003,
+"neighbours": [
+120,
+122
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 122,
+"c": [
+313.8,
+-207.0
+],
+"w": 16,
+"d": 26,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 132.223,
+"ground_min": 131.377,
+"ground_max": 132.123,
+"street_z": 131.695,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": false,
+"variant": 6388,
+"neighbours": [
+121,
+123
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 123,
+"c": [
+331.8,
+-211.8
+],
+"w": 17,
+"d": 21,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.51,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 131.427,
+"ground_min": 130.553,
+"ground_max": 131.327,
+"street_z": 130.945,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 2530,
+"neighbours": [
+122,
+124
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 124,
+"c": [
+352.0,
+-215.3
+],
+"w": 24,
+"d": 19,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 130.682,
+"ground_min": 129.401,
+"ground_max": 130.582,
+"street_z": 130.071,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": false,
+"variant": 5943,
+"neighbours": [
+123,
+125
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 125,
+"c": [
+373.2,
+-215.5
+],
+"w": 18,
+"d": 24,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 129.619,
+"ground_min": 128.433,
+"ground_max": 129.519,
+"street_z": 129.131,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": true,
+"variant": 357,
+"neighbours": [
+124,
+126
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 126,
+"c": [
+391.6,
+-217.3
+],
+"w": 19,
+"d": 25,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 128.779,
+"ground_min": 127.377,
+"ground_max": 128.679,
+"street_z": 128.255,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": true,
+"variant": 7957,
+"neighbours": [
+125,
+127
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 127,
+"c": [
+409.3,
+-221.0
+],
+"w": 17,
+"d": 22,
+"yaw": -7.1,
+"front": "-y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 127.845,
+"ground_min": 126.455,
+"ground_max": 127.745,
+"street_z": 127.365,
+"terrain_kinds": [
+1
+],
+"design": "hallhouse",
+"mirror": false,
+"variant": 5118,
+"neighbours": [
+126,
+128
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 128,
+"c": [
+427.3,
+-222.9
+],
+"w": 17,
+"d": 22,
+"yaw": -5.0,
+"front": "-y",
+"road_gap": 3.61,
+"front_rule": "nearest road",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 126.898,
+"ground_min": 125.411,
+"ground_max": 126.798,
+"street_z": 126.395,
+"terrain_kinds": [
+1
+],
+"design": "porch",
+"mirror": true,
+"variant": 8659,
+"neighbours": [
+127,
+129
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 129,
+"c": [
+450.6,
+-224.4
+],
+"w": 18,
+"d": 23,
+"yaw": -4.6,
+"front": "-y",
+"road_gap": 3.47,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 125.645,
+"ground_min": 123.987,
+"ground_max": 125.545,
+"street_z": 125.111,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": true,
+"variant": 7808,
+"neighbours": [
+128,
+130
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 130,
+"c": [
+469.2,
+-224.4
+],
+"w": 15,
+"d": 26,
+"yaw": -4.6,
+"front": "-y",
+"road_gap": 3.46,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 124.538,
+"ground_min": 122.939,
+"ground_max": 124.438,
+"street_z": 124.096,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 8708,
+"neighbours": [
+129,
+131
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 131,
+"c": [
+484.4,
+-228.1
+],
+"w": 16,
+"d": 21,
+"yaw": -4.6,
+"front": "-y",
+"road_gap": 3.49,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 123.722,
+"ground_min": 122.224,
+"ground_max": 123.622,
+"street_z": 123.282,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": false,
+"variant": 7148,
+"neighbours": [
+130,
+132
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 132,
+"c": [
+506.3,
+-230.8
+],
+"w": 24,
+"d": 19,
+"yaw": -4.6,
+"front": "-y",
+"road_gap": 3.54,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 122.806,
+"ground_min": 121.083,
+"ground_max": 122.706,
+"street_z": 122.211,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": false,
+"variant": 7543,
+"neighbours": [
+131,
+133
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 133,
+"c": [
+530.3,
+-228.8
+],
+"w": 15,
+"d": 26,
+"yaw": -0.7,
+"front": "-y",
+"road_gap": 3.97,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 121.502,
+"ground_min": 120.166,
+"ground_max": 121.402,
+"street_z": 121.152,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 1474,
+"neighbours": [
+132
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 134,
+"c": [
+137.4,
+-214.5
+],
+"w": 20,
+"d": 24,
+"yaw": 90.0,
+"front": "-y",
+"road_gap": 33.58,
+"front_rule": "faces the way plot 11 faces (east)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 140.505,
+"ground_min": 138.697,
+"ground_max": 140.405,
+"street_z": 138.657,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": true,
+"variant": 9663,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 135,
+"c": [
+137.3,
+-99.0
+],
+"w": 17,
+"d": 16,
+"yaw": 90.0,
+"front": "-y",
+"road_gap": 36.7,
+"front_rule": "faces the way plot 11 faces (east)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 139.802,
+"ground_min": 138.733,
+"ground_max": 139.702,
+"street_z": 138.698,
+"terrain_kinds": [
+1
+],
+"design": "hiphouse",
+"mirror": false,
+"variant": 8283,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 136,
+"c": [
+290.9,
+-125.7
+],
+"w": 12,
+"d": 24,
+"yaw": 170.5,
+"front": "-y",
+"road_gap": 30.54,
+"front_rule": "faces the way plot 12 faces (south)",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 133.935,
+"ground_min": 133.251,
+"ground_max": 133.835,
+"street_z": 133.646,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 3214,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 137,
+"c": [
+385.0,
+-145.5
+],
+"w": 11,
+"d": 19,
+"yaw": 167.6,
+"front": "-y",
+"road_gap": 31.41,
+"front_rule": "faces the way plot 13 faces (south)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 129.277,
+"ground_min": 128.451,
+"ground_max": 129.177,
+"street_z": 128.841,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 8268,
+"neighbours": [
+10
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 138,
+"c": [
+467.4,
+-159.5
+],
+"w": 20,
+"d": 19,
+"yaw": 166.4,
+"front": "-y",
+"road_gap": 24.83,
+"front_rule": "faces the way plot 14 faces (south)",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 124.059,
+"ground_min": 122.46,
+"ground_max": 123.959,
+"street_z": 123.062,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": false,
+"variant": 7649,
+"neighbours": [
+11
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 139,
+"c": [
+632.6,
+-216.4
+],
+"w": 12,
+"d": 16,
+"yaw": 160.8,
+"front": "-y",
+"road_gap": 29.85,
+"front_rule": "faces the way plot 16 faces (south)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 117.324,
+"ground_min": 116.526,
+"ground_max": 117.224,
+"street_z": 116.665,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 6572,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 140,
+"c": [
+738.6,
+-266.3
+],
+"w": 15,
+"d": 22,
+"yaw": 156.4,
+"front": "-y",
+"road_gap": 28.64,
+"front_rule": "faces the way plot 17 faces (south-east)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 113.037,
+"ground_min": 111.753,
+"ground_max": 112.937,
+"street_z": 112.048,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 9834,
+"neighbours": [
+14
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 141,
+"c": [
+163.0,
+66.0
+],
+"w": 13,
+"d": 16,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 29.0,
+"front_rule": "faces the way plot 18 faces (west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.894,
+"ground_min": 137.376,
+"ground_max": 137.794,
+"street_z": 137.83,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": false,
+"variant": 3837,
+"neighbours": [
+63
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 142,
+"c": [
+419.1,
+-296.5
+],
+"w": 15,
+"d": 23,
+"yaw": 172.8,
+"front": "-y",
+"road_gap": 31.92,
+"front_rule": "faces the way plot 19 faces (south)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 128.65,
+"ground_min": 127.383,
+"ground_max": 128.55,
+"street_z": 127.633,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 3128,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 143,
+"c": [
+320.4,
+-284.0
+],
+"w": 18,
+"d": 18,
+"yaw": 172.8,
+"front": "-y",
+"road_gap": 34.05,
+"front_rule": "faces the way plot 19 faces (south)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 131.433,
+"ground_min": 130.78,
+"ground_max": 131.333,
+"street_z": 131.074,
+"terrain_kinds": [
+1
+],
+"design": "leanto",
+"mirror": true,
+"variant": 3585,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 144,
+"c": [
+517.8,
+-303.9
+],
+"w": 17,
+"d": 18,
+"yaw": 175.4,
+"front": "-y",
+"road_gap": 33.92,
+"front_rule": "faces the way plot 21 faces (south-west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 124.135,
+"ground_min": 122.682,
+"ground_max": 124.035,
+"street_z": 122.999,
+"terrain_kinds": [
+1
+],
+"design": "corner",
+"mirror": true,
+"variant": 3239,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 145,
+"c": [
+600.2,
+-273.5
+],
+"w": 16,
+"d": 21,
+"yaw": -153.6,
+"front": "-y",
+"road_gap": 42.92,
+"front_rule": "faces the way plot 21 faces (south-west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 119.425,
+"ground_min": 118.495,
+"ground_max": 119.325,
+"street_z": 118.978,
+"terrain_kinds": [
+1
+],
+"design": "shophouse",
+"mirror": true,
+"variant": 4049,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 146,
+"c": [
+948.6,
+-147.0
+],
+"w": 12,
+"d": 23,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 50.08,
+"front_rule": "faces the way plot 26 faces (west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 89.861,
+"ground_min": 88.534,
+"ground_max": 89.761,
+"street_z": 89.829,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 1458,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 147,
+"c": [
+948.6,
+-213.5
+],
+"w": 19,
+"d": 20,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 27.0,
+"front_rule": "faces the way plot 26 faces (west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 90.746,
+"ground_min": 89.42,
+"ground_max": 90.646,
+"street_z": 90.609,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 5960,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 148,
+"c": [
+806.0,
+-75.5
+],
+"w": 20,
+"d": 19,
+"yaw": 0.0,
+"front": "-y",
+"road_gap": 121.96,
+"front_rule": "faces the way plot 27 faces (north)",
+"kind": "orange",
+"layout_kind": "sword",
+"floor": 111.155,
+"ground_min": 109.832,
+"ground_max": 111.055,
+"street_z": 110.36,
+"terrain_kinds": [
+1
+],
+"design": "barrack",
+"mirror": true,
+"variant": 1853,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 149,
+"c": [
+886.5,
+-75.5
+],
+"w": 11,
+"d": 24,
+"yaw": 0.0,
+"front": "-y",
+"road_gap": 103.0,
+"front_rule": "faces the way plot 27 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 106.279,
+"ground_min": 105.308,
+"ground_max": 106.179,
+"street_z": 105.617,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 2859,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 151,
+"c": [
+142.9,
+235.3
+],
+"w": 12,
+"d": 16,
+"yaw": 45.0,
+"front": "-y",
+"road_gap": 24.59,
+"front_rule": "faces the way plot 28 faces (north-east)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.458,
+"ground_min": 136.842,
+"ground_max": 137.358,
+"street_z": 136.873,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 303,
+"neighbours": [
+96,
+97
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 152,
+"c": [
+163.4,
+266.6
+],
+"w": 13,
+"d": 18,
+"yaw": 16.6,
+"front": "-y",
+"road_gap": 32.31,
+"front_rule": "faces the way plot 29 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 137.139,
+"ground_min": 136.614,
+"ground_max": 137.039,
+"street_z": 136.691,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 8469,
+"neighbours": [
+97
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 153,
+"c": [
+231.9,
+286.9
+],
+"w": 13,
+"d": 17,
+"yaw": 16.6,
+"front": "-y",
+"road_gap": 30.51,
+"front_rule": "faces the way plot 29 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 136.118,
+"ground_min": 135.701,
+"ground_max": 136.018,
+"street_z": 135.964,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 2053,
+"neighbours": [
+98
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 154,
+"c": [
+183.1,
+157.7
+],
+"w": 16,
+"d": 18,
+"yaw": -135.0,
+"front": "-y",
+"road_gap": 25.71,
+"front_rule": "faces the way plot 30 faces (south-west)",
+"kind": "red",
+"layout_kind": "magic",
+"floor": 136.893,
+"ground_min": 136.625,
+"ground_max": 136.793,
+"street_z": 136.711,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": true,
+"variant": 1127,
+"neighbours": [
+68
+],
+"same_as_neighbour": [],
+"set": "eastfill1"
+},
+{
+"id": 155,
+"c": [
+296.2,
+293.7
+],
+"w": 13,
+"d": 20,
+"yaw": 78.7,
+"front": "-y",
+"road_gap": 25.93,
+"front_rule": "faces the way plot 31 faces (east)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 135.321,
+"ground_min": 134.637,
+"ground_max": 135.221,
+"street_z": 134.793,
+"terrain_kinds": [
+1
+],
+"design": "towerhouse",
+"mirror": false,
+"variant": 6173,
+"neighbours": [
+100,
+101
+],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 156,
+"c": [
+310.4,
+364.8
+],
+"w": 18,
+"d": 14,
+"yaw": 168.7,
+"front": "+x",
+"road_gap": 6.42,
+"front_rule": "nearest road",
+"kind": "red",
+"layout_kind": "red",
+"floor": 133.234,
+"ground_min": 132.305,
+"ground_max": 133.134,
+"street_z": 132.443,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": false,
+"variant": 8537,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 157,
+"c": [
+439.0,
+325.0
+],
+"w": 17,
+"d": 20,
+"yaw": -90.0,
+"front": "-y",
+"road_gap": 23.09,
+"front_rule": "faces the way plot 32 faces (west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 129.734,
+"ground_min": 128.281,
+"ground_max": 129.634,
+"street_z": 129.547,
+"terrain_kinds": [
+1
+],
+"design": "jettied",
+"mirror": false,
+"variant": 7653,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 158,
+"c": [
+348.0,
+352.0
+],
+"w": 15,
+"d": 23,
+"yaw": 0.0,
+"front": "-y",
+"road_gap": 9.5,
+"front_rule": "faces the way plot 33 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 132.658,
+"ground_min": 131.371,
+"ground_max": 132.558,
+"street_z": 132.401,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": false,
+"variant": 6396,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill2"
+},
+{
+"id": 159,
+"c": [
+411.0,
+352.0
+],
+"w": 13,
+"d": 22,
+"yaw": 0.0,
+"front": "-y",
+"road_gap": 14.34,
+"front_rule": "faces the way plot 33 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 130.237,
+"ground_min": 128.981,
+"ground_max": 130.137,
+"street_z": 129.919,
+"terrain_kinds": [
+1
+],
+"design": "cottage",
+"mirror": true,
+"variant": 4561,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 160,
+"c": [
+438.4,
+59.3
+],
+"w": 15,
+"d": 21,
+"yaw": 0.0,
+"front": "-y",
+"road_gap": 24.8,
+"front_rule": "faces the way plot 34 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 130.394,
+"ground_min": 128.835,
+"ground_max": 130.294,
+"street_z": 129.321,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": false,
+"variant": 9696,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 161,
+"c": [
+474.0,
+254.7
+],
+"w": 15,
+"d": 24,
+"yaw": -19.0,
+"front": "-y",
+"road_gap": 22.53,
+"front_rule": "faces the way plot 35 faces (north)",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 129.228,
+"ground_min": 127.755,
+"ground_max": 129.128,
+"street_z": 128.85,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 579,
+"neighbours": [
+107
+],
+"same_as_neighbour": [],
+"set": "eastfill3"
+},
+{
+"id": 162,
+"c": [
+557.0,
+238.6
+],
+"w": 19,
+"d": 20,
+"yaw": -38.7,
+"front": "-y",
+"road_gap": 36.99,
+"front_rule": "faces the way plot 36 faces (north-west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 125.278,
+"ground_min": 123.682,
+"ground_max": 125.178,
+"street_z": 124.936,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": false,
+"variant": 2323,
+"neighbours": [
+108
+],
+"same_as_neighbour": [],
+"set": "eastfill4"
+},
+{
+"id": 163,
+"c": [
+618.6,
+189.1
+],
+"w": 13,
+"d": 16,
+"yaw": -38.7,
+"front": "-y",
+"road_gap": 38.5,
+"front_rule": "faces the way plot 36 faces (north-west)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 121.907,
+"ground_min": 120.87,
+"ground_max": 121.807,
+"street_z": 121.589,
+"terrain_kinds": [
+1
+],
+"design": "rowhouse",
+"mirror": false,
+"variant": 1384,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 164,
+"c": [
+692.1,
+123.6
+],
+"w": 16,
+"d": 16,
+"yaw": 17.7,
+"front": "-y",
+"road_gap": 24.93,
+"front_rule": "faces the way plot 37 faces (north)",
+"kind": "red",
+"layout_kind": "red",
+"floor": 117.999,
+"ground_min": 117.016,
+"ground_max": 117.899,
+"street_z": 117.146,
+"terrain_kinds": [
+1
+],
+"design": "baywindow",
+"mirror": false,
+"variant": 1388,
+"neighbours": [
+59
+],
+"same_as_neighbour": [],
+"set": "eastfill5"
+},
+{
+"id": 165,
+"c": [
+753.6,
+143.2
+],
+"w": 11,
+"d": 19,
+"yaw": 17.7,
+"front": "-y",
+"road_gap": 23.36,
+"front_rule": "faces the way plot 39 faces (north)",
+"kind": "brown",
+"layout_kind": "brown",
+"floor": 116.143,
+"ground_min": 115.255,
+"ground_max": 116.043,
+"street_z": 115.351,
+"terrain_kinds": [
+1
+],
+"design": "narrow",
+"mirror": true,
+"variant": 9868,
+"neighbours": [],
+"same_as_neighbour": [],
+"set": "eastfill5"
+}
+]
+}

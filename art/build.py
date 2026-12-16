@@ -65,6 +65,28 @@ if "rows2" in sys.argv:  # density pass rows C, D, E (rows2.py): flat paint unde
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "Rows2Palette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "rows2", "MODULE": "Rows2Data", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
+    built = {"__name__": "magicacad"}
+    exec(open(ART + r"\magicacad.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "MagicAcadPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "magicacad", "MODULE": "MagicAcadData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "swordacad" in sys.argv:  # east side Sword Academy (swordacad.py): flat paint under SwordAcadPalette, then export
+    built = {"__name__": "swordacad"}
+    exec(open(ART + r"\swordacad.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "SwordAcadPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "swordacad", "MODULE": "SwordAcadData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+EASTFILL = next((a for a in sys.argv if a in ("eastfill1", "eastfill2", "eastfill3", "eastfill4", "eastfill5")), None)
+if EASTFILL:  # east side filler houses, five sets west to east (eastfill.py): flat paint under EastFill<n>Palette, then export
+    built = {"__name__": EASTFILL}
+    exec(open(ART + r"\eastfill.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "EastFill" + EASTFILL[-1] + "Palette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": EASTFILL, "MODULE": "EastFill" + EASTFILL[-1] + "Data", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "housesb" in sys.argv:  # tier 3 houses set B (housesb.py): flat paint under HousesBPalette, then export
     built = {"__name__": "housesb"}
     exec(open(ART + r"\housesb.py").read(), built)

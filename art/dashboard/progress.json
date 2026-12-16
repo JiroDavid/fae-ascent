@@ -1,166 +1,174 @@
 {
- "title": "City of Aster build",
- "steps": [
-  {
-   "name": "Island terrain (rock cliff, pads)",
-   "state": "done"
-  },
-  {
-   "name": "City masterplan approved",
-   "state": "done"
-  },
-  {
-   "name": "Plaza: Star Fountain and Colonnade",
-   "state": "done"
-  },
-  {
-   "name": "Adventurers' Guild Hall",
-   "state": "done"
-  },
-  {
-   "name": "Foundation: walls, gates, streets, stair, bridge, plot markings",
-   "state": "done"
-  },
-  {
-   "name": "Cathedral of the Star",
-   "state": "done"
-  },
-  {
-   "name": "Aster Castle",
-   "state": "done"
-  },
-  {
-   "name": "Castle grandeur redesign (spires, grand portal, tall windows), Opus high",
-   "state": "done"
-  },
-  {
-   "name": "Plaza flicker fix",
-   "state": "done"
-  },
-  {
-   "name": "Colour unification: one shared palette, recolour castle, cathedral, guild hall, plaza, foundation",
-   "state": "done"
-  },
-  {
-   "name": "Batch 1 (9 Tier 2 buildings): done and placed",
-   "state": "done"
-  },
-  {
-   "name": "Batch 2: Apothecary, Tailor, Stables, Barracks and 13 Tier 3 houses (placed, saved)",
-   "state": "done",
-   "pct": 30
-  },
-  {
-   "name": "City density pass: 59 houses, 8 towers, paving and trees (placed, saved)",
-   "state": "done",
-   "pct": 10,
-   "sub": [
+  "title": "City of Aster build",
+  "steps": [
     {
-     "name": "Rows A, B, N: Weavers Lane and Castle Mews (13 houses) (placed)",
-     "prefix": "rows1",
-     "since": 1797375973.8602042,
-     "expected_bytes": 110000,
-     "state": "done"
+      "name": "EAST SIDE OVERHAUL: layout plan fitted to the real roads (approved by Jiro's target picture)",
+      "state": "done"
     },
     {
-     "name": "Rows C, D, E: podium west and Chapel Walk (12 houses) (placed)",
-     "prefix": "rows2",
-     "since": 1797375973.8602042,
-     "expected_bytes": 110000,
-     "state": "done"
+      "name": "East side: Magic Academy built and checked in Blender (towers, library with floating books, potions, lecture hall, observatory, dorms), next: upload and place in Studio",
+      "state": "doing"
     },
     {
-     "name": "Rows F, H: Tanners Lane west (10 houses) (placed)",
-     "prefix": "rows3",
-     "since": 1797375973.8602042,
-     "expected_bytes": 100000,
-     "state": "done"
+      "name": "East side: Sword Academy built and checked in Blender (curtain wall, gatehouse, training hall, barracks, armoury, stables, yard), next: clear harbour plots under it, upload and place in Studio",
+      "state": "doing"
     },
     {
-     "name": "Ground cover, stair flights, trees and street furniture (placed)",
-     "prefix": "dground",
-     "since": 1797375973.8602042,
-     "expected_bytes": 120000,
-     "state": "done"
+      "name": "East side: 155 house variations built and checked in Blender (16 designs, furnished, red/orange/brown roofs, 5 files), next: upload and place in Studio",
+      "state": "doing"
     },
     {
-     "name": "Eight slim towers (placed)",
-     "prefix": "dtowers",
-     "since": 1797375973.8602042,
-     "expected_bytes": 60000,
-     "state": "done"
+      "name": "East side: move the unbuilt harbour plots (warehouse, fish market, harbourmaster) closer to the docks",
+      "state": "todo"
     },
     {
-     "name": "Rows G, I, J: Cobblers and south podium (12 houses) (placed)",
-     "prefix": "rows4",
-     "since": 1797380820.6545482,
-     "expected_bytes": 110000,
-     "state": "done"
+      "name": "East side: roof colour rules (teal magic/money/religion, red neutral, orange swords, brown unclaimed) and sword/magic/vendor banners",
+      "state": "todo"
     },
     {
-     "name": "Rows K, L, M: Main Street, Chantry, Guild Close (12 houses)",
-     "prefix": "rows5",
-     "since": 1797380820.6545482,
-     "expected_bytes": 110000,
-     "state": "done"
+      "name": "Island terrain (rock cliff, pads)",
+      "state": "done"
+    },
+    {
+      "name": "City masterplan approved",
+      "state": "done"
+    },
+    {
+      "name": "Plaza: Star Fountain and Colonnade",
+      "state": "done"
+    },
+    {
+      "name": "Adventurers' Guild Hall",
+      "state": "done"
+    },
+    {
+      "name": "Foundation: walls, gates, streets, stair, bridge, plot markings",
+      "state": "done"
+    },
+    {
+      "name": "Cathedral of the Star",
+      "state": "done"
+    },
+    {
+      "name": "Aster Castle",
+      "state": "done"
+    },
+    {
+      "name": "Castle grandeur redesign (spires, grand portal, tall windows), Opus high",
+      "state": "done"
+    },
+    {
+      "name": "Plaza flicker fix",
+      "state": "done"
+    },
+    {
+      "name": "Colour unification: one shared palette, recolour castle, cathedral, guild hall, plaza, foundation",
+      "state": "done"
+    },
+    {
+      "name": "Batch 1 (9 Tier 2 buildings): done and placed",
+      "state": "done"
+    },
+    {
+      "name": "Batch 2: Apothecary, Tailor, Stables, Barracks and 13 Tier 3 houses (placed, saved)",
+      "state": "done",
+      "pct": 30
+    },
+    {
+      "name": "City density pass: 59 houses, 8 towers, paving and trees (placed, saved)",
+      "state": "done",
+      "pct": 10,
+      "sub": [
+        {
+          "name": "Rows A, B, N: Weavers Lane and Castle Mews (13 houses) (placed)",
+          "prefix": "rows1",
+          "since": 1797375973.8602042,
+          "expected_bytes": 110000,
+          "state": "done"
+        },
+        {
+          "name": "Rows C, D, E: podium west and Chapel Walk (12 houses) (placed)",
+          "prefix": "rows2",
+          "since": 1797375973.8602042,
+          "expected_bytes": 110000,
+          "state": "done"
+        },
+        {
+          "name": "Rows F, H: Tanners Lane west (10 houses) (placed)",
+          "prefix": "rows3",
+          "since": 1797375973.8602042,
+          "expected_bytes": 100000,
+          "state": "done"
+        },
+        {
+          "name": "Ground cover, stair flights, trees and street furniture (placed)",
+          "prefix": "dground",
+          "since": 1797375973.8602042,
+          "expected_bytes": 120000,
+          "state": "done"
+        },
+        {
+          "name": "Eight slim towers (placed)",
+          "prefix": "dtowers",
+          "since": 1797375973.8602042,
+          "expected_bytes": 60000,
+          "state": "done"
+        },
+        {
+          "name": "Rows G, I, J: Cobblers and south podium (12 houses) (placed)",
+          "prefix": "rows4",
+          "since": 1797380820.6545482,
+          "expected_bytes": 110000,
+          "state": "done"
+        },
+        {
+          "name": "Rows K, L, M: Main Street, Chantry, Guild Close (12 houses)",
+          "prefix": "rows5",
+          "since": 1797380820.6545482,
+          "expected_bytes": 110000,
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "name": "Colour pass: original palette restored (Jiro's ideal), lighter dirt on land and paths, roofs now collide",
+      "state": "done"
+    },
+    {
+      "name": "Fill the empty dirt plot west of the plaza with a house",
+      "state": "todo"
+    },
+    {
+      "name": "Textures pass: ground and wood surface textures from the surface sheet (paving, dirt paths, cobble, boardwalks)",
+      "state": "todo"
+    },
+    {
+      "name": "Harbour, docks and lighthouse",
+      "state": "todo"
+    },
+    {
+      "name": "Ground dressing: leftover street furniture and finishing (most now in density pass)",
+      "state": "todo"
+    },
+    {
+      "name": "Interiors: roomier, NPC spots, sit prompts, drink shop (plan first)",
+      "state": "todo"
+    },
+    {
+      "name": "Flying magic buildings: mini floating islands, blimps, hot air balloons (idea, not scheduled)",
+      "state": "todo"
+    },
+    {
+      "name": "Sword x magic theme pass: motifs on existing buildings (banners, finials, glows, monuments)",
+      "state": "todo"
+    },
+    {
+      "name": "Collaborator handoff doc for friend (skills, animation, sfx, UI) written",
+      "state": "done"
+    },
+    {
+      "name": "Fix: dark gatehouse tower faces, castle gold and white",
+      "state": "done"
     }
-   ]
-  },
-  {
-   "name": "Colour pass: original palette restored (Jiro's ideal), lighter dirt on land and paths, roofs now collide",
-   "state": "done"
-  },
-  {
-   "name": "Fill the empty dirt plot west of the plaza with a house",
-   "state": "todo"
-  },
-  {
-   "name": "Textures pass: ground and wood surface textures from the surface sheet (paving, dirt paths, cobble, boardwalks)",
-   "state": "todo"
-  },
-  {
-   "name": "Harbour, docks and lighthouse",
-   "state": "todo"
-  },
-  {
-   "name": "Ground dressing: leftover street furniture and finishing (most now in density pass)",
-   "state": "todo"
-  },
-  {
-   "name": "Interiors: roomier, NPC spots, sit prompts, drink shop (plan first)",
-   "state": "todo"
-  },
-  {
-   "name": "Flying magic buildings: mini floating islands, blimps, hot air balloons (idea, not scheduled)",
-   "state": "todo"
-  },
-  {
-   "name": "Sword x magic theme pass: motifs on existing buildings (banners, finials, glows, monuments)",
-   "state": "todo"
-  },
-  {
-   "name": "Collaborator handoff doc for friend (skills, animation, sfx, UI) written",
-   "state": "done"
-  },
-  {
-   "name": "East side overhaul: plan and layout from Jiro's reference image (needs approval)",
-   "state": "todo"
-  },
-  {
-   "name": "East side: Magic Academy and Sword Academy, built as in the reference",
-   "state": "todo"
-  },
-  {
-   "name": "East side: house variations (red, orange barracks, brown unclaimed) fitted to the reference layout",
-   "state": "todo"
-  },
-  {
-   "name": "Roof colour rules: teal magic/money/religion, red neutral, orange swords, brown unclaimed; banners to match",
-   "state": "todo"
-  },
-  {
-   "name": "Fix: dark gatehouse tower faces, castle gold and white",
-   "state": "done"
-  }
- ]
+  ]
 }
