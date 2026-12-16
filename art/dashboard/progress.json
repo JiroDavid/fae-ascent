@@ -141,6 +141,26 @@
   {
    "name": "Collaborator handoff doc for friend (skills, animation, sfx, UI) written",
    "state": "done"
+  },
+  {
+   "name": "East side overhaul: plan and layout from Jiro's reference image (needs approval)",
+   "state": "todo"
+  },
+  {
+   "name": "East side: Magic Academy and Sword Academy, built as in the reference",
+   "state": "todo"
+  },
+  {
+   "name": "East side: house variations (red, orange barracks, brown unclaimed) fitted to the reference layout",
+   "state": "todo"
+  },
+  {
+   "name": "Roof colour rules: teal magic/money/religion, red neutral, orange swords, brown unclaimed; banners to match",
+   "state": "todo"
+  },
+  {
+   "name": "Fix: dark gatehouse tower faces, castle gold and white",
+   "state": "done"
   }
  ]
 }
