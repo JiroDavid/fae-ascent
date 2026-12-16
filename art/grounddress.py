@@ -1,5 +1,5 @@
-"""GROUND LAYER, test patch (out/grounddress.fbx, insert at the world origin): a thin draped skin over the Castle Hill ground between
-the forecourt, gatehouse and barracks: cobbled lanes, a flagstone forecourt, building aprons, a packed-dirt yard, dirt verges and grass.
+"""GROUND LAYER, the whole walled city (out/grounddress.fbx, insert at the world origin): a thin draped skin over the Castle Hill ground inside
+the city walls, leaving out whatever the placed sets already floor: cobbled lanes, a flagstone forecourt, building aprons, a packed-dirt yard, dirt verges and grass.
 No collision in Roblox: players walk on the foundation just under it.
 blender.exe -b --factory-startup --python art/build.py -- grounddress"""
 import json
@@ -13,29 +13,48 @@ from mathutils.bvhtree import BVHTree
 ART = r"E:\Roblox Games\anime-fighter\art"
 exec(open(ART + r"\craft_lib.py").read(), globals())
 
-X0, X1, Y0, Y1 = -860.0, -630.0, -240.0, 80.0
-C, LIFT, CHUNK = 2.0, 0.22, 64.0
+C, LIFT, CHUNK = 3.5, 0.22, 168.0
 LAY = json.load(open(ART + r"\plan\foundation_layout.json"))
 PL = {p["id"]: p for p in json.load(open(ART + r"\plan\plots.json"))["plots"]}
 
-verts, tris = [], []
-for blend in ("foundation_island_ref", "foundation_baked"):
-    with bpy.data.libraries.load(ART + "\\out\\" + blend + ".blend") as (src, dst):
-        dst.objects = src.objects
-    for o in dst.objects:
-        if o is None or o.type != "MESH" or o.name.startswith("AsterPlots"):
-            continue
-        base = len(verts)
-        verts += [o.matrix_world @ v.co for v in o.data.vertices]
-        tris += [[base + i for i in p.vertices] for p in o.data.polygons]
-TREE = BVHTree.FromPolygons(verts, tris)
+SETS = ("cathedral", "guildhall", "eastfill1", "eastfill2", "eastfill3", "eastfill4", "eastfill5", "plaza", "craft", "civic", "castle",
+        "social", "smallshops", "housesa", "housesb", "dtowers", "dground", "dgreen", "rows1", "rows2", "rows3", "rows4", "rows5",
+        "swordacad", "magicacad", "harbourset", "highset", "lighthouse")
+
+
+def tree(blends, skip):
+    verts, tris, wall = [], [], []
+    for blend in blends:
+        with bpy.data.libraries.load(ART + "\\out\\" + blend + "_baked.blend" if blend != "foundation_island_ref" else ART + "\\out\\foundation_island_ref.blend") as (src, dst):
+            dst.objects = src.objects
+        for o in dst.objects:
+            if o is None or o.type != "MESH" or o.name.startswith(skip):
+                continue
+            base = len(verts)
+            verts += [o.matrix_world @ v.co for v in o.data.vertices]
+            tris += [[base + i for i in p.vertices] for p in o.data.polygons]
+            wall += [o.name.startswith("AsterWall")] * len(o.data.polygons)
+            bpy.data.objects.remove(o)
+    return BVHTree.FromPolygons(verts, tris), wall
+
+
+TREE, IS_WALL = tree(("foundation_island_ref", "foundation"), ("AsterPlots", "AsterTrim"))
+BUILT_ON, _ = tree(SETS, ("AsterPlots",))
+OUTLINE = [(p[0], p[1]) for w in LAY["walls"] if w["name"].startswith("Wall ") for p in w["pts"]]
+X0, X1 = min(p[0] for p in OUTLINE), max(p[0] for p in OUTLINE)
+Y0, Y1 = min(p[1] for p in OUTLINE), max(p[1] for p in OUTLINE)
 
 
 def height(x, y):
-    hit, normal, _, _ = TREE.ray_cast(Vector((x, y, 262.0)), Vector((0, 0, -1)))
-    if hit is None or not 218.0 < hit.z < 226.5 or abs(normal.z) < 0.9:
+    hit, normal, index, _ = TREE.ray_cast(Vector((x, y, 420.0)), Vector((0, 0, -1)))
+    if hit is None or IS_WALL[index] or abs(normal.z) < 0.9:
         return None
     return hit.z
+
+
+def occupied(x, y, z):
+    hit, _, _, _ = BUILT_ON.ray_cast(Vector((x, y, z + 2.5)), Vector((0, 0, -1)), 3.0)
+    return hit is not None
 
 
 def inside(x, y, poly):
@@ -59,35 +78,32 @@ def box_dist(x, y, pid):
     return math.hypot(max(min(xs) - x, 0.0, x - max(xs)), max(min(ys) - y, 0.0, y - max(ys)))
 
 
-AREAS = {a["name"]: a["poly"] for a in LAY["areas"]}
-STREETS = [s for s in LAY["streets"] if any(p[0] < -600 for p in s["pts"])]
-TERRACE = next(t["poly"] for t in LAY["terraces"] if t["name"] == "Plot 1 terrace")
+AREAS = LAY["areas"]
+SEGS = {}
+for st in LAY["streets"]:
+    for a, b in zip(st["pts"], st["pts"][1:]):
+        for gx in range(int((min(a[0], b[0]) - 14) // 40), int((max(a[0], b[0]) + 14) // 40) + 1):
+            for gy in range(int((min(a[1], b[1]) - 14) // 40), int((max(a[1], b[1]) + 14) // 40) + 1):
+                SEGS.setdefault((gx, gy), []).append((a, b, st["w"] / 2))
 
 
-def kind(x, y):
-    """None where a building or the castle terrace stands."""
-    if inside(x, y, TERRACE) or box_dist(x, y, 7) < 0.1 or box_dist(x, y, 8) < 0.1:
-        return None
-    wob = noise.noise(Vector((x / 9.0, y / 9.0, 0.3)))
-    for s in STREETS:
-        d = min(seg_dist(x, y, a, b) for a, b in zip(s["pts"], s["pts"][1:]))
-        if d < s["w"] / 2:
-            return "cobble"
-        if d < s["w"] / 2 + 1.6:
-            return "kerb"
-    if inside(x, y, AREAS.get("Castle Forecourt", [])):
-        return "flag"
-    if inside(x, y, AREAS.get("Barracks Yard", [])):
-        return "yard"
-    if box_dist(x, y, 7) < 6.0 or box_dist(x, y, 8) < 6.0:
+def kind(x, y, built):
+    """built: cells to the nearest placed building or paving (3 = none near)."""
+    edge = min((seg_dist(x, y, a, b) - w for a, b, w in SEGS.get((int(x // 40), int(y // 40)), [])), default=99.0)
+    if edge < 0.0:
+        return "cobble"
+    if edge < 1.8:
+        return "kerb"
+    for a in AREAS:
+        if inside(x, y, a["poly"]):
+            if a["name"] == "Barracks Yard":
+                return "yard"
+            return "grass" if a["kind"] == "garden" else "flag"
+    if built <= 1:
         return "apron"
-    near = min(min(box_dist(x, y, 7), box_dist(x, y, 8)) - 6.0,
-               min(min(seg_dist(x, y, a, b) for a, b in zip(s["pts"], s["pts"][1:])) - s["w"] / 2 - 1.6 for s in STREETS))
-    if near < 2.0 + wob * 3.0 or noise.noise(Vector((x / 16.0, y / 16.0, 4.0))) > 0.6:
+    if built == 2 or edge < 3.8 + noise.noise(Vector((x / 9.0, y / 9.0, 0.3))) * 3.0:
         return "dirt"
     return "grass"
-
-
 
 
 def mix(a, b, t):
@@ -121,18 +137,24 @@ def jitter(i, j):
 chunks = {}
 nx, ny = int((X1 - X0) / C), int((Y1 - Y0) / C)
 V = {(i, j): jitter(i, j) for i in range(nx + 1) for j in range(ny + 1)}
-H = {(i, j): height(*V[(i, j)]) for i in range(nx + 1) for j in range(ny + 1)}
+H = {k: height(*v) for k, v in V.items()}
 count = {}
 spot = []
+CELLS, BUSY = {}, set()
 for i in range(nx):
     for j in range(ny):
         zs = [H[(i, j)], H[(i + 1, j)], H[(i + 1, j + 1)], H[(i, j + 1)]]
-        if any(z is None for z in zs) or max(zs) - min(zs) > 1.0:
-            continue
         x, y = X0 + (i + 0.5) * C, Y0 + (j + 0.5) * C
-        k = kind(x, y)
-        if k is None:
+        if any(z is None for z in zs) or max(zs) - min(zs) > 1.2 or not inside(x, y, OUTLINE):
             continue
+        if occupied(x, y, sum(zs) / 4):
+            BUSY.add((i, j))
+        else:
+            CELLS[(i, j)] = zs
+for (i, j), zs in CELLS.items():
+        x, y = X0 + (i + 0.5) * C, Y0 + (j + 0.5) * C
+        built = next((r for r in (1, 2) if any((i + a, j + b) in BUSY for a in range(-r, r + 1) for b in range(-r, r + 1))), 3)
+        k = kind(x, y, built)
         key = (int((x - X0) // CHUNK), int((y - Y0) // CHUNK))
         if key not in chunks:
             bm = bmesh.new()
@@ -184,7 +206,7 @@ dress.shuffle(spot)
 placed = []
 for k, i, j, z in spot:
     x, y = V[(i, j)]
-    if len(placed) >= 220 or any(math.hypot(x - a, y - b) < 7.0 for a, b in placed):
+    if len(placed) >= 650 or any(math.hypot(x - a, y - b) < 9.0 for a, b in placed):
         continue
     placed.append((x, y))
     if k == "grass" and dress.random() < 0.75:
