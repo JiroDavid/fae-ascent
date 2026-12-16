@@ -64,7 +64,7 @@ for k in range(steps):
 A.tube(A.R["Body_Interior"], M, CX, CY, Z0, Z0 + H, 1.5, 1.2, OAK, 10)
 top = Z0 + H
 for i in range(N):
-    if i != 3:
+    if i not in (18, 19, 0, 1, 2, 3, 4):
         arc(A.R["Body_Interior"], 4.0, 12.5, 2 * PI * i / N, 2 * PI * (i + 1) / N, top - 0.6, top, TIMBER)
     for j in (0,):
         a = 2 * PI * (i + 0.5) / N

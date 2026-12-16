@@ -66,8 +66,8 @@ def harbourmaster():
     rect_stack(8.0, -2.0, 11.0, 1.0, WT - 1.0, rz + 1.5)
     signal_mast(-8.0, 0.0, rz - 0.2, 11.0)
     # upper floor with a stairwell on the west side
-    deck(-11.0, -8.2, 11.0, 8.2, F2, holes=((-11.0, -7.5, -7.6, 8.2),))
-    stair(-9.3, -7.4, fl, F2, 3.2, "+y", 14, 1.1)
+    deck(-11.0, -8.2, 11.0, 8.2, F2, holes=((-11.0, -6.0, -7.6, 8.2),))
+    stair(-9.3, -6.0, fl, F2, 3.2, "+y", 14, 1.0)
     # ground floor: counter hall with a long counter, notice boards, benches
     counter(1.0, -3.0, 12.0, 2.8, fl, 0.0)
     counter(7.5, 2.5, 6.0, 2.6, fl, PI / 2)
@@ -140,7 +140,7 @@ def warehouse():
         A.box(A.R["Body_Interior"], M, (x, 0, WT - 0.2), (1.0, 31.0, 1.0), OAK)
         for s in (-1, 1):
             A.beam(M, (x, s * 14.0, WT - 0.4), (x, 0, rz - 1.5), 0.7, 0.8, OAK2, (1, 0, 0), A.R["Body_Interior"])
-    deck(-26.0, 9.0, 26.0, 15.0, fl + 11.0, holes=((20.0, 9.0, 23.5, 15.0),))
+    deck(-26.0, 9.0, 26.0, 15.0, fl + 11.0)
     stair(21.7, -4.0, fl, fl + 11.0, 3.2, "+y", 10, 1.3)
     for k in range(8):
         A.box(A.R["Body_Interior"], M, (-25.4 + k * 7.2, 12.0, (fl + fl + 11.0) / 2 - 0.4), (0.8, 0.8, 10.6), OAK)

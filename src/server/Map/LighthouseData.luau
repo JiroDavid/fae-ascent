@@ -3,7 +3,7 @@
 return {
 	Lighthouse_Stone_Walls = Vector3.new(-1640, 106.76, 330),
 	Lighthouse_Body_Frame = Vector3.new(-1640, 112.635, 326.925),
-	Lighthouse_Body_Interior = Vector3.new(-1640, 107.67, 330),
+	Lighthouse_Body_Interior = Vector3.new(-1639.33, 107.67, 330),
 	Lighthouse_Roof = Vector3.new(-1640, 148.1, 330),
 	Lighthouse_Props = Vector3.new(-1640, 119.665, 328.079),
 	Lighthouse_Glow = Vector3.new(-1638.22, 114.208, 323.975),
