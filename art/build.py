@@ -79,6 +79,20 @@ if "harbourset" in sys.argv:  # harbour buildings set 1 (harbourset.py): flat pa
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HarbourSetPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "harbourset", "MODULE": "HarbourSetData", "SOLIDS": built.get("SOLIDS")})
     sys.exit(0)
+if "harbourdocks" in sys.argv:  # docks and boats, harbour set 2 (harbourdocks.py): flat paint under HarbourDocksPalette, then export
+    built = {"__name__": "harbourdocks"}
+    exec(open(ART + r"\harbourdocks.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "HarbourDocksPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "harbourdocks", "MODULE": "HarbourDocksData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
+if "lighthouse" in sys.argv:  # lighthouse, harbour set 3 (lighthouse.py): flat paint under LighthousePalette, then export
+    built = {"__name__": "lighthouse"}
+    exec(open(ART + r"\lighthouse.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "LighthousePalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "lighthouse", "MODULE": "LighthouseData", "SOLIDS": built.get("SOLIDS")})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
