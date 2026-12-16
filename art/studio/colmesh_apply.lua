@@ -1,6 +1,5 @@
--- Run in Studio after uploading art/out/colmesh_<set>.fbx: set MODEL and ASSET, then the chunks replace the blob collision.
-local MODEL, ASSET = workspace.AsterSocial, 125369200275573
-local SKIP = { "_Roof", "_Props", "_Glow", "_NPC_", "_Seat_", "_Bed_", "_Stall_", "_Water" }
+-- Only for a mesh that a walk test shows is blocking: build with art/colmesh.py only=<mesh> <set>:<Prefix>, upload, set the four values.
+local MODEL, ASSET, BUILDING, MESH = workspace.AsterSocial, 121871042575975, "Inn", "Body_Interior"
 local folder = MODEL:FindFirstChild("Colliders") or Instance.new("Folder")
 folder.Name = "Colliders"
 folder.Parent = MODEL
@@ -28,14 +27,8 @@ for _, p in inner:GetChildren() do
 end
 loaded:Destroy()
 for _, p in MODEL:GetDescendants() do
-	if p:IsA("MeshPart") and not p:IsDescendantOf(folder) and groups[p.Name:match("^(%a+)_")] then
-		local skip = false
-		for _, k in SKIP do
-			if p.Name:find(k, 1, true) then skip = true end
-		end
-		if not skip then
-			p.CanCollide, p.CanQuery = false, false
-		end
+	if p:IsA("MeshPart") and p.Name:find("^" .. BUILDING .. "_" .. MESH) then
+		p.CanCollide, p.CanQuery = false, false
 	end
 end
 return n

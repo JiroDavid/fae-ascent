@@ -9,7 +9,9 @@ import bpy
 
 ART = r"E:\Roblox Games\anime-fighter\art"
 SKIP = ("_Roof", "_Props", "_Glow", "_NPC_", "_Seat_", "_Bed_", "_Stall_", "_Water")
-CHUNK, BLOCKS = 7.0, 10
+ARGS = sys.argv[sys.argv.index("--") + 1:]
+OPT = dict(a.split("=") for a in ARGS if "=" in a)
+CHUNK, BLOCKS, TAG = float(OPT.get("chunk", 7)), int(OPT.get("blocks", 10)), OPT.get("tag", "")
 
 
 def shells(bm):
@@ -29,7 +31,7 @@ def shells(bm):
         yield group
 
 
-for spec in sys.argv[sys.argv.index("--") + 1:]:
+for spec in (a for a in ARGS if "=" not in a):
     name, prefixes = spec.split(":")
     bpy.ops.wm.open_mainfile(filepath=ART + "\\out\\" + name + "_baked.blend")
     coll = bpy.data.collections.new("colmesh")
@@ -38,7 +40,7 @@ for spec in sys.argv[sys.argv.index("--") + 1:]:
     for prefix in prefixes.split(","):
         cells = {}
         for o in bpy.data.objects:
-            if o.type != "MESH" or not o.name.startswith(prefix + "_") or any(k in o.name for k in SKIP):
+            if o.type != "MESH" or not o.name.startswith(prefix + "_") or OPT.get("only", "") not in o.name or any(k in o.name for k in SKIP):
                 continue
             bm = bmesh.new()
             bm.from_mesh(o.data)
@@ -73,7 +75,7 @@ for spec in sys.argv[sys.argv.index("--") + 1:]:
     bpy.ops.object.select_all(action="DESELECT")
     for o in made:
         o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=ART + "\\out\\colmesh_" + name + ".fbx", use_selection=True, object_types={"MESH"},
+    bpy.ops.export_scene.fbx(filepath=ART + "\\out\\colmesh_" + name + TAG + ".fbx", use_selection=True, object_types={"MESH"},
                              global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True, use_mesh_modifiers=True,
                              mesh_smooth_type="FACE", use_triangles=True, colors_type="NONE", add_leaf_bones=False,
