@@ -130,8 +130,8 @@ def shade(k, x, y):
 
 def jitter(i, j):
     x, y = X0 + i * C, Y0 + j * C
-    return (x + noise.noise(Vector((x / 3.1, y / 3.1, 1.0))) * C * 0.6,
-            y + noise.noise(Vector((x / 3.1, y / 3.1, 2.0))) * C * 0.6)
+    return (x + noise.noise(Vector((x / 3.1, y / 3.1, 1.0))) * C * 0.35,
+            y + noise.noise(Vector((x / 3.1, y / 3.1, 2.0))) * C * 0.35)
 
 
 chunks = {}
@@ -145,9 +145,10 @@ for i in range(nx):
     for j in range(ny):
         zs = [H[(i, j)], H[(i + 1, j)], H[(i + 1, j + 1)], H[(i, j + 1)]]
         x, y = X0 + (i + 0.5) * C, Y0 + (j + 0.5) * C
-        if any(z is None for z in zs) or max(zs) - min(zs) > 1.2 or not inside(x, y, OUTLINE):
+        good = [z for z in zs if z is not None]
+        if len(good) < 3 or max(good) - min(good) > 2.2 or not inside(x, y, OUTLINE):
             continue
-        if occupied(x, y, sum(zs) / 4):
+        if occupied(x, y, sum(good) / len(good)):
             BUSY.add((i, j))
         else:
             CELLS[(i, j)] = zs
@@ -162,6 +163,8 @@ for (i, j), zs in CELLS.items():
         bm, layer, seen = chunks[key]
         corners = []
         for (a, b), z in zip(((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)), zs):
+            if z is None:
+                continue
             if (a, b) not in seen:
                 seen[(a, b)] = bm.verts.new((V[(a, b)][0], V[(a, b)][1], z + LIFT + 0.002 * ((a + b) % 2)))
             corners.append(seen[(a, b)])
@@ -171,7 +174,8 @@ for (i, j), zs in CELLS.items():
             loop[layer] = colour
         count[k] = count.get(k, 0) + 1
         if k in ("grass", "dirt"):
-            spot.append((k, i, j, sum(zs) / 4 + LIFT))
+            top = [z for z in zs if z is not None]
+            spot.append((k, i, j, sum(top) / len(top) + LIFT))
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -226,5 +230,7 @@ bm.to_mesh(mesh)
 bm.free()
 coll.objects.link(bpy.data.objects.new(mesh.name, mesh))
 print("details", len(placed))
+json.dump([[i, j, round(X0 + (i + 0.5) * C, 2), round(Y0 + (j + 0.5) * C, 2), round(z, 2)] for k, i, j, z in spot if k == "grass"],
+          open(ART + r"\plan\grass_cells.json", "w"))
 SOLIDS = None
 print("GROUNDDRESS", len(chunks), "meshes", count)

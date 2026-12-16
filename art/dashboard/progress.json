@@ -139,16 +139,24 @@
    "state": "todo"
   },
   {
-   "name": "Textures pass: ground and wood surface textures from the surface sheet (paving, dirt paths, cobble, boardwalks)",
+   "name": "Castle Gatehouse, Royal Barracks and Star Tower (placed)",
+   "state": "done"
+  },
+  {
+   "name": "Ground layer across the whole city (placed)",
+   "state": "done"
+  },
+  {
+   "name": "Textures pass LATER: textured ground (cobbles, flagstones, grass and dirt grain) and wood, from the surface sheet",
    "state": "todo"
   },
   {
-   "name": "Harbour: buildings done (4 of 4). Still to do: docks, boats, cranes, lighthouse",
-   "state": "doing"
+   "name": "Harbour: buildings, docks, boats, cranes and lighthouse (placed)",
+   "state": "done"
   },
   {
-   "name": "Ground dressing: leftover street furniture and finishing (most now in density pass)",
-   "state": "todo"
+   "name": "Ground dressing: smoother grass edges, 150 trees and 30 benches in the empty lawns (placed)",
+   "state": "done"
   },
   {
    "name": "Interiors: roomier, NPC spots, sit prompts, drink shop (plan first)",

@@ -107,6 +107,13 @@ if "grounddress" in sys.argv:  # ground layer test patch (grounddress.py): flat 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "GroundPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "grounddress", "MODULE": "GroundData", "SOLIDS": None})
     sys.exit(0)
+if "greenfill" in sys.argv:  # trees and benches in the empty lawns (greenfill.py)
+    built = {"__name__": "greenfill"}
+    exec(open(ART + r"\greenfill.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "GreenFillPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "greenfill", "MODULE": "GreenFillData", "SOLIDS": None})
+    sys.exit(0)
 if "magicacad" in sys.argv:  # east side Magic Academy (magicacad.py): flat paint under MagicAcadPalette, then export
     built = {"__name__": "magicacad"}
     exec(open(ART + r"\magicacad.py").read(), built)
