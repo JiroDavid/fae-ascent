@@ -91,6 +91,7 @@ class GuildHall(City):
         self.R = {k: Roll("GuildHall_" + k) for k in ("Stone_Walls", "Stone_Tower", "Stone_Base", "Body_Upper", "Body_Interior",
                                                        "Roof", "Props", "Glow")}
         self.banners = []
+        self.pieces, self.counts = [], {}
         self.roof, self.props, self.glow = self.R["Roof"], self.R["Props"], self.R["Glow"]
         self.use("Stone_Walls", "Body_Upper")
 
@@ -105,8 +106,15 @@ class GuildHall(City):
         self.banners.append(g)
         return g
 
+    def piece(self, kind, name=None):
+        """One loose piece of furniture as its own mesh, so it can be moved or deleted in Studio."""
+        self.counts[kind] = self.counts.get(kind, 0) + 1
+        g = Group(f"GuildHall_{kind}_{name or format(self.counts[kind], '02d')}")
+        self.pieces.append(g)
+        return g
+
     def groups(self):
-        return [(g.name, g) for r in self.R.values() for g in r.parts] + [(g.name, g) for g in self.banners]
+        return [(g.name, g) for r in self.R.values() for g in r.parts] + [(g.name, g) for g in self.banners + self.pieces]
 
     # The shared town pieces, redone so no two faces ever lie in the same plane (the coplanar check must read 0).
     def win(self, f, x, z, w=4.0, h=5.4, shutters=None, flowers=False, y=0.0):
@@ -623,18 +631,19 @@ def interior():
     A.beam(M, (-19.85, y0, FL + rise + 3.1), (-19.85, 15.0, 10.5 + 3.1), 0.4, 0.45, OAK2, (1, 0, 0), A.body)
     banner("Hall", M, 0, 14.4, 9.0, 4.6, 6.0)
     # reception counter with a ledger, a bell, papers and a lamp
-    A.box(A.body, M, (0, 6.75, 3.0), (20, 2.5, 3.5), OAK2)
-    A.box(A.body, M, (0, 6.75, 4.95), (21, 3.1, 0.4), LIGHTWOOD)
-    A.box(A.props, M, (0, 5.45, 4.6), (20.2, 0.12, 0.25), GOLD)
-    for k in range(6):
-        A.box(A.body, M, (-8.35 + k * 3.34, 5.35, 2.9), (2.6, 0.2, 2.4), OAK)
+    c = A.piece("Counter", "Reception")
+    A.box(c, M, (0, 6.75, 3.0), (16, 2.5, 3.5), OAK2)
+    A.box(c, M, (0, 6.75, 4.95), (17, 3.1, 0.4), LIGHTWOOD)
+    A.box(c, M, (0, 5.45, 4.6), (16.2, 0.12, 0.25), GOLD)
+    for k in range(5):
+        A.box(c, M, (-6.4 + k * 3.2, 5.35, 2.9), (2.5, 0.2, 2.4), OAK)
     A.box(A.props, M, (-4, 6.6, 5.25), (2.4, 1.6, 0.2), RED)
     A.box(A.props, M, (-4, 6.6, 5.4), (2.2, 1.5, 0.1), PAPER[0])
     A.tube(A.props, M, 3, 6.6, 5.15, 5.75, 0.55, 0.25, GOLD, 10)
     for k in range(4):
-        A.box(A.props, M, (6.5 + k * 0.15, 6.9, 5.2 + k * 0.08), (1.4, 1.0, 0.08), PAPER[k % 4])
-    A.box(A.props, M, (-8.0, 7.2, 5.45), (0.7, 0.7, 0.6), IRON)
-    A.box(A.glow, M, (-8.0, 7.2, 6.25), (0.55, 0.55, 1.0), GLOW)
+        A.box(A.props, M, (5.0 + k * 0.15, 6.9, 5.2 + k * 0.08), (1.4, 1.0, 0.08), PAPER[k % 4])
+    A.box(A.props, M, (-7.0, 7.2, 5.45), (0.7, 0.7, 0.6), IRON)
+    A.box(A.glow, M, (-7.0, 7.2, 6.25), (0.55, 0.55, 1.0), GLOW)
     # shelves of ledgers behind the counter, under the balcony
     for k in range(4):
         A.box(A.body, M, (0, 21.0, 2.2 + k * 2.0), (16, 1.0, 0.3), OAK)
@@ -646,22 +655,75 @@ def interior():
             x += wd + rng.uniform(0.0, 0.3)
     for s in (-1, 1):
         A.box(A.body, M, (s * 8.2, 21.0, 5.0), (0.4, 1.0, 7.0), OAK)
-    # a long table with benches (west) and a round table with stools (east)
-    A.box(A.body, M, (-11.0, -2.0, 3.85), (4.0, 7.0, 0.5), LIGHTWOOD)
+    # furniture: every table, seat and counter is its own mesh
+    def chair(x, y, face, floor=FL):
+        g = A.piece("Seat")
+        T = Matrix.Rotation(face, 3, "Z")
+        at = lambda dx, dy, z: (x + (T @ Vector((dx, dy, 0))).x, y + (T @ Vector((dx, dy, 0))).y, floor + z)
+        A.box(g, M, at(0, 0, 1.3), (1.6, 1.6, 0.3), LIGHTWOOD, 0.0, T)
+        for dx in (-0.6, 0.6):
+            for dy in (-0.6, 0.6):
+                A.box(g, M, at(dx, dy, 0.6), (0.25, 0.25, 1.2), OAK, 0.0, T)
+            A.box(g, M, at(dx, -0.65, 2.4), (0.25, 0.25, 2.0), OAK, 0.0, T)
+        A.box(g, M, at(0, -0.65, 3.0), (1.5, 0.2, 0.9), OAK2, 0.0, T)
+
+    def round_table(x, y, r, seats, floor=FL, turn0=PI / 4):
+        g = A.piece("Table")
+        A.tube(g, M, x, y, floor + 2.2, floor + 2.6, r, r, LIGHTWOOD, 14)
+        A.tube(g, M, x, y, floor + 0.3, floor + 2.2, 0.4, 0.4, OAK, 8)
+        A.tube(g, M, x, y, floor, floor + 0.3, 1.2, 1.0, OAK2, 10)
+        for dx, dy in ((-0.7, -0.4), (0.8, 0.5)):
+            m = A.piece("Mug")
+            A.tube(m, M, x + dx, y + dy, floor + 2.6, floor + 3.25, 0.3, 0.3, BRONZE, 8)
+        for k in range(seats):
+            t = turn0 + k * 2 * PI / seats
+            chair(x + math.cos(t) * (r + 0.9), y + math.sin(t) * (r + 0.9), t + PI / 2, floor)
+
+    long_ = A.piece("Table")
+    A.box(long_, M, (-11.0, -2.0, 3.85), (4.0, 7.0, 0.5), LIGHTWOOD)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            A.box(A.body, M, (-11.0 + sx * 1.5, -2.0 + sy * 3.0, 2.6), (0.5, 0.5, 2.2), OAK)
-        A.box(A.body, M, (-11.0 + sx * 3.4, -2.0, 2.6), (1.2, 6.6, 0.4), OAK2)
+            A.box(long_, M, (-11.0 + sx * 1.5, -2.0 + sy * 3.0, 2.6), (0.5, 0.5, 2.2), OAK)
+    for sx in (-1, 1):
+        g = A.piece("Seat")
+        A.box(g, M, (-11.0 + sx * 3.4, -2.0, 2.6), (1.2, 6.6, 0.4), OAK2)
         for sy in (-1, 1):
-            A.box(A.body, M, (-11.0 + sx * 3.4, -2.0 + sy * 2.8, 2.05), (0.8, 0.4, 1.1), OAK)
-    A.tube(A.body, M, 12.0, -3.0, 3.7, 4.2, 2.3, 2.3, LIGHTWOOD, 14)
-    A.tube(A.body, M, 12.0, -3.0, 1.8, 3.7, 0.4, 0.4, OAK, 8)
-    A.tube(A.body, M, 12.0, -3.0, 1.5, 1.8, 1.2, 1.0, OAK2, 10)
-    for k in range(4):
-        t = PI / 4 + k * PI / 2
-        A.tube(A.body, M, 12.0 + math.cos(t) * 3.4, -3.0 + math.sin(t) * 3.4, 1.5, 2.9, 0.65, 0.6, OAK2, 8)
-    A.box(A.props, M, (11.4, -3.3, 4.45), (0.5, 0.5, 0.5), GOLD)
-    A.tube(A.props, M, 12.6, -2.5, 4.2, 4.9, 0.35, 0.35, PAPER[1], 8)
+            A.box(g, M, (-11.0 + sx * 3.4, -2.0 + sy * 2.8, 2.05), (0.8, 0.4, 1.1), OAK)
+    for dy in (-2.2, 0.4, 2.3):
+        m = A.piece("Mug")
+        A.tube(m, M, -11.6 + (dy % 1.0), -2.0 + dy, 4.1, 4.75, 0.3, 0.3, BRONZE, 8)
+    round_table(12.0, -3.0, 2.3, 4)
+    round_table(-14.0, 10.0, 2.0, 3, turn0=PI / 2)
+    # two quiet tables up on the balcony
+    for x in (-4.0, 12.0):
+        round_table(x, 20.1, 1.4, 2, floor=10.5, turn0=0.0)
+
+    # the drink bar in the north east corner: counter, stools, barrels and bottles
+    bar = A.piece("Counter", "Bar")
+    A.box(bar, M, (20.75, 12.2, 3.0), (7.9, 2.0, 3.0), OAK2)
+    A.box(bar, M, (20.7, 12.2, 4.7), (8.2, 2.6, 0.4), LIGHTWOOD)
+    A.box(bar, M, (20.75, 11.12, 4.25), (7.8, 0.12, 0.22), GOLD)
+    for k in range(3):
+        A.box(bar, M, (18.2 + k * 2.55, 11.1, 2.8), (2.0, 0.2, 2.0), OAK)
+    for x in (18.2, 20.75, 23.3):
+        g = A.piece("Seat")
+        A.tube(g, M, x, 9.4, FL + 2.1, FL + 2.45, 0.75, 0.75, LIGHTWOOD, 10)
+        A.tube(g, M, x, 9.4, FL + 0.2, FL + 2.1, 0.22, 0.22, OAK, 8)
+        A.tube(g, M, x, 9.4, FL, FL + 0.2, 0.8, 0.7, OAK2, 10)
+    for k, x in enumerate((18.4, 19.6, 22.6)):
+        m = A.piece("Mug")
+        A.tube(m, M, x, 11.9 + 0.3 * (k % 2), 4.9, 5.55, 0.3, 0.3, BRONZE, 8)
+    for x, z in ((18.6, FL), (21.4, FL), (20.0, FL + 2.4)):
+        g = A.piece("Barrel")
+        for z0, z1, r0, r1 in ((0.0, 1.2, 0.95, 1.2), (1.2, 2.4, 1.2, 0.95)):
+            A.tube(g, M, x, 19.6, z + z0, z + z1, r0, r1, OAK2, 12)
+        for zz in (0.35, 2.0):
+            A.tube(g, M, x, 19.6, z + zz, z + zz + 0.18, 1.14, 1.14, IRON, 12)
+
+    # where NPCs will stand
+    for name, x, y in (("Receptionist", 0.0, 9.6), ("Barkeep", 21.0, 15.0), ("QuestHelper", 21.0, 0.5)):
+        A.box(A.piece("NPC", name), M, (x, y, FL + 0.25), (0.5, 0.5, 0.5), GOLD)
+
     # the quest board on the east wall: backboard, cork, frame, notices in a loose grid, pins, a header with the star
     qx = 25.0
     A.box(A.props, M, (qx - 0.25, 0.5, 8.05), (0.5, 16.0, 6.4), OAK)
