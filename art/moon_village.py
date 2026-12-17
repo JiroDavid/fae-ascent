@@ -187,7 +187,68 @@ def build_pier_boat():
     return p.done()
 
 
+def build_obs():
+    p = P3("Moon_Obs_Body", MATS)
+    p.drum((0, 0, 0.9), 11.0, 11.0, 1.8, L2, seg=14, chip=0.08, bevel=0.06)
+    p.drum((0, 0, 8.4), 8.4, 7.8, 13.2, LI, seg=14, chip=0.12)
+    for z, r in ((4.8, 8.9), (10.4, 8.4), (14.4, 8.1)):
+        p.drum((0, 0, z), r, r, 0.7, SV, seg=14, chip=0.03, bevel=0.05)
+    p.drum((0, 0, 15.3), 9.2, 9.2, 1.0, NV, seg=14, chip=0.03, bevel=0.06)
+    rr = [8.8, 8.6, 7.6, 6.0, 3.6, 1.4]
+    z = 15.8
+    for i in range(5):
+        h = 1.9
+        p.drum((0, 0, z + h / 2), rr[i], rr[i + 1] + 0.2, h, IN if i % 2 == 0 else NV, seg=14, chip=0.04, bevel=0.05)
+        z += h - 0.15
+    p.block((0, 0, z + 1.4), (0.4, 0.4, 3.0), SV, chip=0.0, cuts=0, bevel=0.03)
+    crescent(p, 0, 0, z + 4.2, 1.3, SV)
+    # dome slit frame on the front (-Y)
+    p.block((0, -6.6, 20.0), (3.0, 1.2, 6.2), NV, chip=0.02, cuts=1, bevel=0.05, rot=tilt_x(0.55))
+    # door, stairs and window frames
+    p.block((0, -8.4, 3.6), (4.2, 1.0, 5.4), NV, chip=0.02, cuts=1, bevel=0.05)
+    p.block((0, -8.7, 3.3), (3.2, 0.6, 4.6), WD, chip=0.02, cuts=1, bevel=0.05)
+    p.block((0, -8.5, 6.5), (4.8, 1.0, 0.7), SV, chip=0.0, cuts=0, bevel=0.05)
+    for k in range(3):
+        p.block((0, -9.4 - k * 1.2, 1.4 - k * 0.4), (6.0 - k * 0.5, 1.6, 1.2 - k * 0.4), L2, chip=0.05, cuts=1)
+    for k in range(4):
+        a = math.radians(40 + k * 80)
+        rot = Matrix.Rotation(a - math.pi / 2, 4, "Z")
+        p.block((math.cos(a) * 8.3, math.sin(a) * 8.3, 10.6), (1.4, 0.5, 3.2), NV, chip=0.0, cuts=0, bevel=0.04, rot=rot)
+    return p.done()
+
+
+def build_obs_glow():
+    p = P3("Moon_Obs_Glow", [M_CYAN])
+    p.block((0, -7.3, 20.0), (1.7, 0.2, 5.0), 0, chip=0, cuts=0, bevel=0, rot=tilt_x(0.55))
+    for k in range(4):
+        a = math.radians(40 + k * 80)
+        rot = Matrix.Rotation(a - math.pi / 2, 4, "Z")
+        p.block((math.cos(a) * 8.65, math.sin(a) * 8.65, 10.6), (0.8, 0.15, 2.4), 0, chip=0, cuts=0, bevel=0, rot=rot)
+    return p.done()
+
+
+def build_obs_telescope():
+    p = P3("Moon_Obs_Telescope", MATS)
+    cx, cy = 13.0, -9.0
+    p.drum((cx, cy, 0.4), 2.6, 2.6, 0.8, L2, seg=10, chip=0.04, bevel=0.05)
+    for k in range(3):
+        a = k * math.tau / 3
+        p.block((cx + math.cos(a) * 0.9, cy + math.sin(a) * 0.9, 2.4), (0.35, 0.35, 4.2), WD, chip=0.0, cuts=0, bevel=0.03, rot=Matrix.Rotation(0.18, 4, "X" if k else "Y"))
+    p.block((cx, cy, 4.6), (0.9, 5.4, 0.9), SV, chip=0.0, cuts=1, bevel=0.06, rot=tilt_x(-0.6))
+    p.block((cx, cy - 2.2, 6.2), (1.3, 0.8, 1.3), NV, chip=0.0, cuts=0, bevel=0.05, rot=tilt_x(-0.6))
+    return p.done()
+
+
+def build_obs_bench():
+    p = P3("Moon_Obs_Bench", MATS)
+    for sx in (-1, 1):
+        p.block((sx * 3.0 - 13.0, -9.0, 1.4), (4.4, 1.6, 0.6), WD, chip=0.02, cuts=1)
+        p.block((sx * 3.0 - 13.0, -9.0, 0.7), (4.0, 1.2, 0.8), L2, chip=0.02, cuts=0)
+    return p.done()
+
+
 BUILDS = {
+"obs": [build_obs, build_obs_glow, build_obs_telescope, build_obs_bench],
     "library": [build_library, build_library_glow, build_library_props, build_library_lanterns],
     "emporium": [build_emporium, build_emporium_glow, build_emporium_crystals, build_emporium_stall],
     "pier": [build_pier, build_pier_glow, build_pier_boat],
