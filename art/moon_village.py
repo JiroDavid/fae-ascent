@@ -204,6 +204,9 @@ def build_obs():
     crescent(p, 0, 0, z + 4.2, 1.3, SV)
     # dome slit frame on the front (-Y)
     p.block((0, -6.6, 20.0), (3.0, 1.2, 6.2), NV, chip=0.02, cuts=1, bevel=0.05, rot=tilt_x(0.55))
+    for sx in (-1, 1):
+        p.block((sx * 3.4, -9.0, 2.4), (0.6, 0.6, 3.6), SV, chip=0.0, cuts=0, bevel=0.03)
+        p.block((sx * 3.4, -9.0, 4.4), (1.0, 1.0, 0.7), NV, chip=0.02, cuts=1, bevel=0.04)
     # door, stairs and window frames
     p.block((0, -8.4, 3.6), (4.2, 1.0, 5.4), NV, chip=0.02, cuts=1, bevel=0.05)
     p.block((0, -8.7, 3.3), (3.2, 0.6, 4.6), WD, chip=0.02, cuts=1, bevel=0.05)
@@ -247,7 +250,43 @@ def build_obs_bench():
     return p.done()
 
 
+def build_ring():
+    p = P3("Moon_Ring_Body", MATS)
+    R, zc = 13.0, 15.5
+    p.block((-8.5, 0, 1.0), (6.0, 6.0, 2.0), L2, chip=0.08, cuts=2)
+    p.block((8.5, 0, 1.0), (6.0, 6.0, 2.0), L2, chip=0.08, cuts=2)
+    for sx in (-1, 1):
+        p.block((sx * 8.5, 0, 4.0), (4.0, 4.0, 4.0), LI, chip=0.1, cuts=2)
+        p.block((sx * 8.5, 0, 6.3), (4.8, 4.8, 0.7), SV, chip=0.03, cuts=1)
+    n = 36
+    for k in range(n):
+        a = math.tau * k / n
+        x, z = math.cos(a) * R, zc + math.sin(a) * R
+        if z < 6.4:
+            continue
+        p.block((x, 0, z), (2.4, 2.0, 2.5), SV if k % 3 else NV, chip=0.02, cuts=1, bevel=0.07, rot=Matrix.Rotation(-a, 4, "Y"))
+    for k in range(8):
+        a = math.radians(30 + k * 17.1)
+        p.block((math.cos(a) * (R + 1.6), 0, zc + math.sin(a) * (R + 1.6)), (0.8, 1.0, 0.8), L2, chip=0.0, cuts=0, bevel=0.05)
+    p.block((0, 0, zc - R + 0.3), (3.0, 3.6, 0.8), L2, chip=0.05, cuts=1)
+    return p.done()
+
+
+def build_ring_glow():
+    p = P3("Moon_Ring_Glow", [M_CYAN])
+    R, zc = 11.3, 15.5
+    n = 36
+    for k in range(n):
+        a = math.tau * k / n
+        x, z = math.cos(a) * R, zc + math.sin(a) * R
+        if z < 6.6:
+            continue
+        p.block((x, 0, z), (1.3, 0.5, 0.9), 0, chip=0, cuts=0, bevel=0, rot=Matrix.Rotation(-a, 4, "Y"))
+    return p.done()
+
+
 BUILDS = {
+"ring": [build_ring, build_ring_glow],
 "obs": [build_obs, build_obs_glow, build_obs_telescope, build_obs_bench],
     "library": [build_library, build_library_glow, build_library_props, build_library_lanterns],
     "emporium": [build_emporium, build_emporium_glow, build_emporium_crystals, build_emporium_stall],
