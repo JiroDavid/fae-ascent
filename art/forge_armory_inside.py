@@ -59,7 +59,8 @@ def build_body():
     for sx in (-1, 1):
         p.block((sx * (DOOR / 2 + 0.8), FY - 0.3, 4.9), (1.6, 1.4, 6.6), S2, chip=0.08, cuts=2)
     p.block((0, FY - 0.3, 8.5), (DOOR + 3.2, 1.4, 1.5), S2, chip=0.08, cuts=2)
-    p.block((0, FY - 1.9, 1.0), (10.0, 2.6, 0.5), CO, chip=0.05, cuts=2)
+    p.block((0, FY - 1.9, 0.625), (10.0, 2.6, 1.25), CO, chip=0.04, cuts=2)
+    p.block((0, FY - 4.2, 0.35), (9.0, 2.2, 0.7), CO, chip=0.04, cuts=2)
     p.block((0, FY - 0.9, 11.0), (9.6, 1.8, 3.8), S2, chip=0.08, cuts=2)
     p.block((0, FY - 0.9, 13.1), (10.4, 2.2, 0.7), ST, chip=0.05, cuts=2)
     for s_ in (-1, 1):
