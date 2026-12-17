@@ -40,7 +40,7 @@ function Shape.sample(x, z)
 		h = lerp(h, tr + fbm(x, z, 40, 24, 2) * 1.5, sm(20, 80, inl) * 0.85)
 		-- cliff ridge round the back of the bay
 		local d = math.sqrt((A + 0.62) ^ 2 + (B * 0.9) ^ 2)
-		local ridge = 150 * math.exp(-((d - 1.12) / 0.27) ^ 2) * (0.7 + ridged(x, z, 150, 25, 3) * 0.6)
+		local ridge = 240 * math.exp(-((d - 1.1) / 0.17) ^ 2) * (0.75 + ridged(x, z, 150, 25, 3) * 0.5)
 		h += ridge * sm(10, 90, inl)
 	end
 

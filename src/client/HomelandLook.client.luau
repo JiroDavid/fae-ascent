@@ -13,7 +13,6 @@ type Zone = {
 	tint: Color3,
 	haze: number,
 	bloom: number,
-	saturation: number,
 }
 
 local ZONES: { Zone } = {
@@ -27,19 +26,17 @@ local ZONES: { Zone } = {
 		tint = Color3.fromRGB(235, 255, 210),
 		haze = 0.5,
 		bloom = 0.25,
-		saturation = 0.1,
 	},
 	{
 		centre = Vector3.new(2060, 0, 3900),
 		near = 900,
 		far = 1900,
-		air = Color3.fromRGB(96, 116, 200),
-		decay = Color3.fromRGB(60, 200, 230),
-		ambient = Color3.fromRGB(90, 110, 190),
-		tint = Color3.fromRGB(214, 226, 255),
-		haze = 0.45,
-		bloom = 0.6,
-		saturation = 0.08,
+		air = Color3.fromRGB(90, 100, 170),
+		decay = Color3.fromRGB(84, 96, 190),
+		ambient = Color3.fromRGB(100, 112, 180),
+		tint = Color3.fromRGB(226, 232, 255),
+		haze = 0.3,
+		bloom = 0.15,
 	},
 }
 
@@ -73,7 +70,6 @@ RunService:BindToRenderStep("HomelandLook", Enum.RenderPriority.Camera.Value + 2
 			local grade = find("ColorCorrectionEffect")
 			if grade then
 				grade.TintColor = grade.TintColor:Lerp(zone.tint, 0.5 * w)
-				grade.Saturation += zone.saturation * w
 			end
 		end
 	end

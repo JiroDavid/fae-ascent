@@ -46,7 +46,6 @@ RunService:BindToRenderStep("ForgeLook", Enum.RenderPriority.Camera.Value + 2, f
 	local grade = find("ColorCorrectionEffect")
 	if grade then
 		grade.TintColor = grade.TintColor:Lerp(EMBER_TINT, 0.5 * w)
-		grade.Saturation += 0.12 * w
 	end
 end)
 
