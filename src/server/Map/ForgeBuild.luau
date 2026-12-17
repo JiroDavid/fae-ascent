@@ -461,6 +461,12 @@ function ForgeBuild.carve()
 		fill(a, st.top - 8, Vector3.new(72, 16, 8), M.Cobblestone)
 		fill(a, st.top + 50, Vector3.new(72, 100, 8), M.Air)
 	end
+	-- flat city basin inside the crater, outer terraces stay as a ring around it
+	local basin = ForgeBuild.toWorld(478, 0)
+	Terrain:FillCylinder(CFrame.new(basin + Vector3.new(0, st.top - 6, 0)), 16, 310, M.Cobblestone)
+	Terrain:FillCylinder(CFrame.new(basin + Vector3.new(0, st.top + 77, 0)), 150, 310, M.Air)
+	local pool = ForgeBuild.toWorld(470, 205)
+	Terrain:FillCylinder(CFrame.new(pool + Vector3.new(0, st.top, 0)), 4, 40, M.CrackedLava)
 end
 
 return ForgeBuild
