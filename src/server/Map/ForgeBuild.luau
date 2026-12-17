@@ -250,7 +250,10 @@ local function classify(h, slope, lava, crater, A, B, inl, hasRoof, road)
 		return "rock"
 	end
 	if slope < 0.28 and (landing or hasRoof or (A > 0 and h > 140)) then
-		return if landing then "cobble" else "slate"
+		if landing or (A > 0 and h > 140 and h < 175) then
+			return "cobble"
+		end
+		return "slate"
 	end
 	return "basalt"
 end
