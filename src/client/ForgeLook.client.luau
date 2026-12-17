@@ -1,7 +1,10 @@
 --!strict
 -- near the Forge Mountains the air turns warm and smoky and the lava glows
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local CENTRE = Vector3.new(2060, 0, -3900)
 local NEAR, FAR = 900, 1900
@@ -45,4 +48,27 @@ RunService:BindToRenderStep("ForgeLook", Enum.RenderPriority.Camera.Value + 2, f
 		grade.TintColor = grade.TintColor:Lerp(EMBER_TINT, 0.5 * w)
 		grade.Saturation += 0.12 * w
 	end
+end)
+
+-- crater burn: the server only sends the shove, because the player owns their own character physics
+local knock = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ForgeKnock") :: RemoteEvent
+local gui = Instance.new("ScreenGui")
+gui.Name = "ForgeBurn"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local flash = Instance.new("Frame")
+flash.Size = UDim2.fromScale(1, 1)
+flash.BackgroundColor3 = Color3.fromRGB(255, 80, 20)
+flash.BackgroundTransparency = 1
+flash.BorderSizePixel = 0
+flash.Parent = gui
+knock.OnClientEvent:Connect(function(push: Vector3)
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root:ApplyImpulse(push * root.AssemblyMass)
+	end
+	flash.BackgroundTransparency = 0.55
+	TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
 end)
