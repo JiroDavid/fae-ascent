@@ -15,7 +15,7 @@ raw, name = sys.argv[sys.argv.index("--") + 1:][:2]
 bpy.ops.wm.open_mainfile(filepath=OUT + "\\" + raw)
 meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 for o in meshes:
-    if not o.name.endswith("_Glow"):
+    if "_Glow" not in o.name:
         bpy.context.view_layer.objects.active = o
         print(o.name, kit_bake.bake(o, OUT + "\\" + name + "_" + o.name + ".png"))
 for o in meshes:
