@@ -3,13 +3,12 @@
 -- Run from Studio: local T = require(...IslandTerrain); T.clear(centre); T.build(shape)
 local Terrain = workspace.Terrain
 local M = Enum.Material
-local CELL, HALF, BOTTOM, CH = 4, 1120, -48, 64
-local N = HALF * 2 // CELL
+local CELL, BOTTOM, CH = 4, -48, 64
 
 local IslandTerrain = {}
 
-function IslandTerrain.clear(centre)
-	local half, tile = 1700, 425
+function IslandTerrain.clear(centre, reach)
+	local half, tile = reach or 1700, 425
 	for x = -half, half - tile, tile do
 		for z = -half, half - tile, tile do
 			local cx, cz = centre.X + x + tile / 2, centre.Z + z + tile / 2
@@ -23,6 +22,8 @@ end
 -- shape.Centre, shape.sample(x, z) -> ground, info (table passed to shape.classify), shape.classify(ground, slope, info) -> key, shape.SURFACE[key] = { top, under }
 function IslandTerrain.build(shape)
 	local c = shape.Centre
+	local HALF = shape.Half or 1120
+	local N = HALF * 2 // CELL
 	local G, INFO = {}, {}
 	for j = 1, N do
 		local z = -HALF + (j - 0.5) * CELL
@@ -81,7 +82,7 @@ function IslandTerrain.build(shape)
 					end
 				end
 			end
-			local x0, z0 = c.X - HALF + (i0 - 1) * CELL, c.Z - HALF + (j0 - 1) * CELL
+			local x0, z0 = math.floor((c.X - HALF) / CELL) * CELL + (i0 - 1) * CELL, math.floor((c.Z - HALF) / CELL) * CELL + (j0 - 1) * CELL
 			Terrain:WriteVoxels(Region3.new(Vector3.new(x0, BOTTOM, z0), Vector3.new(x0 + nx * CELL, BOTTOM + ny * CELL, z0 + nz * CELL)), CELL, mats, occs)
 			task.wait()
 		end

@@ -17,9 +17,9 @@ type Zone = {
 
 local ZONES: { Zone } = {
 	{
-		centre = Vector3.new(-4690, 0, 0),
-		near = 900,
-		far = 1900,
+		centre = Vector3.new(-5500, 0, 0),
+		near = 1650,
+		far = 2900,
 		air = Color3.fromRGB(150, 188, 120),
 		decay = Color3.fromRGB(200, 220, 90),
 		ambient = Color3.fromRGB(120, 160, 100),
@@ -28,9 +28,9 @@ local ZONES: { Zone } = {
 		bloom = 0.25,
 	},
 	{
-		centre = Vector3.new(2060, 0, 3900),
-		near = 900,
-		far = 1900,
+		centre = Vector3.new(2358, 0, 4418),
+		near = 1650,
+		far = 2900,
 		air = Color3.fromRGB(90, 100, 170),
 		decay = Color3.fromRGB(84, 96, 190),
 		ambient = Color3.fromRGB(100, 112, 180),

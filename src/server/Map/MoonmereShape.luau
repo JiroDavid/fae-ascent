@@ -5,10 +5,12 @@ local N = require(script.Parent.IslandNoise)
 local sm, lerp, fbm, ridged = N.sm, N.lerp, N.fbm, N.ridged
 local M = Enum.Material
 
+-- the built island is this shape stretched by S sideways and SY upward: a moon lake ringed by shore districts
+local S, SY = 1.9, 1.2
 local R = 760
 local UX, UZ = -0.499722453490, -0.866185586049
 
-local Shape = { Name = "Moonmere", Centre = Vector3.new(2060, 0, 3900), Radius = R, DockAngle = math.atan2(UZ, UX) }
+local Shape = { Name = "Moonmere", Centre = Vector3.new(2358, 0, 4418), Radius = R * S, DockAngle = math.atan2(UZ, UX), Half = 2128, Scale = S, UX = UX, UZ = UZ, LakeR = 0.5 * R * S, IsleR = 0.14 * R * S }
 
 Shape.SURFACE = {
 	water = { M.Basalt, M.Basalt },
@@ -19,7 +21,7 @@ Shape.SURFACE = {
 	leafy = { M.LeafyGrass, M.Slate },
 }
 
-function Shape.sample(x, z)
+local function design(x, z)
 	local a, b = -(x * UX + z * UZ), (-x * UZ + z * UX)
 	local A, B = a / R, b / R
 	local r = math.sqrt(x * x + z * z)
@@ -44,10 +46,26 @@ function Shape.sample(x, z)
 		h += ridge * sm(10, 90, inl)
 	end
 
-	-- the bay itself
-	local rb = math.sqrt((A + 0.62) ^ 2 + B ^ 2) / (1 + fbm(x, z, 90, 26, 3) * 0.14)
-	h = lerp(h, -9, 1 - sm(0.4, 0.58, rb))
+	-- the moon lake, a low shore ring round it and an islet in the middle
+	local wob = 1 + fbm(x, z, 90, 26, 3) * 0.08
+	local rb = math.sqrt(A * A + B * B) / wob
+	if inl > 0 then
+		h = lerp(h, 7, (1 - sm(0.66, 0.82, rb)) * sm(10, 60, inl))
+	end
+	h = lerp(h, -14, 1 - sm(0.47, 0.53, rb))
+	h = lerp(h, 9, 1 - sm(0.13, 0.17, rb))
 	return h, { inl = inl, A = A, B = B, n = fbm(x, z, 50, 27, 2), rb = rb }
+end
+
+function Shape.sample(x, z)
+	local h, info = design(x / S, z / S)
+	if h > 0 then
+		h *= SY
+	end
+	info.inl *= S
+	local climb = sm(55, 110, h) * sm(0.82, 0.95, info.rb)
+	h += (ridged(x, z, 130, 51, 4) - 0.6) * 44 * climb
+	return h, info
 end
 
 function Shape.classify(h, slope, info)
@@ -63,7 +81,7 @@ function Shape.classify(h, slope, info)
 	if h > 50 and slope < 0.35 and info.n > 0 then
 		return "leafy"
 	end
-	if h < 52 and slope < 0.3 and info.A > -0.5 and info.A < 0.3 then
+	if h < 20 and slope < 0.3 and info.rb < 0.75 then
 		return "plaza"
 	end
 	return "slate"

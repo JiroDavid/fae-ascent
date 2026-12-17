@@ -6,11 +6,15 @@ local sm, lerp, fbm, ridged, seg = N.sm, N.lerp, N.fbm, N.ridged, N.seg
 local M = Enum.Material
 
 local R = 760
-local ROAD = { { 690, 0 }, { 560, -110 }, { 420, -40 }, { 300, -130 }, { 140, -70 }, { 20, -20 } }
+-- the built island is this shape stretched by S sideways and SY upward, with a straight avenue to the world tree
+local S, SY = 1.9, 1.3
+local ROAD = { { 690, 0 }, { -170, 0 } }
+local PLAZA_Y, PLAZA_R = 96, 230
 local RAVINE = { { -150, 30 }, { -350, 150 }, { -600, 120 }, { -820, 170 } }
 local MOUND = { -170, 0 }
 
-local Shape = { Name = "Elderwood", Centre = Vector3.new(-4690, 0, 0), Radius = R, DockAngle = 0 }
+local Shape = { Name = "Elderwood", Centre = Vector3.new(-5500, 0, 0), Radius = R * S, DockAngle = 0, Half = 2128, Scale = S, PlazaY = PLAZA_Y }
+Shape.Tree = Shape.Centre + Vector3.new(MOUND[1] * S, 0, MOUND[2] * S)
 
 Shape.SURFACE = {
 	water = { M.Basalt, M.Basalt },
@@ -22,7 +26,7 @@ Shape.SURFACE = {
 	leafy = { M.LeafyGrass, M.Ground },
 }
 
-function Shape.sample(x, z)
+local function design(x, z)
 	local r = math.sqrt(x * x + z * z)
 	local ang = math.atan2(z, x)
 	local gap = math.abs(math.atan2(math.sin(ang), math.cos(ang)))
@@ -37,7 +41,7 @@ function Shape.sample(x, z)
 		h = lerp(-3, top + 8, sm(2, 50, inl))
 		h += math.abs(fbm(x, z, 22, 15, 2)) * 8 * (1 - sm(15, 90, inl))
 		local md = math.sqrt((x - MOUND[1]) ^ 2 + (z - MOUND[2]) ^ 2)
-		h += 95 * sm(330, 60, md) * sm(40, 120, inl)
+		h += 70 * sm(330, 60, md) * sm(40, 120, inl)
 	end
 
 	local rv = 1e9
@@ -56,6 +60,31 @@ function Shape.sample(x, z)
 		end
 	end
 	return h, { inl = inl, rd = rd, rav = rav, n = fbm(x, z, 45, 16, 2) }
+end
+
+function Shape.sample(x, z)
+	local h, info = design(x / S, z / S)
+	if h > 0 then
+		h *= SY
+	end
+	info.inl *= S
+	info.rd *= S
+	-- forested ridges rise away from the avenue, so it reads as a valley walk
+	local hill = sm(90, 320, info.rd) * sm(80, 260, info.inl)
+	h += (ridged(x, z, 210, 41, 4) - 0.55) * 90 * hill + fbm(x, z, 40, 42, 2) * 3 * hill
+	-- avenue: an even climb from the quay to the tree
+	local ax = x - MOUND[1] * S
+	if info.inl > 30 then
+		local climb = lerp(PLAZA_Y, 10, sm(0, 1, math.clamp((ax - PLAZA_R) / (1100 - PLAZA_R), 0, 1)))
+		local road = (1 - sm(34, 110, math.abs(z))) * sm(-40, 40, ax) * sm(30, 110, info.inl)
+		h = lerp(h, climb, road)
+		local plaza = 1 - sm(PLAZA_R, PLAZA_R + 110, math.sqrt(ax * ax + z * z))
+		h = lerp(h, PLAZA_Y, plaza)
+		if plaza > 0.98 or (road > 0.9 and math.abs(z) < 22) then
+			info.rd = 0
+		end
+	end
+	return h, info
 end
 
 function Shape.classify(h, slope, info)
