@@ -8,12 +8,15 @@ local ForgeBuild = {}
 
 local Terrain = workspace.Terrain
 local M = Enum.Material
-local CELL, HALF, R, BOTTOM = 4, 1120, 760, -48
+local CELL, HALF, R, BOTTOM = 4, 2080, 760, -48
+-- the Python plan is the base shape; the built island is that shape stretched by S sideways and SY upward
+local S, SY = 1.85, 1.7
 local N = HALF * 2 // CELL
 local CH = 64
 local MOD = 2147483647
 local UX, UZ = D.UX, D.UZ
-ForgeBuild.Centre = Vector3.new(2060, 0, -3900)
+ForgeBuild.Centre = Vector3.new(2358, 0, -4418)
+ForgeBuild.Scale, ForgeBuild.ScaleY = S, SY
 
 local function sm(a, b, v)
 	local t = math.clamp((v - a) / (b - a), 0, 1)
@@ -92,7 +95,7 @@ local DOCK = D.DockAngle
 local POOL = D.Pool
 
 -- ground, roof underside (nil = open), lava, crater, A, B, inland distance, road, mountain top
-local function sample(x, z)
+local function design(x, z)
 	local A, B = fromXZ(x, z)
 	local r = math.sqrt(x * x + z * z)
 	local ang = math.atan2(z, x)
@@ -117,7 +120,7 @@ local function sample(x, z)
 	h = lerp(h, t1, w1)
 	local qn = math.sqrt(((A + 0.97) / 0.13) ^ 2 + (B / 0.15) ^ 2) / (1 + fbm(x, z, 30, 17, 2) * 0.25)
 	local q = (1 - sm(0.7, 1.0, qn)) * sm(0, 25, inl)
-	h = lerp(h, 6.0, q)
+	h = lerp(h, 6.0 / SY, q)
 
 	local w2 = sm(-0.52, -0.44, A) * (1 - sm(0.00, 0.08, A)) * (1 - sm(0.24, 0.50, math.abs(B)))
 	local t2 = lerp(34, 150, sm(-0.48, 0.02, A))
@@ -224,10 +227,70 @@ local function sample(x, z)
 		end
 	end
 
-	return ground, roof, lava, crater, A, B, inl, road, mtop
+	return ground, roof, lava, crater, A, B, inl, road, mtop, rn
+end
+
+-- grand stair: straight flights and landings from the forge quarter up into the volcano, world studs inland of the centre
+local STAIR = { from = -0.46 * R * S, to = -0.02 * R * S, flights = 6, run = 70, half = 28 }
+STAIR.landing = (STAIR.to - STAIR.from - STAIR.flights * STAIR.run) / (STAIR.flights - 1)
+STAIR.bottom = design(toXZ(-0.46, 0)) * SY
+STAIR.top = 150 * SY
+STAIR.rise = (STAIR.top - STAIR.bottom) / STAIR.flights
+ForgeBuild.Stair = STAIR
+
+function ForgeBuild.stairHeight(along)
+	local d = math.clamp(along - STAIR.from, 0, STAIR.to - STAIR.from)
+	local step = STAIR.run + STAIR.landing
+	local i = math.min(math.floor(d / step), STAIR.flights - 1)
+	return STAIR.bottom + STAIR.rise * (i + math.min((d - i * step) / STAIR.run, 1))
+end
+
+function ForgeBuild.toWorld(along, lateral)
+	local x, z = toXZ(along / R, lateral / R)
+	return ForgeBuild.Centre + Vector3.new(x, 0, z)
+end
+
+local function sample(x, z)
+	local g, roof, lava, crater, A, B, inl, road, mtop, rn = design(x / S, z / S)
+	if g > 0 then
+		g *= SY
+	end
+	if mtop > 0 then
+		mtop *= SY
+	end
+	if roof then
+		roof *= SY
+	end
+
+	local along, lateral = A * R * S, math.abs(B * R * S)
+	local corridor = if along > STAIR.from - 60 and along < STAIR.to + 20 then 1 - sm(STAIR.half + 8, STAIR.half + 90, lateral) else 0
+
+	-- layered cliffs and broken ridges on the mountain, never on floors, roads or the stair
+	local rough = sm(70, 190, g) * sm(1.05, 1.35, rn) * (1 - corridor)
+	if rough > 0 then
+		local wg = g + fbm(x, z, 120, 33, 3) * 16
+		local k = wg / 34
+		local ledge = (math.floor(k) + sm(0.35, 0.95, k - math.floor(k))) * 34
+		g = lerp(g, ledge, 0.6 * rough)
+		g += (ridged(x, z, 110, 31, 4) - 0.62) * 46 * rough + fbm(x, z, 26, 34, 3) * 4 * rough
+		mtop = math.max(mtop, g)
+	end
+
+	if corridor > 0 and along <= STAIR.to then
+		local ramp = ForgeBuild.stairHeight(along) - 5
+		local cut = if along < STAIR.from then corridor * sm(STAIR.from - 60, STAIR.from, along) else corridor
+		g = lerp(g, ramp, cut)
+		if lateral < STAIR.half + 40 then
+			roof = nil
+		end
+		mtop = if roof then mtop else g
+	end
+
+	return g, roof, lava and corridor < 0.5, crater, A, B, inl, road, mtop
 end
 
 ForgeBuild.sample = sample
+ForgeBuild.design = design
 
 local function classify(h, slope, lava, crater, A, B, inl, hasRoof, road)
 	if h < 0.5 and inl < 0 then
@@ -271,11 +334,11 @@ local SURFACE = {
 -- Empties the old island area and refills the sea there.
 function ForgeBuild.clear()
 	local c = ForgeBuild.Centre
-	local half, tile = 1600, 400
+	local half, tile = 2400, 400
 	for x = -half, half - tile, tile do
 		for z = -half, half - tile, tile do
 			local cx, cz = c.X + x + tile / 2, c.Z + z + tile / 2
-			Terrain:FillBlock(CFrame.new(cx, (BOTTOM + 560) / 2, cz), Vector3.new(tile, 560 - BOTTOM, tile), M.Air)
+			Terrain:FillBlock(CFrame.new(cx, (BOTTOM + 1100) / 2, cz), Vector3.new(tile, 1100 - BOTTOM, tile), M.Air)
 			Terrain:FillBlock(CFrame.new(cx, BOTTOM / 2, cz), Vector3.new(tile, -BOTTOM, tile), M.Water)
 		end
 		task.wait()
@@ -341,6 +404,9 @@ function ForgeBuild.build()
 					local cls = classify(G[k], slopeAt(i, j), LV[k], CR[k], AA[k], BB[k], IN[k], RF[k] >= 0, RD[k])
 					local sMat, uMat = SURFACE[cls][1], SURFACE[cls][2]
 					local g, rf, tp = G[k], RF[k], TP[k]
+					if cls == "rock" and math.floor((g + fbm(i, j, 30, 41, 2) * 14) / 34) % 3 == 0 then
+						sMat = M.Slate
+					end
 					local tMat, tuMat = sMat, uMat
 					if RF[k] >= 0 then
 						local tc = classify(TP[k], topSlopeAt(i, j), false, 0, AA[k], BB[k], IN[k], false, 0)
@@ -376,7 +442,25 @@ function ForgeBuild.build()
 			task.wait()
 		end
 	end
+	ForgeBuild.carve()
 	return `Forge: {written} chunks, peak {math.floor(peak)}`
+end
+
+-- clears the stair treads and cuts the main street from the top of the stair through the cavern's outer terraces
+function ForgeBuild.carve()
+	local st = ForgeBuild.Stair
+	local u = (ForgeBuild.toWorld(1, 0) - ForgeBuild.toWorld(0, 0)).Unit
+	local function fill(along, y, size, material)
+		local p = ForgeBuild.toWorld(along, 0) + Vector3.new(0, y, 0)
+		Terrain:FillBlock(CFrame.lookAt(p, p + u), size, material)
+	end
+	for a = st.from - 38, st.to, 4 do
+		fill(a, ForgeBuild.stairHeight(a - 2) - 1.5 + 14, Vector3.new(58, 28, 4), M.Air)
+	end
+	for a = st.to, 340, 8 do
+		fill(a, st.top - 8, Vector3.new(72, 16, 8), M.Cobblestone)
+		fill(a, st.top + 50, Vector3.new(72, 100, 8), M.Air)
+	end
 end
 
 return ForgeBuild

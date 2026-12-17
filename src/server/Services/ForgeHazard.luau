@@ -20,7 +20,7 @@ function ForgeHazard.start()
 	local centre = ForgeBuild.Centre
 	local craters = {}
 	for _, c in ForgeData.Craters do
-		table.insert(craters, { x = centre.X + c[1], z = centre.Z + c[2], r = c[3] })
+		table.insert(craters, { x = centre.X + c[1] * ForgeBuild.Scale, z = centre.Z + c[2] * ForgeBuild.Scale, r = c[3] * ForgeBuild.Scale })
 	end
 	local clock = 0
 	RunService.Heartbeat:Connect(function(dt)

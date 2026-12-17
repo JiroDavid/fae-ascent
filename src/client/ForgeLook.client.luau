@@ -6,8 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local CENTRE = Vector3.new(2060, 0, -3900)
-local NEAR, FAR = 900, 1900
+local CENTRE = Vector3.new(2358, 0, -4418)
+local NEAR, FAR = 1650, 2900
 
 local EMBER_AIR = Color3.fromRGB(150, 84, 62)
 local EMBER_DECAY = Color3.fromRGB(255, 96, 42)
