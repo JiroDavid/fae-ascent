@@ -326,4 +326,5 @@ def run():
     bpy.ops.wm.save_as_mainfile(filepath=OUT + r"\forge_smithy_raw.blend")
 
 
-run()
+if __name__ == "__main__":
+    run()
