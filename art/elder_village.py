@@ -296,7 +296,68 @@ def build_fence():
     return p.done()
 
 
+def build_shrine():
+    p = P3("Elder_Shrine_Body", MATS)
+    R = 9.5
+    p.drum((0, 0, 0.7), R + 2.0, R + 2.0, 1.4, PL, seg=16, chip=0.08, bevel=0.07)
+    p.drum((0, 0, 1.8), R + 0.6, R + 0.6, 0.8, CR, seg=16, chip=0.06, bevel=0.06)
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        p.block((math.cos(a) * (R + 2.6), math.sin(a) * (R + 2.6), 0.4), (2.4, 2.4, 0.8), PL, chip=0.05, cuts=1)
+    for k in range(6):
+        a = k * math.tau / 6 + math.pi / 6
+        x, y = math.cos(a) * (R - 1.0), math.sin(a) * (R - 1.0)
+        p.drum((x, y, 2.2 + 4.6), 0.75, 0.75, 9.2, OK, seg=8, chip=0.03, bevel=0.04)
+        p.block((x, y, 2.4), (1.8, 1.8, 0.5), PL, chip=0.04, cuts=1)
+        p.block((x, y, 11.6), (1.5, 1.5, 0.6), GD, chip=0.0, cuts=0, bevel=0.04)
+    p.drum((0, 0, 11.9), R + 0.3, R + 0.3, 0.9, OK, seg=12, chip=0.03, bevel=0.05)
+    rr = [R + 2.6, R + 0.6, R - 2.2, R - 5.2, 2.2, 0.5]
+    hh = [0.8, 1.1, 1.6, 2.0, 1.8]
+    z = 12.4
+    for i in range(5):
+        p.drum((0, 0, z + hh[i] / 2), rr[i], rr[i + 1] + 0.3, hh[i], LF if i % 2 == 0 else L2, seg=14, chip=0.05, bevel=0.05)
+        z += hh[i] - 0.15
+    p.drum((0, 0, z + 0.3), 0.9, 0.9, 0.9, GD, seg=8, chip=0.0, bevel=0.04)
+    p.block((0, 0, z + 1.8), (0.35, 0.35, 2.4), GD, chip=0.0, cuts=0, bevel=0.03)
+    p.drum((0, 0, 3.0), 2.3, 2.5, 1.6, PL, seg=10, chip=0.1, bevel=0.06)
+    p.drum((0, 0, 4.0), 1.8, 1.8, 0.5, CR, seg=10, chip=0.04, bevel=0.05)
+    for sy in (-1,):
+        for k in range(3):
+            p.block((0, -R - 1.2 - k * 1.0, 1.4 - k * 0.3), (6.0 - k * 0.6, 1.4, 1.2 - k * 0.3), PL, chip=0.05, cuts=1)
+    return p.done()
+
+
+def build_shrine_glow():
+    p = P3("Elder_Shrine_Glow", [M_GLOW])
+    p.block((0, 0, 7.0), (0.9, 0.3, 4.2), 0, chip=0, cuts=0, bevel=0)
+    p.block((0, 0, 7.0), (0.3, 0.9, 4.2), 0, chip=0, cuts=0, bevel=0)
+    for k in range(6):
+        a = k * math.tau / 6 + math.pi / 6
+        p.block((math.cos(a) * 8.5, math.sin(a) * 8.5, 10.4), (0.7, 0.7, 1.0), 0, chip=0, cuts=0, bevel=0)
+    return p.done()
+
+
+def build_shrine_sword():
+    p = P3("Elder_Shrine_Sword", MATS)
+    p.block((0, 0, 6.6), (0.5, 0.16, 4.8), GD, chip=0.0, cuts=0, bevel=0.03)
+    p.block((0, 0, 9.2), (2.4, 0.35, 0.4), GD, chip=0.0, cuts=0, bevel=0.03)
+    p.block((0, 0, 10.2), (0.35, 0.35, 1.6), BK, chip=0.0, cuts=0, bevel=0.03)
+    p.block((0, 0, 11.2), (0.7, 0.7, 0.6), GD, chip=0.0, cuts=0, bevel=0.03)
+    return p.done()
+
+
+def build_shrine_bench():
+    p = P3("Elder_Shrine_Bench", MATS)
+    for sx in (-1, 1):
+        p.block((sx * 15.0, -6.0, 1.3), (1.8, 5.0, 0.7), OK, chip=0.03, cuts=1)
+        for sy in (-1, 1):
+            p.block((sx * 15.0, -6.0 + sy * 2.0, 0.5), (1.4, 0.5, 1.0), OK, chip=0.02, cuts=0)
+    p.drum((-8.0, -14.0, 1.4), 1.6, 1.3, 1.6, GD, seg=10, chip=0.02, bevel=0.05)
+    return p.done()
+
+
 BUILDS = {
+    "shrine": [build_shrine, build_shrine_glow, build_shrine_sword, build_shrine_bench],
     "apothecary": [build_apothecary, build_apothecary_glow, build_herbs, build_cauldron, build_planter],
     "teahouse": [build_teahouse, build_tea_glow, build_tea_table, build_tea_urn],
     "lodge": [build_lodge, build_lodge_glow, build_haystack, build_trough, build_perch, build_fence],
