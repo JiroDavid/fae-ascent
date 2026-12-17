@@ -207,11 +207,11 @@ def sample(x, z):
         if rn >= 1.0:
             ground = min(ground, mountain_top)
 
-    tw = abs(B) / (1 + fbm(x, z, 25, 25, 2) * 0.12)
+    tw = abs(B) / (1 + fbm(x, z, 16, 25, 3) * 0.3)
     if -0.02 < A < 0.10 and tw < 0.06:
         cut = 1 - sm(0.035, 0.06, tw)
         ground = lerp(ground, 150.0, cut)
-        arch = 150 + 38 + 26 * math.sqrt(max(0.0, 1 - (tw / 0.06) ** 2))
+        arch = 150 + 36 + 28 * math.sqrt(max(0.0, 1 - (tw / 0.06) ** 2)) + fbm(x, z, 14, 27, 3) * 12
         if mountain_top - arch >= 24 and cut > 0.5:
             roof = arch
 

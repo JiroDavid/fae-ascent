@@ -168,11 +168,11 @@ local function sample(x, z)
 		end
 	end
 
-	local tw = math.abs(B) / (1 + fbm(x, z, 25, 25, 2) * 0.12)
+	local tw = math.abs(B) / (1 + fbm(x, z, 16, 25, 3) * 0.3)
 	if A > -0.02 and A < 0.10 and tw < 0.06 then
 		local cut = 1 - sm(0.035, 0.06, tw)
 		ground = lerp(ground, 150.0, cut)
-		local arch = 150 + 38 + 26 * math.sqrt(math.max(0, 1 - (tw / 0.06) ^ 2))
+		local arch = 150 + 36 + 28 * math.sqrt(math.max(0, 1 - (tw / 0.06) ^ 2)) + fbm(x, z, 14, 27, 3) * 12
 		if mtop - arch >= 24 and cut > 0.5 then
 			roof = arch
 		end
