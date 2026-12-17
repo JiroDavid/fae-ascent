@@ -79,7 +79,29 @@ def build_rack():
     return p.done()
 
 
-BUILDS = {"chimes": [build_chimes, build_chimes_glow], "planter": [build_planter], "rack": [build_rack]}
+def build_lamp():
+    p = P3("Elder_Lamp_Body", MATS)
+    p.block((0, 0, 0.35), (1.5, 1.5, 0.7), PL, chip=0.03, cuts=1, bevel=0.05)
+    p.block((0, 0, 3.4), (0.55, 0.55, 6.2), BK, chip=0.03, cuts=1, bevel=0.05)
+    p.block((0, 0, 6.6), (0.9, 0.9, 0.3), GD, chip=0.0, cuts=0, bevel=0.04)
+    p.block((0.9, 0, 6.2), (1.8, 0.35, 0.35), OK, chip=0.03, cuts=1, bevel=0.04)
+    p.block((1.8, 0, 5.8), (0.08, 0.08, 0.8), BK, chip=0.0, cuts=0, bevel=0.0)
+    p.block((1.8, 0, 5.35), (1.3, 1.3, 0.22), GD, chip=0.0, cuts=0, bevel=0.04)
+    p.block((1.8, 0, 4.2), (1.3, 1.3, 0.22), GD, chip=0.0, cuts=0, bevel=0.04)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.block((1.8 + sx * 0.58, sy * 0.58, 4.78), (0.13, 0.13, 1.2), OK, chip=0.0, cuts=0, bevel=0.0)
+    p.block((1.8, 0, 5.6), (0.6, 0.6, 0.3), LF, chip=0.0, cuts=0, bevel=0.03)
+    return p.done()
+
+
+def build_lamp_glow():
+    p = P3("Elder_Lamp_Glow", [M_GLOW])
+    p.block((1.8, 0, 4.78), (0.85, 0.85, 1.0), 0, chip=0, cuts=0, bevel=0)
+    return p.done()
+
+
+BUILDS = {"lamp": [build_lamp, build_lamp_glow], "chimes": [build_chimes, build_chimes_glow], "planter": [build_planter], "rack": [build_rack]}
 
 
 def run(name):
