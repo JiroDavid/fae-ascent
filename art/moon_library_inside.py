@@ -58,7 +58,6 @@ def build_body():
     sw = HW / 2 - DWD / 2
     for sx in (-1, 1):
         p.block((sx * (DWD / 2 + sw / 2), fy, zc), (sw, HT, hh), LI, chip=0.1, cuts=2, bevel=0.08)
-    p.block((0, fy, 6.6), (DWD, HT, 1.2), LI, chip=0.1, cuts=1, bevel=0.08)
     p.block((0, HY, 7.6), (HW + 1.0, HD + 1.0, 0.7), NV, chip=0.04, cuts=2)
     p.gable_roof(0, HY, 7.8, 15.4, 4.5, 3.8, IN, SV, over=1.4)
     p.block((0, -13.7, 3.0), (4.4, 0.8, 5.4 + 0.0), NV, chip=0.02, cuts=1, bevel=0.05) if False else None
