@@ -4,12 +4,13 @@ local InsertService = game:GetService("InsertService")
 local MaterialService = game:GetService("MaterialService")
 
 local VibeData = require(script.Parent.VibeData) :: any
+local VibeWater = require(script.Parent.VibeWater) :: any
 
 local VibeBuild = {}
 VibeBuild.Origin = Vector3.new(9000, 0, 0)
 VibeBuild.Scale = 1.6
 
-local KIT = 104317914836871
+local KIT = 104356242146538
 
 local TEXTURES: { [string]: { number } } = {
 	stone = { 93055750515393, 122931178338828, 120044419064568 },
@@ -35,7 +36,6 @@ local CARDS: { [string]: number } = {
 	FlowerWhite = 106034884840722,
 	Blossom = 134949379720669,
 }
-local FALLS = 137011369076839
 local GLOW = Color3.fromRGB(255, 128, 36)
 
 local function uri(id: number): string
@@ -62,7 +62,7 @@ local function variants()
 	end
 end
 
-local function loadKit(): { [string]: MeshPart }
+function VibeBuild.loadKit(): { [string]: MeshPart }
 	local model = InsertService:LoadAsset(KIT)
 	local found: { [string]: MeshPart } = {}
 	for _, d in model:GetDescendants() do
@@ -97,6 +97,12 @@ local function dress(part: MeshPart, mat: string)
 		part.Color = GLOW
 		part.CanCollide = false
 		part.CastShadow = false
+	elseif mat == "Foam" or mat == "LipWater" then
+		part.Material = if mat == "Foam" then Enum.Material.SmoothPlastic else Enum.Material.Glass
+		part.Transparency = if mat == "Foam" then 0.15 else 0.45
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CastShadow = false
 	elseif info.tex ~= "" then
 		part.Material = BASE[info.tex]
 		part.MaterialVariant = "FA_" .. info.tex
@@ -121,65 +127,125 @@ local function folder(name: string, parent: Instance): Folder
 	return new
 end
 
-local function water()
-	local o, s = VibeBuild.Origin, VibeBuild.Scale
-	local terrain = workspace.Terrain
-	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -20, 180 * s)), Vector3.new(1000, 8, 1200), Enum.Material.Sand)
-	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -8, 180 * s)), Vector3.new(1000, 16, 1200), Enum.Material.Water)
-end
-
-local function falls(root: Instance)
-	local o, s = VibeBuild.Origin, VibeBuild.Scale
-	local f = folder("Waterfalls", root)
-	for i, fall in VibeData.falls do
-		local top = o + Vector3.new(fall[1], fall[2], fall[3]) * s
-		local width = fall[4] * s
+-- one kit piece at `at`; size stretches the piece's own axes, scale is studs per scene unit
+function VibeBuild.piece(kit: { [string]: MeshPart }, name: string, at: CFrame, size: Vector3, scale: number): Model
+	local piece = VibeData.pieces[name]
+	local model = Instance.new("Model")
+	model.Name = name
+	for _, mesh in piece.meshes do
+		local mat: string = mesh[1]
+		local source = kit[name .. "__" .. mat]
+		assert(source, "missing mesh " .. name .. "__" .. mat)
+		local part = source:Clone()
+		part:ClearAllChildren()
+		part.Name = mat
+		dress(part, mat)
+		if name == "Ship" or name == "Skiff" then
+			part.DoubleSided = true
+		end
+		if name:match("^Weeds") then
+			part.CanCollide = false
+		end
+		part.Size = source.Size * size * scale
+		part.CFrame = at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * size * scale)
+		part.Parent = model
+	end
+	local boxes = VibeData.colliders[name]
+	if boxes then
+		for _, mesh in model:GetChildren() do
+			(mesh :: BasePart).CanCollide = false
+		end
+		for _, box in boxes do
+			local wall = Instance.new("Part")
+			wall.Name = "Collider"
+			wall.Anchored = true
+			wall.CanTouch = false
+			wall.CastShadow = false
+			wall.Transparency = 1
+			wall.Size = Vector3.new(box[4], box[5], box[6]) * size * scale
+			wall.CFrame = at
+				* CFrame.new(Vector3.new(box[1], box[2], box[3]) * size * scale)
+				* CFrame.Angles(0, box[7], 0)
+				* CFrame.Angles(0, 0, box[8])
+			wall.Parent = model
+		end
+	end
+	for _, light in piece.lights do
 		local holder = Instance.new("Part")
-		holder.Name = "Fall" .. i
+		holder.Name = "Lamp"
 		holder.Anchored = true
 		holder.CanCollide = false
 		holder.CanQuery = false
+		holder.CanTouch = false
 		holder.Transparency = 1
-		holder.Size = Vector3.new(width, 1, 4)
-		holder.CFrame = CFrame.new(top.X, 0.5, top.Z)
-		holder.Parent = f
-		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		a.Parent, b.Parent = holder, holder
-		a.WorldPosition = top
-		b.WorldPosition = Vector3.new(top.X, -1, top.Z)
-		for layer = 1, 2 do
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = a, b
-			beam.Texture = uri(FALLS)
-			beam.TextureMode = Enum.TextureMode.Static
-			beam.TextureLength = 22 * layer
-			beam.TextureSpeed = -0.9 * layer
-			beam.Width0 = width * (if layer == 1 then 0.9 else 0.6)
-			beam.Width1 = width * (if layer == 1 then 1.35 else 0.9)
-			beam.Transparency = NumberSequence.new(0.05)
-			beam.FaceCamera = true
-			beam.LightInfluence = 0.6
-			beam.Brightness = 1.4
-			beam.Segments = 1
-			beam.ZOffset = layer * 0.5
-			beam.Parent = holder
-		end
-		local mist = Instance.new("ParticleEmitter")
-		mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		mist.Color = ColorSequence.new(Color3.fromRGB(214, 232, 245))
-		mist.Size = NumberSequence.new(width * 0.5, width * 1.3)
-		mist.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, 0.78),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		mist.Lifetime = NumberRange.new(3, 5)
-		mist.Rate = 6
-		mist.Speed = NumberRange.new(1, 4)
-		mist.SpreadAngle = Vector2.new(60, 60)
-		mist.LightInfluence = 0.8
-		mist.Parent = holder
+		holder.Size = Vector3.one
+		holder.CFrame = at * CFrame.new(Vector3.new(light[1], light[2], light[3]) * size * scale + Vector3.new(0, 0, -1.4))
+		local lamp = Instance.new("PointLight")
+		lamp.Color = Color3.fromRGB(255, 152, 62)
+		lamp.Range = 22
+		lamp.Brightness = 1.6
+		lamp.Shadows = false
+		lamp.Parent = holder
+		holder.Parent = model
 	end
+	return model
+end
+
+VibeBuild.variants = variants
+
+-- cliff rock is placed for the outside view; push it back out of any room it pokes into
+function VibeBuild.clearRooms(houses: { Model }, rocks: Instance)
+	local only = OverlapParams.new()
+	only.FilterType = Enum.RaycastFilterType.Include
+	only.FilterDescendantsInstances = { rocks }
+	local moved = 0
+	for _, house in houses do
+		local mesh = house:FindFirstChild("Plaster") :: BasePart?
+		if not mesh then
+			continue
+		end
+		-- the colliders cover every storey, the plaster mesh only the upper ones
+		local turn = CFrame.new(mesh.Position) * mesh.CFrame.Rotation
+		local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, c in house:GetChildren() do
+			if c.Name == "Collider" then
+				local p = turn:PointToObjectSpace((c :: BasePart).Position)
+				low, high = low:Min(p), high:Max(p)
+			end
+		end
+		if low.X > high.X then
+			continue
+		end
+		low += Vector3.yAxis * 2
+		local room = turn * CFrame.new((low + high) / 2)
+		local size = (high - low) * Vector3.new(0.85, 1, 0.85)
+		for _ = 1, 6 do
+			local hits = workspace:GetPartsInPart((function()
+				local probe = Instance.new("Part")
+				probe.Anchored = true
+				probe.Size = size
+				probe.CFrame = room
+				probe.Transparency = 1
+				probe.Parent = workspace
+				task.defer(probe.Destroy, probe)
+				return probe
+			end)(), only)
+			if #hits == 0 then
+				break
+			end
+			local done: { [Instance]: boolean } = {}
+			for _, hit in hits do
+				local rock = hit.Parent :: Model
+				if not done[rock] then
+					done[rock] = true
+					local away = (rock:GetPivot().Position - room.Position) * Vector3.new(1, 0, 1)
+					rock:PivotTo(rock:GetPivot() + (if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis) * 2.5)
+					moved += 1
+				end
+			end
+		end
+	end
+	return moved
 end
 
 function VibeBuild.build()
@@ -188,7 +254,7 @@ function VibeBuild.build()
 		old:Destroy()
 	end
 	variants()
-	local kit = loadKit()
+	local kit = VibeBuild.loadKit()
 	local root = Instance.new("Folder")
 	root.Name = "VibeSample"
 	local o, s = VibeBuild.Origin, VibeBuild.Scale
@@ -199,42 +265,8 @@ function VibeBuild.build()
 		local piece = VibeData.pieces[name]
 		local at = CFrame.new(o + Vector3.new(item[2], item[3], item[4]) * s) * CFrame.Angles(0, item[5], 0)
 		local size = Vector3.new(item[6], item[7], item[8])
-		local model = Instance.new("Model")
-		model.Name = name
-		for _, mesh in piece.meshes do
-			local mat: string = mesh[1]
-			local source = kit[name .. "__" .. mat]
-			assert(source, "missing mesh " .. name .. "__" .. mat)
-			local part = source:Clone()
-			part:ClearAllChildren()
-			part.Name = mat
-			dress(part, mat)
-			if name == "Ship" or name == "Skiff" then
-				part.DoubleSided = true
-			end
-			part.Size = source.Size * size * s
-			part.CFrame = at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * size * s)
-			part.Parent = model
-		end
-		for _, light in piece.lights do
-			local holder = Instance.new("Part")
-			holder.Name = "Lamp"
-			holder.Anchored = true
-			holder.CanCollide = false
-			holder.CanQuery = false
-			holder.CanTouch = false
-			holder.Transparency = 1
-			holder.Size = Vector3.one
-			holder.CFrame = at * CFrame.new(Vector3.new(light[1], light[2], light[3]) * size * s + Vector3.new(0, 0, -1.4))
-			local lamp = Instance.new("PointLight")
-			lamp.Color = Color3.fromRGB(255, 152, 62)
-			lamp.Range = 22
-			lamp.Brightness = 1.6
-			lamp.Shadows = false
-			lamp.Parent = holder
-			holder.Parent = model
-			lamps += 1
-		end
+		local model = VibeBuild.piece(kit, name, at, size, s)
+		lamps += #piece.lights
 		if index % 2 == 0 then
 			for _, spot in piece.smoke do
 				local vent = Instance.new("Part")
@@ -276,9 +308,18 @@ function VibeBuild.build()
 		end
 	end
 
-	falls(root)
 	root.Parent = workspace
-	water()
+	local houses = {}
+	for _, m in root:GetDescendants() do
+		if m:IsA("Model") and m.Name:match("^House") then
+			table.insert(houses, m)
+		end
+	end
+	local rocks = root:FindFirstChild("Cliffs")
+	if rocks then
+		VibeBuild.clearRooms(houses, rocks)
+	end
+	VibeWater.apply(root, o, s, VibeData.falls)
 	return { placed = #VibeData.placed, lamps = lamps }
 end
 

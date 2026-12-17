@@ -4,6 +4,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 exec(open(os.path.join(HERE, "vibe_kit.py")).read())
+FALLS = [((-18, 90, 49), 8), ((35, 92, 38), 10), ((52, 92, 39), 5), ((9, 143, 32), 11), ((-27, 58, 28), 5), ((66, 62, 26), 5)]
+COLLIDERS = {}
+for _part in ("cliffs", "ship", "interiors", "water"):
+    _path = os.path.join(HERE, "parts", _part + ".py")
+    if os.path.exists(_path):
+        exec(open(_path).read())
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -21,6 +27,7 @@ PIECES = [rock("RockA", 1), rock("RockB", 2), rock("RockC", 3, 0.8),
           mountain("PeakA", 1), mountain("PeakB", 5),
           walkway("Walk", 1), garland("Garland", 46, 1), reeds("Reeds", 1), lilies("Lilies", 1), stall("Stall", 1, "SlateRed")]
 
+PIECES += EXTRA_PIECES
 kit = bpy.data.collections.new("kit")
 scene.collection.children.link(kit)
 PARTS = {}
@@ -99,7 +106,7 @@ put("Hanging", -27, -4, 23, 0.15, 0.8)
 put("HouseC", -33, -2, 24, math.pi / 2)
 put("HouseB", -29, 26, 14, math.pi / 2 - 0.25)
 mass(-30, -26, 20, 34, 14, 6.0, 0.9)
-put("HouseB", -22, foot_y + 24, 3, math.pi / 2 - 0.5, 0.85)
+put("HouseB", -22, foot_y + 24, 3, math.pi / 2 - 0.5, 1.0)
 put("OakB", -38, 14, 34, 1.0, 1.1)
 put("OakA", -40, -34, 36, 2.0)
 
@@ -126,8 +133,8 @@ put("Barrel", 6, foot_y + 22, 2.9)
 put("Crate", 24, foot_y + 25, 2.9, 0.2, 0.8)
 put("Ship", 17, foot_y + 40, 0.0, 0.12)
 put("Skiff", -1, foot_y + 9, 0.0, 1.2)
-put("Skiff", 19, -14, 0.0, -0.4)
-put("Skiff", 33, 50, 0.0, 2.3)
+put("Skiff", 14, -18, 0.0, -0.4)
+put("Skiff", 26, 58, 0.0, 2.3)
 
 # right side: rock islet in front, terraced town cliffs behind
 mass(22, 28, -30, -24, 5, 5.0, 0.8)
@@ -148,7 +155,7 @@ for k in range(4):
 put("Crate", 30, 30, 2.6, 0.4)
 put("Barrel", 31, 44, 2.6)
 mass(30, 36, 2, 14, 7, 5.0, 0.8)
-put("HouseB", 34, 8, 6, -math.pi / 2 + 0.35, 0.8)
+put("HouseB", 34, 8, 6, -math.pi / 2 + 0.35, 1.0)
 put("Sakura", 31, -1, 7, 1.0, 0.65)
 dress(30, 10, 7, 5, 10)
 put("StepA", 28, 14, 5.5, math.pi / 2, 0.6)
@@ -166,7 +173,7 @@ for k in range(3):
 put("Stall", 33, -9.5, 2.4, -0.2, 0.8)
 put("Crate", 26, -8, 2.4, 0.7, 0.8)
 put("Barrel", 28, -12, 2.4, 0, 0.8)
-put("Skiff", 21, -4, 0.0, 0.3)
+put("Skiff", 16, -3, 0.0, 0.3)
 mass(36, 42, -36, -18, 14, 6.0, 0.9)
 put("OakB", 37, -24, 13, 2.2, 0.8)
 dress(34, -26, 9, 4, 10)
@@ -201,8 +208,9 @@ put("PeakB", 60, 420, -10, 2.0, 1.5)
 put("PeakA", 210, 300, -15, 3.1, 1.0)
 put("PeakB", -260, 200, -15, 1.0, 0.9)
 
-FALLS = [((-18, 90, 49), 8), ((35, 92, 38), 10), ((52, 92, 39), 5), ((9, 143, 32), 11), ((-27, 58, 28), 5), ((66, 62, 26), 5)]
 CAMERA = {"pos": (-4, -68, 52), "look": (-4, 8, 13), "fov": 68}
+
+placed += EXTRA_PLACED
 
 LIGHTS = []
 view = bpy.data.collections.new("view")
@@ -331,6 +339,12 @@ if "--export" in sys.argv:
         ls = ", ".join(f"{{ {fmt(rb(l))} }}" for l in lights)
         sm = ", ".join(f"{{ {fmt(rb(l))} }}" for l in SMOKE[n])
         out.append(f"\t\t{n} = {{ meshes = {{ {ms} }}, lights = {{ {ls} }}, smoke = {{ {sm} }} }},")
+    out += ["\t},", "\tcolliders = {"]
+    for n, boxes in COLLIDERS.items():
+        rows = []
+        for cx, cy, cz, sx, sy, sz, rz, ry in boxes:
+            rows.append(f"{{ {fmt(rb((cx, cy, cz)))}, {fmt((sx, sz, sy))}, {rz:.4f}, {ry:.4f} }}")
+        out.append(f"\t\t{n} = {{ {', '.join(rows)} }},")
     out += ["\t},", "\tmats = {"]
     for k, (tex, tile, tint, rough) in MATS.items():
         out.append(f'\t\t{k} = {{ tex = "{tex or ""}", tile = {tile}, tint = {{ {fmt(tint)} }} }},')
