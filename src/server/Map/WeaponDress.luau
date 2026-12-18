@@ -70,9 +70,9 @@ local BARRACKS: { Spec } = {
 	{ piece = "DShieldRail", at = plan(12.0, 11.0), face = Vector3.new(-1, 0, 0), wall = true, h = 7.2, name = "ShieldWall", floor = HALL, fill = { "WShieldRound", "WShieldKite", "WShieldRound" } },
 	{ piece = "DRackWall", at = plan(14.0, -4.0), face = Vector3.new(0, 0, -1), wall = true, h = 3.2, name = "AxeRack", floor = HALL, fill = { "WWarAxe", "WWarhammer", "WMace" } },
 	-- the bunk hall: crossed swords over the bunks between the back windows, the order's mural on the west gable
-	{ piece = "DPlaque", at = plan(-34.0, 14.0), face = INTO_BACK, wall = true, h = 7.6, floor = HALL, name = "CrossedSwords", fill = { "WArming", "WArming", "WShieldKite" }, ws = 0.95 },
-	{ piece = "DPlaque", at = plan(-22.0, 14.0), face = INTO_BACK, wall = true, h = 7.6, floor = HALL, name = "CrossedSwords", fill = { "WLongsword", "WLongsword", "WShieldRound" }, ws = 0.85 },
-	{ piece = "DPlaque", at = plan(-10.0, 14.0), face = INTO_BACK, wall = true, h = 7.6, floor = HALL, name = "CrossedSwords", fill = { "WFalchion", "WFalchion", "WShieldKite" }, ws = 0.95 },
+	{ piece = "DPlaque", at = plan(-34.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WArming", "WArming", "WShieldKite" }, ws = 1.45 },
+	{ piece = "DPlaque", at = plan(-22.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WLongsword", "WLongsword", "WShieldRound" }, ws = 1.25 },
+	{ piece = "DPlaque", at = plan(-10.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WFalchion", "WFalchion", "WShieldKite" }, ws = 1.45 },
 	-- high in the west gable over the window, where nothing stands in front of it
 	{ piece = "DMural", at = plan(-40.0, 5.0), face = Vector3.new(1, 0, 0), wall = true, h = 15.0, name = "OrderMural", floor = HALL, s = 0.9 },
 	-- the training yard
@@ -99,7 +99,9 @@ local function build(spec: Spec, folder: Instance, skip: { Instance }): Model
 	if spec.fill then
 		local ws = (spec.ws or 1) * s
 		for i, w in spec.fill do
-			Weapons.mount(spec.piece, cf, s, i, w, ws, faction, model)
+			-- a shield on a plaque stays plaque-sized while the crossed blades behind it reach past its rim
+			local k = if spec.piece == "DPlaque" and w:match("^WShield") then 0.95 / (spec.ws or 1) else 1
+			Weapons.mount(spec.piece, cf, s, i, w, ws * k, faction, model)
 		end
 	end
 	if spec.box then
@@ -187,7 +189,34 @@ function Dress.forge(root: Instance?)
 		local x = y:Cross(z).Unit
 		local cf = CFrame.fromMatrix(tip + up * (w.hi[2] * s - s * 0.3), x, y, x:Cross(y).Unit)
 		local holder = backup("FMonumentSwordV")
-		for _, n in { "Steel", "Gold", "Cloth", "Timber" } do
+		-- the Rune mesh holds the old sword's gem as well as the plinth's eight rune plates, so the plates are
+		-- rebuilt from art/forge_kit.py monument() (radius 7.28, height 2.7) and the mesh goes with the old sword
+		local rune = mon:FindFirstChild("Rune") :: BasePart?
+		if rune then
+			local pv = mon:GetPivot()
+			local k = rune.Size.X / (2 * 7.33)
+			local plates = Instance.new("Model")
+			plates.Name = "RunePlates"
+			for i = 0, 7 do
+				local a = i / 8 * math.pi * 2
+				local out = pv:VectorToWorldSpace(Vector3.new(-math.cos(a), 0, math.sin(a)))
+				local at = pv:PointToWorldSpace(Vector3.new(-math.cos(a) * 7.28 * k, 2.7 * k, math.sin(a) * 7.28 * k))
+				local p = Instance.new("Part")
+				p.Name = "Rune"
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.Material = rune.Material
+				p.Color = rune.Color
+				p.Size = Vector3.new(0.5, 1.2, 0.1) * k
+				p.CFrame = CFrame.lookAt(at, at + out)
+				p.Parent = plates
+			end
+			plates.Parent = mon
+		end
+		for _, n in { "Steel", "Gold", "Cloth", "Timber", "Rune" } do
 			local p = mon:FindFirstChild(n)
 			if p then
 				stash(p, holder)
