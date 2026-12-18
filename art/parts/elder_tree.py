@@ -152,31 +152,6 @@ def gt_trunk(name):
             p.box("BarkDark", (1.4, 1.6, 1.5), c + t * x + n * 0.8 + Vector((0, 0, zz)), rz=a + math.pi / 2)
     p.box("Rune", (7.2, 0.3, 10.5), c + n * 0.2 + Vector((0, 0, 5.2)), rz=a + math.pi / 2)
     p.mark("HeartDoor", c.x + n.x * 4, c.y + n.y * 4, 0, a + math.pi / 2)
-    # the Elder Blade, driven into the trunk between two turns of the walkway
-    a = GT_FOOT - 0.55
-    z = gt_lane_mid(a)
-    base = gt_pt(a, gt_surface(a, z) - 8, z + 7)
-    out = Vector((math.cos(a), math.sin(a), -0.3)).normalized()
-    side = Vector((-math.sin(a), math.cos(a), 0))
-    tip = base
-    hilt = base + out * 44
-    p.beam("Steel", tip, hilt, 6.0, 1.1)
-    p.beam("Steel", tip + out * 2, hilt - out * 1, 1.4, 1.7)
-    p.beam("Rune", tip + out * 10, hilt - out * 2.5, 0.9, 1.9)
-    p.beam("Gold", hilt - side * 11, hilt + side * 11, 2.4, 2.2)
-    for s in (-1, 1):
-        p.beam("Gold", hilt + side * s * 10, hilt + side * s * 12.5 + out * 2.5, 1.8, 1.8)
-        p.box("Rune", (1.5, 1.5, 1.5), hilt + side * s * 12.6 + out * 2.6, rz=a + 0.78)
-    p.box("Rune", (2.2, 2.2, 2.2), hilt + out * 0.4 + Vector((0, 0, 1.3)), rz=a + 0.78)
-    grip = hilt + out * 13
-    p.beam("Timber", hilt + out * 1.0, grip, 2.0, 2.0)
-    for k in range(6):
-        q = hilt + out * (2.0 + k * 1.8)
-        p.beam("ClothRed", q, q + out * 0.9, 2.3, 2.3)
-    p.box("Gold", (3.6, 3.6, 3.6), grip + out * 1.8, rz=a)
-    p.box("Rune", (1.6, 1.6, 1.6), grip + out * 3.9, rz=a + 0.78)
-    p.spirit(tuple(hilt + out * 2))
-    p.spirit(tuple(tip + out * 22))
     # collision: rings of thick boards hugging the trunk up to the crown terrace
     z = 0.0
     while z < GT_TOP + 12:
