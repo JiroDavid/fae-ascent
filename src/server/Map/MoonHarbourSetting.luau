@@ -1004,7 +1004,7 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 	local placed = 0
 
 	local function put(group: string, name: string, pos: Vector3, yaw: number, k: number)
-		local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), Vector3.one * k, VibeBuild.Scale)
+		local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), Vector3.one * k, VibeBuild.Scale, "moon")
 		MoonVibeBuild.tint(model, MoonVibeBuild.Roofs[1])
 		model.WorldPivot = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 		model.Parent = setting:FindFirstChild(group)

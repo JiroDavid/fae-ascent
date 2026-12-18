@@ -193,6 +193,7 @@ type Mark = { kind: string, cf: CFrame, r: number }
 
 local Streets = require(script.Parent.ElderStreets) :: any
 local LightPass = require(script.Parent.LightPass) :: any
+local Flora = require(script.Parent.Flora) :: any
 local Data: any
 local kit: { [string]: MeshPart }
 local rng = Random.new(2112)
@@ -396,6 +397,10 @@ local function piece(name: string, at: CFrame, kv: any): Model
 	local first: BasePart? = nil
 	for _, mesh in data.meshes do
 		local mat: string = mesh[1]
+		if Flora.isCard(mat) then
+			Flora.card(model, name, mat, at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * u), u, "elder")
+			continue
+		end
 		local source = kit[name .. "__" .. mat]
 		assert(source, "missing mesh " .. name .. "__" .. mat)
 		local part = source:Clone()

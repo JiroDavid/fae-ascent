@@ -10,6 +10,7 @@ local ForgeData = require(script.Parent.ForgeVibeData) :: any
 local StreetData = require(script.Parent.ForgeStreetData) :: any
 local Shape = require(script.Parent.ForgeBuild) :: any
 local Streets = require(script.Parent.ForgeStreets) :: any
+local Flora = require(script.Parent.Flora) :: any
 local LightPass = require(script.Parent.LightPass) :: any
 
 local ForgeVibeBuild = {}
@@ -299,6 +300,12 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 	local u = kv * SCALE
 	for _, mesh in data.meshes do
 		local mat: string = mesh[1]
+		if Flora.isCard(mat) then
+			Flora.card(model, name, mat, at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * u), u, "forge")
+			if not Flora.keepsCard(name, mat) then
+				continue
+			end
+		end
 		local source = forgeKit[name .. "__" .. mat]
 		if not source then
 			missing[name] = true
@@ -308,6 +315,9 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 		part:ClearAllChildren()
 		part.Name = mat
 		dress(part, mat)
+		if Flora.isCard(mat) then
+			Flora.foliage(part, "forge")
+		end
 		if name:match("^FBanner") or name == "FLavaFall" then
 			part.DoubleSided = true
 		end
@@ -379,7 +389,7 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 end
 
 local function vibePiece(name: string, at: CFrame, kv: Vector3): Model
-	local model = VibeBuild.piece(vibeKit, name, at, kv, SCALE)
+	local model = VibeBuild.piece(vibeKit, name, at, kv, SCALE, "forge")
 	for _, d in model:GetDescendants() do
 		if d:IsA("PointLight") then
 			d.Color = LAMP

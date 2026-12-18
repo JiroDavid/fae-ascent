@@ -5,6 +5,7 @@ local MaterialService = game:GetService("MaterialService")
 
 local VibeData = require(script.Parent.VibeData) :: any
 local VibeWater = require(script.Parent.VibeWater) :: any
+local Flora = require(script.Parent.Flora) :: any
 
 local VibeBuild = {}
 VibeBuild.Origin = Vector3.new(9000, 0, 0)
@@ -128,18 +129,29 @@ local function folder(name: string, parent: Instance): Folder
 end
 
 -- one kit piece at `at`; size stretches the piece's own axes, scale is studs per scene unit
-function VibeBuild.piece(kit: { [string]: MeshPart }, name: string, at: CFrame, size: Vector3, scale: number): Model
+-- home picks the flower palette (elder, moon, forge or sample), default the one set by the running build
+function VibeBuild.piece(kit: { [string]: MeshPart }, name: string, at: CFrame, size: Vector3, scale: number, home: string?): Model
 	local piece = VibeData.pieces[name]
 	local model = Instance.new("Model")
 	model.Name = name
 	for _, mesh in piece.meshes do
 		local mat: string = mesh[1]
+		local card = Flora.isCard(mat)
+		if card then
+			Flora.card(model, name, mat, at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * size * scale), size * scale, home)
+			if not Flora.keepsCard(name, mat) then
+				continue
+			end
+		end
 		local source = kit[name .. "__" .. mat]
 		assert(source, "missing mesh " .. name .. "__" .. mat)
 		local part = source:Clone()
 		part:ClearAllChildren()
 		part.Name = mat
 		dress(part, mat)
+		if card then
+			Flora.foliage(part, home)
+		end
 		if name == "Ship" or name == "Skiff" then
 			part.DoubleSided = true
 		end
@@ -257,6 +269,7 @@ function VibeBuild.build(opts: { origin: Vector3?, name: string?, onLake: boolea
 		old:Destroy()
 	end
 	variants()
+	Flora.homeland = "sample"
 	local kit = VibeBuild.loadKit()
 	local root = Instance.new("Folder")
 	root.Name = rootName

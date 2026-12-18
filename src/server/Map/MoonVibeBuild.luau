@@ -113,7 +113,7 @@ local function put(where: string, name: string, pos: Vector3, yaw: number, size:
 		then size
 		elseif typeof(size) == "number" then Vector3.one * size
 		else Vector3.one
-	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE)
+	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE, "moon")
 	tint(model, roleRoof(name))
 	model.WorldPivot = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 	model.Parent = Streets.group(where)

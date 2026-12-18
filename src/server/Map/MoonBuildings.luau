@@ -4,6 +4,7 @@
 local InsertService = game:GetService("InsertService")
 
 local Data = require(script.Parent.MoonBuildData) :: any
+local Flora = require(script.Parent.Flora) :: any
 
 local MoonBuildings = {}
 
@@ -194,6 +195,10 @@ function MoonBuildings.place(name: string, at: CFrame, k: number, roof: Color3?)
 	model.Name = name
 	for _, mesh in data.meshes do
 		local mat: string = mesh[1]
+		if Flora.isCard(mat) then
+			Flora.card(model, name, mat, at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * u), Vector3.one * u, "moon")
+			continue
+		end
 		local source = kit[name .. "__" .. mat]
 		assert(source, "missing mesh " .. name .. "__" .. mat)
 		local part = source:Clone()

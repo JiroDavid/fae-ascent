@@ -5,6 +5,7 @@ local InsertService = game:GetService("InsertService")
 
 local VibeData = require(script.Parent.VibeData) :: any
 local StreetData = require(script.Parent.MoonStreetData) :: any
+local Flora = require(script.Parent.Flora) :: any
 local Buildings = require(script.Parent.MoonBuildings) :: any
 
 local MoonStreets = {}
@@ -247,6 +248,10 @@ function MoonStreets.piece(where: string, name: string, at: CFrame, size: Vector
 	model.Name = name
 	for _, mesh in piece.meshes do
 		local mat: string = mesh[1]
+		if Flora.isCard(mat) then
+			Flora.card(model, name, mat, at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * size * SCALE), size * SCALE, "moon")
+			continue
+		end
 		local source = moonKit[name .. "__" .. mat]
 		assert(source, "missing mesh " .. name .. "__" .. mat)
 		local part = source:Clone()
