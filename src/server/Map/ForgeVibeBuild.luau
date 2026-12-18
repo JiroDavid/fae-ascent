@@ -1,21 +1,26 @@
 --!strict
--- The Forge in the dockside sample's style: harbour, terraced forge quarter, grand stair into the volcano and the caldera city.
+-- The Forge laid out street first like old Kyoto: cobbled lanes along the terraces, stair roads between them, a slag
+-- channel with stone bridges, forge squares, and every house fronting a street with its doorway kept clear.
 -- Run from Studio, not at game start: require(ForgeVibeBuild).build()
 local InsertService = game:GetService("InsertService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local VibeBuild = require(script.Parent.VibeBuild) :: any
 local ForgeData = require(script.Parent.ForgeVibeData) :: any
+local StreetData = require(script.Parent.ForgeStreetData) :: any
 local Shape = require(script.Parent.ForgeBuild) :: any
+local Streets = require(script.Parent.ForgeStreets) :: any
 
 local ForgeVibeBuild = {}
 
 local KIT = 94367484481366
+local STREET_KIT = 100798203676095
 local SCALE = 1.6
 local CENTRE: Vector3 = Shape.Centre
 local ALONG = Vector3.new(0.49972245349, 0, -0.866185586049)
 local SIDE = Vector3.new(-0.866185586049, 0, -0.49972245349)
 local UP = Vector3.yAxis
+local NAN = 0 / 0
 
 local CARDS: { [string]: number } = {
 	Leaves = 98514387800402,
@@ -66,40 +71,31 @@ local CARD_TINT: { [string]: Color3 } = {
 }
 local LAMP = Color3.fromRGB(255, 150, 70)
 local LAVA_LIGHT = Color3.fromRGB(255, 96, 32)
-local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)
+local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)NEON.Ember = Color3.fromRGB(255, 112, 40)
 
--- footprint in studs at size 1 (across, deep), and the ground step a piece tolerates under it
-local FOOT: { [string]: { number } } = {
-	FHouseA = { 26, 22 }, FHouseB = { 21, 18 }, FHouseC = { 22, 22 }, FHouseD = { 28, 22 },
-	FSmithy = { 30, 22 }, FFoundry = { 40, 36 }, FHall = { 58, 80 }, FTower = { 15, 15 }, FChimney = { 11, 11 },
-	FStall = { 12, 10 }, FShrine = { 18, 18 }, FBoiler = { 13, 8 }, FCrane = { 9, 9 },
-}
-
--- house widths and depths in kit units, for the door position
-local DOOR: { [string]: { number } } = { FHouseA = { 14, 11 }, FHouseB = { 11, 9 }, FHouseC = { 12, 12 }, FHouseD = { 16, 11 } }
-
-type Opts = { roof: string?, pad: boolean?, keep: boolean?, slack: number?, below: number? }
-
-local forgeKit: { [string]: MeshPart }
+local forgeKit: { [string]: MeshPart } = {}
 local vibeKit: { [string]: MeshPart }
 local rng = Random.new(1717)
-local root: Folder
-local folders: { [string]: Folder } = {}
 local count = 0
-local grid: { [number]: { { any } } } = {}
-local GRID = 64
-local ground = RaycastParams.new()
-ground.FilterType = Enum.RaycastFilterType.Include
+local missing: { [string]: boolean } = {}
+local stats = { seats = 0, npcs = 0, lights = 0 }
 local terrain = workspace.Terrain
-local SLOT_STREET, SLOT_ASH, SLOT_FLAG = 23, 25, 26
-local stats = { buildings = 0, enterable = 0 }
 
 local function W(a: number, b: number): Vector3
 	return CENTRE + ALONG * a + SIDE * b
 end
 
+local function P(a: number, b: number, y: number?): Vector3
+	local w = W(a, b)
+	return Vector3.new(w.X, y or NAN, w.Z)
+end
+
 local function face(dir: Vector3): number
 	return math.atan2(-dir.X, -dir.Z)
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
 end
 
 local YAW_UP = face(-ALONG)
@@ -108,60 +104,70 @@ local function pick<T>(list: { T }): T
 	return list[rng:NextInteger(1, #list)]
 end
 
+-- rays start a little over the designed ground and under any rock roof, so the caldera's overhang never reads as floor
+local function hintY(x: number, z: number): number
+	local g, roof = Shape.sample(x - CENTRE.X, z - CENTRE.Z)
+	local top = math.max(g, 0) + 60
+	if roof and roof < top then
+		top = math.max(roof - 1, g + 4)
+	end
+	return top
+end
+
+local function roofY(x: number, z: number): number
+	local _, roof = Shape.sample(x - CENTRE.X, z - CENTRE.Z)
+	return roof or math.huge
+end
+
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Include
+
 local function probe(p: Vector3): RaycastResult?
-	local hint = Shape.sample(p.X - CENTRE.X, p.Z - CENTRE.Z)
-	return workspace:Raycast(Vector3.new(p.X, math.max(hint, 0) + 45, p.Z), Vector3.new(0, -140, 0), ground)
+	local top = hintY(p.X, p.Z)
+	return workspace:Raycast(Vector3.new(p.X, top, p.Z), Vector3.new(0, -(top + 60), 0), ground)
 end
 
 local function dry(hit: RaycastResult?): boolean
 	return hit ~= nil and hit.Material ~= Enum.Material.Water and hit.Material ~= Enum.Material.CrackedLava and hit.Position.Y > 2
 end
 
-local function cellKey(i: number, j: number): number
-	return i * 100000 + j
+local function onGround(p: Vector3): Vector3?
+	local hit = probe(p)
+	if dry(hit) then
+		return (hit :: RaycastResult).Position
+	end
+	return nil
 end
 
 local function free(p: Vector3, r: number): boolean
-	local ci, cj = math.floor(p.X / GRID), math.floor(p.Z / GRID)
-	local span = math.ceil((r + 70) / GRID)
-	for i = ci - span, ci + span do
-		for j = cj - span, cj + span do
-			local list = grid[cellKey(i, j)]
-			if list then
-				for _, t in list do
-					local q: Vector3 = t[1]
-					if (p.X - q.X) ^ 2 + (p.Z - q.Z) ^ 2 < (r + t[2]) ^ 2 then
-						return false
-					end
-				end
-			end
-		end
-	end
-	return true
+	return Streets.free(p, r) and not Streets.inZone(p, r + 1) and not Streets.inBox(p, r)
 end
 
 local function claim(p: Vector3, r: number)
-	local k = cellKey(math.floor(p.X / GRID), math.floor(p.Z / GRID))
-	local list = grid[k]
-	if not list then
-		list = {}
-		grid[k] = list
-	end
-	table.insert(list, { p, math.min(r, 70) })
+	Streets.claim(p, r, "old")
 end
 
-local function group(name: string): Folder
-	local f = folders[name]
-	if not f then
-		f = Instance.new("Folder")
-		f.Name = name
-		f.Parent = root
-		folders[name] = f
-	end
-	return f
+local group = function(name: string): Folder
+	return Streets.group(name)
 end
 
 -- ---------------------------------------------------------------- pieces
+
+local function pieceData(name: string): any
+	return ForgeData.pieces[name] or StreetData.pieces[name]
+end
+
+local function colliderData(name: string): any
+	return ForgeData.colliders[name] or StreetData.colliders[name]
+end
+
+local function markData(name: string): any
+	return StreetData.marks and StreetData.marks[name]
+end
+
+local function matData(mat: string): any
+	return ForgeData.mats[mat] or StreetData.mats[mat]
+end
 
 local function dress(part: MeshPart, mat: string)
 	part.Anchored = true
@@ -181,7 +187,7 @@ local function dress(part: MeshPart, mat: string)
 		look.Parent = part
 		return
 	end
-	local info = ForgeData.mats[mat]
+	local info = matData(mat)
 	part.Color = if mat == "Sail" then Color3.fromRGB(168, 138, 106) else Color3.fromRGB(info.tint[1], info.tint[2], info.tint[3])
 	local neon = NEON[mat]
 	if neon then
@@ -226,6 +232,7 @@ local function light(at: Vector3, parent: Instance, color: Color3, range: number
 	l.Brightness = bright
 	l.Shadows = false
 	l.Parent = h
+	stats.lights += 1
 end
 
 local function smoke(at: Vector3, parent: Instance, big: number)
@@ -274,15 +281,28 @@ local function fire(at: Vector3, parent: Instance, big: number)
 	sparks.Acceleration = Vector3.new(0.6, 1.5, 0)
 	sparks.Parent = h
 end
+local function lightColour(name: string): Color3
+	if name:match("^FCrystal") or name == "FRuneStone" or name == "FShrine" or name == "FSShrine" then
+		return RUNE_LIGHT
+	elseif name == "FLavaFall" or name == "FAqueduct" or name == "FSVent" then
+		return LAVA_LIGHT
+	end
+	return LAMP
+end
 
-local function forgePiece(name: string, at: CFrame, k: number): Model
-	local data = ForgeData.pieces[name]
+-- one forge piece; kv stretches it along its own axes
+local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
+	local data = pieceData(name)
 	local model = Instance.new("Model")
 	model.Name = name
+	local u = kv * SCALE
 	for _, mesh in data.meshes do
 		local mat: string = mesh[1]
 		local source = forgeKit[name .. "__" .. mat]
-		assert(source, "missing mesh " .. name .. "__" .. mat)
+		if not source then
+			missing[name] = true
+			continue
+		end
 		local part = source:Clone()
 		part:ClearAllChildren()
 		part.Name = mat
@@ -290,11 +310,11 @@ local function forgePiece(name: string, at: CFrame, k: number): Model
 		if name:match("^FBanner") or name == "FLavaFall" then
 			part.DoubleSided = true
 		end
-		part.Size = source.Size * k * SCALE
-		part.CFrame = at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * k * SCALE)
+		part.Size = source.Size * u
+		part.CFrame = at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * u)
 		part.Parent = model
 	end
-	local boxes = ForgeData.colliders[name]
+	local boxes = colliderData(name)
 	if boxes then
 		for _, mesh in model:GetChildren() do
 			(mesh :: BasePart).CanCollide = false
@@ -306,36 +326,59 @@ local function forgePiece(name: string, at: CFrame, k: number): Model
 			wall.CanTouch = false
 			wall.CastShadow = false
 			wall.Transparency = 1
-			wall.Size = Vector3.new(box[4], box[5], box[6]) * k * SCALE
-			wall.CFrame = at * CFrame.new(Vector3.new(box[1], box[2], box[3]) * k * SCALE) * CFrame.Angles(0, box[7], 0) * CFrame.Angles(0, 0, box[8])
+			local turned = math.abs(math.sin(box[7])) > 0.7
+			local su = if turned then Vector3.new(u.Z, u.Y, u.X) else u
+			wall.Size = Vector3.new(box[4], box[5], box[6]) * su
+			wall.CFrame = at * CFrame.new(Vector3.new(box[1], box[2], box[3]) * u) * CFrame.Angles(0, box[7], 0) * CFrame.Angles(0, 0, box[8])
 			wall.Parent = model
 		end
 	end
-	local glowColour = if name:match("^FCrystal") or name == "FRuneStone" or name == "FShrine" then RUNE_LIGHT elseif name == "FLavaFall" or name == "FAqueduct" then LAVA_LIGHT else LAMP
+	local k = kv.X
+	local glowColour = lightColour(name)
 	for _, l in data.lights do
-		light(at:PointToWorldSpace(Vector3.new(l[1], l[2], l[3]) * k * SCALE), model, glowColour, if glowColour == LAMP then 22 else 30, if glowColour == LAMP then 1.6 else 2.2)
+		light(at:PointToWorldSpace(Vector3.new(l[1], l[2], l[3]) * u), model, glowColour, if glowColour == LAMP then 22 else 30, if glowColour == LAMP then 1.6 else 2.2)
 	end
 	for _, f in data.fires do
-		fire(at:PointToWorldSpace(Vector3.new(f[1], f[2], f[3]) * k * SCALE), model, k * (if name == "FFoundry" or name == "FGate" then 2.2 else 1))
+		fire(at:PointToWorldSpace(Vector3.new(f[1], f[2], f[3]) * u), model, k * (if name == "FFoundry" or name == "FGate" then 2.2 else 1))
 	end
 	for _, s in data.smoke do
-		smoke(at:PointToWorldSpace(Vector3.new(s[1], s[2], s[3]) * k * SCALE), model, k * (if name == "FChimney" or name == "FFoundry" then 1.8 else 1))
+		smoke(at:PointToWorldSpace(Vector3.new(s[1], s[2], s[3]) * u), model, k * (if name == "FChimney" or name == "FFoundry" then 1.8 else 1))
 	end
-	local props = ForgeData.props[name]
+	for _, m in markData(name) or {} do
+		local cf = at * CFrame.new(Vector3.new(m[2], m[3], m[4]) * u) * CFrame.Angles(0, m[5], 0)
+		if m[1] == "Seat" then
+			local seat = Instance.new("Seat")
+			seat.Name = "Seat"
+			seat.Anchored = true
+			seat.CanCollide = false
+			seat.Transparency = 1
+			seat.Size = Vector3.new(2, 0.4, 2)
+			seat.CFrame = cf * CFrame.new(0, -0.2, 0)
+			seat.Parent = model
+			stats.seats += 1
+		elseif m[1] == "Npc" or m[1] == "Counter" then
+			local spot = holder(if m[1] == "Npc" then "NpcSpot" else "Counter", cf + UP * (if m[1] == "Npc" then 3 else 0), model)
+			spot:SetAttribute("Forge", true)
+			if m[1] == "Npc" then
+				stats.npcs += 1
+			end
+		end
+	end
+	local props = ForgeData.props[name] or StreetData.props[name]
 	if props then
 		local box = Instance.new("Folder")
 		box.Name = "Props"
 		box.Parent = model
 		for _, prop in props do
-			local cf = at * CFrame.new(Vector3.new(prop[2], prop[3], prop[4]) * k * SCALE) * CFrame.Angles(0, prop[5], 0)
-			forgePiece(prop[1], cf, k).Parent = box
+			local cf = at * CFrame.new(Vector3.new(prop[2], prop[3], prop[4]) * u) * CFrame.Angles(0, prop[5], 0)
+			forgePiece(prop[1], cf, Vector3.one * k).Parent = box
 		end
 	end
 	return model
 end
 
-local function vibePiece(name: string, at: CFrame, k: number): Model
-	local model = VibeBuild.piece(vibeKit, name, at, Vector3.one * k, SCALE)
+local function vibePiece(name: string, at: CFrame, kv: Vector3): Model
+	local model = VibeBuild.piece(vibeKit, name, at, kv, SCALE)
 	for _, d in model:GetDescendants() do
 		if d:IsA("PointLight") then
 			d.Color = LAMP
@@ -357,10 +400,20 @@ local function vibePiece(name: string, at: CFrame, k: number): Model
 	return model
 end
 
-local function put(where: string, name: string, pos: Vector3, yaw: number, k: number?, roof: string?): Model
-	local size = k or 1
-	local at = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
-	local model = if ForgeData.pieces[name] then forgePiece(name, at, size) else vibePiece(name, at, size)
+local function make(name: string, at: CFrame, kv: Vector3): Model
+	local model = if pieceData(name) then forgePiece(name, at, kv) else vibePiece(name, at, kv)
+	model.WorldPivot = at
+	model:SetAttribute("Size", kv.X)
+	count += 1
+	if count % 25 == 0 then
+		task.wait()
+	end
+	return model
+end
+
+local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?, roof: string?): Model
+	local kv: Vector3 = if typeof(size) == "Vector3" then size elseif typeof(size) == "number" then Vector3.one * size else Vector3.one
+	local model = make(name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), kv)
 	if roof then
 		local colour = pick(ROOFS[roof])
 		for _, d in model:GetDescendants() do
@@ -369,331 +422,9 @@ local function put(where: string, name: string, pos: Vector3, yaw: number, k: nu
 			end
 		end
 	end
-	model:SetAttribute("Size", size)
 	model:SetAttribute("Base", pos.Y)
 	model.Parent = group(where)
-	count += 1
-	if count % 25 == 0 then
-		task.wait()
-	end
 	return model
-end
-
--- ---------------------------------------------------------------- terrain
-
-local function slots()
-	terrain:SetMaterialSlot(SLOT_STREET, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(150, 130, 118))
-	terrain:SetMaterialSlot(SLOT_ASH, Enum.Material.Ground, "", Color3.fromRGB(92, 80, 72))
-	terrain:SetMaterialSlot(SLOT_FLAG, Enum.Material.Brick, "FA_stone", Color3.fromRGB(128, 114, 108))
-end
-
--- repaints the surface voxels of a box of terrain; pickSlot(world position, current index) returns a slot or nil to keep
-local function repaint(low: Vector3, high: Vector3, pickSlot: (Vector3, number) -> number?)
-	local region = Region3.new(low, high):ExpandToGrid(4)
-	local v = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" })
-	local size = v.Size
-	local corner = region.CFrame.Position - region.Size / 2
-	local index, occ = v.SolidMaterialIndex, v.SolidOccupancy
-	local changed = false
-	for x = 1, size.X do
-		for z = 1, size.Z do
-			for y = size.Y, 1, -1 do
-				if occ[x][y][z] > 0 then
-					for d = 0, 2 do
-						local yy = y - d
-						if yy >= 1 and occ[x][yy][z] > 0 then
-							local s = pickSlot(corner + Vector3.new(x - 0.5, yy - 0.5, z - 0.5) * 4, index[x][yy][z])
-							if s and s ~= index[x][yy][z] then
-								index[x][yy][z] = s
-								changed = true
-							end
-						end
-					end
-					break
-				end
-			end
-		end
-	end
-	if changed then
-		terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = index, SolidOccupancy = occ })
-	end
-end
-
--- the landing and the caldera floor were one cobble sheet; streets stay cobble, the rest becomes ash ground
-local function skin()
-	local function ash(_: Vector3, current: number): number?
-		if current == 17 or current == 23 or current == 24 then
-			return SLOT_ASH
-		end
-		return nil
-	end
-	for _, zone in { { W(-960, 150), 760, -10, 130 }, { W(470, 0), 420, 230, 360 } } do
-		local c: Vector3, half: number = zone[1], zone[2]
-		for x = -half, half - 128, 128 do
-			for z = -half, half - 128, 128 do
-				repaint(Vector3.new(c.X + x, zone[3], c.Z + z), Vector3.new(c.X + x + 128, zone[4], c.Z + z + 128), ash)
-				task.wait()
-			end
-		end
-	end
-end
-
-local function paintDisc(p: Vector3, radius: number, slot: number)
-	repaint(p - Vector3.new(radius, 12, radius), p + Vector3.new(radius, 10, radius), function(at: Vector3, current: number): number?
-		if current == 1 or current == 15 then
-			return nil
-		end
-		local d = ((at - p) * Vector3.new(1, 0, 1)).Magnitude
-		if d < radius - 1 + math.noise(at.X / 9, at.Z / 9) * 2.5 then
-			return slot
-		end
-		return nil
-	end)
-end
-
--- level ground under a building so no terrain shows inside a room
-local function pad(cf: CFrame, across: number, deep: number, base: number)
-	local flat = CFrame.new(cf.Position.X, 0, cf.Position.Z) * cf.Rotation
-	-- voxels round the surface up to 2 studs, so the pad top sits that far under the floor
-	terrain:FillBlock(flat + Vector3.new(0, base - 10, 0), Vector3.new(across - 2, 14, deep - 2), Enum.Material.Basalt)
-	terrain:FillBlock(flat + Vector3.new(0, base + 22, 0), Vector3.new(across - 2, 50, deep - 2), Enum.Material.Air)
-end
-
--- ---------------------------------------------------------------- buildings
-
--- places a building centred at c with its front toward `front`; returns the model or nil when the ground is wrong
-local function building(where: string, name: string, c: Vector3, front: Vector3, k: number, opts: Opts?): Model?
-	local o: Opts = opts or {}
-	local foot = FOOT[name] or { 12, 12 }
-	local across, deep = foot[1] * k, foot[2] * k
-	local radius = math.max(across, deep) * 0.5
-	if not o.keep and not free(c, radius) then
-		return nil
-	end
-	local yaw = face(front)
-	local turn = CFrame.Angles(0, yaw, 0)
-	local high, low = -math.huge, math.huge
-	for _, off in { Vector3.zero, Vector3.new(across / 2, 0, deep / 2), Vector3.new(-across / 2, 0, deep / 2), Vector3.new(across / 2, 0, -deep / 2), Vector3.new(-across / 2, 0, -deep / 2) } do
-		local hit = probe(c + turn:VectorToWorldSpace(off))
-		if not dry(hit) then
-			return nil
-		end
-		local y = (hit :: RaycastResult).Position.Y
-		high, low = math.max(high, y), math.min(low, y)
-	end
-	if high - low > (o.slack or 8) or (o.below and high > o.below) then
-		return nil
-	end
-	local base = high - 0.4
-	local cf = CFrame.new(c.X, base, c.Z) * turn
-	if o.pad ~= false then
-		pad(cf, across, deep, base)
-	end
-	local model = put(where, name, Vector3.new(c.X, base, c.Z), yaw, k, o.roof)
-	claim(c, radius)
-	stats.buildings += 1
-	local door = DOOR[name]
-	local doorAt = if door then Vector3.new(door[1] / 5, 0, -door[2] / 2 - 0.6) * SCALE * k elseif name == "FHall" then Vector3.new(0, 0, -(22 + 3.4) * SCALE * k) else nil
-	if door then
-		stats.enterable += 1
-	end
-	if doorAt then
-		-- stairs down from the door when the street falls away in front
-		local out = turn:VectorToWorldSpace(Vector3.new(0, 0, -1))
-		local sill = cf:PointToWorldSpace(doorAt)
-		local hit = probe(sill + out * 4)
-		local drop = if hit then base + 0.48 - hit.Position.Y else 0
-		if drop > 1.6 then
-			local s = math.clamp(drop / 6.58, 0.3, 1.4)
-			local foot0 = sill + out * 14 * s
-			put("Props", "FStairs", Vector3.new(foot0.X, base + 0.48 - 6.58 * s, foot0.Z), yaw, s)
-		end
-	end
-	return model
-end
-
-local MIX: { [string]: { { any } } } = {
-	harbour = { { "FHouseD", 4, "unclaimed" }, { "FHouseA", 3, "neutral" }, { "FHouseB", 2, "neutral" }, { "FHouseC", 2, "unclaimed" }, { "FSmithy", 1, "swords" } },
-	smiths = { { "FSmithy", 5, "swords" }, { "FHouseA", 3, "swords" }, { "FHouseC", 3, "neutral" }, { "FHouseB", 2, "swords" }, { "FHouseD", 1, "unclaimed" } },
-	foundry = { { "FFoundry", 2, "unclaimed" }, { "FSmithy", 3, "swords" }, { "FHouseD", 3, "unclaimed" }, { "FChimney", 2, nil }, { "FBoiler", 2, nil } },
-	market = { { "FHouseA", 3, "neutral" }, { "FHouseD", 3, "neutral" }, { "FHouseC", 2, "magic" }, { "FStall", 3, nil }, { "FHouseB", 1, "neutral" } },
-	homes = { { "FHouseB", 4, "neutral" }, { "FHouseC", 4, "unclaimed" }, { "FHouseA", 3, "neutral" }, { "FHouseD", 1, "neutral" }, { "FHouseC", 1, "swords" } },
-	rune = { { "FHouseC", 3, "magic" }, { "FHouseA", 3, "magic" }, { "FHouseB", 2, "neutral" }, { "FTower", 1, "magic" }, { "FHouseD", 1, "magic" } },
-	caldera = { { "FHouseA", 4, "neutral" }, { "FHouseD", 3, "magic" }, { "FHouseC", 3, "swords" }, { "FSmithy", 2, "swords" }, { "FHouseB", 2, "neutral" }, { "FTower", 1, "magic" } },
-}
-
-local function choose(mix: string): (string, string?)
-	local list = MIX[mix]
-	local total = 0
-	for _, e in list do
-		total += e[2]
-	end
-	local roll = rng:NextNumber() * total
-	for _, e in list do
-		roll -= e[2]
-		if roll <= 0 then
-			return e[1], e[3]
-		end
-	end
-	return list[1][1], list[1][3]
-end
-
--- street dressing next to a building: what a smith, a carter or a household leaves outside
-local YARD: { [string]: { string } } = {
-	harbour = { "Crate", "Barrel", "FIngots", "Crate", "FCart" },
-	smiths = { "FAnvil", "FRack", "FCoal", "Barrel", "FTrough", "FBrazierLow" },
-	foundry = { "FCoal", "FCart", "FIngots", "Crate", "FBrazierLow" },
-	market = { "Barrel", "Crate", "FIngots", "FBrazierLow", "BushB" },
-	homes = { "Barrel", "BushB", "FlowersP", "Crate", "BushA" },
-	rune = { "FlowersW", "BushB", "FRuneStone", "Barrel" },
-	caldera = { "Barrel", "FCoal", "Crate", "FAnvil", "FBrazierLow" },
-}
-
-local function yard(model: Model, mix: string)
-	local cf, size = model:GetBoundingBox()
-	for _ = 1, rng:NextInteger(1, 3) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local off = Vector3.new(side * (size.X / 2 + rng:NextNumber(2, 5)), 0, rng:NextNumber(-size.Z / 3, size.Z / 3))
-		local p = (cf * CFrame.new(off)).Position
-		local hit = probe(p)
-		if dry(hit) and free(p, 2.2) then
-			local name = pick(YARD[mix])
-			put("Props", name, (hit :: RaycastResult).Position, rng:NextNumber(0, 6.28), if name:sub(1, 1) == "F" then 1 else rng:NextNumber(0.75, 1.0))
-			claim(p, 2.2)
-		end
-	end
-end
-
--- ---------------------------------------------------------------- streets
-
-type Street = { pts: { Vector3 }, half: number, mix: string, length: number }
-
-local function street(ab: { { number } }, half: number, mix: string): Street
-	local pts = {}
-	-- Catmull-Rom through the authored points so streets bend instead of kinking
-	local raw = {}
-	for _, q in ab do
-		table.insert(raw, W(q[1], q[2]))
-	end
-	for i = 1, #raw - 1 do
-		local p0, p1, p2, p3 = raw[math.max(i - 1, 1)], raw[i], raw[i + 1], raw[math.min(i + 2, #raw)]
-		local seg = (p2 - p1).Magnitude
-		local n = math.max(2, math.floor(seg / 6))
-		for s = 0, n - 1 do
-			local t = s / n
-			local t2, t3 = t * t, t * t * t
-			table.insert(pts, 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
-		end
-	end
-	table.insert(pts, raw[#raw])
-	local length = 0
-	for i = 2, #pts do
-		length += (pts[i] - pts[i - 1]).Magnitude
-	end
-	return { pts = pts, half = half, mix = mix, length = length }
-end
-
-local function along(s: Street, t: number): (Vector3, Vector3)
-	local run = 0
-	for i = 2, #s.pts do
-		local d = (s.pts[i] - s.pts[i - 1]).Magnitude
-		if run + d >= t then
-			local f = (t - run) / d
-			return s.pts[i - 1]:Lerp(s.pts[i], f), (s.pts[i] - s.pts[i - 1]).Unit
-		end
-		run += d
-	end
-	return s.pts[#s.pts], (s.pts[#s.pts] - s.pts[#s.pts - 1]).Unit
-end
-
-local function pave(s: Street)
-	for t = 0, s.length, 7 do
-		local p = along(s, t)
-		local hit = probe(p)
-		if dry(hit) then
-			paintDisc((hit :: RaycastResult).Position, s.half + 1, SLOT_STREET)
-		end
-		claim(p, s.half)
-	end
-end
-
-local function frontage(s: Street, density: number)
-	for _, side in { -1, 1 } do
-		local t = rng:NextNumber(4, 18)
-		while t < s.length - 6 do
-			local p, dir = along(s, t)
-			local normal = Vector3.new(-dir.Z, 0, dir.X) * side
-			local name, roof = choose(s.mix)
-			local k = if name:match("^FHouse") then rng:NextNumber(1.0, 1.22) else rng:NextNumber(0.95, 1.1)
-			local foot = FOOT[name] or { 12, 12 }
-			local setback = s.half + foot[2] * k / 2 + rng:NextNumber(1.5, 6)
-			local c = p + normal * setback
-			local front = (-normal + dir * rng:NextNumber(-0.18, 0.18)).Unit
-			local model = if rng:NextNumber() < density then building("Buildings", name, c, front, k, { roof = roof }) else nil
-			if model then
-				if rng:NextNumber() < 0.6 then
-					yard(model, s.mix)
-				end
-				t += foot[1] * k + rng:NextNumber(2, 9)
-			else
-				t += rng:NextNumber(6, 14)
-			end
-		end
-	end
-	-- lamps on alternating sides, a brazier where the street bends hard
-	local t, side = rng:NextNumber(0, 20), 1
-	while t < s.length do
-		local p, dir = along(s, t)
-		local q = p + Vector3.new(-dir.Z, 0, dir.X) * side * (s.half - 1)
-		local hit = probe(q)
-		if dry(hit) and free(q, 1.6) then
-			put("Props", "FLamp", (hit :: RaycastResult).Position, face(Vector3.new(-dir.Z, 0, dir.X) * side) + math.pi / 2)
-			claim(q, 1.6)
-		end
-		side = -side
-		t += rng:NextNumber(34, 52)
-	end
-end
-
--- a landmark tries its spot and then nearby ones until the ground takes it
-local function landmark(name: string, a: number, b: number, front: Vector3, k: number, roof: string?): Model?
-	for ring = 0, 4 do
-		for i = 0, (if ring == 0 then 0 else 7) do
-			local ang = i / 8 * math.pi * 2
-			local p = W(a, b) + Vector3.new(math.cos(ang), 0, math.sin(ang)) * ring * 18
-			local m = building("Landmarks", name, p, front, k, { roof = roof, slack = 22 })
-			if m then
-				return m
-			end
-		end
-	end
-	warn("no ground for " .. name)
-	return nil
-end
-
--- ---------------------------------------------------------------- districts
-
-local function plaza(centre: Vector3, radius: number, slot: number)
-	for r = 0, radius, 14 do
-		local n = math.max(1, math.floor(2 * math.pi * r / 16))
-		for i = 1, n do
-			local a = i / n * math.pi * 2 + r
-			local p = centre + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-			local hit = probe(p)
-			if dry(hit) then
-				paintDisc((hit :: RaycastResult).Position, 11, slot)
-			end
-		end
-		task.wait()
-	end
-end
-
-local function onGround(p: Vector3): Vector3?
-	local hit = probe(p)
-	if dry(hit) then
-		return (hit :: RaycastResult).Position
-	end
-	return nil
 end
 
 local function place(where: string, name: string, p: Vector3, yaw: number, k: number?, r: number?): Model?
@@ -705,49 +436,302 @@ local function place(where: string, name: string, p: Vector3, yaw: number, k: nu
 	return put(where, name, g, yaw, k)
 end
 
-local function market()
-	local heart = W(-722, 28)
-	plaza(heart, 70, SLOT_FLAG)
-	claim(heart, 12)
-	local g = onGround(heart) :: Vector3
-	put("Landmarks", "FMonument", g - UP * 0.6, face(-ALONG) + 0.35, 1.15)
-	for i = 0, 5 do
-		local a = i * 1.05 + 0.4 + rng:NextNumber(-0.15, 0.15)
-		local p = heart + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(26, 32)
-		place("Props", if i % 3 == 1 then "FBannerS" elseif i % 3 == 2 then "FBannerM" else "FBrazier", p, rng:NextNumber(0, 6), 1, 2.5)
-	end
-	for i = 1, 9 do
-		local a = rng:NextNumber(0, 6.28)
-		local p = heart + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(44, 62)
-		local g2 = onGround(p)
-		if g2 and free(p, 7) then
-			building("Props", "FStall", p, (heart - p) * Vector3.new(1, 0, 1), rng:NextNumber(0.95, 1.1), { pad = false })
+-- a fixed building on its own levelled pad: landmarks, foundries, towers
+local function landmark(where: string, name: string, a: number, b: number, front: Vector3, k: number, roof: string?, y: number?): Model?
+	for ring = 0, 3 do
+		for i = 0, (if ring == 0 then 0 else 7) do
+			local ang = i / 8 * math.pi * 2
+			local p = W(a, b) + Vector3.new(math.cos(ang), 0, math.sin(ang)) * ring * 12
+			local base = y or (function(): number
+				local g = onGround(p)
+				return if g then g.Y - 0.3 else NAN
+			end)()
+			if base == base then
+				local m = Streets.landmark(where, name, Vector3.new(p.X, base, p.Z), face(front), k, { roof = roof, village = "Forge" })
+				if m then
+					return m
+				end
+			end
 		end
 	end
-	-- the stair foot: two towers and their braziers, offset so the stair is framed, not mirrored
-	for _, e in { { -50, 1.15, "swords" }, { 46, 1.0, "magic" } } do
-		local p = W(-668, e[1])
-		building("Landmarks", "FTower", p, -ALONG, e[2], { roof = e[3] })
-	end
-	for _, b in { -30, 30 } do
-		place("Props", "FBrazier", W(-656, b), 0, 1.1, 2.5)
+	warn("no ground for " .. name .. " at " .. a .. "," .. b)
+	return nil
+end
+
+-- ---------------------------------------------------------------- house mixes
+
+Streets.MIX = {
+	harbour = { { "FWarehouse", 3, "unclaimed" }, { "FHouseD", 3, "unclaimed" }, { "FHouseA", 2, "neutral" }, { "FShop", 2, "neutral" }, { "FHouseB", 1, "neutral" } },
+	smiths = { { "FForgeHall", 4, "swords" }, { "FSmithy", 2, "swords" }, { "FHouseA", 2, "swords" }, { "FHouseC", 2, "neutral" }, { "FTerrace", 2, "neutral" } },
+	market = { { "FShop", 5, "neutral" }, { "FHouseA", 2, "neutral" }, { "FHouseD", 2, "neutral" }, { "FTerrace", 1, "magic" }, { "FForgeHall", 1, "swords" } },
+	homes = { { "FTerrace", 3, "neutral" }, { "FHouseB", 3, "neutral" }, { "FHouseC", 3, "unclaimed" }, { "FHouseA", 2, "neutral" }, { "FShop", 1, "neutral" } },
+	rune = { { "FHouseC", 3, "magic" }, { "FHouseA", 2, "magic" }, { "FTerrace", 2, "magic" }, { "FShop", 1, "magic" }, { "FHouseB", 1, "neutral" } },
+	foundry = { { "FWarehouse", 3, "unclaimed" }, { "FForgeHall", 3, "swords" }, { "FHouseD", 2, "unclaimed" }, { "FSmithy", 1, "swords" } },
+	caldera = { { "FForgeHall", 3, "swords" }, { "FShop", 3, "neutral" }, { "FTerrace", 2, "magic" }, { "FHouseA", 2, "neutral" }, { "FHouseD", 2, "magic" }, { "FSmithy", 1, "swords" } },
+}
+
+-- the new house types only join the mixes once their kit is loaded
+local function pruneMixes()
+	for _, list in Streets.MIX do
+		for i = #list, 1, -1 do
+			local name = list[i][1]
+			if not pieceData(name) or not forgeKit[name .. "__" .. pieceData(name).meshes[1][1]] then
+				table.remove(list, i)
+			end
+		end
 	end
 end
 
+-- ---------------------------------------------------------------- the districts, street first
+
+-- streets running toward +b have side 1 uphill (+a); streets running toward +a have side 1 toward -b
+local LOWER = {
+	name = "LowerTown",
+	streets = {
+		{ name = "QuayRow", width = 14, houses = { 1 }, mix = "harbour", lamps = 28,
+			pts = { P(-1318, -250, 10.5), P(-1324, -150, 10.5), P(-1328, -40, 10.5), P(-1322, 60, 10.5), P(-1314, 150, 10.5) } },
+		{ name = "SmithsWay", width = 14, houses = { 1, -1 }, mix = "smiths", lamps = 26,
+			pts = { P(-1322, 30, 10.5), P(-1250, 50), P(-1180, 34), P(-1115, 14), P(-1050, 38), P(-985, 58), P(-920, 40), P(-855, 22), P(-790, 28) } },
+		{ name = "LowerLane", width = 12, houses = { 1, -1 }, mix = "homes", lamps = 28,
+			pts = { P(-1185, -420), P(-1178, -300), P(-1170, -180), P(-1176, -60), P(-1180, 34), P(-1172, 150), P(-1160, 270), P(-1150, 380) } },
+		{ name = "SlagRow", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "smiths", lamps = 30,
+			pts = { P(-1085, -380), P(-1078, -250), P(-1082, -120), P(-1092, 0), P(-1080, 120), P(-1070, 250), P(-1075, 360) } },
+		{ name = "AnvilStreet", width = 12, houses = { 1, -1 }, mix = "smiths", lamps = 26,
+			pts = { P(-1000, -500), P(-1004, -400), P(-998, -300), P(-990, -180), P(-1000, -60), P(-1004, 60), P(-996, 180), P(-990, 300), P(-1000, 420), P(-990, 520) } },
+		{ name = "CopperLane", width = 12, houses = { 1, -1 }, mix = "homes", lamps = 28,
+			pts = { P(-922, -200), P(-930, -140), P(-924, -30), P(-920, 40), P(-928, 150), P(-934, 260), P(-925, 380), P(-915, 500), P(-905, 590) } },
+		{ name = "BellStreet", width = 12, houses = { 1, -1 }, mix = "market", lamps = 26,
+			pts = { P(-850, -260), P(-846, -150), P(-852, -40), P(-855, 22), P(-850, 130), P(-845, 250), P(-850, 370), P(-860, 480), P(-858, 560) } },
+		{ name = "UpperLane", width = 12, houses = { 1, -1 }, mix = "rune", lamps = 28,
+			pts = { P(-775, 140), P(-780, 260), P(-772, 380), P(-768, 500), P(-775, 610) } },
+		{ name = "WestStair", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 24,
+			pts = { P(-1250, -260), P(-1178, -300), P(-1110, -330), P(-1050, -300), P(-998, -300), P(-940, -330), P(-880, -380), P(-830, -440) } },
+		{ name = "NetStair", width = 11, houses = { 1, -1 }, mix = "harbour", lamps = 24,
+			pts = { P(-1290, 150), P(-1230, 200), P(-1160, 270), P(-1100, 230), P(-1050, 200), P(-990, 190), P(-928, 150) } },
+		{ name = "EastStair", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 24,
+			pts = { P(-1150, 380), P(-1110, 420), P(-1050, 440), P(-1000, 420), P(-945, 430), P(-925, 380), P(-870, 390), P(-850, 370), P(-800, 380), P(-772, 380) } },
+		{ name = "RuneStair", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 24,
+			pts = { P(-990, 520), P(-940, 560), P(-905, 590), P(-860, 580), P(-858, 560) } },
+		{ name = "TannerStair", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 24,
+			pts = { P(-1176, -60), P(-1120, -90), P(-1082, -120), P(-1030, -100), P(-990, -180), P(-940, -140), P(-880, -160), P(-846, -150) } },
+		{ name = "MarketRise", width = 14, houses = { 1, -1 }, mix = "market", lamps = 24,
+			pts = { P(-855, 22), P(-820, 26), P(-790, 28), P(-750, 28) } },
+	},
+	plazas = {
+		{ c = P(-722, 28), r = 40, kind = "market" },
+		{ c = P(-1336, -70, 10.5), r = 22, kind = "quay" },
+		{ c = P(-998, -300), r = 20, kind = "anvil" },
+		{ c = P(-925, 380), r = 20, kind = "bell" },
+		{ c = P(-858, 560), r = 16, kind = "shrine" },
+		{ c = P(-1092, 0), r = 18, kind = "brazier" },
+		{ c = P(-820, -470), r = 30, kind = "foundry" },
+	},
+}
+
+local function legs(sg: number, side: string)
+	local list = {}
+	local rows = { -628, -566, -506, -446, -388 }
+	for i, a in rows do
+		local pts = {}
+		for j, b in { 130, 200, 270, 340, 405 } do
+			table.insert(pts, P(a + (if j % 2 == 0 then 3 else -3) + (i % 2) * 2, sg * b))
+		end
+		table.insert(list, { name = side .. "Leg" .. i, width = 11, houses = { 1, -1 }, mix = if i < 3 then "homes" elseif sg > 0 then "rune" else "smiths", lamps = 26, pts = pts })
+	end
+	for i = 1, 4 do
+		local a0, a1 = rows[i], rows[i + 1]
+		local b = if i % 2 == 1 then 405 else 130
+		local bend = b + (if i % 2 == 1 then 12 else -10)
+		table.insert(list, { name = side .. "Steps" .. i, width = 11, houses = { 1, -1 }, mix = "homes", lamps = 22, pts = { P(a0 + (if i % 2 == 0 then 1 else -1), sg * b), P((a0 + a1) / 2, sg * bend), P(a1, sg * b) } })
+	end
+	local linkFrom = if sg > 0 then P(-780, 260) else P(-850, -260)
+	table.insert(list, { name = side .. "Link", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 26, pts = { linkFrom, P(-720, sg * 258), P(-670, sg * 252), P(-631, sg * 270) } })
+	table.insert(list, { name = side .. "Foot", width = 11, houses = {}, lamps = 30, pts = { P(-700, sg * 55), P(-662, sg * 95), P(-631, sg * 130) } })
+	-- side exits off the grand stair's first two landings, down or up to the nearest lane
+	local S = Shape.Stair
+	for n, leg in { [0] = -506, [1] = -388 } do
+		local a = S.from + n * (S.run + S.landing) + S.run + 10
+		local y = S.bottom + S.rise * (n + 1)
+		table.insert(list, { name = side .. "Exit" .. n, width = 11, houses = {}, lamps = 30, pts = { P(a, sg * 31, y), P(a + 14, sg * 75), P(leg - 1, sg * 130) } })
+	end
+	return list
+end
+
+local FLANKS = { name = "StairFlanks", streets = {}, plazas = {
+	{ c = P(-566, -270), r = 14, kind = "shrine" },
+	{ c = P(-446, 270), r = 14, kind = "brazier" },
+} }
+for _, s in legs(-1, "West") do
+	table.insert(FLANKS.streets, s)
+end
+for _, s in legs(1, "East") do
+	table.insert(FLANKS.streets, s)
+end
+
+local CALDERA = {
+	name = "Caldera",
+	streets = {
+		{ name = "KingsAvenue", width = 16, houses = { 1, -1 }, mix = "caldera", lamps = 24,
+			pts = { P(205, 0, 256), P(270, 8, 258), P(340, 0, 257), P(430, -14, 256), P(520, -38, 256), P(605, -56, 258) } },
+		{ name = "SlagCanal", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "smiths", lamps = 30,
+			pts = { P(522, 150, 256), P(470, 168, 256), P(400, 166, 258), P(335, 160, 259), P(275, 150, 261) } },
+		{ name = "RuneRing", width = 12, houses = { 1, -1 }, mix = "rune", lamps = 24,
+			pts = { P(268, -50, 259), P(320, -150, 260), P(400, -188, 261), P(480, -198, 261), P(560, -170, 260), P(622, -128, 261) } },
+		{ name = "FurnaceLane", width = 11, houses = { 1, -1 }, mix = "smiths", lamps = 24,
+			pts = { P(340, 0, 257), P(352, 60, 257), P(362, 120, 258), P(368, 163, 258) } },
+		{ name = "LanternLane", width = 11, houses = { 1, -1 }, mix = "caldera", lamps = 24,
+			pts = { P(430, -14, 256), P(436, -80, 256), P(450, -140, 259), P(470, -196, 261) } },
+		{ name = "LakeLane", width = 12, houses = { 1, -1 }, mix = "caldera", lamps = 24,
+			pts = { P(520, -38, 256), P(528, 30, 255), P(505, 100, 255), P(478, 166, 256) } },
+		{ name = "TierStair", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 22,
+			pts = { P(470, -196, 261), P(478, -222, 269), P(492, -246, 277) } },
+		{ name = "TierWalk", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 24,
+			pts = { P(400, -236, 276), P(450, -242, 277), P(492, -246, 277), P(540, -232, 280) } },
+		{ name = "HallSide", width = 11, houses = { 1, -1 }, mix = "caldera", lamps = 24,
+			pts = { P(560, -170, 260), P(600, -110, 259), P(605, -56, 258) } },
+	},
+	plazas = {
+		{ c = P(232, 4, 257), r = 26, kind = "brazier" },
+		{ c = P(430, -14, 256), r = 18, kind = "bell" },
+		{ c = P(640, -62, 258), r = 26, kind = "forecourt" },
+		{ c = P(480, -198, 261), r = 16, kind = "shrine" },
+		{ c = P(368, 163, 258), r = 14, kind = "anvil" },
+	},
+}
+
+local DISTRICTS = { LOWER, FLANKS, CALDERA }
+
+-- ---------------------------------------------------------------- squares
+
+local function plazaPiece(where: string, name: string, at: Vector3, yaw: number, k: number?, half: number?)
+	put(where, name, at, yaw, k or 1)
+	Streets.reserveBox(CFrame.new(at) * CFrame.Angles(0, yaw, 0), Vector3.new(half or 3, 0, half or 3))
+end
+
+-- what stands in the middle of each kind of square
+local function squareCentre(pz: any, c: Vector3)
+	local kind = pz.kind
+	if kind == "market" then
+		plazaPiece("Landmarks", "FMonument", c - UP * 0.6, YAW_UP + 0.35, 1.15, 9)
+		local monument = group("Landmarks"):FindFirstChild("FMonument") :: Model?
+		if monument then
+			monument.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		end
+	elseif kind == "bell" then
+		local m = Streets.landmark("Landmarks", if pieceData("FBellTower") and not missing.FBellTower then "FBellTower" else "FTower", c + flat(ALONG) * (pz.r * 0.35), YAW_UP + math.pi, 1.0, { force = true, pad = false, roof = "magic", village = "Forge", street = "square" })
+		if m then
+			Streets.claim(c, 6, "plaza")
+		end
+	elseif kind == "anvil" then
+		plazaPiece("Props", "FAnvil", c + Vector3.new(2, 0, 0), 0.4, 1.4, 2.5)
+		plazaPiece("Props", "FBrazier", c - Vector3.new(4, 0, 3), 0, 1.1, 2)
+		plazaPiece("Props", "FTrough", c + Vector3.new(-3, 0, 5), 1.2, 1.1, 2)
+	elseif kind == "shrine" then
+		local back = flat(ALONG)
+		plazaPiece("Landmarks", "FSShrine", c + back * (pz.r * 0.4), YAW_UP, 1.2, 4)
+	elseif kind == "brazier" then
+		plazaPiece("Props", "FBrazier", c, 0, 1.4, 3)
+	elseif kind == "quay" then
+		for _, e in { { -6, 4, 0.4 }, { 8, -3, 2.1 } } do
+			plazaPiece("Props", "FCrane", c + Vector3.new(e[1], 0, e[2]), e[3], 1.0, 4)
+		end
+	elseif kind == "forecourt" then
+		plazaPiece("Props", "FBrazier", c + flat(SIDE) * 9, 0, 1.3, 2.5)
+		plazaPiece("Props", "FBrazier", c - flat(SIDE) * 9, 0, 1.3, 2.5)
+	end
+end
+
+-- braziers, banners, stalls and lamps round a square's rim, never in a doorway or a street mouth
+local function squareRim(pz: any, c: Vector3)
+	local stalls = if pz.kind == "market" then 6 elseif pz.kind == "quay" then 2 else 1
+	local n = 0
+	local steps = math.max(6, math.floor(pz.r / 3))
+	for i = 0, steps - 1 do
+		local a = i / steps * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local q = c + Vector3.new(math.cos(a), 0, math.sin(a)) * (pz.r - 2.6)
+		if Streets.inZone(q, 1.8) or Streets.inBox(q, 1.5) or Streets.onStreet(q, if i % 3 == 1 then 3.5 else 1.5) then
+			continue
+		end
+		local inward = flat(c - q)
+		if n < stalls and i % 3 == 1 then
+			local m = Streets.landmark("Stalls", "FStall", Vector3.new(q.X, c.Y, q.Z) + inward.Unit * 1.5, face(inward), 1, { force = true, pad = false, house = false })
+			if m then
+				n += 1
+			end
+		elseif i % 3 == 0 then
+			Streets.piece("Lamps", "FSLamp", CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0), Vector3.one)
+		elseif i % 3 == 2 then
+			put("Props", pick({ "FBannerS", "FBannerM", "FBrazierLow", "Barrel" }), Vector3.new(q.X, c.Y, q.Z), face(inward), 1)
+		end
+		Streets.claim(q, 2, "plaza")
+	end
+end
+
+local function district(def: any)
+	local laid = {}
+	for _, sd in def.streets do
+		table.insert(laid, Streets.lay(sd))
+	end
+	local means = {}
+	for _, st in laid do
+		local sum = 0
+		for _, sp in st.spans do
+			sum += (sp.y0 + sp.y1) / 2
+		end
+		means[st] = sum / #st.spans + (if #st.houses == 0 then 1000 else 0)
+	end
+	table.sort(laid, function(a, b)
+		return means[a] < means[b]
+	end)
+	for _, st in laid do
+		Streets.shape(st)
+	end
+	for _, pz in def.plazas do
+		local y = if pz.c.Y ~= pz.c.Y then (Streets.groundY(pz.c.X, pz.c.Z)) else pz.c.Y
+		pz.y = y
+		Streets.plaza(pz.c, pz.r, y)
+	end
+	for _, st in laid do
+		if st.canal then
+			Streets.canal(st, 85)
+		end
+		Streets.flights(st)
+	end
+	for _, pz in def.plazas do
+		squareCentre(pz, Vector3.new(pz.c.X, pz.y, pz.c.Z))
+	end
+	for _, st in laid do
+		for _, side in st.houses do
+			Streets.line(st, side, def.name)
+		end
+	end
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, st in laid do
+		for _, sm in st.samples do
+			lo, hi = lo:Min(flat(sm.p)), hi:Max(flat(sm.p))
+		end
+	end
+	for _, pz in def.plazas do
+		lo, hi = lo:Min(flat(pz.c) - Vector3.one * pz.r), hi:Max(flat(pz.c) + Vector3.one * pz.r)
+	end
+	def.bounds = { lo - Vector3.new(50, 0, 50), hi + Vector3.new(50, 0, 50) }
+	local ylo, yhi = if def == CALDERA then 200 else -24, if def == CALDERA then 340 else 200
+	def.ylo, def.yhi = ylo, yhi
+	Streets.level(Vector3.new(lo.X - 50, ylo, lo.Z - 50), Vector3.new(hi.X + 50, yhi, hi.Z + 50))
+	for _, st in laid do
+		Streets.edges(st)
+		Streets.lamps(st)
+	end
+	for _, pz in def.plazas do
+		squareRim(pz, Vector3.new(pz.c.X, pz.y, pz.c.Z))
+	end
+end
+
+-- ---------------------------------------------------------------- harbour
+
 local function harbour()
-	local quay = W(-1370, 30)
-	plaza(quay, 80, SLOT_STREET)
-	for _, e in { { -1395, -40, 0.4 }, { -1400, 95, -0.5 }, { -1345, 150, 2.6 } } do
-		place("Props", "FCrane", W(e[1], e[2]), face(-ALONG) + e[3], 1.1, 6)
-	end
-	for _ = 1, 26 do
-		local p = quay + Vector3.new(rng:NextNumber(-70, 70), 0, rng:NextNumber(-70, 70))
-		place("Props", pick({ "Crate", "Barrel", "FIngots", "FCart", "Crate", "FCoal" }), p, rng:NextNumber(0, 6.28), nil, 3)
-	end
-	-- a pier out of each side of the quay, boats moored along them
 	for _, start in { { -1420, -110 }, { -1430, 175 } } do
-		local dir = -ALONG + SIDE * (if start[2] > 0 then 0.25 else -0.2)
-		dir = dir.Unit
+		local dir = (-ALONG + SIDE * (if start[2] > 0 then 0.25 else -0.2)).Unit
 		local at = W(start[1], start[2])
 		for i = 1, 9 do
 			local p = at + dir * (i - 1) * 8 * SCALE
@@ -768,184 +752,86 @@ local function harbour()
 	local ship = W(-1530, 120)
 	put("Piers", "Ship", Vector3.new(ship.X, 0, ship.Z), face(SIDE) + 0.15, 1.05)
 	claim(ship, 40)
-	-- the harbour tower on the headland
-	local head = W(-1350, 330)
-	building("Landmarks", "FTower", head, -ALONG + SIDE * 0.3, 1.35, { roof = "neutral" })
-end
-
--- houses filling the ground between streets, in loose clusters rather than rows
-local function infill(centre: Vector3, reach: number, amount: number, mix: string, faceTo: Vector3?)
-	local made, tries = 0, 0
-	while made < amount and tries < amount * 12 do
-		tries += 1
-		local cluster = centre + Vector3.new(rng:NextNumber(-reach, reach), 0, rng:NextNumber(-reach, reach))
-		for _ = 1, rng:NextInteger(2, 5) do
-			local p = cluster + Vector3.new(rng:NextNumber(-34, 34), 0, rng:NextNumber(-34, 34))
-			local name, roof = choose(mix)
-			local towards = if faceTo then (faceTo - p) * Vector3.new(1, 0, 1) else Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
-			if towards.Magnitude < 1e-3 then
-				towards = -ALONG
-			end
-			local m = building("Buildings", name, p, towards.Unit + Vector3.new(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3)), rng:NextNumber(0.95, 1.2), { roof = roof })
-			if m then
-				made += 1
-				if rng:NextNumber() < 0.5 then
-					yard(m, mix)
-				end
-			end
-		end
-	end
-	return made
-end
-
-local function foundryYard()
-	local heart = W(-930, -360)
-	plaza(heart, 95, SLOT_ASH)
-	local spots = {
-		{ "FFoundry", -965, -330, 1.25 }, { "FFoundry", -870, -430, 1.1 }, { "FChimney", -905, -300, 1.5 }, { "FChimney", -1010, -420, 1.3 },
-		{ "FChimney", -840, -350, 1.15 }, { "FBoiler", -930, -385, 1.2 }, { "FBoiler", -980, -270, 1.0 }, { "FCrane", -860, -260, 1.1 },
-	}
-	for _, s in spots do
-		local p = W(s[2], s[3])
-		landmark(s[1], s[2], s[3], (heart - p) * Vector3.new(1, 0, 1) + SIDE * 0.2, s[4], "unclaimed")
-	end
-	-- slag aqueduct from the furnaces toward the lower yard
-	local from, to = W(-940, -470), W(-1080, -300)
-	local dir = (to - from).Unit
-	local n = math.floor((to - from).Magnitude / (16 * SCALE))
-	for i = 0, n - 1 do
-		local p = from + dir * (i + 0.5) * 16 * SCALE
-		local g = onGround(p)
-		if g and free(p, 6) then
-			put("Landmarks", "FAqueduct", g - UP * 2, face(Vector3.new(-dir.Z, 0, dir.X)), 1)
-		end
-	end
-	claim(from:Lerp(to, 0.5), 10)
-	-- rails with ore carts between the furnaces
-	for i = 0, 6 do
-		local p = W(-1000 + i * 14, -380 + i * 4)
-		place("Props", if i % 3 == 0 then "FCart" else "FCoal", p, face(ALONG), 1, 3)
-	end
-	infill(heart, 90, 10, "foundry", heart)
-	for _ = 1, 40 do
-		local p = heart + Vector3.new(rng:NextNumber(-90, 90), 0, rng:NextNumber(-90, 90))
-		place("Props", pick({ "FCoal", "FIngots", "Crate", "FCart", "Barrel", "FBrazierLow" }), p, rng:NextNumber(0, 6.28), nil, 3)
+	landmark("Landmarks", "FTower", -1350, 330, -ALONG + SIDE * 0.3, 1.35, "neutral")
+	-- crates and carts along the quay apron below the houses
+	for _ = 1, 30 do
+		local p = W(rng:NextNumber(-1380, -1335), rng:NextNumber(-260, 160))
+		place("Props", pick({ "Crate", "Barrel", "FIngots", "FCart", "Crate", "FCoal" }), p, rng:NextNumber(0, 6.28), nil, 3)
 	end
 end
-
 
 -- ---------------------------------------------------------------- the grand stair
 
 local function grandStair()
 	local S = Shape.Stair
 	local step = S.run + S.landing
-	for a = S.from - 12, 150, 20 do
-		claim(W(a, 0), 34)
-	end
-	-- the plaza settles below the first tread; a ramp of rock meets it
+	local mid = (S.from + S.to) / 2
+	Streets.reserveBox(CFrame.new(W(mid, 0)) * CFrame.Angles(0, YAW_UP, 0), Vector3.new(31, 0, (S.to - S.from) / 2 + 10))
 	local foot = W(S.from - 13, 0)
 	local low = probe(foot)
 	if low then
 		local rise = S.bottom - low.Position.Y
 		if rise > 0.3 then
-			local mid = foot + UP * (low.Position.Y + rise / 2 - 3)
-			-- a wedge is high at its +Z end, so it looks away from the stair
-			terrain:FillWedge(CFrame.lookAt(mid, mid - ALONG), Vector3.new(60, rise + 6, 26), Enum.Material.Basalt)
+			local m = foot + UP * (low.Position.Y + rise / 2 - 3)
+			terrain:FillWedge(CFrame.lookAt(m, m - ALONG), Vector3.new(60, rise + 6, 26), Enum.Material.Basalt)
 		end
 	end
-	local terraces = { [0] = 1, [1] = -1, [2] = 1, [3] = -1, [4] = 1 }
 	for i = 0, S.flights - 1 do
 		local a0 = S.from + i * step
 		for j = 0, 4 do
 			local a = a0 + j * 14
 			local y = S.bottom + S.rise * (i + j / 5)
-			for col = -1, 1 do
-				put("Stair", if col == 0 then "FStairs" else "FStairsB", W(a, col * 19.2) + UP * y, YAW_UP)
-			end
+			put("Stair", "FSGrand", W(a, 0) + UP * y, YAW_UP, Vector3.new(1, S.rise / 5 / (StreetData.grand.rise * 6 * SCALE), 14 / (StreetData.grand.run * 6 * SCALE)))
 			for _, s in { -1, 1 } do
 				put("Stair", "FParapet", W(a, s * 29.9) + UP * y, YAW_UP)
 			end
 			if j == 2 then
 				for _, s in { -1, 1 } do
-					put("Stair", "FLamp", W(a + 7, s * 27.4) + UP * (y + 3.3), face(SIDE * s) + math.pi / 2, 0.9)
+					put("Stair", "FSLamp", W(a + 7, s * 27) + UP * (y + S.rise / 10), face(SIDE * -s), 1)
 				end
 			end
 		end
 		if i < S.flights - 1 then
 			local a = a0 + S.run
 			local y = S.bottom + S.rise * (i + 1)
-			local open = terraces[i]
-			for col = -1, 1 do
-				for r = 0, 1 do
-					put("Stair", "FLanding", W(a + r * 19.87, col * 19.87) + UP * y, YAW_UP, 1.035)
-				end
+			for r = 0, 1 do
+				put("Stair", "FSGrandLanding", W(a + r * 19.85, 0) + UP * y, YAW_UP, Vector3.new(1, 1, 19.85 / (12.4 * SCALE)))
 			end
 			for _, s in { -1, 1 } do
 				for r = 0, 1 do
-					if not (open == s and r == 1) or i == 2 then
+					-- the first two landings open sideways where the exits run off to the flank lanes
+					if not (i <= 1 and r == 0) then
 						put("Stair", "FParapetFlat", W(a + r * 19.87, s * 29.9) + UP * y, YAW_UP, 1.035)
 					end
 				end
-				put("Stair", "FBrazier", W(a + 4, s * 25) + UP * y, 0, 1.0)
-				put("Stair", if (i + (if s > 0 then 1 else 0)) % 2 == 0 then "FBannerS" else "FBannerM", W(a + 34, s * 25) + UP * y, face(-ALONG), 1.0)
+				put("Stair", "FBrazier", W(a + 30, s * 24) + UP * y, 0, 1.0)
+				put("Stair", if (i + (if s > 0 then 1 else 0)) % 2 == 0 then "FBannerS" else "FBannerM", W(a + 36, s * 25) + UP * y, face(-ALONG), 1.0)
 			end
-			-- a ledge cut into the flank with a building that opens onto the landing
-			if open and i ~= 2 then
-				local mid = W(a + 20, open * 62)
-				local cf = CFrame.new(mid.X, y, mid.Z) * CFrame.Angles(0, YAW_UP, 0)
-				terrain:FillBlock(cf + UP * 40, Vector3.new(72, 80, 52), Enum.Material.Air)
-				terrain:FillBlock(cf - UP * 21.5, Vector3.new(76, 40, 56), Enum.Material.Basalt)
-				repaint(mid - Vector3.new(44, 0, 44) + UP * (y - 6), mid + Vector3.new(44, 0, 44) + UP * (y + 2), function(_: Vector3, cur: number): number?
-					return if cur == 13 then SLOT_FLAG else nil
-				end)
-				local name = ({ "FSmithy", "FHouseD", "FHouseA", "FSmithy", "FHouseC" })[i + 1]
-				building("Stair", name, W(a + 20, open * 68), SIDE * -open, 1.05, { roof = if name == "FSmithy" then "swords" else "neutral", keep = true, slack = 12 })
-				for _, b in { 40, 104 } do
-					put("Cliffs", "FBasaltA", W(a + rng:NextNumber(-8, 44), open * b) + UP * (y - 3), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.2))
-				end
-			elseif i == 2 then
-				-- the rune shrine on one side, a smithy on the other, the stair's halfway rest
-				for _, s in { -1, 1 } do
-					local mid = W(a + 20, s * 66)
-					local cf = CFrame.new(mid.X, y, mid.Z) * CFrame.Angles(0, YAW_UP, 0)
-					terrain:FillBlock(cf + UP * 40, Vector3.new(64, 80, 52), Enum.Material.Air)
-					terrain:FillBlock(cf - UP * 21.5, Vector3.new(68, 40, 56), Enum.Material.Basalt)
-					repaint(mid - Vector3.new(40, 0, 40) + UP * (y - 6), mid + Vector3.new(40, 0, 40) + UP * (y + 2), function(_: Vector3, cur: number): number?
-						return if cur == 13 then SLOT_FLAG else nil
-					end)
-				end
-				put("Landmarks", "FShrine", W(a + 20, -64) + UP * (y - 0.2), face(SIDE), 1.25)
-				building("Stair", "FSmithy", W(a + 20, 68), -SIDE, 1.05, { roof = "swords", keep = true })
-				put("Stair", "FRuneStone", W(a + 2, -44) + UP * y, face(SIDE) + 0.3, 1.0)
-				put("Stair", "FRuneStone", W(a + 38, -46) + UP * y, face(SIDE) - 0.4, 0.85)
+			if i == 2 then
+				put("Landmarks", "FSShrine", W(a + 20, -22) + UP * y, face(SIDE), 1.2)
+				put("Stair", "FRuneStone", W(a + 6, 22) + UP * y, face(-SIDE) + 0.3, 0.9)
 			end
 		end
 		task.wait()
 	end
-	-- lava falls down the flank cliffs, glowing either side of the climb
-	for _, e in { { -420, 95, 1.6 }, { -250, -110, 1.9 }, { -140, 120, 1.4 }, { -520, -100, 1.2 } } do
-		local p = W(e[1], e[2])
-		local top = probe(p)
+	for _, e in { { -420, 95, 1.6 }, { -250, -110, 1.9 }, { -140, 120, 1.4 }, { -300, 95, 1.2 } } do
+		local top = probe(W(e[1], e[2]))
 		if top then
 			put("Lava", "FLavaFall", top.Position - UP * 46 * e[3], face(SIDE * -math.sign(e[2])), e[3])
 		end
-	end
-	-- towers and cliff houses on the flanks above the stair, for the skyline
-	for _, e in { { -560, 82, "FTower", 1.2 }, { -330, -96, "FTower", 1.35 }, { -190, 92, "FHouseA", 1.1 }, { -470, -80, "FHouseC", 1.1 }, { -90, -84, "FTower", 1.1 } } do
-		building("Stair", e[3], W(e[1], e[2]), SIDE * -math.sign(e[2]) - ALONG * 0.3, e[4], { roof = if e[3] == "FTower" then "magic" else "neutral" })
 	end
 end
 
 local function gateAndTunnel()
 	local g = onGround(W(-14, 0)) :: Vector3
-	put("Landmarks", "FGate", g - UP * 0.2, YAW_UP, 1)
-	claim(W(-14, 0), 40)
+	local gate = put("Landmarks", "FGate", g - UP * 0.2, YAW_UP, 1)
+	gate.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	Streets.reserveBox(CFrame.new(W(-14, 0)) * CFrame.Angles(0, YAW_UP, 0), Vector3.new(36, 0, 14))
 	for a = 20, 130, 22 do
 		for _, s in { -1, 1 } do
-			local b = s * (34 + rng:NextNumber(-3, 3))
-			local p = onGround(W(a + rng:NextNumber(-4, 4), b))
+			local p = onGround(W(a + rng:NextNumber(-4, 4), s * (34 + rng:NextNumber(-3, 3))))
 			if p then
-				put("Props", if (a // 22) % 2 == 0 then "FBrazier" else "FLamp", p, face(SIDE * s) + math.pi / 2, 1)
+				put("Props", if (a // 22) % 2 == 0 then "FBrazier" else "FSLamp", p, face(SIDE * -s), 1)
 			end
 		end
 	end
@@ -958,108 +844,65 @@ local function gateAndTunnel()
 	end
 end
 
--- ---------------------------------------------------------------- the caldera city
+-- ---------------------------------------------------------------- the caldera's set pieces
 
 local BOWL = W(478, 0)
 
-
-local function caldera()
-	local heart = W(250, 10)
-	plaza(heart, 60, SLOT_FLAG)
-	-- the king's forge hall at the back, the great furnace by the lava pool
-	local hall = landmark("FHall", 690, -70, -ALONG + SIDE * 0.25, 1.35, "magic")
+local function calderaFixtures()
+	local hall = landmark("Landmarks", "FHall", 690, -70, -ALONG + SIDE * 0.25, 1.35, "magic", 258)
 	if hall then
-		-- the facade faces away from the lava glow, so it gets its own fire
+		hall.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		local at = hall:GetPivot()
-		for _, side in { -1, 1 } do
-			local p = at:PointToWorldSpace(Vector3.new(side * 20, 0, -62))
-			local g = onGround(p)
-			if g then
-				put("Landmarks", "FBrazier", g, 0, 1.3)
-				claim(p, 3)
-			end
-		end
+		local doorAt = at:PointToWorldSpace(Vector3.new(0, 0, -(22 + 3.4) * SCALE * 1.35))
+		local out = at.LookVector
+		table.insert(Streets.zones, { cf = CFrame.lookAt(doorAt, doorAt + out) * CFrame.new(0, 0, -6), half = Vector3.new(8, 0, 6) })
 		light(at:PointToWorldSpace(Vector3.new(0, 30, -66)), hall, LAMP, 60, 1.4)
 	end
-	-- the lava lake: a sunken disc of molten rock joined to the old pool by a channel
 	local lake = W(575, 120)
-	local pool = W(465, 195)
-	local floor = (onGround(lake) or lake + UP * 256).Y
-	local function sink(at: Vector3, radius: number)
-		terrain:FillCylinder(CFrame.new(at.X, floor + 5, at.Z), 14, radius + 1, Enum.Material.Air)
-		terrain:FillCylinder(CFrame.new(at.X, floor - 6, at.Z), 8, radius, Enum.Material.CrackedLava)
+	local floor = 255
+	terrain:FillCylinder(CFrame.new(lake.X, floor + 5, lake.Z), 14, 53, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(lake.X, floor - 6, lake.Z), 8, 52, Enum.Material.CrackedLava)
+	Streets.reserveBox(CFrame.new(lake.X, 0, lake.Z), Vector3.new(50, 0, 50))
+	-- the lake feeds the slag channel along SlagCanal through a short run under a bridge
+	local mouth = W(522, 150)
+	for t = 0, 1, 0.1 do
+		local q = lake:Lerp(mouth, t)
+		terrain:FillCylinder(CFrame.new(q.X, floor + 5, q.Z), 14, 5.6, Enum.Material.Air)
+		terrain:FillCylinder(CFrame.new(q.X, floor - 6, q.Z), 6, 5, Enum.Material.CrackedLava)
 	end
-	sink(lake, 52)
-	local run = (pool - lake) * Vector3.new(1, 0, 1)
-	for t = 0, 1, 0.08 do
-		sink(lake:Lerp(pool, t), 9)
-	end
-	claim(lake, 56)
-	claim(lake:Lerp(pool, 0.5), 20)
 	local glow = Instance.new("Folder")
 	glow.Name = "LavaLake"
 	glow.Parent = group("Lava")
 	for i = 0, 5 do
 		local a = i / 6 * math.pi * 2
-		light(lake + Vector3.new(math.cos(a) * 28, floor - 3 - lake.Y, math.sin(a) * 28), glow, LAVA_LIGHT, 60, 3)
+		light(lake + Vector3.new(math.cos(a) * 28, floor - 3, math.sin(a) * 28), glow, LAVA_LIGHT, 60, 3)
 		if i % 2 == 0 then
-			smoke(lake + Vector3.new(math.cos(a) * 30, floor - 3 - lake.Y, math.sin(a) * 30), glow, 2)
+			smoke(lake + Vector3.new(math.cos(a) * 30, floor - 3, math.sin(a) * 30), glow, 2)
 		end
 	end
-	light(lake + Vector3.new(0, floor - 3 - lake.Y, 0), glow, LAVA_LIGHT, 60, 3)
-	-- a bridge carries the smiths' lane over the channel
-	local mid = lake:Lerp(pool, 0.5)
-	-- the span runs along its local X, so it faces down the channel
-	put("Landmarks", "FBridgeS", Vector3.new(mid.X, floor + 0.6 - 15.7, mid.Z), face(run), 1.0)
-	landmark("FFoundry", 520, 245, (lake - W(520, 245)) * Vector3.new(1, 0, 1), 1.8, "unclaimed")
-	for _, e in { { 600, 250, 1.8 }, { 470, 290, 1.5 }, { 660, 180, 1.3 } } do
-		building("Landmarks", "FChimney", W(e[1], e[2]), -ALONG, e[3], {})
+	light(lake + Vector3.new(0, floor - 3, 0), glow, LAVA_LIGHT, 60, 3)
+	-- cracked lava voxels read as dark rock from above, so a molten skin lies just over them
+	local skin = Instance.new("Part")
+	skin.Name = "MoltenSkin"
+	skin.Shape = Enum.PartType.Cylinder
+	skin.Size = Vector3.new(0.4, 98, 98)
+	skin.CFrame = CFrame.new(lake.X, floor + 3.6, lake.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	skin.Material = Enum.Material.Neon
+	skin.Color = Color3.fromRGB(255, 70, 15)
+	skin.Transparency = 0.68
+	skin.Anchored = true
+	skin.CanCollide = false
+	skin.CanQuery = false
+	skin.CanTouch = false
+	skin.CastShadow = false
+	skin.Parent = glow
+	local furnace = landmark("Landmarks", "FFoundry", 560, 235, flat(lake - W(560, 235)), 1.8, "unclaimed")
+	if furnace then
+		furnace.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	end
-	put("Landmarks", "FShrine", (onGround(W(430, -150)) or W(430, -150)) - UP * 0.3, face(W(430, -150) - BOWL), 1.1)
-	-- slag aqueduct from the lake toward the great furnace
-	local from, to = lake + ((W(520, 245) - lake) * Vector3.new(1, 0, 1)).Unit * 60, W(528, 222)
-	for i = 0, 1 do
-		local p = from:Lerp(to, (i + 0.5) / 2)
-		local gp = onGround(p)
-		if gp then
-			put("Landmarks", "FAqueduct", gp - UP * 2, face(((to - from) * Vector3.new(1, 0, 1)).Unit:Cross(UP)), 1)
-		end
+	for _, e in { { 610, 250, 1.8 }, { 470, 300, 1.5 }, { 660, 180, 1.3 } } do
+		landmark("Landmarks", "FChimney", e[1], e[2], -ALONG, e[3])
 	end
-	-- avenue from the tunnel to the hall, bending round the pool side
-	local avenue = street({ { 140, 0 }, { 230, 15 }, { 330, -25 }, { 440, -40 }, { 560, -60 }, { 640, -66 } }, 9, "caldera")
-	pave(avenue)
-	frontage(avenue, 0.85)
-	for _, route in { { { 300, 110 }, { 400, 135 }, { 502, 150 } }, { { 548, 165 }, { 610, 215 }, { 640, 270 } } } do
-		local ring = street(route, 7, "smiths")
-		pave(ring)
-		frontage(ring, 0.8)
-	end
-	local west = street({ { 260, -120 }, { 340, -180 }, { 460, -230 }, { 580, -200 }, { 660, -150 } }, 7, "rune")
-	pave(west)
-	frontage(west, 0.85)
-	-- the tiers up the crater wall, houses facing the middle
-	local made = 0
-	for _ = 1, 1400 do
-		if made >= 120 then
-			break
-		end
-		local ang = rng:NextNumber(0, math.pi * 2)
-		local r = rng:NextNumber(0.5, 0.97)
-		local a, b = 478 + math.cos(ang) * 0.27 * 1406 * r, math.sin(ang) * 0.25 * 1406 * r
-		if a < 160 and math.abs(b) < 80 then
-			continue
-		end
-		local p = W(a, b)
-		local name, roof = choose("caldera")
-		local m = building("Buildings", name, p, (BOWL - p) * Vector3.new(1, 0, 1) + Vector3.new(rng:NextNumber(-25, 25), 0, rng:NextNumber(-25, 25)), rng:NextNumber(0.95, 1.2), { roof = roof, below = 336 })
-		if m then
-			made += 1
-			if rng:NextNumber() < 0.4 then
-				yard(m, "caldera")
-			end
-		end
-	end
-	-- crystal veins along the cavern wall under the rim
 	for _ = 1, 70 do
 		local ang = rng:NextNumber(0, math.pi * 2)
 		local p = W(478 + math.cos(ang) * 0.27 * 1406 * rng:NextNumber(0.95, 1.12), math.sin(ang) * 0.25 * 1406 * rng:NextNumber(0.95, 1.12))
@@ -1068,22 +911,36 @@ local function caldera()
 			put("Cliffs", pick({ "FCrystalA", "FCrystalB" }), hit.Position + UP * rng:NextNumber(-2, 18), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 3.2))
 		end
 	end
-	for _ = 1, 40 do
-		local p = BOWL + Vector3.new(rng:NextNumber(-260, 260), 0, rng:NextNumber(-260, 260))
-		place("Props", pick({ "FLamp", "FBrazierLow", "Barrel", "FCoal", "FBannerS", "FBannerM", "Sakura" }), p, rng:NextNumber(0, 6.28), nil, 3)
+end
+
+local function foundries()
+	for _, s in { { "FFoundry", -790, -520, 1.2 }, { "FFoundry", -870, -500, 1.05 }, { "FChimney", -770, -430, 1.4 }, { "FChimney", -850, -540, 1.2 }, { "FBoiler", -800, -410, 1.1 } } do
+		local m = landmark("Landmarks", s[1], s[2], s[3], flat(W(-820, -470) - W(s[2], s[3])), s[4], "unclaimed")
+		if m and s[1] == "FFoundry" then
+			m:SetAttribute("Foundry", true)
+		end
+	end
+	local from, to = W(-860, -560), W(-940, -440)
+	local dir = (to - from).Unit
+	for i = 0, math.floor((to - from).Magnitude / (16 * SCALE)) - 1 do
+		local p = from + dir * (i + 0.5) * 16 * SCALE
+		local g = onGround(p)
+		if g and free(p, 6) then
+			put("Landmarks", "FAqueduct", g - UP * 2, face(Vector3.new(-dir.Z, 0, dir.X)), 1)
+			claim(p, 8)
+		end
 	end
 end
 
--- ---------------------------------------------------------------- wilds
+-- ---------------------------------------------------------------- wilds and flank dressing
 
 local function wilds()
 	local made = { rocks = 0, trees = 0 }
 	for _ = 1, 9000 do
-		if made.rocks >= 700 and made.trees >= 420 then
+		if made.rocks >= 600 and made.trees >= 380 then
 			break
 		end
-		local x, z = rng:NextNumber(-1400, 1400), rng:NextNumber(-1400, 1400)
-		local p = CENTRE + Vector3.new(x, 0, z)
+		local p = CENTRE + Vector3.new(rng:NextNumber(-1400, 1400), 0, rng:NextNumber(-1400, 1400))
 		local hit = probe(p)
 		if not dry(hit) then
 			continue
@@ -1093,50 +950,47 @@ local function wilds()
 		local e = probe(p + Vector3.new(8, 0, 0))
 		local n = probe(p + Vector3.new(0, 0, 8))
 		local slope = if e and n then math.max(math.abs(e.Position.Y - h.Y), math.abs(n.Position.Y - h.Y)) / 8 else 1
-		local paved = m == Enum.Material.Cobblestone or m == Enum.Material.Asphalt
-		-- the caldera wall is sheer and overhung; dressing there reads as floating
-		if ((h - BOWL) * Vector3.new(1, 0, 1)).Magnitude < 560 and h.Y > 290 then
+		if m == Enum.Material.Cobblestone or m == Enum.Material.Brick or m == Enum.Material.Asphalt then
 			continue
 		end
-		if slope > 0.45 and made.rocks < 700 and free(h, 9) then
+		if flat(h - BOWL).Magnitude < 560 and h.Y > 290 then
+			continue
+		end
+		if slope > 0.45 and made.rocks < 600 and free(h, 9) then
 			made.rocks += 1
 			local big = rng:NextNumber()
-			local name = if big < 0.3 then "FBasaltA" elseif big < 0.65 then "FBasaltB" elseif big < 0.85 then "FBasaltC" else pick({ "RockA", "RockB", "RockC" })
-			local k = if name:sub(1, 1) == "R" then rng:NextNumber(1.4, 2.6) else rng:NextNumber(0.8, 1.6)
-			put("Cliffs", name, h - UP * (if name:sub(1, 1) == "R" then 3 * k else 1.5), rng:NextNumber(0, 6.28), k)
+			local name = if big < 0.3 then "FBasaltA" elseif big < 0.6 then "FBasaltB" elseif big < 0.8 then "FBasaltC" elseif big < 0.9 then "FSColumns" else "FSScree"
+			put("Cliffs", name, h - UP * 1.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.6))
 			claim(h, 10)
-		elseif slope < 0.45 and not paved and made.trees < 420 and free(h, 5) then
+		elseif slope < 0.45 and made.trees < 380 and free(h, 5) then
 			made.trees += 1
-			local name = if h.Y < 70 then pick({ "FPine", "FPine", "FPineB", "OakB" }) elseif h.Y < 200 then pick({ "FPineB", "FDeadTree", "Sakura", "FPine" }) else pick({ "FDeadTree", "FDeadTreeB", "FDeadTreeB" })
-			put("Trees", name, h - UP * 0.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.85, 1.5))
+			local name = if h.Y < 70 then pick({ "FPine", "FSEmberTree", "FPineB", "FSEmberTreeB" }) elseif h.Y < 200 then pick({ "FPineB", "FDeadTree", "FSEmberTree", "FPine" }) else pick({ "FDeadTree", "FDeadTreeB", "FSEmberTreeB" })
+			put("Trees", name, h - UP * 0.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.85, 1.4))
 			claim(h, 5)
 			for _ = 1, rng:NextInteger(0, 3) do
-				local q = h + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9))
-				local g = onGround(q)
-				if g then
+				local g = onGround(h + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9)))
+				if g and free(g, 1) then
 					put("Greenery", pick({ "BushB", "BushA", "FlowersP", "BushB" }), g, rng:NextNumber(0, 6.28), rng:NextNumber(0.6, 1.2))
 				end
 			end
 		end
-		if made.rocks + made.trees > 0 and (made.rocks + made.trees) % 30 == 0 then
+		if (made.rocks + made.trees) % 30 == 0 then
 			task.wait()
 		end
 	end
-	-- glowing crystals and steam where the lava flows run
 	local lava = 0
 	for _ = 1, 3000 do
-		if lava >= 46 then
+		if lava >= 40 then
 			break
 		end
 		local p = CENTRE + Vector3.new(rng:NextNumber(-1400, 1400), 0, rng:NextNumber(-1400, 1400))
 		local hit = workspace:Raycast(p + UP * 1000, Vector3.new(0, -1100, 0), ground)
-		if hit and hit.Material == Enum.Material.CrackedLava and free(hit.Position, 24) then
+		if hit and hit.Material == Enum.Material.CrackedLava and Streets.free(hit.Position, 24) then
 			lava += 1
 			claim(hit.Position, 24)
-			local side = hit.Position + Vector3.new(rng:NextNumber(-14, 14), 0, rng:NextNumber(-14, 14))
-			local g = workspace:Raycast(side + UP * 60, Vector3.new(0, -120, 0), ground)
-			if g and g.Material ~= Enum.Material.CrackedLava and g.Material ~= Enum.Material.Water then
-				put("Cliffs", pick({ "FCrystalA", "FCrystalB", "FBasaltC" }), g.Position, rng:NextNumber(0, 6.28), rng:NextNumber(1.0, 2.0))
+			local g = onGround(hit.Position + Vector3.new(rng:NextNumber(-14, 14), 0, rng:NextNumber(-14, 14)))
+			if g and free(g, 4) then
+				put("Cliffs", pick({ "FSVent", "FCrystalB", "FBasaltC", "FSVent" }), g, rng:NextNumber(0, 6.28), rng:NextNumber(1.0, 1.6))
 			end
 			local vent = Instance.new("Folder")
 			vent.Name = "Steam"
@@ -1147,108 +1001,112 @@ local function wilds()
 			end
 		end
 	end
+	return made
 end
 
 -- ---------------------------------------------------------------- build
 
-local LANDING_STREETS = {
-	{ { { -1395, 25 }, { -1300, 40 }, { -1200, 85 }, { -1105, 96 }, { -1000, 62 }, { -905, 74 }, { -815, 44 }, { -745, 20 } }, 11, "smiths" },
-	{ { { -1105, 96 }, { -1062, 196 }, { -1012, 300 }, { -935, 378 }, { -858, 452 }, { -778, 520 }, { -700, 556 } }, 8, "smiths" },
-	{ { { -1190, 64 }, { -1150, -58 }, { -1092, -160 }, { -1010, -232 }, { -935, -262 } }, 8, "foundry" },
-	{ { { -905, -215 }, { -882, -70 }, { -900, 72 }, { -872, 205 }, { -842, 322 }, { -858, 452 } }, 7, "homes" },
-	{ { { -780, -230 }, { -742, -122 }, { -730, -50 } }, 7, "market" },
-	{ { { -720, 90 }, { -742, 190 }, { -772, 300 }, { -735, 420 }, { -700, 556 } }, 7, "homes" },
-	{ { { -1300, 40 }, { -1288, -88 }, { -1250, -180 }, { -1190, -250 } }, 7, "harbour" },
-	{ { { -1290, 150 }, { -1252, 262 }, { -1196, 360 }, { -1120, 430 } }, 7, "harbour" },
-	{ { { -1050, 300 }, { -1085, 420 }, { -1062, 540 }, { -1000, 640 }, { -920, 700 } }, 6, "homes" },
-	{ { { -1012, 300 }, { -960, 220 }, { -905, 74 } }, 6, "homes" },
-	{ { { -858, 452 }, { -930, 560 }, { -1000, 640 } }, 6, "rune" },
-	{ { { -780, 520 }, { -820, 640 }, { -760, 720 } }, 6, "rune" },
-	{ { { -1150, -58 }, { -1220, -130 }, { -1280, -260 }, { -1250, -380 } }, 6, "harbour" },
-	{ { { -1010, -232 }, { -1060, -330 }, { -1150, -400 } }, 6, "foundry" },
-}
-
-function ForgeVibeBuild.build()
-	VibeBuild.variants()
-	vibeKit = VibeBuild.loadKit()
-	local model = InsertService:LoadAsset(KIT)
-	forgeKit = {}
+local function loadKit(id: number)
+	if id == 0 then
+		return
+	end
+	local model = InsertService:LoadAsset(id)
 	for _, d in model:GetDescendants() do
 		if d:IsA("MeshPart") then
 			forgeKit[d.Name] = d
 		end
 	end
-	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
-	for _, name in { "ForgeTown", "ForgeDressing", "ForgeGrandStair" } do
-		local old = workspace:FindFirstChild(name)
-		if old then
-			old.Name = name .. "BoxKit"
-			old.Parent = backup
-		end
-	end
-	local previous = workspace:FindFirstChild("ForgeVibe")
-	if previous then
-		previous:Destroy()
-	end
-	ground.FilterDescendantsInstances = { workspace.Terrain }
-	rng = Random.new(1717)
-	grid, folders, count = {}, {}, 0
-	stats = { buildings = 0, enterable = 0 }
-	root = Instance.new("Folder")
-	root.Name = "ForgeVibe"
-	for _, keep in { "ForgeCity", "ForgeDock" } do
-		local f = workspace:FindFirstChild(keep)
-		if f then
-			local list = if f:IsA("Model") and keep == "ForgeDock" then { f } else f:GetChildren()
-			for _, m in list do
-				if m:IsA("Model") then
-					local cf, size = m:GetBoundingBox()
-					claim(cf.Position, math.max(size.X, size.Z) / 2 + 4)
-				end
+end
+
+-- the island's older enterable buildings and the dock stay; streets and houses keep clear of them
+local function reserveExisting()
+	local list = {}
+	local city = workspace:FindFirstChild("ForgeCity")
+	if city then
+		for _, m in city:GetChildren() do
+			if m:IsA("Model") then
+				table.insert(list, m)
 			end
 		end
 	end
-	slots()
-	skin()
-	market()
-	harbour()
-	foundryYard()
-	local streets = {}
-	for _, s in LANDING_STREETS do
-		local st = street(s[1], s[2], s[3])
-		pave(st)
-		table.insert(streets, st)
+	local dock = workspace:FindFirstChild("ForgeDock")
+	if dock then
+		table.insert(list, dock)
 	end
-	for _, st in streets do
-		frontage(st, if st.mix == "homes" or st.mix == "rune" then 0.8 else 0.9)
+	for _, m in list do
+		local cf, size = (m :: Model):GetBoundingBox()
+		Streets.reserveBox(CFrame.new(cf.Position), size / 2 + Vector3.new(3, 0, 3))
 	end
-	infill(W(-960, 560), 140, 26, "rune", W(-900, 450))
-	infill(W(-1100, 260), 120, 22, "homes", nil)
-	infill(W(-820, 200), 110, 18, "homes", nil)
-	infill(W(-1180, -300), 110, 16, "harbour", nil)
-	infill(W(-800, -330), 90, 12, "homes", nil)
+end
+
+function ForgeVibeBuild.build(opts: any?)
+	local o = opts or {}
+	VibeBuild.variants()
+	vibeKit = VibeBuild.loadKit()
+	forgeKit, missing = {}, {}
+	loadKit(KIT)
+	loadKit(o.streetKit or STREET_KIT)
+	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local previous = workspace:FindFirstChild("ForgeVibe")
+	if previous then
+		if previous:GetAttribute("StreetFirst") or backup:FindFirstChild("ForgeVibeV1") then
+			previous:Destroy()
+		else
+			previous.Name = "ForgeVibeV1"
+			previous.Parent = backup
+		end
+	end
+	if o.terrain ~= false then
+		Shape.build()
+	end
+	ground.FilterDescendantsInstances = { terrain }
+	rng = Random.new(1717)
+	count = 0
+	stats = { seats = 0, npcs = 0, lights = 0 }
+	local root = Instance.new("Folder")
+	root.Name = "ForgeVibe"
+	root:SetAttribute("StreetFirst", true)
+	root.Parent = workspace
+	Streets.begin({ root = root, put = put, make = make, pieceData = pieceData, colliderData = colliderData, markData = markData, rng = rng, hint = hintY, roof = roofY })
+	pruneMixes()
+	reserveExisting()
 	grandStair()
 	gateAndTunnel()
-	caldera()
-	wilds()
-	-- only the silhouettes seen from across the island stay loaded
-	for _, m in group("Landmarks"):GetChildren() do
-		if m:IsA("Model") and (m.Name == "FGate" or m.Name == "FHall" or m.Name == "FMonument" or (m.Name == "FFoundry" and (m:GetAttribute("Size") :: number) > 1.5)) then
-			m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-		end
+	calderaFixtures()
+	foundries()
+	for _, d in DISTRICTS do
+		district(d)
 	end
-	root.Parent = workspace
-	local houses = {}
-	for _, d in root:GetDescendants() do
-		if d:IsA("Model") and d.Name:match("^FHouse") then
-			table.insert(houses, d)
-		end
+	harbour()
+	Streets.frontage()
+	Streets.dressing(W(-1000, 0), 560, 420)
+	Streets.dressing(W(-500, 0), 300, 220)
+	Streets.dressing(W(440, 0), 300, 140)
+	local made = wilds()
+	local cleared = Streets.clearDoors()
+	for _, d in DISTRICTS do
+		local lo, hi = d.bounds[1], d.bounds[2]
+		Streets.paint(Vector3.new(lo.X, d.ylo, lo.Z), Vector3.new(hi.X, d.yhi, hi.Z))
 	end
+	local steps = Streets.fixDoorsteps()
+	local houses = root:FindFirstChild("Houses")
 	local rocks = root:FindFirstChild("Cliffs")
-	if rocks then
-		VibeBuild.clearRooms(houses, rocks)
+	if houses and rocks then
+		VibeBuild.clearRooms(houses:GetChildren() :: any, rocks)
 	end
-	return { placed = count, buildings = stats.buildings, enterable = stats.enterable, parts = #root:GetDescendants() }
+	local lost = {}
+	for name in missing do
+		table.insert(lost, name)
+	end
+	local s = Streets.stats
+	return {
+		houses = s.houses, flights = s.flights, bridges = s.bridges, lamps = s.lamps, walls = s.walls, rejected = s.rejected, types = s.types,
+		rocks = made.rocks, trees = made.trees, cleared = cleared, steps = steps, seats = stats.seats, npcs = stats.npcs, lights = stats.lights, parts = #root:GetDescendants(), missing = lost,
+	}
 end
+
+ForgeVibeBuild.Streets = Streets
+ForgeVibeBuild.W = W
+ForgeVibeBuild.Districts = DISTRICTS
 
 return ForgeVibeBuild
