@@ -452,6 +452,43 @@ local function slopes()
 	end
 end
 
+local function recolour(root: Instance)
+	for _, d in root:GetDescendants() do
+		if d:IsA("PointLight") then
+			d.Color = LAMP
+		elseif d:IsA("MeshPart") then
+			if d.Name == "Slate" or d.Name == "SlateRed" then
+				d.Color = ROOFS[rng:NextInteger(1, #ROOFS)]
+			elseif d.Name == "Glow" then
+				d.Color = GLASS
+			elseif d.Name == "Blossom" then
+				local look = d:FindFirstChildOfClass("SurfaceAppearance")
+				if look then
+					look.Color = BLOSSOM
+				end
+			end
+		end
+	end
+end
+
+-- the lantern harbour from the dockside showcase, set into the south shore of the lake
+local function harbour(): Vector3?
+	local edge = shore(math.pi / 2)
+	if not edge then
+		return nil
+	end
+	local origin = Vector3.new(CENTRE.X, 0, edge.Z - 160)
+	VibeBuild.build({ origin = origin, name = "MoonHarbour", onLake = true, noPeaks = true })
+	local root = workspace:FindFirstChild("MoonHarbour")
+	if root then
+		recolour(root)
+	end
+	for k = -1, 4 do
+		claim(origin + Vector3.new(0, 0, k * 80), 150)
+	end
+	return origin
+end
+
 function MoonVibeBuild.build()
 	VibeBuild.variants()
 	kit = VibeBuild.loadKit()
@@ -482,6 +519,7 @@ function MoonVibeBuild.build()
 		end
 	end
 	turf()
+	local harbourAt = harbour()
 	local angle = rng:NextNumber(0, 1)
 	while angle < 6.5 do
 		village(angle, rng:NextNumber(55, 140), rng:NextInteger(6, 24))

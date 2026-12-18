@@ -248,20 +248,26 @@ function VibeBuild.clearRooms(houses: { Model }, rocks: Instance)
 	return moved
 end
 
-function VibeBuild.build()
-	local old = workspace:FindFirstChild("VibeSample")
+-- opts: origin, name, onLake (keep the existing lake terrain), noPeaks
+function VibeBuild.build(opts: { origin: Vector3?, name: string?, onLake: boolean?, noPeaks: boolean? }?)
+	local options = opts or {}
+	local rootName = options.name or "VibeSample"
+	local old = workspace:FindFirstChild(rootName)
 	if old then
 		old:Destroy()
 	end
 	variants()
 	local kit = VibeBuild.loadKit()
 	local root = Instance.new("Folder")
-	root.Name = "VibeSample"
-	local o, s = VibeBuild.Origin, VibeBuild.Scale
+	root.Name = rootName
+	local o, s = options.origin or VibeBuild.Origin, VibeBuild.Scale
 	local lamps = 0
 
 	for index, item in VibeData.placed do
 		local name: string = item[1]
+		if options.noPeaks and name:sub(1, 4) == "Peak" then
+			continue
+		end
 		local piece = VibeData.pieces[name]
 		local at = CFrame.new(o + Vector3.new(item[2], item[3], item[4]) * s) * CFrame.Angles(0, item[5], 0)
 		local size = Vector3.new(item[6], item[7], item[8])
@@ -319,8 +325,8 @@ function VibeBuild.build()
 	if rocks then
 		VibeBuild.clearRooms(houses, rocks)
 	end
-	VibeWater.apply(root, o, s, VibeData.falls)
-	return { placed = #VibeData.placed, lamps = lamps }
+	VibeWater.apply(root, o, s, VibeData.falls, options.onLake)
+	return { placed = #VibeData.placed, lamps = lamps, root = root }
 end
 
 return VibeBuild

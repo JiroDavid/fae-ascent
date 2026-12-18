@@ -255,7 +255,7 @@ local function sparkles(parent: Instance, origin: Vector3, s: number)
 	end
 end
 
-function VibeWater.apply(root: Instance, origin: Vector3, scale: number, falls: { { number } })
+function VibeWater.apply(root: Instance, origin: Vector3, scale: number, falls: { { number } }, onLake: boolean?)
 	local old = root:FindFirstChild("Water")
 	if old then
 		old:Destroy()
@@ -264,7 +264,9 @@ function VibeWater.apply(root: Instance, origin: Vector3, scale: number, falls: 
 	folder.Name = "Water"
 
 	local list = shores(root, origin.Y)
-	lakebed(origin, scale, list)
+	if not onLake then
+		lakebed(origin, scale, list)
+	end
 	waterfalls(folder, origin, scale, falls)
 	reflections(folder, root, origin, scale, list)
 	sparkles(folder, origin, scale)
