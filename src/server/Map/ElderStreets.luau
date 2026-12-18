@@ -1034,7 +1034,7 @@ function ForgeStreets.edges(st: Street)
 					local c = q + side * 1.2
 					put("Walls", "ESWall", Vector3.new(c.X, y - 1.6, c.Z), face(-side), Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / WALL_H), 1))
 					ForgeStreets.stats.walls += 1
-				elseif y - gy > 2.4 and not onFlight(st, s - 4, s + 4) then
+				elseif y - gy > 2.4 and not onFlight(st, s - 4, s + 4) and groundY(q.X + side.X * 0.6, q.Z + side.Z * 0.6) > gy - 3 then
 					local h = y - gy + 2
 					local c = q + side * 0.6
 					put("Walls", "ESWall", Vector3.new(c.X, y - h + 0.4, c.Z), face(side), Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / WALL_H), 1))

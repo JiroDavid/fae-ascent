@@ -1670,6 +1670,8 @@ function MoonVibeBuild.build()
 	local cleared = clearDoors()
 	-- the moon-blade stone by the mountain shrine and blades on two market stalls
 	require(script.Parent.WeaponDress).moon(root)
+	local PropSettle = require(script.Parent.PropSettle) :: any
+	PropSettle.run(root, PropSettle.MOON)
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
 	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light

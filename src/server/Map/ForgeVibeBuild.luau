@@ -850,7 +850,7 @@ local function gateAndTunnel()
 		local a, s = rng:NextNumber(0, 140), if rng:NextNumber() < 0.5 then -1 else 1
 		local p = onGround(W(a, s * rng:NextNumber(42, 50)))
 		if p then
-			put("Cliffs", pick({ "FCrystalA", "FCrystalB", "FCrystalB" }), p + UP * rng:NextNumber(0, 10), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 2.4))
+			put("Cliffs", pick({ "FCrystalA", "FCrystalB", "FCrystalB" }), p - UP * rng:NextNumber(0.5, 2), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 2.4))
 		end
 	end
 end
@@ -919,7 +919,7 @@ local function calderaFixtures()
 		local p = W(478 + math.cos(ang) * 0.27 * 1406 * rng:NextNumber(0.95, 1.12), math.sin(ang) * 0.25 * 1406 * rng:NextNumber(0.95, 1.12))
 		local hit = probe(p)
 		if hit and hit.Material ~= Enum.Material.Water then
-			put("Cliffs", pick({ "FCrystalA", "FCrystalB" }), hit.Position + UP * rng:NextNumber(-2, 18), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 3.2))
+			put("Cliffs", pick({ "FCrystalA", "FCrystalB" }), hit.Position - UP * rng:NextNumber(0.5, 2.5), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 3.2))
 		end
 	end
 end
@@ -1361,6 +1361,9 @@ function ForgeVibeBuild.build(opts: any?)
 	end
 	-- the weapon kit replaces the plain monument sword, racks and shrine swords, and puts work on the anvils
 	require(script.Parent.WeaponDress).forge(root)
+	local PropSettle = require(script.Parent.PropSettle) :: any
+	local settled = PropSettle.run(root, PropSettle.FORGE)
+	print("ForgeVibeBuild: settled", settled.settled, "of", settled.checked, "props onto the ground")
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
