@@ -1868,6 +1868,8 @@ function ElderVibeBuild.build(opts: any?)
 	local Dress = require(script.Parent.WeaponDress) :: any
 	Dress.elder(root)
 	Dress.swordStone(root)
+	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
+	print("ElderVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {

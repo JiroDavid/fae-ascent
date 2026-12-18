@@ -1361,6 +1361,8 @@ function ForgeVibeBuild.build(opts: any?)
 	end
 	-- the weapon kit replaces the plain monument sword, racks and shrine swords, and puts work on the anvils
 	require(script.Parent.WeaponDress).forge(root)
+	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
+	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
 	local lost = {}
 	for name in missing do
