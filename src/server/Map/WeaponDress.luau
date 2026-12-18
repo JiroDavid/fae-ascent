@@ -349,6 +349,94 @@ function Dress.swordStone(root: Instance?)
 	Weapons.place("WLeafBlade", cf, s, "elder", ss, "ElvenBlade")
 end
 
+-- ============================================================ Moonmere
+
+local function clear(at: Vector3, size: Vector3, skip: { Instance }): boolean
+	local q = OverlapParams.new()
+	q.FilterType = Enum.RaycastFilterType.Exclude
+	q.FilterDescendantsInstances = skip
+	q.RespectCanCollide = true
+	for _, p in workspace:GetPartBoundsInBox(CFrame.new(at), size, q) do
+		if p ~= workspace.Terrain then
+			return false
+		end
+	end
+	return true
+end
+
+-- a weapon lying flat on a surface: blade along `along`, flats up, resting on top
+local function lay(weapon: string, at: Vector3, along: Vector3, ws: number, faction: string, parent: Instance): Model
+	local w = Weapons.data(weapon)
+	local y = along.Unit
+	local z = Vector3.yAxis
+	local x = y:Cross(z).Unit
+	local cf = CFrame.fromMatrix(at, x, y, x:Cross(y).Unit) * CFrame.new(0, -(w.lo[2] + w.hi[2]) / 2 * ws, -w.lo[3] * ws)
+	return Weapons.place(weapon, cf, ws, faction, parent)
+end
+
+function Dress.moon(root: Instance?)
+	local mv = root or workspace:FindFirstChild("MoonVibe")
+	if not mv then
+		return
+	end
+	-- the moon-blade shrine: a sword stone beside the mountain shrine, its rune face turned to the approach
+	local mountain = mv:FindFirstChild("Mountain")
+	local sh = mountain and mountain:FindFirstChild("MShrine") :: Model?
+	if sh and mountain and not mountain:FindFirstChild("MoonBladeStone") then
+		local cf, size = sh:GetBoundingBox()
+		local look = sh:GetPivot().LookVector
+		look = Vector3.new(look.X, 0, look.Z).Unit
+		local right = look:Cross(Vector3.yAxis)
+		local ds = 0.8
+		for _, side in { 1, -1 } do
+			for _, out in { 0.3, 0.1, 0.5 } do
+				local p = cf.Position + right * side * (size.X / 2 + 3.2) + look * size.Z * out
+				local y = floorAt(p, cf.Position.Y + 20, { sh })
+				local at = Vector3.new(p.X, y, p.Z)
+				if clear(at + Vector3.new(0, 2.2, 0), Vector3.new(5, 3.6, 5), { sh }) then
+					local scf = CFrame.lookAt(at, at + look)
+					local m = Weapons.place("DSwordStone", scf, ds, "moon", mountain, "MoonBladeStone")
+					Weapons.mount("DSwordStone", scf, ds, 1, "WMoonBlade", 1.15, "moon", m)
+					Weapons.collider(m, scf * CFrame.new(0, 1.3 * ds, 0), Vector3.new(4.8, 2.6, 4.0) * ds)
+					break
+				end
+			end
+			if mountain:FindFirstChild("MoonBladeStone") then
+				break
+			end
+		end
+	end
+	-- a blade-seller's goods on two market stalls
+	local stalls = mv:FindFirstChild("Stalls")
+	if stalls then
+		local list = stalls:GetChildren()
+		table.sort(list, function(a, b)
+			return (a :: Model):GetPivot().X < (b :: Model):GetPivot().X
+		end)
+		local sets = { { "WKatana", "WMoonBlade", "WDagger" }, { "WFang", "WFang", "WSaya" } }
+		local used = 0
+		for _, st in list do
+			local plank = st:FindFirstChild("Plank") :: BasePart?
+			if not plank or st:FindFirstChild("Blades") then
+				continue
+			end
+			used += 1
+			local along = if plank.Size.X >= plank.Size.Z then plank.CFrame.RightVector else plank.CFrame.LookVector
+			local top = plank.Position.Y + plank.Size.Y / 2
+			local goods = Instance.new("Folder")
+			goods.Name = "Blades"
+			goods.Parent = st
+			for i, w in sets[used] do
+				local at = Vector3.new(plank.Position.X, top, plank.Position.Z) + along * (i - 2) * 2.6
+				lay(w, at, if i % 2 == 0 then along else -along, 0.75, "moon", goods)
+			end
+			if used >= #sets then
+				break
+			end
+		end
+	end
+end
+
 -- ============================================================ Aster: crossed swords on the sword houses
 
 function Dress.asterTheme()
@@ -396,6 +484,7 @@ function Dress.all()
 	Dress.forge()
 	Dress.elder()
 	Dress.swordStone()
+	Dress.moon()
 end
 
 return Dress

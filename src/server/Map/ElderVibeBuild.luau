@@ -1864,6 +1864,10 @@ function ElderVibeBuild.build(opts: any?)
 			d:SetAttribute("Street", h.street)
 		end
 	end
+	-- the weapon kit's leaf-blades in the shrines and the plaza sword stone
+	local Dress = require(script.Parent.WeaponDress) :: any
+	Dress.elder(root)
+	Dress.swordStone(root)
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {

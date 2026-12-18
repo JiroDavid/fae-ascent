@@ -1359,6 +1359,8 @@ function ForgeVibeBuild.build(opts: any?)
 	if houses and rocks then
 		VibeBuild.clearRooms(houses:GetChildren() :: any, rocks)
 	end
+	-- the weapon kit replaces the plain monument sword, racks and shrine swords, and puts work on the anvils
+	require(script.Parent.WeaponDress).forge(root)
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
 	local lost = {}
 	for name in missing do

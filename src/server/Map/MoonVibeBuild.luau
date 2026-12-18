@@ -1668,6 +1668,8 @@ function MoonVibeBuild.build()
 		end
 	end
 	local cleared = clearDoors()
+	-- the moon-blade stone by the mountain shrine and blades on two market stalls
+	require(script.Parent.WeaponDress).moon(root)
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
 	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light
