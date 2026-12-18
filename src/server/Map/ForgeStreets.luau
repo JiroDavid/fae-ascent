@@ -586,6 +586,36 @@ function ForgeStreets.flights(st: Street)
 	end
 end
 
+-- cracked lava voxels read as dark rock at night, so a translucent molten skin lies on the slag; it is the visible
+-- source of the channel's glow lights, and the channel walls hide its edges
+function ForgeStreets.moltenSkin(st: Street, cw: number, parent: Instance)
+	local only = RaycastParams.new()
+	only.FilterType = Enum.RaycastFilterType.Include
+	only.FilterDescendantsInstances = { terrain }
+	local s = 0
+	while s < st.length do
+		local p, t = at(st, s + 2)
+		local y = yAt(st, s + 2)
+		local hit = workspace:Raycast(Vector3.new(p.X, y + 2, p.Z), Vector3.new(0, -12, 0), only)
+		if hit and hit.Material == Enum.Material.CrackedLava then
+			local skin = Instance.new("Part")
+			skin.Name = "MoltenSkin"
+			skin.Size = Vector3.new(cw + 0.4, 0.2, 4)
+			skin.CFrame = CFrame.lookAlong(hit.Position + UP * 0.25, t)
+			skin.Material = Enum.Material.Neon
+			skin.Color = Color3.fromRGB(255, 84, 22)
+			skin.Transparency = 0.62
+			skin.Anchored = true
+			skin.CanCollide = false
+			skin.CanQuery = false
+			skin.CanTouch = false
+			skin.CastShadow = false
+			skin.Parent = parent
+		end
+		s += 4
+	end
+end
+
 -- a slag channel down the middle of a street: molten rock between stone walls, railed, with arch bridges
 function ForgeStreets.canal(st: Street, bridgeEvery: number)
 	local cw = st.canal :: number
@@ -649,6 +679,7 @@ function ForgeStreets.canal(st: Street, bridgeEvery: number)
 	end
 	-- the slag lights the channel walls; one glow every few strides, sitting on the molten surface
 	local glow = group("Slag")
+	ForgeStreets.moltenSkin(st, cw, glow)
 	s = rng:NextNumber(4, 10)
 	while s < st.length - 2 do
 		local p = at(st, s)
@@ -661,7 +692,7 @@ function ForgeStreets.canal(st: Street, bridgeEvery: number)
 		h.CanTouch = false
 		h.Transparency = 1
 		h.Size = Vector3.one
-		h.Position = Vector3.new(p.X, y - 3.6, p.Z)
+		h.Position = Vector3.new(p.X, y - 3.4, p.Z)
 		local l = Instance.new("PointLight")
 		l.Color = LAVA_LIGHT
 		l.Range = 16
@@ -669,7 +700,7 @@ function ForgeStreets.canal(st: Street, bridgeEvery: number)
 		l.Shadows = false
 		l.Parent = h
 		h.Parent = glow
-		s += 22
+		s += 44
 	end
 	-- channel walls and rails, leaving the bridge mouths open
 	s = 0

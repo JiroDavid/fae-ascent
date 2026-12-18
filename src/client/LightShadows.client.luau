@@ -1,18 +1,30 @@
 --!strict
--- point lights are built with shadows off (thousands of them), so a lamp inside a house lights the street
--- through the wall. Shadows are switched on only for the nearest few, which is where anyone can see a leak.
+-- point lights are built with shadows off (thousands of them), so an unshadowed lamp lights the far side of any wall.
+-- Shadows go on only for the nearest few outdoor lights. Room lamps (tagged Inside by LightPass) are worse: they would
+-- light the street through closed walls, so a room lamp is only switched on when it is among the nearest few and then
+-- always casts shadows; from further off the room reads through its glowing windows alone.
 local RunService = game:GetService("RunService")
 
-local NEAREST = 14
+local NEAREST = 12
 local REACH = 90
+local ROOMS = 8
+local ROOM_REACH = 80
 local CAP_BELOW = 30
 local CAP_SCALE = 0.75
 
 local lights: { [PointLight]: boolean } = {}
+local rooms: { [PointLight]: boolean } = {}
 local shadowed: { [PointLight]: boolean } = {}
+local lit: { [PointLight]: boolean } = {}
 
 local function track(light: PointLight)
-	if lights[light] then
+	if lights[light] or rooms[light] then
+		return
+	end
+	if light:GetAttribute("Inside") then
+		rooms[light] = true
+		light.Enabled = false
+		light.Shadows = false
 		return
 	end
 	lights[light] = true
@@ -30,7 +42,9 @@ end)
 workspace.DescendantRemoving:Connect(function(d)
 	if d:IsA("PointLight") then
 		lights[d] = nil
+		rooms[d] = nil
 		shadowed[d] = nil
+		lit[d] = nil
 	end
 end)
 
@@ -47,6 +61,37 @@ task.spawn(function()
 	end
 end)
 
+local function where(light: PointLight): Vector3?
+	local holder = light.Parent
+	if holder and holder:IsA("BasePart") then
+		return holder.Position
+	elseif holder and holder:IsA("Attachment") then
+		return holder.WorldPosition
+	end
+	return nil
+end
+
+local function nearest(set: { [PointLight]: boolean }, here: Vector3, reach: number, count: number): { [PointLight]: boolean }
+	local close: { { any } } = {}
+	for light in set do
+		local p = where(light)
+		if p then
+			local d = (p - here).Magnitude
+			if d < reach then
+				table.insert(close, { d, light })
+			end
+		end
+	end
+	table.sort(close, function(a, b)
+		return a[1] < b[1]
+	end)
+	local keep: { [PointLight]: boolean } = {}
+	for i = 1, math.min(#close, count) do
+		keep[close[i][2]] = true
+	end
+	return keep
+end
+
 local clock = 0
 RunService.Heartbeat:Connect(function(dt)
 	clock += dt
@@ -59,23 +104,8 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	local here = camera.CFrame.Position
-	local close: { { any } } = {}
-	for light in lights do
-		local holder = light.Parent
-		if holder and holder:IsA("BasePart") then
-			local d = (holder.Position - here).Magnitude
-			if d < REACH then
-				table.insert(close, { d, light })
-			end
-		end
-	end
-	table.sort(close, function(a, b)
-		return a[1] < b[1]
-	end)
-	local keep: { [PointLight]: boolean } = {}
-	for i = 1, math.min(#close, NEAREST) do
-		local light: PointLight = close[i][2]
-		keep[light] = true
+	local keep = nearest(lights, here, REACH, NEAREST)
+	for light in keep do
 		if not light.Shadows then
 			light.Shadows = true
 		end
@@ -86,4 +116,16 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	shadowed = keep
+	local on = nearest(rooms, here, ROOM_REACH, ROOMS)
+	for light in on do
+		light.Shadows = true
+		light.Enabled = true
+	end
+	for light in lit do
+		if not on[light] then
+			light.Enabled = false
+			light.Shadows = false
+		end
+	end
+	lit = on
 end)

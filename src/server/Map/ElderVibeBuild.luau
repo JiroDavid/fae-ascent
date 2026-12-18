@@ -149,7 +149,7 @@ end
 
 -- ================================================================ the build
 
-local KIT = 121837508493951
+local KIT = 133541152406332
 local STREET_KIT = 72334138876067
 local SCALE = 1.6
 local FALL_TEXTURE = "rbxassetid://137011369076839"
@@ -192,6 +192,7 @@ local NAN = 0 / 0
 type Mark = { kind: string, cf: CFrame, r: number }
 
 local Streets = require(script.Parent.ElderStreets) :: any
+local LightPass = require(script.Parent.LightPass) :: any
 local Data: any
 local kit: { [string]: MeshPart }
 local rng = Random.new(2112)
@@ -1723,6 +1724,15 @@ local function loadKit(id: number)
 	end
 end
 
+ElderVibeBuild.LightRules = {
+	lampFolders = { "Lamps" },
+	rooms = { ETerrace = 2, ERootHouse = 2, EHerbHall = 2, EHall = 4 },
+	bigRooms = { EHall = true, EHerbHall = true, ERootHouse = true },
+	nearLamp = { Houses = 12 },
+	sparse = { Houses = 10, Flora = 36, Rocks = 36, Canopy = 8, Tree = 8 },
+	onePer = { Bridges = true, Stalls = true },
+}
+
 function ElderVibeBuild.build(opts: any?)
 	local o = opts or {}
 	local VibeBuild = require(script.Parent.VibeBuild) :: any
@@ -1849,8 +1859,10 @@ function ElderVibeBuild.build(opts: any?)
 			d:SetAttribute("Street", h.street)
 		end
 	end
+	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {
+		lightReport = lightReport,
 		houses = #Streets.houses, flights = s.flights, bridges = s.bridges, lamps = s.lamps, walls = s.walls, rejected = s.rejected, types = s.types, why = s.why,
 		seats = stats.seats, npcs = stats.npcs, lights = stats.lights, trees = stats.trees, cover = cover, rocks = wild.rocks, cleared = cleared, steps = steps,
 		climbGaps = climbGaps, pruned = pruned, parts = #root:GetDescendants(), treeBase = treeBase,

@@ -1676,6 +1676,96 @@ function MoonVibeBuild.build()
 	return out
 end
 
+-- adds the switchback path up to the mountain shrine to the current build, without rebuilding the town
+function MoonVibeBuild.shrinePath(): { [string]: any }
+	VibeBuild.variants()
+	kit = VibeBuild.loadKit()
+	root = workspace:FindFirstChild("MoonVibe") :: Folder
+	assert(root, "no MoonVibe")
+	ground.FilterDescendantsInstances = { workspace.Terrain }
+	rng = Random.new(2027)
+	local mountain = root:FindFirstChild("Mountain") :: Folder
+	local gate = mountain:FindFirstChild("MGate") :: Model
+	assert(gate, "no shrine gate")
+	local before = {}
+	for _, f in root:GetChildren() do
+		before[f] = true
+	end
+	Streets.begin({ root = root, put = put, rng = rng })
+	Streets.resetGrid()
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Folder
+	local displaced = store:FindFirstChild("MoonShrinePathDisplaced") or Instance.new("Folder")
+	displaced.Name = "MoonShrinePathDisplaced"
+	displaced.Parent = store
+	local dressing = { mountain }
+	for _, name in { "Trees", "Greenery", "Cliffs" } do
+		local f = root:FindFirstChild(name)
+		if f then
+			table.insert(dressing, f)
+		end
+	end
+	local out = Mountain.shrinePath({ streets = Streets, gate = gate, displaced = displaced, dressing = dressing })
+	-- the street engine made fresh folders; fold them into the build's own
+	for _, f in root:GetChildren() do
+		if not before[f] then
+			local home = nil
+			for old in before do
+				if old.Name == f.Name then
+					home = old
+				end
+			end
+			if home then
+				for _, c in f:GetChildren() do
+					c.Parent = home
+				end
+				f:Destroy()
+			end
+		end
+	end
+	out.street = nil
+	return out
+end
+
+-- re-lays the shrine path's centreline on the current build (no terrain or pieces), clears the corridor and stores the
+-- line on the gate so walk tests can follow it
+function MoonVibeBuild.shrineLine(): { [string]: any }
+	root = workspace:FindFirstChild("MoonVibe") :: Folder
+	rng = Random.new(2027)
+	local mountain = root:FindFirstChild("Mountain") :: Folder
+	local gate = mountain:FindFirstChild("MGate") :: Model
+	Streets.begin({ root = root, put = put, rng = rng })
+	Streets.resetGrid()
+	local pts = Mountain.shrinePoints(gate)
+	local st = Streets.lay({ name = "ShrinePath", pts = pts, width = 8, lamps = 22, reach = { [1] = 2, [-1] = 2 } })
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Folder
+	local displaced = store:FindFirstChild("MoonShrinePathDisplaced") or Instance.new("Folder")
+	displaced.Name = "MoonShrinePathDisplaced"
+	displaced.Parent = store
+	local dressing = { mountain }
+	for _, name in { "Trees", "Greenery", "Cliffs" } do
+		local f = root:FindFirstChild(name)
+		if f then
+			table.insert(dressing, f)
+		end
+	end
+	local cove = workspace:FindFirstChild("MoonHarbour")
+	local setting = cove and cove:FindFirstChild("Setting")
+	local coveTrees = setting and setting:FindFirstChild("Trees")
+	if coveTrees then
+		table.insert(dressing, coveTrees)
+	end
+	local moved = Mountain.clearCorridor(st, Streets, dressing, displaced)
+	st.minY = pts[#pts].Y + 1.5
+	local pruned = Mountain.pruneEdges(st, Streets, { root:FindFirstChild("Walls") :: Instance, root:FindFirstChild("Lamps") :: Instance }, displaced)
+	local line = {}
+	for i = 1, #st.samples, 4 do
+		local sm = st.samples[i]
+		table.insert(line, string.format("%.1f,%.1f,%.1f", sm.p.X, Streets.yAt(st, sm.s), sm.p.Z))
+	end
+	gate:SetAttribute("PathLine", table.concat(line, ";"))
+	return { moved = moved, pruned = pruned, points = #line, length = st.length }
+end
+
 MoonVibeBuild.Villages = VILLAGES
 MoonVibeBuild.Streets = Streets
 

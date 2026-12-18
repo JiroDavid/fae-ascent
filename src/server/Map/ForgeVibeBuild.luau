@@ -10,6 +10,7 @@ local ForgeData = require(script.Parent.ForgeVibeData) :: any
 local StreetData = require(script.Parent.ForgeStreetData) :: any
 local Shape = require(script.Parent.ForgeBuild) :: any
 local Streets = require(script.Parent.ForgeStreets) :: any
+local LightPass = require(script.Parent.LightPass) :: any
 
 local ForgeVibeBuild = {}
 
@@ -282,7 +283,7 @@ local function fire(at: Vector3, parent: Instance, big: number)
 	sparks.Parent = h
 end
 local function lightColour(name: string): Color3
-	if name:match("^FCrystal") or name == "FRuneStone" or name == "FShrine" or name == "FSShrine" then
+	if name:match("^FCrystal") or name == "FRuneStone" or name == "FShrine" then
 		return RUNE_LIGHT
 	elseif name == "FLavaFall" or name == "FAqueduct" or name == "FSVent" then
 		return LAVA_LIGHT
@@ -989,13 +990,21 @@ local function wilds()
 			lava += 1
 			claim(hit.Position, 24)
 			local g = onGround(hit.Position + Vector3.new(rng:NextNumber(-14, 14), 0, rng:NextNumber(-14, 14)))
+			local glowing: Model? = nil
 			if g and free(g, 4) then
-				put("Cliffs", pick({ "FSVent", "FCrystalB", "FBasaltC", "FSVent" }), g, rng:NextNumber(0, 6.28), rng:NextNumber(1.0, 1.6))
+				local kind = pick({ "FSVent", "FCrystalB", "FBasaltC", "FSVent" })
+				local m = put("Cliffs", kind, g, rng:NextNumber(0, 6.28), rng:NextNumber(1.0, 1.6))
+				if kind ~= "FBasaltC" then
+					glowing = m
+				end
 			end
 			local vent = Instance.new("Folder")
 			vent.Name = "Steam"
 			vent.Parent = group("Lava")
-			light(hit.Position + UP * 4, vent, LAVA_LIGHT, 40, 2.5)
+			-- the vent's glow comes from the vent or crystal beside it; LightPass moves it onto that glowing mesh
+			if glowing then
+				light(glowing:GetPivot().Position + UP * 2, vent, LAVA_LIGHT, 30, 2)
+			end
 			if lava % 3 == 0 then
 				smoke(hit.Position + UP * 2, vent, 1.4)
 			end
@@ -1004,7 +1013,252 @@ local function wilds()
 	return made
 end
 
+-- ---------------------------------------------------------------- volcano flanks
+
+-- the bare ash slopes between the town and the caldera rim get small natural clusters: basalt columns and scree, ember
+-- groves with tufts in the hollows, steaming vents with glowing cracks, shrines with braziers, and short retaining walls
+-- along the contour. Everything sits on the ground and keeps well clear of streets, stairs, houses and doors.
+local KEEP_OUT = { "Houses", "Stairs", "Walls", "Lamps", "Landmarks", "Bridges", "Stalls", "Props", "Stair", "Canals", "Lanterns", "Piers", "Slag", "Lava" }
+local WALL_HEIGHT = 10.4
+local STREET_MATS = { [Enum.Material.Cobblestone] = true, [Enum.Material.Brick] = true, [Enum.Material.Asphalt] = true, [Enum.Material.Pavement] = true }
+
+local function flanks(root: Instance): { [string]: number }
+	local made = { clusters = 0, models = 0, cracks = 0, dropped = 0 }
+	local folder = group("Flanks")
+	local block = {}
+	for _, name in KEEP_OUT do
+		local f = root:FindFirstChild(name)
+		if f then
+			table.insert(block, f)
+		end
+	end
+	local near = OverlapParams.new()
+	near.FilterType = Enum.RaycastFilterType.Include
+	near.FilterDescendantsInstances = block
+	local function clear(p: Vector3, r: number): boolean
+		if #workspace:GetPartBoundsInRadius(p, r, near) > 0 or not Streets.free(p, r) then
+			return false
+		end
+		for _, d in { Vector3.zero, Vector3.new(r, 0, 0), Vector3.new(-r, 0, 0), Vector3.new(0, 0, r), Vector3.new(0, 0, -r) } do
+			local hit = probe(p + d)
+			if not hit or STREET_MATS[hit.Material] or not dry(hit) then
+				return false
+			end
+		end
+		return true
+	end
+	local function slopeAt(h: Vector3): (number, Vector3)
+		local e = probe(h + Vector3.new(6, 0, 0))
+		local n = probe(h + Vector3.new(0, 0, 6))
+		if not e or not n then
+			return 9, Vector3.zero
+		end
+		local g = Vector3.new(e.Position.Y - h.Y, 0, n.Position.Y - h.Y) / 6
+		local down = if g.Magnitude > 0.01 then -g.Unit else Vector3.new(1, 0, 0)
+		return g.Magnitude, down
+	end
+	-- a model must rest on the ground: sink it onto the lowest ground under its footprint or give it up
+	local function settle(m: Model): boolean
+		local cf, size = m:GetBoundingBox()
+		local bottom = cf.Position.Y - size.Y / 2
+		local worst = 0
+		for _, c in { Vector3.new(0.3, 0, 0.3), Vector3.new(-0.3, 0, 0.3), Vector3.new(0.3, 0, -0.3), Vector3.new(-0.3, 0, -0.3) } do
+			local q = cf:PointToWorldSpace(size * c)
+			local hit = probe(q)
+			if not hit then
+				return false
+			end
+			worst = math.max(worst, bottom - hit.Position.Y)
+		end
+		if worst > 3 then
+			return false
+		end
+		if worst > 0.3 then
+			m:PivotTo(m:GetPivot() - UP * (worst + 0.2))
+		end
+		return true
+	end
+	local function add(name: string, pos: Vector3, yaw: number, k: any): Model?
+		local m = put("Flanks", name, pos, yaw, k)
+		if not settle(m) then
+			m:Destroy()
+			made.dropped += 1
+			return nil
+		end
+		made.models += 1
+		return m
+	end
+	local function crack(from: Vector3, dir: Vector3, len: number)
+		local p = from
+		local d = dir
+		local left = len
+		while left > 0 do
+			local seg = math.min(left, rng:NextNumber(0.9, 1.8))
+			d = (CFrame.Angles(0, rng:NextNumber(-0.5, 0.5), 0):VectorToWorldSpace(d) * Vector3.new(1, 0, 1)).Unit
+			local q = p + d * seg
+			local a, b = probe(p), probe(q)
+			if not a or not b then
+				return
+			end
+			local mid = (a.Position + b.Position) / 2
+			local c = Instance.new("Part")
+			c.Name = "Crack"
+			c.Material = Enum.Material.Neon
+			c.Color = Color3.fromRGB(232, 74, 20)
+			c.Size = Vector3.new(rng:NextNumber(0.14, 0.3) * (0.4 + left / len), 0.3, (b.Position - a.Position).Magnitude + 0.15)
+			c.CFrame = CFrame.lookAt(mid, b.Position) * CFrame.new(0, -0.08, 0)
+			c.Anchored = true
+			c.CanCollide = false
+			c.CanQuery = false
+			c.CanTouch = false
+			c.CastShadow = false
+			c.Parent = folder
+			made.cracks += 1
+			p = q
+			left -= seg
+		end
+	end
+	local centres: { Vector3 } = {}
+	for _ = 1, 6000 do
+		if made.clusters >= 80 then
+			break
+		end
+		local p = CENTRE + Vector3.new(rng:NextNumber(-1400, 1400), 0, rng:NextNumber(-1400, 1400))
+		if math.noise(p.X / 240, p.Z / 240, 0.37) < -0.08 then
+			continue
+		end
+		local hit = probe(p)
+		if not dry(hit) then
+			continue
+		end
+		local h = (hit :: RaycastResult).Position
+		if h.Y < 45 or (flat(h - BOWL).Magnitude < 560 and h.Y > 290) then
+			continue
+		end
+		local tooClose = false
+		for _, c in centres do
+			if flat(c - h).Magnitude < 55 then
+				tooClose = true
+				break
+			end
+		end
+		if tooClose or not clear(h, 16) then
+			continue
+		end
+		local slope, down = slopeAt(h)
+		if slope > 1.1 then
+			continue
+		end
+		table.insert(centres, h)
+		made.clusters += 1
+		local across = Vector3.new(-down.Z, 0, down.X)
+		local roll = rng:NextNumber()
+		local function near2(r: number): Vector3?
+			local q = onGround(h + Vector3.new(rng:NextNumber(-r, r), 0, rng:NextNumber(-r, r)))
+			if q and clear(q, 3) then
+				return q
+			end
+			return nil
+		end
+		if roll < 0.26 then
+			add(pick({ "FSColumns", "FSColumns", "FSColumnsB" }), h - UP * 0.8, rng:NextNumber(0, 6.28), rng:NextNumber(1.1, 2.1))
+			for _ = 1, rng:NextInteger(1, 2) do
+				local q = near2(9)
+				if q then
+					add(pick({ "FBasaltA", "FBasaltB", "FBasaltC" }), q - UP * 1.2, rng:NextNumber(0, 6.28), rng:NextNumber(0.7, 1.3))
+				end
+			end
+			local q = onGround(h + down * rng:NextNumber(7, 11))
+			if q and clear(q, 3) then
+				add("FSScree", q - UP * 0.3, rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.5))
+			end
+		elseif roll < 0.5 and slope < 0.55 then
+			for _ = 1, rng:NextInteger(2, 5) do
+				local q = near2(12)
+				if q then
+					add(pick({ "FSEmberTree", "FSEmberTreeB", "FSEmberTreeB", "FDeadTree" }), q - UP * 0.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.35))
+				end
+			end
+			for _ = 1, rng:NextInteger(3, 6) do
+				local q = near2(14)
+				if q and slopeAt(q) < 0.35 then
+					add(pick({ "WeedsA", "WeedsB", "BushA" }), q, rng:NextNumber(0, 6.28), rng:NextNumber(0.6, 1.1))
+				end
+			end
+		elseif roll < 0.68 then
+			local v = add("FSVent", h - UP * 0.2, rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 1.8))
+			if v then
+				for _ = 1, rng:NextInteger(2, 3) do
+					local dir = (down + across * rng:NextNumber(-0.9, 0.9)).Unit
+					crack(h + dir * 3.2, dir, rng:NextNumber(6, 14))
+				end
+				local q = onGround(h + down * 9 + across * rng:NextNumber(-4, 4))
+				if q and clear(q, 3) then
+					add("FSScree", q - UP * 0.3, rng:NextNumber(0, 6.28), 0.9)
+				end
+			end
+		elseif roll < 0.8 and slope < 0.6 then
+			local s = add("FSShrine", h - UP * 0.3, face(down), rng:NextNumber(1.1, 1.4))
+			if s then
+				local q = onGround(h + across * 6 - down * 2)
+				if q and clear(q, 2) then
+					add("FDeadTree", q - UP * 0.5, rng:NextNumber(0, 6.28), 0.9)
+				end
+				local sc = onGround(h + down * 6)
+				if sc and clear(sc, 2) then
+					add("FSScree", sc - UP * 0.4, rng:NextNumber(0, 6.28), 0.8)
+				end
+			end
+		else
+			-- switchback terraces: two short staggered retaining walls along the contour, each topped level with the
+			-- ground behind it so it reads as holding a shelf, with scree spilling below and tufts on the shelf
+			for tier = 0, 1 do
+				local q = onGround(h + down * (tier * 10) + across * (if tier == 0 then -5 else 5))
+				if not q or not clear(q, 6) then
+					continue
+				end
+				local behind = 0
+				for _, o in { -5, 0, 5 } do
+					local g = probe(q + across * o - down * 1.6)
+					if not g then
+						behind = math.huge
+						break
+					end
+					behind = math.max(behind, g.Position.Y)
+				end
+				local below = probe(q + down * 1.6)
+				local top = behind + 0.3
+				if behind == math.huge or not below or top - below.Position.Y > 3.6 or top - below.Position.Y < 0.8 then
+					continue
+				end
+				local ky = 0.36
+				add("FWall", Vector3.new(q.X, top - WALL_HEIGHT * ky, q.Z), face(down), Vector3.new(0.6, ky, 1))
+				local sc = onGround(q + down * 4)
+				if sc and clear(sc, 2) then
+					add("FSScree", sc - UP * 0.4, rng:NextNumber(0, 6.28), 0.7)
+				end
+				local t = onGround(q - down * 3 + across * rng:NextNumber(-4, 4))
+				if t and clear(t, 2) then
+					add(pick({ "WeedsA", "WeedsB" }), t, rng:NextNumber(0, 6.28), rng:NextNumber(0.7, 1.1))
+				end
+			end
+		end
+		task.wait()
+	end
+	return made
+end
+
 -- ---------------------------------------------------------------- build
+
+ForgeVibeBuild.LightRules = {
+	lampFolders = { "Lamps" },
+	rooms = { FTerrace = 2, FWarehouse = 2, FHall = 4 },
+	bigRooms = { FHall = true, FForgeHall = true, FWarehouse = true },
+	nearLamp = { Houses = 12, Lanterns = 14 },
+	sparse = { Houses = 10, Lanterns = 10, Stalls = 8 },
+	everySecond = { Cliffs = true },
+	onePer = { Bridges = true, Stalls = true },
+}
 
 local function loadKit(id: number)
 	if id == 0 then
@@ -1083,6 +1337,7 @@ function ForgeVibeBuild.build(opts: any?)
 	Streets.dressing(W(-500, 0), 300, 220)
 	Streets.dressing(W(440, 0), 300, 140)
 	local made = wilds()
+	local flank = flanks(root)
 	local cleared = Streets.clearDoors()
 	for _, d in DISTRICTS do
 		local lo, hi = d.bounds[1], d.bounds[2]
@@ -1094,6 +1349,7 @@ function ForgeVibeBuild.build(opts: any?)
 	if houses and rocks then
 		VibeBuild.clearRooms(houses:GetChildren() :: any, rocks)
 	end
+	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
 	local lost = {}
 	for name in missing do
 		table.insert(lost, name)
@@ -1101,9 +1357,29 @@ function ForgeVibeBuild.build(opts: any?)
 	local s = Streets.stats
 	return {
 		houses = s.houses, flights = s.flights, bridges = s.bridges, lamps = s.lamps, walls = s.walls, rejected = s.rejected, types = s.types,
-		rocks = made.rocks, trees = made.trees, cleared = cleared, steps = steps, seats = stats.seats, npcs = stats.npcs, lights = stats.lights, parts = #root:GetDescendants(), missing = lost,
+		rocks = made.rocks, trees = made.trees, cleared = cleared, steps = steps, seats = stats.seats, npcs = stats.npcs, lights = stats.lights, flanks = flank, lightReport = lightReport, parts = #root:GetDescendants(), missing = lost,
 	}
 end
+
+-- dresses the flanks of the current build without rebuilding the town
+function ForgeVibeBuild.dressFlanks(): { [string]: number }
+	local root = workspace:FindFirstChild("ForgeVibe")
+	assert(root, "no ForgeVibe")
+	VibeBuild.variants()
+	vibeKit = VibeBuild.loadKit()
+	forgeKit, missing = {}, {}
+	loadKit(KIT)
+	loadKit(STREET_KIT)
+	ground.FilterDescendantsInstances = { terrain }
+	rng = Random.new(4242)
+	Streets.begin({ root = root, put = put, make = make, pieceData = pieceData, colliderData = colliderData, markData = markData, rng = rng, hint = hintY, roof = roofY })
+	local old = root:FindFirstChild("Flanks")
+	if old then
+		old:Destroy()
+	end
+	return flanks(root)
+end
+
 
 ForgeVibeBuild.Streets = Streets
 ForgeVibeBuild.W = W

@@ -354,7 +354,7 @@ function MoonMountain.build(o: any): { [string]: number }
 			Vector3.one * 1.1,
 			16
 		)
-		Streets.piece(
+		local gate = Streets.piece(
 			"Mountain",
 			"MGate",
 			CFrame.new(p + toLake * 12) * CFrame.Angles(0, yaw + math.pi, 0),
@@ -374,9 +374,246 @@ function MoonMountain.build(o: any): { [string]: number }
 		end
 		Streets.claim(p, 18, "shrine")
 		counts.shrine = 1
+		local store = game:GetService("ServerStorage")
+		local old = store:FindFirstChild("HomelandOld") or Instance.new("Folder")
+		old.Name = "HomelandOld"
+		old.Parent = store
+		local displaced = Instance.new("Folder")
+		displaced.Name = "MoonShrinePathDisplaced"
+		displaced.Parent = old
+		local dressing = { folder }
+		for _, name in { "Trees", "Greenery", "Cliffs" } do
+			local f = o.root:FindFirstChild(name)
+			if f then
+				table.insert(dressing, f)
+			end
+		end
+		local cove = workspace:FindFirstChild("MoonHarbour")
+		local setting = cove and cove:FindFirstChild("Setting")
+		local coveTrees = setting and setting:FindFirstChild("Trees")
+		if coveTrees then
+			table.insert(dressing, coveTrees)
+		end
+		local path = MoonMountain.shrinePath({ streets = Streets, gate = gate, displaced = displaced, dressing = dressing })
+		counts.path = math.floor(path.length)
 		break
 	end
 	return counts
+end
+
+-- the switchback path from the town up to the mountain shrine: stone flights with handrails on the steep legs, ramps
+-- between, a retaining wall where the shelf cuts the bank and a rail where it drops away, stone lanterns along it.
+-- The legs are laid across the slope below the shrine plateau, on the side that falls to the town.
+local SHRINE_PATH = {
+	-- { along the gate's facing, across toward the town, height below the gate }
+	{ 14, 2, 0.5 },
+	{ 8, 22, 10 },
+	{ -30, 48, 16 },
+	{ -2, 66, 32 },
+	{ -34, 84, 38 },
+	{ -6, 104, 47 },
+	{ -22, 126, 51 },
+	{ -20, 140, 0 / 0 },
+}
+
+-- the path's control points in the world, from the gate down to the street paving
+function MoonMountain.shrinePoints(gate: Model): { Vector3 }
+	local terrain = workspace.Terrain
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { terrain }
+	local g = gate:GetPivot()
+	local along = flat(g.LookVector).Unit
+	local across = Vector3.new(-along.Z, 0, along.X)
+	local function groundAt(p: Vector3): number
+		local h = workspace:Raycast(Vector3.new(p.X, p.Y + 200, p.Z), Vector3.new(0, -500, 0), rays)
+		return if h then h.Position.Y else p.Y
+	end
+	-- the town side is the one with paving below it; the other side of the ridge drops into the cove
+	local function paved(dir: Vector3): number
+		local n = 0
+		for d = 100, 160, 10 do
+			for o = -40, 0, 10 do
+				local q = g.Position + dir * d + along * o
+				local h = workspace:Raycast(Vector3.new(q.X, q.Y + 200, q.Z), Vector3.new(0, -500, 0), rays)
+				if h and h.Material == Enum.Material.Cobblestone then
+					n += 1
+				end
+			end
+		end
+		return n
+	end
+	local base = g.Position
+	if paved(-across) > paved(across) then
+		across = -across
+	end
+	local pts = {}
+	for i, w in SHRINE_PATH do
+		local q = base + along * w[1] + across * w[2]
+		local y = base.Y - w[3]
+		local foot = gate:GetAttribute("PathFoot")
+		if i == #SHRINE_PATH and typeof(foot) == "Vector3" then
+			q, y = foot, foot.Y
+		elseif i == #SHRINE_PATH then
+			-- finish on the nearest paving of the street below
+			local best, bd = q, math.huge
+			for dx = -24, 24, 4 do
+				for dz = -24, 24, 4 do
+					local c = q + Vector3.new(dx, 0, dz)
+					local h = workspace:Raycast(Vector3.new(c.X, base.Y + 50, c.Z), Vector3.new(0, -200, 0), rays)
+					if h and h.Material == Enum.Material.Cobblestone and (flat(h.Position - q)).Magnitude < bd then
+						best, bd = h.Position, (flat(h.Position - q)).Magnitude
+					end
+				end
+			end
+			q = best
+			y = groundAt(q)
+		end
+		-- a leg that already lands on the street paving ends the path there, with no hook back along the street
+		if i == #SHRINE_PATH - 1 and typeof(gate:GetAttribute("PathFoot")) ~= "Vector3" then
+			local h = workspace:Raycast(Vector3.new(q.X, base.Y + 50, q.Z), Vector3.new(0, -200, 0), rays)
+			if h and h.Material == Enum.Material.Cobblestone then
+				table.insert(pts, h.Position)
+				break
+			end
+		end
+		table.insert(pts, Vector3.new(q.X, y, q.Z))
+	end
+	return pts
+end
+
+function MoonMountain.clearCorridor(st: any, Streets: any, dressing: { Instance }, keep: Instance): number
+	local moved = 0
+	local half = st.width / 2 + 2
+	for _, f in dressing do
+		for _, m in f:GetDescendants() do
+			if not m:IsA("Model") or m:FindFirstAncestorOfClass("Model") then
+				continue
+			end
+			local p = m:GetPivot().Position
+			for i = 1, #st.samples, 2 do
+				local sm = st.samples[i]
+				if (flat(sm.p - p)).Magnitude < half then
+					local y = Streets.yAt(st, sm.s)
+					if p.Y > y - 8 and p.Y < y + 6 then
+						m.Parent = keep
+						moved += 1
+					end
+					break
+				end
+			end
+		end
+		task.wait()
+	end
+	-- a tree's collision hull reaches well past its trunk: anything whose solid parts stand in the walking space goes too
+	local solid = OverlapParams.new()
+	solid.FilterType = Enum.RaycastFilterType.Include
+	solid.FilterDescendantsInstances = dressing
+	for i = 1, #st.samples, 2 do
+		local sm = st.samples[i]
+		local y = Streets.yAt(st, sm.s)
+		local box = CFrame.lookAt(Vector3.new(sm.p.X, y + 3.2, sm.p.Z), Vector3.new(sm.p.X, y + 3.2, sm.p.Z) + sm.t)
+		for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(st.width - 1, 5, 2.5), solid) do
+			if part.CanCollide then
+				local m: Instance? = part
+				local top: Instance? = nil
+				while m and not table.find(dressing, m) do
+					if m:IsA("Model") then
+						top = m
+					end
+					m = m.Parent
+				end
+				if top and top.Parent then
+					top.Parent = keep
+					moved += 1
+				end
+			end
+		end
+		if i % 30 == 0 then
+			task.wait()
+		end
+	end
+	return moved
+end
+
+-- at the hairpins one leg's edge rail or wall can land across the next leg: those pieces step aside
+function MoonMountain.pruneEdges(st: any, Streets: any, folders: { Instance }, keep: Instance): number
+	local moved = 0
+	local reach = st.width / 2 - 0.4
+	for _, f in folders do
+		for _, m in f:GetChildren() do
+			if not m:IsA("Model") or (m.Name ~= "MRail" and m.Name ~= "WallA" and m.Name ~= "WallB" and m.Name ~= "MToro") then
+				continue
+			end
+			local blocking = false
+			for _, part in m:GetDescendants() do
+				if part:IsA("BasePart") and part.CanCollide then
+					local cf, size = part.CFrame, part.Size
+					for i = 1, #st.samples, 1 do
+						local sm = st.samples[i]
+						local y = Streets.yAt(st, sm.s)
+						local lp = cf:PointToObjectSpace(Vector3.new(sm.p.X, y + 2, sm.p.Z))
+						local out = Vector3.new(math.max(math.abs(lp.X) - size.X / 2, 0), math.max(math.abs(lp.Y) - size.Y / 2, 0), math.max(math.abs(lp.Z) - size.Z / 2, 0))
+						if out.Magnitude < (if m.Name == "MToro" then 1.2 else reach) and math.abs(lp.Y) < size.Y / 2 + 2.5 and y > (st.minY or -math.huge) then
+							blocking = true
+							break
+						end
+					end
+				end
+				if blocking then
+					break
+				end
+			end
+			if blocking then
+				m.Parent = keep
+				moved += 1
+			end
+		end
+		task.wait()
+	end
+	return moved
+end
+
+function MoonMountain.shrinePath(o: any): { [string]: any }
+	local Streets = o.streets
+	local gate: Model = o.gate
+	local pts = MoonMountain.shrinePoints(gate)
+	local st = Streets.lay({ name = "ShrinePath", pts = pts, width = 8, lamps = 22, reach = { [1] = 2, [-1] = 2 } })
+	Streets.shape(st)
+	-- trees, rocks and bushes standing in the corridor step aside: they are kept in ServerStorage, not destroyed
+	local moved = MoonMountain.clearCorridor(st, Streets, o.dressing, o.displaced)
+	local line = {}
+	for i = 1, #st.samples, 4 do
+		local sm = st.samples[i]
+		table.insert(line, string.format("%.1f,%.1f,%.1f", sm.p.X, Streets.yAt(st, sm.s), sm.p.Z))
+	end
+	gate:SetAttribute("PathLine", table.concat(line, ";"))
+	gate:SetAttribute("PathFoot", pts[#pts])
+	local lo, hi = Vector3.new(math.huge, -24, math.huge), Vector3.new(-math.huge, 160, -math.huge)
+	for _, p in pts do
+		lo = Vector3.new(math.min(lo.X, p.X - 30), -24, math.min(lo.Z, p.Z - 30))
+		hi = Vector3.new(math.max(hi.X, p.X + 30), 160, math.max(hi.Z, p.Z + 30))
+	end
+	Streets.level(lo, hi)
+	Streets.paint(lo, hi)
+	Streets.flights(st)
+	Streets.edges(st)
+	Streets.lamps(st, "MToro")
+	local root = gate:FindFirstAncestorWhichIsA("Folder") and gate.Parent and gate.Parent.Parent
+	local pruned = 0
+	if root then
+		local edgeFolders = {}
+		for _, name in { "Walls", "Lamps" } do
+			for _, f in root:GetChildren() do
+				if f.Name == name then
+					table.insert(edgeFolders, f)
+				end
+			end
+		end
+		st.minY = pts[#pts].Y + 1.5
+		pruned = MoonMountain.pruneEdges(st, Streets, edgeFolders, o.displaced)
+	end
+	return { street = st, moved = moved, pruned = pruned, length = st.length, foot = pts[#pts], top = pts[1] }
 end
 
 return MoonMountain
