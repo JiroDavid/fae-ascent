@@ -587,7 +587,12 @@ function MoonMountain.shrinePath(o: any): { [string]: any }
 		local sm = st.samples[i]
 		table.insert(line, string.format("%.1f,%.1f,%.1f", sm.p.X, Streets.yAt(st, sm.s), sm.p.Z))
 	end
-	gate:SetAttribute("PathLine", table.concat(line, ";"))
+	-- a long line is not a valid attribute once the place loads, so it rides on a StringValue
+	local pathLine = gate:FindFirstChild("PathLine") or Instance.new("StringValue")
+	pathLine.Name = "PathLine";
+	(pathLine :: StringValue).Value = table.concat(line, ";")
+	pathLine.Parent = gate
+	gate:SetAttribute("PathLine", nil)
 	gate:SetAttribute("PathFoot", pts[#pts])
 	local lo, hi = Vector3.new(math.huge, -24, math.huge), Vector3.new(-math.huge, 160, -math.huge)
 	for _, p in pts do

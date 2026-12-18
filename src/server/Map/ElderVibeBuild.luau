@@ -1698,7 +1698,12 @@ local function climbCheck(): number
 		for _, p in chain do
 			table.insert(all, string.format("%.1f,%.1f,%.1f", p.X, p.Y, p.Z))
 		end
-		c.model:SetAttribute("ClimbRoute", table.concat(all, ";"))
+		-- a long route is not a valid attribute once the place loads, so it rides on a StringValue
+		local route = c.model:FindFirstChild("ClimbRoute") or Instance.new("StringValue")
+		route.Name = "ClimbRoute";
+		(route :: StringValue).Value = table.concat(all, ";")
+		route.Parent = c.model
+		c.model:SetAttribute("ClimbRoute", nil)
 		local bad = 0
 		local i = 1
 		while i < #chain do
