@@ -1024,6 +1024,13 @@ local function decorateShop(h: House, k: number)
 		Vector3.one * k,
 		0
 	)
+	for _, p in { eave, noren } do
+		for _, part in p:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
 	table.insert(h.extras, eave)
 	table.insert(h.extras, noren)
 	MoonStreets.stats.shops += 1
