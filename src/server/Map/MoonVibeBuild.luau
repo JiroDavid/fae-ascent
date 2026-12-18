@@ -42,10 +42,8 @@ local function claim(p: Vector3, radius: number)
 	Streets.claim(p, radius, "old")
 end
 
-local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?): Model
-	local k: Vector3 = if typeof(size) == "Vector3" then size elseif typeof(size) == "number" then Vector3.one * size else Vector3.one
-	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE)
-	local roof = ROOFS[rng:NextInteger(1, #ROOFS)]
+-- moon palette on a kit model: the given roof colour, cool lamps and glass, violet blossom
+local function tint(model: Instance, roof: Color3)
 	for _, d in model:GetDescendants() do
 		if d:IsA("PointLight") then
 			d.Color = LAMP
@@ -62,6 +60,14 @@ local function put(where: string, name: string, pos: Vector3, yaw: number, size:
 			end
 		end
 	end
+end
+MoonVibeBuild.tint = tint
+MoonVibeBuild.Roofs = ROOFS
+
+local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?): Model
+	local k: Vector3 = if typeof(size) == "Vector3" then size elseif typeof(size) == "number" then Vector3.one * size else Vector3.one
+	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE)
+	tint(model, ROOFS[rng:NextInteger(1, #ROOFS)])
 	model.WorldPivot = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 	model.Parent = Streets.group(where)
 	count += 1
