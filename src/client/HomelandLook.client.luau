@@ -1,5 +1,5 @@
 --!strict
--- Elderwood turns golden-green and Moonmere turns glowing blue-violet when the camera is near
+-- Moonmere turns glowing blue-violet when the camera is near; Elderwood's look lives in VibeLook
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
@@ -16,17 +16,6 @@ type Zone = {
 }
 
 local ZONES: { Zone } = {
-	{
-		centre = Vector3.new(-5500, 0, 0),
-		near = 1650,
-		far = 2900,
-		air = Color3.fromRGB(150, 188, 120),
-		decay = Color3.fromRGB(200, 220, 90),
-		ambient = Color3.fromRGB(120, 160, 100),
-		tint = Color3.fromRGB(235, 255, 210),
-		haze = 0.5,
-		bloom = 0.25,
-	},
 	{
 		centre = Vector3.new(2358, 0, 4418),
 		near = 1650,

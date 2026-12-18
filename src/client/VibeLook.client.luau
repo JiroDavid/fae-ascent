@@ -1,11 +1,12 @@
 --!strict
--- golden hour beside the dockside sample, moonlit dusk over Moonmere, ember dusk over the Forge
+-- golden hour beside the dockside sample, moonlit dusk over Moonmere, ember dusk over the Forge, misty forest gold over Elderwood
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local SAMPLE = Vector3.new(9000, 0, 250)
 local MOONMERE = Vector3.new(2358, 0, 4418)
 local FORGE = Vector3.new(2358, 0, -4418)
+local ELDER = Vector3.new(-5500, 0, 0)
 
 local LIGHT: { [string]: any } = {
 	ClockTime = 16.6,
@@ -69,6 +70,26 @@ local FORGE_WATER = table.clone(WATER)
 FORGE_WATER.WaterColor = Color3.fromRGB(28, 70, 78)
 FORGE_WATER.WaterTransparency = 0.5
 
+local ELDER_LIGHT = table.clone(LIGHT)
+ELDER_LIGHT.ClockTime = 16.3
+ELDER_LIGHT.GeographicLatitude = 38
+ELDER_LIGHT.Brightness = 2.7
+ELDER_LIGHT.ExposureCompensation = 0.02
+ELDER_LIGHT.Ambient = Color3.fromRGB(118, 134, 104)
+ELDER_LIGHT.OutdoorAmbient = Color3.fromRGB(150, 168, 126)
+ELDER_LIGHT.ColorShift_Top = Color3.fromRGB(214, 182, 112)
+
+local ELDER_EFFECTS = table.clone(EFFECTS)
+ELDER_EFFECTS.Atmosphere = { Density = 0.27, Offset = 0.1, Color = Color3.fromRGB(200, 214, 170), Decay = Color3.fromRGB(132, 160, 94), Glare = 0.25, Haze = 1.1 }
+ELDER_EFFECTS.BloomEffect = { Intensity = 0.45, Size = 24, Threshold = 1.3 }
+ELDER_EFFECTS.SunRaysEffect = { Intensity = 0.12, Spread = 0.8 }
+ELDER_EFFECTS.ColorCorrectionEffect = { Saturation = 0.1, Contrast = 0.1, Brightness = 0.01, TintColor = Color3.fromRGB(255, 249, 226) }
+
+local ELDER_WATER = table.clone(WATER)
+ELDER_WATER.WaterColor = Color3.fromRGB(32, 122, 108)
+ELDER_WATER.WaterTransparency = 0.62
+ELDER_WATER.WaterReflectance = 0.25
+
 local saved: { { any } } = {}
 local clouds = Instance.new("Clouds")
 clouds.Cover = 0.56
@@ -76,6 +97,7 @@ clouds.Density = 0.42
 clouds.Color = Color3.fromRGB(255, 214, 188)
 local CLOUD_COLOUR = clouds.Color
 local ASH_CLOUDS = Color3.fromRGB(150, 112, 104)
+local FOREST_CLOUDS = Color3.fromRGB(255, 236, 200)
 
 local function set(target: any, values: { [string]: any })
 	for key, value in values do
@@ -100,19 +122,20 @@ RunService:BindToRenderStep("VibeLook", Enum.RenderPriority.Camera.Value + 3, fu
 	local at = camera.CFrame.Position
 	local moon = ((at - MOONMERE) * Vector3.new(1, 0, 1)).Magnitude < 1800
 	local forge = not moon and ((at - FORGE) * Vector3.new(1, 0, 1)).Magnitude < 2100
-	if not moon and not forge and (at - SAMPLE).Magnitude > 900 then
+	local elder = not moon and not forge and ((at - ELDER) * Vector3.new(1, 0, 1)).Magnitude < 2300
+	if not moon and not forge and not elder and (at - SAMPLE).Magnitude > 900 then
 		clouds.Parent = nil
 		return
 	end
 	if not workspace.Terrain:FindFirstChildOfClass("Clouds") then
 		clouds.Parent = workspace.Terrain
 	end
-	clouds.Color = if forge then ASH_CLOUDS else CLOUD_COLOUR
-	set(Lighting, if moon then MOON_LIGHT elseif forge then FORGE_LIGHT else LIGHT)
-	set(workspace.Terrain, if moon then MOON_WATER elseif forge then FORGE_WATER else WATER)
+	clouds.Color = if forge then ASH_CLOUDS elseif elder then FOREST_CLOUDS else CLOUD_COLOUR
+	set(Lighting, if moon then MOON_LIGHT elseif forge then FORGE_LIGHT elseif elder then ELDER_LIGHT else LIGHT)
+	set(workspace.Terrain, if moon then MOON_WATER elseif forge then FORGE_WATER elseif elder then ELDER_WATER else WATER)
 	for _, folder in { Lighting, workspace.Terrain } :: { Instance } do
 		for _, child in folder:GetChildren() do
-			local values = (if moon then MOON_EFFECTS elseif forge then FORGE_EFFECTS else EFFECTS)[child.ClassName]
+			local values = (if moon then MOON_EFFECTS elseif forge then FORGE_EFFECTS elseif elder then ELDER_EFFECTS else EFFECTS)[child.ClassName]
 			if values then
 				set(child, values)
 			end
