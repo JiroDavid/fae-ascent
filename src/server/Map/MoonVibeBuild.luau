@@ -1569,12 +1569,12 @@ local function reserveExisting()
 	end
 	-- the older buildings' doors: the emporium and observatory face the lake, the pier house faces inland
 	for _, d in
-		{
+		if workspace:FindFirstChild("MoonmereVillage") then {
 			{ Vector3.new(2000, 10, 3677), Vector3.new(0, 0, 1) },
 			{ Vector3.new(2008, 10, 3673), Vector3.new(0, 0, 1) },
 			{ Vector3.new(2058, 10, 3656), Vector3.new(0, 0, 1) },
 			{ Vector3.new(2116, 10, 3627), Vector3.new(0, 0, -1) },
-		}
+		} else {}
 	do
 		local doorAt, out = d[1], d[2]
 		table.insert(
@@ -1668,6 +1668,8 @@ function MoonVibeBuild.build()
 		end
 	end
 	local cleared = clearDoors()
+	-- groves, boulders, flower meadows and reed beds on the open lowland lawn
+	require(script.Parent.MoonMeadow).run(root)
 	-- the moon-blade stone by the mountain shrine and blades on two market stalls
 	require(script.Parent.WeaponDress).moon(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
