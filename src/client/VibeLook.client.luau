@@ -1,5 +1,6 @@
 --!strict
--- golden hour beside the dockside sample, moonlit dusk over Moonmere, ember dusk over the Forge, misty forest gold over Elderwood
+-- golden hour beside the dockside sample, moonlit dusk over Moonmere, ember dusk over the Forge;
+-- Elderwood keeps the day and night cycle and only takes a forest tint on top of it
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
@@ -71,13 +72,9 @@ FORGE_WATER.WaterColor = Color3.fromRGB(28, 70, 78)
 FORGE_WATER.WaterTransparency = 0.5
 
 local ELDER_LIGHT = table.clone(LIGHT)
-ELDER_LIGHT.ClockTime = 16.3
 ELDER_LIGHT.GeographicLatitude = 38
-ELDER_LIGHT.Brightness = 2.7
-ELDER_LIGHT.ExposureCompensation = 0.02
 ELDER_LIGHT.Ambient = Color3.fromRGB(118, 134, 104)
 ELDER_LIGHT.OutdoorAmbient = Color3.fromRGB(150, 168, 126)
-ELDER_LIGHT.ColorShift_Top = Color3.fromRGB(214, 182, 112)
 
 local ELDER_EFFECTS = table.clone(EFFECTS)
 ELDER_EFFECTS.Atmosphere = { Density = 0.27, Offset = 0.1, Color = Color3.fromRGB(200, 214, 170), Decay = Color3.fromRGB(132, 160, 94), Glare = 0.25, Haze = 1.1 }
@@ -98,6 +95,14 @@ clouds.Color = Color3.fromRGB(255, 214, 188)
 local CLOUD_COLOUR = clouds.Color
 local ASH_CLOUDS = Color3.fromRGB(150, 112, 104)
 local FOREST_CLOUDS = Color3.fromRGB(255, 236, 200)
+
+-- moves a colour toward a forest hue at its own brightness, so night stays as dark as the day cycle made it
+local function tint(c: Color3, hue: Color3, k: number): Color3
+	local lum = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+	local h = hue.R * 0.3 + hue.G * 0.59 + hue.B * 0.11
+	local f = if h > 0 then lum / h else 0
+	return c:Lerp(Color3.new(math.min(1, hue.R * f), math.min(1, hue.G * f), math.min(1, hue.B * f)), k)
+end
 
 local function set(target: any, values: { [string]: any })
 	for key, value in values do
@@ -130,7 +135,25 @@ RunService:BindToRenderStep("VibeLook", Enum.RenderPriority.Camera.Value + 3, fu
 	if not workspace.Terrain:FindFirstChildOfClass("Clouds") then
 		clouds.Parent = workspace.Terrain
 	end
-	clouds.Color = if forge then ASH_CLOUDS elseif elder then FOREST_CLOUDS else CLOUD_COLOUR
+	if elder then
+		set(clouds, { Color = tint(clouds.Color, FOREST_CLOUDS, 0.3) })
+		set(Lighting, {
+			GeographicLatitude = ELDER_LIGHT.GeographicLatitude,
+			Ambient = tint(Lighting.Ambient, ELDER_LIGHT.Ambient, 0.45),
+			OutdoorAmbient = tint(Lighting.OutdoorAmbient, ELDER_LIGHT.OutdoorAmbient, 0.4),
+		})
+		set(workspace.Terrain, ELDER_WATER)
+		local air = Lighting:FindFirstChildOfClass("Atmosphere") or workspace.Terrain:FindFirstChildOfClass("Atmosphere")
+		if air then
+			set(air, { Color = tint(air.Color, ELDER_EFFECTS.Atmosphere.Color, 0.45), Decay = tint(air.Decay, ELDER_EFFECTS.Atmosphere.Decay, 0.45) })
+		end
+		local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+		if grade then
+			set(grade, { TintColor = grade.TintColor:Lerp(ELDER_EFFECTS.ColorCorrectionEffect.TintColor, 0.4), Saturation = grade.Saturation + 0.06 })
+		end
+		return
+	end
+	clouds.Color = if forge then ASH_CLOUDS else CLOUD_COLOUR
 	set(Lighting, if moon then MOON_LIGHT elseif forge then FORGE_LIGHT elseif elder then ELDER_LIGHT else LIGHT)
 	set(workspace.Terrain, if moon then MOON_WATER elseif forge then FORGE_WATER elseif elder then ELDER_WATER else WATER)
 	for _, folder in { Lighting, workspace.Terrain } :: { Instance } do

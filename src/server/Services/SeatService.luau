@@ -1,0 +1,47 @@
+--!strict
+-- a seat only seats a player who asks: brushing past does nothing, the Sit prompt does
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local SeatService = {}
+
+local function intent(seat: Instance)
+	if not seat:IsA("Seat") or seat:FindFirstChild("SitPrompt") then
+		return
+	end
+	local s = seat :: Seat
+	s.CanTouch = false
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SitPrompt"
+	prompt.ActionText = "Sit"
+	prompt.MaxActivationDistance = 5
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = seat
+end
+
+function SeatService.start()
+	for _, d in workspace:GetDescendants() do
+		intent(d)
+	end
+	workspace.DescendantAdded:Connect(intent)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
+		if prompt.Name ~= "SitPrompt" then
+			return
+		end
+		local seat = prompt.Parent
+		if not seat or not seat:IsA("Seat") or seat.Occupant then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not humanoid or humanoid.Health <= 0 or not root then
+			return
+		end
+		if (root.Position - seat.Position).Magnitude > prompt.MaxActivationDistance + 4 then
+			return
+		end
+		seat:Sit(humanoid)
+	end)
+end
+
+return SeatService
