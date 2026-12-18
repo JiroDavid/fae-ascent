@@ -598,8 +598,8 @@ function MoonHarbourSetting.shape(root: Instance): Fields
 				m = Enum.Material.Rock
 			elseif onRiver[i] or slope > 1.45 + fbm(x, z, 62) * 0.5 then
 				m = if noise > 0.25 then Enum.Material.Slate elseif noise < -0.3 then Enum.Material.Basalt else Enum.Material.Rock
-			elseif t < 2.2 and math.min(dW[i], dWet[i]) < 12 then
-				m = if slope > 0.5 or noise < -0.35 then Enum.Material.Slate elseif noise > 0.2 then Enum.Material.Mud else Enum.Material.Sand
+			elseif t < 2.2 and math.min(dW[i], dWet[i]) < 7 then
+				m = if slope > 0.5 or noise < -0.35 then Enum.Material.Slate elseif noise > 0.4 then Enum.Material.Sand else Enum.Material.Mud
 			elseif slope > 0.7 then
 				m = if noise > 0.22 then Enum.Material.Rock elseif noise > -0.2 then Enum.Material.LeafyGrass else Enum.Material.Grass
 			else
@@ -1038,7 +1038,7 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 	local trees = { "OakB", "OakB", "OakB", "OakA", "OakA", "Sakura" }
 	local vines = 0
 	local bushes = { "BushA", "BushB", "BushB", "FlowersP", "FlowersW" }
-	for _ = 1, 9000 do
+	for _ = 1, 20000 do
 		local x, z = rng:NextNumber(-230, 230), rng:NextNumber(-150, 360)
 		local i = cell(x, z)
 		if f.keep[i] or f.W[i] or f.water[i] ~= NONE or weight(x, z) < 0.5 then
@@ -1049,7 +1049,7 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 		local m = f.mat[i]
 		local grassy = m == Enum.Material.Grass or m == Enum.Material.LeafyGrass
 		local clump = fbm(x, z, 71)
-		if grassy and slope < (if z > 150 then 1.45 else 1.0) and t > 3 and b > 16 and pd > 11 and clump > -0.2 and counts.Trees < 170 and claim(x, z, 13) then
+		if grassy and slope < (if z > 150 then 1.45 else 1.0) and t > 3 and b > 16 and pd > 11 and clump > -0.25 and counts.Trees < 200 and claim(x, z, 13) then
 			local hit = ground(x, z)
 			if hit then
 				put("Trees", trees[rng:NextInteger(1, #trees)], hit.Position - Vector3.yAxis * 0.6, rng:NextNumber(0, 6.28), rng:NextNumber(0.85, 1.5))
@@ -1089,6 +1089,7 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 
 	-- boulders and reeds where the new ground meets the water, and around the river pools
 	local edge = 0
+	local edgeRocks = 0
 	for _ = 1, 9000 do
 		local x, z = rng:NextNumber(-230, 230), rng:NextNumber(-170, 360)
 		local i = cell(x, z)
@@ -1104,7 +1105,8 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 				continue
 			end
 			local roll = rng:NextNumber()
-			if roll < 0.3 and claim(x + 9000, z, 10) then
+			if roll < 0.3 and edgeRocks < 40 and claim(x + 9000, z, 10) then
+				edgeRocks += 1
 				local k = rng:NextNumber(1.1, 2.2)
 				put("Rocks", "Rock" .. ({ "A", "B", "C" })[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (1.2 * k), rng:NextNumber(0, 6.28), k)
 				edge += 1
@@ -1132,7 +1134,7 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 	-- big boulders at the foot of steep ground that runs down into water, so no smooth slab meets the lake
 	local foot = 0
 	for _ = 1, 6000 do
-		if foot >= 75 then
+		if foot >= 30 then
 			break
 		end
 		local x, z = rng:NextNumber(-230, 230), rng:NextNumber(-170, 360)
@@ -1149,8 +1151,8 @@ function MoonHarbourSetting.dress(root: Instance, f: Fields): { [string]: number
 		if nearWater and claim(x + 18000, z, 11) then
 			local hit = ground(x, z)
 			if hit then
-				local k = rng:NextNumber(2, 3.4)
-				put("Rocks", "Rock" .. ({ "A", "B", "C" })[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (1.6 * k), rng:NextNumber(0, 6.28), k)
+				local k = rng:NextNumber(1.5, 2.5)
+				put("Rocks", "Rock" .. ({ "A", "B", "C" })[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (1.8 * k), rng:NextNumber(0, 6.28), k)
 				foot += 1
 			end
 		end
