@@ -489,6 +489,37 @@ local function harbour(): Vector3?
 	return origin
 end
 
+-- rock stacks, lantern buoys and skiffs so the open lake is never bare
+local function lake()
+	local causeway = Vector3.new(-0.4997, 0, -0.8662)
+	local stacks, boats = 0, 0
+	for _ = 1, 700 do
+		if stacks >= 14 and boats >= 26 then
+			break
+		end
+		local bearing, r = rng:NextNumber(0, 6.28), rng:NextNumber(230, 720)
+		local out = Vector3.new(math.cos(bearing), 0, math.sin(bearing))
+		local p = CENTRE + out * r
+		if out:Dot(causeway) < 0.75 and not isLand(p.X, p.Z) and free(p, 30) then
+			local deep = true
+			for _, d in { Vector3.new(34, 0, 0), Vector3.new(-34, 0, 0), Vector3.new(0, 0, 34), Vector3.new(0, 0, -34) } do
+				if isLand(p.X + d.X, p.Z + d.Z) then
+					deep = false
+				end
+			end
+			if deep and stacks < 14 and rng:NextNumber() < 0.4 then
+				stacks += 1
+				claim(p, 38)
+				crag(Vector3.new(p.X, -12, p.Z), rng:NextNumber(14, 34), out)
+			elseif deep and boats < 26 then
+				boats += 1
+				claim(p, 26)
+				put("Piers", "Skiff", Vector3.new(p.X, 0, p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.2))
+			end
+		end
+	end
+end
+
 function MoonVibeBuild.build()
 	VibeBuild.variants()
 	kit = VibeBuild.loadKit()
@@ -530,6 +561,7 @@ function MoonVibeBuild.build()
 	academy()
 	connect()
 	slopes()
+	lake()
 	root.Parent = workspace
 	local houses = root:FindFirstChild("Houses")
 	local rocks = root:FindFirstChild("Cliffs")
