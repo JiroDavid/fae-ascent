@@ -6,6 +6,8 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local VibeBuild = require(script.Parent.VibeBuild) :: any
 local Streets = require(script.Parent.MoonStreets) :: any
+local Buildings = require(script.Parent.MoonBuildings) :: any
+local Mountain = require(script.Parent.MoonMountain) :: any
 
 local MoonVibeBuild = {}
 
@@ -16,6 +18,16 @@ local LAMP = Color3.fromRGB(150, 196, 255)
 local GLASS = Color3.fromRGB(128, 180, 255)
 local BLOSSOM = Color3.fromRGB(186, 170, 255)
 local NAN = 0 / 0
+-- the harbour cove (MoonHarbourSetting) keeps the lake in front of its mouth open
+local COVE = Vector3.new(1878, 0, 5006)
+-- roof colour by who holds the building, in the moon palette: teal magic and money and faith, plum red neutral
+-- vendors and inns, orange sword families, brown unclaimed; ordinary homes keep the violet and blue roofs
+local ROLE: { [string]: { Color3 } } = {
+	magic = { Color3.fromRGB(56, 138, 150), Color3.fromRGB(48, 120, 140) },
+	neutral = { Color3.fromRGB(146, 64, 90), Color3.fromRGB(128, 58, 86) },
+	swords = { Color3.fromRGB(190, 104, 62) },
+	unclaimed = { Color3.fromRGB(106, 84, 78) },
+}
 
 local kit: { [string]: MeshPart }
 local rng = Random.new(2026)
@@ -64,10 +76,45 @@ end
 MoonVibeBuild.tint = tint
 MoonVibeBuild.Roofs = ROOFS
 
+local function roleRoof(name: string): Color3
+	local roll = rng:NextNumber()
+	local list = ROOFS
+	if name == "MMoonTower" then
+		list = ROLE.magic
+	elseif name == "MTeahouse" or (name == "MShop" and roll < 0.55) then
+		list = ROLE.neutral
+	elseif name == "MTerrace" and roll < 0.16 then
+		list = ROLE.swords
+	elseif (name == "MTerrace" or name == "HouseB") and roll > 0.9 then
+		list = ROLE.unclaimed
+	elseif name == "MCanal" and roll < 0.12 then
+		list = ROLE.magic
+	end
+	return list[rng:NextInteger(1, #list)]
+end
+
 local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?): Model
-	local k: Vector3 = if typeof(size) == "Vector3" then size elseif typeof(size) == "number" then Vector3.one * size else Vector3.one
+	if Buildings.has(name) then
+		local kk = if typeof(size) == "number" then size else 1
+		local model = Buildings.place(
+			name,
+			CFrame.new(pos) * CFrame.Angles(0, yaw, 0),
+			kk,
+			if name:match("^MPine") then nil else roleRoof(name)
+		)
+		model.Parent = Streets.group(where)
+		count += 1
+		if count % 20 == 0 then
+			task.wait()
+		end
+		return model
+	end
+	local k: Vector3 = if typeof(size) == "Vector3"
+		then size
+		elseif typeof(size) == "number" then Vector3.one * size
+		else Vector3.one
 	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE)
-	tint(model, ROOFS[rng:NextInteger(1, #ROOFS)])
+	tint(model, roleRoof(name))
 	model.WorldPivot = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 	model.Parent = Streets.group(where)
 	count += 1
@@ -98,24 +145,131 @@ local VILLAGES = {
 		centre = Vector3.new(2330, 0, 5330),
 		reach = 230,
 		streets = {
-			{ name = "CanalRow", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "shops", shops = 0.5, lamps = 30,
-				pts = { P(1995, 5232, 10.5), P(2060, 5240, 10.5), P(2130, 5249, 10.5), P(2200, 5259, 10.5), P(2264, 5272, 10.5) } },
-			{ name = "ShoreLane", width = 14, houses = { 1, -1 }, mix = "shops", shops = 0.45, lamps = 26,
-				pts = { P(2250, 5268, 10.5), P(2300, 5284, 10.5), P(2345, 5300, 10.8), P(2400, 5295, 10.8), P(2460, 5282, 10.5), P(2520, 5274, 10.5), P(2578, 5270, 10.5) } },
-			{ name = "MoonSteps", width = 15, houses = { 1, -1 }, mix = "homes", shops = 0.35, lamps = 22,
-				pts = { P(2345, 5316, 10.8), P(2332, 5350, 15.3), P(2318, 5386, 21.3), P(2318, 5412, 30) } },
-			{ name = "RavineSteps", width = 14, houses = { 1, -1 }, mix = "homes", shops = 0.2, lamps = 22,
-				pts = { P(2425, 5292, 10.8), P(2416, 5326, 22.3), P(2401, 5362, 32), P(2386, 5404, 35) } },
-			{ name = "MiddleStreet", width = 14, houses = { 1, -1 }, mix = "tall", shops = 0.35, lamps = 26,
-				pts = { P(2230, 5386, 28), P(2270, 5396, 29), P(2318, 5412, 30), P(2386, 5404, 35), P(2416, 5428, 38), P(2428, 5450, 40.5) } },
-			{ name = "ShrineStair", width = 14, houses = {}, lamps = 30,
-				pts = { P(2318, 5412, 30), P(2310, 5435, 41), P(2302, 5462, 52) } },
+			{
+				name = "CanalRow",
+				width = 28,
+				canal = 9.6,
+				houses = { 1, -1 },
+				shore = -1,
+				mix = "shops",
+				shops = 0.5,
+				lamps = 30,
+				pts = {
+					P(1995, 5232, 10.5),
+					P(2060, 5240, 10.5),
+					P(2130, 5249, 10.5),
+					P(2200, 5259, 10.5),
+					P(2264, 5272, 10.5),
+				},
+			},
+			{
+				name = "ShoreLane",
+				width = 14,
+				houses = { 1, -1 },
+				shore = -1,
+				mix = "shops",
+				shops = 0.45,
+				lamps = 26,
+				pts = {
+					P(2250, 5268, 10.5),
+					P(2300, 5284, 10.5),
+					P(2345, 5300, 10.8),
+					P(2400, 5295, 10.8),
+					P(2460, 5282, 10.5),
+					P(2520, 5274, 10.5),
+					P(2578, 5270, 10.5),
+				},
+			},
+			{
+				name = "MoonSteps",
+				width = 15,
+				houses = { 1, -1 },
+				mix = "homes",
+				shops = 0.35,
+				lamps = 22,
+				pts = { P(2345, 5316, 10.8), P(2332, 5350, 15.3), P(2318, 5386, 21.3), P(2318, 5412, 30) },
+			},
+			{
+				name = "RavineSteps",
+				width = 14,
+				houses = { 1, -1 },
+				mix = "homes",
+				shops = 0.2,
+				lamps = 22,
+				pts = { P(2425, 5292, 10.8), P(2416, 5326, 22.3), P(2401, 5362, 32), P(2386, 5404, 35) },
+			},
+			{
+				name = "MiddleStreet",
+				width = 14,
+				houses = { 1, -1 },
+				mix = "tall",
+				shops = 0.35,
+				lamps = 26,
+				pts = {
+					P(2230, 5386, 28),
+					P(2270, 5396, 29),
+					P(2318, 5412, 30),
+					P(2386, 5404, 35),
+					P(2416, 5428, 38),
+					P(2428, 5450, 40.5),
+				},
+			},
+			{
+				name = "LakePromenade",
+				width = 12,
+				houses = { 1 },
+				mix = "shops",
+				shops = 0.5,
+				lamps = 22,
+				pts = {
+					P(2296, 5175, 4.5),
+					P(2340, 5170, 4.5),
+					P(2400, 5170, 4.5),
+					P(2460, 5188, 4.5),
+					P(2520, 5185, 4.5),
+					P(2580, 5177, 4.5),
+					P(2618, 5162, 4.5),
+				},
+			},
+			{
+				name = "PierSteps",
+				width = 11,
+				houses = {},
+				lamps = 24,
+				pts = { P(2345, 5279, 10.8), P(2343, 5230, 7.6), P(2340, 5174, 4.5) },
+			},
+			{
+				name = "BoatLane",
+				width = 10,
+				houses = {},
+				lamps = 24,
+				pts = { P(2522, 5268, 10.5), P(2522, 5228, 7.5), P(2520, 5187, 4.5) },
+			},
+			{
+				name = "ShrineStair",
+				width = 14,
+				houses = {},
+				lamps = 30,
+				pts = { P(2318, 5412, 30), P(2310, 5435, 41), P(2302, 5462, 52) },
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(2345, 10.8, 5300), r = 22, piece = "MWell", yaw = 0.3, stalls = 3 },
-			{ c = Vector3.new(2300, 52, 5476), r = 15, piece = "MShrine", yaw = face(Vector3.new(0.05, 0, -1)), stalls = 0 },
+			{
+				c = Vector3.new(2300, 52, 5476),
+				r = 15,
+				piece = "MShrine",
+				yaw = face(Vector3.new(0.05, 0, -1)),
+				stalls = 0,
+			},
 		},
-		piers = { { street = "CanalRow", at = 0.25, side = -1 }, { street = "CanalRow", at = 0.7, side = -1 } },
+		piers = {
+			{ street = "CanalRow", at = 0.25, side = -1 },
+			{ street = "CanalRow", at = 0.7, side = -1 },
+			{ street = "LakePromenade", at = 0.2, side = -1 },
+			{ street = "LakePromenade", at = 0.62, side = -1 },
+			{ street = "LakePromenade", at = 0.9, side = -1 },
+		},
 	},
 	{
 		name = "WillowCanal",
@@ -123,24 +277,91 @@ local VILLAGES = {
 		centre = Vector3.new(1540, 0, 4480),
 		reach = 290,
 		streets = {
-			{ name = "LakeWalk", width = 12, houses = { 1 }, mix = "shops", shops = 0.4, lamps = 24,
-				pts = { P(1612, 4212, 10.5), P(1560, 4282, 10.5), P(1556, 4352, 10.5), P(1606, 4408, 10.5), P(1646, 4470, 10.5), P(1654, 4560, 10.5), P(1653, 4660, 10.5), P(1690, 4760, 10.5) } },
-			{ name = "CanalStreet", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "shops", shops = 0.5, lamps = 30,
-				pts = { P(1468, 4250, 10.5), P(1474, 4340, 10.5), P(1500, 4428, 10.5), P(1556, 4500, 10.5), P(1584, 4590, 10.5), P(1586, 4688, 10.5) } },
-			{ name = "InnerLane", width = 11, houses = { 1, -1 }, mix = "homes", shops = 0.15, lamps = 26,
-				pts = { P(1402, 4300), P(1410, 4400), P(1452, 4500), P(1490, 4600), P(1500, 4710) } },
-			{ name = "BridgeStreet", width = 12, houses = { 1, -1 }, mix = "shops", shops = 0.5, lamps = 24,
-				pts = { P(1432, 4470), P(1490, 4474, 10.5), P(1545, 4478, 10.5), P(1600, 4482, 10.5), P(1647, 4478, 10.5) } },
-			{ name = "FerryLane", width = 10, houses = {}, lamps = 30,
-				pts = { P(1474, 4302, 10.5), P(1512, 4300, 10.5), P(1550, 4304, 10.5) } },
-			{ name = "SouthLane", width = 11, houses = { 1, -1 }, mix = "homes", shops = 0.2, lamps = 26,
-				pts = { P(1492, 4624), P(1540, 4630, 10.5), P(1585, 4628, 10.5), P(1652, 4622, 10.5) } },
+			{
+				name = "LakeWalk",
+				width = 12,
+				houses = { 1 },
+				mix = "shops",
+				shops = 0.4,
+				lamps = 24,
+				pts = {
+					P(1612, 4212, 10.5),
+					P(1560, 4282, 10.5),
+					P(1556, 4352, 10.5),
+					P(1606, 4408, 10.5),
+					P(1646, 4470, 10.5),
+					P(1654, 4560, 10.5),
+					P(1653, 4660, 10.5),
+					P(1690, 4760, 10.5),
+				},
+			},
+			{
+				name = "CanalStreet",
+				width = 28,
+				canal = 9.6,
+				houses = { 1, -1 },
+				mix = "shops",
+				shops = 0.5,
+				lamps = 30,
+				pts = {
+					P(1468, 4250, 10.5),
+					P(1474, 4340, 10.5),
+					P(1500, 4428, 10.5),
+					P(1556, 4500, 10.5),
+					P(1584, 4590, 10.5),
+					P(1586, 4688, 10.5),
+				},
+			},
+			{
+				name = "InnerLane",
+				width = 11,
+				houses = { 1, -1 },
+				mix = "homes",
+				shops = 0.15,
+				lamps = 26,
+				pts = { P(1402, 4300), P(1410, 4400), P(1452, 4500), P(1490, 4600), P(1500, 4710) },
+			},
+			{
+				name = "BridgeStreet",
+				width = 12,
+				houses = { 1, -1 },
+				mix = "shops",
+				shops = 0.5,
+				lamps = 24,
+				pts = {
+					P(1432, 4470),
+					P(1490, 4474, 10.5),
+					P(1545, 4478, 10.5),
+					P(1600, 4482, 10.5),
+					P(1647, 4478, 10.5),
+				},
+			},
+			{
+				name = "FerryLane",
+				width = 10,
+				houses = {},
+				lamps = 30,
+				pts = { P(1474, 4302, 10.5), P(1512, 4300, 10.5), P(1550, 4304, 10.5) },
+			},
+			{
+				name = "SouthLane",
+				width = 11,
+				houses = { 1, -1 },
+				mix = "homes",
+				shops = 0.2,
+				lamps = 26,
+				pts = { P(1492, 4624), P(1540, 4630, 10.5), P(1585, 4628, 10.5), P(1652, 4622, 10.5) },
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(1545, 10.5, 4478), r = 24, piece = "MWillow", yaw = 0.5, stalls = 3 },
 			{ c = Vector3.new(1468, 10.5, 4244), r = 15, piece = "MWell", yaw = 1.1, stalls = 1 },
 		},
-		piers = { { street = "LakeWalk", at = 0.12, side = -1 }, { street = "LakeWalk", at = 0.55, side = -1 }, { street = "LakeWalk", at = 0.85, side = -1 } },
+		piers = {
+			{ street = "LakeWalk", at = 0.12, side = -1 },
+			{ street = "LakeWalk", at = 0.55, side = -1 },
+			{ street = "LakeWalk", at = 0.85, side = -1 },
+		},
 	},
 	{
 		name = "CausewayGate",
@@ -148,14 +369,38 @@ local VILLAGES = {
 		centre = Vector3.new(1960, 0, 3640),
 		reach = 200,
 		streets = {
-			{ name = "GateLanding", width = 13, houses = {}, lamps = 40,
-				pts = { P(1980, 3718, 4.6), P(1966, 3704, 10) } },
-			{ name = "CausewayStreet", width = 14, houses = { 1, -1 }, mix = "shops", shops = 0.5, lamps = 24,
-				pts = { P(1950, 3684, 10), P(1915, 3645), P(1878, 3606), P(1835, 3572), P(1790, 3546) } },
-			{ name = "MoonQuay", width = 12, houses = {}, lamps = 22,
-				pts = { P(1972, 3694, 10), P(2002, 3692, 10), P(2040, 3678, 10), P(2084, 3668, 10) } },
-			{ name = "ObservatoryLane", width = 12, houses = { -1 }, mix = "homes", shops = 0.25, lamps = 26,
-				pts = { P(1915, 3645), P(1965, 3630), P(2020, 3618), P(2080, 3606), P(2140, 3601), P(2192, 3606) } },
+			{
+				name = "GateLanding",
+				width = 13,
+				houses = {},
+				lamps = 40,
+				pts = { P(1980, 3718, 4.6), P(1966, 3704, 10) },
+			},
+			{
+				name = "CausewayStreet",
+				width = 14,
+				houses = { 1, -1 },
+				mix = "shops",
+				shops = 0.5,
+				lamps = 24,
+				pts = { P(1950, 3684, 10), P(1915, 3645), P(1878, 3606), P(1835, 3572), P(1790, 3546) },
+			},
+			{
+				name = "MoonQuay",
+				width = 12,
+				houses = {},
+				lamps = 22,
+				pts = { P(1972, 3694, 10), P(2002, 3692, 10), P(2040, 3678, 10), P(2084, 3668, 10) },
+			},
+			{
+				name = "ObservatoryLane",
+				width = 12,
+				houses = { -1 },
+				mix = "homes",
+				shops = 0.25,
+				lamps = 26,
+				pts = { P(1915, 3645), P(1965, 3630), P(2020, 3618), P(2080, 3606), P(2140, 3601), P(2192, 3606) },
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(1956, 10, 3694), r = 18, piece = "MToro", yaw = 0, stalls = 2 },
@@ -168,16 +413,57 @@ local VILLAGES = {
 		centre = Vector3.new(3140, 0, 4180),
 		reach = 250,
 		streets = {
-			{ name = "EastQuay", width = 12, houses = { -1 }, mix = "shops", shops = 0.45, lamps = 24,
-				pts = { P(3030, 3955, 10.5), P(3028, 4050, 10.5), P(3042, 4150, 10.5), P(3074, 4250, 10.5), P(3108, 4350, 10.5), P(3116, 4448, 10.5) } },
-			{ name = "KnollStreet", width = 14, houses = { 1, -1 }, mix = "tall", shops = 0.35, lamps = 26,
-				pts = { P(3118, 3955), P(3122, 4050), P(3134, 4150), P(3160, 4250), P(3190, 4345) } },
-			{ name = "DellSteps", width = 12, houses = { 1, -1 }, mix = "homes", shops = 0.2, lamps = 24,
-				pts = { P(3122, 4032), P(3190, 4034, 11.5), P(3250, 4040, 13), P(3295, 4047, 19), P(3335, 4054, 25.5), P(3366, 4058, 29) } },
+			{
+				name = "EastQuay",
+				width = 12,
+				houses = { -1 },
+				mix = "shops",
+				shops = 0.45,
+				lamps = 24,
+				pts = {
+					P(3030, 3955, 10.5),
+					P(3028, 4050, 10.5),
+					P(3042, 4150, 10.5),
+					P(3074, 4250, 10.5),
+					P(3108, 4350, 10.5),
+					P(3116, 4448, 10.5),
+				},
+			},
+			{
+				name = "KnollStreet",
+				width = 14,
+				houses = { 1, -1 },
+				mix = "tall",
+				shops = 0.35,
+				lamps = 26,
+				pts = { P(3118, 3955), P(3122, 4050), P(3134, 4150), P(3160, 4250), P(3190, 4345) },
+			},
+			{
+				name = "DellSteps",
+				width = 12,
+				houses = { 1, -1 },
+				mix = "homes",
+				shops = 0.2,
+				lamps = 24,
+				pts = {
+					P(3122, 4032),
+					P(3190, 4034, 11.5),
+					P(3250, 4040, 13),
+					P(3295, 4047, 19),
+					P(3335, 4054, 25.5),
+					P(3366, 4058, 29),
+				},
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(3134, NAN, 4150), r = 18, piece = "MWell", yaw = 0.8, stalls = 2 },
-			{ c = Vector3.new(3378, 29, 4060), r = 14, piece = "MShrine", yaw = face(Vector3.new(-1, 0, -0.05)), stalls = 0 },
+			{
+				c = Vector3.new(3378, 29, 4060),
+				r = 14,
+				piece = "MShrine",
+				yaw = face(Vector3.new(-1, 0, -0.05)),
+				stalls = 0,
+			},
 		},
 		piers = { { street = "EastQuay", at = 0.3, side = 1 }, { street = "EastQuay", at = 0.75, side = 1 } },
 	},
@@ -187,21 +473,119 @@ local VILLAGES = {
 		centre = Vector3.new(2358, 0, 4418),
 		reach = 220,
 		streets = {
-			{ name = "IsleLanding", width = 13, houses = {}, lamps = 40,
-				pts = { P(2273, 4229, 4.6), P(2281, 4244, 12.5) } },
-			{ name = "AcademyAvenue", width = 16, houses = { 1, -1 }, mix = "tall", shops = 0.45, lamps = 22,
-				pts = { P(2281, 4244, 12.5), P(2298, 4292, 12.5), P(2318, 4340, 12.5), P(2335, 4370, 12.8) } },
-			{ name = "ScholarsLoop", width = 13, houses = { 1, -1 }, mix = "homes", shops = 0.25, lamps = 26,
-				pts = { P(2318, 4305, 12.5), P(2215, 4365, 12.5), P(2250, 4462, 12.5), P(2290, 4540, 12.5), P(2380, 4530, 12.5), P(2478, 4510, 12.5), P(2470, 4405, 12.5), P(2478, 4330, 12.5), P(2405, 4295, 12.5), P(2318, 4305, 12.5) } },
-			{ name = "BellLane", width = 11, houses = {}, lamps = 26,
-				pts = { P(2340, 4372, 12.8), P(2402, 4386, 12.5), P(2470, 4405, 12.5) } },
-			{ name = "WillowLane", width = 11, houses = {}, lamps = 26,
-				pts = { P(2330, 4374, 12.8), P(2292, 4428, 12.5), P(2250, 4462, 12.5) } },
+			{
+				name = "IsleLanding",
+				width = 13,
+				houses = {},
+				lamps = 40,
+				pts = { P(2273, 4229, 4.6), P(2281, 4244, 12.5) },
+			},
+			{
+				name = "AcademyAvenue",
+				width = 16,
+				houses = { 1, -1 },
+				mix = "tall",
+				shops = 0.45,
+				lamps = 22,
+				pts = { P(2281, 4244, 12.5), P(2298, 4292, 12.5), P(2318, 4340, 12.5), P(2335, 4370, 12.8) },
+			},
+			{
+				name = "ScholarsLoop",
+				width = 13,
+				houses = { 1, -1 },
+				shore = 1,
+				mix = "homes",
+				shops = 0.25,
+				lamps = 26,
+				pts = {
+					P(2318, 4305, 12.5),
+					P(2215, 4365, 12.5),
+					P(2250, 4462, 12.5),
+					P(2290, 4540, 12.5),
+					P(2380, 4530, 12.5),
+					P(2478, 4510, 12.5),
+					P(2470, 4405, 12.5),
+					P(2478, 4330, 12.5),
+					P(2405, 4295, 12.5),
+					P(2318, 4305, 12.5),
+				},
+			},
+			{
+				name = "BellLane",
+				width = 11,
+				houses = {},
+				lamps = 26,
+				pts = { P(2340, 4372, 12.8), P(2402, 4386, 12.5), P(2470, 4405, 12.5) },
+			},
+			{
+				name = "WillowLane",
+				width = 11,
+				houses = {},
+				lamps = 26,
+				pts = { P(2330, 4374, 12.8), P(2292, 4428, 12.5), P(2250, 4462, 12.5) },
+			},
+			{
+				name = "IsleWalk",
+				width = 11,
+				houses = { 1 },
+				mix = "shops",
+				shops = 0.4,
+				lamps = 24,
+				pts = {
+					P(2337, 4216, 5),
+					P(2413, 4226, 5),
+					P(2479, 4264, 5),
+					P(2528, 4320, 5),
+					P(2558, 4390, 5),
+					P(2558, 4468, 5),
+					P(2523, 4538, 5),
+					P(2458, 4579, 5),
+					P(2390, 4601, 5),
+					P(2319, 4601, 5),
+					P(2250, 4579, 5),
+					P(2190, 4531, 5),
+					P(2156, 4461, 5),
+					P(2156, 4382, 5),
+					P(2188, 4312, 5),
+				},
+			},
+			{
+				name = "EastSteps",
+				width = 10,
+				houses = {},
+				lamps = 30,
+				pts = { P(2478, 4510, 12.5), P(2500, 4526), P(2521, 4539, 5) },
+			},
+			{
+				name = "SouthSteps",
+				width = 10,
+				houses = {},
+				lamps = 30,
+				pts = { P(2290, 4540, 12.5), P(2278, 4563), P(2266, 4584, 5) },
+			},
+			{
+				name = "WestSteps",
+				width = 10,
+				houses = {},
+				lamps = 30,
+				pts = { P(2215, 4365, 12.5), P(2192, 4357), P(2170, 4350, 5) },
+			},
+			{
+				name = "NorthSteps",
+				width = 10,
+				houses = {},
+				lamps = 30,
+				pts = { P(2478, 4330, 12.5), P(2498, 4316), P(2516, 4304, 5) },
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(2335, 12.8, 4370), r = 22, piece = "MToro", yaw = 0, stalls = 2 },
 		},
-		piers = {},
+		piers = {
+			{ street = "IsleWalk", at = 0.15, side = -1 },
+			{ street = "IsleWalk", at = 0.45, side = -1 },
+			{ street = "IsleWalk", at = 0.75, side = -1 },
+		},
 	},
 }
 
@@ -226,6 +610,37 @@ local function landingPier(st: any, frac: number, side: number)
 	end
 	local deckY = 4.6
 	local rise = y - deckY - 0.4
+	if rise < 1.2 then
+		-- a quay already at deck height: the boards start at its edge, no flight
+		deckY = y - 0.4
+		local hit = probe(edge.X + out.X * 6, edge.Z + out.Z * 6)
+		if not hit or hit.Position.Y > deckY - 1 then
+			return
+		end
+		local at = edge - out * 4
+		for i = 1, rng:NextInteger(3, 5) do
+			at += out * 8 * SCALE
+			put("Piers", "Deck", Vector3.new(at.X, deckY, at.Z), face(out) + rng:NextNumber(-0.03, 0.03))
+			local sideV = Vector3.new(-out.Z, 0, out.X)
+			for _, sgn in { -1, 1 } do
+				if rng:NextNumber() < 0.7 then
+					put(
+						"Piers",
+						if i % 2 == 0 and rng:NextNumber() < 0.6 then "PostLamp" else "PostBare",
+						at + sideV * sgn * 6.6 + Vector3.new(0, deckY - 0.6, 0) - Vector3.new(0, at.Y, 0),
+						face(out)
+					)
+				end
+			end
+			claim(at, 8)
+		end
+		local q = at + Vector3.new(-out.Z, 0, out.X) * 14
+		if not isLand(q.X, q.Z) and free(q, 9) then
+			put("Piers", "Skiff", Vector3.new(q.X, 0, q.Z), face(out) + rng:NextNumber(-0.3, 0.3))
+			claim(q, 9)
+		end
+		return
+	end
 	local run = rise / 0.5
 	local foot = edge + out * run
 	local hit = probe(foot.X, foot.Z)
@@ -246,8 +661,16 @@ local function landingPier(st: any, frac: number, side: number)
 	ramp.Size = Vector3.new(10.5, 0.4, (b - a).Magnitude)
 	ramp.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.2, 0)
 	ramp.Parent = Streets.group("Piers")
-	workspace.Terrain:FillBlock(CFrame.lookAt(foot, foot + out) * CFrame.new(0, -6, run / 2), Vector3.new(10, 12, run), Enum.Material.Slate)
-	workspace.Terrain:FillBlock(CFrame.lookAt(foot, foot + out) * CFrame.new(0, deckY + 6 - foot.Y, run / 2), Vector3.new(13, 12, run), Enum.Material.Air)
+	workspace.Terrain:FillBlock(
+		CFrame.lookAt(foot, foot + out) * CFrame.new(0, -6, run / 2),
+		Vector3.new(10, 12, run),
+		Enum.Material.Slate
+	)
+	workspace.Terrain:FillBlock(
+		CFrame.lookAt(foot, foot + out) * CFrame.new(0, deckY + 6 - foot.Y, run / 2),
+		Vector3.new(13, 12, run),
+		Enum.Material.Air
+	)
 	local at = foot
 	for i = 1, rng:NextInteger(3, 6) do
 		at += out * 8 * SCALE
@@ -256,7 +679,12 @@ local function landingPier(st: any, frac: number, side: number)
 		local sideV = Vector3.new(-out.Z, 0, out.X)
 		for _, sgn in { -1, 1 } do
 			if rng:NextNumber() < 0.7 then
-				put("Piers", if i % 2 == 0 and rng:NextNumber() < 0.6 then "PostLamp" else "PostBare", at + sideV * sgn * 6.6 + Vector3.new(0, deckY - 0.6, 0) - Vector3.new(0, at.Y, 0), yaw)
+				put(
+					"Piers",
+					if i % 2 == 0 and rng:NextNumber() < 0.6 then "PostLamp" else "PostBare",
+					at + sideV * sgn * 6.6 + Vector3.new(0, deckY - 0.6, 0) - Vector3.new(0, at.Y, 0),
+					yaw
+				)
 			end
 		end
 		claim(at, 8)
@@ -281,14 +709,33 @@ local function dressPlaza(pz: any, c: Vector3)
 		end
 		local inward = (c - q) * Vector3.new(1, 0, 1)
 		if n < (pz.stalls or 0) and i % 3 == 1 then
-			local m = Streets.landmark("Stalls", "Stall", Vector3.new(q.X, c.Y, q.Z) + inward.Unit * 0.5, face(inward), 1, { force = true })
+			local m = Streets.landmark(
+				"Stalls",
+				"Stall",
+				Vector3.new(q.X, c.Y, q.Z) + inward.Unit * 0.5,
+				face(inward),
+				1,
+				{ force = true }
+			)
 			if m then
 				n += 1
 			end
 		elseif i % 3 == 0 then
-			Streets.piece("Lamps", "MToro", CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0), Vector3.one, 14)
+			Streets.piece(
+				"Lamps",
+				"MToro",
+				CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0),
+				Vector3.one,
+				14
+			)
 		elseif i % 3 == 2 then
-			Streets.piece("Props", "MBench", CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0), Vector3.one, 0)
+			Streets.piece(
+				"Props",
+				"MBench",
+				CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0),
+				Vector3.one,
+				0
+			)
 		end
 		Streets.claim(q, 2, "plaza")
 	end
@@ -297,7 +744,9 @@ end
 local function town(def: any)
 	local laid = {}
 	for _, sd in def.streets do
-		table.insert(laid, Streets.lay(sd))
+		local st = Streets.lay(sd)
+		st.shore = sd.shore
+		table.insert(laid, st)
 	end
 	local means = {}
 	for _, st in laid do
@@ -328,14 +777,35 @@ local function town(def: any)
 		local c = Vector3.new(pz.c.X, pz.y, pz.c.Z)
 		if pz.piece == "MShrine" then
 			local back = Vector3.new(math.sin(pz.yaw), 0, math.cos(pz.yaw))
-			Streets.piece("Landmarks", "MShrine", CFrame.new(c + back * (pz.r * 0.35)) * CFrame.Angles(0, pz.yaw, 0), Vector3.one * 1.15, 16)
-			Streets.reserveBox(CFrame.new(c + back * (pz.r * 0.35)) * CFrame.Angles(0, pz.yaw, 0), Vector3.new(6.5, 0, 7.5))
+			Streets.piece(
+				"Landmarks",
+				"MShrine",
+				CFrame.new(c + back * (pz.r * 0.35)) * CFrame.Angles(0, pz.yaw, 0),
+				Vector3.one * 1.15,
+				16
+			)
+			Streets.reserveBox(
+				CFrame.new(c + back * (pz.r * 0.35)) * CFrame.Angles(0, pz.yaw, 0),
+				Vector3.new(6.5, 0, 7.5)
+			)
 			for _, sgn in { -1, 1 } do
 				local side = Vector3.new(-back.Z, 0, back.X)
-				Streets.piece("Lamps", "MToro", CFrame.new(c - back * 2 + side * sgn * 6) * CFrame.Angles(0, pz.yaw, 0), Vector3.one, 14)
+				Streets.piece(
+					"Lamps",
+					"MToro",
+					CFrame.new(c - back * 2 + side * sgn * 6) * CFrame.Angles(0, pz.yaw, 0),
+					Vector3.one,
+					14
+				)
 			end
 		elseif pz.piece == "MWillow" then
-			Streets.piece("Trees", "MWillow", CFrame.new(c + Vector3.new(9, 0, -9)) * CFrame.Angles(0, pz.yaw, 0), Vector3.one * 1.35, 0)
+			Streets.piece(
+				"Trees",
+				"MWillow",
+				CFrame.new(c + Vector3.new(9, 0, -9)) * CFrame.Angles(0, pz.yaw, 0),
+				Vector3.one * 1.35,
+				0
+			)
 			Streets.reserveBox(CFrame.new(c + Vector3.new(9, 0, -9)), Vector3.new(2, 0, 2))
 		else
 			Streets.piece("Landmarks", pz.piece, CFrame.new(c) * CFrame.Angles(0, pz.yaw, 0), Vector3.one * 1.1, 15)
@@ -344,7 +814,7 @@ local function town(def: any)
 	end
 	for _, st in laid do
 		for _, side in st.houses do
-			Streets.line(st, side, def.name)
+			Streets.line(st, side, def.name, if st.shore then { mix = "shore", side = st.shore } else nil)
 		end
 	end
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
@@ -401,7 +871,13 @@ local function crag(base: Vector3, height: number, lakeward: Vector3, topper: st
 			if rng:NextNumber() < 0.45 then
 				local out = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit
 				local what = ({ "BushA", "BushB", "FlowersP", "VinesB", "VinesA" })[rng:NextInteger(1, 5)]
-				put("Greenery", what, at + out * 7.5 * k + Vector3.new(0, rng:NextNumber(3, 9), 0), face(out), rng:NextNumber(0.9, 1.6))
+				put(
+					"Greenery",
+					what,
+					at + out * 7.5 * k + Vector3.new(0, rng:NextNumber(3, 9), 0),
+					face(out),
+					rng:NextNumber(0.9, 1.6)
+				)
 			end
 		end
 		y += 11
@@ -412,10 +888,26 @@ local function crag(base: Vector3, height: number, lakeward: Vector3, topper: st
 		put("Houses", "Tower", top - Vector3.new(0, 2, 0), face(lakeward), rng:NextNumber(1, 1.2))
 	elseif pick == "Sakura" then
 		put("Trees", "Sakura", top, rng:NextNumber(0, 6.28), rng:NextNumber(1, 1.6))
+	elseif pick == "Pine" then
+		put(
+			"Trees",
+			if rng:NextNumber() < 0.5 then "MPine" else "MPineB",
+			top - Vector3.new(0, 1.5, 0),
+			face(lakeward),
+			rng:NextNumber(0.75, 1.0)
+		)
 	end
 	for _ = 1, 7 do
-		local q = top + Vector3.new(rng:NextNumber(-width, width), rng:NextNumber(-3, 0), rng:NextNumber(-width, width)) * Vector3.new(0.8, 1, 0.8)
-		put("Greenery", ({ "BushA", "BushB", "VinesA", "FlowersW" })[rng:NextInteger(1, 4)], q, rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.6))
+		local q = top
+			+ Vector3.new(rng:NextNumber(-width, width), rng:NextNumber(-3, 0), rng:NextNumber(-width, width))
+				* Vector3.new(0.8, 1, 0.8)
+		put(
+			"Greenery",
+			({ "BushA", "BushB", "VinesA", "FlowersW" })[rng:NextInteger(1, 4)],
+			q,
+			rng:NextNumber(0, 6.28),
+			rng:NextNumber(0.9, 1.6)
+		)
 	end
 	claim(base, width + 6)
 end
@@ -448,11 +940,29 @@ local function shoreline()
 				local pick = rng:NextNumber()
 				if free(p, 4) then
 					if pick < 0.35 then
-						put("Shore", "Reeds", Vector3.new(p.X, 0, p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.6))
+						put(
+							"Shore",
+							"Reeds",
+							Vector3.new(p.X, 0, p.Z),
+							rng:NextNumber(0, 6.28),
+							rng:NextNumber(0.8, 1.6)
+						)
 					elseif pick < 0.55 then
-						put("Shore", "Lilies", Vector3.new(p.X - out.X * 8, 0, p.Z - out.Z * 8), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.4))
+						put(
+							"Shore",
+							"Lilies",
+							Vector3.new(p.X - out.X * 8, 0, p.Z - out.Z * 8),
+							rng:NextNumber(0, 6.28),
+							rng:NextNumber(0.8, 1.4)
+						)
 					elseif pick < 0.8 then
-						put("Shore", rockName(), Vector3.new(p.X, rng:NextNumber(-4, 1), p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.5, 1.5))
+						put(
+							"Shore",
+							rockName(),
+							Vector3.new(p.X, rng:NextNumber(-4, 1), p.Z),
+							rng:NextNumber(0, 6.28),
+							rng:NextNumber(0.5, 1.5)
+						)
 					else
 						put("Shore", "BushA", p, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.4))
 					end
@@ -478,7 +988,13 @@ local function groves(groveCount: number)
 				local q = heart + Vector3.new(rng:NextNumber(-45, 45), 0, rng:NextNumber(-45, 45))
 				local under = probe(q.X, q.Z)
 				if under and under.Material ~= Enum.Material.Water and free(under.Position, 5) then
-					put("Trees", if rng:NextNumber() < 0.75 then kind else "OakB", under.Position, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.8))
+					put(
+						"Trees",
+						if rng:NextNumber() < 0.75 then kind else "OakB",
+						under.Position,
+						rng:NextNumber(0, 6.28),
+						rng:NextNumber(0.8, 1.8)
+					)
 					claim(under.Position, 5)
 				end
 			end
@@ -492,7 +1008,13 @@ local function undergrowth(heart: Vector3, reach: number, amount: number)
 		local under = probe(q.X, q.Z)
 		if under and under.Material ~= Enum.Material.Water and under.Position.Y > 0.5 and free(under.Position, 1.2) then
 			local what = ({ "BushB", "BushB", "BushA", "FlowersP", "FlowersW", "Reeds" })[rng:NextInteger(1, 6)]
-			put("Greenery", what, under.Position + Vector3.new(0, 0.6, 0), rng:NextNumber(0, 6.28), rng:NextNumber(0.5, 1.1))
+			put(
+				"Greenery",
+				what,
+				under.Position + Vector3.new(0, 0.6, 0),
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(0.5, 1.1)
+			)
 			claim(under.Position, 0.8)
 		end
 	end
@@ -515,7 +1037,13 @@ local function academy()
 		local bearing, r = rng:NextNumber(0, 6.28), rng:NextNumber(185, 225)
 		local p = base + Vector3.new(math.cos(bearing) * r, 0, math.sin(bearing) * r)
 		if not isLand(p.X, p.Z) or (probe(p.X, p.Z) :: RaycastResult).Position.Y < 4 then
-			put("Shore", rockName(), Vector3.new(p.X, rng:NextNumber(-3, 3), p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.8))
+			put(
+				"Shore",
+				rockName(),
+				Vector3.new(p.X, rng:NextNumber(-3, 3), p.Z),
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(0.8, 1.8)
+			)
 		end
 	end
 	local angle = math.atan2(-0.866185586049, -0.499722453490)
@@ -534,7 +1062,12 @@ local function academy()
 			claim(at, 7)
 			if math.floor(r / step) % 2 == 0 then
 				for _, s in { -1, 1 } do
-					put("Piers", if math.floor(r / step) % 6 == 0 then "PostLamp" else "PostBare", Vector3.new(at.X, 4, at.Z) + side * s * 6.8, yaw)
+					put(
+						"Piers",
+						if math.floor(r / step) % 6 == 0 then "PostLamp" else "PostBare",
+						Vector3.new(at.X, 4, at.Z) + side * s * 6.8,
+						yaw
+					)
 				end
 			end
 		elseif r > 400 then
@@ -563,42 +1096,453 @@ local function slopes()
 				local q = p + Vector3.new(rng:NextNumber(-28, 28), 0, rng:NextNumber(-28, 28))
 				local under = probe(q.X, q.Z)
 				if under and free(under.Position, 3) then
-					put("Trees", if rng:NextNumber() < 0.8 then "OakB" else "Sakura", under.Position, rng:NextNumber(0, 6.28), rng:NextNumber(1, 2.2))
+					put(
+						"Trees",
+						if rng:NextNumber() < 0.8 then "OakB" else "Sakura",
+						under.Position,
+						rng:NextNumber(0, 6.28),
+						rng:NextNumber(1, 2.2)
+					)
 				end
 			end
 		end
 	end
 end
 
--- rock stacks, lantern buoys and skiffs so the open lake is never bare
+-- a low rock bed under the water, so a stack or an outcrop rises out of a shoal and not straight out of deep water
+local function shoal(c: Vector3, radius: number, top: number)
+	local terrain = workspace.Terrain
+	for i = 1, 5 do
+		local a = rng:NextNumber(0, 6.28)
+		local d = if i == 1 then 0 else rng:NextNumber(0.3, 0.8) * radius
+		local q = c + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		local r = radius * (if i == 1 then 0.75 else rng:NextNumber(0.35, 0.55))
+		terrain:FillBall(
+			Vector3.new(q.X, top - r * 0.85, q.Z),
+			r,
+			if i % 2 == 0 then Enum.Material.Sand else Enum.Material.Rock
+		)
+	end
+end
+
+local function waterAt(p: Vector3): boolean
+	local hit = probe(p.X, p.Z)
+	return hit == nil or hit.Material == Enum.Material.Water or hit.Position.Y < 0.5
+end
+
+-- sea stacks only stand where a shore ridge runs out into the lake: each is the end of a chain of smaller rocks and
+-- shoals that leads back to the land, ringed with reeds and lilies; the open middle of the lake keeps only boats
 local function lake()
 	local causeway = Vector3.new(-0.4997, 0, -0.8662)
 	local stacks, boats = 0, 0
+	for _ = 1, 900 do
+		if stacks >= 8 then
+			break
+		end
+		local bearing = rng:NextNumber(0, 6.28)
+		local out = Vector3.new(math.cos(bearing), 0, math.sin(bearing))
+		if out:Dot(causeway) > 0.75 then
+			continue
+		end
+		local edge = shore(bearing)
+		if not edge then
+			continue
+		end
+		local reach = rng:NextNumber(34, 70)
+		local p = Vector3.new(edge.X, 0, edge.Z) - out * reach
+		if (p - COVE).Magnitude < 330 or not waterAt(p) or not free(p, 26) or Streets.inBox(p, 30) then
+			continue
+		end
+		local clear = true
+		for _, d in { Vector3.new(22, 0, 0), Vector3.new(-22, 0, 0), Vector3.new(0, 0, 22), Vector3.new(0, 0, -22) } do
+			if not waterAt(p + d) then
+				clear = false
+			end
+		end
+		if not clear then
+			continue
+		end
+		stacks += 1
+		claim(p, 30)
+		shoal(p, 20, -1.2)
+		local height = rng:NextNumber(12, 24)
+		crag(
+			Vector3.new(p.X, -8, p.Z),
+			height,
+			out,
+			if stacks % 3 == 0 then "Tower" elseif stacks % 3 == 1 then "Pine" else "Sakura"
+		)
+		-- the chain back to the shore: shoals and stepping rocks of falling size
+		local back = Vector3.new(edge.X, 0, edge.Z) - p
+		local n = math.max(2, math.floor(back.Magnitude / 14))
+		for i = 1, n - 1 do
+			local q = p + back * (i / n) + Vector3.new(-out.Z, 0, out.X) * rng:NextNumber(-5, 5)
+			shoal(q, rng:NextNumber(8, 12), -0.8)
+			local k = rng:NextNumber(0.9, 1.6) * (1 - i / n * 0.4)
+			put("Shore", rockName(), Vector3.new(q.X, rng:NextNumber(-3.5, -1.5), q.Z), rng:NextNumber(0, 6.28), k)
+			claim(q, 6)
+		end
+		for _ = 1, rng:NextInteger(5, 9) do
+			local a = rng:NextNumber(0, 6.28)
+			local q = p + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(18, 30)
+			if waterAt(q) and free(q, 3) then
+				local roll = rng:NextNumber()
+				put(
+					"Shore",
+					if roll < 0.55 then "Reeds" elseif roll < 0.85 then "Lilies" else rockName(),
+					Vector3.new(q.X, if roll < 0.85 then 0 else -2.5, q.Z),
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.8, 1.4)
+				)
+				claim(q, 2.5)
+			end
+		end
+	end
 	for _ = 1, 700 do
-		if stacks >= 14 and boats >= 26 then
+		if boats >= 22 then
 			break
 		end
 		local bearing, r = rng:NextNumber(0, 6.28), rng:NextNumber(260, 700)
 		local out = Vector3.new(math.cos(bearing), 0, math.sin(bearing))
 		local p = CENTRE + out * r
-		if out:Dot(causeway) < 0.75 and not isLand(p.X, p.Z) and free(p, 30) then
-			local deep = true
-			for _, d in { Vector3.new(34, 0, 0), Vector3.new(-34, 0, 0), Vector3.new(0, 0, 34), Vector3.new(0, 0, -34) } do
-				if isLand(p.X + d.X, p.Z + d.Z) then
-					deep = false
-				end
+		if out:Dot(causeway) < 0.75 and (p - COVE).Magnitude > 200 and waterAt(p) and free(p, 26) then
+			boats += 1
+			claim(p, 26)
+			put("Piers", "Skiff", Vector3.new(p.X, 0, p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.2))
+		end
+	end
+	return stacks
+end
+
+-- the academy isle is a round of land: rock outcrops with pines break its rim, shoals and reeds soften its edge
+local function isleRim()
+	local top = probe(CENTRE.X, CENTRE.Z)
+	local base = if top then top.Position else CENTRE
+	local made = 0
+	for i = 0, 11 do
+		local bearing = i / 12 * 6.28 + rng:NextNumber(-0.18, 0.18)
+		local out = Vector3.new(math.cos(bearing), 0, math.sin(bearing))
+		if out:Dot(Vector3.new(-0.4997, 0, -0.8662)) > 0.9 then
+			continue
+		end
+		local rim: Vector3? = nil
+		for r = 120, 320, 4 do
+			local q = CENTRE + out * r
+			if waterAt(q) then
+				rim = Vector3.new(q.X, 0, q.Z)
+				break
 			end
-			if deep and stacks < 14 and rng:NextNumber() < 0.4 then
-				stacks += 1
-				claim(p, 38)
-				crag(Vector3.new(p.X, -12, p.Z), rng:NextNumber(14, 34), out)
-			elseif deep and boats < 26 then
-				boats += 1
-				claim(p, 26)
-				put("Piers", "Skiff", Vector3.new(p.X, 0, p.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.2))
+		end
+		if not rim then
+			continue
+		end
+		local edge = rim :: Vector3
+		if i % 2 == 0 and not Streets.onStreet(edge - out * 8, 6) and not Streets.inBox(edge - out * 8, 6) then
+			-- a promontory: shoal, a heap of boulders, a pine leaning over the water
+			shoal(edge + out * 10, 16, 1.2)
+			for k = 1, rng:NextInteger(3, 5) do
+				local q = edge + out * rng:NextNumber(2, 16) + Vector3.new(-out.Z, 0, out.X) * rng:NextNumber(-10, 10)
+				put(
+					"Shore",
+					rockName(),
+					Vector3.new(q.X, rng:NextNumber(-4, -1), q.Z),
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(1.1, 2.0)
+				)
+			end
+			local tip = edge + out * 6
+			local ground = probe(tip.X, tip.Z)
+			if ground and ground.Material ~= Enum.Material.Water and free(ground.Position, 4) then
+				put(
+					"Trees",
+					if rng:NextNumber() < 0.6 then "MPineB" else "MPine",
+					ground.Position - Vector3.new(0, 0.5, 0),
+					face(-out),
+					rng:NextNumber(0.7, 0.95)
+				)
+			end
+			claim(edge + out * 8, 14)
+			made += 1
+		end
+		for _ = 1, rng:NextInteger(4, 7) do
+			local q = edge + out * rng:NextNumber(-2, 14) + Vector3.new(-out.Z, 0, out.X) * rng:NextNumber(-26, 26)
+			if waterAt(q) and free(q, 2.5) then
+				put(
+					"Shore",
+					if rng:NextNumber() < 0.65 then "Reeds" else "Lilies",
+					Vector3.new(q.X, 0, q.Z),
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.8, 1.3)
+				)
+				claim(q, 2)
 			end
 		end
 	end
+	return made
+end
+
+-- houses whose back looks on the lake: a stone quay wall from the water to the house, the bank between cut back to
+-- water, a moored boat now and then, so the lake side reads as a waterfront and not as a blank wall on a mud bank
+local function lakeBacks()
+	local terrain = workspace.Terrain
+	local made = 0
+	for i, h in Streets.houses do
+		local f = Streets.footprint(h.name)
+		local u = SCALE * h.k
+		local centre = h.cf * (f.centre * u)
+		local back = -h.out
+		local right = h.cf.RightVector
+		local edge = Vector3.new(centre.X, 0, centre.Z) + back * (h.half.Z + 0.4)
+		local wetAt = nil
+		for d = 3, 22, 3 do
+			local q = edge + back * d
+			if waterAt(q) then
+				wetAt = d
+				break
+			end
+		end
+		if not wetAt then
+			continue
+		end
+		local base = h.cf.Position.Y
+		local width = h.half.X * 2 + 1
+		local ok = true
+		for _, sx in { -0.5, 0, 0.5 } do
+			for _, d in { 2, wetAt } do
+				local q = edge + right * width * sx + back * d
+				if Streets.onStreet(q, 1) or Streets.inBox(q, 0.5) then
+					ok = false
+				end
+			end
+		end
+		if not ok then
+			continue
+		end
+		made += 1
+		local wallAt = edge + back * 1.2
+		local frame = CFrame.lookAt(wallAt, wallAt + back)
+		terrain:FillBlock(
+			frame * CFrame.new(0, 20, -(wetAt + 2) / 2),
+			Vector3.new(width, 40, wetAt + 2),
+			Enum.Material.Air
+		)
+		terrain:FillBlock(
+			frame * CFrame.new(0, -3, -(wetAt + 2) / 2),
+			Vector3.new(width, 6, wetAt + 2),
+			Enum.Material.Water
+		)
+		terrain:FillBlock(
+			frame * CFrame.new(0, -10, -(wetAt + 2) / 2),
+			Vector3.new(width + 2, 8, wetAt + 4),
+			Enum.Material.Rock
+		)
+		local h0 = base + 0.6 + 4
+		local segs = math.max(1, math.ceil(width / 9.6))
+		for k = 1, segs do
+			local x = -width / 2 + (k - 0.5) * width / segs
+			local q = wallAt + right * x
+			put(
+				"Walls",
+				"WallB",
+				Vector3.new(q.X, -4, q.Z),
+				face(back),
+				Vector3.new(width / segs / 19.2 * 1.04, h0 / 12.8, 1)
+			)
+		end
+		if i % 3 == 0 then
+			local q = wallAt + back * 6 + right * (width * 0.25)
+			put("Piers", "Skiff", Vector3.new(q.X, 0, q.Z), face(right) + rng:NextNumber(-0.2, 0.2), 0.9)
+			local post = wallAt + back * 1.2 - right * (width * 0.35)
+			put(
+				"Piers",
+				if i % 2 == 0 then "PostLamp" else "PostBare",
+				Vector3.new(post.X, -0.6, post.Z),
+				face(back),
+				1
+			)
+		end
+		for _ = 1, 2 do
+			local q = wallAt + back * rng:NextNumber(3, 6) + right * rng:NextNumber(-width / 2, width / 2)
+			put(
+				"Shore",
+				if rng:NextNumber() < 0.6 then "Reeds" else "Lilies",
+				Vector3.new(q.X, 0, q.Z),
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(0.7, 1.1)
+			)
+		end
+		if made % 20 == 0 then
+			task.wait()
+		end
+	end
+	return made
+end
+
+-- loose dressing (rocks, trees, reeds) from this build or the harbour setting must never stand in a doorway or a room;
+-- harbour pieces are moved aside into HomelandOld, never deleted
+local LOOSE = { Cliffs = true, Shore = true, Trees = true, Greenery = true, Rocks = true, Mountain = true }
+local function clearDoors(): number
+	local moved = 0
+	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local aside = backup:FindFirstChild("MoonHarbourDisplaced")
+	if not aside then
+		aside = Instance.new("Folder")
+		aside.Name = "MoonHarbourDisplaced"
+		aside.Parent = backup
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local function sweep(cf: CFrame, size: Vector3)
+		for _, part in workspace:GetPartBoundsInBox(cf, size, params) do
+			if not part.Parent then
+				continue
+			end
+			local m = part:FindFirstAncestorOfClass("Model")
+			local holder = if m then m.Parent else nil
+			if
+				m
+				and holder
+				and LOOSE[holder.Name]
+				and (
+					m:IsDescendantOf(root)
+					or (workspace:FindFirstChild("MoonHarbour") and m:IsDescendantOf(workspace.MoonHarbour))
+				)
+			then
+				moved += 1
+				if m:IsDescendantOf(root) then
+					m:Destroy()
+				else
+					m.Parent = aside
+				end
+			end
+		end
+	end
+	for i, h in Streets.houses do
+		local turn = CFrame.lookAt(h.door, h.door + h.out)
+		sweep(CFrame.new(turn * Vector3.new(0, 3.9, -4.2)) * turn.Rotation, Vector3.new(6.4, 6.6, 8.4))
+		local cf, size = h.model:GetBoundingBox()
+		sweep(cf, Vector3.new(size.X - 1, math.min(size.Y, 14), size.Z - 1))
+		if i % 40 == 0 then
+			task.wait()
+		end
+	end
+	return moved
+end
+
+-- one light per real fixture, and fewer of them: rooms get one short lamp, wall lanterns next to a street lamp and
+-- every second crystal go emissive only, bridges keep one lamp, everything else keeps its own
+local function lightBudget(): { [string]: number }
+	local before, after = 0, 0
+	local streetLamps: { Vector3 } = {}
+	local lamps = root:FindFirstChild("Lamps")
+	if lamps then
+		for _, d in lamps:GetDescendants() do
+			if d:IsA("PointLight") then
+				local p = (d.Parent :: any).Position
+				table.insert(streetLamps, p)
+			end
+		end
+	end
+	local function nearLamp(p: Vector3, r: number): boolean
+		for _, q in streetLamps do
+			if (q - p).Magnitude < r then
+				return true
+			end
+		end
+		return false
+	end
+	local function holderPos(l: PointLight): Vector3
+		local par = l.Parent
+		if par and par:IsA("Attachment") then
+			return par.WorldPosition
+		end
+		return (par :: BasePart).Position
+	end
+	local function drop(l: PointLight)
+		local par = l.Parent
+		if par and par:IsA("Part") and par.Name == "Lamp" then
+			par:Destroy()
+		else
+			l:Destroy()
+		end
+	end
+	for _, folder in root:GetChildren() do
+		local keepCrystal = true
+		for _, m in folder:GetChildren() do
+			local lights = {}
+			for _, d in m:GetDescendants() do
+				if d:IsA("PointLight") then
+					table.insert(lights, d)
+				end
+			end
+			before += #lights
+			if folder.Name == "Houses" and m:IsA("Model") and not Buildings.has(m.Name) and m.Name ~= "Tower" then
+				-- old-kit house: the door lantern is the most forward light; rooms keep only their lowest lamp
+				local pivot = m:GetPivot()
+				local door, room = nil, nil
+				local dz, ry = math.huge, math.huge
+				for _, l in lights do
+					local lp = pivot:PointToObjectSpace(holderPos(l))
+					if lp.Z < dz then
+						door, dz = l, lp.Z
+					end
+				end
+				for _, l in lights do
+					local lp = pivot:PointToObjectSpace(holderPos(l))
+					if l ~= door and lp.Y < ry then
+						room, ry = l, lp.Y
+					end
+				end
+				for _, l in lights do
+					if l == door and not nearLamp(holderPos(l), 9) then
+						l.Range, l.Brightness = 13, 1.1
+					elseif l == room then
+						l.Range, l.Brightness = 9, 0.9
+					else
+						drop(l)
+					end
+				end
+			elseif folder.Name == "Houses" and Buildings.has(m.Name) then
+				local rooms = 0
+				for _, l in lights do
+					if l:GetAttribute("Interior") then
+						rooms += 1
+						if rooms > 2 then
+							drop(l)
+						end
+					elseif nearLamp(holderPos(l), 8) then
+						drop(l)
+					end
+				end
+			elseif folder.Name == "Lanterns" then
+				for _, l in lights do
+					if nearLamp(holderPos(l), 14) then
+						drop(l)
+					end
+				end
+			elseif folder.Name == "Crystals" then
+				for _, l in lights do
+					if not keepCrystal then
+						drop(l)
+					end
+					keepCrystal = not keepCrystal
+				end
+			elseif folder.Name == "Bridges" then
+				for k, l in lights do
+					if k > 1 then
+						drop(l)
+					end
+				end
+			end
+		end
+	end
+	for _, d in root:GetDescendants() do
+		if d:IsA("PointLight") then
+			after += 1
+		end
+	end
+	return { before = before, after = after }
 end
 
 -- the harbour and the older enterable buildings stay as they are; streets and houses keep clear of them
@@ -611,8 +1555,6 @@ local function reserveExisting()
 				Streets.reserveBox(cf, size / 2 + Vector3.new(2, 0, 2))
 			end
 		end
-		Streets.reserveBox(CFrame.new(2340, 0, 5160), Vector3.new(125, 0, 45))
-		Streets.reserveBox(CFrame.new(2335, 0, 5000), Vector3.new(125, 0, 120))
 	end
 	for _, name in { "MoonmereVillage", "MoonmereDock" } do
 		local f = workspace:FindFirstChild(name)
@@ -626,9 +1568,19 @@ local function reserveExisting()
 		end
 	end
 	-- the older buildings' doors: the emporium and observatory face the lake, the pier house faces inland
-	for _, d in { { Vector3.new(2000, 10, 3677), Vector3.new(0, 0, 1) }, { Vector3.new(2008, 10, 3673), Vector3.new(0, 0, 1) }, { Vector3.new(2058, 10, 3656), Vector3.new(0, 0, 1) }, { Vector3.new(2116, 10, 3627), Vector3.new(0, 0, -1) } } do
+	for _, d in
+		{
+			{ Vector3.new(2000, 10, 3677), Vector3.new(0, 0, 1) },
+			{ Vector3.new(2008, 10, 3673), Vector3.new(0, 0, 1) },
+			{ Vector3.new(2058, 10, 3656), Vector3.new(0, 0, 1) },
+			{ Vector3.new(2116, 10, 3627), Vector3.new(0, 0, -1) },
+		}
+	do
 		local doorAt, out = d[1], d[2]
-		table.insert(Streets.zones, { cf = CFrame.lookAt(doorAt, doorAt + out) * CFrame.new(0, 0, -3.8), half = Vector3.new(3, 0, 3.6) })
+		table.insert(
+			Streets.zones,
+			{ cf = CFrame.lookAt(doorAt, doorAt + out) * CFrame.new(0, 0, -3.8), half = Vector3.new(3, 0, 3.6) }
+		)
 	end
 end
 
@@ -638,7 +1590,14 @@ function MoonVibeBuild.build()
 	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
 	local previous = workspace:FindFirstChild("MoonVibe")
 	if previous then
-		if previous:GetAttribute("StreetFirst") or backup:FindFirstChild("MoonVibeV1") then
+		if
+			previous:GetAttribute("StreetFirst")
+			and not previous:GetAttribute("KyotoTypes")
+			and not backup:FindFirstChild("MoonVibeV2")
+		then
+			previous.Name = "MoonVibeV2"
+			previous.Parent = backup
+		elseif previous:GetAttribute("StreetFirst") or backup:FindFirstChild("MoonVibeV1") then
 			previous:Destroy()
 		else
 			previous.Name = "MoonVibeV1"
@@ -651,6 +1610,7 @@ function MoonVibeBuild.build()
 	root = Instance.new("Folder")
 	root.Name = "MoonVibe"
 	root:SetAttribute("StreetFirst", true)
+	root:SetAttribute("KyotoTypes", true)
 	root.Parent = workspace
 	Streets.begin({ root = root, put = put, rng = rng })
 	Streets.resetGrid()
@@ -668,12 +1628,30 @@ function MoonVibeBuild.build()
 	for _, v in VILLAGES do
 		Streets.greenery(v.centre, v.reach, math.floor(v.reach * 1.2))
 	end
+	local backs = lakeBacks()
 	shoreline()
 	groves(46)
-	lake()
+	local stacks = lake()
+	local rim = isleRim()
 	slopes()
+	local townBounds = {}
+	for _, v in VILLAGES do
+		table.insert(townBounds, v.bounds)
+	end
+	local mountain = Mountain.build({
+		root = root,
+		put = put,
+		rng = rng,
+		streets = Streets,
+		centre = CENTRE,
+		cove = COVE,
+		bounds = townBounds,
+	})
 	for _, v in VILLAGES do
 		local lo, hi = v.bounds[1], v.bounds[2]
+		-- an earlier mountain pass mossed some town ground; towns keep plain turf under their paving
+		local region = Region3.new(Vector3.new(lo.X, -24, lo.Z), Vector3.new(hi.X, 140, hi.Z)):ExpandToGrid(4)
+		workspace.Terrain:ReplaceMaterial(region, 4, Enum.Material.LeafyGrass, Enum.Material.Grass)
 		Streets.paint(Vector3.new(lo.X, -24, lo.Z), Vector3.new(hi.X, 140, hi.Z))
 	end
 	local houses = root:FindFirstChild("Houses")
@@ -689,7 +1667,13 @@ function MoonVibeBuild.build()
 			end
 		end
 	end
-	return Streets.stats
+	local cleared = clearDoors()
+	local light = lightBudget()
+	local out = table.clone(Streets.stats)
+	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light
+	out.buildings = Buildings.stats
+	out.cleared = cleared
+	return out
 end
 
 MoonVibeBuild.Villages = VILLAGES

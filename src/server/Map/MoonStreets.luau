@@ -5,6 +5,7 @@ local InsertService = game:GetService("InsertService")
 
 local VibeData = require(script.Parent.VibeData) :: any
 local StreetData = require(script.Parent.MoonStreetData) :: any
+local Buildings = require(script.Parent.MoonBuildings) :: any
 
 local MoonStreets = {}
 
@@ -17,7 +18,8 @@ local NAN = 0 / 0
 MoonStreets.Kit = KIT
 MoonStreets.SLOT = { street = 40, flag = 41, bank = 42, moss = 43 }
 
-local WARM = Color3.fromRGB(255, 178, 104)
+-- pale and only lightly warm: the old saturated orange at full strength washed the cobbles out to white beside a post
+local LAMPLIGHT = Color3.fromRGB(255, 200, 152)
 local CRYSTAL = Color3.fromRGB(176, 132, 255)
 local NEON: { [string]: Color3 } = {
 	Glow = Color3.fromRGB(255, 196, 132),
@@ -93,7 +95,16 @@ MoonStreets.circles = {} :: { { any } }
 MoonStreets.mask = {} :: { [number]: number }
 MoonStreets.heights = {} :: { [number]: { number } }
 MoonStreets.plazas = {} :: { { any } }
-MoonStreets.stats = { houses = 0, shops = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0 }
+MoonStreets.stats = {
+	houses = 0,
+	shops = 0,
+	flights = 0,
+	bridges = 0,
+	lamps = 0,
+	walls = 0,
+	rejected = 0,
+	types = {} :: { [string]: number },
+}
 
 -- ---------------------------------------------------------------- setup
 
@@ -112,7 +123,8 @@ function MoonStreets.begin(opts: { root: Folder, put: any, rng: Random })
 	MoonStreets.mask = {}
 	MoonStreets.heights = {}
 	MoonStreets.plazas = {}
-	MoonStreets.stats = { houses = 0, shops = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0 }
+	MoonStreets.stats =
+		{ houses = 0, shops = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, types = {} }
 	moonKit = {}
 	local model = InsertService:LoadAsset(KIT)
 	for _, d in model:GetDescendants() do
@@ -120,8 +132,18 @@ function MoonStreets.begin(opts: { root: Folder, put: any, rng: Random })
 			moonKit[d.Name] = d
 		end
 	end
-	terrain:SetMaterialSlot(MoonStreets.SLOT.street, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(118, 116, 130))
-	terrain:SetMaterialSlot(MoonStreets.SLOT.flag, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(126, 118, 126))
+	terrain:SetMaterialSlot(
+		MoonStreets.SLOT.street,
+		Enum.Material.Cobblestone,
+		"FA_cobble",
+		Color3.fromRGB(118, 116, 130)
+	)
+	terrain:SetMaterialSlot(
+		MoonStreets.SLOT.flag,
+		Enum.Material.Cobblestone,
+		"FA_cobble",
+		Color3.fromRGB(126, 118, 126)
+	)
 	terrain:SetMaterialSlot(MoonStreets.SLOT.bank, Enum.Material.Rock, "FA_rock", Color3.fromRGB(112, 116, 132))
 	terrain:SetMaterialSlot(MoonStreets.SLOT.moss, Enum.Material.LeafyGrass, "", Color3.fromRGB(82, 112, 86))
 end
@@ -248,7 +270,10 @@ function MoonStreets.piece(where: string, name: string, at: CFrame, size: Vector
 			wall.CastShadow = false
 			wall.Transparency = 1
 			wall.Size = Vector3.new(box[4], box[5], box[6]) * size * SCALE
-			wall.CFrame = at * CFrame.new(Vector3.new(box[1], box[2], box[3]) * size * SCALE) * CFrame.Angles(0, box[7], 0) * CFrame.Angles(0, 0, box[8])
+			wall.CFrame = at
+				* CFrame.new(Vector3.new(box[1], box[2], box[3]) * size * SCALE)
+				* CFrame.Angles(0, box[7], 0)
+				* CFrame.Angles(0, 0, box[8])
 			wall.Parent = model
 		end
 	end
@@ -264,9 +289,9 @@ function MoonStreets.piece(where: string, name: string, at: CFrame, size: Vector
 			holder.Size = Vector3.one * 0.5
 			holder.CFrame = at * CFrame.new(Vector3.new(l[1], l[2], l[3]) * size * SCALE)
 			local lamp = Instance.new("PointLight")
-			lamp.Color = if name:match("^MCrystal") then CRYSTAL else WARM
+			lamp.Color = if name:match("^MCrystal") then CRYSTAL else LAMPLIGHT
 			lamp.Range = lightRange or 16
-			lamp.Brightness = if name:match("^MCrystal") then 1.4 else 1.25
+			lamp.Brightness = if name:match("^MCrystal") then 1.2 elseif name == "MLamp" then 0.75 else 0.95
 			lamp.Shadows = false
 			lamp.Parent = holder
 			holder.Parent = model
@@ -333,8 +358,10 @@ local function boxesOverlap(a: Box, b: Box): boolean
 	local d = flat(b.cf.Position - a.cf.Position)
 	for _, ax in axes do
 		local axis = flat(ax).Unit
-		local ra = a.half.X * math.abs(flat(a.cf.RightVector):Dot(axis)) + a.half.Z * math.abs(flat(a.cf.LookVector):Dot(axis))
-		local rb = b.half.X * math.abs(flat(b.cf.RightVector):Dot(axis)) + b.half.Z * math.abs(flat(b.cf.LookVector):Dot(axis))
+		local ra = a.half.X * math.abs(flat(a.cf.RightVector):Dot(axis))
+			+ a.half.Z * math.abs(flat(a.cf.LookVector):Dot(axis))
+		local rb = b.half.X * math.abs(flat(b.cf.RightVector):Dot(axis))
+			+ b.half.Z * math.abs(flat(b.cf.LookVector):Dot(axis))
 		if math.abs(d:Dot(axis)) > ra + rb then
 			return false
 		end
@@ -352,7 +379,10 @@ end
 MoonStreets.pointBoxDistance = pointBoxDistance
 
 function MoonStreets.reserveBox(cf: CFrame, half: Vector3)
-	table.insert(MoonStreets.boxes, { cf = CFrame.new(cf.Position) * CFrame.Angles(0, select(2, cf:ToOrientation()), 0), half = half })
+	table.insert(
+		MoonStreets.boxes,
+		{ cf = CFrame.new(cf.Position) * CFrame.Angles(0, select(2, cf:ToOrientation()), 0), half = half }
+	)
 	MoonStreets.claim(cf.Position, math.sqrt(half.X ^ 2 + half.Z ^ 2), "box")
 end
 
@@ -420,7 +450,9 @@ MoonStreets.onFlight = onFlight
 -- the median of the ground round a point, ignoring water
 local function levelAt(p: Vector3): number
 	local ys = {}
-	for _, o in { Vector3.zero, Vector3.new(5, 0, 0), Vector3.new(-5, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5) } do
+	for _, o in
+		{ Vector3.zero, Vector3.new(5, 0, 0), Vector3.new(-5, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5) }
+	do
 		local y, wet = groundY(p.X + o.X, p.Z + o.Z)
 		if not wet then
 			table.insert(ys, y)
@@ -580,17 +612,32 @@ function MoonStreets.shape(st: Street)
 		local flightHere = onFlight(st, s - 1, s + 1)
 		local lo, hi = -(w + (st.reach[-1] or 3)), w + (st.reach[1] or 3)
 		local bedTop = if flightHere then y - 1.2 else y
-		slab(p + side * ((lo + hi) / 2) + Vector3.new(0, bedTop - 14, 0), side, Vector3.new(hi - lo, 28, 3), Enum.Material.Slate)
+		slab(
+			p + side * ((lo + hi) / 2) + Vector3.new(0, bedTop - 14, 0),
+			side,
+			Vector3.new(hi - lo, 28, 3),
+			Enum.Material.Slate
+		)
 		local clo = -(w + (if table.find(st.houses, -1) then st.reach[-1] else 1.5))
 		local chi = w + (if table.find(st.houses, 1) then st.reach[1] else 1.5)
-		slab(p + side * ((clo + chi) / 2) + Vector3.new(0, bedTop + 30, 0), side, Vector3.new(chi - clo, 60, 3), Enum.Material.Air)
+		slab(
+			p + side * ((clo + chi) / 2) + Vector3.new(0, bedTop + 30, 0),
+			side,
+			Vector3.new(chi - clo, 60, 3),
+			Enum.Material.Air
+		)
 		-- terrace the cut behind the houses so the hill steps back instead of standing as a sheer wall
 		for _, sgn in { -1, 1 } do
 			if table.find(st.houses, sgn) then
 				local edge = w + st.reach[sgn]
 				for tier = 1, 3 do
 					local mid = edge + (tier - 0.5) * 6
-					slab(p + side * (sgn * mid) + Vector3.new(0, bedTop + tier * 5 + 30, 0), side, Vector3.new(6, 60, 3), Enum.Material.Air)
+					slab(
+						p + side * (sgn * mid) + Vector3.new(0, bedTop + tier * 5 + 30, 0),
+						side,
+						Vector3.new(6, 60, 3),
+						Enum.Material.Air
+					)
 				end
 			end
 		end
@@ -606,7 +653,11 @@ function MoonStreets.shape(st: Street)
 		for _, sgn in { -1, 1 } do
 			local reach = st.reach[sgn] or 3
 			for o = w, w + reach, 2 do
-				markCell(p.X + side.X * o * sgn, p.Z + side.Z * o * sgn, if o <= w + 7 then MoonStreets.SLOT.flag else 2)
+				markCell(
+					p.X + side.X * o * sgn,
+					p.Z + side.Z * o * sgn,
+					if o <= w + 7 then MoonStreets.SLOT.flag else 2
+				)
 			end
 		end
 		s += 2
@@ -654,11 +705,21 @@ function MoonStreets.flights(st: Street)
 		local foot = Vector3.new(low.X, ylow, low.Z)
 		local cf = CFrame.lookAt(foot, foot - d)
 		local across = (st.width - 1.2) / (StreetData.step.width * SCALE)
-		local size = Vector3.new(across, rise / (StreetData.step.rise * StreetData.step.count * SCALE), run / (StreetData.step.run * StreetData.step.count * SCALE))
+		local size = Vector3.new(
+			across,
+			rise / (StreetData.step.rise * StreetData.step.count * SCALE),
+			run / (StreetData.step.run * StreetData.step.count * SCALE)
+		)
 		MoonStreets.piece("Stairs", "MFlight", cf, size, 0)
 		local half = (st.width - 1.2) / 2 + 0.55
 		for _, sgn in { -1, 1 } do
-			MoonStreets.piece("Stairs", "MRailStair", cf * CFrame.new(sgn * half, 0, 0), Vector3.new(1, size.Y, size.Z), 0)
+			MoonStreets.piece(
+				"Stairs",
+				"MRailStair",
+				cf * CFrame.new(sgn * half, 0, 0),
+				Vector3.new(1, size.Y, size.Z),
+				0
+			)
 		end
 		-- the walking surface is a smooth ramp along the stair nosings, run down to the street so the first step is no ledge
 		local stepRun = run / StreetData.step.count
@@ -707,7 +768,13 @@ function MoonStreets.canal(st: Street, bridgeEvery: number)
 		local y = yAt(st, bs)
 		local cf = CFrame.fromMatrix(Vector3.new(p.X, y, p.Z), Vector3.new(-t.Z, 0, t.X), UP)
 		MoonStreets.piece("Bridges", "MBridge", cf, Vector3.new(cw / 9.6, 1, 1), 14)
-		table.insert(MoonStreets.boxes, { cf = CFrame.fromMatrix(Vector3.new(p.X, 0, p.Z), Vector3.new(-t.Z, 0, t.X), UP), half = Vector3.new(cw * 1.12 + 0.8, 0, 6.6) })
+		table.insert(
+			MoonStreets.boxes,
+			{
+				cf = CFrame.fromMatrix(Vector3.new(p.X, 0, p.Z), Vector3.new(-t.Z, 0, t.X), UP),
+				half = Vector3.new(cw * 1.12 + 0.8, 0, 6.6),
+			}
+		)
 		MoonStreets.stats.bridges += 1
 	end
 	-- channel walls and rails, leaving the bridge mouths open
@@ -726,16 +793,30 @@ function MoonStreets.canal(st: Street, bridgeEvery: number)
 		local side = Vector3.new(-t.Z, 0, t.X)
 		for _, sgn in { -1, 1 } do
 			local q = p + side * sgn * (cw / 2 + 1.0)
-			putVibe("Canals", "WallB", Vector3.new(q.X, y - 6.6, q.Z), face(side * sgn), Vector3.new(6.4 / 19.2 * 1.02, 6.7 / 12.8, 1))
+			putVibe(
+				"Canals",
+				"WallB",
+				Vector3.new(q.X, y - 6.6, q.Z),
+				face(side * sgn),
+				Vector3.new(6.4 / 19.2 * 1.02, 6.7 / 12.8, 1)
+			)
 			-- rails run right up to each bridge mouth so nobody can step into the channel beside it
-			local pieces = if clearOfBridges(s + 3.2, 3.2) then { { s + 3.2, 1 } } else { { s + 1.6, 0.5 }, { s + 4.8, 0.5 } }
+			local pieces = if clearOfBridges(s + 3.2, 3.2)
+				then { { s + 3.2, 1 } }
+				else { { s + 1.6, 0.5 }, { s + 4.8, 0.5 } }
 			for _, rail in pieces do
 				if rail[2] == 1 or clearOfBridges(rail[1], 1.6) then
 					local rp, rt = at(st, rail[1])
 					local rside = Vector3.new(-rt.Z, 0, rt.X)
 					local r = rp + rside * sgn * (cw / 2 + 0.5)
 					local ry = yAt(st, rail[1])
-					MoonStreets.piece("Canals", "MRail", CFrame.lookAt(Vector3.new(r.X, ry, r.Z), Vector3.new(r.X, ry, r.Z) + rside * sgn), Vector3.new(rail[2], 1, 1), 0)
+					MoonStreets.piece(
+						"Canals",
+						"MRail",
+						CFrame.lookAt(Vector3.new(r.X, ry, r.Z), Vector3.new(r.X, ry, r.Z) + rside * sgn),
+						Vector3.new(rail[2], 1, 1),
+						0
+					)
 				end
 			end
 		end
@@ -754,6 +835,10 @@ local function footprint(name: string): Foot
 	if f then
 		return f
 	end
+	if Buildings.has(name) then
+		FOOT[name] = Buildings.footprint(name)
+		return FOOT[name]
+	end
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
 	local boxes = VibeData.colliders[name]
 	if boxes then
@@ -768,7 +853,13 @@ local function footprint(name: string): Foot
 	local new: Foot
 	if lo.X == math.huge then
 		local r = if name == "Tower" then 5.6 elseif name == "Stall" then 3.6 else 6
-		new = { half = Vector3.new(r, 0, if name == "Stall" then 2.4 else r), centre = Vector3.zero, door = nil, eave = 30, floors = 3 }
+		new = {
+			half = Vector3.new(r, 0, if name == "Stall" then 2.4 else r),
+			centre = Vector3.zero,
+			door = nil,
+			eave = 30,
+			floors = 3,
+		}
 	else
 		new = {
 			half = (hi - lo) / 2,
@@ -783,11 +874,43 @@ local function footprint(name: string): Foot
 end
 MoonStreets.footprint = footprint
 
+-- the old kit's three houses mixed with the five Kyoto types; no type should pass about 30 percent of a town
 local MIX: { [string]: { { any } } } = {
-	shops = { { "HouseA", 4 }, { "HouseB", 3 }, { "HouseC", 3 } },
-	homes = { { "HouseB", 4 }, { "HouseC", 3 }, { "HouseA", 2 } },
-	tall = { { "HouseA", 5 }, { "HouseC", 2 }, { "HouseB", 1 } },
+	shops = {
+		{ "MShop", 4 },
+		{ "HouseA", 2.5 },
+		{ "HouseB", 2 },
+		{ "HouseC", 1.5 },
+		{ "MTeahouse", 1.6 },
+		{ "MTerrace", 1.5 },
+		{ "MCanal", 1.2 },
+	},
+	homes = {
+		{ "MTerrace", 3 },
+		{ "HouseB", 3 },
+		{ "HouseC", 2.5 },
+		{ "MCanal", 2 },
+		{ "HouseA", 1.5 },
+		{ "MShop", 1.2 },
+	},
+	tall = {
+		{ "MCanal", 3 },
+		{ "HouseA", 2.5 },
+		{ "MTerrace", 2 },
+		{ "MShop", 2 },
+		{ "HouseC", 1.2 },
+		{ "MMoonTower", 0.5 },
+	},
+	shore = {
+		{ "MCanal", 4 },
+		{ "MTerrace", 2 },
+		{ "MShop", 2 },
+		{ "MTeahouse", 1.2 },
+		{ "HouseB", 1.5 },
+		{ "HouseC", 1 },
+	},
 }
+MoonStreets.MIX = MIX
 
 local function choose(mix: string): string
 	local list = MIX[mix] or MIX.homes
@@ -858,8 +981,16 @@ end
 local function pad(cf: CFrame, half: Vector3, base: number, lowest: number)
 	local flatCf = CFrame.new(cf.Position.X, 0, cf.Position.Z) * cf.Rotation
 	local depth = math.max(8, base - lowest + 6)
-	terrain:FillBlock(flatCf + Vector3.new(0, base - 2.6 - depth / 2, 0), Vector3.new(half.X * 2 - 1.5, depth, half.Z * 2 - 1.5), Enum.Material.Slate)
-	terrain:FillBlock(flatCf + Vector3.new(0, base + 24, 0), Vector3.new(half.X * 2 - 1.5, 48, half.Z * 2 - 1.5), Enum.Material.Air)
+	terrain:FillBlock(
+		flatCf + Vector3.new(0, base - 2.6 - depth / 2, 0),
+		Vector3.new(half.X * 2 - 1.5, depth, half.Z * 2 - 1.5),
+		Enum.Material.Slate
+	)
+	terrain:FillBlock(
+		flatCf + Vector3.new(0, base + 24, 0),
+		Vector3.new(half.X * 2 - 1.5, 48, half.Z * 2 - 1.5),
+		Enum.Material.Air
+	)
 	for dx = -half.X + 1, half.X - 1, 2 do
 		for dz = -half.Z + 1, half.Z - 1, 2 do
 			local q = flatCf * Vector3.new(dx, 0, dz)
@@ -869,10 +1000,25 @@ local function pad(cf: CFrame, half: Vector3, base: number, lowest: number)
 end
 
 local function decorateShop(h: House, k: number)
+	if not DOOR[h.name] then
+		return
+	end
 	local w, d = DOOR[h.name][1], DOOR[h.name][2]
 	local u = SCALE * k
-	local eave = MoonStreets.piece("Shopfronts", "MEave", h.cf * CFrame.new(0, 5.0 * u - 0.3, -(d / 2 + 0.62) * u), Vector3.new((w + 0.8) / 12 * k, k, k), 0)
-	local noren = MoonStreets.piece("Shopfronts", "MNoren", h.cf * CFrame.new(w / 5 * u, 4.62 * u, -(d / 2 + 0.66) * u), Vector3.one * k, 0)
+	local eave = MoonStreets.piece(
+		"Shopfronts",
+		"MEave",
+		h.cf * CFrame.new(0, 5.0 * u - 0.3, -(d / 2 + 0.62) * u),
+		Vector3.new((w + 0.8) / 12 * k, k, k),
+		0
+	)
+	local noren = MoonStreets.piece(
+		"Shopfronts",
+		"MNoren",
+		h.cf * CFrame.new(w / 5 * u, 4.62 * u, -(d / 2 + 0.66) * u),
+		Vector3.one * k,
+		0
+	)
 	table.insert(h.extras, eave)
 	table.insert(h.extras, noren)
 	MoonStreets.stats.shops += 1
@@ -889,7 +1035,7 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 	while s < stop do
 		local done = false
 		for _ = 1, 5 do
-			local name = choose(st.mix)
+			local name = choose(if o.mix and side == o.side then o.mix else st.mix)
 			local f = footprint(name)
 			local k = rng:NextNumber(0.98, 1.18)
 			local u = SCALE * k
@@ -901,7 +1047,9 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			local sc = s + frontage / 2
 			local P, T = at(st, sc)
 			local n = Vector3.new(-T.Z, 0, T.X) * side
-			local setback = if onFlight(st, sc - 14, sc + 14) then rng:NextNumber(0.4, 1.2) else rng:NextNumber(0.4, 2.6)
+			local setback = if onFlight(st, sc - 14, sc + 14)
+				then rng:NextNumber(0.4, 1.2)
+				else rng:NextNumber(0.4, 2.6)
 			local C = P + n * (st.width / 2 + setback + half.Z - f.centre.Z * u)
 			local yaw = face(-n) + rng:NextNumber(-0.045, 0.045)
 			local turn = CFrame.Angles(0, yaw, 0)
@@ -919,12 +1067,23 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 				continue
 			end
 			local out = turn:VectorToWorldSpace(Vector3.new(0, 0, -1))
-			local zone: Box = { cf = CFrame.new(doorW.X, 0, doorW.Z) * turn * CFrame.new(0, 0, -3.8), half = Vector3.new(3.0, 0, 3.6) }
+			local zone: Box = {
+				cf = CFrame.new(doorW.X, 0, doorW.Z) * turn * CFrame.new(0, 0, -3.8),
+				half = Vector3.new(3.0, 0, 3.6),
+			}
 			if not boxClear(zone) then
 				continue
 			end
 			local lowest, wet, highest = math.huge, false, -math.huge
-			for _, c in { Vector3.zero, Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+			for _, c in
+				{
+					Vector3.zero,
+					Vector3.new(1, 0, 1),
+					Vector3.new(-1, 0, 1),
+					Vector3.new(1, 0, -1),
+					Vector3.new(-1, 0, -1),
+				}
+			do
 				local q = box.cf * (c * half * 0.95)
 				local gy, isWet = groundY(q.X, q.Z)
 				lowest, highest = math.min(lowest, gy), math.max(highest, gy)
@@ -940,7 +1099,18 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			end
 			pad(cf, half, base, lowest)
 			local model = putVibe("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k)
-			local h: House = { model = model, name = name, cf = cf, half = half, door = Vector3.new(doorW.X, yd, doorW.Z), out = out, extras = {}, k = k, village = village, street = st.name }
+			local h: House = {
+				model = model,
+				name = name,
+				cf = cf,
+				half = half,
+				door = Vector3.new(doorW.X, yd, doorW.Z),
+				out = out,
+				extras = {},
+				k = k,
+				village = village,
+				street = st.name,
+			}
 			model:SetAttribute("Village", village)
 			model:SetAttribute("Street", st.name)
 			model:SetAttribute("Door", h.door)
@@ -953,6 +1123,19 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			if rng:NextNumber() < st.shopChance then
 				decorateShop(h, k)
 			end
+			if DOOR[name] then
+				local step = Instance.new("Part")
+				step.Name = "DoorStep"
+				step.Anchored = true
+				step.CanTouch = false
+				step.Material = Enum.Material.Brick
+				step.MaterialVariant = "FA_stone"
+				step.Color = Color3.fromRGB(176, 170, 182)
+				step.Size = Vector3.new(3.4 * u, 1.6, 1.5)
+				step.CFrame = CFrame.lookAt(h.door, h.door + out) * CFrame.new(0, -0.62, -0.45)
+				step.Parent = model
+			end
+			MoonStreets.stats.types[name] = (MoonStreets.stats.types[name] or 0) + 1
 			MoonStreets.stats.houses += 1
 			placed += 1
 			prevEave = eave
@@ -1008,7 +1191,13 @@ function MoonStreets.lamps(st: Street, kind: string?)
 		local ok = not onFlight(st, s - 2, s + 2) and not inZone(q, 1.6) and not inBox(q, 0.8)
 		if ok then
 			local name = kind or "MLamp"
-			MoonStreets.piece("Lamps", name, CFrame.new(q.X, y, q.Z) * CFrame.Angles(0, face(side), 0), Vector3.one, if name == "MLamp" then 18 else 13)
+			MoonStreets.piece(
+				"Lamps",
+				name,
+				CFrame.new(q.X, y, q.Z) * CFrame.Angles(0, face(side), 0),
+				Vector3.one,
+				if name == "MLamp" then 17 else 13
+			)
 			MoonStreets.claim(q, 1.2, "lamp")
 			MoonStreets.stats.lamps += 1
 			sgn = -sgn
@@ -1051,14 +1240,32 @@ function MoonStreets.edges(st: Street)
 				if gy - y > 2.4 then
 					local h = gy - y + 1.5
 					local c = q + side * 1.2
-					putVibe("Walls", if rng:NextNumber() < 0.5 then "WallA" else "WallB", Vector3.new(c.X, y - 1.2, c.Z), face(-side), Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / 12.8), 1))
+					putVibe(
+						"Walls",
+						if rng:NextNumber() < 0.5 then "WallA" else "WallB",
+						Vector3.new(c.X, y - 1.2, c.Z),
+						face(-side),
+						Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / 12.8), 1)
+					)
 					MoonStreets.stats.walls += 1
 				elseif y - gy > 2.4 and not onFlight(st, s - 4, s + 4) then
 					local h = y - gy + 2
 					local c = q + side * 0.6
-					putVibe("Walls", "WallB", Vector3.new(c.X, y - h + 0.2, c.Z), face(side), Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / 12.8), 1))
+					putVibe(
+						"Walls",
+						"WallB",
+						Vector3.new(c.X, y - h + 0.2, c.Z),
+						face(side),
+						Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / 12.8), 1)
+					)
 					local r = q - side * 0.4
-					MoonStreets.piece("Walls", "MRail", CFrame.lookAt(Vector3.new(r.X, y, r.Z), Vector3.new(r.X, y, r.Z) + t), Vector3.new(step / 6.4, 1, 1), 0)
+					MoonStreets.piece(
+						"Walls",
+						"MRail",
+						CFrame.lookAt(Vector3.new(r.X, y, r.Z), Vector3.new(r.X, y, r.Z) + t),
+						Vector3.new(step / 6.4, 1, 1),
+						0
+					)
 					MoonStreets.stats.walls += 1
 				end
 			end
@@ -1077,15 +1284,37 @@ function MoonStreets.frontage()
 		if rng:NextNumber() < 0.7 and not inZone(q, 0.8) and MoonStreets.free(q, 0.2) then
 			local pick = rng:NextNumber()
 			if pick < 0.4 then
-				MoonStreets.piece("Props", "MFlowerBox", CFrame.new(q) * CFrame.Angles(0, face(h.out), 0), Vector3.one * rng:NextNumber(0.85, 1.05), 0)
+				MoonStreets.piece(
+					"Props",
+					"MFlowerBox",
+					CFrame.new(q) * CFrame.Angles(0, face(h.out), 0),
+					Vector3.one * rng:NextNumber(0.85, 1.05),
+					0
+				)
 			else
-				putVibe("Props", if pick < 0.75 then "Barrel" else "Crate", q, rng:NextNumber(0, 6.28), rng:NextNumber(0.75, 0.95))
+				putVibe(
+					"Props",
+					if pick < 0.75 then "Barrel" else "Crate",
+					q,
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.75, 0.95)
+				)
 			end
 			MoonStreets.claim(q, 1.3, "prop")
 		end
 		if rng:NextNumber() < 0.35 then
-			local wall = h.cf * CFrame.new(-(f.half.X * SCALE * h.k * 0.85), 6.4 * h.k, -(f.half.Z * SCALE * h.k + 0.05))
-			table.insert(h.extras, MoonStreets.piece("Lanterns", "MPaper", CFrame.new(wall.Position) * CFrame.Angles(0, face(h.out), 0), Vector3.one, 11))
+			local wall = h.cf
+				* CFrame.new(-(f.half.X * SCALE * h.k * 0.85), 6.4 * h.k, -(f.half.Z * SCALE * h.k + 0.05))
+			table.insert(
+				h.extras,
+				MoonStreets.piece(
+					"Lanterns",
+					"MPaper",
+					CFrame.new(wall.Position) * CFrame.Angles(0, face(h.out), 0),
+					Vector3.one,
+					11
+				)
+			)
 		end
 		tick()
 	end
@@ -1110,13 +1339,31 @@ function MoonStreets.greenery(centre: Vector3, reach: number, amount: number)
 			continue
 		end
 		if roll < 0.05 then
-			MoonStreets.piece("Trees", if rng:NextNumber() < 0.5 then "MWillow" else "MWillowB", CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Vector3.one * rng:NextNumber(0.9, 1.25), 0)
+			MoonStreets.piece(
+				"Trees",
+				if rng:NextNumber() < 0.5 then "MWillow" else "MWillowB",
+				CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
+				Vector3.one * rng:NextNumber(0.9, 1.25),
+				0
+			)
 		elseif roll < 0.08 then
 			putVibe("Trees", "Sakura", p, rng:NextNumber(0, 6.28), rng:NextNumber(0.75, 1.05))
 		elseif roll < 0.2 then
-			MoonStreets.piece("Crystals", if rng:NextNumber() < 0.5 then "MCrystal" else "MCrystalB", CFrame.new(p - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Vector3.one * rng:NextNumber(0.8, 1.4), if rng:NextNumber() < 0.5 then 10 else 0)
+			MoonStreets.piece(
+				"Crystals",
+				if rng:NextNumber() < 0.5 then "MCrystal" else "MCrystalB",
+				CFrame.new(p - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
+				Vector3.one * rng:NextNumber(0.8, 1.4),
+				if rng:NextNumber() < 0.5 then 10 else 0
+			)
 		else
-			putVibe("Greenery", ({ "BushA", "BushB", "FlowersP", "FlowersW", "BushB" })[rng:NextInteger(1, 5)], p, rng:NextNumber(0, 6.28), rng:NextNumber(0.6, 1.05))
+			putVibe(
+				"Greenery",
+				({ "BushA", "BushB", "FlowersP", "FlowersW", "BushB" })[rng:NextInteger(1, 5)],
+				p,
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(0.6, 1.05)
+			)
 		end
 		MoonStreets.claim(p, r, "green")
 		made += 1
@@ -1134,7 +1381,8 @@ function MoonStreets.level(low: Vector3, high: Vector3)
 	for x = low.X, high.X - 1, 128 do
 		for z = low.Z, high.Z - 1, 128 do
 			local region = Region3.new(Vector3.new(x, low.Y, z), Vector3.new(x + 128, high.Y, z + 128)):ExpandToGrid(4)
-			local v = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
+			local v =
+				terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
 			local size = v.Size
 			local corner = region.CFrame.Position - region.Size / 2
 			local index, occ, liquid = v.SolidMaterialIndex, v.SolidOccupancy, v.LiquidOccupancy
@@ -1170,7 +1418,11 @@ function MoonStreets.level(low: Vector3, high: Vector3)
 				end
 			end
 			if changed then
-				terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = index, SolidOccupancy = occ, LiquidOccupancy = liquid })
+				terrain:WriteVoxelChannels(
+					region,
+					4,
+					{ SolidMaterialIndex = index, SolidOccupancy = occ, LiquidOccupancy = liquid }
+				)
 			end
 			task.wait()
 		end
@@ -1238,7 +1490,8 @@ function MoonStreets.check(houses: { House }?): { string }
 			table.insert(skip, e)
 		end
 		params.FilterDescendantsInstances = skip
-		local hits = workspace:GetPartBoundsInBox(CFrame.new(centre) * turn.Rotation, Vector3.new(5.6, 6.6, 7.0), params)
+		local hits =
+			workspace:GetPartBoundsInBox(CFrame.new(centre) * turn.Rotation, Vector3.new(5.6, 6.6, 7.0), params)
 		local blockers = {}
 		for _, part in hits do
 			if part.CanCollide or part.Transparency < 1 then
@@ -1264,7 +1517,20 @@ function MoonStreets.check(houses: { House }?): { string }
 			end
 		end
 		if #blockers > 0 or bad ~= "" then
-			table.insert(fails, string.format("%s/%s %s @(%d,%d,%d) %s %s", h.village, h.street, h.name, h.door.X, h.door.Y, h.door.Z, table.concat(blockers, ","), bad))
+			table.insert(
+				fails,
+				string.format(
+					"%s/%s %s @(%d,%d,%d) %s %s",
+					h.village,
+					h.street,
+					h.name,
+					h.door.X,
+					h.door.Y,
+					h.door.Z,
+					table.concat(blockers, ","),
+					bad
+				)
+			)
 		end
 	end
 	return fails
