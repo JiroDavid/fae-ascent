@@ -58,7 +58,7 @@ local terrainOnly = RaycastParams.new()
 terrainOnly.FilterType = Enum.RaycastFilterType.Include
 terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 
-local stats = { clusters = 0, trees = 0, decks = 0, pods = 0, houses = 0, bridges = 0, segments = 0, lanterns = 0, props = 0, cleared = 0, joined = 0, warnings = 0, wells = 0, ramps = 0 }
+local stats = { clusters = 0, trees = 0, decks = 0, pods = 0, houses = 0, bridges = 0, segments = 0, lanterns = 0, props = 0, cleared = 0, joined = 0, warnings = 0, wells = 0, ramps = 0, stairTrims = 0 }
 local warnings: { string } = {}
 
 local function warnf(fmt: string, ...: any)
@@ -218,6 +218,65 @@ local function openWell(deck: Model): number
 		c.CFrame = c.CFrame.Rotation + mid
 	end
 	return cut
+end
+
+-- trunk colliders poke through the spiral stair's headroom and block climbing; trim them back to the stair's inner edge
+local function clearStair(trunk: Model, stair: Model): number
+	local centre = trunk:GetPivot().Position
+	local cols = {}
+	for _, c in trunk:GetChildren() do
+		if c:IsA("BasePart") and c.Name == "Collider" and c.CanCollide then
+			table.insert(cols, c)
+		end
+	end
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Include
+	op.FilterDescendantsInstances = cols
+	local probe = Instance.new("Part")
+	probe.Anchored = true
+	local n = 0
+	for _, s in stair:GetChildren() do
+		if not (s:IsA("BasePart") and s.Name == "Collider" and s.Size.Y < 1) then
+			continue
+		end
+		probe.Size = Vector3.new(s.Size.X * 0.92, 5, s.Size.Z)
+		probe.CFrame = s.CFrame * CFrame.new(0, s.Size.Y / 2 + 2.6, 0)
+		local out = flat(s.Position - centre).Unit
+		local inner = flat(s.Position - centre).Magnitude - s.Size.X / 2
+		for _, c in workspace:GetPartsInPart(probe, op) do
+			if not (c :: BasePart).CanCollide then
+				continue
+			end
+			local bp = c :: BasePart
+			local axis, useX, bestDot = nil :: Vector3?, true, 0
+			for _, a in { { bp.CFrame.RightVector, true }, { bp.CFrame.LookVector, false } } do
+				local d = math.abs(flat(a[1] :: Vector3):Dot(out))
+				if d > bestDot then
+					axis, useX, bestDot = a[1] :: Vector3, a[2] :: boolean, d
+				end
+			end
+			n += 1
+			bp:SetAttribute("StairCleared", true)
+			if bestDot > 0.85 and bp.CFrame.UpVector.Y > 0.95 and axis then
+				local dir = if axis:Dot(out) < 0 then -axis else axis
+				local half = (if useX then bp.Size.X else bp.Size.Z) / 2
+				local mid = flat(bp.Position - centre):Dot(out)
+				local lo = mid - half
+				local hi = inner + 0.15
+				if hi - lo < 0.6 then
+					bp.CanCollide = false
+					continue
+				end
+				local newHalf = (hi - lo) / 2
+				bp.Size = if useX then Vector3.new(newHalf * 2, bp.Size.Y, bp.Size.Z) else Vector3.new(bp.Size.X, bp.Size.Y, newHalf * 2)
+				bp.CFrame += dir * ((lo + newHalf) - mid)
+			else
+				bp.CanCollide = false
+			end
+		end
+	end
+	probe:Destroy()
+	return n
 end
 
 -- on a slope the stair's first step can sit in the bank or above it; the ground in front of the door is graded to meet it
@@ -782,6 +841,22 @@ function CanopyBridges.run(root: Instance, ElderVibeBuild: any, opts: any?): { [
 	for _, d in (if village then village:GetChildren() else {}) do
 		if d:IsA("Model") and d.Name == "EGiantDeck" then
 			stats.wells += openWell(d)
+		end
+	end
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and d.Name == "EGiant" and d.Parent then
+			local stair = d.Parent:FindFirstChild("EGiantStair") :: Model?
+			if d.Parent == village then
+				stair = nil
+				for _, s in d.Parent:GetChildren() do
+					if s.Name == "EGiantStair" and (s :: Model):GetPivot().Position:FuzzyEq(d:GetPivot().Position, 2) then
+						stair = s :: Model
+					end
+				end
+			end
+			if stair then
+				stats.stairTrims += clearStair(d, stair)
+			end
 		end
 	end
 	for _, d in top:GetDescendants() do
