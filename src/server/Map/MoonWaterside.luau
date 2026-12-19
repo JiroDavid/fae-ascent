@@ -235,20 +235,29 @@ function MoonWaterside.build(): { [string]: number }
 	}
 	local rng = Random.new(512)
 	for _, pts in runs do
-		local i = 1
-		local wheelsLeft = 2
-		while i < #pts - 4 do
-			local e = pts[i]
-			local pick = rng:NextNumber()
-			if wheelsLeft > 0 and pick < 0.12 then
+		-- two wheels, one in each half of the shore, at the first stretch that is free
+		local taken: { [number]: boolean } = {}
+		for _, from in { math.floor(#pts * 0.2), math.floor(#pts * 0.65) } do
+			for i = math.max(1, from), #pts - 1 do
+				local e = pts[i]
 				local c = e.p + e.n * 3.4 + Vector3.new(0, 1.4, 0)
 				if claim(CFrame.lookAt(c, c + e.n), Vector3.new(10.5, 10, 3.2)) and claim(CFrame.new(e.p - e.n * 0.6 + Vector3.new(0, 1, 0)), Vector3.new(3.2, 3, 3.2)) then
 					waterwheel(folder, e.p, e.n)
 					stats.wheels += 1
-					wheelsLeft -= 1
-					i += 8
-					continue
+					for k = i - 16, i + 6 do
+						taken[k] = true
+					end
+					break
 				end
+			end
+		end
+		local i = 1
+		while i < #pts - 4 do
+			local e = pts[i]
+			local pick = rng:NextNumber()
+			if taken[i] then
+				i += 1
+				continue
 			end
 			if pick < 0.6 then
 				local len = rng:NextInteger(7, 13)
