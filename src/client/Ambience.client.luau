@@ -85,6 +85,38 @@ local lunar = emitter({
 	SpreadAngle = Vector2.new(180, 180), Drag = 0.4, Acceleration = Vector3.new(0.2, 0.25, 0.1),
 })
 
+-- Moonmere: paper sky lanterns drifting up over the lake at night. Glowing parts only, no lights; they ride with the
+-- camera like the motes, and wrap back down when they rise out of sight.
+local LAKE_Y = 6
+local LANTERNS = 36
+local skyLanterns: { { part: BasePart, at: Vector3, rise: number, phase: number } } = {}
+local lanternFolder = Instance.new("Folder")
+lanternFolder.Name = "SkyLanterns"
+lanternFolder.Parent = workspace
+local lanternRng = Random.new(7)
+local function lanternSpot(around: Vector3, anyHeight: boolean): Vector3
+	local a = lanternRng:NextNumber(0, math.pi * 2)
+	local r = lanternRng:NextNumber(40, 260)
+	local h = if anyHeight then lanternRng:NextNumber(30, 150) else lanternRng:NextNumber(26, 40)
+	return Vector3.new(around.X + math.cos(a) * r, LAKE_Y + h, around.Z + math.sin(a) * r)
+end
+for i = 1, LANTERNS do
+	local p = Instance.new("Part")
+	p.Name = "SkyLantern"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 168, 92):Lerp(Color3.fromRGB(255, 206, 140), lanternRng:NextNumber())
+	p.Size = Vector3.new(1.1, 1.5, 1.1) * lanternRng:NextNumber(0.8, 1.3)
+	p.Transparency = 1
+	p.CFrame = CFrame.new(0, -500, 0)
+	p.Parent = lanternFolder
+	skyLanterns[i] = { part = p, at = Vector3.zero, rise = lanternRng:NextNumber(0.6, 1.4), phase = lanternRng:NextNumber(0, 10) }
+end
+local lanternsOn = false
+local lanternFade = 1
+local sky = Lighting:FindFirstChildOfClass("Sky")
+local moonSize = -1
+
 -- fewer particles on low graphics settings
 local function budget(): number
 	local ok, level = pcall(function()
@@ -104,6 +136,21 @@ RunService.PreRender:Connect(function(dt)
 		return
 	end
 	volume.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, -4, 0))
+	if lanternsOn then
+		local here = camera.CFrame.Position
+		local parts, cfs = {}, {}
+		local t = os.clock()
+		for i, l in skyLanterns do
+			l.at += Vector3.new(math.sin(t * 0.21 + l.phase) * 0.25, l.rise, math.cos(t * 0.17 + l.phase) * 0.2) * dt
+			local flat = Vector3.new(l.at.X - here.X, 0, l.at.Z - here.Z)
+			if l.at.Y > LAKE_Y + 170 or flat.Magnitude > 300 or l.at == Vector3.zero then
+				l.at = lanternSpot(here, l.at == Vector3.zero)
+			end
+			parts[i] = l.part
+			cfs[i] = CFrame.new(l.at) * CFrame.Angles(0, t * 0.1 + l.phase, 0)
+		end
+		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 	tick += dt
 	if tick < 0.5 then
 		return
@@ -126,4 +173,20 @@ RunService.PreRender:Connect(function(dt)
 	embers.Rate = scale * forge * (24 + 26 * night) * (1 - 0.6 * rain)
 	ash.Rate = scale * forge * 16 * dry
 	lunar.Rate = scale * moon * dry * (8 + 22 * night)
+
+	local want = moon * dry * math.clamp((night - 0.35) / 0.4, 0, 1)
+	lanternsOn = want > 0.02
+	local fade = if lanternsOn then 1 - want * 0.92 else 1
+	if math.abs(fade - lanternFade) > 0.01 then
+		lanternFade = fade
+		for _, l in skyLanterns do
+			l.part.Transparency = fade
+		end
+	end
+	-- the moon hangs bigger over Moonmere's lake
+	local size = math.floor((13 + 12 * moon) * 2 + 0.5) / 2
+	if sky and size ~= moonSize then
+		moonSize = size
+		sky.MoonAngularSize = size
+	end
 end)

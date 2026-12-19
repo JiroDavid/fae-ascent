@@ -2139,6 +2139,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	end
 	local relamped = relampDoors(store)
 	Streets.frontage()
+	local dressed = Streets.dress()
 	for _, v in VILLAGES do
 		local lo, hi = v.bounds[1], v.bounds[2]
 		Streets.paint(Vector3.new(lo.X, -24, lo.Z), Vector3.new(hi.X, 140, hi.Z))
@@ -2161,6 +2162,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	out.relamped = relamped
 	out.freed = freed
 	out.backRows = backRows
+	out.dressed = dressed
 	out.lights = light
 	return out
 end

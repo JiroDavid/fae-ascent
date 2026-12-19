@@ -1431,7 +1431,7 @@ function MoonStreets.infill(lo: Vector3, hi: Vector3, village: string, mix: stri
 	params.FilterDescendantsInstances = { terrain }
 	local placed = 0
 	for _, q in spots do
-		local best, bestD = nil :: Vector3?, o.reach or 52
+		local best, bestD = nil :: Vector3?, o.reach or 70
 		for _, st in MoonStreets.streets do
 			for i = 1, #st.samples, 2 do
 				local d = flat(st.samples[i].p - q).Magnitude - st.width / 2
@@ -1489,11 +1489,11 @@ function MoonStreets.infill(lo: Vector3, hi: Vector3, village: string, mix: stri
 				lowest, highest = math.min(lowest, gy), math.max(highest, gy)
 				wet = wet or w
 			end
-			if wet or base - lowest > 6 or highest - base > 8 then
+			if wet or base - lowest > 10 or highest - base > 14 then
 				continue
 			end
 			local solid = false
-			local hits = workspace:GetPartBoundsInBox(CFrame.new(box.cf.Position.X, base + 10, box.cf.Position.Z) * turn, Vector3.new(half.X * 2 + 1, 19, half.Z * 2 + 7), params)
+			local hits = workspace:GetPartBoundsInBox(CFrame.new(box.cf.Position.X, base + 10, box.cf.Position.Z) * turn, Vector3.new(half.X * 2 + 0.5, 19, half.Z * 2 + 5), params)
 			for _, part in hits do
 				local top = part
 				while top.Parent and top.Parent ~= root and top.Parent ~= workspace do
@@ -1514,6 +1514,129 @@ function MoonStreets.infill(lo: Vector3, hi: Vector3, village: string, mix: stri
 		end
 	end
 	return placed
+end
+
+-- street life on every front: a noren over most doors, eave lantern strings, potted pines and bamboo by the step,
+-- and a red parasol with a cloth bench outside teahouses. Plain parts on the moon palette; lanterns are Neon Paper
+-- lit by NightGlow, no lights are added, and nothing solid goes into a doorway.
+local NOREN = { Color3.fromRGB(40, 38, 64), Color3.fromRGB(58, 46, 92), Color3.fromRGB(104, 52, 88), Color3.fromRGB(34, 58, 78) }
+local PAPER = Color3.fromRGB(236, 182, 122)
+local PARASOL = Color3.fromRGB(168, 52, 60)
+local POT = Color3.fromRGB(96, 84, 98)
+local PINE = Color3.fromRGB(56, 92, 78)
+local function dressPart(parent: Instance, name: string, cf: CFrame, size: Vector3, colour: Color3, mat: Enum.Material, solid: boolean?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanTouch = false
+	p.CanCollide = solid == true
+	p.CanQuery = solid == true
+	p.CastShadow = solid == true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = colour
+	p.Material = mat
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = parent
+	return p
+end
+
+function MoonStreets.dress(): { [string]: number }
+	local stats = { noren = 0, strings = 0, pots = 0, parasols = 0 }
+	local props = MoonStreets.group("Props")
+	local lanterns = MoonStreets.group("Lanterns")
+	for _, h in MoonStreets.houses do
+		local f = footprint(h.name)
+		local u = SCALE * h.k
+		local look = CFrame.lookAt(h.door, h.door + h.out)
+		local right = look.RightVector
+		if rng:NextNumber() < 0.75 then
+			local m = Instance.new("Model")
+			m.Name = "Noren"
+			local colour = NOREN[rng:NextInteger(1, #NOREN)]
+			for i = -1, 1, 2 do
+				dressPart(m, "Cloth", look * CFrame.new(i * 0.82, 6.15, -0.35), Vector3.new(1.55, 1.7, 0.06), colour, Enum.Material.Fabric)
+			end
+			dressPart(m, "Rod", look * CFrame.new(0, 7.05, -0.35), Vector3.new(3.6, 0.12, 0.12), Color3.fromRGB(78, 56, 54), Enum.Material.Wood)
+			m.Parent = props
+			table.insert(h.extras, m)
+			stats.noren += 1
+		end
+		if rng:NextNumber() < 0.4 then
+			local m = Instance.new("Model")
+			m.Name = "LanternString"
+			local w = f.half.X * u * 0.8
+			local y = math.min(f.eave * u - 0.8, 8.6)
+			local a = look * CFrame.new(-w, y, -1.1)
+			local b = look * CFrame.new(w, y, -1.1)
+			dressPart(m, "Cord", CFrame.lookAt((a.Position + b.Position) / 2, b.Position), Vector3.new(0.06, 0.06, (b.Position - a.Position).Magnitude), Color3.fromRGB(46, 40, 58), Enum.Material.Fabric)
+			local n = math.max(3, math.floor(w / 1.6))
+			for i = 0, n do
+				local t = i / n
+				local q = a.Position:Lerp(b.Position, t) - Vector3.new(0, 0.55 + math.sin(t * math.pi) * 0.35, 0)
+				dressPart(m, "Paper", CFrame.new(q), Vector3.new(0.7, 0.85, 0.7), PAPER, Enum.Material.Neon, false, Enum.PartType.Ball)
+			end
+			m.Parent = lanterns
+			table.insert(h.extras, m)
+			stats.strings += 1
+		end
+		for _, sgn in { -1, 1 } do
+			if rng:NextNumber() < 0.45 then
+				local q0 = h.door + h.out * 0.9 + right * sgn * rng:NextNumber(3.7, 4.4)
+				local q = Vector3.new(q0.X, (groundY(q0.X, q0.Z)), q0.Z)
+				if not inZone(q, 0.5) and not MoonStreets.inBox(q, 0.4) then
+					local m = Instance.new("Model")
+					m.Name = "Potted"
+					local base = CFrame.new(q)
+					dressPart(m, "Pot", base * CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(1.1, 1.3, 1.3), POT, Enum.Material.Slate, true, Enum.PartType.Cylinder)
+					if rng:NextNumber() < 0.5 then
+						dressPart(m, "Trunk", base * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, 0, math.rad(12)), Vector3.new(0.25, 1.4, 0.25), Color3.fromRGB(78, 56, 54), Enum.Material.Wood)
+						dressPart(m, "Needles", base * CFrame.new(0.3, 2.3, 0), Vector3.new(1.6, 0.7, 1.3), PINE, Enum.Material.Grass, false, Enum.PartType.Ball)
+						dressPart(m, "Needles", base * CFrame.new(-0.25, 1.9, 0.2), Vector3.new(1.1, 0.5, 1), PINE, Enum.Material.Grass, false, Enum.PartType.Ball)
+					else
+						for i = 1, 4 do
+							local off = Vector3.new(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3))
+							local hgt = rng:NextNumber(2.6, 3.8)
+							dressPart(m, "Bamboo", base * CFrame.new(off + Vector3.new(0, 1 + hgt / 2, 0)), Vector3.new(0.16, hgt, 0.16), Color3.fromRGB(92, 128, 96), Enum.Material.SmoothPlastic)
+							dressPart(m, "Leaves", base * CFrame.new(off + Vector3.new(0, 1 + hgt, 0)), Vector3.new(0.9, 0.5, 0.9), Color3.fromRGB(66, 108, 88), Enum.Material.Grass, false, Enum.PartType.Ball)
+						end
+					end
+					m.Parent = props
+					MoonStreets.claim(q, 0.9, "prop")
+					stats.pots += 1
+				end
+			end
+		end
+		if h.name == "MTeahouse" then
+			local sgn = if rng:NextNumber() < 0.5 then -1 else 1
+			local q0 = h.door + h.out * 3.2 + right * sgn * 5.2
+			local q = Vector3.new(q0.X, (groundY(q0.X, q0.Z)), q0.Z)
+			if not inZone(q, 1.2) and not MoonStreets.inBox(q, 2.2) and not MoonStreets.onStreet(q, -2.5) then
+				local m = Instance.new("Model")
+				m.Name = "Parasol"
+				local base = CFrame.lookAt(q, q + h.out)
+				dressPart(m, "Bench", base * CFrame.new(0, 0.75, 0.9), Vector3.new(3.4, 0.3, 1.3), Color3.fromRGB(78, 56, 54), Enum.Material.Wood, true)
+				dressPart(m, "Cloth", base * CFrame.new(0, 0.93, 0.9), Vector3.new(3.5, 0.06, 1.4), PARASOL, Enum.Material.Fabric)
+				for _, x in { -1.4, 1.4 } do
+					dressPart(m, "Leg", base * CFrame.new(x, 0.3, 0.9), Vector3.new(0.25, 0.6, 1.1), Color3.fromRGB(78, 56, 54), Enum.Material.Wood)
+				end
+				dressPart(m, "Pole", base * CFrame.new(1.9, 2.6, 0.2), Vector3.new(0.14, 5.2, 0.14), Color3.fromRGB(78, 56, 54), Enum.Material.Wood, true)
+				for i = 0, 7 do
+					local a = i / 8 * math.pi * 2
+					dressPart(m, "Canopy", base * CFrame.new(1.9, 5.05, 0.2) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -1.25) * CFrame.Angles(math.rad(-18), 0, 0), Vector3.new(1.95, 0.08, 2.5), PARASOL, Enum.Material.Fabric)
+				end
+				m.Parent = props
+				MoonStreets.claim(q, 2.4, "prop")
+				stats.parasols += 1
+			end
+		end
+		tick()
+	end
+	return stats
 end
 
 -- a single building put by hand (towers, stalls, shrines) that still respects streets and doors
