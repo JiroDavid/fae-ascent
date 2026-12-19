@@ -8,6 +8,8 @@ local VibeBuild = require(script.Parent.VibeBuild) :: any
 local Streets = require(script.Parent.MoonStreets) :: any
 local Buildings = require(script.Parent.MoonBuildings) :: any
 local Mountain = require(script.Parent.MoonMountain) :: any
+local Kyoto = require(script.Parent.MoonKyoto) :: any
+local Blocks = require(script.Parent.MoonBlocks) :: any
 
 local MoonVibeBuild = {}
 
@@ -93,14 +95,22 @@ local function roleRoof(name: string): Color3
 	return list[rng:NextInteger(1, #list)]
 end
 
-local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?): Model
+local function roofFor(name: string, role: string?): Color3
+	local list = role and ROLE[role]
+	if list then
+		return list[rng:NextInteger(1, #list)]
+	end
+	return roleRoof(name)
+end
+
+local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?, role: string?): Model
 	if Buildings.has(name) then
 		local kk = if typeof(size) == "number" then size else 1
 		local model = Buildings.place(
 			name,
 			CFrame.new(pos) * CFrame.Angles(0, yaw, 0),
 			kk,
-			if name:match("^MPine") then nil else roleRoof(name)
+			if name:match("^MPine") then nil else roofFor(name, role)
 		)
 		model.Parent = Streets.group(where)
 		count += 1
@@ -114,7 +124,7 @@ local function put(where: string, name: string, pos: Vector3, yaw: number, size:
 		elseif typeof(size) == "number" then Vector3.one * size
 		else Vector3.one
 	local model = VibeBuild.piece(kit, name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k, SCALE, "moon")
-	tint(model, roleRoof(name))
+	tint(model, roofFor(name, role))
 	model.WorldPivot = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 	model.Parent = Streets.group(where)
 	count += 1
@@ -137,6 +147,57 @@ end
 local function P(x: number, z: number, y: number?): Vector3
 	return Vector3.new(x, y or NAN, z)
 end
+
+-- { name, weight, roof role, kmin, kmax }: Kyoto blocks (MoonBlocks) and the larger single machiya, no old-kit houses
+Streets.MIX = {
+	shops = {
+		{ "MMachiyaRow", 3, nil, 0.96, 1.04 },
+		{ "MMachiyaRowB", 3, nil, 0.96, 1.04 },
+		{ "MLanternRow", 2, "neutral", 0.96, 1.04 },
+		{ "MMerchantGuild", 1, "magic", 0.95, 1.0 },
+		{ "MSakeBrewery", 1, "neutral", 0.96, 1.02 },
+		{ "MTeaGarden", 1, "neutral", 0.95, 1.0 },
+		{ "MShop", 2, "neutral", 1.0, 1.12 },
+		{ "MTeahouse", 1, "neutral", 0.98, 1.08 },
+		{ "MCanal", 1, nil, 1.0, 1.12 },
+	},
+	pilgrim = {
+		{ "MLanternRow", 3, "neutral", 0.94, 1.0 },
+		{ "MMachiyaPair", 2, nil, 0.94, 1.0 },
+		{ "MShop", 3, "neutral", 0.96, 1.06 },
+		{ "MTerrace", 2, nil, 0.98, 1.08 },
+		{ "MCanal", 1, nil, 0.98, 1.06 },
+	},
+	homes = {
+		{ "MMachiyaPair", 3, nil, 0.96, 1.04 },
+		{ "MTownCourt", 2, nil, 0.95, 1.02 },
+		{ "MRyokan", 1, "neutral", 0.95, 1.0 },
+		{ "MTerrace", 3, nil, 1.0, 1.14 },
+		{ "MCanal", 2, nil, 1.0, 1.12 },
+		{ "MShop", 1, nil, 1.0, 1.1 },
+		{ "MMachiyaRowB", 1, nil, 0.96, 1.02 },
+	},
+	tall = {
+		{ "MCanal", 3, nil, 1.0, 1.14 },
+		{ "MScholarHall", 1, "magic", 0.95, 1.0 },
+		{ "MMachiyaRow", 2, nil, 0.96, 1.04 },
+		{ "MMachiyaPair", 2, nil, 0.96, 1.04 },
+		{ "MTerrace", 2, nil, 1.0, 1.12 },
+		{ "MDojoHall", 0.7, "swords", 0.95, 1.0 },
+		{ "MMoonTower", 0.6, "magic", 1.0, 1.1 },
+	},
+	shore = {
+		{ "MCanalWarehouse", 2, "unclaimed", 0.96, 1.04 },
+		{ "MBathhouse", 1, "neutral", 0.95, 1.0 },
+		{ "MMachiyaRow", 2, nil, 0.96, 1.04 },
+		{ "MCanal", 3, nil, 1.0, 1.12 },
+		{ "MTeahouse", 1, "neutral", 0.98, 1.06 },
+		{ "MSakeBrewery", 1, "neutral", 0.96, 1.02 },
+		{ "MTerrace", 1, nil, 1.0, 1.1 },
+	},
+}
+-- dense like the Forge: short breaks between runs, buildings close inside a run
+Streets.GAP = { inner = { 0.3, 1.0 }, group = { 3.4, 5.6 }, run = { 2, 4 } }
 
 local VILLAGES = {
 	{
@@ -252,6 +313,37 @@ local VILLAGES = {
 				lamps = 30,
 				pts = { P(2318, 5412, 30), P(2310, 5435, 41), P(2302, 5462, 52) },
 			},
+			-- the landing walk from the harbour cove trail to the arrival square at the head of the canal street
+			{
+				name = "LandingWalk",
+				width = 11,
+				houses = {},
+				lamps = 22,
+				new = true,
+				pts = { P(1953, 5158, 11), P(1966, 5172, 10.6), P(1979, 5185, 10.5) },
+			},
+			-- the pilgrims' slope street: shops up the lower half, a tunnel of torii up the upper half to the temple
+			{
+				name = "ToriiStair",
+				width = 12,
+				houses = { 1, -1 },
+				mix = "pilgrim",
+				shops = 0.5,
+				lamps = 26,
+				new = true,
+				stop = 120,
+				pts = { P(2578, 5270, 10.5), P(2628, 5296, 10.5), P(2664, 5336, 12), P(2676, 5376), P(2676, 5410), P(2664, 5438, 55.5) },
+			},
+			{
+				name = "PilgrimLane",
+				width = 12,
+				houses = { 1, -1 },
+				mix = "shops",
+				shops = 0.5,
+				lamps = 26,
+				new = true,
+				pts = { P(2600, 5282, 10.5), P(2650, 5262, 10.5), P(2700, 5250, 10.5), P(2748, 5244, 10.5) },
+			},
 		},
 		plazas = {
 			{ c = Vector3.new(2345, 10.8, 5300), r = 22, piece = "MWell", yaw = 0.3, stalls = 3 },
@@ -262,6 +354,12 @@ local VILLAGES = {
 				yaw = face(Vector3.new(0.05, 0, -1)),
 				stalls = 0,
 			},
+			-- the arrival square, the three race training grounds by the canal street, the scriptorium and the temple
+			{ c = Vector3.new(1985, 10.5, 5197), r = 14, kind = "arrival", new = true, dir = Vector3.new(0.3, 0, 1) },
+			{ c = Vector3.new(2092, 10.5, 5216), r = 15, kind = "water", new = true, dir = Vector3.new(0.14, 0, 1) },
+			{ c = Vector3.new(2045, 10.5, 5270), r = 16, kind = "dojo", new = true, dir = Vector3.new(-0.14, 0, -1) },
+			{ c = Vector3.new(2142, 10.5, 5281), r = 15, kind = "scriptorium", new = true, dir = Vector3.new(-0.14, 0, -1) },
+			{ c = Vector3.new(2660, 55.5, 5472), r = 32, kind = "temple", new = true, dir = Vector3.new(0.05, 0, -1) },
 		},
 		piers = {
 			{ street = "CanalRow", at = 0.25, side = -1 },
@@ -741,11 +839,64 @@ local function dressPlaza(pz: any, c: Vector3)
 	end
 end
 
-local function town(def: any)
+-- a Kyoto ground on a square: the race training grounds, the arrival board and torii, the temple court
+local function kyotoSquare(pz: any, c: Vector3)
+	local dir = (pz.dir or Vector3.new(0, 0, -1)).Unit
+	if pz.kind == "arrival" then
+		Kyoto.questBoard(c - dir * (pz.r - 4) + Vector3.new(-dir.Z, 0, dir.X) * 5, dir)
+		Streets.reserveBox(CFrame.lookAt(c - dir * (pz.r - 4), c) + Vector3.new(-dir.Z, 0, dir.X) * 5, Vector3.new(5.5, 0, 2.5))
+		local gateAt = c + dir * (pz.r - 1.5)
+		Kyoto.torii(CFrame.lookAt(gateAt, gateAt + dir), 13, 12)
+		for _, s in { -1, 1 } do
+			local q = c + Vector3.new(-dir.Z, 0, dir.X) * s * (pz.r - 2.5) + dir * 3
+			Streets.piece("Lamps", "MToro", CFrame.new(q) * CFrame.Angles(0, face(dir), 0), Vector3.one * 1.15, 12)
+			Streets.claim(q, 2, "plaza")
+		end
+	elseif pz.kind == "water" then
+		Kyoto.waterPavilion(c, pz.r, dir)
+	elseif pz.kind == "dojo" then
+		Kyoto.shadowDojo(c, pz.r, dir)
+	elseif pz.kind == "scriptorium" then
+		-- the scholars' hall stands at the back of the square, the lectern yard in front of it
+		local back = c - dir * (pz.r + 1)
+		local f = Streets.footprint("MScholarHall")
+		local k = 0.98
+		local at = back - dir * ((f.half.Z - f.centre.Z) * SCALE * k)
+		Streets.landmark("Houses", "MScholarHall", Vector3.new(at.X, c.Y - 0.12, at.Z), face(dir), k, { roof = "magic", village = "LanternHill", street = "Scriptorium", force = true, lowest = c.Y - 6 })
+		Kyoto.scriptoriumYard(c + dir * 2, dir)
+	elseif pz.kind == "temple" then
+		Kyoto.temple(c, pz.r, dir)
+	end
+	Streets.claim(c, pz.r - 1, "plaza")
+end
+
+-- a tunnel of torii up the upper flights of a stair street, a grand torii at its foot
+local function toriiProcession(st: any, from: number)
+	local s = from
+	local n = 0
+	while s < st.length - 3 do
+		local p, t = Streets.at(st, s)
+		local y = Streets.yAt(st, s)
+		if not Streets.inZone(p, 3) then
+			local cf = CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(p.X, y, p.Z) + t)
+			Kyoto.torii(cf, st.width + 1.6, 10.5, Streets.group("Torii"))
+			n += 1
+		end
+		s += 7.5
+	end
+	local p, t = Streets.at(st, 3)
+	local y = Streets.yAt(st, 3)
+	Kyoto.torii(CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(p.X, y, p.Z) + t), st.width + 3, 14, Streets.group("Torii"))
+	return n
+end
+
+local function town(def: any, retown: boolean?)
 	local laid = {}
+	local fresh: { [any]: boolean } = {}
 	for _, sd in def.streets do
 		local st = Streets.lay(sd)
 		st.shore = sd.shore
+		fresh[st] = not retown or sd.new == true
 		table.insert(laid, st)
 	end
 	local means = {}
@@ -760,22 +911,37 @@ local function town(def: any)
 		return means[a] < means[b]
 	end)
 	for _, st in laid do
-		Streets.shape(st)
+		if fresh[st] then
+			Streets.shape(st)
+		else
+			Streets.markStreet(st)
+		end
 	end
 	for _, pz in def.plazas do
 		local y = if pz.c.Y ~= pz.c.Y then (Streets.groundY(pz.c.X, pz.c.Z)) else pz.c.Y
 		pz.y = y
-		Streets.plaza(pz.c, pz.r, y)
+		if not retown or pz.new then
+			Streets.plaza(pz.c, pz.r, y)
+		else
+			Streets.plazaMark(pz.c, pz.r, y)
+		end
 	end
 	for _, st in laid do
-		if st.canal then
-			Streets.canal(st, 46)
+		if fresh[st] then
+			if st.canal then
+				Streets.canal(st, 46)
+			end
+			Streets.flights(st)
 		end
-		Streets.flights(st)
 	end
 	for _, pz in def.plazas do
 		local c = Vector3.new(pz.c.X, pz.y, pz.c.Z)
-		if pz.piece == "MShrine" then
+		if retown and not pz.new then
+			continue
+		end
+		if pz.kind then
+			kyotoSquare(pz, c)
+		elseif pz.piece == "MShrine" then
 			local back = Vector3.new(math.sin(pz.yaw), 0, math.cos(pz.yaw))
 			Streets.piece(
 				"Landmarks",
@@ -831,16 +997,25 @@ local function town(def: any)
 	def.bounds = { lo - Vector3.new(50, 0, 50), hi + Vector3.new(50, 0, 50) }
 	Streets.level(Vector3.new(lo.X - 50, -24, lo.Z - 50), Vector3.new(hi.X + 50, 140, hi.Z + 50))
 	for _, st in laid do
-		Streets.edges(st)
-		Streets.lamps(st)
+		if fresh[st] then
+			Streets.edges(st)
+			Streets.lamps(st)
+		end
+		if st.name == "ToriiStair" and fresh[st] then
+			toriiProcession(st, (st.stop or 0) + 6)
+		end
 	end
 	for _, pz in def.plazas do
-		dressPlaza(pz, Vector3.new(pz.c.X, pz.y, pz.c.Z))
+		if (not retown or pz.new) and not pz.kind then
+			dressPlaza(pz, Vector3.new(pz.c.X, pz.y, pz.c.Z))
+		end
 	end
-	for _, pr in def.piers do
-		local st = streetNamed(pr.street)
-		if st then
-			landingPier(st, pr.at, pr.side)
+	if not retown then
+		for _, pr in def.piers do
+			local st = streetNamed(pr.street)
+			if st then
+				landingPier(st, pr.at, pr.side)
+			end
 		end
 	end
 end
@@ -1380,7 +1555,7 @@ end
 
 -- loose dressing (rocks, trees, reeds) from this build or the harbour setting must never stand in a doorway or a room;
 -- harbour pieces are moved aside into HomelandOld, never deleted
-local LOOSE = { Cliffs = true, Shore = true, Trees = true, Greenery = true, Rocks = true, Mountain = true }
+local LOOSE = { Cliffs = true, Shore = true, Trees = true, Greenery = true, Rocks = true, Mountain = true, Meadow = true, Crystals = true }
 local function clearDoors(): number
 	local moved = 0
 	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
@@ -1614,6 +1789,7 @@ function MoonVibeBuild.build()
 	root.Parent = workspace
 	Streets.begin({ root = root, put = put, rng = rng })
 	Streets.resetGrid()
+	Kyoto.begin({ root = root, put = put, group = Streets.group, piece = Streets.piece, streets = Streets })
 	reserveExisting()
 	turf()
 	academyCrag()
@@ -1668,6 +1844,7 @@ function MoonVibeBuild.build()
 		end
 	end
 	local cleared = clearDoors()
+	Kyoto.settle()
 	-- groves, boulders, flower meadows and reed beds on the open lowland lawn
 	require(script.Parent.MoonMeadow).run(root)
 	-- the moon-blade stone by the mountain shrine and blades on two market stalls
@@ -1680,6 +1857,173 @@ function MoonVibeBuild.build()
 	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light
 	out.buildings = Buildings.stats
 	out.cleared = cleared
+	return out
+end
+
+-- the street buildings of the current town go to HomelandOld.MoonTownV<n>; towers on the lake crags stay
+local TOWN_FOLDERS = { "Shopfronts", "Lanterns", "Props", "Training", "Kyoto", "Torii" }
+local function backupTown(store: Instance): (string, { [string]: number })
+	local n = 3
+	while store:FindFirstChild("MoonTownV" .. n) do
+		n += 1
+	end
+	local keep = Instance.new("Folder")
+	keep.Name = "MoonTownV" .. n
+	local counts: { [string]: number } = {}
+	local houses = root:FindFirstChild("Houses")
+	if houses then
+		local f = Instance.new("Folder")
+		f.Name = "Houses"
+		local moved = 0
+		for _, m in houses:GetChildren() do
+			if m:GetAttribute("Street") or m:GetAttribute("Block") then
+				m.Parent = f
+				moved += 1
+			end
+		end
+		f.Parent = keep
+		counts.Houses = moved
+	end
+	local marks = root:FindFirstChild("Landmarks")
+	if marks then
+		local f = Instance.new("Folder")
+		f.Name = "Landmarks"
+		local moved = 0
+		for _, m in marks:GetChildren() do
+			if m:GetAttribute("Block") then
+				m.Parent = f
+				moved += 1
+			end
+		end
+		f.Parent = keep
+		counts.Landmarks = moved
+	end
+	for _, name in TOWN_FOLDERS do
+		local f = root:FindFirstChild(name)
+		if f then
+			counts[name] = #f:GetChildren()
+			f.Parent = keep
+		end
+	end
+	-- walls, lamps and trees a previous Kyoto rebuild added carry a Block or Kyoto mark
+	for _, name in { "Walls", "Lamps", "Trees", "Stairs", "Greenery" } do
+		local f = root:FindFirstChild(name)
+		if f then
+			local g = Instance.new("Folder")
+			g.Name = name
+			local moved = 0
+			for _, m in f:GetChildren() do
+				if m:GetAttribute("Block") or m:GetAttribute("Kyoto") then
+					m.Parent = g
+					moved += 1
+				end
+			end
+			if moved > 0 then
+				g.Parent = keep
+				counts[name] = moved
+			end
+		end
+	end
+	local posts = root:FindFirstChild("TrainerPosts")
+	if posts then
+		counts.TrainerPosts = #posts:GetChildren()
+		posts.Parent = keep
+	end
+	keep.Parent = store
+	return keep.Name, counts
+end
+
+-- every existing street piece is a keep-out for the new buildings and their doorways
+local function reserveTown()
+	local n = 0
+	for _, name in { "Bridges", "Walls", "Stalls", "Landmarks", "Lamps", "Canals", "Stairs", "Lanterns" } do
+		local f = root:FindFirstChild(name)
+		if not f then
+			continue
+		end
+		for _, m in f:GetChildren() do
+			if m:IsA("Model") then
+				local cf, size = m:GetBoundingBox()
+				local yaw = select(2, cf:ToOrientation())
+				local half = size / 2
+				if name == "Lamps" or name == "Lanterns" then
+					half = Vector3.new(0.9, 0, 0.9)
+				elseif name == "Canals" or name == "Stairs" then
+					continue
+				end
+				table.insert(Streets.boxes, { cf = CFrame.new(cf.Position.X, 0, cf.Position.Z) * CFrame.Angles(0, yaw, 0), half = Vector3.new(half.X, 0, half.Z) })
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- rebuilds only the town's buildings on the streets already shaped: the old buildings are backed up first, new
+-- streets and squares (landing walk, torii stair, training grounds, temple) are shaped, the rest of the ground,
+-- the lake, mountain, meadow, harbour and flora are left as they are
+function MoonVibeBuild.retown(): { [string]: any }
+	VibeBuild.variants()
+	kit = VibeBuild.loadKit()
+	root = workspace:FindFirstChild("MoonVibe") :: Folder
+	assert(root, "no MoonVibe")
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Folder
+	local backupName, counts = backupTown(store)
+	ground.FilterDescendantsInstances = { workspace.Terrain }
+	rng = Random.new(2031)
+	count = 0
+	Streets.begin({ root = root, put = put, rng = rng })
+	Streets.adopt()
+	Streets.resetGrid()
+	Kyoto.begin({ root = root, put = put, group = Streets.group, piece = Streets.piece, streets = Streets })
+	reserveExisting()
+	local reserved = reserveTown()
+	local before: { [Instance]: boolean } = {}
+	for _, name in { "Walls", "Lamps", "Trees", "Stairs", "Greenery" } do
+		local f = root:FindFirstChild(name)
+		if f then
+			for _, m in f:GetChildren() do
+				before[m] = true
+			end
+		end
+	end
+	for _, v in VILLAGES do
+		town(v, true)
+	end
+	-- whatever this rebuild added to the shared folders is marked, so the next rebuild backs it up with the town
+	for _, name in { "Walls", "Lamps", "Trees", "Stairs", "Greenery" } do
+		local f = root:FindFirstChild(name)
+		if f then
+			for _, m in f:GetChildren() do
+				if not before[m] then
+					m:SetAttribute("Kyoto", true)
+				end
+			end
+		end
+	end
+	for _, st in Streets.streets do
+		Streets.claim(st.samples[1].p, 1, "street")
+	end
+	Streets.frontage()
+	for _, v in VILLAGES do
+		local lo, hi = v.bounds[1], v.bounds[2]
+		Streets.paint(Vector3.new(lo.X, -24, lo.Z), Vector3.new(hi.X, 140, hi.Z))
+	end
+	local houses = root:FindFirstChild("Houses")
+	local rocks = root:FindFirstChild("Cliffs")
+	if houses and rocks then
+		VibeBuild.clearRooms(houses:GetChildren() :: any, rocks)
+	end
+	local cleared = clearDoors()
+	local settled = Kyoto.settle()
+	require(script.Parent.BlossomFill).run(root)
+	local PropSettle = require(script.Parent.PropSettle) :: any
+	PropSettle.run(root, PropSettle.MOON)
+	local light = lightBudget()
+	local out = table.clone(Streets.stats)
+	out.backup, out.backedUp, out.reserved, out.cleared, out.settled = backupName, counts, reserved, cleared, settled
+	out.posts = #Kyoto.posts
+	out.lights = light
 	return out
 end
 

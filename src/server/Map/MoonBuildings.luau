@@ -215,7 +215,9 @@ function MoonBuildings.place(name: string, at: CFrame, k: number, roof: Color3?)
 	local boxes = Data.colliders[name]
 	if boxes then
 		for _, mesh in model:GetChildren() do
-			(mesh :: BasePart).CanCollide = false
+			if mesh:IsA("BasePart") then
+				mesh.CanCollide = false
+			end
 		end
 		local tree = name:match("^MPine") ~= nil
 		for _, box in boxes do

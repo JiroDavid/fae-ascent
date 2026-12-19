@@ -7,6 +7,7 @@ local VibeData = require(script.Parent.VibeData) :: any
 local StreetData = require(script.Parent.MoonStreetData) :: any
 local Flora = require(script.Parent.Flora) :: any
 local Buildings = require(script.Parent.MoonBuildings) :: any
+local Blocks = require(script.Parent.MoonBlocks) :: any
 
 local MoonStreets = {}
 
@@ -78,6 +79,8 @@ export type House = {
 	street: string,
 }
 type Box = { cf: CFrame, half: Vector3 }
+type Foot = { half: Vector3, centre: Vector3, door: Vector3?, eave: number, floors: number }
+local FOOT: { [string]: Foot } = {}
 
 local moonKit: { [string]: MeshPart } = {}
 local putVibe: (string, string, Vector3, number, any) -> Model
@@ -126,6 +129,8 @@ function MoonStreets.begin(opts: { root: Folder, put: any, rng: Random })
 	MoonStreets.plazas = {}
 	MoonStreets.stats =
 		{ houses = 0, shops = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, types = {} }
+	FOOT = {}
+	Blocks.reset()
 	moonKit = {}
 	local model = InsertService:LoadAsset(KIT)
 	for _, d in model:GetDescendants() do
@@ -161,6 +166,15 @@ local function group(name: string): Folder
 	return f
 end
 MoonStreets.group = group
+
+-- reuse the folders a build already made, so a partial rebuild adds to them instead of making twins
+function MoonStreets.adopt()
+	for _, f in root:GetChildren() do
+		if f:IsA("Folder") and not folders[f.Name] then
+			folders[f.Name] = f
+		end
+	end
+end
 
 local function tick()
 	count += 1
@@ -265,7 +279,9 @@ function MoonStreets.piece(where: string, name: string, at: CFrame, size: Vector
 	local boxes = StreetData.colliders[name]
 	if boxes then
 		for _, mesh in model:GetChildren() do
-			(mesh :: BasePart).CanCollide = false
+			if mesh:IsA("BasePart") then
+				mesh.CanCollide = false
+			end
 		end
 		for _, box in boxes do
 			local wall = Instance.new("Part")
@@ -672,6 +688,25 @@ function MoonStreets.shape(st: Street)
 	end
 end
 
+-- paving only: marks a street already shaped so paint() lays its cobbles and kerb flags again
+function MoonStreets.markStreet(st: Street)
+	local w = st.width / 2
+	local s = 0
+	while s <= st.length do
+		local p, t = at(st, s)
+		local side = Vector3.new(-t.Z, 0, t.X)
+		for o = -w, w, 2 do
+			markCell(p.X + side.X * o, p.Z + side.Z * o, MoonStreets.SLOT.street)
+		end
+		for _, sgn in { -1, 1 } do
+			for o = w, w + 5, 2 do
+				markCell(p.X + side.X * o * sgn, p.Z + side.Z * o * sgn, MoonStreets.SLOT.flag)
+			end
+		end
+		s += 2
+	end
+end
+
 function MoonStreets.plaza(c: Vector3, r: number, y: number)
 	terrain:FillCylinder(CFrame.new(c.X, y - 14, c.Z), 28, r + 2, Enum.Material.Slate)
 	terrain:FillCylinder(CFrame.new(c.X, y + 30, c.Z), 60, r, Enum.Material.Air)
@@ -683,6 +718,15 @@ function MoonStreets.plaza(c: Vector3, r: number, y: number)
 			end
 		end
 	end
+	table.insert(MoonStreets.plazas, { Vector3.new(c.X, y, c.Z), r })
+	for a = 0, 6.28, 0.35 do
+		MoonStreets.claim(Vector3.new(c.X + math.cos(a) * r * 0.55, y, c.Z + math.sin(a) * r * 0.55), r * 0.5, "plaza")
+	end
+end
+
+-- a square that is already shaped: only its keep-outs, for a rebuild that leaves the ground alone
+function MoonStreets.plazaMark(c: Vector3, r: number, y: number)
+	stamp(Vector3.new(c.X, y, c.Z), r, MoonStreets.SLOT.flag)
 	table.insert(MoonStreets.plazas, { Vector3.new(c.X, y, c.Z), r })
 	for a = 0, 6.28, 0.35 do
 		MoonStreets.claim(Vector3.new(c.X + math.cos(a) * r * 0.55, y, c.Z + math.sin(a) * r * 0.55), r * 0.5, "plaza")
@@ -832,13 +876,16 @@ end
 
 -- ---------------------------------------------------------------- houses
 
-type Foot = { half: Vector3, centre: Vector3, door: Vector3?, eave: number, floors: number }
-local FOOT: { [string]: Foot } = {}
-
-local function footprint(name: string): Foot
+local footprint: (string) -> Foot
+footprint = function(name: string): Foot
 	local f = FOOT[name]
 	if f then
 		return f
+	end
+	if Blocks.isBlock(name) then
+		local foot = Blocks.layout(name, footprint).foot
+		FOOT[name] = foot
+		return foot
 	end
 	if Buildings.has(name) then
 		FOOT[name] = Buildings.footprint(name)
@@ -917,8 +964,9 @@ local MIX: { [string]: { { any } } } = {
 }
 MoonStreets.MIX = MIX
 
-local function choose(mix: string): string
-	local list = MIX[mix] or MIX.homes
+-- a mix entry is { name, weight, roof?, kmin?, kmax? }
+local function choose(mix: string): (string, string?, number, number)
+	local list = MoonStreets.MIX[mix] or MoonStreets.MIX.homes
 	local total = 0
 	for _, e in list do
 		total += e[2]
@@ -927,11 +975,15 @@ local function choose(mix: string): string
 	for _, e in list do
 		roll -= e[2]
 		if roll <= 0 then
-			return e[1]
+			return e[1], e[3], e[4] or 0.98, e[5] or 1.18
 		end
 	end
-	return list[1][1]
+	local e = list[1]
+	return e[1], e[3], e[4] or 0.98, e[5] or 1.18
 end
+
+-- within a run the buildings stand shoulder to shoulder; a run ends in a short break (a lane, a garden gap)
+MoonStreets.GAP = { inner = { 0.3, 1.1 }, group = { 4.8, 6.8 }, run = { 2, 4 } }
 
 local function streetClear(b: Box, ignore: Street?): boolean
 	for _, st in MoonStreets.streets do
@@ -1036,20 +1088,154 @@ local function decorateShop(h: House, k: number)
 	MoonStreets.stats.shops += 1
 end
 
+local PLASTER = Color3.fromRGB(226, 216, 200)
+local WALL_CAP = Color3.fromRGB(96, 92, 140)
+local WALL_FOOT = Color3.fromRGB(140, 134, 152)
+
+local function wallPart(parent: Instance, name: string, cf: CFrame, size: Vector3, colour: Color3, mat: Enum.Material, variant: string?)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanTouch = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = colour
+	p.Material = mat
+	if variant then
+		p.MaterialVariant = variant
+	end
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- a Kyoto garden wall: stone footing, cream plaster, a dark tile cap overhanging both faces
+function MoonStreets.gardenWall(cf: CFrame, length: number, height: number?): Model
+	local h = height or 5.2
+	local m = Instance.new("Model")
+	m.Name = "GardenWall"
+	wallPart(m, "Footing", cf * CFrame.new(0, 0.5, 0), Vector3.new(length, 1.4, 1.5), WALL_FOOT, Enum.Material.Brick, "FA_stone")
+	wallPart(m, "Plaster", cf * CFrame.new(0, 0.6 + h / 2, 0), Vector3.new(length - 0.1, h - 0.2, 1.1), PLASTER, Enum.Material.Plaster)
+	local cap = wallPart(m, "Cap", cf * CFrame.new(0, 0.6 + h + 0.15, 0), Vector3.new(length + 0.4, 0.5, 2.3), WALL_CAP, Enum.Material.Slate, "FA_slate")
+	cap.CanCollide = false
+	wallPart(m, "Ridge", cf * CFrame.new(0, 0.6 + h + 0.55, 0), Vector3.new(length + 0.4, 0.35, 0.6), WALL_CAP, Enum.Material.Slate, "FA_slate").CanCollide = false
+	m.WorldPivot = cf
+	m.Parent = group("Walls")
+	tick()
+	return m
+end
+
+-- a composed block: every building is its own house with its own door; the block box and its mouth keep others out
+local blockId = 0
+local function placeBlock(name: string, c: Vector3, yaw: number, k: number, roof: string?, village: string, street: string, yd: number, box: Box, lowest: number): { Model }
+	local layout = Blocks.layout(name, footprint)
+	local u = SCALE * k
+	local turn = CFrame.Angles(0, yaw, 0)
+	local origin = CFrame.new(c) * turn
+	blockId += 1
+	local id = name .. "_" .. blockId
+	table.insert(MoonStreets.boxes, box)
+	MoonStreets.claim(box.cf.Position, math.max(box.half.X, box.half.Z) + 0.5, "house")
+	MoonStreets.stats.blocks = (MoonStreets.stats.blocks or 0) + 1
+	pad(CFrame.new(box.cf.Position.X, c.Y, box.cf.Position.Z) * turn, box.half, c.Y, lowest)
+	for _, y in layout.yards do
+		for dx = -y[3], y[3], 1.25 do
+			for dz = -y[4], y[4], 1.25 do
+				local q = origin * (Vector3.new(y[1] + dx, 0, y[2] + dz) * u)
+				setHeight(q.X, q.Z, yd - 0.05, 3)
+				markCell(q.X, q.Z, MoonStreets.SLOT.flag)
+			end
+		end
+	end
+	local made: { Model } = {}
+	for _, comp in layout.comps do
+		local cyaw = yaw + comp.yaw
+		local ck = comp.k * k
+		local pos = origin * (Vector3.new(comp.ox, 0, comp.oz) * u)
+		local model = putVibe("Houses", comp.piece, Vector3.new(pos.X, c.Y, pos.Z), cyaw, ck, comp.roof or roof)
+		model:SetAttribute("Block", id)
+		model:SetAttribute("Village", village)
+		table.insert(made, model)
+		local f = footprint(comp.piece)
+		if comp.door and f.door then
+			local cu = SCALE * ck
+			local ct = CFrame.Angles(0, cyaw, 0)
+			local doorW = pos + ct:VectorToWorldSpace((f.door :: Vector3) * cu)
+			local out = ct:VectorToWorldSpace(Vector3.new(0, 0, -1))
+			local zone: Box = { cf = CFrame.new(doorW.X, 0, doorW.Z) * ct * CFrame.new(0, 0, -3.8), half = Vector3.new(3.0, 0, 3.6) }
+			for dx = -3, 3, 2 do
+				for dz = 0, 7.6, 1.9 do
+					local q = zone.cf * Vector3.new(dx, 0, dz - 3.8)
+					setHeight(q.X, q.Z, yd - 0.05, 3)
+				end
+			end
+			local h: House = { model = model, name = comp.piece, cf = CFrame.new(pos.X, c.Y, pos.Z) * ct, half = f.half * cu, door = Vector3.new(doorW.X, yd, doorW.Z), out = out, extras = {}, k = ck, village = village, street = street }
+			model:SetAttribute("Street", street)
+			model:SetAttribute("Door", h.door)
+			model:SetAttribute("Out", out)
+			table.insert(MoonStreets.houses, h)
+			table.insert(MoonStreets.zones, zone)
+			MoonStreets.claim(zone.cf.Position, 4.6, "door")
+			MoonStreets.stats.houses += 1
+		end
+		MoonStreets.stats.types[comp.piece] = (MoonStreets.stats.types[comp.piece] or 0) + 1
+	end
+	MoonStreets.stats.types[name] = (MoonStreets.stats.types[name] or 0) + 1
+	if layout.gate then
+		local g = origin * (Vector3.new(layout.gate[1], 0, layout.gate[2]) * u)
+		local gm = MoonStreets.piece("Landmarks", "MGate", CFrame.new(g.X, yd - 0.05, g.Z) * turn, Vector3.one * 0.9, 12)
+		gm:SetAttribute("Block", id)
+	end
+	for _, w in layout.walls do
+		local q = origin * (Vector3.new(w[1], 0, w[2]) * u)
+		local len = w[3] * u + 0.6
+		if len > 2 then
+			MoonStreets.gardenWall(CFrame.new(q.X, yd - 0.6, q.Z) * turn, len):SetAttribute("Block", id)
+		end
+	end
+	for _, p in layout.props do
+		local q = origin * (Vector3.new(p.x, 0, p.z) * u)
+		if inZone(q, 1.8) then
+			continue
+		end
+		local m
+		if StreetData.pieces[p.piece] then
+			m = MoonStreets.piece("Props", p.piece, CFrame.new(q.X, yd - 0.05, q.Z) * CFrame.Angles(0, yaw + p.yaw, 0), Vector3.one * p.k, if p.piece == "MToro" then 12 else 0)
+		else
+			m = putVibe(if p.piece == "Sakura" then "Trees" else "Props", p.piece, Vector3.new(q.X, yd - 0.1, q.Z), yaw + p.yaw, p.k)
+		end
+		m:SetAttribute("Block", id)
+		MoonStreets.claim(q, 1.6, "prop")
+	end
+	return made
+end
+MoonStreets.placeBlock = placeBlock
+
 -- walks one side of a street, putting houses shoulder to shoulder with their doors on the street
 function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 	local o = opts or {}
 	local s = st.start or 4
 	local stop = st.stop or (st.length - 4)
-	local run, runLen = 0, rng:NextInteger(2, 4)
+	local G = MoonStreets.GAP
+	local run, runLen = 0, rng:NextInteger(G.run[1], G.run[2])
 	local prevEave, prevEnd = -100, -100
 	local placed = 0
+	local lastName = ""
 	while s < stop do
 		local done = false
-		for _ = 1, 5 do
-			local name = choose(if o.mix and side == o.side then o.mix else st.mix)
+		for try = 1, 6 do
+			local name, roof, kmin, kmax = choose(if o.mix and side == o.side then o.mix else st.mix)
+			-- the same building twice in a row reads as copy-paste from the street
+			if name == lastName and try < 5 then
+				continue
+			end
+			local isBlock = Blocks.isBlock(name)
+			if isBlock and o.noBlocks then
+				continue
+			end
 			local f = footprint(name)
-			local k = rng:NextNumber(0.98, 1.18)
+			local k = rng:NextNumber(kmin, kmax)
 			local u = SCALE * k
 			local half = f.half * u + Vector3.new(0.15, 0, 0.15)
 			local frontage = half.X * 2
@@ -1109,8 +1295,22 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			if gapBefore < 3 and math.abs(eave - prevEave) < 1.6 then
 				continue
 			end
+			if isBlock then
+				placeBlock(name, Vector3.new(C.X, base, C.Z), yaw, k, roof, village, st.name, yd, box, lowest)
+				if Blocks.layout(name, footprint).mouth then
+					table.insert(MoonStreets.zones, zone)
+				end
+				placed += 1
+				prevEave = eave
+				prevEnd = s + frontage
+				lastName = name
+				run, runLen = 0, rng:NextInteger(G.run[1], G.run[2])
+				s = s + frontage + rng:NextNumber(G.group[1], G.group[2])
+				done = true
+				break
+			end
 			pad(cf, half, base, lowest)
-			local model = putVibe("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k)
+			local model = putVibe("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k, roof)
 			local h: House = {
 				model = model,
 				name = name,
@@ -1152,12 +1352,13 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			placed += 1
 			prevEave = eave
 			run += 1
-			local gap = rng:NextNumber(0.3, 1.1)
+			local gap = rng:NextNumber(G.inner[1], G.inner[2])
 			if run >= runLen then
-				gap = rng:NextNumber(4.8, 6.8)
-				run, runLen = 0, rng:NextInteger(2, 4)
+				gap = rng:NextNumber(G.group[1], G.group[2])
+				run, runLen = 0, rng:NextInteger(G.run[1], G.run[2])
 			end
 			prevEnd = s + frontage
+			lastName = name
 			s = s + frontage + gap
 			done = true
 			break
@@ -1176,11 +1377,15 @@ function MoonStreets.landmark(where: string, name: string, c: Vector3, yaw: numb
 	local f = footprint(name)
 	local half = f.half * SCALE * k + Vector3.new(0.3, 0, 0.3)
 	local turn = CFrame.Angles(0, yaw, 0)
-	local box: Box = { cf = CFrame.new(c.X, 0, c.Z) * turn, half = half }
+	local box: Box = { cf = CFrame.new(c.X, 0, c.Z) * turn * CFrame.new(f.centre * SCALE * k), half = half }
 	if not o.force and (not boxClear(box) or not streetClear(box) or not zoneClear(box)) then
 		return nil
 	end
-	local model = putVibe(where, name, c, yaw, k)
+	if Blocks.isBlock(name) then
+		local made = placeBlock(name, c, yaw, k, o.roof, o.village or where, o.street or "square", c.Y + 0.12, box, o.lowest or (c.Y - 4))
+		return made[1]
+	end
+	local model = putVibe(where, name, c, yaw, k, o.roof)
 	table.insert(MoonStreets.boxes, box)
 	MoonStreets.claim(c, math.max(half.X, half.Z), "box")
 	return model
