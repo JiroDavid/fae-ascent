@@ -16,6 +16,8 @@ local lights: { [PointLight]: boolean } = {}
 local rooms: { [PointLight]: boolean } = {}
 local shadowed: { [PointLight]: boolean } = {}
 local lit: { [PointLight]: boolean } = {}
+-- each room lamp's building box, found on first use
+local homes: { [PointLight]: { any } | false } = {}
 
 local function track(light: PointLight)
 	if lights[light] or rooms[light] then
@@ -49,6 +51,7 @@ workspace.DescendantRemoving:Connect(function(d)
 	if d:IsA("PointLight") then
 		lights[d] = nil
 		rooms[d] = nil
+		homes[d] = nil
 		shadowed[d] = nil
 		lit[d] = nil
 	end
@@ -75,6 +78,35 @@ local function where(light: PointLight): Vector3?
 		return holder.WorldPosition
 	end
 	return nil
+end
+
+-- the room's own building: shadowed lamps in some kit houses are shut in by the merged wall meshes and leave the room
+-- black, so while the camera stands inside that building its lamps drop shadows (the leak only shows from outside)
+local function home(light: PointLight): { any } | false
+	local known = homes[light]
+	if known ~= nil then
+		return known
+	end
+	local m = light:FindFirstAncestorWhichIsA("Model")
+	while m and m:GetAttribute("Door") == nil do
+		m = m:FindFirstAncestorWhichIsA("Model")
+	end
+	local box: { any } | false = false
+	if m then
+		local cf, size = m:GetBoundingBox()
+		box = { cf, size }
+	end
+	homes[light] = box
+	return box
+end
+
+local function within(box: { any } | false, p: Vector3): boolean
+	if not box then
+		return false
+	end
+	local q = (box[1] :: CFrame):PointToObjectSpace(p)
+	local half = (box[2] :: Vector3) / 2
+	return math.abs(q.X) < half.X and math.abs(q.Y) < half.Y and math.abs(q.Z) < half.Z
 end
 
 local function nearest(set: { [PointLight]: boolean }, here: Vector3, reach: number, count: number): { [PointLight]: boolean }
@@ -124,7 +156,7 @@ RunService.Heartbeat:Connect(function(dt)
 	shadowed = keep
 	local on = nearest(rooms, here, ROOM_REACH, ROOMS)
 	for light in on do
-		light.Shadows = true
+		light.Shadows = not within(home(light), here)
 		light.Enabled = true
 	end
 	for light in lit do
