@@ -33,7 +33,7 @@ local BY_BLOCK: { [string]: { [string]: string } } = {
 	FTradeHall = { FWarehouse = "guildhall" },
 	FGuildHall = { FShop = "guildhall" },
 	FMinersGuild = { FForgeHall = "guildhall" },
-	FMarketHall = { FShop = "market", FHouseD = "market" },
+	FMarketHall = { FShop = "market", FHouseD = "longhall" },
 	FGarrison = { FWarehouse = "garrison" },
 	FWorkshopRow = { FTerrace = "bastion" },
 }
@@ -196,7 +196,13 @@ local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, 
 			local half = Vector3.new(math.max(size.X, size.Z) / 2, 0, math.max(size.X, size.Z) / 2)
 			local keep = true
 			if inFoot(l) then
-				keep = bottom < 1.5 and bottom > -1.5 and inRoom(l, half) and not inLane(l)
+				-- furniture stays along the walls so every room keeps a clear 14 x 14 floor in the middle
+				local nearWall = math.abs(l.X - rx) > rw / 2 - half.X - 1.6
+					or math.abs(l.Z - rz) > rd / 2 - half.Z - 1.6
+				local fits = math.max(size.X, size.Z) <= 4 or math.min(rw, rd) >= 24
+				keep = bottom < 1.5 and bottom > -1.5 and inRoom(l, half) and not inLane(l) and nearWall and fits
+			elseif math.abs(l.X - rx) < rw / 2 + 2 + half.X and math.abs(l.Z - rz) < rd / 2 + 2 + half.Z then
+				keep = false
 			end
 			if keep then
 				for _, d in p:GetDescendants() do
@@ -318,7 +324,38 @@ function ForgeDwarfTown.convert(model: Model, report: Report): boolean
 		tall = spec.tall,
 		seed = seedOf(cf),
 	}, roof)
+	if spec.doorX then
+		-- a full-width ramp where the street sits lower than the floor, so no doorstep is higher than a stud
+		local low = 0
+		for _, out in { 2, 4, 6 } do
+			local p = cf:PointToWorldSpace(Vector3.new(spec.doorX, 0, spec.d / 2 + out))
+			local y = terrainY(p.X, p.Z, cf.Y)
+			if y then
+				low = math.min(low, y - cf.Y)
+			end
+		end
+		if low < -0.6 then
+			local drop = -low
+			local len = math.clamp(drop * 2.5, 3, 10)
+			local pos = Vector3.new(spec.doorX, -drop / 2, spec.d / 2 + len / 2)
+			local ramp = Instance.new("WedgePart")
+			ramp.Name = "Ramp"
+			ramp.Anchored = true
+			ramp.CanTouch = false
+			ramp.Material = Enum.Material.Slate
+			ramp.Color = DwarfKit.C.basaltMid
+			ramp.Size = Vector3.new(14, drop, len)
+			ramp.CFrame = cf * CFrame.lookAt(pos, pos + Vector3.zAxis)
+			ramp.Parent = folder
+			c.n += 1
+		end
+	end
 	settleKept(model, cf, spec, c, report)
+	local room = c.room
+	if room and spec.doorX then
+		model:SetAttribute("DwarfRoom", cf * CFrame.new(room[1], room[5] / 2, room[2]))
+		model:SetAttribute("DwarfRoomSize", Vector3.new(room[3], room[5], room[4]))
+	end
 	folder.Parent = model
 	model:SetAttribute("Dwarf", kind)
 	report.converted += 1

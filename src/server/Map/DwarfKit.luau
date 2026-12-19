@@ -23,7 +23,7 @@ local C = {
 	gold = rgb(176, 132, 62),
 	glow = rgb(255, 138, 48),
 	ember = rgb(255, 92, 34),
-	coal = rgb(150, 52, 22),
+	coal = rgb(96, 34, 18),
 	cloth = rgb(96, 30, 26),
 	hornBone = rgb(112, 98, 82),
 	dragon = rgb(68, 34, 28),
@@ -338,7 +338,7 @@ end
 local function piers(c: Ctx, r: Room, s: number, h: number, colour: Color3)
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			pier(c, r.x0 + sx * (r.w / 2 - s / 2 + 0.6), r.z0 + sz * (r.d / 2 - s / 2 + 0.6), s, h, colour)
+			pier(c, r.x0 + sx * (r.w / 2 - s / 2 + 1.6), r.z0 + sz * (r.d / 2 - s / 2 + 1.6), s, h, colour)
 		end
 	end
 end
@@ -1266,7 +1266,7 @@ function A.bastion(c: Ctx, s: Spec)
 		end
 	end
 	local sx = if (r.doorX or 0) >= r.x0 then -1 else 1
-	stack(c, r.x0 + sx * (r.w / 2 - 2.5), r.z0 - r.d / 2 + 3, 4.5, 0, ry + 5, true)
+	stack(c, r.x0 + sx * (r.w / 2 - 2.5), r.z0 - r.d / 2 + 3, 4.5, top, ry + 5, true)
 	window(c, r.x0 - sx * (r.w / 2 + 0.05), 7.5, r.z0, -sx, 0, 2, 3.4)
 end
 
@@ -1469,19 +1469,19 @@ function A.market(c: Ctx, s: Spec)
 	local ry = hipRoof(c, x0, z0, w + 2, d + 2, ph + 10, math.min(w, d) * 0.2)
 	beast(c, x0, ry - 0.2, z0, math.clamp(w / 22, 1, 1.6))
 	c.inside = Vector3.new(x0, 3, z0)
-	c.room = { x0, z0, w - 6, d - 6, ph }
+	c.room = { x0, z0, w - 8, d - 14, ph }
 	c.lantern = Vector3.new(dx + 5, 10, z0 + d / 2 - 0.2)
 	box(c, "Lantern", c.lantern :: Vector3, Vector3.new(1, 1.4, 1), C.glow, NEON, false)
 	box(
 		c,
 		"Counter_Stall",
-		Vector3.new(x0, 2, z0 - d / 4),
+		Vector3.new(x0, 2, z0 - d / 2 + 4.5),
 		Vector3.new(math.min(10, w * 0.3), 4, 3),
 		C.basaltMid,
 		STONE,
 		true
 	)
-	table.insert(c.fires, Vector3.new(x0, 4.5, z0 - d / 4))
+	table.insert(c.fires, Vector3.new(x0, 4.5, z0 - d / 2 + 4.5))
 end
 
 -- garrison: heavily battered walls, crenellated parapet, squat corner turrets, arrow slits, raised grille
@@ -1546,10 +1546,14 @@ end
 -- watch tower: battered square shaft, corbelled top with merlons, low iron pyramid and a fire
 function A.tower(c: Ctx, s: Spec)
 	local r = roomFor(s, 14)
+	r.w, r.d, r.z0 = math.max(s.w - 0.4, 18.4), math.max(s.d - 0.4, 18.4), 0
+	if r.doorX then
+		r.doorX = math.clamp(s.doorX :: number, -r.w / 2 + DOOR_W / 2 + T, r.w / 2 - DOOR_W / 2 - T)
+	end
 	local hasDoor = r.doorX ~= nil
 	local top
 	if hasDoor then
-		top = shell(c, r, C.stoneCool, 6)
+		top = shell(c, r, C.stoneCool)
 		doorway(c, r.doorX :: number, r.z0 + r.d / 2)
 	else
 		box(c, "Wall", Vector3.new(r.x0, 7, r.z0), Vector3.new(r.w, 14, r.d), C.stoneCool, STONE, true)
@@ -1570,6 +1574,25 @@ function A.tower(c: Ctx, s: Spec)
 	for _, f in { 0.45, 0.8 } do
 		local yy = top + (shaftTop - top) * f
 		window(c, r.x0, yy, r.z0 + sd / 2 + 0.05, 0, 1, 1.6, 3.6)
+		window(c, r.x0 + sw / 2 + 0.05, yy - 4, r.z0, 1, 0, 1.2, 3)
+		window(c, r.x0 - sw / 2 - 0.05, yy - 4, r.z0, -1, 0, 1.2, 3)
+	end
+	courses(c, r.x0, r.z0, sw, sd, top, shaftTop)
+	for _, f in { 0.3, 0.62 } do
+		band(c, r.x0, r.z0, sw, sd, top + (shaftTop - top) * f, 1, 0.35, C.bronze, METAL)
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			box(
+				c,
+				"Quoin",
+				Vector3.new(r.x0 + sx * sw / 2, (top + shaftTop) / 2, r.z0 + sz * sd / 2),
+				Vector3.new(1.6, shaftTop - top, 1.6),
+				C.stoneLight,
+				STONE,
+				false
+			)
+		end
 	end
 	box(
 		c,
