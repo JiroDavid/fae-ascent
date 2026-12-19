@@ -33,7 +33,7 @@ DwarfKit.C = C
 -- charcoal slate, blackened iron, dark bronze, red-brown slate, ember rust
 local ROOFS = {
 	{ rgb(50, 48, 50), Enum.Material.Slate },
-	{ rgb(40, 38, 40), Enum.Material.DiamondPlate },
+	{ rgb(58, 56, 58), Enum.Material.DiamondPlate },
 	{ rgb(58, 46, 38), Enum.Material.Metal },
 	{ rgb(56, 40, 34), Enum.Material.Slate },
 	{ rgb(62, 42, 32), Enum.Material.Slate },
@@ -746,6 +746,28 @@ local function flatRoof(c: Ctx, x0: number, z0: number, w: number, d: number, y:
 		ROCK,
 		false
 	)
+	if w > 12 and d > 12 then
+		box(
+			c,
+			"RoofHatch",
+			Vector3.new(x0 - w * 0.2, y + 1.2, z0 - d * 0.15),
+			Vector3.new(3.4, 1.2, 3.4),
+			C.basaltMid,
+			STONE,
+			false
+		)
+		box(
+			c,
+			"RoofHatch",
+			Vector3.new(x0 - w * 0.2, y + 1.9, z0 - d * 0.15),
+			Vector3.new(3.8, 0.3, 3.8),
+			C.bronze,
+			METAL,
+			false
+		)
+		cyl(c, "RoofVent", Vector3.new(x0 + w * 0.22, y + 1.6, z0 + d * 0.1), 1.6, 2.4, C.iron, METAL, false)
+		cyl(c, "RoofVent", Vector3.new(x0 + w * 0.22, y + 2.9, z0 + d * 0.1), 2.4, 0.4, C.bronze, METAL, false)
+	end
 	local m = merlons or 0
 	if m > 0 then
 		local n = math.max(2, math.floor(w / m))
@@ -1199,8 +1221,42 @@ function A.tenement(c: Ctx, s: Spec)
 			y += 0.8
 		end
 	end
+	local pick = c.rng:NextNumber()
 	if flat then
 		flatRoof(c, x0, z0, w + 1, d + 1, y, 1.6)
+	elseif pick < 0.5 then
+		-- stepped stone gable to the street with a low roof behind it
+		local rh = math.min(w * 0.3, 7)
+		local cf0 = c.cf
+		c.cf = cf0 * CFrame.new(x0, 0, z0) * CFrame.Angles(0, math.pi / 2, 0)
+		gableRoof(c, 0, 0, d + 1.2, w + 1.2, y, rh, false)
+		c.cf = cf0
+		local steps = 3
+		for k = 0, steps - 1 do
+			local sw = (w + 1.4) * (1 - k / steps)
+			local sh = (rh + 1) / steps
+			for _, sz in { -1, 1 } do
+				box(
+					c,
+					"CrowStep",
+					Vector3.new(x0, y + 1 + sh * (k + 0.5), z0 + sz * (d / 2 + 0.2)),
+					Vector3.new(sw, sh, 1.6),
+					C.stoneLight,
+					STONE,
+					true
+				)
+			end
+		end
+		box(
+			c,
+			"GableFinial",
+			Vector3.new(x0, y + rh + 2.6, z0 + d / 2 + 0.2),
+			Vector3.new(1.6, 1.6, 1.6),
+			C.bronze,
+			METAL,
+			false
+		)
+		panel(c, x0, y + 1 + rh * 0.35, z0 + d / 2 + 1.05, 0, 1, 2.6)
 	else
 		hipRoof(c, x0, z0, w + 2, d + 2, y, math.min(w, d) * 0.18)
 	end
