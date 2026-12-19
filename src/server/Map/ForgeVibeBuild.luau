@@ -77,7 +77,8 @@ local LAMP = Color3.fromRGB(255, 150, 70)
 -- the kit anvil stands about 7 studs at piece scale; this brings its face to a smith's waist
 local ANVIL_K = 0.55
 local LAVA_LIGHT = Color3.fromRGB(255, 96, 32)
-local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)NEON.Ember = Color3.fromRGB(255, 112, 40)
+local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)
+NEON.Ember = Color3.fromRGB(255, 112, 40)
 
 local forgeKit: { [string]: MeshPart } = {}
 local vibeKit: { [string]: MeshPart }
@@ -134,7 +135,10 @@ local function probe(p: Vector3): RaycastResult?
 end
 
 local function dry(hit: RaycastResult?): boolean
-	return hit ~= nil and hit.Material ~= Enum.Material.Water and hit.Material ~= Enum.Material.CrackedLava and hit.Position.Y > 2
+	return hit ~= nil
+		and hit.Material ~= Enum.Material.Water
+		and hit.Material ~= Enum.Material.CrackedLava
+		and hit.Position.Y > 2
 end
 
 local function onGround(p: Vector3): Vector3?
@@ -194,7 +198,9 @@ local function dress(part: MeshPart, mat: string)
 		return
 	end
 	local info = matData(mat)
-	part.Color = if mat == "Sail" then Color3.fromRGB(168, 138, 106) else Color3.fromRGB(info.tint[1], info.tint[2], info.tint[3])
+	part.Color = if mat == "Sail"
+		then Color3.fromRGB(168, 138, 106)
+		else Color3.fromRGB(info.tint[1], info.tint[2], info.tint[3])
 	local neon = NEON[mat]
 	if neon then
 		part.Material = Enum.Material.Neon
@@ -247,7 +253,11 @@ local function smoke(at: Vector3, parent: Instance, big: number)
 	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	puff.Color = ColorSequence.new(Color3.fromRGB(96, 86, 84), Color3.fromRGB(60, 56, 58))
 	puff.Size = NumberSequence.new(1.6 * big, 9 * big)
-	puff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) })
+	puff.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(0.6, 0.8),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	puff.Lifetime = NumberRange.new(6, 9)
 	puff.Rate = 2.5
 	puff.Speed = NumberRange.new(3, 5)
@@ -267,7 +277,8 @@ local function fire(at: Vector3, parent: Instance, big: number)
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 40, 20)),
 	})
 	flame.LightEmission = 1
-	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5 * big), NumberSequenceKeypoint.new(1, 0.2 * big) })
+	flame.Size =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5 * big), NumberSequenceKeypoint.new(1, 0.2 * big) })
 	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
 	flame.Lifetime = NumberRange.new(0.5, 0.9)
 	flame.Rate = 16
@@ -349,20 +360,37 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 			local turned = math.abs(math.sin(box[7])) > 0.7
 			local su = if turned then Vector3.new(u.Z, u.Y, u.X) else u
 			wall.Size = Vector3.new(box[4], box[5], box[6]) * su
-			wall.CFrame = at * CFrame.new(Vector3.new(box[1], box[2], box[3]) * u) * CFrame.Angles(0, box[7], 0) * CFrame.Angles(0, 0, box[8])
+			wall.CFrame = at
+				* CFrame.new(Vector3.new(box[1], box[2], box[3]) * u)
+				* CFrame.Angles(0, box[7], 0)
+				* CFrame.Angles(0, 0, box[8])
 			wall.Parent = model
 		end
 	end
 	local k = kv.X
 	local glowColour = lightColour(name)
 	for _, l in data.lights do
-		light(at:PointToWorldSpace(Vector3.new(l[1], l[2], l[3]) * u), model, glowColour, if glowColour == LAMP then 22 else 30, if glowColour == LAMP then 1.6 else 2.2)
+		light(
+			at:PointToWorldSpace(Vector3.new(l[1], l[2], l[3]) * u),
+			model,
+			glowColour,
+			if glowColour == LAMP then 22 else 30,
+			if glowColour == LAMP then 1.6 else 2.2
+		)
 	end
 	for _, f in data.fires do
-		fire(at:PointToWorldSpace(Vector3.new(f[1], f[2], f[3]) * u), model, k * (if name == "FFoundry" or name == "FGate" then 2.2 else 1))
+		fire(
+			at:PointToWorldSpace(Vector3.new(f[1], f[2], f[3]) * u),
+			model,
+			k * (if name == "FFoundry" or name == "FGate" then 2.2 else 1)
+		)
 	end
 	for _, s in data.smoke do
-		smoke(at:PointToWorldSpace(Vector3.new(s[1], s[2], s[3]) * u), model, k * (if name == "FChimney" or name == "FFoundry" then 1.8 else 1))
+		smoke(
+			at:PointToWorldSpace(Vector3.new(s[1], s[2], s[3]) * u),
+			model,
+			k * (if name == "FChimney" or name == "FFoundry" then 1.8 else 1)
+		)
 	end
 	for _, m in markData(name) or {} do
 		local cf = at * CFrame.new(Vector3.new(m[2], m[3], m[4]) * u) * CFrame.Angles(0, m[5], 0)
@@ -377,7 +405,11 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 			seat.Parent = model
 			stats.seats += 1
 		elseif m[1] == "Npc" or m[1] == "Counter" then
-			local spot = holder(if m[1] == "Npc" then "NpcSpot" else "Counter", cf + UP * (if m[1] == "Npc" then 3 else 0), model)
+			local spot = holder(
+				if m[1] == "Npc" then "NpcSpot" else "Counter",
+				cf + UP * (if m[1] == "Npc" then 3 else 0),
+				model
+			)
 			spot:SetAttribute("Forge", true)
 			if m[1] == "Npc" then
 				stats.npcs += 1
@@ -432,7 +464,10 @@ local function make(name: string, at: CFrame, kv: Vector3): Model
 end
 
 local function put(where: string, name: string, pos: Vector3, yaw: number, size: any?, roof: string?): Model
-	local kv: Vector3 = if typeof(size) == "Vector3" then size elseif typeof(size) == "number" then Vector3.one * size else Vector3.one
+	local kv: Vector3 = if typeof(size) == "Vector3"
+		then size
+		elseif typeof(size) == "number" then Vector3.one * size
+		else Vector3.one
 	local model = make(name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), kv)
 	if roof then
 		local colour = pick(ROOFS[roof])
@@ -457,17 +492,34 @@ local function place(where: string, name: string, p: Vector3, yaw: number, k: nu
 end
 
 -- a fixed building on its own levelled pad: landmarks, foundries, towers
-local function landmark(where: string, name: string, a: number, b: number, front: Vector3, k: number, roof: string?, y: number?): Model?
+local function landmark(
+	where: string,
+	name: string,
+	a: number,
+	b: number,
+	front: Vector3,
+	k: number,
+	roof: string?,
+	y: number?
+): Model?
 	for ring = 0, 3 do
 		for i = 0, (if ring == 0 then 0 else 7) do
 			local ang = i / 8 * math.pi * 2
 			local p = W(a, b) + Vector3.new(math.cos(ang), 0, math.sin(ang)) * ring * 12
-			local base = y or (function(): number
-				local g = onGround(p)
-				return if g then g.Y - 0.3 else NAN
-			end)()
+			local base = y
+				or (function(): number
+					local g = onGround(p)
+					return if g then g.Y - 0.3 else NAN
+				end)()
 			if base == base then
-				local m = Streets.landmark(where, name, Vector3.new(p.X, base, p.Z), face(front), k, { roof = roof, village = "Forge" })
+				local m = Streets.landmark(
+					where,
+					name,
+					Vector3.new(p.X, base, p.Z),
+					face(front),
+					k,
+					{ roof = roof, village = "Forge" }
+				)
 				if m then
 					return m
 				end
@@ -482,20 +534,94 @@ end
 
 -- { name, weight, roof, kmin, kmax }: fewer, larger buildings; F-names without a kit piece are ForgeBlocks blocks
 Streets.MIX = {
-	harbour = { { "FWorkshopRow", 2, "neutral", 0.95, 1.02 }, { "FTradeHall", 2, "unclaimed", 0.95, 1.05 }, { "FWarehouse", 2, "unclaimed", 1.3, 1.45 }, { "FShop", 2, "neutral", 1.35, 1.5 }, { "FTenementCourt", 1, "neutral", 0.95, 1.05 }, { "FHouseD", 1, "unclaimed", 1.25, 1.4 } },
-	civic = { { "FShop", 3, "neutral", 1.4, 1.6 }, { "FWorkshopRow", 2, "neutral", 0.95, 1.02 }, { "FForgeHall", 2, "swords", 1.4, 1.55 }, { "FHouseD", 2, "neutral", 1.3, 1.45 }, { "FTerrace", 1, "neutral", 1.35, 1.5 }, { "FForgeRow", 1, "swords", 0.95, 1.02 }, { "FGuildHall", 1, "neutral", 0.95, 1.05 }, { "FMarketHall", 1, "neutral", 0.95, 1.02 }, { "FTenementCourtB", 1, "neutral", 0.95, 1.05 } },
-	smiths = { { "FForgeRow", 3, "swords", 0.95, 1.03 }, { "FFoundryWorks", 2, "swords", 0.95, 1.05 }, { "FSmithYard", 2, "swords", 0.95, 1.08 }, { "FForgeHall", 2, "swords", 1.3, 1.5 }, { "FTerrace", 1, "neutral", 1.3, 1.4 }, { "FHouseD", 1, "neutral", 1.2, 1.35 } },
-	market = { { "FWorkshopRow", 2, "neutral", 0.95, 1.02 }, { "FShop", 3, "neutral", 1.35, 1.55 }, { "FMarketHall", 1, "neutral", 0.95, 1.02 }, { "FTenementCourt", 1, "neutral", 0.95, 1.05 }, { "FHouseD", 1, "neutral", 1.25, 1.4 }, { "FTerrace", 1, "magic", 1.3, 1.4 } },
-	homes = { { "FTenementRow", 3, "neutral", 0.95, 1.02 }, { "FTenementRowB", 3, "neutral", 0.95, 1.02 }, { "FTenementCourt", 3, "neutral", 0.95, 1.08 }, { "FTenementCourtB", 3, "neutral", 0.95, 1.08 }, { "FTenementRise", 2, "neutral", 0.95, 1.05 }, { "FTerrace", 1, "neutral", 1.3, 1.45 }, { "FHouseA", 1, "neutral", 1.25, 1.38 } },
-	rune = { { "FTenementRowB", 2, "magic", 0.95, 1.02 }, { "FTenementCourtB", 2, "magic", 0.95, 1.05 }, { "FHouseC", 2, "magic", 1.3, 1.45 }, { "FTerrace", 1, "magic", 1.3, 1.45 }, { "FShop", 1, "magic", 1.3, 1.45 } },
-	foundry = { { "FFoundryWorks", 3, "swords", 0.95, 1.05 }, { "FWarehouse", 2, "unclaimed", 1.35, 1.5 }, { "FGarrison", 1, "swords", 0.95, 1 } },
-	caldera = { { "FForgeRow", 2, "swords", 0.95, 1.02 }, { "FWorkshopRow", 1, "neutral", 0.95, 1.02 }, { "FForgeHall", 2, "swords", 1.35, 1.5 }, { "FShop", 2, "neutral", 1.35, 1.5 }, { "FTenementCourt", 1, "magic", 0.95, 1.02 }, { "FGuildHall", 1, "neutral", 0.95, 1 }, { "FSmithYard", 1, "swords", 0.95, 1.02 }, { "FHouseD", 1, "magic", 1.25, 1.35 } },
-	flank = { { "FTenementRow", 2, "neutral", 0.92, 1.0 }, { "FHouseD", 2, "neutral", 1.1, 1.22 }, { "FHouseA", 2, "neutral", 1.1, 1.22 }, { "FHouseC", 2, "unclaimed", 1.15, 1.28 }, { "FShop", 1, "neutral", 1.15, 1.3 }, { "FTerrace", 1, "neutral", 1.15, 1.3 }, { "FHouseB", 1, "neutral", 1.2, 1.3 } },
-	flankrune = { { "FHouseC", 2, "magic", 1.15, 1.3 }, { "FTerrace", 1, "magic", 1.15, 1.3 }, { "FShop", 1, "magic", 1.15, 1.28 } },
-	flanksmith = { { "FForgeRow", 2, "swords", 0.92, 1.0 }, { "FForgeHall", 2, "swords", 1.15, 1.3 }, { "FSmithy", 2, "swords", 1.15, 1.3 }, { "FTerrace", 1, "neutral", 1.15, 1.25 } },
+	harbour = {
+		{ "FWorkshopRow", 2, "neutral", 0.95, 1.02 },
+		{ "FTradeHall", 2, "unclaimed", 0.95, 1.05 },
+		{ "FWarehouse", 2, "unclaimed", 1.3, 1.45 },
+		{ "FShop", 2, "neutral", 1.35, 1.5 },
+		{ "FTenementCourt", 1, "neutral", 0.95, 1.05 },
+		{ "FHouseD", 1, "unclaimed", 1.25, 1.4 },
+	},
+	civic = {
+		{ "FShop", 3, "neutral", 1.4, 1.6 },
+		{ "FWorkshopRow", 2, "neutral", 0.95, 1.02 },
+		{ "FForgeHall", 2, "swords", 1.4, 1.55 },
+		{ "FHouseD", 2, "neutral", 1.3, 1.45 },
+		{ "FTerrace", 1, "neutral", 1.35, 1.5 },
+		{ "FForgeRow", 1, "swords", 0.95, 1.02 },
+		{ "FGuildHall", 1, "neutral", 0.95, 1.05 },
+		{ "FMarketHall", 1, "neutral", 0.95, 1.02 },
+		{ "FTenementCourtB", 1, "neutral", 0.95, 1.05 },
+	},
+	smiths = {
+		{ "FForgeRow", 3, "swords", 0.95, 1.03 },
+		{ "FFoundryWorks", 2, "swords", 0.95, 1.05 },
+		{ "FSmithYard", 2, "swords", 0.95, 1.08 },
+		{ "FForgeHall", 2, "swords", 1.3, 1.5 },
+		{ "FTerrace", 1, "neutral", 1.3, 1.4 },
+		{ "FHouseD", 1, "neutral", 1.2, 1.35 },
+	},
+	market = {
+		{ "FWorkshopRow", 2, "neutral", 0.95, 1.02 },
+		{ "FShop", 3, "neutral", 1.35, 1.55 },
+		{ "FMarketHall", 1, "neutral", 0.95, 1.02 },
+		{ "FTenementCourt", 1, "neutral", 0.95, 1.05 },
+		{ "FHouseD", 1, "neutral", 1.25, 1.4 },
+		{ "FTerrace", 1, "magic", 1.3, 1.4 },
+	},
+	homes = {
+		{ "FTenementRow", 3, "neutral", 0.95, 1.02 },
+		{ "FTenementRowB", 3, "neutral", 0.95, 1.02 },
+		{ "FTenementCourt", 3, "neutral", 0.95, 1.08 },
+		{ "FTenementCourtB", 3, "neutral", 0.95, 1.08 },
+		{ "FTenementRise", 2, "neutral", 0.95, 1.05 },
+		{ "FTerrace", 1, "neutral", 1.3, 1.45 },
+		{ "FHouseA", 1, "neutral", 1.25, 1.38 },
+	},
+	rune = {
+		{ "FTenementRowB", 2, "magic", 0.95, 1.02 },
+		{ "FTenementCourtB", 2, "magic", 0.95, 1.05 },
+		{ "FHouseC", 2, "magic", 1.3, 1.45 },
+		{ "FTerrace", 1, "magic", 1.3, 1.45 },
+		{ "FShop", 1, "magic", 1.3, 1.45 },
+	},
+	foundry = {
+		{ "FFoundryWorks", 3, "swords", 0.95, 1.05 },
+		{ "FWarehouse", 2, "unclaimed", 1.35, 1.5 },
+		{ "FGarrison", 1, "swords", 0.95, 1 },
+	},
+	caldera = {
+		{ "FForgeRow", 2, "swords", 0.95, 1.02 },
+		{ "FWorkshopRow", 1, "neutral", 0.95, 1.02 },
+		{ "FForgeHall", 2, "swords", 1.35, 1.5 },
+		{ "FShop", 2, "neutral", 1.35, 1.5 },
+		{ "FTenementCourt", 1, "magic", 0.95, 1.02 },
+		{ "FGuildHall", 1, "neutral", 0.95, 1 },
+		{ "FSmithYard", 1, "swords", 0.95, 1.02 },
+		{ "FHouseD", 1, "magic", 1.25, 1.35 },
+	},
+	flank = {
+		{ "FTenementRow", 2, "neutral", 0.92, 1.0 },
+		{ "FHouseD", 2, "neutral", 1.1, 1.22 },
+		{ "FHouseA", 2, "neutral", 1.1, 1.22 },
+		{ "FHouseC", 2, "unclaimed", 1.15, 1.28 },
+		{ "FShop", 1, "neutral", 1.15, 1.3 },
+		{ "FTerrace", 1, "neutral", 1.15, 1.3 },
+		{ "FHouseB", 1, "neutral", 1.2, 1.3 },
+	},
+	flankrune = {
+		{ "FHouseC", 2, "magic", 1.15, 1.3 },
+		{ "FTerrace", 1, "magic", 1.15, 1.3 },
+		{ "FShop", 1, "magic", 1.15, 1.28 },
+	},
+	flanksmith = {
+		{ "FForgeRow", 2, "swords", 0.92, 1.0 },
+		{ "FForgeHall", 2, "swords", 1.15, 1.3 },
+		{ "FSmithy", 2, "swords", 1.15, 1.3 },
+		{ "FTerrace", 1, "neutral", 1.15, 1.25 },
+	},
 }
 Streets.GAP = { inner = { 1.5, 3.5 }, group = { 12, 22 }, run = { 1, 3 } }
-
 
 -- the new house types only join the mixes once their kit is loaded
 local function pruneMixes()
@@ -520,28 +646,180 @@ end
 local LOWER = {
 	name = "LowerTown",
 	streets = {
-		{ name = "EmberWay", width = 18, houses = { 1, -1 }, mix = "civic", lamps = 40, processional = true,
-			pts = { P(-1362, 0, 10.5), P(-1325, 0, 10.5), P(-1180, 0), P(-1092, 0), P(-1002, 0), P(-852, 0), P(-738, 0) } },
-		{ name = "QuayRow", width = 14, houses = { 1 }, mix = "harbour", lamps = 28,
-			pts = { P(-1318, -250, 10.5), P(-1324, -150, 10.5), P(-1325, -60, 10.5), P(-1325, 0, 10.5), P(-1322, 60, 10.5), P(-1314, 150, 10.5) } },
-		{ name = "LowerLane", width = 12, houses = { 1, -1 }, mix = "homes", lamps = 28,
-			pts = { P(-1185, -420), P(-1178, -300), P(-1170, -180), P(-1178, -80), P(-1180, 0), P(-1176, 80), P(-1172, 150), P(-1160, 270), P(-1150, 380) } },
-		{ name = "SlagRow", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "smiths", lamps = 30,
-			pts = { P(-1085, -380), P(-1078, -250), P(-1082, -120), P(-1092, 0), P(-1080, 120), P(-1070, 250), P(-1075, 360) } },
-		{ name = "AnvilStreet", width = 12, houses = { 1, -1 }, mix = "smiths", lamps = 26,
-			pts = { P(-1000, -500), P(-1004, -400), P(-998, -300), P(-990, -180), P(-1000, -80), P(-1002, 0), P(-1004, 80), P(-996, 180), P(-990, 300), P(-1000, 420), P(-990, 520) } },
-		{ name = "BellStreet", width = 12, houses = { 1, -1 }, mix = "market", lamps = 26,
-			pts = { P(-850, -260), P(-846, -150), P(-852, -70), P(-852, 0), P(-850, 130), P(-845, 250), P(-850, 370), P(-860, 480), P(-858, 560) } },
-		{ name = "UpperLane", width = 12, houses = { 1, -1 }, mix = "rune", lamps = 28,
-			pts = { P(-775, 140), P(-780, 260), P(-772, 380), P(-768, 500), P(-775, 610) } },
-		{ name = "WestStair", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 24,
-			pts = { P(-1250, -260), P(-1178, -300), P(-1110, -330), P(-1050, -300), P(-998, -300), P(-940, -330), P(-880, -380), P(-830, -440) } },
-		{ name = "NetStair", width = 11, houses = { 1, -1 }, mix = "harbour", lamps = 24,
-			pts = { P(-1290, 150), P(-1230, 200), P(-1160, 270), P(-1100, 230), P(-1050, 200), P(-990, 190), P(-920, 150), P(-850, 130) } },
-		{ name = "EastStair", width = 11, houses = { 1, -1 }, mix = "homes", lamps = 24,
-			pts = { P(-1150, 380), P(-1110, 420), P(-1050, 440), P(-1000, 420), P(-945, 430), P(-925, 380), P(-870, 390), P(-850, 370), P(-800, 380), P(-772, 380) } },
-		{ name = "RuneStair", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 24,
-			pts = { P(-990, 520), P(-940, 560), P(-905, 590), P(-860, 580), P(-858, 560) } },
+		{
+			name = "EmberWay",
+			width = 18,
+			houses = { 1, -1 },
+			mix = "civic",
+			lamps = 40,
+			processional = true,
+			pts = {
+				P(-1362, 0, 10.5),
+				P(-1325, 0, 10.5),
+				P(-1180, 0),
+				P(-1092, 0),
+				P(-1002, 0),
+				P(-852, 0),
+				P(-738, 0),
+			},
+		},
+		{
+			name = "QuayRow",
+			width = 14,
+			houses = { 1 },
+			mix = "harbour",
+			lamps = 28,
+			pts = {
+				P(-1318, -250, 10.5),
+				P(-1324, -150, 10.5),
+				P(-1325, -60, 10.5),
+				P(-1325, 0, 10.5),
+				P(-1322, 60, 10.5),
+				P(-1314, 150, 10.5),
+			},
+		},
+		{
+			name = "LowerLane",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "homes",
+			lamps = 28,
+			pts = {
+				P(-1185, -420),
+				P(-1178, -300),
+				P(-1170, -180),
+				P(-1178, -80),
+				P(-1180, 0),
+				P(-1176, 80),
+				P(-1172, 150),
+				P(-1160, 270),
+				P(-1150, 380),
+			},
+		},
+		{
+			name = "SlagRow",
+			width = 28,
+			canal = 9.6,
+			houses = { 1, -1 },
+			mix = "smiths",
+			lamps = 30,
+			pts = {
+				P(-1085, -380),
+				P(-1078, -250),
+				P(-1082, -120),
+				P(-1092, 0),
+				P(-1080, 120),
+				P(-1070, 250),
+				P(-1075, 360),
+			},
+		},
+		{
+			name = "AnvilStreet",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "smiths",
+			lamps = 26,
+			pts = {
+				P(-1000, -500),
+				P(-1004, -400),
+				P(-998, -300),
+				P(-990, -180),
+				P(-1000, -80),
+				P(-1002, 0),
+				P(-1004, 80),
+				P(-996, 180),
+				P(-990, 300),
+				P(-1000, 420),
+				P(-990, 520),
+			},
+		},
+		{
+			name = "BellStreet",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "market",
+			lamps = 26,
+			pts = {
+				P(-850, -260),
+				P(-846, -150),
+				P(-852, -70),
+				P(-852, 0),
+				P(-850, 130),
+				P(-845, 250),
+				P(-850, 370),
+				P(-860, 480),
+				P(-858, 560),
+			},
+		},
+		{
+			name = "UpperLane",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "rune",
+			lamps = 28,
+			pts = { P(-775, 140), P(-780, 260), P(-772, 380), P(-768, 500), P(-775, 610) },
+		},
+		{
+			name = "WestStair",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "homes",
+			lamps = 24,
+			pts = {
+				P(-1250, -260),
+				P(-1178, -300),
+				P(-1110, -330),
+				P(-1050, -300),
+				P(-998, -300),
+				P(-940, -330),
+				P(-880, -380),
+				P(-830, -440),
+			},
+		},
+		{
+			name = "NetStair",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "harbour",
+			lamps = 24,
+			pts = {
+				P(-1290, 150),
+				P(-1230, 200),
+				P(-1160, 270),
+				P(-1100, 230),
+				P(-1050, 200),
+				P(-990, 190),
+				P(-920, 150),
+				P(-850, 130),
+			},
+		},
+		{
+			name = "EastStair",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "homes",
+			lamps = 24,
+			pts = {
+				P(-1150, 380),
+				P(-1110, 420),
+				P(-1050, 440),
+				P(-1000, 420),
+				P(-945, 430),
+				P(-925, 380),
+				P(-870, 390),
+				P(-850, 370),
+				P(-800, 380),
+				P(-772, 380),
+			},
+		},
+		{
+			name = "RuneStair",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "rune",
+			lamps = 24,
+			pts = { P(-990, 520), P(-940, 560), P(-905, 590), P(-860, 580), P(-858, 560) },
+		},
 	},
 	plazas = {
 		{ c = P(-722, 0), r = 42, kind = "market", match = "EmberWay" },
@@ -573,31 +851,83 @@ local function legs(sg: number, side: string)
 		for j, b in { 130, 200, 270, 340, 405 } do
 			table.insert(pts, P(a + (if j % 2 == 0 then 3 else -3) + (i % 2) * 2, sg * b))
 		end
-		table.insert(list, { name = side .. "Leg" .. i, width = 11, houses = { 1 }, mix = if i < 3 then "flank" elseif sg > 0 then "flankrune" else "flanksmith", lamps = 26, pts = pts })
+		table.insert(
+			list,
+			{
+				name = side .. "Leg" .. i,
+				width = 11,
+				houses = { 1 },
+				mix = if i < 3 then "flank" elseif sg > 0 then "flankrune" else "flanksmith",
+				lamps = 26,
+				pts = pts,
+			}
+		)
 	end
 	for i = 1, 4 do
 		local a0, a1 = rows[i], rows[i + 1]
 		local b = if i % 2 == 1 then 405 else 130
 		local bend = b + (if i % 2 == 1 then 12 else -10)
-		table.insert(list, { name = side .. "Steps" .. i, width = 11, houses = { 1 }, mix = "flank", lamps = 22, pts = { P(a0 + (if i % 2 == 0 then 1 else -1), sg * b), P((a0 + a1) / 2, sg * bend), P(a1, sg * b) } })
+		table.insert(
+			list,
+			{
+				name = side .. "Steps" .. i,
+				width = 11,
+				houses = { 1 },
+				mix = "flank",
+				lamps = 22,
+				pts = { P(a0 + (if i % 2 == 0 then 1 else -1), sg * b), P((a0 + a1) / 2, sg * bend), P(a1, sg * b) },
+			}
+		)
 	end
 	local linkFrom = if sg > 0 then P(-780, 260) else P(-850, -260)
-	table.insert(list, { name = side .. "Link", width = 11, houses = { 1 }, mix = "flank", lamps = 26, pts = { linkFrom, P(-720, sg * 258), P(-670, sg * 252), P(-631, sg * 270) } })
-	table.insert(list, { name = side .. "Foot", width = 11, houses = {}, lamps = 30, pts = { P(-700, sg * 55), P(-662, sg * 95), P(-631, sg * 130) } })
+	table.insert(
+		list,
+		{
+			name = side .. "Link",
+			width = 11,
+			houses = { 1 },
+			mix = "flank",
+			lamps = 26,
+			pts = { linkFrom, P(-720, sg * 258), P(-670, sg * 252), P(-631, sg * 270) },
+		}
+	)
+	table.insert(
+		list,
+		{
+			name = side .. "Foot",
+			width = 11,
+			houses = {},
+			lamps = 30,
+			pts = { P(-700, sg * 55), P(-662, sg * 95), P(-631, sg * 130) },
+		}
+	)
 	-- side exits off the grand stair's first two landings, down or up to the nearest lane
 	local S = Shape.Stair
 	for n, leg in { [0] = -506, [1] = -388 } do
 		local a = S.from + n * (S.run + S.landing) + S.run + 10
 		local y = S.bottom + S.rise * (n + 1)
-		table.insert(list, { name = side .. "Exit" .. n, width = 11, houses = {}, lamps = 30, pts = { P(a, sg * 31, y), P(a + 14, sg * 75), P(leg - 1, sg * 130) } })
+		table.insert(
+			list,
+			{
+				name = side .. "Exit" .. n,
+				width = 11,
+				houses = {},
+				lamps = 30,
+				pts = { P(a, sg * 31, y), P(a + 14, sg * 75), P(leg - 1, sg * 130) },
+			}
+		)
 	end
 	return list
 end
 
-local FLANKS = { name = "StairFlanks", streets = {}, plazas = {
-	{ c = P(-566, -270), r = 14, kind = "shrine" },
-	{ c = P(-446, 270), r = 14, kind = "brazier" },
-} }
+local FLANKS = {
+	name = "StairFlanks",
+	streets = {},
+	plazas = {
+		{ c = P(-566, -270), r = 14, kind = "shrine" },
+		{ c = P(-446, 270), r = 14, kind = "brazier" },
+	},
+}
 for _, s in legs(-1, "West") do
 	table.insert(FLANKS.streets, s)
 end
@@ -608,24 +938,93 @@ end
 local CALDERA = {
 	name = "Caldera",
 	streets = {
-		{ name = "KingsAvenue", width = 16, houses = { 1, -1 }, mix = "caldera", lamps = 24,
-			pts = { P(205, 0, 256), P(270, 8, 258), P(340, 0, 257), P(430, -14, 256), P(520, -38, 256), P(605, -56, 258) } },
-		{ name = "SlagCanal", width = 28, canal = 9.6, houses = { 1, -1 }, mix = "smiths", lamps = 30,
-			pts = { P(522, 150, 256), P(470, 168, 256), P(400, 166, 258), P(335, 160, 259), P(275, 150, 261) } },
-		{ name = "RuneRing", width = 12, houses = { 1, -1 }, mix = "rune", lamps = 24,
-			pts = { P(268, -50, 259), P(320, -150, 260), P(400, -188, 261), P(480, -198, 261), P(560, -170, 260), P(622, -128, 261) } },
-		{ name = "FurnaceLane", width = 11, houses = { 1, -1 }, mix = "smiths", lamps = 24,
-			pts = { P(340, 0, 257), P(352, 60, 257), P(362, 120, 258), P(368, 163, 258) } },
-		{ name = "LanternLane", width = 11, houses = { 1, -1 }, mix = "caldera", lamps = 24,
-			pts = { P(430, -14, 256), P(436, -80, 256), P(450, -140, 259), P(470, -196, 261) } },
-		{ name = "LakeLane", width = 12, houses = { 1, -1 }, mix = "caldera", lamps = 24,
-			pts = { P(520, -38, 256), P(528, 30, 255), P(505, 100, 255), P(478, 166, 256) } },
-		{ name = "TierStair", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 22,
-			pts = { P(470, -196, 261), P(478, -222, 269), P(492, -246, 277) } },
-		{ name = "TierWalk", width = 11, houses = { 1, -1 }, mix = "rune", lamps = 24,
-			pts = { P(400, -236, 276), P(450, -242, 277), P(492, -246, 277), P(540, -232, 280) } },
-		{ name = "HallSide", width = 11, houses = { 1, -1 }, mix = "caldera", lamps = 24,
-			pts = { P(560, -170, 260), P(600, -110, 259), P(605, -56, 258) } },
+		{
+			name = "KingsAvenue",
+			width = 16,
+			houses = { 1, -1 },
+			mix = "caldera",
+			lamps = 24,
+			pts = {
+				P(205, 0, 256),
+				P(270, 8, 258),
+				P(340, 0, 257),
+				P(430, -14, 256),
+				P(520, -38, 256),
+				P(605, -56, 258),
+			},
+		},
+		{
+			name = "SlagCanal",
+			width = 28,
+			canal = 9.6,
+			houses = { 1, -1 },
+			mix = "smiths",
+			lamps = 30,
+			pts = { P(522, 150, 256), P(470, 168, 256), P(400, 166, 258), P(335, 160, 259), P(275, 150, 261) },
+		},
+		{
+			name = "RuneRing",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "rune",
+			lamps = 24,
+			pts = {
+				P(268, -50, 259),
+				P(320, -150, 260),
+				P(400, -188, 261),
+				P(480, -198, 261),
+				P(560, -170, 260),
+				P(622, -128, 261),
+			},
+		},
+		{
+			name = "FurnaceLane",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "smiths",
+			lamps = 24,
+			pts = { P(340, 0, 257), P(352, 60, 257), P(362, 120, 258), P(368, 163, 258) },
+		},
+		{
+			name = "LanternLane",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "caldera",
+			lamps = 24,
+			pts = { P(430, -14, 256), P(436, -80, 256), P(450, -140, 259), P(470, -196, 261) },
+		},
+		{
+			name = "LakeLane",
+			width = 12,
+			houses = { 1, -1 },
+			mix = "caldera",
+			lamps = 24,
+			pts = { P(520, -38, 256), P(528, 30, 255), P(505, 100, 255), P(478, 166, 256) },
+		},
+		{
+			name = "TierStair",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "rune",
+			lamps = 22,
+			pts = { P(470, -196, 261), P(478, -222, 269), P(492, -246, 277) },
+		},
+		{
+			name = "TierWalk",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "rune",
+			lamps = 24,
+			pts = { P(400, -236, 276), P(450, -242, 277), P(492, -246, 277), P(540, -232, 280) },
+		},
+		{
+			name = "HallSide",
+			width = 11,
+			houses = { 1, -1 },
+			mix = "caldera",
+			lamps = 24,
+			pts = { P(560, -170, 260), P(600, -110, 259), P(605, -56, 258) },
+		},
 	},
 	plazas = {
 		{ c = P(232, 4, 257), r = 26, kind = "brazier" },
@@ -657,10 +1056,24 @@ local function squareCentre(pz: any, c: Vector3)
 		-- watch towers either side of the stair foot, answering the pair at the dock gate
 		for _, sgn in { -1, 1 } do
 			local q = c + flat(ALONG) * 28 + flat(SIDE) * sgn * 38
-			Streets.landmark("Landmarks", "FTower", Vector3.new(q.X, c.Y - 0.2, q.Z), face(-SIDE * sgn), 1.15, { force = true, village = "Forge" })
+			Streets.landmark(
+				"Landmarks",
+				"FTower",
+				Vector3.new(q.X, c.Y - 0.2, q.Z),
+				face(-SIDE * sgn),
+				1.15,
+				{ force = true, village = "Forge" }
+			)
 		end
 	elseif kind == "bell" then
-		local m = Streets.landmark("Landmarks", if pieceData("FBellTower") and not missing.FBellTower then "FBellTower" else "FTower", c + flat(ALONG) * (pz.r * 0.35), YAW_UP + math.pi, 1.0, { force = true, pad = false, roof = "magic", village = "Forge", street = "square" })
+		local m = Streets.landmark(
+			"Landmarks",
+			if pieceData("FBellTower") and not missing.FBellTower then "FBellTower" else "FTower",
+			c + flat(ALONG) * (pz.r * 0.35),
+			YAW_UP + math.pi,
+			1.0,
+			{ force = true, pad = false, roof = "magic", village = "Forge", street = "square" }
+		)
 		if m then
 			Streets.claim(c, 6, "plaza")
 		end
@@ -680,7 +1093,10 @@ local function squareCentre(pz: any, c: Vector3)
 	elseif kind == "arrival" then
 		-- the landing square: quest board facing the piers, braziers either side of the road up
 		Training.questBoard(c + flat(SIDE) * 15 - flat(ALONG) * 4, -flat(ALONG))
-		Streets.reserveBox(CFrame.new(c + flat(SIDE) * 15 - flat(ALONG) * 4) * CFrame.Angles(0, YAW_UP, 0), Vector3.new(6, 0, 10))
+		Streets.reserveBox(
+			CFrame.new(c + flat(SIDE) * 15 - flat(ALONG) * 4) * CFrame.Angles(0, YAW_UP, 0),
+			Vector3.new(6, 0, 10)
+		)
 		for _, s in { -1, 1 } do
 			plazaPiece("Props", "FBrazier", c + flat(ALONG) * 14 + flat(SIDE) * s * 11, 0, 1.15, 2)
 		end
@@ -719,14 +1135,27 @@ local function squareRim(pz: any, c: Vector3)
 		end
 		local inward = flat(c - q)
 		if n < stalls and i % 3 == 1 then
-			local m = Streets.landmark("Stalls", "FStall", Vector3.new(q.X, c.Y, q.Z) + inward.Unit * 1.5, face(inward), 1, { force = true, pad = false, house = false })
+			local m = Streets.landmark(
+				"Stalls",
+				"FStall",
+				Vector3.new(q.X, c.Y, q.Z) + inward.Unit * 1.5,
+				face(inward),
+				1,
+				{ force = true, pad = false, house = false }
+			)
 			if m then
 				n += 1
 			end
 		elseif i % 3 == 0 then
 			Streets.piece("Lamps", "FSLamp", CFrame.new(q.X, c.Y, q.Z) * CFrame.Angles(0, face(inward), 0), Vector3.one)
 		elseif i % 3 == 2 then
-			put("Props", pick({ "FBannerS", "FBannerM", "FBrazierLow", "Barrel" }), Vector3.new(q.X, c.Y, q.Z), face(inward), 1)
+			put(
+				"Props",
+				pick({ "FBannerS", "FBannerM", "FBrazierLow", "Barrel" }),
+				Vector3.new(q.X, c.Y, q.Z),
+				face(inward),
+				1
+			)
 		end
 		Streets.claim(q, 2, "plaza")
 	end
@@ -739,7 +1168,14 @@ local function setPiece(sp: any, byName: any)
 	if name == "FTower" then
 		local g = W(a, b)
 		local y = if road then Streets.yAt(road, (g - W(-1362, 0)):Dot(ALONG)) else (onGround(g) or g).Y
-		Streets.landmark("Landmarks", "FTower", Vector3.new(g.X, y - 0.2, g.Z), face(SIDE * -sgn), k, { village = "Forge" })
+		Streets.landmark(
+			"Landmarks",
+			"FTower",
+			Vector3.new(g.X, y - 0.2, g.Z),
+			face(SIDE * -sgn),
+			k,
+			{ village = "Forge" }
+		)
 		return
 	end
 	local f = Streets.footprint(name)
@@ -747,7 +1183,14 @@ local function setPiece(sp: any, byName: any)
 	local ob = sgn * (math.abs(b) + (f.half.Z - f.centre.Z) * u)
 	local g = W(a - f.centre.X * u * 0, ob)
 	local y = if road then Streets.yAt(road, (W(a, 0) - W(-1362, 0)):Dot(ALONG)) else (onGround(g) or g).Y
-	local m = Streets.landmark("Houses", name, Vector3.new(g.X, y - 0.12, g.Z), face(SIDE * -sgn), k, { roof = roof, village = "LowerTown", street = "EmberWay" })
+	local m = Streets.landmark(
+		"Houses",
+		name,
+		Vector3.new(g.X, y - 0.12, g.Z),
+		face(SIDE * -sgn),
+		k,
+		{ roof = roof, village = "LowerTown", street = "EmberWay" }
+	)
 	if not m then
 		warn("set piece did not fit: " .. name .. " at " .. a .. "," .. b)
 	end
@@ -764,8 +1207,18 @@ local function processional(st: any)
 		if not Streets.onFlight(st, s - 3, s + 3) then
 			for _, sgn in { -1, 1 } do
 				local q = p + side * sgn * (st.width / 2 - 1.3)
-				if not Streets.inZone(q, 2.4) and not Streets.inBox(q, 1.0) and Streets.freeOn(q, 1.2, "street:" .. st.name) then
-					put("Props", if n % 2 == 0 then "FBannerM" else "FBrazier", Vector3.new(q.X, y, q.Z), face(-side * sgn), 1.05)
+				if
+					not Streets.inZone(q, 2.4)
+					and not Streets.inBox(q, 1.0)
+					and Streets.freeOn(q, 1.2, "street:" .. st.name)
+				then
+					put(
+						"Props",
+						if n % 2 == 0 then "FBannerM" else "FBrazier",
+						Vector3.new(q.X, y, q.Z),
+						face(-side * sgn),
+						1.05
+					)
 					Streets.claim(q, 1.6, "prop")
 				end
 			end
@@ -869,7 +1322,12 @@ local function harbour()
 			local side = Vector3.new(-dir.Z, 0, dir.X)
 			for _, s in { -1, 1 } do
 				if (i + (if s > 0 then 1 else 0)) % 2 == 0 then
-					put("Piers", if i % 4 == 0 then "PostLamp" else "PostBare", p + side * s * 6.6 + Vector3.new(0, 3.8, 0), face(dir))
+					put(
+						"Piers",
+						if i % 4 == 0 then "PostLamp" else "PostBare",
+						p + side * s * 6.6 + Vector3.new(0, 3.8, 0),
+						face(dir)
+					)
 				end
 			end
 			claim(p, 8)
@@ -886,7 +1344,14 @@ local function harbour()
 	-- crates and carts along the quay apron below the houses
 	for _ = 1, 30 do
 		local p = W(rng:NextNumber(-1380, -1335), rng:NextNumber(-260, 160))
-		place("Props", pick({ "Crate", "Barrel", "FIngots", "FCart", "Crate", "FCoal" }), p, rng:NextNumber(0, 6.28), nil, 3)
+		place(
+			"Props",
+			pick({ "Crate", "Barrel", "FIngots", "FCart", "Crate", "FCoal" }),
+			p,
+			rng:NextNumber(0, 6.28),
+			nil,
+			3
+		)
 	end
 end
 
@@ -896,7 +1361,10 @@ local function grandStair()
 	local S = Shape.Stair
 	local step = S.run + S.landing
 	local mid = (S.from + S.to) / 2
-	Streets.reserveBox(CFrame.new(W(mid, 0)) * CFrame.Angles(0, YAW_UP, 0), Vector3.new(31, 0, (S.to - S.from) / 2 + 10))
+	Streets.reserveBox(
+		CFrame.new(W(mid, 0)) * CFrame.Angles(0, YAW_UP, 0),
+		Vector3.new(31, 0, (S.to - S.from) / 2 + 10)
+	)
 	local foot = W(S.from - 13, 0)
 	local low = probe(foot)
 	if low then
@@ -911,7 +1379,17 @@ local function grandStair()
 		for j = 0, 4 do
 			local a = a0 + j * 14
 			local y = S.bottom + S.rise * (i + j / 5)
-			put("Stair", "FSGrand", W(a, 0) + UP * y, YAW_UP, Vector3.new(1, S.rise / 5 / (StreetData.grand.rise * 6 * SCALE), 14 / (StreetData.grand.run * 6 * SCALE)))
+			put(
+				"Stair",
+				"FSGrand",
+				W(a, 0) + UP * y,
+				YAW_UP,
+				Vector3.new(
+					1,
+					S.rise / 5 / (StreetData.grand.rise * 6 * SCALE),
+					14 / (StreetData.grand.run * 6 * SCALE)
+				)
+			)
 			for _, s in { -1, 1 } do
 				put("Stair", "FParapet", W(a, s * 29.9) + UP * y, YAW_UP)
 			end
@@ -925,7 +1403,13 @@ local function grandStair()
 			local a = a0 + S.run
 			local y = S.bottom + S.rise * (i + 1)
 			for r = 0, 1 do
-				put("Stair", "FSGrandLanding", W(a + r * 19.85, 0) + UP * y, YAW_UP, Vector3.new(1, 1, 19.85 / (12.4 * SCALE)))
+				put(
+					"Stair",
+					"FSGrandLanding",
+					W(a + r * 19.85, 0) + UP * y,
+					YAW_UP,
+					Vector3.new(1, 1, 19.85 / (12.4 * SCALE))
+				)
 			end
 			for _, s in { -1, 1 } do
 				for r = 0, 1 do
@@ -935,7 +1419,13 @@ local function grandStair()
 					end
 				end
 				put("Stair", "FBrazier", W(a + 30, s * 24) + UP * y, 0, 1.0)
-				put("Stair", if (i + (if s > 0 then 1 else 0)) % 2 == 0 then "FBannerS" else "FBannerM", W(a + 36, s * 25) + UP * y, face(-ALONG), 1.0)
+				put(
+					"Stair",
+					if (i + (if s > 0 then 1 else 0)) % 2 == 0 then "FBannerS" else "FBannerM",
+					W(a + 36, s * 25) + UP * y,
+					face(-ALONG),
+					1.0
+				)
 			end
 			if i == 2 then
 				put("Landmarks", "FSShrine", W(a + 20, -22) + UP * y, face(SIDE), 1.2)
@@ -969,7 +1459,13 @@ local function gateAndTunnel()
 		local a, s = rng:NextNumber(0, 140), if rng:NextNumber() < 0.5 then -1 else 1
 		local p = onGround(W(a, s * rng:NextNumber(42, 50)))
 		if p then
-			put("Cliffs", pick({ "FCrystalA", "FCrystalB", "FCrystalB" }), p - UP * rng:NextNumber(0.5, 2), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 2.4))
+			put(
+				"Cliffs",
+				pick({ "FCrystalA", "FCrystalB", "FCrystalB" }),
+				p - UP * rng:NextNumber(0.5, 2),
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(1.2, 2.4)
+			)
 		end
 	end
 end
@@ -985,7 +1481,10 @@ local function calderaFixtures()
 		local at = hall:GetPivot()
 		local doorAt = at:PointToWorldSpace(Vector3.new(0, 0, -(22 + 3.4) * SCALE * 1.35))
 		local out = at.LookVector
-		table.insert(Streets.zones, { cf = CFrame.lookAt(doorAt, doorAt + out) * CFrame.new(0, 0, -6), half = Vector3.new(8, 0, 6) })
+		table.insert(
+			Streets.zones,
+			{ cf = CFrame.lookAt(doorAt, doorAt + out) * CFrame.new(0, 0, -6), half = Vector3.new(8, 0, 6) }
+		)
 		light(at:PointToWorldSpace(Vector3.new(0, 30, -66)), hall, LAMP, 60, 1.4)
 	end
 	local lake = W(575, 120)
@@ -1035,16 +1534,33 @@ local function calderaFixtures()
 	end
 	for _ = 1, 70 do
 		local ang = rng:NextNumber(0, math.pi * 2)
-		local p = W(478 + math.cos(ang) * 0.27 * 1406 * rng:NextNumber(0.95, 1.12), math.sin(ang) * 0.25 * 1406 * rng:NextNumber(0.95, 1.12))
+		local p = W(
+			478 + math.cos(ang) * 0.27 * 1406 * rng:NextNumber(0.95, 1.12),
+			math.sin(ang) * 0.25 * 1406 * rng:NextNumber(0.95, 1.12)
+		)
 		local hit = probe(p)
 		if hit and hit.Material ~= Enum.Material.Water then
-			put("Cliffs", pick({ "FCrystalA", "FCrystalB" }), hit.Position - UP * rng:NextNumber(0.5, 2.5), rng:NextNumber(0, 6.28), rng:NextNumber(1.2, 3.2))
+			put(
+				"Cliffs",
+				pick({ "FCrystalA", "FCrystalB" }),
+				hit.Position - UP * rng:NextNumber(0.5, 2.5),
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(1.2, 3.2)
+			)
 		end
 	end
 end
 
 local function foundries()
-	for _, s in { { "FFoundry", -790, -520, 1.2 }, { "FFoundry", -870, -500, 1.05 }, { "FChimney", -770, -430, 1.4 }, { "FChimney", -850, -540, 1.2 }, { "FBoiler", -800, -410, 1.1 } } do
+	for _, s in
+		{
+			{ "FFoundry", -790, -520, 1.2 },
+			{ "FFoundry", -870, -500, 1.05 },
+			{ "FChimney", -770, -430, 1.4 },
+			{ "FChimney", -850, -540, 1.2 },
+			{ "FBoiler", -800, -410, 1.1 },
+		}
+	do
 		local m = landmark("Landmarks", s[1], s[2], s[3], flat(W(-820, -470) - W(s[2], s[3])), s[4], "unclaimed")
 		if m and s[1] == "FFoundry" then
 			m:SetAttribute("Foundry", true)
@@ -1089,18 +1605,32 @@ local function wilds()
 		if slope > 0.45 and made.rocks < 600 and free(h, 9) then
 			made.rocks += 1
 			local big = rng:NextNumber()
-			local name = if big < 0.3 then "FBasaltA" elseif big < 0.6 then "FBasaltB" elseif big < 0.8 then "FBasaltC" elseif big < 0.9 then "FSColumns" else "FSScree"
+			local name = if big < 0.3
+				then "FBasaltA"
+				elseif big < 0.6 then "FBasaltB"
+				elseif big < 0.8 then "FBasaltC"
+				elseif big < 0.9 then "FSColumns"
+				else "FSScree"
 			put("Cliffs", name, h - UP * 1.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.6))
 			claim(h, 10)
 		elseif slope < 0.45 and made.trees < 380 and free(h, 5) then
 			made.trees += 1
-			local name = if h.Y < 70 then pick({ "FPine", "FSEmberTree", "FPineB", "FSEmberTreeB" }) elseif h.Y < 200 then pick({ "FPineB", "FDeadTree", "FSEmberTree", "FPine" }) else pick({ "FDeadTree", "FDeadTreeB", "FSEmberTreeB" })
+			local name = if h.Y < 70
+				then pick({ "FPine", "FSEmberTree", "FPineB", "FSEmberTreeB" })
+				elseif h.Y < 200 then pick({ "FPineB", "FDeadTree", "FSEmberTree", "FPine" })
+				else pick({ "FDeadTree", "FDeadTreeB", "FSEmberTreeB" })
 			put("Trees", name, h - UP * 0.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.85, 1.4))
 			claim(h, 5)
 			for _ = 1, rng:NextInteger(0, 3) do
 				local g = onGround(h + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9)))
 				if g and free(g, 1) then
-					put("Greenery", pick({ "BushB", "BushA", "FlowersP", "BushB" }), g, rng:NextNumber(0, 6.28), rng:NextNumber(0.6, 1.2))
+					put(
+						"Greenery",
+						pick({ "BushB", "BushA", "FlowersP", "BushB" }),
+						g,
+						rng:NextNumber(0, 6.28),
+						rng:NextNumber(0.6, 1.2)
+					)
 				end
 			end
 		end
@@ -1147,9 +1677,30 @@ end
 -- the bare ash slopes between the town and the caldera rim get small natural clusters: basalt columns and scree, ember
 -- groves with tufts in the hollows, steaming vents with glowing cracks, shrines with braziers, and short retaining walls
 -- along the contour. Everything sits on the ground and keeps well clear of streets, stairs, houses and doors.
-local KEEP_OUT = { "Training", "Houses", "Stairs", "Walls", "Lamps", "Landmarks", "Bridges", "Stalls", "Props", "Stair", "Canals", "Lanterns", "Piers", "Slag", "Lava" }
+local KEEP_OUT = {
+	"Training",
+	"Houses",
+	"Stairs",
+	"Walls",
+	"Lamps",
+	"Landmarks",
+	"Bridges",
+	"Stalls",
+	"Props",
+	"Stair",
+	"Canals",
+	"Lanterns",
+	"Piers",
+	"Slag",
+	"Lava",
+}
 local WALL_HEIGHT = 10.4
-local STREET_MATS = { [Enum.Material.Cobblestone] = true, [Enum.Material.Brick] = true, [Enum.Material.Asphalt] = true, [Enum.Material.Pavement] = true }
+local STREET_MATS = {
+	[Enum.Material.Cobblestone] = true,
+	[Enum.Material.Brick] = true,
+	[Enum.Material.Asphalt] = true,
+	[Enum.Material.Pavement] = true,
+}
 
 local function flanks(root: Instance): { [string]: number }
 	local made = { clusters = 0, models = 0, cracks = 0, dropped = 0 }
@@ -1168,7 +1719,9 @@ local function flanks(root: Instance): { [string]: number }
 		if #workspace:GetPartBoundsInRadius(p, r, near) > 0 or not Streets.free(p, r) then
 			return false
 		end
-		for _, d in { Vector3.zero, Vector3.new(r, 0, 0), Vector3.new(-r, 0, 0), Vector3.new(0, 0, r), Vector3.new(0, 0, -r) } do
+		for _, d in
+			{ Vector3.zero, Vector3.new(r, 0, 0), Vector3.new(-r, 0, 0), Vector3.new(0, 0, r), Vector3.new(0, 0, -r) }
+		do
 			local hit = probe(p + d)
 			if not hit or STREET_MATS[hit.Material] or not dry(hit) then
 				return false
@@ -1191,7 +1744,14 @@ local function flanks(root: Instance): { [string]: number }
 		local cf, size = m:GetBoundingBox()
 		local bottom = cf.Position.Y - size.Y / 2
 		local worst = 0
-		for _, c in { Vector3.new(0.3, 0, 0.3), Vector3.new(-0.3, 0, 0.3), Vector3.new(0.3, 0, -0.3), Vector3.new(-0.3, 0, -0.3) } do
+		for _, c in
+			{
+				Vector3.new(0.3, 0, 0.3),
+				Vector3.new(-0.3, 0, 0.3),
+				Vector3.new(0.3, 0, -0.3),
+				Vector3.new(-0.3, 0, -0.3),
+			}
+		do
 			local q = cf:PointToWorldSpace(size * c)
 			local hit = probe(q)
 			if not hit then
@@ -1234,7 +1794,11 @@ local function flanks(root: Instance): { [string]: number }
 			c.Name = "Crack"
 			c.Material = Enum.Material.Neon
 			c.Color = Color3.fromRGB(232, 74, 20)
-			c.Size = Vector3.new(rng:NextNumber(0.14, 0.3) * (0.4 + left / len), 0.3, (b.Position - a.Position).Magnitude + 0.15)
+			c.Size = Vector3.new(
+				rng:NextNumber(0.14, 0.3) * (0.4 + left / len),
+				0.3,
+				(b.Position - a.Position).Magnitude + 0.15
+			)
 			c.CFrame = CFrame.lookAt(mid, b.Position) * CFrame.new(0, -0.08, 0)
 			c.Anchored = true
 			c.CanCollide = false
@@ -1290,11 +1854,21 @@ local function flanks(root: Instance): { [string]: number }
 			return nil
 		end
 		if roll < 0.26 then
-			add(pick({ "FSColumns", "FSColumns", "FSColumnsB" }), h - UP * 0.8, rng:NextNumber(0, 6.28), rng:NextNumber(1.1, 2.1))
+			add(
+				pick({ "FSColumns", "FSColumns", "FSColumnsB" }),
+				h - UP * 0.8,
+				rng:NextNumber(0, 6.28),
+				rng:NextNumber(1.1, 2.1)
+			)
 			for _ = 1, rng:NextInteger(1, 2) do
 				local q = near2(9)
 				if q then
-					add(pick({ "FBasaltA", "FBasaltB", "FBasaltC" }), q - UP * 1.2, rng:NextNumber(0, 6.28), rng:NextNumber(0.7, 1.3))
+					add(
+						pick({ "FBasaltA", "FBasaltB", "FBasaltC" }),
+						q - UP * 1.2,
+						rng:NextNumber(0, 6.28),
+						rng:NextNumber(0.7, 1.3)
+					)
 				end
 			end
 			local q = onGround(h + down * rng:NextNumber(7, 11))
@@ -1305,7 +1879,12 @@ local function flanks(root: Instance): { [string]: number }
 			for _ = 1, rng:NextInteger(2, 5) do
 				local q = near2(12)
 				if q then
-					add(pick({ "FSEmberTree", "FSEmberTreeB", "FSEmberTreeB", "FDeadTree" }), q - UP * 0.5, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.35))
+					add(
+						pick({ "FSEmberTree", "FSEmberTreeB", "FSEmberTreeB", "FDeadTree" }),
+						q - UP * 0.5,
+						rng:NextNumber(0, 6.28),
+						rng:NextNumber(0.8, 1.35)
+					)
 				end
 			end
 			for _ = 1, rng:NextInteger(3, 6) do
@@ -1464,7 +2043,17 @@ function ForgeVibeBuild.build(opts: any?)
 	root.Name = "ForgeVibe"
 	root:SetAttribute("StreetFirst", true)
 	root.Parent = workspace
-	Streets.begin({ root = root, put = put, make = make, pieceData = pieceData, colliderData = colliderData, markData = markData, rng = rng, hint = hintY, roof = roofY })
+	Streets.begin({
+		root = root,
+		put = put,
+		make = make,
+		pieceData = pieceData,
+		colliderData = colliderData,
+		markData = markData,
+		rng = rng,
+		hint = hintY,
+		roof = roofY,
+	})
 	Training.begin({ root = root, put = put, group = group, light = light, fire = fire })
 	pruneMixes()
 	reserveExisting()
@@ -1498,7 +2087,18 @@ function ForgeVibeBuild.build(opts: any?)
 	require(script.Parent.WeaponDress).forge(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	local settled = PropSettle.run(root, PropSettle.FORGE, nil, true)
-	print("ForgeVibeBuild: settled", settled.settled, "lifted", settled.lifted, "of", settled.checked, "props onto the ground")
+	print(
+		"ForgeVibeBuild: settled",
+		settled.settled,
+		"lifted",
+		settled.lifted,
+		"of",
+		settled.checked,
+		"props onto the ground"
+	)
+	-- after the doors and doorsteps are final: the furnaces and door panels are placed against the finished walls
+	local stone = require(script.Parent.ForgeStoneStyle).run(root)
+	print("ForgeVibeBuild: stone restyle", stone.styled, "buildings,", stone.parts, "parts")
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
@@ -1512,8 +2112,26 @@ function ForgeVibeBuild.build(opts: any?)
 	end
 	local s = Streets.stats
 	return {
-		houses = s.houses, blocks = s.blocks, posts = #Training.posts, flights = s.flights, bridges = s.bridges, lamps = s.lamps, walls = s.walls, rejected = s.rejected, types = s.types,
-		rocks = made.rocks, trees = made.trees, cleared = cleared, steps = steps, seats = stats.seats, npcs = stats.npcs, lights = stats.lights, flanks = flank, lightReport = lightReport, parts = #root:GetDescendants(), missing = lost,
+		houses = s.houses,
+		blocks = s.blocks,
+		posts = #Training.posts,
+		flights = s.flights,
+		bridges = s.bridges,
+		lamps = s.lamps,
+		walls = s.walls,
+		rejected = s.rejected,
+		types = s.types,
+		rocks = made.rocks,
+		trees = made.trees,
+		cleared = cleared,
+		steps = steps,
+		seats = stats.seats,
+		npcs = stats.npcs,
+		lights = stats.lights,
+		flanks = flank,
+		lightReport = lightReport,
+		parts = #root:GetDescendants(),
+		missing = lost,
 	}
 end
 
@@ -1528,14 +2146,23 @@ function ForgeVibeBuild.dressFlanks(): { [string]: number }
 	loadKit(STREET_KIT)
 	ground.FilterDescendantsInstances = { terrain }
 	rng = Random.new(4242)
-	Streets.begin({ root = root, put = put, make = make, pieceData = pieceData, colliderData = colliderData, markData = markData, rng = rng, hint = hintY, roof = roofY })
+	Streets.begin({
+		root = root,
+		put = put,
+		make = make,
+		pieceData = pieceData,
+		colliderData = colliderData,
+		markData = markData,
+		rng = rng,
+		hint = hintY,
+		roof = roofY,
+	})
 	local old = root:FindFirstChild("Flanks")
 	if old then
 		old:Destroy()
 	end
 	return flanks(root)
 end
-
 
 ForgeVibeBuild.Streets = Streets
 ForgeVibeBuild.W = W
