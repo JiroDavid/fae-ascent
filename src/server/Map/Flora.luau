@@ -56,6 +56,23 @@ local PALETTES: { [string]: { [string]: Pal } } = {
 		head = { Petal = rgb(230, 128, 166), Tip = rgb(248, 180, 202), Fruit = rgb(196, 138, 82) },
 		row = { Petal = rgb(232, 128, 168), Tip = rgb(250, 186, 206) },
 	},
+	-- Aster takes its flowers from art/city_palette.py: terracotta, gold, cream, navy, and wine roses
+	aster = {
+		base = { Petal = rgb(210, 112, 79), Tip = rgb(236, 228, 212), Green = rgb(143, 166, 110), Glow = rgb(185, 138, 62), Glow2 = rgb(185, 138, 62), Fruit = rgb(222, 138, 69) },
+		row = { Petal = rgb(219, 127, 94), Tip = rgb(236, 228, 212) },
+	},
+	astergold = {
+		base = { Petal = rgb(185, 138, 62), Tip = rgb(239, 227, 200), Green = rgb(149, 172, 116), Glow = rgb(185, 138, 62), Glow2 = rgb(185, 138, 62), Fruit = rgb(222, 138, 69) },
+	},
+	astercream = {
+		base = { Petal = rgb(236, 228, 212), Tip = rgb(239, 227, 200), Green = rgb(143, 166, 110), Glow = rgb(185, 138, 62), Glow2 = rgb(185, 138, 62), Fruit = rgb(185, 138, 62) },
+	},
+	asternavy = {
+		base = { Petal = rgb(44, 74, 134), Tip = rgb(52, 151, 159), Green = rgb(143, 166, 110), Glow = rgb(185, 138, 62), Glow2 = rgb(185, 138, 62), Fruit = rgb(44, 74, 134) },
+	},
+	asterrose = {
+		base = { Petal = rgb(140, 47, 58), Tip = rgb(216, 134, 102), Green = rgb(143, 166, 110), Glow = rgb(185, 138, 62), Glow2 = rgb(185, 138, 62), Fruit = rgb(140, 47, 58) },
+	},
 	sample = {
 		base = { Petal = rgb(240, 226, 196), Tip = rgb(252, 248, 236), Green = rgb(96, 140, 70), Glow = rgb(255, 206, 120), Glow2 = rgb(255, 226, 150), Fruit = rgb(222, 150, 70) },
 		blossom = { Petal = rgb(246, 236, 214), Tip = rgb(255, 252, 244), Green = rgb(110, 90, 70) },

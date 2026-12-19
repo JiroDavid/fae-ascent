@@ -1,0 +1,1075 @@
+--!strict
+-- Studio-only: the ground layer and landscaping of Aster, the main city.
+-- The old painted lawn tiles, scattered tufts and fruit bulbs and the random mini trees go to
+-- ServerStorage.HomelandOld.AsterGreenV1. In their place, all terrain: cobbled lanes and kerbs where the
+-- city plan (AsterGardenData) puts its streets, flagstone squares, stone aprons round the buildings,
+-- a packed yard for the barracks, and lawn everywhere else; formal park greens (square gravel walk,
+-- cross paths, clipped hedges, a central tree in a planted bed), street trees of one species per street,
+-- orchard rows on the old garden plots, a rose garden by the cathedral and a botanical garden by the academies.
+-- Safe to rerun: it clears its own terrain slots and its own folder before building.
+local InsertService = game:GetService("InsertService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Flora = require(script.Parent.Flora) :: any
+local Plan = require(script.Parent.AsterGardenData) :: any
+
+local AsterGarden = {}
+
+local TREE_KIT = 104356242146538
+local LEAVES = "rbxassetid://98514387800402"
+local LEAVES_FINE = "rbxassetid://85305255509373"
+
+local X0, Z0 = -1680, -392
+local CELL = 4
+local NX, NZ = 738, 233
+local DEPTH = 8
+local LIFT = 0.35
+
+local SLOT = { lawn = 52, lawn2 = 53, kerb = 54, gravel = 55, soil = 56, street = 57, flag = 58, apron = 59, yard = 60 }
+AsterGarden.Slot = SLOT
+
+-- art/city_palette.py: CITY_LAWN, CITY_PAVE, CITY_STONE, CITY_STONE_DARK, CITY_TIMBER (the yard is timber and stone mixed)
+local LAWN = Color3.fromHex("9DB27B")
+local LAWN2 = Color3.fromHex("95AC74")
+local KERB = Color3.fromHex("C3B7A1")
+local GRAVEL = Color3.fromHex("CABEA8")
+local SOIL = Color3.fromHex("866444")
+local STREET = Color3.fromHex("D5CEBE")
+local FLAG = Color3.fromHex("DCD5C5")
+local APRON = Color3.fromHex("D3C8B2")
+local YARD = Color3.fromHex("A48D72")
+local HEDGE = Color3.fromHex("8FA66E")
+local BARK = Color3.fromHex("866444")
+
+local K_NONE, K_SOFT, K_PAVED, K_WALL, K_FOOT, K_EAVE = 0, 1, 2, 3, 4, 5
+local M_NONE, M_LAWN, M_LAWN2, M_KERB, M_GRAVEL, M_SOIL, M_STREET, M_FLAG, M_APRON, M_YARD =
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+local MAT_SLOT = {
+	[M_LAWN] = SLOT.lawn,
+	[M_LAWN2] = SLOT.lawn2,
+	[M_KERB] = SLOT.kerb,
+	[M_GRAVEL] = SLOT.gravel,
+	[M_SOIL] = SLOT.soil,
+	[M_STREET] = SLOT.street,
+	[M_FLAG] = SLOT.flag,
+	[M_APRON] = SLOT.apron,
+	[M_YARD] = SLOT.yard,
+}
+
+local GROUND_MODELS = { "AsterIsle", "AsterFoundation", "AsterDenseGround", "AsterPlaza" }
+local OLD_DENSE_GREEN =
+	{ "_Tree_Props_", "_Trunk_", "_Garden_Props_", "_Flower_Props_", "_Grass_Props_", "_Bush_Props_", "_Planter_" }
+local OLD_DENSE_GROUND = { "_Lawn_Props_", "_Soil_" }
+
+type Grid = {
+	kind: buffer,
+	mat: buffer,
+	gy: { number },
+	plot: buffer,
+	garden: buffer,
+	dLawn: { number },
+	dPaved: { number },
+	dFoot: { number },
+	dWalk: { number },
+	street: { [number]: string },
+}
+
+local function idx(i: number, j: number): number
+	return j * NX + i
+end
+
+local function cellCentre(i: number, j: number): (number, number)
+	return X0 + i * CELL + CELL / 2, Z0 + j * CELL + CELL / 2
+end
+
+local function folder(name: string, parent: Instance): Instance
+	local f = parent:FindFirstChild(name)
+	if f then
+		return f
+	end
+	local new = Instance.new("Folder")
+	new.Name = name
+	new.Parent = parent
+	return new
+end
+
+local function matches(name: string, list: { string }): boolean
+	for _, s in list do
+		if string.find(name, s, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+function AsterGarden.backupFolder(): Instance
+	return folder("AsterGreenV1", folder("HomelandOld", ServerStorage))
+end
+
+-- moves every old plant and painted ground tile into the backup, keeping where it came from
+function AsterGarden.backup(): { [string]: number }
+	local bk = AsterGarden.backupFolder()
+	local counts: { [string]: number } = {}
+	local function stash(inst: Instance, from: string)
+		local into = folder(from, bk)
+		inst:SetAttribute("AsterFrom", from)
+		inst.Parent = into
+		local n = if inst:IsA("BasePart") then 1 else 0
+		for _, d in inst:GetDescendants() do
+			if d:IsA("BasePart") then
+				n += 1
+			end
+		end
+		counts[from] = (counts[from] or 0) + n
+	end
+	local ground = workspace:FindFirstChild("AsterGround")
+	if ground then
+		for _, c in ground:GetChildren() do
+			stash(c, "AsterGround")
+		end
+	end
+	local green = workspace:FindFirstChild("AsterGreen")
+	if green then
+		for _, c in green:GetChildren() do
+			if string.sub(c.Name, 1, 5) == "Tree_" then
+				stash(c, "AsterGreen")
+			end
+		end
+	end
+	local dense = workspace:FindFirstChild("AsterDenseGreen")
+	if dense then
+		for _, c in dense:GetChildren() do
+			if matches(c.Name, OLD_DENSE_GREEN) then
+				stash(c, "AsterDenseGreen")
+			end
+		end
+	end
+	local dground = workspace:FindFirstChild("AsterDenseGround")
+	if dground then
+		for _, c in dground:GetChildren() do
+			if matches(c.Name, OLD_DENSE_GROUND) then
+				stash(c, "AsterDenseGround")
+			end
+		end
+	end
+	return counts
+end
+
+function AsterGarden.slots()
+	local t = workspace.Terrain
+	t:SetMaterialSlot(SLOT.lawn, Enum.Material.Grass, "", LAWN)
+	t:SetMaterialSlot(SLOT.lawn2, Enum.Material.Grass, "", LAWN2)
+	t:SetMaterialSlot(SLOT.kerb, Enum.Material.Cobblestone, "FA_cobble", KERB)
+	t:SetMaterialSlot(SLOT.gravel, Enum.Material.Ground, "", GRAVEL)
+	t:SetMaterialSlot(SLOT.soil, Enum.Material.Ground, "", SOIL)
+	t:SetMaterialSlot(SLOT.street, Enum.Material.Cobblestone, "FA_cobble", STREET)
+	t:SetMaterialSlot(SLOT.flag, Enum.Material.Pavement, "", FLAG)
+	t:SetMaterialSlot(SLOT.apron, Enum.Material.Pavement, "", APRON)
+	t:SetMaterialSlot(SLOT.yard, Enum.Material.Ground, "", YARD)
+end
+
+local function groundModels(): { Instance }
+	local list = {}
+	for _, n in GROUND_MODELS do
+		local m = workspace:FindFirstChild(n)
+		if m then
+			table.insert(list, m)
+		end
+	end
+	return list
+end
+
+local function plotBoxes(): { BasePart }
+	local list = {}
+	local bk = AsterGarden.backupFolder():FindFirstChild("AsterDenseGround")
+	for _, root in { workspace:FindFirstChild("AsterDenseGround"), bk } do
+		if root then
+			for _, c in root:GetChildren() do
+				if c:IsA("BasePart") and string.find(c.Name, "_Soil_", 1, true) then
+					table.insert(list, c)
+				end
+			end
+		end
+	end
+	return list
+end
+
+local function inPlot(boxes: { BasePart }, x: number, z: number): boolean
+	for _, b in boxes do
+		local p = b.CFrame:PointToObjectSpace(Vector3.new(x, b.Position.Y, z))
+		if math.abs(p.X) < b.Size.X / 2 - 2 and math.abs(p.Z) < b.Size.Z / 2 - 2 then
+			return true
+		end
+	end
+	return false
+end
+
+local function classify(hit: BasePart): number
+	local top: Instance = hit
+	while top.Parent and top.Parent ~= workspace do
+		top = top.Parent
+	end
+	local n = hit.Name
+	if top.Name == "AsterIsle" then
+		return K_SOFT
+	elseif top.Name == "AsterDenseGround" then
+		if
+			string.find(n, "_Soil_", 1, true)
+			or string.find(n, "_Dirt_", 1, true)
+			or string.find(n, "_Lawn", 1, true)
+		then
+			return K_SOFT
+		end
+		return K_PAVED
+	elseif top.Name == "AsterFoundation" then
+		if string.find(n, "AsterWall", 1, true) or string.find(n, "AsterTrim", 1, true) then
+			return K_WALL
+		end
+		return K_PAVED
+	end
+	return K_PAVED
+end
+
+-- two-pass chamfer distance (in cells) from every cell where seed is true
+local function chamfer(seed: (number) -> boolean): { number }
+	local d: { number } = table.create(NX * NZ, 1e6)
+	for k = 0, NX * NZ - 1 do
+		if seed(k) then
+			d[k + 1] = 0
+		end
+	end
+	local A, B = 1, 1.4142
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local k = idx(i, j) + 1
+			local v = d[k]
+			if i > 0 then
+				v = math.min(v, d[k - 1] + A)
+			end
+			if j > 0 then
+				v = math.min(v, d[k - NX] + A)
+				if i > 0 then
+					v = math.min(v, d[k - NX - 1] + B)
+				end
+				if i < NX - 1 then
+					v = math.min(v, d[k - NX + 1] + B)
+				end
+			end
+			d[k] = v
+		end
+	end
+	for j = NZ - 1, 0, -1 do
+		for i = NX - 1, 0, -1 do
+			local k = idx(i, j) + 1
+			local v = d[k]
+			if i < NX - 1 then
+				v = math.min(v, d[k + 1] + A)
+			end
+			if j < NZ - 1 then
+				v = math.min(v, d[k + NX] + A)
+				if i < NX - 1 then
+					v = math.min(v, d[k + NX + 1] + B)
+				end
+				if i > 0 then
+					v = math.min(v, d[k + NX - 1] + B)
+				end
+			end
+			d[k] = v
+		end
+	end
+	return d
+end
+
+function AsterGarden.scan(): Grid
+	local grounds = groundModels()
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = grounds
+	rays.RespectCanCollide = true
+	local skip: { Instance } = { workspace.Terrain }
+	for _, g in grounds do
+		table.insert(skip, g)
+	end
+	for _, n in { "AsterGround", "AsterGreen", "AsterDenseGreen", "AsterGarden" } do
+		local m = workspace:FindFirstChild(n)
+		if m then
+			table.insert(skip, m)
+		end
+	end
+	local over = OverlapParams.new()
+	over.FilterType = Enum.RaycastFilterType.Exclude
+	over.FilterDescendantsInstances = skip
+	over.RespectCanCollide = true
+	local roof = RaycastParams.new()
+	roof.FilterType = Enum.RaycastFilterType.Exclude
+	roof.FilterDescendantsInstances = skip
+	local up = Vector3.new(0, 36, 0)
+	local boxes = plotBoxes()
+	local grid: Grid = {
+		kind = buffer.create(NX * NZ),
+		mat = buffer.create(NX * NZ),
+		gy = table.create(NX * NZ, 0),
+		plot = buffer.create(NX * NZ),
+		garden = buffer.create(NX * NZ),
+		dLawn = {},
+		dPaved = {},
+		dFoot = {},
+		dWalk = {},
+		street = {},
+	}
+	local down = Vector3.new(0, -420, 0)
+	local box = Vector3.new(3.6, 5.6, 3.6)
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local x, z = cellCentre(i, j)
+			local hit = workspace:Raycast(Vector3.new(x, 440, z), down, rays)
+			local k = idx(i, j)
+			if hit and hit.Position.Y > 24 then
+				local kind = classify(hit.Instance)
+				grid.gy[k + 1] = hit.Position.Y
+				if kind == K_SOFT then
+					if hit.Normal.Y < 0.5 then
+						kind = K_NONE
+					else
+						local found = workspace:GetPartBoundsInBox(CFrame.new(x, hit.Position.Y + 3.4, z), box, over)
+						if #found > 0 then
+							kind = K_FOOT
+						elseif workspace:Raycast(hit.Position + Vector3.new(0, 0.5, 0), up, roof) then
+							kind = K_EAVE
+						elseif inPlot(boxes, x, z) then
+							buffer.writeu8(grid.plot, k, 1)
+						end
+					end
+				elseif kind == K_PAVED then
+					grid.street[k] = hit.Instance.Name
+				end
+				buffer.writeu8(grid.kind, k, kind)
+			end
+		end
+		if j % 6 == 0 then
+			task.wait()
+		end
+	end
+	local kind = grid.kind
+	grid.dPaved = chamfer(function(k)
+		return buffer.readu8(kind, k) == K_PAVED
+	end)
+	task.wait()
+	grid.dFoot = chamfer(function(k)
+		local v = buffer.readu8(kind, k)
+		return v == K_FOOT or v == K_WALL or v == K_EAVE
+	end)
+	return grid
+end
+
+local function segDist(x: number, z: number, s: { number }): number
+	local ax, az, bx, bz = s[1], s[2], s[3], s[4]
+	local dx, dz = bx - ax, bz - az
+	local t = math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz + 1e-9), 0, 1)
+	return math.sqrt((x - ax - t * dx) ^ 2 + (z - az - t * dz) ^ 2)
+end
+
+local function inPoly(x: number, z: number, poly: { { number } }): boolean
+	local hit = false
+	local n = #poly
+	for i = 1, n do
+		local a, b = poly[i], poly[(i - 2) % n + 1]
+		if (a[2] > z) ~= (b[2] > z) and x < a[1] + (z - a[2]) * (b[1] - a[1]) / (b[2] - a[2]) then
+			hit = not hit
+		end
+	end
+	return hit
+end
+
+-- the plan's ground: cobbled street, kerb, flagstone square, barracks yard, or a named garden
+local function planner(): (number, number) -> (number, string?, number)
+	local buckets: { [number]: { { any } } } = {}
+	for _, st in Plan.streets do
+		for n = 1, #st.pts - 1 do
+			local a, c = st.pts[n], st.pts[n + 1]
+			local seg = { a[1], a[2], c[1], c[2], st.w / 2, st.name }
+			for gx = math.floor((math.min(a[1], c[1]) - 20) / 40), math.floor((math.max(a[1], c[1]) + 20) / 40) do
+				for gz = math.floor((math.min(a[2], c[2]) - 20) / 40), math.floor((math.max(a[2], c[2]) + 20) / 40) do
+					local key = (gx + 200) * 1000 + gz + 200
+					buckets[key] = buckets[key] or {}
+					table.insert(buckets[key], seg)
+				end
+			end
+		end
+	end
+	local boxes = {}
+	for n, a in Plan.areas do
+		local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in a.poly do
+			x0, z0, x1, z1 = math.min(x0, p[1]), math.min(z0, p[2]), math.max(x1, p[1]), math.max(z1, p[2])
+		end
+		boxes[n] = { x0, z0, x1, z1 }
+	end
+	return function(x: number, z: number): (number, string?, number)
+		local edge, name = math.huge, nil
+		for _, seg in buckets[(math.floor(x / 40) + 200) * 1000 + math.floor(z / 40) + 200] or {} do
+			local e = segDist(x, z, seg) - seg[5]
+			if e < edge then
+				edge, name = e, seg[6]
+			end
+		end
+		if edge < 0 then
+			return M_STREET, name, 0
+		elseif edge < 1.8 then
+			return M_KERB, name, 0
+		end
+		for n, a in Plan.areas do
+			local b = boxes[n]
+			if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] and inPoly(x, z, a.poly) then
+				if a.name == "Barracks Yard" then
+					return M_YARD, nil, 0
+				elseif a.kind == "garden" then
+					return M_LAWN, nil, n
+				end
+				return M_FLAG, nil, 0
+			end
+		end
+		return M_NONE, nil, 0
+	end
+end
+
+-- every open cell gets its ground: the plan first, then kerbs on the paving, aprons round the buildings, lawn
+local function ground(grid: Grid)
+	local plan = planner()
+	local kind, mat = grid.kind, grid.mat
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local k = idx(i, j)
+			local v = buffer.readu8(kind, k)
+			if v ~= K_SOFT and v ~= K_EAVE then
+				continue
+			end
+			if v == K_EAVE then
+				local open = false
+				for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } } do
+					local a, b = i + o[1], j + o[2]
+					if a >= 0 and b >= 0 and a < NX and b < NZ and buffer.readu8(kind, idx(a, b)) == K_SOFT then
+						open = true
+						break
+					end
+				end
+				if open then
+					buffer.writeu8(mat, k, M_APRON)
+				end
+				continue
+			end
+			local x, z = cellCentre(i, j)
+			local m, name, garden = plan(x, z)
+			if name then
+				grid.street[k] = name
+			end
+			if garden > 0 then
+				buffer.writeu8(grid.garden, k, garden)
+			end
+			if m == M_NONE or m == M_LAWN then
+				if grid.dPaved[k + 1] <= 1.01 then
+					m = M_KERB
+				elseif grid.dFoot[k + 1] <= 2.01 and garden == 0 then
+					m = M_APRON
+				elseif buffer.readu8(grid.plot, k) == 1 then
+					m = M_LAWN2
+				else
+					m = M_LAWN
+				end
+			end
+			buffer.writeu8(mat, k, m)
+		end
+		if j % 40 == 0 then
+			task.wait()
+		end
+	end
+	grid.dLawn = chamfer(function(k)
+		return buffer.readu8(mat, k) ~= M_LAWN
+	end)
+	task.wait()
+	grid.dWalk = chamfer(function(k)
+		local m = buffer.readu8(mat, k)
+		return m == M_STREET or m == M_KERB or m == M_FLAG or buffer.readu8(kind, k) == K_PAVED
+	end)
+end
+
+-- inside the city wall: a level ray meets the wall in at least three of the four directions
+local wallRays: RaycastParams? = nil
+local function inside(x: number, y: number, z: number): boolean
+	if not wallRays then
+		local walls = {}
+		local f = workspace:FindFirstChild("AsterFoundation")
+		if f then
+			for _, c in f:GetChildren() do
+				if string.find(c.Name, "AsterWall", 1, true) then
+					table.insert(walls, c)
+				end
+			end
+		end
+		local r = RaycastParams.new()
+		r.FilterType = Enum.RaycastFilterType.Include
+		r.FilterDescendantsInstances = walls
+		wallRays = r
+	end
+	local hits = 0
+	local from = Vector3.new(x, y + 4, z)
+	for _, d in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		if workspace:Raycast(from, d * 1600, wallRays) then
+			hits += 1
+		end
+	end
+	return hits >= 3
+end
+
+type Park = { i: number, j: number, r: number, ring: number, style: string }
+
+-- park greens sit where the lawn is widest; each claims a square around its centre
+local function findParks(grid: Grid): { Park }
+	local cand = {}
+	for k = 0, NX * NZ - 1 do
+		local d = grid.dLawn[k + 1]
+		if d >= 8 and d < 1e5 and buffer.readu8(grid.plot, k) == 0 then
+			table.insert(cand, k)
+		end
+	end
+	table.sort(cand, function(a, b)
+		return grid.dLawn[a + 1] > grid.dLawn[b + 1]
+	end)
+	local parks: { Park } = {}
+	local seed: { [number]: number } = {}
+	for k = 0, NX * NZ - 1 do
+		local g = buffer.readu8(grid.garden, k)
+		if
+			g > 0
+			and buffer.readu8(grid.mat, k) == M_LAWN
+			and (not seed[g] or grid.dLawn[k + 1] > grid.dLawn[seed[g] + 1])
+		then
+			seed[g] = k
+		end
+	end
+	for g, k in seed do
+		local d = grid.dLawn[k + 1]
+		if d >= 5 then
+			local name = Plan.areas[g].name
+			local style = if name == "Cloister Garden"
+				then "rose"
+				elseif name == "Royal Garden" then "royal"
+				else "green"
+			table.insert(
+				parks,
+				{ i = k % NX, j = k // NX, r = d, ring = math.clamp(math.floor(d * 0.6), 4, 11), style = style }
+			)
+		end
+	end
+	for _, k in cand do
+		local i, j = k % NX, k // NX
+		local d = grid.dLawn[k + 1]
+		local ok = true
+		for _, p in parks do
+			local sep = (p.r + d) * 1.15
+			if (p.i - i) ^ 2 + (p.j - j) ^ 2 < sep * sep then
+				ok = false
+				break
+			end
+		end
+		local cx, cz = cellCentre(i, j)
+		if ok and inside(cx, grid.gy[k + 1], cz) then
+			table.insert(parks, { i = i, j = j, r = d, ring = math.clamp(math.floor(d * 0.6), 5, 11), style = "green" })
+			if #parks >= 16 then
+				break
+			end
+		end
+	end
+	local function nearest(x: number, z: number): Park?
+		local best, bd = nil, math.huge
+		for _, p in parks do
+			local px, pz = cellCentre(p.i, p.j)
+			local dd = (px - x) ^ 2 + (pz - z) ^ 2
+			if dd < bd and p.style == "green" then
+				best, bd = p, dd
+			end
+		end
+		return best
+	end
+	local botanic = nearest(-294, 108)
+	if botanic then
+		botanic.style = "botanic"
+	end
+	return parks
+end
+
+type Spot = { x: number, z: number, y: number, kind: string, extra: any? }
+
+-- decides the material of every cell and the spots for trees, hedges and flowers
+local function layout(grid: Grid, parks: { Park }): { Spot }
+	local spots: { Spot } = {}
+	local mat = grid.mat
+	local claimed = buffer.create(NX * NZ)
+	local GREEN = { [M_LAWN] = true, [M_LAWN2] = true, [M_SOIL] = true, [M_GRAVEL] = true }
+	local function soft(i: number, j: number): boolean
+		return i >= 0 and j >= 0 and i < NX and j < NZ and GREEN[buffer.readu8(mat, idx(i, j))] == true
+	end
+	local function y(i: number, j: number): number
+		return grid.gy[idx(i, j) + 1] + LIFT
+	end
+	local function add(i: number, j: number, kind: string, extra: any?)
+		local x, z = cellCentre(i, j)
+		table.insert(spots, { x = x, z = z, y = y(i, j), kind = kind, extra = extra })
+	end
+	for pi, p in parks do
+		local R = p.ring
+		local edge = R + 2
+		for dj = -edge, edge do
+			for di = -edge, edge do
+				local i, j = p.i + di, p.j + dj
+				if not soft(i, j) then
+					continue
+				end
+				local k = idx(i, j)
+				local r = math.sqrt(di * di + dj * dj)
+				local cheb = math.max(math.abs(di), math.abs(dj))
+				local spoke = math.abs(di) <= 0 or math.abs(dj) <= 0
+				buffer.writeu8(claimed, k, pi)
+				local m = buffer.readu8(mat, k)
+				if m ~= M_LAWN then
+					continue
+				end
+				if r <= 2.3 then
+					m = M_SOIL
+				elseif r <= 3.4 or spoke or cheb == R then
+					m = M_GRAVEL
+				elseif cheb < R then
+					m = if ((di + dj) // 2) % 2 == 0 then M_LAWN else M_LAWN2
+				end
+				buffer.writeu8(mat, k, m)
+			end
+		end
+		add(p.i, p.j, "parkTree", { style = p.style })
+		local flowers = if p.style == "rose" then "asterrose" else "aster"
+		for a = 0, 7 do
+			local ang = a * math.pi / 4 + math.pi / 8
+			local i, j = p.i + math.round(math.cos(ang) * 1.6), p.j + math.round(math.sin(ang) * 1.6)
+			if soft(i, j) then
+				add(i, j, "bed", {
+					home = flowers,
+					piece = if p.style == "rose" then "FlRose" elseif a % 2 == 0 then "FlRow" else "FlClumpA",
+					yaw = ang,
+				})
+			end
+		end
+		local h = R - 1
+		for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+			for _, run in { { 1, 0 }, { 0, 1 } } do
+				local cells = {}
+				for t = 1, h do
+					local di = if run[1] == 1 then q[1] * t else q[1] * h
+					local dj = if run[2] == 1 then q[2] * t else q[2] * h
+					local i, j = p.i + di, p.j + dj
+					local k = idx(i, j)
+					if
+						soft(i, j)
+						and grid.dFoot[k + 1] >= 3
+						and grid.dPaved[k + 1] >= 1.5
+						and buffer.readu8(mat, k) ~= M_GRAVEL
+					then
+						table.insert(cells, { i, j })
+					else
+						if #cells > 0 then
+							add(cells[1][1], cells[1][2], "hedge", { cells = cells })
+						end
+						cells = {}
+					end
+				end
+				if #cells > 0 then
+					add(cells[1][1], cells[1][2], "hedge", { cells = cells })
+				end
+			end
+			local ci, cj = p.i + q[1] * math.ceil(h / 2), p.j + q[2] * math.ceil(h / 2)
+			if soft(ci, cj) then
+				local k = idx(ci, cj)
+				buffer.writeu8(mat, k, M_SOIL)
+				local homes = { "astergold", "astercream", "asternavy", "aster" }
+				local home = if p.style == "rose" then "asterrose" else homes[(q[1] + 1) + (q[2] + 1) // 2 + 1]
+				local pieces = if p.style == "botanic"
+					then { "FlLily", "FlHead", "FlBuds", "FlRose" }
+					else { "FlClumpB", "FlClumpA", "FlBuds", "FlClumpA" }
+				local piece = if p.style == "rose" then "FlRose" else pieces[(q[1] + 1) + (q[2] + 1) // 2 + 1]
+				add(ci, cj, "bed", { home = home, piece = piece, yaw = 0, big = true })
+				if p.style == "botanic" then
+					for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+						local bi, bj = ci + o[1], cj + o[2]
+						if soft(bi, bj) then
+							buffer.writeu8(mat, idx(bi, bj), M_SOIL)
+							add(bi, bj, "bed", { home = home, piece = pieces[((bi + bj) % 4) + 1], yaw = 0 })
+						end
+					end
+				end
+			end
+		end
+	end
+	-- street trees: one species per street, a steady rhythm, off the road and clear of every wall and door
+	local taken: { Vector3 } = {}
+	for _, s in spots do
+		if s.kind == "parkTree" then
+			table.insert(taken, Vector3.new(s.x, 0, s.z))
+		end
+	end
+	local function free(x: number, z: number, r: number): boolean
+		for _, t in taken do
+			if (t.X - x) ^ 2 + (t.Z - z) ^ 2 < r * r then
+				return false
+			end
+		end
+		return true
+	end
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local k = idx(i, j)
+			if buffer.readu8(mat, k) ~= M_LAWN or buffer.readu8(claimed, k) ~= 0 then
+				continue
+			end
+			local dw, df = grid.dWalk[k + 1], grid.dFoot[k + 1]
+			if dw >= 2 and dw < 3.2 and df >= 3.5 and grid.dLawn[k + 1] >= 1.9 then
+				local x, z = cellCentre(i, j)
+				if free(x, z, 40) and inside(x, grid.gy[k + 1], z) then
+					local street = "street"
+					for r = 2, 4 do
+						for _, o in { { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } } do
+							local n = grid.street[idx(math.clamp(i + o[1], 0, NX - 1), math.clamp(j + o[2], 0, NZ - 1))]
+							if n then
+								street = n
+								break
+							end
+						end
+						if street ~= "street" then
+							break
+						end
+					end
+					table.insert(taken, Vector3.new(x, 0, z))
+					add(i, j, "streetTree", { street = street })
+				end
+			end
+		end
+	end
+	-- orchard rows on the old garden plots
+	local orchardCount = 0
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local k = idx(i, j)
+			if buffer.readu8(grid.plot, k) == 1 then
+				local x, z = cellCentre(i, j)
+				if (z - Z0) % 16 == 10 and buffer.readu8(mat, k) == M_LAWN2 then
+					buffer.writeu8(mat, k, M_SOIL)
+					if
+						(x - X0) % 16 == 10
+						and grid.dFoot[k + 1] >= 2.5
+						and grid.dPaved[k + 1] >= 2
+						and free(x, z, 14)
+						and orchardCount < 48
+					then
+						orchardCount += 1
+						table.insert(taken, Vector3.new(x, 0, z))
+						add(i, j, "orchard")
+					end
+				end
+			end
+		end
+	end
+	return spots
+end
+
+-- writes the terrain layer in 64-cell tiles, leaving any terrain that is not Aster's own alone
+local function paint(grid: Grid)
+	local t = workspace.Terrain
+	local mine: { [number]: boolean } = {}
+	for _, s in SLOT do
+		mine[s] = true
+	end
+	for tj = 0, NZ - 1, 64 do
+		for ti = 0, NX - 1, 64 do
+			local lo, hi = math.huge, -math.huge
+			local i1, j1 = math.min(ti + 63, NX - 1), math.min(tj + 63, NZ - 1)
+			for j = tj, j1 do
+				for i = ti, i1 do
+					local k = idx(i, j)
+					if buffer.readu8(grid.mat, k) ~= M_NONE then
+						local g = grid.gy[k + 1]
+						lo, hi = math.min(lo, g), math.max(hi, g)
+					end
+				end
+			end
+			if lo == math.huge then
+				continue
+			end
+			local y0 = math.floor((lo - DEPTH) / 4) * 4
+			local y1 = math.ceil((hi + 4) / 4) * 4
+			local x0, z0 = X0 + ti * CELL, Z0 + tj * CELL
+			local region =
+				Region3.new(Vector3.new(x0, y0, z0), Vector3.new(X0 + (i1 + 1) * CELL, y1, Z0 + (j1 + 1) * CELL))
+			local v = t:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" }) :: any
+			local mi, occ = v.SolidMaterialIndex, v.SolidOccupancy
+			local sx, sy, sz = v.Size.X, v.Size.Y, v.Size.Z
+			for x = 1, sx do
+				for z = 1, sz do
+					for yy = 1, sy do
+						if mine[mi[x][yy][z]] then
+							mi[x][yy][z] = 0
+							occ[x][yy][z] = 0
+						end
+					end
+					local k = idx(ti + x - 1, tj + z - 1)
+					local m = buffer.readu8(grid.mat, k)
+					if m ~= M_NONE then
+						-- a voxel's surface renders half a voxel above its occupancy level
+						local top = grid.gy[k + 1] + LIFT - 2
+						local bottom = top - DEPTH
+						for yy = 1, sy do
+							local vy = y0 + (yy - 1) * 4
+							if vy + 4 <= bottom or vy >= top then
+								continue
+							end
+							local o = if vy + 4 <= top then 1 else math.max(0.15, (top - vy) / 4)
+							if mi[x][yy][z] == 0 or mine[mi[x][yy][z]] then
+								mi[x][yy][z] = MAT_SLOT[m]
+								occ[x][yy][z] = o
+							end
+						end
+					end
+				end
+			end
+			t:WriteVoxelChannels(region, 4, { SolidMaterialIndex = mi, SolidOccupancy = occ })
+			task.wait()
+		end
+	end
+end
+
+local treeKit: { [string]: MeshPart }? = nil
+local function loadTrees(): { [string]: MeshPart }
+	if treeKit then
+		return treeKit
+	end
+	local found: { [string]: MeshPart } = {}
+	local model = InsertService:LoadAsset(TREE_KIT)
+	for _, d in model:GetDescendants() do
+		if d:IsA("MeshPart") then
+			found[d.Name] = d
+		end
+	end
+	treeKit = found
+	return found
+end
+
+local SPECIES = {
+	OakA = { leaves = "Leaves", tex = LEAVES, trunk = 1.1 },
+	OakB = { leaves = "LeavesFine", tex = LEAVES_FINE, trunk = 0.8 },
+}
+
+local function tree(parent: Instance, name: string, at: Vector3, s: number, yaw: number): Model
+	local kit = loadTrees()
+	local sp = SPECIES[name]
+	local bark = kit[name .. "__Bark"]
+	local leaves = kit[name .. "__" .. sp.leaves]
+	local model = Instance.new("Model")
+	model.Name = "Tree" .. name
+	local base = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
+	local origin = bark.Position - Vector3.new(0, bark.Position.Y, 0)
+	local b = bark:Clone()
+	b:ClearAllChildren()
+	b.Name = "Bark"
+	b.Anchored = true
+	b.CanCollide = false
+	b.CanQuery = false
+	b.CanTouch = false
+	b.TextureID = ""
+	b.Material = Enum.Material.Wood
+	b.Color = BARK
+	b.Size = bark.Size * s
+	b.CFrame = base * CFrame.new((bark.Position - origin) * s)
+	b.Parent = model
+	local l = leaves:Clone()
+	l:ClearAllChildren()
+	l.Name = "Leaves"
+	l.Anchored = true
+	l.CanCollide = false
+	l.CanQuery = false
+	l.CanTouch = false
+	l.Material = Enum.Material.SmoothPlastic
+	l.DoubleSided = true
+	l.TextureID = sp.tex
+	l.Color = HEDGE
+	l.Size = leaves.Size * s
+	l.CFrame = base * CFrame.new((leaves.Position - origin) * s)
+	l.Parent = model
+	local c = Instance.new("Part")
+	c.Name = "TrunkCollider"
+	c.Shape = Enum.PartType.Cylinder
+	c.Anchored = true
+	c.Transparency = 1
+	c.CanTouch = false
+	c.CastShadow = false
+	c.Size = Vector3.new(9 * s, sp.trunk * 2 * s, sp.trunk * 2 * s)
+	c.CFrame = CFrame.new(at + Vector3.new(0, 4.5 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	c.Parent = model
+	model.PrimaryPart = c
+	model.Parent = parent
+	return model
+end
+
+local function canopyClear(m: Model, over: OverlapParams): boolean
+	local l = m:FindFirstChild("Leaves") :: BasePart
+	local found = workspace:GetPartBoundsInBox(l.CFrame, l.Size * 0.9, over)
+	return #found == 0
+end
+
+local function hedge(parent: Instance, cells: { { number } }, grid: Grid)
+	local a, b = cells[1], cells[#cells]
+	local x1, z1 = cellCentre(a[1], a[2])
+	local x2, z2 = cellCentre(b[1], b[2])
+	local lowest = math.huge
+	for _, c in cells do
+		lowest = math.min(lowest, grid.gy[idx(c[1], c[2]) + 1])
+	end
+	local along = Vector3.new(x2 - x1, 0, z2 - z1)
+	local len = along.Magnitude + CELL
+	local mid = Vector3.new((x1 + x2) / 2, lowest + LIFT + 1.2, (z1 + z2) / 2)
+	local p = Instance.new("Part")
+	p.Name = "Hedge"
+	p.Anchored = true
+	p.CanTouch = false
+	p.Material = Enum.Material.LeafyGrass
+	p.Color = HEDGE
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	local dir = if along.Magnitude > 0.1 then along.Unit else Vector3.xAxis
+	p.Size = Vector3.new(2.6, 3.4, len - 0.6)
+	p.CFrame = CFrame.lookAt(mid, mid + dir)
+	p.Parent = parent
+end
+
+local function hash(s: string): number
+	local h = 0
+	for c = 1, #s do
+		h = (h * 31 + string.byte(s, c)) % 1000003
+	end
+	return h
+end
+
+local STAT = { parkTree = "parkTrees", streetTree = "streetTrees", orchard = "orchard" }
+
+local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: number }
+	local stats = { parkTrees = 0, streetTrees = 0, orchard = 0, hedges = 0, beds = 0, rejected = 0 }
+	local trees = folder("Trees", root)
+	local hedges = folder("Hedges", root)
+	local beds = folder("Flowerbeds", root)
+	local orchard = folder("Orchard", root)
+	local skip: { Instance } = { workspace.Terrain, root }
+	for _, n in GROUND_MODELS do
+		local m = workspace:FindFirstChild(n)
+		if m then
+			table.insert(skip, m)
+		end
+	end
+	local over = OverlapParams.new()
+	over.FilterType = Enum.RaycastFilterType.Exclude
+	over.FilterDescendantsInstances = skip
+	local rng = Random.new(19)
+	local noGlow = { Glow = true, Glow2 = true }
+	for n, s in spots do
+		local at = Vector3.new(s.x, s.y - 0.2, s.z)
+		if s.kind == "parkTree" or s.kind == "streetTree" or s.kind == "orchard" then
+			local name, scale, into
+			if s.kind == "parkTree" then
+				name, scale, into = "OakA", 1.45, trees
+			elseif s.kind == "streetTree" then
+				name = if hash(s.extra.street) % 2 == 0 then "OakA" else "OakB"
+				scale = if name == "OakA" then 1.05 else 1.5
+				into = trees
+			else
+				name, scale, into = "OakB", 0.85, orchard
+			end
+			local key = STAT[s.kind]
+			local m = tree(into, name, at, scale, rng:NextNumber(0, math.pi * 2))
+			if canopyClear(m, over) then
+				stats[key] += 1
+			else
+				local ok = false
+				for _, k in { 0.8, 0.65 } do
+					m:Destroy()
+					m = tree(into, name, at, scale * k, rng:NextNumber(0, math.pi * 2))
+					if canopyClear(m, over) then
+						ok = true
+						break
+					end
+				end
+				if ok then
+					stats[key] += 1
+				else
+					m:Destroy()
+					stats.rejected += 1
+				end
+			end
+		elseif s.kind == "hedge" then
+			hedge(hedges, s.extra.cells, grid)
+			stats.hedges += 1
+		elseif s.kind == "bed" then
+			local e = s.extra
+			local sc = if e.big then 1.7 else 1.35
+			Flora.place(
+				e.piece,
+				CFrame.new(at) * CFrame.Angles(0, e.yaw + rng:NextNumber(-0.3, 0.3), 0),
+				sc,
+				e.home,
+				beds,
+				rng,
+				noGlow
+			)
+			stats.beds += 1
+		end
+		if n % 40 == 0 then
+			task.wait()
+		end
+	end
+	return stats
+end
+
+function AsterGarden.parts(root: Instance?): number
+	local n = 0
+	if root then
+		for _, d in root:GetDescendants() do
+			if d:IsA("BasePart") then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+function AsterGarden.build(): { [string]: any }
+	local report: { [string]: any } = {}
+	report.backup = AsterGarden.backup()
+	AsterGarden.slots()
+	local old = workspace:FindFirstChild("AsterGarden")
+	if old then
+		old:Destroy()
+	end
+	local grid = AsterGarden.scan()
+	ground(grid)
+	local parks = findParks(grid)
+	report.parks = #parks
+	local spots = layout(grid, parks)
+	paint(grid)
+	local root = Instance.new("Model")
+	root.Name = "AsterGarden"
+	root.Parent = workspace
+	report.planted = plant(spots, grid, root)
+	report.parts = AsterGarden.parts(root)
+	local counts = {}
+	for k = 0, NX * NZ - 1 do
+		local m = buffer.readu8(grid.mat, k)
+		counts[m] = (counts[m] or 0) + 1
+	end
+	report.cells = counts
+	return report
+end
+
+return AsterGarden
