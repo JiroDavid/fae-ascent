@@ -10,6 +10,8 @@ export type Named = {
 	role: string, -- "trainer", "quest" (the quest chain in Quests/NpcService) or "talk"
 	teaches: string?,
 	post: string?, -- a marker part (Forge TrainerPosts) that wins over pos when it exists
+	postOffset: Vector3?, -- in the marker's own frame (X right, -Z its facing), to stand clear of props on the post
+	faceToward: Vector3?, -- a world point the NPC faces at rest, overriding the marker's and yaw's facing
 	pos: Vector3, -- feet position; snapped to the ground at spawn
 	yaw: number,
 	lines: { string },
@@ -21,6 +23,9 @@ local function facing(from: Vector3, to: Vector3): number
 end
 
 local FORGE_DOCK = Vector3.new(1611, 6, -3125)
+-- points on EmberWay a little dockward of a yard, so its trainer greets players walking up from the landing
+local EMBERWAY_BELOW_EMBER = Vector3.new(1933.2, 0, -3681.7)
+local EMBERWAY_BELOW_EARTH = Vector3.new(1708.4, 0, -3292.0)
 
 local Cast = {}
 
@@ -28,7 +33,7 @@ Cast.named = {
 	-- Forge Mountains: trainers on the dock-to-stair route
 	{
 		id = "hilda", name = "Hilda Emberhand", title = "Ember Trainer", home = "forge", role = "trainer", teaches = "Ember Strike",
-		post = "TrainerPost_Ember", pos = Vector3.new(2008.3, 55.8, -3689.2), yaw = facing(Vector3.new(2008, 0, -3689), FORGE_DOCK),
+		post = "TrainerPost_Ember", faceToward = EMBERWAY_BELOW_EMBER, pos = Vector3.new(2008.3, 55.8, -3689.2), yaw = facing(Vector3.new(2008, 0, -3689), FORGE_DOCK),
 		lines = {
 			"Mind the sparks. Every blade on this street was quenched in the mountain's own fire.",
 			"Cindren blood runs hot. I teach Ember Strike: put the forge's heat into the edge, then let it go.",
@@ -46,7 +51,7 @@ Cast.named = {
 	},
 	{
 		id = "tamsin", name = "Old Tamsin", title = "Smithing Trainer", home = "forge", role = "trainer", teaches = "Smithing",
-		post = "TrainerPost_Smithing", pos = Vector3.new(1784.3, 34.5, -3555.2), yaw = facing(Vector3.new(1784, 0, -3555), FORGE_DOCK),
+		post = "TrainerPost_Smithing", postOffset = Vector3.new(-2.8, 0, -0.8), pos = Vector3.new(1784.3, 34.5, -3555.2), yaw = facing(Vector3.new(1784, 0, -3555), FORGE_DOCK),
 		lines = {
 			"Nails, hinges, rivets, rune-pins. If it is iron, I have it or I can get it.",
 			"I teach smithing to anyone with patience: mending, tempering, setting a rune-pin true.",
@@ -55,7 +60,7 @@ Cast.named = {
 	},
 	{
 		id = "grenmar", name = "Grenmar Stoneward", title = "Earth Trainer", home = "forge", role = "trainer", teaches = "Stone Wall",
-		post = "TrainerPost_Earth", pos = Vector3.new(1791.8, 18.3, -3301.5), yaw = facing(Vector3.new(1791, 0, -3301), FORGE_DOCK),
+		post = "TrainerPost_Earth", faceToward = EMBERWAY_BELOW_EARTH, pos = Vector3.new(1791.8, 18.3, -3301.5), yaw = facing(Vector3.new(1791, 0, -3301), FORGE_DOCK),
 		lines = {
 			"Terran? Then the mountain already listens to you. You just have not asked it anything yet.",
 			"I teach Stone Wall. Stamp, lift, hold. A wall of living rock between you and whatever comes.",

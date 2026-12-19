@@ -353,19 +353,40 @@ local function build(n: Cast.Named, folder: Folder)
 
 	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
 	local feet, yaw = n.pos, n.yaw
+	local groundY: number? = nil
 	local marker = n.post and workspace:FindFirstChild(n.post, true)
 	if marker and marker:IsA("BasePart") then
 		feet = marker.Position
+		if n.postOffset then
+			feet += marker.CFrame:VectorToWorldSpace(n.postOffset)
+		end
 		local lv = marker.CFrame.LookVector
 		if math.abs(lv.Y) < 0.9 then
 			yaw = math.atan2(-lv.X, -lv.Z)
 		end
+		local g = marker:GetAttribute("GroundY")
+		if typeof(g) == "number" then
+			groundY = g
+		end
 	end
-	groundParams.FilterDescendantsInstances = { folder, m, marker or folder }
+	if n.faceToward then
+		local d = n.faceToward - feet
+		yaw = math.atan2(-d.X, -d.Z)
+	end
+	local ignore: { Instance } = { folder, m, marker or folder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	groundParams.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(feet + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), groundParams)
 		or workspace:Raycast(feet + Vector3.new(0, 25, 0), Vector3.new(0, -40, 0), groundParams)
-	if hit then
+	-- a hit well off the post's surveyed ground is a prop (anvil, brazier), not the floor
+	if hit and (not groundY or math.abs(hit.Position.Y - groundY) < 1.5) then
 		feet = hit.Position
+	elseif groundY then
+		feet = Vector3.new(feet.X, groundY, feet.Z)
 	end
 	positions[n.id] = feet
 	root.Anchored = true
