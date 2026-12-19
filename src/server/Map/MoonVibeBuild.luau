@@ -157,32 +157,32 @@ Streets.MIX = {
 		{ "MMerchantGuild", 1, "magic", 0.95, 1.0 },
 		{ "MSakeBrewery", 1, "neutral", 0.96, 1.02 },
 		{ "MTeaGarden", 1, "neutral", 0.95, 1.0 },
-		{ "MShop", 2, "neutral", 1.0, 1.12 },
-		{ "MTeahouse", 1, "neutral", 0.98, 1.08 },
-		{ "MCanal", 1, nil, 1.0, 1.12 },
+		{ "MShop", 2, "neutral", 1.06, 1.18 },
+		{ "MTeahouse", 1, "neutral", 1.04, 1.14 },
+		{ "MCanal", 1, nil, 1.06, 1.18 },
 	},
 	pilgrim = {
 		{ "MLanternRow", 3, "neutral", 0.94, 1.0 },
 		{ "MMachiyaPair", 2, nil, 0.94, 1.0 },
-		{ "MShop", 3, "neutral", 0.96, 1.06 },
-		{ "MTerrace", 2, nil, 0.98, 1.08 },
-		{ "MCanal", 1, nil, 0.98, 1.06 },
+		{ "MShop", 3, "neutral", 1.02, 1.12 },
+		{ "MTerrace", 2, nil, 1.04, 1.14 },
+		{ "MCanal", 1, nil, 1.04, 1.12 },
 	},
 	homes = {
 		{ "MMachiyaPair", 3, nil, 0.96, 1.04 },
 		{ "MTownCourt", 2, nil, 0.95, 1.02 },
 		{ "MRyokan", 1, "neutral", 0.95, 1.0 },
-		{ "MTerrace", 3, nil, 1.0, 1.14 },
-		{ "MCanal", 2, nil, 1.0, 1.12 },
-		{ "MShop", 1, nil, 1.0, 1.1 },
+		{ "MTerrace", 3, nil, 1.06, 1.20 },
+		{ "MCanal", 2, nil, 1.06, 1.18 },
+		{ "MShop", 1, nil, 1.06, 1.16 },
 		{ "MMachiyaRowB", 1, nil, 0.96, 1.02 },
 	},
 	tall = {
-		{ "MCanal", 3, nil, 1.0, 1.14 },
+		{ "MCanal", 3, nil, 1.06, 1.20 },
 		{ "MScholarHall", 1, "magic", 0.95, 1.0 },
 		{ "MMachiyaRow", 2, nil, 0.96, 1.04 },
 		{ "MMachiyaPair", 2, nil, 0.96, 1.04 },
-		{ "MTerrace", 2, nil, 1.0, 1.12 },
+		{ "MTerrace", 2, nil, 1.06, 1.18 },
 		{ "MDojoHall", 0.7, "swords", 0.95, 1.0 },
 		{ "MMoonTower", 0.6, "magic", 1.0, 1.1 },
 	},
@@ -190,14 +190,14 @@ Streets.MIX = {
 		{ "MCanalWarehouse", 2, "unclaimed", 0.96, 1.04 },
 		{ "MBathhouse", 1, "neutral", 0.95, 1.0 },
 		{ "MMachiyaRow", 2, nil, 0.96, 1.04 },
-		{ "MCanal", 3, nil, 1.0, 1.12 },
-		{ "MTeahouse", 1, "neutral", 0.98, 1.06 },
+		{ "MCanal", 3, nil, 1.06, 1.18 },
+		{ "MTeahouse", 1, "neutral", 1.04, 1.12 },
 		{ "MSakeBrewery", 1, "neutral", 0.96, 1.02 },
-		{ "MTerrace", 1, nil, 1.0, 1.1 },
+		{ "MTerrace", 1, nil, 1.06, 1.16 },
 	},
 }
 -- dense like the Forge: short breaks between runs, buildings close inside a run
-Streets.GAP = { inner = { 0.3, 1.0 }, group = { 3.4, 5.6 }, run = { 2, 4 } }
+Streets.GAP = { inner = { 0.25, 0.8 }, group = { 2.2, 3.8 }, run = { 3, 5 } }
 
 local VILLAGES = {
 	{
@@ -1863,12 +1863,21 @@ end
 -- the street buildings of the current town go to HomelandOld.MoonTownV<n>; towers on the lake crags stay
 local TOWN_FOLDERS = { "Shopfronts", "Lanterns", "Props", "Training", "Kyoto", "Torii" }
 local function backupTown(store: Instance): (string, { [string]: number })
-	local n = 3
-	while store:FindFirstChild("MoonTownV" .. n) do
-		n += 1
-	end
 	local keep = Instance.new("Folder")
-	keep.Name = "MoonTownV" .. n
+	if root:GetAttribute("KyotoRetown") then
+		-- an earlier Kyoto retown is kept once as MoonTownKyotoPrev; the street-first original stays in MoonTownV3
+		local prev = store:FindFirstChild("MoonTownKyotoPrev")
+		if prev then
+			prev:Destroy()
+		end
+		keep.Name = "MoonTownKyotoPrev"
+	else
+		local n = 3
+		while store:FindFirstChild("MoonTownV" .. n) do
+			n += 1
+		end
+		keep.Name = "MoonTownV" .. n
+	end
 	local counts: { [string]: number } = {}
 	local houses = root:FindFirstChild("Houses")
 	if houses then
@@ -1959,6 +1968,123 @@ local function reserveTown()
 	return n
 end
 
+-- street lamps of the old town that now stand in a new doorway slide along the kerb, or are put aside if no spot is free
+local function relampDoors(store: Instance): { [string]: number }
+	local aside = store:FindFirstChild("MoonLampsDisplaced") or Instance.new("Folder")
+	aside.Name = "MoonLampsDisplaced"
+	aside.Parent = store
+	local moved, parked = 0, 0
+	local lamps = root:FindFirstChild("Lamps")
+	for _, m in if lamps then lamps:GetChildren() else {} do
+		if not m:IsA("Model") then
+			continue
+		end
+		local pv = m:GetPivot()
+		if not Streets.inZone(pv.Position, 1.4) then
+			continue
+		end
+		local done = false
+		for _, d in { 3, -3, 5, -5, 7, -7, 9, -9 } do
+			local q = pv.Position + pv.RightVector * d
+			if not Streets.inZone(q, 1.6) and not Streets.inBox(q, 0.8) then
+				local hit = probe(q.X, q.Z)
+				if hit and math.abs(hit.Position.Y - pv.Position.Y) < 1.5 and hit.Material ~= Enum.Material.Water then
+					m:PivotTo(pv + pv.RightVector * d + Vector3.new(0, hit.Position.Y - pv.Position.Y, 0))
+					moved += 1
+					done = true
+					break
+				end
+			end
+		end
+		if not done then
+			m:SetAttribute("DisplacedFrom", pv.Position)
+			m.Parent = aside
+			parked += 1
+		end
+	end
+	return { moved = moved, parked = parked }
+end
+
+-- the last doorways still blocked: a house standing in another's doorway is put aside, and a house whose doorway runs
+-- into a stair, a wall or a bank is put aside itself. A block goes aside whole, never split up.
+local function freeDoors(store: Instance): number
+	local old = store:FindFirstChild("MoonDoorBlockers")
+	if old then
+		old:Destroy()
+	end
+	local aside = Instance.new("Folder")
+	aside.Name = "MoonDoorBlockers"
+	aside.Parent = store
+	local houses = root:FindFirstChild("Houses") :: Instance
+	local parked: { [Instance]: boolean } = {}
+	local function park(m: Instance)
+		local block = m:GetAttribute("Block")
+		if block == nil then
+			parked[m] = true
+			return
+		end
+		for _, other in houses:GetChildren() do
+			if other:GetAttribute("Block") == block then
+				parked[other] = true
+			end
+		end
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { workspace.Terrain }
+	for _, h in Streets.houses do
+		if parked[h.model] then
+			continue
+		end
+		local turn = CFrame.lookAt(h.door, h.door + h.out)
+		local skip: { Instance } = { h.model, workspace.Terrain }
+		for _, e in h.extras do
+			table.insert(skip, e)
+		end
+		params.FilterDescendantsInstances = skip
+		local hits = workspace:GetPartBoundsInBox(CFrame.new(turn * Vector3.new(0, 3.9, -3.9)) * turn.Rotation, Vector3.new(5.6, 6.6, 7.0), params)
+		local victim: Instance? = nil
+		for _, part in hits do
+			if not (part.CanCollide or part.Transparency < 1) then
+				continue
+			end
+			local m: Instance? = part:FindFirstAncestorOfClass("Model")
+			while m and m.Parent and m.Parent:IsA("Model") do
+				m = m.Parent
+			end
+			victim = if m and m.Parent == houses and m:GetAttribute("Street") then m else h.model
+			break
+		end
+		if not victim then
+			for i = -1, 1 do
+				for j = 1, 3 do
+					local q = turn * Vector3.new(i * 2.4, 0, -j * 2.2)
+					local hit = workspace:Raycast(Vector3.new(q.X, h.door.Y + 9, q.Z), Vector3.new(0, -30, 0), rays)
+					if hit and (hit.Position.Y - h.door.Y > 1.1 or hit.Position.Y - h.door.Y < -2.2 or hit.Material == Enum.Material.Water) then
+						victim = h.model
+					end
+				end
+			end
+		end
+		if victim then
+			park(victim)
+		end
+	end
+	local n = 0
+	for m in parked do
+		m.Parent = aside
+		n += 1
+	end
+	for i = #Streets.houses, 1, -1 do
+		if parked[Streets.houses[i].model] then
+			table.remove(Streets.houses, i)
+		end
+	end
+	return n
+end
+
 -- rebuilds only the town's buildings on the streets already shaped: the old buildings are backed up first, new
 -- streets and squares (landing walk, torii stair, training grounds, temple) are shaped, the rest of the ground,
 -- the lake, mountain, meadow, harbour and flora are left as they are
@@ -1969,6 +2095,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	assert(root, "no MoonVibe")
 	local store = ServerStorage:FindFirstChild("HomelandOld") :: Folder
 	local backupName, counts = backupTown(store)
+	root:SetAttribute("KyotoRetown", true)
 	ground.FilterDescendantsInstances = { workspace.Terrain }
 	rng = Random.new(2031)
 	count = 0
@@ -1990,6 +2117,12 @@ function MoonVibeBuild.retown(): { [string]: any }
 	for _, v in VILLAGES do
 		town(v, true)
 	end
+	local backRows = 0
+	for _, v in VILLAGES do
+		if v.name ~= "AcademyIsle" then
+			backRows += Streets.infill(v.bounds[1], v.bounds[2], v.name, "homes")
+		end
+	end
 	-- whatever this rebuild added to the shared folders is marked, so the next rebuild backs it up with the town
 	for _, name in { "Walls", "Lamps", "Trees", "Stairs", "Greenery" } do
 		local f = root:FindFirstChild(name)
@@ -2004,6 +2137,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	for _, st in Streets.streets do
 		Streets.claim(st.samples[1].p, 1, "street")
 	end
+	local relamped = relampDoors(store)
 	Streets.frontage()
 	for _, v in VILLAGES do
 		local lo, hi = v.bounds[1], v.bounds[2]
@@ -2015,6 +2149,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 		VibeBuild.clearRooms(houses:GetChildren() :: any, rocks)
 	end
 	local cleared = clearDoors()
+	local freed = freeDoors(store)
 	local settled = Kyoto.settle()
 	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
@@ -2023,6 +2158,9 @@ function MoonVibeBuild.retown(): { [string]: any }
 	local out = table.clone(Streets.stats)
 	out.backup, out.backedUp, out.reserved, out.cleared, out.settled = backupName, counts, reserved, cleared, settled
 	out.posts = #Kyoto.posts
+	out.relamped = relamped
+	out.freed = freed
+	out.backRows = backRows
 	out.lights = light
 	return out
 end

@@ -83,7 +83,7 @@ MoonBlocks.DEFS = {
 		props = { { "Sakura", 0.3, 0.62, 0, 0.75 }, { "MToro", -0.3, 0.3, 0, 1 }, { "MToro", -0.3, 0.75, 0, 1 }, { "MBench", 0.0, 0.85, 0, 1 }, { "MWell", 0.32, 0.25, 0, 0.75 } },
 	},
 	MTownCourt = {
-		kind = "court", cw = 12,
+		kind = "court", cw = 17,
 		left = { "MCanal", 0.82 }, right = { "MShop", 0.8 }, back = { "MTerrace", 0.9 },
 		props = { { "MWillow", 0.28, 0.6, 0, 0.8 }, { "MToro", -0.3, 0.4, 0, 1 }, { "MFlowerBox", -0.3, 0.9, 0, 0.9 } },
 	},

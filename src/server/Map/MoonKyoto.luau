@@ -323,7 +323,7 @@ function MoonKyoto.questBoard(at: Vector3, look: Vector3)
 	end
 	lantern(m, cf * CFrame.new(-4.4, 7.4, -0.9))
 	local side = cf.RightVector
-	post("QuestBoard", "Quest board at the landing", at - look * -3 + side * 6.5, look - side * 0.3)
+	post("QuestBoard", "Quest board at the landing", at + look * 3.2 + side * 3, look)
 end
 
 -- Undra water pavilion: an open pavilion over a round healing pool at the lake edge, stone lanterns round it
@@ -401,7 +401,7 @@ function MoonKyoto.scriptoriumYard(c: Vector3, dir: Vector3)
 		deco(part(m, "Tome", q * CFrame.new(0, 3.72, 0) * CFrame.Angles(math.rad(-25), 0, 0), Vector3.new(1.9, 0.18, 1.3), PARCHMENT, Enum.Material.SmoothPlastic))
 		glow(m, "Crystal", q * CFrame.new(0, 4.1, 0.2), Vector3.new(0.35, 0.35, 0.35), ORB, Enum.PartType.Ball)
 	end
-	api.piece("Training", "MCrystal", cf * CFrame.new(0, -0.3, 4.5), Vector3.one * 1.6, 0)
+	api.piece("Training", "MCrystal", cf * CFrame.new(0, -0.3, 8.5), Vector3.one * 1.6, 0)
 	post("DarkMagic", "Noxling scriptorium: shadow scripts", (cf * CFrame.new(0, 0, 3)).Position, -dir, "Noxling")
 	m.WorldPivot = cf
 end

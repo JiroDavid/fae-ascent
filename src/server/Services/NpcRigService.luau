@@ -65,6 +65,7 @@ local FALLBACK: { [string]: Color3 } = {
 	Ink = Color3.fromRGB(28, 24, 28),
 	Eye = Color3.fromRGB(60, 70, 90),
 }
+local HOME_ROOT: { [string]: string } = { forge = "ForgeVibe", moon = "MoonVibe", elder = "ElderVibe" }
 
 local kit: { [string]: MeshPart }? = nil
 local function loadKit(): { [string]: MeshPart }
@@ -354,7 +355,9 @@ local function build(n: Cast.Named, folder: Folder)
 	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
 	local feet, yaw = n.pos, n.yaw
 	local groundY: number? = nil
-	local marker = n.post and workspace:FindFirstChild(n.post, true)
+	-- marker names repeat across homelands (each has a TrainerPost_QuestBoard), so look inside the NPC's own
+	local scope = workspace:FindFirstChild(HOME_ROOT[n.home] or "") or workspace
+	local marker = n.post and scope:FindFirstChild(n.post, true)
 	if marker and marker:IsA("BasePart") then
 		feet = marker.Position
 		if n.postOffset then

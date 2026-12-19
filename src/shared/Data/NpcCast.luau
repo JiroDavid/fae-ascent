@@ -71,7 +71,7 @@ Cast.named = {
 	-- Moonmere
 	{
 		id = "selune", name = "Selune", title = "Teahouse Keeper", home = "moon", role = "talk",
-		pos = Vector3.new(2493.22, 4.89, 5211.63), yaw = 0.12,
+		pos = Vector3.new(2234.93, 10.67, 5253.92), faceToward = Vector3.new(2232.9, 0, 5263.7), yaw = 0.2,
 		lines = {
 			"Sit, traveller. Moon-leaf tea steadies the hand that casts.",
 			"When the lanterns float on the lake, the old spells listen closer.",
@@ -88,9 +88,9 @@ Cast.named = {
 	},
 	{
 		id = "kaida", name = "Kaida", title = "Shadow Trainer", home = "moon", role = "trainer", teaches = "Shadow Step",
-		pos = Vector3.new(1903, 61.4, 5140), yaw = -2.06,
+		post = "TrainerPost_Shadow", pos = Vector3.new(2043.8, 11.9, 5261.5), yaw = -2.06,
 		lines = {
-			"This path climbs to the moon shrine. Walk it quietly.",
+			"This dojo keeps the shadow arts. Step lightly on the boards.",
 			"Umbral learn to vanish before they learn to strike. I teach Shadow Step: one breath in the dark, then behind them.",
 			"The moon-blade in the stone chooses its bearer. It has not chosen in a long while.",
 		},

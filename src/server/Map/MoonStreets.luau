@@ -1126,6 +1126,25 @@ function MoonStreets.gardenWall(cf: CFrame, length: number, height: number?): Mo
 	return m
 end
 
+-- every doorway of a block, in world space, for the clearance check before the block is placed
+local function blockZones(name: string, c: Vector3, yaw: number, k: number): { Box }
+	local layout = Blocks.layout(name, footprint)
+	local u = SCALE * k
+	local origin = CFrame.new(c) * CFrame.Angles(0, yaw, 0)
+	local list: { Box } = {}
+	for _, comp in layout.comps do
+		local f = footprint(comp.piece)
+		if comp.door and f.door then
+			local cu = SCALE * comp.k * k
+			local ct = CFrame.Angles(0, yaw + comp.yaw, 0)
+			local pos = origin * (Vector3.new(comp.ox, 0, comp.oz) * u)
+			local doorW = pos + ct:VectorToWorldSpace((f.door :: Vector3) * cu)
+			table.insert(list, { cf = CFrame.new(doorW.X, 0, doorW.Z) * ct * CFrame.new(0, 0, -3.8), half = Vector3.new(3.0, 0, 3.6) })
+		end
+	end
+	return list
+end
+
 -- a composed block: every building is its own house with its own door; the block box and its mouth keep others out
 local blockId = 0
 local function placeBlock(name: string, c: Vector3, yaw: number, k: number, roof: string?, village: string, street: string, yd: number, box: Box, lowest: number): { Model }
@@ -1196,7 +1215,8 @@ local function placeBlock(name: string, c: Vector3, yaw: number, k: number, roof
 	end
 	for _, p in layout.props do
 		local q = origin * (Vector3.new(p.x, 0, p.z) * u)
-		if inZone(q, 1.8) then
+		local tree = p.piece == "Sakura" or p.piece:match("^MWillow") ~= nil
+		if inZone(q, if tree then 4.5 else 1.8) then
 			continue
 		end
 		local m
@@ -1213,6 +1233,51 @@ end
 MoonStreets.placeBlock = placeBlock
 
 -- walks one side of a street, putting houses shoulder to shoulder with their doors on the street
+-- one single house: ground pad, the model, its door record, its box and doorway kept free, sometimes a shopfront
+local function addHouse(name: string, roof: string?, cf: CFrame, half: Vector3, base: number, lowest: number, C: Vector3, yaw: number, k: number, doorW: Vector3, yd: number, out: Vector3, box: Box, zone: Box, village: string, street: string, shopChance: number)
+	local u = SCALE * k
+	pad(cf, half, base, lowest)
+	local model = putVibe("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k, roof)
+	local h: House = {
+		model = model,
+		name = name,
+		cf = cf,
+		half = half,
+		door = Vector3.new(doorW.X, yd, doorW.Z),
+		out = out,
+		extras = {},
+		k = k,
+		village = village,
+		street = street,
+	}
+	model:SetAttribute("Village", village)
+	model:SetAttribute("Street", street)
+	model:SetAttribute("Door", h.door)
+	model:SetAttribute("Out", out)
+	table.insert(MoonStreets.houses, h)
+	table.insert(MoonStreets.boxes, box)
+	table.insert(MoonStreets.zones, zone)
+	MoonStreets.claim(box.cf.Position, math.max(half.X, half.Z) + 0.5, "house")
+	MoonStreets.claim(zone.cf.Position, 4.6, "door")
+	if rng:NextNumber() < shopChance then
+		decorateShop(h, k)
+	end
+	if DOOR[name] then
+		local step = Instance.new("Part")
+		step.Name = "DoorStep"
+		step.Anchored = true
+		step.CanTouch = false
+		step.Material = Enum.Material.Brick
+		step.MaterialVariant = "FA_stone"
+		step.Color = Color3.fromRGB(176, 170, 182)
+		step.Size = Vector3.new(3.4 * u, 1.6, 1.5)
+		step.CFrame = CFrame.lookAt(h.door, h.door + out) * CFrame.new(0, -0.62, -0.45)
+		step.Parent = model
+	end
+	MoonStreets.stats.types[name] = (MoonStreets.stats.types[name] or 0) + 1
+	MoonStreets.stats.houses += 1
+end
+
 function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 	local o = opts or {}
 	local s = st.start or 4
@@ -1224,10 +1289,10 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 	local lastName = ""
 	while s < stop do
 		local done = false
-		for try = 1, 6 do
+		for try = 1, 10 do
 			local name, roof, kmin, kmax = choose(if o.mix and side == o.side then o.mix else st.mix)
 			-- the same building twice in a row reads as copy-paste from the street
-			if name == lastName and try < 5 then
+			if name == lastName and try < 8 then
 				continue
 			end
 			local isBlock = Blocks.isBlock(name)
@@ -1272,6 +1337,18 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 			if not boxClear(zone) then
 				continue
 			end
+			if isBlock then
+				local blocked = false
+				for _, z in blockZones(name, Vector3.new(C.X, 0, C.Z), yaw, k) do
+					if not boxClear(z) then
+						blocked = true
+						break
+					end
+				end
+				if blocked then
+					continue
+				end
+			end
 			local lowest, wet, highest = math.huge, false, -math.huge
 			for _, c in
 				{
@@ -1309,46 +1386,7 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 				done = true
 				break
 			end
-			pad(cf, half, base, lowest)
-			local model = putVibe("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k, roof)
-			local h: House = {
-				model = model,
-				name = name,
-				cf = cf,
-				half = half,
-				door = Vector3.new(doorW.X, yd, doorW.Z),
-				out = out,
-				extras = {},
-				k = k,
-				village = village,
-				street = st.name,
-			}
-			model:SetAttribute("Village", village)
-			model:SetAttribute("Street", st.name)
-			model:SetAttribute("Door", h.door)
-			model:SetAttribute("Out", out)
-			table.insert(MoonStreets.houses, h)
-			table.insert(MoonStreets.boxes, box)
-			table.insert(MoonStreets.zones, zone)
-			MoonStreets.claim(box.cf.Position, math.max(half.X, half.Z) + 0.5, "house")
-			MoonStreets.claim(zone.cf.Position, 4.6, "door")
-			if rng:NextNumber() < st.shopChance then
-				decorateShop(h, k)
-			end
-			if DOOR[name] then
-				local step = Instance.new("Part")
-				step.Name = "DoorStep"
-				step.Anchored = true
-				step.CanTouch = false
-				step.Material = Enum.Material.Brick
-				step.MaterialVariant = "FA_stone"
-				step.Color = Color3.fromRGB(176, 170, 182)
-				step.Size = Vector3.new(3.4 * u, 1.6, 1.5)
-				step.CFrame = CFrame.lookAt(h.door, h.door + out) * CFrame.new(0, -0.62, -0.45)
-				step.Parent = model
-			end
-			MoonStreets.stats.types[name] = (MoonStreets.stats.types[name] or 0) + 1
-			MoonStreets.stats.houses += 1
+			addHouse(name, roof, cf, half, base, lowest, C, yaw, k, doorW, yd, out, box, zone, village, st.name, st.shopChance)
 			placed += 1
 			prevEave = eave
 			run += 1
@@ -1365,7 +1403,114 @@ function MoonStreets.line(st: Street, side: number, village: string, opts: any?)
 		end
 		if not done then
 			MoonStreets.stats.rejected += 1
-			s += 2.5
+			s += 1.6
+		end
+	end
+	return placed
+end
+
+-- back rows: free ground between the streets gets single houses facing the nearest street, so the town packs in
+-- like a hillside city instead of lining its streets with lawn behind. Every spot must touch nothing standing
+-- (trees, rocks, walls, other houses) and keep a level doorway; the door audit afterwards still has the last word.
+local SOFT_FOLDERS = { Greenery = true, Meadow = true, Shore = true }
+function MoonStreets.infill(lo: Vector3, hi: Vector3, village: string, mix: string, opts: any?): number
+	local o = opts or {}
+	local step = o.step or 6
+	local spots: { Vector3 } = {}
+	for x = lo.X, hi.X, step do
+		for z = lo.Z, hi.Z, step do
+			table.insert(spots, Vector3.new(x + rng:NextNumber(-2, 2), 0, z + rng:NextNumber(-2, 2)))
+		end
+	end
+	for i = #spots, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		spots[i], spots[j] = spots[j], spots[i]
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { terrain }
+	local placed = 0
+	for _, q in spots do
+		local best, bestD = nil :: Vector3?, o.reach or 52
+		for _, st in MoonStreets.streets do
+			for i = 1, #st.samples, 2 do
+				local d = flat(st.samples[i].p - q).Magnitude - st.width / 2
+				if d < bestD then
+					best, bestD = st.samples[i].p, d
+				end
+			end
+		end
+		if not best or bestD < 7 then
+			continue
+		end
+		for _ = 1, 5 do
+			local name, roof, kmin, kmax = choose(mix)
+			if Blocks.isBlock(name) then
+				continue
+			end
+			local f = footprint(name)
+			local k = rng:NextNumber(kmin, kmax)
+			local u = SCALE * k
+			local half = f.half * u + Vector3.new(0.15, 0, 0.15)
+			local towards = flat((best :: Vector3) - q).Unit
+			local yaw = face(towards) + rng:NextNumber(-0.05, 0.05)
+			local turn = CFrame.Angles(0, yaw, 0)
+			local out = turn:VectorToWorldSpace(Vector3.new(0, 0, -1))
+			local C = q
+			local box: Box = { cf = CFrame.new(C.X, 0, C.Z) * turn * CFrame.new(f.centre * u), half = half }
+			if not boxClear(box) or not streetClear(box) or not zoneClear(box) then
+				continue
+			end
+			local doorW = C + turn:VectorToWorldSpace((f.door :: Vector3) * u)
+			local zone: Box = { cf = CFrame.new(doorW.X, 0, doorW.Z) * turn * CFrame.new(0, 0, -3.8), half = Vector3.new(3.0, 0, 3.6) }
+			if not boxClear(zone) then
+				continue
+			end
+			local yd, wetDoor = groundY(doorW.X, doorW.Z)
+			if wetDoor then
+				continue
+			end
+			local flatOk = true
+			for _, d in { 2.2, 4.4, 6.6 } do
+				local g, w = groundY(doorW.X + out.X * d, doorW.Z + out.Z * d)
+				if w or math.abs(g - yd) > 1.0 then
+					flatOk = false
+					break
+				end
+			end
+			if not flatOk then
+				continue
+			end
+			local base = yd - 0.12
+			local lowest, highest, wet = math.huge, -math.huge, false
+			for _, c in { Vector3.zero, Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+				local p = box.cf * (c * half * 0.95)
+				local gy, w = groundY(p.X, p.Z)
+				lowest, highest = math.min(lowest, gy), math.max(highest, gy)
+				wet = wet or w
+			end
+			if wet or base - lowest > 6 or highest - base > 8 then
+				continue
+			end
+			local solid = false
+			local hits = workspace:GetPartBoundsInBox(CFrame.new(box.cf.Position.X, base + 10, box.cf.Position.Z) * turn, Vector3.new(half.X * 2 + 1, 19, half.Z * 2 + 7), params)
+			for _, part in hits do
+				local top = part
+				while top.Parent and top.Parent ~= root and top.Parent ~= workspace do
+					top = top.Parent :: any
+				end
+				if not (top.Parent == root and SOFT_FOLDERS[top.Name]) then
+					solid = true
+					break
+				end
+			end
+			if solid then
+				continue
+			end
+			local cf = CFrame.new(C.X, base, C.Z) * turn
+			addHouse(name, roof, cf, half, base, lowest, C, yaw, k, doorW, yd, out, box, zone, village, "Back" .. village, o.shopChance or 0.15)
+			placed += 1
+			break
 		end
 	end
 	return placed
