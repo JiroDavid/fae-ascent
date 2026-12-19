@@ -417,7 +417,9 @@ local function piece(name: string, at: CFrame, kv: any): Model
 	local boxes = Data.colliders[name]
 	if boxes then
 		for _, mesh in model:GetChildren() do
-			(mesh :: BasePart).CanCollide = false
+			if mesh:IsA("BasePart") then
+				mesh.CanCollide = false
+			end
 		end
 		-- a tree's high limbs are out of reach, only its trunk and roots need to stop a player
 		local tall = name == "EFir" or name == "ETreeA" or name == "ETreeB" or name == "ETreeC" or name == "ETreeD"
@@ -1743,7 +1745,8 @@ ElderVibeBuild.LightRules = {
 	onePer = { Bridges = true, Stalls = true },
 }
 
-function ElderVibeBuild.build(opts: any?)
+-- the piece data and the kits, ready for piece(); build() runs it, and so can a district dressed in place
+function ElderVibeBuild.prepare(opts: any?)
 	local o = opts or {}
 	local VibeBuild = require(script.Parent.VibeBuild) :: any
 	Data = table.clone(require(script.Parent.ElderVibeData) :: any)
@@ -1777,6 +1780,12 @@ function ElderVibeBuild.build(opts: any?)
 			end
 		end
 	end
+end
+
+function ElderVibeBuild.build(opts: any?)
+	local o = opts or {}
+	local VibeBuild = require(script.Parent.VibeBuild) :: any
+	ElderVibeBuild.prepare(o)
 	local backup = ServerStorage:FindFirstChild("HomelandOld") :: Instance
 	local previous = workspace:FindFirstChild("ElderVibe")
 	if previous then
@@ -1880,6 +1889,8 @@ function ElderVibeBuild.build(opts: any?)
 	print("ElderVibeBuild: settled", settled.settled, "of", settled.checked, "props onto the ground")
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ElderVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
+	local melodin = require(script.Parent.MelodinQuarter).run(root, ElderVibeBuild)
+	print("ElderVibeBuild: Melodin quarter", melodin.trees, "trees in blossom,", melodin.flora, "flowers,", melodin.props, "props")
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {
@@ -1892,6 +1903,8 @@ end
 
 ElderVibeBuild.Streets = Streets
 ElderVibeBuild.W = W
+ElderVibeBuild.piece = piece
+ElderVibeBuild.seat = seat
 ElderVibeBuild.Districts = DISTRICTS
 
 return ElderVibeBuild

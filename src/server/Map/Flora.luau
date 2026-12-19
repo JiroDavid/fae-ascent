@@ -46,6 +46,16 @@ local PALETTES: { [string]: { [string]: Pal } } = {
 		fruit = { Fruit = rgb(226, 92, 30), Green = rgb(60, 50, 40), Glow = rgb(255, 170, 60) },
 		row = { Petal = rgb(196, 60, 32), Tip = rgb(250, 150, 60) },
 	},
+	-- the Melodin quarter in Elderwood: rose, blush and cream-pink with warm gold hearts
+	melodin = {
+		base = { Petal = rgb(222, 100, 146), Tip = rgb(246, 164, 192), Green = rgb(88, 124, 64), Glow = rgb(255, 204, 128), Glow2 = rgb(255, 150, 188), Fruit = rgb(232, 176, 82) },
+		blossom = { Petal = rgb(236, 136, 170), Tip = rgb(250, 186, 206), Glow = rgb(255, 210, 156), Green = rgb(116, 84, 78) },
+		raceme = { Petal = rgb(226, 120, 164), Tip = rgb(246, 170, 198), Green = rgb(110, 120, 70), Glow = rgb(255, 218, 166) },
+		pod = { Fruit = rgb(214, 152, 92), Glow = rgb(255, 186, 208), Green = rgb(112, 92, 66) },
+		fruit = { Fruit = rgb(238, 182, 76), Green = rgb(100, 118, 62), Glow = rgb(255, 224, 158) },
+		head = { Petal = rgb(230, 128, 166), Tip = rgb(248, 180, 202), Fruit = rgb(196, 138, 82) },
+		row = { Petal = rgb(232, 128, 168), Tip = rgb(250, 186, 206) },
+	},
 	sample = {
 		base = { Petal = rgb(240, 226, 196), Tip = rgb(252, 248, 236), Green = rgb(96, 140, 70), Glow = rgb(255, 206, 120), Glow2 = rgb(255, 226, 150), Fruit = rgb(222, 150, 70) },
 		blossom = { Petal = rgb(246, 236, 214), Tip = rgb(255, 252, 244), Green = rgb(110, 90, 70) },
@@ -57,6 +67,7 @@ local FOLIAGE: { [string]: Color3 } = {
 	forge = rgb(196, 150, 116),
 	sample = rgb(255, 255, 255),
 	elder = rgb(255, 255, 255),
+	melodin = rgb(255, 196, 212),
 }
 
 local GROUP: { [string]: string } = {
@@ -70,6 +81,7 @@ local GROUND: { [string]: Choice } = {
 	moon = { { "FlRose", 3 }, { "FlClumpB", 3 }, { "FlBuds", 2 } },
 	forge = { { "FlLily", 3 }, { "FlShrub", 3 }, { "FlBuds", 1 } },
 	sample = { { "FlClumpA", 3 }, { "FlClumpB", 2 }, { "FlLily", 1 } },
+	melodin = { { "FlRose", 3 }, { "FlClumpA", 2 }, { "FlClumpB", 2 }, { "FlBuds", 1 }, { "FlLily", 1 }, { "FlGlow", 1 } },
 }
 local TREE: { [string]: Choice } = {
 	forge = { { "FlBlossomA", 3 }, { "FlBlossomB", 2 }, { "FlFruit", 1 } },
@@ -167,6 +179,8 @@ local function colour(home: string, name: string, mat: string): Color3
 	local over = pals[GROUP[name] or ""]
 	return (over and over[mat]) or pals.base[mat] or Color3.new(1, 1, 1)
 end
+
+Flora.colour = colour
 
 local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Exclude
