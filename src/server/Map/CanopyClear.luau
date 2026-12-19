@@ -129,6 +129,24 @@ function CanopyClear.run(root: Instance, backup: Instance?): { [string]: number 
 		return false
 	end
 
+	-- the same doorway box the street builders check: a wide root or low branch must not reach into it
+	local doorBox = OverlapParams.new()
+	doorBox.FilterType = Enum.RaycastFilterType.Include
+	local function inDoorway(t: Model): boolean
+		doorBox.FilterDescendantsInstances = { t }
+		local at = t:GetPivot().Position
+		for _, e in houses do
+			if typeof(e.door) == "Vector3" and typeof(e.out) == "Vector3" and (e.door - at).Magnitude < 80 then
+				local turn = CFrame.lookAt(e.door, e.door + e.out)
+				local centre = turn * Vector3.new(0, 3.9, -3.9)
+				if #workspace:GetPartBoundsInBox(CFrame.new(centre) * turn.Rotation, Vector3.new(5.6, 6.6, 7.0), doorBox) > 0 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	local trees = root:FindFirstChild("Trees")
 	if not trees then
 		return stats
@@ -172,7 +190,7 @@ function CanopyClear.run(root: Instance, backup: Instance?): { [string]: number 
 						gy = hit.Position.Y
 					end
 					t:PivotTo(pv.Rotation + Vector3.new(p.X, pv.Y + (gy - gy0), p.Z))
-					if roofDepth(t) <= 1.5 and (dist == 0 or not trunkHits(t)) then
+					if roofDepth(t) <= 1.5 and (dist == 0 or not (trunkHits(t) or inDoorway(t))) then
 						done = true
 						if dist > 0 then
 							stats.moved += 1
