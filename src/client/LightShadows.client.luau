@@ -5,10 +5,14 @@
 -- always casts shadows; from further off the room reads through its glowing windows alone.
 local RunService = game:GetService("RunService")
 
-local NEAREST = 12
-local REACH = 90
-local ROOMS = 8
-local ROOM_REACH = 80
+-- every shadowed light near a moving character redraws its shadow cube each frame, so walking through a dense street
+-- cost about 5 fps with 12 + 8; 6 + 4 keeps the lamps right beside the player shadowed and the rest unshadowed
+local NEAREST = 6
+local REACH = 70
+local ROOMS = 4
+local ROOM_REACH = 60
+-- a light already in the set keeps its place until it drops this many ranks, so the set does not churn while walking
+local SLACK = 3
 local CAP_BELOW = 30
 local CAP_SCALE = 0.75
 
@@ -109,7 +113,13 @@ local function within(box: { any } | false, p: Vector3): boolean
 	return math.abs(q.X) < half.X and math.abs(q.Y) < half.Y and math.abs(q.Z) < half.Z
 end
 
-local function nearest(set: { [PointLight]: boolean }, here: Vector3, reach: number, count: number): { [PointLight]: boolean }
+local function nearest(
+	set: { [PointLight]: boolean },
+	here: Vector3,
+	reach: number,
+	count: number,
+	held: { [PointLight]: boolean }
+): { [PointLight]: boolean }
 	local close: { { any } } = {}
 	for light in set do
 		local p = where(light)
@@ -124,8 +134,27 @@ local function nearest(set: { [PointLight]: boolean }, here: Vector3, reach: num
 		return a[1] < b[1]
 	end)
 	local keep: { [PointLight]: boolean } = {}
-	for i = 1, math.min(#close, count) do
+	local n = 0
+	for i = 1, math.min(#close, count - SLACK) do
 		keep[close[i][2]] = true
+		n += 1
+	end
+	for i = 1, math.min(#close, count + SLACK) do
+		local light = close[i][2]
+		if held[light] and not keep[light] and n < count then
+			keep[light] = true
+			n += 1
+		end
+	end
+	for i = 1, math.min(#close, count) do
+		if n >= count then
+			break
+		end
+		local light = close[i][2]
+		if not keep[light] then
+			keep[light] = true
+			n += 1
+		end
 	end
 	return keep
 end
@@ -142,7 +171,7 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	local here = camera.CFrame.Position
-	local keep = nearest(lights, here, REACH, NEAREST)
+	local keep = nearest(lights, here, REACH, NEAREST, shadowed)
 	for light in keep do
 		if not light.Shadows then
 			light.Shadows = true
@@ -154,7 +183,7 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	shadowed = keep
-	local on = nearest(rooms, here, ROOM_REACH, ROOMS)
+	local on = nearest(rooms, here, ROOM_REACH, ROOMS, lit)
 	for light in on do
 		light.Shadows = not within(home(light), here)
 		light.Enabled = true

@@ -79,12 +79,33 @@ PropSettle.FORGE = {
 	FSLamp = true,
 	FStall = true,
 	Barrel = true,
+	FCoal = true,
+	Crate = true,
+	FSScree = true,
 }
 
 PropSettle.MOON = {
 	MLamp = true,
 	MCrystalA = true,
 	MCrystalB = true,
+	BushA = true,
+	BushB = true,
+	FlowersW = true,
+	FlowersP = true,
+}
+
+PropSettle.ELDER = {
+	EMossRockA = true,
+	EMossRockB = true,
+	EMossRockC = true,
+	EStump = true,
+	EFern = true,
+	EGrass = true,
+	ESMoss = true,
+	ESMossB = true,
+	EGlowShroom = true,
+	ESGlowCaps = true,
+	EPCrate = true,
 }
 
 return PropSettle

@@ -236,7 +236,7 @@ LookZones.ZONES = {
 			Exposure = { 0, 0.12 }, Brightness = { 0.95, 1.25 },
 			Rays = { -0.03, 0 }, Cover = { 0, 0 }, Fill = { 1, 1.3 }, Diffuse = { 0, 0.15 },
 		},
-		water = { WaterColor = rgb(34, 82, 124), WaterTransparency = 0.55, WaterReflectance = 0.55, WaterWaveSize = 0.08, WaterWaveSpeed = 7 },
+		water = { WaterColor = rgb(30, 84, 84), WaterTransparency = 0.5, WaterReflectance = 0.25, WaterWaveSize = 0.08, WaterWaveSpeed = 7 },
 		spring = rgb(214, 200, 255),
 		motes = rgb(170, 200, 255),
 	},
@@ -263,7 +263,16 @@ LookZones.ASTER = {
 	far = 0,
 	latitude = 38,
 	stars = 3000,
-	grade = {},
+	-- night only, from the city palette: navy air and cloud, gold bounce under the eaves, cream stone tint, and less
+	-- flat blue fill so the lit windows and lamps carry the streets
+	grade = {
+		Air = { rgb(44, 74, 134), rgb(44, 74, 134) }, AirK = { 0, 0.4 },
+		Decay = { rgb(44, 74, 134), rgb(44, 74, 134) }, DecayK = { 0, 0.3 },
+		Cloud = { rgb(44, 74, 134), rgb(44, 74, 134) }, CloudK = { 0, 0.35 },
+		Ambient = { rgb(185, 138, 62), rgb(185, 138, 62) }, AmbientK = { 0, 0.3 },
+		Tint = { rgb(220, 210, 191), rgb(220, 210, 191) }, TintK = { 0, 0.35 },
+		Fill = { 1, 0.82 }, Contrast = { 0, 0.05 }, Bloom = { 0, 0.12 }, Threshold = { 0, -0.12 },
+	},
 	water = { WaterColor = rgb(22, 146, 160), WaterTransparency = 0.62, WaterReflectance = 0.42, WaterWaveSize = 0.08, WaterWaveSpeed = 7 },
 	spring = rgb(255, 236, 226),
 	motes = rgb(236, 255, 160),

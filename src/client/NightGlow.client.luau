@@ -15,7 +15,13 @@ local DAY_PAPER = Color3.fromRGB(236, 226, 206)
 local AMBER = Color3.fromRGB(255, 172, 92)
 local FLIPS_PER_TICK = 500
 
-type Entry = { thr: number, on: boolean?, colour: Color3? }
+-- Aster's lit parts are baked into one textured *_Glow mesh per building (windows, lamp heads, lanterns). A texture
+-- stops Neon from glowing, so at night the texture comes off and the mesh glows in one colour, back on by day.
+local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.25)
+local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.2)
+local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
+
+type Entry = { thr: number, on: boolean?, colour: Color3?, texture: string?, material: Enum.Material?, glow: Color3? }
 -- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
 local LAMP_SCALE = 0.82
 local entries: { [Instance]: Entry } = {}
@@ -58,9 +64,27 @@ local function track(d: Instance)
 	end
 end
 
+local function trackAster(d: Instance)
+	if entries[d] or not d:IsA("MeshPart") or d.TextureID == "" or string.sub(d.Name, -5) ~= "_Glow" then
+		return
+	end
+	local glow = ASTER_AMBER
+	for _, word in ASTER_MAGIC do
+		if string.find(d.Name, word) then
+			glow = ASTER_TEAL
+			break
+		end
+	end
+	entries[d] = { thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
+end
+
 local function set(d: Instance, entry: Entry, on: boolean)
 	entry.on = on
-	if d:IsA("PointLight") then
+	if entry.texture and d:IsA("MeshPart") then
+		d.TextureID = if on then "" else entry.texture
+		d.Material = if on then Enum.Material.Neon else entry.material :: Enum.Material
+		d.Color = if on then entry.glow :: Color3 else entry.colour :: Color3
+	elseif d:IsA("PointLight") then
 		d.Enabled = on
 	elseif d:IsA("BasePart") and entry.colour then
 		local c = entry.colour
@@ -93,6 +117,29 @@ local function watch(root: Instance)
 			task.wait()
 		end
 	end
+end
+
+local function watchAster(top: Instance)
+	if string.sub(top.Name, 1, 5) ~= "Aster" then
+		return
+	end
+	top.DescendantAdded:Connect(trackAster)
+	top.DescendantRemoving:Connect(function(d)
+		entries[d] = nil
+	end)
+	local seen = 0
+	for _, d in top:GetDescendants() do
+		trackAster(d)
+		seen += 1
+		if seen % 5000 == 0 then
+			task.wait()
+		end
+	end
+end
+
+workspace.ChildAdded:Connect(watchAster)
+for _, top in workspace:GetChildren() do
+	task.spawn(watchAster, top)
 end
 
 for _, name in ROOTS do
