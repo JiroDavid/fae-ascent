@@ -1503,7 +1503,8 @@ function ForgeVibeBuild.build(opts: any?)
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
 	-- after the light budget pass, so its two pour lights are not trimmed
-	local crucible = require(script.Parent.ForgeCrucible).build(root, W(575, 120))
+	local lakeBasin = require(script.Parent.ForgeLavaLake).build(root, W(575, 120), W(522, 150))
+	local crucible = require(script.Parent.ForgeCrucible).build(root, W(575, 120), lakeBasin.level)
 	print("ForgeVibeBuild: crucible", crucible.parts, "parts")
 	local lost = {}
 	for name in missing do

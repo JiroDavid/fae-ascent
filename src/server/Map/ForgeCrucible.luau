@@ -214,14 +214,14 @@ local function buildBody(parent: Model, body: CFrame): (Part, Vector3)
 	return roll, lipAt
 end
 
-function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
+function ForgeCrucible.build(root: Instance, lake: Vector3, level: number?): { [string]: any }
 	count = 0
 	-- the crucible is regenerated whole; nothing of the older caldera centre is replaced by it
 	local old = root:FindFirstChild("Crucible")
 	if old then
 		old:Destroy()
 	end
-	local surfaceY = 258.8
+	local surfaceY = (level or 249) + 0.3
 	local rig = model("Crucible", root)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local crane = model("Crane", rig)
