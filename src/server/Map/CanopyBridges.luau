@@ -58,7 +58,7 @@ local terrainOnly = RaycastParams.new()
 terrainOnly.FilterType = Enum.RaycastFilterType.Include
 terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 
-local stats = { clusters = 0, trees = 0, decks = 0, pods = 0, houses = 0, bridges = 0, segments = 0, lanterns = 0, props = 0, cleared = 0, joined = 0, warnings = 0 }
+local stats = { clusters = 0, trees = 0, decks = 0, pods = 0, houses = 0, bridges = 0, segments = 0, lanterns = 0, props = 0, cleared = 0, joined = 0, warnings = 0, wells = 0, ramps = 0 }
 local warnings: { string } = {}
 
 local function warnf(fmt: string, ...: any)
@@ -146,6 +146,112 @@ local function noPink(model: Instance)
 	end
 end
 
+-- the deck's floor colliders run on over the stairwell the mesh leaves open, so the stair's last turn has no headroom;
+-- each floor box is cut back to where the plank mesh really is, sampled along its length
+local function openWell(deck: Model): number
+	local meshes = {}
+	for _, n in { "Plank", "Timber" } do
+		local m = deck:FindFirstChild(n)
+		if m and m:IsA("BasePart") then
+			table.insert(meshes, m)
+		end
+	end
+	if #meshes == 0 then
+		return 0
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = meshes
+	local plankY = deck:GetPivot().Position.Y
+	local function solid(p: Vector3): boolean
+		local hit = workspace:Raycast(Vector3.new(p.X, plankY + 6, p.Z), Vector3.new(0, -9, 0), params)
+		return hit ~= nil
+	end
+	local cut = 0
+	for _, c in deck:GetChildren() do
+		if not (c:IsA("BasePart") and c.Name == "Collider") or c.Size.Y > 1.5 or c.CFrame.UpVector.Y < 0.99 or c:GetAttribute("Stairwell") then
+			continue
+		end
+		local long = if c.Size.X >= c.Size.Z then Vector3.xAxis else Vector3.zAxis
+		local len = if long == Vector3.xAxis then c.Size.X else c.Size.Z
+		local wide = if long == Vector3.xAxis then c.Size.Z else c.Size.X
+		local n = math.max(2, math.floor(len / 0.5))
+		local ok = {}
+		local all = true
+		for i = 0, n do
+			local t = -len / 2 + len * i / n
+			local hit = false
+			for _, w in { -0.35, 0, 0.35 } do
+				local side = if long == Vector3.xAxis then Vector3.new(0, 0, w * wide) else Vector3.new(w * wide, 0, 0)
+				if solid(c.CFrame:PointToWorldSpace(long * t + side)) then
+					hit = true
+				end
+			end
+			ok[i] = hit
+			all = all and hit
+		end
+		if all then
+			continue
+		end
+		local bestA, bestB, a = -1, -2, nil
+		for i = 0, n + 1 do
+			if i <= n and ok[i] then
+				a = a or i
+			elseif a then
+				if i - 1 - a > bestB - bestA then
+					bestA, bestB = a, i - 1
+				end
+				a = nil
+			end
+		end
+		c:SetAttribute("Stairwell", true)
+		cut += 1
+		if bestB - bestA < 2 then
+			c.CanCollide = false
+			c.CanQuery = false
+			c:SetAttribute("Opened", true)
+			continue
+		end
+		local t0, t1 = -len / 2 + len * bestA / n, -len / 2 + len * bestB / n
+		local mid = c.CFrame:PointToWorldSpace(long * ((t0 + t1) / 2))
+		c.Size = if long == Vector3.xAxis then Vector3.new(t1 - t0, c.Size.Y, c.Size.Z) else Vector3.new(c.Size.X, c.Size.Y, t1 - t0)
+		c.CFrame = c.CFrame.Rotation + mid
+	end
+	return cut
+end
+
+-- on a slope the stair's first step can sit in the bank or above it; the ground in front of the door is graded to meet it
+local function doorRamp(foot: Vector3, centre: Vector3): number
+	local out = flat(foot - centre)
+	if out.Magnitude < 1 then
+		return 0
+	end
+	out = out.Unit
+	local side = Vector3.new(-out.Z, 0, out.X)
+	local far = foot + out * 16
+	local hit = ground(far.X, far.Z)
+	local here = ground(foot.X, foot.Z)
+	if not hit or not here or math.abs(here.Position.Y - foot.Y) < 1.5 then
+		return 0
+	end
+	local mat = here.Material
+	if mat == Enum.Material.Water then
+		return 0
+	end
+	local terrain = workspace.Terrain
+	for d = 0, 16, 2 do
+		local t = d / 16
+		local y = foot.Y + (hit.Position.Y - foot.Y) * t * t
+		for w = -4, 4, 2 do
+			local p = foot + out * d + side * w
+			local cf = CFrame.lookAt(Vector3.new(p.X, 0, p.Z), Vector3.new(p.X, 0, p.Z) + out)
+			terrain:FillBlock(cf + Vector3.new(0, y + 7, 0), Vector3.new(4, 14, 4), Enum.Material.Air)
+			terrain:FillBlock(cf + Vector3.new(0, y - 5, 0), Vector3.new(4, 10, 4), mat)
+		end
+	end
+	return math.abs(here.Position.Y - foot.Y)
+end
+
 -- a giant's crown must not swallow a roof: house slates are tested against the leaf masses as ellipsoids
 local function crownCheck(root: Instance, trunk: Model, label: string)
 	local houses = root:FindFirstChild("Houses")
@@ -214,10 +320,14 @@ local function giant(parent: Instance, root: Instance, x: number, z: number, tow
 		end
 	end
 	EVB.piece("EGiantStair", cf, 1).Parent = model
+	if doorRamp(foot, g) > 0 then
+		stats.ramps += 1
+	end
 	local dcf = CFrame.new(deckAt) * CFrame.Angles(0, yaw, 0)
 	local deck = EVB.piece("EGiantDeck", dcf, 1)
 	deck:SetAttribute("Deck", true)
 	deck.Parent = model
+	stats.wells += openWell(deck)
 	local gaps = {}
 	local colours = EVB.Roofs[cl.roof] or EVB.Roofs.neutral
 	for _, m in EVB.marksOf("EGiantDeck", dcf, 1) do
@@ -667,6 +777,12 @@ function CanopyBridges.run(root: Instance, ElderVibeBuild: any, opts: any?): { [
 		end
 		stats.clusters += 1
 		task.wait()
+	end
+	local village = root:FindFirstChild("Canopy")
+	for _, d in (if village then village:GetChildren() else {}) do
+		if d:IsA("Model") and d.Name == "EGiantDeck" then
+			stats.wells += openWell(d)
+		end
 	end
 	for _, d in top:GetDescendants() do
 		if d:IsA("Seat") then
