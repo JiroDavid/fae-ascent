@@ -29,7 +29,9 @@ local function track(d: Instance)
 		return
 	end
 	local smoke = holder.Name == "Chimney" or string.find(d.Name, "Smoke") ~= nil
-	entries[d] = { at = at, reach = if smoke then SMOKE_REACH else REACH, on = true }
+	-- landmark emitters (the crucible pour and its plume) carry their own reach
+	local own = d:GetAttribute("CullReach")
+	entries[d] = { at = at, reach = if typeof(own) == "number" then own elseif smoke then SMOKE_REACH else REACH, on = true }
 	table.insert(list, d)
 end
 

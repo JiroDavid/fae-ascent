@@ -1502,6 +1502,9 @@ function ForgeVibeBuild.build(opts: any?)
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
+	-- after the light budget pass, so its two pour lights are not trimmed
+	local crucible = require(script.Parent.ForgeCrucible).build(root, W(575, 120))
+	print("ForgeVibeBuild: crucible", crucible.parts, "parts")
 	local lost = {}
 	for name in missing do
 		table.insert(lost, name)
