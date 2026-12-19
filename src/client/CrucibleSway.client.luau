@@ -2,6 +2,7 @@
 -- the Forge's great crucible (ForgeCrucible): the ladle swings gently on its chains and rocks on its trunnions while
 -- the pour is re-laid from the moving lip each frame, bright slugs run down it, drops fall and splash rings spread.
 -- Only while the camera is within REACH; past that it holds still.
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local REACH = 900
@@ -174,10 +175,26 @@ local function run(rig: Model)
 	end)
 end
 
+-- the heat glow over the crater is seen from the harbour, so it follows the night at any distance
+local function haze(rig: Model)
+	local glow = rig:WaitForChild("SkyGlow", 30)
+	local cloud = glow and glow:FindFirstChild("HeatGlowSmoke", true) :: ParticleEmitter?
+	if not cloud then
+		return
+	end
+	while cloud.Parent do
+		local night = Lighting:GetAttribute("Night")
+		local n = if typeof(night) == "number" then night else 0
+		cloud.Enabled = n > 0.3
+		task.wait(2)
+	end
+end
+
 task.spawn(function()
 	local root = workspace:WaitForChild("ForgeVibe", 120)
 	local rig = root and root:WaitForChild("Crucible", 120)
 	if rig and rig:IsA("Model") then
+		task.spawn(haze, rig)
 		run(rig)
 	end
 end)

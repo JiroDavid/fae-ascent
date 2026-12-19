@@ -21,9 +21,9 @@ local RIVET = Color3.fromRGB(116, 108, 104)
 local SCORCH = Color3.fromRGB(64, 44, 40)
 local TRIM = Color3.fromRGB(232, 182, 84)
 local BASALT = Color3.fromRGB(72, 66, 72)
-local MOLTEN = Color3.fromRGB(255, 112, 32)
-local MOLTEN_DEEP = Color3.fromRGB(214, 92, 36)
-local HEAT = Color3.fromRGB(176, 58, 28)
+local MOLTEN = Color3.fromRGB(236, 100, 30)
+local MOLTEN_DEEP = Color3.fromRGB(206, 84, 34)
+local HEAT = Color3.fromRGB(196, 66, 28)
 local RUNE = Color3.fromRGB(168, 104, 255)
 local CRUST = Color3.fromRGB(40, 32, 32)
 
@@ -157,7 +157,7 @@ local function buildBody(parent: Model, body: CFrame): (Part, Vector3)
 	floor.Shape = Enum.PartType.Cylinder
 	local seam = part(parent, "HeatSeam", Vector3.new(1.2, R_BOT * 2 + 5, R_BOT * 2 + 5), body * CFrame.new(0, -HEIGHT / 2 + 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2), HEAT, Enum.Material.Neon)
 	seam.Shape = Enum.PartType.Cylinder
-	seam.Transparency = 0.15
+	seam.Transparency = 0
 	local boss = part(parent, "Boss", Vector3.new(5, 22, 22), body * CFrame.new(0, -HEIGHT / 2 - 4, 0) * CFrame.Angles(0, 0, math.pi / 2), IRON, Enum.Material.Metal)
 	boss.Shape = Enum.PartType.Cylinder
 	-- spout trough on +X, slightly upturned, with a heavy rolled lip
@@ -172,8 +172,8 @@ local function buildBody(parent: Model, body: CFrame): (Part, Vector3)
 	local lipAt = (spoutBase * CFrame.new(9.5, 1.2, 0)).Position
 	local lip = Instance.new("Attachment")
 	lip.Name = "Lip"
-	lip.WorldPosition = lipAt
 	lip.Parent = roll
+	lip.WorldPosition = lipAt
 	-- molten drips hanging off the lip
 	for k, z in { -3.5, 0.5, 4 } do
 		local drop = part(parent, "Drip", Vector3.new(1.4, 2.6 + k * 0.6, 1.4), CFrame.new(lipAt + body.ZVector * z - UP * (1.6 + k * 0.3)), MOLTEN, Enum.Material.Neon)
@@ -320,32 +320,35 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 		local b = foot + UP * 11.8 + (out * math.cos(a) + side * math.sin(a)) * 11
 		cylinder(crane, "Bolt", b - UP * 0.6, b + UP * 1.4, 2.2, TRIM, Enum.Material.Metal)
 	end
-	local base = foot + UP * 11.5
-	local top = Vector3.new(foot.X, boomY - 8, foot.Z)
-	local half = 7
-	local corners = {}
-	for _, c in { { 1, 1 }, { 1, -1 }, { -1, -1 }, { -1, 1 } } do
-		table.insert(corners, out * c[1] * half + side * c[2] * half)
-	end
-	for _, c in corners do
-		bar(crane, "TowerLeg", base + c, top + c, 3, 3, IRON_DARK, true)
-	end
-	local bays = math.max(2, math.floor((top.Y - base.Y) / 16))
-	for b = 0, bays - 1 do
-		local y0 = base.Y + (top.Y - base.Y) * b / bays
-		local y1 = base.Y + (top.Y - base.Y) * (b + 1) / bays
+	-- a tapered square lattice between two heights on the tower axis
+	local function lattice(name: string, y0: number, y1: number, h0: number, h1: number, leg: number, brace: number, solid: boolean)
+		local function corner(k: number, y: number): Vector3
+			local h = h0 + (h1 - h0) * (y - y0) / (y1 - y0)
+			local c = ({ { 1, 1 }, { 1, -1 }, { -1, -1 }, { -1, 1 } })[k]
+			return Vector3.new(foot.X, y, foot.Z) + out * c[1] * h + side * c[2] * h
+		end
 		for k = 1, 4 do
-			local c0, c1 = corners[k], corners[k % 4 + 1]
-			local p0 = Vector3.new(foot.X, y0, foot.Z)
-			local p1 = Vector3.new(foot.X, y1, foot.Z)
-			if (b + k) % 2 == 0 then
-				bar(crane, "TowerBrace", p0 + c0, p1 + c1, 1.6, 1.6, IRON)
-			else
-				bar(crane, "TowerBrace", p0 + c1, p1 + c0, 1.6, 1.6, IRON)
+			bar(crane, name .. "Leg", corner(k, y0), corner(k, y1), leg, leg, IRON_DARK, solid)
+		end
+		local bays = math.max(2, math.floor((y1 - y0) / 18))
+		for b = 0, bays - 1 do
+			local ya = y0 + (y1 - y0) * b / bays
+			local yb = y0 + (y1 - y0) * (b + 1) / bays
+			for k = 1, 4 do
+				local k2 = k % 4 + 1
+				if (b + k) % 2 == 0 then
+					bar(crane, name .. "Brace", corner(k, ya), corner(k2, yb), brace, brace, IRON)
+				else
+					bar(crane, name .. "Brace", corner(k2, ya), corner(k, yb), brace, brace, IRON)
+				end
+				bar(crane, name .. "Ring", corner(k, yb), corner(k2, yb), brace * 1.3, brace * 1.3, IRON_BAND)
 			end
-			bar(crane, "TowerRing", p1 + c0, p1 + c1, 2, 2, IRON)
 		end
 	end
+	lattice("Tower", foot.Y + 11.5, boomY - 8, 12, 10, 4.6, 2.4, true)
+	-- the mast rises far above the rim so its crown and beacon read from the harbour
+	local mastTop = boomY + 120
+	lattice("Mast", boomY + 12, mastTop, 9, 3.5, 3.4, 1.8, false)
 	-- slewing ring and cab deck
 	local deckAt = Vector3.new(foot.X, boomY - 6, foot.Z)
 	local ring = part(crane, "Slew", Vector3.new(3, 22, 22), CFrame.new(deckAt) * CFrame.Angles(0, 0, math.pi / 2), IRON_BAND, Enum.Material.Metal)
@@ -359,10 +362,10 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 	local boomFrom = Vector3.new(foot.X, boomY, foot.Z) - out * 4
 	local boomTo = Vector3.new(headAt.X, boomY, headAt.Z) + out * 6
 	local length = (boomTo - boomFrom).Magnitude
-	local bw, bh = 8, 10
+	local bw, bh = 10, 12
 	local chords = { side * bw + UP * bh, -side * bw + UP * bh, side * bw - UP * bh, -side * bw - UP * bh }
 	for k, c in chords do
-		bar(crane, if k <= 2 then "BoomTop" else "BoomChord", boomFrom + c, boomTo + c * 0.6, 3.4, 3.4, IRON_DARK)
+		bar(crane, if k <= 2 then "BoomTop" else "BoomChord", boomFrom + c, boomTo + c * 0.6, 4.4, 4.4, IRON_DARK)
 	end
 	local cells = math.floor(length / 14)
 	for b = 0, cells do
@@ -373,45 +376,69 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 		for i, ch in chords do
 			c[i] = p + ch * k
 		end
-		bar(crane, "BoomFrame", c[1], c[3], 1.6, 1.6, IRON)
-		bar(crane, "BoomFrame", c[2], c[4], 1.6, 1.6, IRON)
-		bar(crane, "BoomFrame", c[1], c[2], 1.6, 1.6, IRON)
+		bar(crane, "BoomFrame", c[1], c[3], 2.2, 2.2, IRON)
+		bar(crane, "BoomFrame", c[2], c[4], 2.2, 2.2, IRON)
+		bar(crane, "BoomFrame", c[1], c[2], 2.2, 2.2, IRON)
+		bar(crane, "BoomFrame", c[3], c[4], 2.2, 2.2, IRON)
 		if b < cells then
 			local q = boomFrom:Lerp(boomTo, (b + 1) / cells)
 			local k2 = 1 - 0.4 * (b + 1) / cells
 			if b % 2 == 0 then
-				bar(crane, "BoomBrace", c[1], q + chords[3] * k2, 1.4, 1.4, IRON)
-				bar(crane, "BoomBrace", c[2], q + chords[4] * k2, 1.4, 1.4, IRON)
+				bar(crane, "BoomBrace", c[1], q + chords[3] * k2, 1.9, 1.9, IRON)
+				bar(crane, "BoomBrace", c[2], q + chords[4] * k2, 1.9, 1.9, IRON)
 			else
-				bar(crane, "BoomBrace", c[3], q + chords[1] * k2, 1.4, 1.4, IRON)
-				bar(crane, "BoomBrace", c[4], q + chords[2] * k2, 1.4, 1.4, IRON)
+				bar(crane, "BoomBrace", c[3], q + chords[1] * k2, 1.9, 1.9, IRON)
+				bar(crane, "BoomBrace", c[4], q + chords[2] * k2, 1.9, 1.9, IRON)
 			end
 		end
 	end
 	-- head: side plates and twin sheaves over the ladle
 	local head = Vector3.new(headAt.X, boomY - 2, headAt.Z)
 	for _, s in { -1, 1 } do
-		part(crane, "HeadPlate", Vector3.new(14, 16, 1.6), CFrame.fromMatrix(head + side * s * 6, out, UP), IRON_BAND, Enum.Material.Metal)
+		part(crane, "HeadPlate", Vector3.new(18, 20, 2), CFrame.fromMatrix(head + side * s * 7, out, UP), IRON_BAND, Enum.Material.Metal)
 	end
 	cylinder(crane, "HeadSheave", head - side * 5, head + side * 5, 12, IRON, Enum.Material.Metal)
 	cylinder(crane, "HeadAxle", head - side * 7.5, head + side * 7.5, 3.4, TRIM, Enum.Material.Metal)
 	-- counter-jib with the anvil weight, and pendant ties from an A-frame apex
 	local tail = Vector3.new(foot.X, boomY, foot.Z) - out * 46
-	bar(crane, "Jib", boomFrom + side * 5, tail + side * 5, 3, 5, IRON_DARK)
-	bar(crane, "Jib", boomFrom - side * 5, tail - side * 5, 3, 5, IRON_DARK)
+	bar(crane, "Jib", boomFrom + side * 7, tail + side * 7, 4, 7, IRON_DARK)
+	bar(crane, "Jib", boomFrom - side * 7, tail - side * 7, 4, 7, IRON_DARK)
 	for t = 1, 3 do
 		local p = boomFrom:Lerp(tail, t / 3.2)
 		bar(crane, "JibFrame", p - side * 5, p + side * 5, 2, 2, IRON)
 	end
-	local apex = Vector3.new(foot.X, boomY + 44, foot.Z)
+	local apex = Vector3.new(foot.X, mastTop - 14, foot.Z)
 	for _, s in { -1, 1 } do
-		bar(crane, "Apex", Vector3.new(foot.X, boomY, foot.Z) + side * s * 7 + out * 6, apex + side * s * 2, 2.6, 2.6, IRON_DARK)
-		bar(crane, "Apex", Vector3.new(foot.X, boomY, foot.Z) + side * s * 7 - out * 6, apex + side * s * 2, 2.6, 2.6, IRON_DARK)
-		bar(crane, "Pendant", apex + side * s * 2, boomTo + UP * bh * 0.6 + side * s * bw * 0.6, 1, 1, IRON_BAND)
-		bar(crane, "Pendant", apex + side * s * 2, tail + UP * 2 + side * s * 5, 1, 1, IRON_BAND)
+		bar(crane, "Pendant", apex + side * s * 3, boomTo + UP * bh * 0.6 + side * s * bw * 0.6, 1.4, 1.4, IRON_BAND)
+		bar(crane, "Pendant", apex + side * s * 3, tail + UP * 3 + side * s * 7, 1.4, 1.4, IRON_BAND)
 	end
-	local cap = part(crane, "ApexCap", Vector3.new(6, 6, 6), CFrame.new(apex), TRIM, Enum.Material.Metal)
-	cap.Shape = Enum.PartType.Ball
+	-- crown: a gold collar, an iron brazier and a beacon fire on top of the mast
+	local crownAt = Vector3.new(foot.X, mastTop, foot.Z)
+	part(crane, "MastCap", Vector3.new(12, 3, 12), CFrame.fromMatrix(crownAt + UP * 1.5, out, UP), IRON_BAND, Enum.Material.Metal)
+	part(crane, "MastCollar", Vector3.new(13, 1.2, 13), CFrame.fromMatrix(crownAt + UP * 3.4, out, UP), TRIM, Enum.Material.Metal)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		local r = out * math.cos(a) + side * math.sin(a)
+		bar(crane, "BrazierRib", crownAt + UP * 4 + r * 4, crownAt + UP * 14 + r * 9, 1.6, 1.6, IRON_DARK)
+	end
+	local coals = part(crane, "BeaconCoals", Vector3.new(3, 14, 14), CFrame.new(crownAt + UP * 10) * CFrame.Angles(0, 0, math.pi / 2), MOLTEN_DEEP, Enum.Material.Neon)
+	coals.Shape = Enum.PartType.Cylinder
+	local beacon = holder(crane, "BeaconFx", crownAt + UP * 12)
+	local flame = emitter(beacon, "BeaconFire", {
+		Texture = "rbxasset://textures/particles/fire_main.dds", LightEmission = 1, Rate = 22, Lifetime = NumberRange.new(0.9, 1.5), Speed = NumberRange.new(8, 14),
+		SpreadAngle = Vector2.new(12, 12), Acceleration = Vector3.new(0, 6, 0),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 16), NumberSequenceKeypoint.new(1, 3) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 70)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 96, 30)), ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 40, 20)) }),
+	})
+	flame:SetAttribute("CullReach", 4000)
+	local beaconSmoke = emitter(beacon, "BeaconSmoke", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds", LightEmission = 0.2, Rate = 2, Lifetime = NumberRange.new(8, 12), Speed = NumberRange.new(8, 12),
+		Acceleration = Vector3.new(1.5, 1, -0.8), Size = NumberSequence.new(8, 40), RotSpeed = NumberRange.new(-15, 15),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(Color3.fromRGB(190, 110, 76), Color3.fromRGB(100, 92, 92)),
+	})
+	beaconSmoke:SetAttribute("CullReach", 4000)
 	local anvil: Instance? = root:FindFirstChild("FAnvil", true)
 	if anvil and anvil:IsA("Model") then
 		local w = anvil:Clone()
@@ -466,7 +493,7 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 		sheath:SetAttribute("Seg", k)
 	end
 	for i = 1, 4 do
-		local blob = part(stream, "PourPulse", Vector3.new(7, 7, 7), CFrame.new(ForgeCrucible.curve(lip, impact, i / 5)), Color3.fromRGB(255, 132, 52), Enum.Material.Neon)
+		local blob = part(stream, "PourPulse", Vector3.new(7, 7, 7), CFrame.new(ForgeCrucible.curve(lip, impact, i / 5)), Color3.fromRGB(248, 116, 42), Enum.Material.Neon)
 		blob.Shape = Enum.PartType.Ball
 		blob.Transparency = 0.25
 	end
@@ -514,13 +541,22 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 	steam:SetAttribute("CullReach", 900)
 	local plumeAt = holder(splash, "PlumeFx", impact + UP * 40)
 	local plume = emitter(plumeAt, "PlumeSmoke", {
-		Texture = SMOKE, LightEmission = 0.12, Rate = 1.6, Lifetime = NumberRange.new(18, 24), Speed = NumberRange.new(16, 22),
+		Texture = SMOKE, LightEmission = 0.12, Rate = 2, Lifetime = NumberRange.new(22, 28), Speed = NumberRange.new(20, 26),
 		SpreadAngle = Vector2.new(12, 12), Acceleration = Vector3.new(1.5, 1.2, -0.8), RotSpeed = NumberRange.new(-10, 10), Rotation = NumberRange.new(0, 360),
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 24), NumberSequenceKeypoint.new(1, 110) }),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(1, 1) }),
 		Color = ColorSequence.new(Color3.fromRGB(176, 104, 76), Color3.fromRGB(110, 98, 98)), EmissionDirection = Enum.NormalId.Top,
 	})
 	plume:SetAttribute("CullReach", 4000)
+	local glowAt = holder(splash, "RimGlowFx", impact + UP * 330)
+	local rimGlow = emitter(glowAt, "RimGlowSmoke", {
+		Texture = SMOKE, LightEmission = 0.45, Rate = 1.2, Lifetime = NumberRange.new(16, 22), Speed = NumberRange.new(10, 14),
+		SpreadAngle = Vector2.new(18, 18), Acceleration = Vector3.new(1.5, 0.8, -0.8), RotSpeed = NumberRange.new(-8, 8), Rotation = NumberRange.new(0, 360),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 60), NumberSequenceKeypoint.new(1, 150) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.5, 0.82), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(Color3.fromRGB(226, 112, 60), Color3.fromRGB(140, 92, 84)), EmissionDirection = Enum.NormalId.Top,
+	})
+	rimGlow:SetAttribute("CullReach", 4000)
 	local lipFx = holder(stream, "LipFx", lip)
 	local embers = emitter(lipFx, "LipSparks", {
 		Texture = SPARK, LightEmission = 1, Rate = 10, Lifetime = NumberRange.new(1.5, 3), Speed = NumberRange.new(4, 10),
@@ -536,7 +572,22 @@ function ForgeCrucible.build(root: Instance, lake: Vector3): { [string]: any }
 	})
 	lipHeat:SetAttribute("CullReach", 700)
 	glowLight(stream, lip + UP * 4 + LIP_DIR * 4, 40, 2.2)
-	glowLight(splash, impact + UP * 8, 52, 2.8)
+	-- the lake has its own lamps; this one lights the ladle's town-facing flank instead
+	glowLight(hang, pivot + AXIS * 58 - UP * 18 + LIP_DIR * 6, 80, 1.6)
+
+	-- heat glow over the crater mouth: soft self-lit cloud the client switches on at night, so the volcano glows
+	-- from the harbour. It starts disabled so EmitterCull leaves it to CrucibleSway.
+	local haze = model("SkyGlow", rig)
+	local hazeBox = holder(haze, "HeatGlow", Vector3.new(lake.X + 20, 780, lake.Z + 70))
+	hazeBox.Size = Vector3.new(320, 40, 320)
+	local glowCloud = emitter(hazeBox, "HeatGlowSmoke", {
+		Texture = SMOKE, LightEmission = 1, LightInfluence = 0, Rate = 1, Lifetime = NumberRange.new(18, 26), Speed = NumberRange.new(1, 3),
+		Acceleration = Vector3.new(0.6, 0.3, -0.3), RotSpeed = NumberRange.new(-4, 4), Rotation = NumberRange.new(0, 360), Shape = Enum.ParticleEmitterShape.Box,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 280), NumberSequenceKeypoint.new(1, 480) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.55), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(Color3.fromRGB(232, 104, 40), Color3.fromRGB(190, 76, 40)),
+	})
+	glowCloud.Enabled = false
 
 	rig:SetAttribute("Pivot", chainTop)
 	rig:SetAttribute("Trunnion", pivot)
