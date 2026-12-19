@@ -1672,6 +1672,7 @@ function MoonVibeBuild.build()
 	require(script.Parent.MoonMeadow).run(root)
 	-- the moon-blade stone by the mountain shrine and blades on two market stalls
 	require(script.Parent.WeaponDress).moon(root)
+	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	PropSettle.run(root, PropSettle.MOON)
 	local light = lightBudget()

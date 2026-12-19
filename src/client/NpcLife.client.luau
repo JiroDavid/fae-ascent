@@ -12,7 +12,8 @@ local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
-local rigs = ReplicatedStorage:WaitForChild("NpcRigs")
+-- the server builds the rigs for several seconds after start; a timeout keeps the yield warning out of the log
+local rigs = ReplicatedStorage:WaitForChild("NpcRigs", math.huge) :: Instance
 while not rigs:GetAttribute("Ready") do
 	rigs:GetAttributeChangedSignal("Ready"):Wait()
 end

@@ -1196,6 +1196,7 @@ function MoonHarbourSetting.build()
 	local shifted, removed = MoonHarbourSetting.displace(f)
 	MoonHarbourSetting.river(root)
 	local counts = MoonHarbourSetting.dress(root, f)
+	require(script.Parent.BlossomFill).run(root)
 	return { shifted = shifted, removed = removed, trees = counts.Trees, rocks = counts.Rocks, greenery = counts.Greenery }
 end
 

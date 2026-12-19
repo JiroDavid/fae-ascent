@@ -329,8 +329,8 @@ end
 
 function IslandsBuild.colours()
 	local set = {
-		[M.Grass] = Color3.fromRGB(38, 112, 72),
-		[M.LeafyGrass] = Color3.fromRGB(32, 134, 96),
+		[M.Grass] = Color3.fromRGB(56, 110, 88),
+		[M.LeafyGrass] = Color3.fromRGB(52, 124, 100),
 		[M.Ground] = Color3.fromRGB(126, 98, 70),
 		[M.Sand] = Color3.fromRGB(226, 204, 156),
 		[M.Rock] = Color3.fromRGB(104, 106, 98),

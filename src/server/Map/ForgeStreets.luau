@@ -1080,7 +1080,8 @@ function ForgeStreets.edges(st: Street)
 			if not blocked and not wet then
 				local t = Vector3.new(side.Z, 0, -side.X)
 				if gy - y > 2.4 then
-					local h = gy - y + 1.5
+					-- past this the bank is left as rock: a taller wall reads as a lone pillar
+					local h = math.min(gy - y + 1.5, 40)
 					local c = q + side * 1.2
 					put("Walls", "FWall", Vector3.new(c.X, y - 1.6, c.Z), face(-side), Vector3.new(step / 19.2 * 1.04, math.max(0.3, h / WALL_H), 1))
 					ForgeStreets.stats.walls += 1

@@ -72,6 +72,8 @@ local CARD_TINT: { [string]: Color3 } = {
 	Blossom = Color3.fromRGB(206, 92, 52),
 }
 local LAMP = Color3.fromRGB(255, 150, 70)
+-- the kit anvil stands about 7 studs at piece scale; this brings its face to a smith's waist
+local ANVIL_K = 0.55
 local LAVA_LIGHT = Color3.fromRGB(255, 96, 32)
 local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)NEON.Ember = Color3.fromRGB(255, 112, 40)
 
@@ -294,6 +296,9 @@ end
 
 -- one forge piece; kv stretches it along its own axes
 local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
+	if name == "FAnvil" then
+		kv *= ANVIL_K
+	end
 	local data = pieceData(name)
 	local model = Instance.new("Model")
 	model.Name = name
