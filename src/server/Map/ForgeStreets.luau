@@ -603,8 +603,8 @@ function ForgeStreets.moltenSkin(st: Street, cw: number, parent: Instance)
 			skin.Size = Vector3.new(cw + 0.4, 0.2, 4)
 			skin.CFrame = CFrame.lookAlong(hit.Position + UP * 0.25, t)
 			skin.Material = Enum.Material.Neon
-			skin.Color = Color3.fromRGB(255, 84, 22)
-			skin.Transparency = 0.62
+			skin.Color = Color3.fromRGB(255, 116, 38)
+			skin.Transparency = 0.68
 			skin.Anchored = true
 			skin.CanCollide = false
 			skin.CanQuery = false

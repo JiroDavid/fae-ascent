@@ -25,6 +25,12 @@ local function track(light: PointLight)
 		rooms[light] = true
 		light.Enabled = false
 		light.Shadows = false
+		-- only the nearest few rooms are ever lit and they cast shadows, so they can be bright enough to fill the room
+		if not light:GetAttribute("Boosted") then
+			light:SetAttribute("Boosted", true)
+			light.Brightness *= 1.7
+			light.Range = math.max(light.Range, 17)
+		end
 		return
 	end
 	lights[light] = true

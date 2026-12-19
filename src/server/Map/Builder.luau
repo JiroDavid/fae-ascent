@@ -211,7 +211,7 @@ end
 local function sky()
 	effect(
 		"Sky",
-		{ StarCount = 5000, MoonAngularSize = 17, SunAngularSize = 11, CelestialBodiesShown = true },
+		{ StarCount = 5000, MoonAngularSize = 13, SunAngularSize = 7, CelestialBodiesShown = true },
 		Lighting
 	)
 	effect("Atmosphere", {
@@ -231,7 +231,7 @@ local function sky()
 		Lighting
 	)
 	-- a full moon standing over the tower, bright enough to play by
-	Lighting.ClockTime, Lighting.GeographicLatitude = 20.6, 12
+	Lighting.ClockTime, Lighting.GeographicLatitude = 20.6, 38
 	Lighting.Brightness, Lighting.ExposureCompensation = 2.2, 0.3
 	Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(84, 90, 140), Color3.fromRGB(112, 126, 190)
 	Lighting.ColorShift_Top = Color3.fromRGB(150, 175, 255)

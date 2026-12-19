@@ -1,5 +1,6 @@
 --!strict
 -- rain and spring petals fall in a box that follows the camera; the sky itself is handled in DayCycle
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -39,7 +40,7 @@ local drops = emitter(box, {
 })
 local petals = emitter(box, {
 	Texture = "rbxasset://textures/particles/sparkles_main.dds",
-	Color = ColorSequence.new(Color3.fromRGB(255, 190, 215), Color3.fromRGB(255, 232, 240)),
+	Color = ColorSequence.new(Color3.fromRGB(255, 226, 222), Color3.fromRGB(255, 246, 240)),
 	Transparency = NumberSequence.new(0.1),
 	Size = NumberSequence.new(1.0),
 	Lifetime = NumberRange.new(7, 10),
@@ -53,6 +54,15 @@ local petals = emitter(box, {
 	LightInfluence = 0.2,
 })
 
+local PETALS = {
+	Aster = { Color3.fromRGB(255, 226, 222), Color3.fromRGB(255, 246, 240) },
+	Elder = { Color3.fromRGB(196, 212, 108), Color3.fromRGB(244, 222, 140) },
+	Moon = { Color3.fromRGB(196, 186, 255), Color3.fromRGB(232, 232, 255) },
+	Forge = { Color3.fromRGB(255, 170, 96), Color3.fromRGB(150, 132, 126) },
+	Sample = { Color3.fromRGB(255, 236, 214), Color3.fromRGB(255, 248, 236) },
+}
+local shown = PETALS.Aster
+
 RunService.RenderStepped:Connect(function()
 	local camera = workspace.CurrentCamera
 	if not camera then
@@ -62,4 +72,18 @@ RunService.RenderStepped:Connect(function()
 	box.Position = camera.CFrame.Position + Vector3.new(0, 70, 0)
 	drops.Rate = 6000 * sky.rain
 	petals.Rate = 300 * sky.spring
+	if sky.spring > 0 then
+		-- each homeland drops its own palette: gold-green leaves in Elderwood (never pink), lunar petals in Moonmere
+		local best, colour = (Lighting:GetAttribute("WAster") or 0) :: number, PETALS.Aster
+		for zone, c in PETALS do
+			local w = (Lighting:GetAttribute("W" .. zone) or 0) :: number
+			if w > best then
+				best, colour = w, c
+			end
+		end
+		if colour ~= shown then
+			shown = colour
+			petals.Color = ColorSequence.new(colour[1], colour[2])
+		end
+	end
 end)

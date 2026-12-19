@@ -1,0 +1,129 @@
+--!strict
+-- homeland lamps and windows are lit from dusk to dawn only. By day a window is dark glass and a paper lantern is
+-- plain paper, and the street lamps' PointLights are off (they cannot be seen in sunlight anyway, and it saves the
+-- renderer thousands of lights). Each lamp has its own switch-on point, so a town lights up one window at a time.
+-- Room lights (Inside) and glowing flora, runes, crystals, lava and weapons are left alone.
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+
+local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample" }
+local GLOWS = { Glow = true, Paper = true }
+local HOLDERS = { Glow = true, Paper = true, Lamp = true }
+local DAY_GLASS = Color3.fromRGB(52, 56, 62)
+local DAY_PAPER = Color3.fromRGB(236, 226, 206)
+local AMBER = Color3.fromRGB(255, 172, 92)
+local FLIPS_PER_TICK = 500
+
+type Entry = { thr: number, on: boolean?, colour: Color3? }
+-- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
+local LAMP_SCALE = 0.82
+local entries: { [Instance]: Entry } = {}
+
+local function switchPoint(p: Vector3): number
+	local x = math.sin(p.X * 12.9898 + p.Z * 78.233 + p.Y * 3.17) * 43758.5453
+	return 0.22 + 0.36 * (x - math.floor(x))
+end
+
+local function excluded(d: Instance): boolean
+	local node = d.Parent
+	while node and node ~= workspace do
+		if node:GetAttribute("WeaponKit") or string.sub(node.Name, 1, 5) == "Flora" then
+			return true
+		end
+		node = node.Parent
+	end
+	return CollectionService:HasTag(d, "NightLight")
+end
+
+local function track(d: Instance)
+	if entries[d] then
+		return
+	end
+	if d:IsA("BasePart") then
+		if GLOWS[d.Name] and d.Material == Enum.Material.Neon and not excluded(d) then
+			entries[d] = { thr = switchPoint(d.Position), colour = d.Color }
+		end
+	elseif d:IsA("PointLight") and not d:GetAttribute("Inside") then
+		local holder = d.Parent
+		local part = if holder and holder:IsA("Attachment") then holder.Parent else holder
+		if part and part:IsA("BasePart") and HOLDERS[part.Name] and not excluded(part) then
+			local at = if holder and holder:IsA("Attachment") then holder.WorldPosition else part.Position
+			if not d:GetAttribute("LampScaled") then
+				d:SetAttribute("LampScaled", true)
+				d.Brightness *= LAMP_SCALE
+			end
+			entries[d] = { thr = switchPoint(at) }
+		end
+	end
+end
+
+local function set(d: Instance, entry: Entry, on: boolean)
+	entry.on = on
+	if d:IsA("PointLight") then
+		d.Enabled = on
+	elseif d:IsA("BasePart") and entry.colour then
+		local c = entry.colour
+		if on then
+			d.Material = Enum.Material.Neon
+			-- warm lamps lean amber so every homeland's windows read as the same candle and fire light
+			-- neon clips toward yellow-white at full colour, so warm lamps are scaled down to keep their amber hue
+			local warm = if c.R > c.B then c:Lerp(AMBER, 0.45) else c
+			d.Color = warm:Lerp(Color3.new(), if d.Name == "Paper" then 0.3 else 0.2)
+		elseif d.Name == "Paper" then
+			d.Material = Enum.Material.SmoothPlastic
+			d.Color = c:Lerp(DAY_PAPER, 0.5)
+		else
+			d.Material = Enum.Material.Glass
+			d.Color = c:Lerp(DAY_GLASS, 0.62)
+		end
+	end
+end
+
+local function watch(root: Instance)
+	root.DescendantAdded:Connect(track)
+	root.DescendantRemoving:Connect(function(d)
+		entries[d] = nil
+	end)
+	local seen = 0
+	for _, d in root:GetDescendants() do
+		track(d)
+		seen += 1
+		if seen % 5000 == 0 then
+			task.wait()
+		end
+	end
+end
+
+for _, name in ROOTS do
+	task.spawn(function()
+		local root = workspace:WaitForChild(name, 30)
+		if root then
+			watch(root)
+		end
+	end)
+end
+
+local clock = 0
+RunService.Heartbeat:Connect(function(dt)
+	clock += dt
+	if clock < 0.25 then
+		return
+	end
+	clock = 0
+	local night = (Lighting:GetAttribute("Night") or 1) :: number
+	local rain = (Lighting:GetAttribute("Rain") or 0) :: number
+	-- a downpour darkens the day enough that lamps come on early
+	local level = math.max(night, rain * 0.45)
+	local flips = 0
+	for d, entry in entries do
+		local want = level > entry.thr
+		if want ~= entry.on then
+			set(d, entry, want)
+			flips += 1
+			if flips >= FLIPS_PER_TICK then
+				break
+			end
+		end
+	end
+end)

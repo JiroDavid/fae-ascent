@@ -899,8 +899,8 @@ local function calderaFixtures()
 	skin.Size = Vector3.new(0.4, 98, 98)
 	skin.CFrame = CFrame.new(lake.X, floor + 3.6, lake.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	skin.Material = Enum.Material.Neon
-	skin.Color = Color3.fromRGB(255, 70, 15)
-	skin.Transparency = 0.68
+	skin.Color = Color3.fromRGB(255, 108, 32)
+	skin.Transparency = 0.7
 	skin.Anchored = true
 	skin.CanCollide = false
 	skin.CanQuery = false

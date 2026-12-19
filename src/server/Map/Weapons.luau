@@ -24,7 +24,7 @@ local PALETTES: { [string]: { [string]: Color3 } } = {
 	forge = {
 		Steel = rgb(96, 92, 96), Edge = rgb(206, 200, 194), Fuller = rgb(58, 54, 56), Metal = rgb(84, 78, 76),
 		Trim = rgb(232, 182, 84), Grip = rgb(44, 36, 34), Wrap = rgb(150, 36, 28), Wood = rgb(88, 60, 46),
-		Cloth = rgb(150, 36, 28), Gem = rgb(190, 52, 34), Glow = rgb(255, 150, 60), Stone = rgb(86, 78, 80), Moss = rgb(64, 52, 48),
+		Cloth = rgb(150, 36, 28), Gem = rgb(190, 52, 34), Glow = rgb(214, 92, 36), Stone = rgb(86, 78, 80), Moss = rgb(64, 52, 48),
 	},
 	elder = {
 		Steel = rgb(238, 230, 206), Edge = rgb(252, 248, 236), Fuller = rgb(214, 172, 84), Metal = rgb(222, 176, 80),
