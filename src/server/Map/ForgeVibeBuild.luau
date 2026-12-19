@@ -2096,9 +2096,9 @@ function ForgeVibeBuild.build(opts: any?)
 		settled.checked,
 		"props onto the ground"
 	)
-	-- after the doors and doorsteps are final: the furnaces and door panels are placed against the finished walls
-	local stone = require(script.Parent.ForgeStoneStyle).run(root)
-	print("ForgeVibeBuild: stone restyle", stone.styled, "buildings,", stone.parts, "parts")
+	-- after the doors and doorsteps are final: the kit houses become dwarven buildings on the same footprints
+	local dwarf = require(script.Parent.ForgeDwarfTown).run(root)
+	print("ForgeVibeBuild: dwarven town", dwarf.converted, "buildings,", dwarf.parts, "parts")
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
