@@ -1,147 +1,307 @@
 --!strict
--- builds one rig per townsfolk look (NpcCast.looks) and the few hand props, once, into ReplicatedStorage.NpcRigs.
--- The server never runs these folk: NpcLife.client clones, places and animates them near each player.
+-- builds every interactable NPC (NpcCast.named) once at start into workspace.Npcs: a blocky R15 body in the
+-- character's colours, dressed from the NPC outfit kit (art/npc_kit.py, one upload), held and sheathed weapons from
+-- the weapon kit, a few part-built race features (horns, coral crown, tail, lute), an idle loop, a name tag and a
+-- Talk prompt. NpcService handles the quest NPCs' prompts; NpcTalk.client shows the others' lines and turns them
+-- toward the player.
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
-local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
+local Looks = require(ReplicatedStorage.Shared.Data.NpcLooks) :: any
+local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
+local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
+local Weapons = require(script.Parent.Parent.Map.Weapons)
+
+local KIT = 106483435878402
+local IDLE = "rbxassetid://10921258489"
 
 local NpcRigService = {}
 
-local function part(name: string, size: Vector3, colour: Color3, material: string?, shape: Enum.PartType?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = colour
-	p.Material = (Enum.Material :: any)[material or "SmoothPlastic"]
-	if shape then
-		p.Shape = shape
+local positions: { [string]: Vector3 } = {}
+local talkHandler: ((string, Player) -> ())? = nil
+
+function NpcRigService.position(id: string): Vector3?
+	return positions[id]
+end
+
+-- NpcService registers this before start so quest NPC prompts reach it
+function NpcRigService.onTalk(fn: (string, Player) -> ())
+	talkHandler = fn
+end
+
+type MatLook = { mat: Enum.Material, refl: number? }
+local MATERIAL: { [string]: MatLook } = {
+	C1 = { mat = Enum.Material.Fabric },
+	C2 = { mat = Enum.Material.Fabric },
+	C3 = { mat = Enum.Material.Fabric },
+	Wrap = { mat = Enum.Material.Fabric },
+	Fur = { mat = Enum.Material.Fabric },
+	Leather = { mat = Enum.Material.Leather },
+	Metal = { mat = Enum.Material.Metal },
+	Trim = { mat = Enum.Material.Metal, refl = 0.05 },
+	Wood = { mat = Enum.Material.Wood },
+	Hair = { mat = Enum.Material.SmoothPlastic },
+	Skin = { mat = Enum.Material.SmoothPlastic },
+	Paper = { mat = Enum.Material.SmoothPlastic },
+	Ink = { mat = Enum.Material.SmoothPlastic },
+	Eye = { mat = Enum.Material.SmoothPlastic, refl = 0.1 },
+	Glow = { mat = Enum.Material.Neon },
+}
+local FALLBACK: { [string]: Color3 } = {
+	C1 = Color3.fromRGB(200, 200, 204),
+	C2 = Color3.fromRGB(120, 120, 126),
+	C3 = Color3.fromRGB(60, 60, 66),
+	Leather = Color3.fromRGB(70, 52, 40),
+	Metal = Color3.fromRGB(110, 110, 116),
+	Trim = Color3.fromRGB(192, 146, 70),
+	Wrap = Color3.fromRGB(226, 222, 214),
+	Hair = Color3.fromRGB(60, 44, 34),
+	Fur = Color3.fromRGB(236, 228, 212),
+	Wood = Color3.fromRGB(87, 72, 58),
+	Paper = Color3.fromRGB(240, 236, 226),
+	Glow = Color3.fromRGB(255, 214, 120),
+	Ink = Color3.fromRGB(28, 24, 28),
+	Eye = Color3.fromRGB(60, 70, 90),
+}
+
+local kit: { [string]: MeshPart }? = nil
+local function loadKit(): { [string]: MeshPart }
+	if kit then
+		return kit
 	end
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, true
-	p.Anchored = false
-	return p
-end
-
-local function attach(model: Model, to: BasePart, p: BasePart, offset: CFrame)
-	p.CFrame = to.CFrame * offset
-	local w = Instance.new("Weld")
-	w.Part0, w.Part1, w.C0 = to, p, offset
-	w.Parent = p
-	p.Parent = model
-end
-
-local function piece(model: Model, kind: string, colour: Color3, material: string?, has: { [string]: boolean })
-	local ut = model:FindFirstChild("UpperTorso") :: BasePart
-	local lt = model:FindFirstChild("LowerTorso") :: BasePart
-	local head = model:FindFirstChild("Head") :: BasePart
-	local U, L, H = ut.Size, lt.Size, head.Size
-	if kind == "apron" then
-		local h = 2.1
-		attach(model, lt, part("Apron", Vector3.new(L.X * 0.82, h, 0.12), colour, material), CFrame.new(0, L.Y / 2 - h / 2 + 0.05, -L.Z / 2 - 0.08))
-		attach(model, ut, part("Bib", Vector3.new(U.X * 0.6, U.Y * 0.62, 0.1), colour, material), CFrame.new(0, -U.Y * 0.19, -U.Z / 2 - 0.06))
-	elseif kind == "belt" then
-		attach(model, lt, part("Belt", Vector3.new(L.X + 0.08, 0.3, L.Z + 0.08), colour, material or "Leather"), CFrame.new(0, L.Y / 2 - 0.1, 0))
-	elseif kind == "tabard" then
-		local h = U.Y + 1.5
-		attach(model, ut, part("Tabard", Vector3.new(U.X * 0.6, h, 0.1), colour, material), CFrame.new(0, U.Y / 2 - h / 2, -U.Z / 2 - 0.06))
-		attach(model, ut, part("TabardBack", Vector3.new(U.X * 0.6, h, 0.1), colour, material), CFrame.new(0, U.Y / 2 - h / 2, U.Z / 2 + 0.06))
-	elseif kind == "trim" then
-		if has.tabard then
-			local h = U.Y + 1.5
-			attach(model, ut, part("Trim", Vector3.new(0.16, h, 0.04), colour, "Metal"), CFrame.new(0, U.Y / 2 - h / 2, -U.Z / 2 - 0.13))
-		elseif has.skirt then
-			attach(model, lt, part("Trim", Vector3.new(L.X + 0.42, 0.14, L.Z + 0.62), colour, "Fabric"), CFrame.new(0, L.Y / 2 - 1.95, 0))
-		end
-		attach(model, ut, part("Collar", Vector3.new(U.X * 0.55, 0.14, U.Z + 0.06), colour, "Fabric"), CFrame.new(0, U.Y / 2 - 0.05, 0))
-	elseif kind == "pauldrons" then
-		for _, side in { "Left", "Right" } do
-			local arm = model:FindFirstChild(side .. "UpperArm") :: BasePart
-			local s = if side == "Left" then -1 else 1
-			attach(model, arm, part("Pauldron", Vector3.new(arm.Size.X + 0.3, 0.38, arm.Size.Z + 0.25), colour, material),
-				CFrame.new(s * 0.08, arm.Size.Y / 2 - 0.05, 0) * CFrame.Angles(0, 0, -s * math.rad(12)))
-		end
-	elseif kind == "helm" then
-		attach(model, head, part("Helm", Vector3.new(H.X * 1.12, H.Y * 0.78, H.Z * 1.12), colour, material, Enum.PartType.Ball), CFrame.new(0, H.Y * 0.2, 0.02))
-		attach(model, head, part("Brim", Vector3.new(0.12, H.X * 1.45, H.Z * 1.45), colour, material, Enum.PartType.Cylinder),
-			CFrame.new(0, H.Y * 0.08, 0) * CFrame.Angles(0, 0, math.rad(90)))
-		attach(model, head, part("Nasal", Vector3.new(0.14, 0.5, 0.08), colour, material), CFrame.new(0, H.Y * 0.02, -H.Z * 0.58))
-	elseif kind == "cap" then
-		attach(model, head, part("Cap", Vector3.new(H.X * 1.06, H.Y * 0.62, H.Z * 1.06), colour, material or "Fabric", Enum.PartType.Ball), CFrame.new(0, H.Y * 0.3, 0.03))
-	elseif kind == "hood" then
-		attach(model, head, part("Hood", Vector3.new(H.X * 1.2, H.Y * 1.18, H.Z * 1.16), colour, material, Enum.PartType.Ball), CFrame.new(0, H.Y * 0.12, H.Z * 0.12))
-		attach(model, ut, part("Mantle", Vector3.new(U.X * 0.95, 0.3, U.Z + 0.22), colour, material), CFrame.new(0, U.Y / 2 - 0.08, 0.02))
-	elseif kind == "straw" then
-		attach(model, head, part("Brim", Vector3.new(0.1, H.X * 2.3, H.X * 2.3), colour, material, Enum.PartType.Cylinder),
-			CFrame.new(0, H.Y * 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)))
-		attach(model, head, part("Crown", Vector3.new(H.X * 0.95, H.Y * 0.55, H.X * 0.95), colour, material, Enum.PartType.Ball), CFrame.new(0, H.Y * 0.5, 0))
-	elseif kind == "beard" then
-		attach(model, head, part("Beard", Vector3.new(H.X * 0.66, 0.62, 0.34), colour, "Fabric"), CFrame.new(0, -H.Y * 0.38, -H.Z * 0.42))
-	elseif kind == "gloves" then
-		for _, n in { "LeftHand", "RightHand" } do
-			local hand = model:FindFirstChild(n) :: BasePart?
-			if hand then
-				hand.Color = colour
+	local found: { [string]: MeshPart } = {}
+	local ok, model = pcall(function()
+		return InsertService:LoadAsset(KIT)
+	end)
+	if ok and model then
+		for _, d in model:GetDescendants() do
+			if d:IsA("MeshPart") then
+				found[d.Name] = d
 			end
 		end
-	elseif kind == "sash" then
-		attach(model, ut, part("Sash", Vector3.new(0.34, U.Y * 1.35, U.Z + 0.08), colour, material),
-			CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(38)))
-	elseif kind == "scarf" then
-		attach(model, ut, part("Scarf", Vector3.new(U.X * 0.62, 0.32, U.Z + 0.14), colour, material), CFrame.new(0, U.Y / 2 - 0.42, 0))
-		attach(model, ut, part("ScarfTail", Vector3.new(0.28, 0.8, 0.08), colour, material), CFrame.new(U.X * 0.18, U.Y / 2 - 0.95, -U.Z / 2 - 0.08))
-	elseif kind == "cape" then
-		local h = U.Y + L.Y + 2.1
-		attach(model, ut, part("Cape", Vector3.new(U.X * 0.96, h, 0.1), colour, material),
-			CFrame.new(0, U.Y / 2 - h / 2, U.Z / 2 + 0.1) * CFrame.Angles(math.rad(-5), 0, 0))
-	elseif kind == "skirt" then
-		attach(model, lt, part("Skirt", Vector3.new(L.X + 0.36, 2.1, L.Z + 0.56), colour, material), CFrame.new(0, L.Y / 2 - 1.05, 0))
-	elseif kind == "rune" then
-		local glow = part("Rune", Vector3.new(0.5, 0.12, 0.05), colour, "Neon")
-		attach(model, ut, glow, CFrame.new(0, -U.Y * 0.1, -U.Z / 2 - (if has.tabard then 0.14 else 0.04)))
-	elseif kind == "ears" then
-		for _, s in { -1, 1 } do
-			local ear = Instance.new("WedgePart")
-			ear.Name = "Ear"
-			ear.Size = Vector3.new(0.16, 0.3, 0.8)
-			ear.Color, ear.Material = colour, Enum.Material.SmoothPlastic
-			ear.CanCollide, ear.CanQuery, ear.CanTouch, ear.Massless = false, false, false, true
-			attach(model, head, ear, CFrame.new(s * H.X * 0.55, H.Y * 0.08, 0.1) * CFrame.Angles(math.rad(18), s * math.rad(58), 0))
-		end
-	elseif kind == "cat" then
-		for _, s in { -1, 1 } do
-			local ear = Instance.new("WedgePart")
-			ear.Name = "CatEar"
-			ear.Size = Vector3.new(0.14, 0.5, 0.42)
-			ear.Color, ear.Material = colour, Enum.Material.Fabric
-			ear.CanCollide, ear.CanQuery, ear.CanTouch, ear.Massless = false, false, false, true
-			attach(model, head, ear, CFrame.new(s * H.X * 0.3, H.Y * 0.62, 0.05) * CFrame.Angles(0, math.rad(90), s * math.rad(-12)))
+	else
+		warn("NpcRig: outfit kit did not load: " .. tostring(model))
+	end
+	kit = found
+	return found
+end
+
+local function quiet(p: BasePart)
+	p.Anchored = false
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.Massless = true
+end
+
+local function weld(to: BasePart, p: BasePart)
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1 = to, p
+	w.C0 = to.CFrame:ToObjectSpace(p.CFrame)
+	w.Parent = p
+end
+
+-- a point given in Roblox body space of the rest pose, moved onto part P of this (possibly scaled) rig
+local function restRatio(P: BasePart, name: string): (Vector3, Vector3)
+	local r = KitData.rest[name]
+	local c = Vector3.new(r[1], r[2], r[3])
+	local s = Vector3.new(r[4], r[5], r[6])
+	return c, P.Size / s
+end
+
+local function dressPiece(model: Model, folder: Instance, piece: string, colours: { [string]: Color3 })
+	local meshes = KitData.pieces[piece]
+	if not meshes then
+		warn("NpcRig: no kit piece " .. piece)
+		return
+	end
+	local parts = loadKit()
+	for _, m in meshes do
+		local mat: string, partName: string = m[1], m[2]
+		local source = parts[piece .. "__" .. mat .. "__" .. partName]
+		local P = model:FindFirstChild(partName) :: BasePart?
+		if source and P then
+			local c, ratio = restRatio(P, partName)
+			local offset = (Vector3.new(m[3], m[4], m[5]) - c) * ratio
+			local p = source:Clone()
+			p:ClearAllChildren()
+			p.Name = piece .. "_" .. mat
+			p.TextureID = ""
+			p.Size = Vector3.new(m[6], m[7], m[8]) * ratio
+			p.CFrame = P.CFrame * CFrame.new(offset)
+			local look = MATERIAL[mat] or MATERIAL.C1
+			p.Material = look.mat
+			p.Reflectance = look.refl or 0
+			p.Color = colours[mat] or FALLBACK[mat] or Color3.new(1, 1, 1)
+			p.CastShadow = mat ~= "Glow" and mat ~= "Ink" and mat ~= "Eye"
+			quiet(p)
+			weld(P, p)
+			p.Parent = folder
 		end
 	end
 end
 
-local function buildLook(id: string, look: Cast.Look, folder: Folder)
+local function rad3(a: { number }): CFrame
+	return CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))
+end
+
+local function arm(model: Model, folder: Instance, w: any, faction: string)
+	local P = model:FindFirstChild(w.part) :: BasePart?
+	if not P then
+		return
+	end
+	local _, ratio = restRatio(P, w.part)
+	local pos = Vector3.new(w.pos[1], w.pos[2], w.pos[3]) * ratio
+	local s = w.s * (ratio.X + ratio.Y + ratio.Z) / 3
+	local ok, placed = pcall(Weapons.place, w.kit, P.CFrame * CFrame.new(pos) * rad3(w.ang), s, faction, folder)
+	if not ok then
+		warn("NpcRig: weapon " .. tostring(w.kit) .. " failed: " .. tostring(placed))
+		return
+	end
+	for _, d in (placed :: Model):GetDescendants() do
+		if d:IsA("BasePart") then
+			quiet(d)
+			weld(P, d)
+		end
+	end
+end
+
+-- part-built race features the outfit kit does not carry; points are in the part's rest frame, scaled with it
+local function seg(folder: Instance, P: BasePart, ratio: Vector3, a: Vector3, b: Vector3, r: number, colour: Color3, material: Enum.Material?)
+	local pa, pb = P.CFrame:PointToWorldSpace(a * ratio), P.CFrame:PointToWorldSpace(b * ratio)
+	local p = Instance.new("Part")
+	p.Name = "Feature"
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new((pb - pa).Magnitude + r * 0.6, r * 2, r * 2)
+	p.CFrame = CFrame.lookAt((pa + pb) / 2, pb) * CFrame.Angles(0, math.rad(90), 0)
+	p.Color = colour
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	quiet(p)
+	weld(P, p)
+	p.Parent = folder
+end
+
+local function ball(folder: Instance, P: BasePart, ratio: Vector3, at: Vector3, r: number, colour: Color3, material: Enum.Material?)
+	local p = Instance.new("Part")
+	p.Name = "Feature"
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.one * r * 2
+	p.CFrame = P.CFrame * CFrame.new(at * ratio)
+	p.Color = colour
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.CastShadow = material ~= Enum.Material.Neon
+	quiet(p)
+	weld(P, p)
+	p.Parent = folder
+end
+
+local function chain(folder: Instance, P: BasePart, ratio: Vector3, pts: { Vector3 }, r0: number, r1: number, colour: Color3, material: Enum.Material?)
+	for i = 1, #pts - 1 do
+		local t = (i - 1) / math.max(1, #pts - 2)
+		seg(folder, P, ratio, pts[i], pts[i + 1], r0 + (r1 - r0) * t, colour, material)
+	end
+end
+
+local function extra(model: Model, folder: Instance, e: any)
+	local head = model:FindFirstChild("Head") :: BasePart
+	local _, hr = restRatio(head, "Head")
+	if e.kind == "horns" then
+		local k = e.size or 1
+		local lift = if e.on == "helm" then 0.12 else 0
+		for _, s in { -1, 1 } do
+			local pts = {}
+			for i = 0, 4 do
+				local t = i / 4
+				table.insert(pts, Vector3.new(s * (0.52 + 0.5 * t * k), 0.18 + lift + (0.75 * t - 0.15 * t * t) * k, 0.05 + 0.3 * t * t * k))
+			end
+			pts[5] = pts[5] + Vector3.new(-s * 0.14 * k, 0.1 * k, 0)
+			chain(folder, head, hr, pts, 0.13 * k, 0.03, e.colour)
+		end
+	elseif e.kind == "coral" then
+		for _, s in { -1, 1 } do
+			local base = Vector3.new(s * 0.3, 0.55, 0.05)
+			local tip = base + Vector3.new(s * 0.32, 0.6, 0.1)
+			chain(folder, head, hr, { base, base + Vector3.new(s * 0.12, 0.3, 0.05), tip }, 0.06, 0.03, e.colour)
+			seg(folder, head, hr, base + Vector3.new(s * 0.12, 0.3, 0.05), base + Vector3.new(s * 0.42, 0.35, -0.05), 0.03, e.colour)
+			seg(folder, head, hr, base + Vector3.new(s * 0.2, 0.45, 0.07), base + Vector3.new(s * 0.06, 0.75, 0.02), 0.025, e.colour)
+			ball(folder, head, hr, tip, 0.06, e.glow, Enum.Material.Neon)
+			ball(folder, head, hr, base + Vector3.new(s * 0.42, 0.35, -0.05), 0.045, e.glow, Enum.Material.Neon)
+		end
+	elseif e.kind == "tail" then
+		local lt = model:FindFirstChild("LowerTorso") :: BasePart
+		local _, lr = restRatio(lt, "LowerTorso")
+		local pts = {}
+		for i = 0, 7 do
+			local t = i / 7
+			table.insert(pts, Vector3.new(0.35 * math.sin(t * 2.2), -0.15 - 1.1 * t + 1.5 * t * t, 0.55 + 0.75 * t))
+		end
+		chain(folder, lt, lr, pts, 0.14, 0.11, e.colour, Enum.Material.Fabric)
+		ball(folder, lt, lr, pts[#pts], 0.13, e.colour, Enum.Material.Fabric)
+	elseif e.kind == "lute" then
+		local ut = model:FindFirstChild("UpperTorso") :: BasePart
+		local _, ur = restRatio(ut, "UpperTorso")
+		local body = Instance.new("Part")
+		body.Name = "Lute"
+		body.Shape = Enum.PartType.Cylinder
+		body.Size = Vector3.new(0.3, 1.5, 1.5)
+		local at = CFrame.new(Vector3.new(0.25, -0.35, 0.72) * ur) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(30), 0, 0)
+		body.CFrame = ut.CFrame * at
+		body.Color, body.Material = e.wood, Enum.Material.Wood
+		quiet(body)
+		weld(ut, body)
+		body.Parent = folder
+		ball(folder, ut, ur, Vector3.new(0.25, -0.35, 0.89), 0.18, e.trim, Enum.Material.Metal)
+		seg(folder, ut, ur, Vector3.new(0.05, 0.1, 0.8), Vector3.new(-0.55, 1.25, 0.8), 0.09, e.wood, Enum.Material.Wood)
+		seg(folder, ut, ur, Vector3.new(-0.55, 1.25, 0.8), Vector3.new(-0.7, 1.55, 0.86), 0.12, e.trim, Enum.Material.Metal)
+	end
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+local function nameTag(head: BasePart, name: string, title: string)
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "NameTag"
+	tag.Size = UDim2.fromOffset(180, 36)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	tag.MaxDistance = 30
+	tag.LightInfluence = 0
+	tag.Adornee = head
+	local function label(text: string, y: number, h: number, size: number, colour: Color3, font: Enum.Font)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromOffset(0, y)
+		l.Size = UDim2.new(1, 0, 0, h)
+		l.Text = text
+		l.TextSize = size
+		l.Font = font
+		l.TextColor3 = colour
+		l.TextStrokeTransparency = 0.45
+		l.Parent = tag
+	end
+	label(name, 0, 18, 15, Color3.fromRGB(250, 246, 236), Enum.Font.GothamBold)
+	label(title, 18, 15, 12, Color3.fromRGB(236, 214, 160), Enum.Font.Gotham)
+	tag.Parent = head
+end
+
+local function build(n: Cast.Named, folder: Folder)
+	local look = Looks[n.id]
+	if not look then
+		warn("NpcRig: no look for " .. n.id)
+		return
+	end
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = look.skin
-	desc.TorsoColor = look.shirt
-	desc.LeftArmColor = look.sleeve or look.shirt
-	desc.RightArmColor = look.sleeve or look.shirt
-	desc.LeftLegColor = look.pants
-	desc.RightLegColor = look.pants
-	-- Roblox's own free Man and Woman bodies and heads (classic face), recoloured per look
-	local ids = if look.body == "woman"
-		then { 86499666, 86499698, 86499716, 86499753, 86499793, 86498113 }
-		else { 86500008, 86500036, 86500054, 86500064, 86500078, 86498048 }
-	desc.Torso, desc.LeftArm, desc.RightArm, desc.LeftLeg, desc.RightLeg, desc.Head = table.unpack(ids)
+	desc.TorsoColor = if look.bareTorso then look.skin else look.shirt
+	desc.LeftArmColor = if look.bareArms then look.skin else look.shirt
+	desc.RightArmColor = desc.LeftArmColor
+	desc.LeftLegColor, desc.RightLegColor = look.pants, look.pants
 	desc.BodyTypeScale, desc.ProportionScale = 0, 0
-	desc.HeightScale = look.height or 1
-	desc.WidthScale = look.width or 1
-	desc.DepthScale = look.width or 1
+	desc.HeightScale = look.height
+	desc.WidthScale, desc.DepthScale = look.width, look.width
 	desc.HeadScale = 1
-	if look.hair then
-		desc.HairAccessory = tostring(look.hair)
-	end
 	local model: Model? = nil
 	for _ = 1, 3 do
 		local ok, result = pcall(function()
@@ -154,170 +314,120 @@ local function buildLook(id: string, look: Cast.Look, folder: Folder)
 		task.wait(1)
 	end
 	if not model then
-		warn("NpcRig: could not build " .. id)
+		warn("NpcRig: could not build " .. n.id)
 		return
 	end
 	local m = model :: Model
-	m.Name = id
+	m.Name = n.id
+	local root = m:FindFirstChild("HumanoidRootPart") :: BasePart
+	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local head = m:FindFirstChild("Head") :: BasePart
+	-- the rig is built at rest facing -Z: dress it there, then move it to its post
+	m:PivotTo(CFrame.new(0, 500, 0))
 	for _, d in m:GetDescendants() do
 		if d:IsA("Script") or d:IsA("LocalScript") then
 			d:Destroy()
+		elseif d:IsA("Decal") and d.Parent == head then
+			d:Destroy() -- the kit's modelled face replaces the classic one
 		elseif d:IsA("BasePart") then
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			d.Anchored = false
 		end
 	end
-	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.CollisionGroup = "Npc"
+	for _, side in { "LeftHand", "RightHand" } do
+		(m:FindFirstChild(side) :: BasePart).Color = look.skin
+	end
+	(m:FindFirstChild("LowerTorso") :: BasePart).Color = look.pants
+	local outfit = Instance.new("Folder")
+	outfit.Name = "Outfit"
+	outfit.Parent = m
+	for _, piece in look.wear do
+		dressPiece(m, outfit, piece, look.colours)
+	end
+	for _, e in look.extras do
+		extra(m, outfit, e)
+	end
+	for _, w in look.weapons do
+		arm(m, outfit, w, look.faction)
+	end
+
+	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
+	local feet, yaw = n.pos, n.yaw
+	local marker = n.post and workspace:FindFirstChild(n.post, true)
+	if marker and marker:IsA("BasePart") then
+		feet = marker.Position
+		local lv = marker.CFrame.LookVector
+		if math.abs(lv.Y) < 0.9 then
+			yaw = math.atan2(-lv.X, -lv.Z)
 		end
 	end
-	-- arms in skin colour end in skin-coloured hands; sleeves keep cuffs
-	local has: { [string]: boolean } = {}
-	for _, p in look.pieces do
-		has[p[1]] = true
+	groundParams.FilterDescendantsInstances = { folder, m, marker or folder }
+	local hit = workspace:Raycast(feet + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), groundParams)
+		or workspace:Raycast(feet + Vector3.new(0, 25, 0), Vector3.new(0, -40, 0), groundParams)
+	if hit then
+		feet = hit.Position
 	end
-	for _, p in look.pieces do
-		piece(m, p[1], p[2], p[3], has)
-	end
-	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
+	positions[n.id] = feet
+	root.Anchored = true
+	root.CanCollide = true
+	m:PivotTo(CFrame.new(feet + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0))
+
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.BreakJointsOnDeath = false
+	pcall(function()
+		(hum :: any).EvaluateStateMachine = false
+	end)
+	local display = if n.role == "quest" and Npcs[n.id] then Npcs[n.id].name else n.name
+	nameTag(head, display, if n.teaches then n.title .. "  -  " .. n.teaches else n.title)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "TalkPrompt"
+	prompt.ActionText = "Talk"
+	prompt.ObjectText = display
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
+	prompt:SetAttribute("NpcId", n.id)
+	prompt.Triggered:Connect(function(player)
+		if talkHandler then
+			talkHandler(n.id, player)
+		end
+	end)
+	prompt.Parent = root
+	m:SetAttribute("NpcId", n.id)
+	m:SetAttribute("Role", n.role)
+	m:SetAttribute("Yaw", yaw)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	m.Parent = folder
-end
 
--- a hand prop: an invisible Grip at the hand with every visible part welded to it
-local function gripModel(name: string, parts: { BasePart }, grip: CFrame): Model
-	local m = Instance.new("Model")
-	m.Name = name
-	local g = part("Grip", Vector3.new(0.2, 0.2, 0.2), Color3.new(), nil)
-	g.Transparency = 1
-	g.CFrame = grip
-	g.Parent = m
-	for _, p in parts do
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, false, true
-		local w = Instance.new("Weld")
-		w.Part0, w.Part1 = g, p
-		w.C0 = grip:ToObjectSpace(p.CFrame)
-		w.Parent = p
-		p.Parent = m
-	end
-	m.PrimaryPart = g
-	return m
-end
-
--- a kit weapon from the placed racks, scaled to hand size; held at its grip with +Y along the shaft
-local function kitWeapon(source: Model, length: number): Model
-	local c = source:Clone()
-	local _, size = c:GetBoundingBox()
-	local long = math.max(size.X, size.Y, size.Z)
-	c:ScaleTo(c:GetScale() * length / long)
-	local box, bsize = c:GetBoundingBox()
-	local at = box.Position
-	local parts = {}
-	for _, p in c:GetDescendants() do
-		if p:IsA("BasePart") then
-			table.insert(parts, p)
-			if p.Name == "Grip" or p.Name == "Wrap" then
-				at = p.Position
-			end
-		elseif p:IsA("Light") or p:IsA("Script") or p:IsA("ParticleEmitter") then
-			p:Destroy()
-		end
-	end
-	-- +Y runs from the grip to the far end of the longest axis, whatever way the rack hung it
-	local axis = if bsize.X >= bsize.Y and bsize.X >= bsize.Z then box.XVector
-		elseif bsize.Y >= bsize.Z then box.YVector
-		else box.ZVector
-	local far = math.max(bsize.X, bsize.Y, bsize.Z) / 2
-	local up = if (box.Position + axis * far - at).Magnitude >= (box.Position - axis * far - at).Magnitude then axis else -axis
-	local side = if math.abs(up:Dot(box.XVector)) < 0.9 then box.XVector else box.ZVector
-	side = (side - up * side:Dot(up)).Unit
-	return gripModel(source.Name, parts, CFrame.fromMatrix(at, side, up))
-end
-
-local function props(folder: Folder)
-	local wood, iron = Color3.fromRGB(96, 70, 50), Color3.fromRGB(70, 66, 66)
-	local wanted = { WWarhammer = { "forge", "Hammer", 3.4 }, WSpear = { "aster", "Spear", 7.5 }, WPractice = { "aster", "Practice", 3.6 } }
-	for _, d in workspace:GetDescendants() do
-		local kind = d:IsA("Model") and d:GetAttribute("WeaponKit")
-		local w = kind and wanted[kind]
-		if w and d:GetAttribute("Faction") == w[1] and not folder:FindFirstChild(w[2]) then
-			local m = kitWeapon(d :: Model, w[3])
-			m.Name = w[2]
-			m.Parent = folder
-		end
-	end
-	do
-		local body = part("Mug", Vector3.new(0.8, 0.5, 0.5), wood, "Wood", Enum.PartType.Cylinder)
-		body.CFrame = CFrame.new(0, 0.4, 0) * CFrame.Angles(0, 0, math.rad(90))
-		local band = part("Band", Vector3.new(0.12, 0.54, 0.54), iron, "Metal", Enum.PartType.Cylinder)
-		band.CFrame = CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90))
-		local froth = part("Froth", Vector3.new(0.05, 0.44, 0.44), Color3.fromRGB(236, 226, 200), "SmoothPlastic", Enum.PartType.Cylinder)
-		froth.CFrame = CFrame.new(0, 0.79, 0) * CFrame.Angles(0, 0, math.rad(90))
-		gripModel("Mug", { body, band, froth }, CFrame.new(0, 0.4, 0)).Parent = folder
-	end
-	do
-		local pole = part("Pole", Vector3.new(0.1, 7, 0.1), Color3.fromRGB(120, 96, 64), "Wood")
-		pole.CFrame = CFrame.new(0, 3, 0)
-		local tip = Instance.new("Attachment")
-		tip.Name = "Tip"
-		tip.Position = Vector3.new(0, 3.5, 0)
-		tip.Parent = pole
-		gripModel("Rod", { pole }, CFrame.new()).Parent = folder
-	end
-	do
-		local cover = part("Cover", Vector3.new(0.9, 1.2, 0.26), Color3.fromRGB(52, 151, 159), "Leather")
-		local pages = part("Pages", Vector3.new(0.82, 1.12, 0.28), Color3.fromRGB(236, 228, 212), "SmoothPlastic")
-		cover.CFrame = CFrame.new(0, 0, 0.02)
-		pages.CFrame = CFrame.new(0.05, 0, 0.02)
-		gripModel("Book", { cover, pages }, CFrame.new(0, 0, 0)).Parent = folder
-	end
-	do
-		local box = part("Crate", Vector3.new(1.7, 1.2, 1.3), Color3.fromRGB(118, 90, 62), "WoodPlanks")
-		box.CFrame = CFrame.new(0, 0, 0)
-		gripModel("Crate", { box }, CFrame.new()).Parent = folder
-	end
-	do
-		local can = part("Can", Vector3.new(0.9, 0.7, 0.7), Color3.fromRGB(150, 132, 92), "Metal", Enum.PartType.Cylinder)
-		can.CFrame = CFrame.new(0, -0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
-		local spout = part("Spout", Vector3.new(0.12, 0.12, 0.9), Color3.fromRGB(150, 132, 92), "Metal")
-		spout.CFrame = CFrame.new(0, -0.45, -0.6) * CFrame.Angles(math.rad(-30), 0, 0)
-		gripModel("Can", { can, spout }, CFrame.new()).Parent = folder
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = hum
+	local anim = Instance.new("Animation")
+	anim.AnimationId = IDLE
+	local ok, track = pcall(function()
+		return (animator :: Animator):LoadAnimation(anim)
+	end)
+	if ok and track then
+		track.Looped = true
+		track:Play(0, 1, 0.8 + (#n.id % 5) * 0.06)
 	end
 end
 
 function NpcRigService.start()
-	-- townsfolk never push or block anyone
-	pcall(function()
-		PhysicsService:RegisterCollisionGroup("Npc")
-	end)
-	for _, g in PhysicsService:GetRegisteredCollisionGroups() do
-		PhysicsService:CollisionGroupSetCollidable("Npc", g.name, false)
+	local folder = workspace:FindFirstChild("Npcs") :: Folder?
+	if folder then
+		folder:ClearAllChildren() -- a preview left in the saved place must not double up
+	else
+		local f = Instance.new("Folder")
+		f.Name = "Npcs"
+		f.Parent = workspace
+		folder = f
 	end
-	local root = Instance.new("Folder")
-	root.Name = "NpcRigs"
-	local looks = Instance.new("Folder")
-	looks.Name = "Looks"
-	looks.Parent = root
-	local propFolder = Instance.new("Folder")
-	propFolder.Name = "Props"
-	propFolder.Parent = root
 	task.spawn(function()
-		props(propFolder)
-		local pending = 0
-		for id, look in Cast.looks do
-			pending += 1
-			task.spawn(function()
-				buildLook(id, look, looks)
-				pending -= 1
-			end)
+		loadKit()
+		for _, n in Cast.named do
+			task.spawn(build, n, folder :: Folder)
 		end
-		while pending > 0 do
-			task.wait(0.2)
-		end
-		root.Parent = ReplicatedStorage
-		root:SetAttribute("Ready", true)
 	end)
 end
 
