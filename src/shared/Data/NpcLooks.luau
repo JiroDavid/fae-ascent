@@ -127,7 +127,7 @@ return {
 		race = "Felyn", faction = "aster", width = 1.08, height = 0.95,
 		bareArms = false, bareTorso = false,
 		skin = rgb(214, 160, 120), shirt = rgb(236, 228, 212), pants = rgb(70, 52, 40),
-		wear = { "FaceSoft", "BakerCap", "EarsCat", "HairBun", "Apron", "Robe", "Cuffs", "Peel" },
+		wear = { "FaceSoft", "EarsCat", "HairBun", "Apron", "Robe", "Cuffs", "Peel" },
 		colours = { C1 = rgb(182, 104, 80), C2 = rgb(236, 228, 212), C3 = rgb(140, 47, 58), Wrap = rgb(240, 234, 222), Leather = rgb(232, 222, 202), Metal = rgb(192, 146, 70), Trim = rgb(192, 146, 70), Wood = rgb(87, 72, 58), Paper = rgb(214, 160, 92), Hair = rgb(214, 172, 84), Eye = rgb(87, 72, 58), Ink = rgb(40, 28, 24), Skin = rgb(214, 160, 120) },
 		weapons = {  },
 		extras = { { kind = "tail", colour = rgb(120, 74, 50) } },
