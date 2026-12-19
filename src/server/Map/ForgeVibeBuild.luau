@@ -654,6 +654,11 @@ local function squareCentre(pz: any, c: Vector3)
 		if monument then
 			monument.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		end
+		-- watch towers either side of the stair foot, answering the pair at the dock gate
+		for _, sgn in { -1, 1 } do
+			local q = c + flat(ALONG) * 28 + flat(SIDE) * sgn * 38
+			Streets.landmark("Landmarks", "FTower", Vector3.new(q.X, c.Y - 0.2, q.Z), face(-SIDE * sgn), 1.15, { force = true, village = "Forge" })
+		end
 	elseif kind == "bell" then
 		local m = Streets.landmark("Landmarks", if pieceData("FBellTower") and not missing.FBellTower then "FBellTower" else "FTower", c + flat(ALONG) * (pz.r * 0.35), YAW_UP + math.pi, 1.0, { force = true, pad = false, roof = "magic", village = "Forge", street = "square" })
 		if m then
