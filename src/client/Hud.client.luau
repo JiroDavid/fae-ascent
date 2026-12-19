@@ -498,6 +498,11 @@ local function place3(name: string, list: { Vector3 }, from: Vector3)
 end
 
 local function areaName(position: Vector3): string
+	for _, area in Map.homelands do
+		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
+			return area.name
+		end
+	end
 	for _, area in Map.areas do
 		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
 			return if area.levels then `{area.name}  Lv {area.levels}` else area.name

@@ -35,6 +35,13 @@ Map.areas = {
 	arena = { name = "Tower Gate", x = 0, z = -2260, r = 90 },
 } :: { [string]: Area }
 
+-- homeland districts, used only for the area name on the minimap
+Map.homelands = {
+	{ name = "The Forge", x = 2356, z = -4400, r = 1500 },
+	{ name = "Elderwood", x = -5580, z = 0, r = 1400 },
+	{ name = "Moonmere", x = 2300, z = 4350, r = 1700 },
+} :: { Area }
+
 -- enterable buildings: centre, half size, which way the door faces (-1 north, 1 south)
 export type Hall = { id: string, name: string, x: number, z: number, hx: number, hz: number, door: number }
 Map.halls = {

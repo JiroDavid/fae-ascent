@@ -16,7 +16,7 @@ local NEAR, TURN_SPEED = 13, 4
 local gui = Theme.make("ScreenGui", { Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6, Enabled = false }, player:WaitForChild("PlayerGui"))
 local box = Theme.panelFrame(gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -110),
+	Position = UDim2.new(0.5, 0, 1, -185),
 	Size = UDim2.fromOffset(480, 140),
 })
 Theme.fit(gui)
