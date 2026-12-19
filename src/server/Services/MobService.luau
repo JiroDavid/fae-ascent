@@ -5,13 +5,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Orbs = require(ReplicatedStorage.Shared.Rules.Orbs)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
+local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local PlayerData = require(script.Parent.PlayerDataService)
 local CharacterService = require(script.Parent.CharacterService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
+local StatusService = require(script.Parent.StatusService)
+local Status = require(ReplicatedStorage.Shared.Rules.Status)
 local ground = require(script.Parent.Ground)
 local Net = require(ReplicatedStorage.Shared.Net)
 
@@ -29,6 +34,12 @@ local ZONES: { [string]: Zone } = {
 
 local MobService = {}
 local folder: Folder
+-- how much softer blows land while a guard from a skill is up
+local GUARD = 0.4
+-- what gets through a raised shield, how fresh it has to be to parry, and how long a parried enemy is dazed
+local BLOCKED, PERFECT, PARRY = 0.2, 0.3, 1.5
+type Shove = { slide: Vector3, left: number, stun: number }
+local shoves: { [Model]: Shove } = {}
 local damageBy: { [Model]: { [number]: number } } = {}
 
 local function part(props: { [string]: any }, parent: Instance): BasePart
@@ -109,6 +120,70 @@ local function prey(zone: Zone, from: Vector3, within: number?): (BasePart?, Hum
 end
 
 local xpFx = Net.event("XpFx")
+local blocked = Net.event("Blocked")
+local collectOrb = Net.event("CollectOrb")
+type Waiting = { drop: Orbs.Drop, position: Vector3 }
+local drops: { [Player]: { [number]: Waiting } } = {}
+local nextDrop = 0
+
+-- everyone who helped gets their own orbs, kept here until that player picks them up
+local function dropOrbs(player: Player, kind: string, position: Vector3, xp: number)
+	local drop = Orbs.new(kind, os.clock())
+	if not drop then
+		return
+	end
+	nextDrop += 1
+	local mine = drops[player] or {}
+	drops[player] = mine
+	for id, waiting in mine do
+		if os.clock() > waiting.drop.expires then
+			mine[id] = nil
+		end
+	end
+	mine[nextDrop] = { drop = drop, position = position }
+	xpFx:FireClient(player, position, xp, nextDrop, drop.health, drop.mana)
+end
+
+local function collect(player: Player, id: unknown, kind: unknown)
+	local mine = drops[player]
+	local waiting = if mine and type(id) == "number" then mine[id] else nil
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (waiting and root and hum) or hum.Health <= 0 or type(kind) ~= "string" then
+		return
+	end
+	if not Orbs.take(waiting.drop, kind, os.clock(), (root.Position - waiting.position).Magnitude) then
+		return
+	end
+	local character = PlayerData.get(player)
+	local more = 1 + (if character then SkillTree.bonus(character.skills, "orbHeal") else 0)
+	if kind == "health" then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * Orbs.health * more)
+	else
+		local max = (player:GetAttribute("MaxMana") or 100) :: number
+		player:SetAttribute(
+			"Mana",
+			math.min(max, ((player:GetAttribute("Mana") or 0) :: number) + max * Orbs.mana * more)
+		)
+	end
+end
+
+-- a shield only covers the front; raised at the last moment it throws the blow back
+local function raised(player: Player, from: Vector3): string?
+	local since = player:GetAttribute("BlockSince") :: number?
+	local character = PlayerData.get(player)
+	local weapon = character and Items[character.weapon.id]
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not since or not root or not weapon or weapon.weaponType ~= "sword_shield" then
+		return nil
+	end
+	local line = (from - root.Position) * Vector3.new(1, 0, 1)
+	if line.Magnitude > 0.1 and line.Unit:Dot(root.CFrame.LookVector) < 0.2 then
+		return nil
+	end
+	return if workspace:GetServerTimeNow() - since < PERFECT then "perfect" else "blocked"
+end
 
 local function reward(model: Model, kind: string)
 	local damage = damageBy[model] or {}
@@ -119,7 +194,8 @@ local function reward(model: Model, kind: string)
 		if player and character then
 			local coins = character.coins
 			local levels = Reward.kill(character, kind)
-			xpFx:FireClient(player, model:GetPivot().Position, Mobs[kind].xp)
+			SkillTree.fell(character.skills, kind)
+			dropOrbs(player, kind, model:GetPivot().Position, Mobs[kind].xp)
 			AnalyticsLog.coins(player, character.coins - coins, character.coins, kind)
 			AnalyticsLog.step(player, "first kill")
 			if levels > 0 then
@@ -186,6 +262,23 @@ local function spawnMob(kind: string, home: Vector3)
 		timer += dt
 		flinch = math.max(0, flinch - dt)
 		local clock = os.clock()
+		local shove = shoves[model]
+		if shove then
+			local step = math.min(dt, shove.left)
+			local moved = position + shove.slide * step
+			-- nobody is thrown out of their own area
+			if ((moved - zone.centre) * Vector3.new(1, 0, 1)).Magnitude < zone.radius + 6 then
+				position = moved
+			end
+			shove.left -= step
+			shove.stun -= dt
+			state, timer = "chase", 0
+			if shove.left <= 0 and shove.stun <= 0 then
+				shoves[model] = nil
+			end
+			pose(0, math.sin(clock * 9) * 0.12, 0.92)
+			return
+		end
 		if flinch > 0 then
 			pose(0, flinch * 1.4, 1 - flinch)
 			return
@@ -204,7 +297,8 @@ local function spawnMob(kind: string, home: Vector3)
 				state, timer = "windup", 0
 				telegraph(position + CFrame.Angles(0, yaw, 0).LookVector * 3, zone.reach * 1.7, zone.windup)
 			elseif flat.Magnitude > (if target then zone.reach * 0.9 else 1) then
-				position += flat.Unit * dt * (if target then zone.speed else zone.speed * 0.4)
+				local slowed = 1 - StatusService.get(model, "slow")
+				position += flat.Unit * dt * (if target then zone.speed else zone.speed * 0.4) * slowed
 				local hop = math.abs(math.sin(clock * 7 + home.X))
 				pose(
 					hop * (if kind == "slime" then 1.6 else 0.6),
@@ -227,7 +321,29 @@ local function spawnMob(kind: string, home: Vector3)
 					and ((target.Position - hit) * Vector3.new(1, 0, 1)).Magnitude < zone.reach
 					and target.Position.Y - ground(position.X, position.Z) < 14
 				then
-					victim:TakeDamage(data.damage)
+					local player = Players:GetPlayerFromCharacter(victim.Parent :: Model)
+					local character = player and PlayerData.get(player)
+					local guard = if character then SkillTree.bonus(character.skills, "damageTaken") else 0
+					local shield = player and player:GetAttribute("GuardUntil") :: number?
+					if shield and shield > workspace:GetServerTimeNow() then
+						guard -= GUARD
+					end
+					local stopped = if player then raised(player, position) else nil
+					if player and stopped then
+						blocked:FireClient(player, model:GetPivot().Position, stopped == "perfect")
+					end
+					if stopped == "perfect" then
+						MobService.shove(model, target.Position, -6, PARRY)
+					else
+						local rest = if stopped then BLOCKED else 1
+						local body = victim.Parent
+						local armor = StatusService.get(body, "armor")
+						local weak = StatusService.get(model, "weaken")
+						local blow = StatusService.absorb(body, Status.incoming(data.damage, armor, weak, guard) * rest)
+						if blow > 0 then
+							victim:TakeDamage(blow)
+						end
+					end
 				end
 			end
 		else
@@ -241,6 +357,7 @@ local function spawnMob(kind: string, home: Vector3)
 
 	hum.Died:Once(function()
 		connection:Disconnect()
+		shoves[model] = nil
 		reward(model, kind)
 		local fade = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		TweenService:Create(look.body, fade, {
@@ -257,6 +374,27 @@ local function spawnMob(kind: string, home: Vector3)
 	end)
 end
 
+-- slides an enemy towards a point, or away from it when pull is less than zero, and stuns it
+function MobService.shove(model: Model, from: Vector3, pull: number, stun: number)
+	local root = model.PrimaryPart
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	-- dummies are nailed down
+	if not root or not model:GetAttribute("Kind") or not hum or hum.Health <= 0 then
+		return
+	end
+	local line = (from - root.Position) * Vector3.new(1, 0, 1)
+	local time = 0.25
+	local slide = if line.Magnitude > 0.1 then line.Unit * Combat.slide(pull, line.Magnitude) / time else Vector3.zero
+	shoves[model] = { slide = slide, left = time, stun = stun }
+	if stun > 0 then
+		local glow = Instance.new("Highlight")
+		glow.FillColor, glow.FillTransparency = Color3.fromRGB(255, 226, 120), 0.6
+		glow.OutlineColor = Color3.fromRGB(255, 226, 120)
+		glow.Parent = model
+		Debris:AddItem(glow, stun)
+	end
+end
+
 function MobService.hit(model: Model, player: Player, damage: number)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then
@@ -271,6 +409,10 @@ function MobService.hit(model: Model, player: Player, damage: number)
 end
 
 function MobService.start(): Folder
+	collectOrb.OnServerEvent:Connect(collect)
+	Players.PlayerRemoving:Connect(function(player)
+		drops[player] = nil
+	end)
 	folder = Instance.new("Folder")
 	folder.Name = "Mobs"
 	folder.Parent = workspace

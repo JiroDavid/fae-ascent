@@ -9,7 +9,12 @@ export type Quest = {
 	count: number,
 	coins: number,
 	xp: number,
+	-- only on the quests of a race master
+	rankXp: number?,
 	gives: string?,
+	-- story items: one handed over on completion, one used up by it
+	reward: string?,
+	takes: string?,
 	offer: string,
 	complete: string,
 }
@@ -24,8 +29,9 @@ local Quests: { [string]: Quest } = {
 		coins = 20,
 		xp = 0,
 		gives = "starter_sword",
-		offer = "Take this blade and clear three slimes in the meadow.",
-		complete = "Not bad at all. Here, for your trouble.",
+		offer = "Put that weapon to use. Clear three slimes in the meadow.",
+		reward = "pip_letter",
+		complete = "Not bad at all. Here, for your trouble. Show this letter to the blacksmith.",
 	},
 	sharper_edge = {
 		title = "A Sharper Edge",
@@ -37,6 +43,7 @@ local Quests: { [string]: Quest } = {
 		coins = 10,
 		xp = 40,
 		offer = "That gel can harden your blade. Let me upgrade it.",
+		takes = "pip_letter",
 		complete = "Now it has a proper edge.",
 	},
 	earn_supper = {
@@ -61,6 +68,7 @@ local Quests: { [string]: Quest } = {
 		coins = 0,
 		xp = 40,
 		offer = "Something stirs behind the gate. Look, and tell me what you see.",
+		reward = "gate_shard",
 		complete = "So you saw the Golem too. Grow stronger.",
 	},
 }

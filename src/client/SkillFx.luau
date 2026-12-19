@@ -1,0 +1,385 @@
+--!strict
+-- everything a move throws into the world: slashes, sparks, fire and runes
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local FxMesh = require(Shared.FxMesh)
+local Moves = require(Shared.Data.Moves)
+
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FEET = 2.8
+local EMBER = Color3.fromRGB(255, 112, 36)
+local GOLD = Color3.fromRGB(255, 206, 110)
+local CHAR = Color3.fromRGB(52, 34, 30)
+local HEAT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 150)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 140, 40)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 24, 10)),
+})
+-- flat strokes of the runes burned into the ground: x, z, width, length, turn
+local RUNES = {
+	{ { 0, 0, 0.3, 2.6, 0 }, { 0.5, -0.5, 0.3, 1.5, -45 }, { 0.5, 0.5, 0.3, 1.5, 45 } },
+	{ { -0.5, 0, 0.3, 2.6, 0 }, { 0.5, 0, 0.3, 2.6, 0 }, { 0, 0, 0.3, 1.6, 45 } },
+	{ { 0, 0, 0.3, 2.6, 0 }, { 0, -0.7, 1.7, 0.3, 0 }, { 0, 0.4, 1.1, 0.3, 0 } },
+}
+
+local Fx = {}
+Fx.PALE = Color3.fromRGB(230, 215, 255)
+
+function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	if shape then
+		p.Shape = shape
+	end
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Parent = workspace
+	return p
+end
+
+function Fx.fade(p: BasePart, time: number, goal: { [string]: any }, after: number?)
+	goal.Transparency = 1
+	local info = TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, after or 0)
+	TweenService:Create(p, info, goal):Play()
+	Debris:AddItem(p, time + (after or 0))
+end
+
+function Fx.sparks(position: Vector3, color: Color3, count: number, speed: number)
+	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(position), color)
+	anchor.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARK
+	e.Color = ColorSequence.new(Fx.PALE, color)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new(1.2, 0)
+	e.Speed = NumberRange.new(speed * 0.4, speed)
+	e.Lifetime = NumberRange.new(0.25, 0.6)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 4
+	e.Rate = 0
+	e.Parent = anchor
+	e:Emit(count)
+	Debris:AddItem(anchor, 1)
+end
+
+-- a Blender mesh in the world, or nil when the meshes are not in this place
+function Fx.mesh(name: string, cf: CFrame, scale: Vector3 | number, color: Color3, material: Enum.Material?): MeshPart?
+	return FxMesh.make(name, cf, scale, color, material)
+end
+
+-- tweens a mesh so its own origin ends at cf with the given scale, and fades it out
+function Fx.morph(p: BasePart, name: string, cf: CFrame, scale: Vector3 | number, time: number, after: number?)
+	local at, size = FxMesh.fit(name, cf, scale)
+	Fx.fade(p, time, { CFrame = at, Size = size }, after)
+end
+
+Fx.fit = FxMesh.fit
+Fx.has = FxMesh.has
+
+-- one swept blade of light: the outer edge in colour, a pale core inside, sweeping across as it fades
+local function swept(
+	base: CFrame,
+	radius: number,
+	color: Color3,
+	thickness: number,
+	travel: Vector3?,
+	time: number,
+	inside: Color3?
+): boolean
+	if not FxMesh.has("fx_slash") then
+		return false
+	end
+	local flat = 1.2 + thickness * 0.5
+	local layers = {
+		{ radius, flat, color, 0.15 },
+		{ radius * 0.93, flat * 0.6, inside or Fx.PALE, 0 },
+	}
+	for _, layer in layers do
+		local from = base * CFrame.Angles(0, math.rad(25), 0)
+		local p = FxMesh.make("fx_slash", from, Vector3.new(layer[1] * 0.8, layer[2], layer[1] * 0.8), layer[3])
+		if p then
+			p.Transparency = layer[4]
+			local to = (base + (travel or Vector3.zero)) * CFrame.Angles(0, math.rad(-20), 0) * CFrame.new(0, 0, -1)
+			Fx.morph(p, "fx_slash", to, Vector3.new(layer[1] * 1.08, layer[2] * 0.3, layer[1] * 1.08), time)
+		end
+	end
+	return true
+end
+
+-- crescent made of short neon segments; tilt rolls the slash plane
+function Fx.arc(
+	cf: CFrame,
+	radius: number,
+	tilt: number,
+	color: Color3,
+	thickness: number,
+	travel: Vector3?,
+	time: number,
+	inside: Color3?
+)
+	local base = cf * CFrame.Angles(0, 0, math.rad(tilt))
+	if swept(base, radius, color, thickness, travel, time, inside) then
+		return
+	end
+	local n = 18
+	for i = 0, n do
+		local a = math.rad(-95 + 190 * i / n)
+		local w = math.sin(math.pi * (i + 0.5) / (n + 1))
+		local at = base * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -radius)
+		local outer = Fx.neon(Vector3.new(radius * 0.22, 0.12, thickness * w), at, color)
+		local inner = Fx.neon(
+			Vector3.new(radius * 0.22, 0.14, thickness * w * 0.35),
+			at * CFrame.new(0, 0, -thickness * w * 0.4),
+			inside or Fx.PALE
+		)
+		outer.Transparency = 0.25
+		for _, p in { outer, inner } do
+			local goal = {
+				CFrame = (p.CFrame + (travel or Vector3.zero)) * CFrame.new(0, 0, -1.5),
+				Size = p.Size * Vector3.new(1.25, 1, 0.1),
+			}
+			Fx.fade(p, time, goal)
+		end
+	end
+end
+
+function Fx.ring(position: Vector3, size: number, color: Color3, time: number)
+	local ring = FxMesh.make("fx_ring", CFrame.new(position + Vector3.new(0, 0.2, 0)), Vector3.new(2, 3, 2), color)
+	if ring then
+		ring.Transparency = 0.1
+		Fx.morph(ring, "fx_ring", CFrame.new(position + Vector3.new(0, 0.2, 0)), Vector3.new(size, 1.5, size), time)
+		return
+	end
+	local n = 32
+	for i = 1, n do
+		local dir = CFrame.new(position) * CFrame.Angles(0, math.rad(360 * i / n), 0)
+		local p = Fx.neon(Vector3.new(0.6, 0.3, 1.5), dir * CFrame.new(0, 0, -2), color)
+		Fx.fade(p, time, { CFrame = dir * CFrame.new(0, 0, -size), Size = Vector3.new(size * 0.2, 0.1, 0.3) })
+	end
+end
+
+local function flame(parent: Instance, size: number, rise: number, rate: number): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Flame"
+	e.Texture = FIRE
+	e.Color = HEAT
+	e.LightEmission = 0.8
+	e.LightInfluence = 0
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.6),
+		NumberSequenceKeypoint.new(0.3, size),
+		NumberSequenceKeypoint.new(1, size * 0.2),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.6, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(0.35, 0.7)
+	e.Speed = NumberRange.new(rise * 0.5, rise)
+	e.Rotation = NumberRange.new(-40, 40)
+	e.RotSpeed = NumberRange.new(-90, 90)
+	e.SpreadAngle = Vector2.new(18, 18)
+	e.Rate = rate
+	e.Parent = parent
+	return e
+end
+
+-- fire that flares up on the ground, burns for a moment and goes out
+local function blaze(position: Vector3, size: number, burst: number, time: number)
+	local anchor = Fx.neon(Vector3.new(1.5, 0.2, 1.5), CFrame.new(position), EMBER)
+	anchor.Transparency = 1
+	local e = flame(anchor, size, 9, 14)
+	e:Emit(burst)
+	task.delay(time, function()
+		e.Enabled = false
+	end)
+	Debris:AddItem(anchor, time + 0.8)
+end
+
+local function smoke(position: Vector3, count: number, size: number)
+	local anchor = Fx.neon(Vector3.new(4, 0.2, 4), CFrame.new(position), CHAR)
+	anchor.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SMOKE
+	e.Color = ColorSequence.new(CHAR)
+	e.Size = NumberSequence.new(size * 0.5, size)
+	e.Transparency = NumberSequence.new(0.65, 1)
+	e.Lifetime = NumberRange.new(0.8, 1.4)
+	e.Speed = NumberRange.new(4, 10)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.Rate = 0
+	e.Parent = anchor
+	e:Emit(count)
+	Debris:AddItem(anchor, 1.6)
+end
+
+local function flash(position: Vector3, range: number, time: number)
+	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(position), EMBER)
+	anchor.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = EMBER, range, 6
+	light.Parent = anchor
+	TweenService:Create(light, TweenInfo.new(time), { Brightness = 0 }):Play()
+	Debris:AddItem(anchor, time)
+end
+
+local function rune(at: CFrame, strokes: { { number } }, scale: number, time: number)
+	for _, s in strokes do
+		local cf = at * CFrame.new(s[1] * scale, 0, s[2] * scale) * CFrame.Angles(0, math.rad(s[5]), 0)
+		local p = Fx.neon(Vector3.new(s[3] * scale, 0.12, s[4] * scale), cf, GOLD)
+		Fx.fade(p, 0.6, { Color = EMBER }, time)
+	end
+end
+
+-- the sweep runs right to left with the blade and leaves a half circle of fire as wide as the real hit
+local function emberCleave(root: BasePart, reach: number)
+	local radius = Moves.emberCleave.range * reach
+	local cf = root.CFrame
+	local waist = cf * CFrame.new(0, -0.2, 0)
+	Fx.arc(waist, radius * 0.72, 4, EMBER, 4.2, nil, 0.45, GOLD)
+	Fx.arc(waist * CFrame.new(0, -0.8, 0), radius * 0.5, -3, Color3.fromRGB(214, 56, 20), 2.6, nil, 0.4, EMBER)
+	flash((cf * CFrame.new(0, 0, -radius * 0.5)).Position, radius * 2.2, 0.5)
+	local steps = 16
+	for i = 0, steps do
+		local turn = CFrame.Angles(0, math.rad(-88 + 176 * i / steps), 0)
+		task.delay(i * 0.009, function()
+			local line = cf * turn
+			blaze((line * CFrame.new(0, -FEET, -radius * 0.9)).Position, 3.4, 5, 0.7)
+			if i % 2 == 0 then
+				blaze((line * CFrame.new(0, -FEET, -radius * 0.55)).Position, 2.4, 3, 0.35)
+			end
+		end)
+	end
+end
+
+-- a spear of fire that flies the full length of the hit
+local function flarebrand(root: BasePart, reach: number)
+	local shape = Moves.flarebrand.shape
+	local length = (if shape.kind == "line" then shape.front else Moves.flarebrand.range) * reach
+	local cf = root.CFrame * CFrame.new(0, 0.6, 0)
+	local time = 0.22
+	local from, to = cf * CFrame.new(0, 0, -4), cf * CFrame.new(0, 0, -length + 2)
+	local travel = TweenInfo.new(time, Enum.EasingStyle.Linear)
+	for _, layer in { { 1.1, 9, GOLD, 0 }, { 2.2, 7, EMBER, 0.45 } } :: { any } do
+		local spear = Fx.neon(Vector3.new(layer[1], layer[1], layer[2]), from, layer[3], Enum.PartType.Block)
+		local tip = Instance.new("SpecialMesh")
+		tip.MeshType = Enum.MeshType.Sphere
+		tip.Parent = spear
+		spear.Transparency = layer[4]
+		TweenService:Create(spear, travel, { CFrame = to }):Play()
+		if layer[3] == EMBER then
+			flame(spear, 3.6, 5, 220)
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness = EMBER, 18, 4
+			light.Parent = spear
+		end
+		task.delay(time, function()
+			for _, d in spear:GetChildren() do
+				if d:IsA("ParticleEmitter") then
+					d.Enabled = false
+				end
+			end
+			spear.Transparency = 1
+		end)
+		Debris:AddItem(spear, time + 0.8)
+	end
+	Fx.ring((cf * CFrame.new(0, -FEET, -2)).Position, 5, EMBER, 0.3)
+	local steps = 9
+	for i = 1, steps do
+		task.delay(time * i / steps, function()
+			blaze((cf * CFrame.new(0, -FEET - 0.6, -length * i / steps)).Position, 2.8, 5, 0.6)
+		end)
+	end
+	task.delay(time, function()
+		Fx.sparks(to.Position, EMBER, 50, 34)
+		flash(to.Position, 20, 0.35)
+	end)
+end
+
+-- the slam burns a circle of runes into the ground; a bigger blast wakes a second circle
+local function cinderfall(root: BasePart, reach: number)
+	local radius = Moves.cinderfall.range * reach
+	local floor = root.CFrame * CFrame.new(0, -FEET, 0)
+	local at = floor.Position
+	flash(at + Vector3.new(0, 4, 0), radius * 2.5, 0.8)
+	Fx.ring(at, radius, EMBER, 0.6)
+	task.delay(0.07, Fx.ring, at, radius * 0.75, GOLD, 0.5)
+	local ball = Fx.neon(Vector3.one * 3, CFrame.new(at), GOLD, Enum.PartType.Ball)
+	Fx.fade(ball, 0.45, { Size = Vector3.one * radius * 1.1, Color = EMBER })
+	blaze(at, 7, 45, 0.9)
+	smoke(at, 16, 9)
+	Fx.sparks(at + Vector3.yAxis, EMBER, 110, 55)
+
+	local circles = if reach > 1 then { { 0.5, 8 }, { 0.8, 14 } } else { { 0.6, 9 } }
+	for c, circle in circles do
+		for i = 1, circle[2] do
+			local out = floor * CFrame.Angles(0, math.rad(360 * i / circle[2]), 0)
+			rune(out * CFrame.new(0, 0.1, -radius * circle[1]), RUNES[(i + c) % #RUNES + 1], 1, 0.9)
+		end
+	end
+	for i = 1, 40 do
+		local out = floor * CFrame.Angles(0, math.rad(9 * i), 0) * CFrame.new(0, 0.08, -radius * 0.95)
+		Fx.fade(Fx.neon(Vector3.new(radius * 0.16, 0.12, 0.3), out, EMBER), 0.6, {}, 0.8)
+	end
+	for i = 1, 14 do
+		local out = floor * CFrame.Angles(0, math.rad(i * 360 / 14), 0)
+		task.delay(0.05 + (i % 3) * 0.05, function()
+			blaze((out * CFrame.new(0, 0, -radius * 0.9)).Position, 4.2, 8, 0.8)
+		end)
+		local rock = Fx.neon(
+			Vector3.one * math.random(7, 17) / 10,
+			out * CFrame.new(0, 0, -math.random(4, 8)),
+			if i % 2 == 0 then EMBER else CHAR
+		)
+		rock.Material = if i % 2 == 0 then Enum.Material.Neon else Enum.Material.Slate
+		Fx.fade(rock, 0.9, { CFrame = rock.CFrame * CFrame.new(0, math.random(4, 10), -5) * CFrame.Angles(3, 2, 1) })
+	end
+end
+
+-- reach is the full size, 1 is normal and 1.2 is 20% bigger
+Fx.skills = {
+	EmberCleave = emberCleave,
+	Flarebrand = flarebrand,
+	Cinderfall = cinderfall,
+} :: { [string]: (BasePart, number) -> () }
+
+-- lights the blade while a fire skill is being swung
+function Fx.lightBlade(char: Model, on: boolean)
+	local blade = char:FindFirstChild("Blade")
+	if not blade then
+		return
+	end
+	local fire = blade:FindFirstChild("Flame") :: ParticleEmitter?
+	if on and not fire then
+		fire = flame(blade, 2, 3, 120)
+	end
+	if fire then
+		fire.Enabled = on
+	end
+end
+
+-- flames on somebody who is burning; returns what to clean up
+function Fx.burn(model: Model): { Instance }
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return {}
+	end
+	local body = flame(root, 3, 7, 34)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = EMBER, 10, 2
+	light.Parent = root
+	return { body, light }
+end
+
+return Fx

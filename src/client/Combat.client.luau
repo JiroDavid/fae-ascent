@@ -3,18 +3,43 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Gaits = require(Shared.Data.Gaits)
 local Moves = require(Shared.Data.Poses) :: any
+local Swings = require(Shared.Data.Swings)
 local Net = require(Shared.Net)
+local Rules = require(Shared.Data.Moves)
+local Items = require(Shared.Data.Items)
+local Races = require(Shared.Data.Races)
+local Skills = require(Shared.Data.Skills)
+local CombatRules = require(Shared.Rules.Combat)
+local Progression = require(Shared.Rules.Progression)
+local SkillTree = require(Shared.Rules.SkillTree)
+local Status = require(Shared.Rules.Status)
+local Weapon = require(Shared.Rules.Weapon)
+local Bolts = require(script.Parent:WaitForChild("Bolts"))
+local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
+local DamageNumbers = require(script.Parent:WaitForChild("DamageNumbers"))
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local Rig = require(script.Parent:WaitForChild("Rig"))
+local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
+local SwingFx = require(script.Parent:WaitForChild("SwingFx"))
+local neon, fade, sparks, arc, ring = Fx.neon, Fx.fade, Fx.sparks, Fx.arc, Fx.ring
 local strike = Net.event("UseMove")
 local hitFx = Net.event("HitFx")
+local block = Net.event("Block")
+local chargeUp = Net.event("Charge")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local ENERGY = Color3.fromRGB(150, 70, 255)
-local PALE = Color3.fromRGB(230, 215, 255)
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local VIOLET = Color3.fromRGB(150, 70, 255)
+local ENERGY = VIOLET
+local PALE = Fx.PALE
+local GOLDEN = Color3.fromRGB(255, 196, 64)
+local profile: Progression.Profile? = nil
 local JOINTS = {
 	"Root",
 	"Waist",
@@ -67,93 +92,31 @@ end)
 local current: any = nil
 local elapsed = 0
 local freeze = 0
-local idle = 0
 local ready: { [string]: number } = {}
-local combo, lastSwing = 0, 0
-
-local function neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
-	local p = Instance.new("Part")
-	if shape then
-		p.Shape = shape
-	end
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.Material = Enum.Material.Neon
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Parent = workspace
-	return p
-end
-
-local function fade(p: BasePart, time: number, goal: { [string]: any })
-	goal.Transparency = 1
-	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), goal):Play()
-	Debris:AddItem(p, time)
-end
-
-local function sparks(position: Vector3, color: Color3, count: number, speed: number)
-	local anchor = neon(Vector3.one * 0.2, CFrame.new(position), color)
-	anchor.Transparency = 1
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = SPARK
-	e.Color = ColorSequence.new(PALE, color)
-	e.LightEmission = 1
-	e.Size = NumberSequence.new(1.2, 0)
-	e.Speed = NumberRange.new(speed * 0.4, speed)
-	e.Lifetime = NumberRange.new(0.25, 0.6)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Drag = 4
-	e.Rate = 0
-	e.Parent = anchor
-	e:Emit(count)
-	Debris:AddItem(anchor, 1)
-end
-
--- crescent made of short neon segments; tilt rolls the slash plane
-local function arc(
-	cf: CFrame,
-	radius: number,
-	tilt: number,
-	color: Color3,
-	thickness: number,
-	travel: Vector3?,
-	time: number
-)
-	local base = cf * CFrame.Angles(0, 0, math.rad(tilt))
-	local n = 18
-	for i = 0, n do
-		local a = math.rad(-95 + 190 * i / n)
-		local w = math.sin(math.pi * (i + 0.5) / (n + 1))
-		local at = base * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -radius)
-		local outer = neon(Vector3.new(radius * 0.22, 0.12, thickness * w), at, color)
-		local inner = neon(
-			Vector3.new(radius * 0.22, 0.14, thickness * w * 0.35),
-			at * CFrame.new(0, 0, -thickness * w * 0.4),
-			PALE
-		)
-		outer.Transparency = 0.25
-		for _, p in { outer, inner } do
-			local goal = {
-				CFrame = (p.CFrame + (travel or Vector3.zero)) * CFrame.new(0, 0, -1.5),
-				Size = p.Size * Vector3.new(1.25, 1, 0.1),
-			}
-			fade(p, time, goal)
-		end
-	end
-end
-
-local function ring(position: Vector3, size: number, color: Color3, time: number)
-	local n = 32
-	for i = 1, n do
-		local dir = CFrame.new(position) * CFrame.Angles(0, math.rad(360 * i / n), 0)
-		local p = neon(Vector3.new(0.6, 0.3, 1.5), dir * CFrame.new(0, 0, -2), color)
-		fade(p, time, { CFrame = dir * CFrame.new(0, 0, -size), Size = Vector3.new(size * 0.2, 0.1, 0.3) })
-	end
-end
+local waits: { [string]: number } = {}
+local combo, comboUntil = 0, 0
+-- a click made during a swing is kept for the next one
+local queued = false
+-- the skeleton of the current character and what the weapon animations last did with it
+local rig: Rig.Rig? = nil
+local rigOf: Model? = nil
+local stance: Rig.Pose? = nil
+local mover = Locomotion.new()
+-- the last swing or block, after a while the battle stance is dropped
+local lastFight = -math.huge
+local scraped = 0
+-- 1 is standing with both feet planted, 0 is walking
+local planted = 1
+-- attacks made since the last time both feet were on the ground
+local airUsed = 0
+-- whether the server knows the shield is up, and for how long it has been
+local shielding, shieldTime = false, 0
+local shieldFrom: Rig.Pose? = nil
+-- a press longer than this is a hold, and everything about the charge it starts
+local HOLD = 0.22
+local heldFor, spent = 0, false
+type Charge = { time: number, stage: number, id: string, stages: { number }, from: Rig.Pose? }
+local charge: Charge? = nil
 
 local function afterImage(char: Model)
 	for _, p in char:GetChildren() do
@@ -165,24 +128,141 @@ local function afterImage(char: Model)
 	end
 end
 
-local function impact(move: any, root: BasePart)
+local function moveId(name: string): string
+	return string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2)
+end
+
+local function poseName(id: string): string
+	return string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+end
+
+for id, move in Swings.moves do
+	Moves[poseName(id)] = move
+end
+-- attacks from the skill tree are weapon swings played one after the other
+for id, rule in Rules :: any do
+	if rule.parts then
+		local parts = {}
+		for _, part in rule.parts do
+			table.insert(parts, { move = Swings.moves[part.swing], at = part.at, speed = part.speed })
+		end
+		Moves[poseName(id)] = {
+			rule = rule,
+			parts = parts,
+			keys = parts[1].move.keys,
+			duration = rule.duration,
+			hit = rule.hit,
+			leap = rule.leap,
+			lunge = rule.lunge,
+			dash = rule.dash,
+			stop = 0.08,
+			burden = 0.35,
+		}
+	end
+end
+
+local function held(): string
+	return if profile then profile.weapon.id else ""
+end
+
+local function bonus(stat: Skills.Stat, id: string): number
+	return if profile then SkillTree.bonus(profile.skills, stat, id) else 0
+end
+
+-- how much faster the combo swings while a haste buff is on you, the server keeps the same pace
+local pace = 1
+local function haste(): number
+	local char = player.Character
+	if not char then
+		return 0
+	end
+	local amountKey, endsKey = Status.key("haste")
+	return Status.value(
+		char:GetAttribute(amountKey) :: number?,
+		char:GetAttribute(endsKey) :: number?,
+		workspace:GetServerTimeNow()
+	)
+end
+
+local function torsoOf(model: Instance): BasePart?
+	local target = model:FindFirstChild("HumanoidRootPart")
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	return if target and target:IsA("BasePart") and hum and hum.Health > 0 then target else nil
+end
+
+-- the same choice the server makes, so the drawing flies to the enemy that gets hurt
+local function throw(bolt: Rules.Bolt, cf: CFrame, further: number)
+	local targets, offsets = {}, {}
+	for _, folder in { workspace:FindFirstChild("Mobs"), workspace:FindFirstChild("Dummies") } :: { any } do
+		for _, model in folder:GetChildren() do
+			local target = torsoOf(model)
+			if target then
+				table.insert(targets, target)
+				table.insert(offsets, cf:PointToObjectSpace(target.Position))
+			end
+		end
+	end
+	local reach = bonus("reach", "") + Weapon.reach(held()) + further
+	bolt = table.clone(bolt)
+	bolt.splash *= 1 + further
+	local hit = CombatRules.aim(bolt, offsets, reach)
+	Bolts.fire(bolt, cf, if hit then targets[hit] else nil, bolt.reach * (1 + reach))
+end
+
+local function impact(move: any, root: BasePart, hit: number, stage: number)
 	local cf = root.CFrame
+	local rule = move.rule
+	if rule then
+		local id = moveId(move.name)
+		local effect = 1 + bonus("effect", id)
+		SkillForms.play(cf, rule, 1 + bonus("reach", id), hit, #current.times)
+		if hit == 1 and rule.heal then
+			SkillForms.mend(root)
+			sound(8454586330, 0.5, 1.3)
+		end
+		if hit == 1 and rule.guard then
+			SkillForms.guard(root, rule.element, rule.guard * effect)
+		end
+		local huge = rule.form == "meteor" or rule.form == "slam"
+		sound(128314503038887, 0.7, if huge then 0.55 else 0.9)
+		shake = math.max(shake, if rule.form == "meteor" then 1.8 elseif huge then 1.2 else 0.5)
+		return
+	end
+	if move.keys[1].body then
+		local _, further = CombatRules.chargeGain(moveId(move.name), stage)
+		if further > 0 then
+			move = table.clone(move)
+			move.radius = (move.radius or 6) * (1 + further)
+			move.shake = (move.shake or 0.25) * 1.4
+			if hit == 1 then
+				ChargeFx.release(cf, ENERGY)
+				sound(128314503038887, 0.7, 0.5)
+			end
+		end
+		SwingFx[move.fx](cf, move, ENERGY, hit)
+		local bolt = Rules[move.name] or Rules[moveId(move.name)]
+		if bolt and bolt.bolt then
+			throw(bolt.bolt, cf, further)
+		end
+		if move.fx == "slam" or move.fx == "maul" or move.fx == "bash" or move.fx == "tide" or move.fx == "rift" then
+			sound(128314503038887, 0.6, if move.fx == "slam" then 0.6 else 0.85)
+		end
+		shake = math.max(shake, move.shake or 0.25)
+		return
+	end
+	local skill = Fx.skills[move.name]
+	if skill then
+		local id = moveId(move.name)
+		skill(root, 1 + bonus("reach", id))
+		sound(128314503038887, 0.7, if move.leap then 0.6 else 0.85)
+		shake = if move.leap then 1.5 else 0.7
+		return
+	end
 	if move.fx == "nova" then
 		sound(8454586330, 0.8, 0.9)
 		sound(128314503038887, 0.7, 0.7)
-	elseif move.fx == "slam" then
-		sound(128314503038887, 0.6, 0.8)
 	end
-	if move.fx == "arc" then
-		arc(cf * CFrame.new(0, 0.4, 0), 6, move.tilt, ENERGY, 1.8, nil, 0.3)
-		shake = 0.25
-	elseif move.fx == "slam" then
-		arc(cf * CFrame.new(0, 0.5, -1), 6.5, move.tilt, ENERGY, 2.4, nil, 0.4)
-		local at = (cf * CFrame.new(0, -2.7, -6)).Position
-		ring(at, 9, ENERGY, 0.45)
-		sparks(at, ENERGY, 40, 30)
-		shake = 0.7
-	elseif move.fx == "wave" then
+	if move.fx == "wave" then
 		arc(cf * CFrame.new(0, 0.3, -2), 5, move.tilt, ENERGY, 3, cf.LookVector * 36, 0.6)
 		arc(cf * CFrame.new(0, 0.3, 0), 4, move.tilt, PALE, 1, cf.LookVector * 30, 0.5)
 		sparks((cf * CFrame.new(0, 0, -3)).Position, ENERGY, 30, 22)
@@ -234,66 +314,209 @@ end
 
 local function setTrail(on: boolean)
 	local char = player.Character
-	local blade = char and char:FindFirstChild("Blade")
-	local trail = blade and blade:FindFirstChild("BladeTrail") :: Trail?
-	if trail then
-		trail.Enabled = on
+	if not char then
+		return
+	end
+	for _, blade in char:GetChildren() do
+		local trail = blade.Name == "Blade" and blade:FindFirstChild("BladeTrail")
+		if trail then
+			(trail :: Trail).Enabled = on
+		end
 	end
 end
 
-local function play(name: string)
-	if player:GetAttribute("UIOpen") or not player:GetAttribute("Armed") then
+-- one swing turning into the next: the old one keeps moving while the new wind up takes over
+type Link = {
+	move: any,
+	entry: Rig.Pose,
+	old: any,
+	oldTime: number,
+	rest: number,
+	from: Rig.Pose,
+	age: number,
+	length: number,
+	turns: { number },
+}
+local link: Link? = nil
+local late = 0
+
+local function begin(move: any, early: number)
+	local last = current
+	if
+		not rig
+		or not last
+		or last.move.rule
+		or last.move.air
+		or not last.move.keys[1].body
+		or not move.keys[1].body
+	then
 		return
+	end
+	local entry, at = Rig.entry(rig, move)
+	local rest = Rig.rest(last.move, last.times[#last.times])
+	local from = last.from or stance or Rig.settle(entry)
+	local final = Rig.sample(rig, last.move, math.max(elapsed, rest), from).body
+	local turns = {}
+	for i = 1, 3 do
+		turns[i] = math.round((final[i + 3] - entry.body[i + 3]) / 360)
+	end
+	link = {
+		move = move,
+		entry = entry,
+		old = last.move,
+		oldTime = elapsed,
+		rest = rest,
+		from = from,
+		turns = turns,
+		age = 0,
+		length = math.max(early + at, 0.06),
+	}
+end
+
+local function linked(pose: Rig.Pose, dt: number): Rig.Pose
+	local now = link
+	if not now or not rig then
+		return pose
+	end
+	now.age += dt
+	if now.age >= now.length then
+		link = nil
+		return pose
+	end
+	local x = now.age / now.length
+	local old = Rig.sample(rig, now.old, math.max(now.oldTime, math.min(now.oldTime + now.age, now.rest)), now.from)
+	return Rig.carry(old, pose, x * x * (3 - 2 * x), now.turns)
+end
+
+local function play(name: string, stage: number?): boolean
+	if player:GetAttribute("UIOpen") or not player:GetAttribute("Armed") then
+		return false
 	end
 	local move = Moves[name]
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (char and root and hum) or hum.Health <= 0 then
-		return
+		return false
 	end
-	if current and elapsed < current.move.duration * 0.6 then
-		return
+	if current and elapsed < current.open then
+		return false
 	end
 	if os.clock() < (ready[name] or 0) then
-		return
+		return false
 	end
-	local rule = require(Shared.Data.Moves)[string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2)]
-	if (player:GetAttribute("Mana") or 100) < (rule.mana or 0) then
-		return
+	local id = moveId(name)
+	local rule = Rules[id]
+	if (player:GetAttribute("Mana") or 100) < (rule.mana or 0) * (1 + bonus("manaCost", id)) then
+		return false
 	end
-	ready[name] = os.clock() + move.cooldown
-	current = { move = move, hit = false }
+	if rule.ultimate and not Status.ready(player:GetAttribute("Ultimate") :: number?) then
+		return false
+	end
+	local item = Items[held()]
+	if profile and not SkillTree.canUseMove(profile.skills, id, item and item.weaponType) then
+		return false
+	end
+	if current and not stage and not rule.mana and not rule.charge and not move.air then
+		if not link or link.move ~= move then
+			link = nil
+			begin(move, 0)
+		end
+	else
+		link = nil
+	end
+	move.name = name
+	pace = CombatRules.pace(id, haste())
+	waits[name] = rule.cooldown * (if rule.mana then 1 + bonus("cooldown", id) else 1) / pace
+	ready[name] = if rule.ultimate then 0 else os.clock() + waits[name]
+	if move.fire then
+		Fx.lightBlade(char, true)
+	end
+	local swings = move.keys[1].body ~= nil
+	charge = nil
+	ChargeFx.stop()
+	current = {
+		move = move,
+		stage = stage or 0,
+		open = CombatRules.open(id),
+		times = CombatRules.strikes(id),
+		parts = move.parts or { { move = move, at = 0, speed = 1 } },
+		part = 1,
+		landed = 0,
+		pushed = 0,
+		from = if link then link.entry elseif swings and stance then Rig.settle(stance) else nil,
+		-- a swing out of a stance flows on, one out of a run has to be blended in
+		blend = if stance then 1 else 0,
+	}
+	if not swings then
+		stance = nil
+	end
+	char:SetAttribute("Burden", move.burden)
 	char:SetAttribute("Attacking", true)
-	elapsed = 0
-	strike:FireServer(string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2))
-	sound(
-		7118966167,
-		0.6,
-		if name == "Slash2" then 1.15 elseif move.fx == "nova" then 0.65 elseif name == "Slash3" then 0.85 else 1
-	)
+	-- the server lowers the shield by itself when an attack starts
+	shielding = false
+	-- a frame that came late must not slow the rhythm down
+	elapsed = if link and link.length > 0.06 then late else 0
+	late = 0
+	lastFight = os.clock()
+	strike:FireServer(id)
+	if not swings then
+		sound(7118966167, 0.6, if move.pitch then move.pitch elseif move.fx == "nova" then 0.65 else 1)
+	end
 	if move.leap then
 		local look = root.CFrame.LookVector
 		root.AssemblyLinearVelocity = Vector3.new(look.X * 18, move.leap, look.Z * 18)
 		ring(root.Position - Vector3.new(0, 2.7, 0), 8, PALE, 0.35)
 	end
+	return true
+end
+
+-- how far down the ground is, or nothing when it is out of sight
+local function drop(root: BasePart): number?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances =
+		{ player.Character :: any, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -90, 0), params)
+	return hit and hit.Distance - 3
+end
+
+local function airborne(): boolean
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return root ~= nil and hum ~= nil and hum.FloorMaterial == Enum.Material.Air and (drop(root) or math.huge) > 1.2
+end
+
+local function upcoming(): (string, number)
+	local names = Weapon.combo(held())
+	local i = (if os.clock() > comboUntil then 0 else combo) % #names + 1
+	return poseName(names[i]), i
 end
 
 local function attack()
-	if os.clock() - lastSwing > 1.1 then
-		combo = 0
-	end
-	if current and elapsed < current.move.duration * 0.6 then
+	if current and elapsed < current.open then
+		queued = true
 		return
 	end
-	combo = combo % 3 + 1
-	lastSwing = os.clock()
-	play("Slash" .. combo)
+	queued = false
+	if airborne() then
+		local name = Weapon.air(held())[airUsed + 1]
+		if name and play(poseName(name)) then
+			airUsed += 1
+		end
+		return
+	end
+	local name, nextOne = upcoming()
+	if play(name) then
+		combo = nextOne
+		comboUntil = os.clock() + Moves[name].duration + 0.9
+	end
 end
 
 local context = Instance.new("InputContext")
 context.Parent = script
-local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ())
+local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ()): InputAction
 	local action = Instance.new("InputAction")
 	action.Name = name
 	for _, key in keys do
@@ -303,17 +526,67 @@ local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ())
 	end
 	action.Parent = context
 	action.Pressed:Connect(callback)
+	return action
 end
-bind("Attack", { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.J, Enum.KeyCode.ButtonR2 }, attack)
-bind("Crescent", { Enum.KeyCode.Q, Enum.KeyCode.ButtonX }, function()
-	play("Crescent")
-end)
-bind("VoidStep", { Enum.KeyCode.E, Enum.KeyCode.ButtonY }, function()
-	play("VoidStep")
-end)
-bind("Starfall", { Enum.KeyCode.R, Enum.KeyCode.ButtonB }, function()
-	play("Starfall")
-end)
+local attackKey = bind("Attack", { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.J, Enum.KeyCode.ButtonR2 }, attack)
+local shieldKey = bind("Block", { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 }, function() end)
+
+local function hasShield(): boolean
+	local item = Items[held()]
+	return item ~= nil and item.weaponType == "sword_shield"
+end
+-- the skill keys do nothing until an attack from the tree sits on them
+local function equipped(slot: string): string?
+	local id = profile and SkillTree.moveOn(profile.skills, slot)
+	return id and poseName(id)
+end
+for slot, keys in
+	{
+		Q = { Enum.KeyCode.Q, Enum.KeyCode.ButtonX },
+		E = { Enum.KeyCode.E, Enum.KeyCode.ButtonY },
+		R = { Enum.KeyCode.R, Enum.KeyCode.ButtonB },
+		C = { Enum.KeyCode.C, Enum.KeyCode.ButtonR1 },
+		X = { Enum.KeyCode.X, Enum.KeyCode.DPadUp },
+	}
+do
+	bind(slot, keys, function()
+		local name = equipped(slot)
+		if name and Moves[name] then
+			play(name)
+		end
+	end)
+end
+
+-- stops holding without a blow, the button has to be pressed again
+local function dropCharge(char: Model)
+	charge, spent = nil, true
+	ChargeFx.stop()
+	chargeUp:FireServer(false)
+	char:SetAttribute("Attacking", false)
+	char:SetAttribute("Burden", nil)
+end
+
+-- starts winding up, out of standing still or out of a swing that has not landed yet
+local function tryCharge(char: Model)
+	if current and elapsed < current.open then
+		local swing = current.move
+		local rule = Rules[moveId(swing.name)]
+		if rule.mana or rule.charge or swing.air or current.landed > 0 or current.times[1] - elapsed < 0.1 then
+			return
+		end
+		ready[swing.name] = nil
+		combo = math.max(0, combo - 1)
+	end
+	local id = Weapon.charge(held())
+	setTrail(false)
+	current, queued, link = nil, false, nil
+	charge =
+		{ time = 0, stage = 0, id = id, stages = Rules[id].charge :: { number }, from = stance and Rig.settle(stance) }
+	char:SetAttribute("Attacking", true)
+	char:SetAttribute("Burden", 0.4)
+	shielding = false
+	chargeUp:FireServer(true)
+end
 
 local function sample(move: any, t: number, joint: string): CFrame
 	local keys = move.keys
@@ -358,35 +631,168 @@ local function rootMotion(move: any, t: number): CFrame
 	return CFrame.new(0, mix(4), 0) * CFrame.Angles(0, math.rad(mix(2)), 0) * CFrame.Angles(math.rad(mix(3)), 0, 0)
 end
 
+-- an arm that has to change the side it bends to turns there quickly instead of jumping
+local FASTEST = math.rad(2200)
+local FREE = { Root = true, Waist = true, Neck = true }
+local worn: { [string]: CFrame } = {}
+local frameTime = 1 / 60
+local function wear(turns: { [string]: CFrame }, w: number)
+	if not rig then
+		return
+	end
+	for name, goal in turns do
+		local joint = rig.joints[name].instance
+		local before = worn[name]
+		if before and not FREE[name] then
+			local _, angle = before:ToObjectSpace(goal):ToAxisAngle()
+			angle = math.abs(angle)
+			if angle > FASTEST * frameTime then
+				goal = before:Lerp(goal, FASTEST * frameTime / angle)
+			end
+		end
+		worn[name] = goal
+		joint.Transform = if w >= 1 then goal else joint.Transform:Lerp(goal, w)
+	end
+end
+
+-- the swing keeps the hands, the legs keep walking underneath it
+local function stepping(pose: Rig.Pose, base: Rig.Pose, own: number): Rig.Pose
+	local out = table.clone(pose)
+	out.rightFoot = Rig.mix(base.rightFoot, pose.rightFoot, own)
+	out.leftFoot = Rig.mix(base.leftFoot, pose.leftFoot, own)
+	return out
+end
+
 -- after the Animator writes Transform each frame, blend our pose over it
 RunService.PreSimulation:Connect(function(dt: number)
 	local char = player.Character
 	if not char then
 		return
 	end
-	if not current then
-		-- battle stance with breathing while standing still
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local still = hum ~= nil
-			and hum.WalkSpeed < 30
-			and hum.MoveDirection.Magnitude < 0.05
-			and hum.FloorMaterial ~= Enum.Material.Air
-		idle = math.clamp(idle + (if still then dt * 3 else -dt * 8), 0, 1)
-		if idle > 0 then
-			local breathe = math.sin(os.clock() * 2.2) * 2
-			for _, name in JOINTS do
-				local joint = char:FindFirstChild(name, true)
-				local r = Moves.guard[name]
-				if joint and r and (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) then
-					local j = joint :: any
-					local goal = CFrame.fromEulerAnglesYXZ(math.rad(r[1] + breathe), math.rad(r[2]), math.rad(r[3]))
-					j.Transform = j.Transform:Lerp(goal, idle * 0.85)
-				end
+	frameTime = dt
+	if rigOf ~= char then
+		table.clear(worn)
+		rig, rigOf, stance, charge, link = nil, char, nil, nil, nil
+		ChargeFx.stop()
+		mover = Locomotion.new()
+		char.DescendantAdded:Connect(function(d)
+			-- a new race or outfit swaps the joints for new ones
+			if rigOf == char and (d:IsA("Attachment") or d:IsA("AnimationConstraint") or d:IsA("Motor6D")) then
+				rig = nil
 			end
+		end)
+	end
+	rig = rig or Rig.new(char)
+	local guard = Swings.guards[(Weapon.typeOf(held()) and Items[held()].weaponType) or "blade"]
+	local walker = char:FindFirstChildOfClass("Humanoid")
+	local walks = walker ~= nil and walker.MoveDirection.Magnitude > 0.05
+	planted = math.clamp(planted + (if walks then -dt else dt) * 7, 0, 1)
+	local armed = player:GetAttribute("Armed") and not player:GetAttribute("UIOpen")
+	if walker and walker.FloorMaterial ~= Enum.Material.Air and not (current and current.move.air) then
+		airUsed = 0
+	end
+	local base: Rig.Pose?, loco = nil, 0
+	local body = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if rig and walker and body and walker.Health > 0 then
+		local weapon = Items[held()]
+		local motion = player:GetAttribute("Motion")
+		local goal, weight = mover:update(rig, {
+			style = Gaits.of(weapon and weapon.weaponType, profile and profile.race),
+			guard = guard,
+			way = body.CFrame:VectorToObjectSpace(walker.MoveDirection) * Vector3.new(1, 0, 1),
+			speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude,
+			sprint = motion == "sprint",
+			grounded = walker.FloorMaterial ~= Enum.Material.Air and (motion == "none" or motion == "sprint"),
+			calm = os.clock() - lastFight > 3.5,
+		}, dt)
+		base, loco = goal, weight
+		-- a heavy blade on stone throws sparks
+		if mover.scrape and not current and not charge and os.clock() > scraped then
+			scraped = os.clock() + 0.06
+			sparks(body.CFrame * mover.scrape, Color3.fromRGB(255, 176, 84), 2, 9)
+		end
+	end
+	local pressed = armed == true and attackKey:GetState() == true
+	heldFor = if pressed then heldFor + dt else 0
+	if not pressed then
+		spent = false
+	end
+	local wants = heldFor >= HOLD and not spent and walker ~= nil and walker.Health > 0 and not airborne()
+	if wants and not charge then
+		tryCharge(char)
+	end
+	local winding = charge
+	if winding then
+		if not armed or not walker or walker.Health <= 0 or shieldKey:GetState() == true then
+			dropCharge(char)
+		elseif not pressed then
+			charge = nil
+			ChargeFx.stop()
+			char:SetAttribute("Attacking", false)
+			char:SetAttribute("Burden", nil)
+			if winding.stage > 0 then
+				play(poseName(winding.id), winding.stage)
+			else
+				attack()
+			end
+		elseif rig and body then
+			winding.time += dt
+			local hold = Swings.charges[string.gsub(winding.id, "_charge$", "")]
+			local pose =
+				Rig.sample(rig, hold, math.min(winding.time, hold.duration), winding.from or Rig.still(rig, guard))
+			local at = body.CFrame * (pose.right * CFrame.new(0, 0, -hold.tip)).Position
+			local stage = CombatRules.chargeStage(winding.id, winding.time)
+			if stage > winding.stage then
+				winding.stage = stage
+				ChargeFx.reached(at, body.Position - Vector3.new(0, 2.8, 0), ENERGY, stage)
+				sound(8454586330, 0.35 + stage * 0.1, 1 + stage * 0.35)
+				shake = math.max(shake, 0.15 * stage)
+			end
+			local share = winding.time / winding.stages[2]
+			ChargeFx.gather(at, ENERGY, stage, share, Rules[winding.id].bolt ~= nil)
+			ChargeFx.meter(winding.time, winding.stages, stage, ENERGY)
+			stance, lastFight = pose, os.clock()
+			-- muscles start to shake when it is hard to hold
+			local shown = table.clone(pose)
+			local strain = 0.012 * stage
+			shown.body = table.clone(pose.body)
+			shown.body[1] += math.sin(os.clock() * 61) * strain
+			shown.body[2] += math.sin(os.clock() * 47) * strain
+			wear(
+				Rig.solve(rig, if base then stepping(shown, base, planted) else shown),
+				math.min(1, winding.time / 0.08)
+			)
+			return
+		end
+	end
+	if not current then
+		local up = armed and shieldKey:GetState() == true and hasShield() and walker ~= nil and walker.Health > 0
+		if up ~= shielding then
+			shielding, shieldTime = up, 0
+			shieldFrom = stance and Rig.settle(stance)
+			block:FireServer(up)
+			char:SetAttribute("Attacking", up)
+			char:SetAttribute("Burden", if up then 0.45 else nil)
+			if up then
+				sound(7118966167, 0.4, 0.7)
+			end
+		end
+		if up and rig then
+			shieldTime += dt
+			local from = shieldFrom or Rig.still(rig, guard)
+			local pose = Rig.sample(rig, Swings.brace, math.min(shieldTime, Swings.brace.duration), from)
+			stance, lastFight = pose, os.clock()
+			local shown = if base then stepping(pose, base, planted) else pose
+			wear(Rig.solve(rig, shown), math.min(1, shieldTime / 0.08))
+			return
+		end
+		stance = nil
+		if rig and base and loco > 0 then
+			stance = base
+			wear(Rig.solve(rig, base), loco)
 		end
 		return
 	end
-	idle = 0
 	local move = current.move
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -395,12 +801,64 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if freeze > 0 then
 		freeze -= dt
 	else
-		elapsed += dt
+		elapsed += dt * pace
 	end
-	setTrail(elapsed > move.hit - 0.1 and elapsed < move.hit + 0.08)
-	if not current.hit and elapsed >= move.hit then
-		current.hit = true
-		if move.dash then
+	if move.air and freeze <= 0 then
+		local v = root.AssemblyLinearVelocity
+		local dive = Rules[moveId(move.name)].dive
+		if not dive or elapsed < dive then
+			root.AssemblyLinearVelocity = Vector3.new(v.X, math.clamp(v.Y, 2, 13), v.Z)
+		elseif elapsed < move.hit then
+			-- fast enough to touch the ground together with the blow
+			current.fall = current.fall or math.clamp((drop(root) or 60) / (move.hit - elapsed), 50, 260)
+			root.AssemblyLinearVelocity = Vector3.new(v.X, -current.fall, v.Z)
+		end
+	end
+	-- the weapon swing that is playing now, a plain attack only has the one
+	local coming = current.parts[current.part + 1]
+	if coming and elapsed >= coming.at then
+		current.part += 1
+		current.pushed, current.whoosh = 0, nil
+		current.from = stance and Rig.settle(stance)
+	end
+	local part = current.parts[current.part]
+	local swing, t = part.move, (elapsed - part.at) * part.speed
+	local last = swing.hit
+	if swing.keys[1].body then
+		local strikes = CombatRules.strikes(moveId(swing.name))
+		last = strikes[#strikes]
+	end
+	setTrail(
+		t > swing.hit - (if move.fire then 0.16 else swing.trail or 0.1)
+			and t < last + (if move.fire then 0.2 else swing.trail or 0.08)
+	)
+	-- a skill that already leaps or dashes is not pushed by the swing as well
+	if
+		swing.push
+		and not move.leap
+		and not move.dash
+		and swing.push[current.pushed + 1]
+		and t >= swing.push[current.pushed + 1][1]
+	then
+		current.pushed += 1
+		root.AssemblyLinearVelocity += root.CFrame.LookVector * swing.push[current.pushed][2]
+		if swing.burden and swing.burden <= 0.3 then
+			SwingFx.step(root.CFrame, swing, ENERGY, 1)
+		end
+	end
+	if stance and not current.whoosh and t >= swing.hit - 0.1 then
+		current.whoosh = true
+		sound(7118966167, 0.6, swing.pitch)
+		if swing.note then
+			SwingFx.pluck(root.CFrame, swing, ENERGY, 1)
+		end
+	end
+	if elapsed >= current.open and char:GetAttribute("Burden") then
+		char:SetAttribute("Burden", nil)
+	end
+	if current.landed < #current.times and elapsed >= current.times[current.landed + 1] then
+		current.landed += 1
+		if move.dash and current.landed == 1 then
 			afterImage(char)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
@@ -412,10 +870,51 @@ RunService.PreSimulation:Connect(function(dt: number)
 				else move.dash
 			root.CFrame += root.CFrame.LookVector * distance
 		end
-		impact(move, root)
+		if move.lunge and current.landed == 1 then
+			root.AssemblyLinearVelocity += root.CFrame.LookVector * move.lunge
+		end
+		impact(move, root, current.landed, current.stage)
+	end
+	if move.keys[1].body then
+		if rig then
+			-- the next click is already in, so the body starts towards it while this swing runs out
+			local done = current.times[#current.times]
+			if
+				queued
+				and not wants
+				and not link
+				and not airborne()
+				and elapsed > done + (current.open - done) * 0.3
+			then
+				begin(Moves[(upcoming())], math.max(0, current.open - elapsed))
+			end
+			local pose: Rig.Pose
+			if link and link.move ~= move then
+				pose = linked(link.entry, dt)
+			else
+				pose = linked(Rig.sample(rig, swing, t, current.from or Rig.still(rig, guard)), dt)
+			end
+			stance = pose
+			current.blend = math.min(1, current.blend + dt / 0.08)
+			local w = math.min(current.blend, math.clamp((move.duration - elapsed) / 0.16, 0, 1))
+			-- light swings let the legs keep walking
+			local own = if swing.rides
+					or move.air
+					or (move.burden and move.burden < 0.5)
+					or guard == Swings.guards.claws
+				then 1
+				else 0.15 + 0.85 * planted
+			local shown = pose
+			if base and loco > 0 then
+				local over = w + (1 - w) * (1 - loco)
+				shown = Rig.blend(base, if own < 1 then stepping(pose, base, own) else pose, over)
+				w += (1 - w) * loco
+			end
+			wear(Rig.solve(rig, shown), w)
+		end
 	end
 	local w = math.min(1, elapsed / 0.07, math.max(0, move.duration - elapsed) / 0.14)
-	for _, name in JOINTS do
+	for _, name in if move.keys[1].body then {} else JOINTS do
 		local joint = char:FindFirstChild(name, true)
 		if joint and (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) then
 			local j = joint :: any
@@ -425,7 +924,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 				-- full turns must not be blended or they unwind the long way
 				j.Transform = goal
 			else
-				if name == "RightWrist" then
+				if name == "RightWrist" and not move.wrist then
 					goal =
 						CFrame.Angles(math.rad(math.sin(math.clamp((elapsed - move.hit) * 12, -1.5, 1.5)) * 35), 0, 0)
 				end
@@ -433,10 +932,15 @@ RunService.PreSimulation:Connect(function(dt: number)
 			end
 		end
 	end
-	if elapsed >= move.duration then
-		current = nil
+	if queued and not wants and elapsed >= current.open then
+		late = math.min(elapsed - current.open, 0.05)
+		attack()
+	elseif elapsed >= move.duration then
+		current, link = nil, nil
 		char:SetAttribute("Attacking", false)
+		char:SetAttribute("Burden", nil)
 		setTrail(false)
+		Fx.lightBlade(char, false)
 	end
 end)
 
@@ -562,55 +1066,78 @@ RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1,
 	end
 end)
 
--- pops in large, settles, then drifts up and fades; other players' hits stay small
-local function damageNumber(position: Vector3, damage: number, mine: boolean)
-	local jitter = Vector3.new(math.random(-20, 20) / 10, 2 + math.random(0, 10) / 10, math.random(-10, 10) / 10)
-	local anchor = neon(Vector3.one * 0.2, CFrame.new(position + jitter), PALE)
-	anchor.Transparency = 1
-	local heavy = damage >= 30
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(200, 90)
-	gui.AlwaysOnTop = true
-	gui.LightInfluence = 0
-	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Bangers
-	label.TextSize = (if heavy then 54 else 38) * (if mine then 1 else 0.6)
-	label.TextColor3 = if heavy then Color3.fromRGB(255, 176, 60) else Color3.new(1, 1, 1)
-	label.Text = tostring(damage)
-	label.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
-	stroke.Color = if heavy then Color3.fromRGB(120, 24, 20) else Color3.fromRGB(20, 22, 36)
-	stroke.Parent = label
-	local pop = Instance.new("UIScale")
-	pop.Scale = 2
-	pop.Parent = label
-	TweenService:Create(pop, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	TweenService
-		:Create(
-			anchor,
-			TweenInfo.new(0.9, Enum.EasingStyle.Quad),
-			{ Position = anchor.Position + Vector3.new(0, 3.5, 0) }
-		)
-		:Play()
-	local vanish = TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.55)
-	TweenService:Create(label, vanish, { TextTransparency = 1 }):Play()
-	TweenService:Create(stroke, vanish, { Transparency = 1 }):Play()
-	Debris:AddItem(anchor, 0.95)
-end
-
-hitFx.OnClientEvent:Connect(function(position: Vector3, damage: number, attacker: number)
-	if attacker == player.UserId then
-		freeze = 0.07
-		shake = math.max(shake, 0.3)
+hitFx.OnClientEvent:Connect(
+	function(position: Vector3, damage: number, attacker: number, kind: string?, model: Instance?, crit: boolean?)
+		if kind == "mend" then
+			-- your own heal is drawn when your swing lands, an ally's heal reaches you from the server
+			local healed = model and model:FindFirstChild("HumanoidRootPart")
+			if healed and healed:IsA("BasePart") and not (attacker == player.UserId and model == player.Character) then
+				SkillForms.mend(healed)
+			end
+			return
+		end
+		if kind == "burn" then
+			sparks(position, Color3.fromRGB(255, 120, 50), 8, 10)
+			DamageNumbers.show(position, damage, kind, model, attacker == player.UserId)
+			return
+		end
+		local element = kind and string.match(kind, "^tick_(.+)$")
+		if element then
+			SkillForms.tick(position, element)
+			DamageNumbers.show(position, damage, element, model, attacker == player.UserId)
+			return
+		end
+		if attacker == player.UserId then
+			-- heavier weapons bite for longer
+			local rule = current and Rules[moveId(current.move.name)]
+			-- something thrown lands while the next swing is already going
+			freeze = if current and not (rule and rule.bolt) then current.move.stop or 0.07 else 0
+			shake = math.max(shake, 0.3)
+		end
+		sound(128314503038887, 0.5, math.random(95, 115) / 100)
+		sparks(position, PALE, 22, 28)
+		DamageNumbers.show(position, damage, kind, model, attacker == player.UserId, crit)
 	end
-	sound(128314503038887, 0.5, math.random(95, 115) / 100)
-	sparks(position, PALE, 22, 28)
-	damageNumber(position, damage, attacker == player.UserId)
+)
+
+Net.event("Blocked").OnClientEvent:Connect(function(from: Vector3, perfect: boolean)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local way = (from - root.Position) * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.1 then way.Unit else root.CFrame.LookVector
+	local at = root.Position + way * 2.2 + Vector3.new(0, 0.5, 0)
+	DamageNumbers.word(at + Vector3.new(0, 2, 0), if perfect then "Perfect!" else "Block", "block", perfect)
+	sound(128314503038887, 0.7, if perfect then 1.6 else 1.2)
+	sparks(at, if perfect then Color3.fromRGB(255, 232, 150) else PALE, if perfect then 60 else 24, 34)
+	local shove = if perfect then 0 else 22
+	root.AssemblyLinearVelocity -= way * shove
+	shake = math.max(shake, if perfect then 1 else 0.6)
+	if perfect then
+		local wave = neon(Vector3.one * 2, CFrame.new(at), PALE, Enum.PartType.Ball)
+		wave.Transparency = 0.5
+		fade(wave, 0.3, { Size = Vector3.one * 11 })
+	end
 end)
+
+local fires: { [Instance]: { Instance } } = {}
+local function burning(model: Instance)
+	if model:IsA("Model") and not fires[model] then
+		fires[model] = Fx.burn(model)
+	end
+end
+CollectionService:GetInstanceAddedSignal("Burning"):Connect(burning)
+CollectionService:GetInstanceRemovedSignal("Burning"):Connect(function(model)
+	for _, d in fires[model] or {} do
+		d:Destroy()
+	end
+	fires[model] = nil
+end)
+for _, model in CollectionService:GetTagged("Burning") do
+	burning(model)
+end
 
 local hud = Instance.new("ScreenGui")
 hud.ResetOnSpawn = false
@@ -633,7 +1160,7 @@ end
 local row = Instance.new("Frame")
 row.AnchorPoint = Vector2.new(0.5, 1)
 row.Position = UDim2.new(0.5, 0, 1, -90)
-row.Size = UDim2.fromOffset(372, 80)
+row.Size = UDim2.fromOffset(650, 80)
 row.BackgroundTransparency = 1
 row.Parent = hud
 local layout = Instance.new("UIListLayout")
@@ -646,10 +1173,13 @@ layout.Parent = row
 local slots = {}
 for i, info in
 	{
-		{ "CLICK", "Combo", { "Slash1", "Slash2", "Slash3" } },
-		{ "Q", "Crescent", { "Crescent" } },
-		{ "E", "Void Step", { "VoidStep" } },
-		{ "R", "Starfall", { "Starfall" } },
+		{ "CLICK", "Combo", {} },
+		{ "M2", "Shield", {} },
+		{ "Q", "", {} },
+		{ "E", "", {} },
+		{ "R", "", {} },
+		{ "C", "", {} },
+		{ "X", "", {} },
 	} :: { any }
 do
 	local box = Instance.new("Frame")
@@ -680,7 +1210,9 @@ do
 	shadeRound.CornerRadius = UDim.new(0, 20)
 	shadeRound.Parent = shade
 	label(box, info[1], UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 12), if i == 1 then 15 else 24)
-	label(box, info[2], UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 1, -30), 11)
+	local title = label(box, info[2], UDim2.new(1, -12, 0, 26), UDim2.new(0, 6, 1, -36), 11)
+	title.TextWrapped = true
+	box.Visible = i == 1
 	local timer = label(box, "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 30), 20)
 	timer.TextColor3 = Color3.new(1, 1, 1)
 	timer.TextStrokeTransparency = 0.1
@@ -689,20 +1221,29 @@ do
 	tap.Text, tap.BackgroundTransparency, tap.ZIndex = "", 1, 3
 	tap.Size = UDim2.fromScale(1, 1)
 	tap.Parent = box
-	local action = context:FindFirstChild(if i == 1 then "Attack" else info[3][1])
+	local action = context:FindFirstChild(if i == 1 then "Attack" elseif info[1] == "M2" then "Block" else info[1])
 	if action then
 		local binding = Instance.new("InputBinding")
 		binding.UIButton = tap
 		binding.Parent = action
 	end
-	table.insert(slots, { names = info[3], shade = shade, timer = timer, stroke = stroke })
+	table.insert(slots, {
+		key = info[1],
+		names = info[3],
+		box = box,
+		title = title,
+		shade = shade,
+		timer = timer,
+		stroke = stroke,
+	})
 end
 local camHint = label(hud, "V: lock crosshair", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
 camHint.TextColor3 = Color3.new(1, 1, 1)
 camHint.TextStrokeTransparency = 0.3
-camHint.Text = "T talk   Shift sprint   F dash   I menu   M map   V camera"
-camHint.Size = UDim2.fromOffset(520, 18)
-camHint.Position = UDim2.new(0.5, -260, 1, -192)
+camHint.Text =
+	"T talk   Shift sprint   F dash   Hold click charge   Jump + click air attack   B bag   I menu   K skills   M map   V camera"
+camHint.Size = UDim2.fromOffset(720, 18)
+camHint.Position = UDim2.new(0.5, -360, 1, -192)
 camHint.Visible = game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Touch
 hud.Parent = player:WaitForChild("PlayerGui")
 
@@ -713,11 +1254,47 @@ RunService.PreRender:Connect(function()
 		for _, name in slot.names do
 			local left = (ready[name] or 0) - now
 			if left > remaining then
-				remaining, total = left, Moves[name].cooldown
+				remaining, total = left, waits[name] or 1
 			end
+		end
+		if slot.key == "X" then
+			-- the ultimate fills up as a percentage instead of counting down
+			local filled = (player:GetAttribute("Ultimate") or 0) :: number
+			local full = Status.ready(filled)
+			slot.shade.Size = UDim2.fromScale(1, math.clamp(1 - filled / 100, 0, 1))
+			slot.timer.Text = if full then "" else `{math.floor(filled)}%`
+			slot.stroke.Color = if full
+				then GOLDEN:Lerp(PALE, (math.sin(now * 6) + 1) / 2)
+				else Color3.fromRGB(60, 50, 80)
+			slot.stroke.Thickness = if full then 4 else 2.5
+			continue
 		end
 		slot.shade.Size = UDim2.fromScale(1, math.clamp(remaining / total, 0, 1))
 		slot.timer.Text = if remaining > 0.75 then string.format("%.1f", remaining) else ""
 		slot.stroke.Color = if remaining > 0 then Color3.fromRGB(60, 50, 80) else PALE
 	end
 end)
+
+Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Progression.Profile })
+	profile = data.character
+	local race = Races[data.character.race]
+	local glow = race and race.glow
+	ENERGY = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
+	local names = {}
+	for _, id in Weapon.combo(held()) do
+		table.insert(names, poseName(id))
+	end
+	slots[1].names = names
+	for i, slot in slots do
+		if slot.key == "M2" then
+			slot.box.Visible = hasShield()
+		elseif i > 1 then
+			local name = equipped(slot.key)
+			local id = data.character.skills.equipped[slot.key]
+			slot.box.Visible = name ~= nil
+			slot.names = { name }
+			slot.title.Text = if id and Skills[id] then Skills[id].name else ""
+		end
+	end
+end)
+Net.event("Ready"):FireServer()

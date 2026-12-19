@@ -22,6 +22,47 @@ return {
 		local p = Progression.newProfile()
 		assert(Progression.addXp(p, -5) == 0 and Progression.addXp(p, 0 / 0) == 0 and p.xp == 0)
 	end,
+	["an old save gains its race's tree and keeps its progress"] = function()
+		local p = Progression.newProfile()
+		p.version, p.skills, p.race, p.level, p.coins = 1, nil, "cindren", 12, 80
+		Progression.migrate(p)
+		assert(p.version == 6 and p.level == 12 and p.coins == 80)
+		assert(p.skills.unlocked.cindren_emberblood and p.skills.rank == 1)
+	end,
+	["weapons that were taken out leave the bag and the hand"] = function()
+		local p = Progression.newProfile()
+		Progression.setRace(p, "cindren")
+		p.version, p.skills.rankXp = 4, nil
+		p.weapon = { id = "iron_greatsword", upgrade = 2 }
+		p.weapons = { training_greatsword = 0, iron_daggers = 0, training_hammer = 1 }
+		Progression.migrate(p)
+		assert(p.weapon.id == "training_greatsword" and p.skills.rankXp == 0)
+		assert(p.weapons.training_hammer == 1 and not p.weapons.iron_daggers and not p.weapons.training_greatsword)
+	end,
+	["migrating twice does not wipe skills"] = function()
+		local p = Progression.newProfile()
+		Progression.setRace(p, "cindren")
+		p.skills.unlocked.cindren_ember_cleave = true
+		Progression.migrate(p)
+		assert(p.skills.unlocked.cindren_ember_cleave)
+	end,
+	["a save from before the race skill sets keeps its rank and gets its points back"] = function()
+		local p = Progression.newProfile()
+		Progression.setRace(p, "cindren")
+		p.version, p.skills.rank, p.skills.rankXp = 5, 4, 30
+		p.skills.unlocked.cindren_hearthguard = true
+		p.skills.equipped.Q = "cindren_hearthguard"
+		Progression.migrate(p)
+		assert(p.version == 6 and p.skills.rank == 4 and p.skills.rankXp == 30)
+		assert(not p.skills.unlocked.cindren_hearthguard and p.skills.equipped.Q == nil)
+		assert(p.skills.unlocked.cindren_emberblood)
+	end,
+	["changing race starts a new tree"] = function()
+		local p = Progression.newProfile()
+		Progression.setRace(p, "cindren")
+		Progression.setRace(p, "undra")
+		assert(p.race == "undra" and not p.skills.unlocked.cindren_emberblood)
+	end,
 	["stats grow with level"] = function()
 		local s = Progression.stats(3)
 		assert(s.maxHealth == 120 and s.power == 14)
