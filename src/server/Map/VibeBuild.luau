@@ -165,7 +165,9 @@ function VibeBuild.piece(kit: { [string]: MeshPart }, name: string, at: CFrame, 
 	local boxes = VibeData.colliders[name]
 	if boxes then
 		for _, mesh in model:GetChildren() do
-			(mesh :: BasePart).CanCollide = false
+			if mesh:IsA("BasePart") then
+				mesh.CanCollide = false
+			end
 		end
 		for _, box in boxes do
 			local wall = Instance.new("Part")
@@ -260,8 +262,8 @@ function VibeBuild.clearRooms(houses: { Model }, rocks: Instance)
 	return moved
 end
 
--- opts: origin, name, onLake (keep the existing lake terrain), noPeaks
-function VibeBuild.build(opts: { origin: Vector3?, name: string?, onLake: boolean?, noPeaks: boolean? }?)
+-- opts: origin, name, onLake (keep the existing lake terrain), noPeaks, home (flora palette, default sample)
+function VibeBuild.build(opts: { origin: Vector3?, name: string?, onLake: boolean?, noPeaks: boolean?, home: string? }?)
 	local options = opts or {}
 	local rootName = options.name or "VibeSample"
 	local old = workspace:FindFirstChild(rootName)
@@ -269,7 +271,7 @@ function VibeBuild.build(opts: { origin: Vector3?, name: string?, onLake: boolea
 		old:Destroy()
 	end
 	variants()
-	Flora.homeland = "sample"
+	Flora.homeland = options.home or "sample"
 	local kit = VibeBuild.loadKit()
 	local root = Instance.new("Folder")
 	root.Name = rootName
