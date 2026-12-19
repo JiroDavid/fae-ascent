@@ -7,7 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
-local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample" }
+local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample", "AsterUnity" }
 local GLOWS = { Glow = true, Paper = true }
 local HOLDERS = { Glow = true, Paper = true, Lamp = true }
 local DAY_GLASS = Color3.fromRGB(52, 56, 62)
@@ -79,7 +79,8 @@ local function trackAster(d: Instance)
 	if string.find(d.Name, "StarFountain") then
 		glow = glow:Lerp(Color3.new(), 0.06)
 	end
-	entries[d] = { thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
+	entries[d] =
+		{ thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
 end
 
 local function set(d: Instance, entry: Entry, on: boolean)

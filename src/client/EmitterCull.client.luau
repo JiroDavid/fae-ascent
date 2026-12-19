@@ -3,7 +3,8 @@
 -- pixels across but still cost render time, so an emitter only runs while the camera is within reach of it.
 local RunService = game:GetService("RunService")
 
-local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample", "ForgeCity", "ForgeDock" }
+local ROOTS =
+	{ "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample", "ForgeCity", "ForgeDock", "AsterLife" }
 local REACH = 140
 -- smoke columns read from across a town, so they get a longer reach
 local SMOKE_REACH = 260
@@ -31,7 +32,8 @@ local function track(d: Instance)
 	local smoke = holder.Name == "Chimney" or string.find(d.Name, "Smoke") ~= nil
 	-- landmark emitters (the crucible pour and its plume) carry their own reach
 	local own = d:GetAttribute("CullReach")
-	entries[d] = { at = at, reach = if typeof(own) == "number" then own elseif smoke then SMOKE_REACH else REACH, on = true }
+	entries[d] =
+		{ at = at, reach = if typeof(own) == "number" then own elseif smoke then SMOKE_REACH else REACH, on = true }
 	table.insert(list, d)
 end
 

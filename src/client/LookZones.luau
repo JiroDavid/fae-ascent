@@ -264,19 +264,25 @@ LookZones.ASTER = {
 	far = 0,
 	latitude = 38,
 	stars = 3000,
-	-- night only, from the city palette: navy air and cloud, gold bounce under the eaves, cream stone tint, and less
-	-- flat blue fill so the lit windows and lamps carry the streets
+	-- from the city palette. Day: a clean golden sun, warm gold bounce under the eaves, a faint teal skylight, a
+	-- soft warm haze toward the sea and a gentle bloom on the cream stone. Night: navy air and cloud, gold bounce,
+	-- cream tint and less flat blue fill so the lit windows, lanterns and lamps carry the streets
 	grade = {
-		Air = { rgb(44, 74, 134), rgb(44, 74, 134) }, AirK = { 0, 0.4 },
-		Decay = { rgb(44, 74, 134), rgb(44, 74, 134) }, DecayK = { 0, 0.3 },
-		Cloud = { rgb(44, 74, 134), rgb(44, 74, 134) }, CloudK = { 0, 0.35 },
-		Ambient = { rgb(185, 138, 62), rgb(185, 138, 62) }, AmbientK = { 0, 0.3 },
-		Tint = { rgb(220, 210, 191), rgb(220, 210, 191) }, TintK = { 0, 0.35 },
-		Fill = { 1, 0.82 }, Contrast = { 0, 0.05 }, Bloom = { 0, 0.12 }, Threshold = { 0, -0.12 },
+		Air = { rgb(236, 214, 180), rgb(44, 74, 134) }, AirK = { 0.18, 0.4 },
+		Decay = { rgb(226, 172, 122), rgb(44, 74, 134) }, DecayK = { 0.3, 0.3 },
+		Cloud = { rgb(255, 242, 222), rgb(44, 74, 134) }, CloudK = { 0.3, 0.35 },
+		Ambient = { rgb(185, 138, 62), rgb(185, 138, 62) }, AmbientK = { 0.2, 0.3 },
+		Outdoor = { rgb(196, 226, 224), rgb(196, 226, 224) }, OutdoorK = { 0.14, 0 },
+		Top = { rgb(255, 222, 168), rgb(255, 222, 168) }, TopK = { 0.2, 0 },
+		Tint = { rgb(255, 244, 226), rgb(220, 210, 191) }, TintK = { 0.4, 0.35 },
+		Fill = { 1.05, 0.82 }, Contrast = { 0.02, 0.05 }, Saturation = { 0.06, 0.02 },
+		Bloom = { 0.04, 0.14 }, Threshold = { -0.08, -0.14 },
+		Haze = { 0.05, 0 }, Glare = { -0.15, 0 }, Rays = { 0.04, 0 }, Cover = { -0.08, 0 },
+		Exposure = { -0.03, 0.02 }, Brightness = { 1, 1 }, Diffuse = { 0.05, 0 },
 	},
 	water = { WaterColor = rgb(22, 146, 160), WaterTransparency = 0.62, WaterReflectance = 0.42, WaterWaveSize = 0.08, WaterWaveSpeed = 7 },
 	spring = rgb(255, 236, 226),
-	motes = rgb(236, 255, 160),
+	motes = rgb(255, 226, 150),
 } :: Zone
 
 return LookZones
