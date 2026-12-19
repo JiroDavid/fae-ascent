@@ -3,6 +3,7 @@
 -- stair roads get flights with handrails, slag channels get stone bridges, then houses front onto the streets with a
 -- clear zone kept in front of every door, and lamps, walls, rails and dressing fill what is left.
 local StreetData = require(script.Parent.ForgeStreetData) :: any
+local Blocks = require(script.Parent.ForgeBlocks) :: any
 
 local ForgeStreets = {}
 
@@ -12,6 +13,9 @@ local UP = Vector3.yAxis
 local NAN = 0 / 0
 
 -- terrain material slots private to the Forge, so Moonmere and Elderwood keep theirs
+type Foot = { half: Vector3, centre: Vector3, door: Vector3, eave: number, top: number }
+local FOOT: { [string]: Foot } = {}
+
 ForgeStreets.SLOT = { street = 44, flag = 45, bank = 46, ash = 47 }
 local LAVA_LIGHT = Color3.fromRGB(255, 96, 32)
 -- an FWall at height 1 stands this tall
@@ -77,7 +81,9 @@ ForgeStreets.zones = {} :: { Box }
 ForgeStreets.mask = {} :: { [number]: number }
 ForgeStreets.heights = {} :: { [number]: { number } }
 ForgeStreets.plazas = {} :: { { any } }
-ForgeStreets.stats = { houses = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, types = {} :: { [string]: number } }
+ForgeStreets.stats = { houses = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, blocks = 0, types = {} :: { [string]: number } }
+-- within a run of buildings the gap is narrow; between runs a wider break leaves room to breathe
+ForgeStreets.GAP = { inner = { 0.3, 1.2 }, group = { 5.2, 7.5 }, run = { 2, 4 } }
 
 -- ---------------------------------------------------------------- setup
 
@@ -101,8 +107,10 @@ function ForgeStreets.begin(opts: any)
 	ForgeStreets.mask = {}
 	ForgeStreets.heights = {}
 	ForgeStreets.plazas = {}
-	ForgeStreets.stats = { houses = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, types = {} }
+	ForgeStreets.stats = { houses = 0, flights = 0, bridges = 0, lamps = 0, walls = 0, rejected = 0, blocks = 0, types = {} }
 	ForgeStreets.resetGrid()
+	FOOT = {}
+	Blocks.reset()
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.street, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(132, 118, 110))
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.flag, Enum.Material.Brick, "FA_stone", Color3.fromRGB(136, 120, 112))
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.bank, Enum.Material.Rock, "FA_rock", Color3.fromRGB(92, 86, 92))
@@ -277,7 +285,7 @@ ForgeStreets.inZone = inZone
 
 local function inBox(p: Vector3, margin: number): boolean
 	for _, b in ForgeStreets.boxes do
-		if (flat(p - b.cf.Position)).Magnitude < 70 and pointBoxDistance(p, b) < margin then
+		if (flat(p - b.cf.Position)).Magnitude < b.half.Magnitude + margin + 1 and pointBoxDistance(p, b) < margin then
 			return true
 		end
 	end
@@ -739,17 +747,21 @@ end
 
 -- ---------------------------------------------------------------- houses
 
-type Foot = { half: Vector3, centre: Vector3, door: Vector3, eave: number, top: number }
-local FOOT: { [string]: Foot } = {}
 
 -- the older forge houses keep their door a fifth across the front; the new types carry a Door mark
 local OLD_DOOR: { [string]: { number } } = { FHouseA = { 14, 11 }, FHouseB = { 11, 9 }, FHouseC = { 12, 12 }, FHouseD = { 16, 11 } }
 local EAVE: { [string]: number } = { FHouseA = 14, FHouseB = 9.6, FHouseC = 9.6, FHouseD = 14, FSmithy = 7.5 }
 
-local function footprint(name: string): Foot
+local footprint: (string) -> Foot
+footprint = function(name: string): Foot
 	local f = FOOT[name]
 	if f then
 		return f
+	end
+	if Blocks.isBlock(name) then
+		local foot = Blocks.layout(name, footprint).foot
+		FOOT[name] = foot
+		return foot
 	end
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
 	local top = 0
@@ -787,7 +799,8 @@ ForgeStreets.footprint = footprint
 
 ForgeStreets.MIX = {} :: { [string]: { { any } } }
 
-local function choose(mix: string): (string, string?)
+-- a mix entry is { name, weight, roof, kmin?, kmax? }
+local function choose(mix: string): (string, string?, number, number)
 	local list = ForgeStreets.MIX[mix] or ForgeStreets.MIX.homes
 	local total = 0
 	for _, e in list do
@@ -797,10 +810,11 @@ local function choose(mix: string): (string, string?)
 	for _, e in list do
 		roll -= e[2]
 		if roll <= 0 then
-			return e[1], e[3]
+			return e[1], e[3], e[4] or 1.0, e[5] or 1.16
 		end
 	end
-	return list[1][1], list[1][3]
+	local e = list[1]
+	return e[1], e[3], e[4] or 1.0, e[5] or 1.16
 end
 
 local function streetClear(b: Box): boolean
@@ -836,7 +850,7 @@ end
 
 local function boxClear(b: Box): boolean
 	for _, o in ForgeStreets.boxes do
-		if (flat(o.cf.Position - b.cf.Position)).Magnitude < 80 and boxesOverlap(o, b) then
+		if (flat(o.cf.Position - b.cf.Position)).Magnitude < o.half.Magnitude + b.half.Magnitude + 1 and boxesOverlap(o, b) then
 			return false
 		end
 	end
@@ -882,22 +896,104 @@ local function register(h: House, box: Box, zone: Box)
 	ForgeStreets.stats.types[h.name] = (ForgeStreets.stats.types[h.name] or 0) + 1
 end
 
+-- a composed block: every building is its own house with its own door; the block box and its mouth keep others out
+local blockId = 0
+local function placeBlock(name: string, c: Vector3, yaw: number, k: number, roof: string?, village: string, street: string, yd: number, box: Box, mouth: Box?): { Model }
+	local layout = Blocks.layout(name, footprint)
+	local u = SCALE * k
+	local turn = CFrame.Angles(0, yaw, 0)
+	local origin = CFrame.new(c) * turn
+	blockId += 1
+	local id = name .. "_" .. blockId
+	table.insert(ForgeStreets.boxes, box)
+	ForgeStreets.claim(box.cf.Position, math.max(box.half.X, box.half.Z) + 0.5, "house")
+	if mouth then
+		table.insert(ForgeStreets.zones, mouth)
+	end
+	ForgeStreets.stats.blocks += 1
+	for _, y in layout.yards do
+		for dx = -y[3], y[3], 1.25 do
+			for dz = -y[4], y[4], 1.25 do
+				local q = origin * (Vector3.new(y[1] + dx, 0, y[2] + dz) * u)
+				setHeight(q.X, q.Z, yd - 0.05, 4)
+			end
+		end
+	end
+	local made: { Model } = {}
+	for _, comp in layout.comps do
+		local cyaw = yaw + comp.yaw
+		local ck = comp.k * k
+		local pos = origin * (Vector3.new(comp.ox, 0, comp.oz) * u)
+		local model = put("Houses", comp.piece, Vector3.new(pos.X, c.Y, pos.Z), cyaw, ck, comp.roof or roof)
+		model:SetAttribute("Block", id)
+		table.insert(made, model)
+		if comp.door then
+			local f = footprint(comp.piece)
+			local cu = SCALE * ck
+			local ct = CFrame.Angles(0, cyaw, 0)
+			local doorW = pos + ct:VectorToWorldSpace(f.door * cu)
+			local out = ct:VectorToWorldSpace(Vector3.new(0, 0, -1))
+			local zone: Box = { cf = CFrame.new(doorW.X, 0, doorW.Z) * ct * CFrame.new(0, 0, -3.6), half = Vector3.new(3.2, 0, 3.8) }
+			for dx = -3, 3, 2 do
+				for dz = 0, 7.6, 1.9 do
+					local q = zone.cf * Vector3.new(dx, 0, dz - 3.8)
+					setHeight(q.X, q.Z, yd, 4)
+				end
+			end
+			local h: House = { model = model, name = comp.piece, cf = CFrame.new(pos.X, c.Y, pos.Z) * ct, half = f.half * cu, door = Vector3.new(doorW.X, yd, doorW.Z), out = out, extras = {}, k = ck, village = village, street = street }
+			model:SetAttribute("Village", village)
+			model:SetAttribute("Street", street)
+			model:SetAttribute("Door", h.door)
+			model:SetAttribute("Out", out)
+			table.insert(ForgeStreets.houses, h)
+			table.insert(ForgeStreets.zones, zone)
+			ForgeStreets.claim(zone.cf.Position, 4.6, "door")
+			ForgeStreets.stats.houses += 1
+			ForgeStreets.stats.types[comp.piece] = (ForgeStreets.stats.types[comp.piece] or 0) + 1
+		else
+			model:SetAttribute("Village", village)
+		end
+	end
+	ForgeStreets.stats.types[name] = (ForgeStreets.stats.types[name] or 0) + 1
+	for _, p in layout.props do
+		local q = origin * (Vector3.new(p.x, 0, p.z) * u)
+		if inZone(q, 2.2) then
+			continue
+		end
+		local m = put("Props", p.piece, Vector3.new(q.X, yd - 0.1, q.Z), yaw + p.yaw, if p.piece:sub(1, 1) == "F" then p.k else p.k)
+		m:SetAttribute("Block", id)
+		ForgeStreets.claim(q, 1.6, "prop")
+	end
+	return made
+end
+ForgeStreets.placeBlock = placeBlock
+
 -- walks one side of a street, putting houses shoulder to shoulder with their doors on the street
 function ForgeStreets.line(st: Street, side: number, village: string, opts: any?)
 	local o = opts or {}
 	local s = st.start or 4
 	local stop = st.stop or (st.length - 4)
-	local run, runLen = 0, rng:NextInteger(2, 4)
+	local G = ForgeStreets.GAP
+	local run, runLen = 0, rng:NextInteger(G.run[1], G.run[2])
 	local prevEave, prevEnd = -100, -100
 	local placed = 0
+	local lastName = ""
 	while s < stop do
 		local done = false
-		for _ = 1, 6 do
-			local name, roof = choose(st.mix)
+		for try = 1, 6 do
+			local name, roof, kmin, kmax = choose(st.mix)
+			-- the same building twice in a row reads as copy-paste from the street
+			if name == lastName and try < 5 then
+				continue
+			end
+			local isBlock = Blocks.isBlock(name)
+			if isBlock and o.noBlocks then
+				continue
+			end
 			local f = footprint(name)
-			local k = if name == "FWarehouse" or name == "FForgeHall" then rng:NextNumber(0.98, 1.08) else rng:NextNumber(1.0, 1.16)
+			local k = rng:NextNumber(kmin, kmax)
 			local u = SCALE * k
-			local half = f.half * u + Vector3.new(0.15, 0, 0.15)
+			local half = f.half * u + (if isBlock then Vector3.new(2.5, 0, 1.5) else Vector3.new(0.15, 0, 0.15))
 			local frontage = half.X * 2
 			if s + frontage > stop then
 				continue
@@ -958,18 +1054,23 @@ function ForgeStreets.line(st: Street, side: number, village: string, opts: any?
 					setHeight(q.X, q.Z, yd, 4)
 				end
 			end
-			local model = put("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k, roof)
-			local h: House = { model = model, name = name, cf = cf, half = half, door = Vector3.new(doorW.X, yd, doorW.Z), out = out, extras = {}, k = k, village = village, street = st.name }
-			register(h, box, zone)
+			if isBlock then
+				placeBlock(name, Vector3.new(C.X, base, C.Z), yaw, k, roof, village, st.name, yd, box, if Blocks.layout(name, footprint).mouth then zone else nil)
+			else
+				local model = put("Houses", name, Vector3.new(C.X, base, C.Z), yaw, k, roof)
+				local h: House = { model = model, name = name, cf = cf, half = half, door = Vector3.new(doorW.X, yd, doorW.Z), out = out, extras = {}, k = k, village = village, street = st.name }
+				register(h, box, zone)
+			end
 			placed += 1
 			prevEave = eave
 			run += 1
-			local gap = rng:NextNumber(0.3, 1.2)
-			if run >= runLen then
-				gap = rng:NextNumber(5.2, 7.5)
-				run, runLen = 0, rng:NextInteger(2, 4)
+			local gap = rng:NextNumber(G.inner[1], G.inner[2])
+			if run >= runLen or isBlock then
+				gap = rng:NextNumber(G.group[1], G.group[2])
+				run, runLen = 0, rng:NextInteger(G.run[1], G.run[2])
 			end
 			prevEnd = s + frontage
+			lastName = name
 			s = s + frontage + gap
 			done = true
 			break
@@ -1006,6 +1107,10 @@ function ForgeStreets.landmark(where: string, name: string, c: Vector3, yaw: num
 			lowest = math.min(lowest, (groundY(w.X, w.Z)))
 		end
 		pad(CFrame.new(c) * turn, half, f.centre * u, c.Y, lowest)
+	end
+	if Blocks.isBlock(name) then
+		local made = placeBlock(name, c, yaw, k, o.roof, o.village or where, o.street or "square", c.Y + 0.12, box, if Blocks.layout(name, footprint).mouth then zone else nil)
+		return made[1]
 	end
 	local model = put(where, name, c, yaw, k, o.roof)
 	if o.house ~= false and (OLD_DOOR[name] or markData(name)) then

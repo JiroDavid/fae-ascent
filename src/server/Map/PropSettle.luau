@@ -42,9 +42,10 @@ local function gap(m: Model, nearest: boolean): number?
 end
 
 -- names: the prop names to settle; maxDrop guards against dropping a prop off a ledge it really stands on
-function PropSettle.run(root: Instance, names: { [string]: boolean }, maxDrop: number?): { [string]: number }
+-- lift: props whose base ended up under a re-levelled surface (no ground found below) are raised onto it
+function PropSettle.run(root: Instance, names: { [string]: boolean }, maxDrop: number?, lift: boolean?): { [string]: number }
 	local limit = maxDrop or 40
-	local out = { checked = 0, settled = 0, worst = 0 }
+	local out = { checked = 0, settled = 0, worst = 0, lifted = 0 }
 	local n = 0
 	for _, m in root:GetDescendants() do
 		if m:IsA("Model") and names[m.Name] and not (m.Parent :: Instance):IsA("Model") then
@@ -55,6 +56,20 @@ function PropSettle.run(root: Instance, names: { [string]: boolean }, maxDrop: n
 			out.checked += 1
 			local sink = sinks(m.Name)
 			local g = gap(m, sink)
+			if g == nil and lift and not sink then
+				local cf, sz = m:GetBoundingBox()
+				local base = cf.Position.Y - sz.Y / 2
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = { workspace.Terrain }
+				local hit = workspace:Raycast(Vector3.new(cf.X, base + 7, cf.Z), Vector3.new(0, -7.2, 0), params)
+				if hit then
+					local up = hit.Position.Y - base + 0.05
+					m:PivotTo(m:GetPivot() + Vector3.new(0, up, 0))
+					out.lifted += 1
+				end
+				continue
+			end
 			if g and g > 0.6 and g <= limit then
 				local _, sz = m:GetBoundingBox()
 				local drop = g + (if sink then sz.Y * 0.18 else 0.05)
@@ -82,6 +97,14 @@ PropSettle.FORGE = {
 	FCoal = true,
 	Crate = true,
 	FSScree = true,
+	FBannerM = true,
+	FBannerS = true,
+	FGrind = true,
+	FBoiler = true,
+	FIngots = true,
+	FTrough = true,
+	FBench = true,
+	FCart = true,
 }
 
 PropSettle.MOON = {
