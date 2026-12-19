@@ -962,6 +962,7 @@ local function placeBlock(name: string, c: Vector3, yaw: number, k: number, roof
 		end
 		local m = put("Props", p.piece, Vector3.new(q.X, yd - 0.1, q.Z), yaw + p.yaw, if p.piece:sub(1, 1) == "F" then p.k else p.k)
 		m:SetAttribute("Block", id)
+		m:SetAttribute("Ground", yd)
 		ForgeStreets.claim(q, 1.6, "prop")
 	end
 	return made

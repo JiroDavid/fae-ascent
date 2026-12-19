@@ -53,9 +53,11 @@ local function block(parent: Instance, name: string, cf: CFrame, size: Vector3, 
 	return p
 end
 
+-- the trainer's dais, the pit and the board stay streamed in, so a new arrival sees each ground from the road
 local function model(name: string, folder: string): Model
 	local m = Instance.new("Model")
 	m.Name = name
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	m.Parent = group(folder)
 	return m
 end
@@ -150,7 +152,7 @@ function ForgeTraining.earthYard(c: Vector3, r: number, dir: Vector3)
 	end
 	tput("FSScree", c - dir * 3 + side * (r - 6), 0.6, 0.9)
 	local top = roundDais("EarthDais", c - dir * (r - 8.5))
-	tput("FRuneStone", c - dir * (r - 3.2), face(dir), 1.15)
+	tput("FRuneStone", c - dir * (r - 3.2), face(dir), 1.15).ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	for _, s in { -1, 1 } do
 		tput("FBrazier", c - dir * (r - 8.5) + side * s * 10, 0, 1.05)
 		tput("FBannerM", c + dir * (r + 0.8) + side * s * 8.5, face(dir), 1.05)
@@ -162,8 +164,8 @@ end
 function ForgeTraining.anvilYard(c: Vector3, r: number, dir: Vector3)
 	ground = c.Y
 	local side = Vector3.new(-dir.Z, 0, dir.X)
-	tput("FChimney", c - dir * (r - 6) - side * (r * 0.5), 0, 1.2)
-	tput("FBoiler", c - dir * (r - 7) - side * (r * 0.5 - 9), face(side), 1.1)
+	tput("FChimney", c - dir * (r - 6) - side * (r * 0.5), 0, 1.2).ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	tput("FBoiler", c - dir * (r - 14) - side * (r * 0.5), face(side), 1.1)
 	local yaw = face(dir)
 	local top = squareDais("AnvilDais", c - dir * (r - 9), yaw)
 	tput("FAnvil", top + side * 2.2 - UP * 0.05, yaw + math.pi / 2, 1.5)
@@ -254,15 +256,20 @@ end
 -- voxel surfaces land up to a stud off the designed level once the town is levelled, so every training piece and
 -- post is moved onto the surface that really rendered under it
 function ForgeTraining.settle(): number
-	local folder = root:FindFirstChild("Training")
-	if not folder then
-		return 0
-	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local moved = 0
-	for _, m in folder:GetChildren() do
+	local list = {}
+	for _, name in { "Training", "Props" } do
+		local folder = root:FindFirstChild(name)
+		if folder then
+			for _, m in folder:GetChildren() do
+				table.insert(list, m)
+			end
+		end
+	end
+	for _, m in list do
 		local base = m:GetAttribute("Ground")
 		if m:IsA("Model") and typeof(base) == "number" then
 			local p = m:GetPivot().Position
