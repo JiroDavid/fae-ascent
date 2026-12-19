@@ -17,7 +17,7 @@ local FLIPS_PER_TICK = 500
 
 -- Aster's lit parts are baked into one textured *_Glow mesh per building (windows, lamp heads, lanterns). A texture
 -- stops Neon from glowing, so at night the texture comes off and the mesh glows in one colour, back on by day.
-local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.25)
+local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.32)
 local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.2)
 local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
 
@@ -74,6 +74,10 @@ local function trackAster(d: Instance)
 			glow = ASTER_TEAL
 			break
 		end
+	end
+	-- the plaza star is one big glowing face that clipped to white, so it burns lower than a window
+	if string.find(d.Name, "StarFountain") then
+		glow = glow:Lerp(Color3.new(), 0.06)
 	end
 	entries[d] = { thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
 end
