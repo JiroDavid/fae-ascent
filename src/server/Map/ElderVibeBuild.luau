@@ -1895,6 +1895,8 @@ function ElderVibeBuild.build(opts: any?)
 	print("ElderVibeBuild: canopy clusters", canopyNet.stats.clusters, "giants", canopyNet.stats.trees, "bridges", canopyNet.stats.bridges)
 	local leaves = require(script.Parent.LeafDensity).run(root, ElderVibeBuild)
 	print("ElderVibeBuild: leaf fill", leaves.stats.layers, "crown layers,", leaves.stats.vines, "vine curtains,", leaves.stats.bushes, "hedge bushes")
+	local harbour = require(script.Parent.ElderHarbour).build({ fresh = true })
+	print("ElderVibeBuild: harbour trees", harbour.trees, "trail lamps", harbour.trailLamps, "bridge deck", harbour.deckA, harbour.deckB)
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {

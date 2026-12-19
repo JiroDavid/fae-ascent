@@ -298,11 +298,16 @@ local function protected(): { boolean }
 			if skip[group.Name] then
 				continue
 			end
+			-- giant-tree crowns have huge bounds; only their low colliders (trunk, stair) hold the ground
+			local canopy = group.Name == "CanopyBridges"
 			for _, d in group:GetDescendants() do
-				if d:IsA("BasePart") and d.Transparency < 1 then
+				if d:IsA("BasePart") and d.Transparency < 1 or canopy and d:IsA("BasePart") and d.Name == "Collider" then
+					if canopy and not (d.Name == "Collider" and d.CanCollide and d.Position.Y < 80) then
+						continue
+					end
 					local l = toLocal * d.Position
 					if l.X > X0 - 20 and l.X < X1 + 20 and l.Z > Z0 - 20 and l.Z < Z1 + 20 then
-						local half = d.Size.Magnitude / 2
+						local half = if canopy then math.max(d.Size.X, d.Size.Z) / 2 else d.Size.Magnitude / 2
 						local x0, z0 = cellOf(l.X - half, l.Z - half)
 						local x1, z1 = cellOf(l.X + half, l.Z + half)
 						for ix = math.max(x0, 0), math.min(x1, NX - 1) do
@@ -736,6 +741,24 @@ function ElderHarbour.shape(root: Instance): Fields
 		local i = idx(math.clamp(ix, 0, NX - 1), math.clamp(iz, 0, NZ - 1))
 		table.insert(samples, { #PATH, E[i], 0 })
 	end
+	-- samples over the river take a straight line between the banks before smoothing, so the water does not drag the banks down
+	local rawA, rawB, uA, uB = nil :: number?, nil :: number?, 0, 0
+	for k = 1, #samples do
+		local u = samples[k][1]
+		if u < BRIDGE[1] then
+			rawA, uA = samples[k][2], u
+		elseif u > BRIDGE[2] and not rawB then
+			rawB, uB = samples[k][2], u
+		end
+	end
+	if rawA and rawB then
+		for k = 1, #samples do
+			local u = samples[k][1]
+			if u >= BRIDGE[1] and u <= BRIDGE[2] then
+				samples[k][2] = rawA + (rawB - rawA) * (u - uA) / (uB - uA)
+			end
+		end
+	end
 	local hs = {}
 	for k = 1, #samples do
 		local sum, cnt = 0, 0
@@ -745,24 +768,19 @@ function ElderHarbour.shape(root: Instance): Fields
 		end
 		hs[k] = sum / cnt
 	end
-	-- over the river the deck holds the higher bank
-	local bankA, bankB = 0, 0
-	for k = 1, #samples do
-		local u = samples[k][1]
-		if u >= BRIDGE[1] - 0.15 and u < BRIDGE[1] then
-			bankA = math.max(bankA, hs[k])
-		elseif u >= BRIDGE[2] and u < BRIDGE[2] + 0.15 then
-			bankB = math.max(bankB, hs[k])
+	-- the climb from the stair top over the stair cliff is pinned, like the moon cove's
+	local PIN = { 42.8, 46, 53, 59, 59, 60 }
+	local function pin()
+		for k = 1, #samples do
+			local u = samples[k][1]
+			if u <= #PIN then
+				local i = math.floor(u)
+				local a, b = PIN[i], PIN[math.min(i + 1, #PIN)]
+				hs[k] = a + (b - a) * (u - i)
+			end
 		end
 	end
-	local deck = math.max(bankA, bankB, 36)
-	for k = 1, #samples do
-		local u = samples[k][1]
-		if u >= BRIDGE[1] and u <= BRIDGE[2] then
-			hs[k] = deck
-		end
-	end
-	hs[1] = 42.8
+	pin()
 	for _ = 1, 2 do
 		for k = 2, #samples do
 			local run = samples[k - 1][3]
@@ -772,9 +790,26 @@ function ElderHarbour.shape(root: Instance): Fields
 			local run = samples[k][3]
 			hs[k] = math.clamp(hs[k], hs[k + 1] - run * 0.36, hs[k + 1] + run * 0.36)
 		end
-		hs[1] = 42.8
+		pin()
 	end
-	ElderHarbour.Deck = deck
+	-- the bridge runs straight from the trail height at one bank to the trail height at the other
+	local kA, kB = 1, #samples
+	for k = 1, #samples do
+		local u = samples[k][1]
+		if u <= BRIDGE[1] then
+			kA = k
+		end
+		if u >= BRIDGE[2] and kB == #samples then
+			kB = k
+		end
+	end
+	local deckA, deckB = hs[kA], hs[kB]
+	for k = kA + 1, kB - 1 do
+		local u = samples[k][1]
+		hs[k] = deckA + (deckB - deckA) * (u - samples[kA][1]) / (samples[kB][1] - samples[kA][1])
+	end
+	ElderHarbour.DeckA, ElderHarbour.DeckB = deckA, deckB
+	ElderHarbour.Deck = (deckA + deckB) / 2
 	local function heightAlong(u: number): number
 		local lo, hi = 1, #samples
 		while hi - lo > 1 do
@@ -1281,7 +1316,8 @@ local function ropeBridge(parent: Instance, a: Vector3, b: Vector3)
 	local seg = 8 * 1.6
 	local span = (b - a).Magnitude
 	local sag = span * 0.035
-	local n = math.max(2, math.ceil(span / seg))
+	-- segments at least kit length, so the deck stays wide enough for a radius-2 path
+	local n = math.max(2, math.floor(span / seg))
 	local function along(t: number): Vector3
 		return a:Lerp(b, t) - Vector3.yAxis * sag * 4 * t * (1 - t)
 	end
@@ -1491,8 +1527,7 @@ function ElderHarbour.elven(root: Instance): { [string]: number }
 	local swapped = replaceBridge(root, bridges)
 	-- the trail's crossing of the river
 	local a1, b1 = PATH[BRIDGE[1]], PATH[BRIDGE[2]]
-	local deck = ElderHarbour.Deck or 44
-	ropeBridge(bridges, at(a1[1], deck, a1[2]), at(b1[1], deck, b1[2]))
+	ropeBridge(bridges, at(a1[1], ElderHarbour.DeckA or 44, a1[2]), at(b1[1], ElderHarbour.DeckB or 44, b1[2]))
 	local roots = rootPiles(root, setting(root, "Roots"))
 	local lines = lanternLines(setting(root, "Lanterns"))
 	local trees = treesOverHouses(root, setting(root, "GrownTrees"))
@@ -1519,6 +1554,11 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 	local function put(group: string, name: string, pos: Vector3, yaw: number, k: number)
 		local m = piece(folders[group], name, CFrame.new(pos) * CFrame.Angles(0, yaw, 0), k)
 		m:SetAttribute("Size", k)
+		if group == "Rocks" then
+			-- some rock pieces have their pivot well off the stone; centre the stone on the chosen spot
+			local box = m:GetBoundingBox()
+			m:PivotTo(m:GetPivot() - Vector3.new(box.X - pos.X, 0, box.Z - pos.Z))
+		end
 		counts[group] += 1
 		placed += 1
 		if placed % 40 == 0 then
@@ -1572,10 +1612,14 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 					end
 				end
 			end
-		elseif slope > 0.85 and slope < 1.7 and t > 2 and b > 8 and pd > 8 and counts.Rocks < 60 and clump < 0.05 and claim(x + 3000, z, 16) then
+		elseif slope > 0.85 and slope < 1.7 and t > 2 and b > 8 and pd > 22 and counts.Rocks < 60 and clump < 0.05 and claim(x + 3000, z, 16) then
 			local hit = ground(x, z)
 			if hit then
 				local k = rng:NextNumber(1.6, 2.8)
+				-- a moss boulder spans about 26 studs per unit of scale
+				if pd < k * 13 + 8 then
+					continue
+				end
 				put("Rocks", rocks[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (0.6 * k), rng:NextNumber(0, 6.28), k)
 			end
 		elseif soft and slope < 0.8 and b > 6 and pd > 7 and counts.Greenery < 420 and claim(x + 6000, z, 7) then
@@ -1600,14 +1644,17 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 		local _, rl = riverAt(x, z)
 		local level = if wl ~= NONE then wl elseif riverAt(x, z) < 6 then rl else SEA
 		local depth = level - t
-		if depth > -1.5 and depth < 2.5 and edge < 200 then
+		if depth > -1.5 and depth < 2.5 and edge < 200 and pathAt(x, z) > PATH_HALF + 8 then
 			local hit = ground(x, z)
 			if not hit then
 				continue
 			end
 			local roll = rng:NextNumber()
-			if roll < 0.3 and claim(x + 9000, z, 10) then
+			if roll < 0.3 and pathAt(x, z) > 22 and claim(x + 9000, z, 10) then
 				local k = rng:NextNumber(1.1, 2)
+				if pathAt(x, z) < k * 13 + 8 then
+					continue
+				end
 				put("Rocks", rocks[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (0.5 * k), rng:NextNumber(0, 6.28), k)
 				edge += 1
 			elseif depth > 0.3 and claim(x + 12000, z, 7) then
@@ -1688,6 +1735,8 @@ function ElderHarbour.build(opts: { fresh: boolean? }?)
 		settled = settled,
 		elven = elven,
 		deck = ElderHarbour.Deck,
+		deckA = ElderHarbour.DeckA,
+		deckB = ElderHarbour.DeckB,
 	}
 end
 
