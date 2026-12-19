@@ -23,7 +23,8 @@ local PLACES = {
 
 local function parts(): (Humanoid?, BasePart?)
 	local char = player.Character
-	return char and char:FindFirstChildOfClass("Humanoid"), char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return char and char:FindFirstChildOfClass("Humanoid"),
+		char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
 local function setFlying(on: boolean)
