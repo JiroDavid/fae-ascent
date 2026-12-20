@@ -221,6 +221,12 @@ function MoonKyoto.pagoda(cf: CFrame, base: number, tiers: number): Model
 		deco(part(m, "Ring", spire * CFrame.new(0, 1.4 + r * 0.85, 0) * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(0.25, 1.9 - r * 0.07, 1.9 - r * 0.07), BRASS, Enum.Material.Metal, Enum.PartType.Cylinder))
 	end
 	glow(m, "Crystal", spire * CFrame.new(0, 12.2, 0), Vector3.one * 1.8, ORB, Enum.PartType.Ball)
+	-- the Blender pagoda (MoonPagodaKit) over the blocks, which stay as its invisible colliders
+	if tiers == 5 then
+		pcall(function()
+			(require(script.Parent.MoonPagodaKit) :: any).dress(m, cf, base)
+		end)
+	end
 	m.WorldPivot = cf
 	return m
 end
