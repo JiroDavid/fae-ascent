@@ -1115,10 +1115,34 @@ local function surface(x: number, z: number, y: number, rays: RaycastParams): nu
 end
 
 -- a clipped hedge: a row of overlapping leaf bushes over one plain collider the size of the hedge
+local function floorRays(): RaycastParams
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	local floor: { Instance } = { workspace.Terrain }
+	for _, g in groundModels() do
+		table.insert(floor, g)
+	end
+	rays.FilterDescendantsInstances = floor
+	return rays
+end
+
 local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z2: number, base: number, rng: Random)
 	local along = Vector3.new(x2 - x1, 0, z2 - z1)
 	local len = along.Magnitude
-	local mid = Vector3.new((x1 + x2) / 2, base + 1.2, (z1 + z2) / 2)
+	local dir = if len > 0.1 then along.Unit else Vector3.xAxis
+	local n = math.max(1, math.ceil((len - 1) / 3.8))
+	-- every bush sits on the ground under it, so the hedge follows a slope instead of sinking into it
+	local rays = floorRays()
+	local heights = table.create(n, base)
+	local sum = 0
+	for t = 1, n do
+		local f = (t - 0.5) / n - 0.5
+		local at = Vector3.new((x1 + x2) / 2, base, (z1 + z2) / 2) + dir * f * (len - 1.6)
+		local hit = workspace:Raycast(at + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), rays)
+		heights[t] = if hit then hit.Position.Y else base
+		sum += heights[t]
+	end
+	local mid = Vector3.new((x1 + x2) / 2, sum / n + 1.5, (z1 + z2) / 2)
 	local model = Instance.new("Model")
 	model.Name = "Hedge"
 	local p = Instance.new("Part")
@@ -1127,19 +1151,17 @@ local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z
 	p.CanTouch = false
 	p.Transparency = 1
 	p.CastShadow = false
-	local dir = if along.Magnitude > 0.1 then along.Unit else Vector3.xAxis
 	p.Size = Vector3.new(2.6, 3.4, len - 0.6)
 	p.CFrame = CFrame.lookAt(mid, mid + dir)
 	p.Parent = model
 	local source = loadTrees()["BushB__LeavesFine"]
-	local n = math.max(1, math.ceil((len - 1) / 3.8))
 	for t = 1, n do
 		local f = (t - 0.5) / n - 0.5
 		local leaf = leafy(source, LEAVES_FINE)
 		leaf.Name = "HedgeLeaves"
 		leaf.Size = Vector3.new(3.4, 4.0, 5.0) * rng:NextNumber(0.94, 1.06)
 		leaf.CFrame = p.CFrame
-			* CFrame.new(0, 0.1, f * (len - 1.6))
+			* CFrame.new(0, heights[t] + 1.6 - mid.Y, f * (len - 1.6))
 			* CFrame.Angles(0, (if t % 2 == 0 then math.pi else 0) + rng:NextNumber(-0.12, 0.12), 0)
 		leaf.Parent = model
 	end
@@ -1179,17 +1201,6 @@ local function plantOver(root: Instance): OverlapParams
 	over.FilterType = Enum.RaycastFilterType.Exclude
 	over.FilterDescendantsInstances = skip
 	return over
-end
-
-local function floorRays(): RaycastParams
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Include
-	local floor: { Instance } = { workspace.Terrain }
-	for _, g in groundModels() do
-		table.insert(floor, g)
-	end
-	rays.FilterDescendantsInstances = floor
-	return rays
 end
 
 local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: number }
