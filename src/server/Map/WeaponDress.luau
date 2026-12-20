@@ -500,9 +500,9 @@ function Dress.asterTheme()
 			local name = item.Name
 			stash(item, old)
 			local m = Weapons.place("DPlaque", cf, 1.15, "aster", theme, name)
-			Weapons.mount("DPlaque", cf, 1.15, 1, "WLongsword", 1.0, "aster", m)
-			Weapons.mount("DPlaque", cf, 1.15, 2, "WLongsword", 1.0, "aster", m)
-			Weapons.mount("DPlaque", cf, 1.15, 3, "WShieldKite", 1.05, "aster", m)
+			Weapons.mount("DPlaque", cf, 1.15, 1, "W2AsterLongsword", 1.0, "aster", m)
+			Weapons.mount("DPlaque", cf, 1.15, 2, "W2AsterLongsword", 1.0, "aster", m)
+			Weapons.mount("DPlaque", cf, 1.15, 3, "W2KnightShield", 1.05, "aster", m)
 		end
 	end
 end
