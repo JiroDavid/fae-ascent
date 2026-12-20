@@ -33,7 +33,7 @@ AsterGarden.Slot = SLOT
 local LAWN = Color3.fromHex("8FA66E")
 local LAWN2 = Color3.fromHex("95AC74")
 local KERB = Color3.fromHex("C3B7A1")
-local GRAVEL = Color3.fromHex("CABEA8")
+local GRAVEL = Color3.fromHex("B9AD97")
 local SOIL = Color3.fromHex("866444")
 local STREET = Color3.fromHex("D5CEBE")
 local FLAG = Color3.fromHex("C3B7A1")
@@ -163,7 +163,7 @@ function AsterGarden.slots()
 	t:SetMaterialSlot(SLOT.lawn, Enum.Material.LeafyGrass, "", LAWN)
 	t:SetMaterialSlot(SLOT.lawn2, Enum.Material.LeafyGrass, "", LAWN2)
 	t:SetMaterialSlot(SLOT.kerb, Enum.Material.Cobblestone, "FA_cobble", KERB)
-	t:SetMaterialSlot(SLOT.gravel, Enum.Material.Ground, "", GRAVEL)
+	t:SetMaterialSlot(SLOT.gravel, Enum.Material.Pavement, "", GRAVEL)
 	t:SetMaterialSlot(SLOT.soil, Enum.Material.Ground, "", SOIL)
 	t:SetMaterialSlot(SLOT.street, Enum.Material.Cobblestone, "FA_cobble", STREET)
 	t:SetMaterialSlot(SLOT.flag, Enum.Material.Pavement, "", FLAG)
@@ -1265,6 +1265,7 @@ end
 
 local ROYAL = { x = 808, z = 168, sx = 100, sz = 58 }
 local CLOISTER = { x0 = -282, x1 = -128, z = -366 }
+local CASTLE_LAWN = { x = 674, z = 118, sx = 30, sz = 44 }
 
 -- formal planting on the lawn parts of two plan gardens: a parterre in the castle's Royal Garden (a ring of trees,
 -- four hedged beds in one colour each, roses round the middle) and rose rows along the cathedral's Cloister Garden
@@ -1360,6 +1361,32 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 	for a = 0, 9 do
 		local ang = a * math.pi / 5
 		flower("FlRose", "asterrose", R.x + math.cos(ang) * 5, R.z + math.sin(ang) * 5, ang, 1.4)
+	end
+	local L = CASTLE_LAWN
+	for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		local x, z = L.x + q[1] * (L.sx - 9), L.z + q[2] * (L.sz - 10)
+		local y = floorAt(x, z)
+		if y and clear(x, y, z, 3) then
+			local m = tree(trees, "OakA", Vector3.new(x, y - 0.2, z), 1.5, rng:NextNumber(0, math.pi * 2))
+			if canopyClear(m, over) then
+				crown(m, "OakA", 1.5, 3, rng, over)
+				stats.trees += 1
+			else
+				m:Destroy()
+			end
+		end
+	end
+	for a = 0, 11 do
+		local ang = a * math.pi / 6
+		local ring = if a % 2 == 0 then 4 else 6.5
+		flower(
+			if a % 2 == 0 then "FlClumpA" else "FlRow",
+			if a % 2 == 0 then "astergold" else "asternavy",
+			L.x + math.cos(ang) * ring,
+			L.z + math.sin(ang) * ring,
+			ang + math.pi / 2,
+			1.5
+		)
 	end
 	local C = CLOISTER
 	for _, dz in { -5, 5 } do
