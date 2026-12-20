@@ -1116,17 +1116,10 @@ local function surface(x: number, z: number, y: number, rays: RaycastParams): nu
 end
 
 -- a clipped hedge: a row of overlapping leaf bushes over one plain collider the size of the hedge
-local function hedge(parent: Instance, cells: { { number } }, grid: Grid, rng: Random)
-	local a, b = cells[1], cells[#cells]
-	local x1, z1 = cellCentre(a[1], a[2])
-	local x2, z2 = cellCentre(b[1], b[2])
-	local lowest = math.huge
-	for _, c in cells do
-		lowest = math.min(lowest, grid.gy[idx(c[1], c[2]) + 1])
-	end
+local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z2: number, base: number, rng: Random)
 	local along = Vector3.new(x2 - x1, 0, z2 - z1)
-	local len = along.Magnitude + CELL
-	local mid = Vector3.new((x1 + x2) / 2, lowest + LIFT + 1.2, (z1 + z2) / 2)
+	local len = along.Magnitude
+	local mid = Vector3.new((x1 + x2) / 2, base + 1.2, (z1 + z2) / 2)
 	local model = Instance.new("Model")
 	model.Name = "Hedge"
 	local p = Instance.new("Part")
@@ -1155,6 +1148,19 @@ local function hedge(parent: Instance, cells: { { number } }, grid: Grid, rng: R
 	model.Parent = parent
 end
 
+local function hedge(parent: Instance, cells: { { number } }, grid: Grid, rng: Random)
+	local a, b = cells[1], cells[#cells]
+	local x1, z1 = cellCentre(a[1], a[2])
+	local x2, z2 = cellCentre(b[1], b[2])
+	local lowest = math.huge
+	for _, c in cells do
+		lowest = math.min(lowest, grid.gy[idx(c[1], c[2]) + 1])
+	end
+	local d = Vector3.new(x2 - x1, 0, z2 - z1)
+	local u = if d.Magnitude > 0.1 then d.Unit * (CELL / 2) else Vector3.new(CELL / 2, 0, 0)
+	hedgeLine(parent, x1 - u.X, z1 - u.Z, x2 + u.X, z2 + u.Z, lowest + LIFT, rng)
+end
+
 local function hash(s: string): number
 	local h = 0
 	for c = 1, #s do
@@ -1165,24 +1171,18 @@ end
 
 local STAT = { parkTree = "parkTrees", streetTree = "streetTrees", orchard = "orchard" }
 
-local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: number }
-	local stats = { parkTrees = 0, streetTrees = 0, orchard = 0, hedges = 0, beds = 0, rejected = 0 }
-	local trees = folder("Trees", root)
-	local hedges = folder("Hedges", root)
-	local beds = folder("Flowerbeds", root)
-	local orchard = folder("Orchard", root)
+local function plantOver(root: Instance): OverlapParams
 	local skip: { Instance } = { workspace.Terrain, root }
-	for _, n in GROUND_MODELS do
-		local m = workspace:FindFirstChild(n)
-		if m then
-			table.insert(skip, m)
-		end
+	for _, g in groundModels() do
+		table.insert(skip, g)
 	end
 	local over = OverlapParams.new()
 	over.FilterType = Enum.RaycastFilterType.Exclude
 	over.FilterDescendantsInstances = skip
-	local rng = Random.new(19)
-	local noGlow = { Glow = true, Glow2 = true }
+	return over
+end
+
+local function floorRays(): RaycastParams
 	local rays = RaycastParams.new()
 	rays.FilterType = Enum.RaycastFilterType.Include
 	local floor: { Instance } = { workspace.Terrain }
@@ -1190,6 +1190,19 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 		table.insert(floor, g)
 	end
 	rays.FilterDescendantsInstances = floor
+	return rays
+end
+
+local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: number }
+	local stats = { parkTrees = 0, streetTrees = 0, orchard = 0, hedges = 0, beds = 0, rejected = 0 }
+	local trees = folder("Trees", root)
+	local hedges = folder("Hedges", root)
+	local beds = folder("Flowerbeds", root)
+	local orchard = folder("Orchard", root)
+	local over = plantOver(root)
+	local rng = Random.new(19)
+	local noGlow = { Glow = true, Glow2 = true }
+	local rays = floorRays()
 	for n, s in spots do
 		local at = Vector3.new(s.x, surface(s.x, s.z, s.y, rays) - 0.2, s.z)
 		if s.kind == "parkTree" or s.kind == "streetTree" or s.kind == "orchard" then
@@ -1251,6 +1264,115 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 	return stats
 end
 
+local ROYAL = { x = 808, z = 168, sx = 100, sz = 58 }
+local CLOISTER = { x0 = -282, x1 = -128, z = -366 }
+
+-- formal planting on the lawn parts of two plan gardens: a parterre in the castle's Royal Garden (a ring of trees,
+-- four hedged beds in one colour each, roses round the middle) and rose rows along the cathedral's Cloister Garden
+local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, rng: Random): { [string]: number }
+	local stats = { trees = 0, beds = 0, hedges = 0 }
+	local blocked = blockers()
+	local trees = folder("Trees", root)
+	local beds = folder("Flowerbeds", root)
+	local hedges = folder("Hedges", root)
+	local trunks = OverlapParams.new()
+	trunks.FilterType = Enum.RaycastFilterType.Include
+	trunks.FilterDescendantsInstances = { trees, folder("Orchard", root), hedges }
+	local noGlow = { Glow = true, Glow2 = true }
+	local function floorAt(x: number, z: number): number?
+		local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -400, 0), rays)
+		if not hit or classify(hit.Instance) == K_WALL then
+			return nil
+		end
+		return hit.Position.Y
+	end
+	local function clear(x: number, y: number, z: number, r: number): boolean
+		local box = CFrame.new(x, y + 2.5, z)
+		local size = Vector3.new(r * 2, 4, r * 2)
+		return not blocked(x, z, r)
+			and #workspace:GetPartBoundsInBox(box, size, over) == 0
+			and #workspace:GetPartBoundsInBox(box, size, trunks) == 0
+	end
+	local function flower(piece: string, home: string, x: number, z: number, yaw: number, sc: number)
+		local y = floorAt(x, z)
+		if y and clear(x, y, z, 1.2) then
+			Flora.place(piece, CFrame.new(x, y - 0.1, z) * CFrame.Angles(0, yaw, 0), sc, home, beds, rng, noGlow)
+			stats.beds += 1
+		end
+	end
+	local function hedgeRun(x1: number, z1: number, x2: number, z2: number)
+		local y = floorAt((x1 + x2) / 2, (z1 + z2) / 2)
+		if y then
+			hedgeLine(hedges, x1, z1, x2, z2, y, rng)
+			stats.hedges += 1
+		end
+	end
+	local R = ROYAL
+	for _, side in { -1, 1 } do
+		for t = 0, 6 do
+			local x, z = R.x - 84 + t * 28, R.z + side * (R.sz - 8)
+			local y = floorAt(x, z)
+			if y and clear(x, y, z, 3) then
+				local m = tree(trees, "OakB", Vector3.new(x, y - 0.2, z), 1.6, rng:NextNumber(0, math.pi * 2))
+				if canopyClear(m, over) then
+					crown(m, "OakB", 1.6, 3, rng, over)
+					stats.trees += 1
+				else
+					m:Destroy()
+				end
+			end
+		end
+	end
+	local colours = { "astergold", "astercream", "asternavy", "aster" }
+	local n = 0
+	for _, qx in { -1, 1 } do
+		for _, qz in { -1, 1 } do
+			n += 1
+			local x0, x1 = R.x + qx * 10, R.x + qx * 62
+			local z0, z1 = R.z + qz * 10, R.z + qz * 38
+			local lo, hi = math.min(x0, x1), math.max(x0, x1)
+			local zlo, zhi = math.min(z0, z1), math.max(z0, z1)
+			hedgeRun(lo, zlo, hi, zlo)
+			hedgeRun(lo, zhi, hi, zhi)
+			hedgeRun(lo, zlo + 2.6, lo, zhi - 2.6)
+			hedgeRun(hi, zlo + 2.6, hi, zhi - 2.6)
+			local y = floorAt((lo + hi) / 2, (zlo + zhi) / 2)
+			if y then
+				local soil = Instance.new("Part")
+				soil.Name = "BedSoil"
+				soil.Anchored = true
+				soil.CanCollide = false
+				soil.CanQuery = false
+				soil.CanTouch = false
+				soil.Material = Enum.Material.Ground
+				soil.Color = SOIL
+				soil.Size = Vector3.new(hi - lo - 2.4, 0.2, zhi - zlo - 2.4)
+				soil.CFrame = CFrame.new((lo + hi) / 2, y + 0.08, (zlo + zhi) / 2)
+				soil.Parent = beds
+			end
+			for row = 1, 3 do
+				local z = zlo + row * (zhi - zlo) / 4
+				for x = lo + 5, hi - 4, 4.6 do
+					flower(if row == 2 then "FlRow" else "FlClumpA", colours[n], x, z, 0, 1.6)
+				end
+			end
+		end
+	end
+	for a = 0, 9 do
+		local ang = a * math.pi / 5
+		flower("FlRose", "asterrose", R.x + math.cos(ang) * 5, R.z + math.sin(ang) * 5, ang, 1.4)
+	end
+	local C = CLOISTER
+	for _, dz in { -5, 5 } do
+		for x = C.x0, C.x1, 3.2 do
+			if (x - C.x0) % 32 < 26 then
+				flower("FlRose", "asterrose", x, C.z + dz, rng:NextNumber(0, math.pi * 2), 1.35)
+			end
+		end
+	end
+	return stats
+end
+
 function AsterGarden.parts(root: Instance?): number
 	local n = 0
 	if root then
@@ -1282,6 +1404,7 @@ function AsterGarden.build(): { [string]: any }
 	root.Name = "AsterGarden"
 	root.Parent = workspace
 	report.planted = plant(spots, grid, root)
+	report.formal = formal(root, plantOver(root), floorRays(), Random.new(23))
 	report.parts = AsterGarden.parts(root)
 	local counts = {}
 	for k = 0, NX * NZ - 1 do
