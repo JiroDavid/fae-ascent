@@ -258,21 +258,23 @@ local function swept(
 	time: number,
 	inside: Color3?
 ): boolean
-	if not FxMesh.has("fx_slash") then
+	-- the friend kit's slash when it is in the place, else the v2 crescent (same frame and nominal size)
+	local name = if FxMesh.has("fx_slash") then "fx_slash" elseif FxMesh.has("fx2_crescent") then "fx2_crescent" else nil
+	if not name then
 		return false
 	end
-	local flat = 1.2 + thickness * 0.5
+	local flat = (1.2 + thickness * 0.5) * (if name == "fx2_crescent" then 0.6 else 1)
 	local layers = {
 		{ radius, flat, color, 0.15 },
 		{ radius * 0.93, flat * 0.6, inside or Fx.PALE, 0 },
 	}
 	for _, layer in layers do
 		local from = base * CFrame.Angles(0, math.rad(25), 0)
-		local p = FxMesh.make("fx_slash", from, Vector3.new(layer[1] * 0.8, layer[2], layer[1] * 0.8), layer[3])
+		local p = FxMesh.make(name, from, Vector3.new(layer[1] * 0.8, layer[2], layer[1] * 0.8), layer[3])
 		if p then
 			p.Transparency = layer[4]
 			local to = (base + (travel or Vector3.zero)) * CFrame.Angles(0, math.rad(-20), 0) * CFrame.new(0, 0, -1)
-			Fx.morph(p, "fx_slash", to, Vector3.new(layer[1] * 1.08, layer[2] * 0.3, layer[1] * 1.08), time)
+			Fx.morph(p, name, to, Vector3.new(layer[1] * 1.08, layer[2] * 0.3, layer[1] * 1.08), time)
 		end
 	end
 	return true

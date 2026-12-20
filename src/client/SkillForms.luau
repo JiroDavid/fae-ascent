@@ -458,21 +458,12 @@ local function crescent(h: Hit, from: CFrame, distance: number, radius: number, 
 		Fx.arc(from, radius, 8, h.el.main, 3.4, travel, time, h.el.light)
 		Fx.arc(from * CFrame.new(0, 0.2, 1.2), radius * 0.75, -6, h.el.deep, 1.8, travel, time * 1.1, h.el.main)
 		if Fx.has("fx2_crescent") then
-			local tilt = from * CFrame.Angles(0, 0, math.rad(8))
+			-- a wider dimmer crescent riding behind the arcs gives the wave its weight
 			charge(
 				"fx2_crescent",
-				tilt * CFrame.new(0, 0.3, -0.6),
+				from * CFrame.Angles(0, 0, math.rad(8)) * CFrame.new(0, 0.1, 0.4),
 				travel,
-				Vector3.new(radius, 2.2, radius),
-				h.el.light,
-				time,
-				0.05
-			)
-			charge(
-				"fx2_crescent",
-				tilt * CFrame.new(0, 0.1, 0.4),
-				travel,
-				Vector3.new(radius * 1.12, 1.4, radius * 1.12),
+				Vector3.new(radius * 1.15, 1.4, radius * 1.15),
 				h.el.main,
 				time * 1.05,
 				0.45
