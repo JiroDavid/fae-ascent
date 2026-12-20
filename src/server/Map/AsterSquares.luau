@@ -29,6 +29,7 @@ local PRECISE = {
 
 -- the cathedral forecourt is twice the size the fountain was drawn for
 local SCALE: { [string]: number } = { Square_Fountain = 1.6, Square_Fountain_Glow = 1.6 }
+local WATER = { Square_Fountain_Glow = true, Market_Well_Glow = true }
 
 type Place = { name: string, x: number, z: number, yaw: number?, face: { number }? }
 
@@ -175,11 +176,18 @@ local function piece(name: string, parent: Instance, at: CFrame): BasePart?
 	part.CFrame = at * CFrame.new((data[name] :: Vector3) * sc)
 	if string.sub(name, -5) == "_Glow" then
 		part.TextureID = ""
-		part.Material = Enum.Material.Neon
 		part.Color = TEAL
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CastShadow = false
+		-- fountain and well basins are water: flat Neon read as a lit plate, glass reads as a lit pool
+		if WATER[name] then
+			part.Material = Enum.Material.Glass
+			part.Transparency = 0.3
+			part.Reflectance = 0.15
+		else
+			part.Material = Enum.Material.Neon
+		end
 	elseif PRECISE[name] then
 		part.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
 	else

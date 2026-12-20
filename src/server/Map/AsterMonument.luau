@@ -109,6 +109,10 @@ local function piece(name: string, parent: Instance, at: CFrame, scale: number?)
 		p.CastShadow = false
 	elseif STRUCTURAL[name] then
 		p.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+		-- a cleared texture loses the hilt and banner colours, so the blade keeps it and only gains a metal sheen
+		if name == "Monument_Blade" then
+			p.Material = Enum.Material.Metal
+		end
 	else
 		p.CollisionFidelity = Enum.CollisionFidelity.Hull
 	end
@@ -447,6 +451,8 @@ local function statue(name: string, parent: Instance, top: CFrame)
 	s.Anchored = true
 	s.CanTouch = false
 	s.CollisionFidelity = Enum.CollisionFidelity.Hull
+	-- the Cube texture holds the armour and robe detail; metal gives it the sheen plain plastic lacked
+	s.Material = Enum.Material.Metal
 	s.CFrame = top * CFrame.new(0, s.Size.Y / 2, 0)
 	s.Parent = parent
 end
