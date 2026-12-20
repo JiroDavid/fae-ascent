@@ -929,6 +929,20 @@ local function forgeCounter(c: Ctx, wall: string, t: number, lenWanted: number, 
 					elseif wares == "tools" then
 						bx(m, base * CFrame.new(0, 0.6, 0), Vector3.new(0.2, 1.2, 0.2), P.wood, M.Wood)
 						bx(m, base * CFrame.new(0, 1.2, 0), Vector3.new(0.8, 0.4, 0.4), P.iron, M.Metal)
+					elseif wares == "mugs" then
+						if seed == 3 then
+							keg(
+								m,
+								base * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, math.pi / 2, 0),
+								1.1,
+								1.1,
+								P.wood,
+								P.iron
+							)
+						else
+							mug(m, base * CFrame.new(-0.3, 0, 0), P.wood, P.bronze)
+							mug(m, base * CFrame.new(0.4, 0, 0), P.woodLight, P.bronze)
+						end
 					else
 						book(m, base, if seed % 2 == 0 then P.cloth else P.leather, 1.2, 0.5)
 						book(m, base * CFrame.new(0.55, 0, 0), P.leather, 1, 0.4)
@@ -956,7 +970,7 @@ local function forgeCounter(c: Ctx, wall: string, t: number, lenWanted: number, 
 		local local0 = c.room.cf:ToObjectSpace(m:GetPivot())
 		local keeper = local0 * CFrame.new(0, 0, -depth / 2 + 2.6)
 		local face = local0 * CFrame.new(0, 0, 4)
-		npcSpot(c, keeper.X, keeper.Z, face.X, face.Z, "Shopkeeper")
+		npcSpot(c, keeper.X, keeper.Z, face.X, face.Z, if wares == "mugs" then "Barkeep" else "Shopkeeper")
 		if menu then
 			counterMark(c, m:GetPivot() * CFrame.new(0, 3.8, depth / 2 - 1.1), menu)
 		end
@@ -1270,7 +1284,10 @@ local function brewVat(c: Ctx, wall: string, t: number): Model?
 		cyl(m, at * CFrame.new(0, (9 + h) / 2, 0), 1, math.max(h - 9, 0.5), P.copper, M.Metal)
 		cyl(m, at * CFrame.new(0, 8.6, 0), 1.6, 0.5, P.bronze, M.Metal)
 		bx(m, at * CFrame.new(0, 2, 2.9), Vector3.new(1.4, 1.4, 0.4), P.iron, M.Metal)
-		bx(m, at * CFrame.new(0, 2, 3.1), Vector3.new(0.6, 0.6, 0.2), P.glow, M.Neon)
+		local fire = bx(m, at * CFrame.new(0, 2, 3.1), Vector3.new(0.6, 0.6, 0.2), P.glow, M.Neon)
+		if c.lights == 0 then
+			light(c, fire, P.glow, 22, 1.5)
+		end
 		bx(m, at * CFrame.new(2.3, 1.2, 2.2), Vector3.new(0.3, 0.3, 1.4), P.bronze, M.Metal)
 		for i = 1, 6 do
 			local a = i / 6 * math.pi * 2
@@ -2084,6 +2101,9 @@ DESIGNS.alehall = function(c, o)
 	local a, b = sides(c)
 	forgeHearth(c, "back", (if a == "left" then 1 else -1) * r.w * 0.18)
 	forgeBar(c, a, -r.d * 0.12, math.min(r.d * 0.62, 18), o.menu or "Ember Ale, Coal-stout, Ironroot Mead")
+	if c.npcs == 0 then
+		forgeCounter(c, b, 0, math.min(r.d * 0.5, 10), "mugs", o.menu or "Ember Ale, Coal-stout")
+	end
 	barrels(c, wallAt(r, b, -r.d / 2 + 3, 3))
 	rug(c, 0, -r.d * 0.05, 0, math.min(r.w * 0.45, 16), math.min(r.d * 0.45, 12), c.pal.cloth, c.pal.bronze)
 	local tables = 0
