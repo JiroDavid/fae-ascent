@@ -454,6 +454,10 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 		lastBarkAny = now
 		bark(a, now)
 	end
+	if near and not moving and d and d.Magnitude < 7 and not a.gesture and now - a.lastGreet > 40 then
+		a.lastGreet = now
+		startGesture(a, if math.random() < 0.5 then "nod" else "wave", now)
+	end
 	if not pose then
 		return
 	end
@@ -490,7 +494,7 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 		if a.carry and segs then
 			Manners.add(a.carry, 1, acc)
 		end
-		local working = a.job and not segs
+		local working = a.job ~= nil and not segs and not a.gesture
 		if working and now > a.jobPauseAt then
 			if now > a.jobPauseAt + 4 then
 				a.jobPauseAt = now + 14 + math.random() * 14
