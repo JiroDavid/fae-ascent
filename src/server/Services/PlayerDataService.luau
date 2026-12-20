@@ -68,11 +68,6 @@ local function load(player: Player)
 	-- Reconcile does not reach inside the slot list, so fill new fields per character
 	for _, character in session.Data.slots do
 		Progression.migrate(character)
-		for key, value in Progression.newProfile() :: any do
-			if (character :: any)[key] == nil then
-				(character :: any)[key] = value
-			end
-		end
 	end
 	session.OnSessionEnd:Connect(function()
 		sessions[player] = nil

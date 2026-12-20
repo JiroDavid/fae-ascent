@@ -29,6 +29,13 @@ return {
 		assert(p.version == 6 and p.level == 12 and p.coins == 80)
 		assert(p.skills.unlocked.cindren_emberblood and p.skills.rank == 1)
 	end,
+	["a save from before weapons and skills existed still loads"] = function()
+		local p = Progression.newProfile() :: any
+		p.version, p.weapons, p.skills, p.race, p.coins = 1, nil, nil, "cindren", 40
+		Progression.migrate(p)
+		assert(p.version == 6 and p.coins == 40 and next(p.weapons) == nil)
+		assert(p.skills.unlocked.cindren_emberblood)
+	end,
 	["weapons that were taken out leave the bag and the hand"] = function()
 		local p = Progression.newProfile()
 		Progression.setRace(p, "cindren")

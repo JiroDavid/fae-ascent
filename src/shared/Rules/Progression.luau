@@ -51,6 +51,11 @@ end
 
 -- brings a saved character up to the current version
 function Progression.migrate(p: Profile)
+	for key, value in Progression.newProfile() :: any do
+		if (p :: any)[key] == nil then
+			(p :: any)[key] = value
+		end
+	end
 	-- every earlier tree had other skills, its points are handed back to spend again
 	if p.version < 4 then
 		p.skills = SkillTree.new(p.race)
