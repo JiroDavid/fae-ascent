@@ -1444,6 +1444,45 @@ local function leanTo(c: Ctx, x0: number, z0: number, w: number, d: number, y: n
 	return y + rh + 2.4
 end
 
+local function shutter(c: Ctx, x: number, y: number, z: number, nx: number, ww: number, wh: number)
+	local cf = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + nx, y, z))
+	mk(
+		c,
+		"Part",
+		"WindowFrame",
+		cf * CFrame.new(0, 0, -0.25),
+		Vector3.new(ww + 1.2, wh + 1.2, 0.5),
+		C.basalt,
+		ROCK,
+		false
+	)
+	mk(c, "Part", "Shutter", cf * CFrame.new(0, 0, -0.55), Vector3.new(ww, wh, 0.2), C.iron, METAL, false)
+end
+
+-- a row of windows along one side wall, some shuttered, over a shared stone sill
+local function sideWindows(c: Ctx, rng: Random, x: number, y: number, z0: number, d: number, sg: number, pitch: number)
+	local n = math.clamp(math.floor(d / pitch), 1, 3)
+	for k = 1, n do
+		local z = z0 - d / 2 + d * (k - 0.5) / n
+		if n > 1 and rng:NextNumber() < 0.3 then
+			shutter(c, x, y, z, sg, 2, 3.2)
+		else
+			window(c, x, y, z, sg, 0, 2, 3.2, true)
+		end
+	end
+	if n > 1 and rng:NextNumber() < 0.35 then
+		box(
+			c,
+			"Sill",
+			Vector3.new(x + sg * 0.35, y - 2.5, z0),
+			Vector3.new(0.8, 0.5, d * 0.82),
+			C.basaltMid,
+			STONE,
+			false
+		)
+	end
+end
+
 -- tenement: hollow ground hall, then 1 to 4 solid tiers with seeded setbacks, tones, galleries or a balcony,
 -- one of four roofs (flat with hatch, low hip, stepped gable, lean-to) and chimney clusters
 function A.tenement(c: Ctx, s: Spec)
@@ -1461,6 +1500,10 @@ function A.tenement(c: Ctx, s: Spec)
 	c.deck = { top, r.x0 - r.w / 2, r.x0 + r.w / 2 }
 	local want = if s.tall > 52 then 4 elseif s.tall > 46 then 3 elseif s.tall > 41 then 2 else 1
 	local tiers = math.clamp(want + rng:NextInteger(-1, 1), 1, 4)
+	local wrng = Random.new(s.seed * 7 + 1)
+	for _, sg in { -1, 1 } do
+		sideWindows(c, wrng, r.x0 + sg * (r.w / 2 + 0.05), 8, r.z0, r.d, sg, 9)
+	end
 	local y = top
 	local w, d, x0, z0 = r.w, r.d, r.x0, r.z0
 	local gallery = false
@@ -1523,7 +1566,7 @@ function A.tenement(c: Ctx, s: Spec)
 			window(c, x0 - w / 2 + w * (k - 0.5) / nwin, wy, z0 + d / 2 + 0.05, 0, 1, 2, 3.2)
 		end
 		for _, sg in { -1, 1 } do
-			window(c, x0 + sg * (w / 2 + 0.05), wy, z0, sg, 0, 2, 3.2, true)
+			sideWindows(c, wrng, x0 + sg * (w / 2 + 0.05), wy, z0, d, sg, 7)
 		end
 		if i == 1 then
 			window(c, x0, wy, z0 - d / 2 - 0.05, 0, -1, 2, 3.2, true)
