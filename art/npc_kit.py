@@ -44,10 +44,11 @@ def rb(v):
 BODY = {k: (r2b(c), Vector((s[0], s[2], s[1])) / 2) for k, (c, s) in REST_R.items()}
 SIDES = {"L": 1, "R": -1}
 
-MATS = ("C1", "C2", "C3", "Leather", "Metal", "Trim", "Wrap", "Hair", "Fur", "Skin", "Wood", "Paper", "Glow", "Ink", "Eye")
+MATS = ("C1", "C2", "C3", "Leather", "Metal", "Trim", "Wrap", "Hair", "Fur", "Skin", "Wood", "Paper", "Glow", "Ink", "Eye", "Horn", "Coral", "Blush")
 PREVIEW = {"C1": (200, 200, 204), "C2": (120, 120, 126), "C3": (60, 60, 66), "Leather": (52, 44, 40), "Metal": (110, 110, 116),
            "Trim": (210, 210, 214), "Wrap": (226, 222, 214), "Hair": (236, 236, 236), "Fur": (180, 176, 170),
-           "Skin": (230, 200, 170), "Wood": (87, 72, 58), "Paper": (236, 228, 212), "Glow": (150, 206, 255), "Ink": (28, 24, 28), "Eye": (60, 70, 90)}
+           "Skin": (230, 200, 170), "Wood": (87, 72, 58), "Paper": (236, 228, 212), "Glow": (150, 206, 255), "Ink": (28, 24, 28), "Eye": (60, 70, 90),
+           "Horn": (58, 44, 40), "Coral": (96, 150, 226), "Blush": (236, 150, 140)}
 SHINY = {"Metal": 0.3, "Trim": 0.25}
 
 
@@ -1493,6 +1494,829 @@ def f_old():
     return face("FaceOld", 0.12, 0.15, 0.06, old=True)
 
 
+# ======================================================================== v2 (2026-12-20): anime faces, hair, race features, garments, job props
+FY = -HH.y - 0.004  # front face plane of the head
+
+
+def ell(cx, cz, rx, rz, n=14, a0=0.0):
+    return [(cx + math.cos(a0 + k / n * TAU) * rx, cz + math.sin(a0 + k / n * TAU) * rz) for k in range(n)]
+
+
+def clip(poly, a, b, c):
+    """keep the part of a convex polygon where a*x + b*z <= c"""
+    out = []
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        fp, fq = a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c
+        if fp <= 0:
+            out.append(p)
+        if (fp < 0) != (fq < 0) and abs(fp - fq) > 1e-9:
+            t = fp / (fp - fq)
+            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    return out
+
+
+def clip_to(poly, hull):
+    """intersection of a convex polygon with a convex counter-clockwise hull"""
+    for i in range(len(hull)):
+        p, q = hull[i], hull[(i + 1) % len(hull)]
+        nx, nz = q[1] - p[1], -(q[0] - p[0])
+        poly = clip(poly, nx, nz, nx * p[0] + nz * p[1])
+        if len(poly) < 3:
+            return poly
+    return poly
+
+
+def turn(poly, cx, cz, a):
+    c, s = math.cos(a), math.sin(a)
+    return [(cx + (x - cx) * c - (z - cz) * s, cz + (x - cx) * s + (z - cz) * c) for x, z in poly]
+
+
+def flat(p, mat, poly, depth, thick=0.012):
+    """a thin decal-like slab on the face plane; depth steps it forward so layers never share a plane"""
+    if len(poly) >= 3:
+        p.slab(mat, poly, thick, M=T(0, FY - depth - thick / 2, 0))
+
+
+def stroke(p, mat, pts, w0, w1, depth, thick=0.012):
+    """a tapered ink stroke along points [(x, z)] on the face plane"""
+    n = len(pts)
+    left, right = [], []
+    for i, (x, z) in enumerate(pts):
+        a = pts[max(i - 1, 0)]
+        b = pts[min(i + 1, n - 1)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dz) or 1
+        nx, nz = -dz / ln, dx / ln
+        w = (w0 + (w1 - w0) * i / max(n - 1, 1)) / 2
+        left.append((x + nx * w, z + nz * w))
+        right.append((x - nx * w, z - nz * w))
+    poly = left + right[::-1]
+    for i in range(n - 1):
+        quad = [left[i], left[i + 1], right[i + 1], right[i]]
+        flat(p, mat, quad, depth, thick)
+
+
+def anime_eye(p, s, spec):
+    """one eye: sclera, iris, pupil, lash shade, highlights, upper lash line with an outer flick, brow"""
+    ex = s * spec.get("x", 0.245)
+    ez = HC.z + spec.get("z", -0.06)
+    w, h = spec.get("w", 0.15), spec.get("h", 0.19)
+    tilt = s * spec.get("tilt", 0.0)
+    lid = spec.get("lid", 1.0)  # 1 open, 0.4 half lidded
+    if spec.get("closed"):
+        arc = [(ex + (t - 0.5) * 2 * w, ez + 0.02 + spec.get("smile", 1) * 0.07 * math.sin(t * math.pi)) for t in (i / 6 for i in range(7))]
+        stroke(p, "Ink", turn(arc, ex, ez, tilt), 0.035, 0.05, 0.004)
+        if spec.get("lash"):
+            o = arc[-1] if s > 0 else arc[0]
+            stroke(p, "Ink", [o, (o[0] + s * 0.07, o[1] + 0.03)], 0.03, 0.01, 0.004)
+    else:
+        sclera = ell(ex, ez, w, h, 16)
+        top = ez + h * (2 * lid - 1)
+        sclera = clip(sclera, 0, 1, top)
+        sclera = turn(sclera, ex, ez, tilt)
+        flat(p, "Paper", sclera, 0.002)
+        ir = spec.get("iris", 0.78)
+        iris = ell(ex + s * spec.get("look", 0.0), ez - h * 0.08, w * ir, h * 0.86, 14)
+        iris = clip_to(iris, sclera)
+        flat(p, "Eye", iris, 0.008)
+        pupil = clip_to(ell(ex + s * spec.get("look", 0.0), ez - h * 0.05, w * ir * 0.45, h * 0.42, 10), sclera)
+        flat(p, "Ink", pupil, 0.014, 0.008)
+        shade = clip_to(clip(ell(ex, ez, w * 1.02, h * 1.02, 16), 0, -1, -(top - h * 0.38)), sclera)
+        flat(p, "Ink", shade, 0.012, 0.006)
+        hl = ell(ex - w * 0.32, ez + h * 0.25, w * 0.22, h * 0.19, 8)
+        flat(p, "Paper", clip_to(hl, sclera), 0.02, 0.006)
+        flat(p, "Paper", clip_to(ell(ex + w * 0.3, ez - h * 0.4, w * 0.1, h * 0.08, 6), sclera), 0.02, 0.006)
+        # upper lash line along the top of the sclera
+        arc = []
+        for i in range(9):
+            t = i / 8
+            x = ex + (t - 0.5) * 2 * w * 1.08
+            z = min(top, ez + h * math.sqrt(max(0.0, 1 - ((x - ex) / (w * 1.08)) ** 2))) + 0.01
+            arc.append((x, z))
+        arc = turn(arc, ex, ez, tilt)
+        if s < 0:
+            arc = arc[::-1]
+        lw = spec.get("lash_w", 0.055)
+        stroke(p, "Ink", arc, lw * 0.6, lw, 0.018)
+        o = arc[-1]
+        flick = spec.get("flick", 0.06)
+        if flick:
+            stroke(p, "Ink", [o, (o[0] + s * flick, o[1] + flick * 0.35 * (1 if spec.get("tilt", 0) >= 0 else -1))], lw, 0.012, 0.018)
+        if spec.get("lower", True):
+            lo = [(ex + s * w * 0.35, ez - h * 0.95), (ex + s * w * 0.95, ez - h * 0.55)]
+            stroke(p, "Ink", turn(lo, ex, ez, tilt), 0.018, 0.01, 0.006)
+    # brow
+    bz = ez + h + spec.get("brow_gap", 0.1)
+    ba = spec.get("brow_angle", 0.0)  # positive: inner end down (angry)
+    bw = spec.get("brow_w", 0.17)
+    inner, outer = (ex - s * bw * 0.9, bz - ba * 0.1), (ex + s * bw, bz + ba * 0.06 - 0.02)
+    mid = ((inner[0] + outer[0]) / 2, (inner[1] + outer[1]) / 2 + spec.get("brow_arch", 0.025))
+    if spec.get("brow_raise") and s == spec["brow_raise"]:
+        inner, mid, outer = (inner[0], inner[1] + 0.05), (mid[0], mid[1] + 0.07), (outer[0], outer[1] + 0.05)
+    stroke(p, "Hair", [inner, mid, outer], spec.get("brow_t", 0.045), spec.get("brow_t", 0.045) * 0.45, 0.006)
+
+
+def mouth(p, kind, z=-0.34, w=0.07):
+    mz = HC.z + z
+    if kind == "smile":
+        stroke(p, "Ink", [(-w, mz + 0.025), (-w * 0.4, mz - 0.005), (w * 0.4, mz - 0.005), (w, mz + 0.025)], 0.024, 0.024, 0.004)
+    elif kind == "frown":
+        stroke(p, "Ink", [(-w, mz - 0.02), (0, mz + 0.01), (w, mz - 0.02)], 0.026, 0.026, 0.004)
+    elif kind == "flat":
+        stroke(p, "Ink", [(-w * 0.8, mz), (w * 0.8, mz)], 0.024, 0.024, 0.004)
+    elif kind == "smirk":
+        stroke(p, "Ink", [(-w * 0.8, mz - 0.005), (w * 0.3, mz - 0.01), (w * 1.0, mz + 0.035)], 0.024, 0.02, 0.004)
+    elif kind == "open":
+        flat(p, "Ink", ell(0, mz - 0.01, w * 0.55, 0.05, 10, math.pi / 10), 0.004)
+        flat(p, "Blush", ell(0, mz - 0.035, w * 0.35, 0.02, 8), 0.01, 0.006)
+    elif kind == "grin":
+        flat(p, "Ink", [(-w * 1.1, mz + 0.03), (w * 1.1, mz + 0.03), (w * 0.6, mz - 0.04), (-w * 0.6, mz - 0.04)], 0.004)
+        flat(p, "Paper", [(-w * 0.9, mz + 0.025), (w * 0.9, mz + 0.025), (w * 0.8, mz + 0.0), (-w * 0.8, mz + 0.0)], 0.01, 0.006)
+    elif kind == "fang":
+        stroke(p, "Ink", [(-w * 1.1, mz + 0.02), (-w * 0.3, mz - 0.01), (w * 0.3, mz - 0.01), (w * 1.1, mz + 0.02)], 0.024, 0.024, 0.004)
+        flat(p, "Paper", [(w * 0.35, mz - 0.02), (w * 0.6, mz - 0.01), (w * 0.47, mz - 0.075)], 0.008, 0.008)
+    elif kind == "beard":
+        pass
+
+
+FACES = {
+    "FaceKind": dict(w=0.15, h=0.2, tilt=-0.05, brow_angle=-0.25, brow_t=0.04, mouth="smile", blush=True),
+    "FaceGruff": dict(w=0.15, h=0.12, lid=0.85, tilt=0.12, brow_angle=0.55, brow_t=0.075, brow_gap=0.05, iris=0.7, lash_w=0.06, flick=0.0, mouth="frown", scar=True, w_mouth=0.1),
+    "FaceSly": dict(w=0.15, h=0.16, lid=0.62, tilt=0.18, brow_angle=0.05, brow_raise=1, look=0.03, mouth="smirk", flick=0.08),
+    "FaceElder": dict(w=0.13, h=0.13, lid=0.8, tilt=-0.15, brow_angle=-0.35, brow_t=0.06, brow_w=0.2, iris=0.7, flick=0.0, mouth="flat", wrinkle=True, lower=False),
+    "FaceBright": dict(w=0.16, h=0.23, z=-0.08, brow_angle=-0.15, brow_t=0.035, iris=0.82, mouth="open", blush=True, flick=0.07),
+    "FaceSharp": dict(w=0.16, h=0.13, tilt=0.28, lid=0.9, brow_angle=0.35, brow_t=0.05, brow_gap=0.06, iris=0.66, flick=0.1, lash_w=0.065, mouth="flat"),
+    "FaceSerene": dict(closed=True, w=0.14, h=0.1, smile=1, lash=True, brow_angle=-0.2, brow_t=0.035, mouth="smile", blush=True),
+    "FaceFierce": dict(w=0.16, h=0.16, tilt=0.2, brow_angle=0.6, brow_t=0.06, brow_gap=0.05, iris=0.68, mouth="fang", flick=0.09, lash_w=0.065),
+    "FaceWeary": dict(w=0.14, h=0.15, lid=0.6, tilt=-0.2, brow_angle=-0.45, brow_t=0.045, mouth="flat", look=-0.02, lower=False, bags=True),
+    "FaceGrin": dict(closed=True, w=0.15, h=0.1, smile=1.4, brow_angle=-0.1, brow_t=0.05, mouth="grin", w_mouth=0.11),
+}
+
+
+def make_face(name, spec):
+    def fn():
+        p = Piece(name)
+        p.on = "Head"
+        for s in (-1, 1):
+            anime_eye(p, s, spec)
+            if spec.get("blush"):
+                flat(p, "Blush", ell(s * 0.31, HC.z - 0.25, 0.09, 0.035, 10), 0.003, 0.006)
+            if spec.get("wrinkle"):
+                stroke(p, "Ink", [(s * 0.37, HC.z - 0.08), (s * 0.43, HC.z - 0.16)], 0.014, 0.008, 0.004)
+                stroke(p, "Ink", [(s * 0.13, HC.z - 0.24), (s * 0.18, HC.z - 0.34)], 0.014, 0.008, 0.004)
+            if spec.get("bags"):
+                stroke(p, "Ink", [(s * 0.17, HC.z - 0.23), (s * 0.25, HC.z - 0.25), (s * 0.33, HC.z - 0.23)], 0.012, 0.012, 0.004)
+        if spec.get("scar"):
+            stroke(p, "Ink", [(0.2, HC.z + 0.2), (0.27, HC.z + 0.02), (0.34, HC.z - 0.18)], 0.02, 0.014, 0.022)
+        stroke(p, "Ink", [(0.012, HC.z - 0.17), (-0.012, HC.z - 0.2)], 0.018, 0.012, 0.004)
+        mouth(p, spec.get("mouth", "flat"), w=spec.get("w_mouth", 0.07))
+        return p
+    fn.__name__ = name
+    return fn
+
+
+# ---------------------------------------------------------------- hair v2: rounded-box cap and chunky blade clumps
+def S(w, e):
+    return math.copysign(abs(w) ** e, w)
+
+
+HAIR_HALF = Vector((HH.x + 0.1, HH.y + 0.1, HH.z + 0.14))
+
+
+def cap_point(theta, phi, grow=0.0, half=None):
+    """rounded box around the head; theta 0 = front (-y), phi 0 = top"""
+    h = (half or HAIR_HALF) + Vector((grow, grow, grow))
+    e = 0.45
+    return HC + Vector((h.x * S(math.sin(phi), e) * S(math.sin(theta), e), -h.y * S(math.sin(phi), e) * S(math.cos(theta), e), h.z * S(math.cos(phi), e) + 0.04))
+
+
+def cap_normal(theta, phi):
+    return Vector((math.sin(phi) * math.sin(theta), -math.sin(phi) * math.cos(theta), math.cos(phi))).normalized()
+
+
+def cap2(p, mat="Hair", hairline=0.95, nape=2.2, side=1.75, grow=0.0, half=None, back=7):
+    """the hair shell: open over the face below the hairline (phi), down to the nape at the back"""
+    def P(u, v):
+        th = (u - 0.5) * TAU
+        return cap_point(th, 0.03 + v * (nape - 0.03), grow, half)
+
+    def keep(u, v):
+        th = abs((u - 0.5) * TAU)
+        phi = 0.03 + v * (nape - 0.03)
+        if th < 0.95:
+            return phi < hairline
+        if th < 1.75:
+            return phi < side
+        return True
+    p.sheet(mat, P, 28, 10, 0.05, closed=True, keep=keep)
+    if back:
+        for k in range(back):
+            th = math.pi + (k - (back - 1) / 2) * (2.6 / back)
+            root = cap_point(th, 0.35 + 0.25 * (k % 2), 0.01, half)
+            pts, cur = [root], root
+            for j in range(1, 5):
+                phi = 0.35 + 0.25 * (k % 2) + j * (nape - 0.4) / 4
+                q = cap_point(th + 0.06 * j * (1 if k % 2 else -1), min(phi, nape + 0.1), 0.03 + 0.03 * j, half)
+                pts.append(q)
+            blade(p, mat, pts, 0.2, 0.35, a0=cap_normal(th, 1.0), sides=5)
+
+
+def blade(p, mat, pts, w0, thick=0.4, a0=None, tip=0.012, sides=4, part=None):
+    """a chunky anime hair lock: wide flat root tapering to a point; a0 is the thin direction (out of the head)"""
+    n = len(pts)
+    radii = [max(tip, w0 * (1 - (i / (n - 1)) ** 1.3) + (0.15 * w0 if i == 0 else 0)) for i in range(n)]
+    radii[0] = w0 * 0.85
+    p.tube(mat, pts, radii, sides, squash=thick, a0=a0, part=part)
+
+
+def lock(p, theta, phi, length, droop=0.6, out=0.12, w0=0.13, curl=0.0, thick=0.42, mat="Hair", sweep=0.0, steps=5, lift=0.0):
+    """a lock rooted on the cap that follows the head then falls under gravity"""
+    root = cap_point(theta, phi, -0.02)
+    nrm = cap_normal(theta, phi)
+    down = Vector((0, 0, -1))
+    tang = (down - nrm * down.dot(nrm))
+    if tang.length < 1e-4:
+        tang = Vector((math.sin(theta), -math.cos(theta), 0))
+    tang = tang.normalized()
+    side = nrm.cross(tang).normalized()
+    pts = [root]
+    cur = root
+    d = (tang + nrm * (out + lift)).normalized()
+    seg = length / steps
+    for k in range(1, steps + 1):
+        d = (d + down * droop * 0.35 + side * sweep * 0.3 + nrm * (curl * 0.2)).normalized()
+        cur = cur + d * seg
+        pts.append(cur.copy())
+    blade(p, mat, pts, w0, thick, a0=nrm)
+
+
+def bangs(p, xs, z_tip=0.2, y_out=0.07, w0=0.12, lean=0.0, length=None, mat="Hair", seed=0, curve=0.25):
+    """front fringe locks from the top-front edge down over the forehead"""
+    for i, x in enumerate(xs):
+        j = hsh(seed, i)
+        top = Vector((x * 0.85, -HAIR_HALF.y + 0.12, HC.z + HAIR_HALF.z + 0.02))
+        zt = HC.z + z_tip + (0.06 * j if length is None else 0) - (length or 0)
+        tipx = x + lean + (x * curve)
+        pts = [top, Vector((x * 0.95 + lean * 0.2, -HAIR_HALF.y - 0.01, HC.z + HAIR_HALF.z - 0.12)),
+               Vector((x + lean * 0.6, -HH.y - y_out, (HC.z + HAIR_HALF.z - 0.12 + zt) / 2)), Vector((tipx, -HH.y - y_out * 0.7, zt))]
+        blade(p, mat, pts, w0 * (1.25 + 0.35 * j), 0.36, a0=(0, -1, 0.3), sides=5)
+
+
+def spike(p, root, direction, length, w0, mat="Hair", bend=(0, 0, 0), a0=None):
+    d = V(direction).normalized()
+    b = V(bend)
+    pts = [V(root)]
+    for k in range(1, 5):
+        t = k / 4
+        pts.append(V(root) + d * length * t + b * t * t)
+    blade(p, mat, pts, w0, 0.55, a0=a0 or (d.cross(Vector((0, 0, 1))).cross(d) if abs(d.z) < 0.95 else Vector((0, -1, 0))))
+
+
+def h2_swept():
+    """short side-swept hair: one big lock across the brow, tidy sides"""
+    p = Piece("HairSwept")
+    p.on = "Head"
+    cap2(p, hairline=0.75, nape=2.15)
+    for i in range(7):
+        bangs(p, [-0.4 + i * 0.13], z_tip=0.2 - 0.03 * i, lean=0.18, w0=0.13, seed=i, curve=0.1)
+    for s in (-1, 1):
+        for k in range(3):
+            lock(p, s * (1.45 + k * 0.35), 1.3, 0.38, droop=0.5, w0=0.13, sweep=-s * 0.2)
+    for k in range(5):
+        lock(p, math.pi + (k - 2) * 0.4, 1.6, 0.35, droop=0.4, w0=0.14)
+    for k in range(3):
+        lock(p, (k - 1) * 0.5 + 0.2, 0.25, 0.4, droop=-0.1, out=0.5, w0=0.12, lift=0.2)
+    return p
+
+
+def h2_twintails():
+    p = Piece("HairTwinTails")
+    p.on = "Head"
+    cap2(p, hairline=0.85, nape=2.2)
+    bangs(p, [-0.36, -0.13, 0.1, 0.34], z_tip=0.16, w0=0.12, seed=21)
+    for s in (-1, 1):
+        lock(p, s * 1.3, 1.25, 0.75, droop=0.9, w0=0.15, out=0.05)
+        base = HC + Vector((s * 0.62, 0.22, 0.5))
+        p.lathe("C3", [(0, -0.12), (0.14, -0.09), (0.15, 0.09), (0, 0.12)], 8, T(*base) @ roty(s * 1.2))
+        main = [base + Vector((s * 0.1, 0, 0.02)), base + Vector((s * 0.3, 0.08, -0.15)), base + Vector((s * 0.42, 0.14, -0.65)),
+                base + Vector((s * 0.4, 0.12, -1.25)), base + Vector((s * 0.3, 0.06, -1.8)), base + Vector((s * 0.22, 0.02, -2.1))]
+        p.tube("Hair", main, [0.15, 0.24, 0.27, 0.22, 0.12, 0.02], 8)
+        for k, (dy, dx) in enumerate(((-0.18, 0.08), (0.2, 0.05), (0.0, 0.22))):
+            pts = [q + Vector((s * dx * (0.4 + i * 0.15), dy * min(i, 2) * 0.6, 0.05)) for i, q in enumerate(main[1:])]
+            pts[-1] = pts[-1] + Vector((s * 0.1 * (k - 1), 0, 0.3))
+            blade(p, "Hair", pts, 0.18, 0.45, a0=(s, dy * 3, 0), sides=5)
+        p.ring("Trim", base + Vector((s * 0.12, 0, 0)), (s, 0, -0.2), 0.16, 0.035, seg=8, sides=3)
+    return p
+
+
+def h2_flowing():
+    p = Piece("HairFlowing")
+    p.on = "Head"
+    cap2(p, hairline=0.85, nape=2.3)
+    bangs(p, [-0.36, -0.16, 0.0, 0.16, 0.36], z_tip=0.14, w0=0.13, seed=31, curve=0.35)
+    for s in (-1, 1):
+        for k in range(3):
+            lock(p, s * (1.05 + k * 0.25), 1.15, 1.7 - k * 0.2, droop=1.2, w0=0.2, out=0.1 + 0.05 * k, sweep=s * 0.1 * k, steps=6)
+    for k in range(9):
+        th = math.pi + (k - 4) * 0.28
+        lock(p, th, 1.4 + 0.1 * (k % 2), 2.6 - abs(k - 4) * 0.15, droop=1.5, w0=0.22, out=0.12, sweep=(k - 4) * 0.02, steps=6)
+    return p
+
+
+def h2_spiky():
+    """swept-back anime spikes (Cindren)"""
+    p = Piece("HairSpikyBack")
+    p.on = "Head"
+    cap2(p, hairline=0.7, nape=2.0)
+    for i in range(11):
+        th = (i - 5) / 5 * 1.9
+        phi = 0.55 + 0.15 * (i % 2)
+        root = cap_point(th, phi, -0.03)
+        d = cap_normal(th, phi) * 0.5 + Vector((0, 1.0, 0.25))
+        spike(p, root, d, 0.85 + 0.3 * hsh(41, i), 0.2, bend=(0, 0.1, -0.15))
+    for i in range(7):
+        th = math.pi + (i - 3) * 0.45
+        root = cap_point(th, 1.3, -0.03)
+        spike(p, root, cap_normal(th, 1.3) + Vector((0, 0.6, -0.5)), 0.6, 0.18, bend=(0, 0, -0.1))
+    bangs(p, [-0.3, 0.05, 0.32], z_tip=0.32, w0=0.11, seed=42, curve=0.6)
+    for s in (-1, 1):
+        lock(p, s * 1.35, 1.2, 0.4, droop=0.3, w0=0.12)
+    return p
+
+
+def h2_topknot():
+    """tight cap with a samurai top knot and two face-framing locks"""
+    p = Piece("HairTopKnot")
+    p.on = "Head"
+    cap2(p, hairline=0.7, nape=2.1, grow=-0.02)
+    c = HC + Vector((0, 0.15, HAIR_HALF.z + 0.12))
+    p.lathe("Hair", [(0, -0.12), (0.2, -0.08), (0.22, 0.08), (0.14, 0.22), (0, 0.27)], 8, T(*c) @ rotx(-0.3))
+    p.ring("C3", c + Vector((0, 0, -0.08)), (0, -0.3, 1), 0.2, 0.04, seg=10, sides=4)
+    spike(p, c + Vector((0, 0.08, 0.12)), (0, 1, 0.3), 0.5, 0.14, bend=(0, 0.1, -0.2))
+    for s in (-1, 1):
+        pts = [cap_point(s * 0.85, 0.75, -0.02), HC + Vector((s * 0.55, -0.68, 0.1)), HC + Vector((s * 0.6, -0.7, -0.25)), HC + Vector((s * 0.58, -0.66, -0.5))]
+        blade(p, "Hair", pts, 0.1, 0.4, a0=(s * 0.5, -1, 0))
+    return p
+
+
+def h2_braid():
+    p = Piece("HairBraid")
+    p.on = "Head"
+    cap2(p, hairline=0.85, nape=2.2)
+    bangs(p, [-0.34, -0.12, 0.1, 0.3], z_tip=0.18, w0=0.13, seed=51, lean=-0.06)
+    cur = HC + Vector((0, 0.72, -0.2))
+    for k in range(9):
+        r = 0.17 - k * 0.008
+        p.lathe("Hair", [(0, -0.14), (r, -0.06), (r * 0.95, 0.07), (0, 0.15)], 6, T(cur.x + (0.04 if k % 2 else -0.04), cur.y, cur.z) @ roty(0.35 if k % 2 else -0.35))
+        cur = cur + Vector((0, 0.03 - k * 0.004, -0.21))
+    p.ring("C3", cur + Vector((0, 0, 0.14)), (0, 0, 1), 0.1, 0.04, seg=8, sides=3)
+    spike(p, cur + Vector((0, 0, 0.1)), (0, 0.1, -1), 0.4, 0.12)
+    for s in (-1, 1):
+        lock(p, s * 1.25, 1.2, 0.8, droop=1.0, w0=0.11)
+    return p
+
+
+def h2_mane():
+    """wild big mane (Felyn, hunters)"""
+    p = Piece("HairMane")
+    p.on = "Head"
+    cap2(p, hairline=0.8, nape=2.25, grow=0.04)
+    bangs(p, [-0.42, -0.25, -0.08, 0.1, 0.27, 0.44], z_tip=0.18, w0=0.13, seed=61, curve=0.4)
+    for k in range(14):
+        th = 0.9 + k / 13 * (TAU - 1.8)
+        phi = 0.9 + 0.35 * (k % 3) / 2
+        lock(p, th, phi, 1.0 + 0.4 * hsh(62, k), droop=0.55, out=0.45, w0=0.17, curl=0.4 * (1 if k % 2 else -1), steps=5)
+    for k in range(5):
+        lock(p, (k - 2) * 0.5, 0.35, 0.45, droop=-0.2, out=0.6, w0=0.14, lift=0.3)
+    return p
+
+
+def h2_bob():
+    """short bob with blunt bangs"""
+    p = Piece("HairBob")
+    p.on = "Head"
+    cap2(p, hairline=0.85, nape=2.2, grow=0.02)
+    bangs(p, [-0.42 + i * 0.12 for i in range(8)], z_tip=0.2, w0=0.1, seed=71, curve=0.0)
+    for k in range(12):
+        th = 1.0 + k / 11 * (TAU - 2.0)
+        lock(p, th, 1.35, 0.55, droop=0.5, out=0.15, w0=0.15, curl=0.5, steps=4)
+    return p
+
+
+def h2_shaggy():
+    """shaggy violet hair, a long lock over one eye (Noxling)"""
+    p = Piece("HairShaggy")
+    p.on = "Head"
+    cap2(p, hairline=0.8, nape=2.25, grow=0.03)
+    bangs(p, [-0.35, -0.15, 0.15, 0.35], z_tip=0.2, w0=0.12, seed=81, curve=0.3)
+    pts = [Vector((0.1, -0.6, HC.z + 0.62)), Vector((0.2, -0.68, HC.z + 0.35)), Vector((0.3, -0.7, HC.z + 0.05)), Vector((0.35, -0.68, HC.z - 0.15))]
+    blade(p, "Hair", pts, 0.16, 0.4, a0=(0, -1, 0.2))
+    for k in range(12):
+        th = 1.0 + k / 11 * (TAU - 2.0)
+        lock(p, th, 1.25 + 0.2 * (k % 2), 0.75 + 0.25 * hsh(82, k), droop=0.6, out=0.25, w0=0.15, curl=0.3 * (1 if k % 3 else -1), steps=4)
+    for k in range(4):
+        lock(p, (k - 1.5) * 0.7, 0.3, 0.4, droop=0.2, out=0.5, w0=0.13, lift=0.2, sweep=0.5)
+    return p
+
+
+def h2_crop():
+    """short neat crop with a small quiff"""
+    p = Piece("HairCrop")
+    p.on = "Head"
+    cap2(p, hairline=0.62, nape=2.05, grow=-0.02)
+    for i in range(5):
+        x = -0.3 + i * 0.15
+        spike(p, Vector((x, -0.5, HC.z + 0.62)), (x * 0.3, -0.6, 0.6), 0.32, 0.12, bend=(0, -0.05, -0.08))
+    for s in (-1, 1):
+        lock(p, s * 1.4, 1.35, 0.2, droop=0.2, w0=0.12)
+    return p
+
+
+def h2_goggles():
+    """brow goggles sized to sit over the v2 hair volume"""
+    p = Piece("GogglesUp")
+    p.on = "Head"
+    z = HC.z + 0.5
+    hx, hy = HAIR_HALF.x + 0.03, HAIR_HALF.y + 0.03
+    p.band("Leather", Vector((0, 0.04, 0)), hx, hy, z - 0.07, z + 0.07, thick=0.04, n=4.5, sides=20)
+    for s in (-1, 1):
+        M = T(s * 0.26, -hy - 0.04, z + 0.04) @ rotx(math.pi / 2 - 0.35)
+        p.lathe("Trim", [(0.15, -0.1), (0.19, -0.06), (0.19, 0.09), (0.15, 0.11), (0, 0.11)], 10, M)
+        p.lathe("Glow", [(0, 0.1), (0.14, 0.11), (0, 0.15)], 10, M)
+    p.box("Trim", (0.18, 0.06, 0.06), (0, -hy - 0.06, z + 0.04))
+    return p
+
+
+def h2_circlet():
+    """a fine circlet over the v2 hair with a leaf brow jewel"""
+    p = Piece("CircletHigh")
+    p.on = "Head"
+    z = HC.z + 0.42
+    p.band("Trim", Vector((0, 0.02, 0)), HAIR_HALF.x + 0.02, HAIR_HALF.y + 0.02, z - 0.04, z + 0.04, thick=0.03, n=4.5, sides=20)
+    p.slab("Trim", [(0, -0.12), (0.12, 0.02), (0, 0.22), (-0.12, 0.02)], 0.04, M=T(0, -HAIR_HALF.y - 0.06, z + 0.02), bevel=0.01)
+    p.lathe("Glow", [(0, -0.05), (0.06, 0), (0, 0.05)], 6, T(0, -HAIR_HALF.y - 0.1, z + 0.04))
+    for s in (-1, 1):
+        p.slab("Trim", [(0, -0.05), (0.2, 0.0), (0.32, 0.14), (0.12, 0.05)], 0.03, M=T(s * 0.2, -HAIR_HALF.y - 0.05, z) @ Matrix.Scale(s, 4, Vector((1, 0, 0))))
+    return p
+
+
+# ---------------------------------------------------------------- race features as real meshes
+def horn(p, mat, root, pts_dir, r0, ridges=0, sides=7):
+    pts = [V(root)] + [V(root) + V(d) for d in pts_dir]
+    n = len(pts)
+    radii = [r0 * (1 - (i / (n - 1)) ** 1.1) + 0.012 for i in range(n)]
+    p.tube(mat, pts, radii, sides)
+    for k in range(ridges):
+        t = (k + 1) / (ridges + 1) * 0.7
+        i = int(t * (n - 1))
+        a, b = pts[i], pts[min(i + 1, n - 1)]
+        c = a.lerp(b, (t * (n - 1)) % 1)
+        p.ring(mat, c, (b - a).normalized(), radii[i] * 0.95, 0.025, seg=sides, sides=3)
+
+
+def r2_horns_sweep():
+    """Cindren: short dark horns curving up and back from the temples, ridged"""
+    p = Piece("HornsSweep")
+    p.on = "Head"
+    for s in (-1, 1):
+        root = HC + Vector((s * 0.42, -0.12, 0.52))
+        horn(p, "Horn", root, [(s * 0.12, 0.05, 0.22), (s * 0.2, 0.22, 0.42), (s * 0.2, 0.48, 0.55), (s * 0.15, 0.75, 0.58)], 0.15, ridges=3)
+    return p
+
+
+def r2_horns_ram():
+    """Noxling: horns rising from the temples, curling back, down behind the ear and forward to the cheek"""
+    p = Piece("HornsRam")
+    p.on = "Head"
+    for s in (-1, 1):
+        c = Vector((s * 0.8, 0.14, HC.z + 0.12))
+        pts, rr = [], []
+        for k in range(13):
+            t = k / 12
+            a = t * 1.55 * math.pi
+            r = 0.46 - 0.24 * t
+            pts.append(c + Vector((s * (0.0 + 0.3 * t - 0.12 * (1 - t) ** 3), r * math.sin(a), r * math.cos(a))))
+            rr.append(0.19 * (1 - t) + 0.025)
+        p.tube("Horn", pts, rr, 7)
+        for k in (2, 4, 6, 8):
+            d = (pts[k + 1] - pts[k - 1]).normalized()
+            p.ring("Horn", pts[k], d, rr[k] * 0.98, 0.022, seg=7, sides=3)
+    return p
+
+
+def r2_horns_bull():
+    """Terran helm horns: big forward-up bull horns at the helm sides"""
+    p = Piece("HornsBull")
+    p.on = "Head"
+    for s in (-1, 1):
+        root = HC + Vector((s * 0.72, 0.0, 0.3))
+        horn(p, "Horn", root, [(s * 0.25, -0.02, 0.05), (s * 0.48, -0.08, 0.25), (s * 0.58, -0.15, 0.58), (s * 0.5, -0.2, 0.85)], 0.17, ridges=2, sides=8)
+        p.ring("Trim", root + Vector((s * 0.12, 0, 0.02)), (s, 0, 0.2), 0.17, 0.035, seg=8, sides=3)
+    return p
+
+
+def r2_coral():
+    """Undra antler-coral crown: a band of coral with branching tines and glowing buds"""
+    p = Piece("CoralCrown")
+    p.on = "Head"
+    z = HC.z + HAIR_HALF.z - 0.06
+    for s in (-1, 1):
+        for j, (x, ang, ln) in enumerate(((0.3, 0.3, 0.8), (0.52, 0.8, 0.6))):
+            root = Vector((s * x, -0.25 + j * 0.15, z))
+            d = Vector((s * math.sin(ang), 0.1, math.cos(ang))).normalized()
+            main = [root, root + d * ln * 0.4 + Vector((0, 0.03, 0)), root + d * ln * 0.75 + Vector((s * 0.06, 0.06, 0)), root + d * ln + Vector((s * 0.15, 0.08, 0.02))]
+            p.tube("Coral", main, [0.1, 0.08, 0.06, 0.03], 6)
+            for k, t in enumerate((0.45, 0.75)):
+                b0 = main[1].lerp(main[2], t)
+                bd = Vector((s * (0.35 if k else -0.1), 0.05, 0.25)).normalized()
+                b1 = b0 + bd * ln * 0.35
+                p.tube("Coral", [b0, b0 + bd * ln * 0.18 + Vector((0, 0, 0.03)), b1], [0.055, 0.04, 0.02], 5)
+                p.lathe("Glow", [(0, -0.06), (0.065, 0), (0, 0.065)], 6, T(*b1))
+            p.lathe("Glow", [(0, -0.08), (0.085, 0), (0, 0.085)], 6, T(*main[-1]))
+    p.band("Coral", Vector((0, 0.04, 0)), HAIR_HALF.x - 0.02, HAIR_HALF.y - 0.02, z - 0.06, z + 0.02, thick=0.04, n=4.5, sides=20, wob=0.06, seed=3)
+    for k in range(5):
+        a = (k - 2) * 0.32
+        p.lathe("Glow", [(0, -0.04), (0.04, 0), (0, 0.04)], 5, T(math.sin(a) * 0.62, -math.cos(a) * 0.62 + 0.04, z - 0.02))
+    return p
+
+
+def r2_ears_cat():
+    """big anime cat ears: rounded triangle, thick rim, fluffy inner tufts"""
+    p = Piece("EarsCatBig")
+    p.on = "Head"
+    for s in (-1, 1):
+        base = HC + Vector((s * 0.36, 0.06, HAIR_HALF.z + 0.0))
+        M = T(*base) @ roty(s * 0.32) @ rotx(-0.12)
+        outline = [(-0.27, 0), (-0.22, 0.2), (-0.1, 0.45), (0.0, 0.58), (0.08, 0.5), (0.2, 0.25), (0.27, 0)]
+        p.slab("Hair", outline, 0.16, M=M, bevel=0.03)
+        inner = [(-0.17, 0.04), (-0.08, 0.3), (0.0, 0.42), (0.1, 0.28), (0.17, 0.04)]
+        p.slab("Skin", inner, 0.03, M=M @ T(0, -0.085, 0))
+        for k in range(3):
+            p.lathe("Fur", [(0, 0), (0.05, 0.05), (0, 0.2 + 0.04 * k)], 4, M @ T(-0.08 + k * 0.08, -0.1, 0.04) @ rotx(-0.3))
+    return p
+
+
+def r2_ears_elf():
+    """long elf ears that read as small wing tips, swept back"""
+    p = Piece("EarsElfLong")
+    p.on = "Head"
+    for s in (-1, 1):
+        M = T(s * (HH.x - 0.02), 0.04, HC.z - 0.02) @ Matrix.Scale(s, 4, Vector((1, 0, 0))) @ rotz(0.45) @ roty(-0.12)
+        p.slab("Skin", [(0.0, -0.2), (0.12, -0.2), (0.4, 0.05), (0.95, 0.52), (0.3, 0.2), (0.0, 0.16)], 0.08, M=M, bevel=0.02)
+        p.slab("Blush", [(0.06, -0.1), (0.3, 0.04), (0.7, 0.36), (0.25, 0.13), (0.06, 0.08)], 0.02, M=M @ T(0, -0.045, 0))
+    return p
+
+
+def r2_tail_cat():
+    """a long curving cat tail with a fluffy cream tip"""
+    p = Piece("TailCat")
+    p.on = "LowerTorso"
+    pts, rr = [], []
+    for i in range(12):
+        t = i / 11
+        pts.append(Vector((-0.3 * math.sin(t * 2.6), LH.y + 0.05 + 0.85 * t, LC.z - 0.05 - 0.95 * t + 1.9 * t * t)))
+        rr.append(0.13 - 0.02 * t)
+    p.tube("Hair", pts, rr, 8)
+    d = (pts[-1] - pts[-2]).normalized()
+    tipc = pts[-1] + d * 0.12
+    p.lathe("Fur", [(0, -0.18), (0.15, -0.1), (0.17, 0.05), (0.1, 0.18), (0, 0.24)], 8, T(*tipc) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
+    p.ring("Trim", pts[8], (pts[9] - pts[7]).normalized(), 0.13, 0.035, seg=8, sides=3)
+    return p
+
+
+def r2_lute():
+    """the Melodin lute slung across the back: bowl-backed pear body, rose, bent pegbox, strings, strap"""
+    p = Piece("LuteBack")
+    p.on = "UpperTorso"
+    c = Vector((0.2, UH.y + 0.3, UC.z - 0.4))
+    ax = Vector((-0.5, 0, 1)).normalized()
+    yv = Vector((0, 1, 0))
+    xv = yv.cross(ax)
+    R = Matrix((xv, yv, ax)).transposed().to_4x4()
+    M = T(*c) @ R @ Matrix.Scale(0.42, 4, Vector((0, 1, 0)))
+    p.lathe("Wood", [(0, -0.62), (0.32, -0.55), (0.48, -0.3), (0.5, -0.05), (0.4, 0.25), (0.22, 0.48), (0.08, 0.62)], 14, M)
+    face = c - yv * 0.215
+    p.ring("Trim", face + ax * 0.08, yv, 0.13, 0.025, seg=12, sides=3)
+    p.lathe("Ink", [(0, 0), (0.11, 0), (0, 0.01)], 10, T(*(face + ax * 0.08 - yv * 0.005)) @ rotx(math.pi / 2))
+    p.box("Trim", (0.3, 0.05, 0.07), face - ax * 0.32 - yv * 0.02, R=R.to_3x3())
+    neck0 = c + ax * 0.5 - yv * 0.08
+    neck1 = c + ax * 1.4 - yv * 0.08
+    p.tube("Wood", [neck0, neck1], [0.085, 0.07], 6)
+    p.tube("Ink", [neck0 - yv * 0.07, neck1 - yv * 0.06], [0.05, 0.045], 4, squash=0.35, a0=(0, 1, 0))
+    head1 = neck1 + (ax + yv * 1.1).normalized() * 0.42
+    p.tube("Trim", [neck1, head1], [0.085, 0.06], 5)
+    for k in range(3):
+        q = neck1.lerp(head1, 0.25 + k * 0.3)
+        p.tube("Trim", [q + xv * 0.13, q - xv * 0.13], [0.025, 0.025], 4)
+    for k in range(4):
+        dx = xv * (k - 1.5) * 0.045
+        p.tube("Paper", [face - ax * 0.32 - yv * 0.05 + dx, neck1 - yv * 0.11 + dx * 0.6], [0.008, 0.008], 3)
+    for yy in (-UH.y - 0.06, UH.y + 0.06):
+        sgn = 1 if yy > 0 else -1
+        p.tube("Leather", [Vector((-0.72, yy, UC.z + 0.86)), Vector((0.05, yy + sgn * 0.05, UC.z + 0.1)), Vector((0.82, yy, UC.z - 0.72))], [0.07, 0.07, 0.07], 4, squash=0.3, a0=(0, 1, 0))
+    return p
+
+
+# ---------------------------------------------------------------- garments v2
+def t2_kimono():
+    """Moonmere wrap kimono: crossed collar band, wide obi with a back knot, long skirt, hanging sleeves"""
+    p = Piece("Kimono")
+    p.on = "UpperTorso"
+    torso_shell(p, "C1", UC.z - 0.85, UC.z + 0.85, grow=0.06)
+    for s in (-1, 1):
+        p.slab("C3", [(-0.1, 0), (0.08, 0), (0.62, 1.72), (0.42, 1.74)], 0.04, M=T(0, -UH.y - 0.09, UC.z - 0.86) @ Matrix.Scale(s, 4, Vector((1, 0, 0))))
+    p.slab("Trim", [(-0.02, 0), (0.06, 0), (0.56, 1.6), (0.5, 1.62)], 0.02, M=T(0, -UH.y - 0.115, UC.z - 0.8))
+    p.band("C2", Vector((0, 0, 0)), UH.x + 0.1, UH.y + 0.1, UC.z - 0.85, UC.z - 0.42, thick=0.05)
+    p.band("Trim", Vector((0, 0, 0)), UH.x + 0.14, UH.y + 0.14, UC.z - 0.66, UC.z - 0.6, thick=0.02)
+    kc = Vector((0, UH.y + 0.22, UC.z - 0.6))
+    for s in (-1, 1):
+        p.slab("C2", [(0, -0.2), (0.45, -0.32), (0.5, 0.3), (0, 0.2)], 0.1, M=T(*kc) @ Matrix.Scale(s, 4, Vector((1, 0, 0))), bevel=0.03)
+        p.slab("C2", [(-0.1, 0), (0.1, 0), (0.18 * s, -0.75), (0.0, -0.7)], 0.06, M=T(*(kc + Vector((s * 0.15, 0.02, -0.15)))))
+    p.box("C2", (0.3, 0.24, 0.42), kc + Vector((0, 0.02, 0)), bevel=0.05)
+    p.on = "LowerTorso"
+
+    def P(u, v):
+        t = u * TAU - math.pi / 2
+        z = LC.z + 0.22 - v * 2.2
+        fl = 1 + 0.18 * v
+        x, y = rbox(t, (LH.x + 0.08) * fl, (LH.y + 0.1) * fl, 3.5)
+        return Vector((x, y, z))
+    p.sheet("C1", P, 28, 4, 0.05, closed=True, keep=lambda u, v: not (u < 0.03 or u > 0.97) or v < 0.3)
+    p.sheet("C3", lambda u, v: Vector((0.05 + 0.25 * u * v, -LH.y - 0.2 - 0.05 * v, LC.z + 0.2 - v * 2.15)), 2, 4, 0.04)
+    for s in (-1, 1):
+        part = "LeftLowerArm" if s > 0 else "RightLowerArm"
+        ac = B(part)[0]
+
+        def Ps(u, v, ac=ac, s=s):
+            a = u * TAU
+            r = 0.62 + 0.25 * v
+            return Vector((ac.x + math.cos(a) * r * 0.95, ac.y + math.sin(a) * r * 0.85 + 0.12 * v, ac.z + 0.7 - v * 1.35 - 0.25 * v * max(0, math.sin(a))))
+        p.sheet("C1", Ps, 14, 3, 0.04, closed=True, part=part)
+        p.band("C3", Vector((ac.x, ac.y + 0.12, 0)), 0.85 * 0.95, 0.87 * 0.85, ac.z - 0.68, ac.z - 0.56, thick=0.03, part=part, n=2.0, sides=14)
+    return p
+
+
+def t2_dress():
+    """Melodin dress: fitted bodice with lacing, puffed sleeves, two ruffled tiers, a bow at the back"""
+    p = Piece("Dress")
+    p.on = "UpperTorso"
+    torso_shell(p, "C1", UC.z - 0.85, UC.z + 0.72, grow=0.05)
+    p.sheet("C2", lambda u, v: Vector((math.sin((u - 0.5) * 4.0) * (0.6 + 0.05 * v), math.cos((u - 0.5) * 4.0) * (0.45 + 0.04 * v) + 0.04, UC.z + 0.66 + v * 0.14)), 12, 1, 0.05)
+    for k in range(4):
+        z = UC.z - 0.6 + k * 0.3
+        p.tube("Trim", [(-0.16, -UH.y - 0.09, z), (0.16, -UH.y - 0.09, z + 0.15)], [0.02, 0.02], 3)
+        p.tube("Trim", [(0.16, -UH.y - 0.09, z), (-0.16, -UH.y - 0.09, z + 0.15)], [0.02, 0.02], 3)
+    p.slab("C2", [(-0.3, 0), (0.3, 0), (0.18, 1.35), (-0.18, 1.35)], 0.03, M=T(0, -UH.y - 0.07, UC.z - 0.82))
+    for s in (-1, 1):
+        part = "LeftUpperArm" if s > 0 else "RightUpperArm"
+        ac = B(part)[0]
+        p.lathe("C1", [(0.3, -0.35), (0.6, -0.25), (0.66, 0.05), (0.55, 0.32), (0.2, 0.42)], 10, T(ac.x + s * 0.03, ac.y, ac.z + 0.25), part=part)
+        p.ring("C2", Vector((ac.x + s * 0.03, ac.y, ac.z - 0.1)), (0, 0, 1), 0.56, 0.045, seg=12, sides=4, tilt=Vector((1, 0, 0)), part=part)
+    bc = Vector((0, UH.y + 0.12, UC.z - 0.75))
+    for s in (-1, 1):
+        p.slab("C2", [(0, -0.05), (0.42, -0.25), (0.45, 0.25), (0, 0.05)], 0.08, M=T(*bc) @ Matrix.Scale(s, 4, Vector((1, 0, 0))), bevel=0.025)
+        p.slab("C2", [(-0.07, 0), (0.07, 0), (0.2 * s + 0.07, -1.0), (0.2 * s - 0.07, -0.95)], 0.05, M=T(*(bc + Vector((s * 0.08, 0.02, -0.05)))))
+    p.box("Trim", (0.18, 0.12, 0.18), bc, bevel=0.04)
+    p.on = "LowerTorso"
+    for tier, (z0, ln, fl, mat, n) in enumerate(((LC.z + 0.2, 1.2, 0.4, "C1", 9), (LC.z - 0.8, 1.15, 0.45, "C1", 11))):
+        def P(u, v, z0=z0, ln=ln, fl=fl, n=n, tier=tier):
+            t = u * TAU - math.pi / 2
+            z = z0 - v * ln
+            k = 1 + tier * 0.32 + fl * v
+            x, y = rbox(t, (LH.x + 0.08) * k, (LH.y + 0.1) * k, 2.6)
+            r = 1 + 0.06 * math.sin(u * TAU * n) * v
+            return Vector((x * r, y * r, z))
+        p.sheet(mat, P, 36, 3, 0.045, closed=True)
+        z1 = z0 - ln
+
+        def Pt(u, v, z1=z1, fl=fl, n=n, tier=tier):
+            t = u * TAU - math.pi / 2
+            k = 1 + tier * 0.32 + fl + 0.04
+            x, y = rbox(t, (LH.x + 0.08) * k, (LH.y + 0.1) * k, 2.6)
+            r = 1 + 0.06 * math.sin(u * TAU * n)
+            return Vector((x * r, y * r, z1 + 0.14 - v * 0.17))
+        p.sheet("C2", Pt, 36, 1, 0.035, closed=True)
+    p.band("Trim", Vector((0, 0, 0)), LH.x + 0.1, LH.y + 0.12, LC.z + 0.05, LC.z + 0.16, thick=0.03)
+    return p
+
+
+def t2_tunic():
+    """Elderwood tunic: leaf-cut hem, high wrap collar, diagonal belt with a leaf clasp"""
+    p = Piece("TunicLeaf")
+    p.on = "UpperTorso"
+    torso_shell(p, "C1", UC.z - 0.85, UC.z + 0.85, grow=0.055)
+    p.sheet("C2", lambda u, v: Vector((math.sin((u - 0.5) * 4.6) * (0.56 + 0.12 * v), math.cos((u - 0.5) * 4.6) * (0.42 + 0.1 * v) + 0.05, UC.z + 0.8 + v * 0.26)), 12, 1, 0.05)
+    p.slab("C2", [(0, 0), (0.12, 0), (0.6, 1.0), (0.48, 1.05)], 0.035, M=T(-0.05, -UH.y - 0.085, UC.z + 0.0))
+    p.tube("Leather", [(0.95, -UH.y - 0.08, UC.z + 0.85), (0.0, -UH.y - 0.1, UC.z - 0.05), (-0.95, -UH.y - 0.06, UC.z - 0.8)], [0.07, 0.07, 0.07], 4, squash=0.3, a0=(0, 1, 0))
+    p.slab("Trim", [(0, -0.14), (0.09, 0), (0, 0.16), (-0.09, 0)], 0.04, M=T(0.05, -UH.y - 0.15, UC.z - 0.1), bevel=0.01)
+    p.on = "LowerTorso"
+    p.band("Leather", Vector((0, 0, 0)), LH.x + 0.08, LH.y + 0.08, LC.z - 0.05, LC.z + 0.12, thick=0.05)
+    for i in range(10):
+        a = i / 10 * TAU
+        nx, ny = math.sin(a), -math.cos(a)
+        x, y = rbox(a - math.pi / 2, LH.x + 0.12, LH.y + 0.14, 4)
+        x, y = -y if False else x, y
+        cx, cy = math.cos(a - math.pi / 2), math.sin(a - math.pi / 2)
+        px, py = rbox(a - math.pi / 2, LH.x + 0.12, LH.y + 0.14, 4)
+        R = rotz(math.atan2(py, px) - math.pi / 2)
+        tilt = 0.18
+        M = T(px, py, LC.z) @ R @ rotx(-tilt)
+        mat = "C1" if i % 2 else "C2"
+        p.slab(mat, [(-0.34, 0.05), (0.34, 0.05), (0.26, -0.7), (0.0, -1.05), (-0.26, -0.7)], 0.035, M=M @ T(0, 0.02 * (i % 2), 0))
+    return p
+
+
+# ---------------------------------------------------------------- job props v2
+def p2_broom():
+    p = Piece("Broom")
+    p.on = "RightHand"
+    c = RHc + Vector((0, -0.1, -0.1))
+    p.tube("Wood", [c + Vector((0, 0.05, 1.9)), c + Vector((0, -0.05, -1.1))], [0.06, 0.06], 6)
+    b = c + Vector((0, -0.08, -1.1))
+    p.lathe("Fur", [(0.08, 0.12), (0.2, -0.05), (0.32, -0.6), (0.3, -0.72), (0, -0.74)], 9, T(*b), sx=1.0)
+    p.ring("C3", b + Vector((0, 0, 0.02)), (0, 0, 1), 0.13, 0.04, seg=9, sides=3)
+    p.ring("C3", b + Vector((0, 0, -0.2)), (0, 0, 1), 0.23, 0.03, seg=9, sides=3)
+    return p
+
+
+def p2_pickaxe():
+    p = Piece("Pickaxe")
+    p.on = "RightHand"
+    c = RHc + Vector((0, -0.05, 0))
+    top = c + Vector((0, -0.25, 1.75))
+    p.tube("Wood", [c + Vector((0, 0.05, -0.4)), top], [0.065, 0.06], 6)
+    p.tube("Leather", [c + Vector((0, 0.02, -0.25)), c + Vector((0, -0.02, 0.15))], [0.08, 0.08], 6)
+    d = Vector((0, -1, 0.14)).normalized()
+    p.tube("Metal", [top - d * 0.75 + Vector((0, 0, -0.18)), top - d * 0.4 + Vector((0, 0, -0.04)), top, top + d * 0.4 + Vector((0, 0, -0.04)), top + d * 0.8 + Vector((0, 0, -0.2))], [0.015, 0.06, 0.1, 0.06, 0.015], 5, squash=0.7, a0=(1, 0, 0))
+    p.box("Metal", (0.18, 0.18, 0.22), top, bevel=0.03)
+    return p
+
+
+def p2_hammer():
+    p = Piece("SmithHammer")
+    p.on = "RightHand"
+    c = RHc + Vector((0, -0.05, 0))
+    top = c + Vector((0, -0.25, 1.0))
+    p.tube("Wood", [c + Vector((0, 0.05, -0.3)), top], [0.055, 0.05], 6)
+    p.box("Metal", (0.24, 0.6, 0.24), top + Vector((0, 0.05, 0.05)), R=Matrix.Rotation(-0.24, 3, "X"), bevel=0.04)
+    p.lathe("Metal", [(0, 0), (0.12, 0), (0.12, 0.08), (0, 0.1)], 6, T(*(top + Vector((0, -0.25, 0.1)))) @ rotx(math.pi / 2 - 0.24))
+    p.tube("Leather", [c + Vector((0, 0.02, -0.2)), c + Vector((0, -0.02, 0.15))], [0.07, 0.07], 6)
+    return p
+
+
+def p2_crate():
+    """a crate carried on the right shoulder"""
+    p = Piece("Crate")
+    p.on = "UpperTorso"
+    c = Vector((-1.2, 0.05, UC.z + 1.25))
+    R = Matrix.Rotation(0.12, 3, "Y")
+    p.box("Wood", (1.15, 1.0, 0.85), c, R=R, bevel=0.03)
+    for dz in (-0.3, 0.3):
+        p.box("Trim", (1.2, 1.05, 0.1), c + R @ Vector((0, 0, dz)), R=R, bevel=0.015)
+    for sx in (-1, 1):
+        p.box("Trim", (0.1, 1.06, 0.88), c + R @ Vector((sx * 0.52, 0, 0)), R=R, bevel=0.015)
+    for k in range(3):
+        p.lathe("Glow" if k == 1 else "Paper", [(0, -0.1), (0.12, 0), (0, 0.1)], 6, T(*(c + R @ Vector((-0.3 + k * 0.3, 0, 0.47)))))
+    return p
+
+
+def p2_hoe():
+    p = Piece("Hoe")
+    p.on = "RightHand"
+    c = RHc + Vector((0, -0.05, 0))
+    top = c + Vector((0, -0.2, 2.0))
+    p.tube("Wood", [c + Vector((0, 0.05, -0.5)), top], [0.055, 0.05], 6)
+    p.slab("Metal", [(-0.2, 0), (0.2, 0), (0.24, -0.5), (-0.24, -0.5)], 0.04, M=T(*(top + Vector((0, -0.15, 0)))) @ rotx(-1.0), bevel=0.01)
+    return p
+
+
+def p2_bell():
+    p = Piece("Handbell")
+    p.on = "RightHand"
+    c = RHc + Vector((0, -0.15, 0.0))
+    p.tube("Wood", [c + Vector((0, 0, -0.1)), c + Vector((0, 0, 0.35))], [0.06, 0.06], 6)
+    p.lathe("Trim", [(0, 0.85), (0.1, 0.85), (0.16, 0.75), (0.2, 0.5), (0.32, 0.35), (0.3, 0.33), (0, 0.38)], 10, T(*c) @ Matrix.Scale(1, 4))
+    return p
+
+
+def p2_sack():
+    """a cloth sack slung over the left shoulder"""
+    p = Piece("Sack")
+    p.on = "UpperTorso"
+    c = Vector((0.75, UH.y + 0.45, UC.z + 0.55))
+    p.lathe("Wrap", [(0, -0.6), (0.4, -0.5), (0.52, -0.1), (0.45, 0.3), (0.18, 0.55), (0.1, 0.7), (0.18, 0.85), (0, 0.85)], 9, T(*c) @ rotx(0.4) @ roty(-0.3), sx=1.15)
+    p.ring("Leather", c + Vector((0.1, 0.25, 0.6)), (0.3, 0.4, 1), 0.12, 0.03, seg=8, sides=3)
+    p.tube("Leather", [Vector((0.7, -0.4, UC.z + 0.92)), Vector((0.8, UH.y + 0.25, UC.z + 1.05))], [0.04, 0.04], 4)
+    return p
+
+
+V2_FN = [make_face(k, v) for k, v in FACES.items()] + [
+    h2_goggles, h2_circlet, h2_swept, h2_twintails, h2_flowing, h2_spiky, h2_topknot, h2_braid, h2_mane, h2_bob, h2_shaggy, h2_crop,
+    r2_horns_sweep, r2_horns_ram, r2_horns_bull, r2_coral, r2_ears_cat, r2_ears_elf, r2_tail_cat, r2_lute,
+    t2_kimono, t2_dress, t2_tunic, p2_broom, p2_pickaxe, p2_hammer, p2_crate, p2_hoe, p2_bell, p2_sack]
+
+
 PIECES_FN = [h_hoodscarf, h_cowl, h_magehat, h_helm, h_circlet, h_bakercap, h_strawhat, h_headwrap, h_goggles,
              r_messy, r_long, r_bun, r_ponytail, r_spiky, r_braids, b_braided, b_short, e_elf, e_cat,
              t_vest, t_harness, t_chains, t_breastplate, t_pauldrons, t_pauldron_big, t_apron, t_robe, t_cloak, t_capelong, t_mantle,
@@ -1500,7 +2324,7 @@ PIECES_FN = [h_hoodscarf, h_cowl, h_magehat, h_helm, h_circlet, h_bakercap, h_st
              w_studbelt, w_moonbelt, w_tattered, w_pouches, w_faulds,
              a_bracers, a_gauntlets, a_gloves, a_cuffs, l_boots, l_greaves, l_wraps,
              p_tome, p_lantern, p_tongs, p_peel, p_basket, p_rod, p_scroll, p_teapot, p_ladle,
-             h_witchhat, h_tophat, t_longcoat, w_bucklebelt, t_orbcharm, f_soft, f_stern, f_closed, f_old]
+             h_witchhat, h_tophat, t_longcoat, w_bucklebelt, t_orbcharm, f_soft, f_stern, f_closed, f_old] + V2_FN
 
 
 def materials():
@@ -1547,7 +2371,9 @@ print("TOTAL TRIS", total, "PIECES", len(PARTS), "MESHES", sum(len(v) for v in P
 CASTFILE = json.load(open(os.path.join(HERE, "npc_cast.json")))
 MOUNTS = CASTFILE["mounts"]
 CAST = CASTFILE["cast"]
-for ch in CAST:
+for tid, ch in CASTFILE.get("townsfolk", {}).items():
+    ch["id"] = tid
+for ch in CAST + list(CASTFILE.get("townsfolk", {}).values()):
     for w in ch.get("weapons", []):
         base = dict(MOUNTS[w["mount"]])
         base.update({k: v for k, v in w.items() if k != "mount"})
@@ -1645,6 +2471,30 @@ WPAL = {
 }
 
 
+def auto_colour(ch, mat):
+    """Skin and Blush follow the body skin unless the cast gives them (npc_looks.py does the same)"""
+    sk = ch.get("skin")
+    if not sk:
+        return None
+    if mat == "Skin":
+        return sk
+    if mat == "Blush":
+        return [round(a + (b - a) * 0.4) for a, b in zip(sk, (226, 110, 110))]
+    return None
+
+
+EXTRA_DEFAULT = {"horns": "HornsSweep", "coral": "CoralCrown", "tail": "TailCat", "lute": "LuteBack"}
+
+
+def extra_piece(e):
+    """the kit piece and colours that carry a race extra (NpcRigService.extra does the same in game)"""
+    name = e.get("piece") or EXTRA_DEFAULT.get(e.get("kind"), "")
+    c = e.get("colour")
+    cols = {"Horn": c, "Coral": c, "Hair": c, "Glow": e.get("glow"), "Fur": e.get("tip"), "Wood": e.get("wood"),
+            "Trim": e.get("trim"), "Leather": e.get("strap")}
+    return name, {k: v for k, v in cols.items() if v}
+
+
 def character(ch, coll, x0):
     """everything one character wears, previewed at x offset x0"""
     mats = {}
@@ -1656,9 +2506,21 @@ def character(ch, coll, x0):
             m = mats.get(mat + "_" + ch["id"])
             if not m:
                 m = MATOBJ[mat].copy()
-                rgb = ch["colours"].get(mat) or PREVIEW[mat]
+                rgb = ch["colours"].get(mat) or auto_colour(ch, mat) or PREVIEW[mat]
                 set_colour(m, rgb, mat == "Glow")
                 mats[mat + "_" + ch["id"]] = m
+            ob.data = src.data.copy()
+            ob.data.materials[0] = m
+            ob.scale = (wsc, wsc, hsc)
+            ob.hide_render = False
+            coll.objects.link(ob)
+            obs.append(ob)
+    for e in ch.get("extras", []):
+        name, cols = extra_piece(e)
+        for mat, part, src, cen, size, tris in PARTS.get(name, []):
+            ob = src.copy()
+            m = MATOBJ[mat].copy()
+            set_colour(m, cols.get(mat) or ch["colours"].get(mat) or PREVIEW[mat], mat == "Glow")
             ob.data = src.data.copy()
             ob.data.materials[0] = m
             ob.scale = (wsc, wsc, hsc)
@@ -1718,7 +2580,10 @@ if "--render" in ARGS or "--sheet" in ARGS:
     scene.camera = cam
     cam.data.lens = 85
     want = ARGS[ARGS.index("--render") + 1].split(",") if "--render" in ARGS else ["all"]
-    chars = [c for c in CAST if "all" in want or c["id"] in want]
+    pool = CAST + list(CASTFILE.get("townsfolk", {}).values())
+    if "--gallery" in ARGS:
+        pool = json.load(open(ARGS[ARGS.index("--gallery") + 1]))
+    chars = [c for c in pool if "all" in want or c["id"] in want or ("tf" in want and c["id"].startswith("tf_")) or ("named" in want and not c["id"].startswith("tf_"))]
     if "--sheet" in ARGS:
         coll = bpy.data.collections.new("sheet")
         scene.collection.children.link(coll)
@@ -1730,12 +2595,13 @@ if "--render" in ARGS or "--sheet" in ARGS:
                 ob.location.z -= (i // per) * 8.0
         span = per * 4.4
         cam.data.type = "ORTHO"
-        cam.data.ortho_scale = span
+        cam.data.ortho_scale = max(span, rows * 8.0)
         mid = Vector(((per - 1) * 4.4 / 2, 0, 3.4 - (rows - 1) * 4.0))
         cam.location = mid + Vector((0, -40, 1.5))
         cam.rotation_euler = (mid - cam.location).to_track_quat("-Z", "Y").to_euler()
-        scene.render.resolution_x, scene.render.resolution_y = 2100, int(2100 * rows * 8.0 / span)
-        scene.render.filepath = os.path.join(out, "sheet_" + ("all" if "all" in want else "_".join(want)) + ".png")
+        res = int(ARGS[ARGS.index("--res") + 1]) if "--res" in ARGS else 2100
+        scene.render.resolution_x, scene.render.resolution_y = res, int(res * rows * 8.0 / span)
+        scene.render.filepath = ARGS[ARGS.index("--out") + 1] if "--out" in ARGS else os.path.join(out, "sheet_" + ("all" if "all" in want else "_".join(want)) + ".png")
         bpy.ops.render.render(write_still=True)
     else:
         for ch in chars:
@@ -1769,7 +2635,7 @@ if "--export" in ARGS:
         o.hide_render = False
         o.select_set(True)
     bpy.context.view_layer.objects.active = next(iter(kit.objects))
-    path = os.path.join(HERE, "out", "NpcKit.fbx")
+    path = os.path.join(HERE, "out", "NpcKitV2.fbx")
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"},
         global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
         bake_space_transform=True, mesh_smooth_type="FACE", use_triangles=True, colors_type="NONE", add_leaf_bones=False, bake_anim=False)

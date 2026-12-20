@@ -178,9 +178,9 @@
     36
    ],
    "wear": [
-    "FaceStern",
-    "Goggles",
-    "HairSpiky",
+    "FaceFierce",
+    "GogglesUp",
+    "HairMane",
     "FlowScarf",
     "Apron",
     "Gloves",
@@ -251,7 +251,7 @@
       44,
       40
      ],
-     "size": 1.15
+     "piece": "HornsSweep"
     }
    ]
   },
@@ -276,7 +276,7 @@
     60
    ],
    "wear": [
-    "FaceStern",
+    "FaceSharp",
     "Helm",
     "BeardBraided",
     "Breastplate",
@@ -363,9 +363,9 @@
     34
    ],
    "wear": [
-    "FaceOld",
-    "Goggles",
-    "HairBun",
+    "FaceElder",
+    "GogglesUp",
+    "HairTopKnot",
     "Mantle",
     "Chains",
     "Cuffs",
@@ -465,7 +465,7 @@
     46
    ],
    "wear": [
-    "FaceStern",
+    "FaceGrin",
     "Helm",
     "BeardShort",
     "Breastplate",
@@ -541,8 +541,8 @@
       186,
       160
      ],
-     "size": 1.1,
-     "on": "helm"
+     "on": "helm",
+     "piece": "HornsBull"
     }
    ],
    "weapons": [
@@ -577,19 +577,16 @@
     78
    ],
    "wear": [
-    "FaceSoft",
-    "HairLong",
-    "Robe",
-    "FlowScarf",
-    "MoonBelt",
-    "Cuffs",
+    "FaceSerene",
+    "HairFlowing",
+    "Kimono",
     "Teapot"
    ],
    "colours": {
     "C1": [
-     36,
-     40,
-     78
+     58,
+     104,
+     196
     ],
     "C2": [
      36,
@@ -597,9 +594,9 @@
      78
     ],
     "C3": [
-     130,
-     118,
-     220
+     200,
+     210,
+     228
     ],
     "Leather": [
      30,
@@ -612,9 +609,9 @@
      204
     ],
     "Trim": [
-     200,
-     210,
-     228
+     130,
+     118,
+     220
     ],
     "Glow": [
      150,
@@ -647,13 +644,13 @@
     {
      "kind": "coral",
      "colour": [
+      96,
       150,
-      206,
-      255
+      226
      ],
      "glow": [
-      190,
-      230,
+      150,
+      206,
       255
      ]
     }
@@ -680,9 +677,9 @@
     78
    ],
    "wear": [
-    "FaceClosed",
+    "FaceWeary",
     "StrawHat",
-    "HairPonytail",
+    "HairBraid",
     "Vest",
     "Sash",
     "LegWraps",
@@ -745,6 +742,11 @@
      220,
      224,
      236
+    ],
+    "Eye": [
+     96,
+     150,
+     226
     ]
    },
    "race": "Undra"
@@ -770,9 +772,9 @@
     46
    ],
    "wear": [
-    "FaceStern",
+    "FaceSharp",
     "Cowl",
-    "HairMessy",
+    "HairSwept",
     "Harness",
     "MoonBelt",
     "Gauntlets",
@@ -870,9 +872,11 @@
     60
    ],
    "wear": [
-    "FaceClosed",
+    "FaceGrin",
     "StrawHat",
-    "HairMessy",
+    "HairCrop",
+    "EarsElfLong",
+    "TunicLeaf",
     "Apron",
     "LegWraps",
     "Basket"
@@ -937,6 +941,16 @@
      250,
      236,
      196
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "C1": [
+     96,
+     150,
+     70
     ]
    },
    "race": "Zephyrin"
@@ -962,9 +976,9 @@
     44
    ],
    "wear": [
-    "FaceSoft",
-    "EarsCat",
-    "HairLong",
+    "FaceBright",
+    "EarsCatBig",
+    "HairMane",
     "Vest",
     "Mantle",
     "StudBelt",
@@ -1053,6 +1067,11 @@
       214,
       172,
       84
+     ],
+     "tip": [
+      250,
+      236,
+      196
      ]
     }
    ]
@@ -1078,22 +1097,20 @@
     58
    ],
    "wear": [
-    "FaceStern",
+    "FaceSly",
     "HoodScarf",
-    "EarsElf",
-    "HairMessy",
-    "Vest",
+    "EarsElfLong",
+    "HairSwept",
+    "TunicLeaf",
     "Chains",
-    "StudBelt",
-    "TatteredSkirt",
     "Bracers",
     "Boots"
    ],
    "colours": {
     "C1": [
-     250,
-     236,
-     196
+     92,
+     142,
+     64
     ],
     "C2": [
      74,
@@ -1189,8 +1206,8 @@
     40
    ],
    "wear": [
-    "FaceStern",
-    "HairSpiky",
+    "FaceFierce",
+    "HairSpikyBack",
     "Breastplate",
     "PauldronBig",
     "Tabard",
@@ -1278,7 +1295,7 @@
       44,
       40
      ],
-     "size": 1.15
+     "piece": "HornsSweep"
     }
    ]
   },
@@ -1303,9 +1320,9 @@
     52
    ],
    "wear": [
-    "FaceSoft",
+    "FaceSly",
     "WitchHat",
-    "HairMessy",
+    "HairShaggy",
     "LongCoat",
     "Mantle",
     "BuckleBelt",
@@ -1387,11 +1404,11 @@
     {
      "kind": "horns",
      "colour": [
-      110,
-      80,
-      170
+      70,
+      52,
+      100
      ],
-     "size": 0.7
+     "piece": "HornsRam"
     }
    ]
   },
@@ -1416,7 +1433,7 @@
     40
    ],
    "wear": [
-    "FaceStern",
+    "FaceKind",
     "Helm",
     "Breastplate",
     "Pauldrons",
@@ -1492,8 +1509,8 @@
       228,
       212
      ],
-     "size": 0.9,
-     "on": "helm"
+     "on": "helm",
+     "piece": "HornsBull"
     }
    ]
   },
@@ -1518,9 +1535,9 @@
     40
    ],
    "wear": [
-    "FaceSoft",
-    "EarsCat",
-    "HairBun",
+    "FaceKind",
+    "EarsCatBig",
+    "HairBob",
     "Apron",
     "Robe",
     "Cuffs",
@@ -1591,6 +1608,11 @@
      214,
      160,
      120
+    ],
+    "Fur": [
+     250,
+     236,
+     196
     ]
    },
    "race": "Felyn",
@@ -1601,6 +1623,11 @@
       120,
       74,
       50
+     ],
+     "tip": [
+      250,
+      236,
+      196
      ]
     }
    ]
@@ -1626,10 +1653,9 @@
     40
    ],
    "wear": [
-    "FaceSoft",
-    "HairMessy",
-    "EarsElf",
-    "FlowScarf",
+    "FaceBright",
+    "HairSwept",
+    "EarsElfLong",
     "Vest",
     "StudBelt",
     "Pouches",
@@ -1733,9 +1759,10 @@
     58
    ],
    "wear": [
-    "FaceStern",
+    "FaceGruff",
+    "GogglesUp",
+    "HairCrop",
     "BeardBraided",
-    "Goggles",
     "Apron",
     "Gloves",
     "StudBelt",
@@ -1818,13 +1845,12 @@
     40
    ],
    "wear": [
-    "FaceClosed",
-    "Headwrap",
-    "EarsCat",
-    "HairPonytail",
+    "FaceSerene",
+    "BakerCap",
+    "EarsCatBig",
+    "HairTwinTails",
+    "Dress",
     "Apron",
-    "Robe",
-    "Cuffs",
     "Ladle"
    ],
    "colours": {
@@ -1834,9 +1860,9 @@
      178
     ],
     "C2": [
+     250,
      236,
-     228,
-     212
+     196
     ],
     "C3": [
      236,
@@ -1854,9 +1880,9 @@
      208
     ],
     "Trim": [
-     192,
-     146,
-     70
+     214,
+     172,
+     84
     ],
     "Wood": [
      87,
@@ -1882,6 +1908,16 @@
      240,
      208,
      186
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "Fur": [
+     250,
+     236,
+     196
     ]
    },
    "race": "Melodin"
@@ -1907,9 +1943,9 @@
     60
    ],
    "wear": [
-    "FaceOld",
+    "FaceElder",
     "TopHat",
-    "HairLong",
+    "HairFlowing",
     "LongCoat",
     "Mantle",
     "BuckleBelt",
@@ -1995,11 +2031,11 @@
     {
      "kind": "horns",
      "colour": [
-      110,
-      80,
-      170
+      70,
+      52,
+      100
      ],
-     "size": 0.75
+     "piece": "HornsRam"
     }
    ]
   },
@@ -2024,10 +2060,10 @@
     58
    ],
    "wear": [
-    "FaceOld",
-    "Circlet",
-    "HairLong",
-    "EarsElf",
+    "FaceSerene",
+    "CircletHigh",
+    "HairFlowing",
+    "EarsElfLong",
     "Robe",
     "Mantle",
     "Chains"
@@ -2128,10 +2164,10 @@
     60
    ],
    "wear": [
-    "FaceSoft",
-    "Goggles",
-    "HairPonytail",
-    "EarsElf",
+    "FaceFierce",
+    "GogglesUp",
+    "HairTopKnot",
+    "EarsElfLong",
     "FlowScarf",
     "Harness",
     "Bracers",
@@ -2234,11 +2270,10 @@
     178
    ],
    "wear": [
-    "FaceClosed",
-    "EarsCat",
-    "HairBraids",
-    "Robe",
-    "Sash",
+    "FaceKind",
+    "EarsCatBig",
+    "HairBraid",
+    "Dress",
     "Tome"
    ],
    "colours": {
@@ -2291,6 +2326,21 @@
      255,
      214,
      120
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "C2": [
+     250,
+     236,
+     196
+    ],
+    "Fur": [
+     250,
+     236,
+     196
     ]
    },
    "race": "Melodin",
@@ -2306,9 +2356,2980 @@
       214,
       172,
       84
+     ],
+     "strap": [
+      150,
+      96,
+      110
      ]
     }
    ]
   }
- ]
+ ],
+ "townsfolk": {
+  "tf_forge_1": {
+   "race": "Forgekin",
+   "faction": "forge",
+   "width": 1.15,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    214,
+    170,
+    140
+   ],
+   "shirt": [
+    70,
+    48,
+    36
+   ],
+   "pants": [
+    44,
+    36,
+    34
+   ],
+   "wear": [
+    "FaceGrin",
+    "HairCrop",
+    "BeardShort",
+    "Vest",
+    "StudBelt",
+    "LegWraps",
+    "Crate"
+   ],
+   "colours": {
+    "Hair": [
+     226,
+     226,
+     230
+    ],
+    "Eye": [
+     120,
+     86,
+     66
+    ],
+    "C2": [
+     104,
+     70,
+     50
+    ],
+    "C3": [
+     150,
+     36,
+     28
+    ],
+    "Leather": [
+     70,
+     48,
+     36
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "Wood": [
+     104,
+     74,
+     52
+    ],
+    "Wrap": [
+     176,
+     160,
+     140
+    ],
+    "Glow": [
+     214,
+     92,
+     36
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_forge_2": {
+   "race": "Cindren",
+   "faction": "forge",
+   "width": 1.1,
+   "height": 1.0,
+   "bare_arms": true,
+   "skin": [
+    176,
+    104,
+    76
+   ],
+   "shirt": [
+    44,
+    36,
+    34
+   ],
+   "pants": [
+    70,
+    48,
+    36
+   ],
+   "wear": [
+    "FaceSharp",
+    "HairSpikyBack",
+    "Apron",
+    "Gloves",
+    "Boots",
+    "SmithHammer"
+   ],
+   "colours": {
+    "Hair": [
+     168,
+     40,
+     30
+    ],
+    "Eye": [
+     214,
+     92,
+     36
+    ],
+    "Leather": [
+     104,
+     70,
+     50
+    ],
+    "Metal": [
+     64,
+     58,
+     60
+    ],
+    "Wood": [
+     88,
+     60,
+     46
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsSweep",
+     "colour": [
+      58,
+      44,
+      40
+     ]
+    }
+   ]
+  },
+  "tf_forge_3": {
+   "race": "Terran",
+   "faction": "forge",
+   "width": 1.2,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    120,
+    80,
+    56
+   ],
+   "shirt": [
+    120,
+    96,
+    74
+   ],
+   "pants": [
+    70,
+    56,
+    46
+   ],
+   "wear": [
+    "FaceWeary",
+    "GogglesUp",
+    "HairBob",
+    "Harness",
+    "StudBelt",
+    "Boots",
+    "Pickaxe"
+   ],
+   "colours": {
+    "Hair": [
+     60,
+     44,
+     34
+    ],
+    "Eye": [
+     232,
+     182,
+     84
+    ],
+    "Leather": [
+     70,
+     48,
+     36
+    ],
+    "Metal": [
+     64,
+     58,
+     60
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "Glow": [
+     214,
+     92,
+     36
+    ],
+    "Wood": [
+     88,
+     60,
+     46
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_forge_4": {
+   "race": "Forgekin",
+   "faction": "forge",
+   "width": 1.15,
+   "height": 1.02,
+   "bare_arms": false,
+   "skin": [
+    204,
+    160,
+    130
+   ],
+   "shirt": [
+    44,
+    36,
+    34
+   ],
+   "pants": [
+    64,
+    58,
+    60
+   ],
+   "wear": [
+    "FaceSharp",
+    "Helm",
+    "Breastplate",
+    "Greaves",
+    "Boots"
+   ],
+   "colours": {
+    "Metal": [
+     170,
+     172,
+     180
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "C3": [
+     150,
+     36,
+     28
+    ],
+    "Leather": [
+     70,
+     48,
+     36
+    ],
+    "Hair": [
+     226,
+     226,
+     230
+    ],
+    "Eye": [
+     86,
+     78,
+     80
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WSpear",
+     "mount": "spear"
+    }
+   ],
+   "extras": []
+  },
+  "tf_forge_5": {
+   "race": "Cindren",
+   "faction": "forge",
+   "width": 1.0,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    190,
+    116,
+    84
+   ],
+   "shirt": [
+    120,
+    86,
+    66
+   ],
+   "pants": [
+    44,
+    36,
+    34
+   ],
+   "wear": [
+    "FaceKind",
+    "HairBob",
+    "Headwrap",
+    "Robe",
+    "Cuffs",
+    "Broom"
+   ],
+   "colours": {
+    "Hair": [
+     150,
+     36,
+     28
+    ],
+    "Eye": [
+     150,
+     36,
+     28
+    ],
+    "C1": [
+     120,
+     86,
+     66
+    ],
+    "C3": [
+     86,
+     78,
+     80
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "Wood": [
+     88,
+     60,
+     46
+    ],
+    "Fur": [
+     86,
+     78,
+     80
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsSweep",
+     "colour": [
+      58,
+      44,
+      40
+     ]
+    }
+   ]
+  },
+  "tf_forge_6": {
+   "race": "Forgekin",
+   "faction": "forge",
+   "width": 1.05,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    214,
+    170,
+    140
+   ],
+   "shirt": [
+    150,
+    36,
+    28
+   ],
+   "pants": [
+    44,
+    36,
+    34
+   ],
+   "wear": [
+    "FaceSly",
+    "HairSwept",
+    "Mantle",
+    "Vest",
+    "BuckleBelt",
+    "Boots",
+    "Pouches"
+   ],
+   "colours": {
+    "Hair": [
+     200,
+     200,
+     206
+    ],
+    "Eye": [
+     232,
+     182,
+     84
+    ],
+    "C2": [
+     150,
+     36,
+     28
+    ],
+    "C3": [
+     232,
+     182,
+     84
+    ],
+    "Fur": [
+     170,
+     160,
+     150
+    ],
+    "Leather": [
+     70,
+     48,
+     36
+    ],
+    "Metal": [
+     232,
+     182,
+     84
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "Glow": [
+     214,
+     92,
+     36
+    ],
+    "Wood": [
+     88,
+     60,
+     46
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_forge_7": {
+   "race": "Cindren",
+   "faction": "forge",
+   "width": 0.95,
+   "height": 0.9,
+   "bare_arms": false,
+   "skin": [
+    196,
+    124,
+    92
+   ],
+   "shirt": [
+    86,
+    78,
+    80
+   ],
+   "pants": [
+    70,
+    48,
+    36
+   ],
+   "wear": [
+    "FaceBright",
+    "HairShaggy",
+    "GogglesUp",
+    "Apron",
+    "Bracers",
+    "Boots",
+    "Tongs"
+   ],
+   "colours": {
+    "Hair": [
+     190,
+     60,
+     40
+    ],
+    "Eye": [
+     214,
+     92,
+     36
+    ],
+    "Leather": [
+     104,
+     70,
+     50
+    ],
+    "Metal": [
+     64,
+     58,
+     60
+    ],
+    "Trim": [
+     232,
+     182,
+     84
+    ],
+    "Glow": [
+     214,
+     92,
+     36
+    ],
+    "Wrap": [
+     176,
+     160,
+     140
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsSweep",
+     "colour": [
+      58,
+      44,
+      40
+     ]
+    }
+   ]
+  },
+  "tf_forge_8": {
+   "race": "Terran",
+   "faction": "forge",
+   "width": 1.25,
+   "height": 0.98,
+   "bare_arms": false,
+   "skin": [
+    140,
+    96,
+    68
+   ],
+   "shirt": [
+    120,
+    96,
+    74
+   ],
+   "pants": [
+    70,
+    48,
+    36
+   ],
+   "wear": [
+    "FaceGruff",
+    "HairTopKnot",
+    "Apron",
+    "StudBelt",
+    "Boots",
+    "Ladle"
+   ],
+   "colours": {
+    "Hair": [
+     60,
+     44,
+     34
+    ],
+    "C3": [
+     150,
+     36,
+     28
+    ],
+    "Eye": [
+     120,
+     86,
+     66
+    ],
+    "Leather": [
+     150,
+     120,
+     90
+    ],
+    "Metal": [
+     64,
+     58,
+     60
+    ],
+    "Wood": [
+     88,
+     60,
+     46
+    ],
+    "Ink": [
+     30,
+     22,
+     20
+    ],
+    "Paper": [
+     236,
+     226,
+     210
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_moon_1": {
+   "race": "Undra",
+   "faction": "moon",
+   "width": 0.95,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    214,
+    226,
+    240
+   ],
+   "shirt": [
+    36,
+    40,
+    78
+   ],
+   "pants": [
+    36,
+    40,
+    78
+   ],
+   "wear": [
+    "FaceSerene",
+    "HairBob",
+    "Robe",
+    "Sash",
+    "Cuffs",
+    "Lantern",
+    "MoonBelt"
+   ],
+   "colours": {
+    "Hair": [
+     96,
+     150,
+     226
+    ],
+    "Eye": [
+     96,
+     150,
+     226
+    ],
+    "C1": [
+     58,
+     104,
+     196
+    ],
+    "C3": [
+     200,
+     210,
+     228
+    ],
+    "Trim": [
+     200,
+     210,
+     228
+    ],
+    "Metal": [
+     200,
+     210,
+     228
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Wood": [
+     62,
+     58,
+     74
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ],
+    "Leather": [
+     30,
+     30,
+     40
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "coral",
+     "colour": [
+      96,
+      150,
+      226
+     ],
+     "glow": [
+      150,
+      206,
+      255
+     ]
+    }
+   ]
+  },
+  "tf_moon_2": {
+   "race": "Undra",
+   "faction": "moon",
+   "width": 1.05,
+   "height": 0.97,
+   "bare_arms": false,
+   "skin": [
+    226,
+    220,
+    232
+   ],
+   "shirt": [
+    110,
+    116,
+    140
+   ],
+   "pants": [
+    36,
+    40,
+    78
+   ],
+   "wear": [
+    "FaceGrin",
+    "StrawHat",
+    "HairCrop",
+    "Vest",
+    "LegWraps",
+    "Rod"
+   ],
+   "colours": {
+    "Hair": [
+     58,
+     104,
+     196
+    ],
+    "Eye": [
+     96,
+     150,
+     226
+    ],
+    "C2": [
+     62,
+     58,
+     74
+    ],
+    "C3": [
+     58,
+     104,
+     196
+    ],
+    "Wrap": [
+     176,
+     172,
+     156
+    ],
+    "Wood": [
+     62,
+     58,
+     74
+    ],
+    "Metal": [
+     110,
+     116,
+     140
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Trim": [
+     200,
+     210,
+     228
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_moon_3": {
+   "race": "Noxling",
+   "faction": "moon",
+   "width": 0.9,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    220,
+    214,
+    232
+   ],
+   "shirt": [
+    52,
+    40,
+    76
+   ],
+   "pants": [
+    30,
+    30,
+    40
+   ],
+   "wear": [
+    "FaceKind",
+    "HairTwinTails",
+    "Kimono",
+    "Teapot"
+   ],
+   "colours": {
+    "Hair": [
+     110,
+     80,
+     170
+    ],
+    "Eye": [
+     150,
+     120,
+     230
+    ],
+    "C1": [
+     52,
+     40,
+     76
+    ],
+    "C2": [
+     36,
+     40,
+     78
+    ],
+    "C3": [
+     200,
+     210,
+     228
+    ],
+    "Trim": [
+     150,
+     120,
+     230
+    ],
+    "Metal": [
+     200,
+     210,
+     228
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsRam",
+     "colour": [
+      70,
+      52,
+      100
+     ]
+    }
+   ]
+  },
+  "tf_moon_4": {
+   "race": "Umbral",
+   "faction": "moon",
+   "width": 1.0,
+   "height": 1.02,
+   "bare_arms": false,
+   "skin": [
+    210,
+    214,
+    228
+   ],
+   "shirt": [
+    30,
+    30,
+    40
+   ],
+   "pants": [
+    30,
+    30,
+    40
+   ],
+   "wear": [
+    "FaceSerene",
+    "HairTopKnot",
+    "Kimono",
+    "LegWraps",
+    "Broom"
+   ],
+   "colours": {
+    "Hair": [
+     214,
+     218,
+     230
+    ],
+    "Eye": [
+     150,
+     206,
+     255
+    ],
+    "C1": [
+     50,
+     50,
+     64
+    ],
+    "C2": [
+     30,
+     30,
+     40
+    ],
+    "C3": [
+     200,
+     210,
+     228
+    ],
+    "Trim": [
+     200,
+     210,
+     228
+    ],
+    "Wrap": [
+     80,
+     82,
+     96
+    ],
+    "Wood": [
+     62,
+     58,
+     74
+    ],
+    "Fur": [
+     176,
+     172,
+     156
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_moon_5": {
+   "race": "Noxling",
+   "faction": "moon",
+   "width": 0.92,
+   "height": 1.04,
+   "bare_arms": false,
+   "skin": [
+    226,
+    218,
+    236
+   ],
+   "shirt": [
+    52,
+    40,
+    76
+   ],
+   "pants": [
+    30,
+    30,
+    40
+   ],
+   "wear": [
+    "FaceWeary",
+    "HairShaggy",
+    "LongCoat",
+    "BuckleBelt",
+    "Boots",
+    "Scroll"
+   ],
+   "colours": {
+    "Hair": [
+     110,
+     80,
+     170
+    ],
+    "Eye": [
+     150,
+     120,
+     230
+    ],
+    "C1": [
+     52,
+     40,
+     76
+    ],
+    "C2": [
+     40,
+     30,
+     58
+    ],
+    "C3": [
+     150,
+     120,
+     230
+    ],
+    "Fur": [
+     200,
+     210,
+     228
+    ],
+    "Leather": [
+     30,
+     30,
+     40
+    ],
+    "Metal": [
+     200,
+     210,
+     228
+    ],
+    "Trim": [
+     200,
+     210,
+     228
+    ],
+    "Wood": [
+     62,
+     58,
+     74
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsRam",
+     "colour": [
+      70,
+      52,
+      100
+     ]
+    }
+   ]
+  },
+  "tf_moon_6": {
+   "race": "Umbral",
+   "faction": "moon",
+   "width": 1.0,
+   "height": 1.04,
+   "bare_arms": false,
+   "skin": [
+    200,
+    204,
+    220
+   ],
+   "shirt": [
+    30,
+    30,
+    40
+   ],
+   "pants": [
+    30,
+    30,
+    40
+   ],
+   "wear": [
+    "FaceSharp",
+    "HairSwept",
+    "Kimono",
+    "Boots"
+   ],
+   "colours": {
+    "Hair": [
+     200,
+     206,
+     220
+    ],
+    "Eye": [
+     150,
+     206,
+     255
+    ],
+    "C1": [
+     40,
+     40,
+     52
+    ],
+    "C2": [
+     36,
+     40,
+     78
+    ],
+    "C3": [
+     80,
+     82,
+     96
+    ],
+    "Trim": [
+     200,
+     210,
+     228
+    ],
+    "Leather": [
+     42,
+     40,
+     50
+    ],
+    "Metal": [
+     80,
+     82,
+     96
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WScabbard",
+     "mount": "hip_l"
+    },
+    {
+     "kit": "WKatana",
+     "mount": "hilt_l"
+    }
+   ],
+   "extras": []
+  },
+  "tf_moon_7": {
+   "race": "Undra",
+   "faction": "moon",
+   "width": 0.95,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    210,
+    222,
+    238
+   ],
+   "shirt": [
+    58,
+    104,
+    196
+   ],
+   "pants": [
+    36,
+    40,
+    78
+   ],
+   "wear": [
+    "FaceSly",
+    "HairFlowing",
+    "Vest",
+    "MoonBelt",
+    "Cuffs",
+    "Pouches"
+   ],
+   "colours": {
+    "Hair": [
+     70,
+     120,
+     210
+    ],
+    "Eye": [
+     96,
+     150,
+     226
+    ],
+    "C2": [
+     36,
+     40,
+     78
+    ],
+    "C3": [
+     200,
+     210,
+     228
+    ],
+    "Leather": [
+     30,
+     30,
+     40
+    ],
+    "Metal": [
+     200,
+     210,
+     228
+    ],
+    "Trim": [
+     150,
+     120,
+     230
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Wood": [
+     62,
+     58,
+     74
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "coral",
+     "colour": [
+      70,
+      120,
+      210
+     ],
+     "glow": [
+      150,
+      206,
+      255
+     ]
+    }
+   ]
+  },
+  "tf_moon_8": {
+   "race": "Noxling",
+   "faction": "moon",
+   "width": 1.1,
+   "height": 0.98,
+   "bare_arms": false,
+   "skin": [
+    214,
+    208,
+    228
+   ],
+   "shirt": [
+    36,
+    40,
+    78
+   ],
+   "pants": [
+    30,
+    30,
+    40
+   ],
+   "wear": [
+    "FaceGrin",
+    "HairMane",
+    "Harness",
+    "LegWraps",
+    "Sack",
+    "Bracers"
+   ],
+   "colours": {
+    "Hair": [
+     52,
+     40,
+     76
+    ],
+    "Eye": [
+     150,
+     120,
+     230
+    ],
+    "Leather": [
+     30,
+     30,
+     40
+    ],
+    "Metal": [
+     200,
+     210,
+     228
+    ],
+    "Wrap": [
+     176,
+     172,
+     190
+    ],
+    "Ink": [
+     24,
+     22,
+     36
+    ],
+    "Paper": [
+     240,
+     242,
+     250
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsRam",
+     "colour": [
+      90,
+      70,
+      130
+     ]
+    }
+   ]
+  },
+  "tf_elder_1": {
+   "race": "Zephyrin",
+   "faction": "elder",
+   "width": 1.0,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    232,
+    200,
+    168
+   ],
+   "shirt": [
+    74,
+    104,
+    58
+   ],
+   "pants": [
+    116,
+    88,
+    60
+   ],
+   "wear": [
+    "FaceKind",
+    "StrawHat",
+    "HairSwept",
+    "EarsElfLong",
+    "Apron",
+    "LegWraps",
+    "Hoe"
+   ],
+   "colours": {
+    "Hair": [
+     96,
+     168,
+     80
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "Wrap": [
+     214,
+     172,
+     84
+    ],
+    "Leather": [
+     88,
+     62,
+     44
+    ],
+    "Metal": [
+     120,
+     120,
+     110
+    ],
+    "Wood": [
+     116,
+     88,
+     60
+    ],
+    "C3": [
+     92,
+     142,
+     64
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_elder_2": {
+   "race": "Felyn",
+   "faction": "elder",
+   "width": 0.92,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    238,
+    204,
+    164
+   ],
+   "shirt": [
+    116,
+    88,
+    60
+   ],
+   "pants": [
+    88,
+    62,
+    44
+   ],
+   "wear": [
+    "FaceBright",
+    "EarsCatBig",
+    "HairBob",
+    "Vest",
+    "TatteredSkirt",
+    "Boots",
+    "Basket"
+   ],
+   "colours": {
+    "Hair": [
+     214,
+     172,
+     84
+    ],
+    "Eye": [
+     92,
+     142,
+     64
+    ],
+    "C1": [
+     116,
+     88,
+     60
+    ],
+    "C2": [
+     88,
+     62,
+     44
+    ],
+    "C3": [
+     74,
+     104,
+     58
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "Leather": [
+     88,
+     62,
+     44
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Wood": [
+     116,
+     88,
+     60
+    ],
+    "Glow": [
+     255,
+     214,
+     120
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "tail",
+     "colour": [
+      214,
+      172,
+      84
+     ],
+     "tip": [
+      250,
+      236,
+      196
+     ]
+    }
+   ]
+  },
+  "tf_elder_3": {
+   "race": "Melodin",
+   "faction": "elder",
+   "width": 0.95,
+   "height": 0.98,
+   "bare_arms": false,
+   "skin": [
+    242,
+    212,
+    192
+   ],
+   "shirt": [
+    226,
+    160,
+    178
+   ],
+   "pants": [
+    226,
+    160,
+    178
+   ],
+   "wear": [
+    "FaceSerene",
+    "EarsCatBig",
+    "HairSwept",
+    "Dress"
+   ],
+   "colours": {
+    "Hair": [
+     232,
+     170,
+     186
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "C1": [
+     226,
+     160,
+     178
+    ],
+    "C2": [
+     250,
+     236,
+     196
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "lute",
+     "wood": [
+      150,
+      100,
+      60
+     ],
+     "trim": [
+      214,
+      172,
+      84
+     ],
+     "strap": [
+      150,
+      96,
+      110
+     ]
+    }
+   ]
+  },
+  "tf_elder_4": {
+   "race": "Zephyrin",
+   "faction": "elder",
+   "width": 0.94,
+   "height": 1.06,
+   "bare_arms": false,
+   "skin": [
+    236,
+    210,
+    180
+   ],
+   "shirt": [
+    92,
+    142,
+    64
+   ],
+   "pants": [
+    74,
+    104,
+    58
+   ],
+   "wear": [
+    "FaceSharp",
+    "HoodScarf",
+    "EarsElfLong",
+    "HairBraid",
+    "TunicLeaf",
+    "Boots"
+   ],
+   "colours": {
+    "Hair": [
+     120,
+     190,
+     100
+    ],
+    "Eye": [
+     126,
+     200,
+     170
+    ],
+    "C1": [
+     74,
+     104,
+     58
+    ],
+    "C2": [
+     92,
+     142,
+     64
+    ],
+    "C3": [
+     214,
+     172,
+     84
+    ],
+    "Leather": [
+     116,
+     88,
+     60
+    ],
+    "Metal": [
+     214,
+     172,
+     84
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Wrap": [
+     250,
+     236,
+     196
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WBow",
+     "mount": "back"
+    }
+   ],
+   "extras": []
+  },
+  "tf_elder_5": {
+   "race": "Felyn",
+   "faction": "elder",
+   "width": 1.05,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    226,
+    190,
+    150
+   ],
+   "shirt": [
+    250,
+    236,
+    196
+   ],
+   "pants": [
+    116,
+    88,
+    60
+   ],
+   "wear": [
+    "FaceGrin",
+    "EarsCatBig",
+    "HairTopKnot",
+    "Apron",
+    "Cuffs",
+    "LegWraps",
+    "Sack"
+   ],
+   "colours": {
+    "Hair": [
+     196,
+     150,
+     70
+    ],
+    "Eye": [
+     92,
+     142,
+     64
+    ],
+    "Leather": [
+     74,
+     104,
+     58
+    ],
+    "Metal": [
+     214,
+     172,
+     84
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Wrap": [
+     96,
+     168,
+     80
+    ],
+    "C3": [
+     74,
+     104,
+     58
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "tail",
+     "colour": [
+      196,
+      150,
+      70
+     ],
+     "tip": [
+      250,
+      236,
+      196
+     ]
+    }
+   ]
+  },
+  "tf_elder_6": {
+   "race": "Zephyrin",
+   "faction": "elder",
+   "width": 0.92,
+   "height": 1.02,
+   "bare_arms": false,
+   "skin": [
+    240,
+    214,
+    188
+   ],
+   "shirt": [
+    250,
+    236,
+    196
+   ],
+   "pants": [
+    74,
+    104,
+    58
+   ],
+   "wear": [
+    "FaceElder",
+    "HairFlowing",
+    "EarsElfLong",
+    "Robe",
+    "Sash",
+    "Scroll",
+    "Mantle",
+    "Cuffs"
+   ],
+   "colours": {
+    "Hair": [
+     170,
+     210,
+     150
+    ],
+    "Eye": [
+     92,
+     142,
+     64
+    ],
+    "C1": [
+     250,
+     236,
+     196
+    ],
+    "C3": [
+     214,
+     172,
+     84
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Wood": [
+     116,
+     88,
+     60
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "C2": [
+     74,
+     104,
+     58
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_elder_7": {
+   "race": "Felyn",
+   "faction": "elder",
+   "width": 1.05,
+   "height": 1.02,
+   "bare_arms": false,
+   "skin": [
+    214,
+    172,
+    132
+   ],
+   "shirt": [
+    88,
+    62,
+    44
+   ],
+   "pants": [
+    88,
+    62,
+    44
+   ],
+   "wear": [
+    "FaceFierce",
+    "EarsCatBig",
+    "HairShaggy",
+    "TatteredSkirt",
+    "Boots"
+   ],
+   "colours": {
+    "Hair": [
+     176,
+     130,
+     60
+    ],
+    "Eye": [
+     96,
+     168,
+     80
+    ],
+    "C1": [
+     116,
+     88,
+     60
+    ],
+    "C2": [
+     88,
+     62,
+     44
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "Leather": [
+     116,
+     88,
+     60
+    ],
+    "Metal": [
+     214,
+     172,
+     84
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WBow",
+     "mount": "back"
+    },
+    {
+     "kit": "WDagger",
+     "mount": "dagger_r"
+    }
+   ],
+   "extras": [
+    {
+     "kind": "tail",
+     "colour": [
+      176,
+      130,
+      60
+     ],
+     "tip": [
+      250,
+      236,
+      196
+     ]
+    }
+   ]
+  },
+  "tf_elder_8": {
+   "race": "Melodin",
+   "faction": "elder",
+   "width": 0.9,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    240,
+    206,
+    186
+   ],
+   "shirt": [
+    232,
+    170,
+    186
+   ],
+   "pants": [
+    226,
+    160,
+    178
+   ],
+   "wear": [
+    "FaceBright",
+    "EarsCatBig",
+    "HairTwinTails",
+    "Dress",
+    "Sash"
+   ],
+   "colours": {
+    "Hair": [
+     236,
+     150,
+     176
+    ],
+    "Eye": [
+     214,
+     172,
+     84
+    ],
+    "C1": [
+     232,
+     170,
+     186
+    ],
+    "C2": [
+     250,
+     236,
+     196
+    ],
+    "C3": [
+     214,
+     172,
+     84
+    ],
+    "Trim": [
+     214,
+     172,
+     84
+    ],
+    "Fur": [
+     250,
+     236,
+     196
+    ],
+    "Ink": [
+     40,
+     32,
+     24
+    ],
+    "Paper": [
+     250,
+     244,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "tail",
+     "colour": [
+      236,
+      150,
+      176
+     ],
+     "tip": [
+      250,
+      236,
+      196
+     ]
+    }
+   ]
+  },
+  "tf_aster_1": {
+   "race": "Terran",
+   "faction": "aster",
+   "width": 1.1,
+   "height": 1.02,
+   "bare_arms": false,
+   "skin": [
+    150,
+    104,
+    76
+   ],
+   "shirt": [
+    44,
+    74,
+    134
+   ],
+   "pants": [
+    58,
+    54,
+    52
+   ],
+   "wear": [
+    "FaceSharp",
+    "Helm",
+    "Breastplate",
+    "Tabard",
+    "Boots",
+    "Gloves"
+   ],
+   "colours": {
+    "C1": [
+     44,
+     74,
+     134
+    ],
+    "C3": [
+     185,
+     138,
+     62
+    ],
+    "Metal": [
+     196,
+     202,
+     208
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Leather": [
+     94,
+     69,
+     49
+    ],
+    "Glow": [
+     90,
+     222,
+     226
+    ],
+    "Hair": [
+     36,
+     30,
+     28
+    ],
+    "Eye": [
+     122,
+     90,
+     60
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WSpear",
+     "mount": "spear"
+    }
+   ],
+   "extras": []
+  },
+  "tf_aster_2": {
+   "race": "Noxling",
+   "faction": "aster",
+   "width": 0.9,
+   "height": 0.92,
+   "bare_arms": false,
+   "skin": [
+    236,
+    214,
+    190
+   ],
+   "shirt": [
+    44,
+    74,
+    134
+   ],
+   "pants": [
+    58,
+    54,
+    52
+   ],
+   "wear": [
+    "FaceBright",
+    "MageHat",
+    "HairBob",
+    "Robe",
+    "BuckleBelt",
+    "Boots",
+    "Tome"
+   ],
+   "colours": {
+    "Hair": [
+     110,
+     80,
+     170
+    ],
+    "Eye": [
+     52,
+     151,
+     159
+    ],
+    "C1": [
+     44,
+     74,
+     134
+    ],
+    "C3": [
+     52,
+     151,
+     159
+    ],
+    "Trim": [
+     236,
+     228,
+     212
+    ],
+    "Leather": [
+     58,
+     54,
+     52
+    ],
+    "Metal": [
+     185,
+     138,
+     62
+    ],
+    "Glow": [
+     90,
+     222,
+     226
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsRam",
+     "colour": [
+      70,
+      52,
+      100
+     ]
+    }
+   ]
+  },
+  "tf_aster_3": {
+   "race": "Felyn",
+   "faction": "aster",
+   "width": 1.0,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    226,
+    180,
+    140
+   ],
+   "shirt": [
+    239,
+    227,
+    200
+   ],
+   "pants": [
+    94,
+    69,
+    49
+   ],
+   "wear": [
+    "FaceKind",
+    "EarsCatBig",
+    "BakerCap",
+    "HairBraid",
+    "Apron",
+    "Cuffs",
+    "Basket"
+   ],
+   "colours": {
+    "Hair": [
+     214,
+     172,
+     84
+    ],
+    "Eye": [
+     122,
+     90,
+     60
+    ],
+    "C3": [
+     210,
+     112,
+     79
+    ],
+    "Wrap": [
+     236,
+     228,
+     212
+    ],
+    "Leather": [
+     236,
+     228,
+     212
+    ],
+    "Metal": [
+     185,
+     138,
+     62
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Wood": [
+     122,
+     90,
+     60
+    ],
+    "C2": [
+     214,
+     160,
+     92
+    ],
+    "Glow": [
+     255,
+     214,
+     120
+    ],
+    "Fur": [
+     236,
+     228,
+     212
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "tail",
+     "colour": [
+      214,
+      172,
+      84
+     ],
+     "tip": [
+      236,
+      228,
+      212
+     ]
+    }
+   ]
+  },
+  "tf_aster_4": {
+   "race": "Forgekin",
+   "faction": "aster",
+   "width": 1.1,
+   "height": 0.95,
+   "bare_arms": false,
+   "skin": [
+    204,
+    160,
+    130
+   ],
+   "shirt": [
+    122,
+    90,
+    60
+   ],
+   "pants": [
+    94,
+    69,
+    49
+   ],
+   "wear": [
+    "FaceWeary",
+    "HairCrop",
+    "BeardShort",
+    "Vest",
+    "Sash",
+    "LegWraps",
+    "Broom"
+   ],
+   "colours": {
+    "Hair": [
+     200,
+     200,
+     206
+    ],
+    "Eye": [
+     122,
+     90,
+     60
+    ],
+    "C2": [
+     94,
+     69,
+     49
+    ],
+    "C3": [
+     210,
+     112,
+     79
+    ],
+    "Wood": [
+     122,
+     90,
+     60
+    ],
+    "Fur": [
+     200,
+     180,
+     130
+    ],
+    "Wrap": [
+     220,
+     210,
+     191
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_aster_5": {
+   "race": "Zephyrin",
+   "faction": "aster",
+   "width": 1.0,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    236,
+    206,
+    176
+   ],
+   "shirt": [
+    140,
+    47,
+    58
+   ],
+   "pants": [
+    94,
+    69,
+    49
+   ],
+   "wear": [
+    "FaceSly",
+    "HairSwept",
+    "EarsElfLong",
+    "LongCoat",
+    "Mantle",
+    "BuckleBelt",
+    "Boots",
+    "Pouches"
+   ],
+   "colours": {
+    "Hair": [
+     96,
+     168,
+     80
+    ],
+    "Eye": [
+     185,
+     138,
+     62
+    ],
+    "C1": [
+     140,
+     47,
+     58
+    ],
+    "C2": [
+     110,
+     36,
+     46
+    ],
+    "C3": [
+     185,
+     138,
+     62
+    ],
+    "Fur": [
+     236,
+     228,
+     212
+    ],
+    "Leather": [
+     94,
+     69,
+     49
+    ],
+    "Metal": [
+     185,
+     138,
+     62
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Glow": [
+     90,
+     222,
+     226
+    ],
+    "Wood": [
+     122,
+     90,
+     60
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  },
+  "tf_aster_6": {
+   "race": "Undra",
+   "faction": "aster",
+   "width": 0.95,
+   "height": 1.05,
+   "bare_arms": false,
+   "skin": [
+    220,
+    228,
+    240
+   ],
+   "shirt": [
+    236,
+    228,
+    212
+   ],
+   "pants": [
+    44,
+    74,
+    134
+   ],
+   "wear": [
+    "FaceElder",
+    "CircletHigh",
+    "HairFlowing",
+    "Robe",
+    "Mantle",
+    "Chains"
+   ],
+   "colours": {
+    "Hair": [
+     200,
+     210,
+     228
+    ],
+    "Eye": [
+     52,
+     151,
+     159
+    ],
+    "C1": [
+     236,
+     228,
+     212
+    ],
+    "C2": [
+     44,
+     74,
+     134
+    ],
+    "C3": [
+     185,
+     138,
+     62
+    ],
+    "Fur": [
+     236,
+     228,
+     212
+    ],
+    "Metal": [
+     185,
+     138,
+     62
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Glow": [
+     90,
+     222,
+     226
+    ],
+    "Leather": [
+     58,
+     54,
+     52
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": [
+    {
+     "kind": "coral",
+     "colour": [
+      96,
+      150,
+      226
+     ],
+     "glow": [
+      90,
+      222,
+      226
+     ]
+    }
+   ]
+  },
+  "tf_aster_7": {
+   "race": "Cindren",
+   "faction": "aster",
+   "width": 1.0,
+   "height": 0.96,
+   "bare_arms": false,
+   "skin": [
+    204,
+    150,
+    110
+   ],
+   "shirt": [
+    140,
+    47,
+    58
+   ],
+   "pants": [
+    58,
+    54,
+    52
+   ],
+   "wear": [
+    "FaceFierce",
+    "HairSpikyBack",
+    "Breastplate",
+    "StudBelt",
+    "Bracers",
+    "Boots"
+   ],
+   "colours": {
+    "Hair": [
+     190,
+     60,
+     40
+    ],
+    "Eye": [
+     222,
+     138,
+     69
+    ],
+    "Metal": [
+     196,
+     202,
+     208
+    ],
+    "Trim": [
+     222,
+     138,
+     69
+    ],
+    "Leather": [
+     94,
+     69,
+     49
+    ],
+    "Wrap": [
+     236,
+     228,
+     212
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [
+    {
+     "kit": "WPractice",
+     "mount": "hand_up"
+    }
+   ],
+   "extras": [
+    {
+     "kind": "horns",
+     "piece": "HornsSweep",
+     "colour": [
+      58,
+      44,
+      40
+     ]
+    }
+   ]
+  },
+  "tf_aster_8": {
+   "race": "Melodin",
+   "faction": "aster",
+   "width": 0.95,
+   "height": 1.0,
+   "bare_arms": false,
+   "skin": [
+    240,
+    210,
+    190
+   ],
+   "shirt": [
+    44,
+    74,
+    134
+   ],
+   "pants": [
+    94,
+    69,
+    49
+   ],
+   "wear": [
+    "FaceGrin",
+    "EarsCatBig",
+    "TopHat",
+    "HairBob",
+    "Tabard",
+    "Cuffs",
+    "Boots",
+    "Handbell"
+   ],
+   "colours": {
+    "Hair": [
+     232,
+     170,
+     186
+    ],
+    "Eye": [
+     185,
+     138,
+     62
+    ],
+    "C1": [
+     44,
+     74,
+     134
+    ],
+    "C3": [
+     185,
+     138,
+     62
+    ],
+    "Trim": [
+     185,
+     138,
+     62
+    ],
+    "Leather": [
+     94,
+     69,
+     49
+    ],
+    "Metal": [
+     185,
+     138,
+     62
+    ],
+    "Glow": [
+     90,
+     222,
+     226
+    ],
+    "Wood": [
+     122,
+     90,
+     60
+    ],
+    "Fur": [
+     236,
+     228,
+     212
+    ],
+    "Ink": [
+     30,
+     24,
+     22
+    ],
+    "Paper": [
+     240,
+     236,
+     226
+    ]
+   },
+   "weapons": [],
+   "extras": []
+  }
+ }
 }

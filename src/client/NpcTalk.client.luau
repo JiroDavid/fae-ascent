@@ -1,26 +1,33 @@
 --!strict
--- the interactable NPCs on this client: the lines window for talkers and trainers (quest NPCs open the quest
--- window through NpcService instead), and a turn toward the player while they stand close. The NPCs themselves
--- are built by the server (NpcRigService) and their idle loop plays from there.
+-- the lines window for talkers and trainers on this client (quest NPCs open the quest window through NpcService
+-- instead). Lines come from NpcLines (draft text awaiting Jiro's approval), else NpcCast. Turning toward the player
+-- and gestures live in NpcMotion.client.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
+local NpcLines = require(ReplicatedStorage.Shared.Data.NpcLines)
 local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
-local NEAR, TURN_SPEED = 13, 4
 
-local gui = Theme.make("ScreenGui", { Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6, Enabled = false }, player:WaitForChild("PlayerGui"))
+local gui = Theme.make(
+	"ScreenGui",
+	{ Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6, Enabled = false },
+	player:WaitForChild("PlayerGui")
+)
 local box = Theme.panelFrame(gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -185),
 	Size = UDim2.fromOffset(480, 140),
 })
 Theme.fit(gui)
-local nameLabel = Theme.text(box, { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 20), TextSize = 17, TextColor3 = Theme.accent })
+local nameLabel = Theme.text(
+	box,
+	{ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 20), TextSize = 17, TextColor3 = Theme.accent }
+)
 local lineLabel = Theme.text(box, {
 	Position = UDim2.fromOffset(16, 36),
 	Size = UDim2.new(1, -32, 0, 64),
@@ -45,6 +52,7 @@ Theme.make("UICorner", { CornerRadius = UDim.new(0, 4) }, nextButton)
 local talking: Cast.Named? = nil
 local talkingModel: Model? = nil
 local lineIndex = 0
+local lines: { string } = {}
 
 local function closeTalk()
 	talking, talkingModel = nil, nil
@@ -59,13 +67,13 @@ local function showLine()
 	if not n then
 		return
 	end
-	if lineIndex > #n.lines then
+	if lineIndex > #lines then
 		closeTalk()
 		return
 	end
 	nameLabel.Text = n.name .. "  -  " .. n.title
-	lineLabel.Text = n.lines[lineIndex]
-	nextButton.Text = if lineIndex >= #n.lines then "Farewell" else "Next"
+	lineLabel.Text = lines[lineIndex]
+	nextButton.Text = if lineIndex >= #lines then "Farewell" else "Next"
 end
 nextButton.Activated:Connect(function()
 	lineIndex += 1
@@ -78,7 +86,11 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 	local id = prompt:GetAttribute("NpcId")
 	local n = type(id) == "string" and Cast.byId[id] or nil
-	if not n or n.role == "quest" or #n.lines == 0 then
+	if not n or n.role == "quest" then
+		return
+	end
+	local pool = NpcLines.named[n.id] or n.lines
+	if #pool == 0 then
 		return
 	end
 	local open = player:GetAttribute("UIOpen")
@@ -87,65 +99,33 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 	talking = n
 	talkingModel = prompt:FindFirstAncestorOfClass("Model")
+	-- the first line greets; the rest come in a fresh order each talk, at most four
+	local rest = table.clone(pool)
+	local first = table.remove(rest, 1)
+	for i = #rest, 2, -1 do
+		local j = math.random(1, i)
+		rest[i], rest[j] = rest[j], rest[i]
+	end
+	lines = { first :: string }
+	for i = 1, math.min(3, #rest) do
+		table.insert(lines, rest[i])
+	end
 	lineIndex = 1
 	player:SetAttribute("UIOpen", "npc")
 	gui.Enabled = true
 	showLine()
 end)
 
--- turn toward the player while they are close, back to the post afterwards (local only; the server rig stays put)
 local folder = workspace:WaitForChild("Npcs")
-local turning: { [Model]: number } = {}
-local function focus(): Vector3?
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return root and root.Position
-end
-
-RunService.RenderStepped:Connect(function(dt: number)
-	local f = focus()
-	if talking and talkingModel and f then
-		local r = talkingModel:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not r or (r.Position - f).Magnitude > 18 then
-			closeTalk()
-		end
-	end
-	if not f then
+RunService.Heartbeat:Connect(function()
+	local model = talkingModel
+	if not talking or not model then
 		return
 	end
-	for _, m in folder:GetChildren() do
-		if not m:IsA("Model") then
-			continue
-		end
-		local root = m:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not root then
-			continue
-		end
-		local home = m:GetAttribute("Yaw")
-		if type(home) ~= "number" then
-			continue
-		end
-		local d = f - root.Position
-		local flat = Vector3.new(d.X, 0, d.Z)
-		local near = flat.Magnitude < NEAR
-		local cur = turning[m]
-		if not near and cur == nil then
-			continue
-		end
-		cur = cur or home
-		local target = if near then math.atan2(-flat.X, -flat.Z) else home
-		local diff = (target - cur + math.pi) % (2 * math.pi) - math.pi
-		local step = diff * math.min(1, dt * TURN_SPEED)
-		cur += step
-		if not near and math.abs(diff) < 0.01 then
-			cur = home
-			turning[m] = nil
-		else
-			turning[m] = cur
-		end
-		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, cur, 0)
+	local char = player.Character
+	local me = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not me or not r or (r.Position - me.Position).Magnitude > 18 or not model:IsDescendantOf(folder) then
+		closeTalk()
 	end
-end)
-folder.ChildRemoved:Connect(function(m)
-	turning[m :: Model] = nil
 end)

@@ -14,7 +14,7 @@ local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Weapons = require(script.Parent.Parent.Map.Weapons)
 
-local KIT = 106483435878402
+local KIT = 135390085925536
 local IDLE = "rbxassetid://10921258489"
 
 local NpcRigService = {}
@@ -47,6 +47,9 @@ local MATERIAL: { [string]: MatLook } = {
 	Paper = { mat = Enum.Material.SmoothPlastic },
 	Ink = { mat = Enum.Material.SmoothPlastic },
 	Eye = { mat = Enum.Material.SmoothPlastic, refl = 0.1 },
+	Blush = { mat = Enum.Material.SmoothPlastic },
+	Horn = { mat = Enum.Material.SmoothPlastic, refl = 0.04 },
+	Coral = { mat = Enum.Material.SmoothPlastic },
 	Glow = { mat = Enum.Material.Neon },
 }
 local FALLBACK: { [string]: Color3 } = {
@@ -64,6 +67,10 @@ local FALLBACK: { [string]: Color3 } = {
 	Glow = Color3.fromRGB(255, 214, 120),
 	Ink = Color3.fromRGB(28, 24, 28),
 	Eye = Color3.fromRGB(60, 70, 90),
+	Skin = Color3.fromRGB(230, 200, 170),
+	Blush = Color3.fromRGB(236, 150, 140),
+	Horn = Color3.fromRGB(58, 44, 40),
+	Coral = Color3.fromRGB(96, 150, 226),
 }
 local HOME_ROOT: { [string]: string } = { forge = "ForgeVibe", moon = "MoonVibe", elder = "ElderVibe" }
 
@@ -110,12 +117,13 @@ local function restRatio(P: BasePart, name: string): (Vector3, Vector3)
 	return c, P.Size / s
 end
 
-local function dressPiece(model: Model, folder: Instance, piece: string, colours: { [string]: Color3 })
+local function dressPiece(model: Model, folder: Instance, piece: string, colours: { [string]: Color3 }): boolean
 	local meshes = KitData.pieces[piece]
 	if not meshes then
 		warn("NpcRig: no kit piece " .. piece)
-		return
+		return false
 	end
+	local placed = false
 	local parts = loadKit()
 	for _, m in meshes do
 		local mat: string, partName: string = m[1], m[2]
@@ -134,12 +142,14 @@ local function dressPiece(model: Model, folder: Instance, piece: string, colours
 			p.Material = look.mat
 			p.Reflectance = look.refl or 0
 			p.Color = colours[mat] or FALLBACK[mat] or Color3.new(1, 1, 1)
-			p.CastShadow = mat ~= "Glow" and mat ~= "Ink" and mat ~= "Eye"
+			p.CastShadow = mat ~= "Glow" and mat ~= "Ink" and mat ~= "Eye" and mat ~= "Blush" and mat ~= "Paper"
 			quiet(p)
 			weld(P, p)
 			p.Parent = folder
+			placed = true
 		end
 	end
+	return placed
 end
 
 local function rad3(a: { number }): CFrame
@@ -204,7 +214,22 @@ local function chain(folder: Instance, P: BasePart, ratio: Vector3, pts: { Vecto
 	end
 end
 
+-- race features come from kit v2 meshes (art/npc_kit.py); the part-built shapes below stay as a fallback for an old kit
+local EXTRA_PIECE: { [string]: string } =
+	{ horns = "HornsSweep", coral = "CoralCrown", tail = "TailCat", lute = "LuteBack" }
+
 local function extra(model: Model, folder: Instance, e: any)
+	local piece = e.piece or EXTRA_PIECE[e.kind]
+	if piece and KitData.pieces[piece] then
+		local cols: { [string]: Color3 } = {}
+		if e.colour then
+			cols.Horn, cols.Coral, cols.Hair = e.colour, e.colour, e.colour
+		end
+		cols.Glow, cols.Fur, cols.Wood, cols.Trim, cols.Leather = e.glow, e.tip, e.wood, e.trim, e.strap
+		if dressPiece(model, folder, piece, cols) then
+			return
+		end
+	end
 	local head = model:FindFirstChild("Head") :: BasePart
 	local _, hr = restRatio(head, "Head")
 	if e.kind == "horns" then
