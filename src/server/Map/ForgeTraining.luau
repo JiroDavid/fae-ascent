@@ -238,6 +238,15 @@ function ForgeTraining.questBoard(at: Vector3, look: Vector3)
 	local m = model("QuestBoard", "Training")
 	m:SetAttribute("Ground", at.Y)
 	local cf = CFrame.lookAt(at, at + look)
+	local side = cf.RightVector
+	-- the Blender board (QuestBoardKit); the block board below stays as the fallback if the asset will not load
+	local ok, placed = pcall(function()
+		return (require(script.Parent.QuestBoardKit) :: any).place("QBForge", m, cf)
+	end)
+	if ok and placed > 0 then
+		post("QuestBoard", "Quest board at the landing", at + look * 3 + side * 6.5, -side * 0.3 + look)
+		return
+	end
 	for _, s in { -1, 1 } do
 		block(m, "Post", cf * CFrame.new(s * 4.4, 4.6, 0), Vector3.new(0.9, 9.2, 0.9), TIMBER, Enum.Material.WoodPlanks)
 	end
@@ -249,7 +258,6 @@ function ForgeTraining.questBoard(at: Vector3, look: Vector3)
 		local p = block(m, "Notice" .. i, cf * CFrame.new(n[1], n[2], -0.26) * CFrame.Angles(0, 0, n[3]), Vector3.new(1.5, 1.9, 0.06), PARCHMENT, Enum.Material.SmoothPlastic)
 		p.CanCollide = false
 	end
-	local side = cf.RightVector
 	post("QuestBoard", "Quest board at the landing", at + look * 3 + side * 6.5, -side * 0.3 + look)
 end
 

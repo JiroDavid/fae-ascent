@@ -1800,6 +1800,10 @@ function AsterGarden.build(): { [string]: any }
 		for _, d in beds:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.CastShadow = false
+				-- leaf texture on the stems and leaves so beds do not read as flat plastic up close
+				if d.Name == "Green" and d.Material == Enum.Material.SmoothPlastic then
+					d.Material = Enum.Material.LeafyGrass
+				end
 			end
 		end
 	end
