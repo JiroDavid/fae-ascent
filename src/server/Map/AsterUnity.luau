@@ -487,6 +487,69 @@ local function monument()
 	task.wait()
 end
 
+-- Blender figures (art/unity_heroes.py, asset HEROES_KIT) replace the block marble figures on the pedestals; the
+-- pedestal, cap, race cloth and emblem stay. Centres are the mesh bounding-box centres from the export, in Roblox axes,
+-- relative to the plinth's bottom centre (the top of the cap).
+local HEROES_KIT = 93194059767044
+local HERO_CENTRES: { [string]: Vector3 } = {
+	HeroSwordbearer = Vector3.new(0, 4.5472, 0),
+	HeroSwordbearer_Gold = Vector3.new(-0.5184, 9.5670, -0.0775),
+	HeroTidemage = Vector3.new(0, 4.9459, -0.0105),
+	HeroTidemage_Gold = Vector3.new(-0.1162, 5.6401, 0),
+	HeroTidemage_Glow = Vector3.new(-0.3563, 8.8132, -0.7985),
+	HeroSongkeeper = Vector3.new(0, 4.3977, 0),
+	HeroSongkeeper_Gold = Vector3.new(0.3473, 6.8229, -0.4377),
+	HeroWindarcher = Vector3.new(0, 4.3798, -0.0809),
+	HeroWindarcher_Gold = Vector3.new(0, 7.4826, -1.2186),
+}
+local heroKit: { [string]: MeshPart }? = nil
+local function heroFigure(m: Model, name: string, f: CFrame): boolean
+	if not heroKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(HEROES_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		heroKit = found
+	end
+	local kit = heroKit :: { [string]: MeshPart }
+	local key = "Hero" .. name
+	if not kit[key] then
+		return false
+	end
+	for _, suffix in { "", "_Gold", "_Glow" } do
+		local src = kit[key .. suffix]
+		if src then
+			local p = src:Clone()
+			p.Name = "Figure" .. suffix
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			if suffix == "_Gold" then
+				p.Material, p.Color = Enum.Material.Metal, GOLD
+			elseif suffix == "_Glow" then
+				p.Material, p.Color = Enum.Material.Neon, CRYSTAL
+			else
+				p.Material, p.Color = Enum.Material.Marble, STONE
+			end
+			p.CFrame = f * CFrame.new(HERO_CENTRES[key .. suffix])
+			p.Parent = m
+		end
+	end
+	local col = block(m, f * CFrame.new(0, 4.4, 0), Vector3.new(2.6, 8.8, 1.8), STONE, Enum.Material.Marble, true, "FigureCollider")
+	col.Transparency = 1
+	col.CastShadow = false
+	return true
+end
+
 type Pose = { race: string, weapon: string }
 local function statue(name: string, pose: Pose, base: CFrame)
 	local m = model("HeroStatue_" .. name)
@@ -510,6 +573,9 @@ local function statue(name: string, pose: Pose, base: CFrame)
 	block(m, base * CFrame.new(0, 1.7, -3.05), Vector3.new(3.4, 1.6, 0.15), race.cloth, Enum.Material.SmoothPlastic)
 	emblem(m, race.name, base * CFrame.new(0, 1.7, -3.15), 1.3, GOLD, 0.1)
 	local f = base * CFrame.new(0, 3.7, 0)
+	if heroFigure(m, name, f) then
+		return
+	end
 	local S, M = STONE, Enum.Material.Marble
 	block(m, f * CFrame.new(-0.55, 2, 0), Vector3.new(0.9, 4, 1), S, M, true, "Legs")
 	block(m, f * CFrame.new(0.55, 2, 0.3) * CFrame.Angles(math.rad(-10), 0, 0), Vector3.new(0.9, 4, 1), S, M)
