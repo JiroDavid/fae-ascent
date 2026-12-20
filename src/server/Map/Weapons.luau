@@ -12,7 +12,7 @@ local KitDataV2 = require(script.Parent.WeaponKitV2Data) :: any
 
 local Weapons = {}
 Weapons.KIT = 124560683857213
-Weapons.KIT_V2 = 125762227725927
+Weapons.KIT_V2 = 84132024446038
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -91,6 +91,7 @@ local BLADE = {
 	WDagger = true, WFang = true, WRuneBlade = true, WEmberBlade = true, WLeafBlade = true, WMoonBlade = true,
 	WHeroSword = true, WPractice = true,
 	W2AsterLongsword = true, W2ForgeGreatsword = true, W2ElderLeafBlade = true, W2MoonKatana = true, W2TrainingSword = true,
+	W2MoonDagger = true,
 }
 Weapons.BLADE = BLADE
 
