@@ -7,6 +7,9 @@ local LandFalls = {}
 local FALL_TEXTURE = "rbxassetid://137011369076839"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+-- Pro Sound Effects waterfall loops from the Creator Store (free, Roblox licensed)
+local HEAVY = "rbxassetid://9120551672"
+local STEADY = "rbxassetid://9120552550"
 
 local terrain = workspace.Terrain
 local STEP = 4
@@ -479,6 +482,20 @@ end
 
 local function splash(parent: Instance, at: Vector3, width: number, look: Look)
 	local base = holder(parent, "Splash", at, Vector3.new(width, 0.4, width * 0.4))
+	-- roar of the water: one looping player wired to a 3D emitter at the plunge (listener is the camera)
+	local sound = Instance.new("AudioPlayer")
+	sound.Asset = if width > 30 then HEAVY else STEADY
+	sound.Looping = true
+	sound.AutoPlay = true
+	sound.Volume = if width > 30 then 0.9 else 0.7
+	sound.Parent = base
+	local ear = Instance.new("AudioEmitter")
+	ear:SetDistanceAttenuation({ [0] = 1, [40] = 0.7, [140] = 0.25, [320] = 0 })
+	ear.Parent = base
+	local wire = Instance.new("Wire")
+	wire.SourceInstance = sound
+	wire.TargetInstance = ear
+	wire.Parent = base
 	local drops = emitter(base, SMOKE, 16, NumberRange.new(0.5, 1.1), NumberSequence.new(0.8, 2.4), 0.25, look.foam)
 	drops.Speed = NumberRange.new(8, 16)
 	drops.SpreadAngle = Vector2.new(40, 40)
