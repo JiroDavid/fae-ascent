@@ -30,13 +30,14 @@ local C = {
 }
 DwarfKit.C = C
 
--- charcoal slate, blackened iron, dark bronze, red-brown slate, ember rust
+-- charcoal slate, blackened iron, dark bronze, deep red tile, ember rust tile; the warm three keep the town
+-- from reading as grey boxes from the air
 local ROOFS = {
 	{ rgb(50, 48, 50), Enum.Material.Slate },
 	{ rgb(58, 56, 58), Enum.Material.DiamondPlate },
-	{ rgb(58, 46, 38), Enum.Material.Metal },
-	{ rgb(56, 40, 34), Enum.Material.Slate },
-	{ rgb(62, 42, 32), Enum.Material.Slate },
+	{ rgb(86, 64, 42), Enum.Material.Metal },
+	{ rgb(92, 44, 34), Enum.Material.Slate },
+	{ rgb(98, 58, 38), Enum.Material.Slate },
 }
 DwarfKit.ROOFS = ROOFS
 
