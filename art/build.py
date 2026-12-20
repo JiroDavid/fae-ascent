@@ -122,6 +122,20 @@ if "theme" in sys.argv:  # sword x magic test street (theme.py)
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "ThemePalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "theme", "MODULE": "ThemeData", "SOLIDS": None})
     sys.exit(0)
+if "market" in sys.argv:  # Market Square stalls, mana well and loose props (aster_market.py)
+    built = {"__name__": "market"}
+    exec(open(ART + r"\aster_market.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "MarketPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "market", "MODULE": "MarketData", "SOLIDS": None})
+    sys.exit(0)
+if "squares" in sys.argv:  # civic square fountain, lamp, planter, bench and bollard (aster_squares.py)
+    built = {"__name__": "squares"}
+    exec(open(ART + r"\aster_squares.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "SquaresPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "squares", "MODULE": "SquaresData", "SOLIDS": None})
+    sys.exit(0)
 if "monument" in sys.argv:  # Aster main monument, gate plinths and castle lawn circle (aster_monument.py)
     built = {"__name__": "monument"}
     exec(open(ART + r"\aster_monument.py").read(), built)
