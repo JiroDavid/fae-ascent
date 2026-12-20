@@ -445,6 +445,18 @@ local function dress(gate: Instance, base: CFrame, root: Instance)
 end
 
 local function statue(name: string, parent: Instance, top: CFrame)
+	-- kit 2 (art/aster_statues.py, asset 140486867000483): bronze body plus gilded accents, pivot at the base bottom
+	local kit2 = ServerStorage:FindFirstChild("AsterStatueKit2")
+	local m2 = kit2 and kit2:FindFirstChild(name)
+	if m2 and m2:IsA("Model") then
+		local c = m2:Clone()
+		c:PivotTo(top)
+		for _, p in c:GetChildren() do
+			p.Parent = parent
+		end
+		c:Destroy()
+		return
+	end
 	local src = ServerStorage:FindFirstChild("AsterStatueKit")
 	local m = src and src:FindFirstChild(name)
 	if not m then
