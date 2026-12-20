@@ -422,6 +422,56 @@ local function ringSegments(
 	end
 end
 
+-- Blender monument (art/unity_monument.py, asset 104613227197193) over the block one: the steps, drum, cornice and blade
+-- stay as invisible colliders, the hilt, staff, crystals and rings are replaced; the shields and plaque stay. The meshes
+-- were authored with the monument facing +X, so the frame turns a quarter from the base.
+local MONUMENT_KIT = 104613227197193
+local MONUMENT_LOOK: { [string]: { any } } = {
+	MonStep = { Vector3.new(0, -13.18, 0), Enum.Material.Limestone, STONE_DARK },
+	MonDrum = { Vector3.new(-0.015, -9.98, 0), Enum.Material.Limestone, STONE },
+	MonCornice = { Vector3.new(0, -7.43, 0), Enum.Material.Limestone, TRIM },
+	MonBlade = { Vector3.new(0, -0.915, 0), Enum.Material.Marble, TRIM },
+	MonGold = { Vector3.new(0, 3.2591, -0.1792), Enum.Material.Metal, GOLD },
+	MonGrip = { Vector3.new(0, 7.335, 0), Enum.Material.Wood, TIMBER_DARK },
+	MonStaff = { Vector3.new(0.7, 0.86, -0.4009), Enum.Material.Wood, TIMBER },
+	MonGlow = { Vector3.new(-0.1338, 11.7248, 1.9496), Enum.Material.Neon, CRYSTAL },
+}
+local function dressMonument(m: Model, base: CFrame)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(MONUMENT_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	local frame = base * CFrame.new(0, 14.38, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	for _, d in m:GetChildren() do
+		if d.Name == "Step" or d.Name == "Drum" or d.Name == "Cornice" or d.Name == "Blade" then
+			d.Transparency = 1
+			d.CastShadow = false
+		elseif d.Name == "Guard" or d.Name == "Grip" or d.Name == "Pommel" or d.Name == "Staff" or d.Name == "Crystal" or d.Name == "Ring" then
+			d:Destroy()
+		elseif d.Name == "Piece" and d:IsA("BasePart") and (d.Material == Enum.Material.Marble or d.Size.X < 1) then
+			d:Destroy()
+		end
+	end
+	for _, d in asset:GetDescendants() do
+		local look = MONUMENT_LOOK[d.Name]
+		if d:IsA("MeshPart") and look then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[2]
+			p.Color = look[3]
+			p.CFrame = frame * CFrame.new(look[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function monument()
 	local x, z = PLAZA.X - 100, PLAZA.Z
 	local base = spot(x, z, PLAZA.Y, Vector3.new(18, 10, 18), PLAZA)
@@ -484,6 +534,7 @@ local function monument()
 	label.Text = "NINE PEOPLES, ONE CITY"
 	label.Parent = gui
 	gui.Parent = plaque
+	dressMonument(m, base)
 	task.wait()
 end
 
