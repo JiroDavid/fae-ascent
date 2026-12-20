@@ -12,6 +12,7 @@ export type Townsfolk = {
 	route: { { number } }?,
 	pos: Vector3?,
 	yaw: number?,
+	groundY: number?,
 }
 
 local list: { Townsfolk } = {
@@ -435,7 +436,14 @@ local list: { Townsfolk } = {
 			{ -5220, 48.1, 790, 2.2 },
 		},
 	},
-	{ id = "tf_elder_3", home = "elder", job = "musician", pos = Vector3.new(-5064.5, 46, 326), yaw = -1.571 },
+	{
+		id = "tf_elder_3",
+		home = "elder",
+		job = "musician",
+		pos = Vector3.new(-5064.5, 46, 323),
+		groundY = 46,
+		yaw = -1.571,
+	},
 	{
 		id = "tf_elder_4",
 		home = "elder",
@@ -568,7 +576,14 @@ local list: { Townsfolk } = {
 			{ -5220, 48.1, 790, 4 },
 		},
 	},
-	{ id = "tf_elder_8", home = "elder", job = "dancer", pos = Vector3.new(-5061, 46, 326), yaw = -1.571 },
+	{
+		id = "tf_elder_8",
+		home = "elder",
+		job = "dancer",
+		pos = Vector3.new(-5064.5, 46, 329.5),
+		groundY = 46,
+		yaw = -1.571,
+	},
 
 	{
 		id = "tf_aster_1",

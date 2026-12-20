@@ -392,6 +392,7 @@ type Spec = {
 	faceToward: Vector3?,
 	named: Cast.Named?,
 	town: Townsfolk.Townsfolk?,
+	groundY: number?, -- a surveyed floor height that wins over the ground ray (stage decks with coarse collision)
 }
 
 -- townsfolk whose look is not authored yet borrow a plain outfit in their home's colours
@@ -526,6 +527,9 @@ local function build(spec: Spec, folder: Folder)
 	elseif groundY then
 		feet = Vector3.new(feet.X, groundY, feet.Z)
 	end
+	if spec.groundY then
+		feet = Vector3.new(feet.X, spec.groundY, feet.Z)
+	end
 	positions[spec.id] = feet
 	root.Anchored = true
 	root.CanCollide = spec.named ~= nil
@@ -606,7 +610,11 @@ function NpcRigService.start()
 			local route = t.route
 			local first = route and route[1]
 			local pos = t.pos or (first and Vector3.new(first[1], first[2], first[3])) or Vector3.zero
-			task.spawn(build, { id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t } :: Spec, town)
+			task.spawn(
+				build,
+				{ id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t, groundY = t.groundY } :: Spec,
+				town
+			)
 			if i % 8 == 0 then
 				task.wait(0.2)
 			end
