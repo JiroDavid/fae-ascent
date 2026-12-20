@@ -4,7 +4,7 @@
 local RunService = game:GetService("RunService")
 
 local ROOTS =
-	{ "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample", "ForgeCity", "ForgeDock", "AsterLife" }
+	{ "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "ElderHarbour", "ForgeCity", "ForgeDock", "AsterLife" }
 local REACH = 140
 -- smoke columns read from across a town, so they get a longer reach
 local SMOKE_REACH = 260

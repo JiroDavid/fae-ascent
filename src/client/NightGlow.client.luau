@@ -7,7 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
-local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "VibeSample", "AsterUnity" }
+local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "ElderHarbour", "AsterUnity" }
 local GLOWS = { Glow = true, Paper = true }
 local HOLDERS = { Glow = true, Paper = true, Lamp = true }
 local DAY_GLASS = Color3.fromRGB(52, 56, 62)
