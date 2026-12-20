@@ -457,4 +457,97 @@ function ForgeLava.lake(): { [string]: any }
 	return { crustBoxesMoved = moved, parts = parts }
 end
 
+-- the crater rim kerb: art/forge_lake_kerb.py hewn parapet segments and posts in place of ForgeLavaLake's Slate
+-- LakeKerb boxes and KerbCap blocks (kept in HomelandOld.ForgeLakeKerbV1). Each segment takes the old box's place and
+-- length, its plaza face turned away from the lake. Like lake(), run it again after ForgeLavaLake.build().
+ForgeLava.KERB_KIT = 100343713018355
+ForgeLava.KERB_TEX = {
+	KerbA = 124279151619306,
+	KerbB = 102056849177211,
+	KerbC = 127162375401727,
+	KerbPost = 135680041441214,
+}
+ForgeLava.KERB_CENTRES = {
+	KerbA = { 0, 0.0362, 0.3975 },
+	KerbB = { 0, 0.0165, 0.3939 },
+	KerbC = { 0, -0.1893, 0.3923 },
+	KerbPost = { 0, 0, 1.325 },
+} :: { [string]: { number } }
+local KERB_LEN = { KerbA = 6.8, KerbB = 8.4, KerbC = 8.4 }
+
+function ForgeLava.lakeKerb(): { [string]: any }
+	local basin = workspace.ForgeVibe:FindFirstChild("LavaLakeBasin")
+	assert(basin, "ForgeVibe.LavaLakeBasin missing")
+	local cached = ServerStorage:FindFirstChild("ForgeLakeKerbKit")
+	if not cached then
+		local model = InsertService:LoadAsset(ForgeLava.KERB_KIT)
+		model.Name = "ForgeLakeKerbKit"
+		model.Parent = ServerStorage
+		cached = model
+	end
+	local src: { [string]: MeshPart } = {}
+	for _, d in (cached :: Instance):GetDescendants() do
+		if d:IsA("MeshPart") then
+			src[d.Name] = d
+		end
+	end
+	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = holder:FindFirstChild("ForgeLakeKerbV1")
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeLakeKerbV1"
+		backup.Parent = holder
+	end
+	for _, c in basin:GetChildren() do
+		if (c.Name == "LakeKerb" or c.Name == "KerbCap") and c:IsA("BasePart") then
+			c.Parent = backup
+		end
+	end
+	local old = basin:FindFirstChild("RimKerb")
+	if old then
+		old:Destroy()
+	end
+	local centre = ForgeLava.LAKE_CENTRE
+	local model = Instance.new("Model")
+	model.Name = "RimKerb"
+	local rng = Random.new(4242)
+	local counts = {}
+	local function put(name: string, base: CFrame, kx: number)
+		local c = ForgeLava.KERB_CENTRES[name]
+		local p = src[name]:Clone()
+		p.Size = Vector3.new(p.Size.X * kx, p.Size.Y, p.Size.Z)
+		p.CFrame = base * CFrame.new(-c[1] * kx, c[3], c[2])
+		p.TextureID = "rbxassetid://" .. ForgeLava.KERB_TEX[name]
+		p.Material = Enum.Material.Basalt
+		p.Color = Color3.new(1, 1, 1)
+		p.Anchored = true
+		p.CanCollide = true
+		p.CanQuery = true
+		p.CanTouch = false
+		p.CollisionFidelity = if name == "KerbPost" then Enum.CollisionFidelity.Box else Enum.CollisionFidelity.Hull
+		p.Parent = model
+		counts[name] = (counts[name] or 0) + 1
+	end
+	local last
+	for _, k in backup:GetChildren() do
+		if k.Name == "LakeKerb" then
+			local box = k :: BasePart
+			local len = box.Size.Z
+			local name = if len < 7.6 then "KerbA" elseif rng:NextNumber() < 0.35 and last ~= "KerbC" then "KerbC" else "KerbB"
+			last = name
+			local base = box.CFrame * CFrame.new(0, -box.Size.Y / 2, 0) * CFrame.Angles(0, math.pi / 2, 0)
+			local out = Vector3.new(base.X - centre.X, 0, base.Z - centre.Z)
+			if base.LookVector:Dot(out) < 0 then
+				base *= CFrame.Angles(0, math.pi, 0)
+			end
+			put(name, base, len / KERB_LEN[name])
+		elseif k.Name == "KerbCap" then
+			local at = (k :: BasePart).Position - Vector3.new(0, 3.7, 0)
+			put("KerbPost", CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)) * CFrame.Angles(0, math.pi, 0), 1)
+		end
+	end
+	model.Parent = basin
+	return counts
+end
+
 return ForgeLava

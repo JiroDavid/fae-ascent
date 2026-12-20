@@ -302,4 +302,5 @@ def render(objs):
     shot("close.png", (-7, -9, 4), (-11.2, 0, 3), 35)
 
 
-main()
+if __name__ == "__main__":
+    main()
