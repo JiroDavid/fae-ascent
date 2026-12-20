@@ -382,6 +382,128 @@ local function band(parent: Instance, st: any, list: { Station }, at: number, to
 	model.Parent = parent
 end
 
+local function inside(poly: { any }, x: number, z: number): boolean
+	local hit = false
+	local j = #poly
+	for i = 1, #poly do
+		local a, b = poly[i], poly[j]
+		if (a[2] > z) ~= (b[2] > z) and x < (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) + a[1] then
+			hit = not hit
+		end
+		j = i
+	end
+	return hit
+end
+
+-- terrain left poking through a flagged square in blotches; a square that is mostly terrain paving is left alone
+local function square(area: any): (number, number)
+	local poly = area.poly
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, q in poly do
+		x0, z0, x1, z1 = math.min(x0, q[1]), math.min(z0, q[2]), math.max(x1, q[1]), math.max(z1, q[2])
+	end
+	local i0, i1 = math.floor((x0 - X0) / CELL), math.ceil((x1 - X0) / CELL)
+	local j0, j1 = math.floor((z0 - Z0) / CELL), math.ceil((z1 - Z0) / CELL)
+	local cells: { [number]: number } = {}
+	local total, shown = 0, 0
+	for j = j0, j1 do
+		for i = i0, i1 do
+			local cx, cz = X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL
+			if not inside(poly, cx, cz) then
+				continue
+			end
+			local f = height(cx, cz, floorRay)
+			if not f then
+				continue
+			end
+			local edge = false
+			for _, o in { { 3, 0 }, { -3, 0 }, { 0, 3 }, { 0, -3 } } do
+				if not height(cx + o[1], cz + o[2], floorRay) then
+					edge = true
+				end
+			end
+			if edge then
+				continue
+			end
+			total += 1
+			local ter = height(cx, cz, terrainRay)
+			if ter and ter > f - 0.05 then
+				shown += 1
+				if ter < f + 3.5 then
+					cells[i * 100000 + j] = f
+				end
+			end
+		end
+	end
+	if total == 0 or shown / total > 0.35 then
+		return 0, total
+	end
+	local t = workspace.Terrain
+	local lowered = 0
+	for tj = j0, j1, 48 do
+		for ti = i0, i1, 48 do
+			local ti1, tj1 = math.min(ti + 47, i1), math.min(tj + 47, j1)
+			local lo, hi = math.huge, -math.huge
+			for j = tj, tj1 do
+				for i = ti, ti1 do
+					local f = cells[i * 100000 + j]
+					if f then
+						lo, hi = math.min(lo, f), math.max(hi, f)
+					end
+				end
+			end
+			if lo == math.huge then
+				continue
+			end
+			local y0 = math.floor((lo - 24) / 4) * 4
+			local y1 = math.ceil((hi + 12) / 4) * 4
+			local region = Region3.new(
+				Vector3.new(X0 + ti * CELL, y0, Z0 + tj * CELL),
+				Vector3.new(X0 + (ti1 + 1) * CELL, y1, Z0 + (tj1 + 1) * CELL)
+			)
+			local v = t:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" }) :: any
+			local mi, occ = v.SolidMaterialIndex, v.SolidOccupancy
+			for x = 1, v.Size.X do
+				for z = 1, v.Size.Z do
+					local f = cells[(ti + x - 1) * 100000 + (tj + z - 1)]
+					if not f then
+						continue
+					end
+					lowered += 1
+					local level = f - 0.8 - 2
+					for yy = 1, v.Size.Y do
+						local vy = y0 + (yy - 1) * 4
+						if mi[x][yy][z] == 0 then
+							continue
+						end
+						if vy >= level then
+							mi[x][yy][z] = 0
+							occ[x][yy][z] = 0
+						elseif vy + 4 > level then
+							occ[x][yy][z] = math.min(occ[x][yy][z], math.max(0.15, (level - vy) / 4))
+						end
+					end
+				end
+			end
+			t:WriteVoxelChannels(region, 4, { SolidMaterialIndex = mi, SolidOccupancy = occ })
+			task.wait()
+		end
+	end
+	return lowered, total
+end
+
+function AsterSeam.squares(): string
+	setupRays()
+	local out = {}
+	for _, a in Plan.areas do
+		if a.kind == "square" then
+			local n, total = square(a)
+			table.insert(out, string.format("%s %d/%d", a.name, n, total))
+		end
+	end
+	return table.concat(out, "; ")
+end
+
 function AsterSeam.backup(): string
 	local old = ServerStorage:FindFirstChild("HomelandOld") or Instance.new("Folder")
 	old.Name = "HomelandOld"
