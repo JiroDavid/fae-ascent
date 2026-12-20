@@ -21,6 +21,15 @@ local HEDGE = Vector3.new(0.42, 0.5, 0.38)
 -- inner leaf layers are dropped: a hedge this small reads the same with the outer cards only
 local DROP = { LeavesDeep = true, LeavesFine = true }
 
+-- the long trough first, nudged further along the wall if the first spot is taken, then a square pot of clipped
+-- topiary where only a narrow strip of wall is free
+local TRIES = {
+	{ len = LEN, depth = DEPTH, high = HIGH, side = SIDE, kind = "AHedge", scale = HEDGE },
+	{ len = LEN, depth = DEPTH, high = HIGH, side = SIDE + 1.6, kind = "AHedge", scale = HEDGE },
+	{ len = 1.9, depth = 1.9, high = 1.5, side = 5.0, kind = "ATopiary", scale = Vector3.new(0.3, 0.3, 0.3), pot = true },
+	{ len = 1.9, depth = 1.9, high = 1.5, side = 6.4, kind = "ATopiary", scale = Vector3.new(0.3, 0.3, 0.3), pot = true },
+}
+
 type Seg = { a: Vector2, b: Vector2, half: number }
 
 local function streetSegs(): { Seg }
@@ -47,12 +56,12 @@ local function inCarriageway(segs: { Seg }, p: Vector2): boolean
 	return false
 end
 
-local function nearDoor(p: Vector2): boolean
+local function nearDoor(p: Vector2, len: number, depth: number): boolean
 	for _, d in Garden.doors do
 		local dx, dz = p.X - d[1], p.Y - d[2]
 		local along = dx * d[3] + dz * d[4]
 		local side = math.abs(dz * d[3] - dx * d[4])
-		if along > -14 and along < 6 + DEPTH and side < 3.5 + LEN / 2 then
+		if along > -14 and along < 6 + depth and side < 3.5 + len / 2 then
 			return true
 		end
 	end
@@ -110,10 +119,9 @@ function AsterDoorPlants.build(): { [string]: any }
 	probe.CanQuery = false
 	probe.CanCollide = false
 	probe.Transparency = 1
-	probe.Size = Vector3.new(LEN + 0.2, 3.4, DEPTH + 0.2)
 	probe.Parent = workspace.CurrentCamera
 	local stats: { [string]: any } =
-		{ doors = #Garden.doors, placed = 0, noGround = 0, blocked = 0, street = 0, door = 0, crowd = 0 }
+		{ doors = #Garden.doors, placed = 0, pots = 0, noGround = 0, blocked = 0, street = 0, door = 0, crowd = 0 }
 	for _, d in Garden.doors do
 		local face = Vector3.new(d[3], 0, d[4]).Unit
 		local lat = Vector3.new(-face.Z, 0, face.X)
@@ -123,21 +131,27 @@ function AsterDoorPlants.build(): { [string]: any }
 			continue
 		end
 		local placed = false
+		for _, try in TRIES do
+		if placed then
+			break
+		end
+		local len, depth, high, side = try.len, try.depth, try.high, try.side
+		probe.Size = Vector3.new(len + 0.2, 3.4, depth + 0.2)
 		for _, sgn in { 1, -1 } do
 			-- the wall beside the door, found from outside (a ray through the doorway meets the furniture), at knee
 			-- height so a plinth or base course is the face the planter stands off
-			local from = top.Position + Vector3.new(0, 0.9, 0) + face * 8 + lat * (SIDE * sgn)
+			local from = top.Position + Vector3.new(0, 0.9, 0) + face * 8 + lat * (side * sgn)
 			local wall = workspace:Raycast(from, -face * 24, wallRays)
 			if not wall or wall.Normal:Dot(face) < 0.85 then
 				continue
 			end
-			local c = wall.Position - Vector3.new(0, 0.9, 0) + face * (OUT + DEPTH / 2)
+			local c = wall.Position - Vector3.new(0, 0.9, 0) + face * (OUT + depth / 2)
 			local c2 = Vector2.new(c.X, c.Z)
 			if inCarriageway(segs, c2) then
 				stats.street += 1
 				continue
 			end
-			if nearDoor(c2) then
+			if nearDoor(c2, len, depth) then
 				stats.door += 1
 				continue
 			end
@@ -154,19 +168,19 @@ function AsterDoorPlants.build(): { [string]: any }
 				continue
 			end
 			local m = Instance.new("Model")
-			m.Name = "DoorPlanter"
+			m.Name = if try.pot then "DoorPot" else "DoorPlanter"
 			local body = block(
 				"Trough",
-				frame * CFrame.new(0, HIGH / 2 - 0.05, 0),
-				Vector3.new(LEN, HIGH, DEPTH),
+				frame * CFrame.new(0, high / 2 - 0.05, 0),
+				Vector3.new(len, high, depth),
 				BODY,
 				Enum.Material.Sandstone,
 				m
 			)
 			local cap = block(
 				"Cap",
-				frame * CFrame.new(0, HIGH - 0.05, 0),
-				Vector3.new(LEN + 0.3, 0.22, DEPTH + 0.3),
+				frame * CFrame.new(0, high - 0.05, 0),
+				Vector3.new(len + 0.3, 0.22, depth + 0.3),
 				CAP,
 				Enum.Material.Sandstone,
 				m
@@ -174,8 +188,8 @@ function AsterDoorPlants.build(): { [string]: any }
 			cap.CanCollide = false
 			local soil = block(
 				"Soil",
-				frame * CFrame.new(0, HIGH + 0.07, 0),
-				Vector3.new(LEN - 0.3, 0.06, DEPTH - 0.3),
+				frame * CFrame.new(0, high + 0.07, 0),
+				Vector3.new(len - 0.3, 0.06, depth - 0.3),
 				SOIL,
 				Enum.Material.Ground,
 				m
@@ -183,7 +197,13 @@ function AsterDoorPlants.build(): { [string]: any }
 			soil.CanCollide = false
 			soil.CanQuery = false
 			soil.CastShadow = false
-			local hedge = Trees.place("AHedge", frame * CFrame.new(0, HIGH - 0.1, 0), HEDGE, nil, false)
+			local hedge = Trees.place(
+				try.kind,
+				frame * CFrame.new(0, high - 0.1, 0),
+				try.scale,
+				nil,
+				false
+			)
 			for _, p in hedge:GetChildren() do
 				if DROP[p.Name] then
 					p:Destroy()
@@ -195,8 +215,12 @@ function AsterDoorPlants.build(): { [string]: any }
 			m.PrimaryPart = body
 			m.Parent = root
 			stats.placed += 1
+			if try.pot then
+				stats.pots += 1
+			end
 			placed = true
 			break
+		end
 		end
 		if not placed then
 			stats.blocked += 1

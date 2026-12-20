@@ -7,7 +7,7 @@ local InsertService = game:GetService("InsertService")
 local Data = require(script.Parent.AsterTreeData) :: any
 
 local AsterTrees = {}
-AsterTrees.KIT = 112109357914713
+AsterTrees.KIT = 126747551625669 -- kit 3 (folded and crossed leaf cards); kit 2 was 112109357914713
 
 local TEX = {
 	leaves = "rbxassetid://98514387800402",

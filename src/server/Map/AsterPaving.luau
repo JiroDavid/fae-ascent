@@ -2022,8 +2022,65 @@ function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: bool
 	local solid = AsterPaving.collision(root)
 	out.merges = merged.merges
 	out.solid = solid.solid
+	out.bevels = AsterPaving.bevelJoins(root)
 	out.parts = #root:GetChildren()
 	return out
+end
+
+-- where a course ends above the next one (a slope change, or paving running onto a lower floor) its end face shows as a
+-- short dark dash; a thin wedge of the same stone over that face turns the step into a chamfer
+local BEVEL_KINDS = { Cobble = true, Track = true, Gutter = true, Band = true, Sett = true, Flags = true }
+function AsterPaving.bevelJoins(model: Model?): number
+	local m = model or workspace:FindFirstChild("AsterPaving") :: Model
+	for _, p in m:GetChildren() do
+		if p.Name == "JoinBevel" then
+			p:Destroy()
+		end
+	end
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	rays.FilterDescendantsInstances = { workspace.CurrentCamera }
+	rays.RespectCanCollide = false
+	local made = 0
+	local list = m:GetChildren()
+	for i, p in list do
+		if p:IsA("Part") and BEVEL_KINDS[p.Name] then
+			for _, sgn in { 1, -1 } do
+				local cf = p.CFrame
+				local endTop = cf:PointToWorldSpace(Vector3.new(sgn * p.Size.X / 2, p.Size.Y / 2, 0))
+				local beyond = cf:PointToWorldSpace(Vector3.new(sgn * (p.Size.X / 2 + 0.15), p.Size.Y / 2, 0))
+				local hit = workspace:Raycast(beyond + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), rays)
+				if hit and hit.Instance ~= p then
+					local d = endTop.Y - hit.Position.Y
+					if d > 0.035 and d < 0.7 then
+						local out = cf.RightVector * sgn
+						local up = cf.UpVector
+						local h = d + 0.012
+						local len = math.clamp(d * 5, 0.35, 1.5)
+						local w = Instance.new("WedgePart")
+						w.Name = "JoinBevel"
+						w.Anchored = true
+						w.CanCollide = false
+						w.CanTouch = false
+						w.CanQuery = false
+						w.CastShadow = false
+						w.Material = p.Material
+						w.MaterialVariant = p.MaterialVariant
+						w.Color = p.Color
+						w.Size = Vector3.new(p.Size.Z, h, len)
+						local centre = endTop + out * (len / 2) - up * (h / 2)
+						w.CFrame = CFrame.lookAt(centre, centre + out, up)
+						w.Parent = m
+						made += 1
+					end
+				end
+			end
+		end
+		if i % 1500 == 0 then
+			task.wait()
+		end
+	end
+	return made
 end
 
 -- one street (and nothing else) rebuilt into workspace.AsterPaving, for checking a change

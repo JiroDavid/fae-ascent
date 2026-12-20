@@ -33,6 +33,36 @@ CARD_TINT.update({"LeavesSun": (196, 214, 120), "LeavesSilver": (176, 196, 150),
 
 UPV = Vector((0, 0, 1))
 
+# Kit 3 (2026-12-21): flat quads read as paper cards up close, so every leaf card is folded down its middle with the
+# outer edges swept back toward the crown, and a share of the outer cards get a second folded card across them, so no
+# viewing angle shows a single flat plane or a card edge-on.
+FOLD = 0.34
+CROSS = {"Leaves": 0.45, "LeavesSun": 0.45, "LeavesFine": 0.3, "LeavesSilver": 0.3, "LeavesGold": 0.45}
+_card_rng = random.Random(2112)
+
+
+def _folded(self, mat, pos, w, h, rz, tilt, roll=0.0):
+    m = Matrix.Translation(pos) @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(tilt, 4, "X") @ Matrix.Rotation(roll, 4, "Y")
+    back = -FOLD * w / 2
+    sag = 0.12 * h
+    cols = ((-w / 2, back), (0.0, 0.0), (w / 2, back))
+    v = []
+    for zz, dz in ((-h / 2, sag * 0.5), (h / 2, -sag * 0.2)):
+        for xx, yy in cols:
+            v.append(m @ Vector((xx, yy - abs(dz) * 0.5, zz)))
+    faces = [[0, 1, 4, 3], [1, 2, 5, 4]]
+    uvs = [[(0, 0), (0.5, 0), (0.5, 1), (0, 1)], [(0.5, 0), (1, 0), (1, 1), (0.5, 1)]]
+    self.add(mat, v, faces, uvs)
+
+
+def _card3(self, mat, pos, w, h, rz, tilt):
+    _folded(self, mat, pos, w, h, rz, tilt)
+    if _card_rng.random() < CROSS.get(mat, 0.0):
+        _folded(self, mat, pos, w * 0.78, h * 0.78, rz, tilt, roll=math.pi / 2 + _card_rng.uniform(-0.35, 0.35))
+
+
+EPiece.card = _card3
+
 
 def crown(p, r, tips, base, per, mats, flat=0.66, n0=26, nk=8, size=(0.5, 0.78), lift=0.15, push=0.25, hi=0.28):
     for q, L, d in tips:
