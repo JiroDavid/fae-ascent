@@ -480,6 +480,25 @@ local function build(spec: Spec, folder: Folder)
 	for _, e in look.extras do
 		extra(m, outfit, e)
 	end
+	if spec.town and spec.town.job == "musician" then
+		-- the kit lute is slung on the back; a player strums it held across the chest
+		local ut = m:FindFirstChild("UpperTorso") :: BasePart?
+		if ut then
+			local turn = ut.CFrame
+				* CFrame.new(0, -0.2, -0.3)
+				* CFrame.Angles(0, 0, math.rad(50))
+				* CFrame.Angles(0, math.pi, 0)
+			for _, p in outfit:GetChildren() do
+				if p:IsA("BasePart") and p.Name:sub(1, 9) == "LuteBack_" then
+					p.CFrame = turn * ut.CFrame:ToObjectSpace(p.CFrame)
+					local w = p:FindFirstChildOfClass("Weld")
+					if w then
+						w.C0 = ut.CFrame:ToObjectSpace(p.CFrame)
+					end
+				end
+			end
+		end
+	end
 	for _, w in look.weapons do
 		arm(m, outfit, w, look.faction)
 	end
