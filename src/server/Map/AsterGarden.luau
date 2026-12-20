@@ -23,6 +23,7 @@ local X0, Z0 = -1680, -392
 local CELL = 4
 local NX, NZ = 738, 233
 local DEPTH = 8
+local FLOOR_Y, CEIL_Y = 16, 268
 local LIFT = 0.35
 
 local SLOT = { lawn = 52, lawn2 = 53, kerb = 54, gravel = 55, soil = 56, street = 57, flag = 58, apron = 59, yard = 60 }
@@ -936,11 +937,9 @@ local function paint(grid: Grid)
 					end
 				end
 			end
-			if lo == math.huge then
-				continue
-			end
-			local y0 = math.floor((lo - DEPTH) / 4) * 4
-			local y1 = math.ceil((hi + 4) / 4) * 4
+			-- read the whole height of the isle so earlier builds' voxels on lower ledges are cleared too
+			local y0 = if lo == math.huge then FLOOR_Y else math.min(FLOOR_Y, math.floor((lo - DEPTH) / 4) * 4)
+			local y1 = if hi == -math.huge then CEIL_Y else math.max(CEIL_Y, math.ceil((hi + 4) / 4) * 4)
 			local x0, z0 = X0 + ti * CELL, Z0 + tj * CELL
 			local region =
 				Region3.new(Vector3.new(x0, y0, z0), Vector3.new(X0 + (i1 + 1) * CELL, y1, Z0 + (j1 + 1) * CELL))
