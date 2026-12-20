@@ -136,8 +136,8 @@ glints:SetAttribute("CullReach", 520)
 
 -- the lamp pool: a few real lights moved onto the nearest lantern and lamp heads; LightShadows gives the closest
 -- ones shadows. Everything else in Aster glows through its neon alone.
-local POOL = 16
-local REACH = 150
+local POOL = 22
+local REACH = 170
 -- two pool lights closer than this would stack into one hot spot on the paving
 local SPACING = 15
 local fixtures: { Vector3 } = {}
@@ -201,7 +201,8 @@ for i = 1, POOL do
 	local p = holder("AsterLamp", Vector3.new(0, -500, 0), Vector3.one * 0.2)
 	local l = Instance.new("PointLight")
 	l.Color = LAMP
-	l.Range = 26
+	-- above LightShadows' 30-stud cap, so the pool keeps its full reach
+	l.Range = 32
 	l.Brightness = 0
 	l.Shadows = false
 	l.Enabled = false
@@ -426,7 +427,7 @@ RunService.PreRender:Connect(function(dt)
 			if (slot.part.Position - at).Magnitude > 0.05 then
 				slot.part.CFrame = CFrame.new(at - Vector3.new(0, 0.9, 0))
 			end
-			slot.light.Brightness = 1.15 * lampLevel
+			slot.light.Brightness = 1.35 * lampLevel
 			slot.light.Enabled = true
 		elseif slot.light.Enabled then
 			slot.light.Enabled = false

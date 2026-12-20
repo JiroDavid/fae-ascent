@@ -154,14 +154,14 @@ export type Zone = {
 	clock: number?,
 	latitude: number,
 	stars: number,
-	grade: { [string]: Pair },
+	grade: { [string]: any },
 	water: { [string]: any },
 	spring: Color3,
 	motes: Color3,
 }
 
 -- grade fields, each { day, night }:
---   colour fields (Air, Decay, Ambient, Outdoor, Top, Cloud, Tint) take a hue and its strength in <Name>K;
+--   colour fields (Air, Decay, Ambient, Outdoor, Top, Bottom, Cloud, Tint) take a hue and its strength in <Name>K;
 --   the hue is laid on at the base colour's own brightness, so a grade never lightens night or darkens noon.
 --   number fields: Density, Brightness and Fill (indoor and outdoor ambient) multiply, the rest add.
 LookZones.ZONES = {
@@ -264,21 +264,26 @@ LookZones.ASTER = {
 	far = 0,
 	latitude = 38,
 	stars = 3000,
-	-- from the city palette. Day: a clean golden sun, warm gold bounce under the eaves, a faint teal skylight, a
-	-- soft warm haze toward the sea and a gentle bloom on the cream stone. Night: navy air and cloud, gold bounce,
-	-- cream tint and less flat blue fill so the lit windows, lanterns and lamps carry the streets
+	-- from the city palette. Day: a strong golden sun with real shadows, a warm cream fill instead of the blue sky bounce,
+	-- a clear golden haze toward the sea and richer colour on the limestone and roofs. Night: clear deep navy air (no
+	-- purple fog), a cool silver moon fill and a stronger bloom so windows and lanterns carry. Twilight lifts the half
+	-- hour after sunset, when the sun is under the horizon and the base cycle goes muddy brown
 	grade = {
-		Air = { rgb(236, 214, 180), rgb(44, 74, 134) }, AirK = { 0.18, 0.4 },
-		Decay = { rgb(226, 172, 122), rgb(44, 74, 134) }, DecayK = { 0.3, 0.3 },
-		Cloud = { rgb(255, 242, 222), rgb(44, 74, 134) }, CloudK = { 0.3, 0.35 },
-		Ambient = { rgb(185, 138, 62), rgb(185, 138, 62) }, AmbientK = { 0.2, 0.3 },
-		Outdoor = { rgb(196, 226, 224), rgb(196, 226, 224) }, OutdoorK = { 0.14, 0 },
-		Top = { rgb(255, 222, 168), rgb(255, 222, 168) }, TopK = { 0.2, 0 },
-		Tint = { rgb(255, 244, 226), rgb(220, 210, 191) }, TintK = { 0.4, 0.35 },
-		Fill = { 1.05, 0.82 }, Contrast = { 0.02, 0.05 }, Saturation = { 0.06, 0.02 },
-		Bloom = { 0.04, 0.14 }, Threshold = { -0.08, -0.14 },
-		Haze = { 0.05, 0 }, Glare = { -0.15, 0 }, Rays = { 0.04, 0 }, Cover = { -0.08, 0 },
-		Exposure = { -0.03, 0.02 }, Brightness = { 1, 1 }, Diffuse = { 0.05, 0 },
+		Air = { rgb(240, 212, 172), rgb(46, 78, 132) }, AirK = { 0.55, 0.55 },
+		Decay = { rgb(228, 192, 146), rgb(40, 64, 120) }, DecayK = { 0.5, 0.45 },
+		Cloud = { rgb(255, 238, 214), rgb(58, 80, 132) }, CloudK = { 0.45, 0.5 },
+		Ambient = { rgb(200, 150, 92), rgb(196, 160, 112) }, AmbientK = { 0.4, 0.25 },
+		Outdoor = { rgb(255, 230, 196), rgb(168, 178, 214) }, OutdoorK = { 0.38, 0.4 },
+		Top = { rgb(255, 212, 156), rgb(206, 220, 255) }, TopK = { 0.35, 0.25 },
+		Bottom = { rgb(46, 34, 24), rgb(30, 38, 58) }, BottomK = { 1, 1 },
+		Tint = { rgb(255, 242, 220), rgb(246, 240, 232) }, TintK = { 0.35, 0.35 },
+		Fill = { 0.86, 0.96 }, Brightness = { 1.12, 1.1 }, Exposure = { 0.02, 0.12 },
+		Contrast = { 0.08, 0.07 }, Saturation = { 0.06, 0.06 },
+		Bloom = { 0.06, 0.22 }, BloomSize = { 0, 2 }, Threshold = { -0.12, -0.22 },
+		Density = { 1, 0.85 }, Haze = { -0.35, -1 }, Glare = { 0.1, 0 }, Offset = { 0, 0.05 },
+		Rays = { 0.07, 0 }, Spread = { 0.05, 0 }, Cover = { -0.1, -0.05 },
+		Diffuse = { -0.16, -0.1 }, Specular = { 0.1, 0.1 }, Shadow = { -0.04, -0.05 },
+		Twilight = { Exposure = 0.34, Fill = 1.38, Saturation = 0.04 },
 	},
 	water = { WaterColor = rgb(22, 146, 160), WaterTransparency = 0.62, WaterReflectance = 0.42, WaterWaveSize = 0.08, WaterWaveSpeed = 7 },
 	spring = rgb(255, 236, 226),

@@ -9,13 +9,11 @@ local RunService = game:GetService("RunService")
 local Rules = ReplicatedStorage:WaitForChild("Shared").Rules
 local DayCycle = require(Rules.DayCycle)
 local Weather = require(Rules.Weather)
-local LookZones = require(script.Parent:WaitForChild("LookZones"))
+local LookBlend = require(script.Parent:WaitForChild("LookBlend"))
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
-
-local STORM_CLOUD, STORM_AIR = rgb(84, 92, 118), rgb(104, 120, 150)
 
 -- one of each effect; extra copies left in the place (DojoBloom, DojoDOF...) are switched off so they never stack
 local function own(class: string, parent: Instance): any
@@ -74,130 +72,6 @@ local function put(target: any, name: string, value: any)
 	target[name] = value
 end
 
-local function mix(a: any, b: any, t: number): any
-	if typeof(a) == "Color3" then
-		return a:Lerp(b, t)
-	end
-	return a + (b - a) * t
-end
-
-local function ease(t: number): number
-	return t * t * (3 - 2 * t)
-end
-
-local KEYS = LookZones.KEYS
-local function base(clock: number): { [string]: any }
-	local lo, hi = KEYS[#KEYS], KEYS[1]
-	local span = 24 - lo.at + hi.at
-	local into = (clock - lo.at) % 24
-	for i = 1, #KEYS - 1 do
-		if clock >= KEYS[i].at and clock < KEYS[i + 1].at then
-			lo, hi = KEYS[i], KEYS[i + 1]
-			span = hi.at - lo.at
-			into = clock - lo.at
-			break
-		end
-	end
-	local t = ease(math.clamp(into / span, 0, 1))
-	local out = {}
-	for name, value in lo do
-		if name ~= "at" then
-			out[name] = mix(value, hi[name], t)
-		end
-	end
-	return out
-end
-
-local function lum(c: Color3): number
-	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
-end
--- lays a hue on a colour at that colour's own brightness
-local function hue(c: Color3, h: Color3, k: number): Color3
-	local hl = lum(h)
-	local f = if hl > 0 then lum(c) / hl else 0
-	return c:Lerp(Color3.new(math.min(1, h.R * f), math.min(1, h.G * f), math.min(1, h.B * f)), k)
-end
-
-local COLOURS = {
-	Air = "AirColor",
-	Decay = "AirDecay",
-	Ambient = "Ambient",
-	Outdoor = "OutdoorAmbient",
-	Top = "ColorShift_Top",
-	Cloud = "CloudColor",
-	Tint = "Tint",
-}
-local NUMBERS = {
-	Density = { "AirDensity", true },
-	Brightness = { "Brightness", true },
-	Haze = { "AirHaze", false },
-	Glare = { "AirGlare", false },
-	Saturation = { "Saturation", false },
-	Contrast = { "Contrast", false },
-	Bloom = { "BloomIntensity", false },
-	Threshold = { "BloomThreshold", false },
-	Exposure = { "ExposureCompensation", false },
-	Rays = { "RaysIntensity", false },
-	Cover = { "CloudCover", false },
-	Offset = { "AirOffset", false },
-	Diffuse = { "EnvironmentDiffuseScale", false },
-}
-
-local function graded(look: { [string]: any }, zone: LookZones.Zone, night: number): { [string]: any }
-	local out = table.clone(look)
-	local g = zone.grade
-	for key, field in COLOURS do
-		local pair = g[key]
-		if pair then
-			local k = mix(g[key .. "K"][1], g[key .. "K"][2], night)
-			out[field] = hue(out[field], pair[1]:Lerp(pair[2], night), k)
-		end
-	end
-	for key, spec in NUMBERS do
-		local pair = g[key]
-		if pair then
-			local v = mix(pair[1], pair[2], night)
-			out[spec[1]] = if spec[2] then out[spec[1]] * v else out[spec[1]] + v
-		end
-	end
-	local fill = g.Fill
-	if fill then
-		local f = mix(fill[1], fill[2], night)
-		for _, field in { "Ambient", "OutdoorAmbient" } do
-			local c = out[field]
-			out[field] = Color3.new(math.min(1, c.R * f), math.min(1, c.G * f), math.min(1, c.B * f))
-		end
-	end
-	out.GeographicLatitude = zone.latitude
-	out.StarCount = zone.stars
-	for name, value in zone.water do
-		out[name] = value
-	end
-	out.Spring = zone.spring
-	out.Motes = zone.motes
-	return out
-end
-
-local function weights(at: Vector3): { { any } }
-	local list = {}
-	local left = 1
-	for _, zone in LookZones.ZONES do
-		local d = ((at - zone.centre) * Vector3.new(1, 0, 1)).Magnitude
-		local w = ease(math.clamp((zone.far - d) / (zone.far - zone.near), 0, 1))
-		w = math.min(w, left)
-		if w > 0 then
-			table.insert(list, { zone, w })
-			left -= w
-		end
-		Lighting:SetAttribute("W" .. zone.name, w)
-	end
-	Lighting:SetAttribute("WAster", left)
-	if left > 0 then
-		table.insert(list, { LookZones.ASTER, left })
-	end
-	return list
-end
-
 local lampsOn: boolean? = nil
 local function light(instance: Instance, on: boolean)
 	if instance:IsA("PointLight") then
@@ -217,100 +91,29 @@ local function clockAt(): number
 	return if typeof(override) == "number" then override else DayCycle.read(workspace:GetServerTimeNow()).clock
 end
 
+local targets = {
+	lighting = Lighting,
+	air = air,
+	bloom = bloom,
+	grade = grade,
+	rays = rays,
+	clouds = clouds,
+	terrain = workspace.Terrain,
+	sky = sky,
+}
+
 local function apply()
 	local camera = workspace.CurrentCamera
 	local at = if camera then camera.CFrame.Position else Vector3.zero
-	local clock = clockAt()
-	local list = weights(at)
-	-- a pinned zone only takes over the clock once the camera is mostly inside it
-	for _, entry in list do
-		local zone: LookZones.Zone = entry[1]
-		if zone.clock and entry[2] > 0.5 then
-			clock = zone.clock
-		end
-	end
-	local night = DayCycle.nightness(clock)
-	local look = base(clock)
-	local final: { [string]: any } = {}
-	local total = 0
-	for _, entry in list do
-		local one = graded(look, entry[1], night)
-		total += entry[2]
-		if total == entry[2] then
-			final = one
-		else
-			local t = entry[2] / total
-			for name, value in one do
-				final[name] = mix(final[name], value, t)
-			end
-		end
-	end
-
 	local now = workspace:GetServerTimeNow()
 	local weather = Weather.sky(now, workspace:GetAttribute("WeatherOverride"))
 	local rain, spring = weather.rain, weather.spring
 	local flash = Weather.flash(now, rain)
-	if rain > 0 then
-		final.Brightness *= 1 - 0.34 * rain * (1 - night * 0.4)
-		final.ExposureCompensation -= 0.25 * rain * (1 - night)
-		final.AirDensity += 0.12 * rain
-		final.AirHaze += 1.3 * rain
-		final.AirGlare *= 1 - rain
-		final.AirColor = final.AirColor:Lerp(hue(STORM_AIR, final.AirColor, 0.3), rain * 0.85)
-		final.CloudCover += (0.94 - final.CloudCover) * rain
-		final.CloudDensity += (0.62 - final.CloudDensity) * rain
-		final.CloudColor = final.CloudColor:Lerp(STORM_CLOUD, rain * 0.9)
-		final.RaysIntensity *= 1 - rain
-		-- wet streets: more sky reflection, less flat fill, a touch more contrast
-		final.EnvironmentSpecularScale += 0.35 * rain
-		final.EnvironmentDiffuseScale -= 0.12 * rain
-		final.Contrast += 0.03 * rain
-		final.Saturation -= 0.05 * rain
-		final.ShadowSoftness += 0.25 * rain
+	local final, night, clock, named = LookBlend.compute(clockAt(), at, { rain = rain, spring = spring, flash = flash })
+	for name, w in named do
+		Lighting:SetAttribute("W" .. name, w)
 	end
-	if spring > 0 then
-		local day = 1 - night
-		final.CloudCover -= 0.2 * spring
-		final.Saturation += 0.1 * spring
-		final.BloomIntensity += 0.08 * spring
-		final.Tint = final.Tint:Lerp(final.Spring, spring * 0.35 * day)
-		final.AirColor = final.AirColor:Lerp(hue(final.Spring, final.AirColor, 0.5), spring * 0.3 * day)
-	end
-	if flash > 0 then
-		final.ExposureCompensation += flash * 1.5
-		final.OutdoorAmbient = final.OutdoorAmbient:Lerp(rgb(220, 228, 255), flash * 0.55)
-		final.BloomIntensity += flash * 0.5
-	end
-
-	put(Lighting, "ClockTime", clock)
-	put(Lighting, "GeographicLatitude", final.GeographicLatitude)
-	for _, name in { "Brightness", "ExposureCompensation", "ShadowSoftness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "ColorShift_Bottom", "EnvironmentDiffuseScale", "EnvironmentSpecularScale" } do
-		put(Lighting, name, final[name])
-	end
-	put(air, "Density", math.clamp(final.AirDensity, 0, 1))
-	put(air, "Offset", final.AirOffset)
-	put(air, "Color", final.AirColor)
-	put(air, "Decay", final.AirDecay)
-	put(air, "Glare", math.max(0, final.AirGlare))
-	put(air, "Haze", math.max(0, final.AirHaze))
-	put(clouds, "Cover", math.clamp(final.CloudCover, 0, 1))
-	put(clouds, "Density", math.clamp(final.CloudDensity, 0, 1))
-	put(clouds, "Color", final.CloudColor)
-	put(bloom, "Intensity", final.BloomIntensity)
-	put(bloom, "Size", final.BloomSize)
-	put(bloom, "Threshold", final.BloomThreshold)
-	put(grade, "Brightness", 0)
-	put(grade, "Contrast", final.Contrast)
-	put(grade, "Saturation", final.Saturation)
-	put(grade, "TintColor", final.Tint)
-	put(rays, "Intensity", math.max(0, final.RaysIntensity))
-	put(rays, "Spread", final.RaysSpread)
-	for _, name in { "WaterColor", "WaterTransparency", "WaterReflectance", "WaterWaveSize", "WaterWaveSpeed" } do
-		put(workspace.Terrain, name, final[name])
-	end
-	if sky then
-		put(sky, "StarCount", math.floor(final.StarCount / 100) * 100)
-	end
+	LookBlend.write(final, clock, targets, put)
 	Lighting:SetAttribute("Night", math.floor(night * 100 + 0.5) / 100)
 	Lighting:SetAttribute("Rain", math.floor(rain * 100 + 0.5) / 100)
 	Lighting:SetAttribute("Spring", math.floor(spring * 100 + 0.5) / 100)
