@@ -9,6 +9,7 @@ local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Data.Outfits) :
 local change = ReplicatedStorage:WaitForChild("ChangeLook") :: RemoteEvent
 local player = Players.LocalPlayer
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Screens = require(script.Parent:WaitForChild("Screens"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 
@@ -243,7 +244,7 @@ end)
 
 local context = Instance.new("InputContext")
 context.Parent = script
-local function bind(name: string, keys: { Enum.KeyCode }, window_: Frame, other: Frame)
+local function bind(name: string, keys: { Enum.KeyCode }, window_: Frame)
 	local action = Instance.new("InputAction")
 	action.Name = name
 	for _, key in keys do
@@ -263,10 +264,8 @@ local function bind(name: string, keys: { Enum.KeyCode }, window_: Frame, other:
 	tap.UIButton = open
 	tap.Parent = action
 	action.Pressed:Connect(function()
-		window_.Visible = not window_.Visible
-		other.Visible = false
-		player:SetAttribute("UIOpen", menu.Visible or map.Visible)
+		Screens.toggle(window_)
 	end)
 end
-bind("Menu", { Enum.KeyCode.I, Enum.KeyCode.ButtonStart }, menu, map)
-bind("Map", { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect }, map, menu)
+bind("Menu", { Enum.KeyCode.I, Enum.KeyCode.ButtonStart }, menu)
+bind("Map", { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect }, map)

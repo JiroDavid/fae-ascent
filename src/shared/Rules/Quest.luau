@@ -1,6 +1,8 @@
 --!strict
 local Quests = require("../Data/Quests")
+local Inventory = require("./Inventory")
 local Progression = require("./Progression")
+local SkillTree = require("./SkillTree")
 
 local Quest = {}
 
@@ -20,7 +22,8 @@ function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 	local already = (quest.kind == "craft" and p.weapon.upgrade > 0)
 		or (quest.kind == "talk" and quest.targets[quest.npc])
 	p.quests.active[id] = if already then quest.count else 0
-	if quest.gives then
+	-- the race weapon is already in hand by now, so this only arms somebody without one
+	if quest.gives and p.weapon.id == "" then
 		p.weapon.id = quest.gives
 	end
 	return true
@@ -53,6 +56,15 @@ function Quest.turnIn(p: Progression.Profile, id: string, npcId: string): (boole
 	p.quests.active[id] = nil
 	p.quests.done[id] = true
 	p.coins += quest.coins
+	if quest.takes then
+		Inventory.remove(p, quest.takes, 1)
+	end
+	if quest.reward then
+		Inventory.add(p, quest.reward, 1)
+	end
+	if quest.rankXp then
+		SkillTree.addRankXp(p.skills, quest.rankXp)
+	end
 	Progression.addXp(p, quest.xp)
 	return true
 end

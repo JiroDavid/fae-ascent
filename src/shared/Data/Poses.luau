@@ -1,4 +1,6 @@
 --!strict
+local Timing = require("./Moves")
+
 -- Angles in degrees. Right arm out = +z, left arm out = -z, arm or leg forward = +x, knee bend = -x.
 local function k(t: number, pose: { [string]: { number } })
 	return { t = t, pose = pose }
@@ -18,133 +20,6 @@ local guard = {
 }
 
 local Moves = {}
-
-Moves.Slash1 = {
-	duration = 0.55,
-	hit = 0.22,
-	damage = 12,
-	range = 9,
-	cooldown = 0.35,
-	fx = "arc",
-	tilt = 35,
-	keys = {
-		k(0, guard),
-		k(0.13, {
-			Waist = { 0, -45, 0 },
-			RightShoulder = { 140, 0, 50 },
-			RightElbow = { 60, 0, 0 },
-			LeftShoulder = { 40, 0, -35 },
-			LeftHip = { 30, 0, -8 },
-			LeftKnee = { -40, 0, 0 },
-			RightHip = { -20, 0, 8 },
-		}),
-		k(0.23, {
-			Waist = { -12, 50, 0 },
-			RightShoulder = { 55, -60, -10 },
-			RightElbow = { 10, 0, 0 },
-			LeftShoulder = { -30, 0, -40 },
-			LeftHip = { 45, 0, -8 },
-			LeftKnee = { -55, 0, 0 },
-			RightHip = { -30, 0, 8 },
-			RightKnee = { -10, 0, 0 },
-		}),
-		k(0.36, {
-			Waist = { -12, 58, 0 },
-			RightShoulder = { 40, -70, -15 },
-			RightElbow = { 15, 0, 0 },
-			LeftShoulder = { -35, 0, -40 },
-			LeftHip = { 45, 0, -8 },
-			LeftKnee = { -55, 0, 0 },
-			RightHip = { -30, 0, 8 },
-		}),
-		k(0.55, guard),
-	},
-}
-
-Moves.Slash2 = {
-	duration = 0.55,
-	hit = 0.2,
-	damage = 14,
-	range = 9,
-	cooldown = 0.35,
-	fx = "arc",
-	tilt = -30,
-	keys = {
-		k(0, guard),
-		k(0.1, {
-			Waist = { 0, 55, 0 },
-			RightShoulder = { 80, -75, 0 },
-			RightElbow = { 85, 0, 0 },
-			LeftShoulder = { -20, 0, -45 },
-		}),
-		k(0.21, {
-			Waist = { 0, -55, 0 },
-			RightShoulder = { 90, 0, 85 },
-			RightElbow = { 0, 0, 0 },
-			LeftShoulder = { 45, 0, -30 },
-			RightHip = { 35, 0, 10 },
-			RightKnee = { -45, 0, 0 },
-			LeftHip = { -25, 0, -8 },
-		}),
-		k(0.36, {
-			Waist = { 0, -65, 0 },
-			RightShoulder = { 100, 10, 95 },
-			RightElbow = { 10, 0, 0 },
-			LeftShoulder = { 45, 0, -30 },
-			RightHip = { 35, 0, 10 },
-			RightKnee = { -45, 0, 0 },
-		}),
-		k(0.55, guard),
-	},
-}
-
-Moves.Slash3 = {
-	duration = 0.85,
-	hit = 0.38,
-	damage = 24,
-	range = 11,
-	cooldown = 0.7,
-	fx = "slam",
-	tilt = 90,
-	keys = {
-		k(0, guard),
-		k(0.26, {
-			Waist = { 25, 0, 0 },
-			Neck = { -15, 0, 0 },
-			RightShoulder = { 185, 0, 10 },
-			RightElbow = { 50, 0, 0 },
-			LeftShoulder = { 175, 0, -10 },
-			LeftElbow = { 70, 0, 0 },
-			LeftHip = { 40, 0, -8 },
-			LeftKnee = { -70, 0, 0 },
-			RightHip = { 5, 0, 8 },
-			RightKnee = { -50, 0, 0 },
-		}),
-		k(0.38, {
-			Waist = { -45, 0, 0 },
-			Neck = { 30, 0, 0 },
-			RightShoulder = { 45, 0, 5 },
-			RightElbow = { 0, 0, 0 },
-			LeftShoulder = { -40, 0, -35 },
-			LeftHip = { 75, 0, -8 },
-			LeftKnee = { -85, 0, 0 },
-			RightHip = { -30, 0, 8 },
-			RightKnee = { -35, 0, 0 },
-		}),
-		k(0.62, {
-			Waist = { -48, 0, 0 },
-			Neck = { 30, 0, 0 },
-			RightShoulder = { 38, 0, 5 },
-			RightElbow = { 5, 0, 0 },
-			LeftShoulder = { -45, 0, -38 },
-			LeftHip = { 75, 0, -8 },
-			LeftKnee = { -85, 0, 0 },
-			RightHip = { -30, 0, 8 },
-			RightKnee = { -35, 0, 0 },
-		}),
-		k(0.85, guard),
-	},
-}
 
 Moves.Crescent = {
 	duration = 0.8,
@@ -304,12 +179,186 @@ Moves.Starfall = {
 	},
 }
 
-Moves.Slash1.root =
-	{ { 0, 0, 0, 0 }, { 0.13, -35, 4, -0.15 }, { 0.23, 25, -10, -0.55 }, { 0.36, 30, -10, -0.55 }, { 0.55, 0, 0, 0 } }
-Moves.Slash2.root =
-	{ { 0, 0, 0, 0 }, { 0.1, 40, 0, -0.3 }, { 0.21, -35, -8, -0.5 }, { 0.36, -45, -8, -0.5 }, { 0.55, 0, 0, 0 } }
-Moves.Slash3.root =
-	{ { 0, 0, 0, 0 }, { 0.14, -50, 0, -0.6 }, { 0.26, 80, 6, 1.6 }, { 0.38, 360, -12, -0.9 }, { 0.85, 360, 0, 0 } }
+-- wrist means the keys pose the wrist themselves, otherwise it whips through on its own
+Moves.EmberCleave = {
+	duration = Timing.emberCleave.duration,
+	hit = Timing.emberCleave.hit,
+	fire = true,
+	wrist = true,
+	tilt = 0,
+	keys = {
+		k(0, guard),
+		k(0.21, {
+			Waist = { -5, -60, 0 },
+			Neck = { 0, 45, 0 },
+			RightShoulder = { 15, 0, 82 },
+			RightElbow = { 12, 0, 0 },
+			LeftShoulder = { 85, -55, 0 },
+			LeftElbow = { 30, 0, 0 },
+			LeftHip = { 30, 0, -10 },
+			LeftKnee = { -40, 0, 0 },
+			RightHip = { -20, 0, 14 },
+			RightKnee = { -25, 0, 0 },
+		}),
+		k(0.35, {
+			Waist = { -14, 42, 0 },
+			Neck = { 8, -30, 0 },
+			RightShoulder = { 25, 0, 86 },
+			LeftShoulder = { 45, -20, -30 },
+			LeftElbow = { 20, 0, 0 },
+			LeftHip = { 55, 0, -12 },
+			LeftKnee = { -65, 0, 0 },
+			RightHip = { -38, 0, 12 },
+			RightKnee = { -15, 0, 0 },
+		}),
+		k(0.62, {
+			Waist = { -14, 64, 0 },
+			Neck = { 8, -50, 0 },
+			RightShoulder = { 30, 10, 92 },
+			RightElbow = { 10, 0, 0 },
+			LeftShoulder = { -25, 0, -50 },
+			LeftHip = { 55, 0, -12 },
+			LeftKnee = { -65, 0, 0 },
+			RightHip = { -38, 0, 12 },
+			RightKnee = { -15, 0, 0 },
+		}),
+		k(1, guard),
+	},
+}
+
+Moves.Flarebrand = {
+	duration = Timing.flarebrand.duration,
+	hit = Timing.flarebrand.hit,
+	fire = true,
+	wrist = true,
+	lunge = 46,
+	tilt = 0,
+	keys = {
+		k(0, guard),
+		k(0.18, {
+			Waist = { -4, -48, 0 },
+			Neck = { 0, 42, 0 },
+			RightShoulder = { -38, 0, 18 },
+			RightElbow = { 96, 0, 0 },
+			RightWrist = { -58, 0, 0 },
+			LeftShoulder = { 82, 25, 0 },
+			LeftElbow = { 10, 0, 0 },
+			LeftHip = { 20, 0, -8 },
+			LeftKnee = { -45, 0, 0 },
+			RightHip = { -15, 0, 12 },
+			RightKnee = { -45, 0, 0 },
+		}),
+		k(0.31, {
+			Waist = { -16, 38, 0 },
+			Neck = { 12, -32, 0 },
+			RightShoulder = { 104, -38, 0 },
+			RightElbow = { 0, 0, 0 },
+			RightWrist = { -88, 0, 0 },
+			LeftShoulder = { -45, 0, -35 },
+			LeftHip = { 72, 0, -8 },
+			LeftKnee = { -72, 0, 0 },
+			RightHip = { -48, 0, 8 },
+			RightKnee = { -8, 0, 0 },
+		}),
+		k(0.58, {
+			Waist = { -16, 42, 0 },
+			Neck = { 12, -36, 0 },
+			RightShoulder = { 102, -42, 0 },
+			RightElbow = { 4, 0, 0 },
+			RightWrist = { -88, 0, 0 },
+			LeftShoulder = { -50, 0, -38 },
+			LeftHip = { 72, 0, -8 },
+			LeftKnee = { -72, 0, 0 },
+			RightHip = { -48, 0, 8 },
+			RightKnee = { -8, 0, 0 },
+		}),
+		k(0.95, guard),
+	},
+}
+
+Moves.Cinderfall = {
+	duration = Timing.cinderfall.duration,
+	hit = Timing.cinderfall.hit,
+	fire = true,
+	wrist = true,
+	leap = 70,
+	tilt = 0,
+	keys = {
+		k(0, guard),
+		k(0.12, {
+			Waist = { -25, 0, 0 },
+			RightShoulder = { -30, 0, 25 },
+			LeftShoulder = { -30, 0, -25 },
+			LeftHip = { 60, 0, -8 },
+			LeftKnee = { -95, 0, 0 },
+			RightHip = { 60, 0, 8 },
+			RightKnee = { -95, 0, 0 },
+		}),
+		k(0.4, {
+			Waist = { 28, 0, 0 },
+			Neck = { -18, 0, 0 },
+			RightShoulder = { 190, 0, 8 },
+			RightElbow = { 40, 0, 0 },
+			LeftShoulder = { 185, 0, -8 },
+			LeftElbow = { 50, 0, 0 },
+			LeftHip = { 70, 0, -10 },
+			LeftKnee = { -100, 0, 0 },
+			RightHip = { -15, 0, 10 },
+			RightKnee = { -75, 0, 0 },
+		}),
+		k(0.64, {
+			Waist = { 34, 0, 0 },
+			Neck = { -20, 0, 0 },
+			RightShoulder = { 202, 0, 8 },
+			RightElbow = { 52, 0, 0 },
+			LeftShoulder = { 196, 0, -8 },
+			LeftElbow = { 60, 0, 0 },
+			LeftHip = { 78, 0, -10 },
+			LeftKnee = { -105, 0, 0 },
+			RightHip = { -15, 0, 10 },
+			RightKnee = { -85, 0, 0 },
+		}),
+		k(0.76, {
+			Waist = { -48, 0, 0 },
+			Neck = { 34, 0, 0 },
+			RightShoulder = { 62, -8, 0 },
+			RightWrist = { -42, 0, 0 },
+			LeftShoulder = { 60, 8, 0 },
+			LeftElbow = { 10, 0, 0 },
+			LeftHip = { 92, 0, -15 },
+			LeftKnee = { -105, 0, 0 },
+			RightHip = { -20, 0, 15 },
+			RightKnee = { -78, 0, 0 },
+		}),
+		k(1.15, {
+			Waist = { -50, 0, 0 },
+			Neck = { 34, 0, 0 },
+			RightShoulder = { 58, -8, 0 },
+			RightWrist = { -42, 0, 0 },
+			LeftShoulder = { 56, 8, 0 },
+			LeftElbow = { 12, 0, 0 },
+			LeftHip = { 92, 0, -15 },
+			LeftKnee = { -105, 0, 0 },
+			RightHip = { -20, 0, 15 },
+			RightKnee = { -78, 0, 0 },
+		}),
+		k(1.5, guard),
+	},
+}
+
+Moves.EmberCleave.root =
+	{ { 0, 0, 0, 0 }, { 0.21, -45, 3, -0.4 }, { 0.35, 48, -8, -0.7 }, { 0.62, 62, -8, -0.7 }, { 1, 0, 0, 0 } }
+Moves.Flarebrand.root =
+	{ { 0, 0, 0, 0 }, { 0.18, -12, 4, -0.5 }, { 0.31, 0, -12, -0.8 }, { 0.58, 0, -12, -0.8 }, { 0.95, 0, 0, 0 } }
+Moves.Cinderfall.root = {
+	{ 0, 0, 0, 0 },
+	{ 0.12, 0, -14, -1.1 },
+	{ 0.4, 0, 14, 0.2 },
+	{ 0.64, 0, 20, 0.2 },
+	{ 0.76, 0, -14, -1.4 },
+	{ 1.15, 0, -14, -1.4 },
+	{ 1.5, 0, 0, 0 },
+}
 Moves.Crescent.root =
 	{ { 0, 0, 0, 0 }, { 0.25, -60, 5, -0.7 }, { 0.35, 45, -14, -0.8 }, { 0.58, 55, -12, -0.7 }, { 0.8, 0, 0, 0 } }
 Moves.VoidStep.root =

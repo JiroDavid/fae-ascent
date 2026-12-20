@@ -1,0 +1,354 @@
+--!strict
+-- buffs and shields on player characters, curses on enemies, the fields skills leave behind and the summons that hunt
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local FxMesh = require(game:GetService("ReplicatedStorage").Shared.FxMesh)
+local Status = require(game:GetService("ReplicatedStorage").Shared.Rules.Status)
+
+local StatusService = {}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local fields: Folder
+local function holder(): Folder
+	if not fields or not fields.Parent then
+		fields = Instance.new("Folder")
+		fields.Name = "Fields"
+		fields.Parent = workspace
+	end
+	return fields
+end
+
+function StatusService.get(model: Instance?, stat: string): number
+	if not model then
+		return 0
+	end
+	local amountKey, endsKey = Status.key(stat)
+	return Status.value(model:GetAttribute(amountKey) :: number?, model:GetAttribute(endsKey) :: number?, now())
+end
+
+function StatusService.apply(model: Instance, stat: string, amount: number, seconds: number)
+	local amountKey, endsKey = Status.key(stat)
+	local t = now()
+	local strongest, ends = Status.merge(
+		stat,
+		model:GetAttribute(amountKey) :: number?,
+		model:GetAttribute(endsKey) :: number?,
+		amount,
+		t + seconds,
+		t
+	)
+	model:SetAttribute(amountKey, strongest)
+	model:SetAttribute(endsKey, ends)
+end
+
+-- a shield is health on top of health: the bigger one stays and it fades after a while
+function StatusService.shield(model: Model, amount: number)
+	local t = now()
+	local left = if ((model:GetAttribute("ShieldUntil") or 0) :: number) > t
+		then (model:GetAttribute("Shield") or 0) :: number
+		else 0
+	model:SetAttribute("Shield", math.max(left, math.round(amount)))
+	model:SetAttribute("ShieldMax", math.max(left, math.round(amount)))
+	model:SetAttribute("ShieldUntil", t + Status.SHIELD_TIME)
+end
+
+-- what is left of a blow once the shield took its part
+function StatusService.absorb(model: Instance?, damage: number): number
+	if not model or ((model:GetAttribute("ShieldUntil") or 0) :: number) <= now() then
+		return damage
+	end
+	local left, rest = Status.absorb((model:GetAttribute("Shield") or 0) :: number, damage)
+	model:SetAttribute("Shield", left)
+	if left <= 0 then
+		model:SetAttribute("ShieldUntil", nil)
+	end
+	return rest
+end
+
+-- living player characters near a point, the caster included
+function StatusService.allies(at: Vector3, radius: number): { Model }
+	local out = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		if character and root and hum and hum.Health > 0 and (root.Position - at).Magnitude <= radius then
+			table.insert(out, character)
+		end
+	end
+	return out
+end
+
+-- an invisible marker every client dresses up as smoke, rain, a tornado and so on
+function StatusService.field(kind: string, element: string?, at: CFrame, radius: number, seconds: number): BasePart
+	local marker = Instance.new("Part")
+	marker.Name = kind
+	marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch = true, false, false, false
+	marker.Transparency = 1
+	marker.Size = Vector3.one
+	marker.CFrame = at
+	marker:SetAttribute("Kind", kind)
+	marker:SetAttribute("Element", element or "")
+	marker:SetAttribute("Radius", radius)
+	marker:SetAttribute("Ends", now() + seconds)
+	CollectionService:AddTag(marker, "Field")
+	marker.Parent = holder()
+	Debris:AddItem(marker, seconds + 0.5)
+	return marker
+end
+
+---------------------------------------------------------------- summons
+
+export type Summon = { model: Model, owner: Model, goal: CFrame, still: boolean, slot: number }
+local moving: { Summon } = {}
+local stepping: RBXScriptConnection? = nil
+
+local function stepAll(dt: number)
+	for i = #moving, 1, -1 do
+		local s = moving[i]
+		if not s.model.Parent then
+			table.remove(moving, i)
+			continue
+		end
+		local at = s.model:GetPivot()
+		s.model:PivotTo(at:Lerp(s.goal, math.min(1, dt * 9)))
+	end
+	if #moving == 0 and stepping then
+		stepping:Disconnect()
+		stepping = nil
+	end
+end
+
+local function dress(model: Model, colour: Color3)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+			d.CastShadow = false
+		end
+	end
+	local glow = Instance.new("Highlight")
+	glow.FillColor, glow.FillTransparency = colour, 0.15
+	glow.OutlineColor, glow.OutlineTransparency = colour:Lerp(Color3.new(1, 1, 1), 0.5), 0.2
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.Parent = model
+end
+
+local function piece(model: Model, size: Vector3, at: CFrame, colour: Color3, shape: Enum.PartType?): BasePart
+	local p = Instance.new("Part")
+	p.Size, p.CFrame, p.Color = size, at, colour
+	p.Material = Enum.Material.Neon
+	p.Shape = shape or Enum.PartType.Block
+	p.Parent = model
+	return p
+end
+
+-- a copy of the caster made of shadow
+local SHADOW = Color3.fromRGB(14, 10, 26)
+local SHADOW_EDGE = Color3.fromRGB(120, 90, 210)
+
+-- a copy of the caster made of shadow: no clothes, no face, no colour, only a dark shape with a violet edge
+local function shadowOf(owner: Model): Model
+	local was = owner.Archivable
+	owner.Archivable = true
+	local copy = owner:Clone()
+	owner.Archivable = was
+	for _, d in copy:GetDescendants() do
+		if
+			d:IsA("Script")
+			or d:IsA("LocalScript")
+			or d:IsA("Humanoid")
+			or d:IsA("ForceField")
+			or d:IsA("Clothing")
+			or d:IsA("ShirtGraphic")
+			or d:IsA("Decal")
+			or d:IsA("Texture")
+			or d:IsA("SurfaceAppearance")
+			or d:IsA("ParticleEmitter")
+			or d:IsA("Highlight")
+			or d:IsA("BillboardGui")
+		then
+			d:Destroy()
+		elseif d:IsA("MeshPart") then
+			d.TextureID = ""
+		elseif d:IsA("SpecialMesh") then
+			d.TextureId = ""
+		end
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = SHADOW
+			d.Material = Enum.Material.SmoothPlastic
+			d.Transparency = if d.Name == "HumanoidRootPart" then 1 else math.max(d.Transparency, 0.15)
+		end
+	end
+	copy.PrimaryPart = copy:FindFirstChild("HumanoidRootPart") :: BasePart?
+	dress(copy, SHADOW)
+	local glow = copy:FindFirstChildOfClass("Highlight") :: Highlight
+	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency = 0, SHADOW_EDGE, 0
+	local root = copy.PrimaryPart
+	if root then
+		local wisps = Instance.new("ParticleEmitter")
+		wisps.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		wisps.Color = ColorSequence.new(Color3.fromRGB(40, 28, 70))
+		wisps.Rate, wisps.Lifetime = 18, NumberRange.new(0.6, 1)
+		wisps.Speed, wisps.SpreadAngle = NumberRange.new(0.5, 1.5), Vector2.new(180, 180)
+		wisps.Acceleration = Vector3.new(0, 3, 0)
+		wisps.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 0) })
+		wisps.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		wisps.Parent = root
+	end
+	return copy
+end
+
+local function beast(colour: Color3): Model
+	local model = Instance.new("Model")
+	-- the spirit wolf from Blender: see-through light with a bright edge
+	local spirit = FxMesh.make("fx_beast", CFrame.new(), 0.85, colour, Enum.Material.Neon, model)
+	if spirit then
+		spirit.Transparency = 0.3
+		model.PrimaryPart = spirit
+		dress(model, colour)
+		local glow = model:FindFirstChildOfClass("Highlight") :: Highlight
+		glow.FillTransparency, glow.OutlineTransparency = 0.6, 0
+		return model
+	end
+	local o = CFrame.new()
+	local body = piece(model, Vector3.new(1.8, 1.6, 4), o * CFrame.new(0, 2.2, 0), colour)
+	piece(model, Vector3.new(1.6, 1.4, 1.6), o * CFrame.new(0, 3, -2.4), colour)
+	for _, x in { -0.5, 0.5 } do
+		piece(model, Vector3.new(0.4, 0.8, 0.3), o * CFrame.new(x, 4, -2.3) * CFrame.Angles(0, 0, x * 0.4), colour)
+	end
+	for _, at in
+		{
+			Vector3.new(-0.6, 0.8, -1.4),
+			Vector3.new(0.6, 0.8, -1.4),
+			Vector3.new(-0.6, 0.8, 1.4),
+			Vector3.new(0.6, 0.8, 1.4),
+		}
+	do
+		piece(model, Vector3.new(0.5, 1.6, 0.5), o + at, colour)
+	end
+	piece(model, Vector3.new(0.4, 0.4, 2.2), o * CFrame.new(0, 2.9, 2.6) * CFrame.Angles(0.6, 0, 0), colour)
+	model.PrimaryPart = body
+	for _, p in model:GetChildren() do
+		(p :: BasePart).Transparency = 0.25
+	end
+	dress(model, colour)
+	return model
+end
+
+local function turret(colour: Color3): Model
+	local model = Instance.new("Model")
+	local frame = FxMesh.make("fx_turret", CFrame.new(), 1.4, Color3.fromRGB(140, 148, 166), Enum.Material.Metal, model)
+	local core = FxMesh.make("fx_turret_core", CFrame.new(), 1.4, colour, Enum.Material.Neon, model)
+	if frame and core then
+		model.PrimaryPart = frame
+		return model
+	end
+	if frame then
+		frame:Destroy()
+	end
+	if core then
+		core:Destroy()
+	end
+	local base = piece(
+		model,
+		Vector3.new(1.2, 3, 3),
+		CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(120, 130, 150),
+		Enum.PartType.Cylinder
+	)
+	base.Material = Enum.Material.Metal
+	local body = piece(model, Vector3.new(2, 1.6, 2), CFrame.new(0, 2, 0), Color3.fromRGB(150, 158, 176))
+	body.Material = Enum.Material.Metal
+	piece(model, Vector3.new(0.5, 0.5, 2.4), CFrame.new(0, 2.2, -1.6), Color3.fromRGB(90, 96, 110)).Material =
+		Enum.Material.Metal
+	piece(model, Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 3.1, 0), colour, Enum.PartType.Ball)
+	model.PrimaryPart = base
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+		end
+	end
+	return model
+end
+
+local SPOTS = { Vector3.new(-4, 0, 2), Vector3.new(4, 0, 2), Vector3.new(-6, 0, -2), Vector3.new(6, 0, -2) }
+
+-- where a summon waits next to its owner
+local function beside(owner: Model, slot: number, feet: number): CFrame
+	local root = owner:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = if root then root.CFrame else owner:GetPivot()
+	local spot = SPOTS[(slot - 1) % #SPOTS + 1]
+	return at * CFrame.new(spot.X, feet, spot.Z)
+end
+
+function StatusService.summon(kind: string, owner: Model, colour: Color3, slot: number, seconds: number): Summon
+	local model = if kind == "shadow" then shadowOf(owner) elseif kind == "turret" then turret(colour) else beast(colour)
+	model.Name = if kind == "shadow" then "Shadow Clone" elseif kind == "turret" then "Spark Turret" else "Spirit Beast"
+	-- a copied character stands on its root, the built ones stand on the ground
+	local feet = if kind == "shadow" then 0 else -3
+	local start = beside(owner, slot, feet)
+	model:PivotTo(start)
+	model:SetAttribute("Summon", kind)
+	model.Parent = holder()
+	Debris:AddItem(model, seconds + 0.5)
+	local s: Summon = { model = model, owner = owner, goal = start, still = kind == "turret", slot = slot }
+	table.insert(moving, s)
+	if not stepping then
+		stepping = RunService.Heartbeat:Connect(stepAll)
+	end
+	return s
+end
+
+-- the summon runs at the target, or a turret turns and shoots
+function StatusService.strike(s: Summon, target: BasePart?)
+	local at = s.model:GetPivot()
+	local feet = if s.model:GetAttribute("Summon") == "shadow" then 0 else -3
+	if not target then
+		if not s.still then
+			s.goal = beside(s.owner, s.slot, feet)
+		end
+		return
+	end
+	local flat = Vector3.new(target.Position.X, at.Y, target.Position.Z)
+	if s.still then
+		s.goal = CFrame.lookAt(at.Position, flat)
+		local from = at.Position + Vector3.new(0, 2.2, 0)
+		local length = (target.Position - from).Magnitude
+		local beam = Instance.new("Part")
+		beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
+		beam.Material, beam.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 110)
+		beam.Size = Vector3.new(0.3, 0.3, length)
+		beam.CFrame = CFrame.lookAt(from, target.Position) * CFrame.new(0, 0, -length / 2)
+		beam.Parent = holder()
+		Debris:AddItem(beam, 0.12)
+		return
+	end
+	local side = (at.Position - target.Position) * Vector3.new(1, 0, 1)
+	side = if side.Magnitude > 0.1 then side.Unit else Vector3.zAxis
+	local stand = target.Position + side * 3.2
+	stand = Vector3.new(stand.X, target.Position.Y + feet, stand.Z)
+	s.goal = CFrame.lookAt(stand, Vector3.new(target.Position.X, stand.Y, target.Position.Z))
+end
+
+-- the nearest living enemy to a point
+function StatusService.nearest(roots: { BasePart }, at: Vector3, radius: number): BasePart?
+	local best, closest = nil, radius
+	for _, root in roots do
+		local d = (root.Position - at).Magnitude
+		if d <= closest then
+			best, closest = root, d
+		end
+	end
+	return best
+end
+
+return StatusService

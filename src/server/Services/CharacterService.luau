@@ -2,17 +2,53 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
+local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Outfits = require(ReplicatedStorage.Shared.Data.Outfits) :: any
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local PlayerData = require(script.Parent.PlayerDataService)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
 
-local ENERGY = Color3.fromRGB(150, 70, 255)
+local VIOLET = Color3.fromRGB(150, 70, 255)
 
-local function arm(char: Model)
-	local hand = char:WaitForChild("RightHand") :: BasePart
-	local mesh = ReplicatedStorage:WaitForChild("Meshes"):WaitForChild("Katana") :: MeshPart
-	local function attach(p: BasePart, offset: CFrame)
+local function disarm(char: Model)
+	for _, child in char:GetChildren() do
+		if child.Name == "Weapon" or child.Name == "Blade" then
+			child:Destroy()
+		end
+	end
+end
+
+-- an unseen strip along the edge that carries the swing trail
+local function edge(from: number, to: number, energy: Color3, linger: number): BasePart
+	local length = to - from
+	local blade = Instance.new("Part")
+	blade.Name = "Blade"
+	blade.Size = Vector3.new(0.1, 0.3, length)
+	blade.Transparency = 1
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0, -length / 2 - 0.1)
+	a0.Parent, a1.Parent = blade, blade
+	local trail = Instance.new("Trail")
+	trail.Name = "BladeTrail"
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = linger
+	trail.LightEmission = 0.6
+	trail.Color = ColorSequence.new(energy:Lerp(Color3.new(1, 1, 1), 0.7), energy)
+	trail.Transparency = NumberSequence.new(0.45, 1)
+	trail.Enabled = false
+	trail.Parent = blade
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = energy, 7, 0.5
+	light.Parent = blade
+	return blade
+end
+
+local function arm(char: Model, character: Progression.Profile)
+	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
+	local function attach(p: BasePart, offset: CFrame, hand: BasePart)
 		p.Anchored = false
 		p.CanCollide = false
 		p.CanQuery = false
@@ -26,56 +62,54 @@ local function arm(char: Model)
 		weld.Parent = p
 		p.Parent = char
 	end
-	local katana = mesh:Clone()
-	katana.Name = "Katana"
-	katana.Size = mesh.Size * (4.8 / mesh.Size.X)
-	attach(katana, CFrame.new(0, -0.05, -1.7) * CFrame.Angles(0, math.rad(-90), 0))
-	local blade = Instance.new("Part")
-	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.1, 0.3, 3.4)
-	blade.Transparency = 1
-	attach(blade, CFrame.new(0, -0.05, -2.4))
-	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0, 0.2)
-	a0.Parent = blade
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, 0, -2)
-	a1.Parent = blade
-	local trail = Instance.new("Trail")
-	trail.Name = "BladeTrail"
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Lifetime = 0.09
-	trail.LightEmission = 0.6
-	trail.Color = ColorSequence.new(Color3.fromRGB(235, 220, 255), ENERGY)
-	trail.Transparency = NumberSequence.new(0.45, 1)
-	trail.Enabled = false
-	trail.Parent = blade
-	local glow = Instance.new("PointLight")
-	glow.Color = ENERGY
-	glow.Range = 9
-	glow.Brightness = 1.5
-	glow.Parent = blade
+	local id = character.weapon.id
+	for _, piece in ItemModel.build(id) do
+		piece.part.Name = "Weapon"
+		attach(piece.part, piece.offset, if piece.left then left else right)
+	end
+	local race = Races[character.race]
+	local glow = race and race.glow
+	local energy = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
+	local look = ItemModel.look(id)
+	local from, to = 0.7, 4.1
+	if look and look.edge then
+		from, to = look.edge[1], look.edge[2]
+	end
+	local linger = if Weapon.feel(id).pace < 1.2 then 0.17 else 0.09
+	for _, hand in if look and look.both then { right, left } elseif look and look.lefty then { left } else { right } do
+		attach(edge(from, to, energy, linger), CFrame.new(0, -0.05, -(from + to) / 2), hand)
+	end
 end
 
 local CharacterService = {}
 local busy: { [Player]: boolean } = {}
 
 -- puts the weapon and level health on the current character
-function CharacterService.refresh(player: Player)
+-- keepWounds stops skill changes from working as a free heal
+function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	local char = player.Character
 	local character = PlayerData.get(player)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (char and character and hum) or hum.Health <= 0 then
 		return
 	end
-	local maxHealth = Progression.stats(character.level).maxHealth
+	local maxHealth =
+		math.round(Progression.stats(character.level).maxHealth * (1 + SkillTree.bonus(character.skills, "maxHealth")))
 	if hum.MaxHealth ~= maxHealth then
+		local share = if keepWounds then hum.Health / hum.MaxHealth else 1
 		hum.MaxHealth = maxHealth
-		hum.Health = maxHealth
+		hum.Health = maxHealth * share
 	end
-	if character.weapon.id ~= "" and not char:FindFirstChild("Katana") then
-		arm(char)
+	-- walking and stamina run on the player's own machine
+	player:SetAttribute("Swift", SkillTree.bonus(character.skills, "moveSpeed"))
+	player:SetAttribute("Tireless", SkillTree.bonus(character.skills, "stamina"))
+	local held = character.race .. ":" .. character.weapon.id
+	if char:GetAttribute("Held") ~= held then
+		char:SetAttribute("Held", held)
+		disarm(char)
+		if character.weapon.id ~= "" then
+			arm(char, character)
+		end
 	end
 end
 
@@ -86,12 +120,8 @@ local function dress(player: Player, char: Model)
 	while player.Parent and char.Parent and not PlayerData.get(player) do
 		task.wait(0.5)
 	end
-	for _, name in { "Katana", "Blade" } do
-		local old = char:FindFirstChild(name)
-		if old then
-			old:Destroy()
-		end
-	end
+	disarm(char)
+	char:SetAttribute("Held", nil)
 	if char.Parent then
 		CharacterService.refresh(player)
 	end

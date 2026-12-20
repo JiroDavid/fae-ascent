@@ -6,6 +6,8 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
+local Status = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.Status)
+
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local WIND = Color3.fromRGB(235, 244, 255)
@@ -100,7 +102,12 @@ local function inCombatZone(position: Vector3): boolean
 	end
 	return false
 end
+-- how much of every stamina cost is left after the skill tree
+local function effort(): number
+	return 1 - math.min(0.6, (player:GetAttribute("Tireless") or 0) :: number)
+end
 local function spend(amount: number): boolean
+	amount *= effort()
 	if stamina < amount then
 		return false
 	end
@@ -110,8 +117,6 @@ local function spend(amount: number): boolean
 end
 local speeds: { [string]: Vector3 } = {}
 local dashLocal = Vector3.new(0, 0, -1)
-local strafe = 0
-local moveBlend = 0
 
 local usedDouble, flip, dashTime, rollTime = false, 0, 0, 0
 local dashDir = Vector3.zero
@@ -203,22 +208,7 @@ end
 -- degrees per joint for the current movement state
 local function target(state: string): { [string]: Vector3 }
 	local s, c = math.sin(phase), math.cos(phase)
-	if state == "sprint" then
-		return {
-			Root = V(-22, s * 3, 0),
-			Waist = V(-8, -s * 5, 0),
-			Neck = V(24, s * 2, 0),
-			-- both arms held still behind the body so the blade stays level
-			RightShoulder = V(-48, 0, 24),
-			RightElbow = V(14, 0, 0),
-			LeftShoulder = V(-58, 0, -20),
-			LeftElbow = V(8, 0, 0),
-			RightHip = V(16 + s * 52, 0, 2),
-			RightKnee = V(-18 - math.max(0, c) * 78, 0, 0),
-			LeftHip = V(16 - s * 52, 0, -2),
-			LeftKnee = V(-18 - math.max(0, -c) * 78, 0, 0),
-		}
-	elseif state == "glide" then
+	if state == "glide" then
 		local w = math.sin(os.clock() * 7) * 4
 		return {
 			Root = V(-62, 0, w * 0.6),
@@ -359,7 +349,18 @@ RunService.PreSimulation:Connect(function(dt: number)
 		exhausted = false
 	end
 	local sprinting = sprint:GetState() == true and moving and not exhausted
-	hum.WalkSpeed = if sprinting then 36 else 18
+	-- a heavy swing holds you back
+	hum.WalkSpeed = (if sprinting then 36 else 18)
+		* ((char:GetAttribute("Burden") or 1) :: number)
+		* (1 + ((player:GetAttribute("Swift") or 0) :: number))
+		* (
+			1
+			+ Status.value(
+				char:GetAttribute("S_speed") :: number?,
+				char:GetAttribute("S_speed_until") :: number?,
+				workspace:GetServerTimeNow()
+			)
+		)
 
 	if grounded then
 		if airTime > 0.3 and fallSpeed < -70 then
@@ -419,7 +420,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		+ (if gliding then 14 else 0)
 		+ (if wallSide ~= 0 then 18 else 0)
 	if drain > 0 then
-		stamina = math.max(0, stamina - drain * dt)
+		stamina = math.max(0, stamina - drain * effort() * dt)
 		rest = 0.6
 	else
 		rest -= dt
@@ -441,6 +442,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 		elseif land > 0 then "land"
 		elseif sprinting then "sprint"
 		else "none"
+	-- walking and running on the ground are drawn by Combat, see Locomotion
+	if player:GetAttribute("Motion") ~= state then
+		player:SetAttribute("Motion", state)
+	end
 	phase += dt * (if state == "wall" then 17 else 13)
 
 	local fast = state == "dash" or state == "glide" or state == "wall" or state == "sprint" or flip > 0
@@ -452,19 +457,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local blend = 1 - math.exp(-dt * 16)
 	local step = math.min(dt, 1 / 30)
 
-	-- walking: turn the hips toward the movement and hold the sword arm steady
-	local walking = state == "none" and grounded and moving
-	moveBlend += ((if walking then 1 else 0) - moveBlend) * blend
-	local rel = root.CFrame:VectorToObjectSpace(hum.MoveDirection)
-	local angle = math.deg(math.atan2(-rel.X, -rel.Z))
-	if math.abs(angle) > 100 then
-		angle -= math.sign(angle) * 180
-	end
-	strafe += ((if moving and (walking or state == "sprint") then math.clamp(angle, -65, 65) else 0) - strafe) * (1 - math.exp(
-		-dt * 10
-	))
 	local busy = char:GetAttribute("Attacking") == true
-	weight += ((if state == "none" or busy then 0 else 1) - weight) * blend
+	weight += ((if state == "none" or state == "sprint" or busy then 0 else 1) - weight) * blend
 	-- springs give each limb a little follow-through instead of snapping
 	for _, name in JOINTS do
 		local want = goal[name] or Vector3.zero
@@ -476,21 +470,6 @@ RunService.PreSimulation:Connect(function(dt: number)
 	lift += ((if state == "land" then -1.1 else 0) - lift) * blend
 	if busy then
 		return
-	end
-	if moveBlend > 0.01 or math.abs(strafe) > 0.5 then
-		for name, degrees in { RightShoulder = V(14, 0, 14), RightElbow = V(34, 0, 0), RightWrist = V(-12, 0, 0) } do
-			local joint = char:FindFirstChild(name, true) :: any
-			if joint and weight < 0.5 then
-				local cf = CFrame.fromEulerAnglesYXZ(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z))
-				joint.Transform = joint.Transform:Lerp(cf, moveBlend)
-			end
-		end
-		local hips = char:FindFirstChild("Root", true) :: any
-		local waist = char:FindFirstChild("Waist", true) :: any
-		if hips and waist then
-			hips.Transform = CFrame.Angles(0, math.rad(strafe), 0) * hips.Transform
-			waist.Transform = CFrame.Angles(0, math.rad(-strafe), 0) * waist.Transform
-		end
 	end
 	if weight < 0.01 then
 		return

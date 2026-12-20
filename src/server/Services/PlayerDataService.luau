@@ -7,6 +7,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 
 local LOAD_FAILED = "Your save could not load. Please rejoin."
@@ -36,6 +37,10 @@ function PlayerData.changed(player: Player)
 	local character = account.slots[account.active]
 	player:SetAttribute("Armed", character.weapon.id ~= "")
 	player:SetAttribute("Level", character.level)
+	-- everybody else needs these to draw how this player moves
+	player:SetAttribute("Race", character.race)
+	local item = Items[character.weapon.id]
+	player:SetAttribute("WeaponType", item and item.weaponType)
 	changed:FireClient(player, {
 		character = character,
 		gems = account.gems,
@@ -62,6 +67,7 @@ local function load(player: Player)
 	session:Reconcile()
 	-- Reconcile does not reach inside the slot list, so fill new fields per character
 	for _, character in session.Data.slots do
+		Progression.migrate(character)
 		for key, value in Progression.newProfile() :: any do
 			if (character :: any)[key] == nil then
 				(character :: any)[key] = value
