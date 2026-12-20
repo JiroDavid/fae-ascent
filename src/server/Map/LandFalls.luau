@@ -594,8 +594,8 @@ local function pool(foot: Vector3, radius: number, look: Look): number
 	end
 	-- bed and banks in the homeland's pebble slot
 	local r = region(
-		Vector3.new(foot.X - radius - 8, level - depth - 6, foot.Z - radius - 8),
-		Vector3.new(foot.X + radius + 8, level + 8, foot.Z + radius + 8)
+		Vector3.new(foot.X - radius - 10, level - depth - 6, foot.Z - radius - 10),
+		Vector3.new(foot.X + radius + 10, level + 10, foot.Z + radius + 10)
 	)
 	local ch = terrain:ReadVoxelChannels(r, STEP, { "SolidOccupancy", "SolidMaterialIndex" }) :: any
 	local occ, mat = ch.SolidOccupancy, ch.SolidMaterialIndex
@@ -606,8 +606,15 @@ local function pool(foot: Vector3, radius: number, look: Look): number
 				if occ[x][y][z] > 0 then
 					local p = corner + Vector3.new(x - 0.5, y - 0.5, z - 0.5) * STEP
 					local d = Vector2.new(p.X - foot.X, p.Z - foot.Z).Magnitude
-					if d < radius + 5 + math.noise(p.X / 7, p.Z / 7) * 3 then
-						mat[x][y][z] = if p.Y > level + 1 then look.wet else look.bed
+					-- pebble bed inside the bowl, a narrow wet rim above the waterline, nothing wider
+					local edge = radius + 2 + math.noise(p.X / 7, p.Z / 7) * 2
+					if mat[x][y][z] == 3 and d < radius + 9 then
+						-- the rim boulders are filled as plain slate; they take the homeland's wet rock instead
+						mat[x][y][z] = look.wet
+					elseif p.Y <= level + 1 and d < edge then
+						mat[x][y][z] = look.bed
+					elseif p.Y > level + 1 and p.Y < level + 8 and d < edge + 1.5 then
+						mat[x][y][z] = look.wet
 					end
 				end
 			end
