@@ -302,7 +302,7 @@ function Dress.elder(root: Instance?)
 	local shrines = backup("ElderShrineSwordsV")
 	for _, sh in ev:GetDescendants() do
 		if sh:IsA("Model") and (sh.Name == "ESShrine" or sh.Name == "EShrine") then
-			swapSword(sh, { "Steel", "Gold", "Cloth" }, "WLeafBlade", "elder", 0.92, shrines, "ShrineBlade")
+			swapSword(sh, { "Steel", "Gold", "Cloth" }, "W2ElderLeafBlade", "elder", 0.92, shrines, "ShrineBlade")
 		end
 	end
 end
@@ -375,7 +375,7 @@ function Dress.swordStone(root: Instance?)
 	local z = steel.CFrame.LookVector
 	local x = y:Cross(z).Unit
 	local cf = CFrame.fromMatrix(Vector3.new(steel.Position.X, guard, steel.Position.Z), x, y, x:Cross(y).Unit)
-	Weapons.place("WLeafBlade", cf, s, "elder", ss, "ElvenBlade")
+	Weapons.place("W2ElderLeafBlade", cf, s, "elder", ss, "ElvenBlade")
 end
 
 -- ============================================================ Moonmere
