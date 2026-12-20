@@ -182,7 +182,7 @@ function Dress.forge(root: Instance?)
 		local steel = mon:FindFirstChild("Steel") :: BasePart
 		local up = Vector3.yAxis
 		local tip = steel.Position - up * steel.Size.Y / 2
-		local w = Weapons.data("WHeroSword")
+		local w = Weapons.data("W2HeroSword")
 		local s = steel.Size.Y / w.hi[2]
 		local z = steel.CFrame.LookVector
 		local y = -up
@@ -222,7 +222,7 @@ function Dress.forge(root: Instance?)
 				stash(p, holder)
 			end
 		end
-		Weapons.place("WHeroSword", cf, s, "forge", mon, "HeroSword")
+		Weapons.place("W2HeroSword", cf, s, "forge", mon, "HeroSword")
 	end
 	-- weapon racks: the kit rack with a varied set of forge blades and hammers, one or two slots left empty
 	local racksOld = backup("ForgeRacksV")

@@ -1031,16 +1031,63 @@ def rune_blade():
     return p
 
 
+def hero_sword():
+    p = Piece("W2HeroSword", "forge")
+    # the Forge monument's sword: a broad blade with a molten channel and runes, a winged sunburst guard
+    L = 5.2
+    def w(u):
+        base = 0.42 - 0.08 * u
+        if u < 0.06:
+            base += 0.08 * (1 - u / 0.06)  # a flared ricasso
+        if u > 0.84:
+            base *= (1 - (u - 0.84) / 0.16) ** 0.8
+        return base
+    p.blade(L, w, lambda u: 0.09 - 0.035 * u, z0=0.18, n=48, e=0.28, ful="Glow",
+            fuller=lambda u: (0.06, 0.016) if 0.05 < u < 0.78 else None)
+    # rune plates stepping up beside the channel
+    for k in range(6):
+        z = 0.75 + k * 0.6
+        u = (z - 0.18) / L
+        tt = 0.09 - 0.035 * u
+        for sx in (1, -1):
+            for sy in (1, -1):
+                p.box("Trim", (0.06, 0.02, 0.22), (sx * 0.15, sy * (tt * 0.86), z), bevel=0.008)
+    p.box("Metal", (0.8, 0.24, 0.24), (0, 0, 0.1), bevel=0.05, seg=2)
+    # guard: layered swept wings, the outer one rising to a flame point
+    for s in (1, -1):
+        p.guard_arm("Metal", bez((0.2 * s, 0, 0.0), (1.0 * s, 0, -0.12), (1.35 * s, 0, 0.5), 14), 0.15, 0.04)
+        p.guard_arm("Trim", bez((0.22 * s, 0, -0.08), (0.85 * s, 0, -0.22), (1.12 * s, 0, 0.16), 12), 0.08, 0.025)
+        p.guard_arm("Metal", bez((0.2 * s, 0, -0.1), (0.6 * s, 0, -0.38), (0.72 * s, 0, -0.18), 10), 0.07, 0.03)
+        p.crystal("Glow", 0.07, 0.0, 0.18, 6, T(1.36 * s, 0, 0.52) @ roty(-0.5 * s))
+    # the sunburst at the cross: a gilt eight-point star around an ember crystal, on both faces
+    for y, a in ((-1, math.pi / 2), (1, -math.pi / 2)):
+        p.star("Trim", 0.46, 0.16, 8, 0.06, 0.05, T(0, y * 0.13, 0.02))
+        p.crystal("Glow", 0.12, 0.1, 0.06, 8, T(0, y * 0.17, 0.02) @ rotx(a))
+    p.lathe("Metal", [(0.0, -0.13), (0.28, -0.12), (0.32, -0.05), (0.32, 0.05), (0.28, 0.12), (0.0, 0.13)], 16, rotx(math.pi / 2))
+    p.wrapped_grip(-0.2, -1.95, 0.15, 9, "Grip", "Wrap", 0.32, diamond=True)
+    p.lathe("Metal", [(0.12, -0.16), (0.2, -0.2), (0.18, -0.26)], 14)
+    p.lathe("Metal", [(0.13, -1.95), (0.19, -2.0), (0.16, -2.06)], 14)
+    # pommel: a gilt cage round an ember heart, a spike below
+    p.lathe("Trim", [(0.14, -2.06), (0.2, -2.12), (0.16, -2.16)], 14)
+    for k in range(6):
+        a = k / 6 * TAU
+        p.tube("Metal", bez((math.cos(a) * 0.15, math.sin(a) * 0.15, -2.15), (math.cos(a) * 0.36, math.sin(a) * 0.36, -2.33),
+                            (0, 0, -2.56), 8), [0.04] * 9, 6)
+    p.crystal("Glow", 0.15, 0.12, 0.12, 8, T(0, 0, -2.34))
+    p.lathe("Metal", [(0.08, -2.54), (0.06, -2.66), (0.0, -2.8)], 8)
+    return p
+
+
 def build():
     return [aster_longsword(), aster_staff(), forge_greatsword(), forge_warhammer(), elder_leafblade(), elder_bow(),
             moon_glaive(), moon_katana(), training_sword(), knight_shield(),
             forge_waraxe(), aster_halberd(), elder_spear(), moon_dagger(),
             aster_arming(), aster_mace(), round_shield(),
-            falchion(), scimitar(), ember_blade(), moon_blade(), rune_blade()]
+            falchion(), scimitar(), ember_blade(), moon_blade(), rune_blade(), hero_sword()]
 
 
 BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2TrainingSword", "W2MoonDagger",
-          "W2AsterArming", "W2Falchion", "W2Scimitar", "W2EmberBlade", "W2MoonBlade", "W2RuneBlade")
+          "W2AsterArming", "W2Falchion", "W2Scimitar", "W2EmberBlade", "W2MoonBlade", "W2RuneBlade", "W2HeroSword")
 
 
 # ==================================================================== scene, checks, export
