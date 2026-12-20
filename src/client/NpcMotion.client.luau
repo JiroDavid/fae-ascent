@@ -55,6 +55,7 @@ type Actor = {
 	speed: number,
 	gait: number,
 	groundY: number?,
+	groundOff: number,
 	rayAt: number,
 	lastBark: number,
 	jobPauseAt: number,
@@ -157,6 +158,7 @@ local function register(m: Instance)
 		speed = 5,
 		gait = seed,
 		groundY = nil,
+		groundOff = 0,
 		rayAt = 0,
 		lastBark = os.clock() - seed * 30,
 		jobPauseAt = os.clock() + 12 + seed * 14,
@@ -445,10 +447,10 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 			-- keep the offset from the route height, so slopes between rays follow the path waypoints
 			a.groundY = if hit and math.abs(hit.Position.Y - pos.Y) < 3 then hit.Position.Y - pos.Y else nil
 		end
-		local gy = a.groundY
-		if gy then
-			pos += Vector3.new(0, gy, 0)
-		end
+		-- rays come every 0.15-0.6 s, so the offset glides to each new reading instead of popping a stud in one frame
+		local target = a.groundY or 0
+		a.groundOff += (target - a.groundOff) * math.min(1, dt * 8)
+		pos += Vector3.new(0, a.groundOff, 0)
 		if dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.01 then
 			a.targetYaw = math.atan2(-dir.X, -dir.Z)
 		end
