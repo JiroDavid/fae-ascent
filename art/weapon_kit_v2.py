@@ -22,6 +22,11 @@ except NameError:
     ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 TAU = math.tau
 COLL = "faeascent_weapons_v2"
+sys.path.insert(0, HERE)
+try:
+    import kit_check
+except ImportError:
+    kit_check = None
 OUT = os.path.join(HERE, "out", "weapons_v2")
 
 # preview palettes, kept equal to PALETTES_V2 in Weapons.luau. Steel is cool grey in every faction.
@@ -799,10 +804,99 @@ def moon_dagger():
     return p
 
 
+def aster_arming():
+    p = Piece("W2AsterArming", "aster")
+    p.blade(2.7, lambda u: 0.27 - 0.05 * u if u < 0.84 else (0.27 - 0.05 * 0.84) * (1 - (u - 0.84) / 0.16) ** 0.9,
+            lambda u: 0.05 - 0.016 * u, z0=0.1, n=28, e=0.3, fuller=lambda u: (0.05, 0.026) if 0.03 < u < 0.62 else None)
+    p.box("Metal", (0.34, 0.12, 0.12), (0, 0, 0.05), bevel=0.03, seg=2)
+    # straight quillons with star tips, a side ring guarding the hand
+    p.tube("Metal", [(-0.62, 0, 0), (-0.3, 0, 0.01), (0, 0, 0.02), (0.3, 0, 0.01), (0.62, 0, 0)], [0.05, 0.065, 0.075, 0.065, 0.05], 8)
+    for s in (1, -1):
+        p.star("Trim", 0.12, 0.04, 4, 0.05, 0.03, T(0.68 * s, 0, 0))
+    p.torus("Metal", 0.24, 0.03, 18, 6, T(0, -0.0, -0.05) @ rotx(math.pi / 2) @ rotz(-math.pi), arc=(0.15, math.pi - 0.15))
+    p.gem("Gem", 0.05, 0.04, 6, T(0, -0.08, 0.02) @ rotx(math.pi / 2))
+    p.gem("Gem", 0.05, 0.04, 6, T(0, 0.08, 0.02) @ rotx(-math.pi / 2))
+    p.wrapped_grip(-0.08, -0.85, 0.09, 5, "Grip", "Wrap", 0.32)
+    # disc pommel with a four-point star
+    p.lathe("Metal", [(0.06, -0.85), (0.09, -0.9)], 10)
+    p.lathe("Metal", [(0.0, -0.07), (0.13, -0.065), (0.18, -0.03), (0.18, 0.03), (0.13, 0.065), (0.0, 0.07)], 16,
+            T(0, 0, -1.08) @ rotx(math.pi / 2))
+    p.star("Trim", 0.13, 0.045, 4, 0.17, 0.02, T(0, 0, -1.08))
+    return p
+
+
+def aster_mace():
+    p = Piece("W2AsterMace", "aster")
+    p.lathe("Wood", [(0.075, -2.3), (0.085, -2.2), (0.085, -0.6), (0.08, 0.0)], 10)
+    p.lathe("Metal", [(0.0, -2.5), (0.07, -2.45), (0.11, -2.35), (0.1, -2.22)], 10)
+    p.wrapped_grip(-2.2, -1.3, 0.095, 6, "Grip", "Wrap", 0.3)
+    p.lathe("Metal", [(0.09, -1.3), (0.12, -1.26), (0.12, -1.2), (0.09, -1.16)], 10)
+    # collar, core and eight flanges, a star crown on top
+    p.lathe("Trim", [(0.09, -0.1), (0.14, -0.04), (0.14, 0.04), (0.1, 0.1)], 12)
+    p.lathe("Metal", [(0.1, 0.1), (0.16, 0.2), (0.17, 0.75), (0.12, 0.85)], 12)
+    flange = [(0.0, 0.12), (0.22, 0.2), (0.34, 0.45), (0.3, 0.7), (0.0, 0.86)]
+    for k in range(8):
+        a = k / 8 * TAU
+        p.prism("Steel", [(x + 0.1, z) for x, z in flange], 0.06, rotz(a), bevel=0.1)
+    p.lathe("Trim", [(0.13, 0.84), (0.15, 0.88), (0.12, 0.92)], 12)
+    p.star("Metal", 0.22, 0.07, 4, 0.06, 0.04, T(0, 0, 1.08))
+    p.star("Metal", 0.22, 0.07, 4, 0.06, 0.04, T(0, 0, 1.08) @ rotz(math.pi / 2))
+    p.crystal("Glow", 0.06, 0.06, 0.1, 6, T(0, 0, 1.08))
+    return p
+
+
+def round_shield():
+    p = Piece("W2RoundShield")
+    face = rotx(math.pi / 2)  # lathe z (out of the face) becomes -y, the shield's front
+    prof = [(0.0, -0.06), (1.0, -0.06), (1.02, 0.0), (1.0, 0.05), (0.75, 0.1), (0.4, 0.13), (0.0, 0.14)]
+    p.lathe("Wood", prof, 36, face)
+    p.torus("Metal", 1.02, 0.065, 40, 6, face @ T(0, 0, 0.0))
+
+    def z_at(r):
+        pts = prof[2:]
+        for (r0, z0), (r1, z1) in zip(pts, pts[1:]):
+            if r1 <= r <= r0:
+                return z0 + (z1 - z0) * (r0 - r) / (r0 - r1)
+        return 0.14
+    # painted quarters: two cloth sectors and six metal bands over the planks
+    for q in (0, 2):
+        verts, faces = [V(0, -(z_at(0.0) + 0.012), 0)], []
+        for i in range(13):
+            a = (q + i / 12) * math.pi / 2
+            verts.append(V(math.cos(a) * 0.95, -(z_at(0.95) + 0.012), math.sin(a) * 0.95))
+            verts.append(V(math.cos(a) * 0.5, -(z_at(0.5) + 0.012), math.sin(a) * 0.5))
+        for i in range(12):
+            o, n2 = 1 + i * 2, 1 + (i + 1) * 2
+            faces.append([0, o + 1, n2 + 1])
+            faces.append([o + 1, o, n2, n2 + 1])
+        # give it a back so it is a closed thin shell
+        back = [V(v.x, v.y + 0.008, v.z) for v in verts]
+        nb = len(verts)
+        verts += back
+        faces += [[b + nb for b in reversed(f)] for f in faces[:]]
+        p.add("Cloth", verts, faces)
+    for k in range(6):
+        a = k / 6 * TAU + math.pi / 12
+        pts = [(math.cos(a) * r, -(z_at(r) + 0.02), math.sin(a) * r) for r in (0.28, 0.5, 0.72, 0.95)]
+        p.tube("Metal", pts, [0.035] * 4, 5)
+        p.lathe("Trim", [(0.0, -0.01), (0.04, 0.0), (0.0, 0.03)], 6, T(*pts[-1]) @ rotx(math.pi / 2))
+    # the boss: a domed metal cup with an eight-point star and a gem
+    p.lathe("Metal", [(0.3, 0.1), (0.3, 0.16), (0.22, 0.26), (0.1, 0.32), (0.0, 0.33)], 20, face)
+    p.star("Trim", 0.34, 0.12, 8, 0.04, 0.06, T(0, -0.3, 0))
+    p.gem("Gem", 0.09, 0.07, 8, T(0, -0.37, 0) @ rotx(math.pi / 2))
+    # back strap and handle
+    p.box("Wood", (1.5, 0.05, 0.14), (0, 0.09, 0.0), bevel=0.015)
+    p.wrapped_grip(-0.3, 0.3, 0.055, 4, "Grip", "Wrap", 0.3, M=T(0, 0.24, 0) @ roty(math.pi / 2))
+    for s in (1, -1):
+        p.box("Metal", (0.08, 0.2, 0.12), (0.34 * s, 0.15, 0), bevel=0.02)
+    return p
+
+
 def build():
     return [aster_longsword(), aster_staff(), forge_greatsword(), forge_warhammer(), elder_leafblade(), elder_bow(),
             moon_glaive(), moon_katana(), training_sword(), knight_shield(),
-            forge_waraxe(), aster_halberd(), elder_spear(), moon_dagger()]
+            forge_waraxe(), aster_halberd(), elder_spear(), moon_dagger(),
+            aster_arming(), aster_mace(), round_shield()]
 
 
 BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2TrainingSword", "W2MoonDagger")
@@ -813,7 +907,8 @@ BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKa
 def unify(pc):
     """weld each material's mesh and point its normals outward"""
     for mat, bm in pc.bms.items():
-        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-4)
+        # 0.0025 also closes the tiny rings lathes leave at their poles (r clamped to 0.002)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.0025)
         bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=list(bm.edges))
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 
@@ -853,6 +948,8 @@ def make_objects(pc, coll, mats, offset):
         ob = bpy.data.objects.new(name, me)
         ob["fw2_piece"] = pc.name
         coll.objects.link(ob)
+        if kit_check is not None:
+            kit_check.degenerate(ob, fix=True)
         ob.location = offset
         tris = sum(len(q.vertices) - 2 for q in me.polygons)
         vs = [v.co for v in me.vertices]

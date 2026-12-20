@@ -12,7 +12,7 @@ local KitDataV2 = require(script.Parent.WeaponKitV2Data) :: any
 
 local Weapons = {}
 Weapons.KIT = 124560683857213
-Weapons.KIT_V2 = 84132024446038
+Weapons.KIT_V2 = 74525205487603
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -91,7 +91,7 @@ local BLADE = {
 	WDagger = true, WFang = true, WRuneBlade = true, WEmberBlade = true, WLeafBlade = true, WMoonBlade = true,
 	WHeroSword = true, WPractice = true,
 	W2AsterLongsword = true, W2ForgeGreatsword = true, W2ElderLeafBlade = true, W2MoonKatana = true, W2TrainingSword = true,
-	W2MoonDagger = true,
+	W2MoonDagger = true, W2AsterArming = true,
 }
 Weapons.BLADE = BLADE
 
@@ -110,7 +110,7 @@ function Weapons.isV2(name: string): boolean
 end
 
 function Weapons.isShield(name: string): boolean
-	return name:sub(1, 7) == "WShield" or name == "W2KnightShield"
+	return name:sub(1, 7) == "WShield" or name == "W2KnightShield" or name == "W2RoundShield"
 end
 
 -- the MeshParts of a kit by name; v2 uses the templates in ServerStorage.WeaponKitV2 when they are there
