@@ -1096,6 +1096,7 @@ hitFx.OnClientEvent:Connect(
 		end
 		sound(128314503038887, 0.5, math.random(95, 115) / 100)
 		sparks(position, PALE, 22, 28)
+		Fx.hitStar(position, PALE, crit)
 		DamageNumbers.show(position, damage, kind, model, attacker == player.UserId, crit)
 	end
 )

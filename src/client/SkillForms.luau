@@ -457,6 +457,28 @@ local function crescent(h: Hit, from: CFrame, distance: number, radius: number, 
 	else
 		Fx.arc(from, radius, 8, h.el.main, 3.4, travel, time, h.el.light)
 		Fx.arc(from * CFrame.new(0, 0.2, 1.2), radius * 0.75, -6, h.el.deep, 1.8, travel, time * 1.1, h.el.main)
+		if Fx.has("fx2_crescent") then
+			local tilt = from * CFrame.Angles(0, 0, math.rad(8))
+			charge(
+				"fx2_crescent",
+				tilt * CFrame.new(0, 0.3, -0.6),
+				travel,
+				Vector3.new(radius, 2.2, radius),
+				h.el.light,
+				time,
+				0.05
+			)
+			charge(
+				"fx2_crescent",
+				tilt * CFrame.new(0, 0.1, 0.4),
+				travel,
+				Vector3.new(radius * 1.12, 1.4, radius * 1.12),
+				h.el.main,
+				time * 1.05,
+				0.45
+			)
+		end
+		Fx.streaks(from * CFrame.new(0, 0.3, -1), h.el.light, 6, 3)
 	end
 end
 
@@ -634,6 +656,18 @@ end
 function Forms.dash(h)
 	-- the body is already on the far side, the line runs back to where it came from
 	local middle = h.cf * CFrame.new(0, 0, h.range * 0.45)
+	local left = h.cf * CFrame.new(0, -FEET, h.range * 0.9)
+	if Fx.has("fx2_afterimage") then
+		for i, turn in { 0, 2.1, 4.2 } do
+			local at = left * CFrame.Angles(0, turn + between(-0.3, 0.3), 0) * CFrame.new(0, -0.2, -between(0.4, 1))
+			local p = Fx.mesh("fx2_afterimage", at, between(1.1, 1.6), if i == 1 then h.el.light else h.el.deep)
+			if p then
+				p.Transparency = if i == 1 then 0.25 else 0.4
+				Fx.morph(p, "fx2_afterimage", at * CFrame.new(0, -1.5, 0), between(0.4, 0.6), 0.5, 0.25)
+			end
+		end
+	end
+	Fx.wisps((left * CFrame.new(0, 1.5, 0)).Position, h.el.deep, 6, 3, 4)
 	for i = 1, 10 do
 		local off = CFrame.new(between(-1.6, 1.6), between(-2.2, 2.2), 0)
 		local line =
@@ -662,6 +696,7 @@ end
 function Forms.slam(h)
 	local floor = h.cf * CFrame.new(0, -FEET, 0)
 	circle(h, floor.Position, h.range, 0.55)
+	Fx.shock(floor.Position, h.range * 0.9, h.el.light, 0.5)
 	brand(h, floor, h.range * 0.95, 0.5)
 	scatter(h, floor, 18, h.range, 7)
 	for i = 1, 10 do
@@ -818,6 +853,16 @@ function Forms.rain(h)
 				Fx.ring(at.Position, 2.2, h.el.main, 0.25)
 				if i % 3 == 0 then
 					puff(at.Position, h.el, 3, 4, 7, 1)
+					local star = Fx.mesh("fx2_starburst", at * CFrame.new(0, 0.15, 0), 0.6, h.el.light)
+					if star then
+						Fx.morph(
+							star,
+							"fx2_starburst",
+							at * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0.5, 0),
+							1.6,
+							0.3
+						)
+					end
 				end
 			end)
 		end)
@@ -904,6 +949,22 @@ function Forms.meteor(h)
 		puff(floor.Position, h.el, 12, 45, 26, 14)
 		Fx.sparks(floor.Position + Vector3.yAxis * 2, h.el.main, 140, 70)
 		flash(floor.Position + Vector3.yAxis * 6, h.el.light, 60, 0.9)
+		-- the star it fell as: a burst lying on the ground, a flare over it, the v2 shock ring
+		local star = Fx.mesh("fx2_starburst", floor * CFrame.new(0, 0.2, 0), h.range * 0.25, h.el.light)
+		if star then
+			star.Transparency = 0.05
+			Fx.morph(
+				star,
+				"fx2_starburst",
+				floor * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0.4, 0),
+				h.range * 0.7,
+				0.7,
+				0.15
+			)
+		end
+		Fx.flare(floor.Position + Vector3.yAxis * 4, h.el.light, h.range * 1.6, 0.5)
+		Fx.shock(floor.Position, h.range * 1.1, h.el.main, 0.7)
+		Fx.wisps(floor.Position + Vector3.yAxis * 2, h.el.deep, 8, 7, 10)
 	end)
 end
 

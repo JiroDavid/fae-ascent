@@ -4,11 +4,15 @@
 -- Weapons are built blade or head along +Y with the guard at the origin; display pieces stand on Y 0 facing -Z
 -- and carry slots where weapons mount (Weapons.mount).
 local InsertService = game:GetService("InsertService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local KitData = require(script.Parent.WeaponKitData) :: any
+-- kit v2 (art/weapon_kit_v2.py): ten hero pieces named W2*, each drawn in its own faction palette
+local KitDataV2 = require(script.Parent.WeaponKitV2Data) :: any
 
 local Weapons = {}
 Weapons.KIT = 124560683857213
+Weapons.KIT_V2 = 125762227725927
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -39,6 +43,31 @@ local PALETTES: { [string]: { [string]: Color3 } } = {
 }
 Weapons.PALETTES = PALETTES
 
+-- kit v2 palettes, kept equal to art/weapon_kit_v2.py: steel is a cool grey in every faction so blades read as metal
+local PALETTES_V2: { [string]: { [string]: Color3 } } = {
+	aster = {
+		Steel = rgb(176, 184, 194), Edge = rgb(226, 232, 238), Fuller = rgb(124, 134, 148), Metal = rgb(192, 146, 70),
+		Trim = rgb(236, 228, 212), Grip = rgb(140, 47, 58), Wrap = rgb(70, 52, 40), Wood = rgb(87, 72, 58),
+		Cloth = rgb(140, 47, 58), Gem = rgb(52, 151, 159), Glow = rgb(90, 222, 226),
+	},
+	forge = {
+		Steel = rgb(128, 130, 138), Edge = rgb(214, 216, 220), Fuller = rgb(70, 70, 76), Metal = rgb(84, 78, 76),
+		Trim = rgb(232, 182, 84), Grip = rgb(44, 36, 34), Wrap = rgb(150, 36, 28), Wood = rgb(88, 60, 46),
+		Cloth = rgb(150, 36, 28), Gem = rgb(190, 52, 34), Glow = rgb(214, 92, 36),
+	},
+	elder = {
+		Steel = rgb(188, 198, 200), Edge = rgb(236, 242, 240), Fuller = rgb(150, 162, 160), Metal = rgb(222, 176, 80),
+		Trim = rgb(250, 236, 196), Grip = rgb(74, 104, 58), Wrap = rgb(214, 172, 84), Wood = rgb(116, 88, 60),
+		Cloth = rgb(92, 142, 64), Gem = rgb(126, 200, 170), Glow = rgb(255, 214, 120),
+	},
+	moon = {
+		Steel = rgb(184, 194, 214), Edge = rgb(232, 238, 250), Fuller = rgb(96, 92, 196), Metal = rgb(172, 180, 204),
+		Trim = rgb(130, 118, 220), Grip = rgb(36, 40, 78), Wrap = rgb(172, 180, 204), Wood = rgb(62, 58, 74),
+		Cloth = rgb(58, 104, 196), Gem = rgb(150, 136, 236), Glow = rgb(150, 206, 255),
+	},
+}
+Weapons.PALETTES_V2 = PALETTES_V2
+
 type Look = { mat: Enum.Material, refl: number? }
 local LOOK: { [string]: Look } = {
 	Steel = { mat = Enum.Material.Metal },
@@ -61,37 +90,60 @@ local BLADE = {
 	WLongsword = true, WArming = true, WClaymore = true, WKatana = true, WRapier = true, WScimitar = true, WFalchion = true,
 	WDagger = true, WFang = true, WRuneBlade = true, WEmberBlade = true, WLeafBlade = true, WMoonBlade = true,
 	WHeroSword = true, WPractice = true,
+	W2AsterLongsword = true, W2ForgeGreatsword = true, W2ElderLeafBlade = true, W2MoonKatana = true, W2TrainingSword = true,
 }
 Weapons.BLADE = BLADE
 
-local kit: { [string]: MeshPart }? = nil
+local kits: { [number]: { [string]: MeshPart } } = {}
 
-function Weapons.loadKit(): { [string]: MeshPart }
-	if kit then
-		return kit
-	end
-	local found: { [string]: MeshPart } = {}
-	local model = InsertService:LoadAsset(Weapons.KIT)
-	for _, d in model:GetDescendants() do
+local function collect(root: Instance, into: { [string]: MeshPart })
+	for _, d in root:GetDescendants() do
 		if d:IsA("MeshPart") then
-			found[d.Name] = d
+			into[d.Name] = d
 		end
 	end
-	kit = found
+end
+
+function Weapons.isV2(name: string): boolean
+	return KitDataV2[name] ~= nil
+end
+
+function Weapons.isShield(name: string): boolean
+	return name:sub(1, 7) == "WShield" or name == "W2KnightShield"
+end
+
+-- the MeshParts of a kit by name; v2 uses the templates in ServerStorage.WeaponKitV2 when they are there
+function Weapons.loadKit(v2: boolean?): { [string]: MeshPart }
+	local id = if v2 then Weapons.KIT_V2 else Weapons.KIT
+	local cached = kits[id]
+	if cached then
+		return cached
+	end
+	local found: { [string]: MeshPart } = {}
+	local held = if v2 then ServerStorage:FindFirstChild("WeaponKitV2") else nil
+	if held and held:GetAttribute("AssetId") == id then
+		collect(held, found)
+	else
+		collect(InsertService:LoadAsset(id), found)
+	end
+	kits[id] = found
 	return found
 end
 
 function Weapons.data(name: string): any
-	local d = KitData[name]
+	local d = KitData[name] or KitDataV2[name]
 	assert(d, "no weapon kit piece " .. name)
 	return d
 end
 
 -- one kit piece with its origin at cf, scaled by s, coloured from the faction palette
 function Weapons.place(name: string, cf: CFrame, s: number, faction: string, parent: Instance, label: string?): Model
-	local parts = Weapons.loadKit()
+	local v2 = Weapons.isV2(name)
+	local parts = Weapons.loadKit(v2)
 	local d = Weapons.data(name)
-	local pal = PALETTES[faction] or PALETTES.aster
+	local pal = if v2
+		then PALETTES_V2[d.faction or faction] or PALETTES_V2.aster
+		else PALETTES[faction] or PALETTES.aster
 	local model = Instance.new("Model")
 	model.Name = label or name:sub(2)
 	for _, m in d.meshes do
@@ -137,7 +189,7 @@ function Weapons.slotCFrame(display: string, dcf: CFrame, ds: number, i: number,
 	local depth: number = (slot[11] or 0) * ds
 	local w = Weapons.data(weapon)
 	local lo, hi = v3(w.lo, 1), v3(w.hi, 1)
-	local shield = weapon:sub(1, 7) == "WShield"
+	local shield = Weapons.isShield(weapon)
 	if shield then
 		-- a shield's face is its -Z: turn it out of the wall
 		normal = -normal

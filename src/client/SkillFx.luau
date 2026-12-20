@@ -28,6 +28,14 @@ local RUNES = {
 
 local Fx = {}
 Fx.PALE = Color3.fromRGB(230, 215, 255)
+-- effect textures v2, white so the emitter colour tints them (art/fx_textures_v2.py, ids in art/out/ids_weapons_v2.json)
+Fx.TEX = {
+	streak = "rbxassetid://76010056895175",
+	spark = "rbxassetid://99095404172095",
+	flare = "rbxassetid://76202895184569",
+	wisp = "rbxassetid://84454343674612",
+	ring = "rbxassetid://123541174507342",
+}
 
 function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -58,10 +66,10 @@ function Fx.sparks(position: Vector3, color: Color3, count: number, speed: numbe
 	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(position), color)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = SPARK
+	e.Texture = Fx.TEX.spark
 	e.Color = ColorSequence.new(Fx.PALE, color)
 	e.LightEmission = 1
-	e.Size = NumberSequence.new(1.2, 0)
+	e.Size = NumberSequence.new(1.4, 0)
 	e.Speed = NumberRange.new(speed * 0.4, speed)
 	e.Lifetime = NumberRange.new(0.25, 0.6)
 	e.SpreadAngle = Vector2.new(180, 180)
@@ -85,6 +93,160 @@ end
 
 Fx.fit = FxMesh.fit
 Fx.has = FxMesh.has
+
+-- one short burst from a hidden anchor; every v2 effect below is built from this, a handful of particles each
+local function emit(
+	at: CFrame,
+	texture: string,
+	color: ColorSequence,
+	count: number,
+	size: NumberSequence,
+	life: number,
+	speed: number,
+	setup: ((ParticleEmitter) -> ())?
+)
+	local anchor = Fx.neon(Vector3.one * 0.2, at, Color3.new(1, 1, 1))
+	anchor.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = texture
+	e.Color = color
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Size = size
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.6, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(life * 0.8, life)
+	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.Rotation = NumberRange.new(0, 360)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rate = 0
+	if setup then
+		setup(e)
+	end
+	e.Parent = anchor
+	e:Emit(count)
+	Debris:AddItem(anchor, life + 0.2)
+end
+
+-- the star of the sword-and-star motif blooming for a moment
+function Fx.flare(position: Vector3, color: Color3, size: number, time: number)
+	emit(
+		CFrame.new(position),
+		Fx.TEX.flare,
+		ColorSequence.new(Color3.new(1, 1, 1), color),
+		1,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.3),
+			NumberSequenceKeypoint.new(0.2, size),
+			NumberSequenceKeypoint.new(1, size * 0.5),
+		}),
+		time,
+		0,
+		function(e)
+			e.Rotation = NumberRange.new(-12, 12)
+			e.RotSpeed = NumberRange.new(-40, 40)
+			e.ZOffset = 1
+		end
+	)
+end
+
+-- soft smoke wisps drifting up and out
+function Fx.wisps(position: Vector3, color: Color3, count: number, size: number, rise: number)
+	emit(
+		CFrame.new(position),
+		Fx.TEX.wisp,
+		ColorSequence.new(color),
+		count,
+		NumberSequence.new(size * 0.6, size * 1.4),
+		0.9,
+		rise,
+		function(e)
+			e.LightEmission = 0.3
+			e.Drag = 3
+			e.RotSpeed = NumberRange.new(-60, 60)
+			e.SpreadAngle = Vector2.new(70, 70)
+			e.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.4),
+				NumberSequenceKeypoint.new(0.5, 0.6),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		end
+	)
+end
+
+-- a flat shock ring texture growing over the ground
+function Fx.shockDecal(position: Vector3, color: Color3, size: number, time: number)
+	emit(
+		CFrame.new(position + Vector3.new(0, 0.25, 0)),
+		Fx.TEX.ring,
+		ColorSequence.new(Color3.new(1, 1, 1), color),
+		1,
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.2), NumberSequenceKeypoint.new(1, size * 2) }),
+		time,
+		0.01,
+		function(e)
+			-- lying flat: it faces along its (upward) velocity
+			e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+			e.SpreadAngle = Vector2.zero
+			e.EmissionDirection = Enum.NormalId.Top
+			e.Rotation = NumberRange.new(0, 360)
+		end
+	)
+end
+
+-- streaks of light thrown along a direction, for slashes
+function Fx.streaks(cf: CFrame, color: Color3, count: number, length: number)
+	emit(
+		cf,
+		Fx.TEX.streak,
+		ColorSequence.new(Color3.new(1, 1, 1), color),
+		count,
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, length), NumberSequenceKeypoint.new(1, length * 0.3) }),
+		0.3,
+		length * 10,
+		function(e)
+			e.Orientation = Enum.ParticleOrientation.VelocityParallel
+			e.EmissionDirection = Enum.NormalId.Front
+			e.Rotation = NumberRange.new(-90, -90)
+			e.SpreadAngle = Vector2.new(35, 35)
+			e.Drag = 6
+		end
+	)
+end
+
+-- a hit that lands: a four-point star pops toward the camera and a flare blooms behind it
+function Fx.hitStar(position: Vector3, color: Color3, big: boolean?)
+	local s = if big then 1.25 else 0.8
+	Fx.flare(position, color, if big then 9 else 6, 0.22)
+	local camera = workspace.CurrentCamera
+	if not (camera and FxMesh.has("fx2_star4")) then
+		return
+	end
+	local facing = CFrame.lookAt(position, camera.CFrame.Position) * CFrame.Angles(0, 0, math.random() * 0.8 - 0.4)
+	local p = FxMesh.make("fx2_star4", facing, s * 0.35, Color3.new(1, 1, 1))
+	if p then
+		p.Transparency = 0.05
+		Fx.morph(p, "fx2_star4", facing * CFrame.Angles(0, 0, 0.6), s, 0.2)
+	end
+end
+
+-- a ground shock: the v2 ring mesh with its shards, and the flat ring texture under it
+function Fx.shock(position: Vector3, size: number, color: Color3, time: number): boolean
+	Fx.shockDecal(position, color, size, time)
+	if not FxMesh.has("fx2_shockring") then
+		return false
+	end
+	local at = CFrame.new(position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, math.random() * 6.28, 0)
+	local p = FxMesh.make("fx2_shockring", at, Vector3.new(1.4, 1.2, 1.4), color)
+	if p then
+		p.Transparency = 0.1
+		Fx.morph(p, "fx2_shockring", at, Vector3.new(size, 0.4, size), time)
+	end
+	return true
+end
 
 -- one swept blade of light: the outer edge in colour, a pale core inside, sweeping across as it fades
 local function swept(

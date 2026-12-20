@@ -28,6 +28,12 @@ local FxMeshes: { [string]: Entry } = {
 	fx_turret = { size = { 2.5659, 2.4236, 3.1965 }, centre = { -0.0, 1.1882, -0.7767 } },
 	fx_turret_core = { size = { 0.7228, 1.45, 3.13 }, centre = { 0.0, 2.305, -0.885 } },
 	fx_wave = { size = { 2.4, 1.5432, 1.5556 }, centre = { 0.0, 0.6163, 0.2607 } },
+	-- v2 (art/fx_kit_v2.py, asset 111208382534326)
+	fx2_afterimage = { size = { 1.17, 2.0369, 0.7465 }, centre = { 0.035, 0.9816, -0.1268 } },
+	fx2_crescent = { size = { 1.9997, 0.154, 1.1736 }, centre = { 0.0, 0.0, -0.4132 } },
+	fx2_shockring = { size = { 2.115, 0.47, 2.115 }, centre = { 0.0, 0.215, -0.0 } },
+	fx2_star4 = { size = { 2.0, 2.0, 0.4 }, centre = { 0.0, 0.0, -0.0 } },
+	fx2_starburst = { size = { 2.0, 0.7, 2.0 }, centre = { 0.0, 0.02, -0.0 } },
 }
 
 return FxMeshes

@@ -1,0 +1,254 @@
+"""Skill effect meshes v2 (crescent slash, starburst, shock ring, void afterimage shards, four-point star).
+Same conventions as the friend kit's build_skillfx.py so they drop into ReplicatedStorage.Meshes.SkillFx and
+src/shared/Data/FxMeshes.luau: Blender up +Z, forward +Y, 1 unit = 1 stud, plain untextured (the game colours them).
+Live Blender (MCP): exec(open(r"E:/Roblox Games/anime-fighter/art/fx_kit_v2.py").read(), {"ARGV": ["--export"]})
+Objects go into the collection `faeascent_weapons_v2_fx` (a child of faeascent_weapons_v2).
+Writes art/out/weapons_v2/SkillFxV2.fbx and art/out/weapons_v2/skill_fx_v2.json (size and centre in game axes).
+"""
+import bpy, bmesh, math, os, sys, json, random
+from mathutils import Vector, Matrix
+
+try:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+except NameError:
+    HERE = r"E:/Roblox Games/anime-fighter/art"
+try:
+    ARGS = ARGV  # noqa: F821
+except NameError:
+    ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = os.path.join(HERE, "out", "weapons_v2")
+TAU = math.tau
+PARENT = "faeascent_weapons_v2"
+COLL = "faeascent_weapons_v2_fx"
+
+
+def V(*a):
+    return Vector(a if len(a) == 3 else a[0])
+
+
+class Mesh:
+    def __init__(self):
+        self.verts, self.faces = [], []
+
+    def add(self, verts, faces, M=None):
+        o = len(self.verts)
+        self.verts += [(M @ V(v)) if M is not None else V(v) for v in verts]
+        self.faces += [[o + i for i in f] for f in faces if len(set(f)) >= 3]
+
+    def loft(self, rings, cap0=True, cap1=True, M=None):
+        n = len(rings[0])
+        verts = [V(p) for r in rings for p in r]
+        faces = []
+        for i in range(len(rings) - 1):
+            for k in range(n):
+                m = (k + 1) % n
+                faces.append([i * n + k, i * n + m, (i + 1) * n + m, (i + 1) * n + k])
+        for ci, on in ((0, cap0), (1, cap1)):
+            if not on:
+                continue
+            ring = rings[0] if ci == 0 else rings[-1]
+            base = 0 if ci == 0 else (len(rings) - 1) * n
+            verts.append(sum((V(p) for p in ring), Vector()) / n)
+            j = len(verts) - 1
+            for k in range(n):
+                m = (k + 1) % n
+                faces.append([base + m, base + k, j] if ci == 0 else [base + k, base + m, j])
+        self.add(verts, faces, M)
+
+    def star(self, R, r, pts, thick, dome, M=None, phase=0.0):
+        """a faceted star in the xy plane, raised points on +z and -z"""
+        ring = []
+        for k in range(pts * 2):
+            a = k / (pts * 2) * TAU + phase
+            rr = R if k % 2 == 0 else r
+            ring.append((math.cos(a) * rr, math.sin(a) * rr))
+        n = len(ring)
+        verts = [V(x, y, -thick / 2) for x, y in ring] + [V(x, y, thick / 2) for x, y in ring]
+        verts += [V(0, 0, -thick / 2 - dome), V(0, 0, thick / 2 + dome)]
+        a, b = 2 * n, 2 * n + 1
+        faces = []
+        for k in range(n):
+            m = (k + 1) % n
+            faces.append([k, m, n + m, n + k])
+            faces.append([m, k, a])
+            faces.append([n + k, n + m, b])
+        self.add(verts, faces, M)
+
+    def shard(self, base, top, r, sides=5, seed=0, M=None):
+        rnd = random.Random(seed)
+        base, top = V(base), V(top)
+        d = (top - base).normalized()
+        a = d.orthogonal().normalized()
+        b = d.cross(a)
+        rings = []
+        for t, s in ((0.0, 0.7), (0.25, 1.0), (0.7, 0.75)):
+            p = base + (top - base) * t
+            rings.append([p + (a * math.cos(k / sides * TAU) + b * math.sin(k / sides * TAU)) * r * s * rnd.uniform(0.75, 1.2)
+                          for k in range(sides)])
+        rings.append([top] * sides)
+        self.loft(rings, True, False, M)
+
+
+def crescent():
+    m = Mesh()
+    n = 44
+    rings = []
+    for i in range(n + 1):
+        u = i / n
+        a = math.radians(-100 + 200 * u)
+        d = V(math.sin(a), math.cos(a), 0)
+        w = 0.36 * math.sin(u * math.pi) ** 1.2 + 0.002
+        th = 0.075 * math.sin(u * math.pi) ** 0.8 + 0.002
+        ro = 1.0
+        ri = ro - w
+        rr = ro - w * 0.28  # the ridge sits near the cutting edge
+        rings.append([d * ro, d * rr + V(0, 0, th), d * (ri + w * 0.35) + V(0, 0, th * 0.5), d * ri,
+                      d * (ri + w * 0.35) - V(0, 0, th * 0.5), d * rr - V(0, 0, th)])
+    rings[0] = [rings[0][0]] * 6
+    rings[-1] = [rings[-1][0]] * 6
+    m.loft(rings, False, False)
+    # trailing wisps off the inner edge, swept back like a brush stroke
+    for k, (u, ln) in enumerate(((0.3, 0.32), (0.42, 0.44), (0.55, 0.5), (0.68, 0.4), (0.8, 0.26))):
+        a = math.radians(-100 + 200 * u)
+        d = V(math.sin(a), math.cos(a), 0)
+        w = 0.36 * math.sin(u * math.pi) ** 1.2
+        root = d * (1.0 - w * 0.9)
+        side = V(-d.y, d.x, 0) * 0.07
+        tip = root - d * ln + V(-d.y, d.x, 0) * (ln * 0.5)
+        th = 0.02
+        m.add([root + side, root - side, tip, root + V(0, 0, th), root - V(0, 0, th)],
+              [[0, 3, 2], [3, 1, 2], [1, 4, 2], [4, 0, 2], [0, 1, 3], [1, 0, 4]])
+    return m
+
+
+def starburst():
+    m = Mesh()
+    m.star(1.0, 0.24, 8, 0.08, 0.22)
+    m.star(0.62, 0.16, 4, 0.06, 0.32, Matrix.Translation((0, 0, 0.02)) @ Matrix.Rotation(math.pi / 8, 4, "Z"))
+    return m
+
+
+def shock_ring():
+    m = Mesh()
+    n = 64
+    rings = []
+    prof = [(0.8, 0.0), (0.93, 0.13), (1.0, 0.0), (0.93, -0.02)]
+    for i in range(n):
+        a = i / n * TAU
+        rings.append([V(math.cos(a) * r, math.sin(a) * r, z) for r, z in prof])
+    rings.append(rings[0])
+    m.loft(rings, False, False)
+    for k in range(16):
+        a = k / 16 * TAU
+        d = V(math.cos(a), math.sin(a), 0)
+        h = 0.45 if k % 2 == 0 else 0.26
+        m.shard(d * 0.9, d * (0.9 + h * 0.35) + V(0, 0, h), 0.05, 4, k)
+    return m
+
+
+def afterimage():
+    m = Mesh()
+    m.shard((0, 0, 0), (0.12, 0.05, 2.0), 0.22, 5, 1)
+    m.shard((0.18, -0.06, 0.0), (0.62, -0.18, 1.35), 0.15, 5, 2)
+    m.shard((-0.16, 0.08, 0.0), (-0.55, 0.22, 1.1), 0.14, 5, 3)
+    m.shard((0.05, 0.16, 0.0), (0.1, 0.5, 0.75), 0.1, 4, 4)
+    return m
+
+
+def star4():
+    m = Mesh()
+    # stands upright facing forward (+y in Blender)
+    m.star(1.0, 0.26, 4, 0.12, 0.14, Matrix.Rotation(math.pi / 2, 4, "X"), phase=math.pi / 2)
+    m.star(0.45, 0.14, 4, 0.1, 0.1, Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(math.pi / 4, 4, "Z"), phase=math.pi / 2)
+    return m
+
+
+BUILD = {
+    "fx2_crescent": (crescent, "Crescent Wave and big slashes: a sharp crescent with trailing wisps, flat, bulging forward"),
+    "fx2_starburst": (starburst, "Starfall landing: an eight-point star lying on the ground"),
+    "fx2_shockring": (shock_ring, "ground shock ring with shards standing up round it"),
+    "fx2_afterimage": (afterimage, "Void Step: a cluster of dark shards left where the body was"),
+    "fx2_star4": (star4, "upright four-point star for hit flashes and falling stars"),
+}
+
+
+def coll():
+    parent = bpy.data.collections.get(PARENT)
+    if parent is None:
+        parent = bpy.data.collections.new(PARENT)
+        bpy.context.scene.collection.children.link(parent)
+    c = bpy.data.collections.get(COLL)
+    if c is None:
+        c = bpy.data.collections.new(COLL)
+        parent.children.link(c)
+    for ob in list(c.objects):
+        me = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if me and me.users == 0:
+            bpy.data.meshes.remove(me)
+    return c
+
+
+def run():
+    c = coll()
+    mat = bpy.data.materials.get("fw2_fx_white") or bpy.data.materials.new("fw2_fx_white")
+    made, info = [], {}
+    for i, (name, (fn, purpose)) in enumerate(BUILD.items()):
+        mm = fn()
+        bm = bmesh.new()
+        vs = [bm.verts.new(v) for v in mm.verts]
+        for f in mm.faces:
+            try:
+                bm.faces.new([vs[j] for j in f])
+            except ValueError:
+                pass
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-4)
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=list(bm.edges))
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        old = bpy.data.meshes.get(name)
+        if old is not None and old.users == 0:
+            bpy.data.meshes.remove(old)
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat)
+        ob = bpy.data.objects.new(name, me)
+        c.objects.link(ob)
+        ob.location = (i * 3.0 - 6.0, -95.0, 0.0)
+        me.calc_loop_triangles()
+        lo = Vector(tuple(min(v.co[k] for v in me.vertices) for k in range(3)))
+        hi = Vector(tuple(max(v.co[k] for v in me.vertices) for k in range(3)))
+        size, centre = hi - lo, (hi + lo) / 2
+        info[name] = {"size": [round(size.x, 4), round(size.z, 4), round(size.y, 4)],
+                      "centre": [round(centre.x, 4), round(centre.z, 4), round(-centre.y, 4)],
+                      "triangles": len(me.loop_triangles), "purpose": purpose}
+        made.append(ob)
+    return c, made, info
+
+
+def export(made, info):
+    os.makedirs(OUT, exist_ok=True)
+    keep = {o.name: o.location.copy() for o in made}
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in made:
+        o.location = (0, 0, 0)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = made[0]
+    path = os.path.join(OUT, "SkillFxV2.fbx")
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, global_scale=1.0,
+        apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
+        bake_space_transform=True, use_mesh_modifiers=True, mesh_smooth_type="FACE", use_triangles=True,
+        colors_type="NONE", add_leaf_bones=False, bake_anim=False)
+    for o in made:
+        o.location = keep[o.name]
+        o.select_set(False)
+    with open(os.path.join(OUT, "skill_fx_v2.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    return path
+
+
+C, MADE, INFO = run()
+for k, v in INFO.items():
+    print(k, v["triangles"], v["size"], v["centre"])
+if "--export" in ARGS:
+    print("FBX", export(MADE, INFO))

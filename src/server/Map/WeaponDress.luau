@@ -63,20 +63,20 @@ type Spec = { piece: string, at: Vector3, face: Vector3, s: number?, wall: boole
 
 local BARRACKS: { Spec } = {
 	-- the armoury end of the hall
-	{ piece = "DRackFloor", at = plan(9.5, 18.7), face = INTO_BACK, name = "SwordRack", fill = { "WLongsword", "WArming", "WClaymore", "WFalchion", "WKatana", "WScimitar" }, box = Vector3.new(5.44, 4.2, 1.5) },
-	{ piece = "DRackPole", at = plan(15.4, 17.3), face = Vector3.new(-1, 0, 1).Unit, name = "PolearmStand", fill = { "WHalberd", "WSpear", "WGlaive", "WSpear" }, box = Vector3.new(2.4, 4.6, 2.4) },
+	{ piece = "DRackFloor", at = plan(9.5, 18.7), face = INTO_BACK, name = "SwordRack", fill = { "W2AsterLongsword", "WArming", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "WScimitar" }, box = Vector3.new(5.44, 4.2, 1.5) },
+	{ piece = "DRackPole", at = plan(15.4, 17.3), face = Vector3.new(-1, 0, 1).Unit, name = "PolearmStand", fill = { "WHalberd", "W2AsterStaff", "W2MoonGlaive", "WSpear" }, box = Vector3.new(2.4, 4.6, 2.4) },
 	{ piece = "DTrophy", at = plan(3.8, 17.6), face = INTO_BACK, name = "TrophyBlade", fill = { "WRuneBlade" }, box = Vector3.new(2.4, 3.1, 1.4) },
 	{ piece = "DScabStand", at = plan(16.2, 11.0), face = Vector3.new(-1, 0, 0), name = "ScabbardStand", fill = { "WScabbard", "WSaya", "WScabbard" }, box = Vector3.new(3.6, 3.4, 1.2) },
-	{ piece = "DShieldRail", at = plan(12.0, 11.0), face = Vector3.new(-1, 0, 0), wall = true, h = 7.2, name = "ShieldWall", floor = HALL, fill = { "WShieldRound", "WShieldKite", "WShieldRound" } },
-	{ piece = "DRackWall", at = plan(14.0, -4.0), face = Vector3.new(0, 0, -1), wall = true, h = 3.2, name = "AxeRack", floor = HALL, fill = { "WWarAxe", "WWarhammer", "WMace" } },
+	{ piece = "DShieldRail", at = plan(12.0, 11.0), face = Vector3.new(-1, 0, 0), wall = true, h = 7.2, name = "ShieldWall", floor = HALL, fill = { "WShieldRound", "W2KnightShield", "WShieldRound" } },
+	{ piece = "DRackWall", at = plan(14.0, -4.0), face = Vector3.new(0, 0, -1), wall = true, h = 3.2, name = "AxeRack", floor = HALL, fill = { "WWarAxe", "W2ForgeWarhammer", "WMace" } },
 	-- the bunk hall: crossed swords over the bunks between the back windows, the order's mural on the west gable
 	{ piece = "DPlaque", at = plan(-34.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WArming", "WArming", "WShieldKite" }, ws = 1.45 },
-	{ piece = "DPlaque", at = plan(-22.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WLongsword", "WLongsword", "WShieldRound" }, ws = 1.25 },
+	{ piece = "DPlaque", at = plan(-22.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "W2AsterLongsword", "W2AsterLongsword", "W2KnightShield" }, ws = 1.15 },
 	{ piece = "DPlaque", at = plan(-10.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WFalchion", "WFalchion", "WShieldKite" }, ws = 1.45 },
 	-- high in the west gable over the window, where nothing stands in front of it
 	{ piece = "DMural", at = plan(-40.0, 5.0), face = Vector3.new(1, 0, 0), wall = true, h = 15.0, name = "OrderMural", floor = HALL, s = 0.9 },
 	-- the training yard
-	{ piece = "DRackFloor", at = plan(36.0, 20.3), face = INTO_BACK, name = "PracticeRack", fill = { "WPractice", "WPractice", "WPractice", "WPractice", "WPractice", "WPractice" }, box = Vector3.new(5.44, 4.2, 1.5) },
+	{ piece = "DRackFloor", at = plan(36.0, 20.3), face = INTO_BACK, name = "PracticeRack", fill = { "W2TrainingSword", "W2TrainingSword", "W2TrainingSword", "W2TrainingSword", "W2TrainingSword", "W2TrainingSword" }, box = Vector3.new(5.44, 4.2, 1.5) },
 	{ piece = "DRackPole", at = plan(42.0, 19.6), face = INTO_BACK, name = "PoleStand", fill = { "WPadPole", "WPadPole", "WSpear", "WPadPole" }, box = Vector3.new(2.4, 4.6, 2.4) },
 }
 
@@ -100,7 +100,7 @@ local function build(spec: Spec, folder: Instance, skip: { Instance }): Model
 		local ws = (spec.ws or 1) * s
 		for i, w in spec.fill do
 			-- a shield on a plaque stays plaque-sized while the crossed blades behind it reach past its rim
-			local k = if spec.piece == "DPlaque" and w:match("^WShield") then 0.95 / (spec.ws or 1) else 1
+			local k = if spec.piece == "DPlaque" and Weapons.isShield(w) then 0.95 / (spec.ws or 1) else 1
 			Weapons.mount(spec.piece, cf, s, i, w, ws * k, faction, model)
 		end
 	end
@@ -169,7 +169,7 @@ end
 
 -- ============================================================ the Forge
 
-local FORGE_RACK = { "WEmberBlade", "WClaymore", "WFalchion", "WArming", "WWarhammer", "WWarAxe", "WLongsword", "WScimitar", "WGreatAxe" }
+local FORGE_RACK = { "WEmberBlade", "W2ForgeGreatsword", "WFalchion", "WArming", "W2ForgeWarhammer", "WWarAxe", "WLongsword", "WScimitar", "WGreatAxe" }
 
 function Dress.forge(root: Instance?)
 	local fv = root or workspace:FindFirstChild("ForgeVibe")
