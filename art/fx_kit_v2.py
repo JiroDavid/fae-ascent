@@ -19,6 +19,11 @@ except NameError:
 OUT = os.path.join(HERE, "out", "weapons_v2")
 TAU = math.tau
 PARENT = "faeascent_weapons_v2"
+sys.path.insert(0, HERE)
+try:
+    import kit_check
+except ImportError:
+    kit_check = None
 COLL = "faeascent_weapons_v2_fx"
 
 
@@ -350,6 +355,193 @@ def tornado():
     return m
 
 
+def ribbon(m, path, width, thick, up=None):
+    """a flat ribbon along path (list of Vectors), width across, thick along up (default +z), tapered at both ends"""
+    n = len(path)
+    rings = []
+    for i, p in enumerate(path):
+        p = V(p)
+        d = (V(path[min(i + 1, n - 1)]) - V(path[max(i - 1, 0)])).normalized()
+        u = V(up) if up is not None else V(0, 0, 1)
+        side = d.cross(u).normalized()
+        nrm = side.cross(d).normalized()
+        t = i / (n - 1)
+        k = math.sin(t * math.pi) ** 0.6 + 0.02
+        w, h = width * k / 2, thick * k / 2
+        rings.append([p + side * w, p + nrm * h, p - side * w, p - nrm * h])
+    m.loft(rings, True, True)
+
+
+def gust():
+    m = Mesh()
+    for k in range(2):
+        path = []
+        for i in range(41):
+            t = i / 40
+            a = k * math.pi + t * TAU * 0.85
+            r = 0.95 - 0.55 * t
+            path.append(V(math.cos(a) * r, math.sin(a) * r * 0.81, 0.03 + 0.3 * t))
+        ribbon(m, path, 0.34, 0.06)
+    return m
+
+
+def leaf():
+    m = Mesh()
+    rings = []
+    for i in range(13):
+        t = i / 12
+        y = -0.6 + 1.2 * t
+        w = 0.223 * math.sin(t * math.pi) ** 0.8 + 0.002
+        lift = 0.1 * math.sin(t * math.pi)
+        th = 0.035 * math.sin(t * math.pi) + 0.003
+        rings.append([V(w, y, lift - 0.02), V(0, y, lift + th + 0.03), V(-w, y, lift - 0.02), V(0, y, lift - th)])
+    m.loft(rings, True, True)
+    return m
+
+
+def thorn():
+    m = Mesh()
+    rings = []
+    n = 14
+    for i in range(n + 1):
+        t = i / n
+        c = V(0, -0.2 + 0.72 * t ** 2, 1.346 * t)
+        r = 0.32 * (1 - t) ** 1.1 + 0.004
+        rings.append([c + V(math.cos(k / 7 * TAU) * r, math.sin(k / 7 * TAU) * r * 0.85, 0) for k in range(7)])
+    m.loft(rings, True, True)
+    return m
+
+
+def claw():
+    m = Mesh()
+    # three torn marks in the x-z plane, facing the front, slanting down to the right
+    for k, x in enumerate((-0.6, 0.0, 0.6)):
+        path = []
+        for i in range(17):
+            t = i / 16
+            path.append(V(x + 0.32 * (t - 0.5) + 0.12 * math.sin(t * math.pi), 0, 1.15 - 2.3 * t))
+        ribbon(m, path, 0.28 - 0.04 * abs(k - 1), 0.06, up=(0, 1, 0))
+    return m
+
+
+def wave():
+    m = Mesh()
+    # a curling wave: a profile in the y-z plane, swept along x, its lip curling forward (+y)
+    prof = []
+    for i in range(15):
+        t = i / 14
+        a = math.pi * 1.05 * t
+        r = 0.75 - 0.3 * t
+        prof.append((-0.26 - math.cos(a) * 0.1 + math.sin(a) * r * 0.9 * t ** 0.3 + (0.6 * t - 0.4),
+                     -0.15 + (1 - math.cos(a)) * 0.77 * (0.6 + 0.4 * t)))
+    rings = []
+    nx = 12
+    for j in range(nx + 1):
+        x = -1.2 + 2.4 * j / nx
+        fall = 1 - (abs(x) / 1.2) ** 3 * 0.45
+        ring = []
+        for (y, z) in prof:
+            ring.append(V(x, y, -0.15 + (z + 0.15) * fall))
+        th = 0.05
+        ring += [V(x, y - th, -0.15 + (z + 0.15) * fall - th) for (y, z) in reversed(prof)]
+        rings.append(ring)
+    m.loft(rings, True, True)
+    return m
+
+
+def note():
+    m = Mesh()
+    th = 0.12
+    def disc(cx, cz, rx, rz, tilt, n=14):
+        ring = []
+        for k in range(n):
+            a = k / n * TAU
+            x, z = math.cos(a) * rx, math.sin(a) * rz
+            ring.append((cx + x * math.cos(tilt) - z * math.sin(tilt), cz + x * math.sin(tilt) + z * math.cos(tilt)))
+        verts = [V(x, -th / 2, z) for x, z in ring] + [V(x, th / 2, z) for x, z in ring]
+        faces = [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)]
+        faces += [list(range(n))[::-1], [n + k for k in range(n)]]
+        m.add(verts, faces)
+    disc(-0.13, -0.08, 0.2, 0.14, 0.45)
+    def slab(x0, z0, x1, z1, w):
+        d = V(x1 - x0, 0, z1 - z0).normalized()
+        s_ = V(-d.z, 0, d.x) * w / 2
+        q = [V(x0, 0, z0) + s_, V(x1, 0, z1) + s_, V(x1, 0, z1) - s_, V(x0, 0, z0) - s_]
+        verts = [v - V(0, th / 2, 0) for v in q] + [v + V(0, th / 2, 0) for v in q]
+        m.add(verts, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
+    slab(0.04, -0.02, 0.06, 1.25, 0.06)
+    slab(0.06, 1.25, 0.42, 0.95, 0.07)
+    slab(0.42, 0.95, 0.38, 0.62, 0.06)
+    return m
+
+
+def bolt():
+    m = Mesh()
+    pts = [(0.05, 1.3), (-0.22, 0.6), (0.06, 0.62), (-0.2, -0.5)]
+    pts2 = [(0.27, 1.3), (0.02, 0.78), (0.28, 0.8), (-0.2, -0.5)]
+    th = 0.14
+    outline = pts + pts2[::-1][1:-1]
+    outline = [(0.05, 1.3), (0.27, 1.3), (0.06, 0.8), (0.28, 0.8), (-0.2, -0.5), (0.02, 0.62), (-0.22, 0.6)]
+    n = len(outline)
+    verts = [V(x, -th / 2, z) for x, z in outline] + [V(x, th / 2, z) for x, z in outline]
+    faces = [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)]
+    # the outline is not convex: fan the caps from the two halves
+    caps = [[0, 1, 2, 6], [2, 3, 4, 5], [2, 5, 6]]
+    faces += [c[::-1] for c in caps] + [[n + i for i in c] for c in caps]
+    m.add(verts, faces)
+    return m
+
+
+def gear():
+    m = Mesh()
+    th = 0.22
+    ring = []
+    teeth = 10
+    for k in range(teeth * 4):
+        a = k / (teeth * 4) * TAU
+        r = 0.8 if (k % 4) in (1, 2) else 0.64
+        ring.append((math.cos(a) * r, math.sin(a) * r))
+    n = len(ring)
+    hole = [(math.cos(k / n * TAU) * 0.22, math.sin(k / n * TAU) * 0.22) for k in range(n)]
+    verts = [V(x, y, -th / 2) for x, y in ring] + [V(x, y, th / 2) for x, y in ring]
+    verts += [V(x, y, -th / 2) for x, y in hole] + [V(x, y, th / 2) for x, y in hole]
+    faces = []
+    for k in range(n):
+        j = (k + 1) % n
+        faces.append([k, j, n + j, n + k])
+        faces.append([2 * n + j, 2 * n + k, 3 * n + k, 3 * n + j])
+        faces.append([2 * n + k, 2 * n + j, j, k])
+        faces.append([n + k, n + j, 3 * n + j, 3 * n + k])
+    m.add(verts, faces)
+    return m
+
+
+def shield():
+    m = Mesh()
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    for e in bm.edges:
+        a, b = e.verts[0].co.copy(), e.verts[1].co.copy()
+        d = (b - a).normalized()
+        out = ((a + b) / 2).normalized()
+        side = d.cross(out).normalized() * 0.03
+        o2 = out * 0.025
+        q = [a + side, b + side, b - side, a - side]
+        verts = [v - o2 for v in q] + [v + o2 for v in q]
+        m.add(verts, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
+    bm.free()
+    return m
+
+
+def funnel():
+    m = Mesh()
+    prof = [(0.12 + 0.83 * (i / 16) ** 1.5, 3.01 * i / 16) for i in range(17)]
+    outer = [(r, z) for r, z in prof]
+    inner = [(max(r - 0.03, 0.05), z) for r, z in reversed(prof)]
+    lathe(m, outer + inner + [outer[0]], 20, twist=0.0)
+    return m
+
+
 BUILD = {
     "fx2_crescent": (crescent, "Crescent Wave and big slashes: a sharp crescent with trailing wisps, flat, bulging forward"),
     "fx2_starburst": (starburst, "Starfall landing: an eight-point star lying on the ground"),
@@ -366,6 +558,16 @@ BUILD = {
     "fx2_shard": (shard, "shadow and wild: a six-sided crystal shard standing on its base"),
     "fx2_splash": (splash, "water: a crown splash on its base"),
     "fx2_tornado": (tornado, "wind: a funnel of twisted bands, narrow end down"),
+    "fx2_gust": (gust, "wind: a flat swirl of two ribbons"),
+    "fx2_leaf": (leaf, "wind: a leaf-shaped blade pointing forward"),
+    "fx2_thorn": (thorn, "wild: a curved thorn growing out of the ground, bending forward"),
+    "fx2_claw": (claw, "beast: three claw marks in the air, facing the front"),
+    "fx2_wave": (wave, "water: a curling wave, its lip forward"),
+    "fx2_note": (note, "song: a music note facing the front"),
+    "fx2_bolt": (bolt, "spark: a lightning bolt facing the front"),
+    "fx2_gear": (gear, "forge: a flat cog"),
+    "fx2_shield": (shield, "guard: a lattice shell, radius 1"),
+    "fx2_funnel": (funnel, "wind: the thin open body of a tornado, narrow end down"),
 }
 
 
@@ -411,6 +613,9 @@ def run():
         me.materials.append(mat)
         ob = bpy.data.objects.new(name, me)
         c.objects.link(ob)
+        if kit_check is not None:
+            kit_check.degenerate(ob, fix=True)
+            kit_check.inside_out(ob, fix=True)
         ob.location = (i * 3.0 - 6.0, -95.0, 0.0)
         me.calc_loop_triangles()
         lo = Vector(tuple(min(v.co[k] for v in me.vertices) for k in range(3)))
