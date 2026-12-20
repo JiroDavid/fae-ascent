@@ -166,6 +166,61 @@ local function fishTrap(parent: Instance, at: Vector3, along: Vector3)
 	return m
 end
 
+-- the Blender wheel (art/moon_waterwheel.py, asset 70976861167726) replaces the block rims, spokes, paddles and hub;
+-- its pieces carry the "Spin" tag so PropSpin turns them on the client. Keeps the blocks if the asset will not load.
+local WHEEL_KIT = 70976861167726
+local WHEEL_LOOK: { [string]: { any } } = {
+	Timber = { Enum.Material.Wood, Color3.fromRGB(78, 56, 54) },
+	Board = { Enum.Material.WoodPlanks, Color3.fromRGB(96, 76, 66) },
+	Iron = { Enum.Material.Metal, Color3.fromRGB(46, 40, 58) },
+}
+local wheelKit: { [string]: MeshPart }? = nil
+local function dressWheel(m: Model, cf: CFrame)
+	if not wheelKit then
+		local found = {}
+		local ok, model = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(WHEEL_KIT)
+		end)
+		if ok and model then
+			for _, d in model:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		wheelKit = found
+	end
+	local kit = wheelKit :: { [string]: MeshPart }
+	if not kit.Wheel_Timber then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d.Name == "Rim" or d.Name == "Spoke" or d.Name == "Paddle" or d.Name == "Hub" then
+			d:Destroy()
+		end
+	end
+	for kind, look in WHEEL_LOOK do
+		local src = kit["Wheel_" .. kind]
+		if src then
+			local p = src:Clone()
+			p.Name = "Wheel" .. kind
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[1]
+			p.Color = look[2]
+			p.CFrame = cf
+			p:SetAttribute("SpinCentre", cf.Position)
+			p:SetAttribute("SpinAxis", cf.LookVector)
+			p:SetAttribute("SpinRate", -0.35)
+			p:AddTag("Spin")
+			p.Parent = m
+		end
+	end
+end
+
 -- a paddle wheel standing in the shallows, its axle on a stone pier at the bank
 local function waterwheel(parent: Instance, edge: Vector3, n: Vector3)
 	local m = Instance.new("Model")
@@ -199,6 +254,7 @@ local function waterwheel(parent: Instance, edge: Vector3, n: Vector3)
 		local foot = c + cf.RightVector * side + axis * 1.4
 		deco(cyl(m, "Brace", Vector3.new(foot.X, WATER_Y - 2.5, foot.Z), c + axis * 1.4, 0.4, LOG, Enum.Material.Wood))
 	end
+	dressWheel(m, cf)
 	return m
 end
 
