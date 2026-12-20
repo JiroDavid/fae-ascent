@@ -148,6 +148,15 @@ MoonKyoto.post = post
 function MoonKyoto.torii(cf: CFrame, span: number, height: number, parent: Instance?): Model
 	local m = Instance.new("Model")
 	m.Name = "Torii"
+	-- the Blender gates (MoonToriiKit); the block gate below stays as the fallback if the asset will not load
+	local ok, placed = pcall(function()
+		return (require(script.Parent.MoonToriiKit) :: any).place(cf, span, height, m)
+	end)
+	if ok and placed > 0 then
+		m.WorldPivot = cf
+		m.Parent = parent or api.group("Kyoto")
+		return m
+	end
 	local d = math.clamp(span * 0.075, 0.9, 2.2)
 	for _, s in { -1, 1 } do
 		cyl(m, "Pillar", (cf * CFrame.new(s * span / 2, -0.6, 0)).Position, (cf * CFrame.new(s * span / 2 * 0.97, height, 0)).Position, d, LACQUER, Enum.Material.SmoothPlastic)
