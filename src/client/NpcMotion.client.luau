@@ -434,11 +434,12 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 		if now >= a.rayAt then
 			a.rayAt = now + (if pose then 0.15 else 0.6)
 			local hit = workspace:Raycast(pos + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), rayParams)
-			a.groundY = if hit then hit.Position.Y else nil
+			-- keep the offset from the route height, so slopes between rays follow the path waypoints
+			a.groundY = if hit and math.abs(hit.Position.Y - pos.Y) < 3 then hit.Position.Y - pos.Y else nil
 		end
 		local gy = a.groundY
-		if gy and math.abs(gy - pos.Y) < 3 then
-			pos = Vector3.new(pos.X, gy, pos.Z)
+		if gy then
+			pos += Vector3.new(0, gy, 0)
 		end
 		if dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.01 then
 			a.targetYaw = math.atan2(-dir.X, -dir.Z)

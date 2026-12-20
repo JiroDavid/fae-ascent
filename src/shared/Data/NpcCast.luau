@@ -290,7 +290,7 @@ Cast.named = {
 		title = "Elder",
 		home = "elder",
 		role = "quest",
-		pos = Vector3.new(-5272, 47, 820),
+		pos = Vector3.new(-5272, 46.5, 823.5),
 		yaw = -1.655,
 		lines = {},
 	},
