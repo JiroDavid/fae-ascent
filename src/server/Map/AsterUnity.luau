@@ -237,7 +237,7 @@ local function emblem(parent: Instance, race: string, cf: CFrame, s: number, col
 			CFrame = cf * CFrame.new(off * s) * CFrame.Angles(0, 0, math.rad(turn or 0)),
 			Size = Vector3.new(size.X * s, size.Y * s, depth),
 			Color = colour,
-			Material = Enum.Material.SmoothPlastic,
+			Material = if colour == GOLD then Enum.Material.Metal else Enum.Material.SmoothPlastic,
 		}, parent)
 		if shape then
 			p.Shape = shape
