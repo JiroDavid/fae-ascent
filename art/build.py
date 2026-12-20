@@ -107,12 +107,27 @@ if "grounddress" in sys.argv:  # ground layer test patch (grounddress.py): flat 
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "GroundPalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "grounddress", "MODULE": "GroundData", "SOLIDS": None})
     sys.exit(0)
+if "themecity" in sys.argv:  # sword x magic city-wide pass (theme.py in city mode)
+    sys.argv.append("city")
+    built = {"__name__": "themecity"}
+    exec(open(ART + r"\theme.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "ThemeCityPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "themecity", "MODULE": "ThemeCityData", "SOLIDS": None})
+    sys.exit(0)
 if "theme" in sys.argv:  # sword x magic test street (theme.py)
     built = {"__name__": "theme"}
     exec(open(ART + r"\theme.py").read(), built)
     if "--dry" not in sys.argv:
         exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "ThemePalette"), {"__name__": "paint"})
         exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "theme", "MODULE": "ThemeData", "SOLIDS": None})
+    sys.exit(0)
+if "monument" in sys.argv:  # Aster main monument, gate plinths and castle lawn circle (aster_monument.py)
+    built = {"__name__": "monument"}
+    exec(open(ART + r"\aster_monument.py").read(), built)
+    if "--dry" not in sys.argv:
+        exec(open(ART + r"\paint_flat.py").read().replace("TerrainPalette", "MonumentPalette"), {"__name__": "paint"})
+        exec(open(ART + r"\export.py").read(), {"__name__": "export", "ART": ART, "NAME": "monument", "MODULE": "MonumentData", "SOLIDS": None})
     sys.exit(0)
 if "greenfill" in sys.argv:  # trees and benches in the empty lawns (greenfill.py)
     built = {"__name__": "greenfill"}

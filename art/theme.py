@@ -2,8 +2,11 @@
 smithy and armoury. Every item is its own mesh, Theme_<Kind>_<nn>, with its glowing part in Theme_<Kind>_<nn>_Glow.
 By roof colour: orange = crossed blades over the door and sword finials; teal = crystal finials and door runes;
 terracotta = a hanging emblem sign; brown = nothing. Along the street: banner poles with the sword-and-star emblem.
-blender.exe -b --factory-startup --python art/build.py -- theme"""
+blender.exe -b --factory-startup --python art/build.py -- theme
+With "city" (build.py -- themecity) it dresses every other Aster building the same way, finding each front door from
+AsterGardenData.doors, and lines Harbour Road with banner poles (out/themecity.fbx, Theme pieces named ThemeCity_*)."""
 import json
+import sys
 import math
 import random
 import re
@@ -15,12 +18,25 @@ exec(open(ART + r"\dground_lib.py").read(), globals())
 
 LAY = json.load(open(ART + r"\plan\foundation_layout.json"))
 PARTS = re.compile(r"^(.*?)_(Stone|Body|Roof|Counter|Station)")
+CITY = "city" in sys.argv
 SETS = ("social", "civic", "smallshops", "craft", "eastfill1", "eastfill2", "eastfill3", "eastfill4", "eastfill5",
-        "rows1", "rows2", "rows3", "rows4", "rows5", "harbourset")
+        "rows1", "rows2", "rows3", "rows4", "rows5", "harbourset") + (("housesa", "housesb", "dtowers", "highset") if CITY else ())
 FAMILY = {"teal": CITY_TEAL + CITY_TEAL_DARK, "orange": CITY_ORANGE, "terra": CITY_TERRA, "brown": CITY_TIMBER + CITY_TIMBER_DARK}
 SWATCH = [(k, Vector(hexc(c)[:3])) for k, codes in FAMILY.items() for c in codes]
 ORANGE_SHIELD = tints(*CITY_ORANGE)[1]
 STREET = next(s for s in LAY["streets"] if s["name"] == "Main Street")
+POLE_STREET = next(s for s in LAY["streets"] if s["name"] == ("Harbour Road" if CITY else "Main Street"))
+
+
+def read_doors():
+    """Front doors from the garden data (Roblox x, z, facing x, z) turned into Blender (x, y, out x, out y)."""
+    text = open(ART + r"\..\src\server\Map\AsterGardenData.luau").read()
+    block = text[text.index("doors = {"):]
+    rows = re.findall(r"\{ (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \}", block)
+    return [(-float(x), float(z), -float(fx), float(fz)) for x, z, fx, fz, _ in rows]
+
+
+DOORS = read_doors() if CITY else []
 X_FROM, X_TO = 215.0, 720.0
 ALSO = ("Smithy", "Armoury")
 
@@ -72,11 +88,37 @@ for blend in ("dgreen", "dground"):
 STREET_STUFF = bvh(OTHERS + [o for objs in BUILDINGS.values() for o in objs])
 
 COUNT, MADE = {}, []
+WALLBOX = []
+for _objs in BUILDINGS.values():
+    _pts = [o.matrix_world @ v.co for o in _objs if not any(t in o.name for t in ("_Roof", "_Props", "_Glow", "_NPC"))
+            for v in o.data.vertices]
+    if _pts:
+        WALLBOX.append((min(q.x for q in _pts) + 0.25, min(q.y for q in _pts) + 0.25, min(q.z for q in _pts),
+                        max(q.x for q in _pts) - 0.25, max(q.y for q in _pts) - 0.25, max(q.z for q in _pts)))
+
+
+def buried(q):
+    """True when a point lies inside some building's walls: an item there would hang indoors."""
+    return CITY and any(b[0] < q.x < b[3] and b[1] < q.y < b[4] and b[2] < q.z < b[5] for b in WALLBOX)
+MAGIC_TRADES = ("Runecarver", "CrystalCutter", "Mage", "Scholar", "Archivist", "Healer", "Jeweller", "Glasscutter",
+                "Lampmaker", "Mapmaker", "Bookbinder", "Midwife", "Herbseller", "Herbalist", "Scribe", "Clockmaker")
+SWORD_TRADES = ("Guard", "Swordpolisher", "Mercenary", "Adventurer", "SmithWidow", "Fletcher", "Watchman", "Locksmith",
+                "Saddler", "Tanner", "Captain", "Stables", "Bellfounder")
+
+
+def sign_style(name):
+    """Magic trades hang a navy board with a star and a crystal, sword trades a wine board with crossed blades,
+    every other shop the city's own timber board with the sword and star."""
+    if any(t in name for t in MAGIC_TRADES):
+        return "magic"
+    if any(t in name for t in SWORD_TRADES):
+        return "sword"
+    return "city"
 
 
 def item(kind):
     COUNT[kind] = COUNT.get(kind, 0) + 1
-    name = f"Theme_{kind}_{COUNT[kind]:02d}"
+    name = f"{'ThemeCity' if CITY else 'Theme'}_{kind}_{COUNT[kind]:02d}"
     g, glow = Group(name), Group(name + "_Glow")
     MADE.extend((g, glow))
     return g, glow
@@ -111,8 +153,14 @@ for name, objs in sorted(BUILDINGS.items()):
     mid = (lo + hi) / 2
     dist, sx, sy = near_street(mid.x, mid.y)
     reach = math.hypot(hi.x - lo.x, hi.y - lo.y) / 2
-    if not (name in ALSO or (X_FROM < mid.x < X_TO and dist < STREET["w"] / 2 + reach + 8)):
+    on_test_street = name in ALSO or (X_FROM < mid.x < X_TO and dist < STREET["w"] / 2 + reach + 8)
+    if on_test_street == CITY:
         continue
+    door = None
+    if CITY:
+        near = [d for d in DOORS if lo.x - 14 < d[0] < hi.x + 14 and lo.y - 14 < d[1] < hi.y + 14]
+        if near:
+            door = min(near, key=lambda d: math.hypot(d[0] - mid.x, d[1] - mid.y))
     votes = {}
     roofs = [o for o in objs if "_Roof" in o.name]
     for o in roofs:
@@ -124,28 +172,70 @@ for name, objs in sorted(BUILDINGS.items()):
     if not votes:
         continue
     family = "orange" if name in ALSO else max(votes, key=votes.get)  # sword trades get the swordsman style
+    if CITY and name == "Barracks":
+        family = "orange"
+    # in the city pass only trades and public buildings hang a sign; plain houses (the EF filler) stay bare
+    if CITY and family == "terra" and name.startswith("EF"):
+        continue
     chosen[name] = family
     if family == "brown":
         continue
-    if name in ALSO:
+    if name in ALSO and not CITY:
         # these two front Forge Lane, not Main Street
         sx, sy = mid.x, mid.y + 90.0
     out = Vector((sx - mid.x, sy - mid.y, 0)).normalized()
+    if CITY and door is None:
+        hit = None
+    elif CITY:
+        out = Vector((door[2], door[3], 0)).normalized()
+        # the door lists do not agree on which way they face; a front door always faces away from its building
+        if (door[0] - mid.x) * out.x + (door[1] - mid.y) * out.y < 0:
+            out = -out
     # buildings stand square to their own axes, so snap the approach to the wall that faces the street
-    walls = bvh([o for o in objs if "_Roof" not in o.name])
-    floor = ground(mid.x + out.x * (reach + 6), mid.y + out.y * (reach + 6))
-    floor = lo.z if floor is None else max(floor, lo.z)
-    hit, normal, _, _ = walls.ray_cast(Vector((mid.x, mid.y, floor + 11.5)) + out * (reach + 12), -out)
+    if CITY:
+        # only the outer shell: a ray through a window must not land on the furniture or the inner walls
+        inner = ("_Roof", "Interior", "_Props", "_Counter", "_Seat", "_NPC", "_Bed", "_Glow", "_Station")
+        walls = bvh([o for o in objs if not any(t in o.name for t in inner)])
+    else:
+        walls = bvh([o for o in objs if "_Roof" not in o.name])
+    if CITY and door is not None:
+        floor = ground(door[0] + out.x * 3, door[1] + out.y * 3)
+        floor = lo.z if floor is None else max(floor, lo.z)
+        side = Vector((-out.y, out.x, 0))
+        hit, normal = None, None
+        # several rays round the door; the outermost hit is the facade, whatever openings the others went through
+        for dz in (4.0, 9.0, 11.5, 14.0):
+            for du in (-5.0, -2.5, 0.0, 2.5, 5.0):
+                start = Vector((door[0], door[1], floor + dz)) + side * du + out * 14
+                h, nrm, _, _ = walls.ray_cast(start, -out)
+                if h is not None and (hit is None or (h - start).length < (hit - hit_start).length - 0.05):
+                    hit, normal, hit_start = h, nrm, start
+        if hit is not None:
+            # keep the item on the door's own line, at the facade depth the outermost ray found
+            depth = (hit - Vector((door[0], door[1], hit.z))).dot(out)
+            hit = Vector((door[0], door[1], floor + 11.5)) + out * depth
+    elif CITY:
+        hit, normal, floor = None, None, lo.z
+    else:
+        floor = ground(mid.x + out.x * (reach + 6), mid.y + out.y * (reach + 6))
+        floor = lo.z if floor is None else max(floor, lo.z)
+        hit, normal, _, _ = walls.ray_cast(Vector((mid.x, mid.y, floor + 11.5)) + out * (reach + 12), -out)
     if hit is not None:
         n = Vector((normal.x, normal.y, 0))
         if n.length > 0.5:
             n.normalize()
             out = n if n.dot(out) > 0 else -n
-            hit2 = walls.ray_cast(hit + out * 10, -out)[0]
-            hit = hit2 or hit
+            if CITY:
+                hit = Vector((door[0], door[1], hit.z)) + out * (hit - Vector((door[0], door[1], hit.z))).dot(out)
+            else:
+                hit2 = walls.ray_cast(hit + out * 10, -out)[0]
+                hit = hit2 or hit
         right = Vector((-out.y, out.x, 0))
         o0 = Vector((hit.x, hit.y, floor))
-        if family == "orange":
+        u = None
+        if buried(o0 + out * 1.0 + Vector((0, 0, 11.5))):
+            pass
+        elif family == "orange":
             g, _ = item("Blades")
             c = o0 + out * 0.55 + Vector((0, 0, 11.5))
             for s in (-1, 1):
@@ -159,17 +249,33 @@ for name, objs in sorted(BUILDINGS.items()):
                 for k in range(3):
                     crystal(glow, tuple(o0 + right * s * 4.4 + out * 0.65 + Vector((0, 0, 5.4 + k * 1.6))), 0.34, 0.8, TEAL[1], 0.0, 4)
         else:
-            g, glow = item("Sign")
             u = 4.6 if dress.random() < 0.5 else -4.6
+            if buried(o0 + right * u + out * 1.6 + Vector((0, 0, 9.0))):
+                u = -u
+            if buried(o0 + right * u + out * 1.6 + Vector((0, 0, 9.0))):
+                u = None
+        if family not in ("orange", "teal") and u is not None:
+            g, glow = item("Sign")
             a = o0 + right * u + Vector((0, 0, 10.6))
             beam(g, a, a + out * 2.6, 0.22, 0.22, IRON)
             beam(g, a + Vector((0, 0, -1.1)), a + out * 1.3, 0.16, 0.16, IRON)
             yaw = math.atan2(out.y, out.x)
-            box(g, a + out * 1.6 + Vector((0, 0, -1.55)), (1.9, 0.22, 2.1), TIMBER[1], yaw)
+            style = sign_style(name) if CITY else "city"
+            board = {"magic": NAVY, "sword": WINE, "city": TIMBER[1]}[style]
+            box(g, a + out * 1.6 + Vector((0, 0, -1.55)), (1.9, 0.22, 2.1), board, yaw)
+            box(g, a + out * 1.6 + Vector((0, 0, -0.45)), (2.05, 0.28, 0.16), GOLD, yaw)
+            box(g, a + out * 1.6 + Vector((0, 0, -2.65)), (2.05, 0.28, 0.16), GOLD, yaw)
             for s in (-1, 1):
                 face = a + out * 1.6 + right * s * 0.16 + Vector((0, 0, -1.55))
-                sword(g, face + Vector((0, 0, -0.35)), face + Vector((0, 0, 0.95)), 0.2)
-                star(g, tuple(face + Vector((0, 0, 0.2))), 0.55, 0.22, 0.1, GOLD, 4, math.atan2(right.y, right.x))
+                if style == "magic":
+                    star(g, tuple(face + Vector((0, 0, 0.1))), 0.75, 0.3, 0.1, GOLD, 8, math.atan2(right.y, right.x))
+                    crystal(glow, tuple(face + right * s * 0.1 + Vector((0, 0, -0.25))), 0.2, 0.75, TEAL[1], 0.0, 4)
+                elif style == "sword":
+                    for t in (-1, 1):
+                        sword(g, face + out * t * 0.5 + Vector((0, 0, -0.6)), face - out * t * 0.5 + Vector((0, 0, 0.75)), 0.18)
+                else:
+                    sword(g, face + Vector((0, 0, -0.35)), face + Vector((0, 0, 0.95)), 0.2)
+                    star(g, tuple(face + Vector((0, 0, 0.2))), 0.55, 0.22, 0.1, GOLD, 4, math.atan2(right.y, right.x))
     if family in ("orange", "teal"):
         tops = sorted((o.matrix_world @ v.co for o in roofs for v in o.data.vertices), key=lambda p: -p.z)
         spots = []
@@ -188,17 +294,17 @@ for name, objs in sorted(BUILDINGS.items()):
 
 # banner poles down both sides of the street
 walked, next_at, side, k = 0.0, 20.0, 1, 0
-for a, b in zip(STREET["pts"], STREET["pts"][1:]):
+for a, b in zip(POLE_STREET["pts"], POLE_STREET["pts"][1:]):
     a, b = Vector((a[0], a[1], 0)), Vector((b[0], b[1], 0))
     step = (b - a).length
     walked += step
-    if not (X_FROM < b.x < X_TO) or walked < next_at or step < 1e-3:
+    if not (CITY or X_FROM < b.x < X_TO) or walked < next_at or step < 1e-3:
         continue
     d = (b - a).normalized()
     across = Vector((-d.y, d.x, 0))
     for side in (-1, 1):
         for extra in (-2.5, -4.5, -0.8):
-            p = b + across * side * (STREET["w"] / 2 + extra)
+            p = b + across * side * (POLE_STREET["w"] / 2 + extra)
             z = ground(p.x, p.y)
             if z is None:
                 continue
@@ -212,7 +318,9 @@ for a, b in zip(STREET["pts"], STREET["pts"][1:]):
             arm = -across * side
             beam(g, (p.x, p.y, z + 12.0), Vector((p.x, p.y, z + 12.0)) + arm * 3.2, 0.25, 0.25, IRON)
             mid = Vector((p.x, p.y, z + 9.0)) + arm * 1.75
-            box(g, mid, (2.6, 0.18, 5.6), NAVY, yaw)
+            # the harbour road alternates the magic navy with the swordsmen's wine, the two halves of the city
+            box(g, mid, (2.6, 0.18, 5.6), WINE if CITY and k % 2 else NAVY, yaw)
+            k += 1
             box(g, mid + Vector((0, 0, 2.9)), (2.8, 0.3, 0.3), GOLD, yaw)
             box(g, mid + Vector((0, 0, -2.9)), (2.8, 0.26, 0.26), GOLD, yaw)
             for s in (-1, 1):
