@@ -528,7 +528,7 @@ def clear():
         bpy.data.meshes.remove(m)
 
 
-def build():
+def init_mats():
     global ROCKM, ROCKTOP, CRUSTM, EMBERM, MOLTENM, HOTM
     ROCKM = [mat("rock", h) for h in ROCK]
     ROCKTOP = [mat("rock", h) for h in ROCK_TOP]
@@ -536,6 +536,10 @@ def build():
     EMBERM = [mat("glow", h) for h in EMBER]
     MOLTENM = mat("molten", MOLTEN, emit=6.0)
     HOTM = mat("hot", HOT, emit=10.0)
+
+
+def build():
+    init_mats()
     objs = {}
     for name, fn in PIECES.items():
         M, Mo, H = fn()
@@ -660,4 +664,5 @@ def main():
         render(objs)
 
 
-main()
+if __name__ == "__main__":
+    main()

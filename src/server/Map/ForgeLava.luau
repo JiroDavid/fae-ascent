@@ -367,4 +367,84 @@ function ForgeLava.build(opts: { root: Instance? }?): { [string]: any }
 	return { strips = #list, chains = #cs, lengths = lengths, pieces = made.pieces, parts = made.parts, byType = made.byType }
 end
 
+-- the caldera lava lake: art/forge_lava_lake.py crust floes and shore shelf over the molten fan of ForgeLavaLake,
+-- replacing its 16 flat Crust boxes (kept in HomelandOld.ForgeLakeCrustV1). ForgeLavaLake.build() rebuilds the
+-- basin from scratch, so run ForgeLava.lake() again after it.
+ForgeLava.LAKE_KIT = 102348735466177
+ForgeLava.LAKE_TEX = {
+	LakeCrust1 = 87097308409597,
+	LakeCrust2 = 138868153009027,
+	LakeCrust3 = 81543717203057,
+	LakeCrust4 = 74833473776671,
+}
+ForgeLava.LAKE_CENTRES = {
+	LakeCrust1 = { -21.9137, 16.5989, -0.238 },
+	LakeCrust2 = { 16.6819, 18.1625, -0.2435 },
+	LakeCrust3 = { 16.4875, -21.5279, -0.214 },
+	LakeCrust4 = { -21.0478, -21.2558, -0.2498 },
+	LakeHot = { -0.08, -0.324, -0.0075 },
+} :: { [string]: { number } }
+ForgeLava.LAKE_CENTRE = Vector3.new(2541.4, 249.5, -4976.0) -- lake centre on the molten top (ForgeLavaLake LEVEL + 0.5)
+
+function ForgeLava.lake(): { [string]: any }
+	local basin = workspace:FindFirstChild("ForgeVibe") and workspace.ForgeVibe:FindFirstChild("LavaLakeBasin")
+	assert(basin, "ForgeVibe.LavaLakeBasin missing")
+	local cached = ServerStorage:FindFirstChild("ForgeLakeCrustKit")
+	if not cached then
+		local model = InsertService:LoadAsset(ForgeLava.LAKE_KIT)
+		model.Name = "ForgeLakeCrustKit"
+		model.Parent = ServerStorage
+		cached = model
+	end
+	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = holder:FindFirstChild("ForgeLakeCrustV1")
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeLakeCrustV1"
+		backup.Parent = holder
+	end
+	local moved = 0
+	for _, c in basin:GetChildren() do
+		if c.Name == "Crust" and c:IsA("BasePart") then
+			c.Parent = backup
+			moved += 1
+		end
+	end
+	local old = basin:FindFirstChild("LakeCrust")
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "LakeCrust"
+	local parts = 0
+	for _, d in (cached :: Instance):GetDescendants() do
+		local c = d:IsA("MeshPart") and ForgeLava.LAKE_CENTRES[d.Name]
+		if c then
+			local p = (d :: MeshPart):Clone()
+			p.Anchored = true
+			p.CanTouch = false
+			if p.Name == "LakeHot" then
+				p.TextureID = ""
+				p.Material = Enum.Material.Neon
+				p.Color = HOT
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+			else
+				p.TextureID = "rbxassetid://" .. ForgeLava.LAKE_TEX[p.Name]
+				p.Material = Enum.Material.Basalt
+				p.Color = Color3.new(1, 1, 1)
+				p.CanCollide = true
+				p.CanQuery = true
+				p.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+			end
+			p.CFrame = CFrame.new(ForgeLava.LAKE_CENTRE) * CFrame.new(-c[1], c[3], c[2])
+			p.Parent = model
+			parts += 1
+		end
+	end
+	model.Parent = basin
+	return { crustBoxesMoved = moved, parts = parts }
+end
+
 return ForgeLava
