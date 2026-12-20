@@ -391,7 +391,7 @@ return {
 		weapons = {
 			{ kit = "W2AsterLongsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
 			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
-			{ kit = "WArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
+			{ kit = "W2AsterArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = { { kind = "horns", colour = rgb(58, 44, 40), piece = "HornsSweep" } },
 	},
@@ -461,7 +461,7 @@ return {
 			Blush = rgb(162, 92, 78),
 		},
 		weapons = {
-			{ kit = "WSpear", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 },
+			{ kit = "W2AsterHalberd", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 },
 			{ kit = "W2KnightShield", part = "LeftLowerArm", pos = { -0.62, -0.1, 0 }, ang = { 0, 90, 0 }, s = 0.85 },
 		},
 		extras = { { kind = "horns", colour = rgb(236, 228, 212), on = "helm", piece = "HornsBull" } },
@@ -525,7 +525,7 @@ return {
 		},
 		weapons = {
 			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
-			{ kit = "WArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
+			{ kit = "W2AsterArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = {},
 	},
@@ -1425,7 +1425,7 @@ return {
 			Skin = rgb(150, 104, 76),
 			Blush = rgb(180, 106, 90),
 		},
-		weapons = { { kit = "WSpear", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
+		weapons = { { kit = "W2AsterHalberd", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
 		extras = {},
 	},
 	tf_aster_2 = {
