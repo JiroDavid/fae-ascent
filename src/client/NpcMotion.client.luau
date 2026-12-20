@@ -323,6 +323,14 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 			if now - a.lastGreet > GREET_GAP and now - a.leftAt > 8 then
 				a.lastGreet = now
 				startGesture(a, m.greet, now)
+				local idle = Lines.quest and Lines.quest[a.id]
+				local head = a.head
+				if idle and head and #idle > 0 and now - a.lastBark > 40 then
+					a.lastBark = now
+					pcall(function()
+						TextChatService:DisplayBubble(head, idle[math.random(1, #idle)])
+					end)
+				end
 			end
 		end
 	elseif a.nearSince then
