@@ -2120,6 +2120,12 @@ function ForgeVibeBuild.build(opts: any?)
 	local lakeBasin = require(script.Parent.ForgeLavaLake).build(root, W(575, 120), W(522, 150))
 	local crucible = require(script.Parent.ForgeCrucible).build(root, W(575, 120), lakeBasin.level)
 	print("ForgeVibeBuild: crucible", crucible.parts, "parts")
+	-- after the light budget pass: the interiors carry their own small light budget
+	local interiors = require(script.Parent.HomelandInteriors).run({
+		homeland = "Forge",
+		folder = root:FindFirstChild("Houses"),
+	})
+	print("ForgeVibeBuild: furnished", #interiors, "interiors")
 	local lost = {}
 	for name in missing do
 		table.insert(lost, name)
