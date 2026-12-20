@@ -61,6 +61,8 @@ export type Ctx = {
 	inside: Vector3?,
 	lantern: Vector3?,
 	room: { number }?,
+	doorTop: number?,
+	deck: { number }?,
 }
 
 local function mk(
@@ -229,7 +231,8 @@ local function batter(
 	wedge(c, "Batter", mid, out, Vector3.new(len, hb, deep), colour or C.basaltMid, STONE, true)
 end
 
--- string course round a rectangle at height y
+-- string course round a rectangle at height y; with doorX, a course below the door head stops at the
+-- door surround instead of crossing the opening
 local function band(
 	c: Ctx,
 	x0: number,
@@ -240,21 +243,103 @@ local function band(
 	hgt: number,
 	proud: number,
 	colour: Color3,
-	mat: Enum.Material
+	mat: Enum.Material,
+	noBack: boolean?,
+	doorX: number?
 )
 	local W = w + 2 * proud
-	box(c, "Band", Vector3.new(x0, y, z0 + d / 2 + proud / 2), Vector3.new(W, hgt, proud), colour, mat, false)
-	box(c, "Band", Vector3.new(x0, y, z0 - d / 2 - proud / 2), Vector3.new(W, hgt, proud), colour, mat, false)
+	local zf = z0 + d / 2 + proud / 2
+	if doorX and y - hgt / 2 < DOOR_H + 1.2 then
+		local xl, xr = x0 - W / 2, x0 + W / 2
+		local a, b = doorX - DOOR_W / 2 - 1.8, doorX + DOOR_W / 2 + 1.8
+		if a - xl > 0.5 then
+			box(c, "Band", Vector3.new((xl + a) / 2, y, zf), Vector3.new(a - xl, hgt, proud), colour, mat, false)
+		end
+		if xr - b > 0.5 then
+			box(c, "Band", Vector3.new((b + xr) / 2, y, zf), Vector3.new(xr - b, hgt, proud), colour, mat, false)
+		end
+	else
+		box(c, "Band", Vector3.new(x0, y, zf), Vector3.new(W, hgt, proud), colour, mat, false)
+	end
+	if not noBack then
+		box(c, "Band", Vector3.new(x0, y, z0 - d / 2 - proud / 2), Vector3.new(W, hgt, proud), colour, mat, false)
+	end
 	box(c, "Band", Vector3.new(x0 - w / 2 - proud / 2, y, z0), Vector3.new(proud, hgt, d), colour, mat, false)
 	box(c, "Band", Vector3.new(x0 + w / 2 + proud / 2, y, z0), Vector3.new(proud, hgt, d), colour, mat, false)
 end
 
--- ashlar coursing: thin dark joints every 3.4 studs so the walls read as big laid blocks
-local function courses(c: Ctx, x0: number, z0: number, w: number, d: number, y0: number, y1: number)
+-- ashlar coursing: thin dark joints every 3.4 studs so the walls read as big laid blocks; backs face the rock
+-- or the next house, so they go without
+local function courses(c: Ctx, x0: number, z0: number, w: number, d: number, y0: number, y1: number, doorX: number?)
 	local y = y0 + 3.4
 	while y < y1 - 1 do
-		band(c, x0, z0, w, d, y, 0.3, 0.08, C.basalt, ROCK)
+		band(c, x0, z0, w, d, y, 0.3, 0.08, C.basalt, ROCK, true, doorX)
 		y += 3.4
+	end
+end
+
+-- a sword in relief: blade running up into the grip, a crossguard and a glowing rune pommel.
+-- `at` is the sword's centre with +Y along the blade towards the hilt and +Z out of the wall
+local function swordRelief(c: Ctx, at: CFrame, len: number, colour: Color3?)
+	local col = colour or C.gold
+	local bw = math.max(0.3, len * 0.07)
+	mk(c, "Part", "Sword", at * CFrame.new(0, -0.06 * len, 0), Vector3.new(bw, len * 0.86, 0.2), col, METAL, false)
+	mk(
+		c,
+		"Part",
+		"SwordGuard",
+		at * CFrame.new(0, 0.2 * len, 0.04),
+		Vector3.new(len * 0.34, math.max(0.3, len * 0.08), 0.28),
+		col,
+		METAL,
+		false
+	)
+	mk(
+		c,
+		"Part",
+		"Rune",
+		at * CFrame.new(0, 0.42 * len, 0.06) * CFrame.Angles(0, 0, math.rad(45)),
+		Vector3.new(len * 0.11, len * 0.11, 0.2),
+		C.glow,
+		NEON,
+		false
+	)
+end
+
+-- a horn in two tapering wedges: a thick root swept out along `out`, then a tip curling up
+local function horn(c: Ctx, a: Vector3, out: Vector3, k: number)
+	local F = CFrame.lookAt(a, a + out)
+	local l1, l2 = 2.4 * k, 1.8 * k
+	local seg1 = F * CFrame.Angles(math.rad(24), 0, 0)
+	mk(
+		c,
+		"WedgePart",
+		"Horn",
+		seg1 * CFrame.new(0, 0, -l1 / 2),
+		Vector3.new(0.9 * k, 1 * k, l1),
+		C.hornBone,
+		STONE,
+		false
+	)
+	local tip = seg1 * CFrame.new(0, -0.2 * k, -l1 + 0.3 * k)
+	mk(
+		c,
+		"WedgePart",
+		"Horn",
+		CFrame.new(tip.Position) * F.Rotation * CFrame.Angles(math.rad(66), 0, 0) * CFrame.new(0, 0, -l2 / 2),
+		Vector3.new(0.6 * k, 0.65 * k, l2),
+		C.hornBone,
+		STONE,
+		false
+	)
+end
+
+-- a horned finial: a basalt block with a horn sweeping out to each side
+local function finial(c: Ctx, pos: Vector3, k: number, along: Vector3?)
+	local ax = along or Vector3.xAxis
+	box(c, "GableFinial", pos, Vector3.new(1.6, 1.6, 1.6) * k, C.basalt, ROCK, false)
+	for _, s in { -1, 1 } do
+		horn(c, pos + ax * s * 0.6 * k + Vector3.new(0, 0.3 * k, 0), ax * s, 0.75 * k)
 	end
 end
 
@@ -302,7 +387,7 @@ local function shell(c: Ctx, r: Room, colour: Color3, battered: number?): number
 			batter(c, xl, zf, xr, zf, Vector3.new(0, 0, 1), hb, S)
 		end
 	end
-	courses(c, x0, z0, w, d, (battered or 0) + 0.6, h - 1)
+	courses(c, x0, z0, w, d, (battered or 0) + 0.6, h - 1, dx)
 	local iw = w - 2 * T
 	if iw >= 12 then
 		local len = math.min(12, iw - 4)
@@ -344,7 +429,17 @@ local function piers(c: Ctx, r: Room, s: number, h: number, colour: Color3)
 end
 
 -- a glowing window set in a dark stone surround on a wall face; nx, nz the outward normal
-local function window(c: Ctx, x: number, y: number, z: number, nx: number, nz: number, ww: number, wh: number)
+local function window(
+	c: Ctx,
+	x: number,
+	y: number,
+	z: number,
+	nx: number,
+	nz: number,
+	ww: number,
+	wh: number,
+	plain: boolean?
+)
 	local out = Vector3.new(nx, 0, nz)
 	local p = Vector3.new(x, y, z)
 	local cf = CFrame.lookAt(p, p + out)
@@ -359,13 +454,18 @@ local function window(c: Ctx, x: number, y: number, z: number, nx: number, nz: n
 		false
 	)
 	mk(c, "Part", "Window", cf * CFrame.new(0, 0, -0.45), Vector3.new(ww, wh, 0.2), C.glow, NEON, false)
-	mk(c, "Part", "WindowBar", cf * CFrame.new(0, 0, -0.6), Vector3.new(0.3, wh, 0.2), C.iron, METAL, false)
+	if not plain then
+		mk(c, "Part", "WindowBar", cf * CFrame.new(0, 0, -0.6), Vector3.new(0.3, wh, 0.2), C.iron, METAL, false)
+	end
 end
 
--- carved door surround: jambs, a two-step lintel, a chevron pediment with crossed swords and a rune
-local function doorway(c: Ctx, dx: number, zf: number, big: boolean?)
+-- door surround: stone jambs, iron leaves standing open inside with a rune strip, and one of four heads:
+-- carved (lintel, chevron pediment, sword relief), squared (deep lintel with a rune line and bronze bosses),
+-- arched (relieving arch of voussoirs over the lintel, glowing keystone) or runic (lintel with a row of runes)
+local function doorway(c: Ctx, dx: number, zf: number, big: boolean?, style: string?)
 	local hw = DOOR_W / 2
 	local jh = DOOR_H + 1
+	local st = style or "carved"
 	for _, s in { -1, 1 } do
 		box(
 			c,
@@ -385,65 +485,170 @@ local function doorway(c: Ctx, dx: number, zf: number, big: boolean?)
 			ROCK,
 			true
 		)
+		local lx = dx + s * (hw - 0.3)
 		box(
 			c,
 			"DoorLeaf",
-			Vector3.new(dx + s * (hw - 0.3), DOOR_H / 2 - 0.2, zf - T - 2),
+			Vector3.new(lx, DOOR_H / 2 - 0.2, zf - T - 2),
 			Vector3.new(0.4, DOOR_H - 0.6, 3.8),
 			C.iron,
 			METAL,
 			false
 		)
-	end
-	box(
-		c,
-		"DoorFrame",
-		Vector3.new(dx, jh + 0.8, zf + 0.6),
-		Vector3.new(DOOR_W + 5, 1.6, 1.6),
-		C.stoneLight,
-		STONE,
-		true
-	)
-	box(c, "DoorFrame", Vector3.new(dx, jh + 2.1, zf + 0.4), Vector3.new(DOOR_W + 3.4, 1, 1.2), C.basalt, ROCK, false)
-	local ph = if big then 4.2 else 3
-	local half = (DOOR_W + 3.4) / 2
-	local py = jh + 2.6 + ph / 2
-	for _, s in { -1, 1 } do
-		local pos = Vector3.new(dx + s * half / 2, py, zf + 0.4)
-		mk(
+		box(
 			c,
-			"WedgePart",
-			"Pediment",
-			CFrame.new(pos) * CFrame.Angles(0, -s * math.pi / 2, 0),
-			Vector3.new(1, ph, half),
-			C.stone,
-			STONE,
+			"DoorRune",
+			Vector3.new(lx - s * 0.22, DOOR_H / 2 + 0.4, zf - T - 2),
+			Vector3.new(0.12, DOOR_H - 4.5, 0.5),
+			C.glow,
+			NEON,
 			false
 		)
 	end
-	local e = Vector3.new(dx, py - 0.2, zf + 1.0)
-	for _, s in { -1, 1 } do
+	local top = jh + 1.6
+	if st == "squared" then
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 1.4, zf + 0.7),
+			Vector3.new(DOOR_W + 6, 2.8, 1.8),
+			C.stone,
+			STONE,
+			true
+		)
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 3.1, zf + 0.8),
+			Vector3.new(DOOR_W + 7, 0.7, 2.2),
+			C.basalt,
+			ROCK,
+			false
+		)
+		box(c, "Rune", Vector3.new(dx, jh + 1.4, zf + 1.65), Vector3.new(DOOR_W - 2, 0.3, 0.12), C.glow, NEON, false)
+		for _, s in { -1, 1 } do
+			ball(c, "Boss", Vector3.new(dx + s * (hw + 1.5), jh + 1.4, zf + 1.6), 1.2, C.bronze, METAL, false)
+		end
+		top = jh + 3.4
+	elseif st == "arched" then
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 0.6, zf + 0.6),
+			Vector3.new(DOOR_W + 4, 1.2, 1.5),
+			C.stoneLight,
+			STONE,
+			true
+		)
+		local rise = 3.4
+		box(
+			c,
+			"Tympanum",
+			Vector3.new(dx, jh + 1.2 + rise / 2, zf + 0.35),
+			Vector3.new(DOOR_W - 1, rise, 0.6),
+			C.basalt,
+			ROCK,
+			false
+		)
+		for _, s in { -1, 1 } do
+			local a = Vector3.new(dx + s * (hw + 1.2), jh + 1.4, zf + 0.6)
+			local b = Vector3.new(dx + s * 1.4, jh + 1.2 + rise + 0.8, zf + 0.6)
+			local mid = (a + b) / 2
+			mk(
+				c,
+				"Part",
+				"Voussoir",
+				CFrame.lookAt(mid, b) * CFrame.Angles(0, math.pi / 2, 0),
+				Vector3.new((b - a).Magnitude + 0.6, 1.6, 1.3),
+				C.stoneLight,
+				STONE,
+				false
+			)
+		end
+		local k = Vector3.new(dx, jh + 1.4 + rise, zf + 0.7)
+		box(c, "Keystone", k, Vector3.new(2.6, 2.6, 1.5), C.stone, STONE, false)
 		mk(
 			c,
 			"Part",
-			"Sword",
-			CFrame.new(e) * CFrame.Angles(0, 0, s * math.rad(38)),
-			Vector3.new(0.35, ph + 0.6, 0.2),
-			C.gold,
-			METAL,
+			"Rune",
+			CFrame.new(k + Vector3.new(0, 0, 0.8)) * CFrame.Angles(0, 0, math.rad(45)),
+			Vector3.new(1, 1, 0.15),
+			C.glow,
+			NEON,
 			false
 		)
+		top = jh + 2.8 + rise
+	elseif st == "runic" then
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 1, zf + 0.6),
+			Vector3.new(DOOR_W + 5, 2, 1.6),
+			C.stoneLight,
+			STONE,
+			true
+		)
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 1, zf + 1.45),
+			Vector3.new(DOOR_W + 1, 1.3, 0.2),
+			C.basalt,
+			ROCK,
+			false
+		)
+		for i = -1, 1 do
+			mk(
+				c,
+				"Part",
+				"Rune",
+				CFrame.new(dx + i * 3.6, jh + 1, zf + 1.6) * CFrame.Angles(0, 0, math.rad(45)),
+				Vector3.new(0.7, 0.7, 0.12),
+				C.glow,
+				NEON,
+				false
+			)
+		end
+		top = jh + 2
+	else
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 0.8, zf + 0.6),
+			Vector3.new(DOOR_W + 5, 1.6, 1.6),
+			C.stoneLight,
+			STONE,
+			true
+		)
+		box(
+			c,
+			"DoorFrame",
+			Vector3.new(dx, jh + 2.1, zf + 0.4),
+			Vector3.new(DOOR_W + 3.4, 1, 1.2),
+			C.basalt,
+			ROCK,
+			false
+		)
+		local ph = if big then 4.2 else 3
+		local half = (DOOR_W + 3.4) / 2
+		local py = jh + 2.6 + ph / 2
+		for _, s in { -1, 1 } do
+			local pos = Vector3.new(dx + s * half / 2, py, zf + 0.4)
+			mk(
+				c,
+				"WedgePart",
+				"Pediment",
+				CFrame.new(pos) * CFrame.Angles(0, -s * math.pi / 2, 0),
+				Vector3.new(1, ph, half),
+				C.stone,
+				STONE,
+				false
+			)
+		end
+		swordRelief(c, CFrame.new(dx, py - 0.1, zf + 1), ph + 1.4)
+		top = py + ph / 2
 	end
-	mk(
-		c,
-		"Part",
-		"Rune",
-		CFrame.new(e + Vector3.new(0, 0, 0.12)) * CFrame.Angles(0, 0, math.rad(45)),
-		Vector3.new(0.9, 0.9, 0.15),
-		C.glow,
-		NEON,
-		false
-	)
+	c.doorTop = top
 	c.lantern = Vector3.new(dx + hw + 2.6, 9, zf + 0.9)
 	box(c, "Lantern", c.lantern :: Vector3, Vector3.new(1, 1.4, 1), C.glow, NEON, false)
 	box(
@@ -466,8 +671,8 @@ local function stack(c: Ctx, x: number, z: number, s: number, y0: number, top: n
 		box(c, "StackRing", Vector3.new(x, y0 + h * f, z), Vector3.new(s + 0.5, 0.9, s + 0.5), C.bronze, METAL, false)
 	end
 	box(c, "StackCap", Vector3.new(x, top + 0.6, z), Vector3.new(s + 1.6, 1.2, s + 1.6), C.basalt, ROCK, false)
-	box(c, "StackCap", Vector3.new(x, top + 1.6, z), Vector3.new(s + 0.6, 0.8, s + 0.6), C.stone, STONE, false)
-	box(c, "StackMouth", Vector3.new(x, top + 2.05, z), Vector3.new(s - 1, 0.15, s - 1), C.coal, NEON, false)
+	box(c, "StackRim", Vector3.new(x, top + 1.6, z), Vector3.new(s + 0.6, 0.8, s + 0.6), C.stone, STONE, false)
+	cyl(c, "StackPot", Vector3.new(x, top + 2.8, z), math.max(1.2, s * 0.5), 1.6, C.iron, METAL, false)
 	if zig then
 		local z1 = z + s / 2 + 0.12
 		local lo, hi = y0 + h * 0.4, y0 + h * 0.7
@@ -487,7 +692,7 @@ local function stack(c: Ctx, x: number, z: number, s: number, y0: number, top: n
 			)
 		end
 	end
-	table.insert(c.stacks, Vector3.new(x, top + 2.2, z))
+	table.insert(c.stacks, Vector3.new(x, top + 3.7, z))
 end
 
 local function roundStack(c: Ctx, x: number, z: number, dia: number, y0: number, top: number)
@@ -497,8 +702,8 @@ local function roundStack(c: Ctx, x: number, z: number, dia: number, y0: number,
 		cyl(c, "StackRing", Vector3.new(x, y0 + h * f, z), dia + 0.6, 0.9, C.iron, METAL, false)
 	end
 	cyl(c, "StackCap", Vector3.new(x, top + 0.6, z), dia + 1.4, 1.2, C.basalt, ROCK, false)
-	cyl(c, "StackMouth", Vector3.new(x, top + 1.25, z), dia - 1, 0.15, C.coal, NEON, false)
-	table.insert(c.stacks, Vector3.new(x, top + 1.4, z))
+	cyl(c, "StackRim", Vector3.new(x, top + 1.7, z), dia + 0.4, 1, C.iron, METAL, false)
+	table.insert(c.stacks, Vector3.new(x, top + 2.3, z))
 end
 
 -- riveted boiler with a glowing furnace mouth facing +Z and a domed top
@@ -827,12 +1032,7 @@ local function beast(c: Ctx, x: number, y: number, z: number, k: number)
 		false
 	)
 	for _, s in { -1, 1 } do
-		local a = h + Vector3.new(s * 1.1 * k, 0.6 * k, 0)
-		local b = a + Vector3.new(s * 2.2 * k, 0.5 * k, -0.2 * k)
-		local t = b + Vector3.new(s * 0.6 * k, 1.8 * k, 0.3 * k)
-		bar(c, "Horn", a, b, 1 * k, C.hornBone, STONE, true)
-		bar(c, "Horn", b, t, 0.7 * k, C.hornBone, STONE, true)
-		ball(c, "Horn", b, 1 * k, C.hornBone, STONE, false)
+		horn(c, h + Vector3.new(s * 1.1 * k, 0.4 * k, 0), Vector3.new(s, 0, 0), 1.2 * k)
 		box(
 			c,
 			"Eyes",
@@ -937,17 +1137,7 @@ local function panel(c: Ctx, x: number, y: number, z: number, nx: number, nz: nu
 		STONE,
 		false
 	)
-	mk(
-		c,
-		"Part",
-		"Rune",
-		cf * CFrame.new(0, 0.2 * s, -0.7) * CFrame.Angles(0, 0, math.rad(45)),
-		Vector3.new(s * 0.32, s * 0.32, 0.12),
-		C.glow,
-		NEON,
-		false
-	)
-	mk(c, "Part", "Sword", cf * CFrame.new(0, -0.15 * s, -0.7), Vector3.new(0.25, s * 0.75, 0.12), C.gold, METAL, false)
+	swordRelief(c, cf * CFrame.new(0, 0, -0.75) * CFrame.Angles(0, math.pi, 0), s * 1.1)
 end
 
 -- banner hung on a wall face, ember red with a gold blade
@@ -1082,7 +1272,7 @@ function A.forgehouse(c: Ctx, s: Spec)
 		NEON,
 		false
 	)
-	box(c, "GableFinial", Vector3.new(r.x0, top + gh + 0.9, fz + 0.4), Vector3.new(2, 1.8, 2), C.bronze, METAL, false)
+	finial(c, Vector3.new(r.x0, top + gh + 0.9, fz + 0.4), 1.2)
 	if sx ~= 0 then
 		local backZ = -s.d / 2 + S + 4
 		stack(c, sx, backZ, 7, 0, ry + 12, true)
@@ -1146,7 +1336,7 @@ function A.longhall(c: Ctx, s: Spec)
 	local top = shell(c, r, C.stone, 3.5)
 	plinth(c, 0, 0, s.w, s.d, s.gy)
 	piers(c, r, 3, 14, C.stoneLight)
-	band(c, r.x0, r.z0, r.w, r.d, 9.5, 0.6, 0.25, C.copper, METAL)
+	band(c, r.x0, r.z0, r.w, r.d, 9.5, 0.6, 0.25, C.copper, METAL, false, r.doorX)
 	if r.doorX then
 		doorway(c, r.doorX :: number, r.z0 + r.d / 2)
 	end
@@ -1172,64 +1362,208 @@ function A.longhall(c: Ctx, s: Spec)
 	end
 end
 
--- tenement: hollow ground hall, then solid stepped tiers with flat armoured roofs, chimneys and lit windows
-function A.tenement(c: Ctx, s: Spec)
-	local r = roomFor(s, 14)
-	local top = shell(c, r, C.stoneCool, 4)
-	plinth(c, 0, 0, s.w, s.d, s.gy)
-	piers(c, r, 2.6, 14, C.stone)
-	if r.doorX then
-		doorway(c, r.doorX :: number, r.z0 + r.d / 2)
+-- ember stone tones that tenements draw from, so a row of them never reads as one colour
+local TONES = {
+	C.stoneCool,
+	C.stone,
+	C.stoneLight,
+	rgb(96, 84, 78),
+	rgb(108, 84, 72),
+	rgb(72, 66, 66),
+}
+local DOOR_STYLES = { "carved", "squared", "arched", "runic" }
+
+-- a chimney cluster: one stack body carrying 1 to 3 iron pots on a corbelled cap
+local function cluster(c: Ctx, x: number, z: number, n: number, y0: number, top: number)
+	local bw, bd = 2.6 + 1.7 * n, 3.6
+	box(c, "Stack", Vector3.new(x, (y0 + top) / 2, z), Vector3.new(bw, top - y0, bd), C.stoneCool, STONE, true)
+	box(c, "StackRing", Vector3.new(x, top - 2.2, z), Vector3.new(bw + 0.5, 0.8, bd + 0.5), C.bronze, METAL, false)
+	box(c, "StackCap", Vector3.new(x, top + 0.5, z), Vector3.new(bw + 1.2, 1, bd + 1.2), C.basalt, ROCK, false)
+	for i = 1, n do
+		local px = x - bw / 2 + bw * (i - 0.5) / n
+		local ph = 1.6 + (i % 2) * 0.9
+		cyl(c, "StackPot", Vector3.new(px, top + 1 + ph / 2, z), 1.3, ph, C.iron, METAL, false)
+		table.insert(c.stacks, Vector3.new(px, top + 1.2 + ph, z))
 	end
-	local tiers = if s.tall > 46 then 3 elseif s.tall > 34 then 2 else 1
+	return bw
+end
+
+-- lean-to forge roof: one slope falling to the back behind a raised street parapet, with an iron vent
+local function leanTo(c: Ctx, x0: number, z0: number, w: number, d: number, y: number): number
+	local col, mat = roofLook(c)
+	local rh = math.clamp(d * 0.3, 3, 6.5)
+	box(c, "Fascia", Vector3.new(x0, y + 0.5, z0), Vector3.new(w + 0.4, 1, d + 0.4), C.basalt, ROCK, true)
+	wedge(
+		c,
+		"Roof",
+		Vector3.new(x0, y + 1 + rh / 2, z0 - 0.6),
+		-Vector3.zAxis,
+		Vector3.new(w, rh, d - 1.2),
+		col,
+		mat,
+		true
+	)
+	box(
+		c,
+		"Parapet",
+		Vector3.new(x0, y + 1 + (rh + 1.4) / 2, z0 + d / 2 - 0.6),
+		Vector3.new(w + 0.6, rh + 1.4, 1.2),
+		C.stone,
+		STONE,
+		true
+	)
+	box(
+		c,
+		"Coping",
+		Vector3.new(x0, y + rh + 2.6, z0 + d / 2 - 0.6),
+		Vector3.new(w + 1.2, 0.5, 1.8),
+		C.basalt,
+		ROCK,
+		false
+	)
+	box(
+		c,
+		"RoofVent",
+		Vector3.new(x0 + w * 0.2, y + 1 + rh * 0.45 + 0.8, z0 - d * 0.05),
+		Vector3.new(3, 1.8, 2.4),
+		C.iron,
+		METAL,
+		false
+	)
+	return y + rh + 2.4
+end
+
+-- tenement: hollow ground hall, then 1 to 4 solid tiers with seeded setbacks, tones, galleries or a balcony,
+-- one of four roofs (flat with hatch, low hip, stepped gable, lean-to) and chimney clusters
+function A.tenement(c: Ctx, s: Spec)
+	local rng = c.rng
+	local base = TONES[rng:NextInteger(1, #TONES)]
+	local accent = TONES[rng:NextInteger(1, #TONES)]
+	local r = roomFor(s, 14)
+	local top = shell(c, r, base, rng:NextNumber(2.5, 5))
+	plinth(c, 0, 0, s.w, s.d, s.gy)
+	piers(c, r, 2.6, 14, accent)
+	local zf = r.z0 + r.d / 2
+	if r.doorX then
+		doorway(c, r.doorX :: number, zf, false, DOOR_STYLES[rng:NextInteger(1, #DOOR_STYLES)])
+	end
+	c.deck = { top, r.x0 - r.w / 2, r.x0 + r.w / 2 }
+	local want = if s.tall > 52 then 4 elseif s.tall > 46 then 3 elseif s.tall > 41 then 2 else 1
+	local tiers = math.clamp(want + rng:NextInteger(-1, 1), 1, 4)
 	local y = top
 	local w, d, x0, z0 = r.w, r.d, r.x0, r.z0
-	local flat = c.rng:NextNumber() < 0.35
-	local flush = c.rng:NextNumber() < 0.5
+	local gallery = false
 	for i = 1, tiers do
-		local inset = if i == 1 then 0 else 3
-		w -= inset * 2
-		if not flush then
-			d -= inset * 1.5
-			z0 -= inset * 0.75
+		local th = if i == 1 then rng:NextInteger(9, 10) else rng:NextInteger(7, 9)
+		if i > 1 then
+			local il, ir = rng:NextInteger(0, 7) / 2, rng:NextInteger(0, 7) / 2
+			local front = if rng:NextNumber() < 0.55 then rng:NextInteger(3, 8) / 2 else 0
+			local back = rng:NextInteger(0, 5) / 2
+			if w - il - ir < 12 then
+				il, ir = 0, 0
+			end
+			if d - front - back < 10 then
+				front, back = 0, 0
+			end
+			local pw, px, pz = w, x0, z0 + d / 2
+			x0 += (il - ir) / 2
+			w -= il + ir
+			z0 += (back - front) / 2
+			d -= front + back
+			if front >= 1.5 and not gallery then
+				gallery = true
+				box(
+					c,
+					"Rail",
+					Vector3.new(px, y + 2.1, pz - 0.35),
+					Vector3.new(pw - 0.6, 0.3, 0.3),
+					C.iron,
+					METAL,
+					false
+				)
+				for _, f in { -0.5, 0, 0.5 } do
+					box(
+						c,
+						"RailPost",
+						Vector3.new(px + f * (pw - 1), y + 1.1, pz - 0.35),
+						Vector3.new(0.4, 2.2, 0.4),
+						C.iron,
+						METAL,
+						false
+					)
+				end
+			end
 		end
-		local th = if i == 1 then 10 else 8
 		box(
 			c,
 			"Tier",
 			Vector3.new(x0, y + th / 2, z0),
 			Vector3.new(w, th, d),
-			if i % 2 == 0 then C.stone else C.stoneCool,
+			if i % 2 == 0 then accent else base,
 			STONE,
 			true
 		)
-		box(c, "TierBand", Vector3.new(x0, y + 0.4, z0), Vector3.new(w + 1.4, 0.8, d + 1.4), C.bronze, METAL, false)
-		local nwin = math.max(1, math.floor(w / 9))
+		if i == 1 or rng:NextNumber() < 0.5 then
+			box(c, "TierBand", Vector3.new(x0, y + 0.4, z0), Vector3.new(w + 1.4, 0.8, d + 1.4), C.bronze, METAL, false)
+		end
+		local nwin = math.max(1, math.floor(w / 10))
+		local wy = y + th / 2 + 0.3
 		for k = 1, nwin do
-			window(c, x0 - w / 2 + w * (k - 0.5) / nwin, y + th / 2 + 0.3, z0 + d / 2 + 0.05, 0, 1, 2, 3.2)
+			window(c, x0 - w / 2 + w * (k - 0.5) / nwin, wy, z0 + d / 2 + 0.05, 0, 1, 2, 3.2)
 		end
 		for _, sg in { -1, 1 } do
-			window(c, x0 + sg * (w / 2 + 0.05), y + th / 2 + 0.3, z0, sg, 0, 2, 3.2)
+			window(c, x0 + sg * (w / 2 + 0.05), wy, z0, sg, 0, 2, 3.2, true)
 		end
 		if i == 1 then
-			window(c, x0, y + th / 2 + 0.3, z0 - d / 2 - 0.05, 0, -1, 2, 3.2)
+			window(c, x0, wy, z0 - d / 2 - 0.05, 0, -1, 2, 3.2, true)
 		end
-		band(c, x0, z0, w, d, y + th * 0.5 - 2.6, 0.3, 0.08, C.basalt, ROCK)
 		y += th
 		if i < tiers then
 			box(c, "Ledge", Vector3.new(x0, y + 0.4, z0), Vector3.new(w + 1.2, 0.8, d + 1.2), C.basalt, ROCK, true)
 			y += 0.8
 		end
 	end
-	local pick = c.rng:NextNumber()
-	if flat then
-		flatRoof(c, x0, z0, w + 1, d + 1, y, 1.6)
-	elseif pick < 0.5 then
+	if not gallery and rng:NextNumber() < 0.5 then
+		-- a stone balcony off the first tier, kept clear of the door head
+		local side = if (r.doorX or r.x0) >= r.x0 then -1 else 1
+		local bw = 7
+		local bx = r.x0 + side * (r.w / 2 - bw / 2 - 1.5)
+		if not r.doorX or math.abs(bx - (r.doorX :: number)) > bw / 2 + DOOR_W / 2 + 2.5 then
+			box(c, "Balcony", Vector3.new(bx, top + 0.3, zf + 1.5), Vector3.new(bw, 0.6, 3), C.basaltMid, STONE, false)
+			for _, sg in { -1, 1 } do
+				wedge(
+					c,
+					"Bracket",
+					Vector3.new(bx + sg * (bw / 2 - 0.8), top - 1.2, zf + 1),
+					Vector3.zAxis,
+					Vector3.new(0.8, 2.4, 2),
+					C.stone,
+					STONE,
+					false
+				)
+				box(
+					c,
+					"RailPost",
+					Vector3.new(bx + sg * (bw / 2 - 0.3), top + 1.6, zf + 2.75),
+					Vector3.new(0.4, 2, 0.4),
+					C.iron,
+					METAL,
+					false
+				)
+			end
+			box(c, "Rail", Vector3.new(bx, top + 2.6, zf + 2.75), Vector3.new(bw, 0.3, 0.3), C.iron, METAL, false)
+		end
+	end
+	local pick = rng:NextNumber()
+	local roofTop
+	if pick < 0.28 then
+		roofTop = flatRoof(c, x0, z0, w + 1, d + 1, y, 1.6)
+	elseif pick < 0.52 then
 		-- stepped stone gable to the street with a low roof behind it
 		local rh = math.min(w * 0.3, 7)
 		local cf0 = c.cf
 		c.cf = cf0 * CFrame.new(x0, 0, z0) * CFrame.Angles(0, math.pi / 2, 0)
-		gableRoof(c, 0, 0, d + 1.2, w + 1.2, y, rh, false)
+		roofTop = gableRoof(c, 0, 0, d + 1.2, w + 1.2, y, rh, false)
 		c.cf = cf0
 		local steps = 3
 		for k = 0, steps - 1 do
@@ -1247,29 +1581,34 @@ function A.tenement(c: Ctx, s: Spec)
 				)
 			end
 		end
-		box(
-			c,
-			"GableFinial",
-			Vector3.new(x0, y + rh + 2.6, z0 + d / 2 + 0.2),
-			Vector3.new(1.6, 1.6, 1.6),
-			C.bronze,
-			METAL,
-			false
-		)
+		finial(c, Vector3.new(x0, y + rh + 2.8, z0 + d / 2 + 0.2), 1)
 		panel(c, x0, y + 1 + rh * 0.35, z0 + d / 2 + 1.05, 0, 1, 2.6)
+	elseif pick < 0.76 then
+		roofTop = hipRoof(c, x0, z0, w + 2, d + 2, y, math.min(w, d) * rng:NextNumber(0.14, 0.22))
 	else
-		hipRoof(c, x0, z0, w + 2, d + 2, y, math.min(w, d) * 0.18)
+		roofTop = leanTo(c, x0, z0, w + 1, d + 1, y)
 	end
-	local sxs = c.rng:NextNumber() < 0.5 and -1 or 1
-	stack(c, r.x0 + sxs * (r.w / 2 - 3), r.z0 - r.d / 2 + 3, 4, top, y + 6, c.rng:NextNumber() < 0.4)
-	if tiers >= 2 and c.rng:NextNumber() < 0.4 then
+	local sxs = if rng:NextNumber() < 0.5 then -1 else 1
+	local n = rng:NextInteger(1, 3)
+	local bw = 2.6 + 1.7 * n
+	cluster(c, r.x0 + sxs * (r.w / 2 - bw / 2 - 0.4), r.z0 - r.d / 2 + 2.2, n, top, roofTop + rng:NextNumber(3, 7))
+	if tiers >= 2 and rng:NextNumber() < 0.25 then
 		local tx, tz = r.x0 - sxs * (r.w / 2 - 3.5), r.z0 - r.d / 2 + 3.5
-		box(c, "Tower", Vector3.new(tx, (top + y + 8) / 2, tz), Vector3.new(7, y + 8 - top, 7), C.stone, STONE, true)
+		box(c, "Tower", Vector3.new(tx, (top + y + 8) / 2, tz), Vector3.new(7, y + 8 - top, 7), accent, STONE, true)
 		box(c, "TowerBand", Vector3.new(tx, y + 7.6, tz), Vector3.new(7.8, 0.8, 7.8), C.bronze, METAL, false)
 		window(c, tx, y + 4, tz + 3.55, 0, 1, 1.6, 3)
 		hipRoof(c, tx, tz, 8.4, 8.4, y + 8, 3.4)
-	elseif r.w > 26 then
-		stack(c, r.x0 - sxs * (r.w / 2 - 3), r.z0 - r.d / 2 + 3, 3.4, top, y + 4, false)
+	elseif r.w > 27 and rng:NextNumber() < 0.6 then
+		local n2 = rng:NextInteger(1, 2)
+		local bw2 = 2.6 + 1.7 * n2
+		cluster(
+			c,
+			r.x0 - sxs * (r.w / 2 - bw2 / 2 - 0.4),
+			r.z0 - r.d / 2 + 2.2,
+			n2,
+			top,
+			roofTop + rng:NextNumber(1, 4)
+		)
 	end
 end
 
@@ -1279,9 +1618,9 @@ function A.bastion(c: Ctx, s: Spec)
 	local top = shell(c, r, C.stone, 6)
 	plinth(c, 0, 0, s.w, s.d, s.gy)
 	if r.doorX then
-		doorway(c, r.doorX :: number, r.z0 + r.d / 2)
+		doorway(c, r.doorX :: number, r.z0 + r.d / 2, false, DOOR_STYLES[c.rng:NextInteger(1, #DOOR_STYLES)])
 	end
-	band(c, r.x0, r.z0, r.w, r.d, 6.4, 0.8, 0.4, C.basalt, ROCK)
+	band(c, r.x0, r.z0, r.w, r.d, 6.4, 0.8, 0.4, C.basalt, ROCK, false, r.doorX)
 	local upper = s.tall > 30
 	local y = top
 	if upper then
@@ -1307,18 +1646,7 @@ function A.bastion(c: Ctx, s: Spec)
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			local a = Vector3.new(r.x0 + sx * (r.w / 2 + 1.6), y + 1.8, r.z0 + sz * (r.d / 2 + 1.6))
-			local b = a + Vector3.new(sx * 1.2, 1.4, sz * 1.2)
-			bar(c, "Horn", a, b, 0.8, C.hornBone, STONE, true)
-			bar(
-				c,
-				"Horn",
-				b,
-				b + Vector3.new(0, 1.4, 0) - Vector3.new(sx * 0.4, 0, sz * 0.4),
-				0.55,
-				C.hornBone,
-				STONE,
-				true
-			)
+			horn(c, a, Vector3.new(sx, 0, sz).Unit, 1)
 		end
 	end
 	local sx = if (r.doorX or 0) >= r.x0 then -1 else 1
@@ -1434,15 +1762,10 @@ function A.guildhall(c: Ctx, s: Spec)
 		false
 	)
 	for _, sg in { -1, 1 } do
-		mk(
+		swordRelief(
 			c,
-			"Part",
-			"Sword",
-			CFrame.new(r.x0, top + rh * 0.45, zf + 2.05) * CFrame.Angles(0, 0, sg * math.rad(40)),
-			Vector3.new(0.6, ew * 1.5, 0.2),
-			C.gold,
-			METAL,
-			false
+			CFrame.new(r.x0, top + rh * 0.45, zf + 2.05 + (sg + 1) * 0.15) * CFrame.Angles(0, 0, sg * math.rad(40)),
+			ew * 1.5
 		)
 	end
 	box(c, "Chevron", Vector3.new(r.x0, top - 0.6, zf + 0.25), Vector3.new(r.w, 1.2, 0.5), C.bronze, METAL, false)

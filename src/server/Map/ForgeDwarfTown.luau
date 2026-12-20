@@ -173,7 +173,7 @@ local function boundsOf(inst: Instance): (CFrame, Vector3)
 end
 
 -- keeps what belongs to the town's life inside the new room, moves lights, fires and smoke to the new fixtures
-local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, report: Report)
+local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, report: Report, again: boolean?)
 	local room = c.room or { 0, 0, spec.w - 6, spec.d - 6, 13 }
 	local rx, rz, rw, rd, rh = room[1], room[2], room[3], room[4], room[5]
 	local doorX = spec.doorX
@@ -264,8 +264,12 @@ local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, 
 	if c.lantern then
 		table.insert(lampSpots, (c.lantern :: Vector3) + Vector3.new(0, 0, 0.8))
 	end
+	-- on a rebuild every fixture was already matched to a spot once, so extras share the last spot
+	local function spot(list: { Vector3 }, i: number): Vector3?
+		return list[i] or (if again then list[#list] else nil)
+	end
 	for i, lamp in lamps do
-		local at = lampSpots[i]
+		local at = spot(lampSpots, i)
 		if at then
 			lamp.CFrame = cf * CFrame.new(at)
 			report.lights += 1
@@ -274,7 +278,7 @@ local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, 
 		end
 	end
 	for i, fire in fires do
-		local at = c.fires[i]
+		local at = spot(c.fires, i)
 		if at then
 			fire.CFrame = cf * CFrame.new(at)
 		else
@@ -282,7 +286,7 @@ local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, 
 		end
 	end
 	for i, s in smokes do
-		local at = c.stacks[i]
+		local at = spot(c.stacks, i)
 		if at then
 			s.CFrame = cf * CFrame.new(at)
 		else
@@ -291,7 +295,7 @@ local function settleKept(model: Model, cf: CFrame, spec: any, c: DwarfKit.Ctx, 
 	end
 end
 
-function ForgeDwarfTown.convert(model: Model, report: Report): boolean
+function ForgeDwarfTown.convert(model: Model, report: Report, again: boolean?): boolean
 	local cf, spec = measure(model)
 	if not cf then
 		return false
@@ -350,7 +354,9 @@ function ForgeDwarfTown.convert(model: Model, report: Report): boolean
 			c.n += 1
 		end
 	end
-	settleKept(model, cf, spec, c, report)
+	settleKept(model, cf, spec, c, report, again)
+	local deck = c.deck
+	model:SetAttribute("DwarfDeck", if deck then Vector3.new(deck[1], deck[2], deck[3]) else nil)
 	local room = c.room
 	if room and spec.doorX then
 		model:SetAttribute("DwarfRoom", cf * CFrame.new(room[1], room[5] / 2, room[2]))
@@ -656,6 +662,119 @@ function ForgeDwarfTown.run(root: Instance): Report
 		end
 	end
 	report.parts += ForgeDwarfTown.gate(root)
+	report.parts += ForgeDwarfTown.bridges(root)
+	return report
+end
+
+-- plank footbridges between tenements whose side walls stand a few studs apart at the same height:
+-- a deck from the first tier floor of one to the other, iron rails and a dark doorway in each wall
+function ForgeDwarfTown.bridges(root: Instance): number
+	local old = root:FindFirstChild("RoofBridges")
+	if old then
+		old:Destroy()
+	end
+	local houses = root:FindFirstChild("Houses")
+	if not houses then
+		return 0
+	end
+	local list = {}
+	for _, m in houses:GetChildren() do
+		local cf, deck = m:GetAttribute("DwarfCF"), m:GetAttribute("DwarfDeck")
+		if typeof(cf) == "CFrame" and typeof(deck) == "Vector3" then
+			table.insert(list, { cf = cf, deck = deck, d = m:GetAttribute("DwarfD") :: number })
+		end
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "RoofBridges"
+	local C = DwarfKit.C
+	local n = 0
+	local function part(name: string, cf: CFrame, size: Vector3, colour: Color3, mat: Enum.Material, solid: boolean)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanTouch = false
+		p.CanCollide = solid
+		p.CanQuery = solid
+		p.CastShadow = size.Magnitude > 6
+		p.Material = mat
+		p.Color = colour
+		p.Size = size
+		p.CFrame = cf
+		p.Parent = folder
+		n += 1
+	end
+	for i = 1, #list do
+		for j = i + 1, #list do
+			local a, b = list[i], list[j]
+			if a.cf.LookVector:Dot(b.cf.LookVector) < 0.95 then
+				continue
+			end
+			local lb = a.cf:PointToObjectSpace(b.cf.Position)
+			if math.abs(lb.Z) > 4 or math.abs(lb.Y) > 2.5 then
+				continue
+			end
+			local side = if lb.X > 0 then 1 else -1
+			local wa = if side > 0 then a.deck.Z else a.deck.Y
+			local wb = lb.X + (if side > 0 then b.deck.Y else b.deck.Z)
+			local gap = (wb - wa) * side
+			if gap < 1 or gap > 9 then
+				continue
+			end
+			local z = math.min(0, lb.Z) - math.min(a.d, b.d) * 0.15
+			local pa = a.cf:PointToWorldSpace(Vector3.new(wa - side * 1.5, a.deck.X + 0.25, z))
+			local pb = a.cf:PointToWorldSpace(Vector3.new(wb + side * 1.5, lb.Y + b.deck.X + 0.25, z))
+			local mid = (pa + pb) / 2
+			local deckCf = CFrame.lookAt(mid, pb) * CFrame.Angles(0, math.pi / 2, 0)
+			part("Plank", deckCf, Vector3.new((pb - pa).Magnitude, 0.5, 3.6), C.bronze, Enum.Material.WoodPlanks, true)
+			for _, f in { -1.6, 1.6 } do
+				part(
+					"Rail",
+					deckCf * CFrame.new(0, 2.2, f),
+					Vector3.new((pb - pa).Magnitude, 0.3, 0.3),
+					C.iron,
+					Enum.Material.Metal,
+					false
+				)
+			end
+			for _, w in { { wa, a.deck.X, 0 }, { wb, lb.Y + b.deck.X, 1 } } do
+				local face = w[1] + (if w[3] == 0 then side else -side) * 0.12
+				local at = a.cf:PointToWorldSpace(Vector3.new(face, w[2] + 3.4, z))
+				part(
+					"BridgeDoor",
+					CFrame.lookAt(at, at + a.cf.RightVector),
+					Vector3.new(3, 6, 0.25),
+					C.basalt,
+					Enum.Material.Basalt,
+					false
+				)
+			end
+		end
+	end
+	folder.Parent = root
+	return n
+end
+
+-- rebuilds every converted building from its saved footprint with the current DwarfKit, keeping its kept props
+function ForgeDwarfTown.rebuild(root: Instance, only: { [string]: boolean }?): Report
+	local report: Report = { converted = 0, parts = 0, kinds = {}, props = 0, seats = 0, lights = 0 }
+	local i = 0
+	for _, f in { "Houses", "Landmarks" } do
+		local folder = root:FindFirstChild(f)
+		if not folder then
+			continue
+		end
+		for _, m in folder:GetChildren() do
+			local kind = m:GetAttribute("Dwarf")
+			if m:IsA("Model") and typeof(kind) == "string" and kind ~= "gate" and (not only or only[kind]) then
+				ForgeDwarfTown.convert(m, report, true)
+				i += 1
+				if i % 4 == 0 then
+					task.wait()
+				end
+			end
+		end
+	end
+	report.parts += ForgeDwarfTown.bridges(root)
 	return report
 end
 

@@ -2111,6 +2111,8 @@ function ForgeVibeBuild.build(opts: any?)
 	-- after the doors and doorsteps are final: the kit houses become dwarven buildings on the same footprints
 	local dwarf = require(script.Parent.ForgeDwarfTown).run(root)
 	print("ForgeVibeBuild: dwarven town", dwarf.converted, "buildings,", dwarf.parts, "parts")
+	local carve = require(script.Parent.ForgeCarve).run(root)
+	print("ForgeVibeBuild: rock-cut stone", carve.walls, "walls,", carve.faces, "faces,", carve.tunnels, "tunnels")
 	local stairsCleared = require(script.Parent.StairClear).run({ root:FindFirstChild("Stairs") :: Instance })
 	print("ForgeVibeBuild: terrain cleared off", stairsCleared, "stair ramps")
 	local lightReport = LightPass.run(root, ForgeVibeBuild.LightRules, "ForgeLightsDropped")
