@@ -4,11 +4,12 @@
 --   2 paving   AsterPaving.build() lays the stone, lowers terrain under it, dresses the floor meshes, merges, collision
 --   3 monument AsterMonument.build() rebuilds the set pieces and re-applies their surfaces pass (steel blade)
 --   4 squares  AsterSquares.build() stands the stalls and benches on the paving
+--   5 planters AsterDoorPlants.build() sets the door planters against the walls, clear of everything above
 -- AsterSeam is superseded by AsterPaving and refuses to run while workspace.AsterPaving exists.
--- require(AsterRebuild).run({ garden = true, paving = true, monument = true, squares = true })
+-- require(AsterRebuild).run({ garden = true, paving = true, monument = true, squares = true, planters = true })
 local AsterRebuild = {}
 
-type Steps = { garden: boolean?, paving: boolean?, monument: boolean?, squares: boolean? }
+type Steps = { garden: boolean?, paving: boolean?, monument: boolean?, squares: boolean?, planters: boolean? }
 
 function AsterRebuild.run(steps: Steps): { [string]: any }
 	local Map = script.Parent
@@ -27,6 +28,9 @@ function AsterRebuild.run(steps: Steps): { [string]: any }
 	end
 	if steps.squares then
 		out.squares = (require(Map.AsterSquares) :: any).build()
+	end
+	if steps.planters then
+		out.planters = (require(Map.AsterDoorPlants) :: any).build()
 	end
 	return out
 end
