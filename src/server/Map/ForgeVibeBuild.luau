@@ -73,6 +73,14 @@ local CARD_TINT: { [string]: Color3 } = {
 	FlowerWhite = Color3.fromRGB(255, 214, 150),
 	Blossom = Color3.fromRGB(206, 92, 52),
 }
+-- the kit's blue cloth is off the ember palette: an oxblood field (charcoal reads blue-black at night),
+-- and the banner's cream panel in dark gold
+local CLOTH_FIX: { [string]: Color3 } = {
+	ClothBlue = Color3.fromRGB(92, 40, 32),
+}
+local BANNER_CLOTH: { [string]: Color3 } = {
+	Sail = Color3.fromRGB(150, 106, 48),
+}
 local LAMP = Color3.fromRGB(255, 150, 70)
 -- the kit anvil stands about 7 studs at piece scale; this brings its face to a smith's waist
 local ANVIL_K = 0.55
@@ -338,6 +346,10 @@ local function forgePiece(name: string, at: CFrame, kv: Vector3): Model
 		end
 		if name:match("^FBanner") or name == "FLavaFall" then
 			part.DoubleSided = true
+		end
+		local cloth = (if name:match("^FBanner") then BANNER_CLOTH[mat] else nil) or CLOTH_FIX[mat]
+		if cloth then
+			part.Color = cloth
 		end
 		part.Size = source.Size * u
 		part.CFrame = at * CFrame.new(Vector3.new(mesh[2], mesh[3], mesh[4]) * u)
