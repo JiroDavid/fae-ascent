@@ -1025,7 +1025,7 @@ def rune_blade():
     p.wrapped_grip(-0.12, -1.2, 0.1, 7, "Grip", "Wrap", 0.3)
     p.lathe("Metal", [(0.08, -0.1), (0.13, -0.14), (0.12, -0.18)], 12)
     p.lathe("Metal", [(0.08, -1.2), (0.12, -1.25), (0.1, -1.29)], 12)
-    p.star("Trim", 0.2, 0.07, 4, 0.12, 0.04, T(0, 0, -1.42) @ rotx(math.pi / 2))
+    p.star("Trim", 0.2, 0.07, 4, 0.12, 0.04, T(0, 0, -1.42))
     p.gem("Glow", 0.06, 0.04, 6, T(0, -0.08, -1.42) @ rotx(math.pi / 2))
     p.gem("Glow", 0.06, 0.04, 6, T(0, 0.08, -1.42) @ rotx(-math.pi / 2))
     return p
@@ -1078,16 +1078,152 @@ def hero_sword():
     return p
 
 
+def elder_staff():
+    p = Piece("W2ElderStaff", "elder")
+    # a living-wood staff: a gnarled shaft that splits into three roots cradling a leaf crystal
+    prof = [(0.07, -5.6), (0.085, -5.4), (0.09, -4.0), (0.08, -2.4), (0.085, -1.0), (0.1, 0.2), (0.12, 0.6)]
+    p.lathe("Wood", prof, 9, phase=0.2)
+    p.lathe("Metal", [(0.0, -5.75), (0.06, -5.7), (0.09, -5.6), (0.085, -5.5)], 9)
+    p.wrapped_grip(-3.4, -2.3, 0.088, 6, "Grip", "Wrap", 0.3)
+    for z in (-3.45, -2.25):
+        p.lathe("Metal", [(0.085, z - 0.04), (0.105, z), (0.085, z + 0.04)], 9)
+    for k in range(3):
+        a = k / 3 * TAU
+        root = bez((math.cos(a) * 0.08, math.sin(a) * 0.08, 0.55), (math.cos(a) * 0.4, math.sin(a) * 0.4, 1.2),
+                   (math.cos(a + 0.6) * 0.1, math.sin(a + 0.6) * 0.1, 2.05), 10)
+        p.tube("Wood", root, [0.075, 0.07, 0.065, 0.06, 0.055, 0.05, 0.045, 0.04, 0.035, 0.03, 0.02], 7)
+        # a leaf off each root
+        M = T(math.cos(a) * 0.36, math.sin(a) * 0.36, 1.0) @ rotz(a + math.pi / 2) @ rotx(-0.9)
+        p.prism("Cloth", [(0, 0), (0.08, 0.12), (0.06, 0.3), (0, 0.42), (-0.06, 0.3), (-0.08, 0.12)], 0.025, M, dome=0.012)
+    p.crystal("Glow", 0.14, 0.22, 0.32, 6, T(0, 0, 1.35))
+    p.gem("Gem", 0.06, 0.05, 6, T(0, 0, 0.62) @ rotx(math.pi))
+    p.lathe("Trim", [(0.1, 0.45), (0.135, 0.5), (0.1, 0.55)], 9)
+    return p
+
+
+def elder_dagger():
+    p = Piece("W2ElderDagger", "elder")
+    p.blade(1.25, lambda u: 0.06 + 0.12 * math.sin(min(u / 0.4, 1) * math.pi / 2) if u < 0.4 else 0.18 * (1 - ((u - 0.4) / 0.6) ** 1.4) ** 0.9,
+            lambda u: 0.04 - 0.015 * u, z0=0.08, n=22, e=0.42, fuller=lambda u: (0.02, 0.012) if 0.05 < u < 0.8 else None)
+    # guard: two curled leaves
+    for s in (1, -1):
+        p.prism("Metal", [(0, -0.05), (0.1, -0.06), (0.32, 0.0), (0.42, 0.08), (0.3, 0.05), (0.1, 0.05), (0, 0.05)],
+                0.06, T(0, 0, 0.03) @ rotx(math.pi / 2) @ Matrix.Diagonal((s, 1, 1, 1)), bevel=0.12)
+    p.wrapped_grip(-0.05, -0.6, 0.065, 4, "Grip", "Wrap", 0.3)
+    p.lathe("Metal", [(0.05, -0.6), (0.08, -0.64), (0.07, -0.7)], 9)
+    p.crystal("Glow", 0.05, 0.04, 0.1, 6, T(0, 0, -0.76))
+    return p
+
+
+def rapier():
+    p = Piece("W2Rapier")
+    p.blade(3.75, lambda u: 0.075 - 0.035 * u if u < 0.92 else (0.075 - 0.032) * (1 - (u - 0.92) / 0.08) ** 0.7,
+            lambda u: 0.045 - 0.02 * u, z0=0.18, n=26, e=0.45)
+    p.box("Metal", (0.16, 0.1, 0.22), (0, 0, 0.09), bevel=0.02)
+    # swept hilt: straight quillons, a cup shell on the front, knuckle bow and side rings
+    p.tube("Metal", [(-0.62, 0, 0.02), (0, 0, 0.0), (0.62, 0, 0.02)], [0.035, 0.05, 0.035], 7)
+    for s in (1, -1):
+        p.lathe("Trim", [(0.0, -0.04), (0.05, -0.02), (0.05, 0.02), (0.0, 0.04)], 8, T(0.66 * s, 0, 0.02) @ roty(math.pi / 2))
+    p.lathe("Metal", [(0.06, 0.0), (0.3, 0.05), (0.42, 0.1), (0.44, 0.13)], 18, T(0, 0, 0.02) @ rotx(math.pi))
+    p.torus("Metal", 0.24, 0.025, 18, 5, T(0, 0, -0.05) @ rotx(math.pi / 2), arc=(0.0, math.pi))
+    p.torus("Metal", 0.24, 0.025, 18, 5, T(0, 0, -0.05) @ rotx(math.pi / 2) @ rotz(math.pi), arc=(0.0, math.pi))
+    bow = bez((0.3, 0, 0.0), (0.42, 0, -0.6), (0.06, 0, -1.08), 12)
+    p.tube("Metal", bow, [0.03] * 13, 6)
+    p.wrapped_grip(-0.1, -1.05, 0.07, 9, "Grip", "Wrap", 0.3)
+    p.lathe("Metal", [(0.06, -1.05), (0.1, -1.1), (0.11, -1.17), (0.08, -1.24), (0.0, -1.27)], 12)
+    return p
+
+
+def scabbard():
+    p = Piece("W2Scabbard")
+    # straight leather scabbard with a metal throat and chape, hanging from its mouth at the origin
+    p.lathe("Cloth", [(0.12, -0.12), (0.12, -2.9), (0.08, -3.2), (0.04, -3.3)], 10, squash=2.2)
+    p.lathe("Metal", [(0.0, -0.0), (0.14, -0.0), (0.14, -0.28), (0.125, -0.3)], 10, squash=2.2)
+    p.lathe("Metal", [(0.13, -2.75), (0.13, -3.15), (0.06, -3.38), (0.0, -3.4)], 10, squash=2.2)
+    for z in (-0.45, -1.2):
+        p.lathe("Trim", [(0.125, z - 0.035), (0.135, z), (0.125, z + 0.035)], 10, squash=2.2)
+    for y in (-0.14, 0.14):
+        p.star("Trim", 0.08, 0.03, 4, 0.02, 0.01, T(0, y, -3.0))
+    return p
+
+
+def saya():
+    p = Piece("W2Saya", "moon")
+    # lacquered katana scabbard, curving with the blade, a cord knot at the mouth
+    curve = lambda u: -0.28 * u ** 2
+    rings = []
+    n = 24
+    for i in range(n + 1):
+        u = i / n
+        z = -0.02 - 3.38 * u
+        cx = curve(u)
+        w = 0.15 if u < 0.92 else 0.15 * (1 - (u - 0.92) / 0.08 * 0.55)
+        t = 0.095 if u < 0.92 else 0.095 * (1 - (u - 0.92) / 0.08 * 0.55)
+        rings.append([V(cx + math.cos(k / 10 * TAU) * w, math.sin(k / 10 * TAU) * t, z) for k in range(10)])
+    p.rings("Cloth", rings, True, True)
+    p.lathe("Metal", [(0.0, 0.0), (0.16, 0.0), (0.16, -0.12), (0.15, -0.14)], 10, squash=1.6)
+    p.lathe("Metal", [(0.15, -3.1), (0.15, -3.3), (0.0, -3.42)], 10, T(-0.26, 0, 0), squash=1.6)
+    for z in (-0.32, -0.42):
+        p.lathe("Wrap", [(0.165, z - 0.025), (0.175, z), (0.165, z + 0.025)], 10, squash=1.6)
+    p.star("Glow", 0.07, 0.025, 4, 0.02, 0.0, T(-0.03, -0.1, -0.75))
+    return p
+
+
+def scythe():
+    p = Piece("W2Scythe")
+    p.lathe("Wood", [(0.075, -5.2), (0.085, -5.1), (0.085, -2.0), (0.08, 0.5), (0.075, 0.7)], 10)
+    p.lathe("Metal", [(0.0, -5.4), (0.07, -5.34), (0.1, -5.22), (0.09, -5.1)], 10)
+    p.wrapped_grip(-4.6, -3.7, 0.088, 6, "Grip", "Wrap", 0.28)
+    p.wrapped_grip(-2.2, -1.7, 0.088, 4, "Grip", "Wrap", 0.28)
+    # a side handle (the snath's nib) and the collar
+    p.tube("Wood", [(0, 0, -2.0), (0, -0.25, -1.9), (0, -0.4, -1.92)], [0.05, 0.05, 0.045], 7)
+    p.lathe("Metal", [(0.08, 0.35), (0.12, 0.42), (0.12, 0.72), (0.09, 0.86)], 10)
+    # the blade sweeps out to Roblox +x (Blender -x) from the top and curls down to a point
+    def path(u):
+        a = u * 1.15
+        P = V(-(0.1 + 2.75 * math.sin(a) / math.sin(1.15)), 0, 0.62 + 0.25 * math.sin(u * math.pi) - 0.55 * u ** 2.2)
+        D = V(-math.cos(a) * 2.75, 0, 0.25 * math.pi * math.cos(u * math.pi) - 1.21 * u ** 1.2).normalized()
+        S = V(D.z, 0, -D.x)
+        if S.z > 0:
+            S = -S
+        return P, S, V(0, 1, 0)
+    p.blade(1.0, lambda u: 0.22 * (1 - u ** 1.8) + 0.004, lambda u: 0.05 - 0.02 * u, n=30, single=True, e=0.5,
+            fuller=lambda u: (0.03, 0.015) if u < 0.7 else None, path=path)
+    p.star("Trim", 0.14, 0.05, 4, 0.04, 0.03, T(0, -0.1, 0.6))
+    return p
+
+
+def great_axe():
+    p = Piece("W2GreatAxe", "forge")
+    p.lathe("Wood", [(0.1, -4.8), (0.11, -4.7), (0.11, -2.0), (0.1, 0.6), (0.09, 0.9)], 10)
+    p.lathe("Metal", [(0.0, -5.05), (0.09, -4.98), (0.13, -4.86), (0.12, -4.72)], 10)
+    p.wrapped_grip(-4.7, -3.3, 0.12, 8, "Grip", "Wrap", 0.32, diamond=True)
+    p.lathe("Metal", [(0.11, -3.3), (0.15, -3.25), (0.15, -3.17), (0.11, -3.12)], 10)
+    p.box("Metal", (0.38, 0.34, 1.0), (0, 0, 0.1), bevel=0.05, seg=2)
+    for z in (-0.32, 0.52):
+        p.box("Trim", (0.42, 0.37, 0.08), (0, 0, z), bevel=0.02)
+    # a double-bit head: two broad crescents, each with a glowing forge rune
+    axe_head(p, -0.62, 1.5, 1.1, spine=0.16, beard=0.3, t=0.1)
+    axe_head(p, -0.62, 1.5, 1.1, spine=0.16, beard=0.3, t=0.1, M=rotz(math.pi))
+    for s in (1, -1):
+        for y, a in ((-0.09, math.pi / 2), (0.09, -math.pi / 2)):
+            p.crystal("Glow", 0.06, 0.1, 0.1, 4, T(0.62 * s, y, 0.12) @ rotz(math.pi / 4), 0)
+    p.crystal("Steel", 0.09, 0.0, 0.42, 4, T(0, 0, 0.62) @ rotz(math.pi / 4))
+    return p
+
+
 def build():
     return [aster_longsword(), aster_staff(), forge_greatsword(), forge_warhammer(), elder_leafblade(), elder_bow(),
             moon_glaive(), moon_katana(), training_sword(), knight_shield(),
             forge_waraxe(), aster_halberd(), elder_spear(), moon_dagger(),
             aster_arming(), aster_mace(), round_shield(),
-            falchion(), scimitar(), ember_blade(), moon_blade(), rune_blade(), hero_sword()]
+            falchion(), scimitar(), ember_blade(), moon_blade(), rune_blade(), hero_sword(),
+            elder_staff(), elder_dagger(), rapier(), scabbard(), saya(), scythe(), great_axe()]
 
 
 BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2TrainingSword", "W2MoonDagger",
-          "W2AsterArming", "W2Falchion", "W2Scimitar", "W2EmberBlade", "W2MoonBlade", "W2RuneBlade", "W2HeroSword")
+          "W2AsterArming", "W2Falchion", "W2Scimitar", "W2EmberBlade", "W2MoonBlade", "W2RuneBlade", "W2HeroSword",
+          "W2ElderDagger", "W2Rapier")
 
 
 # ==================================================================== scene, checks, export

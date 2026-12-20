@@ -66,7 +66,7 @@ local BARRACKS: { Spec } = {
 	{ piece = "DRackFloor", at = plan(9.5, 18.7), face = INTO_BACK, name = "SwordRack", fill = { "W2AsterLongsword", "W2AsterArming", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2Scimitar" }, box = Vector3.new(5.44, 4.2, 1.5) },
 	{ piece = "DRackPole", at = plan(15.4, 17.3), face = Vector3.new(-1, 0, 1).Unit, name = "PolearmStand", fill = { "W2AsterHalberd", "W2AsterStaff", "W2MoonGlaive", "W2ElderSpear" }, box = Vector3.new(2.4, 4.6, 2.4) },
 	{ piece = "DTrophy", at = plan(3.8, 17.6), face = INTO_BACK, name = "TrophyBlade", fill = { "W2RuneBlade" }, box = Vector3.new(2.4, 3.1, 1.4) },
-	{ piece = "DScabStand", at = plan(16.2, 11.0), face = Vector3.new(-1, 0, 0), name = "ScabbardStand", fill = { "WScabbard", "WSaya", "WScabbard" }, box = Vector3.new(3.6, 3.4, 1.2) },
+	{ piece = "DScabStand", at = plan(16.2, 11.0), face = Vector3.new(-1, 0, 0), name = "ScabbardStand", fill = { "W2Scabbard", "W2Saya", "W2Scabbard" }, box = Vector3.new(3.6, 3.4, 1.2) },
 	{ piece = "DShieldRail", at = plan(12.0, 11.0), face = Vector3.new(-1, 0, 0), wall = true, h = 7.2, name = "ShieldWall", floor = HALL, fill = { "W2RoundShield", "W2KnightShield", "W2RoundShield" } },
 	{ piece = "DRackWall", at = plan(14.0, -4.0), face = Vector3.new(0, 0, -1), wall = true, h = 3.2, name = "AxeRack", floor = HALL, fill = { "W2ForgeWarAxe", "W2ForgeWarhammer", "W2AsterMace" } },
 	-- the bunk hall: crossed swords over the bunks between the back windows, the order's mural on the west gable
@@ -169,7 +169,7 @@ end
 
 -- ============================================================ the Forge
 
-local FORGE_RACK = { "W2EmberBlade", "W2ForgeGreatsword", "W2Falchion", "WArming", "W2ForgeWarhammer", "W2ForgeWarAxe", "WLongsword", "W2Scimitar", "WGreatAxe" }
+local FORGE_RACK = { "W2EmberBlade", "W2ForgeGreatsword", "W2Falchion", "WArming", "W2ForgeWarhammer", "W2ForgeWarAxe", "WLongsword", "W2Scimitar", "W2GreatAxe" }
 
 function Dress.forge(root: Instance?)
 	local fv = root or workspace:FindFirstChild("ForgeVibe")
@@ -442,7 +442,7 @@ function Dress.moon(root: Instance?)
 		table.sort(list, function(a, b)
 			return (a :: Model):GetPivot().X < (b :: Model):GetPivot().X
 		end)
-		local sets = { { "W2MoonKatana", "W2MoonBlade", "W2MoonDagger" }, { "WFang", "W2MoonDagger", "WSaya" } }
+		local sets = { { "W2MoonKatana", "W2MoonBlade", "W2MoonDagger" }, { "WFang", "W2MoonDagger", "W2Saya" } }
 		local used = 0
 		for _, st in list do
 			local plank = st:FindFirstChild("Plank") :: BasePart?

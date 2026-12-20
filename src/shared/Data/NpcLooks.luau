@@ -357,7 +357,7 @@ return {
 			Blush = rgb(232, 170, 152),
 		},
 		weapons = {
-			{ kit = "WRapier", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
+			{ kit = "W2Rapier", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
 			{ kit = "W2ElderBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
 		},
 		extras = {},
@@ -390,7 +390,7 @@ return {
 		},
 		weapons = {
 			{ kit = "W2AsterLongsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
-			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
+			{ kit = "W2Scabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
 			{ kit = "W2AsterArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = { { kind = "horns", colour = rgb(58, 44, 40), piece = "HornsSweep" } },
@@ -524,7 +524,7 @@ return {
 			Blush = rgb(219, 140, 116),
 		},
 		weapons = {
-			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
+			{ kit = "W2Scabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
 			{ kit = "W2AsterArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = {},
@@ -623,7 +623,7 @@ return {
 			Skin = rgb(226, 210, 196),
 			Blush = rgb(226, 170, 162),
 		},
-		weapons = { { kit = "WScythe", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
+		weapons = { { kit = "W2Scythe", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
 		extras = { { kind = "horns", colour = rgb(70, 52, 100), piece = "HornsRam" } },
 	},
 	elf_elder = {
@@ -653,7 +653,7 @@ return {
 			Paper = rgb(250, 244, 226),
 			Blush = rgb(232, 172, 156),
 		},
-		weapons = { { kit = "WStaff", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
+		weapons = { { kit = "W2ElderStaff", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
 		extras = {},
 	},
 	flight_master = {
@@ -1115,7 +1115,7 @@ return {
 			Blush = rgb(210, 166, 176),
 		},
 		weapons = {
-			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
+			{ kit = "W2Saya", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
 			{ kit = "W2MoonKatana", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = {},
@@ -1369,7 +1369,7 @@ return {
 		},
 		weapons = {
 			{ kit = "W2ElderBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
-			{ kit = "WDagger", part = "LowerTorso", pos = { 1.08, 0, -0.2 }, ang = { 160, 0, 8 }, s = 0.8 },
+			{ kit = "W2ElderDagger", part = "LowerTorso", pos = { 1.08, 0, -0.2 }, ang = { 160, 0, 8 }, s = 0.8 },
 		},
 		extras = { { kind = "tail", colour = rgb(176, 130, 60), tip = rgb(250, 236, 196) } },
 	},
