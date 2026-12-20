@@ -41,7 +41,7 @@ return {
 			Skin = rgb(176, 104, 76),
 			Blush = rgb(196, 106, 90),
 		},
-		weapons = { { kit = "WWarhammer", part = "RightHand", pos = { 0, 1.65, -0.45 }, ang = { -10, 0, 0 }, s = 0.6 } },
+		weapons = { { kit = "W2ForgeWarhammer", part = "RightHand", pos = { 0, 1.65, -0.45 }, ang = { -10, 0, 0 }, s = 0.6 } },
 		extras = { { kind = "horns", colour = rgb(58, 44, 40), piece = "HornsSweep" } },
 	},
 	brannoc = {
@@ -79,7 +79,7 @@ return {
 			Skin = rgb(204, 160, 130),
 			Blush = rgb(213, 140, 122),
 		},
-		weapons = { { kit = "WGreatAxe", part = "RightHand", pos = { 0, 1.96, -0.45 }, ang = { -3, 0, 0 }, s = 0.85 } },
+		weapons = { { kit = "W2ForgeWarAxe", part = "RightHand", pos = { 0, 1.96, -0.45 }, ang = { -3, 0, 0 }, s = 0.85 } },
 		extras = {},
 	},
 	tamsin = {
@@ -150,8 +150,8 @@ return {
 			Blush = rgb(162, 92, 78),
 		},
 		weapons = {
-			{ kit = "WLongsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
-			{ kit = "WShieldKite", part = "LeftLowerArm", pos = { -0.62, -0.1, 0 }, ang = { 0, 90, 0 }, s = 0.85 },
+			{ kit = "W2ForgeGreatsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 0.75 },
+			{ kit = "W2KnightShield", part = "LeftLowerArm", pos = { -0.62, -0.1, 0 }, ang = { 0, 90, 0 }, s = 0.85 },
 		},
 		extras = { { kind = "horns", colour = rgb(200, 186, 160), on = "helm", piece = "HornsBull" } },
 	},
@@ -251,8 +251,8 @@ return {
 			Blush = rgb(216, 172, 181),
 		},
 		weapons = {
-			{ kit = "WDagger", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
-			{ kit = "WDagger", part = "LowerTorso", pos = { -1.08, 0, -0.2 }, ang = { 160, 0, -8 }, s = 0.8 },
+			{ kit = "W2MoonDagger", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
+			{ kit = "W2MoonDagger", part = "LowerTorso", pos = { -1.08, 0, -0.2 }, ang = { 160, 0, -8 }, s = 0.8 },
 		},
 		extras = {},
 	},
@@ -358,7 +358,7 @@ return {
 		},
 		weapons = {
 			{ kit = "WRapier", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
-			{ kit = "WBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
+			{ kit = "W2ElderBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
 		},
 		extras = {},
 	},
@@ -389,7 +389,7 @@ return {
 			Blush = rgb(213, 134, 110),
 		},
 		weapons = {
-			{ kit = "WLongsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
+			{ kit = "W2AsterLongsword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 },
 			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
 			{ kit = "WArming", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
@@ -433,7 +433,7 @@ return {
 			Skin = rgb(236, 210, 180),
 			Blush = rgb(232, 170, 152),
 		},
-		weapons = { { kit = "WStaff", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
+		weapons = { { kit = "W2AsterStaff", part = "RightHand", pos = { 0, 2.27, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
 		extras = { { kind = "horns", colour = rgb(70, 52, 100), piece = "HornsRam" } },
 	},
 	osric = {
@@ -462,7 +462,7 @@ return {
 		},
 		weapons = {
 			{ kit = "WSpear", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 },
-			{ kit = "WShieldKite", part = "LeftLowerArm", pos = { -0.62, -0.1, 0 }, ang = { 0, 90, 0 }, s = 0.85 },
+			{ kit = "W2KnightShield", part = "LeftLowerArm", pos = { -0.62, -0.1, 0 }, ang = { 0, 90, 0 }, s = 0.85 },
 		},
 		extras = { { kind = "horns", colour = rgb(236, 228, 212), on = "helm", piece = "HornsBull" } },
 	},
@@ -552,7 +552,7 @@ return {
 			Skin = rgb(190, 120, 90),
 			Blush = rgb(204, 116, 98),
 		},
-		weapons = { { kit = "WWarhammer", part = "RightHand", pos = { 0, 1.95, -0.45 }, ang = { -10, 0, 0 }, s = 0.7 } },
+		weapons = { { kit = "W2ForgeWarhammer", part = "RightHand", pos = { 0, 1.95, -0.45 }, ang = { -10, 0, 0 }, s = 0.7 } },
 		extras = {},
 	},
 	cook = {
@@ -693,7 +693,7 @@ return {
 			Paper = rgb(250, 244, 226),
 			Blush = rgb(232, 168, 150),
 		},
-		weapons = { { kit = "WSpear", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
+		weapons = { { kit = "W2ElderSpear", part = "RightHand", pos = { 0, 2.83, -0.45 }, ang = { -3, 0, 0 }, s = 0.8 } },
 		extras = {},
 	},
 	elf_weaver = {
@@ -1116,7 +1116,7 @@ return {
 		},
 		weapons = {
 			{ kit = "WScabbard", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, -10 }, s = 0.75 },
-			{ kit = "WKatana", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
+			{ kit = "W2MoonKatana", part = "LowerTorso", pos = { -1.08, 0.05, -0.25 }, ang = { -35, 0, 170 }, s = 0.75 },
 		},
 		extras = {},
 	},
@@ -1283,7 +1283,7 @@ return {
 			Skin = rgb(236, 210, 180),
 			Blush = rgb(232, 170, 152),
 		},
-		weapons = { { kit = "WBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 } },
+		weapons = { { kit = "W2ElderBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 } },
 		extras = {},
 	},
 	tf_elder_5 = {
@@ -1368,7 +1368,7 @@ return {
 			Blush = rgb(219, 147, 123),
 		},
 		weapons = {
-			{ kit = "WBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
+			{ kit = "W2ElderBow", part = "UpperTorso", pos = { 0, 0.1, 0.72 }, ang = { 0, 0, 30 }, s = 0.85 },
 			{ kit = "WDagger", part = "LowerTorso", pos = { 1.08, 0, -0.2 }, ang = { 160, 0, 8 }, s = 0.8 },
 		},
 		extras = { { kind = "tail", colour = rgb(176, 130, 60), tip = rgb(250, 236, 196) } },
@@ -1599,7 +1599,7 @@ return {
 			Skin = rgb(204, 150, 110),
 			Blush = rgb(213, 134, 110),
 		},
-		weapons = { { kit = "WPractice", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 } },
+		weapons = { { kit = "W2TrainingSword", part = "RightHand", pos = { 0.1, 0.55, -0.55 }, ang = { -12, 0, -6 }, s = 1 } },
 		extras = { { kind = "horns", piece = "HornsSweep", colour = rgb(58, 44, 40) } },
 	},
 	tf_aster_8 = {
