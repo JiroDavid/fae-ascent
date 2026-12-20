@@ -404,7 +404,8 @@ local function dress(gate: Instance, base: CFrame, root: Instance)
 		seat.CFrame = at * CFrame.new(0, 1.8, 0.2)
 		seat.Parent = b
 	end
-	local oak = template("TreeOakB") or template("TreeOakA")
+	local ok, Trees = pcall(require, script.Parent.AsterTrees)
+	local oak = if ok then (Trees :: any).place("AParkOakB", CFrame.new(), 0.7) else template("TreeOakB")
 	local bloom = template("FloraClumpA")
 	local row = template("FloraRow") or bloom
 	local trees, beds = 0, 0

@@ -7,17 +7,13 @@
 -- cross paths, clipped hedges, a central tree in a planted bed), street trees of one species per street,
 -- orchard rows on the old garden plots, a rose garden by the cathedral and a botanical garden by the academies.
 -- Safe to rerun: it clears its own terrain slots and its own folder before building.
-local InsertService = game:GetService("InsertService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Flora = require(script.Parent.Flora) :: any
 local Plan = require(script.Parent.AsterGardenData) :: any
+local Trees = require(script.Parent.AsterTrees) :: any
 
 local AsterGarden = {}
-
-local TREE_KIT = 104356242146538
-local LEAVES = "rbxassetid://98514387800402"
-local LEAVES_FINE = "rbxassetid://85305255509373"
 
 local X0, Z0 = -1680, -392
 local CELL = 4
@@ -46,8 +42,6 @@ local STREET = Color3.fromHex("D5CEBE")
 local FLAG = Color3.fromHex("C3B7A1")
 local APRON = Color3.fromHex("C3B7A1")
 local YARD = Color3.fromHex("A48D72")
-local HEDGE = Color3.fromHex("8FA66E")
-local BARK = Color3.fromHex("866444")
 
 local K_NONE, K_SOFT, K_PAVED, K_WALL, K_FOOT, K_EAVE, K_STEEP, K_SLAB = 0, 1, 2, 3, 4, 5, 6, 7
 -- the open rim of a building's own stone base or grounds: pale stone that read as a white halo round the house
@@ -1159,133 +1153,51 @@ local function paint(grid: Grid)
 	end
 end
 
-local treeKit: { [string]: MeshPart }? = nil
-local function loadTrees(): { [string]: MeshPart }
-	if treeKit then
-		return treeKit
+local function hash(s: string): number
+	local h = 0
+	for c = 1, #s do
+		h = (h * 31 + string.byte(s, c)) % 1000003
 	end
-	local found: { [string]: MeshPart } = {}
-	local model = InsertService:LoadAsset(TREE_KIT)
-	for _, d in model:GetDescendants() do
-		if d:IsA("MeshPart") then
-			found[d.Name] = d
+	return h
+end
+
+local function cellHash(x: number, z: number): number
+	return hash(string.format("%d,%d", math.floor(x), math.floor(z)))
+end
+
+-- which tree grows where: park oaks, a willow in the botanical garden, a cypress in the cloister garden, one species
+-- per street (lime, plane or cypress, two cuts of each so neighbours differ), olive-like fruit trees in the orchards,
+-- cypresses round the Royal Garden and clipped standards on the Castle Lawn
+local STREET_SPECIES =
+	{ { "AStreetLime", "AStreetLimeB", 0.85 }, { "APlane", "APlane", 0.72 }, { "ACypress", "ACypressB", 0.95 } }
+local function species(kind: string, extra: any, x: number, z: number): (string, number)
+	local h = cellHash(x, z)
+	local ab = h % 2 == 0
+	local jitter = 0.94 + (h % 13) / 100
+	if kind == "parkTree" then
+		local style = extra and extra.style or "green"
+		if style == "botanic" then
+			return "AWillow", 1.0
+		elseif style == "rose" then
+			return "ACypressB", 1.05
 		end
+		return if ab then "AParkOak" else "AParkOakB", 0.8 * jitter
+	elseif kind == "streetTree" then
+		local sp = STREET_SPECIES[hash(extra and extra.street or "street") % #STREET_SPECIES + 1]
+		return if ab then sp[1] else sp[2], sp[3] * jitter
+	elseif kind == "royal" then
+		return if ab then "ACypress" else "ACypressB", jitter
+	elseif kind == "castleLawn" then
+		return "ATopiary", 1.25
 	end
-	treeKit = found
-	return found
+	return if ab then "AOrchard" else "AOrchardB", jitter
 end
-
-local SPECIES = {
-	OakA = { leaves = "Leaves", tex = LEAVES, trunk = 1.1, bush = "BushA__Leaves" },
-	OakB = { leaves = "LeavesFine", tex = LEAVES_FINE, trunk = 0.8, bush = "BushB__LeavesFine" },
-}
-
-local function leafy(source: MeshPart, tex: string): MeshPart
-	local p = source:Clone()
-	p:ClearAllChildren()
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Material = Enum.Material.SmoothPlastic
-	p.DoubleSided = true
-	p.TextureID = tex
-	p.Color = HEDGE
-	return p
-end
-
--- the kit canopy alone reads as a few flat cards; a big leaf clump over it (and a few round it on park trees)
--- gives a full, rounded crown
-local function crown(m: Model, name: string, s: number, count: number, rng: Random, over: OverlapParams, big: number?)
-	local sp = SPECIES[name]
-	local source = loadTrees()[sp.bush]
-	local l = m:FindFirstChild("Leaves") :: BasePart
-	local cen, size = l.Position, l.Size
-	for i = 1, count do
-		local a = i * math.pi * 2 / count + rng:NextNumber(-0.3, 0.3)
-		local c = leafy(source, sp.tex)
-		c.Name = "Crown"
-		c.Size = source.Size * s * rng:NextNumber(0.85, 1.1)
-		local off = Vector3.new(
-			math.cos(a) * size.X * 0.33,
-			rng:NextNumber(-0.6, 1.4) - (i % 2) * 1.6 * s,
-			math.sin(a) * size.Z * 0.33
-		)
-		c.CFrame = CFrame.new(cen + off) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-		if #workspace:GetPartBoundsInBox(c.CFrame, c.Size * 0.8, over) == 0 then
-			c.Parent = m
-		else
-			c:Destroy()
-		end
-	end
-	local top = leafy(source, sp.tex)
-	top.Name = "Crown"
-	local k = big or 1.3
-	top.Size = source.Size * s * Vector3.new(k * 1.08, k, k)
-	top.CFrame = CFrame.new(cen + Vector3.new(0, size.Y * (0.15 + 0.12 * k), 0))
-		* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-	if #workspace:GetPartBoundsInBox(top.CFrame, top.Size * 0.8, over) > 0 then
-		top.Size = source.Size * s * 1.3
-		top.CFrame = CFrame.new(cen + Vector3.new(0, size.Y * 0.3, 0)) * top.CFrame.Rotation
-	end
-	top.Parent = m
-end
-
-local function tree(parent: Instance, name: string, at: Vector3, s: number, yaw: number): Model
-	local kit = loadTrees()
-	local sp = SPECIES[name]
-	local bark = kit[name .. "__Bark"]
-	local leaves = kit[name .. "__" .. sp.leaves]
-	local model = Instance.new("Model")
-	model.Name = "Tree" .. name
-	local base = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
-	local origin = bark.Position - Vector3.new(0, bark.Position.Y, 0)
-	local b = bark:Clone()
-	b:ClearAllChildren()
-	b.Name = "Bark"
-	b.Anchored = true
-	b.CanCollide = false
-	b.CanQuery = false
-	b.CanTouch = false
-	b.TextureID = ""
-	b.Material = Enum.Material.Wood
-	b.Color = BARK
-	b.Size = bark.Size * s
-	b.CFrame = base * CFrame.new((bark.Position - origin) * s)
-	b.Parent = model
-	local l = leaves:Clone()
-	l:ClearAllChildren()
-	l.Name = "Leaves"
-	l.Anchored = true
-	l.CanCollide = false
-	l.CanQuery = false
-	l.CanTouch = false
-	l.Material = Enum.Material.SmoothPlastic
-	l.DoubleSided = true
-	l.TextureID = sp.tex
-	l.Color = HEDGE
-	l.Size = leaves.Size * s
-	l.CFrame = base * CFrame.new((leaves.Position - origin) * s)
-	l.Parent = model
-	local c = Instance.new("Part")
-	c.Name = "TrunkCollider"
-	c.Shape = Enum.PartType.Cylinder
-	c.Anchored = true
-	c.Transparency = 1
-	c.CanTouch = false
-	c.CastShadow = false
-	c.Size = Vector3.new(9 * s, sp.trunk * 2 * s, sp.trunk * 2 * s)
-	c.CFrame = CFrame.new(at + Vector3.new(0, 4.5 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	c.Parent = model
-	model.PrimaryPart = c
-	model.Parent = parent
-	return model
-end
+AsterGarden.species = species
 
 -- the crown must not run into a building, and the trunk needs 3 clear studs round it at walking height
 local function canopyClear(m: Model, over: OverlapParams): boolean
-	local l = m:FindFirstChild("Leaves") :: BasePart
-	if #workspace:GetPartBoundsInBox(l.CFrame, l.Size * 0.9, over) > 0 then
+	local cf, size = Trees.crownBox(m)
+	if cf and #workspace:GetPartBoundsInBox(cf :: CFrame, (size :: Vector3) * 0.85, over) > 0 then
 		return false
 	end
 	local c = m.PrimaryPart :: BasePart
@@ -1293,6 +1205,56 @@ local function canopyClear(m: Model, over: OverlapParams): boolean
 	local w = c.Size.Y + 6
 	return #workspace:GetPartBoundsInBox(CFrame.new(base + Vector3.new(0, 7, 0)), Vector3.new(w, 8, w), over) == 0
 end
+
+-- one tree on the ground at at, shrunk step by step until its crown clears every wall; nil if it never fits
+-- spreading trees keep their leaves above head height over a path (a park tree stands in its own bed, a little lower); where a full crown does not fit, a street gets a
+-- narrow cypress instead of a stunted tree
+local HEADROOM = 6.8
+local NARROW = { ACypress = true, ACypressB = true, ATopiary = true, AOrchard = true, AOrchardB = true }
+local function headroom(m: Model, at: Vector3): number
+	local lo = math.huge
+	for _, p in m:GetChildren() do
+		if p:IsA("MeshPart") and string.sub(p.Name, 1, 6) == "Leaves" then
+			lo = math.min(lo, p.Position.Y - p.Size.Y / 2)
+		end
+	end
+	return lo - at.Y
+end
+
+local function grow(into: Instance, kind: string, extra: any, at: Vector3, rng: Random, over: OverlapParams): Model?
+	local name, k = species(kind, extra, at.X, at.Z)
+	local yaw = rng:NextNumber(0, math.pi * 2)
+	local tries = { { name, k }, { name, k * 0.85 } }
+	if kind == "parkTree" and name == "AParkOakB" then
+		table.insert(tries, { "AParkOak", k })
+		table.insert(tries, { "AParkOak", k * 0.85 })
+	end
+	if kind == "streetTree" or kind == "parkTree" then
+		local alt = if cellHash(at.Z, at.X) % 2 == 0 then "ACypress" else "ACypressB"
+		table.insert(tries, { alt, 0.95 })
+		table.insert(tries, { alt, 0.78 })
+	else
+		table.insert(tries, { name, k * 0.7 })
+	end
+	for _, t in tries do
+		local m = Trees.place(t[1], CFrame.new(at) * CFrame.Angles(0, yaw, 0), t[2], nil)
+		m.Parent = into
+		local need = if kind == "parkTree" then HEADROOM - 1.3 else HEADROOM
+		if canopyClear(m, over) and (NARROW[t[1]] or headroom(m, at) >= need) then
+			m:SetAttribute("AsterKind", kind)
+			if extra and extra.street then
+				m:SetAttribute("Street", extra.street)
+			end
+			if extra and extra.style then
+				m:SetAttribute("Style", extra.style)
+			end
+			return m
+		end
+		m:Destroy()
+	end
+	return nil
+end
+AsterGarden.grow = grow
 
 -- the real ground under a spot once the terrain is painted
 local function surface(x: number, z: number, y: number, rays: RaycastParams): number
@@ -1311,6 +1273,41 @@ local function floorRays(): RaycastParams
 	rays.FilterDescendantsInstances = floor
 	return rays
 end
+
+-- one clipped hedge mesh per stretch of about 8 studs, each a little taller or shorter so the row is lumpy
+local function hedgeLeaves(
+	model: Model,
+	frame: CFrame,
+	midY: number,
+	heights: { number },
+	n: number,
+	len: number,
+	seg: number,
+	rng: Random
+)
+	for t = 1, n do
+		local f = (t - 0.5) / n - 0.5
+		local tall = rng:NextNumber(3.5, 4.1)
+		local long = math.max(5, seg + 1.0)
+		local piece = if t % 2 == 0 then "AHedgeB" else "AHedge"
+		local flip = if rng:NextNumber() < 0.5 then math.pi else 0
+		local at = frame
+			* CFrame.new(rng:NextNumber(-0.08, 0.08), heights[t] - 0.35 - midY, f * (len - 1.6))
+			* CFrame.Angles(0, math.pi / 2 + flip + rng:NextNumber(-0.03, 0.03), 0)
+		local h = Trees.place(piece, at, Vector3.new(long / 8, tall / 3.6, rng:NextNumber(0.98, 1.08)), nil, false)
+		for _, part in h:GetChildren() do
+			part.Name = "HedgeLeaves_" .. part.Name
+			part.Parent = model
+		end
+		h:Destroy()
+	end
+	local rel = table.create(n, "0")
+	for t = 1, n do
+		rel[t] = string.format("%.2f", heights[t] - midY)
+	end
+	model:SetAttribute("Heights", table.concat(rel, ","))
+end
+AsterGarden.hedgeLeaves = hedgeLeaves
 
 local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z2: number, base: number, rng: Random)
 	local along = Vector3.new(x2 - x1, 0, z2 - z1)
@@ -1341,19 +1338,7 @@ local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z
 	p.Size = Vector3.new(2.6, 3.4, len - 0.6)
 	p.CFrame = CFrame.lookAt(mid, mid + dir)
 	p.Parent = model
-	local source = loadTrees()["BushB__LeavesFine"]
-	for t = 1, n do
-		local f = (t - 0.5) / n - 0.5
-		local leaf = leafy(source, LEAVES_FINE)
-		leaf.Name = "HedgeLeaves"
-		-- one long leaf piece per stretch of about 8 studs, each a little taller or shorter so the row is lumpy
-		local tall = rng:NextNumber(3.8, 4.5)
-		leaf.Size = Vector3.new(3.4 * rng:NextNumber(0.95, 1.08), tall, math.max(5, seg + 1.6))
-		leaf.CFrame = p.CFrame
-			* CFrame.new(rng:NextNumber(-0.12, 0.12), heights[t] + tall / 2 - 0.4 - mid.Y, f * (len - 1.6))
-			* CFrame.Angles(0, (if t % 2 == 0 then math.pi else 0) + rng:NextNumber(-0.04, 0.04), 0)
-		leaf.Parent = model
-	end
+	hedgeLeaves(model, p.CFrame, mid.Y, heights, n, len, seg, rng)
 	model.PrimaryPart = p
 	model.Parent = parent
 end
@@ -1369,14 +1354,6 @@ local function hedge(parent: Instance, cells: { { number } }, grid: Grid, rng: R
 	local d = Vector3.new(x2 - x1, 0, z2 - z1)
 	local u = if d.Magnitude > 0.1 then d.Unit * (CELL / 2) else Vector3.new(CELL / 2, 0, 0)
 	hedgeLine(parent, x1 - u.X, z1 - u.Z, x2 + u.X, z2 + u.Z, lowest + LIFT, rng)
-end
-
-local function hash(s: string): number
-	local h = 0
-	for c = 1, #s do
-		h = (h * 31 + string.byte(s, c)) % 1000003
-	end
-	return h
 end
 
 local STAT = { parkTree = "parkTrees", streetTree = "streetTrees", orchard = "orchard" }
@@ -1405,40 +1382,11 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 	for n, s in spots do
 		local at = Vector3.new(s.x, surface(s.x, s.z, s.y, rays) - 0.2, s.z)
 		if s.kind == "parkTree" or s.kind == "streetTree" or s.kind == "orchard" then
-			local name, scale, into
-			if s.kind == "parkTree" then
-				name, scale, into = "OakA", 1.9, trees
-			elseif s.kind == "streetTree" then
-				name = if hash(s.extra.street) % 2 == 0 then "OakA" else "OakB"
-				scale = if name == "OakA" then 1.4 else 1.85
-				into = trees
+			local into = if s.kind == "orchard" then orchard else trees
+			if grow(into, s.kind, s.extra, at, rng, over) then
+				stats[STAT[s.kind]] += 1
 			else
-				name, scale, into = "OakB", 1.05, orchard
-			end
-			local key = STAT[s.kind]
-			local m = tree(into, name, at, scale, rng:NextNumber(0, math.pi * 2))
-			local clumps = if s.kind == "parkTree" then 2 else 0
-			local big = if s.kind == "parkTree" then 1.6 elseif s.kind == "streetTree" then 1.75 else 1.4
-			if canopyClear(m, over) then
-				stats[key] += 1
-				crown(m, name, scale, clumps, rng, over, big)
-			else
-				local ok = false
-				for _, k in { 0.8, 0.65 } do
-					m:Destroy()
-					m = tree(into, name, at, scale * k, rng:NextNumber(0, math.pi * 2))
-					if canopyClear(m, over) then
-						ok = true
-						break
-					end
-				end
-				if ok then
-					stats[key] += 1
-					crown(m, name, (m.PrimaryPart :: BasePart).Size.X / 9, clumps, rng, over, big)
-				else
-					m:Destroy()
-					stats.rejected += 1
-				end
+				stats.rejected += 1
 			end
 		elseif s.kind == "hedge" then
 			hedge(hedges, s.extra.cells, grid, rng)
@@ -1519,12 +1467,8 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 			local x, z = R.x - 84 + t * 28, R.z + side * (R.sz - 8)
 			local y = floorAt(x, z)
 			if y and clear(x, y, z, 3) then
-				local m = tree(trees, "OakB", Vector3.new(x, y - 0.2, z), 1.6, rng:NextNumber(0, math.pi * 2))
-				if canopyClear(m, over) then
-					crown(m, "OakB", 1.6, 0, rng, over, 1.7)
+				if grow(trees, "royal", nil, Vector3.new(x, y - 0.2, z), rng, over) then
 					stats.trees += 1
-				else
-					m:Destroy()
 				end
 			end
 		end
@@ -1587,12 +1531,8 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 		local x, z = L.x + q[1] * (L.sx - 9), L.z + q[2] * (L.sz - 10)
 		local y = floorAt(x, z)
 		if y and clear(x, y, z, 3) then
-			local m = tree(trees, "OakA", Vector3.new(x, y - 0.2, z), 1.5, rng:NextNumber(0, math.pi * 2))
-			if canopyClear(m, over) then
-				crown(m, "OakA", 1.5, 0, rng, over, 1.7)
+			if grow(trees, "castleLawn", nil, Vector3.new(x, y - 0.2, z), rng, over) then
 				stats.trees += 1
-			else
-				m:Destroy()
 			end
 		end
 	end
@@ -1616,6 +1556,202 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 			end
 		end
 	end
+	return stats
+end
+
+-- swaps the planted trees and hedges for the tree kit in place, without repainting the ground: each old tree's kind
+-- is read from its attributes or, for the first kit, from where it stands (orchard folder, the castle gardens, the
+-- flower ring of a park green, otherwise the nearest street). The old folders go to a new HomelandOld backup.
+-- from names a HomelandOld backup to plant from instead (the live planting is then thrown away, not backed up again)
+function AsterGarden.replant(from: string?): { [string]: any }
+	local root = workspace:FindFirstChild("AsterGarden")
+	assert(root, "no AsterGarden")
+	local old = folder("HomelandOld", ServerStorage)
+	if from then
+		local src = old:FindFirstChild(from)
+		assert(src, "no backup " .. from)
+		for _, n in { "Trees", "Orchard", "Hedges" } do
+			local live = root:FindFirstChild(n)
+			if live then
+				live:Destroy()
+			end
+		end
+		local tmp = Instance.new("Folder")
+		tmp.Name = "BuildTmpGreen"
+		for _, n in { "Trees", "Orchard", "Hedges" } do
+			local f = src:FindFirstChild(n)
+			if f then
+				f:Clone().Parent = tmp
+			end
+		end
+		local stats = AsterGarden.replantFrom(
+			root,
+			tmp:FindFirstChild("Trees"),
+			tmp:FindFirstChild("Orchard"),
+			tmp:FindFirstChild("Hedges")
+		)
+		tmp:Destroy()
+		stats.backup = from
+		return stats
+	end
+	local n = 1
+	while old:FindFirstChild("AsterTreesV" .. n) do
+		n += 1
+	end
+	local bk = Instance.new("Folder")
+	bk.Name = "AsterTreesV" .. n
+	local srcTrees, srcOrchard, srcHedges =
+		root:FindFirstChild("Trees"), root:FindFirstChild("Orchard"), root:FindFirstChild("Hedges")
+	for _, f in { srcTrees, srcOrchard, srcHedges } do
+		if f then
+			f.Parent = bk
+		end
+	end
+	bk.Parent = old
+	local stats = AsterGarden.replantFrom(root, srcTrees, srcOrchard, srcHedges)
+	stats.backup = bk.Name
+	return stats
+end
+
+function AsterGarden.replantFrom(
+	root: Instance,
+	srcTrees: Instance?,
+	srcOrchard: Instance?,
+	srcHedges: Instance?
+): { [string]: any }
+	local stats: { [string]: any } =
+		{ parkTrees = 0, streetTrees = 0, orchard = 0, royal = 0, castleLawn = 0, hedges = 0, rejected = 0 }
+	local beds = root:FindFirstChild("Flowerbeds")
+	local blooms: { { any } } = {}
+	for _, b in (if beds then beds:GetChildren() else {}) do
+		if b:IsA("Model") then
+			table.insert(blooms, { b:GetPivot().Position, b.Name })
+		end
+	end
+	local function near(at: Vector3, r: number, test: (string) -> boolean): number
+		local c = 0
+		for _, b in blooms do
+			local d = b[1] - at
+			if Vector3.new(d.X, 0, d.Z).Magnitude < r and test(b[2]) then
+				c += 1
+			end
+		end
+		return c
+	end
+	local function street(x: number, z: number): string
+		local best, bd = "street", math.huge
+		for _, st in Plan.streets do
+			for i = 1, #st.pts - 1 do
+				local a, c = st.pts[i], st.pts[i + 1]
+				local d = segDist(x, z, { a[1], a[2], c[1], c[2] })
+				if d < bd then
+					best, bd = st.name, d
+				end
+			end
+		end
+		return best
+	end
+	local trees = folder("Trees", root)
+	local orchard = folder("Orchard", root)
+	local hedges = folder("Hedges", root)
+	local over = plantOver(root)
+	local rng = Random.new(19)
+	local count = 0
+	for _, f in { srcTrees, srcOrchard } do
+		for _, m in (if f then f:GetChildren() else {}) do
+			local c = m:IsA("Model") and (m.PrimaryPart or m:FindFirstChild("TrunkCollider")) :: BasePart?
+			if not c then
+				continue
+			end
+			local at = c.Position - Vector3.new(0, c.Size.X / 2, 0)
+			local kind: string = m:GetAttribute("AsterKind") or ""
+			local extra: { [string]: any } = { street = m:GetAttribute("Street"), style = m:GetAttribute("Style") }
+			if kind == "" then
+				if f == srcOrchard then
+					kind = "orchard"
+				elseif math.abs(at.X - ROYAL.x) < ROYAL.sx + 10 and math.abs(at.Z - ROYAL.z) < ROYAL.sz + 2 then
+					kind = "royal"
+				elseif
+					math.abs(at.X - CASTLE_LAWN.x) < CASTLE_LAWN.sx + 2
+					and math.abs(at.Z - CASTLE_LAWN.z) < CASTLE_LAWN.sz + 2
+				then
+					kind = "castleLawn"
+				elseif near(at, 9, function()
+					return true
+				end) >= 3 then
+					kind = "parkTree"
+					if near(at, 9, function(nm)
+						return nm == "FloraRose"
+					end) >= 3 then
+						extra.style = "rose"
+					elseif
+						near(at, 20, function(nm)
+							return nm == "FloraLily" or nm == "FloraHead"
+						end) > 0
+					then
+						extra.style = "botanic"
+					else
+						extra.style = "green"
+					end
+				else
+					kind = "streetTree"
+					extra.street = street(at.X, at.Z)
+				end
+			end
+			if grow(if kind == "orchard" then orchard else trees, kind, extra, at, rng, over) then
+				local key = STAT[kind] or kind
+				stats[key] += 1
+			else
+				stats.rejected += 1
+			end
+			count += 1
+			if count % 20 == 0 then
+				task.wait()
+			end
+		end
+	end
+	for _, h in (if srcHedges then srcHedges:GetChildren() else {}) do
+		local col = h:FindFirstChild("HedgeCollider") :: BasePart?
+		if not (h:IsA("Model") and col) then
+			continue
+		end
+		local heights = {}
+		local saved = h:GetAttribute("Heights")
+		if type(saved) == "string" then
+			for v in string.gmatch(saved, "[^,]+") do
+				table.insert(heights, tonumber(v) :: number)
+			end
+		else
+			local leaves = {}
+			for _, l in h:GetChildren() do
+				if l:IsA("BasePart") and l ~= col then
+					table.insert(leaves, l)
+				end
+			end
+			table.sort(leaves, function(a, b)
+				return col.CFrame:PointToObjectSpace(a.Position).Z < col.CFrame:PointToObjectSpace(b.Position).Z
+			end)
+			for t, l in leaves do
+				heights[t] = col.CFrame:PointToObjectSpace(l.Position).Y - l.Size.Y / 2 + 0.4
+			end
+		end
+		if #heights == 0 then
+			continue
+		end
+		local len = col.Size.Z + 0.6
+		local model = Instance.new("Model")
+		model.Name = "Hedge"
+		local p = col:Clone()
+		p.Parent = model
+		hedgeLeaves(model, p.CFrame, 0, heights, #heights, len, (len - 1.6) / #heights, rng)
+		model.PrimaryPart = p
+		model.Parent = hedges
+		stats.hedges += 1
+		if stats.hedges % 20 == 0 then
+			task.wait()
+		end
+	end
+	stats.parts = AsterGarden.parts(root)
 	return stats
 end
 
