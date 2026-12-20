@@ -892,14 +892,155 @@ def round_shield():
     return p
 
 
+def falchion():
+    p = Piece("W2Falchion")
+    # a single edge that widens towards a clipped point, the spine straight
+    def w(u):
+        if u < 0.78:
+            return 0.19 + 0.1 * u
+        return (0.19 + 0.078) * (1 - ((u - 0.78) / 0.22) ** 1.6) + 0.004
+    p.blade(2.55, w, lambda u: 0.05 - 0.018 * u, z0=0.1, n=30, single=True, e=0.4, cx=lambda u: 0.06 * u,
+            fuller=lambda u: (0.03, 0.02) if 0.03 < u < 0.55 else None)
+    p.box("Metal", (0.32, 0.12, 0.12), (-0.02, 0, 0.05), bevel=0.03, seg=2)
+    # an S guard: one quillon curls up towards the edge, the other down towards the hand
+    p.guard_arm("Metal", bez((0.0, 0, 0.0), (0.45, 0, -0.02), (0.6, 0, 0.22), 10), 0.06, 0.04)
+    p.guard_arm("Metal", bez((0.0, 0, 0.0), (-0.45, 0, 0.02), (-0.58, 0, -0.22), 10), 0.06, 0.04)
+    p.lathe("Trim", [(0.0, -0.05), (0.06, -0.03), (0.06, 0.03), (0.0, 0.05)], 8, T(0.62, 0, 0.25) @ rotx(math.pi / 2))
+    p.lathe("Trim", [(0.0, -0.05), (0.06, -0.03), (0.06, 0.03), (0.0, 0.05)], 8, T(-0.6, 0, -0.25) @ rotx(math.pi / 2))
+    p.wrapped_grip(-0.06, -0.86, 0.09, 5, "Grip", "Wrap", 0.32)
+    # pear pommel with a trim band
+    p.lathe("Metal", [(0.07, -0.86), (0.12, -0.92), (0.14, -1.0), (0.12, -1.08), (0.06, -1.13), (0.0, -1.15)], 12)
+    p.lathe("Trim", [(0.135, -0.97), (0.15, -1.0), (0.135, -1.03)], 12)
+    return p
+
+
+def scimitar():
+    p = Piece("W2Scimitar")
+    curve = lambda u: 0.55 * u ** 2
+    def w(u):
+        if u < 0.74:
+            return 0.17 + 0.11 * u
+        return (0.17 + 0.0814) * (1 - (u - 0.74) / 0.26) ** 0.85 + 0.003
+    p.blade(3.0, w, lambda u: 0.05 - 0.02 * u, z0=0.1, n=36, single=True, e=0.42, cx=curve,
+            fuller=lambda u: (0.024, 0.016) if 0.03 < u < 0.5 else None)
+    # the edge is on +x, the curve sweeps the point back towards it like a sabre; flip so the spine leads
+    p.box("Metal", (0.3, 0.13, 0.12), (0, 0, 0.05), bevel=0.03, seg=2)
+    for s in (1, -1):
+        p.guard_arm("Metal", bez((0.08 * s, 0, 0.0), (0.4 * s, 0, 0.0), (0.52 * s, 0, -0.2), 10), 0.065, 0.035)
+        p.gem("Trim", 0.05, 0.05, 6, T(0.53 * s, 0, -0.24) @ rotx(math.pi))
+    p.prism("Metal", [(0.12, 0.0), (0.0, -0.12), (-0.12, 0.0), (0.0, 0.2)], 0.16, dome=0.02, bevel=0.15)
+    p.gem("Gem", 0.04, 0.035, 6, T(0, -0.09, 0.02) @ rotx(math.pi / 2))
+    p.gem("Gem", 0.04, 0.035, 6, T(0, 0.09, 0.02) @ rotx(-math.pi / 2))
+    p.wrapped_grip(-0.08, -0.85, 0.085, 6, "Grip", "Wrap", 0.3, squash=1.15)
+    # a pommel bent back like a bird's head, capped with trim
+    head = bez((0.0, 0, -0.84), (0.02, 0, -1.02), (-0.2, 0, -1.06), 8)
+    p.tube("Metal", head, [0.085, 0.095, 0.1, 0.1, 0.095, 0.085, 0.07, 0.06, 0.05], 10)
+    p.lathe("Trim", [(0.0, -0.04), (0.06, -0.02), (0.05, 0.03), (0.0, 0.04)], 8, T(-0.22, 0, -1.06) @ roty(-math.pi / 2))
+    return p
+
+
+def ember_blade():
+    p = Piece("W2EmberBlade", "forge")
+    # a flamberge: the width ripples down a broad blade, a molten core runs up the middle
+    def w(u):
+        base = 0.3 - 0.06 * u
+        wave = 0.035 * math.sin(u * math.pi * 7) * (1 - u) ** 0.5
+        if u > 0.86:
+            base *= (1 - (u - 0.86) / 0.14) ** 0.8
+        return base + wave
+    p.blade(3.6, w, lambda u: 0.065 - 0.025 * u, z0=0.14, n=56, e=0.3, ful="Glow",
+            fuller=lambda u: (0.045, 0.012) if 0.02 < u < 0.8 else None)
+    p.box("Metal", (0.5, 0.17, 0.16), (0, 0, 0.07), bevel=0.04, seg=2)
+    # guard: two swept wings like rising flames with a glowing ember at the cross
+    for s in (1, -1):
+        p.guard_arm("Metal", bez((0.12 * s, 0, 0.0), (0.7 * s, 0, -0.05), (0.95 * s, 0, 0.35), 12), 0.1, 0.03)
+        p.guard_arm("Trim", bez((0.15 * s, 0, -0.04), (0.55 * s, 0, -0.12), (0.72 * s, 0, 0.12), 10), 0.05, 0.02)
+    p.lathe("Metal", [(0.0, -0.14), (0.2, -0.12), (0.24, -0.06), (0.24, 0.06), (0.2, 0.12), (0.0, 0.14)], 10,
+            rotx(math.pi / 2))
+    p.crystal("Glow", 0.09, 0.07, 0.07, 6, T(0, -0.12, 0) @ rotx(math.pi / 2))
+    p.crystal("Glow", 0.09, 0.07, 0.07, 6, T(0, 0.12, 0) @ rotx(-math.pi / 2))
+    p.wrapped_grip(-0.14, -1.2, 0.11, 7, "Grip", "Wrap", 0.32, diamond=True)
+    p.lathe("Metal", [(0.09, -0.12), (0.14, -0.16), (0.12, -0.2)], 12)
+    # pommel: a cage of metal round an ember
+    p.lathe("Metal", [(0.08, -1.2), (0.13, -1.25), (0.1, -1.3)], 12)
+    for k in range(4):
+        a = k / 4 * TAU
+        p.tube("Metal", bez((math.cos(a) * 0.1, math.sin(a) * 0.1, -1.29), (math.cos(a) * 0.24, math.sin(a) * 0.24, -1.4),
+                            (0, 0, -1.52), 8), [0.035] * 9, 6)
+    p.crystal("Glow", 0.1, 0.08, 0.08, 6, T(0, 0, -1.4))
+    return p
+
+
+def moon_blade():
+    p = Piece("W2MoonBlade", "moon")
+    p.blade(3.1, lambda u: 0.2 - 0.04 * u if u < 0.84 else (0.2 - 0.034) * (1 - (u - 0.84) / 0.16) ** 0.75,
+            lambda u: 0.05 - 0.016 * u, z0=0.14, n=34, e=0.34, cx=lambda u: -0.12 * u ** 2,
+            fuller=lambda u: (0.04, 0.022) if 0.04 < u < 0.7 else None)
+    # guard: a crescent cupping the blade, horns up, a star in its hollow
+    p.torus("Metal", 0.42, 0.06, 26, 7, T(0, 0, 0.3) @ rotx(math.pi / 2), arc=(math.pi * 1.12, math.pi * 1.88))
+    p.torus("Trim", 0.42, 0.028, 26, 5, T(0, -0.05, 0.3) @ rotx(math.pi / 2), arc=(math.pi * 1.14, math.pi * 1.86))
+    for s in (1, -1):
+        hx, hz = 0.42 * math.cos(math.pi * (1.12 if s < 0 else 1.88)), 0.3 + 0.42 * math.sin(math.pi * 1.12)
+        p.crystal("Glow", 0.04, 0.0, 0.1, 6, T(hx, 0, hz) @ rotx(0))
+    p.box("Metal", (0.36, 0.13, 0.12), (0, 0, 0.0), bevel=0.03, seg=2)
+    p.star("Glow", 0.09, 0.03, 4, 0.03, 0.01, T(0, -0.075, 0.03))
+    p.star("Glow", 0.09, 0.03, 4, 0.03, 0.01, T(0, 0.075, 0.03))
+    p.wrapped_grip(-0.06, -1.1, 0.09, 6, "Grip", "Wrap", 0.32, squash=1.15)
+    # pommel: a full moon disc ringed in trim
+    p.lathe("Metal", [(0.07, -1.1), (0.1, -1.16)], 10)
+    p.lathe("Metal", [(0.0, -0.05), (0.15, -0.045), (0.18, -0.02), (0.18, 0.02), (0.15, 0.045), (0.0, 0.05)], 18,
+            T(0, 0, -1.33) @ rotx(math.pi / 2))
+    p.torus("Trim", 0.18, 0.025, 20, 5, T(0, 0, -1.33) @ rotx(math.pi / 2))
+    p.gem("Glow", 0.07, 0.04, 8, T(0, -0.05, -1.33) @ rotx(math.pi / 2))
+    p.gem("Glow", 0.07, 0.04, 8, T(0, 0.05, -1.33) @ rotx(-math.pi / 2))
+    return p
+
+
+def rune_blade():
+    p = Piece("W2RuneBlade", "aster")
+    p.blade(3.5, lambda u: 0.3 - 0.06 * u if u < 0.8 else (0.3 - 0.048) * (1 - (u - 0.8) / 0.2) ** 0.85,
+            lambda u: 0.06 - 0.022 * u, z0=0.14, n=34, e=0.3,
+            fuller=lambda u: (0.08, 0.03) if 0.03 < u < 0.74 else None)
+    # runes: small glowing glyphs set into both fullers, a different glyph every step
+    glyphs = [[(0, -1), (0, 1)], [(-1, -1), (1, 1)], [(-1, 1), (1, -1), (0, -1)], [(0, -1), (0, 1), (-1, 0)]]
+    for k in range(7):
+        z = 0.42 + k * 0.33
+        u = (z - 0.14) / 3.5
+        tt = (0.06 - 0.022 * u) - 0.03 * 0.7 + 0.004
+        g = glyphs[k % 4]
+        for side in (-1, 1):
+            for a, b in zip(g, g[1:]):
+                pa = (a[0] * 0.035, side * tt, z + a[1] * 0.08)
+                pb = (b[0] * 0.035, side * tt, z + b[1] * 0.08)
+                p.tube("Glow", [pa, pb], [0.012, 0.012], 4)
+    p.box("Metal", (0.62, 0.16, 0.16), (0, 0, 0.07), bevel=0.04, seg=2)
+    # guard: angular wings stepping out to star points
+    for s in (1, -1):
+        p.prism("Metal", [(0.25 * s, -0.08), (0.75 * s, 0.02), (0.95 * s, 0.24), (0.7 * s, 0.1), (0.25 * s, 0.1)][::s], 0.14,
+                bevel=0.12)
+        p.star("Trim", 0.13, 0.045, 4, 0.05, 0.03, T(0.98 * s, 0, 0.27))
+    p.lathe("Trim", [(0.0, -0.1), (0.17, -0.09), (0.2, 0.0), (0.17, 0.09), (0.0, 0.1)], 8, rotx(math.pi / 2), phase=math.pi / 8)
+    p.gem("Glow", 0.08, 0.05, 8, T(0, -0.1, 0) @ rotx(math.pi / 2))
+    p.gem("Glow", 0.08, 0.05, 8, T(0, 0.1, 0) @ rotx(-math.pi / 2))
+    p.wrapped_grip(-0.12, -1.2, 0.1, 7, "Grip", "Wrap", 0.3)
+    p.lathe("Metal", [(0.08, -0.1), (0.13, -0.14), (0.12, -0.18)], 12)
+    p.lathe("Metal", [(0.08, -1.2), (0.12, -1.25), (0.1, -1.29)], 12)
+    p.star("Trim", 0.2, 0.07, 4, 0.12, 0.04, T(0, 0, -1.42) @ rotx(math.pi / 2))
+    p.gem("Glow", 0.06, 0.04, 6, T(0, -0.08, -1.42) @ rotx(math.pi / 2))
+    p.gem("Glow", 0.06, 0.04, 6, T(0, 0.08, -1.42) @ rotx(-math.pi / 2))
+    return p
+
+
 def build():
     return [aster_longsword(), aster_staff(), forge_greatsword(), forge_warhammer(), elder_leafblade(), elder_bow(),
             moon_glaive(), moon_katana(), training_sword(), knight_shield(),
             forge_waraxe(), aster_halberd(), elder_spear(), moon_dagger(),
-            aster_arming(), aster_mace(), round_shield()]
+            aster_arming(), aster_mace(), round_shield(),
+            falchion(), scimitar(), ember_blade(), moon_blade(), rune_blade()]
 
 
-BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2TrainingSword", "W2MoonDagger")
+BLADES = ("W2AsterLongsword", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2TrainingSword", "W2MoonDagger",
+          "W2AsterArming", "W2Falchion", "W2Scimitar", "W2EmberBlade", "W2MoonBlade", "W2RuneBlade")
 
 
 # ==================================================================== scene, checks, export

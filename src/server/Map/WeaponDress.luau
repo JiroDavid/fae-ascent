@@ -63,16 +63,16 @@ type Spec = { piece: string, at: Vector3, face: Vector3, s: number?, wall: boole
 
 local BARRACKS: { Spec } = {
 	-- the armoury end of the hall
-	{ piece = "DRackFloor", at = plan(9.5, 18.7), face = INTO_BACK, name = "SwordRack", fill = { "W2AsterLongsword", "W2AsterArming", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "WScimitar" }, box = Vector3.new(5.44, 4.2, 1.5) },
+	{ piece = "DRackFloor", at = plan(9.5, 18.7), face = INTO_BACK, name = "SwordRack", fill = { "W2AsterLongsword", "W2AsterArming", "W2ForgeGreatsword", "W2ElderLeafBlade", "W2MoonKatana", "W2Scimitar" }, box = Vector3.new(5.44, 4.2, 1.5) },
 	{ piece = "DRackPole", at = plan(15.4, 17.3), face = Vector3.new(-1, 0, 1).Unit, name = "PolearmStand", fill = { "W2AsterHalberd", "W2AsterStaff", "W2MoonGlaive", "W2ElderSpear" }, box = Vector3.new(2.4, 4.6, 2.4) },
-	{ piece = "DTrophy", at = plan(3.8, 17.6), face = INTO_BACK, name = "TrophyBlade", fill = { "WRuneBlade" }, box = Vector3.new(2.4, 3.1, 1.4) },
+	{ piece = "DTrophy", at = plan(3.8, 17.6), face = INTO_BACK, name = "TrophyBlade", fill = { "W2RuneBlade" }, box = Vector3.new(2.4, 3.1, 1.4) },
 	{ piece = "DScabStand", at = plan(16.2, 11.0), face = Vector3.new(-1, 0, 0), name = "ScabbardStand", fill = { "WScabbard", "WSaya", "WScabbard" }, box = Vector3.new(3.6, 3.4, 1.2) },
 	{ piece = "DShieldRail", at = plan(12.0, 11.0), face = Vector3.new(-1, 0, 0), wall = true, h = 7.2, name = "ShieldWall", floor = HALL, fill = { "W2RoundShield", "W2KnightShield", "W2RoundShield" } },
 	{ piece = "DRackWall", at = plan(14.0, -4.0), face = Vector3.new(0, 0, -1), wall = true, h = 3.2, name = "AxeRack", floor = HALL, fill = { "W2ForgeWarAxe", "W2ForgeWarhammer", "W2AsterMace" } },
 	-- the bunk hall: crossed swords over the bunks between the back windows, the order's mural on the west gable
 	{ piece = "DPlaque", at = plan(-34.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "W2AsterArming", "W2AsterArming", "W2RoundShield" }, ws = 1.45 },
 	{ piece = "DPlaque", at = plan(-22.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "W2AsterLongsword", "W2AsterLongsword", "W2KnightShield" }, ws = 1.15 },
-	{ piece = "DPlaque", at = plan(-10.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "WFalchion", "WFalchion", "WShieldKite" }, ws = 1.45 },
+	{ piece = "DPlaque", at = plan(-10.0, 14.0), face = INTO_BACK, wall = true, h = 8.3, floor = HALL, name = "CrossedSwords", fill = { "W2Falchion", "W2Falchion", "W2KnightShield" }, ws = 1.45 },
 	-- high in the west gable over the window, where nothing stands in front of it
 	{ piece = "DMural", at = plan(-40.0, 5.0), face = Vector3.new(1, 0, 0), wall = true, h = 15.0, name = "OrderMural", floor = HALL, s = 0.9 },
 	-- the training yard
@@ -169,7 +169,7 @@ end
 
 -- ============================================================ the Forge
 
-local FORGE_RACK = { "WEmberBlade", "W2ForgeGreatsword", "WFalchion", "WArming", "W2ForgeWarhammer", "W2ForgeWarAxe", "WLongsword", "WScimitar", "WGreatAxe" }
+local FORGE_RACK = { "W2EmberBlade", "W2ForgeGreatsword", "W2Falchion", "WArming", "W2ForgeWarhammer", "W2ForgeWarAxe", "WLongsword", "W2Scimitar", "WGreatAxe" }
 
 function Dress.forge(root: Instance?)
 	local fv = root or workspace:FindFirstChild("ForgeVibe")
@@ -287,7 +287,7 @@ function Dress.forge(root: Instance?)
 	local shrines = backup("ForgeShrineSwordsV")
 	for _, sh in fv:GetDescendants() do
 		if sh:IsA("Model") and sh.Name == "FSShrine" then
-			swapSword(sh, { "Steel", "Gold", "Cloth", "Timber" }, "WEmberBlade", "forge", 0.92, shrines, "ShrineBlade")
+			swapSword(sh, { "Steel", "Gold", "Cloth", "Timber" }, "W2EmberBlade", "forge", 0.92, shrines, "ShrineBlade")
 		end
 	end
 end
@@ -425,7 +425,7 @@ function Dress.moon(root: Instance?)
 				if clear(at + Vector3.new(0, 2.2, 0), Vector3.new(5, 3.6, 5), { sh }) then
 					local scf = CFrame.lookAt(at, at + look)
 					local m = Weapons.place("DSwordStone", scf, ds, "moon", mountain, "MoonBladeStone")
-					Weapons.mount("DSwordStone", scf, ds, 1, "WMoonBlade", 1.15, "moon", m)
+					Weapons.mount("DSwordStone", scf, ds, 1, "W2MoonBlade", 1.15, "moon", m)
 					Weapons.collider(m, scf * CFrame.new(0, 1.3 * ds, 0), Vector3.new(4.8, 2.6, 4.0) * ds)
 					break
 				end
@@ -442,7 +442,7 @@ function Dress.moon(root: Instance?)
 		table.sort(list, function(a, b)
 			return (a :: Model):GetPivot().X < (b :: Model):GetPivot().X
 		end)
-		local sets = { { "W2MoonKatana", "WMoonBlade", "W2MoonDagger" }, { "WFang", "W2MoonDagger", "WSaya" } }
+		local sets = { { "W2MoonKatana", "W2MoonBlade", "W2MoonDagger" }, { "WFang", "W2MoonDagger", "WSaya" } }
 		local used = 0
 		for _, st in list do
 			local plank = st:FindFirstChild("Plank") :: BasePart?
