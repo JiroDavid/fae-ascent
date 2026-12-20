@@ -268,12 +268,22 @@ local function band(
 	box(c, "Band", Vector3.new(x0 + w / 2 + proud / 2, y, z0), Vector3.new(proud, hgt, d), colour, mat, false)
 end
 
--- ashlar coursing: thin dark joints every 3.4 studs so the walls read as big laid blocks; backs face the rock
--- or the next house, so they go without
-local function courses(c: Ctx, x0: number, z0: number, w: number, d: number, y0: number, y1: number, doorX: number?)
+-- ashlar coursing: thin dark joints every 3.4 studs so the walls read as big laid blocks; house backs face the
+-- rock or the next house, so they go without unless the block stands free (towers)
+local function courses(
+	c: Ctx,
+	x0: number,
+	z0: number,
+	w: number,
+	d: number,
+	y0: number,
+	y1: number,
+	doorX: number?,
+	allRound: boolean?
+)
 	local y = y0 + 3.4
 	while y < y1 - 1 do
-		band(c, x0, z0, w, d, y, 0.3, 0.08, C.basalt, ROCK, true, doorX)
+		band(c, x0, z0, w, d, y, 0.3, 0.08, C.basalt, ROCK, not allRound, doorX)
 		y += 3.4
 	end
 end
@@ -1788,7 +1798,7 @@ function A.guildhall(c: Ctx, s: Spec)
 		for _, sg in { -1, 1 } do
 			local tx, tz = r.x0 + sg * (r.w / 2 - 6), r.z0 - r.d / 2 + 6
 			box(c, "Tower", Vector3.new(tx, th / 2, tz), Vector3.new(12, th, 12), C.stone, STONE, true)
-			courses(c, tx, tz, 12, 12, top, th - 2)
+			courses(c, tx, tz, 12, 12, top, th - 2, nil, true)
 			window(c, tx, th - 10, tz + 6.05, 0, 1, 2, 5)
 			box(c, "Corbel", Vector3.new(tx, th + 0.8, tz), Vector3.new(14, 1.6, 14), C.basalt, ROCK, true)
 			local ty = flatRoof(c, tx, tz, 14.4, 14.4, th + 1.6, 1.6, 3.6)
@@ -1956,7 +1966,7 @@ function A.tower(c: Ctx, s: Spec)
 		window(c, r.x0 + sw / 2 + 0.05, yy - 4, r.z0, 1, 0, 1.2, 3)
 		window(c, r.x0 - sw / 2 - 0.05, yy - 4, r.z0, -1, 0, 1.2, 3)
 	end
-	courses(c, r.x0, r.z0, sw, sd, top, shaftTop)
+	courses(c, r.x0, r.z0, sw, sd, top, shaftTop, nil, true)
 	for _, f in { 0.3, 0.62 } do
 		band(c, r.x0, r.z0, sw, sd, top + (shaftTop - top) * f, 1, 0.35, C.bronze, METAL)
 	end

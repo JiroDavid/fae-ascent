@@ -459,8 +459,17 @@ function ForgeDwarfTown.gate(root: Instance): number
 			"WedgePart",
 			CFrame.Angles(0, if sx > 0 then -math.pi / 2 else math.pi / 2, 0)
 		)
-		for y = 13, towerTop - 4, 4.2 do
-			part("Course", Vector3.new(tx, y, zf + 0.05), Vector3.new(19, 0.35, 0.12), C.basalt, rock, false)
+		for _, f in { 1, -1 } do
+			for y = 13, towerTop - 4, 4.2 do
+				part(
+					"Course",
+					Vector3.new(tx, y, z0 + f * (depth / 2 + 0.05)),
+					Vector3.new(19, 0.35, 0.12),
+					C.basalt,
+					rock,
+					false
+				)
+			end
 		end
 		part("Corbel", Vector3.new(tx, towerTop + 0.9, z0), Vector3.new(21.6, 1.8, depth + 2.6), C.basalt, rock, true)
 		part(
@@ -487,15 +496,17 @@ function ForgeDwarfTown.gate(root: Instance): number
 			slate,
 			true
 		)
-		for i = -2, 2 do
-			part(
-				"Merlon",
-				Vector3.new(tx + i * 4.2, towerTop + 6, zf + 1.3),
-				Vector3.new(2.2, 2.6, 1.4),
-				GATE_STONE,
-				slate,
-				false
-			)
+		for _, f in { 1, -1 } do
+			for i = -2, 2 do
+				part(
+					"Merlon",
+					Vector3.new(tx + i * 4.2, towerTop + 6, z0 + f * (depth / 2 + 0.6)),
+					Vector3.new(2.2, 2.6, 1.4),
+					GATE_STONE,
+					slate,
+					false
+				)
+			end
 		end
 		part(
 			"Roof",
@@ -507,21 +518,26 @@ function ForgeDwarfTown.gate(root: Instance): number
 		)
 		part("Brazier", Vector3.new(tx, towerTop + 3.5, z0), Vector3.new(4, 2, 4), C.bronze, metal, false)
 		part("BrazierGlow", Vector3.new(tx, towerTop + 4.6, z0), Vector3.new(3.2, 0.3, 3.2), C.ember, neon, false)
-		for _, y in { 22, 38 } do
-			part("Slit", Vector3.new(tx, y, zf + 0.1), Vector3.new(0.9, 4.5, 0.2), C.basalt, rock, false)
+		-- both faces: the town sees the inner one every day
+		for _, f in { 1, -1 } do
+			local fz = z0 + f * depth / 2
+			for _, y in { 22, 38 } do
+				part("Slit", Vector3.new(tx, y, fz + f * 0.1), Vector3.new(0.9, 4.5, 0.2), C.basalt, rock, false)
+			end
+			part("Panel", Vector3.new(tx, 48, fz + f * 0.3), Vector3.new(6, 7.5, 0.6), C.basalt, rock, false)
+			part("Sword", Vector3.new(tx, 47.4, fz + f * 0.7), Vector3.new(0.45, 5.4, 0.15), C.gold, metal, false)
+			part("SwordGuard", Vector3.new(tx, 49.4, fz + f * 0.75), Vector3.new(2, 0.45, 0.2), C.gold, metal, false)
+			part(
+				"Rune",
+				Vector3.new(tx, 50.6, fz + f * 0.75),
+				Vector3.new(0.9, 0.9, 0.15),
+				C.glow,
+				neon,
+				false,
+				nil,
+				CFrame.Angles(0, 0, math.rad(45))
+			)
 		end
-		part("Panel", Vector3.new(tx, 48, zf + 0.3), Vector3.new(6, 7.5, 0.6), C.basalt, rock, false)
-		part(
-			"Rune",
-			Vector3.new(tx, 49, zf + 0.65),
-			Vector3.new(2, 2, 0.15),
-			C.glow,
-			neon,
-			false,
-			nil,
-			CFrame.Angles(0, 0, math.rad(45))
-		)
-		part("Sword", Vector3.new(tx, 47, zf + 0.7), Vector3.new(0.4, 5, 0.15), C.gold, metal, false)
 		for _, hz in { 1, -1 } do
 			local a = Vector3.new(tx + sx * 10, towerTop + 7.5, z0 + hz * (depth / 2 + 0.6))
 			local b = a + Vector3.new(sx * 2, 2, 0)
@@ -572,6 +588,26 @@ function ForgeDwarfTown.gate(root: Instance): number
 	end
 	part("Wall", Vector3.new(0, 44, z0), Vector3.new(40, 22, depth), GATE_STONE, slate, true)
 	part("LintelBand", Vector3.new(0, 34, zf + 1.4), Vector3.new(36, 1, 0.6), C.bronze, metal, false)
+	local zb = z0 - depth / 2
+	part("LintelBand", Vector3.new(0, 34, zb - 1.4), Vector3.new(36, 1, 0.6), C.bronze, metal, false)
+	part("Panel", Vector3.new(0, 44, zb - 0.3), Vector3.new(13, 13, 0.6), C.basalt, rock, false)
+	part("Panel", Vector3.new(0, 44, zb - 0.55), Vector3.new(11.4, 11.4, 0.2), C.stoneLight, slate, false)
+	part("Sword", Vector3.new(0, 42.6, zb - 0.8), Vector3.new(0.9, 13, 0.3), C.gold, metal, false)
+	part("SwordGuard", Vector3.new(0, 47.4, zb - 0.9), Vector3.new(5.6, 0.9, 0.4), C.gold, metal, false)
+	part(
+		"Rune",
+		Vector3.new(0, 49.8, zb - 0.9),
+		Vector3.new(1.9, 1.9, 0.3),
+		C.glow,
+		neon,
+		false,
+		nil,
+		CFrame.Angles(0, 0, math.rad(45))
+	)
+	for _, sx in { -1, 1 } do
+		part("Lantern", Vector3.new(sx * 18.4, 14.4, zb - 2.6), Vector3.new(1.2, 1.8, 1.2), C.glow, neon, false)
+		part("Lantern", Vector3.new(sx * 18.4, 15.6, zb - 2.6), Vector3.new(1.7, 0.6, 1.7), C.bronze, metal, false)
+	end
 	for i = -4, 4 do
 		local x = i * 4
 		part(
