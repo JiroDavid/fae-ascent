@@ -34,8 +34,14 @@ local LOOK: { [string]: Look } = {
 		variant = "FA_cobble",
 		colours = hexes({ "C3B7A1", "B9AD97", "CABEA8", "BDB19B" }),
 	},
-	sett = { material = Enum.Material.Slate, variant = "FA_slate", colours = hexes({ "C3B7A1", "B9AD97", "CABEA8" }) },
-	kerb = { material = Enum.Material.Slate, variant = "FA_slate", colours = hexes({ "D3C8B2", "CFC4AE", "D8CDB8" }) },
+	-- setts read as a darker cobble course (CITY_STONE_DARK); FA_slate on a narrow strip read as wooden boards
+	sett = {
+		material = Enum.Material.Cobblestone,
+		variant = "FA_cobble",
+		colours = hexes({ "B9AD97", "B9AD97", "C3B7A1" }),
+	},
+	-- Sandstone reads near white in full sun, so kerbs and treads take the darkest CITY_STONE_DARK
+	kerb = { material = Enum.Material.Sandstone, variant = "", colours = hexes({ "B9AD97", "B9AD97", "C3B7A1" }) },
 	track = {
 		material = Enum.Material.Cobblestone,
 		variant = "FA_cobble",
@@ -46,18 +52,18 @@ local LOOK: { [string]: Look } = {
 		variant = "FA_cobble",
 		colours = hexes({ "DCD5C5", "D5CEBE", "E1DBCC", "D0C8B7", "D8D0BF" }),
 	},
-	square = { material = Enum.Material.Cobblestone, variant = "FA_cobble", colours = hexes({ "E4D8C0", "DDD1B9" }) },
+	square = { material = Enum.Material.Cobblestone, variant = "FA_cobble", colours = hexes({ "CDBFA5", "C6B89E" }) },
 	ashlar = {
 		material = Enum.Material.Sandstone,
 		variant = "",
 		colours = hexes({ "D3C8B2", "CABEA8", "CFC4AE" }),
 	},
 	step = {
-		material = Enum.Material.Limestone,
+		material = Enum.Material.Sandstone,
 		variant = "",
-		colours = hexes({ "C3B7A1", "B9AD97", "CABEA8", "BFB39D" }),
+		colours = hexes({ "B9AD97", "C3B7A1", "B9AD97", "B9AD97" }),
 	},
-	cap = { material = Enum.Material.Limestone, variant = "", colours = hexes({ "D3C8B2", "CFC4AE" }) },
+	cap = { material = Enum.Material.Sandstone, variant = "", colours = hexes({ "C8BCA6", "C3B7A1" }) },
 	drain = { material = Enum.Material.DiamondPlate, variant = "", colours = hexes({ "3A3634" }) },
 	dirt = { material = Enum.Material.Ground, variant = "", colours = hexes({ "8C7A5C", "857356" }) },
 	brick = { material = Enum.Material.Brick, variant = "", colours = hexes({ "C9644A", "BF5C41" }) },
@@ -967,8 +973,8 @@ end
 -- teal-green inlay circle and the four dashed cardinal lines over the field
 local PLAZA = Vector3.new(300, 0, -25)
 local PLAZA_GREEN: Look = {
-	material = Enum.Material.Slate,
-	variant = "FA_slate",
+	material = Enum.Material.Cobblestone,
+	variant = "FA_cobble",
 	colours = hexes({ "5E7F72", "67897B", "567569" }),
 }
 
@@ -1582,6 +1588,325 @@ local function lowerTerrain(entry: { line: Line, list: { Station }, st: any })
 	end
 end
 
+-- merging and collision -----------------------------------------------------------------------------------------------
+-- pieces that share a look, a thickness, an orientation and a plane and that meet edge to edge become one piece: the
+-- material texture carries the stone pattern, so a 3-stud flag and a 40-stud run of flags look the same
+local MERGE_MAX = 96
+local MERGE_SKIP = { Drain = true, Ramp = true }
+
+type Rect = { part: BasePart, a0: number, a1: number, b0: number, b1: number, d: number, area: number }
+
+local function q(v: number, s: number): number
+	return math.floor(v / s + 0.5)
+end
+
+local function mergeGroup(list: { Rect }, alongA: boolean): ({ Rect }, number)
+	local buckets: { [string]: { Rect } } = {}
+	for _, r in list do
+		local key = if alongA then q(r.b0, 0.05) .. ":" .. q(r.b1, 0.05) else q(r.a0, 0.05) .. ":" .. q(r.a1, 0.05)
+		buckets[key] = buckets[key] or {}
+		table.insert(buckets[key], r)
+	end
+	local out, merges = {}, 0
+	for _, b in buckets do
+		table.sort(b, function(x, y)
+			return if alongA then x.a0 < y.a0 else x.b0 < y.b0
+		end)
+		local cur: Rect? = nil
+		for _, r in b do
+			if cur then
+				local c = cur :: Rect
+				local touches = if alongA then r.a0 <= c.a1 + 0.02 else r.b0 <= c.b1 + 0.02
+				local long = if alongA then math.max(c.a1, r.a1) - c.a0 else math.max(c.b1, r.b1) - c.b0
+				if touches and long <= MERGE_MAX then
+					if alongA then
+						c.a1 = math.max(c.a1, r.a1)
+					else
+						c.b1 = math.max(c.b1, r.b1)
+					end
+					if r.area > c.area then
+						c.part.Color = r.part.Color
+					end
+					c.area += r.area
+					c.d = math.max(c.d, r.d)
+					r.part:Destroy()
+					merges += 1
+					continue
+				end
+				table.insert(out, c)
+			end
+			cur = r
+		end
+		if cur then
+			table.insert(out, cur)
+		end
+	end
+	return out, merges
+end
+
+function AsterPaving.consolidate(model: Model?): { [string]: number }
+	local target = model or workspace:FindFirstChild("AsterPaving") :: Model
+	local before = 0
+	local groups: { [string]: { Rect } } = {}
+	local axes: { [string]: { Vector3 } } = {}
+	for _, p in target:GetChildren() do
+		if not p:IsA("Part") or p.Shape ~= Enum.PartType.Block or MERGE_SKIP[p.Name] then
+			continue
+		end
+		before += 1
+		local cf, s = p.CFrame, p.Size
+		local v = { cf.XVector, cf.YVector, cf.ZVector }
+		local sz = { s.X, s.Y, s.Z }
+		local k = if s.Y <= s.X and s.Y <= s.Z then 2 elseif s.X <= s.Z then 1 else 3
+		local i = if k == 1 then 2 else 1
+		local j = if k == 3 then 2 else 3
+		local vi, vj, vn = v[i], v[j], v[k]
+		local rot = ""
+		for _, vec in { vi, vj, vn } do
+			rot ..= q(vec.X, 0.0005) .. "," .. q(vec.Y, 0.0005) .. "," .. q(vec.Z, 0.0005) .. ";"
+		end
+		local pos = cf.Position
+		local d = vn:Dot(pos)
+		local key = table.concat({
+			p.Name,
+			p.Material.Name,
+			p.MaterialVariant,
+			tostring(q(sz[k], 0.01)),
+			rot,
+			tostring(q(d, 0.03)),
+		}, "|")
+		if not groups[key] then
+			groups[key] = {}
+			axes[key] = { vi, vj, vn, Vector3.new(i, j, k) }
+		end
+		local a, b = vi:Dot(pos), vj:Dot(pos)
+		table.insert(groups[key], {
+			part = p,
+			a0 = a - sz[i] / 2,
+			a1 = a + sz[i] / 2,
+			b0 = b - sz[j] / 2,
+			b1 = b + sz[j] / 2,
+			d = d,
+			area = sz[i] * sz[j],
+		})
+	end
+	local merges = 0
+	local t0 = os.clock()
+	for key, list in groups do
+		if #list < 2 then
+			continue
+		end
+		local cur = list
+		for _ = 1, 3 do
+			local m1, m2
+			cur, m1 = mergeGroup(cur, true)
+			cur, m2 = mergeGroup(cur, false)
+			merges += m1 + m2
+			if m1 + m2 == 0 then
+				break
+			end
+		end
+		local ax = axes[key]
+		local vi, vj, vn, idx = ax[1], ax[2], ax[3], ax[4]
+		for _, r in cur do
+			local p = r.part
+			local s = p.Size
+			local sz = { s.X, s.Y, s.Z }
+			sz[idx.X] = r.a1 - r.a0
+			sz[idx.Y] = r.b1 - r.b0
+			local pos = vi * ((r.a0 + r.a1) / 2) + vj * ((r.b0 + r.b1) / 2) + vn * r.d
+			local rot = p.CFrame - p.CFrame.Position
+			p.Size = Vector3.new(sz[1], sz[2], sz[3])
+			p.CFrame = rot + pos
+		end
+		if os.clock() - t0 > 0.2 then
+			task.wait()
+			t0 = os.clock()
+		end
+	end
+	return { before = before, merges = merges, after = #target:GetChildren() }
+end
+
+-- the floor meshes themselves take the stone material ---------------------------------------------------------------
+-- a MeshPart shows its Material once its TextureID is cleared, so the foundation floors, the dense quarter's ground,
+-- walls and stairs and the plaza's stone rings carry the stone texture directly instead of thousands of flag and
+-- cladding parts laid over them. The old atlas is kept in attributes; undressMeshes() puts it back.
+local DRESS_COLOUR: { [string]: string } = {
+	flag = "D5CEBE",
+	cobble = "C3B7A1",
+	kerb = "B9AD97",
+	step = "B9AD97",
+	sett = "BDB19B",
+	square = "CDBFA5",
+	brick = "C9644A",
+	dirt = "8C7A5C",
+	ashlar = "C3B7A1",
+}
+
+local function dressTargets(): { [BasePart]: string }
+	local out: { [BasePart]: string } = {}
+	for _, c in workspace.AsterFoundation:GetChildren() do
+		if c:IsA("MeshPart") and string.sub(c.Name, 1, 10) == "AsterFloor" then
+			out[c] = "flag"
+		end
+	end
+	for _, c in workspace.AsterDenseGround:GetChildren() do
+		if not c:IsA("MeshPart") then
+			continue
+		end
+		local skip = false
+		for _, word in { "Water", "Glow", "Props", "Fountain", "Well" } do
+			if string.find(c.Name, word, 1, true) then
+				skip = true
+			end
+		end
+		if skip then
+			continue
+		end
+		if string.find(c.Name, "_Wall_%d") then
+			out[c] = "ashlar"
+			continue
+		end
+		for _, pair in LOOK_BY_NAME do
+			if string.find(c.Name, pair[1], 1, true) then
+				out[c] = pair[2]
+				break
+			end
+		end
+	end
+	for _, c in workspace.AsterPlaza:GetChildren() do
+		-- PlazaFloor_Body also holds the planter soil and the tree trunks, so it keeps its atlas
+		if c:IsA("MeshPart") and string.find(c.Name, "PlazaFloor_Stone") then
+			for _, pair in LOOK_BY_NAME do
+				if string.find(c.Name, pair[1], 1, true) then
+					out[c] = pair[2]
+					break
+				end
+			end
+		end
+	end
+	return out
+end
+
+function AsterPaving.dressMeshes(): number
+	local n = 0
+	for mesh, look in dressTargets() do
+		local lk = LOOK[look]
+		if not lk then
+			continue
+		end
+		if mesh:GetAttribute("PaveOrigTextureID") == nil then
+			mesh:SetAttribute("PaveOrigTextureID", mesh.TextureID)
+			mesh:SetAttribute("PaveOrigMaterial", mesh.Material.Name)
+			mesh:SetAttribute("PaveOrigVariant", mesh.MaterialVariant)
+			mesh:SetAttribute("PaveOrigColor", mesh.Color)
+		end
+		mesh.TextureID = ""
+		mesh.Material = lk.material
+		mesh.MaterialVariant = lk.variant
+		mesh.Color = Color3.fromHex(DRESS_COLOUR[look] or lk.colours[1]:ToHex())
+		n += 1
+	end
+	return n
+end
+
+function AsterPaving.undressMeshes(): number
+	local n = 0
+	for mesh in dressTargets() do
+		local tex = mesh:GetAttribute("PaveOrigTextureID")
+		if tex == nil then
+			continue
+		end
+		mesh.TextureID = tex
+		mesh.Material = (Enum.Material :: any)[mesh:GetAttribute("PaveOrigMaterial")]
+		mesh.MaterialVariant = mesh:GetAttribute("PaveOrigVariant") or ""
+		mesh.Color = mesh:GetAttribute("PaveOrigColor")
+		for _, a in { "PaveOrigTextureID", "PaveOrigMaterial", "PaveOrigVariant", "PaveOrigColor" } do
+			mesh:SetAttribute(a, nil)
+		end
+		n += 1
+	end
+	return n
+end
+
+-- a piece lying on collidable ground within a hair needs no collision of its own; raised stone (kerbs, steps, ramps, the
+-- odd piece bridging a hollow) keeps it so the feet stay on the stone
+local KEEP_SOLID = {
+	Kerb = true,
+	SquareKerb = true,
+	Threshold = true,
+	Ramp = true,
+	Step = true,
+	Nosing = true,
+	Landing = true,
+	PlazaStep = true,
+}
+
+function AsterPaving.collision(model: Model?): { [string]: number }
+	local target = model or workspace:FindFirstChild("AsterPaving") :: Model
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { target }
+	local function solidBelow(top: Vector3): number?
+		local o = top + Vector3.new(0, 1.5, 0)
+		for _ = 1, 8 do
+			local r = workspace:Raycast(o, Vector3.new(0, -6, 0), params)
+			if not r then
+				return nil
+			end
+			if r.Instance == workspace.Terrain or (r.Instance :: BasePart).CanCollide then
+				return r.Position.Y
+			end
+			o = r.Position - Vector3.new(0, 0.01, 0)
+		end
+		return nil
+	end
+	local kept, off = 0, 0
+	local t0 = os.clock()
+	for _, p in target:GetChildren() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		p.CanTouch = false
+		p.CastShadow = false
+		if KEEP_SOLID[p.Name] or p.Name == "Cladding" then
+			p.CanCollide = p.Name ~= "Cladding"
+			if p.CanCollide then
+				kept += 1
+			else
+				off += 1
+			end
+			continue
+		end
+		local cf, s = p.CFrame, p.Size
+		local flat = cf.YVector.Y > 0.9 and s.Y <= math.min(s.X, s.Z)
+		local ok = flat
+		if flat then
+			local hx, hz = math.max(s.X / 2 - 0.3, 0), math.max(s.Z / 2 - 0.3, 0)
+			for _, c in { { 0, 0 }, { hx, hz }, { -hx, hz }, { hx, -hz }, { -hx, -hz } } do
+				local top = cf * Vector3.new(c[1], s.Y / 2, c[2])
+				local y = solidBelow(top)
+				-- feet stand on the collider below, so more than a few hundredths shows as sunk shoes
+				if not y or math.abs(top.Y - y) > 0.08 then
+					ok = false
+					break
+				end
+			end
+		end
+		p.CanCollide = not ok
+		if ok then
+			off += 1
+		else
+			kept += 1
+		end
+		if os.clock() - t0 > 0.2 then
+			task.wait()
+			t0 = os.clock()
+		end
+	end
+	return { solid = kept, ghost = off }
+end
+
 function AsterPaving.backup(): string
 	local old = ServerStorage:FindFirstChild("HomelandOld") or Instance.new("Folder")
 	old.Name = "HomelandOld"
@@ -1624,7 +1949,26 @@ local function prepare()
 	end
 end
 
-function AsterPaving.build(opts: { fill: boolean?, terrain: boolean? }?): { [string]: number }
+-- terrain under every street corridor lowered again (AsterGarden's repaint and AsterSeam raise it over the stone)
+function AsterPaving.lowerCorridors(): number
+	prepare()
+	corridors = {}
+	local saved = root
+	root = Instance.new("Model")
+	for n, st in Data.streets do
+		table.insert(corridors, { line = lines[n], list = survey(st, lines[n]), st = st })
+		task.wait()
+	end
+	root:Destroy()
+	root = saved
+	for _, e in corridors do
+		lowerTerrain(e)
+	end
+	return #corridors
+end
+
+-- fill and clad are the old part-by-part passes; the floor meshes now carry the material themselves (dressMeshes)
+function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: boolean? }?): { [string]: number }
 	local o = opts or {}
 	prepare()
 	for k in stats do
@@ -1657,11 +2001,18 @@ function AsterPaving.build(opts: { fill: boolean?, terrain: boolean? }?): { [str
 			lowerTerrain(e)
 		end
 	end
-	if o.fill ~= false then
+	AsterPaving.dressMeshes()
+	if o.fill then
 		AsterPaving.fill()
 	end
-	AsterPaving.cladDense()
+	if o.clad then
+		AsterPaving.cladDense()
+	end
 	local out = table.clone(stats) :: any
+	local merged = AsterPaving.consolidate(root)
+	local solid = AsterPaving.collision(root)
+	out.merges = merged.merges
+	out.solid = solid.solid
 	out.parts = #root:GetChildren()
 	return out
 end
