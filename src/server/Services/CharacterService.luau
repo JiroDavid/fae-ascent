@@ -38,6 +38,9 @@ local function edge(from: number, to: number, energy: Color3, linger: number): B
 	trail.LightEmission = 0.6
 	trail.Color = ColorSequence.new(energy:Lerp(Color3.new(1, 1, 1), 0.7), energy)
 	trail.Transparency = NumberSequence.new(0.45, 1)
+	-- fine light streaks along the trail (art/fx_textures_v2.py, white so Color tints it)
+	trail.Texture = "rbxassetid://92195346912049"
+	trail.TextureMode = Enum.TextureMode.Stretch
 	trail.Enabled = false
 	trail.Parent = blade
 	local light = Instance.new("PointLight")

@@ -145,6 +145,23 @@ def shock_ring():
     return save("fx2_shock_ring", rgb, a)
 
 
+def swing_trail():
+    # the player's swing trail: a soft band across its width with fine light streaks running along it
+    w, h = 512, 128
+    x, y = grid(w, h)
+    n = noise(w, h, 4, 6, 31)
+    band = np.clip(1 - np.abs(y) ** 1.6, 0, 1)
+    lines = np.zeros_like(y)
+    for c, s, a in ((-0.55, 0.035, 0.5), (-0.15, 0.025, 0.7), (0.2, 0.03, 0.8), (0.62, 0.04, 0.55)):
+        lines += np.exp(-((y - c - (n - 0.5) * 0.08) / s) ** 2) * a
+    head = np.clip((x + 1) * 2.5, 0, 1)  # the newest end (u 0) stays bright, it fades along the length
+    a = np.clip(band * 0.45 + lines * 0.6, 0, 1) * (0.55 + 0.45 * (1 - (x + 1) / 2)) * head
+    rgb = np.clip(0.85 + lines * 0.3, 0, 1)
+    return save("fx2_swing_trail", rgb, a)
+
+
 os.makedirs(OUT, exist_ok=True)
-for f in (slash_streak, spark, star_flare, smoke_wisp, shock_ring):
-    print(f())
+ONLY = globals().get("ONLY")
+for f in (slash_streak, spark, star_flare, smoke_wisp, shock_ring, swing_trail):
+    if ONLY is None or f.__name__ in ONLY:
+        print(f())
