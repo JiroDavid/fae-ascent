@@ -517,7 +517,9 @@ function ForgeDwarfTown.gate(root: Instance): number
 			true
 		)
 		part("Brazier", Vector3.new(tx, towerTop + 3.5, z0), Vector3.new(4, 2, 4), C.bronze, metal, false)
-		part("BrazierGlow", Vector3.new(tx, towerTop + 4.6, z0), Vector3.new(3.2, 0.3, 3.2), C.ember, neon, false)
+		local coals =
+			part("BrazierGlow", Vector3.new(tx, towerTop + 4.3, z0), Vector3.new(3.2, 3.2, 3.2), C.ember, neon, false);
+		(coals :: Part).Shape = Enum.PartType.Ball
 		-- both faces: the town sees the inner one every day
 		for _, f in { 1, -1 } do
 			local fz = z0 + f * depth / 2

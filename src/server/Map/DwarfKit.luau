@@ -2009,7 +2009,7 @@ function A.tower(c: Ctx, s: Spec)
 		end
 	end
 	box(c, "Brazier", Vector3.new(r.x0, y + 0.8, r.z0), Vector3.new(3, 1.6, 3), C.bronze, METAL, false)
-	box(c, "BrazierGlow", Vector3.new(r.x0, y + 1.7, r.z0), Vector3.new(2.2, 0.3, 2.2), C.ember, NEON, false)
+	ball(c, "BrazierGlow", Vector3.new(r.x0, y + 1.4, r.z0), 2.4, C.ember, NEON, false)
 	table.insert(c.stacks, Vector3.new(r.x0, ry + 1, r.z0))
 end
 
