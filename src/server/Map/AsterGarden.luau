@@ -22,16 +22,23 @@ local LEAVES_FINE = "rbxassetid://85305255509373"
 local X0, Z0 = -1680, -392
 local CELL = 4
 local NX, NZ = 738, 233
-local DEPTH = 8
+-- deep enough that the coarser terrain drawn at a distance still reaches the surface over the isle
+local DEPTH = 14
 local FLOOR_Y, CEIL_Y = 16, 268
 local LIFT = 0.35
 
 local SLOT = { lawn = 52, lawn2 = 53, kerb = 54, gravel = 55, soil = 56, street = 57, flag = 58, apron = 59, yard = 60 }
 AsterGarden.Slot = SLOT
 
+-- a terrain slot tint renders much paler than its hex, so the lawn keeps the CITY_LAWN hue with more saturation
+local function turf(hex: string, v: number): Color3
+	local h = Color3.fromHex(hex):ToHSV()
+	return Color3.fromHSV(h, 0.57, v)
+end
+
 -- art/city_palette.py: CITY_LAWN, CITY_PAVE, CITY_STONE, CITY_STONE_DARK, CITY_TIMBER (the yard is timber and stone mixed)
-local LAWN = Color3.fromHex("8FA66E")
-local LAWN2 = Color3.fromHex("95AC74")
+local LAWN = turf("8FA66E", 0.56)
+local LAWN2 = turf("95AC74", 0.6)
 local KERB = Color3.fromHex("C3B7A1")
 local GRAVEL = Color3.fromHex("B9AD97")
 local SOIL = Color3.fromHex("866444")
@@ -42,7 +49,9 @@ local YARD = Color3.fromHex("A48D72")
 local HEDGE = Color3.fromHex("8FA66E")
 local BARK = Color3.fromHex("866444")
 
-local K_NONE, K_SOFT, K_PAVED, K_WALL, K_FOOT, K_EAVE = 0, 1, 2, 3, 4, 5
+local K_NONE, K_SOFT, K_PAVED, K_WALL, K_FOOT, K_EAVE, K_STEEP, K_SLAB = 0, 1, 2, 3, 4, 5, 6, 7
+-- the open rim of a building's own stone base or grounds: pale stone that read as a white halo round the house
+local SLAB_NAMES = { "Stone_Base", "Stone_Grounds" }
 local CORNERS = { { 1.8, 1.8 }, { -1.8, 1.8 }, { 1.8, -1.8 }, { -1.8, -1.8 } }
 local M_NONE, M_LAWN, M_LAWN2, M_KERB, M_GRAVEL, M_SOIL, M_STREET, M_FLAG, M_APRON, M_YARD =
 	0, 1, 2, 3, 4, 5, 6, 7, 8, 9
@@ -160,8 +169,8 @@ end
 
 function AsterGarden.slots()
 	local t = workspace.Terrain
-	t:SetMaterialSlot(SLOT.lawn, Enum.Material.LeafyGrass, "", LAWN)
-	t:SetMaterialSlot(SLOT.lawn2, Enum.Material.LeafyGrass, "", LAWN2)
+	t:SetMaterialSlot(SLOT.lawn, Enum.Material.Grass, "", LAWN)
+	t:SetMaterialSlot(SLOT.lawn2, Enum.Material.Grass, "", LAWN2)
 	t:SetMaterialSlot(SLOT.kerb, Enum.Material.Cobblestone, "FA_cobble", KERB)
 	t:SetMaterialSlot(SLOT.gravel, Enum.Material.Pavement, "", GRAVEL)
 	t:SetMaterialSlot(SLOT.soil, Enum.Material.Ground, "", SOIL)
@@ -283,14 +292,10 @@ local function chamfer(seed: (number) -> boolean): { number }
 	return d
 end
 
-function AsterGarden.scan(): Grid
-	local grounds = groundModels()
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Include
-	rays.FilterDescendantsInstances = grounds
-	rays.RespectCanCollide = true
+-- everything that is not ground or planting: buildings, walls, props
+local function standing(): ({ Instance }, OverlapParams)
 	local skip: { Instance } = { workspace.Terrain }
-	for _, g in grounds do
+	for _, g in groundModels() do
 		table.insert(skip, g)
 	end
 	for _, n in { "AsterGround", "AsterGreen", "AsterDenseGreen", "AsterGarden" } do
@@ -303,6 +308,29 @@ function AsterGarden.scan(): Grid
 	over.FilterType = Enum.RaycastFilterType.Exclude
 	over.FilterDescendantsInstances = skip
 	over.RespectCanCollide = true
+	return skip, over
+end
+
+function AsterGarden.scan(): Grid
+	local grounds = groundModels()
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = grounds
+	rays.RespectCanCollide = true
+	local skip, over = standing()
+	-- mesh bounds are far bigger than the meshes (an academy's base is 208 studs square), so a bounds hit is
+	-- confirmed against the real collision shape with this probe
+	local probe = Instance.new("Part")
+	probe.Name = "AsterGroundProbe"
+	probe.Anchored = true
+	probe.CanCollide = false
+	probe.CanTouch = false
+	probe.CanQuery = false
+	probe.Transparency = 1
+	probe.Size = Vector3.new(3.6, 5.6, 3.6)
+	probe.Parent = workspace
+	table.insert(skip, probe)
+	over.FilterDescendantsInstances = skip
 	local roof = RaycastParams.new()
 	roof.FilterType = Enum.RaycastFilterType.Exclude
 	roof.FilterDescendantsInstances = skip
@@ -342,13 +370,27 @@ function AsterGarden.scan(): Grid
 							top = h.Position.Y
 						end
 					end
-					grid.gy[k + 1] = math.min(top, hit.Position.Y + 3)
+					grid.gy[k + 1] = math.min(top, hit.Position.Y + 4)
 					if hit.Normal.Y < 0.5 then
-						kind = K_NONE
+						kind = K_STEEP
 					else
 						local found = workspace:GetPartBoundsInBox(CFrame.new(x, hit.Position.Y + 3.4, z), box, over)
 						if #found > 0 then
+							probe.CFrame = CFrame.new(x, hit.Position.Y + 3.4, z)
+							found = workspace:GetPartsInPart(probe, over)
+						end
+						if #found > 0 then
 							kind = K_FOOT
+							local seen = workspace:Raycast(Vector3.new(x, 440, z), down, roof)
+							if
+								seen
+								and seen.Normal.Y > 0.9
+								and seen.Position.Y < hit.Position.Y + 4
+								and matches(seen.Instance.Name, SLAB_NAMES)
+							then
+								kind = K_SLAB
+								grid.gy[k + 1] = seen.Position.Y
+							end
 						elseif workspace:Raycast(hit.Position + Vector3.new(0, 0.5, 0), up, roof) then
 							kind = K_EAVE
 						elseif inPlot(boxes, x, z) then
@@ -365,6 +407,7 @@ function AsterGarden.scan(): Grid
 			task.wait()
 		end
 	end
+	probe:Destroy()
 	local kind = grid.kind
 	grid.dPaved = chamfer(function(k)
 		return buffer.readu8(kind, k) == K_PAVED
@@ -372,7 +415,7 @@ function AsterGarden.scan(): Grid
 	task.wait()
 	grid.dFoot = chamfer(function(k)
 		local v = buffer.readu8(kind, k)
-		return v == K_FOOT or v == K_WALL or v == K_EAVE
+		return v == K_FOOT or v == K_WALL or v == K_EAVE or v == K_SLAB
 	end)
 	return grid
 end
@@ -397,7 +440,7 @@ local function inPoly(x: number, z: number, poly: { { number } }): boolean
 end
 
 -- the plan's ground: cobbled street, kerb, flagstone square, barracks yard, or a named garden
-local function planner(): (number, number) -> (number, string?, number)
+local function planner(): (number, number) -> (number, string?, number, number)
 	local buckets: { [number]: { { any } } } = {}
 	for _, st in Plan.streets do
 		for n = 1, #st.pts - 1 do
@@ -420,7 +463,7 @@ local function planner(): (number, number) -> (number, string?, number)
 		end
 		boxes[n] = { x0, z0, x1, z1 }
 	end
-	return function(x: number, z: number): (number, string?, number)
+	return function(x: number, z: number): (number, string?, number, number)
 		local edge, name = math.huge, nil
 		for _, seg in buckets[(math.floor(x / 40) + 200) * 1000 + math.floor(z / 40) + 200] or {} do
 			local e = segDist(x, z, seg) - seg[5]
@@ -429,22 +472,22 @@ local function planner(): (number, number) -> (number, string?, number)
 			end
 		end
 		if edge < 0 then
-			return M_STREET, name, 0
+			return M_STREET, name, 0, edge
 		elseif edge < 1.8 then
-			return M_KERB, name, 0
+			return M_KERB, name, 0, edge
 		end
 		for n, a in Plan.areas do
 			local b = boxes[n]
 			if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] and inPoly(x, z, a.poly) then
 				if a.name == "Barracks Yard" then
-					return M_YARD, nil, 0
+					return M_YARD, nil, 0, edge
 				elseif a.kind == "garden" then
-					return M_LAWN, nil, n
+					return M_LAWN, nil, n, edge
 				end
-				return M_FLAG, nil, 0
+				return M_FLAG, nil, 0, edge
 			end
 		end
-		return M_NONE, nil, 0
+		return M_NONE, nil, 0, edge
 	end
 end
 
@@ -511,16 +554,87 @@ local function insideMap(grid: Grid)
 	end
 end
 
+-- the castle's two gardens get their own formal planting (see formal), never a park green or street trees
+local FORMAL = { ["Royal Garden"] = true, ["Castle Lawn"] = true }
+local function formalCell(grid: Grid, k: number): boolean
+	local g = buffer.readu8(grid.garden, k)
+	return g > 0 and FORMAL[Plan.areas[g].name] == true
+end
+
+local ROYAL = { x = 808, z = 168, sx = 100, sz = 58 }
+
+-- the four parterre beds of the Royal Garden, inside their hedges: the lawn stops at the hedge and the soil lies
+-- on the floor itself, because a flat bed cannot follow the lawn's soft voxel surface
+local function inRoyalBed(x: number, z: number): boolean
+	local dx, dz = math.abs(x - ROYAL.x), math.abs(z - ROYAL.z)
+	return dx > 11.5 and dx < 60.5 and dz > 11.5 and dz < 36.5
+end
+
 -- every open cell inside the wall gets its ground: the plan first, then kerbs on the paving, aprons round the
 -- buildings, lawn; outside the wall the rock of the isle stays bare
 local function ground(grid: Grid)
 	local plan = planner()
 	local kind, mat = grid.kind, grid.mat
+	local skip, over = standing()
+	local probe = Instance.new("Part")
+	probe.Name = "AsterGroundProbe"
+	probe.Anchored = true
+	probe.CanCollide = false
+	probe.CanTouch = false
+	probe.CanQuery = false
+	probe.Transparency = 1
+	probe.Size = Vector3.new(3.6, 5.6, 3.6)
+	probe.Parent = workspace
+	table.insert(skip, probe)
+	over.FilterDescendantsInstances = skip
+	local function occupied(x: number, y: number, z: number): boolean
+		probe.CFrame = CFrame.new(x, y + 3.4, z)
+		return #workspace:GetPartBoundsInBox(probe.CFrame, probe.Size, over) > 0
+			and #workspace:GetPartsInPart(probe, over) > 0
+	end
+	local lane = buffer.create(NX * NZ)
+	local laneY: { [number]: number } = {}
 	for j = 0, NZ - 1 do
 		for i = 0, NX - 1 do
 			local k = idx(i, j)
 			local v = buffer.readu8(kind, k)
-			if (v ~= K_SOFT and v ~= K_EAVE) or not grid.inside(i, j) then
+			if not grid.inside(i, j) then
+				continue
+			end
+			if v == K_PAVED then
+				local x, z = cellCentre(i, j)
+				local m, _, garden, edge = plan(x, z)
+				local floor = string.sub(grid.street[k] or "", 1, 10) == "AsterFloor"
+				if m == M_LAWN and garden > 0 then
+					-- the castle's formal gardens sit on the floor mesh, whose painted lawn is a flat checker: grass
+					-- goes over it, lifted clear of the flat floor right under it
+					if not inRoyalBed(x, z) and not occupied(x, grid.gy[k + 1], z) then
+						buffer.writeu8(grid.garden, k, garden)
+						buffer.writeu8(mat, k, M_LAWN)
+						grid.gy[k + 1] += 1.3
+					end
+				elseif floor and (m == M_NONE or m == M_KERB or (m == M_STREET and edge > -0.6)) then
+					-- the pale flags the floor mesh lays beside its lanes read as a white halo: the lane keeps its
+					-- own flags and kerb, everything beside it gets the city's cobble
+					if not occupied(x, grid.gy[k + 1], z) then
+						buffer.writeu8(mat, k, if m == M_NONE then M_APRON else M_KERB)
+						grid.gy[k + 1] += 0.5
+					end
+				elseif m == M_STREET then
+					buffer.writeu8(lane, k, 1)
+					laneY[k] = grid.gy[k + 1]
+				end
+				-- a lane gets a hidden layer of cobble a little under its surface: far away, where terrain is drawn
+				-- coarse, the ground either side would otherwise bridge over it
+				if buffer.readu8(lane, k) == 1 and not occupied(x, grid.gy[k + 1], z) then
+					buffer.writeu8(mat, k, M_STREET)
+					grid.gy[k + 1] -= 1.2
+				end
+				continue
+			elseif v == K_SLAB then
+				buffer.writeu8(mat, k, M_APRON)
+				continue
+			elseif v ~= K_SOFT and v ~= K_EAVE and v ~= K_STEEP then
 				continue
 			end
 			if v == K_EAVE then
@@ -546,12 +660,10 @@ local function ground(grid: Grid)
 				buffer.writeu8(grid.garden, k, garden)
 			end
 			if m == M_NONE or m == M_LAWN then
-				if grid.dPaved[k + 1] <= 1.01 then
+				if v ~= K_STEEP and grid.dPaved[k + 1] <= 1.01 then
 					m = M_KERB
-				elseif grid.dFoot[k + 1] <= 2.01 and garden == 0 then
+				elseif v ~= K_STEEP and grid.dFoot[k + 1] <= 2.01 and garden == 0 then
 					m = M_APRON
-				elseif buffer.readu8(grid.plot, k) == 1 then
-					m = M_LAWN2
 				else
 					m = M_LAWN
 				end
@@ -562,6 +674,7 @@ local function ground(grid: Grid)
 			task.wait()
 		end
 	end
+	probe:Destroy()
 	-- a paved strip runs under the edges of whatever stands on the ground, so no bare isle shows round the walls
 	local dGround = chamfer(function(k)
 		return buffer.readu8(mat, k) ~= M_NONE
@@ -569,6 +682,49 @@ local function ground(grid: Grid)
 	for k = 0, NX * NZ - 1 do
 		if buffer.readu8(kind, k) == K_FOOT and dGround[k + 1] <= 2.01 and buffer.readu8(mat, k) == M_NONE then
 			buffer.writeu8(mat, k, M_APRON)
+		end
+	end
+	task.wait()
+	-- the isle mesh is drawn a little above its collision shape, so the ground sits clear of it; a little lower
+	-- next to a wall so nothing creeps in at a door
+	for k = 0, NX * NZ - 1 do
+		local v = buffer.readu8(kind, k)
+		if buffer.readu8(mat, k) ~= M_NONE and (v == K_SOFT or v == K_STEEP) then
+			grid.gy[k + 1] += if grid.dFoot[k + 1] > 1.5 then 0.6 else 0.4
+		end
+	end
+	-- where a cobbled street runs on to a flagged lane of the floor mesh, a band of kerb stone marks the join and
+	-- tucks just under the lane's edge, so the lane's own crisp edge draws the line instead of a ragged lip
+	local dLane = chamfer(function(k)
+		return buffer.readu8(lane, k) == 1
+	end)
+	for j = 0, NZ - 1 do
+		for i = 0, NX - 1 do
+			local k = idx(i, j)
+			local m = buffer.readu8(mat, k)
+			if
+				dLane[k + 1] > 1.5
+				or buffer.readu8(lane, k) == 1
+				or (m ~= M_STREET and m ~= M_KERB and m ~= M_APRON)
+			then
+				continue
+			end
+			if m == M_STREET then
+				buffer.writeu8(mat, k, M_KERB)
+			end
+			local low = math.huge
+			for dj = -2, 2 do
+				for di = -2, 2 do
+					local a, b = i + di, j + dj
+					local y = if a >= 0 and b >= 0 and a < NX and b < NZ then laneY[idx(a, b)] else nil
+					if y then
+						low = math.min(low, y)
+					end
+				end
+			end
+			if low < math.huge then
+				grid.gy[k + 1] = math.min(grid.gy[k + 1], low - 0.3)
+			end
 		end
 	end
 	task.wait()
@@ -589,7 +745,13 @@ local function findParks(grid: Grid): { Park }
 	local cand = {}
 	for k = 0, NX * NZ - 1 do
 		local d = grid.dLawn[k + 1]
-		if d >= 8 and d < 1e5 and buffer.readu8(grid.plot, k) == 0 then
+		if
+			d >= 8
+			and d < 1e5
+			and buffer.readu8(grid.plot, k) == 0
+			and buffer.readu8(grid.garden, k) == 0
+			and buffer.readu8(grid.kind, k) ~= K_STEEP
+		then
 			table.insert(cand, k)
 		end
 	end
@@ -602,6 +764,8 @@ local function findParks(grid: Grid): { Park }
 		local g = buffer.readu8(grid.garden, k)
 		if
 			g > 0
+			and not FORMAL[Plan.areas[g].name]
+			and buffer.readu8(grid.kind, k) ~= K_STEEP
 			and buffer.readu8(grid.mat, k) == M_LAWN
 			and (not seed[g] or grid.dLawn[k + 1] > grid.dLawn[seed[g] + 1])
 		then
@@ -612,10 +776,7 @@ local function findParks(grid: Grid): { Park }
 		local d = grid.dLawn[k + 1]
 		if d >= 5 then
 			local name = Plan.areas[g].name
-			local style = if name == "Cloister Garden"
-				then "rose"
-				elseif name == "Royal Garden" then "royal"
-				else "green"
+			local style = if name == "Cloister Garden" then "rose" else "green"
 			table.insert(
 				parks,
 				{ i = k % NX, j = k // NX, r = d, ring = math.clamp(math.floor(d * 0.6), 4, 11), style = style }
@@ -729,7 +890,12 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 	local claimed = buffer.create(NX * NZ)
 	local GREEN = { [M_LAWN] = true, [M_LAWN2] = true, [M_SOIL] = true, [M_GRAVEL] = true }
 	local function soft(i: number, j: number): boolean
-		return i >= 0 and j >= 0 and i < NX and j < NZ and GREEN[buffer.readu8(mat, idx(i, j))] == true
+		return i >= 0
+			and j >= 0
+			and i < NX
+			and j < NZ
+			and GREEN[buffer.readu8(mat, idx(i, j))] == true
+			and buffer.readu8(grid.kind, idx(i, j)) ~= K_STEEP
 	end
 	local function y(i: number, j: number): number
 		return grid.gy[idx(i, j) + 1] + LIFT
@@ -763,15 +929,13 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 				local spoke = math.abs(di) <= 0 or math.abs(dj) <= 0
 				buffer.writeu8(claimed, k, pi)
 				local m = buffer.readu8(mat, k)
-				if m ~= M_LAWN then
+				if m ~= M_LAWN or buffer.readu8(grid.plot, k) == 1 then
 					continue
 				end
 				if r <= 2.3 then
 					m = M_SOIL
 				elseif r <= 3.4 or spoke or cheb == R then
 					m = M_GRAVEL
-				elseif cheb < R then
-					m = if ((di + dj) // 2) % 2 == 0 then M_LAWN else M_LAWN2
 				end
 				buffer.writeu8(mat, k, m)
 			end
@@ -779,20 +943,16 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 		add(p.i, p.j, "parkTree", { style = p.style })
 		local flowers = if p.style == "rose" then "asterrose" else "aster"
 		local px, pz = cellCentre(p.i, p.j)
-		-- two planted rings round the tree: low clumps inside, a taller ring of rows and roses outside
-		for ring, count in { [4.6] = 8, [7.4] = 12 } do
-			for a = 0, count - 1 do
-				local ang = a * math.pi * 2 / count + ring
-				local outer = ring > 5
-				addAt(px + math.cos(ang) * ring, pz + math.sin(ang) * ring, "bed", {
-					home = flowers,
-					piece = if p.style == "rose"
-						then "FlRose"
-						elseif outer then (if a % 2 == 0 then "FlRow" else "FlBuds")
-						else (if a % 2 == 0 then "FlClumpA" else "FlClumpB"),
-					yaw = ang + math.pi / 2,
-				})
-			end
+		-- one ring of big rows and clumps round the tree, close enough that the blooms run together
+		local ring = 6.2
+		for a = 0, 7 do
+			local ang = a * math.pi / 4 + pi * 0.37
+			addAt(px + math.cos(ang) * ring, pz + math.sin(ang) * ring, "bed", {
+				home = flowers,
+				piece = if p.style == "rose" then "FlRose" elseif a % 2 == 0 then "FlRow" else "FlClumpA",
+				yaw = ang + math.pi / 2,
+				scale = 1.8,
+			})
 		end
 		local h = R - 1
 		for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
@@ -824,22 +984,17 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 				end
 			end
 			local ci, cj = p.i + q[1] * math.ceil(h / 2), p.j + q[2] * math.ceil(h / 2)
-			-- a cross-shaped corner bed in one colour per quarter, filled edge to edge
+			-- a corner bed in one colour per quarter: one big planting on a patch of soil
 			if soft(ci, cj) then
 				local homes = { "astergold", "astercream", "asternavy", "aster" }
-				local home = if p.style == "rose" then "asterrose" else homes[(q[1] + 1) + (q[2] + 1) // 2 + 1]
+				local quarter = (q[1] + 1) + (q[2] + 1) // 2 + 1
+				local home = if p.style == "rose" then "asterrose" else homes[quarter]
 				local pieces = if p.style == "rose"
 					then { "FlRose", "FlRose", "FlRose", "FlRose" }
 					elseif p.style == "botanic" then { "FlLily", "FlHead", "FlBuds", "FlRose" }
 					else { "FlClumpB", "FlClumpA", "FlBuds", "FlClumpA" }
-				if add(ci, cj, "bed", { home = home, piece = pieces[1], yaw = 0, big = true }) then
+				if add(ci, cj, "bed", { home = home, piece = pieces[quarter], yaw = quarter, scale = 2.3 }) then
 					buffer.writeu8(mat, idx(ci, cj), M_SOIL)
-					for n, o in { { q[1], 0 }, { 0, q[2] } } do
-						local bi, bj = ci + o[1], cj + o[2]
-						if soft(bi, bj) and add(bi, bj, "bed", { home = home, piece = pieces[n % 4 + 1], yaw = n }) then
-							buffer.writeu8(mat, idx(bi, bj), M_SOIL)
-						end
-					end
 				end
 			end
 		end
@@ -862,7 +1017,13 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 	for j = 0, NZ - 1 do
 		for i = 0, NX - 1 do
 			local k = idx(i, j)
-			if buffer.readu8(mat, k) ~= M_LAWN or buffer.readu8(claimed, k) ~= 0 then
+			if
+				buffer.readu8(mat, k) ~= M_LAWN
+				or buffer.readu8(claimed, k) ~= 0
+				or buffer.readu8(grid.kind, k) == K_STEEP
+				or buffer.readu8(grid.plot, k) == 1
+				or formalCell(grid, k)
+			then
 				continue
 			end
 			local dw, df = grid.dWalk[k + 1], grid.dFoot[k + 1]
@@ -896,7 +1057,11 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 			local k = idx(i, j)
 			if buffer.readu8(grid.plot, k) == 1 then
 				local x, z = cellCentre(i, j)
-				if (z - Z0) % 16 == 10 and buffer.readu8(mat, k) == M_LAWN2 then
+				if
+					(z - Z0) % 16 == 10
+					and buffer.readu8(mat, k) == M_LAWN
+					and buffer.readu8(grid.kind, k) ~= K_STEEP
+				then
 					buffer.writeu8(mat, k, M_SOIL)
 					if
 						(x - X0) % 16 == 10
@@ -915,6 +1080,19 @@ local function layout(grid: Grid, parks: { Park }): { Spot }
 		end
 	end
 	return spots
+end
+
+-- lawn is one green with broad soft patches of the second shade; the castle lawns are mown in wide stripes
+local function lawnSlot(grid: Grid, i: number, j: number): number
+	local x, z = cellCentre(i, j)
+	local g = buffer.readu8(grid.garden, idx(i, j))
+	local name = if g > 0 then Plan.areas[g].name else ""
+	if name == "Royal Garden" then
+		return if ((x + z) // 24) % 2 == 0 then SLOT.lawn else SLOT.lawn2
+	elseif name == "Castle Lawn" then
+		return if (x // 16) % 2 == 0 then SLOT.lawn else SLOT.lawn2
+	end
+	return if math.noise(x / 110, z / 110, 7.3) > 0.18 then SLOT.lawn2 else SLOT.lawn
 end
 
 -- writes the terrain layer in 64-cell tiles, leaving any terrain that is not Aster's own alone
@@ -960,6 +1138,7 @@ local function paint(grid: Grid)
 						-- a voxel's surface renders half a voxel above its occupancy level
 						local top = grid.gy[k + 1] + LIFT - 2
 						local bottom = top - DEPTH
+						local slot = if m == M_LAWN then lawnSlot(grid, ti + x - 1, tj + z - 1) else MAT_SLOT[m]
 						for yy = 1, sy do
 							local vy = y0 + (yy - 1) * 4
 							if vy + 4 <= bottom or vy >= top then
@@ -967,7 +1146,7 @@ local function paint(grid: Grid)
 							end
 							local o = if vy + 4 <= top then 1 else math.max(0.15, (top - vy) / 4)
 							if mi[x][yy][z] == 0 or mine[mi[x][yy][z]] then
-								mi[x][yy][z] = MAT_SLOT[m]
+								mi[x][yy][z] = slot
 								occ[x][yy][z] = o
 							end
 						end
@@ -1015,8 +1194,9 @@ local function leafy(source: MeshPart, tex: string): MeshPart
 	return p
 end
 
--- the kit canopy alone reads as a few flat cards; leaf clumps round and over it give a full, rounded crown
-local function crown(m: Model, name: string, s: number, count: number, rng: Random, over: OverlapParams)
+-- the kit canopy alone reads as a few flat cards; a big leaf clump over it (and a few round it on park trees)
+-- gives a full, rounded crown
+local function crown(m: Model, name: string, s: number, count: number, rng: Random, over: OverlapParams, big: number?)
 	local sp = SPECIES[name]
 	local source = loadTrees()[sp.bush]
 	local l = m:FindFirstChild("Leaves") :: BasePart
@@ -1040,8 +1220,14 @@ local function crown(m: Model, name: string, s: number, count: number, rng: Rand
 	end
 	local top = leafy(source, sp.tex)
 	top.Name = "Crown"
-	top.Size = source.Size * s * 1.3
-	top.CFrame = CFrame.new(cen + Vector3.new(0, size.Y * 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local k = big or 1.3
+	top.Size = source.Size * s * Vector3.new(k * 1.08, k, k)
+	top.CFrame = CFrame.new(cen + Vector3.new(0, size.Y * (0.15 + 0.12 * k), 0))
+		* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	if #workspace:GetPartBoundsInBox(top.CFrame, top.Size * 0.8, over) > 0 then
+		top.Size = source.Size * s * 1.3
+		top.CFrame = CFrame.new(cen + Vector3.new(0, size.Y * 0.3, 0)) * top.CFrame.Rotation
+	end
 	top.Parent = m
 end
 
@@ -1130,7 +1316,8 @@ local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z
 	local along = Vector3.new(x2 - x1, 0, z2 - z1)
 	local len = along.Magnitude
 	local dir = if len > 0.1 then along.Unit else Vector3.xAxis
-	local n = math.max(1, math.ceil((len - 1) / 3.8))
+	local n = math.max(1, math.ceil((len - 1) / 8.5))
+	local seg = (len - 1.6) / n
 	-- every bush sits on the ground under it, so the hedge follows a slope instead of sinking into it
 	local rays = floorRays()
 	local heights = table.create(n, base)
@@ -1159,10 +1346,12 @@ local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z
 		local f = (t - 0.5) / n - 0.5
 		local leaf = leafy(source, LEAVES_FINE)
 		leaf.Name = "HedgeLeaves"
-		leaf.Size = Vector3.new(3.4, 4.0, 5.0) * rng:NextNumber(0.94, 1.06)
+		-- one long leaf piece per stretch of about 8 studs, each a little taller or shorter so the row is lumpy
+		local tall = rng:NextNumber(3.8, 4.5)
+		leaf.Size = Vector3.new(3.4 * rng:NextNumber(0.95, 1.08), tall, math.max(5, seg + 1.6))
 		leaf.CFrame = p.CFrame
-			* CFrame.new(0, heights[t] + 1.6 - mid.Y, f * (len - 1.6))
-			* CFrame.Angles(0, (if t % 2 == 0 then math.pi else 0) + rng:NextNumber(-0.12, 0.12), 0)
+			* CFrame.new(rng:NextNumber(-0.12, 0.12), heights[t] + tall / 2 - 0.4 - mid.Y, f * (len - 1.6))
+			* CFrame.Angles(0, (if t % 2 == 0 then math.pi else 0) + rng:NextNumber(-0.04, 0.04), 0)
 		leaf.Parent = model
 	end
 	model.PrimaryPart = p
@@ -1228,10 +1417,11 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 			end
 			local key = STAT[s.kind]
 			local m = tree(into, name, at, scale, rng:NextNumber(0, math.pi * 2))
-			local clumps = if s.kind == "parkTree" then 5 elseif s.kind == "streetTree" then 3 else 1
+			local clumps = if s.kind == "parkTree" then 2 else 0
+			local big = if s.kind == "parkTree" then 1.6 elseif s.kind == "streetTree" then 1.75 else 1.4
 			if canopyClear(m, over) then
 				stats[key] += 1
-				crown(m, name, scale, clumps, rng, over)
+				crown(m, name, scale, clumps, rng, over, big)
 			else
 				local ok = false
 				for _, k in { 0.8, 0.65 } do
@@ -1244,7 +1434,7 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 				end
 				if ok then
 					stats[key] += 1
-					crown(m, name, (m.PrimaryPart :: BasePart).Size.X / 9, clumps, rng, over)
+					crown(m, name, (m.PrimaryPart :: BasePart).Size.X / 9, clumps, rng, over, big)
 				else
 					m:Destroy()
 					stats.rejected += 1
@@ -1255,7 +1445,7 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 			stats.hedges += 1
 		elseif s.kind == "bed" then
 			local e = s.extra
-			local sc = if e.big then 1.7 else 1.35
+			local sc = e.scale or 1.35
 			Flora.place(
 				e.piece,
 				CFrame.new(at) * CFrame.Angles(0, e.yaw + rng:NextNumber(-0.3, 0.3), 0),
@@ -1274,7 +1464,6 @@ local function plant(spots: { Spot }, grid: Grid, root: Instance): { [string]: n
 	return stats
 end
 
-local ROYAL = { x = 808, z = 168, sx = 100, sz = 58 }
 local CLOISTER = { x0 = -282, x1 = -128, z = -366 }
 local CASTLE_LAWN = { x = 674, z = 118, sx = 30, sz = 44 }
 
@@ -1290,6 +1479,9 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 	trunks.FilterType = Enum.RaycastFilterType.Include
 	trunks.FilterDescendantsInstances = { trees, folder("Orchard", root), hedges }
 	local noGlow = { Glow = true, Glow2 = true }
+	local bare = RaycastParams.new()
+	bare.FilterType = Enum.RaycastFilterType.Include
+	bare.FilterDescendantsInstances = groundModels()
 	local function floorAt(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -400, 0), rays)
 		if not hit or classify(hit.Instance) == K_WALL then
@@ -1304,8 +1496,11 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 			and #workspace:GetPartBoundsInBox(box, size, over) == 0
 			and #workspace:GetPartBoundsInBox(box, size, trunks) == 0
 	end
-	local function flower(piece: string, home: string, x: number, z: number, yaw: number, sc: number)
+	local function flower(piece: string, home: string, x: number, z: number, yaw: number, sc: number, base: number?)
 		local y = floorAt(x, z)
+		if y and base then
+			y = math.max(y, base)
+		end
 		if y and clear(x, y, z, 1.2) then
 			Flora.place(piece, CFrame.new(x, y - 0.1, z) * CFrame.Angles(0, yaw, 0), sc, home, beds, rng, noGlow)
 			stats.beds += 1
@@ -1326,7 +1521,7 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 			if y and clear(x, y, z, 3) then
 				local m = tree(trees, "OakB", Vector3.new(x, y - 0.2, z), 1.6, rng:NextNumber(0, math.pi * 2))
 				if canopyClear(m, over) then
-					crown(m, "OakB", 1.6, 3, rng, over)
+					crown(m, "OakB", 1.6, 0, rng, over, 1.7)
 					stats.trees += 1
 				else
 					m:Destroy()
@@ -1347,8 +1542,20 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 			hedgeRun(lo, zhi, hi, zhi)
 			hedgeRun(lo, zlo + 2.6, lo, zhi - 2.6)
 			hedgeRun(hi, zlo + 2.6, hi, zhi - 2.6)
-			local y = floorAt((lo + hi) / 2, (zlo + zhi) / 2)
-			if y then
+			-- the bed follows the slope of the floor under it: a plane through its four corners
+			local cx, cz = (lo + hi) / 2, (zlo + zhi) / 2
+			local h: { number } = {}
+			for _, c in { { lo + 2, zlo + 2 }, { hi - 2, zlo + 2 }, { lo + 2, zhi - 2 }, { hi - 2, zhi - 2 } } do
+				local hit = workspace:Raycast(Vector3.new(c[1], 400, c[2]), Vector3.new(0, -400, 0), bare)
+				if hit then
+					table.insert(h, hit.Position.Y)
+				end
+			end
+			if #h == 4 then
+				local y = (h[1] + h[2] + h[3] + h[4]) / 4
+				local sx = ((h[2] + h[4]) - (h[1] + h[3])) / 2 / (hi - lo - 4)
+				local sz = ((h[3] + h[4]) - (h[1] + h[2])) / 2 / (zhi - zlo - 4)
+				local up = Vector3.new(-sx, 1, -sz).Unit
 				local soil = Instance.new("Part")
 				soil.Name = "BedSoil"
 				soil.Anchored = true
@@ -1357,21 +1564,23 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 				soil.CanTouch = false
 				soil.Material = Enum.Material.Ground
 				soil.Color = SOIL
-				soil.Size = Vector3.new(hi - lo - 2.4, 0.2, zhi - zlo - 2.4)
-				soil.CFrame = CFrame.new((lo + hi) / 2, y + 0.08, (zlo + zhi) / 2)
+				soil.Size = Vector3.new(hi - lo - 2.4, 1.2, zhi - zlo - 2.4)
+				soil.CFrame = CFrame.fromMatrix(Vector3.new(cx, y - 0.15, cz), Vector3.new(1, sx, 0).Unit, up)
 				soil.Parent = beds
-			end
-			for row = 1, 3 do
-				local z = zlo + row * (zhi - zlo) / 4
-				for x = lo + 5, hi - 4, 4.6 do
-					flower(if row == 2 then "FlRow" else "FlClumpA", colours[n], x, z, 0, 1.6)
+				-- three rows of big low clumps per bed, close enough that the blooms read as one massed planting
+				for row = 1, 3 do
+					local z = zlo + row * (zhi - zlo) / 4
+					for x = lo + 5 + (row % 2) * 2.5, hi - 4, 6.4 do
+						local top = y + 0.45 + sx * (x - cx) + sz * (z - cz)
+						flower("FlClumpB", colours[n], x, z, rng:NextNumber(0, math.pi * 2), 2.7, top)
+					end
 				end
 			end
 		end
 	end
-	for a = 0, 9 do
-		local ang = a * math.pi / 5
-		flower("FlRose", "asterrose", R.x + math.cos(ang) * 5, R.z + math.sin(ang) * 5, ang, 1.4)
+	for a = 0, 5 do
+		local ang = a * math.pi / 3
+		flower("FlRose", "asterrose", R.x + math.cos(ang) * 5, R.z + math.sin(ang) * 5, ang, 1.8)
 	end
 	local L = CASTLE_LAWN
 	for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
@@ -1380,30 +1589,30 @@ local function formal(root: Instance, over: OverlapParams, rays: RaycastParams, 
 		if y and clear(x, y, z, 3) then
 			local m = tree(trees, "OakA", Vector3.new(x, y - 0.2, z), 1.5, rng:NextNumber(0, math.pi * 2))
 			if canopyClear(m, over) then
-				crown(m, "OakA", 1.5, 3, rng, over)
+				crown(m, "OakA", 1.5, 0, rng, over, 1.7)
 				stats.trees += 1
 			else
 				m:Destroy()
 			end
 		end
 	end
-	for a = 0, 11 do
-		local ang = a * math.pi / 6
-		local ring = if a % 2 == 0 then 4 else 6.5
+	for a = 0, 7 do
+		local ang = a * math.pi / 4
+		local ring = if a % 2 == 0 then 4.5 else 6.5
 		flower(
 			if a % 2 == 0 then "FlClumpA" else "FlRow",
 			if a % 2 == 0 then "astergold" else "asternavy",
 			L.x + math.cos(ang) * ring,
 			L.z + math.sin(ang) * ring,
 			ang + math.pi / 2,
-			1.5
+			1.8
 		)
 	end
 	local C = CLOISTER
 	for _, dz in { -5, 5 } do
-		for x = C.x0, C.x1, 3.2 do
+		for x = C.x0, C.x1, 5.4 do
 			if (x - C.x0) % 32 < 26 then
-				flower("FlRose", "asterrose", x, C.z + dz, rng:NextNumber(0, math.pi * 2), 1.35)
+				flower("FlRose", "asterrose", x, C.z + dz, rng:NextNumber(0, math.pi * 2), 1.75)
 			end
 		end
 	end
@@ -1437,6 +1646,8 @@ function AsterGarden.build(): { [string]: any }
 	report.parks = #parks
 	local spots = layout(grid, parks)
 	paint(grid)
+	-- freshly written voxels take a moment to reach the physics world; planting raycasts the new ground
+	task.wait(3)
 	local root = Instance.new("Model")
 	root.Name = "AsterGarden"
 	root.Parent = workspace
