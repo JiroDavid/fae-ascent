@@ -504,6 +504,67 @@ function AsterSeam.squares(): string
 	return table.concat(out, "; ")
 end
 
+-- the voxel terrain is coarser than a tread, so it must stay below every flight or only the step ends show
+function AsterSeam.stairs(): number
+	setupRays()
+	local CityPlots = require(game:GetService("ReplicatedStorage").Shared.Data.CityPlots) :: any
+	local t = workspace.Terrain
+	local cleared = 0
+	for _, stair in CityPlots.foundation.stairs do
+		-- the plan is in Blender axes: studio X is mirrored, studio Z is plan Y
+		local a = Vector2.new(-stair.from[1], stair.from[2])
+		local b = Vector2.new(-stair.to[1], stair.to[2])
+		local dir = (b - a).Unit
+		local len, half = (b - a).Magnitude, stair.width / 2 + 2
+		local lo, hi = a:Min(b) - Vector2.one * (half + 4), a:Max(b) + Vector2.one * (half + 4)
+		local top = math.max(stair.z_from, stair.z_to)
+		local bottom = math.min(stair.z_from, stair.z_to)
+		local region = Region3.new(Vector3.new(lo.X, bottom - 16, lo.Y), Vector3.new(hi.X, top + 24, hi.Y))
+			:ExpandToGrid(4)
+		local origin = region.CFrame.Position - region.Size / 2
+		local v = t:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" }) :: any
+		local mi, occ = v.SolidMaterialIndex, v.SolidOccupancy
+		for x = 1, v.Size.X do
+			for z = 1, v.Size.Z do
+				local c = Vector2.new(origin.X + (x - 0.5) * 4, origin.Z + (z - 0.5) * 4)
+				local along, across = (c - a):Dot(dir), math.abs((c - a):Cross(dir))
+				if along < -2 or along > len + 2 or across > half then
+					continue
+				end
+				local low: number? = nil
+				for _, ox in { -1.6, 0, 1.6 } do
+					for _, oz in { -1.6, 0, 1.6 } do
+						local y = height(c.X + ox, c.Y + oz, floorRay)
+						if y and y > bottom - 6 and y < top + 6 and (not low or y < low) then
+							low = y
+						end
+					end
+				end
+				if not low then
+					continue
+				end
+				local level = low - 3
+				for y = 1, v.Size.Y do
+					local vy = origin.Y + (y - 1) * 4
+					if mi[x][y][z] == 0 or vy + 4 <= level then
+						continue
+					end
+					local keep = math.min(occ[x][y][z], (level - vy) / 4)
+					if keep < 0.15 then
+						mi[x][y][z], occ[x][y][z] = 0, 0
+					else
+						occ[x][y][z] = keep
+					end
+					cleared += 1
+				end
+			end
+		end
+		t:WriteVoxelChannels(region, 4, { SolidMaterialIndex = mi, SolidOccupancy = occ })
+		task.wait()
+	end
+	return cleared
+end
+
 function AsterSeam.backup(): string
 	local old = ServerStorage:FindFirstChild("HomelandOld") or Instance.new("Folder")
 	old.Name = "HomelandOld"
@@ -551,6 +612,7 @@ function AsterSeam.build(): { bands: number, stones: number }
 			stones += 1
 		end
 	end
+	AsterSeam.stairs()
 	return { bands = bands, stones = stones }
 end
 
