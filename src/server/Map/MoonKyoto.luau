@@ -328,6 +328,14 @@ local function pavilion(m: Model, cf: CFrame, w: number, d: number, h: number, r
 		local rise = floorH * k / steps
 		part(m, "Step", cf * CFrame.new(0, rise / 2, -(d / 2 + 0.6 + (steps - k) * 1.0)), Vector3.new(5, rise, 1.0), STONE, Enum.Material.Brick)
 	end
+	-- the Blender frame and irimoya roof (MoonPavilionKit) for the dojo and the water pavilion; the bell pavilion is
+	-- dressed once its bell hangs
+	local kitName = if w == 18 then "PavDojo" elseif w == 13 then "PavWater" else nil
+	if kitName then
+		pcall(function()
+			(require(script.Parent.MoonPavilionKit) :: any).dress(m, cf * CFrame.new(0, floorH + 0.15, 0), kitName)
+		end)
+	end
 	return (cf * CFrame.new(0, floorH + 0.3, 0)).Position
 end
 
@@ -499,6 +507,9 @@ function MoonKyoto.temple(c: Vector3, r: number, dir: Vector3)
 	pavilion(bell, bcf * CFrame.Angles(0, math.pi, 0), 8, 8, 8.5, ROOF, 1.0)
 	deco(part(bell, "Bell", bcf * CFrame.new(0, 6.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(3.6, 3.2, 3.2), Color3.fromRGB(96, 104, 98), Enum.Material.Metal, Enum.PartType.Cylinder))
 	deco(part(bell, "Striker", bcf * CFrame.new(2.6, 6.2, 0), Vector3.new(4, 0.5, 0.5), TIMBER, Enum.Material.WoodPlanks))
+	pcall(function()
+		(require(script.Parent.MoonPavilionKit) :: any).dress(bell, bcf * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 1.15, 0), "PavBell")
+	end)
 	S.reserveBox(CFrame.new(bellAt), Vector3.new(6, 0, 6))
 	MoonKyoto.koiPond(c - side * (r * 0.5) + dir * (r * 0.4), 7, 5, 0.3)
 	S.reserveBox(CFrame.new(c - side * (r * 0.5) + dir * (r * 0.4)), Vector3.new(8, 0, 6))
