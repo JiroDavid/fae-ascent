@@ -38,7 +38,7 @@ local NpcLines: {
 				"Cool it slow, dear. Everything worth keeping was cooled slow.",
 			},
 			grenmar = {
-				"Terran? Then the mountain already listens to you. You just have not asked it anything yet.",
+				"Feel that? The mountain already listens to you. You just have not asked it anything yet.",
 				"I teach Stone Wall. Stamp, lift, hold. A wall of living rock between you and whatever comes.",
 				"Step into the ring when you are ready. We start with one stone and end with a rampart.",
 				"No hurry. The mountain took an age to stand. You may take an afternoon.",

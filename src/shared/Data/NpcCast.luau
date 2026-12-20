@@ -93,7 +93,7 @@ Cast.named = {
 		pos = Vector3.new(1791.8, 18.3, -3301.5),
 		yaw = facing(Vector3.new(1791, 0, -3301), FORGE_DOCK),
 		lines = {
-			"Terran? Then the mountain already listens to you. You just have not asked it anything yet.",
+			"Feel that? The mountain already listens to you. You just have not asked it anything yet.",
 			"I teach Stone Wall. Stamp, lift, hold. A wall of living rock between you and whatever comes.",
 			"Step into the ring when you are ready. We start with one stone and end with a rampart.",
 		},
