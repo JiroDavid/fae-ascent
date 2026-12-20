@@ -1782,6 +1782,11 @@ function AsterGarden.build(): { [string]: any }
 	report.parks = #parks
 	local spots = layout(grid, parks)
 	paint(grid)
+	-- the repaint raises ground over the laid street stone; put the corridors back under it before planting
+	if workspace:FindFirstChild("AsterPaving") then
+		local Paving = require(script.Parent.AsterPaving) :: any
+		report.corridors = Paving.lowerCorridors()
+	end
 	-- freshly written voxels take a moment to reach the physics world; planting raycasts the new ground
 	task.wait(3)
 	local root = Instance.new("Model")
@@ -1789,6 +1794,15 @@ function AsterGarden.build(): { [string]: any }
 	root.Parent = workspace
 	report.planted = plant(spots, grid, root)
 	report.formal = formal(root, plantOver(root), floorRays(), Random.new(23))
+	-- knee-high blooms add nothing to the shadow map but hundreds of casters
+	local beds = root:FindFirstChild("Flowerbeds")
+	if beds then
+		for _, d in beds:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CastShadow = false
+			end
+		end
+	end
 	report.parts = AsterGarden.parts(root)
 	local counts = {}
 	for k = 0, NX * NZ - 1 do

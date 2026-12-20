@@ -44,6 +44,9 @@ local STRUCTURAL = {
 	Monument_Blade = true,
 }
 
+-- art/out/ids_surface.json: the SetPieces surface kit with the steel blade (97294994371081 is superseded)
+local SETPIECES_SURFACE_ID = 111549278987611
+
 local groundRay = RaycastParams.new()
 local function setupRays()
 	local inc: { Instance } = { workspace.Terrain }
@@ -538,6 +541,10 @@ function AsterMonument.build(): { [string]: number }
 	if #backup:GetChildren() == 0 then
 		backup:Destroy()
 	end
+	-- the kit pieces come in with the flat atlas; the surfaces pass (stone, steel blade, metal) goes back on
+	local Surface = require(script.Parent.AsterSurface) :: any
+	local data = require(script.Parent.AsterSurfaceData.SetPieces) :: any
+	counts.surface = Surface.apply("AsterSetPieces", data, SETPIECES_SURFACE_ID) :: any
 	local parts = 0
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then

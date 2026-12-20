@@ -580,7 +580,12 @@ function AsterSeam.backup(): string
 	return copy.Name
 end
 
-function AsterSeam.build(): { bands: number, stones: number }
+function AsterSeam.build(force: boolean?): { bands: number, stones: number }
+	-- superseded by AsterPaving: retopo() raises terrain over the laid stone and the sett bands double the paving
+	assert(
+		force or not workspace:FindFirstChild("AsterPaving"),
+		"AsterSeam is superseded by AsterPaving; use AsterRebuild.run() (pass force to build it anyway)"
+	)
 	local plan = AsterSeam.plan()
 	local old = workspace:FindFirstChild("AsterSeam")
 	if old then
