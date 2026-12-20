@@ -105,6 +105,20 @@ local SQUARES: { [string]: { Place } } = {
 		p("Square_Planter", -79, 8, 0),
 		p("Square_Planter", -1, 8, 0),
 	},
+	HarbourQuay = {
+		p("Market_Crates_1", -931, 125, 0.3),
+		p("Market_Barrels_1", -938, 128, 2.1),
+		p("Market_Crates_2", -894, 125, 1.4),
+		p("Market_Barrels_1", -887, 129, -0.6),
+		p("Square_Lamp", -941, 152, 0),
+		p("Square_Lamp", -883, 152, 0),
+	},
+	BarracksYard = {
+		p("Square_Lamp", 745, -205, math.pi),
+		p("Square_Lamp", 835, -205, math.pi),
+		p("Square_Lamp", 745, -167, 0),
+		p("Square_Lamp", 835, -167, 0),
+	},
 	CastleForecourt = {
 		f("Square_Lamp", 758, -40, 771, -28),
 		f("Square_Lamp", 758, -16, 771, -28),
