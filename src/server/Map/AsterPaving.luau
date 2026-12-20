@@ -853,6 +853,15 @@ function quadSlab(
 		end
 		return
 	end
+	if math.abs(pa) > 0.18 or math.abs(pu) > 0.18 then
+		-- still straddling a step or hole at the smallest size: lay it level rather than as a standing shard
+		local ys = {}
+		for _, p in samples do
+			table.insert(ys, p[3])
+		end
+		table.sort(ys)
+		y0, pa, pu = ys[math.ceil(#ys / 2)], 0, 0
+	end
 	local c = Vector3.new((x0 + x1) / 2, 0, (z0 + z1) / 2)
 	planeSlab(
 		name,
