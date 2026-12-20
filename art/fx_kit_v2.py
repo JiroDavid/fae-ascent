@@ -88,6 +88,28 @@ class Mesh:
         rings.append([top] * sides)
         self.loft(rings, True, False, M)
 
+    def bar(self, p0, p1, w0, w1=None, th=0.03):
+        """a flat strip on the xy plane from p0 to p1, w0 wide at p0 and w1 at p1, th thick"""
+        p0, p1 = V(p0[0], p0[1], 0), V(p1[0], p1[1], 0)
+        d = (p1 - p0)
+        if d.length < 1e-6:
+            return
+        s = V(-d.y, d.x, 0).normalized()
+        w1 = w0 if w1 is None else w1
+        q = [p0 + s * w0 / 2, p1 + s * w1 / 2, p1 - s * w1 / 2, p0 - s * w0 / 2]
+        verts = [v + V(0, 0, th / 2) for v in q] + [v - V(0, 0, th / 2) for v in q]
+        self.add(verts, [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]])
+
+    def band(self, r0, r1, th, n=64):
+        rings = []
+        for i in range(n):
+            a = i / n * TAU
+            c, s_ = math.cos(a), math.sin(a)
+            rings.append([V(c * r0, s_ * r0, th / 2), V(c * r1, s_ * r1, th / 2), V(c * r1, s_ * r1, -th / 2),
+                          V(c * r0, s_ * r0, -th / 2)])
+        rings.append(rings[0])
+        self.loft(rings, False, False)
+
 
 def crescent():
     m = Mesh()
@@ -163,12 +185,61 @@ def star4():
     return m
 
 
+def rune_circle():
+    m = Mesh()
+    th = 0.03
+    # two bands with a ring of glyphs between them, an eight-point star inside, a small star at the centre
+    m.band(0.93, 1.0, th, 72)
+    m.band(0.66, 0.7, th, 64)
+    m.band(0.3, 0.33, th, 40)
+    glyphs = [((0, -1), (0, 1)), ((-1, -1), (1, 1)), ((-1, 1), (0, -1), (1, 1)), ((-1, 0), (1, 0), (0, 1)),
+              ((0, -1), (0, 1), (1, 1)), ((-1, -1), (0, 1), (1, -1))]
+    for k in range(24):
+        a = (k + 0.5) / 24 * TAU
+        c = V(math.cos(a), math.sin(a), 0) * 0.815
+        rad, tan = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0)
+        g = glyphs[k % len(glyphs)]
+        pts = [c + tan * x * 0.045 + rad * y * 0.065 for x, y in g]
+        for p0, p1 in zip(pts, pts[1:]):
+            m.bar(p0, p1, 0.022, th=th)
+    for k in range(8):
+        a0, a1 = k / 8 * TAU, (k + 3) / 8 * TAU
+        m.bar((math.cos(a0) * 0.66, math.sin(a0) * 0.66), (math.cos(a1) * 0.66, math.sin(a1) * 0.66), 0.028, th=th)
+    m.star(0.26, 0.08, 4, th, 0.0, phase=math.pi / 4)
+    return m
+
+
+def crack():
+    m = Mesh()
+    rnd = random.Random(7)
+    th = 0.04
+    # jagged cracks running out from the centre, each splitting once or twice
+    def run(p, a, length, w, depth):
+        steps = 5
+        for i in range(steps):
+            a += rnd.uniform(-0.45, 0.45)
+            seg = length / steps * rnd.uniform(0.8, 1.2)
+            q = (p[0] + math.cos(a) * seg, p[1] + math.sin(a) * seg)
+            w1 = w * (1 - (i + 1) / (steps + 0.6))
+            m.bar(p, q, w * (1 - i / (steps + 0.6)) + 0.004, w1 + 0.004, th)
+            if depth > 0 and i in (1, 3) and rnd.random() < 0.8:
+                run(q, a + rnd.choice((-1, 1)) * rnd.uniform(0.5, 0.9), length * 0.45, w1 * 0.8, depth - 1)
+            p = q
+    for k in range(7):
+        a = k / 7 * TAU + rnd.uniform(-0.2, 0.2)
+        run((0.0, 0.0), a, rnd.uniform(0.75, 0.95), 0.09, 1)
+    m.star(0.16, 0.07, 7, th, 0.0)
+    return m
+
+
 BUILD = {
     "fx2_crescent": (crescent, "Crescent Wave and big slashes: a sharp crescent with trailing wisps, flat, bulging forward"),
     "fx2_starburst": (starburst, "Starfall landing: an eight-point star lying on the ground"),
     "fx2_shockring": (shock_ring, "ground shock ring with shards standing up round it"),
     "fx2_afterimage": (afterimage, "Void Step: a cluster of dark shards left where the body was"),
     "fx2_star4": (star4, "upright four-point star for hit flashes and falling stars"),
+    "fx2_rune_circle": (rune_circle, "floor brand: a magic circle of two bands, glyphs and an eight-point star, lying flat"),
+    "fx2_crack": (crack, "earth brand: jagged cracks running out from the impact point, lying flat"),
 }
 
 

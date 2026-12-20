@@ -276,15 +276,21 @@ local function circle(h: Hit, at: Vector3, radius: number, time: number)
 	task.delay(0.07, Fx.ring, at, radius * 0.7, h.el.light, time * 0.8)
 end
 
+-- the friend kit's floor marks when they are in the place, otherwise the v2 ones (art/fx_kit_v2.py)
+local function pick(name: string): string
+	return if Fx.has(name) then name else (name:gsub("^fx_", "fx2_"))
+end
+
 -- glowing marks on the floor that show exactly where the hit was
 local function brand(h: Hit, floor: CFrame, radius: number, time: number)
 	local up = floor * CFrame.new(0, 0.12, 0)
+	local CRACK_MESH, RUNE_MESH = pick("fx_crack"), pick("fx_rune_circle")
 	if h.kind == "earth" then
 		local crack =
-			linger("fx_crack", up, Vector3.new(radius, 0.6, radius), CRACK, time + 0.4, 0, Enum.Material.SmoothPlastic)
+			linger(CRACK_MESH, up, Vector3.new(radius, 0.6, radius), CRACK, time + 0.4, 0, Enum.Material.SmoothPlastic)
 		if crack then
 			linger(
-				"fx_crack",
+				CRACK_MESH,
 				up * CFrame.Angles(0, 1.1, 0),
 				Vector3.new(radius * 0.7, 3, radius * 0.7),
 				h.el.main,
@@ -294,11 +300,11 @@ local function brand(h: Hit, floor: CFrame, radius: number, time: number)
 			return
 		end
 	end
-	local rune = linger("fx_rune_circle", up, Vector3.new(radius, 2, radius), h.el.main, time + 0.2, math.rad(50))
+	local rune = linger(RUNE_MESH, up, Vector3.new(radius, 2, radius), h.el.main, time + 0.2, math.rad(50))
 	if rune then
 		rune.Transparency = 0.1
 		linger(
-			"fx_rune_circle",
+			RUNE_MESH,
 			up * CFrame.new(0, 0.05, 0),
 			Vector3.new(radius * 0.55, 2, radius * 0.55),
 			h.el.light,
