@@ -3,8 +3,17 @@
 -- pixels across but still cost render time, so an emitter only runs while the camera is within reach of it.
 local RunService = game:GetService("RunService")
 
-local ROOTS =
-	{ "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "ElderHarbour", "ForgeCity", "ForgeDock", "AsterLife" }
+local ROOTS = {
+	"ForgeVibe",
+	"ElderVibe",
+	"MoonVibe",
+	"MoonHarbour",
+	"ElderHarbour",
+	"ForgeCity",
+	"ForgeDock",
+	"AsterLife",
+	"LandFalls",
+}
 local REACH = 140
 -- smoke columns read from across a town, so they get a longer reach
 local SMOKE_REACH = 260
