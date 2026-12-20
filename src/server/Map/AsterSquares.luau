@@ -211,7 +211,8 @@ end
 
 function AsterSquares.build(): number
 	local inc: { Instance } = { workspace.Terrain }
-	for _, n in { "AsterIsle", "AsterFoundation" } do
+	-- the laid stone stands up to a stud proud of the foundation floor, so pieces rest on the paving, not in it
+	for _, n in { "AsterIsle", "AsterFoundation", "AsterPaving", "AsterDenseGround", "AsterPlaza" } do
 		local m = workspace:FindFirstChild(n)
 		if m then
 			table.insert(inc, m)

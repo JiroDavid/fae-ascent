@@ -88,7 +88,8 @@ local function dress(part: MeshPart, mat: string)
 		part.Material = Enum.Material.SmoothPlastic
 		part.Color = Color3.new(1, 1, 1)
 		part.DoubleSided = true
-		part.CastShadow = mat ~= "Vine"
+		-- the inner leaf mass sits inside the outer one, so only the outer cards cast the crown's shadow
+		part.CastShadow = mat ~= "Vine" and mat ~= "LeavesDeep"
 		local look = Instance.new("SurfaceAppearance")
 		look.AlphaMode = Enum.AlphaMode.Transparency
 		look.ColorMap = TEX[card[1]]
@@ -106,7 +107,7 @@ local function dress(part: MeshPart, mat: string)
 	local plain = PLAIN[mat]
 	part.Material = plain and plain[1] or Enum.Material.SmoothPlastic
 	part.Color = plain and plain[2] or Color3.new(1, 1, 1)
-	part.CastShadow = mat ~= "LeafCore"
+	part.CastShadow = mat ~= "LeafCore" and mat ~= "Fruit"
 end
 
 -- the trunk as one cylinder: as wide as the low colliders, up to the first limbs
