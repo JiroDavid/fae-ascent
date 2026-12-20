@@ -140,6 +140,9 @@ local function rayParams(water: boolean): RaycastParams
 end
 local SOLID = rayParams(false)
 local WET = rayParams(true)
+local rockParams = OverlapParams.new()
+rockParams.FilterType = Enum.RaycastFilterType.Exclude
+rockParams.FilterDescendantsInstances = { terrain }
 
 local function waterAt(x: number, z: number): number?
 	local hit = workspace:Raycast(Vector3.new(x, 1500, z), Vector3.new(0, -1700, 0), WET)
@@ -373,7 +376,16 @@ local function dress(parent: Instance, site: Site, pts: { Point }, look: Look): 
 	local function solid(p: Vector3): boolean
 		local c = Vector3.new(math.floor(p.X / STEP), math.floor(p.Y / STEP), math.floor(p.Z / STEP)) * STEP
 		local _, occ = terrain:ReadVoxels(Region3.new(c, c + Vector3.one * STEP), STEP)
-		return occ[1][1][1] > 0.5
+		if occ[1][1][1] > 0.5 then
+			return true
+		end
+		-- cliff rock pieces count as rock too, so the ribbon passes in front of them, never behind
+		for _, rock in workspace:GetPartBoundsInBox(CFrame.new(p), Vector3.new(2, 2, 2), rockParams) do
+			if rock.CanCollide and string.find(rock.Name, "Rock") then
+				return true
+			end
+		end
+		return false
 	end
 	for _ = 1, 3 do
 		for _, s in list do
@@ -608,12 +620,12 @@ local function pool(foot: Vector3, radius: number, look: Look): number
 					local d = Vector2.new(p.X - foot.X, p.Z - foot.Z).Magnitude
 					-- pebble bed inside the bowl, a narrow wet rim above the waterline, nothing wider
 					local edge = radius + 2 + math.noise(p.X / 7, p.Z / 7) * 2
-					if mat[x][y][z] == 3 and d < radius + 9 then
-						-- the rim boulders are filled as plain slate; they take the homeland's wet rock instead
-						mat[x][y][z] = look.wet
-					elseif p.Y <= level + 1 and d < edge then
+					-- the rim boulders are filled as plain slate; they take the homeland's wet rock instead
+					local boulder = mat[x][y][z] == 3 and d < radius + 9
+					local rim = p.Y > level + 1 and p.Y < level + 8 and d < edge + 1.5
+					if p.Y <= level + 1 and d < edge and not boulder then
 						mat[x][y][z] = look.bed
-					elseif p.Y > level + 1 and p.Y < level + 8 and d < edge + 1.5 then
+					elseif boulder or rim then
 						mat[x][y][z] = look.wet
 					end
 				end
@@ -755,7 +767,66 @@ local function folderOf(parent: Instance, name: string): Folder
 	return f :: Folder
 end
 
-function LandFalls.build(home: string?, only: string?): { string }
+local function encode(pts: { Point }): string
+	local out = table.create(#pts)
+	for i, p in pts do
+		out[i] =
+			string.format("%.2f,%.2f,%.2f,%.3f,%.3f,%.3f", p.at.X, p.at.Y, p.at.Z, p.normal.X, p.normal.Y, p.normal.Z)
+	end
+	return table.concat(out, ";")
+end
+
+local function decode(text: string): { Point }
+	local pts = {}
+	for chunk in string.gmatch(text, "[^;]+") do
+		local v = string.split(chunk, ",")
+		table.insert(pts, {
+			at = Vector3.new(tonumber(v[1]) :: number, tonumber(v[2]) :: number, tonumber(v[3]) :: number),
+			normal = Vector3.new(tonumber(v[4]) :: number, tonumber(v[5]) :: number, tonumber(v[6]) :: number),
+		})
+	end
+	return pts
+end
+
+-- plants whose crowns hang into the ribbon are moved aside after the ribbon exists
+local function clearCanopy(f: Instance, aside: Folder): number
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = { terrain, f }
+	local moved = 0
+	for _, b in f:GetDescendants() do
+		if b:IsA("Beam") and b.Width0 > 6 and b.Attachment0 and b.Attachment1 then
+			local a0, a1 = b.Attachment0.WorldPosition, b.Attachment1.WorldPosition
+			for t = 0, 1, 0.1 do
+				for _, part in
+					workspace:GetPartBoundsInBox(
+						CFrame.new(a0:Lerp(a1, t)),
+						Vector3.new(b.Width0 * 0.6, 3, b.Width0 * 0.6),
+						op
+					)
+				do
+					local m: Instance = part
+					while m.Parent and m.Parent:IsA("Model") do
+						m = m.Parent
+					end
+					if
+						m ~= workspace
+						and m.Parent ~= aside
+						and isPlant(m)
+						and not string.find(m:GetFullName(), "LandFalls")
+					then
+						m:SetAttribute("LandFrom", m:GetFullName())
+						m.Parent = aside
+						moved += 1
+					end
+				end
+			end
+		end
+	end
+	return moved
+end
+
+function LandFalls.build(home: string?, only: string?, visualOnly: boolean?): { string }
 	slots()
 	local root = folderOf(workspace, "LandFalls")
 	local old = folderOf(game:GetService("ServerStorage"), "HomelandOld")
@@ -766,30 +837,46 @@ function LandFalls.build(home: string?, only: string?): { string }
 			local look = LOOK[site.home]
 			local holderFolder = folderOf(root, site.home)
 			local prev = holderFolder:FindFirstChild(site.name)
+			local stored = prev and prev:GetAttribute("Walk")
+			local storedLevel = prev and prev:GetAttribute("Level")
+			local storedPool = prev and prev:GetAttribute("Pool")
 			if prev then
 				prev:Destroy()
 			end
 			local f = Instance.new("Folder")
 			f.Name = site.name
-			local pts, intoWater = walk(site)
+			local pts, ok, level, moved
+			if visualOnly and typeof(stored) == "string" and typeof(storedLevel) == "number" then
+				-- ribbon and spray only, from the walk recorded when the terrain was shaped
+				pts, ok, level = decode(stored), storedPool == true, storedLevel
+				moved = clearCorridor(pts, site, aside)
+			else
+				local intoWater
+				pts, intoWater = walk(site)
+				local foot = pts[#pts].at
+				ok, moved = false, 0
+				if not intoWater then
+					ok, moved = clearPool(foot, site.pool + 2, aside)
+				end
+				moved += clearCorridor(pts, site, aside)
+				paintWet(pts, site, look)
+				if site.source then
+					local back = Vector3.new(-site.dir.Unit.X, 0, -site.dir.Unit.Y) * site.source * 0.9
+					pool(pts[1].at + back, site.source, look)
+				end
+				level = foot.Y
+				if ok then
+					level = pool(foot, site.pool, look)
+				end
+			end
 			local foot = pts[#pts].at
-			local ok, moved = false, 0
-			if not intoWater then
-				ok, moved = clearPool(foot, site.pool + 2, aside)
-			end
-			moved += clearCorridor(pts, site, aside)
-			paintWet(pts, site, look)
-			if site.source then
-				local back = Vector3.new(-site.dir.Unit.X, 0, -site.dir.Unit.Y) * site.source * 0.9
-				pool(pts[1].at + back, site.source, look)
-			end
-			local level = foot.Y
-			if ok then
-				level = pool(foot, site.pool, look)
-			end
 			local footAt = dress(f, site, pts, look)
 			splash(f, Vector3.new(footAt.X, level + 0.3, footAt.Z), site.width * 1.6, look)
+			f:SetAttribute("Walk", encode(pts))
+			f:SetAttribute("Level", level)
+			f:SetAttribute("Pool", ok)
 			f.Parent = holderFolder
+			moved += clearCanopy(f, aside)
 			table.insert(
 				report,
 				string.format(
@@ -808,6 +895,25 @@ function LandFalls.build(home: string?, only: string?): { string }
 		end
 	end
 	return report
+end
+
+-- record the walk on folders built before walks were stored, so build(..., true) can redress them without
+-- touching the terrain again; the pool level comes from the existing splash
+function LandFalls.record(): { string }
+	local out = {}
+	for _, site in LandFalls.SITES do
+		local holderFolder = workspace:FindFirstChild("LandFalls") and workspace.LandFalls:FindFirstChild(site.home)
+		local f = holderFolder and holderFolder:FindFirstChild(site.name)
+		if f and not f:GetAttribute("Walk") then
+			local pts, intoWater = walk(site)
+			local splashPart = f:FindFirstChild("Splash") :: BasePart?
+			f:SetAttribute("Walk", encode(pts))
+			f:SetAttribute("Level", if splashPart then splashPart.Position.Y - 0.3 else pts[#pts].at.Y)
+			f:SetAttribute("Pool", not intoWater and site.pool > 0)
+			table.insert(out, site.name)
+		end
+	end
+	return out
 end
 
 -- the walk alone, for checking a site before anything is changed
