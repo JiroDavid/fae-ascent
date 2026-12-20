@@ -56,6 +56,7 @@ local PAL = {
 		steel = rgb(150, 150, 156),
 		ale = rgb(170, 104, 34),
 		light = rgb(255, 160, 90),
+		rune = rgb(168, 104, 255),
 	},
 	Elder = {
 		wood = rgb(150, 108, 62),
@@ -1185,6 +1186,127 @@ local function trophy(m: Model, at: CFrame, P: any)
 	end
 end
 
+local function runeShelf(c: Ctx, wall: string, t: number, lenWanted: number): Model?
+	local P = c.pal
+	local m: Model? = nil
+	for _, k in { 1, 0.7 } do
+		local len = lenWanted * k
+		m = placeWall(c, "RuneShelf", wall, t, 2.2, len, 2.2, 9, function(m, at)
+			bx(m, at * CFrame.new(0, 4.2, -0.9), Vector3.new(len, 8.4, 0.3), P.basaltMid, M.Slate, true)
+			for _, s in { -1, 1 } do
+				bx(m, at * CFrame.new(s * (len / 2 - 0.3), 4.2, 0), Vector3.new(0.6, 8.4, 2), P.stone, M.Slate, true)
+			end
+			for row = 0, 3 do
+				local y = 0.4 + row * 2
+				bx(m, at * CFrame.new(0, y, 0), Vector3.new(len, 0.3, 2), P.wood, M.Wood, true)
+				local x0 = -len / 2 + 0.8
+				while x0 < len / 2 - 0.9 do
+					local w = c.rng:NextNumber(0.3, 0.55)
+					local hh = c.rng:NextNumber(1, 1.5)
+					local kk = c.rng:NextInteger(1, 5)
+					if kk == 5 then
+						bx(m, at * CFrame.new(x0 + 0.4, y + 0.6, 0), Vector3.new(0.9, 0.9, 0.9), P.stoneLight, M.Slate)
+						bx(m, at * CFrame.new(x0 + 0.4, y + 0.6, 0.46), Vector3.new(0.5, 0.5, 0.04), P.rune, M.Neon)
+						x0 += 1
+					else
+						book(
+							m,
+							at * CFrame.new(x0, y + 0.15, 0.1),
+							if kk == 1
+								then P.cloth
+								elseif kk == 2 then P.leather
+								elseif kk == 3 then P.bronze
+								else P.basaltMid,
+							hh,
+							w
+						)
+						x0 += w + 0.04
+					end
+				end
+			end
+			bx(m, at * CFrame.new(0, 8.5, 0.1), Vector3.new(len + 0.4, 0.4, 2.3), P.stone, M.Slate)
+			bx(m, at * CFrame.new(0, 8.2, 1.15), Vector3.new(len - 1, 0.12, 0.06), P.rune, M.Neon)
+		end)
+		if m then
+			break
+		end
+	end
+	return m
+end
+
+local function lectern(c: Ctx, x: number, z: number, yaw: number): Model?
+	local P = c.pal
+	return place(c, "Lectern", x, z, yaw, 3, 3, 5, function(m, at)
+		cyl(m, at * CFrame.new(0, 0.3, 0), 2.4, 0.6, P.basalt, M.Slate, true)
+		bx(m, at * CFrame.new(0, 2, 0), Vector3.new(0.9, 3, 0.9), P.stone, M.Slate, true)
+		bx(m, at * CFrame.new(0, 3.7, 0.1) * CFrame.Angles(-0.35, 0, 0), Vector3.new(2.4, 0.3, 1.8), P.wood, M.Wood)
+		bx(
+			m,
+			at * CFrame.new(0, 3.9, 0.15) * CFrame.Angles(-0.35, 0, 0),
+			Vector3.new(2, 0.1, 1.4),
+			rgb(206, 190, 160),
+			M.SmoothPlastic
+		)
+		bx(m, at * CFrame.new(0, 3.96, 0.15) * CFrame.Angles(-0.35, 0, 0), Vector3.new(0.6, 0.02, 0.6), P.rune, M.Neon)
+		local orb = at * CFrame.new(0, 5.4, -0.9)
+		bx(m, orb * CFrame.new(0, -0.9, 0), Vector3.new(0.2, 1.4, 0.2), P.bronze, M.Metal)
+		local glow = ball(m, orb, 0.9, P.rune, M.Neon)
+		glow.Transparency = 0.25
+		light(c, glow, rgb(255, 176, 120), 20, 1.3)
+		cyl(m, orb * CFrame.Angles(0, 0, math.pi / 2), 1.3, 0.1, P.gold, M.Metal)
+	end)
+end
+
+local function brewVat(c: Ctx, wall: string, t: number): Model?
+	local P = c.pal
+	local h = c.room.h
+	return placeWall(c, "BrewVat", wall, t, 7, 7, 7, h, function(m, at)
+		cyl(m, at * CFrame.new(0, 0.5, 0), 6.6, 1, P.basalt, M.Slate, true)
+		cyl(m, at * CFrame.new(0, 3.6, 0), 5.6, 5.4, P.copper, M.Metal, true)
+		ball(m, at * CFrame.new(0, 6.2, 0), 5.6, P.copper, M.Metal)
+		for _, y in { 1.6, 3.6, 5.6 } do
+			cyl(m, at * CFrame.new(0, y, 0), 5.8, 0.25, P.bronze, M.Metal)
+		end
+		cyl(m, at * CFrame.new(0, (9 + h) / 2, 0), 1, math.max(h - 9, 0.5), P.copper, M.Metal)
+		cyl(m, at * CFrame.new(0, 8.6, 0), 1.6, 0.5, P.bronze, M.Metal)
+		bx(m, at * CFrame.new(0, 2, 2.9), Vector3.new(1.4, 1.4, 0.4), P.iron, M.Metal)
+		bx(m, at * CFrame.new(0, 2, 3.1), Vector3.new(0.6, 0.6, 0.2), P.glow, M.Neon)
+		bx(m, at * CFrame.new(2.3, 1.2, 2.2), Vector3.new(0.3, 0.3, 1.4), P.bronze, M.Metal)
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			bx(
+				m,
+				at * CFrame.Angles(0, a, 0) * CFrame.new(0, 3.6, -2.85),
+				Vector3.new(0.25, 5.2, 0.12),
+				P.bronze,
+				M.Metal
+			)
+		end
+	end)
+end
+
+local function mashTun(c: Ctx, x: number, z: number): Model?
+	local P = c.pal
+	return place(c, "MashTun", x, z, 0, 5, 5, 4, function(m, at)
+		cyl(m, at * CFrame.new(0, 1.6, 0), 4.4, 3.2, P.wood, M.Wood, true)
+		for _, y in { 0.5, 1.6, 2.7 } do
+			cyl(m, at * CFrame.new(0, y, 0), 4.6, 0.22, P.iron, M.Metal)
+		end
+		cyl(m, at * CFrame.new(0, 3.1, 0), 3.8, 0.1, P.ale, M.SmoothPlastic)
+		bx(
+			m,
+			at * CFrame.new(0.8, 3.6, 0.4) * CFrame.Angles(0, 0.5, 0.5),
+			Vector3.new(0.25, 3.6, 0.25),
+			P.woodLight,
+			M.Wood
+		)
+		for i = 1, 3 do
+			local sack = at * CFrame.new(-2.4 + i * 0.1, 0.7, 2.6 - i * 0.2) * CFrame.Angles(0, i, 0)
+			bx(m, sack, Vector3.new(1.4, 1.4, 1), rgb(150, 130, 96), M.Fabric)
+		end
+	end)
+end
+
 -- loose dressing along the walls until the room reads lived in; every item still has to find free floor
 local function forgeDressing(c: Ctx, kinds: { string }, n: number)
 	local r = c.room
@@ -1232,8 +1354,18 @@ local function forgeDressing(c: Ctx, kinds: { string }, n: number)
 		end
 		if ok then
 			placed += 1
-			if c.rng:NextNumber() < 0.35 then
-				local x, z, yaw = wallAt(r, wl, t, 0.3)
+			local x, z, yaw = wallAt(r, wl, t, 0.3)
+			local spot = r.cf:PointToWorldSpace(Vector3.new(x, 0, z))
+			local crowded = false
+			for _, h in c.props:GetChildren() do
+				if h.Name == "Banner" or h.Name == "Trophy" or h.Name == "ShieldWall" then
+					local p = (h :: Model):GetPivot().Position
+					if Vector3.new(p.X - spot.X, 0, p.Z - spot.Z).Magnitude < 5 then
+						crowded = true
+					end
+				end
+			end
+			if not crowded and c.rng:NextNumber() < 0.35 then
 				hang(c, "Trophy", x, z, yaw, math.min(r.h - 3, 9), function(m, at)
 					trophy(m, at, P)
 				end)
@@ -1592,7 +1724,7 @@ end
 
 local function lowTable(c: Ctx, x: number, z: number, floor: number)
 	local P = c.pal
-	place(c, "LowTable", x, z, 0, 7.4, 7.4, 2.4 + floor, function(m, at)
+	place(c, "LowTable", x, z, 0, 4.4, 7.6, 2.4 + floor, function(m, at)
 		local b = at * CFrame.new(0, floor, 0)
 		bx(m, b * CFrame.new(0, 1.55, 0), Vector3.new(3.6, 0.3, 2.8), P.lacquerDark, M.SmoothPlastic, true)
 		bx(m, b * CFrame.new(0, 1.42, 0), Vector3.new(3.8, 0.06, 3), P.lacquer, M.SmoothPlastic)
@@ -1911,6 +2043,7 @@ local function charmCounter(c: Ctx, wall: string, t: number, lenWanted: number)
 		local keeper = local0 * CFrame.new(0, 0, -depth / 2 + 2.2)
 		local face = local0 * CFrame.new(0, 0, 4)
 		npcSpot(c, keeper.X, keeper.Z, face.X, face.Z, "Charm Seller")
+		counterMark(c, m:GetPivot() * CFrame.new(0, 3.5, depth / 2 - 1), "Charms, Ofuda, Scrolls")
 	end
 end
 
@@ -2104,6 +2237,59 @@ DESIGNS.bunkhouse = function(c, o)
 	chandelier(c, 0, 0, 2.2)
 end
 
+DESIGNS.runehall = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	runeShelf(c, "back", (if a == "left" then -1 else 1) * r.w * 0.22, math.min(r.w * 0.32, 10))
+	runeShelf(c, a, -r.d * 0.15, math.min(r.d * 0.45, 12))
+	runeShelf(c, b, -r.d * 0.2, math.min(r.d * 0.35, 9))
+	forgeCounter(c, b, r.d * 0.25, math.min(r.d * 0.3, 8), "books", o.menu or "Runewine, Ember Tea")
+	for _, s in floorSpots(c, 4) do
+		if lectern(c, s.X, s.Y, 0) then
+			break
+		end
+	end
+	local n = 0
+	for _, s in floorSpots(c, 4) do
+		if n >= 2 then
+			break
+		end
+		if forgeTable(c, s.X, s.Y, 3, true) or forgeTable(c, s.X, s.Y, 3, false, true) then
+			n += 1
+		end
+	end
+	rug(c, 0, -r.d * 0.1, 0, math.min(r.w * 0.4, 12), math.min(r.d * 0.4, 10), c.pal.basaltMid, rgb(78, 52, 110))
+	forgeBanner(c, a, r.d * 0.3, "rune")
+	chandelier(c, 0, 0, 2.4)
+end
+
+DESIGNS.brewery = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	brewVat(c, "back", (if a == "left" then -1 else 1) * r.w * 0.25)
+	forgeBar(c, b, -r.d * 0.05, math.min(r.d * 0.5, 13), o.menu or "Copperhead Ale, Ember Ale, Ironroot Mead")
+	if r.w * r.d > 900 then
+		brewVat(c, a, -r.d * 0.15)
+	end
+	local n = 0
+	for _, s in floorSpots(c, 4) do
+		if n >= 2 then
+			break
+		end
+		if forgeTable(c, s.X, s.Y, 3, false) or forgeTable(c, s.X, s.Y, 3, false, true) then
+			n += 1
+		end
+	end
+	for _, s in floorSpots(c, 4) do
+		if mashTun(c, s.X, s.Y) then
+			break
+		end
+	end
+	forgeDressing(c, { "kegs", "barrels", "kegs" }, math.floor(r.w * r.d / 200))
+	forgeBanner(c, "back", (if a == "left" then 1 else -1) * r.w * 0.3, "anvil")
+	chandelier(c, 0, r.d * 0.1, 2.4)
+end
+
 DESIGNS.teahouse = function(c, o)
 	local r = c.room
 	local a, b = sides(c)
@@ -2159,7 +2345,7 @@ DESIGNS.izakaya = function(c, o)
 	local r = c.room
 	local a, b = sides(c)
 	sakeCounter(c, a, -r.d * 0.08, math.min(r.d * 0.55, 14), o.menu or "Moon Sake, Plum Wine, Mist Tea")
-	local tw = math.min(r.w * 0.5, 16)
+	local tw = math.min(r.w / 2 - 4.2, 16)
 	local td = math.min(r.d * 0.45, 12)
 	local tx = (if a == "left" then 1 else -1) * (r.w / 2 - tw / 2 - 0.6)
 	local plat = place(c, "Tatami", tx, -r.d / 2 + td / 2 + 0.6, 0, tw, td, 1, function(m, at)
@@ -2188,7 +2374,7 @@ DESIGNS.izakaya = function(c, o)
 		end
 		c.taken = taken
 	end
-	for _, s in floorSpots(c, 9) do
+	for _, s in floorSpots(c, 5) do
 		lowTable(c, s.X, s.Y, 0)
 	end
 	shoji(c, b, 0, math.min(r.d * 0.7, 18))
@@ -2398,7 +2584,7 @@ local function reach(room: Room, target: Vector3): boolean
 		AgentCanJump = false,
 		WaypointSpacing = 4,
 	})
-	local from = room.cf:PointToWorldSpace(Vector3.new(room.doorX, 2.5, room.d / 2 + 5))
+	local from = room.cf:PointToWorldSpace(Vector3.new(room.doorX, 2.5, room.d / 2 - 1.5))
 	local ok = pcall(function()
 		path:ComputeAsync(from, target)
 	end)
@@ -2491,7 +2677,7 @@ function HomelandInteriors.furnish(model: Model, pick: any, check: boolean?): Re
 		skipped = 0,
 	}
 	HomelandInteriors.strip(model)
-	local room = roomOf(model, pick)
+	local room = pick.room or roomOf(model, pick)
 	if not room then
 		res.why = "no room found"
 		return res
@@ -2543,6 +2729,9 @@ function HomelandInteriors.furnish(model: Model, pick: any, check: boolean?): Re
 	room.w -= wallTrim
 	room.d -= wallTrim
 	design(c, pick)
+	if pick.homeland == "Forge" and c.seats < 2 then
+		forgeBench(c, "left", 0, 6)
+	end
 	room.w += wallTrim
 	room.d += wallTrim
 	root.Parent = model
