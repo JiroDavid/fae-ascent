@@ -41,10 +41,10 @@ local RETHEME: { [string]: Color3 } = {
 	Timber = rgb(116, 82, 56),
 	Plaster = rgb(228, 216, 186),
 	Bark = rgb(150, 118, 88),
-	Moss = rgb(112, 160, 62),
-	Rock = rgb(132, 144, 128),
-	RockLight = rgb(178, 186, 162),
-	RockDark = rgb(92, 104, 94),
+	Moss = rgb(104, 150, 58),
+	Rock = rgb(112, 118, 98),
+	RockLight = rgb(142, 144, 118),
+	RockDark = rgb(78, 86, 74),
 	Sail = rgb(240, 232, 204),
 }
 -- roof colour by who holds the building: the harbour is trade, so teal; fisher cottages are unclaimed brown
@@ -940,9 +940,9 @@ function ElderHarbour.shape(root: Instance): Fields
 			elseif rock[i] > NONE then
 				m = Enum.Material.Rock
 			elseif slope > 1.45 + fbm(x, z, 62) * 0.5 then
-				m = if noise > 0.25
+				m = if noise > 0.3
 					then Enum.Material.Slate
-					elseif noise < -0.3 then Enum.Material.LeafyGrass
+					elseif noise < -0.05 then Enum.Material.LeafyGrass
 					else Enum.Material.Rock
 			elseif onRiver[i] and t < riverL[i] + 3 then
 				m = if noise > 0 then Enum.Material.Mud else Enum.Material.LeafyGrass
@@ -1030,7 +1030,8 @@ local function slotOf(m: Enum.Material, path: boolean): number
 	elseif m == Enum.Material.Ground then
 		return if path then SLOT.path else SLOT.loam
 	elseif m == Enum.Material.Rock then
-		return SLOT.rock
+		-- the cove's bare faces take the island's darker mossy cliff slot; the pale rock slot read as concrete there
+		return SLOT.cliff
 	elseif m == Enum.Material.Slate then
 		return SLOT.cliff
 	elseif m == Enum.Material.Sand then
@@ -1073,7 +1074,7 @@ function ElderHarbour.write(f: Fields)
 								t,
 								slotOf(f.mat[i], f.onPath[i] > 0.7),
 								wl,
-								if slope > 0.7 then SLOT.rock else SLOT.soil,
+								if slope > 0.7 then SLOT.cliff else SLOT.soil,
 							}
 							any = true
 							top = math.max(top, t, f.E[i], if wl ~= NONE then wl else 0)
@@ -1176,6 +1177,98 @@ function ElderHarbour.displace(f: Fields): number
 		end
 	end
 	return removed
+end
+
+-- the showcase's cliff rocks, oaks and bushes stood where the trail now climbs over the stair cliff: rocks poking into
+-- the trail are pushed off to the side (or sunk below the trail where the side is closed), plants on it are stored
+function ElderHarbour.clearTrail(root: Instance): { pushed: number, sunk: number, stored: number }
+	local backup = backupFolder()
+	local store = backup:FindFirstChild("ElderHarbourTrailCleared") or Instance.new("Folder")
+	store.Name = "ElderHarbourTrailCleared"
+	store:ClearAllChildren()
+	store.Parent = backup
+	local probe = Instance.new("Part")
+	probe.Anchored = true
+	probe.CanCollide = false
+	probe.CanQuery = false
+	probe.Transparency = 1
+	probe.Parent = workspace
+	local groups = {
+		root:FindFirstChild("Cliffs") :: Instance,
+		root:FindFirstChild("Trees") :: Instance,
+		root:FindFirstChild("Greenery") :: Instance,
+	}
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Include
+	op.FilterDescendantsInstances = groups
+	local res = { pushed = 0, sunk = 0, stored = 0 }
+	for s = 1, #PATH - 1 do
+		if s == BRIDGE[1] then
+			continue
+		end
+		local a, b = PATH[s], PATH[s + 1]
+		local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		local dir = FRAME:VectorToWorldSpace(Vector3.new(b[1] - a[1], 0, b[2] - a[2])).Unit
+		local side = dir:Cross(Vector3.yAxis)
+		for d = 0, len, 3 do
+			local t = d / len
+			local u = s + t
+			local x, z = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+			local y = ElderHarbour.heightAlong(u)
+			probe.Size = Vector3.new(PATH_HALF * 2 - 1, 7, 3)
+			local centre = FRAME:PointToWorldSpace(Vector3.new(x, y + 4.5, z))
+			probe.CFrame = CFrame.lookAt(centre, centre + dir)
+			for _ = 1, 14 do
+				local hits = workspace:GetPartsInPart(probe, op)
+				local moved: { [Instance]: boolean } = {}
+				for _, hit in hits do
+					local m = hit:FindFirstAncestorWhichIsA("Model")
+					if not m or moved[m] or not m.Parent then
+						continue
+					end
+					moved[m] = true
+					local group = (m:FindFirstAncestorWhichIsA("Folder") :: Folder).Name
+					if group ~= "Cliffs" then
+						m.Parent = store
+						res.stored += 1
+						continue
+					end
+					local tries = (m:GetAttribute("TrailPush") or 0) :: number
+					m:SetAttribute("TrailPush", tries + 1)
+					if tries < 6 then
+						local off = (m:GetPivot().Position - probe.Position):Dot(side)
+						m:PivotTo(m:GetPivot() + side * (if off >= 0 then 2.5 else -2.5))
+						res.pushed += 1
+					else
+						m:PivotTo(m:GetPivot() - Vector3.yAxis * 3)
+						res.sunk += 1
+					end
+				end
+				if next(moved) == nil then
+					break
+				end
+			end
+		end
+		task.wait()
+	end
+	probe:Destroy()
+	-- showcase bushes the new ground swallowed whole (mostly under the trail) only add parts and poke leaf tips through
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Include
+	ground.FilterDescendantsInstances = { workspace.Terrain }
+	ground.IgnoreWater = true
+	for _, m in (root:FindFirstChild("Greenery") :: Instance):GetChildren() do
+		if not m:IsA("Model") or not (m.Name:match("^Bush") or m.Name:match("^Flowers")) then
+			continue
+		end
+		local cf, size = m:GetBoundingBox()
+		local hit = workspace:Raycast(Vector3.new(cf.X, 400, cf.Z), Vector3.new(0, -500, 0), ground)
+		if hit and cf.Y + size.Y / 2 < hit.Position.Y + 0.6 then
+			m.Parent = store
+			res.stored += 1
+		end
+	end
+	return res
 end
 
 -- ---------------------------------------------------------------- moving water
@@ -1570,11 +1663,12 @@ local function rootPiles(root: Instance, out: Folder): number
 		local cap = part(
 			group,
 			"Moss",
-			Vector3.new(1.4, 0.5, 1.4),
-			CFrame.new(base + Vector3.yAxis * (size.Y + 0.1)),
-			RETHEME.Moss,
-			Enum.Material.Grass
+			Vector3.new(0.45, 1.5, 1.5),
+			CFrame.new(base + Vector3.yAxis * (size.Y + 0.05)) * CFrame.Angles(0, 0, math.pi / 2),
+			rgb(92, 128, 56),
+			Enum.Material.LeafyGrass
 		)
+		cap.Shape = Enum.PartType.Cylinder
 		cap.CanCollide = false
 		cap.CanQuery = false
 		group.Parent = out
@@ -1647,6 +1741,16 @@ local function lanternLines(out: Folder): number
 	return made
 end
 
+-- a tree on the slope below the trail holds its crown (about 7 to 36 studs up, 18 across) right in the walkers' faces
+local function crownClear(x: number, z: number, base: number): boolean
+	local d, u = pathAt(x, z)
+	if d > 36 then
+		return true
+	end
+	local h = ElderHarbour.heightAlong(u)
+	return base > h - 6 or base < h - 38
+end
+
 -- Elderwood trees growing up behind and between the houses so their crowns lean over the roofs
 local function treesOverHouses(root: Instance, out: Folder): number
 	local buildings = root:FindFirstChild("Buildings") :: Instance
@@ -1670,7 +1774,13 @@ local function treesOverHouses(root: Instance, out: Folder): number
 		local away = FRAME:VectorToWorldSpace(Vector3.new(if l.X > -10 then 1 else -1, 0, 0.35)).Unit
 		local spot = cf.Position + away * (math.max(size.X, size.Z) / 2 + rng:NextNumber(5, 9))
 		local hit = workspace:Raycast(spot + Vector3.yAxis * 200, Vector3.new(0, -320, 0), params)
-		if hit and hit.Position.Y > 6 then
+		local spotLocal = FRAME:PointToObjectSpace(spot)
+		if
+			hit
+			and hit.Position.Y > 6
+			and pathAt(spotLocal.X, spotLocal.Z) > 20
+			and crownClear(spotLocal.X, spotLocal.Z, hit.Position.Y)
+		then
 			local m = piece(
 				out,
 				kinds[rng:NextInteger(1, #kinds)],
@@ -1779,9 +1889,9 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 		return idx(math.clamp(ix, 0, NX - 1), math.clamp(iz, 0, NZ - 1))
 	end
 
-	local trees = { "ETreeA", "ETreeB", "ETreeB", "ETreeC", "ETreeD", "EFir" }
+	local trees = { "ETreeA", "ETreeB", "ETreeB", "ETreeC", "ETreeD", "ETreeD", "EFir", "EFir" }
 	local under = { "EFern", "EFernB", "EBushE", "EGrass", "EFern" }
-	local rocks = { "EMossRockA", "EMossRockB", "EMossRockC" }
+	local rocks = { "EMossRockA", "EMossRockB", "EMossRockA", "EMossRockB", "EMossRockC" }
 	for _ = 1, 22000 do
 		local x, z = rng:NextNumber(-290, 250), rng:NextNumber(-150, 430)
 		local i = cell(x, z)
@@ -1794,19 +1904,20 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 		local soft = m == Enum.Material.Grass or m == Enum.Material.LeafyGrass or m == Enum.Material.Ground
 		local clump = fbm(x, z, 71)
 		local rd = riverAt(x, z)
+		-- crowns and their hanging vines reach about 16 studs, so trees stand back from the trail
 		if
 			soft
 			and slope < 1.2
 			and t > 3
 			and b > 14
-			and pd > 11
+			and pd > 20
 			and rd > 6
-			and clump > -0.35
-			and counts.Trees < 260
-			and claim(x, z, 12)
+			and clump > -0.2
+			and counts.Trees < 150
+			and claim(x, z, 14)
 		then
 			local hit = ground(x, z)
-			if hit then
+			if hit and crownClear(x, z, hit.Position.Y) then
 				put(
 					"Trees",
 					trees[rng:NextInteger(1, #trees)],
@@ -1834,13 +1945,13 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 			and t > 2
 			and b > 8
 			and pd > 22
-			and counts.Rocks < 60
+			and counts.Rocks < 34
 			and clump < 0.05
 			and claim(x + 3000, z, 16)
 		then
 			local hit = ground(x, z)
 			if hit then
-				local k = rng:NextNumber(1.6, 2.8)
+				local k = rng:NextNumber(0.8, 1.4)
 				-- a moss boulder spans about 26 studs per unit of scale
 				if pd < k * 13 + 8 then
 					continue
@@ -1885,8 +1996,8 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 				continue
 			end
 			local roll = rng:NextNumber()
-			if roll < 0.3 and pathAt(x, z) > 22 and claim(x + 9000, z, 10) then
-				local k = rng:NextNumber(1.1, 2)
+			if roll < 0.3 and pathAt(x, z) > 22 and counts.Rocks < 56 and claim(x + 9000, z, 10) then
+				local k = rng:NextNumber(0.7, 1.2)
 				if pathAt(x, z) < k * 13 + 8 then
 					continue
 				end
@@ -1898,7 +2009,7 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 					k
 				)
 				edge += 1
-			elseif depth > 0.3 and claim(x + 12000, z, 7) then
+			elseif depth > 0.3 and level > SEA + 0.5 and claim(x + 12000, z, 7) then
 				put(
 					"Greenery",
 					"ELilyPads",
@@ -1922,9 +2033,9 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 	-- lily pads on the calm water inside the cove
 	local pads = 0
 	for _ = 1, 600 do
-		local x, z = rng:NextNumber(-60, 38), rng:NextNumber(-100, 140)
+		local x, z = rng:NextNumber(-60, 38), rng:NextNumber(-30, 140)
 		local i = cell(x, z)
-		if f.W[i] and f.built[i] > 4 and pads < 26 and claim(x + 21000, z, 9) then
+		if f.W[i] and f.built[i] > 4 and pads < 16 and claim(x + 21000, z, 9) then
 			put("Greenery", "ELilyPads", at(x, 0.05, z), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.2))
 			pads += 1
 		end
@@ -1954,7 +2065,8 @@ function ElderHarbour.trail(root: Instance): number
 		while d < len do
 			local x, z = a[1] + dx * d - dz * (PATH_HALF + 1.5), a[2] + dz * d + dx * (PATH_HALF + 1.5)
 			local hit = workspace:Raycast(at(x, 300, z), Vector3.new(0, -400, 0), params)
-			if hit then
+			-- on a bend the uphill side of one leg can fall on the next leg's tread
+			if hit and pathAt(x, z) > PATH_HALF + 0.5 then
 				local face = FRAME:VectorToWorldSpace(Vector3.new(dz, 0, -dx))
 				piece(folder, "ESLamp", CFrame.new(hit.Position) * CFrame.Angles(0, math.atan2(-face.X, -face.Z), 0), 1)
 				n += 1
@@ -1966,19 +2078,425 @@ function ElderHarbour.trail(root: Instance): number
 	return n
 end
 
+-- steep bare faces the reshape cut (the shore cliffs, the gorge sides) get the cove's own mossy cliff rock against them
+local CLAD_MAX = 150
+local VINE_MAX = 220
+function ElderHarbour.clad(root: Instance, f: Fields): number
+	local cliffs = root:FindFirstChild("Cliffs") :: Instance
+	local sources: { Model } = {}
+	for _, m in cliffs:GetChildren() do
+		if m:IsA("Model") then
+			table.insert(sources, m)
+		end
+	end
+	local folder = setting(root, "Cladding")
+	local near = OverlapParams.new()
+	near.FilterType = Enum.RaycastFilterType.Include
+	near.FilterDescendantsInstances =
+		{ cliffs, root:FindFirstChild("Buildings") :: Instance, root:FindFirstChild("Props") :: Instance, folder }
+	local avoid = OverlapParams.new()
+	avoid.FilterType = Enum.RaycastFilterType.Include
+	local town = workspace:FindFirstChild("ElderVibe")
+	avoid.FilterDescendantsInstances = if town then { town } else {}
+	local rng = Random.new(919)
+	local taken: { [number]: boolean } = {}
+	local made, vines = 0, 0
+	type VineKind = { part: BasePart, thin: string, up: string, wide: string }
+	local vineKinds: { VineKind } = {}
+	for _, m in (root:FindFirstChild("Greenery") :: Instance):GetChildren() do
+		local p = m:FindFirstChildWhichIsA("BasePart")
+		if m.Name:match("^Vines") and p and #vineKinds < 6 then
+			-- kit meshes keep Y up; the curtain's thin axis is the smaller of X and Z
+			local thin = if p.Size.X <= p.Size.Z then "X" else "Z"
+			table.insert(vineKinds, { part = p, thin = thin, up = "Y", wide = if thin == "X" then "Z" else "X" })
+		end
+	end
+	for ix = 1, NX - 2 do
+		for iz = 1, NZ - 2 do
+			local i = idx(ix, iz)
+			local x, z = X0 + ix * G, Z0 + iz * G
+			if
+				made >= CLAD_MAX
+				or f.keep[i]
+				or f.slope[i] < 1.4
+				or f.T[i] < 1
+				or f.built[i] < 6
+				or weight(x, z, i) < 0.6
+			then
+				continue
+			end
+			-- beside the trail a rock may only stand on the slope below it, its top under the trail surface
+			local pd, pu = pathAt(x, z)
+			local ceiling = if pd < PATH_HALF + 15 then ElderHarbour.heightAlong(pu) - 11 else math.huge
+			if pd < PATH_HALF + 3 then
+				continue
+			end
+			local key = (ix // 4) * 1000 + iz // 4
+			local vineKey = 5000000 + (ix // 2) * 1000 + iz // 2
+			if taken[key] and taken[vineKey] then
+				continue
+			end
+			local rockCell = not taken[key]
+			taken[key] = true
+			taken[vineKey] = true
+			local lo, hi = math.huge, -math.huge
+			for ox = -1, 1 do
+				for oz = -1, 1 do
+					local t = f.T[idx(ix + ox, iz + oz)]
+					lo, hi = math.min(lo, t), math.max(hi, t)
+				end
+			end
+			-- out from the face, downhill, so a good part of each rock stands proud of the wall instead of a dark patch
+			local gx = f.T[idx(ix + 1, iz)] - f.T[idx(ix - 1, iz)]
+			local gz = f.T[idx(ix, iz + 1)] - f.T[idx(ix, iz - 1)]
+			local g = math.sqrt(gx * gx + gz * gz)
+			local ox, oz = if g > 0 then -gx / g * 3 else 0, if g > 0 then -gz / g * 3 else 0
+			-- fallen rock at the foot of the face only; stacked up the wall it read as stones glued on
+			local y = math.max(lo, SEA - 2) + 4
+			local rows = 0
+			while rockCell and y < math.min(hi + 2, ceiling) and made < CLAD_MAX and rows < 2 do
+				local centre = at(x + ox, y, z + oz)
+				if
+					#workspace:GetPartBoundsInRadius(centre, 8, near) == 0
+					and #workspace:GetPartBoundsInRadius(centre, 10, avoid) == 0
+				then
+					local m = sources[rng:NextInteger(1, #sources)]:Clone()
+					m:ScaleTo(m:GetScale() * rng:NextNumber(0.6, 0.9))
+					m:PivotTo(CFrame.new(centre) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+					m.Parent = folder
+					made += 1
+				end
+				rows += 1
+				y += 10
+			end
+			-- a curtain of the cove's own vines hangs from the top edge down the face
+			if g > 0 and hi - lo > 8 and vines < VINE_MAX and #vineKinds > 0 then
+				local top = math.min(hi - 0.5, ceiling + 10)
+				local kind = vineKinds[rng:NextInteger(1, #vineKinds)]
+				local v = kind.part:Clone()
+				local k = rng:NextNumber(0.8, 1.2)
+				v.Size *= k
+				local h = v.Size[kind.up]
+				local outward = FRAME:VectorToWorldSpace(Vector3.new(ox, 0, oz)).Unit
+				local centre = at(x + ox * 0.6, top - h / 2, z + oz * 0.6)
+				-- the thin axis faces out of the wall, Y hangs down it
+				local xAxis = if kind.thin == "X" then outward else outward:Cross(Vector3.yAxis)
+				v.CFrame = CFrame.fromMatrix(centre, xAxis, Vector3.yAxis)
+				if #workspace:GetPartBoundsInRadius(centre, 6, near) == 0 then
+					v.Parent = folder
+					vines += 1
+				else
+					v:Destroy()
+				end
+			end
+		end
+		if ix % 6 == 0 then
+			task.wait()
+		end
+	end
+	return made + vines
+end
+
+export type Door = { house: Model, cf: CFrame, size: Vector3, out: Vector3 }
+
+-- the kit houses have no door data: a doorway is a gap of 3 studs or more in a ground-storey wall collider line.
+-- Each door gets the 7 wide by 6 deep clearance box in front of it, from a step above the floor to head height.
+function ElderHarbour.doors(root: Instance): { Door }
+	local list: { Door } = {}
+	for _, m in (root:FindFirstChild("Buildings") :: Instance):GetChildren() do
+		local plaster = m:FindFirstChild("Plaster") :: BasePart?
+		if not m:IsA("Model") or not m.Name:match("^House") or not plaster then
+			continue
+		end
+		local turn = CFrame.new(plaster.Position) * plaster.CFrame.Rotation
+		local floor = math.huge
+		for _, c in m:GetChildren() do
+			if c.Name == "Collider" and c:IsA("BasePart") then
+				floor = math.min(floor, turn:ToObjectSpace(c.CFrame).Y - c.Size.Y / 2)
+			end
+		end
+		local lines: { [string]: { along: string, at: number, segs: { { number } } } } = {}
+		for _, c in m:GetChildren() do
+			if c.Name ~= "Collider" or not c:IsA("BasePart") then
+				continue
+			end
+			local l = turn:ToObjectSpace(c.CFrame)
+			if l.Y - c.Size.Y / 2 > floor + 3 or c.Size.Y < 6 then
+				continue
+			end
+			local along, line0, lo, hi
+			if c.Size.X > c.Size.Z and c.Size.Z <= 2 then
+				along, line0, lo, hi = "x", l.Z, l.X - c.Size.X / 2, l.X + c.Size.X / 2
+			elseif c.Size.Z > c.Size.X and c.Size.X <= 2 then
+				along, line0, lo, hi = "z", l.X, l.Z - c.Size.Z / 2, l.Z + c.Size.Z / 2
+			else
+				continue
+			end
+			local key = along .. math.floor(line0 + 0.5)
+			lines[key] = lines[key] or { along = along, at = line0, segs = {} }
+			table.insert(lines[key].segs, { lo, hi })
+		end
+		for _, line in lines do
+			table.sort(line.segs, function(a, b)
+				return a[1] < b[1]
+			end)
+			for k = 1, #line.segs - 1 do
+				local g0, g1 = line.segs[k][2], line.segs[k + 1][1]
+				if g1 - g0 >= 3 then
+					local mid = (g0 + g1) / 2
+					local sign = if line.at > 0 then 1 else -1
+					local y = floor + 0.5 + 1.5 + 2.75
+					local centre, size, normal
+					if line.along == "x" then
+						centre, size, normal =
+							Vector3.new(mid, y, line.at + sign * 3.8), Vector3.new(7, 5.5, 6), Vector3.new(0, 0, sign)
+					else
+						centre, size, normal =
+							Vector3.new(line.at + sign * 3.8, y, mid), Vector3.new(6, 5.5, 7), Vector3.new(sign, 0, 0)
+					end
+					table.insert(list, {
+						house = m,
+						cf = turn * CFrame.new(centre),
+						size = size,
+						out = turn:VectorToWorldSpace(normal),
+					})
+				end
+			end
+		end
+	end
+	return list
+end
+
+local LOOSE_PROPS = { PostBare = true, Barrel = true, Crate = true }
+
+local function blockers(door: Door, probe: BasePart, op: OverlapParams): { BasePart }
+	probe.CFrame = door.cf
+	probe.Size = door.size
+	op.FilterDescendantsInstances = { door.house, probe }
+	return workspace:GetPartsInPart(probe, op)
+end
+
+-- the showcase placed its cliff rocks for the view, so several doors opened onto stone: rocks, trees and loose posts
+-- in a door's box are pushed out along the door's facing until the box is clear
+function ElderHarbour.clearDoors(root: Instance): { doors: number, blocked: number, moved: number }
+	local probe = Instance.new("Part")
+	probe.Anchored = true
+	probe.CanCollide = false
+	probe.CanQuery = false
+	probe.Transparency = 1
+	probe.Parent = workspace
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.RespectCanCollide = true
+	local movable = { Cliffs = true, Trees = true, GrownTrees = true, Rocks = true, Cladding = true, Greenery = true }
+	local doors = ElderHarbour.doors(root)
+	local moved, blocked = 0, 0
+	for _, door in doors do
+		for _ = 1, 8 do
+			local hits = blockers(door, probe, op)
+			if #hits == 0 then
+				break
+			end
+			local done: { [Instance]: boolean } = {}
+			for _, hit in hits do
+				local model = hit:FindFirstAncestorWhichIsA("Model")
+				local group = model and model:FindFirstAncestorWhichIsA("Folder")
+				local loose = group and group.Name == "Props" and model and LOOSE_PROPS[model.Name]
+				if model and group and (movable[group.Name] or loose) and not done[model] then
+					done[model] = true
+					local away = (model:GetPivot().Position - door.cf.Position) * Vector3.new(1, 0, 1)
+					local side = away - door.out * away:Dot(door.out)
+					local push = door.out + (if side.Magnitude > 0.1 then side.Unit else Vector3.zero)
+					model:PivotTo(model:GetPivot() + push.Unit * 2)
+					moved += 1
+				end
+			end
+			if next(done) == nil then
+				break
+			end
+		end
+		if #blockers(door, probe, op) > 0 then
+			blocked += 1
+		end
+	end
+	probe:Destroy()
+	return { doors = #doors, blocked = blocked, moved = moved }
+end
+
+-- a kit piece resized in its own axes (the kit meshes stretch cleanly), turned to `cf`
+local function stretched(source: Model, cf: CFrame, scale: Vector3): Model
+	local m = source:Clone()
+	local pivot = source:GetBoundingBox()
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local l = pivot:ToObjectSpace(d.CFrame)
+			d.Size *= scale
+			d.CFrame = cf * CFrame.new(l.Position * scale) * l.Rotation
+		end
+	end
+	return m
+end
+
+-- doors that open over a drop get a timber landing with a rail at its outer edge and posts down to the ground
+function ElderHarbour.porches(root: Instance): number
+	local props = root:FindFirstChild("Props") :: Instance
+	local deck = props:FindFirstChild("Deck") :: Model?
+	local fence = props:FindFirstChild("Fence") :: Model?
+	local post = props:FindFirstChild("PostBare") :: Model?
+	if not (deck and fence and post) then
+		return 0
+	end
+	local folder = setting(root, "Porches")
+	local down = RaycastParams.new()
+	down.FilterType = Enum.RaycastFilterType.Exclude
+	local fit = OverlapParams.new()
+	fit.FilterType = Enum.RaycastFilterType.Exclude
+	fit.RespectCanCollide = true
+	local made = 0
+	for _, door in ElderHarbour.doors(root) do
+		down.FilterDescendantsInstances = { door.house, folder }
+		local floorTop = door.cf.Y - 4.25
+		local base = Vector3.new(door.cf.X, floorTop, door.cf.Z) - door.out * 3.8
+		local hit = workspace:Raycast(door.cf.Position, Vector3.new(0, -60, 0), down)
+		local ground = if hit then hit.Position.Y else floorTop - 60
+		if floorTop - ground < 1.5 then
+			continue
+		end
+		local along = door.out:Cross(Vector3.yAxis)
+		local frame = CFrame.fromMatrix(base, along, Vector3.yAxis, -door.out)
+		local _, deckSize = deck:GetBoundingBox()
+		local landing = stretched(
+			deck,
+			frame * CFrame.new(0, -deckSize.Y / 2, -3.8),
+			Vector3.new(7.6 / deckSize.X, 1, 7.6 / deckSize.Z)
+		)
+		landing.Parent = folder
+		fit.FilterDescendantsInstances = { door.house, landing, workspace.Terrain }
+		local clash = false
+		for _, p in landing:GetDescendants() do
+			if p:IsA("BasePart") and #workspace:GetPartsInPart(p, fit) > 0 then
+				clash = true
+			end
+		end
+		if clash then
+			landing:Destroy()
+			continue
+		end
+		local porch = Instance.new("Model")
+		porch.Name = "Porch"
+		landing.Parent = porch
+		local _, fenceSize = fence:GetBoundingBox()
+		local rail =
+			stretched(fence, frame * CFrame.new(0, fenceSize.Y * 0.3, -7.1), Vector3.new(7.6 / fenceSize.X, 0.6, 0.3))
+		rail.Parent = porch
+		local _, postSize = post:GetBoundingBox()
+		local drop = floorTop - ground + 1
+		for _, side in { -3.3, 3.3 } do
+			local p = stretched(post, frame * CFrame.new(side, -drop / 2, -7), Vector3.new(0.6, drop / postSize.Y, 0.6))
+			p.Parent = porch
+		end
+		porch.Parent = folder
+		made += 1
+	end
+	return made
+end
+
+-- the harbour keeps one light per real fixture, spaced out; plants, boats, garlands and the extra ship and trail lamps
+-- keep only their glow. Dropped lights go to HomelandOld.ElderHarbourLightsDropped at the same spot.
+local LIGHT_GAP = 20
+local TRAIL_GAP = 70
+function ElderHarbour.lights(root: Instance): { before: number, after: number }
+	local LightPass = require(script.Parent.LightPass) :: any
+	local backup = backupFolder()
+	local store = backup:FindFirstChild("ElderHarbourLightsDropped") or Instance.new("Folder")
+	store.Name = "ElderHarbourLightsDropped"
+	store:ClearAllChildren()
+	store.Parent = backup
+	local GLOW_ONLY = { Skiff = true, Garland = true, ELilyPads = true, EGlowFlower = true, EGlowShroom = true }
+	local list = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("Light") then
+			local owner = d:FindFirstAncestorWhichIsA("Model")
+			local group = d:FindFirstAncestorWhichIsA("Folder")
+			local gname = if group then group.Name else ""
+			local rank = if gname == "Buildings" then 1 elseif gname == "Trail" then 3 else 2
+			table.insert(list, { light = d, owner = owner, group = gname, rank = rank, pos = LightPass.holderPos(d) })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		return a.pos.Y < b.pos.Y
+	end)
+	local kept: { Vector3 } = {}
+	local keptTrail: { Vector3 } = {}
+	local owners: { [Instance]: boolean } = {}
+	local function near(set: { Vector3 }, p: Vector3, r: number): boolean
+		for _, q in set do
+			if (q - p).Magnitude < r then
+				return true
+			end
+		end
+		return false
+	end
+	for _, r in list do
+		local name = if r.owner then r.owner.Name else ""
+		local why: string? = nil
+		if GLOW_ONLY[name] or r.group == "Greenery" then
+			why = "glow only"
+		elseif r.owner and owners[r.owner] then
+			why = "one per piece"
+		elseif near(kept, r.pos, LIGHT_GAP) then
+			why = "near another light"
+		elseif r.group == "Trail" and near(keptTrail, r.pos, TRAIL_GAP) then
+			why = "every second trail lamp"
+		end
+		if why then
+			LightPass.drop(r.light, store, why)
+		else
+			table.insert(kept, r.pos)
+			if r.group == "Trail" then
+				table.insert(keptTrail, r.pos)
+			end
+			if r.owner then
+				owners[r.owner] = true
+			end
+		end
+	end
+	return { before = #list, after = #kept }
+end
+
 -- the whole setting; fresh takes a new copy of the island's terrain first (after ElderVibeBuild rewrote it)
 function ElderHarbour.build(opts: { fresh: boolean? }?)
 	local o = opts or {}
 	local root = ElderHarbour.harbour()
+	-- the showcase's own rocks move off the doors before the ground is shaped round them
+	ElderHarbour.clearDoors(root)
 	local f = ElderHarbour.terrain(root, o.fresh)
 	local removed = ElderHarbour.displace(f)
+	local trailCleared = ElderHarbour.clearTrail(root)
 	ElderHarbour.river(root)
 	local elven = ElderHarbour.elven(root)
 	local counts = ElderHarbour.dress(root, f)
 	local lamps = ElderHarbour.trail(root)
+	local clad = ElderHarbour.clad(root, f)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	local settled = PropSettle.run(root, PropSettle.ELDER)
+	local doors = ElderHarbour.clearDoors(root)
+	local porches = ElderHarbour.porches(root)
+	local lights = ElderHarbour.lights(root)
 	return {
+		trailPushed = trailCleared.pushed,
+		trailSunk = trailCleared.sunk,
+		trailStored = trailCleared.stored,
+		clad = clad,
+		porches = porches,
+		doors = doors.doors,
+		doorsBlocked = doors.blocked,
+		doorRocksMoved = doors.moved,
+		lightsBefore = lights.before,
+		lightsAfter = lights.after,
 		removed = removed,
 		trees = counts.Trees,
 		rocks = counts.Rocks,
