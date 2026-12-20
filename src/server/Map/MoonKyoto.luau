@@ -270,7 +270,24 @@ function MoonKyoto.bamboo(c: Vector3, r: number, count: number, seed: number): M
 		local h = rng:NextNumber(13, 22)
 		local lean = Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(0.6, 2.2)
 		local top = foot + UP * h + lean
-		local culm = cyl(m, "Culm", foot, top, rng:NextNumber(0.45, 0.7), BAMBOO, Enum.Material.SmoothPlastic)
+		local diameter = rng:NextNumber(0.45, 0.7)
+		-- the Blender culm (MoonBambooKit) with an invisible collider on every third; block culm as the fallback
+		local okKit, placed = pcall(function()
+			return (require(script.Parent.MoonBambooKit) :: any).place(m, foot, top, diameter, i)
+		end)
+		if okKit and placed then
+			if i % 3 == 0 then
+				local col = cyl(m, "CulmCollider", foot, top, diameter, BAMBOO, Enum.Material.SmoothPlastic)
+				col.Transparency = 1
+				col.CastShadow = false
+			end
+			-- draw what the block leaves would have drawn so later culms land where they always did
+			for _ = 1, 16 do
+				rng:NextNumber()
+			end
+			continue
+		end
+		local culm = cyl(m, "Culm", foot, top, diameter, BAMBOO, Enum.Material.SmoothPlastic)
 		culm.CanCollide = i % 3 == 0
 		for j = 1, math.floor(h / 3) do
 			local q = foot:Lerp(top, j * 3 / h)
