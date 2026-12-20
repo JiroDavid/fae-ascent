@@ -232,6 +232,124 @@ def crack():
     return m
 
 
+# ---- stand-ins for the friend kit's element meshes, same names with fx2_, same footprint, origin where theirs is
+
+
+def lathe(m, prof, sides, jitter=0.0, seed=0, twist=0.0, M=None):
+    rnd = random.Random(seed)
+    rings = []
+    for j, (r, z) in enumerate(prof):
+        ring = []
+        for k in range(sides):
+            a = k / sides * TAU + twist * z
+            rr = r * (1 + rnd.uniform(-jitter, jitter)) if 0 < j < len(prof) - 1 else r
+            ring.append(V(math.cos(a) * rr, math.sin(a) * rr, z))
+        rings.append(ring)
+    cap0, cap1 = prof[0][0] > 1e-4, prof[-1][0] > 1e-4
+    if not cap0:
+        rings[0] = [V(0, 0, prof[0][1])] * sides
+    if not cap1:
+        rings[-1] = [V(0, 0, prof[-1][1])] * sides
+    m.loft(rings, cap0, cap1, M)
+
+
+def boulder():
+    m = Mesh()
+    # a faceted rock: an octahedral blob with every vertex pushed in or out
+    rnd = random.Random(11)
+    rings = []
+    rows, cols = 6, 9
+    for j in range(1, rows):
+        phi = j / rows * math.pi
+        ring = []
+        for k in range(cols):
+            th = k / cols * TAU + j * 0.3
+            r = rnd.uniform(0.82, 1.08)
+            ring.append(V(math.sin(phi) * math.cos(th) * 0.92 * r, math.sin(phi) * math.sin(th) * 0.96 * r,
+                          math.cos(phi) * 0.78 * r))
+        rings.append(ring)
+    rings.insert(0, [V(0.05, 0.02, 0.8)] * cols)
+    rings.append([V(-0.04, 0, -0.76)] * cols)
+    m.loft(rings[::-1], False, False)
+    return m
+
+
+def drop():
+    m = Mesh()
+    prof = [(0.0, 0.0)] + [(math.sin(t * math.pi) ** 0.9 * 0.56 * (1 - t * 0.35) if t < 0.62 else 0.56 * 0.78 * (1 - (t - 0.62) / 0.38) ** 1.3, t * 1.6)
+                           for t in (i / 14 for i in range(1, 14))] + [(0.0, 1.6)]
+    lathe(m, prof, 14)
+    return m
+
+
+def flame():
+    m = Mesh()
+    # three twisting tongues round a core
+    lathe(m, [(0.0, 0.0), (0.42, 0.15), (0.5, 0.5), (0.4, 1.0), (0.22, 1.6), (0.0, 2.2)], 10, 0.12, 3, twist=0.6)
+    for k in range(3):
+        a = k / 3 * TAU
+        base = V(math.cos(a) * 0.22, math.sin(a) * 0.22, 0.25)
+        tip = V(math.cos(a + 0.9) * 0.36, math.sin(a + 0.9) * 0.36, 1.45 + 0.35 * k / 2)
+        m.shard(base, tip, 0.16, 6, 20 + k)
+    lathe(m, [(0.0, 1.5), (0.1, 1.7), (0.0, 2.4)], 6)
+    return m
+
+
+def ring():
+    m = Mesh()
+    m.band(0.86, 1.0, 0.06, 64)
+    return m
+
+
+def rock_spike():
+    m = Mesh()
+    m.shard((0, 0, 0), (0.06, 0.02, 2.27), 0.34, 6, 31)
+    m.shard((0.22, 0.12, 0), (0.42, 0.26, 1.1), 0.17, 5, 32)
+    m.shard((-0.2, -0.16, 0), (-0.4, -0.3, 0.85), 0.15, 5, 33)
+    return m
+
+
+def shard():
+    m = Mesh()
+    rings = []
+    for z, r in ((0.0, 0.0), (0.12, 0.17), (0.95, 0.2), (1.4, 0.0)):
+        rings.append([V(math.cos(k / 6 * TAU) * r * (0.9 if k % 2 else 1.0), math.sin(k / 6 * TAU) * r, z) for k in range(6)])
+    m.loft(rings, False, False)
+    return m
+
+
+def splash():
+    m = Mesh()
+    # a crown of water: a short open ring with points rising off its rim
+    lathe(m, [(0.7, 0.0), (0.82, 0.1), (0.95, 0.4), (0.9, 0.45), (0.76, 0.12), (0.62, 0.02)], 32)
+    for k in range(10):
+        a = k / 10 * TAU
+        d = V(math.cos(a), math.sin(a), 0)
+        h = 1.2 if k % 2 == 0 else 0.85
+        m.shard(d * 0.88 + V(0, 0, 0.3), d * 1.0 + V(0, 0, h), 0.06, 5, 40 + k)
+    return m
+
+
+def tornado():
+    m = Mesh()
+    # a funnel of three twisted bands, wide at the top
+    for k in range(3):
+        rings = []
+        n = 28
+        for i in range(n + 1):
+            t = i / n
+            z = t * 3.1
+            r = 0.15 + 0.85 * t ** 1.4
+            a0 = k / 3 * TAU + t * 5.0
+            ring = []
+            for j, (da, dr, dz) in enumerate(((0, 0, 0.0), (0.9, 0.04, 0.05), (0.9, -0.04, 0.0), (0.0, -0.05, -0.03))):
+                a = a0 + da * (0.5 + 0.5 * t)
+                ring.append(V(math.cos(a) * (r + dr), math.sin(a) * (r + dr), z + dz))
+            rings.append(ring)
+        m.loft(rings, True, True)
+    return m
+
+
 BUILD = {
     "fx2_crescent": (crescent, "Crescent Wave and big slashes: a sharp crescent with trailing wisps, flat, bulging forward"),
     "fx2_starburst": (starburst, "Starfall landing: an eight-point star lying on the ground"),
@@ -240,6 +358,14 @@ BUILD = {
     "fx2_star4": (star4, "upright four-point star for hit flashes and falling stars"),
     "fx2_rune_circle": (rune_circle, "floor brand: a magic circle of two bands, glyphs and an eight-point star, lying flat"),
     "fx2_crack": (crack, "earth brand: jagged cracks running out from the impact point, lying flat"),
+    "fx2_boulder": (boulder, "earth: a faceted rock, centred"),
+    "fx2_drop": (drop, "water: a drop standing on its base"),
+    "fx2_flame": (flame, "fire: twisting tongues of flame standing on their base"),
+    "fx2_ring": (ring, "a flat thin ring"),
+    "fx2_rock_spike": (rock_spike, "earth: a cluster of rock spikes standing on their base"),
+    "fx2_shard": (shard, "shadow and wild: a six-sided crystal shard standing on its base"),
+    "fx2_splash": (splash, "water: a crown splash on its base"),
+    "fx2_tornado": (tornado, "wind: a funnel of twisted bands, narrow end down"),
 }
 
 

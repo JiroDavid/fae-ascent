@@ -20,7 +20,17 @@ local function source(name: string): MeshPart?
 	return if found and found:IsA("MeshPart") then found else nil
 end
 
+-- a friend-kit name (fx_x) falls back to the v2 stand-in (fx2_x, art/fx_kit_v2.py) when only that one is here
+local function resolve(name: string): string
+	if FxMeshes[name] and source(name) then
+		return name
+	end
+	local v2 = name:gsub("^fx_", "fx2_")
+	return if v2 ~= name and FxMeshes[v2] and source(v2) then v2 else name
+end
+
 function FxMesh.has(name: string): boolean
+	name = resolve(name)
 	return FxMeshes[name] ~= nil and source(name) ~= nil
 end
 
@@ -30,7 +40,7 @@ end
 
 -- where the part goes and how big it is, when the mesh's own origin from Blender sits at cf
 function FxMesh.fit(name: string, cf: CFrame, scale: Vector3 | number): (CFrame, Vector3)
-	local entry = FxMeshes[name]
+	local entry = FxMeshes[resolve(name)]
 	local s = scaled(scale)
 	local size = Vector3.new(entry.size[1], entry.size[2], entry.size[3]) * s
 	local centre = Vector3.new(entry.centre[1], entry.centre[2], entry.centre[3]) * s
@@ -45,6 +55,7 @@ function FxMesh.make(
 	material: Enum.Material?,
 	parent: Instance?
 ): MeshPart?
+	name = resolve(name)
 	local from = source(name)
 	if not from or not FxMeshes[name] then
 		return nil
