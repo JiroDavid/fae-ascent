@@ -92,6 +92,9 @@ local function dress(part: MeshPart, mat: string)
 	elseif info and info.tex ~= "" then
 		part.Material = BASE[info.tex]
 		part.MaterialVariant = "FA_" .. info.tex
+	elseif mat == "Pine" then
+		-- the pine crown core under its needle cards: a leaf texture instead of flat plastic
+		part.Material = Enum.Material.LeafyGrass
 	else
 		part.Material = Enum.Material.SmoothPlastic
 	end
