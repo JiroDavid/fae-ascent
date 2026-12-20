@@ -1,9 +1,10 @@
 --!strict
 -- builds every interactable NPC (NpcCast.named) once at start into workspace.Npcs: a blocky R15 body in the
 -- character's colours, dressed from the NPC outfit kit (art/npc_kit.py, one upload), held and sheathed weapons from
--- the weapon kit, a few part-built race features (horns, coral crown, tail, lute), an idle loop, a name tag and a
--- Talk prompt. NpcService handles the quest NPCs' prompts; NpcTalk.client shows the others' lines and turns them
--- toward the player.
+-- the weapon kit, a few part-built race features (horns, coral crown, tail, lute), a name tag and a Talk prompt.
+-- The ambient townsfolk (NpcTownsfolk) are built the same way into workspace.Townsfolk, without tags or prompts.
+-- All motion (idles, gestures, facing the player, walking, work loops) is client side in NpcMotion.client.
+-- NpcService handles the quest NPCs' prompts; NpcTalk.client shows the others' lines.
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,10 +13,10 @@ local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local Looks = require(ReplicatedStorage.Shared.Data.NpcLooks) :: any
 local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
+local Townsfolk = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Weapons = require(script.Parent.Parent.Map.Weapons)
 
 local KIT = 135390085925536
-local IDLE = "rbxassetid://10921258489"
 
 local NpcRigService = {}
 
@@ -178,7 +179,16 @@ local function arm(model: Model, folder: Instance, w: any, faction: string)
 end
 
 -- part-built race features the outfit kit does not carry; points are in the part's rest frame, scaled with it
-local function seg(folder: Instance, P: BasePart, ratio: Vector3, a: Vector3, b: Vector3, r: number, colour: Color3, material: Enum.Material?)
+local function seg(
+	folder: Instance,
+	P: BasePart,
+	ratio: Vector3,
+	a: Vector3,
+	b: Vector3,
+	r: number,
+	colour: Color3,
+	material: Enum.Material?
+)
 	local pa, pb = P.CFrame:PointToWorldSpace(a * ratio), P.CFrame:PointToWorldSpace(b * ratio)
 	local p = Instance.new("Part")
 	p.Name = "Feature"
@@ -193,7 +203,15 @@ local function seg(folder: Instance, P: BasePart, ratio: Vector3, a: Vector3, b:
 	p.Parent = folder
 end
 
-local function ball(folder: Instance, P: BasePart, ratio: Vector3, at: Vector3, r: number, colour: Color3, material: Enum.Material?)
+local function ball(
+	folder: Instance,
+	P: BasePart,
+	ratio: Vector3,
+	at: Vector3,
+	r: number,
+	colour: Color3,
+	material: Enum.Material?
+)
 	local p = Instance.new("Part")
 	p.Name = "Feature"
 	p.Shape = Enum.PartType.Ball
@@ -207,7 +225,16 @@ local function ball(folder: Instance, P: BasePart, ratio: Vector3, at: Vector3, 
 	p.Parent = folder
 end
 
-local function chain(folder: Instance, P: BasePart, ratio: Vector3, pts: { Vector3 }, r0: number, r1: number, colour: Color3, material: Enum.Material?)
+local function chain(
+	folder: Instance,
+	P: BasePart,
+	ratio: Vector3,
+	pts: { Vector3 },
+	r0: number,
+	r1: number,
+	colour: Color3,
+	material: Enum.Material?
+)
 	for i = 1, #pts - 1 do
 		local t = (i - 1) / math.max(1, #pts - 2)
 		seg(folder, P, ratio, pts[i], pts[i + 1], r0 + (r1 - r0) * t, colour, material)
@@ -239,7 +266,14 @@ local function extra(model: Model, folder: Instance, e: any)
 			local pts = {}
 			for i = 0, 4 do
 				local t = i / 4
-				table.insert(pts, Vector3.new(s * (0.52 + 0.5 * t * k), 0.18 + lift + (0.75 * t - 0.15 * t * t) * k, 0.05 + 0.3 * t * t * k))
+				table.insert(
+					pts,
+					Vector3.new(
+						s * (0.52 + 0.5 * t * k),
+						0.18 + lift + (0.75 * t - 0.15 * t * t) * k,
+						0.05 + 0.3 * t * t * k
+					)
+				)
 			end
 			pts[5] = pts[5] + Vector3.new(-s * 0.14 * k, 0.1 * k, 0)
 			chain(folder, head, hr, pts, 0.13 * k, 0.03, e.colour)
@@ -249,8 +283,24 @@ local function extra(model: Model, folder: Instance, e: any)
 			local base = Vector3.new(s * 0.3, 0.55, 0.05)
 			local tip = base + Vector3.new(s * 0.32, 0.6, 0.1)
 			chain(folder, head, hr, { base, base + Vector3.new(s * 0.12, 0.3, 0.05), tip }, 0.06, 0.03, e.colour)
-			seg(folder, head, hr, base + Vector3.new(s * 0.12, 0.3, 0.05), base + Vector3.new(s * 0.42, 0.35, -0.05), 0.03, e.colour)
-			seg(folder, head, hr, base + Vector3.new(s * 0.2, 0.45, 0.07), base + Vector3.new(s * 0.06, 0.75, 0.02), 0.025, e.colour)
+			seg(
+				folder,
+				head,
+				hr,
+				base + Vector3.new(s * 0.12, 0.3, 0.05),
+				base + Vector3.new(s * 0.42, 0.35, -0.05),
+				0.03,
+				e.colour
+			)
+			seg(
+				folder,
+				head,
+				hr,
+				base + Vector3.new(s * 0.2, 0.45, 0.07),
+				base + Vector3.new(s * 0.06, 0.75, 0.02),
+				0.025,
+				e.colour
+			)
 			ball(folder, head, hr, tip, 0.06, e.glow, Enum.Material.Neon)
 			ball(folder, head, hr, base + Vector3.new(s * 0.42, 0.35, -0.05), 0.045, e.glow, Enum.Material.Neon)
 		end
@@ -271,15 +321,35 @@ local function extra(model: Model, folder: Instance, e: any)
 		body.Name = "Lute"
 		body.Shape = Enum.PartType.Cylinder
 		body.Size = Vector3.new(0.3, 1.5, 1.5)
-		local at = CFrame.new(Vector3.new(0.25, -0.35, 0.72) * ur) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(30), 0, 0)
+		local at = CFrame.new(Vector3.new(0.25, -0.35, 0.72) * ur)
+			* CFrame.Angles(0, math.rad(90), 0)
+			* CFrame.Angles(math.rad(30), 0, 0)
 		body.CFrame = ut.CFrame * at
 		body.Color, body.Material = e.wood, Enum.Material.Wood
 		quiet(body)
 		weld(ut, body)
 		body.Parent = folder
 		ball(folder, ut, ur, Vector3.new(0.25, -0.35, 0.89), 0.18, e.trim, Enum.Material.Metal)
-		seg(folder, ut, ur, Vector3.new(0.05, 0.1, 0.8), Vector3.new(-0.55, 1.25, 0.8), 0.09, e.wood, Enum.Material.Wood)
-		seg(folder, ut, ur, Vector3.new(-0.55, 1.25, 0.8), Vector3.new(-0.7, 1.55, 0.86), 0.12, e.trim, Enum.Material.Metal)
+		seg(
+			folder,
+			ut,
+			ur,
+			Vector3.new(0.05, 0.1, 0.8),
+			Vector3.new(-0.55, 1.25, 0.8),
+			0.09,
+			e.wood,
+			Enum.Material.Wood
+		)
+		seg(
+			folder,
+			ut,
+			ur,
+			Vector3.new(-0.55, 1.25, 0.8),
+			Vector3.new(-0.7, 1.55, 0.86),
+			0.12,
+			e.trim,
+			Enum.Material.Metal
+		)
 	end
 end
 
@@ -312,10 +382,47 @@ local function nameTag(head: BasePart, name: string, title: string)
 	tag.Parent = head
 end
 
-local function build(n: Cast.Named, folder: Folder)
-	local look = Looks[n.id]
+type Spec = {
+	id: string,
+	home: string,
+	pos: Vector3,
+	yaw: number,
+	post: string?,
+	postOffset: Vector3?,
+	faceToward: Vector3?,
+	named: Cast.Named?,
+	town: Townsfolk.Townsfolk?,
+}
+
+-- townsfolk whose look is not authored yet borrow a plain outfit in their home's colours
+local function fallbackLook(spec: Spec): any
+	for _, n in Cast.named do
+		local l = Looks[n.id]
+		if n.home == spec.home and l then
+			return {
+				race = l.race,
+				faction = l.faction,
+				width = 1,
+				height = 0.98,
+				bareArms = false,
+				bareTorso = false,
+				skin = l.skin,
+				shirt = l.shirt,
+				pants = l.pants,
+				wear = { "FaceSoft", "HairMessy", "Vest", "Sash", "Boots" },
+				colours = l.colours,
+				weapons = {},
+				extras = {},
+			}
+		end
+	end
+	return nil
+end
+
+local function build(spec: Spec, folder: Folder)
+	local look = Looks[spec.id] or (spec.town and fallbackLook(spec))
 	if not look then
-		warn("NpcRig: no look for " .. n.id)
+		warn("NpcRig: no look for " .. spec.id)
 		return
 	end
 	local desc = Instance.new("HumanoidDescription")
@@ -340,21 +447,20 @@ local function build(n: Cast.Named, folder: Folder)
 		task.wait(1)
 	end
 	if not model then
-		warn("NpcRig: could not build " .. n.id)
+		warn("NpcRig: could not build " .. spec.id)
 		return
 	end
 	local m = model :: Model
-	m.Name = n.id
+	m.Name = spec.id
 	local root = m:FindFirstChild("HumanoidRootPart") :: BasePart
 	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local head = m:FindFirstChild("Head") :: BasePart
 	-- the rig is built at rest facing -Z: dress it there, then move it to its post
 	m:PivotTo(CFrame.new(0, 500, 0))
 	for _, d in m:GetDescendants() do
-		if d:IsA("Script") or d:IsA("LocalScript") then
+		-- the kit's modelled face replaces the classic decal
+		if d:IsA("Script") or d:IsA("LocalScript") or (d:IsA("Decal") and d.Parent == head) then
 			d:Destroy()
-		elseif d:IsA("Decal") and d.Parent == head then
-			d:Destroy() -- the kit's modelled face replaces the classic one
 		elseif d:IsA("BasePart") then
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
 			d.Anchored = false
@@ -378,15 +484,15 @@ local function build(n: Cast.Named, folder: Folder)
 	end
 
 	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
-	local feet, yaw = n.pos, n.yaw
+	local feet, yaw = spec.pos, spec.yaw
 	local groundY: number? = nil
 	-- marker names repeat across homelands (each has a TrainerPost_QuestBoard), so look inside the NPC's own
-	local scope = workspace:FindFirstChild(HOME_ROOT[n.home] or "") or workspace
-	local marker = n.post and scope:FindFirstChild(n.post, true)
+	local scope = workspace:FindFirstChild(HOME_ROOT[spec.home] or "") or workspace
+	local marker = spec.post and scope:FindFirstChild(spec.post, true)
 	if marker and marker:IsA("BasePart") then
 		feet = marker.Position
-		if n.postOffset then
-			feet += marker.CFrame:VectorToWorldSpace(n.postOffset)
+		if spec.postOffset then
+			feet += marker.CFrame:VectorToWorldSpace(spec.postOffset)
 		end
 		local lv = marker.CFrame.LookVector
 		if math.abs(lv.Y) < 0.9 then
@@ -397,11 +503,15 @@ local function build(n: Cast.Named, folder: Folder)
 			groundY = g
 		end
 	end
-	if n.faceToward then
-		local d = n.faceToward - feet
+	if spec.faceToward then
+		local d = spec.faceToward - feet
 		yaw = math.atan2(-d.X, -d.Z)
 	end
 	local ignore: { Instance } = { folder, m, marker or folder }
+	local other = workspace:FindFirstChild(if folder.Name == "Npcs" then "Townsfolk" else "Npcs")
+	if other then
+		table.insert(ignore, other)
+	end
 	for _, p in Players:GetPlayers() do
 		if p.Character then
 			table.insert(ignore, p.Character)
@@ -416,10 +526,11 @@ local function build(n: Cast.Named, folder: Folder)
 	elseif groundY then
 		feet = Vector3.new(feet.X, groundY, feet.Z)
 	end
-	positions[n.id] = feet
+	positions[spec.id] = feet
 	root.Anchored = true
-	root.CanCollide = true
-	m:PivotTo(CFrame.new(feet + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0))
+	root.CanCollide = spec.named ~= nil
+	local lift = hum.HipHeight + root.Size.Y / 2
+	m:PivotTo(CFrame.new(feet + Vector3.new(0, lift, 0)) * CFrame.Angles(0, yaw, 0))
 
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
@@ -427,55 +538,78 @@ local function build(n: Cast.Named, folder: Folder)
 	pcall(function()
 		(hum :: any).EvaluateStateMachine = false
 	end)
-	local display = if n.role == "quest" and Npcs[n.id] then Npcs[n.id].name else n.name
-	nameTag(head, display, if n.teaches then n.title .. "  -  " .. n.teaches else n.title)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "TalkPrompt"
-	prompt.ActionText = "Talk"
-	prompt.ObjectText = display
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
-	prompt:SetAttribute("NpcId", n.id)
-	prompt.Triggered:Connect(function(player)
-		if talkHandler then
-			talkHandler(n.id, player)
-		end
-	end)
-	prompt.Parent = root
-	m:SetAttribute("NpcId", n.id)
-	m:SetAttribute("Role", n.role)
-	m:SetAttribute("Yaw", yaw)
-	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	m.Parent = folder
-
-	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-	animator.Parent = hum
-	local anim = Instance.new("Animation")
-	anim.AnimationId = IDLE
-	local ok, track = pcall(function()
-		return (animator :: Animator):LoadAnimation(anim)
-	end)
-	if ok and track then
-		track.Looped = true
-		track:Play(0, 1, 0.8 + (#n.id % 5) * 0.06)
+	local n = spec.named
+	if n then
+		local display = if n.role == "quest" and Npcs[n.id] then Npcs[n.id].name else n.name
+		nameTag(head, display, if n.teaches then n.title .. "  -  " .. n.teaches else n.title)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "TalkPrompt"
+		prompt.ActionText = "Talk"
+		prompt.ObjectText = display
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
+		prompt:SetAttribute("NpcId", n.id)
+		prompt.Triggered:Connect(function(player)
+			if talkHandler then
+				talkHandler(n.id, player)
+			end
+		end)
+		prompt.Parent = root
+		m:SetAttribute("Role", n.role)
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	else
+		-- walkers are moved by each client far from where the server put them, so they must not stream out
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		m:SetAttribute("Job", spec.town and spec.town.job or "")
 	end
+	m:SetAttribute("NpcId", spec.id)
+	m:SetAttribute("Yaw", yaw)
+	m:SetAttribute("Lift", lift)
+	m.Parent = folder
+end
+
+local function folderNamed(name: string): Folder
+	local f = workspace:FindFirstChild(name) :: Folder?
+	if f then
+		f:ClearAllChildren() -- a preview left in the saved place must not double up
+		return f
+	end
+	local nf = Instance.new("Folder")
+	nf.Name = name
+	nf.Parent = workspace
+	return nf
 end
 
 function NpcRigService.start()
-	local folder = workspace:FindFirstChild("Npcs") :: Folder?
-	if folder then
-		folder:ClearAllChildren() -- a preview left in the saved place must not double up
-	else
-		local f = Instance.new("Folder")
-		f.Name = "Npcs"
-		f.Parent = workspace
-		folder = f
-	end
+	local folder = folderNamed("Npcs")
+	local town = folderNamed("Townsfolk")
 	task.spawn(function()
 		loadKit()
 		for _, n in Cast.named do
-			task.spawn(build, n, folder :: Folder)
+			task.spawn(
+				build,
+				{
+					id = n.id,
+					home = n.home,
+					pos = n.pos,
+					yaw = n.yaw,
+					post = n.post,
+					postOffset = n.postOffset,
+					faceToward = n.faceToward,
+					named = n,
+				} :: Spec,
+				folder
+			)
+		end
+		for i, t in Townsfolk do
+			local route = t.route
+			local first = route and route[1]
+			local pos = t.pos or (first and Vector3.new(first[1], first[2], first[3])) or Vector3.zero
+			task.spawn(build, { id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t } :: Spec, town)
+			if i % 8 == 0 then
+				task.wait(0.2)
+			end
 		end
 	end)
 end

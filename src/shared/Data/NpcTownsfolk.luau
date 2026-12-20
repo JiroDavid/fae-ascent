@@ -324,7 +324,7 @@ local list: { Townsfolk } = {
 	{
 		id = "tf_moon_8",
 		home = "moon",
-		job = "porter",
+		job = "hauler",
 		speed = 5,
 		route = {
 			{ 2050, 12.1, 5250 },

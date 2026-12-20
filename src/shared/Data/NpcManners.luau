@@ -536,7 +536,8 @@ M.named = {
 
 -- ambient townsfolk work loops and walking carries by job word
 M.townJobs = {
-	porter = { carry = "crate" },
+	porter = { carry = "shoulder" },
+	hauler = {},
 	smith = { job = "hammer" },
 	miner = { carry = "shoulder" },
 	guard = { carry = "pole", job = "watch" },
