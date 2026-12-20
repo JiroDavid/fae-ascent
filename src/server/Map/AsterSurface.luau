@@ -37,7 +37,8 @@ local function byName(root: Instance): { [string]: { MeshPart } }
 	return t
 end
 
-function AsterSurface.apply(setName: string, data: any, assetId: number?): string
+-- append keeps the set's existing SurfaceSkin and adds to it (a building split in a later run, like Rows2Lamp)
+function AsterSurface.apply(setName: string, data: any, assetId: number?, append: boolean?): string
 	local root = workspace:FindFirstChild(setName)
 	assert(root, "no set " .. setName)
 	local parts = byName(root)
@@ -61,11 +62,16 @@ function AsterSurface.apply(setName: string, data: any, assetId: number?): strin
 			end
 		end
 		local skin = root:FindFirstChild("SurfaceSkin")
-		if skin then
-			skin:Destroy()
+		local folder: Instance
+		if append and skin then
+			folder = skin
+		else
+			if skin then
+				skin:Destroy()
+			end
+			folder = Instance.new("Folder")
+			folder.Name = "SurfaceSkin"
 		end
-		local folder = Instance.new("Folder")
-		folder.Name = "SurfaceSkin"
 		for name, rec in data.split do
 			for _, p in parts[name] or {} do
 				local s = Vector3.new(rec.size[1], rec.size[2], rec.size[3])
@@ -106,7 +112,9 @@ function AsterSurface.apply(setName: string, data: any, assetId: number?): strin
 		folder.Parent = root
 		model:Destroy()
 	end
-	root:SetAttribute("SurfacePass", assetId or 0)
+	if not append then
+		root:SetAttribute("SurfacePass", assetId or 0)
+	end
 	return string.format(
 		"%s recolour %d split %d pieces %d missing %d %s",
 		setName,

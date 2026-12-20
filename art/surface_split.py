@@ -18,8 +18,10 @@ sys.path.insert(0, ART)
 from surface_classify import family  # noqa: E402
 
 SET = sys.argv[sys.argv.index("--") + 1]
+# --only <prefix>: split just the objects whose name starts with prefix (a building missed by an earlier run)
+ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
 OUT = os.path.join(ART, "out")
-SKIP = re.compile(r"(_Props(?!_Spires|_Tracery)|NPC|Seat|_Bed|Counter|Glow|Water|Floor|Plots|Boat|Bench|Lamp|Trough|Fence|Banner|Leaves|Petal|Bark|Green|Tip|Crown)")
+SKIP = re.compile(r"(_Props(?!_Spires|_Tracery)|NPC|Seat|_Bed|Counter|Glow|Water|Floor|Plots|Boat|Bench|Lamp(?!maker|Keeper)|Trough|Fence|Banner|Leaves|Petal|Bark|Green|Tip|Crown)")
 ROOFY = re.compile(r"(Roof|Spire|Dome|Turret|Cone)")
 MERGE = 0.006
 
@@ -99,6 +101,8 @@ bpy.context.scene.collection.children.link(surf)
 report = {"set": SET, "recolour": {}, "split": {}, "skipped": []}
 pieces_n = 0
 for obj in list(col.objects):
+    if ONLY and not obj.name.startswith(ONLY):
+        continue
     if obj.type != "MESH" or SKIP.search(obj.name):
         report["skipped"].append(obj.name)
         continue

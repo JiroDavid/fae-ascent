@@ -40,8 +40,8 @@ local LOOK: { [string]: Look } = {
 		variant = "FA_cobble",
 		colours = hexes({ "B9AD97", "B9AD97", "C3B7A1" }),
 	},
-	-- Sandstone reads near white in full sun, so kerbs and treads take the darkest CITY_STONE_DARK
-	kerb = { material = Enum.Material.Sandstone, variant = "", colours = hexes({ "B9AD97", "B9AD97", "C3B7A1" }) },
+	-- Sandstone read near white in full sun even in the darkest CITY_STONE_DARK, so kerbs are speckled granite setts
+	kerb = { material = Enum.Material.Granite, variant = "", colours = hexes({ "B9AD97", "B9AD97", "C3B7A1" }) },
 	track = {
 		material = Enum.Material.Cobblestone,
 		variant = "FA_cobble",
