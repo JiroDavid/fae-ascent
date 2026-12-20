@@ -4,6 +4,8 @@ Replaces the flat MoltenSkin strips in the Forge slag canals (ForgeVibe.Slag).
 Pieces (pivot at the channel centre on the molten level z 0, the channel runs along +Y, interior 9 studs wide):
   LavaStraightA  16 long, banks both sides, dense crust with glowing cracks
   LavaStraightB  16 long, wide rubble shelf on one side, thin bank on the other, open molten with drifting floes
+  LavaStraightC  16 long, crust jam: big cracked slabs with one zigzag fissure of hot melt
+  LavaStraightD  16 long, two-tier bank with a jammed crust raft, the far side open melt with long hot streaks
   LavaBend       arc of 36 degrees on radius 24 (turns toward Blender -X), pivot at the arc middle
   LavaJunction   straight with a branch mouth to +X (branch 6 long)
   LavaPool       channel end: 8 straight then a round basin end toward +Y
@@ -146,7 +148,7 @@ def strip(M, rows, bot, top_mat, side_mat, inner_band=True):
 
 
 def bank(M, path, s0, s1, seed, base_w, jag, step=0.5, cols=(0.0, 0.33, 0.66, 1.0), top=0.55, crack=(2.2, 4.5),
-         gap=(0.16, 0.32), profile=None):
+         gap=(0.16, 0.32), profile=None, bot=-1.3):
     """A broken-edge bank along a wall: path(s) -> (wall point, inward unit normal). Split into blocks by cracks."""
     rng = random.Random(seed)
     s = s0
@@ -174,7 +176,7 @@ def bank(M, path, s0, s1, seed, base_w, jag, step=0.5, cols=(0.0, 0.33, 0.66, 1.
                     z += profile(u)
                 row.append(Vector((q.x, q.y, max(z, GLOW_TOP + 0.14 + (profile(u) if profile else 0)))))
             rows.append(row)
-        strip(M, rows, -1.3 + (profile(s) if profile else 0), [ROCKTOP[(seed + j) % 3] for j in range(3)], ROCKM[seed % 4])
+        strip(M, rows, bot + (profile(s) if profile else 0), [ROCKTOP[(seed + j) % 3] for j in range(3)], ROCKM[seed % 4])
         s = e + rng.uniform(*gap)
 
 
@@ -308,12 +310,11 @@ def floes(M, H, cellmap, u0, u1, v0, v1, seed, r=1.45, p_open=0.3, top=(0.18, 0.
     return made
 
 
-def hot_patch(H, poly, rng):
+def hot_patch(H, poly, rng, z=0.035):
     bm = H.bm
-    z = 0.035
     c = sum(poly, Vector()) / len(poly)
     tv = [bm.verts.new((p.x, p.y, z)) for p in poly]
-    bv = [bm.verts.new((p.x, p.y, -0.06)) for p in poly]
+    bv = [bm.verts.new((p.x, p.y, z - 0.1)) for p in poly]
     cv = bm.verts.new((c.x, c.y, z + 0.01))
     n = len(poly)
     for i in range(n):
@@ -393,6 +394,60 @@ def piece_straight_b():
     floes(M, H, lambda u, v: Vector((v, u, 0)), -L / 2, L / 2, -HALF + 2.4, HALF - 0.6, 24, p_open=0.55, r=1.9,
           top=(0.14, 0.24), gap=(0.2, 0.7))
     sheet(Mo, bed_rows(L), ripple(2))
+    return M, Mo, H
+
+
+def piece_straight_c():
+    """Crust jam: the channel almost skinned over, big cracked slabs, one zigzag fissure of hot melt across it."""
+    L = 16
+    M, Mo, H = Mesh(), Mesh(), Mesh()
+    bank(M, straight_path(-1, L), -L / 2, L / 2, 71, 0.9, 0.5, crack=(1.2, 2.2), top=0.5)
+    bank(M, straight_path(1, L), -L / 2, L / 2, 72, 1.9, 0.7, crack=(2.6, 4.8), top=0.7,
+         cols=(0.0, 0.25, 0.5, 0.75, 1.0))
+    for k, (x, y, r) in enumerate([(HALF - 1.3, -2.0, 1.05), (HALF - 0.9, 3.6, 0.7), (HALF - 1.6, 6.4, 0.5)]):
+        boulder(M, Vector((x, y, 0.6)), r, 73 + k)
+    floes(M, H, lambda u, v: Vector((v, u, 0)), -L / 2, L / 2, -HALF + 0.9, HALF - 1.7, 74, p_open=0.05, r=2.1,
+          top=(0.22, 0.36), gap=(0.08, 0.22))
+    rng = random.Random(75)
+    pts = []
+    y = -L / 2
+    x = rng.uniform(-1.5, 1.5)
+    while y < L / 2:
+        pts.append(Vector((x, y, 0)))
+        y += rng.uniform(1.4, 2.4)
+        x = max(-2.8, min(2.4, x + rng.uniform(-1.6, 1.6)))
+    pts.append(Vector((x, L / 2, 0)))
+    for k, (a, b) in enumerate(zip(pts, pts[1:])):
+        d = (b - a)
+        n = Vector((-d.y, d.x, 0)).normalized() * rng.uniform(0.25, 0.45)
+        hot_patch(H, [a - n, b - n * 0.8, b + n * 0.8, a + n], rng, z=0.035 + 0.012 * (k % 3))
+    sheet(Mo, bed_rows(L), ripple(7))
+    return M, Mo, H
+
+
+def piece_straight_d():
+    """Open run: a raft of crust jammed against a two-tier bank, the far side open melt with long hot streaks."""
+    L = 16
+    M, Mo, H = Mesh(), Mesh(), Mesh()
+    left = straight_path(-1, L)
+    bank(M, left, -L / 2, L / 2, 81, 1.2, 0.4, crack=(2.4, 4.0), top=0.9)
+    inner = lambda s: (Vector((-HALF + 1.4, s, 0)), Vector((1, 0, 0)))
+    bank(M, inner, -L / 2 + 0.6, L / 2 - 0.6, 82, 1.3, 0.6, crack=(1.6, 3.2), top=0.36, bot=-1.05)
+    bank(M, straight_path(1, L), -L / 2, L / 2, 83, 0.6, 0.25, crack=(2.0, 3.6), top=0.42)
+    floes(M, H, lambda u, v: Vector((v, u, 0)), -L / 2, L / 2, -HALF + 2.6, 0.4, 84, p_open=0.15, r=1.5,
+          top=(0.16, 0.28), gap=(0.1, 0.3))
+    rng = random.Random(85)
+    for k in range(5):
+        x = rng.uniform(1.0, HALF - 1.2)
+        y0 = rng.uniform(-L / 2 + 0.5, L / 2 - 5)
+        ln = rng.uniform(2.5, 4.5)
+        w = rng.uniform(0.2, 0.4)
+        poly = [Vector((x - w, y0, 0)), Vector((x + w * 0.4, y0 + ln * 0.5, 0)), Vector((x - w * 0.2, y0 + ln, 0)),
+                Vector((x - w * 1.3, y0 + ln * 0.5, 0))]
+        hot_patch(H, poly, rng, z=0.035 + 0.012 * k)
+    for k, (x, y, r) in enumerate([(2.2, -3.4, 0.45), (3.0, 4.1, 0.38)]):
+        boulder(M, Vector((x, y, 0.08)), r, 86 + k)
+    sheet(Mo, bed_rows(L), ripple(8))
     return M, Mo, H
 
 
@@ -496,7 +551,7 @@ def piece_cascade():
     sheet(Mo, bed_rows(L, ys=ys), lambda p: cascade_profile(p.y) + 0.03 * noise.noise(Vector((p.x * 0.5, p.y * 0.5, 6))),
           bot=-DROP - 0.45)
     # a bright sheet down the fall face
-    for x0, x1, y0 in ((-2.1, -0.9, -0.9), (0.2, 1.4, -0.8), (2.2, 2.9, -0.7)):
+    for x0, x1, y0 in ((-3.4, -1.1, -0.9), (-0.6, 1.3, -0.8), (1.7, 3.5, -0.7)):
         fall = [[Vector((x, y, cascade_profile(y) + 0.06 + 0.04 * math.sin(x * 5 + y * 3))) for x in (x0, (x0 + x1) / 2, x1)]
                 for y in (y0, -0.4, 0.0, 0.4, 0.8, 1.2, 1.6, 2.1)]
         strip(H, fall, -DROP - 0.1, HOTM, HOTM, inner_band=False)
@@ -514,6 +569,8 @@ def shift_into(M, other):
 PIECES = {
     "LavaStraightA": piece_straight_a,
     "LavaStraightB": piece_straight_b,
+    "LavaStraightC": piece_straight_c,
+    "LavaStraightD": piece_straight_d,
     "LavaBend": piece_bend,
     "LavaJunction": piece_junction,
     "LavaPool": piece_pool,
@@ -589,7 +646,7 @@ def render(objs):
     # lay out for the contact sheet: two rows of three
     order = list(objs)
     for i, name in enumerate(order):
-        off = Vector(((i % 3) * 16 - 16, (i // 3) * -22, 0))
+        off = Vector(((i % 4) * 16 - 24, (i // 4) * -22, 0))
         for o in objs[name]:
             o.location = off
     for o in objs.values():
@@ -601,7 +658,7 @@ def render(objs):
     # canal walls and street either side, so the channel reads in context
     wall = mat("rock", "4A4040")
     for i, name in enumerate(order):
-        off = Vector(((i % 3) * 16 - 16, (i // 3) * -22, 0))
+        off = Vector(((i % 4) * 16 - 24, (i // 4) * -22, 0))
         for side in (-1, 1):
             bpy.ops.mesh.primitive_cube_add(size=1, location=off + Vector((side * (HALF + 1.6), 0, -0.2)))
             w = bpy.context.object
@@ -639,9 +696,9 @@ def render(objs):
         sc.render.filepath = OUT + "\\" + fname
         bpy.ops.render.render(write_still=True)
 
-    shot("sheet.png", (0, -60, 52), (0, -11, 0), 32)
+    shot("sheet.png", (0, -64, 58), (0, -11, 0), 30)
     for i, name in enumerate(order):
-        off = Vector(((i % 3) * 16 - 16, (i // 3) * -22, 0))
+        off = Vector(((i % 4) * 16 - 24, (i // 4) * -22, 0))
         shot("close_" + name + ".png", off + Vector((9, -14, 9)), off + Vector((0, 0, -0.3)), 30)
 
 

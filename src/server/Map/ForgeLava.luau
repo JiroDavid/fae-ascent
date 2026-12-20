@@ -10,36 +10,44 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ForgeLava = {}
 
-ForgeLava.KIT = 126358629473162
+ForgeLava.KIT = 90965198313717
 -- colour maps of the bank meshes (the Neon molten and hot meshes take no texture)
 ForgeLava.TEX = {
-	LavaStraightA = 103197898750443,
-	LavaStraightB = 72256606562363,
-	LavaBend = 105770397055997,
-	LavaJunction = 107157407241135,
-	LavaPool = 129168653919432,
-	LavaCascade = 126321927126405,
+	LavaStraightA = 84603004189467,
+	LavaStraightB = 139243457700422,
+	LavaStraightC = 103367302078127,
+	LavaStraightD = 89454961271113,
+	LavaBend = 81246010191886,
+	LavaJunction = 90106381880573,
+	LavaPool = 114291509845865,
+	LavaCascade = 71447650856692,
 }
 -- mesh centre relative to the Blender origin of each piece, in Blender (x, y, z); from art/forge_lava_centres.py
 ForgeLava.CENTRES = {
 	LavaBend = { -0.4688, 0, -0.1114 },
-	LavaBend_Hot = { -1.1574, -0.4593, -0.0075 },
+	LavaBend_Hot = { -1.1574, -0.4593, -0.01 },
 	LavaBend_Molten = { -0.4718, 0, -0.2159 },
 	LavaCascade = { 0, -0.0024, -1.005 },
-	LavaCascade_Hot = { 0.4, -0.2632, -0.8 },
+	LavaCascade_Hot = { 0.05, -0.2632, -0.8045 },
 	LavaCascade_Molten = { 0, 0, -1.0152 },
 	LavaJunction = { 2.825, 0, -0.0979 },
-	LavaJunction_Hot = { 3.6984, -0.1073, -0.0075 },
+	LavaJunction_Hot = { 3.6984, -0.1073, -0.01 },
 	LavaJunction_Molten = { 2.825, 0, -0.2656 },
 	LavaPool = { 0, -1.5541, 0.0344 },
-	LavaPool_Hot = { 0.1159, -2.6351, -0.0075 },
+	LavaPool_Hot = { 0.1159, -2.6351, -0.01 },
 	LavaPool_Molten = { 0, -1.7514, -0.2152 },
 	LavaStraightA = { 0, -0.0049, -0.1435 },
-	LavaStraightA_Hot = { -0.4237, 0.586, -0.0075 },
+	LavaStraightA_Hot = { -0.4237, 0.586, -0.01 },
 	LavaStraightA_Molten = { 0, 0, -0.2142 },
 	LavaStraightB = { 0, -0.0332, 0.0178 },
-	LavaStraightB_Hot = { 0.8603, 1.1432, -0.0075 },
+	LavaStraightB_Hot = { 0.8603, 1.1432, -0.01 },
 	LavaStraightB_Molten = { 0, 0, -0.2144 },
+	LavaStraightC = { 0, 0.0185, 0.0551 },
+	LavaStraightC_Hot = { -0.2778, 0.0279, 0.002 },
+	LavaStraightC_Molten = { 0, 0, -0.211 },
+	LavaStraightD = { 0, 0, -0.1161 },
+	LavaStraightD_Hot = { 0.5829, -0.0067, 0.014 },
+	LavaStraightD_Molten = { 0, 0, -0.2146 },
 } :: { [string]: { number } }
 
 local UP = Vector3.new(0, 1, 0)
@@ -321,9 +329,11 @@ local function layChain(parent: Instance, sm: { Sample }, total: number, rng: Ra
 			put(parent, "LavaCascade", frame(Vector3.new(c.X, upper, c.Z), down), ky)
 			last = "LavaCascade"
 		else
-			local name = if rng:NextNumber() < 0.55 then "LavaStraightA" else "LavaStraightB"
-			if name == last and rng:NextNumber() < 0.6 then
-				name = if name == "LavaStraightA" then "LavaStraightB" else "LavaStraightA"
+			-- four straight designs, each also turned round, never the same design twice in a row
+			local name = last
+			while name == last do
+				local r = rng:NextNumber()
+				name = if r < 0.3 then "LavaStraightA" elseif r < 0.55 then "LavaStraightB" elseif r < 0.75 then "LavaStraightC" else "LavaStraightD"
 			end
 			local d = (dir * PIECE + UP * dh).Unit
 			if rng:NextNumber() < 0.5 then
