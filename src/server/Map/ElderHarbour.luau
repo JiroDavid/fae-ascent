@@ -69,7 +69,10 @@ local function retheme(root: Instance)
 				continue
 			end
 			local isShip = m.Name == "Ship" or m.Name == "Skiff"
-			local roofs = if m.Name == "Tower" or m.Name == "HouseC" or m.Name == "HouseA" then TEAL
+			local roofs = if m.Name == "Tower"
+					or m.Name == "HouseC"
+					or m.Name == "HouseA"
+				then TEAL
 				elseif m.Name == "HouseB" and pick:NextNumber() < 0.42 then BROWN
 				else TEAL
 			local roof = roofs[pick:NextInteger(1, #roofs)]
@@ -107,7 +110,8 @@ function ElderHarbour.harbour(): Folder
 	if current then
 		current:Destroy()
 	end
-	local result = VibeBuild.build({ origin = ORIGIN, name = "ElderHarbour", onLake = true, noPeaks = true, home = "elder" })
+	local result =
+		VibeBuild.build({ origin = ORIGIN, name = "ElderHarbour", onLake = true, noPeaks = true, home = "elder" })
 	local root: Folder = result.root
 	local flat = CFrame.new(ORIGIN):Inverse()
 	local moved = 0
@@ -150,7 +154,9 @@ local function cellOf(x: number, z: number): (number, number)
 end
 
 local function fbm(x: number, z: number, seed: number): number
-	return math.noise(x / 37, z / 41, seed) * 0.6 + math.noise(x / 13, z / 15, seed + 3.1) * 0.3 + math.noise(x / 5.3, z / 6.1, seed + 7.7) * 0.1
+	return math.noise(x / 37, z / 41, seed) * 0.6
+		+ math.noise(x / 13, z / 15, seed + 3.1) * 0.3
+		+ math.noise(x / 5.3, z / 6.1, seed + 7.7) * 0.1
 end
 
 local function segment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): (number, number)
@@ -169,8 +175,15 @@ end
 -- the river from the lake, on the old course: x, z, water level, half width. It arrives at the foot of
 -- Elderwood's own fall (kept as it was) and runs along the harbour's north cliffs to the sea.
 local RIVER = {
-	{ -115, 350, 16, 13 }, { -122, 300, 15, 14 }, { -130, 246, 12, 15 }, { -142, 186, 9, 15 },
-	{ -155, 126, 6, 16 }, { -163, 70, 3, 18 }, { -165, 30, 1, 21 }, { -155, -40, 0, 26 }, { -140, -110, 0, 34 },
+	{ -115, 350, 16, 13 },
+	{ -122, 300, 15, 14 },
+	{ -130, 246, 12, 15 },
+	{ -142, 186, 9, 15 },
+	{ -155, 126, 6, 16 },
+	{ -163, 70, 3, 18 },
+	{ -165, 30, 1, 21 },
+	{ -155, -40, 0, 26 },
+	{ -140, -110, 0, 34 },
 	{ -132, -180, 0, 40 },
 }
 -- Elderwood's fall above the harbour: the ground round it stays exactly as the island build left it
@@ -179,9 +192,29 @@ local FALL_KEEP = { -118, 392, 40 }
 -- the trail: stair top, over the stair cliff, up the south rim behind the houses, round the back of the ridge,
 -- over the river on a rope bridge and down to the end of Osier Lane in Eastmarsh
 local PATH = {
-	{ 27, -75 }, { 42, -71 }, { 58, -58 }, { 76, -46 }, { 98, -38 }, { 112, -12 }, { 118, 30 }, { 120, 80 },
-	{ 120, 130 }, { 122, 180 }, { 128, 230 }, { 126, 290 }, { 106, 338 }, { 60, 362 }, { 0, 366 }, { -52, 352 },
-	{ -82, 320 }, { -91, 302 }, { -156, 290 }, { -180, 286 }, { -210, 276 }, { -246, 262 }, { -282, 250 },
+	{ 27, -75 },
+	{ 42, -71 },
+	{ 58, -58 },
+	{ 76, -46 },
+	{ 98, -38 },
+	{ 112, -12 },
+	{ 118, 30 },
+	{ 120, 80 },
+	{ 120, 130 },
+	{ 122, 180 },
+	{ 128, 230 },
+	{ 126, 290 },
+	{ 106, 338 },
+	{ 60, 362 },
+	{ 0, 366 },
+	{ -52, 352 },
+	{ -82, 320 },
+	{ -91, 302 },
+	{ -156, 290 },
+	{ -180, 286 },
+	{ -210, 276 },
+	{ -246, 262 },
+	{ -282, 250 },
 }
 local PATH_HALF = 6
 local BRIDGE = { 18, 19 }
@@ -301,7 +334,10 @@ local function protected(): { boolean }
 			-- giant-tree crowns have huge bounds; only their low colliders (trunk, stair) hold the ground
 			local canopy = group.Name == "CanopyBridges"
 			for _, d in group:GetDescendants() do
-				if d:IsA("BasePart") and d.Transparency < 1 or canopy and d:IsA("BasePart") and d.Name == "Collider" then
+				if
+					d:IsA("BasePart") and d.Transparency < 1
+					or canopy and d:IsA("BasePart") and d.Name == "Collider"
+				then
 					if canopy and not (d.Name == "Collider" and d.CanCollide and d.Position.Y < 80) then
 						continue
 					end
@@ -377,7 +413,8 @@ local function sweep(field: { number }, step: (number, number, number) -> number
 	local back = { { 1, 0, d1 }, { 0, 1, d1 }, { 1, 1, d2 }, { 1, -1, d2 } }
 	for pass = 1, 2 do
 		local list = if pass == 1 then fwd else back
-		local ixs, ixe, dir = if pass == 1 then 0 else NX - 1, if pass == 1 then NX - 1 else 0, if pass == 1 then 1 else -1
+		local ixs, ixe, dir =
+			if pass == 1 then 0 else NX - 1, if pass == 1 then NX - 1 else 0, if pass == 1 then 1 else -1
 		for ix = ixs, ixe, dir do
 			for iz = (if pass == 1 then 0 else NZ - 1), (if pass == 1 then NZ - 1 else 0), dir do
 				local i = idx(ix, iz)
@@ -656,7 +693,9 @@ function ElderHarbour.shape(root: Instance): Fields
 		local d, level = riverD[i], riverL[i]
 		if d < 18 and rock[i] == NONE and not W[i] then
 			local half = 14
-			local bed = if d < 0 then level - 4 - math.min(-d, half) * 0.25 else level + 0.6 + d * 1.6 + fbm(X[i], Z[i], 83) * 2
+			local bed = if d < 0
+				then level - 4 - math.min(-d, half) * 0.25
+				else level + 0.6 + d * 1.6 + fbm(X[i], Z[i], 83) * 2
 			if bed < T[i] then
 				T[i] = bed
 				onRiver[i] = true
@@ -861,7 +900,17 @@ function ElderHarbour.shape(root: Instance): Fields
 		if water[i] ~= NONE and t > water[i] then
 			water[i] = NONE
 		end
-		if w < 0.02 or (math.abs(t - E[i]) < 0.8 and not W[i] and not onRiver[i] and not old[i] and onPath[i] < 0.3 and wet[i] == (water[i] ~= NONE)) then
+		if
+			w < 0.02
+			or (
+				math.abs(t - E[i]) < 0.8
+				and not W[i]
+				and not onRiver[i]
+				and not old[i]
+				and onPath[i] < 0.3
+				and wet[i] == (water[i] ~= NONE)
+			)
+		then
 			keep[i] = true
 		end
 	end
@@ -881,7 +930,8 @@ function ElderHarbour.shape(root: Instance): Fields
 			local m: Enum.Material
 			if water[i] ~= NONE and t < water[i] then
 				local depth = water[i] - t
-				m = if onRiver[i] then (if noise > 0 then Enum.Material.Slate else Enum.Material.Mud)
+				m = if onRiver[i]
+					then (if noise > 0 then Enum.Material.Slate else Enum.Material.Mud)
 					elseif depth < 4 then (if noise > 0.15 then Enum.Material.Mud else Enum.Material.Sand)
 					elseif depth < 9 then (if noise > 0 then Enum.Material.Slate else Enum.Material.Mud)
 					else Enum.Material.Basalt
@@ -890,20 +940,41 @@ function ElderHarbour.shape(root: Instance): Fields
 			elseif rock[i] > NONE then
 				m = Enum.Material.Rock
 			elseif slope > 1.45 + fbm(x, z, 62) * 0.5 then
-				m = if noise > 0.25 then Enum.Material.Slate elseif noise < -0.3 then Enum.Material.LeafyGrass else Enum.Material.Rock
+				m = if noise > 0.25
+					then Enum.Material.Slate
+					elseif noise < -0.3 then Enum.Material.LeafyGrass
+					else Enum.Material.Rock
 			elseif onRiver[i] and t < riverL[i] + 3 then
 				m = if noise > 0 then Enum.Material.Mud else Enum.Material.LeafyGrass
 			elseif t < 2.2 and math.min(dW[i], dWet[i]) < 7 then
-				m = if slope > 0.5 or noise < -0.35 then Enum.Material.Slate elseif noise > 0.4 then Enum.Material.Sand else Enum.Material.Mud
+				m = if slope > 0.5 or noise < -0.35
+					then Enum.Material.Slate
+					elseif noise > 0.4 then Enum.Material.Sand
+					else Enum.Material.Mud
 			elseif slope > 0.7 then
 				m = if noise > 0.3 then Enum.Material.Rock else Enum.Material.LeafyGrass
 			else
-				m = if noise > 0.05 then Enum.Material.Grass elseif noise < -0.55 then Enum.Material.Ground else Enum.Material.LeafyGrass
+				m = if noise > 0.05
+					then Enum.Material.Grass
+					elseif noise < -0.55 then Enum.Material.Ground
+					else Enum.Material.LeafyGrass
 			end
 			mat[i] = m
 		end
 	end
-	return { T = T, E = E, W = W, mat = mat, water = water, keep = keep, built = built, slope = slopes, onPath = onPath, onRiver = onRiver, pathY = pathY }
+	return {
+		T = T,
+		E = E,
+		W = W,
+		mat = mat,
+		water = water,
+		keep = keep,
+		built = built,
+		slope = slopes,
+		onPath = onPath,
+		onRiver = onRiver,
+		pathY = pathY,
+	}
 end
 
 local function bilinear(f: { number }, x: number, z: number): number
@@ -932,7 +1003,10 @@ end
 local function original(fresh: boolean?)
 	local backup = backupFolder()
 	local lo, hi = worldBounds()
-	local region = Region3int16.new(Vector3int16.new(lo.X / 4, lo.Y / 4, lo.Z / 4), Vector3int16.new(hi.X / 4 - 1, hi.Y / 4 - 1, hi.Z / 4 - 1))
+	local region = Region3int16.new(
+		Vector3int16.new(lo.X / 4, lo.Y / 4, lo.Z / 4),
+		Vector3int16.new(hi.X / 4 - 1, hi.Y / 4 - 1, hi.Z / 4 - 1)
+	)
 	local saved = backup:FindFirstChild("ElderHarbourTerrainV1") :: TerrainRegion?
 	if saved and not fresh then
 		workspace.Terrain:PasteRegion(saved, region.Min, true)
@@ -995,7 +1069,12 @@ function ElderHarbour.write(f: Fields)
 							local t = bilinear(f.T, l.X, l.Z)
 							local wl = f.water[i]
 							local slope = f.slope[i]
-							cols[vx][vz] = { t, slotOf(f.mat[i], f.onPath[i] > 0.7), wl, if slope > 0.7 then SLOT.rock else SLOT.soil }
+							cols[vx][vz] = {
+								t,
+								slotOf(f.mat[i], f.onPath[i] > 0.7),
+								wl,
+								if slope > 0.7 then SLOT.rock else SLOT.soil,
+							}
 							any = true
 							top = math.max(top, t, f.E[i], if wl ~= NONE then wl else 0)
 						end
@@ -1005,7 +1084,8 @@ function ElderHarbour.write(f: Fields)
 			if any then
 				local ylo, yhi = -64, math.min(320, math.ceil((top + 8) / 4) * 4)
 				local region = Region3.new(Vector3.new(cx, ylo, cz), Vector3.new(cx + sx, yhi, cz + sz))
-				local ch = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
+				local ch =
+					terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
 				local mats, occs, liq = ch.SolidMaterialIndex, ch.SolidOccupancy, ch.LiquidOccupancy
 				local size = Vector3.new(#mats, #mats[1], #mats[1][1])
 				for vx = 1, size.X do
@@ -1030,7 +1110,11 @@ function ElderHarbour.write(f: Fields)
 						end
 					end
 				end
-				terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = mats, SolidOccupancy = occs, LiquidOccupancy = liq })
+				terrain:WriteVoxelChannels(
+					region,
+					4,
+					{ SolidMaterialIndex = mats, SolidOccupancy = occs, LiquidOccupancy = liq }
+				)
 				task.wait()
 			end
 		end
@@ -1062,7 +1146,13 @@ function ElderHarbour.displace(f: Fields): number
 	local removed = 0
 	local toLocal = FRAME:Inverse()
 	for _, group in town:GetChildren() do
-		if group.Name ~= "Trees" and group.Name ~= "Flora" and group.Name ~= "Rocks" and group.Name ~= "Canopy" and group.Name ~= "Props" then
+		if
+			group.Name ~= "Trees"
+			and group.Name ~= "Flora"
+			and group.Name ~= "Rocks"
+			and group.Name ~= "Canopy"
+			and group.Name ~= "Props"
+		then
 			continue
 		end
 		for _, m in group:GetChildren() do
@@ -1128,7 +1218,19 @@ local function fade(head: number, body: number, tail: number): NumberSequence
 	})
 end
 
-local function sheet(part: BasePart, top: Vector3, foot: Vector3, out: Vector3, w0: number, w1: number, color: Color3, alpha: number, speed: number, length: number, z: number)
+local function sheet(
+	part: BasePart,
+	top: Vector3,
+	foot: Vector3,
+	out: Vector3,
+	w0: number,
+	w1: number,
+	color: Color3,
+	alpha: number,
+	speed: number,
+	length: number,
+	z: number
+)
 	local beam = Instance.new("Beam")
 	beam.Attachment0 = attach(part, CFrame.fromMatrix(top, out, Vector3.yAxis))
 	beam.Attachment1 = attach(part, CFrame.fromMatrix(foot, -Vector3.yAxis, out))
@@ -1151,7 +1253,13 @@ local function sheet(part: BasePart, top: Vector3, foot: Vector3, out: Vector3, 
 	beam.Parent = part
 end
 
-local function emitter(parent: Instance, rate: number, life: NumberRange, size: NumberSequence, alpha: number): ParticleEmitter
+local function emitter(
+	parent: Instance,
+	rate: number,
+	life: NumberRange,
+	size: NumberSequence,
+	alpha: number
+): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = SMOKE
 	e.Rate = rate
@@ -1179,7 +1287,13 @@ local function splash(parent: Instance, pos: Vector3, width: number, big: boolea
 	foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	foam.Speed = NumberRange.new(0.05, 0.1)
 	foam.Rotation = NumberRange.new(0, 360)
-	local mist = emitter(base, if big then 5 else 3, NumberRange.new(3.5, 5.5), NumberSequence.new(width * 0.6, width * (if big then 2.2 else 1.4)), 0.78)
+	local mist = emitter(
+		base,
+		if big then 5 else 3,
+		NumberRange.new(3.5, 5.5),
+		NumberSequence.new(width * 0.6, width * (if big then 2.2 else 1.4)),
+		0.78
+	)
 	mist.Speed = NumberRange.new(1.5, 5)
 	mist.SpreadAngle = Vector2.new(70, 70)
 	mist.RotSpeed = NumberRange.new(-12, 12)
@@ -1191,12 +1305,36 @@ local function cascade(parent: Instance, name: string, top: Vector3, foot: Vecto
 	local part = holder(parent, name, (top + foot) / 2, Vector3.one)
 	local r = Random.new(seed)
 	sheet(part, top, foot, out, width * 0.9, width * 1.35, Color3.fromRGB(96, 196, 200), 0.15, 0.5, 40, 0)
-	sheet(part, top - out * 0.3, foot + out * 0.6, out, width * 0.65, width, Color3.fromRGB(186, 236, 232), 0.1, 0.85, 26, 0.4)
+	sheet(
+		part,
+		top - out * 0.3,
+		foot + out * 0.6,
+		out,
+		width * 0.65,
+		width,
+		Color3.fromRGB(186, 236, 232),
+		0.1,
+		0.85,
+		26,
+		0.4
+	)
 	local side = out:Cross(Vector3.yAxis)
 	for i = 1, 3 do
 		local off = side * width * ((i - 2) * 0.3 + r:NextNumber(-0.08, 0.08))
 		local thin = width * r:NextNumber(0.1, 0.2)
-		sheet(part, top + off - out * 0.5, foot + off * 1.25 + out, out, thin, thin * 2.2, Color3.new(1, 1, 1), 0.05, r:NextNumber(1.1, 1.6), r:NextNumber(13, 22), 0.8 + i * 0.1)
+		sheet(
+			part,
+			top + off - out * 0.5,
+			foot + off * 1.25 + out,
+			out,
+			thin,
+			thin * 2.2,
+			Color3.new(1, 1, 1),
+			0.05,
+			r:NextNumber(1.1, 1.6),
+			r:NextNumber(13, 22),
+			0.8 + i * 0.1
+		)
 	end
 	splash(parent, foot + Vector3.new(0, 0.3, 0), width * 1.1, top.Y - foot.Y > 30)
 end
@@ -1216,8 +1354,10 @@ local function runnel(parent: Instance, name: string, points: { Vector3 }, width
 			beam.TextureMode = Enum.TextureMode.Static
 			beam.TextureLength = if layer == 1 then 18 else 9
 			beam.TextureSpeed = if layer == 1 then 0.35 else 0.7
-			beam.Width0, beam.Width1 = width * (if layer == 1 then 1 else 0.6), width * (if layer == 1 then 1.1 else 0.7)
-			beam.Color = ColorSequence.new(if layer == 1 then Color3.fromRGB(110, 200, 200) else Color3.fromRGB(220, 244, 240))
+			beam.Width0, beam.Width1 =
+				width * (if layer == 1 then 1 else 0.6), width * (if layer == 1 then 1.1 else 0.7)
+			beam.Color =
+				ColorSequence.new(if layer == 1 then Color3.fromRGB(110, 200, 200) else Color3.fromRGB(220, 244, 240))
 			beam.Transparency = fade(0.7, if layer == 1 then 0.35 else 0.55, 0.7)
 			beam.LightInfluence = 0.6
 			beam.LightEmission = 0.15
@@ -1273,7 +1413,12 @@ function ElderHarbour.river(root: Instance): Folder
 	local f1, f2, f3, f4 = fallTop("Fall1"), fallTop("Fall2"), fallTop("Fall3"), fallTop("Fall4")
 	local p2, p3, p4 = POOLS[2], POOLS[3], POOLS[4]
 	runnel(folder, "BrookFall4", { at(p3[1], p3[5] + 0.15, p3[2]), over(-4, 238), over(f4.X, f4.Z + 6) }, 9)
-	runnel(folder, "BrookFall1", { at(p2[1], p2[5] + 0.15, p2[2]), over(14, 184), over(18, 162), over(f1.X, f1.Z + 6) }, 7)
+	runnel(
+		folder,
+		"BrookFall1",
+		{ at(p2[1], p2[5] + 0.15, p2[2]), over(14, 184), over(18, 162), over(f1.X, f1.Z + 6) },
+		7
+	)
 	runnel(folder, "BrookFall2", { at(p4[1], p4[5] + 0.15, p4[2]), over(-62, 184), over(f2.X, f2.Z + 6) }, 7)
 	runnel(folder, "BrookFall3", { at(p4[1], p4[5] + 0.15, p4[2]), over(-80, 184), over(f3.X, f3.Z + 6) }, 6)
 	-- the river: a slow surface sheen along its course, and rapids where it steps down
@@ -1336,7 +1481,15 @@ local function ropeBridge(parent: Instance, a: Vector3, b: Vector3)
 	end
 end
 
-local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, variant: string?): Part
+local function part(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	variant: string?
+): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
@@ -1401,12 +1554,27 @@ local function rootPiles(root: Instance, out: Folder): number
 			local topP = base + Vector3.yAxis * rng:NextNumber(5, 8) + outward * 0.6
 			local foot = base + outward * rng:NextNumber(3, 5) - Vector3.yAxis * 2.5
 			local len = (topP - foot).Magnitude
-			local r = part(group, "Root", Vector3.new(len, 0.9, 0.9), CFrame.lookAt((topP + foot) / 2, topP) * CFrame.Angles(0, math.pi / 2, 0), bark, Enum.Material.Wood, "FA_bark")
+			local r = part(
+				group,
+				"Root",
+				Vector3.new(len, 0.9, 0.9),
+				CFrame.lookAt((topP + foot) / 2, topP) * CFrame.Angles(0, math.pi / 2, 0),
+				bark,
+				Enum.Material.Wood,
+				"FA_bark"
+			)
 			r.Shape = Enum.PartType.Cylinder
 			r.CanCollide = false
 			r.CanQuery = false
 		end
-		local cap = part(group, "Moss", Vector3.new(1.4, 0.5, 1.4), CFrame.new(base + Vector3.yAxis * (size.Y + 0.1)), RETHEME.Moss, Enum.Material.Grass)
+		local cap = part(
+			group,
+			"Moss",
+			Vector3.new(1.4, 0.5, 1.4),
+			CFrame.new(base + Vector3.yAxis * (size.Y + 0.1)),
+			RETHEME.Moss,
+			Enum.Material.Grass
+		)
 		cap.CanCollide = false
 		cap.CanQuery = false
 		group.Parent = out
@@ -1436,15 +1604,36 @@ local function lanternLines(out: Folder): number
 		for i = 1, n do
 			local t = i / n
 			local p = a:Lerp(b, t) - Vector3.yAxis * sag * 4 * t * (1 - t)
-			local rope = part(model, "Rope", Vector3.new(0.18, 0.18, (p - prev).Magnitude), CFrame.lookAt((p + prev) / 2, p), rgb(168, 140, 96), Enum.Material.Fabric)
+			local rope = part(
+				model,
+				"Rope",
+				Vector3.new(0.18, 0.18, (p - prev).Magnitude),
+				CFrame.lookAt((p + prev) / 2, p),
+				rgb(168, 140, 96),
+				Enum.Material.Fabric
+			)
 			rope.CanCollide = false
 			rope.CanQuery = false
 			rope.CastShadow = false
 			if i < n then
-				local cage = part(model, "Gold", Vector3.new(0.9, 0.2, 0.9), CFrame.new(p - Vector3.yAxis * 0.5), rgb(230, 190, 98), Enum.Material.Metal)
+				local cage = part(
+					model,
+					"Gold",
+					Vector3.new(0.9, 0.2, 0.9),
+					CFrame.new(p - Vector3.yAxis * 0.5),
+					rgb(230, 190, 98),
+					Enum.Material.Metal
+				)
 				cage.CanCollide = false
 				cage.CanQuery = false
-				local glow = part(model, "Glow", Vector3.new(0.7, 1, 0.7), CFrame.new(p - Vector3.yAxis * 1.1), if (i + li) % 4 == 0 then rgb(126, 236, 206) else GLOW, Enum.Material.Neon)
+				local glow = part(
+					model,
+					"Glow",
+					Vector3.new(0.7, 1, 0.7),
+					CFrame.new(p - Vector3.yAxis * 1.1),
+					if (i + li) % 4 == 0 then rgb(126, 236, 206) else GLOW,
+					Enum.Material.Neon
+				)
 				glow.CanCollide = false
 				glow.CanQuery = false
 				glow.CastShadow = false
@@ -1482,7 +1671,12 @@ local function treesOverHouses(root: Instance, out: Folder): number
 		local spot = cf.Position + away * (math.max(size.X, size.Z) / 2 + rng:NextNumber(5, 9))
 		local hit = workspace:Raycast(spot + Vector3.yAxis * 200, Vector3.new(0, -320, 0), params)
 		if hit and hit.Position.Y > 6 then
-			local m = piece(out, kinds[rng:NextInteger(1, #kinds)], CFrame.new(hit.Position - Vector3.yAxis * 0.8) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), rng:NextNumber(1.05, 1.4))
+			local m = piece(
+				out,
+				kinds[rng:NextInteger(1, #kinds)],
+				CFrame.new(hit.Position - Vector3.yAxis * 0.8) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
+				rng:NextNumber(1.05, 1.4)
+			)
 			m:SetAttribute("Grown", true)
 			made += 1
 		end
@@ -1600,19 +1794,50 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 		local soft = m == Enum.Material.Grass or m == Enum.Material.LeafyGrass or m == Enum.Material.Ground
 		local clump = fbm(x, z, 71)
 		local rd = riverAt(x, z)
-		if soft and slope < 1.2 and t > 3 and b > 14 and pd > 11 and rd > 6 and clump > -0.35 and counts.Trees < 260 and claim(x, z, 12) then
+		if
+			soft
+			and slope < 1.2
+			and t > 3
+			and b > 14
+			and pd > 11
+			and rd > 6
+			and clump > -0.35
+			and counts.Trees < 260
+			and claim(x, z, 12)
+		then
 			local hit = ground(x, z)
 			if hit then
-				put("Trees", trees[rng:NextInteger(1, #trees)], hit.Position - Vector3.yAxis * 0.6, rng:NextNumber(0, 6.28), rng:NextNumber(0.9, 1.45))
+				put(
+					"Trees",
+					trees[rng:NextInteger(1, #trees)],
+					hit.Position - Vector3.yAxis * 0.6,
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.9, 1.45)
+				)
 				for _ = 1, rng:NextInteger(1, 3) do
 					local bx, bz = x + rng:NextNumber(-7, 7), z + rng:NextNumber(-7, 7)
 					local h2 = ground(bx, bz)
 					if h2 and pathAt(bx, bz) > 8 then
-						put("Greenery", under[rng:NextInteger(1, #under)], h2.Position, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.3))
+						put(
+							"Greenery",
+							under[rng:NextInteger(1, #under)],
+							h2.Position,
+							rng:NextNumber(0, 6.28),
+							rng:NextNumber(0.8, 1.3)
+						)
 					end
 				end
 			end
-		elseif slope > 0.85 and slope < 1.7 and t > 2 and b > 8 and pd > 22 and counts.Rocks < 60 and clump < 0.05 and claim(x + 3000, z, 16) then
+		elseif
+			slope > 0.85
+			and slope < 1.7
+			and t > 2
+			and b > 8
+			and pd > 22
+			and counts.Rocks < 60
+			and clump < 0.05
+			and claim(x + 3000, z, 16)
+		then
 			local hit = ground(x, z)
 			if hit then
 				local k = rng:NextNumber(1.6, 2.8)
@@ -1620,13 +1845,23 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 				if pd < k * 13 + 8 then
 					continue
 				end
-				put("Rocks", rocks[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (0.6 * k), rng:NextNumber(0, 6.28), k)
+				put(
+					"Rocks",
+					rocks[rng:NextInteger(1, 3)],
+					hit.Position - Vector3.yAxis * (0.6 * k),
+					rng:NextNumber(0, 6.28),
+					k
+				)
 			end
 		elseif soft and slope < 0.8 and b > 6 and pd > 7 and counts.Greenery < 420 and claim(x + 6000, z, 7) then
 			local hit = ground(x, z)
 			if hit then
 				local roll = rng:NextNumber()
-				local name = if roll < 0.12 then "EGlowShroom" elseif roll < 0.2 then "EGlowFlower" elseif roll < 0.24 then "ELog" else under[rng:NextInteger(1, #under)]
+				local name = if roll < 0.12
+					then "EGlowShroom"
+					elseif roll < 0.2 then "EGlowFlower"
+					elseif roll < 0.24 then "ELog"
+					else under[rng:NextInteger(1, #under)]
 				put("Greenery", name, hit.Position, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.4))
 			end
 		end
@@ -1655,13 +1890,31 @@ function ElderHarbour.dress(root: Instance, f: Fields): { [string]: number }
 				if pathAt(x, z) < k * 13 + 8 then
 					continue
 				end
-				put("Rocks", rocks[rng:NextInteger(1, 3)], hit.Position - Vector3.yAxis * (0.5 * k), rng:NextNumber(0, 6.28), k)
+				put(
+					"Rocks",
+					rocks[rng:NextInteger(1, 3)],
+					hit.Position - Vector3.yAxis * (0.5 * k),
+					rng:NextNumber(0, 6.28),
+					k
+				)
 				edge += 1
 			elseif depth > 0.3 and claim(x + 12000, z, 7) then
-				put("Greenery", "ELilyPads", Vector3.new(hit.Position.X, level + 0.05, hit.Position.Z), rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.3))
+				put(
+					"Greenery",
+					"ELilyPads",
+					Vector3.new(hit.Position.X, level + 0.05, hit.Position.Z),
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.8, 1.3)
+				)
 				edge += 1
 			elseif depth <= 0.3 and claim(x + 15000, z, 6) then
-				put("Greenery", if roll < 0.7 then "EFern" else "EGrass", hit.Position, rng:NextNumber(0, 6.28), rng:NextNumber(0.8, 1.2))
+				put(
+					"Greenery",
+					if roll < 0.7 then "EFern" else "EGrass",
+					hit.Position,
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0.8, 1.2)
+				)
 				edge += 1
 			end
 		end
