@@ -2086,6 +2086,50 @@ local function brewVat(c: Ctx, wall: string, t: number): Model?
 	end)
 end
 
+-- Blender mash tun (art/forge_mashtun.py, asset 107065674747682): the tun block stays as an invisible collider
+local MASHTUN_KIT = 107065674747682
+local function dressMashTun(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(MASHTUN_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		TunWood = { Vector3.new(0, 1.65, 0), P.wood, M.Wood },
+		TunIron = { Vector3.new(0, 1.6, 0), P.iron, M.Metal },
+		TunMash = { Vector3.new(0, 3.06, 0), P.ale, M.SmoothPlastic },
+		TunPaddle = { Vector3.new(-0.7421, 3.3496, 1.1229), P.woodLight, M.Wood },
+		TunSacks = { Vector3.new(-2.1485, 0.6966, 2.2569), rgb(150, 130, 96), M.Fabric },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function mashTun(c: Ctx, x: number, z: number): Model?
 	local P = c.pal
 	return place(c, "MashTun", x, z, 0, 5, 5, 4, function(m, at)
@@ -2105,6 +2149,7 @@ local function mashTun(c: Ctx, x: number, z: number): Model?
 			local sack = at * CFrame.new(-2.4 + i * 0.1, 0.7, 2.6 - i * 0.2) * CFrame.Angles(0, i, 0)
 			bx(m, sack, Vector3.new(1.4, 1.4, 1), rgb(150, 130, 96), M.Fabric)
 		end
+		dressMashTun(m, at, P)
 	end)
 end
 
