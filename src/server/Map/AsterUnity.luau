@@ -983,6 +983,55 @@ local function civicDress()
 	task.wait()
 end
 
+-- Blender arch (art/unity_arch.py, asset 100539450244083) over the block one: plinths, pillars, voussoirs, beam and cornice stay as
+-- invisible colliders (the beam keeps its welcome texts), bands, capitals and the crest are replaced; shields and
+-- lanterns stay. Authored in world axes with the arch facing -X, so the frame turns a quarter from the base.
+local ARCH_KIT = 100539450244083
+local ARCH_LOOK: { [string]: { any } } = {
+	ArchMain = { Vector3.new(0, -0.145, 0), Enum.Material.Limestone, STONE },
+	ArchTrim = { Vector3.new(0, 0, 0), Enum.Material.Limestone, TRIM },
+	ArchDark = { Vector3.new(0, -6.1325, 0), Enum.Material.Limestone, STONE_DARK },
+	ArchGold = { Vector3.new(0.165, 10.4696, -0.2926), Enum.Material.Metal, GOLD },
+	ArchWood = { Vector3.new(-0.35, 10.6081, 0.0041), Enum.Material.Wood, TIMBER },
+	ArchGlow = { Vector3.new(-0.5, 11.8197, -0.8318), Enum.Material.Neon, CRYSTAL },
+}
+local function dressArch(m: Model, base: CFrame)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(ARCH_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	local frame = base * CFrame.new(0, 13.71, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	for _, d in m:GetChildren() do
+		local n = d.Name
+		if d:IsA("BasePart") and (n == "Plinth" or n == "Pillar" or n == "Voussoir" or n == "Beam" or n == "Cornice") then
+			d.Transparency = 1
+			d.CastShadow = false
+		elseif n == "Band" or n == "Capital" or n == "Sword" or n == "Staff" or n == "Crystal" then
+			d:Destroy()
+		elseif n == "Piece" and d:IsA("BasePart") and d.Material == Enum.Material.Metal and d.Size.X > 1.5 then
+			d:Destroy()
+		end
+	end
+	for _, d in asset:GetDescendants() do
+		local look = ARCH_LOOK[d.Name]
+		if d:IsA("MeshPart") and look then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[2]
+			p.Color = look[3]
+			p.CFrame = frame * CFrame.new(look[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function welcomeArch()
 	local x = PLAZA.X - 142
 	local y = floor(x, PLAZA.Z, PLAZA.Y) or PLAZA.Y
@@ -1098,6 +1147,7 @@ local function welcomeArch()
 		label.Parent = gui
 		gui.Parent = beam
 	end
+	dressArch(m, base)
 	task.wait()
 end
 
