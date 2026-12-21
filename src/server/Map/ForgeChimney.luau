@@ -169,6 +169,11 @@ end
 -- StackTop) for reruns.
 local STACK_W = 12.7 -- stack width of the mesh at its foot
 local STACK_PARTS = { Stack = true, StackRing = true, StackCap = true, StackRim = true }
+-- flues whose roof spot stands under the leaning caldera wall move to an open part of the same roof: the hall pivot
+-- they belong to, and the new foot in that pivot's space
+ForgeChimney.STACK_MOVES = {
+	{ hall = Vector3.new(2434.291, 257.5, -5020.499), foot = Vector3.new(-6, 17.5, -20) },
+} :: { { hall: Vector3, foot: Vector3 } }
 
 function ForgeChimney.foundryStacks(opts: { root: Instance? }?): { [string]: any }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
@@ -213,6 +218,13 @@ function ForgeChimney.foundryStacks(opts: { root: Instance? }?): { [string]: any
 		end
 		if fresh then
 			model:Clone().Parent = backup
+		end
+		local hallPv = model:GetPivot()
+		for _, mv in ForgeChimney.STACK_MOVES do
+			if (hallPv.Position - mv.hall).Magnitude < 2 then
+				foot = CFrame.new(hallPv:PointToWorldSpace(mv.foot)) * (foot :: CFrame).Rotation
+				model:SetAttribute("StackFoot", foot)
+			end
 		end
 		local smoke: BasePart? = nil
 		for _, d in model:GetDescendants() do

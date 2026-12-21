@@ -43,6 +43,12 @@ ForgeFixups.MOVES = {
 	},
 } :: { Move }
 
+-- kit lamps whose pools ran together at night (checked with Play screenshots at ClockOverride 22); the client still
+-- caps the range by 0.75 and the lamp brightness by 0.82
+ForgeFixups.LIGHTS = {
+	FAqueduct = { range = 22.5, brightness = 1.83, why = "ten lava lamps along the aqueduct washed it and the ground red" },
+} :: { [string]: { range: number, brightness: number, why: string } }
+
 local PIVOT_ATTR = { FChimney = "ChimneyPivot", FTower = "TowerPivot" }
 
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
@@ -58,10 +64,23 @@ local function nearest(root: Instance, name: string, at: Vector3, reach: number)
 	return best
 end
 
-function ForgeFixups.run(opts: { root: Instance? }?): { moved: number, already: number, missing: { string } }
+function ForgeFixups.run(
+	opts: { root: Instance? }?
+): { moved: number, already: number, lights: number, missing: { string } }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
-	local res = { moved = 0, already = 0, missing = {} :: { string } }
+	local res = { moved = 0, already = 0, lights = 0, missing = {} :: { string } }
+	for _, d in (root :: Instance):GetDescendants() do
+		if d:IsA("PointLight") then
+			local m = d:FindFirstAncestorWhichIsA("Model")
+			local rule = m and ForgeFixups.LIGHTS[m.Name]
+			if rule then
+				d.Range = rule.range
+				d.Brightness = rule.brightness
+				res.lights += 1
+			end
+		end
+	end
 	for _, mv in ForgeFixups.MOVES do
 		local m = nearest(root :: Instance, mv.name, mv.to.Position, 0.05)
 		if m then

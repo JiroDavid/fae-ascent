@@ -174,9 +174,10 @@ local function run(rig: Model)
 			table.insert(moveCfs, CFrame.new(lip + side + lipDir * (2 + t * 6) - Vector3.yAxis * (fall + 1.5)))
 		end
 		workspace:BulkMoveTo(moveParts, moveCfs, Enum.BulkMoveMode.FireCFrameChanged)
+		-- a rising U offset carries the texture up the stream (checked in Play), so the crust runs on falling U
 		local slide = (clock * 9) % 26
 		for _, t in crusts do
-			t.OffsetStudsU = slide
+			t.OffsetStudsU = 26 - slide
 		end
 		for i, r in rings do
 			local phase = ((clock * 0.6 + (i - 1) / #rings) % 1)
