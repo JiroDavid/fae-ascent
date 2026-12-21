@@ -439,19 +439,24 @@ H_SIDE = G + U
 
 
 def side():
+    # Kyoto side walls: tall dark board cladding (itabari) to under the eaves, a strip of plaster at the top, posts
+    # flush with the boards so the wall never reads as a European timber frame
     m = Mod("Side")
+    top_b = 14.2
     for sx in (-1, 1):
-        m.box("Wood", (sx * 2.75 - 0.25, 0, -0.08), (sx * 2.75 + 0.25, H_SIDE, 0.8))
-    m.box("Stone", (-2.5, 0, 0.0), (2.5, 0.55, 0.82))
-    x, k = -2.5, 0
-    while x < 2.49:
-        bw = min(0.6, 2.5 - x)
-        m.box("Slat", (x + 0.02, 0.55, 0.06 - (0.03 if k % 2 else 0)), (x + bw - 0.02, 8.8, 0.78))
+        m.box("Wood", (sx * 2.85 - 0.15, 0, 0.0), (sx * 2.85 + 0.15, H_SIDE, 0.8))
+    m.box("Stone", (-2.7, 0, -0.04), (2.7, 0.55, 0.82))
+    x, k = -2.7, 0
+    while x < 2.69:
+        bw = min(0.6, 2.7 - x)
+        m.box("Slat", (x + 0.02, 0.55, 0.04 - (0.03 if k % 2 else 0)), (x + bw - 0.02, top_b, 0.78))
         x += bw
         k += 1
-    m.box("Wood", (-3.0, 8.8, -0.08), (3.0, 9.4, 0.78))
-    m.box("Plaster", (-2.5, 9.4, 0.1), (2.5, H_SIDE - 0.6, 0.78))
-    m.box("Wood", (-3.0, H_SIDE - 0.6, -0.1), (3.0, H_SIDE, 0.78))
+    for by in (4.6, 9.4):
+        m.box("Slat", (-2.7, by, -0.04), (2.7, by + 0.16, 0.05))
+    m.box("Wood", (-3.0, top_b, -0.05), (3.0, top_b + 0.3, 0.78))
+    m.box("Plaster", (-2.7, top_b + 0.3, 0.1), (2.7, H_SIDE - 0.45, 0.78))
+    m.box("Wood", (-3.0, H_SIDE - 0.45, -0.08), (3.0, H_SIDE, 0.78))
     return m
 
 

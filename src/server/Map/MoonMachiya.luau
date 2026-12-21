@@ -1,5 +1,5 @@
 --!strict
--- Kyoto machiya fronts for the Moonmere town houses (art/moon_machiya.py, kit 139105854715021). Each kit house
+-- Kyoto machiya fronts for the Moonmere town houses (art/moon_machiya.py, kit 119940527682473; v1 139105854715021). Each kit house
 -- (MTerrace, MShop, MCanal, MTeahouse) keeps its Model and attributes (Door, Out, Street, Block) but its old
 -- half-timber meshes, colliders, seats, lamps and chimneys move to ServerStorage.HomelandOld.MoonMachiyaV1 (one folder
 -- per house, an ObjectValue pointing back), and a machiya is composed in its footprint: bays laid out from the
@@ -15,7 +15,7 @@ local Interiors = require(script.Parent.HomelandInteriors) :: any
 
 local MoonMachiya = {}
 
-MoonMachiya.KIT = 139105854715021
+MoonMachiya.KIT = 119940527682473
 MoonMachiya.BACKUP = "MoonMachiyaV1"
 local TYPES = { MTerrace = true, MShop = true, MCanal = true, MTeahouse = true }
 local G = 11
@@ -231,7 +231,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	local shade = rng:NextInteger(1, 2)
 	local roofPart = house:FindFirstChild("Slate")
 	local tile = if roofPart and roofPart:IsA("BasePart")
-		then roofPart.Color:Lerp(Color3.fromRGB(44, 44, 60), 0.55)
+		then roofPart.Color:Lerp(Color3.fromRGB(62, 64, 82), 0.62)
 		else Color3.fromRGB(62, 62, 84)
 	local look: Look = {
 		timber = TIMBER[shade],
