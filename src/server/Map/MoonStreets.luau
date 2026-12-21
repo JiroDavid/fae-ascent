@@ -1545,6 +1545,54 @@ local function dressPart(parent: Instance, name: string, cf: CFrame, size: Vecto
 	return p
 end
 
+-- Blender noren (art/moon_noren.py, asset 106659369430305): rod, folded panels and a crescent crest replace the slab cloths
+-- and stick; frame at the old cloth centre, front out from the door. Keeps the slabs if the asset will not load.
+local NOREN_KIT = 106659369430305
+local NOREN_CENTRES: { [string]: Vector3 } = {
+	NorenRod = Vector3.new(0, 0.9, 0),
+	NorenCloth = Vector3.new(0, 0.0779, 0),
+	NorenMark = Vector3.new(-0.0584, 0.05, -0.0573),
+}
+local norenKit: { [string]: MeshPart }? = nil
+local function norenMesh(m: Model, cf: CFrame, colour: Color3)
+	if not norenKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return InsertService:LoadAsset(NOREN_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		norenKit = found
+	end
+	local kit = norenKit :: { [string]: MeshPart }
+	if not kit.NorenCloth then
+		return
+	end
+	m:ClearAllChildren()
+	for name, centre in NOREN_CENTRES do
+		local p = kit[name]:Clone()
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TextureID = ""
+		if name == "NorenRod" then
+			p.Material, p.Color = Enum.Material.Wood, Color3.fromRGB(78, 56, 54)
+		elseif name == "NorenMark" then
+			p.Material, p.Color = Enum.Material.Fabric, Color3.fromHex("D6C8AA")
+		else
+			p.Material, p.Color = Enum.Material.Fabric, colour
+		end
+		p.CFrame = cf * CFrame.new(centre)
+		p.Parent = m
+	end
+end
+
 function MoonStreets.dress(): { [string]: number }
 	local stats = { noren = 0, strings = 0, pots = 0, parasols = 0 }
 	local props = MoonStreets.group("Props")
@@ -1562,6 +1610,7 @@ function MoonStreets.dress(): { [string]: number }
 				dressPart(m, "Cloth", look * CFrame.new(i * 0.82, 6.15, -0.35), Vector3.new(1.55, 1.7, 0.06), colour, Enum.Material.Fabric)
 			end
 			dressPart(m, "Rod", look * CFrame.new(0, 7.05, -0.35), Vector3.new(3.6, 0.12, 0.12), Color3.fromRGB(78, 56, 54), Enum.Material.Wood)
+			norenMesh(m, look * CFrame.new(0, 6.15, -0.35), colour)
 			m.Parent = props
 			table.insert(h.extras, m)
 			stats.noren += 1
