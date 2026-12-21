@@ -42,7 +42,8 @@ local WOOD = { Color3.fromRGB(150, 108, 62), Color3.fromRGB(134, 96, 58) }
 local BARK = { Color3.fromRGB(70, 52, 36), Color3.fromRGB(62, 46, 34) }
 local MOSS = Color3.fromRGB(78, 104, 52)
 local GOLD = Color3.fromRGB(196, 158, 82)
-local GLASS = Color3.fromRGB(255, 196, 120)
+-- window panes burn low: NightGlow leans them amber and Neon brightens them again, so a full amber clipped to orange
+local GLASS = Color3.fromRGB(190, 140, 90)
 local SHINGLE = {
 	Color3.fromRGB(74, 88, 52),
 	Color3.fromRGB(92, 78, 50),
@@ -168,7 +169,7 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 			p.Name = if c.look.glow then "Paper" else "PaperShut"
 			-- ground-floor arches burn lower than the small upper windows, so a lit front stays a soft glow
 			if string.sub(mod, 1, 1) == "G" then
-				p.Color = colour:Lerp(Color3.new(), 0.35)
+				p.Color = colour:Lerp(Color3.new(), 0.45)
 			end
 			if not c.look.glow then
 				p.Color = Color3.fromRGB(96, 84, 62)
