@@ -1646,6 +1646,50 @@ local function mapTable(c: Ctx, x: number, z: number, yaw: number): Model?
 	end)
 end
 
+-- Blender round shield (art/forge_shield.py, asset 100646390842013); false when the kit does not load
+local SHIELD_KIT = 100646390842013
+local shieldKit: { [string]: MeshPart }? = nil
+local function shieldMesh(m: Model, at: CFrame, face: Color3, P: any): boolean
+	if not shieldKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(SHIELD_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		shieldKit = found
+	end
+	local kit = shieldKit :: { [string]: MeshPart }
+	if not kit.ShieldFace then
+		return false
+	end
+	for _, spec in {
+		{ "ShieldFace", Vector3.new(0, 0, 0.025), face, M.Metal },
+		{ "ShieldRim", Vector3.new(0, 0, 0.034), P.iron, M.Metal },
+		{ "ShieldBoss", Vector3.new(0, -0.01, 0.2946), P.gold, M.Metal },
+	} do
+		local src = kit[spec[1] :: string]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = spec[3] :: Color3
+			p.Material = spec[4] :: Enum.Material
+			p.CFrame = at * CFrame.new(spec[2] :: Vector3)
+			p.Parent = m
+		end
+	end
+	return true
+end
+
 local function shieldWall(c: Ctx, wall: string, t: number, n: number)
 	local P = c.pal
 	local x, z, yaw = wallAt(c.room, wall, t, 0.5)
@@ -1653,6 +1697,9 @@ local function shieldWall(c: Ctx, wall: string, t: number, n: number)
 		for i = 1, n do
 			local sx = (i - (n + 1) / 2) * 3.4
 			local s = at * CFrame.new(sx, 0, 0.1)
+			if shieldMesh(m, s, if i % 2 == 0 then P.cloth else P.bronze, P) then
+				continue
+			end
 			cyl(m, s * CFrame.Angles(math.pi / 2, 0, 0), 2.6, 0.3, if i % 2 == 0 then P.cloth else P.bronze, M.Metal)
 			cyl(m, s * CFrame.new(0, 0, 0.18) * CFrame.Angles(math.pi / 2, 0, 0), 0.8, 0.2, P.gold, M.Metal)
 			cyl(m, s * CFrame.Angles(math.pi / 2, 0, 0), 2.8, 0.2, P.iron, M.Metal)
