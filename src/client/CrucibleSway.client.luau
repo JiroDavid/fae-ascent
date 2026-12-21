@@ -93,6 +93,14 @@ local function run(rig: Model)
 		end
 	end
 	local dropAge = { 0, 0.33, 0.66 }
+	local crusts: { Texture } = {}
+	for _, core in cores do
+		for _, t in core:GetChildren() do
+			if t:IsA("Texture") then
+				table.insert(crusts, t)
+			end
+		end
+	end
 
 	local moveParts: { BasePart } = {}
 	local moveCfs: { CFrame } = {}
@@ -166,6 +174,10 @@ local function run(rig: Model)
 			table.insert(moveCfs, CFrame.new(lip + side + lipDir * (2 + t * 6) - Vector3.yAxis * (fall + 1.5)))
 		end
 		workspace:BulkMoveTo(moveParts, moveCfs, Enum.BulkMoveMode.FireCFrameChanged)
+		local slide = (clock * 9) % 26
+		for _, t in crusts do
+			t.OffsetStudsU = slide
+		end
 		for i, r in rings do
 			local phase = ((clock * 0.6 + (i - 1) / #rings) % 1)
 			local d = 10 + phase * 34

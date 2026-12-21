@@ -26,6 +26,9 @@ local MOLTEN_DEEP = Color3.fromRGB(206, 84, 34)
 local HEAT = Color3.fromRGB(196, 66, 28)
 local RUNE = Color3.fromRGB(168, 104, 255)
 local CRUST = Color3.fromRGB(40, 32, 32)
+local POUR_CORE = Color3.fromRGB(230, 92, 26)
+local POUR_HALO = Color3.fromRGB(150, 50, 22)
+local POUR_CRUST = "rbxassetid://114176511883445"
 
 ForgeCrucible.LIP_DIR, ForgeCrucible.AXIS, ForgeCrucible.THROW, ForgeCrucible.SEGMENTS = LIP_DIR, AXIS, THROW, SEGMENTS
 
@@ -486,16 +489,29 @@ function ForgeCrucible.build(root: Instance, lake: Vector3, level: number?): { [
 		local a = ForgeCrucible.curve(lip, impact, s0)
 		local b = ForgeCrucible.curve(lip, impact, s1)
 		local w = 11 - 3.4 * math.min(1, s1 * 2.2) + (if k == SEGMENTS then 2 else 0)
-		local core = cylinder(stream, "Pour", a, b + (b - a).Unit * 1.2, w, MOLTEN, Enum.Material.Neon)
+		local core = cylinder(stream, "Pour", a, b + (b - a).Unit * 1.2, w, POUR_CORE, Enum.Material.Neon)
 		core:SetAttribute("Seg", k)
-		local sheath = cylinder(stream, "PourSheath", a, b, w + 4.5, MOLTEN_DEEP, Enum.Material.Neon)
-		sheath.Transparency = 0.62
+		-- a cooling crust floats on the stream (art/forge_pour_tex.py): the glow only shows between the floes, and
+		-- CrucibleSway slides it down the pour
+		for _, face in Enum.NormalId:GetEnumItems() do
+			local t = Instance.new("Texture")
+			t.Name = "PourCrust"
+			t.Face = face
+			t.Texture = POUR_CRUST
+			t.StudsPerTileU = 26
+			t.StudsPerTileV = 9
+			t.OffsetStudsV = k * 2.3
+			t.Parent = core
+		end
+		-- only a faint heat halo round it, so the stream keeps its shape at night
+		local sheath = cylinder(stream, "PourSheath", a, b, w + 4.5, POUR_HALO, Enum.Material.Neon)
+		sheath.Transparency = 0.84
 		sheath:SetAttribute("Seg", k)
 	end
 	for i = 1, 4 do
 		local blob = part(stream, "PourPulse", Vector3.new(7, 7, 7), CFrame.new(ForgeCrucible.curve(lip, impact, i / 5)), Color3.fromRGB(248, 116, 42), Enum.Material.Neon)
 		blob.Shape = Enum.PartType.Ball
-		blob.Transparency = 0.25
+		blob.Transparency = 0.5
 	end
 	for i = 1, 3 do
 		local drop = part(stream, "PourDrop", Vector3.new(1.8, 1.8, 1.8), CFrame.new(lip - UP * (i * 9)), MOLTEN, Enum.Material.Neon)
