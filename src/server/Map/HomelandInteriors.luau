@@ -428,7 +428,54 @@ local function rug(c: Ctx, x: number, z: number, yaw: number, w: number, d: numb
 	end)
 end
 
+-- Blender crate (art/forge_crate.py, asset 112197223511269), unit sized and scaled by s; the plank cube stays as an
+-- invisible collider when the crate collides
+local CRATE_KIT = 112197223511269
+local crateKit: { [string]: MeshPart }? = nil
+local function crateMesh(m: Model, cf: CFrame, s: number, wood: Color3, band: Color3): boolean
+	if not crateKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(CRATE_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		crateKit = found
+	end
+	local kit = crateKit :: { [string]: MeshPart }
+	if not (kit.CrateWood and kit.CrateIron) then
+		return false
+	end
+	for _, spec in { { "CrateWood", wood, M.WoodPlanks }, { "CrateIron", band, M.Metal } } do
+		local p = kit[spec[1] :: string]:Clone()
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TextureID = ""
+		p.Size = p.Size * s
+		p.Color = spec[2] :: Color3
+		p.Material = spec[3] :: Enum.Material
+		p.CFrame = cf
+		p.Parent = m
+	end
+	return true
+end
+
 local function crate(m: Model, at: CFrame, s: number, wood: Color3, band: Color3, collide: boolean)
+	if crateMesh(m, at * CFrame.new(0, s / 2, 0), s, wood, band) then
+		if collide then
+			local c = bx(m, at * CFrame.new(0, s / 2, 0), Vector3.new(s, s, s), wood, M.WoodPlanks, true)
+			c.Transparency = 1
+			c.CastShadow = false
+		end
+		return
+	end
 	bx(m, at * CFrame.new(0, s / 2, 0), Vector3.new(s, s, s), wood, M.WoodPlanks, collide)
 	for _, dz in { -1, 1 } do
 		bx(m, at * CFrame.new(0, s / 2, dz * (s / 2 + 0.02)), Vector3.new(s + 0.08, 0.3, 0.06), band, M.Metal)
