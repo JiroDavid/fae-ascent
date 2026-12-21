@@ -467,6 +467,146 @@ function ForgeBuild.carve()
 	Terrain:FillCylinder(CFrame.new(basin + Vector3.new(0, st.top + 77, 0)), 150, 310, M.Air)
 	local pool = ForgeBuild.toWorld(470, 205)
 	Terrain:FillCylinder(CFrame.new(pool + Vector3.new(0, st.top, 0)), 4, 40, M.CrackedLava)
+	ForgeBuild.craterRim()
+end
+
+-- One clean crater mouth over the city basin. The cavern roof left a broken overhang and open holes down to the ring
+-- ledges, which read as jagged gaps from above. Over the bowl's ceiling the mouth becomes a round lip, wide enough
+-- that the crucible hangs clear and the crane still stands on rock; around it one regular rim slope is filled over
+-- the holes and trimmed off the spikes, then blended into the outer flank. Below the bowl's ceiling nothing changes,
+-- and the stair tunnel and its canyon stay open.
+local RIM = {
+	lip = 240, -- open radius of the mouth; the crucible reaches 210, the crane's legs start at 251
+	bowl = 312, -- the basin cylinder's wall
+	ceil = 408, -- the basin cylinder's ceiling
+	top = 521, -- lip height, the crane's plinth sits at 519
+	drop = 62,
+	outer = 500,
+	blend0 = 460,
+	blend1 = 530,
+	tunnel = 70, -- half width kept for the stair tunnel under the rim
+	tunnelEnd = 505, -- the tunnel's outer portal; the canyon starts past it
+	low = 330, -- past the holes, anything lower than this is the canyon or outer slope, never filled
+	y0 = 300,
+	y1 = 600,
+}
+ForgeBuild.Rim = RIM
+
+function ForgeBuild.rimHeight(x, z, r)
+	local h = RIM.top - RIM.drop * sm(RIM.lip, RIM.outer, r)
+	local k = sm(RIM.lip + 30, RIM.lip + 80, r)
+	if k > 0 then
+		local q = (h + fbm(x, z, 90, 52, 2) * 9) / 17
+		local ledge = (math.floor(q) + sm(0.3, 0.9, q - math.floor(q))) * 17
+		h = lerp(h, ledge, 0.7 * k)
+		h += (fbm(x, z, 40, 51, 3) * 5 + (ridged(x, z, 60, 53, 3) - 0.62) * 8 + fbm(x, z, 12, 54, 2) * 1.5) * k
+	end
+	return h
+end
+
+-- the flank's own look: risers and steep ground in rock with slate bands, the treads in basalt
+local function rimMaterial(x, z, r, y)
+	local gx = ForgeBuild.rimHeight(x + CELL, z, r) - ForgeBuild.rimHeight(x - CELL, z, r)
+	local gz = ForgeBuild.rimHeight(x, z + CELL, r) - ForgeBuild.rimHeight(x, z - CELL, r)
+	if math.sqrt(gx * gx + gz * gz) / (2 * CELL) > 0.45 then
+		return if math.floor((y + fbm(x, z, 30, 55, 2) * 14) / 34) % 3 == 0 then M.Slate else M.Rock
+	end
+	return M.Basalt
+end
+
+function ForgeBuild.craterRim()
+	local c = ForgeBuild.toWorld(478, 0)
+	local u = (ForgeBuild.toWorld(1, 0) - ForgeBuild.toWorld(0, 0)).Unit
+	local reach = RIM.blend1 + 8
+	local tile = 128
+	local x0 = math.floor((c.X - reach) / CELL) * CELL
+	local z0 = math.floor((c.Z - reach) / CELL) * CELL
+	local ny = (RIM.y1 - RIM.y0) // CELL
+	local changed = 0
+	for tx = x0, c.X + reach, tile do
+		for tz = z0, c.Z + reach, tile do
+			local region = Region3.new(Vector3.new(tx, RIM.y0, tz), Vector3.new(tx + tile, RIM.y1, tz + tile))
+			local mats, occs = Terrain:ReadVoxels(region, CELL)
+			local dirty = false
+			for ix = 1, tile // CELL do
+				for iz = 1, tile // CELL do
+					local x = tx + (ix - 0.5) * CELL
+					local z = tz + (iz - 0.5) * CELL
+					local dx, dz = x - c.X, z - c.Z
+					local r = math.sqrt(dx * dx + dz * dz)
+					if r <= RIM.blend1 then
+						local along = dx * u.X + dz * u.Z
+						local lateral = math.abs(-dx * u.Z + dz * u.X)
+						local corridor = along < 0 and lateral < RIM.tunnel and r > RIM.bowl - 40
+						local htop = RIM.y0
+						for iy = ny, 1, -1 do
+							if occs[ix][iy][iz] > 0.01 then
+								htop = RIM.y0 + (iy - 1) * CELL + occs[ix][iy][iz] * CELL
+								break
+							end
+						end
+						local skip = (corridor and r > RIM.tunnelEnd) or (r > 440 and htop < RIM.low)
+						if not skip then
+							local target = ForgeBuild.rimHeight(x, z, r)
+							local inner = r <= RIM.bowl
+							local floorY, edge = 0, 1
+							if inner then
+								floorY = RIM.ceil
+								edge = math.clamp((r - RIM.lip) / CELL + 0.5, 0, 1)
+							else
+								target = lerp(htop, target, 1 - sm(RIM.blend0, RIM.blend1, r))
+								floorY = if corridor and htop <= RIM.low + 10 then RIM.ceil else htop - CELL
+							end
+							local face = r < RIM.lip + 10
+							for iy = 1, ny do
+								local low = RIM.y0 + (iy - 1) * CELL
+								if low >= floorY or (not inner and target < htop and low + CELL > target and low >= RIM.ceil - CELL) then
+									local old = occs[ix][iy][iz]
+									local want = math.clamp((target - low) / CELL, 0, 1) * edge
+									local new
+									if inner then
+										new = want
+									elseif target >= htop then
+										new = math.max(old, want)
+									else
+										new = math.min(old, want)
+									end
+									if math.abs(new - old) > 0.01 then
+										occs[ix][iy][iz] = new
+										if new <= 0 then
+											mats[ix][iy][iz] = M.Air
+										elseif old < 0.01 or new > old then
+											mats[ix][iy][iz] = if face and target - low > 6
+												then (if math.floor(low / 34) % 3 == 0 then M.Slate else M.Rock)
+												else M.Basalt
+										end
+										dirty = true
+										changed += 1
+									end
+								end
+							end
+							if not face and sm(RIM.blend0, RIM.blend1, r) < 0.5 then
+								local skin
+								for iy = 1, ny do
+									local low = RIM.y0 + (iy - 1) * CELL
+									if occs[ix][iy][iz] > 0.01 and low + CELL > target - 8 and low < target + CELL then
+										skin = skin or rimMaterial(x, z, r, target)
+										mats[ix][iy][iz] = skin
+										dirty = true
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+			if dirty then
+				Terrain:WriteVoxels(region, CELL, mats, occs)
+			end
+			task.wait()
+		end
+	end
+	return changed
 end
 
 return ForgeBuild
