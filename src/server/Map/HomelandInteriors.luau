@@ -782,7 +782,46 @@ local function forgeBanner(c: Ctx, wall: string, t: number, emblem: string)
 	end)
 end
 
+-- the weapon kit (Weapons.luau) on racks and quench tubs; the block weapons stay as the fallback when it does not load.
+-- at is the pommel (swords) or the haft's foot (axes), the blade or head points up
+local Weapons: any = nil
+local kitFailed = false
+local SWORDS = { "WLongsword", "WFalchion", "WRuneBlade", "WScimitar" }
+local AXES = { "WWarAxe", "WWarhammer" }
+local function kitWeapon(m: Model, at: CFrame, P: any, names: { string }, total: number): boolean
+	if kitFailed then
+		return false
+	end
+	if not Weapons then
+		local ok, mod = pcall(function()
+			local w = require(script.Parent.Weapons) :: any
+			w.loadKit(false)
+			return w
+		end)
+		if not ok then
+			kitFailed = true
+			return false
+		end
+		Weapons = mod
+	end
+	local faction = if P == PAL.Forge then "forge" elseif P == PAL.Elder then "elder" elseif P == PAL.Moon then "moon" else "aster"
+	local p = at.Position
+	local name = names[(math.floor(math.abs(p.X * 3.1 + p.Z * 7.7)) % #names) + 1]
+	local d = Weapons.data(name)
+	local lo, hi = math.huge, -math.huge
+	for _, mesh in d.meshes do
+		lo = math.min(lo, mesh[3] - mesh[6] / 2)
+		hi = math.max(hi, mesh[3] + mesh[6] / 2)
+	end
+	local k = total / (hi - lo)
+	local ok = pcall(Weapons.place, name, at * CFrame.new(0, -lo * k, 0), k, faction, m)
+	return ok
+end
+
 local function sword(m: Model, at: CFrame, P: any, len: number)
+	if kitWeapon(m, at, P, SWORDS, len + 1.16) then
+		return
+	end
 	bx(m, at * CFrame.new(0, len / 2 + 1, 0), Vector3.new(0.4, len, 0.08), P.steel, M.Metal)
 	bx(m, at * CFrame.new(0, 1, 0), Vector3.new(1.2, 0.2, 0.2), P.gold, M.Metal)
 	bx(m, at * CFrame.new(0, 0.45, 0), Vector3.new(0.2, 0.9, 0.2), P.leather, M.Leather)
@@ -790,6 +829,9 @@ local function sword(m: Model, at: CFrame, P: any, len: number)
 end
 
 local function axe(m: Model, at: CFrame, P: any)
+	if kitWeapon(m, at, P, AXES, 4.1) then
+		return
+	end
 	bx(m, at * CFrame.new(0, 2, 0), Vector3.new(0.24, 4, 0.24), P.wood, M.Wood)
 	wedge(
 		m,
