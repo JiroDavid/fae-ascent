@@ -1592,7 +1592,56 @@ local function kegStack(m: Model, at: CFrame, P: any)
 	bx(m, at * CFrame.new(0, 2.4, 1.3), Vector3.new(6.4, 3.6, 0.1), P.wood, M.WoodPlanks, true).Transparency = 1
 end
 
+-- Blender beast skull (art/forge_trophy.py, asset 83841346404737); the block skull is the fallback
+local TROPHY_KIT = 83841346404737
+local trophyKit: { [string]: MeshPart }? = nil
+local function trophyMesh(m: Model, at: CFrame, P: any): boolean
+	if not trophyKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(TROPHY_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		trophyKit = found
+	end
+	local kit = trophyKit :: { [string]: MeshPart }
+	if not kit.TrophyBone then
+		return false
+	end
+	for _, spec in {
+		{ "TrophyPlaque", Vector3.new(0, -0.0159, 0.1), P.wood, M.Wood },
+		{ "TrophyIron", Vector3.new(0.0101, 0.098, 0.24), P.iron, M.Metal },
+		{ "TrophyBone", Vector3.new(0, -0.1917, 0.7457), rgb(196, 184, 160), M.Marble },
+		{ "TrophyHorn", Vector3.new(0, 0.3504, 0.9077), rgb(112, 98, 82), M.Slate },
+		{ "TrophyEyes", Vector3.new(0, 0.13, 1.02), P.ember, M.Neon },
+	} do
+		local src = kit[spec[1] :: string]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = spec[3] :: Color3
+			p.Material = spec[4] :: Enum.Material
+			p.CFrame = at * CFrame.new(spec[2] :: Vector3)
+			p.Parent = m
+		end
+	end
+	return true
+end
+
 local function trophy(m: Model, at: CFrame, P: any)
+	if trophyMesh(m, at, P) then
+		return
+	end
 	bx(m, at * CFrame.new(0, 0, 0.1), Vector3.new(2.4, 2.8, 0.25), P.wood, M.Wood)
 	bx(m, at * CFrame.new(0, -0.1, 0.6), Vector3.new(1.4, 1.6, 1), rgb(196, 184, 160), M.SmoothPlastic)
 	bx(m, at * CFrame.new(0, -0.9, 0.9), Vector3.new(0.9, 0.7, 0.8), rgb(196, 184, 160), M.SmoothPlastic)
