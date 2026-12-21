@@ -514,6 +514,94 @@ local function rimMaterial(x, z, r, y)
 	return M.Basalt
 end
 
+-- the mouth's inner face is basalt like the basin wall below it. Level Slate bands every 34 studs read as square
+-- blocks stacked in rings, and noise-made Rock seams read as camouflage blotches against the dark wall (both tried)
+local function faceMaterial(_x: number, _z: number, _y: number): Enum.Material
+	return M.Basalt
+end
+
+-- repaint only the materials of the mouth's inner face, for a place built before faceMaterial
+function ForgeBuild.rimFace(): number
+	local c = ForgeBuild.toWorld(478, 0)
+	local reach = RIM.lip + 14
+	local tile = 64
+	local changed = 0
+	for tx = math.floor((c.X - reach) / CELL) * CELL, c.X + reach, tile do
+		for tz = math.floor((c.Z - reach) / CELL) * CELL, c.Z + reach, tile do
+			local region = Region3.new(Vector3.new(tx, RIM.ceil - 8, tz), Vector3.new(tx + tile, RIM.top + 8, tz + tile))
+			local mats, occs = Terrain:ReadVoxels(region, CELL)
+			local dirty = false
+			for ix = 1, #mats do
+				for iy = 1, #mats[ix] do
+					for iz = 1, #mats[ix][iy] do
+						local x = tx + (ix - 0.5) * CELL
+						local z = tz + (iz - 0.5) * CELL
+						local r = math.sqrt((x - c.X) ^ 2 + (z - c.Z) ^ 2)
+						local m = mats[ix][iy][iz]
+						if r > RIM.lip - 30 and r < RIM.lip + 14 and occs[ix][iy][iz] > 0 and (m == M.Slate or m == M.Rock) then
+							local want = faceMaterial(x, z, RIM.ceil - 8 + (iy - 1) * CELL)
+							if want ~= m then
+								mats[ix][iy][iz] = want
+								dirty = true
+								changed += 1
+							end
+						end
+					end
+				end
+			end
+			if dirty then
+				Terrain:WriteVoxels(region, CELL, mats, occs)
+			end
+			task.wait()
+		end
+	end
+	return changed
+end
+
+-- the stair tunnel met the basin wall as a full-height slot whose top was the ragged end of the tunnel roof; this
+-- closes the slot over one round arch (springing 310, crown 362) for the first 40 studs, so the mouth reads as a clean
+-- portal from the city. Only air above the arch is filled, the stairs below are never touched
+ForgeBuild.ARCH = { r0 = 300, r1 = 352, half = 50, mid = 4, spring = 310, crown = 362 }
+function ForgeBuild.tunnelArch(): number
+	local A = ForgeBuild.ARCH
+	local c = ForgeBuild.toWorld(478, 0)
+	local u = (ForgeBuild.toWorld(1, 0) - ForgeBuild.toWorld(0, 0)).Unit
+	local v = Vector3.new(-u.Z, 0, u.X)
+	local changed = 0
+	local ctr = c - u * ((A.r0 + A.r1) / 2) + v * A.mid
+	local span = math.max(A.r1 - A.r0, A.half * 2) / 2 + 16
+	local lo = Vector3.new(ctr.X - span, A.spring - 8, ctr.Z - span)
+	local hi = Vector3.new(ctr.X + span, RIM.ceil + 4, ctr.Z + span)
+	local region = Region3.new(lo, hi):ExpandToGrid(CELL)
+	local mats, occs = Terrain:ReadVoxels(region, CELL)
+	local base = region.CFrame.Position - region.Size / 2
+	for ix = 1, #mats do
+		for iy = 1, #mats[ix] do
+			for iz = 1, #mats[ix][iy] do
+				local p = base + Vector3.new(ix - 0.5, iy - 0.5, iz - 0.5) * CELL
+				local d = p - c
+				local along = -(d.X * u.X + d.Z * u.Z)
+				local lat = d.X * v.X + d.Z * v.Z - A.mid
+				if along > A.r0 and along < A.r1 and math.abs(lat) < A.half + 12 and p.Y < RIM.ceil then
+					local k = math.clamp(math.abs(lat) / A.half, 0, 1)
+					local top = A.spring + (A.crown - A.spring) * math.sqrt(1 - k * k)
+					if math.abs(lat) >= A.half then
+						top = A.spring
+					end
+					local want = math.clamp((p.Y + CELL / 2 - top) / CELL, 0, 1)
+					if want > occs[ix][iy][iz] + 0.01 and p.Y > A.spring - 4 then
+						occs[ix][iy][iz] = want
+						mats[ix][iy][iz] = if p.Y - top < 6 then M.Basalt else faceMaterial(p.X, p.Z, p.Y)
+						changed += 1
+					end
+				end
+			end
+		end
+	end
+	Terrain:WriteVoxels(region, CELL, mats, occs)
+	return changed
+end
+
 function ForgeBuild.craterRim()
 	local c = ForgeBuild.toWorld(478, 0)
 	local u = (ForgeBuild.toWorld(1, 0) - ForgeBuild.toWorld(0, 0)).Unit
@@ -577,7 +665,7 @@ function ForgeBuild.craterRim()
 											mats[ix][iy][iz] = M.Air
 										elseif old < 0.01 or new > old then
 											mats[ix][iy][iz] = if face and target - low > 6
-												then (if math.floor(low / 34) % 3 == 0 then M.Slate else M.Rock)
+												then faceMaterial(x, z, low)
 												else M.Basalt
 										end
 										dirty = true

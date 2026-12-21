@@ -505,7 +505,7 @@ function ForgeCrucible.build(root: Instance, lake: Vector3, level: number?): { [
 		end
 		-- only a faint heat halo round it, so the stream keeps its shape at night
 		local sheath = cylinder(stream, "PourSheath", a, b, w + 4.5, POUR_HALO, Enum.Material.Neon)
-		sheath.Transparency = 0.84
+		sheath.Transparency = 0.9
 		sheath:SetAttribute("Seg", k)
 	end
 	for i = 1, 4 do
