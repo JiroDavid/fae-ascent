@@ -175,4 +175,112 @@ function ForgeTower.build(opts: { root: Instance? }?): { [string]: any }
 	return res
 end
 
+-- The FBellTower models are walk-in halls (door, benches, seats, lamps, NPC spots) under a tall shaft and crown. Their
+-- ground floor stays; above the ceiling the Slate shaft, painted lines, parapet and wedge roof give way to the same
+-- shaft, windows and crown meshes, at the old shaft width and top. The door decor on the shaft face (pediment, rune,
+-- sword) stays. Originals in ServerStorage.HomelandOld.ForgeBellTowersV1.
+local BELL_UPPER = {
+	Band = true, Brazier = true, BrazierGlow = true, Coping = true, Corbel = true, Fascia = true, HipRib = true,
+	Merlon = true, Parapet = true, Quoin = true, Roof = true, RoofHatch = true, RoofPost = true, RoofVent = true,
+	Shaft = true, Window = true, WindowBar = true, WindowFrame = true,
+}
+local SHAFT_W = 18.3 -- shaft width of the mesh
+local BELL_CEILING = 15.6 -- parts centred above this (pivot space) belong to the upper tower
+
+function ForgeTower.bellTowers(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local src = kit()
+	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = holder:FindFirstChild("ForgeBellTowersV1")
+	local fresh = backup == nil
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeBellTowersV1"
+		backup.Parent = holder
+	end
+	local res = { towers = 0, skipped = 0, removed = 0, added = 0 }
+	for _, model in (root :: Instance):GetDescendants() do
+		if not (model.Name == "FBellTower" and model:IsA("Model")) then
+			continue
+		end
+		local pv = model:GetAttribute("TowerPivot")
+		local w, top = model:GetAttribute("TowerWidth"), model:GetAttribute("TowerTop")
+		if typeof(pv) ~= "CFrame" or typeof(w) ~= "number" or typeof(top) ~= "number" then
+			local shaft = model:FindFirstChild("Shaft", true)
+			if not (shaft and shaft:IsA("BasePart")) then
+				res.skipped += 1
+				continue
+			end
+			pv = model:GetPivot()
+			w = shaft.Size.X
+			top = (pv :: CFrame):PointToObjectSpace(shaft.Position).Y + shaft.Size.Y / 2
+			model:SetAttribute("TowerPivot", pv)
+			model:SetAttribute("TowerWidth", w)
+			model:SetAttribute("TowerTop", top)
+		end
+		if fresh then
+			model:Clone().Parent = backup
+		end
+		local cf = pv :: CFrame
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and BELL_UPPER[d.Name] and cf:PointToObjectSpace(d.Position).Y > BELL_CEILING then
+				d:Destroy()
+				res.removed += 1
+			end
+		end
+		local old = model:FindFirstChild("TowerMesh")
+		if old then
+			old:Destroy()
+		end
+		local sw = (w :: number) / SHAFT_W
+		local sy = ((top :: number) - SHAFT_FOOT) / (SHAFT_TOP - SHAFT_FOOT)
+		local folder = Instance.new("Folder")
+		folder.Name = "TowerMesh"
+		for name, c in ForgeTower.CENTRES do
+			local g = GROUP[name]
+			local s = src[name]
+			if g == "foot" or not s then
+				continue
+			end
+			local p = s:Clone()
+			local ky, y = sy, SHAFT_FOOT + (c[3] - SHAFT_FOOT) * sy
+			if g == "crown" then
+				ky, y = sw, (top :: number) + (c[3] - SHAFT_TOP) * sw
+			end
+			p.Size = Vector3.new(s.Size.X * sw, s.Size.Y * ky, s.Size.Z * sw)
+			p.CFrame = cf * CFrame.new(-c[1] * sw, y, c[2] * sw)
+			p.Anchored = true
+			p.CanTouch = false
+			local tex = ForgeTower.TEX[name]
+			if tex then
+				p.TextureID = "rbxassetid://" .. tex
+				p.Material = Enum.Material.Basalt
+				p.Color = Color3.new(1, 1, 1)
+				p.CanCollide = true
+				p.CanQuery = true
+				p.CollisionFidelity = if g == "crown" then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box
+			elseif name == "TowerWindows" or name == "TowerFire" then
+				p.TextureID = ""
+				p.Material = Enum.Material.Neon
+				p.Color = GLOW
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+			else
+				p.TextureID = ""
+				p.Material = Enum.Material.Metal
+				p.Color = BRONZE
+				p.CanCollide = false
+				p.CanQuery = false
+			end
+			p.Parent = folder
+			res.added += 1
+		end
+		folder.Parent = model
+		res.towers += 1
+	end
+	return res
+end
+
 return ForgeTower
