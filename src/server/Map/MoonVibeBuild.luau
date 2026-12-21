@@ -1853,7 +1853,8 @@ function MoonVibeBuild.build()
 	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	PropSettle.run(root, PropSettle.MOON)
-	-- Kyoto machiya shells and interiors over the kit houses, then the bamboo screens along their fronts
+	-- open the dojo square, then Kyoto machiya shells and interiors over the kit houses and bamboo screens on their fronts
+	require(script.Parent.MoonDojoSquare).ease(root)
 	local machiya = require(script.Parent.MoonMachiya).build({ root = root })
 	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	local light = lightBudget()
@@ -2160,6 +2161,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	PropSettle.run(root, PropSettle.MOON)
+	require(script.Parent.MoonDojoSquare).ease(root)
 	local machiya = require(script.Parent.MoonMachiya).build({ root = root })
 	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	local light = lightBudget()
