@@ -629,8 +629,55 @@ end
 
 -- Forge (dwarven halls of stone, iron and ember) -------------------------------------------------------------------
 
+-- Blender table and stool (art/forge_table.py, asset 91193768574602); false when the kit does not load
+local TABLE_KIT = 91193768574602
+local tableKit: { [string]: MeshPart }? = nil
+local function tablePart(m: Model, name: string, cf: CFrame, size: Vector3?, colour: Color3, mat: Enum.Material): boolean
+	if not tableKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(TABLE_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		tableKit = found
+	end
+	local src = (tableKit :: { [string]: MeshPart })[name]
+	if not src then
+		return false
+	end
+	local p = src:Clone()
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TextureID = ""
+	if size then
+		p.Size = size
+	end
+	p.Color = colour
+	p.Material = mat
+	p.CFrame = cf
+	p.Parent = m
+	return true
+end
+
 local function forgeStool(c: Ctx, m: Model, at: CFrame)
 	local P = c.pal
+	if tablePart(m, "StoolWood", at * CFrame.new(0, 0.7711, 0), nil, P.wood, M.Wood) then
+		tablePart(m, "StoolLeather", at * CFrame.new(0, 1.62, 0), nil, P.leather, M.Leather)
+		tablePart(m, "StoolIron", at * CFrame.new(0, 0.9825, 0), nil, P.iron, M.Metal)
+		local box = cyl(m, at * CFrame.new(0, 0.8, 0), 1.6, 1.6, P.wood, M.Wood, true)
+		box.Transparency = 1
+		box.CastShadow = false
+		seat(c, m, at * CFrame.new(0, 1.7, 0))
+		return
+	end
 	cyl(m, at * CFrame.new(0, 0.8, 0), 1.6, 1.6, P.wood, M.Wood, true)
 	cyl(m, at * CFrame.new(0, 0.3, 0), 1.7, 0.16, P.iron, M.Metal)
 	cyl(m, at * CFrame.new(0, 1.62, 0), 1.7, 0.12, P.leather, M.Leather)
@@ -658,6 +705,14 @@ local function forgeTable(c: Ctx, x: number, z: number, stools: number, square: 
 					M.Slate,
 					true
 				)
+			end
+		elseif tablePart(m, "TableTop", at * CFrame.new(0, 3.05, 0), Vector3.new(r * 2, 0.5, r * 2), P.basaltMid, M.Slate) then
+			tablePart(m, "TableBand", at * CFrame.new(0, 2.79, 0), Vector3.new(r * 2.1, 0.14, r * 2.1), P.bronze, M.Metal)
+			tablePart(m, "TablePed", at * CFrame.new(0, 1.4, 0), nil, P.stone, M.Slate)
+			for _, spec in { { 3.05, r * 2, 0.5 }, { 1.4, 1.3, 2.8 }, { 0.2, 2.4, 0.4 } } do
+				local box = cyl(m, at * CFrame.new(0, spec[1], 0), spec[2], spec[3], P.stone, M.Slate, true)
+				box.Transparency = 1
+				box.CastShadow = false
 			end
 		else
 			cyl(m, at * CFrame.new(0, 3.05, 0), r * 2, 0.5, P.basaltMid, M.Slate, true)
