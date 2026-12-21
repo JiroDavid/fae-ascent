@@ -660,6 +660,55 @@ local function forgeHearth(c: Ctx, wall: string, t: number)
 	end)
 end
 
+-- Blender hoop (art/forge_chandelier.py, asset 77926644595065), authored for ring 2.4 and scaled to the room's ring;
+-- false when the kit does not load, so the block hoop is built instead
+local CHANDELIER_KIT = 77926644595065
+local CHANDELIER_LOOK = {
+	{ "ChanIron", Vector3.new(0, 0.205, -0.11), "iron", Enum.Material.Metal },
+	{ "ChanWax", Vector3.new(0, 0.62, -0.2265), "stoneLight", Enum.Material.Plastic },
+	{ "ChanFlame", Vector3.new(0, 1.035, -0.2292), "glow", Enum.Material.Neon },
+}
+local chandelierKit: { [string]: MeshPart }? = nil
+local function chandelierMesh(m: Model, at: CFrame, ring: number, P: any): boolean
+	if not chandelierKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(CHANDELIER_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		chandelierKit = found
+	end
+	local kit = chandelierKit :: { [string]: MeshPart }
+	if not kit.ChanIron then
+		return false
+	end
+	local k = ring / 2.4
+	for _, spec in CHANDELIER_LOOK do
+		local src = kit[spec[1] :: string]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = spec[1] == "ChanIron"
+			p.TextureID = ""
+			p.Size = src.Size * k
+			p.Material = spec[4] :: Enum.Material
+			p.Color = P[spec[3] :: string]
+			p.CFrame = at * CFrame.new((spec[2] :: Vector3) * k)
+			p.Parent = m
+		end
+	end
+	return true
+end
+
 local function chandelier(c: Ctx, x: number, z: number, ring: number, lit: boolean?)
 	local P = c.pal
 	local y = math.max(10, c.room.h - 4)
@@ -670,6 +719,9 @@ local function chandelier(c: Ctx, x: number, z: number, ring: number, lit: boole
 			light(c, core, P.light, 26, 1.3)
 		end
 		bx(m, at * CFrame.new(0, (c.room.h - y) / 2, 0), Vector3.new(0.2, c.room.h - y, 0.2), P.iron, M.Metal)
+		if chandelierMesh(m, at, ring, P) then
+			return
+		end
 		local seg = 10
 		for i = 1, seg do
 			local a = i / seg * math.pi * 2
