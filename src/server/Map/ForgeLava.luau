@@ -81,6 +81,16 @@ local function strips(root: Instance): { BasePart }
 		end
 		folder.Parent = holder
 		backup = folder
+	else
+		-- a rebuilt Slag folder brings fresh strips back: the backup already holds the originals
+		local slag = root:FindFirstChild("Slag")
+		if slag then
+			for _, c in slag:GetChildren() do
+				if c.Name == "MoltenSkin" and c:IsA("BasePart") then
+					c:Destroy()
+				end
+			end
+		end
 	end
 	local list = {}
 	for _, c in (backup :: Instance):GetChildren() do
@@ -414,9 +424,14 @@ function ForgeLava.lake(): { [string]: any }
 		backup.Parent = holder
 	end
 	local moved = 0
+	local fresh = #backup:GetChildren() > 0 -- after a basin rebuild the originals are already kept
 	for _, c in basin:GetChildren() do
 		if c.Name == "Crust" and c:IsA("BasePart") then
-			c.Parent = backup
+			if fresh then
+				c:Destroy()
+			else
+				c.Parent = backup
+			end
 			moved += 1
 		end
 	end
@@ -498,9 +513,14 @@ function ForgeLava.lakeKerb(): { [string]: any }
 		backup.Name = "ForgeLakeKerbV1"
 		backup.Parent = holder
 	end
+	local fresh = #backup:GetChildren() > 0 -- after a basin rebuild the originals are already kept
 	for _, c in basin:GetChildren() do
 		if (c.Name == "LakeKerb" or c.Name == "KerbCap") and c:IsA("BasePart") then
-			c.Parent = backup
+			if fresh then
+				c:Destroy()
+			else
+				c.Parent = backup
+			end
 		end
 	end
 	local old = basin:FindFirstChild("RimKerb")

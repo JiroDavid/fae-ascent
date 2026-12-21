@@ -2120,6 +2120,15 @@ function ForgeVibeBuild.build(opts: any?)
 	local lakeBasin = require(script.Parent.ForgeLavaLake).build(root, W(575, 120), W(522, 150))
 	local crucible = require(script.Parent.ForgeCrucible).build(root, W(575, 120), lakeBasin.level)
 	print("ForgeVibeBuild: crucible", crucible.parts, "parts")
+	-- Blender mesh dressing over the finished city: terrace and cut-wall facings, the lava channel, lake crust and rim kerb
+	local terrace = require(script.Parent.ForgeTerrace) :: any
+	local faced = terrace.build({ root = root })
+	local cut = terrace.carve({ root = root })
+	local lava = require(script.Parent.ForgeLava) :: any
+	local channel = lava.build({ root = root })
+	lava.lake()
+	lava.lakeKerb()
+	print("ForgeVibeBuild: faced", faced.walls, "walls and", cut.boxes, "cut walls; lava channel", channel.pieces, "pieces")
 	-- after the light budget pass: the interiors carry their own small light budget
 	local interiors = require(script.Parent.HomelandInteriors).run({
 		homeland = "Forge",
