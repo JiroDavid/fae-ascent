@@ -530,7 +530,7 @@ local list: { Townsfolk } = {
 			{ -5220, 48.1, 790, 3.8 },
 		},
 	},
-	{ id = "tf_elder_6", home = "elder", job = "weaver", pos = Vector3.new(-5293.4, 45.6, 793.6), yaw = 3.065 },
+	{ id = "tf_elder_6", home = "elder", job = "weaver", pos = Vector3.new(-5293.3, 45.6, 792.4), yaw = 3.065 },
 	{
 		id = "tf_elder_7",
 		home = "elder",

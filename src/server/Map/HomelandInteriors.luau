@@ -74,6 +74,8 @@ local PAL = {
 		glow = rgb(255, 196, 120),
 		light = rgb(255, 184, 104),
 		spirit = rgb(150, 230, 170),
+		steel = rgb(170, 174, 160),
+		leather = rgb(92, 64, 40),
 	},
 	Moon = {
 		timber = rgb(78, 56, 54),
@@ -2531,7 +2533,8 @@ local function elderLantern(c: Ctx, x: number, z: number, lit: boolean)
 		cyl(m, at * CFrame.new(0, 0.85, 0), 1, 0.3, P.gold, M.Metal)
 		wedge(m, at * CFrame.new(0, 1.2, 0), Vector3.new(0.8, 0.5, 0.8), P.leaf, M.Grass)
 		if lit then
-			light(c, g, P.light, 20, 1.4)
+			-- a fill: it burns only while the camera is inside this house, so it never spills into the street
+			fillLight(c, g, P.light, 18, 0.9)
 		end
 	end)
 end
@@ -3395,8 +3398,8 @@ DESIGNS.teahouse = function(c, o)
 		o.menu or "Dewleaf Tea, Honeybark Cider, Moonpetal Brew"
 	)
 	local tables = 0
-	for _, s in floorSpots(c, 6) do
-		if tables >= (o.tables or 4) then
+	for _, s in floorSpots(c, 3.5) do
+		if tables >= (o.tables or 5) then
 			break
 		end
 		local seats = c.rng:NextInteger(2, 4)
@@ -3432,6 +3435,93 @@ DESIGNS.apothecary = function(c, o)
 	herbBeam(c, 0, -r.d * 0.05, 0, math.min(r.w * 0.6, 14))
 	herbBeam(c, 0, r.d * 0.2, 90, math.min(r.d * 0.4, 10))
 	elderLantern(c, 0, -r.d * 0.25, true)
+end
+
+-- an elven blade rack: a living-wood frame against a wall with leaf-blades standing in a moss-lined trough
+local function elderBlades(c: Ctx, wall: string, t: number, lenWanted: number)
+	local P = c.pal
+	for _, k in { 1, 0.75, 0.55 } do
+		local len = lenWanted * k
+		local m = placeWall(c, "BladeRack", wall, t, 1.6, len, 1.6, 7, function(m, at)
+			bx(m, at * CFrame.new(0, 3.3, -0.5), Vector3.new(len, 6.4, 0.3), P.woodDark, M.WoodPlanks, true)
+			bx(m, at * CFrame.new(0, 0.55, 0), Vector3.new(len, 1.1, 1.4), P.bark, M.Wood, true)
+			bx(m, at * CFrame.new(0, 1.12, 0), Vector3.new(len - 0.3, 0.1, 1.1), P.moss, M.Grass)
+			for _, s in { -1, 1 } do
+				cyl(m, at * CFrame.new(s * (len / 2 - 0.2), 3.5, -0.3), 0.55, 7, P.bark, M.Wood, true)
+				ball(m, at * CFrame.new(s * (len / 2 - 0.2), 7.1, -0.3), 0.8, P.leaf, M.Grass)
+			end
+			bx(m, at * CFrame.new(0, 6.7, -0.3), Vector3.new(len + 0.3, 0.35, 0.8), P.bark, M.Wood)
+			bx(m, at * CFrame.new(0, 3.3, -0.25), Vector3.new(len - 0.8, 0.16, 0.4), P.gold, M.Metal)
+			local n = math.max(2, math.floor(len / 1.3))
+			for i = 1, n do
+				sword(m, at * CFrame.new(-len / 2 + (i - 0.5) * (len / n), 1.2, -0.1), P, 3.2 + (i % 2) * 0.7)
+			end
+		end)
+		if m then
+			return
+		end
+	end
+end
+
+-- a fieldstone hearth with a living-wood mantel; its fire is a fill, lit only while the camera is inside
+local function elderHearth(c: Ctx, wall: string, t: number)
+	local P = c.pal
+	placeWall(c, "Hearth", wall, t, 3, 8, 3, 10, function(m, at)
+		bx(m, at * CFrame.new(0, 3.6, -0.6), Vector3.new(8, 7.2, 1.8), P.stone, M.Cobblestone, true)
+		bx(m, at * CFrame.new(0, 1.7, 0.35), Vector3.new(4.4, 3.4, 0.4), rgb(44, 40, 36), M.Slate)
+		bx(m, at * CFrame.new(0, 4.2, 0.5), Vector3.new(7.2, 0.7, 1.2), P.bark, M.Wood, true)
+		bx(m, at * CFrame.new(0, 4.62, 0.5), Vector3.new(7, 0.14, 1.1), P.moss, M.Grass)
+		bx(m, at * CFrame.new(0, 0.3, 0.6), Vector3.new(5.6, 0.6, 1.6), P.stone, M.Slate, true)
+		for i = -1, 1 do
+			cyl(m, at * CFrame.new(i * 0.6, 0.8, 0.6) * CFrame.Angles(0, 0, math.pi / 2) * CFrame.Angles(0.4 * i, 0, 0), 0.4, 2.2, P.bark, M.Wood)
+		end
+		local fire = bx(m, at * CFrame.new(0, 1.3, 0.55), Vector3.new(1.6, 0.9, 0.5), P.glow, M.Neon)
+		fire.Transparency = 0.2
+		fillLight(c, fire, P.light, 16, 0.8)
+		cyl(m, at * CFrame.new(-2.4, 5.1, 0.5), 0.5, 0.8, P.amber, M.SmoothPlastic)
+		cyl(m, at * CFrame.new(2.3, 5.1, 0.5), 0.6, 0.7, P.stone, M.SmoothPlastic)
+		sword(m, at * CFrame.new(0, 5.0, 0.0) * CFrame.Angles(0, 0, math.pi / 2), P, 4.2)
+	end)
+end
+
+-- an elven inn: tea and cider counter, a hearth, round root tables with cushions, a reading nook and herb beams
+DESIGNS.elderinn = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	elderHearth(c, "back", (if a == "left" then 1 else -1) * r.w * 0.2)
+	elderCounter(c, a, -r.d * 0.05, math.min(r.d * 0.55, 14), "tea", o.menu or "Honeybark Cider, Dewleaf Tea, Forest Stew")
+	local tables = 0
+	-- a fine grid packs the round tables closer than the 6-stud one, so a big hall is not left with one table
+	for _, s in floorSpots(c, 3.5) do
+		if tables >= (o.tables or 6) then
+			break
+		end
+		local seats = c.rng:NextInteger(2, 4)
+		if elderTable(c, s.X, s.Y, seats) or elderTable(c, s.X, s.Y, seats, true) then
+			tables += 1
+		end
+	end
+	bookNook(c, b, r.d * 0.15, math.min(r.d * 0.4, 9))
+	fern(c, (if a == "left" then 1 else -1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	rug(c, 0, r.d * 0.05, 0, math.min(r.w * 0.45, 13), math.min(r.d * 0.45, 11), c.pal.moss, c.pal.gold)
+	elderLantern(c, -r.w * 0.22, -r.d * 0.05, true)
+	elderLantern(c, r.w * 0.22, r.d * 0.15, r.w * r.d > 450)
+	herbBeam(c, 0, -r.d * 0.28, 0, math.min(r.w * 0.6, 14))
+end
+
+-- a bladewright: leaf-blades on living-wood racks along both side walls, a charm and oil counter at the back, a table
+-- for trying a grip
+DESIGNS.bladewright = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	elderCounter(c, "back", (if a == "left" then -1 else 1) * r.w * 0.12, math.min(r.w * 0.45, 12), "jars", o.menu or "Leafblade Oil, Whetstone, Healing Draught")
+	elderBlades(c, a, -r.d * 0.05, math.min(r.d * 0.55, 12))
+	elderBlades(c, b, -r.d * 0.05, math.min(r.d * 0.5, 11))
+	elderTable(c, (if a == "left" then 1 else -1) * r.w * 0.12, r.d * 0.15, 2, true)
+	rug(c, 0, 0, 0, math.min(r.w * 0.4, 10), math.min(r.d * 0.4, 9), c.pal.moss, c.pal.gold)
+	fern(c, (if a == "left" then -1 else 1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	herbBeam(c, 0, r.d * 0.05, 90, math.min(r.d * 0.4, 9))
+	elderLantern(c, 0, -r.d * 0.1, true)
 end
 
 DESIGNS.izakaya = function(c, o)

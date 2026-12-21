@@ -1897,6 +1897,9 @@ function ElderVibeBuild.build(opts: any?)
 	print("ElderVibeBuild: leaf fill", leaves.stats.layers, "crown layers,", leaves.stats.vines, "vine curtains,", leaves.stats.bushes, "hedge bushes")
 	local harbour = require(script.Parent.ElderHarbour).build({ fresh = true })
 	print("ElderVibeBuild: harbour trees", harbour.trees, "trail lamps", harbour.trailLamps, "bridge deck", harbour.deckA, harbour.deckB)
+	-- elven living-wood shells over the half-timber kit houses, with furnished rooms in the shops, halls and inns
+	local sylvan = require(script.Parent.ElderSylvan).build({ root = root })
+	print("ElderVibeBuild: sylvan houses", sylvan.houses, "enterable", sylvan.enterable, "furnished", sylvan.furnished, "seats", sylvan.seats)
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local s = Streets.stats
 	return {
