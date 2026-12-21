@@ -1620,6 +1620,53 @@ local function highTable(c: Ctx, lenWanted: number)
 	end
 end
 
+-- Blender map table (art/forge_maptable.py, asset 91812168678683): the top and pedestal blocks stay as invisible
+-- colliders, the loose markers and candle are replaced by the mesh set
+local MAPTABLE_KIT = 91812168678683
+local function dressMapTable(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(MAPTABLE_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		MapTop = { Vector3.new(0, 3.3, 0), P.wood, M.WoodPlanks },
+		MapBase = { Vector3.new(0, 1.55, 0), P.stone, M.Slate },
+		MapParch = { Vector3.new(0, 3.58, 0), rgb(196, 176, 136), M.Fabric },
+		MapCloth = { Vector3.new(0.1, 3.825, 0.0289), P.cloth, M.SmoothPlastic },
+		MapGold = { Vector3.new(0.0692, 3.83, 0.35), P.gold, M.Metal },
+		MapBasalt = { Vector3.new(0.14, 3.71, 0.1449), P.basalt, M.Slate },
+		MapWax = { Vector3.new(2.32, 4.25, 1.4), rgb(220, 210, 190), M.SmoothPlastic },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function mapTable(c: Ctx, x: number, z: number, yaw: number): Model?
 	local P = c.pal
 	return place(c, "MapTable", x, z, yaw, 6, 4.4, 4, function(m, at)
@@ -1643,6 +1690,7 @@ local function mapTable(c: Ctx, x: number, z: number, yaw: number): Model?
 			rgb(220, 210, 190),
 			M.SmoothPlastic
 		)
+		dressMapTable(m, at, P)
 	end)
 end
 
