@@ -438,7 +438,61 @@ local function crate(m: Model, at: CFrame, s: number, wood: Color3, band: Color3
 	end
 end
 
+-- Blender cask and tankard (art/forge_cask.py, asset 82291683319330): the cask is unit sized along X and scaled to every
+-- keg and barrel, the tankard is at game size; false when the kit does not load, so the cylinders are built instead
+local CASK_KIT = 82291683319330
+local caskKit: { [string]: MeshPart }? = nil
+local function caskPart(m: Model, name: string, cf: CFrame, size: Vector3, colour: Color3, mat: Enum.Material): boolean
+	if not caskKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(CASK_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		caskKit = found
+	end
+	local src = (caskKit :: { [string]: MeshPart })[name]
+	if not src then
+		return false
+	end
+	local p = src:Clone()
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TextureID = ""
+	p.Size = size
+	p.Color = colour
+	p.Material = mat
+	p.CFrame = cf
+	p.Parent = m
+	return true
+end
+
+-- axis is a CFrame whose X runs along the cask
+local function caskMesh(m: Model, axis: CFrame, len: number, dia: number, wood: Color3, band: Color3): boolean
+	if not caskPart(m, "CaskWood", axis, Vector3.new(len, dia, dia), wood, M.Wood) then
+		return false
+	end
+	caskPart(m, "CaskIron", axis, Vector3.new(len * 0.912, dia * 1.0233, dia * 1.0233), band, M.Metal)
+	return true
+end
+
 local function barrel(m: Model, at: CFrame, dia: number, h: number, wood: Color3, band: Color3, collide: boolean)
+	if caskMesh(m, at * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), h, dia * 1.07, wood, band) then
+		if collide then
+			local c = cyl(m, at * CFrame.new(0, h / 2, 0), dia, h, wood, M.Wood, true)
+			c.Transparency = 1
+			c.CastShadow = false
+		end
+		return
+	end
 	cyl(m, at * CFrame.new(0, h / 2, 0), dia, h, wood, M.Wood, collide)
 	cyl(m, at * CFrame.new(0, h / 2, 0), dia * 1.08, h * 0.6, wood, M.Wood)
 	for _, y in { 0.15, 0.85 } do
@@ -448,10 +502,12 @@ local function barrel(m: Model, at: CFrame, dia: number, h: number, wood: Color3
 end
 
 local function keg(m: Model, at: CFrame, len: number, dia: number, wood: Color3, band: Color3, tap: Color3?)
-	cylX(m, at, dia, len, wood, M.Wood)
-	cylX(m, at, dia * 1.06, len * 0.5, wood, M.Wood)
-	for _, dx in { -0.38, 0.38 } do
-		cylX(m, at * CFrame.new(dx * len, 0, 0), dia * 1.04, 0.16, band, M.Metal)
+	if not caskMesh(m, at, len, dia * 1.06, wood, band) then
+		cylX(m, at, dia, len, wood, M.Wood)
+		cylX(m, at, dia * 1.06, len * 0.5, wood, M.Wood)
+		for _, dx in { -0.38, 0.38 } do
+			cylX(m, at * CFrame.new(dx * len, 0, 0), dia * 1.04, 0.16, band, M.Metal)
+		end
 	end
 	if tap then
 		bx(m, at * CFrame.new(len / 2 + 0.2, -dia * 0.2, 0), Vector3.new(0.4, 0.18, 0.18), tap, M.Metal)
@@ -459,6 +515,10 @@ local function keg(m: Model, at: CFrame, len: number, dia: number, wood: Color3,
 end
 
 local function mug(m: Model, at: CFrame, body: Color3, rim: Color3)
+	if caskPart(m, "MugWood", at * CFrame.new(0, 0.335, 0), Vector3.new(0.5, 0.61, 0.5), body, M.Wood) then
+		caskPart(m, "MugMetal", at * CFrame.new(0.0663, 0.35, 0), Vector3.new(0.6725, 0.7, 0.54), rim, M.Metal)
+		return
+	end
 	cyl(m, at * CFrame.new(0, 0.35, 0), 0.5, 0.7, body, M.Wood)
 	cyl(m, at * CFrame.new(0, 0.66, 0), 0.54, 0.08, rim, M.Metal)
 	bx(m, at * CFrame.new(0.33, 0.35, 0), Vector3.new(0.12, 0.4, 0.12), rim, M.Metal)
