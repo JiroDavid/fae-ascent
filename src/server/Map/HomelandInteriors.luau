@@ -1315,6 +1315,56 @@ local function anvil(c: Ctx, x: number, z: number, yaw: number)
 	end)
 end
 
+-- Blender smithing hearth (art/forge_furnace.py, asset 81217010177307): the body block stays as an invisible collider,
+-- the copper flue and the glow that carries the light stay, the other blocks go
+local FURNACE_KIT = 81217010177307
+local function dressFurnace(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(FURNACE_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local flue = math.abs(d.Size.X - 2.6) < 0.01 and math.abs(d.Size.Z - 1.8) < 0.01
+			local glow = d:FindFirstChildWhichIsA("Light") ~= nil
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif not flue and not glow then
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		FurnaceStone = { Vector3.new(0, 2.155, -0.35), P.stone, M.Slate },
+		FurnaceDark = { Vector3.new(0, 2.1247, -0.4), P.basalt, M.Slate },
+		FurnaceEmber = { Vector3.new(0, 4.1, -0.3753), P.coal or P.ember, M.Neon },
+		FurnaceHood = { Vector3.new(0, 6.9625, -1.09), P.iron, M.Metal },
+		FurnaceWood = { Vector3.new(-4.9, 1.5278, 1), P.wood, M.Wood },
+		FurnaceLeather = { Vector3.new(-4.9, 2.3, 0.35), P.leather, M.Leather },
+		FurnaceBronze = { Vector3.new(-3.6, 2.3, -0.7), P.bronze, M.Metal },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CastShadow = d.Name ~= "FurnaceEmber"
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function forgeFurnace(c: Ctx, wall: string, t: number)
 	local P = c.pal
 	local h = c.room.h
@@ -1341,6 +1391,7 @@ local function forgeFurnace(c: Ctx, wall: string, t: number)
 		wedge(m, bel * CFrame.new(0, 2.9, 0), Vector3.new(1.4, 0.6, 2.6), P.wood, M.Wood)
 		bx(m, bel * CFrame.new(0, 1, 0), Vector3.new(0.4, 2, 0.4), P.wood, M.Wood)
 		bx(m, bel * CFrame.new(0.8, 2.3, -1.1), Vector3.new(0.4, 0.4, 0.8), P.bronze, M.Metal)
+		dressFurnace(m, at, P)
 	end)
 end
 
