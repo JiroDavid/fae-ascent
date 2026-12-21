@@ -1071,6 +1071,65 @@ local function drinkingFountain(base: CFrame)
 	)
 end
 
+-- Blender stall (art/aster_unity_stall.py, asset 112397178815650): posts, counter and crate stay as invisible colliders, the awning and
+-- goods are replaced; the gold stripes and the cloth bolts take the stall's stripe colour
+local STALL_KIT = 112397178815650
+local STALL_LOOK: { [string]: { any } } = {
+	UStall_Timber = { Vector3.new(0, 1.8725, -0.3625), Enum.Material.WoodPlanks, TIMBER },
+	UStall_Post = { Vector3.new(0, 3.85, -0.1), Enum.Material.Wood, TIMBER_DARK },
+	UStall_Cream = { Vector3.new(0.45, 7.0496, -0.14), Enum.Material.Fabric, PLASTER },
+	UStall_Gold = { Vector3.new(-0.45, 5.4346, -0.14), Enum.Material.Fabric, GOLD },
+	UStall_Basket = { Vector3.new(1.0294, 3.605, -1.5), Enum.Material.Wood, TIMBER },
+	UStall_Fruit = { Vector3.new(1.9589, 3.8, -1.498), Enum.Material.Plastic, WINE },
+	UStall_Bottle = { Vector3.new(0.01, 3.63, -1.35), Enum.Material.Glass, TEAL },
+}
+local stallKit: { [string]: MeshPart }? = nil
+local function dressStall(m: Model, base: CFrame, stripe: Color3)
+	if not stallKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(STALL_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		stallKit = found
+	end
+	local kit = stallKit :: { [string]: MeshPart }
+	if not kit.UStall_Post then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.Name == "Post" or d.Name == "Counter" or d.Name == "Crate" then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	for name, look in STALL_LOOK do
+		local src = kit[name]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[2]
+			p.Color = if name == "UStall_Gold" then stripe else look[3]
+			p.CFrame = base * CFrame.new(look[1])
+			p.Parent = m
+		end
+	end
+end
+
 local function stall(base: CFrame, stripe: Color3)
 	local m = model("Stall")
 	for _, x in { -3.2, 3.2 } do
@@ -1119,6 +1178,7 @@ local function stall(base: CFrame, stripe: Color3)
 		)
 	end
 	block(m, base * CFrame.new(2.4, 0.6, 1), Vector3.new(1.2, 1.2, 1.2), TIMBER, Enum.Material.Wood, true, "Crate")
+	dressStall(m, base, stripe)
 end
 
 local function civicDress()
