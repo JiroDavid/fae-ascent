@@ -1106,6 +1106,53 @@ local function noticeBoard(base: CFrame)
 	asset:Destroy()
 end
 
+-- Blender fountain (art/aster_fountain.py, asset 134750707396609): pillar and basin stay as invisible colliders,
+-- the water disc and the gold stick go
+local FOUNTAIN_KIT = 134750707396609
+local function dressFountain(m: Model, base: CFrame)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(FOUNTAIN_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.Name == "Pillar" or d.Name == "Basin" then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		FtnStone = { Vector3.new(0, 2.51, 0.36), STONE, Enum.Material.Limestone },
+		FtnBasin = { Vector3.new(0, 1.81, 0), STONE_DARK, Enum.Material.Limestone },
+		FtnGold = { Vector3.new(0, 4.1661, 0.8215), GOLD, Enum.Material.Metal },
+		FtnWater = { Vector3.new(0, 3.47, 0), rgb(108, 190, 196), Enum.Material.Glass },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			if d.Name == "FtnWater" then
+				p.Transparency = 0.25
+			end
+			p.CFrame = base * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function drinkingFountain(base: CFrame)
 	local m = model("DrinkingFountain")
 	column(m, base * CFrame.new(0, 1.6, 0), 3.2, 1.4, STONE, Enum.Material.Limestone, true, "Pillar")
@@ -1120,6 +1167,7 @@ local function drinkingFountain(base: CFrame)
 		false,
 		"Spout"
 	)
+	dressFountain(m, base)
 end
 
 -- Blender stall (art/aster_unity_stall.py, asset 112397178815650): posts, counter and crate stay as invisible colliders, the awning and
