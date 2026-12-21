@@ -88,6 +88,10 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 		if mat == "Paper" then
 			-- NightGlow lights parts named Paper (Neon) after dusk; unlit paper stays plain
 			p.Name = if c.look.glow then "Paper" else "PaperShut"
+			-- the big ground-floor screens burn lower than the small upper windows, so a lit front stays a soft glow
+			if string.sub(mod, 1, 1) == "G" then
+				p.Color = colour:Lerp(Color3.new(), 0.35)
+			end
 			p.Material = if c.look.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			p.CastShadow = false
 		else
