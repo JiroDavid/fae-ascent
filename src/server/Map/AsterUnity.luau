@@ -761,6 +761,55 @@ local function statues()
 	task.wait()
 end
 
+-- Blender bandstand (art/unity_bandstand.py, asset 116726484716048) over the block one: step, stage, columns, eave and roof
+-- discs stay as invisible colliders, the gilded finial is replaced (the crystal stays inside the new lyre); harp, stands,
+-- boards and lanterns stay. Authored in world axes around the stage centre, 9.08 above the base.
+local BANDSTAND_KIT = 116726484716048
+local BANDSTAND_LOOK: { [string]: { any } } = {
+	BandStep = { Vector3.new(0, -8.69, 0), Enum.Material.Limestone, STONE_DARK },
+	BandStage = { Vector3.new(0, -7.89, 0), Enum.Material.Limestone, STONE },
+	BandTrim = { Vector3.new(0, -0.305, 0), Enum.Material.Limestone, TRIM },
+	BandRoof = { Vector3.new(0, 4.81, 0), Enum.Material.Slate, TERRA },
+	BandGold = { Vector3.new(0, 5.85, 0), Enum.Material.Metal, GOLD },
+	BandIron = { Vector3.new(0, 1.405, 0), Enum.Material.Metal, IRON },
+}
+local function dressBandstand(m: Model, base: CFrame)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(BANDSTAND_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	local frame = CFrame.new((base * CFrame.new(0, 9.08, 0)).Position)
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local n = d.Name
+			if n == "Step" or n == "Stage" or n == "Column" or n == "Eave" or n == "Roof" then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif n == "Piece" and d.Color == GOLD and frame:PointToObjectSpace(d.Position).Y > 4 then
+				d:Destroy()
+			end
+		end
+	end
+	for _, d in asset:GetDescendants() do
+		local look = BANDSTAND_LOOK[d.Name]
+		if d:IsA("MeshPart") and look then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[2]
+			p.Color = look[3]
+			p.CFrame = frame * CFrame.new(look[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function bandstand()
 	local a = math.rad(-30)
 	local base = spot(PLAZA.X + math.cos(a) * 118, PLAZA.Z + math.sin(a) * 118, PLAZA.Y, Vector3.new(24, 14, 24), PLAZA)
@@ -813,6 +862,7 @@ local function bandstand()
 		GOLD,
 		Enum.Material.Metal
 	)
+	dressBandstand(m, base)
 	task.wait()
 end
 
