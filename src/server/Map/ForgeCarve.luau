@@ -494,7 +494,45 @@ function ForgeCarve.run(root: Instance): Report
 		end
 	end
 	folder.Parent = root
+	ForgeCarve.footings(root)
 	return report
+end
+
+-- a rock-cut segment stands on one ground probe, so where the ground falls away in front its jambs, quoins and gate
+-- hang above it; each upright block is carried down to the lowest terrain under its foot. Rerunning changes nothing.
+local FOOTED = { TunnelJamb = true, Quoin = true, TunnelMouth = true, GateBar = true, Revetment = true, Buttress = true }
+local terrainOnly = RaycastParams.new()
+terrainOnly.FilterType = Enum.RaycastFilterType.Include
+terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
+
+function ForgeCarve.footings(root: Instance): number
+	local carve = root:FindFirstChild("Carve")
+	if not carve then
+		return 0
+	end
+	local fixed = 0
+	for _, p in carve:GetDescendants() do
+		if not (p:IsA("Part") and FOOTED[p.Name] and math.abs(p.CFrame.UpVector.Y) > 0.99) then
+			continue
+		end
+		local s = p.Size
+		local bottom = p.Position - Vector3.new(0, s.Y / 2, 0)
+		local deepest = 0
+		for _, o in { { 0, 0 }, { 0.45, 0.45 }, { -0.45, -0.45 }, { 0.45, -0.45 }, { -0.45, 0.45 } } do
+			local at = bottom + p.CFrame:VectorToWorldSpace(Vector3.new(s.X * o[1], 0, s.Z * o[2]))
+			local hit = workspace:Raycast(at + Vector3.new(0, 0.3, 0), Vector3.new(0, -12, 0), terrainOnly)
+			if hit then
+				deepest = math.max(deepest, hit.Distance - 0.3)
+			end
+		end
+		if deepest > 0.5 then
+			local grow = deepest + 0.6
+			p.Size = Vector3.new(s.X, s.Y + grow, s.Z)
+			p.CFrame = p.CFrame - Vector3.new(0, grow / 2, 0)
+			fixed += 1
+		end
+	end
+	return fixed
 end
 
 return ForgeCarve
