@@ -47,7 +47,7 @@ local GLASS = Color3.fromRGB(190, 140, 90)
 local SHINGLE = {
 	Color3.fromRGB(74, 88, 52),
 	Color3.fromRGB(92, 78, 50),
-	Color3.fromRGB(106, 72, 46),
+	Color3.fromRGB(94, 78, 54),
 	Color3.fromRGB(66, 80, 60),
 }
 local LOOK: { [string]: { any } } = {
@@ -296,6 +296,97 @@ local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top
 				l.model:SetAttribute("SylvanFrom", l.model.Parent and l.model.Parent:GetFullName())
 				l.model.Parent = aside
 				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- a flagstone pavement along the street front, in short runs that follow the ground; runs over water, slopes or
+-- anything solid (stairs, walls, bridges) are left out. Flags do not collide, so pathfinding sees the street as before.
+local function dressFront(house: Model): number
+	local shell = house:FindFirstChild("Sylvan")
+	local plinth = shell and shell:FindFirstChild("Plinth") :: BasePart?
+	local door, outAttr = house:GetAttribute("Door"), house:GetAttribute("Out")
+	if not shell or not plinth or shell:FindFirstChild("Apron") or typeof(door) ~= "Vector3" or typeof(outAttr) ~= "Vector3" then
+		return 0
+	end
+	local frame = CFrame.lookAt(door, door + Vector3.new(outAttr.X, 0, outAttr.Z).Unit)
+	local mid = frame:PointToObjectSpace(plinth.Position)
+	local xL, xR = mid.X - plinth.Size.X / 2, mid.X + plinth.Size.X / 2
+	local hasSteps = shell:FindFirstChild("Step") ~= nil
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { workspace.Terrain }
+	rays.IgnoreWater = false
+	local solid = OverlapParams.new()
+	solid.FilterType = Enum.RaycastFilterType.Exclude
+	solid.FilterDescendantsInstances = { house }
+	solid.RespectCanCollide = true
+	local apron = Instance.new("Folder")
+	apron.Name = "Apron"
+	local n = 0
+	local runs = math.max(1, math.floor((xR - xL) / 3 + 0.5))
+	local w = (xR - xL) / runs
+	local stone = plinth.Color
+	for i = 1, runs do
+		local x = xL + (i - 0.5) * w
+		if not (hasSteps and math.abs(x) < 3.2) then
+			local lo, hi, ok = math.huge, -math.huge, true
+			for _, sx in { -w / 2 + 0.2, 0, w / 2 - 0.2 } do
+				for _, sz in { -0.6, -2.4 } do
+					local q = frame * Vector3.new(x + sx, 0, sz)
+					local hit = workspace:Raycast(q + Vector3.new(0, 5, 0), Vector3.new(0, -12, 0), rays)
+					if not hit or hit.Material == Enum.Material.Water then
+						ok = false
+					else
+						local y = hit.Position.Y - frame.Position.Y
+						lo, hi = math.min(lo, y), math.max(hi, y)
+					end
+				end
+			end
+			if ok and hi - lo <= 0.5 and hi < 0.4 and hi > -2.5 then
+				local cf = frame * CFrame.new(x, (hi + 0.06 + lo - 1) / 2, -1.5)
+				local size = Vector3.new(w - 0.12, hi + 0.06 - (lo - 1), 3)
+				local clash = false
+				for _, p in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 1.5, 0), Vector3.new(w - 0.3, 2, 2.8), solid) do
+					if not p:IsA("Terrain") then
+						clash = true
+						break
+					end
+				end
+				if not clash then
+					local f = Instance.new("Part")
+					f.Name = "Flags"
+					f.Anchored = true
+					f.CanCollide = false
+					f.CanQuery = false
+					f.CanTouch = false
+					f.Material = Enum.Material.Pavement
+					-- each run a shade off its neighbour so the pavement never reads as one poured slab
+					f.Color = stone:Lerp(Color3.fromRGB(110, 104, 90), (i % 3) * 0.18)
+					f.Size = size
+					f.CFrame = cf
+					f.Parent = apron
+					n += 1
+				end
+			end
+		end
+	end
+	apron.Parent = shell
+	return n
+end
+
+-- dresses every composed house front that has none yet (a rebuild calls it from build())
+function ElderSylvan.dressFronts(root: Instance?): number
+	local houses = ((root or workspace:FindFirstChild("ElderVibe")) :: Instance):FindFirstChild("Houses")
+	local n, k = 0, 0
+	for _, h in if houses then houses:GetChildren() else {} do
+		if h:IsA("Model") and h:GetAttribute("Sylvan") then
+			n += dressFront(h)
+			k += 1
+			if k % 20 == 0 then
+				task.wait()
 			end
 		end
 	end
@@ -774,6 +865,7 @@ function ElderSylvan.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 			task.wait()
 		end
 	end
+	res.flags = ElderSylvan.dressFronts(root)
 	return res
 end
 
