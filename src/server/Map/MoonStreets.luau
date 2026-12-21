@@ -1593,6 +1593,50 @@ local function norenMesh(m: Model, cf: CFrame, colour: Color3)
 	end
 end
 
+-- Blender chochin (art/moon_chochin.py, asset 125737156013455): ribbed paper body (Neon) and lacquer caps replace the Neon
+-- ball; a short drop cord ties each lantern to the string above it. Returns false to fall back to the ball.
+local CHOCHIN_KIT = 125737156013455
+local chochinKit: { [string]: MeshPart }? = nil
+local function chochin(m: Model, q: Vector3, cordY: number): boolean
+	if not chochinKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return InsertService:LoadAsset(CHOCHIN_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		chochinKit = found
+	end
+	local kit = chochinKit :: { [string]: MeshPart }
+	if not kit.ChochinBody then
+		return false
+	end
+	for _, spec in { { "ChochinBody", 0, Enum.Material.Neon, PAPER }, { "ChochinCap", 0.0657, Enum.Material.Wood, Color3.fromRGB(46, 40, 58) } } do
+		local p = kit[spec[1] :: string]:Clone()
+		p.Name = if spec[1] == "ChochinBody" then "Paper" else "Cap"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.TextureID = ""
+		p.Material = spec[3] :: Enum.Material
+		p.Color = spec[4] :: Color3
+		p.CFrame = CFrame.new(q + Vector3.new(0, spec[2] :: number, 0))
+		p.Parent = m
+	end
+	local top = q.Y + 0.53
+	if cordY - top > 0.05 then
+		dressPart(m, "Drop", CFrame.new(q.X, (cordY + top) / 2, q.Z), Vector3.new(0.035, cordY - top, 0.035), Color3.fromRGB(46, 40, 58), Enum.Material.Fabric)
+	end
+	return true
+end
+
 function MoonStreets.dress(): { [string]: number }
 	local stats = { noren = 0, strings = 0, pots = 0, parasols = 0 }
 	local props = MoonStreets.group("Props")
@@ -1627,7 +1671,9 @@ function MoonStreets.dress(): { [string]: number }
 			for i = 0, n do
 				local t = i / n
 				local q = a.Position:Lerp(b.Position, t) - Vector3.new(0, 0.55 + math.sin(t * math.pi) * 0.35, 0)
-				dressPart(m, "Paper", CFrame.new(q), Vector3.new(0.7, 0.85, 0.7), PAPER, Enum.Material.Neon, false, Enum.PartType.Ball)
+				if not chochin(m, q, a.Position:Lerp(b.Position, t).Y) then
+					dressPart(m, "Paper", CFrame.new(q), Vector3.new(0.7, 0.85, 0.7), PAPER, Enum.Material.Neon, false, Enum.PartType.Ball)
+				end
 			end
 			m.Parent = lanterns
 			table.insert(h.extras, m)
