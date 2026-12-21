@@ -21,7 +21,22 @@ local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.32)
 local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.2)
 local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
 
-type Entry = { thr: number, on: boolean?, colour: Color3?, texture: string?, material: Enum.Material?, glow: Color3? }
+-- always-lit neon that clipped to a flat yellow or white blob after dark: dwarf windows and Moonmere crystals
+-- keep their glow but burn lower at night, so the surface still reads and the glow stays inside the piece
+local DIMS: { [string]: { [string]: number } } = {
+	ForgeVibe = { Window = 0.25 },
+	MoonVibe = { Crystal = 0.35 },
+}
+
+type Entry = {
+	thr: number,
+	on: boolean?,
+	colour: Color3?,
+	texture: string?,
+	material: Enum.Material?,
+	glow: Color3?,
+	dim: number?,
+}
 -- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
 local LAMP_SCALE = 0.82
 local entries: { [Instance]: Entry } = {}
@@ -42,12 +57,15 @@ local function excluded(d: Instance): boolean
 	return CollectionService:HasTag(d, "NightLight")
 end
 
-local function track(d: Instance)
+local function track(d: Instance, dims: { [string]: number }?)
 	if entries[d] then
 		return
 	end
 	if d:IsA("BasePart") then
-		if GLOWS[d.Name] and d.Material == Enum.Material.Neon and not excluded(d) then
+		local dim = dims and dims[d.Name]
+		if dim and d.Material == Enum.Material.Neon then
+			entries[d] = { thr = switchPoint(d.Position), colour = d.Color, dim = dim }
+		elseif GLOWS[d.Name] and d.Material == Enum.Material.Neon and not excluded(d) then
 			entries[d] = { thr = switchPoint(d.Position), colour = d.Color }
 		end
 	elseif d:IsA("PointLight") and not d:GetAttribute("Inside") then
@@ -91,6 +109,8 @@ local function set(d: Instance, entry: Entry, on: boolean)
 		d.Color = if on then entry.glow :: Color3 else entry.colour :: Color3
 	elseif d:IsA("PointLight") then
 		d.Enabled = on
+	elseif d:IsA("BasePart") and entry.dim then
+		d.Color = if on then (entry.colour :: Color3):Lerp(Color3.new(), entry.dim) else entry.colour :: Color3
 	elseif d:IsA("BasePart") and entry.colour then
 		local c = entry.colour
 		if on then
@@ -110,13 +130,16 @@ local function set(d: Instance, entry: Entry, on: boolean)
 end
 
 local function watch(root: Instance)
-	root.DescendantAdded:Connect(track)
+	local dims = DIMS[root.Name]
+	root.DescendantAdded:Connect(function(d)
+		track(d, dims)
+	end)
 	root.DescendantRemoving:Connect(function(d)
 		entries[d] = nil
 	end)
 	local seen = 0
 	for _, d in root:GetDescendants() do
-		track(d)
+		track(d, dims)
 		seen += 1
 		if seen % 5000 == 0 then
 			task.wait()
