@@ -2128,7 +2128,9 @@ function ForgeVibeBuild.build(opts: any?)
 	local channel = lava.build({ root = root })
 	lava.lake()
 	lava.lakeKerb()
-	require(script.Parent.ForgeChimney).build({ root = root })
+	local chimneys = require(script.Parent.ForgeChimney) :: any
+	chimneys.build({ root = root })
+	chimneys.foundryStacks({ root = root })
 	local towers = require(script.Parent.ForgeTower) :: any
 	towers.build({ root = root })
 	towers.bellTowers({ root = root })

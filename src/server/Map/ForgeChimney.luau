@@ -163,4 +163,112 @@ function ForgeChimney.build(opts: { root: Instance? }?): { [string]: any }
 	return res
 end
 
+-- The FFoundry walk-in halls carry a 6-stud Slate flue on the roof with metal rings and a cap. It becomes the chimney
+-- stack, bands and flue glow at that width, from the old flue foot to its rim; the hall itself stays. Originals in
+-- ServerStorage.HomelandOld.ForgeFoundryStacksV1; the flue frame is kept as attributes (StackFoot, StackWidth,
+-- StackTop) for reruns.
+local STACK_W = 12.7 -- stack width of the mesh at its foot
+local STACK_PARTS = { Stack = true, StackRing = true, StackCap = true, StackRim = true }
+
+function ForgeChimney.foundryStacks(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local src = kit()
+	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = holder:FindFirstChild("ForgeFoundryStacksV1")
+	local fresh = backup == nil
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeFoundryStacksV1"
+		backup.Parent = holder
+	end
+	local res = { stacks = 0, removed = 0 }
+	for _, model in (root :: Instance):GetDescendants() do
+		if not (model.Name == "FFoundry" and model:IsA("Model")) then
+			continue
+		end
+		local foot, w, top = model:GetAttribute("StackFoot"), model:GetAttribute("StackWidth"), model:GetAttribute("StackTop")
+		if typeof(foot) ~= "CFrame" or typeof(w) ~= "number" or typeof(top) ~= "number" then
+			local stack, rim = nil, nil
+			for _, d in model:GetDescendants() do
+				if d.Name == "Stack" and d:IsA("BasePart") and d.Material == Enum.Material.Slate then
+					stack = d
+				elseif d.Name == "StackRim" and d:IsA("BasePart") then
+					rim = d
+				end
+			end
+			if not stack then
+				continue
+			end
+			-- the flue part lies along its X axis; stand a frame upright at its foot, turned like the hall
+			local h = math.max(stack.Size.X, stack.Size.Y, stack.Size.Z)
+			local look = model:GetPivot().LookVector
+			local at = stack.Position - Vector3.new(0, h / 2, 0)
+			foot = CFrame.lookAlong(at, Vector3.new(look.X, 0, look.Z))
+			w = math.min(stack.Size.X, stack.Size.Y, stack.Size.Z)
+			top = if rim then (rim :: BasePart).Position.Y + 0.5 - at.Y else h
+			model:SetAttribute("StackFoot", foot)
+			model:SetAttribute("StackWidth", w)
+			model:SetAttribute("StackTop", top)
+		end
+		if fresh then
+			model:Clone().Parent = backup
+		end
+		local smoke: BasePart? = nil
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and STACK_PARTS[d.Name] then
+				d:Destroy()
+				res.removed += 1
+			elseif d.Name == "Chimney" and d:IsA("BasePart") then
+				smoke = d
+			end
+		end
+		local old = model:FindFirstChild("StackMesh")
+		if old then
+			old:Destroy()
+		end
+		local cf = foot :: CFrame
+		local sw = (w :: number) / STACK_W
+		local sy = (top :: number) / (TOP - PLINTH)
+		local folder = Instance.new("Folder")
+		folder.Name = "StackMesh"
+		for _, name in { "ChimneyStack", "ChimneyMetal", "ChimneyFlue" } do
+			local c = ForgeChimney.CENTRES[name]
+			local s = src[name]
+			if not s then
+				continue
+			end
+			local p = s:Clone()
+			p.Size = Vector3.new(s.Size.X * sw, s.Size.Y * sy, s.Size.Z * sw)
+			p.CFrame = cf * CFrame.new(-c[1] * sw, (c[3] - PLINTH) * sy, c[2] * sw)
+			p.Anchored = true
+			p.CanTouch = false
+			local tex = ForgeChimney.TEX[name]
+			if tex then
+				p.TextureID = "rbxassetid://" .. tex
+				p.Material = if name == "ChimneyMetal" then Enum.Material.Metal else Enum.Material.Basalt
+				p.Color = Color3.new(1, 1, 1)
+				local solid = name == "ChimneyStack"
+				p.CanCollide = solid
+				p.CanQuery = solid
+				p.CollisionFidelity = Enum.CollisionFidelity.Box
+			else
+				p.TextureID = ""
+				p.Material = Enum.Material.Neon
+				p.Color = GLOW
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+			end
+			p.Parent = folder
+		end
+		folder.Parent = model
+		if smoke then
+			smoke.CFrame = cf * CFrame.new(0, (TOP + 0.6 - PLINTH) * sy, 0)
+		end
+		res.stacks += 1
+	end
+	return res
+end
+
 return ForgeChimney
