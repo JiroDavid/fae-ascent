@@ -283,4 +283,104 @@ function ForgeTower.bellTowers(opts: { root: Instance? }?): { [string]: any }
 	return res
 end
 
+-- The FGate flanking towers are 19-stud Slate boxes with painted course lines and slits. Their bodies become the
+-- watchtower shaft, bands and slit windows, stretched over the old box from its buried foot to its top; the batters, crown,
+-- braziers and the sword panels on their faces stay. Original gate in ServerStorage.HomelandOld.ForgeGateV1; each new
+-- shaft keeps the old box frame as attributes on the gate (GateTower1, GateTower2) for reruns.
+function ForgeTower.gate(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local src = kit()
+	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local res = { gates = 0, towers = 0, removed = 0 }
+	for _, gate in (root :: Instance):GetDescendants() do
+		if not (gate.Name == "FGate" and gate:IsA("Model")) then
+			continue
+		end
+		if not holder:FindFirstChild("ForgeGateV1") then
+			local copy = gate:Clone()
+			copy.Name = "ForgeGateV1"
+			copy.Parent = holder
+		end
+		local boxes: { { cf: CFrame, size: Vector3 } } = {}
+		for _, d in gate:GetDescendants() do
+			if d.Name == "Tower" and d:IsA("BasePart") then
+				table.insert(boxes, { cf = d.CFrame, size = d.Size })
+				gate:SetAttribute("GateTower" .. #boxes, d.CFrame)
+				gate:SetAttribute("GateTowerSize" .. #boxes, d.Size)
+				d:Destroy()
+				res.removed += 1
+			end
+		end
+		if #boxes == 0 then
+			for k = 1, 2 do
+				local cf, size = gate:GetAttribute("GateTower" .. k), gate:GetAttribute("GateTowerSize" .. k)
+				if typeof(cf) == "CFrame" and typeof(size) == "Vector3" then
+					table.insert(boxes, { cf = cf, size = size })
+				end
+			end
+		end
+		for _, b in boxes do
+			for _, d in gate:GetDescendants() do
+				if (d.Name == "Course" or d.Name == "Slit") and d:IsA("BasePart") then
+					local l = b.cf:PointToObjectSpace(d.Position)
+					if math.abs(l.X) < b.size.X / 2 + 0.5 and math.abs(l.Z) < b.size.Z / 2 + 0.5 then
+						d:Destroy()
+						res.removed += 1
+					end
+				end
+			end
+		end
+		local old = gate:FindFirstChild("TowerMesh")
+		if old then
+			old:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "TowerMesh"
+		for _, b in boxes do
+			local sw = (b.size.X / 2) / 9.29 -- quoin faces on the old box faces
+			local foot = -b.size.Y / 2
+			local k = b.size.Y / (SHAFT_TOP - SHAFT_FOOT)
+			for _, name in { "TowerShaft", "TowerShaftMetal", "TowerWindows" } do
+				local c = ForgeTower.CENTRES[name]
+				local s = src[name]
+				if not s then
+					continue
+				end
+				local p = s:Clone()
+				p.Size = Vector3.new(s.Size.X * sw, s.Size.Y * k, s.Size.Z * sw)
+				p.CFrame = b.cf * CFrame.new(-c[1] * sw, foot + (c[3] - SHAFT_FOOT) * k, c[2] * sw)
+				p.Anchored = true
+				p.CanTouch = false
+				if name == "TowerShaft" then
+					p.TextureID = "rbxassetid://" .. ForgeTower.TEX.TowerShaft
+					p.Material = Enum.Material.Basalt
+					p.Color = Color3.new(1, 1, 1)
+					p.CanCollide = true
+					p.CanQuery = true
+					p.CollisionFidelity = Enum.CollisionFidelity.Box
+				elseif name == "TowerWindows" then
+					p.TextureID = ""
+					p.Material = Enum.Material.Neon
+					p.Color = GLOW
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CastShadow = false
+				else
+					p.TextureID = ""
+					p.Material = Enum.Material.Metal
+					p.Color = BRONZE
+					p.CanCollide = false
+					p.CanQuery = false
+				end
+				p.Parent = folder
+			end
+			res.towers += 1
+		end
+		folder.Parent = gate
+		res.gates += 1
+	end
+	return res
+end
+
 return ForgeTower
