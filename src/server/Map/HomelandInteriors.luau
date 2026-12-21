@@ -745,23 +745,70 @@ local function chandelier(c: Ctx, x: number, z: number, ring: number, lit: boole
 	end)
 end
 
+-- Blender banner (art/forge_banner.py, asset 108326387684456): rod with finials, folded cloth with a swallow tail, gold
+-- edging and tassels replace the rod bar, slab, wedges and gold band; the emblem parts stay in front. at is the rod.
+local BANNER_KIT = 108326387684456
+local bannerKit: { [string]: MeshPart }? = nil
+local function bannerMesh(m: Model, rod: CFrame, P: any): boolean
+	if not bannerKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(BANNER_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		bannerKit = found
+	end
+	local kit = bannerKit :: { [string]: MeshPart }
+	if not kit.FBanCloth then
+		return false
+	end
+	for _, spec in {
+		{ "FBanRod", Vector3.new(0, -0.0325, -0.1425), P.iron, Enum.Material.Metal },
+		{ "FBanCloth", Vector3.new(0, -4.1488, 0.06), P.cloth, Enum.Material.Fabric },
+		{ "FBanGold", Vector3.new(0, -4.0188, 0.06), P.gold, Enum.Material.Metal },
+	} do
+		local src = kit[spec[1] :: string]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = spec[4] :: Enum.Material
+			p.Color = spec[3] :: Color3
+			p.CFrame = rod * CFrame.new(spec[2] :: Vector3)
+			p.Parent = m
+		end
+	end
+	return true
+end
+
 local function forgeBanner(c: Ctx, wall: string, t: number, emblem: string)
 	local P = c.pal
 	local x, z, yaw = wallAt(c.room, wall, t, 0.4)
 	local top = math.min(c.room.h - 1, 12)
 	hang(c, "Banner", x, z, yaw, 0, function(m, at)
-		bx(m, at * CFrame.new(0, top, 0), Vector3.new(4.2, 0.3, 0.3), P.iron, M.Metal)
-		bx(m, at * CFrame.new(0, top - 3.2, 0.05), Vector3.new(3.4, 6.2, 0.1), P.cloth, M.Fabric)
-		for _, s in { -1, 1 } do
-			wedge(
-				m,
-				at * CFrame.new(s * 0.85, top - 6.8, 0.05) * CFrame.Angles(math.pi, s * math.pi / 2, 0),
-				Vector3.new(0.1, 1, 1.7),
-				P.cloth,
-				M.Fabric
-			)
+		if not bannerMesh(m, at * CFrame.new(0, top, 0), P) then
+			bx(m, at * CFrame.new(0, top, 0), Vector3.new(4.2, 0.3, 0.3), P.iron, M.Metal)
+			bx(m, at * CFrame.new(0, top - 3.2, 0.05), Vector3.new(3.4, 6.2, 0.1), P.cloth, M.Fabric)
+			for _, s in { -1, 1 } do
+				wedge(
+					m,
+					at * CFrame.new(s * 0.85, top - 6.8, 0.05) * CFrame.Angles(math.pi, s * math.pi / 2, 0),
+					Vector3.new(0.1, 1, 1.7),
+					P.cloth,
+					M.Fabric
+				)
+			end
+			bx(m, at * CFrame.new(0, top - 0.6, 0.12), Vector3.new(3.4, 0.2, 0.06), P.gold, M.Metal)
 		end
-		bx(m, at * CFrame.new(0, top - 0.6, 0.12), Vector3.new(3.4, 0.2, 0.06), P.gold, M.Metal)
 		local e = at * CFrame.new(0, top - 3.4, 0.14)
 		if emblem == "swords" then
 			for _, s in { -1, 1 } do
