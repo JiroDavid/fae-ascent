@@ -1696,7 +1696,7 @@ function MoonStreets.dress(): { [string]: number }
 						for i = 1, 4 do
 							local off = Vector3.new(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3))
 							local hgt = rng:NextNumber(2.6, 3.8)
-							dressPart(m, "Bamboo", base * CFrame.new(off + Vector3.new(0, 1 + hgt / 2, 0)), Vector3.new(0.16, hgt, 0.16), Color3.fromRGB(92, 128, 96), Enum.Material.SmoothPlastic)
+							dressPart(m, "Bamboo", base * CFrame.new(off + Vector3.new(0, 1 + hgt / 2, 0)), Vector3.new(0.16, hgt, 0.16), Color3.fromRGB(92, 128, 96), Enum.Material.Wood)
 							dressPart(m, "Leaves", base * CFrame.new(off + Vector3.new(0, 1 + hgt, 0)), Vector3.new(0.9, 0.5, 0.9), Color3.fromRGB(66, 108, 88), Enum.Material.Grass, false, Enum.PartType.Ball)
 						end
 					end
