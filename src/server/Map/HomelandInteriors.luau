@@ -2009,6 +2009,51 @@ local function lectern(c: Ctx, x: number, z: number, yaw: number): Model?
 	end)
 end
 
+-- Blender copper vat (art/forge_brewvat.py, asset 122421745363545): the plinth and kettle blocks stay as invisible
+-- colliders, the flue and the fire glow stay, the other blocks go
+local BREWVAT_KIT = 122421745363545
+local function dressBrewVat(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(BREWVAT_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local flue = math.abs(d.Size.Y - 1) < 0.01 and math.abs(d.Size.Z - 1) < 0.01 and at:PointToObjectSpace(d.Position).Y > 8.8
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif not flue and d.Material ~= M.Neon then
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		VatBase = { Vector3.new(0, 0.5, 0), P.basalt, M.Slate },
+		VatCopper = { Vector3.new(0, 5.05, 0), P.copper, M.Metal },
+		VatBronze = { Vector3.new(0, 4.775, 0.115), P.bronze, M.Metal },
+		VatIron = { Vector3.new(0, 2, 2.94), P.iron, M.Metal },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function brewVat(c: Ctx, wall: string, t: number): Model?
 	local P = c.pal
 	local h = c.room.h
@@ -2037,6 +2082,7 @@ local function brewVat(c: Ctx, wall: string, t: number): Model?
 				M.Metal
 			)
 		end
+		dressBrewVat(m, at, P)
 	end)
 end
 
