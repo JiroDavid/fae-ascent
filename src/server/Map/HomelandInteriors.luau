@@ -1544,6 +1544,51 @@ local function forgeBench(c: Ctx, wall: string, t: number, lenWanted: number): M
 	return m
 end
 
+-- Blender bunk (art/forge_bunk.py, asset 105602869969529): the colliding posts and frames stay as invisible colliders,
+-- the seat stays, the other blocks go
+local BUNK_KIT = 105602869969529
+local function dressBunk(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(BUNK_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") and not d:IsA("Seat") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		BunkWood = { Vector3.new(0.075, 4.06, 0.3378), P.wood, M.Wood },
+		BunkMattress = { Vector3.new(0, 3.85, 0), rgb(150, 132, 108), M.Fabric },
+		BunkPillow = { Vector3.new(-2.6, 4.26, 0), rgb(206, 190, 160), M.Fabric },
+		BunkBlanketLow = { Vector3.new(0.8, 2.19, 0.02), P.cloth, M.Fabric },
+		BunkBlanketHigh = { Vector3.new(0.8, 6.19, 0.02), P.leather, M.Fabric },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function bunk(c: Ctx, wall: string, t: number): Model?
 	local P = c.pal
 	return placeWall(c, "Bunk", wall, t, 4, 7.4, 4, 9, function(m, at)
@@ -1570,6 +1615,7 @@ local function bunk(c: Ctx, wall: string, t: number): Model?
 			bx(m, at * CFrame.new(3.4, k * 1.7, 2.05), Vector3.new(0.7, 0.2, 0.2), P.wood, M.Wood)
 		end
 		seat(c, m, at * CFrame.new(0.8, 2.05, 1.1) * CFrame.Angles(0, math.pi, 0))
+		dressBunk(m, at, P)
 	end)
 end
 
