@@ -436,12 +436,136 @@ end
 
 -- shared pieces ---------------------------------------------------------------------------------------------------
 
+-- Blender feast hall kit (art/forge_feast.py, asset 105657151239454): feast table, benches, the high table on its dais with its
+-- chairs and the woven rug. Long pieces are authored at a nominal length and stretched; legs and chairs are cloned.
+-- The colliding blocks stay as invisible colliders and seats stay; nil when the kit does not load, so the blocks show
+local FEAST_KIT = 105657151239454
+local feastKit: { [string]: MeshPart }? = nil
+local function feastPieces(): { [string]: MeshPart }?
+	if not feastKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(FEAST_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		feastKit = found
+	end
+	local kit = feastKit :: { [string]: MeshPart }
+	return if kit.FeastTop and kit.RugField then kit else nil
+end
+
+local function feastPut(m: Instance, kit: { [string]: MeshPart }, name: string, cf: CFrame, k: Vector3, colour: Color3, mat: Enum.Material)
+	local src = kit[name]
+	if not src then
+		return
+	end
+	local p = src:Clone()
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TextureID = ""
+	p.Size = src.Size * k
+	p.Color = colour
+	p.Material = mat
+	p.CFrame = cf
+	p.Parent = m
+end
+
+-- old blocks: colliders go invisible, seats stay, the listed loose sizes go (everything else, like food, stays)
+local function feastClear(m: Model, drop: { Vector3 }?)
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") and not d:IsA("Seat") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif drop == nil then
+				d:Destroy()
+			else
+				for _, size in drop do
+					if (d.Size - size).Magnitude < 0.02 then
+						d:Destroy()
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+local function dressFeast(m: Model, at: CFrame, len: number, P: any)
+	local kit = feastPieces()
+	if not kit then
+		return
+	end
+	feastClear(m, { Vector3.new(len - 0.4, 0.16, 3.6), Vector3.new(len - 1, 0.04, 1.2) })
+	local k = Vector3.new(len / 12, 1, 1)
+	feastPut(m, kit, "FeastTop", at * CFrame.new(0, 2.825, 0), k, P.wood, M.WoodPlanks)
+	feastPut(m, kit, "FeastIron", at * CFrame.new(0, 2.94, 0), k, P.iron, M.Metal)
+	feastPut(m, kit, "FeastRunner", at * CFrame.new(0, 2.7775, 0), k, P.cloth, M.Fabric)
+	for _, lx in { -len / 2 + 1, 0, len / 2 - 1 } do
+		feastPut(m, kit, "FeastLeg", at * CFrame.new(lx, 1.3125, 0), Vector3.one, P.stone, M.Slate)
+	end
+	for _, s in { -1, 1 } do
+		feastPut(m, kit, "BenchSeat", at * CFrame.new(0, 1.515, s * 3.1), k, P.woodLight, M.WoodPlanks)
+		for _, lx in { -len / 2 + 0.8, len / 2 - 0.8 } do
+			feastPut(m, kit, "BenchLeg", at * CFrame.new(lx, 0.685, s * 3.1), Vector3.one, P.wood, M.Wood)
+		end
+	end
+end
+
+local function dressHighTable(m: Model, at: CFrame, len: number, P: any)
+	local kit = feastPieces()
+	if not kit then
+		return
+	end
+	feastClear(m)
+	local wide = Vector3.new((len + 2) / 14, 1, 1)
+	local k = Vector3.new(len / 12, 1, 1)
+	feastPut(m, kit, "HighDais", at * CFrame.new(0, 0.29, 0), wide, P.basaltMid, M.Slate)
+	feastPut(m, kit, "HighGold", at * CFrame.new(0, 0.5275, 3.295), wide, P.gold, M.Metal)
+	feastPut(m, kit, "FeastTop", at * CFrame.new(0, 0.6 + 2.825, 1.2), Vector3.new(len / 12, 1, 2.8 / 3.5), P.wood, M.WoodPlanks)
+	feastPut(m, kit, "HighCloth", at * CFrame.new(0, 2, 2.15), k, P.cloth, M.Fabric)
+	feastPut(m, kit, "HighClothGold", at * CFrame.new(0, 1.83, 2.36), k, P.gold, M.Metal)
+	local n = math.max(2, math.floor(len / 3.4))
+	for i = 1, n do
+		local ch = at * CFrame.new(-len / 2 + (i - 0.5) * (len / n), 0.6, -1.6)
+		if i == math.ceil(n / 2) then
+			feastPut(m, kit, "HighThrone", ch * CFrame.new(0, 3.34, -0.055), Vector3.one, P.wood, M.Wood)
+			feastPut(m, kit, "HighThroneGold", ch * CFrame.new(0, 7.2978, -1), Vector3.one, P.gold, M.Metal)
+		else
+			feastPut(m, kit, "HighChair", ch * CFrame.new(0, 2.54, -0.055), Vector3.one, P.wood, M.Wood)
+			feastPut(m, kit, "HighChairGold", ch * CFrame.new(0, 5.1, -1), Vector3.one, P.gold, M.Metal)
+		end
+		feastPut(m, kit, "HighCushion", ch * CFrame.new(0, 3.025, 0.03), Vector3.one, P.cloth, M.Fabric)
+	end
+end
+
+local function dressRug(m: Model, at: CFrame, w: number, d: number, base: Color3, border: Color3)
+	local kit = feastPieces()
+	if not kit then
+		return
+	end
+	feastClear(m)
+	local k = Vector3.new(w / 12, 1, d / 10)
+	feastPut(m, kit, "RugField", at * CFrame.new(0, 0.0625, 0), k, base, M.Fabric)
+	feastPut(m, kit, "RugBorder", at * CFrame.new(0, 0.08, 0), k, border, M.Fabric)
+	feastPut(m, kit, "RugFringe", at * CFrame.new(0, 0.03, 0), k, border, M.Fabric)
+end
+
 local function rug(c: Ctx, x: number, z: number, yaw: number, w: number, d: number, base: Color3, border: Color3)
 	hang(c, "Rug", x, z, yaw, 0, function(m, at)
 		bx(m, at * CFrame.new(0, 0.06, 0), Vector3.new(w, 0.08, d), border, M.Fabric)
 		bx(m, at * CFrame.new(0, 0.08, 0), Vector3.new(w - 1, 0.08, d - 1), base, M.Fabric)
 		bx(m, at * CFrame.new(0, 0.1, 0), Vector3.new(w - 2.6, 0.06, d - 2.6), border, M.Fabric)
 		bx(m, at * CFrame.new(0, 0.11, 0), Vector3.new(w - 3, 0.06, d - 3), base, M.Fabric)
+		dressRug(m, at, w, d, base, border)
 	end)
 end
 
@@ -1583,6 +1707,7 @@ local function feastTable(c: Ctx, x: number, z: number, yaw: number, len: number
 				end
 			end
 		end
+		dressFeast(m, at, len, P)
 	end)
 end
 
@@ -1628,6 +1753,7 @@ local function highTable(c: Ctx, lenWanted: number)
 				end
 				seat(c, m, ch * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, math.pi, 0), 7.5)
 			end
+			dressHighTable(m, at, len, P)
 		end, pass <= 3)
 		if m then
 			break
