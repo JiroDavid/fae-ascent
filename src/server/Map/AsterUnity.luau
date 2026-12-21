@@ -938,6 +938,56 @@ local function bandstand()
 	task.wait()
 end
 
+-- Blender bench (art/aster_bench.py, asset 83423104787095) over the slab bench: the Seat, back and legs stay as
+-- invisible parts so sitting and collision are unchanged. seatCf is the Seat's CFrame.
+local BENCH_KIT = 83423104787095
+local benchKit: { [string]: MeshPart }? = nil
+local function dressBench(m: Model, seatCf: CFrame)
+	if not benchKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(BENCH_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		benchKit = found
+	end
+	local kit = benchKit :: { [string]: MeshPart }
+	if not kit.BenchWood then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+			d.CastShadow = false
+		end
+	end
+	for _, spec in {
+		{ "BenchStone", Vector3.new(0, -0.5109, 0), STONE_DARK, Enum.Material.Limestone },
+		{ "BenchWood", Vector3.new(0, 0.8277, 0.1582), TIMBER, Enum.Material.Wood },
+		{ "BenchGold", Vector3.new(0, 1.5671, 0.934), GOLD, Enum.Material.Metal },
+	} do
+		local src = kit[spec[1] :: string]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = spec[3] :: Color3
+			p.Material = spec[4] :: Enum.Material
+			p.CFrame = seatCf * CFrame.new(spec[2] :: Vector3)
+			p.Parent = m
+		end
+	end
+end
+
 local function bench(parent: Instance, base: CFrame)
 	local m = model("Bench", parent)
 	local seat = Instance.new("Seat")
@@ -969,6 +1019,7 @@ local function bench(parent: Instance, base: CFrame)
 		"Leg"
 	)
 	block(m, base * CFrame.new(2, 0.7, 0), Vector3.new(0.6, 1.4, 1.6), STONE_DARK, Enum.Material.Limestone, true, "Leg")
+	dressBench(m, seat.CFrame)
 end
 
 local function benches()
