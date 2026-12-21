@@ -2135,6 +2135,8 @@ function ForgeVibeBuild.build(opts: any?)
 	towers.build({ root = root })
 	towers.bellTowers({ root = root })
 	towers.gate({ root = root })
+	local fixed = require(script.Parent.ForgeFixups).run({ root = root })
+	print("ForgeVibeBuild: hand placements", fixed.moved, "moved,", fixed.already, "in place,", #fixed.missing, "missing")
 	print("ForgeVibeBuild: faced", faced.walls, "walls and", cut.boxes, "cut walls; lava channel", channel.pieces, "pieces")
 	-- after the light budget pass: the interiors carry their own small light budget
 	local interiors = require(script.Parent.HomelandInteriors).run({
