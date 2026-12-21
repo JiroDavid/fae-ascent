@@ -1176,6 +1176,53 @@ local function weaponRack(c: Ctx, wall: string, t: number, lenWanted: number)
 	end
 end
 
+-- Blender armour stand (art/forge_armour.py, asset 86181665577232): the base, post and torso blocks stay as invisible
+-- colliders
+local ARMOUR_KIT = 86181665577232
+local function dressArmour(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(ARMOUR_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		StandBase = { Vector3.new(0, 0.2, 0), P.basalt, M.Slate },
+		StandWood = { Vector3.new(0, 3.04, 0), P.wood, M.Wood },
+		StandBronze = { Vector3.new(0, 5.065, 0), P.bronze, M.Metal },
+		StandIron = { Vector3.new(0, 5.7662, 0), P.iron, M.Metal },
+		StandGold = { Vector3.new(0, 4.32, 0.615), P.gold, M.Metal },
+		StandHorn = { Vector3.new(0, 6.5296, 0), rgb(112, 98, 82), M.Slate },
+		StandLeather = { Vector3.new(0, 3.04, 0), P.leather, M.Leather },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function armourStand(c: Ctx, x: number, z: number, yaw: number)
 	local P = c.pal
 	place(c, "ArmourStand", x, z, yaw, 2.6, 2.6, 6.5, function(m, at)
@@ -1202,6 +1249,7 @@ local function armourStand(c: Ctx, x: number, z: number, yaw: number)
 			)
 		end
 		bx(m, at * CFrame.new(0, 3, 0.2), Vector3.new(2, 0.3, 1.2), P.leather, M.Leather)
+		dressArmour(m, at, P)
 	end)
 end
 
