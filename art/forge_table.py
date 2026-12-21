@@ -42,8 +42,23 @@ def rod(lst, a, b, r, seg=6):
     return o
 
 
+def hollow(name, prof, seg):
+    """a lathe of a closed profile with no end caps: a hollow band, not a disc (lathe() caps both ends, and a band's
+    inner cap was a solid bronze disc showing under the table top)"""
+    import bmesh
+    o = lathe(name, list(prof) + [prof[0]], seg)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) == seg], context="FACES_ONLY")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
 TOP.append(lathe("top", [(0.0, 2.8), (0.94, 2.8), (1.0, 2.86), (1.0, 3.24), (0.96, 3.3), (0.0, 3.3)], 36))
-BAND.append(lathe("band", [(0.97, 2.72), (1.05, 2.72), (1.05, 2.86), (0.97, 2.86)], 36))
+BAND.append(hollow("band", [(0.97, 2.72), (1.05, 2.72), (1.05, 2.86), (0.97, 2.86)], 36))
 PED.append(lathe("ped", [(0.0, 0.0), (1.2, 0.0), (1.2, 0.22), (1.0, 0.3), (1.0, 0.42), (0.62, 0.55), (0.5, 1.0), (0.46, 1.6),
                          (0.55, 2.3), (0.75, 2.6), (0.8, 2.8), (0.0, 2.8)], 20))
 
@@ -57,7 +72,7 @@ ring = prim("torus", "ring", (0, 0, 0), R=0.6, r=0.035, seg=20)
 ring.location = (0, 0, 0.5)
 apply_all(ring)
 SI.append(ring)
-SI.append(lathe("rim", [(0.84, 1.4), (0.88, 1.4), (0.88, 1.5), (0.84, 1.5)], 20))
+SI.append(hollow("rim", [(0.84, 1.4), (0.88, 1.4), (0.88, 1.5), (0.84, 1.5)], 20))
 
 PIECES = [join("TableTop", TOP, M_STONE), join("TableBand", BAND, M_BRONZE), join("TablePed", PED, M_PED),
           join("StoolWood", SW, M_WOOD), join("StoolLeather", SL, M_LEATHER), join("StoolIron", SI, M_IRON)]

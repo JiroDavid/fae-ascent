@@ -629,8 +629,8 @@ end
 
 -- Forge (dwarven halls of stone, iron and ember) -------------------------------------------------------------------
 
--- Blender table and stool (art/forge_table.py, asset 91193768574602); false when the kit does not load
-local TABLE_KIT = 91193768574602
+-- Blender table and stool (art/forge_table.py, asset 74867419622871, was 91193768574602 with a solid band disc); false when the kit does not load
+local TABLE_KIT = 74867419622871
 local tableKit: { [string]: MeshPart }? = nil
 local function tablePart(m: Model, name: string, cf: CFrame, size: Vector3?, colour: Color3, mat: Enum.Material): boolean
 	if not tableKit then
@@ -818,9 +818,9 @@ local function forgeBar(c: Ctx, wall: string, t: number, lenWanted: number, menu
 	end
 end
 
--- Blender hearth (art/forge_hearth.py, asset 117271334971571): the colliding slabs stay as invisible colliders, the
+-- Blender hearth (art/forge_hearth.py, asset 76457381441169, was 117271334971571 with mis-turned arch stones): the colliding slabs stay as invisible colliders, the
 -- flue and the glow that carries the light stay, every other block goes
-local HEARTH_KIT = 117271334971571
+local HEARTH_KIT = 76457381441169
 local function dressHearth(m: Model, at: CFrame, P: any)
 	local ok, asset = pcall(function()
 		return game:GetService("InsertService"):LoadAsset(HEARTH_KIT)

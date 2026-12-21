@@ -78,7 +78,8 @@ for k in range(n):
     am = (a0 + a1) / 2
     r = OPEN_W / 2 + 0.3
     vx, vy = math.cos(am) * r, spring + math.sin(am) * r
-    box(STONE, (0.6, (a1 - a0) * r - 0.06, 0.6), (vx, vy, FRONT - 0.2), rot=(0, am - math.pi / 2, 0), bevel=0.05)
+    # local x is the radial depth; X is mirrored into Blender, so the turn about Blender Y is +am (as in forge_furnace.py)
+    box(STONE, (0.6, (a1 - a0) * r - 0.06, 0.6), (vx, vy, FRONT - 0.2), rot=(0, am, 0), bevel=0.05)
 for s in (-1, 1):
     box(STONE, (0.6, spring - 0.6, 0.6), (s * (OPEN_W / 2 + 0.3), 0.6 + (spring - 0.6) / 2, FRONT - 0.2), bevel=0.05)
 # back wall core and firebox lining

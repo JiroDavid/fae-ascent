@@ -228,8 +228,10 @@ function ForgeChimney.foundryStacks(opts: { root: Instance? }?): { [string]: any
 			old:Destroy()
 		end
 		local cf = foot :: CFrame
-		local sw = (w :: number) / STACK_W
-		local sy = (top :: number) / (TOP - PLINTH)
+		-- one scale for width and height: the old 6 x 28 flue scaled each way squashed the courses and quoins to
+		-- under 60% of their height, so the stack is a little narrower and stands a few studs above the old rim
+		local k = math.sqrt((w :: number) / STACK_W * (top :: number) / (TOP - PLINTH))
+		local sw, sy = k, k
 		local folder = Instance.new("Folder")
 		folder.Name = "StackMesh"
 		for _, name in { "ChimneyStack", "ChimneyMetal", "ChimneyFlue" } do
