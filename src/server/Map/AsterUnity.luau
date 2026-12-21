@@ -134,8 +134,53 @@ local function ball(
 	}, parent)
 end
 
+-- Blender globe (art/aster_lantern.py, asset 121836962074849): ribbed paper globe named Paper (the night glow and
+-- AsterLife look for that name) with gold caps and ring; the plain ball is the fallback
+local LANTERN_KIT = 121836962074849
+local lanternKit: { [string]: MeshPart }? = nil
+local function lanternMesh(parent: Instance, at: Vector3, w: number): boolean
+	if not lanternKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(LANTERN_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		lanternKit = found
+	end
+	local kit = lanternKit :: { [string]: MeshPart }
+	if not (kit.ALanternGlobe and kit.ALanternGold) then
+		return false
+	end
+	local k = w / 1.2
+	for _, spec in { { "ALanternGlobe", 0, "Paper", LANTERN, Enum.Material.Neon }, { "ALanternGold", -0.0375, "Cap", GOLD, Enum.Material.Metal } } do
+		local p = kit[spec[1] :: string]:Clone()
+		p.Name = spec[3] :: string
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.TextureID = ""
+		p.Size = p.Size * k
+		p.Color = spec[4] :: Color3
+		p.Material = spec[5] :: Enum.Material
+		p.CFrame = CFrame.new(at + Vector3.new(0, (spec[2] :: number) * k, 0))
+		p.Parent = parent
+	end
+	return true
+end
+
 local function lantern(parent: Instance, at: Vector3, width: number?, bare: boolean?)
 	local w = width or 1.3
+	if lanternMesh(parent, at, w) then
+		return
+	end
 	ball(parent, at, w, LANTERN, Enum.Material.Neon, "Paper")
 	if bare then
 		return
@@ -307,6 +352,7 @@ local function bunting(
 			CFrame = CFrame.lookAt((p0 + p1) / 2, p1),
 			Size = Vector3.new(0.12, 0.12, (p1 - p0).Magnitude + 0.1),
 			Color = TIMBER_DARK,
+			Material = Enum.Material.Fabric,
 		}, parent)
 	end
 	local across = (b - a) * Vector3.new(1, 0, 1)
