@@ -50,6 +50,7 @@ local GLASS = Color3.fromRGB(190, 140, 90)
 -- how much darker than GLASS a pane is stored: the ground arches are large, the upper lancets are seen up close from
 -- the balconies and bridges, so both burn well under a lantern
 local DIM_GROUND, DIM_UPPER = 0.5, 0.35
+local PANE_GROUND, PANE_UPPER = 0.45, 0.5
 -- the room side of a lit ground window: tinted glass in front of the Neon pane, so from inside it reads as glass
 -- with lamplight behind rather than a solid orange sheet
 local INNER_GLASS = Color3.fromRGB(88, 74, 56)
@@ -198,6 +199,8 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 			end
 			p.Material = if c.look.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			p.CastShadow = false
+			-- a see-through pane: the Neon reads as lamplight behind glass with the room's depth, not a flat orange card
+			p.Transparency = if string.sub(mod, 1, 1) == "G" then PANE_GROUND else PANE_UPPER
 			if c.inner and string.sub(mod, 1, 1) == "G" then
 				ElderSylvan.innerPane(p, src.Position.Z * k.Z, folder)
 			end
