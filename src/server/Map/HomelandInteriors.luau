@@ -1986,6 +1986,53 @@ local function runeShelf(c: Ctx, wall: string, t: number, lenWanted: number): Mo
 	return m
 end
 
+-- Blender rune lectern (art/forge_lectern.py, asset 112989447749759): the foot and column blocks stay as invisible
+-- colliders, the glow orb stays, the other blocks go
+local LECTERN_KIT = 112989447749759
+local function dressLectern(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(LECTERN_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif not (d:IsA("Part") and d.Shape == Enum.PartType.Ball) then
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		LecternFoot = { Vector3.new(0, 1.475, 0), P.basalt, M.Slate },
+		LecternColumn = { Vector3.new(0, 2.025, 0), P.stone, M.Slate },
+		LecternDesk = { Vector3.new(0, 3.4574, 0.0959), P.wood, M.Wood },
+		LecternPages = { Vector3.new(0, 3.9084, 0.2114), rgb(206, 190, 160), M.SmoothPlastic },
+		LecternRune = { Vector3.new(-0.0301, 4.0788, 0.27), P.rune, M.Neon },
+		LecternPost = { Vector3.new(0, 4.01, -0.9), P.bronze, M.Metal },
+		LecternRing = { Vector3.new(0, 5.4, -0.9), P.gold, M.Metal },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function lectern(c: Ctx, x: number, z: number, yaw: number): Model?
 	local P = c.pal
 	return place(c, "Lectern", x, z, yaw, 3, 3, 5, function(m, at)
@@ -2006,6 +2053,7 @@ local function lectern(c: Ctx, x: number, z: number, yaw: number): Model?
 		glow.Transparency = 0.25
 		light(c, glow, rgb(255, 176, 120), 20, 1.3)
 		cyl(m, orb * CFrame.Angles(0, 0, math.pi / 2), 1.3, 0.1, P.gold, M.Metal)
+		dressLectern(m, at, P)
 	end)
 end
 
