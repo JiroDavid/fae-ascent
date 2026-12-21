@@ -1205,6 +1205,48 @@ local function armourStand(c: Ctx, x: number, z: number, yaw: number)
 	end)
 end
 
+-- Blender anvil (art/forge_anvil.py, asset 112623147029627): the stump and body blocks stay as invisible colliders
+local ANVIL_KIT = 112623147029627
+local function dressAnvil(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(ANVIL_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		AnvilWood = { Vector3.new(0, 1.495, 0), P.wood, M.Wood },
+		AnvilIron = { Vector3.new(0.0575, 1.745, 0), P.iron, M.Metal },
+		AnvilGlow = { Vector3.new(-0.225, 2.86, 0.12), P.glow, M.Neon },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function anvil(c: Ctx, x: number, z: number, yaw: number)
 	local P = c.pal
 	place(c, "Anvil", x, z, yaw, 3.4, 2.4, 3.4, function(m, at)
@@ -1221,6 +1263,7 @@ local function anvil(c: Ctx, x: number, z: number, yaw: number)
 		bx(m, at * CFrame.new(-0.4, 3.15, 0.1), Vector3.new(1.4, 0.2, 0.3), P.glow, M.Neon)
 		bx(m, at * CFrame.new(0.4, 3.2, -0.25) * CFrame.Angles(0, 0.4, 0), Vector3.new(1.6, 0.18, 0.18), P.wood, M.Wood)
 		bx(m, at * CFrame.new(1.1, 3.25, -0.5) * CFrame.Angles(0, 0.4, 0), Vector3.new(0.4, 0.4, 0.6), P.iron, M.Metal)
+		dressAnvil(m, at, P)
 	end)
 end
 
