@@ -1518,6 +1518,51 @@ local function shieldWall(c: Ctx, wall: string, t: number, n: number)
 	end)
 end
 
+-- Blender wall bench (art/forge_wallbench.py, asset 122445766349341), authored at length 6 and stretched to len: the
+-- stone and seat slabs stay as invisible colliders, the cushion and back slabs go
+local WALLBENCH_KIT = 122445766349341
+local function dressWallBench(m: Model, at: CFrame, len: number, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(WALLBENCH_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") and not d:IsA("Seat") then
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		BenchBase = { Vector3.new(0, 0.78, 0.1), P.stone, M.Slate },
+		BenchSeat = { Vector3.new(0, 1.68, 0.345), P.wood, M.WoodPlanks },
+		BenchCushion = { Vector3.new(0, 1.905, 0.2), P.leather, M.Leather },
+		BenchBack = { Vector3.new(0, 3.245, -1.03), P.wood, M.WoodPlanks },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Size = d.Size * Vector3.new(len / 6, 1, 1)
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function forgeBench(c: Ctx, wall: string, t: number, lenWanted: number): Model?
 	local P = c.pal
 	local depth = 2.6
@@ -1533,6 +1578,7 @@ local function forgeBench(c: Ctx, wall: string, t: number, lenWanted: number): M
 			for i = 1, n do
 				seat(c, m, at * CFrame.new(-len / 2 + (i - 0.5) * (len / n), 1.9, 0.2) * CFrame.Angles(0, math.pi, 0))
 			end
+			dressWallBench(m, at, len, P)
 			if c.rng:NextNumber() < 0.6 then
 				mug(m, at * CFrame.new(len / 2 - 0.5, 1.83, -0.4), P.wood, P.bronze)
 			end
