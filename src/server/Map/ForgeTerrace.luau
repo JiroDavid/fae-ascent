@@ -176,4 +176,114 @@ function ForgeTerrace.build(opts: { root: Instance? }?): { [string]: any }
 	return { walls = made.walls, kept = made.kept, panels = made.panels, byType = made.byType }
 end
 
+-- the cut retaining walls and revetments of ForgeVibe.Carve are plain Slate boxes: face their open side with the same
+-- panels, tiled across the width, front 0.3 proud of the box so the ember seams sit in front of it. The boxes stay as
+-- they are (collision and the top surface); the panels go in a "CarveFacing" folder in the box's parent model.
+local CARVE = { RetainingWall = true, TerraceWall = true, Revetment = true }
+local PROUD = 0.3
+
+function ForgeTerrace.carve(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local carve = (root :: Instance):FindFirstChild("Carve")
+	assert(carve, "ForgeVibe.Carve missing")
+	loadKit()
+	local res = { boxes = 0, panels = 0, skipped = 0, buried = 0, byType = {} :: { [string]: number } }
+	local rng = Random.new(77)
+	for _, old in carve:GetDescendants() do
+		if old.Name == "CarveFacing" then
+			old:Destroy()
+		end
+	end
+	for _, box in carve:GetDescendants() do
+		if not (box:IsA("Part") and CARVE[box.Name]) then
+			continue
+		end
+		local cf, size = box.CFrame, box.Size
+		-- the thin horizontal axis is the wall's depth; the open face is on the side with the lower ground
+		local across = if size.Z <= size.X then cf.LookVector else cf.RightVector
+		local depth = if size.Z <= size.X then size.Z else size.X
+		local width = if size.Z <= size.X then size.X else size.Z
+		local up = cf.UpVector
+		local function low(dir: Vector3): number
+			local y = ground(cf.Position + dir * (depth / 2 + 3))
+			return y or math.huge
+		end
+		local f = if low(across) <= low(-across) then across else -across
+		if math.abs(f.Y) > 0.5 then
+			res.skipped += 1
+			continue
+		end
+		local right = f:Cross(up)
+		local rot = CFrame.fromMatrix(Vector3.zero, right, up)
+		-- reach down to the lowest ground in front where the box stops short of it
+		local frontY = math.huge
+		for _, o in { -width / 3, 0, width / 3 } do
+			for _, d in { depth / 2 + 0.6, 4 } do
+				frontY = math.min(frontY, ground(cf.Position + f * d + right * o) or math.huge)
+			end
+		end
+		local ext = if frontY == math.huge then 0 else math.clamp(cf.Position.Y - size.Y / 2 - (frontY - 0.8), 0, 14)
+		local h = size.Y + ext
+		local cols = math.max(1, math.floor(width / 10.4 + 0.5))
+		local pw = width / cols
+		local sx = (pw + 0.08) / WIDTH
+		local n = math.max(1, math.floor(h / 6 + 0.5))
+		local u = h / n
+		local folder = Instance.new("Folder")
+		folder.Name = "CarveFacing"
+		local face0 = cf.Position + f * (depth / 2 + PROUD - FRONT) - up * (size.Y / 2 + ext)
+		for c = 1, cols do
+			local along = (c - 0.5) * pw - width / 2
+			local i, z, last = 0, 0, ""
+			while i < n do
+				local name, units = "", 1
+				if n - i >= 2 and rng:NextNumber() < 0.45 then
+					name, units = "TerraceFaceC", 2
+				else
+					name = if rng:NextNumber() < 0.5 then "TerraceFaceA" else "TerraceFaceB"
+					if name == last then
+						name = if name == "TerraceFaceA" then "TerraceFaceB" else "TerraceFaceA"
+					end
+				end
+				local spec = ForgeTerrace.PANELS[name]
+				local src = kit[name]
+				if src then
+					local k = u * units / spec.h
+					local p = src:Clone()
+					p.Size = Vector3.new(src.Size.X * sx, src.Size.Y * k, src.Size.Z)
+					local origin = face0 + right * along + up * z
+					p.CFrame = CFrame.new(origin) * rot * CFrame.new(-spec.c[1] * sx, spec.c[3] * k, spec.c[2])
+					-- a panel wholly under the ground in front is never seen
+					local top = p.Position.Y + p.Size.Y / 2
+					local seen = false
+					for _, o in { -0.4, 0, 0.4 } do
+						local y = ground(p.Position + f * (p.Size.Z / 2 + 0.8) + right * (o * p.Size.X))
+						if not y or y < top - 0.3 then
+							seen = true
+						end
+					end
+					if not seen then
+						p:Destroy()
+						res.buried += 1
+						z += u * units
+						i += units
+						last = name
+						continue
+					end
+					p.Parent = folder
+					res.panels += 1
+					res.byType[name] = (res.byType[name] or 0) + 1
+				end
+				z += u * units
+				i += units
+				last = name
+			end
+		end
+		folder.Parent = box.Parent
+		res.boxes += 1
+	end
+	return res
+end
+
 return ForgeTerrace
