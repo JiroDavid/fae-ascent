@@ -20,11 +20,20 @@ local lights: { [PointLight]: boolean } = {}
 local rooms: { [PointLight]: boolean } = {}
 local shadowed: { [PointLight]: boolean } = {}
 local lit: { [PointLight]: boolean } = {}
+-- dim chandelier and hearth fills (Inside + Fill): unshadowed, so they only burn while the camera is inside their own
+-- building, which keeps them out of the street and off the room-lamp budget
+local fills: { [PointLight]: boolean } = {}
 -- each room lamp's building box, found on first use
 local homes: { [PointLight]: { any } | false } = {}
 
 local function track(light: PointLight)
-	if lights[light] or rooms[light] then
+	if lights[light] or rooms[light] or fills[light] then
+		return
+	end
+	if light:GetAttribute("Fill") then
+		fills[light] = true
+		light.Enabled = false
+		light.Shadows = false
 		return
 	end
 	if light:GetAttribute("Inside") then
@@ -55,6 +64,7 @@ workspace.DescendantRemoving:Connect(function(d)
 	if d:IsA("PointLight") then
 		lights[d] = nil
 		rooms[d] = nil
+		fills[d] = nil
 		homes[d] = nil
 		shadowed[d] = nil
 		lit[d] = nil
@@ -195,4 +205,11 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	lit = on
+	for light in fills do
+		local p = where(light)
+		local want = p ~= nil and (p - here).Magnitude < ROOM_REACH and within(home(light), here)
+		if light.Enabled ~= want then
+			light.Enabled = want
+		end
+	end
 end)

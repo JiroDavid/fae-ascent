@@ -56,7 +56,8 @@ local PAL = {
 		steel = rgb(150, 150, 156),
 		ale = rgb(170, 104, 34),
 		light = rgb(255, 160, 90),
-		rune = rgb(168, 104, 255),
+		-- runes burn in the ember family, a shade deeper than the hearth glow
+		rune = rgb(240, 118, 44),
 	},
 	Elder = {
 		wood = rgb(150, 108, 62),
@@ -233,6 +234,22 @@ local function light(c: Ctx, on: BasePart, color: Color3, range: number, brightn
 	l.Range = range
 	l.Brightness = brightness
 	l.Shadows = false
+	l.Parent = on
+	on:SetAttribute("InteriorLight", true)
+	c.lights += 1
+end
+
+-- a dim, short, unshadowed glow for a chandelier or hearth; LightShadows switches it on only while the camera is in
+-- this building, so it never reaches the street or blooms past its own room
+local function fillLight(c: Ctx, on: BasePart, color: Color3, range: number, brightness: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Enabled = false
+	l:SetAttribute("Inside", true)
+	l:SetAttribute("Fill", true)
 	l.Parent = on
 	on:SetAttribute("InteriorLight", true)
 	c.lights += 1
@@ -907,7 +924,7 @@ local function forgeHearth(c: Ctx, wall: string, t: number)
 		end
 		local glow = ball(m, at * CFrame.new(0, 1.8, 0.5), 0.6, P.glow, M.Neon)
 		glow.Transparency = 0.6
-		light(c, glow, P.glow, 22, 1.6)
+		fillLight(c, glow, P.glow, 13, 0.9)
 		for _, dx in { -3.4, 3.4 } do
 			bx(m, at * CFrame.new(dx, 7.9, 0.5), Vector3.new(0.5, 1.4, 0.5), P.gold, M.Metal)
 			wedge(m, at * CFrame.new(dx, 8.9, 0.5), Vector3.new(0.4, 0.8, 0.8), P.stoneLight, M.Slate)
@@ -972,11 +989,9 @@ local function chandelier(c: Ctx, x: number, z: number, ring: number, lit: boole
 	local P = c.pal
 	local y = math.max(10, c.room.h - 4)
 	hang(c, "Chandelier", x, z, 0, y, function(m, at)
-		if lit then
-			local core = ball(m, at * CFrame.new(0, 0.6, 0), 0.5, P.glow, M.Neon)
-			core.Transparency = 1
-			light(c, core, P.light, 26, 1.3)
-		end
+		local core = ball(m, at * CFrame.new(0, 0.6, 0), 0.5, P.glow, M.Neon)
+		core.Transparency = 1
+		fillLight(c, core, P.light, if lit then 18 else 15, if lit then 0.7 else 0.55)
 		bx(m, at * CFrame.new(0, (c.room.h - y) / 2, 0), Vector3.new(0.2, c.room.h - y, 0.2), P.iron, M.Metal)
 		if chandelierMesh(m, at, ring, P) then
 			return
@@ -3203,7 +3218,7 @@ DESIGNS.runehall = function(c, o)
 			n += 1
 		end
 	end
-	rug(c, 0, -r.d * 0.1, 0, math.min(r.w * 0.4, 12), math.min(r.d * 0.4, 10), c.pal.basaltMid, rgb(78, 52, 110))
+	rug(c, 0, -r.d * 0.1, 0, math.min(r.w * 0.4, 12), math.min(r.d * 0.4, 10), c.pal.basaltMid, rgb(112, 48, 30))
 	forgeBanner(c, a, r.d * 0.3, "rune")
 	chandelier(c, 0, 0, 2.4)
 end
