@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8833a"/><stop offset="1" stop-color="#4db0b5"/></linearGradient>
+<radialGradient id="r" cx="0.8" cy="0.5" r="0.6"><stop offset="0" stop-color="#e8833a" stop-opacity="0.18"/><stop offset="1" stop-color="#e8833a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="320" rx="28" fill="#09090b"/>
+<rect width="1280" height="320" rx="28" fill="url(#r)"/>
+<rect x="0.5" y="0.5" width="1279" height="319" rx="27.5" fill="none" stroke="#27272a"/>
+<path d="M1010 250 L1090 120 L1130 170 L1170 90 L1250 250 Z" fill="#18181b" stroke="#3f3f46"/>
+<path d="M1160 100 L1170 90 L1180 104 L1172 112 Z" fill="#e8833a"/>
+<text x="64" y="150" font-size="76" font-weight="700" fill="#fafafa">Fae Ascent</text>
+<rect x="66" y="172" width="150" height="5" rx="2.5" fill="url(#g)"/>
+<text x="64" y="222" font-size="26" fill="#a1a1aa">An anime action MMORPG on Roblox. Swords and magic, one floor at a time.</text>
+</svg>
