@@ -21,10 +21,11 @@ local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.32)
 local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.2)
 local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
 
--- always-lit neon that clipped to a flat yellow or white blob after dark: dwarf windows and Moonmere crystals
--- keep their glow but burn lower at night, so the surface still reads and the glow stays inside the piece
+-- always-lit neon that clipped to a flat yellow or white blob after dark: dwarf windows, the tall door rune strips
+-- and Moonmere crystals keep their glow but burn lower at night, so the surface still reads and the glow stays
+-- inside the piece
 local DIMS: { [string]: { [string]: number } } = {
-	ForgeVibe = { Window = 0.25 },
+	ForgeVibe = { Window = 0.25, DoorRune = 0.35 },
 	MoonVibe = { Crystal = 0.35 },
 }
 
