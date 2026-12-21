@@ -645,8 +645,40 @@ def slope_pts(side):
     return pts
 
 
-def roof():
-    m = Mod("Roof")
+def cushion(m, base, along, across, normal, rx, ry, h, rng, n=9):
+    """a soft moss cushion: an irregular low dome sitting on a surface. base is its centre on the surface, along and
+    across the surface directions, normal out of it; rx, ry its half extents, h its height"""
+    ring0, ring1 = [], []
+    for k in range(n):
+        a = k / n * math.tau
+        j = 0.78 + rng.random() * 0.34
+        u, v = math.cos(a) * rx * j, math.sin(a) * ry * j
+        ring0.append(base + across * u + along * v - normal * 0.05)
+        ring1.append(base + across * u * 0.62 + along * v * 0.62 + normal * h * (0.62 + rng.random() * 0.2))
+    apex = base + normal * h + across * (rng.random() - 0.5) * rx * 0.3
+    v = ring0 + ring1 + [apex]
+    f = [list(range(n - 1, -1, -1))]
+    f += [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)]
+    f += [[n + k, n + (k + 1) % n, 2 * n] for k in range(n)]
+    m.add("Moss", v, f)
+
+
+def leaf3d(m, mat, origin, mtx, length, width, t=0.1):
+    """one flat leaf (a vesica outline along local y, t thick) turned by mtx and set at origin"""
+    pts = leaf_pts(0.0, length / 2, length, width, n=6)
+    n = len(pts)
+    v = [origin + mtx @ Vector((x, y, d)) for d in (-t / 2, t / 2) for x, y in pts]
+    f = [list(range(n - 1, -1, -1)), [n + k for k in range(n)]]
+    f += [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)]
+    m.add(mat, v, f)
+
+
+def roof(name="Roof", seed=1, ridge="moss"):
+    """one roof bay. Variants differ in the moss, the set of the leaf tabs and the ridge (moss, leaf tufts or sprigs),
+    so a row of bays never repeats"""
+    import random
+    rng = random.Random(seed)
+    m = Mod(name)
     half = DEPTH / 2
     for side in (-1, 1):
         pts = slope_pts(side)
@@ -690,36 +722,69 @@ def roof():
                     continue
                 v = []
                 ring = []
+                # each tab a little shorter or longer, a few lifted: hand-split leaf shingles, not stamped ones
+                reach = 0.75 * (0.78 + rng.random() * 0.36)
+                tw = 0.72 * (0.9 + rng.random() * 0.1)
+                rise = 0.4 + (0.07 if rng.random() < 0.18 else 0.0)
                 for j in range(7):
                     a = math.pi * j / 6
-                    lx = cx - math.cos(a) * 0.72
-                    ld = math.sin(a) * 0.75  # how far down the slope the tab reaches
+                    lx = cx - math.cos(a) * tw
+                    ld = math.sin(a) * reach  # how far down the slope the tab reaches
                     ring.append((lx, ld))
                 for (lx, ld) in ring:
                     v.append(Vector((lx, y0 - dy * ld + 0.0, z0 - dz * ld)))
                 for (lx, ld) in ring:
-                    v.append(Vector((lx, y0 - dy * ld + 0.4, z0 - dz * ld)))
+                    v.append(Vector((lx, y0 - dy * ld + rise, z0 - dz * ld)))
                 n = len(ring)
                 f = [list(range(n)), [n + k2 for k2 in range(n - 1, -1, -1)]]
                 f += [[k2, n + k2, n + (k2 + 1) % n, (k2 + 1) % n] for k2 in range(n)]
                 m.add("Shingle", v, f)
-            # a few moss cushions settle on the courses, never in a regular pattern
+            # moss settles in soft irregular cushions, thicker toward the eave and the shaded back slope
+            chance = (0.2 if side > 0 else 0.13) * (1.4 if row < 4 else 1.0)
             for k in range(2):
-                h = (row * 7 + k * 13 + (3 if side > 0 else 0)) % 11
-                if h < 2:
-                    mx = -2.4 + ((row * 3.7 + k * 2.9) % 4.8)
-                    mw = 0.6 + (h * 0.25)
-                    m.hexa("Moss", [Vector((mx - mw, y0 + 0.3, z0)), Vector((mx + mw, y0 + 0.3, z0)), Vector((mx + mw * 0.7, y0 + 0.62, z0)), Vector((mx - mw * 0.7, y0 + 0.62, z0)),
-                                    Vector((mx - mw, y1 + 0.12, z1)), Vector((mx + mw, y1 + 0.12, z1)), Vector((mx + mw * 0.7, y1 + 0.4, z1)), Vector((mx - mw * 0.7, y1 + 0.4, z1))])
+                if rng.random() < chance:
+                    rx = 0.35 + rng.random() * 0.45
+                    mx = (rng.random() * 2 - 1) * (2.95 - rx * 1.12)
+                    zc, yc, tz, ty = at(min(total, s + 0.55))
+                    along = Vector((0.0, ty, tz))
+                    nrm = Vector((0.0, tz, -ty)) if tz > 0 else Vector((0.0, -tz, ty))
+                    base = Vector((mx, yc + 0.3, zc))
+                    cushion(m, base, along, Vector((1.0, 0.0, 0.0)), nrm, rx, 0.3 + rng.random() * 0.25, 0.16 + rng.random() * 0.12, rng)
             s += course
             row += 1
         # fascia at the eave
         za, ya = pts[0]
         m.box("Bark", (-3.0, ya - 0.75, (za - 0.25) if side < 0 else (za - 0.05)), (3.0, ya - 0.2, (za + 0.05) if side < 0 else (za + 0.25)))
     top = half * PITCH
-    # the ridge: a long branch lying along it, mossed on top
+    # the ridge: a long branch lying along it, mossed on top in an uneven run of cushions
     m.tube("Bark", (-3.05, top + 0.35, half), (3.05, top + 0.35, half), 0.5, seg=10)
-    m.box("Moss", (-3.0, top + 0.72, half - 0.32), (3.0, top + 0.92, half + 0.32))
+    up, ax, ac = Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((1.0, 0.0, 0.0))
+    x = -2.7
+    while x < 2.2:
+        rx = min(0.45 + rng.random() * 0.5, (2.85 - x) / 2.2)
+        cushion(m, Vector((x + rx, top + 0.78, half + (rng.random() - 0.5) * 0.2)), ax, ac, up, rx, 0.38, 0.18 + rng.random() * 0.1, rng)
+        x += rx * 2 + rng.random() * 0.5
+    if ridge == "leaves":
+        # tufts of young leaves sprouting from the ridge branch, a living roof seen from above
+        for k in range(2):
+            cx = -1.6 + k * 3.2 + (rng.random() - 0.5) * 0.8
+            o = Vector((cx, top + 0.7, half))
+            for j in range(6):
+                yaw = j / 6 * math.tau + rng.random() * 0.4
+                tilt = 0.75 + rng.random() * 0.35
+                mt = Matrix.Rotation(yaw, 3, "Y") @ Matrix.Rotation(tilt, 3, "X")
+                leaf3d(m, "Moss", o, mt, 1.3 + rng.random() * 0.4, 0.55, t=0.08)
+    elif ridge == "sprigs":
+        # a carved branch knot at each end of the bay's ridge, curling up like a new shoot
+        for sx in (-1, 1):
+            bx = sx * (1.4 + rng.random() * 0.6)
+            curl = []
+            for j in range(7):
+                a = j / 6 * math.pi * 1.2
+                curl.append((bx + sx * math.sin(a) * 0.35, top + 0.7 + (1 - math.cos(a)) * 0.55, half - math.sin(a) * 0.2))
+            m.chain("Bark", curl, 0.2, 0.08, seg=6)
+            mt = Matrix.Rotation(sx * 0.6, 3, "Z")
+            leaf3d(m, "Moss", Vector(curl[-1]), mt, 0.9, 0.45, t=0.08)
     return m
 
 
@@ -814,7 +879,12 @@ def post():
         a = j / 8 * math.pi * 1.5
         curl.append((-math.sin(a) * 0.9, H_SIDE + 0.6 + (1 - math.cos(a)) * 0.9, -0.3 - math.sin(a) * 0.4))
     m.chain("Bark", curl, 0.38, 0.12, seg=6)
-    m.box("Moss", (-0.9, 1.0, -0.9), (0.9, 1.2, 0.9))
+    import random
+    rng = random.Random(7)
+    for k in range(4):
+        a = k / 4 * math.tau + rng.random() * 0.8
+        d = Vector((math.cos(a), 0.0, math.sin(a)))
+        cushion(m, Vector((0.0, 1.0, 0.0)) + d * 0.95, Vector((-d.z, 0.0, d.x)), Vector((0.0, 1.0, 0.0)), d, 0.38, 0.32, 0.16, rng, n=7)
     return m
 
 
@@ -856,7 +926,7 @@ def dormer():
 
 
 MODULES = [dormer(), g_win(), g_twin(), g_door(), g_shut(), g_shop(), g_root(), brace(), u_win(), u_twin(), u_rose(), u_balc(), u_trunk(),
-           roof(), gable(), side(), post()]
+           roof(), roof("RoofB", 2, "leaves"), roof("RoofC", 3, "sprigs"), roof("RoofD", 4), gable(), side(), post()]
 PIECES = []
 for mod in MODULES:
     PIECES += mod.build()
@@ -901,7 +971,7 @@ if "--render" in ARGS:
         put(g, (x, 0, 0))
         put("Brace", (x, G, 0))
         put(u, (x, G, -JETTY))
-        put("Roof", (x, G + U, -JETTY))
+        put(("Roof", "RoofB", "RoofC", "RoofD")[i % 4], (x, G + U, -JETTY))
         put("Side", (x, 0, DEPTH), rotz=math.pi)
     xr = nb / 2 * 6
     put("Gable", (xr, G + U, DEPTH / 2 - JETTY))

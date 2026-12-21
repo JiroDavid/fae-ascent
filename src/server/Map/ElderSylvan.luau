@@ -1,5 +1,6 @@
 --!strict
--- Elven living-wood fronts for the Elderwood town houses (art/elder_sylvan.py, kit 93458359724348; v1 89898243993586). Each kit house (EHouseA to EHouseE,
+-- Elven living-wood fronts for the Elderwood town houses (art/elder_sylvan.py, kit 100310309091029 with four roof
+-- variants and soft moss cushions; v2 93458359724348, v1 89898243993586). Each kit house (EHouseA to EHouseE,
 -- EShop, ETerrace, EHerbHall) keeps its Model and attributes (Door, Out, Street, Village) but its old half-timber
 -- meshes, colliders, seats, lamps and flower rows move to ServerStorage.HomelandOld.ElderSylvanV1 (one folder per house,
 -- an ObjectValue pointing back), and a sylvan house is composed in its footprint: a mossy fieldstone ground storey with
@@ -17,8 +18,10 @@ local Interiors = require(script.Parent.HomelandInteriors) :: any
 
 local ElderSylvan = {}
 
-ElderSylvan.KIT = 93458359724348
+ElderSylvan.KIT = 100310309091029
 ElderSylvan.BACKUP = "ElderSylvanV1"
+-- roof bays: four variants (moss, leaf tufts or carved sprigs on the ridge), never the same one twice in a row
+local ROOFS = { "Roof", "RoofB", "RoofC", "RoofD" }
 local TYPES = {
 	EHouseA = true,
 	EHouseB = true,
@@ -44,6 +47,12 @@ local MOSS = Color3.fromRGB(78, 104, 52)
 local GOLD = Color3.fromRGB(196, 158, 82)
 -- window panes burn low: NightGlow leans them amber and Neon brightens them again, so a full amber clipped to orange
 local GLASS = Color3.fromRGB(190, 140, 90)
+-- how much darker than GLASS a pane is stored: the ground arches are large, the upper lancets are seen up close from
+-- the balconies and bridges, so both burn well under a lantern
+local DIM_GROUND, DIM_UPPER = 0.5, 0.35
+-- the room side of a lit ground window: tinted glass in front of the Neon pane, so from inside it reads as glass
+-- with lamplight behind rather than a solid orange sheet
+local INNER_GLASS = Color3.fromRGB(88, 74, 56)
 local SHINGLE = {
 	Color3.fromRGB(74, 88, 52),
 	Color3.fromRGB(92, 78, 50),
@@ -146,7 +155,22 @@ type Look = {
 	glass: Color3,
 	glow: boolean,
 }
-type Ctx = { house: Model, frame: CFrame, look: Look, n: number }
+type Ctx = { house: Model, frame: CFrame, look: Look, n: number, inner: boolean? }
+
+-- a tinted glass copy of a ground window pane, set just inside the wall face (kit wall 0 to 0.9, the pane at 0.55 to
+-- 0.67); z is the pane's centre depth in module space
+function ElderSylvan.innerPane(pane: BasePart, z: number, folder: Instance): BasePart
+	local q = pane:Clone()
+	q.Name = "PaneInner"
+	q.Material = Enum.Material.Glass
+	q.Color = INNER_GLASS
+	q.Transparency = 0.3
+	q.Reflectance = 0.05
+	q.CastShadow = false
+	q.CFrame = pane.CFrame * CFrame.new(0, 0, 0.8 - z)
+	q.Parent = folder
+	return q
+end
 
 -- one kit module at a local frame, scaled per axis; the pieces' kit positions are their centres in module space
 local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance)
@@ -168,20 +192,36 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 			-- NightGlow lights parts named Paper (Neon) after dusk; unlit windows stay a dim amber pane
 			p.Name = if c.look.glow then "Paper" else "PaperShut"
 			-- ground-floor arches burn lower than the small upper windows, so a lit front stays a soft glow
-			if string.sub(mod, 1, 1) == "G" then
-				p.Color = colour:Lerp(Color3.new(), 0.45)
-			end
+			p.Color = colour:Lerp(Color3.new(), if string.sub(mod, 1, 1) == "G" then DIM_GROUND else DIM_UPPER)
 			if not c.look.glow then
 				p.Color = Color3.fromRGB(96, 84, 62)
 			end
 			p.Material = if c.look.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			p.CastShadow = false
+			if c.inner and string.sub(mod, 1, 1) == "G" then
+				ElderSylvan.innerPane(p, src.Position.Z * k.Z, folder)
+			end
 		else
 			p.Name = mod .. mat
 		end
 		p.Parent = folder
 		c.n += 1
 	end
+end
+
+function ElderSylvan.roofVariant(rng: Random, last: string): string
+	local list = {}
+	for _, r in ROOFS do
+		if r ~= last and kit[r] then
+			table.insert(list, r)
+		end
+	end
+	return if #list > 0 then list[rng:NextInteger(1, #list)] else "Roof"
+end
+
+function ElderSylvan.shingleShade(base: Color3, rng: Random): Color3
+	local t = rng:NextNumber(-1, 1)
+	return if t < 0 then base:Lerp(Color3.new(), -t * 0.1) else base:Lerp(Color3.fromRGB(150, 150, 120), t * 0.07)
 end
 
 local function collider(c: Ctx, cf: CFrame, size: Vector3, wedge: boolean?)
@@ -271,6 +311,9 @@ local UPPER: { { any } } = { { "UWin", 5 }, { "UTwin", 4 } }
 type Loose = { model: Instance, at: Vector3, box: CFrame?, size: Vector3? }
 
 -- forest dressing (flora, props, rocks) whose pivot now falls inside the house goes aside with the backup
+-- the ElderVibe build a backup entry belongs to; a rebuild makes a new ElderVibe, and entries of the old one go stale
+local stamp: string? = nil
+
 local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top: number, loose: { Loose }, aside: Folder): number
 	local n = 0
 	for _, l in loose do
@@ -294,6 +337,7 @@ local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top
 			end
 			if inside then
 				l.model:SetAttribute("SylvanFrom", l.model.Parent and l.model.Parent:GetFullName())
+				l.model:SetAttribute("SylvanBuild", stamp)
 				l.model.Parent = aside
 				n += 1
 			end
@@ -393,6 +437,29 @@ function ElderSylvan.dressFronts(root: Instance?): number
 	return n
 end
 
+-- true when another house's collider stands inside a corner post's trunk and root spread (the post at cf, its foot)
+function ElderSylvan.postClash(house: Model, cf: CFrame, top: number): boolean
+	local houses = house.Parent
+	if not houses then
+		return false
+	end
+	local q = OverlapParams.new()
+	q.FilterType = Enum.RaycastFilterType.Include
+	local others = {}
+	for _, h in houses:GetChildren() do
+		if h ~= house then
+			table.insert(others, h)
+		end
+	end
+	q.FilterDescendantsInstances = others
+	for _, p in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 1 + (top - 1) / 2, 0), Vector3.new(3.4, top - 1, 3.4), q) do
+		if p.Name == "Collider" then
+			return true
+		end
+	end
+	return false
+end
+
 local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose }, aside: Folder): { [string]: any }?
 	local door = house:GetAttribute("Door")
 	local outAttr = house:GetAttribute("Out")
@@ -446,11 +513,12 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		ch.Parent = keep
 	end
 	keep.Parent = backup
+	keep:SetAttribute("SylvanBuild", stamp)
 	house:SetAttribute("Sylvan", true)
 	house:SetAttribute("Enterable", plan.enter or nil)
 	local shell = Instance.new("Folder")
 	shell.Name = "Sylvan"
-	local c: Ctx = { house = house, frame = frame, look = look, n = 0 }
+	local c: Ctx = { house = house, frame = frame, look = look, n = 0, inner = plan.enter }
 	-- bays: the door bay is centred on the door, the runs either side split into bays of about 6
 	local bays: { { x: number, w: number, g: string, u: { string } } } = {}
 	local left, right = split(-3 - xL), split(xR - 3)
@@ -510,6 +578,8 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	end
 	local S = D + JETTY
 	local roofK = S / KIT_DEPTH
+	local lastRoof = ""
+	local baseShingle = look.shingle
 	for _, b in bays do
 		local sx = b.w / BAY
 		put(c, b.g, CFrame.new(b.x, 0, 0), Vector3.new(sx, 1, 1), shell)
@@ -517,7 +587,12 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		for s, u in b.u do
 			put(c, u, CFrame.new(b.x, G + U * (s - 1), -JETTY), Vector3.new(sx, 1, 1), shell)
 		end
-		put(c, "Roof", CFrame.new(b.x, top, -JETTY), Vector3.new(sx, roofK, roofK), shell)
+		local roof = ElderSylvan.roofVariant(rng, lastRoof)
+		lastRoof = roof
+		-- each bay's shingles a shade off the house tone, so a long roof never reads as one flat plane from above
+		look.shingle = ElderSylvan.shingleShade(baseShingle, rng)
+		put(c, roof, CFrame.new(b.x, top, -JETTY), Vector3.new(sx, roofK, roofK), shell)
+		look.shingle = baseShingle
 	end
 	-- one or two lancet dormers on the street slope, never over the door bay's balcony or a trunk
 	local dormers = 0
@@ -550,10 +625,15 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	sideRun(function(z)
 		return CFrame.new(xR - z, 0, D) * CFrame.Angles(0, math.pi, 0)
 	end, xR - xL)
-	-- living trunk posts at the front corners, standing to the eaves
+	-- living trunk posts at the front corners, standing to the eaves, except where a neighbour's wall stands so close
+	-- that the trunk or its roots would grow through it
 	local postK = top / (G + U)
+	local posts: { number } = {}
 	for _, px in { xL + 0.4, xR - 0.4 } do
-		put(c, "Post", CFrame.new(px, 0, -0.35) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), Vector3.new(1, postK, 1), shell)
+		if not ElderSylvan.postClash(house, frame * CFrame.new(px, 0, -0.35), top) then
+			table.insert(posts, px)
+			put(c, "Post", CFrame.new(px, 0, -0.35) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), Vector3.new(1, postK, 1), shell)
+		end
 	end
 	-- plinth under the whole house down to the old base, and the ground-floor boards
 	local plinth = Instance.new("Part")
@@ -622,7 +702,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	boxAt(c, Vector3.new(xL, 0, D - WALL), Vector3.new(xR, top, D))
 	boxAt(c, Vector3.new(xL, G - 0.6, 0), Vector3.new(xR, G, D))
 	boxAt(c, Vector3.new(xL, G, -JETTY), Vector3.new(xR, top, D))
-	for _, px in { xL + 0.4, xR - 0.4 } do
+	for _, px in posts do
 		boxAt(c, Vector3.new(px - 0.85, 0, -1.2), Vector3.new(px + 0.85, top, 0.5))
 	end
 	local rise = S / 2 * 0.85
@@ -797,6 +877,12 @@ function ElderSylvan.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 	assert(houses, "ElderVibe.Houses missing")
 	assert(loadKit(), "sylvan kit did not load")
 	local store = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	stamp = (root :: Instance):GetAttribute("SylvanBuild") :: string?
+	if not stamp then
+		stamp = game:GetService("HttpService"):GenerateGUID(false)
+		;(root :: Instance):SetAttribute("SylvanBuild", stamp)
+	end
+	ElderSylvan.prune(root :: Instance)
 	local backup = store:FindFirstChild(ElderSylvan.BACKUP) :: Folder?
 	if not backup then
 		local f = Instance.new("Folder")
@@ -869,7 +955,59 @@ function ElderSylvan.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 	return res
 end
 
--- puts the old half-timber houses back
+local function resolve(path: string): Instance?
+	local node: Instance? = game
+	for name in string.gmatch(path, "[^%.]+") do
+		node = node and node:FindFirstChild(name)
+	end
+	return node
+end
+
+-- backup entries left behind by an earlier ElderVibe (its houses are gone, so revert cannot use them) move to
+-- HomelandOld.ElderSylvanStale, replacing what an earlier prune put there; the live build's entries stay
+function ElderSylvan.prune(root: Instance?): number
+	local store = ServerStorage:FindFirstChild("HomelandOld")
+	if not store then
+		return 0
+	end
+	local live = root or workspace:FindFirstChild("ElderVibe")
+	local current = live and live:GetAttribute("SylvanBuild")
+	local stale: Folder? = nil
+	local n = 0
+	local function move(x: Instance)
+		if not stale then
+			local old = store:FindFirstChild(ElderSylvan.BACKUP .. "Stale")
+			if old then
+				old:Destroy()
+			end
+			local f = Instance.new("Folder")
+			f.Name = ElderSylvan.BACKUP .. "Stale"
+			f.Parent = store
+			stale = f
+		end
+		x.Parent = stale
+		n += 1
+	end
+	local backup = store:FindFirstChild(ElderSylvan.BACKUP)
+	for _, keep in if backup then backup:GetChildren() else {} do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		if not house or not live or not house:IsDescendantOf(live) then
+			move(keep)
+		end
+	end
+	local aside = store:FindFirstChild(ElderSylvan.BACKUP .. "Cleared")
+	for _, m in if aside then aside:GetChildren() else {} do
+		local from = m:GetAttribute("SylvanFrom")
+		local tag = m:GetAttribute("SylvanBuild")
+		if (tag ~= nil and tag ~= current) or typeof(from) ~= "string" or not resolve(from :: string) then
+			move(m)
+		end
+	end
+	return n
+end
+
+-- puts the old half-timber houses back, and the flora and props the shells had cleared
 function ElderSylvan.revert(): number
 	local store = ServerStorage:FindFirstChild("HomelandOld")
 	local backup = store and store:FindFirstChild(ElderSylvan.BACKUP)
@@ -884,6 +1022,12 @@ function ElderSylvan.revert(): number
 			for _, ch in house:GetChildren() do
 				ch:Destroy()
 			end
+			-- the kit house goes back without the shell's posts kept aside for clashing a neighbour
+			local posts = store and store:FindFirstChild(ElderSylvan.BACKUP .. "Posts")
+			local mine = posts and posts:FindFirstChild(keep.Name)
+			if mine then
+				mine:Destroy()
+			end
 			for _, ch in keep:GetChildren() do
 				if ch ~= ref then
 					ch.Parent = house
@@ -893,6 +1037,16 @@ function ElderSylvan.revert(): number
 			house:SetAttribute("Enterable", nil)
 			keep:Destroy()
 			n += 1
+		end
+	end
+	local aside = store and store:FindFirstChild(ElderSylvan.BACKUP .. "Cleared")
+	for _, m in if aside then aside:GetChildren() else {} do
+		local from = m:GetAttribute("SylvanFrom")
+		local to = if typeof(from) == "string" then resolve(from) else nil
+		if to then
+			m:SetAttribute("SylvanFrom", nil)
+			m:SetAttribute("SylvanBuild", nil)
+			m.Parent = to
 		end
 	end
 	return n
