@@ -1853,9 +1853,13 @@ function MoonVibeBuild.build()
 	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	PropSettle.run(root, PropSettle.MOON)
+	-- Kyoto machiya shells and interiors over the kit houses, then the bamboo screens along their fronts
+	local machiya = require(script.Parent.MoonMachiya).build({ root = root })
+	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
 	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light
+	out.machiya, out.fronts = machiya, fronts
 	out.buildings = Buildings.stats
 	out.cleared = cleared
 	return out
@@ -2156,8 +2160,11 @@ function MoonVibeBuild.retown(): { [string]: any }
 	require(script.Parent.BlossomFill).run(root)
 	local PropSettle = require(script.Parent.PropSettle) :: any
 	PropSettle.run(root, PropSettle.MOON)
+	local machiya = require(script.Parent.MoonMachiya).build({ root = root })
+	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
+	out.machiya, out.fronts = machiya, fronts
 	out.backup, out.backedUp, out.reserved, out.cleared, out.settled = backupName, counts, reserved, cleared, settled
 	out.posts = #Kyoto.posts
 	out.relamped = relamped

@@ -1,0 +1,669 @@
+--!strict
+-- Kyoto machiya fronts for the Moonmere town houses (art/moon_machiya.py, kit 139105854715021). Each kit house
+-- (MTerrace, MShop, MCanal, MTeahouse) keeps its Model and attributes (Door, Out, Street, Block) but its old
+-- half-timber meshes, colliders, seats, lamps and chimneys move to ServerStorage.HomelandOld.MoonMachiyaV1 (one folder
+-- per house, an ObjectValue pointing back), and a machiya is composed in its footprint: bays laid out from the
+-- door, picked per house type and seed (lattice, boards, shop bench, open or shut door below; slot window, lattice
+-- balcony or moon window above), a deep pent roof between the storeys, a tiled gable roof in the house's own roof
+-- colour, plastered gables and side walls. Colliders are boxes and wedges that match the shell; the open door bay
+-- leaves a 4.6 by 8.6 doorway. Enterable houses get a ground-floor room furnished by HomelandInteriors.
+-- MoonMachiya.revert() puts the old houses back. Run from Studio: require(...Map.MoonMachiya).build()
+local InsertService = game:GetService("InsertService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Interiors = require(script.Parent.HomelandInteriors) :: any
+
+local MoonMachiya = {}
+
+MoonMachiya.KIT = 139105854715021
+MoonMachiya.BACKUP = "MoonMachiyaV1"
+local TYPES = { MTerrace = true, MShop = true, MCanal = true, MTeahouse = true }
+local G = 11
+local KIT_U = 7
+local KIT_DEPTH = 24
+local KIT_SIDE_H = 18
+local BAY = 6
+local WALL = 0.8
+-- the moon palette: one timber hue in two tones, the town's plaster and stone, gold crests
+local TIMBER = { Color3.fromRGB(104, 74, 66), Color3.fromRGB(84, 60, 56) }
+local SLAT = { Color3.fromRGB(78, 58, 56), Color3.fromRGB(64, 48, 48) }
+local PLASTER = { Color3.fromRGB(228, 218, 200), Color3.fromRGB(206, 200, 210) }
+local PAPER = Color3.fromRGB(236, 222, 196)
+local STONE = Color3.fromRGB(150, 144, 162)
+local GOLD = Color3.fromRGB(226, 190, 110)
+local LOOK: { [string]: { any } } = {
+	Wood = { "timber", Enum.Material.WoodPlanks },
+	Slat = { "slat", Enum.Material.Wood },
+	Plaster = { "plaster", Enum.Material.Plaster },
+	Paper = { "paper", Enum.Material.SmoothPlastic },
+	Tile = { "tile", Enum.Material.Slate },
+	Gold = { "gold", Enum.Material.Metal },
+	Stone = { "stone", Enum.Material.Slate },
+}
+
+local kit: { [string]: { MeshPart } } = {}
+local LOOSE = { "Greenery", "Trees", "Props", "Lamps", "Lanterns", "Stalls", "Meadow", "Crystals", "Kyoto", "Torii", "Training" }
+
+local function loadKit(): boolean
+	if next(kit) then
+		return true
+	end
+	local ok, asset = pcall(function()
+		return InsertService:LoadAsset(MoonMachiya.KIT)
+	end)
+	if not ok or not asset then
+		return false
+	end
+	for _, d in asset:GetDescendants() do
+		if d:IsA("MeshPart") then
+			local mod = string.match(d.Name, "^(%w+)_")
+			if mod then
+				kit[mod] = kit[mod] or {}
+				table.insert(kit[mod], d)
+			end
+		end
+	end
+	return kit.Roof ~= nil and kit.GDoor ~= nil
+end
+
+type Look = { timber: Color3, slat: Color3, plaster: Color3, paper: Color3, tile: Color3, gold: Color3, stone: Color3, glow: boolean }
+type Ctx = { house: Model, frame: CFrame, look: Look, n: number }
+
+-- one kit module at a local frame, scaled per axis; the pieces' kit positions are their centres in module space
+local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance)
+	for _, src in kit[mod] or {} do
+		local mat = string.match(src.Name, "_(%w+)$") :: string
+		local spec = LOOK[mat]
+		local p = src:Clone()
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TextureID = ""
+		p.Size = src.Size * k
+		p.CFrame = c.frame * at * CFrame.new(src.Position * k)
+		local colour = (c.look :: any)[spec[1]]
+		p.Color = colour
+		p.Material = spec[2]
+		if mat == "Paper" then
+			-- NightGlow lights parts named Paper (Neon) after dusk; unlit paper stays plain
+			p.Name = if c.look.glow then "Paper" else "PaperShut"
+			p.Material = if c.look.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			p.CastShadow = false
+		else
+			p.Name = mod .. mat
+		end
+		p.Parent = folder
+		c.n += 1
+	end
+end
+
+local function collider(c: Ctx, cf: CFrame, size: Vector3, wedge: boolean?)
+	local p: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
+	p.Name = "Collider"
+	p.Anchored = true
+	p.CanCollide = true
+	p.CanTouch = false
+	p.Transparency = 1
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = c.frame * cf
+	p.Parent = c.house
+end
+
+local function boxAt(c: Ctx, lo: Vector3, hi: Vector3)
+	local size = hi - lo
+	if size.X < 0.05 or size.Y < 0.05 or size.Z < 0.05 then
+		return
+	end
+	collider(c, CFrame.new((lo + hi) / 2), size)
+end
+
+-- the old shell's extent in the door frame (x along the street, z into the house, y from the door)
+local function measure(house: Model, frame: CFrame): (number?, number, number, number)
+	local x0, x1, z1, y0 = math.huge, -math.huge, -math.huge, math.huge
+	local any = false
+	for _, p in house:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "Collider" then
+			any = true
+			local cf, s = p.CFrame, p.Size
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local w = frame:PointToObjectSpace(cf:PointToWorldSpace(Vector3.new(sx * s.X / 2, sy * s.Y / 2, sz * s.Z / 2)))
+						x0, x1 = math.min(x0, w.X), math.max(x1, w.X)
+						z1 = math.max(z1, w.Z)
+						y0 = math.min(y0, w.Y)
+					end
+				end
+			end
+		end
+	end
+	if not any then
+		return nil, 0, 0, 0
+	end
+	return x0, x1, z1, y0
+end
+
+-- splits a run into bays of about 6 studs
+local function split(len: number): { number }
+	if len < 0.6 then
+		return {}
+	end
+	local k = math.max(1, math.floor(len / BAY + 0.5))
+	local out = {}
+	for _ = 1, k do
+		table.insert(out, len / k)
+	end
+	return out
+end
+
+local function pick(rng: Random, weights: { { any } }): string
+	local total = 0
+	for _, w in weights do
+		total += w[2]
+	end
+	local r = rng:NextNumber() * total
+	for _, w in weights do
+		r -= w[2]
+		if r <= 0 then
+			return w[1]
+		end
+	end
+	return weights[#weights][1]
+end
+
+export type Plan = { house: Model, kind: string, enter: boolean, design: string?, menu: string? }
+
+local GROUND: { [string]: { { any } } } = {
+	MShop = { { "GLattice", 4 }, { "GShop", 3 }, { "GBoard", 2 } },
+	MTerrace = { { "GLattice", 5 }, { "GBoard", 4 } },
+	MTeahouse = { { "GLattice", 7 }, { "GBoard", 1 } },
+	MCanal = { { "GBoard", 6 }, { "GLattice", 4 } },
+}
+local UPPER: { [string]: { { any } } } = {
+	MShop = { { "UMushiko", 6 }, { "UWindow", 2 } },
+	MTerrace = { { "UMushiko", 5 }, { "UWindow", 3 } },
+	MTeahouse = { { "UWindow", 1 } },
+	MCanal = { { "UMushiko", 5 }, { "UWindow", 3 } },
+}
+
+type Loose = { model: Instance, at: Vector3 }
+
+-- street dressing (bushes, props, lamps) whose pivot now falls inside the house goes aside with the backup
+local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top: number, loose: { Loose }, aside: Folder): number
+	local n = 0
+	for _, l in loose do
+		if l.model.Parent and l.model.Parent ~= aside then
+			local p = frame:PointToObjectSpace(l.at)
+			if p.X > xL + 0.3 and p.X < xR - 0.3 and p.Z > 0.3 and p.Z < D - 0.3 and p.Y > -4 and p.Y < top then
+				l.model:SetAttribute("MachiyaFrom", l.model.Parent and l.model.Parent:GetFullName())
+				l.model.Parent = aside
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose }, aside: Folder): { [string]: any }?
+	local door = house:GetAttribute("Door")
+	local outAttr = house:GetAttribute("Out")
+	if typeof(door) ~= "Vector3" or typeof(outAttr) ~= "Vector3" then
+		return nil
+	end
+	local out = Vector3.new(outAttr.X, 0, outAttr.Z).Unit
+	local frame = CFrame.lookAt(door, door + out)
+	local x0, x1, z1, y0 = measure(house, frame)
+	if not x0 then
+		return nil
+	end
+	local xL, xR = (x0 :: number) + 0.5, (x1 :: number) - 0.5
+	if xL > -2.4 or xR < 2.4 then
+		return nil
+	end
+	xL, xR = math.min(xL, -3), math.max(xR, 3)
+	local D = math.clamp((z1 :: number) - 0.5, 14, 30)
+	local cleared = clearInside(frame, xL, xR, D, 30, loose, aside)
+	local seed = math.floor(math.abs(door.X * 7.31 + door.Z * 3.17)) % 100000
+	local rng = Random.new(seed)
+	local kind = plan.kind
+	local shade = rng:NextInteger(1, 2)
+	local roofPart = house:FindFirstChild("Slate")
+	local tile = if roofPart and roofPart:IsA("BasePart")
+		then roofPart.Color:Lerp(Color3.fromRGB(44, 44, 60), 0.55)
+		else Color3.fromRGB(62, 62, 84)
+	local look: Look = {
+		timber = TIMBER[shade],
+		slat = SLAT[shade],
+		plaster = PLASTER[rng:NextInteger(1, 2)],
+		paper = PAPER,
+		tile = tile,
+		gold = GOLD,
+		stone = STONE,
+		glow = plan.enter or rng:NextNumber() < 0.4,
+	}
+	-- back up everything the old house held
+	local keep = Instance.new("Folder")
+	keep.Name = house.Name .. "_" .. seed
+	local ref = Instance.new("ObjectValue")
+	ref.Name = "House"
+	ref.Value = house
+	ref.Parent = keep
+	for _, ch in house:GetChildren() do
+		ch.Parent = keep
+	end
+	keep.Parent = backup
+	house:SetAttribute("Machiya", true)
+	house:SetAttribute("Enterable", plan.enter or nil)
+	local shell = Instance.new("Folder")
+	shell.Name = "Machiya"
+	local c: Ctx = { house = house, frame = frame, look = look, n = 0 }
+	local U = if kind == "MTeahouse" then 8 else ({ 6.5, 7, 7.5 })[rng:NextInteger(1, 3)]
+	local ku = U / KIT_U
+	local top = G + U
+	-- bays: the door bay is centred on the door, the runs either side split into bays of about 6
+	local bays: { { x: number, w: number, g: string, u: string } } = {}
+	local left, right = split(-3 - xL), split(xR - 3)
+	local doorW = BAY
+	if #left == 0 then
+		doorW += (-3 - xL)
+	end
+	if #right == 0 then
+		doorW += (xR - 3)
+	end
+	local doorX = if #left == 0 and #right == 0 then (xL + xR) / 2 elseif #left == 0 then (xL + 3) / 2 elseif #right == 0 then (xR - 3) / 2 else 0
+	local x = xL
+	for i = #left, 1, -1 do
+		local w = left[i]
+		table.insert(bays, { x = x + w / 2, w = w, g = "", u = "" })
+		x += w
+	end
+	table.insert(bays, { x = doorX, w = doorW, g = if plan.enter then "GDoor" else "GShut", u = "" })
+	local doorIndex = #bays
+	x = 3
+	for _, w in right do
+		table.insert(bays, { x = x + w / 2, w = w, g = "", u = "" })
+		x += w
+	end
+	local moonDone = false
+	for i, b in bays do
+		if b.g == "" then
+			if b.w < BAY * 0.7 then
+				b.g = "GBoard"
+			elseif kind == "MShop" and math.abs(i - doorIndex) == 1 and rng:NextNumber() < 0.7 then
+				b.g = "GShop"
+			else
+				b.g = pick(rng, GROUND[kind])
+			end
+		end
+		if kind == "MTeahouse" and i == doorIndex then
+			b.u = "UMoon"
+			moonDone = true
+		elseif not moonDone and b.w >= BAY * 0.8 and rng:NextNumber() < (if i == doorIndex then 0.45 else 0.12) then
+			b.u = "UMoon"
+			moonDone = true
+		elseif b.w < BAY * 0.7 then
+			b.u = "UMushiko"
+		else
+			b.u = pick(rng, UPPER[kind])
+		end
+	end
+	local hk = rng:NextNumber(0.85, 1.1)
+	local roofK = D / KIT_DEPTH
+	for _, b in bays do
+		local sx = b.w / BAY
+		put(c, b.g, CFrame.new(b.x, 0, 0), Vector3.new(sx, 1, 1), shell)
+		put(c, "Hisashi", CFrame.new(b.x, G + 0.3, 0), Vector3.new(sx, 1, hk), shell)
+		put(c, b.u, CFrame.new(b.x, G, 0), Vector3.new(sx, ku, 1), shell)
+		put(c, "Roof", CFrame.new(b.x, top, 0), Vector3.new(sx, roofK, roofK), shell)
+	end
+	-- gables and side walls; a side module's face looks out of the house
+	put(c, "Gable", CFrame.new(xR, top, D / 2), Vector3.new(1, roofK, roofK), shell)
+	put(c, "Gable", CFrame.new(xL, top, D / 2) * CFrame.Angles(0, math.pi, 0), Vector3.new(1, roofK, roofK), shell)
+	local sideK = top / KIT_SIDE_H
+	for _, s in { { xL, -1 }, { xR, 1 } } do
+		local z = 0
+		for _, w in split(D) do
+			-- local -Z of the module faces out: +x side turns the face toward +x
+			local turn = CFrame.Angles(0, if s[2] > 0 then -math.pi / 2 else math.pi / 2, 0)
+			put(c, "Side", CFrame.new(s[1], 0, z + w / 2) * turn, Vector3.new(w / BAY, sideK, 1), shell)
+			z += w
+		end
+	end
+	local xx = xL
+	for _, w in split(xR - xL) do
+		put(c, "Side", CFrame.new(xx + w / 2, 0, D) * CFrame.Angles(0, math.pi, 0), Vector3.new(w / BAY, sideK, 1), shell)
+		xx += w
+	end
+	-- plinth under the whole house down to the old base, and the ground-floor boards
+	local plinth = Instance.new("Part")
+	plinth.Name = "Plinth"
+	plinth.Anchored = true
+	plinth.Material = Enum.Material.Slate
+	plinth.Color = STONE
+	local bottom = math.min((y0 :: number) - 0.5, -1.5)
+	plinth.Size = Vector3.new(xR - xL, -bottom, D)
+	plinth.CFrame = frame * CFrame.new((xL + xR) / 2, bottom / 2, D / 2)
+	plinth.Parent = shell
+	local floor = Instance.new("Part")
+	floor.Name = "Floor"
+	floor.Anchored = true
+	floor.Material = Enum.Material.WoodPlanks
+	floor.Color = look.timber
+	floor.Size = Vector3.new(xR - xL - 2 * WALL, 0.3, D - 2 * WALL)
+	floor.CFrame = frame * CFrame.new((xL + xR) / 2, 0.15, D / 2)
+	-- a sill-level board across the doorway so the step into the room is small
+	local sill = floor:Clone()
+	sill.Name = "Sill"
+	sill.Size = Vector3.new(math.min(bays[doorIndex].w, 5), 0.3, WALL + 0.2)
+	sill.CFrame = frame * CFrame.new(bays[doorIndex].x, 0.15, WALL / 2)
+	sill.Parent = shell
+	floor.Parent = shell
+	-- the ground room's ceiling: planks under the upper floor, with two beams across
+	local ceil = floor:Clone()
+	ceil.Name = "Ceiling"
+	ceil.CanCollide = true
+	ceil.Size = Vector3.new(xR - xL - 2 * WALL, 0.4, D - 2 * WALL)
+	ceil.CFrame = frame * CFrame.new((xL + xR) / 2, G - 0.4, D / 2)
+	ceil.Color = look.timber:Lerp(Color3.new(), 0.15)
+	ceil.Parent = shell
+	for _, t in { 0.33, 0.66 } do
+		local beam = floor:Clone()
+		beam.Name = "Beam"
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.Material = Enum.Material.Wood
+		beam.Color = look.slat
+		beam.Size = Vector3.new(xR - xL - 2 * WALL, 0.7, 0.7)
+		beam.CFrame = frame * CFrame.new((xL + xR) / 2, G - 0.95, D * t)
+		beam.Parent = shell
+	end
+	-- colliders
+	for i, b in bays do
+		local bx0, bx1 = b.x - b.w / 2, b.x + b.w / 2
+		if i == doorIndex and plan.enter then
+			-- the collider opening is a hair wider than the frame lining (2.3), which keeps the pathfinding voxels open
+			local half = 2.45 * math.max(1, b.w / BAY)
+			half = math.min(half, b.w / 2 - 0.3)
+			boxAt(c, Vector3.new(bx0, 0, 0), Vector3.new(b.x - half, G, WALL))
+			boxAt(c, Vector3.new(b.x + half, 0, 0), Vector3.new(bx1, G, WALL))
+			boxAt(c, Vector3.new(b.x - half, 8.6, 0), Vector3.new(b.x + half, G, WALL))
+		else
+			boxAt(c, Vector3.new(bx0, 0, 0), Vector3.new(bx1, G, WALL))
+		end
+	end
+	boxAt(c, Vector3.new(xL, G, 0), Vector3.new(xR, top, WALL))
+	boxAt(c, Vector3.new(xL, 0, 0), Vector3.new(xL + WALL, top, D))
+	boxAt(c, Vector3.new(xR - WALL, 0, 0), Vector3.new(xR, top, D))
+	boxAt(c, Vector3.new(xL, 0, D - WALL), Vector3.new(xR, top, D))
+	boxAt(c, Vector3.new(xL, G - 0.6, 0), Vector3.new(xR, G, D))
+	boxAt(c, Vector3.new(xL, G, 0), Vector3.new(xR, top, D))
+	local rise = D / 2 * 0.5
+	local roofW = xR - xL
+	-- wedges: the low edge toward local -Z, so the street slope keeps the house frame and the back slope turns round
+	collider(c, CFrame.new((xL + xR) / 2, top + rise / 2, D / 4), Vector3.new(roofW, rise, D / 2), true)
+	collider(c, CFrame.new((xL + xR) / 2, top + rise / 2, D * 0.75) * CFrame.Angles(0, math.pi, 0), Vector3.new(roofW, rise, D / 2), true)
+	collider(c, CFrame.new((xL + xR) / 2, G + 0.3 - 0.7, -1.6 * hk), Vector3.new(roofW, 1.4, 3.2 * hk), true)
+	-- a paper lantern by the door of lit houses; NightGlow switches its light at dusk
+	if look.glow then
+		local lamp = Instance.new("Part")
+		lamp.Name = "Lamp"
+		lamp.Shape = Enum.PartType.Ball
+		lamp.Size = Vector3.new(1.3, 1.3, 1.3)
+		lamp.Material = Enum.Material.SmoothPlastic
+		lamp.Color = PAPER
+		lamp.Transparency = 1
+		lamp.Anchored = true
+		lamp.CanCollide = false
+		lamp.CanQuery = false
+		lamp.CanTouch = false
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		lamp.CFrame = frame * CFrame.new(doorX + side * (doorW / 2 - 0.2), 8.1, -1.1)
+		local paper = lamp:Clone()
+		paper.Name = "Paper"
+		paper.Transparency = 0
+		paper.Shape = Enum.PartType.Cylinder
+		paper.Size = Vector3.new(1.6, 1.25, 1.25)
+		paper.CFrame = lamp.CFrame * CFrame.Angles(0, 0, math.pi / 2)
+		paper.Material = Enum.Material.Neon
+		paper.CastShadow = false
+		paper.Parent = shell
+		local cord = lamp:Clone()
+		cord.Name = "Cord"
+		cord.Shape = Enum.PartType.Block
+		cord.Transparency = 0
+		cord.Color = look.slat
+		cord.Size = Vector3.new(0.1, 1.1, 0.1)
+		cord.CFrame = lamp.CFrame * CFrame.new(0, 1.3, 0)
+		cord.Parent = shell
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 190, 130)
+		light.Range = 9
+		light.Brightness = 0.55
+		light.Shadows = false
+		light.Enabled = false
+		light.Parent = lamp
+		lamp.Parent = shell
+	end
+	-- stone steps up to the doorway where the street falls away below the sill (pathfinding climbs no more than about
+	-- half a stud without jumping)
+	local db = bays[doorIndex]
+	local stepRays = RaycastParams.new()
+	stepRays.FilterType = Enum.RaycastFilterType.Include
+	stepRays.FilterDescendantsInstances = { workspace.Terrain }
+	local low = 0
+	for _, sx in { -1.5, 0, 1.5 } do
+		for _, sz in { -1.2, -2.6 } do
+			local q = frame * Vector3.new(db.x + sx, 0, sz)
+			local hit = workspace:Raycast(q + Vector3.new(0, 4, 0), Vector3.new(0, -10, 0), stepRays)
+			if hit then
+				low = math.min(low, hit.Position.Y - frame.Position.Y)
+			end
+		end
+	end
+	local steps = math.ceil((0.3 - low) / 0.45) - 1
+	for i = 1, math.min(steps, 6) do
+		local h = 0.3 - i * (0.3 - low) / (steps + 1)
+		local st = Instance.new("Part")
+		st.Name = "Step"
+		st.Anchored = true
+		st.Material = Enum.Material.Slate
+		st.Color = STONE
+		st.Size = Vector3.new(math.min(db.w, 5.6), h - low + 0.6, 1.1)
+		st.CFrame = frame * CFrame.new(db.x, (h + low - 0.6) / 2, -0.55 - (i - 1) * 1.1)
+		st.Parent = shell
+	end
+	-- keeps the bamboo screens (MoonFronts) off the shop benches and the doorway
+	for i, b in bays do
+		if b.g == "GShop" or i == doorIndex then
+			local keepOut = Instance.new("Part")
+			keepOut.Name = "FrontKeep"
+			keepOut.Anchored = true
+			keepOut.CanCollide = false
+			keepOut.CanTouch = false
+			keepOut.CanQuery = false
+			keepOut.Transparency = 1
+			keepOut.Size = Vector3.new(b.w, 3, 2.4)
+			keepOut.CFrame = frame * CFrame.new(b.x, 1.5, -1.2)
+			keepOut.Parent = shell
+		end
+	end
+	shell.Parent = house
+	local res: { [string]: any } = { parts = c.n, bays = #bays, enter = plan.enter, cleared = cleared }
+	if plan.enter and plan.design then
+		local inner = xR - xL - 2 * WALL
+		local room = {
+			cf = frame * CFrame.new((xL + xR) / 2, 0.3, D / 2) * CFrame.Angles(0, math.pi, 0),
+			w = inner,
+			d = D - 2 * WALL,
+			h = G - 1.3 - 0.3,
+			doorX = -(doorX - (xL + xR) / 2),
+			doorW = 4.6,
+		}
+		local ok, r = pcall(Interiors.furnish, house, { homeland = "Moon", design = plan.design, menu = plan.menu, room = room }, false)
+		res.interior = if ok then r else tostring(r)
+	end
+	return res
+end
+
+local MENUS = {
+	"Moon Sake, Plum Wine, Mist Tea",
+	"Mist Tea, Moonpetal Tea, Rice Cakes",
+	"Lake Sake, Barley Tea, Grilled Eel",
+	"Night-bloom Tea, Plum Wine",
+}
+
+-- which houses open their doors: every teahouse and the roomiest shops, spread out
+local function plans(houses: { Model }): { Plan }
+	local out: { Plan } = {}
+	local open: { Vector3 } = {}
+	local shops = {}
+	for _, h in houses do
+		if h.Name == "MTeahouse" then
+			table.insert(open, h:GetPivot().Position)
+		elseif h.Name == "MShop" then
+			local _, size = h:GetBoundingBox()
+			table.insert(shops, { h = h, a = size.X * size.Z })
+		end
+	end
+	table.sort(shops, function(a, b)
+		return a.a > b.a
+	end)
+	local chosen: { [Model]: boolean } = {}
+	local n = 0
+	for _, s in shops do
+		if n >= 22 then
+			break
+		end
+		local p = s.h:GetPivot().Position
+		local far = true
+		for _, q in open do
+			if (p - q).Magnitude < 34 then
+				far = false
+				break
+			end
+		end
+		if far then
+			chosen[s.h] = true
+			table.insert(open, p)
+			n += 1
+		end
+	end
+	local k = 0
+	for _, h in houses do
+		local enter = h.Name == "MTeahouse" or chosen[h] == true
+		local design, menu = nil, nil
+		if enter then
+			k += 1
+			if h.Name == "MTeahouse" then
+				design = if k % 2 == 0 then "izakaya" else "tearoom"
+				menu = MENUS[(k % #MENUS) + 1]
+			else
+				design = ({ "scrollshop", "bladeshop", "izakaya", "tearoom", "bladeshop" })[(k % 5) + 1]
+				menu = MENUS[(k % #MENUS) + 1]
+			end
+		end
+		table.insert(out, { house = h, kind = h.Name, enter = enter, design = design, menu = menu })
+	end
+	return out
+end
+
+function MoonMachiya.build(opts: { root: Instance?, only: { [Model]: boolean }? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
+	assert(root, "workspace.MoonVibe missing")
+	local houses = (root :: Instance):FindFirstChild("Houses")
+	assert(houses, "MoonVibe.Houses missing")
+	assert(loadKit(), "machiya kit did not load")
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = store:FindFirstChild(MoonMachiya.BACKUP) :: Folder?
+	if not backup then
+		local f = Instance.new("Folder")
+		f.Name = MoonMachiya.BACKUP
+		f.Parent = store
+		backup = f
+	end
+	local list: { Model } = {}
+	for _, h in (houses :: Instance):GetChildren() do
+		if h:IsA("Model") and TYPES[h.Name] and not h:GetAttribute("Machiya") and not (opts and opts.only and not opts.only[h]) then
+			table.insert(list, h)
+		end
+	end
+	local res = { houses = 0, skipped = 0, parts = 0, enterable = 0, furnished = 0, seats = 0, npcs = 0, cleared = 0, failed = {} :: { string } }
+	local aside = store:FindFirstChild(MoonMachiya.BACKUP .. "Cleared") :: Folder?
+	if not aside then
+		local f = Instance.new("Folder")
+		f.Name = MoonMachiya.BACKUP .. "Cleared"
+		f.Parent = store
+		aside = f
+	end
+	local loose: { Loose } = {}
+	for _, name in LOOSE do
+		local f = (root :: Instance):FindFirstChild(name)
+		for _, m in if f then f:GetChildren() else {} do
+			if m:IsA("Model") then
+				table.insert(loose, { model = m, at = m:GetPivot().Position })
+			elseif m:IsA("BasePart") then
+				table.insert(loose, { model = m, at = m.Position })
+			end
+		end
+	end
+	local n = 0
+	for _, plan in plans(list) do
+		local r = compose(plan.house, plan, backup :: Folder, loose, aside :: Folder)
+		if r then
+			res.houses += 1
+			res.cleared += r.cleared
+			res.parts += r.parts
+			if r.enter then
+				res.enterable += 1
+				local it = r.interior
+				if type(it) == "table" and it.ok then
+					res.furnished += 1
+					res.seats += it.seats
+					res.npcs += it.npcs
+				else
+					table.insert(res.failed, plan.house.Name .. ": " .. (if type(it) == "table" then tostring(it.why) else tostring(it)))
+				end
+			end
+		else
+			res.skipped += 1
+		end
+		n += 1
+		if n % 6 == 0 then
+			task.wait()
+		end
+	end
+	return res
+end
+
+-- puts the old half-timber houses back
+function MoonMachiya.revert(): number
+	local store = ServerStorage:FindFirstChild("HomelandOld")
+	local backup = store and store:FindFirstChild(MoonMachiya.BACKUP)
+	if not backup then
+		return 0
+	end
+	local n = 0
+	for _, keep in backup:GetChildren() do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		if house and house.Parent then
+			for _, ch in house:GetChildren() do
+				ch:Destroy()
+			end
+			for _, ch in keep:GetChildren() do
+				if ch ~= ref then
+					ch.Parent = house
+				end
+			end
+			house:SetAttribute("Machiya", nil)
+			house:SetAttribute("Enterable", nil)
+			keep:Destroy()
+			n += 1
+		end
+	end
+	return n
+end
+
+return MoonMachiya

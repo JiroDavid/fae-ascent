@@ -4,7 +4,7 @@
 -- KyotoFront folder with one Inuyarai model per 2-stud segment, so a screen can be moved or deleted on its own.
 -- A segment is skipped when anything solid or visible is in its box (stairs, lamps, noren, plants), when the ground
 -- under it is not level, or when it would come within 3.8 studs of the doorway. Decoration only: no collision.
--- Run from Studio: require(game.ServerScriptService.Server.Map.MoonFronts).build()
+-- Called from MoonVibeBuild.build and retown after MoonMachiya; also runs alone: require(...Map.MoonFronts).build()
 local InsertService = game:GetService("InsertService")
 
 local MoonFronts = {}
@@ -102,6 +102,13 @@ function MoonFronts.build(opts: { root: Instance? }?): { [string]: number }
 		local wallParams = RaycastParams.new()
 		wallParams.FilterType = Enum.RaycastFilterType.Include
 		wallParams.FilterDescendantsInstances = { house }
+		-- a machiya (MoonMachiya) marks its doorway and shop benches with FrontKeep boxes; no screen goes inside one
+		local keeps: { BasePart } = {}
+		for _, d in house:GetDescendants() do
+			if d.Name == "FrontKeep" and d:IsA("BasePart") then
+				table.insert(keeps, d)
+			end
+		end
 		local folder = Instance.new("Folder")
 		folder.Name = "KyotoFront"
 		local placed = 0
@@ -135,6 +142,19 @@ function MoonFronts.build(opts: { root: Instance? }?): { [string]: number }
 			local origin = Vector3.new(lineAt.X, y, lineAt.Z) + out * K
 			local frame = CFrame.lookAt(origin, origin + out)
 			overlap.FilterDescendantsInstances = { workspace.Terrain, folder }
+			local kept = false
+			for _, k in keeps do
+				local q = k.CFrame:PointToObjectSpace(frame.Position)
+				if math.abs(q.X) < k.Size.X / 2 + SEG / 2 and math.abs(q.Z) < k.Size.Z / 2 + 0.5 then
+					kept = true
+					break
+				end
+			end
+			if kept then
+				res.blocked += 1
+				s += SEG
+				continue
+			end
 			local hits = workspace:GetPartBoundsInBox(frame * CFrame.new(0, 0.85 * K, 0.42 * K), Vector3.new(1.9, 1.3, 0.8) * K, overlap)
 			local clear = true
 			for _, h in hits do
