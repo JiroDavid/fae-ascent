@@ -2128,6 +2128,7 @@ function ForgeVibeBuild.build(opts: any?)
 	local channel = lava.build({ root = root })
 	lava.lake()
 	lava.lakeKerb()
+	require(script.Parent.ForgeChimney).build({ root = root })
 	print("ForgeVibeBuild: faced", faced.walls, "walls and", cut.boxes, "cut walls; lava channel", channel.pieces, "pieces")
 	-- after the light budget pass: the interiors carry their own small light budget
 	local interiors = require(script.Parent.HomelandInteriors).run({

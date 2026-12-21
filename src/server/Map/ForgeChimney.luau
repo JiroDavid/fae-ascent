@@ -1,0 +1,166 @@
+--!strict
+-- Forge foundry chimneys. Every FChimney model in ForgeVibe (landmarks and block chimneys, built by DwarfKit from a
+-- Slate box house, a Slate column, metal rings and bars) is rebuilt from the art/forge_chimney.py meshes: a block
+-- furnace house with a framed glowing mouth, a tapering ashlar stack with long-and-short quoins, bronze bands and a
+-- chevron frieze, a corbelled crown with a glowing flue. The house keeps its height and furnace and takes the old
+-- width; the stack takes the old width and reaches the old top. The smoke emitter part ("Chimney") moves to the flue.
+-- The models are kept once in ServerStorage.HomelandOld.ForgeChimneysV1; the old size is stored on each model
+-- (attributes ChimneyWidth, ChimneyTop, ChimneyPivot) so a rerun rebuilds the meshes.
+-- Run from Studio: require(game.ServerScriptService.Server.Map.ForgeChimney).build()
+local InsertService = game:GetService("InsertService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local ForgeChimney = {}
+
+ForgeChimney.KIT = 120896771876302
+ForgeChimney.TEX = {
+	ChimneyBase = 91122684050193,
+	ChimneyStack = 98809512841392,
+	ChimneyMetal = 91691459884323,
+}
+-- Blender bounding-box centre (x, y, z) of each mesh, from art/out/forge_chimney/meta.json
+ForgeChimney.CENTRES = {
+	ChimneyBase = { 0, 0, 2.9087 },
+	ChimneyStack = { -0.0075, 0.0015, 58.1979 },
+	ChimneyMetal = { 0, 0, 73.7 },
+	ChimneyMouth = { 0, -9.975, 3.45 },
+	ChimneyFlue = { 0, 0, 106.6 },
+} :: { [string]: { number } }
+local HOUSE = { ChimneyBase = true, ChimneyMouth = true } -- scaled in width only
+local WALL_W = 20.4 -- house wall width of the mesh
+local PLINTH = 8.5 -- stack foot: below it nothing is stretched
+local TOP = 108.35 -- flue top of the mesh
+local GLOW = Color3.fromRGB(255, 122, 42)
+
+local function kit(): { [string]: MeshPart }
+	local cached = ServerStorage:FindFirstChild("ForgeChimneyKit")
+	if not cached then
+		local model = InsertService:LoadAsset(ForgeChimney.KIT)
+		model.Name = "ForgeChimneyKit"
+		model.Parent = ServerStorage
+		cached = model
+	end
+	local out = {}
+	for _, d in (cached :: Instance):GetDescendants() do
+		if d:IsA("MeshPart") then
+			out[d.Name] = d
+		end
+	end
+	return out
+end
+
+local function measure(model: Model): (number?, number?)
+	local w, t = model:GetAttribute("ChimneyWidth"), model:GetAttribute("ChimneyTop")
+	if typeof(w) == "number" and typeof(t) == "number" then
+		return w, t
+	end
+	local wall = model:FindFirstChild("Wall", true)
+	if not (wall and wall:IsA("BasePart")) then
+		return nil, nil
+	end
+	local pv = model:GetPivot()
+	local cf, size = model:GetBoundingBox()
+	local top = pv:PointToObjectSpace(cf.Position).Y + size.Y / 2
+	model:SetAttribute("ChimneyWidth", wall.Size.X)
+	model:SetAttribute("ChimneyTop", top)
+	return wall.Size.X, top
+end
+
+function ForgeChimney.build(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local src = kit()
+	local holder = ServerStorage:FindFirstChild("HomelandOld") or Instance.new("Folder")
+	if not holder.Parent then
+		holder.Name = "HomelandOld"
+		holder.Parent = ServerStorage
+	end
+	local backup = holder:FindFirstChild("ForgeChimneysV1")
+	local fresh = backup == nil
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeChimneysV1"
+		backup.Parent = holder
+	end
+	local res = { chimneys = 0, skipped = 0, partsBefore = 0, partsAfter = 0 }
+	for _, model in (root :: Instance):GetDescendants() do
+		if not (model.Name == "FChimney" and model:IsA("Model")) then
+			continue
+		end
+		local w, top = measure(model)
+		if not (w and top) then
+			res.skipped += 1
+			continue
+		end
+		if fresh then
+			model:Clone().Parent = backup
+		end
+		local pv = model:GetAttribute("ChimneyPivot")
+		if typeof(pv) ~= "CFrame" then
+			pv = model:GetPivot()
+			model:SetAttribute("ChimneyPivot", pv)
+		end
+		local sw = w / WALL_W
+		local sy = (top - PLINTH) / (TOP - PLINTH)
+		local smoke: BasePart? = nil
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				res.partsBefore += 1
+				if d.Name == "Chimney" then
+					smoke = d
+				else
+					d:Destroy()
+				end
+			end
+		end
+		local old = model:FindFirstChild("ChimneyMesh")
+		if old then
+			old:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "ChimneyMesh"
+		for name, c in ForgeChimney.CENTRES do
+			local s = src[name]
+			if not s then
+				continue
+			end
+			local p = s:Clone()
+			local ky = if HOUSE[name] then 1 else sy
+			local y = if HOUSE[name] then c[3] else PLINTH + (c[3] - PLINTH) * sy
+			p.Size = Vector3.new(s.Size.X * sw, s.Size.Y * ky, s.Size.Z * sw)
+			p.CFrame = pv * CFrame.new(-c[1] * sw, y, c[2] * sw)
+			p.Anchored = true
+			p.CanTouch = false
+			local tex = ForgeChimney.TEX[name]
+			if tex then
+				p.TextureID = "rbxassetid://" .. tex
+				p.Material = if name == "ChimneyMetal" then Enum.Material.Metal else Enum.Material.Basalt
+				p.Color = Color3.new(1, 1, 1)
+				local solid = name ~= "ChimneyMetal"
+				p.CanCollide = solid
+				p.CanQuery = solid
+				p.CollisionFidelity = Enum.CollisionFidelity.Box
+			else
+				p.TextureID = ""
+				p.Material = Enum.Material.Neon
+				p.Color = GLOW
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+			end
+			p.Parent = folder
+			res.partsAfter += 1
+		end
+		folder.Parent = model
+		model.PrimaryPart = nil
+		model.WorldPivot = pv
+		if smoke then
+			smoke.CFrame = pv * CFrame.new(0, PLINTH + (TOP + 0.6 - PLINTH) * sy, 0)
+			res.partsAfter += 1
+		end
+		res.chimneys += 1
+	end
+	return res
+end
+
+return ForgeChimney
