@@ -1,0 +1,178 @@
+--!strict
+-- Forge watchtowers. Every FTower model in ForgeVibe (DwarfKit: a Slate box foot and shaft with painted course lines,
+-- a slab parapet and wedge roof) is rebuilt from the art/forge_tower.py meshes: a block foot with an iron-strapped door,
+-- an ashlar shaft with long-and-short quoins, bronze bands and framed glowing slit windows, and a crown of stepped
+-- corbels, a crenellated parapet and a hipped pavilion roof over a brazier. The foot keeps its height and takes the
+-- old width, the shaft takes the old width and reaches the old shaft top, the crown sits on it scaled with the width.
+-- The old Floor footing stays under the foot.
+-- The models are kept once in ServerStorage.HomelandOld.ForgeTowersV1; the old size is stored on each model
+-- (attributes TowerWidth, TowerTop, TowerPivot) so a rerun rebuilds the meshes.
+-- Run from Studio: require(game.ServerScriptService.Server.Map.ForgeTower).build()
+local InsertService = game:GetService("InsertService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local ForgeTower = {}
+
+ForgeTower.KIT = 126746909970095
+ForgeTower.TEX = {
+	TowerBase = 127854825116648,
+	TowerShaft = 126524410564828,
+	TowerCrown = 76737822042296,
+}
+-- Blender bounding-box centre (x, y, z) of each mesh, from art/out/forge_tower/meta.json
+ForgeTower.CENTRES = {
+	TowerBase = { 0, -0.3061, 5.7061 },
+	TowerShaft = { -0.0007, -0.0003, 42.3 },
+	TowerShaftMetal = { 0, 0, 42.225 },
+	TowerWindows = { 0, 0, 43.475 },
+	TowerCrown = { -0.0032, 0.0013, 76.1448 },
+	TowerCrownMetal = { 0, 0, 77.9 },
+	TowerFire = { 0, 0, 74.05 },
+} :: { [string]: { number } }
+local GROUP = {
+	TowerBase = "foot",
+	TowerShaft = "shaft",
+	TowerShaftMetal = "shaft",
+	TowerWindows = "shaft",
+	TowerCrown = "crown",
+	TowerCrownMetal = "crown",
+	TowerFire = "crown",
+}
+local WALL_W = 20.4 -- foot wall width of the mesh
+local SHAFT_FOOT = 14.6 -- shaft foot: below it nothing is stretched
+local SHAFT_TOP = 70 -- shaft top of the mesh, where the crown starts
+local GLOW = Color3.fromRGB(255, 138, 48)
+local BRONZE = Color3.fromRGB(122, 82, 50)
+
+local function kit(): { [string]: MeshPart }
+	local cached = ServerStorage:FindFirstChild("ForgeTowerKit")
+	if not cached then
+		local model = InsertService:LoadAsset(ForgeTower.KIT)
+		model.Name = "ForgeTowerKit"
+		model.Parent = ServerStorage
+		cached = model
+	end
+	local out = {}
+	for _, d in (cached :: Instance):GetDescendants() do
+		if d:IsA("MeshPart") then
+			out[d.Name] = d
+		end
+	end
+	return out
+end
+
+local function measure(model: Model): (number?, number?)
+	local w, t = model:GetAttribute("TowerWidth"), model:GetAttribute("TowerTop")
+	if typeof(w) == "number" and typeof(t) == "number" then
+		return w, t
+	end
+	local wall, shaft = model:FindFirstChild("Wall", true), model:FindFirstChild("Shaft", true)
+	if not (wall and wall:IsA("BasePart") and shaft and shaft:IsA("BasePart")) then
+		return nil, nil
+	end
+	local top = model:GetPivot():PointToObjectSpace(shaft.Position).Y + shaft.Size.Y / 2
+	model:SetAttribute("TowerWidth", wall.Size.X)
+	model:SetAttribute("TowerTop", top)
+	return wall.Size.X, top
+end
+
+function ForgeTower.build(opts: { root: Instance? }?): { [string]: any }
+	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
+	assert(root, "workspace.ForgeVibe missing")
+	local src = kit()
+	local holder = ServerStorage:FindFirstChild("HomelandOld") or Instance.new("Folder")
+	if not holder.Parent then
+		holder.Name = "HomelandOld"
+		holder.Parent = ServerStorage
+	end
+	local backup = holder:FindFirstChild("ForgeTowersV1")
+	local fresh = backup == nil
+	if not backup then
+		backup = Instance.new("Folder")
+		backup.Name = "ForgeTowersV1"
+		backup.Parent = holder
+	end
+	local res = { towers = 0, skipped = 0, partsBefore = 0, partsAfter = 0 }
+	for _, model in (root :: Instance):GetDescendants() do
+		if not (model.Name == "FTower" and model:IsA("Model")) then
+			continue
+		end
+		local w, top = measure(model)
+		if not (w and top) then
+			res.skipped += 1
+			continue
+		end
+		if fresh then
+			model:Clone().Parent = backup
+		end
+		local pv = model:GetAttribute("TowerPivot")
+		if typeof(pv) ~= "CFrame" then
+			pv = model:GetPivot()
+			model:SetAttribute("TowerPivot", pv)
+		end
+		local sw = w / WALL_W
+		local sy = (top - SHAFT_FOOT) / (SHAFT_TOP - SHAFT_FOOT)
+		for _, d in model:GetDescendants() do
+			-- the Floor footing stays: on slopes and ledges it reaches far below the foot
+			if d:IsA("BasePart") and d.Name ~= "Floor" then
+				res.partsBefore += 1
+				d:Destroy()
+			end
+		end
+		local old = model:FindFirstChild("TowerMesh")
+		if old then
+			old:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "TowerMesh"
+		for name, c in ForgeTower.CENTRES do
+			local s = src[name]
+			if not s then
+				continue
+			end
+			local p = s:Clone()
+			local g = GROUP[name]
+			local ky, y, kw = 1, c[3], sw
+			if g == "shaft" then
+				ky, y = sy, SHAFT_FOOT + (c[3] - SHAFT_FOOT) * sy
+			elseif g == "crown" then
+				ky, y = sw, top + (c[3] - SHAFT_TOP) * sw
+			end
+			p.Size = Vector3.new(s.Size.X * kw, s.Size.Y * ky, s.Size.Z * kw)
+			p.CFrame = pv * CFrame.new(-c[1] * kw, y, c[2] * kw)
+			p.Anchored = true
+			p.CanTouch = false
+			local tex = ForgeTower.TEX[name]
+			if tex then
+				p.TextureID = "rbxassetid://" .. tex
+				p.Material = Enum.Material.Basalt
+				p.Color = Color3.new(1, 1, 1)
+				p.CanCollide = true
+				p.CanQuery = true
+				p.CollisionFidelity = if g == "crown" then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box
+			elseif name == "TowerWindows" or name == "TowerFire" then
+				p.TextureID = ""
+				p.Material = Enum.Material.Neon
+				p.Color = GLOW
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+			else
+				p.TextureID = ""
+				p.Material = Enum.Material.Metal
+				p.Color = BRONZE
+				p.CanCollide = false
+				p.CanQuery = false
+			end
+			p.Parent = folder
+			res.partsAfter += 1
+		end
+		folder.Parent = model
+		model.PrimaryPart = nil
+		model.WorldPivot = pv
+		res.towers += 1
+	end
+	return res
+end
+
+return ForgeTower
