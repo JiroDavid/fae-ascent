@@ -279,7 +279,7 @@ LookZones.ASTER = {
 		Tint = { rgb(255, 242, 220), rgb(246, 240, 232) }, TintK = { 0.35, 0.35 },
 		Fill = { 0.86, 0.96 }, Brightness = { 1.12, 1.1 }, Exposure = { 0.02, 0.12 },
 		Contrast = { 0.08, 0.07 }, Saturation = { 0.06, 0.06 },
-		Bloom = { 0.06, 0.22 }, BloomSize = { 0, 2 }, Threshold = { -0.12, -0.22 },
+		Bloom = { 0.06, 0.0 }, BloomSize = { 0, -6 }, Threshold = { -0.12, 0.12 },
 		Density = { 1, 0.85 }, Haze = { -0.35, -1 }, Glare = { 0.1, 0 }, Offset = { 0, 0.05 },
 		Rays = { 0.07, 0 }, Spread = { 0.05, 0 }, Cover = { -0.1, -0.05 },
 		Diffuse = { -0.16, -0.1 }, Specular = { 0.1, 0.1 }, Shadow = { -0.04, -0.05 },

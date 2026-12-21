@@ -77,7 +77,7 @@ local function trackAster(d: Instance)
 	end
 	-- the plaza star is one big glowing face that clipped to white, so it burns lower than a window
 	if string.find(d.Name, "StarFountain") then
-		glow = glow:Lerp(Color3.new(), 0.06)
+		glow = glow:Lerp(Color3.new(), 0.4)
 	end
 	entries[d] =
 		{ thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
