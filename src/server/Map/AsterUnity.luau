@@ -1011,6 +1011,48 @@ local function noticeBoard(base: CFrame)
 		)
 	end
 	block(m, base * CFrame.new(1.6, 5.5, -0.22), Vector3.new(0.18, 0.18, 0.06), WINE)
+	-- Blender board (art/aster_notice.py, asset 135920749619411) over the blocks; posts and board stay as invisible colliders
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(135920749619411)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.Name == "Post" or d.Name == "Board" then
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		QBAster_Stone = { Vector3.new(0, 0.25, 0), Enum.Material.Limestone, STONE_DARK },
+		QBAster_Post = { Vector3.new(0, 3.98, 0), Enum.Material.Wood, TIMBER_DARK },
+		QBAster_Timber = { Vector3.new(0, 4.36, 0.02), Enum.Material.WoodPlanks, TIMBER },
+		QBAster_Roof = { Vector3.new(0, 7.5181, -0.0507), Enum.Material.Slate, TERRA },
+		QBAster_Gold = { Vector3.new(-0.1, 5.6646, -0.25), Enum.Material.Metal, GOLD },
+		QBAster_Paper = { Vector3.new(-0.0573, 4.366, -0.2151), Enum.Material.Cardboard, PLASTER },
+		QBAster_Seal = { Vector3.new(-0.1, 3.97, -0.2), Enum.Material.Plastic, WINE },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = l[2]
+			p.Color = l[3]
+			p.CFrame = base * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
 end
 
 local function drinkingFountain(base: CFrame)
