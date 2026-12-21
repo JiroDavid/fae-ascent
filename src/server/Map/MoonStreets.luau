@@ -1637,6 +1637,51 @@ local function chochin(m: Model, q: Vector3, cordY: number): boolean
 	return true
 end
 
+-- Blender wagasa (art/moon_wagasa.py, asset 139220608211106): a pleated paper canopy with ribs, runner and wrapped handle
+-- replaces the eight flat panels; the old pole stays as the invisible collider. cf is the pole's centre.
+local WAGASA_KIT = 139220608211106
+local wagasaKit: { [string]: MeshPart }? = nil
+local function wagasa(m: Model, cf: CFrame)
+	if not wagasaKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return InsertService:LoadAsset(WAGASA_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		wagasaKit = found
+	end
+	local kit = wagasaKit :: { [string]: MeshPart }
+	if not (kit.WagasaCanopy and kit.WagasaFrame) then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d.Name == "Canopy" then
+			d:Destroy()
+		elseif d.Name == "Pole" and d:IsA("BasePart") then
+			d.Transparency = 1
+			d.CastShadow = false
+		end
+	end
+	for _, spec in { { "WagasaCanopy", 2.4444, Enum.Material.Fabric, PARASOL }, { "WagasaFrame", 0.24, Enum.Material.Wood, Color3.fromRGB(78, 56, 54) } } do
+		local p = kit[spec[1] :: string]:Clone()
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TextureID = ""
+		p.Material = spec[3] :: Enum.Material
+		p.Color = spec[4] :: Color3
+		p.CFrame = cf * CFrame.new(0, spec[2] :: number, 0)
+		p.Parent = m
+	end
+end
+
 function MoonStreets.dress(): { [string]: number }
 	local stats = { noren = 0, strings = 0, pots = 0, parasols = 0 }
 	local props = MoonStreets.group("Props")
@@ -1724,6 +1769,7 @@ function MoonStreets.dress(): { [string]: number }
 					local a = i / 8 * math.pi * 2
 					dressPart(m, "Canopy", base * CFrame.new(1.9, 5.05, 0.2) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -1.25) * CFrame.Angles(math.rad(-18), 0, 0), Vector3.new(1.95, 0.08, 2.5), PARASOL, Enum.Material.Fabric)
 				end
+				wagasa(m, base * CFrame.new(1.9, 2.6, 0.2))
 				m.Parent = props
 				MoonStreets.claim(q, 2.4, "prop")
 				stats.parasols += 1
