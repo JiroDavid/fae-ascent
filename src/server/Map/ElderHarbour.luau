@@ -1678,6 +1678,48 @@ local function rootPiles(root: Instance, out: Folder): number
 end
 
 -- strings of small gold lanterns across the cove between the houses; glow only, the house lamps light the water
+-- the Unity Square globe (art/aster_lantern.py, asset 121836962074849) on the harbour lantern lines: a ribbed glow
+-- globe named Glow under gold caps named Gold, hung from the rope point; false falls back to the ball and cage
+local globeKit: { [string]: MeshPart }? = nil
+local function globe(model: Model, p: Vector3, colour: Color3): boolean
+	if not globeKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(121836962074849)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		globeKit = found
+	end
+	local kit = globeKit :: { [string]: MeshPart }
+	if not (kit.ALanternGlobe and kit.ALanternGold) then
+		return false
+	end
+	local k = 0.85
+	local c = p - Vector3.yAxis * 0.71
+	for _, spec in { { "ALanternGlobe", 0, "Glow", colour, Enum.Material.Neon }, { "ALanternGold", -0.0375, "Gold", rgb(230, 190, 98), Enum.Material.Metal } } do
+		local q = kit[spec[1] :: string]:Clone()
+		q.Name = spec[3] :: string
+		q.Anchored = true
+		q.CanCollide = false
+		q.CanQuery = false
+		q.CanTouch = false
+		q.CastShadow = false
+		q.TextureID = ""
+		q.Size = q.Size * k
+		q.Color = spec[4] :: Color3
+		q.Material = spec[5] :: Enum.Material
+		q.CFrame = CFrame.new(c + Vector3.yAxis * (spec[2] :: number) * k)
+		q.Parent = model
+	end
+	return true
+end
+
 local function lanternLines(out: Folder): number
 	local lines = {
 		{ { -58, 46, 44 }, { 40, 40, 46 } },
@@ -1709,6 +1751,10 @@ local function lanternLines(out: Folder): number
 			rope.CanCollide = false
 			rope.CanQuery = false
 			rope.CastShadow = false
+			if i < n and globe(model, p, if (i + li) % 4 == 0 then rgb(126, 236, 206) else GLOW) then
+				prev = p
+				continue
+			end
 			if i < n then
 				local cage = part(
 					model,
