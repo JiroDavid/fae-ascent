@@ -22,13 +22,14 @@ local BLOSSOM = Color3.fromRGB(186, 170, 255)
 local NAN = 0 / 0
 -- the harbour cove (MoonHarbourSetting) keeps the lake in front of its mouth open
 local COVE = Vector3.new(1878, 0, 5006)
--- roof colour by who holds the building, in the moon palette: teal magic and money and faith, plum red neutral
--- vendors and inns, orange sword families, brown unclaimed; ordinary homes keep the violet and blue roofs
+-- roof colour by who holds the building, all inside the moon palette (blue-violet and lake teal): teal magic and money
+-- and faith, plum violet neutral vendors and inns, moon-silver blue sword families, slate grey-blue unclaimed;
+-- ordinary homes keep the violet and blue roofs. (Plum red, orange and brown were off the Moonmere family.)
 local ROLE: { [string]: { Color3 } } = {
 	magic = { Color3.fromRGB(56, 138, 150), Color3.fromRGB(48, 120, 140) },
-	neutral = { Color3.fromRGB(146, 64, 90), Color3.fromRGB(128, 58, 86) },
-	swords = { Color3.fromRGB(190, 104, 62) },
-	unclaimed = { Color3.fromRGB(106, 84, 78) },
+	neutral = { Color3.fromRGB(110, 70, 140), Color3.fromRGB(96, 62, 128) },
+	swords = { Color3.fromRGB(120, 130, 170) },
+	unclaimed = { Color3.fromRGB(78, 80, 104) },
 }
 
 local kit: { [string]: MeshPart }
