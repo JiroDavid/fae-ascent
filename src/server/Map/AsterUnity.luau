@@ -330,6 +330,77 @@ local function bunting(
 	end
 end
 
+-- Blender banner poles (art/unity_banners.py, asset 115379263900835) over the block ones: plinth, cap and pole stay as invisible
+-- colliders, the crossbar, cloth, hems, finial and crystal are replaced; the emblems stay. Cloth and hem take the race's
+-- colours. Authored upright about the pole's middle, 12.9 above the base.
+local BANNER_KIT = 115379263900835
+local BANNER_CENTRES: { [string]: Vector3 } = {
+	BanStone = Vector3.new(0, -11.7875, 0),
+	BanCap = Vector3.new(0, -11.175, 0),
+	BanPole = Vector3.new(0, -0.225, 0),
+	BanGold = Vector3.new(0, 3.55, 0),
+	BanCloth = Vector3.new(0, 3.5417, -0.45),
+	BanHem = Vector3.new(0, 8.4, -0.45),
+	BanGlow = Vector3.new(0, 10.75, 0),
+}
+local bannerKit: { [string]: MeshPart }? = nil
+local function dressBanner(m: Model, base: CFrame, cloth: Color3, edge: Color3)
+	if not bannerKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(BANNER_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		bannerKit = found
+	end
+	local kit = bannerKit :: { [string]: MeshPart }
+	if not kit.BanPole then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local n = d.Name
+			if n == "Plinth" or n == "Cap" or n == "Pole" then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif n == "Cloth" or n == "Crystal" or n == "Piece" then
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		BanStone = { Enum.Material.Limestone, STONE_DARK },
+		BanCap = { Enum.Material.Limestone, TRIM },
+		BanPole = { Enum.Material.Metal, IRON },
+		BanGold = { Enum.Material.Metal, GOLD },
+		BanCloth = { Enum.Material.Fabric, cloth },
+		BanHem = { Enum.Material.Fabric, edge },
+		BanGlow = { Enum.Material.Neon, CRYSTAL },
+	}
+	local frame = base * CFrame.new(0, 12.9, 0)
+	for name, centre in BANNER_CENTRES do
+		local src = kit[name]
+		if src then
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Material = look[name][1]
+			p.Color = look[name][2]
+			p.CFrame = frame * CFrame.new(centre)
+			p.Parent = m
+		end
+	end
+end
+
 local function banner(race: Race, index: number, base: CFrame)
 	local m = model("RaceBanner_" .. race.name)
 	m:SetAttribute("Race", race.name)
@@ -355,6 +426,7 @@ local function banner(race: Race, index: number, base: CFrame)
 	block(m, base * CFrame.new(0, 24.2, 0), Vector3.new(0.3, 3, 0.15), GOLD, Enum.Material.Metal)
 	block(m, base * CFrame.new(0, 22.75, 0), Vector3.new(1.4, 0.25, 0.3), GOLD, Enum.Material.Metal)
 	crystal(m, (base * CFrame.new(0, 22.75, -0.3)).Position, 0.6)
+	dressBanner(m, base, race.cloth, race.edge)
 	m:SetAttribute("Index", index)
 	m.PrimaryPart = pole
 end
