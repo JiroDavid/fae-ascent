@@ -95,6 +95,9 @@ local PAL = {
 		stone = rgb(126, 122, 138),
 		bamboo = rgb(92, 128, 96),
 		light = rgb(255, 196, 140),
+		steel = rgb(176, 180, 196),
+		gold = rgb(206, 170, 104),
+		leather = rgb(70, 52, 50),
 	},
 }
 HomelandInteriors.PAL = PAL
@@ -2762,7 +2765,8 @@ end
 
 local function moonLantern(c: Ctx, x: number, z: number, lit: boolean)
 	local P = c.pal
-	local y = math.max(9.5, c.room.h - 3.5)
+	-- hangs a little above head height; machiya rooms are about 9.5 to the beams
+	local y = math.max(6.8, c.room.h - 2.4)
 	hang(c, "PaperLantern", x, z, 0, y, function(m, at)
 		local drop = c.room.h - y
 		bx(
@@ -2774,6 +2778,8 @@ local function moonLantern(c: Ctx, x: number, z: number, lit: boolean)
 		)
 		local body = cyl(m, at, 1.8, 2.2, P.lantern, M.Neon)
 		body.Transparency = 0.1
+		-- NightGlow treats a Neon part named Paper as a lamp: plain paper by day, a dimmed glow after dusk
+		body.Name = "Paper"
 		for _, dy in { -1.15, 1.15 } do
 			cyl(m, at * CFrame.new(0, dy, 0), 1.5, 0.2, P.lacquerDark, M.SmoothPlastic)
 		end
@@ -2781,7 +2787,8 @@ local function moonLantern(c: Ctx, x: number, z: number, lit: boolean)
 			cyl(m, at * CFrame.new(0, dy, 0), 1.86, 0.06, P.timber, M.SmoothPlastic)
 		end
 		if lit then
-			light(c, body, P.light, 18, 1.2)
+			-- a fill: only on while the camera is inside this house, short and dim so it stays in the room
+			fillLight(c, body, P.light, 13, 0.7)
 		end
 	end)
 end
@@ -3482,6 +3489,79 @@ DESIGNS.scrollshop = function(c, o)
 	ikebana(c, (if a == "left" then -1 else 1) * (r.w / 2 - 2), r.d / 2 - 2.5)
 	rug(c, 0, 0, 0, math.min(r.w * 0.45, 12), math.min(r.d * 0.45, 10), c.pal.indigo, c.pal.cloth)
 	moonLantern(c, 0, 0, true)
+end
+-- a tea room: a raised tatami floor across the back with low tables, shoji along one side, a tea counter, and the
+-- house blade on a stand beneath a sword scroll
+DESIGNS.tearoom = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	local tw = math.min(r.w - 8, 22)
+	local td = math.min(r.d * 0.4, 10)
+	local plat = place(c, "Tatami", 0, -r.d / 2 + td / 2 + 0.6, 0, tw, td, 1, function(m, at)
+		bx(m, at * CFrame.new(0, 0.3, 0), Vector3.new(tw, 0.6, td), c.pal.timber, M.Wood, true)
+		local mats = math.max(1, math.floor(tw / 6))
+		for i = 1, mats do
+			local mx = -tw / 2 + (i - 0.5) * (tw / mats)
+			bx(m, at * CFrame.new(mx, 0.62, 0), Vector3.new(tw / mats - 0.2, 0.06, td - 0.4), c.pal.tatami, M.Fabric)
+			bx(
+				m,
+				at * CFrame.new(mx - tw / mats / 2 + 0.15, 0.64, 0),
+				Vector3.new(0.3, 0.06, td - 0.4),
+				c.pal.tatamiEdge,
+				M.Fabric
+			)
+		end
+	end)
+	if plat then
+		local base = c.room.cf:ToObjectSpace(plat:GetPivot())
+		local n = math.max(1, math.floor(tw / 7.5))
+		local taken = c.taken
+		c.taken = {}
+		for i = 1, n do
+			lowTable(c, base.X - tw / 2 + (i - 0.5) * (tw / n), base.Z, 0.64)
+		end
+		c.taken = taken
+	end
+	sakeCounter(c, a, r.d * 0.12, math.min(r.d * 0.4, 10), o.menu or "Mist Tea, Moonpetal Tea, Plum Wine")
+	shoji(c, b, r.d * 0.1, math.min(r.d * 0.5, 12))
+	hangingScroll(c, "back", (if a == "left" then 1 else -1) * (tw / 2 + 1.6), "sword")
+	place(c, "BladeStand", (if a == "left" then 1 else -1) * (r.w / 2 - 2.2), r.d * 0.3, 0, 2.6, 2.2, 5, function(m, at)
+		bx(m, at * CFrame.new(0, 0.9, 0), Vector3.new(2.2, 1.8, 1.6), c.pal.lacquerDark, M.Wood, true)
+		bx(m, at * CFrame.new(0, 1.84, 0), Vector3.new(2.4, 0.08, 1.8), c.pal.lacquer, M.SmoothPlastic)
+		sword(m, at * CFrame.new(0, 1.9, 0), c.pal, 3.4)
+	end)
+	for _, s in floorSpots(c, 6) do
+		lowTable(c, s.X, s.Y, 0)
+	end
+	ikebana(c, (if a == "left" then -1 else 1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	moonLantern(c, -r.w * 0.2, 0, true)
+	moonLantern(c, r.w * 0.2, -r.d * 0.15, r.w * r.d > 520)
+end
+
+-- a blade shop: moon steel on racks along both side walls, a charm and whetstone counter at the back, a writing desk
+-- for the smith's ledger and a sword scroll
+DESIGNS.bladeshop = function(c, o)
+	local r = c.room
+	local a, b = sides(c)
+	charmCounter(c, "back", (if a == "left" then -1 else 1) * r.w * 0.12, math.min(r.w * 0.45, 12))
+	for _, wall in { a, b } do
+		local len = math.min(r.d * 0.55, 12)
+		placeWall(c, "BladeRack", wall, -r.d * 0.05, 1.4, len, 1.4, 6.5, function(m, at)
+			bx(m, at * CFrame.new(0, 3.2, -0.45), Vector3.new(len, 6.2, 0.25), c.pal.timber, M.WoodPlanks, true)
+			bx(m, at * CFrame.new(0, 0.55, 0), Vector3.new(len, 1.1, 1.2), c.pal.lacquerDark, M.Wood, true)
+			bx(m, at * CFrame.new(0, 6.4, -0.25), Vector3.new(len + 0.3, 0.3, 0.8), c.pal.lacquerDark, M.Wood)
+			local n = math.max(2, math.floor(len / 1.4))
+			for i = 1, n do
+				sword(m, at * CFrame.new(-len / 2 + (i - 0.5) * (len / n), 1.15, -0.1), c.pal, 3.2 + (i % 2) * 0.6)
+			end
+			bx(m, at * CFrame.new(0, 3.1, -0.2), Vector3.new(len, 0.16, 0.34), c.pal.brass, M.Metal)
+		end)
+	end
+	writingDesk(c, (if a == "left" then 1 else -1) * r.w * 0.15, r.d * 0.12, 0)
+	hangingScroll(c, "back", (if a == "left" then 1 else -1) * r.w * 0.3, "sword")
+	rug(c, 0, 0, 0, math.min(r.w * 0.4, 10), math.min(r.d * 0.4, 9), c.pal.indigo, c.pal.cloth)
+	ikebana(c, (if a == "left" then -1 else 1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	moonLantern(c, 0, -r.d * 0.1, true)
 end
 HomelandInteriors.DESIGNS = DESIGNS
 
