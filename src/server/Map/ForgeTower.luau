@@ -285,8 +285,9 @@ end
 
 -- The FGate flanking towers are 19-stud Slate boxes with painted course lines and slits. Their bodies become the
 -- watchtower shaft, bands and slit windows, stretched over the old box from its buried foot to its top; the batters, crown,
--- braziers and the sword panels on their faces stay. Original gate in ServerStorage.HomelandOld.ForgeGateV1; each new
--- shaft keeps the old box frame as attributes on the gate (GateTower1, GateTower2) for reruns.
+-- braziers and the sword panels on their faces stay. The two corner towers of the FHall get the same. Originals in
+-- ServerStorage.HomelandOld.ForgeGateV1 and ForgeHallV1; each new shaft keeps the old box frame as attributes on its
+-- model (GateTower1, GateTower2) for reruns.
 function ForgeTower.gate(opts: { root: Instance? }?): { [string]: any }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
@@ -294,12 +295,13 @@ function ForgeTower.gate(opts: { root: Instance? }?): { [string]: any }
 	local holder = ServerStorage:FindFirstChild("HomelandOld") :: Instance
 	local res = { gates = 0, towers = 0, removed = 0 }
 	for _, gate in (root :: Instance):GetDescendants() do
-		if not (gate.Name == "FGate" and gate:IsA("Model")) then
+		if not ((gate.Name == "FGate" or gate.Name == "FHall") and gate:IsA("Model")) then
 			continue
 		end
-		if not holder:FindFirstChild("ForgeGateV1") then
+		local keep = if gate.Name == "FGate" then "ForgeGateV1" else "ForgeHallV1"
+		if not holder:FindFirstChild(keep) then
 			local copy = gate:Clone()
-			copy.Name = "ForgeGateV1"
+			copy.Name = keep
 			copy.Parent = holder
 		end
 		local boxes: { { cf: CFrame, size: Vector3 } } = {}
@@ -322,7 +324,7 @@ function ForgeTower.gate(opts: { root: Instance? }?): { [string]: any }
 		end
 		for _, b in boxes do
 			for _, d in gate:GetDescendants() do
-				if (d.Name == "Course" or d.Name == "Slit") and d:IsA("BasePart") then
+				if (d.Name == "Course" or d.Name == "Slit" or d.Name == "Band") and d:IsA("BasePart") then
 					local l = b.cf:PointToObjectSpace(d.Position)
 					if math.abs(l.X) < b.size.X / 2 + 0.5 and math.abs(l.Z) < b.size.Z / 2 + 0.5 then
 						d:Destroy()
