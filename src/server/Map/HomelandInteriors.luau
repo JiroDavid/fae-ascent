@@ -763,6 +763,57 @@ local function forgeBar(c: Ctx, wall: string, t: number, lenWanted: number, menu
 	end
 end
 
+-- Blender hearth (art/forge_hearth.py, asset 117271334971571): the colliding slabs stay as invisible colliders, the
+-- flue and the glow that carries the light stay, every other block goes
+local HEARTH_KIT = 117271334971571
+local function dressHearth(m: Model, at: CFrame, P: any)
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(HEARTH_KIT)
+	end)
+	if not ok or not asset then
+		return
+	end
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local flue = math.abs(d.Size.X - 3.6) < 0.01 and math.abs(d.Size.Z - 1.2) < 0.01
+			local glow = d:FindFirstChildWhichIsA("Light") ~= nil
+			local poker = d.Material == M.Metal and (d.Size - Vector3.new(0.2, 3.2, 0.2)).Magnitude < 0.01
+				or (d.Size - Vector3.new(1, 0.2, 0.2)).Magnitude < 0.01
+			if d.CanCollide then
+				d.Transparency = 1
+				d.CastShadow = false
+			elseif not flue and not glow and not poker then
+				d:Destroy()
+			end
+		end
+	end
+	local look: { [string]: { any } } = {
+		HearthStone = { Vector3.new(0, 4.7, -0.15), P.stone, M.Slate },
+		HearthDark = { Vector3.new(0, 1.85, 0), P.basalt, M.Basalt },
+		HearthIron = { Vector3.new(0, 4.95, -0.215), P.iron, M.Metal },
+		HearthGold = { Vector3.new(0, 7.9, 0.5), P.gold, M.Metal },
+		HearthLogs = { Vector3.new(0.1084, 1.26, 0.5), P.wood, M.Wood },
+		HearthEmber = { Vector3.new(0.0436, 0.65, 0.4596), P.ember, M.Neon },
+	}
+	for _, d in asset:GetDescendants() do
+		local l = look[d.Name]
+		if d:IsA("MeshPart") and l then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.TextureID = ""
+			p.Color = l[2]
+			p.Material = l[3]
+			p.CastShadow = d.Name ~= "HearthEmber"
+			p.CFrame = at * CFrame.new(l[1])
+			p.Parent = m
+		end
+	end
+	asset:Destroy()
+end
+
 local function forgeHearth(c: Ctx, wall: string, t: number)
 	local P = c.pal
 	local h = c.room.h
@@ -809,6 +860,7 @@ local function forgeHearth(c: Ctx, wall: string, t: number)
 		local tools = at * CFrame.new(4, 0, 1.2)
 		bx(m, tools * CFrame.new(0, 1.6, 0), Vector3.new(0.2, 3.2, 0.2), P.iron, M.Metal)
 		bx(m, tools * CFrame.new(0, 3.2, 0), Vector3.new(1, 0.2, 0.2), P.iron, M.Metal)
+		dressHearth(m, at, P)
 	end)
 end
 
