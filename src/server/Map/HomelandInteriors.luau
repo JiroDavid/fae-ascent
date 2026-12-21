@@ -578,7 +578,52 @@ local function bottle(m: Model, at: CFrame, glass: Color3, cap: Color3, h: numbe
 	cyl(m, at * CFrame.new(0, hh * 1.02, 0), 0.18, 0.08, cap, M.SmoothPlastic)
 end
 
+-- Blender shelf wares (art/forge_wares.py, asset 139837423069812): unit books scaled to each slot and an ingot bar;
+-- false when the kit does not load, so the slabs are built instead
+local WARES_KIT = 139837423069812
+local waresKit: { [string]: MeshPart }? = nil
+local function ware(m: Model, name: string, cf: CFrame, scale: Vector3, colour: Color3, mat: Enum.Material): boolean
+	if not waresKit then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(WARES_KIT)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		waresKit = found
+	end
+	local src = (waresKit :: { [string]: MeshPart })[name]
+	if not src then
+		return false
+	end
+	local p = src:Clone()
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TextureID = ""
+	p.Size = p.Size * scale
+	p.Color = colour
+	p.Material = mat
+	p.CFrame = cf
+	p.Parent = m
+	return true
+end
+
+local PAGES = rgb(206, 190, 160)
 local function book(m: Model, at: CFrame, color: Color3, h: number, t: number)
+	local k = Vector3.new(t, h, 0.95)
+	local mid = at * CFrame.new(0, h / 2, 0)
+	if ware(m, "BookCover", mid * CFrame.new(0, 0, 0.08 * 0.95), k, color, M.Fabric) then
+		ware(m, "BookPages", mid * CFrame.new(0, 0, -0.03 * 0.95), k, PAGES, M.SmoothPlastic)
+		return
+	end
 	bx(m, at * CFrame.new(0, h / 2, 0), Vector3.new(t, h, 1.1), color, M.Fabric)
 end
 
@@ -942,6 +987,7 @@ local Weapons: any = nil
 local kitFailed = false
 local SWORDS = { "WLongsword", "WFalchion", "WRuneBlade", "WScimitar" }
 local AXES = { "WWarAxe", "WWarhammer" }
+local TOOLS = { "WWarhammer", "WMace" }
 local function kitWeapon(m: Model, at: CFrame, P: any, names: { string }, total: number): boolean
 	if kitFailed then
 		return false
@@ -1159,7 +1205,14 @@ local function forgeCounter(c: Ctx, wall: string, t: number, lenWanted: number, 
 					local px = -len / 2 + (i - 0.5) * (len / items)
 					local seed = (row * 7 + i) % 4
 					local base = back * CFrame.new(px, row * 2 + 0.1, 0.1)
-					if wares == "ingots" then
+					if
+						wares == "ingots"
+						and ware(m, "Ingot", base * CFrame.new(0, 0.2, 0), Vector3.one, if seed == 0 then P.gold elseif seed == 1 then P.copper else P.steel, M.Metal)
+					then
+						ware(m, "Ingot", base * CFrame.new(0, 0.565, 0) * CFrame.Angles(0, 0.12, 0), Vector3.one, if seed == 2 then P.gold else P.steel, M.Metal)
+					elseif wares == "tools" and kitWeapon(m, base, P, TOOLS, 1.5) then
+						continue
+					elseif wares == "ingots" then
 						bx(
 							m,
 							base * CFrame.new(0, 0.2, 0),
