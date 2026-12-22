@@ -87,6 +87,19 @@ local KIT_SIDE_H = 18
 local SIDE_BOARD_TOP = 14.2
 local BAY = 6
 local WALL = 0.8
+-- per-house doorway fixes, keyed by the house's Door attribute rounded to whole studs. Both doors flipped to NoPath at
+-- radius 1.5 under the general rule: one needs its sill off, the other keeps the first-rule steps (tops and bottoms in
+-- the door frame, sill top at 0.3). The attributes they set make restep() and later checks honour them.
+local DOOR_FIX: { [string]: { sillOff: boolean?, steps: { { top: number, bottom: number } }? } } = {
+	["2245,4565"] = { sillOff = true },
+	["2174,4487"] = {
+		steps = { { top = -0.09, bottom = -1.855 }, { top = -0.48, bottom = -1.86 }, { top = -0.87, bottom = -1.855 } },
+	},
+}
+local function doorFix(door: Vector3)
+	return DOOR_FIX[math.floor(door.X + 0.5) .. "," .. math.floor(door.Z + 0.5)]
+end
+MoonMachiya.DOOR_FIX = DOOR_FIX
 -- the moon palette: one timber hue in two tones, the town's plaster and stone, gold crests
 local TIMBER = { Color3.fromRGB(104, 74, 66), Color3.fromRGB(84, 60, 56) }
 local SLAT = { Color3.fromRGB(78, 58, 56), Color3.fromRGB(64, 48, 48) }
@@ -558,6 +571,11 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	if kind == "MTeahouse" then
 		sill.CanCollide = false
 	end
+	local fix = doorFix(door :: Vector3)
+	if fix and fix.sillOff then
+		sill.CanCollide = false
+		house:SetAttribute("SillOff", true)
+	end
 	floor.Parent = shell
 	-- the ground room's ceiling: planks under the upper floor, with two beams across
 	local ceil = floor:Clone()
@@ -652,6 +670,10 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	-- no steps by the new rule: the first rule decides (it gives none too, or keeps its steps over a dip)
 	if stepped and #stepped == 0 then
 		stepped = nil
+	end
+	if fix and fix.steps then
+		stepped = table.clone(fix.steps)
+		house:SetAttribute("KeepSteps", true)
 	end
 	if stepped then
 		makeSteps(shell, frame, db.x, db.w, stepped)
