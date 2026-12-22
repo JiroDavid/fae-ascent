@@ -399,6 +399,57 @@ function ForgeFixups.wallFootings(root: Instance): number
 	return made
 end
 
+-- Greenery, trees and lamps whose lowest visible piece hangs more than 0.8 studs over the ground under its own
+-- footprint (every probe within 60 percent of its half width) sink by that gap plus 0.3. On a cliff the uphill side
+-- then meets the rock, so the plant reads as growing out of the slope. A rerun finds nothing to sink.
+ForgeFixups.SETTLE = { folders = { "Greenery", "Trees", "Lamps" }, gap = 0.8, sink = 0.3 }
+
+function ForgeFixups.settle(root: Instance): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local moved = 0
+	for _, fname in ForgeFixups.SETTLE.folders do
+		local folder = root:FindFirstChild(fname)
+		if not folder then
+			continue
+		end
+		for _, m in folder:GetChildren() do
+			if not m:IsA("Model") then
+				continue
+			end
+			local low, lp = math.huge, nil :: BasePart?
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 0.9 then
+					local b = p.Position.Y - p.Size.Y / 2
+					if b < low then
+						low, lp = b, p
+					end
+				end
+			end
+			if not lp then
+				continue
+			end
+			params.FilterDescendantsInstances = { m }
+			local gap, any = math.huge, false
+			local hx, hz = math.min(lp.Size.X, 4) * 0.3, math.min(lp.Size.Z, 4) * 0.3
+			for _, o in { Vector3.zero, Vector3.new(hx, 0, hz), Vector3.new(-hx, 0, hz), Vector3.new(hx, 0, -hz), Vector3.new(-hx, 0, -hz) } do
+				local w = lp.CFrame * o
+				-- cast from above the piece, so a probe never starts inside the rock and finds a ledge further down
+				local hit = workspace:Raycast(Vector3.new(w.X, low + lp.Size.Y + 0.5, w.Z), Vector3.new(0, -60, 0), params)
+				if hit then
+					any = true
+					gap = math.min(gap, low - hit.Position.Y)
+				end
+			end
+			if any and gap > ForgeFixups.SETTLE.gap then
+				m:PivotTo(m:GetPivot() - Vector3.new(0, gap + ForgeFixups.SETTLE.sink, 0))
+				moved += 1
+			end
+		end
+	end
+	return moved
+end
+
 -- The forgehouse, beasthall, longhall, bastion and foundry archetypes draw no seeded tones (tenements do), so a street
 -- of them read as one stone. Each such house now takes a wall tone and a trim metal from the town's own ember tones,
 -- seeded by its position, and no house shares both with a neighbour of the same archetype within 70 studs.
@@ -506,6 +557,7 @@ function ForgeFixups.run(
 	ground: number,
 	dock: number,
 	footings: number,
+	settled: number,
 	facades: number,
 	props: number,
 	missing: { string },
@@ -519,6 +571,7 @@ function ForgeFixups.run(
 		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass() + ForgeFixups.craterRock(),
 		dock = ForgeFixups.dockLamps(),
 		footings = 0,
+		settled = 0,
 		facades = 0,
 		props = 0,
 		missing = {} :: { string },
@@ -553,6 +606,7 @@ function ForgeFixups.run(
 		end
 	end
 	res.footings = ForgeFixups.wallFootings(root :: Instance)
+	res.settled = ForgeFixups.settle(root :: Instance)
 	res.facades = ForgeFixups.facades(root :: Instance)
 	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
 	if (root :: Instance):FindFirstChild("Props") and (root :: Instance):FindFirstChild("Houses") then
