@@ -1716,8 +1716,9 @@ local function lightBudget(): { [string]: number }
 		end
 	end
 	-- the pier, stall and harbour post lamps came from kits at range 22 / 1.6, twice a street lamp's reach, and
-	-- washed the boards and the neighbours' walls; they now throw a pool about a street lamp's size
-	for _, f in { root:FindFirstChild("Piers") or false, root:FindFirstChild("Stalls") or false, workspace:FindFirstChild("MoonHarbour") or false } do
+	-- washed the boards and the neighbours' walls; they now throw a pool about a street lamp's size (the skiff lamp by
+	-- the log walks too)
+	for _, f in { root:FindFirstChild("Piers") or false, root:FindFirstChild("Stalls") or false, root:FindFirstChild("Waterside") or false, workspace:FindFirstChild("MoonHarbour") or false } do
 		if f then
 			for _, d in f:GetDescendants() do
 				if d:IsA("PointLight") and d.Range > SPILL_RANGE then
