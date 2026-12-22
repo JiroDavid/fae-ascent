@@ -1883,6 +1883,8 @@ function MoonVibeBuild.build()
 	out.ground = ground
 	out.buildings = Buildings.stats
 	out.cleared = cleared
+	-- shadow and collision flags that cannot show or be touched (docs/PERF.md, Moonmere optimisation results)
+	out.perf = require(script.Parent.PerfPassMoonmere).run()
 	return out
 end
 
@@ -2199,6 +2201,7 @@ function MoonVibeBuild.retown(): { [string]: any }
 	out.backRows = backRows
 	out.dressed = dressed
 	out.lights = light
+	out.perf = require(script.Parent.PerfPassMoonmere).run()
 	return out
 end
 

@@ -1197,6 +1197,7 @@ function MoonHarbourSetting.build()
 	MoonHarbourSetting.river(root)
 	local counts = MoonHarbourSetting.dress(root, f)
 	require(script.Parent.BlossomFill).run(root)
+	require(script.Parent.PerfPassMoonmere).run()
 	return { shifted = shifted, removed = removed, trees = counts.Trees, rocks = counts.Rocks, greenery = counts.Greenery }
 end
 
