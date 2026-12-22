@@ -65,7 +65,7 @@ local function tilted(x: number, z: number, radius: number, yaw: number): CFrame
 		end
 	end
 	local n = Vector3.new(-sx, 1, -sz).Unit
-	local axis = Vector3.yAxis:Cross(n)
+	local axis = Vector3.new(0, 1, 0):Cross(n)
 	local turn = if axis.Magnitude > 1e-5
 		then CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(n.Y, -1, 1)))
 		else CFrame.identity

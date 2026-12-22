@@ -399,7 +399,8 @@ local function dress(gate: Instance, base: CFrame, root: Instance)
 	local frame = group("Frame", gate)
 	local c = base.Position
 	for k = 1, 4 do
-		local a = math.rad(45 + (k - 1) * 90)
+		-- bench 4 slides 30 deg round the ring so it clears the barracks yard gate (door 26)
+		local a = math.rad(45 + (k - 1) * 90 + (if k == 4 then 30 else 0))
 		local pos = Vector3.new(c.X + math.sin(a) * 23.5, c.Y, c.Z - math.cos(a) * 23.5)
 		local at = CFrame.lookAt(pos, Vector3.new(c.X, c.Y, c.Z))
 		local b = group("Bench_" .. k, frame)

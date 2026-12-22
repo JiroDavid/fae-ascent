@@ -127,6 +127,10 @@ local function trackAster(d: Instance)
 	if string.find(d.Name, "StarFountain") then
 		glow = ASTER_AMBER:Lerp(Color3.new(), 0.32):Lerp(Color3.new(), 0.4)
 	end
+	-- the castle gatehouse panes are big and face the road, so at a window's level they read as flat orange slabs
+	if string.find(d.Name, "Gatehouse") then
+		glow = ASTER_AMBER:Lerp(Color3.new(), 0.56)
+	end
 	entries[d] =
 		{ thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
 end
