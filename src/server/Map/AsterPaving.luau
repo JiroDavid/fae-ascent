@@ -1985,6 +1985,234 @@ function AsterPaving.lowerCorridors(): number
 	return #corridors
 end
 
+-- squares re-laid on one smooth surface through the rendered ground --------------------------------------------------
+-- square tiles were fitted to the floor mesh's collision hull, which bridges hollows and has holes, so where the ground
+-- under a square changed from floor mesh to island rock the tiles stepped 0.2 to 0.8 and rock showed between them; this
+-- fits a quadratic surface to the rendered floor and rock (read from the meshes themselves), raises it over the highest
+-- rendered point of the field and lays every tile of the square on it
+-- Harbour Quay and Castle Forecourt are left out: their ground holds real steps (spread 1.9 and 8.3 studs)
+local SMOOTH_SQUARES: { [string]: boolean } = {
+	["Well Court"] = true,
+	["Market Square"] = true,
+	["Guild Yard"] = true,
+	["Barracks Yard"] = true,
+	["Cathedral Forecourt"] = true,
+}
+
+function AsterPaving.smoothSquares(model: Model?, names: { [string]: boolean }?): { [string]: any }
+	local m = model or workspace:FindFirstChild("AsterPaving") :: Model
+	local want = names or SMOOTH_SQUARES
+	local AssetService = game:GetService("AssetService")
+	local meshes: { [string]: any } = {}
+	local ground: { MeshPart } = {}
+	for _, c in workspace.AsterFoundation:GetChildren() do
+		if c:IsA("MeshPart") and string.sub(c.Name, 1, 10) == "AsterFloor" then
+			table.insert(ground, c)
+		end
+	end
+	for _, c in workspace.AsterIsle:GetChildren() do
+		if c:IsA("MeshPart") and c.Transparency < 1 then
+			table.insert(ground, c)
+		end
+	end
+	local function rendered(x: number, z: number): number?
+		local best: number? = nil
+		for _, mp in ground do
+			local cf, sz = mp.CFrame, mp.Size
+			local ext = sz.Magnitude / 2
+			if math.abs(x - cf.X) > ext or math.abs(z - cf.Z) > ext then
+				continue
+			end
+			local em = meshes[mp.MeshId]
+			if em == nil then
+				local ok, made = pcall(function()
+					return AssetService:CreateEditableMeshAsync(Content.fromUri(mp.MeshId), { FixedSize = true })
+				end)
+				em = if ok then made else false
+				meshes[mp.MeshId] = em
+			end
+			if not em then
+				continue
+			end
+			local scale = sz / mp.MeshSize
+			local o = cf:PointToObjectSpace(Vector3.new(x, cf.Y + ext + 5, z)) / scale
+			local d = cf:VectorToObjectSpace(Vector3.new(0, -(2 * ext + 10), 0)) / scale
+			local face, at = em:RaycastLocal(o, d)
+			if face then
+				local y = cf:PointToWorldSpace(at * scale).Y
+				if not best or y > best then
+					best = y
+				end
+			end
+		end
+		return best
+	end
+	local out: { [string]: any } = {}
+	for _, a in Garden.areas do
+		if a.kind ~= "square" or not want[a.name] then
+			continue
+		end
+		local poly = a.poly
+		local polyV: { Vector2 } = {}
+		local x0, x1, cx, cz = math.huge, -math.huge, 0, 0
+		for _, p in poly do
+			table.insert(polyV, Vector2.new(p[1], p[2]))
+			x0, x1 = math.min(x0, p[1]), math.max(x1, p[1])
+			cx += p[1]
+			cz += p[2]
+		end
+		cx, cz = cx / #poly, cz / #poly
+		local field = shrink(poly, 2.0)
+		-- least squares y = c1 + c2 u + c3 v + c4 u^2 + c5 u v + c6 v^2, u and v in tens of studs from the centre
+		local samples = {}
+		local zLo, zHi = math.huge, -math.huge
+		for _, p in poly do
+			zLo, zHi = math.min(zLo, p[2]), math.max(zHi, p[2])
+		end
+		for x = x0 + 1, x1 - 1, 2 do
+			for z = zLo + 1, zHi - 1, 2 do
+				if inPoly(field, Vector2.new(x, z)) then
+					local y = rendered(x, z)
+					if y then
+						table.insert(samples, { (x - cx) / 10, (z - cz) / 10, y })
+					end
+				end
+			end
+		end
+		if #samples < 12 then
+			out[a.name] = "too few samples"
+			continue
+		end
+		local N: { { number } } = {}
+		for r = 1, 6 do
+			N[r] = table.create(7, 0)
+		end
+		for _, s in samples do
+			local u, v = s[1], s[2]
+			local f = { 1, u, v, u * u, u * v, v * v }
+			for r = 1, 6 do
+				for c = 1, 6 do
+					N[r][c] += f[r] * f[c]
+				end
+				N[r][7] += f[r] * s[3]
+			end
+		end
+		for c = 1, 6 do
+			local piv = c
+			for r = c + 1, 6 do
+				if math.abs(N[r][c]) > math.abs(N[piv][c]) then
+					piv = r
+				end
+			end
+			N[c], N[piv] = N[piv], N[c]
+			for r = 1, 6 do
+				if r ~= c and N[c][c] ~= 0 then
+					local k = N[r][c] / N[c][c]
+					for cc = c, 7 do
+						N[r][cc] -= k * N[c][cc]
+					end
+				end
+			end
+		end
+		local co: { number } = {}
+		for r = 1, 6 do
+			co[r] = N[r][7] / N[r][r]
+		end
+		local function surf(x: number, z: number): number
+			local u, v = (x - cx) / 10, (z - cz) / 10
+			return co[1] + co[2] * u + co[3] * v + co[4] * u * u + co[5] * u * v + co[6] * v * v
+		end
+		local raise, low = 0, 0
+		for _, s in samples do
+			local r = s[3] - surf(s[1] * 10 + cx, s[2] * 10 + cz)
+			raise = math.max(raise, r)
+			low = math.min(low, r)
+		end
+		if raise - low > 1.6 then
+			-- a real step or terrace inside the square: one surface would float over it, leave the square alone
+			out[a.name] = string.format("skipped, ground spread %.2f", raise - low)
+			continue
+		end
+		local moved = 0
+		for _, p in m:GetChildren() do
+			if not p:IsA("BasePart") or (p.Name ~= "SquareFlags" and p.Name ~= "SquareBorder") then
+				continue
+			end
+			local pc = p.Position
+			if not inPoly(polyV, Vector2.new(pc.X, pc.Z)) then
+				continue
+			end
+			-- the chequer: neighbouring tiles differ by a hair so their lapped edges never flicker
+			local za = span(poly, pc.X) or zLo
+			local i = math.floor((pc.X - x0) / 6.4)
+			local j = math.floor((pc.Z - za) / 6.4)
+			local sub = 0
+			if math.min(p.Size.X, p.Size.Z) < 5 then
+				sub = (math.floor((pc.X - x0) / 3.2) + math.floor((pc.Z - za) / 3.2)) % 2
+			end
+			local level = ((i + j) % 2) * 2 + sub
+			local extra = LAP * level + (if p.Name == "SquareFlags" then LAP / 2 else 0)
+			-- the tile's own plane through the surface at its four corners
+			-- the footprint on the ground, so laying a tile twice gives the same tile
+			local rv, lv = p.CFrame.RightVector, p.CFrame.LookVector
+			local hx = p.Size.X / 2 * Vector2.new(rv.X, rv.Z).Magnitude
+			local hz = p.Size.Z / 2 * Vector2.new(lv.X, lv.Z).Magnitude
+			local ys = {}
+			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+				table.insert(ys, surf(pc.X + c[1] * hx, pc.Z + c[2] * hz))
+			end
+			local yc = (ys[1] + ys[2] + ys[3] + ys[4]) / 4
+			local pa = ((ys[2] + ys[4]) - (ys[1] + ys[3])) / (4 * hx)
+			local pu = ((ys[3] + ys[4]) - (ys[1] + ys[2])) / (4 * hz)
+			local top = yc + raise + LIFT + 0.1 + extra
+			local tt = (Vector3.xAxis + Vector3.yAxis * pa).Unit
+			local nn = (Vector3.zAxis + Vector3.yAxis * pu).Unit
+			local up = nn:Cross(tt).Unit
+			if up.Y < 0 then
+				up = -up
+			end
+			p.Size = Vector3.new(2 * hx * math.sqrt(1 + pa * pa), p.Size.Y, 2 * hz * math.sqrt(1 + pu * pu))
+			p.CFrame = CFrame.fromMatrix(Vector3.new(pc.X, top, pc.Z) - up * (p.Size.Y / 2), tt, up)
+			moved += 1
+		end
+		-- the limestone kerb round the edge stays at least 0.3 proud of the tiles beside it
+		local lifted = 0
+		for _, p in m:GetChildren() do
+			if not p:IsA("BasePart") or p.Name ~= "SquareKerb" then
+				continue
+			end
+			local pc = p.Position
+			local in2 = Vector2.new(cx - pc.X, cz - pc.Z)
+			if in2.Magnitude < 1e-3 or not inPoly(polyV, Vector2.new(pc.X, pc.Z)) then
+				continue
+			end
+			local q = Vector2.new(pc.X, pc.Z) + in2.Unit * 1.8
+			if inPoly(polyV, q) then
+				local kerbTop = (p.CFrame * Vector3.new(0, p.Size.Y / 2, 0)).Y
+				local want2 = surf(q.X, q.Y) + raise + LIFT + 0.1 + LAP * 4 + 0.3
+				if want2 > kerbTop then
+					p.CFrame += Vector3.new(0, want2 - kerbTop, 0)
+					lifted += 1
+				end
+			end
+		end
+		out[a.name] = string.format(
+			"tiles %d raise %.2f spread %.2f samples %d kerbs lifted %d",
+			moved,
+			raise,
+			raise - low,
+			#samples,
+			lifted
+		)
+	end
+	for _, em in meshes do
+		if em then
+			em:Destroy()
+		end
+	end
+	return out
+end
+
 -- fill and clad are the old part-by-part passes; the floor meshes now carry the material themselves (dressMeshes)
 function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: boolean? }?): { [string]: number }
 	local o = opts or {}
@@ -2014,6 +2242,7 @@ function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: bool
 		end
 	end
 	plaza()
+	AsterPaving.smoothSquares(root)
 	if o.terrain ~= false then
 		for _, e in corridors do
 			lowerTerrain(e)
