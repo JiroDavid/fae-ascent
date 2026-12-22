@@ -17,6 +17,8 @@ local SOIL = Color3.fromHex("523A28")
 local LEN, DEPTH, HIGH = 4.2, 1.7, 1.2
 local SIDE = 6.0
 local OUT = 0.5
+-- tried in turn when a base course stands proud of the wall at the first spot
+local OUTS = { OUT, OUT + 0.4, OUT + 0.8, OUT + 1.2 }
 local HEDGE = Vector3.new(0.42, 0.5, 0.38)
 -- inner leaf layers are dropped: a hedge this small reads the same with the outer cards only
 local DROP = { LeavesDeep = true, LeavesFine = true }
@@ -145,26 +147,33 @@ function AsterDoorPlants.build(): { [string]: any }
 			if not wall or wall.Normal:Dot(face) < 0.85 then
 				continue
 			end
-			local c = wall.Position - Vector3.new(0, 0.9, 0) + face * (OUT + depth / 2)
-			local c2 = Vector2.new(c.X, c.Z)
-			if inCarriageway(segs, c2) then
-				stats.street += 1
-				continue
-			end
-			if nearDoor(c2, len, depth) then
-				stats.door += 1
-				continue
-			end
-			local g = workspace:Raycast(Vector3.new(c.X, c.Y + 4, c.Z), Vector3.new(0, -10, 0), downRays)
-			if not g or g.Normal.Y < 0.96 or math.abs(g.Position.Y - top.Position.Y) > 1.2 then
-				continue
-			end
-			local base = g.Position.Y
-			local frame = CFrame.fromMatrix(Vector3.new(c.X, base, c.Z), lat, Vector3.yAxis)
-			-- exact shapes, not bounding boxes: a building's box reaches well past its walls
-			probe.CFrame = frame * CFrame.new(0, 1.9, 0)
-			if #workspace:GetPartsInPart(probe, overlap) > 0 then
+			-- a plinth or base course below knee height can stand proud of the wall: step the planter out from it
+			local frame: CFrame? = nil
+			for _, out in OUTS do
+				local c = wall.Position - Vector3.new(0, 0.9, 0) + face * (out + depth / 2)
+				local c2 = Vector2.new(c.X, c.Z)
+				if inCarriageway(segs, c2) then
+					stats.street += 1
+					break
+				end
+				if nearDoor(c2, len, depth) then
+					stats.door += 1
+					break
+				end
+				local g = workspace:Raycast(Vector3.new(c.X, c.Y + 4, c.Z), Vector3.new(0, -10, 0), downRays)
+				if not g or g.Normal.Y < 0.96 or math.abs(g.Position.Y - top.Position.Y) > 1.2 then
+					break
+				end
+				local f = CFrame.fromMatrix(Vector3.new(c.X, g.Position.Y, c.Z), lat, Vector3.yAxis)
+				-- exact shapes, not bounding boxes: a building's box reaches well past its walls
+				probe.CFrame = f * CFrame.new(0, 1.9, 0)
+				if #workspace:GetPartsInPart(probe, overlap) == 0 then
+					frame = f
+					break
+				end
 				stats.crowd += 1
+			end
+			if not frame then
 				continue
 			end
 			local m = Instance.new("Model")
