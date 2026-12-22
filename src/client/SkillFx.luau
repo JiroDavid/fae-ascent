@@ -494,9 +494,10 @@ local function cinderfall(root: BasePart, reach: number)
 			rune(out * CFrame.new(0, 0.1, -radius * circle[1]), RUNES[(i + c) % #RUNES + 1], 1, 0.9)
 		end
 	end
-	for i = 1, 40 do
-		local out = floor * CFrame.Angles(0, math.rad(9 * i), 0) * CFrame.new(0, 0.08, -radius * 0.95)
-		Fx.fade(Fx.neon(Vector3.new(radius * 0.16, 0.12, 0.3), out, EMBER), 0.6, {}, 0.8)
+	-- the same unbroken ember ring from 24 wider ticks instead of 40 (the busiest cast, kept modest)
+	for i = 1, 24 do
+		local out = floor * CFrame.Angles(0, math.rad(15 * i), 0) * CFrame.new(0, 0.08, -radius * 0.95)
+		Fx.fade(Fx.neon(Vector3.new(radius * 0.26, 0.12, 0.3), out, EMBER), 0.6, {}, 0.8)
 	end
 	for i = 1, 14 do
 		local out = floor * CFrame.Angles(0, math.rad(i * 360 / 14), 0)

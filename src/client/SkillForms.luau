@@ -1018,7 +1018,8 @@ function Forms.meteor(h)
 			"fx_crack",
 			floor * CFrame.new(0, 0.15, 0),
 			Vector3.new(h.range * 1.1, if h.kind == "earth" then 0.6 else 1.2, h.range * 1.1),
-			if h.kind == "earth" then CRACK else h.el.deep,
+			-- the forge's deep colour is steel grey, which as Neon glows near-white: its crack burns ember instead
+			if h.kind == "earth" then CRACK elseif h.kind == "spark" then VEIN.spark else h.el.deep,
 			if h.kind == "earth" then Enum.Material.SmoothPlastic else nil
 		)
 		if crack then
