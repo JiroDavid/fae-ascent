@@ -140,6 +140,14 @@ local function within(box: { any } | false, p: Vector3): boolean
 	return math.abs(q.X) < half.X and math.abs(q.Y) < half.Y and math.abs(q.Z) < half.Z
 end
 
+-- scratch list for nearest(): its { distance, light } pairs are reused from call to call. Positions are still read
+-- live, because a lamp can move (a light on a prop moved by script or on a character)
+local close: { { any } } = {}
+local pairPool: { { any } } = {}
+local function byDistance(a: { any }, b: { any }): boolean
+	return a[1] < b[1]
+end
+
 local function nearest(
 	set: { [PointLight]: boolean },
 	here: Vector3,
@@ -147,19 +155,27 @@ local function nearest(
 	count: number,
 	held: { [PointLight]: boolean }
 ): { [PointLight]: boolean }
-	local close: { { any } } = {}
+	local found = 0
 	for light in set do
 		local p = where(light)
 		if p then
 			local d = (p - here).Magnitude
 			if d < reach then
-				table.insert(close, { d, light })
+				found += 1
+				local pair = pairPool[found]
+				if not pair then
+					pair = {}
+					pairPool[found] = pair
+				end
+				pair[1], pair[2] = d, light
+				close[found] = pair
 			end
 		end
 	end
-	table.sort(close, function(a, b)
-		return a[1] < b[1]
-	end)
+	for i = #close, found + 1, -1 do
+		close[i] = nil
+	end
+	table.sort(close, byDistance)
 	local keep: { [PointLight]: boolean } = {}
 	local n = 0
 	for i = 1, math.min(#close, count - SLACK) do
@@ -182,6 +198,10 @@ local function nearest(
 			keep[light] = true
 			n += 1
 		end
+	end
+	-- no lights held between calls
+	for i = 1, found do
+		close[i][2] = nil
 	end
 	return keep
 end
