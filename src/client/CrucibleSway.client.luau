@@ -32,7 +32,8 @@ local function run(rig: Model)
 		return
 	end
 	task.wait(2)
-	local pivot, trunnion, axis, lipDir, impact = attr(rig, "Pivot"), attr(rig, "Trunnion"), attr(rig, "Axis"), attr(rig, "LipDir"), attr(rig, "Impact")
+	local pivot, trunnion, axis, lipDir, impact =
+		attr(rig, "Pivot"), attr(rig, "Trunnion"), attr(rig, "Axis"), attr(rig, "LipDir"), attr(rig, "Impact")
 	local swingParts: { BasePart } = {}
 	local swingBase: { CFrame } = {}
 	local bodyParts: { BasePart } = {}
@@ -105,7 +106,7 @@ local function run(rig: Model)
 	local moveParts: { BasePart } = {}
 	local moveCfs: { CFrame } = {}
 	local clock = 0
-	RunService.RenderStepped:Connect(function(dt)
+	RunService.PreRender:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		if not camera or (camera.CFrame.Position - pivot).Magnitude > REACH then
 			return
@@ -113,9 +114,14 @@ local function run(rig: Model)
 		clock += dt
 		local swingA = math.sin(clock * 2 * math.pi / 9) * SWING
 		local swingB = math.sin(clock * 2 * math.pi / 13 + 1.3) * SWING * 0.6
-		local swing = CFrame.new(pivot) * CFrame.fromAxisAngle(axis, swingA) * CFrame.fromAxisAngle(lipDir, swingB) * CFrame.new(-pivot)
+		local swing = CFrame.new(pivot)
+			* CFrame.fromAxisAngle(axis, swingA)
+			* CFrame.fromAxisAngle(lipDir, swingB)
+			* CFrame.new(-pivot)
 		local q = swing * trunnion
-		local rock = CFrame.new(q) * CFrame.fromAxisAngle(axis, math.sin(clock * 2 * math.pi / 7) * ROCK) * CFrame.new(-q)
+		local rock = CFrame.new(q)
+			* CFrame.fromAxisAngle(axis, math.sin(clock * 2 * math.pi / 7) * ROCK)
+			* CFrame.new(-q)
 		local tilt = rock * swing
 		table.clear(moveParts)
 		table.clear(moveCfs)
@@ -141,9 +147,12 @@ local function run(rig: Model)
 				local s1 = (k / segments) ^ 1.5
 				local a = curve(lip, impact, s0)
 				local b = curve(lip, impact, s1)
-				local wob = axis * math.sin(clock * 3.1 + k * 0.9) * 0.45 * s1 + lipDir * math.cos(clock * 2.3 + k * 1.3) * 0.35 * s1
+				local wob = axis * math.sin(clock * 3.1 + k * 0.9) * 0.45 * s1
+					+ lipDir * math.cos(clock * 2.3 + k * 1.3) * 0.35 * s1
 				a += wob
-				b += axis * math.sin(clock * 3.1 + (k + 1) * 0.9) * 0.45 * s1 + lipDir * math.cos(clock * 2.3 + (k + 1) * 1.3) * 0.35 * s1
+				b += axis * math.sin(clock * 3.1 + (k + 1) * 0.9) * 0.45 * s1 + lipDir * math.cos(
+					clock * 2.3 + (k + 1) * 1.3
+				) * 0.35 * s1
 				local dir = (b - a).Unit
 				local len = (b - a).Magnitude + 1.2
 				local cf = CFrame.lookAt((a + b + dir * 1.2) / 2, b + dir * 1.2) * CFrame.Angles(0, math.pi / 2, 0)

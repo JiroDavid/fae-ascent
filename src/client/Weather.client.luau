@@ -63,7 +63,7 @@ local PETALS = {
 }
 local shown = PETALS.Aster
 
-RunService.RenderStepped:Connect(function()
+RunService.PreRender:Connect(function()
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return

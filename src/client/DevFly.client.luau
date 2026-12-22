@@ -63,7 +63,7 @@ player.CharacterAdded:Connect(function()
 	flying = false
 end)
 
-RunService.RenderStepped:Connect(function()
+RunService.PreRender:Connect(function()
 	if not flying then
 		return
 	end
