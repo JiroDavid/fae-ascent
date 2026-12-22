@@ -803,6 +803,86 @@ function ForgeFixups.facades(root: Instance): number
 	return changed
 end
 
+-- Tenements draw their own seeded tone from the same six stones, and 23 pairs within 70 studs still shared a wall
+-- tone. In the same position order, a tenement whose wall tone is already taken by an earlier tenement within 70 studs
+-- moves to the next free tone (never its own second tier tone), and every part in its wall tone follows. Colour only;
+-- a rerun changes nothing.
+local function toneIndex(c: Color3): number
+	for i, t in FACADE_TONES do
+		if math.abs(c.R - t.R) + math.abs(c.G - t.G) + math.abs(c.B - t.B) < 0.004 then
+			return i
+		end
+	end
+	return 0
+end
+
+function ForgeFixups.tenements(root: Instance): number
+	local houses = root:FindFirstChild("Houses")
+	if not houses then
+		return 0
+	end
+	local list = {}
+	for _, h in houses:GetChildren() do
+		local dcf = h:GetAttribute("DwarfCF")
+		local dwarf = h:FindFirstChild("Dwarf")
+		if h:GetAttribute("Dwarf") == "tenement" and typeof(dcf) == "CFrame" and dwarf then
+			local wall, tier = nil :: Color3?, nil :: Color3?
+			for _, p in dwarf:GetDescendants() do
+				if p:IsA("BasePart") then
+					if p.Name == "Wall" and not wall then
+						wall = p.Color
+					elseif p.Name == "Tier" and not tier then
+						tier = p.Color
+					end
+				end
+			end
+			if wall then
+				table.insert(list, {
+					dwarf = dwarf,
+					p = dcf.Position,
+					wall = wall,
+					t = toneIndex(wall),
+					tier = if tier then toneIndex(tier) else 0,
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return if a.p.X == b.p.X then a.p.Z < b.p.Z else a.p.X < b.p.X
+	end)
+	local done: { { p: Vector3, t: number } } = {}
+	local changed = 0
+	for _, e in list do
+		local used = {}
+		for _, q in done do
+			if (q.p - e.p).Magnitude < 70 then
+				used[q.t] = true
+			end
+		end
+		local t = e.t
+		if t > 0 and used[t] then
+			for k = 1, #FACADE_TONES - 1 do
+				local c = (e.t + k - 1) % #FACADE_TONES + 1
+				if not used[c] and (c ~= e.tier or e.tier == e.t) then
+					t = c
+					break
+				end
+			end
+		end
+		if t ~= e.t then
+			local want = FACADE_TONES[t]
+			for _, p in e.dwarf:GetDescendants() do
+				if p:IsA("BasePart") and p.Color == e.wall then
+					p.Color = want
+					changed += 1
+				end
+			end
+		end
+		table.insert(done, { p = e.p, t = t })
+	end
+	return changed
+end
+
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
 	local best, bestD = nil, reach
 	for _, d in root:GetDescendants() do
@@ -878,7 +958,7 @@ function ForgeFixups.run(
 	res.footings = ForgeFixups.wallFootings(root :: Instance)
 	res.mesa = ForgeFixups.mesaGround(root :: Instance) + ForgeFixups.flankColours()
 	res.settled = ForgeFixups.settle(root :: Instance)
-	res.facades = ForgeFixups.facades(root :: Instance)
+	res.facades = ForgeFixups.facades(root :: Instance) + ForgeFixups.tenements(root :: Instance)
 	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
 	if (root :: Instance):FindFirstChild("Props") and (root :: Instance):FindFirstChild("Houses") then
 		res.props = require(script.Parent.ForgeProps).dress({ root = root :: Instance }).placed
