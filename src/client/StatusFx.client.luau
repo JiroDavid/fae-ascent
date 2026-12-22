@@ -5,6 +5,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+-- combat is built in the lab for now (lab/README.md)
+if not require(Shared:WaitForChild("Features")).Combat then
+	return
+end
 local FxMesh = require(Shared.FxMesh)
 local Status = require(Shared.Rules.Status)
 

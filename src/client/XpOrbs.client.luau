@@ -8,6 +8,10 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+-- combat is built in the lab for now (lab/README.md)
+if not require(Shared:WaitForChild("Features")).Combat then
+	return
+end
 local Net = require(Shared.Net)
 local Orbs = require(Shared.Rules.Orbs)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))

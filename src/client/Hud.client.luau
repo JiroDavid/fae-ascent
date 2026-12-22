@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Features = require(Shared.Features)
 local Map = require(Shared.Data.MapLayout)
 local Guide = require(Shared.Rules.Guide)
 local Route = require(Shared.Rules.Route)
@@ -246,7 +247,8 @@ for i = 14, #healthWidths do
 	healthWidths[i] = 176 - (i - 14)
 end
 local healthBar = bar(healthWidths, 9, Theme.health, "HP", 21, 394)
-local manaBar = bar(slant(278, 11), 42, Theme.mana, "MP", 54, 372)
+-- mana only pays for skills, which are in the lab while the main game has no combat
+local manaBar = if Features.Combat then bar(slant(278, 11), 42, Theme.mana, "MP", 54, 372) else nil
 rows(panel, 418, 9, slant(16, 14), Theme.accent, 3)
 
 local xpBack = make("Frame", {
@@ -561,7 +563,9 @@ RunService.PreRender:Connect(function(dt: number)
 
 	local mana = player:GetAttribute("Mana") or 100
 	healthBar(hum.Health, hum.MaxHealth, dt)
-	manaBar(mana, player:GetAttribute("MaxMana") or 100, dt)
+	if manaBar then
+		manaBar(mana, player:GetAttribute("MaxMana") or 100, dt)
+	end
 	stamina(player:GetAttribute("Stamina") or 100, dt)
 
 	if player:GetAttribute("Effects") ~= false then

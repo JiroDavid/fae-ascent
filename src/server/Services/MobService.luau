@@ -31,6 +31,15 @@ local ZONES: { [string]: Zone } = {
 	slime = { centre = centre("meadow"), radius = Map.areas.meadow.r, speed = 8, reach = 4.5, windup = 0.7 },
 	oni = { centre = centre("cloister"), radius = 70, speed = 9, reach = 6.5, windup = 0.8 },
 }
+-- a place with its own marker parts (the lab) puts each kind's zone there: the part's middle, half its width
+local marks = workspace:FindFirstChild("MobSpots")
+for kind, zone in ZONES do
+	local mark = marks and marks:FindFirstChild(kind)
+	if mark and mark:IsA("BasePart") then
+		zone.centre = mark.Position * Vector3.new(1, 0, 1)
+		zone.radius = mark.Size.X / 2
+	end
+end
 
 local MobService = {}
 local folder: Folder

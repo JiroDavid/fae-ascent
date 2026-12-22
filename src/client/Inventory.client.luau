@@ -1,5 +1,5 @@
 --!strict
--- B: the bag, with weapons, items and story items
+-- B: the bag, with weapons, items and story items (no weapons tab while combat is in the lab)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -11,6 +11,7 @@ local Recipes = require(Shared.Data.Recipes)
 local WeaponTypes = require(Shared.Data.WeaponTypes)
 local ItemModel = require(Shared.ItemModel)
 local Net = require(Shared.Net)
+local Features = require(Shared.Features)
 local Progression = require(Shared.Rules.Progression)
 local Weapon = require(Shared.Rules.Weapon)
 local Art = require(script.Parent:WaitForChild("SkillArt"))
@@ -41,9 +42,13 @@ local TABS: { Tab } = {
 	},
 	{ name = "Story", kinds = { quest = "Story item" }, empty = "Items from story quests will be kept here." },
 }
+-- weapons are built and tested in the lab until combat comes back, they stay in the save meanwhile
+if not Features.Combat then
+	table.remove(TABS, 1)
+end
 
 local player = Players.LocalPlayer
-local equip = Net.event("EquipWeapon")
+local equip = if Features.Combat then Net.event("EquipWeapon") else nil
 local profile: Progression.Profile? = nil
 local tab = 1
 local selected: string? = nil
@@ -340,7 +345,7 @@ end
 
 local function owned(p: Progression.Profile): { { id: string, count: number } }
 	local out = {}
-	if tab == 1 then
+	if TABS[tab].kinds.weapon then
 		local spare = if Items[p.weapon.id] then { p.weapon.id } else {}
 		for id in p.weapons do
 			if Items[id] then
@@ -472,7 +477,7 @@ for i, entry in TABS do
 end
 use.Activated:Connect(function()
 	local p = profile
-	if p and selected and p.weapon.id ~= selected and Weapon.canUse(p.race, selected) then
+	if equip and p and selected and p.weapon.id ~= selected and Weapon.canUse(p.race, selected) then
 		equip:FireServer(selected)
 	end
 end)
@@ -532,10 +537,12 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	local p = data.character
 	profile = p
 	local now: { [string]: boolean } = {}
-	for id in p.weapons do
-		now[id] = true
+	if Features.Combat then
+		for id in p.weapons do
+			now[id] = true
+		end
+		now[p.weapon.id] = true
 	end
-	now[p.weapon.id] = true
 	for id in p.inventory do
 		if Items[id] and Items[id].kind == "quest" then
 			now[id] = true

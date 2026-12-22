@@ -454,7 +454,7 @@ function CombatService.start(mobs: Folder)
 	local dummies = Instance.new("Folder")
 	dummies.Name = "Dummies"
 	dummies.Parent = workspace
-	local function spawnDummy(position: Vector3)
+	local function spawnDummy(at: CFrame)
 		local model = Players:CreateHumanoidModelFromDescriptionAsync(
 			Instance.new("HumanoidDescription"),
 			Enum.HumanoidRigType.R15
@@ -466,7 +466,7 @@ function CombatService.start(mobs: Folder)
 				d.Anchored = true
 			end
 		end
-		model:PivotTo(CFrame.lookAt(position, Vector3.new(Map.spawn[1], position.Y, Map.spawn[2])))
+		model:PivotTo(at)
 		model.Parent = dummies
 		local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 		-- tough enough to practise whole combos on
@@ -475,11 +475,22 @@ function CombatService.start(mobs: Folder)
 		hum.Died:Once(function()
 			task.wait(2)
 			model:Destroy()
-			spawnDummy(position)
+			spawnDummy(at)
 		end)
 	end
-	for _, spot in Map.dummies do
-		task.spawn(spawnDummy, Vector3.new(spot[1], Map.height(spot[1], spot[2]) + 3, spot[2]))
+	-- a place with its own marker parts (the lab) stands its dummies there, the main map uses the yard spots
+	local marks = workspace:FindFirstChild("DummySpots")
+	if marks then
+		for _, mark in marks:GetChildren() do
+			if mark:IsA("BasePart") then
+				task.spawn(spawnDummy, mark.CFrame)
+			end
+		end
+	else
+		for _, spot in Map.dummies do
+			local position = Vector3.new(spot[1], Map.height(spot[1], spot[2]) + 3, spot[2])
+			task.spawn(spawnDummy, CFrame.lookAt(position, Vector3.new(Map.spawn[1], position.Y, Map.spawn[2])))
+		end
 	end
 end
 

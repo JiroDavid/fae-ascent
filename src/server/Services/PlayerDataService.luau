@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
@@ -35,11 +36,13 @@ function PlayerData.changed(player: Player)
 		return
 	end
 	local character = account.slots[account.active]
-	player:SetAttribute("Armed", character.weapon.id ~= "")
+	-- nothing is held while combat is out of the main game, the weapon stays in the save
+	local armed = Features.Combat and character.weapon.id ~= ""
+	player:SetAttribute("Armed", armed)
 	player:SetAttribute("Level", character.level)
 	-- everybody else needs these to draw how this player moves
 	player:SetAttribute("Race", character.race)
-	local item = Items[character.weapon.id]
+	local item = if armed then Items[character.weapon.id] else nil
 	player:SetAttribute("WeaponType", item and item.weaponType)
 	changed:FireClient(player, {
 		character = character,

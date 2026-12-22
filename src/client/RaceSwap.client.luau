@@ -11,6 +11,7 @@ end
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Races = require(Shared.Data.Races)
 local Net = require(Shared.Net)
+local Features = require(Shared.Features)
 local Art = require(script.Parent:WaitForChild("SkillArt"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -88,25 +89,28 @@ action.Pressed:Connect(function()
 	Screens.toggle(window)
 end)
 
-local maxed = Theme.make("TextButton", {
-	Name = "MaxTree",
-	Text = "Max skills (P)",
-	Font = Enum.Font.GothamBold,
-	TextSize = 15,
-	TextColor3 = Color3.fromRGB(48, 30, 8),
-	BackgroundColor3 = Color3.fromRGB(240, 190, 84),
-	BorderSizePixel = 0,
-	Position = UDim2.new(1, -524, 0, 8),
-	Size = UDim2.fromOffset(116, 32),
-}, layer)
-Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, maxed)
-local most = Theme.make("InputAction", { Name = "MaxTree" }, context)
-Theme.make("InputBinding", { KeyCode = Enum.KeyCode.P }, most)
-Theme.make("InputBinding", { UIButton = maxed }, most)
-local learnAll = Net.event("DevMaxTree")
-most.Pressed:Connect(function()
-	learnAll:FireServer()
-end)
+-- the skill tree lives in the lab while the main game has no combat
+if Features.Combat then
+	local maxed = Theme.make("TextButton", {
+		Name = "MaxTree",
+		Text = "Max skills (P)",
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(48, 30, 8),
+		BackgroundColor3 = Color3.fromRGB(240, 190, 84),
+		BorderSizePixel = 0,
+		Position = UDim2.new(1, -524, 0, 8),
+		Size = UDim2.fromOffset(116, 32),
+	}, layer)
+	Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, maxed)
+	local most = Theme.make("InputAction", { Name = "MaxTree" }, context)
+	Theme.make("InputBinding", { KeyCode = Enum.KeyCode.P }, most)
+	Theme.make("InputBinding", { UIButton = maxed }, most)
+	local learnAll = Net.event("DevMaxTree")
+	most.Pressed:Connect(function()
+		learnAll:FireServer()
+	end)
+end
 
 Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: { race: string } })
 	for id, rim in rims do

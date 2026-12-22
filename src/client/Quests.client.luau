@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Features = require(Shared.Features)
 local Items = require(Shared.Data.Items)
 local Npcs = require(Shared.Data.Npcs)
 local Quests = require(Shared.Data.Quests)
@@ -190,7 +191,8 @@ local function show()
 		end
 	end
 	for id, recipe in Recipes do
-		if recipe.npc == npc and p.weapon.id ~= "" and p.weapon.upgrade == recipe.upgradeFrom then
+		-- blade upgrades wait in the lab with the weapons
+		if Features.Combat and recipe.npc == npc and p.weapon.id ~= "" and p.weapon.upgrade == recipe.upgradeFrom then
 			local cost = {}
 			local ready = p.coins >= recipe.coins
 			for item, n in recipe.cost do

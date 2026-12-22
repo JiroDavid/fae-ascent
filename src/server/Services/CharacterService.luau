@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Features = require(ReplicatedStorage.Shared.Features)
 local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Outfits = require(ReplicatedStorage.Shared.Data.Outfits) :: any
@@ -49,7 +50,7 @@ local function edge(from: number, to: number, energy: Color3, linger: number): B
 	return blade
 end
 
-local function arm(char: Model, character: Progression.Profile)
+local function arm(char: Model, character: Progression.Profile, tier: string?)
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	local function attach(p: BasePart, offset: CFrame, hand: BasePart)
 		p.Anchored = false
@@ -66,7 +67,7 @@ local function arm(char: Model, character: Progression.Profile)
 		p.Parent = char
 	end
 	local id = character.weapon.id
-	for _, piece in ItemModel.build(id) do
+	for _, piece in ItemModel.build(id, tier) do
 		piece.part.Name = "Weapon"
 		attach(piece.part, piece.offset, if piece.left then left else right)
 	end
@@ -86,6 +87,16 @@ end
 
 local CharacterService = {}
 local busy: { [Player]: boolean } = {}
+-- a tier shown instead of the item's own, so the lab can hold every tier of a weapon
+local previewTier: { [Player]: string } = {}
+Players.PlayerRemoving:Connect(function(player)
+	previewTier[player] = nil
+end)
+
+-- skills only count while combat is on; in the main game they wait in the save for the lab work to come back
+local function bonus(character: Progression.Profile, stat: any): number
+	return if Features.Combat then SkillTree.bonus(character.skills, stat) else 0
+end
 
 -- puts the weapon and level health on the current character
 -- keepWounds stops skill changes from working as a free heal
@@ -96,24 +107,32 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	if not (char and character and hum) or hum.Health <= 0 then
 		return
 	end
-	local maxHealth =
-		math.round(Progression.stats(character.level).maxHealth * (1 + SkillTree.bonus(character.skills, "maxHealth")))
+	local maxHealth = math.round(Progression.stats(character.level).maxHealth * (1 + bonus(character, "maxHealth")))
 	if hum.MaxHealth ~= maxHealth then
 		local share = if keepWounds then hum.Health / hum.MaxHealth else 1
 		hum.MaxHealth = maxHealth
 		hum.Health = maxHealth * share
 	end
 	-- walking and stamina run on the player's own machine
-	player:SetAttribute("Swift", SkillTree.bonus(character.skills, "moveSpeed"))
-	player:SetAttribute("Tireless", SkillTree.bonus(character.skills, "stamina"))
-	local held = character.race .. ":" .. character.weapon.id
+	player:SetAttribute("Swift", bonus(character, "moveSpeed"))
+	player:SetAttribute("Tireless", bonus(character, "stamina"))
+	-- no weapon in hand while combat is out of the main game
+	local id = if Features.Combat then character.weapon.id else ""
+	local tier = previewTier[player]
+	local held = character.race .. ":" .. id .. ":" .. (tier or "")
 	if char:GetAttribute("Held") ~= held then
 		char:SetAttribute("Held", held)
 		disarm(char)
-		if character.weapon.id ~= "" then
-			arm(char, character)
+		if id ~= "" then
+			arm(char, character, tier)
 		end
 	end
+end
+
+-- nil goes back to the item's own tier
+function CharacterService.previewTier(player: Player, tier: string?)
+	previewTier[player] = tier
+	CharacterService.refresh(player, true)
 end
 
 local function dress(player: Player, char: Model)

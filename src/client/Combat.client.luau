@@ -1,4 +1,6 @@
 --!strict
+-- swings, skills, charge, block and hits for the local player, plus its walk under them. Only in the lab for now:
+-- the main game runs Explore.client (camera and walk) in its place.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -6,6 +8,9 @@ local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+if not require(Shared:WaitForChild("Features")).Combat then
+	return
+end
 local Gaits = require(Shared.Data.Gaits)
 local Moves = require(Shared.Data.Poses) :: any
 local Swings = require(Shared.Data.Swings)
@@ -27,6 +32,7 @@ local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
 local SwingFx = require(script.Parent:WaitForChild("SwingFx"))
+local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local neon, fade, sparks, arc, ring = Fx.neon, Fx.fade, Fx.sparks, Fx.arc, Fx.ring
 local strike = Net.event("UseMove")
 local hitFx = Net.event("HitFx")
@@ -55,7 +61,6 @@ local JOINTS = {
 	"RightWrist",
 }
 
-local shake = 0
 local Audio = Instance.new("AudioDeviceOutput")
 Audio.Parent = camera
 local function sound(id: number, volume: number, speed: number?, looped: boolean?)
@@ -225,7 +230,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		end
 		local huge = rule.form == "meteor" or rule.form == "slam"
 		sound(128314503038887, 0.7, if huge then 0.55 else 0.9)
-		shake = math.max(shake, if rule.form == "meteor" then 1.8 elseif huge then 1.2 else 0.5)
+		ShoulderCamera.kick(if rule.form == "meteor" then 1.8 elseif huge then 1.2 else 0.5)
 		return
 	end
 	if move.keys[1].body then
@@ -247,7 +252,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		if move.fx == "slam" or move.fx == "maul" or move.fx == "bash" or move.fx == "tide" or move.fx == "rift" then
 			sound(128314503038887, 0.6, if move.fx == "slam" then 0.6 else 0.85)
 		end
-		shake = math.max(shake, move.shake or 0.25)
+		ShoulderCamera.kick(move.shake or 0.25)
 		return
 	end
 	local skill = Fx.skills[move.name]
@@ -255,7 +260,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		local id = moveId(move.name)
 		skill(root, 1 + bonus("reach", id))
 		sound(128314503038887, 0.7, if move.leap then 0.6 else 0.85)
-		shake = if move.leap then 1.5 else 0.7
+		ShoulderCamera.setShake(if move.leap then 1.5 else 0.7)
 		return
 	end
 	if move.fx == "nova" then
@@ -266,7 +271,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		arc(cf * CFrame.new(0, 0.3, -2), 5, move.tilt, ENERGY, 3, cf.LookVector * 36, 0.6)
 		arc(cf * CFrame.new(0, 0.3, 0), 4, move.tilt, PALE, 1, cf.LookVector * 30, 0.5)
 		sparks((cf * CFrame.new(0, 0, -3)).Position, ENERGY, 30, 22)
-		shake = 0.55
+		ShoulderCamera.setShake(0.55)
 	elseif move.fx == "dash" then
 		local mid = cf * CFrame.new(0, 0, 12)
 		for i = 1, 7 do
@@ -276,7 +281,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 			fade(line, 0.35, { Size = Vector3.new(0.02, 0.02, 30) })
 		end
 		arc(cf, 6, 8, ENERGY, 2, nil, 0.35)
-		shake = 0.5
+		ShoulderCamera.setShake(0.5)
 	elseif move.fx == "nova" then
 		local at = cf.Position - Vector3.new(0, 2.7, 0)
 		local orb = neon(Vector3.one * 3, CFrame.new(at), PALE, Enum.PartType.Ball)
@@ -308,7 +313,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		cc.Parent = game:GetService("Lighting")
 		TweenService:Create(cc, TweenInfo.new(0.35), { Brightness = 0, TintColor = Color3.new(1, 1, 1) }):Play()
 		Debris:AddItem(cc, 0.4)
-		shake = 1.6
+		ShoulderCamera.setShake(1.6)
 	end
 end
 
@@ -746,7 +751,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 				winding.stage = stage
 				ChargeFx.reached(at, body.Position - Vector3.new(0, 2.8, 0), ENERGY, stage)
 				sound(8454586330, 0.35 + stage * 0.1, 1 + stage * 0.35)
-				shake = math.max(shake, 0.15 * stage)
+				ShoulderCamera.kick(0.15 * stage)
 			end
 			local share = winding.time / winding.stages[2]
 			ChargeFx.gather(at, ENERGY, stage, share, Rules[winding.id].bolt ~= nil)
@@ -944,127 +949,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 end)
 
--- over-the-shoulder lock camera, on by default
-local UserInputService = game:GetService("UserInputService")
-local SHOULDER = Vector3.new(2.2, 0.9, 0)
-local locked = true
-local offset = Vector3.zero
-
--- five fixed zoom stops: closest is right over the shoulder, default is the old distance, furthest is slightly out
-local ZOOM_STEPS = { 4.5, 6.5, 8.5, 11, 13.5 }
-local zoomIndex = 4
-local zoomDist = ZOOM_STEPS[zoomIndex]
-local clearFraction = 1
-
-local function applyZoom(distance: number)
-	player.CameraMinZoomDistance = 0.5
-	player.CameraMaxZoomDistance = distance
-	player.CameraMinZoomDistance = distance
-end
-
-local function applyLock()
-	applyZoom(zoomDist)
-	if not locked then
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	end
-end
-applyLock()
-bind("CameraLock", { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 }, function()
-	locked = not locked
-	applyLock()
-end)
-
-UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
-	if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel then
-		return
-	end
-	local nextIndex = math.clamp(zoomIndex - math.sign(input.Position.Z), 1, #ZOOM_STEPS)
-	zoomIndex = nextIndex
-end)
-
-local camParams = RaycastParams.new()
-camParams.FilterType = Enum.RaycastFilterType.Exclude
-camParams.RespectCanCollide = false
-
--- distance from the head to the first solid thing on the way to the camera, so walls pull the camera in
-local function clearDistance(origin: Vector3, target: Vector3, char: Model): number
-	local direction = target - origin
-	local total = direction.Magnitude
-	if total < 0.01 then
-		return total
-	end
-	local ignore: { Instance } = { char }
-	local npcs = workspace:FindFirstChild("Npcs")
-	if npcs then
-		table.insert(ignore, npcs)
-	end
-	for _ = 1, 6 do
-		camParams.FilterDescendantsInstances = ignore
-		local hit = workspace:Raycast(origin, direction, camParams)
-		if not hit then
-			return total
-		end
-		local part = hit.Instance
-		if part:IsA("Terrain") or (part.CanCollide and part.Transparency < 0.9) then
-			return hit.Distance
-		end
-		table.insert(ignore, part)
-	end
-	return total
-end
-
-RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (hum and root) then
-		return
-	end
-	shake = math.max(0, shake - dt * 3.5)
-	-- ease toward the chosen zoom stop; the engine's default replicates in late, so hold the limit
-	local stopDist = ZOOM_STEPS[zoomIndex]
-	zoomDist += (stopDist - zoomDist) * math.min(1, dt * 10)
-	if math.abs(stopDist - zoomDist) < 0.02 then
-		zoomDist = stopDist
-	end
-	if player.CameraMaxZoomDistance ~= zoomDist then
-		applyZoom(zoomDist)
-	end
-	offset = offset:Lerp(if locked then SHOULDER else Vector3.zero, math.min(1, dt * 12))
-	local jolt = if player:GetAttribute("Shake") == false then 0 else shake
-	local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2
-	camera.CFrame *= CFrame.new(
-		offset + Vector3.new(math.random() - 0.5, math.random() - 0.5, drift * 0) * jolt + Vector3.new(0, 0, drift)
-	)
-	-- the shoulder offset is applied after the engine's own wall check, so check again from the head
-	local head = root.Position + Vector3.new(0, 1.6, 0)
-	local wanted = camera.CFrame.Position
-	local full = (wanted - head).Magnitude
-	if full > 0.5 then
-		local free = math.max(clearDistance(head, wanted, char :: Model) - 0.45, 1.2)
-		local fraction = math.min(1, free / full)
-		if fraction < clearFraction then
-			clearFraction = fraction
-		else
-			clearFraction += (fraction - clearFraction) * math.min(1, dt * 6)
-		end
-		if clearFraction < 0.999 then
-			camera.CFrame = camera.CFrame - wanted + (head + (wanted - head) * clearFraction)
-		end
-	end
-	local alive = hum.Health > 0
-	local ui = player:GetAttribute("UIOpen") == true
-	hum.AutoRotate = not locked or ui
-	if ui then
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	elseif locked and alive then
-		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
-		if look.Magnitude > 0.01 then
-			root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
-		end
-	end
-end)
+ShoulderCamera.start()
 
 hitFx.OnClientEvent:Connect(
 	function(position: Vector3, damage: number, attacker: number, kind: string?, model: Instance?, crit: boolean?)
@@ -1092,7 +977,7 @@ hitFx.OnClientEvent:Connect(
 			local rule = current and Rules[moveId(current.move.name)]
 			-- something thrown lands while the next swing is already going
 			freeze = if current and not (rule and rule.bolt) then current.move.stop or 0.07 else 0
-			shake = math.max(shake, 0.3)
+			ShoulderCamera.kick(0.3)
 		end
 		sound(128314503038887, 0.5, math.random(95, 115) / 100)
 		sparks(position, PALE, 22, 28)
@@ -1115,7 +1000,7 @@ Net.event("Blocked").OnClientEvent:Connect(function(from: Vector3, perfect: bool
 	sparks(at, if perfect then Color3.fromRGB(255, 232, 150) else PALE, if perfect then 60 else 24, 34)
 	local shove = if perfect then 0 else 22
 	root.AssemblyLinearVelocity -= way * shove
-	shake = math.max(shake, if perfect then 1 else 0.6)
+	ShoulderCamera.kick(if perfect then 1 else 0.6)
 	if perfect then
 		local wave = neon(Vector3.one * 2, CFrame.new(at), PALE, Enum.PartType.Ball)
 		wave.Transparency = 0.5

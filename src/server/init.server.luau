@@ -1,5 +1,6 @@
 --!strict
 local Services = script.Services
+local Features = require(game:GetService("ReplicatedStorage").Shared.Features)
 local PlayerData = require(Services.PlayerDataService)
 local AnalyticsLog = require(Services.AnalyticsLog)
 
@@ -8,8 +9,12 @@ game:GetService("Players").PlayerAdded:Connect(function(player)
 	AnalyticsLog.step(player, "join")
 end)
 require(Services.CharacterService).start()
-local mobs = require(Services.MobService).start()
-require(Services.CombatService).start(mobs)
+-- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back
+if Features.Combat then
+	require(Services.CombatAssets).ensure()
+	local mobs = require(Services.MobService).start()
+	require(Services.CombatService).start(mobs)
+end
 require(Services.SkillService).start()
 require(Services.NpcService).start()
 require(Services.GatherService).start()

@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Features = require(ReplicatedStorage.Shared.Features)
 local Ranks = require(ReplicatedStorage.Shared.Data.Ranks)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
@@ -44,6 +45,10 @@ function SkillService.start()
 		local ok = Race.choose(character, id, RunService:IsStudio())
 		return ok
 	end)
+	-- the skill tree and weapons are built in the lab until combat comes back, so their remotes do not exist here
+	if not Features.Combat then
+		return
+	end
 	handle("UnlockSkill", function(character, id)
 		if type(id) ~= "string" then
 			return false

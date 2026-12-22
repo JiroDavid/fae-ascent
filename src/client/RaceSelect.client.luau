@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Features = require(Shared.Features)
 local Items = require(Shared.Data.Items)
 local Races = require(Shared.Data.Races)
 local Skills = require(Shared.Data.Skills)
@@ -151,13 +152,19 @@ local function show()
 	local race = Races[selected]
 	crest.BackgroundColor3 = colourOf(selected)
 	name.Text, role.Text, about.Text = race.name, race.role, race.description
-	gift.Text = `Weapon: {race.weapon}\nFree: {Items[race.training].name}`
+	-- no weapon is handed out and no skill tree is open while combat is in the lab
+	gift.Text = if Features.Combat
+		then `Weapon: {race.weapon}\nFree: {Items[race.training].name}`
+		else `Weapon: {race.weapon}`
 	for _, stat in STATS do
 		local points = (race.stats :: any)[stat.key]
 		bars[stat.key].fill.Size = UDim2.fromScale(points / MOST, 1)
 		bars[stat.key].value.Text = tostring(points)
 	end
-	note.Text = if hasTree[selected] then "Skill tree ready." else "This race's skill tree is still being made."
+	note.Text = if not Features.Combat
+		then ""
+		elseif hasTree[selected] then "Skill tree ready."
+		else "This race's skill tree is still being made."
 	local yours = owned == selected
 	choose.Text = if yours then "This is your race" elseif waiting then "..." else `Choose {race.name}`
 	choose.BackgroundColor3 = if yours then Color3.fromRGB(150, 150, 154) else Theme.accent
