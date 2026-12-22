@@ -61,6 +61,36 @@ ForgeFixups.MOVES = {
 		to = CFrame.new(2165.167, 87.199, -3228.274, -0.0369249508, 0, 0.999318063, 0, 1, 0, -0.999318063, 0, -0.0369249508),
 		why = "ember tree stood on the cliff face (ground 36 to 78 under its crown), trunk 8 studs clear of the rock; now on the cliff-top edge, trunk 1.4 into the ground",
 	},
+	{
+		name = "FTrough",
+		from = Vector3.new(2176.967, 64.504, -3467.250),
+		to = CFrame.new(2182.118, 64.001, -3456.411, 0.429229, 0, -0.903196, 0, 1, 0, 0.903196, 0, 0.429229),
+		why = "stood 8 studs out in front of the FHouseB 2186,65,-3472 door; slid along the facade out of the doorway lane onto flat ground",
+	},
+	{
+		name = "FTrough",
+		from = Vector3.new(1379.848, 40.638, -3864.976),
+		to = CFrame.new(1393.699, 40.003, -3867.013, 0.989362, 0, 0.145477, 0, 1, 0, -0.145477, 0, 0.989362),
+		why = "stood 8 studs out in front of the FHouseB 1378,41,-3875 door; slid along the facade out of the doorway lane onto flat ground",
+	},
+	{
+		name = "Barrel",
+		from = Vector3.new(1719.360, 51.763, -3796.010),
+		to = CFrame.new(1723.793, 51.629, -3793.697, 0.886544, 0, -0.462644, 0, 1, 0, 0.462644, 0, 0.886544),
+		why = "stood 8 studs out in front of the FHouseD 1711,51,-3789 door; slid along the facade out of the doorway lane onto flat ground",
+	},
+	{
+		name = "FTrough",
+		from = Vector3.new(1932.543, 52.847, -3738.667),
+		to = CFrame.new(1944.512, 52.003, -3731.403, 0.854884, 0, -0.518820, 0, 1, 0, 0.518820, 0, 0.854884),
+		why = "stood 8 studs out in front of the FHouseB 1937,53,-3747 door; slid along the facade out of the doorway lane onto flat ground",
+	},
+	{
+		name = "FTrough",
+		from = Vector3.new(1654.569, 53.387, -3963.229),
+		to = CFrame.new(1645.958, 52.003, -3949.744, -0.538197, 0, -0.842819, 0, 1, 0, 0.842819, 0, -0.538197),
+		why = "stood 8 studs out in front of the FHouseB 1663,53,-3958 door; slid along the facade out of the doorway lane onto flat ground",
+	},
 } :: { Move }
 
 -- kit lamps whose pools ran together at night (checked with Play screenshots at ClockOverride 22); the client still
