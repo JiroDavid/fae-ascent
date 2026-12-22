@@ -507,3 +507,55 @@ agents); gain is the convex-decomposition data of 96,867 meshes.
 2. Triangles at over_elder, elder_08, dock_elder (24-39M) are Trees (22 MeshIds of 200-3,184 triangles, 4.9M
    at elder_03 alone) and houses; RenderFidelity is already Automatic, so fewer triangles means lighter tree
    meshes or SLIM (lever 7), both visible decisions.
+
+## Moonmere optimisation results (agent A3, 2026-12-22)
+
+Scope: `workspace.MoonVibe` and `workspace.MoonHarbour` (114,474 BaseParts). Rules in
+`src/server/Map/PerfPassMoonmere.luau`, called at the end of `MoonVibeBuild.build`, `MoonVibeBuild.retown` and
+`MoonHarbourSetting.build`, and applied in Edit with `tools/perf_apply_moonmere.luau` (idempotent: a re-run changes
+0 parts). Revert: `PerfPassMoonmere.revert("shadow" | "box" | "touch")`. Change log: `art/out/perf/changes_moonmere.json`.
+
+| Lever | Rule | Parts |
+|---|---|---|
+| 1 CastShadow off | Transparency 1 (1,904) or under 2 studs on every axis (6,854); not inside a Humanoid rig. Old value kept as `Perf_CastShadow = true` | 8,758 of 76,654 casters (11.4 percent; Houses 7,003, Lamps 940, Props 284, Lanterns 195) |
+| 2a CollisionFidelity Box | MeshPart with CanCollide, CanQuery and CanTouch all false (all were Default; Moonmere had no Box meshes, so revert needs no per-part record) | 69,192 |
+| 2b CanTouch off | non-collidable, not a Seat; only MoonMachiya `Beam` (610) and `Sill` (16). No runtime script uses Touched on decor. `Perf_CanTouch = true` | 626 |
+
+Not changed: CanCollide anywhere; CanQuery (ShoulderCamera raycasts with `RespectCanCollide = false`, so non-collidable
+pines and lamp posts with CanQuery true pull the camera in; switching it off would change the camera); Interior parts
+over 2 studs (room lamps shadow them when the camera is inside); house shells, which are the main night shadow cost
+(turning off all of Houses outside interiors cut the moon_int_01 night shadow pass from about 4.1-5.5M to 2.6M in a
+client test, but those are the shadows the lamps are meant to show). Lever 3: Moonmere uses 445 MeshIds (59 used once)
+and only one duplicate pair (`Bark`, 14 parts), so mesh merging has nothing to gain.
+
+Lever 1, same-session A/B in Play (client sets the 8,758 parts back to CastShadow true, measures, then off again;
+shadow = largest of 3 SceneAnalysis samples):
+
+| Spot | clock | lever off: shadow tris / draws | lever on: shadow tris / draws | total tris off / on | total draws off / on |
+|---|---|---|---|---|---|
+| moon_07 | 22 | 3,529,220 / 663 | 3,388,972 / 637 (repeat 3,389,006 / 637) | 14,733,610 / 14,594,620 | 2,115 / 2,088 |
+| moon_01 | 22 | 5,734,604 / 1,043 | 5,488,962 / 956 (repeat 5,593,556 / 1,004) | 6,235,748 / 5,987,938 | 1,827 / 1,731 |
+
+So about -140k to -245k shadow triangles (-4 percent) and -26 to -87 shadow draws per night street view. Frame,
+render CPU and GPU ms could not be measured: during every session Studio was shared with three other agents and ran
+at 250-1,500 ms frames (avg over 120 frames), so those columns are noise and are left out. By day the sun shadow map is
+cached, so the day gain did not show in single samples. Lever 2 has no render effect; its gain (no convex-decomposition
+collision data for 69,192 meshes) is memory and load time, and Studio's Edit memory tags did not move measurably
+(PhysicsParts 4,729 MB before, 4,741 MB after, within noise; PhysicsCollision reads 0 in Edit).
+
+Visual check (954x764, `tools/perf_diff.py` gated metric; references in `art/out/perf/before/`, afters in
+`art/out/perf/after/`, same-session lever-off shots in `art/out/perf/moon_ab/`):
+
+| Image | vs before | lever on vs lever off, same session | note |
+|---|---|---|---|
+| moon_int_01_night | 0.04 PASS | - | |
+| moon_01_night | 0.53 PASS | - | client trial with the same rule also 0.53 |
+| moon_int_01 | 3.03 FAIL | 0.06 PASS | the lever-off shot fails the same way (3.08): session drift, not the lever |
+| moon_01 | 2.17 FAIL | - | every differing pixel in the sky band (clouds 13.5 percent of the top eighth, rows below 0.0-0.6) |
+| dock_moon | 1.66 FAIL | 1.30 PASS | sky band 9.9 percent, street rows 0.0-0.7 |
+| moon_07 | 6.50 FAIL | 2.79 | before shows the far cliff that had not streamed in yet; on vs off differs only in the horizon band (18.2 percent), town rows 0.0 |
+
+Not captured (Studio could not return a client screenshot for most attempts and the play lock was contended):
+moon_02 and moon_03 day and night, moon_04, moon_05, moon_06, moon_07 night, moon_08, over_moon. The A/B tests show
+the lever changes no pixel in the town at the spots that were captured; a re-capture of the rest on a quiet Studio is
+still owed.
