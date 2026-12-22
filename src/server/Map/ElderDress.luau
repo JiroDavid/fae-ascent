@@ -739,13 +739,123 @@ function ElderDress.glowFlora(root: Instance): { [string]: number }
 	return res
 end
 
+-- rootBridges(): living root footbridges (art/elder_rootbridge.py) over stream gaps that had no crossing, each between
+-- two banks of about the same height with a street within a few studs of at least one end. The model is stretched
+-- along the span to the gap; the deck gets box colliders that follow its arch. The rails, tendrils and flares do not
+-- collide: rail colliders left a deck about 5 wide that the pathfinding grid closed at some turns, and a fall off the
+-- low deck only lands in a shallow stream. No light. Each bridge is ElderVibe.Bridges.ERootBridge with the RootBridge attribute;
+-- a rerun replaces them.
+ElderDress.ROOT_BRIDGE = 98715885594174
+-- bank to bank, at the last dry ground on each side
+local ROOT_SPANS = {
+	{ Vector3.new(-6084, 0, -160), Vector3.new(-6084, 0, -136) },
+	{ Vector3.new(-5288, 0, 408), Vector3.new(-5288, 0, 432) },
+	{ Vector3.new(-4820, 0, 448), Vector3.new(-4800, 0, 448) },
+}
+local RB_HALF, RB_RISE = 15, 1.4
+
+local function rbArch(x: number): number
+	return math.max(RB_RISE * (1 - (x / 13) ^ 2), -0.6)
+end
+
+function ElderDress.rootBridges(root: Instance): { [string]: number }
+	local res = { placed = 0, skipped = 0 }
+	local bridges = root:FindFirstChild("Bridges")
+	if not bridges then
+		return res
+	end
+	for _, m in bridges:GetChildren() do
+		if m:GetAttribute("RootBridge") then
+			m:Destroy()
+		end
+	end
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(ElderDress.ROOT_BRIDGE)
+	end)
+	if not ok or not asset then
+		return res
+	end
+	local parts: { MeshPart } = {}
+	for _, d in asset:GetDescendants() do
+		if d:IsA("MeshPart") then
+			table.insert(parts, d)
+		end
+	end
+	local LOOK = {
+		Root = { Color3.fromRGB(128, 100, 74), Enum.Material.Wood },
+		Bark = { Color3.fromRGB(70, 52, 36), Enum.Material.Wood },
+		Stone = { Color3.fromRGB(150, 148, 128), Enum.Material.Slate },
+		Moss = { Color3.fromRGB(78, 104, 52), Enum.Material.Grass },
+	}
+	for i, span in ROOT_SPANS do
+		local ha = workspace:Raycast(Vector3.new(span[1].X, 400, span[1].Z), Vector3.new(0, -600, 0), terrainOnly)
+		local hb = workspace:Raycast(Vector3.new(span[2].X, 400, span[2].Z), Vector3.new(0, -600, 0), terrainOnly)
+		local ga, gb = ha and ha.Position.Y, hb and hb.Position.Y
+		if not ga or not gb or math.abs(ga - gb) > 3 then
+			res.skipped += 1
+			continue
+		end
+		local a, b = Vector3.new(span[1].X, 0, span[1].Z), Vector3.new(span[2].X, 0, span[2].Z)
+		local dir = (b - a).Unit
+		-- the mean bank height: on a steep bank the deck ends sink into the slope instead of standing proud of it
+		local mid = (a + b) / 2 + Vector3.new(0, (ga + gb) / 2, 0)
+		local frame = CFrame.fromMatrix(mid, dir, Vector3.yAxis)
+		local sx = math.clamp(((b - a).Magnitude + 6) / (2 * RB_HALF), 0.8, 1.25)
+		local model = Instance.new("Model")
+		model.Name = "ERootBridge"
+		model:SetAttribute("RootBridge", i)
+		for _, src in parts do
+			local mat = string.match(src.Name, "_(%a+)$") :: string
+			local look = LOOK[mat]
+			local p = src:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.TextureID = ""
+			p.Size = src.Size * Vector3.new(sx, 1, 1)
+			p.CFrame = frame * CFrame.new(src.Position * Vector3.new(sx, 1, 1))
+			if look then
+				p.Color = look[1]
+				p.Material = look[2]
+			end
+			p.Parent = model
+		end
+		local function box(x0: number, y0: number, x1: number, y1: number, z: number, h: number, w: number)
+			local c = Instance.new("Part")
+			c.Name = "Collider"
+			c.Anchored = true
+			c.CanCollide = true
+			c.CanTouch = false
+			c.Transparency = 1
+			c.CastShadow = false
+			local dx = (x1 - x0) * sx
+			c.Size = Vector3.new(math.sqrt(dx * dx + (y1 - y0) ^ 2) + 0.05, h, w)
+			c.CFrame = frame
+				* CFrame.new((x0 + x1) / 2 * sx, (y0 + y1) / 2 - h / 2, z)
+				* CFrame.Angles(0, 0, math.atan2(y1 - y0, dx))
+			c.Parent = model
+		end
+		-- the walk: the deck top runs 0.15 over the arch the strands follow
+		for k = 0, 9 do
+			local x0, x1 = -RB_HALF + k * 3, -RB_HALF + (k + 1) * 3
+			box(x0, rbArch(x0) + 0.15, x1, rbArch(x1) + 0.15, 0, 0.6, 4.6)
+		end
+		model.Parent = bridges
+		res.placed += 1
+	end
+	asset:Destroy()
+	return res
+end
+
 function ElderDress.run(root: Instance): { [string]: any }
 	local lake = ElderDress.lakeside(root)
 	local groundRes = ElderDress.ground(root)
 	local propsRes = ElderDress.props(root)
 	local vergeRes = ElderDress.verge()
 	local glowRes = ElderDress.glowFlora(root)
-	return { lakeside = lake, ground = groundRes, props = propsRes, verge = vergeRes, glow = glowRes }
+	local bridgeRes = ElderDress.rootBridges(root)
+	return { lakeside = lake, ground = groundRes, props = propsRes, verge = vergeRes, glow = glowRes, rootBridges = bridgeRes }
 end
 
 return ElderDress
