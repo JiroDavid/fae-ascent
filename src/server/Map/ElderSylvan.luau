@@ -51,6 +51,10 @@ local GLASS = Color3.fromRGB(190, 140, 90)
 -- the balconies and bridges, so both burn well under a lantern
 local DIM_GROUND, DIM_UPPER = 0.5, 0.35
 local PANE_GROUND, PANE_UPPER = 0.45, 0.5
+-- ground-storey glass by kit module: the side walls' slits sit at ground height with the arches, while the gable
+-- rounds sit up in the roof with the lancets; only the big arches get a room-side pane
+local GROUND_GLASS = { GWin = true, GTwin = true, GRoot = true, Side = true }
+local INNER_GLASS_MODS = { GWin = true, GTwin = true }
 -- the room side of a lit ground window: tinted glass in front of the Neon pane, so from inside it reads as glass
 -- with lamplight behind rather than a solid orange sheet
 local INNER_GLASS = Color3.fromRGB(88, 74, 56)
@@ -193,15 +197,15 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 			-- NightGlow lights parts named Paper (Neon) after dusk; unlit windows stay a dim amber pane
 			p.Name = if c.look.glow then "Paper" else "PaperShut"
 			-- ground-floor arches burn lower than the small upper windows, so a lit front stays a soft glow
-			p.Color = colour:Lerp(Color3.new(), if string.sub(mod, 1, 1) == "G" then DIM_GROUND else DIM_UPPER)
+			p.Color = colour:Lerp(Color3.new(), if GROUND_GLASS[mod] then DIM_GROUND else DIM_UPPER)
 			if not c.look.glow then
 				p.Color = Color3.fromRGB(96, 84, 62)
 			end
 			p.Material = if c.look.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			p.CastShadow = false
 			-- a see-through pane: the Neon reads as lamplight behind glass with the room's depth, not a flat orange card
-			p.Transparency = if string.sub(mod, 1, 1) == "G" then PANE_GROUND else PANE_UPPER
-			if c.inner and string.sub(mod, 1, 1) == "G" then
+			p.Transparency = if GROUND_GLASS[mod] then PANE_GROUND else PANE_UPPER
+			if c.inner and INNER_GLASS_MODS[mod] then
 				ElderSylvan.innerPane(p, src.Position.Z * k.Z, folder)
 			end
 		else
