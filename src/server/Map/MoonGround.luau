@@ -294,6 +294,72 @@ local function clearFlights(root: Instance): number
 	return n
 end
 
+-- trees whose trunk base stands clear of the ground (placed from one probe at the pivot, on a slope or rock edge): the
+-- base is found by rays up into the Bark, the ground by rays down from each base point (colliding parts and terrain
+-- only). A tree is lowered until its lowest base point touches, when every point has ground 0.4 to 3 studs below and
+-- the ground under the base is even within 2.5 studs. A buried base (ground above it) is never moved, and a tree
+-- hanging over a wall or cliff edge is left for a hand fix and counted in res.treesEdge.
+local function settleTrees(root: Instance): (number, number)
+	local up = RaycastParams.new()
+	up.FilterType = Enum.RaycastFilterType.Include
+	local down = RaycastParams.new()
+	down.FilterType = Enum.RaycastFilterType.Exclude
+	down.RespectCanCollide = true
+	local moved, edge, seen = 0, 0, 0
+	for _, fname in { "Mountain", "Meadow", "Trees" } do
+		local f = root:FindFirstChild(fname)
+		for _, m in if f then f:GetChildren() else {} do
+			local bark = m:IsA("Model") and m:FindFirstChild("Bark")
+			if not (bark and bark:IsA("BasePart")) or m.Name == "Reeds" then
+				continue
+			end
+			up.FilterDescendantsInstances = { bark }
+			down.FilterDescendantsInstances = { m }
+			local ex = bark.ExtentsSize
+			local low = bark.Position.Y - ex.Y / 2
+			-- a 1.5 grid finds candidates; a 0.4 grid confirms them, so a thin pine trunk between probes is not missed
+			local function probe(step: number): (number, number, boolean, number)
+				local minGap, maxGap, pts = math.huge, -math.huge, 0
+				for x = -ex.X / 2, ex.X / 2, step do
+					for z = -ex.Z / 2, ex.Z / 2, step do
+						local o = Vector3.new(bark.Position.X + x, low - 1, bark.Position.Z + z)
+						local hit = workspace:Raycast(o, Vector3.new(0, 4, 0), up)
+						if not hit then
+							continue
+						end
+						pts += 1
+						if workspace:Raycast(hit.Position + Vector3.new(0, 14, 0), Vector3.new(0, -14, 0), down) then
+							return 0, 0, true, pts
+						end
+						local g = workspace:Raycast(hit.Position, Vector3.new(0, -30, 0), down)
+						local gap = if g then hit.Position.Y - g.Position.Y else 30
+						minGap, maxGap = math.min(minGap, gap), math.max(maxGap, gap)
+					end
+				end
+				return minGap, maxGap, false, pts
+			end
+			local minGap, maxGap, buried, pts = probe(1.5)
+			if not buried and pts > 0 and minGap >= 0.4 then
+				minGap, maxGap, buried, pts = probe(0.4)
+			end
+			seen += 1
+			if seen % 60 == 0 then
+				task.wait()
+			end
+			if buried or pts == 0 or minGap < 0.4 then
+				continue
+			end
+			if minGap > 3 or maxGap - minGap > 2.5 then
+				edge += 1
+				continue
+			end
+			m:PivotTo(m:GetPivot() - Vector3.new(0, minGap - 0.1, 0))
+			moved += 1
+		end
+	end
+	return moved, edge
+end
+
 -- flight tops where the street settled below the top tread (top end x, z of the flight's Ramp): the drop needs a jump,
 -- so stone steps go down from the tread edge in even rises, the ground taking the last one, under a ramp along their
 -- nosings like the flight's own. Each landing is one Model "LandingStep" in Stairs, rebuilt on every run.
@@ -460,6 +526,7 @@ function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	local rooms = MoonGround.rooms({ root = root :: Instance })
 	c.res.roomCells = rooms.carved + rooms.painted + rooms.trimmed
 	c.res.lampsSettled = settleLamps(root :: Instance)
+	c.res.treesSettled, c.res.treesEdge = settleTrees(root :: Instance)
 	c.res.stairGreens = clearFlights(root :: Instance)
 	c.res.landings = landFlights(root :: Instance)
 	return c.res
