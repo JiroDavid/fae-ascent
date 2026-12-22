@@ -504,6 +504,28 @@ local function feastPieces(): { [string]: MeshPart }?
 	return if kit.FeastTop and kit.RugField then kit else nil
 end
 
+-- the long pieces again at every whole length from 4 to 16 (art/forge_feast_lengths.py, asset 114281309290406), so a
+-- table takes the nearest length and stretches by a few percent at most, keeping its bevels, studs and medallion true
+local FEAST_LENGTHS = 114281309290406
+local feastLengths: { [string]: MeshPart }? = nil
+local function lengthPieces(): { [string]: MeshPart }
+	if not feastLengths then
+		local found = {}
+		local ok, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(FEAST_LENGTHS)
+		end)
+		if ok and asset then
+			for _, d in asset:GetDescendants() do
+				if d:IsA("MeshPart") then
+					found[d.Name] = d
+				end
+			end
+		end
+		feastLengths = found
+	end
+	return feastLengths :: { [string]: MeshPart }
+end
+
 local function feastPut(m: Instance, kit: { [string]: MeshPart }, name: string, cf: CFrame, k: Vector3, colour: Color3, mat: Enum.Material)
 	local src = kit[name]
 	if not src then
@@ -520,6 +542,19 @@ local function feastPut(m: Instance, kit: { [string]: MeshPart }, name: string, 
 	p.Material = mat
 	p.CFrame = cf
 	p.Parent = m
+end
+
+-- a long piece for a table len studs long: the nearest authored length, else the 12-stud kit piece stretched. grow is
+-- how much wider than the table the piece is authored (the dais and its gold edge are 2 wider), zk squashes its depth.
+local function feastLong(m: Instance, kit: { [string]: MeshPart }, name: string, fallback: string, cf: CFrame, len: number, grow: number, zk: number, colour: Color3, mat: Enum.Material)
+	local L = math.clamp(math.floor(len + 0.5), 4, 16)
+	local lk = lengthPieces()
+	local key = name .. "_" .. L
+	if lk[key] then
+		feastPut(m, lk, key, cf, Vector3.new((len + grow) / (L + grow), 1, zk), colour, mat)
+	else
+		feastPut(m, kit, fallback, cf, Vector3.new((len + grow) / (12 + grow), 1, if name == "HighTop" then 2.8 / 3.5 else zk), colour, mat)
+	end
 end
 
 -- old blocks: colliders go invisible, seats stay, the listed loose sizes go (everything else, like food, stays)
@@ -549,15 +584,14 @@ local function dressFeast(m: Model, at: CFrame, len: number, P: any)
 		return
 	end
 	feastClear(m, { Vector3.new(len - 0.4, 0.16, 3.6), Vector3.new(len - 1, 0.04, 1.2) })
-	local k = Vector3.new(len / 12, 1, 1)
-	feastPut(m, kit, "FeastTop", at * CFrame.new(0, 2.825, 0), k, P.wood, M.WoodPlanks)
-	feastPut(m, kit, "FeastIron", at * CFrame.new(0, 2.94, 0), k, P.iron, M.Metal)
-	feastPut(m, kit, "FeastRunner", at * CFrame.new(0, 2.7775, 0), k, P.cloth, M.Fabric)
+	feastLong(m, kit, "FeastTop", "FeastTop", at * CFrame.new(0, 2.825, 0), len, 0, 1, P.wood, M.WoodPlanks)
+	feastLong(m, kit, "FeastIron", "FeastIron", at * CFrame.new(0, 2.94, 0), len, 0, 1, P.iron, M.Metal)
+	feastLong(m, kit, "FeastRunner", "FeastRunner", at * CFrame.new(0, 2.7775, 0), len, 0, 1, P.cloth, M.Fabric)
 	for _, lx in { -len / 2 + 1, 0, len / 2 - 1 } do
 		feastPut(m, kit, "FeastLeg", at * CFrame.new(lx, 1.3125, 0), Vector3.one, P.stone, M.Slate)
 	end
 	for _, s in { -1, 1 } do
-		feastPut(m, kit, "BenchSeat", at * CFrame.new(0, 1.515, s * 3.1), k, P.woodLight, M.WoodPlanks)
+		feastLong(m, kit, "BenchSeat", "BenchSeat", at * CFrame.new(0, 1.515, s * 3.1), len, 0, 1, P.woodLight, M.WoodPlanks)
 		for _, lx in { -len / 2 + 0.8, len / 2 - 0.8 } do
 			feastPut(m, kit, "BenchLeg", at * CFrame.new(lx, 0.685, s * 3.1), Vector3.one, P.wood, M.Wood)
 		end
@@ -570,13 +604,11 @@ local function dressHighTable(m: Model, at: CFrame, len: number, P: any)
 		return
 	end
 	feastClear(m)
-	local wide = Vector3.new((len + 2) / 14, 1, 1)
-	local k = Vector3.new(len / 12, 1, 1)
-	feastPut(m, kit, "HighDais", at * CFrame.new(0, 0.29, 0), wide, P.basaltMid, M.Slate)
-	feastPut(m, kit, "HighGold", at * CFrame.new(0, 0.5275, 3.295), wide, P.gold, M.Metal)
-	feastPut(m, kit, "FeastTop", at * CFrame.new(0, 0.6 + 2.825, 1.2), Vector3.new(len / 12, 1, 2.8 / 3.5), P.wood, M.WoodPlanks)
-	feastPut(m, kit, "HighCloth", at * CFrame.new(0, 2, 2.15), k, P.cloth, M.Fabric)
-	feastPut(m, kit, "HighClothGold", at * CFrame.new(0, 1.83, 2.36), k, P.gold, M.Metal)
+	feastLong(m, kit, "HighDais", "HighDais", at * CFrame.new(0, 0.29, 0), len, 2, 1, P.basaltMid, M.Slate)
+	feastLong(m, kit, "HighGold", "HighGold", at * CFrame.new(0, 0.5275, 3.295), len, 2, 1, P.gold, M.Metal)
+	feastLong(m, kit, "HighTop", "FeastTop", at * CFrame.new(0, 0.6 + 2.825, 1.2), len, 0, 1, P.wood, M.WoodPlanks)
+	feastLong(m, kit, "HighCloth", "HighCloth", at * CFrame.new(0, 2, 2.15), len, 0, 1, P.cloth, M.Fabric)
+	feastLong(m, kit, "HighClothGold", "HighClothGold", at * CFrame.new(0, 1.83, 2.36), len, 0, 1, P.gold, M.Metal)
 	local n = math.max(2, math.floor(len / 3.4))
 	for i = 1, n do
 		local ch = at * CFrame.new(-len / 2 + (i - 0.5) * (len / n), 0.6, -1.6)
@@ -1759,6 +1791,7 @@ local function highTable(c: Ctx, lenWanted: number)
 	local P = c.pal
 	local depth = 7
 	local m: Model? = nil
+	local spot: CFrame? = nil
 	for pass = 1, 6 do
 		local len = lenWanted * ({ 1, 0.75, 0.55 })[(pass - 1) % 3 + 1]
 		m = placeWall(c, "HighTable", "back", 0, depth, len + 2, depth, 9, function(m, at)
@@ -1798,10 +1831,15 @@ local function highTable(c: Ctx, lenWanted: number)
 				seat(c, m, ch * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, math.pi, 0), 7.5)
 			end
 			dressHighTable(m, at, len, P)
+			spot = at
 		end, pass <= 3)
 		if m then
 			break
 		end
+	end
+	-- a tight warm light over the high table, burning only while the camera is in the hall
+	if m and spot then
+		fillLight(c, holder(c, "HighTableLight", spot * CFrame.new(0, 6.5, 0.8)), P.light, 10, 0.7)
 	end
 end
 
