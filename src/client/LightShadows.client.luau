@@ -6,10 +6,9 @@
 local RunService = game:GetService("RunService")
 
 -- every shadowed light near a moving character redraws its shadow cube each frame, so walking through a dense street
--- cost about 5 fps with 12 + 8; 6 + 4 keeps the lamps right beside the player shadowed and the rest unshadowed
-local NEAREST = 6
-local REACH = 70
-local ROOMS = 4
+-- cost about 5 fps with 12 + 8; 6 + 4 keeps the lamps right beside the player shadowed and the rest unshadowed.
+-- Those counts (6 outdoor within 70 studs, 4 rooms) are the High preset in Rules.Graphics; Medium and Low lower them
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local ROOM_REACH = 60
 -- a light already in the set keeps its place until it drops this many ranks, so the set does not churn while walking
 local SLACK = 3
@@ -199,7 +198,8 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	local here = camera.CFrame.Position
-	local keep = nearest(lights, here, REACH, NEAREST, shadowed)
+	local preset = GraphicsMode.preset
+	local keep = nearest(lights, here, preset.lampReach, preset.lampShadows, shadowed)
 	for light in keep do
 		if not light.Shadows then
 			light.Shadows = true
@@ -211,10 +211,10 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	shadowed = keep
-	local on = nearest(rooms, here, ROOM_REACH, ROOMS, lit)
+	local on = nearest(rooms, here, ROOM_REACH, preset.rooms, lit)
 	for light in on do
 		local inside = within(home(light), here)
-		if inHomeland[light] and not inside then
+		if (inHomeland[light] or not preset.roomsFromOutside) and not inside then
 			on[light] = nil
 			continue
 		end

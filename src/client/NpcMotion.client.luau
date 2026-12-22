@@ -12,12 +12,13 @@ local TextChatService = game:GetService("TextChatService")
 local Manners = require(ReplicatedStorage.Shared.Data.NpcManners)
 local TownData = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Lines = require(ReplicatedStorage.Shared.Data.NpcLines) :: any
+-- pose distances (110 / 60 at High) and the far townsfolk step rate come from the Graphics setting
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
 local NEAR, GREET_GAP = 14, 30
-local POSE_FAR, POSE_MID = 110, 60
 local TAU = math.pi * 2
 local DEG = math.pi / 180
 
@@ -560,6 +561,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if me then
 		table.insert(pushFrom, me)
 	end
+	local preset = GraphicsMode.preset
+	local POSE_FAR, POSE_MID, TOWN_EVERY = preset.poseFar, preset.poseMid, preset.townEvery
 	for _, a in actors do
 		if not a.root.Parent then
 			continue
@@ -569,7 +572,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		local pose = dist < POSE_FAR and (dist < POSE_MID or a.tick % 2 == 0)
 		local step = if dist < POSE_MID then dt else dt * 2
 		if a.town then
-			if dist < 400 or a.tick % 10 == 0 then
+			if dist < 400 or a.tick % TOWN_EVERY == 0 then
 				stepTown(a, now, step, me, pose, serverNow)
 			end
 		elseif dist < 200 then

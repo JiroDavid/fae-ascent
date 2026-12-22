@@ -3,6 +3,9 @@
 -- pixels across but still cost render time, so an emitter only runs while the camera is within reach of it.
 local RunService = game:GetService("RunService")
 
+-- the Graphics setting shortens every reach (x1 at High) and, at Low, keeps the Elderwood glade fireflies off
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+
 local ROOTS = {
 	"ForgeVibe",
 	"ElderVibe",
@@ -19,7 +22,7 @@ local REACH = 140
 local SMOKE_REACH = 260
 local PER_TICK = 600
 
-type Entry = { at: Vector3, reach: number, on: boolean }
+type Entry = { at: Vector3, reach: number, on: boolean, motes: boolean }
 local entries: { [ParticleEmitter]: Entry } = {}
 local list: { ParticleEmitter } = {}
 
@@ -41,8 +44,12 @@ local function track(d: Instance)
 	local smoke = holder.Name == "Chimney" or string.find(d.Name, "Smoke") ~= nil
 	-- landmark emitters (the crucible pour and its plume) carry their own reach
 	local own = d:GetAttribute("CullReach")
-	entries[d] =
-		{ at = at, reach = if typeof(own) == "number" then own elseif smoke then SMOKE_REACH else REACH, on = true }
+	entries[d] = {
+		at = at,
+		reach = if typeof(own) == "number" then own elseif smoke then SMOKE_REACH else REACH,
+		on = true,
+		motes = d.Parent ~= nil and d.Parent.Name == "Motes",
+	}
 	table.insert(list, d)
 end
 
@@ -71,6 +78,8 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 	local here = camera.CFrame.Position
+	local preset = GraphicsMode.preset
+	local scale, motes = preset.emitterScale, preset.fireflies
 	for _ = 1, math.min(PER_TICK, #list) do
 		if cursor > #list then
 			cursor = 1
@@ -78,7 +87,7 @@ RunService.Heartbeat:Connect(function()
 		local e = list[cursor]
 		local entry = entries[e]
 		if entry and e.Parent then
-			local want = (entry.at - here).Magnitude < entry.reach
+			local want = (entry.at - here).Magnitude < entry.reach * scale and (motes or not entry.motes)
 			if want ~= entry.on then
 				entry.on = want
 				e.Enabled = want

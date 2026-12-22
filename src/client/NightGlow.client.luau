@@ -7,6 +7,9 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
+-- at Low the Graphics setting keeps street lamp PointLights beyond a reach dark (the glowing parts still glow)
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+
 local ROOTS = {
 	"ForgeVibe",
 	"ForgeDock",
@@ -60,6 +63,7 @@ type Entry = {
 	dim: number?,
 	glass: boolean?,
 	shade: number?,
+	at: Vector3?,
 }
 -- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
 local LAMP_SCALE = 0.82
@@ -105,7 +109,7 @@ local function track(d: Instance, dims: { [string]: number }?, paperShade: numbe
 				d:SetAttribute("LampScaled", true)
 				d.Brightness *= LAMP_SCALE
 			end
-			entries[d] = { thr = switchPoint(at) }
+			entries[d] = { thr = switchPoint(at), at = at }
 		end
 	end
 end
@@ -234,9 +238,15 @@ RunService.Heartbeat:Connect(function(dt)
 	local rain = (Lighting:GetAttribute("Rain") or 0) :: number
 	-- a downpour darkens the day enough that lamps come on early
 	local level = math.max(night, rain * 0.45)
+	local reach = GraphicsMode.preset.glowReach
+	local camera = workspace.CurrentCamera
+	local here = if reach and camera then camera.CFrame.Position else nil
 	local flips = 0
 	for d, entry in entries do
 		local want = level > entry.thr
+		if want and here and entry.at and (entry.at - here).Magnitude > (reach :: number) then
+			want = false
+		end
 		if want ~= entry.on then
 			set(d, entry, want)
 			flips += 1

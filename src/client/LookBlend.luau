@@ -287,6 +287,12 @@ local function plain(target: any, name: string, value: any)
 	target[name] = value
 end
 
+-- performance mode: GraphicsMode sets this to the Medium or Low lighting preset (Rules.Graphics). It stays nil at High,
+-- the default, and then write() puts the computed look exactly as before. lowered remembers that a preset switched
+-- effects off, so the one write after going back to High turns them on again.
+LookBlend.quality = nil :: { bloom: number, rays: boolean, shadows: boolean, stars: boolean }?
+local lowered = false
+
 -- writes a computed look onto the instances; put defaults to a plain assignment
 function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, put: ((any, string, any) -> ())?)
 	local set = put or plain
@@ -317,7 +323,8 @@ function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, pu
 	set(t.clouds, "Cover", math.clamp(final.CloudCover, 0, 1))
 	set(t.clouds, "Density", math.clamp(final.CloudDensity, 0, 1))
 	set(t.clouds, "Color", final.CloudColor)
-	set(t.bloom, "Intensity", final.BloomIntensity)
+	local q = LookBlend.quality
+	set(t.bloom, "Intensity", if q then final.BloomIntensity * q.bloom else final.BloomIntensity)
 	set(t.bloom, "Size", final.BloomSize)
 	set(t.bloom, "Threshold", final.BloomThreshold)
 	set(t.grade, "Brightness", 0)
@@ -330,8 +337,14 @@ function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, pu
 		set(t.terrain, name, final[name])
 	end
 	if t.sky then
-		set(t.sky, "StarCount", math.floor(final.StarCount / 100) * 100)
+		set(t.sky, "StarCount", if q and not q.stars then 0 else math.floor(final.StarCount / 100) * 100)
 		set(t.sky, "SunAngularSize", math.floor(final.SunAngularSize * 4 + 0.5) / 4)
+	end
+	if q or lowered then
+		lowered = q ~= nil
+		set(L, "GlobalShadows", if q then q.shadows else true)
+		set(t.bloom, "Enabled", if q then q.bloom > 0 else true)
+		set(t.rays, "Enabled", if q then q.rays else true)
 	end
 end
 

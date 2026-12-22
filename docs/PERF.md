@@ -298,3 +298,64 @@ removing invisible markers (NpcSpot, FrontKeep, Seats are used by scripts); chan
   unstable after the first removal (occlusion changes).
 - Physics memory saved by lever 4: can only be measured after the change.
 - 33 of 56 reference images (see Status above), docks and overviews entirely.
+
+## Performance Mode: the Graphics setting (lever 2, agent O1, 2026-12-22)
+
+Menu (I) > Settings > Graphics: **High / Medium / Low**. High is the default and the game as designed. It replaces the
+old "High quality graphics" toggle, which switched every PostEffect and every ParticleEmitter by hand and fought
+DayCycle and EmitterCull. Client only; nothing on the server, no geometry or collision touched.
+
+- Presets: `src/shared/Rules/Graphics.luau` (the High values are the constants the scripts used before).
+- State: `src/client/GraphicsMode.luau`. The player attribute `Graphics` ("High", "Medium", "Low") is the switch:
+  the menu writes it, GraphicsMode listens and tells LookBlend and the scripts. It lasts the session (respawns
+  included). It is not saved across sessions: the profile has no settings field and this pass did not touch the
+  server. To save it, add `settings.graphics` to the account in PlayerDataService and a validated remote that writes
+  `Graphics.parse(value)`; the client already restores whatever the attribute holds on join.
+- Lighting goes through the single write path: `LookBlend.quality` (nil at High). At High `LookBlend.write` writes
+  exactly what it wrote before (checked: 1,440 clock x position x weather cases, write log identical to e51a8f3).
+
+| | High | Medium | Low |
+|---|---|---|---|
+| Sun shadows (GlobalShadows) | on | on | off |
+| Bloom | as day cycle | intensity x0.6 | off |
+| SunRays | on | on | off |
+| Stars | on | on | off |
+| ColorCorrection, Atmosphere, water, clouds | unchanged | unchanged | unchanged |
+| Shadowed street lamps (LightShadows) | nearest 6 within 70 | nearest 3 within 45 | none |
+| Room lamps | 4, lit from outside with shadows | same | 2, only while inside their building, no shadows |
+| Emitter reach (EmitterCull) | 140 / 260 | 105 / 195 | 70 / 130 |
+| Fireflies (camera + Elderwood glades) | on | on | off |
+| Street lamp PointLights (NightGlow) | all | all | within 120 studs (glowing parts stay lit) |
+| Foliage: Flora, LeafDensity, Greenery, Meadow (FloraCull) | all | hidden past 160 | hidden past 80 |
+| Trees folders | all | all | hidden past 260 |
+| NPC poses (NpcMotion) | full under 60, half to 110 | same | full under 30, half to 70; far walkers every 20th tick |
+
+FloraCull hides with `LocalTransparencyModifier` per 48-stud ground cell (whole plant per cell, 10-stud hysteresis)
+and switches off the lights of hidden plants (492 glowing-mushroom lights in Elderwood Flora; no other script owns
+their Enabled), restoring each light's own value when the cell shows; it scans nothing until a lower level is first
+chosen. Not possible from a LocalScript: `Terrain.Decoration` (write
+needs the PluginOrOpenCloud capability), `Lighting.Technology`. Atmosphere has no cheaper mode, so it is unchanged.
+Roblox's own graphics slider is only read (`GraphicsMode.robloxLevel`), never set.
+
+Measured in Play (954x764, clock 13, sunny, 120 frames; avg is capped at 60 fps in Studio, so read cpu/gpu/draws):
+
+| Spot | Level | render CPU ms | render GPU ms | triangles | draws | opaque tris / draws | shadow tris / draws (max of 3) |
+|---|---|---|---|---|---|---|---|
+| elder_03 | High | 24.5 | 15.3 | 14,100,776 | 3,916 | 13,799,380 / 3,544 | 42,682 / 28 |
+| elder_03 | Medium | 23.0 | 14.6 | 13,664,828 | 3,833 | 13,363,440 / 3,461 | 42,682 / 28 |
+| elder_03 | Low | 21.0 | 9.4 | 9,038,072 | 3,748 | 8,779,426 / 3,404 | 0 / 0 |
+| aster_02 | High | 11.9 | 6.7 | 1,849,577 | 1,402 | 1,240,919 / 698 | 53,374 / 36 |
+| aster_02 | Medium | 10.9 | 6.0 | 1,834,757 | 1,394 | 1,225,859 / 690 | 53,590 / 36 |
+| aster_02 | Low | 11.3 | 6.7 | 1,770,737 | 1,349 | 1,215,417 / 681 | 0 / 0 |
+| forge_05 | High | 10.3 | 10.6 | 248,413 | 325 | 68,280 / 66 | 61,217 / 40 |
+| forge_05 | Medium | 10.1 | 2.4 | 247,092 | 321 | 67,652 / 61 | 61,217 / 40 |
+| forge_05 | Low | 9.1 | 4.6 | 181,022 | 261 | 63,220 / 54 | 0 / 0 |
+
+elder_03 average frame: High 25.45 ms, Medium 23.77, Low 22.09. Finding: distant Flora is not where the Elderwood
+draw calls are. Hiding 20,899 of 21,130 Flora parts (everything past 160 studs) cut 436k triangles but only 83 draws,
+and reparenting those models out of workspace gave the same count, so the 2,600 Flora draws P0 attributed come from
+the plants near the camera. Low saves GPU (sun shadows, 4.6M triangles of trees) but the elder_03 CPU stays about 21 ms:
+the remaining fix there is lever 3 (Flora batching), not a distance cull. Single samples are noisy (GPU at forge_05
+High vs Medium); shadow numbers here were small because the sun shadow map was cached.
+Screenshots: `art/out/perf/modes/` (elder_03 High/Medium/Low and Low at night, aster_02 Medium/Low, forge_05
+Medium/Low). Low reads as the same place with flat sun light and no shadows; no pink, missing or black surfaces.

@@ -4,7 +4,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local Lighting = game:GetService("Lighting")
 local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Data.Outfits) :: any
 local change = ReplicatedStorage:WaitForChild("ChangeLook") :: RemoteEvent
 local player = Players.LocalPlayer
@@ -12,6 +11,8 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
+local GraphicsRules = require(ReplicatedStorage.Shared.Rules.Graphics)
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 
 local INK = Theme.panel
 local ACCENT = Theme.accent
@@ -136,19 +137,33 @@ local function toggle(label: string, attribute: string, y: number, apply: ((bool
 		end
 	end)
 end
-toggle("High quality graphics", "Quality", 4, function(on: boolean)
-	for _, o in Lighting:GetChildren() do
-		if o:IsA("PostEffect") then
-			o.Enabled = on
+-- Graphics: High is the game as designed, Medium and Low trade detail for frame rate (GraphicsMode, Rules.Graphics)
+do
+	local y = 4
+	text(settings, "Graphics", UDim2.fromOffset(120, 34), UDim2.fromOffset(24, y), 16).TextXAlignment =
+		Enum.TextXAlignment.Left
+	local levels: { [string]: TextButton } = {}
+	local function paint()
+		for name, b in levels do
+			local on = name == GraphicsMode.level
+			b.BackgroundColor3 = if on then ACCENT else Color3.fromRGB(60, 56, 70)
+			b.TextColor3 = if on then Color3.new(1, 1, 1) else PALE
 		end
 	end
-	Lighting.GlobalShadows = on
-	for _, o in workspace:GetDescendants() do
-		if o:IsA("ParticleEmitter") then
-			o.Enabled = on
-		end
+	for i, name in GraphicsRules.LEVELS do
+		levels[name] = button(
+			settings,
+			name,
+			UDim2.fromOffset(84, 32),
+			UDim2.new(1, -24 - (4 - i) * 88 + 4, 0, y),
+			function()
+				GraphicsMode.set(name)
+			end
+		)
 	end
-end)
+	GraphicsMode.onChanged(paint)
+	paint()
+end
 toggle("Speed lines and effects", "Effects", 44)
 toggle("Camera shake", "Shake", 84)
 toggle("Music", "Music", 124)
