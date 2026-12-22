@@ -603,12 +603,149 @@ function ElderDress.props(root: Instance, opts: { max: number? }?): { [string]: 
 	return res
 end
 
+-- glowFlora(): small clusters of glow caps (pale bark, mint glow) between the roots of some of the town trees, so
+-- the woods between the streets keep a soft spirit light at night. Copies of a light-free ESGlowCaps already in the
+-- town, so no PointLight is added and the glow stays in the caps. A spot is used only on dry grass or soil (never on a
+-- street, verge or water), clear of anything solid, 3 studs or more off every townsfolk path and 7 off every door.
+-- Each copy has the GlowAdded attribute; clearGlow() takes them away and a rerun places the same set again.
+local GLOW_SHARE = 0.12
+local GLOW_GROUND = { [27] = true, [28] = true, [37] = true, [2] = true, [19] = true, [43] = true, [52] = true, [53] = true, [38] = true, [29] = true, [30] = true }
+
+function ElderDress.clearGlow(root: Instance): number
+	local n = 0
+	local flora = root:FindFirstChild("Flora")
+	for _, m in if flora then flora:GetChildren() else {} do
+		if m:GetAttribute("GlowAdded") then
+			m:Destroy()
+			n += 1
+		end
+	end
+	return n
+end
+
+function ElderDress.glowFlora(root: Instance): { [string]: number }
+	local res = { placed = 0, trees = 0 }
+	local flora = root:FindFirstChild("Flora")
+	local trees = root:FindFirstChild("Trees")
+	if not flora or not trees then
+		return res
+	end
+	ElderDress.clearGlow(root)
+	local src: Model? = nil
+	for _, m in flora:GetChildren() do
+		if m:IsA("Model") and m.Name == "ESGlowCaps" and not m:FindFirstChildWhichIsA("Light", true) then
+			src = m
+			break
+		end
+	end
+	if not src then
+		return res
+	end
+	local doors: { Vector3 } = {}
+	local houses = root:FindFirstChild("Houses")
+	for _, h in if houses then houses:GetChildren() else {} do
+		local d = h:GetAttribute("Door")
+		if typeof(d) == "Vector3" then
+			table.insert(doors, d)
+		end
+	end
+	local folk = townsfolkPoints()
+	local T = workspace.Terrain
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { T }
+	rays.IgnoreWater = false
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { T }
+	overlap.RespectCanCollide = true
+	local _, size = src:GetBoundingBox()
+	local n = 0
+	for _, tree in trees:GetChildren() do
+		local at = tree:GetPivot().Position
+		local f = math.sin(at.X * 12.9898 + at.Z * 78.233) * 43758.5453
+		f -= math.floor(f)
+		if not tree:IsA("Model") or f >= GLOW_SHARE then
+			continue
+		end
+		res.trees += 1
+		local angle = f / GLOW_SHARE * math.pi * 2
+		for k = 0, 2 do
+			local a = angle + k * 2.1
+			local r = 4.5 + k * 1.3
+			local p = Vector3.new(at.X + math.cos(a) * r, at.Y + 12, at.Z + math.sin(a) * r)
+			local hit = workspace:Raycast(p, Vector3.new(0, -30, 0), rays)
+			if not hit or hit.Material == Enum.Material.Water then
+				continue
+			end
+			local cell = Region3.new(hit.Position - Vector3.new(0, 2, 0), hit.Position + Vector3.new(0, 2, 0)):ExpandToGrid(4)
+			local ch = T:ReadVoxelChannels(cell, 4, { "SolidMaterialIndex", "SolidOccupancy" }) :: any
+			local idx, occ = ch.SolidMaterialIndex, ch.SolidOccupancy
+			local slot = 0
+			for y = #idx[1], 1, -1 do
+				if occ[1][y][1] > 0.2 then
+					slot = idx[1][y][1]
+					break
+				end
+			end
+			if not GLOW_GROUND[slot] then
+				continue
+			end
+			local spot = hit.Position
+			local near = false
+			for _, d in doors do
+				if (Vector3.new(d.X, spot.Y, d.Z) - spot).Magnitude < 7 and math.abs(d.Y - spot.Y) < 8 then
+					near = true
+					break
+				end
+			end
+			for _, q in folk do
+				if not near and (Vector3.new(q.X, spot.Y, q.Z) - spot).Magnitude < 3 + size.X / 2 and math.abs(q.Y - spot.Y) < 8 then
+					near = true
+				end
+			end
+			if near then
+				continue
+			end
+			local cf = CFrame.new(spot + Vector3.new(0, size.Y / 2 + 0.05, 0)) * CFrame.Angles(0, a * 1.7, 0)
+			local inBox = workspace:GetPartBoundsInBox(cf, size * Vector3.new(1, 0.8, 1), overlap)
+			local solid = false
+			for _, b in inBox do
+				if b.CanCollide then
+					solid = true
+					break
+				end
+			end
+			if solid then
+				continue
+			end
+			local m = src:Clone()
+			for _, d in m:GetDescendants() do
+				if d:IsA("Light") then
+					d:Destroy()
+				end
+			end
+			-- cf is where the bounding box goes; the pivot keeps its offset from the box
+			m:PivotTo(cf * src:GetPivot():ToObjectSpace((src:GetBoundingBox())):Inverse())
+			m:SetAttribute("GlowAdded", true)
+			m.Parent = flora
+			res.placed += 1
+		end
+		n += 1
+		if n % 30 == 0 then
+			task.wait()
+		end
+	end
+	return res
+end
+
 function ElderDress.run(root: Instance): { [string]: any }
 	local lake = ElderDress.lakeside(root)
 	local groundRes = ElderDress.ground(root)
 	local propsRes = ElderDress.props(root)
 	local vergeRes = ElderDress.verge()
-	return { lakeside = lake, ground = groundRes, props = propsRes, verge = vergeRes }
+	local glowRes = ElderDress.glowFlora(root)
+	return { lakeside = lake, ground = groundRes, props = propsRes, verge = vergeRes, glow = glowRes }
 end
 
 return ElderDress
