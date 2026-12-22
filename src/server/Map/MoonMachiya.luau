@@ -91,9 +91,19 @@ local BAY = 6
 local WALL = 0.8
 -- per-house doorway fixes, keyed by the house's Door attribute rounded to whole studs. Both doors flipped to NoPath at
 -- radius 1.5 under the general rule: one needs its sill off, the other keeps the first-rule steps (tops and bottoms in
--- the door frame, sill top at 0.3). The attributes they set make restep() and later checks honour them.
-local DOOR_FIX: { [string]: { sillOff: boolean?, steps: { { top: number, bottom: number } }? } } = {
+-- the door frame, sill top at 0.3). The attributes they set make restep() and later checks honour them. lamp: a door
+-- lantern on a house whose door stands more than 35 studs from any street light (back lanes that were dark at night).
+local DOOR_FIX: { [string]: { sillOff: boolean?, steps: { { top: number, bottom: number } }?, lamp: boolean? } } = {
 	["2245,4565"] = { sillOff = true },
+	["2710,5198"] = { lamp = true },
+	["2467,5440"] = { lamp = true },
+	["3230,4308"] = { lamp = true },
+	["3195,4357"] = { lamp = true },
+	["1443,4726"] = { lamp = true },
+	["1434,4687"] = { lamp = true },
+	["1825,3513"] = { lamp = true },
+	["3245,4341"] = { lamp = true },
+	["3209,4385"] = { lamp = true },
 	["2174,4487"] = {
 		steps = { { top = -0.09, bottom = -1.855 }, { top = -0.48, bottom = -1.86 }, { top = -0.87, bottom = -1.855 } },
 	},
@@ -625,7 +635,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	collider(c, CFrame.new((xL + xR) / 2, top + rise / 2, D * 0.75) * CFrame.Angles(0, math.pi, 0), Vector3.new(roofW, rise, D / 2), true)
 	collider(c, CFrame.new((xL + xR) / 2, G + 0.3 - 0.7, -1.6 * hk), Vector3.new(roofW, 1.4, 3.2 * hk), true)
 	-- a paper lantern by the door of lit houses; NightGlow switches its light at dusk
-	if look.glow then
+	if look.glow or (fix and fix.lamp) then
 		local lamp = Instance.new("Part")
 		lamp.Name = "Lamp"
 		lamp.Shape = Enum.PartType.Ball
@@ -637,8 +647,10 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		lamp.CanCollide = false
 		lamp.CanQuery = false
 		lamp.CanTouch = false
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		lamp.CFrame = frame * CFrame.new(doorX + side * (doorW / 2 - 0.2), 8.1, -1.1)
+		-- a lamp added by DOOR_FIX draws no random number, so the rest of the house rolls as before
+		local side = if not look.glow then 1 elseif rng:NextNumber() < 0.5 then -1 else 1
+		local off = if look.glow then doorW / 2 - 0.2 else 2.8
+		lamp.CFrame = frame * CFrame.new(doorX + side * off, 8.1, -1.1)
 		local paper = lamp:Clone()
 		paper.Name = "Paper"
 		paper.Transparency = 0
