@@ -520,12 +520,24 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	end
 end)
 
+-- the arms all start hidden; the walk below is skipped while there is no goal and they are still hidden
+local chevronsHidden = true
+
+-- properties below are only written when the value differs, so an unchanged HUD costs no writes
 RunService.PreRender:Connect(function(dt: number)
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-	cursor.Visible = mouse and not (held and USE_CROSSHAIR)
-	crosshair.Visible = mouse and held and USE_CROSSHAIR
-	UserInputService.MouseIconEnabled = not mouse
+	local cursorShown = mouse and not (held and USE_CROSSHAIR)
+	if cursor.Visible ~= cursorShown then
+		cursor.Visible = cursorShown
+	end
+	local crosshairShown = mouse and held and USE_CROSSHAIR
+	if crosshair.Visible ~= crosshairShown then
+		crosshair.Visible = crosshairShown
+	end
+	if UserInputService.MouseIconEnabled ~= not mouse then
+		UserInputService.MouseIconEnabled = not mouse
+	end
 	if mouse then
 		local at = if held then workspace.CurrentCamera.ViewportSize / 2 else UserInputService:GetMouseLocation()
 		cursor.Position = UDim2.fromOffset(at.X, at.Y)
@@ -581,9 +593,15 @@ RunService.PreRender:Connect(function(dt: number)
 	tint = math.max(0, tint - dt * 1.4)
 	local low = hum.Health > 0 and hum.Health < hum.MaxHealth * 0.3
 	local strength = if low then math.max(tint, 0.35 + math.sin(os.clock() * 5) * 0.12) else tint
+	local edgeColour = if low and tint < 0.05 then Theme.danger else tintColour
+	local edgeClear = 1 - strength * 0.75
 	for _, edge in edges do
-		edge.BackgroundColor3 = if low and tint < 0.05 then Theme.danger else tintColour
-		edge.BackgroundTransparency = 1 - strength * 0.75
+		if edge.BackgroundColor3 ~= edgeColour then
+			edge.BackgroundColor3 = edgeColour
+		end
+		if edge.BackgroundTransparency ~= edgeClear then
+			edge.BackgroundTransparency = edgeClear
+		end
 	end
 
 	slow += dt
@@ -639,6 +657,10 @@ RunService.PreRender:Connect(function(dt: number)
 	if path[1] then
 		path[1] = { position.X, position.Z }
 	end
+	if not goal and chevronsHidden then
+		return
+	end
+	chevronsHidden = not goal
 	for _, arms in chevrons do
 		local shownAt: CFrame? = nil
 		while goal and index < #path do
@@ -658,7 +680,10 @@ RunService.PreRender:Connect(function(dt: number)
 		end
 		for i, arm in arms do
 			local side = if i == 1 then -1 else 1
-			arm.Transparency = if shownAt then 0.25 else 1
+			local clear = if shownAt then 0.25 else 1
+			if arm.Transparency ~= clear then
+				arm.Transparency = clear
+			end
 			if shownAt then
 				arm.CFrame = shownAt * CFrame.new(side * 0.62, 0, 0) * CFrame.Angles(0, side * math.rad(42), 0)
 			end
