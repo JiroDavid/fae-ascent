@@ -294,6 +294,125 @@ local function clearFlights(root: Instance): number
 	return n
 end
 
+-- flight tops where the street settled below the top tread (top end x, z of the flight's Ramp): the drop needs a jump,
+-- so stone steps go down from the tread edge in even rises, the ground taking the last one, under a ramp along their
+-- nosings like the flight's own. Each landing is one Model "LandingStep" in Stairs, rebuilt on every run.
+local LANDINGS = { Vector2.new(1910, 5140) }
+local STEP_COL = Color3.new(1, 0.933333, 0.843137)
+local CAP_COL = Color3.new(0.745098, 0.666667, 0.588235)
+
+local function landFlights(root: Instance): number
+	local stairs = root:FindFirstChild("Stairs")
+	if not stairs then
+		return 0
+	end
+	for _, m in stairs:GetChildren() do
+		if m.Name == "LandingStep" then
+			m:Destroy()
+		end
+	end
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	local skip = {}
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") and (p.Name == "Ramp" or p.Transparency >= 1 or not p.CanCollide) then
+			table.insert(skip, p)
+		end
+	end
+	rays.FilterDescendantsInstances = skip
+	local n = 0
+	for _, at in LANDINGS do
+		local ramp: BasePart? = nil
+		local top = Vector3.zero
+		for _, r in stairs:GetChildren() do
+			if r.Name == "Ramp" and r:IsA("BasePart") then
+				local t = r.CFrame * Vector3.new(0, r.Size.Y / 2, -r.Size.Z / 2)
+				if (Vector2.new(t.X, t.Z) - at).Magnitude < 3 then
+					ramp, top = r, t
+				end
+			end
+		end
+		if not ramp then
+			continue
+		end
+		local look = ramp.CFrame.LookVector
+		local h = Vector3.new(look.X, 0, look.Z).Unit
+		local edge, ground = nil :: number?, 0
+		for d = 0.1, 4, 0.1 do
+			local q = top + h * d
+			local hit = workspace:Raycast(Vector3.new(q.X, top.Y + 3, q.Z), Vector3.new(0, -12, 0), rays)
+			if hit and top.Y - hit.Position.Y > 0.5 then
+				edge = d - 0.1
+				break
+			end
+		end
+		if not edge then
+			continue
+		end
+		local e = edge :: number
+		-- the street level is the mean a little way out across the flight, not the first hit at the tread lip
+		local side = Vector3.new(-h.Z, 0, h.X)
+		local sum, hits = 0, 0
+		for _, o in { -0.3, 0, 0.3 } do
+			local q = top + h * (e + 0.7) + side * (o * ramp.Size.X)
+			local hit = workspace:Raycast(Vector3.new(q.X, top.Y + 3, q.Z), Vector3.new(0, -12, 0), rays)
+			if hit then
+				sum, hits = sum + hit.Position.Y, hits + 1
+			end
+		end
+		ground = if hits == 3 then sum / 3 else top.Y
+		if top.Y - ground < 0.9 or top.Y - ground > 3.5 then
+			continue
+		end
+		local k = math.ceil((top.Y - ground) / 0.75) - 1
+		local rise = (top.Y - ground) / (k + 1)
+		local run = 1.2
+		local width = ramp.Size.X + 0.15
+		local model = Instance.new("Model")
+		model.Name = "LandingStep"
+		local frame = CFrame.lookAt(Vector3.new(top.X, 0, top.Z), Vector3.new(top.X, 0, top.Z) + h)
+		for i = 1, k do
+			local y = top.Y - rise * i
+			local mid = e + run * (i - 0.5)
+			local bottom = ground - 0.8
+			local stone = Instance.new("Part")
+			stone.Name = "Step" .. i
+			stone.Anchored = true
+			stone.CanTouch = false
+			stone.Material = Enum.Material.Brick
+			stone.MaterialVariant = "FA_stone"
+			stone.Color = STEP_COL
+			stone.Size = Vector3.new(width, y - 0.3 - bottom, run)
+			stone.CFrame = frame * CFrame.new(0, (y - 0.3 + bottom) / 2, -mid)
+			stone.Parent = model
+			local cap = Instance.new("Part")
+			cap.Name = "Tread" .. i
+			cap.Anchored = true
+			cap.CanTouch = false
+			cap.Material = Enum.Material.Cobblestone
+			cap.MaterialVariant = "FA_cobble"
+			cap.Color = CAP_COL
+			cap.Size = Vector3.new(width, 0.3, run)
+			cap.CFrame = frame * CFrame.new(0, y - 0.15, -mid)
+			cap.Parent = model
+		end
+		local p0 = Vector3.new(top.X, top.Y, top.Z) + h * e
+		local p1 = p0 + h * (run * (k + 1)) - Vector3.new(0, rise * (k + 1), 0)
+		local slope = Instance.new("Part")
+		slope.Name = "Ramp"
+		slope.Anchored = true
+		slope.CanTouch = false
+		slope.Transparency = 1
+		slope.Size = Vector3.new(ramp.Size.X, 0.4, (p1 - p0).Magnitude)
+		slope.CFrame = CFrame.lookAt((p0 + p1) / 2, p0) * CFrame.new(0, -0.2, 0)
+		slope.Parent = model
+		model:SetAttribute("Drop", math.floor((top.Y - ground) * 100 + 0.5) / 100)
+		model.Parent = stairs
+		n += 1
+	end
+	return n
+end
+
 function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
 	assert(root, "workspace.MoonVibe missing")
@@ -342,6 +461,7 @@ function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	c.res.roomCells = rooms.carved + rooms.painted + rooms.trimmed
 	c.res.lampsSettled = settleLamps(root :: Instance)
 	c.res.stairGreens = clearFlights(root :: Instance)
+	c.res.landings = landFlights(root :: Instance)
 	return c.res
 end
 
