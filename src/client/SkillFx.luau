@@ -182,7 +182,7 @@ function Fx.shockDecal(position: Vector3, color: Color3, size: number, time: num
 	emit(
 		CFrame.new(position + Vector3.new(0, 0.25, 0)),
 		Fx.TEX.ring,
-		ColorSequence.new(Color3.new(1, 1, 1), color),
+		ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color),
 		1,
 		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.2), NumberSequenceKeypoint.new(1, size * 2) }),
 		time,
@@ -266,7 +266,8 @@ local function swept(
 	local flat = (1.2 + thickness * 0.5) * (if name == "fx2_crescent" then 0.6 else 1)
 	local layers = {
 		{ radius, flat, color, 0.15 },
-		{ radius * 0.93, flat * 0.6, inside or Fx.PALE, 0 },
+		-- the pale core is kept a little see-through so a slash reads as a blade of colour, not a white bar at night
+		{ radius * 0.93, flat * 0.6, inside or Fx.PALE, 0.2 },
 	}
 	for _, layer in layers do
 		local from = base * CFrame.Angles(0, math.rad(25), 0)

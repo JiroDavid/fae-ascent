@@ -274,7 +274,8 @@ end
 
 local function circle(h: Hit, at: Vector3, radius: number, time: number)
 	Fx.ring(at, radius, h.el.main, time)
-	task.delay(0.07, Fx.ring, at, radius * 0.7, h.el.light, time * 0.8)
+	-- the inner ring is hotter than the outer but not white: a pale ring this wide reads as a flat white disc at night
+	task.delay(0.07, Fx.ring, at, radius * 0.7, h.el.light:Lerp(h.el.main, 0.5), time * 0.8)
 end
 
 -- glowing marks on the floor that show exactly where the hit was
@@ -297,15 +298,19 @@ local function brand(h: Hit, floor: CFrame, radius: number, time: number)
 	end
 	local rune = linger("fx_rune_circle", up, Vector3.new(radius, 2, radius), h.el.main, time + 0.2, math.rad(50))
 	if rune then
-		rune.Transparency = 0.1
-		linger(
+		-- a brand marks the ground, it does not light it: see-through, and the inner ring no paler than the outer
+		rune.Transparency = 0.4
+		local inner = linger(
 			"fx_rune_circle",
 			up * CFrame.new(0, 0.05, 0),
 			Vector3.new(radius * 0.55, 2, radius * 0.55),
-			h.el.light,
+			h.el.light:Lerp(h.el.main, 0.6),
 			time,
 			math.rad(-80)
 		)
+		if inner then
+			inner.Transparency = 0.45
+		end
 		return
 	end
 	local n = 36
@@ -716,9 +721,10 @@ end
 
 function Forms.burst(h)
 	local floor = h.cf * CFrame.new(0, -FEET, 0)
-	local ball = Fx.neon(Vector3.one * 3, h.cf, h.el.light, Enum.PartType.Ball)
-	ball.Transparency = 0.45
-	Fx.fade(ball, 0.5, { Size = Vector3.one * h.range * 1.7, Color = h.el.main })
+	-- an energy shell that sweeps out through the caster, not a glowing ball over them
+	local ball = Fx.neon(Vector3.one * 3, h.cf, h.el.main, Enum.PartType.Ball)
+	ball.Material, ball.Transparency = Enum.Material.ForceField, 0.2
+	Fx.fade(ball, 0.5, { Size = Vector3.one * h.range * 1.7 })
 	circle(h, floor.Position, h.range, 0.6)
 	brand(h, floor, h.range * 0.95, 0.7)
 	for i = 1, 12 do
@@ -774,14 +780,15 @@ function Forms.vortex(h)
 	if h.kind == "wind" and Fx.has("fx_tornado") then
 		local tall = if h.waves > 0 then h.range * 1.6 else h.range * 0.9
 		local wide = h.range * 0.75
-		whirl("fx_tornado", floor, Vector3.new(wide, tall / 3.1, wide), h.el.deep, time, 0.25, 9)
+		-- the tornado stands on the caster: kept see-through so the caster stays readable inside it
+		whirl("fx_tornado", floor, Vector3.new(wide, tall / 3.1, wide), h.el.deep, time, 0.45, 9)
 		whirl(
 			"fx_funnel",
 			floor,
 			Vector3.new(wide * 0.85, tall / 3.0, wide * 0.85),
 			h.el.main,
 			time,
-			0.55,
+			0.7,
 			-6,
 			Enum.Material.Glass
 		)
@@ -861,7 +868,123 @@ function Forms.rain(h)
 	end
 end
 
--- something enormous falls out of the sky
+-- the colour of the glowing cracks in a falling body: Neon this dark renders as ember, lighter goes lemon or white
+local VEIN: { [string]: Color3 } = {
+	fire = rgb(255, 70, 0),
+	spark = rgb(255, 95, 20),
+	earth = rgb(235, 95, 25),
+	dark = rgb(150, 44, 230),
+	shadow = rgb(110, 90, 220),
+	wild = rgb(255, 80, 10),
+	wind = rgb(40, 200, 140),
+	sound = rgb(240, 70, 170),
+}
+-- the trail behind it: an outer tongue shell and a smaller hotter one inside, both see-through
+local TAIL: { [string]: { Color3 } } = {
+	fire = { rgb(190, 30, 0), rgb(255, 70, 0) },
+	spark = { rgb(190, 40, 0), rgb(255, 95, 20) },
+	wild = { rgb(190, 40, 0), rgb(255, 80, 10) },
+}
+
+-- a body falls from high to its landing in time seconds: a dark rock (a forged hammer for the forge) with
+-- thin glowing cracks and a tight trail; returns its parts, or nil when the v3 meshes are not in this place
+local function fallingBody(h: Hit, high: CFrame, floor: CFrame, size: number, time: number): { BasePart }?
+	local hammer = h.kind == "spark"
+	local body = if hammer then "fx3_hammer" else "fx3_meteor"
+	if not (Fx.has(body) and Fx.has(body .. "_veins") and Fx.has("fx3_meteor_tail")) then
+		return nil
+	end
+	local s = if hammer then size * 0.42 else size * 0.38
+	local from = high.Position
+	local landAt = floor.Position + Vector3.yAxis * (if hammer then 1.05 * s else 0.55 * s)
+	local way = (landAt - from).Unit
+	-- the hammer falls face first with its broken haft trailing up and back; the rock tumbles
+	local back = Vector3.yAxis - way * way.Y
+	back = if back.Magnitude > 0.01 then back.Unit else Vector3.zAxis
+	local spin = Vector3.new(between(-1, 1), between(-1, 1), between(-1, 1)).Unit
+	local function pose(at: Vector3, t: number): CFrame
+		if hammer then
+			return CFrame.fromMatrix(at, way, back) * CFrame.Angles(math.sin(t * 9) * 0.06, 0, 0)
+		end
+		return CFrame.new(at) * CFrame.fromAxisAngle(spin, t * 2.6)
+	end
+	local trail = CFrame.lookAt(from, from + way)
+	local start = pose(from, 0)
+	local rock = Fx.mesh(body, start, s, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+	local veins = Fx.mesh(body .. "_veins", start, s, VEIN[h.kind] or h.el.main)
+	local colours = TAIL[h.kind] or { h.el.deep, h.el.main }
+	local tails: { { p: BasePart, k: number } } = {}
+	for i, layer in { { 1, 0.35 }, { 0.62, 0.5 } } do
+		local p = Fx.mesh("fx3_meteor_tail", trail, s * layer[1], colours[i])
+		if p then
+			p.Transparency = layer[2]
+			if h.kind == "earth" then
+				p.Material, p.Color = Enum.Material.SmoothPlastic, if i == 1 then rgb(96, 80, 66) else rgb(140, 116, 92)
+				p.Transparency += 0.15
+			end
+			table.insert(tails, { p = p, k = layer[1] })
+		end
+	end
+	if not (rock and veins) then
+		return nil
+	end
+	-- a few short flames peel off the leading face: small pieces, gone in a third of a second
+	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(from), colours[2])
+	anchor.Transparency = 1
+	local fire = Instance.new("ParticleEmitter")
+	fire.Texture = if h.kind == "earth" then SMOKE else FIRE
+	fire.Color = ColorSequence.new(colours[2], colours[1])
+	fire.LightEmission, fire.LightInfluence = if h.kind == "earth" then 0 else 0.6, 0
+	fire.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, s * 0.9),
+		NumberSequenceKeypoint.new(1, s * 0.15),
+	})
+	fire.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fire.Lifetime = NumberRange.new(0.15, 0.3)
+	fire.Speed = NumberRange.new(2, 6)
+	fire.SpreadAngle = Vector2.new(25, 25)
+	fire.Rotation = NumberRange.new(0, 360)
+	fire.Rate = 220
+	fire.Parent = anchor
+	local started = os.clock()
+	local follow: RBXScriptConnection
+	follow = RunService.PreRender:Connect(function()
+		local t = math.min((os.clock() - started) / time, 1)
+		local at = from:Lerp(landAt, t * t)
+		local cf = pose(at, t)
+		rock:PivotTo(cf)
+		veins:PivotTo(cf)
+		for _, tail in tails do
+			tail.p:PivotTo(CFrame.lookAt(at, at + way))
+		end
+		anchor.CFrame = CFrame.new(at + way * s * 0.6)
+		if t >= 1 then
+			follow:Disconnect()
+			fire.Enabled = false
+			Debris:AddItem(anchor, 0.4)
+		end
+	end)
+	task.delay(time, function()
+		-- the trail is spent on landing; the body sits in its crater, its cracks cool, then it sinks away
+		for _, tail in tails do
+			Fx.morph(tail.p, "fx3_meteor_tail", CFrame.lookAt(landAt, landAt + way), s * tail.k * 0.4, 0.12)
+		end
+		local rest = rock:GetPivot()
+		TweenService:Create(veins, TweenInfo.new(1.1, Enum.EasingStyle.Quad), { Color = h.el.deep:Lerp(CRACK, 0.5) })
+			:Play()
+		local sunk = rest - Vector3.yAxis * s * 0.9
+		Fx.morph(rock, body, sunk, s * 0.9, 0.9, 0.6)
+		Fx.morph(veins, body .. "_veins", sunk, s * 0.9, 0.9, 0.6)
+	end)
+	Debris:AddItem(rock, time + 2)
+	Debris:AddItem(veins, time + 2)
+	return { rock, veins }
+end
+
+-- something enormous falls out of the sky: a dark body with glowing cracks, not a ball of light
 function Forms.meteor(h)
 	local floor = h.cf * CFrame.new(0, -FEET, -h.ahead)
 	if not h.last then
@@ -871,91 +994,67 @@ function Forms.meteor(h)
 	local drop = 0.16
 	local size = h.range * 0.75
 	local high = floor * CFrame.new(0, 46, 16)
-	local block = h.kind == "spark" or h.kind == "earth"
-	local rock = Fx.mesh(
-		"fx_boulder",
-		high,
-		size * 0.55,
-		if h.kind == "earth" or h.kind == "spark" then h.el.deep else h.el.main,
-		if h.kind == "earth" then Enum.Material.Slate elseif h.kind == "spark" then Enum.Material.Metal else nil
-	)
-	if rock then
-		local land = floor * CFrame.new(0, size * 0.2, 0) * CFrame.Angles(0.5, 0.7, 0.2)
-		local at = Fx.fit("fx_boulder", land, size * 0.55)
-		TweenService:Create(rock, TweenInfo.new(drop, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = at })
-			:Play()
-		task.delay(drop, function()
-			Fx.morph(rock, "fx_boulder", land * CFrame.new(0, -size * 0.3, 0), size * 0.6, 1.2, 0.3)
-			local crack = Fx.mesh(
-				"fx_crack",
-				floor * CFrame.new(0, 0.15, 0),
-				Vector3.new(h.range * 1.1, if h.kind == "earth" then 0.6 else 3, h.range * 1.1),
-				if h.kind == "earth" then CRACK else h.el.main,
-				if h.kind == "earth" then Enum.Material.SmoothPlastic else nil
-			)
-			if crack then
-				Fx.fade(crack, 0.8, {}, 1.2)
-			end
-		end)
-	end
-	local layers = if rock then { { 1.35, h.el.deep, 0.6 } } else { { 1, h.el.main, 0 }, { 1.35, h.el.deep, 0.6 } }
-	for _, layer in layers :: { any } do
-		local body = Fx.neon(
-			Vector3.one * size * layer[1],
+	local landed = h.kind ~= "water" and fallingBody(h, high, floor, size, drop)
+	if not landed then
+		-- water comes down as a mass of clear water; any other kind without the v3 meshes as a plain dark rock
+		local water = h.kind == "water"
+		local mass = Fx.neon(
+			Vector3.one * size * (if water then 0.9 else 0.75),
 			high,
-			layer[2],
-			if block then Enum.PartType.Block else Enum.PartType.Ball
+			if water then h.el.main else rgb(46, 34, 30),
+			Enum.PartType.Ball
 		)
-		body.Transparency = layer[3]
-		if h.kind == "earth" then
-			body.Material = Enum.Material.Slate
-		elseif h.kind == "spark" and layer[3] == 0 then
-			body.Material, body.Color = Enum.Material.Metal, h.el.deep
-		end
-		TweenService:Create(body, TweenInfo.new(drop, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			CFrame = floor * CFrame.new(0, size * 0.2, 0) * CFrame.Angles(0.5, 0.7, 0.2),
+		mass.Material = if water then Enum.Material.Glass else Enum.Material.Slate
+		mass.Transparency = if water then 0.3 else 0
+		TweenService:Create(mass, TweenInfo.new(drop, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = floor * CFrame.new(0, size * 0.25, 0),
 		}):Play()
 		task.delay(drop, function()
-			Fx.fade(body, 0.6, { Size = Vector3.one * size * 1.7 })
+			Fx.fade(mass, 0.5, { Size = Vector3.new(size * 1.3, size * 0.2, size * 1.3), CFrame = floor })
 		end)
 	end
 	task.delay(drop, function()
+		local crack = Fx.mesh(
+			"fx_crack",
+			floor * CFrame.new(0, 0.15, 0),
+			Vector3.new(h.range * 1.1, if h.kind == "earth" then 0.6 else 1.2, h.range * 1.1),
+			if h.kind == "earth" then CRACK else h.el.deep,
+			if h.kind == "earth" then Enum.Material.SmoothPlastic else nil
+		)
+		if crack then
+			crack.Transparency = if h.kind == "earth" then 0 else 0.25
+			Fx.fade(crack, 0.8, {}, 1.2)
+		end
 		for i = 1, 3 do
-			task.delay(
-				(i - 1) * 0.09,
-				Fx.ring,
-				floor.Position,
-				h.range * (0.6 + i * 0.22),
-				if i == 2 then h.el.light else h.el.main,
-				0.7
-			)
+			task.delay((i - 1) * 0.09, Fx.ring, floor.Position, h.range * (0.6 + i * 0.22), h.el.main, 0.7)
 		end
 		brand(h, floor, h.range * 0.95, 1)
-		scatter(h, floor, 30, h.range * 1.2, 12)
+		scatter(h, floor, 24, h.range * 1.2, 12)
 		for i = 1, 16 do
 			local out = floor
 				* CFrame.Angles(0, math.rad(i * 22.5), 0)
 				* CFrame.new(0, 0, -h.range * between(0.5, 0.95))
 			spike(h, out, between(4, 8), between(1.4, 2.4), 0.6)
 		end
-		puff(floor.Position, h.el, 12, 45, 26, 14)
-		Fx.sparks(floor.Position + Vector3.yAxis * 2, h.el.main, 140, 70)
-		flash(floor.Position + Vector3.yAxis * 6, h.el.light, 60, 0.9)
-		-- the star it fell as: a burst lying on the ground, a flare over it, the v2 shock ring
-		local star = Fx.mesh("fx2_starburst", floor * CFrame.new(0, 0.2, 0), h.range * 0.25, h.el.light)
+		-- dust and fire kept low and thin so the body and the caster stay readable
+		puff(floor.Position, h.el, 9, 22, 22, 12)
+		Fx.sparks(floor.Position + Vector3.yAxis * 2, h.el.main, 70, 60)
+		flash(floor.Position + Vector3.yAxis * 6, h.el.light, 60, 0.6)
+		local star = Fx.mesh("fx2_starburst", floor * CFrame.new(0, 0.2, 0), h.range * 0.2, h.el.main)
 		if star then
-			star.Transparency = 0.05
+			star.Transparency = 0.35
 			Fx.morph(
 				star,
 				"fx2_starburst",
 				floor * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0.4, 0),
-				h.range * 0.7,
-				0.7,
-				0.15
+				h.range * 0.5,
+				0.5,
+				0.1
 			)
 		end
-		Fx.flare(floor.Position + Vector3.yAxis * 4, h.el.light, h.range * 1.6, 0.5)
-		Fx.shock(floor.Position, h.range * 1.1, h.el.main, 0.7)
+		-- the white contact frame stays small and brief
+		Fx.flare(floor.Position + Vector3.yAxis * 4, h.el.light, math.min(h.range * 0.5, 12), 0.25)
+		Fx.shock(floor.Position, h.range * 0.85, h.el.main, 0.6)
 		Fx.wisps(floor.Position + Vector3.yAxis * 2, h.el.deep, 8, 7, 10)
 	end)
 end

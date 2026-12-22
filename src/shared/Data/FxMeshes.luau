@@ -54,6 +54,12 @@ local FxMeshes: { [string]: Entry } = {
 	fx2_thorn = { size = { 0.6159, 1.346, 0.9918 }, centre = { 0.016, 0.673, -0.0274 } },
 	fx2_tornado = { size = { 1.9369, 3.18, 1.9887 }, centre = { -0.0039, 1.56, -0.0354 } },
 	fx2_wave = { size = { 2.4, 1.5805, 0.9624 }, centre = { 0.0, 0.5903, 0.3288 } },
+	-- v3 (art/fx_meteor_v3.py, asset 123281081355055): the falling bodies of the meteor skills
+	fx3_meteor = { size = { 1.9579, 1.936, 2.0927 }, centre = { -0.0478, 0.0092, -0.0192 } },
+	fx3_meteor_veins = { size = { 1.5117, 1.8336, 1.8418 }, centre = { -0.0668, 0.0452, 0.0998 } },
+	fx3_meteor_tail = { size = { 1.7111, 1.5341, 4.2 }, centre = { 0.0284, 0.0102, 1.75 } },
+	fx3_hammer = { size = { 2.32, 1.9282, 1.1 }, centre = { 0.0, 0.4141, -0.0 } },
+	fx3_hammer_veins = { size = { 2.27, 0.78, 1.14 }, centre = { 0.0, 0.0, -0.0 } },
 }
 
 return FxMeshes
