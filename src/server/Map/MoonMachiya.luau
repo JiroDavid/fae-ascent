@@ -93,7 +93,13 @@ local WALL = 0.8
 -- radius 1.5 under the general rule: one needs its sill off, the other keeps the first-rule steps (tops and bottoms in
 -- the door frame, sill top at 0.3). The attributes they set make restep() and later checks honour them. lamp: a door
 -- lantern on a house whose door stands more than 35 studs from any street light (back lanes that were dark at night).
-local DOOR_FIX: { [string]: { sillOff: boolean?, steps: { { top: number, bottom: number } }?, lamp: boolean? } } = {
+-- depth: the most the shell may reach back from the door, for a house whose back ran into its neighbour (the MCanal
+-- behind the KnollSteps teahouse showed its roof and wall inside the teahouse room).
+local DOOR_FIX: { [string]: { sillOff: boolean?, steps: { { top: number, bottom: number } }?, lamp: boolean?, depth: number? } } = {
+	["3092,4234"] = { depth = 12.2 },
+	["1454,4339"] = { depth = 19.4 },
+	["1956,3613"] = { depth = 13 },
+	["1932,3627"] = { depth = 12 },
 	["2245,4565"] = { sillOff = true },
 	["2710,5198"] = { lamp = true },
 	["2467,5440"] = { lamp = true },
@@ -399,6 +405,10 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	end
 	xL, xR = math.min(xL, -3), math.max(xR, 3)
 	local D = math.clamp((z1 :: number) - 0.5, 14, 30)
+	local fix = doorFix(door :: Vector3)
+	if fix and fix.depth then
+		D = math.min(D, fix.depth)
+	end
 	local cleared = if reshell then 0 else clearInside(frame, xL, xR, D, 30, loose, aside)
 	local seed = math.floor(math.abs(door.X * 7.31 + door.Z * 3.17)) % 100000
 	local rng = Random.new(seed)
@@ -583,7 +593,6 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	if kind == "MTeahouse" then
 		sill.CanCollide = false
 	end
-	local fix = doorFix(door :: Vector3)
 	if fix and fix.sillOff then
 		sill.CanCollide = false
 		house:SetAttribute("SillOff", true)
