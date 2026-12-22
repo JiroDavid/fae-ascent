@@ -43,6 +43,24 @@ ForgeFixups.MOVES = {
 		to = CFrame.new(1694.65186, 11.088295, -3281.40405, 0.499690741, 0, 0.866203904, 0, 1, 0, -0.866203904, 0, 0.499690741),
 		why = "follows the tower",
 	},
+	{
+		name = "FlowersP",
+		from = Vector3.new(2160.738, 52.578, -3415.814),
+		to = CFrame.new(2188.928, 64.131, -3426.074, 0.668659627, 0, -0.743568599, 0, 1, 0, 0.743568599, 0, 0.668659627),
+		why = "flower bed hung half over the FForgeHall roof edge; nearest flat basalt bed clear of doors and routes",
+	},
+	{
+		name = "FlowersP",
+		from = Vector3.new(1840.679, 62.694, -4002.284),
+		to = CFrame.new(1840.679, 62.363, -4020.284, -0.999185085, 0, 0.0403634608, 0, 1, 0, -0.0403634608, 0, -0.999185085),
+		why = "flower bed hung half over a step edge by FHouseC; nearest flat basalt bed clear of doors and routes",
+	},
+	{
+		name = "FSEmberTreeB",
+		from = Vector3.new(2163.430, 68.497, -3218.426),
+		to = CFrame.new(2165.167, 87.199, -3228.274, -0.0369249508, 0, 0.999318063, 0, 1, 0, -0.999318063, 0, -0.0369249508),
+		why = "ember tree stood on the cliff face (ground 36 to 78 under its crown), trunk 8 studs clear of the rock; now on the cliff-top edge, trunk 1.4 into the ground",
+	},
 } :: { Move }
 
 -- kit lamps whose pools ran together at night (checked with Play screenshots at ClockOverride 22); the client still
@@ -318,6 +336,154 @@ function ForgeFixups.townGrass(): number
 	return changed
 end
 
+-- training-yard walls set on a terrain step hung their outer face up to 5.6 studs over the lower ground. Each gets a
+-- footing course of its own wall stone, inside its own footprint, carried 1 stud into the lowest ground under it and
+-- 0.8 up into the wall, with a matching collider. Walls already footed (a Footing child) are skipped.
+ForgeFixups.FOOTING = { folders = { "Training" }, gap = 1.2 }
+
+function ForgeFixups.wallFootings(root: Instance): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local made = 0
+	for _, fname in ForgeFixups.FOOTING.folders do
+		local folder = root:FindFirstChild(fname)
+		if not folder then
+			continue
+		end
+		for _, m in folder:GetChildren() do
+			local body = m:FindFirstChild("StoneDark")
+			if m.Name ~= "FWall" or m:FindFirstChild("Footing") or not (body and body:IsA("MeshPart")) then
+				continue
+			end
+			local cf, size = body.CFrame, body.Size
+			if math.abs(cf.UpVector.Y) < 0.99 then
+				continue
+			end
+			params.FilterDescendantsInstances = { m }
+			local bottom = cf.Y - size.Y / 2
+			local worst, low = 0, math.huge
+			for t = -0.5, 0.501, 0.1 do
+				for _, zz in { -0.5, 0, 0.5 } do
+					local w = cf * Vector3.new(t * size.X, 0, zz * size.Z)
+					local hit = workspace:Raycast(Vector3.new(w.X, cf.Y + size.Y / 2 + 0.5, w.Z), Vector3.new(0, -60, 0), params)
+					if hit then
+						worst = math.max(worst, bottom - hit.Position.Y)
+						low = math.min(low, hit.Position.Y)
+					end
+				end
+			end
+			if worst <= ForgeFixups.FOOTING.gap then
+				continue
+			end
+			local foot = low - 1
+			local h = bottom + 0.8 - foot
+			local at = cf.Rotation + Vector3.new(cf.X, foot + h / 2, cf.Z)
+			local course = body:Clone()
+			course.Name = "Footing"
+			course.Size = Vector3.new(size.X, h, size.Z)
+			course.CFrame = at
+			course.CanCollide = false
+			course.Parent = m
+			local old = m:FindFirstChild("Collider")
+			if not (old and old:IsA("BasePart")) then
+				course:Destroy()
+				continue
+			end
+			local col = old:Clone()
+			col.Size = Vector3.new(size.X - 0.2, h - 0.8, size.Z - 0.5)
+			col.CFrame = cf.Rotation + Vector3.new(cf.X, foot + (h - 0.8) / 2, cf.Z)
+			col.Parent = m
+			made += 1
+		end
+	end
+	return made
+end
+
+-- The forgehouse, beasthall, longhall, bastion and foundry archetypes draw no seeded tones (tenements do), so a street
+-- of them read as one stone. Each such house now takes a wall tone and a trim metal from the town's own ember tones,
+-- seeded by its position, and no house shares both with a neighbour of the same archetype within 70 studs.
+-- Colour only: shapes, doors and colliders are untouched, and a rerun gives the same colours.
+local FACADE_KINDS = { forgehouse = true, beasthall = true, longhall = true, bastion = true, foundry = true }
+local FACADE_TONES = {
+	Color3.fromRGB(84, 80, 78),
+	Color3.fromRGB(104, 94, 86),
+	Color3.fromRGB(130, 120, 108),
+	Color3.fromRGB(96, 84, 78),
+	Color3.fromRGB(108, 84, 72),
+	Color3.fromRGB(72, 66, 66),
+}
+local FACADE_TRIMS = { Color3.fromRGB(104, 76, 46), Color3.fromRGB(102, 58, 38), Color3.fromRGB(38, 36, 38) }
+local TRIM_NAMES = {
+	Band = true,
+	HipRib = true,
+	Ridge = true,
+	Zigzag = true,
+	GableTrim = true,
+	EaveTrim = true,
+	RoofStrap = true,
+	TowerBand = true,
+}
+
+function ForgeFixups.facades(root: Instance): number
+	local houses = root:FindFirstChild("Houses")
+	if not houses then
+		return 0
+	end
+	local list = {}
+	for _, h in houses:GetChildren() do
+		local kind = h:GetAttribute("Dwarf")
+		local dcf = h:GetAttribute("DwarfCF")
+		if typeof(kind) == "string" and FACADE_KINDS[kind] and typeof(dcf) == "CFrame" and h:FindFirstChild("Dwarf") then
+			table.insert(list, { h = h, kind = kind, p = dcf.Position })
+		end
+	end
+	table.sort(list, function(a, b)
+		return if a.p.X == b.p.X then a.p.Z < b.p.Z else a.p.X < b.p.X
+	end)
+	local picked: { { kind: string, p: Vector3, tone: number, trim: number } } = {}
+	local changed = 0
+	for _, e in list do
+		local seed = math.floor(math.abs(e.p.X * 7.31 + e.p.Z * 3.17 + e.p.Y * 1.3)) % 100000 + 1
+		local rng = Random.new(seed * 13 + 5)
+		local tone, trim = rng:NextInteger(1, #FACADE_TONES), rng:NextInteger(1, #FACADE_TRIMS)
+		for _ = 1, #FACADE_TONES do
+			local clash = false
+			for _, q in picked do
+				if q.kind == e.kind and q.tone == tone and (q.p - e.p).Magnitude < 70 then
+					clash = true
+					break
+				end
+			end
+			if not clash then
+				break
+			end
+			tone = tone % #FACADE_TONES + 1
+		end
+		table.insert(picked, { kind = e.kind, p = e.p, tone = tone, trim = trim })
+		local wall = FACADE_TONES[tone]
+		local tier = FACADE_TONES[tone % #FACADE_TONES + 1]
+		for _, part in e.h.Dwarf:GetDescendants() do
+			if not part:IsA("BasePart") then
+				continue
+			end
+			local want: Color3? = nil
+			if part.Name == "Wall" then
+				want = wall
+			elseif part.Name == "Tier" then
+				want = tier
+			elseif TRIM_NAMES[part.Name] and part.Material == Enum.Material.Metal then
+				want = FACADE_TRIMS[trim]
+			end
+			if want and part.Color ~= want then
+				part.Color = want
+				changed += 1
+			end
+		end
+		e.h.Dwarf:SetAttribute("FacadeTone", tone)
+	end
+	return changed
+end
+
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
 	local best, bestD = nil, reach
 	for _, d in root:GetDescendants() do
@@ -333,7 +499,17 @@ end
 
 function ForgeFixups.run(
 	opts: { root: Instance? }?
-): { moved: number, already: number, lights: number, ground: number, dock: number, props: number, missing: { string } }
+): {
+	moved: number,
+	already: number,
+	lights: number,
+	ground: number,
+	dock: number,
+	footings: number,
+	facades: number,
+	props: number,
+	missing: { string },
+}
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
 	local res = {
@@ -342,6 +518,8 @@ function ForgeFixups.run(
 		lights = 0,
 		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass() + ForgeFixups.craterRock(),
 		dock = ForgeFixups.dockLamps(),
+		footings = 0,
+		facades = 0,
 		props = 0,
 		missing = {} :: { string },
 	}
@@ -374,6 +552,8 @@ function ForgeFixups.run(
 			m:SetAttribute(attr, mv.to)
 		end
 	end
+	res.footings = ForgeFixups.wallFootings(root :: Instance)
+	res.facades = ForgeFixups.facades(root :: Instance)
 	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
 	if (root :: Instance):FindFirstChild("Props") and (root :: Instance):FindFirstChild("Houses") then
 		res.props = require(script.Parent.ForgeProps).dress({ root = root :: Instance }).placed
