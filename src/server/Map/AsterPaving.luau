@@ -2213,6 +2213,87 @@ function AsterPaving.smoothSquares(model: Model?, names: { [string]: boolean }?)
 	return out
 end
 
+-- grass voxels within 1.5 studs under the stone grew blades up through the joins: each one takes the commonest
+-- non-grass slot of its neighbours (the street's own cobble or ground slot), occupancy kept. Raycasts report custom
+-- cobble slots as Grass, so the slot index is read from the voxel itself. Applied 2026-12-22 (38 voxels, nearly all
+-- along the Barracks Yard edge; backup ServerStorage.HomelandOld.A1cGrassUnderPavingV1 lists cell and old slot).
+local GRASS_SLOTS: { [number]: boolean } =
+	{ [2] = true, [19] = true, [27] = true, [28] = true, [37] = true, [43] = true, [52] = true, [53] = true }
+
+function AsterPaving.groundUnderPaving(model: Model?): number
+	local terrain = workspace.Terrain
+	local m = model or workspace:FindFirstChild("AsterPaving") :: Model
+	local onlyTerrain = RaycastParams.new()
+	onlyTerrain.FilterType = Enum.RaycastFilterType.Include
+	onlyTerrain.FilterDescendantsInstances = { terrain }
+	local cells: { [string]: Vector3 } = {}
+	for i, p in m:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 and p.CFrame.UpVector.Y > 0.9 then
+			local sx, sz = p.Size.X, p.Size.Z
+			local nx, nz = math.max(1, math.floor(sx / 3)), math.max(1, math.floor(sz / 3))
+			for a = 1, nx do
+				for b = 1, nz do
+					local top = p.CFrame:PointToWorldSpace(
+						Vector3.new((a - 0.5) / nx * sx - sx / 2, p.Size.Y / 2, (b - 0.5) / nz * sz - sz / 2)
+					)
+					local r = workspace:Raycast(top + Vector3.new(0, 0.02, 0), Vector3.new(0, -(p.Size.Y + 1.5), 0), onlyTerrain)
+					if r then
+						local c = Vector3.new(
+							math.floor(r.Position.X / 4),
+							math.floor((r.Position.Y - 0.01) / 4),
+							math.floor(r.Position.Z / 4)
+						)
+						cells[tostring(c)] = c
+					end
+				end
+			end
+		end
+		if i % 3000 == 0 then
+			task.wait()
+		end
+	end
+	local changed = 0
+	for _, c in cells do
+		-- the hit voxel and the one under it, so a surface just over a voxel boundary is still caught
+		local reg = Region3.new((c - Vector3.new(1, 1, 1)) * 4, (c + Vector3.new(2, 1, 2)) * 4)
+		local ch = terrain:ReadVoxelChannels(reg, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" }) :: any
+		local idx, occ = ch.SolidMaterialIndex, ch.SolidOccupancy
+		local dirty = false
+		for y = 1, 2 do
+			if GRASS_SLOTS[idx[2][y][2]] then
+				local count: { [number]: number } = {}
+				for a = 1, 3 do
+					for b = 1, 2 do
+						for k = 1, 3 do
+							local j = idx[a][b][k]
+							if j > 1 and not GRASS_SLOTS[j] and occ[a][b][k] > 0 then
+								count[j] = (count[j] or 0) + 1
+							end
+						end
+					end
+				end
+				local best, most = 14, 0
+				for j, n in count do
+					if n > most then
+						best, most = j, n
+					end
+				end
+				idx[2][y][2] = best
+				dirty = true
+				changed += 1
+			end
+		end
+		if dirty then
+			terrain:WriteVoxelChannels(
+				reg,
+				4,
+				{ SolidMaterialIndex = idx, SolidOccupancy = occ, LiquidOccupancy = ch.LiquidOccupancy }
+			)
+		end
+	end
+	return changed
+end
+
 -- fill and clad are the old part-by-part passes; the floor meshes now carry the material themselves (dressMeshes)
 function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: boolean? }?): { [string]: number }
 	local o = opts or {}
