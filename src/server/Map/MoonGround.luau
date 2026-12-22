@@ -210,6 +210,44 @@ local function footing(c: Ctx, prop: Model, folder: Folder, centres: { [string]:
 	c.res.footings += 1
 end
 
+-- lamps whose base stands clear of the cobbles on a slope (placed from one probe at the post): each is lowered until
+-- the lowest of five points under its base touches the ground. Gaps over 1.5 studs are left alone: such a lamp stands
+-- on a canal wall or other non-colliding stonework that the ray does not see.
+local function settleLamps(root: Instance): number
+	local lamps = root:FindFirstChild("Lamps")
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	local n = 0
+	for _, m in if lamps then lamps:GetChildren() else {} do
+		if not m:IsA("Model") then
+			continue
+		end
+		local low, base = math.huge, nil :: BasePart?
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 and p.Position.Y - p.Size.Y / 2 < low then
+				low, base = p.Position.Y - p.Size.Y / 2, p
+			end
+		end
+		if not base then
+			continue
+		end
+		rays.FilterDescendantsInstances = { m }
+		local gap = math.huge
+		for _, o in { { 0, 0 }, { 0.4, 0.4 }, { -0.4, 0.4 }, { 0.4, -0.4 }, { -0.4, -0.4 } } do
+			local q = base.CFrame:PointToWorldSpace(Vector3.new(o[1] * base.Size.X, 0, o[2] * base.Size.Z))
+			local hit = workspace:Raycast(Vector3.new(q.X, low + 2, q.Z), Vector3.new(0, -30, 0), rays)
+			if hit then
+				gap = math.min(gap, low - hit.Position.Y)
+			end
+		end
+		if gap > 0.3 and gap < 1.5 then
+			m:PivotTo(m:GetPivot() - Vector3.new(0, gap, 0))
+			n += 1
+		end
+	end
+	return n
+end
+
 function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
 	assert(root, "workspace.MoonVibe missing")
@@ -255,7 +293,8 @@ function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 		feet.Parent = folder
 	end
 	local rooms = MoonGround.rooms({ root = root :: Instance })
-	c.res.roomCells = rooms.carved + rooms.painted
+	c.res.roomCells = rooms.carved + rooms.painted + rooms.trimmed
+	c.res.lampsSettled = settleLamps(root :: Instance)
 	return c.res
 end
 
