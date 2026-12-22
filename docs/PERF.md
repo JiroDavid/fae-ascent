@@ -438,3 +438,72 @@ the remaining fix there is lever 3 (Flora batching), not a distance cull. Single
 High vs Medium); shadow numbers here were small because the sun shadow map was cached.
 Screenshots: `art/out/perf/modes/` (elder_03 High/Medium/Low and Low at night, aster_02 Medium/Low, forge_05
 Medium/Low). Low reads as the same place with flat sun light and no shadows; no pink, missing or black surfaces.
+
+## Elderwood optimisation results (agent A4, 2026-12-22)
+
+Roots: `ElderVibe`, `ElderHarbour`, `ElderwoodDock`, `ElderwoodDockRoute`, `LandFalls.Elder` (197,885 BaseParts).
+Pass: `src/server/Map/PerfPassElderwood.luau` (called last in `ElderVibeBuild.build`), applied in Edit with
+`tools/perf_apply_elderwood.luau`; record and revert in `art/out/perf/changes_elderwood.json`
+(`require(game.ServerScriptService.Server.Map.PerfPassElderwood).revert()`).
+
+### Lever 1, Flora batching: the premise was wrong, nothing applied
+
+- Flora (18,223 MeshParts, 58 MeshIds): Material, Transparency, Reflectance, TextureID, MaterialVariant,
+  CollisionFidelity, DoubleSided, RenderFidelity, CanCollide/Query/Touch, Anchored, Massless and Locked are already
+  identical per MeshId. Only Color differs (15 flower MeshIds: Petal up to 426 tones, Tip, Fruit, Green, the
+  designed per-plant shade and blend in `Flora.place`) and CastShadow on 2 ids. SurfaceAppearances: 7,619 objects,
+  4 distinct contents.
+- Colour does not split draw calls: setting every Sylvan house mesh (57,530 parts, 587 colour variants) to one
+  colour per MeshId in a Play client changed elder_03 opaque draws 3,541 -> 3,541; unifying material too: 3,502.
+- Folder removal at elder_03 (Play client, opaque draws, baseline 3,539): no Flora 3,473 (-66), no Trees 3,491,
+  no LeafDensity 3,538, no Canopy 3,539, no Rocks 3,595, **no Houses 939 (-2,600)**. Inside Houses: no `Sylvan`
+  shells 1,551 (-1,990), no `Interior` 3,286 (-255), rest 3,382 (-160).
+- The draws are the translucent window panes of the Sylvan shells: 9,434 Elderwood house meshes at Transparency
+  0.45-0.5 (`Paper` Neon 5,506, `PaperShut` SmoothPlastic 3,928; one MeshId). Translucent parts are drawn one by
+  one. Removing just the `PaperShut` MeshId (4,245 parts) at elder_03: opaque draws 3,541 -> 2,779 (-762) for only
+  -40k triangles. Making them opaque or merging them changes the look, so this is left for Jiro (options: opaque
+  paper with the glow kept by NightGlow, or one merged pane mesh per house).
+
+### Levers 2 and 3, applied
+
+| Rule | Parts |
+|---|---|
+| CastShadow off, every side under 1 stud (visible) | 4,789 |
+| CastShadow off, Transparency 1 | 995 |
+| CollisionFidelity Box on MeshParts with CanCollide, CanQuery, CanTouch false | 96,867 (of which 0 were Box before) |
+| CanTouch off on non-collidable non-Seat parts (no runtime Touched listener in src) | 1,240 |
+
+Not applied: under 2 studs (10,400 more parts: pots, lanterns and crates whose sun shadows are visible), CanQuery
+off (17,483 non-collidable meshes still CanQuery true; runtime raycasts were not audited part by part), CanCollide
+(never).
+
+Visual check. The 2026-12-22 references in `before/` no longer match today's renders at the same spots even with
+the pass switched off (elder_03 control vs before 4.80, elder_08 3.97, elder_int_01 night 5.95 gated: street
+ground at elder_08 now grassier, the EShop lamps brighter, clouds and grass phase), so each spot was checked
+against a same-session control: the client sets CastShadow back to the recorded `Perf_CastShadow` value
+(attributes replicate), capture, then off again, capture. Box and CanTouch cannot change a rendered pixel.
+
+| Spot | after vs control (gated) | note |
+|---|---|---|
+| elder_02 | 1.15 % PASS | glowing flower sparkles |
+| elder_08 | 0.32 % PASS | |
+| elder_int_01 night (room lamp shadows) | 0.19 % PASS | |
+| elder_03 | 2.56 % FAIL on the gate | all differing pixels are clouds (rows 0-190) and swaying grass (rows 450-764); rows 256-448 (houses, rocks, plants) 0.0 % |
+
+Numbers. Studio stalled from about 15:00 onward for every agent (Edit `task.wait()` 0.3-2.6 s, client frames
+0.4-3 s, also in other agents' sessions; console full of TexturePack upload failures), so frame, CPU and GPU ms
+after that are meaningless, and no remaining spot (elder_01, 04-07, dock_elder, over_elder) was captured.
+Draws and triangles still count. The opaque pass is unchanged by these levers (elder_03 3,541 / 13.80M both
+ways). Shadow samples flip between cached and redrawn maps (elder_int_01 night: 16.8M, 16.1M, 0 within 10 s),
+so the shadow gain is below what one session can resolve: elder_08 max-of-3 shadow 8.35M / 767 draws with the
+pass off, 8.26M / 757 with it on (-1 percent). over_elder and dock_elder draw no sun shadow at baseline, so
+lever 2 cannot help them. Box: memory not measurable here (one Studio process for Edit, server, client and four
+agents); gain is the convex-decomposition data of 96,867 meshes.
+
+### What would actually move Elderwood
+
+1. Translucent panes (above): up to about -2,000 draws at elder_03, more at elder_08, dock_elder and over_elder.
+   Needs Jiro's call on the look.
+2. Triangles at over_elder, elder_08, dock_elder (24-39M) are Trees (22 MeshIds of 200-3,184 triangles, 4.9M
+   at elder_03 alone) and houses; RenderFidelity is already Automatic, so fewer triangles means lighter tree
+   meshes or SLIM (lever 7), both visible decisions.

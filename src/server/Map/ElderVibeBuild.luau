@@ -1905,6 +1905,8 @@ function ElderVibeBuild.build(opts: any?)
 	local dressed = require(script.Parent.ElderDress).run(root)
 	print("ElderVibeBuild: lakeside houses", dressed.lakeside.placed, "ground columns", dressed.ground.grass + dressed.ground.path, "props", dressed.props.placed)
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
+	local perf = (require(script.Parent.PerfPassElderwood) :: any).run()
+	print("ElderVibeBuild: perf pass, shadows off", perf.shadow, "box collision", perf.box, "touch off", perf.touch)
 	local s = Streets.stats
 	return {
 		lightReport = lightReport,
