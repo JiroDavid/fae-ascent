@@ -13,13 +13,23 @@ local AsterIsleCollision = {}
 AsterIsleCollision.SETS = {
 	{ asset = 104285486254899, sections = { "IslandTest_Sec18" } },
 	{ asset = 121477255429965, sections = { "IslandTest_Sec14", "IslandTest_Sec15" } },
+	-- round two: hulls 0.4 to 0.7 over walkable rock and dense-quarter lanes
+	{ asset = 85852589180297, sections = { "IslandTest_Sec09" } },
+	{ asset = 76860126263674, sections = { "IslandTest_Sec10" } },
+	{ asset = 77503490411442, sections = { "IslandTest_Sec16" } },
+	{ asset = 74833805497209, sections = { "IslandTest_Sec19" } },
+	{ asset = 130404227112718, sections = { "IslandTest_Sec21" } },
 }
 
-function AsterIsleCollision.apply(): { [string]: number }
+-- only: section names to (re)apply; nil applies every set
+function AsterIsleCollision.apply(only: { string }?): { [string]: number }
 	local isle = workspace:FindFirstChild("AsterIsle")
 	assert(isle, "no workspace.AsterIsle")
 	local out: { [string]: number } = {}
 	for _, set in AsterIsleCollision.SETS do
+		if only and not table.find(only, set.sections[1]) then
+			continue
+		end
 		local ok, model = pcall(function()
 			return InsertService:LoadAsset(set.asset)
 		end)

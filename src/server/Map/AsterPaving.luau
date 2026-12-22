@@ -81,6 +81,8 @@ local BAND = 2.4
 local BAND_EVERY = 30
 local RAMP = 0.12
 local ISLE_CAP = 0.12
+-- streets whose floor mesh collision has holes under the paving (survey skips floor samples well below the rock)
+local FLOOR_HOLES: { [string]: boolean } = { ["Observatory Walk"] = true }
 
 local root: Model = nil :: any
 local floorRay, isleRay, terrainRay = RaycastParams.new(), RaycastParams.new(), RaycastParams.new()
@@ -366,6 +368,11 @@ local function survey(st: any, l: Line): { Station }
 			local f = height(q.X, q.Y, floorRay)
 			local i = height(q.X, q.Y, isleRay)
 			local tr = height(q.X, q.Y, terrainRay)
+			if f and i and FLOOR_HOLES[st.name] and f < i - 1 then
+				-- the floor mesh's collision has holes here: the ray falls 2 to 4 studs to a lower piece and the
+				-- courses tilt in a zigzag; the island rock just above the floor is the true surface
+				f = nil
+			end
 			if f then
 				table.insert(fitPts, { 0, u, f })
 			end
