@@ -64,7 +64,7 @@ def _card3(self, mat, pos, w, h, rz, tilt):
 EPiece.card = _card3
 
 # Kit 4 (2026-12-21 night): even folded, cards alone still read as paper up close. Every leaf clump now has a solid
-# lumpy foliage mass (LeafMass, smooth shaded, LeafyGrass in Studio) and fewer cards, set on its
+# lumpy foliage mass (LeafMass, smooth shaded, Grass in Studio) and fewer cards, set on its
 # surface as a leafy fringe (72 per cent of the old count), so the crown has real volume from every side and lights like a solid.
 MATS["LeafMass"] = ("", 0, (58, 88, 46), 1.0)
 _blob_seed = [0]

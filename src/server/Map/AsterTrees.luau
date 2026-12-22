@@ -41,7 +41,8 @@ local BARK: { [string]: Color3 } = {
 }
 local PLAIN: { [string]: { any } } = {
 	LeafCore = { Enum.Material.Grass, Color3.fromRGB(74, 104, 60) },
-	LeafMass = { Enum.Material.LeafyGrass, Color3.fromRGB(86, 122, 66) },
+	-- Grass, not LeafyGrass: LeafyGrass shows red-brown patches on a mesh
+	LeafMass = { Enum.Material.Grass, Color3.fromRGB(62, 104, 50) },
 	Fruit = { Enum.Material.SmoothPlastic, Color3.fromHex("DE8A45") },
 }
 
