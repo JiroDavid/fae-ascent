@@ -4,6 +4,8 @@
 -- already stands at `to`) and moves it to `to`. Chimneys and towers also get their stored pivot attribute updated, so a
 -- rerun of ForgeChimney.build() or ForgeTower.build() rebuilds their meshes where they now stand.
 -- Run from Studio: require(game.ServerScriptService.Server.Map.ForgeFixups).run()
+local ServerStorage = game:GetService("ServerStorage")
+
 local ForgeFixups = {}
 
 type Move = { name: string, from: Vector3, to: CFrame, reach: number?, why: string }
@@ -87,6 +89,109 @@ function ForgeFixups.calderaGround(): number
 	return changed
 end
 
+-- IslandsDocks puts a bare 1.8 x 2.4 Neon box on a plain post for each harbour lantern; at night they read as flat
+-- neon squares. On the Forge landing each one becomes the town's FSLamp (modelled iron lantern with a small glow core),
+-- stood on the deck 2.2 or more studs further in so its base stays on the planks. Lights only where the old box had one.
+local DOCK_BOX = Vector3.new(1.8, 2.4, 1.8)
+
+function ForgeFixups.dockLamps(): number
+	local dock = workspace:FindFirstChild("ForgeDock")
+	local town = workspace:FindFirstChild("ForgeVibe")
+	local lamps = town and town:FindFirstChild("Lamps")
+	local template = lamps and lamps:FindFirstChild("FSLamp")
+	if not (dock and template and template:IsA("Model")) then
+		return 0
+	end
+	local boxes, posts, planks, deck = {}, {}, {}, {}
+	for _, p in dock:GetChildren() do
+		if p:IsA("BasePart") then
+			if p.Material == Enum.Material.Neon and (p.Size - DOCK_BOX).Magnitude < 0.01 then
+				table.insert(boxes, p)
+			elseif math.abs(p.Size.Y - 10) < 0.01 and p.Size.X < 1.5 then
+				table.insert(posts, p)
+			elseif math.abs(p.Size.Y - 1) < 0.01 then
+				table.insert(deck, p)
+				if p.Size.X < 20 then
+					table.insert(planks, p)
+				end
+			end
+		end
+	end
+	if #boxes == 0 or #planks == 0 then
+		return 0
+	end
+	local sum = Vector3.zero
+	for _, p in planks do
+		sum += p.Position
+	end
+	local rot = boxes[1].CFrame.Rotation
+	local frame = CFrame.new(sum / #planks) * rot
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = deck
+	local backup = ServerStorage:FindFirstChild("HomelandOld")
+	assert(backup, "ServerStorage.HomelandOld missing")
+	local keep = backup:FindFirstChild("ForgeDockLampsV1")
+	if not keep then
+		keep = Instance.new("Folder")
+		keep.Name = "ForgeDockLampsV1"
+		keep.Parent = backup
+	end
+	-- the lamp's base is 2.08 square; every corner must land on a plank, not over the water
+	local function stand(x: number, z: number): RaycastResult?
+		local centre: RaycastResult? = nil
+		for _, o in { Vector2.zero, Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
+			local p = frame * Vector3.new(x + o.X * 1.04, 0, z + o.Y * 1.04)
+			local hit = workspace:Raycast(p + Vector3.new(0, 6, 0), Vector3.new(0, -12, 0), params)
+			if not hit then
+				return nil
+			end
+			centre = centre or hit
+		end
+		return centre
+	end
+	local made = 0
+	for _, box in boxes do
+		local at = frame:PointToObjectSpace(box.Position)
+		local side = math.abs(math.abs(at.X) - 10) < 0.5
+		local hit: RaycastResult? = nil
+		for step = 0, 8 do
+			local x = if side then math.sign(at.X) * (7.8 - step * 0.2) else at.X
+			hit = stand(x, at.Z)
+			if hit or not side then
+				break
+			end
+		end
+		if not hit then
+			continue
+		end
+		local lamp = (template :: Model):Clone()
+		lamp:SetAttribute("DockLamp", true)
+		lamp:PivotTo(CFrame.new(hit.Position) * rot)
+		if not box:FindFirstChildOfClass("PointLight") then
+			for _, l in lamp:GetDescendants() do
+				if l:IsA("Light") then
+					l:Destroy()
+				end
+			end
+		end
+		for _, l in lamp:GetDescendants() do
+			if l:IsA("Light") then
+				l:SetAttribute("LampScaled", nil)
+			end
+		end
+		lamp.Parent = dock
+		for _, post in posts do
+			if (post.Position - (box.Position - Vector3.new(0, 6, 0))).Magnitude < 0.2 then
+				post.Parent = keep
+			end
+		end
+		box.Parent = keep
+		made += 1
+	end
+	return made
+end
+
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
 	local best, bestD = nil, reach
 	for _, d in root:GetDescendants() do
@@ -102,10 +207,17 @@ end
 
 function ForgeFixups.run(
 	opts: { root: Instance? }?
-): { moved: number, already: number, lights: number, ground: number, missing: { string } }
+): { moved: number, already: number, lights: number, ground: number, dock: number, missing: { string } }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
-	local res = { moved = 0, already = 0, lights = 0, ground = ForgeFixups.calderaGround(), missing = {} :: { string } }
+	local res = {
+		moved = 0,
+		already = 0,
+		lights = 0,
+		ground = ForgeFixups.calderaGround(),
+		dock = ForgeFixups.dockLamps(),
+		missing = {} :: { string },
+	}
 	for _, d in (root :: Instance):GetDescendants() do
 		if d:IsA("PointLight") then
 			local m = d:FindFirstAncestorWhichIsA("Model")

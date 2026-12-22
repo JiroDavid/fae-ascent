@@ -7,7 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
-local ROOTS = { "ForgeVibe", "ElderVibe", "MoonVibe", "MoonHarbour", "ElderHarbour", "AsterUnity" }
+local ROOTS = { "ForgeVibe", "ForgeDock", "ElderVibe", "MoonVibe", "MoonHarbour", "ElderHarbour", "AsterUnity" }
 local GLOWS = { Glow = true, Paper = true }
 local HOLDERS = { Glow = true, Paper = true, Lamp = true }
 local DAY_GLASS = Color3.fromRGB(52, 56, 62)
@@ -28,6 +28,8 @@ local DIMS: { [string]: { [string]: number } } = {
 	ForgeVibe = { Window = 0.25, DoorRune = 0.35 },
 	MoonVibe = { Crystal = 0.35 },
 }
+-- dimmed pieces that are windows go dark glass by day like every other homeland's windows; runes and crystals stay lit
+local DARK_BY_DAY = { Window = true }
 
 type Entry = {
 	thr: number,
@@ -37,6 +39,7 @@ type Entry = {
 	material: Enum.Material?,
 	glow: Color3?,
 	dim: number?,
+	glass: boolean?,
 }
 -- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
 local LAMP_SCALE = 0.82
@@ -65,7 +68,7 @@ local function track(d: Instance, dims: { [string]: number }?)
 	if d:IsA("BasePart") then
 		local dim = dims and dims[d.Name]
 		if dim and d.Material == Enum.Material.Neon then
-			entries[d] = { thr = switchPoint(d.Position), colour = d.Color, dim = dim }
+			entries[d] = { thr = switchPoint(d.Position), colour = d.Color, dim = dim, glass = DARK_BY_DAY[d.Name] }
 		elseif GLOWS[d.Name] and d.Material == Enum.Material.Neon and not excluded(d) then
 			entries[d] = { thr = switchPoint(d.Position), colour = d.Color }
 		end
@@ -111,7 +114,16 @@ local function set(d: Instance, entry: Entry, on: boolean)
 	elseif d:IsA("PointLight") then
 		d.Enabled = on
 	elseif d:IsA("BasePart") and entry.dim then
-		d.Color = if on then (entry.colour :: Color3):Lerp(Color3.new(), entry.dim) else entry.colour :: Color3
+		local c = entry.colour :: Color3
+		if on then
+			d.Material = Enum.Material.Neon
+			d.Color = c:Lerp(Color3.new(), entry.dim)
+		elseif entry.glass then
+			d.Material = Enum.Material.Glass
+			d.Color = c:Lerp(DAY_GLASS, 0.62)
+		else
+			d.Color = c
+		end
 	elseif d:IsA("BasePart") and entry.colour then
 		local c = entry.colour
 		if on then
