@@ -355,21 +355,23 @@ local function free(cf: CFrame, size: Vector3): boolean
 	return #workspace:GetPartBoundsInBox(cf, size, op) == 0
 end
 
+-- barrels are 2.36 across at this scale; the three spots keep them about 2.55 apart so none cut into another
+local BARREL_SPOTS = { Vector2.zero, Vector2.new(0.6, 2.5), Vector2.new(-0.7, -2.45) }
+
 local function barrels(x: number, d: number, n: number)
-	for i = 1, n do
-		local a = rng:NextNumber(0, math.pi * 2)
-		local off = if i == 1 then Vector2.zero else Vector2.new(math.cos(i * 2.1) * 2.2, math.sin(i * 2.1) * 2.2)
-		kitPiece("Barrel", at(x + off.X * 0.35, 0, d + off.Y) * CFrame.Angles(0, a, 0), 0.62)
+	for i = 1, math.min(n, #BARREL_SPOTS) do
+		local off = BARREL_SPOTS[i] * Vector2.new(if x > 0 then -1 else 1, 1)
+		kitPiece("Barrel", at(x + off.X, 0, d + off.Y) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), 0.62)
 	end
 end
 
 local function crates(x: number, d: number, stack: boolean)
-	local list = { { 0, 0, 0 }, { 0, 0, 2.9 } }
+	local list = { { 0, 0, 0 }, { 0, 0, 3.1 } }
 	if stack then
-		table.insert(list, { 0, 2.5, 1.45 })
+		table.insert(list, { 0, 2.5, 1.55 })
 	end
 	for _, c in list do
-		local cf = at(x + c[1], c[2], d + c[3]) * CFrame.Angles(0, rng:NextNumber(-0.25, 0.25), 0)
+		local cf = at(x + c[1], c[2], d + c[3]) * CFrame.Angles(0, rng:NextNumber(-0.1, 0.1), 0)
 		kitPiece("Crate", cf, 0.6)
 	end
 end
@@ -800,13 +802,16 @@ function IslandsDockKit.upgrade(name: string): string
 	if n0 + 171 < nEnd - 4 then
 		netRack(-6.2, n0 + 168)
 	end
+	barrels(-4.8, n0 + 20, 2)
+	crates(5.4, n0 + 64, false)
+	crates(5.4, n0 + 160, false)
 	-- end platform
 	lamp(END_HALF - 2, NECK_END - 2.5, true)
 	lamp(-END_HALF + 2, NECK_END - 2.5, false)
 	bollard(END_HALF - 1.6, nEnd + 2)
 	bollard(-END_HALF + 1.6, nEnd + 2)
 	coil(END_HALF - 4.5, NECK_END - 4)
-	barrels(-END_HALF + 4, NECK_END - 5, 2)
+	barrels(-END_HALF + 4, NECK_END - 7, 2)
 	for _, sk in s.skiffs do
 		skiff(sk[1], sk[2], sk[3])
 	end
