@@ -27,8 +27,8 @@ Harness: `tests/perf/` (`spots.json`, `capture.luau`, `pick_spots.luau`).
 2. The Studio window must not be minimised. A minimised Studio renders nothing into `screen_capture` (flat grey
    image with only the top bar) and its frame and triangle numbers are meaningless (10.6M triangles reported at
    aster_06 while minimised, 2.1M once restored). Check with PowerShell `IsIconic` before a run. Also check
-   `workspace.CurrentCamera.ViewportSize`: the reference set was captured at two sizes (see the manifest below)
-   and an after image must be taken at the same viewport size as its before image.
+   `workspace.CurrentCamera.ViewportSize`: the whole reference set is 954x764 (Studio window half-width on the top
+   monitor) and an after image must be taken at that same viewport size.
 3. Start Play, paste `tests/perf/capture.luau` once through `execute_luau` (datamodel `Client`). It installs
    `shared.Perf` with `go`, `measure`, `step`, `profile`, `scripts`, `reset`. Do not call
    `player.CharacterAdded:Wait()` in an execute_luau chunk: the character already exists and the call hangs for
@@ -75,21 +75,21 @@ Noise floor (same spot, nothing changed, captured 3.5 s apart, aster_06 day, 191
 - So: gated under 1.5 percent is a pass (about 2.5x the noise floor). Anything that fails, look at the diff by eye
   before arguing about it.
 
-## Status of the reference set (2026-12-22)
+## Status of the reference set (re-baselined 2026-12-22 14:10-14:45, agent X1)
 
-23 of the 56 reference images exist (20 day, 3 night); the other 33 are `pending` in `tests/perf/spots.json`
-(field `before`). The play lock was shared with R1, R2 and S1, so each session gave about 8 captures.
-- Captured, day: aster_01-06, forge_01-07, elder_01/02/03/07, moon_01/02/07. Night: forge_01, forge_07, moon_01.
-- Pending, day: aster_07/08, forge_08, elder_04/05/06/08, moon_03/04/05/06/08, dock_aster/elder/forge/moon,
-  over_aster/forge/moon/elder. Pending, night: aster_01/02/03/07, forge_02/03, moon_02/03/07, elder_01/02/03/07.
-- Viewport: aster_01-06, forge_01 and forge_07 are 1914x764; everything after 12:39 is 954x764 because the
-  Studio window was moved to a half-width window by someone else. An after image must match its before size.
-- **Stale after L1**: agent L1 is retuning dusk/sunset keyframes, stars, fireflies and the Forge haze and
-  clouds. Every Forge reference and any reference at ClockOverride 17-20 must be re-captured after L1 lands
-  (the coordinator triggers that re-baseline). Day 13 and night 22 references outside the Forge should hold,
-  but re-check the night ones if L1 changes star or firefly gating (fireflies are in the night noise).
-- Night noise floor (moon_01_night, 954x764, unchanged pair): mean 1.04, full-res 1.40 percent, gated
-  **0.89 percent** (floating lanterns and fireflies). Day noise floor 0.61 percent gated. Threshold stays 1.5.
+All 64 reference images exist (44 spots: 44 day, 20 night), every one at **954x764**, captured after L1's lighting
+retune (commit e51a8f3) and the dawn fix (34e79f6), so nothing is stale. `before` in `tests/perf/spots.json` reads
+`954x764` for every clock. The old mixed-size set (23 images, 1914x764 and 954x764) is kept in
+`art/out/perf/before_old/` for reference only; do not diff against it.
+- New interior spots (kind `interior`, day 13 and night 22): `aster_int_01` (AsterGuildHall hall),
+  `forge_int_01` (ForgeVibe.Houses.FForgeHall), `moon_int_01` (MoonVibe.Houses.MTeahouse), `elder_int_01`
+  (ElderVibe.Houses.EShop). Use these for lever 1(c) (CastShadow in `Interior` folders).
+- `dock_moon` frames the Moonmere waterfront street, not a dock; kept as P0 placed it.
+- Capture: as in "How to measure", one Play session per area (Elder, Aster, Forge, Moon), 50 s streaming wait on
+  the first spot, 6-12 s on later ones, 4 s between day and night at the same spot. Shadow triangles are the
+  largest of three SceneAnalysis samples.
+- Noise floors above were measured at 1914x764 (day) and 954x764 (night); the 1.5 percent gate still holds but
+  re-measure the day floor at 954x764 if a pair sits near the threshold.
 
 ## BASELINE (Edit-mode counts, place as of 2026-12-22 11:30, before any optimisation)
 
@@ -170,6 +170,85 @@ ReplicatedStorage 145, ServerScriptService 233, StarterPlayer 48.
 | forge_01 | 22 | 16.67 | 19.2 | 5,274,797 | 1,606 | 591,262 / 184 | 542,094 / 789 | **4,138,803 / 585** | 9.8 | 5.6 | 74,649 |
 | forge_07 | 22 | 16.66 | 19.7 | 3,862,303 | 1,175 | 3,619,214 / 712 | 240,478 / 423 | 0 / 0 | 11.8 | 4.2 | 74,649 |
 | moon_01 | 22 | 16.68 | 18.2 | 6,356,563 | 1,839 | 409,428 / 143 | 487,630 / 719 | **5,319,253 / 934** | 11.8 | 8.8 | 119,420 |
+
+### Per spot, re-baseline 2026-12-22 (954x764, after the lighting retune; use these for before/after)
+
+Same columns as above. The table above was partly taken at 1914x764, so its frame and render ms are not comparable
+with these: a half-width viewport renders about half the pixels (aster_02: 25.3 ms at 1914x764, 16.67 ms here).
+
+| Spot | clock | avg ms | p99 ms | triangles | draws | opaque tris / draws | terrain tris / draws | shadow tris / draws | cpu | gpu | parts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| elder_01 | 13 | 16.66 | 19.1 | 971,502 | 951 | 431,276 / 160 | 521,208 / 767 | 0 / 0 | 14.8 | 6.2 | 201,089 |
+| elder_01 | 22 | 16.72 | 24.7 | 971,738 | 952 | 431,276 / 160 | 521,208 / 767 | 0 / 0 | 15.4 | 6.2 | 201,089 |
+| elder_02 | 13 | 16.67 | 19.3 | 6,727,932 | 1,195 | 629,694 / 163 | 134,730 / 233 | 5,914,424 / 775 | 12.7 | 10.9 | 201,089 |
+| elder_02 | 22 | 16.66 | 20.5 | 7,995,485 | 1,286 | 629,694 / 164 | 134,730 / 233 | 7,181,540 / 864 | 12.9 | 9.5 | 201,089 |
+| elder_03 | 13 | 25.83 | 28.2 | 14,441,099 | 3,955 | 14,109,868 / 3,537 | 174,932 / 324 | 42,682 / 28 | 24.8 | 15.5 | 201,089 |
+| elder_03 | 22 | 26.54 | 29.6 | 14,441,574 | 4,063 | 14,109,868 / 3,645 | 174,932 / 324 | 42,682 / 28 | 24.3 | 15.7 | 201,089 |
+| elder_04 | 13 | 23.93 | 27.2 | 1,876,879 | 922 | 1,615,352 / 532 | 210,054 / 372 | 0 / 0 | 22.3 | 9.2 | 201,089 |
+| elder_05 | 13 | 16.66 | 19.4 | 4,425,925 | 1,790 | 3,623,138 / 744 | 646,324 / 955 | 65,856 / 42 | 15.6 | 8.2 | 201,089 |
+| elder_06 | 13 | 17.67 | 19.2 | 917,398 | 699 | 591,146 / 220 | 292,992 / 448 | 0 / 0 | 16.1 | 6.1 | 201,089 |
+| elder_07 | 13 | 19.99 | 23.4 | 14,269,477 | 3,694 | 13,944,298 / 3,168 | 253,462 / 441 | 0 / 0 | 18.9 | 16.2 | 201,089 |
+| elder_07 | 22 | 21.57 | 29.7 | 14,269,014 | 3,845 | 13,944,124 / 3,320 | 252,950 / 440 | 0 / 0 | 19.8 | 16.5 | 201,089 |
+| elder_08 | 13 | 31.12 | 42.4 | 35,467,749 | 8,892 | 26,512,280 / 7,207 | 378,846 / 627 | 8,509,946 / 985 | 31.1 | 32.0 | 201,089 |
+| elder_int_01 | 13 | 16.63 | 19.3 | 397,930 | 409 | 231,582 / 148 | 129,064 / 236 | 0 / 0 | 15.3 | 3.3 | 201,089 |
+| elder_int_01 | 22 | 16.93 | 28.9 | 398,339 | 411 | 231,582 / 148 | 129,064 / 236 | 0 / 0 | 15.3 | 6.6 | 201,089 |
+| dock_elder | 13 | 26.75 | 29.3 | 24,027,160 | 7,298 | 23,620,000 / 6,556 | 364,934 / 617 | 0 / 0 | 25.6 | 23.2 | 201,089 |
+| over_elder | 13 | 34.22 | 41.2 | 39,437,989 | 10,233 | 39,054,731 / 9,281 | 382,046 / 677 | 0 / 0 | 32.9 | 30.5 | 201,091 |
+| aster_01 | 13 | 16.67 | 18.0 | 1,168,104 | 1,061 | 580,458 / 411 | 465,000 / 621 | 0 / 0 | 7.3 | 5.4 | 34,813 |
+| aster_01 | 22 | 16.67 | 19.0 | 1,168,188 | 1,062 | 580,458 / 411 | 465,000 / 621 | 0 / 0 | 8.3 | 5.2 | 34,813 |
+| aster_02 | 13 | 16.67 | 18.1 | 1,907,867 | 1,510 | 1,215,489 / 681 | 555,652 / 754 | 53,590 / 36 | 10.1 | 5.4 | 34,813 |
+| aster_02 | 22 | 16.65 | 18.3 | 2,063,173 | 1,578 | 1,215,717 / 684 | 555,652 / 754 | 208,576 / 101 | 11.0 | 4.9 | 34,813 |
+| aster_03 | 13 | 16.66 | 18.1 | 1,183,853 | 1,031 | 471,560 / 201 | 575,542 / 779 | 39,393 / 27 | 12.2 | 5.8 | 34,813 |
+| aster_03 | 22 | 16.92 | 20.5 | 1,255,290 | 1,068 | 471,560 / 201 | 575,542 / 779 | 110,681 / 63 | 12.7 | 4.6 | 34,813 |
+| aster_04 | 13 | 16.67 | 18.1 | 1,347,149 | 1,319 | 715,609 / 498 | 558,266 / 775 | 27,900 / 29 | 11.6 | 6.2 | 34,813 |
+| aster_05 | 13 | 16.68 | 18.5 | 1,366,237 | 1,166 | 796,689 / 455 | 472,486 / 670 | 0 / 0 | 7.2 | 5.2 | 34,813 |
+| aster_06 | 13 | 16.66 | 18.0 | 1,575,427 | 1,535 | 934,432 / 777 | 509,026 / 685 | 48,629 / 34 | 10.6 | 5.8 | 34,813 |
+| aster_07 | 13 | 18.62 | 21.3 | 10,931,804 | 10,261 | 9,999,842 / 9,276 | 693,378 / 940 | 0 / 0 | 17.6 | 10.6 | 34,813 |
+| aster_07 | 22 | 18.87 | 22.6 | 10,931,816 | 10,262 | 9,999,842 / 9,276 | 693,378 / 940 | 0 / 0 | 17.2 | 10.4 | 34,813 |
+| aster_08 | 13 | 18.63 | 21.4 | 10,684,760 | 10,196 | 9,696,588 / 9,119 | 740,640 / 995 | 47,920 / 32 | 17.0 | 10.2 | 34,813 |
+| aster_int_01 | 13 | 16.67 | 18.3 | 779,142 | 827 | 245,120 / 139 | 467,680 / 640 | 42,682 / 28 | 12.4 | 6.6 | 34,813 |
+| aster_int_01 | 22 | 16.67 | 18.3 | 779,306 | 828 | 245,120 / 139 | 467,680 / 640 | 42,682 / 28 | 13.5 | 6.6 | 34,813 |
+| dock_aster | 13 | 16.67 | 18.8 | 6,985,346 | 5,844 | 6,368,668 / 4,983 | 615,428 / 842 | 0 / 0 | 14.3 | 7.2 | 34,813 |
+| over_aster | 13 | 17.09 | 18.2 | 11,241,160 | 11,042 | 10,589,922 / 10,125 | 650,424 / 900 | 0 / 0 | 16.4 | 10.5 | 34,813 |
+| forge_01 | 13 | 16.67 | 19.5 | 1,093,606 | 932 | 591,262 / 185 | 480,350 / 690 | 19,692 / 18 | 9.5 | 5.4 | 76,745 |
+| forge_01 | 22 | 16.67 | 19.1 | 5,004,669 | 1,324 | 591,262 / 184 | 480,350 / 690 | 3,930,475 / 411 | 9.6 | 7.3 | 76,745 |
+| forge_02 | 13 | 16.66 | 18.6 | 2,847,480 | 1,651 | 392,304 / 184 | 546,388 / 824 | 1,905,734 / 603 | 11.7 | 10.0 | 74,649 |
+| forge_02 | 22 | 16.67 | 18.5 | 4,041,617 | 2,121 | 372,750 / 181 | 546,388 / 824 | 3,119,089 / 1,075 | 16.1 | 10.5 | 74,649 |
+| forge_03 | 13 | 16.67 | 18.3 | 436,087 | 638 | 124,794 / 121 | 309,278 / 488 | 0 / 0 | 9.7 | 5.5 | 74,649 |
+| forge_03 | 22 | 16.67 | 18.6 | 436,490 | 636 | 124,794 / 120 | 309,278 / 488 | 0 / 0 | 9.8 | 5.7 | 74,649 |
+| forge_04 | 13 | 16.66 | 18.6 | 1,565,043 | 1,400 | 967,785 / 455 | 594,478 / 897 | 0 / 0 | 10.7 | 5.9 | 74,649 |
+| forge_05 | 13 | 16.67 | 18.5 | 3,231,623 | 879 | 68,280 / 66 | 128,546 / 226 | 3,032,505 / 556 | 11.0 | 10.3 | 74,649 |
+| forge_06 | 13 | 16.67 | 19.4 | 4,852,727 | 1,133 | 295,646 / 180 | 155,854 / 265 | 4,399,342 / 660 | 12.2 | 9.2 | 74,649 |
+| forge_07 | 13 | 16.67 | 19.0 | 7,552,237 | 1,780 | 3,620,688 / 715 | 240,478 / 423 | 3,688,385 / 604 | 12.8 | 10.3 | 74,649 |
+| forge_07 | 22 | 16.66 | 18.6 | 7,619,416 | 1,714 | 3,634,522 / 710 | 240,478 / 423 | 3,741,330 / 542 | 10.4 | 5.6 | 74,649 |
+| forge_08 | 13 | 16.66 | 18.3 | 3,551,037 | 2,041 | 1,334,697 / 529 | 656,366 / 1,016 | 1,557,935 / 466 | 12.5 | 10.6 | 74,649 |
+| forge_int_01 | 13 | 16.67 | 19.0 | 546,368 | 793 | 88,264 / 102 | 456,414 / 665 | 0 / 0 | 9.4 | 2.7 | 74,649 |
+| forge_int_01 | 22 | 16.66 | 18.9 | 4,935,397 | 1,440 | 88,264 / 101 | 456,414 / 665 | 4,388,725 / 648 | 9.6 | 3.1 | 74,649 |
+| dock_forge | 13 | 16.65 | 18.8 | 4,530,935 | 1,704 | 1,816,296 / 632 | 340,612 / 565 | 2,373,125 / 494 | 10.8 | 9.3 | 74,649 |
+| over_forge | 13 | 16.65 | 18.4 | 9,784,011 | 1,666 | 9,410,605 / 996 | 372,364 / 656 | 0 / 0 | 13.5 | 6.6 | 74,083 |
+| moon_01 | 13 | 16.67 | 18.3 | 1,102,988 | 979 | 409,380 / 132 | 553,764 / 805 | 0 / 0 | 15.0 | 6.4 | 118,132 |
+| moon_01 | 22 | 18.32 | 28.3 | 6,128,352 | 1,850 | 409,428 / 143 | 553,764 / 805 | 5,024,908 / 859 | 11.1 | 8.8 | 118,132 |
+| moon_02 | 13 | 16.66 | 18.7 | 522,468 | 587 | 111,836 / 81 | 270,496 / 478 | 0 / 0 | 12.8 | 5.9 | 119,420 |
+| moon_02 | 22 | 16.61 | 18.7 | 3,557,640 | 1,171 | 111,884 / 85 | 270,496 / 478 | 3,034,731 / 578 | 14.0 | 11.0 | 119,420 |
+| moon_03 | 13 | 16.67 | 18.5 | 1,420,644 | 1,352 | 514,913 / 266 | 618,858 / 963 | 60,769 / 39 | 12.9 | 6.4 | 119,420 |
+| moon_03 | 22 | 16.58 | 18.6 | 5,148,548 | 2,043 | 514,961 / 268 | 618,858 / 963 | 3,788,209 / 727 | 16.4 | 12.9 | 119,420 |
+| moon_04 | 13 | 16.68 | 18.9 | 797,288 | 793 | 453,736 / 359 | 220,808 / 414 | 0 / 0 | 11.6 | 5.1 | 119,420 |
+| moon_05 | 13 | 16.67 | 18.6 | 801,987 | 890 | 285,382 / 204 | 415,314 / 663 | 0 / 0 | 10.6 | 3.6 | 119,420 |
+| moon_06 | 13 | 16.66 | 19.3 | 4,522,313 | 1,945 | 3,773,891 / 800 | 670,528 / 1,082 | 0 / 0 | 12.4 | 6.9 | 119,420 |
+| moon_07 | 13 | 16.61 | 18.4 | 12,428,184 | 2,297 | 11,540,794 / 1,079 | 637,986 / 1,038 | 0 / 0 | 16.5 | 10.2 | 119,420 |
+| moon_07 | 22 | 18.06 | 20.8 | 15,209,108 | 2,793 | 11,554,272 / 1,110 | 637,986 / 1,038 | 2,767,057 / 463 | 16.4 | 17.5 | 119,420 |
+| moon_08 | 13 | 17.80 | 20.4 | 12,926,538 | 1,937 | 12,331,947 / 987 | 437,348 / 743 | 52,513 / 36 | 17.3 | 11.0 | 119,420 |
+| moon_int_01 | 13 | 16.66 | 18.5 | 506,702 | 706 | 37,638 / 63 | 436,198 / 629 | 0 / 0 | 7.9 | 5.4 | 119,420 |
+| moon_int_01 | 22 | 16.66 | 19.4 | 5,476,991 | 1,634 | 37,638 / 63 | 436,198 / 629 | 4,969,889 / 927 | 9.5 | 7.2 | 119,420 |
+| dock_moon | 13 | 16.65 | 18.1 | 2,103,636 | 1,007 | 1,683,252 / 437 | 293,684 / 539 | 0 / 0 | 13.0 | 6.8 | 119,420 |
+| over_moon | 13 | 19.00 | 21.4 | 16,519,647 | 1,576 | 16,100,819 / 577 | 417,824 / 719 | 0 / 0 | 17.6 | 10.9 | 114,360 |
+
+Re-baseline headlines: worst views are over_elder (34.2 ms, 39.4M triangles, 10,233 draws), elder_08 (31.1 ms,
+35.5M triangles, 8.5M shadow triangles), dock_elder (26.8 ms, 24.0M triangles), elder_03 (25.8-26.5 ms) and
+elder_04 (23.9 ms, render CPU 22.3). Aster's high views (aster_07/08, over_aster) are draw-call bound at 9,100-10,100
+opaque draws. Night shadow passes from lamp cube shadows reach 3-5M triangles at forge_01, forge_int_01,
+moon_01, moon_int_01 and moon_03. Interiors are cheap by day (330k-780k triangles) but forge_int_01 and
+moon_int_01 jump to 4.9-5.5M at night from shadows alone.
 
 Headlines: the worst views are the Elderwood forest views (elder_03 27.1 ms, 37 fps; 14.5M triangles; 3,985
 draws) and the Aster wall/skyline view (aster_02 25.3 ms, 40 fps, CPU-bound at 25 ms with 1,822 opaque draws
@@ -297,7 +376,6 @@ removing invisible markers (NpcSpot, FrontKeep, Seats are used by scripts); chan
 - Per-mesh triangle cost in view: SceneAnalysisService only reports per pass; folder removal attribution is
   unstable after the first removal (occlusion changes).
 - Physics memory saved by lever 4: can only be measured after the change.
-- 33 of 56 reference images (see Status above), docks and overviews entirely.
 
 ## Performance Mode: the Graphics setting (lever 2, agent O1, 2026-12-22)
 

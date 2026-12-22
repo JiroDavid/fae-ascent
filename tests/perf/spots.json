@@ -1,5 +1,5 @@
 {
- "note": "Fixed perf and visual regression spots. Homeland spots picked by tests/perf/pick_spots.luau (raycast: eye outside every visible part box, open sky for 120 studs, collidable non-roof ground, no wall within 25 studs). clocks: ClockOverride values to capture (13 day, 22 night). Weather pinned sunny. FieldOfView 70. before: viewport size of each reference image in art/out/perf/before, or pending (not yet captured; capture in the re-baseline). Any reference at ClockOverride 17-20 and every Forge reference must be re-captured after L1's lighting retune lands.",
+ "note": "Fixed perf and visual regression spots. Homeland spots picked by tests/perf/pick_spots.luau (raycast: eye outside every visible part box, open sky for 120 studs, collidable non-roof ground, no wall within 25 studs). Interior spots (kind interior) look along the long axis of one furnished room per area. clocks: ClockOverride values to capture (13 day, 22 night). Weather pinned sunny. FieldOfView 70. before: viewport size of each reference image in art/out/perf/before. Re-baselined 2026-12-22 14:10-14:45 (agent X1) after L1's lighting retune (e51a8f3) and the dawn fix (34e79f6): all 64 captured at 954x764 in Play, Studio window half-width. The previous set (mixed 1914x764 and 954x764) is kept in art/out/perf/before_old. An after image must be taken at 954x764.",
  "spots": [
   {
    "id": "aster_01",
@@ -21,8 +21,8 @@
    ],
    "pickScore": 4162,
    "before": {
-    "13": "1914x764",
-    "22": "pending"
+    "13": "954x764",
+    "22": "954x764"
    }
   },
   {
@@ -45,8 +45,8 @@
    ],
    "pickScore": 2630,
    "before": {
-    "13": "1914x764",
-    "22": "pending"
+    "13": "954x764",
+    "22": "954x764"
    }
   },
   {
@@ -69,8 +69,8 @@
    ],
    "pickScore": 2454,
    "before": {
-    "13": "1914x764",
-    "22": "pending"
+    "13": "954x764",
+    "22": "954x764"
    }
   },
   {
@@ -92,7 +92,7 @@
    ],
    "pickScore": 2657,
    "before": {
-    "13": "1914x764"
+    "13": "954x764"
    }
   },
   {
@@ -114,7 +114,7 @@
    ],
    "pickScore": 2670,
    "before": {
-    "13": "1914x764"
+    "13": "954x764"
    }
   },
   {
@@ -136,7 +136,7 @@
    ],
    "pickScore": 3032,
    "before": {
-    "13": "1914x764"
+    "13": "954x764"
    }
   },
   {
@@ -159,8 +159,8 @@
    ],
    "pickScore": 4457,
    "before": {
-    "13": "pending",
-    "22": "pending"
+    "13": "954x764",
+    "22": "954x764"
    }
   },
   {
@@ -182,7 +182,7 @@
    ],
    "pickScore": 2466,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -205,10 +205,9 @@
    ],
    "pickScore": 4393,
    "before": {
-    "13": "1914x764",
+    "13": "954x764",
     "22": "954x764"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+   }
   },
   {
    "id": "forge_02",
@@ -231,9 +230,8 @@
    "pickScore": 3148,
    "before": {
     "13": "954x764",
-    "22": "pending"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+    "22": "954x764"
+   }
   },
   {
    "id": "forge_03",
@@ -256,9 +254,8 @@
    "pickScore": 3081,
    "before": {
     "13": "954x764",
-    "22": "pending"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+    "22": "954x764"
+   }
   },
   {
    "id": "forge_04",
@@ -280,8 +277,7 @@
    "pickScore": 3255,
    "before": {
     "13": "954x764"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+   }
   },
   {
    "id": "forge_05",
@@ -303,8 +299,7 @@
    "pickScore": 3257,
    "before": {
     "13": "954x764"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+   }
   },
   {
    "id": "forge_06",
@@ -326,8 +321,7 @@
    "pickScore": 2841,
    "before": {
     "13": "954x764"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+   }
   },
   {
    "id": "forge_07",
@@ -349,10 +343,9 @@
    ],
    "pickScore": 4221,
    "before": {
-    "13": "1914x764",
+    "13": "954x764",
     "22": "954x764"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+   }
   },
   {
    "id": "forge_08",
@@ -373,9 +366,8 @@
    ],
    "pickScore": 594,
    "before": {
-    "13": "pending"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+    "13": "954x764"
+   }
   },
   {
    "id": "moon_01",
@@ -422,7 +414,7 @@
    "pickScore": 5424,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -445,8 +437,8 @@
    ],
    "pickScore": 4631,
    "before": {
-    "13": "pending",
-    "22": "pending"
+    "13": "954x764",
+    "22": "954x764"
    }
   },
   {
@@ -468,7 +460,7 @@
    ],
    "pickScore": 4731,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -490,7 +482,7 @@
    ],
    "pickScore": 4576,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -512,7 +504,7 @@
    ],
    "pickScore": 5461,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -536,7 +528,7 @@
    "pickScore": 5575,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -558,7 +550,7 @@
    ],
    "pickScore": 1344,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -582,7 +574,7 @@
    "pickScore": 9301,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -606,7 +598,7 @@
    "pickScore": 7118,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -630,7 +622,7 @@
    "pickScore": 6414,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -652,7 +644,7 @@
    ],
    "pickScore": 8862,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -674,7 +666,7 @@
    ],
    "pickScore": 6056,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -696,7 +688,7 @@
    ],
    "pickScore": 6110,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -720,7 +712,7 @@
    "pickScore": 9803,
    "before": {
     "13": "954x764",
-    "22": "pending"
+    "22": "954x764"
    }
   },
   {
@@ -742,7 +734,7 @@
    ],
    "pickScore": 7303,
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -763,7 +755,7 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -784,7 +776,7 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -805,9 +797,8 @@
     13
    ],
    "before": {
-    "13": "pending"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+    "13": "954x764"
+   }
   },
   {
    "id": "dock_moon",
@@ -827,7 +818,7 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -848,7 +839,7 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -869,9 +860,8 @@
     13
    ],
    "before": {
-    "13": "pending"
-   },
-   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+    "13": "954x764"
+   }
   },
   {
    "id": "over_moon",
@@ -891,7 +881,7 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
    }
   },
   {
@@ -912,7 +902,103 @@
     13
    ],
    "before": {
-    "13": "pending"
+    "13": "954x764"
+   }
+  },
+  {
+   "id": "aster_int_01",
+   "area": "aster",
+   "kind": "interior",
+   "building": "AsterGuildHall hall",
+   "cam": [
+    -25,
+    157,
+    66
+   ],
+   "look": [
+    -61,
+    153,
+    66
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "before": {
+    "13": "954x764",
+    "22": "954x764"
+   }
+  },
+  {
+   "id": "forge_int_01",
+   "area": "forge",
+   "kind": "interior",
+   "building": "ForgeVibe.Houses.FForgeHall",
+   "cam": [
+    2286,
+    41,
+    -3357.5
+   ],
+   "look": [
+    2254,
+    37,
+    -3357.5
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "before": {
+    "13": "954x764",
+    "22": "954x764"
+   }
+  },
+  {
+   "id": "moon_int_01",
+   "area": "moon",
+   "kind": "interior",
+   "building": "MoonVibe.Houses.MTeahouse",
+   "cam": [
+    1580,
+    17,
+    4433.5
+   ],
+   "look": [
+    1550,
+    13,
+    4433.5
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "before": {
+    "13": "954x764",
+    "22": "954x764"
+   }
+  },
+  {
+   "id": "elder_int_01",
+   "area": "elder",
+   "kind": "interior",
+   "building": "ElderVibe.Houses.EShop",
+   "cam": [
+    -4974,
+    78,
+    -218.5
+   ],
+   "look": [
+    -4998,
+    74,
+    -218.5
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "before": {
+    "13": "954x764",
+    "22": "954x764"
    }
   }
  ]
