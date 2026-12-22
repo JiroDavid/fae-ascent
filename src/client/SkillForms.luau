@@ -138,7 +138,8 @@ local function flash(at: Vector3, color: Color3, range: number, time: number)
 	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(at), color)
 	anchor.Transparency = 1
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = color, range, 5
+	-- kept short and soft so a burst lights the caster's spot, not the street (no overwhelming lights)
+	light.Color, light.Range, light.Brightness = color, math.min(range, 22), 3
 	light.Parent = anchor
 	TweenService:Create(light, TweenInfo.new(time), { Brightness = 0 }):Play()
 	Debris:AddItem(anchor, time)

@@ -392,7 +392,8 @@ local function flash(position: Vector3, range: number, time: number)
 	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(position), EMBER)
 	anchor.Transparency = 1
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = EMBER, range, 6
+	-- kept short and soft so a burst lights the caster's spot, not the street (no overwhelming lights)
+	light.Color, light.Range, light.Brightness = EMBER, math.min(range, 20), 3.5
 	light.Parent = anchor
 	TweenService:Create(light, TweenInfo.new(time), { Brightness = 0 }):Play()
 	Debris:AddItem(anchor, time)
@@ -445,7 +446,7 @@ local function flarebrand(root: BasePart, reach: number)
 		if layer[3] == EMBER then
 			flame(spear, 3.6, 5, 220)
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness = EMBER, 18, 4
+			light.Color, light.Range, light.Brightness = EMBER, 12, 2.5
 			light.Parent = spear
 		end
 		task.delay(time, function()

@@ -8,8 +8,8 @@ export type Item = {
 	attack: number?,
 	weaponType: string?,
 	training: boolean?,
-	-- what a weapon is made of, picks its colours
-	tier: "wood"?,
+	-- what a weapon is made of, picks its model and colours (art/held_weapons.py has wood, iron and fae)
+	tier: ("wood" | "iron" | "fae")?,
 }
 
 local function wooden(name: string, weaponType: string, description: string): Item

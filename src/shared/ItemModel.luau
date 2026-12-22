@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(script.Parent.Data.Items)
 local Looks = require(script.Parent.Data.Looks)
 local WeaponMeshes = require(script.Parent.Data.WeaponMeshes)
+local HeldWeapons = require(script.Parent.Data.HeldWeapons)
 
 local GRIP = CFrame.new(0, -0.05, 0)
 -- the importer turns every model half way round
@@ -63,14 +64,56 @@ local function carved(weaponType: string, both: boolean?, lefty: boolean?): { Bu
 	return out
 end
 
--- offsets are from the hand that holds the piece
-function ItemModel.build(id: string): { Built }
+-- the Blender weapons of art/held_weapons.py with their baked maps, or nil until every mesh is in the place
+local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?): { Built }?
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local folder = meshes and meshes:FindFirstChild("HeldWeapons")
+	local set = HeldWeapons.types[weaponType]
+	local entries = set and set[tier]
+	if not folder or not entries or #entries == 0 then
+		return nil
+	end
+	local out: { Built } = {}
+	for _, entry in entries do
+		local source = folder:FindFirstChild(entry.mesh)
+		if not source or not source:IsA("MeshPart") then
+			return nil
+		end
+		for _, left in if both then { false, true } else { lefty == true or entry.left == true } do
+			local part = source:Clone()
+			part.Anchored = false
+			part.Size = Vector3.new(entry.size[1], entry.size[2], entry.size[3])
+			if entry.glow then
+				part.TextureID = ""
+				part.Color = Color3.fromRGB(HeldWeapons.GLOW[1], HeldWeapons.GLOW[2], HeldWeapons.GLOW[3])
+				part.Material = Enum.Material.Neon
+			else
+				part.Color = Color3.new(1, 1, 1)
+				part.Material = Enum.Material.SmoothPlastic
+				if entry.texture then
+					part.TextureID = entry.texture
+				end
+			end
+			table.insert(out, { part = part, offset = GRIP * CFrame.new(entry.at[1], entry.at[2], entry.at[3]), left = left })
+		end
+	end
+	return out
+end
+
+-- offsets are from the hand that holds the piece; tier overrides the item's own (for previews)
+function ItemModel.build(id: string, tierOverride: string?): { Built }
 	local item, look = Items[id], ItemModel.look(id)
 	local out: { Built } = {}
 	if not item or not look then
 		return out
 	end
-	local tier = item.tier or "any"
+	local tier = tierOverride or item.tier or "any"
+	if item.weaponType then
+		local made = held(item.weaponType, tier, look.both, look.lefty)
+		if made then
+			return made
+		end
+	end
 	local made = if tier == "wood" and item.weaponType then carved(item.weaponType, look.both, look.lefty) else nil
 	if made then
 		return made
@@ -99,7 +142,10 @@ function ItemModel.build(id: string): { Built }
 				mesh.Parent = part
 			end
 			part.Size = Vector3.new(size[1], size[2], size[3])
-			local paint = Looks.PAINT[tier][piece.paint] or Looks.PAINT.any[piece.paint]
+			local paint = (Looks.PAINT[tier] or Looks.PAINT.any)[piece.paint] or Looks.PAINT.any[piece.paint]
+			if not paint then
+				paint = Looks.PAINT.wood[piece.paint] or { 160, 160, 160 }
+			end
 			part.Color = Color3.fromRGB(paint[1], paint[2], paint[3])
 			part.Material = finish(piece.paint)
 			local offset = GRIP
