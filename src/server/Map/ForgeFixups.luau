@@ -197,6 +197,87 @@ function ForgeFixups.dockLamps(): number
 	return made
 end
 
+-- The crater's inner wall was 83 percent one basalt slot and read plain grey. Its exposed rock (basalt 13, rock 8 and
+-- slate 3 voxels with open air beside them) is re-coloured by position, never reshaped: strata about 7 studs thick
+-- that wander with the slope (dark basalt, warm ash basalt 47, cool rock 46, slate), a few weathered patches (rock 8,
+-- textured rock 24), ash (47) on ledges, and thin ember cracks (cracked lava 15) on the steep lower wall. Only
+-- voxels above the caldera floor change. A rerun changes nothing.
+ForgeFixups.CRATER_ROCK = { floor = 266, veinTop = 320, veinWidth = 0.018 }
+local WALL_SLOTS = { [13] = true, [8] = true, [3] = true }
+local STRATA = { 13, 13, 47, 13, 46, 3 }
+
+local function rockSlot(x: number, y: number, z: number, ledge: boolean): number
+	local cfg = ForgeFixups.CRATER_ROCK
+	if ledge then
+		return if math.noise(x / 30, z / 30, 1.7) > -0.25 then 47 else 13
+	end
+	if y < cfg.veinTop and math.abs(math.noise(x / 22, y / 22, z / 22)) < cfg.veinWidth then
+		return 15
+	end
+	local patch = math.noise(x / 45, y / 45, z / 45)
+	if patch > 0.4 then
+		return 8
+	elseif patch < -0.42 then
+		return 24
+	end
+	local phase = (y + math.noise(x / 120, z / 120, 3.1) * 14) / 7
+	return STRATA[math.floor(phase) % #STRATA + 1]
+end
+
+function ForgeFixups.craterRock(): number
+	local terrain = workspace.Terrain
+	local box = ForgeFixups.CALDERA
+	local lo = Vector3.new(box.lo.X, math.max(box.lo.Y, ForgeFixups.CRATER_ROCK.floor), box.lo.Z)
+	local full = Region3.new(lo, box.hi):ExpandToGrid(4)
+	local corner = full.CFrame.Position - full.Size / 2
+	local top = corner + full.Size
+	local changed = 0
+	local x0 = corner.X
+	while x0 < top.X do
+		local x1 = math.min(x0 + 64, top.X)
+		-- one voxel of halo on every side so the open-air test sees the neighbours
+		local region =
+			Region3.new(Vector3.new(x0 - 4, corner.Y - 4, corner.Z - 4), Vector3.new(x1 + 4, top.Y + 4, top.Z + 4))
+		local ch = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" })
+		local idx, occ = ch.SolidMaterialIndex, ch.SolidOccupancy
+		local nx, ny, nz = #idx, #idx[1], #idx[1][1]
+		local here = 0
+		for i = 2, nx - 1 do
+			for j = 2, ny - 1 do
+				for k = 2, nz - 1 do
+					local v = idx[i][j][k]
+					if not WALL_SLOTS[v] or occ[i][j][k] < 0.5 then
+						continue
+					end
+					local up = occ[i][j + 1][k] < 0.5
+					local side = occ[i + 1][j][k] < 0.5
+						or occ[i - 1][j][k] < 0.5
+						or occ[i][j][k + 1] < 0.5
+						or occ[i][j][k - 1] < 0.5
+					if not (up or side) then
+						continue
+					end
+					local wx = x0 - 4 + (i - 0.5) * 4
+					local wy = corner.Y - 4 + (j - 0.5) * 4
+					local wz = corner.Z - 4 + (k - 0.5) * 4
+					local want = rockSlot(wx, wy, wz, up and not side)
+					if want ~= v then
+						idx[i][j][k] = want
+						here += 1
+					end
+				end
+			end
+		end
+		if here > 0 then
+			terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx })
+			changed += here
+		end
+		x0 = x1
+		task.wait()
+	end
+	return changed
+end
+
 -- four small lawns of default Grass were left on the town slopes outside the caldera (found by a sky raycast every
 -- 8 studs over the Forge, 71 hits); their grass voxels become the Forge ash slot like the ground around them
 ForgeFixups.TOWN_GRASS = {
@@ -261,7 +342,7 @@ function ForgeFixups.run(
 		moved = 0,
 		already = 0,
 		lights = 0,
-		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass(),
+		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass() + ForgeFixups.craterRock(),
 		dock = ForgeFixups.dockLamps(),
 		props = 0,
 		missing = {} :: { string },
