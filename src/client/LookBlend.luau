@@ -97,6 +97,13 @@ local NUMBERS = {
 	Specular = { "EnvironmentSpecularScale", false },
 	Shadow = { "ShadowSoftness", false },
 }
+-- the "<key>K" strength keys of COLOURS, built once instead of every frame
+local STRENGTH: { [string]: string } = {}
+for key in COLOURS do
+	STRENGTH[key] = key .. "K"
+end
+local FILLED = { "Ambient", "OutdoorAmbient" }
+local FLAT = Vector3.new(1, 0, 1)
 
 -- 0 by day and at full night, 1 through the blue hour (nightness 0.6 to 0.75, clock 18.1 to 18.35). The zone hues
 -- step aside there so the base blue-hour sky shows, instead of the day hue sliding through mauve into the night hue
@@ -135,7 +142,8 @@ local function graded(look: { [string]: any }, zone: LookZones.Zone, night: numb
 	for key, field in COLOURS do
 		local pair = g[key]
 		if pair then
-			local k = mix(g[key .. "K"][1], g[key .. "K"][2], night) * hold
+			local strength = g[STRENGTH[key]]
+			local k = mix(strength[1], strength[2], night) * hold
 			local h = pair[1]:Lerp(pair[2], night)
 			-- a black base (the night shift) has no brightness to keep, so the hue is laid on as given
 			out[field] = if lum(out[field]) < 0.01 then out[field]:Lerp(h, k) else hue(out[field], h, k)
@@ -151,7 +159,7 @@ local function graded(look: { [string]: any }, zone: LookZones.Zone, night: numb
 	local fill = g.Fill
 	if fill then
 		local f = mix(fill[1], fill[2], night)
-		for _, field in { "Ambient", "OutdoorAmbient" } do
+		for _, field in FILLED do
 			local c = out[field]
 			out[field] = Color3.new(math.min(1, c.R * f), math.min(1, c.G * f), math.min(1, c.B * f))
 		end
@@ -163,7 +171,7 @@ local function graded(look: { [string]: any }, zone: LookZones.Zone, night: numb
 		out.ExposureCompensation += (tw.Exposure or 0) * k
 		out.Saturation += (tw.Saturation or 0) * k
 		local f = 1 + ((tw.Fill or 1) - 1) * k
-		for _, field in { "Ambient", "OutdoorAmbient" } do
+		for _, field in FILLED do
 			local c = out[field]
 			out[field] = Color3.new(math.min(1, c.R * f), math.min(1, c.G * f), math.min(1, c.B * f))
 		end
@@ -184,7 +192,7 @@ function LookBlend.weights(at: Vector3): ({ { any } }, { [string]: number })
 	local named = {}
 	local left = 1
 	for _, zone in LookZones.ZONES do
-		local d = ((at - zone.centre) * Vector3.new(1, 0, 1)).Magnitude
+		local d = ((at - zone.centre) * FLAT).Magnitude
 		local w = ease(math.clamp((zone.far - d) / (zone.far - zone.near), 0, 1))
 		w = math.min(w, left)
 		if w > 0 then
@@ -293,25 +301,26 @@ end
 LookBlend.quality = nil :: { bloom: number, rays: boolean, shadows: boolean, stars: boolean }?
 local lowered = false
 
+local LIGHTING_FIELDS = {
+	"Brightness",
+	"ExposureCompensation",
+	"ShadowSoftness",
+	"Ambient",
+	"OutdoorAmbient",
+	"ColorShift_Top",
+	"ColorShift_Bottom",
+	"EnvironmentDiffuseScale",
+	"EnvironmentSpecularScale",
+}
+local WATER_FIELDS = { "WaterColor", "WaterTransparency", "WaterReflectance", "WaterWaveSize", "WaterWaveSpeed" }
+
 -- writes a computed look onto the instances; put defaults to a plain assignment
 function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, put: ((any, string, any) -> ())?)
 	local set = put or plain
 	local L = t.lighting
 	set(L, "ClockTime", clock)
 	set(L, "GeographicLatitude", final.GeographicLatitude)
-	for _, name in
-		{
-			"Brightness",
-			"ExposureCompensation",
-			"ShadowSoftness",
-			"Ambient",
-			"OutdoorAmbient",
-			"ColorShift_Top",
-			"ColorShift_Bottom",
-			"EnvironmentDiffuseScale",
-			"EnvironmentSpecularScale",
-		}
-	do
+	for _, name in LIGHTING_FIELDS do
 		set(L, name, final[name])
 	end
 	set(t.air, "Density", math.clamp(final.AirDensity, 0, 1))
@@ -333,7 +342,7 @@ function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, pu
 	set(t.grade, "TintColor", final.Tint)
 	set(t.rays, "Intensity", math.max(0, final.RaysIntensity))
 	set(t.rays, "Spread", final.RaysSpread)
-	for _, name in { "WaterColor", "WaterTransparency", "WaterReflectance", "WaterWaveSize", "WaterWaveSpeed" } do
+	for _, name in WATER_FIELDS do
 		set(t.terrain, name, final[name])
 	end
 	if t.sky then

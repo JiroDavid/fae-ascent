@@ -102,6 +102,16 @@ local targets = {
 	sky = sky,
 }
 
+-- Lighting attributes are written only when the value changes; other scripts listen to them
+local said: { [string]: any } = {}
+local function say(name: string, value: any)
+	if said[name] ~= value then
+		said[name] = value
+		Lighting:SetAttribute(name, value)
+	end
+end
+local weightName: { [string]: string } = {}
+
 local function apply()
 	local camera = workspace.CurrentCamera
 	local at = if camera then camera.CFrame.Position else Vector3.zero
@@ -111,14 +121,19 @@ local function apply()
 	local flash = Weather.flash(now, rain)
 	local final, night, clock, named = LookBlend.compute(clockAt(), at, { rain = rain, spring = spring, flash = flash })
 	for name, w in named do
-		Lighting:SetAttribute("W" .. name, w)
+		local key = weightName[name]
+		if not key then
+			key = "W" .. name
+			weightName[name] = key
+		end
+		say(key, w)
 	end
 	LookBlend.write(final, clock, targets, put)
-	Lighting:SetAttribute("Night", math.floor(night * 100 + 0.5) / 100)
-	Lighting:SetAttribute("Dark", math.floor(LookBlend.dark(night) * 100 + 0.5) / 100)
-	Lighting:SetAttribute("Rain", math.floor(rain * 100 + 0.5) / 100)
-	Lighting:SetAttribute("Spring", math.floor(spring * 100 + 0.5) / 100)
-	Lighting:SetAttribute("Motes", final.Motes)
+	say("Night", math.floor(night * 100 + 0.5) / 100)
+	say("Dark", math.floor(LookBlend.dark(night) * 100 + 0.5) / 100)
+	say("Rain", math.floor(rain * 100 + 0.5) / 100)
+	say("Spring", math.floor(spring * 100 + 0.5) / 100)
+	say("Motes", final.Motes)
 
 	local on = night > 0.5
 	if on ~= lampsOn then
