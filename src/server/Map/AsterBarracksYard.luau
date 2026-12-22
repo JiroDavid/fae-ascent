@@ -192,4 +192,62 @@ function AsterBarracksYard.build(): number
 	return parts
 end
 
+-- the yard's west half lay under a stud of terrain dirt with grass beneath: cut the terrain to just under the flags
+-- and turn what is left there to Ground, so no grass blades grow up through the stone. Applied 2026-12-22 (backup
+-- ServerStorage.HomelandOld.AsterBarracksYardTerrainV1). A voxel's surface stands at its bottom + 2 + 4 * occupancy.
+function AsterBarracksYard.clearGround(): (number, number)
+	local terrain = workspace.Terrain
+	local flags = RaycastParams.new()
+	flags.FilterType = Enum.RaycastFilterType.Include
+	flags.FilterDescendantsInstances = { workspace:FindFirstChild("AsterPaving") :: Instance }
+	local function flagAt(x: number, z: number): number?
+		local r = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -300, 0), flags)
+		return if r and (r.Instance.Name == "SquareFlags" or r.Instance.Name == "SquareBorder")
+			then r.Position.Y
+			else nil
+	end
+	local reg = Region3.new(Vector3.new(736, 212, -212), Vector3.new(844, 244, -160)):ExpandToGrid(4)
+	local mats, occ = terrain:ReadVoxels(reg, 4)
+	local size = mats.Size
+	local mn = reg.CFrame.Position - reg.Size / 2
+	local lowered, regrounded = 0, 0
+	for i = 1, size.X do
+		local cx = mn.X + (i - 0.5) * 4
+		for k = 1, size.Z do
+			local cz = mn.Z + (k - 0.5) * 4
+			if not flagAt(cx, cz) then
+				continue
+			end
+			-- cut only where flags cover the column and a stud past it, so the yard's edge never opens
+			local lo = math.huge
+			for _, d in { { -3, -3 }, { 3, -3 }, { -3, 3 }, { 3, 3 }, { 0, 0 }, { -3, 0 }, { 3, 0 }, { 0, -3 }, { 0, 3 } } do
+				local y = flagAt(cx + d[1], cz + d[2])
+				if not y then
+					lo = math.huge
+					break
+				end
+				lo = math.min(lo, y)
+			end
+			for j = 1, size.Y do
+				if lo < math.huge then
+					local want = math.clamp((lo - 0.35 - (mn.Y + (j - 1) * 4) - 2) / 4, 0, 1)
+					if occ[i][j][k] > want + 0.005 then
+						occ[i][j][k] = want
+						if want <= 0 then
+							mats[i][j][k] = Enum.Material.Air
+						end
+						lowered += 1
+					end
+				end
+				if mats[i][j][k] == Enum.Material.Grass or mats[i][j][k] == Enum.Material.LeafyGrass then
+					mats[i][j][k] = Enum.Material.Ground
+					regrounded += 1
+				end
+			end
+		end
+	end
+	terrain:WriteVoxels(reg, 4, mats, occ)
+	return lowered, regrounded
+end
+
 return AsterBarracksYard
