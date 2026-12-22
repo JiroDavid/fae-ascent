@@ -289,6 +289,12 @@ local skyFade = 1
 local tick = 0
 local lampLevel = 0
 
+-- BulkMoveTo lists, cleared and filled again each frame instead of made new
+local doveParts: { BasePart } = {}
+local doveCfs: { CFrame } = {}
+local skyParts: { BasePart } = {}
+local skyCfs: { CFrame } = {}
+
 local function setDoves(on: boolean)
 	dovesOn = on
 	if not on then
@@ -308,7 +314,9 @@ RunService.PreRender:Connect(function(dt)
 	volume.CFrame = CFrame.new(here + Vector3.new(0, -2, 0))
 	local t = os.clock()
 	if dovesOn then
-		local parts, cfs = {}, {}
+		local parts, cfs = doveParts, doveCfs
+		table.clear(parts)
+		table.clear(cfs)
 		for _, d in doves do
 			local a = d.phase + t * d.speed
 			local pos = d.centre
@@ -332,7 +340,7 @@ RunService.PreRender:Connect(function(dt)
 		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	if skiesOn then
-		local parts, cfs = {}, {}
+		local parts, cfs = skyParts, skyCfs
 		for i, s in skies do
 			if s.at == Vector3.zero then
 				s.at = skySpot(true)

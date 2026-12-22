@@ -314,8 +314,12 @@ local function setYaw(a: Actor, pos: Vector3)
 	a.root.CFrame = CFrame.new(pos) * CFrame.Angles(0, a.yaw, 0)
 end
 
+-- read only, shared by every named NPC without a manner of its own
+local PLAIN_MANNER = { gestures = { "lookAround" }, greet = "nod", sway = 1 }
+local TALK_GESTURES = { "talk", "nod" }
+
 local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: boolean)
-	local m = a.manner or { gestures = { "lookAround" }, greet = "nod", sway = 1 }
+	local m = a.manner or PLAIN_MANNER
 	local d = me and (me - a.root.Position) or nil
 	local flatDist = d and Vector3.new(d.X, 0, d.Z).Magnitude or math.huge
 	local near = flatDist < NEAR
@@ -363,7 +367,7 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 		return
 	end
 	if not a.gesture and now > a.nextGesture then
-		local list = if talking then { "talk", "nod" } else m.gestures
+		local list = if talking then TALK_GESTURES else m.gestures
 		startGesture(a, list[math.random(1, #list)], now)
 		a.nextGesture = now + (if talking then 2.5 else 6 + math.random() * 8) / a.pace
 	end
