@@ -1,0 +1,919 @@
+{
+ "note": "Fixed perf and visual regression spots. Homeland spots picked by tests/perf/pick_spots.luau (raycast: eye outside every visible part box, open sky for 120 studs, collidable non-roof ground, no wall within 25 studs). clocks: ClockOverride values to capture (13 day, 22 night). Weather pinned sunny. FieldOfView 70. before: viewport size of each reference image in art/out/perf/before, or pending (not yet captured; capture in the re-baseline). Any reference at ClockOverride 17-20 and every Forge reference must be re-captured after L1's lighting retune lands.",
+ "spots": [
+  {
+   "id": "aster_01",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    -777,
+    121.4,
+    -117
+   ],
+   "look": [
+    -819.3,
+    116.6,
+    -74.8
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 4162,
+   "before": {
+    "13": "1914x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "aster_02",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    305,
+    161.6,
+    -421
+   ],
+   "look": [
+    305,
+    156.8,
+    -361.2
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 2630,
+   "before": {
+    "13": "1914x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "aster_03",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    -188,
+    149.5,
+    428
+   ],
+   "look": [
+    -230.3,
+    144.8,
+    385.7
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 2454,
+   "before": {
+    "13": "1914x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "aster_04",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    -286,
+    143.7,
+    -420
+   ],
+   "look": [
+    -243.8,
+    138.9,
+    -377.8
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 2657,
+   "before": {
+    "13": "1914x764"
+   }
+  },
+  {
+   "id": "aster_05",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    303,
+    179.4,
+    108
+   ],
+   "look": [
+    303,
+    174.6,
+    167.8
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 2670,
+   "before": {
+    "13": "1914x764"
+   }
+  },
+  {
+   "id": "aster_06",
+   "area": "aster",
+   "kind": "street",
+   "cam": [
+    -108,
+    147.7,
+    19
+   ],
+   "look": [
+    -150.3,
+    143,
+    -23.3
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 3032,
+   "before": {
+    "13": "1914x764"
+   }
+  },
+  {
+   "id": "aster_07",
+   "area": "aster",
+   "kind": "high",
+   "cam": [
+    -1012,
+    169.4,
+    31
+   ],
+   "look": [
+    -936.5,
+    143,
+    29.8
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 4457,
+   "before": {
+    "13": "pending",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "aster_08",
+   "area": "aster",
+   "kind": "high",
+   "cam": [
+    843,
+    298.8,
+    -162
+   ],
+   "look": [
+    768.4,
+    272.4,
+    -149.9
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 2466,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "forge_01",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    2042,
+    38.1,
+    -3367
+   ],
+   "look": [
+    1982.1,
+    33.3,
+    -3367
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 4393,
+   "before": {
+    "13": "1914x764",
+    "22": "954x764"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_02",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    2571,
+    264,
+    -5033
+   ],
+   "look": [
+    2571,
+    259.2,
+    -4973.2
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 3148,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_03",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    1760,
+    117.6,
+    -4310
+   ],
+   "look": [
+    1802.2,
+    112.9,
+    -4267.8
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 3081,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_04",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    2486,
+    157.7,
+    -3951
+   ],
+   "look": [
+    2443.7,
+    153,
+    -3908.8
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 3255,
+   "before": {
+    "13": "954x764"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_05",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    1397,
+    30.1,
+    -3733
+   ],
+   "look": [
+    1439.2,
+    25.3,
+    -3775.3
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 3257,
+   "before": {
+    "13": "954x764"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_06",
+   "area": "forge",
+   "kind": "street",
+   "cam": [
+    1548,
+    14,
+    -3280
+   ],
+   "look": [
+    1590.2,
+    9.2,
+    -3322.3
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 2841,
+   "before": {
+    "13": "954x764"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_07",
+   "area": "forge",
+   "kind": "high",
+   "cam": [
+    1452,
+    107,
+    -3819
+   ],
+   "look": [
+    1515.3,
+    80.6,
+    -3860.1
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 4221,
+   "before": {
+    "13": "1914x764",
+    "22": "954x764"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "forge_08",
+   "area": "forge",
+   "kind": "high",
+   "cam": [
+    2531,
+    566.3,
+    -5166
+   ],
+   "look": [
+    2513.6,
+    539.9,
+    -5092.6
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 594,
+   "before": {
+    "13": "pending"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "moon_01",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    1571,
+    16.2,
+    4481
+   ],
+   "look": [
+    1528.7,
+    11.4,
+    4438.7
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 6245,
+   "before": {
+    "13": "954x764",
+    "22": "954x764"
+   }
+  },
+  {
+   "id": "moon_02",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    3224,
+    16.4,
+    3943
+   ],
+   "look": [
+    3181.7,
+    11.6,
+    3985.2
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 5424,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "moon_03",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    2787,
+    26.2,
+    5378
+   ],
+   "look": [
+    2744.7,
+    21.4,
+    5335.7
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 4631,
+   "before": {
+    "13": "pending",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "moon_04",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    2150,
+    16.5,
+    3492
+   ],
+   "look": [
+    2150,
+    11.7,
+    3551.8
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 4731,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "moon_05",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    2425,
+    18.5,
+    4529
+   ],
+   "look": [
+    2365.1,
+    13.8,
+    4529
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 4576,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "moon_06",
+   "area": "moon",
+   "kind": "street",
+   "cam": [
+    1882,
+    68.2,
+    5151
+   ],
+   "look": [
+    1882,
+    63.5,
+    5091.1
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 5461,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "moon_07",
+   "area": "moon",
+   "kind": "high",
+   "cam": [
+    3280,
+    80.4,
+    4304
+   ],
+   "look": [
+    3204.5,
+    53.9,
+    4305.6
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 5575,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "moon_08",
+   "area": "moon",
+   "kind": "high",
+   "cam": [
+    1164,
+    142.8,
+    4892
+   ],
+   "look": [
+    1231.5,
+    116.3,
+    4858.2
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 1344,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "elder_01",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -5218,
+    97.7,
+    -174
+   ],
+   "look": [
+    -5175.8,
+    93,
+    -131.8
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 9301,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "elder_02",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -5045,
+    50.7,
+    820
+   ],
+   "look": [
+    -5104.9,
+    45.9,
+    820
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 7118,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "elder_03",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -4551,
+    57.5,
+    148
+   ],
+   "look": [
+    -4610.9,
+    52.7,
+    148
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 6414,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "elder_04",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -4687,
+    50.2,
+    -434
+   ],
+   "look": [
+    -4729.3,
+    45.4,
+    -391.8
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 8862,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "elder_05",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -5536,
+    52,
+    690
+   ],
+   "look": [
+    -5476.2,
+    47.3,
+    690
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 6056,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "elder_06",
+   "area": "elder",
+   "kind": "street",
+   "cam": [
+    -5137,
+    47.7,
+    286
+   ],
+   "look": [
+    -5137,
+    42.9,
+    226.1
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 6110,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "elder_07",
+   "area": "elder",
+   "kind": "high",
+   "cam": [
+    -4997,
+    143.9,
+    -207
+   ],
+   "look": [
+    -5068.1,
+    117.5,
+    -181.6
+   ],
+   "clocks": [
+    13,
+    22
+   ],
+   "pickScore": 9803,
+   "before": {
+    "13": "954x764",
+    "22": "pending"
+   }
+  },
+  {
+   "id": "elder_08",
+   "area": "elder",
+   "kind": "high",
+   "cam": [
+    -5222,
+    117,
+    918
+   ],
+   "look": [
+    -5249.2,
+    90.6,
+    847.5
+   ],
+   "clocks": [
+    13
+   ],
+   "pickScore": 7303,
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "dock_aster",
+   "area": "aster",
+   "kind": "dock",
+   "cam": [
+    -1330,
+    28,
+    560
+   ],
+   "look": [
+    -1240,
+    8,
+    420
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "dock_elder",
+   "area": "elder",
+   "kind": "dock",
+   "cam": [
+    -4200,
+    28,
+    70
+   ],
+   "look": [
+    -4320,
+    6,
+    5
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "dock_forge",
+   "area": "forge",
+   "kind": "dock",
+   "cam": [
+    1640,
+    28,
+    -2990
+   ],
+   "look": [
+    1600,
+    6,
+    -3130
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "dock_moon",
+   "area": "moon",
+   "kind": "dock",
+   "cam": [
+    1500,
+    26,
+    4230
+   ],
+   "look": [
+    1605,
+    6,
+    4290
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "over_aster",
+   "area": "aster",
+   "kind": "overview",
+   "cam": [
+    -200,
+    650,
+    1100
+   ],
+   "look": [
+    -187,
+    140,
+    0
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "over_forge",
+   "area": "forge",
+   "kind": "overview",
+   "cam": [
+    2050,
+    900,
+    -2500
+   ],
+   "look": [
+    2050,
+    150,
+    -4300
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   },
+   "restale": "L1 Forge haze and cloud retune (2026-12-22): re-capture before images after L1 lands"
+  },
+  {
+   "id": "over_moon",
+   "area": "moon",
+   "kind": "overview",
+   "cam": [
+    2300,
+    600,
+    2300
+   ],
+   "look": [
+    2265,
+    30,
+    4450
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  },
+  {
+   "id": "over_elder",
+   "area": "elder",
+   "kind": "overview",
+   "cam": [
+    -4000,
+    650,
+    900
+   ],
+   "look": [
+    -5307,
+    94,
+    24
+   ],
+   "clocks": [
+    13
+   ],
+   "before": {
+    "13": "pending"
+   }
+  }
+ ]
+}
