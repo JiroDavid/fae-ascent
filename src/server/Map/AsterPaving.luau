@@ -2324,6 +2324,70 @@ function AsterPaving.groundUnderPaving(model: Model?): number
 	return changed
 end
 
+-- door steps: where the lane was raised over the foot of a house's stair, the door's front riser stood 2.5 studs proud
+-- of the paving and the only way up was a narrow side flight. Each entry adds front treads in the step look across
+-- the riser (laterals l0..l1 from the door point, riser at `riser` studs out, `n` equal risers up to `top`).
+-- workspace.AsterDoorSteps, one Model per door; rerunning replaces it.
+local DOOR_STEPS = {
+	{ door = 53, l0 = -1.0, l1 = 4.5, riser = -0.82, n = 3, tread = 1.2 },
+}
+
+function AsterPaving.doorSteps(): number
+	local old = workspace:FindFirstChild("AsterDoorSteps")
+	if old then
+		old:Destroy()
+	end
+	local root = Instance.new("Model")
+	root.Name = "AsterDoorSteps"
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	rays.FilterDescendantsInstances = { root }
+	rays.RespectCanCollide = true
+	local placed = 0
+	for _, e in DOOR_STEPS do
+		local d = Garden.doors[e.door]
+		local face = Vector3.new(d[3], 0, d[4]).Unit
+		local lat = Vector3.new(-face.Z, 0, face.X)
+		local mid = Vector3.new(d[1], 0, d[2]) + lat * ((e.l0 + e.l1) / 2)
+		local width = e.l1 - e.l0
+		-- the landing top just inside the riser and the lane just outside the lowest tread
+		local topHit = workspace:Raycast(mid + face * (e.riser - 0.4) + Vector3.new(0, 400, 0), Vector3.new(0, -400, 0), rays)
+		local footHit = workspace:Raycast(
+			mid + face * (e.riser + e.tread * (e.n - 1) + 0.3) + Vector3.new(0, 400, 0),
+			Vector3.new(0, -400, 0),
+			rays
+		)
+		if not topHit or not footHit then
+			continue
+		end
+		local top, foot = topHit.Position.Y, footHit.Position.Y
+		local rise = (top - foot) / e.n
+		local m = Instance.new("Model")
+		m.Name = "DoorSteps_" .. e.door
+		for s = 1, e.n - 1 do
+			-- tread s runs from the riser out to its own nosing, sunk half a stud into the lane
+			local depth = e.tread * (e.n - s)
+			local h = rise * s + 0.5
+			local c = mid + face * (e.riser + depth / 2)
+			local p = Instance.new("Part")
+			p.Name = "Tread"
+			p.Anchored = true
+			p.CanTouch = false
+			p.Size = Vector3.new(width, h, depth)
+			p.CFrame = CFrame.fromMatrix(Vector3.new(c.X, foot - 0.5 + h / 2, c.Z), lat, Vector3.yAxis)
+			p.Material = LOOK.step.material
+			p.Color = LOOK.step.colours[1]
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			p.Parent = m
+			placed += 1
+		end
+		m.Parent = root
+	end
+	root.Parent = workspace
+	return placed
+end
+
 -- fill and clad are the old part-by-part passes; the floor meshes now carry the material themselves (dressMeshes)
 function AsterPaving.build(opts: { fill: boolean?, clad: boolean?, terrain: boolean? }?): { [string]: number }
 	local o = opts or {}
