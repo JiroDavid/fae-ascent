@@ -76,6 +76,11 @@ local function piece(c: Ctx, model: Model, m: Vector3, t: Vector3, n: Vector3, l
 	local right = (t + Vector3.yAxis * st).Unit
 	local back = (n + Vector3.yAxis * sn).Unit
 	local up = back:Cross(right).Unit
+	-- on the side runs t and n turn the other way round, which would lay the piece upside down
+	if up.Y < 0 then
+		right = -right
+		up = -up
+	end
 	back = right:Cross(up).Unit
 	local surf = CFrame.fromMatrix(Vector3.new(m.X, avg, m.Z), right, up, back)
 	-- the ground bends under a flat piece: no edge may stand clear of it, or its side face shows as a dark step
@@ -313,7 +318,8 @@ function MoonGround.rooms(opts: { root: Instance?, dry: boolean? }?): { [string]
 					local surface = centre.Y + o * 4
 					if math.abs(l.X) <= hx and math.abs(l.Z) <= hz then
 						local cut = math.clamp((top - 1.2 - centre.Y) / 4, 0, 1)
-						if cut < o then
+						-- occupancy is stored in steps, so a cell already cut reads back a hair above its cut
+						if cut < o - 0.02 then
 							occ[ix][iy][iz] = cut
 							mats[ix][iy][iz] = if cut > 0 then Enum.Material.Rock else Enum.Material.Air
 							carved += 1
