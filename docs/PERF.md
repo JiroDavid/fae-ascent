@@ -985,3 +985,71 @@ crowns for elder_08 triangles 28.6-30.8M -> 23.3-23.7M (Low already hides trees 
 - Any future script that writes leaf Transparency would fight TreeLod. Client scripts that walk tree models see an
   extra `FarLeaf` MeshPart per switched leaf (FloraCull adopts them on purpose).
 - Horizon giants seen from high flight are very slightly thinner at 2x zoom.
+
+## Tree sway prototype (agent S2, 2026-12-22)
+
+Jiro asked whether the trees could sway a little. **Result: built and measured, OFF at every Graphics level**
+(`Graphics.PRESETS.*.sway = false`). Moving the leaf meshes costs 3-11 ms of GPU per frame, against a budget of 1 ms.
+
+### Design (kept in the place, dormant)
+
+- `src/client/TreeSway.client.luau`, pure logic `src/shared/Rules/TreeSway.luau`, Lune tests `tests/treesway.spec.luau`.
+- Same leaf set as TreeLod (Leaves*, Vine children of ETreeA/B/C/D, EFir, EGiant in the five Elderwood tree folders;
+  never bark, moss, colliders). Trees bucketed in 64-stud cells by model pivot; every 0.2 s the cells round the camera
+  are scanned and the nearest 80 trees within 150 studs are picked.
+- Every layer of one tree takes the same rotation about a point on the trunk axis at the bottom of the crown, so the
+  crown moves as one piece (no seams between shell and fill). Lean clamped to 0.4-1.2 degrees, set so the crown top
+  travels about 0.45 studs; swing 0.15-0.35 Hz with a per-tree phase from a position hash, 30 % cross-wind wobble, a
+  slow gust wave plus `workspace.GlobalWind` (zero in this place, so the calm direction -X is used).
+- Amplitude 1 inside 120 studs, ramp to 0 at 150, eased at 0.7 per second, so a tree leaving the ring keeps easing to
+  rest (no jump); at rest each part gets back the CFrame stored when it was first seen. A tree whose first leaf is
+  Transparency 1 (TreeLod far twin showing) is not started; twins are never moved. Streaming: DescendantAdded/Removing,
+  no references kept for removed parts. One reused BulkMoveTo array per frame (FireCFrameChanged).
+- Switches: preset field `sway`; workspace attribute `TreeSwayOverride` (0 = off, any other number = on, any level);
+  Studio only `TreeSwayShadows = false` holds the shadow-casting layers still (for the shadow test). Nothing runs or is
+  scanned while it is off (one attribute read every 0.2 s).
+
+### Built-in option
+
+None. `get_best_practices` has no wind or foliage entry; the docs' Global Wind page lists terrain grass, dynamic
+clouds and particles (`WindAffectsDrag`) only. MeshParts have no wind or vertex-sway property.
+
+### Measured (Play, 954x764, sunny, 200-240 frames per sample, alternating on/off in one session)
+
+| spot | sway | trees / parts | script ms per frame | render CPU ms | render GPU ms | frame ms |
+|---|---|---|---|---|---|---|
+| elder_03 clock 10 | off x3 | 0 | 0 | 24.6-26.7 | 17.6-19.0 | 25.5-27.7 |
+| elder_03 clock 10 | on x3 | 14 / 55 | 0.21-0.23 | 26.4-28.8 | 27.5-29.9 | 27.6-30.1 |
+| elder_03 clock 10 | shadow casters still x3 | 14 / 55 | 0.17 | 26.9-28.3 | 27.9-29.4 | 28.1-29.5 |
+| elder_03 clock 10 | by hand: only the 21 CastShadow-false layers, every frame | | | 27.4-28.4 | 28.2-29.4 | 28.5-29.6 |
+| elder_03 clock 10 | by hand: all 55, every 6th frame | | | 26.0 | 21.5 | 27.0 |
+| elder_03 clock 10, GlobalShadows off | off x2 / on x2 | 14 / 55 | 0.22-0.24 | 25.4-25.8 / 26.2-26.5 | 15.4-16.2 / 22.4-22.5 | 26.4-26.8 / 27.2-27.7 |
+| elder_08 clock 15 | off x2 / on x2 / still x2 | 19 / 81 | 0.24-0.31 | 28.7-29.9 / 29.1-29.2 / 29.0-30.3 | 29.3-30.1 / 29.9-30.2 / 30.2-31.2 | 29.7-31.0 / 30.4-30.6 / 30.4-31.6 |
+| harbour (ElderHarbour GrownTrees, clock 10) | off x3 / on x3 | 18 / 49 | 0.20-0.22 | 13.4-14.4 / 14.1-15.0 | 6.3-8.6 / 11.1-11.5 | 16.7 (60 fps cap) both |
+
+Reading:
+- GPU: +3 to +11 ms wherever the GPU had headroom (elder_03 +10, harbour +3 to +5). At elder_08 the frame is already
+  GPU bound at about 30 ms and the difference is inside the noise.
+- It is not the sun shadow map: holding every shadow-casting layer still, or moving only the 21 layers that cast no
+  shadow, costs the same +10 ms, and with GlobalShadows off sway still adds +6.5 ms. The engine appears to pay a
+  fixed price on any frame where one of these large DoubleSided SurfaceAppearance leaf meshes moves (one moved part
+  by hand at elder_08 read +6 ms, one sample); moving them every 6th frame cut it to +3.5 ms on average, still over
+  budget and with visible 10 Hz steps.
+- CPU: 0.20-0.31 ms per frame for 49-81 parts (about 4 us a part, mostly BulkMoveTo), at the 0.3 ms budget with
+  under 20 trees; the 80-tree budget at the densest harbour hill (107 trees inside 150 studs) would be about 1 ms.
+
+### Look (harbour, fixed camera, 6 frames 1-3 s apart (screen_capture cannot space them at 0.3 s), `art/out/perf/sway/`)
+
+`harbour_motion_mask.png` marks pixels that changed over the six frames (3.26 % of the image, against 0.32 % for two
+off frames): the edges of the hanging vines and the crown rims round the house, plus the waterfalls (their own
+animation). Bark, houses, rope and lanterns do not change. Gated diff between consecutive frames 0.20-1.06 %, on vs off
+0.85-0.88 %. By eye: a gentle drift of the vines and crown edges, no jitter, no flicker, no z-fighting or gaps between
+crown layers, no pop. The motion is so small it reads mainly on the vines; a stronger lean would read better but
+would not change the GPU cost. The Sylvan street frame sequence was not taken once the GPU result ruled the feature
+out.
+
+### If it is ever revisited
+
+- Needs a cheaper engine path: a skinned or bone-driven crown (one rig per tree type, Bones moved instead of parts) or
+  a future engine foliage-wind feature. Measure the GPU first with the same on/off pairs.
+- To try it as is: `workspace:SetAttribute("TreeSwayOverride", 1)` on the client, or `sway = true` in a preset.

@@ -44,6 +44,9 @@ export type Preset = {
 	-- keeps every tree at Automatic. High 1000 is the nearest that passed the same-session captures (docs/PERF.md,
 	-- "Far tree detail"); set it to nil to switch the feature off at High
 	treeDetail: number?,
+	-- TreeSway: the leaf layers of the nearest Elderwood trees lean in the wind (docs/PERF.md, "Tree sway prototype").
+	-- Off at every level: moving the leaf meshes measured +6 to +11 ms GPU, far over the 1 ms budget
+	sway: boolean,
 	-- NpcMotion pose distances and how often far townsfolk are stepped
 	poseFar: number,
 	poseMid: number,
@@ -63,6 +66,7 @@ Graphics.PRESETS = {
 		foliage = nil,
 		trees = nil,
 		treeDetail = 1000,
+		sway = false,
 		poseFar = 110,
 		poseMid = 60,
 		townEvery = 10,
@@ -79,6 +83,7 @@ Graphics.PRESETS = {
 		foliage = 160,
 		trees = nil,
 		treeDetail = 500,
+		sway = false,
 		poseFar = 110,
 		poseMid = 60,
 		townEvery = 10,
@@ -95,6 +100,7 @@ Graphics.PRESETS = {
 		foliage = 80,
 		trees = 260,
 		treeDetail = 150,
+		sway = false,
 		poseFar = 70,
 		poseMid = 30,
 		townEvery = 20,
