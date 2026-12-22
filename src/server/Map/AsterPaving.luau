@@ -2325,11 +2325,11 @@ function AsterPaving.groundUnderPaving(model: Model?): number
 end
 
 -- door steps: where the lane was raised over the foot of a house's stair, the door's front riser stood 2.5 studs proud
--- of the paving and the only way up was a narrow side flight. Each entry adds front treads in the step look across
+-- of the paving and the only way up was a narrow side flight. Each entry adds front treads in ashlar across
 -- the riser (laterals l0..l1 from the door point, riser at `riser` studs out, `n` equal risers up to `top`).
 -- workspace.AsterDoorSteps, one Model per door; rerunning replaces it.
 local DOOR_STEPS = {
-	{ door = 53, l0 = -1.0, l1 = 4.5, riser = -0.82, n = 3, tread = 1.2 },
+	{ door = 53, l0 = -1.3, l1 = 4.2, riser = -0.82, n = 3, tread = 1.2 },
 }
 
 function AsterPaving.doorSteps(): number
@@ -2375,8 +2375,9 @@ function AsterPaving.doorSteps(): number
 			p.CanTouch = false
 			p.Size = Vector3.new(width, h, depth)
 			p.CFrame = CFrame.fromMatrix(Vector3.new(c.X, foot - 0.5 + h / 2, c.Z), lat, Vector3.yAxis)
-			p.Material = LOOK.step.material
-			p.Color = LOOK.step.colours[1]
+			-- dressed ashlar like the house's own pale stair, not the lane's darker step setts
+			p.Material = LOOK.ashlar.material
+			p.Color = LOOK.ashlar.colours[1]
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
 			p.Parent = m
