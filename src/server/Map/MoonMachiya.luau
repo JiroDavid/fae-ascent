@@ -78,6 +78,8 @@ MoonMachiya.TONE_TEX = {
 	Side_Plaster_2 = 124944972500060,
 } :: { [string]: number }
 MoonMachiya.BACKUP = "MoonMachiyaV1"
+-- MCanal is the kit's three-storey townhouse. The name is historical: 64 of the 80 stand more than 60 studs from water.
+-- It is only a model and kit name (never shown to players) and nothing in the shell is canal-specific.
 local TYPES = { MTerrace = true, MShop = true, MCanal = true, MTeahouse = true }
 local G = 11
 local KIT_U = 7
