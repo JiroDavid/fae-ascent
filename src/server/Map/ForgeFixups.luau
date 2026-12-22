@@ -8,7 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ForgeFixups = {}
 
-type Move = { name: string, from: Vector3, to: CFrame, reach: number?, why: string }
+type Move = { name: string, from: Vector3, to: CFrame, reach: number?, scale: number?, why: string }
 
 local SW = CFrame.fromMatrix(Vector3.zero, Vector3.new(-0.866185546, 0, -0.499722511), Vector3.yAxis)
 
@@ -102,6 +102,27 @@ ForgeFixups.MOVES = {
 		from = Vector3.new(2177.723, 64.504, -3475.052),
 		to = CFrame.new(2183.723, 64.910, -3485.445, 0.429229, 0, -0.903196, 0, 1, 0, 0.903196, 0, 0.429229),
 		why = "collider sat 4 studs out in the FHouseB 2186,65,-3472 doorway; moved 12 studs to flat ground more than 13 studs from any door",
+	},
+	{
+		name = "FLavaFall",
+		from = Vector3.new(2328.350, 162.660, -4146.484),
+		to = CFrame.new(2279.332520, 167.362213, -4166.919434, -0.173964, 0.336805, 0.925364, 0, 0.939693, -0.342020, -0.984752, -0.059499, -0.163472),
+		scale = 0.7,
+		why = "91% of the sheet sat inside the flank; lip moved onto a 52-stud drop beside the grand stair, tilted 20 deg to the slope",
+	},
+	{
+		name = "FLavaFall",
+		from = Vector3.new(2125.796, 144.102, -4205.618),
+		to = CFrame.new(2171.714844, 180.456421, -4220.152344, -0.642542, -0.262073, -0.720040, 0, 0.939693, -0.342020, 0.766250, -0.219762, -0.603792),
+		scale = 0.6,
+		why = "94% of the sheet sat inside the flank; lip moved onto a 28-stud drop seen from the grand stair, tilted 20 deg to the slope",
+	},
+	{
+		name = "FLavaFall",
+		from = Vector3.new(2184.096, 167.616, -4356.701),
+		to = CFrame.new(2165.668701, 215.988144, -4334.157227, -0.642542, -0.262073, -0.720040, 0, 0.939693, -0.342020, 0.766250, -0.219762, -0.603792),
+		scale = 0.6,
+		why = "94% of the sheet sat inside the flank; lip moved onto a 33-stud basalt drop, tilted 20 deg to the slope",
 	},
 } :: { Move }
 
@@ -948,6 +969,9 @@ function ForgeFixups.run(
 			if not m then
 				table.insert(res.missing, mv.name .. " at " .. tostring(mv.from))
 				continue
+			end
+			if mv.scale then
+				m:ScaleTo(mv.scale)
 			end
 			m:PivotTo(mv.to)
 			res.moved += 1
