@@ -1321,7 +1321,8 @@ local function hedgeLine(parent: Instance, x1: number, z1: number, x2: number, z
 	local sum = 0
 	for t = 1, n do
 		local f = (t - 0.5) / n - 0.5
-		local at = Vector3.new((x1 + x2) / 2, base, (z1 + z2) / 2) + dir * f * (len - 1.6)
+		-- hedgeLeaves lays bush t at local +Z, which runs against dir in the lookAt frame below
+		local at = Vector3.new((x1 + x2) / 2, base, (z1 + z2) / 2) - dir * f * (len - 1.6)
 		local hit = workspace:Raycast(at + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), rays)
 		heights[t] = if hit then hit.Position.Y else base
 		sum += heights[t]
