@@ -825,3 +825,65 @@ from the harbour it covers a small patch of sky.
 
 Test gotcha: reparenting `HeatGlowSmoke` on the client while it is enabled lets EmitterCull track it with the 260-stud
 smoke reach and switch it off; toggle `Enabled` instead.
+
+## Elderwood paper merge results (agent E1, 2026-12-22)
+
+Jiro approved merging the Sylvan house window panes (A4 finding, `docs/PERF_OVERDRAW.md` finding 1) as long as the
+look stays identical.
+
+Method. CSG was tried first: `UnionAsync` on the pane MeshParts returns a MeshPart whose geometry is not serialized
+(SerializationService round trip: 3,554 bytes for 30 panes, the same as one pane; a Part union is 6,946), so it would
+not survive a save. Instead `src/server/Map/PerfPassElderPaper.luau` reads the 11 pane meshes with
+`CreateEditableMeshAsync`, writes one EditableMesh per house and look (name, material, colour, transparency,
+reflectance, DoubleSided; world positions, rotated and rescaled normals and UVs), uploaded from Studio with
+`CreatePlatformContentAsync` (546 mesh assets, about 2 s each, no rate limit hit). `ElderPaperData.luau` maps each
+group signature to its asset and centre; the pass swaps the group for one MeshPart (`CreateMeshPartAsync`,
+RenderFidelity Precise, Box collision, CanCollide/CanQuery/CanTouch false, CastShadow false, same Name, Material,
+Color, Transparency, Reflectance), so NightGlow tracks a merged `Paper` exactly as a pane and greys it by day; no
+client script changed. `ElderVibeBuild.build` runs it last (about 4-5 min of mesh loads); a house whose panes no longer
+match a signature keeps its single panes.
+
+- Merged: 8,014 of 9,434 panes into 546 MeshParts (Paper Neon 0.45 105, Paper Neon 0.5 179, PaperShut 0.45 131,
+  PaperShut 0.5 131). Left single: 1,420 panes that InteriorView fades from inside the 74 furnished rooms (its wall
+  band test, copied in `roomPanes`) and looks with one pane per house. MoonVibe's 61 Paper panes not touched.
+- Originals: `ServerStorage.PerfBackup_ElderPaper.<signature>` with an ObjectValue `Home` to the Sylvan folder; path
+  map `art/out/perf/changes_elder_paper.json`. Revert / re-apply: `tools/perf_apply_elder_paper.luau` MODE `revert` /
+  `apply` (both idempotent; checked: revert put back all 9,434 panes, apply again 546/546).
+- Gotcha: the `PerfPaperSig` attribute holds a short tag (`S45|20|-50643,859,-1823`), because Play strips attribute
+  strings over 50 characters (the first run lost the attribute on every PaperShut part in Play). `require` in
+  execute_luau caches a ModuleScript, so the tool requires fresh clones of the modules.
+
+Numbers (Play, 954x764, same session, server swapping merged and original panes; Studio shared with other agents,
+so ms are ranges of 2-3 samples):
+
+| Spot | opaque draws orig -> merged | total draws | render CPU ms | GPU ms | frame avg ms |
+|---|---|---|---|---|---|
+| elder_03 day | 3,536 -> 1,837 | 3,909 -> 2,210 | 25.3-26.7 -> 23.3-23.7 (first sample 34.2) | 15.3-15.8 -> 17.8-20.5 (merged sampled first, right after streaming) | 26.9-29.8 -> 27.1-31.7 |
+| elder_03 night | 3,650 -> 1,832 | 4,022 -> 2,206 | 24.8 -> 28.4 (one sample each, noise) | 15.4 -> 16.7 | 27.0 -> 28.4 |
+| elder_08 day | 7,218 -> 3,163 | 7,855 -> 3,799 | 26.9-28.4 -> 23.0-24.2 | 26.0-27.4 -> 23.9-24.5 | 28.5-29.8 -> 24.8-25.2 |
+| over_elder day | 9,285 -> 3,447 | 10,225 -> 4,387 | 36.6-39.7 -> 29.3-30.3 | 34.2-36.7 -> 29.6-32.1 | 39.4-39.6 -> 32.4-32.7 |
+| elder_int_01 night | 150 -> 152 | 375 -> 379 | 15.3 -> 13.8 | 3.2 -> 3.5 | 17.9 -> 16.7 |
+
+Triangles rise by about 10k-90k per view (Precise merged meshes against Automatic LOD on the panes), under 0.3 percent.
+At elder_03 the ms are inside the Studio noise; elder_08 and over_elder gain 4-8 ms render CPU and 3-7 ms frame time.
+
+Visual check (`tools/perf_diff.py`, captures in `art/out/perf/after_elder_paper/` and same-session controls in
+`control_elder_paper/`):
+
+| Pair | gated |
+|---|---|
+| elder_03 night, merged vs control | 0.33 % PASS |
+| elder_03 day, merged vs control | 2.73 % FAIL on the gate: rows 0-190 clouds (2-13 %), rows 512-764 swaying grass (1.5-3.6 %), rows 256-448 (houses) 0.0-0.1 %, as A4 found |
+| elder_08 day, merged vs control | 0.41 % PASS (vs before/ 0.75 %) |
+| over_elder day, merged vs before/ | 0.34 % PASS |
+| elder_int_01 night, merged vs control | 0.96 % PASS (ceiling lamp flicker) |
+| window close-up (EHerbHall arches near elder_02) day / night | 0.27 % / 0.09 % PASS |
+
+By eye: the close-ups show the same paper tint by day, the same amber glow at night, same arch edges, no z-fighting;
+the closed (PaperShut) slit windows at elder_03 keep their faint glow at night.
+
+Risks. (1) At dusk NightGlow switches each merged part at one point instead of each pane, so a house's lower or upper
+windows light together rather than pane by pane (houses still light one after another); full day and full night are
+unchanged. (2) The 546 meshes belong to the Studio user who uploaded them (Jiro); moving the game to a group may need
+them re-uploaded with the tool (MODE upload, then data). (3) A rebuild that moves a house leaves that house unmerged
+until the tool uploads its new group and ElderPaperData is regenerated.

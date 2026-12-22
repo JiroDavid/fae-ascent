@@ -1907,6 +1907,9 @@ function ElderVibeBuild.build(opts: any?)
 	local lightReport = LightPass.run(root, ElderVibeBuild.LightRules, "ElderLightsDropped")
 	local perf = (require(script.Parent.PerfPassElderwood) :: any).run()
 	print("ElderVibeBuild: perf pass, shadows off", perf.shadow, "box collision", perf.box, "touch off", perf.touch)
+	-- one merged mesh per house and window look instead of one draw call per translucent pane
+	local paper = (require(script.Parent.PerfPassElderPaper) :: any).run()
+	print("ElderVibeBuild: window paper merged", paper.merged, "groups,", paper.panes, "panes; unmatched", paper.missing)
 	local s = Streets.stats
 	return {
 		lightReport = lightReport,
