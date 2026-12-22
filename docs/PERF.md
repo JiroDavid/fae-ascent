@@ -749,3 +749,51 @@ ground under buildings. No change made; nothing measured that would prove a gain
 - The occlusion marks are attributes, so a Forge rebuild loses them: after `ForgeVibeBuild.build`, run
   `tools/perf_find_occluded_forge.luau` again (about an hour in Edit: scan 30 min, verify 40 min), then
   `PerfPassForge.run()`. The rest of the pass re-applies by itself in the build.
+
+## Elderwood foliage results (agent E2, 2026-12-22)
+
+Goal: cut the Elderwood tree foliage GPU cost (PERF_OVERDRAW finding 2) with no visible change. **Result: nothing
+applied.** Every lever that saves real GPU changes how the forest looks; the one that does not (inner-shell
+shadows) changes the ground shadows and saves almost nothing. All tests ran on the Play client only and were reset
+before Play stopped; the place is unchanged. Record: `art/out/perf/changes_elder_foliage.json`.
+
+### Inventory (ElderVibe + ElderHarbour, leaf cards with a SurfaceAppearance)
+
+| Tree | count | leaf layers (triangles per mesh) | LeafFill crown clone (CastShadow already off) |
+|---|---|---|---|
+| ETreeA | 366 + 25 harbour | Leaves 2,726, LeavesDeep 1,466, LeavesGold 552, Vine 140 (shadow off) | LeavesDeep x0.8, 353 |
+| ETreeB | 384 + 35 | Leaves 810, LeavesGold 3,184 | Leaves x0.84 363, LeavesGold x0.9 363 |
+| EFir | 475 + 45 | LeavesFine 912, LeavesDeep 1,876 | LeavesDeep x0.9, 473 |
+| ETreeD | 209 + 40 | LeavesFine 578, LeavesDeep 366, LeavesGold 108 | LeavesDeep x0.88, 198 |
+| EGiant | 40 crowns | Leaves 3,030, LeavesDeep 1,748, LeavesGold 530, Vine 336 | LeavesDeep x0.84, 40 |
+| ETreeC (harbour) | 18 | Leaves 364, LeavesFine 740, Vine 776 | none |
+
+All CanCollide false, CanQuery false, RenderFidelity Automatic, DoubleSided. The "second LeavesDeep" in ETreeA (and
+the extra Leaves/LeavesGold in ETreeB) is the `LeafDensity` crown fill: a copy of an outer shell drawn in to 0.8-0.9
+scale and turned. The harbour trees have no fill.
+
+### Tested (same session, client-only toggle, 954x764)
+
+| Lever | gain measured | visual | decision |
+|---|---|---|---|
+| Stash every LeafFill crown layer (1,790 parts) | elder_03: tris 14.10M -> 12.98M, GPU 17.7/18.0 -> 16.4/16.2 ms (2 pairs), CPU noise | under ETreeB 47.2 % gated, under ETreeA 27.4 %: the crowns open to the sky, light pours through | rejected: the fill is what makes the crowns dense, it is not covered |
+| CastShadow off on the inner original shell (ETreeA/EFir/ETreeD/EGiant LeavesDeep, ETreeB Leaves; 1,474 parts) | elder_08: shadow pass 3.95M -> 3.69M tris in the cached state (8.41M on a redraw frame), GPU 36.7 -> 35.5 (noise) | ground under ETreeB clock 10: 0.33 % gated, clock 15: 0.25 % gated, but every differing pixel is a new sun spot inside the tree shadow | rejected: visible ground shadow change for a gain inside the noise |
+| RenderFidelity Performance on all 5,639 tree leaf cards | over_elder: tris 39.1M -> 32.1M, GPU 33.2/33.1 -> 24.5/24.3 ms (2 pairs) | over_elder 0.56 % PASS; elder_08 2.78 % FAIL: mid-distance crowns become stretched see-through cards | rejected (per part, no distance switch) |
+
+Not done: EFir and ETreeD on their own (every under-canopy view near elder_03 was blocked by bushes), day/night
+spot sweep (no change to verify).
+
+### What would move it, each needs Jiro's call on the look
+
+1. Lighter canopy meshes in Blender: ETreeB LeavesGold is 3,184 triangles (x747 with its fill), EFir LeavesDeep 1,876
+   (x948), ETreeA Leaves 2,726. Same silhouette at half the triangles is the clean win.
+2. RenderFidelity Performance only on trees that are never seen closer than about 300 studs (the ring round the
+   island edge): over_elder shows the gain is up to 8.8 ms GPU.
+3. Thinner LeafDensity fill (one layer for ETreeB instead of two): -0.5M to -0.8M triangles near elder_03, crowns
+   slightly lighter from below.
+
+Tooling for an opt-in: `src/server/Map/PerfPassElderFoliage.luau` (`stash` moves chosen LeafFill layers into
+`ServerStorage.PerfBackup_ElderFoliage` with an ObjectValue back to the tree; `shadow` turns chosen shells' shadows
+off with `Perf_FoliageShadow`; `revert()` undoes both). DEFAULT is empty and it is not called from
+`ElderVibeBuild.build`; `tools/perf_apply_elder_foliage.luau` applies or reverts it in Edit and returns the full
+per-part record.
