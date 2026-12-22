@@ -51,6 +51,41 @@ ForgeFixups.LIGHTS = {
 
 local PIVOT_ATTR = { FChimney = "ChimneyPivot", FTower = "TowerPivot" }
 
+-- green lawn left by an earlier terrain pass along the caldera lava channels reads off the ember palette; grass voxels
+-- in the caldera are repainted basalt (only voxels on a grass-based slot change, shape is untouched)
+ForgeFixups.CALDERA = { lo = Vector3.new(2248, 228, -5152), hi = Vector3.new(2852, 304, -4448) }
+local BASALT_SLOT = 13
+local GRASS_BASES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
+
+function ForgeFixups.calderaGround(): number
+	local terrain = workspace.Terrain
+	local grassy: { [number]: boolean } = {}
+	for i = 2, 63 do
+		local base = terrain:GetMaterialSlot(i)
+		if base and GRASS_BASES[base] then
+			grassy[i] = true
+		end
+	end
+	local region = Region3.new(ForgeFixups.CALDERA.lo, ForgeFixups.CALDERA.hi):ExpandToGrid(4)
+	local ch = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex" })
+	local idx = ch.SolidMaterialIndex
+	local changed = 0
+	for x = 1, #idx do
+		for y = 1, #idx[x] do
+			for z = 1, #idx[x][y] do
+				if grassy[idx[x][y][z]] then
+					idx[x][y][z] = BASALT_SLOT
+					changed += 1
+				end
+			end
+		end
+	end
+	if changed > 0 then
+		terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx })
+	end
+	return changed
+end
+
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
 	local best, bestD = nil, reach
 	for _, d in root:GetDescendants() do
@@ -66,10 +101,10 @@ end
 
 function ForgeFixups.run(
 	opts: { root: Instance? }?
-): { moved: number, already: number, lights: number, missing: { string } }
+): { moved: number, already: number, lights: number, ground: number, missing: { string } }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
-	local res = { moved = 0, already = 0, lights = 0, missing = {} :: { string } }
+	local res = { moved = 0, already = 0, lights = 0, ground = ForgeFixups.calderaGround(), missing = {} :: { string } }
 	for _, d in (root :: Instance):GetDescendants() do
 		if d:IsA("PointLight") then
 			local m = d:FindFirstAncestorWhichIsA("Model")
