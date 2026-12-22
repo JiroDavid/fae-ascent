@@ -83,6 +83,8 @@ local G = 11
 local KIT_U = 7
 local KIT_DEPTH = 24
 local KIT_SIDE_H = 18
+-- top of the side cladding boards in the kit (art/moon_machiya.py side() top_b)
+local SIDE_BOARD_TOP = 14.2
 local BAY = 6
 local WALL = 0.8
 -- the moon palette: one timber hue in two tones, the town's plaster and stone, gold crests
@@ -416,18 +418,36 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	put(c, "Gable", CFrame.new(xR, top, D / 2), Vector3.new(1, roofK, roofK), shell)
 	put(c, "Gable", CFrame.new(xL, top, D / 2) * CFrame.Angles(0, math.pi, 0), Vector3.new(1, roofK, roofK), shell)
 	local sideK = top / KIT_SIDE_H
+	-- a thin dark board behind each side module: the cladding has hairline gaps between its boards, and a lit room
+	-- showed through them as bright streaks at night
+	local function sideBack(at: CFrame, w: number)
+		local b = Instance.new("Part")
+		b.Name = "SideBack"
+		b.Anchored = true
+		b.CanCollide = false
+		b.CanQuery = false
+		b.CanTouch = false
+		b.Material = Enum.Material.SmoothPlastic
+		b.Color = SLAT[2]
+		b.Size = Vector3.new(w - 0.3, (SIDE_BOARD_TOP - 0.55) * sideK, 0.04)
+		b.CFrame = c.frame * at * CFrame.new(0, (SIDE_BOARD_TOP + 0.55) / 2 * sideK, 0.8)
+		b.Parent = shell
+		c.n += 1
+	end
 	for _, s in { { xL, -1 }, { xR, 1 } } do
 		local z = 0
 		for _, w in split(D) do
 			-- local -Z of the module faces out: +x side turns the face toward +x
 			local turn = CFrame.Angles(0, if s[2] > 0 then -math.pi / 2 else math.pi / 2, 0)
 			put(c, "Side", CFrame.new(s[1], 0, z + w / 2) * turn, Vector3.new(w / BAY, sideK, 1), shell)
+			sideBack(CFrame.new(s[1], 0, z + w / 2) * turn, w)
 			z += w
 		end
 	end
 	local xx = xL
 	for _, w in split(xR - xL) do
 		put(c, "Side", CFrame.new(xx + w / 2, 0, D) * CFrame.Angles(0, math.pi, 0), Vector3.new(w / BAY, sideK, 1), shell)
+		sideBack(CFrame.new(xx + w / 2, 0, D) * CFrame.Angles(0, math.pi, 0), w)
 		xx += w
 	end
 	-- plinth under the whole house down to the old base, and the ground-floor boards
