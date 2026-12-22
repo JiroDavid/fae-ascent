@@ -265,6 +265,8 @@ local PICKS = {
 	{ "EGardenBed", 2 },
 }
 
+local SMALL = { "EBarrel", "ECrate", "ESStoneLantern" }
+
 local function weighted(rng: Random): string
 	local total = 0
 	for _, w in PICKS do
@@ -463,26 +465,36 @@ function ElderDress.props(root: Instance, opts: { max: number? }?): { [string]: 
 			if rng:NextNumber() > 0.6 then
 				continue
 			end
+			-- the picked piece first, then a small one (barrel, crate or lantern) where the front is too short for it
+			local c: Model? = nil
 			local kind = weighted(rng)
-			local src = templates[kind]
-			if not src then
-				why("no template " .. kind)
-				continue
+			for attempt = 1, 2 do
+				if attempt == 2 then
+					kind = SMALL[rng:NextInteger(1, #SMALL)]
+				end
+				local src = templates[kind]
+				if not src then
+					why("no template " .. kind)
+					continue
+				end
+				res.tried += 1
+				local _, size = src:GetBoundingBox()
+				local inner = 3.6 + size.X / 2
+				local outer = (if side < 0 then -x0 else x1) - 2.4 - size.X / 2
+				if outer < inner then
+					why("narrow")
+					continue
+				end
+				local x = side * rng:NextNumber(inner, outer)
+				local at = frame * Vector3.new(x, 0, -(size.Z / 2 + 0.5))
+				if not clear(at, math.max(size.X, size.Z) / 2) then
+					continue
+				end
+				c = settle(src, at, frame.LookVector)
+				if c then
+					break
+				end
 			end
-			res.tried += 1
-			local _, size = src:GetBoundingBox()
-			local inner = 3.6 + size.X / 2
-			local outer = (if side < 0 then -x0 else x1) - 2.4 - size.X / 2
-			if outer < inner then
-				why("narrow")
-				continue
-			end
-			local x = side * rng:NextNumber(inner, outer)
-			local at = frame * Vector3.new(x, 0, -(size.Z / 2 + 0.5))
-			if not clear(at, math.max(size.X, size.Z) / 2) then
-				continue
-			end
-			local c = settle(src, at, frame.LookVector)
 			if c then
 				for _, dd in c:GetDescendants() do
 					if dd:IsA("PointLight") or dd:IsA("SpotLight") or dd:IsA("SurfaceLight") then
