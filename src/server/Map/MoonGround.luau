@@ -248,6 +248,52 @@ local function settleLamps(root: Instance): number
 	return n
 end
 
+-- bushes and flower clumps that grew over a stair flight (placed before the stairs, or overhanging from the side)
+-- go to HomelandOld.MoonStairGreenV1, so steps read as steps at eye level. Trees are left alone.
+local function clearFlights(root: Instance): number
+	local stairs = root:FindFirstChild("Stairs")
+	local ramps = {}
+	for _, r in if stairs then stairs:GetChildren() else {} do
+		if r.Name == "Ramp" and r:IsA("BasePart") then
+			table.insert(ramps, r)
+		end
+	end
+	local store = game:GetService("ServerStorage"):FindFirstChild("HomelandOld")
+	local n = 0
+	for _, fname in { "Greenery", "Meadow" } do
+		local f = root:FindFirstChild(fname)
+		for _, m in if f then f:GetChildren() else {} do
+			if not (m:IsA("Model") and (string.sub(m.Name, 1, 4) == "Bush" or string.sub(m.Name, 1, 7) == "Flowers")) then
+				continue
+			end
+			local cf, size = m:GetBoundingBox()
+			local reach = math.min(size.X, size.Z) * 0.35
+			for _, r in ramps do
+				local l = r.CFrame:PointToObjectSpace(cf.Position)
+				local dx = math.max(0, math.abs(l.X) - r.Size.X / 2)
+				local dz = math.max(0, math.abs(l.Z) - r.Size.Z / 2)
+				if math.sqrt(dx * dx + dz * dz) < reach and l.Y > -2 and l.Y < size.Y / 2 + 3 then
+					if store then
+						local keep = store:FindFirstChild("MoonStairGreenV1")
+						if not keep then
+							keep = Instance.new("Folder")
+							keep.Name = "MoonStairGreenV1"
+							keep.Parent = store
+						end
+						m:SetAttribute("StairGreenFrom", fname)
+						m.Parent = keep
+					else
+						m:Destroy()
+					end
+					n += 1
+					break
+				end
+			end
+		end
+	end
+	return n
+end
+
 function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
 	assert(root, "workspace.MoonVibe missing")
@@ -295,6 +341,7 @@ function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 	local rooms = MoonGround.rooms({ root = root :: Instance })
 	c.res.roomCells = rooms.carved + rooms.painted + rooms.trimmed
 	c.res.lampsSettled = settleLamps(root :: Instance)
+	c.res.stairGreens = clearFlights(root :: Instance)
 	return c.res
 end
 
