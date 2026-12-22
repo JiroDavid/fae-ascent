@@ -49,10 +49,27 @@ local function kit(): { [string]: MeshPart }
 	return out
 end
 
+-- chimneys whose flue stood too close under the leaning caldera wall are capped lower: pivot (x, z) and the new top.
+-- The big caldera chimney's 109-stud stack left 39 studs under the overhang; at 79 (its neighbour's height) it has ~68.
+ForgeChimney.LOWER = {
+	{ at = Vector2.new(2446.28, -5083.3), top = 79, why = "caldera chimney under the crater wall overhang" },
+}
+
+local function capped(model: Model, top: number): number
+	local p = model:GetPivot().Position
+	for _, rule in ForgeChimney.LOWER do
+		if (Vector2.new(p.X, p.Z) - rule.at).Magnitude < 2 and top > rule.top then
+			model:SetAttribute("ChimneyTop", rule.top)
+			return rule.top
+		end
+	end
+	return top
+end
+
 local function measure(model: Model): (number?, number?)
 	local w, t = model:GetAttribute("ChimneyWidth"), model:GetAttribute("ChimneyTop")
 	if typeof(w) == "number" and typeof(t) == "number" then
-		return w, t
+		return w, capped(model, t)
 	end
 	local wall = model:FindFirstChild("Wall", true)
 	if not (wall and wall:IsA("BasePart")) then
@@ -63,7 +80,7 @@ local function measure(model: Model): (number?, number?)
 	local top = pv:PointToObjectSpace(cf.Position).Y + size.Y / 2
 	model:SetAttribute("ChimneyWidth", wall.Size.X)
 	model:SetAttribute("ChimneyTop", top)
-	return wall.Size.X, top
+	return wall.Size.X, capped(model, top)
 end
 
 function ForgeChimney.build(opts: { root: Instance? }?): { [string]: any }
