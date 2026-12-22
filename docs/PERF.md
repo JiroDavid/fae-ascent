@@ -88,8 +88,9 @@ retune (commit e51a8f3) and the dawn fix (34e79f6), so nothing is stale. `before
 - Capture: as in "How to measure", one Play session per area (Elder, Aster, Forge, Moon), 50 s streaming wait on
   the first spot, 6-12 s on later ones, 4 s between day and night at the same spot. Shadow triangles are the
   largest of three SceneAnalysis samples.
-- Noise floors above were measured at 1914x764 (day) and 954x764 (night); the 1.5 percent gate still holds but
-  re-measure the day floor at 954x764 if a pair sits near the threshold.
+- Night noise floor (moon_01_night, 954x764, unchanged pair): mean 1.04, full-res 1.40 percent, gated
+  **0.89 percent** (floating lanterns and fireflies). Day noise floor 0.61 percent gated (measured at 1914x764);
+  the 1.5 percent gate holds, but re-measure the day floor at 954x764 if a pair sits near the threshold.
 
 ## BASELINE (Edit-mode counts, place as of 2026-12-22 11:30, before any optimisation)
 
