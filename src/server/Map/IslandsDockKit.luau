@@ -33,6 +33,8 @@ type Site = {
 	neck0: number,
 	head: { number }?,
 	bulkhead: { number }?,
+	route: { number }?,
+	routeTo: Vector3?,
 	skiffs: { { number } },
 	signs: { { string | number } },
 	seed: number,
@@ -60,6 +62,8 @@ IslandsDockKit.SITES = {
 		neck0 = 16,
 		head = { -2, 34, -17, 16 },
 		bulkhead = { -2, -17, -3 },
+		route = { -4, -30 },
+		routeTo = Vector3.new(-4610, 47, 38),
 		skiffs = { { 13.6, 58, 0 }, { -13.6, 112, 1 }, { 13.6, 150, 0 } },
 		signs = { { "Elderwood", 180 }, { "To Aster by sea", 0 } },
 		seed = 4401,
@@ -84,6 +88,8 @@ IslandsDockKit.SITES = {
 		neck0 = 6,
 		head = nil,
 		bulkhead = nil,
+		route = nil,
+		routeTo = nil,
 		skiffs = { { -13.6, 64, 1 }, { 13.6, 120, 0 }, { -13.6, 160, 1 } },
 		signs = { { "EmberWay - Grand Stair", 180 }, { "To Aster by sea", 0 } },
 		seed = 2207,
@@ -461,7 +467,7 @@ local function signpost(x: number, d: number)
 	end
 end
 
-local function lamp(x: number, d: number, lit: boolean)
+local function lampAt(place: CFrame, lit: boolean, parent: Instance)
 	local town = workspace:FindFirstChild(site.look.lampRoot)
 	local lamps = town and town:FindFirstChild("Lamps")
 	local template = lamps and lamps:FindFirstChild(site.look.lamp)
@@ -478,7 +484,7 @@ local function lamp(x: number, d: number, lit: boolean)
 	lampModel.Name = "DockLamp"
 	local cf, size = lampModel:GetBoundingBox()
 	local bottom = lampModel:GetPivot():ToObjectSpace(CFrame.new(cf.Position - Vector3.new(0, size.Y / 2, 0)))
-	lampModel:PivotTo(at(x, 0, d) * CFrame.Angles(0, if x > 0 then math.pi / 2 else -math.pi / 2, 0) * CFrame.new(0, -bottom.Y, 0))
+	lampModel:PivotTo(place * CFrame.new(0, -bottom.Y, 0))
 	for _, l in lampModel:GetDescendants() do
 		if l:IsA("PointLight") then
 			if lit then
@@ -490,7 +496,56 @@ local function lamp(x: number, d: number, lit: boolean)
 			l.Color = site.look.glow
 		end
 	end
-	lampModel.Parent = props
+	lampModel.Parent = parent
+end
+
+local function lamp(x: number, d: number, lit: boolean)
+	lampAt(at(x, 0, d) * CFrame.Angles(0, if x > 0 then math.pi / 2 else -math.pi / 2, 0), lit, props)
+end
+
+-- a footpath painted from the landing up to the nearest street (LandShore.path), with a lantern every 40 studs
+-- beside the walking route so the way between town and dock reads by day and night
+local function route(r: { number }, to: Vector3)
+	-- its own top-level folder: the town builders reserve the dock model's bounding box, which must stay on the shore
+	local old = workspace:FindFirstChild(root.Name .. "Route")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = root.Name .. "Route"
+	folder.Parent = workspace
+	local hit = workspace:Raycast(at(r[1], 60, r[2]).Position, Vector3.new(0, -160, 0), terrainOnly)
+	if not hit then
+		return
+	end
+	local LandShore = require(script.Parent.LandShore) :: any
+	pcall(LandShore.path, "Elder", hit.Position, 320)
+	local path = game:GetService("PathfindingService"):CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
+	local ok = pcall(function()
+		path:ComputeAsync(hit.Position + Vector3.new(0, 3, 0), to)
+	end)
+	if not ok or path.Status ~= Enum.PathStatus.Success then
+		return
+	end
+	local points = path:GetWaypoints()
+	local walked, nextAt, n = 0, 20, 0
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = { workspace.Terrain }
+	for i = 2, #points do
+		local a, b = points[i - 1].Position, points[i].Position
+		walked += (b - a).Magnitude
+		local flat = (b - a) * Vector3.new(1, 0, 1)
+		if walked >= nextAt and flat.Magnitude > 0.1 and (to - b).Magnitude > 20 then
+			local side = flat.Unit:Cross(Vector3.yAxis) * 3.4
+			local g = workspace:Raycast(b + side + Vector3.new(0, 8, 0), Vector3.new(0, -20, 0), terrainOnly)
+			if g and #workspace:GetPartBoundsInBox(CFrame.new(g.Position + Vector3.new(0, 5, 0)), Vector3.new(2.5, 9, 2.5), op) == 0 then
+				lampAt(CFrame.lookAt(g.Position, g.Position - side), n % 2 == 0, folder)
+				n += 1
+				nextAt = walked + 40
+			end
+		end
+	end
 end
 
 local function skiff(x: number, d: number, flip: number)
@@ -754,6 +809,9 @@ function IslandsDockKit.upgrade(name: string): string
 	barrels(-END_HALF + 4, NECK_END - 5, 2)
 	for _, sk in s.skiffs do
 		skiff(sk[1], sk[2], sk[3])
+	end
+	if s.route and s.routeTo then
+		route(s.route, s.routeTo)
 	end
 
 	local parts, lights = 0, 0
