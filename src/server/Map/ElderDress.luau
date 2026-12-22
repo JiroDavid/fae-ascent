@@ -249,6 +249,94 @@ function ElderDress.ground(root: Instance): { [string]: number }
 	return res
 end
 
+-- verge(): a worn stone edge along the cobble streets. Grass that meets a street (slot 31) at about the same height
+-- turns to mossy slate, flagstone or bare rock, mixed by a fixed hash, so the street fades into the grass through
+-- textured stone instead of a hard line. Only materials change, never occupancy, so paths, doors and pathfinding stay
+-- as they were. The terrain of every tile it touched is kept in ElderVergeV1 first; a rerun finds nothing to change.
+local STREET = 31
+local VERGE_FROM = { [27] = true, [28] = true, [37] = true, [2] = true, [19] = true, [43] = true, [52] = true, [53] = true }
+local VERGE = { 33, 33, 33, 35, 35, 32 }
+local VERGE_BOX = { lo = Vector3.new(-6140, -40, -900), hi = Vector3.new(-4580, 320, 960) }
+
+function ElderDress.verge(): { [string]: number }
+	local T = workspace.Terrain
+	local back = folder("ElderVergeV1")
+	local res = { tiles = 0, columns = 0 }
+	local TILE = 16
+	local lo, hi = VERGE_BOX.lo, VERGE_BOX.hi
+	local y0, y1 = math.floor(lo.Y / 4), math.floor(hi.Y / 4)
+	local n = 0
+	for gx = math.floor(lo.X / 4), math.floor(hi.X / 4), TILE do
+		for gz = math.floor(lo.Z / 4), math.floor(hi.Z / 4), TILE do
+			-- one voxel of halo all round, so a street just over the tile edge still counts
+			local cLo = Vector3.new(gx - 1, y0, gz - 1) * 4
+			local cHi = Vector3.new(gx + TILE + 1, y1, gz + TILE + 1) * 4
+			local region = Region3.new(cLo, cHi)
+			local ch = T:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" }) :: any
+			local idx, occ, liq = ch.SolidMaterialIndex, ch.SolidOccupancy, ch.LiquidOccupancy
+			local sx, sy, sz = #idx, #idx[1], #idx[1][1]
+			local top = table.create(sx * sz, 0)
+			for x = 1, sx do
+				for z = 1, sz do
+					for y = sy, 1, -1 do
+						if occ[x][y][z] > 0.2 then
+							top[(x - 1) * sz + z] = y
+							break
+						end
+					end
+				end
+			end
+			local changed = 0
+			for x = 2, sx - 1 do
+				for z = 2, sz - 1 do
+					local y = top[(x - 1) * sz + z]
+					if y > 0 and VERGE_FROM[idx[x][y][z]] and liq[x][y][z] < 0.05 then
+						local near = false
+						for dx = -1, 1 do
+							for dz = -1, 1 do
+								local ny = top[(x - 1 + dx) * sz + z + dz]
+								if not near and ny > 0 and math.abs(ny - y) <= 1 and idx[x + dx][ny][z + dz] == STREET then
+									near = true
+								end
+							end
+						end
+						if near then
+							local wx, wz = gx - 1 + x, gz - 1 + z
+							local f = math.sin(wx * 12.9898 + wz * 78.233) * 43758.5453
+							local pick = VERGE[math.floor((f - math.floor(f)) * #VERGE) + 1]
+							idx[x][y][z] = pick
+							if y > 1 and occ[x][y - 1][z] > 0.2 and VERGE_FROM[idx[x][y - 1][z]] then
+								idx[x][y - 1][z] = pick
+							end
+							changed += 1
+						end
+					end
+				end
+			end
+			if changed > 0 then
+				local r16 = Region3int16.new(
+					Vector3int16.new(gx - 1, y0, gz - 1),
+					Vector3int16.new(gx - 1 + sx - 1, y0 + sy - 1, gz - 1 + sz - 1)
+				)
+				if not back:FindFirstChild(string.format("Verge_%d_%d", gx, gz)) then
+					local copy = T:CopyRegion(r16)
+					copy.Name = string.format("Verge_%d_%d", gx, gz)
+					copy:SetAttribute("Corner", Vector3.new(gx - 1, y0, gz - 1))
+					copy.Parent = back
+				end
+				T:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx, SolidOccupancy = occ, LiquidOccupancy = liq })
+				res.tiles += 1
+				res.columns += changed
+			end
+			n += 1
+			if n % 8 == 0 then
+				task.wait()
+			end
+		end
+	end
+	return res
+end
+
 -- props(): benches, planters, herb racks, barrels and crates, stone lanterns and garden beds stood against the house
 -- fronts, beside the doors but never in front of one, facing the street, so the street itself stays open. They are
 -- copies of pieces already in the town (so they share its look and palette), get the DressAdded attribute and live
@@ -519,7 +607,8 @@ function ElderDress.run(root: Instance): { [string]: any }
 	local lake = ElderDress.lakeside(root)
 	local groundRes = ElderDress.ground(root)
 	local propsRes = ElderDress.props(root)
-	return { lakeside = lake, ground = groundRes, props = propsRes }
+	local vergeRes = ElderDress.verge()
+	return { lakeside = lake, ground = groundRes, props = propsRes, verge = vergeRes }
 end
 
 return ElderDress
