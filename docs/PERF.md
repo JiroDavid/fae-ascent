@@ -649,3 +649,103 @@ Why Aster cannot batch, and what is not safely fixable:
   shells of the seat and interior systems; the gain would be nil.
 - `MeshPart.MeshId` cannot be written from Studio scripts (capability error); `ApplyMesh` can, but copies TextureID,
   RenderFidelity and CollisionFidelity from the source, which the pass writes back.
+
+## Forge optimisation results (agent A2, 2026-12-22)
+
+Roots: `ForgeVibe`, `ForgeCity`, `ForgeDock` (70,622 BaseParts). Code: `src/server/Map/PerfPassForge.luau` (run at the end
+of `ForgeVibeBuild.build`), `tools/perf_apply_forge.luau` (Edit, execute_luau), `tools/perf_find_occluded_forge.luau`
+(occlusion finder). Every change leaves `Perf_CastShadow` / `Perf_CollisionFidelity` on the part;
+`PerfPassForge.revert("shadow" | "box" | nil)` puts them back. Summary: `art/out/perf/changes_forge.json`.
+The crucible (`ForgeVibe.Crucible`, swung and faded by CrucibleSway), `Spin` parts and rigs are never touched.
+
+Where the shadow cost is: the Forge has 10.2M shadow-casting triangles (from each MeshId's face count). The biggest are
+visible exteriors that must keep their shadows (terrace facings `TerraceFaceA/B/C` 3.0M, canal walls 0.85M, chimneys,
+cliffs). By day only 31 Forge lights burn (slag glows, crucible, ForgeCity glows); the lava lake lamps (range 60) are
+night lamps, so the day shadow pass is mostly the sun map; at night the shadowed lamps' cube maps add the rest.
+
+### Lever 1: shadow casters (applied)
+
+| Rule | Parts | Shadow triangles |
+|---|---|---|
+| Transparency 1 (invisible, casts nothing anyway) | 3,525 | ~50k |
+| Under 1 stud every way, not within 4 studs of a light | ~600 | ~120k |
+| Occluded: `Perf_Occluded` (finder) | 2,483 | 0.92M (0.92M of it in `Houses`, mostly interiors) |
+| **Total CastShadow off** | **6,610 (3,085 visible)** | **~1.04M of 10.2M** |
+
+Occluded means: the part's centre and a 1.5-stud grid over its bounding box all hit an opaque caster (Forge part with
+CastShadow on, Transparency 0, not glass, neon, a window pane or moving; or terrain, not water) in every sun and moon
+direction of the day cycle (latitudes 20-60, clock 0-24, 318 directions at 4 degrees) and towards every Forge lamp that
+can be shadowed and reaches the part. Its shadow then always falls inside the occluder's own shadow, so the picture
+cannot change. Room lamps in ForgeVibe are not light sources for this test: LightShadows only lights them while the
+camera is in their room and then without shadows. The 2,483 hits were re-tested with all 2,483 treated as not casting
+(all passed), so they hold switched off together. Not tested as blockers: parts with CanQuery off (raycasts miss them),
+so the finder only errs towards keeping a shadow. Under 2 studs was not applied (small props next to shadowed street
+lamps throw large shadows at night).
+
+Same-session A/B in Play (954x764; the pass on, then the same client with `CastShadow` put back, so other agents'
+edits and drift cancel). Shadow column = largest of 3 SceneAnalysis samples:
+
+| Spot | clock | total tris / draws (ref -> pass) | shadow tris / draws (ref -> pass) | render cpu / gpu ms (ref -> pass) | gated diff |
+|---|---|---|---|---|---|
+| forge_02 | 13 | 1,348,995 / 1,170 -> 1,229,134 / 1,092 | 456,795 / 177 -> 336,155 / 97 | 14.5 / 11.2 -> 13.5 / 9.5 | 3.98% (all in the animated lava fall; 0.31% with it masked) |
+| forge_02 | 22 | 4,391,684 / 2,343 -> 1,444,406 / 1,254 | 3,481,221 / 1,347 -> 534,796 / 259 | 16.4 / 10.3 -> 16.6 / 12.2 | 5.07% (lava fall and its smoke; 0.09% masked) |
+| FForgeHall room (2606.9, 262.3, -4839.8), not in spots.json | 13 | 1,374,494 / 852 -> 481,896 / 372 | 1,228,158 / 590 -> 336,047 / 111 | 8.9 / 4.4 -> 9.8 / 2.6 | 0.05% PASS |
+| same room | 22 | 583,381 / 446 -> 464,649 / 367 | 437,715 / 186 -> 318,071 / 107 | 8.2 / 5.4 -> 8.5 / 4.1 | 0.07% PASS |
+| forge_01 | 22 | 1,055,706 / 885 -> 1,055,688 / 885 | 19,698 / 18 both (sun map cached) | 12.1 / 4.3 -> 11.0 / 4.5 | 0.04% PASS |
+
+Against the reference set (`art/out/perf/after_forge/`, same pass on), re-baseline numbers from the table above:
+
+| Spot | clock | before tris / draws | after tris / draws | before shadow | after shadow | cpu / gpu before -> after | gated vs before/ |
+|---|---|---|---|---|---|---|---|
+| forge_01 | 13 | 1,093,606 / 932 | 1,093,660 / 932 | 19,692 / 18 | 19,698 / 18 | 9.5 / 5.4 -> 9.2 / 3.8 | 4.29% FAIL (drift, see below) |
+| forge_01 | 22 | 5,004,669 / 1,324 | 4,406,000 / 1,307 | 3,930,475 / 411 | 3,331,786 / 394 | 9.6 / 7.3 -> 9.9 / 8.2 | 3.32% FAIL (drift) |
+| forge_02 | 13 | 2,847,480 / 1,651 | 1,229,134 / 1,092 | 1,905,734 / 603 | 336,155 / 97 | 11.7 / 10.0 -> 13.5 / 9.5 | 6.01% FAIL (lava fall) |
+| forge_02 | 22 | 4,041,617 / 2,121 | 1,444,406 / 1,254 | 3,119,089 / 1,075 | 534,796 / 259 | 16.1 / 10.5 -> 16.6 / 12.2 | 5.11% FAIL (lava fall) |
+| forge_03 | 13 | 436,087 / 638 | 473,585 / 684 | 0 | 0 | 9.7 / 5.5 -> 11.9 / 4.2 | 1.00% PASS |
+| forge_03 | 22 | 436,490 / 636 | 473,896 / 683 | 0 | 0 | 9.8 / 5.7 -> 12.7 / 3.0 | 0.04% PASS |
+| forge_04 | 13 | 1,565,043 / 1,400 | 1,537,730 / 1,366 | 0 | 0 | 10.7 / 5.9 -> 13.6 / 5.4 | 0.67% PASS |
+| forge_05 | 13 | 3,231,623 / 879 | 252,165 / 347 | 3,032,505 / 556 | 61,217 / 40 | 11.0 / 10.3 -> 10.0 / 7.5 | 0.62% PASS |
+| forge_06 | 13 | 4,852,727 / 1,133 | 512,222 / 510 | 4,399,342 / 660 | 78,813 / 57 | 12.2 / 9.2 -> 12.0 / 7.7 | 0.89% PASS |
+| forge_07 | 13 | 7,552,237 / 1,780 | 4,013,026 / 1,226 | 3,688,385 / 604 | 74,343 / 49 | 12.8 / 10.3 -> 11.7 / 6.1 | 0.18% PASS |
+| forge_07 | 22 | 7,619,416 / 1,714 | 3,929,930 / 1,173 | 3,741,330 / 542 | 0 / 0 | 10.4 / 5.6 -> 11.8 / 11.5 | 0.07% PASS |
+| forge_08 | 13 | 3,551,037 / 2,041 | 2,157,037 / 1,587 | 1,557,935 / 466 | 190,268 / 49 | 12.5 / 10.6 -> 14.2 / 6.4 | 3.10% FAIL (crucible swing, sky glow) |
+| forge_int_01 | 13 | 546,368 / 793 | 3,466,310 / 1,239 | 0 | 2,867,701 / 375 | 9.4 / 2.7 -> 9.6 / 6.5 | 3.89% FAIL (hearth fire) |
+| forge_int_01 | 22 | 4,935,397 / 1,440 | 598,891 / 863 | 4,388,725 / 648 | 0 | 9.6 / 3.1 -> 9.7 / 5.8 | 2.17% FAIL (hearth fire) |
+| dock_forge | 13 | 4,530,935 / 1,704 | 2,142,928 / 1,205 | 2,373,125 / 494 | 19,692 / 18 | 10.8 / 9.3 -> 10.2 / 6.7 | 2.64% FAIL (water) |
+| over_forge | 13 | 9,784,011 / 1,666 | 9,799,663 / 1,629 | 0 | 0 | 13.5 / 6.6 -> 17.7 / 7.2 | 3.97% FAIL (caldera heat-glow cloud) |
+
+Read the second table with care: the sun shadow map is cached, so a spot reads 0 or millions of shadow triangles at
+random (forge_int_01 swaps both ways), and only the A/B table is a fair before/after. Every FAIL was looked at by eye:
+the differing pixels sit in animated things (the lava fall's scrolling texture and smoke, the crucible's swing and
+heat-glow particles, hearth flames, water, chimney smoke), none on a shadow. Only 1 changed part is in the
+forge_int_01 view and none in the forge_01, forge_05 or forge_06 views. forge_01 (day and night) also shows the canal
+railings (`Canals.FSRail.Iron`, CorrodedMetal) paler and less orange than in the reference; no part there was
+changed (A/B at forge_01 night 0.04%), so something else changed since 14:45 (texture load or another edit); worth a
+look by whoever owns the Forge materials.
+Frame time stays at the 60 fps cap (16.6-16.9 ms) except two first samples taken right after a teleport (forge_02
+13: 18.9 ms just after the 45 s stream-in, 16.6 ms in its ref run; forge_02 22: 18.9 ms pass vs 16.7 ms ref).
+
+### Lever 2: Box collision (applied)
+
+12,512 MeshParts with CanCollide, CanQuery and CanTouch all false went from Default to Box. No CanCollide change,
+nothing a player, camera or raycast can reach. No CanTouch change was possible: the only non-collidable CanTouch parts
+in the Forge are 1,158 seats. CanQuery was left alone on purpose: the wall-run ray (Movement.client) and ProximityPrompt
+line of sight hit non-collidable decor, so turning it off would change gameplay. Edit-mode memory tags before/after:
+PhysicsParts 2,515.0 -> 2,515.1 MB, total 11,303 -> 11,360 MB (noise): no measurable gain in Studio; the collision
+data is probably built lazily. Kept because it is free and reversible.
+
+### Lever 3: terrain draw calls (not changed)
+
+Terrain triangles come only from voxel surfaces, and its draw calls are per chunk and material. The terrain in the
+Forge views is visible street, rock and caldera surface; hidden voxels sit under house floors in the same chunks as the
+streets beside them, and clearing them would open new hidden surfaces (more triangles, not fewer) and change the
+ground under buildings. No change made; nothing measured that would prove a gain.
+
+### Not safely fixable here
+
+- The terrace facings, canal walls, chimneys and cliffs (about 6M of the 10.2M shadow triangles) are visible exteriors
+  whose shadows show. Cutting their cost means lighter meshes (a Blender job) or the Graphics setting (Low already
+  turns sun shadows off).
+- The occlusion marks are attributes, so a Forge rebuild loses them: after `ForgeVibeBuild.build`, run
+  `tools/perf_find_occluded_forge.luau` again (about an hour in Edit: scan 30 min, verify 40 min), then
+  `PerfPassForge.run()`. The rest of the pass re-applies by itself in the build.

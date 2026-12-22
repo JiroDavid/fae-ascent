@@ -2144,6 +2144,10 @@ function ForgeVibeBuild.build(opts: any?)
 		folder = root:FindFirstChild("Houses"),
 	})
 	print("ForgeVibeBuild: furnished", #interiors, "interiors")
+	-- shadow and collision flags that cannot change the picture or a hitbox (docs/PERF.md); the occluded-part marks
+	-- need tools/perf_find_occluded_forge.luau run again on the new build, then PerfPassForge.run() once more
+	local perf = require(script.Parent.PerfPassForge).run()
+	print("ForgeVibeBuild: perf pass", perf.shadow, "shadows off,", perf.box, "box meshes")
 	local lost = {}
 	for name in missing do
 		table.insert(lost, name)
