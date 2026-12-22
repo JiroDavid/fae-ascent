@@ -559,3 +559,93 @@ Not captured (Studio could not return a client screenshot for most attempts and 
 moon_02 and moon_03 day and night, moon_04, moon_05, moon_06, moon_07 night, moon_08, over_moon. The A/B tests show
 the lever changes no pixel in the town at the spots that were captured; a re-capture of the rest on a quiet Studio is
 still owed.
+
+## Aster optimisation results (agent A1, 2026-12-22)
+
+Scope: every `workspace.Aster*` model (Aster isle, AsterDocks, harbour set) except `AsterPaving` and `AsterIsle`, whose
+collision the builders switch on and off. LandFalls (36 invisible parts, no shadows) needed nothing. Rules live in
+`src/server/Map/AsterPerfPass.luau` (run by `AsterRebuild.run` after a rebuild; any other Aster builder must be followed by
+`AsterPerfPass.apply()`), the duplicate-mesh table in `src/server/Map/AsterMeshDedupData.luau`, the runnable snippet in
+`tools/perf_apply_aster.luau` (`MODE = "revert"` undoes it), pure rules tested in `tests/asterperf.spec.luau`. Every
+write stores the old value in an attribute on the part (`Perf_CastShadow`, `Perf_CollisionFidelity`, `Perf_MeshId`);
+the pass skips parts that already carry it, so it is idempotent, and `revert` restores from the attributes.
+
+| Lever | Parts | What changed |
+|---|---|---|
+| 1 shadow casters | 1,229 | CastShadow off: 16 invisible parts and 1,213 visible parts under 2 studs in every dimension (interior props, mugs, weapon-rack bits, finials, NPC floor rings, small door plants). Never characters or rigs, never anything 2 studs or more. |
+| 3 collision | 12,048 MeshParts | CollisionFidelity Box where CanCollide, CanQuery and CanTouch are all false (was Default or PreciseConvexDecomposition). CanCollide, CanQuery and CanTouch untouched. |
+| 2 duplicate meshes | 452 MeshParts, 307 ids | MeshId swapped (ApplyMesh, then TextureID, RenderFidelity, CollisionFidelity and Size put back) to one canonical upload with identical geometry. Unique Aster MeshIds 14,849 -> 14,542. |
+
+Measured in Play, 954x764, clock 13 unless noted, sunny. Before = the re-baseline table above; after = all three levers.
+cpu/gpu are RenderCPU/GPUFrameTime ms. Studio was shared with three other agents running Edit scripts and Play sessions,
+so frame and render ms are noisy (one session read 200-1,600 ms frames while other agents worked); draws and triangles
+are the reliable columns. Shadow numbers are the max of three samples and still spiky (cached shadow map).
+
+| Spot | avg ms before / after | cpu before / after | gpu before / after | opaque tris / draws before | opaque tris / draws after | total draws before / after | shadow tris / draws before / after |
+|---|---|---|---|---|---|---|---|
+| aster_01 | 16.67 / 16.67 | 7.3 / 7.4 | 5.4 / 4.6 | 580,458 / 411 | 580,458 / 400 | 1,061 / 1,074 | 0 / 0 |
+| aster_01 c22 | 16.67 / 16.67 | 8.3 / 7.8 | 5.2 / 5.4 | 580,458 / 411 | 580,458 / 400 | 1,062 / 1,037 | 0 / 339,733 (spike) |
+| aster_02 | 16.67 / 16.65 | 10.1 / 18.8 (noise) | 5.4 / 7.8 | 1,215,489 / 681 | 1,215,489 / 678 | 1,510 / 1,565 | 53,590 / 53,452 |
+| aster_03 | 16.66 / 16.66 | 12.2 / 12.6 | 5.8 / 6.9 | 471,560 / 201 | 471,560 / 198 | 1,031 / 1,000 | 39,393 / 39,393 |
+| aster_04 | 16.67 / 16.66 | 11.6 / 11.5 | 6.2 / 6.8 | 715,609 / 498 | 715,609 / 488 | 1,319 / 1,258 | 27,900 / 27,900 |
+| aster_05 | 16.68 / 16.66 | 7.2 / 7.7 | 5.2 / 5.9 | 796,689 / 455 | 785,239 / 448 | 1,166 / 1,210 | 0 / 491 |
+| aster_06 | 16.66 / 16.66 | 10.6 / 10.6 | 5.8 / 6.6 | 934,432 / 777 | 934,432 / 777 | 1,535 / 1,506 | 48,629 / 48,629 |
+| aster_07 | 18.62 / 19.63 | 17.6 / 17.2 | 10.6 / 10.2 | 9,999,842 / 9,276 | 9,999,842 / **9,134** | 10,261 / 10,111 | 0 / 0 |
+| aster_07 c22 | 18.87 / 18.66 | 17.2 / 17.0 | 10.4 / 10.1 | 9,999,842 / 9,276 | 9,999,842 / **9,134** | 10,262 / 10,119 | 0 / 0 |
+| aster_08 | 18.63 / 19.54 | 17.0 / 21.9 (noise) | 10.2 / 11.4 | 9,696,588 / 9,119 | 9,696,588 / **8,975** | 10,196 / 10,047 | 47,920 / 0 |
+| aster_int_01 | 16.67 / 16.66 | 12.4 / 12.2 | 6.6 / 11.9 | 245,120 / 139 | 245,120 / 136 | 827 / 983 | 42,682 / 42,682 |
+| aster_int_01 c22 | 16.67 / 16.67 | 13.5 / 12.6 | 6.6 / 6.0 | 245,120 / 139 | 245,120 / 136 | 828 / 982 | 42,682 / 42,682 |
+| dock_aster | 16.67 / 17.78 | 14.3 / 13.4 | 7.2 / 7.0 | 6,368,668 / 4,983 | 6,368,558 / **4,931** | 5,844 / 5,721 | 0 / 0 |
+| over_aster | 17.09 / 19.89 | 16.4 / 18.7 | 10.5 / 9.4 | 10,589,922 / 10,125 | 10,589,812 / **9,950** | 11,042 / 10,898 | 0 / 0 |
+
+Total draws move with terrain draws (streaming state), so read the opaque column: duplicate-mesh instancing saves
+142-175 opaque draws (1.5-1.7 percent) at the wide views (aster_07, aster_08, over_aster), 52 at dock_aster and 3-11 in
+streets. Opaque triangles are unchanged (same geometry). No frame-time gain can be claimed through the noise.
+
+Per lever:
+- Lever 1 (shadows): the Aster shadow pass is small by day (0-54k triangles, under 40 draws at the street spots: sun
+  shadows are cached), so the saving does not show in single samples. Same-session client A/B (CastShadow put back on
+  the client only, then off again, no other change): aster_int_01 shadow pass 290,732 tris / 203 draws with the original
+  casters vs 42,682 / 28 with the pass (that A/B also re-enabled other agents' `Perf_CastShadow` parts that were
+  streamed in, so it is indicative only). Picture: A/B gated diff 0.24 percent (aster_int_01) and 0.04 percent
+  (aster_08), both PASS.
+- Lever 3 (collision): no visual effect possible. Studio memory tag PhysicsParts 2,703.8 -> 2,703.2 MB in one Edit
+  session (whole Studio process; within noise). The gain is collision data not built for 12,048 meshes on join.
+- Lever 2 (duplicates): see the opaque-draw column.
+
+Visual check against `art/out/perf/before/` (`after_aster/`, `after_aster_L1/`, `ab_aster/` in art/out/perf):
+- PASS: aster_01_night 0.13, aster_02_night 0.19, aster_03_night 0.05, aster_04 0.37, aster_07 0.67, aster_07_night 0.23,
+  over_aster 0.29 percent.
+- Over 1.5 percent, each looked at and not caused by these levers: aster_01 4.03 and aster_02 2.00 (clouds; aster_02
+  has 2 differing pixels below the top third), aster_03 2.37 (clouds plus fine speckle on the rough tower texture, no
+  shadow shape changed), aster_06 2.34 (moving townsfolk, clouds), dock_aster 5.38 (water waves), aster_08 2.31 (the
+  distant island on the horizon was streamed in on one side only, plus tower shading; no part within 90 studs of the
+  tower carries a Perf attribute), aster_05 6.88 (the arcade on the left reads lighter inside; no Perf part within 60
+  studs except four stall items under 1.3 studs, and the after-L1 capture of the same spot passed at 0.68, so this is
+  the cached sun shadow map after a teleport), aster_int_01 day 60.5 and night 18.2 (the whole room is a warmer, darker
+  tone in the reference: a global lighting/zone difference, already there in the after-L1 capture taken before the mesh
+  swap; the same-session A/B passes at 0.24).
+- The day noise floor for clouds at these spots is higher than the 0.61 percent measured at aster_06: the clouds drift
+  between sessions and the sky is a third of most Aster frames. A masked or same-session A/B check is the reliable test
+  here.
+
+Why Aster cannot batch, and what is not safely fixable:
+- 19,575 MeshParts on 14,849 MeshIds; 14,332 ids are used once. Visible parts form 10,475 distinct mesh + material +
+  texture + SurfaceAppearance combinations, which is the ceiling on opaque draws when all of Aster is in view (aster_07:
+  9,134). The singletons are the baked buildings: every building was exported as one mesh per material slot (stone 1,039,
+  trim 998, stone-dark 913, timber 890, timber-dark 836, floor 624, plaster 320, roof 284 + 274, ...), plus 2,143 invisible
+  `Sec#_C#` collision pieces. They are different geometry, so no id swap can merge them. Colour and texture are not the
+  blocker: almost every combination is one MeshId.
+- Real fixes need new geometry, which this pass does not allow: merge each building's material meshes, or a whole block,
+  into fewer meshes in Blender and re-upload (fewer draws, same look only if UVs and materials survive), or SLIM
+  (plan lever 7, needs Jiro). Interiors are drawn from outside views because they sit inside the building models.
+- 1,861 ids share an exact MeshSize with another id; only 307 of them are geometrically identical (checked face by face
+  with EditableMesh: positions, UVs, normals to 0.001). The other 1,554 have the same bounds but different shapes
+  (seats, beds, NPC rings of different detail) and were left alone. One id failed to download (HttpError) and was skipped.
+- CanQuery off on non-collidable decor (2,740 MeshParts) was not done: the shoulder camera raycasts with
+  RespectCanCollide false (it skips non-collidable hits but only six times), and the Aster builders (AsterGarden roof and
+  wall probes, AsterDoorPlants, AsterPaving) raycast against decor when they rebuild, so a change would alter later
+  rebuilds. CanTouch off (378 non-collidable parts) was not done: they are seats, beds and invisible stair/interior
+  shells of the seat and interior systems; the gain would be nil.
+- `MeshPart.MeshId` cannot be written from Studio scripts (capability error); `ApplyMesh` can, but copies TextureID,
+  RenderFidelity and CollisionFidelity from the source, which the pass writes back.

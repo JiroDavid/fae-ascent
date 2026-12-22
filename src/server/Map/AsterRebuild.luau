@@ -32,6 +32,8 @@ function AsterRebuild.run(steps: Steps): { [string]: any }
 	if steps.planters then
 		out.planters = (require(Map.AsterDoorPlants) :: any).build()
 	end
+	-- shadow, collision and duplicate-mesh pass (docs/PERF.md); idempotent, re-applies to rebuilt parts
+	out.perf = (require(Map.AsterPerfPass) :: any).apply()
 	return out
 end
 
