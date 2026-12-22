@@ -920,6 +920,15 @@ sight.
 - Static option A rejected: flight (Studio DevFly now, a real feature later) reaches any tree, and the island-edge
   rings sit next to walkable beach, so no tree is provably never within 1000 studs.
 
+- Near first (agent L2, 2026-12-22, fixes the PERF_RESULTS.md finding): two lanes, restores (a cell came near) always
+  before conversions; a frame that restored anything clones nothing. Restores take up to `TreeLod.RESTORE_MAX` 40
+  leaves per frame under 0.4 ms (os.clock); clones keep 0.15 ms and one per 2 frames. A camera move over
+  `TreeLod.JUMP` 300 studs in one frame re-measures every cell at once and sorts the pending restores nearest first.
+  Play, Studio about 30 fps, 1,505 twins built from 300 up over the east harbour, then a jump under the big EGiant:
+  visible twins within 600 / 1000 studs 346 / 734 at 0.1 s, 0 / 339 at 1 s, 0 / 0 at 2 s (before: 199 within 600 on
+  arrival, 127 after 40 s). Sylvan street and harbour jumps: 0 within 1000 at 2, 10 and 40 s. over_elder: far
+  conversion settles at 5,361 twins within 90 s (5,427 leaves past 1,100 studs).
+
 ### Threshold search (same-session control, gated 1/4 >24, 954x764)
 
 | threshold | spot | gated | look |

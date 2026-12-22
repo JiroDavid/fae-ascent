@@ -6,7 +6,8 @@
 -- template) and the leaf itself goes Transparency 1; near, the twin goes Transparency 1 again. Transparency, not
 -- LocalTransparencyModifier, so FloraCull's hiding still applies to both (the twin sits in the same tree model).
 -- Trees are bucketed into ground cells; a cell is only re-measured once the camera has moved far enough to bring it to
--- a threshold, and the writes run in a small slice of each frame.
+-- a threshold, and the writes run in a small slice of each frame. Restores (a cell came near) always go before
+-- conversions and get a larger slice; a spawn or teleport re-measures every cell in that frame.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -31,28 +32,18 @@ local CLONE_EVERY = 2
 
 local TWIN = "FarLeaf"
 
-type Cell = {
-	parts: { MeshPart },
-	index: { [MeshPart]: number },
-	minX: number,
-	minY: number,
-	minZ: number,
-	maxX: number,
-	maxY: number,
-	maxZ: number,
-	far: boolean,
-	recheck: number,
-	cursor: number,
-	queued: boolean,
-}
+type Cell = TreeLod.Cell
 
 local cells: { [number]: Cell } = {}
 local home: { [MeshPart]: Cell } = {}
-local queue: { Cell } = {}
-local head, tail = 1, 0
+-- restores (a cell came near) always run before conversions (a cell went far), see TreeLod.nextCell
+local nearQ = TreeLod.newQueue()
+local farQ = TreeLod.newQueue()
 -- camera distance travelled since start; a cell is re-measured once this passes its recheck
 local travel = 0
 local last: Vector3? = nil
+-- camera position last frame, to catch a spawn or teleport between sweeps
+local camLast: Vector3? = nil
 local threshold: number? = nil
 local farCells = 0
 local frame, lastClone = 0, -math.huge
@@ -61,15 +52,6 @@ local templates: Instance? = nil
 local template: { [MeshPart]: MeshPart } = {}
 local twins: { [MeshPart]: MeshPart } = {}
 local base: { [MeshPart]: number } = {}
-
-local function enqueue(cell: Cell)
-	cell.cursor = 1
-	if not cell.queued then
-		cell.queued = true
-		tail += 1
-		queue[tail] = cell
-	end
-end
 
 local function isLeaf(d: Instance): boolean
 	if not d:IsA("MeshPart") or d.CanCollide then
@@ -98,20 +80,7 @@ local function add(d: Instance)
 	local cell = cells[key]
 	local p, r = part.Position, part.Size.Magnitude / 2
 	if not cell then
-		cell = {
-			parts = {},
-			index = {},
-			minX = p.X - r,
-			minY = p.Y - r,
-			minZ = p.Z - r,
-			maxX = p.X + r,
-			maxY = p.Y + r,
-			maxZ = p.Z + r,
-			far = false,
-			recheck = 0,
-			cursor = 1,
-			queued = false,
-		}
+		cell = TreeLod.newCell(p.X - r, p.Y - r, p.Z - r, p.X + r, p.Y + r, p.Z + r)
 		cells[key] = cell
 	else
 		cell.minX, cell.maxX = math.min(cell.minX, p.X - r), math.max(cell.maxX, p.X + r)
@@ -123,7 +92,7 @@ local function add(d: Instance)
 	cell.index[part] = #cell.parts
 	home[part] = cell
 	if cell.far then
-		enqueue(cell)
+		TreeLod.enqueue(cell, nearQ, farQ)
 	end
 end
 
@@ -200,7 +169,7 @@ local function wanted(): number?
 	return GraphicsMode.preset.treeDetail
 end
 
-local function sweep()
+local function sweep(force: boolean)
 	local t = wanted()
 	if t ~= threshold then
 		threshold = t
@@ -226,36 +195,50 @@ local function sweep()
 	last = here
 	local x, y, z = here.X, here.Y, here.Z
 	for _, cell in cells do
-		if travel < cell.recheck then
-			continue
-		end
-		local d = TreeLod.boxDistance(cell.minX, cell.minY, cell.minZ, cell.maxX, cell.maxY, cell.maxZ, x, y, z)
-		local far = TreeLod.want(d, cell.far, t)
-		if far ~= cell.far then
-			cell.far = far
-			farCells += if far then 1 else -1
-			enqueue(cell)
-		end
-		cell.recheck = travel + TreeLod.margin(d, far, t)
+		farCells += TreeLod.evaluate(cell, x, y, z, t, travel, force, nearQ, farQ)
+	end
+	if force then
+		TreeLod.nearestFirst(nearQ)
 	end
 end
 
 local function work()
-	if head > tail then
-		return
-	end
-	local stop = os.clock() + BUDGET
+	local now = os.clock()
+	local restoreStop = now + TreeLod.RESTORE_TIME
+	local stop = now + BUDGET
+	local restored = 0
 	local n = 0
-	while head <= tail do
-		local cell = queue[head]
-		local far = cell.far
+	while true do
+		local cell, restore = TreeLod.nextCell(nearQ, farQ)
+		if not cell then
+			return
+		end
 		local parts = cell.parts
 		local i = cell.cursor
-		while i <= #parts do
-			local part = parts[i]
-			local twin = twins[part]
-			local wrote = false
-			if far then
+		if restore then
+			while i <= #parts do
+				local part = parts[i] :: MeshPart
+				i += 1
+				local twin = twins[part]
+				if twin and twin.Transparency ~= 1 then
+					part.Transparency = base[part]
+					twin.Transparency = 1
+					restored += 1
+					if restored >= TreeLod.RESTORE_MAX or os.clock() > restoreStop then
+						cell.cursor = i
+						return
+					end
+				end
+			end
+		else
+			-- a frame that restored anything converts nothing
+			if restored > 0 then
+				return
+			end
+			while i <= #parts do
+				local part = parts[i] :: MeshPart
+				local twin = twins[part]
+				local wrote = false
 				if not twin then
 					if frame - lastClone < CLONE_EVERY then
 						cell.cursor = i
@@ -280,37 +263,41 @@ local function work()
 					part.Transparency = 1
 					wrote = true
 				end
-			elseif twin and twin.Transparency ~= 1 then
-				part.Transparency = base[part]
-				twin.Transparency = 1
-				wrote = true
-			end
-			i += 1
-			if wrote then
-				n += 1
-				if n >= CHECK then
-					n = 0
-					if os.clock() > stop then
-						cell.cursor = i
-						return
+				i += 1
+				if wrote then
+					n += 1
+					if n >= CHECK then
+						n = 0
+						if os.clock() > stop then
+							cell.cursor = i
+							return
+						end
 					end
 				end
 			end
 		end
-		cell.queued = false
-		queue[head] = nil
-		head += 1
+		TreeLod.finish(cell, restore, nearQ, farQ)
 	end
-	head, tail = 1, 0
 end
 
 local clock = 0
 RunService.Heartbeat:Connect(function(dt)
 	frame += 1
 	clock += dt
+	local camera = workspace.CurrentCamera
+	if camera and started then
+		local here = camera.CFrame.Position
+		local prev = camLast
+		camLast = here
+		-- a spawn or teleport: re-measure every cell now, so the restores start this frame ahead of any conversion
+		if prev and TreeLod.jumped((here - prev).Magnitude) then
+			clock = 0
+			sweep(true)
+		end
+	end
 	if clock >= SWEEP then
 		clock = 0
-		sweep()
+		sweep(false)
 	end
 	work()
 end)
