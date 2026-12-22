@@ -1,16 +1,23 @@
 --!strict
--- Drinks sold at inn, tavern and tea room counters. A counter's Menu attribute names what it pours; names not listed
--- here (stews, bread, charms) are not sold as drinks. heal is a small top-up of health on the spot, nothing more.
+-- Consumables sold at inn, tavern, tea room, bakery and kitchen counters: drinks and small food. A counter's Menu
+-- attribute names what it sells; names not listed here (charms, whetstones) are not sold at the counter. heal is a
+-- small top-up of health on the spot, nothing more. kind only changes the wording of the prompt and the toast.
+export type Kind = "drink" | "food"
 export type Drink = {
 	name: string,
 	price: number,
 	heal: number,
 	homeland: "Forge" | "Elder" | "Moon",
 	text: string,
+	kind: Kind,
 }
 
 local function d(name: string, price: number, heal: number, homeland: "Forge" | "Elder" | "Moon", text: string): Drink
-	return { name = name, price = price, heal = heal, homeland = homeland, text = text }
+	return { name = name, price = price, heal = heal, homeland = homeland, text = text, kind = "drink" }
+end
+
+local function f(name: string, price: number, heal: number, homeland: "Forge" | "Elder" | "Moon", text: string): Drink
+	return { name = name, price = price, heal = heal, homeland = homeland, text = text, kind = "food" }
 end
 
 local Drinks: { [string]: Drink } = {
@@ -50,6 +57,18 @@ local Drinks: { [string]: Drink } = {
 	lake_sake = d("Lake Sake", 5, 10, "Moon", "Brewed with water drawn from the lake's heart."),
 	nightbloom_tea = d("Night-bloom Tea", 4, 8, "Moon", "Dark tea with a scent of jasmine."),
 	barley_tea = d("Barley Tea", 2, 6, "Moon", "Roasted barley, nutty and calming."),
+	hot_broth = f("Hot Broth", 3, 8, "Forge", "Bone broth kept simmering on the hearth all day."),
+	ironbread = f("Ironbread", 2, 6, "Forge", "A dense dark loaf. It keeps for a month on the march."),
+	smoked_sausage = f("Smoked Sausage", 4, 10, "Forge", "Hung over the forge chimney until it snaps."),
+	miners_pie = f("Miner's Pie", 6, 12, "Forge", "Mutton and root under a thick crust, still steaming."),
+	acorn_bread = f("Acorn Bread", 3, 8, "Elder", "Nutty and soft, baked in the root ovens at dawn."),
+	mossberry_tart = f("Mossberry Tart", 4, 10, "Elder", "Tart green berries on a honey crust."),
+	honeycake = f("Honeycake", 3, 8, "Elder", "A small round cake glazed with wildflower honey."),
+	forest_stew = f("Forest Stew", 5, 12, "Elder", "Mushroom, leek and barley, served in a wooden bowl."),
+	rice_cakes = f("Rice Cakes", 3, 8, "Moon", "Pounded rice, toasted over charcoal until it puffs."),
+	sweet_bean_bun = f("Sweet Bean Bun", 3, 8, "Moon", "A soft steamed bun with red bean paste inside."),
+	miso_soup = f("Miso Soup", 3, 8, "Moon", "Lake kelp and tofu in a warm miso broth."),
+	grilled_lake_fish = f("Grilled Lake Fish", 6, 12, "Moon", "Salted and grilled whole on a bamboo skewer."),
 }
 
 return Drinks

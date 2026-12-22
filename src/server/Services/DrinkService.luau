@@ -1,6 +1,6 @@
 --!strict
--- Drinks at inn, tavern and tea room counters. Every interior Counter in a drinking design gets a "Buy a drink"
--- prompt. Triggering it sends that counter's offers to the player; picking one fires DrinkBuy back, and the server
+-- Drinks and food (consumables) at inn, tavern, tea room, bakery and kitchen counters. Every interior Counter in a
+-- serving design gets a "Buy a drink", "Buy food" or "Buy food or drink" prompt. Triggering it sends that counter's offers to the player; picking one fires DrinkBuy back, and the server
 -- checks the counter, distance, offer, cooldown, rate and coins (Rules/Drink) before taking the coins and topping up
 -- a little health. The answer comes back on DrinkResult for the client's toast.
 local Players = game:GetService("Players")
@@ -76,12 +76,14 @@ local function offer(counter: Instance)
 		return
 	end
 	counters[counter] = offers
-	if counter:FindFirstChild(PROMPT) then
+	local existing = counter:FindFirstChild(PROMPT)
+	if existing and existing:IsA("ProximityPrompt") then
+		existing.ActionText = Drink.actionText(offers)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT
-	prompt.ActionText = "Buy a drink"
+	prompt.ActionText = Drink.actionText(offers)
 	prompt.ObjectText = "Counter"
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
@@ -141,7 +143,7 @@ local function buy(player: Player, counter: unknown, id: unknown)
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + row.heal)
 	end
 	PlayerData.changed(player)
-	AnalyticsLog.coins(player, -row.price, profile.coins, "drink")
+	AnalyticsLog.coins(player, -row.price, profile.coins, row.kind)
 	resultEvent:FireClient(player, { ok = true, name = row.name, text = row.text, price = row.price })
 end
 
@@ -185,7 +187,7 @@ function DrinkService.start()
 		local rows = {}
 		for _, id in offers do
 			local row = Drinks[id]
-			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text })
+			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text, kind = row.kind })
 		end
 		menuEvent:FireClient(player, counter, rows)
 	end)

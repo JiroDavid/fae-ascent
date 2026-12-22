@@ -1,5 +1,5 @@
 --!strict
--- Rules for buying a drink at a counter. Pure: the server passes in the profile, distance and clock, so every rule
+-- Rules for buying a drink or a bite of food (a consumable) at a counter. Pure: the server passes in the profile, distance and clock, so every rule
 -- is covered by tests/drink.spec.luau.
 local Drinks = require("../Data/Drinks")
 
@@ -16,7 +16,8 @@ for id, row in Drinks do
 	byName[string.lower(row.name)] = id
 end
 
--- the drink ids a counter pours: the names on its menu that are drinks, else the cheapest of its homeland's own
+-- the consumable ids a counter sells: the names on its menu that are drinks or food, else the cheapest of its
+-- homeland's own drinks
 function Drink.offers(menu: string?, homeland: string?): { string }
 	local out: { string } = {}
 	if typeof(menu) == "string" then
@@ -30,7 +31,7 @@ function Drink.offers(menu: string?, homeland: string?): { string }
 	if #out == 0 and typeof(homeland) == "string" then
 		local own: { string } = {}
 		for id, row in Drinks do
-			if row.homeland == homeland then
+			if row.homeland == homeland and row.kind == "drink" then
 				table.insert(own, id)
 			end
 		end
@@ -43,6 +44,20 @@ function Drink.offers(menu: string?, homeland: string?): { string }
 		end
 	end
 	return out
+end
+
+-- the prompt's action text for a counter's offers: "Buy a drink", "Buy food" or "Buy food or drink"
+function Drink.actionText(offers: { string }): string
+	local drink, food = false, false
+	for _, id in offers do
+		local row = Drinks[id]
+		if row and row.kind == "food" then
+			food = true
+		elseif row then
+			drink = true
+		end
+	end
+	return if food and drink then "Buy food or drink" elseif food then "Buy food" else "Buy a drink"
 end
 
 -- why a purchase is refused, or nil when it may go ahead
