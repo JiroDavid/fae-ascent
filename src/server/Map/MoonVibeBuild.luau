@@ -1608,6 +1608,8 @@ end
 
 -- one light per real fixture, and fewer of them: rooms get one short lamp, wall lanterns next to a street lamp and
 -- every second crystal go emissive only, bridges keep one lamp, everything else keeps its own
+local SPILL_RANGE = 15
+local SPILL_BRIGHT = 1.15
 local function lightBudget(): { [string]: number }
 	local before, after = 0, 0
 	local streetLamps: { Vector3 } = {}
@@ -1709,6 +1711,18 @@ local function lightBudget(): { [string]: number }
 					if k > 1 then
 						drop(l)
 					end
+				end
+			end
+		end
+	end
+	-- the pier, stall and harbour post lamps came from kits at range 22 / 1.6, twice a street lamp's reach, and
+	-- washed the boards and the neighbours' walls; they now throw a pool about a street lamp's size
+	for _, f in { root:FindFirstChild("Piers") or false, root:FindFirstChild("Stalls") or false, workspace:FindFirstChild("MoonHarbour") or false } do
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("PointLight") and d.Range > SPILL_RANGE then
+					d.Range = SPILL_RANGE
+					d.Brightness = math.min(d.Brightness, SPILL_BRIGHT)
 				end
 			end
 		end
