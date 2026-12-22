@@ -248,7 +248,109 @@ function MoonGround.build(opts: { root: Instance? }?): { [string]: number }
 		end
 		feet.Parent = folder
 	end
+	local rooms = MoonGround.rooms({ root = root :: Instance })
+	c.res.roomCells = rooms.carved + rooms.painted
 	return c.res
+end
+
+-- terrain that reaches into an enterable room: the rock or lawn under a ground-floor room can rise to the boards, and
+-- its grass then shows through the floor. Cells centred inside the plinth are cut to 1.2 below the floor and turned
+-- to rock (outside the wall that leaves at most a shallow slope down to the plinth); cells centred outside keep their
+-- shape and only turn from grass to rock where their surface reaches the floor. The first change to a room keeps its old terrain in HomelandOld.MoonRoomTerrainV1 (TerrainRegion with
+-- a Corner attribute in voxel cells). opts.dry counts without writing.
+local GRASSY: { [Enum.Material]: boolean } = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
+function MoonGround.rooms(opts: { root: Instance?, dry: boolean? }?): { [string]: number }
+	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
+	local houses = root and root:FindFirstChild("Houses")
+	local res = { rooms = 0, changed = 0, carved = 0, painted = 0 }
+	if not houses then
+		return res
+	end
+	local dry = opts and opts.dry
+	local terrain = workspace.Terrain
+	local store = game:GetService("ServerStorage"):FindFirstChild("HomelandOld")
+	local keep = store and store:FindFirstChild("MoonRoomTerrainV1")
+	if store and not keep and not dry then
+		keep = Instance.new("Folder")
+		keep.Name = "MoonRoomTerrainV1"
+		keep.Parent = store
+	end
+	for _, house in houses:GetChildren() do
+		local shell = house:FindFirstChild("Machiya")
+		local floor = shell and shell:FindFirstChild("Floor")
+		if not (house:FindFirstChild("Interior") and floor and floor:IsA("BasePart")) then
+			continue
+		end
+		res.rooms += 1
+		local cf, s = floor.CFrame, floor.Size
+		local top = cf.Position.Y + s.Y / 2
+		-- the plinth runs a wall's thickness past the floor boards
+		local hx, hz = s.X / 2 + 0.8, s.Z / 2 + 0.8
+		local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local p = cf:PointToWorldSpace(Vector3.new(sx * hx, 0, sz * hz))
+				lo, hi = lo:Min(p), hi:Max(p)
+			end
+		end
+		local rlo = Vector3.new(math.floor((lo.X - 2) / 4), math.floor((top - 8) / 4), math.floor((lo.Z - 2) / 4)) * 4
+		local rhi = Vector3.new(math.ceil((hi.X + 2) / 4), math.ceil((top + 12) / 4), math.ceil((hi.Z + 2) / 4)) * 4
+		local region = Region3.new(rlo, rhi)
+		local mats, occ = terrain:ReadVoxels(region, 4)
+		local size = mats.Size
+		local carved, painted = 0, 0
+		for ix = 1, size.X do
+			for iy = 1, size.Y do
+				for iz = 1, size.Z do
+					local o = occ[ix][iy][iz]
+					local m = mats[ix][iy][iz]
+					if o <= 0 or m == Enum.Material.Air or m == Enum.Material.Water then
+						continue
+					end
+					local centre = rlo + Vector3.new(ix - 0.5, iy - 0.5, iz - 0.5) * 4
+					local l = cf:PointToObjectSpace(centre)
+					-- the surface stands half a cell above the fill: a full cell under air reads 2 studs over its top
+					local surface = centre.Y + o * 4
+					if math.abs(l.X) <= hx and math.abs(l.Z) <= hz then
+						local cut = math.clamp((top - 1.2 - centre.Y) / 4, 0, 1)
+						if cut < o then
+							occ[ix][iy][iz] = cut
+							mats[ix][iy][iz] = if cut > 0 then Enum.Material.Rock else Enum.Material.Air
+							carved += 1
+						elseif GRASSY[m] and surface > top - 0.1 then
+							mats[ix][iy][iz] = Enum.Material.Rock
+							painted += 1
+						end
+					elseif math.abs(l.X) <= hx + 2 and math.abs(l.Z) <= hz + 2 then
+						if GRASSY[m] and surface > top - 0.1 then
+							mats[ix][iy][iz] = Enum.Material.Rock
+							painted += 1
+						end
+					end
+				end
+			end
+		end
+		if carved + painted == 0 then
+			continue
+		end
+		res.changed += 1
+		res.carved += carved
+		res.painted += painted
+		if dry then
+			continue
+		end
+		local name = house.Name .. "_" .. math.floor(cf.Position.X) .. "_" .. math.floor(cf.Position.Z)
+		if keep and not keep:FindFirstChild(name) then
+			local a, b = rlo / 4, rhi / 4 - Vector3.one
+			local saved =
+				terrain:CopyRegion(Region3int16.new(Vector3int16.new(a.X, a.Y, a.Z), Vector3int16.new(b.X, b.Y, b.Z)))
+			saved.Name = name
+			saved:SetAttribute("Corner", a)
+			saved.Parent = keep
+		end
+		terrain:WriteVoxels(region, 4, mats, occ)
+	end
+	return res
 end
 
 function MoonGround.revert(opts: { root: Instance? }?)
