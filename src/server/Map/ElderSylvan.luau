@@ -663,6 +663,9 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	sill.Name = "Sill"
 	sill.Size = Vector3.new(math.min(bays[doorIndex].w, 5), 0.3, WALL + 0.2)
 	sill.CFrame = frame * CFrame.new(bays[doorIndex].x, 0.15, WALL / 2)
+	-- level with the floor and the plinth carries the step, so the board is looks only: as a collider its edges in the
+	-- doorway broke pathfinding through two doors
+	sill.CanCollide = false
 	sill.Parent = shell
 	floor.Parent = shell
 	-- the ground room's ceiling: planks under the upper floor, with living-wood beams across
