@@ -11,13 +11,15 @@ local ForgeQuay = {}
 ForgeQuay.X = { 1596, 1728 }
 ForgeQuay.SEA_Z = -3120
 ForgeQuay.SPAN = 6
+-- the face stands where the bed reaches this height, so its foot is under water and no beach shows in front
+ForgeQuay.FOOT = -1
 ForgeQuay.TOP = 8.4
 ForgeQuay.BOTTOM = -6
 ForgeQuay.MAX_DEPTH = 22
 ForgeQuay.STEP_RISE = 1.05
 ForgeQuay.STEPS = 9
--- each flight starts at x and runs down along the wall in direction dir (1 east, -1 west), on a straight stretch
-ForgeQuay.STAIRS = { { x = 1607, dir = -1 }, { x = 1700, dir = 1 } }
+-- one flight of water steps on each side of the pier, somewhere in each of these x ranges
+ForgeQuay.STAIR_SIDES = { { 1596, 1640 }, { 1656, 1728 } }
 
 local BODY = Color3.fromRGB(110, 99, 98)
 local COPE = Color3.fromRGB(128, 112, 108)
@@ -60,11 +62,11 @@ function ForgeQuay.build(opts: { root: Instance? }?): { pieces: number, skipped:
 	ground.FilterDescendantsInstances = { workspace.Terrain }
 	ground.IgnoreWater = true
 
-	-- the waterline: walking inland (towards -Z) from the sea, the first point where the bed rises above y 0.5
+	-- the waterline: walking inland (towards -Z) from the sea, the first point where the bed rises to FOOT
 	local line: { Vector3 } = {}
 	for x = ForgeQuay.X[1], ForgeQuay.X[2], ForgeQuay.SPAN do
 		for z = ForgeQuay.SEA_Z, ForgeQuay.SEA_Z - 140, -1 do
-			if terrainY(x, z, ground) >= 0.5 then
+			if terrainY(x, z, ground) >= ForgeQuay.FOOT then
 				table.insert(line, Vector3.new(x, 0, z))
 				break
 			end
@@ -149,50 +151,95 @@ function ForgeQuay.build(opts: { root: Instance? }?): { pieces: number, skipped:
 		table.insert(faces, { a = a, b = b, n = n })
 	end
 
-	-- water steps: a flight running down the face along the wall, starting from the capstone
-	for _, stair in ForgeQuay.STAIRS do
-		local sx = stair.x
-		local best = nil
-		for _, f in faces do
-			if f.a.X <= sx and f.b.X > sx then
-				best = f
+	-- water steps: a flight running down the face from the capstone, each step set against the piece of wall
+	-- behind it so the flight follows the curve of the quay. On each side of the pier the first start (west to east,
+	-- either direction) where every step clears the wall and stands within 1.2 studs of it gets the flight.
+	local wallOnly = RaycastParams.new()
+	wallOnly.FilterType = Enum.RaycastFilterType.Include
+	wallOnly.FilterDescendantsInstances = { folder }
+	-- runs of touching wall pieces, so a flight never crosses the gap at the pier
+	local runs: { { { a: Vector3, b: Vector3, n: Vector3 } } } = {}
+	for _, f in faces do
+		local last = runs[#runs]
+		if last and last[#last].b == f.a then
+			table.insert(last, f)
+		else
+			table.insert(runs, { f })
+		end
+	end
+	local function at(run: { { a: Vector3, b: Vector3, n: Vector3 } }, d: number): { a: Vector3, b: Vector3, n: Vector3, p: Vector3 }?
+		for _, f in run do
+			local len = (f.b - f.a).Magnitude
+			if d >= 0 and d <= len then
+				return { a = f.a, b = f.b, n = f.n, p = f.a + (f.b - f.a).Unit * d }
 			end
+			d -= len
 		end
-		if not best then
-			continue
-		end
-		local t = (best.b - best.a).Unit
-		local start = best.a + t * ((sx - best.a.X) / t.X)
-		local basis = CFrame.fromMatrix(Vector3.zero, t, Vector3.yAxis, -best.n)
+		return nil
+	end
+	local function tryFlight(run: { { a: Vector3, b: Vector3, n: Vector3 } }, d0: number, dir: number): Model?
 		local flight = Instance.new("Model")
 		flight.Name = "QuayWaterSteps"
 		local stepCheck = OverlapParams.new()
 		stepCheck.FilterType = Enum.RaycastFilterType.Exclude
 		stepCheck.FilterDescendantsInstances = { workspace.Terrain, flight }
-		local ok = true
 		for s = 1, ForgeQuay.STEPS do
+			local here = at(run, d0 + dir * ((s - 1) * 2.2 + 1.1))
+			if not here then
+				flight:Destroy()
+				return nil
+			end
+			local t = (here.b - here.a).Unit
+			local basis = CFrame.fromMatrix(Vector3.zero, t, Vector3.yAxis, -here.n)
 			local top = ForgeQuay.TOP - s * ForgeQuay.STEP_RISE
 			local h = top - ForgeQuay.BOTTOM
-			local at = start + t * (stair.dir * (s - 1) * 2.2) - best.n * 2.3
+			local c = here.p - here.n * 2.3
 			local step = part(
 				"QuayStep",
 				Vector3.new(2.2, h, 4.4),
-				basis + Vector3.new(at.X, ForgeQuay.BOTTOM + h / 2, at.Z),
+				basis + Vector3.new(c.X, ForgeQuay.BOTTOM + h / 2, c.Z),
 				Enum.Material.Brick,
 				"FA_stone",
 				COPE
 			)
-			-- shrunk 0.1 so the face it stands against does not count, but any bend of the wall into it does
-			if #workspace:GetPartBoundsInBox(step.CFrame, step.Size - Vector3.new(0.1, 0.1, 0.1), stepCheck) > 0 then
-				ok = false
-			end
 			step.Parent = flight
+			-- shrunk 0.1 so the face it stands against does not count, but a bend of the wall into it does
+			if #workspace:GetPartBoundsInBox(step.CFrame, step.Size - Vector3.new(0.1, 0.1, 0.1), stepCheck) > 0 then
+				flight:Destroy()
+				return nil
+			end
+			for _, k in { -0.45, 0.45 } do
+				local edge = step.CFrame * Vector3.new(k * 2.2, h / 2 - 0.3, -2.2)
+				if not workspace:Raycast(edge, here.n * 1.2, wallOnly) then
+					flight:Destroy()
+					return nil
+				end
+			end
 		end
-		if ok then
-			flight.Parent = folder
+		return flight
+	end
+	for _, side in ForgeQuay.STAIR_SIDES do
+		local made: Model? = nil
+		for _, run in runs do
+			local total = 0
+			for _, f in run do
+				total += (f.b - f.a).Magnitude
+			end
+			if made or run[1].a.X < side[1] or run[#run].b.X > side[2] then
+				continue
+			end
+			for d0 = 0, total, 1 do
+				for _, dir in { 1, -1 } do
+					made = made or tryFlight(run, d0, dir)
+				end
+				if made then
+					break
+				end
+			end
+		end
+		if made then
+			made.Parent = folder
 			res.steps += 1
-		else
-			flight:Destroy()
 		end
 	end
 
