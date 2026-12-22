@@ -98,7 +98,8 @@ local function picture(parent: Instance, id: string, props: { [string]: any }): 
 		-- the off hand sits beside the main one so both can be seen
 		local shift = if not piece.left
 			then CFrame.identity
-			elseif item.weaponType == "sword_shield" then CFrame.new(0, -1.6, -1)
+			-- turned half round: in the hand the shield's face looks away from the arm, so the camera saw its back
+			elseif item.weaponType == "sword_shield" then CFrame.new(0, -1.6, -1) * CFrame.Angles(0, math.pi, 0)
 			else CFrame.new(0, -1.5, 0.3)
 		piece.part.CFrame = shift * piece.offset
 		piece.part.Anchored = true

@@ -57,5 +57,9 @@ the weapon parts: the server decides hits from `Moves`/`Swings` data, so changin
 6. Insert the model in Edit, move its MeshParts into `ReplicatedStorage.Meshes.HeldWeapons`, set each one's
    `TextureID` to its map, `CanCollide`/`CanTouch`/`CanQuery` false, `Anchored` false, `Massless` true.
 7. `python3 art/held_weapons_data.py` regenerates `HeldWeapons.luau`. Run `lune run tests/run.luau`.
+   A fix to a few types does not need a full re-upload: `... -- --only lute,claws --out art/out/held_weapons_a2b --bake --export`
+   builds, bakes and exports just those types. Upload that FBX and its maps, swap only those MeshParts in the folder,
+   record the ids in `art/out/ids_swarm_1221_a2b.json`; `held_weapons_data.py` lays that meta and those ids over the
+   full set (`OVERLAYS`). The lute and claws (2026-12-22) came this way, from Model 138609202349328.
 8. Play test: equip it, look from the third-person camera and close to the hand (grip inside the fist, edge facing
    the swing, nothing floating), and at night (`workspace:SetAttribute("ClockOverride", 22)`) that glow stays tight.
