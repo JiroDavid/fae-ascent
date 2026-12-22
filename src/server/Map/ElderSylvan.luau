@@ -959,7 +959,203 @@ function ElderSylvan.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 		end
 	end
 	res.flags = ElderSylvan.dressFronts(root)
+	res.cross = ElderSylvan.crossGables(root)
 	return res
+end
+
+-- cross gables: a street-facing gable over the door bays of some of the wider houses, so the long roofs break up
+-- seen from high up. It reads the composed shell (the street roof wedge gives the frame, the eave height and the
+-- depth), so build() runs it last and it also runs on a town already in place. The cross roof stays inside the main
+-- roof's footprint and under its ridge, so it cannot reach a neighbour or a tree. Lancet dormers it would cover go to
+-- HomelandOld.ElderSylvanV1Cross (uncross() puts them back); the new pieces carry the Cross attribute.
+local CROSS_SHARE = 0.45
+local CROSS_MIN_ROOF = 16
+
+local function hash01(v: Vector3, salt: number): number
+	local f = math.sin(v.X * 12.9898 + v.Z * 78.233 + salt * 37.719) * 43758.5453
+	return f - math.floor(f)
+end
+
+local function crossOne(house: Model, store: Instance, res: { [string]: number })
+	local shell = house:FindFirstChild("Sylvan")
+	local door, out = house:GetAttribute("Door"), house:GetAttribute("Out")
+	if not shell or typeof(door) ~= "Vector3" or typeof(out) ~= "Vector3" or hash01(door, 1) >= CROSS_SHARE then
+		return
+	end
+	local wedge: BasePart? = nil
+	for _, ch in house:GetChildren() do
+		if ch:IsA("WedgePart") and ch.Name == "Collider" and ch.CFrame.LookVector:Dot(Vector3.new(out.X, 0, out.Z).Unit) > 0.5 then
+			wedge = ch
+		end
+	end
+	if not wedge then
+		res.skipped += 1
+		return
+	end
+	local rise, S, roofW = wedge.Size.Y, wedge.Size.Z * 2, wedge.Size.X
+	if roofW < CROSS_MIN_ROOF then
+		return
+	end
+	-- the street eave line at the middle of the roof, x along the street, -z toward it
+	local F = wedge.CFrame * CFrame.new(0, -rise / 2, -S / 4)
+	local w = math.min(math.clamp(roofW * 0.42, 10, 15), S * 0.8)
+	local dx = F:PointToObjectSpace(door :: Vector3).X
+	local xs0 = math.clamp(dx - w / 2, -roofW / 2 + 1.5, roofW / 2 - 1.5 - w)
+	local len = S / 2
+	local look: { [string]: any } = { moss = MOSS, gold = GOLD, glass = GLASS, glow = false }
+	local bestShingle = math.huge
+	for _, p in shell:GetChildren() do
+		if p:IsA("BasePart") then
+			local mat = string.match(p.Name, "(%u%l+)$")
+			if p.Name == "Paper" then
+				look.glow = true
+			elseif mat == "Stone" and not look.stone then
+				look.stone = p.Color
+			elseif mat == "Wood" and string.sub(p.Name, 1, 5) == "Gable" then
+				look.wood = p.Color
+			elseif mat == "Bark" and string.sub(p.Name, 1, 5) == "Gable" then
+				look.bark = p.Color
+			elseif mat == "Shingle" and string.sub(p.Name, 1, 4) == "Roof" then
+				local d = math.abs(F:PointToObjectSpace(p.Position).X - (xs0 + w / 2))
+				if d < bestShingle then
+					bestShingle = d
+					look.shingle = p.Color
+				end
+			end
+		end
+	end
+	look.stone = look.stone or STONE[1]
+	look.wood = look.wood or WOOD[1]
+	look.bark = look.bark or BARK[1]
+	look.shingle = look.shingle or SHINGLE[1]
+	-- lancet dormers under the new gable: their glass marks each one's centre
+	local lo, hi = xs0 - 3.5, xs0 + w + 3.5
+	local centres: { number } = {}
+	for _, p in shell:GetChildren() do
+		if (p.Name == "Paper" or p.Name == "PaperShut") and p:IsA("BasePart") and math.abs(p.Size.Y - 2.486) < 0.01 and math.abs(p.Size.Z - 0.08) < 0.005 then
+			table.insert(centres, F:PointToObjectSpace(p.Position).X)
+		end
+	end
+	local moved: { Instance } = {}
+	for _, p in shell:GetChildren() do
+		local isGlass = (p.Name == "Paper" or p.Name == "PaperShut") and p:IsA("BasePart") and math.abs(p.Size.Y - 2.486) < 0.01
+		if p:IsA("BasePart") and (string.sub(p.Name, 1, 6) == "Dormer" or isGlass) then
+			local px = F:PointToObjectSpace(p.Position).X
+			local best, bd = nil, math.huge
+			for _, cx in centres do
+				if math.abs(cx - px) < bd then
+					best, bd = cx, math.abs(cx - px)
+				end
+			end
+			if best and best > lo and best < hi then
+				table.insert(moved, p)
+			end
+		end
+	end
+	if #moved > 0 then
+		local keep = Instance.new("Folder")
+		keep.Name = house.Name .. "_" .. string.format("%d_%d", math.floor((door :: Vector3).X), math.floor((door :: Vector3).Z))
+		local ref = Instance.new("ObjectValue")
+		ref.Name = "House"
+		ref.Value = house
+		ref.Parent = keep
+		for _, p in moved do
+			p.Parent = keep
+		end
+		keep:SetAttribute("SylvanBuild", stamp)
+		keep.Parent = store
+		res.dormers += #moved
+	end
+	local before: { [Instance]: boolean } = {}
+	for _, ch in shell:GetChildren() do
+		before[ch] = true
+	end
+	local c: Ctx = { house = house, frame = F, look = look :: any, n = 0 }
+	local roof = ROOFS[math.floor(hash01(door :: Vector3, 2) * #ROOFS) + 1]
+	if not kit[roof] then
+		roof = "Roof"
+	end
+	local k = w / KIT_DEPTH
+	-- the roof bay turned a quarter: its length runs from the street eave back to the main ridge, its pitch across
+	put(c, roof, CFrame.new(xs0, 0, len / 2) * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(len / BAY, k, k), shell)
+	put(c, "Gable", CFrame.new(xs0 + w / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(1, k, k), shell)
+	for _, ch in shell:GetChildren() do
+		if not before[ch] then
+			ch:SetAttribute("Cross", true)
+		end
+	end
+	local rise2 = w / 2 * 0.85
+	local n0 = #house:GetChildren()
+	collider(c, CFrame.new(xs0 + w / 4, rise2 / 2, len / 2) * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(len, rise2, w / 2), true)
+	collider(c, CFrame.new(xs0 + w * 0.75, rise2 / 2, len / 2) * CFrame.Angles(0, -math.pi / 2, 0), Vector3.new(len, rise2, w / 2), true)
+	local kids = house:GetChildren()
+	for i = n0 + 1, #kids do
+		kids[i]:SetAttribute("Cross", true)
+	end
+	house:SetAttribute("CrossGable", true)
+	res.houses += 1
+end
+
+function ElderSylvan.crossGables(root: Instance?): { [string]: number }
+	local live = root or workspace:FindFirstChild("ElderVibe")
+	assert(live, "workspace.ElderVibe missing")
+	local houses = live:FindFirstChild("Houses")
+	assert(houses, "ElderVibe.Houses missing")
+	assert(loadKit(), "sylvan kit did not load")
+	stamp = stamp or live:GetAttribute("SylvanBuild") :: string?
+	local home = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local store = home:FindFirstChild(ElderSylvan.BACKUP .. "Cross")
+	if not store then
+		local f = Instance.new("Folder")
+		f.Name = ElderSylvan.BACKUP .. "Cross"
+		f.Parent = home
+		store = f
+	end
+	local res = { houses = 0, skipped = 0, dormers = 0 }
+	local n = 0
+	for _, h in houses:GetChildren() do
+		if h:IsA("Model") and h:GetAttribute("Sylvan") and not h:GetAttribute("CrossGable") then
+			crossOne(h, store :: Instance, res)
+			n += 1
+			if n % 20 == 0 then
+				task.wait()
+			end
+		end
+	end
+	return res
+end
+
+-- takes the cross gables off again and puts their dormers back
+function ElderSylvan.uncross(root: Instance?): number
+	local live = root or workspace:FindFirstChild("ElderVibe")
+	local n = 0
+	for _, h in if live and live:FindFirstChild("Houses") then (live :: any).Houses:GetChildren() else {} do
+		if h:GetAttribute("CrossGable") then
+			for _, d in h:GetDescendants() do
+				if d:GetAttribute("Cross") then
+					d:Destroy()
+				end
+			end
+			h:SetAttribute("CrossGable", nil)
+			n += 1
+		end
+	end
+	local home = ServerStorage:FindFirstChild("HomelandOld")
+	local store = home and home:FindFirstChild(ElderSylvan.BACKUP .. "Cross")
+	for _, keep in if store then store:GetChildren() else {} do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		local shell = house and house:FindFirstChild("Sylvan")
+		if shell then
+			for _, p in keep:GetChildren() do
+				if p ~= ref then
+					p.Parent = shell
+				end
+			end
+			keep:Destroy()
+		end
+	end
+	return n
 end
 
 local function resolve(path: string): Instance?
@@ -1011,6 +1207,14 @@ function ElderSylvan.prune(root: Instance?): number
 			move(m)
 		end
 	end
+	local cross = store:FindFirstChild(ElderSylvan.BACKUP .. "Cross")
+	for _, keep in if cross then cross:GetChildren() else {} do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		if not house or not live or not house:IsDescendantOf(live) then
+			move(keep)
+		end
+	end
 	return n
 end
 
@@ -1042,8 +1246,18 @@ function ElderSylvan.revert(): number
 			end
 			house:SetAttribute("Sylvan", nil)
 			house:SetAttribute("Enterable", nil)
+			house:SetAttribute("CrossGable", nil)
 			keep:Destroy()
 			n += 1
+		end
+	end
+	-- dormers a cross gable had covered belonged to the shells just taken off
+	local cross = store and store:FindFirstChild(ElderSylvan.BACKUP .. "Cross")
+	for _, keep in if cross then cross:GetChildren() else {} do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		if not house or not house:GetAttribute("Sylvan") then
+			keep:Destroy()
 		end
 	end
 	local aside = store and store:FindFirstChild(ElderSylvan.BACKUP .. "Cleared")
