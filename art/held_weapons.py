@@ -45,7 +45,8 @@ PAL = {
     "cloth_leather": (70, 44, 36), "cloth_linen": (236, 226, 200), "cloth_red": (140, 47, 58),
     "cloth_cord": (70, 52, 40),
     "metal_iron": (84, 78, 76), "metal_steel": (176, 184, 194), "metal_edge": (226, 232, 238),
-    "metal_fuller": (124, 134, 148), "metal_gold": (192, 146, 70), "metal_cream": (236, 228, 212),
+    "metal_fuller": (124, 134, 148), "metal_forged": (128, 130, 138), "metal_forgededge": (214, 216, 220),
+    "metal_forgedful": (70, 70, 76), "metal_gold": (192, 146, 70), "metal_cream": (236, 228, 212),
     "paint_red": (140, 47, 58), "paint_cream": (236, 228, 212), "paint_gem": (52, 151, 159),
     "paint_water": (92, 190, 255), "paint_hole": (40, 26, 22),
     "Glow": (90, 222, 226),
@@ -54,7 +55,7 @@ PAL = {
 MATS = {
     "wood": dict(flat="wood_oak", edge="wood_oak", ful="wood_dark", fit="wood_dark", trim="metal_iron",
                  core="wood_dark", wrap="cloth_leather", shaft="wood_haft"),
-    "iron": dict(flat="metal_steel", edge="metal_edge", ful="metal_fuller", fit="metal_iron", trim="metal_iron",
+    "iron": dict(flat="metal_forged", edge="metal_forgededge", ful="metal_forgedful", fit="metal_iron", trim="metal_iron",
                  core="cloth_leather", wrap="cloth_cord", shaft="wood_dark"),
     "fae": dict(flat="metal_steel", edge="metal_edge", ful="metal_fuller", fit="metal_gold", trim="metal_cream",
                 core="cloth_red", wrap="metal_gold", shaft="wood_dark"),
@@ -357,8 +358,8 @@ def staff(tier):
             p.star(m["fit"], 0.13, 0.05, 4, 0.05, 0.03, T(math.cos(a) * 0.5, 0, head + math.sin(a) * 0.5))
         p.tube(m["fit"], [(0, 0, 3.85), (0, 0, head - 0.5)], [0.05, 0.04], 6)
         p.crystal("paint_gem", 0.15, 0.3, 0.42, 6, T(0, 0, head + 0.02), waist=0.05)
-        p.crystal("Glow", 0.06, 0.16, 0.24, 6, T(0, 0, head + 0.02), waist=0.0)
-        p.crystal("paint_gem", 0.05, 0.08, 0.16, 6, T(0, 0, head + 0.68))
+        # the only glow: the small crystal tip above the ring
+        p.crystal("Glow", 0.05, 0.08, 0.16, 6, T(0, 0, head + 0.68))
     return p
 
 
@@ -397,8 +398,7 @@ def scythe(tier):
         p.torus(m["fit"], 0.32, 0.045, 20, 6, T(0.18, 0, 4.2) @ rotx(math.pi / 2), arc=(-math.pi * 0.7, math.pi * 0.7))
         for y, a in ((-1, math.pi / 2), (1, -math.pi / 2)):
             p.star(m["trim"], 0.18, 0.065, 4, 0.04, 0.02, T(0, y * 0.18, 4.05))
-            p.gem("paint_gem", 0.06, 0.05, 6, T(0, y * 0.21, 4.05) @ rotx(a))
-        p.crystal("Glow", 0.035, 0.03, 0.03, 6, T(0, 0, 4.05))
+            p.gem("Glow", 0.06, 0.05, 6, T(0, y * 0.21, 4.05) @ rotx(a))
     return p
 
 
@@ -521,7 +521,6 @@ def shield(tier):
             p.torus("metal_gold", 0.6, 0.05, 28, 6, T(0.45, cy - 0.16, 0) @ rotx(math.pi / 2),
                     arc=(math.pi * 0.15, math.pi * 0.85))
             p.gem("paint_gem", 0.14, 0.1, 8, T(0.45, cy - 0.22, 0) @ rotx(math.pi / 2))
-            p.crystal("Glow", 0.05, 0.03, 0.03, 6, T(0.45, cy - 0.2, 0) @ rotx(math.pi / 2))
     # straps on the back (towards the hand at the origin)
     for zz in (-0.35, 0.35):
         p.box("cloth_leather", (0.16, 0.5, 0.12), (0.0, cy + 0.32, zz), bevel=0.03)
@@ -562,7 +561,6 @@ def hammer(tier):
             for y, a in ((-1, math.pi / 2), (1, -math.pi / 2)):
                 p.star("metal_gold", 0.42, 0.15, 4, 0.05, 0.04, T(0, y * 0.54, hz))
                 p.gem("paint_gem", 0.1, 0.08, 8, T(0, y * 0.6, hz) @ rotx(a))
-            p.crystal("Glow", 0.045, 0.03, 0.03, 6, T(0, 0, hz + 0.62))
             p.lathe("metal_gold", [(0.0, hz + 0.55), (0.12, hz + 0.6), (0.1, hz + 0.75), (0.0, hz + 0.95)], 8)
     return p
 
