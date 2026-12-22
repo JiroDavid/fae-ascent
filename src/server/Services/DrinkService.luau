@@ -1,0 +1,200 @@
+--!strict
+-- Drinks at inn, tavern and tea room counters. Every interior Counter in a drinking design gets a "Buy a drink"
+-- prompt. Triggering it sends that counter's offers to the player; picking one fires DrinkBuy back, and the server
+-- checks the counter, distance, offer, cooldown, rate and coins (Rules/Drink) before taking the coins and topping up
+-- a little health. The answer comes back on DrinkResult for the client's toast.
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Drinks = require(ReplicatedStorage.Shared.Data.Drinks)
+local Drink = require(ReplicatedStorage.Shared.Rules.Drink)
+local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerDataService)
+local AnalyticsLog = require(script.Parent.AnalyticsLog)
+
+local PROMPT = "DrinkPrompt"
+-- interior designs whose counters pour drinks: inns, taverns, tea rooms and brew halls
+local POURS = {
+	alehall = true,
+	guildhall = true,
+	brewery = true,
+	bunkhouse = true,
+	teahouse = true,
+	elderinn = true,
+	izakaya = true,
+	tearoom = true,
+	elderbakery = true,
+	moonkitchen = true,
+	moonbath = true,
+	forgekitchen = true,
+}
+local HOMELANDS = { ForgeVibe = "Forge", ElderVibe = "Elder", MoonVibe = "Moon" }
+
+local DrinkService = {}
+
+local menuEvent: RemoteEvent
+local buyEvent: RemoteEvent
+local resultEvent: RemoteEvent
+local lastDrink: { [Player]: number } = {}
+local requests: { [Player]: { number } } = {}
+local counters: { [BasePart]: { string } } = {}
+
+local function homelandOf(inst: Instance): string?
+	local node: Instance? = inst
+	while node and node ~= workspace do
+		local h = HOMELANDS[node.Name]
+		if h and node.Parent == workspace then
+			return h
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function designOf(counter: Instance): string?
+	local interior = counter.Parent
+	if interior and interior.Name == "Interior" and interior:IsA("Folder") then
+		local d = interior:GetAttribute("Design")
+		return if typeof(d) == "string" then d else nil
+	end
+	return nil
+end
+
+local function offer(counter: Instance)
+	if not counter:IsA("BasePart") or counter.Name ~= "Counter" or counters[counter] then
+		return
+	end
+	local design = designOf(counter)
+	if not design or not POURS[design] then
+		return
+	end
+	local menu = counter:GetAttribute("Menu")
+	local offers = Drink.offers(if typeof(menu) == "string" then menu else nil, homelandOf(counter))
+	if #offers == 0 then
+		return
+	end
+	counters[counter] = offers
+	if counter:FindFirstChild(PROMPT) then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = PROMPT
+	prompt.ActionText = "Buy a drink"
+	prompt.ObjectText = "Counter"
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.G
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadRight
+	prompt.Parent = counter
+end
+
+local function distanceTo(player: Player, part: BasePart): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return math.huge
+	end
+	return (root.Position - part.Position).Magnitude
+end
+
+local function allowed(player: Player): boolean
+	local times = requests[player]
+	if not times then
+		times = {}
+		requests[player] = times
+	end
+	return RateLimit.allow(times, os.clock(), 6, 5)
+end
+
+local function buy(player: Player, counter: unknown, id: unknown)
+	if not allowed(player) then
+		return
+	end
+	if typeof(counter) ~= "Instance" or not counter:IsA("BasePart") then
+		return
+	end
+	local offers = counters[counter]
+	if not offers or not counter:IsDescendantOf(workspace) then
+		return
+	end
+	local profile = PlayerData.get(player)
+	if not profile then
+		return
+	end
+	local now = os.clock()
+	local why = Drink.refuse(profile.coins, id, offers, distanceTo(player, counter), now, lastDrink[player])
+	if why then
+		resultEvent:FireClient(player, { ok = false, text = Drink.MESSAGES[why] or "Not now." })
+		return
+	end
+	local drinkId = id :: string
+	if not Drink.pay(profile, drinkId) then
+		resultEvent:FireClient(player, { ok = false, text = Drink.MESSAGES.coins })
+		return
+	end
+	lastDrink[player] = now
+	local row = Drinks[drinkId]
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 and row.heal > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + row.heal)
+	end
+	PlayerData.changed(player)
+	AnalyticsLog.coins(player, -row.price, profile.coins, "drink")
+	resultEvent:FireClient(player, { ok = true, name = row.name, text = row.text, price = row.price })
+end
+
+function DrinkService.start()
+	menuEvent = Net.event("DrinkMenu")
+	buyEvent = Net.event("DrinkBuy")
+	resultEvent = Net.event("DrinkResult")
+
+	for _, d in workspace:GetDescendants() do
+		if d.Name == "Counter" then
+			offer(d)
+		end
+	end
+	workspace.DescendantAdded:Connect(function(d)
+		if d.Name == "Counter" then
+			-- the Interior folder sets its Design before it is parented, but the counter can land first in a rebuild
+			task.defer(offer, d)
+		end
+	end)
+	workspace.DescendantRemoving:Connect(function(d)
+		if d:IsA("BasePart") then
+			counters[d] = nil
+		end
+	end)
+
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
+		if prompt.Name ~= PROMPT then
+			return
+		end
+		local counter = prompt.Parent
+		if not counter or not counter:IsA("BasePart") then
+			return
+		end
+		local offers = counters[counter]
+		if not offers or not allowed(player) then
+			return
+		end
+		if distanceTo(player, counter) > Drink.REACH then
+			return
+		end
+		local rows = {}
+		for _, id in offers do
+			local row = Drinks[id]
+			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text })
+		end
+		menuEvent:FireClient(player, counter, rows)
+	end)
+
+	buyEvent.OnServerEvent:Connect(buy)
+	Players.PlayerRemoving:Connect(function(player)
+		lastDrink[player] = nil
+		requests[player] = nil
+	end)
+end
+
+return DrinkService

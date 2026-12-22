@@ -1,0 +1,86 @@
+--!strict
+-- Rules for buying a drink at a counter. Pure: the server passes in the profile, distance and clock, so every rule
+-- is covered by tests/drink.spec.luau.
+local Drinks = require("../Data/Drinks")
+
+local Drink = {}
+
+-- studs from the character to the counter for a purchase to count (the prompt reaches 8)
+Drink.REACH = 12
+-- seconds between two drinks for one player
+Drink.COOLDOWN = 3
+Drink.MAX_OFFERS = 4
+
+local byName: { [string]: string } = {}
+for id, row in Drinks do
+	byName[string.lower(row.name)] = id
+end
+
+-- the drink ids a counter pours: the names on its menu that are drinks, else the cheapest of its homeland's own
+function Drink.offers(menu: string?, homeland: string?): { string }
+	local out: { string } = {}
+	if typeof(menu) == "string" then
+		for word in string.gmatch(menu, "[^,]+") do
+			local id = byName[string.lower((string.gsub(word, "^%s*(.-)%s*$", "%1")))]
+			if id and not table.find(out, id) and #out < Drink.MAX_OFFERS then
+				table.insert(out, id)
+			end
+		end
+	end
+	if #out == 0 and typeof(homeland) == "string" then
+		local own: { string } = {}
+		for id, row in Drinks do
+			if row.homeland == homeland then
+				table.insert(own, id)
+			end
+		end
+		table.sort(own, function(a, b)
+			local pa, pb = Drinks[a].price, Drinks[b].price
+			return if pa == pb then a < b else pa < pb
+		end)
+		for i = 1, math.min(#own, Drink.MAX_OFFERS) do
+			table.insert(out, own[i])
+		end
+	end
+	return out
+end
+
+-- why a purchase is refused, or nil when it may go ahead
+function Drink.refuse(coins: number, id: unknown, offers: { string }, distance: number, now: number, last: number?): string?
+	if typeof(id) ~= "string" then
+		return "unknown"
+	end
+	local row = Drinks[id]
+	if not row or not table.find(offers, id) then
+		return "unknown"
+	end
+	if distance ~= distance or distance > Drink.REACH then
+		return "far"
+	end
+	if last and now - last < Drink.COOLDOWN then
+		return "cooldown"
+	end
+	if coins ~= coins or coins < row.price then
+		return "coins"
+	end
+	return nil
+end
+
+-- takes the price from the character; true when it was paid
+function Drink.pay(profile: { coins: number }, id: string): boolean
+	local row = Drinks[id]
+	if not row or profile.coins < row.price then
+		return false
+	end
+	profile.coins -= row.price
+	return true
+end
+
+Drink.MESSAGES = {
+	unknown = "That is not on the menu here.",
+	far = "Step up to the counter first.",
+	cooldown = "Finish the last one first.",
+	coins = "Not enough coins.",
+}
+
+return Drink

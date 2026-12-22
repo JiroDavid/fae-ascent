@@ -25,6 +25,10 @@ local lit: { [PointLight]: boolean } = {}
 local fills: { [PointLight]: boolean } = {}
 -- each room lamp's building box, found on first use
 local homes: { [PointLight]: { any } | false } = {}
+-- room lamps in the homeland towns (Forge, Elderwood, Moonmere) burn only while the camera is inside their own room,
+-- like the fills, so every homeland interior behaves the same; the street reads the room through its windows
+local HOMELANDS = { ForgeVibe = true, ElderVibe = true, MoonVibe = true }
+local inHomeland: { [PointLight]: boolean } = {}
 
 local function track(light: PointLight)
 	if lights[light] or rooms[light] or fills[light] then
@@ -38,6 +42,11 @@ local function track(light: PointLight)
 	end
 	if light:GetAttribute("Inside") then
 		rooms[light] = true
+		local node = light.Parent
+		while node and node.Parent ~= workspace do
+			node = node.Parent
+		end
+		inHomeland[light] = node ~= nil and HOMELANDS[node.Name] == true
 		light.Enabled = false
 		light.Shadows = false
 		-- only the nearest few rooms are ever lit and they cast shadows, so they can be bright enough to fill the room
@@ -64,6 +73,7 @@ workspace.DescendantRemoving:Connect(function(d)
 	if d:IsA("PointLight") then
 		lights[d] = nil
 		rooms[d] = nil
+		inHomeland[d] = nil
 		fills[d] = nil
 		homes[d] = nil
 		shadowed[d] = nil
@@ -107,8 +117,16 @@ local function home(light: PointLight): { any } | false
 	end
 	local box: { any } | false = false
 	if m then
-		local cf, size = m:GetBoundingBox()
-		box = { cf, size }
+		-- a furnished room knows its own box (HomelandInteriors), so lights wait until the camera is past the door
+		local interior = m:FindFirstChild("Interior")
+		local rcf = interior and interior:GetAttribute("RoomCF")
+		local rsize = interior and interior:GetAttribute("RoomSize")
+		if typeof(rcf) == "CFrame" and typeof(rsize) == "Vector3" then
+			box = { rcf * CFrame.new(0, rsize.Y / 2, 0), rsize + Vector3.new(1, 1, 1) }
+		else
+			local cf, size = m:GetBoundingBox()
+			box = { cf, size }
+		end
 	end
 	homes[light] = box
 	return box
@@ -195,7 +213,12 @@ RunService.Heartbeat:Connect(function(dt)
 	shadowed = keep
 	local on = nearest(rooms, here, ROOM_REACH, ROOMS, lit)
 	for light in on do
-		light.Shadows = not within(home(light), here)
+		local inside = within(home(light), here)
+		if inHomeland[light] and not inside then
+			on[light] = nil
+			continue
+		end
+		light.Shadows = not inside
 		light.Enabled = true
 	end
 	for light in lit do
