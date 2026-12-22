@@ -42,6 +42,10 @@ local TABS: { Tab } = {
 	},
 	{ name = "Story", kinds = { quest = "Story item" }, empty = "Items from story quests will be kept here." },
 }
+-- story items come from quests, which are off too; they stay in the save
+if not Features.Quests then
+	table.remove(TABS, 3)
+end
 -- weapons are built and tested in the lab until combat comes back, they stay in the save meanwhile
 if not Features.Combat then
 	table.remove(TABS, 1)
@@ -544,7 +548,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 		now[p.weapon.id] = true
 	end
 	for id in p.inventory do
-		if Items[id] and Items[id].kind == "quest" then
+		if Features.Quests and Items[id] and Items[id].kind == "quest" then
 			now[id] = true
 		end
 	end

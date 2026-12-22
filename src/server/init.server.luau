@@ -16,7 +16,10 @@ if Features.Combat then
 	require(Services.CombatService).start(mobs)
 end
 require(Services.SkillService).start()
-require(Services.NpcService).start()
+-- quest offers, hand-ins and the smith's craft; without it the quest NPCs talk through NpcTalk.client
+if Features.Quests then
+	require(Services.NpcService).start()
+end
 require(Services.GatherService).start()
 require(Services.ForgeHazard).start()
 require(Services.SeatService).start()

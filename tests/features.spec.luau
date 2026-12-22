@@ -85,6 +85,64 @@ return {
 			end
 		end
 	end,
+	["quests are off by default, in the lab too"] = function()
+		assert(Features.Quests == false)
+		assert(Features.read(nil).Quests == false)
+		assert(Features.read(storage(nil)).Quests == false)
+		assert(Features.read(storage(true)).Quests == false)
+	end,
+	["a QuestsMode BoolValue set to true turns quests on"] = function()
+		local folder = storage(nil)
+		local flag = roblox.Instance.new("BoolValue")
+		flag.Name = "QuestsMode"
+		flag.Value = true
+		flag.Parent = folder
+		assert(Features.read(folder).Quests == true and Features.read(folder).Combat == false)
+		flag.Value = false
+		assert(Features.read(folder).Quests == false)
+	end,
+	["the quest client and server entry points guard on Features.Quests"] = function()
+		local top = head("src/client/Quests.client.luau", 12)
+		assert(
+			string.find(top, 'if not require%(Shared:WaitForChild%("Features"%)%)%.Quests then\n\treturn\nend'),
+			"Quests.client has no Features.Quests guard at the top"
+		)
+		local init = fs.readFile("src/server/init.server.luau")
+		local block = string.match(init, "if Features%.Quests then\n(.-)\nend")
+		assert(
+			block and string.find(block, "Services.NpcService", 1, true),
+			"NpcService must start only with quests on"
+		)
+		local outside = string.gsub(init, "if Features%.Quests then\n.-\nend", "")
+		assert(not string.find(outside, "Services.NpcService", 1, true), "NpcService is also started outside the block")
+		local gather = fs.readFile("src/server/Services/GatherService.luau")
+		assert(
+			string.find(gather, "if Features.Quests then\n\t\t\t\tQuest.record", 1, true),
+			"GatherService must record quest progress only with quests on"
+		)
+		local hud = fs.readFile("src/client/Hud.client.luau")
+		assert(
+			string.find(hud, "if Features.Quests then Guide.target(", 1, true),
+			"the HUD guide trail must follow quests only with quests on"
+		)
+		for _, file in fs.readDir("src/server/Services") do
+			if file ~= "NpcService.luau" then
+				local source = fs.readFile(`src/server/Services/{file}`)
+				for _, remote in { '"AcceptQuest"', '"TurnInQuest"' } do
+					assert(not string.find(source, remote, 1, true), `{file} serves {remote} outside NpcService`)
+				end
+			end
+		end
+	end,
+	["every quest NPC has lines to say with quests off"] = function()
+		-- NpcCast needs the engine, so its quest roles are the ids in Npcs.luau
+		local Npcs = require("../src/shared/Data/Npcs")
+		local NpcLines = require("../src/shared/Data/NpcLines")
+		for id in Npcs do
+			local lines = NpcLines.named[id] or NpcLines.quest[id]
+			assert(lines and #lines > 0, `{id} has nothing to say without quests`)
+		end
+	end,
 	["every held weapon mesh can be rebuilt in the lab"] = function()
 		local known: { [string]: boolean } = {}
 		for _, entry in CombatMeshes.list do

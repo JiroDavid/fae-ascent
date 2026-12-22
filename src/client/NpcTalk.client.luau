@@ -1,7 +1,7 @@
 --!strict
--- the lines window for talkers and trainers on this client (quest NPCs open the quest window through NpcService
--- instead). Lines come from NpcLines (draft text awaiting Jiro's approval), else NpcCast. Turning toward the player
--- and gestures live in NpcMotion.client.
+-- the lines window for talkers and trainers on this client (with Features.Quests on, quest NPCs open the quest window
+-- through NpcService instead; with it off they talk here from NpcLines.quest). Lines come from NpcLines (draft text
+-- awaiting Jiro's approval), else NpcCast. Turning toward the player and gestures live in NpcMotion.client.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local NpcLines = require(ReplicatedStorage.Shared.Data.NpcLines)
+local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
@@ -50,6 +52,7 @@ local nextButton = Theme.make("TextButton", {
 Theme.make("UICorner", { CornerRadius = UDim.new(0, 4) }, nextButton)
 
 local talking: Cast.Named? = nil
+local talkingName = ""
 local talkingModel: Model? = nil
 local lineIndex = 0
 local lines: { string } = {}
@@ -71,7 +74,7 @@ local function showLine()
 		closeTalk()
 		return
 	end
-	nameLabel.Text = n.name .. "  -  " .. n.title
+	nameLabel.Text = talkingName .. "  -  " .. n.title
 	lineLabel.Text = lines[lineIndex]
 	nextButton.Text = if lineIndex >= #lines then "Farewell" else "Next"
 end
@@ -86,10 +89,11 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 	local id = prompt:GetAttribute("NpcId")
 	local n = type(id) == "string" and Cast.byId[id] or nil
-	if not n or n.role == "quest" then
+	local quest = n ~= nil and n.role == "quest"
+	if not n or (quest and Features.Quests) then
 		return
 	end
-	local pool = NpcLines.named[n.id] or n.lines
+	local pool = NpcLines.named[n.id] or (if quest then NpcLines.quest[n.id] else nil) or n.lines
 	if #pool == 0 then
 		return
 	end
@@ -98,6 +102,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		return
 	end
 	talking = n
+	talkingName = if quest and Npcs[n.id] then Npcs[n.id].name else n.name
 	talkingModel = prompt:FindFirstAncestorOfClass("Model")
 	-- the first line greets; the rest come in a fresh order each talk, at most four
 	local rest = table.clone(pool)

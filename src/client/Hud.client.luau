@@ -449,7 +449,8 @@ local function replan()
 	if not (character and root) then
 		return
 	end
-	goal = Guide.target(character, root.Position.X, root.Position.Z)
+	-- the guide only leads through the quest chain
+	goal = if Features.Quests then Guide.target(character, root.Position.X, root.Position.Z) else nil
 	path = if goal then Route.find(root.Position.X, root.Position.Z, goal.x, goal.z) else {}
 	-- the place markers leave the quest destination to the quest beacon
 	player:SetAttribute("Goal", if goal then Vector3.new(goal.x, 0, goal.z) else nil)

@@ -1,9 +1,13 @@
 --!strict
--- level, coins, quest tracker, NPC dialogue and crafting
+-- level, coins, quest tracker, NPC dialogue and crafting. Off while the main game is about map design
+-- (Features.Quests); the quest NPCs then talk through NpcTalk.client like everyone else.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+if not require(Shared:WaitForChild("Features")).Quests then
+	return
+end
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
 local Items = require(Shared.Data.Items)

@@ -2,12 +2,18 @@
 -- what this place runs. The main game leaves combat out (weapons, skills, mobs, status effects) until it is
 -- built and tested in the lab; the lab place (lab/default.project.json) turns it on with a BoolValue
 -- ReplicatedStorage.LabMode set to true. Every combat entry script returns early on Features.Combat == false.
+-- Quests are off in both places while the main game is about map design: a BoolValue ReplicatedStorage.QuestsMode set
+-- to true brings them back. Quest progress stays in the saves either way.
 local Features = {}
 
-function Features.read(storage: Instance?): { Lab: boolean, Combat: boolean }
-	local flag = storage and storage:FindFirstChild("LabMode")
-	local lab = flag ~= nil and flag:IsA("BoolValue") and flag.Value == true
-	return { Lab = lab, Combat = lab }
+local function on(storage: Instance?, name: string): boolean
+	local flag = storage and storage:FindFirstChild(name)
+	return flag ~= nil and flag:IsA("BoolValue") and flag.Value == true
+end
+
+function Features.read(storage: Instance?): { Lab: boolean, Combat: boolean, Quests: boolean }
+	local lab = on(storage, "LabMode")
+	return { Lab = lab, Combat = lab, Quests = on(storage, "QuestsMode") }
 end
 
 local storage: Instance? = nil
@@ -22,5 +28,6 @@ end
 local state = Features.read(storage)
 Features.Lab = state.Lab
 Features.Combat = state.Combat
+Features.Quests = state.Quests
 
 return Features
