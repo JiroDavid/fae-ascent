@@ -623,8 +623,9 @@ local function sheet(part: BasePart, top: Vector3, foot0: Vector3, out: Vector3,
 	beam.Width0, beam.Width1 = w0, w1
 	beam.Color = ColorSequence.new(color)
 	beam.Transparency = fade(math.min(alpha + 0.2, 1), alpha, math.min(alpha + 0.35, 1))
-	beam.LightInfluence = 0.55
-	beam.LightEmission = 0.25
+	-- mostly lit by the scene, so after dark a fall reads as moonlit water instead of a glowing blue sheet
+	beam.LightInfluence = 0.8
+	beam.LightEmission = 0.1
 	beam.Brightness = 1.4
 	beam.ZOffset = z
 	beam.Parent = part
