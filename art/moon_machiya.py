@@ -160,8 +160,11 @@ G, U = 11.0, 7.0
 def frame(m, h=G, transom=(8.6, 10.2)):
     """posts, head beam, transom plaster and top beam shared by every ground bay"""
     for sx in (-1, 1):
-        m.box("Wood", (sx * 2.7 - 0.3, 0, -0.12), (sx * 2.7 + 0.3, h, 0.75))
-    m.box("Wood", (-2.4, transom[0], -0.12), (2.4, transom[0] + 0.6, 0.6))
+        m.box("Wood", (sx * 2.7 - 0.3, 0.35, -0.12), (sx * 2.7 + 0.3, h, 0.75))
+        # v3: a squat stone footing (ishizue) under each post and a deep post face so the bay reads in relief
+        m.box("Stone", (sx * 2.7 - 0.42, 0, -0.3), (sx * 2.7 + 0.42, 0.35, 0.8))
+        m.box("Wood", (sx * 2.7 - 0.36, 0.35, -0.3), (sx * 2.7 + 0.36, 0.55, -0.12))
+    m.box("Wood", (-2.4, transom[0], -0.3), (2.4, transom[0] + 0.6, 0.6))
     m.box("Plaster", (-2.4, transom[0] + 0.6, 0.12), (2.4, transom[1], 0.72))
     m.box("Wood", (-3.0, transom[1], -0.18), (3.0, h, 0.72))
     # a thin board along the top beam reads as the beam's face
@@ -294,6 +297,12 @@ def hisashi(name="Hisashi", depth=3.2, drop=1.4, w=6.0):
         m.tube("Tile", (x, 0.38 - depth * sl, -depth - 0.02), (x, 0.38 - depth * sl, -depth - 0.14), 0.2, seg=10)
         x += 0.5
     m.tube("Tile", (-hw, 0.5, 0.2), (hw, 0.5, 0.2), 0.24, seg=8)
+    # v3: rafters (taruki) under the tile bed and a wall plate, the shadowed underside seen from the street
+    xr = -hw + 0.375
+    while xr < hw:
+        m.box("Wood", (xr - 0.09, -0.22, -depth + 0.35), (xr + 0.09, 0.0, 0.0), tf=lambda p: Vector((p.x, p.y - (-p.z) * sl, p.z)))
+        xr += 0.75
+    m.box("Wood", (-hw, -0.65, -0.35), (hw, -0.05, 0.05))
     # fascia and brackets
     m.box("Wood", (-hw, -depth * sl - 0.35, -depth + 0.05), (hw, -depth * sl + 0.02, -depth + 0.3))
     for sx in (-1, 1):
@@ -305,6 +314,8 @@ def hisashi(name="Hisashi", depth=3.2, drop=1.4, w=6.0):
 def upper_frame(m, h=U):
     for sx in (-1, 1):
         m.box("Wood", (sx * 2.7 - 0.28, 0, -0.08), (sx * 2.7 + 0.28, h, 0.75))
+        # v3: the beam end (hanegi) that carries the eaves shows under the top beam
+        m.box("Wood", (sx * 2.7 - 0.2, h - 1.05, -0.75), (sx * 2.7 + 0.2, h - 0.7, -0.08))
     m.box("Wood", (-3.0, h - 0.7, -0.14), (3.0, h, 0.75))
     m.box("Wood", (-3.0, 0, -0.08), (3.0, 0.4, 0.75))
 
@@ -352,7 +363,13 @@ def u_moon():
     m = Mod("UMoon")
     upper_frame(m)
     m.box("Plaster", (-2.42, 0.4, 0.1), (2.42, U - 0.7, 0.75))
-    cy = 3.4
+    return m
+
+
+def u_moon_round():
+    """v3: the round window on its own, centred at y 0 (3.4 above the floor in the bay), scaled evenly in code"""
+    m = Mod("UMoonR")
+    cy = 0.0
     ring = arc_pts(0, cy, 1.62, 1.38, 0, math.tau, n=28)
     m.prism("Wood", ring, -0.12, 0.1)
     disc = [(math.cos(a / 24 * math.tau) * 1.4, cy + math.sin(a / 24 * math.tau) * 1.4) for a in range(24)]
@@ -360,6 +377,8 @@ def u_moon():
     crest(m, 0, cy, 0.0, s=1.05)
     # a thin cross mullion behind the crest, as a real round window has
     m.box("Wood", (-1.4, cy - 0.04, -0.01), (1.4, cy + 0.04, 0.0))
+    # a sill board under the ring gives the window a shadow line
+    m.box("Wood", (-1.2, -1.82, -0.34), (1.2, -1.62, 0.1))
     return m
 
 
@@ -404,16 +423,36 @@ def gable():
     m = Mod("Gable")
     half = DEPTH / 2
     top = half * PITCH
-    tri = [(-half, 0.0), (half, 0.0), (0.0, top)]
-    m.prism("Plaster", tri, -0.55, 0.0, plane="zy")
-    m.box("Wood", (0.0, 0.0, -half), (0.22, 0.45, half))
-    m.box("Wood", (0.0, 0.45, -0.22), (0.22, top - 0.2, 0.22))
-    # Kyoto gables show plain horizontal nuki beams and short struts, never European diagonals
-    yb = top * 0.42
-    zb = half * (1 - 0.42) - 0.3
-    m.box("Wood", (0.0, yb, -zb), (0.2, yb + 0.4, zb))
-    for s in (-1, 1):
-        m.box("Wood", (0.0, 0.45, s * zb * 0.5 - 0.18), (0.18, yb, s * zb * 0.5 + 0.18))
+    # v3: a Kyoto gable is clad in dark vertical boards (itabari) like the side walls below it, with one batten and
+    # a small tiled hood (mizukiri) along its foot; no plaster panel, no exposed beams
+    m.box("Wood", (-0.55, 0.0, -half), (0.12, 0.45, half))
+    z = -half
+    k = 0
+    while z < half - 0.01:
+        z1 = min(z + 0.6, half)
+        dz = 0.04 if k % 2 else 0.0
+        ya, yb2 = top * (1 - abs(z + 0.02) / half), top * (1 - abs(z1 - 0.02) / half)
+        if z < 0 < z1:
+            pts = [(z + 0.02, 0.45), (z1 - 0.02, 0.45), (z1 - 0.02, yb2), (0.0, top), (z + 0.02, ya)]
+        else:
+            pts = [(z + 0.02, 0.45), (z1 - 0.02, 0.45), (z1 - 0.02, yb2), (z + 0.02, ya)]
+        if max(ya, yb2) > 0.5:
+            m.prism("Slat", [(a, max(b, 0.45)) for a, b in pts], -0.55, -dz, plane="zy")
+        z = z1
+        k += 1
+    for yb in (top * 0.34,):
+        zb = half * (1 - yb / top) - 0.25
+        m.box("Slat", (0.0, yb, -zb), (0.1, yb + 0.22, zb))
+    # mizukiri: a short pent hood over the plaster strip of the side wall, tiles running out from the gable
+    def hood(p):
+        return Vector((p.x, p.y - p.x * 0.45, p.z))
+    hz = half - 0.6
+    m.box("Tile", (0.0, -0.05, -hz), (0.8, 0.2, hz), tf=hood)
+    zt = -hz + 0.25
+    while zt < hz:
+        m.tube("Tile", (0.0, 0.28, zt), (0.8, 0.28 - 0.36, zt), 0.12, seg=6)
+        zt += 0.5
+    m.box("Wood", (0.7, -0.62, -hz), (0.85, -0.2, hz))
     # barge boards following the roof slope out over the eaves
     for s in (-1, 1):
         z_out = s * (half + EAVE)
@@ -460,7 +499,8 @@ def side():
     return m
 
 
-MODULES = [g_lattice(), g_door(), g_shut(), g_board(), g_shop(), hisashi(), u_mushiko(), u_window(), u_moon(), roof(), gable(), side()]
+MODULES = [g_lattice(), g_door(), g_shut(), g_board(), g_shop(), hisashi(), u_mushiko(), u_window(), u_moon(), u_moon_round(), roof(),
+           gable(), side()]
 PIECES = []
 for mod in MODULES:
     PIECES += mod.build()
@@ -504,6 +544,8 @@ if "--render" in ARGS:
         put(g, (x, 0, 0))
         put("Hisashi", (x, G + 0.3, 0))
         put(u, (x, G, 0))
+        if u == "UMoon":
+            put("UMoonR", (x, G + 3.4, 0))
         put("Roof", (x, G + U, 0))
         put("Side", (x, 0, DEPTH), rotz=math.pi)
     xr = len(bays) / 2 * 6
@@ -524,6 +566,33 @@ if "--render" in ARGS:
         scene.render.filepath = os.path.join(OUT, f"machiya_{nm}.png")
         bpy.ops.render.render(write_still=True)
 
+BAKE_MATS = {"Wood": "wood", "Slat": "wood", "Plaster": "paint", "Tile": "plain", "Stone": "plain"}
+# baked maps are near-white shading (AO, grain, edge light); Studio tints them per house through SurfaceAppearance.Color
+BAKE_BASE = 0.86
+if "--bake" in ARGS:
+    import json
+    import moon_bakefast as kit_bake
+    bdir = os.path.join(OUT, "v3")
+    os.makedirs(bdir, exist_ok=True)
+    for k, kind in BAKE_MATS.items():
+        m = MATS[k]
+        m.name = kind + "_" + k
+        bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = (BAKE_BASE ** 2.2, BAKE_BASE ** 2.2, BAKE_BASE ** 2.2, 1)
+    info = {}
+    for o in PIECES:
+        mat = o.name.split("_")[-1]
+        if mat not in BAKE_MATS:
+            continue
+        area = sum(p.area for p in o.data.polygons)
+        res = 1024 if area > 260 else 512
+        r = kit_bake.bake(o, os.path.join(bdir, o.name + ".png"), res=res, samples=16)
+        info[o.name] = {"res": res, "tps": r["texels_per_stud"], "fill": r["uv_fill"], "s": r["seconds"]}
+        print("BAKED", o.name, info[o.name], flush=True)
+    with open(os.path.join(bdir, "bake.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    ARGS.append("--export")
+
 if "--export" in ARGS:
     import kit_check
     for o in PIECES:
@@ -532,7 +601,7 @@ if "--export" in ARGS:
     for o in PIECES:
         o.select_set(True)
     bpy.context.view_layer.objects.active = PIECES[0]
-    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "MoonMachiya.fbx"), use_selection=True, object_types={"MESH"},
+    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "MoonMachiyaV3.fbx" if "--bake" in ARGS else "MoonMachiya.fbx"), use_selection=True, object_types={"MESH"},
                              global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z",
                              axis_up="Y", bake_space_transform=True, use_mesh_modifiers=True, mesh_smooth_type="FACE",
                              use_triangles=True, colors_type="NONE", add_leaf_bones=False, bake_anim=False)
@@ -544,6 +613,6 @@ if "--export" in ARGS:
         c = (-(lo.x + hi.x) / 2, (lo.z + hi.z) / 2, (lo.y + hi.y) / 2)
         s = (hi.x - lo.x, hi.z - lo.z, hi.y - lo.y)
         lines.append('\t%s = { c = Vector3.new(%.4f, %.4f, %.4f), s = Vector3.new(%.4f, %.4f, %.4f) },' % (o.name, *c, *s))
-    with open(os.path.join(OUT, "centres.luau"), "w") as f:
+    with open(os.path.join(OUT, "centres_v3.luau" if "--bake" in ARGS else "centres.luau"), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("EXPORTED")

@@ -1,5 +1,5 @@
 --!strict
--- Kyoto machiya fronts for the Moonmere town houses (art/moon_machiya.py, kit 119940527682473; v1 139105854715021). Each kit house
+-- Kyoto machiya fronts for the Moonmere town houses (art/moon_machiya.py, kit v3 114026538891296; v2 119940527682473, v1 139105854715021). Each kit house
 -- (MTerrace, MShop, MCanal, MTeahouse) keeps its Model and attributes (Door, Out, Street, Block) but its old
 -- half-timber meshes, colliders, seats, lamps and chimneys move to ServerStorage.HomelandOld.MoonMachiyaV1 (one folder
 -- per house, an ObjectValue pointing back), and a machiya is composed in its footprint: bays laid out from the
@@ -8,6 +8,12 @@
 -- colour, plastered gables and side walls. Colliders are boxes and wedges that match the shell; the open door bay
 -- leaves a 4.6 by 8.6 doorway. Enterable houses get a ground-floor room furnished by HomelandInteriors.
 -- MoonMachiya.revert() puts the old houses back. Run from Studio: require(...Map.MoonMachiya).build()
+-- v3 kit (2026-12-21 night): board-clad Kyoto gables with a tiled hood, the moon window as its own evenly scaled
+-- module (UMoonR), deeper fronts (post footings, rafters under the pent roof, beam ends), and baked shading: each
+-- timber, plaster, tile and stone piece wears a SurfaceAppearance whose near-white map (AO, grain, edge light) is
+-- tinted per house through SurfaceAppearance.Color. SurfaceAppearance maps can only be set from Studio (Edit), which
+-- is where every Moonmere build runs. MoonMachiya.reshell() rebuilds only the shells of houses already built, from
+-- their backups, keeping each house's interior; build() also drops backup folders whose house is gone.
 local InsertService = game:GetService("InsertService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -15,7 +21,39 @@ local Interiors = require(script.Parent.HomelandInteriors) :: any
 
 local MoonMachiya = {}
 
-MoonMachiya.KIT = 119940527682473
+MoonMachiya.KIT = 114026538891296
+-- baked map per kit piece (art/out/ids_swarm_1221_a4.json); pieces without one keep plain Material and Color
+MoonMachiya.TEX = {
+	GLattice_Wood = 103514557772956,
+	GLattice_Slat = 131563083813559,
+	GDoor_Wood = 115039448515426,
+	GShut_Wood = 138408758566589,
+	GShut_Slat = 98920704348518,
+	GBoard_Wood = 126732234489055,
+	GBoard_Slat = 126330978217174,
+	GShop_Wood = 84186082928690,
+	GShop_Slat = 135943450612369,
+	Hisashi_Tile = 80582288931444,
+	Hisashi_Wood = 130252840945801,
+	UMushiko_Wood = 93066297367398,
+	UMushiko_Plaster = 116660906978925,
+	UWindow_Wood = 100303829007606,
+	UWindow_Plaster = 95808780778026,
+	UWindow_Slat = 80730382030378,
+	UMoon_Wood = 98260881665482,
+	UMoon_Plaster = 125191602168309,
+	UMoonR_Wood = 121957937683281,
+	Roof_Tile = 106023530096890,
+	Roof_Wood = 129598635907914,
+	Gable_Wood = 103441061453409,
+	Gable_Slat = 104123861701935,
+	Gable_Tile = 126127749394825,
+	Side_Wood = 122363535802878,
+	Side_Slat = 99088344788729,
+	Side_Plaster = 85804124295663,
+} :: { [string]: number }
+-- the bake's base grey (art/moon_machiya.py BAKE_BASE): tints are divided by it so a flat face shows the palette colour
+local BAKE_BASE = 0.86
 MoonMachiya.BACKUP = "MoonMachiyaV1"
 local TYPES = { MTerrace = true, MShop = true, MCanal = true, MTeahouse = true }
 local G = 11
@@ -31,6 +69,9 @@ local PLASTER = { Color3.fromRGB(228, 218, 200), Color3.fromRGB(206, 200, 210) }
 local PAPER = Color3.fromRGB(236, 222, 196)
 local STONE = Color3.fromRGB(150, 144, 162)
 local GOLD = Color3.fromRGB(226, 190, 110)
+-- roofs: the moon slate with only a trace of the house's role hue (RoofWas on the old roof keeps its first colour)
+local TILE_SLATE = Color3.fromRGB(86, 84, 88)
+local TILE_ROLE = 0.1
 local LOOK: { [string]: { any } } = {
 	Wood = { "timber", Enum.Material.WoodPlanks },
 	Slat = { "slat", Enum.Material.Wood },
@@ -85,6 +126,13 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 		local colour = (c.look :: any)[spec[1]]
 		p.Color = colour
 		p.Material = spec[2]
+		local tex = MoonMachiya.TEX[src.Name]
+		if tex then
+			local sa = Instance.new("SurfaceAppearance")
+			sa.ColorMap = "rbxassetid://" .. tex
+			sa.Color = Color3.new(math.min(1, colour.R / BAKE_BASE), math.min(1, colour.G / BAKE_BASE), math.min(1, colour.B / BAKE_BASE))
+			sa.Parent = p
+		end
 		if mat == "Paper" then
 			-- NightGlow lights parts named Paper (Neon) after dusk; unlit paper stays plain
 			p.Name = if c.look.glow then "Paper" else "PaperShut"
@@ -210,7 +258,8 @@ local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top
 	return n
 end
 
-local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose }, aside: Folder): { [string]: any }?
+-- reshell: the house is already a machiya; its old shell lies in that backup folder and its interior stays
+local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose }, aside: Folder, reshell: Folder?): { [string]: any }?
 	local door = house:GetAttribute("Door")
 	local outAttr = house:GetAttribute("Out")
 	if typeof(door) ~= "Vector3" or typeof(outAttr) ~= "Vector3" then
@@ -218,7 +267,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	end
 	local out = Vector3.new(outAttr.X, 0, outAttr.Z).Unit
 	local frame = CFrame.lookAt(door, door + out)
-	local x0, x1, z1, y0 = measure(house, frame)
+	local x0, x1, z1, y0 = measure(reshell or house, frame)
 	if not x0 then
 		return nil
 	end
@@ -228,15 +277,13 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	end
 	xL, xR = math.min(xL, -3), math.max(xR, 3)
 	local D = math.clamp((z1 :: number) - 0.5, 14, 30)
-	local cleared = clearInside(frame, xL, xR, D, 30, loose, aside)
+	local cleared = if reshell then 0 else clearInside(frame, xL, xR, D, 30, loose, aside)
 	local seed = math.floor(math.abs(door.X * 7.31 + door.Z * 3.17)) % 100000
 	local rng = Random.new(seed)
 	local kind = plan.kind
 	local shade = rng:NextInteger(1, 2)
-	local roofPart = house:FindFirstChild("Slate")
-	local tile = if roofPart and roofPart:IsA("BasePart")
-		then roofPart.Color:Lerp(Color3.fromRGB(62, 64, 82), 0.62)
-		else Color3.fromRGB(62, 62, 84)
+	local roofPart = (reshell or house):FindFirstChild("Slate")
+	local tile = if roofPart and roofPart:IsA("BasePart") then TILE_SLATE:Lerp(roofPart.Color, TILE_ROLE) else TILE_SLATE
 	local look: Look = {
 		timber = TIMBER[shade],
 		slat = SLAT[shade],
@@ -247,17 +294,26 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		stone = STONE,
 		glow = plan.enter or rng:NextNumber() < 0.4,
 	}
-	-- back up everything the old house held
-	local keep = Instance.new("Folder")
-	keep.Name = house.Name .. "_" .. seed
-	local ref = Instance.new("ObjectValue")
-	ref.Name = "House"
-	ref.Value = house
-	ref.Parent = keep
-	for _, ch in house:GetChildren() do
-		ch.Parent = keep
+	if reshell then
+		-- the old machiya shell and its colliders go; the interior and anything else stay
+		for _, ch in house:GetChildren() do
+			if ch.Name == "Machiya" or ch.Name == "Collider" then
+				ch:Destroy()
+			end
+		end
+	else
+		-- back up everything the old house held
+		local keep = Instance.new("Folder")
+		keep.Name = house.Name .. "_" .. seed
+		local ref = Instance.new("ObjectValue")
+		ref.Name = "House"
+		ref.Value = house
+		ref.Parent = keep
+		for _, ch in house:GetChildren() do
+			ch.Parent = keep
+		end
+		keep.Parent = backup
 	end
-	keep.Parent = backup
 	house:SetAttribute("Machiya", true)
 	house:SetAttribute("Enterable", plan.enter or nil)
 	local shell = Instance.new("Folder")
@@ -320,6 +376,11 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		put(c, b.g, CFrame.new(b.x, 0, 0), Vector3.new(sx, 1, 1), shell)
 		put(c, "Hisashi", CFrame.new(b.x, G + 0.3, 0), Vector3.new(sx, 1, hk), shell)
 		put(c, b.u, CFrame.new(b.x, G, 0), Vector3.new(sx, ku, 1), shell)
+		if b.u == "UMoon" then
+			-- the round window keeps its circle whatever the bay's width and storey height
+			local r = math.clamp(math.min(sx, ku), 0.85, 1.1)
+			put(c, "UMoonR", CFrame.new(b.x, G + 3.4 * ku, 0), Vector3.new(r, r, 1), shell)
+		end
 		put(c, "Roof", CFrame.new(b.x, top, 0), Vector3.new(sx, roofK, roofK), shell)
 	end
 	-- gables and side walls; a side module's face looks out of the house
@@ -347,6 +408,21 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	plinth.Material = Enum.Material.Slate
 	plinth.Color = STONE
 	local bottom = math.min((y0 :: number) - 0.5, -1.5)
+	-- where the ground falls away round the house (slopes, banks) the stone base goes down into it, so no wall floats
+	local groundRays = RaycastParams.new()
+	groundRays.FilterType = Enum.RaycastFilterType.Include
+	groundRays.FilterDescendantsInstances = { workspace.Terrain }
+	for i = 0, 10 do
+		local t = i / 10
+		for _, q in { Vector3.new(xL + (xR - xL) * t, 0, -0.6), Vector3.new(xL + (xR - xL) * t, 0, D + 0.6), Vector3.new(xL - 0.6, 0, D * t), Vector3.new(xR + 0.6, 0, D * t) } do
+			local w = frame * q
+			local hit = workspace:Raycast(w + Vector3.new(0, 6, 0), Vector3.new(0, -26, 0), groundRays)
+			if hit then
+				bottom = math.min(bottom, hit.Position.Y - frame.Position.Y - 0.6)
+			end
+		end
+	end
+	bottom = math.max(bottom, -16)
 	plinth.Size = Vector3.new(xR - xL, -bottom, D)
 	plinth.CFrame = frame * CFrame.new((xL + xR) / 2, bottom / 2, D / 2)
 	plinth.Parent = shell
@@ -478,9 +554,10 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 		st.CFrame = frame * CFrame.new(db.x, (h + low - 0.6) / 2, -0.55 - (i - 1) * 1.1)
 		st.Parent = shell
 	end
-	-- keeps the bamboo screens (MoonFronts) off the shop benches and the doorway
+	-- keeps the bamboo screens (MoonFronts) off the shop benches, the doorway and the lattice fronts: in Kyoto an
+	-- inuyarai guards a board wall, not a koshi lattice
 	for i, b in bays do
-		if b.g == "GShop" or i == doorIndex then
+		if b.g == "GShop" or b.g == "GLattice" or i == doorIndex then
 			local keepOut = Instance.new("Part")
 			keepOut.Name = "FrontKeep"
 			keepOut.Anchored = true
@@ -488,6 +565,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 			keepOut.CanTouch = false
 			keepOut.CanQuery = false
 			keepOut.Transparency = 1
+			keepOut:SetAttribute("Bay", b.g)
 			keepOut.Size = Vector3.new(b.w, 3, 2.4)
 			keepOut.CFrame = frame * CFrame.new(b.x, 1.5, -1.2)
 			keepOut.Parent = shell
@@ -495,7 +573,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	end
 	shell.Parent = house
 	local res: { [string]: any } = { parts = c.n, bays = #bays, enter = plan.enter, cleared = cleared }
-	if plan.enter and plan.design then
+	if plan.enter and plan.design and not reshell then
 		local inner = xR - xL - 2 * WALL
 		local room = {
 			cf = frame * CFrame.new((xL + xR) / 2, 0.3, D / 2) * CFrame.Angles(0, math.pi, 0),
@@ -587,13 +665,22 @@ function MoonMachiya.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 		f.Parent = store
 		backup = f
 	end
+	-- a fresh MoonVibe build leaves backups of houses that no longer exist
+	local stale = 0
+	for _, keep in (backup :: Folder):GetChildren() do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		if not (ref and ref.Value and ref.Value.Parent) then
+			keep:Destroy()
+			stale += 1
+		end
+	end
 	local list: { Model } = {}
 	for _, h in (houses :: Instance):GetChildren() do
 		if h:IsA("Model") and TYPES[h.Name] and not h:GetAttribute("Machiya") and not (opts and opts.only and not opts.only[h]) then
 			table.insert(list, h)
 		end
 	end
-	local res = { houses = 0, skipped = 0, parts = 0, enterable = 0, furnished = 0, seats = 0, npcs = 0, cleared = 0, failed = {} :: { string } }
+	local res = { houses = 0, skipped = 0, parts = 0, enterable = 0, furnished = 0, seats = 0, npcs = 0, cleared = 0, stale = stale, failed = {} :: { string } }
 	local aside = store:FindFirstChild(MoonMachiya.BACKUP .. "Cleared") :: Folder?
 	if not aside then
 		local f = Instance.new("Folder")
@@ -630,6 +717,40 @@ function MoonMachiya.build(opts: { root: Instance?, only: { [Model]: boolean }? 
 					table.insert(res.failed, plan.house.Name .. ": " .. (if type(it) == "table" then tostring(it.why) else tostring(it)))
 				end
 			end
+		else
+			res.skipped += 1
+		end
+		n += 1
+		if n % 6 == 0 then
+			task.wait()
+		end
+	end
+	return res
+end
+
+-- rebuilds the shell (meshes, colliders, steps, lamp) of every machiya already built, with the current kit and code,
+-- from the old house kept in the backup; same seed, same bays, interiors untouched. opts.only limits it to some houses.
+function MoonMachiya.reshell(opts: { only: { [Model]: boolean }? }?): { [string]: any }
+	assert(loadKit(), "machiya kit did not load")
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local backup = store:FindFirstChild(MoonMachiya.BACKUP) :: Folder
+	assert(backup, "no machiya backup")
+	local res = { houses = 0, skipped = 0, parts = 0 }
+	local n = 0
+	for _, keep in backup:GetChildren() do
+		local ref = keep:FindFirstChild("House") :: ObjectValue?
+		local house = ref and ref.Value
+		if not (house and house:IsA("Model") and house:IsDescendantOf(workspace) and house:GetAttribute("Machiya")) then
+			continue
+		end
+		if opts and opts.only and not opts.only[house] then
+			continue
+		end
+		local plan: Plan = { house = house, kind = house.Name, enter = house:GetAttribute("Enterable") == true }
+		local r = compose(house, plan, backup, {}, keep :: any, keep :: Folder)
+		if r then
+			res.houses += 1
+			res.parts += r.parts
 		else
 			res.skipped += 1
 		end
