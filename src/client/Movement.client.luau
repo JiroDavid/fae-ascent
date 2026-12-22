@@ -6,7 +6,9 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local Status = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.Status)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Status = require(Shared.Rules.Status)
+local Map = require(Shared.Data.MapLayout)
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -71,15 +73,21 @@ local function flash()
 end
 
 local trails: { Trail } = {}
+-- runs on spawn, when the appearance loads and after an outfit change; a limb that still has its trail keeps it
 local function rig(char: Model)
 	table.clear(trails)
 	for _, name in { "LeftHand", "RightHand", "LeftFoot", "RightFoot" } do
 		local part = char:WaitForChild(name, 10) :: BasePart?
-		if part then
+		local had = part and part:FindFirstChild("MoveTrail")
+		if had and had:IsA("Trail") then
+			table.insert(trails, had)
+		elseif part then
 			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Name, a1.Name = "MoveA0", "MoveA1"
 			a0.Position, a1.Position = Vector3.new(0.18, 0, 0), Vector3.new(-0.18, 0, 0)
 			a0.Parent, a1.Parent = part, part
 			local t = Instance.new("Trail")
+			t.Name = "MoveTrail"
 			t.Attachment0, t.Attachment1, t.Lifetime, t.LightEmission = a0, a1, 0.3, 0.8
 			t.Color = ColorSequence.new(WIND)
 			t.Transparency = NumberSequence.new(0.35, 1)
@@ -92,9 +100,9 @@ end
 
 local stamina, rest = 100, 0
 local exhausted = false
+local COMBAT_AREAS = { "meadow", "cloister" }
 local function inCombatZone(position: Vector3): boolean
-	local Map = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Data.MapLayout)
-	for _, id in { "meadow", "cloister" } do
+	for _, id in COMBAT_AREAS do
 		local area = Map.areas[id]
 		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
 			return true
@@ -332,6 +340,45 @@ local JOINTS = {
 	"LeftHip",
 	"LeftKnee",
 }
+local IS_JOINT: { [string]: boolean } = {}
+for _, name in JOINTS do
+	IS_JOINT[name] = true
+end
+
+-- what char:FindFirstChild(name, true) gives for each joint name, looked up again only after an instance with that
+-- name joins or leaves the character (an outfit change swaps the body parts)
+local jointChar: Model? = nil
+local found: { [string]: Instance | false } = {}
+local jointWatch: { RBXScriptConnection } = {}
+local function jointOf(char: Model, name: string): Instance?
+	if jointChar ~= char then
+		jointChar = char
+		table.clear(found)
+		for _, c in jointWatch do
+			c:Disconnect()
+		end
+		table.clear(jointWatch)
+		local function changed(d: Instance)
+			if IS_JOINT[d.Name] then
+				table.clear(found)
+			end
+		end
+		table.insert(jointWatch, char.DescendantAdded:Connect(changed))
+		table.insert(jointWatch, char.DescendantRemoving:Connect(changed))
+	end
+	local hit = found[name]
+	if hit == nil then
+		hit = char:FindFirstChild(name, true) or false
+		found[name] = hit
+	end
+	return hit or nil
+end
+
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+local wallChar: Model? = nil
+local WALL_SIDES = { 1, -1 }
+local saidStamina: number? = nil
 
 RunService.PreSimulation:Connect(function(dt: number)
 	local char, root, hum = parts()
@@ -377,11 +424,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 	-- wall run
 	wallSide = 0
 	if not grounded and not combat and stamina > 0 and airTime > 0.15 and moving and wallTime < 1.6 then
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { char }
-		for _, side in { 1, -1 } do
-			local hit = workspace:Raycast(root.Position, root.CFrame.RightVector * side * 3.2, params)
+		if wallChar ~= char then
+			wallChar = char
+			wallParams.FilterDescendantsInstances = { char }
+		end
+		for _, side in WALL_SIDES do
+			local hit = workspace:Raycast(root.Position, root.CFrame.RightVector * side * 3.2, wallParams)
 			if hit and hit.Instance.CanCollide and math.abs(hit.Normal.Y) < 0.2 then
 				wallSide = side
 				wallTime += dt
@@ -428,7 +476,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 			stamina = math.min(100, stamina + 32 * dt)
 		end
 	end
-	player:SetAttribute("Stamina", stamina)
+	if stamina ~= saidStamina then
+		saidStamina = stamina
+		player:SetAttribute("Stamina", stamina)
+	end
 
 	flip = math.max(0, flip - dt)
 	rollTime = math.max(0, rollTime - dt)
@@ -475,7 +526,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		return
 	end
 	for _, name in JOINTS do
-		local joint = char:FindFirstChild(name, true)
+		local joint = jointOf(char, name)
 		if joint and (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) then
 			local j = joint :: any
 			local p = pose[name]
@@ -493,6 +544,7 @@ end)
 
 -- field of view is held at 70 and only opens up with speed; the camera also drifts back a little
 local smoothRush = 0
+local saidRush: number? = nil
 RunService.PreRender:Connect(function(dt: number)
 	local _, root = parts()
 	if not root then
@@ -502,7 +554,10 @@ RunService.PreRender:Connect(function(dt: number)
 	local wanted = math.clamp((speed - 24) / 70, 0, 1)
 	smoothRush += (wanted - smoothRush) * math.min(1, dt * (if wanted > smoothRush then 4 else 2.2))
 	local rush = smoothRush
-	player:SetAttribute("Rush", rush)
+	if rush ~= saidRush then
+		saidRush = rush
+		player:SetAttribute("Rush", rush)
+	end
 	camera.FieldOfView = 70 + rush * 13
 	if player:GetAttribute("Effects") ~= false and rush > 0.12 and math.random() < rush then
 		local angle, radius = math.random() * math.pi * 2, math.random(70, 140) / 10
@@ -531,6 +586,19 @@ end)
 
 -- ladders: walk into one to go up. Connected last so it wins over wall running and gliding
 local CollectionService = game:GetService("CollectionService")
+-- kept in step with the tag instead of calling GetTagged every frame; same order as GetTagged for ladders seen at start
+local ladders: { Instance } = CollectionService:GetTagged("Ladder")
+CollectionService:GetInstanceAddedSignal("Ladder"):Connect(function(ladder)
+	if not table.find(ladders, ladder) then
+		table.insert(ladders, ladder)
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("Ladder"):Connect(function(ladder)
+	local i = table.find(ladders, ladder)
+	if i then
+		table.remove(ladders, i)
+	end
+end)
 RunService.PreSimulation:Connect(function(dt: number)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -538,7 +606,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if not (root and hum) or hum.MoveDirection.Magnitude < 0.1 then
 		return
 	end
-	for _, tagged in CollectionService:GetTagged("Ladder") do
+	for _, tagged in ladders do
 		local ladder = tagged :: BasePart
 		local at = ladder.CFrame:PointToObjectSpace(root.Position)
 		-- it lets go a little above the top, so you clear the deck edge
