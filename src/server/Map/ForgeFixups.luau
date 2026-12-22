@@ -91,6 +91,18 @@ ForgeFixups.MOVES = {
 		to = CFrame.new(1645.958, 52.003, -3949.744, -0.538197, 0, -0.842819, 0, 1, 0, 0.842819, 0, -0.538197),
 		why = "stood 8 studs out in front of the FHouseB 1663,53,-3958 door; slid along the facade out of the doorway lane onto flat ground",
 	},
+	{
+		name = "FBench",
+		from = Vector3.new(2006.325, 18.779, -3299.619),
+		to = CFrame.new(2006.325, 19.215, -3317.619, 0.586850, 0, 0.809696, 0, 1, 0, -0.809696, 0, 0.586850),
+		why = "collider sat 6 studs out in the FHouseD 2015,19,-3305 doorway; moved 18 studs to flat ground more than 13 studs from any door",
+	},
+	{
+		name = "FBench",
+		from = Vector3.new(2177.723, 64.504, -3475.052),
+		to = CFrame.new(2183.723, 64.910, -3485.445, 0.429229, 0, -0.903196, 0, 1, 0, 0.903196, 0, 0.429229),
+		why = "collider sat 4 studs out in the FHouseB 2186,65,-3472 doorway; moved 12 studs to flat ground more than 13 studs from any door",
+	},
 } :: { Move }
 
 -- kit lamps whose pools ran together at night (checked with Play screenshots at ClockOverride 22); the client still
