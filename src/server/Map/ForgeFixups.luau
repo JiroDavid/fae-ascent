@@ -254,7 +254,7 @@ end
 
 function ForgeFixups.run(
 	opts: { root: Instance? }?
-): { moved: number, already: number, lights: number, ground: number, dock: number, missing: { string } }
+): { moved: number, already: number, lights: number, ground: number, dock: number, props: number, missing: { string } }
 	local root = (opts and opts.root) or workspace:FindFirstChild("ForgeVibe")
 	assert(root, "workspace.ForgeVibe missing")
 	local res = {
@@ -263,6 +263,7 @@ function ForgeFixups.run(
 		lights = 0,
 		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass(),
 		dock = ForgeFixups.dockLamps(),
+		props = 0,
 		missing = {} :: { string },
 	}
 	for _, d in (root :: Instance):GetDescendants() do
@@ -293,6 +294,10 @@ function ForgeFixups.run(
 		if attr and m then
 			m:SetAttribute(attr, mv.to)
 		end
+	end
+	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
+	if (root :: Instance):FindFirstChild("Props") and (root :: Instance):FindFirstChild("Houses") then
+		res.props = require(script.Parent.ForgeProps).dress({ root = root :: Instance }).placed
 	end
 	return res
 end
