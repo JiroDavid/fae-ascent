@@ -52,9 +52,9 @@ ForgeFixups.LIGHTS = {
 
 local PIVOT_ATTR = { FChimney = "ChimneyPivot", FTower = "TowerPivot" }
 
--- green lawn left by an earlier terrain pass along the caldera lava channels reads off the ember palette; grass voxels
--- in the caldera are repainted basalt (only voxels on a grass-based slot change, shape is untouched)
-ForgeFixups.CALDERA = { lo = Vector3.new(2248, 228, -5152), hi = Vector3.new(2852, 304, -4448) }
+-- green lawn left by an earlier terrain pass along the caldera lava channels, and a teal band on the crater wall, read
+-- off the ember palette; grass voxels in the caldera and its walls are repainted basalt (only voxels on a grass-based slot change, shape is untouched)
+ForgeFixups.CALDERA = { lo = Vector3.new(2248, 228, -5152), hi = Vector3.new(2852, 600, -4448) }
 local BASALT_SLOT = 13
 local GRASS_BASES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 
