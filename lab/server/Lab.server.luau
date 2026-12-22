@@ -143,8 +143,10 @@ local function performer(race: string): Model?
 	if old then
 		old:Destroy()
 	end
-	local model =
-		Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	-- the proportions Wardrobe.luau gives every player, the ones the clips are drawn on
+	local desc = Instance.new("HumanoidDescription")
+	desc.BodyTypeScale, desc.ProportionScale = 0, 0
+	local model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 	building = false
 	model.Name = "Performer"
 	model:SetAttribute("Race", race)

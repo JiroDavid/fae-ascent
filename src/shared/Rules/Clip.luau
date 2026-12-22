@@ -1,5 +1,5 @@
 --!strict
--- reads the generated clips of src/shared/Data/Clips (art/combat/README is docs/combat/AUTHORING.md): decode, find the
+-- reads the generated clips of src/shared/Data/Clips (how they are made: docs/combat/AUTHORING.md): decode, find the
 -- keys around a moment, look up marks. No engine types, so the tests can load it; ClipPlayer turns it into CFrames.
 
 -- joints: flat { frame, qx, qy, qz, qw, ... } with the quaternion x 10000

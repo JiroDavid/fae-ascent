@@ -6,3 +6,5 @@ spike/
 roblox.yml
 art/out/
 *.blend1
+art/combat/out/
+__pycache__/

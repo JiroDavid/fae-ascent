@@ -19,19 +19,17 @@ return {
 			cooldown = 1.15,
 			range = 12,
 			shape = { kind = "arc" },
-			hit = 0.73,
+			hit = 0.567,
 			open = 1.15,
-			cancel = 0.81,
-			duration = 1.7,
+			cancel = 0.93,
+			duration = 1.6,
 			legs = "walk",
 			react = "light",
 			element = "fire",
-			-- plays until the clip exists, delete it then
-			parts = { { at = 0, swing = "greatsword1", speed = 1 } },
 			timeline = {
-				{ at = "hit1", offset = -0.1, pitch = 0.75, sound = "whoosh", trail = true },
+				{ at = "trail_on", pitch = 0.75, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "swing", shake = 0.25, stop = 0.08 },
-				{ at = "hit1", offset = 0.08, trail = false },
+				{ at = "trail_off", trail = false },
 			},
 		},
 		cindren_m1_2 = {
@@ -200,6 +198,7 @@ return {
 			-- plays until the clip exists, delete it then
 			parts = { { at = 0, swing = "greatsword3", speed = 1.44 } },
 			timeline = {
+				{ at = "start", leap = 70, push = 18 },
 				{ at = "hit1", offset = -0.1, pitch = 0.9, sound = "whoosh", trail = true },
 				{ at = "hit1", fov = 3, fx = "cast", shake = 0.6, sound = "impact", stop = 0.09 },
 				{ at = "hit1", offset = 0.1, trail = false },
