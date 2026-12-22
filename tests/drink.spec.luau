@@ -1,6 +1,7 @@
 local Drink = require("../src/shared/Rules/Drink")
 local Drinks = require("../src/shared/Data/Drinks")
 local Progression = require("../src/shared/Rules/Progression")
+local fs = require("@lune/fs")
 
 return {
 	["a menu offers only the consumables it names, in order"] = function()
@@ -49,8 +50,8 @@ return {
 		assert(not Drink.pay(p, "ember_ale") and p.coins == Drinks.ember_ale.price - 1)
 	end,
 	["a bakery menu offers its food beside its drinks"] = function()
-		local o = Drink.offers("Honeybark Cider, Sunleaf Tea, Acorn Bread, Mossberry Tart", "Elder")
-		assert(#o == 4 and o[3] == "acorn_bread" and o[4] == "mossberry_tart")
+		local o = Drink.offers("Sunleaf Tea, Acorn Bread, Mossberry Tart", "Elder")
+		assert(#o == 3 and o[1] == "sunleaf_tea" and o[2] == "acorn_bread" and o[3] == "mossberry_tart")
 		assert(Drink.actionText(o) == "Buy food or drink")
 		assert(Drink.actionText({ "acorn_bread" }) == "Buy food")
 		assert(Drink.actionText({ "ember_ale" }) == "Buy a drink")
@@ -91,5 +92,27 @@ return {
 			assert(#row.text > 0 and not string.find(row.text, "\u{2014}"), id)
 			assert(Drink.MESSAGES ~= nil)
 		end
+	end,
+	["every counter menu in the interiors fits in 48 characters"] = function()
+		-- longer string attributes did not reach the Play server, which left a counter selling the default drinks
+		local names: { [string]: boolean } = {}
+		for _, row in Drinks do
+			names[row.name] = true
+		end
+		local src = fs.readFile("src/server/Map/HomelandInteriors.luau")
+		local seen = 0
+		for lit in string.gmatch(src, '"([^"\n]-, [^"\n]-)"') do
+			local sells = false
+			for word in string.gmatch(lit, "[^,]+") do
+				if names[(string.gsub(word, "^%s*(.-)%s*$", "%1"))] then
+					sells = true
+				end
+			end
+			if sells then
+				seen += 1
+				assert(#lit <= 48, "menu too long (" .. #lit .. "): " .. lit)
+			end
+		end
+		assert(seen >= 10, "found only " .. seen .. " menus")
 	end,
 }

@@ -487,6 +487,7 @@ local function npcSpot(c: Ctx, x: number, z: number, faceX: number, faceZ: numbe
 	c.npcs += 1
 end
 
+-- keep a menu to 48 characters or fewer: longer string attributes were found missing on the Play server (2026-12-22)
 local function counterMark(c: Ctx, at: CFrame, menu: string)
 	local h = holder(c, "Counter", at)
 	h:SetAttribute("Menu", menu)
@@ -4897,7 +4898,7 @@ local function home(c: Ctx, o: any)
 end
 
 DESIGNS.elderbakery = function(c, o)
-	bakery(c, o, "Honeybark Cider, Sunleaf Tea, Acorn Bread, Mossberry Tart")
+	bakery(c, o, "Sunleaf Tea, Acorn Bread, Mossberry Tart")
 end
 DESIGNS.elderscribe = scribe
 DESIGNS.elderweaver = weaver
