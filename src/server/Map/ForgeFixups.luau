@@ -908,6 +908,7 @@ function ForgeFixups.run(
 	mesa: number,
 	settled: number,
 	facades: number,
+	quay: number,
 	props: number,
 	missing: { string },
 }
@@ -923,6 +924,7 @@ function ForgeFixups.run(
 		mesa = 0,
 		settled = 0,
 		facades = 0,
+		quay = 0,
 		props = 0,
 		missing = {} :: { string },
 	}
@@ -959,6 +961,7 @@ function ForgeFixups.run(
 	res.mesa = ForgeFixups.mesaGround(root :: Instance) + ForgeFixups.flankColours()
 	res.settled = ForgeFixups.settle(root :: Instance)
 	res.facades = ForgeFixups.facades(root :: Instance) + ForgeFixups.tenements(root :: Instance)
+	res.quay = require(script.Parent.ForgeQuay).build({ root = root :: Instance }).pieces
 	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
 	if (root :: Instance):FindFirstChild("Props") and (root :: Instance):FindFirstChild("Houses") then
 		res.props = require(script.Parent.ForgeProps).dress({ root = root :: Instance }).placed
