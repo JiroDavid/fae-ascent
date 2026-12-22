@@ -10,9 +10,8 @@
 -- MoonMachiya.revert() puts the old houses back. Run from Studio: require(...Map.MoonMachiya).build()
 -- v3 kit (2026-12-21 night): board-clad Kyoto gables with a tiled hood, the moon window as its own evenly scaled
 -- module (UMoonR), deeper fronts (post footings, rafters under the pent roof, beam ends), and baked shading: each
--- timber, plaster, tile and stone piece wears a SurfaceAppearance whose near-white map (AO, grain, edge light) is
--- tinted per house through SurfaceAppearance.Color. SurfaceAppearance maps can only be set from Studio (Edit), which
--- is where every Moonmere build runs. MoonMachiya.reshell() rebuilds only the shells of houses already built, from
+-- timber, plaster and tile piece wears a baked colour map (AO, grain, edge light) per palette tone as its TextureID
+-- (no SurfaceAppearance, so Studio never re-uploads texture packs for these houses). MoonMachiya.reshell() rebuilds only the shells of houses already built, from
 -- their backups, keeping each house's interior; build() also drops backup folders whose house is gone.
 local InsertService = game:GetService("InsertService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -22,38 +21,62 @@ local Interiors = require(script.Parent.HomelandInteriors) :: any
 local MoonMachiya = {}
 
 MoonMachiya.KIT = 114026538891296
--- baked map per kit piece (art/out/ids_swarm_1221_a4.json); pieces without one keep plain Material and Color
-MoonMachiya.TEX = {
-	GLattice_Wood = 103514557772956,
-	GLattice_Slat = 131563083813559,
-	GDoor_Wood = 115039448515426,
-	GShut_Wood = 138408758566589,
-	GShut_Slat = 98920704348518,
-	GBoard_Wood = 126732234489055,
-	GBoard_Slat = 126330978217174,
-	GShop_Wood = 84186082928690,
-	GShop_Slat = 135943450612369,
-	Hisashi_Tile = 80582288931444,
-	Hisashi_Wood = 130252840945801,
-	UMushiko_Wood = 93066297367398,
-	UMushiko_Plaster = 116660906978925,
-	UWindow_Wood = 100303829007606,
-	UWindow_Plaster = 95808780778026,
-	UWindow_Slat = 80730382030378,
-	UMoon_Wood = 98260881665482,
-	UMoon_Plaster = 125191602168309,
-	UMoonR_Wood = 121957937683281,
-	Roof_Tile = 106023530096890,
-	Roof_Wood = 129598635907914,
-	Gable_Wood = 103441061453409,
-	Gable_Slat = 104123861701935,
-	Gable_Tile = 126127749394825,
-	Side_Wood = 122363535802878,
-	Side_Slat = 99088344788729,
-	Side_Plaster = 85804124295663,
+-- baked colour map per kit piece and tone (art/out/ids_swarm_1221_a4.json machiya_tone_maps): the v3 shading bake
+-- (AO, grain, edge light) multiplied into each palette tone, set as TextureID so no SurfaceAppearance (and no
+-- texture-pack upload per Studio session) is needed; _1/_2 follow TIMBER, SLAT and PLASTER, tile has the one slate tone
+MoonMachiya.TONE_TEX = {
+	GLattice_Wood_1 = 92001041298614,
+	GLattice_Wood_2 = 129824933409916,
+	GLattice_Slat_1 = 93425562474040,
+	GLattice_Slat_2 = 113444367328528,
+	GDoor_Wood_1 = 94195682914356,
+	GDoor_Wood_2 = 85418294053098,
+	GShut_Wood_1 = 138924141698378,
+	GShut_Wood_2 = 120763802596259,
+	GShut_Slat_1 = 130477806388768,
+	GShut_Slat_2 = 76221949617141,
+	GBoard_Wood_1 = 111915919763292,
+	GBoard_Wood_2 = 99055981584529,
+	GBoard_Slat_1 = 95166377765864,
+	GBoard_Slat_2 = 121514776629980,
+	GShop_Wood_1 = 99998709792526,
+	GShop_Wood_2 = 107089811169762,
+	GShop_Slat_1 = 107539222777679,
+	GShop_Slat_2 = 72807685939738,
+	Hisashi_Tile_1 = 128722743023239,
+	Hisashi_Wood_1 = 87725715032522,
+	Hisashi_Wood_2 = 98883357994226,
+	UMushiko_Wood_1 = 105710827142719,
+	UMushiko_Wood_2 = 100655119548233,
+	UMushiko_Plaster_1 = 116106620713261,
+	UMushiko_Plaster_2 = 83760343486805,
+	UWindow_Wood_1 = 139078512172855,
+	UWindow_Wood_2 = 96569905419827,
+	UWindow_Plaster_1 = 116849186918763,
+	UWindow_Plaster_2 = 102553947396977,
+	UWindow_Slat_1 = 129711562146197,
+	UWindow_Slat_2 = 92606477002571,
+	UMoon_Wood_1 = 106384423907650,
+	UMoon_Wood_2 = 73242668698278,
+	UMoon_Plaster_1 = 95134056648804,
+	UMoon_Plaster_2 = 127996780470697,
+	UMoonR_Wood_1 = 118080081883744,
+	UMoonR_Wood_2 = 125238029837360,
+	Roof_Tile_1 = 123382120827946,
+	Roof_Wood_1 = 132146376340036,
+	Roof_Wood_2 = 89626992751414,
+	Gable_Wood_1 = 124756806735107,
+	Gable_Wood_2 = 110754567249267,
+	Gable_Slat_1 = 121326742834065,
+	Gable_Slat_2 = 101002171259241,
+	Gable_Tile_1 = 129578298019859,
+	Side_Wood_1 = 128466273122842,
+	Side_Wood_2 = 84668847616782,
+	Side_Slat_1 = 86604821345132,
+	Side_Slat_2 = 135386151631186,
+	Side_Plaster_1 = 103373739239483,
+	Side_Plaster_2 = 124944972500060,
 } :: { [string]: number }
--- the bake's base grey (art/moon_machiya.py BAKE_BASE): tints are divided by it so a flat face shows the palette colour
-local BAKE_BASE = 0.86
 MoonMachiya.BACKUP = "MoonMachiyaV1"
 local TYPES = { MTerrace = true, MShop = true, MCanal = true, MTeahouse = true }
 local G = 11
@@ -72,6 +95,7 @@ local GOLD = Color3.fromRGB(226, 190, 110)
 -- roofs: the moon slate with only a trace of the house's role hue (RoofWas on the old roof keeps its first colour)
 local TILE_SLATE = Color3.fromRGB(86, 84, 88)
 local TILE_ROLE = 0.1
+local TONES: { [string]: { Color3 } } = { Wood = TIMBER, Slat = SLAT, Plaster = PLASTER, Tile = { TILE_SLATE } }
 local LOOK: { [string]: { any } } = {
 	Wood = { "timber", Enum.Material.WoodPlanks },
 	Slat = { "slat", Enum.Material.Wood },
@@ -126,12 +150,17 @@ local function put(c: Ctx, mod: string, at: CFrame, k: Vector3, folder: Instance
 		local colour = (c.look :: any)[spec[1]]
 		p.Color = colour
 		p.Material = spec[2]
-		local tex = MoonMachiya.TEX[src.Name]
-		if tex then
-			local sa = Instance.new("SurfaceAppearance")
-			sa.ColorMap = "rbxassetid://" .. tex
-			sa.Color = Color3.new(math.min(1, colour.R / BAKE_BASE), math.min(1, colour.G / BAKE_BASE), math.min(1, colour.B / BAKE_BASE))
-			sa.Parent = p
+		local tones = TONES[mat]
+		if tones and MoonMachiya.TONE_TEX[src.Name .. "_1"] then
+			local best, bestD = 1, math.huge
+			for i, t in tones do
+				local d = math.abs(t.R - colour.R) + math.abs(t.G - colour.G) + math.abs(t.B - colour.B)
+				if d < bestD then
+					best, bestD = i, d
+				end
+			end
+			p.TextureID = "rbxassetid://" .. MoonMachiya.TONE_TEX[src.Name .. "_" .. best]
+			p.Material = Enum.Material.SmoothPlastic
 		end
 		if mat == "Paper" then
 			-- NightGlow lights parts named Paper (Neon) after dusk; unlit paper stays plain
