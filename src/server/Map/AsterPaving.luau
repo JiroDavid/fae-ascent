@@ -59,8 +59,9 @@ local LOOK: { [string]: Look } = {
 		variant = "",
 		colours = hexes({ "D3C8B2", "CABEA8", "CFC4AE" }),
 	},
+	-- plain Cobblestone like the kerbs: Sandstone steps read pale and smooth in sun
 	step = {
-		material = Enum.Material.Sandstone,
+		material = Enum.Material.Cobblestone,
 		variant = "",
 		colours = hexes({ "B9AD97", "C3B7A1", "B9AD97", "B9AD97" }),
 	},
