@@ -797,3 +797,31 @@ Tooling for an opt-in: `src/server/Map/PerfPassElderFoliage.luau` (`stash` moves
 off with `Perf_FoliageShadow`; `revert()` undoes both). DEFAULT is empty and it is not called from
 `ElderVibeBuild.build`; `tools/perf_apply_elder_foliage.luau` applies or reverts it in Edit and returns the full
 per-part record.
+
+## Crucible night haze and smoke reach (agent C1, 2026-12-22)
+
+Overdraw audit findings 5 and 6 (`docs/PERF_OVERDRAW.md`). One Play session 17:19-17:22, client-only toggles, nothing
+persisted. Camera on the sea approach from the Aster side to ForgeDock, looking at the crater, clock 22, 954x764.
+Screenshots in `art/out/perf/c1_crucible/` (git-ignored).
+
+| view | state | render GPU ms | draws |
+|---|---|---|---|
+| forge_02 night (531 studs) | all on | 11.37 | 1,256 |
+| forge_02 night | HeatGlowSmoke off | 10.99 (-0.38) | 1,254 |
+| forge_02 night | HeatGlowSmoke, PlumeSmoke, RimGlowSmoke off | 11.01 | 1,254 |
+| sea approach, 2,500 studs | HeatGlowSmoke off | 6.77 | 1,559 |
+| sea approach, 2,500 studs | HeatGlowSmoke on | 6.65 | 1,559 |
+
+Visual: at 2,500 studs the haze reads as a dark red glow over the peak, and at 4,000 studs (inside the Aster look
+zone) it is still a small red glow on the summit. PlumeSmoke and RimGlowSmoke are hidden behind the mountain at 2,500
+studs from the sea (on/off images identical apart from fireflies).
+
+Result: no change made. The haze only costs GPU near the crater (-0.38 ms at forge_02, inside the +-1 ms noise),
+which is exactly where it must stay on; from far away it is a few pixels, costs nothing measurable and is still
+visible, so a distance gate in CrucibleSway would remove a visible element for no gain. Plume and rim smoke cost
+nothing measurable at forge_02; lowering CullReach 4000 -> 1500 has no measured gain to set against the risk of
+popping them out of high views. The audit guess "more when the haze fills the screen from the harbour" does not hold:
+from the harbour it covers a small patch of sky.
+
+Test gotcha: reparenting `HeatGlowSmoke` on the client while it is enabled lets EmitterCull track it with the 260-stud
+smoke reach and switch it off; toggle `Enabled` instead.
