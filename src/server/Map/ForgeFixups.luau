@@ -47,6 +47,7 @@ ForgeFixups.MOVES = {
 -- caps the range by 0.75 and the lamp brightness by 0.82
 ForgeFixups.LIGHTS = {
 	FAqueduct = { range = 22.5, brightness = 1.83, why = "ten lava lamps along the aqueduct washed it and the ground red" },
+	FRuneStone = { range = 20, brightness = 1.59, why = "the rune circle's four lamps pooled purple over the paving" },
 } :: { [string]: { range: number, brightness: number, why: string } }
 
 local PIVOT_ATTR = { FChimney = "ChimneyPivot", FTower = "TowerPivot" }
