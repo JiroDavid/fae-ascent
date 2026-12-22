@@ -366,6 +366,231 @@ function ForgeFixups.townGrass(): number
 	return changed
 end
 
+-- An earlier terrain pass left default Cobblestone (slot 17, a salmon red in sun) over the upland mesas and slopes
+-- around the town, far from any street: wide flat paving with nothing on it. The streets themselves use slots 44, 45
+-- and 47. Exposed slot 17 voxels more than `clear` studs from every door, stair, stall, bridge, landmark, training
+-- piece and townsfolk route become the town's ash slot. Shape untouched; the Forge dock and its approach are left alone.
+ForgeFixups.MESA = {
+	lo = Vector3.new(960, -20, -5820),
+	hi = Vector3.new(3760, 600, -2980),
+	clear = 25,
+	dockClear = 60,
+	from = 17,
+	folders = {
+		"Houses",
+		"Stair",
+		"Stairs",
+		"Stalls",
+		"Training",
+		"TrainerPosts",
+		"Landmarks",
+		"Bridges",
+		"RoofBridges",
+		"Piers",
+		"Lamps",
+		"Lanterns",
+		"Props",
+		"Walls",
+		"Canals",
+	},
+}
+
+-- Default Slate (slot 3) reads violet in sunlight and lay in big patches over the volcano flanks and the caldera rock;
+-- default Grass (slot 2) survived in a few outer pockets. Exposed voxels of either, anywhere in the Forge box, become
+-- the cool FA rock (46) and the ash (47). Shape untouched; a rerun changes nothing.
+ForgeFixups.FLANK_SWAP = { [3] = 46, [2] = 47 }
+
+function ForgeFixups.flankColours(dry: boolean?): (number, { [number]: { Vector3 } })
+	local cfg = ForgeFixups.MESA
+	local terrain = workspace.Terrain
+	local full = Region3.new(cfg.lo, cfg.hi):ExpandToGrid(4)
+	local corner = full.CFrame.Position - full.Size / 2
+	local top = corner + full.Size
+	local changed: { [number]: { Vector3 } } = {}
+	local total = 0
+	local x0 = corner.X
+	while x0 < top.X do
+		local x1 = math.min(x0 + 64, top.X)
+		local region =
+			Region3.new(Vector3.new(x0 - 4, corner.Y - 4, corner.Z - 4), Vector3.new(x1 + 4, top.Y + 4, top.Z + 4))
+		local ch = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" })
+		local idx, occ = ch.SolidMaterialIndex, ch.SolidOccupancy
+		local nx, ny, nz = #idx, #idx[1], #idx[1][1]
+		local here = 0
+		for i = 2, nx - 1 do
+			for j = 2, ny - 1 do
+				for k = 2, nz - 1 do
+					local v = idx[i][j][k]
+					local want = ForgeFixups.FLANK_SWAP[v]
+					if not want or occ[i][j][k] < 0.5 then
+						continue
+					end
+					local open = occ[i][j + 1][k] < 0.5
+						or occ[i + 1][j][k] < 0.5
+						or occ[i - 1][j][k] < 0.5
+						or occ[i][j][k + 1] < 0.5
+						or occ[i][j][k - 1] < 0.5
+					if not open then
+						continue
+					end
+					idx[i][j][k] = want
+					local list = changed[v]
+					if not list then
+						list = {}
+						changed[v] = list
+					end
+					table.insert(
+						list,
+						Vector3.new(x0 - 4 + (i - 0.5) * 4, corner.Y - 4 + (j - 0.5) * 4, corner.Z - 4 + (k - 0.5) * 4)
+					)
+					here += 1
+				end
+			end
+		end
+		if here > 0 and not dry then
+			terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx })
+		end
+		total += here
+		x0 = x1
+		task.wait()
+	end
+	return total, changed
+end
+
+function ForgeFixups.mesaGround(root: Instance, dry: boolean?): (number, { Vector3 })
+	local cfg = ForgeFixups.MESA
+	local cell = 16
+	local grid: { [string]: { Vector3 } } = {}
+	local function add(p: Vector3)
+		local k = math.floor(p.X / cell) .. "," .. math.floor(p.Z / cell)
+		local list = grid[k]
+		if not list then
+			list = {}
+			grid[k] = list
+		end
+		table.insert(list, p)
+	end
+	for _, top in { root, workspace:FindFirstChild("ForgeCity") } do
+		if not top then
+			continue
+		end
+		for _, d in (top :: Instance):GetDescendants() do
+			local at = d:GetAttribute("Door")
+			if typeof(at) == "Vector3" then
+				add(at)
+			end
+		end
+	end
+	for _, fname in cfg.folders do
+		local f = root:FindFirstChild(fname)
+		if f then
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					add(p.Position)
+				end
+			end
+		end
+	end
+	local city = workspace:FindFirstChild("ForgeCity")
+	if city then
+		for _, p in city:GetDescendants() do
+			if p:IsA("BasePart") then
+				add(p.Position)
+			end
+		end
+	end
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local data = shared and shared:FindFirstChild("Data")
+	local folk = data and data:FindFirstChild("NpcTownsfolk")
+	if folk and folk:IsA("ModuleScript") then
+		for _, t in require(folk) :: any do
+			if t.home == "forge" and t.route then
+				for i = 1, #t.route - 1 do
+					local a = Vector3.new(t.route[i][1], t.route[i][2], t.route[i][3])
+					local b = Vector3.new(t.route[i + 1][1], t.route[i + 1][2], t.route[i + 1][3])
+					local n = math.max(1, math.ceil((b - a).Magnitude / 8))
+					for s = 0, n do
+						add(a:Lerp(b, s / n))
+					end
+				end
+			end
+		end
+	end
+	local dockLo, dockHi = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
+	local dock = workspace:FindFirstChild("ForgeDock")
+	if dock and dock:IsA("Model") then
+		local cf, size = dock:GetBoundingBox()
+		dockLo = cf.Position - size / 2 - Vector3.one * cfg.dockClear
+		dockHi = cf.Position + size / 2 + Vector3.one * cfg.dockClear
+	end
+	local reach = math.ceil(cfg.clear / cell)
+	local function nearAnything(p: Vector3): boolean
+		if p.X > dockLo.X and p.X < dockHi.X and p.Z > dockLo.Z and p.Z < dockHi.Z then
+			return true
+		end
+		local cx, cz = math.floor(p.X / cell), math.floor(p.Z / cell)
+		for i = cx - reach, cx + reach do
+			for j = cz - reach, cz + reach do
+				local list = grid[i .. "," .. j]
+				if list then
+					for _, q in list do
+						if (q - p).Magnitude < cfg.clear then
+							return true
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+	local terrain = workspace.Terrain
+	local full = Region3.new(cfg.lo, cfg.hi):ExpandToGrid(4)
+	local corner = full.CFrame.Position - full.Size / 2
+	local top = corner + full.Size
+	local changed: { Vector3 } = {}
+	local x0 = corner.X
+	while x0 < top.X do
+		local x1 = math.min(x0 + 64, top.X)
+		local region =
+			Region3.new(Vector3.new(x0 - 4, corner.Y - 4, corner.Z - 4), Vector3.new(x1 + 4, top.Y + 4, top.Z + 4))
+		local ch = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex", "SolidOccupancy" })
+		local idx, occ = ch.SolidMaterialIndex, ch.SolidOccupancy
+		local nx, ny, nz = #idx, #idx[1], #idx[1][1]
+		local here = 0
+		for i = 2, nx - 1 do
+			for j = 2, ny - 1 do
+				for k = 2, nz - 1 do
+					if idx[i][j][k] ~= cfg.from or occ[i][j][k] < 0.5 then
+						continue
+					end
+					local open = occ[i][j + 1][k] < 0.5
+						or occ[i + 1][j][k] < 0.5
+						or occ[i - 1][j][k] < 0.5
+						or occ[i][j][k + 1] < 0.5
+						or occ[i][j][k - 1] < 0.5
+					if not open then
+						continue
+					end
+					local p = Vector3.new(x0 - 4 + (i - 0.5) * 4, corner.Y - 4 + (j - 0.5) * 4, corner.Z - 4 + (k - 0.5) * 4)
+					if nearAnything(p) then
+						continue
+					end
+					idx[i][j][k] = ASH_SLOT
+					table.insert(changed, p)
+					here += 1
+				end
+			end
+		end
+		if here > 0 and not dry then
+			terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx })
+		end
+		x0 = x1
+		task.wait()
+	end
+	return #changed, changed
+end
+
 -- training-yard walls set on a terrain step hung their outer face up to 5.6 studs over the lower ground. Each gets a
 -- footing course of its own wall stone, inside its own footprint, carried 1 stud into the lowest ground under it and
 -- 0.8 up into the wall, with a matching collider. Walls already footed (a Footing child) are skipped.
@@ -587,6 +812,7 @@ function ForgeFixups.run(
 	ground: number,
 	dock: number,
 	footings: number,
+	mesa: number,
 	settled: number,
 	facades: number,
 	props: number,
@@ -601,6 +827,7 @@ function ForgeFixups.run(
 		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass() + ForgeFixups.craterRock(),
 		dock = ForgeFixups.dockLamps(),
 		footings = 0,
+		mesa = 0,
 		settled = 0,
 		facades = 0,
 		props = 0,
@@ -636,6 +863,7 @@ function ForgeFixups.run(
 		end
 	end
 	res.footings = ForgeFixups.wallFootings(root :: Instance)
+	res.mesa = ForgeFixups.mesaGround(root :: Instance) + ForgeFixups.flankColours()
 	res.settled = ForgeFixups.settle(root :: Instance)
 	res.facades = ForgeFixups.facades(root :: Instance)
 	-- street props last, once every move above has settled (a test copy without Props or Houses is skipped)
