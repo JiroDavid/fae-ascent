@@ -7,6 +7,7 @@ local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Outfits = require(ReplicatedStorage.Shared.Data.Outfits) :: any
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -89,8 +90,12 @@ local CharacterService = {}
 local busy: { [Player]: boolean } = {}
 -- a tier shown instead of the item's own, so the lab can hold every tier of a weapon
 local previewTier: { [Player]: string } = {}
+-- ChangeLook requests accepted in the last second; the menu sends one per click
+local lookTimes: { [Player]: { number } } = {}
 Players.PlayerRemoving:Connect(function(player)
 	previewTier[player] = nil
+	busy[player] = nil
+	lookTimes[player] = nil
 end)
 
 -- skills only count while combat is on; in the main game they wait in the save for the lab work to come back
@@ -169,6 +174,14 @@ function CharacterService.start()
 	change.OnServerEvent:Connect(function(player: Player, kind: unknown, index: unknown)
 		local list = if kind == "Outfit" then Outfits.outfits elseif kind == "Hair" then Outfits.hairs else nil
 		if not list or type(index) ~= "number" or not list[index] or busy[player] or not player.Character then
+			return
+		end
+		local times = lookTimes[player]
+		if not times then
+			times = {}
+			lookTimes[player] = times
+		end
+		if not RateLimit.allow(times, os.clock(), 1, 1) then
 			return
 		end
 		player:SetAttribute(kind :: string, index)

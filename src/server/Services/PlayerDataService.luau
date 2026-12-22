@@ -11,12 +11,15 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
+local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 
 local LOAD_FAILED = "Your save could not load. Please rejoin."
 
 local store = ProfileStore.New("PlayerData_v1", Progression.newAccount())
 local sessions: { [Player]: any } = {}
 local graphicsTimes: { [Player]: { number } } = {}
+local readyTimes: { [Player]: { number } } = {}
+local readyOwed: { [Player]: boolean } = {}
 
 local PlayerData = {}
 
@@ -105,9 +108,38 @@ local function setGraphics(player: Player, value: unknown)
 	end
 end
 
+-- every client script asks with Ready when it starts, so a join sends a short burst. Asks before the save loads cost
+-- nothing (no answer yet, load() sends it). Past 4 answers in 10 s the asks fold into one answer sent when the window
+-- frees, so every ask is still answered with a fresh profile and a flood cannot multiply outbound traffic
+local READY_LIMIT, READY_WINDOW = 4, 10
+local function ready(player: Player)
+	if not PlayerData.account(player) then
+		return
+	end
+	local times = readyTimes[player]
+	if not times then
+		times = {}
+		readyTimes[player] = times
+	end
+	if RateLimit.allow(times, os.clock(), READY_LIMIT, READY_WINDOW) then
+		PlayerData.changed(player)
+		return
+	end
+	if readyOwed[player] then
+		return
+	end
+	readyOwed[player] = true
+	task.delay(READY_WINDOW - (os.clock() - times[1]) + 0.05, function()
+		readyOwed[player] = nil
+		if player.Parent == Players then
+			ready(player)
+		end
+	end)
+end
+
 function PlayerData.start()
 	changed = Net.event("ProfileChanged")
-	Net.event("Ready").OnServerEvent:Connect(PlayerData.changed)
+	Net.event("Ready").OnServerEvent:Connect(ready)
 	Net.event(Graphics.REMOTE).OnServerEvent:Connect(setGraphics)
 
 	Players.PlayerAdded:Connect(load)
@@ -116,6 +148,7 @@ function PlayerData.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		graphicsTimes[player] = nil
+		readyTimes[player] = nil
 		local session = sessions[player]
 		if session then
 			session:EndSession()
