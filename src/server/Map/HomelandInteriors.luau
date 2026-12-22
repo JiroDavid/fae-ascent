@@ -2563,8 +2563,12 @@ local function elderLantern(c: Ctx, x: number, z: number, lit: boolean)
 	hang(c, "Lantern", x, z, 0, y, function(m, at)
 		local drop = c.room.h - y
 		bx(m, at * CFrame.new(0, drop / 2 + 0.8, 0), Vector3.new(0.12, drop - 1.6, 0.12), P.bark, M.Wood)
-		local g = ball(m, at, 1.3, P.glow, M.Neon)
-		g.Transparency = 0.15
+		-- a small warm core inside a linen shade: a soft glow, never a glaring orb under the ceiling
+		local g = ball(m, at, 0.6, P.glow, M.Neon)
+		g.Transparency = 0.35
+		local shade = ball(m, at, 1.3, P.linen, M.SmoothPlastic)
+		shade.Transparency = 0.55
+		shade.CastShadow = false
 		for i = 1, 4 do
 			local a = i / 4 * math.pi
 			bx(m, at * CFrame.Angles(0, a, 0), Vector3.new(0.1, 1.7, 1.5), P.gold, M.Metal).Transparency = 0.7
@@ -2573,7 +2577,7 @@ local function elderLantern(c: Ctx, x: number, z: number, lit: boolean)
 		wedge(m, at * CFrame.new(0, 1.2, 0), Vector3.new(0.8, 0.5, 0.8), P.leaf, M.Grass)
 		if lit then
 			-- a fill: it burns only while the camera is inside this house, so it never spills into the street
-			fillLight(c, g, P.light, 18, 0.9)
+			fillLight(c, g, P.light, 12, 0.6)
 		end
 	end)
 end
