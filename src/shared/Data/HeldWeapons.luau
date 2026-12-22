@@ -25,13 +25,13 @@ HeldWeapons.types.blade = {
 
 HeldWeapons.types.claws = {
 	wood = {
-		{ mesh = "HW_claws_wood", size = { 1.18, 0.98, 2.44 }, at = { 0, 0.19, -0.93 }, texture = "rbxassetid://80149753248989" },
+		{ mesh = "HW_claws_wood", size = { 1.2511, 0.98, 2.44 }, at = { 0, 0.19, -0.93 }, texture = "rbxassetid://78066115638413" },
 	},
 	iron = {
-		{ mesh = "HW_claws_iron", size = { 1.18, 0.8226, 2.64 }, at = { 0, 0.2687, -1.03 }, texture = "rbxassetid://87795651905159" },
+		{ mesh = "HW_claws_iron", size = { 1.1828, 0.846, 2.64 }, at = { 0, 0.257, -1.03 }, texture = "rbxassetid://77676493125832" },
 	},
 	fae = {
-		{ mesh = "HW_claws_fae", size = { 1.18, 0.9006, 2.79 }, at = { 0, 0.2297, -1.105 }, texture = "rbxassetid://83516033747443" },
+		{ mesh = "HW_claws_fae", size = { 1.2104, 0.9006, 2.79 }, at = { 0, 0.2297, -1.105 }, texture = "rbxassetid://139904555628924" },
 	},
 }
 
@@ -76,13 +76,13 @@ HeldWeapons.types.hammer = {
 
 HeldWeapons.types.lute = {
 	wood = {
-		{ mesh = "HW_lute_wood", size = { 0.6224, 1.7538, 5.9344 }, at = { -0.1662, 0, -1.1328 }, texture = "rbxassetid://92568674869693" },
+		{ mesh = "HW_lute_wood", size = { 0.6515, 1.7538, 5.9344 }, at = { -0.169, 0, -1.1328 }, texture = "rbxassetid://97127553281487" },
 	},
 	iron = {
-		{ mesh = "HW_lute_iron", size = { 0.6475, 1.7538, 5.9344 }, at = { -0.1788, 0, -1.1328 }, texture = "rbxassetid://123198391395562" },
+		{ mesh = "HW_lute_iron", size = { 0.6515, 1.7538, 5.9344 }, at = { -0.169, 0, -1.1328 }, texture = "rbxassetid://138335972161411" },
 	},
 	fae = {
-		{ mesh = "HW_lute_fae", size = { 0.6475, 1.7538, 5.9957 }, at = { -0.1788, 0, -1.1022 }, texture = "rbxassetid://99060669444979" },
+		{ mesh = "HW_lute_fae", size = { 0.6515, 1.7538, 5.9957 }, at = { -0.169, 0, -1.1022 }, texture = "rbxassetid://138419457457714" },
 	},
 }
 

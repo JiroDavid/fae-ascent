@@ -37,6 +37,10 @@ import kit_bake
 
 COLL = "faeascent_held_weapons"
 OUT = os.path.join(HERE, "out", "held_weapons")
+# --only lute,claws builds just those types; --out <dir> writes there instead (a partial re-upload of a few pieces)
+ONLY = set(ARGS[ARGS.index("--only") + 1].split(",")) if "--only" in ARGS else set()
+if "--out" in ARGS:
+    OUT = ARGS[ARGS.index("--out") + 1]
 TIERS = ("wood", "iron", "fae")
 
 # colours: training wood from Looks.PAINT.wood, metals and gilt from PALETTES_V2 aster in Weapons.luau
@@ -292,21 +296,25 @@ def claws(tier):
     m = MATS[tier]
     # knuckle plate across the fist (kit y is across the knuckles), strap over the back of the hand
     plate = m["fit"]
+
+    # the outer blades fan out from their root so the three read apart at play distance instead of one sliver
+    def fan(y):
+        return T(0, y, 0.6) @ rotx(-0.11 * (1 if y > 0 else -1 if y < 0 else 0)) @ T(0, 0, -0.6)
     p.box(plate, (0.42, 1.1, 0.46), (0.1, 0, 0.42), bevel=0.07, seg=2)
     p.box("cloth_leather", (0.24, 1.18, 0.62), (0.56, 0, 0.02), bevel=0.06, seg=2)
     for y in (-0.45, 0.45):
         p.box("cloth_leather", (0.62, 0.14, 0.42), (0.32, y, 0.13), bevel=0.04)
     if tier == "wood":
         for y in (-0.4, 0.0, 0.4):
-            p.blade(1.55, taper(0.13, 0.7, 0.8), lambda u: 0.07, z0=0.6, n=12, e=0.25, flat=m["flat"], edge=m["edge"],
-                    ful=m["ful"], cx=lambda u: -0.12 * u ** 2, M=T(0, y, 0))
+            p.blade(1.55, taper(0.16, 0.7, 0.8), lambda u: 0.07, z0=0.6, n=12, e=0.25, flat=m["flat"], edge=m["edge"],
+                    ful=m["ful"], cx=lambda u: -0.12 * u ** 2, M=fan(y))
             p.lathe(m["trim"], [(0.0, -0.3), (0.04, -0.28), (0.04, 0.28), (0.0, 0.3)], 6, T(0.0, y, 0.52) @ roty(math.pi / 2))
     else:
         long = 1.75 if tier == "iron" else 1.9
         for y, ln in ((-0.4, long * 0.88), (0.0, long), (0.4, long * 0.88)):
-            p.blade(ln, lambda u: 0.13 * (1 - u ** 1.6) + 0.006, lambda u: 0.05 - 0.02 * u, z0=0.6, n=20, e=0.4,
+            p.blade(ln, lambda u: 0.16 * (1 - u ** 1.6) + 0.006, lambda u: 0.05 - 0.02 * u, z0=0.6, n=20, e=0.4,
                     flat=m["flat"], edge=m["edge"], ful=m["ful"], single=True,
-                    cx=lambda u: -(0.22 if tier == "fae" else 0.14) * u ** 2, M=T(0, y, 0))
+                    cx=lambda u: -(0.22 if tier == "fae" else 0.14) * u ** 2, M=fan(y))
             p.lathe(m["trim"], [(0.0, -0.04), (0.06, -0.02), (0.06, 0.02), (0.0, 0.04)], 8, T(0.27, y, 0.5) @ roty(math.pi / 2))
     if tier == "fae":
         p.star(m["trim"], 0.24, 0.09, 4, 0.06, 0.03, T(0.33, 0, 0.42) @ roty(math.pi / 2))
@@ -405,7 +413,8 @@ def scythe(tier):
 def lute(tier):
     p = Piece(f"HW_lute_{tier}")
     m = MATS[tier]
-    body = "wood_oak" if tier != "fae" else "wood_dark"
+    # one wood tone per tier so the three read apart from behind: light oak, mid haft, dark
+    body = {"wood": "wood_oak", "iron": "wood_haft", "fae": "wood_dark"}[tier]
     # the bowl: a half pear, flat soundboard facing kit +y (Roblox +x), back bulging to -y
     zc, zl = 2.85, 1.25
     rings = []
@@ -423,17 +432,17 @@ def lute(tier):
             ring.append((-r + 2 * r * k / 5, 0.0, z))
         rings.append(ring)
     p.rings(body, rings, True, True)
-    # ribs on the back
-    if tier != "wood":
-        for k in range(1, 6):
-            a = math.pi * k / 6
-            pts = []
-            for i in range(1, n):
-                t = i / n
-                z = zc - zl + 2 * zl * t
-                r = max(0.02, 1.0 * math.sin(math.pi * t) ** 0.8 * (1.0 - 0.25 * t)) + 0.012
-                pts.append((math.cos(a) * r, -math.sin(a) * r * 0.55, z))
-            p.tube(m["fit"] if tier == "fae" else "wood_dark", pts, [0.018] * len(pts), 4)
+    # ribs on the back, few and thick enough to read at play distance (thin ones shimmered)
+    for k in range(1, 5):
+        a = math.pi * k / 5
+        pts = []
+        for i in range(1, n):
+            t = i / n
+            z = zc - zl + 2 * zl * t
+            r = max(0.02, 1.0 * math.sin(math.pi * t) ** 0.8 * (1.0 - 0.25 * t)) + 0.012
+            pts.append((math.cos(a) * r, -math.sin(a) * r * 0.55, z))
+        p.tube(m["fit"] if tier == "fae" else ("metal_iron" if tier == "iron" else "wood_dark"), pts,
+               [0.03] * len(pts), 5)
     # soundboard edge band, rosette and bridge
     p.box("paint_hole", (0.5, 0.02, 0.5), (0, 0.012, 3.0), bevel=0.0)
     p.torus(m["fit"] if tier != "wood" else "wood_dark", 0.27, 0.03, 20, 5, T(0, 0.02, 3.0) @ rotx(math.pi / 2))
@@ -444,8 +453,9 @@ def lute(tier):
     # neck through the hand, fretboard on the front
     p.box(body, (0.3, 0.24, 2.7), (0, -0.08, 0.35), bevel=0.05, seg=2)
     p.box("wood_dark", (0.26, 0.05, 2.6), (0, 0.06, 0.33), bevel=0.012)
-    for i in range(7):
-        p.box(m["trim"] if tier != "wood" else "metal_iron", (0.27, 0.07, 0.02), (0, 0.075, 1.2 - i * 0.26))
+    # four wide frets instead of seven hairlines: at 15 studs a 0.02 stud fret is under a pixel and blurs
+    for i in range(4):
+        p.box(m["trim"] if tier != "wood" else "metal_iron", (0.29, 0.08, 0.05), (0, 0.08, 1.25 - i * 0.42), bevel=0.01)
     # pegbox bent back (away from the soundboard)
     pb = T(0, -0.05, -1.0) @ rotx(-0.35)
     p.box(body, (0.28, 0.16, 0.9), (0, 0, -0.42), M=pb, bevel=0.03)
@@ -455,9 +465,9 @@ def lute(tier):
                     pb @ T(0.12 * s, 0, -0.18 - i * 0.18) @ roty(math.pi / 2 * s))
     if tier == "fae":
         p.gem("paint_gem", 0.07, 0.05, 6, pb @ T(0, 0.09, -0.86) @ rotx(-math.pi / 2))
-    # four strings from bridge to nut
-    for x in (-0.09, -0.03, 0.03, 0.09):
-        p.tube("cloth_linen", [(x, 0.13, 3.75), (x * 0.8, 0.13, -0.98)], [0.012, 0.012], 4)
+    # three strings from bridge to nut, thick enough to stay one clear line each at play distance
+    for x in (-0.075, 0.0, 0.075):
+        p.tube("cloth_linen", [(x, 0.135, 3.75), (x * 0.8, 0.135, -0.98)], [0.022, 0.022], 5)
     return p
 
 
@@ -570,6 +580,8 @@ def build():
     for tier in TIERS:
         out += [blade_type(tier), greatsword(tier), daggers(tier), rapier(tier), claws(tier), staff(tier), scythe(tier),
                 lute(tier), sword_shield(tier), shield(tier), hammer(tier)]
+    if ONLY:
+        out = [pc for pc in out if pc.name.split("_", 1)[1].rsplit("_", 1)[0] in ONLY]
     return out
 
 

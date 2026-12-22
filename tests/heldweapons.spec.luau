@@ -77,6 +77,25 @@ return {
 			end
 		end
 	end,
+	["a tier never outruns the item's stats"] = function()
+		-- the look is a promise: training gear stays wood, iron and fae only on items that hit harder than training
+		local base = 0
+		for _, item in Items do
+			if item.training then
+				base = math.max(base, item.attack or 0)
+			end
+		end
+		for id, item in Items do
+			if item.kind == "weapon" then
+				local tier = item.tier or "wood"
+				if item.training then
+					assert(tier == "wood", `{id} is training gear with tier {tier}`)
+				elseif tier ~= "wood" then
+					assert((item.attack or 0) > base, `{id} is {tier} but hits no harder than training ({item.attack})`)
+				end
+			end
+		end
+	end,
 	["the shield rides the left hand"] = function()
 		for _, tier in TIERS do
 			local left = false
