@@ -1,0 +1,758 @@
+{
+  "name": "fae-lab",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "../src/shared"
+      },
+      "LabMode": {
+        "$className": "BoolValue",
+        "$properties": {
+          "Value": true
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "../src/server"
+      },
+      "Vendor": {
+        "$path": "../vendor"
+      },
+      "Lab": {
+        "$path": "server/Lab.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "../src/client",
+          "LabPanel": {
+            "$path": "client/LabPanel.client.luau"
+          }
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Material": "Slate",
+          "Size": [
+            512,
+            2,
+            512
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                -1,
+                0
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": {
+            "Color3uint8": [
+              118,
+              124,
+              112
+            ]
+          },
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Neutral": true,
+          "Size": [
+            12,
+            1,
+            12
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                0.5,
+                40
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Material": "Slate",
+          "Color": {
+            "Color3uint8": [
+              164,
+              150,
+              120
+            ]
+          },
+          "Duration": 0,
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "DummyPad": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Material": "Slate",
+          "Size": [
+            70,
+            0.2,
+            10
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                0.1,
+                -10
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": {
+            "Color3uint8": [
+              96,
+              92,
+              84
+            ]
+          },
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "SlimePad": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Material": "Slate",
+          "Size": [
+            110,
+            0.2,
+            110
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                -80,
+                0.1,
+                -120
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": {
+            "Color3uint8": [
+              104,
+              118,
+              96
+            ]
+          },
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "OniPad": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Material": "Slate",
+          "Size": [
+            110,
+            0.2,
+            110
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                80,
+                0.1,
+                -120
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": {
+            "Color3uint8": [
+              110,
+              96,
+              92
+            ]
+          },
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "NpcYard": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Material": "Slate",
+          "Size": [
+            96,
+            0.2,
+            44
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                0.1,
+                102
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": {
+            "Color3uint8": [
+              150,
+              140,
+              118
+            ]
+          },
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "DummySpots": {
+        "$className": "Folder",
+        "Dummy1": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -25,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "Dummy2": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -15,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "Dummy3": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -5,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "Dummy4": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  5,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "Dummy5": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  15,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "Dummy6": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              2,
+              2,
+              2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  25,
+                  3,
+                  -10
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      },
+      "MobSpots": {
+        "$className": "Folder",
+        "slime": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              110,
+              1,
+              110
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -80,
+                  0.5,
+                  -120
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "oni": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanQuery": false,
+            "CanTouch": false,
+            "Transparency": 1.0,
+            "Size": [
+              110,
+              1,
+              110
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  80,
+                  0.5,
+                  -120
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.410492,
+          0.354032,
+          0.306382
+        ],
+        "OutdoorAmbient": [
+          0.525915,
+          0.50006,
+          0.487704
+        ],
+        "Brightness": 3.0074,
+        "ClockTime": 15.0,
+        "ColorShift_Top": [
+          1,
+          0.892215,
+          0.717581
+        ],
+        "ColorShift_Bottom": [
+          0.180392,
+          0.133333,
+          0.0941176
+        ],
+        "EnvironmentDiffuseScale": 0.56,
+        "EnvironmentSpecularScale": 0.85,
+        "ExposureCompensation": -0.0859,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.1285,
+        "GeographicLatitude": 38.0,
+        "Technology": "Future"
+      },
+      "Sky": {
+        "$className": "Sky",
+        "$properties": {
+          "SkyboxBk": "rbxassetid://6444884337",
+          "SkyboxDn": "rbxassetid://6444884785",
+          "SkyboxFt": "rbxassetid://6444884337",
+          "SkyboxLf": "rbxassetid://6444884337",
+          "SkyboxRt": "rbxassetid://6444884337",
+          "SkyboxUp": "rbxassetid://6412503613",
+          "SunTextureId": "rbxassetid://6196665106",
+          "MoonTextureId": "rbxassetid://6444320592",
+          "SunAngularSize": 7.0,
+          "MoonAngularSize": 13.0,
+          "StarCount": 3000
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.184,
+          "Spread": 0.735
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.35,
+          "Size": 21.7,
+          "Threshold": 1.75
+        }
+      },
+      "DojoColor": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Brightness": 0.0,
+          "Contrast": 0.209,
+          "Saturation": 0.164,
+          "TintColor": [
+            1,
+            0.9738,
+            0.9153
+          ]
+        }
+      },
+      "DojoAtmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.269,
+          "Offset": 0.5,
+          "Color": [
+            0.8745,
+            0.8195,
+            0.7623
+          ],
+          "Decay": [
+            0.7045,
+            0.6337,
+            0.6167
+          ],
+          "Glare": 0.43,
+          "Haze": 1.02
+        }
+      }
+    }
+  }
+}

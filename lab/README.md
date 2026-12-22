@@ -1,0 +1,109 @@
+# Fae Lab
+
+A separate local place for building and testing combat, skills, weapons, mobs, NPCs and character designs away from
+the map. It runs the same code as the main game (`src/shared`, `src/client`, `src/server`) on a flat test floor, with
+combat switched on.
+
+## How the switch works
+
+`src/shared/Features.luau` reads one thing: a BoolValue `ReplicatedStorage.LabMode`.
+
+| Place | LabMode | `Features.Combat` |
+|---|---|---|
+| Main game (`default.project.json`, the Studio place) | absent | `false` |
+| Lab (`lab/default.project.json`) | `true` | `true` |
+
+With `Features.Combat == false` (the main game):
+
+- Server (`src/server/init.server.luau`): `CombatAssets`, `MobService` and `CombatService` are not required at all, so
+  their remotes (`UseMove`, `HitFx`, `Charge`, `Block`, `XpFx`, `Blocked`, `CollectOrb`) are never made and no mobs,
+  dummies or status fields exist. `StatusService` is only used by those two.
+- `SkillService` only serves `ChooseRace`; `UnlockSkill`, `RankUp`, `EquipSkill`, `EquipWeapon`, `DevMaxTree`,
+  `RespecSkills` and `NewGod` are not made.
+- `CharacterService` puts nothing in the hand and skill-tree bonuses (health, speed, stamina) count as 0.
+  `PlayerDataService` sets `Armed` false and `WeaponType` nil. The save itself is untouched: weapons, skills and
+  upgrades stay in it for when combat comes back.
+- Client: `Combat.client`, `SkillTree.client`, `StatusFx.client` and `XpOrbs.client` return on their first lines.
+  `Explore.client` takes over the two things `Combat.client` also did: the shoulder camera (now
+  `ShoulderCamera.luau`, shared by both) and your own race walk. The bag has no Weapons tab, the HUD has no mana bar,
+  the race screen hands out no weapon, the dev race swap has no Max skills button and the smith offers no blade upgrade.
+- Meshes: the combat MeshParts are not in `ReplicatedStorage.Meshes` of the main place, so players never download them
+  (see below).
+
+The temporary flight (`DevFly.client`, Studio only, F), movement (sprint, double jump, glide, dash, wall run), NPCs,
+quests, drinks, food, day cycle and weather are untouched.
+
+## Build and open
+
+From the repo root:
+
+```
+rojo build lab/default.project.json -o lab/FaeLab.rbxl
+```
+
+(`rojo` from rokit, or `../tools/rojo-7.7.1/rojo.exe` on Windows.) Open `lab/FaeLab.rbxl` in Studio and press Play.
+To edit live, run `rojo serve lab/default.project.json` and connect the Rojo plugin to it (stop the main game's
+`rojo serve` first, both use port 34872 unless you pass `--port`). `*.rbxl` is gitignored; the project and scripts are
+tracked, so the lab always builds from the repo alone. Nothing here is published to Roblox.
+
+## What is in the lab
+
+| What | Where |
+|---|---|
+| `LabMode` (BoolValue, true) | `ReplicatedStorage.LabMode` |
+| Flat floor (512 x 512, top at y 0), spawn at (0, 0, 40) | `Workspace.Baseplate`, `Workspace.SpawnLocation` |
+| 6 practice dummies (20000 HP, respawn) | marker parts `Workspace.DummySpots.Dummy1-6`, spawned by `CombatService` |
+| Slime and Oni zones | marker parts `Workspace.MobSpots.slime` / `oni` (zone = part centre, radius = half its width), floor pads `SlimePad`, `OniPad` |
+| NPC yard | `Workspace.NpcYard`; the named NPCs are walked there 3 s after they finish building |
+| Day lighting (copied from the main place, 2026-12-22) | `Lighting` in `lab/default.project.json` |
+| Test panel (L, or the Lab button) | `lab/client/LabPanel.client.luau` (client), `lab/server/Lab.server.luau` (server) |
+
+The panel:
+
+- **Weapons**: every weapon item in wood, iron and fae. Any race can hold any weapon in the lab. The tier is a preview
+  (`CharacterService.previewTier`), the item itself is unchanged.
+- **Race**: switch race (the Studio-only race change in `SkillService`).
+- **World**: bring the named NPCs back to the yard, day (13:00), night (22:00), or let the clock run.
+- **Skills of your race**: every attack, put on Q, E, R or C (ultimates on X). The first press learns the whole tree
+  (like Max skills); a skill made for one weapon type also puts that weapon in your hand.
+
+The rest of the game's own tools work as usual: K skill tree, N race swap, P max skills, B bag, F fly.
+
+## Meshes
+
+`src/shared/Data/CombatMeshes.luau` lists every MeshPart combat clones at runtime with its asset ids and properties
+(30 skill effect meshes `SkillFx/fx2_*` and `fx3_*`, 41 held weapon meshes `HeldWeapons/HW_*`, `Katana`, `Oni`).
+`src/server/Services/CombatAssets.luau` (`ensure()`, only called when combat is on) puts them into
+`ReplicatedStorage.Meshes` before mobs and combat start:
+
+1. if they are already there, nothing;
+2. else copies them from `ServerStorage.CombatStash` (the main place);
+3. else builds them with `AssetService:CreateMeshPartAsync` from the ids (the lab).
+
+In the main place they were moved (not deleted) on 2026-12-22 from `ReplicatedStorage.Meshes` to
+`ServerStorage.CombatStash`: the folders `SkillFx` (30 MeshParts, attribute `V2AssetId`) and `HeldWeapons`
+(41 MeshParts), and the MeshParts `Katana` and `Oni`. `Sakura`, `Lantern`, `Shiba`, `Frog`, `Torii` and `Temple` stayed.
+Older backups remain where they were (`ServerStorage.A2_Backup`, `ServerStorage.A2b_Backup`).
+
+When a new combat mesh is uploaded, add it to `CombatMeshes.luau` (and, in the main place, to the stash or to
+`ReplicatedStorage.Meshes`); the test `every held weapon mesh can be rebuilt in the lab` checks the held weapons.
+
+## Things that behave differently in the lab
+
+- There is no map. Map modules are in `ServerScriptService.Server.Map` but nothing builds them (`init.server.luau`
+  never calls a builder). Map-only client scripts time out quietly.
+- Townsfolk are built at their map posts, far away; only the named NPCs are brought to the yard.
+- Quest accept and hand-in check the distance to the NPC's map post, so quests do not work in the lab. Test quests in
+  the main game.
+- The save runs on ProfileStore's mock store when the local file has no DataStore access, so lab progress is not kept.
+
+## Moving a finished system back into the main game
+
+1. Build and test it in the lab until it is done.
+2. To turn all of combat back on in the main game, put a BoolValue `LabMode` = true in `ReplicatedStorage`
+   (or change `Features.Combat` in `src/shared/Features.luau` to `true` for both places). `CombatAssets` restores the
+   meshes from `ServerStorage.CombatStash`; you can also move them back into `ReplicatedStorage.Meshes` by hand.
+3. To bring back one part only, split the flag: add a field to `Features` (for example `Features.Weapons`) and use it
+   in that system's entry points instead of `Features.Combat`. The entry points are listed above;
+   `tests/features.spec.luau` checks the guards.
+4. Run `lune run tests/run.luau`, Play the main game, then remove whatever lab-only marker it needed.

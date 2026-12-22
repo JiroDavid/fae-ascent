@@ -11,7 +11,7 @@ The weapon a player holds is a Blender mesh with a baked colour map, one per wea
 | Output: FBX, baked maps, `meta.json`, review sheets | `art/out/held_weapons/` |
 | Upload ids | `art/out/ids_swarm_1221_a2.json` |
 | Data module (generated) | `src/shared/Data/HeldWeapons.luau`, written by `art/held_weapons_data.py` |
-| Meshes in the place | `ReplicatedStorage.Meshes.HeldWeapons` (MeshParts named `HW_<type>_<tier>`, plus `_Glow`) |
+| Meshes in the place | `ReplicatedStorage.Meshes.HeldWeapons` (MeshParts named `HW_<type>_<tier>`, plus `_Glow`) while combat is on. Since 2026-12-22 the main place keeps them in `ServerStorage.CombatStash.HeldWeapons` and `CombatAssets` restores them; the lab builds them from `src/shared/Data/CombatMeshes.luau` (see `lab/README.md`) |
 | Code that builds the weapon | `src/shared/ItemModel.luau` `held()`; welded to the hand in `src/server/Services/CharacterService.luau` |
 | Tests | `tests/heldweapons.spec.luau` |
 
@@ -63,3 +63,10 @@ the weapon parts: the server decides hits from `Moves`/`Swings` data, so changin
    full set (`OVERLAYS`). The lute and claws (2026-12-22) came this way, from Model 138609202349328.
 8. Play test: equip it, look from the third-person camera and close to the hand (grip inside the fist, edge facing
    the swing, nothing floating), and at night (`workspace:SetAttribute("ClockOverride", 22)`) that glow stays tight.
+
+## Combat is in the lab (2026-12-22)
+
+The main game has no weapons in hand (`Features.Combat` is false), so a new weapon is tested in the lab place
+(`lab/README.md`): its panel holds every weapon type in every tier. After an upload, add the new mesh ids to
+`src/shared/Data/CombatMeshes.luau` as well, or the lab cannot build them; `tests/features.spec.luau` checks that every
+mesh in `HeldWeapons.luau` is listed there. Step 6 above then means the stash folder in the main place.
