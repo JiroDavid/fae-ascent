@@ -98,13 +98,44 @@ local NUMBERS = {
 	Shadow = { "ShadowSoftness", false },
 }
 
+-- 0 by day and at full night, 1 through the blue hour (nightness 0.6 to 0.75, clock 18.1 to 18.35). The zone hues
+-- step aside there so the base blue-hour sky shows, instead of the day hue sliding through mauve into the night hue
+local function blueHour(night: number): number
+	if night < 0.6 then
+		return ease(math.clamp(night / 0.6, 0, 1))
+	end
+	return 1 - ease(math.clamp((night - 0.75) / 0.25, 0, 1))
+end
+LookBlend.blueHour = blueHour
+
+-- stars and fireflies wait for real dark: nothing while the sun is up or just under the horizon (to about clock 18.6),
+-- full from clock 19
+local function dark(night: number): number
+	return ease(math.clamp((night - 0.9) / 0.1, 0, 1))
+end
+LookBlend.dark = dark
+
+-- the clock the sun and sky are drawn at. The engine sky goes dark within minutes of sunset, so through the evening the
+-- sun lingers just above the horizon (17.4 to 18.6 shows 17.4 to 17.86) and the blue hour gets real time, then catches
+-- up by 19.4. The look itself still follows the true clock
+local function sunClock(clock: number): number
+	if clock >= 17.4 and clock < 18.6 then
+		return 17.4 + (clock - 17.4) * (0.46 / 1.2)
+	elseif clock >= 18.6 and clock < 19.4 then
+		return 17.86 + (clock - 18.6) * ((19.4 - 17.86) / 0.8)
+	end
+	return clock
+end
+LookBlend.sunClock = sunClock
+
 local function graded(look: { [string]: any }, zone: LookZones.Zone, night: number): { [string]: any }
 	local out = table.clone(look)
 	local g = zone.grade
+	local hold = 1 - blueHour(night)
 	for key, field in COLOURS do
 		local pair = g[key]
 		if pair then
-			local k = mix(g[key .. "K"][1], g[key .. "K"][2], night)
+			local k = mix(g[key .. "K"][1], g[key .. "K"][2], night) * hold
 			local h = pair[1]:Lerp(pair[2], night)
 			-- a black base (the night shift) has no brightness to keep, so the hue is laid on as given
 			out[field] = if lum(out[field]) < 0.01 then out[field]:Lerp(h, k) else hue(out[field], h, k)
@@ -138,7 +169,7 @@ local function graded(look: { [string]: any }, zone: LookZones.Zone, night: numb
 		end
 	end
 	out.GeographicLatitude = zone.latitude
-	out.StarCount = zone.stars
+	out.StarCount = zone.stars * dark(night)
 	for name, value in zone.water do
 		out[name] = value
 	end
@@ -171,7 +202,7 @@ end
 
 export type Weather = { rain: number, spring: number, flash: number }
 
--- the full look at this clock and point; returns the look, nightness, the clock actually shown and the zone weights
+-- the full look at this clock and point; returns the look, nightness, the clock the sun is drawn at and the zone weights
 function LookBlend.compute(
 	clock: number,
 	at: Vector3,
@@ -201,6 +232,10 @@ function LookBlend.compute(
 			end
 		end
 	end
+
+	-- a small soft sun near the horizon instead of a big bloomed oval
+	local low = if clock >= 12 then math.clamp((clock - 16.4) / 1.4, 0, 1) else math.clamp((7.6 - clock) / 1.4, 0, 1)
+	final.SunAngularSize = 7 - 2.5 * ease(low)
 
 	local rain, spring, flash = sky.rain, sky.spring, sky.flash
 	if rain > 0 then
@@ -234,7 +269,7 @@ function LookBlend.compute(
 		final.OutdoorAmbient = final.OutdoorAmbient:Lerp(rgb(220, 228, 255), flash * 0.55)
 		final.BloomIntensity += flash * 0.5
 	end
-	return final, night, clock, named
+	return final, night, sunClock(clock), named
 end
 
 export type Targets = {
@@ -296,6 +331,7 @@ function LookBlend.write(final: { [string]: any }, clock: number, t: Targets, pu
 	end
 	if t.sky then
 		set(t.sky, "StarCount", math.floor(final.StarCount / 100) * 100)
+		set(t.sky, "SunAngularSize", math.floor(final.SunAngularSize * 4 + 0.5) / 4)
 	end
 end
 

@@ -1,6 +1,6 @@
 --!strict
 -- the one owner of the sky and grade: time of day from the server clock, a grade per homeland blended by distance,
--- then the weather on top. Other scripts read Lighting attributes Night, Rain, Spring and W<Zone> instead of writing light.
+-- then the weather on top. Other scripts read Lighting attributes Night, Dark, Rain, Spring and W<Zone> instead of writing light.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,7 +44,7 @@ local sky = Lighting:FindFirstChildOfClass("Sky")
 focus.Enabled = false
 bloom.Enabled, grade.Enabled, rays.Enabled = true, true, true
 if sky then
-	sky.SunAngularSize, sky.MoonAngularSize = 7, 13
+	sky.MoonAngularSize = 13
 end
 
 local last: { [Instance]: { [string]: any } } = {}
@@ -115,6 +115,7 @@ local function apply()
 	end
 	LookBlend.write(final, clock, targets, put)
 	Lighting:SetAttribute("Night", math.floor(night * 100 + 0.5) / 100)
+	Lighting:SetAttribute("Dark", math.floor(LookBlend.dark(night) * 100 + 0.5) / 100)
 	Lighting:SetAttribute("Rain", math.floor(rain * 100 + 0.5) / 100)
 	Lighting:SetAttribute("Spring", math.floor(spring * 100 + 0.5) / 100)
 	Lighting:SetAttribute("Motes", final.Motes)

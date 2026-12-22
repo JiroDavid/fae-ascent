@@ -130,6 +130,26 @@ end
 local scale = budget()
 local tick = 0
 
+-- the fireflies placed in the Elderwood glades follow the same dark gate; their Rate is scaled (EmitterCull owns Enabled).
+-- Entries are kept for good, so an emitter that streams out and back in keeps its true base rate
+local glades: { [ParticleEmitter]: number } = {}
+local gladeLevel = 0
+local function glade(d: Instance)
+	if d:IsA("ParticleEmitter") and d.Parent and d.Parent.Name == "Motes" and not glades[d] then
+		glades[d] = d.Rate
+		d.Rate = d.Rate * gladeLevel
+	end
+end
+task.spawn(function()
+	local root = workspace:WaitForChild("ElderVibe", 30)
+	if root then
+		root.DescendantAdded:Connect(glade)
+		for _, d in root:GetDescendants() do
+			glade(d)
+		end
+	end
+end)
+
 RunService.PreRender:Connect(function(dt)
 	local camera = workspace.CurrentCamera
 	if not camera then
@@ -167,7 +187,15 @@ RunService.PreRender:Connect(function(dt)
 	local sample = (Lighting:GetAttribute("WSample") or 0) :: number
 	local tint = (Lighting:GetAttribute("Motes") or Color3.fromRGB(214, 255, 130)) :: Color3
 	flies.Color = ColorSequence.new(tint, tint:Lerp(Color3.fromRGB(255, 214, 110), 0.5))
-	local nightish = math.clamp((night - 0.4) / 0.6, 0, 1)
+	-- only in real dark (DayCycle's Dark: 0 until about clock 18.6, 1 from 19)
+	local nightish = (Lighting:GetAttribute("Dark") or 0) :: number
+	local level = nightish * dry
+	if math.abs(level - gladeLevel) > 0.02 or (level == 0) ~= (gladeLevel == 0) then
+		gladeLevel = level
+		for e, rate in glades do
+			e.Rate = rate * level
+		end
+	end
 	flies.Rate = scale * dry * nightish * (70 * elder + 30 * aster + 14 * moon + 30 * sample)
 	pollen.Rate = scale * dry * (1 - night) * (40 * elder + 14 * aster + 20 * sample)
 	embers.Rate = scale * forge * (24 + 26 * night) * (1 - 0.6 * rain)
