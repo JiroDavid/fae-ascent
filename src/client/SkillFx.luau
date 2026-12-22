@@ -57,6 +57,8 @@ end
 
 function Fx.fade(p: BasePart, time: number, goal: { [string]: any }, after: number?)
 	goal.Transparency = 1
+	-- the lab's slow motion, never set in the main game
+	time /= (workspace:GetAttribute("LabSpeed") :: number?) or 1
 	local info = TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, after or 0)
 	TweenService:Create(p, info, goal):Play()
 	Debris:AddItem(p, time + (after or 0))

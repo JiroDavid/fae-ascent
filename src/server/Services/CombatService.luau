@@ -3,12 +3,15 @@ local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Features = require(ReplicatedStorage.Shared.Features)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Moves = require(ReplicatedStorage.Shared.Data.Moves)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local Loadout = require(ReplicatedStorage.Shared.Rules.Loadout)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Stamina = require(ReplicatedStorage.Shared.Rules.Stamina)
 local Status = require(ReplicatedStorage.Shared.Rules.Status)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
@@ -77,6 +80,21 @@ local function ignite(
 	end)
 end
 
+-- how far away a move is still drawn, a little more than OtherPlayers poses bodies
+local SEEN = 150
+
+-- tells every player in sight that a body began a move, except the one who did it. Also the lab's performer
+function CombatService.show(char: Model, id: string, pace: number, except: Player?)
+	local cast = Net.event("Cast")
+	local at, now = char:GetPivot().Position, workspace:GetServerTimeNow()
+	for _, other in Players:GetPlayers() do
+		local eye = other.Character
+		if other ~= except and eye and (eye:GetPivot().Position - at).Magnitude < SEEN then
+			cast:FireClient(other, char, id, pace, now)
+		end
+	end
+end
+
 local function weaponAttack(character: Progression.Profile): number
 	local item = Items[character.weapon.id]
 	local attack = item and item.attack or 0
@@ -90,10 +108,14 @@ function CombatService.start(mobs: Folder)
 	-- the last swing of everybody, and since when they have been holding the button
 	local swinging: { [Player]: { id: string, landed: boolean, dropped: boolean } } = {}
 	local charging: { [Player]: number } = {}
-	-- attacks that landed since the last time the ultimates were topped up
-	local landed: { [Player]: number } = {}
+	-- the stamina moves cost, and how far everybody is in their combo
+	local ledgers: { [Player]: Stamina.Ledger } = {}
+	local chains: { [Player]: { step: number, til: number } } = {}
+	-- made now, so clients find it at start
+	Net.event("Cast")
 	Players.PlayerRemoving:Connect(function(player)
-		lastUsed[player], swinging[player], charging[player], landed[player] = nil, nil, nil, nil
+		lastUsed[player], swinging[player], charging[player] = nil, nil, nil
+		ledgers[player], chains[player] = nil, nil
 	end)
 
 	task.spawn(function()
@@ -111,18 +133,6 @@ function CombatService.start(mobs: Folder)
 				end
 				local bonus = if character then SkillTree.bonus(character.skills, "manaRegen") else 0
 				player:SetAttribute("Mana", Combat.regen(player:GetAttribute("Mana") or max, elapsed, max, bonus))
-				local ult = (player:GetAttribute("Ultimate") or 0) :: number
-				-- masteries that make the ultimate ready sooner make it charge faster
-				local ultMove = character and SkillTree.moveOn(character.skills, SkillTree.ULTIMATE)
-				local sooner = if character and ultMove
-					then SkillTree.bonus(character.skills, "cooldown", ultMove)
-					else 0
-				local rate = 1 / math.max(0.3, 1 + sooner)
-				player:SetAttribute(
-					"Ultimate",
-					math.floor(Status.charge(ult, elapsed * rate, (landed[player] or 0) * rate) * 10) / 10
-				)
-				landed[player] = nil
 			end
 		end
 	end)
@@ -141,7 +151,7 @@ function CombatService.start(mobs: Folder)
 		local swing = swinging[player]
 		if swing and not swing.landed and not Combat.isSkill(swing.id) and not Moves[swing.id].charge then
 			swing.dropped = true
-			times[swing.id], times.busyUntil = nil, nil
+			times[swing.id], times.busyUntil, times.skillFrom = nil, nil, nil
 		end
 		player:SetAttribute("BlockSince", nil)
 		charging[player] = math.max(now, times.busyUntil or 0)
@@ -157,23 +167,24 @@ function CombatService.start(mobs: Folder)
 			return
 		end
 		local skills = character.skills
-		local weapon = Items[character.weapon.id]
-		if not SkillTree.canUseMove(skills, id, weapon and weapon.weaponType) then
+		local held = character.weapon.id
+		-- the kit of the race, or the combo of the weapon and what the skill tree has on the keys
+		if not Loadout.canUse(character.race, held, skills, id) then
+			return
+		end
+		local chain = chains[player]
+		local lastStep = if chain and os.clock() < chain.til then chain.step else nil
+		local kit = Loadout.kit(character.race, held)
+		local follows, comboStep = true, nil :: number?
+		if kit then
+			follows, comboStep = Loadout.follows(kit.combo, lastStep, id)
+		end
+		if not follows then
 			return
 		end
 		player:SetAttribute("BlockSince", nil)
 		local isSkill = Combat.isSkill(id)
-		local held = character.weapon.id
-		-- each weapon only has its own combo
 		local charged = id == Weapon.charge(held)
-		if
-			not isSkill
-			and not charged
-			and not table.find(Weapon.combo(held), id)
-			and not table.find(Weapon.air(held), id)
-		then
-			return
-		end
 		local since = charging[player]
 		charging[player] = nil
 		local stage = if charged and since then Combat.chargeStage(id, os.clock() - since + JITTER) else 0
@@ -188,22 +199,34 @@ function CombatService.start(mobs: Folder)
 		local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local cost = (Moves[id].mana or 0) * (1 + SkillTree.bonus(skills, "manaCost", id))
 		local cooldown = if isSkill then SkillTree.bonus(skills, "cooldown", id) else 0
+		local rule = Moves[id]
+		-- only the lab server can set these two
+		local free = Features.Lab and player:GetAttribute("LabFree") == true
+		local speed = if Features.Lab then (workspace:GetAttribute("LabSpeed") :: number?) or 1 else 1
+		if free then
+			cost, times[id] = 0, nil
+		end
 		if (player:GetAttribute("Mana") or 0) < cost then
 			return
 		end
-		local rule = Moves[id]
-		if rule.ultimate and not Status.ready(player:GetAttribute("Ultimate") :: number?) then
+		local ledger = ledgers[player] or Stamina.new()
+		ledgers[player] = ledger
+		local effort = if free then 0 else (rule.stamina or 0) * Stamina.effort(SkillTree.bonus(skills, "stamina"))
+		if not Stamina.can(ledger, effort, os.clock()) then
 			return
 		end
 		local haste = StatusService.get(player.Character, "haste")
-		if not origin or not Combat.begin(times, id, os.clock(), cooldown, JITTER, haste) then
+		if not origin or not Combat.begin(times, id, os.clock(), cooldown, JITTER, haste, speed) then
 			return
 		end
 		player:SetAttribute("Mana", (player:GetAttribute("Mana") or 0) - cost)
-		if rule.ultimate then
-			player:SetAttribute("Ultimate", 0)
+		Stamina.spend(ledger, effort, os.clock())
+		local pace = Combat.pace(id, haste, speed)
+		if comboStep then
+			chains[player] = { step = comboStep, til = os.clock() + (rule.duration + 0.9) / pace + 0.3 }
 		end
-		local pace = Combat.pace(id, haste)
+		-- everybody close enough to see it draws the move themselves
+		CombatService.show(player.Character :: Model, id, pace, player)
 		local race = Races[character.race]
 		local glow = race and race.glow
 		local colour = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Color3.fromRGB(160, 130, 255)
@@ -215,7 +238,7 @@ function CombatService.start(mobs: Folder)
 		local frame = from
 		local swing = { id = id, landed = false, dropped = false }
 		swinging[player] = swing
-		local combo = not isSkill and Weapon.finishes(held, id)
+		local combo = not isSkill and Loadout.finishes(character.race, held, id)
 		local function land(index: number)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not root or hum.Health <= 0 or swing.dropped then
@@ -310,7 +333,15 @@ function CombatService.start(mobs: Folder)
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)
 				end
 				local target = model:FindFirstChild("HumanoidRootPart") :: BasePart
-				hitFx:FireAllClients(target.Position, damage, player.UserId, rule.element, model, crit > 1)
+				hitFx:FireAllClients(
+					target.Position,
+					damage,
+					player.UserId,
+					rule.element,
+					model,
+					crit > 1,
+					if lingering then "light" else rule.react
+				)
 				MobService.hit(model, player, damage)
 				ignite(model, player, ticks, rule.element, hitFx, rule.stack)
 				local curses = if lingering and linger then linger.curses else rule.curses
@@ -400,7 +431,6 @@ function CombatService.start(mobs: Folder)
 				task.wait((roots[hit].Position - at.Position).Magnitude / bolt.speed)
 				burst = roots[hit].Position
 			end
-			local hitAny = false
 			for _, target in roots do
 				local model = target.Parent
 				local targetHum = model and model:FindFirstChildOfClass("Humanoid")
@@ -411,10 +441,6 @@ function CombatService.start(mobs: Folder)
 						else Combat.hits(id, rel.X, rel.Y, rel.Z, reach)
 					if not inside then
 						continue
-					end
-					if not hitAny and not rule.ultimate then
-						hitAny = true
-						landed[player] = (landed[player] or 0) + 1
 					end
 					wound(
 						model :: Model,
@@ -463,7 +489,8 @@ function CombatService.start(mobs: Folder)
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Color = Color3.fromRGB(80, 78, 90)
-				d.Anchored = true
+				-- only the root is nailed down, so HitReact.luau can move the limbs
+				d.Anchored = d.Name == "HumanoidRootPart"
 			end
 		end
 		model:PivotTo(at)

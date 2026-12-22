@@ -3,14 +3,11 @@
 -- it is a yardstick for keeping races level, not a simulation; one target, every cast as soon as it is ready
 local Attacks = require("../Data/Attacks")
 local Moves = require("../Data/Moves")
-local Status = require("./Status")
 
 local Balance = {}
 
 -- damage of the plain combo each second, the same for every weapon by design
 Balance.COMBO = 2.2
--- seconds an ultimate really takes to charge while fighting
-Balance.ULT_SECONDS = Status.ULT_TIME * 0.7
 -- a share of health enemies take from you each second in a fair fight, healing above that is wasted
 local INCOMING = 0.06
 -- what never getting hurt is worth next to damage each second
@@ -39,7 +36,7 @@ export type Profile = {
 -- what one attack gives when it is used as often as it can be
 function Balance.attack(moveId: string): Profile
 	local move = Moves[moveId]
-	local cooldown = if move.ultimate then Balance.ULT_SECONDS else move.cooldown
+	local cooldown = move.cooldown
 	local total = move.multiplier + (if move.burn then move.burn.multiplier else 0)
 	if move.linger and move.linger.drift then
 		total *= DRIFTING

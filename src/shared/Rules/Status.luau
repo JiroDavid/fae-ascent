@@ -1,5 +1,5 @@
 --!strict
--- buffs on players and curses on enemies, shields and the charge of an ultimate
+-- buffs on players and curses on enemies, and shields
 -- a status lives in two attributes on the model: S_<stat> is how strong it is, S_<stat>_until is the server time it ends
 local Status = {}
 
@@ -9,9 +9,6 @@ export type Effect = { stat: Stat, amount: number, time: number }
 Status.STATS = { "damage", "haste", "armor", "speed", "weaken", "expose", "slow" } :: { Stat }
 -- how long a shield holds before it fades
 Status.SHIELD_TIME = 10
--- an ultimate fills by itself in this many seconds, landing blows makes it faster
-Status.ULT_TIME = 90
-Status.ULT_PER_HIT = 1.2
 -- how close an ally has to be to share a heal, shield or buff
 Status.TEAM_RANGE = 26
 -- nothing gets stronger than this, so stacked buffs from several players stay fair
@@ -62,15 +59,6 @@ end
 function Status.incoming(damage: number, armor: number, weaken: number, guard: number?): number
 	local scale = (1 - armor) * (1 - weaken) * (1 + (guard or 0))
 	return damage * math.max(0.2, scale)
-end
-
--- the charge of an ultimate in percent after some seconds and a number of attacks that landed
-function Status.charge(current: number, elapsed: number, landed: number): number
-	return math.min(100, current + elapsed * 100 / Status.ULT_TIME + landed * Status.ULT_PER_HIT)
-end
-
-function Status.ready(charge: number?): boolean
-	return (charge or 0) >= 100
 end
 
 return Status

@@ -1,6 +1,7 @@
 --!strict
 -- the over-the-shoulder lock camera, on by default: V toggles the lock, the wheel steps through five zoom stops and
 -- walls pull it in. Combat.client starts it in the lab, Explore.client in the main game; hits shake it through here.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -17,6 +18,34 @@ end
 function ShoulderCamera.setShake(amount: number)
 	shake = amount
 end
+
+-- the view opens up by some degrees (or closes in, less than zero) in 2 to 3 frames and eases back
+local view, viewGoal, viewSaid = 0, 0, 0
+function ShoulderCamera.fov(degrees: number)
+	degrees = math.clamp(degrees, -10, 10)
+	if math.abs(degrees) >= math.abs(viewGoal) then
+		viewGoal = degrees
+	end
+end
+
+-- a jolt of the camera along the blow, in degrees: up, left, clockwise. It springs back by itself
+local jolt, joltSpeed = Vector3.zero, Vector3.zero
+function ShoulderCamera.punch(pitch: number, yaw: number, roll: number)
+	joltSpeed += Vector3.new(pitch, yaw, roll) * 26
+end
+
+-- films a big move from a fixed spot around the body (offset from the root, looking at look) and hands back
+type Shot = { offset: CFrame, left: number, length: number }
+local shot: Shot? = nil
+function ShoulderCamera.hold(from: Vector3, look: Vector3, time: number)
+	shot = { offset = CFrame.lookAt(from, look), left = time, length = time }
+end
+function ShoulderCamera.release()
+	if shot then
+		shot.left = math.min(shot.left, 0.25)
+	end
+end
+local EASE = 0.25
 
 local started = false
 function ShoulderCamera.start()
@@ -104,6 +133,14 @@ function ShoulderCamera.start()
 		return total
 	end
 
+	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
+	local clean: CFrame? = nil
+	RunService:BindToRenderStep("KairoCameraBack", Enum.RenderPriority.Camera.Value - 1, function()
+		if clean then
+			camera.CFrame, clean = clean, nil
+		end
+	end)
+
 	RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -122,10 +159,12 @@ function ShoulderCamera.start()
 			applyZoom(zoomDist)
 		end
 		offset = offset:Lerp(if locked then SHOULDER else Vector3.zero, math.min(1, dt * 12))
-		local jolt = if player:GetAttribute("Shake") == false then 0 else shake
+		local rattle = if player:GetAttribute("Shake") == false then 0 else shake
 		local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2
 		camera.CFrame *= CFrame.new(
-			offset + Vector3.new(math.random() - 0.5, math.random() - 0.5, drift * 0) * jolt + Vector3.new(0, 0, drift)
+			offset
+				+ Vector3.new(math.random() - 0.5, math.random() - 0.5, drift * 0) * rattle
+				+ Vector3.new(0, 0, drift)
 		)
 		-- the shoulder offset is applied after the engine's own wall check, so check again from the head
 		local head = root.Position + Vector3.new(0, 1.6, 0)
@@ -153,6 +192,34 @@ function ShoulderCamera.start()
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 			if look.Magnitude > 0.01 then
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+			end
+		end
+
+		local steady = player:GetAttribute("Shake") == false or GuiService.ReducedMotionEnabled
+		viewGoal *= math.exp(-dt * 9)
+		view += (viewGoal - view) * math.min(1, dt * 40)
+		local shown = if steady or math.abs(view) < 0.02 then 0 else view
+		if shown ~= viewSaid then
+			viewSaid = shown
+			player:SetAttribute("FovKick", shown)
+		end
+		joltSpeed += (jolt * -420 - joltSpeed * 30) * math.min(dt, 1 / 30)
+		jolt += joltSpeed * math.min(dt, 1 / 30)
+		local film = shot
+		if film then
+			film.left -= dt
+			if film.left <= 0 then
+				shot, film = nil, nil
+			end
+		end
+		if film or (not steady and jolt.Magnitude > 0.01) then
+			clean = camera.CFrame
+			if not steady then
+				camera.CFrame *= CFrame.Angles(math.rad(jolt.X), math.rad(jolt.Y), math.rad(jolt.Z))
+			end
+			if film then
+				local x = math.clamp(math.min(film.left, film.length - film.left) / EASE, 0, 1)
+				camera.CFrame = camera.CFrame:Lerp(root.CFrame * film.offset, x * x * (3 - 2 * x))
 			end
 		end
 	end)

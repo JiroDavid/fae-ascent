@@ -4,10 +4,19 @@ local Moves = require("../Data/Moves")
 
 local Combat = {}
 
+function Combat.move(moveId: string): Moves.Move?
+	return Moves[moveId]
+end
+
 -- seconds into a move when the next one may start
 function Combat.open(moveId: string): number
 	local move = Moves[moveId]
 	return move.open or move.duration * 0.6
+end
+
+-- seconds into a move when a skill may cut it short, the same moment for a move that does not say
+function Combat.cancel(moveId: string): number
+	return Moves[moveId].cancel or Combat.open(moveId)
 end
 
 -- when the weapon itself lands, most moves do it once
@@ -153,13 +162,16 @@ function Combat.canUse(lastUsed: { [string]: number }, moveId: string, now: numb
 	return last == nil or now - last >= move.cooldown * (1 + (cooldownBonus or 0))
 end
 
+-- haste makes the plain combo swing faster, 0.25 is a quarter faster; skills keep their own pace
+-- speed is the slow motion of the lab, for everything alike
+function Combat.pace(moveId: string, haste: number?, speed: number?): number
+	local move = Moves[moveId]
+	return (if move and move.mana == nil then 1 + math.max(0, haste or 0) else 1) * (speed or 1)
+end
+
 -- starts a move unless it is cooling down or another one is still swinging
 -- grace forgives a request that arrives early, but the next one counts from when this was due, so it never adds up
--- haste makes the plain combo swing faster, 0.25 is a quarter faster; skills keep their own pace
-function Combat.pace(moveId: string, haste: number?): number
-	local move = Moves[moveId]
-	return if move and move.mana == nil then 1 + math.max(0, haste or 0) else 1
-end
+-- a skill may start from the cancel point of the move before it, a swing of the combo waits until it opens
 
 function Combat.begin(
 	used: { [string]: number },
@@ -167,15 +179,20 @@ function Combat.begin(
 	now: number,
 	cooldownBonus: number?,
 	grace: number?,
-	haste: number?
+	haste: number?,
+	speed: number?
 ): boolean
 	local move = Moves[moveId]
 	if not move then
 		return false
 	end
-	local pace = Combat.pace(moveId, haste)
-	local start = math.max(now, used.busyUntil or 0)
-	if used[moveId] and not move.ultimate then
+	local pace = Combat.pace(moveId, haste, speed)
+	local busy = used.busyUntil or 0
+	if Combat.isSkill(moveId) then
+		busy = math.min(busy, used.skillFrom or busy)
+	end
+	local start = math.max(now, busy)
+	if used[moveId] then
 		start = math.max(start, used[moveId] + move.cooldown * (1 + (cooldownBonus or 0)) / pace)
 	end
 	if start - now > (grace or 0) then
@@ -183,6 +200,7 @@ function Combat.begin(
 	end
 	used[moveId] = start
 	used.busyUntil = start + Combat.open(moveId) / pace
+	used.skillFrom = start + Combat.cancel(moveId) / pace
 	return true
 end
 

@@ -9,6 +9,7 @@ local Lighting = game:GetService("Lighting")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Status = require(Shared.Rules.Status)
 local Map = require(Shared.Data.MapLayout)
+local Vitals = require(script.Parent:WaitForChild("Vitals"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -123,6 +124,7 @@ local function spend(amount: number): boolean
 	rest = 0.6
 	return true
 end
+Vitals.spend = spend
 local speeds: { [string]: Vector3 } = {}
 local dashLocal = Vector3.new(0, 0, -1)
 
@@ -558,7 +560,8 @@ RunService.PreRender:Connect(function(dt: number)
 		saidRush = rush
 		player:SetAttribute("Rush", rush)
 	end
-	camera.FieldOfView = 70 + rush * 13
+	-- FovKick is a jolt from combat, see ShoulderCamera.fov
+	camera.FieldOfView = 70 + rush * 13 + ((player:GetAttribute("FovKick") or 0) :: number)
 	if player:GetAttribute("Effects") ~= false and rush > 0.12 and math.random() < rush then
 		local angle, radius = math.random() * math.pi * 2, math.random(70, 140) / 10
 		local cf = camera.CFrame * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -22)

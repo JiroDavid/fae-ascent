@@ -1,0 +1,73 @@
+--!strict
+-- which move sits on which key. A race holding its own signature weapon fights with its kit (src/shared/Data/Kits):
+-- a combo, four skills and an ultimate. With any other weapon in hand the old weapon combo and the skill tree decide.
+local Items = require("../Data/Items")
+local KitIndex = require("../Data/KitIndex")
+local Combat = require("./Combat")
+local SkillTree = require("./SkillTree")
+local Weapon = require("./Weapon")
+
+local Loadout = {}
+
+Loadout.SLOTS = { "Q", "E", "R", "C", "X" }
+
+function Loadout.kit(race: string?, weaponId: string): KitIndex.Kit?
+	local item, kit = Items[weaponId], KitIndex.kits[race or ""]
+	return if item and kit and item.weaponType == kit.weapon then kit else nil
+end
+
+function Loadout.combo(race: string?, weaponId: string): { string }
+	local kit = Loadout.kit(race, weaponId)
+	return if kit then kit.combo else Weapon.combo(weaponId)
+end
+
+function Loadout.moveOn(race: string?, weaponId: string, skills: SkillTree.State, slot: string): string?
+	local kit = Loadout.kit(race, weaponId)
+	if kit then
+		return kit.slots[slot]
+	end
+	return SkillTree.moveOn(skills, slot)
+end
+
+-- everything a request may ask for: the combo, the air attacks, the keys and (without a kit) the charged swing
+function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State, id: string): boolean
+	local kit = Loadout.kit(race, weaponId)
+	if table.find(Weapon.air(weaponId), id) then
+		return true
+	end
+	if kit then
+		if table.find(kit.combo, id) then
+			return true
+		end
+		for _, slot in Loadout.SLOTS do
+			if kit.slots[slot] == id then
+				return true
+			end
+		end
+		return false
+	end
+	local item = Items[weaponId]
+	if not SkillTree.canUseMove(skills, id, item and item.weaponType) then
+		return false
+	end
+	return Combat.isSkill(id) or id == Weapon.charge(weaponId) or table.find(Weapon.combo(weaponId), id) ~= nil
+end
+
+function Loadout.finishes(race: string?, weaponId: string, id: string): boolean
+	local move = Combat.move(id)
+	return (move ~= nil and move.finisher == true)
+		or (not Loadout.kit(race, weaponId) and Weapon.finishes(weaponId, id))
+end
+
+-- whether a swing of the combo may follow the last one the server saw. The first may always start; one lost request
+-- is forgiven, but nobody can send only finishers
+function Loadout.follows(combo: { string }, last: number?, id: string): (boolean, number?)
+	local i = table.find(combo, id)
+	if not i then
+		return true, nil
+	end
+	local before = last or 0
+	return i == 1 or (i > before and i <= before + 2), i
+end
+
+return Loadout

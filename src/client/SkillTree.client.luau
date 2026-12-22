@@ -21,7 +21,6 @@ local Trees = require(Shared.Data.Trees)
 local Combat = require(Shared.Rules.Combat)
 local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
-local Status = require(Shared.Rules.Status)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Art = require(script.Parent:WaitForChild("SkillArt"))
@@ -1236,11 +1235,10 @@ local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boo
 			row("Also", table.concat(extra, "\n            "))
 		end
 		row("Mana", `{move.mana or 0}`)
-		if move.ultimate then
-			row("Charge", `full in {Status.ULT_TIME}s, faster as your blows land`)
-		else
-			row("Cooldown", seconds(move.cooldown))
+		if move.stamina then
+			row("Stamina", `{move.stamina}`)
 		end
+		row("Cooldown", seconds(move.cooldown))
 	end
 	for _, stat in STATS do
 		local value = skill.bonuses and (skill.bonuses :: any)[stat[1]]
@@ -1313,7 +1311,7 @@ local function describe(p: Progression.Profile, id: string)
 	elseif owned then
 		hint.Text = if skill.kind ~= "attack"
 			then "Learned"
-			elseif ultimate then "Your ultimate sits on X. It charges up while you fight."
+			elseif ultimate then "Your ultimate sits on X."
 			elseif slot then `On {slot}. Press {slot} again to take it off.`
 			else "Pick a key for this attack:"
 	elseif ok then

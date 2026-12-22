@@ -1,6 +1,8 @@
 --!strict
 -- lab only (lab/default.project.json): the test panel's server side. Hold any weapon in any tier, put any skill on a
 -- key, bring the named NPCs into the yard and set the clock. Never part of the main game.
+-- For the animation work: switch race with its weapon and kit in hand, slow motion, free casting, and a performer that
+-- shows any kit move from the outside through the same remote other players are drawn with.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -10,13 +12,17 @@ if not require(Shared:WaitForChild("Features")).Lab then
 	return
 end
 local Items = require(Shared.Data.Items)
+local KitIndex = require(Shared.Data.KitIndex)
+local Races = require(Shared.Data.Races)
 local Skills = require(Shared.Data.Skills)
 local Net = require(Shared.Net)
 local Progression = require(Shared.Rules.Progression)
+local Race = require(Shared.Rules.Race)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
 local PlayerData = require(Services:WaitForChild("PlayerDataService")) :: any
 local CharacterService = require(Services:WaitForChild("CharacterService")) :: any
+local CombatService = require(Services:WaitForChild("CombatService")) :: any
 
 local TIERS = { wood = true, iron = true, fae = true }
 -- where the named NPCs stand, in rows of seven behind the spawn, facing the middle of the lab
@@ -89,6 +95,90 @@ Net.event("LabSkill").OnServerEvent:Connect(function(player: Player, slot: unkno
 	end
 	CharacterService.refresh(player, true)
 	PlayerData.changed(player)
+end)
+
+-- a race with everything it fights with: its own weapon in hand, so its kit is on the keys at once
+Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
+	local p = PlayerData.get(player) :: Progression.Profile?
+	local race = if type(id) == "string" then Races[id] else nil
+	if not race or not p then
+		return
+	end
+	if p.race ~= id then
+		Race.choose(p, id :: string, true)
+	end
+	hold(p, race.training)
+	CharacterService.refresh(player, true)
+	player:SetAttribute("Mana", player:GetAttribute("MaxMana") or 100)
+	PlayerData.changed(player)
+end)
+
+-- slow motion for looking at animation: moves, falling and dummies slow down together, on every machine
+local GRAVITY = workspace.Gravity
+Net.event("LabSpeed").OnServerEvent:Connect(function(_, speed: unknown)
+	if type(speed) ~= "number" or speed ~= speed then
+		return
+	end
+	speed = math.clamp(speed, 0.05, 1)
+	workspace:SetAttribute("LabSpeed", speed)
+	workspace.Gravity = GRAVITY * (speed :: number) ^ 2
+end)
+
+Net.event("LabFree").OnServerEvent:Connect(function(player: Player, on: unknown)
+	player:SetAttribute("LabFree", if on == true then true else nil)
+end)
+
+-- the performer stands east of the dummies and does the moves you ask for
+local STAGE = CFrame.new(0, 3, 14) * CFrame.Angles(0, math.rad(180), 0)
+local building = false
+local function performer(race: string): Model?
+	local old = workspace:FindFirstChild("Performer")
+	if old and old:GetAttribute("Race") == race then
+		return old :: Model
+	end
+	if building then
+		return nil
+	end
+	building = true
+	if old then
+		old:Destroy()
+	end
+	local model =
+		Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	building = false
+	model.Name = "Performer"
+	model:SetAttribute("Race", race)
+	model:SetAttribute("WeaponType", KitIndex.kits[race].weapon)
+	local tint = Races[race].colour
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = if string.find(d.Name, "Left")
+				then Color3.fromRGB(96, 104, 122)
+				else Color3.fromRGB(tint[1], tint[2], tint[3]):Lerp(Color3.fromRGB(150, 150, 156), 0.45)
+			d.Anchored = d.Name == "HumanoidRootPart"
+		end
+	end
+	model:PivotTo(STAGE)
+	model.Parent = workspace
+	CharacterService.armModel(model, race, Races[race].training)
+	return model
+end
+
+Net.event("LabPerform").OnServerEvent:Connect(function(_, id: unknown)
+	for race, kit in KitIndex.kits do
+		if type(id) == "string" and kit.moves[id] then
+			local fresh = workspace:FindFirstChild("Performer")
+			local model = performer(race)
+			if model then
+				if model ~= fresh then
+					-- the clients have to see the body before they can pose it
+					task.wait(1)
+				end
+				CombatService.show(model, id, workspace:GetAttribute("LabSpeed") or 1)
+			end
+			return
+		end
+	end
 end)
 
 local function bringNpcs()

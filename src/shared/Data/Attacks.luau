@@ -58,7 +58,7 @@ local FORMS: { [string]: { range: number, width: number?, ahead: number?, arc: b
 -- by place in the list: the first nine open on ranks 1 to 3, the tenth is the ultimate
 -- damage follows the cooldown, so a slow attack hits as hard as it waits and no place deals more each second
 -- the masteries on the higher ranks make them grow; src/shared/Rules/Balance.luau checks that races stay level
-local COOLDOWN = { 5, 6, 8, 8, 10, 12, 12, 14, 16, 32 }
+local COOLDOWN = { 5, 6, 8, 8, 10, 12, 12, 14, 16, 60 }
 local PER_SECOND = 0.5
 local POWER = table.create(#COOLDOWN, 0)
 for i, cooldown in COOLDOWN do
@@ -78,7 +78,8 @@ local RACE_POWER: { [string]: number } = {
 	terran = 0.9,
 	forgekin = 0.92,
 }
-local MANA = { 18, 20, 24, 26, 30, 34, 38, 42, 46, 40 }
+local MANA = { 18, 20, 24, 26, 30, 34, 38, 42, 46, 60 }
+local ULTIMATE_STAMINA = 40
 local SPEED = 1.2
 local WAVE_GAP = 0.28
 
@@ -953,6 +954,7 @@ function Attacks.fill(moves: { [string]: any })
 				stack = extra.stack,
 				linger = linger,
 				ultimate = if rank == #list then true else nil,
+				stamina = if rank == #list then ULTIMATE_STAMINA else nil,
 			}
 		end
 	end

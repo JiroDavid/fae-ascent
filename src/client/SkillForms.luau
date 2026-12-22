@@ -1062,7 +1062,7 @@ end
 
 ---------------------------------------------------------------- what an attack does for yourself
 
-local SkillForms = {}
+local SkillForms = { ELEMENTS = ELEMENTS }
 
 function SkillForms.mend(root: BasePart)
 	local green, pale = rgb(120, 235, 130), rgb(226, 255, 214)

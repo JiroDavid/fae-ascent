@@ -51,7 +51,7 @@ local function edge(from: number, to: number, energy: Color3, linger: number): B
 	return blade
 end
 
-local function arm(char: Model, character: Progression.Profile, tier: string?)
+local function arm(char: Model, raceId: string, id: string, tier: string?)
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	local function attach(p: BasePart, offset: CFrame, hand: BasePart)
 		p.Anchored = false
@@ -67,12 +67,11 @@ local function arm(char: Model, character: Progression.Profile, tier: string?)
 		weld.Parent = p
 		p.Parent = char
 	end
-	local id = character.weapon.id
 	for _, piece in ItemModel.build(id, tier) do
 		piece.part.Name = "Weapon"
 		attach(piece.part, piece.offset, if piece.left then left else right)
 	end
-	local race = Races[character.race]
+	local race = Races[raceId]
 	local glow = race and race.glow
 	local energy = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
 	local look = ItemModel.look(id)
@@ -87,6 +86,10 @@ local function arm(char: Model, character: Progression.Profile, tier: string?)
 end
 
 local CharacterService = {}
+
+-- for bodies that are not players, like the lab's performer
+CharacterService.armModel = arm
+
 local busy: { [Player]: boolean } = {}
 -- a tier shown instead of the item's own, so the lab can hold every tier of a weapon
 local previewTier: { [Player]: string } = {}
@@ -129,7 +132,7 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 		char:SetAttribute("Held", held)
 		disarm(char)
 		if id ~= "" then
-			arm(char, character, tier)
+			arm(char, character.race, id, tier)
 		end
 	end
 end

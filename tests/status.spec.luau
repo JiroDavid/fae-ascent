@@ -31,10 +31,4 @@ return {
 		assert(math.abs(Status.incoming(100, 0.5, 0.4, 0) - 30) < 1e-6)
 		assert(math.abs(Status.incoming(100, 0.6, 0.6, -0.4) - 20) < 1e-6)
 	end,
-	["an ultimate fills in its own time, faster when blows land, and stops at full"] = function()
-		assert(math.abs(Status.charge(0, Status.ULT_TIME / 2, 0) - 50) < 1e-6)
-		assert(Status.charge(50, 0, 5) > 50)
-		assert(Status.charge(99, 10, 10) == 100)
-		assert(Status.ready(100) and not Status.ready(99.9) and not Status.ready(nil))
-	end,
 }

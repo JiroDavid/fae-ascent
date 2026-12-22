@@ -1,0 +1,564 @@
+--!strict
+-- the one place that shows "somebody does move X": the animation, the timeline of the kit (effects, sound, trail, shake,
+-- view, hit stop, body movement) and the way out. Combat.client runs it for you, OtherPlayers.client for everyone else
+-- (told by the server's Cast remote). It draws only: damage is the server's, from the same times.
+--
+-- two clocks: time runs with the server and decides when the next move may start, shown is the pose on screen.
+-- Hit stop holds shown, afterwards it runs a little faster until it has caught up.
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local ClipIndex = require(Shared.Data.ClipIndex)
+local HeldWeapons = require(Shared.Data.HeldWeapons)
+local KitIndex = require(Shared.Data.KitIndex)
+local Moves = require(Shared.Data.Moves)
+local Races = require(Shared.Data.Races)
+local Swings = require(Shared.Data.Swings)
+local Clip = require(Shared.Rules.Clip)
+local Combat = require(Shared.Rules.Combat)
+local Client = script.Parent
+local Bolts = require(Client:WaitForChild("Bolts"))
+local ClipPlayer = require(Client:WaitForChild("ClipPlayer"))
+local Fx = require(Client:WaitForChild("SkillFx"))
+local FxContext = require(Client:WaitForChild("FxContext"))
+local Rig = require(Client:WaitForChild("Rig"))
+local ShoulderCamera = require(Client:WaitForChild("ShoulderCamera"))
+local SkillForms = require(Client:WaitForChild("SkillForms"))
+local SwingFx = require(Client:WaitForChild("SwingFx"))
+local KitFx = Client:WaitForChild("KitFx")
+
+local player = Players.LocalPlayer
+
+local BLEND_IN, BLEND_OUT = 0.05, 0.14
+-- how much faster the pose runs while it catches up after hit stop, and how much it still creeps during it
+local CATCH_UP, CREEP = 0.25, 0.04
+local EARSHOT = 140
+local SOUNDS: { [string]: number } = { whoosh = 7118966167, impact = 128314503038887, chime = 8454586330 }
+local VIOLET = Color3.fromRGB(150, 70, 255)
+
+type Beat = { at: number, event: Moves.TimelineEvent, hit: number }
+export type Cast = {
+	id: string,
+	rule: Moves.Move,
+	char: Model,
+	root: BasePart,
+	mine: boolean,
+	clip: Clip.Clip?,
+	parts: { { swing: string, at: number, speed: number } },
+	part: number,
+	from: Rig.Pose?,
+	guard: any,
+	snapshot: ClipPlayer.Turns?,
+	pace: number,
+	speed: number,
+	time: number,
+	shown: number,
+	hold: number,
+	age: number,
+	beats: { Beat },
+	next: number,
+	struck: number,
+	strikes: { number },
+	count: number,
+	touched: boolean,
+	reach: number,
+	colour: Color3,
+	dash: { left: number, velocity: Vector3 }?,
+	hang: number,
+	drop: number?,
+	ends: { () -> () },
+	over: boolean,
+	onStrike: ((number, { Model }) -> ())?,
+}
+export type Options = {
+	mine: boolean?,
+	-- how fast the move runs: haste times the lab's slow motion
+	pace: number?,
+	-- seconds of the move that are already over
+	late: number?,
+	reach: number?,
+	-- the pose the old swings start from
+	from: Rig.Pose?,
+	worn: ClipPlayer.Worn?,
+	-- your own weapon landing: which hit, and who is inside its area right now
+	onStrike: ((number, { Model }) -> ())?,
+}
+
+local Casts = {}
+
+-- the lab's slow motion, 1 everywhere else
+function Casts.speed(): number
+	return (workspace:GetAttribute("LabSpeed") :: number?) or 1
+end
+
+local output: AudioDeviceOutput? = nil
+function Casts.sound(what: string | number, volume: number, pitch: number, from: Vector3?)
+	local id = if type(what) == "number" then what else SOUNDS[what]
+	if not id then
+		warn(`Casts: no sound is called {what}`)
+		return
+	end
+	if player:GetAttribute("Sfx") == false then
+		return
+	end
+	if from then
+		volume *= math.clamp(1 - (from - workspace.CurrentCamera.CFrame.Position).Magnitude / EARSHOT, 0, 1)
+		if volume <= 0.01 then
+			return
+		end
+	end
+	local out = output or Instance.new("AudioDeviceOutput")
+	output, out.Parent = out, script
+	local source, wire = Instance.new("AudioPlayer"), Instance.new("Wire")
+	source.Asset, source.Volume, source.PlaybackSpeed = `rbxassetid://{id}`, volume, pitch
+	wire.SourceInstance, wire.TargetInstance, wire.Parent = source, out, source
+	source.Parent = script
+	source:Play()
+	Debris:AddItem(source, 6)
+end
+
+function Casts.trail(char: Model, on: boolean)
+	for _, blade in char:GetChildren() do
+		local trail = blade.Name == "Blade" and blade:FindFirstChild("BladeTrail")
+		if trail and trail:IsA("Trail") then
+			trail.Enabled = on
+		end
+	end
+end
+
+local effects: { [string]: any } = {}
+local function effectsOf(race: string): any
+	if effects[race] == nil then
+		local module = KitFx:FindFirstChild(race)
+		local ok, found = pcall(require, module)
+		if not ok then
+			warn(`Casts: KitFx/{race} does not load: {found}`)
+		end
+		effects[race] = if ok then found else false
+	end
+	return effects[race]
+end
+
+local function colourOf(rule: Moves.Move, race: string?): Color3
+	local kin = Races[race or ""]
+	local glow = kin and kin.glow
+	if glow then
+		return Color3.fromRGB(glow[1], glow[2], glow[3])
+	end
+	local element = SkillForms.ELEMENTS[rule.element or ""]
+	return if element then element.main else VIOLET
+end
+
+local function floorUnder(root: BasePart, char: Model): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances =
+		{ char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -60, 0), params)
+	return if hit then hit.Position else root.Position - Vector3.new(0, 3, 0)
+end
+
+-- the trail strip knows how long the blade is
+local function tipOf(char: Model, hand: CFrame, weapon: string?): Vector3
+	local blade = char:FindFirstChild("Blade")
+	if blade and blade:IsA("BasePart") then
+		return (blade.CFrame * CFrame.new(0, 0, -blade.Size.Z / 2)).Position
+	end
+	local set = HeldWeapons.types[weapon or ""]
+	local mesh = set and set.wood and set.wood[1]
+	local far = if mesh then mesh.at[3] - mesh.size[3] / 2 else -3
+	return (hand * CFrame.new(0, 0, far)).Position
+end
+
+local function context(cast: Cast, index: number): FxContext.Context
+	local char, root = cast.char, cast.root
+	local kit = KitIndex.kits[cast.rule.kit or ""]
+	local weapon = kit and kit.weapon
+	local function hand(): CFrame
+		-- the lute is held by its neck in the left hand
+		local part = char:FindFirstChild(if weapon == "lute" then "LeftHand" else "RightHand") :: BasePart?
+		return if part then part.CFrame else root.CFrame
+	end
+	return {
+		cf = root.CFrame,
+		floor = floorUnder(root, char),
+		char = char,
+		root = root,
+		id = cast.id,
+		move = cast.rule,
+		index = index,
+		count = cast.count,
+		reach = cast.reach,
+		colour = cast.colour,
+		mine = cast.mine,
+		speed = cast.speed,
+		hand = hand,
+		tip = function()
+			return tipOf(char, hand(), weapon)
+		end,
+		cleanup = function(run: () -> ())
+			if cast.over then
+				run()
+			else
+				table.insert(cast.ends, run)
+			end
+		end,
+	}
+end
+
+local function afterImage(char: Model, colour: Color3)
+	for _, p in char:GetChildren() do
+		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then
+			local ghost = Fx.neon(p.Size, p.CFrame, colour)
+			ghost.Transparency = 0.6
+			Fx.fade(ghost, 0.4, { Size = p.Size * 0.5 })
+		end
+	end
+end
+
+local function dash(cast: Cast, distance: number, over: number)
+	local root = cast.root
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances =
+		{ cast.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	local look = root.CFrame.LookVector
+	local hit = workspace:Raycast(root.Position, look * distance, params)
+	if hit then
+		distance = math.max(hit.Distance - 2, 0)
+	end
+	if over <= 0 then
+		root.CFrame += look * distance
+	else
+		cast.dash = { left = over / cast.speed, velocity = look * distance / over * cast.speed }
+	end
+end
+
+-- everybody whose middle is inside the area of a move right now, the same test the server makes
+function Casts.touching(id: string, cf: CFrame, reach: number): { Model }
+	local out = {}
+	for _, folder in { workspace:FindFirstChild("Mobs"), workspace:FindFirstChild("Dummies") } :: { any } do
+		for _, model in folder:GetChildren() do
+			local target = model:FindFirstChild("HumanoidRootPart")
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			if target and hum and hum.Health > 0 then
+				local rel = cf:PointToObjectSpace(target.Position)
+				if Combat.hits(id, rel.X, rel.Y, rel.Z, reach) then
+					table.insert(out, model)
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function fire(cast: Cast, beat: Beat)
+	local event, root = beat.event, cast.root
+	if event.trail ~= nil then
+		Casts.trail(cast.char, event.trail)
+	end
+	if event.sound then
+		Casts.sound(
+			event.sound,
+			event.volume or 0.6,
+			(event.pitch or 1) * math.sqrt(cast.speed),
+			if cast.mine then nil else root.Position
+		)
+	end
+	-- before the effect, so a dash is drawn from where it ends and an after image from where it began
+	if event.dash then
+		afterImage(cast.char, cast.colour)
+		if cast.mine then
+			dash(cast, event.dash, event.over or 0)
+		end
+	end
+	if event.fx then
+		local race = cast.rule.kit :: string
+		local run = effectsOf(race) and effectsOf(race)[event.fx]
+		if run then
+			-- its own thread, so a broken effect cannot stop the fight
+			task.spawn(run, context(cast, beat.hit))
+		else
+			warn(`Casts: KitFx/{race} has no {event.fx}`)
+		end
+	end
+	if not cast.mine then
+		return
+	end
+	if event.shake then
+		ShoulderCamera.kick(event.shake)
+	end
+	if event.fov then
+		ShoulderCamera.fov(event.fov)
+	end
+	if event.punch then
+		ShoulderCamera.punch(event.punch[1] or 0, event.punch[2] or 0, event.punch[3] or 0)
+	end
+	if event.stop and (cast.touched or event.always) then
+		cast.hold = math.max(cast.hold, event.stop)
+	end
+	local speed, look = cast.speed, root.CFrame.LookVector
+	if event.leap then
+		local ahead = look * (event.push or 0) * speed
+		root.AssemblyLinearVelocity = Vector3.new(ahead.X, event.leap * speed, ahead.Z)
+	elseif event.push then
+		root.AssemblyLinearVelocity += look * event.push * speed
+	end
+	if event.hang then
+		cast.hang, cast.drop = event.hang / speed, event.drop
+	elseif event.drop then
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(v.X, -event.drop * speed, v.Z)
+	end
+end
+
+-- moves from before the kits have no timeline, they are drawn the way Combat.client draws your own
+local function oldStrike(cast: Cast, index: number)
+	local rule, cf = cast.rule, cast.root.CFrame
+	local swing = Swings.moves[cast.id]
+	if rule.form then
+		SkillForms.play(cf, rule, 1 + cast.reach, index, cast.count)
+	elseif swing and swing.fx and (SwingFx :: any)[swing.fx] then
+		(SwingFx :: any)[swing.fx](cf, swing, cast.colour, index)
+	elseif Fx.skills[string.upper(string.sub(cast.id, 1, 1)) .. string.sub(cast.id, 2)] then
+		Fx.skills[string.upper(string.sub(cast.id, 1, 1)) .. string.sub(cast.id, 2)](cast.root, 1 + cast.reach)
+	end
+	Casts.sound("impact", 0.5, 0.9, cast.root.Position)
+end
+
+function Casts.start(char: Model, id: string, weapon: string?, race: string?, options: Options): Cast?
+	local rule = Moves[id]
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not rule or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local clip = ClipIndex.get(rule.kit, rule.clip)
+	local hits = Combat.hitTimes(id)
+	local beats: { Beat } = {}
+	for _, event in rule.timeline or {} do
+		local at = Clip.moment(event.at, hits, clip and clip.marks, rule)
+		if at then
+			local hit = if type(event.at) == "string" then tonumber(string.match(event.at, "^hit(%d+)$")) else nil
+			table.insert(beats, { at = math.max(0, at + (event.offset or 0)), event = event, hit = hit or 0 })
+		else
+			warn(`Casts: {id} has nothing called {event.at}`)
+		end
+	end
+	table.sort(beats, function(a, b)
+		return a.at < b.at
+	end)
+	local parts = rule.parts or (if Swings.moves[id] then { { swing = id, at = 0, speed = 1 } } else {})
+	local late = options.late or 0
+	return {
+		id = id,
+		rule = rule,
+		char = char,
+		root = root,
+		mine = options.mine == true,
+		clip = clip,
+		parts = parts,
+		part = 1,
+		from = options.from,
+		guard = Swings.guards[weapon or "blade"] or Swings.guards.blade,
+		snapshot = options.worn and ClipPlayer.snapshot(options.worn),
+		pace = options.pace or 1,
+		speed = Casts.speed(),
+		time = late,
+		shown = late,
+		hold = 0,
+		age = 0,
+		beats = beats,
+		next = 1,
+		struck = 0,
+		strikes = Combat.strikes(id),
+		count = #hits,
+		touched = false,
+		reach = options.reach or 0,
+		colour = colourOf(rule, rule.kit or race),
+		hang = 0,
+		ends = {},
+		over = false,
+		onStrike = options.onStrike,
+	}
+end
+
+-- ends a move, at its end or in the middle
+function Casts.stop(cast: Cast)
+	if cast.over then
+		return
+	end
+	cast.over = true
+	Casts.trail(cast.char, false)
+	for _, run in cast.ends do
+		task.spawn(run)
+	end
+	if cast.dash then
+		cast.dash = nil
+		if cast.mine then
+			cast.root.AssemblyLinearVelocity *= Vector3.new(0.25, 1, 0.25)
+		end
+	end
+end
+
+local function strikes(cast: Cast)
+	while cast.struck < #cast.strikes and cast.shown >= cast.strikes[cast.struck + 1] do
+		cast.struck += 1
+		local index = cast.struck
+		local bolt = cast.rule.bolt
+		cast.touched = false
+		if cast.mine then
+			local touched = if bolt then {} else Casts.touching(cast.id, cast.root.CFrame, cast.reach)
+			cast.touched = #touched > 0
+			if cast.onStrike then
+				cast.onStrike(index, touched)
+			end
+		elseif bolt then
+			Bolts.fire(bolt, cast.root.CFrame, nil, bolt.reach * (1 + cast.reach))
+		end
+		if not cast.rule.kit then
+			oldStrike(cast, index)
+		end
+	end
+end
+
+local function movement(cast: Cast, dt: number)
+	if not cast.mine then
+		return
+	end
+	local root = cast.root
+	local now = cast.dash
+	if now then
+		now.left -= dt
+		if now.left <= 0 then
+			cast.dash = nil
+			root.AssemblyLinearVelocity *= Vector3.new(0.2, 1, 0.2)
+		else
+			root.AssemblyLinearVelocity = Vector3.new(now.velocity.X, root.AssemblyLinearVelocity.Y, now.velocity.Z)
+		end
+	end
+	if cast.hang > 0 then
+		cast.hang -= dt
+		local v = root.AssemblyLinearVelocity
+		local drop = cast.drop
+		root.AssemblyLinearVelocity =
+			Vector3.new(v.X * 0.9, if cast.hang <= 0 and drop then -drop * cast.speed else 0, v.Z * 0.9)
+	end
+end
+
+-- the old swings, for moves without a clip
+local function swung(cast: Cast, rig: Rig.Rig, base: Rig.Pose?, own: number): ClipPlayer.Turns?
+	local parts = cast.parts
+	if #parts == 0 then
+		return nil
+	end
+	local coming = parts[cast.part + 1]
+	if coming and cast.shown >= coming.at then
+		cast.from = Rig.settle(
+			Rig.sample(
+				rig,
+				Swings.moves[parts[cast.part].swing],
+				(coming.at - parts[cast.part].at) * parts[cast.part].speed,
+				cast.from or Rig.still(rig, cast.guard)
+			)
+		)
+		cast.part += 1
+	end
+	local part = parts[cast.part]
+	local swing = Swings.moves[part.swing]
+	local pose = Rig.sample(
+		rig,
+		swing,
+		math.min((cast.shown - part.at) * part.speed, swing.duration),
+		cast.from or Rig.still(rig, cast.guard)
+	)
+	if base and own < 1 then
+		pose = table.clone(pose)
+		pose.rightFoot = Rig.mix(base.rightFoot, pose.rightFoot, own)
+		pose.leftFoot = Rig.mix(base.leftFoot, pose.leftFoot, own)
+	end
+	return Rig.solve(rig, pose)
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- one frame. base is the walking or standing pose under the move, planted is 1 standing and 0 walking.
+-- false when the move is over
+function Casts.step(
+	cast: Cast,
+	rig: Rig.Rig?,
+	worn: ClipPlayer.Worn,
+	base: Rig.Pose?,
+	planted: number,
+	dt: number
+): boolean
+	if cast.over then
+		return false
+	end
+	local run = dt * cast.pace
+	cast.time += run
+	cast.age += run
+	if cast.hold > 0 then
+		cast.hold -= run
+		cast.shown += run * CREEP
+	else
+		cast.shown += run
+		if cast.shown < cast.time then
+			cast.shown = math.min(cast.time, cast.shown + run * CATCH_UP)
+		end
+	end
+	-- a slow frame may jump over several beats, each still happens once and in order
+	repeat
+		local beat = cast.beats[cast.next]
+		local strike = cast.strikes[cast.struck + 1]
+		-- the blow decides who was touched before its own beat asks for hit stop
+		if strike and cast.shown >= strike and (not beat or strike <= beat.at + 1e-6) then
+			strikes(cast)
+			continue
+		end
+		if beat and cast.shown >= beat.at then
+			cast.next += 1
+			fire(cast, beat)
+			continue
+		end
+		break
+	until false
+	movement(cast, dt)
+
+	local length = cast.rule.duration
+	if cast.shown >= length then
+		Casts.stop(cast)
+		return false
+	end
+	if not rig then
+		return true
+	end
+	local own = if cast.rule.legs == "walk" then planted else 1
+	local under = base and Rig.solve(rig, base)
+	local out: ClipPlayer.Turns?
+	if cast.clip then
+		out = ClipPlayer.sample(cast.clip, cast.shown)
+		if under then
+			ClipPlayer.walk(out, under, 1 - own)
+		end
+	else
+		out = swung(cast, rig, base, own)
+	end
+	if not out then
+		return true
+	end
+	if under then
+		out = ClipPlayer.blend(under, out, smooth((length - cast.shown) / BLEND_OUT))
+	end
+	if cast.snapshot and cast.age < BLEND_IN then
+		out = ClipPlayer.blend(cast.snapshot, out, smooth(cast.age / BLEND_IN))
+	end
+	ClipPlayer.write(rig, worn, out)
+	return true
+end
+
+return Casts

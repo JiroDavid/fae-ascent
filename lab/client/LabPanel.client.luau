@@ -1,6 +1,7 @@
 --!strict
 -- lab only: L opens the test panel. Hold every weapon type in every tier, put any skill of your race on a key,
 -- switch race, bring the named NPCs into the yard and set the clock. Server side is lab/server/Lab.server.luau.
+-- The strip at the top left stays on screen: races, slow motion (0.1x to 1x) and free casting for looking at animation.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +10,8 @@ if not require(Shared:WaitForChild("Features")).Lab then
 	return
 end
 local Items = require(Shared.Data.Items)
+local ClipIndex = require(Shared.Data.ClipIndex)
+local KitIndex = require(Shared.Data.KitIndex)
 local Races = require(Shared.Data.Races)
 local Skills = require(Shared.Data.Skills)
 local Net = require(Shared.Net)
@@ -21,7 +24,10 @@ local weaponEvent = Net.event("LabWeapon")
 local skillEvent = Net.event("LabSkill")
 local npcEvent = Net.event("LabNpcs")
 local clockEvent = Net.event("LabClock")
-local chooseRace = Net.event("ChooseRace")
+local raceEvent = Net.event("LabRace")
+local speedEvent = Net.event("LabSpeed")
+local freeEvent = Net.event("LabFree")
+local performEvent = Net.event("LabPerform")
 
 local TIERS = { "wood", "iron", "fae" }
 local KEYS = { "Q", "E", "R", "C" }
@@ -112,7 +118,7 @@ for _, id in weapons do
 end
 
 -- races, then the attacks of the current race on any key
-heading("Race")
+heading("Race (puts its own weapon in your hand and its kit on the keys)")
 local raceIds = {}
 for id in Races do
 	table.insert(raceIds, id)
@@ -126,7 +132,7 @@ for start = 1, #raceIds, perRow do
 	for i = start, math.min(start + perRow - 1, #raceIds) do
 		local id = raceIds[i]
 		button(r, Races[id].name, (i - start) * 118, 110, function()
-			chooseRace:FireServer(id)
+			raceEvent:FireServer(id)
 			status.Text = `race {Races[id].name}`
 		end)
 	end
@@ -148,7 +154,46 @@ button(w, "Clock runs", 380, 110, function()
 	clockEvent:FireServer(nil)
 end)
 
-heading("Skills of your race (the first press learns the whole tree)")
+heading("Kit moves of your race: Show lets the performer do it")
+local kitRows: { Frame } = {}
+local kitOrder = order
+order += 40
+local function showKit(race: string)
+	for _, r in kitRows do
+		r:Destroy()
+	end
+	table.clear(kitRows)
+	local kit = KitIndex.kits[race]
+	if not kit then
+		return
+	end
+	local lines = {}
+	for i, id in kit.combo do
+		table.insert(lines, { `M1 {i}`, id })
+	end
+	for _, slot in { "Q", "E", "R", "C", "X" } do
+		table.insert(lines, { slot, kit.slots[slot] })
+	end
+	for i, line in lines do
+		local move = kit.moves[line[2]]
+		local r = row(30)
+		r.LayoutOrder = kitOrder + i
+		table.insert(kitRows, r)
+		local clip = ClipIndex.get(race, move.clip)
+		local price = if move.mana then `  {move.cooldown}s  {move.mana} mana  {move.stamina} stamina` else ""
+		Theme.text(r, {
+			Text = `{line[1]}   {move.name}   {if clip then "clip" else "NO CLIP YET"}   hit {move.hit}s of {move.duration}s{price}`,
+			TextSize = 13,
+			Size = UDim2.new(0, 560, 1, 0),
+		})
+		button(r, "Show", 580, 90, function()
+			performEvent:FireServer(line[2])
+			status.Text = `performer: {move.name}`
+		end)
+	end
+end
+
+heading("Old skill tree attacks (only used with a weapon that is not the race's own)")
 local skillRows: { Frame } = {}
 local shownRace: string? = nil
 local function showSkills(race: string)
@@ -193,7 +238,65 @@ end
 
 Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: { race: string } })
 	showSkills(data.character.race)
+	showKit(data.character.race)
 end)
+
+-- always on screen, so nothing has to be opened while testing
+local bar = Theme.make(
+	"ScreenGui",
+	{ Name = "LabBar", ResetOnSpawn = false, DisplayOrder = 3 },
+	player:WaitForChild("PlayerGui")
+)
+local strip = Theme.make("Frame", {
+	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 8, 0.5, 0),
+	Size = UDim2.fromOffset(96, 460),
+}, bar)
+Theme.make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, strip)
+local function chip(name: string, text: string, colour: Color3, at: number, onClick: () -> ()): TextButton
+	local b = Theme.make("TextButton", {
+		Name = name,
+		Text = text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = colour,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		LayoutOrder = at,
+		Size = UDim2.fromOffset(92, 24),
+	}, strip)
+	Theme.make("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
+	b.Activated:Connect(onClick)
+	return b
+end
+for i, id in raceIds do
+	local c = Races[id].colour
+	chip(id, Races[id].name, Color3.fromRGB(c[1], c[2], c[3]):Lerp(Color3.new(), 0.25), i, function()
+		raceEvent:FireServer(id)
+	end)
+end
+local SLATE, ON = Color3.fromRGB(58, 64, 78), Color3.fromRGB(214, 140, 50)
+local speeds: { [number]: TextButton } = {}
+for i, speed in { 1, 0.5, 0.25, 0.1 } do
+	speeds[speed] = chip(`speed{i}`, `{speed}x speed`, SLATE, 20 + i, function()
+		speedEvent:FireServer(speed)
+	end)
+end
+local freeChip = chip("free", "Free casting", SLATE, 30, function()
+	freeEvent:FireServer(player:GetAttribute("LabFree") ~= true)
+end)
+local function light()
+	local now = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	for speed, b in speeds do
+		b.BackgroundColor3 = if math.abs(speed - now) < 1e-3 then ON else SLATE
+	end
+	freeChip.BackgroundColor3 = if player:GetAttribute("LabFree") == true then ON else SLATE
+end
+workspace:GetAttributeChangedSignal("LabSpeed"):Connect(light)
+player:GetAttributeChangedSignal("LabFree"):Connect(light)
+light()
 
 local opener = Theme.make("ScreenGui", { Name = "LabButton", ResetOnSpawn = false, DisplayOrder = 3 }, gui.Parent)
 local open = Theme.make("TextButton", {

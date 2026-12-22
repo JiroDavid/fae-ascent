@@ -1,6 +1,7 @@
 --!strict
 local Attacks = require("./Attacks")
 local ComboTimings = require("./ComboTimings")
+local KitIndex = require("./KitIndex")
 
 -- line offsets are in studs from the attacker: front is how far ahead it reaches, back how far behind
 export type Shape =
@@ -82,8 +83,62 @@ export type Move = {
 	-- how many burns of the same player may run on one target, 1 when left out
 	stack: number?,
 	linger: Linger?,
-	-- charges up instead of cooling down and sits on its own key
+	-- the big one: a long cooldown and a high price, and a key of its own
 	ultimate: boolean?,
+	-- stamina on top of the mana, kept by the server in Rules/Stamina
+	stamina: number?,
+	-- when a skill may cut this move short, the same as open when left out
+	cancel: number?,
+
+	-- only moves of a kit have the rest, see src/shared/Data/Kits and docs/combat/AUTHORING.md
+	-- the race whose kit it belongs to, filled in by KitIndex
+	kit: string?,
+	name: string?,
+	about: string?,
+	-- the animation in Data/Clips/<race>; until it exists the weapon swings in parts are played
+	clip: string?,
+	-- clip keeps the clip's legs all the way, walk lets them walk under the swing while moving
+	legs: ("clip" | "walk")?,
+	-- how fast you may walk until the move opens, 0.35 is a third of your speed (the default)
+	burden: number?,
+	-- closes the combo and counts as a finisher
+	finisher: boolean?,
+	-- how a training dummy takes the hit: light, heavy, launch or slam
+	react: string?,
+	timeline: { TimelineEvent }?,
+}
+
+-- what happens during a move besides damage. at is seconds or a name (hit1, windup, recover, open, end or any mark of
+-- the clip), offset moves it. One event may do several things at once
+-- shake, fov, punch, stop and everything that moves the body only run for the player who casts
+export type TimelineEvent = {
+	at: number | string,
+	offset: number?,
+	-- a function of src/client/KitFx/<race>.luau
+	fx: string?,
+	-- whoosh, impact, chime or an asset id
+	sound: (string | number)?,
+	pitch: number?,
+	volume: number?,
+	trail: boolean?,
+	shake: number?,
+	-- degrees the view opens up, or closes in when less than zero, and springs back
+	fov: number?,
+	-- a jolt of the camera in degrees: pitch, yaw, roll
+	punch: { number }?,
+	-- seconds the blow freezes when it touches somebody; always freezes without a hit too
+	stop: number?,
+	always: boolean?,
+	-- studs a second forward, on top of what the body does
+	push: number?,
+	-- studs forward over some seconds, stops at walls; without over it is a blink
+	dash: number?,
+	over: number?,
+	-- studs a second up, and forward with push
+	leap: number?,
+	-- seconds of hanging in the air, then studs a second straight down
+	hang: number?,
+	drop: number?,
 }
 
 local Moves: { [string]: Move } = {
@@ -464,5 +519,6 @@ local Moves: { [string]: Move } = {
 
 ComboTimings.fill(Moves)
 Attacks.fill(Moves)
+KitIndex.fill(Moves)
 
 return Moves
