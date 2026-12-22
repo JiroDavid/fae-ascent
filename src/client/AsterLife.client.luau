@@ -201,8 +201,9 @@ for i = 1, POOL do
 	local p = holder("AsterLamp", Vector3.new(0, -500, 0), Vector3.one * 0.2)
 	local l = Instance.new("PointLight")
 	l.Color = LAMP
-	-- above LightShadows' 30-stud cap, so the pool keeps its full reach
-	l.Range = 32
+	-- 32 washed whole upper floors and the paving round a door lantern (Garden Lane timber house); 18 keeps each pool
+	-- on its own doorway and lamp foot (night shots 2026-12-22, Review0721_swarm/a1c)
+	l.Range = 18
 	l.Brightness = 0
 	l.Shadows = false
 	l.Enabled = false
