@@ -74,4 +74,31 @@ return {
 		local s = Progression.stats(3)
 		assert(s.maxHealth == 120 and s.power == 14)
 	end,
+	["a new account starts on High graphics"] = function()
+		local a = Progression.newAccount()
+		assert(a.version == 2 and a.settings.graphics == "High")
+	end,
+	["an account from before settings gets High and keeps everything else"] = function()
+		local a = Progression.newAccount() :: any
+		a.version, a.settings, a.gems, a.spins, a.active = 1, nil, 37, 4, 2
+		a.codes.LAUNCH = true
+		a.slots[2] = Progression.newProfile()
+		a.slots[1].coins = 90
+		Progression.migrateAccount(a)
+		assert(a.version == 2 and a.settings.graphics == "High")
+		assert(a.gems == 37 and a.spins == 4 and a.active == 2 and a.codes.LAUNCH and #a.slots == 2)
+		assert(a.slots[1].coins == 90)
+	end,
+	["a saved graphics level survives migration, a broken one becomes High"] = function()
+		local a = Progression.newAccount() :: any
+		a.settings.graphics = "Low"
+		Progression.migrateAccount(a)
+		assert(a.settings.graphics == "Low")
+		a.settings.graphics = "Potato"
+		Progression.migrateAccount(a)
+		assert(a.settings.graphics == "High")
+		a.settings = "junk"
+		Progression.migrateAccount(a)
+		assert(a.settings.graphics == "High")
+	end,
 }

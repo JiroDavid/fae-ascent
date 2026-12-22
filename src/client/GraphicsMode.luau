@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rules = require(ReplicatedStorage:WaitForChild("Shared").Rules.Graphics)
+local Net = require(ReplicatedStorage.Shared.Net)
 local LookBlend = require(script.Parent:WaitForChild("LookBlend"))
 
 local player = Players.LocalPlayer
@@ -59,7 +60,8 @@ local function apply(preset: Rules.Preset)
 	end
 end
 
--- the player attribute is the one switch: the menu writes it, and so can a dev tool or a later save hook
+-- the player attribute is the one switch: the server sets it from the save on join, the menu
+-- writes it and sends it to be saved
 local function changed()
 	local level = Rules.load(player)
 	if level == GraphicsMode.level then
@@ -74,9 +76,25 @@ local function changed()
 end
 player:GetAttributeChangedSignal(Rules.ATTRIBUTE):Connect(changed)
 
+-- the server saves the choice but takes at most Rules.PER_SECOND a second, so quick clicks are sent as one, the last
+local unsent: string? = nil
+local lastSent = -math.huge
+local function send()
+	local level = unsent
+	unsent = nil
+	if level then
+		lastSent = os.clock()
+		Net.event(Rules.REMOTE):FireServer(level)
+	end
+end
+
 function GraphicsMode.set(level: unknown)
-	Rules.save(player, level)
+	local waiting = unsent ~= nil
+	unsent = Rules.save(player, level)
 	changed()
+	if not waiting then
+		task.delay(math.max(0, lastSent + 1 / Rules.PER_SECOND + 0.05 - os.clock()), send)
+	end
 end
 
 -- a level chosen earlier this session (the attribute outlives respawns) is put back

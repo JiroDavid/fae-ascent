@@ -1,13 +1,18 @@
 --!strict
 -- the player's Graphics setting (Menu > Settings): High is the game as designed, Medium and Low trade detail for frame
--- time. Only the client applies it. Every High value equals the constant the scripts used before the setting existed,
+-- time. Only the client applies it; the server keeps the choice in the save (settings.graphics). Every High value equals the constant the scripts used before the setting existed,
 -- so High changes nothing.
+local RateLimit = require("./RateLimit")
+
 local Graphics = {}
 
 Graphics.LEVELS = { "High", "Medium", "Low" }
 Graphics.DEFAULT = "High"
--- the player attribute that holds the choice for this session
+-- the player attribute that holds the choice: the server sets it from the save on join, the menu changes it
 Graphics.ATTRIBUTE = "Graphics"
+-- the remote the menu sends a new choice on, and how many the server takes per second
+Graphics.REMOTE = "SetGraphics"
+Graphics.PER_SECOND = 1
 
 -- what LookBlend.write changes on top of the day cycle; nil at High
 export type Lighting = {
@@ -114,6 +119,19 @@ function Graphics.save(holder: any, level: unknown): string
 	local parsed = Graphics.parse(level)
 	holder:SetAttribute(Graphics.ATTRIBUTE, parsed)
 	return parsed
+end
+
+-- the server side of the remote: only an exact level name is kept, at most PER_SECOND a second, anything else is
+-- ignored. times is that player's own list for RateLimit. Returns the level that was saved, or nil
+function Graphics.request(settings: { graphics: string }, times: { number }, now: number, value: unknown): string?
+	if type(value) ~= "string" or Graphics.PRESETS[value] == nil then
+		return nil
+	end
+	if not RateLimit.allow(times, now, Graphics.PER_SECOND, 1) then
+		return nil
+	end
+	settings.graphics = value
+	return value
 end
 
 return Graphics

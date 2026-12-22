@@ -10,11 +10,13 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
 
 local LOAD_FAILED = "Your save could not load. Please rejoin."
 
 local store = ProfileStore.New("PlayerData_v1", Progression.newAccount())
 local sessions: { [Player]: any } = {}
+local graphicsTimes: { [Player]: { number } } = {}
 
 local PlayerData = {}
 
@@ -68,6 +70,7 @@ local function load(player: Player)
 	end
 	session:AddUserId(player.UserId)
 	session:Reconcile()
+	Progression.migrateAccount(session.Data)
 	-- Reconcile does not reach inside the slot list, so fill new fields per character
 	for _, character in session.Data.slots do
 		Progression.migrate(character)
@@ -81,18 +84,38 @@ local function load(player: Player)
 		return
 	end
 	sessions[player] = session
+	-- the client's GraphicsMode reads this attribute, so the saved level is back before the menu opens
+	player:SetAttribute(Graphics.ATTRIBUTE, session.Data.settings.graphics)
 	PlayerData.changed(player)
+end
+
+local function setGraphics(player: Player, value: unknown)
+	local account = PlayerData.account(player)
+	if not account then
+		return
+	end
+	local times = graphicsTimes[player]
+	if not times then
+		times = {}
+		graphicsTimes[player] = times
+	end
+	local saved = Graphics.request(account.settings, times, os.clock(), value)
+	if saved then
+		player:SetAttribute(Graphics.ATTRIBUTE, saved)
+	end
 end
 
 function PlayerData.start()
 	changed = Net.event("ProfileChanged")
 	Net.event("Ready").OnServerEvent:Connect(PlayerData.changed)
+	Net.event(Graphics.REMOTE).OnServerEvent:Connect(setGraphics)
 
 	Players.PlayerAdded:Connect(load)
 	for _, player in Players:GetPlayers() do
 		task.spawn(load, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		graphicsTimes[player] = nil
 		local session = sessions[player]
 		if session then
 			session:EndSession()

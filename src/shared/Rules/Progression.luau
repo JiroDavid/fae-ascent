@@ -1,5 +1,6 @@
 --!strict
 local Items = require("../Data/Items")
+local Graphics = require("./Graphics")
 local Races = require("../Data/Races")
 local SkillTree = require("./SkillTree")
 
@@ -26,6 +27,8 @@ export type Account = {
 	spins: number,
 	gems: number,
 	codes: { [string]: boolean },
+	-- the player's own options, shared by every character slot
+	settings: { graphics: string },
 }
 
 local MAX_LEVEL = 150
@@ -93,14 +96,28 @@ end
 
 function Progression.newAccount(): Account
 	return {
-		version = 1,
+		version = 2,
 		slots = { Progression.newProfile() },
 		active = 1,
 		slotLimit = 2,
 		spins = 10,
 		gems = 0,
 		codes = {},
+		settings = { graphics = Graphics.DEFAULT },
 	}
+end
+
+-- brings a saved account up to the current version; only fills what is missing, never resets a field
+function Progression.migrateAccount(a: Account)
+	local raw = a :: any
+	if type(raw.settings) ~= "table" then
+		raw.settings = {}
+	end
+	-- version 2 added settings: a save from before keeps everything and starts at the default
+	raw.settings.graphics = Graphics.parse(raw.settings.graphics)
+	if type(raw.version) ~= "number" or raw.version < 2 then
+		raw.version = 2
+	end
 end
 
 function Progression.xpToNext(level: number): number

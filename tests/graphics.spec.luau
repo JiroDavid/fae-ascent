@@ -150,4 +150,29 @@ return {
 		LookBlend.quality = nil
 		record(final, clock)
 	end,
+	["the server saves an exact level and ignores anything else"] = function()
+		local settings = { graphics = "High" }
+		assert(Graphics.request(settings, {}, 0, "Low") == "Low" and settings.graphics == "Low")
+		for _, bad in { "low", "LOW", " Low", "Ultra", "", 2, true, {}, nil :: any, string.rep("Low", 40) } do
+			assert(Graphics.request(settings, {}, 0, bad) == nil and settings.graphics == "Low")
+		end
+	end,
+	["the server takes one change a second"] = function()
+		local settings = { graphics = "High" }
+		local times = {}
+		assert(Graphics.request(settings, times, 10, "Medium") == "Medium")
+		assert(Graphics.request(settings, times, 10.5, "Low") == nil and settings.graphics == "Medium")
+		assert(Graphics.request(settings, times, 11, "Low") == "Low" and settings.graphics == "Low")
+	end,
+	["a rejected value does not use up the second"] = function()
+		local settings = { graphics = "High" }
+		local times = {}
+		assert(Graphics.request(settings, times, 5, "Bogus") == nil)
+		assert(Graphics.request(settings, times, 5, "Low") == "Low")
+	end,
+	["every saved level is a short attribute"] = function()
+		for _, level in Graphics.LEVELS do
+			assert(#level < 50 and Graphics.parse(level) == level)
+		end
+	end,
 }
