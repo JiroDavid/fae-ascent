@@ -45,44 +45,77 @@ local FADE = NumberSequence.new({
 })
 
 local flies = emitter({
-	LightEmission = 1, LightInfluence = 0, Brightness = 3,
-	Size = NumberSequence.new(0.26), Transparency = BLINK,
-	Lifetime = NumberRange.new(5, 9), Speed = NumberRange.new(0.4, 1.6),
-	SpreadAngle = Vector2.new(180, 180), Drag = 0.3, Acceleration = Vector3.new(0, 0.15, 0),
+	LightEmission = 1,
+	LightInfluence = 0,
+	Brightness = 3,
+	Size = NumberSequence.new(0.26),
+	Transparency = BLINK,
+	Lifetime = NumberRange.new(5, 9),
+	Speed = NumberRange.new(0.4, 1.6),
+	SpreadAngle = Vector2.new(180, 180),
+	Drag = 0.3,
+	Acceleration = Vector3.new(0, 0.15, 0),
 })
 local pollen = emitter({
-	LightEmission = 0.3, LightInfluence = 1, Brightness = 2,
+	LightEmission = 0.3,
+	LightInfluence = 1,
+	Brightness = 2,
 	Color = ColorSequence.new(Color3.fromRGB(255, 236, 170)),
-	Size = NumberSequence.new(0.12), Transparency = FADE,
-	Lifetime = NumberRange.new(8, 12), Speed = NumberRange.new(0.2, 0.8),
-	SpreadAngle = Vector2.new(180, 180), Drag = 0.5, Acceleration = Vector3.new(0.3, 0.05, 0.2),
+	Size = NumberSequence.new(0.12),
+	Transparency = FADE,
+	Lifetime = NumberRange.new(8, 12),
+	Speed = NumberRange.new(0.2, 0.8),
+	SpreadAngle = Vector2.new(180, 180),
+	Drag = 0.5,
+	Acceleration = Vector3.new(0.3, 0.05, 0.2),
 })
 local embers = emitter({
-	LightEmission = 1, LightInfluence = 0, Brightness = 2.2,
+	LightEmission = 1,
+	LightInfluence = 0,
+	Brightness = 2.2,
 	Color = ColorSequence.new(Color3.fromRGB(255, 176, 80), Color3.fromRGB(255, 72, 24)),
 	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22), NumberSequenceKeypoint.new(1, 0.05) }),
 	Transparency = FADE,
-	Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(1, 3),
-	EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(35, 35),
-	Acceleration = Vector3.new(1.2, 1.6, 0.6), Drag = 0.4,
+	Lifetime = NumberRange.new(4, 7),
+	Speed = NumberRange.new(1, 3),
+	EmissionDirection = Enum.NormalId.Top,
+	SpreadAngle = Vector2.new(35, 35),
+	Acceleration = Vector3.new(1.2, 1.6, 0.6),
+	Drag = 0.4,
 	RotSpeed = NumberRange.new(-90, 90),
 })
 local ash = emitter({
-	Texture = SMOKE, LightEmission = 0, LightInfluence = 1,
+	Texture = SMOKE,
+	LightEmission = 0,
+	LightInfluence = 1,
 	Color = ColorSequence.new(Color3.fromRGB(120, 108, 104)),
-	Size = NumberSequence.new(0.35), Transparency = FADE,
-	Lifetime = NumberRange.new(8, 12), Speed = NumberRange.new(0.5, 1.5),
-	EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(50, 50),
-	Acceleration = Vector3.new(1, -0.6, 0.4), Drag = 0.3,
-	Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60),
+	Size = NumberSequence.new(0.35),
+	Transparency = FADE,
+	Lifetime = NumberRange.new(8, 12),
+	Speed = NumberRange.new(0.5, 1.5),
+	EmissionDirection = Enum.NormalId.Bottom,
+	SpreadAngle = Vector2.new(50, 50),
+	Acceleration = Vector3.new(1, -0.6, 0.4),
+	Drag = 0.3,
+	Rotation = NumberRange.new(0, 360),
+	RotSpeed = NumberRange.new(-60, 60),
 })
 local lunar = emitter({
-	LightEmission = 1, LightInfluence = 0.2, Brightness = 1.6,
+	LightEmission = 1,
+	LightInfluence = 0.2,
+	Brightness = 1.6,
 	Color = ColorSequence.new(Color3.fromRGB(190, 200, 255), Color3.fromRGB(210, 186, 255)),
-	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.22), NumberSequenceKeypoint.new(1, 0.1) }),
+	Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.5, 0.22),
+		NumberSequenceKeypoint.new(1, 0.1),
+	}),
 	Transparency = FADE,
-	Lifetime = NumberRange.new(9, 14), Speed = NumberRange.new(0.2, 0.7),
-	SpreadAngle = Vector2.new(180, 180), Drag = 0.4, Acceleration = Vector3.new(0.2, 0.25, 0.1),
+	Lifetime = NumberRange.new(9, 14),
+	Speed = NumberRange.new(0.2, 0.7),
+	SpreadAngle = Vector2.new(180, 180),
+	Drag = 0.4,
+	Acceleration = Vector3.new(0.2, 0.25, 0.1),
 })
 
 -- Moonmere: paper sky lanterns drifting up over the lake at night. Glowing parts only, no lights; they ride with the
@@ -100,6 +133,9 @@ local function lanternSpot(around: Vector3, anyHeight: boolean): Vector3
 	local h = if anyHeight then lanternRng:NextNumber(30, 150) else lanternRng:NextNumber(26, 40)
 	return Vector3.new(around.X + math.cos(a) * r, LAKE_Y + h, around.Z + math.sin(a) * r)
 end
+-- BulkMoveTo lists, filled again each frame instead of made new
+local lanternParts: { BasePart } = {}
+local lanternCfs: { CFrame } = {}
 for i = 1, LANTERNS do
 	local p = Instance.new("Part")
 	p.Name = "SkyLantern"
@@ -110,7 +146,9 @@ for i = 1, LANTERNS do
 	p.Transparency = 1
 	p.CFrame = CFrame.new(0, -500, 0)
 	p.Parent = lanternFolder
-	skyLanterns[i] = { part = p, at = Vector3.zero, rise = lanternRng:NextNumber(0.6, 1.4), phase = lanternRng:NextNumber(0, 10) }
+	lanternParts[i] = p
+	skyLanterns[i] =
+		{ part = p, at = Vector3.zero, rise = lanternRng:NextNumber(0.6, 1.4), phase = lanternRng:NextNumber(0, 10) }
 end
 local lanternsOn = false
 local lanternFade = 1
@@ -131,21 +169,39 @@ local scale = budget()
 local tick = 0
 
 -- the fireflies placed in the Elderwood glades follow the same dark gate; their Rate is scaled (EmitterCull owns Enabled).
--- Entries are kept for good, so an emitter that streams out and back in keeps its true base rate
+-- An emitter that leaves gets its base rate back and is dropped, so if it comes back (streamed in again as a new
+-- instance, or moved) it is read at its true base rate
 local glades: { [ParticleEmitter]: number } = {}
 local gladeLevel = 0
-local function glade(d: Instance)
-	if d:IsA("ParticleEmitter") and d.Parent and d.Parent.Name == "Motes" and not glades[d] then
-		glades[d] = d.Rate
-		d.Rate = d.Rate * gladeLevel
-	end
-end
 task.spawn(function()
 	local root = workspace:WaitForChild("ElderVibe", 30)
-	if root then
-		root.DescendantAdded:Connect(glade)
-		for _, d in root:GetDescendants() do
-			glade(d)
+	if not root then
+		return
+	end
+	local function glade(d: Instance)
+		if d:IsA("ParticleEmitter") and d.Parent and d.Parent.Name == "Motes" and not glades[d] then
+			-- the scan below yields, so an emitter from its list may have left already
+			if not d:IsDescendantOf(root) then
+				return
+			end
+			glades[d] = d.Rate
+			d.Rate = d.Rate * gladeLevel
+		end
+	end
+	root.DescendantAdded:Connect(glade)
+	root.DescendantRemoving:Connect(function(d)
+		local rate = glades[d :: ParticleEmitter]
+		if rate then
+			glades[d :: ParticleEmitter] = nil
+			(d :: ParticleEmitter).Rate = rate
+		end
+	end)
+	local seen = 0
+	for _, d in root:GetDescendants() do
+		glade(d)
+		seen += 1
+		if seen % 5000 == 0 then
+			task.wait()
 		end
 	end
 end)
@@ -158,7 +214,7 @@ RunService.PreRender:Connect(function(dt)
 	volume.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, -4, 0))
 	if lanternsOn then
 		local here = camera.CFrame.Position
-		local parts, cfs = {}, {}
+		local cfs = lanternCfs
 		local t = os.clock()
 		for i, l in skyLanterns do
 			l.at += Vector3.new(math.sin(t * 0.21 + l.phase) * 0.25, l.rise, math.cos(t * 0.17 + l.phase) * 0.2) * dt
@@ -166,10 +222,9 @@ RunService.PreRender:Connect(function(dt)
 			if l.at.Y > LAKE_Y + 170 or flat.Magnitude > 300 or l.at == Vector3.zero then
 				l.at = lanternSpot(here, l.at == Vector3.zero)
 			end
-			parts[i] = l.part
 			cfs[i] = CFrame.new(l.at) * CFrame.Angles(0, t * 0.1 + l.phase, 0)
 		end
-		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		workspace:BulkMoveTo(lanternParts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	tick += dt
 	if tick < 0.5 then
