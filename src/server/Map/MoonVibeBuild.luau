@@ -1873,10 +1873,13 @@ function MoonVibeBuild.build()
 	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	-- street props (pots, benches, buckets, casks, basins, shrines, tea stalls) where they fit after the screens
 	local props = require(script.Parent.MoonProps).build({ root = root })
+	-- gravel drip strips along the machiya plinths and stone footings under props on sloping ground
+	local ground = require(script.Parent.MoonGround).build({ root = root })
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
 	out.lakeBacks, out.stacks, out.rim, out.mountain, out.lights = backs, stacks, rim, mountain, light
 	out.machiya, out.fronts, out.props = machiya, fronts, props
+	out.ground = ground
 	out.buildings = Buildings.stats
 	out.cleared = cleared
 	return out
@@ -2182,9 +2185,12 @@ function MoonVibeBuild.retown(): { [string]: any }
 	local fronts = require(script.Parent.MoonFronts).build({ root = root })
 	-- street props (pots, benches, buckets, casks, basins, shrines, tea stalls) where they fit after the screens
 	local props = require(script.Parent.MoonProps).build({ root = root })
+	-- gravel drip strips along the machiya plinths and stone footings under props on sloping ground
+	local ground = require(script.Parent.MoonGround).build({ root = root })
 	local light = lightBudget()
 	local out = table.clone(Streets.stats)
 	out.machiya, out.fronts, out.props = machiya, fronts, props
+	out.ground = ground
 	out.backup, out.backedUp, out.reserved, out.cleared, out.settled = backupName, counts, reserved, cleared, settled
 	out.posts = #Kyoto.posts
 	out.relamped = relamped
