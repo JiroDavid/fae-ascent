@@ -299,6 +299,10 @@ end
 -- only). A tree is lowered until its lowest base point touches, when every point has ground 0.4 to 3 studs below and
 -- the ground under the base is even within 2.5 studs. A buried base (ground above it) is never moved, and a tree
 -- hanging over a wall or cliff edge is left for a hand fix and counted in res.treesEdge.
+-- trees that hang off a rock face with the slope under them falling 6 to 10 studs (seen in Play 2026-12-22): no drop
+-- or shift seats them, so they go to HomelandOld.MoonTreeEdgeV1 (pivot x, z)
+local TREE_ASIDE = { Vector2.new(2642, 5394) }
+
 local function settleTrees(root: Instance): (number, number)
 	local up = RaycastParams.new()
 	up.FilterType = Enum.RaycastFilterType.Include
@@ -311,6 +315,26 @@ local function settleTrees(root: Instance): (number, number)
 		for _, m in if f then f:GetChildren() else {} do
 			local bark = m:IsA("Model") and m:FindFirstChild("Bark")
 			if not (bark and bark:IsA("BasePart")) or m.Name == "Reeds" then
+				continue
+			end
+			local pv = m:GetPivot().Position
+			local aside = false
+			for _, at in TREE_ASIDE do
+				if (Vector2.new(pv.X, pv.Z) - at).Magnitude < 1.5 then
+					aside = true
+				end
+			end
+			local store = game:GetService("ServerStorage"):FindFirstChild("HomelandOld")
+			if aside and store then
+				local keep = store:FindFirstChild("MoonTreeEdgeV1")
+				if not keep then
+					keep = Instance.new("Folder")
+					keep.Name = "MoonTreeEdgeV1"
+					keep.Parent = store
+				end
+				m:SetAttribute("TreeEdgeFrom", fname)
+				m.Parent = keep
+				moved += 1
 				continue
 			end
 			up.FilterDescendantsInstances = { bark }
