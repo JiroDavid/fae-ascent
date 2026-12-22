@@ -463,12 +463,27 @@ local function standFree(c: Ctx, x: number, z: number): boolean
 	return not blocked(c, b, 5)
 end
 
+local JOB_OF: { [string]: string } = {
+	Baker = "stir",
+	Cook = "stir",
+	Scribe = "read",
+	["Guild Clerk"] = "read",
+	Weaver = "weave",
+	Smith = "hammer",
+	Carpenter = "hammer",
+	Healer = "stir",
+	Householder = "sweep",
+	["Bath Keeper"] = "sweep",
+}
+
 local function npcSpot(c: Ctx, x: number, z: number, faceX: number, faceZ: number, role: string)
 	local r = c.room
 	local p = r.cf:PointToWorldSpace(Vector3.new(x, 3, z))
 	local f = r.cf:PointToWorldSpace(Vector3.new(faceX, 3, faceZ))
 	local h = holder(c, "NpcSpot", CFrame.lookAt(p, f))
 	h:SetAttribute("Role", role)
+	-- the idle loop an NPC standing here plays, from the jobs NpcManners already knows
+	h:SetAttribute("Job", JOB_OF[role] or "watch")
 	c.npcs += 1
 end
 
@@ -526,6 +541,29 @@ local function lengthPieces(): { [string]: MeshPart }
 	return feastLengths :: { [string]: MeshPart }
 end
 
+-- the rug at every width 4..16 (step 2) and depth 3..12 (art/forge_rug_sizes.py, asset 75801411139760): RugField_8x6 and so on
+local RUG_SIZES = 75801411139760
+local rugSet: { [string]: MeshPart }? = nil
+local function rugSizes(): { [string]: MeshPart }
+	if not rugSet then
+		local found = {}
+		if RUG_SIZES > 0 then
+			local ok, asset = pcall(function()
+				return game:GetService("InsertService"):LoadAsset(RUG_SIZES)
+			end)
+			if ok and asset then
+				for _, d in asset:GetDescendants() do
+					if d:IsA("MeshPart") then
+						found[d.Name] = d
+					end
+				end
+			end
+		end
+		rugSet = found
+	end
+	return rugSet :: { [string]: MeshPart }
+end
+
 local function feastPut(m: Instance, kit: { [string]: MeshPart }, name: string, cf: CFrame, k: Vector3, colour: Color3, mat: Enum.Material)
 	local src = kit[name]
 	if not src then
@@ -542,6 +580,105 @@ local function feastPut(m: Instance, kit: { [string]: MeshPart }, name: string, 
 	p.Material = mat
 	p.CFrame = cf
 	p.Parent = m
+end
+
+-- modelled homeland furniture (art/homeland_props.py, asset 98426952378688): bed, bookcase bay, bread oven, bath tub and
+-- loom, grey pieces split by tone. HOME_CENTRES holds each piece's box centre and size from its floor origin.
+local HOME_PROPS = 98426952378688
+local HOME_CENTRES: { [string]: { Vector3 } } = {
+	BedFrame = { Vector3.new(-0.0000, 2.3325, -0.0125), Vector3.new(5.4700, 4.6650, 8.1450) },
+	BedTrim = { Vector3.new(-0.0000, 3.5774, -3.8500), Vector3.new(5.4000, 1.9653, 0.5000) },
+	BedLinen = { Vector3.new(-0.0000, 1.8600, 0.0500), Vector3.new(4.6000, 0.9800, 7.3000) },
+	BedQuilt = { Vector3.new(-0.0000, 1.6750, 1.1600), Vector3.new(4.9400, 0.7100, 5.0200) },
+	BedFold = { Vector3.new(-0.0000, 2.0500, -1.3500), Vector3.new(4.9500, 0.1200, 0.4500) },
+	CaseFrame = { Vector3.new(-0.0000, 4.5100, 0.0300), Vector3.new(3.8000, 9.0200, 2.2000) },
+	BooksA = { Vector3.new(-0.0912, 4.5715, 0.0500), Vector3.new(2.7177, 8.1629, 1.2822) },
+	BooksC = { Vector3.new(-0.1167, 4.4875, 0.0500), Vector3.new(2.6666, 7.9950, 1.2221) },
+	BooksB = { Vector3.new(0.1187, 4.5497, 0.0500), Vector3.new(3.1374, 8.1193, 1.2493) },
+	OvenBase = { Vector3.new(-0.0450, 1.2975, 0.0000), Vector3.new(7.0900, 2.5550, 4.1000) },
+	OvenDome = { Vector3.new(-0.0000, 2.7127, -0.2352), Vector3.new(5.6200, 4.9254, 4.7705) },
+	OvenMouth = { Vector3.new(-0.0000, 3.3250, 2.0500), Vector3.new(2.9000, 1.7000, 0.9000) },
+	OvenChimney = { Vector3.new(1.8000, 6.2750, -1.2000), Vector3.new(1.1888, 3.3500, 1.2500) },
+	TubStaves = { Vector3.new(-0.0000, 1.4000, 0.0000), Vector3.new(8.4031, 2.5000, 6.4007) },
+	TubBands = { Vector3.new(-0.0000, 1.4000, 0.0000), Vector3.new(8.5031, 1.7200, 6.5014) },
+	TubRim = { Vector3.new(-0.0000, 2.7200, 0.0000), Vector3.new(8.7000, 0.1400, 6.7000) },
+	LoomFrame = { Vector3.new(-0.0000, 2.8625, 0.7625), Vector3.new(5.1500, 5.7250, 4.3750) },
+	LoomWarp = { Vector3.new(-0.0000, 3.9000, -0.4000), Vector3.new(3.8921, 3.0165, 1.6309) },
+	LoomCloth = { Vector3.new(-0.0000, 2.6050, 0.4000), Vector3.new(4.2000, 1.1119, 0.7200) },
+}
+local homeSet: { [string]: MeshPart }? = nil
+local function homeProps(): { [string]: MeshPart }
+	if not homeSet then
+		local found = {}
+		if HOME_PROPS > 0 then
+			local ok, asset = pcall(function()
+				return game:GetService("InsertService"):LoadAsset(HOME_PROPS)
+			end)
+			if ok and asset then
+				for _, d in asset:GetDescendants() do
+					if d:IsA("MeshPart") then
+						found[d.Name] = d
+					end
+				end
+			end
+		end
+		homeSet = found
+	end
+	return homeSet :: { [string]: MeshPart }
+end
+
+local function sw<T>(p: T): T
+	(p :: any).Name = "Swap"
+	return p
+end
+
+local function propsReady(names: { string }): boolean
+	local kit = homeProps()
+	for _, n in names do
+		if not kit[n] or not HOME_CENTRES[n] then
+			return false
+		end
+	end
+	return true
+end
+
+-- swaps the blocks a builder marked "Swap" for the modelled pieces { name, colour, material }: colliding blocks stay as
+-- invisible colliders, the rest go. Returns false and changes nothing when a piece is missing, so the blocks show.
+local function swapProps(m: Model, base: CFrame, pieces: { { any } }, k: Vector3?): boolean
+	local kit = homeProps()
+	for _, p in pieces do
+		if not kit[p[1]] or not HOME_CENTRES[p[1]] then
+			return false
+		end
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "Swap" then
+			if d.CanCollide then
+				d.Name = "Block"
+				d.Transparency = 1
+				d.CastShadow = false
+			else
+				d:Destroy()
+			end
+		end
+	end
+	local kk = k or Vector3.one
+	for _, p in pieces do
+		local src = kit[p[1]]
+		local part = src:Clone()
+		part.Name = p[1]
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.TextureID = ""
+		part.Size = src.Size * kk
+		part.Color = p[2]
+		part.Material = p[3]
+		part.CFrame = base * CFrame.new(HOME_CENTRES[p[1]][1] * kk)
+		part.Parent = m
+	end
+	return true
 end
 
 -- a long piece for a table len studs long: the nearest authored length, else the 12-stud kit piece stretched. grow is
@@ -629,6 +766,18 @@ local function dressRug(m: Model, at: CFrame, w: number, d: number, base: Color3
 		return
 	end
 	feastClear(m)
+	-- the nearest authored size from the rug set, so the medallion keeps its shape; else the 12 x 10 rug stretched
+	local W = math.clamp(math.floor(w / 2 + 0.5) * 2, 4, 16)
+	local D = math.clamp(math.floor(d + 0.5), 3, 12)
+	local sizes = rugSizes()
+	local suf = "_" .. W .. "x" .. D
+	if sizes["RugField" .. suf] and sizes["RugBorder" .. suf] and sizes["RugFringe" .. suf] then
+		local k = Vector3.new(w / W, 1, d / D)
+		feastPut(m, sizes, "RugField" .. suf, at * CFrame.new(0, 0.0625, 0), k, base, M.Fabric)
+		feastPut(m, sizes, "RugBorder" .. suf, at * CFrame.new(0, 0.08, 0), k, border, M.Fabric)
+		feastPut(m, sizes, "RugFringe" .. suf, at * CFrame.new(0, 0.03, 0), k, border, M.Fabric)
+		return
+	end
 	local k = Vector3.new(w / 12, 1, d / 10)
 	feastPut(m, kit, "RugField", at * CFrame.new(0, 0.0625, 0), k, base, M.Fabric)
 	feastPut(m, kit, "RugBorder", at * CFrame.new(0, 0.08, 0), k, border, M.Fabric)
@@ -3860,25 +4009,33 @@ local function bed(c: Ctx, wall: string, t0: number): Model?
 		else
 			local frameMat = if t.kind == "Forge" then M.Slate else t.woodMat
 			local frameCol = if t.kind == "Forge" then c.pal.basaltMid else t.dark
-			bx(m, base * CFrame.new(0, 0.9, 0), Vector3.new(5, 1, 8), frameCol, frameMat, true)
-			bx(m, base * CFrame.new(0, 1.65, 0.1), Vector3.new(4.6, 0.5, 7.6), t.linen, M.Fabric, true)
-			bx(m, base * CFrame.new(0, 1.98, 1.2), Vector3.new(4.8, 0.2, 5.2), t.cloth, M.Fabric)
-			bx(m, base * CFrame.new(0, 2.05, -1.42), Vector3.new(4.8, 0.12, 0.4), t.cloth2, M.Fabric)
-			bx(m, base * CFrame.new(0, 2.15, -2.9), Vector3.new(2.6, 0.55, 1.2), t.linen, M.Fabric)
+			sw(bx(m, base * CFrame.new(0, 0.9, 0), Vector3.new(5, 1, 8), frameCol, frameMat, true))
+			sw(bx(m, base * CFrame.new(0, 1.65, 0.1), Vector3.new(4.6, 0.5, 7.6), t.linen, M.Fabric, true))
+			sw(bx(m, base * CFrame.new(0, 1.98, 1.2), Vector3.new(4.8, 0.2, 5.2), t.cloth, M.Fabric))
+			sw(bx(m, base * CFrame.new(0, 2.05, -1.42), Vector3.new(4.8, 0.12, 0.4), t.cloth2, M.Fabric))
+			sw(bx(m, base * CFrame.new(0, 2.15, -2.9), Vector3.new(2.6, 0.55, 1.2), t.linen, M.Fabric))
 			-- headboard
-			bx(m, base * CFrame.new(0, 2.6, -3.85), Vector3.new(5.2, 3.6, 0.35), t.dark, t.woodMat, true)
-			bx(m, base * CFrame.new(0, 4.5, -3.85), Vector3.new(5.4, 0.3, 0.5), t.trim, M.Metal)
+			sw(bx(m, base * CFrame.new(0, 2.6, -3.85), Vector3.new(5.2, 3.6, 0.35), t.dark, t.woodMat, true))
+			sw(bx(m, base * CFrame.new(0, 4.5, -3.85), Vector3.new(5.4, 0.3, 0.5), t.trim, M.Metal))
 			for _, s in { -1, 1 } do
-				cyl(m, base * CFrame.new(s * 2.45, 2.3, -3.8), 0.45, 4.6, t.dark, t.woodMat, true)
-				cyl(m, base * CFrame.new(s * 2.45, 1.3, 3.8), 0.4, 2.6, t.dark, t.woodMat, true)
+				sw(cyl(m, base * CFrame.new(s * 2.45, 2.3, -3.8), 0.45, 4.6, t.dark, t.woodMat, true))
+				sw(cyl(m, base * CFrame.new(s * 2.45, 1.3, 3.8), 0.4, 2.6, t.dark, t.woodMat, true))
 			end
+			local modelled = swapProps(m, base, {
+				{ "BedFrame", if t.kind == "Forge" then c.pal.wood else t.dark, t.woodMat },
+				{ "BedTrim", t.trim, M.Metal },
+				{ "BedLinen", t.linen, M.Fabric },
+				{ "BedQuilt", t.cloth, M.Fabric },
+				{ "BedFold", t.cloth2, M.Fabric },
+			})
+			local leafY = if modelled then 4.94 else 4.95
 			if t.kind == "Elder" then
 				for i = -1, 1 do
-					wedge(m, base * CFrame.new(i * 1.3, 4.95, -3.85), Vector3.new(0.12, 0.8, 0.9), t.leaf, M.Grass)
+					wedge(m, base * CFrame.new(i * 1.3, leafY, -3.85), Vector3.new(0.12, 0.8, 0.9), t.leaf, M.Grass)
 				end
 			elseif t.kind == "Forge" then
 				-- a fur thrown across the foot
-				bx(m, base * CFrame.new(0, 2.12, 2.8), Vector3.new(5.1, 0.16, 2.2), c.pal.leather, M.Fabric)
+				bx(m, base * CFrame.new(0, if modelled then 2.11 else 2.12, 2.8), Vector3.new(5.1, 0.16, 2.2), c.pal.leather, M.Fabric)
 			end
 			seat(c, m, base * CFrame.new(1.7, 1.9, 2.3) * CFrame.Angles(0, math.pi / 2, 0))
 		end
@@ -4005,15 +4162,23 @@ local function oven(c: Ctx, wall: string, t0: number): Model?
 			fillLight(c, glow, P.light, 12, 0.7)
 		else
 			-- a domed stone bread oven on a plinth, the mouth glowing, loaves on the peel
-			bx(m, o * CFrame.new(0, 1.2, 0), Vector3.new(6.6, 2.4, 4), t.stone, M.Cobblestone, true)
-			ball(m, o * CFrame.new(0, 2.4, -0.2), 5.6, t.stone, M.Cobblestone).CanCollide = true
-			bx(m, o * CFrame.new(0, 3.2, 1.95), Vector3.new(2.2, 1.6, 0.6), if P.basalt then P.basalt else t.dark, M.Slate)
+			sw(bx(m, o * CFrame.new(0, 1.2, 0), Vector3.new(6.6, 2.4, 4), t.stone, M.Cobblestone, true))
+			local dome = sw(ball(m, o * CFrame.new(0, 2.4, -0.2), 5.6, t.stone, M.Cobblestone))
+			dome.CanCollide = true
+			sw(bx(m, o * CFrame.new(0, 3.2, 1.95), Vector3.new(2.2, 1.6, 0.6), if P.basalt then P.basalt else t.dark, M.Slate))
 			local f = bx(m, o * CFrame.new(0, 3, 2.1), Vector3.new(1.6, 1, 0.12), t.glow, M.Neon)
 			f.Transparency = 0.25
-			bx(m, o * CFrame.new(0, 4.15, 2.15), Vector3.new(2.6, 0.3, 0.5), t.dark, t.woodMat)
-			cyl(m, o * CFrame.new(1.8, 6.2, -1.2), 1, 3.2, t.stone, M.Cobblestone)
+			sw(bx(m, o * CFrame.new(0, 4.15, 2.15), Vector3.new(2.6, 0.3, 0.5), t.dark, t.woodMat))
+			sw(cyl(m, o * CFrame.new(1.8, 6.2, -1.2), 1, 3.2, t.stone, M.Cobblestone))
+			local modelled = swapProps(m, o, {
+				{ "OvenBase", t.stone, M.Slate },
+				{ "OvenDome", t.stone, M.Slate },
+				{ "OvenMouth", if P.basalt then P.basalt else t.dark, M.Slate },
+				{ "OvenChimney", t.stone, M.Slate },
+			})
+			-- the modelled plinth's top is at 2.575, the blocks' at 2.4
 			for i = 1, 3 do
-				ball(m, o * CFrame.new(-2.6 + i * 0.5, 2.55, 1.6), 0.6, P.amber or P.ale, M.SmoothPlastic)
+				ball(m, o * CFrame.new(-2.6 + i * 0.5, if modelled then 2.87 else 2.55, 1.6), 0.6, P.amber or P.ale, M.SmoothPlastic)
 			end
 			-- wood stack beside
 			for i = 0, 2 do
@@ -4072,6 +4237,21 @@ local function workTable(c: Ctx, x: number, z: number, yaw: number, len: number,
 				else
 					cyl(m, top * CFrame.new(px, 0.3, 0.6), 0.4, 0.6, t.trim, M.Metal)
 					ball(m, top * CFrame.new(px, 0.7, 0.6), 0.22, t.glow, M.Neon)
+				end
+			elseif what == "tools" then
+				if k == 0 then
+					-- a mallet lying across the top
+					bx(m, top * CFrame.new(px, 0.06, 0.2) * CFrame.Angles(0, 0.5, 0), Vector3.new(1.3, 0.12, 0.14), t.dark, M.Wood)
+					bx(m, top * CFrame.new(px + 0.5, 0.2, 0.45) * CFrame.Angles(0, 0.5, 0), Vector3.new(0.4, 0.4, 0.6), t.wood, M.Wood)
+				elseif k == 1 then
+					bx(m, top * CFrame.new(px, 0.12, -0.3), Vector3.new(1.4, 0.24, 0.9), t.wood, t.woodMat)
+					bx(m, top * CFrame.new(px, 0.26, -0.3), Vector3.new(1.0, 0.04, 0.5), t.linen, M.Fabric)
+				elseif k == 2 then
+					cyl(m, top * CFrame.new(px, 0.3, 0.5), 0.5, 0.6, t.metal, M.Metal)
+				else
+					for q = -1, 1 do
+						bx(m, top * CFrame.new(px + q * 0.25, 0.04, -0.6), Vector3.new(0.08, 0.06, 0.9), t.metal, M.Metal)
+					end
 				end
 			else
 				if k < 2 then
@@ -4158,26 +4338,31 @@ local function loom(c: Ctx, x: number, z: number, yaw: number): Model?
 	local t = T(c)
 	return place(c, "Loom", x, z, yaw, 5.4, 6.4, 6, function(m, at)
 		for _, s in { -1, 1 } do
-			bx(m, at * CFrame.new(s * 2.4, 2.8, -1.2), Vector3.new(0.35, 5.6, 0.35), t.dark, t.woodMat, true)
-			bx(m, at * CFrame.new(s * 2.4, 1.2, 0.4), Vector3.new(0.35, 2.4, 0.35), t.dark, t.woodMat, true)
-			bx(m, at * CFrame.new(s * 2.4, 2.4, -0.4), Vector3.new(0.3, 0.3, 1.9), t.dark, t.woodMat)
+			sw(bx(m, at * CFrame.new(s * 2.4, 2.8, -1.2), Vector3.new(0.35, 5.6, 0.35), t.dark, t.woodMat, true))
+			sw(bx(m, at * CFrame.new(s * 2.4, 1.2, 0.4), Vector3.new(0.35, 2.4, 0.35), t.dark, t.woodMat, true))
+			sw(bx(m, at * CFrame.new(s * 2.4, 2.4, -0.4), Vector3.new(0.3, 0.3, 1.9), t.dark, t.woodMat))
 		end
-		cylX(m, at * CFrame.new(0, 5.4, -1.2), 0.45, 5.1, t.wood, t.woodMat)
-		cylX(m, at * CFrame.new(0, 2.4, 0.4), 0.6, 5.1, t.wood, t.woodMat)
+		sw(cylX(m, at * CFrame.new(0, 5.4, -1.2), 0.45, 5.1, t.wood, t.woodMat))
+		sw(cylX(m, at * CFrame.new(0, 2.4, 0.4), 0.6, 5.1, t.wood, t.woodMat))
 		-- warp threads and the cloth already woven on the breast beam
 		for i = 1, 14 do
 			local px = -2 + (i - 0.5) * (4 / 14)
-			bx(m, at * CFrame.new(px, 3.9, -0.4) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(0.04, 3.4, 0.04), t.linen, M.Fabric)
+			sw(bx(m, at * CFrame.new(px, 3.9, -0.4) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(0.04, 3.4, 0.04), t.linen, M.Fabric))
 		end
-		bx(m, at * CFrame.new(0, 2.75, 0.3) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(4, 0.9, 0.06), t.cloth, M.Fabric)
-		bx(m, at * CFrame.new(0, 3.05, 0.15) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(4, 0.2, 0.07), t.trim, M.Fabric)
-		bx(m, at * CFrame.new(0, 3.6, -0.3), Vector3.new(4.8, 0.2, 0.3), t.dark, t.woodMat)
-		bx(m, at * CFrame.new(1.2, 3.1, 0.1), Vector3.new(1.2, 0.2, 0.3), t.wood, M.Wood)
+		sw(bx(m, at * CFrame.new(0, 2.75, 0.3) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(4, 0.9, 0.06), t.cloth, M.Fabric))
+		sw(bx(m, at * CFrame.new(0, 3.05, 0.15) * CFrame.Angles(math.atan2(1.6, 3), 0, 0), Vector3.new(4, 0.2, 0.07), t.trim, M.Fabric))
+		sw(bx(m, at * CFrame.new(0, 3.6, -0.3), Vector3.new(4.8, 0.2, 0.3), t.dark, t.woodMat))
+		sw(bx(m, at * CFrame.new(1.2, 3.1, 0.1), Vector3.new(1.2, 0.2, 0.3), t.wood, M.Wood))
 		-- bench
-		bx(m, at * CFrame.new(0, 1.1, 2.3), Vector3.new(3.6, 0.3, 1.3), t.wood, t.woodMat, true)
+		sw(bx(m, at * CFrame.new(0, 1.1, 2.3), Vector3.new(3.6, 0.3, 1.3), t.wood, t.woodMat, true))
 		for _, s in { -1.5, 1.5 } do
-			bx(m, at * CFrame.new(s, 0.5, 2.3), Vector3.new(0.3, 1, 1.1), t.dark, t.woodMat, true)
+			sw(bx(m, at * CFrame.new(s, 0.5, 2.3), Vector3.new(0.3, 1, 1.1), t.dark, t.woodMat, true))
 		end
+		swapProps(m, at, {
+			{ "LoomFrame", t.dark, t.woodMat },
+			{ "LoomWarp", t.linen, M.Fabric },
+			{ "LoomCloth", t.cloth, M.Fabric },
+		})
 		seat(c, m, at * CFrame.new(0, 1.25, 2.3) * CFrame.Angles(0, math.pi, 0))
 	end)
 end
@@ -4327,12 +4512,18 @@ local function tub(c: Ctx, x: number, z: number, w: number, d: number): Model?
 	return place(c, "Tub", x, z, 0, w + 2.4, d + 2.4, 3, function(m, at)
 		bx(m, at * CFrame.new(0, 0.15, 0), Vector3.new(w + 2, 0.3, d + 2), t.stone, M.Slate, true)
 		for _, s in { -1, 1 } do
-			bx(m, at * CFrame.new(s * (w / 2), 1.4, 0), Vector3.new(0.5, 2.5, d + 0.5), t.wood, M.Wood, true)
-			bx(m, at * CFrame.new(0, 1.4, s * (d / 2)), Vector3.new(w + 0.5, 2.5, 0.5), t.wood, M.Wood, true)
+			sw(bx(m, at * CFrame.new(s * (w / 2), 1.4, 0), Vector3.new(0.5, 2.5, d + 0.5), t.wood, M.Wood, true))
+			sw(bx(m, at * CFrame.new(0, 1.4, s * (d / 2)), Vector3.new(w + 0.5, 2.5, 0.5), t.wood, M.Wood, true))
 		end
-		bx(m, at * CFrame.new(0, 2.7, -d / 2), Vector3.new(w + 0.7, 0.14, 0.7), t.dark, M.Wood)
-		bx(m, at * CFrame.new(0, 2.7, d / 2), Vector3.new(w + 0.7, 0.14, 0.7), t.dark, M.Wood)
-		local water = bx(m, at * CFrame.new(0, 2.15, 0), Vector3.new(w - 0.5, 0.1, d - 0.5), P.indigo, M.Glass)
+		sw(bx(m, at * CFrame.new(0, 2.7, -d / 2), Vector3.new(w + 0.7, 0.14, 0.7), t.dark, M.Wood))
+		sw(bx(m, at * CFrame.new(0, 2.7, d / 2), Vector3.new(w + 0.7, 0.14, 0.7), t.dark, M.Wood))
+		-- the modelled tub is 8 x 6, stretched to this size (staves and bands keep reading as staves)
+		swapProps(m, at, {
+			{ "TubStaves", t.wood, M.Wood },
+			{ "TubBands", t.trim, M.Metal },
+			{ "TubRim", t.dark, M.Wood },
+		}, Vector3.new(w / 8, 1, d / 6))
+		local water = bx(m, at * CFrame.new(0, 2.15, 0), Vector3.new(w - 0.5, 0.1, d - 0.5), P.indigo or P.glass or P.steel, M.Glass)
 		water.Transparency = 0.35
 		-- a step at the near side and a bucket on it
 		bx(m, at * CFrame.new(0, 0.55, d / 2 + 0.85), Vector3.new(2.4, 0.5, 1), t.dark, M.Wood, true)
@@ -4408,6 +4599,31 @@ local function bookcase(c: Ctx, wall: string, t0: number, lenWanted: number): Mo
 	for _, k in { 1, 0.75, 0.55 } do
 		local len = lenWanted * k
 		local m = placeWall(c, "Bookcase", wall, t0, 2, len, 2, h, function(m, at)
+			if propsReady({ "CaseFrame", "BooksA", "BooksB", "BooksC" }) then
+				-- modelled bays side by side, each 3 to 4.5 studs: one invisible collider for the whole case, and the
+				-- book tones turn over from bay to bay so neighbouring bays do not match
+				local col = bx(m, at * CFrame.new(0, h / 2, -0.05), Vector3.new(len, h, 1.9), t.dark, t.woodMat, true, "Block")
+				col.Transparency = 1
+				col.CastShadow = false
+				local cols = math.max(1, math.floor(len / 3))
+				local cw = len / cols
+				local tones = { t.cloth, t.cloth2, t.linen }
+				local k = Vector3.new(cw / 3.8, h / 9.02, 1)
+				for q = 1, cols do
+					local bay = at * CFrame.new(-len / 2 + (q - 0.5) * cw, 0, 0)
+					local r0 = (q + c.rng:NextInteger(0, 2)) % 3
+					swapProps(m, bay, {
+						{ "CaseFrame", t.dark, t.woodMat },
+						{ "BooksA", tones[r0 + 1], M.Fabric },
+						{ "BooksB", tones[(r0 + 1) % 3 + 1], M.Fabric },
+						{ "BooksC", tones[(r0 + 2) % 3 + 1], M.Fabric },
+					}, k)
+				end
+				if t.kind == "Elder" then
+					bx(m, at * CFrame.new(0, h + 0.08, 0.05), Vector3.new(len, 0.16, 2.1), c.pal.moss, M.Grass)
+				end
+				return
+			end
 			bx(m, at * CFrame.new(0, h / 2, -0.85), Vector3.new(len, h, 0.25), t.dark, t.woodMat, true)
 			local cols = math.max(1, math.floor(len / 3))
 			for q = 0, cols do
@@ -4681,7 +4897,7 @@ local function home(c: Ctx, o: any)
 end
 
 DESIGNS.elderbakery = function(c, o)
-	bakery(c, o, "Honeybark Cider, Sunleaf Tea, Acorn Bread")
+	bakery(c, o, "Honeybark Cider, Sunleaf Tea, Acorn Bread, Mossberry Tart")
 end
 DESIGNS.elderscribe = scribe
 DESIGNS.elderweaver = weaver
@@ -4689,7 +4905,7 @@ DESIGNS.eldershrine = shrine
 DESIGNS.elderhome = home
 
 DESIGNS.moonkitchen = function(c, o)
-	bakery(c, o, "Barley Tea, Mist Tea, Rice Cakes")
+	bakery(c, o, "Barley Tea, Mist Tea, Rice Cakes, Sweet Bean Bun")
 end
 DESIGNS.moonweaver = weaver
 DESIGNS.moonshrine = shrine
@@ -4699,7 +4915,7 @@ DESIGNS.moonhome = home
 DESIGNS.moonbath = function(c, o)
 	local r = c.room
 	local a, b = sides(c)
-	sakeCounter(c, a, r.d * 0.15, math.min(r.d * 0.35, 9), o.menu or "Barley Tea, Mist Tea, Plum Wine")
+	sakeCounter(c, a, r.d * 0.15, math.min(r.d * 0.35, 9), o.menu or "Barley Tea, Mist Tea, Plum Wine, Miso Soup")
 	local tw = math.min(r.w * 0.4, 12)
 	local td = math.min(r.d * 0.35, 9)
 	local tubs = 0
@@ -4733,7 +4949,7 @@ DESIGNS.forgekitchen = function(c, o)
 	forgeHearth(c, "back", (if a == "left" then 1 else -1) * r.w * 0.22)
 	local ov = oven(c, a, -r.d * 0.15)
 	workerAt(c, ov, 3.6, "Cook")
-	forgeCounter(c, b, r.d * 0.1, math.min(r.d * 0.4, 10), "mugs", o.menu or "Hot Broth, Ember Ale, Ember Tea")
+	forgeCounter(c, b, r.d * 0.1, math.min(r.d * 0.4, 10), "mugs", o.menu or "Hot Broth, Miner's Pie, Ember Ale, Ember Tea")
 	local tables = 0
 	for _, s in floorSpots(c, 5) do
 		if tables >= 2 then
@@ -4750,6 +4966,404 @@ DESIGNS.forgekitchen = function(c, o)
 end
 
 DESIGNS.forgeshrine = shrine
+
+-- shared rooms, round two (infirmary, guild office, trophy room, workshop, bath) -------------------------------------
+
+-- a notice board on a wall: a framed board with pinned papers under a little roof, at eye height
+local function noticeBoard(c: Ctx, wall: string, t0: number, len: number): Model?
+	local t = T(c)
+	local P = c.pal
+	return placeWall(c, "NoticeBoard", wall, t0, 0.8, len, 0.8, 6.4, function(m, at)
+		local b = at * CFrame.new(0, 0, -0.1)
+		bx(m, b * CFrame.new(0, 3.6, 0), Vector3.new(len, 3.4, 0.2), t.wood, t.woodMat)
+		bx(m, b * CFrame.new(0, 5.4, 0.12), Vector3.new(len + 0.4, 0.25, 0.5), t.dark, t.woodMat)
+		bx(m, b * CFrame.new(0, 1.82, 0.08), Vector3.new(len + 0.2, 0.2, 0.3), t.dark, t.woodMat)
+		for _, s in { -1, 1 } do
+			bx(m, b * CFrame.new(s * (len / 2 + 0.05), 3.6, 0.08), Vector3.new(0.2, 3.8, 0.3), t.dark, t.woodMat)
+		end
+		local n = math.max(3, math.floor(len / 1.1))
+		for i = 1, n do
+			local px = -len / 2 + (i - 0.5) * (len / n) + c.rng:NextNumber(-0.15, 0.15)
+			local py = 3.6 + c.rng:NextNumber(-0.7, 0.7)
+			local paper = if i % 3 == 0 then t.linen:Lerp(t.trim, 0.25) else (P.parchment or t.linen)
+			bx(m, b * CFrame.new(px, py, 0.12) * CFrame.Angles(0, 0, c.rng:NextNumber(-0.12, 0.12)), Vector3.new(0.8, 1.0, 0.03), paper, M.Fabric)
+			ball(m, b * CFrame.new(px, py + 0.4, 0.15), 0.1, t.trim, M.Metal)
+		end
+	end)
+end
+
+-- a cloth banner hung from a rod on a wall: crossed blades in the trim tone over a small star
+local function wallBanner(c: Ctx, wall: string, t0: number): Model?
+	local t = T(c)
+	local top = math.min(c.room.h - 0.6, 9.5)
+	return placeWall(c, "Banner", wall, t0, 0.6, 3.4, 0.6, top, function(m, at)
+		local b = at * CFrame.new(0, top - 0.3, -0.05)
+		cylX(m, b, 0.16, 3.4, t.dark, M.Wood)
+		bx(m, b * CFrame.new(0, -2.4, 0), Vector3.new(2.6, 4.6, 0.06), t.cloth, M.Fabric)
+		wedge(m, b * CFrame.new(-0.65, -5.05, 0) * CFrame.Angles(0, math.pi / 2, math.pi), Vector3.new(0.06, 0.7, 1.3), t.cloth, M.Fabric)
+		wedge(m, b * CFrame.new(0.65, -5.05, 0) * CFrame.Angles(0, -math.pi / 2, math.pi), Vector3.new(0.06, 0.7, 1.3), t.cloth, M.Fabric)
+		bx(m, b * CFrame.new(0, -0.2, 0.04), Vector3.new(2.6, 0.18, 0.04), t.trim, M.Fabric)
+		for _, s in { -1, 1 } do
+			bx(m, b * CFrame.new(0, -2.5, 0.05) * CFrame.Angles(0, 0, s * 0.6), Vector3.new(0.14, 2.6, 0.03), t.trim, M.Fabric)
+		end
+		bx(m, b * CFrame.new(0, -1.5, 0.06) * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(0.45, 0.45, 0.03), t.trim, M.Fabric)
+	end)
+end
+
+-- a rack of weapons against a wall: swords, a spear and an axe stood upright on a back board
+local function weaponRack(c: Ctx, wall: string, t0: number, lenWanted: number): Model?
+	local t = T(c)
+	for _, k in { 1, 0.7 } do
+		local len = math.max(4, lenWanted * k)
+		local m = placeWall(c, "WeaponRack", wall, t0, 1.6, len, 1.6, 7.5, function(m, at)
+			bx(m, at * CFrame.new(0, 3.6, -0.6), Vector3.new(len, 7.2, 0.25), t.dark, t.woodMat, true)
+			bx(m, at * CFrame.new(0, 0.25, 0), Vector3.new(len, 0.5, 1.4), t.dark, t.woodMat, true)
+			bx(m, at * CFrame.new(0, 4.2, -0.3), Vector3.new(len, 0.3, 0.5), t.wood, t.woodMat)
+			local n = math.max(2, math.floor(len / 1.1))
+			for i = 1, n do
+				local px = -len / 2 + (i - 0.5) * (len / n)
+				local w = at * CFrame.new(px, 0.5, -0.15) * CFrame.Angles(-0.06, 0, 0)
+				local kind = (i + math.floor(len)) % 4
+				if kind == 0 then
+					-- spear
+					cyl(m, w * CFrame.new(0, 3.3, 0), 0.16, 6.6, t.dark, M.Wood)
+					wedge(m, w * CFrame.new(0, 6.95, 0), Vector3.new(0.06, 0.7, 0.3), t.metal, M.Metal)
+				elseif kind == 1 then
+					-- axe
+					cyl(m, w * CFrame.new(0, 2.2, 0), 0.2, 4.4, t.dark, M.Wood)
+					bx(m, w * CFrame.new(0.35, 4.0, 0), Vector3.new(0.7, 0.9, 0.08), t.metal, M.Metal)
+				else
+					-- sword, point down on the rest
+					bx(m, w * CFrame.new(0, 1.9, 0), Vector3.new(0.3, 3.6, 0.06), t.metal, M.Metal)
+					bx(m, w * CFrame.new(0, 3.8, 0), Vector3.new(1.0, 0.16, 0.18), t.trim, M.Metal)
+					bx(m, w * CFrame.new(0, 4.35, 0), Vector3.new(0.16, 0.9, 0.16), c.pal.leather or t.dark, M.Fabric)
+					ball(m, w * CFrame.new(0, 4.9, 0), 0.26, t.trim, M.Metal)
+				end
+			end
+		end)
+		if m then
+			return m
+		end
+	end
+	c.skipped += 1
+	return nil
+end
+
+-- a display plinth with a relic under a glass case: a helm, a crystal or a crown
+local function plinth(c: Ctx, x: number, z: number, which: number): Model?
+	local t = T(c)
+	local P = c.pal
+	return place(c, "Plinth", x, z, 0, 2.6, 2.6, 5.4, function(m, at)
+		bx(m, at * CFrame.new(0, 0.2, 0), Vector3.new(2.2, 0.4, 2.2), t.stone, M.Slate, true)
+		bx(m, at * CFrame.new(0, 1.9, 0), Vector3.new(1.6, 3, 1.6), t.stone, M.Slate, true)
+		bx(m, at * CFrame.new(0, 3.5, 0), Vector3.new(2.1, 0.25, 2.1), t.trim, M.Metal, true)
+		local top = at * CFrame.new(0, 3.62, 0)
+		if which % 3 == 0 then
+			ball(m, top * CFrame.new(0, 0.55, 0), 1.1, t.metal, M.Metal)
+			bx(m, top * CFrame.new(0, 0.3, 0), Vector3.new(1.15, 0.5, 1.15), t.metal, M.Metal)
+			bx(m, top * CFrame.new(0, 1.05, 0), Vector3.new(0.12, 0.4, 1.0), t.trim, M.Metal)
+		elseif which % 3 == 1 then
+			cyl(m, top * CFrame.new(0, 0.1, 0), 0.9, 0.2, t.dark, M.Wood)
+			local gem = wedge(m, top * CFrame.new(0, 0.6, 0), Vector3.new(0.5, 0.8, 0.5), P.spirit or P.orb or P.rune or t.glow, M.Glass)
+			gem.Transparency = 0.2
+		else
+			cyl(m, top * CFrame.new(0, 0.25, 0), 1.0, 0.4, t.trim, M.Metal)
+			for k = 0, 4 do
+				local a = k / 5 * math.pi * 2
+				wedge(m, top * CFrame.new(math.cos(a) * 0.42, 0.6, math.sin(a) * 0.42) * CFrame.Angles(0, -a, 0), Vector3.new(0.08, 0.35, 0.2), t.trim, M.Metal)
+			end
+		end
+		local glass = bx(m, at * CFrame.new(0, 4.62, 0), Vector3.new(1.8, 1.9, 1.8), t.linen, M.Glass)
+		glass.Transparency = 0.82
+		bx(m, at * CFrame.new(0, 5.6, 0), Vector3.new(1.9, 0.1, 1.9), t.trim, M.Metal)
+	end)
+end
+
+-- a sawhorse pair with a plank across it and a saw, for a workshop floor
+local function sawhorse(c: Ctx, x: number, z: number, yaw: number): Model?
+	local t = T(c)
+	return place(c, "Sawhorse", x, z, yaw, 5.6, 2.6, 3, function(m, at)
+		for _, s in { -1.8, 1.8 } do
+			for _, e in { -1, 1 } do
+				bx(m, at * CFrame.new(s, 1.15, e * 0.45) * CFrame.Angles(e * 0.3, 0, 0), Vector3.new(0.22, 2.4, 0.22), t.dark, t.woodMat, true)
+			end
+			bx(m, at * CFrame.new(s, 2.3, 0), Vector3.new(0.3, 0.25, 1.2), t.dark, t.woodMat, true)
+		end
+		bx(m, at * CFrame.new(0, 2.55, 0), Vector3.new(5.4, 0.25, 1.1), t.wood, t.woodMat, true)
+		bx(m, at * CFrame.new(1.2, 2.72, 0.1) * CFrame.Angles(0, 0.3, 0), Vector3.new(1.8, 0.06, 0.45), t.metal, M.Metal)
+		bx(m, at * CFrame.new(0.2, 2.75, 0.2) * CFrame.Angles(0, 0.3, 0), Vector3.new(0.4, 0.12, 0.3), t.dark, M.Wood)
+		for _ = 1, 4 do
+			bx(m, at * CFrame.new(c.rng:NextNumber(-2, 2), 0.04, c.rng:NextNumber(-0.8, 0.8)), Vector3.new(0.3, 0.06, 0.2), t.wood, M.Wood)
+		end
+	end)
+end
+
+-- a healer's house: beds along one wall, a herb table, jars on shelves, a wash station and a healer
+local function infirmary(c: Ctx, _o: any)
+	local r = c.room
+	local t = T(c)
+	local a, b = sides(c)
+	local beds = 0
+	local want = if r.w * r.d > 650 then 3 else 2
+	for _, tt in { -r.d * 0.25, r.d * 0.05, r.d * 0.3 } do
+		if beds < want and bed(c, a, tt) then
+			beds += 1
+		end
+	end
+	wareShelf(c, "back", (if a == "left" then 1 else -1) * r.w * 0.2, math.min(r.w * 0.4, 10), "jars")
+	local tbl = nil
+	for _, s in floorSpots(c, 4) do
+		tbl = workTable(c, s.X, s.Y, 0, math.min(r.w * 0.3, 7), "bowls") or workTable(c, s.X, s.Y, 90, 6, "bowls")
+		if tbl then
+			break
+		end
+	end
+	workerAt(c, tbl, -2.2, "Healer")
+	washStation(c, b, -r.d * 0.2)
+	local cx, cz, cyaw = wallAt(r, b, r.d * 0.25, 2.2)
+	chest(c, cx, cz, cyaw)
+	if t.kind == "Elder" then
+		herbBeam(c, 0, -r.d * 0.2, 0, math.min(r.w * 0.45, 10))
+		fern(c, (if a == "left" then 1 else -1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	elseif t.kind == "Moon" then
+		hangingScroll(c, b, r.d * 0.05, "moon")
+		ikebana(c, (if a == "left" then 1 else -1) * (r.w / 2 - 2), r.d / 2 - 2.5)
+	else
+		forgeBanner(c, b, r.d * 0.05, "rune")
+	end
+	local n = 0
+	for _, s in floorSpots(c, 4) do
+		if n >= 2 then
+			break
+		end
+		if stool(c, s.X, s.Y, c.rng:NextNumber(0, 360)) then
+			n += 1
+		end
+	end
+	lamps(c, { Vector2.new(0, -r.d * 0.15), Vector2.new(0, r.d * 0.2) })
+end
+
+-- a guild office: the clerk's desk, a notice board of jobs, records on shelves, a map table and a bench to wait on
+local function guildOffice(c: Ctx, _o: any)
+	local r = c.room
+	local t = T(c)
+	local a, b = sides(c)
+	noticeBoard(c, b, -r.d * 0.05, math.min(r.d * 0.4, 8))
+	bookcase(c, "back", (if a == "left" then -1 else 1) * r.w * 0.2, math.min(r.w * 0.45, 12))
+	local desk = nil
+	if t.kind == "Moon" then
+		for _, s in floorSpots(c, 4) do
+			local before = c.seats
+			writingDesk(c, s.X, s.Y, 0)
+			if c.seats > before then
+				break
+			end
+		end
+	else
+		desk = scribeDesk(c, (if a == "left" then 1 else -1) * r.w * 0.2, -r.d * 0.15, 0)
+	end
+	workerAt(c, desk, -2.4, "Guild Clerk")
+	for _, s in floorSpots(c, 4) do
+		if workTable(c, s.X, s.Y, 0, math.min(r.w * 0.3, 8), "books") or workTable(c, s.X, s.Y, 90, 6, "books") then
+			break
+		end
+	end
+	wallBanner(c, a, -r.d * 0.25)
+	local cx, cz, cyaw = wallAt(r, a, r.d * 0.2, 2.2)
+	chest(c, cx, cz, cyaw)
+	if c.npcs == 0 then
+		for _, s in floorSpots(c, 3) do
+			if standFree(c, s.X, s.Y) then
+				npcSpot(c, s.X, s.Y, 0, 0, "Guild Clerk")
+				break
+			end
+		end
+	end
+	ground(c, math.min(r.w * 0.35, 10), math.min(r.d * 0.35, 8))
+	lamps(c, { Vector2.new(0, -r.d * 0.1), Vector2.new(-r.w * 0.2, r.d * 0.15) })
+end
+
+-- a trophy room: weapon racks, relics on plinths under glass, banners and a bench to admire them from
+local function trophyRoom(c: Ctx, _o: any)
+	local r = c.room
+	local t = T(c)
+	local a, b = sides(c)
+	weaponRack(c, "back", 0, math.min(r.w * 0.5, 12))
+	weaponRack(c, a, -r.d * 0.1, math.min(r.d * 0.4, 9))
+	if t.kind == "Forge" then
+		shieldWall(c, b, -r.d * 0.15, 2)
+	else
+		wallBanner(c, b, -r.d * 0.2)
+		wallBanner(c, b, r.d * 0.15)
+	end
+	local n = 0
+	for i, s in floorSpots(c, 4) do
+		if n >= (if r.w * r.d > 600 then 4 else 3) then
+			break
+		end
+		if plinth(c, s.X, s.Y, i + c.rng:NextInteger(0, 2)) then
+			n += 1
+		end
+	end
+	local seats = 0
+	for _, s in floorSpots(c, 4) do
+		if seats >= 2 then
+			break
+		end
+		if stool(c, s.X, s.Y, c.rng:NextNumber(0, 360)) then
+			seats += 1
+		end
+	end
+	if c.npcs == 0 then
+		for _, s in floorSpots(c, 3) do
+			if standFree(c, s.X, s.Y) then
+				npcSpot(c, s.X, s.Y, 0, 0, "Curator")
+				break
+			end
+		end
+	end
+	rug(c, 0, 0, 90, math.min(r.d * 0.55, 14), math.min(r.w * 0.3, 6), t.cloth, t.trim)
+	lamps(c, { Vector2.new(0, -r.d * 0.15), Vector2.new(0, r.d * 0.15) })
+end
+
+-- a joiner's or tinker's workshop: tool tables, a sawhorse, stock on shelves, a chest of parts
+local function workshop(c: Ctx, _o: any)
+	local r = c.room
+	local t = T(c)
+	local a, b = sides(c)
+	wareShelf(c, "back", (if a == "left" then -1 else 1) * r.w * 0.2, math.min(r.w * 0.45, 12), "jars")
+	local bench = nil
+	for _, s in floorSpots(c, 4) do
+		bench = workTable(c, s.X, s.Y, 0, math.min(r.w * 0.35, 9), "tools") or workTable(c, s.X, s.Y, 90, 6, "tools")
+		if bench then
+			break
+		end
+	end
+	workerAt(c, bench, -2.2, "Carpenter")
+	for _, s in floorSpots(c, 4) do
+		if sawhorse(c, s.X, s.Y, 0) or sawhorse(c, s.X, s.Y, 90) then
+			break
+		end
+	end
+	wareShelf(c, a, -r.d * 0.1, math.min(r.d * 0.4, 9), "bowls")
+	local cx, cz, cyaw = wallAt(r, b, -r.d * 0.2, 2.2)
+	chest(c, cx, cz, cyaw)
+	if t.kind == "Forge" then
+		barrels(c, wallAt(r, b, r.d * 0.2, 3))
+	else
+		wallBanner(c, b, r.d * 0.2)
+	end
+	local n = 0
+	for _, s in floorSpots(c, 4) do
+		if n >= 2 then
+			break
+		end
+		if stool(c, s.X, s.Y, c.rng:NextNumber(0, 360)) then
+			n += 1
+		end
+	end
+	lamps(c, { Vector2.new(0, 0) })
+end
+
+-- a bath house for any homeland: tubs, wash buckets, a curtain and a small counter with tea and a bite
+local function bath(c: Ctx, o: any)
+	local r = c.room
+	local t = T(c)
+	local a, b = sides(c)
+	local menu = if t.kind == "Elder" then "Dewleaf Tea, Honeybark Cider, Honeycake" elseif t.kind == "Moon" then "Barley Tea, Mist Tea, Miso Soup" else "Ember Tea, Hot Broth"
+	shopCounter(c, a, r.d * 0.15, math.min(r.d * 0.35, 9), "tea", o.menu or menu)
+	local tw = math.min(r.w * 0.4, 12)
+	local td = math.min(r.d * 0.35, 9)
+	local tubs = 0
+	for _, s in floorSpots(c, 4) do
+		if tubs >= (if r.w * r.d > 700 then 2 else 1) then
+			break
+		end
+		if tub(c, s.X, s.Y, tw, td) or tub(c, s.X, s.Y, tw * 0.7, td * 0.8) then
+			tubs += 1
+		end
+	end
+	washStation(c, "back", (if a == "left" then 1 else -1) * r.w * 0.25)
+	washStation(c, b, -r.d * 0.15)
+	curtain(c, 0, r.d / 2 - 4, 0, math.min(r.w * 0.35, 8))
+	if t.kind == "Elder" then
+		fern(c, (if a == "left" then 1 else -1) * (r.w / 2 - 2), -r.d / 2 + 2.5)
+	end
+	if c.npcs == 0 then
+		for _, s in floorSpots(c, 3) do
+			if standFree(c, s.X, s.Y) then
+				npcSpot(c, s.X, s.Y, 0, 0, "Bath Keeper")
+				break
+			end
+		end
+	end
+	lamps(c, { Vector2.new(-r.w * 0.2, 0), Vector2.new(r.w * 0.2, -r.d * 0.15) })
+end
+
+DESIGNS.elderinfirmary = infirmary
+DESIGNS.elderguild = guildOffice
+DESIGNS.eldertrophy = trophyRoom
+DESIGNS.elderworkshop = workshop
+DESIGNS.elderbath = bath
+DESIGNS.moonscribe = scribe
+DESIGNS.mooninfirmary = infirmary
+DESIGNS.moonguild = guildOffice
+DESIGNS.moontrophy = trophyRoom
+DESIGNS.moonworkshop = workshop
+DESIGNS.forgeinfirmary = infirmary
+DESIGNS.forgeguild = guildOffice
+DESIGNS.forgetrophy = trophyRoom
+DESIGNS.forgeworkshop = workshop
+
+-- per-room variety on top of any Elderwood or Moonmere design: one to three small loose pieces picked by the room's
+-- own seed (a chest, a pair of stools, a plant, a small shelf, a banner), each only where it fits, so two rooms of
+-- the same design do not read as copies
+local function extras(c: Ctx)
+	local r = c.room
+	local t = T(c)
+	if t.kind == "Forge" then
+		return
+	end
+	local kinds = { "chest", "stools", "plant", "shelf", "banner" }
+	for k = #kinds, 2, -1 do
+		local q = c.rng:NextInteger(1, k)
+		kinds[k], kinds[q] = kinds[q], kinds[k]
+	end
+	local walls = { "back", "left", "right" }
+	local function spot(wall: string): number
+		local half = math.max(0, wallLen(r, wall) / 2 - 3)
+		return c.rng:NextNumber(-half, half)
+	end
+	for i = 1, c.rng:NextInteger(1, 3) do
+		local kind = kinds[i]
+		local wall = walls[c.rng:NextInteger(1, 3)]
+		if kind == "chest" then
+			local x, z, yaw = wallAt(r, wall, spot(wall), 2.2)
+			chest(c, x, z, yaw)
+		elseif kind == "stools" then
+			local n = 0
+			for _, s in floorSpots(c, 4) do
+				if n >= 2 then
+					break
+				end
+				if stool(c, s.X, s.Y, c.rng:NextNumber(0, 360)) then
+					n += 1
+				end
+			end
+		elseif kind == "plant" then
+			local x, z = wallAt(r, wall, spot(wall), 2.6)
+			if t.kind == "Elder" then
+				fern(c, x, z)
+			else
+				ikebana(c, x, z)
+			end
+		elseif kind == "shelf" then
+			wareShelf(c, wall, spot(wall), 5, if c.rng:NextNumber() < 0.5 then "jars" else "bowls")
+		else
+			wallBanner(c, wall, spot(wall))
+		end
+	end
+end
 
 HomelandInteriors.DESIGNS = DESIGNS
 
@@ -5000,15 +5614,94 @@ end
 -- that fit that role, picked from where it stands, so a street shows many kinds of room and a rebuild keeps them
 local VARIETY: { [string]: { [string]: { string } } } = {
 	Elder = {
-		EShop = { "bladewright", "teahouse", "apothecary", "elderbakery", "elderweaver", "elderscribe" },
-		house = { "teahouse", "elderinn", "elderhome", "eldershrine", "elderscribe", "elderbakery", "elderweaver", "elderhome" },
+		EShop = {
+			"bladewright",
+			"teahouse",
+			"apothecary",
+			"elderbakery",
+			"elderweaver",
+			"elderscribe",
+			"elderworkshop",
+			"elderguild",
+			"eldertrophy",
+			"elderinfirmary",
+		},
+		house = {
+			"teahouse",
+			"elderinn",
+			"elderhome",
+			"eldershrine",
+			"elderscribe",
+			"elderbakery",
+			"elderweaver",
+			"elderhome",
+			"elderbath",
+			"elderinfirmary",
+			"elderworkshop",
+			"elderguild",
+			"eldertrophy",
+		},
 	},
 	Moon = {
-		MTeahouse = { "tearoom", "izakaya", "moonbath", "moonkitchen" },
-		MShop = { "scrollshop", "bladeshop", "moonweaver", "moonkitchen", "moonhome", "moonshrine" },
+		MTeahouse = { "tearoom", "izakaya", "moonbath", "moonkitchen", "moonguild", "mooninfirmary" },
+		MShop = {
+			"scrollshop",
+			"bladeshop",
+			"moonweaver",
+			"moonkitchen",
+			"moonhome",
+			"moonshrine",
+			"moonscribe",
+			"moonworkshop",
+			"moontrophy",
+			"mooninfirmary",
+		},
 	},
 }
 HomelandInteriors.VARIETY = VARIETY
+
+-- rooms already furnished, by house, so a new pick can avoid its neighbours' designs. Filled from the Interior folders
+-- the first time a homeland is touched, then kept up to date by furnish().
+local NEIGHBOUR = 46
+local placed: { [Model]: { p: Vector3, design: string } } = {}
+local scanned: { [Instance]: boolean } = {}
+
+local function homeRoot(model: Model): Instance
+	local node: Instance = model
+	while node.Parent and node.Parent ~= workspace and node.Parent ~= game do
+		node = node.Parent
+	end
+	return node
+end
+
+local function scan(root: Instance)
+	if scanned[root] then
+		return
+	end
+	scanned[root] = true
+	for _, d in root:GetDescendants() do
+		if d.Name == "Interior" and d:IsA("Folder") then
+			local m, cf, design = d.Parent, d:GetAttribute("RoomCF"), d:GetAttribute("Design")
+			if m and m:IsA("Model") and typeof(cf) == "CFrame" and typeof(design) == "string" then
+				placed[m] = { p = cf.Position, design = design }
+			end
+		end
+	end
+end
+
+local function neighbours(model: Model, at: Vector3): { [string]: boolean }
+	scan(homeRoot(model))
+	local out = {}
+	for m, e in placed do
+		if m ~= model and m.Parent then
+			local dx, dz = e.p.X - at.X, e.p.Z - at.Z
+			if dx * dx + dz * dz < NEIGHBOUR * NEIGHBOUR then
+				out[e.design] = true
+			end
+		end
+	end
+	return out
+end
 
 local function variety(model: Model, pick: any, room: Room): string
 	local byKind = VARIETY[pick.homeland]
@@ -5019,10 +5712,18 @@ local function variety(model: Model, pick: any, room: Room): string
 	if not pool then
 		return pick.design
 	end
-	-- a hashed pick, seeded so today's streets come out even across each pool (seed 231: every design 2 to 10 rooms)
+	-- a hashed start in the pool, then the first design no house within NEIGHBOUR studs already shows
 	local p = room.cf.Position
 	local x = math.sin(math.floor(p.X) * 12.9898 + math.floor(p.Z) * 78.233 + 231 * 0.731) * 43758.5453
-	return pool[math.floor((x - math.floor(x)) * #pool) + 1]
+	local start = math.floor((x - math.floor(x)) * #pool)
+	local near = neighbours(model, p)
+	for k = 0, #pool - 1 do
+		local d = pool[(start + k) % #pool + 1]
+		if not near[d] then
+			return d
+		end
+	end
+	return pool[start + 1]
 end
 
 -- the ground-floor room of a composed kit house (Elderwood Sylvan, Moonmere machiya), measured from its own shell
@@ -5210,7 +5911,14 @@ function HomelandInteriors.furnish(model: Model, pick: any, check: boolean?): Re
 	local wallTrim = 0.4
 	room.w -= wallTrim
 	room.d -= wallTrim
-	design(c, pick)
+	-- a room varied away from its role does not take the role's menu (a tea room's menu on a bakery counter)
+	local opts = pick
+	if designName ~= pick.design and pick.menu ~= nil then
+		opts = table.clone(pick)
+		opts.menu = nil
+	end
+	design(c, opts)
+	extras(c)
 	if pick.homeland == "Forge" and c.seats < 2 then
 		forgeBench(c, "left", 0, 6)
 	end
@@ -5218,6 +5926,7 @@ function HomelandInteriors.furnish(model: Model, pick: any, check: boolean?): Re
 	room.w += wallTrim
 	room.d += wallTrim
 	root.Parent = model
+	placed[model] = { p = room.cf.Position, design = designName }
 	res.ok = true
 	res.parts = c.n
 	res.seats = c.seats
@@ -5303,7 +6012,8 @@ function HomelandInteriors.refurnish(model: Model, homeland: string, over: any?)
 		end
 		role = old:GetAttribute("Role") or old:GetAttribute("Design")
 		menu = old:GetAttribute("Menu")
-		if menu == nil then
+		-- legacy rooms kept their menu only on the counter; rooms with a Role keep the role's own (nil means the default)
+		if menu == nil and old:GetAttribute("Role") == nil then
 			for _, d in old:GetChildren() do
 				if d.Name == "Counter" and typeof(d:GetAttribute("Menu")) == "string" then
 					menu = d:GetAttribute("Menu")

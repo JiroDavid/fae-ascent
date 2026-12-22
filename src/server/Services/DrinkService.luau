@@ -28,6 +28,7 @@ local POURS = {
 	elderbakery = true,
 	moonkitchen = true,
 	moonbath = true,
+	elderbath = true,
 	forgekitchen = true,
 }
 local HOMELANDS = { ForgeVibe = "Forge", ElderVibe = "Elder", MoonVibe = "Moon" }
