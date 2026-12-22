@@ -289,6 +289,72 @@ local function clearInside(frame: CFrame, xL: number, xR: number, D: number, top
 	return n
 end
 
+-- stone steps from the sill down to the street in even rises of at most 0.4: the street is read where the last step
+-- lands, and no step may sit below the ground under it (the first rule took the lowest point in front, so in a dip or
+-- gutter the bottom step sank under the cobbles and left a step down then up). Nil when no plan of 0 to 6 steps fits.
+local RISE = 0.4
+local function stepPlan(frame: CFrame, x: number, w: number): { { top: number, bottom: number } }?
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { workspace.Terrain }
+	local half = math.min(w, 5.6) / 2 - 0.3
+	local function span(z0: number, z1: number): (number, number, number)
+		local hi, lo, sum, cnt = -math.huge, math.huge, 0, 0
+		for _, sx in { -half, 0, half } do
+			for _, sz in { z0, (z0 + z1) / 2, z1 } do
+				local q = frame * Vector3.new(x + sx, 0, sz)
+				local hit = workspace:Raycast(q + Vector3.new(0, 4, 0), Vector3.new(0, -10, 0), rays)
+				if hit then
+					local y = hit.Position.Y - frame.Position.Y
+					hi, lo = math.max(hi, y), math.min(lo, y)
+					sum, cnt = sum + y, cnt + 1
+				end
+			end
+		end
+		return hi, lo, if cnt > 0 then sum / cnt else -math.huge
+	end
+	for n = 0, 6 do
+		local _, _, g = span(-(n * 1.1 + 0.1), -(n * 1.1 + 1.6))
+		local d = (0.3 - g) / (n + 1)
+		if g <= 0.3 and d <= (if n == 0 then 0.45 else RISE) then
+			local plan = {}
+			local ok = true
+			for k = 1, n do
+				local top = 0.3 - k * d
+				local hi, lo = span(-(k - 1) * 1.1 - 0.05, -k * 1.1 + 0.05)
+				if hi > top + 0.05 then
+					ok = false
+					break
+				end
+				table.insert(plan, { top = top, bottom = math.min(lo, g) - 0.6 })
+			end
+			if ok then
+				return plan
+			end
+		end
+	end
+	return nil
+end
+
+local function makeSteps(
+	shell: Instance,
+	frame: CFrame,
+	x: number,
+	w: number,
+	plan: { { top: number, bottom: number } }
+)
+	for i, s in plan do
+		local st = Instance.new("Part")
+		st.Name = "Step"
+		st.Anchored = true
+		st.Material = Enum.Material.Slate
+		st.Color = STONE
+		st.Size = Vector3.new(math.min(w, 5.6), s.top - s.bottom, 1.1)
+		st.CFrame = frame * CFrame.new(x, (s.top + s.bottom) / 2, -0.55 - (i - 1) * 1.1)
+		st.Parent = shell
+	end
+end
+
 -- reshell: the house is already a machiya; its old shell lies in that backup folder and its interior stays
 local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose }, aside: Folder, reshell: Folder?): { [string]: any }?
 	local door = house:GetAttribute("Door")
@@ -488,6 +554,10 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	sill.Size = Vector3.new(math.min(bays[doorIndex].w, 5), 0.3, WALL + 0.2)
 	sill.CFrame = frame * CFrame.new(bays[doorIndex].x, 0.15, WALL / 2)
 	sill.Parent = shell
+	-- level with the floor anyway; as a collider it closed the teahouse doorways to pathfinding agents of radius 1 to 1.5
+	if kind == "MTeahouse" then
+		sill.CanCollide = false
+	end
 	floor.Parent = shell
 	-- the ground room's ceiling: planks under the upper floor, with two beams across
 	local ceil = floor:Clone()
@@ -578,6 +648,14 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 	-- stone steps up to the doorway where the street falls away below the sill (pathfinding climbs no more than about
 	-- half a stud without jumping)
 	local db = bays[doorIndex]
+	local stepped = stepPlan(frame, db.x, db.w)
+	-- no steps by the new rule: the first rule decides (it gives none too, or keeps its steps over a dip)
+	if stepped and #stepped == 0 then
+		stepped = nil
+	end
+	if stepped then
+		makeSteps(shell, frame, db.x, db.w, stepped)
+	end
 	local stepRays = RaycastParams.new()
 	stepRays.FilterType = Enum.RaycastFilterType.Include
 	stepRays.FilterDescendantsInstances = { workspace.Terrain }
@@ -591,7 +669,7 @@ local function compose(house: Model, plan: Plan, backup: Folder, loose: { Loose 
 			end
 		end
 	end
-	local steps = math.ceil((0.3 - low) / 0.45) - 1
+	local steps = if stepped then 0 else math.ceil((0.3 - low) / 0.45) - 1
 	for i = 1, math.min(steps, 6) do
 		local h = 0.3 - i * (0.3 - low) / (steps + 1)
 		local st = Instance.new("Part")
@@ -807,6 +885,76 @@ function MoonMachiya.reshell(opts: { only: { [Model]: boolean }? }?): { [string]
 		if n % 6 == 0 then
 			task.wait()
 		end
+	end
+	return res
+end
+
+-- refits the door steps of machiya already built to the current step rule, in place. The old steps of every house
+-- that changes go to HomelandOld.MoonStepsV1 (one folder per house, ObjectValue back to it); a house whose ground
+-- fits no plan keeps its steps.
+function MoonMachiya.restep(opts: { root: Instance? }?): { [string]: number }
+	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
+	local houses = root and root:FindFirstChild("Houses")
+	assert(houses, "MoonVibe.Houses missing")
+	local store = ServerStorage:FindFirstChild("HomelandOld") :: Instance
+	local keep = store:FindFirstChild("MoonStepsV1")
+	if not keep then
+		keep = Instance.new("Folder")
+		keep.Name = "MoonStepsV1"
+		keep.Parent = store
+	end
+	local res = { houses = 0, changed = 0, kept = 0, odd = 0 }
+	for _, house in houses:GetChildren() do
+		local shell = house:FindFirstChild("Machiya")
+		local floor = shell and shell:FindFirstChild("Floor") :: BasePart?
+		local sill = shell and shell:FindFirstChild("Sill") :: BasePart?
+		if not (house:IsA("Model") and house:GetAttribute("Machiya") and shell and floor and sill) then
+			continue
+		end
+		local old = {}
+		for _, d in (shell :: Instance):GetChildren() do
+			if d.Name == "Step" and d:IsA("BasePart") then
+				table.insert(old, d)
+			end
+		end
+		if #old == 0 then
+			continue
+		end
+		-- set by hand where the new steps tipped a narrow doorway out of pathfinding at radius 1.5
+		if house:GetAttribute("KeepSteps") then
+			continue
+		end
+		res.houses += 1
+		local look = sill.CFrame.LookVector
+		table.sort(old, function(a, b)
+			return a.Position:Dot(look) < b.Position:Dot(look)
+		end)
+		local first = old[1]
+		local base = first.Position - first.CFrame.LookVector * 0.55
+		local frame = (first.CFrame - first.Position) + Vector3.new(base.X, floor.Position.Y - 0.15, base.Z)
+		-- the frame found from the steps must put the sill where the builder did
+		local s = frame:PointToObjectSpace(sill.Position)
+		if math.abs(s.X) > 0.05 or math.abs(s.Y - 0.15) > 0.05 or math.abs(s.Z - WALL / 2) > 0.05 then
+			res.odd += 1
+			continue
+		end
+		local plan = stepPlan(frame, 0, first.Size.X)
+		if not plan or #plan == 0 then
+			res.kept += 1
+			continue
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = house.Name .. "_" .. math.floor(sill.Position.X) .. "_" .. math.floor(sill.Position.Z)
+		local ref = Instance.new("ObjectValue")
+		ref.Name = "House"
+		ref.Value = house
+		ref.Parent = folder
+		for _, d in old do
+			d.Parent = folder
+		end
+		folder.Parent = keep
+		makeSteps(shell :: Instance, frame, 0, first.Size.X, plan)
+		res.changed += 1
 	end
 	return res
 end
