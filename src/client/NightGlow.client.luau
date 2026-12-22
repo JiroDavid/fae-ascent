@@ -27,9 +27,16 @@ local FLIPS_PER_TICK = 500
 
 -- Aster's lit parts are baked into one textured *_Glow mesh per building (windows, lamp heads, lanterns). A texture
 -- stops Neon from glowing, so at night the texture comes off and the mesh glows in one colour, back on by day.
-local ASTER_AMBER = Color3.fromRGB(255, 172, 92):Lerp(Color3.new(), 0.32)
-local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.2)
+-- At 0.32 the panes clipped to a flat yellow sheet (Garden Lane, Well Court) and the Magic Academy slits to flat
+-- teal, so both burn lower and each building gets its own interior level (0.40 to 0.52), letting the mullions and
+-- the house-to-house difference read. Darker than about 0.5 the neon stops glowing and looks painted.
+local ASTER_AMBER = Color3.fromRGB(255, 172, 92)
+local ASTER_AMBER_DIM = 0.4
+local ASTER_AMBER_SPREAD = 0.12
+local ASTER_TEAL = Color3.fromRGB(77, 175, 181):Lerp(Color3.new(), 0.45)
 local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
+-- the Main Street bunting, garland, arch and bandstand lanterns bloomed into flat orange discs that hid their caps
+local PAPER_SHADE: { [string]: number } = { AsterUnity = 0.55 }
 
 -- always-lit neon that clipped to a flat yellow or white blob after dark: dwarf windows, the tall door rune strips
 -- and Moonmere crystals keep their glow but burn lower at night, so the surface still reads and the glow stays
@@ -52,6 +59,7 @@ type Entry = {
 	glow: Color3?,
 	dim: number?,
 	glass: boolean?,
+	shade: number?,
 }
 -- street lamps were tuned under a brighter night exposure; at full strength they wash pale paving out to cream
 local LAMP_SCALE = 0.82
@@ -73,7 +81,7 @@ local function excluded(d: Instance): boolean
 	return CollectionService:HasTag(d, "NightLight")
 end
 
-local function track(d: Instance, dims: { [string]: number }?)
+local function track(d: Instance, dims: { [string]: number }?, paperShade: number?)
 	if entries[d] then
 		return
 	end
@@ -82,7 +90,11 @@ local function track(d: Instance, dims: { [string]: number }?)
 		if dim and d.Material == Enum.Material.Neon then
 			entries[d] = { thr = switchPoint(d.Position), colour = d.Color, dim = dim, glass = DARK_BY_DAY[d.Name] }
 		elseif GLOWS[d.Name] and d.Material == Enum.Material.Neon and not excluded(d) then
-			entries[d] = { thr = switchPoint(d.Position), colour = d.Color }
+			entries[d] = {
+				thr = switchPoint(d.Position),
+				colour = d.Color,
+				shade = if d.Name == "Paper" then paperShade else nil,
+			}
 		end
 	elseif d:IsA("PointLight") and not d:GetAttribute("Inside") then
 		local holder = d.Parent
@@ -102,7 +114,9 @@ local function trackAster(d: Instance)
 	if entries[d] or not d:IsA("MeshPart") or d.TextureID == "" or string.sub(d.Name, -5) ~= "_Glow" then
 		return
 	end
-	local glow = ASTER_AMBER
+	local p = d.Position
+	local x = math.sin(p.X * 4.1414 + p.Z * 17.31 + p.Y * 1.7) * 24634.6345
+	local glow = ASTER_AMBER:Lerp(Color3.new(), ASTER_AMBER_DIM + ASTER_AMBER_SPREAD * (x - math.floor(x)))
 	for _, word in ASTER_MAGIC do
 		if string.find(d.Name, word) then
 			glow = ASTER_TEAL
@@ -111,7 +125,7 @@ local function trackAster(d: Instance)
 	end
 	-- the plaza star is one big glowing face that clipped to white, so it burns lower than a window
 	if string.find(d.Name, "StarFountain") then
-		glow = glow:Lerp(Color3.new(), 0.4)
+		glow = ASTER_AMBER:Lerp(Color3.new(), 0.32):Lerp(Color3.new(), 0.4)
 	end
 	entries[d] =
 		{ thr = switchPoint(d.Position), texture = d.TextureID, material = d.Material, colour = d.Color, glow = glow }
@@ -143,7 +157,7 @@ local function set(d: Instance, entry: Entry, on: boolean)
 			-- warm lamps lean amber so every homeland's windows read as the same candle and fire light
 			-- neon clips toward yellow-white at full colour, so warm lamps are scaled down to keep their amber hue
 			local warm = if c.R > c.B then c:Lerp(AMBER, 0.45) else c
-			d.Color = warm:Lerp(Color3.new(), if d.Name == "Paper" then 0.3 else 0.2)
+			d.Color = warm:Lerp(Color3.new(), if d.Name == "Paper" then entry.shade or 0.3 else 0.2)
 		elseif d.Name == "Paper" then
 			d.Material = Enum.Material.SmoothPlastic
 			d.Color = c:Lerp(DAY_PAPER, 0.5)
@@ -156,15 +170,16 @@ end
 
 local function watch(root: Instance)
 	local dims = DIMS[root.Name]
+	local paperShade = PAPER_SHADE[root.Name]
 	root.DescendantAdded:Connect(function(d)
-		track(d, dims)
+		track(d, dims, paperShade)
 	end)
 	root.DescendantRemoving:Connect(function(d)
 		entries[d] = nil
 	end)
 	local seen = 0
 	for _, d in root:GetDescendants() do
-		track(d, dims)
+		track(d, dims, paperShade)
 		seen += 1
 		if seen % 5000 == 0 then
 			task.wait()
