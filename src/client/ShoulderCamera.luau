@@ -74,7 +74,8 @@ function ShoulderCamera.start()
 
 	local camParams = RaycastParams.new()
 	camParams.FilterType = Enum.RaycastFilterType.Exclude
-	camParams.RespectCanCollide = false
+	-- non-collidable decor is skipped by the engine, as the loop below would skip it anyway
+	camParams.RespectCanCollide = true
 
 	-- distance from the head to the first solid thing on the way to the camera, so walls pull the camera in
 	local function clearDistance(origin: Vector3, target: Vector3, char: Model): number

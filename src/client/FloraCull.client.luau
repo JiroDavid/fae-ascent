@@ -105,6 +105,9 @@ local function watch(kind: Kind, folder: Instance)
 		if d:IsA("Light") then
 			lightWas[d] = nil
 		end
+		if d.Parent == folder then
+			placed[d] = nil
+		end
 	end)
 	local seen = 0
 	for _, d in folder:GetDescendants() do
