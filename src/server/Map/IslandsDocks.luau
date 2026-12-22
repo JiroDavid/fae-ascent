@@ -1,6 +1,7 @@
 --!strict
 -- Studio-only: a timber landing with lanterns where each boat route arrives.
 local Islands = require(script.Parent.IslandsBuild).Islands
+local IslandsDockKit = require(script.Parent.IslandsDockKit)
 
 local IslandsDocks = {}
 
@@ -76,11 +77,18 @@ local function build(name: string)
 	for _, x in { -30, -16, 16, 30 } do
 		lantern(x, 182, true)
 	end
+	-- the box landing above is only the placement; the kit pier replaces it (the first box dock is kept in HomelandOld)
+	if (IslandsDockKit.SITES :: any)[name] then
+		IslandsDockKit.upgrade(name)
+	end
 end
 
+-- Moonmere lands at MoonHarbour; its old box dock was retired by QA (HomelandOld.QA_Removed_Moonmere)
 function IslandsDocks.all()
 	for name in Islands do
-		build(name)
+		if name ~= "Moonmere" then
+			build(name)
+		end
 	end
 end
 

@@ -32,7 +32,7 @@ local LOOK: { [string]: Look } = {
 		deep = Color3.fromRGB(92, 170, 214),
 		light = Color3.fromRGB(176, 224, 246),
 		foam = Color3.fromRGB(226, 242, 255),
-		emission = 0.35,
+		emission = 0.2,
 		wet = 48,
 		bed = 49,
 		glow = Color3.fromRGB(96, 226, 236),
@@ -41,7 +41,7 @@ local LOOK: { [string]: Look } = {
 		deep = Color3.fromRGB(96, 192, 210),
 		light = Color3.fromRGB(190, 236, 238),
 		foam = Color3.fromRGB(240, 250, 246),
-		emission = 0.2,
+		emission = 0.08,
 		wet = 51,
 		bed = 35,
 	},
@@ -319,9 +319,10 @@ local function ribbon(
 	-- only the lip and the foot fade, so stages butt together without a visible band
 	beam.Transparency =
 		fade(if head then math.min(alpha + 0.25, 1) else alpha, alpha, if tail then math.min(alpha + 0.2, 1) else alpha)
-	beam.LightInfluence = if look.lava then 0 else 0.5
+	-- water takes the scene's light (dark at night) so a fall reads as water, not a glowing sheet
+	beam.LightInfluence = if look.lava then 0 else 0.8
 	beam.LightEmission = look.emission
-	beam.Brightness = if look.lava then 3 else 1.4
+	beam.Brightness = if look.lava then 3 else 1.15
 	beam.ZOffset = z
 	beam.Parent = part
 end
@@ -475,6 +476,7 @@ local function dress(parent: Instance, site: Site, pts: { Point }, look: Look): 
 	roll.Transparency = fade(0.85, 0.3, 0.85)
 	roll.FaceCamera = true
 	roll.LightEmission = look.emission
+	roll.LightInfluence = if look.lava then 0 else 0.8
 	roll.ZOffset = 1.3
 	roll.Parent = part
 	return off(#pts)
