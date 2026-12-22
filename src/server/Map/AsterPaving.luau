@@ -1990,14 +1990,21 @@ end
 -- under a square changed from floor mesh to island rock the tiles stepped 0.2 to 0.8 and rock showed between them; this
 -- fits a quadratic surface to the rendered floor and rock (read from the meshes themselves), raises it over the highest
 -- rendered point of the field and lays every tile of the square on it
--- Harbour Quay and Castle Forecourt are left out: their ground holds real steps (spread 1.9 and 8.3 studs)
+-- Harbour Quay and Castle Forecourt each lie on one even slope, but their polys take in the foot of a wall or stair
+-- (raw spread 1.9 and 8.3 studs), which left single flags sunk 3.5 or raised a stud: those two are fitted robustly,
+-- dropping samples more than ROBUST_TOL off the surface, and are laid only if ROBUST_SHARE of the field stays on it
 local SMOOTH_SQUARES: { [string]: boolean } = {
 	["Well Court"] = true,
 	["Market Square"] = true,
 	["Guild Yard"] = true,
 	["Barracks Yard"] = true,
 	["Cathedral Forecourt"] = true,
+	["Harbour Quay"] = true,
+	["Castle Forecourt"] = true,
 }
+local ROBUST_SQUARES: { [string]: boolean } = { ["Harbour Quay"] = true, ["Castle Forecourt"] = true }
+local ROBUST_TOL = 0.6
+local ROBUST_SHARE = 0.8
 
 function AsterPaving.smoothSquares(model: Model?, names: { [string]: boolean }?): { [string]: any }
 	local m = model or workspace:FindFirstChild("AsterPaving") :: Model
@@ -2083,44 +2090,67 @@ function AsterPaving.smoothSquares(model: Model?, names: { [string]: boolean }?)
 			out[a.name] = "too few samples"
 			continue
 		end
-		local N: { { number } } = {}
-		for r = 1, 6 do
-			N[r] = table.create(7, 0)
-		end
-		for _, s in samples do
-			local u, v = s[1], s[2]
-			local f = { 1, u, v, u * u, u * v, v * v }
+		local function fitSurface(list: { { number } }): { number }
+			local N: { { number } } = {}
 			for r = 1, 6 do
-				for c = 1, 6 do
-					N[r][c] += f[r] * f[c]
-				end
-				N[r][7] += f[r] * s[3]
+				N[r] = table.create(7, 0)
 			end
-		end
-		for c = 1, 6 do
-			local piv = c
-			for r = c + 1, 6 do
-				if math.abs(N[r][c]) > math.abs(N[piv][c]) then
-					piv = r
+			for _, s in list do
+				local u, v = s[1], s[2]
+				local f = { 1, u, v, u * u, u * v, v * v }
+				for r = 1, 6 do
+					for c = 1, 6 do
+						N[r][c] += f[r] * f[c]
+					end
+					N[r][7] += f[r] * s[3]
 				end
 			end
-			N[c], N[piv] = N[piv], N[c]
-			for r = 1, 6 do
-				if r ~= c and N[c][c] ~= 0 then
-					local k = N[r][c] / N[c][c]
-					for cc = c, 7 do
-						N[r][cc] -= k * N[c][cc]
+			for c = 1, 6 do
+				local piv = c
+				for r = c + 1, 6 do
+					if math.abs(N[r][c]) > math.abs(N[piv][c]) then
+						piv = r
+					end
+				end
+				N[c], N[piv] = N[piv], N[c]
+				for r = 1, 6 do
+					if r ~= c and N[c][c] ~= 0 then
+						local k = N[r][c] / N[c][c]
+						for cc = c, 7 do
+							N[r][cc] -= k * N[c][cc]
+						end
 					end
 				end
 			end
+			local fitted: { number } = {}
+			for r = 1, 6 do
+				fitted[r] = N[r][7] / N[r][r]
+			end
+			return fitted
 		end
-		local co: { number } = {}
-		for r = 1, 6 do
-			co[r] = N[r][7] / N[r][r]
-		end
+		local co = fitSurface(samples)
 		local function surf(x: number, z: number): number
 			local u, v = (x - cx) / 10, (z - cz) / 10
 			return co[1] + co[2] * u + co[3] * v + co[4] * u * u + co[5] * u * v + co[6] * v * v
+		end
+		if ROBUST_SQUARES[a.name] then
+			-- the field is one slope, but the poly also takes in the foot of a wall or stair: drop samples well off the
+			-- fit and refit, and only go on when nearly all of the field lies on the one surface
+			local total = #samples
+			for _ = 1, 3 do
+				local keep = {}
+				for _, s in samples do
+					if math.abs(s[3] - surf(s[1] * 10 + cx, s[2] * 10 + cz)) <= ROBUST_TOL then
+						table.insert(keep, s)
+					end
+				end
+				samples = keep
+				co = fitSurface(samples)
+			end
+			if #samples < total * ROBUST_SHARE then
+				out[a.name] = string.format("skipped, only %d of %d samples on one surface", #samples, total)
+				continue
+			end
 		end
 		local raise, low = 0, 0
 		for _, s in samples do
