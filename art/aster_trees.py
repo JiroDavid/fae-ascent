@@ -63,6 +63,48 @@ def _card3(self, mat, pos, w, h, rz, tilt):
 
 EPiece.card = _card3
 
+# Kit 4 (2026-12-21 night): even folded, cards alone still read as paper up close. Every leaf clump now has a solid
+# lumpy foliage mass (LeafMass, smooth shaded, LeafyGrass in Studio) and fewer cards, set on its
+# surface as a leafy fringe (72 per cent of the old count), so the crown has real volume from every side and lights like a solid.
+MATS["LeafMass"] = ("", 0, (58, 88, 46), 1.0)
+_blob_seed = [0]
+
+
+def blob(p, c, R, flat=0.7, lump=0.3):
+    """a lumpy ellipsoid foliage mass: noise-displaced icosphere, flattened underneath"""
+    _blob_seed[0] += 1
+    off = Vector((_blob_seed[0] * 3.7, _blob_seed[0] * 1.9, _blob_seed[0] * 5.3))
+    tmp = bmesh.new()
+    bmesh.ops.create_icosphere(tmp, subdivisions=2 if R >= 1.6 else 1, radius=1.0)
+    c = Vector(c)
+    for v in tmp.verts:
+        d = v.co.normalized()
+        k = 1 + lump * noise.noise(d * 1.8 + off) + lump * 0.45 * noise.noise(d * 4.2 + off)
+        z = d.z * flat * (0.82 if d.z < 0 else 1.0)
+        v.co = c + Vector((d.x * R * k, d.y * R * k, z * R * k))
+    tmp.verts.index_update()
+    p.add("LeafMass", [v.co.copy() for v in tmp.verts], [[v.index for v in f.verts] for f in tmp.faces])
+    tmp.free()
+
+
+def en_clump(p, r, c, R, n, flat=0.62, deep="LeavesDeep", mid="Leaves", hi="LeavesGold", hi_frac=0.22, size=(0.5, 0.8), core=True):
+    """kit 4 leaf clump: a solid mass at 0.64 R and a fringe of cards over its skin, darker underneath, lit on top"""
+    c = Vector(c)
+    blob(p, c, R * 0.64, max(0.55, flat))
+    for i in range(max(6, int(n * 0.72))):
+        u = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1) * 0.8 + 0.25)).normalized()
+        dist = R * r.uniform(0.58, 0.96)
+        pos = c + Vector((u.x * dist, u.y * dist, u.z * dist * max(0.55, flat)))
+        nd = (u + Vector((r.gauss(0, 0.4), r.gauss(0, 0.4), r.gauss(0, 0.35) + 0.2))).normalized()
+        nd.z = max(-0.7, min(0.72, nd.z))
+        if u.z < -0.35:
+            mat = deep if deep != mid else "Leaves"
+        elif u.z > 0.25 and r.random() < hi_frac:
+            mat = hi
+        else:
+            mat = mid
+        en_card(p, mat, pos, R * r.uniform(*size) * 0.9, nd)
+
 
 def crown(p, r, tips, base, per, mats, flat=0.66, n0=26, nk=8, size=(0.5, 0.78), lift=0.15, push=0.25, hi=0.28):
     for q, L, d in tips:
@@ -268,9 +310,8 @@ def a_standard(name, seed):
         en_root(p, r, 0.1, k / 3 * math.tau + 0.3, 0.6, 1.0, 0.3, 1.3, "BarkOak", 6, 4, solid=False)
     c = Vector((0, 0, 7.6))
     R = 2.7
-    ring = [c + Vector((0, 0, R * 0.82 * math.cos(t / 10 * math.pi))) for t in range(11)]
-    p.tube("LeafCore", ring[::-1], [max(0.05, R * 0.82 * math.sin(t / 10 * math.pi)) for t in range(11)][::-1], 12)
-    for i in range(150):
+    blob(p, c, R * 0.9, 1.0, 0.08)
+    for i in range(100):
         u = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized()
         q = c + u * R * r.uniform(0.88, 1.0)
         mat = "LeavesSun" if u.z > 0.5 and r.random() < 0.4 else ("LeavesDeep" if u.z < -0.3 else ("Leaves" if r.random() < 0.6 else "LeavesFine"))
@@ -370,11 +411,16 @@ if ONLY:
 kit = bpy.data.collections.new("kit")
 scene.collection.children.link(kit)
 PARTS = {p.name: (p.objects(kit), p) for p in PIECES}
+for _parts, _p in PARTS.values():
+    for _mat, _ob, _c, _t in _parts:
+        if _mat == "LeafMass":
+            for _poly in _ob.data.polygons:
+                _poly.use_smooth = True
 for n, (parts, p) in PARTS.items():
     print("  ", n, sum(t for _, _, _, t in parts), "tris", len(parts), "meshes", len(COLLIDERS.get(n, [])), "colliders")
 
 if "--render" in ARGS:
-    OUT = os.path.join(HERE, "out", "AsterTrees0720e")
+    OUT = os.path.join(HERE, "out", "AsterTrees1221k4")
     os.makedirs(OUT, exist_ok=True)
     view = bpy.data.collections.new("view")
     scene.collection.children.link(view)

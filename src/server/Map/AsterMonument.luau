@@ -377,6 +377,12 @@ local function settle(m: Instance, x: number, z: number, parent: Instance, yaw: 
 		local sink = pivot.Position.Y - lowest
 		c:PivotTo(CFrame.new(x, h + sink - 0.3, z) * CFrame.Angles(0, yaw, 0))
 	end
+	-- leaf texture on flower stems and leaves, as in the garden's beds, so they do not read as flat plastic
+	for _, d in c:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "Green" and d.Material == Enum.Material.SmoothPlastic then
+			d.Material = Enum.Material.LeafyGrass
+		end
+	end
 	c.Parent = parent
 	return true
 end

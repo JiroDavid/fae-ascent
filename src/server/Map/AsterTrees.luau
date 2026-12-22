@@ -7,7 +7,11 @@ local InsertService = game:GetService("InsertService")
 local Data = require(script.Parent.AsterTreeData) :: any
 
 local AsterTrees = {}
-AsterTrees.KIT = 126747551625669 -- kit 3 (folded and crossed leaf cards); kit 2 was 112109357914713
+-- kit 4: every leaf clump is a solid lumpy foliage mass (LeafMass) under a fringe of folded cards
+AsterTrees.KIT = 104384215264507
+-- if kit 4 does not load, kit 3 (folded and crossed leaf cards) with its own data; kit 2 was 112109357914713
+AsterTrees.FALLBACK_KIT = 126747551625669
+local FallbackData = script.Parent:FindFirstChild("AsterTreeData3")
 
 local TEX = {
 	leaves = "rbxassetid://98514387800402",
@@ -37,6 +41,7 @@ local BARK: { [string]: Color3 } = {
 }
 local PLAIN: { [string]: { any } } = {
 	LeafCore = { Enum.Material.Grass, Color3.fromRGB(74, 104, 60) },
+	LeafMass = { Enum.Material.LeafyGrass, Color3.fromRGB(86, 122, 66) },
 	Fruit = { Enum.Material.SmoothPlastic, Color3.fromHex("DE8A45") },
 }
 
@@ -45,14 +50,42 @@ function AsterTrees.loadKit(): { [string]: MeshPart }
 	if kit then
 		return kit
 	end
-	assert(AsterTrees.KIT ~= 0, "AsterTrees.KIT not set")
-	local found: { [string]: MeshPart } = {}
-	local model = InsertService:LoadAsset(AsterTrees.KIT)
-	for _, d in model:GetDescendants() do
-		if d:IsA("MeshPart") then
-			found[d.Name] = d
+	local function load(id: number): { [string]: MeshPart }?
+		local ok, model = pcall(function()
+			return InsertService:LoadAsset(id)
+		end)
+		if not ok or not model then
+			return nil
 		end
+		local found: { [string]: MeshPart } = {}
+		for _, d in model:GetDescendants() do
+			if d:IsA("MeshPart") then
+				found[d.Name] = d
+			end
+		end
+		return found
 	end
+	-- the kit only counts if it has every mesh its data lists
+	local function complete(found: { [string]: MeshPart }?, data: any): boolean
+		if not found then
+			return false
+		end
+		for name, meshes in data.pieces do
+			for _, m in meshes do
+				if not found[name .. "__" .. m[1]] then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local found = load(AsterTrees.KIT)
+	if not complete(found, Data) and FallbackData then
+		warn("AsterTrees: kit 4 did not load, using kit 3")
+		Data = require(FallbackData) :: any
+		found = load(AsterTrees.FALLBACK_KIT)
+	end
+	assert(found, "AsterTrees: no tree kit loaded")
 	kit = found
 	return found
 end
@@ -125,9 +158,9 @@ end
 
 -- one piece at cf; k scales it evenly, a Vector3 stretches it along its own axes (hedges)
 function AsterTrees.place(name: string, cf: CFrame, k: number | Vector3, parent: Instance?, collide: boolean?): Model
+	local pieces = AsterTrees.loadKit()
 	local data = Data.pieces[name]
 	assert(data, "no Aster tree piece " .. name)
-	local pieces = AsterTrees.loadKit()
 	local s: Vector3 = if typeof(k) == "Vector3" then k else Vector3.one * (k :: number)
 	local model = Instance.new("Model")
 	model.Name = name
@@ -168,7 +201,7 @@ end
 function AsterTrees.crownBox(m: Model): (CFrame?, Vector3?)
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
 	for _, p in m:GetChildren() do
-		if p:IsA("MeshPart") and (CARDS[p.Name] or p.Name == "LeafCore") then
+		if p:IsA("MeshPart") and (CARDS[p.Name] or p.Name == "LeafCore" or p.Name == "LeafMass") then
 			local h = p.Size / 2
 			lo = lo:Min(p.Position - h)
 			hi = hi:Max(p.Position + h)
