@@ -198,13 +198,13 @@ function ForgeFixups.dockLamps(): number
 end
 
 -- The crater's inner wall was 83 percent one basalt slot and read plain grey. Its exposed rock (basalt 13, rock 8 and
--- slate 3 voxels with open air beside them) is re-coloured by position, never reshaped: strata about 7 studs thick
--- that wander with the slope (dark basalt, warm ash basalt 47, cool rock 46, slate), a few weathered patches (rock 8,
--- textured rock 24), ash (47) on ledges, and thin ember cracks (cracked lava 15) on the steep lower wall. Only
--- voxels above the caldera floor change. A rerun changes nothing.
+-- slate 3 voxels with open air beside them) is re-coloured by position, never reshaped: strata about 12 studs thick
+-- that wander with the slope (dark basalt, warm ash basalt 47, cool rock 46), a few weathered patches (rock 8), ash
+-- (47) on ledges, and thin ember cracks (cracked lava 15) on the steep lower wall. Slate and rock 24 read violet in
+-- sunlight, so neither is used. Only voxels above the caldera floor change. A rerun changes nothing.
 ForgeFixups.CRATER_ROCK = { floor = 266, veinTop = 320, veinWidth = 0.018 }
 local WALL_SLOTS = { [13] = true, [8] = true, [3] = true }
-local STRATA = { 13, 13, 47, 13, 46, 3 }
+local STRATA = { 13, 13, 47, 13, 46 }
 
 local function rockSlot(x: number, y: number, z: number, ledge: boolean): number
 	local cfg = ForgeFixups.CRATER_ROCK
@@ -215,12 +215,10 @@ local function rockSlot(x: number, y: number, z: number, ledge: boolean): number
 		return 15
 	end
 	local patch = math.noise(x / 45, y / 45, z / 45)
-	if patch > 0.4 then
+	if patch > 0.5 then
 		return 8
-	elseif patch < -0.42 then
-		return 24
 	end
-	local phase = (y + math.noise(x / 120, z / 120, 3.1) * 14) / 7
+	local phase = (y + math.noise(x / 120, z / 120, 3.1) * 14) / 12
 	return STRATA[math.floor(phase) % #STRATA + 1]
 end
 
