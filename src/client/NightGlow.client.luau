@@ -25,11 +25,13 @@ local ASTER_MAGIC = { "Magic", "Mage", "Rune", "StarTower", "CrystalCutter" }
 -- and Moonmere crystals keep their glow but burn lower at night, so the surface still reads and the glow stays
 -- inside the piece
 local DIMS: { [string]: { [string]: number } } = {
-	ForgeVibe = { Window = 0.25, DoorRune = 0.35 },
+	ForgeVibe = { Window = 0.25, TowerWindows = 0.25, Lantern = 0.3, LampGlow = 0.3, DoorRune = 0.35 },
 	MoonVibe = { Crystal = 0.35 },
 }
--- dimmed pieces that are windows go dark glass by day like every other homeland's windows; runes and crystals stay lit
-local DARK_BY_DAY = { Window = true }
+-- dimmed windows and wall lanterns go dark glass by day like every other homeland's windows; runes and crystals stay
+-- lit. The Forge glass is deep orange, so it mixes further toward the grey glass than a pale pane would.
+local DARK_BY_DAY = { Window = true, TowerWindows = true, Lantern = true, LampGlow = true }
+local DARK_GLASS_MIX = 0.85
 
 type Entry = {
 	thr: number,
@@ -120,7 +122,7 @@ local function set(d: Instance, entry: Entry, on: boolean)
 			d.Color = c:Lerp(Color3.new(), entry.dim)
 		elseif entry.glass then
 			d.Material = Enum.Material.Glass
-			d.Color = c:Lerp(DAY_GLASS, 0.62)
+			d.Color = c:Lerp(DAY_GLASS, DARK_GLASS_MIX)
 		else
 			d.Color = c
 		end
