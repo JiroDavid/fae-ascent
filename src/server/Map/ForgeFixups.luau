@@ -366,6 +366,22 @@ function ForgeFixups.townGrass(): number
 	return changed
 end
 
+-- a voxel shows on the surface if it holds any rock and it or a face neighbour is not full: thin skin voxels below
+-- half occupancy still colour the surface, so they must change with the rest
+local function surface(occ: { { { number } } }, i: number, j: number, k: number): boolean
+	local o = occ[i][j][k]
+	if o <= 0 then
+		return false
+	end
+	return o < 1
+		or occ[i][j + 1][k] < 1
+		or occ[i][j - 1][k] < 1
+		or occ[i + 1][j][k] < 1
+		or occ[i - 1][j][k] < 1
+		or occ[i][j][k + 1] < 1
+		or occ[i][j][k - 1] < 1
+end
+
 -- An earlier terrain pass left default Cobblestone (slot 17, a salmon red in sun) over the upland mesas and slopes
 -- around the town, far from any street: wide flat paving with nothing on it. The streets themselves use slots 44, 45
 -- and 47. Exposed slot 17 voxels more than `clear` studs from every door, stair, stall, bridge, landmark, training
@@ -423,15 +439,7 @@ function ForgeFixups.flankColours(dry: boolean?): (number, { [number]: { Vector3
 				for k = 2, nz - 1 do
 					local v = idx[i][j][k]
 					local want = ForgeFixups.FLANK_SWAP[v]
-					if not want or occ[i][j][k] < 0.5 then
-						continue
-					end
-					local open = occ[i][j + 1][k] < 0.5
-						or occ[i + 1][j][k] < 0.5
-						or occ[i - 1][j][k] < 0.5
-						or occ[i][j][k + 1] < 0.5
-						or occ[i][j][k - 1] < 0.5
-					if not open then
+					if not want or not surface(occ, i, j, k) then
 						continue
 					end
 					idx[i][j][k] = want
@@ -562,15 +570,7 @@ function ForgeFixups.mesaGround(root: Instance, dry: boolean?): (number, { Vecto
 		for i = 2, nx - 1 do
 			for j = 2, ny - 1 do
 				for k = 2, nz - 1 do
-					if idx[i][j][k] ~= cfg.from or occ[i][j][k] < 0.5 then
-						continue
-					end
-					local open = occ[i][j + 1][k] < 0.5
-						or occ[i + 1][j][k] < 0.5
-						or occ[i - 1][j][k] < 0.5
-						or occ[i][j][k + 1] < 0.5
-						or occ[i][j][k - 1] < 0.5
-					if not open then
+					if idx[i][j][k] ~= cfg.from or not surface(occ, i, j, k) then
 						continue
 					end
 					local p = Vector3.new(x0 - 4 + (i - 0.5) * 4, corner.Y - 4 + (j - 0.5) * 4, corner.Z - 4 + (k - 0.5) * 4)
