@@ -397,8 +397,9 @@ ForgeFixups.MESA = {
 
 -- Default Slate (slot 3) reads violet in sunlight and lay in big patches over the volcano flanks and the caldera rock;
 -- default Grass (slot 2) survived in a few outer pockets. Exposed voxels of either, anywhere in the Forge box, become
--- the cool FA rock (46) and the ash (47). Shape untouched; a rerun changes nothing.
-ForgeFixups.FLANK_SWAP = { [3] = 46, [2] = 47 }
+-- dark basalt (13) and the ash (47). The FA rock slots (24, 46) read violet in sun too, so they are not used here.
+-- Shape untouched; a rerun changes nothing.
+ForgeFixups.FLANK_SWAP = { [3] = 13, [2] = 47 }
 
 function ForgeFixups.flankColours(dry: boolean?): (number, { [number]: { Vector3 } })
 	local cfg = ForgeFixups.MESA
