@@ -887,3 +887,86 @@ windows light together rather than pane by pane (houses still light one after an
 unchanged. (2) The 546 meshes belong to the Studio user who uploaded them (Jiro); moving the game to a group may need
 them re-uploaded with the tool (MODE upload, then data). (3) A rebuild that moves a house leaves that house unmerged
 until the tool uploads its new group and ElderPaperData is regenerated.
+
+## Far tree detail (agent T1, 2026-12-22)
+
+Jiro approved option 2 of "Elderwood foliage results": lower leaf-mesh detail only on far trees. **Applied at every
+Graphics level: High 1000 studs, Medium 500, Low 150** (`Graphics.PRESETS.*.treeDetail`). Ground and mid-distance
+views measure the same as the control; the gain is on far and high views, and also on ground views from trees out of
+sight.
+
+### Design
+
+- A game script cannot write `MeshPart.RenderFidelity` ("lacking capability PluginOrOpenCloud"; E2 only toggled it
+  through execute_luau), so a pure client distance switch is impossible. Instead `tools/treelod_templates.luau` (Edit,
+  idempotent) builds `ReplicatedStorage.TreeLodTemplates`: 37 MeshParts, one per distinct leaf look (mesh,
+  SurfaceAppearance maps, DoubleSided), with RenderFidelity Performance, and tags each of the 6,193 leaf meshes
+  (Leaves*, Vine children of ETreeA/B/C/D, EFir, EGiant in ElderVibe.Trees, Canopy, CanopyBridges and
+  ElderHarbour.Setting.Trees/GrownTrees; crowns, LeafDensity fill, vines; never trunks) with `LodT` = template name.
+- `src/client/TreeLod.client.luau`: trees are bucketed into 64-stud cells by model pivot, each cell keeps its leaf
+  bounding box. Every 0.25 s only cells the camera could have brought to a threshold are re-measured (camera travel is
+  summed; a cell is skipped until travel passes its margin). Far = box distance > threshold + 40, near again below the
+  threshold (`src/shared/Rules/TreeLod.luau`, Lune tests in `tests/treelod.spec.luau`). A far leaf gets a client-only
+  twin cloned from its template (same CFrame, Size, CastShadow) in the same tree model and the leaf goes Transparency 1;
+  near, the twin goes Transparency 1. Transparency, not LocalTransparencyModifier, so FloraCull's hiding still applies
+  to both. Writes are time-sliced (0.15 ms per frame), at most one clone every second frame. Streaming-safe:
+  DescendantAdded/Removing, a removed leaf destroys its twin, no instance kept after it leaves.
+- Static option A rejected: flight (Studio DevFly now, a real feature later) reaches any tree, and the island-edge
+  rings sit next to walkable beach, so no tree is provably never within 1000 studs.
+
+### Threshold search (same-session control, gated 1/4 >24, 954x764)
+
+| threshold | spot | gated | look |
+|---|---|---|---|
+| 250 (direct) | elder_08 | 2.86 % FAIL | giants behind the town turn into stretched see-through cards |
+| 350 (direct) | elder_08 | 2.76 % FAIL | same |
+| 500 (direct) | elder_08 | 1.20 % | background giants lose their round leaf texture (2x crop), not invisible |
+| 500 (twin / direct) | over_elder | 1.23 % / 0.91 % | full-res 12-13 % vs 1.5-2 % control: crowns lighter, speckled |
+| 1000 | over_elder day | 0.41 % (control pair 0.34 %); below the horizon 0.09 % (control 0.04 %) | farthest crowns at the haze line very slightly thinner at 2x zoom |
+| 1000 | over_elder night | 0.53 % | same |
+| 1000 | flight 300 up, horizon | 3.06 % whole (clouds), 0.07 % below the horizon | horizon giants very slightly thinner at 2x zoom |
+| 1000 | flight 150 up (in the canopy) | 2.83 % whole (clouds), 0.08 % below the sky | same |
+| 1000 | elder_08 | 0.65 % | same |
+| 1000 | elder_07 | 0.30 % | same |
+| 1000 | elder_03 | 3.04 % whole (grass), tree band 0.60 % | same |
+| 1000 | dock_elder | 3.17 % whole (water), tree band 0.65 % | same |
+| 150 (Low) | elder_08 | 2.95 % | see-through mid-distance crowns: accepted for Low only |
+
+Direct RenderFidelity and the twin look alike (over_elder mean abs 3.42 vs 3.52), so the twin is faithful. No pop
+check by video: a pop at the threshold is the far/near difference of the trees in the 1000-1040 ring, a subset of the
+1000 rows above (every tree past 1000 switched at once), which stay at control level.
+
+### Gain at High (1000), same session, three samples each, off -> on
+
+| view | triangles | render GPU ms | render CPU ms | draws |
+|---|---|---|---|---|
+| over_elder day (preset, after ramp) | 35.26M -> 30.80M | 25.4 / 25.9 / 27.0 -> 21.6 / 21.7 / 22.2 | 24.4-26.5 -> 25.5-29.8 (noise) | 4,131 -> 4,160 |
+| over_elder night | 39.49M -> 33.5-33.7M | 30.9 / 33.8 / 32.2 -> 26.2 / 25.8 / 30.4 | 30-31 (one 62 spike) -> 29.6-31.3 | 4,405 -> 4,451 |
+| flight 300 up | 26.89M -> 23.9-24.0M | 25.2 / 23.1 / 25.3 -> 23.2 / 22.2 / 22.5 | 22.8-24.5 -> 23.3-25.5 | 3,531 -> 3,562 |
+| flight 150 up | 27.47M -> 25.5-25.6M | 26.8 / 29.7 / 30.8 -> 26.5 / 27.7 / 27.0 | 26.1-29.5 -> 25.9-27.3 | 3,582 -> 3,619 |
+| elder_08 | 26.85M -> 24.3M | 30.6 / 29.6 / 31.1 -> 24.2 / 30.9 / 23.9 | 30.2-36.2 -> 28.1-30.0 | 3,797 -> 3,831 |
+| elder_07 | 14.25M -> 12.06M | 18.7 / 15.7 / 15.9 -> 12.1 / 12.7 / 14.4 | noisy (16-35) | 1,974 -> 1,989 |
+| elder_03 | 14.19M -> 12.17M | 15.4 / 15.8 / 15.5 -> 12.5 / 13.6 / 12.0 | 21.6-22.0 -> 21.2-26.3 | 2,205 -> 2,228 |
+| dock_elder | 22.38M -> 20.4-20.5M | 25.6 / 26.3 / 25.4 -> 18.3 / 19.3 / 18.2 | 28.7-32.1 -> 21.4-23.7 (off taken soon after the teleport, CPU not comparable) | 3,363 -> 3,399 |
+
+GPU -2 to -5 ms on most views (the GPU numbers swing 1-6 ms between samples, read the triangles first); render CPU
+unchanged; draws +15 to +46 (the twins batch apart from the originals).
+
+Script cost (ScriptProfilerService, client): ramp 0.110 ms per frame on average while twins are made, steady 0.029 ms
+per frame. Ramp time: one twin every second frame, so about 2-3 minutes after arriving before every far tree is
+switched (3,758 twins at over_elder in 166 s); switching existing twins back and forth takes about 5 s for 4,600
+leaves. Memory: up to about 4,500 client-made MeshParts with their SurfaceAppearance while looking over the forest.
+
+Medium 500 has the elder_08 500 look (subtle on the background giants). Low 150 trades clearly visible mid-distance
+crowns for elder_08 triangles 28.6-30.8M -> 23.3-23.7M (Low already hides trees past 260 studs through FloraCull).
+
+### Switch off / risks
+
+- Off at High: `Graphics.PRESETS.High.treeDetail = nil` (Medium and Low the same field). Studio only:
+  `workspace:SetAttribute("TreeLodOverride", studs)` overrides the preset, 0 = off (used for every control above).
+- An Elderwood tree rebuild drops the `LodT` tags: those leaves simply never switch until
+  `tools/treelod_templates.luau` is run again. `TreeLodTemplates` lives only in the place (not in Rojo); without it
+  the script does nothing.
+- Any future script that writes leaf Transparency would fight TreeLod. Client scripts that walk tree models see an
+  extra `FarLeaf` MeshPart per switched leaf (FloraCull adopts them on purpose).
+- Horizon giants seen from high flight are very slightly thinner at 2x zoom.

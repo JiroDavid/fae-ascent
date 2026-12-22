@@ -1,7 +1,7 @@
 --!strict
 -- the player's Graphics setting (Menu > Settings): High is the game as designed, Medium and Low trade detail for frame
 -- time. Only the client applies it; the server keeps the choice in the save (settings.graphics). Every High value equals the constant the scripts used before the setting existed,
--- so High changes nothing.
+-- so High changes nothing, except treeDetail: far Elderwood leaves at lower mesh detail, checked to look the same.
 local RateLimit = require("./RateLimit")
 
 local Graphics = {}
@@ -40,6 +40,10 @@ export type Preset = {
 	-- FloraCull: small foliage and trees hidden beyond these distances; nil keeps them
 	foliage: number?,
 	trees: number?,
+	-- TreeLod: Elderwood leaf meshes beyond this many studs from the camera draw at RenderFidelity Performance; nil
+	-- keeps every tree at Automatic. High 1000 is the nearest that passed the same-session captures (docs/PERF.md,
+	-- "Far tree detail"); set it to nil to switch the feature off at High
+	treeDetail: number?,
 	-- NpcMotion pose distances and how often far townsfolk are stepped
 	poseFar: number,
 	poseMid: number,
@@ -58,6 +62,7 @@ Graphics.PRESETS = {
 		glowReach = nil,
 		foliage = nil,
 		trees = nil,
+		treeDetail = 1000,
 		poseFar = 110,
 		poseMid = 60,
 		townEvery = 10,
@@ -73,6 +78,7 @@ Graphics.PRESETS = {
 		glowReach = nil,
 		foliage = 160,
 		trees = nil,
+		treeDetail = 500,
 		poseFar = 110,
 		poseMid = 60,
 		townEvery = 10,
@@ -88,6 +94,7 @@ Graphics.PRESETS = {
 		glowReach = 120,
 		foliage = 80,
 		trees = 260,
+		treeDetail = 150,
 		poseFar = 70,
 		poseMid = 30,
 		townEvery = 20,
