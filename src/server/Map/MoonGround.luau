@@ -265,10 +265,102 @@ end
 -- shape and only turn from grass to rock where their surface reaches the floor. The first change to a room keeps its old terrain in HomelandOld.MoonRoomTerrainV1 (TerrainRegion with
 -- a Corner attribute in voxel cells). opts.dry counts without writing.
 local GRASSY: { [Enum.Material]: boolean } = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
+
+-- floor points (a 1-stud grid over the boards) where terrain stands above the boards
+local function risen(cf: CFrame, s: Vector3, top: number): { Vector3 }
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Include
+	rays.FilterDescendantsInstances = { workspace.Terrain }
+	local out = {}
+	for x = -s.X / 2 + 0.25, s.X / 2 - 0.25, 1 do
+		for z = -s.Z / 2 + 0.25, s.Z / 2 - 0.25, 1 do
+			local p = cf:PointToWorldSpace(Vector3.new(x, 0, z))
+			local hit = workspace:Raycast(Vector3.new(p.X, top + 4, p.Z), Vector3.new(0, -4.01, 0), rays)
+			if hit and hit.Position.Y > top + 0.02 then
+				table.insert(out, hit.Position)
+			end
+		end
+	end
+	return out
+end
+
+-- smooth terrain swells across cell borders, so a full cell just outside the plinth can still rise through the boards
+-- near a wall (mostly where a house backs onto a slope). Cells outside the plinth within one cell of such a point lose
+-- a quarter of their fill per pass, down to the same cut as the cells inside, until no floor point is covered. Only
+-- the cells next to the side and back walls change; the slope beyond keeps its shape.
+local function trimRises(
+	region: Region3,
+	rlo: Vector3,
+	cf: CFrame,
+	s: Vector3,
+	top: number,
+	hx: number,
+	hz: number,
+	backup: () -> ()
+): number
+	local terrain = workspace.Terrain
+	local trimmed = 0
+	for _ = 1, 16 do
+		local pts = risen(cf, s, top)
+		if #pts == 0 then
+			break
+		end
+		local mats, occ = terrain:ReadVoxels(region, 4)
+		local size = mats.Size
+		local changed = 0
+		for ix = 1, size.X do
+			for iy = 1, size.Y do
+				for iz = 1, size.Z do
+					local o = occ[ix][iy][iz]
+					local m = mats[ix][iy][iz]
+					if o <= 0 or m == Enum.Material.Air or m == Enum.Material.Water then
+						continue
+					end
+					local centre = rlo + Vector3.new(ix - 0.5, iy - 0.5, iz - 0.5) * 4
+					local l = cf:PointToObjectSpace(centre)
+					-- never the street side: the door steps were fitted to that ground
+					if (math.abs(l.X) <= hx and math.abs(l.Z) <= hz) or math.abs(l.X) > hx + 4 or math.abs(l.Z) > hz + 4 or l.Z < -hz then
+						continue
+					end
+					-- same surface reading as rooms(); a cell under a filled cell waits until the one above is cut
+					if centre.Y + o * 4 < top - 0.6 or (iy < size.Y and occ[ix][iy + 1][iz] > 0.3) then
+						continue
+					end
+					local near = false
+					for _, p in pts do
+						if math.abs(p.X - centre.X) <= 4.5 and math.abs(p.Z - centre.Z) <= 4.5 then
+							near = true
+							break
+						end
+					end
+					if not near then
+						continue
+					end
+					local cut = math.clamp((top - 1.2 - centre.Y) / 4, 0, 1)
+					local n = math.max(cut, o - 0.25)
+					if n < o - 0.02 then
+						occ[ix][iy][iz] = n
+						mats[ix][iy][iz] = if n <= 0 then Enum.Material.Air elseif GRASSY[m] then Enum.Material.Rock else m
+						changed += 1
+					end
+				end
+			end
+		end
+		if changed == 0 then
+			break
+		end
+		backup()
+		terrain:WriteVoxels(region, 4, mats, occ)
+		trimmed += changed
+		-- raycasts see written voxels only after a physics step
+		task.wait()
+	end
+	return trimmed
+end
 function MoonGround.rooms(opts: { root: Instance?, dry: boolean? }?): { [string]: number }
 	local root = (opts and opts.root) or workspace:FindFirstChild("MoonVibe")
 	local houses = root and root:FindFirstChild("Houses")
-	local res = { rooms = 0, changed = 0, carved = 0, painted = 0 }
+	local res = { rooms = 0, changed = 0, carved = 0, painted = 0, trimmed = 0, risen = 0 }
 	if not houses then
 		return res
 	end
@@ -337,25 +429,35 @@ function MoonGround.rooms(opts: { root: Instance?, dry: boolean? }?): { [string]
 				end
 			end
 		end
-		if carved + painted == 0 then
-			continue
-		end
-		res.changed += 1
-		res.carved += carved
-		res.painted += painted
-		if dry then
-			continue
-		end
 		local name = house.Name .. "_" .. math.floor(cf.Position.X) .. "_" .. math.floor(cf.Position.Z)
-		if keep and not keep:FindFirstChild(name) then
-			local a, b = rlo / 4, rhi / 4 - Vector3.one
-			local saved =
-				terrain:CopyRegion(Region3int16.new(Vector3int16.new(a.X, a.Y, a.Z), Vector3int16.new(b.X, b.Y, b.Z)))
-			saved.Name = name
-			saved:SetAttribute("Corner", a)
-			saved.Parent = keep
+		local function backup()
+			if keep and not keep:FindFirstChild(name) then
+				local a, b = rlo / 4, rhi / 4 - Vector3.one
+				local saved =
+					terrain:CopyRegion(Region3int16.new(Vector3int16.new(a.X, a.Y, a.Z), Vector3int16.new(b.X, b.Y, b.Z)))
+				saved.Name = name
+				saved:SetAttribute("Corner", a)
+				saved.Parent = keep
+			end
 		end
-		terrain:WriteVoxels(region, 4, mats, occ)
+		if carved + painted > 0 then
+			res.changed += 1
+			res.carved += carved
+			res.painted += painted
+			if not dry then
+				backup()
+				terrain:WriteVoxels(region, 4, mats, occ)
+				task.wait()
+			end
+		end
+		if not dry then
+			local trimmed = trimRises(region, rlo, cf, s, top, hx, hz, backup)
+			res.trimmed += trimmed
+			if trimmed > 0 and carved + painted == 0 then
+				res.changed += 1
+			end
+		end
+		res.risen += #risen(cf, s, top)
 	end
 	return res
 end
