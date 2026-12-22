@@ -134,16 +134,17 @@ local function run(c: Ctx, model: Model, a: Vector3, b: Vector3, n: Vector3, top
 	local t = d.Unit
 	local count = math.max(1, math.ceil(L / PIECE))
 	local len = L / count
-	for i = 1, count do
-		local m = a + t * ((i - 0.5) * len) + n * (BAND / 2)
-		if not piece(c, model, m, t, n, len, top) then
-			-- a piece that would not fit whole may fit as two halves on a bend
-			if len > 2.5 then
-				for _, f in { -0.25, 0.25 } do
-					piece(c, model, m + t * (f * len), t, n, len / 2, top)
-				end
-			end
+	-- a piece that will not fit whole may fit as halves on a bend, and those as quarters, down to about 1.2 studs
+	local function fit(m: Vector3, l: number)
+		if piece(c, model, m, t, n, l, top) or l < 2.2 then
+			return
 		end
+		for _, f in { -0.25, 0.25 } do
+			fit(m + t * (f * l), l / 2)
+		end
+	end
+	for i = 1, count do
+		fit(a + t * ((i - 0.5) * len) + n * (BAND / 2), len)
 	end
 end
 
