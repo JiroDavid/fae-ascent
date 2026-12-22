@@ -62,17 +62,17 @@ while streaming, garbage collection spikes, long-session memory and server safet
 
 ## Safe quick fixes (no behaviour change)
 
-1. FloraCull: clear `placed[top]` when a top-level model leaves, or make `placed` weak-keyed (#3).
-2. ShoulderCamera: `camParams.RespectCanCollide = true` (#7).
-3. LookBlend/DayCycle: hoist the constant arrays, precompute the `"…K"` and `"W" .. name` keys, call `SetAttribute` only on change (#4, first part).
-4. Movement: hoist the MapLayout require and the zone list, one RaycastParams, cache joints per character, write the Stamina/Rush attributes only on change, keep ladders from tag signals (#5).
-5. Movement `rig()`: do not add a second set of trails to a character that already has them (#6).
-6. RateLimit on `Ready` and `ChangeLook`; clear `busy[player]` on leave (#8).
-7. Ambience: yield in the ElderVibe scan and drop removed emitters (#10).
-8. Reuse BulkMoveTo arrays in AsterLife and Ambience; constant fallback manner in NpcMotion (#11).
-9. Hud: write only on change, skip the chevron loop while hidden (#12).
-10. LightShadows: cache lamp positions, reuse a scratch array (#13).
-11. RenderStepped to PreRender in Weather, PropSpin, CrucibleSway, DevFly (#14).
+1. FloraCull: clear `placed[top]` when a top-level model leaves, or make `placed` weak-keyed (#3). Status: applied 2026-12-22 (agent F1, 173d9e3): `placed[d] = nil` in DescendantRemoving when `d.Parent == folder`. Not weak-keyed: Instance userdata can be collected while the model lives, which would split a canopy from its trunk.
+2. ShoulderCamera: `camParams.RespectCanCollide = true` (#7). Status: applied 2026-12-22 (173d9e3). Edit check over 2,000 random street rays in all homelands: 1,999 identical; the one difference was a ray where the old loop ran out of its 6 casts on decor and passed through a wall, now it stops at the wall.
+3. LookBlend/DayCycle: hoist the constant arrays, precompute the `"…K"` and `"W" .. name` keys, call `SetAttribute` only on change (#4, first part). Status: applied 2026-12-22 (aee22ac). `tests/perf/lookblend_compare.luau <rev>` compares every write with an earlier commit: 222,256 looks (clock grid x zone spots x weather x High/Medium/Low/High) and 8.3M writes identical. `LookBlend.quality` gating untouched. Output tables are not reused (the rate cap and table reuse stay in the design list).
+4. Movement: hoist the MapLayout require and the zone list, one RaycastParams, cache joints per character, write the Stamina/Rush attributes only on change, keep ladders from tag signals (#5). Status: applied 2026-12-22 (518eca4). Attributes compared exactly (no rounding, so Hud and the camera drift read the same values). Joint cache is cleared when any instance named like a joint joins or leaves the character.
+5. Movement `rig()`: do not add a second set of trails to a character that already has them (#6). Status: applied 2026-12-22 (518eca4): trails and attachments are named MoveTrail/MoveA0/MoveA1 and a limb that has one is reused.
+6. RateLimit on `Ready` and `ChangeLook`; clear `busy[player]` on leave (#8). Status: applied 2026-12-22 (85e6cba). Ready: asks before the save loads are free (no answer); after that 4 answers per 10 s, extra asks fold into one answer sent when the window frees, so no ask goes unanswered. ChangeLook: 1 per second. `busy` and the limit tables cleared on PlayerRemoving.
+7. Ambience: yield in the ElderVibe scan and drop removed emitters (#10). Status: applied 2026-12-22 (1a1f793): yields every 5,000, skips emitters that left during the yield, and a leaving emitter gets its base Rate back before it is dropped. L1's Dark gating kept.
+8. Reuse BulkMoveTo arrays in AsterLife and Ambience; constant fallback manner in NpcMotion (#11). Status: applied 2026-12-22 (1a1f793, 112afe8). NpcMotion also shares the talk gesture list. OtherPlayers and Explore not touched (not in this fix list).
+9. Hud: write only on change, skip the chevron loop while hidden (#12). Status: applied 2026-12-22 (270ddf5): compare-then-write against the live property, so another writer can never be masked.
+10. LightShadows: cache lamp positions, reuse a scratch array (#13). Status: partly applied 2026-12-22 (755906a): scratch list and pairs reused. Position cache skipped: holders are not guaranteed static (lights on script-moved props or on characters), so a cached position could change which lamps get shadows.
+11. RenderStepped to PreRender in Weather, PropSpin, CrucibleSway, DevFly (#14). Status: applied 2026-12-22 (709b317).
 
 Each one is local to one file. Verify with a Play smoke test (no errors, lamps switch at dusk, camera behaves near walls)
 and one `shared.Perf.profile(10)` before and after in Elderwood.
