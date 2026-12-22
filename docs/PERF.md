@@ -2,6 +2,12 @@
 
 Written 2026-12-22 (agent P0) before any optimisation. Area agents follow this file.
 
+**Status (2026-12-22, final verification):** all optimisations applied and checked; results in
+[PERF_RESULTS.md](PERF_RESULTS.md). Draws -45 % Elderwood, -18 % Forge, -1 % Aster and Moonmere; triangles -22 %
+Elderwood, -35 % Forge. No lever changes the look (same-session controls), no game-script errors, 204 Lune tests pass.
+Open: TreeLod near crowns lag up to about 2 min after a teleport (FIFO clone backlog); frame ms needs a published-client
+measurement.
+
 ## Hard rules for every optimisation change
 
 1. No change may alter what the default (High, quality level 10) player sees beyond the noise floor of
