@@ -50,6 +50,11 @@ ForgeFixups.MOVES = {
 ForgeFixups.LIGHTS = {
 	FAqueduct = { range = 22.5, brightness = 1.83, why = "ten lava lamps along the aqueduct washed it and the ground red" },
 	FRuneStone = { range = 20, brightness = 1.59, why = "the rune circle's four lamps pooled purple over the paving" },
+	FLavaFall = {
+		range = 20,
+		brightness = 1.6,
+		why = "the four lava falls lit the whole slope around them red at night; the glowing sheet carries itself",
+	},
 } :: { [string]: { range: number, brightness: number, why: string } }
 
 local PIVOT_ATTR = { FChimney = "ChimneyPivot", FTower = "TowerPivot" }
