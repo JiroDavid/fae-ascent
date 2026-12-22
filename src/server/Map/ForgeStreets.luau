@@ -114,7 +114,8 @@ function ForgeStreets.begin(opts: any)
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.street, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(132, 118, 110))
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.flag, Enum.Material.Brick, "FA_stone", Color3.fromRGB(136, 120, 112))
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.bank, Enum.Material.Rock, "FA_rock", Color3.fromRGB(92, 86, 92))
-	terrain:SetMaterialSlot(ForgeStreets.SLOT.ash, Enum.Material.Ground, "", Color3.fromRGB(84, 74, 70))
+	-- ash ground is basalt: plain Ground read as a smooth flat surface at eye level
+	terrain:SetMaterialSlot(ForgeStreets.SLOT.ash, Enum.Material.Basalt, "", Color3.fromRGB(84, 74, 70))
 	-- the voxel index that Basalt reads back as, for filling under streets and pads
 	local probeAt = Region3.new(Vector3.new(-8000, -400, -8000), Vector3.new(-7996, -396, -7996))
 	terrain:FillBlock(CFrame.new(-7998, -398, -7998), Vector3.new(4, 4, 4), Enum.Material.Basalt)
