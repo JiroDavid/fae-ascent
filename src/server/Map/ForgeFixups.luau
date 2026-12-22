@@ -192,6 +192,48 @@ function ForgeFixups.dockLamps(): number
 	return made
 end
 
+-- four small lawns of default Grass were left on the town slopes outside the caldera (found by a sky raycast every
+-- 8 studs over the Forge, 71 hits); their grass voxels become the Forge ash slot like the ground around them
+ForgeFixups.TOWN_GRASS = {
+	{ lo = Vector3.new(1968, 60, -4044), hi = Vector3.new(2008, 100, -4004) },
+	{ lo = Vector3.new(2032, 103, -4156), hi = Vector3.new(2072, 143, -4100) },
+	{ lo = Vector3.new(2240, 102, -4028), hi = Vector3.new(2288, 142, -3980) },
+	{ lo = Vector3.new(2296, 39, -3500), hi = Vector3.new(2336, 77, -3460) },
+}
+local ASH_SLOT = 47
+
+function ForgeFixups.townGrass(): number
+	local terrain = workspace.Terrain
+	local grassy: { [number]: boolean } = {}
+	for i = 2, 63 do
+		local base = terrain:GetMaterialSlot(i)
+		if base and GRASS_BASES[base] then
+			grassy[i] = true
+		end
+	end
+	local changed = 0
+	for _, box in ForgeFixups.TOWN_GRASS do
+		local region = Region3.new(box.lo, box.hi):ExpandToGrid(4)
+		local idx = terrain:ReadVoxelChannels(region, 4, { "SolidMaterialIndex" }).SolidMaterialIndex
+		local here = 0
+		for x = 1, #idx do
+			for y = 1, #idx[x] do
+				for z = 1, #idx[x][y] do
+					if grassy[idx[x][y][z]] then
+						idx[x][y][z] = ASH_SLOT
+						here += 1
+					end
+				end
+			end
+		end
+		if here > 0 then
+			terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = idx })
+			changed += here
+		end
+	end
+	return changed
+end
+
 local function nearest(root: Instance, name: string, at: Vector3, reach: number): Model?
 	local best, bestD = nil, reach
 	for _, d in root:GetDescendants() do
@@ -214,7 +256,7 @@ function ForgeFixups.run(
 		moved = 0,
 		already = 0,
 		lights = 0,
-		ground = ForgeFixups.calderaGround(),
+		ground = ForgeFixups.calderaGround() + ForgeFixups.townGrass(),
 		dock = ForgeFixups.dockLamps(),
 		missing = {} :: { string },
 	}
