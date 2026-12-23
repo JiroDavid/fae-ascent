@@ -239,7 +239,7 @@ function umbral.fang(c: Context)
 		end
 	else
 		-- a lance from the right shoulder, and the small dark mouth it leaves
-		local at = chest(c) * CFrame.new(1, 0.8, -1.5)
+		local at = chest(c) * CFrame.new(1.8, 0.7, -1.5) * CFrame.Angles(0, rad(12), 0)
 		needle(at, 8.5, 1.6, 0.2)
 		cut(c, at * CFrame.new(0, 0, -4) * CFrame.Angles(rad(90), 0, 0), 1.5, 0, 1, 0)
 		Fx.streaks(at * CFrame.new(0, 0, -3), EDGE, some(c, 4), 1.6)
@@ -549,7 +549,7 @@ end
 
 function umbral.fall(c: Context)
 	local reach = 1 + c.reach
-	local floor = ground(c, 0.14) * CFrame.new(1.4, 0, -2.6)
+	local floor = ground(c, 0.14) * CFrame.new(2.3, 0, -2.4)
 	local at = floor.Position
 	Fx.flare(at + Vector3.new(0, 0.8, 0), PALE, 6, 0.16)
 	stain(c, at, WIDE * 0.8 * reach, 0.16, 0.5)
