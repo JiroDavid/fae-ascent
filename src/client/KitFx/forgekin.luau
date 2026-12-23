@@ -45,21 +45,27 @@ local function many(c: Context, n: number): number
 	return if c.mine then n else math.ceil(n * 0.5)
 end
 
--- runs every frame with the seconds passed, until they are over
-local function follow(c: Context, seconds: number, run: (number) -> (), done: (() -> ())?)
+-- runs every frame with the seconds passed, until they are over or the function it gives back is called
+local function follow(c: Context, seconds: number, run: (number) -> (), done: (() -> ())?): () -> ()
 	local passed = 0
 	local link: RBXScriptConnection
-	link = RunService.PreRender:Connect(function(dt)
-		passed += dt * c.speed
-		if passed >= seconds or not c.root.Parent then
+	local function stop()
+		if link.Connected then
 			link:Disconnect()
 			if done then
 				done()
 			end
+		end
+	end
+	link = RunService.PreRender:Connect(function(dt)
+		passed += dt * c.speed
+		if passed >= seconds or not c.root.Parent then
+			stop()
 			return
 		end
 		run(passed)
 	end)
+	return stop
 end
 
 -- the ground below a point, seen from where he stands
@@ -461,7 +467,7 @@ end
 function forgekin.bellows(c: Context)
 	local cf = along(c, Vector3.new(0.8, -0.2, -0.9), Vector3.new(0.45, 0.05, -0.9), Vector3.new(-0.5, 0.85, -0.2))
 	sweep(c, cf, 6.8, 2.8, 0.32)
-	local at = ground(c, 1.2, -5.5)
+	local at = ground(c, 1.8, -5.5)
 	for i = 0, 2 do
 		later(c, i * 0.04, function()
 			steam(c, at * CFrame.new(i * 0.5 - 0.5, 0.3, 0) * CFrame.Angles(rad(82), 0, 0), 4, 34 - i * 5, 2.4)
@@ -474,12 +480,12 @@ end
 -- 4: two raps, the second one means it
 function forgekin.tang(c: Context)
 	local second = c.index >= 2
-	local at = if second then ground(c, 3.6, -4.3) else ground(c, -2, -5.4)
+	local at = if second then ground(c, 5, -2.8) else ground(c, -3.2, -4.8)
 	local size = if second then 3.4 else 2
-	local lean = if second then 0.4 else -0.3
+	local lean = if second then 0.8 else -0.6
 	sweep(
 		c,
-		along(c, Vector3.new(lean * 3, 0.3, -1.4), Vector3.new(lean, -0.45, -0.8), Vector3.new(0, -0.85, 0.4)),
+		along(c, Vector3.new(lean * 2, 0.3, -1.2), Vector3.new(lean, -0.45, -0.6), Vector3.new(0, -0.85, 0.4)),
 		if second then 6.2 else 5.4,
 		if second then 2.6 else 1.6,
 		0.24
@@ -628,7 +634,7 @@ end
 
 -- the hammer comes down once more, without him
 function forgekin.bounce(c: Context)
-	local at = if c.move.ultimate then ground(c, 4.3, -3.6) else ground(c, 3.6, -4.1)
+	local at = if c.move.ultimate then ground(c, -4.7, -3.8) else ground(c, 3.6, -4.1)
 	ring(c, at, 3.6, 0.3)
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(35), 0, 0), 14, 30, 70)
 end
@@ -776,12 +782,12 @@ function forgekin.attract(c: Context)
 		end
 		scrap(c, head, 4, 9 * far)
 	end
-	follow(c, 0.4, function(t)
+	c.cleanup(follow(c, 0.4, function(t)
 		if t >= next then
 			next += 0.085
 			wave()
 		end
-	end)
+	end))
 	-- on the floor the lines of the field, thin, all of them pointing at him
 	for i = -2, 2 do
 		local out = c.cf * CFrame.Angles(0, rad(i * 34), 0) * CFrame.new(0, -2.8, -9 * far)
@@ -813,7 +819,7 @@ end
 -- everything he collected goes out again in front of the hammer
 function forgekin.repel(c: Context)
 	local far = 1 + c.reach
-	local line = c.cf * CFrame.new(3, 0.9, -6.2)
+	local line = c.cf * CFrame.new(3, -0.2, -6.4)
 	local face = line * CFrame.Angles(rad(90), 0, 0)
 	shape(
 		c,
@@ -881,16 +887,14 @@ local PLATES = {
 -- one after the other they fly in, sit down on him and are bolted on when the hammer lands
 function forgekin.fold(c: Context)
 	local torso = c.char:FindFirstChild("UpperTorso") :: BasePart? or c.root
-	local parts: { Part } = {}
 	for i, plate in PLATES do
 		local lie = CFrame.Angles(0, 0, rad(plate[3] :: number))
 		local home = plate[1] :: Vector3
 		local p = Fx.neon(plate[2] :: Vector3, torso.CFrame, SILVER)
 		p.Material, p.Transparency, p.Reflectance = METAL, 1, 0.15
-		table.insert(parts, p)
 		local start = (i - 1) * 0.045
 		Debris:AddItem(p, 3 / c.speed)
-		follow(c, 0.75, function(t)
+		local stop = follow(c, 0.75, function(t)
 			local u = math.clamp((t - start) / 0.14, 0, 1)
 			local far = (1 - u) ^ 2
 			local out = Vector3.new(home.X, home.Y + 0.6, home.Z).Unit * far * 5
@@ -899,17 +903,13 @@ function forgekin.fold(c: Context)
 		end, function()
 			Fx.fade(p, 0.35, { Size = p.Size * 1.12 })
 		end)
+		c.cleanup(stop)
 		later(c, start + 0.14, function()
 			if c.mine and p.Parent then
 				grind(c, p.CFrame, 4, 16, 90, 0.6)
 			end
 		end)
 	end
-	c.cleanup(function()
-		for _, p in parts do
-			Debris:AddItem(p, 0.5)
-		end
-	end)
 end
 
 function forgekin.plated(c: Context)
@@ -950,7 +950,7 @@ end
 
 -- the first blow: the crack runs to both sides and a turret stands up at each end
 function forgekin.wake(c: Context)
-	local at = ground(c, 3.3, -4.9)
+	local at = ground(c, 3.6, -4.2)
 	sweep(
 		c,
 		along(c, Vector3.new(1.5, 0.4, -1.1), Vector3.new(0.45, -0.42, -0.8), Vector3.new(0.1, -0.88, 0.4)),
@@ -965,14 +965,16 @@ function forgekin.wake(c: Context)
 			nest(c, ground(c, spot.X, spot.Z))
 		end)
 	end
-	local ahead = ground(c, 0, -9)
-	crack(c, ahead, 7, 2.4, 1.2)
+	for _, spot in NEST do
+		local there = ground(c, spot.X, spot.Z).Position
+		crack(c, CFrame.lookAt(at.Position:Lerp(there, 0.5), there), (there - at.Position).Magnitude * 0.55, 2, 1.2)
+	end
 end
 
 -- the head and the chain of the great hammer, one per caster
 type Sky = { floor: CFrame, warn: BasePart?, head: BasePart, veins: BasePart?, links: { BasePart }, falling: boolean }
 local skies: { [Model]: Sky } = {}
-local AHEAD, HOVER, HUGE = 13, 17, 5.4
+local AHEAD, HOVER, HUGE = 13, 15, 5.4
 
 -- the face points down, the stump of the haft back to him
 local function hung(at: Vector3, look: Vector3, tilt: number): CFrame
@@ -1085,13 +1087,13 @@ end
 
 function forgekin.worldsplit(c: Context)
 	local s = 1 + c.reach
-	local mine = ground(c, 4.3, -3.6)
+	local mine = ground(c, -4.7, -3.8)
 	local sky = skies[c.char]
 	-- where the ring lay, even if he has turned since
 	local at = if sky then sky.floor else ground(c, 0, -AHEAD)
 	sweep(
 		c,
-		along(c, Vector3.new(1.4, 0.6, -1.1), Vector3.new(0.65, -0.4, -0.65), Vector3.new(0.15, -0.88, 0.35)),
+		along(c, Vector3.new(-0.6, 0.8, -1), Vector3.new(-0.75, -0.4, -0.52), Vector3.new(-0.25, -0.9, 0.1)),
 		7.4,
 		3.4,
 		0.32
@@ -1132,7 +1134,7 @@ function forgekin.worldsplit(c: Context)
 	)
 	for i = 0, 2 do
 		later(c, i * 0.08, function()
-			ring(c, at, (12 + i * 4.5) * s, 0.6, if i == 1 then SILVER else SPARK)
+			ring(c, at, (8 + i * 3) * s, 0.6, if i == 1 then SILVER else SPARK)
 		end)
 	end
 	for i = 1, 7 do
