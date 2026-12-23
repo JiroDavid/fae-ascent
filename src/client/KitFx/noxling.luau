@@ -142,29 +142,20 @@ end
 local function hook(c: Context, cf: CFrame, radius: number, tilt: number, way: number, thorns: number, hold: number?)
 	local base = cf * CFrame.Angles(0, 0, rad(tilt))
 	local stay = hold or 0.085
-	local from = base * CFrame.Angles(0, rad(-38 * way), 0)
 	local to = base * CFrame.Angles(0, rad(26 * way), 0)
-	local layers: { any } = {
-		{ 1.04, 3.2, VOID, 0.05 },
-		{ 1, 2, ROYAL, 0.02 },
-		{ 0.9, 1.2, BLOOM, 0 },
-	}
-	-- a level cut shows the camera its broad side, at full strength that is a disc of light round him
-	local clear = if math.abs(tilt) < 15 then 0.45 else 0
-	local drawn = false
-	for i, layer in layers do
-		local size = radius * layer[1]
-		local p = Fx.mesh("fx_slash", from, Vector3.new(size, layer[2], size), layer[3], if i == 1 then MATTE else nil)
-		if p then
-			drawn = true
-			p.Transparency = if i == 3 then clear * 1.5 else clear
-			local shut = radius * (0.72 - 0.06 * i)
-			Fx.morph(p, "fx_slash", to, Vector3.new(shut, 0.4, shut), 0.2, stay - layer[4])
-		end
-	end
-	if not drawn then
-		Fx.arc(cf, radius, tilt, ROYAL, 1.4, nil, 0.22, BLOOM)
-	end
+	Fx.slash(base, {
+		radius = radius,
+		width = radius * 0.26,
+		from = 92 * way,
+		to = -84 * way,
+		deep = VOID,
+		body = ROYAL,
+		edge = BLOOM,
+		time = stay + 0.26,
+		stay = stay,
+		glow = 0.4,
+		grow = -0.22,
+	})
 	-- its barbs point back to him, that is the way the hook pulls
 	local count = some(c, thorns)
 	for i = 1, count do
@@ -238,14 +229,17 @@ function noxling.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local lean = between(20, 65) * (if math.random() < 0.5 then 1 else -1)
 	-- the crescent faces the caster, its points come towards him
 	local face = near * CFrame.Angles(0, 0, rad(lean)) * CFrame.Angles(rad(90), 0, 0)
-	for i, colour in { GRAPE, BLOOM } do
-		local r = size * (if i == 1 then 1.9 else 1.6)
-		local p = Fx.mesh("fx_slash", face, Vector3.new(r, if i == 1 then 2.4 else 1.2, r), colour)
-		if p then
-			local shut = face * CFrame.Angles(0, rad(50), 0)
-			Fx.morph(p, "fx_slash", shut, Vector3.new(r * 0.5, 0.4, r * 0.5), 0.17, 0.06)
-		end
-	end
+	Fx.slash(face, {
+		radius = size * 1.9,
+		width = size * 0.6,
+		from = 95,
+		to = -85,
+		deep = VOID,
+		body = GRAPE,
+		edge = BLOOM,
+		time = 0.26,
+		grow = -0.4,
+	})
 	for i = 1, if heavy then 5 else 3 do
 		local turn = near * CFrame.Angles(0, 0, rad(lean + i * 360 / (if heavy then 5 else 3)))
 		local start = turn * CFrame.new(0, 2.5 * size, 0) * CFrame.Angles(rad(180), 0, 0)
@@ -381,18 +375,20 @@ function noxling.crescent(c: Context)
 	local from = chest(c) * CFrame.new(0, 0.2, -2) * CFrame.Angles(0, 0, rad(12))
 	hook(c, chest(c) * CFrame.new(0.1, 0.4, -1), 6.6, 20, 1, 0, 0.05)
 	-- the edge that came off: it turns slowly and widens until it is as broad as the hit
-	for i, layer in { { 1, 3, VOID }, { 0.96, 1.9, ROYAL }, { 0.86, 1.1, BLOOM } } :: { any } do
-		local size = 4.6 * layer[1]
-		local p = Fx.mesh("fx_slash", from, Vector3.new(size, layer[2], size), layer[3], if i == 1 then MATTE else nil)
-		if p then
-			local goal = from * CFrame.new(0, 0, -far + 5) * CFrame.Angles(0, 0, rad(-24))
-			local cf, big = Fx.fit("fx_slash", goal, Vector3.new(7 * layer[1], layer[2], 7 * layer[1]))
-			tween(c, p, time, { CFrame = cf, Size = big }, Enum.EasingStyle.Sine)
-			after(c, time, function()
-				Fx.morph(p, "fx_slash", goal * CFrame.new(0, 0, -1), Vector3.new(4, 0.3, 4), 0.2)
-			end)
-		end
-	end
+	Fx.slash(from, {
+		radius = 5.6,
+		width = 1.7,
+		from = 95,
+		to = -95,
+		deep = VOID,
+		body = ROYAL,
+		edge = BLOOM,
+		time = time + 0.14,
+		stay = time - 0.05,
+		glow = 0.5,
+		grow = 0.3,
+		travel = from.LookVector * (far - 5) * (time + 0.14) / time,
+	})
 	-- the poison it drips stands up as thorns on both sides of its way
 	local count = some(c, 12)
 	for i = 1, count do

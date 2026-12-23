@@ -280,39 +280,7 @@ function Fx.shock(position: Vector3, size: number, color: Color3, time: number):
 end
 
 -- one swept blade of light: the outer edge in colour, a pale core inside, sweeping across as it fades
-local function swept(
-	base: CFrame,
-	radius: number,
-	color: Color3,
-	thickness: number,
-	travel: Vector3?,
-	time: number,
-	inside: Color3?
-): boolean
-	-- the friend kit's slash when it is in the place, else the v2 crescent (same frame and nominal size)
-	local name = if FxMesh.has("fx_slash") then "fx_slash" elseif FxMesh.has("fx2_crescent") then "fx2_crescent" else nil
-	if not name then
-		return false
-	end
-	local flat = (1.2 + thickness * 0.5) * (if name == "fx2_crescent" then 0.6 else 1)
-	local layers = {
-		{ radius, flat, color, 0.15 },
-		-- the pale core is kept a little see-through so a slash reads as a blade of colour, not a white bar at night
-		{ radius * 0.93, flat * 0.6, inside or Fx.PALE, 0.2 },
-	}
-	for _, layer in layers do
-		local from = base * CFrame.Angles(0, math.rad(25), 0)
-		local p = FxMesh.make(name, from, Vector3.new(layer[1] * 0.8, layer[2], layer[1] * 0.8), layer[3])
-		if p then
-			p.Transparency = layer[4]
-			local to = (base + (travel or Vector3.zero)) * CFrame.Angles(0, math.rad(-20), 0) * CFrame.new(0, 0, -1)
-			Fx.morph(p, name, to, Vector3.new(layer[1] * 1.08, layer[2] * 0.3, layer[1] * 1.08), time)
-		end
-	end
-	return true
-end
-
--- crescent made of short neon segments; tilt rolls the slash plane
+-- one plain cut in the colour of the move; tilt rolls the plane it lies in
 function Fx.arc(
 	cf: CFrame,
 	radius: number,
@@ -323,30 +291,18 @@ function Fx.arc(
 	time: number,
 	inside: Color3?
 )
-	local base = cf * CFrame.Angles(0, 0, math.rad(tilt))
-	if swept(base, radius, color, thickness, travel, time, inside) then
-		return
-	end
-	local n = 18
-	for i = 0, n do
-		local a = math.rad(-95 + 190 * i / n)
-		local w = math.sin(math.pi * (i + 0.5) / (n + 1))
-		local at = base * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -radius)
-		local outer = Fx.neon(Vector3.new(radius * 0.22, 0.12, thickness * w), at, color)
-		local inner = Fx.neon(
-			Vector3.new(radius * 0.22, 0.14, thickness * w * 0.35),
-			at * CFrame.new(0, 0, -thickness * w * 0.4),
-			inside or Fx.PALE
-		)
-		outer.Transparency = 0.25
-		for _, p in { outer, inner } do
-			local goal = {
-				CFrame = (p.CFrame + (travel or Vector3.zero)) * CFrame.new(0, 0, -1.5),
-				Size = p.Size * Vector3.new(1.25, 1, 0.1),
-			}
-			Fx.fade(p, time, goal)
-		end
-	end
+	Fx.slash(cf * CFrame.Angles(0, 0, math.rad(tilt)), {
+		radius = radius,
+		width = radius * 0.12 + thickness * 0.35,
+		from = 88,
+		to = -80,
+		deep = color:Lerp(Color3.new(), 0.45),
+		body = color,
+		edge = inside or Fx.PALE,
+		time = time,
+		stay = time * 0.25,
+		travel = travel,
+	})
 end
 
 -- a cut drawn into the air: a thin bright edge with the colour thinning out behind it, pointed at both ends. It runs
@@ -403,7 +359,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 				local beam = Instance.new("Beam")
 				beam.Attachment0, beam.Attachment1 = band.joints[k].at, at
 				beam.FaceCamera, beam.Segments = false, 5
-				beam.LightInfluence, beam.LightEmission = 0, look[3] * glow
+				beam.LightInfluence, beam.LightEmission = 0, look[3] * (if i == #STROKES then 1 else glow)
 				beam.Color, beam.ZOffset = ColorSequence.new(colour), look[4]
 				beam.Parent = anchor
 				band.beams[k] = beam

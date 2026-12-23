@@ -107,27 +107,24 @@ end
 -- one swept sheet of water: glass body, a deeper one behind it, foam along the lip.
 -- way is 1 for a blow that goes to the right and -1 for one that goes to the left
 local function sheet(cf: CFrame, radius: number, tilt: number, way: number, thick: number, time: number)
-	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
 	local base = cf * CFrame.Angles(0, 0, rad(if way > 0 then tilt else 180 + tilt))
-	-- size, thickness, transparency, turn at the start and at the end
-	local layers = {
-		{ 1, thick, 0.25, 34, -30 },
-		{ 0.86, thick * 0.7, 0.4, 44, -14 },
-		{ 1.04, thick * 0.22, 0.1, 30, -38 },
-	}
-	for i, layer in layers do
-		local r = radius * layer[1]
-		flow(
-			name,
-			if i == 1 then MAIN elseif i == 2 then DEEP else FOAM,
-			layer[3],
-			if i == 3 then NEON else GLASS,
-			base * CFrame.Angles(0, rad(layer[4]), 0),
-			Vector3.new(r * 0.78, layer[2], r * 0.78),
-			base * CFrame.Angles(0, rad(layer[5]), 0),
-			Vector3.new(r * 1.06, layer[2] * 0.25, r * 1.06),
-			if i == 3 then time * 0.75 else time
-		)
+	-- the sheet and a thinner tongue of water that trails under it
+	for i = 1, 2 do
+		Fx.slash(base * CFrame.new(0, -(i - 1) * 0.35, (i - 1) * 0.5) * CFrame.Angles(0, rad((i - 1) * 14), 0), {
+			radius = radius * (if i == 1 then 1 else 0.86),
+			width = radius * 0.13 + thick * (if i == 1 then 0.35 else 0.2),
+			from = -88,
+			to = 78,
+			deep = DEEP,
+			body = MAIN,
+			edge = FOAM,
+			time = time + 0.1,
+			draw = 0.08,
+			stay = time * 0.3,
+			clear = if i == 1 then 0.12 else 0.4,
+			glow = 0.5,
+			grow = 0.12,
+		})
 	end
 end
 
@@ -384,24 +381,23 @@ end
 
 -- two ribbons wind up round her while she turns on her toe
 function undra.swirl(c: Context)
-	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
-	for i, way in { 0, math.pi } do
-		local ribbon = Fx.mesh(name, c.cf, 1, if i == 1 then MAIN else FOAM, if i == 1 then GLASS else NEON)
-		if ribbon then
-			ribbon.Transparency = if i == 1 then 0.25 else 0.35
-			follow(c, 0.38, function(t)
-				local r = 3.4 + math.sin(t / 0.38 * math.pi) * 1.4
-				-- she turns to the right, so does the water
-				local at = c.cf * CFrame.new(0, -2.4 + t * 12, 0) * CFrame.Angles(rad(10), way - t * 17, 0)
-				ribbon.CFrame, ribbon.Size = Fx.fit(name, at, Vector3.new(r, if i == 1 then 3 else 0.8, r))
-			end)
-			later(c, 0.38, function()
-				Fx.fade(ribbon, 0.2, {})
-			end)
-			c.cleanup(function()
-				Debris:AddItem(ribbon, 0.4)
-			end)
-		end
+	for i = 0, 1 do
+		-- she turns to the right, so does the water
+		Fx.slash(c.cf * CFrame.new(0, -2.2 + i * 0.8, 0) * CFrame.Angles(rad(10), 0, 0), {
+			radius = 4.4,
+			width = 1.3 - i * 0.4,
+			from = i * 180,
+			to = i * 180 + 330,
+			deep = DEEP,
+			body = MAIN,
+			edge = FOAM,
+			time = 0.58,
+			draw = 0.26,
+			stay = 0.06,
+			clear = 0.1,
+			glow = 0.5,
+			travel = Vector3.yAxis * 5,
+		})
 	end
 end
 

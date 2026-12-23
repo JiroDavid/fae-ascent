@@ -263,19 +263,30 @@ local function turret(colour: Color3): Model
 	if core then
 		core:Destroy()
 	end
-	local base = piece(
-		model,
-		Vector3.new(1.2, 3, 3),
-		CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(120, 130, 150),
-		Enum.PartType.Cylinder
-	)
-	base.Material = Enum.Material.Metal
-	local body = piece(model, Vector3.new(2, 1.6, 2), CFrame.new(0, 2, 0), Color3.fromRGB(150, 158, 176))
-	body.Material = Enum.Material.Metal
-	piece(model, Vector3.new(0.5, 0.5, 2.4), CFrame.new(0, 2.2, -1.6), Color3.fromRGB(90, 96, 110)).Material =
-		Enum.Material.Metal
-	piece(model, Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 3.1, 0), colour, Enum.PartType.Ball)
+	local iron, steel, brass = Color3.fromRGB(70, 76, 90), Color3.fromRGB(150, 160, 178), Color3.fromRGB(196, 140, 62)
+	local function plate(size: Vector3, cf: CFrame, tone: Color3, shape: Enum.PartType?): BasePart
+		local p = piece(model, size, cf, tone, shape)
+		p.Material = Enum.Material.Metal
+		return p
+	end
+	local lying = CFrame.Angles(0, 0, math.rad(90))
+	local base = plate(Vector3.new(0.5, 1.7, 1.7), CFrame.new(0, 1, 0) * lying, iron, Enum.PartType.Cylinder)
+	plate(Vector3.new(0.25, 2.1, 2.1), CFrame.new(0, 1.35, 0) * lying, brass, Enum.PartType.Cylinder)
+	for i = 0, 3 do
+		local out = CFrame.Angles(0, math.rad(45 + i * 90), 0)
+		plate(Vector3.new(0.4, 0.4, 1.7), out * CFrame.new(0, 0.6, -1) * CFrame.Angles(math.rad(-32), 0, 0), steel)
+		plate(Vector3.new(0.7, 0.2, 0.7), out * CFrame.new(0, 0.1, -1.7), iron)
+	end
+	plate(Vector3.new(1.5, 1, 1.7), CFrame.new(0, 2, 0.1), steel)
+	plate(Vector3.new(1.1, 0.35, 1.3), CFrame.new(0, 2.65, 0.15), iron)
+	for side = -1, 1, 2 do
+		plate(Vector3.new(0.22, 1.2, 1.3), CFrame.new(side * 0.88, 2, 0.1) * CFrame.Angles(0, 0, side * 0.16), brass)
+		local barrel = CFrame.new(side * 0.36, 2.05, -1.5) * CFrame.Angles(0, math.rad(90), 0)
+		plate(Vector3.new(1.9, 0.38, 0.38), barrel, iron, Enum.PartType.Cylinder)
+		plate(Vector3.new(0.3, 0.56, 0.56), barrel * CFrame.new(0.8, 0, 0), brass, Enum.PartType.Cylinder)
+	end
+	piece(model, Vector3.new(0.7, 0.16, 0.16), CFrame.new(0, 2.2, 0.98), colour)
+	piece(model, Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 2.95, 0.15), colour, Enum.PartType.Ball)
 	-- the drum lies on its side, the turret as a whole stands upright on the ground
 	base.PivotOffset = base.CFrame:Inverse()
 	model.PrimaryPart = base
@@ -336,7 +347,7 @@ function StatusService.strike(s: Summon, target: BasePart?)
 		local beam = Instance.new("Part")
 		beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
 		beam.Material, beam.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 110)
-		beam.Size = Vector3.new(0.3, 0.3, length)
+		beam.Size = Vector3.new(0.14, 0.14, length)
 		beam.CFrame = CFrame.lookAt(from, target.Position) * CFrame.new(0, 0, -length / 2)
 		beam.Parent = holder()
 		Debris:AddItem(beam, 0.12)

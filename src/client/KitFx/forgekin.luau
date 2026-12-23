@@ -214,13 +214,28 @@ local function light(c: Context, at: Vector3, colour: Color3, range: number, tim
 	Debris:AddItem(anchor, time / c.speed)
 end
 
+-- a thin circle of light across cf, not quite closed; open says how wide it starts, above 1 it falls shut
+local function halo(cf: CFrame, radius: number, width: number, deep: Color3, body: Color3, time: number, open: number)
+	local turn = between(0, 360)
+	Fx.slash(cf, {
+		radius = radius,
+		width = width,
+		from = turn,
+		to = turn + 340,
+		deep = deep,
+		body = body,
+		edge = WHITE,
+		time = time,
+		stay = time * 0.4,
+		lean = 40,
+		open = open,
+	})
+end
+
 -- the ring of an anvil: a thin bright line that runs out over the floor, a steel one behind it
 local function ring(c: Context, at: CFrame, size: number, time: number, colour: Color3?)
 	local flat = at * CFrame.new(0, 0.15, 0)
-	shape(c, "fx_ring", flat, Vector3.new(size * 0.15, 2, size * 0.15), flat, Vector3.new(size, 0.8, size), time, {
-		colour = colour or SPARK,
-		clear = 0.15,
-	})
+	Fx.wave(flat.Position, size * 0.6, colour and IRON or HOT, colour or SPARK, WHITE, time)
 	shape(
 		c,
 		"fx2_shockring",
@@ -229,7 +244,7 @@ local function ring(c: Context, at: CFrame, size: number, time: number, colour: 
 		flat,
 		Vector3.new(size * 0.72, 0.2, size * 0.72),
 		time * 1.2,
-		{ colour = STEEL, clear = 0.25, material = METAL }
+		{ colour = IRON, clear = 0.5, material = METAL }
 	)
 end
 
@@ -566,16 +581,7 @@ function forgekin.kicker(c: Context)
 		0.24,
 		{ colour = WHITE, clear = 0.35 }
 	)
-	shape(
-		c,
-		"fx_ring",
-		face,
-		1,
-		face * CFrame.new(0, -3, 0),
-		Vector3.new(5, 1.5, 5),
-		0.36,
-		{ colour = SPARK, clear = 0.2 }
-	)
+	halo(face * CFrame.new(0, -1.5, 0), 2.8, 0.7, HOT, SPARK, 0.36, 0.3)
 	grind(c, hit * CFrame.Angles(rad(14), rad(50), 0), 44, 78, 26, 1.3)
 	ring(c, ground(c, 0, -5), 10 * (1 + c.reach), 0.45)
 	gears(c, ground(c, -0.5, -6.5), 6, 6, 4, 0.9)
@@ -706,16 +712,7 @@ function forgekin.crank(c: Context)
 	local at = ground(c, NEST[1].X, NEST[1].Z)
 	current(c, at, 6, 1.3, 2.4, SPARK)
 	local top = at * CFrame.new(0, 3.4, 0)
-	shape(
-		c,
-		"fx_ring",
-		top,
-		0.4,
-		top * CFrame.new(0, 0.6, 0),
-		Vector3.new(2.4, 1, 2.4),
-		0.35,
-		{ colour = SPARK, clear = 0.2 }
-	)
+	halo(top * CFrame.new(0, 0.4, 0), 1.3, 0.3, HOT, SPARK, 0.35, 0.3)
 	steam(c, top * CFrame.Angles(rad(80), 0, 0), 3, 16, 1.6)
 end
 
@@ -751,20 +748,16 @@ function forgekin.attract(c: Context)
 	local function wave()
 		n += 1
 		local red = n % 2 == 0
-		local p = Fx.mesh("fx_ring", CFrame.new(head()), 7, if red then NORTH else SOUTH)
-		if p then
-			p.Transparency = 1
-			local tilt = CFrame.Angles(rad(between(-26, 26)), 0, rad(between(-26, 26)))
-			Debris:AddItem(p, 0.6 / c.speed)
-			follow(c, 0.3, function(t)
-				local u = t / 0.3
-				local size = (8.5 * (1 - u) + 0.4) * far
-				p.CFrame, p.Size = Fx.fit("fx_ring", CFrame.new(head()) * tilt, Vector3.new(size, 0.9, size))
-				p.Transparency = 0.85 - 0.75 * u
-			end, function()
-				p:Destroy()
-			end)
-		end
+		local tilt = CFrame.Angles(rad(between(-26, 26)), 0, rad(between(-26, 26)))
+		halo(
+			CFrame.new(head()) * tilt,
+			0.5,
+			0.45,
+			if red then rgb(150, 20, 30) else rgb(20, 70, 190),
+			if red then NORTH else SOUTH,
+			0.32,
+			8.5 * far
+		)
 		scrap(c, head, 4, 9 * far)
 	end
 	c.cleanup(follow(c, 0.4, function(t)
@@ -820,18 +813,15 @@ function forgekin.repel(c: Context)
 		later(c, i * 0.045, function()
 			local from = face * CFrame.new(0, -i * 1.5, 0)
 			local size = (2.4 + i * 1.1) * far
-			shape(
-				c,
-				"fx_ring",
-				from,
-				Vector3.new(size * 0.35, 2, size * 0.35),
-				from * CFrame.new(0, -4, 0),
-				Vector3.new(size, 1, size),
-				0.34,
-				{
-					colour = if i % 2 == 0 then NORTH else SOUTH,
-					clear = 0.12,
-				}
+			local red = i % 2 == 0
+			halo(
+				from * CFrame.new(0, -2, 0),
+				size * 0.6,
+				0.75,
+				if red then rgb(150, 20, 30) else rgb(20, 70, 190),
+				if red then NORTH else SOUTH,
+				0.36,
+				0.35
 			)
 		end)
 	end
@@ -1018,7 +1008,7 @@ function forgekin.reach(c: Context)
 	if circle then
 		sky.warn = circle
 		circle.Transparency = 0.6
-		Fx.morph(circle, "fx2_ring", shade, Vector3.new(4.6, 1.5, 4.6), 0.35, (whole - 0.35) / c.speed)
+		Fx.morph(circle, "fx2_ring", shade, Vector3.new(4.6, 1.5, 4.6), 0.35, whole - 0.35)
 	end
 	local FALL = 0.24
 	follow(c, whole, function(t)

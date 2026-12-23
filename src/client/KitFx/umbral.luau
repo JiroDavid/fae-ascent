@@ -69,16 +69,19 @@ end
 local function cut(c: Context, cf: CFrame, radius: number, tilt: number, way: number, slivers: number, hold: number?)
 	local base = cf * CFrame.Angles(0, 0, rad(tilt))
 	local stay = (hold or 0.05) + 0.03
-	local from = base * CFrame.Angles(0, rad(-34 * way), 0)
 	local to = base * CFrame.Angles(0, rad(20 * way), 0)
-	local rim = Fx.mesh("fx_slash", from, Vector3.new(radius, 1.4, radius), EDGE)
-	local body = Fx.mesh("fx_slash", from, Vector3.new(radius * 0.94, 2.6, radius * 0.94), INK, MATTE)
-	if rim and body then
-		Fx.morph(rim, "fx_slash", to, Vector3.new(radius * 1.05, 0.5, radius * 1.05), 0.17, stay)
-		Fx.morph(body, "fx_slash", to, Vector3.new(radius * 1.02, 0.8, radius * 0.98), 0.22, stay)
-	else
-		Fx.arc(cf, radius, tilt, INK, 1.4, nil, 0.2, EDGE)
-	end
+	Fx.slash(base, {
+		radius = radius,
+		width = radius * 0.24,
+		from = 88 * way,
+		to = -80 * way,
+		deep = INK,
+		body = INK,
+		edge = EDGE,
+		time = stay + 0.2,
+		stay = stay,
+		glow = 0,
+	})
 	if slivers == 0 then
 		return
 	end
@@ -222,7 +225,9 @@ function umbral.impact(at: Vector3, from: Vector3, heavy: boolean)
 		end
 	end
 	for _ = 1, if heavy then 6 else 3 do
-		local out = near * CFrame.Angles(0, 0, rad(between(0, 360))) * CFrame.new(between(1.6, 2.8) * size, 0, -between(0.5, 2))
+		local out = near
+			* CFrame.Angles(0, 0, rad(between(0, 360)))
+			* CFrame.new(between(1.6, 2.8) * size, 0, -between(0.5, 2))
 		sliver(near.Position, out.Position, between(0.6, 1.2), 0.5, if math.random() < 0.3 then EDGE else INK, 0.26)
 	end
 end

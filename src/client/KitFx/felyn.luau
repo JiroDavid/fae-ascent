@@ -106,32 +106,19 @@ local function paw(c: Context, cf: CFrame, radius: number, tilt: number, way: nu
 		after(c, math.abs(off) * late, function()
 			local reach = if o.nest then radius + off * gap else radius * (1 - 0.09 * math.abs(off))
 			local at = base * CFrame.new(0, if o.nest then 0 else off * gap, 0)
-			local from = at * CFrame.Angles(0, rad(-40 * way), 0)
-			local to = at * CFrame.Angles(0, rad((14 - 5 * math.abs(off)) * way), 0)
 			local colour = if math.abs(off) < 0.6 and not o.nest then CREAM else GOLD
-			local edge = Fx.mesh("fx_slash", from, Vector3.new(reach, 1.5, reach * 0.94), colour)
-			local shade =
-				Fx.mesh("fx_slash", from * CFrame.new(0, -0.1, 0.12), Vector3.new(reach * 0.97, 3, reach * 0.9), AMBER)
-			if edge and shade then
-				edge.Transparency, shade.Transparency = 0.05, 0.35
-				if o.nest then
-					-- its broad side faces the camera, so at full strength it is a disc of light over the enemy
-					edge.Transparency, shade.Transparency = 0.5, 0.75
-				end
-				-- it runs with the paw first, at full strength, and only then thins out where it stopped
-				local run = TweenInfo.new(0.05 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-				local edgeAt, edgeSize = Fx.fit("fx_slash", to, Vector3.new(reach, 1.5, reach * 0.94))
-				TweenService:Create(edge, run, { CFrame = edgeAt, Size = edgeSize }):Play()
-				local under = to * CFrame.new(0, -0.1, 0.12)
-				local shadeAt, shadeSize = Fx.fit("fx_slash", under, Vector3.new(reach * 0.97, 3, reach * 0.9))
-				TweenService:Create(shade, run, { CFrame = shadeAt, Size = shadeSize }):Play()
-				after(c, hold, function()
-					Fx.morph(edge, "fx_slash", to, Vector3.new(reach * 1.05, 0.3, reach), 0.16)
-					Fx.morph(shade, "fx_slash", to, Vector3.new(reach * 1.03, 0.5, reach * 0.9), 0.24)
-				end)
-			else
-				Fx.arc(at, reach, 0, GOLD, 0.6, nil, 0.2, CREAM)
-			end
+			Fx.slash(at, {
+				radius = reach,
+				width = math.clamp(reach * 0.12, 0.45, 0.85),
+				from = 86 * way,
+				to = (-70 + 8 * math.abs(off)) * way,
+				deep = AMBER,
+				body = GOLD,
+				edge = colour,
+				time = hold + 0.24,
+				stay = hold,
+				clear = if o.nest then 0.35 else 0,
+			})
 		end)
 	end
 	local count = some(c, o.slivers or 5)

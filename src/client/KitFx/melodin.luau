@@ -148,29 +148,22 @@ end
 -- a strum: one body of colour and three strings bowed along it, all in one swing.
 -- way is 1 for a blow that goes to the right and -1 for one that goes to the left
 local function strum(cf: CFrame, radius: number, tilt: number, way: number, colour: Color3, time: number)
-	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
 	local base = cf * CFrame.Angles(0, 0, rad(if way > 0 then tilt else 180 + tilt))
-	-- size, thickness, transparency, turn at the start and at the end
-	local layers = {
-		{ 0.94, 1.5, 0.2, 36, -26 },
-		{ 1.1, 0.22, 0.15, 30, -34 },
-		{ 1.0, 0.18, 0.6, 36, -30 },
-		{ 0.78, 0.2, 0.7, 44, -20 },
-	}
-	-- a level strum shows the camera its broad side, where four layers add up to a white disc
-	local level = if math.abs(tilt) < 15 then 0.3 else 0
-	for i, layer in layers do
-		local r = radius * layer[1]
-		flow(
-			name,
-			if i == 1 or level > 0 and i > 2 then colour else CREAM,
-			math.min(layer[3] + level, 0.85),
-			base * CFrame.Angles(0, rad(layer[4]), 0),
-			v3(r * 0.8, layer[2], r * 0.8),
-			base * CFrame.Angles(0, rad(layer[5]), 0),
-			v3(r * 1.06, layer[2] * 0.25, r * 1.06),
-			if i == 1 then time else time * 0.8
-		)
+	-- radius, width, how see-through: one body and the strings beside it
+	for i, layer in { { 1, radius * 0.17, 0 }, { 1.12, 0.22, 0.1 }, { 0.8, 0.2, 0.3 } } do
+		Fx.slash(base, {
+			radius = radius * layer[1],
+			width = layer[2],
+			from = -88 - i * 5,
+			to = 74 + i * 5,
+			deep = colour:Lerp(Color3.new(0.5, 0, 0.3), 0.4),
+			body = if i == 1 then colour else CREAM,
+			edge = CREAM,
+			time = if i == 1 then time + 0.08 else time,
+			stay = time * 0.25,
+			clear = layer[3],
+			grow = 0.1,
+		})
 	end
 end
 
@@ -474,23 +467,22 @@ end
 
 -- one long ribbon goes round with her as she turns, and stays open like a skirt
 function melodin.ribbon(c: Context)
-	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
-	for i, half in { 0, math.pi } do
-		local p = Fx.mesh(name, c.cf, 1, if i == 1 then ROSE else HOT, NEON)
-		if p then
-			p.Transparency = if i == 1 then 0.45 else 0.55
-			follow(c, 0.36, function(t)
-				local r = 3.2 + t * 7
-				local turned = c.cf * CFrame.new(0, -1.6 + t * 3, 0) * CFrame.Angles(0, half - t * 15, rad(6))
-				p.CFrame, p.Size = Fx.fit(name, turned, v3(r, if i == 1 then 1.3 else 0.4, r))
-			end)
-			later(c, 0.36, function()
-				Fx.fade(p, 0.25, {})
-			end)
-			c.cleanup(function()
-				Debris:AddItem(p, 0.5)
-			end)
-		end
+	for i = 0, 1 do
+		Fx.slash(c.cf * CFrame.new(0, -1.4, 0) * CFrame.Angles(0, 0, rad(6)), {
+			radius = 5.6,
+			width = 1.2 - i * 0.5,
+			from = i * 180,
+			to = i * 180 + 320,
+			deep = ROSE,
+			body = if i == 0 then ROSE else HOT,
+			edge = CREAM,
+			time = 0.6,
+			draw = 0.24,
+			stay = 0.1,
+			clear = 0.1,
+			open = 0.55,
+			travel = Vector3.yAxis * 1.4,
+		})
 	end
 end
 
@@ -642,24 +634,22 @@ end
 
 -- a stave winds up round her and carries her off the floor
 function melodin.rise(c: Context)
-	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
 	local floor = floorOf(c)
 	for i = 1, 3 do
-		local p = Fx.mesh(name, floor, 1, if i == 1 then HOT elseif i == 2 then ROSE else GOLD, NEON)
-		if p then
-			p.Transparency = if i == 1 then 0.35 else 0.5
-			follow(c, 0.46, function(t)
-				local r = 3.4 + i * 0.7
-				local at = floor * CFrame.new(0, i * 0.9 + t * 9, 0) * CFrame.Angles(0, i * 2.1 - t * 15, rad(8))
-				p.CFrame, p.Size = Fx.fit(name, at, v3(r, if i == 1 then 1.2 else 0.35, r))
-			end)
-			later(c, 0.46, function()
-				Fx.fade(p, 0.2, {})
-			end)
-			c.cleanup(function()
-				Debris:AddItem(p, 0.4)
-			end)
-		end
+		Fx.slash(floor * CFrame.new(0, i * 0.9, 0) * CFrame.Angles(0, 0, rad(8)), {
+			radius = 3.4 + i * 0.7,
+			width = if i == 1 then 1 else 0.45,
+			from = i * 120,
+			to = i * 120 + 320,
+			deep = ROSE,
+			body = if i == 1 then HOT elseif i == 2 then ROSE else GOLD,
+			edge = CREAM,
+			time = 0.62,
+			draw = 0.28,
+			stay = 0.08,
+			clear = 0.05,
+			travel = Vector3.yAxis * 4.5,
+		})
 	end
 	Fx.ring(floor.Position, 8, ROSE, 0.5)
 	for i = 1, few(c, 8) do
