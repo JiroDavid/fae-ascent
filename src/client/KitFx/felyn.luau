@@ -111,8 +111,17 @@ local function paw(c: Context, cf: CFrame, radius: number, tilt: number, way: nu
 				Fx.mesh("fx_slash", from * CFrame.new(0, -0.1, 0.12), Vector3.new(reach * 0.97, 3, reach * 0.9), AMBER)
 			if edge and shade then
 				edge.Transparency, shade.Transparency = 0.05, 0.35
-				Fx.morph(edge, "fx_slash", to, Vector3.new(reach * 1.05, 0.3, reach), 0.16, hold)
-				Fx.morph(shade, "fx_slash", to, Vector3.new(reach * 1.03, 0.5, reach * 0.9), 0.24, hold)
+				-- it runs with the paw first, at full strength, and only then thins out where it stopped
+				local run = TweenInfo.new(0.05 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				local edgeAt, edgeSize = Fx.fit("fx_slash", to, Vector3.new(reach, 1.5, reach * 0.94))
+				TweenService:Create(edge, run, { CFrame = edgeAt, Size = edgeSize }):Play()
+				local under = to * CFrame.new(0, -0.1, 0.12)
+				local shadeAt, shadeSize = Fx.fit("fx_slash", under, Vector3.new(reach * 0.97, 3, reach * 0.9))
+				TweenService:Create(shade, run, { CFrame = shadeAt, Size = shadeSize }):Play()
+				after(c, hold, function()
+					Fx.morph(edge, "fx_slash", to, Vector3.new(reach * 1.05, 0.3, reach), 0.16)
+					Fx.morph(shade, "fx_slash", to, Vector3.new(reach * 1.03, 0.5, reach * 0.9), 0.24)
+				end)
 			else
 				Fx.arc(at, reach, 0, GOLD, 0.6, nil, 0.2, CREAM)
 			end
@@ -363,7 +372,7 @@ function felyn.pounce(c: Context)
 	local at = chest(c) * CFrame.new(0.5, 0.8, -1.4)
 	paw(c, at, 6.6 * reach, 66, 1, { lines = 4, gap = 0.6, slivers = 7, hold = 0.09 })
 	-- the head of the beast goes through ahead of him, one bound long
-	local from = ground(c, 0) * CFrame.new(0, 0, -2)
+	local from = ground(c, 0) * CFrame.new(0, 0, -5.5)
 	beast(c, function(x)
 		return from * CFrame.new(0, 0, -7 * x)
 	end, 0.75, 0.32, 1)
@@ -460,18 +469,27 @@ end
 -- an eye that opens ahead of him: two lids and a slit
 function felyn.eyes(c: Context)
 	local at = chest(c) * CFrame.new(0, 2.6, -5)
+	local open = TweenInfo.new(0.07 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	-- opens, looks at the prey, and is gone
+	local function show(p: BasePart, goal: { [string]: any }, thin: Vector3)
+		TweenService:Create(p, open, goal):Play()
+		after(c, 0.17, function()
+			Fx.fade(p, 0.16, { Size = thin })
+		end)
+	end
 	for _, side in { -1, 1 } do
 		for half = -1, 1, 2 do
-			local lid = at * CFrame.new(half * 0.75, side * 0.08, 0) * CFrame.Angles(0, 0, 0)
-			local p = Fx.neon(Vector3.new(1.6, 0.07, 0.05), lid, GOLD)
-			Fx.fade(p, 0.26, {
+			local lid = Fx.neon(Vector3.new(1.6, 0.07, 0.05), at * CFrame.new(half * 0.75, side * 0.08, 0), GOLD)
+			show(lid, {
 				CFrame = at * CFrame.new(half * 0.75, side * 0.42, 0) * CFrame.Angles(0, 0, rad(-half * side * 26)),
-				Size = Vector3.new(1.7, 0.04, 0.05),
-			}, 0.02)
+			}, Vector3.new(1.7, 0.02, 0.05))
 		end
 	end
-	local slit = Fx.neon(Vector3.new(0.12, 0.1, 0.06), at, CREAM)
-	Fx.fade(slit, 0.28, { Size = Vector3.new(0.16, 1.1, 0.06) })
+	show(
+		Fx.neon(Vector3.new(0.12, 0.1, 0.06), at, CREAM),
+		{ Size = Vector3.new(0.16, 1.1, 0.06) },
+		Vector3.new(0.02, 1.1, 0.06)
+	)
 end
 
 -- three claws of light run down the line, tearing the ground under them
@@ -488,7 +506,7 @@ function felyn.loose(c: Context)
 				local wide = if layer == 1 then 0.42 else 0.16
 				local p = Fx.neon(Vector3.new(wide, wide * 1.6, long), start, colour)
 				p.Transparency = if layer == 1 then 0.45 else 0.05
-				TweenService:Create(p, info, { CFrame = start * CFrame.new(i * 1.4, 0, -far) }):Play()
+				TweenService:Create(p, info, { CFrame = start * CFrame.new(i * 2.6, 0, -far) }):Play()
 				after(c, time, function()
 					Fx.fade(p, 0.16, { Size = Vector3.new(0.02, 0.02, long * 1.6) })
 				end)
@@ -568,7 +586,7 @@ function felyn.maw(c: Context)
 		local hinge = c.root.CFrame * CFrame.new(aside, 0.2, -0.6) * CFrame.Angles(0, rad(turn), rad(turn * 0.35))
 		for _, tooth in teeth do
 			local side = if tooth.up then 1 else -1
-			local lift = hinge * CFrame.Angles(rad(side * wide * 0.5), 0, 0)
+			local lift = hinge * CFrame.Angles(rad(if tooth.up then wide * 0.78 else -wide * 0.22), 0, 0)
 			-- a bow: far at the front teeth, near at the back ones
 			local reach = (7.6 - 3 * tooth.a * tooth.a) * size
 			local at = lift * CFrame.new(tooth.a * 2.9 * size, side * 0.95 * size, -reach)
@@ -585,7 +603,7 @@ function felyn.maw(c: Context)
 		for i, eye in eyes do
 			local side = if i == 1 then -1 else 1
 			local brow = hinge
-				* CFrame.Angles(rad(wide * 0.5), 0, 0)
+				* CFrame.Angles(rad(wide * 0.78), 0, 0)
 				* CFrame.new(side * 1.5 * size, 2.6 * size, -5 * size)
 			eye.CFrame = brow * CFrame.Angles(0, 0, rad(side * 24))
 			eye.Transparency = gone
