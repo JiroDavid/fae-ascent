@@ -247,7 +247,7 @@ return {
 					dash = 16,
 					fx = "leave",
 					ghost = false,
-					over = 0.11,
+					over = 0.067,
 					pitch = 1.25,
 					sound = "whoosh",
 					trail = true,
