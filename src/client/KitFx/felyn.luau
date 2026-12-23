@@ -162,7 +162,6 @@ local function gash(at: CFrame, size: number, roll: number, time: number, hold: 
 	end
 end
 
--- the same marks torn into the ground; along is the way the claws went
 -- the same place, set down on whatever ground is there: stairs and slopes, not only the caster's own floor
 local function settle(c: Context, at: CFrame): CFrame
 	local params = RaycastParams.new()
@@ -173,6 +172,7 @@ local function settle(c: Context, at: CFrame): CFrame
 	return if hit then at.Rotation + hit.Position else at
 end
 
+-- the same marks torn into the ground; along is the way the claws went
 local function furrows(at: CFrame, length: number, width: number, stay: number)
 	for i = -1, 1 do
 		local line = at * CFrame.new(i * width, 0.05, 0) * CFrame.Angles(0, rad(i * -4), 0)
@@ -284,6 +284,8 @@ function felyn.screw(c: Context)
 	-- standing on edge: the ring faces the way he flies
 	paw(c, at * CFrame.Angles(0, rad(if first then 0 else 180), 0), 3.4, 0, 1, { gap = 0.9, slivers = 4 })
 	if not first then
+		-- the other paw goes over the top at the same time and closes the ring
+		paw(c, at, 3.9, 0, 1, { gap = 0.9, slivers = 3 })
 		Fx.streaks(chest(c) * CFrame.new(0, 0.2, -3), GOLD, some(c, 5), 1.8)
 	end
 end
@@ -348,8 +350,8 @@ function felyn.leap(c: Context)
 	drive(c, 0.17, function() end, function()
 		local now = c.root.CFrame
 		for i = -1, 1 do
-			local line = now * CFrame.new(i * 0.8, 0.8 - math.abs(i) * 0.5, 4.5)
-			local p = Fx.neon(Vector3.new(0.09, 0.09, 7), line, if i == 0 then CREAM else GOLD)
+			local line = now * CFrame.new(i * 0.8, 0.8 - math.abs(i) * 0.5, 1.5)
+			local p = Fx.neon(Vector3.new(0.09, 0.09, 5), line, if i == 0 then CREAM else GOLD)
 			p.Transparency = 0.2
 			Fx.fade(p, 0.22, { CFrame = line * CFrame.new(0, 0, -2.5), Size = Vector3.new(0.02, 0.02, 2) }, 0.03)
 		end
@@ -429,7 +431,7 @@ function felyn.tear(c: Context)
 		c,
 		at * CFrame.new(-0.9, 0, 0) * CFrame.Angles(0, rad(30), 0),
 		6 * reach,
-		-26,
+		26,
 		1,
 		{ gap = 0.75, slivers = 6, hold = 0.1 }
 	)
@@ -493,7 +495,7 @@ function felyn.loose(c: Context)
 			end
 		end)
 	end
-	paw(c, chest(c) * CFrame.new(0.4, 0.3, -0.8), 4.2, 8, 1, { slivers = 4 })
+	paw(c, chest(c) * CFrame.new(0.4, 0.3, -0.8), 4.2, 8, -1, { slivers = 4 })
 	local steps = if c.mine then 5 else 3
 	for i = 1, steps do
 		after(c, time * i / steps, function()
@@ -684,7 +686,7 @@ function felyn.howl(c: Context)
 			local ring = Fx.mesh("fx_ring", flat, Vector3.new(1, 2, 1), GOLD)
 			if ring then
 				ring.Transparency = 0.35
-				local wide = (9 + 3 * i) * (1 + c.reach)
+				local wide = (4.6 + 1.2 * i) * (1 + c.reach)
 				Fx.morph(ring, "fx_ring", flat, Vector3.new(wide, 0.6, wide), 0.5)
 			end
 		end)
@@ -737,7 +739,7 @@ function felyn.chase(c: Context)
 		end
 	end
 	-- and one of the pack crosses from the other side
-	local side = if c.index == 2 then -1 else 1
+	local side = if c.index == 2 then 1 else -1
 	local from = ground(c, 0) * CFrame.new(side * 9, 0, -8.5 * reach) * CFrame.Angles(0, rad(side * 90), 0)
 	beast(c, function(x)
 		return from * CFrame.new(0, 0, -17 * x)

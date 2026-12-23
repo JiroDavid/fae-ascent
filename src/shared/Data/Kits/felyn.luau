@@ -448,7 +448,7 @@ return {
 			mana = 60,
 			stamina = 40,
 			range = 27.857,
-			shape = { kind = "line", back = 6, front = 26, halfWidth = 10 },
+			shape = { kind = "line", back = 11, front = 26, halfWidth = 10 },
 			hit = 1.2,
 			again = { 1.433, 1.717, 2.383 },
 			open = 2.767,
@@ -464,7 +464,7 @@ return {
 				{ at = "coil", fx = "paws", pitch = 0.7, sound = "impact", volume = 0.25 },
 				{
 					at = "run",
-					dash = 7,
+					dash = 5,
 					fx = "run",
 					ghost = false,
 					over = 0.12,
@@ -488,7 +488,7 @@ return {
 				{
 					at = "hit2",
 					offset = -0.1,
-					dash = 4,
+					dash = 3,
 					ghost = false,
 					over = 0.08,
 					pitch = 1.25,
@@ -520,7 +520,7 @@ return {
 				{
 					at = "hit4",
 					offset = -0.18,
-					dash = 4,
+					dash = 3,
 					fx = "converge",
 					ghost = false,
 					over = 0.16,
