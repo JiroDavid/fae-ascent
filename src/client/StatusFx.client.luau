@@ -288,13 +288,13 @@ type FieldLook = {
 }
 local FIELDS: { [string]: FieldLook } = {
 	fire = {
-		disc = rgb(255, 110, 40),
+		disc = rgb(120, 48, 20),
 		material = Enum.Material.Neon,
-		clear = 0.55,
+		clear = 0.95,
 		texture = FIRE,
 		tint = rgb(255, 140, 50),
-		rate = 60,
-		size = 2.2,
+		rate = 70,
+		size = 2.8,
 		height = 1,
 		rise = 6,
 		life = 0.8,
@@ -434,20 +434,7 @@ local function circleOf(colour: Color3, spin: number): PieceLook
 end
 local PIECES: { [string]: { PieceLook } } = {
 	fire = {
-		circleOf(rgb(255, 130, 50), 0.4),
-		{
-			name = "fx_flame",
-			count = 7,
-			out = 0.75,
-			up = 0,
-			scale = function(radius)
-				return Vector3.one * math.clamp(radius * 0.16, 0.8, 2)
-			end,
-			colour = rgb(255, 120, 40),
-			clear = 0.15,
-			spin = 0.4,
-			flicker = 0.35,
-		},
+		circleOf(rgb(190, 80, 24), 0.4),
 	},
 	rain = { circleOf(rgb(90, 170, 255), 0.3) },
 	spring = { circleOf(rgb(110, 240, 220), -0.5) },

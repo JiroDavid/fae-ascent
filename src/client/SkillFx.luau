@@ -373,12 +373,15 @@ export type Slash = {
 	-- how much it grows until it is gone, 0.05 is five percent
 	grow: number?,
 	travel: Vector3?,
+	-- the share of the radius it starts from when it opens like a wave, 1 when left out
+	open: number?,
 }
 local STROKES = {
 	-- width, transparency, glow, in front by
-	{ 1, 0.58, 0.35, 0 },
-	{ 0.62, 0.32, 0.6, 0.05 },
-	{ 0.26, 0.08, 0.8, 0.1 },
+	{ 1, 0.74, 0.35, 0 },
+	{ 0.76, 0.62, 0.45, 0.04 },
+	{ 0.52, 0.42, 0.6, 0.08 },
+	{ 0.2, 0.08, 0.8, 0.12 },
 }
 local PARTS = 7
 type Joint = { at: Attachment, width: number }
@@ -391,7 +394,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 	local glow, clear = s.glow or 1, s.clear or 0
 	for i, look in STROKES do
 		local band: Band = { joints = {}, beams = {}, look = look }
-		local colour = if i == 1 then s.deep elseif i == 2 then s.body else s.edge
+		local colour = if i == 1 then s.deep elseif i < #STROKES then s.body else s.edge
 		for k = 0, PARTS do
 			local at = Instance.new("Attachment")
 			at.Parent = anchor
@@ -420,26 +423,35 @@ function Fx.slash(cf: CFrame, s: Slash)
 		local head = s.from + (s.to - s.from) * (0.55 + 0.45 * out)
 		local tail = s.from + (s.to - s.from) * 0.8 * fade ^ 1.5
 		local radius = s.radius * (1 + (s.grow or 0.06) * (1 - (1 - fade) ^ 2))
+		if s.open then
+			radius = s.radius * (s.open + (1 - s.open) * (1 - (1 - math.min(passed / s.time, 1)) ^ 3))
+		end
 		local thin = 1 - 0.75 * fade
 		local step = math.rad(head - tail) / PARTS
 		if s.travel then
 			anchor.CFrame = cf + s.travel * (passed / s.time)
 		end
 		for _, band in bands do
-			for k, joint in band.joints do
-				local u = (k - 1) / PARTS
-				local angle = math.rad(tail) + step * (k - 1)
+			local points, across = {}, {}
+			for k = 0, PARTS do
+				local angle = math.rad(tail) + step * k
 				local ray = Vector3.new(math.sin(angle), 0, -math.cos(angle))
-				local width = s.width * band.look[1] * thin * math.sin(math.pi * u ^ 1.25)
-				local across = ray * math.cos(lean) + Vector3.yAxis * math.sin(lean)
-				local along = Vector3.new(math.cos(angle), 0, math.sin(angle)) * math.sign(step)
-				joint.width = width
-				joint.at.CFrame = CFrame.fromMatrix(ray * radius - across * width / 2, along, across)
+				local width = s.width * band.look[1] * thin * math.sin(math.pi * (k / PARTS) ^ 1.25)
+				band.joints[k + 1].width = width
+				across[k + 1] = ray * math.cos(lean) + Vector3.yAxis * math.sin(lean)
+				-- the outer edge stays on the circle, whatever the width
+				points[k + 1] = ray * radius - across[k + 1] * width / 2
+			end
+			for k, joint in band.joints do
+				local along = points[math.min(k + 1, PARTS + 1)] - points[math.max(k - 1, 1)]
+				if along.Magnitude > 1e-4 then
+					joint.at.CFrame = CFrame.fromMatrix(points[k], along.Unit, across[k])
+				end
 			end
 			local see = clear + (1 - clear) * band.look[2]
 			see = see + (1 - see) * fade ^ 1.6
-			local curve = radius * 4 / 3 * math.tan(math.abs(step) / 4)
 			for k, beam in band.beams do
+				local curve = (points[k + 1] - points[k]).Magnitude * 0.34
 				beam.Width0, beam.Width1 = band.joints[k].width, band.joints[k + 1].width
 				beam.CurveSize0, beam.CurveSize1 = curve, curve
 				beam.Transparency = NumberSequence.new(see)
@@ -457,6 +469,49 @@ function Fx.slash(cf: CFrame, s: Slash)
 		end
 		place()
 	end)
+end
+
+-- a wave that runs out over the ground: three low arcs that follow each other round, open and thin
+function Fx.wave(at: Vector3, size: number, deep: Color3, body: Color3, edge: Color3, time: number)
+	local turn = math.random() * 360
+	for i = 0, 2 do
+		local from = turn + i * 120
+		Fx.slash(CFrame.new(at + Vector3.new(0, 0.12, 0)), {
+			radius = size * (1 - i * 0.04),
+			width = math.clamp(size * 0.16, 0.7, 2),
+			from = from,
+			to = from + 150,
+			deep = deep,
+			body = body,
+			edge = edge,
+			time = time,
+			stay = time * 0.25,
+			clear = 0.15,
+			lean = 14,
+			open = 0.3,
+		})
+	end
+end
+
+-- where a burn bites: a lick of fire on the body, small, it comes every second
+function Fx.lick(position: Vector3)
+	emit(
+		CFrame.new(position),
+		FIRE,
+		HEAT,
+		4,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 2.2),
+			NumberSequenceKeypoint.new(1, 0.5),
+		}),
+		0.45,
+		7,
+		function(e)
+			e.LightEmission = 0.5
+			e.SpreadAngle, e.EmissionDirection = Vector2.new(40, 40), Enum.NormalId.Top
+		end
+	)
 end
 
 function Fx.ring(position: Vector3, size: number, color: Color3, time: number)

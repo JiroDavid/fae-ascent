@@ -150,26 +150,21 @@ local function lance(c: Context, cf: CFrame, length: number, rings: number, size
 	end
 end
 
--- a cut: two thin curves close together, the outer one paler, sweeping on through the blow.
+-- a cut: one thin curve with a pale edge, sweeping on through the blow.
 -- tilt rolls it (right side up), way is 1 for right to left and -1 for left to right
 local function curve(cf: CFrame, radius: number, tilt: number, way: number, stay: number, time: number)
-	local base = cf * CFrame.Angles(0, 0, rad(tilt))
-	local layers = {
-		{ size = 1, thick = 0.9, colour = JADE, turn = 30, clear = 0.15 },
-		{ size = 1.07, thick = 0.4, colour = PALE, turn = 22, clear = 0 },
-		{ size = 0.8, thick = 0.5, colour = MINT, turn = 44, clear = 0.35 },
-	}
-	for _, layer in layers do
-		local from = base * CFrame.Angles(0, rad(-layer.turn * way), 0)
-		local to = base * CFrame.Angles(0, rad((50 - layer.turn) * way), 0)
-		local r = radius * layer.size
-		-- squeezed along the depth, so it is a line and not a blade of light
-		local p = Fx.mesh("fx_slash", from, Vector3.new(r, layer.thick, r), layer.colour)
-		if p then
-			p.Transparency = layer.clear
-			Fx.morph(p, "fx_slash", to, Vector3.new(r * 1.06, 0.15, r * 1.02), time, stay)
-		end
-	end
+	Fx.slash(cf * CFrame.Angles(0, 0, rad(tilt)), {
+		radius = radius,
+		width = radius * 0.2,
+		from = 85 * way,
+		to = -75 * way,
+		deep = MOSS,
+		body = JADE,
+		edge = PALE,
+		time = stay + time,
+		stay = stay,
+		grow = 0.1,
+	})
 end
 
 -- a flat breath over the ground

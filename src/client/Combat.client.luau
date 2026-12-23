@@ -1105,7 +1105,7 @@ hitFx.OnClientEvent:Connect(
 			return
 		end
 		if kind == "burn" then
-			sparks(position, Color3.fromRGB(255, 120, 50), 8, 10)
+			Fx.lick(position)
 			DamageNumbers.show(position, damage, kind, model, attacker == player.UserId)
 			return
 		end

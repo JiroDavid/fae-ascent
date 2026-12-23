@@ -225,10 +225,17 @@ end
 
 local function afterImage(char: Model, colour: Color3)
 	for _, p in char:GetChildren() do
-		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then
-			local ghost = Fx.neon(p.Size, p.CFrame, colour)
-			ghost.Transparency = 0.6
-			Fx.fade(ghost, 0.4, { Size = p.Size * 0.5 })
+		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Name ~= "Blade" and p.Transparency < 1 then
+			local ghost = p:Clone()
+			ghost:ClearAllChildren()
+			if ghost:IsA("MeshPart") then
+				ghost.TextureID = ""
+			end
+			ghost.Anchored, ghost.CanCollide, ghost.CanQuery, ghost.CanTouch = true, false, false, false
+			ghost.CastShadow, ghost.Material, ghost.Color = false, Enum.Material.Neon, colour
+			ghost.Transparency = 0.72
+			ghost.Parent = workspace
+			Fx.fade(ghost, 0.3, { Size = p.Size * 0.85 })
 		end
 	end
 end

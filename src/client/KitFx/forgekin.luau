@@ -324,27 +324,17 @@ end
 -- the way of the head through the air: a broad steel band with a hot edge. cf: -Z is where the head is on contact,
 -- X is the way it is going
 local function sweep(c: Context, cf: CFrame, radius: number, width: number, time: number, edge: Color3?)
-	local r = radius * (1 + c.reach)
-	local lag, over = CFrame.Angles(0, rad(50), 0), CFrame.Angles(0, rad(8), 0)
-	for _, layer in
-		{
-			{ 0.93, 1, STEEL, 0.35, 1 },
-			{ 1, 0.7, SILVER, 0.15, 0.85 },
-			{ 1.05, 0.28, edge or SPARK, 0.05, 0.7 },
-		} :: { { any } }
-	do
-		local s, w = r * layer[1], width * layer[2]
-		shape(
-			c,
-			"fx_crescent",
-			cf * lag,
-			Vector3.new(s * 0.88, w, s * 0.88),
-			cf * over,
-			Vector3.new(s * 1.05, w * 0.3, s * 1.05),
-			time * layer[5],
-			{ colour = layer[3], clear = layer[4] }
-		)
-	end
+	Fx.slash(cf, {
+		radius = radius * (1 + c.reach),
+		width = width,
+		from = -95,
+		to = 40,
+		deep = IRON,
+		body = SILVER,
+		edge = edge or SPARK,
+		time = time,
+		glow = 0.6,
+	})
 end
 
 -- a plane for sweep out of where the head points on contact and which way it travels, both seen from him
