@@ -452,7 +452,7 @@ return {
 					pitch = 0.42,
 					volume = 0.9,
 				},
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = "hit2", offset = 0.08, trail = false },
 				{ at = "bounce", fx = "bounce", shake = 0.25, sound = "chime", pitch = 0.4, volume = 0.35 },
 			},
 		},

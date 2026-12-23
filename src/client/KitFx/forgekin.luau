@@ -250,7 +250,7 @@ local function crack(c: Context, at: CFrame, long: number, wide: number, stay: n
 		0.35,
 		{
 			colour = HOT,
-			clear = 0.1,
+			clear = if long > 5 then 0.65 else 0.25,
 			wait = stay * 0.25,
 		}
 	)
@@ -359,7 +359,7 @@ local function clang(c: Context, at: CFrame, size: number)
 	local flat = at * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, between(0, 6), 0)
 	shape(c, "fx2_starburst", flat, Vector3.new(size * 0.3, 0.8, size * 0.3), flat, Vector3.new(size, 0.3, size), 0.2, {
 		colour = WHITE,
-		clear = 0.1,
+		clear = 0.3,
 	})
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(28), 0, 0), math.floor(size * 7), 26 + size * 7, 75)
 	light(c, at.Position + UP, SPARK, 6 + size * 2, 0.25)
@@ -408,7 +408,7 @@ end
 
 -- 1: straight down on the floor in front, on the right
 function forgekin.anvil(c: Context)
-	local at = ground(c, 3.2, -5)
+	local at = ground(c, 4, -4)
 	sweep(
 		c,
 		along(c, Vector3.new(1.5, 0.2, -1.2), Vector3.new(0.45, -0.45, -0.77), Vector3.new(0.1, -0.85, 0.45)),
@@ -474,7 +474,7 @@ end
 -- 4: two raps, the second one means it
 function forgekin.tang(c: Context)
 	local second = c.index >= 2
-	local at = if second then ground(c, 3.3, -5) else ground(c, -1.1, -5.9)
+	local at = if second then ground(c, 3.6, -4.3) else ground(c, -2, -5.4)
 	local size = if second then 3.4 else 2
 	local lean = if second then 0.4 else -0.3
 	sweep(
@@ -537,6 +537,9 @@ function forgekin.ignite(c: Context)
 		clear = 0.15,
 		rate = many(c, 160),
 	})
+	c.cleanup(function()
+		e.Enabled = false
+	end)
 	light(c, last, HOT, 10, 0.4)
 	local behind = -c.cf.LookVector
 	follow(c, c.move.hit - 0.5 + 0.1, function()
@@ -568,9 +571,9 @@ function forgekin.kicker(c: Context)
 		face,
 		0.8,
 		face * CFrame.Angles(0, 0.5, 0),
-		Vector3.new(4.4, 0.5, 4.4),
+		Vector3.new(3.2, 0.5, 3.2),
 		0.24,
-		{ colour = WHITE, clear = 0.1 }
+		{ colour = WHITE, clear = 0.35 }
 	)
 	shape(
 		c,
@@ -602,7 +605,7 @@ end
 
 function forgekin.quake(c: Context)
 	local s = 1 + c.reach
-	local at = ground(c, 3, -5)
+	local at = ground(c, 3.6, -4.2)
 	sweep(
 		c,
 		along(c, Vector3.new(1.4, 0.6, -1), Vector3.new(0.42, -0.4, -0.8), Vector3.new(0.1, -0.88, 0.4)),
@@ -610,7 +613,7 @@ function forgekin.quake(c: Context)
 		3.4,
 		0.32
 	)
-	clang(c, at, 4.6)
+	clang(c, at, 3.8)
 	ring(c, at, 9 * s, 0.5)
 	later(c, 0.07, function()
 		ring(c, at, 12 * s, 0.5, SILVER)
@@ -625,7 +628,7 @@ end
 
 -- the hammer comes down once more, without him
 function forgekin.bounce(c: Context)
-	local at = ground(c, 3, -5)
+	local at = if c.move.ultimate then ground(c, 4.3, -3.6) else ground(c, 3.6, -4.1)
 	ring(c, at, 3.6, 0.3)
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(35), 0, 0), 14, 30, 70)
 end
@@ -911,7 +914,7 @@ end
 
 function forgekin.plated(c: Context)
 	local s = 1 + c.reach
-	local at = ground(c, 1.9, -1.2)
+	local at = ground(c, 2.5, -0.4)
 	clang(c, at, 3)
 	local feet = ground(c, 0, 0)
 	ring(c, feet, 11 * s, 0.5, SILVER)
@@ -1082,13 +1085,13 @@ end
 
 function forgekin.worldsplit(c: Context)
 	local s = 1 + c.reach
-	local mine = ground(c, 3, -5)
+	local mine = ground(c, 4.3, -3.6)
 	local sky = skies[c.char]
 	-- where the ring lay, even if he has turned since
 	local at = if sky then sky.floor else ground(c, 0, -AHEAD)
 	sweep(
 		c,
-		along(c, Vector3.new(1.4, 0.6, -1.1), Vector3.new(0.45, -0.4, -0.8), Vector3.new(0.1, -0.88, 0.4)),
+		along(c, Vector3.new(1.4, 0.6, -1.1), Vector3.new(0.65, -0.4, -0.65), Vector3.new(0.15, -0.88, 0.35)),
 		7.4,
 		3.4,
 		0.32
