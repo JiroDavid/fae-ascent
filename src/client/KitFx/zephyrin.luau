@@ -93,9 +93,11 @@ local function line(
 	}, stay)
 end
 
--- the ring of air a point leaves behind when it goes through: it stands across cf and opens
+-- the ring of air a point leaves behind when it goes through: it stands across cf and opens. from and to are widths,
+-- the mesh itself is scaled by its radius
 local function hoop(cf: CFrame, from: number, to: number, colour: Color3, time: number, wait: number?)
 	local across = cf * CFrame.Angles(rad(90), 0, 0)
+	from, to = from / 2, to / 2
 	local p = Fx.mesh("fx_ring", across, Vector3.new(from, 1.6, from), colour)
 	if p then
 		p.Transparency = 0.12
@@ -216,9 +218,9 @@ function zephyrin.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local spot = CFrame.new(at) * look.Rotation * CFrame.new(between(-0.3, 0.5), between(0.3, 1), 0.7)
 	local through = spot * CFrame.Angles(rad(between(-14, 14)), rad(between(-16, 16)), 0)
 	line(through * CFrame.new(0, 0, 1.6 * size), 4.6 * size, 0.2 * size, PALE, 0.05, 0.16)
-	hoop(spot, 0.4 * size, 1.5 * size, MINT, 0.22)
+	hoop(spot, 0.6 * size, 2.2 * size, MINT, 0.22)
 	if heavy then
-		hoop(spot * CFrame.new(0, 0, -0.8), 0.6, 3, JADE, 0.3)
+		hoop(spot * CFrame.new(0, 0, -0.8), 1, 4.6, JADE, 0.3)
 	end
 	-- fine strokes thrown on past the body, never back at the camera
 	for i = 1, if heavy then 5 else 3 do
@@ -480,7 +482,7 @@ function zephyrin.send(c: Context)
 			twister.Transparency = look.clear
 			during(c, 0.42, function(t)
 				local x = 1 - (1 - t / 0.42) ^ 2
-				local wide = (1 + 4.6 * x) * look.wide
+				local wide = (0.8 + 3.2 * x) * look.wide
 				local at = start
 					* CFrame.new(0, 0, -(far - 4) * x)
 					* CFrame.Angles(0, t * (if i == 1 then 16 else -11), 0)
@@ -650,7 +652,7 @@ function zephyrin.eye(c: Context)
 	line(cf, 38 * reach, 0.3, PALE, 0.14, 0.3)
 	for i = 1, 6 do
 		after(c, i * 0.018, function()
-			local wide = 1 + i * 1.35
+			local wide = 1.6 + i * 1.7
 			hoop(cf * CFrame.new(0, 0, -3 - i * 4.4), wide * 0.35, wide, if i % 2 == 0 then PALE else MINT, 0.42, 0.06)
 		end)
 	end
