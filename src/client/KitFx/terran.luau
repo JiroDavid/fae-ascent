@@ -403,7 +403,7 @@ function terran.hew(c: Context)
 	local cf = stroke(
 		c,
 		Vector3.new(0.9, 0.5, -1.2),
-		Vector3.new(0.8, 0.36, -0.48),
+		Vector3.new(0.5, 0.24, -0.83),
 		Vector3.new(-0.06, -0.73, -0.68),
 		5.6,
 		2.8,
@@ -450,8 +450,8 @@ end
 function terran.delve(c: Context)
 	local far = 1 + c.reach
 	local line = CFrame.lookAt(
-		c.cf:PointToWorldSpace(Vector3.new(1.9, 0.25, -4.2)),
-		c.cf:PointToWorldSpace(Vector3.new(2.1, 1.1, -13))
+		c.cf:PointToWorldSpace(Vector3.new(1.45, 0.2, -4.4)),
+		c.cf:PointToWorldSpace(Vector3.new(2, 0.9, -13))
 	)
 	for i, k in { 1, 0.45 } do
 		local ray = Fx.neon(
@@ -926,7 +926,7 @@ function terran.uproot(c: Context)
 	local place = under(c)
 	local hill = build(c, place)
 	hills[c.char] = hill
-	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 15.5, 1.5)
+	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 15.5, 5.5)
 	set(hill, low)
 	local began = os.clock()
 	local step: RBXScriptConnection
@@ -1026,6 +1026,7 @@ function terran.mountain(c: Context)
 		hills[c.char] = nil
 		hill.falling = false
 		-- it stands where it fell for a breath, broken into its peaks, and goes under one by one
+		set(hill, place * CFrame.new(0, 1.2, 0))
 		local model = hill.model:Clone()
 		hill.stop()
 		model.Parent = workspace
