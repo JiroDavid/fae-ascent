@@ -406,7 +406,7 @@ end
 
 function cindren.pierce(c: Context)
 	-- no arc here: everything goes through one point ahead of the blade
-	local line = c.cf * CFrame.new(1.3, -0.6, -3.4) * CFrame.Angles(0.14, -0.5, 0) * CFrame.new(0, 0, -2.5)
+	local line = c.cf * CFrame.new(1.2, -0.6, -3.6) * CFrame.Angles(-0.03, -0.6, 0) * CFrame.new(0, 0, -2.5)
 	local far = 1 + c.reach
 	for _, layer in { { 1, EMBER, 0.15, 0.24 }, { 0.5, GOLD, 0, 0.16 } } :: { { any } } do
 		local k = layer[1]
@@ -446,8 +446,8 @@ function cindren.wheel(c: Context)
 	if c.index <= 1 then
 		local cf = stroke(c, {
 			at = Vector3.new(0.5, -0.7, -0.4),
-			aim = Vector3.new(0.78, 0.22, -0.59),
-			way = Vector3.new(-0.33, 0.02, -0.95),
+			aim = Vector3.new(0.74, 0.28, -0.61),
+			way = Vector3.new(-0.36, 0.04, -0.93),
 		}, 7.2, 2.6, 0.24)
 		embers(c, cf * CFrame.new(1, 0, -5.5) * CFrame.Angles(0, -1.2, 0), 10, 34, 20)
 		return
@@ -481,8 +481,8 @@ end
 function cindren.fell(c: Context)
 	stroke(c, {
 		at = Vector3.new(0.8, 0.2, -0.9),
-		aim = Vector3.new(0.64, -0.30, -0.71),
-		way = Vector3.new(0.30, -0.95, 0.09),
+		aim = Vector3.new(0.61, -0.29, -0.74),
+		way = Vector3.new(0.32, -0.95, 0.04),
 	}, 7.8, 3.4, 0.28)
 	local floor = base(c)
 	local hit = floor * CFrame.new(5.1, 0, -6.2) * CFrame.Angles(0, -0.75, 0)
@@ -518,7 +518,7 @@ end
 
 function cindren.cleave(c: Context)
 	local s =
-		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.64, 0.23, -0.74), way = Vector3.new(0.96, -0.05, 0.26) }
+		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.76, 0.02, -0.65), way = Vector3.new(0.88, -0.06, 0.48) }
 	local cf = stroke(c, s, 9, 4.2, 0.32)
 	later(c, 0.04, function()
 		splinters(c, cf * CFrame.new(3, 0, -6) * CFrame.Angles(0, -1.1, 0), 7, 7, 0.8)
@@ -1014,8 +1014,8 @@ end
 function cindren.sunbreak(c: Context)
 	stroke(c, {
 		at = Vector3.new(0.9, 0.3, -0.9),
-		aim = Vector3.new(0.57, -0.34, -0.75),
-		way = Vector3.new(0.20, -0.98, 0.06),
+		aim = Vector3.new(0.71, -0.37, -0.60),
+		way = Vector3.new(0.25, -0.95, 0.17),
 	}, 8, 3.6, 0.3)
 	local sun = suns[c.char]
 	local place = if sun then sun.place else under(c)
