@@ -267,15 +267,7 @@ end
 -- a ground shock: the v2 ring mesh with its shards, and the flat ring texture under it
 function Fx.shock(position: Vector3, size: number, color: Color3, time: number): boolean
 	Fx.shockDecal(position, color, size, time)
-	if not FxMesh.has("fx2_shockring") then
-		return false
-	end
-	local at = CFrame.new(position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, math.random() * 6.28, 0)
-	local p = FxMesh.make("fx2_shockring", at, Vector3.new(1.4, 1.2, 1.4), color)
-	if p then
-		p.Transparency = 0.1
-		Fx.morph(p, "fx2_shockring", at, Vector3.new(size, 0.4, size), time)
-	end
+	Fx.wave(position, size, color:Lerp(Color3.new(), 0.5), color, color:Lerp(Color3.new(1, 1, 1), 0.7), time)
 	return true
 end
 
@@ -427,16 +419,16 @@ function Fx.slash(cf: CFrame, s: Slash)
 	end)
 end
 
--- a wave that runs out over the ground: three low arcs that follow each other round, open and thin
+-- a wave that runs out over the ground: two low arcs that follow each other round, open and thin
 function Fx.wave(at: Vector3, size: number, deep: Color3, body: Color3, edge: Color3, time: number)
 	local turn = math.random() * 360
-	for i = 0, 2 do
-		local from = turn + i * 120
+	for i = 0, 1 do
+		local from = turn + i * 180
 		Fx.slash(CFrame.new(at + Vector3.new(0, 0.12, 0)), {
 			radius = size * (1 - i * 0.04),
 			width = math.clamp(size * 0.16, 0.7, 2),
 			from = from,
-			to = from + 150,
+			to = from + 225,
 			deep = deep,
 			body = body,
 			edge = edge,
@@ -447,6 +439,52 @@ function Fx.wave(at: Vector3, size: number, deep: Color3, body: Color3, edge: Co
 			open = 0.3,
 		})
 	end
+end
+
+-- a thin circle of light across cf, not quite closed. open says how wide it starts, above 1 it falls shut
+function Fx.halo(cf: CFrame, radius: number, width: number, colour: Color3, time: number, open: number, wait: number?)
+	local turn = math.random() * 360
+	Fx.slash(cf, {
+		radius = radius,
+		width = width,
+		from = turn,
+		to = turn + 340,
+		deep = colour:Lerp(Color3.new(), 0.45),
+		body = colour,
+		edge = colour:Lerp(Color3.new(1, 1, 1), 0.7),
+		time = time + (wait or 0),
+		stay = time * 0.35 + (wait or 0),
+		lean = 40,
+		open = open,
+	})
+end
+
+-- a feather of light: it leaves root along way and bends away from over. looks are the far edge, the body, the near edge
+function Fx.feather(
+	root: Vector3,
+	way: Vector3,
+	over: Vector3,
+	long: number,
+	wide: number,
+	time: number,
+	looks: { Color3 }
+)
+	local bend = long * 0.95
+	Fx.slash(CFrame.fromMatrix(root - over * bend, way, (-over):Cross(way), -over), {
+		radius = bend,
+		width = wide,
+		from = 0,
+		to = 62,
+		deep = looks[1],
+		body = looks[2],
+		edge = looks[3],
+		time = time,
+		draw = 0.1,
+		stay = 0.16,
+		lean = 8,
+		grow = 0.12,
+		travel = Vector3.yAxis * 1.4,
+	})
 end
 
 -- where a burn bites: a lick of fire on the body, small, it comes every second
@@ -471,18 +509,7 @@ function Fx.lick(position: Vector3)
 end
 
 function Fx.ring(position: Vector3, size: number, color: Color3, time: number)
-	local ring = FxMesh.make("fx_ring", CFrame.new(position + Vector3.new(0, 0.2, 0)), Vector3.new(2, 3, 2), color)
-	if ring then
-		ring.Transparency = 0.1
-		Fx.morph(ring, "fx_ring", CFrame.new(position + Vector3.new(0, 0.2, 0)), Vector3.new(size, 1.5, size), time)
-		return
-	end
-	local n = 32
-	for i = 1, n do
-		local dir = CFrame.new(position) * CFrame.Angles(0, math.rad(360 * i / n), 0)
-		local p = Fx.neon(Vector3.new(0.6, 0.3, 1.5), dir * CFrame.new(0, 0, -2), color)
-		Fx.fade(p, time, { CFrame = dir * CFrame.new(0, 0, -size), Size = Vector3.new(size * 0.2, 0.1, 0.3) })
-	end
+	Fx.wave(position, size, color:Lerp(Color3.new(), 0.4), color, color:Lerp(Color3.new(1, 1, 1), 0.6), time)
 end
 
 local function flame(parent: Instance, size: number, rise: number, rate: number): ParticleEmitter

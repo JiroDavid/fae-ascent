@@ -214,24 +214,6 @@ local function light(c: Context, at: Vector3, colour: Color3, range: number, tim
 	Debris:AddItem(anchor, time / c.speed)
 end
 
--- a thin circle of light across cf, not quite closed; open says how wide it starts, above 1 it falls shut
-local function halo(cf: CFrame, radius: number, width: number, deep: Color3, body: Color3, time: number, open: number)
-	local turn = between(0, 360)
-	Fx.slash(cf, {
-		radius = radius,
-		width = width,
-		from = turn,
-		to = turn + 340,
-		deep = deep,
-		body = body,
-		edge = WHITE,
-		time = time,
-		stay = time * 0.4,
-		lean = 40,
-		open = open,
-	})
-end
-
 -- the ring of an anvil: a thin bright line that runs out over the floor, a steel one behind it
 local function ring(c: Context, at: CFrame, size: number, time: number, colour: Color3?)
 	local flat = at * CFrame.new(0, 0.15, 0)
@@ -581,7 +563,7 @@ function forgekin.kicker(c: Context)
 		0.24,
 		{ colour = WHITE, clear = 0.35 }
 	)
-	halo(face * CFrame.new(0, -1.5, 0), 2.8, 0.7, HOT, SPARK, 0.36, 0.3)
+	Fx.halo(face * CFrame.new(0, -1.5, 0), 2.8, 0.7, SPARK, 0.36, 0.3)
 	grind(c, hit * CFrame.Angles(rad(14), rad(50), 0), 44, 78, 26, 1.3)
 	ring(c, ground(c, 0, -5), 10 * (1 + c.reach), 0.45)
 	gears(c, ground(c, -0.5, -6.5), 6, 6, 4, 0.9)
@@ -712,7 +694,7 @@ function forgekin.crank(c: Context)
 	local at = ground(c, NEST[1].X, NEST[1].Z)
 	current(c, at, 6, 1.3, 2.4, SPARK)
 	local top = at * CFrame.new(0, 3.4, 0)
-	halo(top * CFrame.new(0, 0.4, 0), 1.3, 0.3, HOT, SPARK, 0.35, 0.3)
+	Fx.halo(top * CFrame.new(0, 0.4, 0), 1.3, 0.3, SPARK, 0.35, 0.3)
 	steam(c, top * CFrame.Angles(rad(80), 0, 0), 3, 16, 1.6)
 end
 
@@ -749,15 +731,7 @@ function forgekin.attract(c: Context)
 		n += 1
 		local red = n % 2 == 0
 		local tilt = CFrame.Angles(rad(between(-26, 26)), 0, rad(between(-26, 26)))
-		halo(
-			CFrame.new(head()) * tilt,
-			0.5,
-			0.45,
-			if red then rgb(150, 20, 30) else rgb(20, 70, 190),
-			if red then NORTH else SOUTH,
-			0.32,
-			8.5 * far
-		)
+		Fx.halo(CFrame.new(head()) * tilt, 0.5, 0.75, if red then NORTH else SOUTH, 0.34, 7 * far)
 		scrap(c, head, 4, 9 * far)
 	end
 	c.cleanup(follow(c, 0.4, function(t)
@@ -777,18 +751,8 @@ function forgekin.swap(c: Context)
 	local at = CFrame.new(c.tip())
 	for i, colour in { SOUTH, NORTH } do
 		later(c, (i - 1) * 0.07, function()
-			local here = c.cf.Rotation + c.tip()
-			here *= CFrame.Angles(rad(90), 0, 0)
-			shape(
-				c,
-				"fx2_starburst",
-				here,
-				0.3,
-				here,
-				Vector3.new(1.7, 0.4, 1.7),
-				0.18,
-				{ colour = colour, clear = 0.1 }
-			)
+			-- lying flat round the head, on edge it would be a star right in front of the camera
+			Fx.halo(CFrame.new(c.tip()), 1.6, 0.4, colour, 0.22, 0.2)
 		end)
 	end
 	current(c, at * CFrame.new(0, -1, 0), 5, 0.8, 1.6, SILVER)
@@ -813,16 +777,7 @@ function forgekin.repel(c: Context)
 		later(c, i * 0.045, function()
 			local from = face * CFrame.new(0, -i * 1.5, 0)
 			local size = (2.4 + i * 1.1) * far
-			local red = i % 2 == 0
-			halo(
-				from * CFrame.new(0, -2, 0),
-				size * 0.6,
-				0.75,
-				if red then rgb(150, 20, 30) else rgb(20, 70, 190),
-				if red then NORTH else SOUTH,
-				0.36,
-				0.35
-			)
+			Fx.halo(from * CFrame.new(0, -2, 0), size * 0.7, 1, if i % 2 == 0 then NORTH else SOUTH, 0.36, 0.35)
 		end)
 	end
 	for i = 1, many(c, 12) do

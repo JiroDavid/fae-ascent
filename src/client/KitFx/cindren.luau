@@ -297,7 +297,6 @@ local function tongue(at: Vector3, high: number, time: number)
 	Debris:AddItem(anchor, time * 1.2 / pace + 0.1)
 end
 
--- a feather of fire: it leaves root along way and bends away from over
 local function feather(
 	root: Vector3,
 	way: Vector3,
@@ -307,22 +306,7 @@ local function feather(
 	time: number,
 	edge: Color3
 )
-	local bend = long * 0.95
-	Fx.slash(CFrame.fromMatrix(root - over * bend, way, (-over):Cross(way), -over), {
-		radius = bend,
-		width = wide,
-		from = 0,
-		to = 62,
-		deep = BLOOD,
-		body = EMBER,
-		edge = edge,
-		time = time,
-		draw = 0.1,
-		stay = 0.16,
-		lean = 8,
-		grow = 0.12,
-		travel = UP * 1.4,
-	})
+	Fx.feather(root, way, over, long, wide, time, { BLOOD, EMBER, edge })
 end
 
 -- a tooth of rock that breaks out of the ground, stands for a moment and goes back into it

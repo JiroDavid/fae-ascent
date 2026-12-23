@@ -96,14 +96,7 @@ end
 -- the ring of air a point leaves behind when it goes through: it stands across cf and opens. from and to are widths,
 -- the mesh itself is scaled by its radius
 local function hoop(cf: CFrame, from: number, to: number, colour: Color3, time: number, wait: number?)
-	local across = cf * CFrame.Angles(rad(90), 0, 0)
-	from, to = from / 2, to / 2
-	local p = Fx.mesh("fx_ring", across, Vector3.new(from, 1.6, from), colour)
-	if p then
-		p.Transparency = 0.12
-		local turned = across * CFrame.new(0, 0.5, 0)
-		Fx.morph(p, "fx_ring", turned, Vector3.new(to, 0.4, to), time, wait or 0.04)
-	end
+	Fx.halo(cf * CFrame.Angles(rad(90), 0, 0), to / 2, math.clamp(to * 0.12, 0.16, 0.7), colour, time, from / to, wait)
 end
 
 -- a leaf on the wind: it is thrown, turns over and is gone
@@ -139,12 +132,12 @@ end
 
 -- a thrust: a pale core in a green line, and the rings of air along it, each one wider and a moment later
 local function lance(c: Context, cf: CFrame, length: number, rings: number, size: number)
-	line(cf, length, 0.34 * size, JADE, 0.06, 0.2, 0.15)
-	line(cf * CFrame.new(0, 0, -length * 0.1), length, 0.13 * size, PALE, 0.08, 0.16)
+	line(cf, length, 0.62 * size, JADE, 0.07, 0.22, 0.3)
+	line(cf * CFrame.new(0, 0, -length * 0.1), length, 0.24 * size, PALE, 0.09, 0.16)
 	for i = 1, rings do
 		after(c, 0.012 * i, function()
 			local at = cf * CFrame.new(0, 0, -length * (0.3 + 0.6 * i / rings))
-			local wide = (0.7 + 0.55 * i) * size
+			local wide = (1.6 + 0.95 * i) * size
 			hoop(at, wide * 0.45, wide, if i == rings then MINT else JADE, 0.24)
 		end)
 	end
@@ -155,7 +148,7 @@ end
 local function curve(cf: CFrame, radius: number, tilt: number, way: number, stay: number, time: number)
 	Fx.slash(cf * CFrame.Angles(0, 0, rad(tilt)), {
 		radius = radius,
-		width = radius * 0.2,
+		width = radius * 0.23,
 		from = 85 * way,
 		to = -75 * way,
 		deep = MOSS,
@@ -177,33 +170,24 @@ local function breath(at: Vector3, from: number, to: number, time: number, clear
 	end
 end
 
--- a stroke of wind that runs round an upright axis: from and to are angle, radius and height
-local function swirl(
-	c: Context,
-	axis: CFrame,
-	from: { number },
-	to: { number },
-	length: number,
-	width: number,
-	time: number
-)
-	local p = Fx.neon(Vector3.new(width, width, length), axis, if math.random() < 0.4 then PALE else MINT)
-	local round = Instance.new("SpecialMesh")
-	round.MeshType = Enum.MeshType.Sphere
-	round.Parent = p
-	p.Transparency = 1
-	during(c, time, function(t)
-		local x = t / time
-		local a, r, y =
-			from[1] + (to[1] - from[1]) * x, from[2] + (to[2] - from[2]) * x, from[3] + (to[3] - from[3]) * x
-		local at = axis * CFrame.Angles(0, a, 0) * CFrame.new(0, y, -r)
-		-- along its way, a little up or down with it
-		local steep = math.atan2(to[3] - from[3], math.abs(to[1] - from[1]) * math.max(r, 1))
-		p.CFrame = at * CFrame.Angles(0, rad(90), 0) * CFrame.Angles(steep, 0, 0)
-		p.Transparency = 0.1 + 0.9 * math.abs(x * 2 - 1) ^ 3
-	end, function()
-		p:Destroy()
-	end)
+-- a ribbon of wind that runs round an upright axis: from and to are angle, radius and height
+local function swirl(axis: CFrame, from: { number }, to: { number }, width: number, time: number)
+	Fx.slash(axis * CFrame.new(0, from[3], 0), {
+		radius = to[2],
+		width = width,
+		from = math.deg(-from[1]),
+		to = math.deg(-to[1]),
+		deep = MOSS,
+		body = JADE,
+		edge = PALE,
+		time = time,
+		draw = time * 0.45,
+		stay = 0.02,
+		clear = 0.12,
+		lean = 60,
+		open = from[2] / to[2],
+		travel = Vector3.yAxis * (to[3] - from[3]),
+	})
 end
 
 -- what the point leaves on a body: a needle straight through it, a ring of air round the wound, a leaf or two
@@ -227,7 +211,7 @@ end
 ---------------------------------------------------------------- the combo
 
 function zephyrin.touch(c: Context)
-	lance(c, chest(c) * CFrame.new(0.1, 0.1, -3.2), 7.5, 1, 1)
+	lance(c, chest(c) * CFrame.new(0.1, 0.1, -3.2), 8, 2, 1.5)
 end
 
 -- up out of the lunge, from low on the left to high on the right
@@ -238,31 +222,31 @@ end
 -- from under the guard: the ground breathes out and the line climbs
 function zephyrin.under(c: Context)
 	breath(c.floor + c.cf.LookVector * 1.5, 1.4, 4.2, 0.35)
-	lance(c, c.cf * CFrame.new(0.6, -0.5, -3.4) * CFrame.Angles(rad(17), 0, 0), 8, 2, 1)
+	lance(c, c.cf * CFrame.new(0.6, -0.5, -3.4) * CFrame.Angles(rad(17), 0, 0), 8.5, 2, 1.5)
 end
 
 function zephyrin.two(c: Context)
 	if c.index == 1 then
-		lance(c, chest(c) * CFrame.new(0.1, 1.1, -3) * CFrame.Angles(rad(-15), 0, 0), 7, 1, 1)
+		lance(c, chest(c) * CFrame.new(0.1, 1.1, -3) * CFrame.Angles(rad(-15), 0, 0), 8, 2, 1.4)
 	else
-		lance(c, chest(c) * CFrame.new(0.2, -0.1, -3.6), 9, 2, 1.1)
+		lance(c, chest(c) * CFrame.new(0.2, -0.1, -3.6), 9.5, 2, 1.7)
 	end
 end
 
 -- the turn on one foot winds a thread of air round her
 function zephyrin.turn(c: Context)
 	local axis = ground(c, 0)
-	for i = 1, some(c, 5) do
-		after(c, i * 0.03, function()
-			local a = i * 1.26
-			swirl(c, axis, { a, 1.9, 0.4 + i * 0.5 }, { a + 4.2, 2.3, 2 + i * 0.7 }, 2.4, 0.12, 0.3)
+	for i = 1, some(c, 3) do
+		after(c, i * 0.05, function()
+			local a = i * 2.1
+			swirl(axis, { a, 1.9, i * 0.9 }, { a + 4.6, 2.6, 1 + i * 1.2 }, 0.6, 0.38)
 		end)
 	end
 end
 
 function zephyrin.arabesque(c: Context)
 	local cf = chest(c) * CFrame.new(0.1, -0.1, -4)
-	lance(c, cf, 12, 3, 1.35)
+	lance(c, cf, 12, 3, 1.9)
 	leaves(c, cf * CFrame.new(0, 0, -4), 6, 2.6, 6)
 	breath(c.floor + c.cf.LookVector * 2, 1.2, 4.6, 0.4)
 end
@@ -287,11 +271,15 @@ end
 function zephyrin.skylark(c: Context)
 	local cf = c.cf * CFrame.new(0.4, 0.6, -3)
 	lance(c, cf, 14, 4, 1.4)
-	for _, side in { -1, 1 } do
-		local wing = cf * CFrame.new(side * 0.5, 0.2, -0.5) * CFrame.Angles(0, 0, rad(side * 24))
-		for i = 1, 3 do
-			local feather = wing * CFrame.Angles(0, rad(-side * (118 - i * 13)), 0)
-			line(feather, 6.6 - i * 1.2, 0.26 - i * 0.04, if i == 1 then PALE else MINT, 0.07, 0.26)
+	local back = c.cf * CFrame.new(0, 0.7, -0.6)
+	for side = -1, 1, 2 do
+		for i = 0, some(c, 4) - 1 do
+			-- the wings are swept back from the point, the first feather the longest
+			local lift, long = rad(48 - i * 21), 7 - i * 1.2
+			local way = back:VectorToWorldSpace(Vector3.new(side * math.cos(lift), math.sin(lift), 0.35).Unit)
+			local over = back:VectorToWorldSpace(Vector3.new(-side * math.sin(lift), math.cos(lift), 0))
+			local root = back:PointToWorldSpace(Vector3.new(side * 0.4, -i * 0.12, 0))
+			Fx.feather(root, way, over, long, 1.1 - i * 0.12, 0.5, { MOSS, if i % 2 == 0 then JADE else MINT, PALE })
 		end
 	end
 	leaves(c, cf * CFrame.new(0, 0, -5), 7, 3, 7)
@@ -324,7 +312,7 @@ function zephyrin.petal(c: Context)
 		if flower then
 			wither(flower)
 		end
-		local made: Flower = { petals = {}, cf = c.cf * CFrame.new(0.9, 1.1, -9 * reach) }
+		local made: Flower = { petals = {}, cf = c.cf * CFrame.new(1.9, 1.7, -9 * reach) }
 		flowers[c.char], flower = made, made
 		c.cleanup(function()
 			wither(made)
@@ -339,7 +327,7 @@ function zephyrin.petal(c: Context)
 		local turn = rad(c.index * 36 + i * 180)
 		-- a petal stands out from the heart like the hand of a clock, its tip bent towards us
 		local at = heart * CFrame.Angles(0, 0, turn) * CFrame.new(0, 1.7, 0) * CFrame.Angles(rad(74), 0, 0)
-		local part = Fx.mesh("fx_leaf", at, PETAL * 0.25, if i == 0 then MINT else JADE)
+		local part = Fx.mesh("fx_leaf", at, PETAL * 0.25, if i == 0 then MINT else JADE, MATTE)
 		if part then
 			part.Transparency = 0.12
 			local goal, size = Fx.fit("fx_leaf", at, PETAL)
@@ -393,19 +381,15 @@ end
 function zephyrin.gather(c: Context)
 	local reach = 1 + c.reach
 	local axis = ground(c, 0)
-	for i = 1, some(c, 20) do
-		after(c, 0.012 * i, function()
+	for i = 1, some(c, 9) do
+		after(c, 0.03 * i, function()
 			local a = i * 2.4
 			local y = between(0.4, 3.6)
-			swirl(c, axis, { a, 17 * reach, y }, { a + 3.4, 3, y + 0.6 }, 4.2, 0.17, 0.34)
+			swirl(axis, { a, between(9, 13) * reach, y }, { a + 3.6, 2.8, y + 0.6 }, 0.7, 0.42)
 		end)
 	end
 	-- the edge of the circle it takes, seen for a moment
-	local rim = Fx.mesh("fx_ring", axis * CFrame.new(0, 0.2, 0), Vector3.new(20 * reach, 1.5, 20 * reach), MINT)
-	if rim then
-		rim.Transparency = 0.5
-		Fx.morph(rim, "fx_ring", axis * CFrame.new(0, 0.4, 0), Vector3.new(4, 2, 4), 0.42)
-	end
+	Fx.halo(axis * CFrame.new(0, 0.2, 0), 4, 0.9, MINT, 0.42, 5 * reach)
 end
 
 -- shut: a knot of air tightens round her and stands as one upright line
@@ -413,18 +397,14 @@ function zephyrin.shut(c: Context)
 	local axis = ground(c, 0)
 	for i = 0, 2 do
 		local at = axis * CFrame.new(0, 1.2 + i * 1.5, 0) * CFrame.Angles(rad(8), 0, rad(-6 + i * 6))
-		local knot = Fx.mesh("fx_ring", at, Vector3.new(6.4 - i, 2, 6.4 - i), if i == 1 then PALE else MINT)
-		if knot then
-			knot.Transparency = 0.15
-			Fx.morph(knot, "fx_ring", at, Vector3.new(2.1, 2, 2.1), 0.26, 0.03)
-		end
+		Fx.halo(at, 1.9, 0.7, if i == 1 then PALE else MINT, 0.32, 3 - i * 0.4)
 	end
 	local foot = (axis * CFrame.new(0.6, 3.4, -1.6)).Position
 	line(towards(foot, foot + Vector3.yAxis), 9, 0.2, PALE, 0.1, 0.3)
 	-- a slow thread keeps running while she holds it
-	for i = 1, some(c, 6) do
-		after(c, i * 0.04, function()
-			swirl(c, axis, { i * 1.7, 3, 0.5 + i * 0.5 }, { i * 1.7 + 4, 2.4, 1 + i * 0.6 }, 2.6, 0.13, 0.26)
+	for i = 1, some(c, 4) do
+		after(c, i * 0.06, function()
+			swirl(axis, { i * 1.7, 3, i * 0.8 }, { i * 1.7 + 4.4, 2.4, 0.6 + i * 0.9 }, 0.45, 0.32)
 		end)
 	end
 end
@@ -451,10 +431,10 @@ end
 -- a screw of air follows the blade from the ground to over her head
 function zephyrin.wind(c: Context)
 	local axis = ground(c, 0)
-	for i = 1, some(c, 12) do
-		after(c, 0.028 * i, function()
-			local a, y = i * 0.62, 0.3 + i * 0.42
-			swirl(c, axis, { a, 4.4 - i * 0.16, y }, { a + 3, 3.4 - i * 0.12, y + 1 }, 3.4, 0.17, 0.32)
+	for i = 1, some(c, 7) do
+		after(c, 0.048 * i, function()
+			local a, y = i * 1.1, 0.2 + i * 0.7
+			swirl(axis, { a, 4.6 - i * 0.28, y }, { a + 4.6, 3.6 - i * 0.2, y + 1 }, 0.75, 0.4)
 		end)
 	end
 	breath(c.floor, 2, 5.5, 0.5)
@@ -556,10 +536,10 @@ end
 function zephyrin.lift(c: Context)
 	local axis = ground(c, 0)
 	breath(c.floor, 2, 8, 0.5)
-	for i = 1, some(c, 14) do
-		after(c, 0.03 * i, function()
-			local a = i * 1.1
-			swirl(c, axis, { a, 3.6, 0.2 + i * 0.35 }, { a + 3.6, 2.4, 3 + i * 0.4 }, 3.4, 0.16, 0.42)
+	for i = 1, some(c, 8) do
+		after(c, 0.05 * i, function()
+			local a = i * 1.9
+			swirl(axis, { a, 3.8, 0.2 + i * 0.6 }, { a + 4.6, 2.4, 3 + i * 0.7 }, 0.65, 0.48)
 		end)
 	end
 end
@@ -604,11 +584,11 @@ function zephyrin.plunge(c: Context)
 	leaves(c, middle * CFrame.new(0, 1.5, 0) * CFrame.Angles(rad(90), 0, 0), 14, 9, 6)
 	-- hit1 at f94 to hit4 at f166
 	local stands = 1.2
-	for i = 1, some(c, 26) do
-		after(c, stands * (i - 1) / some(c, 26) * 0.85, function()
+	for i = 1, some(c, 13) do
+		after(c, stands * (i - 1) / some(c, 13) * 0.85, function()
 			local a = i * 2.4
 			local r = between(9, 14) * reach
-			swirl(c, middle, { a, r, between(0.5, 3) }, { a + 2.6, r * 0.7, between(5, 12) }, between(5, 8), 0.2, 0.45)
+			swirl(middle, { a, r, between(0.5, 3) }, { a + 4, r * 0.7, between(5, 12) }, 1.3, 0.55)
 		end)
 	end
 end
@@ -643,11 +623,11 @@ end
 function zephyrin.eye(c: Context)
 	local reach = 1 + c.reach
 	local cf = chest(c) * CFrame.new(0.2, 0.2, -3.4)
-	line(cf, 34 * reach, 0.8, JADE, 0.1, 0.34, 0.15)
-	line(cf, 38 * reach, 0.3, PALE, 0.14, 0.3)
+	line(cf, 34 * reach, 1.7, JADE, 0.12, 0.36, 0.35)
+	line(cf, 38 * reach, 0.6, PALE, 0.16, 0.3)
 	for i = 1, 6 do
 		after(c, i * 0.018, function()
-			local wide = 1.6 + i * 1.7
+			local wide = 2.6 + i * 3
 			hoop(cf * CFrame.new(0, 0, -3 - i * 4.4), wide * 0.35, wide, if i % 2 == 0 then PALE else MINT, 0.42, 0.06)
 		end)
 	end
