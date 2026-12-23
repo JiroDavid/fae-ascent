@@ -163,6 +163,16 @@ local function gash(at: CFrame, size: number, roll: number, time: number, hold: 
 end
 
 -- the same marks torn into the ground; along is the way the claws went
+-- the same place, set down on whatever ground is there: stairs and slopes, not only the caster's own floor
+local function settle(c: Context, at: CFrame): CFrame
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances =
+		{ c.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	local hit = workspace:Raycast(at.Position + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), params)
+	return if hit then at.Rotation + hit.Position else at
+end
+
 local function furrows(at: CFrame, length: number, width: number, stay: number)
 	for i = -1, 1 do
 		local line = at * CFrame.new(i * width, 0.05, 0) * CFrame.Angles(0, rad(i * -4), 0)
@@ -200,9 +210,7 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 		local x = t / time
 		local beat = x * bounds * math.pi
 		local up = math.abs(math.sin(beat))
-		local place = at(x)
-			* CFrame.new(0, up * 1.5 * size, 0)
-			* CFrame.Angles(math.cos(beat) * 0.3 * math.sign(math.sin(beat) + 1e-3), 0, 0)
+		local place = at(x) * CFrame.new(0, up * 1.5 * size, 0) * CFrame.Angles(math.sin(2 * beat) * 0.3, 0, 0)
 		-- comes in fast, goes out slowly
 		local seen = math.min(1, x / 0.12) * math.min(1, (1 - x) / 0.35)
 		if body then
@@ -293,7 +301,7 @@ function felyn.scratch(c: Context)
 	elseif c.index == 2 then
 		paw(c, at * CFrame.new(-0.3, 0.3, 0), 4.6, -22, -1, { gap = 0.45, slivers = 2, hold = 0.06 })
 	else
-		paw(c, at * CFrame.new(0.2, 0.5, 0), 5.8, -56, -1, { gap = 0.7, slivers = 6 })
+		paw(c, at * CFrame.new(0.2, 0.5, 0), 5.8, -56, 1, { gap = 0.7, slivers = 6 })
 	end
 end
 
@@ -301,9 +309,10 @@ end
 function felyn.maul(c: Context)
 	local reach = 1 + c.reach
 	for _, side in { -1, 1 } do
-		after(c, if side == 1 then 0 else 0.02, function()
+		-- the left paw comes down a blink after the right one
+		after(c, if side == 1 then 0 else 0.045, function()
 			local at = chest(c) * CFrame.new(side * 1.7, 0.4, -1.6)
-			paw(c, at, 6 * reach, 90 - side * 9, side, { gap = 0.55, slivers = 5, hold = 0.09 })
+			paw(c, at, 6 * reach, side * 81, side, { gap = 0.55, slivers = 5, hold = 0.09 })
 		end)
 	end
 end
@@ -432,7 +441,7 @@ end
 -- a thin line from the pointing claw to where it will go
 function felyn.aim(c: Context)
 	local at = chest(c) * CFrame.new(-0.4, 0.3, -4)
-	local far = 13 * (1 + c.reach)
+	local far = 24 * (1 + c.reach)
 	local line = Fx.neon(Vector3.new(0.05, 0.05, 0.2), at, GOLD)
 	line.Transparency = 0.5
 	local info = TweenInfo.new(0.22 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -489,6 +498,7 @@ function felyn.loose(c: Context)
 	for i = 1, steps do
 		after(c, time * i / steps, function()
 			local along = ground(c, 0) * CFrame.new(0, 0, -4 - (far - 4) * (i - 0.4) / steps)
+			along = settle(c, along)
 			furrows(along, 3.6, 0.8, 0.25)
 			gash(along * CFrame.new(0, 3, 0), 0.7 + 0.2 * i, if i % 2 == 0 then 24 else -24, 0.2, 0.05, GOLD)
 		end)
@@ -620,7 +630,7 @@ function felyn.shake(c: Context)
 		)
 	end
 	if c.index == c.count then
-		paw(c, chest(c) * CFrame.new(0.4, 0.8, -1.4), 6, -52, -1, { lines = 4, hold = 0.09 })
+		paw(c, chest(c) * CFrame.new(0.4, 0.8, -1.4), 6, 52, -1, { lines = 4, hold = 0.09 })
 		if mouth then
 			-- lets go and is gone
 			after(c, 0.05, function()
@@ -718,17 +728,11 @@ function felyn.chase(c: Context)
 	elseif c.index == 2 then
 		paw(c, at * CFrame.new(0.8, 1, -1.6), 6.6 * reach, -58, -1, { lines = 4, gap = 0.55 })
 	else
-		-- all the way round
-		for i = 0, 2 do
-			after(c, i * 0.025, function()
-				paw(
-					c,
-					at * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, rad(i * 120), 0),
-					6.6 * reach,
-					5,
-					-1,
-					{ gap = 0.5, slivers = 3 }
-				)
+		-- right to left past the front, open towards the camera
+		for i = 1, 2 do
+			after(c, (i - 1) * 0.035, function()
+				local turned = at * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, rad(-70 + 70 * i), 0)
+				paw(c, turned, 6.6 * reach, 5, 1, { gap = 0.5, slivers = 4 })
 			end)
 		end
 	end
@@ -742,7 +746,7 @@ end
 
 -- the pack springs in from the rim while he falls
 function felyn.converge(c: Context)
-	local middle = ground(c, 0) * CFrame.new(0, 0, -7)
+	local middle = ground(c, 0) * CFrame.new(0, 0, -9)
 	local ways = if c.mine then { 60, 120, -60, -120, 180 } else { 75, -75, 180 }
 	for i, way in ways do
 		after(c, i * 0.012, function()
@@ -757,17 +761,18 @@ end
 function felyn.kill(c: Context)
 	local reach = 1 + c.reach
 	local floor = ground(c, 0) * CFrame.new(0, 0, -5)
-	for _, side in { -1, 1 } do
-		local at = chest(c) * CFrame.new(side * 2, 0.8, -1.8)
-		paw(c, at, 8.4 * reach, 90 - side * 10, side, { lines = 4, gap = 0.75, slivers = 8, hold = 0.12 })
-	end
-	gash(chest(c) * CFrame.new(0, 2.4, -6), 3, 10, 0.4, 0.12)
+	-- his own paw first, then the paw of the pack from the other side
+	paw(c, chest(c) * CFrame.new(1.8, 0.8, -1.8), 8.4 * reach, 78, 1, { gap = 0.8, slivers = 8, hold = 0.12 })
+	after(c, 0.05, function()
+		paw(c, chest(c) * CFrame.new(-2, 1, -2.4), 7.6 * reach, -62, -1, { gap = 0.7, slivers = 6, hold = 0.1 })
+	end)
+	gash(chest(c) * CFrame.new(0, 1.6, -6), 1.8, 10, 0.35, 0.1)
 	Fx.shock(floor.Position, 15 * reach, GOLD, 0.5)
 	-- the ground is torn open away from him, one paw mark after the other
 	for i, way in { 0, 38, -38, 78, -78 } do
 		after(c, 0.03 * i, function()
 			local along = floor * CFrame.Angles(0, rad(way), 0) * CFrame.new(0, 0, -6 * reach)
-			furrows(along, 8 * reach, 0.85, 0.6)
+			furrows(settle(c, along), 8 * reach, 0.85, 0.6)
 			if i <= 3 then
 				local spray = some(c, 4)
 				for _ = 1, spray do
