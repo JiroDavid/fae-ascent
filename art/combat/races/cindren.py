@@ -910,18 +910,18 @@ def c_():
     c.key(43, "out", hips=(0.0, 5.8, 0.0, -350, 0, 0), chest=(10, 0, 0), head=(-4, 0, 0), right=((0.7, 1.4, -1.4), (0.0, -0.9, -0.42), (-0.95, 0.1, -0.2), "hips"),
           right_foot=ball(0.55, 0.75, -10, 0, 0.7), left_foot=ball(-0.5, -0.6, 0, 0, 1.4))
     c.mark("apex", 43)
-    c.key(52, "linear", hips=(0.0, 5.9, 0.0, -338, 0, 0), chest=(20, 6, 0), head=(-10, 0, 0), right=((1.3, 1.85, -1.3), (0.12, -0.98, -0.14), (-0.95, 0.1, -0.2), "hips"),
+    c.key(52, "linear", hips=(0.0, 5.95, 0.0, -347, 0, 0), chest=(14, 6, 0), head=(-10, 0, 0), right=((1.3, 1.85, -1.3), (0.12, -0.98, -0.14), (-0.95, 0.1, -0.2), "hips"),
           right_foot=ball(0.55, 0.85, -10, 0, 0.85), left_foot=ball(-0.5, -0.65, 0, 0, 1.6))
     c.mark("trail_on", 52)
-    for f, high, lean, turn in ((54, 5.95, -340, 0), (55, 5.8, -344, 1), (56, 5.25, -351, 3), (57, 3.8, -362, 5), (58, -0.5, -370, 8)):
+    for f, high, lean, turn in ((54, 5.7, -354, 0), (55, 5.1, -358, 1), (56, 4.0, -362, 3), (57, 2.2, -366, 5), (58, -0.5, -370, 8)):
         c.key(f, "linear", hips=(-0.025 * turn, high, -0.025 * turn, lean, turn, 0))
     c.key(59, "linear", hips=(-0.24, -0.85, -0.28, -370, 10, 0))
     c.key(57, "linear", ride=1)
     c.key(57, right_foot=ball(0.6, 0.45, -10, 30, 0.12), left_foot=ball(-0.66, -0.95, 3, 0, 0.14))
     c.key(58, "linear", right_foot=ball(0.63, 0.72, -10, 40, 0), left_foot=ball(-0.7, -1.3, 4), ride=0)
-    c.key(57, "in", chest=(-30, 6, 0))
+    c.key(57, "linear", chest=(-26, 6, 0))
     c.hit(58, {"right": "strike", "*": "in"}, chest=(-40, 7, 0), head=(10, 0, 0), right=((1.75, 1.35, -1.6), (0.26, -0.96, -0.1), (-0.95, 0.1, -0.2)))
-    c.key(54, "inout", chest=(12, 6, 0), right=((1.35, 1.75, -1.45), (0.2, -0.97, -0.1), (-0.95, 0.1, -0.2)))
+    c.key(54, "inout", chest=(0, 6, 0), right=((1.35, 1.75, -1.45), (0.2, -0.97, -0.1), (-0.95, 0.1, -0.2)))
     # the free hand takes aim at the ground, then is thrown back by the blow; the blade stands where the camera sees it
     c.key(46, "inout", left=((-1.5, -0.55, -1.75), (-0.1, -0.6, -0.8), FREE))
     c.key(54, "linear", left=((-1.5, -0.65, -1.75), (-0.1, -0.65, -0.75), FREE))
