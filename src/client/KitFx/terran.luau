@@ -286,16 +286,7 @@ local function shock(at: Vector3, size: number, time: number)
 		time,
 		SLATE
 	)
-	shape(
-		"fx_ring",
-		flat,
-		Vector3.new(size * 0.25, 2, size * 0.25),
-		flat,
-		Vector3.new(size * 1.04, 0.6, size * 1.04),
-		EDGE,
-		if size > 9 then 0.6 else 0.25,
-		time * 0.6
-	)
+	Fx.wave(flat.Position, size, UMBER, EDGE, SAND, time * 0.8)
 end
 
 -- where a stroke lies: aim is where the weapon is on contact, way the way it is going, both as the caster sees them
@@ -313,28 +304,18 @@ local function stroke(
 	w = (w - a * w:Dot(a)).Unit
 	local cf = CFrame.fromMatrix(c.cf:PointToWorldSpace(at), w, w:Cross(a), -a)
 	local r = radius * (1 + c.reach)
-	local lag, over = CFrame.Angles(0, rad(44), 0), CFrame.Angles(0, rad(8), 0)
-	for _, layer in
-		{
-			-- the slab, its lighter face and the lit rim
-			{ 0.96, 1, CLAY, 0.12, 1.1, SLATE },
-			{ 0.86, 1.25, STONE, 0.2, 0.9, SLATE },
-			{ 1.03, 0.5, EDGE, 0.05, 0.75, Enum.Material.Neon },
-		} :: { { any } }
-	do
-		local s = r * layer[1]
-		shape(
-			"fx_crescent",
-			cf * lag,
-			Vector3.new(s * 0.9, width * layer[2], s * 0.9),
-			cf * over,
-			Vector3.new(s * 1.05, width * layer[2] * 0.25, s * 1.05),
-			layer[3],
-			layer[4],
-			time * layer[5],
-			layer[6]
-		)
-	end
+	Fx.slash(cf, {
+		radius = r,
+		width = width * 0.75,
+		from = -95,
+		to = 40,
+		deep = UMBER,
+		body = STONE,
+		edge = EDGE,
+		time = time,
+		stay = time * 0.3,
+		glow = 0,
+	})
 	return cf
 end
 
@@ -493,16 +474,7 @@ function terran.breach(c: Context)
 		later(c, i * 0.025, function()
 			local at = sole * CFrame.new(0, 0, -i * 1.5) * CFrame.Angles(math.pi / 2, 0, 0)
 			local r = 2.6 - i * 0.6
-			shape(
-				"fx_ring",
-				at,
-				Vector3.new(0.5, 2, 0.5),
-				at,
-				Vector3.new(r, 0.6, r),
-				if i == 0 then EDGE else SAND,
-				0.1,
-				0.24
-			)
+			Fx.halo(at, r, 0.6, if i == 0 then EDGE else SAND, 0.26, 0.25)
 		end)
 	end
 	local plate = block(Vector3.new(1.7, 2.3, 0.4), sole, STONE)
@@ -528,30 +500,20 @@ function terran.millstone(c: Context)
 	local hub = c.cf * CFrame.new(0.1, 0.2, -1.6)
 	local size = 6.6 * (1 + c.reach)
 	for i = 0, 2 do
-		local at = hub * CFrame.Angles(0, rad(20 + i * 120), 0)
-		shape(
-			"fx_crescent",
-			at,
-			Vector3.new(size * 0.82, 4, size * 0.82),
-			at * CFrame.Angles(0, 1.6, 0),
-			Vector3.new(size * 1.04, 0.7, size * 1.04),
-			if i == 1 then STONE else CLAY,
-			0.08 + i * 0.1,
-			0.32,
-			SLATE
-		)
+		Fx.slash(hub * CFrame.new(0, (i - 1) * 0.5, 0), {
+			radius = size * (1 - math.abs(i - 1) * 0.08),
+			width = 1.7,
+			from = 60 + i * 120,
+			to = 60 + i * 120 - 260,
+			deep = UMBER,
+			body = if i == 1 then STONE else CLAY,
+			edge = EDGE,
+			time = 0.36,
+			draw = 0.1,
+			stay = 0.06,
+			glow = 0,
+		})
 	end
-	local edge = hub * CFrame.Angles(0, rad(20), 0)
-	shape(
-		"fx_crescent",
-		edge,
-		Vector3.new(size * 0.9, 1.6, size * 0.9),
-		edge * CFrame.Angles(0, 2, 0),
-		Vector3.new(size * 1.12, 0.2, size * 1.12),
-		EDGE,
-		0.05,
-		0.26
-	)
 	local floor = base(c) * CFrame.new(-0.4, 0, -4.4)
 	shock(floor.Position, 6.5 * (1 + c.reach), 0.36)
 	flags(c, floor, 8, 3.1, 1.3, 0.3)
