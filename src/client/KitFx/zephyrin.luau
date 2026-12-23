@@ -414,7 +414,7 @@ function zephyrin.release(c: Context)
 	local reach = 1 + c.reach
 	local axis = ground(c, 0.4)
 	curve(c.cf * CFrame.new(0.4, 0.6, -0.6), 6.4, -62, 1, 0.08, 0.24)
-	Fx.shock(c.floor, 15 * reach, JADE, 0.45)
+	Fx.shock(c.floor, 18 * reach, JADE, 0.45)
 	breath(c.floor, 3, 15 * reach, 0.5, 0.7)
 	local count = some(c, 12)
 	for i = 1, count do

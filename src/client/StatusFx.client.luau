@@ -265,7 +265,7 @@ RunService.PreRender:Connect(function()
 			if state.cage then
 				-- bright for a moment only: a lit cage round the fighter hides every move he makes inside it
 				local since = math.min((clock - (state.rang or 0)) / 0.5, 1)
-				state.cage.Transparency = 0.8 + 0.18 * since
+				state.cage.Transparency = 0.9 + 0.08 * since
 				state.cage:PivotTo(middle * CFrame.Angles(0, clock * 0.8, 0))
 			end
 		end

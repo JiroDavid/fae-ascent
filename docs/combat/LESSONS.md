@@ -22,6 +22,16 @@ Both races scored 7 to 8 on still sheets. Played in the lab, the worst faults we
 13. Set `glow` in `Data/Races.luau` first, or trail and weapon light are violet.
 14. Summons stand to the sides, never behind the caster, and each takes its own side of the enemy. Copies of the character must lose their lights and trails.
 
+### Shared shapes
+
+- Cuts, rings and ribbons come from `Fx.slash`, `Fx.halo` (a ring across a frame, `open` above 1 falls shut), `Fx.wave` (a ring over the ground) and `Fx.feather`. They are tapered beams. The old `fx_slash`, `fx_crescent` and `fx_ring` meshes look like flat cut-out paper, do not use them for blows.
+- `glow = 0` gives an opaque dark sheet (ink, stone); the edge stays lit.
+- Rays to the ground take `Fx.groundOnly(caster)`, or the effect lands on somebody's head.
+- `Fx.fade` and `Fx.morph` already follow the lab speed, time and delay. Never divide by `c.speed` for them.
+- `pullOn` in a kit says which hit pulls, `grantsOn` which hit leaves its field.
+- A blade that points 15 to 20 degrees right of the target still reads from the shoulder camera and looks like it hits what is in front. At 35 to 60 degrees it looked like a miss (Cindren, judged in play).
+- A thrust is hidden behind the caster. What shows it are the rings along it, so make those wide.
+
 ## Animation
 
 15. Choose the ready stance first (`stance` in the kit). Every clip starts and ends in it. Hands and blades must stand clear of the body seen from behind.

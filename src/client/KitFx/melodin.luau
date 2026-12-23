@@ -734,7 +734,7 @@ function melodin.crescendo(c: Context)
 		end)
 	end
 	local ring = her * CFrame.Angles(rad(12), 0, 0)
-	flow("fx_ring", GOLD, 0.25, ring, v3(10, 1, 10), ring, v3(1, 1.4, 1), 0.34)
+	Fx.halo(ring, 1, 0.8, GOLD, 0.34, 10)
 end
 
 -- the last chord comes down with her

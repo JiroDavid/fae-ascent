@@ -217,7 +217,7 @@ end
 -- the ring of an anvil: a thin bright line that runs out over the floor, a steel one behind it
 local function ring(c: Context, at: CFrame, size: number, time: number, colour: Color3?)
 	local flat = at * CFrame.new(0, 0.15, 0)
-	Fx.wave(flat.Position, size * 0.6, colour and IRON or HOT, colour or SPARK, WHITE, time)
+	Fx.wave(flat.Position, size * 0.95, colour and IRON or HOT, colour or SPARK, WHITE, time)
 	shape(
 		c,
 		"fx2_shockring",
@@ -1064,7 +1064,7 @@ function forgekin.worldsplit(c: Context)
 	)
 	for i = 0, 2 do
 		later(c, i * 0.08, function()
-			ring(c, at, (8 + i * 3) * s, 0.6, if i == 1 then SILVER else SPARK)
+			ring(c, at, (10 + i * 5) * s, 0.6, if i == 1 then SILVER else SPARK)
 		end)
 	end
 	for i = 1, 7 do

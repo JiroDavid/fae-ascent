@@ -253,7 +253,7 @@ function umbral.reap(c: Context)
 	local reach = 6.4 * (1 + c.reach)
 	cut(c, at, reach, 3, -1, 7, 0.06)
 	after(c, 0.04, function()
-		cut(c, at * CFrame.Angles(0, rad(170), 0), reach * 0.9, -3, -1, 5, 0.04)
+		cut(c, at * CFrame.Angles(0, rad(170), 0), reach * 0.6, -3, -1, 5, 0.04)
 	end)
 	Fx.wisps(c.floor + Vector3.new(0, 0.4, 0), DUSK, some(c, 7), 2, 5)
 end
