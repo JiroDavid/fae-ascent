@@ -14,9 +14,10 @@ local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
 
 local VOID = Color3.fromRGB(30, 8, 52)
-local GRAPE = Color3.fromRGB(88, 18, 156)
-local ROYAL = Color3.fromRGB(152, 40, 232)
-local BLOOM = Color3.fromRGB(236, 190, 255)
+-- darker than they look: neon in daylight comes out about twice as bright, and a real purple turns magenta
+local GRAPE = Color3.fromRGB(84, 12, 116)
+local ROYAL = Color3.fromRGB(110, 30, 165)
+local BLOOM = Color3.fromRGB(196, 140, 210)
 local MATTE = Enum.Material.SmoothPlastic
 local rad = math.rad
 
@@ -148,12 +149,15 @@ local function hook(c: Context, cf: CFrame, radius: number, tilt: number, way: n
 		{ 1, 2, ROYAL, 0.02 },
 		{ 0.9, 1.2, BLOOM, 0 },
 	}
+	-- a level cut shows the camera its broad side, at full strength that is a disc of light round him
+	local clear = if math.abs(tilt) < 15 then 0.45 else 0
 	local drawn = false
 	for i, layer in layers do
 		local size = radius * layer[1]
 		local p = Fx.mesh("fx_slash", from, Vector3.new(size, layer[2], size), layer[3], if i == 1 then MATTE else nil)
 		if p then
 			drawn = true
+			p.Transparency = if i == 3 then clear * 1.5 else clear
 			local shut = radius * (0.72 - 0.06 * i)
 			Fx.morph(p, "fx_slash", to, Vector3.new(shut, 0.4, shut), 0.2, stay - layer[4])
 		end

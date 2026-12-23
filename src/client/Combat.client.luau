@@ -909,7 +909,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 		if os.clock() > early.til or not name then
 			waiting = nil
 		elseif play(name) then
-			return
+			-- a move of a kit draws its first frame below, a frame nobody poses shows the bare body standing
+			if not current or not current.cast then
+				return
+			end
 		end
 	end
 	local cast = current.cast
@@ -926,6 +929,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 			current = nil
 			char:SetAttribute("Attacking", false)
 			char:SetAttribute("Burden", nil)
+			-- its last frame poses nothing any more
+			if rig and base and loco > 0 then
+				stance = base
+				wear(Rig.solve(rig, base), loco)
+			end
 		end
 		return
 	end

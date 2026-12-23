@@ -22,12 +22,12 @@ holder.Name = "StatusFx"
 holder.Parent = workspace
 
 type Look = { colour: Color3, texture: string, rate: number, size: number, speed: number, rise: number }
--- one look per buff on players and per curse on enemies
+-- one look per buff on players and per curse on enemies. The buffs stay on for ten seconds and more, so they only glint
 local AURAS: { [string]: Look } = {
-	damage = { colour = rgb(255, 110, 50), texture = FIRE, rate = 14, size = 0.9, speed = 3, rise = 4 },
-	haste = { colour = rgb(255, 230, 90), texture = SPARK, rate = 22, size = 0.45, speed = 6, rise = 1 },
+	damage = { colour = rgb(255, 110, 50), texture = FIRE, rate = 5, size = 0.6, speed = 3, rise = 4 },
+	haste = { colour = rgb(255, 214, 150), texture = SPARK, rate = 6, size = 0.35, speed = 6, rise = 1 },
 	armor = { colour = rgb(200, 170, 120), texture = SPARK, rate = 8, size = 0.6, speed = 1, rise = 0.5 },
-	speed = { colour = rgb(140, 245, 190), texture = SMOKE, rate = 16, size = 0.8, speed = 5, rise = 0 },
+	speed = { colour = rgb(226, 222, 212), texture = SMOKE, rate = 4, size = 0.45, speed = 5, rise = 0 },
 	weaken = { colour = rgb(130, 110, 150), texture = SMOKE, rate = 10, size = 1.1, speed = 1, rise = -2 },
 	expose = { colour = rgb(255, 60, 70), texture = SPARK, rate = 12, size = 0.6, speed = 2, rise = 2 },
 	slow = { colour = rgb(120, 190, 255), texture = SMOKE, rate = 10, size = 1, speed = 0.5, rise = -1 },
@@ -54,7 +54,19 @@ end
 
 ---------------------------------------------------------------- auras on players and enemies
 
-type Worn = { auras: { [string]: ParticleEmitter }, outline: Highlight?, bubble: BasePart?, cage: BasePart?, shield: number?, rang: number? }
+-- one plate of a stone shield and the lit edge on top of it
+type Stone = { plate: BasePart, edge: BasePart }
+local STONES = 5
+
+type Worn = {
+	auras: { [string]: ParticleEmitter },
+	outline: Highlight?,
+	bubble: BasePart?,
+	cage: BasePart?,
+	stones: { Stone }?,
+	shield: number?,
+	rang: number?,
+}
 local worn: { [Model]: Worn } = setmetatable({}, { __mode = "k" }) :: any
 
 local function bodies(): { Model }
@@ -77,6 +89,35 @@ local function bodies(): { Model }
 	return out
 end
 
+-- a shield of earth is a few plates of stone that go round him at the hip, nothing in front of the body
+local function stonesFor(): { Stone }
+	local out = {}
+	for i = 1, STONES do
+		local function part(size: Vector3, colour: Color3, material: Enum.Material): BasePart
+			local p = Instance.new("Part")
+			p.Name = "ShieldStone"
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.Size, p.Color, p.Material = size, colour, material
+			p.Parent = holder
+			return p
+		end
+		local tone = if i % 2 == 0 then rgb(150, 118, 84) else rgb(112, 82, 56)
+		table.insert(out, {
+			plate = part(Vector3.new(0.95, 1.15, 0.2), tone, Enum.Material.Slate),
+			edge = part(Vector3.new(0.95, 0.07, 0.22), rgb(186, 104, 46), Enum.Material.Neon),
+		})
+	end
+	return out
+end
+
+local function dropStones(state: Worn)
+	for _, stone in state.stones or {} do
+		stone.plate:Destroy()
+		stone.edge:Destroy()
+	end
+	state.stones = nil
+end
+
 local function dress(model: Model, now: number)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hum = model:FindFirstChildOfClass("Humanoid")
@@ -95,6 +136,7 @@ local function dress(model: Model, now: number)
 			if state.cage then
 				state.cage:Destroy()
 			end
+			dropStones(state)
 			worn[model] = nil
 		end
 		return
@@ -135,7 +177,13 @@ local function dress(model: Model, now: number)
 	local shield = (model:GetAttribute("Shield") or 0) :: number
 	local shieldMax = math.max(1, (model:GetAttribute("ShieldMax") or 1) :: number)
 	local up = shield > 0 and ((model:GetAttribute("ShieldUntil") or 0) :: number) > now
-	if up and not state.bubble then
+	local stone = model:GetAttribute("ShieldElement") == "earth"
+	if state.stones and not (up and stone) then
+		dropStones(state)
+	elseif up and stone and not state.stones then
+		state.stones = stonesFor()
+	end
+	if up and not stone and not state.bubble then
 		local b = Instance.new("Part")
 		b.Name = "Shield"
 		b.Shape = Enum.PartType.Ball
@@ -146,7 +194,7 @@ local function dress(model: Model, now: number)
 		b.Parent = holder
 		state.bubble = b
 		state.cage = FxMesh.make("fx_shield", root.CFrame, 3.8, rgb(120, 200, 255), nil, holder)
-	elseif not up and state.bubble then
+	elseif (not up or stone) and state.bubble then
 		state.bubble:Destroy()
 		state.bubble = nil
 		if state.cage then
@@ -157,6 +205,8 @@ local function dress(model: Model, now: number)
 	if state.bubble then
 		local strength = math.clamp(shield / shieldMax, 0, 1)
 		state.bubble.Transparency = 0.85 - 0.3 * strength
+	end
+	if state.bubble or state.stones then
 		-- it rings when it goes up and whenever it takes a blow
 		if shield ~= state.shield then
 			state.shield, state.rang = shield, os.clock()
@@ -183,6 +233,30 @@ RunService.PreRender:Connect(function()
 	end
 	for model, state in worn do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if state.stones and root then
+			local torso = model:FindFirstChild("LowerTorso") :: BasePart?
+			local middle = CFrame.new(if torso then torso.Position else root.Position)
+			-- a blow makes them jump outwards and light up, then they close in again
+			local since = math.min((clock - (state.rang or 0)) / 0.45, 1)
+			local jump = (1 - since) * (1 - since)
+			local left = math.clamp(
+				((model:GetAttribute("Shield") or 0) :: number)
+					/ math.max(1, (model:GetAttribute("ShieldMax") or 1) :: number),
+				0,
+				1
+			)
+			for i, stone in state.stones do
+				-- they break off one by one as the shield wears down
+				local there = i <= math.ceil(left * STONES)
+				local cf = middle
+					* CFrame.Angles(0, clock * 0.9 + i * math.pi * 2 / STONES, 0)
+					* CFrame.new(0, math.sin(clock * 1.7 + i * 1.3) * 0.15 - 0.3, -2.9 - 0.9 * jump)
+					* CFrame.Angles(math.rad(-8), 0, 0)
+				stone.plate.CFrame, stone.edge.CFrame = cf, cf * CFrame.new(0, 0.6, 0)
+				stone.plate.Transparency = if there then 0.1 else 1
+				stone.edge.Transparency = if there then 0.6 - 0.6 * jump else 1
+			end
+		end
 		if state.bubble and root then
 			-- with the body, a clip can lift it far off its root
 			local torso = model:FindFirstChild("UpperTorso") :: BasePart?
@@ -262,16 +336,16 @@ local FIELDS: { [string]: FieldLook } = {
 		life = 1.4,
 	},
 	plague = {
-		disc = rgb(110, 50, 150),
-		material = Enum.Material.Neon,
-		clear = 0.65,
-		texture = SMOKE,
-		tint = rgb(140, 200, 90),
-		rate = 50,
-		size = 6,
-		height = 4,
-		rise = 1,
-		life = 2,
+		disc = rgb(30, 8, 52),
+		material = Enum.Material.SmoothPlastic,
+		clear = 0.85,
+		texture = SPARK,
+		tint = rgb(176, 90, 240),
+		rate = 9,
+		size = 0.5,
+		height = 1,
+		rise = 2.5,
+		life = 1.5,
 	},
 	song = {
 		disc = rgb(255, 120, 190),
@@ -378,19 +452,21 @@ local PIECES: { [string]: { PieceLook } } = {
 	rain = { circleOf(rgb(90, 170, 255), 0.3) },
 	spring = { circleOf(rgb(110, 240, 220), -0.5) },
 	plague = {
-		circleOf(rgb(130, 70, 170), 0.3),
+		circleOf(rgb(110, 30, 165), 0.3),
 		{
+			-- a low crown on the rim, the fight inside stays clear
 			name = "fx_thorn",
-			count = 5,
-			out = 0.65,
+			count = 9,
+			out = 0.96,
 			up = 0,
 			scale = function(radius)
-				return Vector3.one * math.clamp(radius * 0.2, 1, 2.4)
+				return Vector3.one * math.clamp(radius * 0.09, 0.8, 1.4)
 			end,
-			colour = rgb(140, 200, 90),
+			colour = rgb(58, 16, 100),
 			clear = 0,
-			spin = 0.3,
-			flicker = 0.1,
+			spin = 0.12,
+			flicker = 0.06,
+			material = Enum.Material.SmoothPlastic,
 		},
 	},
 	song = {
@@ -418,8 +494,8 @@ local PIECES: { [string]: { PieceLook } } = {
 			scale = function(radius)
 				return Vector3.new(radius, 0.6, radius)
 			end,
-			colour = rgb(34, 24, 18),
-			clear = 0,
+			colour = rgb(62, 48, 36),
+			clear = 0.5,
 			spin = 0,
 			flicker = 0,
 			material = Enum.Material.SmoothPlastic,

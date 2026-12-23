@@ -55,13 +55,16 @@ function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?
 	return p
 end
 
+-- after is the wait before it starts; both follow the lab's slow motion here, so do not divide them by c.speed
 function Fx.fade(p: BasePart, time: number, goal: { [string]: any }, after: number?)
 	goal.Transparency = 1
-	-- the lab's slow motion, never set in the main game
-	time /= (workspace:GetAttribute("LabSpeed") :: number?) or 1
-	local info = TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, after or 0)
+	-- never set in the main game
+	local speed = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	local wait = (after or 0) / speed
+	time /= speed
+	local info = TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, wait)
 	TweenService:Create(p, info, goal):Play()
-	Debris:AddItem(p, time + (after or 0))
+	Debris:AddItem(p, time + wait)
 end
 
 function Fx.sparks(position: Vector3, color: Color3, count: number, speed: number)

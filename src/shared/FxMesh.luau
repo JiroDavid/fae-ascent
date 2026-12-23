@@ -10,6 +10,10 @@ local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 
 local FxMesh = {}
 
+-- the thin slash of the friend kit was never imported, so asking for one drew nothing at all. The v2 crescent has the
+-- same outline and origin and takes its place, pressed to the size of the slash. has() still says no
+local STANDIN: { [string]: string } = { fx_slash = "fx2_crescent" }
+
 local folder: Instance? = nil
 local function source(name: string): MeshPart?
 	if not folder then
@@ -56,7 +60,7 @@ function FxMesh.make(
 	parent: Instance?
 ): MeshPart?
 	name = resolve(name)
-	local from = source(name)
+	local from = source(name) or (if STANDIN[name] then source(STANDIN[name]) else nil)
 	if not from or not FxMeshes[name] then
 		return nil
 	end

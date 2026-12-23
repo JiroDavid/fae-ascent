@@ -65,7 +65,7 @@ export type Cast = {
 	touched: boolean,
 	reach: number,
 	colour: Color3,
-	dash: { left: number, velocity: Vector3 }?,
+	dash: { left: number, velocity: Vector3, through: boolean }?,
 	hang: number,
 	drop: number?,
 	ends: { () -> () },
@@ -188,7 +188,7 @@ local function tipOf(char: Model, hand: CFrame, weapon: string?, side: string?):
 	return (hand * CFrame.new(0, 0, far)).Position
 end
 
-local room: (root: BasePart) -> number
+local ahead: (root: BasePart) -> number
 
 local function context(cast: Cast, index: number): FxContext.Context
 	local char, root = cast.char, cast.root
@@ -237,7 +237,11 @@ local function afterImage(char: Model, colour: Color3)
 	end
 end
 
-local function dash(cast: Cast, distance: number, over: number)
+-- how close a dash or a step in brings you to somebody's middle: arm's length
+local ARM = 4
+
+-- through: he runs past whoever is in the way, otherwise the dash ends at arm's length in front of them
+local function dash(cast: Cast, distance: number, over: number, through: boolean)
 	local root = cast.root
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -249,10 +253,13 @@ local function dash(cast: Cast, distance: number, over: number)
 	if hit then
 		distance = math.max(hit.Distance - 2, 0)
 	end
+	if distance > 0 and not through then
+		distance = math.clamp(ahead(root) - ARM, 0, distance)
+	end
 	if over <= 0 then
 		root.CFrame += look * distance
 	else
-		cast.dash = { left = over / cast.speed, velocity = look * distance / over * cast.speed }
+		cast.dash = { left = over / cast.speed, velocity = look * distance / over * cast.speed, through = through }
 	end
 end
 
@@ -296,13 +303,14 @@ function Casts.bite(cast: Cast, stop: number)
 	end
 end
 
--- 1 with nobody close ahead, 0 when somebody already stands at arm's length: a step in must not end inside him
-function room(root: BasePart): number
+-- studs to the nearest body in the lane ahead, huge when it is free
+function ahead(root: BasePart): number
 	local near = math.huge
 	for _, folder in { workspace:FindFirstChild("Mobs"), workspace:FindFirstChild("Dummies") } :: { any } do
 		for _, model in folder:GetChildren() do
 			local target = model:FindFirstChild("HumanoidRootPart")
-			if target then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			if target and hum and hum.Health > 0 then
 				local rel = root.CFrame:PointToObjectSpace(target.Position)
 				if rel.Z < 0 and math.abs(rel.X) < 3 and math.abs(rel.Y) < 5 then
 					near = math.min(near, -rel.Z)
@@ -310,7 +318,12 @@ function room(root: BasePart): number
 			end
 		end
 	end
-	return math.clamp((near - 4) / 2.5, 0, 1)
+	return near
+end
+
+-- 1 with nobody close ahead, 0 when somebody already stands at arm's length: a step in must not end inside him
+local function room(root: BasePart): number
+	return math.clamp((ahead(root) - ARM) / 2.5, 0, 1)
 end
 
 local function fire(cast: Cast, beat: Beat)
@@ -332,7 +345,9 @@ local function fire(cast: Cast, beat: Beat)
 			afterImage(cast.char, cast.colour)
 		end
 		if cast.mine then
-			dash(cast, event.dash, event.over or 0)
+			-- a move the server measures from where it began (dash in the kit) is meant to cross its foes
+			local through = if event.through ~= nil then event.through else cast.rule.dash ~= nil
+			dash(cast, event.dash, event.over or 0, through)
 		end
 	end
 	if event.fx then
@@ -362,8 +377,8 @@ local function fire(cast: Cast, beat: Beat)
 	end
 	local speed, look = cast.speed, root.CFrame.LookVector
 	if event.leap then
-		local ahead = look * (event.push or 0) * speed
-		root.AssemblyLinearVelocity = Vector3.new(ahead.X, event.leap * speed, ahead.Z)
+		local forward = look * (event.push or 0) * speed
+		root.AssemblyLinearVelocity = Vector3.new(forward.X, event.leap * speed, forward.Z)
 	elseif event.push then
 		local share = if event.push > 0 then room(root) else 1
 		root.AssemblyLinearVelocity += look * event.push * speed * share
@@ -491,7 +506,15 @@ local function movement(cast: Cast, dt: number)
 	end
 	local root = cast.root
 	local now = cast.dash
-	if now then
+	if now and now.through then
+		-- bodies are solid and would stop a push, so he is carried past them
+		root.CFrame += now.velocity * math.min(dt, now.left)
+		root.AssemblyLinearVelocity *= Vector3.yAxis
+		now.left -= dt
+		if now.left <= 0 then
+			cast.dash = nil
+		end
+	elseif now then
 		now.left -= dt
 		if now.left <= 0 then
 			cast.dash = nil

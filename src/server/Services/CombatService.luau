@@ -270,7 +270,7 @@ function CombatService.start(mobs: Folder)
 			local at = frame
 			local effect = 1 + SkillTree.bonus(skills, "effect", id)
 			local linger = rule.linger
-			if index == 1 then
+			if index == (rule.grantsOn or 1) then
 				local friends = if rule.team
 					then StatusService.allies(root.Position, Status.TEAM_RANGE)
 					else { player.Character :: Model }
@@ -285,7 +285,7 @@ function CombatService.start(mobs: Folder)
 						hitFx:FireAllClients(friend:GetPivot().Position, 0, player.UserId, "mend", friend)
 					end
 					if rule.shield then
-						StatusService.shield(friend, hum.MaxHealth * rule.shield * effect)
+						StatusService.shield(friend, hum.MaxHealth * rule.shield * effect, rule.element)
 					end
 					for _, buff in rule.buffs or {} do
 						StatusService.apply(friend, buff.stat, buff.amount, buff.time * effect)

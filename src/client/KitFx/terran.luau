@@ -18,9 +18,9 @@ local terran = {}
 
 local rgb, rad = Color3.fromRGB, math.rad
 local STONE, CLAY, UMBER = rgb(150, 118, 84), rgb(112, 82, 56), rgb(66, 50, 38)
-local DUST, SAND = rgb(176, 148, 112), rgb(236, 208, 156)
--- the lit edge, the only thing that is neon
-local EDGE = rgb(255, 178, 84)
+local DUST, SAND = rgb(176, 148, 112), rgb(210, 160, 104)
+-- the lit edge, the only thing that is neon. Darker than it looks: neon in daylight comes out about twice as bright
+local EDGE = rgb(218, 112, 42)
 local SLATE, ROCK = Enum.Material.Slate, Enum.Material.Rock
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local UP = Vector3.yAxis
@@ -234,12 +234,12 @@ local function crack(c: Context, at: CFrame, long: number, wide: number, stay: n
 	local size = Vector3.new(wide, 1, long)
 	local dark = Fx.mesh("fx_crack", at * CFrame.new(0, 0.06, 0), size, UMBER, Enum.Material.SmoothPlastic)
 	if dark then
-		Fx.fade(dark, 0.6, {}, stay / c.speed)
+		Fx.fade(dark, 0.6, {}, stay)
 	end
 	local lit = Fx.mesh("fx_crack", at * CFrame.new(0, 0.1, 0), size * Vector3.new(0.45, 1, 0.75), EDGE)
 	if lit then
 		lit.Transparency = 0.15
-		Fx.fade(lit, 0.45, { Color = CLAY }, 0.06 / c.speed)
+		Fx.fade(lit, 0.45, { Color = CLAY }, 0.06)
 	end
 end
 
@@ -460,7 +460,7 @@ function terran.delve(c: Context)
 			if i == 1 then EDGE else SAND
 		)
 		ray.Transparency = 0.15
-		Fx.fade(ray, 0.2 - i * 0.03, { Size = Vector3.new(0.04, 0.04, 9.5 * far) }, 0.04 / c.speed)
+		Fx.fade(ray, 0.2 - i * 0.03, { Size = Vector3.new(0.04, 0.04, 9.5 * far) }, 0.04)
 	end
 	for ring = 0, 1 do
 		later(c, ring * 0.035, function()
@@ -472,7 +472,7 @@ function terran.delve(c: Context)
 				Fx.fade(plate, 0.3, {
 					CFrame = arm * CFrame.new(0, 1.9 - ring * 0.5, 1) * CFrame.Angles(rad(-40), 0, 0),
 					Size = Vector3.new(0.7, 0.1, 0.6),
-				}, 0.03 / c.speed)
+				}, 0.03)
 			end
 		end)
 	end
@@ -589,7 +589,7 @@ function terran.bash(c: Context)
 			wall,
 			layer[4],
 			{ CFrame = at * CFrame.new(0, 0.3, -3.5 * far), Size = size * Vector3.new(1.35, 1.3, 0.4) },
-			0.03 / c.speed
+			0.03
 		)
 	end
 	local burst = front * CFrame.new(0, 0, -0.6) * CFrame.Angles(math.pi / 2, 0, 0)
@@ -696,7 +696,7 @@ function terran.oath(c: Context)
 			TweenInfo.new(0.22 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 			{ CFrame = cf, Size = size }
 		):Play()
-		Fx.fade(mark, 0.6, { Color = CLAY }, 0.4 / c.speed)
+		Fx.fade(mark, 0.6, { Color = CLAY }, 0.4)
 	end
 end
 
@@ -763,7 +763,7 @@ function terran.furrow(c: Context)
 			local long = (b - a).Magnitude
 			if long > 0.2 then
 				local groove = block(Vector3.new(0.9, 0.12, long + 0.3), CFrame.lookAt((a + b) / 2, b), UMBER)
-				Fx.fade(groove, 0.5, {}, 0.6 / c.speed)
+				Fx.fade(groove, 0.5, {}, 0.6)
 				chips(c, CFrame.lookAt(b, b + (b - a)) * CFrame.Angles(rad(50), 0, 0), 2, 2.6, 0.5, 30)
 				last = hand
 			end
@@ -973,7 +973,7 @@ function terran.uproot(c: Context)
 	local hole =
 		Fx.mesh("fx_crack", place * CFrame.new(0, 0.07, 0), Vector3.new(9, 1, 9), UMBER, Enum.Material.SmoothPlastic)
 	if hole then
-		Fx.fade(hole, 0.3, {}, 1.2 / c.speed)
+		Fx.fade(hole, 0.3, {}, 1.2)
 	end
 	for i = 1, many(c, 9) do
 		later(c, 0.35 + i * 0.09, function()
@@ -1004,7 +1004,7 @@ function terran.uproot(c: Context)
 			TweenInfo.new(1.1 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 			{ CFrame = cf, Size = size }
 		):Play()
-		Fx.fade(mark, 0.2, {}, 1.2 / c.speed)
+		Fx.fade(mark, 0.2, {}, 1.2)
 		c.cleanup(function()
 			mark:Destroy()
 		end)
@@ -1077,7 +1077,7 @@ function terran.mountain(c: Context)
 		local out, near = c.cf * side * CFrame.new(0, -0.4, -4.4), c.cf * side * CFrame.new(0, -0.4, -2.3)
 		local plate = block(Vector3.new(2.2, 3.4, 0.3), out, if i % 2 == 0 then STONE else CLAY)
 		plate.Transparency = 0.25
-		Fx.fade(plate, 0.4, { CFrame = near, Size = Vector3.new(1.6, 3, 0.1) }, 0.04 / c.speed)
+		Fx.fade(plate, 0.4, { CFrame = near, Size = Vector3.new(1.6, 3, 0.1) }, 0.04)
 	end
 end
 

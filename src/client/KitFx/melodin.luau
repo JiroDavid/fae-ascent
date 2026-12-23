@@ -12,11 +12,12 @@ local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
 
-local ROSE = Color3.fromRGB(232, 124, 172)
-local HOT = Color3.fromRGB(255, 92, 168)
+-- darker than they look: neon in daylight comes out about twice as bright, real pink turns magenta and real gold lemon
+local ROSE = Color3.fromRGB(208, 106, 132)
+local HOT = Color3.fromRGB(196, 72, 106)
 local WINE = Color3.fromRGB(150, 44, 98)
-local CREAM = Color3.fromRGB(255, 236, 214)
-local GOLD = Color3.fromRGB(246, 196, 104)
+local CREAM = Color3.fromRGB(214, 174, 138)
+local GOLD = Color3.fromRGB(220, 124, 54)
 local NEON = Enum.Material.Neon
 local SMOOTH = Enum.Material.SmoothPlastic
 local FEET = 2.9
@@ -152,16 +153,18 @@ local function strum(cf: CFrame, radius: number, tilt: number, way: number, colo
 	-- size, thickness, transparency, turn at the start and at the end
 	local layers = {
 		{ 0.94, 1.5, 0.2, 36, -26 },
-		{ 1.1, 0.22, 0.05, 30, -34 },
-		{ 1.0, 0.18, 0.1, 36, -30 },
-		{ 0.78, 0.2, 0.1, 44, -20 },
+		{ 1.1, 0.22, 0.15, 30, -34 },
+		{ 1.0, 0.18, 0.6, 36, -30 },
+		{ 0.78, 0.2, 0.7, 44, -20 },
 	}
+	-- a level strum shows the camera its broad side, where four layers add up to a white disc
+	local level = if math.abs(tilt) < 15 then 0.3 else 0
 	for i, layer in layers do
 		local r = radius * layer[1]
 		flow(
 			name,
-			if i == 1 then colour else CREAM,
-			layer[3],
+			if i == 1 or level > 0 and i > 2 then colour else CREAM,
+			math.min(layer[3] + level, 0.85),
 			base * CFrame.Angles(0, rad(layer[4]), 0),
 			v3(r * 0.8, layer[2], r * 0.8),
 			base * CFrame.Angles(0, rad(layer[5]), 0),
@@ -229,7 +232,7 @@ end
 
 -- one strum downwards, left high to right low, close to the hip
 function melodin.downbeat(c: Context)
-	strum(c.cf * CFrame.new(0, 0.5, -1.2), 6.4 * (1 + c.reach), -26, 1, ROSE, 0.3)
+	strum(c.cf * CFrame.new(0, 0.5, -1.2), 8.2 * (1 + c.reach), -26, 1, ROSE, 0.3)
 	spill(c, c.cf * CFrame.new(1.4, 0.6, -4) * CFrame.Angles(rad(18), rad(-38), 0), 3, 4, 26, 0.9, 0.5)
 	Fx.ring(c.floor + c.cf.LookVector * 2, 3.6, ROSE, 0.3)
 end
@@ -237,7 +240,7 @@ end
 -- the bowl is slung up from the right hip over the left shoulder
 function melodin.backbeat(c: Context)
 	local s = 1 + c.reach
-	strum(c.cf * CFrame.new(0, 0.9, -1), 7 * s, -52, -1, HOT, 0.34)
+	strum(c.cf * CFrame.new(0, 0.9, -1), 8.4 * s, -52, -1, HOT, 0.34)
 	sparks(c.cf * CFrame.new(-1.5, 1.6, -4) * CFrame.Angles(rad(58), rad(30), 0), few(c, 14), 34, 20, GOLD)
 	spill(c, c.cf * CFrame.new(-1.8, 1.6, -3.5) * CFrame.Angles(rad(62), rad(24), 0), 3, 5, 18, 1, 0.55)
 end
@@ -262,7 +265,7 @@ function melodin.twirl(c: Context)
 	if c.index <= 1 then
 		for i, way in { 0, 180 } do
 			local at = c.cf * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, rad(way), 0)
-			strum(at, 6.6 * s, 5, 1, if i == 1 then HOT else ROSE, 0.42)
+			strum(at, 8.6 * s, 5, 1, if i == 1 then HOT else ROSE, 0.42)
 		end
 		for i = 1, few(c, 6) do
 			later(c, i * 0.03, function()
@@ -473,9 +476,9 @@ end
 function melodin.ribbon(c: Context)
 	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
 	for i, half in { 0, math.pi } do
-		local p = Fx.mesh(name, c.cf, 1, if i == 1 then ROSE else CREAM, NEON)
+		local p = Fx.mesh(name, c.cf, 1, if i == 1 then ROSE else HOT, NEON)
 		if p then
-			p.Transparency = if i == 1 then 0.3 else 0.35
+			p.Transparency = if i == 1 then 0.45 else 0.55
 			follow(c, 0.36, function(t)
 				local r = 3.2 + t * 7
 				local turned = c.cf * CFrame.new(0, -1.6 + t * 3, 0) * CFrame.Angles(0, half - t * 15, rad(6))
@@ -642,9 +645,9 @@ function melodin.rise(c: Context)
 	local name = if Fx.has("fx_slash") then "fx_slash" else "fx2_crescent"
 	local floor = floorOf(c)
 	for i = 1, 3 do
-		local p = Fx.mesh(name, floor, 1, if i == 1 then HOT elseif i == 2 then CREAM else GOLD, NEON)
+		local p = Fx.mesh(name, floor, 1, if i == 1 then HOT elseif i == 2 then ROSE else GOLD, NEON)
 		if p then
-			p.Transparency = 0.2
+			p.Transparency = if i == 1 then 0.35 else 0.5
 			follow(c, 0.46, function(t)
 				local r = 3.4 + i * 0.7
 				local at = floor * CFrame.new(0, i * 0.9 + t * 9, 0) * CFrame.Angles(0, i * 2.1 - t * 15, rad(8))
@@ -667,17 +670,21 @@ function melodin.rise(c: Context)
 	end
 end
 
--- the chord that heals: gold falls in threads on everybody under her while the hot ring runs out above
+-- the chord that heals: gold falls in threads on everybody under her while the hot ring runs out.
+-- nothing runs at the height of her head: it would go through the lens behind her
 function melodin.chord(c: Context)
 	local s = 1 + c.reach
 	local floor = floorOf(c)
-	local high = c.cf * CFrame.new(0, 4.6, 0)
+	local high = floor * CFrame.new(0, 2, 0)
 	star(c.tip(), CREAM, 2.6, 0.3)
 	flow("fx_ring", HOT, 0.15, high, v3(2, 2.4, 2), high * CFrame.Angles(0, 1, 0), v3(16 * s, 1, 16 * s), 0.55)
 	Fx.ring(floor.Position, 20 * s, GOLD, 0.8)
 	local count = few(c, 20)
 	for i = 1, count do
 		local out = floor * CFrame.Angles(0, rad(i * 137), 0) * CFrame.new(0, 0, -16 * s * math.sqrt(i / count))
+		if floor:PointToObjectSpace(out.Position).Z > 6 then
+			continue
+		end
 		later(c, 0.06 + i * 0.012, function()
 			local top = out * CFrame.new(0, 9, 0)
 			local p = Fx.neon(v3(0.12, 0.6, 0.12), top, if i % 3 == 0 then CREAM else GOLD)

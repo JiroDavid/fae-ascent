@@ -13,9 +13,11 @@ local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
 
-local GOLD = Color3.fromRGB(255, 190, 48)
-local AMBER = Color3.fromRGB(196, 112, 20)
-local CREAM = Color3.fromRGB(255, 240, 200)
+-- darker than they look: neon in daylight comes out about twice as bright, and a real gold turns lemon yellow
+local GOLD = Color3.fromRGB(220, 118, 44)
+local AMBER = Color3.fromRGB(182, 86, 14)
+local CREAM = Color3.fromRGB(212, 168, 116)
+local EARTH = Color3.fromRGB(74, 54, 36)
 local DUST = Color3.fromRGB(150, 128, 96)
 local rad = math.rad
 -- the shard mesh stands up; this lays it along the way it flies
@@ -89,7 +91,8 @@ local function sliver(from: Vector3, to: Vector3, length: number, width: number,
 	end
 end
 
-type Rake = { lines: number?, gap: number?, late: number?, hold: number?, slivers: number? }
+-- nest: the lines lie inside each other instead of side by side, for a ring seen along its axis
+type Rake = { lines: number?, gap: number?, late: number?, hold: number?, slivers: number?, nest: boolean? }
 
 -- one paw: thin crescents side by side, the middle claw first and longest, each a blink later than the last.
 -- tilt rolls the paw (right side up), way is 1 for right to left and -1 for left to right
@@ -101,16 +104,20 @@ local function paw(c: Context, cf: CFrame, radius: number, tilt: number, way: nu
 	for i = 1, lines do
 		local off = i - (lines + 1) / 2
 		after(c, math.abs(off) * late, function()
-			local reach = radius * (1 - 0.09 * math.abs(off))
-			local at = base * CFrame.new(0, off * gap, 0)
+			local reach = if o.nest then radius + off * gap else radius * (1 - 0.09 * math.abs(off))
+			local at = base * CFrame.new(0, if o.nest then 0 else off * gap, 0)
 			local from = at * CFrame.Angles(0, rad(-40 * way), 0)
 			local to = at * CFrame.Angles(0, rad((14 - 5 * math.abs(off)) * way), 0)
-			local colour = if math.abs(off) < 0.6 then CREAM else GOLD
+			local colour = if math.abs(off) < 0.6 and not o.nest then CREAM else GOLD
 			local edge = Fx.mesh("fx_slash", from, Vector3.new(reach, 1.5, reach * 0.94), colour)
 			local shade =
 				Fx.mesh("fx_slash", from * CFrame.new(0, -0.1, 0.12), Vector3.new(reach * 0.97, 3, reach * 0.9), AMBER)
 			if edge and shade then
 				edge.Transparency, shade.Transparency = 0.05, 0.35
+				if o.nest then
+					-- its broad side faces the camera, so at full strength it is a disc of light over the enemy
+					edge.Transparency, shade.Transparency = 0.5, 0.75
+				end
 				-- it runs with the paw first, at full strength, and only then thins out where it stopped
 				local run = TweenInfo.new(0.05 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 				local edgeAt, edgeSize = Fx.fit("fx_slash", to, Vector3.new(reach, 1.5, reach * 0.94))
@@ -186,9 +193,10 @@ local function furrows(at: CFrame, length: number, width: number, stay: number)
 	for i = -1, 1 do
 		local line = at * CFrame.new(i * width, 0.05, 0) * CFrame.Angles(0, rad(i * -4), 0)
 		local long = length * (1 - 0.14 * math.abs(i))
-		local dark = Fx.neon(Vector3.new(0.34, 0.05, long), line, AMBER)
-		dark.Transparency = 0.35
-		Fx.fade(dark, 0.5, { Size = Vector3.new(0.05, 0.03, long * 0.8) }, stay)
+		-- torn earth stays for a moment, only the cut itself is lit
+		local dark = Fx.neon(Vector3.new(0.34, 0.05, long), line, EARTH)
+		dark.Material, dark.Transparency = Enum.Material.SmoothPlastic, 0.2
+		Fx.fade(dark, 0.4, { Size = Vector3.new(0.05, 0.03, long * 0.8) }, stay)
 		local lit = Fx.neon(Vector3.new(0.1, 0.07, long * 0.92), line, CREAM)
 		lit.Transparency = 0.1
 		Fx.fade(lit, 0.3, { Size = Vector3.new(0.02, 0.03, long) }, 0.05)
@@ -199,21 +207,42 @@ local function dust(c: Context, at: Vector3, count: number, size: number)
 	Fx.wisps(at + Vector3.new(0, 0.4, 0), DUST, some(c, count), size, 3)
 end
 
+-- the wolf, facing -Z with its paws on the ground: each piece runs from one point to another. width, depth in studs;
+-- leg says which way it swings in a gallop
+type Limb = { mesh: string, from: Vector3, to: Vector3, wide: number, deep: number, leg: number? }
+local V = Vector3.new
+local WOLF: { Limb } = {
+	{ mesh = "fx_boulder", from = V(0, 2.5, 0.5), to = V(0, 2.55, -2.1), wide = 1.45, deep = 1.75 },
+	{ mesh = "fx_boulder", from = V(0, 2.35, 2.1), to = V(0, 2.5, -0.3), wide = 1.1, deep = 1.2 },
+	{ mesh = "fx_shard", from = V(0, 2.3, -0.9), to = V(0, 3.9, -2.9), wide = 1.1, deep = 1.4 },
+	{ mesh = "fx_boulder", from = V(0, 3.3, -2), to = V(0, 3.25, -3.15), wide = 0.95, deep = 0.85 },
+	{ mesh = "fx_shard", from = V(0, 3.2, -2.5), to = V(0, 2.85, -4.2), wide = 0.6, deep = 0.6 },
+	{ mesh = "fx_thorn", from = V(-0.32, 3.55, -2.35), to = V(-0.45, 4.4, -2.1), wide = 0.4, deep = 0.3 },
+	{ mesh = "fx_thorn", from = V(0.32, 3.55, -2.35), to = V(0.45, 4.4, -2.1), wide = 0.4, deep = 0.3 },
+	{ mesh = "fx_shard", from = V(0, 2.5, 1.7), to = V(0, 3.1, 4.3), wide = 0.7, deep = 0.7 },
+	{ mesh = "fx_shard", from = V(-0.45, 2.5, -1.4), to = V(-0.5, 0, -1.6), wide = 0.55, deep = 0.75, leg = 1 },
+	{ mesh = "fx_shard", from = V(0.45, 2.5, -1.4), to = V(0.5, 0, -1.6), wide = 0.55, deep = 0.75, leg = 0.75 },
+	{ mesh = "fx_shard", from = V(-0.45, 2.5, 1.4), to = V(-0.5, 0, 1.8), wide = 0.6, deep = 0.95, leg = -1 },
+	{ mesh = "fx_shard", from = V(0.45, 2.5, 1.4), to = V(0.5, 0, 1.8), wide = 0.6, deep = 0.95, leg = -0.75 },
+}
+-- how tall, wide and deep the meshes are at scale 1; the boulder's origin is its middle, the others stand on theirs
+local TALL = { fx_boulder = 1.56, fx_shard = 1.4, fx_thorn = 1.35 }
+local WIDE = { fx_boulder = 1.64, fx_shard = 0.38, fx_thorn = 0.62 }
+
 -- a spirit beast that follows a path for a moment: at(x) is where it stands, x from 0 to 1. It bounds, stretches out
 -- in the air and gathers on the ground, and it is gone when the path is
 local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: number, bounds: number)
-	local body = Fx.mesh("fx_beast", at(0), size, AMBER)
+	local parts: { { limb: Limb, p: BasePart } } = {}
+	for i, limb in WOLF do
+		local p = Fx.mesh(limb.mesh, at(0), 0.1, if i % 3 == 0 then GOLD else AMBER)
+		if p then
+			p.Transparency = 1
+			table.insert(parts, { limb = limb, p = p })
+		end
+	end
 	local eyes: { BasePart } = {}
 	for _ = 1, 2 do
 		table.insert(eyes, Fx.neon(Vector3.new(0.13, 0.13, 0.4) * size, at(0), CREAM))
-	end
-	local function clear()
-		if body then
-			body:Destroy()
-		end
-		for _, eye in eyes do
-			eye:Destroy()
-		end
 	end
 	drive(c, time, function(t)
 		local x = t / time
@@ -222,12 +251,26 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 		local place = at(x) * CFrame.new(0, up * 1.5 * size, 0) * CFrame.Angles(math.sin(2 * beat) * 0.3, 0, 0)
 		-- comes in fast, goes out slowly
 		local seen = math.min(1, x / 0.12) * math.min(1, (1 - x) / 0.35)
-		if body then
-			local cf, whole = Fx.fit("fx_beast", place, Vector3.new(1 - up * 0.12, 1 - up * 0.1, 1 + up * 0.18) * size)
-			body.CFrame, body.Size, body.Transparency = cf, whole, 1 - 0.5 * seen
+		-- in the air the legs reach out to both ends, on the ground they cross under the belly
+		local swing = if bounds > 0 then 0.95 * up - 0.35 else 0
+		for _, item in parts do
+			local limb = item.limb
+			local way = limb.to - limb.from
+			if limb.leg then
+				way = CFrame.Angles(swing * limb.leg, 0, 0) * way
+			end
+			local tall = way.Magnitude
+			local origin = limb.from + (if limb.mesh == "fx_boulder" then way / 2 else Vector3.zero)
+			local y = way.Unit
+			local z = (V(0, 0.02, 1) - y * y:Dot(V(0, 0.02, 1)))
+			z = if z.Magnitude > 0.05 then z.Unit else Vector3.yAxis
+			local turned = CFrame.fromMatrix(origin * size, y:Cross(z), y, z)
+			local scale = V(limb.wide / WIDE[limb.mesh], tall / TALL[limb.mesh], limb.deep / WIDE[limb.mesh]) * size
+			item.p.CFrame, item.p.Size = Fx.fit(limb.mesh, place * turned, scale)
+			item.p.Transparency = 1 - 0.62 * seen
 		end
 		for i, eye in eyes do
-			eye.CFrame = place * CFrame.new((if i == 1 then -0.34 else 0.34) * size, 3.1 * size, -2.75 * size)
+			eye.CFrame = place * CFrame.new((if i == 1 then -0.36 else 0.36) * size, 3.4 * size, -2.95 * size)
 			eye.Transparency = 1 - seen
 		end
 	end, function()
@@ -244,7 +287,12 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 				0.3
 			)
 		end
-		clear()
+		for _, item in parts do
+			item.p:Destroy()
+		end
+		for _, eye in eyes do
+			eye:Destroy()
+		end
 	end)
 end
 
@@ -291,10 +339,10 @@ function felyn.screw(c: Context)
 	local first = c.index == 1
 	local at = chest(c) * CFrame.new(0, 0.2, -3) * CFrame.Angles(rad(90), 0, 0)
 	-- standing on edge: the ring faces the way he flies
-	paw(c, at * CFrame.Angles(0, rad(if first then 0 else 180), 0), 3.4, 0, 1, { gap = 0.9, slivers = 4 })
+	paw(c, at * CFrame.Angles(0, rad(if first then 0 else 180), 0), 3.4, 0, 1, { lines = 1, slivers = 4, nest = true })
 	if not first then
 		-- the other paw goes over the top at the same time and closes the ring
-		paw(c, at, 3.9, 0, 1, { gap = 0.9, slivers = 3 })
+		paw(c, at, 3.7, 0, 1, { lines = 1, slivers = 3, nest = true })
 		Fx.streaks(chest(c) * CFrame.new(0, 0.2, -3), GOLD, some(c, 5), 1.8)
 	end
 end
@@ -544,7 +592,7 @@ function felyn.maw(c: Context)
 			local fang = math.abs(math.abs(a) - 0.5) < 0.05
 			local tall = if fang then 1.75 else 0.95
 			local colour = if fang then CREAM else GOLD
-			local p = Fx.mesh("fx_shard", c.cf, 0.1, colour) or Fx.neon(Vector3.one * 0.1, c.cf, colour)
+			local p = Fx.mesh("fx_thorn", c.cf, 0.1, colour) or Fx.neon(Vector3.one * 0.1, c.cf, colour)
 			p.Transparency = 1
 			table.insert(teeth, { p = p, up = row == 1, a = a, tall = tall })
 		end
@@ -554,7 +602,7 @@ function felyn.maw(c: Context)
 		Fx.neon(Vector3.new(0.9, 0.16, 0.1), c.cf, CREAM),
 	}
 	local wide, turn, aside, last, gone = 4, 0, 0, 0, 1
-	local meshes = Fx.has("fx_shard")
+	local meshes = Fx.has("fx_thorn")
 	local function clear()
 		for _, tooth in teeth do
 			tooth.p:Destroy()
@@ -591,9 +639,9 @@ function felyn.maw(c: Context)
 			local reach = (7.6 - 3 * tooth.a * tooth.a) * size
 			local at = lift * CFrame.new(tooth.a * 2.9 * size, side * 0.95 * size, -reach)
 			local down = if tooth.up then at * CFrame.Angles(rad(180), 0, 0) else at
-			local scale = Vector3.new(1.35, tooth.tall, 1.35) * size
+			local scale = Vector3.new(0.95, tooth.tall * 1.15, 0.8) * size
 			if meshes then
-				tooth.p.CFrame, tooth.p.Size = Fx.fit("fx_shard", down, scale)
+				tooth.p.CFrame, tooth.p.Size = Fx.fit("fx_thorn", down, scale)
 			else
 				tooth.p.CFrame = down * CFrame.new(0, tooth.tall * 0.7, 0)
 				tooth.p.Size = Vector3.new(0.35, tooth.tall * 1.4, 0.35) * size

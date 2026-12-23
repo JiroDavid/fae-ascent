@@ -98,7 +98,7 @@ return {
 			duration = 0.767,
 			multiplier = 1.3,
 			cooldown = 0.467,
-			range = 13,
+			range = 11,
 			shape = { kind = "arc" },
 			burden = 0.6,
 			legs = "walk",
@@ -196,7 +196,7 @@ return {
 			finisher = true,
 			multiplier = 3.2,
 			cooldown = 0.833,
-			range = 17,
+			range = 22.678,
 			-- the lute breaks the floor and the chord runs on ahead
 			shape = { kind = "line", back = 1, front = 22, halfWidth = 5.5 },
 			burden = 0.25,

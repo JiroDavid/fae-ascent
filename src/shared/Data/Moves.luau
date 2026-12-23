@@ -83,6 +83,8 @@ export type Move = {
 	-- how many burns of the same player may run on one target, 1 when left out
 	stack: number?,
 	linger: Linger?,
+	-- which blow brings the heal, shield, buffs, guard and what lingers: 1 when left out, 2 is the first of again
+	grantsOn: number?,
 	-- the big one: a long cooldown and a high price, and a key of its own
 	ultimate: boolean?,
 	-- stamina on top of the mana, kept by the server in Rules/Stamina
@@ -135,6 +137,8 @@ export type TimelineEvent = {
 	-- studs forward over some seconds, stops at walls; without over it is a blink
 	dash: number?,
 	over: number?,
+	-- true runs past enemies, false stops in front of them; left out, only a move with a dash of its own runs past
+	through: boolean?,
 	-- false leaves out the after image of a dash, for a kit that draws its own
 	ghost: boolean?,
 	-- studs a second up, and forward with push

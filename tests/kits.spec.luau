@@ -20,7 +20,7 @@ for _, name in
 do
 	VERBS[name] = true
 end
-for _, name in { "dash", "over", "ghost", "leap", "hang", "drop" } do
+for _, name in { "dash", "over", "through", "ghost", "leap", "hang", "drop" } do
 	VERBS[name] = true
 end
 
@@ -130,6 +130,14 @@ return {
 				)
 			end
 		end)
+	end,
+	["what a move grants comes with one of its own blows"] = function()
+		each(function(id, move)
+			local on = move.grantsOn
+			assert(not on or (on % 1 == 0 and on >= 1 and on <= #Combat.strikes(id)), id)
+		end)
+		-- the hill and the moon have to be down before the ground suffers
+		assert(Moves.terran_x.grantsOn == 2 and Moves.noxling_x.grantsOn == 3)
 	end,
 	["a kit only answers to its own race and weapon"] = function()
 		for race, kit in KitIndex.kits do

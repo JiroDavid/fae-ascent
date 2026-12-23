@@ -48,13 +48,15 @@ function StatusService.apply(model: Instance, stat: string, amount: number, seco
 end
 
 -- a shield is health on top of health: the bigger one stays and it fades after a while
-function StatusService.shield(model: Model, amount: number)
+-- element says what it is made of, clients draw it that way
+function StatusService.shield(model: Model, amount: number, element: string?)
 	local t = now()
 	local left = if ((model:GetAttribute("ShieldUntil") or 0) :: number) > t
 		then (model:GetAttribute("Shield") or 0) :: number
 		else 0
 	model:SetAttribute("Shield", math.max(left, math.round(amount)))
 	model:SetAttribute("ShieldMax", math.max(left, math.round(amount)))
+	model:SetAttribute("ShieldElement", element)
 	model:SetAttribute("ShieldUntil", t + Status.SHIELD_TIME)
 end
 
