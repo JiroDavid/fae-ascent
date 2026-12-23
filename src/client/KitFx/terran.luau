@@ -926,7 +926,7 @@ function terran.uproot(c: Context)
 	local place = under(c)
 	local hill = build(c, place)
 	hills[c.char] = hill
-	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 15.5, 5.5)
+	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 12, 8)
 	set(hill, low)
 	local began = os.clock()
 	local step: RBXScriptConnection
@@ -945,7 +945,7 @@ function terran.uproot(c: Context)
 			end
 			-- hangs while he bends back, then it is there with his hands
 			local x = math.clamp((t - started) / 0.267, 0, 1) ^ 3
-			set(hill, from:Lerp(place * CFrame.new(0, 1.2, 0), x))
+			set(hill, from:Lerp(hill.place * CFrame.new(0, 1.2, 0), x))
 			return
 		end
 		-- up at once, a little too far, and then it sways the way he sways
@@ -1014,13 +1014,15 @@ end
 function terran.fall(c: Context)
 	local hill = hills[c.char]
 	if hill then
+		-- he may have turned with it: it comes down where the blow will land
+		hill.place = under(c)
 		hill.falling = true
 	end
 end
 
 function terran.mountain(c: Context)
 	local hill = hills[c.char]
-	local place = if hill then hill.place else under(c)
+	local place = under(c)
 	local reach = c.move.range * (1 + c.reach)
 	if hill then
 		hills[c.char] = nil
