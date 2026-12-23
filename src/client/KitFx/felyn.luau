@@ -282,7 +282,7 @@ end
 
 -- out of the ground, straight up the left side
 function felyn.rip(c: Context)
-	paw(c, chest(c) * CFrame.new(-0.5, 0.5, -1.5), 5.6, -72, 1, { gap = 0.55 })
+	paw(c, chest(c) * CFrame.new(-1.6, 0.5, -1.5), 5.6, -72, 1, { gap = 0.55 })
 	dust(c, (ground(c, 0) * CFrame.new(-1, 0, -2.5)).Position, 3, 1.4)
 end
 
@@ -308,11 +308,11 @@ end
 function felyn.scratch(c: Context)
 	local at = chest(c) * CFrame.new(0, 0.3, -1.5)
 	if c.index == 1 then
-		paw(c, at * CFrame.new(0.3, 0, 0), 4.4, 14, 1, { gap = 0.45, slivers = 2, hold = 0.06 })
+		paw(c, at * CFrame.new(0.3, 0, 0), 4.4, 32, 1, { gap = 0.45, slivers = 2, hold = 0.06 })
 	elseif c.index == 2 then
 		paw(c, at * CFrame.new(-0.3, 0.3, 0), 4.6, -22, -1, { gap = 0.45, slivers = 2, hold = 0.06 })
 	else
-		paw(c, at * CFrame.new(0.2, 0.5, 0), 5.8, -56, 1, { gap = 0.7, slivers = 6 })
+		paw(c, at * CFrame.new(0.2, 0.5, 0), 5.8, -36, 1, { gap = 0.7, slivers = 6 })
 	end
 end
 
@@ -513,7 +513,7 @@ function felyn.loose(c: Context)
 			end
 		end)
 	end
-	paw(c, chest(c) * CFrame.new(0.4, 0.3, -0.8), 4.2, 8, -1, { slivers = 4 })
+	paw(c, chest(c) * CFrame.new(0.9, 0.3, -0.8) * CFrame.Angles(0, rad(-25), 0), 4.2, 8, 1, { slivers = 4 })
 	local steps = if c.mine then 5 else 3
 	for i = 1, steps do
 		after(c, time * i / steps, function()
@@ -787,7 +787,7 @@ function felyn.kill(c: Context)
 		paw(c, chest(c) * CFrame.new(-2, 1, -2.4), 7.6 * reach, -62, -1, { gap = 0.7, slivers = 6, hold = 0.1 })
 	end)
 	gash(chest(c) * CFrame.new(0, 1.6, -6), 1.8, 10, 0.35, 0.1)
-	Fx.shock(floor.Position, 15 * reach, GOLD, 0.5)
+	Fx.shock(floor.Position, 12 * reach, AMBER, 0.45)
 	-- the ground is torn open away from him, one paw mark after the other
 	for i, way in { 0, 38, -38, 78, -78 } do
 		after(c, 0.03 * i, function()

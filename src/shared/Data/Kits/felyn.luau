@@ -403,7 +403,6 @@ return {
 				{ at = "trail_on", pitch = 0.75, sound = "whoosh", volume = 0.8 },
 				{
 					at = "hit1",
-					always = true,
 					fov = 4,
 					fx = "bite",
 					pitch = 0.8,
