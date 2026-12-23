@@ -1,15 +1,12 @@
 # Animation Bible - Fae Ascent combat
-
 Researched 2026-12-22. For R15 characters animated in Blender. Audience: animators, VFX builders and the reviewer agent.
 
-**Evidence labels.** [S1]... = a source in section 13. [T] = tested or recorded in our Roblox skill notes. [R] = read from this repo.
+**Evidence labels.** [S1]... = a source in section 13. [T] = recorded in the installed Roblox skill notes (their tests and demos, not run in this game). [R] = read from this repo.
 [J] = judgment: a starting value nobody has measured. Tune [J] numbers by eye; do not quote them as fact.
-
 **Units.** Frames are at **60 fps** unless marked (f30). Seconds = frames / 60. "Hit" = first frame the blow lands.
 
 ## 1. The ten rules
-
-1. **Timing carries a move, posing sells it.** Write the beat table (seconds, beat, pose words, HIT marked) before any key. In our own test, builds given images without beat times came last [T].
+1. **Timing carries a move, posing sells it.** Write the beat table (seconds, beat, pose words, HIT marked) before any key. In one test, builds given an image without beat times came last [T].
 2. **Fast, then held.** Few frames in the strike, many in the wind-up hold and follow-through. Even spacing looks robotic [S5].
 3. **The body goes first.** Hips, then chest, then shoulder, elbow, wrist, blade. The weapon arrives last.
 4. **First frame answers the button.** A visibly different pose by 2-3 frames after input. Fade in 0-0.03 s, not the 0.1 s default [T].
@@ -72,11 +69,9 @@ Ultimates here run on **cooldown, mana and stamina, with no ultimate meter** (Ji
 | Greatsword | 44 / 69 / 102 | 43% | try 32-36 |
 | War hammer | 51 / 78 / 114 | 45% | try 38-42 |
 
-Most hits land late compared with the quarter-to-third rule. Moving the hit earlier and giving the frames to follow-through should feel snappier **and** heavier at the same total length [J].
-Any retime must change `Moves`/`ComboTimings` and the clip together. Until that is agreed, clips must land on the current times.
+Most hits land late compared with the quarter-to-third rule. Moving the hit earlier and giving the frames to follow-through should feel snappier **and** heavier at the same total length [J]. Any retime must change `Moves`/`ComboTimings` and the clip together. Until that is agreed, clips must land on the current times.
 
 ## 4. Posing
-
 - **Line of action.** One C-curve from back foot to weapon tip. Wind-up curve and strike curve must be **opposites**; a straight line only at full extension of a thrust.
 - **Silhouette.** Solid black from the play camera (behind the right shoulder) **and** the side. Weapon outside the body outline, daylight between arms and torso, elbows off the ribs. A hit hidden behind the back in the game camera fails.
 - **Rotation amounts [J].** Hips 25-45 degrees from guard, chest 45-80, so 20-40 between them. Heavy: hips to 60, chest to 100. In fast flurries keep chest within about 20 degrees each way or it reads as shaking [T].
@@ -89,14 +84,13 @@ Any retime must change `Moves`/`ComboTimings` and the clip together. Until that 
 - **R15 limits.** Limbs are rigid blocks with visible joints: bend knees and elbows at least 10-15 degrees outside full extension, spread twist over Root, Waist and Neck. ArcSys used about 500 bones and scale tricks [S1]; we have 15 joints and no limb scaling in clips, so exaggerate through pose, root travel, weapon and VFX.
 
 ## 5. Overlap and arcs
-
 Offsets from the hips' first movement (60 fps, [J] except where marked):
 
 | Part | Light | Heavy |
 |---|---|---|
 | Hips | 0 | 0 |
 | Chest | +1 to 2 | +3 to 4 |
-| Upper arm | +3 to 4 (0.065 s measured in our demo [T]) | +6 to 8 |
+| Upper arm | +3 to 4 (0.065 s in one demo [T]) | +6 to 8 |
 | Elbow and wrist | +4 to 5 | +8 to 10 |
 | Blade tip | +5 to 6 | +10 to 13 |
 
@@ -107,20 +101,18 @@ Offsets from the hips' first movement (60 fps, [J] except where marked):
 - Two-handed grips: the off hand stays on the handle through every frame (IK, then bake).
 
 ## 6. Easing and in-betweens
-
 - **Wind-up:** expo or quint out: 70-80% of the pose in the first 3-5 frames, then drift.
 - **Strike:** ease **in** hard, no ease out before contact. The biggest gap between frames is the one just before the hit. Slowing into the target is the most common reason a hit feels soft.
 - **Stop:** hit pose reached in one frame, then overshoot 2-4 degrees and settle in 4-6.
 - **Recovery:** cubic in and out; last key equals the guard pose.
 - Lights: at most 1-3 in-betweens in the strike. Heavies: 3-5.
-- Give the start and end two near-duplicate frames, then a big gap in the middle: smoother **and** faster with no added poses [S5].
+- Give the start and end two near-duplicate frames, then a big gap in the middle: smoother and faster with no added poses [S5].
 - **Limited animation.** Guilty Gear Xrd switched interpolation off and posed every frame, because smooth in-betweens looked 3D and held poses read clearer. They kept the camera smooth, since a stepped camera looked bad [S1][S2].
 - **How we use it [J]:** normal combat stays interpolated, but strikes snap. Use stepped keys (held 2-3 frames) only for ultimate impact poses and cut-ins. Never step locomotion or the camera.
 - **Moving holds.** Nothing is frozen for more than 4 frames outside hit stop; drift 1-3 degrees or breathe.
 - **Export.** Bake at 60 fps so strike frames survive. Imports put a key on every frame [S15], so finish curves in Blender. In Studio-made clips use `CubicV2`; old `Cubic` has a direction bug [T].
 
 ## 7. Smears, trails, impact frames
-
 - **Smear:** 1-2 frames, only on the fastest frames, never on the hit pose. In Roblox: a stretched blade mesh or crescent shown for those frames, not a bent character.
 - **Trail:** on 1 frame before the strike, off 2-3 after contact. Lifetime 0.10-0.15 s light, 0.2-0.3 s heavy (0.2-0.3 is the usual advice [S16]). Tapered, white-hot edge, race colour body.
 - **Slash crescent:** reads more anime than a trail. A commercial set steps shapes at 12 a second, holds a cut 2-4 frames (f24), flashes white for 1 frame, then **breaks into shards instead of fading** [S17].
@@ -139,9 +131,9 @@ Offsets from the hips' first movement (60 fps, [J] except where marked):
 | Heavy | 7-9 f | 0.55-0.60 | +3 to 4 | greatsword, hammer, heavy skill |
 | Ultimate blow | 10-12 f (0.2 s cap) | 0.8-0.9 | -6 in wind-up, then +7 | once per cast |
 
-Values are [J] built on tested ranges [T].
+- Table values are [J] built on tested ranges [T].
 - **Budget:** at most 0.25 s of freeze in any second [T]. Multi-hit moves freeze mostly on the last hit.
-- **Scale with damage:** our tested curve is 0.04 s + 0.004 s per damage point, cap 0.2 s [T]. Smash Ultimate uses damage x 0.65 + 6 frames, cap 30, electric x1.5 [S10], too long for groups of mobs.
+- **Scale with damage:** a Studio-tested curve is 0.04 s + 0.004 s per damage point, cap 0.2 s [T]. Smash Ultimate uses damage x 0.65 + 6 frames, cap 30, electric x1.5 [S10], too long for groups of mobs.
 - **Per-weapon multiplier:** Marth's sweet spot freezes 1.5x, his weak hit 0.7x, Sheik's tilt 0.5x [S10]. Tune by weapon and by clip.
 - **Sakurai's eight** [S7][S8]: shake the victim more than the attacker; hitbox stays put; shake sideways on the ground, vertically in the air; shake decays; control the length; blend about 4 frames into the damage pose; attacker creeps slightly; scale shake with camera distance.
 - Projectiles freeze less than blades [S8]. Freeze only the two fighters locally, never the server or other players.
@@ -153,7 +145,6 @@ Values are [J] built on tested ranges [T].
 - **Sound** lands on the contact frame, whoosh 2-4 f earlier. Lower and longer for heavier weapons.
 
 ## 9. Combos
-
 - Core poses for each hit: idle, wind-up, hit, recoil, exaggerated, with separate silhouettes [S18]. Export each hit as its own clip.
 - **Chain:** hit N+1 winds up from where hit N ended. The follow-through **is** the next wind-up. Blend 0.03-0.05 s.
 - **Vary at least three** of: cut direction, height, hand, body level, footwork, spin, thrust or cut, rhythm.
@@ -161,11 +152,9 @@ Values are [J] built on tested ranges [T].
 - **Rising weight:** each wind-up slightly longer than the last [S6]; finisher 1.5-1.8x the first hit's time to hit, biggest step, longest hold.
 - **Buffer** input from about 8 f before `Cancel`. Opening at about 70% of recovery is a common default [S11]; ours open sooner, which suits the snappy target.
 - **Cancels:** dodge or block out of wind-up and after the hit, never during the strike. God of War allows most pre-hit cancels on basic attacks, Devil May Cry post-hit [S19].
-- Whiffs keep the full recovery and get no hit stop, so a real hit feels different.
-- The string must not look like one looping clip: check the full string on a filmstrip.
+- Whiffs keep the full recovery and get no hit stop, so a real hit feels different. The string must not look like one looping clip: check the full string on a filmstrip.
 
 ## 10. Weapons and races
-
 Ratios are time to hit against the katana. Table is [J]; spear, bow and grimoire are not in `WeaponTypes` yet [R].
 
 | Weapon (race) | Ratio | Feel | Signature motion | Do not |
@@ -207,7 +196,6 @@ Ratios are time to hit against the katana. Table is [J]; spear, bow and grimoire
 | Euler flips in spins | key at 0, 120, 240, 360 degrees; check from above |
 
 ## 12. Review rubric
-
 **Reviewer gets:** (a) filmstrip from the game camera **and** the side, grey rig, no VFX, at each beat plus every frame from hit - 4 to hit + 4; (b) a black silhouette of the hit pose; (c) tip path image; (d) timing data: fps, total, hit(s), cancel, marker times, tip speed per frame, foot positions; (e) the move's brief: weapon, race, tier. If any of these is missing, ask for it; do not guess a score.
 
 Score each 1-10. **3** = beginner, **5** = works but generic, **7** = good shipped Roblox game, **9** = you would show it in a trailer, **10** = nothing to change.
@@ -234,9 +222,7 @@ Score each 1-10. **3** = beginner, **5** = works but generic, **7** = good shipp
 - A filmstrip cannot prove smoothness or feel. Say so, and leave final feel to a play test.
 - Score fresh each round without seeing earlier scores. After three rounds with less than 0.3 gain, re-block the poses.
 
-## 13. Sources
-
-Read directly unless marked. "Transcript" = YouTube captions, read in full or searched.
+## 13. Sources (read directly unless marked; "transcript" = YouTube captions)
 - [S1] Motomura, *Guilty Gear Xrd's Art Style*, GDC 2015 (transcript, searched): https://www.youtube.com/watch?v=yhGjCzxJV3E
 - [S2] New Frame Plus, *The Animation of Guilty Gear Xrd & Dragon Ball FighterZ* (transcript): https://www.youtube.com/watch?v=kZsboyfs-L4
 - [S3] New Frame Plus, *Anticipation* (transcript): https://www.youtube.com/watch?v=28s1Hv3Zqlo
