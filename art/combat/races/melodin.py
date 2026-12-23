@@ -15,7 +15,7 @@ from clip import Clip
 WEAPON = "lute"
 UP = (0, 1, 0.1)
 PICK = (-0.75, -0.1, -0.4)
-VERSION = "10"
+VERSION = "17"
 REACH = 1.56
 SOLID = ("Head", "UpperTorso", "LowerTorso", "RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg")
 
@@ -35,6 +35,22 @@ def at(x, y, z, ax, ay, az, *push):
 
 def lute(x, y, z, ax, ay, az, push=UP):
     return at(x, y, z, ax, ay, az, push)
+
+
+# the strum as the camera behind her sees it: the bowl out past the right shoulder, the hand gone on through and out of its way
+def bowl(tip=0.0, x=-0.95, y=0.5, z=-1.32):
+    return lute(x, y, z, 0.92, 0.1 + tip, -0.36)
+
+
+LOW = at(2.1, -0.7, 0.3, 0.7, -0.65, 0.2, (0, 1, 0))
+HIGH = at(1.95, 1.45, -0.35, 0.4, 0.8, -0.2)
+
+
+def wide(c, first, last):
+    """The right elbow points out while the hand goes round the strings, straight down is where the arm itself passes."""
+    c.key(first, right_elbow=(1, 0, 0.3))
+    c.key(last, "linear", right_elbow=(1, 0, 0.3))
+    c.key(last + 10, right_elbow=C.REST["right_elbow"])
 
 
 def pick(x, y, z, *push):
@@ -258,20 +274,21 @@ def m1_1():
     c.key(5, "out", hips=(0.38, 0.02, 0.12, 4, -34, 7), chest=(8, -12, -8), head=(0, 4, 6),
           left=lute(-1.6, 0.35, -1.0, 0.9, 0.12, -0.35), right=at(1.75, 1.2, -0.75, -0.5, 0.4, -0.7))
     c.key(9, hips=(0.46, 0.06, 0.16, 6, -42, 9), chest=(12, -20, -10),
-          left=lute(-1.5, 0.3, -1.05, 0.84, 0.36, -0.35), right=at(1.8, 1.6, -0.45, -0.4, 0.6, -0.6))
+          left=lute(-1.35, 0.35, -1.1, 0.76, 0.6, -0.25), right=at(1.8, 1.6, -0.45, -0.4, 0.6, -0.6))
     c.key(4, "out", left_foot=(-0.45, -0.45, 0.4, 0))
     c.key(9, left_foot=(-0.55, -0.6, 0.6, 4))
+    c.key(11, "linear", left=lute(-1.35, 0.35, -1.1, 0.75, 0.62, -0.24), right=at(1.8, 1.1, -0.8, -0.1, 0.0, -0.9))
+    wide(c, 6, 32)
     c.mark("windup", 9)
     c.mark("trail_on", 10)
     c.key(13, "in", left_foot=(-1.25, -0.95, 0, 26))
     c.key(13, "in", hips=(-0.42, -0.46, -0.3, -5, -16, -10), chest=(-8, -4, 13), head=(0, 0, -6))
-    c.hit(14, left=lute(-1.95, 0.9, -0.95, 0.84, -0.44, -0.3), right=at(2.25, -0.4, -0.6, 0.7, -0.55, -0.3))
-    c.key(18, "out", hips=(-0.54, -0.6, -0.32, -4, -12, -13), chest=(-6, 0, 17),
-          left=lute(-2.0, 1.0, -0.88, 0.8, -0.54, -0.24), right=at(2.35, -0.25, 0.1, 0.9, -0.35, 0.2),
-          right_foot=(0.52, 0.2, 0, -24, 34))
+    c.hit(14, left=bowl(0.12), right=LOW)
+    c.key(18, "out", hips=(-0.6, -0.68, -0.34, -4, -8, -16), chest=(-6, 4, 21),
+          left=bowl(-0.26), right=at(1.95, -0.65, 0.25, 0.6, -0.7, 0.1), right_foot=(0.52, 0.2, 0, -24, 34))
     c.mark("trail_off", 17)
-    c.key(28, "linear", hips=(-0.58, -0.58, -0.3, -3, -10, -14), chest=(-4, 2, 19),
-          left=lute(-2.0, 1.04, -0.86, 0.8, -0.56, -0.22), right=at(2.38, -0.05, 0.15, 0.95, -0.2, 0.2))
+    c.key(28, "inout", hips=(-0.52, -0.52, -0.28, -2, -14, -11), chest=(-2, -2, 15),
+          left=bowl(-0.06), right=at(2.1, -0.45, 0.2, 0.8, -0.5, 0.1))
     c.mark("recover", 28)
     return home(c, 28, 46)
 
@@ -281,7 +298,7 @@ def m1_2():
     c = Dance("m1_2", 50)
     c.follow(m1_1(), 28)
     c.key(4, "out", hips=(-0.2, -0.6, -0.2, -6, -20, 2), chest=(-8, -14, 6),
-          left=lute(-0.75, -0.1, -1.35, 0.9, -0.42, 0.05), right=at(2.1, 0.1, 0.15, 0.8, -0.4, 0.3))
+          left=lute(-0.75, -0.1, -1.35, 0.9, -0.42, 0.05), right=at(2.15, 0.0, 0.15, 0.8, -0.45, 0.15))
     c.key(9, hips=(0.1, -0.72, -0.1, -8, -44, 4), chest=(-10, -36, 9), head=(0, 6, -4),
           left=lute(-0.55, -0.2, -1.35, 0.92, -0.38, 0.0), right=at(2.1, 0.5, 0.3, 0.9, 0.0, 0.3))
     c.key(12, "linear", hips=(0.12, -0.76, -0.12, -8, -46, 4), chest=(-10, -39, 9))
@@ -320,10 +337,10 @@ def m1_3():
     c.key(36, "linear", left_elbow=(-1, 0, 0.3))
     c.key(52, left_elbow=C.REST["left_elbow"])
     back, turned = (-0.12, -0.35, 0.12, 0, 26, -4), (2, 14, -4)
-    c.key(5, "out", hips=back, chest=turned, head=(0, -4, 0), left=world(-1.85, 0.2, -0.6, back, turned, 0.1, 0.1, -1.0))
+    c.key(7, "inout", hips=back, chest=turned, head=(0, -4, 0), left=world(-1.85, 0.2, -0.6, back, turned, 0.1, 0.1, -1.0))
     c.key(5, "inout", right=at(1.85, 0.0, -0.6, 0.2, -0.3, -0.9))
     back, turned = (-0.08, -0.5, 0.42, 0, 34, -4), (3, 18, -4)
-    c.key(11, hips=back, chest=turned, left=world(-1.8, 0.0, 0.1, back, turned, 0.12, 0.1, -1.0),
+    c.key(11, hips=back, chest=turned, left=world(-1.75, -0.35, 0.72, back, turned, 0.12, 0.1, -1.0),
           right=at(0.2, 0.55, -1.3, -0.7, 0.2, -0.6))
     c.mark("windup", 9)
     c.mark("trail_on", 12)
@@ -332,18 +349,20 @@ def m1_3():
     c.key(15, "in", left_foot=(-0.55, -1.75, 0, 6))
     c.stay(4, "right_foot")
     c.key(9, right_foot=(0.6, 0.35, 0, -46))
-    lean, bust = (-0.05, -0.62, -0.8, -9, -20, 0), (-6, -22, 0)
-    c.key(15, "in", hips=lean, chest=bust, head=(2, 0, 0))
-    c.hit(16, left=world(-1.95, 0.85, -1.55, lean, bust, -0.24, 0.16, -1.0))
+    lean, bust = (-0.05, -0.66, -1.0, -14, -22, 0), (-13, -28, 0)
+    half, open_ = (-0.06, -0.55, -0.1, -4, 4, -2), (-2, -4, -2)
+    c.key(14, "in", hips=half, chest=open_, left=world(-1.95, 0.25, -0.5, half, open_, -0.16, 0.15, -1.0))
+    c.key(16, "linear", hips=lean, chest=bust, head=(2, 0, 0))
+    c.hit(16, left=world(-1.95, 0.85, -1.55, lean, bust, -0.36, 0.22, -1.0))
     c.key(18, "inout", right=at(1.95, 0.75, 0.75, 0.6, 0.2, 0.7))
     c.key(16, "in", right_foot=(0.6, 0.35, 0, -46, 34))
-    lean, bust = (-0.05, -0.74, -0.92, -11, -25, 0), (-8, -28, 0)
-    c.key(20, "out", hips=lean, chest=bust, left=world(-1.95, 0.9, -1.55, lean, bust, -0.24, 0.24, -1.0),
+    lean, bust = (-0.05, -0.8, -1.12, -14, -27, 0), (-10, -32, 0)
+    c.key(20, "out", hips=lean, chest=bust, left=world(-1.95, 0.9, -1.55, lean, bust, -0.36, 0.28, -1.0),
           right_foot=(0.6, 0.35, 0, -46, 36))
     c.key(22, "out", right=at(1.95, 0.95, 0.9, 0.6, 0.4, 0.6))
     c.mark("trail_off", 19)
-    lean, bust = (-0.05, -0.76, -0.86, -10, -23, 0), (-7, -25, 0)
-    c.key(30, "linear", hips=lean, chest=bust, left=world(-1.98, 0.9, -1.45, lean, bust, -0.24, 0.32, -1.0),
+    lean, bust = (-0.05, -0.74, -0.96, -10, -21, 0), (-6, -22, 0)
+    c.key(30, "linear", hips=lean, chest=bust, left=world(-1.98, 0.9, -1.45, lean, bust, -0.36, 0.34, -1.0),
           right=at(1.95, 1.05, 0.85, 0.6, 0.5, 0.5))
     c.mark("recover", 30)
     return home(c, 30, 52, ("right_foot", "left_foot"))
@@ -362,20 +381,20 @@ def m1_4():
           left=lute(-2.3, 0.5, -0.5, -0.95, 0.12, -0.3))
     c.mark("windup", 7)
     c.mark("trail_on", 11)
-    c.key(14, "in", hips=(-0.2, -0.1, -0.8, 0, -66, 2), chest=(2, -14, 4), head=(0, 10, 0))
-    c.hit(16, "linear", left=lute(-2.45, 0.7, -0.2, -0.98, 0.06, -0.15))
-    c.key(16, "linear", hips=(-0.22, -0.05, -0.8, 1, -100, 3), chest=(3, -16, 5), right=at(2.2, 0.95, -0.2, 0.9, 0.4, 0))
+    c.key(13, "in", hips=(-0.17, -0.25, -0.78, -1, -20, 2), chest=(1, 6, 4), head=(0, 10, 0))
+    c.hit(16, "in", left=lute(-2.45, 0.7, -0.2, -0.98, 0.06, -0.15))
+    c.key(16, "in", hips=(-0.22, -0.05, -0.8, 1, -104, 3), chest=(3, -18, 5), right=at(2.2, 0.95, -0.2, 0.9, 0.4, 0))
     c.key(23, "linear", hips=(-0.2, 0.05, -0.75, 3, -236, 3), chest=(5, -6, 5),
           left=lute(-2.4, 0.9, -0.1, -0.95, 0.25, -0.1), right=at(1.9, 1.7, -0.2, 0.5, 0.8, 0))
-    c.key(28, "linear", hips=(-0.05, -0.05, -0.6, 4, -334, 5), chest=(8, -10, -2),
-          left=lute(-1.9, 0.6, -0.9, 0.05, 0.4, -0.9), right=at(1.75, 1.75, -0.4, -0.2, 0.7, -0.6))
+    c.key(28, "linear", hips=(-0.05, -0.05, -0.6, 4, -328, 5), chest=(8, -10, -2),
+          left=lute(-1.75, 0.7, -1.0, 0.0, 0.75, -0.65), right=at(1.75, 0.6, -1.0, -0.1, 0.1, -0.9))
     c.key(31, "in", hips=(0.2, -0.7, -0.5, -8, -384, 6), chest=(-10, -14, -8), head=(4, 0, 0))
-    c.hit(31, left=lute(-1.8, 0.8, -1.05, 0.88, -0.3, -0.34), right=at(2.2, -0.45, -0.75, 0.6, -0.6, -0.4))
-    c.key(35, "out", hips=(0.26, -0.84, -0.5, -9, -392, 8), chest=(-12, -20, -12),
-          left=lute(-1.8, 0.9, -1.0, 0.86, -0.4, -0.3), right=at(2.35, -0.3, -0.1, 0.9, -0.35, 0))
+    c.hit(31, left=bowl(-0.3, y=0.35), right=at(1.95, 1.5, -0.35, 0.4, 0.8, -0.2))
+    c.key(35, "out", hips=(0.28, -0.9, -0.5, -9, -394, 10), chest=(-12, -22, -16),
+          left=bowl(-0.44, y=0.32), right=at(1.8, 2.0, 0.0, 0.2, 1, 0.05))
     c.mark("trail_off", 34)
-    c.key(48, "linear", hips=(0.28, -0.8, -0.48, -8, -394, 8), chest=(-10, -22, -12),
-          left=lute(-1.8, 0.95, -1.0, 0.86, -0.44, -0.27), right=at(2.38, -0.1, 0.05, 0.95, -0.2, 0.1))
+    c.key(48, "inout", hips=(0.3, -0.74, -0.46, -6, -386, 7), chest=(-6, -16, -10),
+          left=bowl(-0.22, y=0.4), right=at(1.95, 1.75, 0.15, 0.4, 0.9, 0.1))
     c.mark("recover", 48)
     c.key(12, gaze=1)
     c.key(16, "linear", gaze=0, head=(0, 40, 0))
@@ -406,25 +425,25 @@ def m1_5():
     c.key(12, hips=(0.1, 0.35, 0.05, 6, -26, 2), chest=(12, -16, 2), head=(-6, 4, 0),
           left=lute(-0.35, 1.35, -1.0, 0.84, 0.5, 0.15, (0, 0.3, 1)))
     c.key(18, "out", hips=(0.05, 0.95, 0.12, 13, -28, 3), chest=(20, -22, 4), head=(-14, 6, 0),
-          left=lute(-0.1, 1.53, -0.8, 0.76, 0.46, 0.44, (0, 0.6, 1)))
+          left=lute(0.0, 1.5, -0.85, 0.74, 0.5, 0.44, (0, 0.6, 1)))
     c.key(24, "linear", hips=(0.03, 1.02, 0.1, 16, -30, 3), chest=(24, -26, 4),
-          left=lute(-0.1, 1.56, -0.74, 0.73, 0.4, 0.54, (0, 0.6, 1)))
+          left=lute(0.05, 1.5, -0.82, 0.7, 0.46, 0.54, (0, 0.6, 1)))
     c.mark("windup", 18)
     c.mark("trail_on", 24)
     c.toe(9)
     c.key(18, "out", right_foot=(0.85, 0.65, 1.55, -26, 15), left_foot=(-0.7, 0.35, 1.9, 16, 20))
     c.key(24, "linear", right_foot=(0.88, 0.55, 1.45, -28, 15), left_foot=(-0.7, 0.2, 2.0, 16, 10))
-    c.key(27, "linear", right_foot=(0.95, 0.55, 0.4, -36, 15), left_foot=(-0.75, -1.1, 0.4, 14, 0))
-    c.key(28, "linear", right_foot=(0.95, 0.55, 0, -36, 20), left_foot=(-0.75, -1.3, 0, 14))
+    c.key(27, "linear", right_foot=(0.85, 0.85, 0.4, -36, 15), left_foot=(-0.75, -1.1, 0.4, 14, 0))
+    c.key(28, "linear", right_foot=(0.85, 0.85, 0, -36, 20), left_foot=(-0.75, -1.3, 0, 14))
     c.key(27, "linear", hips=(0.0, -0.45, -0.5, -10, 4, 0))
-    c.key(28, "linear", hips=(0.0, -0.8, -0.6, -16, 0, 2), chest=(-22, 2, -4), head=(14, 0, 0))
-    c.hit(28, left=lute(-0.25, 0.0, -1.0, 0.8, -0.18, -0.56))
-    c.key(31, "out", hips=(0.0, -0.92, -0.66, -18, 3, 2), chest=(-26, 4, -5), left=lute(-0.25, -0.1, -0.98, 0.82, -0.2, -0.52),
-          right_foot=(0.95, 0.55, 0, -36, 34))
+    c.key(28, "linear", hips=(0.05, -0.8, -0.6, -14, -24, 2), chest=(-34, -10, -4), head=(20, 0, 0))
+    c.hit(28, left=lute(-0.1, -0.05, -1.2, 0.72, -0.1, -0.68))
+    c.key(31, "out", hips=(0.05, -0.92, -0.66, -16, -28, 2), chest=(-39, -13, -5), left=lute(-0.1, -0.15, -1.18, 0.72, -0.14, -0.66),
+          right_foot=(0.85, 0.85, 0, -36, 34))
     c.mark("trail_off", 31)
     # wood on stone springs back
-    c.key(37, "out", hips=(0.0, -0.78, -0.55, -12, -2, 2), chest=(-15, -2, -2), left=lute(-0.25, 0.1, -1.0, 0.84, 0.0, -0.5), head=(8, 0, 0))
-    c.key(50, "linear", hips=(0.0, -0.84, -0.55, -13, -5, 2), chest=(-17, -4, -2), left=lute(-0.25, 0.05, -1.0, 0.85, -0.06, -0.48))
+    c.key(37, "out", hips=(0.05, -0.76, -0.55, -10, -22, 2), chest=(-22, -8, -2), left=lute(-0.1, 0.05, -1.2, 0.76, 0.06, -0.64), head=(8, 0, 0))
+    c.key(50, "inout", hips=(0.05, -0.86, -0.55, -13, -26, 2), chest=(-28, -11, -2), left=lute(-0.1, -0.02, -1.2, 0.75, -0.04, -0.65))
     c.mark("recover", 50)
     c.key(51, "linear", grip=1)
     c.key(60, "inout", grip=0)
@@ -458,8 +477,8 @@ def q():
     # the elbow stays outside the wheel, or it flips as the arm goes over
     c.key(3, right_elbow=(1, 0, 0.05))
     c.key(60, "linear", right_elbow=(1, 0, 0.05))
-    c.key(39, right=at(1.75, 0.35, -1.25, 0.1, 0.4, -0.9))
-    for f, angle in ((4, 100), (8, 190), (12, 290), (15, 370), (18, 455), (21, 545), (24, 638), (27, 728), (29, 800)):
+    c.key(39, right=at(2.1, 0.35, -0.7, 0.5, 0.3, -0.8))
+    for f, angle in ((4, 100), (8, 190), (12, 290), (15, 370), (18, 455), (21, 545), (24, 638), (27, 730), (29, 825)):
         c.key(f, "linear", right=arm(angle))
     c.key(9, hips=(-0.15, -0.55, 0.0, -5, 4, -3), chest=(-6, 6, -4))
     c.key(15, hips=(0.05, -0.2, 0.15, 6, -14, 2), chest=(8, -10, 4), left=lute(-1.65, 0.5, -1.05, 0.88, -0.12, -0.35))
@@ -468,28 +487,31 @@ def q():
           left=lute(-1.6, 0.45, -1.1, 0.88, 0.22, -0.35))
     c.mark("windup", 12)
     c.mark("trail_on", 25)
-    c.key(29, "in", hips=(-0.05, -0.85, -0.3, -8, -22, -5), chest=(-12, -8, 6), head=(6, 0, 0))
-    c.hit(30, left=lute(-1.95, 0.85, -1.0, 0.88, -0.36, -0.28), right=at(2.15, -0.6, -0.75, 0.5, -0.75, -0.4))
-    c.key(34, "out", hips=(-0.08, -0.98, -0.32, -9, -18, -6), chest=(-15, -6, 8),
-          left=lute(-2.0, 0.95, -0.92, 0.86, -0.46, -0.22), right=at(2.2, -0.65, 0.4, 0.7, -0.6, 0.4))
+    c.key(29, "in", hips=(-0.05, -0.85, -0.3, -8, -26, -5), chest=(-12, -14, 6), head=(6, 0, 0))
+    c.hit(30, left=bowl(0.28), right=at(2.15, -0.6, 0.2, 0.7, -0.65, 0.05, (0.4, 0.5, -0.7)))
+    c.key(34, "out", hips=(-0.1, -1.0, -0.32, -9, -20, -8), chest=(-15, -10, 11),
+          left=bowl(0.14), right=at(2.2, -0.45, 0.65, 0.6, -0.7, 0.3, (0.2, -0.2, -0.95)))
     c.mark("trail_off", 33)
     c.mark("rally", 42)
-    c.key(45, "out", hips=(0.0, -0.3, -0.05, 6, -8, 2), chest=(14, -10, 4), head=(8, 0, 0),
-          left=lute(-1.75, 0.75, -1.0, 0.8, -0.55, -0.25), right=at(1.45, 2.05, -0.1, -0.1, 1, -0.05, (0, 0, -1)))
-    c.key(58, "linear", hips=(0.02, -0.34, -0.03, 7, -11, 2), chest=(16, -13, 5),
-          left=lute(-1.75, 0.78, -1.0, 0.8, -0.56, -0.22), right=at(1.5, 2.08, 0.0, -0.05, 1, 0.05, (0, 0, -1)))
+    c.key(45, "out", hips=(-0.12, -0.12, -0.05, 5, -4, 4), chest=(12, -4, 13), head=(10, 0, -6),
+          left=lute(-1.75, 0.55, -1.0, 0.8, -0.55, -0.25), right=at(1.35, 2.1, -0.1, -0.05, 1, 0, (0, 0, -1)))
+    c.key(50, hips=(-0.08, -0.34, -0.04, 2, -8, 2), chest=(6, -8, 8), right=at(1.55, 1.65, -0.5, 0.0, 1, -0.2, (0, 0, -1)))
+    c.key(58, "out", hips=(-0.14, -0.1, -0.03, 7, -6, 5), chest=(15, -6, 15),
+          left=lute(-1.75, 0.62, -1.0, 0.8, -0.5, -0.3), right=at(1.35, 2.12, 0.0, -0.05, 1, 0.05, (0, 0, -1)))
     c.mark("recover", 58)
     return home(c, 58, 86)
 
 
 def e():
     """Allegro: a jig. Down on the right with the left knee high, up on the left, then a leap with both heels clicked."""
-    c = Dance("e", 94)
+    c = Dance("e", 103)
     c.guard(0)
     c.key(5, "out", hips=(-0.05, 0.1, 0.05, 4, 6, -6), chest=(6, 6, -8), right=at(1.6, 1.0, -0.95, -0.5, 0.2, -0.7),
           left=lute(-1.7, 0.4, -1.05, 0.88, 0.08, -0.35))
     c.key(8, hips=(-0.1, 0.24, 0.02, 6, 2, -8), chest=(8, 2, -10), right=at(1.65, 1.35, -0.7, -0.4, 0.4, -0.7),
-          left=lute(-1.65, 0.4, -1.05, 0.86, 0.24, -0.35))
+          left=lute(-1.45, 0.4, -1.1, 0.7, 0.62, -0.3))
+    c.key(11, "linear", left=lute(-1.4, 0.4, -1.1, 0.68, 0.66, -0.3), right=at(1.75, 1.0, -0.8, -0.1, 0.0, -0.9))
+    wide(c, 6, 26)
     c.mark("windup", 8)
     c.stay(1, "right_foot")
     c.key(7, right_foot=(0.8, 0.1, 0.55, -26))
@@ -502,8 +524,8 @@ def e():
     c.key(14, "in", left_foot=(-0.8, -0.6, 1.5, 28))
     c.mark("trail_on", 9)
     c.key(13, "in", hips=(0.55, -0.35, -0.1, -4, -16, 9), chest=(-6, -14, -14), head=(0, 0, 4))
-    c.hit(14, left=lute(-2.0, 0.95, -0.92, 0.82, -0.52, -0.26), right=at(2.2, -0.45, -0.6, 0.7, -0.6, -0.3))
-    c.key(18, "out", hips=(0.6, -0.42, -0.1, -4, -20, 10), chest=(-7, -18, -16), right=at(2.35, -0.25, 0.0, 0.9, -0.35, 0.1),
+    c.hit(14, left=bowl(-0.35), right=HIGH)
+    c.key(18, "out", hips=(0.6, -0.42, -0.1, -4, -20, 10), chest=(-7, -18, -16), left=bowl(-0.48), right=at(1.85, 1.95, 0.0, 0.25, 1, 0.05),
           left_foot=(-0.85, -0.6, 1.7, 30))
     # over to the other side, the lute swings up this time
     c.key(23, hips=(0.1, 0.2, -0.1, 0, -6, 2), chest=(0, -4, -2), right=at(1.5, -0.85, -0.95, 0.1, -0.7, -0.6),
@@ -522,36 +544,38 @@ def e():
     c.stay(31, "left_foot")
     c.key(38, right_foot=(0.6, 0.15, 0, -24))
     c.stay(39)
-    c.key(42, "linear", left_foot=(-0.95, -0.3, 0.021, 22, 38), right_foot=(0.6, 0.15, 0.021, -24, 38))
-    c.key(43, hips=(0.0, 0.4, -0.1, 0, -2, 6), chest=(2, -2, 2))
-    c.key(46, left=lute(-1.5, 0.35, -1.15, 0.86, -0.42, -0.35), right=at(1.7, -0.3, -1.0, 0, -0.2, -0.9))
-    c.key(48, "linear", right=at(1.85, 0.8, -0.95, 0.2, 0.4, -0.8))
-    c.key(50, "out", hips=(0.1, 2.15, -0.1, 4, -14, 19), chest=(12, -10, 12), head=(4, 0, -8))
-    c.key(46, left_foot=(-0.3, 0.2, 1.75, 16), right_foot=(0.85, 0.2, 1.8, -20))
-    c.key(50, "in", left_foot=(1.0, 0.25, 2.75, 34), right_foot=(1.55, 0.2, 2.55, -30))
-    c.hit(50, left=lute(-1.85, 1.0, -0.85, 0.75, 0.45, -0.5), right=at(1.95, 1.75, -0.1, 0.4, 0.9, 0))
-    c.key(54, "linear", hips=(0.12, 2.2, -0.1, 5, -17, 21), chest=(14, -12, 14),
+    c.key(51, "linear", left_foot=(-0.95, -0.3, 0.021, 22, 38), right_foot=(0.6, 0.15, 0.021, -24, 38))
+    c.key(52, hips=(0.0, 0.4, -0.1, 0, -2, 6), chest=(2, -2, 2))
+    c.key(56, left=lute(-1.45, 0.25, -1.15, 0.8, -0.58, -0.25), right=at(1.7, -0.3, -1.0, 0, -0.2, -0.9))
+    c.key(57, "linear", right=at(1.85, 0.8, -0.95, 0.2, 0.4, -0.8))
+    c.key(59, "out", hips=(0.1, 2.15, -0.1, 4, -14, 19), chest=(12, -10, 12), head=(4, 0, -8))
+    c.key(55, left_foot=(-0.3, 0.2, 1.75, 16), right_foot=(0.85, 0.2, 1.8, -20))
+    c.key(59, "in", left_foot=(1.0, 0.25, 2.75, 34), right_foot=(1.55, 0.2, 2.55, -30))
+    c.hit(59, left=lute(-1.85, 1.0, -0.85, 0.75, 0.45, -0.5), right=at(1.95, 1.75, -0.1, 0.4, 0.9, 0))
+    c.key(63, "linear", hips=(0.12, 2.2, -0.1, 5, -17, 21), chest=(14, -12, 14),
           left=lute(-1.9, 1.1, -0.8, 0.7, 0.56, -0.44), right=at(2.0, 1.85, 0.05, 0.4, 0.9, 0),
           left_foot=(1.0, 0.25, 2.85, 34), right_foot=(1.55, 0.2, 2.65, -30))
-    c.mark("trail_off", 53)
-    c.key(62, "in", hips=(0.05, -0.2, -0.05, -2, -14, 2), chest=(0, -4, 2), head=(0, 0, 0))
-    c.key(62, "in", left_foot=(-0.55, -0.55, 0, 16), right_foot=(0.6, 0.3, 0, -26))
-    c.key(67, "out", hips=(0.05, -0.62, -0.05, -6, -16, 0), chest=(-8, -4, 2),
+    c.mark("trail_off", 62)
+    c.key(71, "in", hips=(0.05, -0.2, -0.05, -2, -14, 2), chest=(0, -4, 2), head=(0, 0, 0))
+    c.key(71, "in", left_foot=(-0.55, -0.55, 0, 16), right_foot=(0.6, 0.3, 0, -26))
+    c.key(76, "out", hips=(0.05, -0.62, -0.05, -6, -16, 0), chest=(-8, -4, 2),
           left=lute(-1.65, 0.6, -1.05, 0.84, -0.42, -0.3), right=at(1.95, 0.2, -0.7, 0.6, 0.1, -0.7))
-    c.mark("land", 62)
-    c.mark("recover", 67)
-    c.stay(72, "right_foot")
-    c.stay(76, "left_foot")
-    c.key(80, right_foot=(0.52, 0.2, 0, -24))
-    c.key(86, left_foot=(-0.62, -0.5, 0, 16, 24))
-    c.guard(94, "inout")
+    c.mark("land", 71)
+    c.mark("recover", 76)
+    c.key(84, hips=(0.0, -0.12, -0.02, 1, -18, 5), chest=(2, 2, -4))
+    c.key(92, hips=(0.18, -0.34, 0.02, -2, -22, -4), chest=(0, 6, 6))
+    c.stay(81, "right_foot")
+    c.stay(85, "left_foot")
+    c.key(89, right_foot=(0.52, 0.2, 0, -24))
+    c.key(95, left_foot=(-0.62, -0.5, 0, 16, 24))
+    c.guard(103, "inout")
     return c
 
 
 def r():
     """Lullaby: a slow waltz. She rocks the lute to one side, turns once on her toes, sinks into a curtsy with the last
     chord and lays a finger on her lips."""
-    c = Dance("r", 118)
+    c = Dance("r", 125)
     cradle = (0.35, 1, -0.1)
     c.guard(0)
     c.key(4, "out", hips=(-0.25, -0.2, 0.05, 0, 6, -6), chest=(2, 10, -10), head=(4, 0, 10),
@@ -567,42 +591,46 @@ def r():
     c.key(31, right_foot=(0.95, -0.35, 0, -20))
     c.mark("trail_on", 28)
     c.key(33, "in", hips=(0.4, -0.55, -0.25, -4, -12, 9), chest=(-6, -14, 14), head=(4, 0, -8), gaze=0.8)
-    c.hit(34, left=lute(-1.55, 0.6, -1.15, 0.8, -0.3, -0.55), right=at(1.0, -0.6, -1.45, -0.5, -0.5, -0.6))
+    c.hit(34, left=lute(-1.35, 0.55, -1.2, 0.86, -0.28, -0.42), right=at(2.15, 0.95, -0.45, 0.7, 0.5, -0.35))
     c.key(42, "out", hips=(0.55, -0.62, -0.25, -4, -26, 12), chest=(-6, -22, 18),
-          left=lute(-1.55, 0.75, -1.1, 0.8, -0.5, -0.4), right=at(2.2, -0.3, -0.5, 0.85, -0.3, -0.3), left_foot=(-1.2, -0.45, 0, 28, 36))
+          left=lute(-1.55, 0.75, -1.1, 0.8, -0.5, -0.4), right=at(2.38, 0.8, -0.1, 0.9, 0.3, -0.05), left_foot=(-1.2, -0.45, 0, 28, 36))
     # once round, tall and slow, the lute held close
     c.mark("turn", 46)
     c.key(48, "linear", hips=(0.4, -0.15, -0.3, 0, -70, 5), chest=(4, -14, 6), gaze=0.4)
     c.key(54, "linear", hips=(0.3, -0.02, -0.3, 2, -160, 3), chest=(8, -8, 2), gaze=0, head=(6, -20, 6),
           left=lute(-1.45, 1.1, -1.0, 0.6, -0.78, -0.18), right=at(2.2, 1.2, -0.3, 0.8, 0.6, 0))
-    c.key(61, "linear", hips=(0.25, 0.1, -0.3, 2, -290, 2), chest=(8, 0, 0), gaze=0, head=(6, 0, 4),
+    c.key(68, "linear", hips=(0.25, 0.1, -0.3, 2, -290, 2), chest=(8, 0, 0), gaze=0, head=(6, 0, 4),
           right=at(1.8, 1.85, -0.3, 0.2, 0.9, -0.2))
-    c.key(66, "linear", hips=(0.15, -0.1, -0.25, 0, -368, 0), chest=(4, 6, 0), gaze=1, head=(4, 0, 0),
+    c.key(73, "linear", hips=(0.15, -0.1, -0.25, 0, -368, 0), chest=(4, 6, 0), gaze=1, head=(4, 0, 0),
           right=at(1.5, 1.6, -0.8, -0.3, 0.6, -0.7), left=lute(-1.5, 0.8, -1.1, 0.75, -0.3, -0.55))
-    c.pivot("right_foot", 45, 66, (1.087, -0.726), 30, 30)
-    c.unwind(66, "right_foot")
+    c.pivot("right_foot", 45, 73, (1.087, -0.726), 30, 30)
+    c.unwind(73, "right_foot")
     c.key(45, "linear", left_foot=(-1.2, -0.45, 0.16, 28, 0))
-    c.carry("left_foot", 48, 64, (0.35, -0.4), [(48, 160, 1.4, 0.25), (55, 150, 0.95, 0.55), (64, 172, 1.1, 0.3)], 60)
-    c.unwind(64, "left_foot")
-    c.land("left_foot", 71, -0.35, 0.95, 34, 40)
+    c.carry("left_foot", 48, 71, (0.35, -0.4), [(48, 160, 1.4, 0.25), (55, 150, 0.95, 0.55), (71, 172, 1.1, 0.3)], 60)
+    c.unwind(71, "left_foot")
+    c.land("left_foot", 78, -0.38, 0.85, 34, 40)
     # the curtsy
-    c.key(69, left=lute(-1.6, 0.6, -1.1, 0.82, 0.24, -0.48))
-    c.key(71, "in", hips=(0.1, -0.88, -0.1, -10, -364, -3), chest=(-14, -2, -4), head=(12, 0, 6))
-    c.hit(72, left=lute(-1.95, 0.85, -0.98, 0.88, -0.3, -0.3), right=at(2.2, -0.5, -0.65, 0.6, -0.6, -0.4))
-    c.key(78, "out", hips=(0.08, -1.0, -0.08, -12, -358, -4), chest=(-17, 2, -5),
-          left=lute(-2.0, 0.9, -0.92, 0.86, -0.42, -0.25), right=at(2.42, 0.1, -0.15, 1, 0.05, 0.0))
-    c.mark("trail_off", 76)
-    c.mark("hush", 86)
-    c.key(87, "inout", hips=(0.08, -0.82, -0.1, -6, -334, -5), chest=(-6, 24, -6), head=(4, -4, 12),
-          right=at(0.35, 0.95, -1.05, -0.25, 0.95, 0.15, (0, 0.1, 1)), left=lute(-2.0, 0.55, -0.9, 0.5, -0.45, -0.72))
-    c.key(98, "linear", hips=(0.08, -0.86, -0.1, -7, -332, -6), chest=(-7, 26, -7), head=(5, -4, 15),
-          right=at(0.35, 0.95, -1.05, -0.25, 0.95, 0.15, (0, 0.1, 1)))
-    c.mark("recover", 98)
-    c.stay(100, "left_foot")
-    c.key(109, left_foot=(-0.62, -0.5, 0, 16, 24))
-    c.stay(107, "right_foot")
-    c.key(115, right_foot=(0.52, 0.2, 0, -24))
-    c.guard(118, "inout", turns=-1)
+    c.key(76, left=lute(-1.35, 0.6, -1.15, 0.68, 0.62, -0.38), right=at(1.7, 0.7, -1.0, 0.0, 0.0, -0.9))
+    wide(c, 70, 90)
+    c.key(78, "in", hips=(0.1, -0.84, -0.1, -10, -380, -3), chest=(-14, -12, -4), head=(12, 0, 6))
+    c.hit(79, left=bowl(0.14), right=at(2.38, -0.2, 0.0, 0.9, -0.35, 0.0, (0.3, 0.7, 0.6)))
+    c.key(85, "out", hips=(0.08, -0.9, -0.08, -12, -376, -5), chest=(-18, -8, -8),
+          left=bowl(-0.2), right=at(2.42, 0.1, 0.25, 0.95, 0.0, 0.2))
+    c.mark("trail_off", 83)
+    c.mark("hush", 93)
+    c.key(94, "inout", hips=(0.08, -0.8, -0.1, -4, -392, -5), chest=(-4, -20, -4), head=(4, -8, 10), gaze=0.2,
+          right=at(0.4, 1.2, -1.0, -0.35, 0.9, 0.1, (0, 0.1, 1)), left=lute(-1.9, 0.4, -0.9, 0.62, -0.7, -0.35))
+    c.key(105, "linear", hips=(0.12, -0.88, -0.1, -6, -396, -7), chest=(-6, -23, -6), head=(6, -8, 14),
+          right=at(0.4, 1.2, -1.0, -0.35, 0.9, 0.1, (0, 0.1, 1)), left=lute(-1.9, 0.45, -0.9, 0.66, -0.62, -0.42))
+    c.key(92, right_elbow=(1, 0.2, 0.1))
+    c.key(105, "linear", right_elbow=(1, 0.2, 0.1))
+    c.key(115, gaze=1, right_elbow=C.REST["right_elbow"])
+    c.mark("recover", 105)
+    c.stay(107, "left_foot")
+    c.key(116, left_foot=(-0.62, -0.5, 0, 16, 24))
+    c.stay(114, "right_foot")
+    c.key(122, right_foot=(0.52, 0.2, 0, -24))
+    c.guard(125, "inout", turns=-1)
     return c
 
 
@@ -614,29 +642,31 @@ def c():
     c.guard(0)
     c.key(4, "out", hips=(0.05, 0.12, 0.0, 2, -44, 2), chest=(2, -8, 0),
           left=lute(-1.6, 0.5, -1.1, 0.5, 0.5, -0.7, (-0.6, 0.6, -0.4)), right=at(0.3, 0.4, -1.5, -0.8, 0.1, -0.4))
-    c.key(10, "out", hips=(0.0, -0.4, 0.1, -2, -82, 0), chest=(0, -4, -4), head=(0, 12, 0),
-          left=lute(-2.35, 0.55, -0.75, 0.08, 0.95, 0.24, face), right=at(-1.3, 0.55, -1.25, -0.9, 0.0, -0.2))
+    c.key(10, "out", hips=(0.0, -0.4, 0.1, -2, -56, 0), chest=(0, -4, -4), head=(0, 8, 0),
+          left=lute(-2.35, 0.6, -0.8, 0.0, 0.96, 0.22, face), right=at(-0.9, 0.55, -1.35, -0.9, 0.0, -0.3))
+    c.key(9, right_elbow=(1, 0.7, 0.5))
+    c.key(60, "linear", right_elbow=(1, 0.7, 0.5))
+    c.key(80, right_elbow=C.REST["right_elbow"])
     c.mark("windup", 10)
     c.key(6, left_foot=(-0.35, -0.75, 0.5, 0))
     c.key(11, "in", left_foot=(-0.15, -1.3, 0, -4))
     c.stay(4, "right_foot")
     c.key(7, right_foot=(0.35, 0.6, 0.3, -52))
-    c.key(11, right_foot=(0.15, 0.95, 0, -82))
-    c.stay(12, "right_foot")
+    c.key(11, right_foot=(0.4, 0.8, 0, -72))
     c.mark("draw", 13)
-    c.key(24, "out", hips=(0.02, -0.62, 0.35, 0, -88, 4), chest=(4, -6, -7),
-          left=lute(-2.45, 0.7, -0.7, 0.04, 0.95, 0.3, face), right=at(0.85, 0.72, -1.0, -0.98, 0.0, -0.1, (0, -0.3, -1)))
-    c.key(37, "linear", hips=(0.03, -0.7, 0.45, 1, -90, 5), chest=(6, -9, -9),
-          left=lute(-2.47, 0.74, -0.68, 0.02, 0.95, 0.32, face), right=at(1.05, 0.74, -0.95, -0.98, 0.0, -0.1, (0, -0.3, -1)))
+    c.key(24, "out", hips=(0.02, -0.62, 0.35, 0, -62, 4), chest=(4, -8, -7),
+          left=lute(-2.4, 0.72, -0.72, -0.06, 0.95, 0.28, face), right=at(0.75, 0.85, -1.05, -0.85, 0.0, -0.5, (0, -0.3, -1)))
+    c.key(37, "linear", hips=(0.04, -0.74, 0.52, 1, -66, 6), chest=(8, -14, -10),
+          left=lute(-2.4, 0.78, -0.7, -0.12, 0.94, 0.3, face), right=at(1.05, 0.9, -0.92, -0.85, 0.0, -0.5, (0, -0.3, -1)))
     c.mark("trail_on", 36)
-    c.hit(38, "linear", left=lute(-2.5, 0.72, -0.6, -0.5, 0.82, 0.26, face), right=at(1.75, 0.95, -0.7, -0.7, 0.55, -0.45))
-    c.key(39, "linear", hips=(0.0, -0.66, 0.12, -2, -84, 0), chest=(2, 4, -2))
-    c.key(43, "out", hips=(0.0, -0.6, -0.1, -3, -78, -3), chest=(2, 8, 2), head=(0, 14, 0),
-          left=lute(-2.45, 0.65, -0.5, -0.82, 0.52, 0.22, face), right=at(2.35, 1.15, 0.1, 0.85, 0.5, 0.2),
-          right_foot=(0.15, 0.95, 0, -82, 22))
+    c.hit(38, "linear", left=lute(-2.45, 0.72, -0.62, -0.6, 0.76, 0.22, face), right=at(1.95, 1.15, -0.85, 0.3, 0.6, -0.7))
+    c.key(37, "linear", chest=(6, -4, -10))
+    c.key(39, "out", hips=(-0.05, -0.62, -0.1, -2, -60, 0), chest=(12, -20, -2))
+    c.key(43, "out", hips=(0.0, -0.6, 0.12, 5, -62, -2), chest=(15, -22, 2), head=(0, 14, 0),
+          left=lute(-2.45, 0.75, -0.6, -0.85, 0.5, 0.1, face), right=at(2.15, 1.15, -0.8, 0.75, 0.4, -0.5))
     c.mark("trail_off", 42)
-    c.key(66, "linear", hips=(0.0, -0.54, -0.14, -3, -76, -3), chest=(2, 9, 2),
-          left=lute(-2.45, 0.7, -0.5, -0.78, 0.58, 0.22, face), right=at(2.4, 1.05, 0.15, 0.9, 0.35, 0.2))
+    c.key(66, "inout", hips=(0.0, -0.64, 0.12, 0, -58, -3), chest=(5, -4, 0),
+          left=lute(-2.4, 0.6, -0.7, -0.7, 0.66, 0.18, face), right=at(2.25, 0.8, -0.75, 0.8, 0.1, -0.5))
     c.mark("recover", 66)
     c.key(80, hips=(0.1, -0.25, 0.0, 0, -46, -1), chest=(2, 2, 2), head=(0, 0, 0),
           left=lute(-1.9, 0.6, -1.1, 0.2, 0.45, -0.85, (-0.4, 0.8, -0.4)), right=at(1.8, 0.1, -0.8, 0.0, 0.0, -1))
@@ -651,8 +681,8 @@ def c():
 
 def x():
     """Grand Finale: stamp, stamp, a turn that lifts her off the floor. One chord over everybody, three more on the half
-    beats as she sways in the air, and she comes down on both knees with the last."""
-    c = Dance("x", 236)
+    beats as she sways in the air, and she comes down into a wide lunge with the last."""
+    c = Dance("x", 242)
     c.guard(0)
     c.key(4, "out", hips=(-0.1, 0.05, 0.1, 5, 4, -6), chest=(8, 4, -8), right=at(1.8, 1.5, -0.6, 0, 0.7, -0.6),
           left=lute(-1.7, 0.5, -1.05, 0.86, 0.1, -0.35))
@@ -671,89 +701,97 @@ def x():
     c.mark("stamp2", 30)
     c.mark("windup", 30)
     # gather and turn up off the floor
-    c.key(45, hips=(-0.1, -1.0, -0.2, -12, 40, -3), chest=(-16, 30, -4), head=(10, -10, 0),
+    c.key(45, hips=(-0.1, -0.88, -0.2, -12, 40, -3), chest=(-16, 30, -4), head=(10, -10, 0),
           left=lute(-1.9, 0.2, -0.9, -0.2, -0.1, -0.95), right=at(0.6, -0.1, -1.4, -0.8, -0.2, -0.4))
-    c.key(51, "linear", hips=(-0.08, -1.04, -0.2, -12, 44, -3), chest=(-17, 33, -4))
+    c.key(51, "linear", hips=(-0.08, -0.92, -0.2, -12, 44, -3), chest=(-17, 33, -4))
+    wide(c, 114, 126)
     c.mark("rise", 54)
     c.stay(33, "right_foot")
     c.key(41, right_foot=(0.6, 0.1, 0, -20))
     c.stay(52)
-    c.key(56, "linear", right_foot=(0.6, 0.1, 0.021, -20, 38), left_foot=(-1.05, -0.5, 0.021, 30, 38))
-    c.key(57, "linear", hips=(0, -0.1, -0.1, -4, -10, 0), chest=(-4, 10, 0), left=lute(-2.3, 0.4, -0.5, -0.9, 0.0, -0.3),
+    c.key(62, "linear", right_foot=(0.6, 0.1, 0.021, -20, 38), left_foot=(-1.05, -0.5, 0.021, 30, 38))
+    c.key(63, "linear", hips=(0, -0.1, -0.1, -4, -10, 0), chest=(-4, 10, 0), left=lute(-2.3, 0.4, -0.5, -0.9, 0.0, -0.3),
           right=at(2.1, 0.3, -0.5, 0.8, 0.1, -0.4))
-    c.key(65, "linear", hips=(0, 1.9, 0, 2, -170, 0), chest=(4, -4, 0), left=lute(-2.45, 0.8, -0.2, -0.95, 0.2, -0.1),
+    c.key(71, "linear", hips=(0, 1.9, 0, 2, -170, 0), chest=(4, -4, 0), left=lute(-2.45, 0.8, -0.2, -0.95, 0.2, -0.1),
           right=at(2.3, 1.0, -0.2, 0.9, 0.3, 0))
-    c.key(74, "linear", hips=(0, 3.2, 0, 2, -312, 0), chest=(4, -6, 0), left=lute(-2.0, 0.9, -0.9, -0.2, 0.4, -0.9),
+    c.key(80, "linear", hips=(0, 3.2, 0, 2, -312, 0), chest=(4, -6, 0), left=lute(-2.0, 0.9, -0.9, -0.2, 0.4, -0.9),
           right=at(1.7, 1.7, -0.5, 0, 0.8, -0.5))
-    c.key(80, "linear", hips=(0, 3.55, 0.1, 6, -362, 0), chest=(6, -10, 0), left=lute(-1.6, 0.5, -1.15, 0.8, 0.1, -0.55))
+    c.key(86, "linear", hips=(0, 3.55, 0.1, 6, -362, 0), chest=(6, -10, 0), left=lute(-1.6, 0.5, -1.15, 0.8, 0.1, -0.55))
     c.key(54, gaze=1)
-    c.key(60, "linear", gaze=0, head=(0, -20, 0))
-    c.key(74, "linear", gaze=0, head=(0, 0, 0))
-    c.key(80, "linear", gaze=1)
-    c.key(62, "linear", right_foot=(0.4, 0.4, 1.4, -60), left_foot=(-0.4, 0.3, 1.5, 0))
-    c.key(70, "linear", right_foot=(0.3, 0.35, 3.0, -30), left_foot=(-0.3, 0.1, 3.4, 10))
-    c.key(81, "linear", left=lute(-1.6, 0.5, -1.15, 0.75, 0.05, -0.6), right=at(1.85, 0.9, -1.05, 0.1, 0.4, -0.9))
+    c.key(66, "linear", gaze=0, head=(0, -20, 0))
+    c.key(80, "linear", gaze=0, head=(0, 0, 0))
+    c.key(86, "linear", gaze=1)
+    c.key(68, "linear", right_foot=(0.4, 0.4, 1.4, -60), left_foot=(-0.4, 0.3, 1.5, 0))
+    c.key(76, "linear", right_foot=(0.3, 0.35, 3.0, -30), left_foot=(-0.3, 0.1, 3.4, 10))
+    c.key(87, "linear", left=lute(-1.6, 0.5, -1.15, 0.75, 0.05, -0.6), right=at(1.85, 0.9, -1.05, 0.1, 0.4, -0.9))
     # the chord over everybody
-    c.key(83, "in", hips=(0, 3.75, 0, 12, -352, -2), chest=(20, 6, 0), head=(8, 0, 0))
-    c.hit(84, left=lute(-2.1, 1.35, -0.6, 0.12, 0.96, -0.2), right=at(1.9, 1.85, -0.1, 0.5, 0.85, 0.05))
-    c.key(84, "in", right_foot=(0.95, 0.9, 3.9, -20, 30), left_foot=(-0.75, -0.2, 4.6, 16, 0))
-    c.key(98, "out", hips=(0, 3.95, 0, 14, -350, -3), chest=(24, 8, 0),
+    c.key(89, "in", hips=(0, 3.75, 0, 12, -352, -2), chest=(20, 6, 0), head=(8, 0, 0))
+    c.hit(90, left=lute(-2.1, 1.35, -0.6, 0.12, 0.96, -0.2), right=at(1.9, 1.85, -0.1, 0.5, 0.85, 0.05))
+    c.key(90, "in", right_foot=(0.95, 0.9, 3.9, -20, 30), left_foot=(-0.75, -0.2, 4.6, 16, 0))
+    c.key(104, "out", hips=(0, 3.95, 0, 14, -350, -3), chest=(24, 8, 0),
           left=lute(-2.15, 1.45, -0.45, -0.08, 0.98, -0.08), right=at(2.1, 1.75, 0.15, 0.7, 0.7, 0.1),
           right_foot=(1.0, 1.0, 4.1, -20, 30), left_foot=(-0.75, -0.25, 4.85, 16, 0))
     # sway left, right, left on the half beats
-    c.key(108, hips=(0.25, 3.7, 0, 4, -378, 10), chest=(4, -14, 8), head=(0, 0, 0),
+    c.key(114, hips=(0.25, 3.7, 0, 4, -378, 10), chest=(4, -14, 8), head=(0, 0, 0),
           left=lute(-1.6, 0.45, -1.1, 0.86, 0.2, -0.4), right=at(1.7, 1.45, -0.6, -0.2, 0.6, -0.7),
           right_foot=(0.6, 0.5, 4.2, -30), left_foot=(-0.3, -0.5, 4.8, 0))
-    c.key(113, "in", hips=(-0.55, 3.45, -0.2, -5, -376, -15), chest=(-6, -4, 17))
-    c.hit(114, left=lute(-1.95, 0.95, -0.92, 0.84, -0.46, -0.24), right=at(2.25, -0.45, -0.5, 0.7, -0.6, -0.2))
-    c.key(114, "in", right_foot=(1.1, 0.6, 3.9, -30), left_foot=(-0.8, 0.0, 4.4, 20))
-    c.key(121, "out", hips=(-0.45, 3.65, -0.2, -3, -374, -9), chest=(-4, -2, 9), right=at(2.1, -0.75, -0.2, 0.6, -0.7, 0.1),
-          left=lute(-1.6, 0.45, -1.1, 0.8, -0.5, -0.4))
-    c.key(128, "in", hips=(0.55, 3.55, -0.2, -2, -384, 14), chest=(4, -16, -16))
-    c.hit(129, left=lute(-1.75, 0.6, -1.05, 0.66, 0.4, -0.62), right=at(1.6, 1.2, -1.0, -0.2, 0.7, -0.6))
-    c.key(129, "in", right_foot=(0.85, 0.2, 4.4, -20), left_foot=(-0.9, 0.7, 3.8, 20))
-    c.key(136, "out", hips=(0.45, 3.8, -0.1, 4, -380, 8), chest=(8, -12, -8), right=at(1.7, 1.75, -0.5, 0, 0.8, -0.5),
-          left=lute(-1.65, 0.5, -1.1, 0.78, 0.3, -0.5))
-    c.key(141, "linear", right=at(2.0, 0.5, -1.05, 0.4, -0.3, -0.85))
-    c.key(143, "in", hips=(-0.3, 3.9, -0.2, -12, -384, -6), chest=(-20, -8, 6), head=(6, 0, 0))
-    c.hit(144, left=lute(-1.95, 0.9, -0.95, 0.88, -0.36, -0.28), right=at(2.1, -0.75, -0.5, 0.5, -0.8, -0.2))
-    c.key(144, "in", right_foot=(0.8, 1.0, 4.3, -30, 20), left_foot=(-0.5, -0.8, 5.1, 10))
+    c.key(119, "in", hips=(-0.55, 3.45, -0.2, -5, -376, -15), chest=(-6, -4, 17))
+    c.key(116, left=lute(-1.35, 0.5, -1.1, 0.66, 0.66, -0.3), right=at(1.8, 0.9, -0.95, 0.0, 0.0, -0.9))
+    c.hit(120, left=bowl(-0.35), right=HIGH)
+    c.key(120, "in", right_foot=(1.1, 0.6, 3.9, -30), left_foot=(-0.8, 0.0, 4.4, 20))
+    c.key(127, "out", hips=(-0.45, 3.65, -0.2, -3, -374, -9), chest=(-4, -2, 9), right=at(1.85, 1.9, -0.1, 0.25, 1, 0.0),
+          left=lute(-1.4, 0.3, -1.2, 0.85, -0.45, -0.25))
+    c.key(131, right=at(1.7, -0.3, -1.0, 0.1, -0.3, -0.9), left=lute(-1.4, 0.2, -1.2, 0.8, -0.56, -0.2))
+    c.key(134, "in", hips=(0.55, 3.55, -0.2, -2, -384, 14), chest=(4, -16, -16))
+    c.hit(135, left=lute(-1.8, 0.75, -1.0, 0.6, 0.66, -0.45), right=at(1.8, 1.5, -0.7, 0.1, 0.8, -0.5))
+    c.key(135, "in", right_foot=(0.85, 0.2, 4.4, -20), left_foot=(-0.9, 0.7, 3.8, 20))
+    c.key(142, "out", hips=(0.45, 3.8, -0.1, 4, -380, 8), chest=(8, -12, -8), right=at(1.6, 1.3, -0.8, -0.2, 0.7, -0.6),
+          left=lute(-1.5, 0.4, -1.2, 0.45, -0.1, -0.88))
+    c.key(147, "linear", right=at(1.8, 0.6, -1.05, 0.2, 0.1, -0.9), left=lute(-1.4, 0.35, -1.25, 0.5, -0.2, -0.84))
+    c.key(149, "in", hips=(-0.35, 3.9, -0.2, 2, -346, -20), chest=(4, 10, -6), head=(4, 0, 10))
+    c.hit(150, left=lute(-2.2, 0.7, -0.75, -0.9, 0.3, -0.3), right=at(2.35, 1.0, -0.1, 0.9, 0.4, 0.0, (0.3, -0.5, -0.8)))
+    c.key(150, "in", right_foot=(1.35, 0.1, 4.2, -60, 0), left_foot=(-0.35, 0.3, 4.6, 10))
     # one windmill while she waits at the top
-    c.key(144, right_elbow=C.REST["right_elbow"])
-    c.key(149, "linear", right_elbow=(1, 0, 0.05))
-    c.key(176, "linear", right_elbow=(1, 0, 0.05))
-    c.key(204, "linear", right_elbow=(1, 0, 0.05))
-    c.key(216, right_elbow=C.REST["right_elbow"])
-    for f, angle in ((149, 215), (154, 290), (159, 355), (166, 375)):
+    c.key(150, right_elbow=(0.2, -1, 0.3))
+    c.key(155, "inout", right=at(2.3, 0.1, -0.35, 0.8, -0.5, -0.2, (0.2, -0.4, -0.9)))
+    c.key(161, "linear", right_elbow=(1, 0, 0.05))
+    c.key(182, "linear", right_elbow=(1, 0, 0.05))
+    c.key(210, "linear", right_elbow=(1, 0, 0.05))
+    c.key(222, right_elbow=C.REST["right_elbow"])
+    for f, angle in ((161, 190), (164, 255), (168, 335), (172, 375)):
         c.key(f, "linear", right=arm(angle))
-    c.key(160, "out", hips=(0, 4.55, 0.15, 14, -372, 2), chest=(22, -14, 2), head=(-14, 4, 0),
-          left=lute(-1.6, 0.45, -1.1, 0.86, 0.25, -0.4), right_foot=(0.55, 1.1, 5.3, -14, 30), left_foot=(-0.5, 0.6, 5.7, 10, 20))
-    c.key(167, "linear", hips=(0, 4.6, 0.18, 16, -374, 2), chest=(25, -16, 2),
+    c.key(166, "out", hips=(0, 4.55, 0.15, 14, -372, 2), chest=(22, -14, 2), head=(-14, 4, 0),
+          left=lute(-1.5, 1.1, -1.0, 0.5, 0.8, 0.2, (0, 0.3, 1)), right_foot=(0.55, 1.1, 5.3, -14, 30), left_foot=(-0.5, 0.6, 5.7, 10, 20))
+    c.key(176, "linear", left=lute(-1.45, 1.3, -0.9, 0.36, 0.84, 0.4, (0, 0.4, 1)))
+    c.key(173, "linear", hips=(0, 4.6, 0.18, 16, -374, 2), chest=(25, -16, 2),
           right_foot=(0.55, 1.15, 5.35, -14, 30), left_foot=(-0.5, 0.7, 5.75, 10, 20))
-    c.mark("fall", 167)
-    c.mark("trail_on", 168)
-    # down on both knees, leaning far back under the lute
-    c.key(172, "in", hips=(0, 0.9, 0.05, 10, -362, 0), chest=(10, -4, 0), head=(0, 0, 0),
-          right_foot=(0.62, 1.15, 1.7, -8, 0), left_foot=(-0.62, 1.1, 1.8, 8, 0))
-    c.key(174, "linear", hips=(0, -0.72, 0.0, 16, -364, 0), chest=(10, -4, 0), head=(2, 0, 0),
-          right_foot=(0.72, 0.95, 0.45, -8, 0), left_foot=(-0.72, 0.95, 0.45, 8, 0))
-    c.hit(174, "in", left=lute(-1.95, 0.85, -0.98, 0.9, -0.3, -0.28), right=at(2.2, -0.5, -0.6, 0.6, -0.6, -0.3))
-    c.key(179, "out", hips=(0, -0.76, 0.1, 24, -366, 0), chest=(20, -4, 0), head=(10, 0, 0),
-          left=lute(-1.8, 0.8, -1.0, 0.76, -0.55, -0.3), right=at(1.8, 0.4, -0.7, 0.4, 0.4, -0.7))
-    c.mark("trail_off", 177)
-    c.key(188, "out", hips=(0, -0.74, 0.1, 26, -368, 0), chest=(24, -6, 0), right=at(1.75, 1.9, -0.1, 0.3, 1, 0, (0, 0, -1)))
-    c.key(202, "linear", hips=(0, -0.74, 0.1, 24, -370, 0), chest=(22, -6, 0), left=lute(-1.8, 0.85, -1.0, 0.74, -0.58, -0.28),
-          right=at(1.8, 1.92, 0.0, 0.3, 1, 0.05, (0, 0, -1)))
-    c.mark("recover", 202)
-    c.stay(203)
-    c.key(211, hips=(0.0, -0.75, -0.1, -8, -364, 0), chest=(-10, 0, 0), head=(4, 0, 0), right=at(1.7, 0.4, -1.0, 0.0, 0, -1),
+    c.mark("fall", 173)
+    c.mark("trail_on", 174)
+    # the lute stays up until she is almost down, then everything lands at once
+    c.key(178, "in", hips=(0, 0.9, 0.05, 6, -372, 0), chest=(8, -8, 0), head=(0, 0, 0),
+          right_foot=(0.9, 0.0, 1.5, -20, 0), left_foot=(-0.8, 1.0, 1.7, 10, 0))
+    c.key(180, "linear", hips=(-0.05, -1.02, -0.35, -14, -384, -4), chest=(-24, -12, 6), head=(6, 0, 0),
+          right_foot=(1.1, -0.7, 0, -34, 0), left_foot=(-0.8, 0.85, 0, 14, 30))
+    c.hit(180, "in", left=lute(-0.85, 0.3, -1.35, 0.8, -0.12, -0.58), right=at(2.0, 1.5, 0.35, 0.5, 0.85, 0.2))
+    c.key(185, "out", hips=(-0.1, -1.1, -0.38, -16, -388, -5), chest=(-29, -16, 8), head=(10, 0, 0),
+          left=lute(-0.85, 0.2, -1.35, 0.8, -0.18, -0.56), right=at(1.75, 1.95, 0.3, 0.3, 0.95, 0.15))
+    c.mark("trail_off", 183)
+    c.key(196, "inout", hips=(0.05, -0.85, -0.25, 8, -376, 4), chest=(16, -6, 12), head=(8, 0, -4), left=lute(-1.6, 0.6, -1.1, 0.84, -0.42, -0.3),
+          right=at(1.35, 2.1, -0.1, 0.0, 1, 0, (0, 0, -1)))
+    c.key(208, "linear", hips=(0.08, -0.83, -0.24, 11, -380, 6), chest=(21, -9, 15), left=lute(-1.65, 0.7, -1.05, 0.82, -0.5, -0.26),
+          right=at(1.35, 2.12, 0.05, 0.0, 1, 0.08, (0, 0, -1)))
+    c.mark("recover", 208)
+    c.stay(209)
+    c.key(217, hips=(0.0, -0.75, -0.1, -8, -364, 0), chest=(-10, 0, 0), head=(4, 0, 0), right=at(1.7, 0.4, -1.0, 0.0, 0, -1),
           left=lute(-1.65, 0.6, -1.05, 0.84, -0.4, -0.35))
-    c.land("left_foot", 212, -0.62, -0.7, 12)
-    c.stay(213, "right_foot")
-    c.land("right_foot", 222, 0.52, 0.2, -24)
-    c.stay(223, "left_foot")
-    c.key(231, left_foot=(-0.62, -0.5, 0, 16, 24))
-    c.guard(236, "inout", turns=-1)
+    c.key(213, left_foot=(-0.8, 0.2, 0.35, 14))
+    c.land("left_foot", 218, -0.62, -0.7, 12)
+    c.stay(219, "right_foot")
+    c.key(223, right_foot=(0.95, -0.2, 0.3, -30))
+    c.land("right_foot", 228, 0.52, 0.2, -24)
+    c.stay(229, "left_foot")
+    c.key(237, left_foot=(-0.62, -0.5, 0, 16, 24))
+    c.guard(242, "inout", turns=-1)
     return c
 
 

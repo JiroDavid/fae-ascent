@@ -712,7 +712,8 @@ function melodin.verse(c: Context)
 	local colour = if turn <= 2 then ROSE elseif turn == 3 then HOT else GOLD
 	local middle = CFrame.new(c.floor) * c.cf.Rotation * CFrame.new(0, 0.1, -8)
 	-- only the pose is in the air, the root stays on the ground
-	strum(c.cf * CFrame.new(0, 4.2, -1), 6.4, if turn == 3 then -40 else -24, if turn == 3 then -1 else 1, colour, 0.3)
+	local tilt, way = if turn == 3 then -40 elseif turn >= 4 then -12 else -24, if turn <= 2 then 1 else -1
+	strum(c.cf * CFrame.new(0, 4.2, -1), 6.4, tilt, way, colour, 0.3)
 	local count = few(c, 7)
 	for i = 1, count do
 		local out = middle
