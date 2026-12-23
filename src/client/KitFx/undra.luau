@@ -138,6 +138,9 @@ local function drops(at: CFrame): (Part, ParticleEmitter)
 	e.Texture = Fx.TEX.spark
 	e.Color = ColorSequence.new(FOAM, MAIN)
 	e.LightEmission, e.LightInfluence = 0.45, 0.2
+	-- drawn out along the way they fly, the plain star reads as glitter and not as water
+	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+	e.Squash = NumberSequence.new(1.6)
 	e.Rate = 0
 	e.Parent = anchor
 	return anchor, e
@@ -229,7 +232,7 @@ end
 function undra.ebb(c: Context)
 	sheet(c.cf * CFrame.new(0, 0.2, -1.4), 6.5 * (1 + c.reach), -28, -1, 2.2, 0.32)
 	spray(c.cf * CFrame.new(-1, 0.6, -5) * CFrame.Angles(rad(35), rad(60), 0), few(c, 14), 26, 24)
-	ripple(c.floor + c.cf.LookVector * 3, 4, 0.35, DEEP)
+	ripple(c.floor + c.cf.LookVector * 3, 4, 0.35)
 end
 
 -- a long flat sheet thrown out to the right, with the backwash running the other way under it
@@ -411,7 +414,8 @@ function undra.shell(c: Context)
 	film.Material, film.Transparency = Enum.Material.ForceField, 0.05
 	Fx.fade(film, 0.95, { CFrame = floor, Size = Vector3.one * r * 2 })
 	local skin = Fx.neon(Vector3.one * 1.6, palm, FOAM, Enum.PartType.Ball)
-	skin.Material, skin.Transparency = GLASS, 0.72
+	-- not glass: a ball that size mirrors the sun as a white blot
+	skin.Material, skin.Transparency = NEON, 0.86
 	Fx.fade(skin, 0.7, { CFrame = floor, Size = Vector3.one * r * 1.9 })
 	local cage = floor * CFrame.Angles(0, 0.8, 0)
 	flow("fx_shield", FOAM, 0.6, NEON, palm, Vector3.one * 0.8, cage, Vector3.one * r * 0.82, 0.55)
@@ -626,7 +630,7 @@ function undra.tide(c: Context)
 	local floor = floorOf(c) * CFrame.new(0, 0.15, 0)
 	local pool = Fx.mesh("fx_gust", floor, 1, DEEP, GLASS)
 	if pool then
-		pool.Transparency = 0.3
+		pool.Transparency = 0.5
 		follow(c, 0.8, function(t)
 			local r = 16 - 11 * (t / 0.8) ^ 1.5
 			pool.CFrame, pool.Size = Fx.fit("fx_gust", floor * CFrame.Angles(0, t * 5, 0), Vector3.new(r, 2 + t * 3, r))

@@ -615,7 +615,29 @@ def lift_heels(poses):
         for f, heel in enumerate(wide):
             if heel > 0.5 and poses[f]["ride"] == 0:
                 out[f][name] = _heel(R.sole(poses[f][name], (0, CF())), heel)
+    # where the heel was not enough the hips come up instead
+    rise = []
+    for pose in out:
+        up = 0.0
+        if pose["ride"] == 0:
+            for up in (0, 0.08, 0.16, 0.24, 0.32, 0.4):
+                body = R.forward(R.solve({**pose, "hips": _raised(pose["hips"], up)}, {}))
+                if max(_under(body, side) for side in ("Right", "Left")) <= DEEP - 0.02:
+                    break
+        rise.append(up)
+    rise = [max(rise[max(0, f - 2):f + 3]) for f in range(len(rise))]
+    for _ in range(4):
+        rise = [(rise[max(0, f - 1)] + 2 * rise[f] + rise[min(len(rise) - 1, f + 1)]) / 4 for f in range(len(rise))]
+    for pose, up in zip(out, rise):
+        if up > 0.005:
+            pose["hips"] = _raised(pose["hips"], up)
+            for hand in HANDS:
+                pose[hand] = move(0, up, 0) * pose[hand]
     return out
+
+
+def _raised(hips, up):
+    return (hips[0], hips[1] + up, *hips[2:])
 
 
 def _heel(sole, degrees_up):

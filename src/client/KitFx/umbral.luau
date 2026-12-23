@@ -68,14 +68,14 @@ end
 -- tilt rolls it (right side up), way is 1 for right to left and -1 for left to right
 local function cut(c: Context, cf: CFrame, radius: number, tilt: number, way: number, slivers: number, hold: number?)
 	local base = cf * CFrame.Angles(0, 0, rad(tilt))
-	local stay = hold or 0.05
+	local stay = (hold or 0.05) + 0.03
 	local from = base * CFrame.Angles(0, rad(-34 * way), 0)
 	local to = base * CFrame.Angles(0, rad(20 * way), 0)
 	local rim = Fx.mesh("fx_slash", from, Vector3.new(radius, 1.4, radius), EDGE)
 	local body = Fx.mesh("fx_slash", from, Vector3.new(radius * 0.94, 2.6, radius * 0.94), INK, MATTE)
 	if rim and body then
-		Fx.morph(rim, "fx_slash", to, Vector3.new(radius * 1.05, 0.3, radius * 1.05), 0.13, stay)
-		Fx.morph(body, "fx_slash", to, Vector3.new(radius * 1.02, 0.5, radius * 0.98), 0.17, stay)
+		Fx.morph(rim, "fx_slash", to, Vector3.new(radius * 1.05, 0.5, radius * 1.05), 0.17, stay)
+		Fx.morph(body, "fx_slash", to, Vector3.new(radius * 1.02, 0.8, radius * 0.98), 0.22, stay)
 	else
 		Fx.arc(cf, radius, tilt, INK, 1.4, nil, 0.2, EDGE)
 	end
@@ -110,7 +110,8 @@ end
 local function stain(c: Context, at: Vector3, radius: number, grow: number, stay: number)
 	local flat = CFrame.new(at + Vector3.new(0, 0.07, 0)) * CFrame.Angles(0, 0, rad(90))
 	local pool = Fx.neon(Vector3.new(0.06, 1, 1), flat, INK, Enum.PartType.Cylinder)
-	pool.Material, pool.Transparency = MATTE, 0.18
+	-- a wide pool swallows everybody's legs unless the ground shows through
+	pool.Material, pool.Transparency = MATTE, math.clamp(0.12 + radius * 0.035, 0.2, 0.55)
 	local info = TweenInfo.new(grow / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 	TweenService:Create(pool, info, { Size = Vector3.new(0.06, radius * 2, radius * 2) }):Play()
 	after(c, grow + stay, function()
@@ -167,10 +168,11 @@ local function night(c: Context, time: number)
 	local dark = Instance.new("ColorCorrectionEffect")
 	dark.Name, dark.Parent = "UmbralNight", Lighting
 	TweenService:Create(dark, TweenInfo.new(0.5 / c.speed), {
-		Brightness = -0.1,
-		Contrast = 0.14,
-		Saturation = -0.4,
-		TintColor = Color3.fromRGB(214, 206, 236),
+		-- colder and greyer rather than darker: he and his shadows are black already
+		Brightness = 0.01,
+		Contrast = -0.04,
+		Saturation = -0.55,
+		TintColor = Color3.fromRGB(176, 168, 214),
 	}):Play()
 	local lifted = false
 	local function lift()
@@ -228,15 +230,15 @@ end
 ---------------------------------------------------------------- the combo
 
 function umbral.slit(c: Context)
-	cut(c, chest(c) * CFrame.new(0.2, 0.2, -1.2), 4.4, 34, 1, 5)
+	cut(c, chest(c) * CFrame.new(0.2, 0.4, -1.2), 5.4, 34, 1, 5)
 end
 
 -- the reversed blade opens from low right to high left, steep and thin, a second claw of ink right behind it
 function umbral.backfang(c: Context)
 	local at = chest(c) * CFrame.new(-0.3, 0.2, -1.4)
-	cut(c, at, 4.6, -58, 1, 5)
+	cut(c, at, 5.6, -58, 1, 5)
 	after(c, 0.03, function()
-		cut(c, at * CFrame.new(0.7, -0.3, 0.5), 3.4, -66, 1, 3)
+		cut(c, at * CFrame.new(0.7, -0.3, 0.5), 4.2, -66, 1, 3)
 	end)
 end
 
@@ -310,12 +312,14 @@ function umbral.pass(c: Context)
 	local length = way.Magnitude
 	if length > 2 then
 		-- one sheet of black glass as long as the run, its upper edge lit
-		local middle = CFrame.lookAt(from.Position, c.cf.Position) * CFrame.new(0, 0.1, -length / 2)
-		local sheet = Fx.neon(Vector3.new(0.05, 0.9, length), middle, INK)
+		-- only the last of it: the camera follows a dozen studs behind and would have the rest in its lens
+		local seen = math.min(length, 9)
+		local middle = CFrame.lookAt(c.cf.Position, c.cf.Position + way) * CFrame.new(0, 0.1, seen / 2)
+		local sheet = Fx.neon(Vector3.new(0.05, 0.9, seen), middle, INK)
 		sheet.Material = MATTE
-		Fx.fade(sheet, 0.22, { Size = Vector3.new(0.02, 0.02, length) }, 0.05)
-		local edge = Fx.neon(Vector3.new(0.08, 0.07, length), middle * CFrame.new(0, 0.45, 0), PALE)
-		Fx.fade(edge, 0.16, { CFrame = middle, Size = Vector3.new(0.02, 0.02, length) }, 0.05)
+		Fx.fade(sheet, 0.22, { Size = Vector3.new(0.02, 0.02, seen) }, 0.05)
+		local edge = Fx.neon(Vector3.new(0.05, 0.05, seen), middle * CFrame.new(0, 0.45, 0), EDGE)
+		Fx.fade(edge, 0.16, { CFrame = middle, Size = Vector3.new(0.02, 0.02, seen) }, 0.05)
 		for i = 1, some(c, 3) do
 			ghost(c, CFrame.new(0, 0, length * i / 4), way.Unit * 1.2, 0.2 + i * 0.05, 0.45 + i * 0.1)
 		end
@@ -329,9 +333,10 @@ function umbral.wound(c: Context)
 	local from = began[c.char] or c.cf * CFrame.new(0, 0, 24)
 	began[c.char] = nil
 	local way = c.cf.Position - from.Position
-	local length = math.max(way.Magnitude, 6)
+	-- not further back than the camera stands
+	local length = math.clamp(way.Magnitude, 6, 11)
 	local line = if way.Magnitude > 2
-		then CFrame.lookAt(from.Position, c.cf.Position)
+		then CFrame.lookAt(c.cf.Position, c.cf.Position + way) * CFrame.new(0, 0, length)
 		else c.cf * CFrame.new(0, 0, length)
 	local count = if c.mine then 5 else 3
 	for i = 1, count do

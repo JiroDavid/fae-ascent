@@ -22,6 +22,7 @@ fine, list them in `combo`.
 ```
 python3 art/combat/author.py cindren --check m1_1     # numbers only, 0.3 s
 python3 art/combat/filmstrip.py cindren m1_1          # contact sheets into art/combat/out/, about 4 s
+python3 art/combat/filmstrip.py cindren combo         # the whole M1 combo chained like in the game, game camera and side
 python3 art/combat/author.py cindren                  # write Data/Clips/cindren.luau
 ~/.rokit/bin/lune run tests/run.luau                  # clip, kit and effects agree
 ```
@@ -84,6 +85,13 @@ Negative pitch leans forward, positive yaw turns left. Same as `Swings.luau`.
 baked animation and keyed controls. Run the text `live_ik` in it and the bones follow the controls. `rig.py cindren m1_1 --export FILE.blend` saves the
 bones as `races/cindren_m1_1.json`; put `lambda: Baked("cindren", "m1_1")` in `CLIPS` instead of the function.
 
+**Feet and floor.** `c.heels = True` in your clip raises the heel of a standing foot, and after that the hips and hands together, until the
+shins are out of the floor. A fifth number on a foot is the heel in degrees: `(-0.6, 0.6, 0, 40, 25)`; the ball stays where it is.
+
+**Size.** Clips are written as text (`clip.py text()`, read by `Rules/Clip.luau numbers()`), a third of the old size: ten clips take 75,000 to 95,000
+characters of the 180,000 allowed. Lists of numbers still load. `TOLERANCE` in `clip.py` says per joint how many degrees thinning may cost; the legs of a
+standing foot (`PLANTED`) are kept to 0.05 to 0.1 degrees and the hips to 0.002 studs, or feet shiver. Do not loosen them, and do not thin before `pack`.
+
 ## 2. Reading the sheets
 
 - `_strip.png`: the whole move, front three-quarter and side. `_hit.png`: every frame from four before to five after each hit, game camera and side.
@@ -93,7 +101,8 @@ bones as `races/cindren_m1_1.json`; put `lambda: Baked("cindren", "m1_1")` in `C
 - The view has no perspective, and travel from the kit is not drawn.
 
 Lines with `!!` need a look, not always a fix: speed peak away from the hit, feet that slide, a hand that cannot reach its place (the grip comes
-loose), weapon through the body or the floor, a joint that jumps more than 60 degrees in one frame (normal in the two fastest frames of a strike).
+loose), weapon or its butt end through the body or the floor, a leg more than 0.2 studs under the floor, a standing foot that drifts more than 0.05 studs or
+shivers, a joint that jumps more than 60 degrees in one frame (normal in the two fastest frames of a strike).
 
 ## 3. The kit
 
@@ -119,16 +128,29 @@ cindren_m1_1 = {
 - Costs: skills have `cooldown`, `mana` and `stamina`. Ultimates are 60 s, 60 mana, 40 stamina. There is no ultimate meter. Combo hits are free.
 - `about` is the text for the player, `burden` how fast you may walk before `open` (0.35).
 
+**Stance.** A race may stand its own way with its weapon. Next to `weapon` in the kit:
+
+```lua
+stance = {
+	ready = { body = { 0, -0.62, 0.05, -14, 22, 0 }, leftFoot = { -0.85, 0.65, 0, 45, 25 } }, -- keys of a Swings guard that differ
+	idle = { ... }, breath = 1, acts = { { seconds, keys } },                                 -- short form of Data/Gaits, all optional
+},
+```
+
+Then run `~/.rokit/bin/lune run art/combat/guards.luau` and export the race again: `c.guard()` and `guard(WEAPON)` now give this pose, and
+`Rules/Stance.luau` gives it to idling, walking and other players. Set it before making clips, all of them start and end in it.
+Also give the race a `glow` in `Data/Races.luau`; without one its weapon trail, light and hit marks are violet.
+
 **Timeline.** `at` is a mark, `hitN`, `start`, `open`, `end` or seconds; `offset` moves it. `hitN` follows the server, so an effect never drifts from the damage.
 
 | Verb | Does |
 |---|---|
 | `fx = "name"` | calls that function of `KitFx/<race>.luau` |
 | `sound`, `pitch`, `volume` | `whoosh`, `impact`, `chime` or an asset id |
-| `trail = true / false` | the weapon trail |
+| `trail = true / false / "left" / "right"` | the weapon trail, of all blades or only the one in that hand |
 | `shake`, `fov`, `punch = { pitch, yaw, roll }` | camera, only for the player who does the move |
-| `stop` (`always = true`) | freezes the blow in seconds, only when it touches somebody unless `always`; the pose catches up afterwards |
-| `push` / `dash` + `over` | studs a second forward / studs forward over some seconds (0 or none is a blink) |
+| `stop` (`always = true`) | freezes the blow in seconds, only when it touches somebody unless `always`; the pose catches up afterwards. The `stop` at `hit1` of a bolt is felt when the bolt lands |
+| `push` / `dash` + `over` | studs a second forward / studs forward over some seconds (0 or none is a blink). A push shrinks to nothing when an enemy is already at arm's length. `ghost = false` leaves out the after image |
 | `leap` + `push`, `hang` + `drop` | up, then hang in the air for some seconds and come down |
 
 Hits are predicted: the enemy reacts and the freeze starts on your screen at once, the damage number comes when the server agrees.
@@ -136,11 +158,16 @@ Hits are predicted: the enemy reacts and the freeze starts on your screen at onc
 ## 4. The effects
 
 `KitFx/<race>.luau` returns functions that get one context `c` (all fields: `src/client/FxContext.luau`): where the caster stands (`c.cf`, `c.floor`), `c.colour`,
-which hit it is (`c.index` of `c.count`), `c.hand()` and `c.tip()`, `c.mine` (keep it lighter for others). They run for everybody who sees the move, so
+which hit it is (`c.index` of `c.count`), `c.hand()` and `c.tip()` (`"left"` or `"right"` for that hand), `c.mine` (keep it lighter for others). They run for everybody who sees the move, so
 never change anything in there but looks. Give long-lived parts to `c.cleanup(function() ... end)`. `SkillFx.fade` already follows slow motion.
+
+`function <race>.impact(at, from, heavy)` is what every blow of the race leaves on a body. Without it a small star in the race's glow is drawn.
 
 ## 5. Watching it in the lab
 
 Open `lab/FaeLab.rbxl`, connect the Rojo plugin (port 34872), press Play. The strip on the right switches race (weapon and kit come along), sets
 1x, 0.5x, 0.25x or 0.1x speed and switches costs off. In the panel (L), "Kit moves of your race" has a Show button per move: a figure
 between the spawn and the dummies does it, through the same remote as real players. Left click is also J.
+
+For recordings set attributes on Workspace (`lab/client/LabCamera.client.luau`): `LabClean = true` hides the screen, `LabView = "side"`, `"front"` or
+`"wide"` films the spot you stand on, `""` gives the camera back. `LabFrameWorst` and `LabFrameMean` are frame times in ms, `LabFrameReset = true` starts them over.

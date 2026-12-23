@@ -149,7 +149,7 @@ local function piece(model: Model, size: Vector3, at: CFrame, colour: Color3, sh
 end
 
 -- a copy of the caster made of shadow
-local SHADOW = Color3.fromRGB(14, 10, 26)
+local SHADOW = Color3.fromRGB(24, 18, 40)
 local SHADOW_EDGE = Color3.fromRGB(120, 90, 210)
 
 -- a copy of the caster made of shadow: no clothes, no face, no colour, only a dark shape with a violet edge
@@ -171,6 +171,8 @@ local function shadowOf(owner: Model): Model
 			or d:IsA("SurfaceAppearance")
 			or d:IsA("ParticleEmitter")
 			or d:IsA("Highlight")
+			or d:IsA("Light")
+			or d:IsA("Trail")
 			or d:IsA("BillboardGui")
 		then
 			d:Destroy()
@@ -190,7 +192,8 @@ local function shadowOf(owner: Model): Model
 	copy.PrimaryPart = copy:FindFirstChild("HumanoidRootPart") :: BasePart?
 	dress(copy, SHADOW)
 	local glow = copy:FindFirstChildOfClass("Highlight") :: Highlight
-	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency = 0, SHADOW_EDGE, 0
+	-- a full fill is a flat hole in the picture, half of it keeps the folds of the body
+	glow.FillTransparency, glow.OutlineColor, glow.OutlineTransparency = 0.5, SHADOW_EDGE, 0.15
 	local root = copy.PrimaryPart
 	if root then
 		local wisps = Instance.new("ParticleEmitter")
@@ -280,7 +283,10 @@ local function turret(colour: Color3): Model
 	return model
 end
 
-local SPOTS = { Vector3.new(-4, 0, 2), Vector3.new(4, 0, 2), Vector3.new(-6, 0, -2), Vector3.new(6, 0, -2) }
+-- never behind him: that is where his camera is
+local SPOTS = { Vector3.new(-5.5, 0, -1), Vector3.new(5.5, 0, -1), Vector3.new(-9, 0, -4), Vector3.new(9, 0, -4) }
+-- round an enemy each has a side of its own, seen from the owner, whose own place stays free
+local SIDES = { 80, -80, 145, -145 }
 
 -- where a summon waits next to its owner
 local function beside(owner: Model, slot: number, feet: number): CFrame
@@ -332,8 +338,9 @@ function StatusService.strike(s: Summon, target: BasePart?)
 		Debris:AddItem(beam, 0.12)
 		return
 	end
-	local side = (at.Position - target.Position) * Vector3.new(1, 0, 1)
+	local side = (s.owner:GetPivot().Position - target.Position) * Vector3.new(1, 0, 1)
 	side = if side.Magnitude > 0.1 then side.Unit else Vector3.zAxis
+	side = CFrame.Angles(0, math.rad(SIDES[(s.slot - 1) % #SIDES + 1]), 0) * side
 	local stand = target.Position + side * 3.2
 	stand = Vector3.new(stand.X, target.Position.Y + feet, stand.Z)
 	s.goal = CFrame.lookAt(stand, Vector3.new(target.Position.X, stand.Y, target.Position.Z))

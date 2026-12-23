@@ -7,6 +7,8 @@
 <clip>_strip.png  the whole move, front three-quarter and side
 <clip>_hit.png    every frame from four before to five after each hit, game camera and side
 <clip>_pose.png   the hit pose in black and the path of the tip, from the game camera, the side, the front and above
+combo             in place of a clip: the whole M1 combo as the game chains it, every clip up to its `open` in the kit,
+                  sampled evenly over real time, from the game camera and the side (--cols, --every frames)
 <clip>.txt        the numbers of author.py --check
 
 --views  front side game back left top (the game camera stands behind the right shoulder)
@@ -31,6 +33,7 @@ def options(args):
     p.add_argument("race")
     p.add_argument("clip")
     p.add_argument("--frames")
+    p.add_argument("--every", type=int, default=4)
     p.add_argument("--views", default="front,side")
     p.add_argument("--cols", type=int, default=0)
     p.add_argument("--size", type=int, default=420)
@@ -283,11 +286,59 @@ def frames_of(text, last):
     return [min(int(p), last) for p in text.split(",")]
 
 
+def combo(o, clips, C):
+    """The M1 clips after each other, each blending into the next over BLEND_IN of Casts.luau like in the game."""
+    import re
+    with open(os.path.join(HERE, "..", "..", "src", "shared", "Data", "Kits", o.race + ".luau"), encoding="utf-8") as f:
+        kit = f.read()
+    blend = 0.05
+    names = sorted(n for n in clips if n.startswith("m1_"))
+
+    def mixed(a, b):
+        at = C.R.add(C.R.mul(a.p, 1 - x), C.R.mul(b.p, x))
+        return C.R.from_quat(C.R.slerp(a.quat(), b.quat(), x), at)
+    frames, labels, marks = [], [], {}
+    for name in names:
+        c = clips[name]
+        # the entry of this move, and the first `open` in it
+        entry = kit[re.search(rf"\b{o.race}_{name} = ", kit).end():]
+        stop = re.search(r"\bopen = ([\d.]+)", entry)
+        last = c.length if name == names[-1] or not stop else min(c.length, round(float(stop.group(1)) * C.FPS))
+        raw, before = C.export(c), frames[-1] if frames else None
+        for n, f in c.marks.items():
+            if n.startswith("hit") and f <= last:
+                marks[len(frames) + f] = f"{name} {n}"
+        for f in range(last + 1):
+            now = C.replay(raw, f)
+            x = min(f / (blend * C.FPS), 1)
+            if before and x < 1:
+                now = {j: mixed(before[j], now[j]) for j in now}
+            frames.append(now)
+            labels.append(f"{name} f{f}")
+    whole = C.Clip("combo", clips[names[0]].weapon, len(frames) - 1)
+    whole.marks = {n: f for f, n in marks.items()}
+    sheet = Sheet(whole, [C.R.forward(t) for t in frames], o.tier)
+    sheet.hits = set(marks)
+    chosen = sorted(set(range(0, len(frames), o.every)) | set(marks))
+    cols = o.cols or 14
+    cells = []
+    for i in range(0, len(chosen), cols):
+        row = chosen[i:i + cols]
+        for v in ("game", "side"):
+            cells += [{"frame": f, "view": v, "label": labels[f]} for f in row]
+            cells += [{"frame": row[-1], "view": v, "label": labels[row[-1]]} for _ in range(cols - len(row))]
+    path = o.out or os.path.join(HERE, "out", f"{o.race}_combo.png")
+    sheet.draw(cells, cols, path, f"{o.race} combo   {len(frames) / C.FPS:.2f} s, every {o.every} frames", min(o.size, 260), o.trail)
+
+
 def inside(args):
     o = options(args)
     import author
     import clip as C
     clips = author.load(o.race)
+    if o.clip == "combo":
+        combo(o, clips, C)
+        return
     if o.clip not in clips:
         raise SystemExit(f"{o.race} has no clip {o.clip}, only {', '.join(clips) or 'none yet'}")
     c = clips[o.clip]

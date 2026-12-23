@@ -54,7 +54,7 @@ end
 
 ---------------------------------------------------------------- auras on players and enemies
 
-type Worn = { auras: { [string]: ParticleEmitter }, outline: Highlight?, bubble: BasePart?, cage: BasePart? }
+type Worn = { auras: { [string]: ParticleEmitter }, outline: Highlight?, bubble: BasePart?, cage: BasePart?, shield: number?, rang: number? }
 local worn: { [Model]: Worn } = setmetatable({}, { __mode = "k" }) :: any
 
 local function bodies(): { Model }
@@ -156,10 +156,13 @@ local function dress(model: Model, now: number)
 	end
 	if state.bubble then
 		local strength = math.clamp(shield / shieldMax, 0, 1)
-		state.bubble.Transparency = 0.55 - 0.45 * strength
-		if state.cage then
-			state.cage.Transparency = 0.9 - 0.2 * strength
+		state.bubble.Transparency = 0.85 - 0.3 * strength
+		-- it rings when it goes up and whenever it takes a blow
+		if shield ~= state.shield then
+			state.shield, state.rang = shield, os.clock()
 		end
+	else
+		state.shield = nil
 	end
 end
 
@@ -181,9 +184,15 @@ RunService.PreRender:Connect(function()
 	for model, state in worn do
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if state.bubble and root then
-			state.bubble.CFrame = root.CFrame
+			-- with the body, a clip can lift it far off its root
+			local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+			local middle = CFrame.new(if torso then torso.Position - Vector3.new(0, 0.6, 0) else root.Position)
+			state.bubble.CFrame = middle
 			if state.cage then
-				state.cage:PivotTo(root.CFrame * CFrame.Angles(0, clock * 0.8, 0))
+				-- bright for a moment only: a lit cage round the fighter hides every move he makes inside it
+				local since = math.min((clock - (state.rang or 0)) / 0.5, 1)
+				state.cage.Transparency = 0.5 + 0.47 * since
+				state.cage:PivotTo(middle * CFrame.Angles(0, clock * 0.8, 0))
 			end
 		end
 	end
@@ -221,12 +230,12 @@ local FIELDS: { [string]: FieldLook } = {
 		material = Enum.Material.SmoothPlastic,
 		clear = 0.6,
 		texture = SMOKE,
-		tint = rgb(150, 140, 175),
-		rate = 120,
-		size = 11,
-		height = 9,
-		rise = 0.5,
-		life = 2.5,
+		tint = rgb(30, 26, 44),
+		rate = 34,
+		size = 5,
+		height = 1.6,
+		rise = 0.4,
+		life = 2.4,
 	},
 	rain = {
 		disc = rgb(60, 150, 255),
@@ -312,7 +321,15 @@ local function plain(size: Vector3): BasePart
 end
 
 -- Blender meshes that stand in a field and turn with it
-type Piece = { part: BasePart, name: string, offset: CFrame, scale: Vector3, spin: number, flicker: number }
+type Piece = {
+	part: BasePart,
+	name: string,
+	offset: CFrame,
+	scale: Vector3,
+	spin: number,
+	flicker: number,
+	clear: number,
+}
 type PieceLook = {
 	name: string,
 	count: number,
@@ -335,7 +352,8 @@ local function circleOf(colour: Color3, spin: number): PieceLook
 			return Vector3.new(radius, 2, radius)
 		end,
 		colour = colour,
-		clear = 0.25,
+		-- a thin mark on the floor; it flashes as it opens, see dressField
+		clear = 0.9,
 		spin = spin,
 		flicker = 0,
 	}
@@ -471,6 +489,7 @@ local function piecesOf(kind: string, radius: number): { Piece }
 				scale = scale,
 				spin = look.spin,
 				flicker = look.flicker,
+				clear = look.clear,
 			})
 		end
 	end
@@ -508,6 +527,24 @@ local function dressField(marker: BasePart)
 		e.SpreadAngle = Vector2.new(10, 10)
 		e.Speed = NumberRange.new(6, 10)
 	end
+	-- smoke lies knee deep where people fight and stands head high only on the rim, so a fight inside can be seen
+	local rim: ParticleEmitter? = nil
+	if kind == "smoke" then
+		cloud.Size = Vector3.new(radius * 1.7, look.height, radius * 1.7)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, look.size) })
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.RotSpeed = NumberRange.new(-25, 25)
+		local wall = e:Clone()
+		wall.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		wall.Rate = 46
+		wall.Acceleration = Vector3.new(0, 1.4, 0)
+		wall.Parent = cloud
+		rim = wall
+	end
 	local pieces = piecesOf(kind, radius)
 	if #pieces > 0 then
 		disc.Transparency = math.max(disc.Transparency, 0.85)
@@ -522,6 +559,9 @@ local function dressField(marker: BasePart)
 		if not marker.Parent then
 			follow:Disconnect()
 			e.Enabled = false
+			if rim then
+				rim.Enabled = false
+			end
 			disc:Destroy()
 			for _, piece in pieces do
 				piece.part:Destroy()
@@ -534,6 +574,13 @@ local function dressField(marker: BasePart)
 		local at = marker.CFrame
 		local floor = CFrame.new(at.Position - Vector3.new(0, 2.8, 0))
 		local age = os.clock() - born
+		if rim then
+			-- the puffs right in front of the lens would cover everything
+			local eye = workspace.CurrentCamera.CFrame.Position - at.Position
+			local close = math.clamp((radius + 6 - Vector3.new(eye.X, 0, eye.Z).Magnitude) / 8, 0, 1)
+			rim.LocalTransparencyModifier = 0.55 * close
+			e.LocalTransparencyModifier = 0.25 * close
+		end
 		local spin = if kind == "tornado" or kind == "song" then age * 2 else 0
 		local swell = math.min(1, age * 4)
 		disc.Size = Vector3.new(0.3, radius * 2 * swell, radius * 2 * swell)
@@ -544,6 +591,9 @@ local function dressField(marker: BasePart)
 		local lift = if kind == "rain" then look.height else look.height / 2
 		cloud.CFrame = floor * CFrame.new(0, lift, 0) * CFrame.Angles(0, spin, 0)
 		for i, piece in pieces do
+			if piece.name == "fx_rune_circle" then
+				piece.part.Transparency = piece.clear - 0.4 * math.clamp(1 - age / 0.7, 0, 1)
+			end
 			local beat = 1 + piece.flicker * math.sin(age * 9 + i * 1.7)
 			local cf = floor * CFrame.Angles(0, age * piece.spin, 0) * piece.offset
 			piece.part.CFrame, piece.part.Size =
