@@ -113,6 +113,10 @@ Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	PlayerData.changed(player)
 end)
 
+-- the same light every time, or two screenshots cannot be compared
+workspace:SetAttribute("WeatherOverride", "sunny")
+workspace:SetAttribute("ClockOverride", 13)
+
 -- slow motion for looking at animation: moves, falling and dummies slow down together, on every machine
 local GRAVITY = workspace.Gravity
 Net.event("LabSpeed").OnServerEvent:Connect(function(_, speed: unknown)

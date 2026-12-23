@@ -16,7 +16,7 @@ combat switched on.
 With `Features.Combat == false` (the main game):
 
 - Server (`src/server/init.server.luau`): `CombatAssets`, `MobService` and `CombatService` are not required at all, so
-  their remotes (`UseMove`, `HitFx`, `Charge`, `Block`, `XpFx`, `Blocked`, `CollectOrb`) are never made and no mobs,
+  their remotes (`UseMove`, `HitFx`, `Cast`, `Charge`, `Block`, `XpFx`, `Blocked`, `CollectOrb`) are never made and no mobs,
   dummies or status fields exist. `StatusService` is only used by those two.
 - `SkillService` only serves `ChooseRace`; `UnlockSkill`, `RankUp`, `EquipSkill`, `EquipWeapon`, `DevMaxTree`,
   `RespecSkills` and `NewGod` are not made.
@@ -62,10 +62,15 @@ The panel:
 
 - **Weapons**: every weapon item in wood, iron and fae. Any race can hold any weapon in the lab. The tier is a preview
   (`CharacterService.previewTier`), the item itself is unchanged.
-- **Race**: switch race (the Studio-only race change in `SkillService`).
+- **Race**: switch race. Its training weapon comes along, so its kit is on the keys at once.
 - **World**: bring the named NPCs back to the yard, day (13:00), night (22:00), or let the clock run.
-- **Skills of your race**: every attack, put on Q, E, R or C (ultimates on X). The first press learns the whole tree
-  (like Max skills); a skill made for one weapon type also puts that weapon in your hand.
+- **Kit moves of your race**: every combo hit and skill with its timing, price and whether its clip exists. Show lets the
+  performer (`Workspace.Performer`, between the spawn and the dummies) do it, seen the way other players are seen.
+- **Old skill tree attacks**: only used while you hold a weapon that is not your race's own.
+
+The strip on the right is always there: the nine races, slow motion (1x to 0.1x, attribute `LabSpeed` on Workspace; moves,
+gravity and hit reactions slow down together) and Free casting (no cooldown, mana or stamina). The lab starts sunny at 13:00.
+Making moves: `docs/combat/AUTHORING.md`.
 
 The rest of the game's own tools work as usual: K skill tree, N race swap, P max skills, B bag, F fly.
 

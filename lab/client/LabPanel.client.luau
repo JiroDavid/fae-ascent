@@ -1,7 +1,7 @@
 --!strict
 -- lab only: L opens the test panel. Hold every weapon type in every tier, put any skill of your race on a key,
 -- switch race, bring the named NPCs into the yard and set the clock. Server side is lab/server/Lab.server.luau.
--- The strip at the top left stays on screen: races, slow motion (0.1x to 1x) and free casting for looking at animation.
+-- The strip on the right stays on screen: races, slow motion (0.1x to 1x) and free casting for looking at animation.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -249,8 +249,8 @@ local bar = Theme.make(
 )
 local strip = Theme.make("Frame", {
 	BackgroundTransparency = 1,
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 8, 0.5, 0),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -8, 0.5, 0),
 	Size = UDim2.fromOffset(96, 460),
 }, bar)
 Theme.make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, strip)
