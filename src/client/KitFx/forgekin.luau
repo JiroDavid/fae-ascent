@@ -256,7 +256,7 @@ local function crack(c: Context, at: CFrame, long: number, wide: number, stay: n
 		0.35,
 		{
 			colour = HOT,
-			clear = if long > 5 then 0.65 else 0.25,
+			clear = if long > 5 then 0.85 else 0.25,
 			wait = stay * 0.25,
 		}
 	)
@@ -430,7 +430,7 @@ end
 
 -- 2: flat, from left to right, at the height of the chest
 function forgekin.ricochet(c: Context)
-	local cf = along(c, Vector3.new(0.2, 0.4, -0.8), Vector3.new(-0.37, 0.12, -0.92), Vector3.new(0.92, 0, -0.37))
+	local cf = along(c, Vector3.new(0.2, 0.4, -0.8), Vector3.new(-0.1, 0.08, -1), Vector3.new(1, -0.1, -0.1))
 	sweep(c, cf, 7.4, 3, 0.3)
 	grind(c, c.cf * CFrame.new(-1.6, 0.9, -6) * CFrame.Angles(rad(8), rad(-55), 0), 22, 52, 14)
 	local n = many(c, 3)
@@ -875,22 +875,22 @@ function forgekin.cord(c: Context)
 end
 
 -- where the plates lie on him, seen from his middle, and how big they are
-local PLATES = {
+local PLATES: { { any } } = {
 	{ Vector3.new(-1.75, 0.95, 0), Vector3.new(1.3, 0.25, 1.4), 24 },
 	{ Vector3.new(1.75, 0.95, 0), Vector3.new(1.3, 0.25, 1.4), -24 },
 	{ Vector3.new(0, 0.2, -1.05), Vector3.new(1.7, 1.5, 0.2), 0 },
-	{ Vector3.new(-1.2, -1.7, -0.7), Vector3.new(0.9, 1.4, 0.2), 6 },
-	{ Vector3.new(1.2, -1.7, -0.7), Vector3.new(0.9, 1.4, 0.2), -6 },
+	{ Vector3.new(0, 0, -0.62), Vector3.new(0.9, 1.3, 0.2), 0, "LeftUpperLeg" },
+	{ Vector3.new(0, 0, -0.62), Vector3.new(0.9, 1.3, 0.2), 0, "RightUpperLeg" },
 	{ Vector3.new(0, 0.3, 1.05), Vector3.new(1.7, 1.5, 0.2), 0 },
 }
 
 -- one after the other they fly in, sit down on him and are bolted on when the hammer lands
 function forgekin.fold(c: Context)
-	local torso = c.char:FindFirstChild("UpperTorso") :: BasePart? or c.root
 	for i, plate in PLATES do
+		local wearer = c.char:FindFirstChild(plate[4] or "UpperTorso") :: BasePart? or c.root
 		local lie = CFrame.Angles(0, 0, rad(plate[3] :: number))
 		local home = plate[1] :: Vector3
-		local p = Fx.neon(plate[2] :: Vector3, torso.CFrame, SILVER)
+		local p = Fx.neon(plate[2] :: Vector3, wearer.CFrame, SILVER)
 		p.Material, p.Transparency, p.Reflectance = METAL, 1, 0.15
 		local start = (i - 1) * 0.045
 		Debris:AddItem(p, 3 / c.speed)
@@ -899,7 +899,7 @@ function forgekin.fold(c: Context)
 			local far = (1 - u) ^ 2
 			local out = Vector3.new(home.X, home.Y + 0.6, home.Z).Unit * far * 5
 			p.Transparency = 1 - u
-			p.CFrame = torso.CFrame * CFrame.new(home + out) * lie * CFrame.Angles(far * 3, far * 4, 0)
+			p.CFrame = wearer.CFrame * CFrame.new(home + out) * lie * CFrame.Angles(far * 3, far * 4, 0)
 		end, function()
 			Fx.fade(p, 0.35, { Size = p.Size * 1.12 })
 		end)
@@ -1106,7 +1106,7 @@ function forgekin.worldsplit(c: Context)
 		for _, p in { sky.head, sky.veins :: any } do
 			p:PivotTo(rest)
 			-- it stays where it fell for a moment and then goes into the ground
-			later(c, 0.85, function()
+			later(c, 0.45, function()
 				if p.Parent then
 					Fx.fade(p, 0.7, { CFrame = p.CFrame - UP * 7 })
 				end
@@ -1130,7 +1130,7 @@ function forgekin.worldsplit(c: Context)
 		flat,
 		Vector3.new(7 * s, 0.6, 7 * s),
 		0.24,
-		{ colour = WHITE, clear = 0.6 }
+		{ colour = WHITE, clear = 0.8 }
 	)
 	for i = 0, 2 do
 		later(c, i * 0.08, function()
