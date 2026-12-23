@@ -518,7 +518,7 @@ end
 
 function cindren.cleave(c: Context)
 	local s =
-		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.76, 0.02, -0.65), way = Vector3.new(0.88, -0.06, 0.48) }
+		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.68, 0.19, -0.70), way = Vector3.new(0.93, -0.05, 0.37) }
 	local cf = stroke(c, s, 9, 4.2, 0.32)
 	later(c, 0.04, function()
 		splinters(c, cf * CFrame.new(3, 0, -6) * CFrame.Angles(0, -1.1, 0), 7, 7, 0.8)
