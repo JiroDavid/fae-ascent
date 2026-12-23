@@ -3,7 +3,7 @@
 A greatsword is hauled, never flicked: the hips go, the chest follows, the blade comes last and drags the body on.
 Blade is a Clip with four habits that keep a two-handed weapon honest, see there.
 """
-from math import cos, radians, sin
+from math import cos, degrees, radians, sin
 
 import clip as C
 import rigmath as R
@@ -48,6 +48,61 @@ def _carried(rest, pole, now):
     return R.add(R.add(pole, t), R.mul(R.cross(w, t), 1 / max(1 + c, 0.02)))
 
 
+def _give(pose, u):
+    """The pose with its chest turned and its sword moved by u: chest yaw, hand x y z, blade over its flat, blade over its edge."""
+    out = dict(pose)
+    chest = pose["chest"]
+    out["chest"] = (chest[0], chest[1] + 40 * u[0], chest[2])
+    before, after = (R.torso(pose["hips"], c)[1] for c in (chest, out["chest"]))
+    out["left"] = after * (before.inv() * pose["left"])
+    hand = pose["right"]
+    aim = R.mul(hand.z, -1)
+    aim = R.unit(R.add(aim, R.add(R.mul(hand.x, u[4] * 0.8), R.mul(hand.y, u[5] * 0.8))))
+    out["right"] = R.grasp(R.add(hand.p, tuple(u[1:4])), aim, R.mul(hand.y, -1))
+    return out
+
+
+HALF = {"chest": (1.0, 0.8, 0.5), "head": (0.6, 0.6, 0.6)}
+
+
+def _crowded(pose, u, deep):
+    """How badly things are inside each other, out of reach or away from the pose that was drawn."""
+    bad = u[0] ** 2 * 3 + (u[1] ** 2 + u[2] ** 2 + u[3] ** 2) * 0.9 + (u[4] ** 2 + u[5] ** 2) * 2.5
+    pose = _give(pose, u)
+    upper = R.torso(pose["hips"], pose["chest"])[1]
+    skull = upper * R.move(0, 1.386, 0)
+    hand, grip = pose["right"], pose["grip"]
+
+    def inside(box, half, at, margin):
+        q = box.back(R.sub(at, box.p))
+        d = min(h + margin - abs(c) for c, h in zip(q, half))
+        return d * d if d > 0 else 0
+    for d, margin in ((0, 0.4), (0.7, 0.15), (1.1, 0.15), (1.55, 0.15), (-0.9, 0.25), (-1.6, 0.25), (-2.4, 0.2)):
+        at = hand.point((0, 0, d))
+        bad += 45 * (inside(upper, HALF["chest"], at, margin) + inside(skull, HALF["head"], at, margin))
+    far = R.size(R.sub(hand.point(R.c1("RightWrist")), upper.point(R.c0("RightShoulder")))) - 1.53
+    bad += 45 * far * far if far > 0 else 0
+    # nothing passes behind the shoulder on the inside
+    q = upper.back(R.sub(hand.p, upper.p))
+    behind = min(q[2] + 0.15, 1.2 - q[0], 1.7 - q[1])
+    bad += 45 * behind ** 2 if behind > 0 else 0
+    # a hand right at its own shoulder makes the arm fold up and swing round
+    near = 2.55 - (far + 1.53) * 1.55
+    bad += 9 * near ** 2 if near > 0 else 0
+    fore = R.add(R.mul(hand.p, 0.6), R.mul(upper.point((1.25, 0.1, -0.4)), 0.4))
+    bad += 45 * (inside(upper, HALF["chest"], fore, 0.35) + inside(skull, HALF["head"], fore, 0.45))
+    if grip > 0.02:
+        at = hand.point((0, 0, pose["grip_at"]))
+        shoulder = upper.point(R.c0("LeftShoulder"))
+        far = R.size(R.sub(at, shoulder)) - 1.53 - 1.6 * (1 - grip)
+        bad += 110 * far * far if far > 0 else 0
+        fore = R.add(R.mul(at, 0.6), R.mul(R.add(shoulder, upper.turn((-0.3, -0.5, -0.5))), 0.4))
+        bad += 45 * grip * (inside(upper, HALF["chest"], at, 0.35) + inside(skull, HALF["head"], at, 0.5)
+                            + inside(skull, HALF["head"], fore, 0.45))
+    low = FLOOR - hand.p[1] + hand.z[1] * FAR
+    return bad + (20 * low * low if low > 0 and not deep else 0)
+
+
 class Blade(Clip):
     """A Clip where
     - a hand is placed as if the hips stood at home, so it sinks, leaps and lunges with them (turning stays absolute);
@@ -59,7 +114,7 @@ class Blade(Clip):
 
     def __init__(self, name, length):
         super().__init__(name, WEAPON, length)
-        self.deep, self.rolls, self.nudges = [], [], {}
+        self.deep, self.rolls, self.room = [], [], None
 
     def bury(self, a, b):
         self.deep.append((a, b))
@@ -92,7 +147,7 @@ class Blade(Clip):
         path = [place(mid * k / 12) for k in range(13)]
         side = 1 if sum(R.dot(edge, R.sub(p, (0.9, 0.5, 0))) for p, _, edge in path) >= 0 else -1
         last = mid * (1 - ((hit - start - 1) / (hit - start)) ** power)
-        while settle > 1 and (run[-1] - mid) * (1 - (1 - 1 / (end - hit)) ** settle) > last * 0.8:
+        while settle > 1 and (run[-1] - mid) * (1 - (1 - 1 / (end - hit)) ** settle) > last * 0.7:
             settle -= 0.05
         push = R.mul(place(0)[2], side)
         first = push
@@ -117,22 +172,28 @@ class Blade(Clip):
             pose[name] = (R.sub(pose[name][0], pose["hips"][:3]), pose[name][1])
         return super().guard(frame, ease, turns, **{**changes, "right": pose["right"], "left": pose["left"]})
 
-    def drive(self, start, hit, a, b, aim, push, power=2.6):
-        """A thrust: the hand goes from a to b as the chest sees it, the blade keeps pointing at the target all the way."""
-        hips, chest = self._track("hips"), self._track("chest")
+    def thrust(self, start, hit, a, b, first, last, push, power=3):
+        """The hand goes in a straight line from a to b with the hips, the blade keeps pointing at the target."""
         for f in range(start, hit + 1):
             x = ((f - start) / (hit - start)) ** power
-            h = _sample(hips, f)
-            upper = R.torso(h, _sample(chest, f))[1]
-            at = upper.point(tuple(p + (q - p) * x for p, q in zip(a, b)))
-            way = aim(x) if callable(aim) else aim
-            self.key(f, "linear", pin=True, right=(R.sub(at, h[:3]), way, push))
+            at, way = (tuple(p + (q - p) * x for p, q in zip(u, v)) for u, v in ((a, b), (first, last)))
+            self.key(f, "linear", pin=True, path="root", right=(at, way, push))
+        return self
+
+    def hurry(self, start, share):
+        """The way back to the guard after start takes only this share of its time."""
+        def at(f):
+            return f if f <= start else start + round((f - start) * share)
+        self.length = at(self.length)
+        self.tracks = {n: [(at(k[0]), *k[1:]) for k in keys] for n, keys in self.tracks.items()}
+        self.marks = {n: at(f) for n, f in self.marks.items()}
+        self.baked = None
         return self
 
     def _resolve(self):
         if self.baked:
             return self.baked
-        self.nudges = {}
+        self.room = None
         kept = self.tracks
         hips = self._track("hips")
         self.tracks = dict(kept)
@@ -160,16 +221,58 @@ class Blade(Clip):
         """The other hand on the handle, turned like the first one."""
         return hand * R.move(0, 0, down)
 
-    def _nudge(self, frame):
-        """How far the limits move the leading hand at a frame, seen from the chest."""
-        self._resolve()
-        if frame not in self.nudges:
-            asked = Clip.sample(self, frame)
-            upper = R.torso(asked["hips"], asked["chest"])[1]
-            self.nudges[frame] = R.sub(self.sample(frame, nudged=True)[0].p, upper.inv().point(asked["right"].p))
-        return self.nudges[frame]
+    STEP = 2
 
-    def sample(self, frame, resolved=True, nudged=False):
+    def _roomy(self):
+        """How much the chest turns and the sword gives way so that handle, hands and head do not go through each other.
+        Found by trying, every other frame, for the whole clip at once so it stays a smooth motion."""
+        self._resolve()
+        if self.room is not None:
+            return self.room
+        self.room = []
+        poses = []
+        for f in range(0, self.length + self.STEP + 1, self.STEP):
+            pose = self.sample(min(f, self.length), bare=True)
+            poses.append((pose, any(a <= f <= b for a, b in self.deep)))
+        n = len(poses)
+        room = [[0.0] * 6 for _ in range(n)]
+
+        fixed = {n - 1, n - 2}
+
+        def cost(i, u):
+            c = _crowded(poses[i][0], u, poses[i][1])
+            for k in range(6):
+                for a, b, e in ((i - 2, i - 1, 1), (i - 1, i + 1, -2), (i + 1, i + 2, 1)):
+                    if 0 <= a and b < n:
+                        d = u[k] + room[a][k] - 2 * room[b][k] if e == 1 and b < i else \
+                            room[a][k] + room[b][k] - 2 * u[k] if e == -2 else u[k] - 2 * room[a][k] + room[b][k]
+                        c += 3.5 * d * d
+            return c
+        for turn in range(26):
+            size = 0.3 if turn < 6 else 0.12 if turn < 16 else 0.04
+            for i in (range(n) if turn % 2 else range(n - 1, -1, -1)):
+                u = room[i]
+                if i in fixed:
+                    continue
+                now = cost(i, u)
+                if now < 1e-4:
+                    continue
+                for k in range(6):
+                    for way in (size, -size):
+                        u[k] += way
+                        then = cost(i, u)
+                        if then < now:
+                            now = then
+                            break
+                        u[k] -= way
+        self.room = room
+        return room
+
+    def _given(self, pose, frame):
+        room, x = self._roomy(), frame / self.STEP
+        return _give(pose, _spline([tuple(u) for u in room], min(x, len(room) - 1.001)))
+
+    def sample(self, frame, resolved=True, bare=False):
         pose = super().sample(frame, resolved)
         if not resolved:
             return pose
@@ -204,20 +307,15 @@ class Blade(Clip):
             pose[side.lower() + "_knee"] = _carried((0, -1, 0), (0.22 if side == "Right" else -0.22, 0, -1), leg)
         # the weight of the body may have moved the hands since they were placed
         before = R.torso(super().sample(frame)["hips"], pose["chest"])[1]
-        pose["right"] = self._hold(upper * (before.inv() * pose["right"]), pose, upper, frame)
-        if nudged:
-            return upper.inv() * pose["right"], pose, upper
-        # what the limits did to the hands is spread over the frames around it, so nothing is pushed away in one frame
-        at, total = (0, 0, 0), 0
-        for off, weight in ((-3, 1), (-2, 2), (-1, 3), (0, 4), (1, 3), (2, 2), (3, 1)):
-            if 0 <= frame + off <= self.length:
-                at = R.add(at, R.mul(self._nudge(frame + off), weight))
-                total += weight
-        own = (upper.inv() * pose["right"]).p
-        moved = R.sub(R.mul(at, 1 / total), self._nudge(frame))
-        pose["right"] = self._hold(pose["right"].at(upper.point(R.add(own, moved))), pose, upper, frame, False)
+        for name in ("right", "left"):
+            pose[name] = upper * (before.inv() * pose[name])
+        if bare:
+            return pose
+        pose = self._given(pose, frame)
+        upper = R.torso(pose["hips"], pose["chest"])[1]
+        pose["right"] = self._hold(pose["right"], pose, upper, frame)
         if pose["grip"] < 1:
-            pose["left"] = self._near(upper * (before.inv() * pose["left"]), upper, "Left")
+            pose["left"] = self._near(pose["left"], upper, "Left")
         for side, s in (("Right", 1), ("Left", -1)):
             hand = pose[side.lower()]
             shoulder = upper.point(R.c0(side + "Shoulder"))
@@ -225,7 +323,9 @@ class Blade(Clip):
                 hand = pose["left"] = R.blend(hand, self._second(pose["right"], pose["grip_at"]), pose["grip"])
                 pose["grip"] = 0
             arm = upper.back(R.sub(hand.point(R.c1(side + "Wrist")), shoulder))
-            pose[side.lower() + "_elbow"] = _carried((0.25 * s, -0.35, -0.9), (0.6 * s, -0.8, 0), arm)
+            # told by way of an arm held out to the side, so the one direction without an answer is through the neck
+            pole = _carried((0.25 * s, -0.35, -0.9), (0.6 * s, -0.8, 0), (0.85 * s, -0.2, -0.5))
+            pose[side.lower() + "_elbow"] = _carried((0.85 * s, -0.2, -0.5), pole, arm)
         return pose
 
     def _stand(self, keys, frame, ride):
@@ -287,14 +387,8 @@ class Blade(Clip):
         near = max(0.66, min(reach, far))
         return hand if near == far else hand.at(R.sub(hand.p, R.mul(away, 1 - near / far)))
 
-    def _hold(self, hand, pose, upper, frame, roomy=True):
+    def _hold(self, hand, pose, upper, frame):
         free = any(a <= frame <= b for a, b in self.deep)
-        # the handle goes round the chest, not into it
-        for behind, share in ((1.6, 1), (pose["grip_at"], pose["grip"])):
-            at = upper.back(R.sub(hand.point((0, 0, behind)), upper.p))
-            deep = min(at[2] + 0.66, 0.4 - at[2], 0.5, 1.05 - abs(at[0]), 0.95 - abs(at[1]))
-            if deep > 0 and roomy:
-                hand = hand.at(R.sub(hand.p, R.mul(upper.z, deep * share)))
         for _ in range(40):
             low = hand.p[1] - hand.z[1] * FAR - FLOOR
             if low < 0 and not free:
@@ -311,7 +405,7 @@ class Blade(Clip):
                 far, most = R.size(away), ARM + 1.6 * (1 - pose["grip"])
                 if far > most:
                     hand = hand.at(R.sub(hand.p, R.mul(away, 1 - most / far)))
-        return hand
+        return hand if free else hand.at(R.add(hand.p, (0, max(0, FLOOR - hand.p[1] + hand.z[1] * FAR), 0)))
 
 
 def _thin(values, rebuild, off, fine, still=()):
@@ -349,7 +443,7 @@ def _pack(clip, frames, plain=C.pack):
             quats.append(tuple(-v for v in q) if quats and sum(i * j for i, j in zip(quats[-1], q)) < 0 else q)
         leg = name.endswith(("Hip", "Knee", "Ankle"))
         still = down["Right" if name.startswith("Right") else "Left"] if leg else down["Right"] | down["Left"] if name == "Root" else ()
-        fine = 0.11 if name == "Root" else 0.18 if leg else 1.1 if name.startswith("Right") else 1.6
+        fine = 0.11 if name == "Root" else 0.2 if leg else 2.0 if name.startswith("Right") else 3
         keep = _thin(quats, R.slerp, R.quat_angle, fine, still)
         raw["joints"][name] = [n for i in keep for n in [i] + [round(v * C.QUAT) for v in quats[i]]]
     places = [t["Root"].p for t in frames]
@@ -386,63 +480,63 @@ def m1_1():
     c.mark("step", 28)
     c.cut(23, 32, 39,
           [((0.9, 1.1, 0.3), (0.42, 0.05, 0.9)), ((0.95, 1.4, -0.2), (0.66, 0.74, 0.1)), ((0.8, 1.1, -0.9), (0.45, 0.5, -0.74))],
-          ((0.15, 0.4, -1.35), (-0.42, -0.26, -0.87)),
-          [((-0.75, 0.15, -0.8), (-0.97, -0.22, -0.05))], power=2.2)
+          ((0.95, 0.4, -1.75), (0.22, -0.24, -0.94)),
+          [((0.1, 0.15, -1.75), (-0.85, -0.28, -0.42)), ((-0.75, 0.15, -1.3), (-0.8, -0.22, 0.56))], power=2.2)
     c.mark("trail_on", 26)
-    c.key(30, "in", hips=(-0.1, -0.85, -0.5, -10, 24, -5))
-    c.key(32, "in", chest=(-16, 14, -9), head=(4, -6, 4))
-    c.key(38, "out", hips=(-0.2, -1.0, -0.6, -12, 38, -6), chest=(-20, 34, -12), right_foot=ball(0.95, 0.75, -30, 38))
+    c.key(31, "in", hips=(-0.1, -0.85, -0.5, -8, 6, -4))
+    c.key(33, "in", chest=(-10, 4, -6), head=(4, -6, 4))
+    c.key(38, "out", hips=(-0.2, -0.95, -0.6, -12, 34, -6), chest=(-20, 20, -12), right_foot=ball(0.95, 0.75, -30, 38))
     c.mark("trail_off", 38)
-    c.key(31, grip=1, left=HIP)
-    c.key(37, "inout", grip=0)
+    c.key(28, grip=1, left=HIP)
+    c.key(36, "inout", grip=0)
     c.key(41, "out", left=BACK)
     c.key(54, left=((-1.7, -0.4, 0.38), (-0.25, -0.15, -1), FREE))
     c.key(30, right_foot=ball(0.95, 0.75, -48))
-    c.key(54, "linear", hips=(-0.2, -0.95, -0.56, -11, 34, -5), chest=(-18, 31, -11), head=(4, -4, 3),
-          right=((-0.72, 0.18, -0.8), (-0.97, -0.24, 0.03)), left_foot=ball(-0.65, -1.85, 14), right_foot=ball(0.95, 0.75, -30, 38))
+    c.key(54, "linear", hips=(-0.26, -1.05, -0.62, -13, 39, -7), chest=(-23, 26, -14), head=(4, -4, 3),
+          right=((-0.8, 0.02, -1.25), (-0.72, -0.27, 0.64)), left_foot=ball(-0.65, -1.85, 14), right_foot=ball(0.95, 0.75, -30, 38))
     c.mark("recover", 54)
-    c.key(70, hips=(-0.05, -0.5, -0.2, -3, 6, -1), chest=(-6, 12, -2), right=((0.2, 0.15, -1.2), (-0.6, 0.45, -0.66)))
+    c.key(70, hips=(-0.05, -0.5, -0.2, -3, 6, -1), chest=(-6, 12, -2), right=((0.35, 0.15, -1.6), (-0.75, 0.4, -0.5)))
     c.key(68, right_foot=HOME_R)
     c.key(72, left_foot=ball(-0.65, -1.85, 14))
     c.key(80, right=((0.7, 0.2, -1.25), (-0.25, 0.9, -0.35)))
     c.key(88, left_foot=HOME_L, right=((1.1, 0.2, -1.2), (0.05, 0.99, 0.05)))
     c.guard(96, "inout")
-    return c
+    return c.hurry(54, 0.86)
 
 
 def m1_2():
     """Out of the low left the blade is dragged behind the hip and ripped up through the front to the high right."""
     c = Blade("m1_2", 94)
     c.start_from(m1_1(), 54)
-    c.key(8, "out", hips=(-0.3, -1.05, -0.2, -8, 54, -7), chest=(-14, 42, -8))
-    c.key(12, "out", right=((-0.95, 0.1, -0.35), (-0.72, -0.35, 0.6)))
-    c.key(19, "linear", hips=(-0.34, -1.12, -0.1, -8, 60, -8), chest=(-15, 46, -9), head=(2, -10, 4))
+    c.key(8, "out", hips=(-0.32, -1.12, -0.2, -9, 54, -9), chest=(-18, 30, -12))
+    c.key(12, "out", right=((-1.05, 0.05, -0.8), (-0.52, -0.24, 0.82)))
+    c.key(19, "linear", hips=(-0.4, -1.2, -0.05, -10, 66, -11), chest=(-22, 38, -14), head=(2, -10, 4))
     c.mark("windup", 12)
     c.key(8, right_foot=ball(0.95, 0.75, -30, 38), left_foot=ball(-0.65, -1.85, 14))
-    c.key(21, right_foot=ball(0.95, -1.35, -28))
+    c.key(21, right_foot=ball(0.95, -1.95, -24))
     c.mark("step", 21)
     c.cut(19, 29, 37,
-          [((-0.9, 0.05, -0.2), (-0.6, -0.34, 0.72)), ((-1.0, 0.05, -0.75), (-0.96, -0.28, -0.05)), ((-0.35, 0.2, -1.25), (-0.62, 0.0, -0.78))],
-          ((0.55, 0.7, -1.15), (0.28, 0.44, -0.86)),
-          [((1.2, 1.35, -0.4), (0.82, 0.56, -0.05)), ((1.15, 1.35, 0.1), (0.72, 0.45, 0.55))], power=2.2)
+          [((-1.0, 0.05, -0.75), (-0.45, -0.3, 0.84)), ((-0.8, 0.0, -1.3), (-0.96, -0.28, -0.05)), ((0.3, 0.1, -1.75), (-0.62, -0.08, -0.78))],
+          ((1.2, 0.75, -1.5), (0.22, 0.42, -0.88)),
+          [((1.65, 1.35, -0.8), (0.8, 0.58, 0.1)), ((1.5, 1.4, -0.35), (0.42, 0.45, 0.79))], power=2.2)
     c.mark("trail_on", 23)
-    c.key(27, "in", hips=(0.1, -0.5, -0.7, 2, -8, 4))
-    c.key(29, "in", chest=(6, -16, 8), head=(-2, 4, -4))
+    c.key(28, "in", hips=(0.15, -0.55, -1.05, 6, 4, 5))
+    c.key(29, "in", chest=(14, -6, 10), head=(-2, 4, -4))
     c.key(18, grip=0, left=HIP)
     c.key(27, "inout", grip=1)
-    c.key(35, "out", hips=(0.2, -0.3, -0.72, 6, -30, 5), chest=(14, -40, 12), left_foot=ball(-0.65, -1.0, 6, 40), head=(-4, 10, -6))
+    c.key(35, "out", hips=(0.25, -0.35, -1.15, 9, -22, 6), chest=(20, -30, 13), left_foot=ball(-0.65, -0.55, 0, 45), head=(-4, 10, -6))
     c.key(24, left_foot=ball(-0.65, -1.85, 14))
     c.mark("trail_off", 36)
-    c.key(52, "linear", hips=(0.2, -0.38, -0.68, 5, -27, 4), chest=(12, -36, 11), head=(-3, 8, -5),
-          right=((1.15, 1.28, 0.12), (0.72, 0.38, 0.62)), right_foot=ball(0.95, -1.35, -28), left_foot=ball(-0.65, -1.0, 6, 40))
+    c.key(52, "linear", hips=(0.27, -0.45, -1.1, 6, -28, 5), chest=(15, -37, 11), head=(-3, 8, -5),
+          right=((1.45, 1.22, -0.2), (0.45, 0.3, 0.84)), right_foot=ball(0.95, -1.95, -24), left_foot=ball(-0.65, -0.55, 0, 45))
     c.mark("recover", 52)
     c.key(68, hips=(0.08, -0.32, -0.3, 1, -18, 1), chest=(3, -10, 4), right=((1.15, 0.6, -0.55), (0.35, 0.75, 0.55)))
-    c.key(64, right_foot=ball(0.95, -1.35, -28))
+    c.key(62, right_foot=ball(0.95, -1.95, -24))
     c.key(80, right_foot=HOME_R)
     c.key(70, left_foot=ball(-0.6, -0.9, 0), grip=1)
     c.key(82, grip=0)
     c.guard(94, "inout")
-    return c
+    return c.hurry(52, 0.86)
 
 
 def m1_3():
@@ -456,36 +550,39 @@ def m1_3():
     c.key(18, "out", hips=(0.28, -0.95, 0.45, 3, -52, 2), chest=(2, -44, 2), head=(0, 10, 0),
           right=((1.15, 0.8, 1.1), (-0.1, 0.0, -1), (0.15, -1, 0)), left=((0.15, 0.55, -2.0), (-0.3, 0.95, 0.0)))
     c.mark("windup", 18)
-    c.key(28, "linear", hips=(0.3, -1.05, 0.55, 4, -56, 2), chest=(2, -47, 2), head=(0, 12, 0),
-          right=((1.2, 0.75, 1.15), (-0.06, -0.02, -1), (0.15, -1, 0)), left=((0.15, 0.5, -2.05), (-0.3, 0.95, 0.0)))
-    c.key(4, right_foot=ball(0.95, -1.35, -28), left_foot=ball(-0.65, -1.0, 6, 40))
-    c.key(16, right_foot=ball(0.75, 1.0, -62))
-    c.key(17, left_foot=ball(-0.65, -1.0, 6, 40))
+    c.key(28, "linear", hips=(0.32, -1.1, 0.8, 5, -62, 2), chest=(3, -52, 2), head=(0, 12, 0),
+          right=((1.3, 0.72, 1.35), (-0.06, -0.02, -1), (0.15, -1, 0)), left=((0.15, 0.5, -2.05), (-0.3, 0.95, 0.0)))
+    c.key(4, right_foot=ball(0.95, -1.95, -24), left_foot=ball(-0.65, -0.55, 0, 45))
+    c.key(16, right_foot=ball(0.75, 0.6, -62))
+    c.key(15, left_foot=ball(-0.65, -0.55, 0, 45))
     c.key(24, left_foot=ball(-0.55, -0.95, 0, 14))
-    c.key(34, left_foot=ball(-0.45, -2.45, 4))
-    c.key(32, right_foot=ball(0.75, 1.0, -62))
+    c.key(34, left_foot=ball(-0.45, -2.1, 4))
+    c.key(32, right_foot=ball(0.75, 0.6, -62))
     c.mark("step", 34)
-    c.key(35, "in", hips=(0.05, -0.95, -0.9, -10, 12, 0))
-    c.key(37, "in", chest=(-9, 28, -4), head=(4, -12, 2))
-    c.key(41, "out", hips=(0.0, -1.05, -1.2, -13, 20, 0), chest=(-12, 38, -5))
-    c.drive(28, 36, (1.05, 0.5, -1.2), (1.75, 0.5, -1.15), lambda x: (-0.06 + 0.02 * x, -0.02 + 0.08 * x, -1), (0.15, -1, 0))
+    for f, z, turn, lean in ((33, 0.4, -30, 0), (34, 0.08, -15, -2), (35, -0.33, -3, -5), (36, -0.85, 5, -8)):
+        c.key(f, "linear", hips=(0.17 - 0.08 * (f - 32), -1.05 + 0.06 * (f - 32), z, lean, turn, 1 + 0.75 * (f - 32)))
+    for f, yaw, lean in ((31, -46, 2), (32, -40, 1), (33, -30, 0), (34, -15, -2), (35, 0, -4)):
+        c.key(f, "linear", chest=(lean, yaw, 2))
+    c.key(36, "linear", chest=(-6, 9, 3), head=(4, -12, 6))
+    c.key(41, "out", hips=(-0.2, -0.9, -0.95, -13, 20, 6), chest=(-10, 20, 4))
+    c.thrust(28, 36, (1.3, 0.72, 1.35), (1.35, 0.5, -1.7), (-0.02, -0.02, -1), (0.2, 0.03, -1), (0.15, -1, 0))
     c.mark("hit1", 36)
     c.key(28, left=((0.15, 0.5, -2.05), (-0.3, 0.95, 0.0)))
     c.key(37, "in", left=((-1.0, 0.1, 0.3), (-0.3, 0.3, -0.6)))
-    c.mark("trail_on", 31)
+    c.mark("trail_on", 30)
     c.key(42, "out", left=((-1.3, 0.5, 1.2), (-0.5, 0.2, -0.6)))
-    c.key(41, "out", right_foot=ball(0.75, 1.0, -40, 46), path="root", right=((0.62, 0.35, -2.05), (-0.05, 0.1, -1), (0.15, -1, 0)))
+    c.key(41, "out", right_foot=ball(0.75, 0.6, -40, 46), path="root", right=((1.25, 0.42, -1.95), (0.2, 0.05, -1), (0.15, -1, 0)))
     c.mark("trail_off", 42)
-    c.key(57, "linear", hips=(0.0, -1.0, -1.12, -12, 17, 0), chest=(-11, 37, -5), path="root",
-          right=((0.63, 0.32, -1.98), (-0.05, 0.07, -1), (0.15, -1, 0)), left=((-1.28, 0.45, 1.15), (-0.5, 0.2, -0.6)),
-          left_foot=ball(-0.45, -2.45, 4), right_foot=ball(0.75, 1.0, -40, 46))
+    c.key(57, "linear", hips=(-0.2, -1.0, -0.9, -14, 23, 6), chest=(-13, 23, 3), path="root",
+          right=((1.22, 0.3, -1.85), (0.18, -0.04, -1), (0.15, -1, 0)), left=((-1.28, 0.45, 1.15), (-0.5, 0.2, -0.6)),
+          left_foot=ball(-0.45, -2.1, 4), right_foot=ball(0.75, 0.6, -40, 46))
     c.mark("recover", 57)
     c.key(74, hips=(0.0, -0.5, -0.35, -3, 0, 0), chest=(-3, 6, 0), right=((0.9, 0.15, -1.15), (-0.1, 0.55, -0.8)), left=((-1.5, -0.4, 0.1), (0, -0.1, -1)))
     c.key(72, right_foot=HOME_R)
-    c.key(74, left_foot=ball(-0.45, -2.45, 4))
+    c.key(74, left_foot=ball(-0.45, -2.1, 4))
     c.key(90, left_foot=HOME_L)
     c.guard(100, "inout")
-    return c
+    return c.hurry(57, 0.86)
 
 
 def m1_4():
@@ -499,26 +596,27 @@ def m1_4():
     # the azimuth of the blade, in degrees to the left of straight ahead: everything else follows from it
     def blade(f):
         if f <= 27:
-            return -112 + 124 * ((f - 16) / 11) ** 2.1
+            return -128 + 86 * ((f - 16) / 11) ** 3.6
         if f <= 46:
             w = (f - 27) / 19
-            return 12 + 370 * (0.72 * w + 0.28 * w ** 3)
+            return -42 + 360 * (0.48 * w + 0.52 * w ** 3.7)
         w = (f - 46) / 9
-        return 382 + 76 * (1 - (1 - w) ** 2.4)
+        return 318 + 150 * (1 - (1 - w) ** 2.2)
     for f in range(16, 56):
         a = blade(f)
         # the body leads while it hauls and is caught up by the blade on both hits
         late = 26 * (1 - _smooth((f - 21) / 6)) if f <= 27 else 26 * _smooth((f - 28) / 5) * (1 - _smooth((f - 40) / 6))
         heading = a + late - 6 * _smooth((f - 46) / 9)
-        twist = -34 + 50 * _smooth((f - 19) / 8) if f <= 27 else 16 - 26 * _smooth((f - 28) / 5) + 40 * _smooth((f - 41) / 7)
+        twist = -34 + 50 * _smooth((f - 19) / 8) if f <= 27 else 16 - 26 * _smooth((f - 28) / 5) + 30 * _smooth((f - 41) / 7)
         low = _smooth((f - 34) / 11)
         x = _smooth((f - 16) / 11)
         c.key(f, "linear", pin=True, chest=(2 - 8 * x - 14 * low, twist, 3 - 6 * x),
-              hips=(0.15 - 0.2 * x, -0.85 - 0.35 * low, -0.3 - 0.15 * x, -8 * x - 4 * low, heading - twist, 3 - 6 * x))
-        up = 0.04 - 0.36 * low
+              hips=(0.15 - 0.2 * x, -0.85 - 0.15 * low, -0.3 - 0.15 * x, -8 * x - 4 * low, heading - twist, 3 - 6 * x))
+        up = 0.04 - 0.37 * low
         flat, r, h = (1 - up * up) ** 0.5, radians(a), radians(heading + (a - heading) * 0.7)
         out = 1.3 + 0.1 * low
-        right = ((-sin(h) * out, 0.42 - 0.12 * low, -cos(h) * out), (-sin(r) * flat, up, -cos(r) * flat), (-cos(r), 0, sin(r)))
+        near = 0.95 * _smooth((f - 17) / 6) * (1 - 0.6 * _smooth((f - 47) / 7))
+        right = ((-sin(h) * out + cos(h) * near, 0.42 - 0.3 * low, -cos(h) * out - sin(h) * near), (-sin(r) * flat, up, -cos(r) * flat), (-cos(r), 0, sin(r)))
         c.key(f, "linear", pin=True, right=right)
         yaw = heading - twist
         if 20 <= f <= 46:
@@ -527,37 +625,39 @@ def m1_4():
             t, up_ = radians(yaw), sin(3.1416 * (f - 28) / 16) ** 0.6 * 0.5
             near = _smooth((f - 28) / 7)
             c.key(f, "linear", right_foot=ball(0.75 + (cos(t) * 0.95 + sin(t) * 0.75 - 0.8) * near,
-                                               1.0 + (cos(t) * 0.75 - sin(t) * 0.95 - 1.4) * near, yaw - 30, 34 - 24 * near, up_))
+                                               0.6 + (cos(t) * 0.75 - sin(t) * 0.95 - 1.0) * near, yaw - 30 + 15 * near, 34 - 24 * near, up_))
     end = right
     c.mark("windup", 16)
     c.mark("hit1", 27)
     c.mark("hit2", 46)
     c.mark("trail_on", 21)
     c.mark("trail_off", 54)
-    c.key(5, left_foot=ball(-0.45, -2.45, 4), right_foot=ball(0.75, 1.0, -40, 46))
+    c.key(5, left_foot=ball(-0.45, -2.1, 4), right_foot=ball(0.75, 0.6, -40, 46))
     c.key(16, left_foot=ball(-0.45, -1.3, -20, 10))
-    c.key(14, right_foot=ball(0.75, 1.0, -46, 20))
-    c.key(28, right_foot=ball(0.75, 1.0, -30, 34))
-    c.key(45, right_foot=ball(0.95, 0.7, 322, 12))
+    c.key(14, right_foot=ball(0.75, 0.6, -46, 20))
+    c.key(28, right_foot=ball(0.75, 0.6, -30, 34))
+    c.key(46, right_foot=ball(0.55, 0.85, 305, 12))
     c.mark("step", 45)
     c.key(20, "inout", gaze=1)
     c.key(29, "inout", gaze=0, head=(0, 20, 0))
     c.key(40, "inout", gaze=0, head=(0, 34, 0))
     c.key(47, "inout", gaze=1, head=(6, -4, 0))
-    c.key(43, grip=1, left=HIP)
-    c.key(50, "inout", grip=0)
+    c.key(18, grip=1, left=HIP)
+    c.key(26, "inout", grip=0, left=BACK)
+    c.key(46, left=BACK)
     c.key(55, "out", left=BACK)
-    c.key(68, "linear", left=((-1.7, -0.4, 0.38), (-0.25, -0.15, -1), FREE), hips=(-0.06, -1.14, -0.42, -11, 420, -3), chest=(-19, 27, -3), head=(5, -3, 0),
-          right=(R.add(end[0], (0, 0.04, 0)), R.add(end[1], (0, 0.03, 0.05)), end[2]),
-          left_foot=ball(-0.45, -1.3, 372, 10), right_foot=ball(0.95, 0.7, 322, 30))
+    c.key(68, "linear", left=((-1.7, -0.4, 0.38), (-0.25, -0.15, -1), FREE), hips=(-0.1, -1.06, -0.46, -12, 398, -4), chest=(-24, 22, -6), head=(5, -3, 0),
+          right=(R.add(end[0], (0.1, -0.12, -0.35)), R.add(end[1], (0.12, -0.02, 0.12)), end[2]),
+          left_foot=ball(-0.45, -1.3, 350, 10), right_foot=ball(0.55, 0.85, 305, 24))
     c.mark("recover", 68)
-    c.key(86, hips=(-0.05, -0.55, -0.15, -4, 366, -1), chest=(-6, 12, -2), right=((0.0, 0.2, -1.3), (-0.7, 0.4, -0.55)))
-    c.key(84, right_foot=ball(0.95, 0.7, 322, 30), left_foot=ball(-0.45, -1.3, 372, 10))
+    c.key(86, hips=(-0.05, -0.55, -0.15, -4, 366, -1), chest=(-6, 12, -2), right=((0.35, 0.2, -1.6), (-0.75, 0.4, -0.5)))
+    c.key(74, right_foot=ball(0.55, 0.85, 305, 24))
+    c.key(80, left_foot=ball(-0.45, -1.3, 350, 10))
     c.key(97, right_foot=(0.65, 0.4, 0, 345, 0))
     c.key(102, left_foot=(-0.6, -0.5, 0, 360, 0))
     c.key(101, right=((0.85, 0.2, -1.2), (-0.12, 0.95, -0.25)))
     c.guard(118, "inout", turns=1, right_foot=(0.65, 0.4, 0, 345, 0), left_foot=(-0.6, -0.5, 0, 360, 0))
-    return c
+    return c.hurry(68, 0.84)
 
 
 def _unturned(clip):
@@ -581,7 +681,7 @@ def m1_5():
     c.key(29, "out", hips=(0.05, 0.0, 0.35, 13, -12, 0), chest=(22, -8, 2), head=(-12, 4, 0), right=((0.75, 1.8, -0.3), (0.36, 0.1, 0.93)))
     c.mark("windup", 29)
     c.key(40, "linear", hips=(0.05, 0.06, 0.42, 16, -15, 0), chest=(26, -10, 2), head=(-14, 5, 0))
-    c.key(8, right_foot=ball(0.95, 0.7, -38, 30), left_foot=ball(-0.45, -1.3, 12, 10))
+    c.key(8, right_foot=ball(0.55, 0.85, -55, 24), left_foot=ball(-0.45, -1.3, -10, 10))
     c.key(20, right_foot=ball(0.7, 0.75, -30))
     c.key(24, left_foot=ball(-0.45, -1.3, 10, 14))
     c.key(38, left_foot=ball(-0.5, -1.45, 0, 0, 1.25))
@@ -589,32 +689,34 @@ def m1_5():
     c.key(48, left_foot=ball(-0.5, -2.05, 4))
     c.mark("step", 48)
     c.cut(40, 50, 56,
-          [((0.75, 1.75, -0.2), (0.38, -0.12, 0.92)), ((0.5, 1.95, -0.45), (0.16, 0.88, 0.45)), ((0.2, 1.5, -1.0), (0.03, 0.8, -0.6))],
-          ((0.1, 0.35, -1.45), (-0.02, -0.36, -0.93)),
-          [((0.05, 0.27, -1.4), (-0.02, -0.38, -0.92))], power=2.1)
+          [((0.75, 1.75, -0.2), (0.38, -0.12, 0.92)), ((0.5, 1.95, -0.45), (0.16, 0.88, 0.45)), ((0.9, 1.5, -1.3), (0.04, 0.8, -0.6))],
+          ((1.15, 0.3, -1.95), (0.42, -0.33, -0.85)),
+          [((1.15, 0.22, -1.95), (0.43, -0.36, -0.83))], power=2.1)
     c.mark("trail_on", 43)
-    c.key(48, "in", hips=(0.0, -0.75, -0.65, -14, 4, 0))
-    c.key(50, "in", chest=(-30, 4, 0), head=(10, 0, 0))
-    c.key(54, "out", hips=(0.0, -1.2, -0.75, -18, 8, 0), chest=(-36, 4, 0), head=(12, 0, 0))
+    c.key(37, grip=1, left=((-0.7, 0.2, -1.5), (0, -0.2, -1), FREE))
+    c.key(50, "inout", grip=0)
+    c.key(56, "out", left=((-1.9, 0.1, 0.5), (-0.3, -0.05, -1), FREE))
+    c.key(48, "in", hips=(-0.2, -0.75, -0.75, -14, 14, 4))
+    c.key(51, "in", chest=(-26, 14, 4), head=(10, 0, 0))
+    c.key(54, "out", hips=(-0.25, -1.1, -0.85, -18, 20, 5), chest=(-32, 18, 5), head=(12, 0, 0))
     c.key(42, right_foot=ball(0.7, 0.75, -30, 20))
     c.key(50, right_foot=ball(0.7, 0.75, -30, 45))
     c.mark("trail_off", 54)
     # the ground throws the blade back a little and the body feels it
-    c.key(59, "out", right=((0.05, 0.35, -1.42), (-0.02, -0.26, -0.96)), hips=(0.0, -1.1, -0.72, -16, 7, 0), chest=(-31, 4, 0))
-    c.key(64, "in", right=((0.05, 0.25, -1.4), (-0.02, -0.4, -0.92)), hips=(0.0, -1.18, -0.75, -17, 7, 0), chest=(-35, 4, 0))
-    c.key(76, "linear", right=((0.05, 0.27, -1.4), (-0.02, -0.4, -0.92)), hips=(0.0, -1.12, -0.7, -16, 6, 0), chest=(-32, 4, 0),
+    c.key(59, "out", right=((1.15, 0.42, -1.95), (0.44, -0.2, -0.87)), hips=(-0.25, -1.0, -0.82, -16, 19, 5), chest=(-27, 17, 5))
+    c.key(64, "in", right=((1.15, 0.24, -1.95), (0.43, -0.36, -0.83)), hips=(-0.25, -1.12, -0.86, -18, 20, 5), chest=(-32, 18, 5))
+    c.key(76, "linear", right=((1.12, 0.3, -1.85), (0.45, -0.34, -0.83)), hips=(-0.22, -1.18, -0.82, -19, 18, 5), chest=(-36, 15, 5), left=((-1.75, -0.1, 0.35), (-0.3, -0.1, -1), FREE),
           head=(8, 0, 0), left_foot=ball(-0.5, -2.05, 4), right_foot=ball(0.7, 0.75, -30, 45))
     c.mark("recover", 76)
     # and it has to be pulled out again
-    c.key(92, hips=(0.1, -0.7, -0.1, 3, -18, 1), chest=(2, -14, 2), head=(0, 4, 0), right=((0.9, 0.1, -1.05), (0.25, -0.05, -0.96)))
+    c.key(92, hips=(0.1, -0.7, -0.1, 3, -18, 1), chest=(2, -14, 2), head=(0, 4, 0), right=((1.3, 0.15, -1.4), (0.2, -0.05, -0.97)))
     c.key(88, right_foot=HOME_R)
     c.key(92, left_foot=ball(-0.5, -2.05, 4))
     c.key(108, left_foot=HOME_L)
-    c.key(76, grip=1)
-    c.key(86, "inout", grip=0, left=HIP)
+    c.key(92, left=HIP)
     c.key(112, hips=(0.05, -0.35, 0.0, 2, -16, 1), chest=(2, -4, 2), right=((1.2, 0.1, -1.0), (0.35, 0.8, -0.35)))
     c.guard(132, "inout")
-    return c
+    return c.hurry(76, 0.82)
 
 
 def q():
@@ -636,19 +738,19 @@ def q():
     c.key(10, right_foot=HOME_R)
     c.key(20, right_foot=ball(0.75, -1.95, -12))
     c.mark("step", 20)
-    c.cut(16, 25, 33,
+    c.cut(17, 25, 33,
           [((-0.85, 0.7, -0.35), (-0.45, 0.2, 0.87)), ((-1.0, 0.6, -0.8), (-0.98, 0.1, -0.05)), ((-0.3, 0.5, -1.3), (-0.65, 0.03, -0.75))],
-          ((0.8, 0.5, -1.35), (0.4, 0.0, -0.92)),
-          [((1.8, 0.6, -0.5), (0.95, 0.05, -0.1)), ((2.0, 0.75, 0.6), (0.6, 0.12, 0.8))], power=2.1)
-    c.mark("trail_on", 18)
-    c.key(23, "in", hips=(0.1, -0.95, -0.6, -8, -8, 4))
-    c.key(25, "in", chest=(-6, -16, 5), head=(2, 6, -2))
+          ((1.45, 0.7, -1.55), (0.55, 0.06, -0.83)),
+          [((1.8, 0.6, -0.5), (0.95, 0.05, -0.1)), ((2.0, 0.75, 0.6), (0.6, 0.12, 0.8))], power=2.7)
+    c.mark("trail_on", 19)
+    c.key(24, "in", hips=(0.1, -0.95, -0.75, -6, -8, 3))
+    c.key(25, "in", chest=(0, -18, 5), head=(2, 6, -2))
     c.key(32, "out", hips=(0.2, -1.1, -0.7, -9, -24, 6), chest=(4, -34, 8), head=(2, 14, -5), left_foot=ball(-0.9, 0.35, 20, 40),
           left=((-2.2, 0.9, 0.3), (-0.2, 0.4, -1), FREE))
     c.key(23, left_foot=ball(-0.9, 0.35, 40))
     c.mark("trail_off", 33)
-    c.key(48, "linear", hips=(0.2, -1.04, -0.66, -8, -22, 5), chest=(3, -31, 7), head=(2, 12, -5),
-          right=((2.0, 0.66, 0.56), (0.62, 0.06, 0.78)), left=((-2.2, 0.8, 0.3), (-0.2, 0.35, -1), FREE),
+    c.key(48, "linear", hips=(0.24, -1.16, -0.68, -9, -29, 7), chest=(1, -38, 10), head=(2, 12, -5),
+          right=((1.95, 0.48, 0.62), (0.5, -0.03, 0.86)), left=((-2.15, 0.65, 0.4), (-0.2, 0.25, -1), FREE),
           right_foot=ball(0.75, -1.95, -12), left_foot=ball(-0.9, 0.35, 20, 40))
     c.mark("recover", 48)
     c.key(66, hips=(0.08, -0.45, -0.25, -2, -18, 1), chest=(-2, -6, 3), right=((1.5, 0.3, -0.3), (0.5, 0.5, 0.7)),
@@ -658,7 +760,7 @@ def q():
     c.key(66, left_foot=ball(-0.9, 0.35, 20, 0))
     c.key(80, left_foot=HOME_L)
     c.guard(86, "inout")
-    return c
+    return c.hurry(48, 0.74)
 
 
 def e():
@@ -679,20 +781,20 @@ def e():
     c.mark("step", 37)
     c.cut(30, 44, 53,
           [((0.95, 0.05, 0.65), (0.3, -0.36, 0.87)), ((1.35, 0.0, -0.1), (0.95, -0.34, 0.2)), ((1.0, 0.0, -0.9), (0.75, -0.34, -0.6))],
-          ((0.4, 0.5, -1.5), (0.1, 0.28, -0.95)),
-          [((0.25, 1.2, -1.2), (0.03, 0.72, -0.66)), ((0.25, 1.75, -0.5), (0.03, 0.97, 0.15))], power=2.4, settle=2.2)
+          ((1.2, 0.55, -1.7), (0.16, 0.3, -0.94)),
+          [((1.05, 1.4, -1.35), (0.08, 0.74, -0.66)), ((0.8, 1.85, -0.6), (0.05, 0.97, 0.15))], power=2.4, settle=2.2)
     c.mark("scrape", 32)
     c.mark("trail_on", 34)
     c.key(41, "in", hips=(-0.05, -1.0, -0.45, -10, 2, -2))
-    c.key(44, "in", chest=(-10, 6, -3), head=(4, -4, 0))
+    c.key(44, "in", chest=(4, 8, -3), head=(-2, -4, 0))
     c.key(51, "out", hips=(0.0, 0.12, -0.85, 10, 4, 0), chest=(20, 2, 0), head=(-14, 0, 0),
           right_foot=ball(0.6, -0.55, -20, 45), left_foot=ball(-0.75, -1.95, 6, 40))
     c.key(42, right_foot=ball(1.0, 0.85, -58), left_foot=ball(-0.75, -1.95, 10))
     c.mark("trail_off", 54)
-    c.key(66, "linear", hips=(0.0, 0.04, -0.82, 9, 3, 0), chest=(18, 2, 0), head=(-12, 0, 0), right=((0.25, 1.7, -0.45), (0.05, 0.95, 0.25)),
+    c.key(66, "linear", hips=(0.0, 0.04, -0.82, 9, 3, 0), chest=(18, 2, 0), head=(-12, 0, 0), right=((0.75, 1.75, -0.45), (0.08, 0.92, 0.36)),
           left_foot=ball(-0.75, -1.95, 6, 36), right_foot=ball(0.6, -0.55, -20, 42))
     c.mark("recover", 66)
-    c.key(73, right=((0.75, 1.5, -0.7), (0.3, 0.92, 0.2)))
+    c.key(73, right=((0.9, 1.5, -0.7), (0.2, 0.86, 0.45)))
     c.key(80, hips=(0.0, -0.6, -0.6, -3, -8, 0), chest=(4, -10, 3), head=(0, 0, 0), right=((0.95, 1.0, -0.7), (0.4, 0.7, 0.55)),
           left_foot=ball(-0.75, -1.95, 6), right_foot=ball(0.6, -0.55, -20))
     c.key(94, hips=(0.05, -0.42, -0.25, -1, -14, 0), chest=(0, -2, 3), right=((1.15, 0.5, -0.75), (0.2, 0.7, 0.66)))
@@ -700,7 +802,7 @@ def e():
     c.key(92, left_foot=ball(-0.75, -1.95, 6))
     c.key(107, left_foot=HOME_L, grip=0)
     c.guard(120, "inout")
-    return c
+    return c.hurry(66, 0.88)
 
 
 def r():
@@ -709,39 +811,40 @@ def r():
     c.guard(0)
     c.key(4, "out", hips=(0.0, -0.5, 0.0, -6, -6, 0), chest=(-8, 0, 0), head=(6, 0, 0))
     c.key(6, grip=0)
-    c.key(18, "inout", grip=1)
-    c.key(9, right=((0.75, 0.3, -1.3), (0.0, 0.98, 0.15)))
-    c.key(20, "out", hips=(0.0, -1.3, 0.1, -6, 4, 0), chest=(-6, 2, 0), head=(-10, 0, 0), right=((0.2, 0.2, -1.5), (0.0, 0.98, -0.16)))
+    c.key(21, "inout", grip=1)
+    c.key(9, right=((0.6, 0.3, -1.4), (0.0, 0.98, 0.15)))
+    c.key(15, right=((0.3, 0.25, -1.5), (0.0, 0.99, 0.0)))
+    c.key(20, "out", hips=(0.0, -1.0, 0.1, -8, 10, 0), chest=(-12, 6, 0), head=(-18, 0, 0), right=((0.2, 0.2, -1.5), (0.0, 0.98, -0.16)))
     c.mark("windup", 20)
-    c.key(33, "linear", hips=(0.0, -1.42, 0.14, -8, 6, 0), chest=(-10, 2, 0), head=(-14, 0, 0), right=((0.2, 0.15, -1.5), (0.0, 0.98, -0.18)))
+    c.key(33, "linear", hips=(0.0, -1.1, 0.16, -10, 16, 0), chest=(-17, 10, 0), head=(-24, 0, 0), right=((0.2, 0.15, -1.5), (0.0, 0.98, -0.18)))
     c.key(3, right_foot=HOME_R, left_foot=HOME_L)
     c.key(14, right_foot=ball(0.65, 0.75, -10, 48), left_foot=ball(-0.65, -1.0, 4))
     c.key(33, right_foot=ball(0.65, 0.75, -10, 50), left_foot=ball(-0.65, -1.0, 4))
     c.cut(33, 42, 52,
           [((0.2, 0.15, -1.5), (0.0, 0.98, -0.18)), ((0.3, 0.35, -1.5), (0.05, 0.55, -0.83)), ((0.9, 0.5, -1.4), (0.5, -0.05, -0.86)), ((1.6, 0.9, -0.8), (0.95, 0.2, -0.2))],
-          ((1.95, 1.3, -0.1), (0.72, 0.58, 0.36)),
-          [((1.95, 1.4, 0.05), (0.62, 0.62, 0.46))], power=1.8)
+          ((2.0, 1.35, -0.2), (0.86, 0.5, 0.12)),
+          [((2.0, 1.75, 0.1), (0.62, 0.68, 0.4)), ((2.0, 1.6, 0.1), (0.7, 0.58, 0.42))], power=1.8)
     c.mark("trail_on", 36)
     c.key(33, grip=1)
     c.key(38, "inout", grip=0)
-    c.key(36, left=((-0.5, 0.2, -1.2), (0, 0.3, -1), FREE))
-    c.key(42, "in", left=((-2.2, 1.3, -0.4), (-0.2, 0.7, -0.7), FREE))
+    c.key(33, left=((-0.9, 0.2, -1.2), (0, 0.4, -0.9), FREE))
+    c.key(44, "in", left=((-2.45, 1.5, -0.1), (-0.75, 0.6, -0.3), FREE))
     c.key(39, "in", hips=(0.0, -0.2, -0.1, 4, 0, 0))
     c.key(42, "linear", hips=(0.0, 0.7, -0.15, 12, -2, 0))
     c.key(42, "in", chest=(24, -2, 0), head=(26, 0, 0))
-    c.key(52, "out", hips=(0.0, 1.55, -0.1, 16, -4, 0), chest=(30, -3, 0), head=(32, 0, 0), left=((-2.2, 1.45, -0.3), (-0.2, 0.75, -0.6), FREE))
+    c.key(52, "out", hips=(0.0, 1.55, -0.1, 16, -4, 0), chest=(30, -3, 0), head=(32, 0, 0), left=((-2.4, 1.85, 0.2), (-0.7, 0.7, -0.1), FREE))
     c.key(38, right_foot=ball(0.65, 0.75, -10, 50), left_foot=ball(-0.65, -1.0, 4, 30))
     c.key(46, left_foot=ball(-0.55, -1.15, 0, 0, 1.6), right_foot=ball(0.6, 0.95, -10, 0, 0.7))
     c.key(54, left_foot=ball(-0.55, -1.0, 0, 0, 2.5), right_foot=ball(0.6, 1.1, -10, 0, 1.4))
     c.mark("trail_off", 54)
-    c.key(66, "linear", hips=(0.0, 1.45, -0.05, 14, -4, 0), chest=(28, -3, 0), head=(29, 0, 0),
-          right=((1.95, 1.3, 0.05), (0.66, 0.56, 0.48)), left=((-2.2, 1.35, -0.3), (-0.2, 0.7, -0.65), FREE))
-    c.key(66, left_foot=ball(-0.55, -1.0, 0, 0, 2.35), right_foot=ball(0.6, 1.1, -10, 0, 1.3))
+    c.key(66, "linear", hips=(0.0, 1.35, 0.05, 9, -8, 0), chest=(22, -6, 0), head=(24, 0, 0),
+          right=((2.0, 1.2, 0.1), (0.78, 0.36, 0.5)), left=((-2.45, 1.45, 0.3), (-0.8, 0.55, -0.1), FREE))
+    c.key(66, left_foot=ball(-0.55, -0.7, 0, 0, 2.0), right_foot=ball(0.6, 1.35, -10, 0, 1.35))
     c.mark("recover", 66)
     c.key(77, "in", hips=(0.0, -0.1, 0.0, 2, -8, 0))
     c.key(77, left_foot=ball(-0.6, -0.9, 0), right_foot=ball(0.754, 0.014, -15))
     c.mark("land", 77)
-    c.key(85, "out", hips=(0.0, -0.95, -0.05, -8, -10, 0), chest=(-8, 0, 0), head=(4, 0, 0), right=((1.75, 0.4, -0.6), (0.7, 0.25, 0.65)),
+    c.key(83, "out", hips=(0.0, -1.0, -0.05, -8, -10, 0), chest=(-8, 0, 0), head=(4, 0, 0), right=((1.75, 0.4, -0.6), (0.7, 0.25, 0.65)),
           left=((-1.95, 0.0, -0.4), (0, 0, -1), FREE))
     c.key(102, hips=(0.0, -0.35, 0.0, -1, -12, 0), chest=(-2, 2, 1), right=((1.35, 0.15, -0.75), (0.35, 0.6, 0.65)), left=((-1.5, -0.6, -0.25), (0, -0.2, -1), FREE))
     c.guard(122, "inout")
@@ -756,52 +859,63 @@ def c_():
     c.key(2, grip=0)
     c.key(11, "inout", grip=1)
     c.key(12, "out", hips=(0.1, -1.3, 0.25, -16, -26, 2), chest=(-18, -18, 2), head=(-10, 6, 0), right=((1.0, 0.35, -0.45), (0.5, 0.1, 0.85)))
-    c.key(15, "linear", hips=(0.1, -1.36, 0.25, -17, -27, 2), chest=(-20, -20, 2), right=((1.0, 0.3, -0.35), (0.45, -0.05, 0.9)))
+    c.key(14, "linear", hips=(0.1, -1.36, 0.25, -17, -27, 2), chest=(-20, -20, 2), right=((1.0, 0.3, -0.35), (0.45, -0.05, 0.9)))
     c.mark("windup", 12)
     c.key(15, right_foot=HOME_R, left_foot=HOME_L)
     c.key(20, right_foot=ball(0.754, 0.014, -15, 45), left_foot=ball(-0.6, -0.9, 0, 45))
     c.key(18, "linear", hips=(0.04, -0.62, 0.1, -13, -18, 1), right=((0.85, 0.75, -1.1), (0.6, 0.55, 0.5)))
     c.key(20, "linear", hips=(0.0, 0.1, 0.0, -10, -10, 0), chest=(8, -6, 0), head=(0, 0, 0))
     c.mark("leap", 20)
+    # the wheel is one hand's work, the other tucks in
+    c.key(16, grip=1, left=((-1.2, -0.2, -1.0), (0.1, 0.1, -1), FREE))
+    c.key(24, "inout", grip=0)
+    c.key(38, grip=0, left=((-1.1, 0.0, -1.1), (0.1, 0.2, -1), FREE))
     c.key(22, "linear", hips=(0.0, 1.6, 0.0, -14, -5, 0))
     c.key(23, right=((0.6, 1.5, -0.9), (0.1, 0.95, 0.1), (-0.95, 0.1, -0.2), "hips"))
-    c.key(25, "linear", hips=(0.0, 3.8, 0.0, -34, 0, 0), chest=(-10, 0, 0))
+    c.key(25, "linear", hips=(0.0, 4.9, 0.0, -34, 0, 0), chest=(-8, 0, 0))
     c.key(20, "linear", ride=0)
     c.key(22, "linear", ride=1)
     c.key(22, right_foot=ball(0.72, 0.1, -12, 50, 0.02), left_foot=ball(-0.58, -0.7, 0, 50, 0.02))
     c.key(26, right_foot=ball(0.5, 0.1, -5, 0, 0.7), left_foot=ball(-0.5, -0.9, 0, 0, 1.1))
-    c.key(27, right=((0.4, 1.3, -1.1), (0.0, 0.45, -0.9), (-0.95, 0.1, -0.2), "hips"))
-    c.key(31, "linear", hips=(0.0, 5.5, 0.0, -150, 0, 0), chest=(-22, 0, 0),
+    c.key(27, right=((0.6, 1.2, -1.6), (0.0, 0.45, -0.9), (-0.95, 0.1, -0.2), "hips"))
+    c.key(31, right=((0.65, 0.7, -1.1), (0.0, 0.35, -0.95), (-0.95, 0.1, -0.2), "hips"))
+    c.key(31, "linear", hips=(0.0, 5.9, 0.0, -125, 0, 0), chest=(-6, 0, 0),
           right_foot=ball(0.5, -0.6, 0, 0, 1.3), left_foot=ball(-0.5, -0.8, 0, 0, 1.5))
-    c.key(36, "linear", hips=(0.0, 5.75, 0.0, -285, 0, 0), chest=(-18, 0, 0), right=((0.35, 1.05, -1.2), (0.0, 0.1, -1), (-0.95, 0.1, -0.2), "hips"),
+    c.key(36, "linear", hips=(0.0, 5.9, 0.0, -270, 0, 0), chest=(-6, 0, 0), right=((0.65, 1.05, -1.65), (0.0, 0.1, -1), (-0.95, 0.1, -0.2), "hips"),
           right_foot=ball(0.5, -0.5, 0, 0, 1.2), left_foot=ball(-0.5, -0.8, 0, 0, 1.45))
-    c.key(43, "out", hips=(0.0, 5.6, 0.0, -350, 0, 0), chest=(14, 0, 0), head=(8, 0, 0), right=((0.3, 1.35, -1.15), (0.0, -0.9, -0.42), (-0.95, 0.1, -0.2), "hips"),
+    c.key(43, "out", hips=(0.0, 5.8, 0.0, -350, 0, 0), chest=(10, 0, 0), head=(-4, 0, 0), right=((0.7, 1.4, -1.4), (0.0, -0.9, -0.42), (-0.95, 0.1, -0.2), "hips"),
           right_foot=ball(0.55, 0.75, -10, 0, 0.7), left_foot=ball(-0.5, -0.6, 0, 0, 1.4))
     c.mark("apex", 43)
-    c.key(52, "linear", hips=(0.0, 5.55, 0.0, -342, 0, 0), chest=(20, 0, 0), head=(10, 0, 0), right=((0.3, 1.5, -1.05), (0.0, -0.92, -0.38), (-0.95, 0.1, -0.2), "hips"),
+    c.key(52, "linear", hips=(0.0, 5.9, 0.0, -338, 0, 0), chest=(20, 6, 0), head=(-10, 0, 0), right=((0.9, 1.95, -1.2), (0.0, -0.96, -0.28), (-0.95, 0.1, -0.2), "hips"),
           right_foot=ball(0.55, 0.85, -10, 0, 0.85), left_foot=ball(-0.5, -0.65, 0, 0, 1.6))
     c.mark("trail_on", 52)
-    c.key(57, "in", hips=(0.0, 0.0, -0.2, -372, 0, 0))
-    c.key(58, "linear", hips=(0.0, -0.6, -0.26, -374, 0, 0))
-    c.key(56, "linear", ride=1)
-    c.key(56, right_foot=ball(0.6, 0.55, -10, 30, 0.1), left_foot=ball(-0.66, -1.15, 3, 0, 0.12))
-    c.key(57, "linear", right_foot=ball(0.63, 0.72, -10, 40, 0), left_foot=ball(-0.7, -1.45, 4), ride=0)
-    c.hit(58, {"right": "strike", "*": "in"}, chest=(-22, 0, 0), head=(-4, 0, 0), right=((0.15, 0.7, -1.55), (0.0, -0.84, -0.54), (-0.95, 0.1, -0.2)))
-    c.key(56, "in", chest=(-4, 0, 0), right=((0.15, 0.95, -1.45), (0.0, -0.88, -0.47), (-0.95, 0.1, -0.2)))
+    for f, high, lean, turn in ((54, 5.9, -341, 0), (55, 5.6, -345, 1), (56, 4.8, -350, 3), (57, 3.1, -357, 5), (58, 0.1, -365, 8)):
+        c.key(f, "linear", hips=(-0.025 * turn, high, -0.025 * turn, lean, turn, 0))
+    c.key(59, "linear", hips=(-0.24, -0.5, -0.26, -368, 10, 0))
+    c.key(57, "linear", ride=1)
+    c.key(57, right_foot=ball(0.6, 0.45, -10, 30, 0.12), left_foot=ball(-0.66, -0.95, 3, 0, 0.14))
+    c.key(59, "linear", right_foot=ball(0.63, 0.72, -10, 40, 0), left_foot=ball(-0.7, -1.3, 4), ride=0)
+    c.hit(58, {"right": "strike", "*": "in"}, chest=(-6, 6, 0), head=(-4, 0, 0), right=((1.05, 1.35, -1.75), (0.1, -0.98, -0.1), (-0.95, 0.1, -0.2)))
+    c.key(55, "in", chest=(12, 6, 0), right=((0.95, 1.7, -1.4), (0.02, -0.98, -0.18), (-0.95, 0.1, -0.2)))
+    # the free hand takes aim at the ground, then is thrown back by the blow; the blade stands where the camera sees it
+    c.key(46, "out", left=((-0.9, 0.1, -1.9), (0.0, -0.5, -0.85), FREE))
+    c.key(54, "linear", left=((-0.95, 0.25, -1.85), (0.0, -0.45, -0.9), FREE))
+    c.key(66, "out", left=((-1.85, -0.3, 0.45), (-0.3, -0.1, -1), FREE))
+    c.key(84, left=((-1.75, -0.45, 0.35), (-0.25, -0.15, -1), FREE))
+    c.key(92, left=HIP)
     c.bury(20, 104)
-    c.key(62, "out", hips=(0.0, -1.35, -0.32, -376, 0, 0), chest=(-32, 0, 0), head=(-10, 0, 0), right=((0.12, 0.65, -1.5), (0.0, -0.84, -0.54), (-0.95, 0.1, -0.2)))
+    c.key(63, "out", hips=(-0.25, -1.02, -0.32, -370, 12, 0), chest=(-16, 8, 0), head=(-10, 0, 0), right=((1.3, 1.4, -1.7), (0.12, -0.98, -0.12), (-0.95, 0.1, -0.2)))
     c.mark("trail_off", 62)
-    c.key(84, "linear", hips=(0.0, -1.3, -0.3, -375, 0, 0), chest=(-29, 0, 0), head=(-2, 0, 0), right=((0.12, 0.67, -1.5), (0.0, -0.84, -0.54), (-0.95, 0.1, -0.2)),
-          left_foot=ball(-0.7, -1.45, 4), right_foot=ball(0.63, 0.72, -10, 45))
+    c.key(84, "linear", hips=(-0.26, -1.1, -0.34, -373, 12, 0), chest=(-22, 8, 0), head=(4, 0, 0), right=((1.3, 1.42, -1.68), (0.12, -0.98, -0.12), (-0.95, 0.1, -0.2)),
+          left_foot=ball(-0.7, -1.3, 4), right_foot=ball(0.63, 0.72, -10, 45))
     c.mark("recover", 84)
-    c.key(100, hips=(0.0, -0.45, 0.0, -362, -6, 0), chest=(4, -6, 0), head=(0, 0, 0), right=((0.4, 1.1, -1.3), (0.05, -0.6, -0.8)))
+    c.key(100, hips=(0.0, -0.45, 0.0, -362, -6, 0), chest=(4, -6, 0), head=(0, 0, 0), right=((0.9, 1.0, -1.5), (0.05, -0.6, -0.8)))
     c.key(98, right_foot=HOME_R)
-    c.key(100, left_foot=ball(-0.7, -1.45, 4))
+    c.key(100, left_foot=ball(-0.7, -1.3, 4))
     c.key(116, left_foot=HOME_L)
-    c.key(108, grip=1)
-    c.key(116, grip=0, hips=(0.0, -0.3, 0.05, -360, -12, 0), chest=(2, 0, 1), right=((1.0, 0.35, -1.15), (0.25, 0.75, -0.6)))
+    c.key(116, hips=(0.0, -0.3, 0.05, -360, -12, 0), chest=(2, 0, 1), right=((1.0, 0.35, -1.15), (0.25, 0.75, -0.6)))
     c.guard(132, "inout", hips=(0, -0.18, 0, -360, -12, 0))
-    return c
+    return c.hurry(84, 0.88)
 
 
 def x():
@@ -820,8 +934,8 @@ def x():
     # one turn with the blade climbing round him in a spiral
     for f in range(24, 51):
         t = (f - 24) / 26
-        a = -150 + 392 * t ** 1.25
-        heading = -108 + 463 * t ** 1.25
+        a = -150 + 392 * t ** 1.7
+        heading = -108 + 463 * t ** 1.5
         twist = -44 + 54 * _smooth(t * 1.4)
         rise = _smooth((t - 0.15) / 0.85)
         if f > 24:
@@ -851,42 +965,43 @@ def x():
     c.key(60, "linear", hips=(0.0, 1.95, 0.0, -12, 322, 4), chest=(-21, -40, 4))
     c.cut(58, 67, 72,
           [((1.0, 0.25, 0.5), (0.72, -0.5, 0.48)), ((1.5, 0.5, -0.4), (0.98, 0.05, -0.2)), ((1.1, 1.2, -1.0), (0.62, 0.72, -0.4))],
-          ((0.85, 1.95, -0.1), (0.05, 0.99, 0.02)), [((0.8, 2.0, 0.05), (-0.06, 0.98, 0.16))], power=1.8)
+          ((0.85, 1.95, -0.1), (0.05, 0.99, 0.02)), [((0.8, 2.0, 0.05), (-0.06, 0.98, 0.16))], power=2.3)
     c.key(65, "in", hips=(0.0, 2.6, 0.0, 6, 358, 0))
     c.key(67, "in", chest=(18, 2, 0), head=(18, 0, 0))
     c.key(68, "in", left=((-2.2, 0.3, -0.7), (-0.1, 0.9, -0.5), FREE))
     c.key(67, right_foot=ball(0.5, 0.45, -10, 0, 0.35), left_foot=ball(-0.5, -0.95, 0, 0, 1.3))
     c.key(75, "out", hips=(0.0, 3.4, 0.0, 13, 366, 0), chest=(25, 4, 0), head=(24, 0, 0), left=((-2.3, 0.55, -0.6), (-0.1, 0.9, -0.4), FREE),
           right_foot=ball(0.5, 0.75, -10, 0, 0.6), left_foot=ball(-0.5, -1.0, 0, 0, 1.6))
-    c.key(98, "linear", hips=(0.0, 3.6, 0.0, 11, 362, 0), chest=(22, 2, 0), head=(22, 0, 0), left=((-2.25, 0.75, -0.65), (-0.1, 0.9, -0.4), FREE),
+    c.key(98, "linear", hips=(0.0, 3.8, 0.0, 16, 358, 0), chest=(29, -2, 0), head=(26, 0, 0), left=((-2.25, 0.75, -0.65), (-0.1, 0.9, -0.4), FREE),
           right=((0.85, 1.95, 0.0), (0.0, 0.99, 0.08)), right_foot=ball(0.5, 0.7, -10, 0, 0.5), left_foot=ball(-0.5, -1.0, 0, 0, 1.45))
     # the other hand takes hold and the whole weight hangs behind the head
     c.key(98, grip=0)
     c.key(110, "inout", grip=1)
-    c.key(118, "inout", hips=(0.0, 4.0, 0.3, 20, 348, 0), chest=(28, -8, 0), head=(-8, 4, 0), right=((0.78, 1.75, -0.1), (0.38, 0.1, 0.92)),
+    c.key(118, "inout", hips=(0.0, 4.0, 0.3, 20, 348, 0), chest=(28, -8, 0), head=(-8, 4, 0), right=((0.38, 1.62, -0.36), (0.38, 0.1, 0.92)),
           right_foot=ball(0.55, 0.8, -10, 0, 0.8), left_foot=ball(-0.5, -0.9, 0, 0, 1.9))
     c.mark("fall", 112)
     c.key(126, "linear", hips=(0.0, 4.1, 0.36, 23, 345, 0), chest=(31, -10, 0), head=(-10, 5, 0))
     c.cut(126, 138, 146,
-          [((0.78, 1.7, 0.0), (0.4, -0.12, 0.91)), ((0.6, 1.95, -0.4), (0.2, 0.87, 0.45)), ((0.45, 1.5, -1.1), (0.1, 0.78, -0.62))],
-          ((0.5, 0.45, -1.4), (0.12, -0.34, -0.93)),
-          [((0.75, 0.3, -1.2), (0.55, -0.34, -0.76)), ((1.15, 0.3, -0.75), (0.85, -0.33, -0.4))], power=1.9, mark=False)
+          [((0.5, 1.68, -0.26), (0.4, -0.12, 0.91)), ((0.6, 1.95, -0.4), (0.2, 0.87, 0.45)), ((1.0, 1.5, -1.4), (0.14, 0.78, -0.62))],
+          ((1.35, 0.4, -1.8), (0.48, -0.34, -0.81)),
+          [((1.55, 0.3, -1.5), (0.7, -0.34, -0.62)), ((1.65, 0.3, -1.05), (0.86, -0.33, -0.4))], power=1.9, mark=False)
     c.key(137, "in", hips=(0.0, -0.1, -0.3, -10, 366, 0))
-    c.key(138, "linear", hips=(0.0, -0.52, -0.36, -13, 366, 0))
-    c.key(138, "in", chest=(-26, 2, 0), head=(6, 0, 0))
-    c.key(139, "linear", hips=(0.0, -0.86, -0.38, -14, 364, 0))
+    c.key(138, "linear", hips=(-0.15, -0.52, -0.36, -12, 370, 3))
+    c.key(138, "in", chest=(-20, 6, 3), head=(6, 0, 0))
+    c.key(139, "linear", hips=(-0.16, -0.76, -0.38, -13, 368, 3))
     c.key(126, right_foot=ball(0.55, 0.85, -10, 0, 0.9), left_foot=ball(-0.5, -0.9, 0, 0, 2.0))
     c.key(136, "linear", ride=1)
     c.key(136, right_foot=ball(0.65, 0.6, -18, 30, 0.1), left_foot=ball(-0.66, -1.2, 5, 0, 0.12))
     c.key(137, "linear", ride=0)
     c.key(137, "linear", right_foot=ball(0.7, 0.75, -20, 40), left_foot=ball(-0.7, -1.5, 6))
     c.mark("hit2", 138)
-    c.key(133, grip=1)
-    c.key(139, "inout", grip=0, left=((-0.6, 0.3, -1.3), (0, -0.3, -0.9), FREE))
-    c.key(146, "out", hips=(0.0, -1.35, -0.45, -16, 352, 0), chest=(-32, -14, 0), head=(-6, 6, 0), left=((-0.8, -1.2, -1.45), (-0.1, -0.3, -0.95)))
+    c.key(113, grip=1)
+    c.key(131, "inout", grip=0)
+    c.key(139, left=((-0.6, 0.3, -1.3), (0, -0.3, -0.9), FREE))
+    c.key(146, "out", hips=(-0.15, -1.08, -0.45, -18, 352, 2), chest=(-32, -14, 0), head=(-6, 6, 0), left=((-0.8, -1.2, -1.45), (-0.1, -0.3, -0.95)))
     c.mark("trail_off", 146)
-    c.key(172, "linear", hips=(0.0, -1.28, -0.42, -15, 351, 0), chest=(-29, -14, 0), head=(0, 6, 0), left=((-0.8, -1.2, -1.42), (-0.1, -0.3, -0.95)),
-          right=((1.17, 0.32, -0.7), (0.88, -0.33, -0.34)), right_foot=ball(0.7, 0.75, -20, 45), left_foot=ball(-0.7, -1.5, 6))
+    c.key(172, "linear", hips=(-0.15, -1.14, -0.48, -20, 350, 2), chest=(-36, -16, 0), head=(0, 6, 0), left=((-0.8, -1.2, -1.42), (-0.1, -0.3, -0.95)),
+          right=((1.6, 0.36, -0.95), (0.9, -0.33, -0.25)), right_foot=ball(0.7, 0.75, -20, 45), left_foot=ball(-0.7, -1.5, 6))
     c.mark("recover", 172)
     c.key(196, hips=(0.0, -0.4, -0.1, -2, 349, 0), chest=(4, -6, 2), head=(0, 0, 0), left=((-1.5, -0.4, -0.4), (-0.1, -0.2, -1)),
           right=((1.45, 0.2, -0.55), (0.75, 0.35, 0.5)))
@@ -894,7 +1009,7 @@ def x():
     c.key(192, left_foot=ball(-0.7, -1.5, 6))
     c.key(210, left_foot=HOME_L)
     c.guard(230, "inout", turns=1, right_foot=HOME_R, left_foot=HOME_L)
-    return c
+    return c.hurry(172, 0.86)
 
 
 CLIPS = [m1_1, m1_2, m1_3, m1_4, m1_5, q, e, r, c_, x]

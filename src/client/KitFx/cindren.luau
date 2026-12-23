@@ -180,7 +180,20 @@ local function shape(
 	local p = Fx.mesh(name, from, small, colour, material)
 	if p then
 		p.Transparency = clear
-		Fx.morph(p, name, to, big, time, after)
+		-- it opens at once and only then lets go: one curve for both would have it half gone before it is half open
+		local real, wait = time / (((workspace:GetAttribute("LabSpeed") :: number?) or 1) :: number), after or 0
+		local cf, size = Fx.fit(name, to, big)
+		TweenService:Create(
+			p,
+			TweenInfo.new(real, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, wait),
+			{ CFrame = cf, Size = size }
+		):Play()
+		TweenService:Create(
+			p,
+			TweenInfo.new(real * 0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, wait + real * 0.35),
+			{ Transparency = 1 }
+		):Play()
+		Debris:AddItem(p, real + wait)
 	end
 	return p
 end
@@ -224,9 +237,9 @@ local function stroke(c: Context, s: Stroke, radius: number, width: number, time
 	local lag, over = CFrame.Angles(0, math.rad(48), 0), CFrame.Angles(0, math.rad(12), 0)
 	for _, layer in
 		{
-			{ 1.06, 1.5, BLOOD, 0.35, 1.15 },
-			{ 1, 1, EMBER, 0.08, 1 },
-			{ 0.95, 0.55, GOLD, 0, 0.6 },
+			{ 0.92, 0.8, BLOOD, 0.4, 1.15 },
+			{ 1, 1, EMBER, 0.12, 1 },
+			{ 1.05, 0.5, GOLD, 0.05, 0.6 },
 		} :: { { any } }
 	do
 		local r = size * layer[1]
@@ -244,6 +257,15 @@ local function stroke(c: Context, s: Stroke, radius: number, width: number, time
 	return cf
 end
 
+-- a second movement of the same part. It is only started when it is due, or it would cancel the first one
+local function sink(c: Context, p: BasePart, wait: number, time: number, goal: { [string]: any })
+	later(c, wait, function()
+		if p.Parent then
+			Fx.fade(p, time, goal)
+		end
+	end)
+end
+
 -- a crack in the ground: burnt stone that stays, with heat in it that cools
 local function crack(c: Context, at: CFrame, long: number, wide: number, stay: number)
 	stay /= c.speed
@@ -251,7 +273,7 @@ local function crack(c: Context, at: CFrame, long: number, wide: number, stay: n
 	shape(
 		"fx_crack",
 		flat,
-		Vector3.new(wide, 1, long * 0.6),
+		Vector3.new(wide, 1, long),
 		flat,
 		Vector3.new(wide, 1, long),
 		CHAR,
@@ -271,7 +293,7 @@ end
 local function tongue(at: Vector3, high: number, time: number)
 	local turn = CFrame.new(at) * CFrame.Angles(between(-0.12, 0.12), between(0, 6.28), between(-0.12, 0.12))
 	local wide = high * 0.4
-	for _, layer in { { 1, EMBER, 0.12, 1 }, { 0.6, GOLD, 0, 0.75 } } :: { { any } } do
+	for _, layer in { { 1, EMBER, 0.42, 1 }, { 0.62, GOLD, 0.05, 0.75 } } :: { { any } } do
 		local k = layer[1]
 		shape(
 			"fx_flame",
@@ -283,6 +305,20 @@ local function tongue(at: Vector3, high: number, time: number)
 			layer[3],
 			time * layer[4]
 		)
+	end
+end
+
+-- a tooth of rock that breaks out of the ground, stands for a moment and goes back into it
+local function spike(c: Context, root: CFrame, wide: number, tall: number, stay: number)
+	local rock = Fx.mesh("fx_rock_spike", root, Vector3.new(wide * 0.7, 0.1, wide * 0.7), CHAR, Enum.Material.Slate)
+	if rock then
+		local cf, size = Fx.fit("fx_rock_spike", root, Vector3.new(wide, tall, wide))
+		TweenService:Create(
+			rock,
+			TweenInfo.new(0.09 / c.speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ CFrame = cf, Size = size }
+		):Play()
+		sink(c, rock, 0.1 + stay, 0.35, { CFrame = cf - UP * 2.5 })
 	end
 end
 
@@ -332,17 +368,11 @@ end
 -- ---------------------------------------------------------------- the combo
 
 function cindren.haul(c: Context)
-	local cf = stroke(
-		c,
-		{
-			at = Vector3.new(0, 0.3, -0.6),
-			aim = Vector3.new(-0.42, -0.26, -0.87),
-			way = Vector3.new(-0.76, -0.64, 0.11),
-		},
-		7,
-		3,
-		0.26
-	)
+	local cf = stroke(c, {
+		at = Vector3.new(0.6, -0.1, -0.9),
+		aim = Vector3.new(0.23, -0.2, -0.95),
+		way = Vector3.new(-0.42, -0.88, -0.2),
+	}, 7.4, 3, 0.26)
 	embers(c, cf * CFrame.new(1, 0, -5.5) * CFrame.Angles(0, -0.9, 0), 16, 34, 28)
 	later(c, 0.05, function()
 		splinters(c, cf * CFrame.new(2, 0, -4.5) * CFrame.Angles(0, -1.1, 0), 5, 5, 0.6)
@@ -352,7 +382,7 @@ end
 function cindren.rip(c: Context)
 	local cf = stroke(
 		c,
-		{ at = Vector3.new(0, 0.4, -0.6), aim = Vector3.new(0.28, 0.44, -0.86), way = Vector3.new(0.88, 0.42, 0.23) },
+		{ at = Vector3.new(0, 0.4, -0.6), aim = Vector3.new(0.5, 0.1, -0.86), way = Vector3.new(0.84, 0.43, 0.33) },
 		7.2,
 		3,
 		0.26
@@ -360,18 +390,15 @@ function cindren.rip(c: Context)
 	-- the ground it was dragged through comes up with it
 	local floor = base(c)
 	embers(c, floor * CFrame.new(-2, 0.4, -4) * CFrame.Angles(0.9, -0.7, 0), 20, 42, 22)
-	shape(
-		"fx_wave",
-		floor * CFrame.new(-2.5, 0, -2.5) * CFrame.Angles(0, -0.8, 0),
-		Vector3.new(0.8, 0.3, 0.8),
-		floor * CFrame.new(0.5, 0, -6) * CFrame.Angles(0, -0.8, 0),
-		Vector3.new(1.5, 1.2, 1.2),
-		ASH,
-		0.25,
-		0.35,
-		nil,
-		Enum.Material.Slate
-	)
+	for i = 0, 3 do
+		later(c, i * 0.02, function()
+			local root = floor
+				* CFrame.new(-3 + i * 1.5, -0.2, -2.6 - i * 1.4)
+				* CFrame.Angles(0, -0.8, 0)
+				* CFrame.Angles(-0.5, 0, 0)
+			spike(c, root, 0.7 + i * 0.12, 0.8 + i * 0.3, 0.22)
+		end)
+	end
 	later(c, 0.05, function()
 		splinters(c, cf * CFrame.new(1.5, 0, -5) * CFrame.Angles(0.3, -0.9, 0), 4, 5, 0.6)
 	end)
@@ -379,7 +406,7 @@ end
 
 function cindren.pierce(c: Context)
 	-- no arc here: everything goes through one point ahead of the blade
-	local line = c.cf * CFrame.new(0.35, -0.95, -5.5)
+	local line = c.cf * CFrame.new(1.7, -0.35, -3) * CFrame.Angles(0.03, -0.2, 0) * CFrame.new(0, 0, -2.5)
 	local far = 1 + c.reach
 	for _, layer in { { 1, EMBER, 0.15, 0.24 }, { 0.5, GOLD, 0, 0.16 } } :: { { any } } do
 		local k = layer[1]
@@ -419,7 +446,7 @@ function cindren.wheel(c: Context)
 	if c.index <= 1 then
 		local cf = stroke(
 			c,
-			{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(-0.2, 0.04, -0.98), way = Vector3.new(-1, 0, 0) },
+			{ at = Vector3.new(0.5, -0.7, -0.4), aim = Vector3.new(0.56, 0, -0.83), way = Vector3.new(-0.83, 0, -0.56) },
 			7.2,
 			2.6,
 			0.24
@@ -428,8 +455,8 @@ function cindren.wheel(c: Context)
 		return
 	end
 	-- the second time round the whole wheel burns, a hand above the ground
-	local floor = base(c)
-	local size = 7.4 * (1 + c.reach)
+	local floor = base(c) * CFrame.new(0.5, 0, -0.5)
+	local size = 7.6 * (1 + c.reach)
 	for i = 0, 2 do
 		local at = floor * CFrame.new(0, 0.7 + i * 0.12, 0) * CFrame.Angles(0, i * 2.09, 0)
 		shape(
@@ -437,7 +464,7 @@ function cindren.wheel(c: Context)
 			at,
 			Vector3.new(size * 0.8, 3, size * 0.8),
 			at * CFrame.Angles(0, 2.2, 0),
-			Vector3.new(size * 1.08, 0.4, size * 1.08),
+			Vector3.new(size * (1.06 + i * 0.22), 0.4, size * (1.06 + i * 0.22)),
 			if i == 0 then GOLD elseif i == 1 then EMBER else BLOOD,
 			0.05 + i * 0.12,
 			0.3 + i * 0.05
@@ -456,13 +483,13 @@ end
 function cindren.fell(c: Context)
 	stroke(
 		c,
-		{ at = Vector3.new(0, 0.3, -0.7), aim = Vector3.new(0, -0.3, -0.95), way = Vector3.new(0, -1, 0.3) },
+		{ at = Vector3.new(0.8, 0.2, -0.9), aim = Vector3.new(0.42, -0.32, -0.85), way = Vector3.new(0.12, -1, 0.2) },
 		7.8,
 		3.4,
 		0.28
 	)
 	local floor = base(c)
-	local hit = floor * CFrame.new(0, 0, -7.2)
+	local hit = floor * CFrame.new(3.6, 0, -7) * CFrame.Angles(0, -0.45, 0)
 	shock(hit.Position, 7 * (1 + c.reach), 0.38)
 	crack(c, hit * CFrame.new(0, 0, -2.5), 5.5, 2.6, 0.7)
 	crack(c, hit * CFrame.Angles(0, 0.75, 0) * CFrame.new(0, 0, -1.5), 2.6, 1.4, 0.5)
@@ -494,7 +521,8 @@ function cindren.quench(c: Context)
 end
 
 function cindren.cleave(c: Context)
-	local s = { at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.38, 0, -0.92), way = Vector3.new(0.99, 0, 0.1) }
+	local s =
+		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.62, 0.18, -0.77), way = Vector3.new(0.98, 0.08, 0.2) }
 	local cf = stroke(c, s, 9, 4.2, 0.32)
 	later(c, 0.04, function()
 		splinters(c, cf * CFrame.new(3, 0, -6) * CFrame.Angles(0, -1.1, 0), 7, 7, 0.8)
@@ -543,7 +571,7 @@ function cindren.plough(c: Context)
 			local long = (b - a).Magnitude
 			if long > 0.1 then
 				local groove = Fx.neon(Vector3.new(0.32, 0.08, long + 0.1), CFrame.lookAt((a + b) / 2, b), EMBER)
-				Fx.fade(groove, 0.6, { Color = COOL, Size = Vector3.new(0.1, 0.06, long) }, 0.35)
+				Fx.fade(groove, 0.6, { Color = COOL, Size = Vector3.new(0.1, 0.06, long) }, 0.35 / c.speed)
 				if i % 2 == 0 then
 					embers(c, CFrame.lookAt(b + UP * 0.2, b + UP * 0.9 - gone.Unit), 6, 34, 20)
 				end
@@ -556,7 +584,7 @@ end
 function cindren.furnace(c: Context)
 	local cf = stroke(
 		c,
-		{ at = Vector3.new(0, 0.2, -0.6), aim = Vector3.new(0.1, 0.28, -0.95), way = Vector3.new(-0.3, 0.92, 0.2) },
+		{ at = Vector3.new(0.3, 0.1, -0.6), aim = Vector3.new(0.5, 0.3, -0.81), way = Vector3.new(-0.46, 0.83, 0.1) },
 		7.6,
 		3.4,
 		0.3
@@ -577,20 +605,10 @@ function cindren.furnace(c: Context)
 			crack(c, here * CFrame.Angles(0, between(-0.4, 0.4), 0), 2.6 * big, 2 * big, 0.75)
 			for k = -1, 1, 2 do
 				local root = here
-					* CFrame.new(k * between(1.6, 2.6) * big, -0.3, between(-0.8, 0.8))
+					* CFrame.new(k * between(2.2, 3.4) * big, -0.3, between(-0.8, 0.8))
 					* CFrame.Angles(-0.35, 0, -k * between(0.25, 0.5))
 				local tall = between(1, 1.5) * big
-				local rock =
-					Fx.mesh("fx_rock_spike", root, Vector3.new(0.9 * big, 0.1, 0.9 * big), CHAR, Enum.Material.Slate)
-				if rock then
-					local cfUp, sizeUp = Fx.fit("fx_rock_spike", root, Vector3.new(1.3 * big, tall, 1.3 * big))
-					TweenService:Create(
-						rock,
-						TweenInfo.new(0.09 / c.speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-						{ CFrame = cfUp, Size = sizeUp }
-					):Play()
-					Fx.fade(rock, 0.4, { CFrame = cfUp - UP * 2.5 }, (0.7 + between(0, 0.2)) / c.speed)
-				end
+				spike(c, root, 1.35 * big, tall, 0.6 + between(0, 0.2))
 			end
 			tongue(at, 3.4 * big, 0.45)
 			if i % 2 == 1 then
@@ -645,7 +663,7 @@ function cindren.phoenix(c: Context)
 	local reach = c.move.range * (1 + c.reach)
 	shock(c.floor, reach, 0.45)
 	-- wings: feathers of fire open behind the shoulders, the longest ones on top, and ride up with the body
-	local back = c.cf * CFrame.new(0, 2.2, 0.9)
+	local back = c.cf * CFrame.new(0, 1.3, 1)
 	local n = if c.mine then 7 else 5
 	for side = -1, 1, 2 do
 		for i = 1, n do
@@ -654,7 +672,7 @@ function cindren.phoenix(c: Context)
 				local lift, long = 62 - 82 * x, 3.4 - 1.5 * x
 				local shut = back * CFrame.new(side * 0.5, 0, 0) * CFrame.Angles(0, 0, side * math.rad(-20))
 				local open = back
-					* CFrame.new(side * 0.9, 1.5 - 0.5 * x, 0.3 * x)
+					* CFrame.new(side * 0.9, 0.6 - 0.5 * x, 0.3 * x)
 					* CFrame.Angles(math.rad(14), side * math.rad(-16), 0)
 					* CFrame.Angles(0, 0, side * math.rad(lift - 90))
 				for _, layer in { { 1, if i % 2 == 0 then BLOOD else EMBER, 0.1 }, { 0.6, GOLD, 0.05 } } :: { { any } } do
@@ -662,7 +680,8 @@ function cindren.phoenix(c: Context)
 					local feather = Fx.mesh("fx_flame", shut, Vector3.new(0.6, 0.6, 0.2), layer[2])
 					if feather then
 						feather.Transparency = layer[3]
-						local cf, size = Fx.fit("fx_flame", open, Vector3.new(0.95 * k, long * k, 0.3 * k))
+						local cf, size =
+							Fx.fit("fx_flame", open, Vector3.new(0.95 * k, long * k, if k < 1 then 0.42 else 0.3))
 						TweenService:Create(
 							feather,
 							TweenInfo.new(0.13 / c.speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
@@ -670,10 +689,10 @@ function cindren.phoenix(c: Context)
 						):Play()
 						local down, thin = Fx.fit(
 							"fx_flame",
-							open * CFrame.Angles(0, 0, side * -0.35) - UP * 1.2,
+							open * CFrame.Angles(0, 0, side * -0.35) + UP * 0.6,
 							Vector3.new(0.3 * k, long * k * 1.1, 0.1)
 						)
-						Fx.fade(feather, 0.35, { CFrame = down, Size = thin }, (0.2 + 0.03 * i) / c.speed)
+						sink(c, feather, 0.2 + 0.03 * i, 0.35, { CFrame = down, Size = thin })
 					end
 				end
 			end)
@@ -726,14 +745,14 @@ end
 
 -- the somersault: the blade draws a burning wheel in the air
 function cindren.somersault(c: Context)
-	local at = c.cf * CFrame.new(0, 5.4, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	local at = c.cf * CFrame.new(1, 4.6, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	for i = 0, 1 do
 		local from = at * CFrame.Angles(0, math.pi * i, 0)
 		shape(
 			"fx_crescent",
 			from,
 			Vector3.new(5.8, 2.6, 5.8),
-			from * CFrame.Angles(0, -2.4, 0),
+			from * CFrame.Angles(0, 2.4, 0),
 			Vector3.new(7, 0.4, 7),
 			if i == 0 then EMBER else BLOOD,
 			0.1 + i * 0.15,
@@ -760,7 +779,7 @@ function cindren.plunge(c: Context)
 	for _, layer in { { 1.1, EMBER, 0.2, 0.28 }, { 0.45, GOLD, 0, 0.18 } } :: { { any } } do
 		local fall = Fx.neon(
 			Vector3.new(layer[1], 11, layer[1]),
-			c.cf * CFrame.new(0, 3.2, -3) * CFrame.Angles(-0.25, 0, 0),
+			c.cf * CFrame.new(1.3, 3.2, -2.1) * CFrame.Angles(0.06, 0, 0),
 			layer[2]
 		)
 		fall.Transparency = layer[3]
@@ -812,7 +831,8 @@ end
 
 -- ---------------------------------------------------------------- X, Falling Sun
 
-type Sun = { body: Model, stop: () -> () }
+-- at is where it hangs, place the ground it was called down on: turning round does not move either
+type Sun = { body: Model, at: Vector3, place: CFrame, stop: () -> () }
 -- the sun a caster has in the sky: it is lit by one hit and brought down by the next
 local suns: { [Model]: Sun } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -855,7 +875,7 @@ function cindren.ignite(c: Context)
 	local tip = c.tip()
 	Fx.flare(tip, GOLD, 6, 0.25)
 	local place = under(c)
-	local high = place.Position + UP * 27
+	local high = place.Position + UP * 18
 	local beam = Fx.neon(Vector3.new(0.5, 0.5, (high - tip).Magnitude), CFrame.lookAt((tip + high) / 2, high), GOLD)
 	beam.Transparency = 0.1
 	Fx.fade(beam, 0.22, { Size = Vector3.new(0.05, 0.05, (high - tip).Magnitude), Color = EMBER })
@@ -896,12 +916,13 @@ function cindren.ignite(c: Context)
 	local full = 5.2 * (1 + c.reach * 0.5)
 	local crustSize = crust.Size / 0.6
 	local veinSize = if veins then veins.Size / 0.6 else Vector3.one
+	local sun: Sun
 	local swell: RBXScriptConnection
 	swell = RunService.PreRender:Connect(function()
 		local t = (os.clock() - began) * c.speed
 		local x = math.min(t / 0.75, 1)
 		size = 0.6 + (full - 0.6) * (1 - (1 - x) ^ 3) + math.sin(t * 11) * 0.06
-		local cf = CFrame.new(high) * CFrame.Angles(t * 0.5, t * 0.8, 0)
+		local cf = CFrame.new(sun.at) * CFrame.Angles(t * 0.5, t * 0.8, 0)
 		crust.Size = crustSize * size
 		crust:PivotTo(cf)
 		if veins then
@@ -912,13 +933,15 @@ function cindren.ignite(c: Context)
 			-- a ring of the sun's own light runs outward again and again
 			local r = (t * 1.1) % 1
 			halo.Size = Vector3.new(size * (2.2 + r * 1.6), 0.12, size * (2.2 + r * 1.6))
-			halo.CFrame = CFrame.new(high) * CFrame.Angles(0.35, 0, 0.2)
+			halo.CFrame = CFrame.new(sun.at) * CFrame.Angles(0.35, 0, 0.2)
 			halo.Transparency = 0.35 + 0.65 * r
 		end
 	end)
 	local landed = false
-	suns[c.char] = {
+	sun = {
 		body = body,
+		at = high,
+		place = place,
 		stop = function()
 			if landed then
 				return
@@ -926,15 +949,13 @@ function cindren.ignite(c: Context)
 			landed = true
 			swell:Disconnect()
 			body:Destroy()
-			suns[c.char] = nil
+			if suns[c.char] == sun then
+				suns[c.char] = nil
+			end
 		end,
 	}
-	c.cleanup(function()
-		local sun = suns[c.char]
-		if sun and sun.body == body then
-			sun.stop()
-		end
-	end)
+	suns[c.char] = sun
+	c.cleanup(sun.stop)
 
 	-- everybody can see where it is going to come down
 	local flat = place * CFrame.new(0, 0.12, 0)
@@ -973,10 +994,8 @@ function cindren.sunfall(c: Context)
 	if not sun then
 		return
 	end
-	local place = under(c)
-	local from = sun.body:GetPivot().Position
-	local high = Vector3.new(place.X, from.Y, place.Z)
-	local tail = Fx.mesh("fx3_meteor_tail", CFrame.lookAt(high, place.Position), 3.4, BLOOD)
+	local place, high = sun.place, sun.at
+	local tail = Fx.mesh("fx3_meteor_tail", CFrame.lookAt(high, place.Position), 5, BLOOD)
 	if tail then
 		tail.Transparency = 0.45
 		tail.Parent = sun.body
@@ -990,14 +1009,9 @@ function cindren.sunfall(c: Context)
 		end
 		-- hangs for the first half and is there with the blade
 		local x = math.min((os.clock() - began) * c.speed / 0.433, 1) ^ 3.2
-		local gone = UP * -(high.Y - place.Y - 2) * x
-		for _, p in sun.body:GetChildren() do
-			if p:IsA("BasePart") then
-				p.CFrame = p.CFrame.Rotation + (high + gone)
-			end
-		end
+		sun.at = high - UP * (high.Y - place.Y - 2) * x
 		if tail then
-			tail:PivotTo(CFrame.lookAt(high + gone, high + gone - UP, place.LookVector))
+			tail:PivotTo(CFrame.lookAt(sun.at, sun.at - UP, place.LookVector))
 			tail.Transparency = 0.9 - 0.5 * x
 		end
 	end)
@@ -1006,23 +1020,27 @@ end
 function cindren.sunbreak(c: Context)
 	stroke(
 		c,
-		{ at = Vector3.new(0.2, 0.2, -0.7), aim = Vector3.new(0.12, -0.34, -0.93), way = Vector3.new(0.07, -1, 0.04) },
+		{
+			at = Vector3.new(0.9, 0.3, -0.9),
+			aim = Vector3.new(0.46, -0.34, -0.82),
+			way = Vector3.new(0.15, -0.99, 0.04),
+		},
 		8,
 		3.6,
 		0.3
 	)
 	local sun = suns[c.char]
+	local place = if sun then sun.place else under(c)
 	if sun then
 		sun.stop()
 	end
-	local place = under(c)
 	local at = place.Position
 	local reach = c.move.range * (1 + c.reach)
 
 	-- it breaks open: one hot core for a moment, then black pieces of crust
 	local core = Fx.neon(Vector3.one * 5, CFrame.new(at + UP * 1.5), GOLD, Enum.PartType.Ball)
 	core.Transparency = 0.1
-	Fx.fade(core, 0.2, { Size = Vector3.new(13, 5, 13), Color = EMBER })
+	Fx.fade(core, 0.2, { Size = Vector3.one * 10, Color = EMBER })
 	boulders(c, place, 16, 2, 10, 1.7)
 	shock(at, reach * 0.95, 0.55)
 	later(c, 0.09, function()
@@ -1034,7 +1052,7 @@ function cindren.sunbreak(c: Context)
 	-- a crown of fire that opens outward in three steps
 	for ring = 1, 3 do
 		later(c, 0.04 + ring * 0.055, function()
-			local n = many(c, 5 + ring * 3)
+			local n = many(c, 3 + ring * 2)
 			for i = 1, n do
 				local out = place
 					* CFrame.Angles(0, (i + ring * 0.5) * 6.28 / n, 0)
@@ -1050,25 +1068,19 @@ function cindren.sunbreak(c: Context)
 	splinters(c, c.cf * CFrame.new(0, -1.5, -5) * CFrame.Angles(0.5, 0, 0), 6, 7, 0.8)
 	glow(c, at + UP * 5, 16, 0.5)
 
-	-- the crater keeps burning as long as it hurts: low fire inside the area, dark ground, no light
+	-- the crater keeps burning as long as it hurts: dark ground and a few low fires, StatusFx draws the edge of it
 	local linger = c.move.linger
 	if not linger then
 		return
 	end
 	local stay = linger.time / c.speed
-	local wide = (linger.radius or 16) * (1 + c.reach)
+	local wide = linger.radius or 16
 	local floor = place * CFrame.new(0, 0.05, 0)
 	local scorch = Fx.mesh("fx_crack", floor, Vector3.new(wide * 0.9, 1, wide * 0.9), CHAR, Enum.Material.Slate)
 	if scorch then
 		Fx.fade(scorch, 1, {}, stay)
 	end
-	local rim = Fx.mesh("fx_rune_circle", floor * CFrame.new(0, 0.1, 0), Vector3.new(wide, 1, wide), EMBER)
-	if rim then
-		rim.Transparency = 0.45
-		TweenService:Create(rim, TweenInfo.new(stay, Enum.EasingStyle.Linear), { Color = COOL }):Play()
-		Fx.fade(rim, 0.6, {}, stay)
-	end
-	local n = many(c, 12)
+	local n = many(c, 6)
 	for i = 1, n do
 		local far = wide * (if i % 3 == 0 then 0.35 else 0.78)
 		local spot = ground(c, (place * CFrame.Angles(0, i * 6.28 / n, 0) * CFrame.new(0, 0, -far)).Position)
