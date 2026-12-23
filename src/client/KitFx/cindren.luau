@@ -446,7 +446,7 @@ function cindren.wheel(c: Context)
 	if c.index <= 1 then
 		local cf = stroke(c, {
 			at = Vector3.new(0.5, -0.7, -0.4),
-			aim = Vector3.new(0.74, 0.28, -0.61),
+			aim = Vector3.new(0.74, 0.27, -0.61),
 			way = Vector3.new(-0.36, 0.04, -0.93),
 		}, 7.2, 2.6, 0.24)
 		embers(c, cf * CFrame.new(1, 0, -5.5) * CFrame.Angles(0, -1.2, 0), 10, 34, 20)
@@ -580,8 +580,8 @@ end
 function cindren.furnace(c: Context)
 	local cf = stroke(c, {
 		at = Vector3.new(0.3, 0.1, -0.6),
-		aim = Vector3.new(0.84, 0.20, -0.51),
-		way = Vector3.new(0.02, 0.92, -0.38),
+		aim = Vector3.new(0.84, 0.27, -0.47),
+		way = Vector3.new(0.01, 0.96, -0.27),
 	}, 7.6, 3.4, 0.3)
 	embers(c, cf * CFrame.new(0, 0, -5), 14, 44, 24)
 	local floor = base(c)
@@ -1015,7 +1015,7 @@ function cindren.sunbreak(c: Context)
 	stroke(c, {
 		at = Vector3.new(0.9, 0.3, -0.9),
 		aim = Vector3.new(0.71, -0.37, -0.60),
-		way = Vector3.new(0.25, -0.95, 0.17),
+		way = Vector3.new(0.24, -0.96, 0.17),
 	}, 8, 3.6, 0.3)
 	local sun = suns[c.char]
 	local place = if sun then sun.place else under(c)
