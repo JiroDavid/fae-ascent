@@ -382,7 +382,7 @@ end
 function cindren.rip(c: Context)
 	local cf = stroke(
 		c,
-		{ at = Vector3.new(0, 0.4, -0.6), aim = Vector3.new(0.75, 0.11, -0.65), way = Vector3.new(0.84, 0.34, 0.43) },
+		{ at = Vector3.new(0, 0.4, -0.6), aim = Vector3.new(0.34, 0.37, -0.87), way = Vector3.new(0.93, 0.31, 0.17) },
 		7.2,
 		3,
 		0.26
@@ -406,7 +406,7 @@ end
 
 function cindren.pierce(c: Context)
 	-- no arc here: everything goes through one point ahead of the blade
-	local line = c.cf * CFrame.new(1.7, -0.5, -2.7) * CFrame.Angles(-0.06, -0.32, 0) * CFrame.new(0, 0, -2.5)
+	local line = c.cf * CFrame.new(1.4, -0.7, -3.3) * CFrame.Angles(0.12, -0.6, 0) * CFrame.new(0, 0, -2.5)
 	local far = 1 + c.reach
 	for _, layer in { { 1, EMBER, 0.15, 0.24 }, { 0.5, GOLD, 0, 0.16 } } :: { { any } } do
 		local k = layer[1]
@@ -446,8 +446,8 @@ function cindren.wheel(c: Context)
 	if c.index <= 1 then
 		local cf = stroke(c, {
 			at = Vector3.new(0.5, -0.7, -0.4),
-			aim = Vector3.new(0.69, 0.17, -0.70),
-			way = Vector3.new(-0.43, -0.04, -0.90),
+			aim = Vector3.new(0.73, 0.06, -0.68),
+			way = Vector3.new(-0.39, -0.03, -0.92),
 		}, 7.2, 2.6, 0.24)
 		embers(c, cf * CFrame.new(1, 0, -5.5) * CFrame.Angles(0, -1.2, 0), 10, 34, 20)
 		return
@@ -481,11 +481,11 @@ end
 function cindren.fell(c: Context)
 	stroke(c, {
 		at = Vector3.new(0.8, 0.2, -0.9),
-		aim = Vector3.new(0.59, -0.30, -0.75),
-		way = Vector3.new(0.33, -0.94, 0.08),
+		aim = Vector3.new(0.64, -0.31, -0.70),
+		way = Vector3.new(0.29, -0.95, 0.09),
 	}, 7.8, 3.4, 0.28)
 	local floor = base(c)
-	local hit = floor * CFrame.new(4.6, 0, -5.8) * CFrame.Angles(0, -0.75, 0)
+	local hit = floor * CFrame.new(5.1, 0, -6.2) * CFrame.Angles(0, -0.75, 0)
 	shock(hit.Position, 7 * (1 + c.reach), 0.38)
 	crack(c, hit * CFrame.new(0, 0, -2.5), 5.5, 2.6, 0.7)
 	crack(c, hit * CFrame.Angles(0, 0.75, 0) * CFrame.new(0, 0, -1.5), 2.6, 1.4, 0.5)
@@ -518,7 +518,7 @@ end
 
 function cindren.cleave(c: Context)
 	local s =
-		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.81, 0.06, -0.58), way = Vector3.new(0.85, -0.21, 0.49) }
+		{ at = Vector3.new(0, -0.3, -0.4), aim = Vector3.new(0.83, 0.15, -0.54), way = Vector3.new(0.82, -0.20, 0.53) }
 	local cf = stroke(c, s, 9, 4.2, 0.32)
 	later(c, 0.04, function()
 		splinters(c, cf * CFrame.new(3, 0, -6) * CFrame.Angles(0, -1.1, 0), 7, 7, 0.8)
@@ -580,8 +580,8 @@ end
 function cindren.furnace(c: Context)
 	local cf = stroke(c, {
 		at = Vector3.new(0.3, 0.1, -0.6),
-		aim = Vector3.new(0.85, 0.06, -0.53),
-		way = Vector3.new(-0.12, 0.65, -0.75),
+		aim = Vector3.new(0.82, 0.04, -0.57),
+		way = Vector3.new(-0.07, 0.74, -0.66),
 	}, 7.6, 3.4, 0.3)
 	embers(c, cf * CFrame.new(0, 0, -5), 14, 44, 24)
 	local floor = base(c)
@@ -1014,8 +1014,8 @@ end
 function cindren.sunbreak(c: Context)
 	stroke(c, {
 		at = Vector3.new(0.9, 0.3, -0.9),
-		aim = Vector3.new(0.62, -0.27, -0.73),
-		way = Vector3.new(0.25, -0.97, 0.07),
+		aim = Vector3.new(0.57, -0.34, -0.75),
+		way = Vector3.new(0.20, -0.98, 0.06),
 	}, 8, 3.6, 0.3)
 	local sun = suns[c.char]
 	local place = if sun then sun.place else under(c)
