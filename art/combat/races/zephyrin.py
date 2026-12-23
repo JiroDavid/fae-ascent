@@ -65,7 +65,15 @@ class Clip(Plain):
             part = [p + (q - p) * (moved if i < 3 else turned) for i, (p, q) in enumerate(zip(last, full))]
             self.key(frame - lead, ease, pin=pin, hips=tuple(part))
             self.key(frame, "in", pin=pin, hips=(x, y, z, a[0], turn, a[1]))
-            self.key(frame - 1, "strike" if lead > 1 else ease, pin=pin, chest=(b[0], twist, b[1]))
+            # the chest stays behind the turning hips and then unwinds into the hit
+            wound = max((k for k in self.tracks["chest"] if k[0] < frame - lead), key=lambda k: k[0])[1]
+            held = rig.clamp(wound[1] - 0.4 * (turn - last[4]), -34, 34)
+            if lead == 1:
+                held += (twist - held) * 0.5
+            self.key(frame - lead, ease, pin=pin, chest=(wound[0] + (b[0] - wound[0]) * 0.35, held, wound[2] + (b[1] - wound[2]) * 0.35))
+            if lead > 1:
+                self.key(frame - 1, "linear", pin=pin, chest=(wound[0] + (b[0] - wound[0]) * 0.75, held + (twist - held) * 0.55, wound[2] + (b[1] - wound[2]) * 0.75))
+            self.key(frame, "linear", pin=pin, chest=(b[0], twist, b[1]))
             return self.key(frame, ease, pin=pin, **more) if more else self
         return self.key(frame, ease, pin=pin, hips=(x, y, z, a[0], turn, a[1]), chest=(b[0], twist, b[1]), **more)
 
@@ -184,6 +192,7 @@ class Clip(Plain):
 
     def poses(self):
         out = [self.sample(f) for f in range(self.length + 1)]
+        self.part(out)
         for name, knee, x in (("right_foot", "right_knee", 0.5), ("left_foot", "left_knee", -0.5)):
             for p in out:
                 whole = rig.motion(p["hips"])
@@ -211,6 +220,28 @@ class Clip(Plain):
                     hand = rig.grasp(hand.p, (aim[0] * wide / flat, low, aim[2] * wide / flat), rig.mul(hand.y, -1))
                 p[name] = hand
         return out
+
+    @staticmethod
+    def part(out):
+        """A foot on its way goes around the other leg and not through it."""
+        names, push = ("right_foot", "left_foot"), {"right_foot": [0], "left_foot": [0]}
+        for a, p in zip(out, out[1:]):
+            whole = rig.motion(p["hips"])
+            free = [n for n in names if p[n][2] > 0.1 or abs(p[n][0] - a[n][0]) + abs(p[n][1] - a[n][1]) > 0.03]
+            r, l = (rig.sole(p[n], (0, rig.CF())).p for n in names)
+            d = whole.back(rig.sub(r, l))
+            lack = 1.02 * rig.clamp(2.2 - abs(d[2]), 0, 1) * rig.clamp(2.4 - abs(d[1]), 0, 1) - d[0]
+            for n in names:
+                push[n].append(rig.clamp(lack, 0, 1.1) / len(free) if n in free and p["ride"] <= 0 else 0)
+        for n, side in zip(names, (1, -1)):
+            for _ in range(3):
+                far = push[n]
+                push[n] = [0] + [(a + 2 * b + c) / 4 for a, b, c in zip(far, far[1:], far[2:])] + [0]
+            for p, far in zip(out, push[n]):
+                x = rig.motion(p["hips"]).x
+                v = list(p[n])
+                v[0], v[1] = v[0] + side * far * x[0], v[1] + side * far * x[2]
+                p[n] = tuple(v)
 
     def solve(self):
         sides, frames, misses = {}, [], []
@@ -282,20 +313,20 @@ def m1_1():
     """First touch: the hand slips back, the arm is long before the foot lands, the free arm drops into the line."""
     c = Clip("m1_1", 34)
     c.guard(0)
-    c.body(3, -0.05, -0.55, 0.38, 14, -14, (-6, 3), (-3, 0), "out", head=(0, 4, 0))
-    c.body(5, -0.08, -0.57, 0.6, 8, -20, (-8, 3), (-4, 0), "linear")
-    c.arm(4, "right", (48, -24, 0.8), (-2, 6), "out").arm(6, "right", (52, -24, 0.74), (-2, 6), "linear")
+    c.body(3, -0.05, -0.55, 0.38, 14, -20, (-6, 3), (-3, 0), "out", head=(0, 4, 0))
+    c.body(5, -0.08, -0.57, 0.6, 8, -27, (-8, 3), (-4, 0), "linear")
+    c.arm(4, "right", (52, -40, 0.8), (2, 4), "out").arm(6, "right", (56, -38, 0.76), (2, 5), "linear")
     c.arm(3, "left", (-46, 18, 1.25), ease="out").arm(6, "left", (-42, 20, 1.25), ease="linear")
     c.feet(4, left=(-0.42, 0.9, 72, 14)).stand(3, "right_foot")
     c.feet(9, (0.15, -2.95, -2), ease="inout").feet(11, left=(-0.42, 0.9, 72, 30))
-    c.body(9, -0.32, -0.46, -1.1, 50, 12, (10, -8), (4, -4), "in", pin=True, lead=2, head=(0, 0, 0))
+    c.body(9, -0.4, -0.62, -1.1, 50, 12, (12, -14), (5, -9), "in", pin=True, lead=2, head=(0, 0, 0))
     c.hit(9)
     c.thrust(9, (17, 4, 1.62), (9, 8))
     c.arm(12, "left", (-152, -10, 1.55), ease="out").arm(8, "left", (-100, 30, 1.35), ease="linear")
-    c.body(11, -0.36, -0.55, -1.2, 55, 16, (12, -9), (6, -4), "out", pin=True)
+    c.body(11, -0.45, -0.7, -1.2, 55, 16, (14, -16), (7, -10), "out", pin=True)
     c.mark("trail_on", 6).mark("trail_off", 12)
     c.arm(18, "right", (17, 6, 1.6), (9, 10), "linear").arm(18, "left", (-150, -5, 1.55), ease="linear")
-    c.body(18, -0.34, -0.53, -1.17, 54, 14, (10, -8), (5, -4), "linear").stand(18)
+    c.body(18, -0.43, -0.67, -1.17, 54, 14, (12, -15), (6, -9), "linear").stand(18)
     c.mark("recover", 18)
     # the hand first, then the foot
     c.arm(23, "right", (20, -10, 1.15), (-4, 10)).arm(26, "left", (-140, 40, 1.35))
@@ -312,17 +343,17 @@ def m1_2():
     c.arm(4, "right", (-38, -30, 1.25), (-62, -24), "out").arm(6, "right", (-42, -32, 1.2), (-70, -22), "linear")
     c.arm(5, "left", (200, 10, 1.4), ease="out")
     c.stand(4).feet(10, (0.35, -1.55, -8, 20), ease="inout")
-    c.body(11, 0.05, -0.18, -0.55, 26, -4, (0, 2), (-3, 2), "in", pin=True, lead=2)
+    c.body(11, 0.05, -0.18, -0.72, 26, 6, (0, 2), (-3, 2), "in", pin=True, lead=2)
     c.hit(11)
     c.arm(9, "right", (-22, -14, 1.45), (-55, -14), "in")
     c.arm(11, "right", (16, 14, 1.6), (10, 20), "in")
     c.arm(11, "left", (-125, -8, 1.45), ease="inout")
-    c.body(14, 0.1, -0.02, -0.5, 4, -16, (-3, 4), (-6, 4), "out", pin=True)
+    c.body(14, 0.1, -0.02, -0.68, 4, -16, (-3, 4), (-6, 4), "out", pin=True)
     c.arm(14, "right", (50, 46, 1.58), (62, 52), "out")
     c.feet(14, left=(-0.38, 0.35, 48, 30), ease="inout")
     c.arm(16, "left", (-108, -18, 1.55), ease="out")
     c.mark("trail_on", 7).mark("trail_off", 15)
-    c.body(22, 0.1, -0.06, -0.48, -1, -19, (-3, 4), (-6, 4), "linear").stand(22)
+    c.body(22, 0.1, -0.06, -0.65, -1, -19, (-3, 4), (-6, 4), "linear").stand(22)
     c.arm(22, "right", (55, 50, 1.55), (72, 60), "linear").arm(22, "left", (-106, -14, 1.55), ease="linear")
     c.mark("recover", 22)
     c.arm(30, "right", (34, 14, 1.35), (20, 34)).arm(31, "left", (-135, 30, 1.35))
@@ -334,19 +365,19 @@ def m1_3():
     """Passata: she drops away under the answer, one hand on the ground, and the point comes up from below."""
     c = Clip("m1_3", 45)
     follow(c, m1_2(), 19)
-    c.body(3, 0.04, -0.4, -0.32, -4, -22, (-5, 3), (-4, 0), "out", head=(4, 0, 0))
-    c.arm(8, "right", (66, 22, 0.8), (2, 4), "inout").arm(11, "right", (68, 20, 0.74), (2, 6), "linear")
+    c.body(3, 0.04, -0.58, -0.32, -4, -22, (-5, 3), (-4, 0), "out", head=(4, 0, 0))
+    c.arm(3, "right", (62, 34, 1.15), (34, 48), "out").arm(8, "right", (66, 22, 0.8), (2, 4), "out").arm(11, "right", (68, 20, 0.74), (2, 6), "linear")
     c.arm(3, "left", (-50, 20, 1.45), ease="out").arm(9, "left", (-40, -30, 1.5), ease="linear")
     c.body(10, 0.0, -0.55, -0.25, -10, -25, (4, 0), (4, 0), "linear")
     c.stand(4).feet(13, (0.45, -2.5, 4), (-0.55, 1.6, 40, 40), ease="inout")
-    c.body(14, -0.15, -0.88, -1.1, 32, 22, (32, -10), (18, -20), "in", pin=True, lead=2, head=(-6, 0, 10))
+    c.body(14, -0.15, -0.88, -1.1, 32, 22, (32, -15), (17, -30), "in", pin=True, lead=2, head=(-6, 0, 10))
     c.hit(14)
     c.thrust(14, (14, 18, 1.62), (6, 17))
-    c.arm(14, "left", (-62, -78, 1.6), ease="out")
-    c.body(16, -0.18, -1.08, -1.25, 35, 26, (35, -11), (20, -23), "out", pin=True)
+    c.arm(14, "left", (-100, -68, 1.6), ease="out")
+    c.body(16, -0.18, -1.08, -1.25, 35, 26, (35, -16), (19, -33), "out", pin=True)
     c.mark("trail_on", 10).mark("trail_off", 17)
-    c.body(27, -0.16, -1.04, -1.21, 34, 24, (33, -10), (18, -21), "linear").stand(27)
-    c.arm(27, "right", (14, 20, 1.6), (6, 19), "linear").arm(27, "left", (-62, -78, 1.6), ease="linear")
+    c.body(27, -0.16, -1.04, -1.21, 34, 24, (33, -15), (17, -31), "linear").stand(27)
+    c.arm(27, "right", (14, 20, 1.6), (6, 19), "linear").arm(27, "left", (-100, -68, 1.6), ease="linear")
     c.mark("recover", 27)
     c.arm(35, "right", (20, -8, 1.15), (-3, 14)).arm(37, "left", (-120, 10, 1.4))
     c.body(37, 0.0, -0.5, -0.3, 38, 14, (10, 0), (4, 0))
@@ -365,22 +396,22 @@ def m1_4():
     c.feet(12, (0.2, -2.35, -3), ease="in")
     c.body(12, -0.35, -0.3, -1.0, 50, 22, (14, -4), (10, 0), "in", pin=True, lead=2)
     c.hit(12)
-    c.thrust(12, (22, 34, 1.62), (13, -13))
-    c.arm(13, "left", (-140, 48, 1.5), ease="out")
+    c.thrust(12, (24, 24, 1.62), (13, -3))
+    c.arm(13, "left", (-150, -4, 1.5), ease="out")
     c.body(14, -0.38, -0.36, -1.06, 53, 24, (16, -4), (11, 0), "out", pin=True)
     # the withdraw is nearly as quick as the thrust
-    c.arm(19, "right", (66, -26, 0.8), (4, -2), "inout", path="root")
+    c.arm(18, "right", (52, -34, 0.95), (10, -12), "inout", path="root").arm(20, "right", (66, -30, 0.72), (6, 0), "linear", path="root")
     c.body(19, -0.1, -0.42, -0.45, 28, -12, (2, 0), (2, 0), "linear")
     c.stand(14).feet(21, left=(-0.45, -2.7, 6), ease="inout")
-    c.body(22, -0.2, -0.56, -1.4, -14, 24, (14, -4), (6, -2), "in", pin=True, lead=1)
+    c.body(22, -0.2, -0.88, -1.4, -14, 24, (20, -4), (9, -2), "in", pin=True, lead=1)
     c.hit(22)
-    c.thrust(22, (13, 1, 1.62), (9, 6))
+    c.thrust(22, (15, -5, 1.62), (10, 4))
     c.arm(18, "left", (-85, 24, 1.4), ease="linear").arm(23, "left", (-104, -6, 1.55), ease="out")
-    c.body(24, -0.2, -0.64, -1.5, -18, 30, (16, -4), (7, -2), "out", pin=True)
+    c.body(24, -0.2, -0.98, -1.5, -18, 30, (23, -4), (10, -2), "out", pin=True)
     c.feet(24, (0.55, -0.2, -42, 38), ease="inout")
     c.mark("trail_on", 9).mark("trail_off", 25)
-    c.body(34, -0.2, -0.61, -1.47, -17, 28, (14, -4), (6, -2), "linear").stand(34)
-    c.arm(34, "right", (13, 3, 1.6), (9, 8), "linear").arm(34, "left", (-106, -2, 1.55), ease="linear")
+    c.body(34, -0.2, -0.95, -1.47, -17, 28, (21, -4), (9, -2), "linear").stand(34)
+    c.arm(34, "right", (15, -3, 1.6), (10, 6), "linear").arm(34, "left", (-106, -2, 1.55), ease="linear")
     c.mark("recover", 34)
     c.arm(42, "right", (24, -12, 1.15), (-4, 10)).arm(43, "left", (-135, 36, 1.35))
     c.stand(39, "right_foot").stand(36, "left_foot")
@@ -396,32 +427,31 @@ def m1_5():
     c.arm(5, "right", (40, 6, 1.35), (30, 40), "inout").arm(5, "left", (-70, 0, 1.45), ease="out")
     # round on the ball of the left foot, the right one drawn up to the knee
     foot = (-0.45, -2.7)
-    for f, turn, y in ((8, 36, -0.15), (12, 180, 0.02), (16, 312, 0.02), (19, 346, -0.05)):
-        c.body(f, -0.25, y, -2.2, turn, -12 if f < 19 else -20, (0, 0), (-4, 0), "linear")
+    for f, turn, y in ((8, 30, -0.15), (12, 165, 0.02), (15, 288, 0.02), (20, 340, -0.05)):
+        c.body(f, -0.25, y, -2.2, turn, -12 if f < 20 else -20, (0, 0), (-4, 0), "linear")
         c.feet(f, left=(*foot, turn + 14, 30), ease="linear")
     c.stand(4)
-    for f, turn in ((8, 36), (12, 180), (16, 312)):
-        c.arm(f, "right", (-turn + 36, 4 + f, 1.1), (-turn + 60, 86), "linear")
+    for f, turn in ((8, 30), (12, 165), (15, 288)):
+        c.arm(f, "right", (-turn + 36, 4 + f, 1.1), (-turn + 60, 86 if f < 15 else 78), "linear")
         c.arm(f, "left", (-turn - 50, 30, 1.3), ease="linear")
-        if f > 8:
-            c.feet(f, (-0.4 + 0.9 * cos(radians(turn)), -2.55 - 0.9 * sin(radians(turn)), turn - 40, 0, 1.1), ease="linear")
+        c.feet(f, (-0.4 + 1.25 * cos(radians(turn)), -2.6 - 1.25 * sin(radians(turn)), turn - 40, 0, 1.1), ease="linear")
     c.mark("windup", 19)
-    c.arm(23, "right", (-296, 6, 0.76), (-363, 6), "inout").arm(21, "left", (-398, 24, 1.4), ease="out")
+    c.arm(25, "right", (-296, 6, 0.76), (-363, 8), "inout").arm(21, "left", (-398, 24, 1.4), ease="out")
     c.arm(26, "right", (-296, 6, 0.74), (-363, 6), "linear").arm(25, "left", (-394, 26, 1.4), ease="linear")
     c.feet(19, (0.45, -2.4, 350, 0, 0.9), ease="out").feet(25, (0.45, -2.3, 350, 0, 0.85), ease="linear")
     c.body(25, -0.2, -0.2, -1.95, 338, -28, (-8, 0), (-5, 0), "linear")
     c.stand(25, "left_foot")
     c.feet(29, (0.2, -2.75, 356), ease="in")
-    c.body(29, -0.2, -0.3, -2.2, 392, 14, (34, -8), (10, -4), "in", pin=True, lead=2, head=(-4, 0, 0))
+    c.body(29, -0.2, -0.3, -2.4, 392, 14, (34, -14), (10, -4), "in", pin=True, lead=2, head=(-4, 0, 0))
     c.hit(29)
     c.thrust(29, (-344, 8, 1.62), (-350, 9))
-    c.feet(33, left=(-1.1, 0.2, 385, 0, 2.6), ease="out")
+    c.feet(33, left=(-1.85, 0.0, 385, 0, 3.0), ease="out")
     c.arm(33, "left", (-508, 44, 1.58), ease="out")
-    c.body(33, -0.22, -0.26, -2.25, 398, 18, (44, -9), (4, -4), "out", pin=True, head=(-10, 0, 0))
+    c.body(33, -0.22, -0.26, -2.45, 398, 18, (44, -20), (4, -2), "out", pin=True, head=(-10, 0, 0))
     c.mark("trail_on", 25).mark("trail_off", 33)
-    c.body(51, -0.2, -0.22, -2.22, 396, 16, (40, -8), (4, -4), "linear").stand(51)
+    c.body(51, -0.2, -0.22, -2.42, 396, 16, (40, -18), (4, -2), "linear").stand(51)
     c.arm(51, "right", (-344, 11, 1.6), (-350, 12), "linear").arm(51, "left", (-506, 40, 1.58), ease="linear")
-    c.feet(51, left=(-1.08, 0.25, 385, 0, 2.45), ease="linear")
+    c.feet(51, left=(-1.8, 0.05, 385, 0, 2.85), ease="linear")
     c.mark("recover", 51)
     c.feet(62, left=(-0.45, 0.6, 420), ease="inout")
     c.body(62, -0.02, -0.5, -0.9, 400, 12, (8, 0), (4, 0))
@@ -437,7 +467,7 @@ def q():
     c.body(4, 0.02, -0.06, 0.05, 46, 8, (-3, 0), (-5, 0), "out", head=(-3, 0, 0))
     c.arm(4, "right", (4, -20, 0.95), (-6, 82), "out").arm(6, "right", (4, -16, 0.95), (-8, 86), "linear")
     c.arm(5, "left", (-164, -40, 1.45), ease="out")
-    c.feet(4, (0.2, -0.75, 0), ease="inout").feet(6, left=(-0.3, 0.1, 74), ease="inout")
+    c.feet(4, (0.4, -0.8, 0), ease="inout").feet(5, left=(-0.55, 0.35, 74), ease="inout")
     c.body(7, 0.02, -0.04, 0.05, 47, 8, (-3, 0), (-6, 0), "linear").stand(8)
     c.mark("salute", 4)
     c.body(15, -0.1, -0.8, 0.5, 6, -22, (8, 0), (6, 0), "inout")
@@ -445,13 +475,13 @@ def q():
     c.arm(14, "left", (-46, 10, 1.4), ease="inout")
     c.feet(14, left=(-0.4, 1.0, 50, 30), ease="inout").feet(17, left=(-0.45, 1.0, 50, 55), ease="linear").stand(16)
     c.mark("gone", 15)
-    c.body(19, -0.35, 0.35, -0.75, 46, 20, (58, 22), (10, 6), "in", pin=True, lead=2, head=(-14, 0, 0))
-    c.feet(19, (-0.75, 1.2, 10, 0, 1.55), (-1.55, 1.7, 14, 0, 1.25), ease="linear")
+    c.body(19, -0.35, 0.35, -0.75, 46, 30, (58, 22), (10, 6), "in", pin=True, lead=2, head=(-14, 0, 0))
+    c.feet(19, (-0.35, 1.7, 10, 0, 1.0), (-1.7, 1.9, 14, 0, 1.75), ease="linear")
     c.hit(19)
     c.thrust(19, (22, 14, 1.62), (10, 10))
-    c.arm(19, "left", (-156, 8, 1.58), ease="in")
-    c.body(23, -0.35, 0.3, -0.8, 50, 22, (60, 20), (8, 5), "linear", pin=True)
-    c.feet(23, (-0.3, 0.4, 8, 0, 1.4), (-1.5, 1.7, 20, 0, 1.45), ease="linear")
+    c.arm(19, "left", (-146, -20, 1.58), ease="in").arm(23, "left", (-146, -20, 1.58), ease="linear")
+    c.body(23, -0.35, 0.3, -0.8, 50, 32, (60, 20), (8, 5), "linear", pin=True)
+    c.feet(23, (-0.1, 1.2, 8, 0, 0.9), (-1.7, 1.9, 20, 0, 1.75), ease="linear")
     c.feet(28, (0.2, -2.75, 0), (-0.5, 1.5, 62, 30), ease="in")
     c.body(29, -0.35, -0.72, -0.95, 56, 14, (18, -8), (10, -4), "inout", head=(-4, 0, 0))
     c.body(33, -0.38, -0.8, -1.02, 58, 16, (21, -9), (11, -4), "out")
@@ -470,22 +500,22 @@ def e():
     c = Clip("e", 98)
     c.guard(0)
     c.body(5, 0.0, -0.45, 0.36, 18, -6, (-5, 0), (-3, 0), "inout")
-    c.arm(5, "right", (56, 4, 0.8), (-2, 6), "inout").arm(10, "right", (44, 10, 0.95), (-3, 3), "linear")
+    c.arm(5, "right", (56, 4, 0.8), (-2, 6), "inout").arm(10, "right", (44, 10, 0.95), (-7, -9), "linear")
     c.arm(6, "left", (-140, 48, 1.4), ease="out")
     c.body(8, -0.08, -0.42, 0.2, 26, -4, (-4, 0), (-3, 0), "linear")
     c.stand(6).feet(12, (0.25, -1.7, -2), ease="inout")
     # arm yaw and pitch, blade yaw and pitch, hips x, y, z and turn, how far the hand comes back before it
     touches = [(12, (12, 20), (2, 9), (-0.2, -0.34, 0.0, 40), 0),
-               (18, (22, 0), (6, -4), (-0.1, -0.78, -0.3, 36), 0.98),
-               (24, (8, 14), (-1, 8), (-0.36, -0.44, -0.62, 43), 0.96),
-               (30, (18, 30), (5, 14), (-0.2, -0.1, -0.98, 40), 0.92),
-               (36, (8, -8), (1, -6), (-0.35, -0.58, -1.42, 50), 0.88)]
+               (18, (22, 0), (6, -4), (-0.05, -0.98, -0.3, 30), 0.98),
+               (24, (8, 14), (-1, 8), (-0.66, -0.44, -0.62, 46), 0.96),
+               (30, (18, 30), (5, 14), (-0.1, 0.12, -0.98, 32), 0.92),
+               (36, (8, -8), (1, -6), (-0.4, -0.7, -1.45, 54), 0.88)]
     before = None
     for i, (f, at, aim, (x, y, z, turn), back) in enumerate(touches):
         if before:
             _, at0, aim0, (x0, y0, z0, _), _ = before
             # the hand is back early and the point hangs off the line, the touch itself is a flick of two frames
-            side, high = ((0, 0), (5, 20), (13, -14), (-12, -24), (7, 20))[i]
+            side, high = ((0, 0), (5, 20), (9, -12), (-13, -27), (7, 20))[i]
             c.arm(f - 2, "right", ((at0[0] + at[0]) / 2 + 30, (at0[1] + at[1]) / 2 - 6, back), (aim[0] + side, aim[1] + high), "out")
             c.body(f - 3, (x0 + x) / 2, (y0 + y) / 2 + 0.05, z0 + 0.04 + 0.06 * i, turn - 12, -2 - 2 * i, (4, x * 10), (2, 0), "linear")
         c.body(f, x, y, z, turn, 12, (8, x * 24), (4, x * 16), "in", pin=True, lead=1)
@@ -505,7 +535,7 @@ def e():
     c.body(54, -0.05, -0.32, 0.36, 2, -26, (-9, 0), (-6, 0), "linear")
     c.arm(55, "right", (58, 10, 0.7), (-3, 11), "linear")
     c.mark("windup", 45).stand(53)
-    c.feet(59, (0.15, -3.1, -2), ease="inout").feet(61, left=(-0.45, 1.15, 72, 40), ease="inout")
+    c.feet(59, (0.2, -3.1, -14), ease="inout").feet(61, left=(-0.45, 1.15, 72, 40), ease="inout")
     c.body(59, -0.32, -0.8, -1.05, 50, 25, (24, -8), (14, -4), "in", pin=True, lead=2)
     c.hit(59)
     c.thrust(59, (16, 20, 1.62), (8, 17))
@@ -531,7 +561,7 @@ def r():
     c.mark("open", 5)
     # round on the right foot, the left one swings wide and closes in
     pivot = (0.32, -1.2)
-    for f, turn, y, wide in ((13, 60, -0.28, 1.5), (18, 210, -0.15, 1.35), (23, 334, 0.0, 1.05)):
+    for f, turn, y, wide in ((13, 46, -0.28, 1.6), (18, 186, -0.2, 1.6), (23, 334, -0.25, 1.35)):
         c.body(f, 0.1, y, -0.85, turn, -14, (0, 0), (-6, 0), "linear")
         c.feet(f, (*pivot, turn - 10, 26), ease="linear")
         t = radians(turn)
@@ -539,11 +569,11 @@ def r():
         c.arm(f, "right", (-turn + 78, 6 + f, 1.56), (-turn + 108, 4 + f), "linear")
         c.arm(f, "left", (-turn - 100, 12 + f, 1.5), ease="linear")
     c.body(26, 0.1, 0.05, -0.85, 374, 10, (0, 0), (-4, 0), "in", pin=True, lead=1, head=(-4, 0, 0))
-    c.feet(26, (*pivot, 358, 30), (-0.5, -0.7, 420, 30), ease="inout")
+    c.feet(26, (*pivot, 358, 30), (-0.85, -0.7, 410, 30), ease="inout")
     c.hit(26)
-    c.arm(26, "right", (-14, -14, 0.95), (-8, 84), "in").arm(27, "left", (-20, -22, 1.0), ease="in")
+    c.arm(26, "right", (-14, -14, 0.95), (-8, 84), "in").arm(27, "left", (-52, -14, 1.2), ease="in")
     c.body(39, 0.1, 0.1, -0.85, 386, 16, (-2, 0), (-8, 0), "linear").stand(38)
-    c.arm(39, "right", (-14, 6, 0.95), (-8, 86), "linear").arm(39, "left", (-20, -4, 1.0), ease="linear")
+    c.arm(39, "right", (-14, 6, 0.95), (-8, 86), "linear").arm(39, "left", (-52, 4, 1.2), ease="linear")
     c.mark("shut", 26)
     c.arm(42, "right", (4, 56, 1.58), (-4, 68), "out").arm(42, "left", (-40, 40, 1.3), ease="out")
     c.feet(46, left=(-0.75, 0.75, 402, 40), ease="inout")
@@ -557,7 +587,7 @@ def r():
     c.arm(68, "right", (96, -2, 1.56), (110, 4), "linear").arm(68, "left", (-110, 40, 1.56), ease="linear")
     c.mark("recover", 68)
     c.body(78, 0.02, -0.4, -0.05, 392, 0, (4, 0), (4, 0))
-    c.arm(77, "right", (44, -4, 1.35), (30, 14)).arm(78, "left", (-135, 44, 1.4))
+    c.arm(73, "right", (76, -26, 1.45), (74, -26), "inout").arm(79, "right", (36, -6, 1.3), (14, -2)).arm(78, "left", (-135, 44, 1.4))
     c.stand(71, "right_foot").stand(77, "left_foot")
     return home(c, 1)
 
@@ -572,8 +602,8 @@ def c_():
     c.body(11, 0.05, -1.05, 0.15, -44, -34, (12, 8), (13, 6), "linear").stand(11)
     c.arm(11, "right", (138, -34, 1.5), (154, -23), "linear").arm(11, "left", (-34, 6, 1.5), ease="linear")
     c.mark("windup", 6)
-    c.body(17, 0, -0.55, -0.1, 60, -20, (4, 0), (0, 0), "in")
-    c.arm(17, "right", (24, -14, 1.58), (4, -14), "linear").arm(17, "left", (-170, 0, 1.5), ease="linear")
+    c.body(17, 0, -0.55, -0.1, 45, -20, (4, 0), (0, 0), "in")
+    c.arm(17, "right", (42, -14, 1.58), (24, -14), "linear").arm(17, "left", (-170, 0, 1.5), ease="linear")
     c.stand(13).feet(17, (0.55, -1.0, 40, 40, 0.05), (-0.3, 0.6, 60, 45, 0.3), ease="linear")
     c.body(23, 0, 1.15, -0.2, 225, -12, (0, 0), (-8, 0), "linear")
     c.arm(23, "right", (-160, 8, 1.58), (-186, 8), "linear").arm(26, "right", (-232, 40, 1.56), (-262, 34), "linear").arm(23, "left", (20, -30, 1.35), ease="linear")
@@ -584,19 +614,19 @@ def c_():
     c.arm(29, "right", (-300, 76, 1.5), (-320, 70), "linear").arm(29, "left", (-62, -6, 1.5), ease="linear")
     c.feet(29, (*a, 335, 0, 1.4), (*b, 350, 0, 2.2), ease="linear")
     c.arm(33, "right", (-318, 80, 1.4), (-190, 78), "linear")
-    c.body(33, -0.1, -0.35, -0.4, 374, -6, (4, -4), (4, 0), "in")
-    c.body(36, -0.1, -0.2, -0.35, 390, 14, (2, -4), (2, 0), "inout", pin=True, lead=1)
+    c.body(33, -0.1, -0.5, -0.4, 362, -10, (4, -4), (4, 0), "in")
+    c.body(36, -0.12, -0.42, -0.2, 392, 14, (-8, -9), (-7, -4), "inout", pin=True, lead=1)
     c.feet(33, (0.25, -1.5, 352), (-0.4, 0.7, 420, 10), ease="in")
     c.hit(36)
-    c.arm(36, "right", (-342, 8, 1.62), (-352, 6), "in").arm(37, "left", (-510, -10, 1.4), ease="inout")
+    c.arm(36, "right", (-342, 8, 1.62), (-352, 6), "in").arm(37, "left", (-486, -4, 1.45), ease="inout")
     # the front leg stays long, she leans away from what she let go
     c.body(41, -0.15, -0.42, 0.12, 392, 12, (-18, -12), (-15, -7), "out", pin=True, head=(4, 0, 0))
     c.feet(41, (0.25, -1.75, 350), ease="inout")
     c.arm(41, "right", (-342, 14, 1.62), (-352, 10), "linear")
     c.mark("trail_on", 11).mark("trail_off", 40).mark("land", 33)
-    c.arm(44, "left", (-500, 62, 1.5), ease="out")
+    c.arm(44, "left", (-468, 34, 1.55), ease="out")
     c.body(62, -0.13, -0.38, 0.14, 389, 14, (-20, -13), (-18, -8), "linear").stand(62)
-    c.arm(62, "right", (-342, 17, 1.6), (-352, 15), "linear").arm(62, "left", (-494, 76, 1.52), ease="linear")
+    c.arm(62, "right", (-342, 17, 1.6), (-352, 15), "linear").arm(62, "left", (-464, 44, 1.55), ease="linear")
     c.mark("recover", 62)
     c.arm(71, "right", (-346, -10, 1.2), (-364, 12)).arm(74, "left", (-160, 40, 1.35))
     c.stand(67, "right_foot").stand(72, "left_foot")
@@ -610,10 +640,10 @@ def x():
     c = Clip("x", 214)
     c.guard(0)
     c.body(5, 0, -0.04, 0.05, 48, 8, (-2, 0), (-5, 0), "out", head=(-6, 0, 0))
-    c.arm(5, "right", (-8, -18, 0.95), (-10, 85), "out").arm(6, "left", (170, -42, 1.45), ease="out")
-    c.feet(5, (0.2, -0.6, 0), ease="inout").feet(8, left=(-0.25, 0.1, 74), ease="inout")
+    c.arm(5, "right", (-8, -18, 0.95), (-10, 85), "out").arm(6, "left", (184, -30, 1.45), ease="out")
+    c.feet(5, (0.42, -0.7, 0), ease="inout").feet(6, left=(-0.55, 0.35, 74), ease="inout")
     c.body(22, 0, 0.0, 0.05, 50, 11, (-4, 0), (-12, 0), "linear", head=(-12, 0, 0)).stand(22)
-    c.arm(22, "right", (-8, -6, 0.95), (-10, 88), "linear").arm(22, "left", (176, -34, 1.45), ease="linear")
+    c.arm(22, "right", (-8, -6, 0.95), (-10, 88), "linear").arm(22, "left", (186, -24, 1.45), ease="linear")
     c.mark("salute", 5)
     # the blade falls away, she sinks and the wind takes her
     c.body(34, 0, -0.95, 0.1, 6, -24, (10, 4), (12, 0), "inout", head=(0, 0, 0))
@@ -626,9 +656,9 @@ def x():
     c.body(58, 0, 3.6, 0, 290, -6, (-3, 0), (-12, 0), "linear", gaze=0.2)
     c.body(68, 0, 4.5, 0, 392, 6, (-6, 0), (-16, 0), "out", head=(26, 0, 0), gaze=0.2)
     c.feet(43, (0.4, -0.7, 10, 0, 0.7), (-0.35, 0.6, 50, 0, 0.4), ease="in")
-    a, b = spread(110, 0.5, 0.25)
+    a, b = spread(110, 0.7, 0.25)
     c.feet(48, (*a, 110, 0, 2.0), (*b, 130, 0, 1.7), ease="linear")
-    a, b = spread(290, 0.5, 0.4)
+    a, b = spread(290, 0.7, 0.4)
     c.feet(58, (*a, 290, 0, 4.4), (*b, 310, 0, 3.8), ease="linear")
     c.feet(68, (0.25, -0.65, 385, 0, 5.4), (-0.15, 0.35, 410, 0, 4.4), ease="out")
     c.arm(46, "right", (-20, -10, 1.55), (6, 0), "linear").arm(52, "right", (-150, 24, 1.55), (-120, 30), "linear")
@@ -648,18 +678,18 @@ def x():
     c.body(94, -0.2, -0.6, -0.95, 398, 14, (30, -6), (16, -3), "in", pin=True, lead=1, gaze=1)
     c.feet(93, (0.25, -2.4, 362, 0, 0.45), (-0.5, 1.0, 420, 40, 0.5), ease="linear").feet(94, (0.25, -2.6, 362), ease="linear").feet(97, left=(-0.5, 1.0, 420, 40), ease="out")
     c.hit(94)
-    c.arm(94, "right", (-348, -24, 1.6), (-358, -30), "in")
+    c.arm(94, "right", (-336, -20, 1.6), (-346, -20), "in")
     c.body(97, -0.25, -0.72, -0.95, 400, 14, (34, -6), (20, -3), "out", pin=True)
     c.arm(98, "left", (-506, 62, 1.55), ease="out")
     c.body(104, -0.22, -0.69, -0.95, 402, 19, (31, -6), (16, -3), "linear").stand(104)
-    c.arm(104, "right", (-348, -23, 1.6), (-358, -28), "linear")
+    c.arm(104, "right", (-336, -19, 1.6), (-346, -19), "linear")
     # one: a glide to the left and a long cut that opens to the right
-    c.arm(109, "right", (-410, -6, 1.3), (-440, 4), "out").arm(110, "left", (-470, 10, 1.45), ease="inout")
+    c.arm(110, "right", (-410, -6, 1.3), (-436, 4), "inout").arm(110, "left", (-470, 10, 1.45), ease="inout")
     c.feet(110, (-0.85, -1.9, 366), ease="inout").stand(107, "left_foot").feet(114, left=(-1.5, 0.75, 420, 30), ease="inout")
     c.body(110, -0.85, -0.6, -0.7, 432, 26, (4, -8), (4, -4), "out")
     c.body(116, -0.8, -0.45, -0.95, 382, -10, (6, 4), (2, 4), "in", pin=True, lead=1)
     c.hit(116)
-    c.arm(116, "right", (-338, 5, 1.62), (-338, 4), "strike")
+    c.arm(116, "right", (-338, 5, 1.62), (-346, 4), "in")
     c.body(120, -0.75, -0.42, -0.95, 362, -20, (4, 6), (-2, 6), "out", pin=True)
     c.arm(120, "right", (-292, 22, 1.58), (-280, 22), "out").arm(119, "left", (-468, -14, 1.55), ease="out")
     # two: across to the right, and the same road back from high to low
@@ -668,9 +698,9 @@ def x():
     c.arm(126, "right", (-300, 58, 1.5), (-300, 80), "out")
     c.body(132, 0.7, -0.75, -0.95, 404, 6, (10, 0), (8, 0), "in", pin=True, lead=1)
     c.hit(132)
-    c.arm(132, "right", (-380, 2, 1.62), (-392, 2), "strike").arm(134, "left", (-520, 30, 1.5), ease="out")
+    c.arm(132, "right", (-354, 12, 1.62), (-349, 13), "in").arm(134, "left", (-520, 30, 1.5), ease="out")
     c.body(136, 0.65, -0.85, -0.95, 424, 20, (12, -4), (10, -4), "out", pin=True)
-    c.arm(136, "right", (-410, -30, 1.55), (-424, -26), "out")
+    c.arm(141, "right", (-410, -30, 1.55), (-424, -26), "out")
     # everything goes quiet, the point finds the eye
     c.stand(138).feet(148, (0.3, -0.7, 354, 20), ease="inout").feet(145, left=(-0.4, 0.9, 412, 20), ease="inout")
     c.body(148, 0.05, -0.15, 0.2, 370, -20, (-8, 0), (-6, 0), "inout")
@@ -679,15 +709,15 @@ def x():
     c.body(162, 0.05, -0.4, 0.42, 362, -26, (-11, 0), (-6, 0), "linear").stand(161)
     c.arm(162, "right", (-310, 20, 0.74), (-362, 5), "linear").arm(162, "left", (-394, 28, 1.42), ease="linear")
     c.mark("still", 149)
-    c.feet(166, (0.2, -3.0, 358), ease="in").feet(169, left=(-0.45, 1.2, 432, 45), ease="inout")
-    c.body(166, -0.3, -0.92, -1.1, 410, 24, (30, -10), (18, -8), "in", pin=True, lead=2)
+    c.feet(166, (0.15, -2.6, 358), ease="in").feet(171, (0.15, -2.6, 358, 30), (-0.5, 0.25, 425, 62), ease="inout")
+    c.body(166, -0.3, -0.45, -1.35, 408, 22, (22, -8), (8, -4), "in", pin=True, lead=2)
     c.hit(166)
-    c.thrust(166, (-343, 14, 1.62), (-350, 12))
-    c.arm(170, "left", (-500, 74, 1.58), ease="out")
-    c.body(169, -0.32, -1.02, -1.25, 413, 27, (35, -11), (20, -9), "out", pin=True, head=(12, 0, 0))
+    c.thrust(166, (-343, 12, 1.62), (-350, 11))
+    c.arm(171, "left", (-536, -8, 1.58), ease="out")
+    c.body(171, -0.3, -0.05, -1.6, 412, 26, (24, -8), (6, -2), "out", pin=True, head=(-8, 0, 0))
     c.mark("trail_on", 42).mark("trail_off", 171)
-    c.body(192, -0.36, -0.57, -1.16, 412, 26, (33, -10), (18, -8), "linear").stand(192)
-    c.arm(192, "right", (-343, 17, 1.6), (-350, 16), "linear").arm(192, "left", (-498, 80, 1.56), ease="linear")
+    c.body(192, -0.3, -0.07, -1.6, 412, 25, (22, -8), (5, -2), "linear").stand(192)
+    c.arm(192, "right", (-343, 15, 1.6), (-350, 14), "linear").arm(192, "left", (-534, -4, 1.57), ease="linear")
     c.mark("recover", 192)
     c.arm(201, "right", (-346, -10, 1.15), (-364, 14)).arm(203, "left", (-510, 48, 1.35))
     c.stand(196, "right_foot").stand(203, "left_foot")
