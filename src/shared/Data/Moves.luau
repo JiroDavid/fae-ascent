@@ -85,6 +85,8 @@ export type Move = {
 	linger: Linger?,
 	-- which blow brings the heal, shield, buffs, guard and what lingers: 1 when left out, 2 is the first of again
 	grantsOn: number?,
+	-- the one blow that pulls or pushes, every blow when left out
+	pullOn: number?,
 	-- the big one: a long cooldown and a high price, and a key of its own
 	ultimate: boolean?,
 	-- stamina on top of the mana, kept by the server in Rules/Stamina

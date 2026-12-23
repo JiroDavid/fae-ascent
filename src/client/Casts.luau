@@ -168,11 +168,7 @@ local function colourOf(rule: Moves.Move, race: string?): Color3
 end
 
 local function floorUnder(root: BasePart, char: Model): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances =
-		{ char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -60, 0), params)
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -60, 0), Fx.groundOnly(char))
 	return if hit then hit.Position else root.Position - Vector3.new(0, 3, 0)
 end
 

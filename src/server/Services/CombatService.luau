@@ -446,7 +446,7 @@ function CombatService.start(mobs: Folder)
 						model :: Model,
 						targetHum,
 						(at * CFrame.new(0, 0, -((rule.shape :: any).ahead or 0))).Position,
-						rule.pull,
+						if not rule.pullOn or rule.pullOn == index then rule.pull else nil,
 						rule.stun
 					)
 				end

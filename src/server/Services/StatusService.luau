@@ -276,6 +276,8 @@ local function turret(colour: Color3): Model
 	piece(model, Vector3.new(0.5, 0.5, 2.4), CFrame.new(0, 2.2, -1.6), Color3.fromRGB(90, 96, 110)).Material =
 		Enum.Material.Metal
 	piece(model, Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 3.1, 0), colour, Enum.PartType.Ball)
+	-- the drum lies on its side, the turret as a whole stands upright on the ground
+	base.PivotOffset = base.CFrame:Inverse()
 	model.PrimaryPart = base
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then

@@ -71,12 +71,7 @@ end
 -- the ground below a point, seen from where he stands
 local function ground(c: Context, x: number, z: number): CFrame
 	local at = c.cf:PointToWorldSpace(Vector3.new(x, 0, z))
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = true
-	params.FilterDescendantsInstances =
-		{ c.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
-	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, params)
+	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, Fx.groundOnly(c.char))
 	return c.cf.Rotation + (if hit then hit.Position else Vector3.new(at.X, c.floor.Y, at.Z))
 end
 

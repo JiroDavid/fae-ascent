@@ -1,6 +1,8 @@
 --!strict
 -- everything a move throws into the world: slashes, sparks, fire and runes
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -53,6 +55,27 @@ function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?
 	p.CastShadow = false
 	p.Parent = workspace
 	return p
+end
+
+-- a ray that looks for the ground and goes through everybody who stands on it
+function Fx.groundOnly(caster: Model?): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	local through: { Instance } = if caster then { caster } else {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(through, player.Character)
+		end
+	end
+	for _, name in { "Dummies", "Mobs", "Npcs", "Fields", "Performer" } do
+		local found = workspace:FindFirstChild(name)
+		if found then
+			table.insert(through, found)
+		end
+	end
+	params.FilterDescendantsInstances = through
+	return params
 end
 
 -- after is the wait before it starts; both follow the lab's slow motion here, so do not divide them by c.speed
@@ -131,9 +154,12 @@ local function emit(
 	if setup then
 		setup(e)
 	end
+	-- never set in the main game
+	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	e.TimeScale = pace
 	e.Parent = anchor
 	e:Emit(count)
-	Debris:AddItem(anchor, life + 0.2)
+	Debris:AddItem(anchor, life / pace + 0.2)
 end
 
 -- the star of the sword-and-star motif blooming for a moment
@@ -321,6 +347,116 @@ function Fx.arc(
 			Fx.fade(p, time, goal)
 		end
 	end
+end
+
+-- a cut drawn into the air: a thin bright edge with the colour thinning out behind it, pointed at both ends. It runs
+-- with the blade from one angle to the other, stands a moment and is then wiped off from its beginning.
+-- -Z of cf is angle 0, X is 90 degrees, the cut lies in the XZ plane
+export type Slash = {
+	radius: number,
+	width: number,
+	from: number,
+	to: number,
+	-- the far edge, the body and the thin line in front
+	deep: Color3,
+	body: Color3,
+	edge: Color3,
+	time: number,
+	-- seconds until it is drawn and seconds it stands; both are part of time
+	draw: number?,
+	stay: number?,
+	-- how much it is see-through, 0 to 1, and how much it glows
+	clear: number?,
+	glow: number?,
+	-- how far the band leans out of its plane in degrees, so it can be seen from the side as well
+	lean: number?,
+	-- how much it grows until it is gone, 0.05 is five percent
+	grow: number?,
+	travel: Vector3?,
+}
+local STROKES = {
+	-- width, transparency, glow, in front by
+	{ 1, 0.58, 0.35, 0 },
+	{ 0.62, 0.32, 0.6, 0.05 },
+	{ 0.26, 0.08, 0.8, 0.1 },
+}
+local PARTS = 7
+type Joint = { at: Attachment, width: number }
+type Band = { joints: { Joint }, beams: { Beam }, look: { number } }
+
+function Fx.slash(cf: CFrame, s: Slash)
+	local anchor = Fx.neon(Vector3.one * 0.05, cf, s.body)
+	anchor.Transparency, anchor.Name = 1, "Slash"
+	local bands: { Band } = {}
+	local glow, clear = s.glow or 1, s.clear or 0
+	for i, look in STROKES do
+		local band: Band = { joints = {}, beams = {}, look = look }
+		local colour = if i == 1 then s.deep elseif i == 2 then s.body else s.edge
+		for k = 0, PARTS do
+			local at = Instance.new("Attachment")
+			at.Parent = anchor
+			band.joints[k + 1] = { at = at, width = 0 }
+			if k > 0 then
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = band.joints[k].at, at
+				beam.FaceCamera, beam.Segments = false, 5
+				beam.LightInfluence, beam.LightEmission = 0, look[3] * glow
+				beam.Color, beam.ZOffset = ColorSequence.new(colour), look[4]
+				beam.Parent = anchor
+				band.beams[k] = beam
+			end
+		end
+		bands[i] = band
+	end
+	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	local draw, stay = s.draw or 0.05, s.stay or 0.06
+	local gone = math.max(s.time - draw - stay, 0.05)
+	local lean = math.rad(s.lean or 32)
+	local passed = 0
+	local function place()
+		local out = math.clamp(passed / draw, 0, 1)
+		local fade = math.clamp((passed - draw - stay) / gone, 0, 1)
+		-- the first picture already shows most of it, a blow is over in two frames
+		local head = s.from + (s.to - s.from) * (0.55 + 0.45 * out)
+		local tail = s.from + (s.to - s.from) * 0.8 * fade ^ 1.5
+		local radius = s.radius * (1 + (s.grow or 0.06) * (1 - (1 - fade) ^ 2))
+		local thin = 1 - 0.75 * fade
+		local step = math.rad(head - tail) / PARTS
+		if s.travel then
+			anchor.CFrame = cf + s.travel * (passed / s.time)
+		end
+		for _, band in bands do
+			for k, joint in band.joints do
+				local u = (k - 1) / PARTS
+				local angle = math.rad(tail) + step * (k - 1)
+				local ray = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+				local width = s.width * band.look[1] * thin * math.sin(math.pi * u ^ 1.25)
+				local across = ray * math.cos(lean) + Vector3.yAxis * math.sin(lean)
+				local along = Vector3.new(math.cos(angle), 0, math.sin(angle)) * math.sign(step)
+				joint.width = width
+				joint.at.CFrame = CFrame.fromMatrix(ray * radius - across * width / 2, along, across)
+			end
+			local see = clear + (1 - clear) * band.look[2]
+			see = see + (1 - see) * fade ^ 1.6
+			local curve = radius * 4 / 3 * math.tan(math.abs(step) / 4)
+			for k, beam in band.beams do
+				beam.Width0, beam.Width1 = band.joints[k].width, band.joints[k + 1].width
+				beam.CurveSize0, beam.CurveSize1 = curve, curve
+				beam.Transparency = NumberSequence.new(see)
+			end
+		end
+	end
+	place()
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function(dt)
+		passed += dt * pace
+		if passed >= s.time or not anchor.Parent then
+			link:Disconnect()
+			anchor:Destroy()
+			return
+		end
+		place()
+	end)
 end
 
 function Fx.ring(position: Vector3, size: number, color: Color3, time: number)
@@ -534,7 +670,7 @@ function Fx.lightBlade(char: Model, on: boolean)
 	end
 	local fire = blade:FindFirstChild("Flame") :: ParticleEmitter?
 	if on and not fire then
-		fire = flame(blade, 2, 3, 120)
+		fire = flame(blade, 1.7, 3, 48)
 	end
 	if fire then
 		fire.Enabled = on

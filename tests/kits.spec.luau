@@ -135,9 +135,11 @@ return {
 		each(function(id, move)
 			local on = move.grantsOn
 			assert(not on or (on % 1 == 0 and on >= 1 and on <= #Combat.strikes(id)), id)
+			local pulls = move.pullOn
+			assert(not pulls or (move.pull and pulls % 1 == 0 and pulls >= 1 and pulls <= #Combat.strikes(id)), id)
 		end)
 		-- the hill and the moon have to be down before the ground suffers
-		assert(Moves.terran_x.grantsOn == 2 and Moves.noxling_x.grantsOn == 3)
+		assert(Moves.terran_x.grantsOn == 2 and Moves.noxling_x.grantsOn == 3 and Moves.cindren_x.grantsOn == 2)
 	end,
 	["a kit only answers to its own race and weapon"] = function()
 		for race, kit in KitIndex.kits do

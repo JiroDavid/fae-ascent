@@ -180,11 +180,7 @@ end
 
 -- the same place, set down on whatever ground is there: stairs and slopes, not only the caster's own floor
 local function settle(c: Context, at: CFrame): CFrame
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances =
-		{ c.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
-	local hit = workspace:Raycast(at.Position + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), params)
+	local hit = workspace:Raycast(at.Position + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), Fx.groundOnly(c.char))
 	return if hit then at.Rotation + hit.Position else at
 end
 

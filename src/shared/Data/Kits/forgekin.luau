@@ -329,6 +329,7 @@ return {
 			element = "spark",
 			form = "vortex",
 			pull = 15,
+			pullOn = 1,
 			hit = 0.467,
 			again = { 1.15 },
 			open = 1.467,

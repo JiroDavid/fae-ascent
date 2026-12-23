@@ -17,6 +17,7 @@ local cindren = {}
 
 local rgb = Color3.fromRGB
 local EMBER, GOLD, BLOOD = rgb(255, 112, 36), rgb(255, 206, 110), rgb(170, 34, 12)
+local HOT = rgb(255, 232, 170)
 local CHAR, ASH, COOL = rgb(52, 34, 30), rgb(96, 78, 70), rgb(70, 22, 14)
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -46,12 +47,7 @@ end
 
 -- the ground below a point, so a line of fire follows a slope
 local function ground(c: Context, at: Vector3): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = true
-	params.FilterDescendantsInstances =
-		{ c.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
-	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, params)
+	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, Fx.groundOnly(c.char))
 	return if hit then hit.Position else Vector3.new(at.X, c.floor.Y, at.Z)
 end
 
@@ -230,30 +226,19 @@ local function plane(c: Context, s: Stroke): CFrame
 	return CFrame.fromMatrix(c.cf:PointToWorldSpace(s.at), way, way:Cross(-aim) * -1, -aim)
 end
 
--- the stroke itself. A dark body, a red edge and a thin hot line; it starts behind the blade, runs on past it and thins out
-local function stroke(c: Context, s: Stroke, radius: number, width: number, time: number)
+-- the stroke itself: it starts behind the blade, runs on past it and is wiped off. back is how many degrees it reaches back
+local function stroke(c: Context, s: Stroke, radius: number, width: number, time: number, back: number?)
 	local cf = plane(c, s)
-	local size = radius * (1 + c.reach)
-	local lag, over = CFrame.Angles(0, math.rad(48), 0), CFrame.Angles(0, math.rad(12), 0)
-	for _, layer in
-		{
-			{ 0.92, 0.8, BLOOD, 0.4, 1.15 },
-			{ 1, 1, EMBER, 0.12, 1 },
-			{ 1.05, 0.5, GOLD, 0.05, 0.6 },
-		} :: { { any } }
-	do
-		local r = size * layer[1]
-		shape(
-			"fx_crescent",
-			cf * lag,
-			Vector3.new(r * 0.9, width * layer[2], r * 0.9),
-			cf * over,
-			Vector3.new(r * 1.06, width * layer[2] * 0.15, r * 1.06),
-			layer[3],
-			layer[4],
-			time * layer[5]
-		)
-	end
+	Fx.slash(cf, {
+		radius = radius * (1 + c.reach),
+		width = width,
+		from = -(back or 100),
+		to = 42,
+		deep = BLOOD,
+		body = EMBER,
+		edge = HOT,
+		time = time,
+	})
 	return cf
 end
 
@@ -268,7 +253,6 @@ end
 
 -- a crack in the ground: burnt stone that stays, with heat in it that cools
 local function crack(c: Context, at: CFrame, long: number, wide: number, stay: number)
-	stay /= c.speed
 	local flat = at * CFrame.new(0, 0.06, 0)
 	shape(
 		"fx_crack",
@@ -279,7 +263,7 @@ local function crack(c: Context, at: CFrame, long: number, wide: number, stay: n
 		CHAR,
 		0,
 		0.5,
-		stay,
+		stay / c.speed,
 		Enum.Material.Slate
 	)
 	local hot = Fx.mesh("fx_crack", flat * CFrame.new(0, 0.05, 0), Vector3.new(wide * 0.62, 1, long * 0.72), EMBER)
@@ -363,6 +347,53 @@ local function shock(at: Vector3, size: number, time: number)
 		time
 	)
 	Fx.shockDecal(at, BLOOD, size * 0.9, time * 1.1)
+end
+
+-- ---------------------------------------------------------------- the body it hits
+
+-- a hot gash across the body, embers torn out of it away from him, and a lick of fire for the heavy ones
+function cindren.impact(at: Vector3, from: Vector3, heavy: boolean)
+	local flat = Vector3.new(at.X - from.X, 0, at.Z - from.Z)
+	local way = if flat.Magnitude > 0.1 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+	local size = if heavy then 1.45 else 1
+	local gash = way * CFrame.new(0, 0.5, 1.3) * CFrame.Angles(0, 0, between(-0.9, 0.9))
+	for _, layer in { { 5, 0.42, EMBER, 0.25, 0.24 }, { 4, 0.16, HOT, 0, 0.18 } } :: { { any } } do
+		local cut = Fx.neon(Vector3.new(layer[1] * 0.5, layer[2], layer[2]) * size, gash, layer[3])
+		local round = Instance.new("SpecialMesh")
+		round.MeshType = Enum.MeshType.Sphere
+		round.Parent = cut
+		cut.Transparency = layer[4]
+		Fx.fade(cut, layer[5], { Size = Vector3.new(layer[1], layer[2] * 0.2, layer[2] * 0.2) * size }, 0.03)
+	end
+	local anchor = hidden(way * CFrame.new(0, 0.4, 0.8) * CFrame.Angles(0.35, 0, 0))
+	local grains = emitter(anchor, {
+		size = NumberSequence.new(0.42 * size, 0),
+		life = 0.5,
+		speed = 34 * size,
+		spread = 38,
+		pull = UP * -52,
+		drag = 1.5,
+		stretched = true,
+	})
+	grains.Squash = NumberSequence.new(1.6)
+	grains:Emit(if heavy then 16 else 9)
+	if heavy then
+		emitter(anchor, {
+			texture = FIRE,
+			size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 2.4),
+				NumberSequenceKeypoint.new(1, 0.4),
+			}),
+			life = 0.38,
+			speed = 9,
+			spread = 60,
+			pull = UP * 14,
+			glow = 0.6,
+			clear = 0.2,
+		}):Emit(7)
+	end
+	Debris:AddItem(anchor, 0.7 / ((workspace:GetAttribute("LabSpeed") :: number?) or 1))
 end
 
 -- ---------------------------------------------------------------- the combo
@@ -455,18 +486,19 @@ function cindren.wheel(c: Context)
 	-- the second time round the whole wheel burns, a hand above the ground
 	local floor = base(c) * CFrame.new(0.5, 0, -0.5)
 	local size = 7.6 * (1 + c.reach)
-	for i = 0, 2 do
-		local at = floor * CFrame.new(0, 0.7 + i * 0.12, 0) * CFrame.Angles(0, i * 2.09, 0)
-		shape(
-			"fx_crescent",
-			at,
-			Vector3.new(size * 0.8, 3, size * 0.8),
-			at * CFrame.Angles(0, 2.2, 0),
-			Vector3.new(size * (1.06 + i * 0.22), 0.4, size * (1.06 + i * 0.22)),
-			if i == 0 then GOLD elseif i == 1 then EMBER else BLOOD,
-			0.05 + i * 0.12,
-			0.3 + i * 0.05
-		)
+	-- two arcs chase each other round him, low, so the fight stays in sight
+	for i = 0, 1 do
+		Fx.slash(floor * CFrame.new(0, 1.3 + i * 0.4, 0), {
+			radius = size * (1 - i * 0.12),
+			width = 1.9 - i * 0.5,
+			from = 150 - i * 175,
+			to = -20 - i * 165,
+			deep = BLOOD,
+			body = EMBER,
+			edge = HOT,
+			time = 0.34,
+			lean = 40,
+		})
 	end
 	for i = 1, many(c, 8) do
 		local out = floor * CFrame.Angles(0, i * 0.785, 0) * CFrame.new(0, 0.1, -size * 0.92)
@@ -526,8 +558,19 @@ function cindren.cleave(c: Context)
 	-- a second, lower wave rolls out to the edge of the hit, and the ground catches fire behind it from left to right
 	local floor = base(c)
 	local reach = c.move.range * (1 + c.reach)
-	local low = floor * CFrame.new(0, 0.5, 0)
-	shape("fx_crescent", low, Vector3.new(4, 3, 4), low, Vector3.new(reach, 0.5, reach), BLOOD, 0.15, 0.4)
+	Fx.slash(floor * CFrame.new(0, 0.6, 0), {
+		radius = reach * 0.9,
+		width = 1.6,
+		from = -85,
+		to = 85,
+		deep = BLOOD,
+		body = BLOOD,
+		edge = EMBER,
+		time = 0.4,
+		clear = 0.15,
+		grow = 0.1,
+		lean = 50,
+	})
 	local n = many(c, 13)
 	for i = 0, n - 1 do
 		local x = i / (n - 1)
@@ -567,7 +610,7 @@ function cindren.plough(c: Context)
 			local long = (b - a).Magnitude
 			if long > 0.1 then
 				local groove = Fx.neon(Vector3.new(0.32, 0.08, long + 0.1), CFrame.lookAt((a + b) / 2, b), EMBER)
-				Fx.fade(groove, 0.6, { Color = COOL, Size = Vector3.new(0.1, 0.06, long) }, 0.35 / c.speed)
+				Fx.fade(groove, 0.6, { Color = COOL, Size = Vector3.new(0.1, 0.06, long) }, 0.35)
 				if i % 2 == 0 then
 					embers(c, CFrame.lookAt(b + UP * 0.2, b + UP * 0.9 - gone.Unit), 6, 34, 20)
 				end
@@ -634,7 +677,7 @@ function cindren.kindle(c: Context)
 			TweenInfo.new(0.36 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ CFrame = cf, Size = size, Color = EMBER }
 		):Play()
-		Fx.fade(ring, 0.3, {}, 0.36 / c.speed)
+		Fx.fade(ring, 0.3, {}, 0.36)
 	end
 	burst(c, c.cf * CFrame.new(0, 0, -1.4), 26, {
 		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.5) }),
@@ -741,17 +784,17 @@ end
 function cindren.somersault(c: Context)
 	local at = c.cf * CFrame.new(1, 4.6, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	for i = 0, 1 do
-		local from = at * CFrame.Angles(0, math.pi * i, 0)
-		shape(
-			"fx_crescent",
-			from,
-			Vector3.new(5.8, 2.6, 5.8),
-			from * CFrame.Angles(0, 2.4, 0),
-			Vector3.new(7, 0.4, 7),
-			if i == 0 then EMBER else BLOOD,
-			0.1 + i * 0.15,
-			0.3
-		)
+		Fx.slash(at, {
+			radius = 6.4 - i * 0.6,
+			width = 1.7,
+			from = i * 180,
+			to = i * 180 + 165,
+			deep = BLOOD,
+			body = EMBER,
+			edge = HOT,
+			time = 0.34,
+			draw = 0.12,
+		})
 	end
 end
 
@@ -764,7 +807,7 @@ function cindren.glint(c: Context)
 		mark.Transparency = 0.35
 		local cf, size = Fx.fit("fx_rune_circle", floor * CFrame.Angles(0, 0.7, 0), Vector3.new(5, 1, 5))
 		TweenService:Create(mark, TweenInfo.new(0.22 / c.speed), { CFrame = cf, Size = size }):Play()
-		Fx.fade(mark, 0.1, {}, 0.22 / c.speed)
+		Fx.fade(mark, 0.1, {}, 0.22)
 	end
 end
 
@@ -804,7 +847,7 @@ function cindren.plunge(c: Context)
 					TweenInfo.new(0.16 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 					{ CFrame = cf, Size = size }
 				):Play()
-				Fx.fade(ring, 0.6, { Color = COOL }, 0.45 / c.speed)
+				Fx.fade(ring, 0.6, { Color = COOL }, 0.45)
 			end
 		end)
 	end
@@ -848,18 +891,20 @@ function cindren.spiral(c: Context)
 		later(c, i * 0.075, function()
 			local at = c.root.CFrame
 				* CFrame.new(0, -1.6 + i * 0.95, 0)
-				* CFrame.Angles(0, math.rad(-110 + i * 88), 0)
+				* CFrame.Angles(0, math.rad(110 - i * 88), 0)
 				* CFrame.Angles(0.12, 0, 0)
-			shape(
-				"fx_crescent",
-				at,
-				Vector3.new(5.4, 2.4, 5.4),
-				at * CFrame.Angles(0, 0.9, 0) + UP * 0.8,
-				Vector3.new(6.8, 0.3, 6.8),
-				if i % 2 == 0 then EMBER else BLOOD,
-				0.1,
-				0.32
-			)
+			Fx.slash(at, {
+				radius = 6,
+				width = 1.5,
+				from = 60,
+				to = -100,
+				deep = BLOOD,
+				body = EMBER,
+				edge = HOT,
+				time = 0.34,
+				draw = 0.08,
+				travel = UP * 0.8,
+			})
 		end)
 	end
 end
@@ -973,7 +1018,7 @@ function cindren.ignite(c: Context)
 				TweenInfo.new(0.9 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 				{ CFrame = cf, Size = wide }
 			):Play()
-			Fx.fade(mark, 0.25, { Color = GOLD }, 0.95 / c.speed)
+			Fx.fade(mark, 0.25, { Color = GOLD }, 0.95)
 			c.cleanup(function()
 				mark:Destroy()
 			end)
@@ -1056,42 +1101,16 @@ function cindren.sunbreak(c: Context)
 	splinters(c, c.cf * CFrame.new(0, -1.5, -5) * CFrame.Angles(0.5, 0, 0), 6, 7, 0.8)
 	glow(c, at + UP * 5, 16, 0.5)
 
-	-- the crater keeps burning as long as it hurts: dark ground and a few low fires, StatusFx draws the edge of it
+	-- the crater keeps burning as long as it hurts: this is the burnt ground, StatusFx draws its flames
 	local linger = c.move.linger
 	if not linger then
 		return
 	end
-	local stay = linger.time / c.speed
 	local wide = linger.radius or 16
 	local floor = place * CFrame.new(0, 0.05, 0)
 	local scorch = Fx.mesh("fx_crack", floor, Vector3.new(wide * 0.9, 1, wide * 0.9), CHAR, Enum.Material.Slate)
 	if scorch then
-		Fx.fade(scorch, 1, {}, stay)
-	end
-	local n = many(c, 6)
-	for i = 1, n do
-		local far = wide * (if i % 3 == 0 then 0.35 else 0.78)
-		local spot = ground(c, (place * CFrame.Angles(0, i * 6.28 / n, 0) * CFrame.new(0, 0, -far)).Position)
-		local anchor = hidden(CFrame.new(spot + UP * 0.2), Vector3.new(3, 0.2, 3))
-		local fire = emitter(anchor, {
-			texture = FIRE,
-			size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1.2),
-				NumberSequenceKeypoint.new(0.3, 2.2),
-				NumberSequenceKeypoint.new(1, 0.4),
-			}),
-			life = 0.7,
-			speed = 6,
-			spread = 14,
-			glow = 0.45,
-			clear = 0.35,
-			face = Enum.NormalId.Top,
-		})
-		fire.Rate = 9
-		task.delay(stay * between(0.86, 1), function()
-			fire.Enabled = false
-		end)
-		Debris:AddItem(anchor, stay + 1)
+		Fx.fade(scorch, 1, {}, linger.time)
 	end
 	-- it flares up with every tick of the damage
 	for tick = 1, math.floor(linger.time / linger.every + 1e-6) do

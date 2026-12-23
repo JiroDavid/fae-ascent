@@ -354,6 +354,7 @@ return {
 			shape = { kind = "sphere", ahead = 13 },
 			hit = 1.117,
 			again = { 2.3 },
+			grantsOn = 2,
 			open = 2.867,
 			cancel = 2.867,
 			duration = 3.633,

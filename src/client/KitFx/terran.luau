@@ -53,12 +53,7 @@ end
 
 -- the ground below a point, so a line of stones follows a slope
 local function ground(c: Context, at: Vector3): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = true
-	params.FilterDescendantsInstances =
-		{ c.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
-	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, params)
+	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 6, at.Z), UP * -14, Fx.groundOnly(c.char))
 	return if hit then hit.Position else Vector3.new(at.X, c.floor.Y, at.Z)
 end
 

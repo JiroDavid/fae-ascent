@@ -67,7 +67,7 @@ def launch(args):
 # ---------------------------------------------------------------- inside Blender
 
 VIEWS = {  # turn of the body about the upright axis, then how far the camera looks down, degrees
-    "front": (180 + 38, 12), "side": (-90, 4), "left": (90, 4), "game": (14, 14), "back": (0, 8), "top": (0, 88),
+    "front": (180 + 38, 12), "side": (-90, 4), "left": (90, 4), "game": (-11, 14), "back": (0, 8), "top": (0, 88),
 }
 SKIN = {"Right": (0.78, 0.33, 0.28, 1), "Left": (0.30, 0.45, 0.72, 1)}
 GREY, HEAD, FACE = (0.62, 0.62, 0.64, 1), (0.72, 0.70, 0.67, 1), (0.05, 0.05, 0.06, 1)
