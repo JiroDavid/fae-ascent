@@ -316,7 +316,7 @@ local function stroke(
 	local a = c.cf:VectorToWorldSpace(aim).Unit
 	local w = c.cf:VectorToWorldSpace(way)
 	w = (w - a * w:Dot(a)).Unit
-	local cf = CFrame.fromMatrix(c.cf:PointToWorldSpace(at), w, a:Cross(w), -a)
+	local cf = CFrame.fromMatrix(c.cf:PointToWorldSpace(at), w, w:Cross(a), -a)
 	local r = radius * (1 + c.reach)
 	local lag, over = CFrame.Angles(0, rad(44), 0), CFrame.Angles(0, rad(8), 0)
 	for _, layer in
@@ -403,7 +403,7 @@ function terran.hew(c: Context)
 	local cf = stroke(
 		c,
 		Vector3.new(0.9, 0.5, -1.2),
-		Vector3.new(0.68, 0.36, -0.64),
+		Vector3.new(0.8, 0.36, -0.48),
 		Vector3.new(-0.06, -0.73, -0.68),
 		5.6,
 		2.8,
