@@ -410,8 +410,9 @@ function undra.shell(c: Context)
 		flow("fx_wave", MAIN, 0.3, GLASS, near, Vector3.new(1.2, 0.7, 0.8), far, Vector3.new(4.2, 1.5, 1.4), 0.6)
 	end
 	ripple(floor.Position, r, 0.55, FOAM)
-	-- the planted staff
-	crown(floor * CFrame.new(1.8, 0, -0.6), 1.8, 2, 0.35)
+	-- both arms are thrown open: water leaves the staff and the palm to their own sides
+	spray(CFrame.lookAt(c.cf.Position, c.tip()) * CFrame.new(0, 0, -3), few(c, 10), 26, 22)
+	spray(palm * CFrame.Angles(rad(15), rad(40), 0), few(c, 10), 26, 26)
 	for _ = 1, few(c, 9) do
 		local out = floor * CFrame.Angles(0, between(0, 6.28), 0) * CFrame.new(0, between(0.5, 3), -between(4, r))
 		local small = Fx.neon(Vector3.one * 0.3, CFrame.new(out.Position), FOAM, Enum.PartType.Ball)

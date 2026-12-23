@@ -203,7 +203,7 @@ return {
 			hit = 0.567,
 			open = 0.933,
 			duration = 1.500,
-			about = "Turn once and plant the staff. A shell of water shoves foes away and leaves you and your allies in bubbles that soak up 25% of your health, with 15% less damage taken for 5 seconds.",
+			about = "Turn once, fold up and throw your arms wide. A shell of water shoves foes away and leaves you and your allies in bubbles that soak up 25% of your health, with 15% less damage taken for 5 seconds.",
 
 			multiplier = 2.2,
 			cooldown = 14,
