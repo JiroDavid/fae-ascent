@@ -338,17 +338,25 @@ function umbral.wound(c: Context)
 	local from = began[c.char] or c.cf * CFrame.new(0, 0, 24)
 	began[c.char] = nil
 	local way = c.cf.Position - from.Position
-	-- not further back than the camera stands
-	local length = math.clamp(way.Magnitude, 6, 11)
+	-- well short of the camera, which stands eleven studs behind him
+	local length = math.clamp(way.Magnitude, 3, 5)
 	local line = if way.Magnitude > 2
 		then CFrame.lookAt(c.cf.Position, c.cf.Position + way) * CFrame.new(0, 0, length)
 		else c.cf * CFrame.new(0, 0, length)
 	local count = if c.mine then 5 else 3
 	for i = 1, count do
 		after(c, (i - 1) * 0.025, function()
-			local at = line * CFrame.new(between(-0.8, 0.8), between(-0.2, 1.2), 2 - length * (i - 0.4) / count)
+			local at = line * CFrame.new(between(-0.8, 0.8), between(-0.2, 1.2), -length * (i - 0.4) / count)
 			local even = i % 2 == 0
-			cut(c, at, 4.2, if even then between(28, 48) else between(-48, -28), if even then 1 else -1, 5, 0.06)
+			cut(
+				c,
+				at,
+				3 + i * 0.35,
+				if even then between(28, 48) else between(-48, -28),
+				if even then 1 else -1,
+				5,
+				0.06
+			)
 		end)
 	end
 	Fx.flare(c.tip(), PALE, 2.4, 0.14)

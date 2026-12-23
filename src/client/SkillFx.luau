@@ -327,9 +327,9 @@ export type Slash = {
 local STROKES = {
 	-- width, transparency, glow, in front by
 	{ 1, 0.74, 0.35, 0 },
-	{ 0.76, 0.62, 0.45, 0.04 },
-	{ 0.52, 0.42, 0.6, 0.08 },
-	{ 0.2, 0.08, 0.8, 0.12 },
+	{ 0.76, 0.62, 0.45, 0.15 },
+	{ 0.52, 0.42, 0.6, 0.3 },
+	{ 0.2, 0.08, 0.8, 0.5 },
 }
 local PARTS = 7
 type Joint = { at: Attachment, width: number }

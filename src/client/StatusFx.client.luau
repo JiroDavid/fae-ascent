@@ -511,8 +511,8 @@ local PIECES: { [string]: { PieceLook } } = {
 			scale = function(radius)
 				return Vector3.new(radius * 0.8, 26 / 3.1, radius * 0.8)
 			end,
-			colour = rgb(60, 170, 130),
-			clear = 0.3,
+			colour = rgb(34, 110, 78),
+			clear = 0.5,
 			spin = 7,
 			flicker = 0,
 		},
@@ -655,7 +655,7 @@ local function dressField(marker: BasePart)
 		cloud.CFrame = floor * CFrame.new(0, lift, 0) * CFrame.Angles(0, spin, 0)
 		for i, piece in pieces do
 			if piece.name == "fx_rune_circle" then
-				piece.part.Transparency = piece.clear - 0.4 * math.clamp(1 - age / 0.7, 0, 1)
+				piece.part.Transparency = piece.clear - 0.15 * math.clamp(1 - age / 0.7, 0, 1)
 			end
 			local beat = 1 + piece.flicker * math.sin(age * 9 + i * 1.7)
 			local cf = floor * CFrame.Angles(0, age * piece.spin, 0) * piece.offset

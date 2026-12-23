@@ -279,21 +279,22 @@ end
 
 -- before the finisher the staff carries a crest of water round over her head
 function undra.crest(c: Context)
-	local disc = Fx.mesh("fx_gust", c.cf * CFrame.new(0, 3.2, 0), 2, MAIN, GLASS)
-	if not disc then
-		return
+	for i = 0, 1 do
+		Fx.slash(c.cf * CFrame.new(0, 3.2 + i * 0.5, 0) * CFrame.Angles(rad(8), 0, 0), {
+			radius = 4 - i * 1.2,
+			width = 1.3 - i * 0.3,
+			from = i * 180,
+			to = i * 180 + 320,
+			deep = DEEP,
+			body = MAIN,
+			edge = FOAM,
+			time = 0.4,
+			draw = 0.16,
+			stay = 0.06,
+			glow = 0.5,
+			open = 0.5,
+		})
 	end
-	disc.Transparency = 0.35
-	follow(c, 0.22, function(t)
-		local over = c.root.CFrame * CFrame.new(0, 3.2 + t * 2, 0) * CFrame.Angles(rad(8), t * 22, 0)
-		disc.CFrame, disc.Size = Fx.fit("fx_gust", over, Vector3.new(2 + t * 12, 2.2, 2 + t * 12))
-	end)
-	later(c, 0.22, function()
-		Fx.fade(disc, 0.16, {})
-	end)
-	c.cleanup(function()
-		Debris:AddItem(disc, 0.3)
-	end)
 end
 
 -- the breaker: a curl of water falls over her shoulder and bursts in front, the bolt leaves out of it
@@ -624,18 +625,24 @@ end
 -- the tide comes in from all sides while she makes her round
 function undra.tide(c: Context)
 	local floor = floorOf(c) * CFrame.new(0, 0.15, 0)
-	local pool = Fx.mesh("fx_gust", floor, 1, DEEP, GLASS)
-	if pool then
-		pool.Transparency = 0.5
-		follow(c, 0.8, function(t)
-			local r = 16 - 11 * (t / 0.8) ^ 1.5
-			pool.CFrame, pool.Size = Fx.fit("fx_gust", floor * CFrame.Angles(0, t * 5, 0), Vector3.new(r, 2 + t * 3, r))
-		end)
-		later(c, 0.8, function()
-			Fx.fade(pool, 0.4, {})
-		end)
-		c.cleanup(function()
-			Debris:AddItem(pool, 0.6)
+	for i = 1, few(c, 8) do
+		later(c, (i - 1) * 0.085, function()
+			Fx.slash(floor * CFrame.new(0, 0.1 + i * 0.12, 0), {
+				radius = 4.5,
+				width = 1.5,
+				from = i * 137,
+				to = i * 137 + 230,
+				deep = DEEP,
+				body = MAIN,
+				edge = FOAM,
+				time = 0.5,
+				draw = 0.2,
+				stay = 0.08,
+				clear = 0.1,
+				glow = 0.5,
+				lean = 50,
+				open = 2.4,
+			})
 		end)
 	end
 	for i = 1, few(c, 22) do
