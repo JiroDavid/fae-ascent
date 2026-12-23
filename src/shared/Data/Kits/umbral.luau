@@ -397,7 +397,7 @@ return {
 					stop = 0.1,
 					volume = 0.7,
 				},
-				{ at = "hit2", offset = -0.15, fx = "blink", pitch = 1.5, sound = "whoosh", volume = 0.6 },
+				{ at = "hit2", offset = -0.167, fx = "blink", pitch = 1.5, sound = "whoosh", volume = 0.6 },
 				{
 					at = "hit2",
 					fx = "strike",
@@ -407,7 +407,7 @@ return {
 					sound = "impact",
 					stop = 0.05,
 				},
-				{ at = "hit3", offset = -0.15, fx = "blink", pitch = 1.65, sound = "whoosh", volume = 0.6 },
+				{ at = "hit3", offset = -0.167, fx = "blink", pitch = 1.65, sound = "whoosh", volume = 0.6 },
 				{
 					at = "hit3",
 					fx = "strike",

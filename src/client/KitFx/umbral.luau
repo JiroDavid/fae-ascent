@@ -523,7 +523,7 @@ end
 
 function umbral.blink(c: Context)
 	ghost(c, CFrame.new(), Vector3.new(0, 0.5, 0), 0.45, 0.2)
-	vanish(c, 0.05)
+	vanish(c, 0.075)
 end
 
 -- he cuts from one side, his shadows from two others
