@@ -21,9 +21,10 @@ export type Context = {
 	mine: boolean,
 	-- how fast time runs, below 1 only in the lab's slow motion
 	speed: number,
-	-- the hand that holds the weapon (weapon points to -Z) and the far end of the blade
-	hand: () -> CFrame,
-	tip: () -> Vector3,
+	-- the hand that holds the weapon (weapon points to -Z) and the far end of the blade; "left" or "right" asks for that
+	-- hand, for a weapon in both or an empty palm (its tip is where a weapon would end)
+	hand: (side: string?) -> CFrame,
+	tip: (side: string?) -> Vector3,
 	-- runs when the move ends or is cut short: destroy what must not outlive it
 	cleanup: (() -> ()) -> (),
 }

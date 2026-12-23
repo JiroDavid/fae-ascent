@@ -54,8 +54,10 @@ local function fill(key: any, before: any): Key
 	for name, value in key do
 		out[name] = value
 	end
-	out.rightFoot = { out.rightFoot[1], out.rightFoot[2], out.rightFoot[3] or 0, out.rightFoot[4] or 0 }
-	out.leftFoot = { out.leftFoot[1], out.leftFoot[2], out.leftFoot[3] or 0, out.leftFoot[4] or 0 }
+	for _, name in { "rightFoot", "leftFoot" } do
+		local f = out[name]
+		out[name] = { f[1], f[2], f[3] or 0, f[4] or 0, f[5] or 0 }
+	end
 	return out
 end
 
@@ -1396,7 +1398,8 @@ guards.daggers = fill({
 	right = { { 0.75, -0.05, -1.95 }, { -0.35, 0.35, -0.87 } },
 	left = { { -0.95, -0.2, -1 }, { -0.35, -0.25, 0.9 }, { -0.5, -0.2, -0.9 } },
 	rightFoot = { 0.5, -0.7 },
-	leftFoot = { -0.6, 0.6, 0, 40 },
+	-- the back heel is up, with the foot flat the shin was in the floor
+	leftFoot = { -0.6, 0.6, 0, 40, 25 },
 }, REST)
 swing("daggers1", guards.daggers, {
 	fx = "arc",

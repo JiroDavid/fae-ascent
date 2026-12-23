@@ -30,6 +30,9 @@
           "$path": "../src/client",
           "LabPanel": {
             "$path": "client/LabPanel.client.luau"
+          },
+          "LabCamera": {
+            "$path": "client/LabCamera.client.luau"
           }
         }
       }

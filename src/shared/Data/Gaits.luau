@@ -54,7 +54,7 @@ local function fill(key: any, before: any): any
 	end
 	for _, name in { "rightFoot", "leftFoot" } do
 		local f = out[name]
-		out[name] = { f[1], f[2], f[3] or 0, f[4] or 0 }
+		out[name] = { f[1], f[2], f[3] or 0, f[4] or 0, f[5] or 0 }
 	end
 	return out
 end
@@ -1093,6 +1093,27 @@ style(
 		heft = 0.16,
 	}
 )
+
+-- the style of a weapon with the standing around of one race: idle, breath and acts of a kit's stance, see Data/Kits.
+-- Walking and running stay those of the weapon
+function Gaits.variant(from: Style, guard: any, stance: any): Style
+	local out = table.clone(from)
+	if stance.idle then
+		local base = fill(long(stance.idle), guard)
+		base.t = 0
+		out.idle = base
+		-- the acts of the weapon begin and end in the weapon's own idle
+		out.acts = {}
+	end
+	out.breath = stance.breath or out.breath
+	if stance.acts then
+		out.acts = {}
+		for _, entry in stance.acts do
+			table.insert(out.acts, act(out.idle, entry[1], entry[2]))
+		end
+	end
+	return out
+end
 
 -- the weapon decides, because its weight does; only a Felyn drops to all fours
 function Gaits.of(weaponType: string?, race: string?): Style

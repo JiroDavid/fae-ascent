@@ -6,7 +6,7 @@ so the right hand cuts and thrusts while the left hooks, rips and stabs down. Th
 from math import sin, cos, radians
 
 import rigmath as rig
-from clip import Clip as Plain, _thin, blade, guard
+from clip import Clip as Plain, blade, guard, lift_heels
 
 WEAPON = "daggers"
 # degrees a joint may turn in one frame; above 60 the arm blinks instead of moving
@@ -16,10 +16,6 @@ ARM, LEG = 1.56, 1.735
 # how far a knee may sink into the floor; the guard of the game does 0.3
 DEEP = 0.3
 BLADE = blade(WEAPON)[1]
-# degrees a joint may be off between two keys: nobody sees it and the file stays small
-LOOSE = {"Neck": 1.4, "RightShoulder": 1.1, "RightElbow": 1.3, "RightWrist": 1.6, "LeftShoulder": 1.1,
-         "LeftElbow": 1.3, "LeftWrist": 1.6}
-
 
 class Clip(Plain):
     """A clip that keeps itself honest: the hips sink until the feet reach the ground, a step is lifted off it, a blade
@@ -127,7 +123,7 @@ class Clip(Plain):
 
     def solve(self):
         sides, frames, misses = {}, [], []
-        for pose in self.poses():
+        for pose in lift_heels(self.poses()):
             miss = {}
             frames.append(rig.solve(pose, sides, miss))
             misses.append(miss)
@@ -149,12 +145,6 @@ class Clip(Plain):
                         quats[f - 1], quats[f] = rig.slerp(a, b, x), rig.slerp(b, a, y)
                 if calm:
                     break
-            if name in LOOSE:
-                keep = _thin(quats, rig.slerp, lambda a, b: rig.quat_angle(a, b) / LOOSE[name],
-                             lambda a, b: rig.quat_angle(a, b) > 80)
-                for a, b in zip(keep, keep[1:]):
-                    for f in range(a + 1, b):
-                        quats[f] = rig.slerp(quats[a], quats[b], (f - a) / (b - a))
             for t, q in zip(frames, quats):
                 t[name] = rig.from_quat(q, t[name].p)
         return frames, misses
@@ -204,8 +194,8 @@ def home(c, frame, turns=0):
     """The guard after whole turns to the left, with the feet turned along so they do not wind back."""
     pose = guard(WEAPON)
     for name in ("right_foot", "left_foot"):
-        x, z, lift, turn = pose[name]
-        pose[name] = (x, z, lift, turn + 360 * turns)
+        x, z, lift, turn, *heel = pose[name]
+        pose[name] = (x, z, lift, turn + 360 * turns, *heel)
     return c.guard(frame, turns=turns, right_foot=pose["right_foot"], left_foot=pose["left_foot"])
 
 

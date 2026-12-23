@@ -3,6 +3,17 @@
 -- times come from the marks in art/combat/races/umbral.py; a combo hit opens on the pose the next one winds up from
 return {
 	weapon = "daggers",
+	-- lower and wider than the plain dagger guard, and both blades stand clear of the body for the camera behind it
+	stance = {
+		ready = {
+			body = { 0, -0.62, 0.05, -14, 22, 0 },
+			chest = { -12, 4, 0 },
+			right = { { 1.5, -0.3, -1.35 }, { 0.42, 0.3, -0.86 } },
+			left = { { -1.45, 0, -1 }, { -0.8, 0.12, 0.58 }, { -0.4, -0.3, -0.85 } },
+			rightFoot = { 0.65, -0.85, 0, -4 },
+			leftFoot = { -0.85, 0.65, 0, 45, 25 },
+		},
+	},
 	combo = { "umbral_m1_1", "umbral_m1_2", "umbral_m1_3", "umbral_m1_4", "umbral_m1_5" },
 	slots = {
 		Q = "umbral_q",
@@ -158,7 +169,7 @@ return {
 			timeline = {
 				{ at = "start", offset = 0.02, push = -22, sound = "whoosh", pitch = 1.5, volume = 0.3 },
 				{ at = "windup", pitch = 0.8, sound = "chime", volume = 0.14 },
-				{ at = "windup", offset = 0.15, dash = 7, fx = "gone", over = 0.08 },
+				{ at = "windup", offset = 0.15, dash = 7, fx = "gone", ghost = false, over = 0.08 },
 				{ at = "trail_on", pitch = 1, sound = "whoosh", trail = true, volume = 0.7 },
 				{
 					at = "hit1",
@@ -196,7 +207,7 @@ return {
 			form = "dash",
 			timeline = {
 				{ at = "start", fx = "coil", pitch = 0.7, sound = "chime", volume = 0.18 },
-				{ at = "gone", dash = 24, fx = "rush", over = 0.1, pitch = 1.3, sound = "whoosh", volume = 0.8 },
+				{ at = "gone", dash = 24, fx = "rush", ghost = false, over = 0.1, pitch = 1.3, sound = "whoosh", volume = 0.8 },
 				{ at = "trail_on", trail = true },
 				{
 					at = "hit1",

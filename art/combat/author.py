@@ -12,12 +12,14 @@ sys.path[:0] = [HERE, os.path.join(HERE, "races")]
 import clip as C
 
 RACES = ["cindren", "umbral", "zephyrin", "felyn", "undra", "noxling", "melodin", "terran", "forgekin"]
+# a script holds about 200000 characters; ten clips take 60000 to 90000
 LIMIT = 180000
 
 
 def load(race):
     """name -> Clip, in the order of CLIPS in races/<race>.py"""
     assert race in RACES, f"no race called {race}"
+    C.RACE = race
     made = [make() for make in importlib.import_module(race).CLIPS]
     names = [c.name for c in made]
     assert len(set(names)) == len(names), f"{race} has two clips with one name"
@@ -36,8 +38,8 @@ def lua(race, clips):
         raw = C.export(c)
         out += [f"\t{name} = {{", f"\t\tlength = {raw['length']},", f"\t\tfps = {raw['fps']},",
                 "\t\tmarks = { " + ", ".join(f"{n} = {t}" for n, t in raw["marks"].items()) + " },", "\t\tjoints = {"]
-        out += [f"\t\t\t{joint} = {{" + ",".join(map(str, flat)) + "}," for joint, flat in raw["joints"].items()]
-        out += ["\t\t},", "\t\troot = {" + ",".join(map(str, raw["root"])) + "},", "\t},"]
+        out += [f'\t\t\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
+        out += ["\t\t},", f'\t\troot = "{C.text(raw["root"], 3)}",', "\t},"]
     out.append("}")
     return "\n".join(out) + "\n"
 
@@ -51,7 +53,7 @@ def main(args):
             print("\n".join(C.report(clips[name])) + "\n")
         return
     text = lua(race, clips)
-    assert len(text) < LIMIT, f"{race} is {len(text)} characters, a script holds about 200000: shorten clips or raise WITHIN_DEGREES in clip.py"
+    assert len(text) < LIMIT, f"{race} is {len(text)} characters, a script holds about 200000: shorten clips or raise TOLERANCE in clip.py"
     path = os.path.normpath(os.path.join(HERE, "..", "..", "src", "shared", "Data", "Clips", race + ".luau"))
     with open(path, "w", newline="\n") as f:
         f.write(text)

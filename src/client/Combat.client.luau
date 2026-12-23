@@ -11,7 +11,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
-local Gaits = require(Shared.Data.Gaits)
 local Moves = require(Shared.Data.Poses) :: any
 local Swings = require(Shared.Data.Swings)
 local Net = require(Shared.Net)
@@ -24,6 +23,7 @@ local Loadout = require(Shared.Rules.Loadout)
 local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Stamina = require(Shared.Rules.Stamina)
+local Stance = require(Shared.Rules.Stance)
 local Status = require(Shared.Rules.Status)
 local Weapon = require(Shared.Rules.Weapon)
 local Bolts = require(script.Parent:WaitForChild("Bolts"))
@@ -420,6 +420,9 @@ local function linked(pose: Rig.Pose, dt: number): Rig.Pose
 	return Rig.carry(old, pose, x * x * (3 - 2 * x), now.turns)
 end
 
+-- your bolt that is still in the air, and how long you feel it when it lands
+local thrown: { til: number, stop: number }? = nil
+
 -- your own blow landing: the bolt it throws and the marks on everybody it touches, before the server has answered
 local function struck(id: string, touched: { Model })
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -429,14 +432,20 @@ local function struck(id: string, touched: { Model })
 	end
 	if rule.bolt then
 		throw(rule.bolt, root.CFrame, 0)
+		local stop = 0.05
+		for _, event in rule.timeline or {} do
+			if event.stop and event.at == "hit1" then
+				stop = event.stop
+			end
+		end
+		thrown = { til = os.clock() + 1.5, stop = stop }
 	end
 	for _, model in touched do
 		local target = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if target then
 			shown[model] = os.clock()
 			HitReact.play(model, rule.react, root.Position, 0.09, true)
-			sparks(target.Position, PALE, 22, 28)
-			Fx.hitStar(target.Position, PALE, rule.finisher or rule.ultimate)
+			Casts.impact(rule.kit, target.Position, root.Position, rule.react ~= "light" or rule.finisher == true)
 		end
 	end
 	if #touched > 0 then
@@ -770,7 +779,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end)
 	end
 	rig = rig or Rig.new(char)
-	local guard = Swings.guards[(Weapon.typeOf(held()) and Items[held()].weaponType) or "blade"]
+	local weaponType = Weapon.typeOf(held()) and Items[held()].weaponType
+	local guard = Stance.guard(weaponType, raceNow())
 	local walker = char:FindFirstChildOfClass("Humanoid")
 	local walks = walker ~= nil and walker.MoveDirection.Magnitude > 0.05
 	planted = math.clamp(planted + (if walks then -dt else dt) * 7, 0, 1)
@@ -781,10 +791,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local base: Rig.Pose?, loco = nil, 0
 	local body = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if rig and walker and body and walker.Health > 0 then
-		local weapon = Items[held()]
 		local motion = player:GetAttribute("Motion")
 		local goal, weight = mover:update(rig, {
-			style = Gaits.of(weapon and weapon.weaponType, profile and profile.race),
+			style = Stance.style(weaponType, raceNow()),
 			guard = guard,
 			way = body.CFrame:VectorToObjectSpace(walker.MoveDirection) * Vector3.new(1, 0, 1),
 			speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude,
@@ -1115,9 +1124,18 @@ hitFx.OnClientEvent:Connect(
 			freeze = if current and not (rule and rule.bolt) then current.move.stop or 0.07 else 0
 			ShoulderCamera.kick(0.3)
 		end
+		local flying = thrown
+		if attacker == player.UserId and flying and os.clock() < flying.til then
+			thrown = nil
+			if current and current.cast then
+				Casts.bite(current.cast, flying.stop)
+			end
+			ShoulderCamera.kick(0.25)
+		end
 		sound(128314503038887, 0.5, math.random(95, 115) / 100)
-		sparks(position, PALE, 22, 28)
-		Fx.hitStar(position, PALE, crit)
+		local by = Players:GetPlayerByUserId(attacker)
+		local from = by and by.Character and by.Character:GetPivot().Position
+		Casts.impact(by and by:GetAttribute("Race") :: any, position, from or position, crit == true or react ~= "light")
 		DamageNumbers.show(position, damage, kind, model, attacker == player.UserId, crit)
 	end
 )

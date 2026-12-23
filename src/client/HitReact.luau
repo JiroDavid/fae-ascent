@@ -21,7 +21,7 @@ type State = {
 }
 
 local FAR = 140
-local LENGTH = { light = 0.42, heavy = 0.95, launch = 2.1, slam = 1.5 }
+local LENGTH = { light = 0.5, heavy = 0.95, launch = 2.1, slam = 1.5 }
 local RANK = { light = 1, heavy = 2, slam = 3, launch = 4 }
 
 local HitReact = {}
@@ -64,15 +64,17 @@ local function key(state: State): any
 	local kind, t, way, side = state.kind, state.time, state.way, state.side
 	local x, z = way.X, way.Z
 	if kind == "light" then
-		local e, late = whip(t, 9, 11), whip(math.max(0, t - 0.03), 8, 10)
-		body[1] += x * 0.4 * e
-		body[3] += z * 0.4 * e
-		body[4] += z * 10 * e
-		body[5] += side * 14 * e
-		body[6] -= x * 10 * e
-		chest[1] += z * 20 * late
-		chest[2] += side * 26 * late
-		chest[3] -= x * 16 * late
+		-- the attacker stands in front of it, so the snap has to be big enough to show past him
+		local e, late = whip(t, 7, 9), whip(math.max(0, t - 0.03), 6.5, 8.5)
+		body[1] += x * 0.75 * e
+		body[3] += z * 0.75 * e
+		body[2] -= 0.15 * math.abs(e)
+		body[4] += z * 17 * e
+		body[5] += side * 22 * e
+		body[6] -= x * 17 * e
+		chest[1] += z * 26 * late
+		chest[2] += side * 38 * late
+		chest[3] += side * 14 * late - x * 18 * late
 		right = add(right, 0.5 * e + x * 0.3 * e, 0.35 * late, z * 0.5 * late)
 		left = add(left, -0.5 * e + x * 0.3 * e, 0.3 * late, z * 0.5 * late)
 	elseif kind == "heavy" then

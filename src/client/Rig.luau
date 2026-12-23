@@ -126,8 +126,10 @@ end
 
 local function mix(a: { number }, b: { number }, x: number): { number }
 	local out = {}
-	for i = 1, #a do
-		out[i] = a[i] + (b[i] - a[i]) * x
+	-- feet may leave out their last numbers
+	for i = 1, math.max(#a, #b) do
+		local from = a[i] or 0
+		out[i] = from + ((b[i] or 0) - from) * x
 	end
 	return out
 end
@@ -371,6 +373,11 @@ local function foot(spec: { number }, ride: CFrame?): CFrame
 	local at = CFrame.new(spec[1], FLOOR + lift, spec[2])
 		* CFrame.Angles(0, math.rad(spec[4] or 0), 0)
 		* CFrame.Angles(-math.rad(math.min(lift * 45, 55)), 0, 0)
+	local heel = spec[5]
+	if heel and heel ~= 0 then
+		-- only the heel comes up, the ball stays down
+		at *= CFrame.new(0, 0, -0.4) * CFrame.Angles(-math.rad(heel), 0, 0) * CFrame.new(0, 0, 0.4)
+	end
 	return if ride then ride * at else at
 end
 

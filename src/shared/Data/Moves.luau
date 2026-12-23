@@ -120,7 +120,8 @@ export type TimelineEvent = {
 	sound: (string | number)?,
 	pitch: number?,
 	volume: number?,
-	trail: boolean?,
+	-- true and false for all blades, "right" or "left" for the blade in that hand only
+	trail: (boolean | string)?,
 	shake: number?,
 	-- degrees the view opens up, or closes in when less than zero, and springs back
 	fov: number?,
@@ -134,6 +135,8 @@ export type TimelineEvent = {
 	-- studs forward over some seconds, stops at walls; without over it is a blink
 	dash: number?,
 	over: number?,
+	-- false leaves out the after image of a dash, for a kit that draws its own
+	ghost: boolean?,
 	-- studs a second up, and forward with push
 	leap: number?,
 	-- seconds of hanging in the air, then studs a second straight down

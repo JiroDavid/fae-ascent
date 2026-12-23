@@ -16,6 +16,9 @@ export type Kit = {
 	combo: { string },
 	-- Q, E, R and C are skills, X is the ultimate
 	slots: { [string]: string },
+	-- how this race stands with the weapon, see Rules/Stance; the weapon's own way when left out.
+	-- ready: keys of a Swings guard that differ. idle: the same in the short form of Data/Gaits. acts: { seconds, keys }
+	stance: { ready: any?, idle: any?, breath: number?, acts: { { any } }? }?,
 	-- the fields are those of Moves.Move
 	moves: { [string]: any },
 }

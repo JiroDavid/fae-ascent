@@ -13,9 +13,6 @@ import rigmath as R
 from clip import Clip, _sample, _foot
 
 WEAPON = "staff"
-# degrees a kept key may be off. Planted feet under a body that never rests need finer keys than the default or they
-# shiver, arms get by with fewer, which keeps the file under its limit
-LEGS, ARMS, HIPS = 0.1, 1.12, 0.0018
 REACH = 1.55
 VERSION = "4"
 SOLID = ("Head", "UpperTorso", "LowerTorso", "RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg")
@@ -42,6 +39,7 @@ class Tide(Clip):
     def __init__(self, name, length):
         super().__init__(name, WEAPON, length)
         self.nudges = None
+        self.heels = True
 
     def key(self, *a, **k):
         self.nudges = None
@@ -204,69 +202,6 @@ class Tide(Clip):
         """Straight down from where the foot is, onto the floor."""
         x, z, _, turn, _ = [k for k in self.tracks[foot] if k[0] <= frame][-1][1]
         return self.key(frame, "in", **{foot: (x, z, 0, turn, 0)})
-
-
-_pack, _thin = C.pack, C._thin
-
-
-def _fewest(values, rebuild, error, far):
-    """The same promise as clip._thin with about a third fewer keys: the cheapest chain of spans that stay in bounds."""
-    last = len(values) - 1
-    cost, back = [0] + [last + 1] * last, [0] * (last + 1)
-    for a in range(last):
-        misses = 0
-        for b in range(a + 1, min(last, a + 60) + 1):
-            if far(values[a], values[b]) and b > a + 1:
-                break
-            if all(error(rebuild(values[a], values[b], (i - a) / (b - a)), values[i]) <= 1 for i in range(a + 1, b)):
-                if cost[a] + 1 < cost[b]:
-                    cost[b], back[b] = cost[a] + 1, a
-            else:
-                misses += 1
-                if misses > 3:
-                    break
-    keep = [last]
-    while keep[-1]:
-        keep.append(back[keep[-1]])
-    keep.reverse()
-    return [0] if len(keep) == 2 and error(values[0], values[-1]) < 0.1 else keep
-
-
-def _keys(flat):
-    return {flat[i]: flat[i + 1:i + 5] for i in range(0, len(flat), 5)}
-
-
-def _finer(c, frames):
-    if not isinstance(c, Tide):
-        return _pack(c, frames)
-    usual = C.WITHIN_DEGREES, C.WITHIN_STUDS
-    C._thin = _fewest
-    try:
-        C.WITHIN_DEGREES = ARMS
-        raw = _pack(c, frames)
-        C.WITHIN_DEGREES, C.WITHIN_STUDS = LEGS, HIPS
-        fine = _pack(c, frames)
-        raw["root"] = fine["root"]
-        raw["joints"]["Root"] = fine["joints"]["Root"]
-        for side in ("Right", "Left"):
-            soles = [R.forward(t)[side + "Foot"].point((0, -0.15, -0.4))[1] for t in frames]
-            down = [y < R.FLOOR + 0.06 for y in soles]
-            for name in (side + "Hip", side + "Knee", side + "Ankle"):
-                exact, loose = _keys(fine["joints"][name]), _keys(raw["joints"][name])
-                merged = {}
-                for f in range(len(frames)):
-                    near = any(down[max(0, f - 1):f + 2])
-                    key = exact.get(f) if near else loose.get(f)
-                    edge = near != any(down[max(0, f):f + 3]) or near != any(down[max(0, f - 2):f + 1])
-                    if key or edge or f == 0:
-                        merged[f] = key or [round(c * C.QUAT) for c in frames[f][name].quat()]
-                raw["joints"][name] = [n for f, q in merged.items() for n in (f, *q)]
-    finally:
-        (C.WITHIN_DEGREES, C.WITHIN_STUDS), C._thin = usual, _thin
-    return raw
-
-
-C.pack = _finer
 
 
 def elbow(c, first=4, last=10):

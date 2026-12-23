@@ -24,6 +24,24 @@ return {
 		assert(near(clip.root.values[1][2], -0.15) and near(clip.root.values[2][3], -1) and clip.root.times[2] == 1)
 		assert(#clip.joints.Neck.times == 1 and clip.joints.Neck.values[1][4] == 1)
 	end,
+	["a track written as text reads back as the same numbers"] = function()
+		-- art/combat/clip.py: text([0, 0, 0, 0, 10000, 30, 0, 7071, 0, -7071, 200, -5000, 5000, -5000, 5000], 4)
+		local flat = Clip.numbers("#&P#P#P#$BP#P##$+t03pm03", 4)
+		local want = { 0, 0, 0, 0, 10000, 30, 0, 7071, 0, -7071, 200, -5000, 5000, -5000, 5000 }
+		assert(#flat == #want)
+		for i = 1, #want, 5 do
+			local same = 0
+			for j = 1, 4 do
+				same += flat[i + j] * want[i + j] / 1e8
+			end
+			assert(flat[i] == want[i] and math.abs(math.abs(same) - 1) < 1e-4, `key at {want[i]}`)
+		end
+		-- text([0, 0, -150, 0, 60, 2500, 6000, -2500], 3)
+		local root = Clip.numbers("##P##OmAP###`S*jWG`Lv7", 3)
+		for i, n in { 0, 0, -150, 0, 60, 2500, 6000, -2500 } do
+			assert(near(root[i], n), `root {i}`)
+		end
+	end,
 	["the keys around a moment are found, before the first and after the last too"] = function()
 		local times = { 0, 0.1, 0.4, 1 }
 		local a, b, x = Clip.span(times, 0.25)
@@ -58,7 +76,8 @@ return {
 				for mark, moment in raw.marks do
 					assert(moment >= 0 and moment <= raw.length, `{id} {mark}`)
 				end
-				for joint, flat in raw.joints do
+				for joint, track in raw.joints do
+					local flat = Clip.numbers(track, 4)
 					assert(known[joint] and #flat % 5 == 0, `{id} {joint}`)
 					for i = 1, #flat, 5 do
 						assert(i == 1 or flat[i] > flat[i - 5], `{id} {joint}`)
@@ -66,10 +85,11 @@ return {
 						assert(math.abs(q - 10000) < 3, `{id} {joint}: a quaternion of {q}`)
 					end
 				end
-				assert(#raw.root % 4 == 0, id)
+				local root = Clip.numbers(raw.root, 3)
+				assert(#root % 4 == 0, id)
 				-- a jump inside the clip is fine, travelling is the kit's job
-				for i = 1, #raw.root, 4 do
-					local x, y, z = raw.root[i + 1], raw.root[i + 2], raw.root[i + 3]
+				for i = 1, #root, 4 do
+					local x, y, z = root[i + 1], root[i + 2], root[i + 3]
 					assert(math.abs(x) <= 2500 and math.abs(z) <= 2500 and math.abs(y) <= 6000, `{id} leaves the spot`)
 				end
 			end

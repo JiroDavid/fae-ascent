@@ -6,8 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Features = require(Shared:WaitForChild("Features"))
-local Gaits = require(Shared.Data.Gaits)
-local Swings = require(Shared.Data.Swings)
+local Stance = require(Shared.Rules.Stance)
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
@@ -69,13 +68,14 @@ local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		return
 	end
 	local weapon = player:GetAttribute("WeaponType") :: string?
+	local race = player:GetAttribute("Race") :: string?
 	local velocity = root.AssemblyLinearVelocity
 	local flat = velocity * Vector3.new(1, 0, 1)
 	local speed = flat.Magnitude
 	local state = hum:GetState()
 	local goal, weight = body.mover:update(rig, {
-		style = Gaits.of(weapon, player:GetAttribute("Race") :: string?),
-		guard = Swings.guards[weapon or "blade"] or Swings.guards.blade,
+		style = Stance.style(weapon, race),
+		guard = Stance.guard(weapon, race),
 		way = if speed > 1.5 then root.CFrame:VectorToObjectSpace(flat.Unit) else Vector3.zero,
 		speed = speed,
 		sprint = speed > 27,

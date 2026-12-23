@@ -189,6 +189,19 @@ local function bead(from: Vector3, to: Vector3, size: number, time: number, afte
 	)
 end
 
+-- what her water leaves on a body: it bursts away from her in drops and one thin round of foam
+function undra.impact(at: Vector3, from: Vector3, heavy: boolean)
+	local flat = Vector3.new(at.X - from.X, 0, at.Z - from.Z)
+	local way = if flat.Magnitude > 0.1 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+	local near = way * CFrame.new(0, 0.3, 1)
+	local size = if heavy then 1.5 else 1
+	local burst = near * CFrame.Angles(rad(-90), 0, 0)
+	local small, big = Vector3.new(0.8, 0.4, 0.8) * size, Vector3.new(2.6, 1.7, 2.6) * size
+	flow("fx_splash", MAIN, 0.15, GLASS, burst, small, burst, big, 0.3)
+	flow("fx_splash", FOAM, 0.2, NEON, burst, small * 0.6, burst, big * Vector3.new(0.6, 0.9, 0.6), 0.2)
+	spray(near * CFrame.Angles(rad(25), 0, 0), if heavy then 16 else 9, 26, 40, 0.8)
+end
+
 ---------------------------------------------------------------- the staff is never dry
 
 -- drops run off the head of the staff for as long as she moves it

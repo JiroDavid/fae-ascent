@@ -201,6 +201,30 @@ local function ground(c: Context, up: number): CFrame
 	return CFrame.new(c.floor + Vector3.new(0, up, 0)) * c.cf.Rotation
 end
 
+-- what a blade leaves on a body: two crossed black splinters with one lit edge, no star and no white
+function umbral.impact(at: Vector3, from: Vector3, heavy: boolean)
+	local look = towards(from, Vector3.new(at.X, from.Y, at.Z))
+	local near = CFrame.new(at) * look.Rotation * CFrame.new(0, between(-0.1, 0.7), 1.1)
+	local size = if heavy then 1.5 else 1
+	local lean = between(25, 60) * (if math.random() < 0.5 then 1 else -1)
+	for i, roll in if heavy then { lean, lean - 85, lean + 42 } else { lean, lean - 80 } do
+		local line = near * CFrame.Angles(0, 0, rad(roll))
+		local long = size * (if i == 1 then 5 else 3.4)
+		for layer, colour in { INK, if i == 1 then PALE else EDGE } do
+			local wide = size * (if layer == 1 then 0.34 else 0.1)
+			local p = Fx.neon(Vector3.new(long * 0.5, wide, 0.05), line * CFrame.new(0, 0, layer * 0.04), colour)
+			if layer == 1 then
+				p.Material = MATTE
+			end
+			Fx.fade(p, 0.16, { Size = Vector3.new(long * 1.25, 0.02, 0.02) }, 0.045)
+		end
+	end
+	for _ = 1, if heavy then 6 else 3 do
+		local out = near * CFrame.Angles(0, 0, rad(between(0, 360))) * CFrame.new(between(1.6, 2.8) * size, 0, -between(0.5, 2))
+		sliver(near.Position, out.Position, between(0.6, 1.2), 0.5, if math.random() < 0.3 then EDGE else INK, 0.26)
+	end
+end
+
 ---------------------------------------------------------------- the combo
 
 function umbral.slit(c: Context)

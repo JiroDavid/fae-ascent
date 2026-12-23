@@ -20,7 +20,7 @@ for _, name in
 do
 	VERBS[name] = true
 end
-for _, name in { "dash", "over", "leap", "hang", "drop" } do
+for _, name in { "dash", "over", "ghost", "leap", "hang", "drop" } do
 	VERBS[name] = true
 end
 
@@ -119,6 +119,7 @@ return {
 				for name in event do
 					assert(VERBS[name], `{id} event {i}: unknown {name}`)
 				end
+				assert(type(event.trail) ~= "string" or event.trail == "left" or event.trail == "right", `{id} event {i}`)
 				local moment = Clip.moment(event.at, Combat.hitTimes(id), clip and clip.marks, move)
 				assert(moment, `{id} event {i}: nothing is called {event.at}`)
 				moment += event.offset or 0

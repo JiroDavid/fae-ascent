@@ -52,9 +52,15 @@ EASES = {
 }
 
 
+# the race whose clips are being made, set by author.load
+RACE = None
+
+
 def guard(weapon):
-    """The channels of the pose a weapon idles in, as a dict to change and pass to key()."""
-    return {name: tuple(v) if isinstance(v, list) else v for name, v in GUARDS[weapon].items()}
+    """The channels of the pose a weapon idles in, as a dict to change and pass to key(). A race with a stance.ready in
+    its kit has its own, see guards.luau."""
+    pose = GUARDS.get(f"{RACE}:{weapon}") or GUARDS[weapon]
+    return {name: tuple(v) if isinstance(v, list) else v for name, v in pose.items()}
 
 
 def mirror(pose):
@@ -100,6 +106,8 @@ class Clip:
         self.tracks = {name: [] for name in REST}   # (frame, value, ease, pinned)
         self.marks, self.lags = {}, {}
         self.baked = None
+        # True lifts the heel of a standing foot as far as it takes to keep the shin out of the floor
+        self.heels = False
 
     # ---- writing
     def key(self, frame, ease=None, path="chest", pin=False, **channels):
@@ -218,9 +226,10 @@ class Clip:
     def solve(self):
         """Joint Transforms of every frame, and how far hands and feet stayed from where they were asked to be."""
         sides, frames, misses = {}, [], []
-        for f in range(self.length + 1):
+        poses = [self.sample(f) for f in range(self.length + 1)]
+        for pose in lift_heels(poses) if self.heels else poses:
             miss = {}
-            frames.append(R.solve(self.sample(f), sides, miss))
+            frames.append(R.solve(pose, sides, miss))
             misses.append(miss)
         return frames, misses
 
@@ -324,11 +333,16 @@ def _swing(p, q, e):
 # ---------------------------------------------------------------- the exported form
 
 QUAT, STUDS = 10000, 1000
-WITHIN_DEGREES, WITHIN_STUDS, WIDEST = 0.5, 0.01, 80
+# how far a blend between two kept keys may be off, in degrees and studs. A leg is 3.3 studs long and hangs on the hips:
+# half a degree there is a foot that shivers, half a degree in a wrist is nothing
+TOLERANCE = {"Root": 0.05, "Waist": 0.2, "Neck": 0.4, "Shoulder": 0.25, "Elbow": 0.3, "Wrist": 0.4, "Hip": 0.25, "Knee": 0.25, "Ankle": 0.4}
+# the leg of a foot that stands on the ground
+PLANTED = {"Hip": 0.05, "Knee": 0.05, "Ankle": 0.1}
+WITHIN_DEGREES, WITHIN_STUDS, WIDEST = 0.25, 0.002, 80
 
 
-def _thin(values, rebuild, error, far):
-    """Which frames to keep so that blending between them stays close to every frame."""
+def _thin(values, rebuild, error, far, room=None):
+    """Which frames to keep so that blending between them stays close to every frame: error under 1, or under room[i]."""
     keep = {0, len(values) - 1}
     stack = [(0, len(values) - 1)]
     while stack:
@@ -337,7 +351,7 @@ def _thin(values, rebuild, error, far):
             continue
         worst, where = 0, None
         for i in range(a + 1, b):
-            e = error(rebuild(values[a], values[b], (i - a) / (b - a)), values[i])
+            e = error(rebuild(values[a], values[b], (i - a) / (b - a)), values[i]) / (room[i] if room else 1)
             if e > worst:
                 worst, where = e, i
         if worst > 1 or far(values[a], values[b]):
@@ -358,9 +372,16 @@ def export(clip):
     return pack(clip, frames)
 
 
+def standing(bodies, side):
+    """For every frame whether the ball of this foot is on the ground."""
+    return [b[side + "Foot"].point((0, -0.15, -0.4))[1] < R.FLOOR + 0.04 for b in bodies]
+
+
 def pack(clip, frames):
     raw = {"length": round(clip.length / FPS, 4), "fps": FPS,
            "marks": {n: round(f / FPS, 4) for n, f in sorted(clip.marks.items(), key=lambda m: m[1])}, "joints": {}}
+    bodies = [R.forward(t) for t in frames]
+    down = {side: standing(bodies, side) for side in ("Right", "Left")}
     for name in R.ORDER:
         quats = []
         for t in frames:
@@ -370,8 +391,12 @@ def pack(clip, frames):
             quats.append(q)
             if name != "Root":
                 assert R.size(t[name].p) < 1e-3, f"{clip.name}: {name} came loose"
-        keep = _thin(quats, R.slerp, lambda a, b: R.quat_angle(a, b) / WITHIN_DEGREES,
-                     lambda a, b: R.quat_angle(a, b) > WIDEST)
+        side = "Right" if name.startswith("Right") else "Left" if name.startswith("Left") else ""
+        kind = name[len(side):]
+        room = [TOLERANCE[kind]] * len(quats)
+        if kind in PLANTED:
+            room = [PLANTED[kind] if any(down[side][max(0, f - 1):f + 2]) else TOLERANCE[kind] for f in range(len(quats))]
+        keep = _thin(quats, R.slerp, R.quat_angle, lambda a, b: R.quat_angle(a, b) > WIDEST, room)
         flat = []
         for i in keep:
             flat += [i] + [round(c * QUAT) for c in quats[i]]
@@ -381,6 +406,39 @@ def pack(clip, frames):
                  lambda a, b: R.size(R.sub(a, b)) / WITHIN_STUDS, lambda a, b: False)
     raw["root"] = [n for i in keep for n in [i] + [round(c * STUDS) for c in places[i]]]
     return raw
+
+
+# Data/Clips stores a track as text, about a third of the size of the numbers. Rules/Clip.luau reads it back.
+# digits are printable characters from # on, without the backslash: 90 of them
+BASE, HALF = 90, 0.7072
+
+
+def _digits(n, count):
+    out = ""
+    for _ in range(count):
+        d = 35 + n % BASE
+        out = chr(d + 1 if d >= 92 else d) + out
+        n //= BASE
+    assert n == 0
+    return out
+
+
+def text(flat, width):
+    """A joint (width 4): frame x 4 + the place of the largest part, then the other three parts, two digits each. The
+    root (width 3): two digits for the frame, three for each of x, y, z in tenths of a thousandth."""
+    out = ""
+    for i in range(0, len(flat), width + 1):
+        frame, value = flat[i], flat[i + 1:i + 1 + width]
+        if width == 3:
+            out += _digits(frame, 2) + "".join(_digits(round(c * 10) + 364500, 3) for c in value)
+            continue
+        size = sqrt(sum(c * c for c in value))
+        q = [c / size for c in value]
+        big = max(range(4), key=lambda j: abs(q[j]))
+        q = [-c for c in q] if q[big] < 0 else q
+        out += _digits(frame * 4 + big, 2)
+        out += "".join(_digits(round((c / HALF + 1) / 2 * (BASE * BASE - 1)), 2) for j, c in enumerate(q) if j != big)
+    return out
 
 
 def replay(raw, frame):
@@ -428,6 +486,12 @@ def blade(weapon, tier="fae"):
     return tip * 0.35, tip
 
 
+def butt(weapon, tier="fae"):
+    """How far a weapon sticks out behind the hand."""
+    w = WEAPONS[f"HW_{weapon}_{tier}"]
+    return w["at"][2] + w["size"][2] / 2
+
+
 def tip(parts, weapon, side="Right"):
     near, far = blade(weapon)
     hand = parts[side + "Hand"] * CF(R.WEAPON_AT)
@@ -469,16 +533,28 @@ def report(clip):
         inside = _through(bodies, clip.weapon, side)
         if inside:
             lines.append(f"!! the weapon runs through the body: {_runs(inside)}")
+        back = butt(clip.weapon)
+        if back > 0.6:
+            ends = [(b[side + "Hand"] * CF(R.WEAPON_AT)).point((0, 0, back))[1] - R.FLOOR for b in bodies]
+            low = [f for f, y in enumerate(ends) if y < -0.05]
+            if low:
+                lines.append(f"!! the butt end is under the floor: {_runs(low)}, deepest {min(ends):.2f}")
+            inside = _through(bodies, clip.weapon, side, (-0.8, -back))
+            if inside:
+                lines.append(f"!! the butt end runs through the body: {_runs(inside)}")
     for side in ("Right", "Left"):
-        soles = [b[side + "Foot"].point((0, -0.15, -0.4)) for b in bodies]
-        slid, worst = 0, (0, 0)
-        for f in range(1, len(soles)):
-            if soles[f][1] < R.FLOOR + 0.03 and soles[f - 1][1] < R.FLOOR + 0.03:
-                d = sqrt((soles[f][0] - soles[f - 1][0]) ** 2 + (soles[f][2] - soles[f - 1][2]) ** 2)
-                slid += d
-                worst = max(worst, (d, f))
-        lines.append(f"{'!! ' if slid > 0.15 else ''}{side.lower()} foot slides {slid:.2f} studs on the ground"
-                     + (f", most at f{worst[1]} ({worst[0]:.3f})" if slid > 0.01 else ""))
+        balls = [b[side + "Foot"].point((0, -0.15, -0.4)) for b in bodies]
+        for a, b in _stands(standing(bodies, side)):
+            far = [sqrt((p[0] - balls[a][0]) ** 2 + (p[2] - balls[a][2]) ** 2) for p in balls[a:b + 1]]
+            way = sum(sqrt((q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2) for p, q in zip(balls[a:b], balls[a + 1:b + 1]))
+            if max(far) > SLIDE:
+                lines.append(f"!! {side.lower()} foot slides {max(far):.2f} studs while it stands f{a}-f{b}, farthest at f{a + far.index(max(far))}")
+            elif way > SLIDE * 2:
+                lines.append(f"!! {side.lower()} foot shivers, {way:.2f} studs of small moves while it stands f{a}-f{b}")
+        deep = [_under(b, side) for b in bodies]
+        low = [f for f, d in enumerate(deep) if d > DEEP]
+        if low:
+            lines.append(f"!! the {side.lower()} leg is under the floor: {_runs(low)}, deepest {max(deep):.2f}")
         for what, label in ((side, "hand"), (side + "Foot", "foot")):
             far = [(m[what], f) for f, m in enumerate(misses) if m[what] > 0.06]
             if far:
@@ -507,8 +583,69 @@ def report(clip):
     return lines
 
 
-def _through(bodies, weapon, side):
-    near, far = blade(weapon)
+# how far the ball of a foot may drift while it stands, and how deep a corner of a leg may sink into the floor
+SLIDE, DEEP = 0.05, 0.2
+
+
+def lift_heels(poses):
+    """The same poses with the heels of standing feet raised, on a ball that stays where it is, until the shins are clear
+    of the floor. A deep lunge does this in life too."""
+    out = [dict(p) for p in poses]
+    for side, name in (("Right", "right_foot"), ("Left", "left_foot")):
+        need = [0.0] * len(poses)
+        for f, pose in enumerate(poses):
+            if pose["ride"] > 0:
+                continue
+            flat = R.sole(pose[name], (0, CF()))
+            if flat.p[1] > R.FLOOR + 0.3:
+                continue
+            best = None
+            for heel in range(0, 56, 5):
+                miss = {}
+                body = R.forward(R.solve({**pose, name: _heel(flat, heel)}, {}, miss))
+                bad = max(0, _under(body, side) - DEEP + 0.05) + 3 * max(0, miss[side + "Foot"] - 0.02) + heel * 0.0015
+                if best is None or bad < best:
+                    best, need[f] = bad, heel
+                if bad <= heel * 0.0015:
+                    break
+        # wide enough that the heel rises before it is needed, then soft
+        wide = [max(need[max(0, f - 3):f + 4]) for f in range(len(need))]
+        for _ in range(3):
+            wide = [(wide[max(0, f - 1)] + 2 * wide[f] + wide[min(len(wide) - 1, f + 1)]) / 4 for f in range(len(wide))]
+        for f, heel in enumerate(wide):
+            if heel > 0.5 and poses[f]["ride"] == 0:
+                out[f][name] = _heel(R.sole(poses[f][name], (0, CF())), heel)
+    return out
+
+
+def _heel(sole, degrees_up):
+    return sole * move(0, 0, -0.4) * R.rx(-degrees_up * pi / 180) * move(0, 0, 0.4)
+
+
+def _stands(down):
+    """First and last frame of every stretch in which a foot stands."""
+    out, start = [], None
+    for f, on in enumerate([*down, False]):
+        if on and start is None:
+            start = f
+        elif not on and start is not None:
+            out.append((start, f - 1))
+            start = None
+    return out
+
+
+def _under(body, side):
+    """How far the lowest corner of the thigh or shin is below the floor."""
+    deep = 0
+    for part in (side + "UpperLeg", side + "LowerLeg"):
+        box, (w, h, d) = body[part], R.SIZES[part]
+        deep = max(deep, R.FLOOR - box.p[1] + (abs(box.x[1]) * w + abs(box.y[1]) * h + abs(box.z[1]) * d) / 2)
+    return deep
+
+
+def _through(bodies, weapon, side, span=None):
+    """span: from and to, studs ahead of the hand; the blade when left out."""
+    near, far = span or (0.8, blade(weapon)[1])
     bad = []
     for f, b in enumerate(bodies):
         hand = b[side + "Hand"] * CF(R.WEAPON_AT)
@@ -516,7 +653,7 @@ def _through(bodies, weapon, side):
             box, half = b[part], R.SIZES[part]
             hit = False
             for i in range(9):
-                p = box.back(R.sub(hand.point((0, 0, -(0.8 + (far - 0.8) * i / 8))), box.p))
+                p = box.back(R.sub(hand.point((0, 0, -(near + (far - near) * i / 8))), box.p))
                 hit = hit or all(abs(c) < s / 2 - 0.05 for c, s in zip(p, half))
             if hit:
                 bad.append(f)

@@ -15,6 +15,7 @@ local KitIndex = require(Shared.Data.KitIndex)
 local Moves = require(Shared.Data.Moves)
 local Races = require(Shared.Data.Races)
 local Swings = require(Shared.Data.Swings)
+local Stance = require(Shared.Rules.Stance)
 local Clip = require(Shared.Rules.Clip)
 local Combat = require(Shared.Rules.Combat)
 local Client = script.Parent
@@ -118,11 +119,27 @@ function Casts.sound(what: string | number, volume: number, pitch: number, from:
 	Debris:AddItem(source, 6)
 end
 
-function Casts.trail(char: Model, on: boolean)
+-- the strip along the blade in one hand, or in any
+local function bladeIn(char: Model, side: string?): BasePart?
+	for _, blade in char:GetChildren() do
+		if blade.Name == "Blade" and blade:IsA("BasePart") then
+			local weld = blade:FindFirstChildOfClass("Weld")
+			local hand = weld and weld.Part0
+			if not side or (hand and string.lower(string.sub(hand.Name, 1, #side)) == side) then
+				return blade
+			end
+		end
+	end
+	return nil
+end
+
+-- on: true and false for every blade, "right" or "left" for only the one in that hand
+function Casts.trail(char: Model, on: boolean | string)
+	local only = if type(on) == "string" then bladeIn(char, on) else nil
 	for _, blade in char:GetChildren() do
 		local trail = blade.Name == "Blade" and blade:FindFirstChild("BladeTrail")
 		if trail and trail:IsA("Trail") then
-			trail.Enabled = on
+			trail.Enabled = if type(on) == "string" then blade == only else on
 		end
 	end
 end
@@ -160,9 +177,9 @@ local function floorUnder(root: BasePart, char: Model): Vector3
 end
 
 -- the trail strip knows how long the blade is
-local function tipOf(char: Model, hand: CFrame, weapon: string?): Vector3
-	local blade = char:FindFirstChild("Blade")
-	if blade and blade:IsA("BasePart") then
+local function tipOf(char: Model, hand: CFrame, weapon: string?, side: string?): Vector3
+	local blade = bladeIn(char, side)
+	if blade then
 		return (blade.CFrame * CFrame.new(0, 0, -blade.Size.Z / 2)).Position
 	end
 	local set = HeldWeapons.types[weapon or ""]
@@ -171,13 +188,16 @@ local function tipOf(char: Model, hand: CFrame, weapon: string?): Vector3
 	return (hand * CFrame.new(0, 0, far)).Position
 end
 
+local room: (root: BasePart) -> number
+
 local function context(cast: Cast, index: number): FxContext.Context
 	local char, root = cast.char, cast.root
 	local kit = KitIndex.kits[cast.rule.kit or ""]
 	local weapon = kit and kit.weapon
-	local function hand(): CFrame
+	local function hand(side: string?): CFrame
 		-- the lute is held by its neck in the left hand
-		local part = char:FindFirstChild(if weapon == "lute" then "LeftHand" else "RightHand") :: BasePart?
+		local left = if side then side == "left" else weapon == "lute"
+		local part = char:FindFirstChild(if left then "LeftHand" else "RightHand") :: BasePart?
 		return if part then part.CFrame else root.CFrame
 	end
 	return {
@@ -194,8 +214,8 @@ local function context(cast: Cast, index: number): FxContext.Context
 		mine = cast.mine,
 		speed = cast.speed,
 		hand = hand,
-		tip = function()
-			return tipOf(char, hand(), weapon)
+		tip = function(side: string?)
+			return tipOf(char, hand(side), weapon, side)
 		end,
 		cleanup = function(run: () -> ())
 			if cast.over then
@@ -254,6 +274,45 @@ function Casts.touching(id: string, cf: CFrame, reach: number): { Model }
 	return out
 end
 
+-- what a blow leaves on the body it touches. A kit may draw its own: impact(at, from, heavy) in KitFx/<race>.luau,
+-- others get a small star and a few sparks in the colour of the race
+function Casts.impact(race: string?, at: Vector3, from: Vector3, heavy: boolean)
+	local own = race and KitIndex.kits[race] and effectsOf(race)
+	if own and own.impact then
+		task.spawn(own.impact, at, from, heavy)
+		return
+	end
+	local kin = Races[race or ""]
+	local glow = kin and kin.glow
+	local colour = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Fx.PALE
+	Fx.sparks(at, colour, if heavy then 16 else 9, if heavy then 30 else 22)
+	Fx.hitStar(at, colour, heavy)
+end
+
+-- something thrown has landed: the thrower feels it a moment, whatever he is doing by then
+function Casts.bite(cast: Cast, stop: number)
+	if not cast.over then
+		cast.hold = math.max(cast.hold, stop)
+	end
+end
+
+-- 1 with nobody close ahead, 0 when somebody already stands at arm's length: a step in must not end inside him
+function room(root: BasePart): number
+	local near = math.huge
+	for _, folder in { workspace:FindFirstChild("Mobs"), workspace:FindFirstChild("Dummies") } :: { any } do
+		for _, model in folder:GetChildren() do
+			local target = model:FindFirstChild("HumanoidRootPart")
+			if target then
+				local rel = root.CFrame:PointToObjectSpace(target.Position)
+				if rel.Z < 0 and math.abs(rel.X) < 3 and math.abs(rel.Y) < 5 then
+					near = math.min(near, -rel.Z)
+				end
+			end
+		end
+	end
+	return math.clamp((near - 4) / 2.5, 0, 1)
+end
+
 local function fire(cast: Cast, beat: Beat)
 	local event, root = beat.event, cast.root
 	if event.trail ~= nil then
@@ -269,7 +328,9 @@ local function fire(cast: Cast, beat: Beat)
 	end
 	-- before the effect, so a dash is drawn from where it ends and an after image from where it began
 	if event.dash then
-		afterImage(cast.char, cast.colour)
+		if event.ghost ~= false then
+			afterImage(cast.char, cast.colour)
+		end
 		if cast.mine then
 			dash(cast, event.dash, event.over or 0)
 		end
@@ -304,7 +365,8 @@ local function fire(cast: Cast, beat: Beat)
 		local ahead = look * (event.push or 0) * speed
 		root.AssemblyLinearVelocity = Vector3.new(ahead.X, event.leap * speed, ahead.Z)
 	elseif event.push then
-		root.AssemblyLinearVelocity += look * event.push * speed
+		local share = if event.push > 0 then room(root) else 1
+		root.AssemblyLinearVelocity += look * event.push * speed * share
 	end
 	if event.hang then
 		cast.hang, cast.drop = event.hang / speed, event.drop
@@ -361,7 +423,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		parts = parts,
 		part = 1,
 		from = options.from,
-		guard = Swings.guards[weapon or "blade"] or Swings.guards.blade,
+		guard = Stance.guard(weapon, race),
 		snapshot = options.worn and ClipPlayer.snapshot(options.worn),
 		pace = options.pace or 1,
 		speed = Casts.speed(),

@@ -3,6 +3,17 @@
 -- the healer: her blows are swept water, every skill either looks after the team or moves the crowd
 return {
 	weapon = "staff",
+	-- upright with the weight on the back foot, the staff leans away from her and the free palm is open to the front
+	stance = {
+		ready = {
+			body = { 0.06, -0.1, 0.1, 2, -20, -2 },
+			chest = { 3, 10, 2 },
+			right = { { 1.55, -0.1, -0.95 }, { 0.3, 0.93, -0.2 }, { 0, 0, -1 } },
+			left = { { -1.3, 0.3, -1.2 }, { -0.25, 0.8, -0.55 }, { 0, 0.4, -1 } },
+			rightFoot = { 0.5, 0.35, 0, -28, 8 },
+			leftFoot = { -0.42, -0.5, 0, 4 },
+		},
+	},
 	combo = { "undra_m1_1", "undra_m1_2", "undra_m1_3", "undra_m1_4", "undra_m1_5" },
 	slots = {
 		Q = "undra_q",
