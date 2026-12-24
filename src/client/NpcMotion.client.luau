@@ -431,6 +431,7 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 			dir = s.b - s.a
 		end
 		-- step aside for named NPCs and the player instead of walking through them
+		local onRoute = pos
 		for _, q in pushFrom do
 			local off = Vector3.new(pos.X - q.X, 0, pos.Z - q.Z)
 			local dist = off.Magnitude
@@ -445,6 +446,11 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 				end
 				pos += side * (2.8 - dist)
 			end
+		end
+		-- routes hug walls, so a sidestep with no room is dropped (1 stud of body clearance)
+		local step = pos - onRoute
+		if step.Magnitude > 0.01 and workspace:Raycast(onRoute + Vector3.new(0, 3, 0), step + step.Unit, rayParams) then
+			pos = onRoute
 		end
 		if now >= a.rayAt then
 			a.rayAt = now + (if pose then 0.15 else 0.6)
