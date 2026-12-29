@@ -188,7 +188,7 @@ export type Victim = {
 }
 
 -- the names a chest may have, the same ones the blade is led to
-local CHEST = { "UpperTorso", "Top", "Spine", "Stem2", "Body" }
+local CHEST = { "Heart", "UpperTorso", "Top", "Chest", "Spine", "Stem2", "Body" }
 
 -- the parts of an enemy that plays its clip, and how it is squashed: that goes for the places of the parts too
 function FinisherShot.enemy(v: Victim, t: number): ({ [string]: Frame }, { number })

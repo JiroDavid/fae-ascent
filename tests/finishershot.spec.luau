@@ -61,7 +61,7 @@ local function each(all, check)
 end
 
 return {
-	["all 27 finishers have a shot that shows both, on every screen and from either side"] = function()
+	["all 36 finishers have a shot that shows both, on every screen and from either side"] = function()
 		local count = each(false, function(scene, name)
 			for shape, aspect in SHAPES do
 				for _, side in { 1, -1 } do
@@ -74,7 +74,7 @@ return {
 				end
 			end
 		end)
-		assert(count == 27, count)
+		assert(count == 36, count)
 	end,
 	["so has every other enemy that can be finished"] = function()
 		each(true, function(scene, name)

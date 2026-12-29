@@ -229,7 +229,7 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 	return turns
 end
 
-local CHEST = { "UpperTorso", "Top", "Chest", "Spine", "Stem2", "Body" }
+local CHEST = { "Heart", "UpperTorso", "Top", "Chest", "Spine", "Stem2", "Body" }
 
 local function spin(turn: { number }): CFrame
 	return CFrame.Angles(0, math.rad(turn[2]), 0) * CFrame.Angles(math.rad(turn[1]), 0, math.rad(turn[3]))
@@ -270,10 +270,16 @@ local function standIn(pair: Pair, t: number): MobBody.Pose
 end
 
 -- the place and pose of an enemy that is being finished; what it would do otherwise goes in and comes out for others
-function Finishers.victim(model: Model, body: MobBody.Body, foot: CFrame, pose: MobBody.Pose): (CFrame, MobBody.Pose)
+-- the third: how much of its body is its own in this clip, so that the dress of its phase has to stay off it (marks.own)
+function Finishers.victim(
+	model: Model,
+	body: MobBody.Body,
+	foot: CFrame,
+	pose: MobBody.Pose
+): (CFrame, MobBody.Pose, number)
 	local pair = byModel[model]
 	if not pair then
-		return foot, pose
+		return foot, pose, 0
 	end
 	local t, b = shown(pair), pair.entry.beats
 	local clip = if body.jointed then pair.clips.victim else nil
@@ -307,7 +313,7 @@ function Finishers.victim(model: Model, body: MobBody.Body, foot: CFrame, pose: 
 			break
 		end
 	end
-	return at, MobBody.blend(pose, goal, share)
+	return at, MobBody.blend(pose, goal, share), if clip and clip.marks.own then share else 0
 end
 
 ---------------------------------------------------------------- what it looks and sounds like

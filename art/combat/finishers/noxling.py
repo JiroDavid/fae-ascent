@@ -1,5 +1,5 @@
 """Noxling, scythe: everybody else goes to the enemy. The imp hooks it and has it brought."""
-from pairlib import BEATEN, KNEEL, SHUT, WIDE, Pair, eyes, jaw, lands
+from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # an imp hangs in the air when it pulls, the feet ahead of it
 HOVER = dict(right_foot=(0.45, -0.75, 0.55, -8, 0), left_foot=(-0.45, -0.35, 0.95, 8, 10))
@@ -158,5 +158,63 @@ def boss():
     a.key(95, "out", hips=(0.05, -0.9, 1.5, 346, -30, -3), chest=(-12, 8, 2), head=(8, 0, 0), right=((1.7, -0.7, 0.7), (0.3, 0.95, 0.0), (-0.914, 0.262, -0.309)))
     a.key(128, gaze=1)
     a.plant("right", 0, 15).plant("left", 0, 15)
+    a.within_reach(0.97)
+    return p
+
+
+def giant():
+    """it rears up to shake him off its heart, and the imp on the hook hangs back until the whole mountain comes down"""
+    p = Pair("noxling", "giant", "scythe", "thorn_golem", 3.8, dict(meet=12, contact=32, hold=68, cut=72, free=102, length=138), blows=(0.4, 0.6))
+    v, a = p.victim, p.a
+    v.key(0, **STONE)
+    v.key(14, "out", hips=(.03, -1.03, .32, -4, -4, 2), chest=(-12, -2, 3), head=(8, 0, 4), right=((2.30, .10, -.80), (.4, .7, -.6)))
+    # a swat at the fly, too slow
+    v.key(22, "in", hips=(.03, -1.05, .28, -10, 6, 2), chest=(-20, 12, 0), head=(6, 4, 0), right=((1.30, -1.10, -2.10), (-.7, .0, -.7)))
+    v.key(32, "linear", hips=(0, -1.02, .32, -3, 0, 0), chest=(-9, 0, 0), head=(16, 0, 0), right=((2.10, -1.20, -1.20), (.3, .1, -1)))
+    v.key(36, "out", hips=(0, -1.03, .28, -8, 0, 0), chest=(-16, 0, 0), head=(26, 0, 4))
+    # up, with him on it
+    v.key(47, "inout", hips=(0, -.86, .54, 15, 0, 0), chest=(14, 0, 3), head=(34, 0, -5), right=((2.60, .40, -.40), (.7, .7, -.3)), left=((-2.55, .50, -.50), (-.7, .7, -.3)))
+    v.key(52, "inout", hips=(0, -.85, .55, 16, 0, 0), chest=(15, 0, -2), head=(30, 0, 5))
+    # and down again, link by link
+    v.key(61, "in", hips=(0, -1.06, .24, -14, 0, 0), chest=(-26, 0, 0), head=(22, 0, 0), right=((2.05, -2.40, -1.70), (0, 0, -1), (0, -1, -.1)), left=((-2.05, -2.40, -1.60), (0, 0, -1), (0, -1, -.1)))
+    v.key(64, "out", hips=(0, -1.09, .20, -18, 0, 0), chest=(-30, 0, 0), head=(10, 0, 4))
+    v.key(68, "inout", hips=(0, -1.09, .20, -18, 0, 0), chest=(-29, 0, 0), head=(14, 0, 0))
+    v.key(73, "out", hips=(0, -1.02, .32, -4, 0, 0), chest=(-10, 0, 0), head=(26, 0, 0))
+    v.key(98, "in", **STONE_BEATEN)
+    v.key(106, "out", chest=(-27, -4, 5), head=(-22, 6, 10))
+    v.key(138, "inout", **STONE_BEATEN)
+    gate(v, (0, 24, 17), (28, 24, 17), (33, 100, 94, "out"), (47, 116, 112), (52, 114, 110), (61, 88, 82), (68, 92, 88), (73, 122, 116, "out"), (98, 38, 30, "in"), (106, 50, 42), (138, 46, 38))
+    heartbeat(v, (0, .4, 0), (32, 1, 0), (35, 2.2, 28), (47, 2, -20), (58, 1, 10), (63, 2.4, 24), (68, 1, 0), (73, 2.8, -30), (92, .3, 0), (138, 0, 0))
+    jaw(v, (0, -4), (14, -24), (22, -10), (32, -12), (36, -36), (47, -46), (61, -20), (64, -38), (68, -20), (74, -44), (98, -14), (138, -20))
+
+    p.go((0, 0, 0, -8.8), (14, 0, 0, -8.8), (26, 0, 4.0, -7.4), (36, 0, 4.2, -6.6), (47, 0, 5.2, -6.0), (52, 0, 5.2, -6.0), (62, 0, 2.6, -7.2), (70, 0, 2.6, -7.2), (84, 0, 3.0, -8.4), (100, 0, 0, -9.4), (138, 0, 0, -9.4))
+    at = p.spot
+    p.guard(0)
+    a.key(11, "out", hips=(*at(-.15, 2.05, -9.1), -16, -50, -4), chest=(-10, -28, 0), head=(12, 36, 0), right=(at(-1.8, 2.6, -9.6), (0.80, 0.30, 0.50), (-0.30, 0.10, -0.95)))
+    a.key(11, left=(at(.9, 2.8, -7.4), (0.1, 0.4, -0.9)), right_foot=(0.62, 0.6, 0, -38, 30), left_foot=(-0.55, -0.55, 0, 6))
+    a.key(16, ride=0, right_foot=(0.62, 0.6, 0, -38, 55), left_foot=(-0.55, -0.55, 0, 6, 30))
+    a.key(24, "linear", hips=(*at(-.1, 6.4, -8.0), -4, -36, -2), chest=(2, -22, 0), head=(6, 24, 0), right=(at(-2.0, 8.0, -7.9), (0.78, 0.45, -0.40), (-0.5, 0.0, -0.8)))
+    a.key(20, ride=1, **HOVER)
+    p.stab([(32, (-0.10, -0.30, -0.95), 3.8), (36, (-0.12, -0.32, -0.94), 3.95), (47, (-0.12, -0.24, -0.96), 3.85), (52, (-0.12, -0.26, -0.96), 3.85, 6), (62, (-0.12, -0.20, -0.97), 3.95), (68, (-0.12, -0.20, -0.97), 3.85)], push=(-1, 0, 0))
+    p.behind(32, (-12, 8, 0), (-4, 6, 0), (0.0, -0.40, -1.38), "in", head=(4, 0, 0), left=(p.by(32, -2.4, .9, 3.4), (-0.7, 0.3, -0.6)))
+    a.key(35, grip=1)
+    p.behind(36, (18, -6, 0), (10, -6, 0), (-0.05, -0.55, -1.28), "out")
+    # it lifts him, his legs trail
+    p.behind(47, (-30, -4, 0), (-10, -4, 0), (-0.05, -0.20, -1.42), "inout", head=(20, 0, 0))
+    p.behind(52, (-22, -4, 0), (-6, -4, 0), (-0.05, -0.30, -1.40), "inout", head=(16, 0, 0))
+    p.behind(62, (36, -10, 0), (14, -8, 0), (-0.05, -0.75, -1.16), "in", head=(-4, 0, 0))
+    p.behind(68, (30, -10, 0), (8, -8, 0), (-0.05, -0.70, -1.20), head=(-2, 0, 0))
+    a.key(36, **HEAVE).key(47, right_foot=(0.45, -0.1, 0.1, -8, 50), left_foot=(-0.45, 0.2, 0.2, 8, 50)).key(53, **HOVER).key(61, **HEAVE).key(68, **HOVER)
+    # the hook comes out upwards, he goes over backwards with it
+    a.key(72, "linear", hips=(*at(0, 5.4, -7.6), 60, -20, 0), chest=(16, -16, 0), head=(-6, 0, 0), right=(at(-1.1, 7.6, -7.8), (0.15, 0.95, -0.25), (-0.5, 0.2, 0.8)), left=(at(1.6, 6.1, -7.4), (-0.8, 0.3, -0.4)), grip=0, **HOVER)
+    a.key(82, "out", hips=(*at(0, 6.0, -8.8), 200, -10, 0), chest=(-14, 0, 0), right=(at(-1.7, 5.1, -9.5), (0.7, -0.3, 0.6), (-0.5, -0.5, 0.5)), left=(at(1.7, 5.1, -9.5), (-0.8, -0.3, 0.4)), **HOVER)
+    a.key(97, "in", hips=(*at(0, 3.1, -9.3), 350, -20, 0), chest=(-4, 0, 0), right=(at(-1.8, 3.4, -8.6), (0.3, 0.95, 0.0), (-0.9, 0.26, -0.31)), left=(at(1.8, 3.6, -8.9), (-0.8, 0.4, -0.3)))
+    a.key(97, ride=1, **HOVER).key(100, ride=0).key(108, gaze=0)
+    a.key(70, gaze=0)
+    p.settle(100, 100, flips=1)
+    a.key(106, "out", hips=(*at(-.05, 2.1, -9.3), 346, -30, -3), chest=(-12, 8, 2), head=(8, 0, 0), right=(at(-1.7, 2.3, -8.6), (0.3, 0.95, 0.0), (-0.914, 0.262, -0.309)))
+    a.key(138, gaze=1)
+    a.info["ground"] = "none"
+    a.plant("right", 0, 16).plant("left", 0, 16)
     a.within_reach(0.97)
     return p

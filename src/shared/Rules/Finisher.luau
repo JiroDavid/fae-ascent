@@ -38,8 +38,15 @@ Finisher.HURTS, Finisher.BOSS = 0.5, 0.15
 -- degrees the victim is turned, and degrees the attacker walks round it, before more is asked of the victim
 Finisher.TURN, Finisher.ROUND = 60, 60
 
-function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss"
-	return if boss then "boss" elseif height >= 6 then "big" else "small"
+-- a boss this tall has to be climbed
+Finisher.GIANT = 12
+
+function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss" | "giant"
+	return if boss and height >= Finisher.GIANT
+		then "giant"
+		elseif boss then "boss"
+		elseif height >= 6 then "big"
+		else "small"
 end
 
 -- how far a hand has to move, seen by the root, so that its weapon points through the chest, at most so many studs.

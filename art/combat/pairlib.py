@@ -357,6 +357,14 @@ class Pair:
         assert best is not None, f"{part} is not under {x} {z} at f{f}: x {min(near)[0]:.1f} {max(near)[0]:.1f}, z {min(n[1] for n in near):.1f} {max(n[1] for n in near):.1f}"
         return part, cf.inv().point((px, best, pz))
 
+    def near(self, f, part, x, y, z):
+        """The point of the skin of a part of the victim that is nearest to a point of the pair, as a place in that part."""
+        s, cf = self.rig.scale, self.seen()[f]["parts"][part]
+        self.rig.skinned()
+        q = cf.inv().point((x / s, y / s, z / s))
+        points = {tuple(t[i:i + 3]) for t in self.rig.skin[part] for i in (0, 3, 6)}
+        return part, min(points, key=lambda c: R.size(R.sub(c, q)))
+
     def of(self, f, place):
         """Where such a place is in a frame, seen by the attacker."""
         part, q = place
@@ -527,6 +535,10 @@ def stand_in(p, count=11):
 
 def entry_lua(p, about):
     b, t = p.beats, lambda f: M.num(f / FPS)
+    rough = stand_in(p)
+    if p.size == "giant":
+        # there is one of these and it has its clip, so three keys are enough
+        rough = [rough[0], rough[len(rough) // 2], rough[-1]]
     out = [f"\t\t-- {about}", f"\t\t{p.size} = {{", "\t\t\tbeats = {"]
     out += [f"\t\t\t\t{n} = {t(b[n])}," for n in ("meet", "contact", "hold", "cut", "free", "length")]
     out += [f"\t\t\t\tblows = {{ {{ at = {t(b['contact'])}, part = {p.blows[0]} }}, {{ at = {t(b['cut'])}, part = {p.blows[1]} }} }},", "\t\t\t},",
@@ -535,7 +547,7 @@ def entry_lua(p, about):
         out.append("\t\t\tboth = true,")
     if p.way:
         out += ["\t\t\ttravel = {"] + ["\t\t\t\t{ " + ", ".join(M.num(round(v, 3)) for v in (k[0] / FPS, *k[1:])) + " }," for k in p.way] + ["\t\t\t},"]
-    out += [f"\t\t\tattacker = still({t(b['length'])}),", "\t\t\tvictim = {"] + ["\t\t\t\t" + line for line in stand_in(p)] + ["\t\t\t},", "\t\t},"]
+    out += [f"\t\t\tattacker = still({t(b['length'])}),", "\t\t\tvictim = {"] + ["\t\t\t\t" + line for line in rough] + ["\t\t\t},", "\t\t},"]
     return out
 
 

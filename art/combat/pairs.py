@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE]
 DATA = os.path.normpath(os.path.join(HERE, "..", "..", "src", "shared", "Data"))
 SIZES = ("small", "big", "boss", "giant")
-DRAFT = ("giant",)          # not in the game yet, so not in an export
+DRAFT = ()          # sizes that are not finished stay out of an export
 
 
 def load(name):

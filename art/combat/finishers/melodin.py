@@ -1,5 +1,5 @@
 """Melodin, lute: she never touches it. One finger gives the beat, and whatever hears it has to follow."""
-from pairlib import BEATEN, KNEEL, SHUT, WIDE, Pair, eyes, jaw, lands
+from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # the lute as she carries it, and thrown up beside her head
 PLAY = ((-1.55, 0.25, -1.0), (0.90, -0.35, -0.10), (0, 1, 0.1))
@@ -150,5 +150,63 @@ def boss():
     p.settle(122, 114, turns=1)
     a.key(118, right_foot=(0.1, -1.3, 0.2, 300, 20)).key(110, right_foot=(-0.45, -1.25, 0, 190, 30))
     a.plant("left", 0, 36).plant("right", 0, 25).plant("right", 35, 48).plant("left", 47, 72).plant("right", 58, 72).plant("left", 83, 106).plant("right", 95, 110)
+    a.within_reach(0.97)
+    return p
+
+
+def giant():
+    """it has listened: it holds out its hand, lifts her to its heart, and sets her down when the song is over"""
+    p = Pair("melodin", "giant", "lute", "thorn_golem", 4.2, dict(meet=12, contact=40, hold=74, cut=78, free=108, length=144), blows=(0.3, 0.7))
+    v, a = p.victim, p.a
+    LOW, HIGH = ((.10, -2.42, -2.15), (-.1, 0, -1), (0, 1, 0)), ((.10, -2.05, -2.10), (-.1, 0, -1), (0, 1, 0))
+    v.key(0, **STONE)
+    # the hand comes down before her, open
+    v.key(16, "inout", hips=(.02, -1.08, .22, -16, 4, 0), chest=(-26, 8, -2), head=(14, 0, 10), right=LOW)
+    v.key(26, "inout", hips=(.02, -1.08, .22, -16, 4, 0), chest=(-26, 8, -2), head=(10, 0, 12), right=LOW)
+    v.key(40, "inout", hips=(.02, -1.05, .28, -10, 4, 0), chest=(-18, 8, 0), head=(6, 0, 6), right=HIGH)
+    # it rocks with the song and sinks into it
+    for f, s, low in ((51, 1, .2), (62, -1, .6), (74, 0, 1)):
+        v.key(f, "inout", hips=(.02, -1.05, .28, -10, 4, 1.5 * s), chest=(-18 - 2 * low, 8, 3 * s), head=(6 - 22 * low, 4 * s, 14 * s), right=HIGH)
+    v.key(55, "inout", left=((-1.75, -2.10, -1.10), (-.1, -.4, -1)))
+    # one deep breath, and out
+    v.key(79, "out", hips=(.02, -1.02, .32, -6, 4, 0), chest=(-12, 8, 0), head=(12, 0, 0), right=HIGH)
+    v.key(100, "inout", hips=(.03, -1.08, .24, -16, 2, 2), chest=(-28, 4, 2), head=(-14, 4, 8), right=LOW)
+    v.key(112, "inout", right=LOW)
+    v.key(144, "inout", **{**STONE_BEATEN, "right": ((1.10, -2.35, -1.90), (0, 0, -1), (0, 1, 0))})
+    gate(v, (0, 24, 17), (26, 24, 17), (40, 100, 94), (51, 106, 100), (62, 100, 94), (74, 104, 98), (80, 116, 110), (106, 34, 28), (144, 42, 36))
+    heartbeat(v, (0, .4, 0), (40, 1, 0), (51, 1.2, 10), (62, .8, -8), (74, .5, 0), (79, 2.0, 20), (92, .1, 0), (144, 0, 0))
+    jaw(v, (0, -4), (16, -14), (40, -8), (51, -16), (62, -8), (74, -12), (80, -30), (100, -10), (144, -16))
+
+    p.go((0, 0, 0, -9.0), (14, 0, 0, -9.0), (28, 0, 1.6, -6.7), (40, 0, 3.0, -6.4), (80, 0, 3.0, -6.4), (100, 0, 1.6, -6.8), (110, 0, 1.4, -7.4), (120, 0, 0, -9.6), (144, 0, 0, -9.6))
+    at = p.spot
+    palm = p.on(26, "RightHand", -.35, -6.5), p.on(26, "RightHand", .45, -6.5)
+    p.guard(0)
+    a.key(10, "out", hips=(*at(-.15, 2.9, -8.8), 6, -30, -6), chest=(8, -14, 6), head=(-6, 20, -8), right=(at(-1.6, 4.5, -8.8), (0.4, 0.9, 0.1), (0, 0.1, -1)), left=PLAY)
+    a.key(25, right=(at(-1.9, 5.2, -7.3), (0.5, 0.8, -0.2), (0, 0.1, -1)))
+    a.key(6, right_foot=(*p.foot(-.5, -8.9), .25, -24, 10)).key(9, right_foot=p.foot(-.5, -8.8, 0, -24, 0), left_foot=p.foot(.42, -9.5, 0, 16, 0))
+    a.key(12, right_foot=p.foot(-.5, -8.8, 0, -24, 20), left_foot=p.foot(.42, -9.5, 0, 16, 24))
+    a.key(14, right_foot=p.foot(-.5, -8.8, 0, -24, 25)).key(17, right_foot=(*p.foot(-.42, -7.6), 1.5, -10, 10)).key(19, left_foot=p.foot(.42, -9.5, 0, 16, 45))
+    a.key(24, left_foot=(*p.foot(.45, -7.7), 1.9, 10, 10))
+    p.tread("right", 21, 104, palm[0], turn=-8)
+    p.tread("left", 28, 98, palm[1], turn=8)
+    foot = lambda f: p.of(f, palm[0])
+    for f, up, s, ease in ((22, 2.55, 1, "inout"), (29, 2.85, 0, "inout"), (40, 2.85, 1, "inout"), (51, 2.80, -1, "inout"), (62, 2.80, 1, "inout"), (74, 2.85, 0, "inout")):
+        x, y, z = foot(f)
+        a.key(f, ease, hips=(x + .45 - .14 * s, y + up - 2.95 + 3 - .12, z + (.55 if f == 22 else .10), -4, 12 * s, 5 * s), chest=(0, 9 * s, 6 * s), head=(4, 0, 12 * s))
+        a.key(f, ease, left=((x - 1.15, y + up + .25 + .25 * s, z - .85), (0.90, 0.10 * s, -0.10), (0, 1, 0.1)))
+    p.point([(40, 1.45), (45, 1.25, (0, 0.35, 0)), (51, 1.4, (0, -0.1, 0)), (56, 1.25, (0, 0.35, 0)), (62, 1.4, (0, -0.1, 0)), (68, 1.2, (0, 0.3, 0.1)), (74, 1.1, (0.05, 0.1, 0.1))])
+    # one fingertip
+    c, (x, y, z) = p.chest(78), foot(78)
+    a.key(78, "linear", hips=(x + .45, y + 2.75, z - .35, -14, 18, 0), chest=(-8, 20, 0), head=(6, -14, 0), right=((x + .75, c[1], z - 2.0), (-0.05, 0.05, -1)))
+    a.key(86, "out", hips=(x + .45, y + 2.80, z - .20, -6, 12, 0), chest=(0, 14, 0), right=((x + 1.0, c[1] + .5, z - 1.5), (0.0, 0.6, -0.8)))
+    # it lowers her, she steps off and walks backwards out of the song
+    x, y, z = foot(100)
+    a.key(100, "inout", hips=(x + .45, y + 2.75, z + .35, 2, 0, 2), chest=(2, 0, 2), head=(8, 0, 0), right=((x + 2.0, y + 2.9, z - .4), (0.5, 0.2, -0.8)), left=((x - 1.15, y + 3.0, z - .5), (0.90, -0.2, -0.10), (0, 1, 0.1)))
+    a.key(103, left_foot=(*p.foot(.5, -8.3), 1.6, 10, 10)).key(108, left_foot=p.foot(.55, -9.6, 0, 12, 0))
+    a.key(110, right_foot=(*p.foot(-.45, -8.0), 1.5, -14, 10)).key(116, right_foot=p.foot(-.5, -8.9, 0, -22, 0))
+    a.key(108, "inout", hips=(*at(0, 2.75, -8.5), 0, 0, 0), chest=(0, 0, 0))
+    p.settle(116, 108)
+    a.info["ground"] = "none"
+    a.plant("right", 9, 14).plant("left", 9, 19)
     a.within_reach(0.97)
     return p

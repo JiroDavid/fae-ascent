@@ -25,7 +25,7 @@ return {
 			end
 			assert(b.meet <= 0.2, name)
 			assert(b.hold - b.contact >= 0.45 and b.hold - b.contact <= 0.6, name)
-			assert(b.length >= 1.3 and b.length <= (if class == "boss" then 2.6 else 1.9), name)
+			assert(b.length >= 1.3 and b.length <= (if class == "boss" or class == "giant" then 2.6 else 1.9), name)
 			assert(Mobs[entry.made], name)
 		end)
 	end,
@@ -52,7 +52,7 @@ return {
 	["the short version leaves out the hold and stays under a second"] = function()
 		each(function(entry, name, class)
 			local b = entry.beats
-			assert(class == "boss" or Finisher.length(b, true) <= 1, name)
+			assert(class == "boss" or class == "giant" or Finisher.length(b, true) <= 1, name)
 			for _, mark in { b.meet, b.contact, b.hold, b.cut, b.free } do
 				assert(near(Finisher.clock(b, Finisher.when(b, mark, true), true), mark), `{name} {mark}`)
 				assert(near(Finisher.when(b, mark, false), mark), name)
@@ -112,11 +112,17 @@ return {
 	end,
 	["sizes"] = function()
 		assert(Finisher.class(Mobs.slime.height) == "small" and Finisher.class(Mobs.oni.height) == "big")
-		assert(Finisher.class(20, true) == "boss" and Finisher.class(Mobs.wendigo.height) == "big")
+		assert(Finisher.class(Mobs.bramble_witch.height, true) == "boss")
+		assert(Finisher.class(Mobs.thorn_golem.height, true) == "giant" and Finisher.class(20) == "big")
+		assert(Finisher.class(Mobs.wendigo.height) == "big")
 	end,
-	["cindren has all three, a race without an entry has none"] = function()
+	["cindren has all four, a race without an entry has none"] = function()
 		assert(FinisherMoves.get("cindren", 3) and FinisherMoves.get("cindren", 8))
-		assert(FinisherMoves.get("cindren", 14, true) and not FinisherMoves.get("nobody", 3))
+		assert(
+			FinisherMoves.get("cindren", 17, true)
+				and FinisherMoves.get("cindren", 10, true)
+				and not FinisherMoves.get("nobody", 3)
+		)
 	end,
 	["a way along keys starts and ends on them"] = function()
 		local keys = { { 0, 1 }, { 1, 3 }, { 2, 5 } }

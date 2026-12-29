@@ -1,7 +1,7 @@
 """Undra, tide staff: she carries nothing by force. The water takes it, turns it and puts it down somewhere else."""
 from math import cos, radians, sin
 
-from pairlib import BEATEN, KNEEL, SHUT, WIDE, Pair, eyes, jaw, lands
+from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # on the toes of one foot, on both, going with the body
 TOE = dict(right_foot=(0.18, -0.05, 0.10, -10, 60), left_foot=(-0.30, 0.45, 0.95, 20, 50))
@@ -167,6 +167,57 @@ def boss():
     a.key(84, ride=1, **WAVE).key(87, ride=0)
     p.settle(87, 87)
     a.key(92, "out", hips=(0, -0.55, 0.45, -8, -8, 0), chest=(-6, 4, 0), right=((1.65, -0.2, -0.3), (0.3, 0.93, -0.1)))
+    a.plant("right", 0, 16).plant("left", 0, 16)
+    a.within_reach(0.97)
+    return p
+
+
+def giant():
+    """fire meets the sea: one long wave carries her up to the furnace, and she holds the staff in until it is out"""
+    p = Pair("undra", "giant", "staff", "thorn_golem", 4.0, dict(meet=12, contact=36, hold=70, cut=74, free=104, length=136), blows=(0.4, 0.6))
+    v, a = p.victim, p.a
+    v.key(0, **STONE)
+    # the arms cross before the gate, the water parts them
+    v.key(14, "out", hips=(.03, -1.02, .36, -2, -4, 2), chest=(-8, -2, 3), head=(8, 4, 4), right=((2.20, -.40, -.90), (.4, .3, -.9)), left=((-2.15, -.35, -1.00), (-.4, .3, -.9)))
+    v.key(24, "inout", hips=(.02, -1.05, .30, -6, 0, 0), chest=(-14, 0, 0), head=(2, 0, 0), right=((1.45, -.70, -2.05), (-.5, .1, -.9)), left=((-1.45, -.65, -2.10), (.5, .1, -.9)))
+    v.key(30, "linear", hips=(0, -1.02, .32, -2, 0, 0), chest=(-8, 0, 0), head=(12, 0, 0))
+    v.key(36, "linear", hips=(0, -1.00, .36, 1, 0, 0), chest=(-4, 0, 0), head=(20, 0, 0), right=((2.55, -.20, -.80), (.8, .4, -.5)), left=((-2.50, -.10, -.90), (-.8, .4, -.5)))
+    # washed back slowly, all the way, and its head sinks as the fire does
+    v.key(42, "out", hips=(0, -.96, .44, 7, 0, 0), chest=(4, 0, 0), head=(32, 0, 4))
+    v.key(53, "inout", hips=(.02, -.94, .48, 10, 3, 2), chest=(7, 3, 2), head=(26, 5, 5), right=((2.60, -.55, -.30), (.8, .1, -.5)), left=((-2.55, -.45, -.40), (-.8, .1, -.5)))
+    v.key(63, "inout", hips=(-.02, -.93, .50, 11, -3, -2), chest=(8, -3, -2), head=(16, -5, -4))
+    v.key(70, "inout", hips=(0, -.93, .49, 10, 0, 0), chest=(6, 0, 0), head=(4, 0, 0), right=((2.40, -1.20, -.30), (.6, -.4, -.6)), left=((-2.35, -1.10, -.40), (-.6, -.4, -.6)))
+    v.key(75, "out", hips=(0, -.90, .53, 14, 0, 0), chest=(12, 0, 0), head=(20, 0, 0))
+    v.key(102, "inout", **STONE_BEATEN)
+    v.key(136, "inout", **STONE_BEATEN)
+    gate(v, (0, 24, 17), (30, 24, 17), (36, 100, 94), (43, 118, 112, "out"), (53, 108, 104), (63, 114, 110), (70, 108, 104), (75, 122, 118, "out"), (102, 40, 34), (110, 50, 42), (136, 46, 38))
+    heartbeat(v, (0, .4, 0), (36, 1, 0), (39, 2.4, 28), (47, 1, -14), (55, 1.4, 14), (63, .6, -6), (70, .2, 0), (136, 0, 0))
+    jaw(v, (0, -4), (14, -18), (24, -8), (36, -12), (41, -46), (53, -34), (63, -24), (70, -12), (76, -26), (102, -12), (136, -18))
+
+    p.go((0, 0, 0, -9.0), (14, 0, 0, -9.0), (26, 0, 2.6, -7.0), (36, 0, 3.6, -5.6), (46, 0, 3.2, -5.4), (56, 0, 3.7, -5.4), (70, 0, 3.3, -5.4), (78, 0, 3.6, -6.0), (102, 0, 0, -8.8), (136, 0, 0, -8.8))
+    at = p.spot
+    p.guard(0)
+    a.key(11, "out", hips=(*at(-.1, 2.25, -9.6), -4, -46, 3), chest=(0, -22, 2), head=(4, 20, 0), right=(at(-1.4, 2.5, -9.5), (-0.20, 0.10, -0.97)), grip=1)
+    a.key(15, "linear", hips=(*at(-.1, 2.15, -9.6), -4, -50, 3), chest=(0, -26, 2), right=(at(-1.4, 2.45, -9.6), (-0.20, 0.10, -0.97)))
+    a.key(11, right_foot=(0.5, 0.35, 0, -28, 24), left_foot=(-0.42, -0.5, 0, 4))
+    a.key(16, ride=0, right_foot=(0.5, 0.35, 0, -28, 50), left_foot=(-0.42, -0.5, 0, 4, 10)).key(19, ride=1, **WAVE)
+    # on the crest, side on, the staff drawn back
+    a.key(26, "inout", hips=(*at(-.1, 5.2, -7.3), 6, -48, -8), chest=(4, -26, -4), head=(0, 26, 4), right=(at(-1.5, 5.6, -7.0), (-0.12, 0.05, -0.99)))
+    p.stab([(36, (-0.04, -0.14, -0.99), 3.6), (42, (-0.04, -0.20, -0.98), 3.3), (53, (0.0, -0.16, -0.99), 3.55, 10), (63, (-0.04, -0.22, -0.97), 3.35, -10), (70, (-0.02, -0.18, -0.98), 3.5)])
+    p.behind(36, (-16, 14, 0), (-4, 16, 0), (-0.40, -0.30, -1.38), "in", head=(6, 0, 0))
+    p.behind(42, (-26, 8, 0), (-10, 10, 0), (-0.38, -0.42, -1.32), "out")
+    p.behind(53, (-8, 16, 3), (0, 10, 2), (-0.44, -0.30, -1.20), head=(2, 0, 0))
+    p.behind(63, (-26, 8, -3), (-10, 8, -2), (-0.38, -0.45, -1.28), head=(10, 0, 0))
+    p.behind(70, (-12, 14, 0), (-2, 12, 0), (-0.44, -0.32, -1.18), head=(4, 0, 0))
+    a.key(42, right_foot=(0.42, 0.75, 0.35, -8, 60), left_foot=(-0.36, 0.25, 0.10, 8, 60)).key(53, **WAVE).key(63, right_foot=(0.42, 0.80, 0.38, -8, 60), left_foot=(-0.36, 0.30, 0.12, 8, 60)).key(70, **WAVE)
+    # steam: out with a sweep of the arm, and down with the last of the water
+    a.key(74, "linear", hips=(*at(-.1, 6.0, -6.2), 6, -20, 0), chest=(10, -24, 0), head=(-4, 16, 0), right=(at(-1.8, 7.0, -6.6), (0.35, 0.60, -0.70)), left=(at(1.5, 6.6, -6.9), (-0.7, 0.4, -0.4)), grip=0)
+    a.key(83, "out", hips=(*at(0, 5.8, -6.9), 4, -8, 0), chest=(12, -6, 0), head=(-4, 4, 0), right=(at(-1.9, 7.2, -7.0), (0.45, 0.88, 0.1)), left=(at(1.9, 7.1, -7.0), (-0.8, 0.4, -0.2)))
+    a.key(98, "in", hips=(*at(0, 3.3, -8.6), -4, 4, 0), chest=(2, 4, 0), right=(at(-1.7, 3.7, -9.0), (0.35, 0.92, 0.0)), left=(at(1.75, 3.6, -9.0), (-0.8, 0.1, -0.3)))
+    a.key(98, ride=1, **WAVE).key(101, ride=0)
+    p.settle(101, 101)
+    a.key(107, "out", hips=(*at(0, 2.4, -8.4), -8, -8, 0), chest=(-6, 4, 0), right=(at(-1.65, 2.8, -9.1), (0.3, 0.93, -0.1)))
+    a.info["ground"] = "none"
     a.plant("right", 0, 16).plant("left", 0, 16)
     a.within_reach(0.97)
     return p

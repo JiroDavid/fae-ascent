@@ -611,17 +611,17 @@ local function step(
 		end
 	end
 	-- held by a finisher, both bodies follow its clip (client/Finishers)
-	local pair, own = (MobView :: any).pair, pose
+	local pair, own, drawn = (MobView :: any).pair, pose, 0
 	if pair then
-		foot, pose = pair(view.model, view.body, foot, pose)
+		foot, pose, drawn = pair(view.model, view.body, foot, pose)
 	end
 	local paired = pose ~= own
 	view.beat.floor, view.beat.held = view.at.Y, paired
 	view.worn = math.clamp(view.worn + (if view.dress then dt else -dt) / DRESS, 0, 1)
 	local over = if paired and view.worn > 0 then dressOf(view) else nil
 	if over then
-		-- the clips of a finisher know nothing of phases
-		pose = wear(view, pose, over, now, view.worn)
+		-- the clips of a finisher know nothing of phases, unless they draw this body themselves
+		pose = wear(view, pose, over, now, view.worn * (1 - drawn))
 	end
 	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else lean, parts, places)
 
