@@ -20,6 +20,11 @@ export type State =
 	| "leash"
 	| "roar"
 	| "dead"
+	-- at home (Rules/Den): at something with the name in react, the start-up when it notices somebody, a jump into its
+	-- place or out of it
+	| "busy"
+	| "alert"
+	| "leap"
 
 export type Brain = {
 	id: number,
@@ -311,6 +316,8 @@ local function become(b: Brain, state: State, now: number, seconds: number?)
 		b.attack = nil
 	end
 end
+
+Enemy.become = become
 
 local function begin(b: Brain, id: string, now: number)
 	local attack = b.data.attacks[id]
@@ -723,6 +730,12 @@ local function go(b: Brain, x: number, z: number, speed: number, s: Sense, dt: n
 	b.yaw = turned(b.yaw, face or Enemy.facing(x, z), (b.data.turn or TURN) * dt)
 end
 
+Enemy.go = go
+
+function Enemy.turn(b: Brain, yaw: number, dt: number)
+	b.yaw = turned(b.yaw, yaw, (b.data.turn or TURN) * dt)
+end
+
 -- off: how far the target is from where it looks, in radians
 local function choose(b: Brain, distance: number, off: number, seen: boolean, s: Sense, now: number): string?
 	local coming = b.next
@@ -912,11 +925,8 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 	end
 end
 
-function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
-	local out: { Event } = {}
-	if b.state == "dead" then
-		return out
-	end
+-- the push of a blow
+function Enemy.slid(b: Brain, dt: number)
 	local slide = b.slide
 	if slide then
 		local step = math.min(dt, slide.left)
@@ -929,6 +939,14 @@ function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
 			b.slide = nil
 		end
 	end
+end
+
+function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
+	local out: { Event } = {}
+	if b.state == "dead" then
+		return out
+	end
+	Enemy.slid(b, dt)
 	local state = b.state
 	if (ATTACKING :: any)[state] then
 		fight(b, s, now, dt, out)

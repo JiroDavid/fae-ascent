@@ -13,6 +13,8 @@ local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
+local DayCycle = require(ReplicatedStorage.Shared.Rules.DayCycle)
+local Den = require(ReplicatedStorage.Shared.Rules.Den)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
 local Footing = require(ReplicatedStorage.Shared.Rules.Footing)
 local Hazard = require(ReplicatedStorage.Shared.Rules.Hazard)
@@ -36,10 +38,12 @@ local Walls = require(script.Parent.Walls)
 local Hazards = require(script.Parent.Hazards)
 local KnockService = require(script.Parent.KnockService)
 local ground = require(script.Parent.Ground)
+local ArenaData = require(script.Parent.Parent.Map.ArenaData)
 
 -- how many of each live in their field (MapLayout.hunts). The rest wait for their models; a place with its own marker
 -- parts (the lab) has only what its markers ask for: workspace.MobSpots.<kind>, attribute Count, also while it runs.
--- A boss is alone in the middle of its field, which is its arena
+-- A boss is alone in the middle of its field, which is its arena. Where a home stands (Data/Arenas) as many of its kind
+-- live there as have a place in Data/HomeLife, the others stay in the field
 local COUNT: { [string]: number } = { slime = 12, oni = 4, bramble_witch = 1, thorn_golem = 1 }
 
 -- how much softer blows land while a guard from a skill is up
@@ -62,7 +66,14 @@ local FADES = 0.9
 local FLAT = Vector3.new(1, 0, 1)
 
 -- where a kind lives. used: the places somebody lives in, or is about to come back to
-type Field = { kind: string, centre: Vector3, radius: number, count: number, used: { [number]: boolean } }
+type Field = {
+	kind: string,
+	centre: Vector3,
+	radius: number,
+	count: number,
+	used: { [number]: boolean },
+	place: Den.Place?,
+}
 type Mob = {
 	field: Field?,
 	slot: number,
@@ -70,6 +81,8 @@ type Mob = {
 	fight: Boss.Fight?,
 	-- the boss that called it. It is worth nothing and goes with him
 	lord: Mob?,
+	-- only one that lives in a home has something to do there
+	life: Den.Life?,
 	brain: Enemy.Brain,
 	data: Mobs.Mob,
 	model: Model,
@@ -691,7 +704,8 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 	local b, data = mob.brain, mob.data
 	local at = middle(mob)
 	local home = Vector3.new(b.homeX, at.Y, b.homeZ)
-	local hunting = b.hurt or b.state ~= "idle"
+	local life = mob.life
+	local hunting = b.hurt or not Den.calm(b.state)
 	local best: Prey?, closest, nearest = nil, math.huge, math.huge
 	local fight, chosen = mob.fight, nil
 	if fight then
@@ -707,7 +721,10 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 			continue
 		end
 		if
-			far > (if hunting then data.keep else data.sight)
+			far
+				> (if hunting
+					then data.keep
+					else data.sight * (if life then Den.sight(life, b, one.at.X - at.X, one.at.Z - at.Z) else 1))
 			or math.abs(one.at.Y - at.Y) > 30
 			or ((one.at - home) * FLAT).Magnitude > data.leash + 6
 		then
@@ -731,7 +748,7 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 			best, closest = one, felt
 		end
 	end
-	mob.awake = nearest < ASLEEP or b.state ~= "idle"
+	mob.awake = nearest < ASLEEP or not Den.calm(b.state)
 	mob.think = t + (if mob.awake then THINK else 1)
 	mob.target = best and best.player
 	local sense = mob.sense
@@ -817,6 +834,9 @@ local fill: (field: Field) -> ()
 
 local function remove(mob: Mob)
 	mobs[mob.model] = nil
+	if mob.life then
+		Den.quit(mob.life)
+	end
 	for _, ids in known do
 		ids[mob.brain.id] = nil
 	end
@@ -828,6 +848,9 @@ local function die(mob: Mob)
 		return
 	end
 	Enemy.die(mob.brain, now())
+	if mob.life then
+		Den.quit(mob.life)
+	end
 	Turns.done(turns, mob)
 	reward(mob)
 	spread(mob)
@@ -882,6 +905,7 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		slot = slot,
 		fight = if data.boss and field then Boss.new(Bosses[kind], field.radius) else nil,
 		lord = lord,
+		life = nil,
 		brain = brain,
 		data = data,
 		model = model,
@@ -961,11 +985,44 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	return mob
 end
 
+local function night(t: number): boolean
+	return DayCycle.nightness(DayCycle.read(t).clock) > 0.5
+end
+
+local function putInto(mob: Mob, life: Den.Life, index: number, t: number)
+	Den.settle(life, mob.brain, index, t, math.random())
+	mob.y = ground(mob.brain.x, mob.brain.z) + (life.rise or 0)
+	mob.parked = middle(mob);
+	(mob.model.PrimaryPart :: BasePart).CFrame = CFrame.new(mob.parked) * CFrame.Angles(0, mob.brain.yaw, 0)
+end
+
+-- one that lives in a home. Whoever comes later finds it busy already
+local function resident(field: Field, place: Den.Place, slot: number)
+	local t = now()
+	local life = Den.join(place, slot, t)
+	local mob = spawnMob(field.kind, Vector3.new(life.rest[1], 0, life.rest[2]), field, slot)
+	mob.life = life
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		if char and ((char:GetPivot().Position - middle(mob)) * FLAT).Magnitude < NEAR then
+			return
+		end
+	end
+	local index = Den.choose(place, night(t), math.random())
+	if index then
+		putInto(mob, life, index, t)
+	end
+end
+
 -- somebody for every free place of a field
 function fill(field: Field)
 	for slot = 1, field.count do
 		if not field.used[slot] then
 			field.used[slot] = true
+			if field.place then
+				resident(field, field.place, slot)
+				continue
+			end
 			local angle, reach = slot * 2.4, field.radius * 0.8 * math.sqrt((slot - 0.5) / field.count)
 			local boss = Mobs[field.kind].boss
 			local off = if boss then Vector3.zero else Vector3.new(math.cos(angle) * reach, 0, math.sin(angle) * reach)
@@ -1005,7 +1062,17 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	end
 	mob.sense.corner = nextCorner(mob)
 	local x, z, was = b.x, b.z, b.attack
-	local events = Enemy.step(b, mob.sense, t, dt)
+	local events: { Enemy.Event } = {}
+	local life = mob.life
+	if life and Den.owns(life, b) then
+		Den.step(life, b, mob.sense, t, dt, night(t))
+	else
+		if life and life.slot then
+			-- a blow has thrown it out of what it was doing
+			Den.quit(life)
+		end
+		events = Enemy.step(b, mob.sense, t, dt)
+	end
 	if b.attack ~= was then
 		table.clear(mob.struck)
 	end
@@ -1014,7 +1081,7 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	end
 
 	for _, one in prey do
-		if math.abs(one.at.Y - mob.y) < mob.data.height then
+		if b.state ~= "leap" and math.abs(one.at.Y - mob.y) < mob.data.height then
 			Enemy.apart(b, one.at.X, one.at.Z, dt)
 		end
 	end
@@ -1024,6 +1091,9 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	if events[1] and events[1].type == "heal" then
 		-- one that did not find the way back is put there, over whatever lies between
 		mob.y = ground(b.x, b.z)
+	elseif life and life.rise then
+		-- on its bed, in the jelly or on the way there through the air
+		mob.y = ground(b.x, b.z) + life.rise
 	elseif moved.Magnitude > 1e-4 then
 		local old = Vector3.new(x, mob.y + mob.data.stand, z)
 		local free = Walls.step(old, moved, mob.data.radius * 0.7)
@@ -1288,6 +1358,58 @@ function MobService.labKneel(model: Model, seconds: number, share: number?): boo
 	return true
 end
 
+-- the lab only: shows one thing a kind does at home (Data/HomeLife) in the middle of its field, with as many as it takes.
+-- Returns where they are. It goes on until the next one is asked for; without act they live on as they like
+function MobService.labHome(kind: string, act: string?, deaf: boolean): { CFrame }
+	local out = {}
+	local middleOf: Den.Place? = nil
+	if not Features.Lab then
+		return out
+	end
+	local free: { Mob } = {}
+	for _, mob in mobs do
+		if mob.brain.kind == kind and mob.field and Den.calm(mob.brain.state) then
+			table.insert(free, mob)
+			local life = mob.life
+			if life then
+				life.held, life.deaf = false, false
+				mob.brain.till = math.min(mob.brain.till, now())
+			end
+		end
+	end
+	table.sort(free, function(a: Mob, b: Mob): boolean
+		return a.slot < b.slot
+	end)
+	local place = Den.place(kind, 0, 0)
+	if not place or not act then
+		return out
+	end
+	local t = now()
+	for index, slot in place.home.slots do
+		local mob = free[#out + 1]
+		if slot.act ~= act or not mob or (middleOf and act ~= "play") then
+			continue
+		end
+		local field = mob.field :: Field
+		if not middleOf then
+			place.x, place.z = field.centre.X - slot.x, field.centre.Z - slot.z
+			middleOf = place
+		end
+		if mob.life then
+			Den.quit(mob.life)
+		end
+		local life = Den.join(place, #out + 1, t)
+		mob.life = life
+		putInto(mob, life, index, t)
+		-- it settles again wherever it stood before when somebody chases it off
+		mob.brain.homeX, mob.brain.homeZ = life.rest[1], life.rest[2]
+		life.held, life.deaf = true, deaf
+		spread(mob)
+		table.insert(out, CFrame.new(feet(mob)) * CFrame.Angles(0, mob.brain.yaw, 0))
+	end
+	return out
+end
+
 local function letGo(player: Player)
 	for _, mob in mobs do
 		Enemy.abandon(mob.brain, player, now())
@@ -1295,9 +1417,25 @@ local function letGo(player: Player)
 end
 
 local function open(kind: string, centre: Vector3, radius: number, count: number): Field
-	local field: Field = { kind = kind, centre = centre, radius = radius, count = count, used = {} }
+	local field: Field = { kind = kind, centre = centre, radius = radius, count = count, used = {}, place = nil }
 	fill(field)
 	return field
+end
+
+-- the home of a kind, as soon as it stands (Map/ArenaBuild). Those who live there come out of the field
+local function settleHome(kind: string, field: Field)
+	local at = ArenaData.middles[kind]
+	local place = at and Den.place(kind, at[1], at[3])
+	if not place then
+		return
+	end
+	local homes = workspace:WaitForChild("MobHomes", 60)
+	if not homes or not homes:WaitForChild(kind, 120) then
+		return
+	end
+	local count = #place.home.rest
+	resize(field, field.count - count)
+	fill({ kind = kind, centre = Vector3.new(at[1], 0, at[3]), radius = 0, count = count, used = {}, place = place })
 end
 
 -- a marker of the lab: half its width is the field, its attribute Count how many, which may change at any time
@@ -1357,7 +1495,10 @@ function MobService.start(): Folder
 		for kind, field in Map.hunts do
 			local area = Map.areas[field]
 			if area then
-				open(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0)
+				local field_ = open(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0)
+				if Features.Arenas and Arenas.homes[kind] then
+					task.spawn(settleHome, kind, field_)
+				end
 			end
 		end
 	end

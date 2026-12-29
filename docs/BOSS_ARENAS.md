@@ -38,6 +38,9 @@ At most 12,000 triangles, ten parts and one lamp (reach 14) each. Nothing solid 
 straight way between two of them, within 8 studs of a road or 20 of a person or an herb. No home has a place one cannot
 walk out of. The ground is in `art/arenas/ground_homes.json`.
 
+What the enemies do there is in `Data/HomeLife.luau`, with places measured from the middle of the home: whoever moves a prop
+looks at the slots too (docs/combat/ENEMIES.md, At home).
+
 ## Rules the pieces keep (tests/arenas.spec.luau)
 - Nothing solid inside 0.85 of the radius. What lies on the floor is at most 0.1 studs high, dull, and no ray stops at
   it; the warnings lie 0.1 to 0.26 studs above the ground.
