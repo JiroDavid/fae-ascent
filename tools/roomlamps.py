@@ -2,6 +2,7 @@
 usage: python3 tools/roomlamps.py rooms.txt"""
 import json
 import os
+import re
 import sys
 
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.startswith("{")]
@@ -17,7 +18,11 @@ for key, name in ISLAND.items():
         lamps = ", ".join("{ " + ", ".join(map(num, a)) + " }" for a in r["add"])
         wide = ", ".join("{ " + ", ".join(map(num, a)) + " }" for a in r["wide"])
         head = ", ".join(map(num, (*r["at"], r["deg"], w, h, d)))
-        out.append(f'\t\t{{ "{r["n"].split("/")[-1]}", {head}, {{ {lamps} }}, {{ {wide} }} }},'.replace("{  }", "{}"))
+        room = r["n"].split("/")[-1]
+        # the name comes from the place and goes into source code
+        if not re.fullmatch(r"[A-Za-z0-9_ .'-]+", room):
+            raise SystemExit(f"bad room name {room!r}")
+        out.append(f'\t\t{{ "{room}", {head}, {{ {lamps} }}, {{ {wide} }} }},'.replace("{  }", "{}"))
     out.append("\t},")
 out.append("} :: { [string]: { { any } } }")
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "shared", "Data", "RoomLampData.luau")
