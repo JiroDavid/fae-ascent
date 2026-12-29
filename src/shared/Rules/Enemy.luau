@@ -25,6 +25,10 @@ export type State =
 	| "busy"
 	| "alert"
 	| "leap"
+	-- only one with a duel (Mobs.Duel): he has seen somebody and draws, he stands behind his blade, he throws a blow back
+	| "wary"
+	| "guard"
+	| "parry"
 
 export type Brain = {
 	id: number,
@@ -86,6 +90,8 @@ export type Brain = {
 	planted: number,
 	-- since when water, a drop or a wall keeps it from the one it is after
 	cut: number?,
+	-- when he may stand behind his blade again
+	raise: number,
 }
 
 export type Sense = {
@@ -193,13 +199,14 @@ function Enemy.new(kind: string, id: number, x: number, z: number, now: number, 
 		holder = nil,
 		allowed = nil,
 		next = nil,
-		breath = { 0.2, 0.5 },
+		breath = if own.duel then own.duel.breath else { 0.2, 0.5 },
 		firm = 1,
 		falls = 0,
 		pierced = 0,
 		bound = nil,
 		planted = 0,
 		cut = nil,
+		raise = now + 4,
 	}
 end
 
@@ -259,6 +266,14 @@ function Enemy.travelled(attack: Mobs.Attack, t: number): number
 	local travel = attack.travel
 	if not travel then
 		return 0
+	end
+	if travel.steps then
+		local done = 0
+		for _, one in travel.steps do
+			local x = math.clamp((t - one.from) / (one.to - one.from), 0, 1)
+			done += x * x * (3 - 2 * x) * one.share
+		end
+		return done
 	end
 	local x = math.clamp((t - travel.from) / (travel.to - travel.from), 0, 1)
 	return if attack.style == "charge" then x else x * x * (3 - 2 * x)
@@ -379,6 +394,24 @@ function Enemy.firmness(b: Brain): number
 	return b.firm * (1 + Enemy.LEARN * math.min(b.falls, 5))
 end
 
+local function ahead(b: Brain, fromX: number, fromZ: number): boolean
+	return Enemy.sideOf(b.yaw, fromX - b.x, fromZ - b.z) == "front"
+end
+
+-- does he throw this blow back? A light one from ahead on his raised blade, and what follows while he is at it
+function Enemy.parries(b: Brain, react: string?, fromX: number, fromZ: number, now: number): boolean
+	local duel = b.data.duel
+	if not duel or react ~= "light" or (b.state ~= "guard" and b.state ~= "parry") or not ahead(b, fromX, fromZ) then
+		return false
+	end
+	b.hurt = true
+	if b.state == "guard" then
+		b.next = duel.guard.answer
+		become(b, "parry", now, duel.guard.parry)
+	end
+	return true
+end
+
 -- one blow of a player. "break" when its stance gives way, "flinch" when it only jerks, nil when it does not feel it.
 -- share: how much of its whole health the blow took
 function Enemy.hit(b: Brain, react: string?, fromX: number, fromZ: number, now: number, share: number?): string?
@@ -390,6 +423,15 @@ function Enemy.hit(b: Brain, react: string?, fromX: number, fromZ: number, now: 
 	b.hurt = true
 	if b.state == "pinned" or b.state == "leash" then
 		return "flinch"
+	end
+	local duel = b.data.duel
+	if duel and b.state == "guard" and kind ~= "light" and ahead(b, fromX, fromZ) then
+		-- too heavy for the blade
+		b.push, b.side, b.react, b.poise, b.next = Enemy.facing(-dx, -dz), "front", kind, 0, nil
+		become(b, "kneel", now, duel.guard.broken)
+		b.guardTill = b.till + b.data.tough.guard
+		Enemy.pull(b, fromX, fromZ, -Enemy.KNOCK.heavy)
+		return "break"
 	end
 	local shove = Enemy.KNOCK[kind] * (1 + Enemy.WEIGHT * math.clamp(share or 0, 0, 1))
 	local function nudge(): string
@@ -830,6 +872,12 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		go(b, corner.x - b.x, corner.z - b.z, b.data.run, s, dt)
 		return
 	end
+	local duel = b.data.duel
+	if duel and now >= b.raise and now < b.rest and distance <= duel.guard.near and target.seen then
+		b.raise = now + duel.guard.up + duel.guard.every * (0.6 + 0.8 * s.roll())
+		become(b, "guard", now, duel.guard.up)
+		return
+	end
 	if b.data.boss then
 		-- it does not dance: it comes closer, turns, and gives way only when it would rather fight from further off
 		local hold = b.data.hold
@@ -849,8 +897,9 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		go(b, -dx, -dz, b.data.walk, s, dt, toward)
 	elseif want == b.data.hold then
 		-- waits in a circle, half of them each way, so they come from more than one side
-		local way = if b.id % 2 == 0 then 1 else -1
-		go(b, -dz * way, dx * way, b.data.walk * 0.7, s, dt, toward)
+		local turns = if duel then now // duel.circle else 0
+		local way = if (b.id + turns) % 2 == 0 then 1 else -1
+		go(b, -dz * way, dx * way, b.data.walk * (if duel then 1 else 0.7), s, dt, toward)
 	else
 		go(b, 0, 0, 0, s, dt, toward)
 	end
@@ -970,6 +1019,24 @@ function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
 			become(b, "chase", now)
 			b.rest = now + 0.3
 		end
+	elseif state == "wary" or state == "guard" or state == "parry" then
+		b.speed = 0
+		local target = s.target
+		if target then
+			go(b, 0, 0, 0, s, dt, Enemy.facing(target.x - b.x, target.z - b.z))
+		end
+		if now >= b.till then
+			become(b, "chase", now)
+			-- after a parry the answer comes at once, but not into the air
+			local near = target ~= nil
+				and (target.x - b.x) ^ 2 + (target.z - b.z) ^ 2 < (b.data.duel :: any).guard.near ^ 2
+			if state == "parry" and near then
+				b.rest, b.denied = now, now
+			else
+				b.next = nil
+				b.rest = now + (if state == "guard" then 0.15 else b.breath[1] + b.breath[2] * s.roll())
+			end
+		end
 	elseif state == "leash" then
 		b.speed = 0
 		local corner = s.corner
@@ -989,7 +1056,12 @@ function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
 	elseif state == "idle" then
 		b.speed = 0
 		if s.target then
-			become(b, "chase", now)
+			local duel = b.data.duel
+			if duel and not b.hurt then
+				become(b, "wary", now, duel.alert)
+			else
+				become(b, "chase", now)
+			end
 			return out
 		end
 		if b.data.boss then

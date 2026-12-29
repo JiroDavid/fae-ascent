@@ -26,6 +26,7 @@ local MobEnd = require(script.Parent:WaitForChild("MobEnd"))
 local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 local NightSight = require(script.Parent:WaitForChild("NightSight"))
 
@@ -92,6 +93,8 @@ type View = {
 	burst: boolean,
 	gone: boolean,
 	rebuilt: number,
+	-- where a swordsman was drawn, for his blade (MobSteel)
+	steel: { foot: CFrame, clip: MobClip.Clip? }?,
 }
 
 local FAR = 230
@@ -355,6 +358,7 @@ local function forget(model: Model)
 		MobBeats.forget(view.id)
 		MobHome.forget(view.id)
 		MobEnd.forget(view.id)
+		MobSteel.forget(view.id)
 		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
 		views[model] = nil
@@ -410,6 +414,15 @@ local function wear(view: View, pose: MobBody.Pose, name: string, now: number, x
 	return if clip then MobBody.wear(pose, clip, MobClip.at(name, clip.length, now), x) else pose
 end
 
+-- which way it goes, seen from itself
+local function wayOf(yaw: number, velocity: Vector3): "front" | "back" | "left" | "right"
+	local own = CFrame.Angles(0, yaw, 0):VectorToObjectSpace(velocity)
+	if math.abs(own.X) > math.abs(own.Z) then
+		return if own.X > 0 then "right" else "left"
+	end
+	return if own.Z > 0 then "back" else "front"
+end
+
 local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number): MobBody.Pose
 	local kind = view.body.kind
 	local t = now - n.start
@@ -424,6 +437,8 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		speed = speed,
 		sleeps = view.data.boss,
 		phase = view.model:GetAttribute("BossPhase") :: number?,
+		duel = view.data.duel ~= nil,
+		way = if view.data.duel then wayOf(view.yaw, flat) else nil,
 	}
 	if n.state == "dead" and view.data.soft then
 		-- small ones are gone at once, the whole clip is too long to look at
@@ -466,6 +481,11 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			t = view.stride
 		elseif calm then
 			t = now + view.id * 0.7
+			if view.data.duel then
+				-- it begins where the last clip has left him
+				view.stride = if fresh then 0 else view.stride + dt
+				t = view.stride
+			end
 		end
 		pose = MobBody.sample(view.body, clip, MobClip.at(name, clip.length, t))
 		view.beat.marks, view.beat.length = clip.marks, clip.length
@@ -685,6 +705,9 @@ local function step(
 		return
 	end
 	MobBody.place(view.body, foot, pose, jerk, parts, places)
+	if view.data.duel and view.body.jointed then
+		view.steel = if paired then nil else { foot = foot, clip = MobClipIndex.get(view.body.kind, view.clip) }
+	end
 
 	-- held by a stun, or open for a finisher
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
@@ -751,6 +774,10 @@ local function glance(view: View, from: Vector3)
 		return
 	end
 	view.glanced = os.clock()
+	if view.data.duel then
+		MobSteel.parry(view.id, from)
+		return
+	end
 	local way = (from - view.at) * Vector3.new(1, 0, 1)
 	way = if way.Magnitude > 0.1 then way.Unit else look(view.yaw)
 	local at = view.at + Vector3.new(0, math.min(view.data.height * 0.55, 6), 0) + way * view.data.radius
@@ -869,6 +896,13 @@ function MobView.start()
 		for _, beat in drawn do
 			MobBeats.step(beat, now, dt)
 			MobHome.step(beat, now)
+		end
+		for _, view in views do
+			local steel = view.steel
+			if steel then
+				MobSteel.step(view.id, view.body, view.beat.clip, steel.clip, view.beat.t, steel.foot)
+				view.steel = nil
+			end
 		end
 		MobWarn.edges(warnings, now)
 		MobHazard.step(now)

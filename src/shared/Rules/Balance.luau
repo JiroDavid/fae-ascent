@@ -171,6 +171,7 @@ Balance.TARGETS = {
 	boar = { seconds = 7, level = 3, tier = "iron", upgrade = 1 },
 	spitter = { seconds = 4, level = 4, tier = "iron", upgrade = 1 },
 	wolf = { seconds = 6, level = 6, tier = "iron", upgrade = 1 },
+	bandit = { seconds = 11, level = 6, tier = "iron", upgrade = 1 },
 	oni = { seconds = 14, level = 8, tier = "iron", upgrade = 1 },
 	wendigo = { seconds = 17, level = 8, tier = "iron", upgrade = 1 },
 	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },

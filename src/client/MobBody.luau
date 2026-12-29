@@ -30,6 +30,8 @@ export type Body = {
 	squash: Vector3,
 	lite: boolean,
 	-- what glows at night (Data/MobEyes), how much of it shows and how much bigger than life it is
+	-- what one sees of a body whose rig is only blocks (server/Services/MobWear), and where it is on them
+	worn: { { piece: Piece, on: string, at: CFrame } },
 	eyes: { { piece: Piece, on: string, at: CFrame, colour: Color3 } },
 	lit: number,
 	wide: number,
@@ -138,6 +140,7 @@ local COLOURS: { [string]: Color3 } = {
 	spitter = Color3.fromRGB(96, 140, 70),
 	bramble_witch = Color3.fromRGB(96, 66, 84),
 	thorn_golem = Color3.fromRGB(98, 88, 70),
+	bandit = Color3.fromRGB(96, 84, 70),
 }
 
 -- who sleeps with its eyes painted open
@@ -225,6 +228,14 @@ local function standIn(body: Body, data: Mobs.Mob)
 	end
 end
 
+-- the clothes of a kind, nil until all of them have arrived
+local function wardrobe(kind: string): Instance?
+	local bodies = ReplicatedStorage:FindFirstChild("MobBodies")
+	local own = bodies and bodies:FindFirstChild(kind)
+	local count = own and own:GetAttribute("Count")
+	return if own and type(count) == "number" and #own:GetChildren() >= count then own else nil
+end
+
 -- can its rig be built? Blocks are fine for parts that never had a mesh, but a mesh that is not here yet leaves a hole
 function MobBody.ready(kind: string): boolean
 	local parts = MobRigIndex[kind].parts
@@ -235,7 +246,7 @@ function MobBody.ready(kind: string): boolean
 			return false
 		end
 	end
-	return #parts > 0
+	return #parts > 0 and (not MobRigIndex[kind].worn or wardrobe(kind) ~= nil)
 end
 
 -- size: of the whole creature, for one that is drawn smaller than it is
@@ -256,6 +267,7 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 		jointed = false,
 		squash = ONE,
 		lite = false,
+		worn = {},
 		eyes = {},
 		lit = 0,
 		wide = 1,
@@ -272,6 +284,9 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 			end
 			if spec.material then
 				part.Material = (Enum.Material :: any)[spec.material]
+			end
+			if spec.unseen then
+				part.Transparency, part.CastShadow = 1, false
 			end
 			settle(part, folder)
 			local turn = spec.turn
@@ -292,6 +307,17 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 			})
 		end
 		addEyes(body)
+		local clothes = if rig.worn then wardrobe(kind) else nil
+		for _, source in if clothes then clothes:GetChildren() else {} do
+			local part = source:Clone() :: BasePart
+			local at = part.CFrame
+			settle(part, folder)
+			table.insert(body.worn, {
+				piece = { part = part, size = part.Size, faded = part.Transparency },
+				on = part:GetAttribute("On") :: string,
+				at = at,
+			})
+		end
 	else
 		standIn(body, data)
 	end
@@ -305,12 +331,15 @@ type Track = { times: { number }, frames: { CFrame } }
 type Loaded = { joints: { [string]: Track }, root: Track, squash: { times: { number }, sizes: { Vector3 } }? }
 local loaded: { [MobClip.Clip]: Loaded } = {}
 
+local NOWHERE = { 0, 0, 0 }
 local function load(clip: MobClip.Clip): Loaded
 	local out: Loaded = { joints = {}, root = { times = clip.root.times, frames = {} }, squash = nil }
 	for name, track in clip.joints do
 		local frames = table.create(#track.values)
+		local places = clip.at[name]
 		for i, q in track.values do
-			frames[i] = CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
+			local p = if places then places.values[i] else NOWHERE
+			frames[i] = CFrame.new(p[1], p[2], p[3], q[1], q[2], q[3], q[4])
 		end
 		out.joints[name] = { times = track.times, frames = frames }
 	end
@@ -424,11 +453,23 @@ function MobBody.place(body: Body, foot: CFrame, pose: Pose, lean: Vector3, part
 		frames[joint.to] = cf
 		put(body.pieces[joint.to], cf)
 	end
+	for _, one in body.worn do
+		put(one.piece, frames[one.on] * one.at)
+	end
 	if body.lit > 0 then
 		for _, eye in body.eyes do
 			put(eye.piece, frames[eye.on] * eye.at)
 		end
 	end
+end
+
+-- where one part would be in this pose
+function MobBody.whereis(body: Body, foot: CFrame, pose: Pose, name: string): CFrame
+	local frames: { [string]: CFrame } = { HumanoidRootPart = pose.root * CFrame.new(0, body.stand, 0) }
+	for _, joint in body.joints do
+		frames[joint.to] = frames[joint.from] * joint.c0 * (pose.turns[joint.name] or CFrame.identity) * joint.c1
+	end
+	return foot * frames[name]
 end
 
 -- closes the painted eyes with lids in the colour of its fur, where it has any
@@ -453,6 +494,9 @@ function MobBody.fade(body: Body, x: number)
 		piece.part.Transparency = piece.faded + (1 - piece.faded) * x
 	end
 	for _, one in body.loose do
+		one.piece.part.Transparency = one.piece.faded + (1 - one.piece.faded) * x
+	end
+	for _, one in body.worn do
 		one.piece.part.Transparency = one.piece.faded + (1 - one.piece.faded) * x
 	end
 	for _, eye in body.eyes do

@@ -567,7 +567,8 @@ function CombatService.start(_mobs: Folder)
 				local model, targetHum = foe.model, foe.hum
 				-- the strength of Rules/Mercy counts only against what the quest hunts
 				local against = Stats.of(character, model:GetAttribute("Kind") :: string?).power
-				if MobService.deflect(model, player, source) then
+				local react = if lingering then "light" else rule.react
+				if MobService.deflect(model, player, source, if isSkill then nil else react) then
 					return
 				end
 				AnalyticsLog.step(player, "first hit")
@@ -582,7 +583,6 @@ function CombatService.start(_mobs: Folder)
 					local drained = math.min(damage, targetHum.Health) * lifesteal
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)
 				end
-				local react = if lingering then "light" else rule.react
 				local hitAt = placeOf(foe)
 				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, rule.element, model, crit > 1, react)
 				MobService.hit(model, player, damage, react, source)

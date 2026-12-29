@@ -88,9 +88,11 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	-- a six block body has its weapons on joints of their own. Its fist is a whole block, so the big sword is held
 	-- nearer to the pommel or the guard stands in the arm
-	local further = CFrame.identity
+	local further, bigger = CFrame.identity, 1
 	if char:GetAttribute("Body6") then
 		further = if Items[id].weaponType == "greatsword" then CFrame.new(0, 0, -0.3) else further
+		-- a dagger is lost next to a fist that is a whole block. Only what one sees grows, not how far it reaches
+		bigger = if Items[id].weaponType == "daggers" then 1.35 else 1
 		right = (char:FindFirstChild("RightGrip") or right) :: BasePart
 		left = (char:FindFirstChild("LeftGrip") or left) :: BasePart
 	end
@@ -114,6 +116,10 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		if hue and piece.part.Material == Enum.Material.Neon then
 			piece.part.Color = hue
 		end
+		if bigger ~= 1 then
+			piece.part.Size *= bigger
+			piece.offset = piece.offset.Rotation + piece.offset.Position * bigger
+		end
 		attach(piece.part, piece.offset, if piece.left then left else right)
 	end
 	local race = Races[raceId]
@@ -126,11 +132,11 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	end
 	local linger = if Weapon.feel(id).pace < 1.2 then 0.17 else 0.09
 	for _, hand in if look and look.both then { right, left } elseif look and look.lefty then { left } else { right } do
-		local blade = edge(from, to, energy, linger)
+		local blade = edge(from * bigger, to * bigger, energy, linger)
 		-- the ribbon is drawn on every client, which reads its colour here
 		blade:SetAttribute("Hue", hue)
 		glint(blade, energy, if finish then finish.upgrade else 0)
-		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2), hand)
+		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2 * bigger), hand)
 	end
 end
 

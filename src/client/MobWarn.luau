@@ -63,6 +63,9 @@ end
 
 -- length: how far the body will travel, known once it has aimed
 local function draw(warning: Warning, length: number, blow: number)
+	if warning.attack.plain then
+		return
+	end
 	if warning.mark then
 		GroundMark.remove(warning.mark)
 		warning.mark = nil
@@ -94,6 +97,8 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 		til = start + (if attack.sweep then attack.sweep.to else attack.hits[#attack.hits]),
 		head = root.Position,
 	}
+	-- his pose and the glint on his blade are the warning
+	diamond.Enabled = not attack.plain
 	if attack.open then
 		warning.gem.BackgroundColor3 = GroundMark.GOLD
 	end

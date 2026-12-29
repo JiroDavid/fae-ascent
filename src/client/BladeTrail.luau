@@ -255,6 +255,9 @@ function BladeTrail.way(char: Model): Vector3?
 	return nil
 end
 
+-- for a blade that is no player's: one look at it. age: how long ago, speed: studs a second at its tip
+BladeTrail.add = add
+
 -- the swing is over, what is in the air fades out by itself
 function BladeTrail.shut(ribbon: Ribbon)
 	ribbon.open, ribbon.held = false, false

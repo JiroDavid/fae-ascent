@@ -44,12 +44,15 @@ export type Attack = {
 	knock: boolean?,
 	shape: Shape,
 	-- the body itself travels. A leap covers only the way to its target, a charge always runs all of it
-	travel: { from: number, to: number, distance: number }?,
+	-- steps: only at these moments does it, each time a share of the way. from and to are then the first and the last
+	travel: { from: number, to: number, distance: number, steps: { { from: number, to: number, share: number } }? }?,
 	-- the body hurts whoever it runs into between these two moments
 	sweep: { from: number, to: number, radius: number }?,
 	shot: { speed: number, radius: number, life: number }?,
 	-- blows count half against its stance during it, without this one and a half times
 	armour: boolean?,
+	-- nothing is drawn on the ground: the pose and a glint on the blade say it
+	plain: boolean?,
 	-- only bosses use the rest, see Data/Bosses
 	zones: Zones?,
 	-- a wave that runs out over the ground from the first blow on: jump it or roll through it
@@ -60,6 +63,20 @@ export type Attack = {
 	call: { kind: string, count: number, most: number }?,
 	-- picked more often than one with less
 	weight: number,
+}
+
+-- somebody who fights like a person: he looks at you before he comes, waits and circles between his attacks, and
+-- sometimes stands behind his blade. A light blow on that is thrown back, a heavy one breaks it and he goes to his knee
+export type Duel = {
+	-- seconds from noticing somebody until he moves
+	alert: number,
+	-- the least pause after an attack and how much chance adds
+	breath: { number },
+	-- he goes round the other way after so many seconds
+	circle: number,
+	-- how long the blade stays up, how long until the next time, from how close he does it, how long he kneels when it is
+	-- broken, the seconds a parry takes and the attack that follows it
+	guard: { up: number, every: number, near: number, broken: number, parry: number, answer: string },
 }
 
 export type Toughness = {
@@ -104,6 +121,7 @@ export type Mob = {
 	hold: number,
 	tough: Toughness,
 	attacks: { [string]: Attack },
+	duel: Duel?,
 }
 
 -- health follows from how long each one should last (Balance.TARGETS), damage from how long somebody of the right level
@@ -440,6 +458,93 @@ local Mobs: { [string]: Mob } = {
 				blow = "heavy",
 				shape = { kind = "circle", ahead = 0, radius = 8 },
 				weight = 3,
+			},
+		},
+	},
+	-- a road robber with a chipped sword. Only the lab has a place for him so far
+	bandit = {
+		name = "Road Bandit",
+		health = 760,
+		damage = 14,
+		xp = 44,
+		coins = 14,
+		drop = "iron_bar",
+		respawn = 6,
+		orbs = { health = 3, mana = 3 },
+		stand = 3,
+		radius = 1.1,
+		height = 5.6,
+		walk = 6,
+		run = 15,
+		sight = 34,
+		keep = 75,
+		leash = 80,
+		hold = 9.5,
+		tough = { poise = 30, guard = 1.9, breaks = "react", kneel = 1.8, pull = 0.1, stun = 0.2 },
+		duel = {
+			alert = 1,
+			breath = { 1.2, 1.4 },
+			circle = 2.4,
+			guard = { up = 1.3, every = 5, near = 11, broken = 1.8, parry = 0.5, answer = "riposte" },
+		},
+		attacks = {
+			-- two quick ones, and a third that hangs over his head for most of a second
+			string = {
+				style = "melee",
+				from = 0,
+				to = 7,
+				track = 0.5,
+				release = 0.6167,
+				hits = { 0.7, 1.15, 2.1 },
+				duration = 3.5,
+				cooldown = 1.2,
+				damage = 1,
+				blow = "light",
+				shape = { kind = "cone", radius = 7, half = 60 },
+				travel = {
+					from = 0.6,
+					to = 2.1,
+					distance = 7,
+					steps = {
+						{ from = 0.6, to = 0.7, share = 0.35 },
+						{ from = 1.03, to = 1.15, share = 0.3 },
+						{ from = 1.98, to = 2.1, share = 0.35 },
+					},
+				},
+				plain = true,
+				weight = 3,
+			},
+			lunge = {
+				style = "melee",
+				from = 8,
+				to = 18,
+				track = 0.62,
+				release = 0.7167,
+				hits = { 0.9167 },
+				duration = 2.2,
+				cooldown = 5,
+				damage = 1.7,
+				blow = "heavy",
+				shape = { kind = "strip", length = 7.5, half = 1.6 },
+				travel = { from = 0.7167, to = 0.9167, distance = 14 },
+				plain = true,
+				weight = 3,
+			},
+			riposte = {
+				style = "melee",
+				from = 0,
+				to = 6.5,
+				track = 0.38,
+				release = 0.45,
+				hits = { 0.5333 },
+				duration = 1.6,
+				cooldown = 5,
+				damage = 1.1,
+				blow = "light",
+				shape = { kind = "cone", radius = 7, half = 65 },
+				travel = { from = 0.45, to = 0.5333, distance = 3 },
+				plain = true,
+				weight = 1,
 			},
 		},
 	},

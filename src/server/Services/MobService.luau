@@ -37,6 +37,7 @@ local PlayerGuard = require(script.Parent.PlayerGuard)
 local MoveGuard = require(script.Parent.MoveGuard)
 local Walls = require(script.Parent.Walls)
 local Hazards = require(script.Parent.Hazards)
+local MobWear = require(script.Parent.MobWear)
 local KnockService = require(script.Parent.KnockService)
 local ground = require(script.Parent.Ground)
 local ArenaData = require(script.Parent.Parent.Map.ArenaData)
@@ -62,6 +63,8 @@ local AHEAD = 24
 local THINK, SEND = 0.15, 0.1
 -- a dead body stays this long, the client lets it fall and fade
 local REMAINS = 1.7
+-- a person falls to his knees first
+local REMAINS_DUEL = 3.1
 -- after the death of a boss the client needs this long to let the body fade
 local FADES = 0.9
 local FLAT = Vector3.new(1, 0, 1)
@@ -887,7 +890,10 @@ local function die(mob: Mob)
 		feed(mob, fight)
 		dismiss(mob, die)
 	end
-	local remains = if fight then math.max(REMAINS, fight.spec.fall + FADES) else REMAINS
+	local remains = if fight
+		then math.max(REMAINS, fight.spec.fall + FADES)
+		elseif mob.data.duel then REMAINS_DUEL
+		else REMAINS
 	task.delay(remains, remove, mob)
 	local field, slot = mob.field, mob.slot
 	if field then
@@ -1287,8 +1293,14 @@ function MobService.deflects(model: Model, player: Player): boolean
 end
 
 -- true when the blow does nothing, and everybody close by sees and hears that it glanced off
-function MobService.deflect(model: Model, player: Player, from: Vector3): boolean
+-- react: what the blow would do to a body. A light one can be thrown back by somebody behind his blade
+function MobService.deflect(model: Model, player: Player, from: Vector3, react: string?): boolean
 	local mob = mobs[model]
+	if mob and not shrugs(mob, player, true) and Enemy.parries(mob.brain, react, from.X, from.Z, now()) then
+		spread(mob)
+		tell(deflected, mob, model, from, player.UserId)
+		return true
+	end
 	if not mob or not shrugs(mob, player, true) then
 		return false
 	end
@@ -1513,6 +1525,9 @@ end
 
 function MobService.start(): Folder
 	collectOrb.OnServerEvent:Connect(collect)
+	if Features.Lab then
+		MobWear.start()
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		drops[player], known[player], books[player], staggers[player], turns[player] = nil, nil, nil, nil, nil
 		letGo(player)

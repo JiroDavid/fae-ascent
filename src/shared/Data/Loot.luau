@@ -14,6 +14,7 @@ local Loot: { [string]: Loot } = {
 	spitter = { rankXp = 2, drops = { drop("briar_seed", 0.8), drop("fae_dust", 0.1) } },
 	wolf = { rankXp = 2, drops = { drop("wolf_pelt", 0.7) } },
 	oni = { rankXp = 4, drops = { drop("oni_horn", 0.6), drop("iron_bar", 0.35), drop("fae_dust", 0.2) } },
+	bandit = { rankXp = 3, drops = { drop("iron_bar", 0.4) } },
 	wendigo = { rankXp = 6, drops = { drop("wendigo_antler", 0.7), drop("fae_dust", 0.5) } },
 	bramble_witch = { rankXp = 40, boss = true, drops = { drop("bramble_thorn", 1), drop("fae_dust", 1, 2) } },
 	thorn_golem = { rankXp = 80, boss = true, drops = { drop("golem_heart", 1), drop("fae_dust", 1, 4) } },

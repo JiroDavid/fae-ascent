@@ -1,0 +1,192 @@
+--!strict
+-- what people among the enemies look like. The outfit kit can only be loaded by the server, so it dresses one body of a
+-- kind and leaves its pieces in ReplicatedStorage.MobBodies.<kind>; every client hangs copies of them on the blocks of
+-- the rig (client/MobBody). The CFrame of a piece is its place on the block that its attribute On names.
+-- Lab only for now, like the kinds that need it
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local KitDress = require(ReplicatedStorage.Shared.KitDress)
+local NpcRigService = require(script.Parent.NpcRigService)
+local retry = require(script.Parent.Retry)
+
+local MobWear = {}
+
+local rgb = Color3.fromRGB
+type Look = {
+	skin: Color3,
+	shirt: Color3,
+	pants: Color3,
+	wear: { string },
+	colours: { [string]: Color3 },
+}
+local LOOKS: { [string]: Look } = {
+	bandit = {
+		skin = rgb(186, 146, 116),
+		shirt = rgb(70, 62, 55),
+		pants = rgb(46, 43, 42),
+		wear = {
+			"FaceFierce",
+			"HoodScarf",
+			"Harness",
+			"BuckleBelt",
+			"TatteredSkirt",
+			"Pouches",
+			"Bracers",
+			"LegWraps",
+		},
+		colours = {
+			C1 = rgb(66, 57, 49),
+			C2 = rgb(108, 31, 30),
+			C3 = rgb(52, 47, 44),
+			Wrap = rgb(98, 87, 74),
+			Leather = rgb(82, 57, 39),
+			Metal = rgb(92, 91, 92),
+			Trim = rgb(98, 84, 62),
+			Wood = rgb(74, 56, 42),
+			Glow = rgb(98, 84, 62),
+			Hair = rgb(44, 34, 28),
+			Ink = rgb(24, 20, 20),
+			Eye = rgb(96, 74, 52),
+			Paper = rgb(214, 204, 190),
+			Skin = rgb(186, 146, 116),
+			Blush = rgb(170, 122, 98),
+		},
+	},
+}
+
+-- the pieces of an R15 body in its six blocks, the same numbers as put() in client/Body6
+local ON: { [string]: { any } } = {
+	UpperTorso = { "UpperTorso", 0.2 },
+	LowerTorso = { "UpperTorso", -0.8 },
+	Head = { "Head", 0.086 },
+}
+for _, side in { "Right", "Left" } do
+	ON[side .. "UpperArm"] = { side .. "Arm", 0.3687 }
+	ON[side .. "LowerArm"] = { side .. "Arm", -0.2241 }
+	ON[side .. "Hand"] = { side .. "Arm", -0.85 }
+	ON[side .. "UpperLeg"] = { side .. "Leg", 0.5792 }
+	ON[side .. "LowerLeg"] = { side .. "Leg", -0.2009 }
+	ON[side .. "Foot"] = { side .. "Leg", -0.85 }
+end
+
+local function leave(folder: Folder, part: BasePart, on: string, at: CFrame)
+	part:ClearAllChildren()
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.CFrame = at
+	part:SetAttribute("On", on)
+	part.Parent = folder
+end
+
+-- a cheap sword that has met better ones: the edge is worn away in places and the point has broken off
+local function sword(folder: Folder)
+	local STEEL, EDGE, IRON, GRIP = rgb(104, 104, 108), rgb(166, 168, 172), rgb(62, 58, 56), rgb(70, 48, 34)
+	local M = Enum.Material
+	local function piece(size: Vector3, at: CFrame, colour: Color3, material: Enum.Material, wedge: boolean?)
+		local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
+		part.Name, part.Size, part.Color, part.Material = "Sword", size, colour, material
+		part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		leave(folder, part, "Sword", at)
+	end
+	local function at(y: number, z: number): CFrame
+		return CFrame.new(0, y, z)
+	end
+	-- the handle, its wrapping and what is left of the pommel
+	piece(Vector3.new(0.24, 0.26, 1.45), at(0, 0.05), GRIP, M.Leather)
+	for i = 0, 3 do
+		piece(Vector3.new(0.29, 0.31, 0.12), at(0, 0.5 - i * 0.3) * CFrame.Angles(0.25, 0, 0), IRON, M.Fabric)
+	end
+	piece(Vector3.new(0.36, 0.38, 0.26), at(0, 0.88), IRON, M.Metal)
+	-- the guard is bent
+	piece(Vector3.new(0.32, 0.62, 0.2), at(-0.28, -0.74) * CFrame.Angles(0.16, 0, 0), IRON, M.Metal)
+	piece(Vector3.new(0.32, 0.6, 0.2), at(0.28, -0.74), IRON, M.Metal)
+	-- the back of the blade is whole, the edge (-y) is not
+	piece(Vector3.new(0.17, 0.32, 3.25), at(0.1, -2.42), STEEL, M.Metal)
+	local z = -0.85
+	for _, bit in { { 0.86, 0.26 }, { 0.42, 0.2 }, { 0.78, 0.25 }, { 0.34, 0.17 }, { 0.52, 0.23 } } do
+		local long, wide = bit[1], bit[2]
+		piece(Vector3.new(0.09, wide, long), at(-0.05 - wide / 2, z - long / 2), EDGE, M.Metal)
+		-- the lip of a notch
+		piece(
+			Vector3.new(0.09, wide * 0.8, 0.12),
+			at(-0.05 - wide * 0.4, z - long - 0.06) * CFrame.Angles(0, 0, math.pi) * CFrame.Angles(0, math.pi, 0),
+			EDGE,
+			M.Metal,
+			true
+		)
+		z -= long + 0.14
+	end
+	piece(
+		Vector3.new(0.15, 0.5, 0.55),
+		at(0.01, -4.3) * CFrame.Angles(0, 0, math.pi) * CFrame.Angles(0, math.pi, 0),
+		STEEL,
+		M.Metal,
+		true
+	)
+	-- what draws the ribbon
+	local edge = Instance.new("Part")
+	edge.Name, edge.Size, edge.Transparency, edge.CastShadow = "Edge", Vector3.new(0.1, 0.3, 3.5), 1, false
+	edge:SetAttribute("Hue", rgb(196, 200, 208))
+	leave(folder, edge, "Sword", at(-0.1, -2.75))
+end
+
+local function build(kind: string, look: Look): Folder?
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeadColor, desc.TorsoColor = look.skin, look.shirt
+	desc.LeftArmColor, desc.RightArmColor = look.shirt, look.shirt
+	desc.LeftLegColor, desc.RightLegColor = look.pants, look.pants
+	desc.BodyTypeScale, desc.ProportionScale = 0, 0
+	local model = retry(`MobWear: {kind}`, function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+	end) :: Model?
+	if not model then
+		return nil
+	end
+	local worn, folder = Instance.new("Folder"), Instance.new("Folder")
+	local parts = NpcRigService.kit()
+	for _, piece in look.wear do
+		KitDress.piece(parts, model, worn, piece, look.colours)
+	end
+	for limb, spot in ON do
+		local part = model:FindFirstChild(limb)
+		if not part or not part:IsA("BasePart") then
+			continue
+		end
+		local on, place = spot[1], CFrame.new(0, spot[2], 0)
+		for _, piece in worn:GetChildren() do
+			local weld = piece:FindFirstChildOfClass("Weld")
+			if piece:IsA("BasePart") and weld and weld.Part0 == part then
+				leave(folder, piece, on, place * weld.C0)
+			end
+		end
+		local bare = part:Clone()
+		bare.Name = limb
+		bare.Color = if string.find(limb, "Hand")
+			then look.skin
+			elseif limb == "LowerTorso" then look.pants
+			else part.Color
+		leave(folder, bare, on, place)
+	end
+	model:Destroy()
+	worn:Destroy()
+	sword(folder)
+	folder.Name = kind
+	folder:SetAttribute("Count", #folder:GetChildren())
+	return folder
+end
+
+function MobWear.start()
+	local all = Instance.new("Folder")
+	all.Name = "MobBodies"
+	all.Parent = ReplicatedStorage
+	for kind, look in LOOKS do
+		task.spawn(function()
+			local folder = build(kind, look)
+			if folder then
+				folder.Parent = all
+			end
+		end)
+	end
+end
+
+return MobWear

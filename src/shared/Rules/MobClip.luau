@@ -8,6 +8,8 @@ export type Raw = {
 	fps: number,
 	marks: { [string]: number },
 	joints: { [string]: { number } | string },
+	-- a joint that moves as well: studs, at the same frames as its turns
+	at: { [string]: { number } | string }?,
 	root: ({ number } | string)?,
 	scale: { number }?,
 }
@@ -15,6 +17,7 @@ export type Clip = {
 	length: number,
 	marks: { [string]: number },
 	joints: { [string]: Clip.Track },
+	at: { [string]: Clip.Track },
 	root: Clip.Track,
 	scale: Clip.Track?,
 }
@@ -48,11 +51,16 @@ function MobClip.decode(raw: Raw): Clip
 		end
 		joints[name] = out
 	end
+	local at = {}
+	for name, keys in raw.at or {} do
+		at[name] = track(Clip.numbers(keys, 3), 3, raw.fps, STUDS)
+	end
 	local root = raw.root
 	return {
 		length = raw.length,
 		marks = raw.marks,
 		joints = joints,
+		at = at,
 		root = track(if root and #root > 0 then Clip.numbers(root, 3) else { 0, 0, 0, 0 }, 3, raw.fps, STUDS),
 		scale = if raw.scale then track(raw.scale, 3, raw.fps, STUDS) else nil,
 	}
@@ -68,6 +76,9 @@ export type Moment = {
 	sleeps: boolean?,
 	-- the phase a boss is in, or goes into with its roar
 	phase: number?,
+	-- somebody who fights like a person (Mobs.Duel), and which way he goes, seen from himself
+	duel: boolean?,
+	way: ("front" | "back" | "left" | "right")?,
 }
 
 -- the clips that would fit a moment, the best one first; the first one that exists is played
@@ -104,16 +115,43 @@ function MobClip.names(m: Moment): { string }
 		return { "death_full", "death", "launched" }
 	elseif state == "idle" and m.sleeps then
 		return { "sleep", "idle" }
+	elseif state == "wary" then
+		return { "alert", "idle" }
+	elseif state == "guard" or state == "parry" then
+		return { state, "guard", "idle" }
 	end
 	local speed = m.speed or 0
+	if m.duel then
+		if state == "idle" then
+			return if speed > 0.4 then { "stroll", "walk", "idle" } else { "idle" }
+		elseif speed <= 0.4 then
+			return { "ready", "idle" }
+		elseif m.way and m.way ~= "front" and speed <= 9 then
+			return { `walk_{m.way}`, "walk", "idle" }
+		end
+	end
 	return if speed > 6.5
 		then { "run", "walk", "idle" }
 		elseif speed > 0.4 then { "walk", "run", "idle" }
 		else { "idle" }
 end
 
-local LOOPS =
-	{ idle = true, walk = true, run = true, downed = true, pinned = true, sleep = true, phase2 = true, phase3 = true }
+local LOOPS = {
+	idle = true,
+	walk = true,
+	run = true,
+	downed = true,
+	pinned = true,
+	sleep = true,
+	phase2 = true,
+	phase3 = true,
+	ready = true,
+	stroll = true,
+	guard = true,
+	walk_back = true,
+	walk_left = true,
+	walk_right = true,
+}
 
 -- what an enemy does at home goes on until somebody comes
 local function loops(name: string): boolean
