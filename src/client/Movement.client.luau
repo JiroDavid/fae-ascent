@@ -1,19 +1,32 @@
 --!strict
--- Shift sprint, Space again to double jump, hold Space to glide, F dash, run along walls in the air
+-- your own body's movement: Shift sprint, Space again to double jump, hold Space to glide, F dash, Left Ctrl or Z dodge
+-- roll, run along walls in the air. Vaults, ledges, markers and the roll itself are in Traversal, who draws the body
+-- in BodyPose; other players see it through OtherPlayers.client
+-- first, before anything can wait: it has to be connected ahead of the other scripts
+local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
-local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BodyOwner = require(Shared.Rules.BodyOwner)
 local Status = require(Shared.Rules.Status)
-local Map = require(Shared.Data.MapLayout)
+local Traverse = require(Shared.Rules.Traverse)
+local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
+local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Ladder = require(script.Parent:WaitForChild("Ladder"))
+local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
+local Probe = require(script.Parent:WaitForChild("Probe"))
+local Rig = require(script.Parent:WaitForChild("Rig"))
+local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local WIND = Color3.fromRGB(235, 244, 255)
+local FLAT = Vector3.new(1, 0, 1)
 
 local context = Instance.new("InputContext")
 context.Parent = script
@@ -30,7 +43,11 @@ local function action(name: string, keys: { Enum.KeyCode }): InputAction
 end
 local sprint = action("Sprint", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 })
 local jump = action("AirJump", { Enum.KeyCode.Space, Enum.KeyCode.ButtonA })
-local dash = action("Dash", { Enum.KeyCode.F, Enum.KeyCode.ButtonL1 })
+local dash = action("Dash", { Enum.KeyCode.F })
+-- Z as well, because Ctrl with W or S is a shortcut of Studio
+local roll = action("Roll", { Enum.KeyCode.LeftControl, Enum.KeyCode.Z })
+-- a pad has no button left for both: L1 rolls, and dashes while the sprint stick is held in
+local evade = action("Evade", { Enum.KeyCode.ButtonL1 })
 
 local audio = Instance.new("AudioDeviceOutput")
 audio.Parent = script
@@ -66,16 +83,29 @@ local function ring(at: Vector3, normal: Vector3, size: number)
 	end
 end
 
-local function flash()
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation, cc.Contrast = -1, 0.15
-	cc.Parent = Lighting
-	Debris:AddItem(cc, 0.09)
+-- a small puff at the feet instead of a ring, for what happens all the time
+local function dust(at: Vector3)
+	if player:GetAttribute("Effects") == false then
+		return
+	end
+	local holder = neon(Vector3.new(1.4, 0.1, 1.4), CFrame.new(at + Vector3.new(0, 0.1, 0)), 1)
+	local puff = Instance.new("ParticleEmitter")
+	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	puff.Color = ColorSequence.new(Color3.fromRGB(196, 190, 178))
+	puff.Transparency = NumberSequence.new(0.55, 1)
+	puff.Size = NumberSequence.new(0.5, 1.7)
+	puff.Lifetime, puff.Speed = NumberRange.new(0.2, 0.32), NumberRange.new(3, 6)
+	puff.SpreadAngle, puff.Drag = Vector2.new(75, 75), 6
+	puff.Rotation, puff.LightInfluence = NumberRange.new(0, 360), 1
+	puff.Enabled = false
+	puff.Parent = holder
+	puff:Emit(8)
+	Debris:AddItem(holder, 0.5)
 end
 
 local trails: { Trail } = {}
 -- runs on spawn, when the appearance loads and after an outfit change; a limb that still has its trail keeps it
-local function rig(char: Model)
+local function addTrails(char: Model)
 	table.clear(trails)
 	for _, name in { "LeftHand", "RightHand", "LeftFoot", "RightFoot" } do
 		local part = char:WaitForChild(name, 10) :: BasePart?
@@ -101,16 +131,6 @@ end
 
 local stamina, rest = 100, 0
 local exhausted = false
-local COMBAT_AREAS = { "meadow", "cloister" }
-local function inCombatZone(position: Vector3): boolean
-	for _, id in COMBAT_AREAS do
-		local area = Map.areas[id]
-		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
-			return true
-		end
-	end
-	return false
-end
 -- how much of every stamina cost is left after the skill tree
 local function effort(): number
 	return 1 - math.min(0.6, (player:GetAttribute("Tireless") or 0) :: number)
@@ -125,29 +145,88 @@ local function spend(amount: number): boolean
 	return true
 end
 Vitals.spend = spend
-local speeds: { [string]: Vector3 } = {}
-local dashLocal = Vector3.new(0, 0, -1)
 
-local usedDouble, flip, dashTime, rollTime = false, 0, 0, 0
-local dashDir = Vector3.zero
+local usedDouble, flip, dashTime = false, 0, 0
+local dashDir, dashLocal = Vector3.zero, Vector3.new(0, 0, -1)
 local dashReady = 0
-local airTime, fallSpeed, land, phase = 0, 0, 0, 0
-local wallSide = 0
-local wallTime = 0
-local pose: { [string]: Vector3 } = {}
-local lift = 0
-local weight = 0
+-- jumped: the feet left the ground by a jump, not by running off an edge
+local airTime, fallSpeed, phase, jumped = 0, 0, 0, false
+local wallSide, wallTime = 0, 0
+-- a jump pressed just before the ground
+local jumpKeep = -math.huge
+-- a clip that plays once in the air or on landing
+local once: { name: string, time: number }? = nil
+local rightFoot = false
+local state = "none"
+local now: Traversal.Now? = nil
 
-local function parts(): (Model?, BasePart?, Humanoid?)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	return char, root, hum
+-- a blow that staggers takes the body for as long as the server said, see MobView
+local function staggered(): boolean
+	local at = player:GetAttribute("HurtAt") :: number?
+	return at ~= nil and os.clock() - at < ((player:GetAttribute("HurtStagger") or 0) :: number)
 end
 
-jump.Pressed:Connect(function()
-	local _, root, hum = parts()
-	if not (root and hum) or hum.Health <= 0 then
+-- who wants the body. Finisher is an attribute of the character for whoever plays one
+local cut = false
+local function claims(char: Model): BodyOwner.Claims
+	local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
+	if fight ~= "recover" then
+		cut = false
+	elseif Traversal.busy() then
+		-- the rest of that swing is not picked up again after the roll
+		cut = true
+	end
+	local out: BodyOwner.Claims = {
+		finisher = char:GetAttribute("Finisher") == true,
+		hurt = staggered(),
+		recover = fight == "recover" and not cut,
+		attack = fight == "attack",
+	}
+	local mine = Traversal.owner()
+	if mine then
+		out[mine] = true
+	end
+	if state == "dash" or state == "wall" or state == "glide" or flip > 0 then
+		out.traversal = true
+	elseif state == "rise" or state == "fall" or state == "land" or once then
+		out.air = true
+	end
+	return out
+end
+
+local function touch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+-- the jump button of a phone belongs to the engine, which holds Jump true while a finger is on it
+local function jumpHeld(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return jump:GetState() == true or (touch() and hum ~= nil and hum.Jump)
+end
+
+local function leap(hum: Humanoid, root: BasePart)
+	local speed = if hum.UseJumpPower then hum.JumpPower else math.sqrt(2 * workspace.Gravity * hum.JumpHeight)
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X, speed, v.Z)
+	jumped = true
+end
+
+local function takeOff()
+	rightFoot = not rightFoot
+	once = { name = if rightFoot then "jump_r" else "jump_l", time = 0 }
+	BodyPose.cut(0.03)
+end
+
+local function pressJump()
+	local at = now
+	if not at or not at.char.Parent or at.hum.Health <= 0 then
+		return
+	end
+	local root, hum = at.root, at.hum
+	if Traversal.jump(at) then
+		if Traversal.busy() then
+			dashTime, flip, once = 0, 0, nil
+		end
 		return
 	end
 	if wallSide ~= 0 then
@@ -156,242 +235,158 @@ jump.Pressed:Connect(function()
 			+ Vector3.new(0, 55, 0)
 			+ root.CFrame.LookVector * 20
 		ring(root.Position, root.CFrame.RightVector, 6)
-		wallSide, usedDouble, flip = 0, false, 0.45
+		wallSide, usedDouble, flip = 0, false, AirPoses.FLIP
+		Traversal.send("flip")
 		whoosh(1.3, 0.5)
-	elseif airTime > 0.12 and not usedDouble and spend(15) then
-		usedDouble = true
-		flip = 0.45
+		return
+	end
+	local press = Traverse.press({
+		grounded = at.grounded,
+		time = airTime,
+		jumped = jumped,
+		used = usedDouble,
+		landing = Probe.landing(at.char, root, hum),
+	})
+	if press == "coyote" then
+		leap(hum, root)
+		takeOff()
+	elseif press == "buffer" then
+		jumpKeep = os.clock() + Traverse.BUFFER + 0.03
+	elseif press == "double" and spend(15) then
+		usedDouble, flip, once = true, AirPoses.FLIP, nil
 		local v = root.AssemblyLinearVelocity
 		root.AssemblyLinearVelocity = Vector3.new(v.X, 62, v.Z)
 		ring(root.Position - Vector3.new(0, 2.5, 0), Vector3.yAxis, 7)
+		Traversal.send("flip")
 		whoosh(1.5, 0.5)
+	end
+end
+jump.Pressed:Connect(pressJump)
+
+local function startDash()
+	local at = now
+	if not at or at.hum.Health <= 0 or Traversal.busy() or os.clock() < dashReady or not spend(25) then
+		return
+	end
+	dashReady = os.clock() + 1.2
+	local root, move = at.root, at.hum.MoveDirection
+	dashDir = if move.Magnitude > 0.1 then move.Unit else (root.CFrame.LookVector * FLAT).Unit
+	dashTime = 0.22
+	dashLocal = root.CFrame:VectorToObjectSpace(dashDir)
+	ring(root.Position, dashDir, 8)
+	Traversal.send("dash", nil, math.atan2(-dashLocal.X, -dashLocal.Z))
+	whoosh(1.8, 0.7)
+end
+dash.Pressed:Connect(startDash)
+
+local function startRoll()
+	Traversal.roll()
+end
+roll.Pressed:Connect(startRoll)
+evade.Pressed:Connect(function()
+	if sprint:GetState() == true then
+		startDash()
+	else
+		startRoll()
 	end
 end)
 
 do
-	local UserInputService = game:GetService("UserInputService")
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn = "TouchDash", false
-	local button = Instance.new("TextButton")
-	button.Text, button.Font, button.TextSize = "DASH", Enum.Font.GothamBold, 16
-	button.TextColor3, button.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(88, 50, 150)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Position, button.Size = UDim2.new(1, -110, 1, -110), UDim2.fromOffset(64, 64)
-	button.Parent = gui
-	Instance.new("UICorner", button).CornerRadius = UDim.new(1, 0)
-	local binding = Instance.new("InputBinding")
-	binding.UIButton = button
-	binding.Parent = dash
+	for i, spec in { { "DASH", dash }, { "ROLL", roll } } :: { { any } } do
+		local button = Instance.new("TextButton")
+		button.Name = spec[1]
+		button.Text, button.Font, button.TextSize = spec[1], Enum.Font.GothamBold, 16
+		button.TextColor3, button.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(88, 50, 150)
+		button.AnchorPoint = Vector2.new(1, 1)
+		button.Position, button.Size = UDim2.new(1, -110 - (i - 1) * 76, 1, -110), UDim2.fromOffset(64, 64)
+		button.Parent = gui
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = button
+		local binding = Instance.new("InputBinding")
+		binding.UIButton = button
+		binding.Parent = spec[2]
+	end
 	local function show()
-		gui.Enabled = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		gui.Enabled = touch()
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
 	show()
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
-dash.Pressed:Connect(function()
-	local _, root, hum = parts()
-	if
-		not (root and hum)
-		or hum.Health <= 0
-		or os.clock() < dashReady
-		or not spend(if inCombatZone(root.Position) then 40 else 25)
-	then
-		return
-	end
-	dashReady = os.clock() + 1.2
-	local move = hum.MoveDirection
-	dashDir = if move.Magnitude > 0.1 then move.Unit else (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-	dashTime = 0.22
-	dashLocal = root.CFrame:VectorToObjectSpace(dashDir)
-	rollTime = 0
-	ring(root.Position, dashDir, 8)
-	flash()
-	whoosh(1.8, 0.7)
-end)
-
-local function V(x: number, y: number, z: number): Vector3
-	return Vector3.new(x, y, z)
-end
-
--- degrees per joint for the current movement state
-local function target(state: string): { [string]: Vector3 }
-	local s, c = math.sin(phase), math.cos(phase)
-	if state == "glide" then
-		local w = math.sin(os.clock() * 7) * 4
-		return {
-			Root = V(-62, 0, w * 0.6),
-			Waist = V(8, 0, 0),
-			Neck = V(48, 0, 0),
-			RightShoulder = V(-10, 0, 92 + w),
-			RightElbow = V(8, 0, 0),
-			LeftShoulder = V(-10, 0, -92 + w),
-			LeftElbow = V(8, 0, 0),
-			RightHip = V(-6 + w, 0, 8),
-			RightKnee = V(-18, 0, 0),
-			LeftHip = V(14 - w, 0, -8),
-			LeftKnee = V(-55, 0, 0),
-		}
-	elseif state == "rise" then
-		return {
-			Root = V(-8, 0, 0),
-			Neck = V(10, 0, 0),
-			RightShoulder = V(20, 0, 55),
-			RightElbow = V(35, 0, 0),
-			LeftShoulder = V(20, 0, -55),
-			LeftElbow = V(35, 0, 0),
-			RightHip = V(55, 0, 4),
-			RightKnee = V(-95, 0, 0),
-			LeftHip = V(-12, 0, -4),
-			LeftKnee = V(-25, 0, 0),
-		}
-	elseif state == "fall" then
-		return {
-			Root = V(-12, 0, 0),
-			Neck = V(-6, 0, 0),
-			RightShoulder = V(10, 0, 118),
-			RightElbow = V(20, 0, 0),
-			LeftShoulder = V(10, 0, -118),
-			LeftElbow = V(20, 0, 0),
-			RightHip = V(20, 0, 14),
-			RightKnee = V(-45, 0, 0),
-			LeftHip = V(-8, 0, -14),
-			LeftKnee = V(-30, 0, 0),
-		}
-	elseif state == "dash" then
-		if math.abs(dashLocal.X) > math.abs(dashLocal.Z) then
-			-- side step: lean into it, lead leg reaches out, trail leg tucks
-			local side = math.sign(dashLocal.X)
-			return {
-				Root = V(-10, 0, -side * 30),
-				Waist = V(-6, 0, -side * 8),
-				Neck = V(6, 0, side * 24),
-				RightShoulder = V(-20, 0, if side > 0 then 25 else 70),
-				RightElbow = V(20, 0, 0),
-				LeftShoulder = V(10, 0, if side > 0 then -70 else -25),
-				LeftElbow = V(30, 0, 0),
-				RightHip = V(10, 0, if side > 0 then 42 else -12),
-				RightKnee = V(if side > 0 then -10 else -85, 0, 0),
-				LeftHip = V(10, 0, if side < 0 then -42 else 12),
-				LeftKnee = V(if side < 0 then -10 else -85, 0, 0),
-			}
-		elseif dashLocal.Z > 0 then
-			return {
-				Root = V(24, 0, 0),
-				Waist = V(-14, 0, 0),
-				Neck = V(-14, 0, 0),
-				RightShoulder = V(55, 0, 25),
-				RightElbow = V(30, 0, 0),
-				LeftShoulder = V(70, 0, -20),
-				LeftElbow = V(30, 0, 0),
-				RightHip = V(55, 0, 4),
-				RightKnee = V(-70, 0, 0),
-				LeftHip = V(-20, 0, -4),
-				LeftKnee = V(-55, 0, 0),
-			}
-		end
-		return {
-			Root = V(-42, 0, 0),
-			Neck = V(36, 0, 0),
-			RightShoulder = V(-55, 0, 22),
-			RightElbow = V(12, 0, 0),
-			LeftShoulder = V(-65, 0, -22),
-			RightHip = V(62, 0, 3),
-			RightKnee = V(-95, 0, 0),
-			LeftHip = V(-32, 0, -3),
-			LeftKnee = V(-25, 0, 0),
-		}
-	elseif state == "wall" then
-		local out = wallSide
-		return {
-			Root = V(-15, 0, out * 22),
-			Neck = V(15, out * 15, -out * 12),
-			RightShoulder = V(-35, 0, if out < 0 then 95 else 20),
-			LeftShoulder = V(-35, 0, if out > 0 then -95 else -20),
-			RightHip = V(15 + s * 55, 0, 0),
-			RightKnee = V(-20 - math.max(0, c) * 80, 0, 0),
-			LeftHip = V(15 - s * 55, 0, 0),
-			LeftKnee = V(-20 - math.max(0, -c) * 80, 0, 0),
-		}
-	elseif state == "land" then
-		return {
-			Root = V(-22, 0, 0),
-			Neck = V(18, 0, 0),
-			RightShoulder = V(25, 0, 45),
-			LeftShoulder = V(40, 0, -30),
-			RightHip = V(95, 0, 14),
-			RightKnee = V(-115, 0, 0),
-			LeftHip = V(-15, 0, -14),
-			LeftKnee = V(-100, 0, 0),
-		}
-	end
-	return {}
-end
-
-local JOINTS = {
-	"Root",
-	"Waist",
-	"Neck",
-	"RightShoulder",
-	"RightElbow",
-	"LeftShoulder",
-	"LeftElbow",
-	"RightHip",
-	"RightKnee",
-	"LeftHip",
-	"LeftKnee",
-}
-local IS_JOINT: { [string]: boolean } = {}
-for _, name in JOINTS do
-	IS_JOINT[name] = true
-end
-
--- what char:FindFirstChild(name, true) gives for each joint name, looked up again only after an instance with that
--- name joins or leaves the character (an outfit change swaps the body parts)
-local jointChar: Model? = nil
-local found: { [string]: Instance | false } = {}
-local jointWatch: { RBXScriptConnection } = {}
-local function jointOf(char: Model, name: string): Instance?
-	if jointChar ~= char then
-		jointChar = char
-		table.clear(found)
-		for _, c in jointWatch do
-			c:Disconnect()
-		end
-		table.clear(jointWatch)
-		local function changed(d: Instance)
-			if IS_JOINT[d.Name] then
-				table.clear(found)
-			end
-		end
-		table.insert(jointWatch, char.DescendantAdded:Connect(changed))
-		table.insert(jointWatch, char.DescendantRemoving:Connect(changed))
-	end
-	local hit = found[name]
-	if hit == nil then
-		hit = char:FindFirstChild(name, true) or false
-		found[name] = hit
-	end
-	return hit or nil
+Traversal.spend = spend
+Traversal.jumpHeld = jumpHeld
+Traversal.dust = dust
+Traversal.freed = function()
+	airTime, jumped, usedDouble, fallSpeed = 0.13, true, false, 0
 end
 
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
-local wallChar: Model? = nil
+wallParams.RespectCanCollide = true
 local WALL_SIDES = { 1, -1 }
+local lastChar: Model? = nil
 local saidStamina: number? = nil
+local saidOwner: string? = nil
+local touchHeld = false
+-- what the others were last told: wall and glide go on until something else is said
+local saidHold: string? = nil
+
+local function landed(root: BasePart, hum: Humanoid, moving: boolean)
+	local hard = airTime > 0.3 and fallSpeed < -70
+	if airTime > 0.12 then
+		dust(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
+	end
+	if hard then
+		once = { name = "land_heavy", time = 0 }
+		ring(root.Position - Vector3.new(0, 2.8, 0), Vector3.yAxis, 10)
+	elseif airTime > 0.12 and not moving then
+		once = { name = "land", time = 0 }
+	elseif airTime > 0.12 and MoveSampler.get("land_run").clip then
+		-- without a drawn clip the legs start running at once, a stand-in would only make them slide
+		once = { name = "land_run", time = 0 }
+	else
+		once = nil
+	end
+	if once then
+		BodyPose.cut(0.04)
+	end
+	if os.clock() <= jumpKeep then
+		jumpKeep = -math.huge
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end
 
 RunService.PreSimulation:Connect(function(dt: number)
-	local char, root, hum = parts()
-	if not (char and root and hum) or hum.Health <= 0 then
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (char and root and hum) then
+		now = nil
 		return
 	end
-	local grounded = hum.FloorMaterial ~= Enum.Material.Air
+	if lastChar ~= char then
+		lastChar = char
+		wallParams.FilterDescendantsInstances = { char }
+		Traversal.stop(nil)
+		once, state, saidHold, saidOwner = nil, "none", nil, nil
+		flip, dashTime, airTime, wallSide = 0, 0, 0, 0
+	end
+	if hum.Health <= 0 then
+		if Traversal.busy() then
+			Traversal.stop(nil)
+		end
+		now = nil
+		return
+	end
+	local grounded = hum.FloorMaterial ~= Enum.Material.Air and not Traversal.busy()
 	local velocity = root.AssemblyLinearVelocity
-	local flat = velocity * Vector3.new(1, 0, 1)
-	local moving = hum.MoveDirection.Magnitude > 0.1
-	local combat = inCombatZone(root.Position)
+	local flat = velocity * FLAT
+	local move = hum.MoveDirection * FLAT
+	local moving = move.Magnitude > 0.1
 	if stamina <= 1 then
 		exhausted = true
 	elseif stamina > 30 then
@@ -411,47 +406,86 @@ RunService.PreSimulation:Connect(function(dt: number)
 			)
 		)
 
-	if grounded then
-		if airTime > 0.3 and fallSpeed < -70 then
-			land = 0.35
-			ring(root.Position - Vector3.new(0, 2.8, 0), Vector3.yAxis, 10)
-			flash()
+	local held = touch() and hum.Jump
+	if held and not touchHeld then
+		pressJump()
+	end
+	touchHeld = held
+
+	local ladder = not Traversal.busy() and Ladder.step(root, hum, dt)
+	now = {
+		char = char,
+		root = root,
+		hum = hum,
+		move = move,
+		grounded = grounded or hum.FloorMaterial ~= Enum.Material.Air and Traversal.owner() == "roll",
+		sprinting = sprinting,
+		carried = ladder or dashTime > 0 or hum.Sit or hum.PlatformStand,
+		claims = claims(char),
+	}
+	local at = now :: Traversal.Now
+	local was = Traversal.busy()
+	Traversal.step(at, dt)
+	local busy = Traversal.busy()
+	if busy and not was then
+		once, dashTime, flip = nil, 0, 0
+	end
+
+	if busy or was then
+		-- its own way: no falling is counted and the ground is new when it ends
+		wallSide, wallTime = 0, 0
+		if busy then
+			airTime, fallSpeed, usedDouble, jumped = 0, 0, false, false
 		end
-		airTime, usedDouble, wallSide, wallTime, fallSpeed = 0, false, 0, 0, 0
+	elseif grounded then
+		if airTime > 0 then
+			landed(root, hum, moving)
+		end
+		airTime, usedDouble, wallSide, wallTime, fallSpeed, jumped = 0, false, 0, 0, 0, false
 	else
+		if airTime == 0 and velocity.Y > 20 * ((workspace:GetAttribute("LabSpeed") :: number?) or 1) then
+			jumped = true
+			takeOff()
+			dust(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
+		end
 		airTime += dt
 		fallSpeed = math.min(velocity.Y, fallSpeed * 0.9)
 	end
 
 	-- wall run
 	wallSide = 0
-	if not grounded and not combat and stamina > 0 and airTime > 0.15 and moving and wallTime < 1.6 then
-		if wallChar ~= char then
-			wallChar = char
-			wallParams.FilterDescendantsInstances = { char }
-		end
+	local loose = not grounded and not busy and not ladder
+	if loose and stamina > 0 and airTime > 0.15 and moving and wallTime < 1.6 and dashTime <= 0 then
 		for _, side in WALL_SIDES do
 			local hit = workspace:Raycast(root.Position, root.CFrame.RightVector * side * 3.2, wallParams)
-			if hit and hit.Instance.CanCollide and math.abs(hit.Normal.Y) < 0.2 then
+			if hit and math.abs(hit.Normal.Y) < 0.2 then
 				wallSide = side
 				wallTime += dt
 				usedDouble = false
 				root.AssemblyLinearVelocity = Vector3.new(flat.X, 2 - wallTime * 6, flat.Z)
+				-- along the wall, whatever the camera looks at
+				local along = flat - hit.Normal * flat:Dot(hit.Normal)
+				along *= FLAT
+				if along.Magnitude > 4 then
+					Traversal.face(along.Unit)
+				end
 				break
 			end
 		end
 	end
+	if state == "wall" and wallSide == 0 and not busy then
+		Traversal.face(nil)
+	end
 
-	local gliding = not grounded
-		and not combat
+	local gliding = loose
 		and stamina > 0
 		and wallSide == 0
 		and usedDouble
 		and flip <= 0
-		and jump:GetState() == true
+		and jumpHeld()
 		and velocity.Y < 0
 	if gliding then
-		local look = (camera.CFrame.LookVector * Vector3.new(1, 0, 1))
+		local look = (camera.CFrame.LookVector * FLAT)
 		if look.Magnitude > 0.01 then
 			local forward = flat:Lerp(look.Unit * 52, math.min(1, dt * 3))
 			root.AssemblyLinearVelocity = Vector3.new(forward.X, math.max(velocity.Y, -12), forward.Z)
@@ -484,15 +518,22 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 
 	flip = math.max(0, flip - dt)
-	rollTime = math.max(0, rollTime - dt)
-	land = math.max(0, land - dt)
+	local playing = once
+	if playing then
+		playing.time += dt * ((workspace:GetAttribute("LabSpeed") :: number?) or 1)
+		if playing.time >= MoveSampler.get(playing.name, player:GetAttribute("WeaponType") :: string?).length then
+			once = nil
+			BodyPose.cut(0.08)
+		end
+	end
 
-	local state = if dashTime > 0
-		then "dash"
+	state = if busy
+		then Traversal.owner() :: string
+		elseif dashTime > 0 then "dash"
 		elseif wallSide ~= 0 then "wall"
 		elseif gliding then "glide"
 		elseif not grounded and airTime > 0.1 then (if velocity.Y > 0 then "rise" else "fall")
-		elseif land > 0 then "land"
+		elseif once and once.name == "land_heavy" then "land"
 		elseif sprinting then "sprint"
 		else "none"
 	-- walking and running on the ground are drawn by Combat, see Locomotion
@@ -501,54 +542,95 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	phase += dt * (if state == "wall" then 17 else 13)
 
-	local fast = state == "dash" or state == "glide" or state == "wall" or state == "sprint" or flip > 0
+	local hold = if state == "wall" or state == "glide" then state else nil
+	if hold ~= saidHold then
+		if hold then
+			Traversal.send(hold, nil, if hold == "wall" then wallSide else nil)
+		elseif not busy and dashTime <= 0 and flip <= 0 then
+			Traversal.send("stop")
+		end
+		saidHold = hold
+	end
+
+	local fast = state == "dash" or hold ~= nil or state == "sprint" or state == "roll" or busy or flip > 0
 	for _, t in trails do
 		t.Enabled = fast
 	end
+end)
 
-	local goal = target(state)
-	local blend = 1 - math.exp(-dt * 16)
+-- the poses that are not clips swing on springs, which gives each limb a little follow-through
+local pose: { [string]: Vector3 } = {}
+local speeds: { [string]: Vector3 } = {}
+local function swing(name: string, dt: number)
+	local goal = AirPoses.target(name, { side = wallSide, way = dashLocal, phase = phase })
 	local step = math.min(dt, 1 / 30)
-
-	local busy = char:GetAttribute("Attacking") == true
-	weight += ((if state == "none" or state == "sprint" or busy then 0 else 1) - weight) * blend
-	-- springs give each limb a little follow-through instead of snapping
-	for _, name in JOINTS do
-		local want = goal[name] or Vector3.zero
-		local x = pose[name] or want
-		local v = speeds[name] or Vector3.zero
+	for _, joint in AirPoses.JOINTS do
+		local want = goal[joint] or Vector3.zero
+		local x, v = pose[joint] or want, speeds[joint] or Vector3.zero
 		v += ((want - x) * 260 - v * 28) * step
-		pose[name], speeds[name] = x + v * step, v
+		pose[joint], speeds[joint] = x + v * step, v
 	end
-	lift += ((if state == "land" then -1.1 else 0) - lift) * blend
-	if busy then
-		return
+end
+
+local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlayer.Turns?
+	local root = rig.joints.Root.instance:FindFirstAncestorOfClass("Model")
+	local at = now
+	if not at or root ~= at.char then
+		return nil
 	end
-	if weight < 0.01 then
-		return
-	end
-	for _, name in JOINTS do
-		local joint = jointOf(char, name)
-		if joint and (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) then
-			local j = joint :: any
-			local p = pose[name]
-			local cf = CFrame.fromEulerAnglesYXZ(math.rad(p.X), math.rad(p.Y), math.rad(p.Z))
-			if name == "Root" then
-				local spin = if flip > 0 then -(1 - flip / 0.45) * math.pi * 2 else 0
-				local roll = if rollTime > 0 then (1 - rollTime / 0.4) * math.pi * 2 else 0
-				j.Transform = j.Transform:Lerp(CFrame.new(0, lift, 0) * cf, weight) * CFrame.Angles(spin, 0, roll)
-			else
-				j.Transform = j.Transform:Lerp(cf, weight)
-			end
+	local weapon = player:GetAttribute("WeaponType") :: string?
+	swing(
+		if state == "dash"
+				or state == "wall"
+				or state == "glide"
+				or state == "rise"
+				or state == "fall"
+			then state
+			elseif flip > 0 then "rise"
+			else "none",
+		dt
+	)
+	if owner == "roll" or (owner == "traversal" and Traversal.owner() == "traversal") then
+		return Traversal.pose(rig, at.root.CFrame)
+	elseif owner == "traversal" then
+		return AirPoses.turns(pose, 0, if flip > 0 then 1 - flip / AirPoses.FLIP else 0)
+	elseif owner == "air" then
+		local playing = once
+		if playing then
+			return MoveSampler.turns(rig, playing.name, playing.time, weapon)
+		elseif MoveSampler.get(state, weapon).clip then
+			return MoveSampler.turns(rig, state, airTime, weapon)
 		end
+		return AirPoses.turns(pose, 0, 0)
 	end
+	return nil
+end
+
+BodyPose.start(function(): BodyOwner.Claims
+	local at = now
+	if not at then
+		return { ground = true }
+	end
+	local out = claims(at.char)
+	if Traversal.holds() then
+		out.attack = false
+	end
+	return out
+end, function(owner, rig, dt)
+	local at = now
+	if at and saidOwner ~= owner then
+		saidOwner = owner
+		at.char:SetAttribute("BodyOwner", owner)
+	end
+	return draw(owner, rig, dt)
 end)
 
 -- field of view is held at 70 and only opens up with speed; the camera also drifts back a little
 local smoothRush = 0
 local saidRush: number? = nil
 RunService.PreRender:Connect(function(dt: number)
-	local _, root = parts()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
@@ -571,57 +653,18 @@ RunService.PreRender:Connect(function(dt: number)
 	end
 end)
 
-player.CharacterAdded:Connect(rig)
+player.CharacterAdded:Connect(addTrails)
 if player.Character then
-	task.spawn(rig, player.Character)
+	task.spawn(addTrails, player.Character)
 end
 player.CharacterAppearanceLoaded:Connect(function(char)
 	task.wait(1)
-	rig(char)
+	addTrails(char)
 end)
 game:GetService("ReplicatedStorage"):WaitForChild("ChangeLook")
 player:GetAttributeChangedSignal("Outfit"):Connect(function()
 	task.wait(3)
 	if player.Character then
-		rig(player.Character)
-	end
-end)
-
--- ladders: walk into one to go up. Connected last so it wins over wall running and gliding
-local CollectionService = game:GetService("CollectionService")
--- kept in step with the tag instead of calling GetTagged every frame; same order as GetTagged for ladders seen at start
-local ladders: { Instance } = CollectionService:GetTagged("Ladder")
-CollectionService:GetInstanceAddedSignal("Ladder"):Connect(function(ladder)
-	if not table.find(ladders, ladder) then
-		table.insert(ladders, ladder)
-	end
-end)
-CollectionService:GetInstanceRemovedSignal("Ladder"):Connect(function(ladder)
-	local i = table.find(ladders, ladder)
-	if i then
-		table.remove(ladders, i)
-	end
-end)
-RunService.PreSimulation:Connect(function(dt: number)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not (root and hum) or hum.MoveDirection.Magnitude < 0.1 then
-		return
-	end
-	for _, tagged in ladders do
-		local ladder = tagged :: BasePart
-		local at = ladder.CFrame:PointToObjectSpace(root.Position)
-		-- it lets go a little above the top, so you clear the deck edge
-		local near = math.abs(at.X) < 2.2 and math.abs(at.Z) < 2.5 and math.abs(at.Y) < ladder.Size.Y / 2 + 3
-		local side = if at.Z < 0 then -1 else 1
-		local towards = hum.MoveDirection:Dot(ladder.CFrame.LookVector * side) > 0.3
-		if near and towards then
-			-- hold the body against the rungs, or walking carries it straight through
-			local held = ladder.CFrame * CFrame.new(at.X, at.Y + 20 * dt, side * 1.3)
-			root.CFrame = root.CFrame.Rotation + held.Position
-			root.AssemblyLinearVelocity = Vector3.new(0, 20, 0)
-			hum:ChangeState(Enum.HumanoidStateType.Climbing)
-		end
+		addTrails(player.Character)
 	end
 end)

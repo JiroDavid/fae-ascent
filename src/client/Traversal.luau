@@ -1,0 +1,573 @@
+--!strict
+-- the moves in which your body goes a way of its own: the dodge roll, vaults, ledges and hops between markers.
+-- Movement.client runs step once per physics step and asks what the keys do; BodyPose asks for the pose.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Net = require(Shared.Net)
+local BodyOwner = require(Shared.Rules.BodyOwner)
+local Dodge = require(Shared.Rules.Dodge)
+local Traverse = require(Shared.Rules.Traverse)
+local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
+local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
+local Probe = require(script.Parent:WaitForChild("Probe"))
+local Rig = require(script.Parent:WaitForChild("Rig"))
+local Warp = require(script.Parent:WaitForChild("Warp"))
+
+local Traversal = {}
+
+local player = Players.LocalPlayer
+local remote = Net.event("Traverse")
+local UP, FLAT = Vector3.yAxis, Vector3.new(1, 0, 1)
+local State = Enum.HumanoidStateType
+
+-- how often it feels for walls and looks for markers
+local SCAN, LOOK = 1 / 15, 1 / 10
+-- seconds before the end of a move from which the next jump is kept
+local KEEP = 0.25
+-- after letting go of a ledge it is not taken again at once
+local LET_GO = 0.4
+local PUSH_BACK, PUSH_UP = 24, 50
+-- seconds in which the body turns into the way of a move, and back to the camera after it
+local TURN_IN, TURN_BACK = 0.07, 0.12
+
+-- what Movement.client knows about this step
+export type Now = {
+	char: Model,
+	root: BasePart,
+	hum: Humanoid,
+	-- the way of the stick, flat, zero at rest
+	move: Vector3,
+	grounded: boolean,
+	sprinting: boolean,
+	-- on a ladder or in a dash
+	carried: boolean,
+	claims: BodyOwner.Claims,
+}
+
+type Roll = { clip: string, time: number, way: Vector3, from: Vector3, face: Vector3 }
+type Hang = { lip: CFrame, at: CFrame, into: Vector3, depth: number, part: Instance, time: number }
+
+local run: Warp.Run? = nil
+local after: ((Now) -> ())? = nil
+local hang: Hang? = nil
+local roll: Roll? = nil
+-- a pose that plays on while the body is free again
+local tail: { name: string, time: number }? = nil
+local marker: Probe.Marker? = nil
+
+local rolls = Dodge.new()
+local rollKeep, jumpKeep = -math.huge, -math.huge
+local noGrab, pushed = 0, -math.huge
+local scanned, looked = 0, 0
+local leftFoot = false
+local jumpLocked = false
+
+-- Movement.client fills these in
+Traversal.spend = function(_: number): boolean
+	return false
+end
+Traversal.jumpHeld = function(): boolean
+	return false
+end
+-- the body is in the air again with a fresh second jump
+Traversal.freed = function() end
+Traversal.dust = function(_: Vector3) end
+
+local function speed(): number
+	return (workspace:GetAttribute("LabSpeed") :: number?) or 1
+end
+
+local function weapon(): string?
+	return player:GetAttribute("WeaponType") :: string?
+end
+
+local function send(id: string, at: Vector3?, value: number?)
+	remote:FireServer(id, at, value)
+end
+Traversal.send = send
+
+-- the camera turns the body to where it looks on every frame. During a move it faces its way instead, and turns back
+-- in a moment once the move is over
+local facing: Vector3? = nil
+local shown: CFrame? = nil
+local facingOver = math.huge
+local turnedFrom, turned = CFrame.identity, 0
+function Traversal.face(way: Vector3?)
+	if way then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not facing and root then
+			turnedFrom, turned = root.CFrame.Rotation, 0
+		end
+		facing = way
+		shown = CFrame.lookAlong(Vector3.zero, way)
+	elseif facing then
+		facing, facingOver = nil, 0
+	end
+end
+RunService:BindToRenderStep("MoveFacing", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
+	local want = shown
+	if not want or (not facing and facingOver >= TURN_BACK) then
+		return
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	if facing then
+		turned += dt * speed()
+		local x = math.clamp(turned / TURN_IN, 0, 1)
+		root.CFrame = turnedFrom:Lerp(want, x * x * (3 - 2 * x)) + root.Position
+	else
+		facingOver += dt
+		local x = math.clamp(facingOver / TURN_BACK, 0, 1)
+		root.CFrame = want:Lerp(root.CFrame.Rotation, x * x * (3 - 2 * x)) + root.Position
+	end
+end)
+
+local function lockJump(hum: Humanoid, on: boolean)
+	if jumpLocked ~= on then
+		jumpLocked = on
+		hum:SetStateEnabled(State.Jumping, not on)
+	end
+end
+
+-- a new life, or the body belongs to somebody else (a finisher, a blow): whatever was going on is over
+function Traversal.stop(hum: Humanoid?)
+	local held = run ~= nil or hang ~= nil
+	if held or roll then
+		send("stop")
+	end
+	run, after, hang, roll, tail, marker = nil, nil, nil, nil, nil, nil
+	rollKeep, jumpKeep = -math.huge, -math.huge
+	Traversal.face(nil)
+	if hum then
+		lockJump(hum, false)
+		if held then
+			hum:ChangeState(State.Freefall)
+		end
+	else
+		jumpLocked = false
+	end
+end
+
+-- the body is being moved: nothing else may set its speed
+function Traversal.busy(): boolean
+	return run ~= nil or hang ~= nil or roll ~= nil
+end
+
+function Traversal.owner(): BodyOwner.Owner?
+	return if roll then "roll" elseif run or hang or tail then "traversal" else nil
+end
+
+-- an attack pressed early in a roll waits for its way out
+function Traversal.holds(): boolean
+	return roll ~= nil and roll.time < Dodge.EXIT
+end
+
+function Traversal.name(): string?
+	local r, m, t = roll, run, tail
+	return if r then r.clip elseif m then m.name elseif hang then "hang_idle" elseif t then t.name else nil
+end
+
+function Traversal.pose(rig: Rig.Rig, root: CFrame): ClipPlayer.Turns?
+	local r, m, h, t = roll, run, hang, tail
+	if r then
+		return MoveSampler.turns(
+			rig,
+			r.clip,
+			r.time / Dodge.LENGTH * MoveSampler.get(r.clip, weapon()).length,
+			weapon()
+		)
+	elseif m then
+		return Warp.pose(rig, m.name, m.time / m.stretch, root, m.lip, m.weapon)
+	elseif h then
+		return Warp.pose(rig, "hang_idle", h.time, root, h.lip, weapon())
+	elseif t then
+		return MoveSampler.turns(rig, t.name, t.time, weapon())
+	end
+	return nil
+end
+
+local function begin(
+	now: Now,
+	name: string,
+	face: Vector3,
+	targets: { [string]: CFrame },
+	arc: Traverse.Arc?,
+	done: (Now) -> ()
+)
+	hang, tail = nil, nil
+	now.hum:ChangeState(State.Physics)
+	lockJump(now.hum, true)
+	run = Warp.start({
+		name = name,
+		root = now.root,
+		rig = BodyPose.rig(),
+		weapon = weapon(),
+		targets = targets,
+		face = face,
+		speed = speed(),
+		arc = arc,
+		way = face,
+	})
+	after = done
+	marker, looked = nil, 0
+	Traversal.face((run :: Warp.Run).face.LookVector)
+	BodyPose.cut(BodyOwner.blend("traversal"))
+end
+
+-- hands the body back to the engine
+local function free(now: Now, state: Enum.HumanoidStateType, velocity: Vector3)
+	Traversal.face(nil)
+	now.hum:ChangeState(state)
+	now.root.AssemblyLinearVelocity = velocity * speed()
+end
+
+local function lookFor(now: Now, from: Vector3)
+	local current = marker
+	marker = Probe.marker(
+		now.char,
+		from,
+		Probe.stand(now.root, now.hum),
+		now.move,
+		workspace.Gravity / speed() ^ 2,
+		if current then current.perch else nil
+	)
+end
+
+local hop: (Now) -> boolean
+
+-- on its feet on top of something, still going where the stick points
+local function stand(now: Now, clip: string?)
+	if os.clock() <= jumpKeep then
+		jumpKeep = -math.huge
+		if hop(now) then
+			return
+		end
+		free(now, State.Running, now.move * now.hum.WalkSpeed)
+		lockJump(now.hum, false)
+		now.hum:ChangeState(State.Jumping)
+		return
+	end
+	free(now, State.Running, now.move * now.hum.WalkSpeed)
+	if clip then
+		tail = { name = clip, time = 0 }
+		BodyPose.cut(0.04)
+	end
+end
+
+-- to the marker that is meant, false when there is none in reach
+function hop(now: Now): boolean
+	lookFor(now, now.root.Position)
+	local to = marker
+	if not to then
+		return false
+	end
+	Traversal.dust(now.root.Position - UP * Probe.stand(now.root, now.hum))
+	send("hop", to.at, to.arc.time)
+	begin(now, "hop", to.way, { foot = CFrame.lookAlong(to.at, to.way) }, to.arc, function(later)
+		Traversal.dust(to.at)
+		stand(later, "hop_land")
+	end)
+	return true
+end
+
+local function mantle(now: Now, lip: CFrame, into: Vector3, depth: number)
+	local top = lip.Position + into * math.clamp(depth / 2, 0.8, 1.2)
+	send("mantle", lip.Position)
+	begin(now, "mantle", into, { hand = lip, foot = CFrame.lookAlong(top, into) }, nil, function(later)
+		stand(later, nil)
+	end)
+end
+
+local function vault(now: Now, edge: Probe.Ledge)
+	leftFoot = not leftFoot
+	local name = if leftFoot then "vault_l" else "vault_r"
+	local fast = math.max((now.root.AssemblyLinearVelocity * FLAT).Magnitude / speed(), 18)
+	local thin = edge.depth < Traverse.DEPTH
+	-- as far as it would have run in that time, but onto the top or clear of the far side
+	local least = if thin then edge.depth + 1.3 else 1.2
+	local most = if thin then edge.depth + 3 else math.max(1.2, edge.depth - 0.4)
+	local far = math.clamp(fast * MoveSampler.get(name, weapon()).length - edge.gap, least, most)
+	local foot = CFrame.lookAlong(edge.lip.Position + edge.into * far + UP * 0.05, edge.into)
+	send(name, edge.lip.Position)
+	begin(now, name, edge.into, { hand = edge.lip, foot = foot }, nil, function(later)
+		if thin then
+			free(later, State.Freefall, edge.into * fast)
+			Traversal.freed()
+		elseif os.clock() <= jumpKeep then
+			stand(later, nil)
+		else
+			free(later, State.Running, edge.into * fast)
+		end
+	end)
+end
+
+local function grab(now: Now, edge: Probe.Ledge)
+	send("hang", edge.lip.Position)
+	begin(now, "hang_in", edge.into, { hand = edge.lip }, nil, function(later)
+		hang = {
+			lip = edge.lip,
+			at = later.root.CFrame,
+			into = edge.into,
+			depth = edge.depth,
+			part = edge.part,
+			time = 0,
+		}
+	end)
+end
+
+local function letGo(now: Now, velocity: Vector3)
+	hang, noGrab = nil, os.clock() + LET_GO
+	free(now, State.Freefall, velocity)
+	Traversal.freed()
+end
+
+local function startRoll(now: Now): boolean
+	local clock = os.clock()
+	if not Dodge.ready(rolls, clock) or not Traversal.spend(Dodge.COST) then
+		return false
+	end
+	Dodge.begin(rolls, clock)
+	rollKeep = -math.huge
+	local look = (now.root.CFrame.LookVector * FLAT).Unit
+	local push = now.root.CFrame:VectorToObjectSpace(now.move)
+	local clip, turn = Dodge.pick(push.X, push.Z)
+	local way = if now.move.Magnitude > 0.1 then now.move.Unit else -look
+	local face = CFrame.Angles(0, turn, 0):VectorToWorldSpace(look)
+	tail = nil
+	roll = { clip = clip, time = 0, way = way, from = now.root.Position, face = face }
+	lockJump(now.hum, true)
+	Traversal.face(face)
+	Traversal.dust(now.root.Position - UP * Probe.stand(now.root, now.hum))
+	BodyPose.cut(BodyOwner.blend("roll"))
+	-- for Combat.client: when a swing may start (os.clock), and that the recovery of the last one is cut short
+	now.char:SetAttribute("AttackFrom", clock + Dodge.EXIT / speed())
+	now.char:SetAttribute("MoveCut", clock)
+	send(clip)
+	return true
+end
+
+-- the roll key. Too early it is kept for a moment
+function Traversal.roll()
+	if player:GetAttribute("UIOpen") ~= true then
+		rollKeep = os.clock() + Dodge.BUFFER
+	end
+end
+
+-- the jump key, true when it was one of these moves
+function Traversal.jump(now: Now): boolean
+	local clock = os.clock()
+	if hang then
+		if not hop(now) then
+			local into = (hang :: Hang).into
+			letGo(now, UP * PUSH_UP - into * PUSH_BACK)
+			tail = { name = "push_off", time = 0 }
+			BodyPose.cut(0.05)
+			send("push_off")
+		end
+		return true
+	end
+	local m = run
+	if m then
+		if m.length - m.time <= KEEP then
+			jumpKeep = clock + KEEP * 1.5 / speed()
+		end
+		return true
+	end
+	if roll then
+		if (roll :: Roll).time > Dodge.LENGTH - Traverse.BUFFER then
+			jumpKeep = clock + Traverse.BUFFER * 1.5 / speed()
+		end
+		return true
+	end
+	if now.carried or not BodyOwner.allows(now.claims, "traversal") then
+		return false
+	end
+	if hop(now) then
+		return true
+	end
+	if now.grounded and now.move.Magnitude > 0.1 then
+		local edge = Probe.ledge(now.char, now.root, now.hum, now.move.Unit, 2.5, true)
+		if edge and edge.kind == "vault" then
+			vault(now, edge)
+			return true
+		end
+	end
+	return false
+end
+
+local function rolling(now: Now, r: Roll, dt: number)
+	local s = speed()
+	-- a swing pressed in the first part has waited for this
+	if r.time >= Dodge.LENGTH or (r.time >= Dodge.EXIT and now.claims.attack) then
+		roll = nil
+		Traversal.face(nil)
+		lockJump(now.hum, false)
+		local v = now.root.AssemblyLinearVelocity
+		now.root.AssemblyLinearVelocity = r.way * Dodge.OUT * s + UP * v.Y
+		if os.clock() <= jumpKeep and now.grounded then
+			jumpKeep = -math.huge
+			now.hum:ChangeState(State.Jumping)
+		end
+		return
+	end
+	r.time += dt * s
+	-- the speed that makes up for whatever friction or a slope took in the step before, but no burst out of a corner
+	local come = ((now.root.Position - r.from) * FLAT):Dot(r.way)
+	local want = Dodge.travelled(r.time)
+	local usual = (want - Dodge.travelled(r.time - dt * s)) / dt
+	local fast = math.clamp((want - come) / dt, 0, usual * 1.5)
+	now.root.AssemblyLinearVelocity = r.way * fast + UP * now.root.AssemblyLinearVelocity.Y
+end
+
+local function hanging(now: Now, h: Hang, dt: number)
+	h.time += dt * speed()
+	-- the weight sinks into the arms
+	local sunk = 0.3 * Traverse.ease(h.time, 0, 0.1)
+	now.root.CFrame = h.at - UP * sunk
+	now.root.AssemblyLinearVelocity = UP * workspace.Gravity * dt / 2
+	now.root.AssemblyAngularVelocity = Vector3.zero
+	local part = h.part :: BasePart
+	local towards = now.move:Dot(h.into)
+	if not part:IsDescendantOf(workspace) or now.claims.attack or towards < -0.5 then
+		letGo(now, h.into * -4)
+		send("stop")
+	elseif towards > 0.5 then
+		mantle(now, h.lip, h.into, h.depth)
+	end
+end
+
+-- walls ahead: a sprint goes over low ones by itself, in the air every edge in reach is taken
+local function feel(now: Now)
+	local moving = now.move.Magnitude > 0.1
+	local velocity = now.root.AssemblyLinearVelocity
+	if now.grounded and not (now.sprinting and moving) then
+		return
+	end
+	local way = if moving then now.move.Unit else (now.root.CFrame.LookVector * FLAT).Unit
+	local reach = if now.grounded then 2.5 + (velocity * FLAT).Magnitude * 0.06 else 2.5
+	local edge = Probe.ledge(now.char, now.root, now.hum, way, reach, moving)
+	if not edge then
+		return
+	end
+	if edge.kind == "vault" then
+		if moving then
+			vault(now, edge)
+		end
+	elseif now.grounded then
+		return
+	elseif edge.kind == "mantle" then
+		mantle(now, edge.lip, edge.into, edge.depth)
+	elseif edge.kind == "hang" and (os.clock() - pushed < 0.35 or velocity:Dot(way) > 4) then
+		-- nobody who only falls past a wall is caught by it
+		grab(now, edge)
+	end
+end
+
+function Traversal.step(now: Now, dt: number)
+	local clock = os.clock()
+	local s = speed()
+	if now.move.Magnitude > 0.1 then
+		pushed = clock
+	end
+	if now.claims.finisher or now.claims.hurt then
+		if Traversal.busy() or tail then
+			Traversal.stop(now.hum)
+		end
+		return
+	end
+	local t = tail
+	if t then
+		t.time += dt * s
+		if t.time >= MoveSampler.get(t.name, weapon()).length then
+			tail = nil
+			BodyPose.cut(BodyOwner.blend("ground"))
+		end
+	end
+	if not run and not hang and not roll then
+		if clock <= rollKeep and now.grounded and not now.carried and BodyOwner.allows(now.claims, "roll") then
+			startRoll(now)
+		end
+		-- a held key must not jump right after a hop has landed
+		if jumpLocked and not roll and not Traversal.jumpHeld() then
+			lockJump(now.hum, false)
+		end
+	end
+
+	if roll then
+		rolling(now, roll :: Roll, dt)
+	elseif run then
+		local m = run :: Warp.Run
+		if not Warp.step(m, dt) then
+			local done = after
+			run, after = nil, nil
+			if done then
+				done(now)
+			end
+			-- straight on into the next move, without a step in which nothing happens
+			local following = run :: Warp.Run?
+			if following then
+				Warp.step(following, dt)
+			end
+		end
+	elseif hang then
+		hanging(now, hang :: Hang, dt)
+	elseif
+		not now.carried
+		and clock >= noGrab
+		and clock - scanned >= SCAN
+		and BodyOwner.allows(now.claims, "traversal")
+	then
+		scanned = clock
+		feel(now)
+	end
+
+	if clock - looked >= LOOK then
+		looked = clock
+		local m = run
+		if player:GetAttribute("UIOpen") == true or now.carried or (m and m.name ~= "hop") then
+			marker = nil
+		else
+			-- in flight it already shows where to go from the landing
+			lookFor(now, if m then Warp.at(m, m.length).Position else now.root.Position)
+		end
+	end
+end
+
+-- one small diamond on the marker that the jump key would take
+do
+	local gui = Instance.new("BillboardGui")
+	gui.Name, gui.ResetOnSpawn = "PerchMarker", false
+	gui.Size, gui.AlwaysOnTop, gui.LightInfluence = UDim2.fromOffset(26, 26), true, 0
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.2, 0)
+	gui.Enabled = false
+	local diamond = Instance.new("Frame")
+	diamond.AnchorPoint, diamond.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	diamond.Size, diamond.Rotation = UDim2.fromOffset(13, 13), 45
+	diamond.BackgroundColor3, diamond.BorderSizePixel = Color3.fromRGB(246, 243, 232), 0
+	diamond.Parent = gui
+	local edge = Instance.new("UIStroke")
+	edge.Color, edge.Thickness, edge.Transparency = Color3.fromRGB(40, 44, 58), 1.5, 0.25
+	edge.Parent = diamond
+	task.spawn(function()
+		gui.Parent = player:WaitForChild("PlayerGui")
+	end)
+	RunService.PreRender:Connect(function()
+		local to = marker
+		local perch = if to and to.perch.Parent then to.perch else nil
+		if gui.Adornee ~= perch then
+			gui.Adornee = perch :: any
+		end
+		if gui.Enabled ~= (perch ~= nil) then
+			gui.Enabled = perch ~= nil
+		end
+	end)
+end
+
+return Traversal
