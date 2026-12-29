@@ -13,7 +13,9 @@ local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Loadout = require(ReplicatedStorage.Shared.Rules.Loadout)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Rank = require(ReplicatedStorage.Shared.Rules.Rank)
 local Stamina = require(ReplicatedStorage.Shared.Rules.Stamina)
+local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Status = require(ReplicatedStorage.Shared.Rules.Status)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
@@ -21,6 +23,9 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
 local DodgeService = require(script.Parent.DodgeService)
+local FinisherService = require(script.Parent.FinisherService)
+local Aim = require(ReplicatedStorage.Shared.Rules.Aim)
+local AimService = require(script.Parent.AimService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
 local Walls = require(script.Parent.Walls)
@@ -87,6 +92,9 @@ local function burn(hitFx: RemoteEvent)
 				continue
 			end
 			for _, tick in Burn.step(fires.list, os.clock()) do
+				if MobService.deflects(model, player) then
+					continue
+				end
 				local damage = math.floor(tick * (1 + StatusService.get(model, "expose")))
 				local at = MobService.position(model) or model:GetPivot().Position
 				local kind = if fires.element == "fire" then "burn" else `tick_{fires.element}`
@@ -134,7 +142,7 @@ function CombatService.start(_mobs: Folder)
 	local hitFx = Net.event("HitFx")
 	local lastUsed: { [Player]: { [string]: number } } = {}
 	-- the last swing of everybody, and since when they have been holding the button
-	local swinging: { [Player]: { id: string, landed: boolean, dropped: boolean } } = {}
+	local swinging: { [Player]: { id: string, landed: boolean, dropped: boolean, ranked: boolean } } = {}
 	local charging: { [Player]: number } = {}
 	-- how far everybody is in their combo
 	local chains: { [Player]: { step: number, til: number } } = {}
@@ -161,6 +169,27 @@ function CombatService.start(_mobs: Folder)
 		return out
 	end
 
+	AimService.start({
+		foes = foes,
+		place = placeOf,
+		boost = StatusService.get,
+		hit = function(model: Model, player: Player, damage: number, react: string, from: Vector3, kind: string?)
+			local at = MobService.position(model)
+			MobService.hit(model, player, damage, react, from)
+			-- AimService does not say yet which of the two it was. A strike never lands from further than this
+			local shot = kind == "shot" or (kind == nil and at ~= nil and (at - from).Magnitude > Aim.ARRIVED)
+			if shot and at then
+				MobService.pierce(model)
+			end
+		end,
+		ledger = DodgeService.ledger,
+		busy = function(player: Player): boolean
+			local times = lastUsed[player]
+			return FinisherService.busy(player) or (times ~= nil and (times.busyUntil or 0) - JITTER > os.clock())
+		end,
+		began = DodgeService.cancel,
+	})
+
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
@@ -180,7 +209,8 @@ function CombatService.start(_mobs: Folder)
 			for _, player in Players:GetPlayers() do
 				local character = PlayerData.get(player)
 				local more = if character then SkillTree.bonus(character.skills, "maxMana") else 0
-				local max = math.round((95 + 5 * (player:GetAttribute("Level") or 1)) * (1 + more))
+				local extra = if character then Stats.of(character).mana else 0
+				local max = math.round((95 + 5 * (player:GetAttribute("Level") or 1) + extra) * (1 + more))
 				player:SetAttribute("MaxMana", max)
 				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 				if character and hum and hum.Health > 0 and hum.Health < hum.MaxHealth then
@@ -221,6 +251,9 @@ function CombatService.start(_mobs: Folder)
 		if not allow(player, "UseMove") or type(id) ~= "string" or not Moves[id] then
 			return
 		end
+		if FinisherService.busy(player) then
+			return
+		end
 		local character = PlayerData.get(player)
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if not character or character.weapon.id == "" or not hum or hum.Health <= 0 then
@@ -229,7 +262,7 @@ function CombatService.start(_mobs: Folder)
 		local skills = character.skills
 		local held = character.weapon.id
 		-- the kit of the race, or the combo of the weapon and what the skill tree has on the keys
-		if not Loadout.canUse(character.race, held, skills, id) then
+		if not Loadout.canUse(character.race, held, skills, id, character.level) then
 			return
 		end
 		local chain = chains[player]
@@ -298,7 +331,7 @@ function CombatService.start(_mobs: Folder)
 		local from = origin.CFrame
 		local began = os.clock()
 		local frame = from
-		local swing = { id = id, landed = false, dropped = false }
+		local swing = { id = id, landed = false, dropped = false, ranked = false }
 		swinging[player] = swing
 		local combo = not isSkill and Loadout.finishes(character.race, held, id)
 		local function land(index: number)
@@ -308,7 +341,7 @@ function CombatService.start(_mobs: Folder)
 			end
 			swing.landed = true
 			local reach = SkillTree.bonus(skills, "reach", id) + (if isSkill then 0 else Weapon.reach(held)) + further
-			local power = Progression.stats(character.level).power
+			local power = Stats.of(character).power
 			local has = {}
 			for _, stat in { "damage", "skillDamage", "comboDamage", "finisher", "execute" } do
 				has[stat] = SkillTree.bonus(skills, stat :: any, id)
@@ -376,6 +409,9 @@ function CombatService.start(_mobs: Folder)
 			-- one blow on one enemy, the same for swings, fields and summons. from is where it came from
 			local function wound(foe: StatusService.Foe, toward: Vector3, source: Vector3, pull: number?, stun: number?)
 				local model, targetHum = foe.model, foe.hum
+				if MobService.deflect(model, player, source) then
+					return
+				end
 				AnalyticsLog.step(player, "first hit")
 				local left = targetHum.Health / targetHum.MaxHealth
 				local crit = Combat.critical(critChance, critDamage, math.random())
@@ -391,6 +427,11 @@ function CombatService.start(_mobs: Folder)
 				local hitAt = placeOf(foe)
 				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, rule.element, model, crit > 1, react)
 				MobService.hit(model, player, damage, react, source)
+				-- a skill that reached a real enemy counts once towards the rank of the race, dummies do not
+				if isSkill and not swing.ranked and MobService.position(model) then
+					swing.ranked = true
+					Rank.use(character, id)
+				end
 				ignite(model, player, ticks, rule.element, rule.stack)
 				local curses = if lingering and linger then linger.curses else rule.curses
 				for _, curse in curses or {} do

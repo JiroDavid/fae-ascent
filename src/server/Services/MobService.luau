@@ -6,17 +6,20 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Bosses = require(ReplicatedStorage.Shared.Data.Bosses)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
-local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
+local Hazard = require(ReplicatedStorage.Shared.Rules.Hazard)
 local Hurt = require(ReplicatedStorage.Shared.Rules.Hurt)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local MobWire = require(ReplicatedStorage.Shared.Rules.MobWire)
 local Orbs = require(ReplicatedStorage.Shared.Rules.Orbs)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Status = require(ReplicatedStorage.Shared.Rules.Status)
 local Turns = require(ReplicatedStorage.Shared.Rules.Turns)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -26,11 +29,13 @@ local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
 local PlayerGuard = require(script.Parent.PlayerGuard)
 local Walls = require(script.Parent.Walls)
+local Hazards = require(script.Parent.Hazards)
 local ground = require(script.Parent.Ground)
 
 -- how many of each live in their field (MapLayout.hunts). The rest wait for their models; a place with its own marker
--- parts (the lab) has only what its markers ask for: workspace.MobSpots.<kind>, attribute Count
-local COUNT: { [string]: number } = { slime = 12, oni = 4 }
+-- parts (the lab) has only what its markers ask for: workspace.MobSpots.<kind>, attribute Count, also while it runs.
+-- A boss is alone in the middle of its field, which is its arena
+local COUNT: { [string]: number } = { slime = 12, oni = 4, bramble_witch = 1, thorn_golem = 1 }
 
 -- how much softer blows land while a guard from a skill is up
 local GUARD = 0.4
@@ -47,7 +52,15 @@ local THINK, SEND = 0.15, 0.1
 local REMAINS = 1.7
 local FLAT = Vector3.new(1, 0, 1)
 
+-- where a kind lives. used: the places somebody lives in, or is about to come back to
+type Field = { kind: string, centre: Vector3, radius: number, count: number, used: { [number]: boolean } }
 type Mob = {
+	field: Field?,
+	slot: number,
+	-- only a boss has one
+	fight: Boss.Fight?,
+	-- the boss that called it. It is worth nothing and goes with him
+	lord: Mob?,
 	brain: Enemy.Brain,
 	data: Mobs.Mob,
 	model: Model,
@@ -101,6 +114,8 @@ local collectOrb = Net.event("CollectOrb")
 local mobState = Net.event("MobState")
 local mobShot = Net.event("MobShot")
 local hurtFx = Net.event("Hurt")
+local mobHazard = Net.event("MobHazard")
+local deflected = Net.event("Deflect")
 local mobMove = Instance.new("UnreliableRemoteEvent")
 mobMove.Name = "MobMove"
 mobMove.Parent = mobState.Parent
@@ -168,8 +183,17 @@ local function collect(player: Player, id: unknown, kind: unknown)
 end
 
 local function reward(mob: Mob)
+	if mob.lord then
+		return
+	end
 	local kind, at = mob.brain.kind, middle(mob)
-	for _, userId in Combat.credit(mob.damage) do
+	local paid = Reward.credit(mob.damage, kind)
+	if mob.fight then
+		paid = Boss.credit(mob.fight, paid, mob.damage, now(), function(player)
+			return player.UserId
+		end)
+	end
+	for _, userId in paid do
 		local player = Players:GetPlayerByUserId(userId)
 		local character = player and PlayerData.get(player)
 		if player and character then
@@ -195,6 +219,15 @@ local function tellState(player: Player, mob: Mob)
 	local travels = b.attack ~= nil and b.locked
 	local at = Vector3.new(if travels then b.fromX else b.x, mob.y, if travels then b.fromZ else b.z)
 	mobState:FireClient(player, b.id, b.state, b.start, at, b.yaw, b.push, b.attack, b.reach, b.react, b.side, travels)
+end
+
+-- to everybody who knows of this enemy
+local function tell(remote: RemoteEvent, mob: Mob, ...: any)
+	for player, ids in known do
+		if ids[mob.brain.id] then
+			remote:FireClient(player, ...)
+		end
+	end
 end
 
 local function spread(mob: Mob)
@@ -270,6 +303,9 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	if shield and shield > now() then
 		guard -= GUARD
 	end
+	if character then
+		guard += Stats.of(character).guard
+	end
 	local stopped = raised(player, root, from)
 	if stopped then
 		blocked:FireClient(player, from, stopped == "perfect")
@@ -286,7 +322,7 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	local incoming = Status.incoming(damage, armor, weak, guard) * (if stopped then BLOCKED else 1)
 	local rest = StatusService.absorb(body, incoming)
 	if rest > 0 then
-		victim.hum:TakeDamage(rest)
+		victim.hum:TakeDamage(math.min(rest, victim.hum.Health))
 	end
 	if not stopped then
 		local state = staggers[player] or Hurt.new()
@@ -300,11 +336,12 @@ local function reaches(mob: Mob, victim: Prey): boolean
 	return math.abs(victim.at.Y - at.Y) < mob.data.height / 2 + 4 and Walls.clear(at, victim.at)
 end
 
-local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey })
+local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: number)
 	local b = mob.brain
+	local turn = if attack.shape.kind == "strip" then math.rad((attack.shape.turn or 0) * (index - 1)) else 0
 	for _, victim in prey do
 		local dx, dz = victim.at.X - b.x, victim.at.Z - b.z
-		if Enemy.inShape(attack.shape, b.yaw, dx, dz, BODY) and reaches(mob, victim) then
+		if Enemy.inShape(attack.shape, b.yaw + turn, dx, dz, BODY) and reaches(mob, victim) then
 			wound(mob, victim, middle(mob), mob.data.damage * attack.damage, attack.blow)
 		end
 	end
@@ -346,11 +383,7 @@ local function shoot(mob: Mob, attack: Mobs.Attack, prey: { Prey }, t: number)
 		damage = mob.data.damage * attack.damage,
 		blow = attack.blow,
 	})
-	for player, ids in known do
-		if ids[mob.brain.id] then
-			mobShot:FireClient(player, mob.brain.id, mob.brain.kind, mob.brain.attack, from, velocity, t)
-		end
-	end
+	tell(mobShot, mob, mob.brain.id, mob.brain.kind, mob.brain.attack, from, velocity, t)
 end
 
 local function fly(prey: { Prey }, t: number, dt: number)
@@ -375,6 +408,154 @@ local function fly(prey: { Prey }, t: number, dt: number)
 			table.remove(shots, i)
 		end
 	end
+end
+
+---------------------------------------------------------------- bosses
+
+local spawnMob: (kind: string, home: Vector3, field: Field?, slot: number, lord: Mob?) -> Mob
+
+local function crowdOf(mob: Mob, all: { Prey }): { [any]: Boss.One }
+	local out: { [any]: Boss.One } = {}
+	local b = mob.brain
+	for _, one in all do
+		if math.abs(one.at.Y - mob.y) < 45 then
+			local x, z = one.at.X, one.at.Z
+			out[one.player] = {
+				far = math.sqrt((x - b.homeX) ^ 2 + (z - b.homeZ) ^ 2),
+				near = math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2),
+				alive = one.hum.Health > 0,
+			}
+		end
+	end
+	return out
+end
+
+-- a stronger or a weaker boss keeps the share of health it had
+local function strengthen(mob: Mob, count: number)
+	local health, firm = Boss.strength(count)
+	local hum = mob.hum
+	local share = hum.Health / hum.MaxHealth
+	hum.MaxHealth = mob.data.health * health
+	hum.Health = hum.MaxHealth * share
+	mob.brain.firm = firm
+end
+
+local function phase(mob: Mob, fight: Boss.Fight)
+	local spec = fight.spec.phases[fight.phase]
+	local allowed = {}
+	for _, id in spec.attacks do
+		allowed[id] = true
+	end
+	mob.brain.allowed, mob.brain.breath, mob.brain.next = allowed, spec.breath, spec.opens
+end
+
+-- everybody it called falls with it
+local function dismiss(mob: Mob, gone: (Mob) -> ())
+	for _, other in mobs do
+		if other.lord == mob then
+			gone(other)
+		end
+	end
+	Hazards.clear(mob)
+	tell(mobHazard, mob, "clear", mob.brain.id)
+end
+
+local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, t: number, gone: (Mob) -> ())
+	local b = mob.brain
+	local free = not Enemy.controlled(b) and b.state ~= "roar"
+	local share = mob.hum.Health / mob.hum.MaxHealth
+	for _, event in Boss.step(fight, crowd, b.hurt, free, share, t) do
+		if event == "wake" then
+			phase(mob, fight)
+			Enemy.roar(b, fight.spec.wake, t)
+		elseif event == "phase" then
+			Turns.done(turns, mob)
+			phase(mob, fight)
+			Enemy.roar(b, fight.spec.roar, t)
+		elseif event == "scale" then
+			strengthen(mob, fight.count)
+		elseif event == "reset" then
+			Turns.done(turns, mob)
+			Enemy.goHome(b, t)
+			dismiss(mob, gone)
+		end
+	end
+end
+
+-- home and well: whoever comes next finds it as it was
+local function settle(mob: Mob, fight: Boss.Fight)
+	Boss.rest(fight)
+	strengthen(mob, 1)
+	mob.brain.allowed, mob.brain.next = nil, nil
+end
+
+local function plant(mob: Mob, attack: Mobs.Attack, index: number, prey: { Prey })
+	local zones, fight = attack.zones, mob.fight
+	if not zones or not fight then
+		return
+	end
+	local b = mob.brain
+	local home = { x = b.homeX, z = b.homeZ }
+	local spots
+	if zones.at == "players" then
+		local under = {}
+		for _, one in prey do
+			if Boss.fights(fight, one.player) then
+				table.insert(under, { x = one.at.X, z = one.at.Z })
+			end
+		end
+		spots = Hazard.under(under, zones.count, zones.radius, home, fight.arena, math.random)
+	else
+		spots = Hazard.scatter(zones.count, zones.radius, home, fight.arena, math.random)
+	end
+	local burst, places = b.start + attack.hits[index], {}
+	local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow }
+	for _, spot in spots do
+		local at =
+			Vector3.new(spot.x, Walls.floor(Vector3.new(spot.x, mob.y, spot.z)) or ground(spot.x, spot.z), spot.z)
+		table.insert(places, at)
+		Hazards.patch(mob, at, zones.radius, burst, zones.stay or 0, blow)
+	end
+	tell(mobHazard, mob, "patch", b.id, places, zones.radius, burst - zones.warn, burst, zones.stay or 0)
+end
+
+local function ripple(mob: Mob, attack: Mobs.Attack)
+	local wave, b = attack.wave, mob.brain
+	if wave then
+		local at, start = Vector3.new(b.x, mob.y, b.z), b.start + attack.hits[1]
+		local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow }
+		Hazards.wave(mob, at, start, wave.speed, wave.reach, blow)
+		tell(mobHazard, mob, "wave", b.id, at, start, wave.speed, wave.reach)
+	end
+end
+
+local function summon(mob: Mob, attack: Mobs.Attack)
+	local call, fight = attack.call, mob.fight
+	if not call or not fight then
+		return
+	end
+	local here = 0
+	for _, other in mobs do
+		here += if other.lord == mob and other.brain.state ~= "dead" then 1 else 0
+	end
+	local turn = math.random() * 2 * math.pi
+	for i = 1, math.min(call.count, call.most - here) do
+		local a = turn + i / call.count * 2 * math.pi
+		local home = Vector3.new(mob.brain.homeX, mob.y, mob.brain.homeZ)
+			+ Vector3.new(math.cos(a), 0, math.sin(a)) * fight.arena * 0.6
+		local helper = spawnMob(call.kind, home, nil, 0, mob)
+		helper.brain.hurt = true
+	end
+end
+
+-- what a health bar needs, as attributes of the model beside its Humanoid (client/BossFeed)
+local function feed(mob: Mob, fight: Boss.Fight)
+	local model, b = mob.model, mob.brain
+	local tough = b.data.tough.poise
+	model:SetAttribute("BossStage", fight.stage)
+	model:SetAttribute("BossPhase", fight.phase)
+	model:SetAttribute("BossPlayers", fight.count)
+	model:SetAttribute("BossStance", math.round(math.clamp(b.poise / tough, 0, 1) * 50) / 50)
 end
 
 ---------------------------------------------------------------- finding the way
@@ -413,16 +594,26 @@ local function findPath(mob: Mob, goal: Vector3)
 	end)
 end
 
--- what it knows of the world, a few times a second
-local function think(mob: Mob, prey: { Prey }, t: number)
+-- what it knows of the world, a few times a second. all: the fallen as well
+local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (Mob) -> ())
 	local b, data = mob.brain, mob.data
 	local at = middle(mob)
 	local home = Vector3.new(b.homeX, at.Y, b.homeZ)
 	local hunting = b.hurt or b.state ~= "idle"
 	local best: Prey?, closest, nearest = nil, math.huge, math.huge
+	local fight, chosen = mob.fight, nil
+	if fight then
+		local crowd = crowdOf(mob, all)
+		command(mob, fight, crowd, t, gone)
+		chosen = Boss.pick(fight, crowd, t)
+	end
 	for _, one in prey do
 		local far = ((one.at - at) * FLAT).Magnitude
 		nearest = math.min(nearest, far)
+		if fight then
+			best = if one.player == chosen then one else best
+			continue
+		end
 		if
 			far > (if hunting then data.keep else data.sight)
 			or math.abs(one.at.Y - at.Y) > 30
@@ -487,9 +678,17 @@ end
 
 ---------------------------------------------------------------- living and dying
 
-local spawnMob: (kind: string, home: Vector3) -> ()
+local fill: (field: Field) -> ()
 
-local function die(mob: Mob, home: Vector3)
+local function remove(mob: Mob)
+	mobs[mob.model] = nil
+	for _, ids in known do
+		ids[mob.brain.id] = nil
+	end
+	mob.model:Destroy()
+end
+
+local function die(mob: Mob)
 	if mob.brain.state == "dead" then
 		return
 	end
@@ -497,17 +696,23 @@ local function die(mob: Mob, home: Vector3)
 	Turns.done(turns, mob)
 	reward(mob)
 	spread(mob)
-	task.delay(REMAINS, function()
-		mobs[mob.model] = nil
-		for _, ids in known do
-			ids[mob.brain.id] = nil
-		end
-		mob.model:Destroy()
-	end)
-	task.delay(math.max(mob.data.respawn, REMAINS), spawnMob, mob.brain.kind, home)
+	local fight = mob.fight
+	if fight then
+		fight.stage = "over"
+		feed(mob, fight)
+		dismiss(mob, die)
+	end
+	task.delay(REMAINS, remove, mob)
+	local field, slot = mob.field, mob.slot
+	if field then
+		task.delay(math.max(mob.data.respawn, REMAINS), function()
+			field.used[slot] = nil
+			fill(field)
+		end)
+	end
 end
 
-function spawnMob(kind: string, home: Vector3)
+function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord: Mob?): Mob
 	local data = Mobs[kind]
 	nextId = nextId % 65535 + 1
 	local brain = Enemy.new(kind, nextId, home.X, home.Z, now())
@@ -535,6 +740,10 @@ function spawnMob(kind: string, home: Vector3)
 
 	local mob: Mob
 	mob = {
+		field = field,
+		slot = slot,
+		fight = if data.boss and field then Boss.new(Bosses[kind], field.radius) else nil,
+		lord = lord,
 		brain = brain,
 		data = data,
 		model = model,
@@ -546,7 +755,24 @@ function spawnMob(kind: string, home: Vector3)
 			target = nil,
 			corner = nil,
 			ask = function(blowAt, attack)
-				return mob.target ~= nil and Turns.ask(turns, mob.target, mob, Turns.class(attack), blowAt, now())
+				local class, t = Turns.class(attack), now()
+				local last = blowAt + Enemy.lastBlow(attack) - Enemy.firstBlow(attack)
+				local fight = mob.fight
+				if not fight then
+					return mob.target ~= nil and Turns.ask(turns, mob.target, mob, class, blowAt, t, last)
+				end
+				-- what a boss does concerns everybody in the arena, so it needs a turn with all of them
+				for player in fight.people do
+					if Boss.fights(fight, player) and not Turns.free(turns, player, mob, class, blowAt, t, last) then
+						return false
+					end
+				end
+				for player in fight.people do
+					if Boss.fights(fight, player) then
+						Turns.take(turns, player, mob, class, blowAt, t, last)
+					end
+				end
+				return true
 			end,
 			room = function(x, z, distance)
 				return Walls.room(middle(mob), Vector3.new(x, 0, z), distance, data.radius)
@@ -572,23 +798,63 @@ function spawnMob(kind: string, home: Vector3)
 		moving = false,
 	}
 	mobs[model] = mob
+	local fight = mob.fight
+	if fight and field then
+		-- the body stays inside, not only its middle
+		brain.bound = field.radius - data.radius
+		local marks = {}
+		for i = 2, #fight.spec.phases do
+			table.insert(marks, tostring(fight.spec.phases[i].from))
+		end
+		model:SetAttribute("BossMarks", table.concat(marks, ","))
+		model:SetAttribute("BossMiddle", Vector3.new(home.X, y, home.Z))
+		model:SetAttribute("BossArena", field.radius)
+		feed(mob, fight)
+	end
 	hum.HealthChanged:Connect(function(health)
 		if health <= 0 then
-			die(mob, home)
+			die(mob)
 		end
 	end)
 	model.Parent = folder
+	return mob
+end
+
+-- somebody for every free place of a field
+function fill(field: Field)
+	for slot = 1, field.count do
+		if not field.used[slot] then
+			field.used[slot] = true
+			local angle, reach = slot * 2.4, field.radius * 0.8 * math.sqrt((slot - 0.5) / field.count)
+			local boss = Mobs[field.kind].boss
+			local off = if boss then Vector3.zero else Vector3.new(math.cos(angle) * reach, 0, math.sin(angle) * reach)
+			spawnMob(field.kind, field.centre + off, field, slot)
+		end
+	end
+end
+
+local function resize(field: Field, count: number)
+	field.count = math.clamp(math.floor(count), 0, 60)
+	for _, mob in table.clone(mobs) do
+		if mob.field == field and mob.slot > field.count then
+			field.used[mob.slot] = nil
+			mob.field = nil
+			Turns.done(turns, mob)
+			remove(mob)
+		end
+	end
+	fill(field)
 end
 
 ---------------------------------------------------------------- the loop
 
-local function step(mob: Mob, prey: { Prey }, t: number, dt: number)
+local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: number)
 	local b = mob.brain
 	if b.state == "dead" then
 		return
 	end
 	if t >= mob.think then
-		think(mob, prey, t)
+		think(mob, prey, all, t, die)
 	end
 	if not mob.awake then
 		return
@@ -602,6 +868,13 @@ local function step(mob: Mob, prey: { Prey }, t: number, dt: number)
 	if was and not Enemy.attacking(b) then
 		Turns.done(turns, mob)
 	end
+
+	for _, one in prey do
+		if math.abs(one.at.Y - mob.y) < mob.data.height then
+			Enemy.apart(b, one.at.X, one.at.Z, dt)
+		end
+	end
+	Enemy.keepIn(b)
 
 	local moved = Vector3.new(b.x - x, 0, b.z - z)
 	if moved.Magnitude > 1e-4 then
@@ -621,15 +894,24 @@ local function step(mob: Mob, prey: { Prey }, t: number, dt: number)
 	local attack = b.attack and mob.data.attacks[b.attack]
 	for _, event in events do
 		if event.type == "heal" then
+			if mob.fight then
+				settle(mob, mob.fight)
+			end
 			mob.hum.Health = mob.hum.MaxHealth
 			table.clear(mob.damage)
 		elseif attack then
 			if event.type == "hit" then
-				strike(mob, attack, prey)
+				strike(mob, attack, prey, event.index)
 			elseif event.type == "sweep" then
 				sweep(mob, attack, prey)
 			elseif event.type == "shoot" then
 				shoot(mob, attack, prey, t)
+			elseif event.type == "plant" then
+				plant(mob, attack, event.index, prey)
+			elseif event.type == "wave" then
+				ripple(mob, attack)
+			elseif event.type == "call" then
+				summon(mob, attack)
 			end
 		end
 	end
@@ -695,6 +977,44 @@ function MobService.shove(model: Model, from: Vector3, pull: number, stun: numbe
 	spread(mob)
 end
 
+-- does nothing this player does count now? It runs home or roars, belongs to somebody's finisher, or he strikes a boss
+-- from outside of its arena
+local function shrugs(mob: Mob, player: Player): boolean
+	local b, fight = mob.brain, mob.fight
+	if Enemy.immune(b) or (b.holder ~= nil and b.holder ~= player and mob.hum.Health <= 1) then
+		return true
+	end
+	if fight then
+		local char = player.Character
+		local at = char and char:GetPivot().Position
+		return at == nil or (at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 > (fight.arena + 3) ^ 2
+	end
+	return false
+end
+
+-- the shot of aim mode, see Enemy.pierce. Returns true when it brought the enemy to its knee
+function MobService.pierce(model: Model): boolean
+	local mob = mobs[model]
+	return mob ~= nil and mob.hum.Health > 0 and Enemy.pierce(mob.brain, now())
+end
+
+function MobService.deflects(model: Model, player: Player): boolean
+	local mob = mobs[model]
+	return mob ~= nil and shrugs(mob, player)
+end
+
+-- true when the blow does nothing, and everybody close by sees and hears that it glanced off
+function MobService.deflect(model: Model, player: Player, from: Vector3): boolean
+	local mob = mobs[model]
+	if not mob or not shrugs(mob, player) then
+		return false
+	end
+	if mob.brain.state ~= "dead" then
+		tell(deflected, mob, model, from, player.UserId)
+	end
+	return true
+end
+
 -- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none
 function MobService.hit(model: Model, player: Player, damage: number, react: string?, from: Vector3?)
 	local hum = model:FindFirstChildOfClass("Humanoid")
@@ -703,6 +1023,12 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 	end
 	local mob = mobs[model]
 	if mob then
+		if shrugs(mob, player) then
+			if from then
+				MobService.deflect(model, player, from)
+			end
+			return
+		end
 		local b = mob.brain
 		if b.holder ~= nil and b.holder ~= player then
 			-- held for somebody's finisher: nobody else takes the kill
@@ -714,11 +1040,12 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 			if damage >= hum.Health then
 				b.push = Enemy.facing(b.x - from.X, b.z - from.Z)
 			else
-				Enemy.hit(b, react, from.X, from.Z, now())
+				Enemy.hit(b, react, from.X, from.Z, now(), damage / hum.MaxHealth)
 			end
 		end
 	end
-	hum:TakeDamage(damage)
+	-- never below nothing, or bars and numbers see it for a moment
+	hum:TakeDamage(math.clamp(damage, 0, hum.Health))
 	if mob then
 		spread(mob)
 	end
@@ -753,11 +1080,24 @@ local function letGo(player: Player)
 	end
 end
 
-local function populate(kind: string, centre: Vector3, radius: number, count: number)
-	for i = 1, count do
-		local angle, reach = i * 2.4, radius * 0.8 * math.sqrt((i - 0.5) / count)
-		spawnMob(kind, centre + Vector3.new(math.cos(angle) * reach, 0, math.sin(angle) * reach))
+local function open(kind: string, centre: Vector3, radius: number, count: number): Field
+	local field: Field = { kind = kind, centre = centre, radius = radius, count = count, used = {} }
+	fill(field)
+	return field
+end
+
+-- a marker of the lab: half its width is the field, its attribute Count how many, which may change at any time
+local function follow(mark: Instance)
+	if not mark:IsA("BasePart") or not Mobs[mark.Name] then
+		return
 	end
+	local function wanted(): number
+		return (mark:GetAttribute("Count") :: number?) or COUNT[mark.Name] or 4
+	end
+	local field = open(mark.Name, mark.Position, mark.Size.X / 2, wanted())
+	mark:GetAttributeChangedSignal("Count"):Connect(function()
+		resize(field, wanted())
+	end)
 end
 
 function MobService.start(): Folder
@@ -765,6 +1105,11 @@ function MobService.start(): Folder
 	Players.PlayerRemoving:Connect(function(player)
 		drops[player], known[player], books[player], staggers[player], turns[player] = nil, nil, nil, nil, nil
 		letGo(player)
+		for _, mob in mobs do
+			if mob.fight then
+				Boss.leave(mob.fight, player)
+			end
+		end
 	end)
 	local function watch(player: Player)
 		local function came(char: Model)
@@ -790,17 +1135,15 @@ function MobService.start(): Folder
 	folder.Parent = workspace
 	local marks = workspace:FindFirstChild("MobSpots")
 	if marks then
+		marks.ChildAdded:Connect(follow)
 		for _, mark in marks:GetChildren() do
-			if mark:IsA("BasePart") and Mobs[mark.Name] then
-				local count = (mark:GetAttribute("Count") :: number?) or COUNT[mark.Name] or 4
-				populate(mark.Name, mark.Position, mark.Size.X / 2, count)
-			end
+			follow(mark)
 		end
 	else
 		for kind, field in Map.hunts do
 			local area = Map.areas[field]
 			if area then
-				populate(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0)
+				open(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0)
 			end
 		end
 	end
@@ -811,11 +1154,15 @@ function MobService.start(): Folder
 		dt = math.min(dt, 0.1)
 		local t = now()
 		local prey, watching = people()
-		for _, mob in mobs do
-			step(mob, prey, t, dt)
+		-- some may come and go meanwhile
+		for _, mob in table.clone(mobs) do
+			step(mob, prey, watching, t, dt)
 			spread(mob)
 		end
 		fly(prey, t, dt)
+		Hazards.step(prey, t, function(mob, victim, from, damage, blow)
+			wound(mob, victim, from, damage, blow, true)
+		end)
 		sending += dt
 		if sending >= SEND then
 			sending = 0
@@ -825,6 +1172,9 @@ function MobService.start(): Folder
 				local moving = mob.brain.speed > 0
 				if (at - mob.sent).Magnitude > 0.05 or moving ~= mob.moving or t - mob.sentAt > 0.7 then
 					mob.sent, mob.sentAt, mob.moving = at, t, moving
+				end
+				if mob.fight and mob.brain.state ~= "dead" then
+					feed(mob, mob.fight)
 				end
 			end
 			sendPlaces(watching, t)
