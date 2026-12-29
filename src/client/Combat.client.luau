@@ -1306,6 +1306,10 @@ HurtView.start()
 ComboView.start()
 FxWarm.start()
 AimMode.race = raceNow
+AimMode.weapon = function(): string
+	local item = Items[held()]
+	return item and item.weaponType or ""
+end
 AimMode.landed = function(model: Model, kind: string)
 	local strength: Impact.Strength = if kind == "strike" then "finisher" else "heavy"
 	local way = Aim.WAYS[kind]
