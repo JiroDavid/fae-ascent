@@ -89,7 +89,7 @@ local purse = make("Frame", {
 Glyph.draw(purse, "coin", 17, Theme.gold, Theme.panel)
 
 local SIDE = if compact then 236 else 306
-local CELL = if compact then Vector2.new(92, 92) else Vector2.new(119, 126)
+local CELL = if compact then Vector2.new(92, 106) else Vector2.new(119, 140)
 local grid = make("ScrollingFrame", {
 	Name = "Grid",
 	Active = true,
@@ -398,7 +398,8 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 	}, grid) :: TextButton
 	Theme.border(b, if chosen then Theme.accent else Theme.line, if chosen then 2.5 else 1)
 	local names = if compact then 32 else 38
-	local shown = ItemPicture(b, id, { Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -names - 6) })
+	-- the tag has the top line for itself, so it never lies on the picture
+	local shown = ItemPicture(b, id, { Position = UDim2.fromOffset(6, 19), Size = UDim2.new(1, -12, 1, -names - 21) })
 	shown.ImageTransparency = if usable then 0 else 0.6
 	Theme.text(b, {
 		Position = UDim2.new(0, 4, 1, -names),
