@@ -1,9 +1,11 @@
 --!strict
 -- the look maths behind DayCycle, kept free of side effects so the Edit view can be graded with exactly what Play shows:
 -- require it from the command bar, call LookBlend.compute(clock, cameraPosition, weather) and LookBlend.write(...).
+local NightSight = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.NightSight)
 local LookZones = require(script.Parent:WaitForChild("LookZones"))
 
 local LookBlend = {}
+local STUDIO = game:GetService("RunService"):IsStudio()
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -208,6 +210,34 @@ function LookBlend.weights(at: Vector3): ({ { any } }, { [string]: number })
 	return list, named
 end
 
+-- the colour of the moonlight at a point: the light of the homeland's night with half of the open sky in it
+function LookBlend.moon(at: Vector3): Color3
+	local sky: Color3 = KEYS[1].ColorShift_Top
+	local out = sky
+	local total = 0
+	for _, entry in LookBlend.weights(at) do
+		local top = entry[1].grade.Top
+		total += entry[2]
+		out = out:Lerp(if top then sky:Lerp(top[2], 0.5) else sky, entry[2] / total)
+	end
+	return out
+end
+
+-- more moonlight in the hunting fields at night, see Rules/NightSight. k: 0 none, 1 all of it
+local MORE = NightSight.LIGHT
+local MOON = rgb(MORE.color[1], MORE.color[2], MORE.color[3])
+local function moonlit(final: { [string]: any }, k: number)
+	local fields: { [string]: number } = { Ambient = MORE.ambient, OutdoorAmbient = MORE.outdoor }
+	for field, times in fields do
+		local c = final[field]
+		local f = 1 + (times - 1) * k
+		local brighter = Color3.new(math.min(1, c.R * f), math.min(1, c.G * f), math.min(1, c.B * f))
+		final[field] = hue(brighter, MOON, MORE.tint * k)
+	end
+	final.ExposureCompensation += MORE.exposure * k
+	final.BloomThreshold += MORE.threshold * k
+end
+
 export type Weather = { rain: number, spring: number, flash: number }
 
 -- the full look at this clock and point; returns the look, nightness, the clock the sun is drawn at and the zone weights
@@ -239,6 +269,13 @@ function LookBlend.compute(
 				final[name] = mix(final[name], value, t)
 			end
 		end
+	end
+
+	-- Studio only: the workspace attribute NightFieldK makes it more or less, to compare pictures
+	local tune = if STUDIO then workspace:GetAttribute("NightFieldK") else nil
+	local moon = NightSight.lift(at.X, at.Z) * night * (if type(tune) == "number" then tune else 1)
+	if moon > 0 then
+		moonlit(final, moon)
 	end
 
 	-- a small soft sun near the horizon instead of a big bloomed oval

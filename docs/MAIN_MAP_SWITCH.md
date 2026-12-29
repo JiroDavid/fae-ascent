@@ -86,6 +86,19 @@ Neither sits on top of the other; the engine shows one per key.
 - When the ground is rebuilt near a field, run it again. A point that went bad is left out with a warning.
 - Undo: `CombatMode` off.
 
+### 4b. Workspace.UseFixedSimulation off
+Found in Play on 2026-12-29. `Workspace.UseFixedSimulation` was Enabled in the main place. The engine then writes the
+joints after `RunService.PreSimulation`, so no pose that a script sets ever shows: attacks, dodges and hit reactions run
+and nobody moves an arm. Scripts and the command bar cannot read or change it, only the Properties panel can.
+- Do: select Workspace, set `UseFixedSimulation` to Disabled in Properties, as in the lab, and save.
+- State: Disabled in the main place since 2026-12-29. Look again after a copy of the place was restored.
+- Check: in Play with combat on, a light attack swings the weapon arm.
+- Undo: back to Enabled in the same panel.
+
+`Workspace.SignalBehavior` is Deferred in the main place and Immediate in the lab. In the main place the handler of a
+signal runs a little later in the same frame, never inside the line that caused it. Code must not set something and read
+on the next line what a handler makes of it. What works in the lab is therefore not proven for the main place.
+
 ### 5. CombatMode on
 - Do: `"CombatMode"` to `true` in `default.project.json`, sync.
 - Check, in this order:
@@ -148,6 +161,12 @@ is loaded. Nothing has to change. The bodies of enemies are atomic models and `M
 ### 10. Collision groups
 Nothing to do. The place has only `Default` and no code asks for another. Enemies are anchored, do not collide and use
 casts; players collide with each other as before.
+
+## The fields at night
+Hunting fields in Elderwood get more moonlight at night (`Rules/NightSight`, laid on in `LookBlend.compute`); fighters
+get a faint rim and enemies lit eyes (`NightSight.luau`, `MobEyes.luau`). The city, the meadow and the towns keep their
+look. To compare in Studio: workspace attribute `ClockOverride` = 0 for midnight, and `NightFieldK` = 0 for the field
+without the extra light, 1 as it ships, 1.5 for more.
 
 ## Folders the code expects
 

@@ -2,6 +2,21 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Graphics = require("../src/shared/Rules/Graphics")
+local NightSight = require("../src/shared/Rules/NightSight")
+
+-- LookBlend asks for the shared rule by service, and whether this is Studio
+local GAME = {
+	GetService = function()
+		return {
+			WaitForChild = function()
+				return { Rules = { NightSight = "NightSight" } }
+			end,
+			IsStudio = function()
+				return false
+			end,
+		}
+	end,
+}
 
 -- the client look modules, loaded with Roblox datatypes and a script stub so require(script.Parent...) resolves
 local function load(path: string, modules: { [string]: any }): any
@@ -16,6 +31,7 @@ local function load(path: string, modules: { [string]: any }): any
 		debugName = path,
 		environment = {
 			script = stub,
+			game = GAME,
 			require = function(name: string)
 				return modules[name]
 			end,
@@ -26,7 +42,7 @@ local function load(path: string, modules: { [string]: any }): any
 	return chunk()
 end
 local LookZones = load("src/client/LookZones.luau", {})
-local LookBlend = load("src/client/LookBlend.luau", { LookZones = LookZones })
+local LookBlend = load("src/client/LookBlend.luau", { LookZones = LookZones, NightSight = NightSight })
 
 local function targets(): any
 	return {
@@ -120,6 +136,50 @@ return {
 			assert(values["Terrain.WaterReflectance"] == final.WaterReflectance)
 			assert(values["Lighting.ClockTime"] == clock)
 		end
+	end,
+	["night in a hunting field has more moonlight, and only there"] = function()
+		LookBlend.quality = nil
+		local light = NightSight.LIGHT
+		local function at(clock: number, x: number, z: number, lifted: boolean): any
+			local lift = NightSight.lift
+			if not lifted then
+				(NightSight :: any).lift = function()
+					return 0
+				end
+			end
+			local final = LookBlend.compute(clock, roblox.Vector3.new(x, 60, z), SKY);
+			(NightSight :: any).lift = lift
+			return final
+		end
+		local function bright(c: any): number
+			return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+		end
+		for _, field in { { -4716, 923 }, { -5897, -514 }, { -6714, 211 }, { -6208, 368 }, { -5824, 992 } } do
+			local with, without = at(0, field[1], field[2], true), at(0, field[1], field[2], false)
+			local more = bright(with.Ambient) / bright(without.Ambient)
+			assert(more > 1.7 and more <= light.ambient + 0.01, more)
+			assert(with.Ambient.B > with.Ambient.R and with.Ambient.B > with.Ambient.G)
+			-- night stays night: darker outside than noon in the same place
+			local noon = at(12.5, field[1], field[2], true)
+			assert(bright(with.OutdoorAmbient) < bright(noon.OutdoorAmbient) * 1.25)
+			assert(with.Brightness == without.Brightness and with.BloomIntensity == without.BloomIntensity)
+			-- by day it is the same picture
+			assert(noon.Ambient == at(12.5, field[1], field[2], false).Ambient)
+		end
+		-- the city, its gates and the meadow, the town of Elderwood, the other islands
+		for _, spot in
+			{ { 0, 0 }, { -960, -356 }, { -1210, 526 }, { 60, 900 }, { -5500, 0 }, { 2358, -4418 }, { 2358, 4418 } }
+		do
+			local with, without = at(0, spot[1], spot[2], true), at(0, spot[1], spot[2], false)
+			for name, value in with do
+				assert(value == without[name], `{name} at {spot[1]}, {spot[2]}`)
+			end
+		end
+	end,
+	["the moonlight on bodies takes the colour of the homeland and stays pale"] = function()
+		local elder = LookBlend.moon(roblox.Vector3.new(-4716, 27, 923))
+		local aster = LookBlend.moon(roblox.Vector3.new(-960, 87, -356))
+		assert(elder.G > elder.R and elder.B > elder.R and aster.B > aster.R and elder ~= aster)
 	end,
 	["Low switches shadows, bloom, sun rays and stars off and leaves the grade and water alone"] = function()
 		local final, _, clock = LookBlend.compute(22, roblox.Vector3.new(0, 20, 0), SKY)

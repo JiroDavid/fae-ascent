@@ -178,7 +178,8 @@ local function clear(on: boolean)
 	away = {}
 	for gui, one in back do
 		one.link:Disconnect()
-		gui.Enabled = one.want
+		-- somebody may have shown it in this very frame, and his signal is still on its way
+		gui.Enabled = one.want or gui.Enabled
 	end
 end
 

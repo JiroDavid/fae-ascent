@@ -12,6 +12,7 @@ local Aim = require(Shared.Rules.Aim)
 local AimShots = require(script.Parent:WaitForChild("AimShots"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local NightSight = require(script.Parent:WaitForChild("NightSight"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -155,6 +156,7 @@ local function choose(root: BasePart)
 		if not wanted[model] then
 			line:Destroy()
 			outlines[model] = nil
+			NightSight.taken[model] = nil
 		end
 	end
 	for model in wanted do
@@ -166,6 +168,7 @@ local function choose(root: BasePart)
 			line.DepthMode = Enum.HighlightDepthMode.Occluded
 			line.Adornee, line.Parent = model, script
 			outlines[model] = line
+			NightSight.taken[model] = true
 		end
 	end
 end
@@ -245,6 +248,7 @@ local function look(dt: number)
 		if shown <= 0 or not model.Parent then
 			line:Destroy()
 			outlines[model] = nil
+			NightSight.taken[model] = nil
 			continue
 		end
 		line.OutlineTransparency = 1 - 0.75 * shown

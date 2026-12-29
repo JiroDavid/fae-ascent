@@ -7,10 +7,25 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Graphics = require("../../src/shared/Rules/Graphics")
+local NightSight = require("../../src/shared/Rules/NightSight")
 
 local rev = process.args[1] or "HEAD"
 local shown = process.exec("git", { "show", rev .. ":src/client/LookBlend.luau" })
 assert(shown.ok, shown.stderr)
+
+-- LookBlend asks for the shared rule by service, and whether this is Studio
+local GAME = {
+	GetService = function()
+		return {
+			WaitForChild = function()
+				return { Rules = { NightSight = "NightSight" } }
+			end,
+			IsStudio = function()
+				return false
+			end,
+		}
+	end,
+}
 
 local function load(source: string, name: string, modules: { [string]: any }): any
 	local stub = {
@@ -24,6 +39,7 @@ local function load(source: string, name: string, modules: { [string]: any }): a
 		debugName = name,
 		environment = {
 			script = stub,
+			game = GAME,
 			require = function(child: string)
 				return modules[child]
 			end,
@@ -33,8 +49,9 @@ local function load(source: string, name: string, modules: { [string]: any }): a
 	})()
 end
 local LookZones = load(fs.readFile("src/client/LookZones.luau"), "LookZones", {})
-local old = load(shown.stdout, "LookBlend@" .. rev, { LookZones = LookZones })
-local new = load(fs.readFile("src/client/LookBlend.luau"), "LookBlend", { LookZones = LookZones })
+local old = load(shown.stdout, "LookBlend@" .. rev, { LookZones = LookZones, NightSight = NightSight })
+local new =
+	load(fs.readFile("src/client/LookBlend.luau"), "LookBlend", { LookZones = LookZones, NightSight = NightSight })
 
 local function targets(): any
 	local t = {}

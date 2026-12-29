@@ -1,8 +1,10 @@
 --!strict
 -- what stands between the camera and your body: poles, rails, leaves and enemies fade, only real walls push the camera
--- in (Rules/CameraRules.solid says which is which). ShoulderCamera asks and steps it.
+-- in (Rules/CameraRules.solid says which is which). Whole crowns and bushes are CrownFade's. ShoulderCamera asks and
+-- steps it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CameraRules = require(Shared.Rules.CameraRules)
+local CrownFade = require(script.Parent:WaitForChild("CrownFade"))
 
 local CameraClear = {}
 
@@ -10,7 +12,7 @@ local CameraClear = {}
 local CLEAR, GHOST = 0.72, 0.94
 local EVERY = 0.05
 local LEAVES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
-local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal" }
+local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal", "vine", "fern" }
 
 type Faded = { now: number, goal: number, til: number }
 local faded: { [BasePart]: Faded } = {}
@@ -85,7 +87,9 @@ local function look(eye: Vector3, char: Model, points: { Vector3 }, now: number)
 				-- the camera is already on this side of a wall
 				break
 			end
-			fade(part, CLEAR, now)
+			if not CrownFade.hide(part, now) then
+				fade(part, CLEAR, now)
+			end
 			table.insert(ignore, part)
 		end
 	end
@@ -193,10 +197,32 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 	end
 end
 
+-- the body and the enemies closest to it that are in the picture: no crown may hang in front of them
+local SEEN, FAR = 3, 40
+local function sights(eye: Vector3, body: Vector3): { Vector3 }
+	local out = { body }
+	local ahead = body - eye
+	local near: { { at: Vector3, far: number } } = {}
+	for _, f in foes do
+		local far = (f.at - body).Magnitude
+		if far < FAR and (f.at - eye):Dot(ahead) > 0 then
+			table.insert(near, { at = f.at, far = far })
+		end
+	end
+	table.sort(near, function(a: { at: Vector3, far: number }, b: { at: Vector3, far: number })
+		return a.far < b.far
+	end)
+	for i = 1, math.min(SEEN, #near) do
+		table.insert(out, near[i].at)
+	end
+	return out
+end
+
 -- once a frame. eye is where the camera stands, points are the parts of the body that must be seen
 function CameraClear.step(dt: number, eye: Vector3, char: Model, points: { Vector3 })
 	local now = os.clock()
 	watch(eye, points[1], now, dt)
+	CrownFade.step(dt, eye, sights(eye, points[1]))
 	since += dt
 	if since >= EVERY then
 		since = 0

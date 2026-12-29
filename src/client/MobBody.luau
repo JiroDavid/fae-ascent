@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local MobClip = require(Shared.Rules.MobClip)
+local MobEyes = require(Shared.Data.MobEyes)
 local MobRigIndex = require(Shared.Data.MobRigIndex)
 local Mobs = require(Shared.Data.Mobs)
 
@@ -27,6 +28,10 @@ export type Body = {
 	jointed: boolean,
 	squash: Vector3,
 	lite: boolean,
+	-- what glows at night (Data/MobEyes), how much of it shows and how much bigger than life it is
+	eyes: { { piece: Piece, on: string, at: CFrame } },
+	lit: number,
+	wide: number,
 }
 
 local MobBody = {}
@@ -107,6 +112,49 @@ function MobBody.colour(kind: string): Color3
 	return COLOURS[kind] or Color3.fromRGB(150, 150, 150)
 end
 
+-- small balls of light where the eyes are painted. The rest pose of the rig says where that is on their part
+local function addEyes(body: Body)
+	local list = MobEyes[body.kind]
+	if not list then
+		return
+	end
+	local rest: { [string]: CFrame } = { HumanoidRootPart = CFrame.new(0, body.stand, 0) }
+	for _, joint in body.joints do
+		rest[joint.to] = rest[joint.from] * joint.c0 * joint.c1
+	end
+	for _, eye in list do
+		local on = rest[eye.part]
+		for _, at in if on then eye.at else {} do
+			local part = Instance.new("Part")
+			part.Name = "Eye"
+			part.Shape = Enum.PartType.Ball
+			part.Size = ONE * eye.radius * 2 * body.scale
+			-- a little under the full colour, or it would bloom into a blob
+			part.Color = Color3.fromRGB(eye.color[1], eye.color[2], eye.color[3]):Lerp(Color3.new(), 0.2)
+			part.Material, part.CastShadow, part.Transparency = Enum.Material.Neon, false, 1
+			settle(part, body.folder)
+			local spot: Vector3 = on:PointToObjectSpace(vector(at, body.scale))
+			table.insert(body.eyes, {
+				piece = { part = part, size = part.Size, faded = 0 },
+				on = eye.part,
+				at = CFrame.new(spot),
+			})
+		end
+	end
+end
+
+-- share: how much of them shows, 0 to 1
+function MobBody.glow(body: Body, share: number, wide: number)
+	if math.abs(share - body.lit) < 0.01 and wide == body.wide then
+		return
+	end
+	body.lit, body.wide = share, wide
+	for _, eye in body.eyes do
+		eye.piece.part.Transparency = 1 - share
+		eye.piece.part.Size = eye.piece.size * wide
+	end
+end
+
 -- a round body with two eyes, or the old oni in one piece
 local function standIn(body: Body, data: Mobs.Mob)
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
@@ -161,6 +209,9 @@ function MobBody.new(kind: string, model: Model): Body
 		jointed = false,
 		squash = ONE,
 		lite = false,
+		eyes = {},
+		lit = 0,
+		wide = 1,
 	}
 	if MobBody.ready(kind) then
 		body.jointed = true
@@ -192,6 +243,7 @@ function MobBody.new(kind: string, model: Model): Body
 				c1 = hinge(joint.c1, scale):Inverse(),
 			})
 		end
+		addEyes(body)
 	else
 		standIn(body, data)
 	end
@@ -314,6 +366,11 @@ function MobBody.place(body: Body, foot: CFrame, pose: Pose, lean: Vector3, part
 		frames[joint.to] = cf
 		put(body.pieces[joint.to], cf)
 	end
+	if body.lit > 0 then
+		for _, eye in body.eyes do
+			put(eye.piece, frames[eye.on] * eye.at)
+		end
+	end
 end
 
 -- 0 is as it was built, 1 is gone
@@ -323,6 +380,9 @@ function MobBody.fade(body: Body, x: number)
 	end
 	for _, one in body.loose do
 		one.piece.part.Transparency = one.piece.faded + (1 - one.piece.faded) * x
+	end
+	for _, eye in body.eyes do
+		eye.piece.part.Transparency = 1 - body.lit * (1 - x)
 	end
 end
 

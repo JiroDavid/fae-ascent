@@ -15,6 +15,7 @@ local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobPose = require(Shared.Rules.MobPose)
 local MobWire = require(Shared.Rules.MobWire)
 local Mobs = require(Shared.Data.Mobs)
+local NightRules = require(Shared.Rules.NightSight)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
@@ -22,6 +23,7 @@ local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
+local NightSight = require(script.Parent:WaitForChild("NightSight"))
 
 -- what the server last said about an enemy. It can come before the model does
 type News = {
@@ -284,6 +286,7 @@ local function forget(model: Model)
 	if view then
 		unwarn(view, false)
 		MobHazard.forget(model)
+		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
 		views[model] = nil
 	end
@@ -445,7 +448,27 @@ local function shine(view: View, on: boolean)
 	end
 end
 
-local function step(view: View, root: BasePart, now: number, dt: number, parts: { BasePart }, places: { CFrame })
+-- the moonlight on it and its eyes, more of both until the blow
+local function moonlit(view: View, n: News, attack: Mobs.Attack?, night: number, now: number, dt: number)
+	local windup = attack ~= nil and now - n.start < (attack.hits[#attack.hits] or attack.release)
+	local alive = n.state ~= "dead"
+	MobBody.glow(view.body, NightRules.eyes(if alive then night else 0, windup))
+	local _, piece = next(view.body.pieces)
+	-- CameraClear makes it see-through when it stands in the way
+	local clear = if piece then piece.part.LocalTransparencyModifier else 0
+	local who = if windup then "windup" else "enemy"
+	NightSight.step(view.body.folder, who, view.at, if alive then night else 0, clear, dt)
+end
+
+local function step(
+	view: View,
+	root: BasePart,
+	now: number,
+	dt: number,
+	night: number,
+	parts: { BasePart },
+	places: { CFrame }
+)
 	local known = news[view.id]
 	local n: News = known
 	if not known then
@@ -515,6 +538,7 @@ local function step(view: View, root: BasePart, now: number, dt: number, parts: 
 
 	-- held by a stun, or open for a finisher
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
+	moonlit(view, n, attack, night, now, dt)
 	if n.state == "dead" then
 		local t = now - n.start
 		local fade = if view.data.soft and not paired then SOFT_FADE else FADE
@@ -647,6 +671,7 @@ function MobView.start()
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local parts: { BasePart }, places: { CFrame } = {}, {}
 		local warnings = {}
+		local night = NightSight.night()
 		for _, model in mobs:GetChildren() do
 			local id, kind = model:GetAttribute("Id"), model:GetAttribute("Kind")
 			local root = model:FindFirstChild("HumanoidRootPart")
@@ -672,7 +697,7 @@ function MobView.start()
 			local away = (seen.at - eye).Magnitude
 			if away < FAR then
 				swapped = swapped or detail(seen, away, low)
-				step(seen, root, now, dt, parts, places)
+				step(seen, root, now, dt, night, parts, places)
 			end
 			if seen.data.boss then
 				MobHazard.edge(model, eye)
