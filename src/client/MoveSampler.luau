@@ -163,6 +163,7 @@ local function mirror(turns: ClipPlayer.Turns): ClipPlayer.Turns
 	end
 	return out
 end
+MoveSampler.mirror = mirror
 
 -- how far the clip itself has carried the root after t seconds, and how far it has turned it, in radians to the left
 function MoveSampler.travel(move: Move, t: number): (Vector3, number)

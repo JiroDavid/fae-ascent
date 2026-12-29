@@ -27,6 +27,7 @@ local Progression = require(Shared.Rules.Progression)
 local Quest = require(Shared.Rules.Quest)
 local Shop = require(Shared.Rules.Shop)
 local Tips = require(Shared.Rules.Tips)
+local Acts = require(script.Parent:WaitForChild("Acts"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
@@ -101,6 +102,7 @@ local function recipeRow(p: Progression.Profile, id: string): Rows.Row
 		act = if ready
 			then function()
 				Net.event("Craft"):FireServer(id)
+				Acts.ask("forge")
 			end
 			else nil,
 	}

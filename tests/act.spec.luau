@@ -1,0 +1,78 @@
+-- what a body does outside a fight: when it may play, what ends it, and that the clips keep what the client leans on
+local Act = require("../src/shared/Rules/Act")
+local BodyOwner = require("../src/shared/Rules/BodyOwner")
+local Clip = require("../src/shared/Rules/Clip")
+local Clips = require("../src/shared/Data/Clips/life") :: any
+local Map = require("../src/shared/Data/MapLayout")
+
+local function now(with: any?): any
+	local out = { alive = true, grounded = true, moving = false, busy = false }
+	for key, value in with or {} do
+		out[key] = value
+	end
+	return out
+end
+
+return {
+	["every act has a clip that gives control back"] = function()
+		for name, spec in Act.SPECS do
+			local raw = assert(Clips[name], name)
+			local clip = Clip.decode(raw)
+			assert(clip.length > 0.3 and raw.marks.open < raw.length, name)
+			assert(spec.part == "arm" or spec.part == "body", name)
+			if spec.carried then
+				assert(raw.loop, name .. " has to go on")
+			end
+		end
+	end,
+	["every gathering place has its own work, done when the prompt is"] = function()
+		for _, spot in Map.nodes do
+			local raw = Clips[assert(Act.GATHER[spot.item], spot.item)]
+			assert(math.abs(raw.marks.done - 2) < 0.01, spot.item)
+		end
+	end,
+	["a fight ends everything and nothing starts in one"] = function()
+		for name in Act.SPECS do
+			assert(not Act.may(name, now({ busy = true })), name)
+			assert(Act.over(name, 0.1, 2, 1, now({ busy = true })), name)
+			assert(Act.over(name, 0.1, 2, 1, now({ alive = false })), name)
+		end
+		assert(Act.held(now({ busy = true, window = true })) == nil)
+		assert(Act.held(now({ alive = false, seated = true })) == nil)
+	end,
+	["he can drink on the way, but who walks off stops digging"] = function()
+		local walking = now({ moving = true })
+		assert(Act.may("drink", walking) and not Act.over("drink", 0.1, 2, 1, walking))
+		assert(not Act.may("level_up", walking) and Act.over("mine", 0.1, 2, 1, walking))
+		assert(Act.over("drink", 0.1, 2, 1, now({ grounded = false })))
+	end,
+	["getting up is not cut short before he stands"] = function()
+		local walking = now({ moving = true })
+		assert(not Act.over("rise_up", 0.5, 2, 1, walking) and Act.over("rise_up", 1.1, 2, 1, walking))
+	end,
+	["a seat, the water and the ferry are not a fall"] = function()
+		local air = { grounded = false }
+		assert(Act.held(now(air)) == nil)
+		for key, name in { seated = "sit", aboard = "aboard", climbing = "climb", swimming = "tread" } do
+			local at = now({ grounded = false, [key] = true })
+			assert(Act.held(at) == name and Act.SPECS[name].carried, name)
+		end
+		assert(Act.held(now({ grounded = false, swimming = true, moving = true })) == "swim")
+		assert(
+			BodyOwner.pick({ act = true, air = true }) == "act"
+				and BodyOwner.pick({ act = true, hurt = true }) == "hurt"
+		)
+		assert(BodyOwner.allows({ act = true }, "roll"))
+	end,
+	["who sits can drink but not dig"] = function()
+		local seated = now({ grounded = false, seated = true })
+		assert(Act.may("drink", seated) and not Act.over("drink", 0.1, 2, 1, seated))
+		assert(not Act.may("mine", seated) and not Act.may("drink", now({ grounded = false, swimming = true })))
+	end,
+	["a window is looked into, somebody else is talked to"] = function()
+		assert(
+			Act.held(now({ window = true })) == "look" and Act.held(now({ window = true, talking = true })) == "talk"
+		)
+		assert(Act.held(now({ window = true, moving = true })) == nil and Act.held(now()) == nil)
+	end,
+}

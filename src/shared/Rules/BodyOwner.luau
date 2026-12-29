@@ -1,13 +1,14 @@
 --!strict
 -- who moves the joints of a body. Several things may want it at once, the highest of them gets it; BodyPose blends
 -- from the pose on screen whenever that changes.
--- recover is an attack that may already be cancelled: it still beats walking and falling, not a roll or a climb
+-- recover is an attack that may already be cancelled: it still beats walking and falling, not a roll or a climb.
+-- act is what a body does outside a fight, see Rules/Act: it beats falling, because a seat or the water carries him
 local BodyOwner = {}
 
-export type Owner = "finisher" | "hurt" | "attack" | "roll" | "traversal" | "recover" | "air" | "ground"
+export type Owner = "finisher" | "hurt" | "attack" | "roll" | "traversal" | "recover" | "act" | "air" | "ground"
 export type Claims = { [string]: boolean }
 
-BodyOwner.ORDER = { "finisher", "hurt", "attack", "roll", "traversal", "recover", "air", "ground" } :: { Owner }
+BodyOwner.ORDER = { "finisher", "hurt", "attack", "roll", "traversal", "recover", "act", "air", "ground" } :: { Owner }
 
 local RANK: { [string]: number } = {}
 for i, name in BodyOwner.ORDER do
@@ -22,6 +23,7 @@ local BLEND: { [string]: number } = {
 	roll = 0.04,
 	traversal = 0.06,
 	recover = 0.1,
+	act = 0.12,
 	air = 0.08,
 	ground = 0.1,
 }

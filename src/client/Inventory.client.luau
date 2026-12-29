@@ -15,6 +15,7 @@ local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
 local Stats = require(Shared.Rules.Stats)
 local Weapon = require(Shared.Rules.Weapon)
+local Acts = require(script.Parent:WaitForChild("Acts"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local ItemPicture = require(script.Parent:WaitForChild("ItemPicture"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
@@ -473,6 +474,7 @@ use.Activated:Connect(function()
 		keep:FireServer(selected)
 	elseif item.kind == "food" and eat then
 		eat:FireServer(selected)
+		Acts.ask("eat")
 	elseif equip and p.weapon.id ~= selected and Weapon.canUse(p.race, selected :: string) then
 		equip:FireServer(selected)
 	end

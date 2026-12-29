@@ -16,6 +16,7 @@ local Dodge = require(Shared.Rules.Dodge)
 local Status = require(Shared.Rules.Status)
 local Sprint = require(Shared.Rules.Sprint)
 local Traverse = require(Shared.Rules.Traverse)
+local Acts = require(script.Parent:WaitForChild("Acts"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
@@ -198,6 +199,7 @@ local function claims(char: Model): BodyOwner.Claims
 	if mine then
 		out[mine] = true
 	end
+	out.act = Acts.whole()
 	if state == "dash" or state == "wall" or state == "glide" or flip > 0 then
 		out.traversal = true
 	elseif state == "rise" or state == "fall" or state == "land" or once then
@@ -236,6 +238,10 @@ local function pressJump()
 		return
 	end
 	local root, hum = at.root, at.hum
+	if hum.Sit or Acts.whole() and not at.grounded then
+		-- the engine gets him off a seat and up in the water
+		return
+	end
 	if Traversal.jump(at) then
 		if Traversal.busy() then
 			dashTime, flip, once = 0, 0, nil
@@ -563,7 +569,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			char:GetAttribute("S_speed_until") :: number?,
 			workspace:GetServerTimeNow()
 		))
-		* (if wall or (down and open and down.time < open) then 0 else 1)
+		* (if wall or Acts.still() or (down and open and down.time < open) then 0 else 1)
 
 	if Traversal.blocked() then
 		jumpKeep = -math.huge
@@ -589,14 +595,17 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local was = Traversal.busy() or finishing
 	Traversal.step(at, dt)
 	local busy = Traversal.busy() or char:GetAttribute("Finisher") == true
+	-- a seat, the ferry, water or a ladder
+	local owned = BodyOwner.pick(at.claims)
+	local borne = Acts.step(at, busy or (owned ~= "ground" and owned ~= "air" and owned ~= "act"), ladder, dt)
 	if busy and (finishing or not was) then
 		once, dashTime, flip = nil, 0, 0
 	end
 
-	if busy or was then
+	if busy or was or borne then
 		-- its own way: no falling is counted and the ground is new when it ends
 		wallSide, wallTime = 0, 0
-		if busy then
+		if busy or borne then
 			airTime, fallSpeed, usedDouble, jumped = 0, 0, false, false
 		end
 	elseif grounded then
@@ -616,7 +625,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	-- wall run
 	wallSide = 0
-	local loose = not grounded and not busy and not ladder
+	local loose = not grounded and not busy and not ladder and not borne
 	if loose and stamina > 0 and airTime > 0.15 and moving and wallTime < 1.6 and dashTime <= 0 then
 		local clip = MoveSampler.get("wall_run_r")
 		for _, side in WALL_SIDES do
@@ -803,6 +812,8 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 			return MoveSampler.turns(rig, name, time, weapon)
 		end
 		return AirPoses.turns(pose, 0, if flip > 0 then 1 - flip / AirPoses.FLIP else 0)
+	elseif owner == "act" then
+		return Acts.pose(rig, weapon, dt)
 	elseif owner == "air" then
 		local mine = once
 		if mine then
@@ -826,11 +837,14 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 			[side .. "Elbow"] = turns[side .. "Elbow"],
 			[side .. "Wrist"] = turns[side .. "Wrist"],
 		}
+	elseif owner == "ground" then
+		return Acts.over(rig, weapon, dt)
 	end
 	return nil
 end
 
 Finishers.start()
+Acts.start()
 BodyPose.start(function(): BodyOwner.Claims
 	local at = now
 	if not at then
