@@ -3,7 +3,7 @@
 -- the files are art/out/sfx/fae_sfx_<bank>.flac, where each sound lies in them is in SoundBanks
 return {
 	banks = {
-		combat = 0,
+		combat = 138702151219701,
 		swings = 0,
 		races = 0,
 		enemies = 0,
