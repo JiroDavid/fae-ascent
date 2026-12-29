@@ -10,6 +10,7 @@ local Features = require(Shared:WaitForChild("Features"))
 local Net = require(Shared.Net)
 local Clip = require(Shared.Rules.Clip)
 local MoveWire = require(Shared.Rules.MoveWire)
+local Remote = require(Shared.Rules.Remote)
 local Stance = require(Shared.Rules.Stance)
 local Traverse = require(Shared.Rules.Traverse)
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
@@ -22,10 +23,22 @@ local Warp = require(script.Parent:WaitForChild("Warp"))
 
 local FAR = 140
 -- how long the moves without a clip of their own last
-local DASH = 0.22
+local DASH, DASH_SPEED = 0.22, 105
 local CLIPS = { dash = "dash", flip = "double_jump", glide = "glide" }
 -- one move of somebody else: what, how far into it, the lip or marker, and the number that came with it
-type Move = { id: string, clip: string?, time: number, at: Vector3?, value: number, length: number? }
+type Move = {
+	id: string,
+	clip: string?,
+	time: number,
+	at: Vector3?,
+	value: number,
+	length: number?,
+	follow: Remote.Follow?,
+	-- seconds the body has not done what the pose says
+	wrong: number,
+}
+-- something he said that his body has not done yet
+type Said = { id: string, at: Vector3?, value: number, waited: number, before: Remote.Speed, kick: Remote.Speed? }
 type Body = {
 	char: Model,
 	mover: Locomotion.Mover,
@@ -37,6 +50,11 @@ type Body = {
 	fought: number,
 	planted: number,
 	move: Move?,
+	said: { Said },
+	-- how far his body comes after his word, and how far beside its root it is drawn
+	lag: number,
+	aside: { number },
+	place: Vector3,
 	-- blends whatever comes from what the body looked like when it changed
 	from: ClipPlayer.Turns?,
 	age: number,
@@ -83,10 +101,113 @@ local function lengthOf(id: string, value: number, weapon: string?): number?
 	return MoveSampler.get(id, weapon).length
 end
 
+local function airborne(body: Body): boolean
+	local hum = body.char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.FloorMaterial == Enum.Material.Air
+end
+
+local function wayOf(name: string, weapon: string?): Remote.Way
+	local move = MoveSampler.get(name, weapon)
+	return { length = move.length, travel = move.travel, feet = move.feet }
+end
+
+-- the speed a move sets off with, to see it in the body. Nothing for a move that begins slowly
+local function kickOf(id: string, value: number, at: Vector3?, from: Vector3, weapon: string?): Remote.Speed?
+	if id == "dash" then
+		return { flat = DASH_SPEED, up = 0 }
+	elseif id == "flip" then
+		return { flat = 0, up = 50 }
+	elseif id == "hop" and at then
+		local way = at - from
+		return {
+			flat = (way * Vector3.new(1, 0, 1)).Magnitude / value,
+			up = way.Y / value + workspace.Gravity * value / 2,
+		}
+	elseif id == "roll_f" or id == "roll_b" or id == "wall_up" then
+		local gone = MoveSampler.travel(MoveSampler.get(id, weapon), 0.05)
+		return { flat = Vector3.new(gone.X, 0, gone.Z).Magnitude / 0.05, up = gone.Y / 0.05 }
+	end
+	return nil
+end
+
+-- his body has begun what he said
+local function begin(body: Body, said: Said, root: BasePart, weapon: string?)
+	change(body)
+	local id, at, number = said.id, said.at, said.value
+	if id == "stop" then
+		body.move = nil
+		return
+	end
+	-- the rest of a swing is not picked up again after the roll that cut it short
+	if body.cast then
+		Casts.stop(body.cast)
+		body.cast = nil
+	end
+	local clip = if id == "roll_f" and number ~= 0
+		then (if number < 0 then "roll_l" else "roll_r")
+		elseif id == "hop" and at then Traverse.hop(at.X, at.Z, (at - root.Position).Magnitude)
+		else nil
+	local place = body.place
+	-- a dash, a flight and what is held have no way of their own to be compared with
+	local follows = not MoveWire.MOVES[id].hold and id ~= "dash" and id ~= "flip" and id ~= "hop"
+	body.move = {
+		id = id,
+		clip = clip,
+		time = 0,
+		at = at,
+		value = number,
+		length = lengthOf(id, number, weapon),
+		follow = if follows
+			then Remote.follow(wayOf(clip or id, weapon), place.X, place.Y, place.Z, body.aside)
+			else nil,
+		wrong = 0,
+	} :: Move
+end
+
+local function listen(body: Body, root: BasePart, weapon: string?, seen: Remote.Speed, dt: number)
+	local said = body.said[1]
+	for _, one in body.said do
+		one.waited += dt
+	end
+	if said and Remote.ready(said.waited, body.lag, said.before, seen, said.kick) then
+		if said.kick and said.waited < body.lag + 0.1 then
+			body.lag = Remote.learn(body.lag, said.waited)
+		end
+		table.remove(body.said, 1)
+		begin(body, said, root, weapon)
+	end
+end
+
 -- the pose of the move somebody else makes, nothing when it is over
 local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?, dt: number): ClipPlayer.Turns?
 	local move = body.move :: Move
-	move.time += dt * ((workspace:GetAttribute("LabSpeed") :: number?) or 1)
+	local at = root.Position
+	local velocity = root.AssemblyLinearVelocity
+	local slow = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	local follow = move.follow
+	if follow then
+		local _, turned = MoveSampler.travel(MoveSampler.get(move.clip or move.id, weapon), move.time)
+		local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+		local paced = move.id == "roll_f" or move.id == "roll_b" or move.id == "wall_up"
+		Remote.step(follow, dt * slow, at.X, at.Y, at.Z, yaw - turned, paced)
+		move.time = follow.time
+	else
+		move.time += dt * slow
+		Remote.home(body.aside, dt)
+	end
+	local flat = (velocity * Vector3.new(1, 0, 1)).Magnitude
+	local wrong = Remote.wrong(move.id, {
+		flat = flat,
+		up = velocity.Y,
+		air = airborne(body),
+		away = if move.at then (move.at - at).Magnitude else nil,
+	})
+	move.wrong = if wrong then move.wrong + dt else 0
+	if move.wrong > Remote.patience(move.id) then
+		body.move = nil
+		change(body)
+		return nil
+	end
 	local length = move.length
 	if length and move.time >= length then
 		body.move = nil
@@ -96,11 +217,17 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 			then "hop_land"
 			elseif move.id == "roll_f" or move.id == "roll_b" or move.id == "mantle" then "crouch_up"
 			else nil
-		local slow = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude < 6
-		if not name or (name == "crouch_up" and not slow) then
+		if not name or flat >= 6 then
 			return nil
 		end
-		move = { id = name, time = 0, value = 0, length = MoveSampler.get(name, weapon).length } :: Move
+		move = {
+			id = name,
+			time = 0,
+			value = 0,
+			length = MoveSampler.get(name, weapon).length,
+			follow = Remote.follow(wayOf(name, weapon), at.X, at.Y, at.Z, body.aside),
+			wrong = 0,
+		} :: Move
 		body.move = move
 	end
 	local id, t = move.id, move.time
@@ -118,11 +245,13 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 		return AirPoses.turns(target, 0, if id == "flip" then t / AirPoses.FLIP else 0)
 	end
 	local lip = if move.at then CFrame.lookAlong(move.at, root.CFrame.LookVector) else nil
+	-- the hands hold the edge from where the body is drawn
+	local drawnAt = root.CFrame + Vector3.new(body.aside[1], body.aside[2], body.aside[3])
 	if id == "hang" then
 		local reach = MoveSampler.get("hang_in", weapon).length
 		return if t < reach
-			then Warp.pose(rig, "hang_in", t, root.CFrame, lip, weapon)
-			else Warp.pose(rig, "hang_idle", t - reach, root.CFrame, lip, weapon)
+			then Warp.pose(rig, "hang_in", t, drawnAt, lip, weapon)
+			else Warp.pose(rig, "hang_idle", t - reach, drawnAt, lip, weapon)
 	elseif id == "hop" then
 		return MoveSampler.turns(
 			rig,
@@ -131,7 +260,7 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 			weapon
 		)
 	end
-	return Warp.pose(rig, move.clip or id, t, root.CFrame, lip, weapon)
+	return Warp.pose(rig, move.clip or id, t, drawnAt, lip, weapon)
 end
 
 local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid, dt: number)
@@ -150,6 +279,10 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			age = 0,
 			air = 0,
 			finishing = false,
+			said = {},
+			lag = Remote.LAG,
+			aside = { 0, 0, 0 },
+			place = root.Position,
 		}
 		bodies[player] = body
 		char.DescendantAdded:Connect(function(d)
@@ -187,6 +320,8 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			and speed < 60,
 		calm = os.clock() - body.fought > 3.5,
 	}, dt)
+	listen(body, root, weapon, { flat = speed, up = velocity.Y }, dt)
+	body.place = root.Position
 	local finisher = Finishers.pose(char, rig, true)
 	if (finisher ~= nil) ~= body.finishing then
 		body.finishing = finisher ~= nil
@@ -198,6 +333,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	end
 	if finisher then
 		body.move = nil
+		table.clear(body.said)
 		for name, cf in finisher do
 			rig.joints[name].instance.Transform = cf
 		end
@@ -206,14 +342,17 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if body.move then
 		local out = moving(body, rig, root, weapon, dt)
 		if out then
+			local aside = root.CFrame:VectorToObjectSpace(Vector3.new(body.aside[1], body.aside[2], body.aside[3]))
 			for name, cf in out do
-				rig.joints[name].instance.Transform = cf
+				rig.joints[name].instance.Transform = if name == "Root" then cf + aside else cf
 			end
 			return
 		end
 	end
+	Remote.home(body.aside, dt)
 	if body.cast then
-		body.planted = math.clamp(body.planted + (if speed > 1.5 then -dt else dt) * 7, 0, 1)
+		-- the faster he is carried, the sooner his legs have to run along
+		body.planted = Remote.planted(body.planted, speed, dt)
 		if Casts.step(body.cast, rig, body.worn, if weight > 0 then goal else nil, body.planted, dt) then
 			return
 		end
@@ -271,39 +410,27 @@ local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	end
 end
 
-Net.event("Traverse").OnClientEvent
-	:Connect(function(char: Model?, id: string, at: Vector3?, value: number?, since: number)
-		local owner = char and Players:GetPlayerFromCharacter(char)
-		local body = owner and bodies[owner]
-		if not owner or owner == me or not body or body.char ~= char or not MoveWire.MOVES[id] then
-			return
-		end
-		change(body)
-		Sfx.move(id, (char :: Model):GetPivot().Position)
-		if id == "stop" then
-			body.move = nil
-			return
-		end
-		-- the rest of a swing is not picked up again after the roll that cut it short
-		if body.cast then
-			Casts.stop(body.cast)
-			body.cast = nil
-		end
-		local number = value or 0
-		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		body.move = {
-			id = id,
-			clip = if id == "roll_f" and number ~= 0
-				then (if number < 0 then "roll_l" else "roll_r")
-				elseif id == "hop" and at and root then Traverse.hop(at.X, at.Z, (at - root.Position).Magnitude)
-				else nil,
-			-- it began a moment ago; skipping more than this would lose the start of it
-			time = math.clamp(workspace:GetServerTimeNow() - since, 0, 0.08),
-			at = at,
-			value = number,
-			length = lengthOf(id, number, owner:GetAttribute("WeaponType") :: string?),
-		}
-	end)
+Net.event("Traverse").OnClientEvent:Connect(function(char: Model?, id: string, at: Vector3?, value: number?)
+	local owner = char and Players:GetPlayerFromCharacter(char)
+	local body = owner and bodies[owner]
+	if not owner or owner == me or not body or body.char ~= char or not MoveWire.MOVES[id] then
+		return
+	end
+	local root = body.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	Sfx.move(id, root.Position)
+	local velocity, number = root.AssemblyLinearVelocity, value or 0
+	table.insert(body.said, {
+		id = id,
+		at = at,
+		value = number,
+		waited = 0,
+		before = { flat = (velocity * Vector3.new(1, 0, 1)).Magnitude, up = velocity.Y },
+		kick = kickOf(id, number, at, root.Position, owner:GetAttribute("WeaponType") :: string?),
+	})
+end)
 
 if Casts then
 	local Combat = require(Shared.Rules.Combat)
@@ -351,6 +478,14 @@ RunService.PreSimulation:Connect(function(dt: number)
 			and (root.Position - eye).Magnitude < FAR
 		then
 			pose(player, char, root, hum, dt)
+		elseif bodies[player] then
+			-- dead, gone or too far to be drawn: nothing of it is picked up again later
+			local body = bodies[player]
+			if body.cast then
+				Casts.stop(body.cast)
+			end
+			body.cast, body.move, body.from = nil, nil, nil
+			table.clear(body.said)
 		end
 	end
 	local performer = Casts and workspace:FindFirstChild("Performer")

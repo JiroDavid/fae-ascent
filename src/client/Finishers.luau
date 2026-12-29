@@ -24,6 +24,7 @@ local Clip = require(Shared.Rules.Clip)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
 local MobClip = require(Shared.Rules.MobClip)
+local Remote = require(Shared.Rules.Remote)
 local Traverse = require(Shared.Rules.Traverse)
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -49,7 +50,7 @@ local PATIENCE = 1
 local KEEP = 0.2
 -- the blade is led to the chest at most this far
 local LEAD = 1.6
-local EASE = 0.25
+local EASE = 0.2
 -- so many others close by, and the full shots from the side wait for another time
 local CROWD = 2
 
@@ -195,7 +196,12 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 		local stand = pair.entry.attacker
 		turns = Rig.solve(rig, Rig.sample(rig, stand, t, Rig.pose(rig, stand.keys[1])))
 	end
-	local at = if far then path(pair, t) else root.CFrame
+	local at = root.CFrame
+	if far then
+		-- word of it comes late: from where his body is seen to where it belongs, without a jump
+		local goal = path(pair, t)
+		at = at:Lerp(goal, Remote.lead(os.clock() - pair.pressed, (goal.Position - at.Position).Magnitude))
+	end
 	local chest = pair.chest
 	if chest then
 		local weight = math.min(Traverse.ease(t, b.contact - 0.04, b.contact), 1 - Traverse.ease(t, b.hold, b.cut))
@@ -214,10 +220,8 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 	end
 	if far then
 		local move = root.CFrame:ToObjectSpace(at)
-		if move.Position.Magnitude < 14 then
-			local c0 = rig.joints.Root.c0
-			turns.Root = c0:Inverse() * move * c0 * turns.Root
-		end
+		local c0 = rig.joints.Root.c0
+		turns.Root = c0:Inverse() * move * c0 * turns.Root
 	end
 	return turns
 end
