@@ -10,6 +10,7 @@ local Data = require(Shared.Data.TowerGate)
 local GateState = require(Shared.Rules.GateState)
 local ItemModel = require(Shared.ItemModel)
 local MobClipIndex = require(Shared.Data.MobClipIndex)
+local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -231,6 +232,8 @@ local function drawShard(gate: Built, now: number, calm: boolean)
 	if since > GateState.FALL and not landed then
 		landed = true
 		Sfx.play("hop", { at = one.Position, volume = 0.8, pitch = 0.8 })
+		-- it is as pale as the paving, the dust shows where it fell
+		MobBeats.puff(one.Position, 1.6, 7)
 	end
 	-- it goes into the bag of whoever was given it
 	one.Transparency = math.clamp((since - LIES + 0.6) / 0.6, 0, 1)

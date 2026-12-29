@@ -26,7 +26,7 @@ return {
 	colour = {
 		closed = { 7, 17, 19 },
 		moving = { 30, 88, 91 },
-		still = { 20, 56, 59 },
+		still = { 26, 75, 78 },
 		golem = { 5, 9, 11 },
 		eyes = { 214, 136, 50 },
 		mist = { 64, 150, 154 },

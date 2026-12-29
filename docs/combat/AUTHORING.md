@@ -166,7 +166,7 @@ never change anything in there but looks. Give long-lived parts to `c.cleanup(fu
 ## 5. Watching it in the lab
 
 Open `lab/FaeLab.rbxl`, connect the Rojo plugin (port 34872), press Play. The strip on the right switches race (weapon and kit come along), sets
-1x, 0.5x, 0.25x or 0.1x speed and switches costs off. In the panel (L), "Kit moves of your race" has a Show button per move: a figure
+1x, 0.5x, 0.25x or 0.1x speed and switches costs off. In the panel (]), "Kit moves of your race" has a Show button per move: a figure
 between the spawn and the dummies does it, through the same remote as real players. Left click is also J.
 
 For recordings set attributes on Workspace (`lab/client/LabCamera.client.luau`): `LabClean = true` hides the screen, `LabView = "side"`, `"front"` or
