@@ -15,7 +15,7 @@ STANCE = {
 
 
 def make(joints):
-    m = Biped(joints, weapon=(4.1, 0.95), stance=STANCE, extras=("Jaw", "Flap"), kind="oni", ball=0.66, sizes={
+    m = Biped(joints, weapon=(4.1, 0.95), stance=STANCE, extras=("Jaw", "Flap"), kind="oni", ball=.72, sizes={
         "UpperTorso": (2.1, 1.9, 1.5), "LowerTorso": (1.7, 0.7, 1.2), "Head": (1.1, 1.0, 1.2), "RightHand": (0.6, 0.6, 0.7), "LeftHand": (0.6, 0.8, 0.7)})
     clips = []
 
@@ -239,7 +239,7 @@ def make(joints):
         c.extra("Jaw", f, (w, 0, 0))
 
     # ------------------------------------------------ off his feet
-    LIE = dict(hips=(0, -1.22, 0.55, 88, 6, 0), chest=(-4, 4, 0), head=(-14, 12, 0), gaze=0.0, ride=1.0,
+    LIE = dict(hips=(0, -1.22, 0.55, 86, 6, 0), chest=(-12, 4, 0), head=(-34, 12, 0), gaze=0.0, ride=1.0,
                right=((2.2, 0.05, -0.30), (0.88, -0.35, 0.32), "hips"), left=((-2.15, 0.25, -0.35), (-0.3, 0.6, -0.7), "hips"),
                right_foot=(0.85, -0.55, 0.22, -30, 0), left_foot=(-0.72, -0.20, 0.0, 26, 0))
     c = add(m.clip("launched", 37))
@@ -251,7 +251,7 @@ def make(joints):
     c.key(16, "out", hips=(0, 3.1, 0.42, 72, -4, 3), chest=(-12, 0, 0), head=(-20, 0, 0))
     c.key(20, "flow", right=((2.0, 1.2, -0.9), (0.7, 0.6, -0.4), "hips"), left=((-1.9, 1.3, -1.0), (-0.3, 0.9, -0.4), "hips"), right_foot=(0.80, -1.15, 0.85, -20, 0), left_foot=(-0.70, -0.85, 0.65, 16, 0))
     c.key(33, "in", **{k: LIE[k] for k in ("hips", "right_foot", "left_foot")})
-    c.key(33, "in", chest=(6, 4, 0), head=(6, 12, 0))
+    c.key(33, "in", chest=(-8, 4, 0), head=(-26, 12, 0))
     c.key(35, "out", right=LIE["right"], left=LIE["left"])
     c.key(37, "out", **LIE)
     for f, w in ((0, -2), (3, -34), (30, -20), (37, -26)):
@@ -260,8 +260,8 @@ def make(joints):
     def downed(f):
         b = sin(2 * pi * f / 90)
         out = dict(LIE)
-        out["chest"] = (-4 + 3 * b, 4, 0)
-        out["head"] = (-14 - 2 * b, 12, 0)
+        out["chest"] = (-12 + 3 * b, 4, 0)
+        out["head"] = (-34 - 2 * b, 12, 0)
         return out
     c = add(m.made("downed", 90, downed))
     c.lies = True
@@ -274,7 +274,7 @@ def make(joints):
     for n in ("grip", "grip_at", "right_elbow", "left_elbow", "right_knee", "left_knee"):
         c.key(0, **{n: s[n]})
     # rolls up over his seat, one hand behind him, then the feet are under him
-    c.key(10, "inout", hips=(0.0, -1.30, 0.45, 42, 10, -8), chest=(-30, 6, 0), head=(-20, 0, 0), left=((-1.35, 0.1, -1.15), (0.2, 0.4, -1), "hips"), right=((2.0, -0.2, -0.3), (0.72, -0.35, -0.3), "hips"))
+    c.key(10, "inout", hips=(0.0, -1.30, 0.45, 42, 10, -8), chest=(-30, 6, 0), head=(-26, 0, 0), left=((-1.35, 0.1, -1.15), (0.2, 0.4, -1), "hips"), right=((2.0, -0.2, -0.3), (0.72, -0.35, -0.3), "hips"))
     c.key(9, ride=0.55, gaze=0.3)
     c.key(17, "inout", ride=0, gaze=1)
     c.key(12, right_foot=(0.90, -0.62, 0.10, -28, 0), left_foot=(-0.85, -0.85, 0.05, 20, 0))

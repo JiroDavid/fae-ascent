@@ -127,7 +127,7 @@ class Biped:
 
         def lie_on_floor(clip, frames):
             """Clips that end on the ground: the body is lifted out of it, arms left to themselves."""
-            body = [p for p in points if p not in ("Head", "Jaw", "Club", "Flap")]
+            body = [p for p in points if p not in ("Jaw", "Club", "Flap")]
             need = soft([max(0, -low(f, *body) - 0.06) for f in frames], clip.name in LOOPS, 1, 1)
             for i, f in enumerate(frames):
                 f["Root"] = f["Root"].at(R.add(f["Root"].p, (0, need[i], 0)))
@@ -184,6 +184,8 @@ class Biped:
                 rest_on_floor(clip, frames)
                 if "Flap" in extras and "Flap" not in clip.loose:
                     hang(clip, frames, poses)
+                if clip.name in LOOPS:
+                    frames[-1] = dict(frames[0])
                 return frames
 
         def hang(clip, frames, poses):

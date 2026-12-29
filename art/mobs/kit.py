@@ -358,12 +358,7 @@ class Body:
             bpy.context.scene.collection.objects.link(c)
             copies.append(c)
         self.select(copies)
-        path = os.path.join(OUT, self.name + ".fbx")
-        bpy.ops.export_scene.fbx(
-            filepath=path, use_selection=True, object_types={"MESH"}, global_scale=1.0, apply_unit_scale=True,
-            apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True,
-            use_mesh_modifiers=True, mesh_smooth_type="FACE", use_triangles=True, colors_type="NONE", add_leaf_bones=False,
-            bake_anim=False, path_mode="COPY", embed_textures=True)
+        self.fbx(self.name + ".fbx")
         for c in copies:
             me = c.data
             bpy.data.objects.remove(c)
@@ -389,6 +384,43 @@ class Body:
         print(f"mob {self.name}: {card['tris']} triangles, atlas {self.fill:.0%} full, " +
               ", ".join(f"{p} {v['tris']}" for p, v in card["parts"].items()))
         return card
+
+    def lite(self, shares):
+        """<Name>Lite.fbx: the same parts, places and colour map with fewer triangles, for a crowd. shares: part -> how
+        much stays, "*" for the rest."""
+        copies, total = [], {}
+        self.lites = {}
+        for part, o in self.objects.items():
+            keep = shares.get(part, shares.get("*", 1))
+            work = bpy.data.objects.new("lite", o.data.copy())
+            bpy.context.scene.collection.objects.link(work)
+            if keep < 1:
+                m = work.modifiers.new("d", "DECIMATE")
+                m.ratio, m.use_collapse_triangulate = keep, True
+            me = bpy.data.meshes.new_from_object(work.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            bpy.data.objects.remove(work)
+            # the game stretches a mesh to the size in the rig, so the box stays the one of the full part
+            co, full = np.array([v.co for v in me.vertices]), np.array([v.co for v in o.data.vertices])
+            a, b, c, d = co.min(0), co.max(0), full.min(0), full.max(0)
+            me.vertices.foreach_set("co", ((co - a) / np.maximum(b - a, 1e-6) * (d - c) + c).astype(np.float32).ravel())
+            self.lites[part] = me.copy()
+            me.transform(Matrix.Scale(self.scale, 4))
+            c_ = bpy.data.objects.new(self.name.lower() + "_lite_" + part, me)
+            bpy.context.scene.collection.objects.link(c_)
+            copies.append(c_)
+            total[part] = len(me.polygons)
+        self.select(copies)
+        self.fbx(self.name + "Lite.fbx")
+        for c_ in copies:
+            bpy.data.objects.remove(c_)
+        print(f"mob {self.name}Lite: {sum(total.values())} triangles, " + ", ".join(f"{p} {n}" for p, n in total.items()))
+
+    def fbx(self, name):
+        bpy.ops.export_scene.fbx(
+            filepath=os.path.join(OUT, name), use_selection=True, object_types={"MESH"}, global_scale=1.0, apply_unit_scale=True,
+            apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True,
+            use_mesh_modifiers=True, mesh_smooth_type="FACE", use_triangles=True, colors_type="NONE", add_leaf_bones=False,
+            bake_anim=False, path_mode="COPY", embed_textures=True)
 
     def write_rig(self, card):
         """src/shared/Data/MobRigs/<kind>.luau, in design units with the scale next to them."""

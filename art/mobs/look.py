@@ -112,6 +112,23 @@ def turnaround(body, name, height, px=520):
     sheet([big, up], name + "_turn")
 
 
+def compare(body, name, height):
+    """The full creature and the light one, close and as far away as the light one is meant for."""
+    keep = {p: o.data for p, o in body.objects.items()}
+    rows = []
+    for lite in (False, True):
+        for p, o in body.objects.items():
+            o.data = body.lites[p] if lite else keep[p]
+        row = []
+        for a, z, zoom in ((25, .5, 1.3), (200, .5, 1.3), (20, .8, .55)):
+            camera((0, 0, height * z), a, 8, 60, ortho=height * zoom)
+            row.append(shoot(480, 480))
+        rows.append(row)
+    for p, o in body.objects.items():
+        o.data = keep[p]
+    sheet(rows, name + "_lite")
+
+
 def silhouette(objects, name, height):
     """Black, as tall as on a phone at 30 and 45 studs, shown four times larger."""
     black = plain("black", (0, 0, 0))
