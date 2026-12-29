@@ -24,9 +24,9 @@
 
 | Entry | Enemies | Drawn with |
 |---|---|---|
-| `small` | lower than 6 studs: slime, boar, wolf, spitter | `slime` |
-| `big` | 6 studs and more: oni, wendigo | `oni` |
-| `boss` | `boss = true` in `Mobs.luau` | none exists yet, `wendigo` stands in for the numbers |
+| `small` | lower than 6 studs: slime, boar, wolf, spitter | `slime`; the other three follow it (`beasts.py`) |
+| `big` | 6 studs and more: oni, wendigo | `oni`; the Wendigo does the same on its own bones |
+| `boss` | `boss = true` in `Mobs.luau` | `bramble_witch`, she ends on her knees. The Thorn Golem has no part yet |
 
 ## Clip contract
 
@@ -55,7 +55,7 @@ return {
 - **First frame:** attacker in the guard of the weapon, victim on its feet. **Last frame:** attacker back in the guard. A
   victim that dies stays in its last frame and fades, one that lives is blended into lying on its back, so it has to end
   on its back.
-- **Contact to hold:** the blade (-z of the right hand) passes within 0.25 studs of the chest (`UpperTorso`, slime `Top`). The game
+- **Contact to hold:** the blade (-z of the right hand) passes within 0.25 studs of the chest (`UpperTorso`, slime `Top`, wolf and boar `Chest`, spitter `Stem2`). The game
   leads the hands there for up to 1.6 studs, for enemies of another height. Keep it moving: 0.45 to 0.6 s, no frozen frame.
 - **Exit cut:** hold to cut in 2-5 frames at 60. The body leaves the blade at `cut`, not before.
 - No blood, no severed parts.
@@ -101,6 +101,10 @@ python3 art/combat/pairs.py --check undra:big           numbers, no pictures
 python3 art/combat/pairs.py --sheet undra:big --shots   the four camera shots into art/combat/out
 python3 art/combat/pairs.py --export undra              clip file and the block of the race in FinisherMoves.luau
 ```
+
+`undra:small:wolf` (`boar`, `spitter`) and `undra:big:wendigo` show the same scene with another enemy, the blade led to its chest
+like the game does it. How those three stand, are hit, struggle, fly and lie is written once for each body in `beasts.py`; where
+they go, turn and land comes from the slime of the scene. Redraw the slime and they follow at the next export.
 
 What stands between `-- generated <race>:` and `-- end <race>` in `FinisherMoves.luau` is written by the export: change the drawing,
 not the block. Hammer, staff and lute press on the chest or point at it, they do not go through.

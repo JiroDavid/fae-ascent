@@ -26,10 +26,16 @@ import rigmath as R
 from rigmath import CF
 
 FPS = 60
-# studs of Data/Mobs.luau; who stands in for the boss is drawn with the bones of the oni at its height
+# studs of Data/Mobs.luau
 KINDS = {"slime": {"radius": 1.7, "height": 3, "stand": 1.5, "rig": "slime", "chest": "Top"},
          "oni": {"radius": 2.4, "height": 8, "stand": 4, "rig": "oni", "chest": "UpperTorso"},
-         "bramble_witch": {"radius": 2.0, "height": 8.4, "stand": 4.2, "rig": "oni", "chest": "UpperTorso", "stands_in": True}}
+         "wendigo": {"radius": 2.2, "height": 9, "stand": 4.5, "rig": "wendigo", "chest": "UpperTorso"},
+         "bramble_witch": {"radius": 2.0, "height": 8.4, "stand": 4.2, "rig": "bramble_witch", "chest": "UpperTorso"},
+         "wolf": {"radius": 1.8, "height": 4, "stand": 2, "rig": "wolf", "chest": "Chest"},
+         "boar": {"radius": 2.2, "height": 4.4, "stand": 2.2, "rig": "boar", "chest": "Chest"},
+         "spitter": {"radius": 1.6, "height": 5, "stand": 2.5, "rig": "spitter", "chest": "Stem2"}}
+# a scene is written for one body of its size. Who else plays the part: name of the written one -> name of the other
+CAST = {}
 NEAR, DEEP = 0.25, 0.3       # the blade from the chest, and how much of it has to look out behind the chest's middle
 
 
@@ -63,8 +69,15 @@ class Rig:
         self.colour = {n: tuple(c / 255 for c in p["color"]) for n, p in card["parts"].items()}
 
     def clip(self, name, length):
-        if self.writer:
+        if self.kind in ("bramble_witch", "wendigo"):
+            return self._other(name, length)
+        if self.data["rig"] in ("oni", "wolf", "boar"):
             return self.writer.clip(name, length)
+        if self.kind == "spitter":
+            like = self.clips[0]
+            c = type(like)(name, length, like.springs, like.middle)
+            c.lowest, c.other = like.lowest, like.other
+            return c
         import loose
         import clips_slime
         c = loose.Clip(name, length, clips_slime.SPRINGS, 1.15)
@@ -73,8 +86,46 @@ class Rig:
         return c
 
 
+    def _other(self, name, length):
+        """Two legs like the oni, written with the numbers of the oni: hands and feet are moved by the difference in build."""
+        import gown
+        oni, own = Rig("oni").skeleton.pivot, self.skeleton.pivot
+        witch = self.kind == "bramble_witch"
+        base = gown.dress(self.writer, self.writer.Clip) if witch else self.writer.Clip
+        arm = R.sub(own["RightShoulder"], oni["RightShoulder"])
+        reach = R.size(R.sub(own["RightWrist"], own["RightShoulder"])) / R.size(R.sub(oni["RightWrist"], oni["RightShoulder"]))
+        apart = own["RightHip"][0] / oni["RightHip"][0]
+        joints = {j[0] for j in self.skeleton.joints}
+
+        class Clip(base):
+            own = False
+
+            def guard(self, *a, **v):
+                self.own = True         # its own stance needs no fitting
+                super().guard(*a, **v)
+                self.own = False
+                return self
+
+            def key(self, frame, ease=None, *more, **v):
+                for side, s in () if self.own else (("right", 1), ("left", -1)):
+                    if side in v and isinstance(v[side], tuple):
+                        at, *rest = v[side]
+                        joint = oni["RightShoulder"]
+                        joint = (joint[0] * s, joint[1] - 3, joint[2])
+                        v[side] = (R.add(R.add(joint, R.mul(R.sub(at, joint), reach)), (arm[0] * s, arm[1], arm[2])), *rest)
+                    if side + "_foot" in v:
+                        x, *rest = v[side + "_foot"]
+                        v[side + "_foot"] = (x * apart, *rest)
+                return super().key(frame, ease, *more, **v)
+
+            def extra(self, joint, *more, **v):
+                return super().extra(joint, *more, **v) if joint in joints else self
+        return Clip(name, length)
+
+
 class Pair:
     def __init__(self, race, size, weapon, made, gap, beats, both=False, blows=(0.4, 0.6), lead="right"):
+        made = CAST.get(made, made)
         self.race, self.size, self.weapon, self.made, self.gap = race, size, weapon, made, gap
         self.beats, self.both, self.blows, self.lead = beats, both, blows, lead
         self.rig = Rig(made)
@@ -84,12 +135,24 @@ class Pair:
         M.CLASSES[race] = (weapon,)
         self.a = M.Move("attacker", weapon, beats["length"], kind=race)
         self.victim = self.rig.clip("victim", beats["length"])
+        if self.made == "bramble_witch":
+            self.whip()
         self.way = None             # keys of the travel { frame, x, y, z } in pair space, y above standing
         self._seen = None
         self.stabs = []
         self.blunt = weapon in ("hammer", "staff", "lute")      # presses on the chest instead of going through
 
     # ---- the victim
+    def whip(self):
+        """What the whip of the Witch does when nobody says otherwise: thrown up by the first blow, limp while she hangs there, thrown again by the last."""
+        from gown import ring, trail
+        b, v = self.beats, self.victim
+        limp = [(y, -12) for y, _ in ring(0, 26, -50)]
+        v.whips.clear()
+        v.whip(0, limp).whip(b["contact"], limp).whip(b["contact"] + 9, [(-60 - 6 * i, 34 - 11 * i) for i in range(10)], "out", 0.6)
+        v.whip(b["hold"] - 8, trail(0, 10, 200), "inout", 0.9).whip(b["cut"], trail(0, 10, 200)).whip(b["cut"] + 12, [(-120 - 8 * i, 48 - 13 * i) for i in range(10)], "out", 0.7)
+        v.whip(b["length"] - 14, limp, "inout", 0.8)
+
     def seen(self):
         """What the game draws of the victim: for every frame joint turns, squash and its parts in pair space."""
         if self._seen is None:
@@ -218,9 +281,22 @@ class Pair:
             a.key(end, "inout", hips=(*h[:3], h[3] + 360 * flips, *h[4:]))
         return self
 
+    def dry(self, most=0.29, wide=5, rounds=4):
+        """Lifts the hips, softly before and after, wherever a knee or a shin would be deeper in the floor than a bevel hides."""
+        n = self.a.length
+        for _ in range(rounds):
+            world = self.a.world()
+            need = [max(0, R.FLOOR - most - min(M.lowest(b[s + q], s + q) for s in ("Right", "Left") for q in ("UpperLeg", "LowerLeg"))) for b in world]
+            if max(need) < 0.01:
+                break
+            lift = [max(need[g] * 1.1 * (0.5 + 0.5 * R.cos(pi * (g - f) / wide)) for g in range(max(0, f - wide + 1), min(n, f + wide - 1) + 1)) for f in range(n + 1)]
+            # the guard at both ends stays what it is
+            self.a._shift([(0, v * min(1, f / 3, (n - f) / 3), 0) for f, v in enumerate(lift)])
+
     def solved(self):
         """The attacker as the game plays him: turns, and parts in pair space."""
         if getattr(self, "_solved", None) is None:
+            self.dry()
             frames, self.misses = self.a.solve()
             on = lambda s, w: [any(k["part"] == s + w and k["first"] <= f <= k["last"] for k in self.a.contacts) for f in range(self.a.length + 1)]
             self.packed = C.pack(self.a, frames, {s: on(s, "Foot") for s in ("Right", "Left")}, {s: on(s, "Hand") for s in ("Right", "Left")})
@@ -407,19 +483,19 @@ def report(p):
     hips = [t["Root"].p for t in turns]
     side_, up = max(max(abs(h[0]), abs(h[2])) for h in hips), max(h[1] for h in hips)
     out.append(f"{'!! ' if side_ > 2.5 or up > 6 else ''}hips against the root: {side_:.2f} to a side, {up:+.2f} up, {min(h[1] for h in hips):+.2f} down")
-    ground = lambda f: min(min(c.point(q)[1] for q in p.rig.points[n]) for n, c in seen[f]["parts"].items() if n in p.rig.points and n != "Club") * seen[f]["squash"][1] * p.rig.scale
+    ground = lambda f: min(min(c.point(q)[1] for q in p.rig.points[n]) for n, c in seen[f]["parts"].items() if n in p.rig.points and n != "Club" and not n.startswith(("Whip", "Sword", "Skirt"))) * seen[f]["squash"][1] * p.rig.scale
     low = [ground(f) for f in range(b["length"] + 1)]
     if min(low) < -0.35:
         out.append(f"!! the victim is {-min(low):.2f} in the floor at f{low.index(min(low))}")
     out.append(f"victim: lowest {min(low):.2f}, highest off the floor {max(low):.2f} at f{low.index(max(low))}, {low[-1]:.2f} at the end")
-    if p.rig.data["rig"] == "oni" and p.size != "boss":
+    if p.rig.data["rig"] in ("oni", "wendigo") and p.size != "boss":
         front = R.mul(seen[-1]["at"]["UpperTorso"].z, -1)
         if front[1] < 0.6:
             out.append(f"!! the victim does not end on its back: its chest looks {front[1]:.2f} up")
     for n in p.rig.skeleton.names:
         q = [one["turns"][n].quat() for one in seen]
         step = [R.quat_angle(i, j) for i, j in zip(q, q[1:])]
-        if max(step) > 40 and n not in ("RightEye", "LeftEye", "Jaw"):
+        if max(step) > 40 and n not in ("RightEye", "LeftEye", "Jaw") and not n.startswith(("Whip", "Skirt", "Sword")):
             out.append(f"!  victim {n} turns {max(step):.0f} degrees into f{step.index(max(step)) + 1}")
     # bodies in each other. Limbs are blocks a stud thick, so only what is deep in the trunk counts
     trunk = [n for n in ("UpperTorso", "LowerTorso", "Head", "Top", "Body") if n in p.rig.size]

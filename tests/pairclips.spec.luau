@@ -2,6 +2,7 @@
 local Clip = require("../src/shared/Rules/Clip")
 local FinisherMoves = require("../src/shared/Data/FinisherMoves")
 local MobClip = require("../src/shared/Rules/MobClip")
+local MobRigIndex = require("../src/shared/Data/MobRigIndex")
 
 local CLIPS: { [string]: any } = {
 	terran = require("../src/shared/Data/FinisherClips/terran"),
@@ -14,6 +15,9 @@ local CLIPS: { [string]: any } = {
 	forgekin = require("../src/shared/Data/FinisherClips/forgekin"),
 	umbral = require("../src/shared/Data/FinisherClips/umbral"),
 }
+
+-- who has a drawn part in each size; the name has to be the Kind of the enemy, the game looks it up by that
+local KINDS = { small = { "slime", "wolf", "boar", "spitter" }, big = { "oni", "wendigo" }, boss = { "bramble_witch" } }
 
 local function each(check)
 	for race, sizes in FinisherMoves.races do
@@ -29,15 +33,28 @@ return {
 	["attacker and victim are as long as the beats say"] = function()
 		each(function(entry, set, name)
 			assert(math.abs(set.attacker.length - entry.beats.length) < 1e-3, name)
-			local count = 0
 			for kind, victim in set.victims do
-				count += 1
 				assert(math.abs(victim.length - entry.beats.length) < 1e-3, `{name} {kind}`)
 				assert(MobClip.decode(victim).root, `{name} {kind}`)
 			end
-			-- there is no boss with bones yet
-			assert(count > 0 or string.find(name, "boss"), name)
 		end)
+	end,
+	["every kind of enemy has its part, made for the joints it has"] = function()
+		for race, set in CLIPS do
+			for class, kinds in KINDS do
+				for _, kind in kinds do
+					local victim = set[class].victims[kind]
+					assert(victim, `{race} {class} {kind}`)
+					local has = {}
+					for _, joint in MobRigIndex[kind].joints do
+						has[joint.name] = true
+					end
+					for joint in MobClip.decode(victim).joints do
+						assert(has[joint], `{race} {class} {kind}: no joint {joint}`)
+					end
+				end
+			end
+		end
 	end,
 	["the hips stay near the root and start and end at the guard"] = function()
 		each(function(_, set, name)

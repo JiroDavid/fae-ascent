@@ -1,4 +1,6 @@
 """Forgekin, war hammer: a finisher is a job. Mint it, forge it, jack it up."""
+from math import cos, radians, sin
+
 from pairlib import BEATEN, KNEEL, SHUT, WIDE, Pair, eyes, jaw, lands
 
 
@@ -85,6 +87,10 @@ def big():
     a.key(5, "out", hips=(0.1, -0.70, 0.25, -6, -30, 3), chest=(-6, -14, 4), right=((1.35, 0.0, -0.1), (0.55, 0.30, 0.78)), grip=0.5)
     a.key(12, "out", hips=(0.05, 0.75, -0.10, 16, -14, 2), chest=(22, -8, 2), head=(-16, 0, 0), right=((0.55, 2.75, -1.0), (-0.04, 0.55, 0.83), (0, 0.83, -0.55)), grip=1)
     a.key(14, "linear", hips=(0.05, 0.85, -0.25, 18, -14, 2), chest=(24, -8, 2), right=((0.5, 2.9, -1.0), (-0.04, 0.42, 0.90), (0, 0.9, -0.42)))
+    # the head of the hammer comes over the top, as many degrees in every frame
+    for f, up, at in ((15, 122, (0.45, 3.0, -1.35)), (16, 86, (0.35, 2.85, -1.75)), (17, 47, (0.3, 2.4, -2.1))):
+        u = radians(up)
+        a.key(f, "linear", right=(at, (-0.08, sin(u), -cos(u)), (0, -cos(u), -sin(u))))
     a.key(6, right_foot=(0.95, 0.55, 0, -40, 10), left_foot=(-0.8, -0.55, 0, 12, 10))
     a.key(12, right_foot=(0.9, 0.35, 0.75, -30, 20), left_foot=(-0.7, -0.2, 1.0, 10, 10))
     a.key(18, "in", right_foot=(0.95, 0.35, 0, -36, 16), left_foot=(-0.75, -1.25, 0, 10, 0))
@@ -154,14 +160,12 @@ def boss():
     a.key(22, "linear", hips=(0.02, -0.85, -0.45, -14, 14, 0), chest=(4, 10, 0), head=(4, 0, 0))
     p.stab([(22, (-0.16, 0.42, -0.90), 5.6), (27, (-0.18, 0.50, -0.85), 5.45), (33, (-0.18, 0.52, -0.84), 5.4), (36, (-0.17, 0.60, -0.79), 5.4), (43, (-0.17, 0.59, -0.79), 5.35), (46, (-0.16, 0.67, -0.73), 5.4), (53, (-0.16, 0.66, -0.73), 5.35), (57, (-0.15, 0.73, -0.67), 5.4)])
     a.key(22, right_foot=(0.95, 0.55, 0, -40, 20))
-    a.key(30, "inout", hips=(-0.10, -0.85, -0.50, -16, -4, 0), chest=(-6, 0, 0))
     a.key(28, right_foot=(1.0, 0.65, 0, -40, 48))
-    # the lever: the left hand pumps, the back works
-    for f, top in ((32, True), (36, False), (42, True), (46, False), (52, True), (56, False)):
-        a.key(f, "inout" if top else "in", left=((-1.15, 0.45, -1.75), (0.35, 0.7, -0.6), (0.5, -0.5, -0.6)) if top else ((-0.95, -1.35, -1.65), (0.3, -0.35, -0.9), (0.5, -0.8, -0.2)),
-              hips=(-0.10, -0.66 if top else -0.90, -0.55, -10 if top else -22, 4 if top else -6, 0), chest=(4 if top else -14, 6 if top else -4, 0), head=(8, 0, 0))
+    # the lever is his left arm: all the way up, all the way down, the whole man goes with it
+    for f, top in ((29, True), (35, False), (40, True), (46, False), (51, True), (56, False)):
+        p.behind(f, (-4, 14, 6) if top else (-22, -8, -6), (6, 10, 5) if top else (-12, -8, -5), (0.05, -1.10, -0.85) if top else (0.05, -0.80, -1.08), "inout", head=(10, -8, 0) if top else (4, 16, 0),
+                 left=((-1.70, 2.45, -0.60), (-0.25, 0.95, -0.2), "hips") if top else ((-1.70, -1.05, -0.75), (-0.2, -0.95, -0.25), "hips"))
     # he knocks the pawl out and lets it come down
-    a.key(57, "linear", hips=(-0.10, -0.85, -0.50, -20, -8, 0), chest=(-10, -8, 0))
     a.key(61, "in", hips=(0.10, -0.50, -0.15, 0, -30, 3), chest=(4, -30, 4), head=(2, 16, 0), right=((1.75, 0.15, -0.35), (0.72, 0.18, -0.66)), left=((-1.7, 0.2, -1.2), (-0.3, 0.2, -1)))
     a.key(68, "out", hips=(0.2, -0.62, 0.42, 6, -58, 4), chest=(8, -34, 5), head=(0, 30, 0), right=((1.85, 0.35, 0.55), (0.62, 0.22, 0.75)))
     a.key(84, "inout", hips=(0.18, -0.60, 0.38, 2, -52, 4), chest=(4, -26, 4), head=(0, 26, 0), right=((1.8, 0.2, 0.5), (0.58, 0.26, 0.77)))
