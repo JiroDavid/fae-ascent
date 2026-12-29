@@ -1,6 +1,6 @@
 --!strict
--- a slain monster bursts into orbs that lie around for a while, walk over them or wait until they fly to you
--- green gives health, blue gives mana, amber is experience and matches the experience bar
+-- a slain monster leaves small things that lie around for a while, walk over them or wait until they fly to you: a leaf
+-- gives health, a drop gives mana and a splinter of amber is experience. The shape alone says which one it is
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,11 +15,13 @@ end
 local Net = require(Shared.Net)
 local Orbs = require(Shared.Rules.Orbs)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
 type Kind = "health" | "mana" | "xp"
 type Orb = {
-	part: Part,
+	part: BasePart,
+	at: Vector3,
+	-- turns it a little the wrong way for everybody, so ten of them do not dance in step
+	spin: number,
 	kind: Kind,
 	drop: number,
 	velocity: Vector3,
@@ -36,13 +38,21 @@ type Popup = { gui: BillboardGui, label: TextLabel, amount: number, last: number
 local TOUCH, PULL = 6.5, 60
 local LIFETIME = 18
 local GRAVITY = 75
+-- moss, moonlit water and lantern amber out of the city's own colours, never pure ones
 local COLOURS: { [Kind]: Color3 } = {
-	health = Color3.fromRGB(86, 224, 74),
-	mana = Color3.fromRGB(64, 150, 255),
-	xp = Theme.accent,
+	health = Color3.fromRGB(134, 182, 74),
+	mana = Color3.fromRGB(108, 178, 226),
+	xp = Color3.fromRGB(216, 166, 73),
+}
+type Shape = { mesh: string, scale: Vector3, size: Vector3 }
+-- size is for a place without the meshes
+local SHAPES: { [Kind]: Shape } = {
+	health = { mesh = "fx_leaf", scale = Vector3.new(0.9, 0.8, 0.75), size = Vector3.new(0.4, 0.08, 0.9) },
+	mana = { mesh = "fx_drop", scale = Vector3.one * 0.42, size = Vector3.new(0.36, 0.62, 0.36) },
+	xp = { mesh = "fx_shard", scale = Vector3.new(0.62, 0.46, 0.62), size = Vector3.new(0.2, 0.6, 0.2) },
 }
 -- neon brightens whatever it is given, so the part is darker than the colour it should look like
-local NEON = 0.58
+local NEON = 0.72
 local WORDS: { [Kind]: string } = { health = "HP", mana = "MP", xp = "XP" }
 local HEIGHT: { [Kind]: number } = { xp = 3.4, health = 2.5, mana = 1.6 }
 
@@ -57,61 +67,62 @@ local function body(): (BasePart?, Humanoid?)
 	return root, char and char:FindFirstChildOfClass("Humanoid")
 end
 
-local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
-	local colour = COLOURS[kind]
-	local size = if kind == "xp" then 0.5 + math.random() * 0.3 else 0.85 + math.random() * 0.25
-	local part = Instance.new("Part")
-	part.Name = "Orb"
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.one * size
-	part.Color, part.Material = Color3.new(0, 0, 0):Lerp(colour, NEON), Enum.Material.Neon
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	part.Position = position
+-- how it is held while it lies there or flies: the leaf rocks flat, the drop hangs, the splinter turns on its tip
+local function pose(orb: Orb): CFrame
+	local turn = CFrame.new(orb.at) * CFrame.Angles(0, orb.age * orb.spin + orb.phase, 0)
+	if orb.kind == "health" then
+		local rock = math.sin(orb.age * 2.1 + orb.phase)
+		return turn * CFrame.Angles(0.35 + rock * 0.3, 0, rock * 0.35)
+	elseif orb.kind == "mana" then
+		return turn * CFrame.new(0, -0.34, 0)
+	end
+	return turn * CFrame.Angles(0.3, 0, 0) * CFrame.new(0, -0.32, 0)
+end
 
+local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
+	local colour, shape = COLOURS[kind], SHAPES[kind]
+	local dark = Color3.new():Lerp(colour, NEON)
+	local size = 0.85 + math.random() * 0.3
+	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, dark)
+		or Fx.neon(shape.size * size, CFrame.new(position), dark)
+	part.Name = "Orb"
+
+	-- a glow no wider than a hand, so ten in a heap stay ten things
 	local glow = Instance.new("BillboardGui")
-	glow.Size, glow.LightInfluence = UDim2.fromScale(size * 3, size * 3), 0
+	glow.Size, glow.LightInfluence = UDim2.fromScale(1.1 * size, 1.1 * size), 0
 	local halo = Instance.new("ImageLabel")
 	halo.Size, halo.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-	halo.Image = "rbxasset://textures/particles/sparkles_main.dds"
-	halo.ImageColor3, halo.ImageTransparency = colour, 0.35
+	halo.Image = Fx.TEX.spark
+	halo.ImageColor3, halo.ImageTransparency = colour, 0.6
 	halo.Parent = glow
-	-- a glint on the upper left makes the ball read as glass
-	local glint = Instance.new("Frame")
-	glint.AnchorPoint = Vector2.new(0.5, 0.5)
-	glint.Position, glint.Size = UDim2.fromScale(0.47, 0.465), UDim2.fromScale(0.06, 0.045)
-	glint.BackgroundColor3, glint.BackgroundTransparency = Color3.new(1, 1, 1), 0.1
-	glint.BorderSizePixel, glint.ZIndex = 0, 2
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = glint
-	glint.Parent = glow
-	-- drawn just in front of the ball
-	glow.StudsOffset = Vector3.new(0, 0, size * 0.6)
 	glow.Parent = part
 
 	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
-	top.Position, bottom.Position = Vector3.new(0, size * 0.4, 0), Vector3.new(0, -size * 0.4, 0)
+	top.Position, bottom.Position = Vector3.new(0, 0.07, 0), Vector3.new(0, -0.07, 0)
 	top.Parent, bottom.Parent = part, part
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = top, bottom
 	trail.Color = ColorSequence.new(colour)
-	trail.LightEmission, trail.Lifetime, trail.FaceCamera = 0.3, 0.2, true
-	trail.Transparency = NumberSequence.new(0.25, 1)
+	trail.LightEmission, trail.Lifetime, trail.FaceCamera = 0.2, 0.14, true
+	trail.Transparency, trail.WidthScale = NumberSequence.new(0.45, 1), NumberSequence.new(1, 0)
 	trail.Parent = part
 
-	part.Parent = workspace
 	local angle = math.random() * math.pi * 2
-	local out = 5 + math.random() * 9
-	table.insert(orbs, {
+	local out = 4 + math.random() * 7
+	local orb: Orb = {
 		part = part,
 		kind = kind,
 		drop = drop,
-		velocity = Vector3.new(math.cos(angle) * out, 22 + math.random() * 14, math.sin(angle) * out),
-		floor = floor + size / 2,
+		at = position,
+		spin = (if math.random() < 0.5 then -1 else 1) * (0.9 + math.random() * 0.8),
+		velocity = Vector3.new(math.cos(angle) * out, 18 + math.random() * 10, math.sin(angle) * out),
+		floor = floor + 0.4,
 		age = 0,
 		wait = 3.6 + math.random() * 1.6,
 		phase = math.random() * 6,
-	})
+	}
+	part:PivotTo(pose(orb))
+	table.insert(orbs, orb)
 end
 
 -- pickups close together count up in one popup
@@ -128,7 +139,7 @@ local function popup(kind: Kind, amount: number)
 		gui.StudsOffset = Vector3.new(3.4, HEIGHT[kind], 0)
 		local label = Instance.new("TextLabel")
 		label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-		label.Font, label.TextSize = Enum.Font.GothamBlack, 22
+		label.Font, label.TextSize = Enum.Font.Oswald, 24
 		label.TextColor3 = COLOURS[kind]:Lerp(Color3.new(1, 1, 1), 0.25)
 		label.Parent = gui
 		local stroke = Instance.new("UIStroke")
@@ -154,18 +165,39 @@ local function popup(kind: Kind, amount: number)
 	entry.amount += amount
 	entry.last = now
 	entry.label.Text = `+{math.round(entry.amount)} {WORDS[kind]}`
-	entry.label.TextSize = 30
-	TweenService:Create(entry.label, TweenInfo.new(0.18), { TextSize = 22 }):Play()
+	entry.label.TextSize = 29
+	TweenService:Create(entry.label, TweenInfo.new(0.18), { TextSize = 24 }):Play()
 end
 
 local xpEach: { [number]: number } = {}
 
+-- a few grains that rise along the body, no more than one handful at a time however many arrive together
+local last: { [Kind]: number } = {}
+local function rise(kind: Kind, root: BasePart)
+	local now = os.clock()
+	if now - (last[kind] or 0) < 0.12 then
+		return
+	end
+	last[kind] = now
+	local at = Instance.new("Attachment")
+	at.Position = Vector3.new(0, -0.6, 0)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color = Fx.TEX.spark, ColorSequence.new(COLOURS[kind]:Lerp(Color3.new(1, 1, 1), 0.3), COLOURS[kind])
+	e.LightEmission, e.LightInfluence = 0.3, 0
+	e.Size = NumberSequence.new(0.2, 0)
+	e.Orientation, e.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1)
+	e.Lifetime, e.Speed, e.Drag = NumberRange.new(0.25, 0.45), NumberRange.new(5, 9), 3
+	e.SpreadAngle, e.Rate = Vector2.new(50, 50), 0
+	-- they climb with him instead of hanging where he was
+	e.LockedToPart = true
+	e.Parent = at
+	at.Parent = root
+	e:Emit(6)
+	Debris:AddItem(at, 0.6)
+end
+
 local function absorb(orb: Orb, root: BasePart)
-	local colour = COLOURS[orb.kind]
-	Fx.sparks(root.Position, colour, 5, 12)
-	local pulse = Fx.neon(Vector3.one * 2, root.CFrame, colour, Enum.PartType.Ball)
-	pulse.Transparency = 0.55
-	Fx.fade(pulse, 0.25, { Size = Vector3.one * 5 })
+	rise(orb.kind, root)
 	if orb.kind == "xp" then
 		popup("xp", xpEach[orb.drop] or 0)
 		return
@@ -208,7 +240,7 @@ RunService.PreRender:Connect(function(dt: number)
 	for i = #orbs, 1, -1 do
 		local orb = orbs[i]
 		orb.age += dt
-		local position = orb.part.Position
+		local position = orb.at
 		local away = if root then (root.Position - position).Magnitude else math.huge
 		if alive and not orb.chasing then
 			local near = orb.age > 0.7 and away < TOUCH
@@ -231,14 +263,16 @@ RunService.PreRender:Connect(function(dt: number)
 				table.remove(orbs, i)
 				continue
 			end
-			orb.part.Position = position + orb.velocity * dt
+			orb.at = position + orb.velocity * dt
+			orb.part:PivotTo(pose(orb))
 			continue
 		end
 		if orb.resting then
 			-- floats just above the grass so it can be seen
 			local height = orb.floor + 0.7 + math.sin(orb.age * 2.6 + orb.phase) * 0.22
 			local y = position.Y + (height - position.Y) * math.min(1, dt * 5)
-			orb.part.Position = Vector3.new(position.X, y, position.Z)
+			orb.at = Vector3.new(position.X, y, position.Z)
+			orb.part:PivotTo(pose(orb))
 			-- blink out near the end so nobody runs for an orb that is about to go
 			orb.part.Transparency = if LIFETIME - orb.age < 3 and math.sin(orb.age * 14 + orb.phase) > 0 then 0.7 else 0
 			continue
@@ -251,6 +285,7 @@ RunService.PreRender:Connect(function(dt: number)
 			orb.velocity = Vector3.new(orb.velocity.X * 0.6, up, orb.velocity.Z * 0.6)
 			moved = Vector3.new(moved.X, orb.floor, moved.Z)
 		end
-		orb.part.Position = moved
+		orb.at = moved
+		orb.part:PivotTo(pose(orb))
 	end
 end)

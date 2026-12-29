@@ -163,7 +163,14 @@ local function emit(
 end
 
 -- the star of the sword-and-star motif blooming for a moment
+-- the engine draws a particle about twice as wide as its Size. Above this a bigger number adds only a little, or the
+-- light of one blow covers the bodies it stands between
+local function tame(size: number, from: number): number
+	return if size > from then from + (size - from) * 0.2 else size
+end
+
 function Fx.flare(position: Vector3, color: Color3, size: number, time: number)
+	size = tame(size, 3)
 	emit(
 		CFrame.new(position),
 		Fx.TEX.flare,
@@ -186,6 +193,7 @@ end
 
 -- soft smoke wisps drifting up and out
 function Fx.wisps(position: Vector3, color: Color3, count: number, size: number, rise: number)
+	size = tame(size, 2)
 	emit(
 		CFrame.new(position),
 		Fx.TEX.wisp,
@@ -197,6 +205,12 @@ function Fx.wisps(position: Vector3, color: Color3, count: number, size: number,
 		function(e)
 			e.LightEmission = 0.3
 			e.Drag = 3
+			-- a dozen of them lie on top of each other, and who stands behind has to stay readable
+			e.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.45),
+				NumberSequenceKeypoint.new(0.4, 0.62),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			e.RotSpeed = NumberRange.new(-60, 60)
 			e.SpreadAngle = Vector2.new(70, 70)
 			e.Transparency = NumberSequence.new({
@@ -222,6 +236,13 @@ function Fx.shockDecal(position: Vector3, color: Color3, size: number, time: num
 			-- lying flat: it faces along its (upward) velocity
 			e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 			e.SpreadAngle = Vector2.zero
+			-- it lies over the warnings of the enemies: they must show through, so it hardly adds light
+			e.LightEmission = 0.35
+			e.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.45),
+				NumberSequenceKeypoint.new(0.5, 0.65),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			e.EmissionDirection = Enum.NormalId.Top
 			e.Rotation = NumberRange.new(0, 360)
 		end

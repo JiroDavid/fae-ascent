@@ -282,16 +282,16 @@ local function tongue(at: Vector3, high: number, time: number)
 	emitter(anchor, {
 		texture = FIRE,
 		size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, high * 0.34),
-			NumberSequenceKeypoint.new(0.25, high * 0.5),
+			NumberSequenceKeypoint.new(0, high * 0.18),
+			NumberSequenceKeypoint.new(0.25, high * 0.26),
 			NumberSequenceKeypoint.new(1, high * 0.1),
 		}),
 		life = time * 1.2,
 		speed = high * 3.4,
 		spread = 7,
 		drag = 3,
-		glow = 0.55,
-		clear = 0.12,
+		glow = 0.45,
+		clear = 0.25,
 		face = Enum.NormalId.Top,
 	}):Emit(9)
 	Debris:AddItem(anchor, time * 1.2 / pace + 0.1)
@@ -388,9 +388,9 @@ function cindren.impact(at: Vector3, from: Vector3, heavy: boolean)
 		emitter(anchor, {
 			texture = FIRE,
 			size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 2.4),
-				NumberSequenceKeypoint.new(1, 0.4),
+				NumberSequenceKeypoint.new(0, 0.5),
+				NumberSequenceKeypoint.new(0.3, 1.1),
+				NumberSequenceKeypoint.new(1, 0.2),
 			}),
 			life = 0.38,
 			speed = 9,
@@ -726,11 +726,11 @@ function cindren.phoenix(c: Context)
 			local x = (i - 1) / (n - 1)
 			later(c, x * 0.05, function()
 				-- a feather leaves the shoulder upwards and bends over outwards
-				local lift, long = math.rad(88 - 92 * x), 6.6 - 3.4 * x
+				local lift, long = math.rad(66 - 70 * x), 6.6 - 3.4 * x
 				local way = back:VectorToWorldSpace(Vector3.new(side * math.cos(lift), math.sin(lift), 0.12))
 				local over = back:VectorToWorldSpace(Vector3.new(-side * math.sin(lift), math.cos(lift), 0))
-				local root = back:PointToWorldSpace(Vector3.new(side * 0.45, 0.3 - 0.5 * x, 0))
-				feather(root, way, over, long, 1.5 - 0.5 * x, 0.62, if i % 2 == 1 then HOT else GOLD)
+				local root = back:PointToWorldSpace(Vector3.new(side * 0.95, 0.3 - 0.5 * x, 0))
+				feather(root, way, over, long, 1.1 - 0.35 * x, 0.5, if i % 2 == 1 then GOLD else EMBER)
 			end)
 		end
 	end
@@ -828,7 +828,7 @@ function cindren.plunge(c: Context)
 		local turn = floor * CFrame.Angles(0, i * 1.257 + 0.3, 0)
 		crack(c, turn * CFrame.new(0, 0, -3.6), 4.2, 1.7, 0.85)
 	end
-	boulders(c, floor, 11, 1.5, 6, 1.1)
+	boulders(c, floor, 11, 1.5, 8, 0.6)
 	-- two rings of runes burn in the ground, the outer one a moment later
 	for i, r in { 0.42, 0.8 } do
 		later(c, (i - 1) * 0.08, function()
@@ -859,7 +859,7 @@ function cindren.plunge(c: Context)
 		end)
 	end
 	later(c, 0.05, function()
-		smoke(c, floor.Position, 14, 8, 8)
+		smoke(c, floor.Position, 9, 4, 8)
 	end)
 	embers(c, floor * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.pi / 2, 0, 0), 40, 62, 60)
 	glow(c, floor.Position + UP * 4, 16, 0.4)
@@ -1066,8 +1066,8 @@ function cindren.sunbreak(c: Context)
 
 	-- it breaks open: one hot core for a moment, then black pieces of crust
 	local core = Fx.neon(Vector3.one * 5, CFrame.new(at + UP * 1.5), GOLD, Enum.PartType.Ball)
-	core.Transparency = 0.1
-	Fx.fade(core, 0.2, { Size = Vector3.one * 10, Color = EMBER })
+	core.Transparency = 0.4
+	Fx.fade(core, 0.16, { Size = Vector3.one * 7, Color = EMBER })
 	boulders(c, place, 16, 2, 10, 1.7)
 	shock(at, reach * 0.95, 0.55)
 	later(c, 0.09, function()
@@ -1083,7 +1083,7 @@ function cindren.sunbreak(c: Context)
 			local out = (place * CFrame.Angles(0, i * 6.28 / many(c, 8) + 0.3, 0)).LookVector
 			local way = (UP * 1.5 + out).Unit
 			local over = (UP - out * 1.5).Unit
-			feather(at + out * 1.5 + UP * 0.5, way, over, 11, 2.4, 0.6, if i % 2 == 0 then HOT else GOLD)
+			feather(at + out * 1.5 + UP * 0.5, way, over, 9, 2, 0.5, if i % 2 == 0 then GOLD else EMBER)
 		end
 	end)
 	-- a crown of fire that opens outward in three steps
@@ -1099,7 +1099,7 @@ function cindren.sunbreak(c: Context)
 		end)
 	end
 	later(c, 0.06, function()
-		smoke(c, at, 22, 11, 14)
+		smoke(c, at, 13, 5, 14)
 	end)
 	embers(c, place * CFrame.new(0, 1, 0) * CFrame.Angles(math.pi / 2, 0, 0), 70, 85, 65)
 	splinters(c, c.cf * CFrame.new(0, -1.5, -5) * CFrame.Angles(0.5, 0, 0), 6, 7, 0.8)

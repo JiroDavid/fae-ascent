@@ -116,7 +116,13 @@ function ShoulderCamera.start()
 	local player = Players.LocalPlayer
 	local camera = workspace.CurrentCamera
 	local SHOULDER = Vector3.new(2.2, 0.9, 0)
-	local AIM_SHOULDER, AIM_DISTANCE = Vector3.new(2.8, 0.7, 0), 5
+	-- far enough out that head, shoulder and weapon hand stand in the left part of the picture on any screen
+	local AIM_UP, AIM_DISTANCE = 1.1, 6.8
+	local function aimShoulder(): Vector3
+		local view = camera.ViewportSize
+		local wide = math.tan(math.rad(30)) * view.X / math.max(view.Y, 1)
+		return Vector3.new(math.clamp(wide * AIM_DISTANCE * 0.5, 2.1, 2.9), AIM_UP, 0)
+	end
 	local locked = true
 	local offset = Vector3.zero
 
@@ -259,9 +265,7 @@ function ShoulderCamera.start()
 		lifted += ((if steady then 0 else liftGoal) - lifted) * CameraRules.follow(dt, 0.4)
 		-- ease toward the chosen zoom stop; the engine's default replicates in late, so hold the limit
 		local stopDist = ZOOM_STEPS[zoomIndex]
-		stopDist = if aiming
-			then math.min(stopDist, AIM_DISTANCE)
-			else math.min(stopDist + more, math.max(stopDist, CameraRules.FURTHEST))
+		stopDist = if aiming then AIM_DISTANCE else math.min(stopDist + more, math.max(stopDist, CameraRules.FURTHEST))
 		zoomDist += (stopDist - zoomDist) * math.min(1, dt * (if aimed > 0 then 18 else 10))
 		if math.abs(stopDist - zoomDist) < 0.02 then
 			zoomDist = stopDist
@@ -298,7 +302,7 @@ function ShoulderCamera.start()
 		end
 		-- somebody big right at the lens: over his shoulder instead of through his head
 		local aside = Vector3.new(1.4, 1.8, 0) * CameraClear.crowd * (1 - aim)
-		camera.CFrame *= CFrame.new(offset:Lerp(AIM_SHOULDER, aim) + aside + Vector3.new(0, 0, drift))
+		camera.CFrame *= CFrame.new(offset:Lerp(aimShoulder(), aim) + aside + Vector3.new(0, 0, drift))
 		local height = root.Position.Y
 		local lag = low
 		if climbing and not steady then

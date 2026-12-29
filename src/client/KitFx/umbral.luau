@@ -113,8 +113,8 @@ end
 local function stain(c: Context, at: Vector3, radius: number, grow: number, stay: number)
 	local flat = CFrame.new(at + Vector3.new(0, 0.07, 0)) * CFrame.Angles(0, 0, rad(90))
 	local pool = Fx.neon(Vector3.new(0.06, 1, 1), flat, INK, Enum.PartType.Cylinder)
-	-- a wide pool swallows everybody's legs unless the ground shows through
-	pool.Material, pool.Transparency = MATTE, math.clamp(0.12 + radius * 0.035, 0.2, 0.55)
+	-- a wide pool swallows everybody's legs and the red warnings unless the ground shows through
+	pool.Material, pool.Transparency = MATTE, math.clamp(0.25 + radius * 0.055, 0.35, 0.85)
 	local info = TweenInfo.new(grow / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 	TweenService:Create(pool, info, { Size = Vector3.new(0.06, radius * 2, radius * 2) }):Play()
 	after(c, grow + stay, function()
@@ -454,7 +454,7 @@ function umbral.smash(c: Context)
 	stain(c, at, 7, 0.2, 0.5)
 	Fx.shock(at, 9 * (1 + c.reach), DUSK, 0.4)
 	-- the cloud goes up in two rolls: a low ring outward and a column in the middle
-	Fx.wisps(at + Vector3.new(0, 1.5, 0), INK, some(c, 14), 6, 12)
+	Fx.wisps(at + Vector3.new(0, 1, 0), INK, some(c, 8), 3, 14)
 	local rolls = some(c, 8)
 	for i = 1, rolls do
 		local out = CFrame.new(at) * CFrame.Angles(0, rad(i * 360 / rolls), 0) * CFrame.new(0, 0.8, -4)
@@ -620,7 +620,7 @@ function umbral.fall(c: Context)
 			end
 		end)
 	end
-	Fx.wisps(at + Vector3.new(0, 1, 0), DUSK, some(c, 14), 4.5, 10)
+	Fx.wisps(at + Vector3.new(0, 1, 0), DUSK, some(c, 8), 3, 12)
 end
 
 return umbral

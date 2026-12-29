@@ -826,7 +826,8 @@ function noxling.black(c: Context)
 	-- a crown closes over the place, ring after ring from the outside in
 	for ring = 1, 3 do
 		after(c, 0.06 * (ring - 1), function()
-			local count = some(c, 17 - ring * 3)
+			-- low and thin: whoever is caught inside must stay in sight
+			local count = some(c, 14 - ring * 3)
 			for i = 1, count do
 				local turn = floor * CFrame.Angles(0, rad(360 * i / count + ring * 13), 0)
 				local base = turn
@@ -835,8 +836,8 @@ function noxling.black(c: Context)
 				thorn(
 					c,
 					base,
-					3.6 + ring * 1.3 + between(-0.6, 0.8),
-					2.3,
+					2.6 + ring * 0.5 + between(-0.5, 0.6),
+					1.5,
 					if i % 4 == 0 then ROYAL else VOID,
 					0.5 - 0.05 * ring
 				)

@@ -414,7 +414,8 @@ end
 local function shine(view: View, on: boolean)
 	if on and not view.glow then
 		local glow = Instance.new("Highlight")
-		glow.FillColor, glow.FillTransparency = GOLD, 0.7
+		-- the outline says it, the body keeps its own colours
+		glow.FillColor, glow.FillTransparency = GOLD, 0.93
 		glow.OutlineColor, glow.DepthMode = GOLD, Enum.HighlightDepthMode.Occluded
 		glow.Adornee = view.body.folder
 		glow.Parent = view.body.folder

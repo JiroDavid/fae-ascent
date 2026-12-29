@@ -170,7 +170,7 @@ end
 local function star(at: Vector3, colour: Color3, size: number, time: number)
 	local from = facing(at)
 	local to = from * CFrame.Angles(0, 0, 0.7)
-	flow("fx2_star4", colour, 0.05, from, v3(size * 0.3, size * 0.3, size * 0.3), to, v3(size, size, size), time)
+	flow("fx2_star4", colour, 0.35, from, v3(size * 0.3, size * 0.3, size * 0.3), to, v3(size, size, size), time)
 end
 
 -- a hoop standing upright, the way the note travels through it
@@ -293,7 +293,7 @@ function melodin.encore(c: Context)
 	local at = floor * CFrame.new(1.4, 0, -4.6)
 	strum(c.cf * CFrame.new(0.6, 1, -1), 7.4 * s, 78, 1, HOT, 0.28)
 	Fx.shock(at.Position, 7 * s, ROSE, 0.45)
-	star(at.Position + Vector3.yAxis * 1.4, CREAM, 1.9, 0.2)
+	star(at.Position + Vector3.yAxis * 1.4, CREAM, 1.2, 0.16)
 	strings(floor * CFrame.new(0, 0.25, -3), 5, 5, 20 * s, CREAM, 0.5, 14)
 	for i = 1, 4 do
 		later(c, 0.03 + i * 0.045, function()

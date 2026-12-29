@@ -282,7 +282,7 @@ local function shock(at: Vector3, size: number, time: number)
 		flat,
 		Vector3.new(size, 0.3, size),
 		DUST,
-		0.25,
+		0.62,
 		time,
 		SLATE
 	)
@@ -1019,7 +1019,7 @@ function terran.mountain(c: Context)
 	for ring = 1, 3 do
 		later(c, 0.03 + ring * 0.06, function()
 			local r = reach * (0.28 + ring * 0.2)
-			flags(c, place * CFrame.Angles(0, ring * 0.35, 0), 6 + ring * 3, r, 1.7 + ring * 0.4, 0.5)
+			flags(c, place * CFrame.Angles(0, ring * 0.35, 0), 5 + ring * 2, r, 1.5 + ring * 0.3, 0.3)
 		end)
 	end
 	lumps(c, place, 18, 4, 13, 1.6, 9)
