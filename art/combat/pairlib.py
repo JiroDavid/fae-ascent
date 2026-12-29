@@ -1,0 +1,382 @@
+"""Two bodies on one clock: the attacker is a Move (movelib.py), the victim a clip of its own rig (art/mobs). The contract
+is docs/combat/FINISHERS.md, the clips are in finishers/<race>.py, the commands in pairs.py.
+
+    p = Pair("cindren", "big", "greatsword", "oni", gap=2.2, beats=dict(meet=11, contact=14, hold=48, cut=52, free=69, length=102))
+    v = p.victim; v.guard(0); v.key(...)            # the victim first, everything about it is known before the attacker is drawn
+    p.stab([(14, aim, depth, roll), (48, ...)])     # the leading hand, so that its line runs through the chest in every frame
+    p.a.key(...)                                    # the rest of the attacker, in studs from where his root stands
+
+Attacker space: the root in the middle, floor at y -3, -z towards the victim. Pair space: the ground under the victim, which
+looks along -z at the attacker."""
+import importlib
+import json
+import os
+import re
+import sys
+from math import pi, radians
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MOBS = os.path.normpath(os.path.join(HERE, "..", "mobs"))
+sys.path[:0] = [HERE]
+if MOBS not in sys.path:
+    sys.path.append(MOBS)
+import clip as C
+import movelib as M
+import rigmath as R
+from rigmath import CF
+
+FPS = 60
+# studs of Data/Mobs.luau; who stands in for the boss is drawn with the bones of the oni at its height
+KINDS = {"slime": {"radius": 1.7, "height": 3, "stand": 1.5, "rig": "slime", "chest": "Top"},
+         "oni": {"radius": 2.4, "height": 8, "stand": 4, "rig": "oni", "chest": "UpperTorso"},
+         "bramble_witch": {"radius": 2.0, "height": 8.4, "stand": 4.2, "rig": "oni", "chest": "UpperTorso", "stands_in": True}}
+NEAR, DEEP = 0.25, 0.3       # the blade from the chest, and how much of it has to look out behind the chest's middle
+
+
+class Rig:
+    """What a kind of enemy looks like at rest: skeleton, middles and sizes of its parts, the way it is written."""
+    made = {}
+
+    def __new__(cls, kind):
+        if kind not in cls.made:
+            self = cls.made[kind] = super().__new__(cls)
+            self._load(kind)
+        return cls.made[kind]
+
+    def _load(self, kind):
+        import skeleton as S
+        self.kind, self.data = kind, KINDS[kind]
+        name = self.data["rig"]
+        with open(os.path.join(MOBS, "..", "out", "mobs", name.capitalize() + ".rig.json")) as f:
+            card = json.load(f)
+        joints = [(j["name"], j["parent"], j["child"], j["pivot"]) for j in card["joints"]]
+        self.skeleton = S.Skeleton(joints)
+        self.writer, self.clips = importlib.import_module("clips_" + name).make(joints)
+        self.scale = card["scale"] * self.data["stand"] / card["rootHeight"]
+        with open(os.path.join(MOBS, "work", name + ".points.json")) as f:
+            self.points = json.load(f)
+        self.middle = {"HumanoidRootPart": (0, card["rootHeight"], 0)}
+        for j in card["joints"]:
+            self.middle[j["child"]] = R.add(R.sub(self.middle[j["parent"]], j["c1"]), j["c0"])
+        self.middle = {n: R.mul(at, 1 / card["scale"]) for n, at in self.middle.items()}
+        self.size = {n: R.mul(p["size"], 1 / card["scale"]) for n, p in card["parts"].items()}   # the card has them in studs
+        self.colour = {n: tuple(c / 255 for c in p["color"]) for n, p in card["parts"].items()}
+
+    def clip(self, name, length):
+        if self.writer:
+            return self.writer.clip(name, length)
+        import loose
+        import clips_slime
+        c = loose.Clip(name, length, clips_slime.SPRINGS, 1.15)
+        c.stiff = ("Top", "Core")
+        c.lowest = lambda frame: min(self.skeleton.pose(frame)["Body"].point(q)[1] for q in self.points["Body"])
+        return c
+
+
+class Pair:
+    def __init__(self, race, size, weapon, made, gap, beats, both=False, blows=(0.4, 0.6), lead="right"):
+        self.race, self.size, self.weapon, self.made, self.gap = race, size, weapon, made, gap
+        self.beats, self.both, self.blows, self.lead = beats, both, blows, lead
+        self.rig = Rig(made)
+        self.far = self.rig.data["radius"] + gap
+        self.home = R.move(0, 3, -self.far) * R.ry(pi)
+        C.RACE = race
+        M.CLASSES[race] = (weapon,)
+        self.a = M.Move("attacker", weapon, beats["length"], kind=race)
+        self.victim = self.rig.clip("victim", beats["length"])
+        self.way = None             # keys of the travel { frame, x, y, z } in pair space, y above standing
+        self._seen = None
+        self.stabs = []
+        self.spots = None           # another point than the chest that is meant, for the drawing only
+        self.loose_chest = 0        # how far the hand's line may miss the chest because the weapon is no straight blade
+
+    # ---- the victim
+    def seen(self):
+        """What the game draws of the victim: for every frame joint turns, squash and its parts in pair space."""
+        if self._seen is None:
+            import skeleton as S
+            frames = self.victim.frames()
+            squash = self.victim.squash() if hasattr(self.victim, "squash") else None
+            self.raw = S.store("victim", frames, {}, squash)
+            s, self._seen = self.rig.scale, []
+            for f in range(self.beats["length"] + 1):
+                turns, size = S.replay(self.raw, f, self.rig.skeleton.names)
+                parts = self.rig.skeleton.pose(turns)
+                self._seen.append({"turns": turns, "squash": size, "parts": parts, "at": {
+                    n: parts[n].at(tuple(a * b * s for a, b in zip(parts[n].point(self.rig.middle[n]), size))) for n in self.rig.size}})
+        return self._seen
+
+    def chest(self, f, part=None):
+        """The middle of the chest, seen by the attacker from where his root starts."""
+        return self.home.inv().point(self.seen()[f]["at"][part or self.rig.data["chest"]].p)
+
+    def spot(self, x, y, z):
+        """A point of the pair, seen by the attacker."""
+        return self.home.inv().point((x, y, z))
+
+    # ---- the attacker
+    def go(self, *keys):
+        """The way of the root in pair space, y 0 is standing. The game eases between the keys like "inout" does."""
+        self.way = keys
+        for f, x, y, z in keys:
+            at = self.home.inv().point((x, y + 3, z))
+            self.a.go(f, *at, 0, ease="inout")
+        return self
+
+    def guard(self, frame, ease=None, **changes):
+        """The guard where the root is by then."""
+        self.a.guard(frame, ease, **changes)
+        d = self.a.place(frame).p
+        if R.size(d) > 1e-6:
+            for name in ("hips", "right", "left", "right_foot", "left_foot"):
+                track = self.a.tracks[name]
+                i = next(i for i, k in enumerate(track) if k[0] == frame)
+                k = track[i]
+                v = k[1]
+                if name == "hips":
+                    v = (*R.add(v[:3], d), *v[3:])
+                elif name in C.HANDS:
+                    v = (R.add(v[0], d), *v[1:])
+                else:
+                    v = (v[0] + d[0], v[1] + d[2], *v[2:])
+                track[i] = (k[0], v, *k[2:])
+        self.a.baked = None
+        return self
+
+    def stab(self, keys, push=(0, -1, 0), side=None, reach=True, only=None):
+        """keys: (frame, way the blade points, studs from the hand to the chest, twist in degrees, optional shift of the point).
+        Between the first and the last the hand goes with the chest."""
+        side = side or self.lead
+        full = [(k[0], (*R.unit(k[1]), k[2], k[3] if len(k) > 3 else 0, *(k[4] if len(k) > 4 else (0, 0, 0))), "flow") for k in keys]
+        first, last = keys[0][0], keys[-1][0]
+        for f in range(first, last + 1):
+            v = C._sample(full, f)
+            aim = R.unit(v[:3])
+            at = R.sub(R.add(self.chest(f), v[5:8]), R.mul(aim, v[3]))
+            up = R.sub(push, R.mul(aim, R.dot(push, aim)))
+            a = radians(v[4])
+            up = R.add(R.mul(R.unit(up), R.cos(a)), R.mul(R.cross(aim, R.unit(up)), R.sin(a)))
+            self.a.key(f, "linear", pin=True, **{side: (at, aim, up)})
+        if reach:
+            self.a.hold(side, first, last)
+        self.stabs.append((side, first, last))
+        return self
+
+    def hand(self, frame, aim, depth, twist=0, off=(0, 0, 0), push=(0, -1, 0)):
+        """One value for a hand key that points at the chest of that frame, for the frames just before and after."""
+        aim = R.unit(aim)
+        up = R.unit(R.sub(push, R.mul(aim, R.dot(push, aim))))
+        a = radians(twist)
+        return (R.sub(R.add(self.chest(frame), off), R.mul(aim, depth)), aim, R.add(R.mul(up, R.cos(a)), R.mul(R.cross(aim, up), R.sin(a))))
+
+    def solved(self):
+        """The attacker as the game plays him: turns, and parts in pair space."""
+        if getattr(self, "_solved", None) is None:
+            frames, self.misses = self.a.solve()
+            on = lambda s, w: [any(k["part"] == s + w and k["first"] <= f <= k["last"] for k in self.a.contacts) for f in range(self.a.length + 1)]
+            self.packed = C.pack(self.a, frames, {s: on(s, "Foot") for s in ("Right", "Left")}, {s: on(s, "Hand") for s in ("Right", "Left")})
+            turns = [C.replay(self.packed, f) for f in range(self.a.length + 1)]
+            self._solved = turns, [{n: self.home * cf for n, cf in b.items()} for b in self.a.world(turns)]
+        return self._solved
+
+
+# ---------------------------------------------------------------- export
+
+def victim_lua(raw, tab):
+    out = [f"length = {raw['length']},", f"fps = {raw['fps']},", "marks = {},", "joints = {"]
+    out += [f'\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
+    out += ["},", f'root = "{C.text(raw["root"], 3)}",']
+    if raw.get("scale"):
+        out.append("scale = { " + ", ".join(map(str, raw["scale"])) + " },")
+    return [tab + line for line in out]
+
+
+def pair_lua(pairs):
+    """pairs of one size: the first one gives the attacker."""
+    p = pairs[0]
+    p.solved()
+    raw = p.packed
+    out = [f"\t{p.size} = {{", "\t\tattacker = {", f"\t\t\tlength = {raw['length']},", "\t\t\tfps = 60,", "\t\t\tmarks = {},", "\t\t\tjoints = {"]
+    out += [f'\t\t\t\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
+    out += ["\t\t\t},", f'\t\t\troot = "{C.text(raw["root"], 3)}",', "\t\t},", "\t\tvictims = {"]
+    for q in pairs:
+        if not q.rig.data.get("stands_in"):
+            q.seen()
+            out += [f"\t\t\t{q.made} = {{", *victim_lua(q.raw, "\t\t\t\t"), "\t\t\t},"]
+    return out + ["\t\t},", "\t},"]
+
+
+def angles_xyz(cf):
+    """The three numbers of CFrame.Angles, degrees."""
+    from math import asin, atan2, degrees
+    x, y, z = cf.x, cf.y, cf.z
+    return tuple(degrees(a) for a in (atan2(-z[1], z[2]), asin(R.clamp(z[0], -1, 1)), atan2(-y[0], x[0])))
+
+
+def stand_in(p, count=11):
+    """Few keys that come close to the drawn victim, for the kinds that have no clip of their own."""
+    s, stand = p.rig.scale, p.rig.data["stand"]
+    names = [j for j in ("Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow", "RightHip", "LeftHip", "RightKnee",
+                         "LeftKnee", "RightAnkle", "LeftAnkle") if j in p.rig.skeleton.names]
+    lines, last = [], None
+    for f, one in enumerate(p.seen()):
+        body = one["parts"][p.rig.skeleton.joints[0][2]]
+        mid = (0, stand / s, 0)
+        at = R.sub(R.mul(body.point(mid), s), R.mul(mid, s))
+        v = [*at, *(c * 180 / pi for c in R.to_euler(body)), *(max(0.72, min(1.3, c)) for c in one["squash"])]
+        for n in names:
+            v += angles_xyz(one["turns"][n])
+        if last:
+            # the same turn can be said in two ways, the one that goes on from the frame before is meant
+            for i in (3, *range(9, len(v), 3)):
+                mid = i if i == 3 else i + 1
+                other = [180 - c if j == mid else c + 180 for j, c in enumerate(v[i:i + 3], i)]
+                ways = [[c + 360 * round((o - c) / 360) for c, o in zip(w, last[i:i + 3])] for w in (v[i:i + 3], other)]
+                v[i:i + 3] = min(ways, key=lambda w: sum(abs(c - o) for c, o in zip(w, last[i:i + 3])))
+        lines.append(v)
+        last = v
+    weight = [8] * 3 + [0.35] * 3 + [30] * 3 + [0.12] * (3 * len(names))
+    keep = {0, p.beats["contact"], p.beats["hold"], p.beats["cut"], len(lines) - 1}
+
+    def between(f, ks):
+        a, b = max(k for k in ks if k <= f), min(k for k in ks if k >= f)
+        x = (f - a) / (b - a) if b > a else 0
+        x = x * x * (3 - 2 * x)
+        return [i + (j - i) * x for i, j in zip(lines[a], lines[b])]
+    while len(keep) < count:
+        def off(f):
+            return sum(((a - b) * w) ** 2 for a, b, w in zip(lines[f], between(f, keep), weight))
+        keep.add(max((f for f in range(len(lines)) if all(abs(f - k) > 2 for k in keep)), key=off))
+    out = []
+    say = lambda v, d: "{ " + ", ".join(M.num(round(c, d)) for c in v) + " }"
+    for f in sorted(keep):
+        v = lines[f]
+        parts = [f"t = {M.num(f / FPS)}", f"at = {say(v[:3], 2)}", f"turn = {say(v[3:6], 0)}"]
+        if any(abs(c - 1) > 0.02 for l in lines for c in l[6:9]):
+            parts.append(f"squash = {say(v[6:9], 2)}")
+        if names:
+            parts.append("joints = { " + ", ".join(f"{n} = {say(v[9 + 3 * i:12 + 3 * i], 0)}" for i, n in enumerate(names)) + " }")
+        out.append("{ " + ", ".join(parts) + " },")
+    return out
+
+
+def entry_lua(p, about):
+    b, t = p.beats, lambda f: M.num(f / FPS)
+    out = [f"\t\t-- {about}", f"\t\t{p.size} = {{", "\t\t\tbeats = {"]
+    out += [f"\t\t\t\t{n} = {t(b[n])}," for n in ("meet", "contact", "hold", "cut", "free", "length")]
+    out += [f"\t\t\t\tblows = {{ {{ at = {t(b['contact'])}, part = {p.blows[0]} }}, {{ at = {t(b['cut'])}, part = {p.blows[1]} }} }},", "\t\t\t},",
+            f"\t\t\tgap = {M.num(p.gap)},", f'\t\t\tmade = "{p.made}",']
+    if p.both:
+        out.append("\t\t\tboth = true,")
+    if p.way:
+        out += ["\t\t\ttravel = {"] + ["\t\t\t\t{ " + ", ".join(M.num(round(v, 3)) for v in (k[0] / FPS, *k[1:])) + " }," for k in p.way] + ["\t\t\t},"]
+    out += [f"\t\t\tattacker = still({t(b['length'])}),", "\t\t\tvictim = {"] + ["\t\t\t\t" + line for line in stand_in(p)] + ["\t\t\t},", "\t\t},"]
+    return out
+
+
+# ---------------------------------------------------------------- checks
+
+def off_line(hand, point):
+    """How far a point is from the line a hand points along, and how far along it."""
+    aim = R.mul(hand.z, -1)
+    to = R.sub(point, hand.p)
+    along = R.dot(to, aim)
+    return R.size(R.sub(to, R.mul(aim, along))), along
+
+
+def report(p):
+    b = p.beats
+    turns, world = p.solved()
+    seen = p.seen()
+    out = [f"{p.race} {p.size}: {b['length']} frames = {b['length'] / FPS:.2f} s, " + " ".join(f"{n} {f}" for n, f in b.items())]
+    if not (84 - 6 <= b["length"] <= (156 if p.size == "boss" else 114)) or not 27 <= b["hold"] - b["contact"] <= 36 or not 2 <= b["cut"] - b["hold"] <= 7 or b["meet"] > 12:
+        out.append("!! the beats are outside of the contract")
+    part = p.rig.data["chest"]
+    lead = p.lead.capitalize() + "Hand"
+    near, tip = C.blade(p.weapon)
+    lines = [off_line(world[f][lead], seen[f]["at"][part].p) for f in range(b["length"] + 1)]
+    held = range(b["contact"], b["hold"] + 1)
+    worst = max((lines[f][0], f) for f in held)
+    depth = [lines[f][1] for f in held]
+    bad = worst[0] > NEAR
+    out.append(f"{'!! ' if bad else ''}{lead} line to the chest: {worst[0]:.3f} at most (f{worst[1]}), chest {min(depth):.2f} to {max(depth):.2f} along it, tip at {tip:.2f}")
+    if max(depth) > tip - DEEP:
+        out.append(f"!! the tip only just reaches the chest: {tip - max(depth):.2f} behind its middle")
+    out.append("chest seen by the attacker " + "  ".join(f"f{f} " + " ".join(f"{c:.1f}" for c in p.chest(f)) for f in sorted({0, *held[::6], b["contact"], b["hold"], b["cut"]})))
+    # how the held contact moves
+    drift = [R.size(R.sub(world[f + 1][lead].p, world[f][lead].p)) for f in held if f < b["hold"]]
+    still = max((sum(1 for _ in run) for run in _still(drift)), default=0)
+    if still > 6:
+        out.append(f"!! the hold is frozen for {still} frames")
+    side = "Right" if lead[0] == "R" else "Left"
+    tips = [p.home.inv().point((w[side + "Hand"] * CF(R.WEAPON_AT)).point((0, 0, -tip))) for w in world]
+    speed = [0] + [R.size(R.sub(y, x)) for x, y in zip(tips, tips[1:])]
+    out.append("tip speed " + " ".join(f"{s:.1f}" for s in speed))
+    for name in ("contact", "cut"):
+        f = b[name]
+        window = range(max(1, f - 8), min(len(speed), f + 5))
+        top = max(window, key=lambda g: speed[g])
+        out.append(f"{name} f{f}: fastest at f{top} ({top - f:+d}) with {speed[top]:.2f} studs a frame")
+    hips = [t["Root"].p for t in turns]
+    side_, up = max(max(abs(h[0]), abs(h[2])) for h in hips), max(h[1] for h in hips)
+    out.append(f"{'!! ' if side_ > 2.5 or up > 6 else ''}hips against the root: {side_:.2f} to a side, {up:+.2f} up, {min(h[1] for h in hips):+.2f} down")
+    ground = lambda f: min(min(c.point(q)[1] for q in p.rig.points[n]) for n, c in seen[f]["parts"].items() if n in p.rig.points and n != "Club") * seen[f]["squash"][1] * p.rig.scale
+    low = [ground(f) for f in range(b["length"] + 1)]
+    if min(low) < -0.35:
+        out.append(f"!! the victim is {-min(low):.2f} in the floor at f{low.index(min(low))}")
+    out.append(f"victim: lowest {min(low):.2f}, highest off the floor {max(low):.2f} at f{low.index(max(low))}, {low[-1]:.2f} at the end")
+    if p.rig.data["rig"] == "oni" and p.size != "boss":
+        front = R.mul(seen[-1]["at"]["UpperTorso"].z, -1)
+        if front[1] < 0.6:
+            out.append(f"!! the victim does not end on its back: its chest looks {front[1]:.2f} up")
+    for n in p.rig.skeleton.names:
+        q = [one["turns"][n].quat() for one in seen]
+        step = [R.quat_angle(i, j) for i, j in zip(q, q[1:])]
+        if max(step) > 40 and n not in ("RightEye", "LeftEye", "Jaw"):
+            out.append(f"!  victim {n} turns {max(step):.0f} degrees into f{step.index(max(step)) + 1}")
+    # bodies in each other. Limbs are blocks a stud thick, so only what is deep in the trunk counts
+    trunk = [n for n in ("UpperTorso", "LowerTorso", "Head", "Top", "Body") if n in p.rig.size]
+    worst = {}
+    for f in range(b["length"] + 1):
+        for mine, size in R.SIZES.items():
+            if mine.endswith("Hand"):
+                continue
+            pts = M.corners(world[f][mine], tuple(s * 0.8 for s in size))
+            for other in trunk:
+                box = seen[f]["at"][other]
+                dims = tuple(s * p.rig.scale * q * 0.72 for s, q in zip(p.rig.size[other], seen[f]["squash"]))
+                d = max(M.depth(box.back(R.sub(q, box.p)), ((0, 0, 0), dims)) for q in pts)
+                if d > 0.3:
+                    worst.setdefault((mine, other), []).append((d, f))
+    for (mine, other), hits in worst.items():
+        out.append(f"!  {mine} is in its {other}: {C._runs([f for _, f in hits])}, deepest {max(hits)[0]:.2f}")
+    missed = [(m[side], f) for f, m in enumerate(p.misses) if f in held and m[side] > 0.05]
+    if missed:
+        out.append(f"!! the hand is {max(missed)[0]:.2f} short of its place: {C._runs([f for _, f in missed])}")
+    for line in M.report(p.a):
+        if "cannot reach its place at" in line and "Hand" in line:
+            continue
+        turn = re.search(r"turns (\d+) degrees into f(\d+)", line)
+        if turn:
+            # the strike and the way out are meant to be over before they are seen
+            f, near_ = int(turn[2]), 45
+            quick = any(b[n] - 5 <= f <= b[n] + 3 for n in ("contact", "cut"))
+            if int(turn[1]) <= (near_ if quick else 28):
+                continue
+        if line.startswith("!!") and not ("Hand holds" in line) and "in the floor: " not in line or line.startswith("!!") and "in the floor" in line:
+            out.append(line)
+        elif "runs through the body" in line or "(right) is in the floor" in line or "is stretched" in line:
+            out.append(line)
+    return out
+
+
+def _still(drift):
+    run = []
+    for d in drift:
+        if d < 0.004:
+            run.append(d)
+        elif run:
+            yield run
+            run = []
+    if run:
+        yield run
