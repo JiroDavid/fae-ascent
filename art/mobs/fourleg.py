@@ -124,7 +124,10 @@ class Clip(Loose):
                 if under > .06:
                     frame["Root"] = frame["Root"].at(R.add(frame["Root"].p, (0, under - .06, 0)))
             self.miss.append(miss)
-        if self.name in ("idle", "walk", "run", "downed", "pinned"):
+        loop = self.name in ("idle", "walk", "run", "downed", "pinned")
+        if self.lies or self.name == "kneel":
+            S.prop(a.skeleton, a.points, out, "Neck", [p for p in ("Head", "Jaw") if p in a.points], loop=loop)
+        if loop:
             out[-1] = dict(out[0])
         return out
 

@@ -13,17 +13,34 @@ TAIL, TAIL2 = (0, 1.80, 2.62), (0, 2.75, 2.25)
 F_TOP, F_KNEE, F_FOOT = (.60, -1.12, 2.20), (.64, -.72, 1.38), (.64, -1.02, .46)
 B_TOP, B_KNEE, B_FOOT = (.52, 1.25, 2.20), (.62, .85, 1.38), (.62, 1.62, .74)
 
-BACK, BLUE, PALE, CREAM = rgb("3F4C60"), rgb("66788E"), rgb("A9B4BB"), rgb("E9E2D2")
+BACK, BLUE, PALE, CREAM = rgb("2B3549"), rgb("55688A"), rgb("C3CCD2"), rgb("F1EADB")
 DARK, NOSE = rgb("232A3A"), rgb("1A1C26")
-SLATE, SLATE_DEEP, RUNE = rgb("8C8A86"), rgb("55565C"), rgb("4DAFB5")
-# slab: place, height, width, lean back
-SLABS = ((-1.02, 3.10, .95, .74, 38), (-.42, 3.18, 1.22, .86, 44), (.22, 3.06, 1.0, .74, 50))
-REAR = ((.86, 2.94, .72, .60, 52), (1.36, 2.86, .52, .46, 56))
+SLATE, SLATE_DEEP, RUNE = rgb("A6A39A"), rgb("63636A"), rgb("5FE0DC")
+# standing stones: joint, foot (x to his left), height, width, lean back, lean out, turned to the front. Seen from the front
+# they are a crown behind his head, from the side a broken wall
+STONES = (("Ridge1", (.30, -.98, 3.02), 1.20, .66, 14, 40, 52), ("Ridge1", (-.30, -.98, 3.02), 1.08, .62, 16, -42, -52),
+          ("Ridge2", (.17, -.40, 3.02), 1.95, .80, 22, 15, 40), ("Ridge2", (-.21, -.32, 3.02), 1.55, .72, 28, -24, -46),
+          ("Ridge3", (.02, .30, 2.98), 1.45, .78, 40, -5, 18), ("Body", (0, .92, 2.86), .98, .62, 48, 7, 8), ("Body", (0, 1.42, 2.76), .66, .48, 54, -6, 0))
+RIDGES = {"Ridge1": (0, -.94, 2.96), "Ridge2": (0, -.34, 3.04), "Ridge3": (0, .30, 2.92)}
 
 
-def slab(y, z, tall, wide, lean):
-    s = box((.17, wide, tall), .035, .66)
-    return turned(s, at(0, y, z, rot(-lean) @ at(0, 0, tall * .36)))
+def place(foot, lean, out, turn):
+    return at(*foot, rot(-lean) @ rot(0, out, 0) @ rot(0, 0, -turn))
+
+
+def stone(tall, wide, m, i):
+    """A waystone, broken off slantwise at the top."""
+    s = 1 if i % 2 else -1
+    edge = [(-.50, -.16), (.50, -.16), (.52, .30), (.42, .66), (.10 * s, .92), (-.40, .62), (-.52, .28)]
+    n = len(edge)
+    front = [(.11, u * wide * .84, .02 + h * tall * .965) for u, h in edge]
+    back = [(-.11, u * wide * .84, .02 + h * tall * .965) for u, h in edge]
+    middle = [(0, u * wide, h * tall) for u, h in edge]
+    v = front + middle + back
+    f = [tuple(range(n)), tuple(reversed(range(2 * n, 3 * n)))]
+    for a in (0, n):
+        f += [(a + k, a + n + k, a + n + (k + 1) % n, a + (k + 1) % n) for k in range(n)]
+    return turned((v, f), m)
 
 
 def body():
@@ -45,12 +62,12 @@ def body():
     s.ball((.44, -1.08, 2.35), (.38, .50, .72), .15)
     b.add("Chest", "fur", s.mesh(.08, 330), 180)
     # the ruff: heavy locks that make the front half the big half
-    for a, up, long, w in ((25, 2.95, .95, .40), (58, 2.70, 1.0, .42), (95, 2.30, .92, .42), (135, 1.95, .80, .38), (172, 1.78, .72, .36)):
+    for a, up, long, w in ((58, 2.70, 1.15, .50), (95, 2.30, 1.10, .50), (135, 1.95, .95, .44), (172, 1.78, .85, .40)):
         for sx in ((1, -1) if a < 170 else (1,)):
             x, z = np.sin(np.radians(a)) * .70, 2.50 + np.cos(np.radians(a)) * .72
             if a >= 170:
                 x = 0
-            p = [(sx * x * .85, -1.62, z), (sx * x * 1.42, -1.22, z + (z - 2.5) * .34), (sx * x * 1.72, -1.50 + long, z + (z - 2.5) * .42 - .14)]
+            p = [(sx * x * .85, -1.62, z), (sx * x * 1.58, -1.26, z + (z - 2.5) * .34), (sx * x * 2.05, -1.50 + long, z + (z - 2.5) * .42 - .22)]
             b.add("Chest", "ruff", lock(p, w, 4, .42, up=(x * sx, 0, z - 2.5)), 50)
 
     s = Soft(True)
@@ -58,7 +75,7 @@ def body():
     s.ball((0, -1.55, 2.55), (.40, .50, .40), .2)
     b.add("Neck", "fur", s.mesh(.08, 170), 180)
     for sx in (1, -1):
-        b.add("Neck", "ruff", lock([(sx * .30, -1.85, 3.45), (sx * .74, -1.42, 3.34), (sx * 1.02, -.85, 3.06)], .38, 4, .42, up=(sx, 0, .3)), 50)
+        b.add("Neck", "ruff", lock([(sx * .30, -1.85, 3.45), (sx * .86, -1.46, 3.40), (sx * 1.30, -.86, 3.14)], .46, 4, .42, up=(sx, 0, .3)), 50)
         b.add("Neck", "ruff", lock([(sx * .24, -2.02, 3.05), (sx * .52, -1.98, 2.56), (sx * .42, -1.78, 1.98)], .38, 4, .42, up=(sx, -.5, 0)), 50)
 
     s = Soft(True)
@@ -71,7 +88,7 @@ def body():
     b.add("Head", "fur", s.mesh(.055, 400), 180)
     b.add("Head", "nose", turned(lathe([(0, -.10), (.10, -.05), (.115, .03), (0, .09)], 7), at(0, -3.33, 3.36, rot(80))), 60)
     for sx in (1, -1):
-        b.add("Head", "ear", lock([(sx * .30, -2.06, 3.70), (sx * .50, -1.94, 3.98), (sx * .60, -1.66, 4.26)], .29, 4, .40, up=(sx * .4, -1, 0)), 45)
+        b.add("Head", "ear", lock([(sx * .30, -2.06, 3.68), (sx * .56, -1.96, 4.02), (sx * .76, -1.62, 4.44)], .33, 4, .40, up=(sx * .4, -1, 0)), 45)
         b.add("Head", "eye", turned(lathe([(0, -.05), (.105, -.01), (.09, .04), (0, .06)], 7), at(sx * .285, -2.735, 3.475, rot(0, sx * -24, 0) @ rot(0, 0, sx * 48) @ rot(90) @ Matrix.Diagonal((1.25, .62, .8, 1)))), 60)
         b.add("Head", "fur", lock([(sx * .36, -2.45, 3.30), (sx * .60, -2.15, 3.22), (sx * .72, -1.80, 3.02)], .22, 3, .42, up=(sx, 0, 0)), 50)
         b.add("Head", "fang", tube([(sx * .16, -3.10, 3.14), (sx * .165, -3.13, 3.00), (sx * .15, -3.10, 2.90)], [.055, .04, 0], 5), 40)
@@ -109,15 +126,13 @@ def body():
             for y, foot in ((-1.52, "Front"), (.98, "Back")):
                 b.add(foot + side + "Foot", "claw", tube([(sx * (.63 + x), y + abs(x) * .5, .13), (sx * (.63 + x), y - .14 + abs(x) * .5, .03)], [.04, 0], 4), 40)
 
-    b.add("Tail", "fur", tube(curve([(0, 1.62, 2.66), (0, 2.15, 2.62), (0, 2.90, 2.20)], 4), [.17, .30, .38, .30], 7), 180)
+    b.add("Tail", "fur", tube(curve([(0, 1.62, 2.66), (0, 2.15, 2.66), (0, 2.90, 2.24)], 4), [.18, .36, .47, .40], 7), 180)
     for sx in (1, -1):
         b.add("Tail", "ruff", lock([(sx * .16, 2.0, 2.55), (sx * .34, 2.45, 2.30), (sx * .30, 2.95, 1.85)], .24, 3, .45, up=(sx, 0, 0)), 50)
-    b.add("Tail2", "tip", lock([(0, 2.62, 2.36), (0, 3.15, 2.02), (0, 3.85, 1.92)], .40, 5, .8, segs=7), 60)
+    b.add("Tail2", "tip", lock([(0, 2.60, 2.40), (0, 3.25, 2.06), (0, 4.20, 2.20)], .52, 5, .8, segs=7), 60)
 
-    for i, one in enumerate(SLABS):
-        b.add(f"Ridge{i + 1}", "slab", slab(*one), 25)
-    for one in REAR:
-        b.add("Body", "slab", slab(*one), 25)
+    for i, (part, foot, tall, wide, *how) in enumerate(STONES):
+        b.add(part, "slab", stone(tall, wide, place(foot, *how), i), 25)
 
     b.joint("Root", "HumanoidRootPart", "Body", HIPS)
     b.joint("Spine", "Body", "Chest", SPINE)
@@ -126,8 +141,8 @@ def body():
     b.joint("Jaw", "Head", "Jaw", JAW)
     b.joint("Tail", "Body", "Tail", TAIL)
     b.joint("Tail2", "Tail", "Tail2", TAIL2)
-    for i, (y, z, _, _, _) in enumerate(SLABS):
-        b.joint(f"Ridge{i + 1}", "Chest", f"Ridge{i + 1}", (0, y + .08, z - .14))
+    for name, p in RIDGES.items():
+        b.joint(name, "Chest", name, p)
     legs(b, (F_TOP, F_KNEE, F_FOOT), (B_TOP, B_KNEE, B_FOOT))
     return b
 
@@ -183,7 +198,7 @@ def paint(c):
     ruff = np.where(c.on("Tail")[:, None], mix(BLUE, BACK, ramp(line, 2.3, 2.7)), ruff)
     put("ruff", ruff)
     put("tip", mix(BACK, CREAM, ramp(y + jag, 3.10, 3.25)))
-    put("ear", mix(BACK, mix(CREAM, rgb("C98E86"), .5), ramp(-N[:, 1], .35, .7) * ramp(-np.abs(x - .47 - (z - 3.95) * .5), -.13, -.05)))
+    put("ear", mix(BACK, mix(CREAM, rgb("C98E86"), .5), ramp(-N[:, 1], .35, .7) * ramp(-np.abs(x - .50 - (z - 3.95) * .56), -.14, -.05)))
     put("nose", NOSE)
     put("claw", rgb("2B2A33"))
     put("fang", rgb("F4EBD6"))
@@ -192,13 +207,14 @@ def paint(c):
     stone = mix(SLATE, SLATE_DEEP, ramp(noise(P, 3, 11), .45, .75) * .55)
     stone = mix(stone, rgb("7A8457"), ramp(noise(P, 2.6, 13) + top * .3, .72, .9) * .7)
     rune = np.zeros(len(P))
-    for i, (sy, sz, tall, wide, lean) in enumerate(SLABS + REAR):
-        a = np.radians(lean)
-        u = (y - sy) * np.cos(a) - (z - sz) * np.sin(a)
-        v = (y - sy) * np.sin(a) + (z - sz) * np.cos(a)
-        v = v / tall - .30
-        u = u / tall
-        near = (np.abs(u) < .4) & (v > -.05) & (v < .56)
+    face_ = np.zeros(len(P))
+    for i, (part, foot, tall, wide, *how) in enumerate(STONES):
+        q = (np.c_[P, np.ones(len(P))] @ np.array(place(foot, *how).inverted()).T)[:, :3]
+        n = N @ np.array(place(foot, *how).to_3x3())
+        u, v = q[:, 1] / tall / (wide / tall / .70), q[:, 2] / tall - .30
+        mine = c.on(part) & (np.abs(q[:, 0]) < .16) & (np.abs(q[:, 1]) < wide * .56) & (v > -.5) & (v < .7)
+        face_ = np.maximum(face_, mine * (np.abs(n[:, 0]) > .8))
+        near = mine & (np.abs(u) < .4) & (v > -.05) & (v < .56)
         if i % 3 == 0:
             d = np.minimum(np.abs(np.hypot(u, (v - .22) * 1.0) - .17) + 2 * (v < .22), np.abs(np.abs(u) - .17) + 2 * ((v > .22) | (v < .02)))
             d = np.minimum(d, np.hypot(u, v - .16) - .03)
@@ -209,7 +225,7 @@ def paint(c):
             d = np.minimum(np.abs(v - .34 + .06 * np.cos(u * 17)), np.abs(v - .20 + .06 * np.cos(u * 17))) + 2 * (np.abs(u) > .2)
             d = np.minimum(d, np.hypot(u, v - .08) - .02)
         rune = np.maximum(rune, ramp(-d, -.052, -.030) * near)
-    rune *= np.abs(N[:, 0]) > .7
+    rune *= face_
     stone = mix(stone, SLATE_DEEP * .6, ramp(rune, 0, .5) * .5)
     stone = mix(stone, RUNE, rune)
     put("slab", stone)

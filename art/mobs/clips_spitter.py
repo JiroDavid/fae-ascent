@@ -36,7 +36,6 @@ def make(joints):
     skeleton = S.Skeleton(joints)
     with open(os.path.join(S.HERE, "work", "spitter.points.json")) as f:
         points = json.load(f)
-    solid = [p for p in points if "Vine" not in p and "Leg" not in p and "Shin" not in p]
     tips = {}
     for i in range(1, 5):
         low = [q for q in points[f"Shin{i}"] if q[1] < .12]
@@ -72,12 +71,17 @@ def make(joints):
                     w2 = axes(R.sub(end, mid), side) * axes(R.sub(tip, knee), bend).inv()
                     frame[f"Leg{i}"] = body.rot().inv() * w1
                     frame[f"Shin{i}"] = w1.inv() * w2
+            loop = self.name in ("idle", "walk", "run", "downed", "pinned")
+            for joint, parts in (("Stem1", ("Stem1", "Stem2")), ("Stem2", ("Stem2", "Head")), *((p, (p,)) for p in ("Head", "Petal1", "Petal2", "Petal3", "Petal4", "LeftVine1", "RightVine1", "LeftVine2", "RightVine2", "LeftVine3", "RightVine3"))):
+                S.prop(skeleton, points, out, joint, parts, loop=loop)
+            if loop:
+                out[-1] = dict(out[0])
             return out
 
     def lowest(frame):
         pose = skeleton.pose(frame)
-        # leaves and thorns give, the helm does not
-        return min(pose[p].point(q)[1] + (.04 if p == "Body" else .50 if p == "Head" else .30) for p in solid for q in points[p])
+        # the helm lies on the ground, stem, bud and vines are bent up from it afterwards
+        return min(pose["Body"].point(q)[1] for q in points["Body"]) + .04
 
     def new(name, length, fn=None):
         c = Clip(name, length, SPRINGS, (0, 1.6, 0))
@@ -147,10 +151,10 @@ def make(joints):
     c = new("attack_lash", 102)
     c.key(0, **base)
     c.key(5, "out", Root=(0, -8, 0), at=(0, .05, 0), **vines((26, -10, 0), (16, 0, 0), (0, 0, 0)))
-    c.key(17, "out", at=(0, -.26, 0), Root=(0, 56, 0), Stem1=(-14, 0, 0), Stem2=(-34, 12, 0), Head=(-26, 16, 0), **mouth(0),
+    c.key(17, "out", at=(0, -.12, 0), Root=(0, 56, 0), Stem1=(-14, 0, 0), Stem2=(-34, 12, 0), Head=(-26, 16, 0), F1=(0, 0, .14), F2=(0, 0, .14), F3=(0, 0, .14), F4=(0, 0, .14), **mouth(0),
           **vines((-16, 58, 0), (-6, 74, 0), (0, 60, 0), left=((-16, 30, 0), (-6, -96, 0), (0, -70, 0))))
-    c.key(36, "linear", at=(0, -.34, 0), Root=(0, 66, 0), Stem1=(-17, 0, 0), Stem2=(-40, 15, 0), Head=(-30, 20, 0), **vines((-18, 64, 0), (-8, 82, 0), (0, 68, 0), left=((-18, 34, 0), (-8, -104, 0), (0, -80, 0))))
-    c.key(43, "in", at=(0, .12, 0), Root=(-4, -96, 0), Stem1=(6, 0, 0), Stem2=(0, 0, 0), Head=(4, -10, 0), **mouth(34),
+    c.key(36, "linear", at=(0, -.16, 0), Root=(0, 66, 0), Stem1=(-17, 0, 0), Stem2=(-40, 15, 0), Head=(-30, 20, 0), F1=(0, 0, .16), F2=(0, 0, .16), F3=(0, 0, .16), F4=(0, 0, .16), **vines((-18, 64, 0), (-8, 82, 0), (0, 68, 0), left=((-18, 34, 0), (-8, -104, 0), (0, -80, 0))))
+    c.key(43, "in", F1=(0, 0, 0), F2=(0, 0, 0), F3=(0, 0, 0), F4=(0, 0, 0), at=(0, .12, 0), Root=(-4, -96, 0), Stem1=(6, 0, 0), Stem2=(0, 0, 0), Head=(4, -10, 0), **mouth(34),
           **vines((-14, -8, 0), (34, 6, 0), (40, 34, 0), left=((-14, 8, 0), (34, -34, 0), (40, -44, 0))))
     c.key(50, "linear", at=(0, .10, 0), Root=(0, -262, 0), **vines((-10, -14, 0), (32, -8, 0), (38, 20, 0), left=((-10, 14, 0), (32, -28, 0), (38, -38, 0))))
     c.key(60, "out", at=(0, -.14, 0), Root=(0, -374, 0), Stem1=(-4, 0, 8), Stem2=(-6, -12, 6), Head=(-4, -18, 8), **mouth(14), **vines((-14, -30, 0), (8, -34, 0), (10, -20, 0), left=((-14, 40, 0), (8, 24, 0), (10, 10, 0))))
@@ -199,12 +203,12 @@ def make(joints):
     c = new("kneel", 18)
     c.key(0, **base)
     c.key(3, "out", at=(0, .05, .10), Root=(8, 0, 0), Stem1=(14, 0, 0), Stem2=(12, 0, 0), Head=(16, 0, 0), **mouth(40), **vines((22, -14, 0), (8, 0, 0)))
-    c.key(12, "in", at=(0, -.42, -.05), Root=(-10, 0, 4), Stem1=(-44, 0, 4), Stem2=(-50, 0, 6), Head=(-18, 0, 8), **mouth(22), **vines((-46, 12, 0), (-22, 6, 0), (20, 0, 0)))
-    c.key(18, "out", at=(0, -.38, -.05), Root=(-8, 0, 4), Stem1=(-40, 0, 4), Stem2=(-46, 0, 6), Head=(-12, 0, 9), **mouth(28))
+    c.key(12, "in", at=(0, -.29, -.05), Root=(-10, 0, 4), Stem1=(-44, 0, 4), Stem2=(-50, 0, 6), Head=(-18, 0, 8), **mouth(22), **vines((-46, 12, 0), (-22, 6, 0), (20, 0, 0)))
+    c.key(18, "out", at=(0, -.26, -.05), Root=(-8, 0, 4), Stem1=(-40, 0, 4), Stem2=(-46, 0, 6), Head=(-12, 0, 9), **mouth(28))
 
     # ------------------------------------------------ off its roots
     curl = dict(F1=(.10, .10, .30), F2=(-.10, .10, .30), F3=(.10, -.10, .30), F4=(-.10, -.10, .30))
-    lying = dict(at=(0, -.90, .10), spin=(1, 0, 0), ride=(1, 0, 0), Root=(84, 8, 0), Stem1=(-28, 0, 6), Stem2=(12, 0, 10), Head=(10, 10, 14), **mouth(34), **vines((10, 34, 0), (-24, 20, 0), (-10, 30, 0)), **curl)
+    lying = dict(at=(0, -1.60, .10), spin=(1, 0, 0), ride=(1, 0, 0), Root=(84, 8, 0), Stem1=(-28, 0, 6), Stem2=(12, 0, 10), Head=(10, 10, 14), **mouth(34), **vines((10, 34, 0), (-24, 20, 0), (-10, 30, 0)), **curl)
     c = new("launched", 37)
     c.key(0, **dict(base, spin=(1, 0, 0)))
     c.key(2, "linear", at=(0, .5, .06), Root=(10, 0, 0), Stem1=(-14, 0, 0), Stem2=(-14, 0, 0), Head=(-16, 0, 0), ride=(.6, 0, 0), **mouth(40), **vines((-34, 0, 0), (-20, 0, 0)))
@@ -217,7 +221,7 @@ def make(joints):
     c = new("rise", 36)
     c.key(0, **lying)
     # throws the bud forward and the pot has to follow
-    c.key(7, "inout", at=(0, -.70, .10), Root=(80, 6, 0), Stem1=(24, 0, 0), Stem2=(20, 0, 0), Head=(16, 0, 0), **mouth(10))
+    c.key(7, "inout", at=(0, -1.40, .10), Root=(80, 6, 0), Stem1=(24, 0, 0), Stem2=(20, 0, 0), Head=(16, 0, 0), **mouth(10))
     c.key(17, "inout", at=(0, .10, .10), Root=(18, 0, 0), Stem1=(-40, 0, 0), Stem2=(-30, 0, 0), Head=(-14, 0, 0), **vines((20, 30, 0), (10, 10, 0), (0, 0, 0)))
     c.key(12, ride=(1, 0, 0), **curl)
     c.key(20, "inout", ride=(0, 0, 0), spin=(0, 0, 0), **{n: (0, 0, 0) for n in FEET})
@@ -243,7 +247,7 @@ def make(joints):
     c.key(3, "out", at=(0, .05, .14), Root=(12, 0, 0), Stem1=(24, 0, 0), Stem2=(24, 0, 0), Head=(32, 0, 0), **mouth(60), **vines((36, -26, 0), (24, 0, 0), (20, 0, 0)))
     c.key(15, "inout", at=(0, -.12, .06), Root=(-4, 0, -4), Stem1=(-20, 0, -10), Stem2=(-36, 0, -12), Head=(-30, 0, -12), **mouth(40), **vines((-34, 10, 0), (-26, 0, 0), (0, 0, 0)))
     c.key(20, ride=(0, 0, 0), spin=(0, 0, 0), **{n: (0, 0, 0) for n in FEET})
-    c.key(34, "in", at=(.30, -.70, 0), spin=(1, 0, 0), ride=(1, 0, 0), Root=(-6, 0, -86), Stem1=(-10, 0, 4), Stem2=(-26, 0, 8), Head=(-20, 0, 6), **mouth(50), **curl)
+    c.key(34, "in", at=(.30, -1.60, 0), spin=(1, 0, 0), ride=(1, 0, 0), Root=(-6, 0, -86), Stem1=(-10, 0, 4), Stem2=(-26, 0, 8), Head=(-20, 0, 6), **mouth(50), **curl)
     c.key(39, "out", Root=(-6, 0, -76), Stem1=(-14, 0, 6), Head=(-26, 0, 10))
     c.key(44, "in", Root=(-6, 0, -84), Stem1=(-12, 0, 2), Stem2=(-30, 0, 4))
     c.key(54, "out", Head=(-34, 0, 6), **mouth(72), **vines((-10, 10, 0), (-30, 10, 0), (-10, 0, 0)))

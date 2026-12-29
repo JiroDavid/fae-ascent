@@ -61,6 +61,7 @@ class Biped:
             R.SIZES.update(sizes)
         self.weapon, self.extras = weapon, extras
         self.skip = ()      # beginnings of part names that follow the body later: a skirt, a whip
+        self.props = ()     # parts that hold the head up when it lies: antlers and the jaw under them
         self.sink = {}      # part -> how far it may dig in when the body lies: antlers, horns
         with open(os.path.join(S.HERE, "work", kind + ".points.json")) as f:
             points = json.load(f)
@@ -211,6 +212,8 @@ class Biped:
                         frames[f][joint] = R.euler(C._sample(keys, f))
                 if clip.lies:
                     lie_on_floor(clip, frames)
+                if self.props and clip.lies:
+                    S.prop(skeleton, points, frames, "Neck", self.props, loop=clip.name in LOOPS)
                 rest_on_floor(clip, frames)
                 if not weapon:
                     palms_on_floor(clip, frames)

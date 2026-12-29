@@ -76,7 +76,7 @@ class Clip:
                     v = [v[0] * (1 - e * .5 + e * side), v[1] * (1 + e), v[2] * (1 - e * .5 - e * side)]
             size.append(tuple(v))
         self.sizes = size
-        turns = {j: [list(self.value(j, f)) for f in range(n)] for j in names}
+        turns = {j: [list(self.value(j, f)) for f in range(n)] for j in sorted(names)}
         # what hangs on is late: it feels the push of the place and of the lean under it
         for joint, under, hz, damp, push, most in self.springs:
             w, dt = 2 * pi * hz, 1 / 60

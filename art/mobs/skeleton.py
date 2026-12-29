@@ -62,6 +62,51 @@ def store(name, frames, marks, scale=None, planted=None):
     return raw
 
 
+def about(axis, a):
+    """A turn by a radians about a unit axis."""
+    from math import cos, sin
+    x, y, z = axis
+    c, s, t = cos(a), sin(a), 1 - cos(a)
+    return CF((0, 0, 0), (t * x * x + c, t * x * y + s * z, t * x * z - s * y), (t * x * y - s * z, t * y * y + c, t * y * z + s * x),
+              (t * x * z + s * y, t * y * z - s * x, t * z * z + c))
+
+
+def prop(skeleton, points, frames, joint, parts, floor=-.05, most=1.2, loop=False):
+    """What lies on tusks, antlers or petals is held up by them: the joint gives until the parts are out of the ground."""
+    up = next(p for n, p, _, _ in skeleton.joints if n == joint)
+    n, need, ways = len(frames), [], []
+
+    def turned(f, axis, a):
+        over = skeleton.pose(f)[up].rot()
+        return {**f, joint: (over.inv() * about(axis, a) * over * f[joint].rot()).at(f[joint].p)}
+
+    def deepest(f):
+        pose = skeleton.pose(f)
+        return min((pose[p].point(q) for p in parts for q in points[p]), key=lambda q: q[1])
+    for f in frames:
+        q, a, axis = deepest(f), 0, None
+        if q[1] < floor:
+            arm = R.sub(q, skeleton.pose(f)[up].point(skeleton.pivot[joint]))
+            axis = R.unit(R.cross((arm[0], 0, arm[2]), (0, 1, 0)))
+            lo, hi = 0, most
+            for _ in range(10):
+                a = (lo + hi) / 2
+                lo, hi = (a, hi) if deepest(turned(f, axis, a))[1] < floor else (lo, a)
+            a = hi
+        need.append(a)
+        ways.append(axis)
+    if not any(need):
+        return
+    # frames next to the ones that need it borrow their axis, so it comes and goes softly
+    at = (lambda i: i % (n - 1)) if loop else (lambda i: min(max(i, 0), n - 1))
+    wide = [max(need[at(i + d)] for d in range(-3, 4)) for i in range(n)]
+    for i in range(n):
+        a = max(sum(wide[at(i + d)] for d in range(-3, 4)) / 7, need[i])
+        if a > .002:
+            axis = ways[i] or next(ways[at(i + d * s)] for d in range(1, n) for s in (1, -1) if ways[at(i + d * s)])
+            frames[i][joint] = turned(frames[i], axis, a)[joint]
+
+
 def replay(raw, frame, names):
     """What the game draws at a frame: joint -> CF, and the squash."""
     out = {}

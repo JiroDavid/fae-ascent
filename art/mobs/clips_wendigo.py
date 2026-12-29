@@ -18,7 +18,7 @@ STANCE = {
 def make(joints):
     m = Biped(joints, stance=STANCE, extras=("Jaw", "Flap"), kind="wendigo", ball=.36, plumb=("Lamp",), sizes={
         "UpperTorso": (1.5, 1.9, 1.2), "LowerTorso": (1.0, .6, .8), "Head": (.8, .8, 1.4), "RightHand": (.4, .6, .5), "LeftHand": (.4, .6, .5)})
-    m.sink = {"Head": .75, "UpperTorso": .40}
+    m.sink, m.props = {"Head": .75, "UpperTorso": .62}, ("Head", "Jaw")
     clips = []
 
     def add(c):
@@ -129,4 +129,7 @@ def make(joints):
     jaw(c, (0, 3), (17, 8), (40, 22), (52, 38), (70, 40), (76, 6), (94, 20), (138, 3))
 
     reactions(m, add, STANCE, wide=.90, arm=2.3, foot=.45, lie_hips=-1.45, low=-1.0)
+    # struck from behind he bows, and his antlers would plough the ground
+    back = next(c for c in clips if c.name == "hit_heavy_back")
+    back.key(2, "expo", head=(14, -16, 9))
     return m, clips
