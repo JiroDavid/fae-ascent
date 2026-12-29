@@ -148,6 +148,9 @@ function Quest.turnIn(p: Progression.Profile, id: string, npcId: string): (boole
 	end
 	p.quests.active[id] = nil
 	p.quests.done[id] = true
+	if p.quests.falls then
+		p.quests.falls[id] = nil
+	end
 	Quest.pay(p, quest)
 	return true
 end

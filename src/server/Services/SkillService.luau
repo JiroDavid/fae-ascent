@@ -42,11 +42,14 @@ function SkillService.start()
 	end
 
 	-- free pick until race spins exist; only Studio may change a race already chosen
-	handle("ChooseRace", function(character, id)
+	handle("ChooseRace", function(character, id, _, player)
 		if type(id) ~= "string" then
 			return false
 		end
 		local ok = Race.choose(character, id, RunService:IsStudio())
+		if ok then
+			AnalyticsLog.floor(player, "choose race")
+		end
 		return ok
 	end)
 	-- the skill tree and weapons are built in the lab until combat comes back, so their remotes do not exist here

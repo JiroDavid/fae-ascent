@@ -98,6 +98,7 @@ function NpcService.start()
 		local ok = Quest.accept(character, id)
 		if ok then
 			AnalyticsLog.step(player, "accept first quest")
+			AnalyticsLog.floor(player, "take " .. id)
 			if id == "shadow_at_gate" then
 				AnalyticsLog.step(player, "reach gate")
 			end
@@ -114,6 +115,7 @@ function NpcService.start()
 		end
 		local ok = Quest.turnIn(character, id, npcId)
 		if ok then
+			AnalyticsLog.floor(player, "finish " .. id)
 			AnalyticsLog.event(player, "Quest finished", character.level, { "Quest - " .. id })
 		end
 		return if ok then GAMEPLAY else nil

@@ -5,6 +5,7 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FloorFunnel = require(ReplicatedStorage.Shared.Data.FloorFunnel)
 local Funnel = require(ReplicatedStorage.Shared.Data.Funnel)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Tally = require(ReplicatedStorage.Shared.Rules.Tally)
@@ -21,12 +22,17 @@ local FIELDS = {
 }
 
 local sums: { [Player]: Tally.Sums } = {}
+-- what somebody had and was at the last coins from an enemy: the save may be closed before the last sums are sent
+local known: { [Player]: { balance: number, race: string } } = {}
 
 local AnalyticsLog = {}
 
 local function race(player: Player): string
 	local character = PlayerData.get(player)
-	return if character and character.race ~= "" then character.race else "none"
+	if not character then
+		return if known[player] then known[player].race else "none"
+	end
+	return if character.race ~= "" then character.race else "none"
 end
 
 -- something that happened; the race is always added, more holds up to two further fields
@@ -42,16 +48,11 @@ function AnalyticsLog.event(player: Player, name: string, value: number?, more: 
 	end)
 end
 
-function AnalyticsLog.step(player: Player, name: string)
-	local index = table.find(Funnel, name)
-	if not index then
-		return
-	end
+-- send runs once in a lifetime for this key, as soon as the save is there
+local function once(player: Player, key: string, send: () -> ())
 	local function log(account: any)
-		if Tally.first(account.seen, "step " .. name) then
-			pcall(function()
-				AnalyticsService:LogOnboardingFunnelStepEvent(player, index, name)
-			end)
+		if Tally.first(account.seen, key) then
+			pcall(send)
 		end
 	end
 	local account = PlayerData.account(player)
@@ -72,6 +73,25 @@ function AnalyticsLog.step(player: Player, name: string)
 	end)
 end
 
+function AnalyticsLog.step(player: Player, name: string)
+	local index = table.find(Funnel, name)
+	if index then
+		once(player, "step " .. name, function()
+			AnalyticsService:LogOnboardingFunnelStepEvent(player, index, name)
+		end)
+	end
+end
+
+-- the way through Floor 1, quest by quest: where people stop. It happens once, so every player has the same session id
+function AnalyticsLog.floor(player: Player, name: string)
+	local index = table.find(FloorFunnel, name)
+	if index then
+		once(player, "floor " .. name, function()
+			AnalyticsService:LogFunnelStepEvent(player, "Floor 1", "once", index, name)
+		end)
+	end
+end
+
 local function economy(player: Player, delta: number, balance: number, source: string, kind: string)
 	local flow = if delta > 0 then Enum.AnalyticsEconomyFlowType.Source else Enum.AnalyticsEconomyFlowType.Sink
 	pcall(function()
@@ -79,7 +99,7 @@ local function economy(player: Player, delta: number, balance: number, source: s
 	end)
 end
 
--- kind is the name of an AnalyticsEconomyTransactionType, Gameplay when left out
+-- kind is the name of an AnalyticsEconomyTransactionType. Left out it is Gameplay for income and Shop for spending
 function AnalyticsLog.coins(player: Player, delta: number, balance: number, source: string, kind: string?)
 	if delta == 0 then
 		return
@@ -88,9 +108,11 @@ function AnalyticsLog.coins(player: Player, delta: number, balance: number, sour
 		local mine = sums[player] or {}
 		sums[player] = mine
 		Tally.add(mine, source, delta)
+		known[player] = { balance = balance, race = race(player) }
 		return
 	end
-	economy(player, delta, balance, source, kind or Enum.AnalyticsEconomyTransactionType.Gameplay.Name)
+	local types = Enum.AnalyticsEconomyTransactionType
+	economy(player, delta, balance, source, kind or (if delta > 0 then types.Gameplay.Name else types.Shop.Name))
 end
 
 local function flush(player: Player)
@@ -103,7 +125,7 @@ local function flush(player: Player)
 		economy(
 			player,
 			sum.amount,
-			if character then character.coins else sum.amount,
+			if character then character.coins elseif known[player] then known[player].balance else sum.amount,
 			source,
 			Enum.AnalyticsEconomyTransactionType.Gameplay.Name
 		)
@@ -133,7 +155,7 @@ function AnalyticsLog.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		flush(player)
-		sums[player] = nil
+		sums[player], known[player] = nil, nil
 	end)
 	task.spawn(function()
 		while true do

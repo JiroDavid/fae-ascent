@@ -1,0 +1,278 @@
+-- writes docs/BALANCE.md: the simulated players of tools/floor_sim on Floor 1, and the measures of the kits and enemies
+-- run with: lune run tools/floor_report.luau
+local fs = require("@lune/fs")
+local Balance = require("../src/shared/Rules/Balance")
+local Items = require("../src/shared/Data/Items")
+local KitIndex = require("../src/shared/Data/KitIndex")
+local Map = require("../src/shared/Data/MapLayout")
+local Mercy = require("../src/shared/Rules/Mercy")
+local Mobs = require("../src/shared/Data/Mobs")
+local Progression = require("../src/shared/Rules/Progression")
+local Quest = require("../src/shared/Rules/Quest")
+local Quests = require("../src/shared/Data/Quests")
+local Sim = require("./floor_sim")
+
+local SEEDS = 5
+local STYLES = { "careful", "average", "poor" }
+
+local out: { string } = {}
+local function say(line: string?)
+	table.insert(out, line or "")
+end
+local function f(text: string, ...: any)
+	say(string.format(text, ...))
+end
+
+local races = {}
+for race in KitIndex.kits do
+	table.insert(races, race)
+end
+table.sort(races)
+
+local runs: { [string]: { [string]: { Sim.Result } } } = {}
+local stuck, off, idle = {}, {}, {}
+for _, style in STYLES do
+	runs[style] = {}
+	for _, race in races do
+		local list = {}
+		for seed = 1, SEEDS do
+			local r = Sim.run(race, style, seed, 20816 + seed)
+			table.insert(list, r)
+			if r.stuck then
+				table.insert(stuck, `{style} {race}: {r.stuck}`)
+			end
+			if r.level ~= 10 then
+				table.insert(off, `{style} {race}: level {r.level}`)
+			end
+			for level in r.idle do
+				table.insert(idle, `{style} {race}: level {level}`)
+			end
+		end
+		runs[style][race] = list
+	end
+end
+
+local function mean(list: { Sim.Result }, of: (Sim.Result) -> number): number
+	local sum = 0
+	for _, r in list do
+		sum += of(r)
+	end
+	return sum / #list
+end
+local function all(style: string): { Sim.Result }
+	local list = {}
+	for _, race in races do
+		table.move(runs[style][race], 1, SEEDS, #list + 1, list)
+	end
+	return list
+end
+
+say("# Balance of Floor 1")
+say()
+say(
+	"Written by `lune run tools/floor_report.luau`, do not edit by hand. Everything here is calculated from the rules and"
+)
+say("data of the game. Nothing in it was measured with a real player.")
+say()
+say("## The simulated player")
+say()
+f(
+	"%d runs: nine races, three kinds of player, %d seeds each. Blows, mana, drops, orbs, quests, shops, crafting, armour,",
+	#races * #STYLES * SEEDS,
+	SEEDS
+)
+say("points, rank and bounties are the rules of the game. These are assumptions:")
+say()
+say("| Player | Blows that land | Blows dodged | Enemies at once | Salves | Extra |")
+say("|---|---|---|---|---|---|")
+for _, name in STYLES do
+	local s = Sim.STYLES[name]
+	f(
+		"| %s | %d%% | %d%% | %d | %d | %s |",
+		name,
+		s.hit * 100,
+		s.dodge * 100,
+		s.pull,
+		s.salves,
+		if s.bounties then "hunts for bounties on two days" else "hands in bounties that got done on the way"
+	)
+end
+say()
+say(
+	"Slimes are hit 1.6 times as often, wolves come at least in twos. He runs 30 studs a second, talks 10 s with everybody"
+)
+say(
+	"and sails 22 s. He hits one enemy at a time and uses no finishers, stance breaks or raised shields, so real fights"
+)
+say("should be a little shorter. Looking around, reading and getting lost are not in the times.")
+say()
+say("## Findings")
+say()
+f("- Stuck: %s", if #stuck == 0 then "nobody" else table.concat(stuck, "; "))
+f("- Not at level 10 at the end: %s", if #off == 0 then "nobody" else table.concat(off, "; "))
+f("- A skill point with nothing to buy: %s", if #idle == 0 then "never" else table.concat(idle, "; "))
+say()
+say("## Every quest")
+say()
+say("Mean of all races. Minutes include walking and lost fights; lost is the mean, then the worst run.")
+for _, style in STYLES do
+	say()
+	f("### %s", style)
+	say()
+	say("| Quest | Level | Minutes | Walking | Kills | Fights lost |")
+	say("|---|---|---|---|---|---|")
+	local ids = table.clone(Quest.ORDER)
+	if style == "careful" then
+		table.insert(ids, "bounties")
+	end
+	for _, id in ids do
+		local n, level, seconds, travel, kills, lost, worst = 0, 0, 0, 0, 0, 0, 0
+		for _, r in all(style) do
+			for _, row in r.rows do
+				if row.id == id then
+					n += 1
+					level += row.level
+					seconds += row.seconds
+					travel += row.travel
+					kills += row.kills
+					lost += row.lost
+					worst = math.max(worst, row.lost)
+				end
+			end
+		end
+		f(
+			"| %s | %.1f | %.1f | %.1f | %.1f | %.1f, %d |",
+			if Quests[id] then Quests[id].title else "Bounties, each evening",
+			level / n,
+			seconds / n / 60,
+			travel / n / 60,
+			kills / n,
+			lost / n,
+			worst
+		)
+	end
+end
+say()
+say("## Every race")
+say()
+say("Minutes for the whole floor / fights lost.")
+say()
+say("| Race | careful | average | poor |")
+say("|---|---|---|---|")
+for _, race in races do
+	local cells = {}
+	for _, style in STYLES do
+		local list = runs[style][race]
+		table.insert(
+			cells,
+			string.format(
+				"%.0f / %.1f",
+				mean(list, function(r)
+					return r.seconds / 60
+				end),
+				mean(list, function(r)
+					return r.deaths
+				end)
+			)
+		)
+	end
+	f("| %s | %s |", race, table.concat(cells, " | "))
+end
+say()
+say("## Level on arrival")
+say()
+say("| Field | Sign | careful | average | poor |")
+say("|---|---|---|---|---|")
+for _, field in { "meadow", "woods", "ridge", "cloister", "hollow", "court" } do
+	local cells = {}
+	for _, style in STYLES do
+		local low, high = math.huge, 0
+		for _, r in all(style) do
+			local level = r.arrival[field]
+			if level then
+				low, high = math.min(low, level), math.max(high, level)
+			end
+		end
+		table.insert(cells, if low == high then tostring(low) else `{low}-{high}`)
+	end
+	f("| %s | %s | %s |", Map.areas[field].name, Map.areas[field].levels :: string, table.concat(cells, " | "))
+end
+say()
+say("## Left over at the end")
+say()
+say("| | careful | average | poor |")
+say("|---|---|---|---|")
+local function leftover(name: string, of: (Sim.Result) -> number)
+	local cells = {}
+	for _, style in STYLES do
+		table.insert(cells, string.format("%.0f", mean(all(style), of)))
+	end
+	f("| %s | %s |", name, table.concat(cells, " | "))
+end
+leftover("Coins", function(r)
+	return r.coins
+end)
+leftover("Rank", function(r)
+	return r.rank
+end)
+local names = {}
+for id, item in Items do
+	if item.kind == "material" or item.kind == "food" then
+		table.insert(names, id)
+	end
+end
+table.sort(names)
+for _, id in names do
+	leftover(Items[id].name, function(r)
+		return r.bag[id] or 0
+	end)
+end
+say()
+say("## Nobody gets stuck")
+say()
+f(
+	"Whoever falls on a hunt of the story gets a knot from the second fall on (`Rules/Mercy`): %d%% more power and %d%% less",
+	Mercy.POWER * 100,
+	Mercy.GUARD * 100
+)
+f("hurt each, %d at most, until that hunt is done.", Mercy.MOST)
+say()
+say("## The kits")
+say()
+say("| Race | Damage | Survival | Together | Mana a second |")
+say("|---|---|---|---|---|")
+for _, race in races do
+	local r = Balance.race(race)
+	f("| %s | %.2f | %.2f | %.2f | %.1f |", race, r.damage, r.survival, r.mixed, Balance.mana(race))
+end
+say()
+say("## How long an enemy lasts")
+say()
+say("One average player with what he arrives with. Blows: how many of the plain ones fell him without armour.")
+say()
+say("| Enemy | Level | Weapon | Goal | Health | Lasts | Damage | Blows |")
+say("|---|---|---|---|---|---|---|---|")
+local kinds = {}
+for kind in Balance.TARGETS do
+	table.insert(kinds, kind)
+end
+table.sort(kinds, function(a, b)
+	return Balance.TARGETS[a].seconds < Balance.TARGETS[b].seconds
+end)
+for _, kind in kinds do
+	local goal, mob = Balance.TARGETS[kind], Mobs[kind]
+	f(
+		"| %s | %d | %s +%d | %d s | %d | %.0f s | %d | %d |",
+		mob.name,
+		goal.level,
+		goal.tier,
+		goal.upgrade,
+		goal.seconds,
+		mob.health,
+		mob.health / Balance.health(kind) * goal.seconds,
+		mob.damage,
+		math.ceil(Progression.stats(goal.level).maxHealth / mob.damage)
+	)
+end
+fs.writeFile("docs/BALANCE.md", table.concat(out, "\n") .. "\n")
+print(`docs/BALANCE.md: {#stuck} stuck, {#off} not at level 10, {#idle} idle points`)

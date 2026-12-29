@@ -25,6 +25,8 @@ function Crafting.refuse(p: Progression.Profile, recipeId: string): string?
 	if recipe.makes then
 		if Crafting.owned(p, recipe.makes) then
 			return "already owned"
+		elseif not Weapon.canUse(p.race, recipe.makes) then
+			return "not for your race"
 		end
 	elseif p.weapon.id == "" or p.weapon.upgrade ~= recipe.upgradeFrom then
 		return "wrong weapon"

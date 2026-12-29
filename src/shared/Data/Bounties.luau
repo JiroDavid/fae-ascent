@@ -67,7 +67,7 @@ local Bounties: { [string]: Bounty } = {
 		"slime",
 		8,
 		{ 1, 4 },
-		{ 25, 60 },
+		{ 25, 40 },
 		"The road to the Slime Meadow is slippery again. Eight of them, please, before the harbour carts come through.",
 		"Eight! Jory will be shouting about it in the square by noon."
 	),
@@ -76,7 +76,7 @@ local Bounties: { [string]: Bounty } = {
 		"Soup for the Stag",
 		"carrot",
 		3,
-		{ 22, 50 },
+		{ 22, 30 },
 		"The Silver Stag wants soup for forty. Three carrots from the Orchard Fields and I can lie about the rest.",
 		"The Stag thanks you. I thank you more, I was about to hum to an empty pot."
 	),
@@ -85,7 +85,7 @@ local Bounties: { [string]: Bounty } = {
 		"Off the Middle Pier",
 		"river_fish",
 		3,
-		{ 25, 50 },
+		{ 25, 30 },
 		"Bessa bet me I cannot cook fish three ways. Three fish off the middle pier, one for each way.",
 		"Grilled, stewed, and we do not speak of the third. Bessa owes me rune-rolls."
 	),
@@ -95,7 +95,7 @@ local Bounties: { [string]: Bounty } = {
 		"boar",
 		6,
 		{ 3, 8 },
-		{ 35, 180 },
+		{ 35, 80 },
 		"Fennick replanted. The boars noticed. Six from Boar Woods, and tell him to try nettles.",
 		"He says nettles hurt his feelings. The mint stands, though."
 	),
@@ -105,7 +105,7 @@ local Bounties: { [string]: Bounty } = {
 		"spitter",
 		5,
 		{ 4, 9 },
-		{ 35, 180 },
+		{ 35, 80 },
 		"I hang a new line over the Elderwood today. Five Briar Spitters fewer and it might even stay up.",
 		"Up, and only a little sway. A bridge should sway a little."
 	),
@@ -115,7 +115,7 @@ local Bounties: { [string]: Bounty } = {
 		"wolf",
 		6,
 		{ 5, 12 },
-		{ 45, 240 },
+		{ 45, 100 },
 		"My pupils jump from Wolf Ridge at dusk. I would like nothing with teeth waiting at the bottom. Six will do.",
 		"Everybody landed. Two of them even on their feet."
 	),
@@ -125,7 +125,7 @@ local Bounties: { [string]: Bounty } = {
 		"oni",
 		4,
 		{ 7, LAST },
-		{ 60, 320 },
+		{ 60, 120 },
 		"I sweep the cloister steps, and the Oni come back with muddy boots. Four, and I can finish the stairs.",
 		"One whole stair, clean. Sylvareth dropped a leaf on it at once."
 	),
@@ -135,7 +135,7 @@ local Bounties: { [string]: Bounty } = {
 		"wendigo",
 		3,
 		{ 8, LAST },
-		{ 70, 360 },
+		{ 70, 130 },
 		"Three more have wandered down to the Ruined Cloister, still hungry. Let them rest.",
 		"I said their old names over them. The deer had names, you know."
 	),
@@ -146,7 +146,7 @@ local Bounties: { [string]: Bounty } = {
 		targets = { slime = true, boar = true, spitter = true, wolf = true, oni = true, wendigo = true },
 		count = 60,
 		coins = 220,
-		xp = 700,
+		xp = 300,
 		rankXp = 60,
 		items = { mint_salve = 3 },
 		offer = "Osric keeps a list on the high quarter gate: sixty beasts a week, from the meadow to the cloister. Fill it in?",

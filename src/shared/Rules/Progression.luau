@@ -24,7 +24,8 @@ export type Profile = {
 	-- the weapon in hand, the others wait in weapons as id to upgrade
 	weapon: { id: string, upgrade: number },
 	weapons: { [string]: number },
-	quests: { active: { [string]: number }, done: { [string]: boolean } },
+	-- falls: how often somebody fell on a hunt of the story, see Rules/Mercy
+	quests: { active: { [string]: number }, done: { [string]: boolean }, falls: { [string]: number }? },
 	discovered: { [string]: boolean },
 	skills: SkillTree.State,
 	-- the armour that is worn, it stays in the inventory
@@ -76,24 +77,41 @@ function Progression.newProfile(): Profile
 	}
 end
 
--- brings a saved character up to the current version
-function Progression.migrate(p: Profile)
-	for key, value in Progression.newProfile() :: any do
-		if (p :: any)[key] == nil then
-			(p :: any)[key] = value
+-- puts in what is missing, at any depth. A value of another kind than expected is not repaired by throwing it away: the
+-- error leaves the whole save as it was, see Progression.prepare
+local function complete(saved: any, model: any, place: string)
+	for key, value in model do
+		if saved[key] == nil then
+			saved[key] = value
+		else
+			assert(type(saved[key]) == type(value), `{place}{key} is a {type(saved[key])}`)
+			if type(value) == "table" then
+				complete(saved[key], value, `{place}{key}.`)
+			end
 		end
 	end
+end
+
+-- brings a saved character up to the current version
+function Progression.migrate(p: Profile)
+	-- without a number nobody knows how old it is, and every step may be walked again without losing anything
+	p.version = (p.version :: number?) or 1
+	complete(p, Progression.newProfile(), "")
+	assert(p.level >= 1 and p.level < math.huge, `level is {p.level}`)
 	-- every earlier tree had other skills, its points are handed back to spend again
 	if p.version < 4 then
+		local old = p.skills
 		p.skills = SkillTree.new(p.race)
+		p.skills.rank, p.skills.rankXp, p.skills.felled = old.rank, old.rankXp, old.felled
 		p.version = 4
 	end
-	p.skills.rankXp = p.skills.rankXp or 0
-	p.skills.felled = p.skills.felled or {}
-	-- weapons that are not in the game leave the bag, the hand gets the race's own one back
+	-- weapons that are not in the game leave the bag, the hand gets the race's own one back. The best upgrade among them
+	-- goes over to it
 	if p.version < 5 then
-		for id in table.clone(p.weapons) do
+		local best = 0
+		for id, upgrade in table.clone(p.weapons) do
 			if not Items[id] then
+				best = math.max(best, upgrade)
 				p.weapons[id] = nil
 			end
 		end
@@ -101,7 +119,10 @@ function Progression.migrate(p: Profile)
 			local race = Races[p.race]
 			local own = if race then race.training else "starter_sword"
 			p.weapon.id = own
+			p.weapon.upgrade = math.max(p.weapon.upgrade, best, p.weapons[own] or 0)
 			p.weapons[own] = nil
+		elseif p.weapon.id ~= "" and Items[p.weapon.id].training then
+			p.weapon.upgrade = math.max(p.weapon.upgrade, best)
 		end
 		p.version = 5
 	end
@@ -151,7 +172,7 @@ function Progression.migrateAccount(a: Account)
 	end
 	-- version 3 remembers which first steps were counted. Whoever has played before took them already
 	if raw.version < 3 then
-		raw.seen = {}
+		raw.seen = raw.seen or {}
 		for _, slot in raw.slots or {} do
 			if slot.race ~= "" or slot.level > 1 or next(slot.quests and slot.quests.done or {}) ~= nil then
 				for _, step in Funnel do
@@ -190,6 +211,12 @@ end
 function Progression.prepare(a: Account, fill: () -> ()): (boolean, string?)
 	local before = copy(a)
 	local ok, problem = pcall(function()
+		local raw = a :: any
+		-- before the filling, which would call a save without a number a new one
+		raw.version = raw.version or 1
+		for _, character in raw.slots or {} do
+			character.version = character.version or 1
+		end
 		fill()
 		Progression.migrateAccount(a)
 		-- filling does not reach inside the slot list, so new fields come in per character

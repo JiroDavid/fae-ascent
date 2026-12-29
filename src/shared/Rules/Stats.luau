@@ -3,6 +3,7 @@
 -- CombatService, MobService and CharacterService all ask here, so a number is only ever changed in one place
 local Items = require("../Data/Items")
 local Recipes = require("../Data/Recipes")
+local Mercy = require("./Mercy")
 local Progression = require("./Progression")
 
 export type Attribute = "strength" | "vitality" | "spirit"
@@ -59,15 +60,15 @@ end
 
 function Stats.of(p: Progression.Profile): { maxHealth: number, power: number, mana: number, guard: number }
 	local item = worn(p)
-	local a = p.attributes
+	local a, knots = p.attributes, Mercy.knots(p)
 	local health = Progression.stats(p.level).maxHealth + (a.vitality or 0) * Stats.PER_POINT.vitality
 	return {
 		maxHealth = math.round(health * (1 + (item and item.health or 0))),
-		power = Stats.power(p.level, a.strength or 0),
+		power = Stats.power(p.level, a.strength or 0) * (1 + knots * Mercy.POWER),
 		-- on top of what the level gives
 		mana = (a.spirit or 0) * Stats.PER_POINT.spirit,
 		-- the share of a blow the armour takes, for Status.incoming as a number below zero
-		guard = -(item and item.guard or 0),
+		guard = -(item and item.guard or 0) - knots * Mercy.GUARD,
 	}
 end
 

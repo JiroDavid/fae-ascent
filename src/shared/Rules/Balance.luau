@@ -160,20 +160,21 @@ end
 ---------------------------------------------------------------- how long an enemy should last
 
 -- the seconds one player of the right level needs for one enemy, with the weapon the quests have given out by then
--- and dodging as often as the enemy asks for. These are the goals, the health in Data/Mobs should follow from them
+-- and dodging as often as the enemy asks for. These are the goals, the health in Data/Mobs should follow from them.
+-- Level and weapon are what an average player arrives with (tools/floor_report)
 -- contact is the share of the fight somebody really hits: the rest goes to walking up, dodging and enemies that are
 -- moved about
 export type Target = { seconds: number, level: number, tier: string, upgrade: number, contact: number? }
 Balance.TARGETS = {
 	-- measured 2026-12-29: 60 health were gone in two swings, a slime hardly interrupts anybody
 	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0, contact = 0.8 },
-	boar = { seconds = 6, level = 4, tier = "iron", upgrade = 0 },
-	spitter = { seconds = 4, level = 5, tier = "iron", upgrade = 0 },
-	wolf = { seconds = 5, level = 7, tier = "iron", upgrade = 2 },
-	oni = { seconds = 11, level = 9, tier = "fae", upgrade = 0 },
-	wendigo = { seconds = 14, level = 9, tier = "fae", upgrade = 0 },
-	bramble_witch = { seconds = 90, level = 10, tier = "fae", upgrade = 2 },
-	thorn_golem = { seconds = 180, level = 10, tier = "fae", upgrade = 3 },
+	boar = { seconds = 7, level = 3, tier = "iron", upgrade = 1 },
+	spitter = { seconds = 4, level = 4, tier = "iron", upgrade = 1 },
+	wolf = { seconds = 6, level = 6, tier = "iron", upgrade = 1 },
+	oni = { seconds = 14, level = 8, tier = "iron", upgrade = 1 },
+	wendigo = { seconds = 17, level = 8, tier = "iron", upgrade = 1 },
+	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
+	thorn_golem = { seconds = 190, level = 10, tier = "fae", upgrade = 1 },
 } :: { [string]: Target }
 -- an estimate for everything that dodges, shoves and hits back, until somebody measures it
 Balance.CONTACT = 0.5

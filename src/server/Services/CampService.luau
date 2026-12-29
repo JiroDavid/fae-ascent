@@ -8,10 +8,13 @@ local RunService = game:GetService("RunService")
 local Camps = require(ReplicatedStorage.Shared.Data.Camps)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Camp = require(ReplicatedStorage.Shared.Rules.Camp)
+local Mercy = require(ReplicatedStorage.Shared.Rules.Mercy)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local MoveGuard = require(script.Parent.MoveGuard)
 local NpcRigService = require(script.Parent.NpcRigService)
+local PlayerData = require(script.Parent.PlayerDataService)
 local ground = require(script.Parent.Ground)
 
 -- studs from the keeper, and how far the floor may be from his feet to count as the same floor
@@ -38,6 +41,20 @@ local function spot(camp: Camps.Camp): CFrame
 	return CFrame.new(middle + Vector3.new(0, 6, 0))
 end
 
+-- who dealt the last blow (MobService writes HurtBy), or at least the field it happened in
+local function cause(player: Player, at: Vector3): string
+	local by = player:GetAttribute("HurtBy")
+	if type(by) == "string" then
+		return by
+	end
+	for id, area in Map.areas do
+		if area.levels and (area.x - at.X) ^ 2 + (area.z - at.Z) ^ 2 <= area.r ^ 2 then
+			return "somebody in " .. id
+		end
+	end
+	return "no enemy"
+end
+
 function CampService.start()
 	-- the lab has no camps, its own spawn is the right place there
 	if Features.Lab then
@@ -55,14 +72,19 @@ function CampService.start()
 			local camp = Camp.nearest(at.X, at.Z)
 			fallen[player] = camp
 			AnalyticsLog.event(player, "Fell", 1, {
-				"Camp - " .. camp.id,
+				"Enemy - " .. cause(player, at),
 				`Level - {player:GetAttribute("Level") or 1}`,
 			})
+			local character = PlayerData.get(player)
+			if Features.Combat and Features.Quests and character and Mercy.fell(character, at.X, at.Z) > 0 then
+				PlayerData.changed(player)
+			end
 			-- the camp loads while the body lies there
 			pcall(function()
 				player:RequestStreamAroundAsync(spot(camp).Position, 5)
 			end)
 		end)
+		player:SetAttribute("HurtBy", nil)
 		local camp = fallen[player]
 		if not camp then
 			return
@@ -77,6 +99,11 @@ function CampService.start()
 			char:PivotTo(spot(camp))
 			MoveGuard.allow(player)
 			woke:FireClient(player, camp.line)
+			local character = PlayerData.get(player)
+			local knots = character and Mercy.line(character)
+			if knots then
+				woke:FireClient(player, knots)
+			end
 		end
 	end
 
