@@ -153,11 +153,8 @@ end)
 
 RunService:BindToRenderStep("LabTurn", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	local char = player.Character
-	if
-		not char
-		or (workspace:GetAttribute("LabView") or "") ~= ""
-		or not (workspace:GetAttribute("LabFight") or workspace:GetAttribute("LabTurn"))
-	then
+	-- also while another camera films (LabView): what stands between this one and you is faded out
+	if not char or not (workspace:GetAttribute("LabFight") or workspace:GetAttribute("LabTurn")) then
 		return
 	end
 	local at = nearest(char:GetPivot().Position)
