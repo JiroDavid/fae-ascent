@@ -70,7 +70,7 @@ function Map.inCity(x: number, z: number): boolean
 	return inside
 end
 
-export type Area = { name: string, x: number, z: number, r: number, levels: string? }
+export type Area = { name: string, x: number, z: number, r: number, levels: string?, boss: boolean? }
 -- The fields rise with the distance from Aster: the green outside the Main Gate, then Elderwood's wilds, each
 -- further from its dock than the last. Areas with levels hold enemies, so they stay clear of towns and doors.
 Map.areas = {
@@ -79,6 +79,9 @@ Map.areas = {
 	woods = { name = "Boar Woods", x = -4822, z = 872, r = 110, levels = "3-6" },
 	ridge = { name = "Wolf Ridge", x = -5940, z = -600, r = 85, levels = "6-8" },
 	cloister = { name = "Ruined Cloister", x = -6766, z = 146, r = 72, levels = "8-10" },
+	-- story bosses, both on open ground in Elderwood between the cloister and the woods
+	hollow = { name = "Bramble Hollow", x = -6208, z = 368, r = 56, levels = "10", boss = true },
+	court = { name = "Thorn Court", x = -5824, z = 992, r = 72, levels = "10", boss = true },
 	-- gathering, safe
 	orchard = { name = "Orchard Fields", x = -36, z = -180, r = 45 },
 	quarry = { name = "Old Quarry", x = 2540, z = -3310, r = 80 },
@@ -93,6 +96,8 @@ Map.hunts = {
 	wolf = "ridge",
 	wendigo = "cloister",
 	oni = "cloister",
+	bramble_witch = "hollow",
+	thorn_golem = "court",
 } :: { [string]: string }
 
 -- homeland districts, used only for the area name on the minimap
@@ -101,6 +106,94 @@ Map.homelands = {
 	{ name = "Elderwood", x = -5580, z = 0, r = 1400 },
 	{ name = "Moonmere", x = 2300, z = 4350, r = 1700 },
 } :: { Area }
+
+-- Where the ferry calls. x, z is where a passenger stands on the pier (deck at height y), berth the middle of the
+-- moored ferry, heading the way its bow points and out the way to the open sea. pier: middles of the pier pieces that
+-- are laid when the server starts, where the place has no pier of its own. Whoever is nearer to a dock than to any
+-- other uses that one, so Moonmere has two: its harbour and the lake shore are not joined by land.
+export type Dock = {
+	id: string,
+	name: string,
+	island: string,
+	about: string,
+	x: number,
+	z: number,
+	y: number,
+	post: { number },
+	berth: { number },
+	heading: { number },
+	out: { number },
+	pier: { { number } }?,
+}
+Map.docks = {
+	{
+		id = "aster",
+		name = "Aster Docks",
+		island = "City of Aster",
+		about = "The city, its smith and the Slime Meadow",
+		x = -1210,
+		z = 526,
+		y = 4.4,
+		post = { -1214.5, 538 },
+		berth = { -1210, 554 },
+		heading = { -1, 0 },
+		out = { 0, 1 },
+	},
+	{
+		id = "elderwood",
+		name = "Elderwood Dock",
+		island = "Elderwood",
+		about = "Boar Woods, Wolf Ridge and the Ruined Cloister",
+		x = -4216,
+		z = 2,
+		y = 8.5,
+		post = { -4207.5, -4 },
+		berth = { -4189, 2 },
+		heading = { 0, -1 },
+		out = { 1, 0 },
+	},
+	{
+		id = "forge",
+		name = "Forge Landing",
+		island = "The Forge",
+		about = "Smith trainers and the Old Quarry",
+		x = 1573,
+		z = -3049,
+		y = 8.4,
+		post = { 1559, -3040 },
+		berth = { 1557.5, -3014.5 },
+		heading = { -0.8805, -0.474 },
+		out = { -0.474, 0.8805 },
+	},
+	{
+		id = "moonmere",
+		name = "Moonmere Harbour",
+		island = "Moonmere",
+		about = "Magic shops and trainers",
+		x = 2120,
+		z = 5146,
+		y = 4.6,
+		post = { 2115, 5129 },
+		berth = { 2120, 5116 },
+		heading = { 1, 0 },
+		out = { 0, -1 },
+		pier = { { 2120, 5159.5 }, { 2120, 5146.1 }, { 2120, 5132.7 } },
+	},
+	{
+		id = "lake",
+		name = "Mirror Lake",
+		island = "Moonmere",
+		about = "The lake shore and the north village",
+		x = 2400,
+		z = 3691,
+		y = 4.6,
+		post = { 2395, 3708 },
+		berth = { 2400, 3721 },
+		heading = { 1, 0 },
+		out = { 0, 1 },
+		pier = { { 2400, 3677.7 }, { 2400, 3691.1 }, { 2400, 3704.5 } },
+	},
+} :: { Dock }
 
 -- the buildings worth a marker: their CityPlots id and the middle of the front, where the door is
 export type Hall = { id: string, name: string, plot: number, x: number, z: number }
@@ -160,8 +253,8 @@ Map.nodes = {
 	{ item = "river_fish", x = 2516, z = 3710 },
 }
 
--- Walked with PathfindingService in the built place, round the water where there is a dry way. Roads that share a point join there. The islands are not joined:
--- the sea lies between them, and nothing leads across it yet.
+-- Walked with PathfindingService in the built place, round the water where there is a dry way. Roads that share a point join there. The islands are not joined
+-- by land, the ferry crosses between Map.docks.
 Map.roads = {
 	-- Aster: the plaza, Main Street and the Main Gate, then out to the meadow
 	{
@@ -245,6 +338,7 @@ Map.roads = {
 		{ -1218, 148 },
 		{ -1214, 343 },
 		{ -1210, 424 },
+		{ -1210, 526 },
 	},
 	-- Elderwood: the dock to the woods, the ridge and the cloister
 	{
@@ -301,8 +395,40 @@ Map.roads = {
 		{ -6698, 100 },
 		{ -6766, 146 },
 	},
+	{ { -4216, 2 }, { -4430, 8 } },
+	-- to the two bosses
+	{
+		{ -4685, 193 },
+		{ -4799, 206 },
+		{ -4887, 173 },
+		{ -4941, 197 },
+		{ -5176, 210 },
+		{ -5376, 193 },
+		{ -5505, 194 },
+		{ -5565, 224 },
+		{ -5623, 207 },
+		{ -5652, 239 },
+		{ -5888, 329 },
+		{ -6016, 318 },
+		{ -6112, 355 },
+		{ -6208, 368 },
+	},
+	{ { -4430, 8 }, { -4525, 69 }, { -4546, 106 }, { -4611, 152 }, { -4663, 158 }, { -4685, 193 } },
+	{ { -6208, 368 }, { -6271, 329 }, { -6392, 315 }, { -6602, 203 }, { -6766, 146 } },
+	{ { -6208, 368 }, { -6158, 394 }, { -5952, 639 }, { -5894, 690 }, { -5890, 769 }, { -5839, 855 }, { -5824, 992 } },
+	{
+		{ -4822, 872 },
+		{ -5001, 862 },
+		{ -5231, 881 },
+		{ -5258, 925 },
+		{ -5425, 931 },
+		{ -5544, 1010 },
+		{ -5633, 994 },
+		{ -5824, 992 },
+	},
 	-- the Forge: the dock to the quarry
 	{
+		{ 1573, -3049 },
 		{ 1611, -3125 },
 		{ 1650, -3178 },
 		{ 1736, -3180 },
@@ -319,6 +445,9 @@ Map.roads = {
 	},
 	-- Moonmere: the north village to the lake shore
 	{ { 2010, 3690 }, { 2176, 3646 }, { 2460, 3640 } },
+	{ { 2400, 3691 }, { 2400, 3664 }, { 2460, 3640 } },
+	-- Moonmere: the harbour pier to the harbour town
+	{ { 2120, 5146 }, { 2120, 5178 }, { 2137, 5203 }, { 2139, 5227 }, { 2234, 5250 } },
 } :: { { { number } } }
 
 return Map

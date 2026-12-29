@@ -4,6 +4,7 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Map = require("../src/shared/Data/MapLayout")
 local WorldMap = require("../src/shared/Data/WorldMap")
+local Ferry = require("../src/shared/Rules/Ferry")
 local Route = require("../src/shared/Rules/Route")
 
 local function data(name)
@@ -108,7 +109,7 @@ return {
 	["the fields get harder further from the start"] = function()
 		local order = {}
 		for id, area in fields do
-			local low = area.levels and tonumber(string.match(area.levels, "^%d+"))
+			local low = area.levels and not area.boss and tonumber(string.match(area.levels, "^%d+"))
 			if low then
 				table.insert(order, { id = id, low = low, far = gap(area.x, area.z, Map.spawn[1], Map.spawn[2]) })
 			end
@@ -148,14 +149,18 @@ return {
 	["roads stay on land and lead to every field on their island"] = function()
 		for r, road in Map.roads do
 			for _, point in road do
-				assert(Map.kind(point[1], point[2]) ~= "sea", `road {r} is in the sea at {point[1]}, {point[2]}`)
+				-- a pier is narrower than a cell of the sample
+				local dock = Ferry.nearest(point[1], point[2])
+				local onPier = gap(point[1], point[2], dock.x, dock.z) < 90
+				assert(
+					onPier or Map.kind(point[1], point[2]) ~= "sea",
+					`road {r} is in the sea at {point[1]}, {point[2]}`
+				)
 			end
 		end
-		local docks = { woods = { -4430, 8 }, ridge = { -4430, 8 }, cloister = { -4430, 8 }, quarry = { 1611, -3125 } }
-		docks.lake = { 2010, 3690 }
 		for id, area in fields do
-			local from = docks[id] or Map.spawn
-			assert(#Route.find(from[1], from[2], area.x, area.z) > 2, `no road to {id}`)
+			local dock = Ferry.nearest(area.x, area.z)
+			assert(#Route.find(dock.x, dock.z, area.x, area.z) > 2, `no road to {id}`)
 		end
 		for _, hall in Map.halls do
 			assert(#Route.find(Map.spawn[1], Map.spawn[2], hall.x, hall.z) > 2, `no road to {hall.id}`)

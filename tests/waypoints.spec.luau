@@ -10,22 +10,22 @@ local function ids(list)
 end
 
 return {
-	["in the city you see the four nearest halls and nothing else"] = function()
+	["in the city you see the four nearest halls and the ferry"] = function()
 		local shown = Waypoints.pick(Map.spawn[1], Map.spawn[2], nil)
-		assert(#shown == 4, #shown)
+		assert(#shown == 5, #shown)
 		for _, entry in shown do
-			assert(entry.poi.kind == "hall", entry.poi.id)
+			assert(entry.poi.kind == "hall" or entry.poi.id == "dock_aster", entry.poi.id)
 		end
-		assert(ids(shown).store and ids(shown).guild)
+		assert(ids(shown).store and ids(shown).guild and ids(shown).dock_aster)
 	end,
-	["outside the walls you see the three nearest places and no halls"] = function()
+	["outside the walls you see the places of this island and its ferry"] = function()
 		local shown = Waypoints.pick(-4430, 8, nil)
-		assert(#shown == 3, #shown)
-		assert(ids(shown).woods and ids(shown).ridge and ids(shown).cloister)
+		assert(#shown == 4, #shown)
+		assert(ids(shown).woods and ids(shown).ridge and ids(shown).cloister and ids(shown).dock_elderwood)
 	end,
 	["nothing unbuilt gets a marker"] = function()
 		for _, poi in Waypoints.all() do
-			assert(Map.kind(poi.x, poi.z) ~= "sea", poi.id)
+			assert(poi.kind == "dock" or Map.kind(poi.x, poi.z) ~= "sea", poi.id)
 			assert(poi.kind ~= "tower", "add the tower back once it stands in the place")
 		end
 	end,

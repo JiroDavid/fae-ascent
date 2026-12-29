@@ -19,7 +19,7 @@ local gui =
 local COLOURS = {
 	hall = Color3.fromRGB(255, 214, 130),
 	area = Color3.fromRGB(150, 220, 255),
-	tower = Color3.new(1, 1, 1),
+	dock = Color3.new(1, 1, 1),
 }
 
 type Marker = {

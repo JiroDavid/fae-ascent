@@ -27,3 +27,8 @@ require(Services.ForgeHazard).start()
 require(Services.SeatService).start()
 require(Services.DrinkService).start()
 require(Services.NpcRigService).start()
+require(Services.FerryService).start()
+if game:GetService("RunService"):IsStudio() then
+	local WorldMap = require(game:GetService("ReplicatedStorage").Shared.Data.WorldMap)
+	task.spawn(require(script.Map.WorldSample).warn, WorldMap)
+end

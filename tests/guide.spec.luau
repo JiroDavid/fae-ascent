@@ -5,9 +5,6 @@ local Combat = require("../src/shared/Rules/Combat")
 local Map = require("../src/shared/Data/MapLayout")
 local Quests = require("../src/shared/Data/Quests")
 
--- bosses whose arenas are not in the built place yet
-local UNPLACED = { bramble_witch = true, thorn_golem = true }
-
 return {
 	["the guide points at whatever the player should do next"] = function()
 		local p = Progression.newProfile()
@@ -35,10 +32,9 @@ return {
 				for other in Quests do
 					p.quests.done[other] = other ~= id
 				end
-				local target = Guide.target(p, 0, 10)
 				for kind in quest.targets do
-					local field = Map.areas[Map.hunts[kind] or ""]
-					assert((target and target.x) == (field and field.x), id)
+					local field = Map.areas[Map.hunts[kind]]
+					assert(Guide.target(p, field.x, field.z).x == field.x, id)
 				end
 			end
 		end
@@ -47,7 +43,7 @@ return {
 		for id, quest in Quests do
 			for target in quest.targets do
 				if quest.kind == "kill" then
-					assert(Map.hunts[target] or UNPLACED[target], `{id}: nobody knows where a {target} lives`)
+					assert(Map.hunts[target], `{id}: nobody knows where a {target} lives`)
 				elseif quest.kind == "gather" then
 					local found = false
 					for _, node in Map.nodes do
@@ -73,8 +69,14 @@ return {
 		end
 		assert(#Route.find(0, 0, 10, 10) == 2)
 	end,
-	["a trip over the sea points straight across, not round the wrong island"] = function()
-		assert(#Route.find(Map.spawn[1], Map.spawn[2], Map.areas.woods.x, Map.areas.woods.z) == 2)
+	["a trip over the sea leads to the ferry on this side"] = function()
+		local dock = Map.docks[1]
+		local path = Route.find(Map.spawn[1], Map.spawn[2], Map.areas.woods.x, Map.areas.woods.z)
+		assert(#path > 10 and path[#path][1] == dock.x and path[#path][2] == dock.z)
+		local p = Progression.newProfile()
+		local target = Guide.target(p, -4430, 8)
+		assert(target.label == "Ferry to Aster Docks" and target.x == -4216, target.label)
+		assert(Guide.target(p, 0, 10).label ~= target.label)
 	end,
 	["mana comes back over time up to the cap"] = function()
 		assert(Combat.regen(10, 2, 100) == 22)

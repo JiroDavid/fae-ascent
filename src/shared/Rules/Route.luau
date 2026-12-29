@@ -1,5 +1,6 @@
 --!strict
 local Map = require("../Data/MapLayout")
+local Ferry = require("./Ferry")
 
 local Route = {}
 
@@ -44,8 +45,12 @@ local function nearest(x: number, z: number): number
 	return best
 end
 
--- {x, z} points from start to goal, following roads for long trips
+-- {x, z} points from start to goal, following roads for long trips. Over the sea it ends at the ferry on this side
 function Route.find(fx: number, fz: number, tx: number, tz: number): { { number } }
+	local here = Ferry.nearest(fx, fz)
+	if here ~= Ferry.nearest(tx, tz) then
+		tx, tz = here.x, here.z
+	end
 	local direct = { { fx, fz }, { tx, tz } }
 	if gap(fx, fz, tx, tz) < 26 then
 		return direct
