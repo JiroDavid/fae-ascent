@@ -103,7 +103,7 @@ function Ferry.refusal(x: number, z: number, to: unknown, sailing: boolean, calm
 	local here = Ferry.nearest(x, z)
 	if here == dock then
 		return "You are already here."
-	elseif (here.post[1] - x) ^ 2 + (here.post[2] - z) ^ 2 > Ferry.REACH ^ 2 then
+	elseif not ((here.post[1] - x) ^ 2 + (here.post[2] - z) ^ 2 <= Ferry.REACH ^ 2) then
 		return "Come closer to the ferry post."
 	elseif calmFor < Ferry.CALM then
 		return "Catch your breath first. The ferry waits."

@@ -31,4 +31,19 @@ return {
 			assert(string.find(source, `allow%(%w+, "{name}"`), `{name} has no limit on the server`)
 		end
 	end,
+	["a distance that is no number is too far for people, counters and seats"] = function()
+		local nan = 0 / 0
+		assert(not (nan > 12) and not (nan <= 12), "that is why they are written the other way round")
+		for name, part in
+			{
+				NpcService = "not (distance(player, npcId) <= REACH)",
+				DrinkService = "not (distanceTo(player, counter) <= Drink.REACH)",
+				SeatService = "not ((root.Position - seat.Position).Magnitude <= prompt.MaxActivationDistance + 4)",
+			}
+		do
+			assert(string.find(fs.readFile(`src/server/Services/{name}.luau`), part, 1, true), name)
+		end
+		local drinks = fs.readFile("src/server/Services/DrinkService.luau")
+		assert(string.find(drinks, "not (distanceTo(guest, counter) <= Drink.ROUND_REACH)", 1, true))
+	end,
 }

@@ -8,6 +8,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Drinks = require(ReplicatedStorage.Shared.Data.Drinks)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Boon = require(ReplicatedStorage.Shared.Rules.Boon)
 local Drink = require(ReplicatedStorage.Shared.Rules.Drink)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
@@ -101,10 +102,12 @@ local function offer(counter: Instance)
 	prompt.Parent = counter
 end
 
+-- endless for the dead, who neither pay nor drink
 local function distanceTo(player: Player, part: BasePart): number
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
 		return math.huge
 	end
 	return (root.Position - part.Position).Magnitude
@@ -142,7 +145,7 @@ local function round(player: Player, counter: BasePart)
 	AnalyticsLog.coins(player, -Drink.ROUND_PRICE, profile.coins, Drink.ROUND)
 	for _, guest in Players:GetPlayers() do
 		local save = PlayerData.get(guest)
-		if not save or distanceTo(guest, counter) > Drink.ROUND_REACH then
+		if not save or not (distanceTo(guest, counter) <= Drink.ROUND_REACH) then
 			continue
 		end
 		heal(guest, Drink.ROUND_HEAL)
@@ -174,7 +177,9 @@ local function buy(player: Player, counter: unknown, id: unknown)
 		return
 	end
 	if id == Drink.ROUND then
-		round(player, counter)
+		if Features.Combat then
+			round(player, counter)
+		end
 		return
 	end
 	local profile = PlayerData.get(player)
@@ -234,7 +239,7 @@ function DrinkService.start()
 		if not offers or not allowed(player) then
 			return
 		end
-		if distanceTo(player, counter) > Drink.REACH then
+		if not (distanceTo(player, counter) <= Drink.REACH) then
 			return
 		end
 		local rows: { { id: string, name: string, price: number, text: string, kind: string } } = {}
@@ -242,13 +247,16 @@ function DrinkService.start()
 			local row = Drinks[id]
 			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text, kind = row.kind })
 		end
-		table.insert(rows, {
-			id = Drink.ROUND,
-			name = "A round for the whole house",
-			price = Drink.ROUND_PRICE,
-			text = "",
-			kind = "drink",
-		})
+		-- it makes a fighter stronger, so it is only sold where there are fights
+		if Features.Combat then
+			table.insert(rows, {
+				id = Drink.ROUND,
+				name = "A round for the whole house",
+				price = Drink.ROUND_PRICE,
+				text = "",
+				kind = "drink",
+			})
+		end
 		menuEvent:FireClient(player, counter, rows)
 	end)
 

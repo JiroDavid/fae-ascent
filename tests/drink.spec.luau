@@ -115,4 +115,16 @@ return {
 		end
 		assert(seen >= 10, "found only " .. seen .. " menus")
 	end,
+	["a round is only sold where there are fights, and the dead neither pay nor drink"] = function()
+		local source = fs.readFile("src/server/Services/DrinkService.luau")
+		assert(string.find(source, "if Features.Combat then%s+round%(player, counter%)"), "bought without fights")
+		assert(
+			string.find(source, "if Features.Combat then%s+table.insert%(rows, {%s+id = Drink.ROUND"),
+			"offered anyway"
+		)
+		local far = string.match(source, "local function distanceTo%(.-\nend\n") :: string
+		assert(string.find(far, "hum.Health <= 0 then%s+return math.huge"), "the dead stand at the counter")
+		assert(Drink.refuseRound(1000, math.huge, 0, nil) == "far")
+		assert(Drink.refuse(1000, "ember_ale", { "ember_ale" }, math.huge, 0, nil) == "far")
+	end,
 }

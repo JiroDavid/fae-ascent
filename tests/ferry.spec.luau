@@ -29,6 +29,12 @@ return {
 		assert(Ferry.refusal(Map.spawn[1], Map.spawn[2], "forge", false, math.huge), "boarded from the plaza")
 		assert(Ferry.refusal(x, z, "forge", false, 3), "fled from a fight")
 	end,
+	["a place that is no number is not at the post"] = function()
+		local nan = 0 / 0
+		for _, at in { { nan, nan }, { nan, 0 }, { 0, nan }, { math.huge, 0 } } do
+			assert(Ferry.refusal(at[1], at[2], "forge", false, math.huge), "boarded from nowhere")
+		end
+	end,
 	["nobody is stranded: every field, person and hall has a road from the dock that serves it"] = function()
 		local places = {}
 		for id, area in Map.areas do

@@ -55,7 +55,8 @@ function SeatService.start()
 		if not humanoid or humanoid.Health <= 0 or not root then
 			return
 		end
-		if (root.Position - seat.Position).Magnitude > prompt.MaxActivationDistance + 4 then
+		-- written so that NaN fails it too
+		if not ((root.Position - seat.Position).Magnitude <= prompt.MaxActivationDistance + 4) then
 			return
 		end
 		seat:Sit(humanoid)

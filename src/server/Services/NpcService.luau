@@ -71,7 +71,7 @@ function NpcService.start()
 			end
 			local npcId = npcOf(id)
 			local character = PlayerData.get(player)
-			if not (npcId and character) or distance(player, npcId) > REACH then
+			if not (npcId and character) or not (distance(player, npcId) <= REACH) then
 				return
 			end
 			local coins = character.coins
