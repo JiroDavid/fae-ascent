@@ -20,14 +20,15 @@ def inside(args):
     import skeleton as S
     opt = lambda n, d: args[args.index(n) + 1] if n in args else d
     kind = args[0]
+    phase = next((a[2:] for a in args if a.startswith("--phase")), None)
     names = []
     for a in args[1:]:
         if a.startswith("--"):
             break
         names.append(a)
     bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "work", kind + ".blend"))
-    card, skeleton, clips = animate.load(kind, None if "--all" in args else names + ["phase2"] * ("--phase2" in args))
-    over = clips.pop("phase2") if "--phase2" in args else None
+    card, skeleton, clips = animate.load(kind, None if "--all" in args else names + [phase] * bool(phase))
+    over = clips.pop(phase) if phase else None
     look.stage()
     s = bpy.context.scene
     s.render.engine = "BLENDER_EEVEE"
@@ -91,7 +92,7 @@ def inside(args):
         for f in frames:
             turns, squash = S.replay(raw, f, skeleton.names)
             if over and "own" not in raw["marks"]:
-                late = S.replay(over, f % 120, skeleton.names)[0]
+                late = S.replay(over, f % round(over["length"] * 60), skeleton.names)[0]
                 turns.update({n: late[n] for n in over["joints"]})
             parts = skeleton.pose(turns)
             for part, o in objects.items():
