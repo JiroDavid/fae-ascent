@@ -10,6 +10,7 @@ require(Services.CharacterService).start()
 require(Services.CampService).start()
 -- the client's movement waits for its remote, so it runs with and without combat
 require(Services.DodgeService).start()
+require(Services.MoveGuard).start()
 -- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back
 if Features.Combat then
 	require(Services.CombatAssets).ensure()

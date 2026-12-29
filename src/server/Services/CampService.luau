@@ -10,6 +10,7 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Camp = require(ReplicatedStorage.Shared.Rules.Camp)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
+local MoveGuard = require(script.Parent.MoveGuard)
 local NpcRigService = require(script.Parent.NpcRigService)
 local ground = require(script.Parent.Ground)
 
@@ -74,6 +75,7 @@ function CampService.start()
 		RunService.PostSimulation:Wait()
 		if char.Parent and hum.Health > 0 then
 			char:PivotTo(spot(camp))
+			MoveGuard.allow(player)
 			woke:FireClient(player, camp.line)
 		end
 	end
