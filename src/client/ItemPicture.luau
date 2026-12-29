@@ -419,23 +419,24 @@ end
 
 ---------------------------------------------------------------- everything else in a bag
 -- a little from above and from the side; art/items/build.py takes its pictures with the same numbers
-local FROM, ROOM = Vector3.new(-0.42, 0.34, -1), 1.12
-local function prop(view: ViewportFrame, id: string): Shot?
+local FROM = Vector3.new(-0.42, 0.34, -1)
+local function prop(view: ViewportFrame, id: string, turns: boolean?): Shot?
 	local part = ItemModel.prop(id)
 	if not part then
 		return nil
 	end
 	part.CFrame = CFrame.identity
 	part.Parent = view
-	local size = part.Size
-	return shoot(
-		view,
-		Vector3.zero,
-		FROM,
-		Vector2.new(size.X, size.Z / 2).Magnitude * ROOM,
-		size.Y * ROOM,
-		Vector3.yAxis
-	)
+	-- nothing cut off, seen from a little above and all the way round
+	local points: { PictureFit.Vec } = {}
+	for i = 0, 7 do
+		local at = part.Size * Vector3.new(i % 2 - 0.5, i // 2 % 2 - 0.5, i // 4 - 0.5)
+		points[i + 1] = { at.X, at.Y, at.Z }
+	end
+	local axis = if turns then { 0, 1, 0 } else nil
+	return shootFrom(view, Vector3.zero, FROM, Vector3.yAxis, function(aspect)
+		return PictureFit.distance(points, { FROM.X, FROM.Y, FROM.Z }, { 0, 1, 0 }, FIELD, aspect, axis)
+	end)
 end
 
 return function(parent: Instance, id: string, props: { [string]: any }, turns: boolean?): ViewportFrame
@@ -461,7 +462,7 @@ return function(parent: Instance, id: string, props: { [string]: any }, turns: b
 	elseif item.weaponType then
 		shot = weapon(view, id, nil, turns)
 	else
-		shot = prop(view, id)
+		shot = prop(view, id, turns)
 	end
 	if not shot then
 		-- no model of its own, so the kind is drawn instead of an empty box
