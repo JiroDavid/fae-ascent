@@ -3,6 +3,7 @@
 -- roll, run along walls in the air. Vaults, ledges, markers and the roll itself are in Traversal, who draws the body
 -- in BodyPose; other players see it through OtherPlayers.client
 -- first, before anything can wait: it has to be connected ahead of the other scripts
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -487,6 +488,10 @@ local function sprints(at: Traversal.Now, flat: Vector3, dt: number)
 	if not at.grounded or at.carried or dashTime > 0 or (owner ~= "ground" and not stopping) then
 		return
 	end
+	-- those clips are drawn for the old body and would swing the weapon out of its carry
+	if at.char:GetAttribute("Body6") and Body6.strolls(weaponNow()) then
+		return
+	end
 	local look = at.root.CFrame.LookVector * FLAT
 	local along = if fast > 1 then flat.Unit else look
 	if at.sprinting and not before and fast < 8 then
@@ -816,7 +821,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		saidHold = hold
 	end
 
-	local fast = state == "dash" or hold ~= nil or state == "sprint" or state == "roll" or busy or flip > 0
+	-- not in a sprint: arms and legs that swing on the spot draw knots of string round the body
+	local fast = state == "dash" or hold ~= nil or state == "roll" or busy or flip > 0
 	for _, t in trails do
 		t.Enabled = fast
 	end

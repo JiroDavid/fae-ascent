@@ -5,12 +5,15 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Steps = require(Shared.Rules.Steps)
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local me = Players.LocalPlayer
 local FAR = 45
 -- slower than this somebody only shifts his weight
 local SLOW, WALK, RUN = 3, 14, 34
+-- from here on a foot kicks up some dust
+local KICKS, DUST = 24, Color3.fromRGB(150, 142, 128)
 -- the middle of a foot is at most half a stud above what it stands on, those who float are higher and stay silent
 local REACH = 1
 local FEET = { "LeftFoot", "RightFoot" }
@@ -48,6 +51,9 @@ RunService.PostSimulation:Connect(function(dt)
 			end
 			local ground = Sfx.ground(char, foot.Position + Vector3.new(0, 0.5, 0), REACH)
 			if ground then
+				if speed > KICKS and ground ~= "water" and ground ~= "wood" and char:GetAttribute("Body6") then
+					Fx.dust(foot.Position - Vector3.new(0, 0.1, 0), 2.6, DUST, 0.45, 2)
+				end
 				Sfx.play("step", {
 					at = if player == me then nil else foot.Position,
 					ground = ground,

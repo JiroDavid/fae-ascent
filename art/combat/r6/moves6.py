@@ -13,7 +13,7 @@ import sys
 
 from clip6 import Six, fist, pack, lua, HERE
 import clip6
-from heavy6 import Heavy
+from heavy6 import Heavy, way
 import body6 as B
 import rigmath as R
 
@@ -231,36 +231,58 @@ def m1_5():
     return c
 
 
-def sprint():
-    """Thrown forward over his own feet, the blade dragged out behind him. One cycle is two steps."""
-    c = Six("sprint", "greatsword", 28, SWORD, loop=True)
-    n = 28
+def stride(name, n, pace):
+    """One cycle, two steps, on stiff legs. The right foot lands at 0. pace: see walk and sprint."""
+    from math import sin, cos, pi, tau
+    c = Six(name, "greatsword", n, SWORD, loop=True)
+    p = pace
+    duty = p["duty"]
+
+    def foot(phase, x):
+        t = phase % 1
+        if t < duty:                                          # it stands on the ground and the body goes over it
+            k = t / duty
+            return (x, p["front"] + (p["back"] - p["front"]) * k, max(0, k - 0.75) * p["heel"], 0)
+        k = (t - duty) / (1 - duty)                           # up behind him, through under the hip, reaches out and comes down
+        s = k * k * (3 - 2 * k)
+        s += 0.10 * sin(pi * k) ** 2 * k
+        return (x, p["back"] + (p["front"] - p["back"]) * s, p["heel"] * 0.25 * (1 - k) ** 2 + p["lift"] * sin(pi * k ** 0.8) ** 1.2, 0)
 
     def at(f):
-        """The right foot lands at 0, the left one half a cycle later."""
-        from math import sin, cos, pi, tau
         a = tau * f / n
-        bounce = 0.17 * cos(2 * a - 0.9)
-        hips = (0.10 * sin(a), -0.32 + bounce, 0.1, -40 + 4 * cos(2 * a), 17 * cos(a) - 6, 5 * sin(a))
-
-        def foot(phase, x):
-            t = (phase % 1)
-            if t < 0.42:                                     # on the ground, from ahead to behind
-                k = t / 0.42
-                return (x, -1.35 + 3.15 * k, max(0, k - 0.72) * 1.6, 0)
-            k = (t - 0.42) / 0.58                             # up behind him and through under the hip
-            s = k * k * (3 - 2 * k)
-            return (x, 1.8 - 3.15 * s, 0.45 * (1 - k) + 1.0 * sin(pi * k) ** 0.8, 0)
-        swing = cos(a)
-        return dict(hips=hips, head=(6, 0, -3 * sin(a)),
-                    right_foot=foot(f / n, 0.42), left_foot=foot(f / n + 0.5, -0.42),
-                    right=fist("right", (0.62, -0.42 - 0.05 * swing, 0.62), (0.72, -0.27 + 0.05 * cos(2 * a), 0.63), DOWN, 0.1),
-                    left=fist("left", (-0.32 - 0.12 * swing, -0.45 + 0.1 * abs(swing), -0.85 * swing - 0.1), (0, 0.3, -1), None, 0.05))
+        # lowest when the weight is over the foot, highest between two steps
+        load = cos(2 * (a - pi * duty))
+        # above 0 while the right leg is ahead; the shoulders go against it
+        ahead = cos(a)
+        hips = (p["sway"] * sin(a), p["high"] - p["bounce"] * load, 0,
+                -p["lean"] - p["nod"] * cos(2 * a - 2.4), p["turn"] - p["twist"] * ahead, p["roll"] * sin(a))
+        # both fists on the handle in front of the belly, the blade up ahead of him. It is heavy: it sinks a moment after
+        # each foot lands, comes up again between the steps, and rocks a little from side to side with the shoulders
+        sink = cos(2 * (a - pi * duty) - p["drag"])
+        rock = sin(a - 0.5)
+        right = fist("right", (-1.13 + 0.03 * rock, -0.42 - p["dip"] * sink, -0.9), way(p["aim"] + p["rock"] * rock, p["tip"] - p["swing"] * sink),
+                     (0, -0.6, -0.8), 0.7)
+        return dict(hips=hips, head=(p["look"], -0.7 * (p["turn"] - p["twist"] * ahead), -0.6 * p["roll"] * sin(a)), grip=1, grip_at=p["grip"],
+                    right_foot=foot(f / n, p["wide"]), left_foot=foot(f / n + 0.5, -p["wide"]), right=right)
     for f in range(n + 1):
         c.key(f, "linear", **at(f))
     c.mark("right", 0)
     c.mark("left", n // 2)
     return c
+
+
+def walk():
+    """An easy jog with the sword held up in front of him in both hands."""
+    return stride("walk", 32, dict(
+        duty=0.34, front=-1.2, back=1.4, heel=0.7, lift=0.55, wide=0.42, high=-0.22, bounce=0.1, sway=0.07,
+        lean=6, nod=1, twist=7, turn=-5, roll=2, drag=0.9, dip=0.03, aim=4, rock=3, tip=56, swing=3.5, grip=0.6, look=3))
+
+
+def sprint():
+    """The same hold at full speed: he leans in and the point comes down ahead of him."""
+    return stride("sprint", 28, dict(
+        duty=0.26, front=-1.35, back=1.9, heel=1.2, lift=0.95, wide=0.4, high=-0.32, bounce=0.17, sway=0.08,
+        lean=22, nod=2, twist=10, turn=-5, roll=3, drag=0.9, dip=0.05, aim=5, rock=5, tip=44, swing=5, grip=0.6, look=12))
 
 
 def roll():
@@ -363,7 +385,7 @@ def dagger_swap():
     return c
 
 
-CLIPS = [idle, sprint, m1_1, m1_2, m1_3, m1_4, m1_5, roll, dagger_idle, dagger_flip, dagger_swap]
+CLIPS = [idle, walk, sprint, m1_1, m1_2, m1_3, m1_4, m1_5, roll, dagger_idle, dagger_flip, dagger_swap]
 OUT = os.path.join(HERE, "..", "..", "..", "src", "shared", "Data", "Clips6.luau")
 
 

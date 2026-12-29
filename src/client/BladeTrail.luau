@@ -11,20 +11,39 @@ local Races = require(Shared.Data.Races)
 local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 -- one lane of the ribbon. at: where along the blade its middle is, 0 the guard and 1 the tip; wide: share of the
 -- blade's length; clear: how see-through at its best; tone: -1 dark, 0 the hue of the race, 1 nearly white;
--- glow: LightEmission; side: studs to the side of the blade, for claws
-type Lane = { at: number, wide: number, clear: number, tone: number, glow: number, side: number?, edge: boolean? }
+-- glow: LightEmission; side: studs to the side of the blade, for claws; colour: instead of the hue of the race
+type Lane = {
+	at: number,
+	wide: number,
+	clear: number,
+	tone: number,
+	glow: number,
+	side: number?,
+	edge: boolean?,
+	colour: Color3?,
+}
 
 local WHITE, INK = Color3.new(1, 1, 1), Color3.fromRGB(16, 12, 28)
 
 local LANES: { [string]: { Lane } } = {
-	-- a slab: a broad body that thins towards the hands
+	-- a slab that burns: dark at the hands, white hot at the rim
 	cindren = {
-		{ at = 0.3, wide = 0.42, clear = 0.74, tone = -0.5, glow = 0.3 },
-		{ at = 0.66, wide = 0.5, clear = 0.42, tone = 0, glow = 0.5 },
-		{ at = 0.95, wide = 0.14, clear = 0.05, tone = 0.6, glow = 0.85, edge = true },
+		{ at = 0.45, wide = 0.7, clear = 0.62, tone = 0, glow = 0.15, colour = Color3.fromRGB(150, 26, 8) },
+		{ at = 0.68, wide = 0.5, clear = 0.3, tone = 0, glow = 0.5, colour = Color3.fromRGB(255, 92, 20) },
+		{ at = 0.86, wide = 0.24, clear = 0.15, tone = 0, glow = 0.75, colour = Color3.fromRGB(255, 176, 62) },
+		{
+			at = 0.97,
+			wide = 0.07,
+			clear = 0,
+			tone = 0,
+			glow = 0.9,
+			edge = true,
+			colour = Color3.fromRGB(255, 236, 190),
+		},
 	},
 	-- ink with a lit rim, or black would drown in the dark
 	umbral = {
@@ -74,11 +93,24 @@ LANES.other = LANES.terran
 -- a ribbon further from the eye than this is not drawn, one closer than this thins out
 local FAR, NEAR = 100, 5
 -- the longest a ribbon can get: a whole life at normal speed, with room for a slow swing
-local ROWS = 30
+local ROWS = 64
+-- the six block swings are so fast that the blade is looked at more often, and a piece is kept for every so many
+-- degrees it turned or studs its tip went. mine, others
+local FINE, TURNED, GONE = { 1 / 480, 1 / 240 }, { 7, 14 }, { 3.3, 6.6 }
+-- how slowly the ribbon of a heavy weapon goes out, 1 is BladePath.LIFE
+local LINGER: { [string]: number } = { cindren = 0.5 }
 -- soft at both sides (SkillFx.TEX.brush), so a lane is laid on wider than it looks
 local BRUSH, SOFT = "rbxassetid://136086340894632", 1.4
 
-type Row = { guard: Vector3, tip: Vector3, across: Vector3, age: number, moving: number }
+type Row = {
+	guard: Vector3,
+	tip: Vector3,
+	across: Vector3,
+	age: number,
+	moving: number,
+	loose: boolean?,
+	real: { Vector3 }?,
+}
 type Strip = { joints: { Attachment }, beams: { Beam } }
 export type Ribbon = {
 	rows: { Row },
@@ -91,6 +123,13 @@ export type Ribbon = {
 	pace: number,
 	loud: number,
 	strength: number,
+	linger: number,
+	-- leaves fire behind it
+	burns: boolean,
+	mine: boolean,
+	-- a smith's temper has a hue of its own, so the colours of the race step back
+	own: boolean,
+	burnt: number,
 }
 
 local BladeTrail = {}
@@ -148,12 +187,55 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
 		pace = 1,
 		loud = if mine then 1 else 0,
 		strength = 1,
+		linger = LINGER[race or ""] or 1,
+		burns = race == "cindren",
+		mine = mine,
+		own = typeof(hue) == "Color3",
+		burnt = 0,
 	}
 	for i in lanes do
 		ribbon.strips[i] = { joints = {}, beams = {} }
 	end
 	table.insert(live, ribbon)
 	return ribbon
+end
+
+-- flames and embers that stay where the blade was. A few emitters take turns: one that moves on within a frame would
+-- throw everything from its last place
+local FIRES = 28
+local fires: { { at: Attachment, flame: ParticleEmitter, ember: ParticleEmitter } } = {}
+local turnOf = 0
+local function burn(place: Vector3, way: Vector3, size: number)
+	turnOf = turnOf % FIRES + 1
+	local fire = fires[turnOf]
+	if not fire or not fire.at:IsDescendantOf(workspace) then
+		local at = Instance.new("Attachment")
+		local flame, ember = Instance.new("ParticleEmitter"), Instance.new("ParticleEmitter")
+		Fx.asFlame(flame, 1)
+		flame.Rate, flame.Lifetime, flame.Speed = 0, NumberRange.new(0.24, 0.42), NumberRange.new(4, 9)
+		flame.Drag, flame.Acceleration = 5, Vector3.new(0, 7, 0)
+		flame.SpreadAngle, flame.EmissionDirection = Vector2.new(18, 18), Enum.NormalId.Front
+		flame.Rotation = NumberRange.new(0, 360)
+		flame.Orientation = Enum.ParticleOrientation.FacingCamera
+		ember.Texture, ember.Rate = Fx.TEX.spark, 0
+		ember.Color = ColorSequence.new(Color3.fromRGB(255, 222, 150), Color3.fromRGB(255, 92, 20))
+		ember.LightEmission, ember.LightInfluence, ember.Brightness = 0.8, 0, 1.6
+		ember.Size = NumberSequence.new(0.34, 0)
+		ember.Lifetime, ember.Speed = NumberRange.new(0.3, 0.7), NumberRange.new(14, 38)
+		ember.SpreadAngle, ember.EmissionDirection = Vector2.new(16, 16), Enum.NormalId.Front
+		ember.Drag, ember.Acceleration = 2, Vector3.new(0, -40, 0)
+		ember.Orientation, ember.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1.5)
+		flame.Parent, ember.Parent, at.Parent = at, at, home()
+		fire = { at = at, flame = flame, ember = ember }
+		fires[turnOf] = fire
+	end
+	fire.at.CFrame = CFrame.lookAlong(place, way)
+	Fx.asFlame(fire.flame, size)
+	fire.flame.Orientation, fire.flame.Rotation = Enum.ParticleOrientation.FacingCamera, NumberRange.new(0, 360)
+	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	fire.flame.TimeScale, fire.ember.TimeScale = pace, pace
+	fire.flame:Emit(1)
+	fire.ember:Emit(1)
 end
 
 local function add(ribbon: Ribbon, at: CFrame, size: number, age: number, speed: number)
@@ -224,7 +306,23 @@ function BladeTrail.feed(ribbon: Ribbon, f: Feed)
 	local last = ribbon.rows[#ribbon.rows]
 	local tip = last and last.tip
 	local gap = (f.to - f.from) / math.max(1, math.ceil((f.to - f.from) / f.step - 1e-6))
-	for _, t in BladePath.times(f.from, f.to, f.step) do
+	-- the front edge was only put on the drawn blade for the picture. Left there, every frame of a body that turns fast
+	-- would add a corner
+	for _, row in ribbon.rows do
+		local real = row.real
+		if real then
+			row.guard, row.tip, row.across, row.real = real[1], real[2], real[3], nil
+		end
+	end
+	local fine = Body6.is(f.rig) and ribbon.linger < 1
+	local who = if ribbon.mine then 1 else 2
+	local step = if fine then FINE[who] else f.step
+	gap = if fine then (f.to - f.from) / math.max(1, math.ceil((f.to - f.from) / step - 1e-6)) else gap
+	local kept = ribbon.rows[#ribbon.rows]
+	if fine and kept and kept.loose then
+		kept = ribbon.rows[#ribbon.rows - 1] or kept
+	end
+	for _, t in BladePath.times(f.from, f.to, step) do
 		local turns = ClipPlayer.sample(f.clip, t)
 		if f.under then
 			ClipPlayer.walk(turns, f.under, f.share)
@@ -235,7 +333,40 @@ function BladeTrail.feed(ribbon: Ribbon, f: Feed)
 		local point = (at * CFrame.new(0, 0, -size / 2)).Position
 		-- the first look has nothing to measure from
 		local speed = if tip then (point - tip).Magnitude / math.max(gap, 1e-4) else 60
-		add(ribbon, at, size, (f.to - t) / math.max(f.pace, 0.01), speed)
+		if fine then
+			local way = -at.ZVector
+			local far = if kept
+				then math.deg((kept.tip - kept.guard).Unit:Angle(way)) >= TURNED[who]
+					or (kept.tip - point).Magnitude >= GONE[who]
+				else true
+			if far or t >= f.to - 1e-6 then
+				local rows = ribbon.rows
+				local newest = rows[#rows]
+				if newest and newest.loose then
+					table.remove(rows)
+				end
+				add(ribbon, at, size, (f.to - t) / math.max(f.pace, 0.01), speed)
+				rows[#rows].loose = not far
+				if far then
+					if ribbon.burns and kept and speed > 60 then
+						ribbon.burnt += 1
+						-- more towards the tip, which is where it is hottest
+						if ribbon.burnt % who == 0 then
+							local along = 0.45 + 0.55 * math.sqrt(math.random())
+							local place = at * CFrame.new(0, 0, size * (0.5 - along))
+							burn(
+								place.Position,
+								(point - kept.tip).Unit,
+								(0.7 + 1.1 * math.random()) * (0.6 + 1.2 * along)
+							)
+						end
+					end
+					kept = rows[#rows]
+				end
+			end
+		else
+			add(ribbon, at, size, (f.to - t) / math.max(f.pace, 0.01), speed)
+		end
 		tip = point
 	end
 end
@@ -303,7 +434,7 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 	for i in ribbon.lanes do
 		local s, lane = strip(ribbon, i, count)
 		local places, widths, sees, colours = {}, {}, {}, {}
-		local body = shade(ribbon.hue, lane.tone)
+		local body = if lane.colour and not ribbon.own then lane.colour else shade(ribbon.hue, lane.tone)
 		for k, row in rows do
 			local blade = row.tip - row.guard
 			local along = lane.at
@@ -351,7 +482,7 @@ RunService.PreRender:Connect(function(dt: number)
 	for i = #live, 1, -1 do
 		local ribbon = live[i]
 		local rows = ribbon.rows
-		local more = dt * ribbon.pace * (if ribbon.held then BladePath.HELD else 1)
+		local more = dt * ribbon.pace * ribbon.linger * (if ribbon.held then BladePath.HELD else 1)
 		for _, row in rows do
 			row.age += more
 		end
@@ -365,6 +496,7 @@ RunService.PreRender:Connect(function(dt: number)
 		elseif ribbon.open and newest then
 			-- the front edge sits on the blade as it is drawn, whatever pushed the body in between
 			local size = blade.Size.Z
+			newest.real = newest.real or { newest.guard, newest.tip, newest.across }
 			newest.guard = (blade.CFrame * CFrame.new(0, 0, size / 2)).Position
 			newest.tip = (blade.CFrame * CFrame.new(0, 0, -size / 2)).Position
 			newest.across = blade.CFrame.RightVector

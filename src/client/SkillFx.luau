@@ -568,7 +568,8 @@ local STROKES = {
 	{ 0.52, 0.42, 0.6, 0.3 },
 	{ 0.2, 0.08, 0.8, 0.5 },
 }
-local PARTS = 7
+-- one piece for so many degrees: longer ones show their corners
+local PIECE = 15
 -- effects that run with a blade whose own ribbon is drawn (BladeTrail): their cut stands back behind it, or one blow
 -- would have two shapes. Casts sets it for the thread an effect starts in
 Fx.traced = setmetatable({}, { __mode = "k" }) :: { [thread]: boolean }
@@ -584,6 +585,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 	local anchor = Fx.neon(Vector3.one * 0.05, cf, s.body)
 	anchor.Transparency, anchor.Name = 1, "Slash"
 	local bands: { Band } = {}
+	local PARTS = math.clamp(math.ceil(math.abs(s.to - s.from) / PIECE), 7, 18)
 	local glow, clear = s.glow or 1, s.clear or 0
 	-- rings, waves and what flies off are shapes of their own
 	local back = Fx.traced[coroutine.running()] == true and not s.open and not s.travel

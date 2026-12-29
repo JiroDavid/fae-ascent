@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Client = script.Parent.Parent
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
+local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 type Context = FxContext.Context
 
 local cindren = {}
@@ -217,6 +218,17 @@ end
 
 -- the stroke itself: it starts behind the blade, runs on past it and is wiped off. back is how many degrees it reaches back
 local function stroke(c: Context, s: Stroke, radius: number, width: number, time: number, back: number?)
+	-- the block body swings its own way and its ribbon burns by itself: the rest follows the real blade
+	if c.char:GetAttribute("Body6") and c.move.clip and string.sub(c.move.clip, 1, 2) == "m1" then
+		local way, tip = BladeTrail.way(c.char), c.tip()
+		local aim = tip - c.cf.Position
+		if way and aim.Magnitude > 1 and math.abs(way:Dot(aim.Unit)) < 0.95 then
+			aim = aim.Unit
+			way = (way - aim * way:Dot(aim)).Unit
+			return CFrame.fromMatrix(c.cf.Position, way, aim:Cross(way), -aim)
+		end
+		return plane(c, s)
+	end
 	local cf = plane(c, s)
 	Fx.slash(cf, {
 		radius = radius * (1 + c.reach),
@@ -355,9 +367,6 @@ function cindren.haul(c: Context)
 		way = Vector3.new(-0.12, -0.97, -0.2),
 	}, 7.4, 3, 0.26)
 	embers(c, cf * CFrame.new(1, 0, -5.5) * CFrame.Angles(0, -0.9, 0), 16, 34, 28)
-	later(c, 0.05, function()
-		splinters(c, cf * CFrame.new(2, 0, -4.5) * CFrame.Angles(0, -1.1, 0), 5, 5, 0.6)
-	end)
 end
 
 function cindren.rip(c: Context)
@@ -371,7 +380,7 @@ function cindren.rip(c: Context)
 	-- the ground it was dragged through comes up with it
 	local floor = base(c)
 	embers(c, floor * CFrame.new(-2, 0.4, -4) * CFrame.Angles(0.9, -0.7, 0), 20, 42, 22)
-	for i = 0, 3 do
+	for i = 0, if c.char:GetAttribute("Body6") then -1 else 3 do
 		later(c, i * 0.02, function()
 			local root = floor
 				* CFrame.new(-3 + i * 1.5, -0.2, -2.6 - i * 1.4)
@@ -380,9 +389,7 @@ function cindren.rip(c: Context)
 			spike(c, root, 0.7 + i * 0.12, 0.8 + i * 0.3, 0.22)
 		end)
 	end
-	later(c, 0.05, function()
-		splinters(c, cf * CFrame.new(1.5, 0, -5) * CFrame.Angles(0.3, -0.9, 0), 4, 5, 0.6)
-	end)
+	embers(c, cf * CFrame.new(1.5, 0, -5.5) * CFrame.Angles(0, -0.9, 0), 12, 38, 24)
 end
 
 function cindren.pierce(c: Context)
@@ -409,7 +416,7 @@ function cindren.wheel(c: Context)
 	local floor = base(c) * CFrame.new(0.5, 0, -0.5)
 	local size = 7.6 * (1 + c.reach)
 	-- two arcs chase each other round him, low, so the fight stays in sight
-	for i = 0, 1 do
+	for i = 0, if c.char:GetAttribute("Body6") then -1 else 1 do
 		Fx.slash(floor * CFrame.new(0, 1.3 + i * 0.4, 0), {
 			radius = size * (1 - i * 0.12),
 			width = 1.9 - i * 0.5,

@@ -116,6 +116,7 @@ local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pos
 		speed = now.speed,
 		ahead = math.clamp((-self.way.Z - 0.6) * 5, 0, 1),
 		loose = Gait.loose(now.style.walk) * (1 - self.pace) + Gait.loose(now.style.run) * self.pace,
+		way = self.way,
 		dt = dt,
 	})
 	local joint = rig.joints.Root.instance

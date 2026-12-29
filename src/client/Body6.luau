@@ -26,7 +26,7 @@ type Loaded = {
 	hold: { [string]: { { any } } },
 	grip: { { number } },
 }
-type Loco = { still: number, pace: number, speed: number, ahead: number, loose: number, dt: number }
+type Loco = { still: number, pace: number, speed: number, ahead: number, loose: number, way: Vector3, dt: number }
 type Real = { instance: any, from: string, to: string, c0: CFrame, c1: CFrame }
 type Body = {
 	char: Model,
@@ -60,12 +60,12 @@ local SHOULDER, HIP, REACH = 0.5, -1, 1.3
 local ARM_IN, ARM_OUT, LEG_IN, LEG_OUT, SINK = -0.35, 0.7, -0.75, 0.2, 0.1
 local FLOOR = -3
 local DOWN = -Vector3.yAxis
--- a cycle of the sprint is drawn for this many studs
-local STRIDE = 16.8
+-- a cycle of the walk and one of the sprint are drawn for this many studs
+local WALKED, STRIDE = 9, 14
 
--- the weapons that have an idle and a sprint of their own. acts are played in turn after some quiet
-local OWN: { [string]: { idle: string, sprint: string?, acts: { string }? } } = {
-	greatsword = { idle = "idle", sprint = "sprint" },
+-- the weapons that have clips of their own for standing, walking and sprinting. acts are played in turn after some quiet
+local OWN: { [string]: { idle: string, walk: string?, sprint: string?, acts: { string }? } } = {
+	greatsword = { idle = "idle", walk = "walk", sprint = "sprint" },
 	daggers = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
 }
 local CASTS: { [string]: boolean } = { cindren = true }
@@ -122,6 +122,12 @@ end
 
 function Body6.has(name: string?): boolean
 	return name ~= nil and Clips6[name] ~= nil
+end
+
+-- whether this weapon is carried in a walk of its own
+function Body6.strolls(weaponType: string?): boolean
+	local own = OWN[weaponType or ""]
+	return own ~= nil and own.walk ~= nil
 end
 
 function Body6.length(name: string): number
@@ -566,13 +572,39 @@ local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
 	end
 end
 
--- standing and sprinting have clips, walking is worked out from the old steps
+-- a walk is drawn straight ahead: here the feet go the other way he is going, and the body turns and leans a little that way
+local ASIDE, BACK = math.rad(32), math.rad(15)
+local function steer(pose: Pose, way: Vector3)
+	if way.Z < -0.98 then
+		return
+	end
+	local heading = math.atan2(-way.X, -way.Z)
+	if math.abs(heading) > math.pi * 0.55 then
+		heading -= math.sign(heading) * math.pi
+	end
+	local cf = pose.cf
+	local before, turn = cf.Torso, math.clamp(heading, -ASIDE, ASIDE)
+	local torso = CFrame.new(before.Position)
+		* CFrame.Angles(0, turn, 0)
+		* before.Rotation
+		* CFrame.Angles(BACK * math.max(0, way.Z), 0, 0)
+	cf.Torso = torso
+	cf.Head = CFrame.new(cf.Head.Position) * CFrame.Angles(0, -turn, 0) * cf.Head.Rotation
+	for name, side in { RL = 1, LL = -1 } do
+		local sole = before * cf[name] * Vector3.new(0, -1, 0)
+		local goal = Vector3.new(sole.X - way.X * sole.Z * 0.8, sole.Y, -way.Z * sole.Z)
+		cf[name] = leg(torso, side, CFrame.new(goal) * CFrame.Angles(0, turn, 0), 1)
+	end
+end
+
+-- standing, walking and sprinting have clips; a walk without one is worked out from the old steps
 local function moving(body: Body, loco: Loco): Pose
 	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
 	local own = OWN[(owner:GetAttribute("WeaponType") :: string?) or ""]
 	local pose: Pose? = nil
 	local pace = if own and own.sprint then loco.pace * loco.ahead else 0
-	body.run += loco.speed * loco.dt / STRIDE
+	local strolls = own and own.walk
+	body.run += loco.speed * loco.dt / (if strolls then WALKED + (STRIDE - WALKED) * smooth(pace) else STRIDE)
 	-- out of a roll he runs on as before, while the old steps still come up to speed
 	local running = loco.speed > RUNS and os.clock() - body.rolled < 0.4
 	if running and own and own.sprint then
@@ -580,7 +612,12 @@ local function moving(body: Body, loco: Loco): Pose
 	end
 	local still = if running then 0 else loco.still
 	if still < 1 and (pace < 1 or not own) then
-		pose = Body6.convert(turnsOf(body))
+		if strolls then
+			pose = Body6.sample(strolls, body.run % 1 * Body6.length(strolls))
+			steer(pose, loco.way)
+		else
+			pose = Body6.convert(turnsOf(body))
+		end
 	end
 	if own and own.sprint and pace > 0 and still < 1 then
 		local fast = Body6.sample(own.sprint, body.run % 1 * Body6.length(own.sprint))
@@ -591,7 +628,7 @@ local function moving(body: Body, loco: Loco): Pose
 		swinging(body, old, loco, (1 - still) * loco.loose)
 		return old
 	end
-	if pose then
+	if pose and not strolls then
 		swinging(body, pose, loco, (1 - still) * math.max(loco.loose, if own.sprint then 0.7 * loco.pace else 0))
 	end
 	if still <= 0 then
@@ -620,7 +657,7 @@ local function moving(body: Body, loco: Loco): Pose
 	return if pose then blend(pose, rest, smooth(still)) else rest
 end
 
--- chain: a swing out of the one before it, whose weapon may already be on its way back up
+-- chain: a swing out of the one before it or out of a walk, whose weapon is somewhere else than where the swing begins
 local BLEND: { [string]: number } = { cast = 0.05, chain = 0.13, roll = 0.05, ground = 0.12, other = 0.08 }
 
 local function put(body: Body, pose: Pose)
@@ -707,7 +744,9 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	if key ~= body.key then
 		body.key, body.from, body.age = key, body.shown, 0
 		table.clear(body.carry)
-		body.blend = if kind == "cast" and body.lastKind == "cast" then BLEND.chain else BLEND[kind]
+		body.blend = if kind == "cast" and (body.lastKind == "cast" or body.lastKind == "ground")
+			then BLEND.chain
+			else BLEND[kind]
 		if kind ~= "ground" then
 			body.idle, body.act, body.acts = 0, nil, 0
 		end

@@ -8,6 +8,7 @@ local Moves = require("../src/shared/Data/Moves")
 local Races = require("../src/shared/Data/Races")
 local SoundBanks = require("../src/shared/Data/SoundBanks")
 local SoundIds = require("../src/shared/Data/SoundIds")
+local SoundLibrary = require("../src/shared/Data/SoundLibrary")
 local SoundMap = require("../src/shared/Data/SoundMap")
 local SoundRules = require("../src/shared/Rules/SoundRules")
 local Steps = require("../src/shared/Rules/Steps")
@@ -44,6 +45,22 @@ local function seeded(seed)
 end
 
 return {
+	["the library sounds stand for cues that exist, and their numbers make sense"] = function()
+		for race, cues in SoundLibrary do
+			assert(race == "common" or Races[race], race)
+			for name, layers in cues do
+				assert(SoundMap.CUES[name] and #layers > 0, name)
+				for _, layer in layers do
+					assert(#layer.takes > 0 and layer.volume > 0 and layer.volume <= 1.2, name)
+					for _, take in layer.takes do
+						assert(take.id > 1e9 and take.from >= 0 and take.to > take.from, name)
+						assert(take.gain > 0 and take.gain <= 3, name)
+						assert(not take.peak or take.peak < take.to - take.from, name)
+					end
+				end
+			end
+		end
+	end,
 	["every layer of every cue exists for every race, enemy and ground, and nothing is made for nobody"] = function()
 		local used = {}
 		for id, cue in SoundMap.CUES do

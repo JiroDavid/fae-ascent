@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local SoundBanks = require(Shared.Data.SoundBanks)
 local SoundIds = require(Shared.Data.SoundIds)
+local SoundLibrary = require(Shared.Data.SoundLibrary)
 local SoundMap = require(Shared.Data.SoundMap)
 local SoundRules = require(Shared.Rules.SoundRules)
 
@@ -219,18 +220,20 @@ function Sfx.play(name: string, how: How?): boolean
 	if gain <= 0.01 then
 		return false
 	end
+	local race = SoundLibrary[given.race or ""]
+	local library = (race and race[name]) or SoundLibrary.common[name] or {}
 	local layers: { SoundMap.Layer } = {}
-	for _, one in SoundRules.layers(cue, given) do
+	for _, one in if #library > 0 then {} else SoundRules.layers(cue, given) do
 		if (SoundIds.banks[SoundBanks[one.sound].bank] or 0) > 0 then
 			table.insert(layers, one)
 		end
 	end
 	local old = cue.stand
-	if #layers == 0 and not old then
+	if #layers == 0 and #library == 0 and not old then
 		return false
 	end
 	local now = os.clock()
-	local allowed, stopped = SoundRules.admit(voices :: any, name, cue, math.max(#layers, 1), gain, now)
+	local allowed, stopped = SoundRules.admit(voices :: any, name, cue, math.max(#layers, #library, 1), gain, now)
 	if not allowed then
 		return false
 	end
@@ -241,6 +244,19 @@ function Sfx.play(name: string, how: How?): boolean
 	end
 	local pitch = math.clamp((given.pitch or 1) * (1 + (roll() * 2 - 1) * cue.vary), 0.12, 3)
 	local speakers: { Speaker } = {}
+	for i, one in library do
+		local take = one.takes[SoundRules.take(bags, `{given.race}/{name}/{i}`, #one.takes, roll)]
+		local wait, skip = 0, 0
+		if given.contact and take.peak then
+			wait, skip = SoundRules.align(take.peak / pitch, given.contact)
+		end
+		local loud = math.min(one.volume * take.gain * volume, 3)
+		local speaker =
+			start(tostring(take.id), take.id, cue, at, loud, pitch, take.from + skip * pitch, take.to, wait, now)
+		if speaker then
+			table.insert(speakers, speaker)
+		end
+	end
 	for _, one in layers do
 		local sound = SoundBanks[one.sound]
 		local index = SoundRules.take(bags, one.sound, #sound.takes, roll)
@@ -346,5 +362,20 @@ for _, cue in SoundMap.CUES do
 		warm(cue.stand.sound, SoundIds.stand[cue.stand.sound] or 0, cue.bus)
 	end
 end
+local function warmLibrary(race: string)
+	for name, layers in SoundLibrary[race] or {} do
+		for _, one in layers do
+			for _, take in one.takes do
+				warm(tostring(take.id), take.id, SoundMap.CUES[name].bus)
+			end
+		end
+	end
+end
+warmLibrary("common")
+local function warmMine()
+	warmLibrary((player:GetAttribute("Race") :: string?) or "")
+end
+player:GetAttributeChangedSignal("Race"):Connect(warmMine)
+warmMine()
 
 return Sfx
