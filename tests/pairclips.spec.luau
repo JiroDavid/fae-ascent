@@ -5,6 +5,8 @@ local MobClip = require("../src/shared/Rules/MobClip")
 
 local CLIPS: { [string]: any } = {
 	cindren = require("../src/shared/Data/FinisherClips/cindren"),
+	forgekin = require("../src/shared/Data/FinisherClips/forgekin"),
+	umbral = require("../src/shared/Data/FinisherClips/umbral"),
 }
 
 local function each(check)

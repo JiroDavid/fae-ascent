@@ -87,8 +87,7 @@ class Pair:
         self.way = None             # keys of the travel { frame, x, y, z } in pair space, y above standing
         self._seen = None
         self.stabs = []
-        self.spots = None           # another point than the chest that is meant, for the drawing only
-        self.loose_chest = 0        # how far the hand's line may miss the chest because the weapon is no straight blade
+        self.blunt = weapon in ("hammer", "staff", "lute")      # presses on the chest instead of going through
 
     # ---- the victim
     def seen(self):
@@ -109,6 +108,10 @@ class Pair:
     def chest(self, f, part=None):
         """The middle of the chest, seen by the attacker from where his root starts."""
         return self.home.inv().point(self.seen()[f]["at"][part or self.rig.data["chest"]].p)
+
+    def by(self, f, x, y, z):
+        """A point this far from the chest of a frame, seen by the attacker."""
+        return R.add(self.chest(f), (x, y, z))
 
     def spot(self, x, y, z):
         """A point of the pair, seen by the attacker."""
@@ -178,6 +181,37 @@ class Pair:
             turns = [C.replay(self.packed, f) for f in range(self.a.length + 1)]
             self._solved = turns, [{n: self.home * cf for n, cf in b.items()} for b in self.a.world(turns)]
         return self._solved
+
+
+# ---------------------------------------------------------------- what more than one race needs
+
+# the boss on one knee, before and after
+KNEEL = dict(hips=(0, -0.98, 0.20, 2, -4, 2), chest=(-14, 4, 3), head=(-6, 6, 4), right=((1.75, -1.15, -0.70), (0.70, -0.40, -0.45)),
+             left=((-1.35, -1.30, -0.95), (0.1, -0.5, -1)), right_foot=(0.70, 1.30, 0.10, -10, 58), left_foot=(-0.80, -0.75, 0, 14, 0))
+BEATEN = {"chest": (-28, 4, 3), "head": (-24, 6, 6)}
+
+
+def lands(v, f, x, z, yaw=0, arms=True, up=1.0):
+    """An oni comes down on its back at f, bounces and lies there by f + 13. x, z of the hips in its own units."""
+    v.key(f, "in", hips=(x, -1.05, z, 88, yaw, 0), chest=(-6, 0, 0), head=(-22, 8, 0), ride=1, gaze=0, right_foot=(0.85, -0.8, 0.5, -26, 0), left_foot=(-0.72, -0.5, 0.3, 24, 0))
+    if arms:
+        v.key(f + 2, "out", right=((2.25, 0.5, -0.4), (0.85, 0.1, 0.1), "hips"), left=((-2.1, 0.6, -0.5), (-0.4, 0.7, -0.5), "hips"))
+    v.key(f + 6, "out", hips=(x, -1.05 + 0.15 * up, z + 0.12, 90, yaw, 1), chest=(-16, 0, 0))
+    v.key(f + 13, "in", hips=(x, -1.22, z + 0.2, 86, yaw, 0), chest=(-11, 0, 0), head=(-32, 12, 0), right_foot=(0.85, -0.5, 0.2, -30, 0), left_foot=(-0.72, -0.2, 0, 26, 0))
+    v.key(f + 13, "inout", right=((2.2, 0.05, -0.30), (0.88, -0.35, 0.32), "hips"), left=((-2.15, 0.25, -0.35), (-0.3, 0.6, -0.7), "hips"))
+
+
+def jaw(v, *keys):
+    for f, w in keys:
+        v.extra("Jaw", f, (w, 0, 0))
+
+
+SHUT, SQUINT, WIDE = (-130, 0, 0), (-34, 0, 0), (18, 0, 0)
+
+
+def eyes(v, *keys):
+    for f, e in keys:
+        v.key(f, "linear", RightEye=e, LeftEye=e)
 
 
 # ---------------------------------------------------------------- export
@@ -300,9 +334,16 @@ def report(p):
     depth = [lines[f][1] for f in held]
     bad = worst[0] > NEAR
     out.append(f"{'!! ' if bad else ''}{lead} line to the chest: {worst[0]:.3f} at most (f{worst[1]}), chest {min(depth):.2f} to {max(depth):.2f} along it, tip at {tip:.2f}")
-    if max(depth) > tip - DEEP:
+    if p.blunt:
+        out.append(f"a blunt weapon: its end is {min(depth) - tip:.2f} to {max(depth) - tip:.2f} in front of the middle of the chest")
+    elif max(depth) > tip - DEEP:
         out.append(f"!! the tip only just reaches the chest: {tip - max(depth):.2f} behind its middle")
     out.append("chest seen by the attacker " + "  ".join(f"f{f} " + " ".join(f"{c:.1f}" for c in p.chest(f)) for f in sorted({0, *held[::6], b["contact"], b["hold"], b["cut"]})))
+    if "--keys" in sys.argv:
+        ask = [p.a.sample(f) for f in range(b["length"] + 1)]
+        for f in sorted({*range(max(0, b["contact"] - 3), b["hold"] + 1, 4), b["contact"], b["hold"]}):
+            h, s = ask[f][side.lower() if (side := p.lead) else ""].p, R.torso(ask[f]["hips"], ask[f]["chest"])[1].point(R.c0(p.lead.capitalize() + "Shoulder"))
+            out.append(f"   f{f} hand " + " ".join(f"{c:+.2f}" for c in h) + "  shoulder " + " ".join(f"{c:+.2f}" for c in s) + f"  apart {R.size(R.sub(h, s)):.2f}")
     # how the held contact moves
     drift = [R.size(R.sub(world[f + 1][lead].p, world[f][lead].p)) for f in held if f < b["hold"]]
     still = max((sum(1 for _ in run) for run in _still(drift)), default=0)

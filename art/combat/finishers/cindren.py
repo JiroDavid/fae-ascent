@@ -89,7 +89,7 @@ def small():
         v.key(f, how, RightEye=e, LeftEye=e)
 
     p.guard(0)
-    a.key(0, left_bend=1, left_elbow=(-0.9, -0.55, 0.25))
+    a.key(0, right_bend=1, left_bend=1, left_elbow=(-0.9, -0.55, 0.25))
     # up on his toes, the sword stands on its head over him
     a.key(8, "out", hips=(0.05, 0.12, 0.30, 12, -20, 2), chest=(16, -12, 2), head=(-14, 0, 0), right=((0.60, 1.95, -0.95), (-0.05, 0.70, 0.71)), grip=1)
     a.key(10, "linear", hips=(0.05, 0.15, 0.28, 14, -22, 2), chest=(18, -14, 2), right=((0.55, 2.10, -0.90), (-0.05, 0.58, 0.81)))

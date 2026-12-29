@@ -1,6 +1,6 @@
 """Paired finishers: numbers, pictures and export. How they are written: pairlib.py, the contract: docs/combat/FINISHERS.md
 
-    python3 art/combat/pairs.py --check cindren:big               the numbers
+    python3 art/combat/pairs.py --check cindren:big               the numbers, --keys: where hand and shoulder are asked to be
     python3 art/combat/pairs.py --sheet cindren:big               game camera and the side of the pair, out/pair_<race>_<size>.png
         --shots   the four shots of the finisher camera instead   --frames 0,12,14 or a:b:step   --cols 6   --width 260
         --black   silhouettes     --out FILE
@@ -68,7 +68,7 @@ def export(race):
 def main(args):
     if "--check" in args:
         import pairlib as P
-        for name in args[args.index("--check") + 1:]:
+        for name in (a for a in args[args.index("--check") + 1:] if not a.startswith("--")):
             for p, _ in load(name):
                 print("\n".join(P.report(p)) + "\n")
     elif "--export" in args:
