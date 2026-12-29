@@ -34,6 +34,7 @@ local PlayerGuard = require(script.Parent.PlayerGuard)
 local MoveGuard = require(script.Parent.MoveGuard)
 local Walls = require(script.Parent.Walls)
 local Hazards = require(script.Parent.Hazards)
+local KnockService = require(script.Parent.KnockService)
 local ground = require(script.Parent.Ground)
 
 -- how many of each live in their field (MapLayout.hunts). The rest wait for their models; a place with its own marker
@@ -347,8 +348,17 @@ local function raised(player: Player, root: BasePart, from: Vector3): string?
 	return if now() - since < PERFECT then "perfect" else "blocked"
 end
 
--- one blow on one player. thrown: it came through the air, so a perfect block does not reach the one who sent it
-local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow: string, thrown: boolean?)
+-- one blow on one player. thrown: it came through the air, so a perfect block does not reach the one who sent it.
+-- knock: it can throw him to the ground
+local function wound(
+	mob: Mob,
+	victim: Prey,
+	from: Vector3,
+	damage: number,
+	blow: string,
+	thrown: boolean?,
+	knock: boolean?
+)
 	local player, body = victim.player, victim.hum.Parent
 	local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or victim.hum.Health <= 0 or PlayerGuard.protected(player, now()) then
@@ -357,7 +367,8 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	local character = PlayerData.get(player)
 	local guard = if character then SkillTree.bonus(character.skills, "damageTaken") else 0
 	local shield = player:GetAttribute("GuardUntil") :: number?
-	if shield and shield > now() then
+	local shielded = shield ~= nil and shield > now()
+	if shielded then
 		guard -= GUARD
 	end
 	if character then
@@ -394,6 +405,10 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 		victim.hum:TakeDamage(math.min(rest, victim.hum.Health))
 	end
 	if not stopped then
+		if knock and rest > 0 and not shielded and victim.hum.Health > 0 and KnockService.throw(player, from) then
+			hurtFx:FireClient(player, from, rest, blow, 0)
+			return
+		end
 		local state = staggers[player] or Hurt.new()
 		staggers[player] = state
 		hurtFx:FireClient(player, from, rest, blow, Hurt.take(state, blow, now()))
@@ -411,7 +426,7 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: numb
 	for _, victim in prey do
 		local dx, dz = victim.at.X - b.x, victim.at.Z - b.z
 		if Enemy.inShape(attack.shape, b.yaw + turn, dx, dz, BODY) and reaches(mob, victim) then
-			wound(mob, victim, middle(mob), mob.data.damage * attack.damage, attack.blow)
+			wound(mob, victim, middle(mob), mob.data.damage * attack.damage, attack.blow, nil, attack.knock)
 		end
 	end
 end
@@ -424,7 +439,7 @@ local function sweep(mob: Mob, attack: Mobs.Attack, prey: { Prey })
 		local dx, dz = victim.at.X - b.x, victim.at.Z - b.z
 		if not mob.struck[victim.player] and dx * dx + dz * dz <= reach * reach and reaches(mob, victim) then
 			mob.struck[victim.player] = true
-			wound(mob, victim, middle(mob), mob.data.damage * attack.damage, attack.blow)
+			wound(mob, victim, middle(mob), mob.data.damage * attack.damage, attack.blow, nil, attack.knock)
 		end
 	end
 end
