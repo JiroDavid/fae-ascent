@@ -108,8 +108,9 @@ local function isOne(o: Instance, classes: { string }): boolean
 	return false
 end
 
--- a copy that stands upright at the origin, whatever the player is doing. Without his clothes when bare is set
-local function body(bare: boolean): Model?
+-- a copy that stands upright at the origin, whatever the player is doing. Without his clothes when bare is set.
+-- lift: the side whose arm is held away from the body, -1 for the left one, so a thing on that hip can be seen
+local function body(bare: boolean, lift: number?): Model?
 	local char = player.Character
 	if not char then
 		return nil
@@ -140,16 +141,24 @@ local function body(bare: boolean): Model?
 			child:Destroy()
 		end
 	end
-	-- hair and clothes keep their place on the limb they are fixed to
+	-- hair and clothes keep their place on the limb they are fixed to. Roblox fixes accessories with a RigidConstraint
+	-- between two attachments on new bodies and with a Weld on old ones, the kit is always welded
 	local held: { { part: BasePart, limb: string, at: CFrame } } = {}
+	local function hold(one: Instance?, other: Instance?, at: CFrame)
+		if one and other and limbs[one.Name] == one then
+			one, other, at = other, one, at:Inverse()
+		end
+		if one and other and one:IsA("BasePart") and limbs[other.Name] == other and limbs[one.Name] ~= one then
+			table.insert(held, { part = one, limb = other.Name, at = at })
+		end
+	end
 	for _, joint in copy:GetDescendants() do
-		if joint:IsA("Weld") and joint.Part0 and joint.Part1 then
-			local one, other = joint.Part0 :: BasePart, joint.Part1 :: BasePart
-			if limbs[one.Name] == one then
-				one, other = other, one
-			end
-			if limbs[other.Name] == other and limbs[one.Name] ~= one then
-				table.insert(held, { part = one, limb = other.Name, at = other.CFrame:ToObjectSpace(one.CFrame) })
+		if joint:IsA("Weld") then
+			hold(joint.Part1, joint.Part0, joint.C0 * joint.C1:Inverse())
+		elseif joint:IsA("RigidConstraint") then
+			local one, other = joint.Attachment0, joint.Attachment1
+			if one and other then
+				hold(one.Parent, other.Parent, other.CFrame * one.CFrame:Inverse())
 			end
 		end
 	end
@@ -166,6 +175,14 @@ local function body(bare: boolean): Model?
 	for name, limb in limbs do
 		local at = KitData.rest[name]
 		limb.CFrame = CFrame.new(at[1], at[2], at[3])
+	end
+	if lift then
+		local shoulder = CFrame.new(lift, 4.2, 0)
+		local out = shoulder * CFrame.Angles(0, 0, lift * math.rad(45)) * shoulder:Inverse()
+		for _, name in { "UpperArm", "LowerArm", "Hand" } do
+			local limb = limbs[(if lift < 0 then "Left" else "Right") .. name]
+			limb.CFrame = out * limb.CFrame
+		end
 	end
 	for _, one in held do
 		one.part.CFrame = limbs[one.limb].CFrame * one.at
@@ -221,7 +238,8 @@ end
 
 local function belt(view: ViewportFrame, id: string): Shot?
 	local parts = KitDress.published()
-	local copy = if parts then body(false) else nil
+	local hang = Keepsakes.belts[id].hang
+	local copy = if parts then body(false, if hang then math.sign(hang.at[1]) else nil) else nil
 	if not parts or not copy then
 		return nil
 	end
@@ -238,7 +256,13 @@ local function belt(view: ViewportFrame, id: string): Shot?
 	-- from the side it hangs on, near enough to see what it is
 	local at = first.Position
 	local side = if math.abs(at.X) < 0.3 then -0.3 else math.sign(at.X) * 0.9
-	return shoot(view, Vector3.new(at.X * 0.6, at.Y, 0), Vector3.new(side, 0.2, -1), 3.4, Vector3.yAxis)
+	return shoot(
+		view,
+		Vector3.new(at.X * 0.8, at.Y, 0),
+		Vector3.new(side, 0.2, -1),
+		if hang then 2.6 else 3.4,
+		Vector3.yAxis
+	)
 end
 
 ---------------------------------------------------------------- weapons
