@@ -9,6 +9,8 @@ game:GetService("Players").PlayerAdded:Connect(function(player)
 	AnalyticsLog.step(player, "join")
 end)
 require(Services.CharacterService).start()
+-- the client's movement waits for its remote, so it runs with and without combat
+require(Services.DodgeService).start()
 -- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back
 if Features.Combat then
 	require(Services.CombatAssets).ensure()
