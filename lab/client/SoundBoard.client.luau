@@ -366,15 +366,16 @@ local open = make("TextButton", {
 	BackgroundColor3 = Theme.accent,
 	BorderSizePixel = 0,
 	FontFace = Theme.DISPLAY,
-	Position = UDim2.new(1, -712, 0, 8),
-	Size = UDim2.fromOffset(86, 32),
-	Text = "Sounds",
+	Position = UDim2.new(1, -732, 0, 8),
+	Size = UDim2.fromOffset(106, 32),
+	Text = "Sounds ( ; )",
 	TextColor3 = Theme.white,
 	TextSize = 15,
 }, opener) :: TextButton
 round(open, 12)
 local context = make("InputContext", {}, script)
 local action = make("InputAction", { Name = "SoundBoard" }, context)
+make("InputBinding", { KeyCode = Enum.KeyCode.Semicolon }, action)
 make("InputBinding", { UIButton = open }, action)
 action.Pressed:Connect(function()
 	Screens.toggle(window)

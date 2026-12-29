@@ -275,6 +275,14 @@ local rows: { Row } = {
 		only = "lab",
 		files = { "lab/client/LabPanel.client.luau" },
 	},
+	{
+		name = "Sound board",
+		keys = { "Semicolon" },
+		pad = {},
+		when = "always",
+		only = "lab",
+		files = { "lab/client/SoundBoard.client.luau" },
+	},
 }
 
 local Controls = {}

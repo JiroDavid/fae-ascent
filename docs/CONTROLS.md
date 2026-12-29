@@ -37,6 +37,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Fly, places, speed | LeftBracket, One, Two, Three, Four, Equals, Minus | - | Studio only | |
 | Up, down, faster | Space, E, LeftControl, Q, LeftShift | - | while flying, Studio only; the fight does not get these keys then | |
 | Test panel | RightBracket | - | lab only | |
+| Sound board | Semicolon | - | lab only | |
 
 ## A pad has too few buttons
 
