@@ -927,6 +927,9 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	end
 end
 
+-- further out than any map
+local WORLD = 1e6
+
 -- the players enemies can go for, and everybody who watches, the fallen included
 local function people(): ({ Prey }, { Prey })
 	local out: { Prey }, all: { Prey } = {}, {}
@@ -934,7 +937,8 @@ local function people(): ({ Prey }, { Prey })
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if root and root:IsA("BasePart") and hum then
+		-- a changed client can put its body at a place that is no number, which would spread to whatever comes near
+		if root and root:IsA("BasePart") and hum and root.Position.Magnitude < WORLD then
 			local one = { player = player, hum = hum, at = root.Position }
 			table.insert(all, one)
 			if hum.Health > 0 then
@@ -989,18 +993,26 @@ function MobService.shove(model: Model, from: Vector3, pull: number, stun: numbe
 end
 
 -- does nothing this player does count now? It runs home or roars, belongs to somebody's finisher, or he strikes a boss
--- from outside of its arena
-local function shrugs(mob: Mob, player: Player): boolean
+-- from outside of its arena. blow: he strikes now, which he may not from where it cannot answer. A burn he lit earlier
+-- goes on wherever he runs
+local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	local b, fight = mob.brain, mob.fight
 	if Enemy.immune(b) or (b.holder ~= nil and b.holder ~= player and mob.hum.Health <= 1) then
 		return true
 	end
-	if fight then
-		local char = player.Character
-		local at = char and char:GetPivot().Position
-		return at == nil or (at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 > (fight.arena + 3) ^ 2
+	if not fight and not blow then
+		return false
 	end
-	return false
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return true
+	end
+	local at = root.Position
+	if fight then
+		return not ((at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 <= (fight.arena + 3) ^ 2)
+	end
+	return Enemy.unfair(b, at.X, at.Y - mob.y, at.Z)
 end
 
 -- the shot of aim mode, see Enemy.pierce. Returns true when it brought the enemy to its knee
@@ -1009,15 +1021,16 @@ function MobService.pierce(model: Model): boolean
 	return mob ~= nil and mob.hum.Health > 0 and Enemy.pierce(mob.brain, now())
 end
 
+-- for a burn that goes on; a blow asks deflect
 function MobService.deflects(model: Model, player: Player): boolean
 	local mob = mobs[model]
-	return mob ~= nil and shrugs(mob, player)
+	return mob ~= nil and shrugs(mob, player, false)
 end
 
 -- true when the blow does nothing, and everybody close by sees and hears that it glanced off
 function MobService.deflect(model: Model, player: Player, from: Vector3): boolean
 	local mob = mobs[model]
-	if not mob or not shrugs(mob, player) then
+	if not mob or not shrugs(mob, player, true) then
 		return false
 	end
 	if mob.brain.state ~= "dead" then
@@ -1034,7 +1047,7 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 	end
 	local mob = mobs[model]
 	if mob then
-		if shrugs(mob, player) then
+		if shrugs(mob, player, from ~= nil) then
 			if from then
 				MobService.deflect(model, player, from)
 			end

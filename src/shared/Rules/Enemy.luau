@@ -572,6 +572,25 @@ function Enemy.keepIn(b: Brain)
 	end
 end
 
+-- a blow from where it would never answer counts for nothing: further away than it follows, high above it, or beyond the
+-- end of its leash and out of reach of its own blows. x, z: where he stands, up: how far above its feet.
+-- a boss has its arena instead
+local HIGH, BEYOND = 30, 6
+function Enemy.unfair(b: Brain, x: number, up: number, z: number): boolean
+	if b.data.boss then
+		return false
+	end
+	local far = math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2)
+	if not (far <= b.data.keep and math.abs(up) <= HIGH) then
+		return true
+	end
+	local arm = 0
+	for _, attack in b.data.attacks do
+		arm = math.max(arm, attack.to)
+	end
+	return far > arm and (x - b.homeX) ^ 2 + (z - b.homeZ) ^ 2 > (b.data.leash + BEYOND) ^ 2
+end
+
 -- how close the middle of a player may be to the middle of its body
 function Enemy.gap(data: Mobs.Mob): number
 	return data.radius + Enemy.AIR
@@ -591,7 +610,8 @@ function Enemy.apart(b: Brain, x: number, z: number, dt: number)
 	local dx, dz = b.x - x, b.z - z
 	local far = math.sqrt(dx * dx + dz * dz)
 	local short = Enemy.gap(b.data) - far
-	if short <= 0 then
+	-- asked this way round, somebody at a place that is no number moves nothing either
+	if not (short > 0) then
 		return
 	end
 	if far < 0.05 then
