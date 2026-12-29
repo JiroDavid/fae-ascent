@@ -134,7 +134,7 @@ local function onCharacter(player: Player, char: Model)
 	end
 	local health = hum.Health
 	hum.HealthChanged:Connect(function(now)
-		if now < health then
+		if now < health and player.Parent then
 			hurtAt[player] = os.clock()
 		end
 		health = now

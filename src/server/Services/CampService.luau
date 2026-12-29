@@ -68,6 +68,9 @@ function CampService.start()
 			return
 		end
 		hum.Died:Once(function()
+			if not player.Parent then
+				return
+			end
 			local at = char:GetPivot().Position
 			local camp = Camp.nearest(at.X, at.Z)
 			fallen[player] = camp

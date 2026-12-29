@@ -57,7 +57,9 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	local original = originals[player]
 	if not original then
 		original = hum:GetAppliedDescription()
-		originals[player] = original
+		if player.Parent then
+			originals[player] = original
+		end
 	end
 	local outfit = Outfits.outfits[player:GetAttribute("Outfit") or 1]
 	local shirt: Color3?, pants: Color3? = nil, nil

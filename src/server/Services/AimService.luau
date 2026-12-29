@@ -99,7 +99,12 @@ function AimService.start(lent: Lent)
 		return if free(player) then 0 else cost * Stamina.effort((player:GetAttribute("Tireless") or 0) :: number)
 	end
 	local function letGo(player: Player)
-		local held = Aim.finish(of(player).aim, clock())
+		-- a strike ends after a wait, and by then he may have left
+		local mind = minds[player]
+		if not mind then
+			return
+		end
+		local held = Aim.finish(mind.aim, clock())
 		Stamina.spend(lent.ledger(player), price(player, held * Aim.DRAIN), os.clock())
 	end
 

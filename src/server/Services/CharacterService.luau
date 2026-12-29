@@ -210,10 +210,18 @@ function CharacterService.previewTier(player: Player, tier: string?)
 end
 
 function dress(player: Player, char: Model)
+	if not player.Parent then
+		return
+	end
 	busy[player] = true
 	-- the save knows what to wear
 	while player.Parent and char.Parent and not PlayerData.get(player) do
 		task.wait(0.2)
+	end
+	if not player.Parent then
+		-- he left while he waited, and nothing may be kept for him any more
+		busy[player] = nil
+		return
 	end
 	local character = PlayerData.get(player)
 	if character then
