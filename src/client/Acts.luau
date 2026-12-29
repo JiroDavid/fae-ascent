@@ -155,6 +155,9 @@ local function putAway(char: Model, which: string?, free: string)
 		if not which or (which == "free" and hand and hand.Name ~= free) then
 			part.LocalTransparencyModifier = 0
 			away[part] = nil
+		else
+			-- the camera script of Roblox shows a body again whenever something is added to it, a tool in the hand for one
+			part.LocalTransparencyModifier = 1
 		end
 	end
 	if not next(away) then
