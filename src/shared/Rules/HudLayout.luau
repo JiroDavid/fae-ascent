@@ -164,4 +164,25 @@ function HudLayout.top(wide: number, tall: number, shown: Shown, widths: { [stri
 	return out
 end
 
+-- the victory card: a title, what it brought and who was there. It hangs from the top and ends above the middle third.
+-- short: a low window or a phone, three thin rows without the line over the title
+export type Card = { y: number, w: number, h: number, scale: number, short: boolean }
+HudLayout.CARD, HudLayout.CARD_SHORT = 122, 60
+function HudLayout.card(wide: number, tall: number, phone: boolean, touch: boolean, scale: number): Card
+	local low = tall / 3 - HudLayout.BAR
+	local y = if phone then 1 else between(2, 6, math.clamp((tall - 480) / 280, 0, 1))
+	local fits = (low - y) / HudLayout.CARD
+	-- under 0.86 its letters would be too small
+	local short = phone or fits < 0.86
+	local k = if short then 1 else math.min(scale, fits)
+	return {
+		y = y,
+		-- on a tablet the map stands beside it
+		w = wide - (if phone then 200 elseif touch then 40 + 240 * scale else 160),
+		h = (if short then HudLayout.CARD_SHORT else HudLayout.CARD) * k,
+		scale = k,
+		short = short,
+	}
+end
+
 return HudLayout

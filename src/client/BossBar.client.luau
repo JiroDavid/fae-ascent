@@ -1,6 +1,7 @@
 --!strict
 -- the blade of a boss at the top of the screen: its name, its health with the piece it just lost, a stone at every
--- phase, and under it the stance that fills until it goes to its knee. Takes the place of the objective for the fight
+-- phase, and under it the stance that fills until it goes to its knee. Takes the place of the objective for the fight.
+-- When he falls it runs empty and breaks in two, and only then the victory card comes
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,12 +12,15 @@ if not require(Shared:WaitForChild("Features")).Combat then
 end
 local Flinch = require(Shared.Rules.Flinch)
 local HudLayout = require(Shared.Rules.HudLayout)
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
 
 local make = Theme.make
 local EVERY = 0.1
+-- seconds after the last blow: empty by then, broken, gone
+local EMPTY, GONE = 0.7, 1.25
 
 local gui = Theme.screen("BossBar", 3, { Enabled = false })
 local holder = make("Frame", {
@@ -30,6 +34,7 @@ local name = Theme.text(holder, {
 	ZIndex = 6,
 })
 Theme.outline(name)
+local nameEdge = name:FindFirstChildOfClass("UIStroke") :: UIStroke
 local rim = Theme.strip(holder, { BackgroundColor3 = Theme.steel }, true)
 local track = Theme.strip(rim, {
 	BackgroundColor3 = Theme.deep,
@@ -92,15 +97,106 @@ local model: Model? = nil
 local phase = 0
 local health, before, shown, from, since, struck = 1, 1, 1, 1, 0, 1
 local wait = 0
+
+---------------------------------------------------------------- his end
+
+type Piece = { body: Frame, at: UDim2, drift: Vector2, turn: number, spin: number }
+local on = false
+-- seconds since he fell
+local ending: number? = nil
+local pieces: { Piece } = {}
+
+local function crack()
+	local still = Theme.calm()
+	local function piece(body: Frame, x: number, y: number, spin: number)
+		table.insert(pieces, {
+			body = body,
+			at = body.Position,
+			drift = if still then Vector2.zero else Vector2.new(x, y),
+			turn = body.Rotation,
+			spin = if still then 0 else spin,
+		})
+	end
+	for side = -1, 1, 2 do
+		local half = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0.5 + side * 0.25, side * 2, 0, rim.Position.Y.Offset + rim.Size.Y.Offset / 2),
+			Size = UDim2.new(0.5, -4, 0, rim.Size.Y.Offset),
+		}, holder)
+		local steel = Theme.strip(half, { BackgroundColor3 = Theme.steel, Size = UDim2.fromScale(1, 1) }, true)
+		Theme.strip(steel, {
+			BackgroundColor3 = Theme.deep,
+			Position = UDim2.fromOffset(1, 2),
+			Size = UDim2.new(1, -2, 1, -4),
+			ZIndex = 2,
+		}, true)
+		piece(half, side * 16, 9, side * 3)
+	end
+	for i, entry in stones do
+		local at = UDim2.new(entry.at, 0, 0, rim.Position.Y.Offset + rim.Size.Y.Offset / 2)
+		piece(Theme.diamond(holder, at, 12, Theme.steel, 6), if i % 2 == 0 then 10 else -8, 30, 80)
+	end
+	rim.Visible, stance.Visible = false, false
+end
+
+local function fade(t: number)
+	name.TextTransparency, nameEdge.Transparency = t, 0.15 + 0.85 * t
+	for _, piece in pieces do
+		local away = piece.drift * t
+		piece.body.Position = piece.at + UDim2.fromOffset(away.X, away.Y * t)
+		piece.body.Rotation = piece.turn + piece.spin * t
+		for _, part in piece.body:GetDescendants() do
+			if part:IsA("Frame") then
+				part.BackgroundTransparency = t
+			end
+		end
+		if piece.body.BackgroundColor3 == Theme.steel then
+			piece.body.BackgroundTransparency = t
+		end
+	end
+end
+
+local function whole()
+	fade(0)
+	for _, piece in pieces do
+		piece.body:Destroy()
+	end
+	table.clear(pieces)
+	rim.Visible, stance.Visible = true, true
+	ending = nil
+end
+
+local function switch(to: boolean)
+	whole()
+	on = to
+	ScreenClear.set(gui, to)
+	if not to then
+		model = nil
+	end
+	TopLine.fight(to)
+end
+
+local function dead(): boolean
+	local hum = model and model:FindFirstChildOfClass("Humanoid")
+	return model ~= nil and (model:GetAttribute("BossStage") == "over" or (hum ~= nil and hum.Health <= 0))
+end
+
 local function look()
 	local info = BossFeed.current()
-	if (info ~= nil) ~= gui.Enabled then
-		gui.Enabled = info ~= nil
-		TopLine.fight(info ~= nil)
-	end
 	if not info then
-		model = nil
+		if on and not ending then
+			if dead() then
+				ending = 0
+			else
+				switch(false)
+			end
+		end
 		return
+	end
+	if not on or ending then
+		model = nil
+		switch(true)
 	end
 	if info.model ~= model then
 		model, phase = info.model, info.phase
@@ -127,8 +223,24 @@ RunService.PreRender:Connect(function(dt: number)
 		wait = EVERY
 		look()
 	end
-	if not gui.Enabled then
+	-- after a last blow that had the screen to itself he falls here when the screen is back
+	if not on or (ending and ScreenClear.busy()) then
 		return
+	end
+	if ending then
+		ending += dt
+		health = 0
+		filled.Visible = false
+		if ending >= GONE then
+			switch(false)
+			return
+		elseif ending >= EMPTY then
+			if #pieces == 0 then
+				crack()
+			end
+			fade((ending - EMPTY) / (GONE - EMPTY))
+			return
+		end
 	end
 	if health < before - 0.0005 then
 		-- many small blows in a row drain as one piece
@@ -143,6 +255,9 @@ RunService.PreRender:Connect(function(dt: number)
 	shown = if health >= shown
 		then health
 		else math.min(shown, health + math.max(0, from - health) * Flinch.chunk(since))
+	if ending then
+		shown = math.min(shown, before + (from - before) * math.clamp(1 - ending / (EMPTY - 0.1), 0, 1) ^ 0.7)
+	end
 	fill.Visible, lag.Visible = health > 0.004, shown > 0.004
 	fill.Size, lag.Size = UDim2.fromScale(health, 1), UDim2.fromScale(shown, 1)
 	local heat = if GuiService.ReducedMotionEnabled then 0 else math.clamp(1 - struck / 0.2, 0, 1)

@@ -210,3 +210,10 @@ What the player reads is short and plain, checked by `tests/words.spec.luau`.
 - each part of a price answers for itself (`Rules/Counter.costs`): tick and ink for what is there, cross and red for what is missing, missing first
 - a counter answers: the button says Bought or Made for 0.38 s and can be pressed again meanwhile, the picture jumps, the coins run (`Purse`). With Effects off or Reduced Motion nothing moves, the word stays
 - a picture of a weapon stands as far away as `Rules/PictureFit` says for its frame, also while it turns
+
+## Great moments
+
+- One voice at the top, `TopLine.moment`, in the order of `Rules/Moments`: victory card, level, new skill, then all news. Never two at once. News makes way and comes back when more than two seconds of it are left. The gold edges and the sound of a level belong to its line, and new badges wait until all of it is said
+- `Victory.client` is the card after a boss: title, what this player got, who fought (five names, in the order of the alphabet). It ends above the middle third (`HudLayout.card`), stays 3.8 s, asks for nothing, goes when a window opens. The server sends `Victory` only to those who were paid and are still near the arena
+- the blade of a boss runs empty and breaks before the card comes. With Effects off or Reduced Motion it only fades
+- while a scene has the screen (`ScreenClear.busy`) nothing is said and no window opens. A screen that goes on and off by itself uses `ScreenClear.set(gui, on)`, never `gui.Enabled`

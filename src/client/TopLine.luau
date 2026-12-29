@@ -4,7 +4,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local HudLayout = require(ReplicatedStorage:WaitForChild("Shared").Rules.HudLayout)
+local Players = game:GetService("Players")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HudLayout = require(Shared.Rules.HudLayout)
+local Moments = require(Shared.Rules.Moments)
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -42,9 +47,23 @@ Theme.point(step, true)
 local stepScale = make("UIScale", {}, step)
 local stepOn = false
 
-type Line = { text: string, colour: Color3, seconds: number }
-local waiting: { Line } = {}
+export type Moment = {
+	kind: Moments.Kind,
+	key: string?,
+	till: number?,
+	-- none for the victory card, it draws itself between began and ended
+	text: string?,
+	colour: Color3?,
+	seconds: number?,
+	began: (() -> ())?,
+	ended: (() -> ())?,
+}
+local waiting: { Moment } = {}
+local current: Moment? = nil
+local running = false
 local showing = false
+-- the victory card hangs where all of this stands
+local carded = false
 -- a boss has its blade up here
 local fighting = false
 
@@ -63,6 +82,10 @@ end
 local function arrange()
 	local widths = { goal = widthOf(goalText.Text, 17), line = widthOf(lineText.Text, 16) }
 	stepScale.Scale = 1
+	if carded then
+		goal.Visible, line.Visible, step.Visible = false, false, false
+		return
+	end
 	if Theme.phone() then
 		-- one line for all of it
 		goal.Position, goal.Size = UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(widths.goal, 24)
@@ -190,27 +213,93 @@ function TopLine.fight(on: boolean)
 	arrange()
 end
 
-function TopLine.say(text: string, colour: Color3?, seconds: number?)
-	table.insert(waiting, { text = text, colour = colour or Theme.white, seconds = seconds or WAIT })
-	if showing then
-		return
+-- nobody would see it now: a scene has the screen, a phone keeps the blade of the boss there, and the card waits for it
+local function held(one: Moment): boolean
+	return ScreenClear.busy() or (fighting and (one.kind == "card" or Theme.phone()))
+end
+
+local function present(one: Moment)
+	current = one
+	if one.text then
+		lineText.Text, lineText.TextColor3 = one.text, one.colour or Theme.white
+		showing = true
+	else
+		carded = true
 	end
-	showing = true
-	task.spawn(function()
-		while #waiting > 0 do
-			-- on a phone the words wait until the boss is down
-			while fighting and Theme.phone() do
-				line.Visible = false
-				task.wait(0.5)
+	arrange()
+	if one.began then
+		one.began()
+	end
+	local left = one.seconds or WAIT
+	while left > 0 do
+		left -= task.wait(math.min(left, 0.1))
+		if one.kind == "card" and Players.LocalPlayer:GetAttribute("UIOpen") == true then
+			break
+		elseif Moments.cuts(one.kind, waiting) then
+			if left > Moments.REST then
+				one.seconds = left
+				table.insert(waiting, 1, one)
 			end
-			local entry = table.remove(waiting, 1) :: Line
-			lineText.Text, lineText.TextColor3 = entry.text, entry.colour
-			arrange()
-			task.wait(entry.seconds)
+			break
+		elseif one.kind ~= "card" and held(one) then
+			-- it goes on when it can be read again
+			one.seconds, one.began = math.max(left, Moments.REST), nil
+			table.insert(waiting, 1, one)
+			break
 		end
-		showing = false
-		arrange()
-	end)
+	end
+	if one.ended then
+		one.ended()
+	end
+	current, showing, carded = nil, false, false
+end
+
+local function run()
+	-- what belongs to one moment comes in over a few signals
+	task.wait(0.1)
+	while true do
+		Moments.forget(waiting, os.clock())
+		local at = Moments.first(waiting)
+		if not at then
+			break
+		elseif held(waiting[at]) then
+			arrange()
+			task.wait(0.1)
+			continue
+		end
+		local one = table.remove(waiting, at) :: Moment
+		if one.kind ~= "card" or Players.LocalPlayer:GetAttribute("UIOpen") ~= true then
+			present(one)
+		end
+	end
+	running = false
+	arrange()
+end
+
+-- one at a time, in the order of Rules/Moments
+function TopLine.moment(one: Moment)
+	Moments.add(waiting, one)
+	if not running then
+		running = true
+		task.spawn(run)
+	end
+end
+
+function TopLine.say(text: string, colour: Color3?, seconds: number?)
+	TopLine.moment({
+		kind = "news",
+		text = text,
+		colour = colour,
+		seconds = seconds,
+		-- a refusal belongs to what was just pressed
+		till = if colour == Theme.danger then os.clock() + 4 else nil,
+	})
+end
+
+-- a victory, a level or a skill is being told or about to be
+function TopLine.great(): boolean
+	local at = Moments.first(waiting)
+	return (current ~= nil and current.kind ~= "news") or (at ~= nil and waiting[at].kind ~= "news")
 end
 
 Theme.onDevice(arrange)

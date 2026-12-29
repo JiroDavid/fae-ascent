@@ -96,11 +96,12 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 		for _, slot in Loadout.opened(before.level, now.level) do
 			local new = kit.moves[kit.slots[slot]].name
 			local input = UserInputService.PreferredInput
-			TopLine.say(
-				if input == Enum.PreferredInput.Touch
+			TopLine.moment({
+				kind = "skill",
+				text = if input == Enum.PreferredInput.Touch
 					then `New skill: {new}`
-					else `New skill on {PadSign.word(slot)}: {new}`
-			)
+					else `New skill on {PadSign.word(slot)}: {new}`,
+			})
 		end
 	end
 	refresh()

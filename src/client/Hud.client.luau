@@ -23,6 +23,8 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
 local MapStamp = require(script.Parent:WaitForChild("MapStamp"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
+local TopLine = require(script.Parent:WaitForChild("TopLine"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
@@ -337,7 +339,7 @@ end)
 player:GetAttributeChangedSignal("UIOpen"):Connect(function()
 	local open = player:GetAttribute("UIOpen") == true
 	-- on a phone a window needs the room, elsewhere the hud stays behind the shade
-	gui.Enabled = not (open and Theme.compact())
+	ScreenClear.set(gui, not (open and Theme.compact()))
 end)
 
 -- the edges of the screen for low health and level ups. They end well before the middle, where enemies are
@@ -454,7 +456,7 @@ local function replan()
 end
 
 local lastLevel: number? = nil
-local levelUntil = 0
+local lastRace: string? = nil
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	character = snapshot.character
 	givers = if Features.Quests then Marks.givers(snapshot.character) else {}
@@ -470,13 +472,21 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	levelText.Text = tostring(p.level)
 	local ratio = math.clamp(p.xp / Progression.xpToNext(p.level), 0, 1)
 	xpFill.Size = UDim2.new(ratio, -ratio * (GRIP + 80), 0, 2)
-	if lastLevel and p.level > lastLevel then
-		flash(Theme.gold, 0.9)
-		Sfx.play("level_up")
-		place.Text = `Level {p.level}`
-		levelUntil = os.clock() + 2.5
+	-- another race has a level of its own, that is no level up
+	if lastLevel and p.level > lastLevel and p.race == lastRace then
+		TopLine.moment({
+			kind = "level",
+			key = "level",
+			text = `Level {p.level}`,
+			colour = Theme.gold,
+			seconds = 2.2,
+			began = function()
+				flash(Theme.gold, 0.9)
+				Sfx.play("level_up")
+			end,
+		})
 	end
-	lastLevel = p.level
+	lastLevel, lastRace = p.level, p.race
 	replan()
 end)
 task.spawn(function()
@@ -600,14 +610,12 @@ RunService.PreRender:Connect(function(dt: number)
 	if slow > 0.2 then
 		slow = 0
 		replan()
-		if os.clock() > levelUntil then
-			local label = Place.label(position.X, position.Z)
-			if place.Text ~= label then
-				place.Text, placeUntil = label, os.clock() + 5
-			end
+		local label = Place.label(position.X, position.Z)
+		if place.Text ~= label then
+			place.Text, placeUntil = label, os.clock() + 5
 		end
 		-- a phone has no room to say all the time where you are, only when it changes
-		place.Visible = not Theme.phone() or os.clock() < math.max(placeUntil, levelUntil)
+		place.Visible = not Theme.phone() or os.clock() < placeUntil
 		local mobs, npcs, others = {}, {}, {}
 		local folder = workspace:FindFirstChild("Mobs")
 		for _, model in if folder then folder:GetChildren() else {} do

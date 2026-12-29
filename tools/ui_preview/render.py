@@ -171,7 +171,7 @@ def text_html(p, k, w, h, name):
 
 
 # the pieces of the hud by their names, and where they were really drawn
-PIECES = {"Minimap", "Place", "Sword", "Runes", "Combo", "Boss", "Objective", "Line", "Step", "MenuRow", "Fold"}
+PIECES = {"Minimap", "Place", "Sword", "Runes", "Combo", "Boss", "Objective", "Line", "Step", "MenuRow", "Fold", "Gains"}
 boxes_drawn = {}
 clips = []
 

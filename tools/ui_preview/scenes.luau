@@ -825,6 +825,109 @@ scenes.list.boss = {
 		golem:SetAttribute("BossPhase", 2)
 	end,
 }
+-- a boss falls: his blade runs empty and breaks, then the card, the level, the skill and the lesson, one after the other
+local function fell(names, times, upTo)
+	return function(stage)
+		scenes.list.boss.act(stage)
+		stage.frames(20)
+		local golem = stage.workspace.Mobs.golem
+		golem.Humanoid.Health = 0
+		golem:SetAttribute("BossStage", "over")
+		stage.remote("Victory").OnClientEvent:Fire({
+			boss = "thorn_golem",
+			times = times,
+			names = names,
+			xp = 500,
+			coins = 600,
+			rankXp = 80,
+			items = { { id = "golem_heart", count = 1 }, { id = "fae_dust", count = 4 } },
+		})
+		send(stage, function(p)
+			p.level, p.quests.active.frayed_ropes = 10, nil
+		end)
+		stage.require("TopLine").say("The gate of the Ruined Cloister is open", nil, 60)
+		local gui = stage.gui
+		local function text(name)
+			for _, o in gui.TopLine:GetDescendants() do
+				if o:IsA("TextLabel") and o.Parent.Name == "Line" and o.Parent.Visible then
+					return o.Text
+				end
+			end
+			return if gui.Victory.Enabled then "card" elseif gui.BossBar.Enabled then "bar" else name
+		end
+		stage.frames(if upTo == "break" then 29 else 45)
+		assert((text("") == "bar") == (upTo == "break"), `the blade and the card at the wrong time: {text("nothing")}`)
+		if upTo == "break" then
+			return
+		end
+		stage.wait(0.5)
+		assert(text("") == "card", `no card but {text("nothing")}`)
+		local function next(what, seconds)
+			local till = os.clock() + seconds
+			while not string.find(text(""), what) do
+				assert(os.clock() < till, `{what} does not come, but {text("nothing")}`)
+				stage.wait(0.05)
+			end
+		end
+		if upTo == "level" or upTo == "all" then
+			next("^Level 10", 5)
+		end
+		if upTo == "all" then
+			next("^New skill", 4)
+			next("^The gate", 14)
+		elseif upTo == "menu" then
+			stage.player:SetAttribute("UIOpen", true)
+			stage.wait(0.25)
+			assert(not gui.Victory.Enabled, "the card stays behind a window")
+			stage.player:SetAttribute("UIOpen", false)
+			next("^Level 10", 1)
+		end
+	end
+end
+local FIVE = { "Marlowe_the_Great", "Jiro", "Ash", "xXShadowKnightXx", "Bea", "SilverwindRanger", "Tom" }
+for name, how in
+	{
+		victory = { { "Jiro" }, 1, "card" },
+		victory_five = { FIVE, 12, "card" },
+		victory_break = { { "Jiro" }, 1, "break" },
+		victory_level = { { "Jiro" }, 1, "level" },
+		victory_all = { { "Jiro" }, 1, "all" },
+		victory_menu = { { "Jiro" }, 1, "menu" },
+	}
+do
+	scenes.list[name] = {
+		scripts = { "BossBar", "Victory", table.unpack(ALL) },
+		attributes = FIGHT,
+		apart = true,
+		frames = 0,
+		settle = 0,
+		at = { -4822, 872 },
+		act = fell(how[1], how[2], how[3]),
+	}
+end
+-- windows and a scene that has the screen: what is switched off meanwhile stays off, and nothing opens unseen
+scenes.list.cleared = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		local clear, screens = stage.require("ScreenClear"), stage.require("Screens")
+		local shade, window = stage.gui.SheetShade, stage.gui.Inventory:FindFirstChild("Window", true)
+		stage.press("Bag")
+		assert(shade.Enabled, "the bag has no shade")
+		clear.hide("test", {})
+		assert(not shade.Enabled, "the shade stays in the scene")
+		screens.hide(window)
+		stage.press("Bag")
+		assert(stage.player:GetAttribute("UIOpen") == false, "the bag opens where nobody sees it")
+		clear.show("test")
+		assert(not shade.Enabled, "the shade comes back without a window")
+		assert(stage.gui.TopLine.Enabled, "the lines stay away")
+		stage.press("Bag")
+		assert(shade.Enabled and window.Visible, "the bag does not open any more")
+		stage.press("Bag")
+	end,
+}
 scenes.list.hurt = {
 	frames = 8,
 	settle = 0,

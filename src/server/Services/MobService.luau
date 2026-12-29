@@ -23,6 +23,7 @@ local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local MobWire = require(ReplicatedStorage.Shared.Rules.MobWire)
 local Orbs = require(ReplicatedStorage.Shared.Rules.Orbs)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
+local Victory = require(ReplicatedStorage.Shared.Rules.Victory)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Status = require(ReplicatedStorage.Shared.Rules.Status)
@@ -138,6 +139,7 @@ local nextId = 0
 local pathing = 0
 
 local xpFx = Net.event("XpFx")
+local victory = Net.event("Victory")
 local blocked = Net.event("Blocked")
 local collectOrb = Net.event("CollectOrb")
 local mobState = Net.event("MobState")
@@ -253,6 +255,19 @@ local function collect(player: Player, id: unknown, kind: unknown)
 	end
 end
 
+-- what the boss brought him, for the card on his screen. Whoever is far away by now only gets it
+local function tellVictory(player: Player, mob: Mob, card: Victory.Card?)
+	local char, fight = player.Character, mob.fight
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (card and fight and root) then
+		return
+	end
+	local home = Vector3.new(mob.brain.homeX, 0, mob.brain.homeZ)
+	if ((root.Position - home) * FLAT).Magnitude <= fight.arena + Victory.SLACK then
+		victory:FireClient(player, card)
+	end
+end
+
 local function reward(mob: Mob)
 	if mob.lord then
 		return
@@ -264,13 +279,25 @@ local function reward(mob: Mob)
 			return player.UserId
 		end)
 	end
+	local names = {}
+	for _, userId in if mob.fight then paid else {} do
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			table.insert(names, player.DisplayName)
+		end
+	end
 	for _, userId in paid do
 		local player = Players:GetPlayerByUserId(userId)
 		local character = player and PlayerData.get(player)
 		if player and character then
 			local coins = character.coins
-			local levels = Reward.kill(character, kind)
+			local before = Victory.mark(character)
+			local levels, fallen = Reward.kill(character, kind)
 			SkillTree.fell(character.skills, kind)
+			if mob.fight then
+				-- before the news of the level, so the card is there first
+				tellVictory(player, mob, Victory.card(character, before, kind, fallen, names))
+			end
 			dropOrbs(player, kind, at, mob.data.xp)
 			AnalyticsLog.coins(player, character.coins - coins, character.coins, kind)
 			AnalyticsLog.step(player, "first kill")
