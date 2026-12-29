@@ -23,6 +23,7 @@ local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Servic
 local PlayerData = require(Services:WaitForChild("PlayerDataService")) :: any
 local CharacterService = require(Services:WaitForChild("CharacterService")) :: any
 local CombatService = require(Services:WaitForChild("CombatService")) :: any
+local SixBody = require(Services:WaitForChild("SixBody")) :: any
 
 local TIERS = { wood = true, iron = true, fae = true }
 -- where the named NPCs stand, in rows of seven behind the spawn, facing the middle of the lab
@@ -113,6 +114,15 @@ Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	PlayerData.changed(player)
 end)
 
+-- the body: "" the R15 one everybody has, "r6" six blocks, "lock" the R15 one held like six blocks
+Net.event("LabBody").OnServerEvent:Connect(function(player: Player, kind: unknown)
+	local wanted = if kind == "r6" or kind == "lock" then kind else nil
+	if player:GetAttribute("Body6") ~= wanted then
+		player:SetAttribute("Body6", wanted)
+		player:LoadCharacterAsync()
+	end
+end)
+
 -- the same light every time, or two screenshots cannot be compared
 workspace:SetAttribute("WeatherOverride", "sunny")
 workspace:SetAttribute("ClockOverride", 13)
@@ -135,9 +145,9 @@ end)
 -- the performer stands east of the dummies and does the moves you ask for
 local STAGE = CFrame.new(0, 3, 14) * CFrame.Angles(0, math.rad(180), 0)
 local building = false
-local function performer(race: string): Model?
+local function performer(race: string, kind: string?): Model?
 	local old = workspace:FindFirstChild("Performer")
-	if old and old:GetAttribute("Race") == race then
+	if old and old:GetAttribute("Race") == race and old:GetAttribute("Body6") == kind then
 		return old :: Model
 	end
 	if building then
@@ -150,7 +160,10 @@ local function performer(race: string): Model?
 	-- the proportions Wardrobe.luau gives every player, the ones the clips are drawn on
 	local desc = Instance.new("HumanoidDescription")
 	desc.BodyTypeScale, desc.ProportionScale = 0, 0
-	local model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+	local model = Players:CreateHumanoidModelFromDescriptionAsync(
+		desc,
+		if kind == "r6" then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
+	)
 	building = false
 	model.Name = "Performer"
 	model:SetAttribute("Race", race)
@@ -165,16 +178,17 @@ local function performer(race: string): Model?
 		end
 	end
 	model:PivotTo(STAGE)
+	SixBody.fit(model, kind)
 	model.Parent = workspace
 	CharacterService.armModel(model, race, Races[race].training)
 	return model
 end
 
-Net.event("LabPerform").OnServerEvent:Connect(function(_, id: unknown)
+Net.event("LabPerform").OnServerEvent:Connect(function(player: Player, id: unknown)
 	for race, kit in KitIndex.kits do
 		if type(id) == "string" and kit.moves[id] then
 			local fresh = workspace:FindFirstChild("Performer")
-			local model = performer(race)
+			local model = performer(race, SixBody.wanted(player))
 			if model then
 				if model ~= fresh then
 					-- the clients have to see the body before they can pose it

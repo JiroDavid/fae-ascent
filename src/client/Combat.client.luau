@@ -34,6 +34,7 @@ local AimMode = require(script.Parent:WaitForChild("AimMode"))
 local Bolts = require(script.Parent:WaitForChild("Bolts"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local ComboView = require(script.Parent:WaitForChild("ComboView"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
@@ -1104,6 +1105,7 @@ local function frame(dt: number)
 		if rig and base and loco > 0 then
 			stance = base
 			wear(Rig.solve(rig, base), loco)
+			Body6.ground(rig)
 		end
 		return
 	end
@@ -1142,6 +1144,7 @@ local function frame(dt: number)
 			if rig and base and loco > 0 then
 				stance = base
 				wear(Rig.solve(rig, base), loco)
+				Body6.ground(rig)
 			end
 		end
 		return

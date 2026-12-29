@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Gaits = require(Shared.Data.Gaits)
 local Gait = require(Shared.Rules.Gait)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
 local WALK, RUN = 18, 36
@@ -109,6 +110,13 @@ local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pos
 		self.way = self.way:Lerp(now.way.Unit, 1 - math.exp(-dt * 11))
 	end
 
+	Body6.loco(rig, {
+		still = self.still,
+		pace = self.pace,
+		speed = now.speed,
+		ahead = math.clamp((-self.way.Z - 0.6) * 5, 0, 1),
+		dt = dt,
+	})
 	local joint = rig.joints.Root.instance
 	local from = joined[joint]
 	if from then

@@ -18,6 +18,16 @@ Dodge.BUFFER = 0.2
 -- how far a body may have come on the server before the roll stops protecting: uneven connections and falling included
 local SLACK = 7
 
+-- a roll of six stiff blocks is read by its one full turn and gets the time for it (roll in art/combat/r6/moves6.py).
+-- Only for the machine that moves the body: the server's protection stays what it is, and a longer pause is no cheat
+local QUICK = { LENGTH = Dodge.LENGTH, DISTANCE = Dodge.DISTANCE, EXIT = Dodge.EXIT, COOLDOWN = Dodge.COOLDOWN }
+local READABLE = { LENGTH = 38 / 60, DISTANCE = 14, EXIT = 28 / 60, COOLDOWN = 0.8 }
+function Dodge.readable(on: boolean)
+	local from = if on then READABLE else QUICK
+	Dodge.LENGTH, Dodge.DISTANCE = from.LENGTH, from.DISTANCE
+	Dodge.EXIT, Dodge.COOLDOWN = from.EXIT, from.COOLDOWN
+end
+
 export type State = { at: number, due: number }
 
 function Dodge.new(): State

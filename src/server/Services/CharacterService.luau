@@ -15,6 +15,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local ArmourAssets = require(script.Parent.ArmourAssets)
 local PlayerData = require(script.Parent.PlayerDataService)
 local NpcRigService = require(script.Parent.NpcRigService)
+local SixBody = require(script.Parent.SixBody)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
 
 local VIOLET = Color3.fromRGB(150, 70, 255)
@@ -84,6 +85,11 @@ type Finish = { hue: Color3?, upgrade: number }
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
+	-- a six block body has its weapons on joints of their own
+	if char:GetAttribute("Body6") then
+		right = (char:FindFirstChild("RightGrip") or right) :: BasePart
+		left = (char:FindFirstChild("LeftGrip") or left) :: BasePart
+	end
 	local function attach(p: BasePart, offset: CFrame, hand: BasePart)
 		p.Anchored = false
 		p.CanCollide = false
@@ -223,6 +229,10 @@ function dress(player: Player, char: Model)
 		busy[player] = nil
 		return
 	end
+	if Features.Lab and SixBody.swap(player, char) then
+		busy[player] = nil
+		return
+	end
 	local character = PlayerData.get(player)
 	if character then
 		for _, kind in { "Outfit", "Hair" } do
@@ -234,6 +244,9 @@ function dress(player: Player, char: Model)
 		char:SetAttribute("Armour", armour)
 		-- the thing on the belt makes room for it
 		char:SetAttribute("Belt", nil)
+	end
+	if Features.Lab then
+		SixBody.fit(char, SixBody.wanted(player))
 	end
 	Wardrobe.apply(player, char, if armour ~= "" then armour else nil)
 	busy[player] = nil

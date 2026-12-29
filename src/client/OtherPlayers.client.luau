@@ -19,6 +19,7 @@ local Stance = require(Shared.Rules.Stance)
 local Traverse = require(Shared.Rules.Traverse)
 local ActBody = require(script.Parent:WaitForChild("ActBody"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
@@ -505,6 +506,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		lift(body, rig, weapon, dt)
 		return
 	end
+	Body6.ground(rig)
 	for name, cf in Rig.solve(rig, goal) do
 		local joint = rig.joints[name].instance
 		joint.Transform = if weight >= 1 then cf else joint.Transform:Lerp(cf, weight)

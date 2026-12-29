@@ -73,7 +73,9 @@ function KitDress.restRatio(P: BasePart, name: string): (Vector3, Vector3)
 	local r = KitData.rest[name]
 	local c = Vector3.new(r[1], r[2], r[3])
 	local s = Vector3.new(r[4], r[5], r[6])
-	return c, P.Size / s
+	-- a block with a mesh in it can be bigger than what is seen of it
+	local seen = P:GetAttribute("Seen")
+	return c, (if typeof(seen) == "Vector3" then seen else P.Size) / s
 end
 
 -- a piece that hangs somewhere else than it was made for: the part, the middle of its first mesh there, and its scale

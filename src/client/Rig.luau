@@ -3,6 +3,7 @@
 -- everything is in studs from the middle of the character: +x right, +y up, -z forward, the floor is at -3
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Swings = require(Shared.Data.Swings)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 
 type Joint = { instance: any, c0: CFrame, c1: CFrame }
 -- sides is which of its two solutions every limb used last
@@ -30,6 +31,9 @@ local FOOT = CFrame.new(0, 0.25, 0)
 local Rig = {}
 
 function Rig.new(char: Model): Rig?
+	if char:GetAttribute("Body6") then
+		return Body6.rig(char) :: any
+	end
 	local joints: { [string]: Joint } = {}
 	for _, d in char:GetDescendants() do
 		if d:IsA("Motor6D") then

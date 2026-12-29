@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local Dodge = require(Shared.Rules.Dodge)
 local Traverse = require(Shared.Rules.Traverse)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
@@ -209,6 +210,7 @@ end
 function Traversal.pose(rig: Rig.Rig, root: CFrame): ClipPlayer.Turns?
 	local r, m, h, t = roll, run, hang, tail
 	if r then
+		Body6.roll(rig, r.clip, r.time)
 		return MoveSampler.turns(
 			rig,
 			r.clip,
@@ -492,6 +494,7 @@ end
 
 local function startRoll(now: Now): boolean
 	local clock = os.clock()
+	Dodge.readable(now.char:GetAttribute("Body6") ~= nil)
 	if not Dodge.ready(rolls, clock) or not Traversal.spend(Dodge.COST) then
 		return false
 	end

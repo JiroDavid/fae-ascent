@@ -51,7 +51,9 @@ end
 -- armour: the one to be seen instead of the free clothes, see Look.armour
 function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	local hum = char:WaitForChild("Humanoid") :: Humanoid
-	if not player:HasAppearanceLoaded() then
+	-- only in the lab, see SixBody. No clothes in layers for six blocks
+	local six = hum.RigType == Enum.HumanoidRigType.R6
+	if not six and not player:HasAppearanceLoaded() then
 		player.CharacterAppearanceLoaded:Wait()
 	end
 	local original = originals[player]
@@ -103,6 +105,9 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	local types = Enum.AccessoryType :: any
 	for i, extra in if armoured then {} else outfit.extras do
 		local kind = extra[2]
+		if six and extra[3] then
+			continue
+		end
 		local entry: any = { AssetId = extra[1], AccessoryType = types[kind], IsLayered = extra[3] }
 		if extra[3] then
 			entry.Order, entry.Puffiness = i, 1
@@ -122,6 +127,9 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 			local hand = char:FindFirstChild(side)
 			if hand and hand:IsA("BasePart") then
 				hand.Color = original.HeadColor
+				if six then
+					hand.Transparency = 0
+				end
 			end
 		end
 	end

@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local BladePath = require(Shared.Rules.BladePath)
 local Races = require(Shared.Data.Races)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
@@ -188,6 +189,8 @@ end
 export type Feed = {
 	rig: Rig.Rig,
 	clip: Clip.Clip,
+	race: string?,
+	name: string?,
 	-- the legs of the walk under the move, and how much of them shows
 	under: ClipPlayer.Turns?,
 	share: number,
@@ -215,7 +218,7 @@ function BladeTrail.feed(ribbon: Ribbon, f: Feed)
 	if not weld or not hand then
 		return
 	end
-	local left, size = hand.Name == "LeftHand", blade.Size.Z
+	local left, size = string.sub(hand.Name, 1, 4) == "Left", blade.Size.Z
 	local last = ribbon.rows[#ribbon.rows]
 	local tip = last and last.tip
 	local gap = (f.to - f.from) / math.max(1, math.ceil((f.to - f.from) / f.step - 1e-6))
@@ -225,7 +228,8 @@ function BladeTrail.feed(ribbon: Ribbon, f: Feed)
 			ClipPlayer.walk(turns, f.under, f.share)
 		end
 		local x = (t - f.from) / math.max(f.to - f.from, 1e-6)
-		local at = f.before:Lerp(f.now, x) * reach(f.rig, turns, left, weld.C0)
+		local six = Body6.blade(f.rig, turns, f.race, f.name, t, left)
+		local at = f.before:Lerp(f.now, x) * (if six then six * weld.C0 else reach(f.rig, turns, left, weld.C0))
 		local point = (at * CFrame.new(0, 0, -size / 2)).Position
 		-- the first look has nothing to measure from
 		local speed = if tip then (point - tip).Magnitude / math.max(gap, 1e-4) else 60

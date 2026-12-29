@@ -1,0 +1,45 @@
+local Clips6 = require("../src/shared/Data/Clips6")
+
+local COMBO = { m1_1 = 32, m1_2 = 29, m1_3 = 36, m1_4 = 42, m1_5 = 46 }
+
+return {
+	["every track has whole keys in order, and turns of length one"] = function()
+		for name, clip in Clips6 do
+			for track, flat in clip.tracks do
+				local where = `{name} {track}`
+				assert(#flat > 0 and #flat % 8 == 0, where)
+				local before = -1
+				for i = 1, #flat, 8 do
+					assert(flat[i] > before and flat[i] <= clip.length * 60 + 0.01, where)
+					before = flat[i]
+					local sum = 0
+					for k = 4, 7 do
+						sum += (flat[i + k] / 10000) ^ 2
+					end
+					assert(math.abs(sum - 1) < 0.01, where)
+				end
+			end
+		end
+	end,
+	["a weapon is always in the right hand, the left hand or in nobody's"] = function()
+		for name, clip in Clips6 do
+			for track, runs in clip.hold do
+				assert(clip.tracks[track] and runs[1][1] == 0, `{name} {track}`)
+				for _, run in runs do
+					assert(run[2] == "R" or run[2] == "L" or run[2] == "N", `{name} {track}`)
+				end
+			end
+		end
+	end,
+	["the greatsword combo is as long as the kit's and its idle and sprint are loops"] = function()
+		local kit = require("../src/shared/Data/Kits/cindren")
+		for name in COMBO do
+			local move = kit.moves[`cindren_{name}`] or kit.moves[name]
+			if move then
+				assert(math.abs(move.duration - Clips6[name].length) < 0.02, name)
+			end
+			assert(not Clips6[name].loop, name)
+		end
+		assert(Clips6.idle.loop and Clips6.sprint.loop and Clips6.dagger_idle.loop)
+	end,
+}

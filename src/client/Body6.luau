@@ -1,0 +1,616 @@
+--!strict
+-- the six block body: a torso, a head, two arms and two legs that are stiff, and the weapon on a joint of its own.
+-- lab only for now. A body has it when the server gave it the attribute Body6 (server/Services/SixBody):
+--   "r6"    a real R6 character
+--   "lock"  the R15 character, its fifteen parts held together so that they look and move like six
+-- Everything that poses bodies keeps writing fifteen joints, but into stand-ins (Body6.rig) that move nothing. Once a
+-- frame, after everybody has written, finish() makes six blocks out of them, or plays the move's own clip of
+-- Data/Clips6 when there is one, and writes the real joints. The rules are those of art/combat/r6/body6.py.
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clip = require(Shared.Rules.Clip)
+local Clips6 = require(Shared.Data.Clips6)
+
+type Turns = { [string]: CFrame }
+type Joint = { instance: any, c0: CFrame, c1: CFrame }
+type Rig = { joints: { [string]: Joint }, keys: { [any]: any }, sides: { [any]: number } }
+-- Torso in the space of the root, the rest in the space of the torso; a weapon in the space of the arm that holds it,
+-- "R" or "L", or of the root while nobody does ("N")
+export type Pose = { cf: { [string]: CFrame }, hold: { [string]: string }, grip: number, gripAt: number }
+type Track = { times: { number }, frames: { CFrame } }
+type Loaded = {
+	length: number,
+	loop: boolean,
+	tracks: { [string]: Track },
+	hold: { [string]: { { any } } },
+	grip: { { number } },
+}
+type Loco = { still: number, pace: number, speed: number, ahead: number, dt: number }
+type Real = { instance: any, from: string, to: string, c0: CFrame, c1: CFrame }
+type Body = {
+	char: Model,
+	kind: string,
+	rig: Rig,
+	real: { Real },
+	-- who asked to be drawn this frame, and with what
+	cast: { name: string, time: number, own: number, under: Turns? }?,
+	roll: number?,
+	ground: boolean,
+	loco: Loco?,
+	idle: number,
+	run: number,
+	act: string?,
+	acts: number,
+	key: string,
+	from: Pose?,
+	age: number,
+	blend: number,
+	shown: Pose?,
+	stale: boolean,
+}
+
+local SHOULDER, HIP, REACH = 0.5, -1, 1.3
+local ARM_IN, ARM_OUT, LEG_IN, LEG_OUT, SINK = -0.35, 0.7, -0.75, 0.2, 0.1
+local FLOOR = -3
+local DOWN = -Vector3.yAxis
+-- a cycle of the sprint is drawn for this many studs
+local STRIDE = 16.8
+
+-- the weapons that have an idle and a sprint of their own. acts are played in turn after some quiet
+local OWN: { [string]: { idle: string, sprint: string?, acts: { string }? } } = {
+	greatsword = { idle = "idle", sprint = "sprint" },
+	daggers = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
+}
+local CASTS: { [string]: boolean } = { cindren = true }
+local QUIET, BETWEEN = 3, 4
+
+local Body6 = {}
+
+local bodies: { [Model]: Body } = {}
+
+-- ------------------------------------------------------------ the clips
+local loaded: { [string]: Loaded } = {}
+local function load(name: string): Loaded
+	local found = loaded[name]
+	if found then
+		return found
+	end
+	local raw = Clips6[name]
+	local out: Loaded = { length = raw.length, loop = raw.loop, tracks = {}, hold = raw.hold, grip = raw.grip }
+	for track, flat in raw.tracks do
+		local times, frames = {}, {}
+		for i = 1, #flat, 8 do
+			table.insert(times, flat[i])
+			table.insert(
+				frames,
+				CFrame.new(
+					flat[i + 1] / 1000,
+					flat[i + 2] / 1000,
+					flat[i + 3] / 1000,
+					flat[i + 4] / 10000,
+					flat[i + 5] / 10000,
+					flat[i + 6] / 10000,
+					flat[i + 7] / 10000
+				)
+			)
+		end
+		out.tracks[track] = { times = times, frames = frames }
+	end
+	loaded[name] = out
+	return out
+end
+
+local function holder(runs: { { any } }, frame: number): string
+	local who = runs[1][2]
+	for _, run in runs do
+		if run[1] > frame then
+			break
+		end
+		who = run[2]
+	end
+	return who
+end
+
+function Body6.has(name: string?): boolean
+	return name ~= nil and Clips6[name] ~= nil
+end
+
+function Body6.length(name: string): number
+	return load(name).length
+end
+
+function Body6.sample(name: string, t: number): Pose
+	local clip = load(name)
+	t = if clip.loop then t % clip.length else math.clamp(t, 0, clip.length)
+	local f = t * 60
+	local out: Pose = { cf = {}, hold = {}, grip = 0, gripAt = 0.8 }
+	for track, keys in clip.tracks do
+		local a, b, x = Clip.span(keys.times, f)
+		local runs = clip.hold[track]
+		if runs then
+			-- between the last frame in one hand and the first in the next there is nothing to blend
+			local before, after = holder(runs, keys.times[a]), holder(runs, keys.times[b])
+			if before ~= after then
+				x = 0
+			end
+			out.hold[track] = before
+		end
+		out.cf[track] = if x == 0 then keys.frames[a] else keys.frames[a]:Lerp(keys.frames[b], x)
+	end
+	local grip = clip.grip
+	for i = #grip, 1, -1 do
+		if grip[i][1] <= f then
+			local g, n = grip[i], grip[i + 1] or grip[i]
+			local x = if n[1] > g[1] then math.clamp((f - g[1]) / (n[1] - g[1]), 0, 1) else 0
+			out.grip, out.gripAt = g[2] + (n[2] - g[2]) * x, g[3] + (n[3] - g[3]) * x
+			break
+		end
+	end
+	return out
+end
+
+-- ------------------------------------------------------------ stiff limbs
+local function carried(way: Vector3): CFrame
+	-- the shortest turn from hanging down to there
+	if way.Y > 0.9995 then
+		return CFrame.Angles(math.pi, 0, 0)
+	end
+	local axis = DOWN:Cross(way)
+	if axis.Magnitude < 1e-5 then
+		return CFrame.identity
+	end
+	return CFrame.fromAxisAngle(axis.Unit, DOWN:Angle(way))
+end
+
+-- the block, and the fist at its end turned like the goal. All in the space of the torso
+local function arm(side: number, goal: CFrame): (CFrame, CFrame)
+	local joint = Vector3.new(1.5 * side, SHOULDER, 0)
+	local line = goal.Position - joint
+	local far = line.Magnitude
+	local way = if far > 0.05 then line.Unit else DOWN
+	local slide = math.clamp(far - REACH, ARM_IN, ARM_OUT)
+	local cf = carried(way)
+	-- a side of the fist lies along the handle
+	local handle = cf:VectorToObjectSpace(goal.ZVector)
+	local flat = math.sqrt(handle.X ^ 2 + handle.Z ^ 2)
+	if flat > 0.3 then
+		local quarter = math.pi / 2
+		local a = (math.atan2(handle.X, handle.Z) + quarter / 2) % quarter - quarter / 2
+		cf *= CFrame.Angles(0, a * math.clamp((flat - 0.3) / 0.3, 0, 1), 0)
+	end
+	return cf + joint + way * (slide + 0.5), goal.Rotation + joint + way * (slide + REACH)
+end
+
+-- foot: the sole, in the space of the root; air is 1 for a foot that is not meant for the ground
+local function leg(torso: CFrame, side: number, foot: CFrame, air: number): CFrame
+	local joint = torso * Vector3.new(0.5 * side, HIP, 0)
+	local aim = foot.Position
+	for _ = 1, 3 do
+		local way = (aim - joint).Unit
+		local tilt = math.sqrt(math.max(0, 1 - way.Y ^ 2))
+		aim = foot.Position + Vector3.yAxis * (math.max(0, 0.5 * tilt - SINK) * (1 - air))
+	end
+	local line = aim - joint
+	local slide = math.clamp(line.Magnitude - 2, LEG_IN, LEG_OUT)
+	local way = torso:VectorToObjectSpace(line.Unit)
+	local cf = carried(way)
+	local toe = (torso.Rotation * cf):VectorToObjectSpace(foot.ZVector)
+	cf *= CFrame.Angles(0, math.clamp(math.atan2(toe.X, toe.Z), -0.8, 0.8) * (1 - air), 0)
+	return cf + Vector3.new(0.5 * side, HIP, 0) + way * (slide + 1)
+end
+
+-- ------------------------------------------------------------ fifteen into six
+-- the joints of the blocky R15 body, as in art/combat/rigmath.py
+local STAND: { [string]: { any } } = {
+	Root = { "HumanoidRootPart", "LowerTorso", Vector3.new(0, -1, 0), Vector3.new(0, -0.2, 0) },
+	Waist = { "LowerTorso", "UpperTorso", Vector3.new(0, 0.2, 0), Vector3.new(0, -0.8, 0) },
+	Neck = { "UpperTorso", "Head", Vector3.new(0, 0.8, 0), Vector3.new(0, -0.586, 0) },
+}
+for name, s in { Right = 1, Left = -1 } do
+	STAND[name .. "Shoulder"] =
+		{ "UpperTorso", name .. "UpperArm", Vector3.new(s, 0.563, 0), Vector3.new(-s * 0.5, 0.3943, 0) }
+	STAND[name .. "Elbow"] =
+		{ name .. "UpperArm", name .. "LowerArm", Vector3.new(0, -0.3342, 0), Vector3.new(0, 0.2586, 0) }
+	STAND[name .. "Wrist"] =
+		{ name .. "LowerArm", name .. "Hand", Vector3.new(0, -0.5009, 0), Vector3.new(0, 0.125, 0) }
+	STAND[name .. "Hip"] =
+		{ "LowerTorso", name .. "UpperLeg", Vector3.new(s * 0.5, -0.2, 0), Vector3.new(0, 0.4208, 0) }
+	STAND[name .. "Knee"] =
+		{ name .. "UpperLeg", name .. "LowerLeg", Vector3.new(0, -0.4009, 0), Vector3.new(0, 0.3792, 0) }
+	STAND[name .. "Ankle"] =
+		{ name .. "LowerLeg", name .. "Foot", Vector3.new(0, -0.5472, 0), Vector3.new(0, 0.1019, 0) }
+end
+
+local function forward(turns: Turns): { [string]: CFrame }
+	local at: { [string]: CFrame } = { HumanoidRootPart = CFrame.identity }
+	for _, name in Clip.JOINTS do
+		local s = STAND[name]
+		at[s[2]] = at[s[1]] * CFrame.new(s[3]) * (turns[name] or CFrame.identity) * CFrame.new(-s[4])
+	end
+	return at
+end
+
+function Body6.convert(turns: Turns): Pose
+	local at = forward(turns)
+	local low, up = at.LowerTorso, at.UpperTorso
+	local bottom, top = low * Vector3.new(0, -0.2, 0), up * Vector3.new(0, 0.8, 0)
+	local y = (top - bottom).Unit
+	local z = low.Rotation:Lerp(up.Rotation, 0.7).ZVector
+	z = (z - y * z:Dot(y)).Unit
+	local torso = CFrame.fromMatrix(bottom + y, y:Cross(z), y, z)
+	local head = torso.Rotation:Inverse() * at.Head.Rotation
+	local out: Pose = { cf = { Torso = torso }, hold = { RW = "R", LW = "L" }, grip = 0, gripAt = 0.8 }
+	out.cf.Head = CFrame.new(0, 1, 0) * head * CFrame.new(0, 0.5, 0)
+	for name, side in { R = 1, L = -1 } do
+		local long = if side == 1 then "Right" else "Left"
+		local block, fist = arm(side, torso:ToObjectSpace(at[long .. "Hand"]))
+		out.cf[name .. "A"], out.cf[name .. "W"] = block, block:ToObjectSpace(fist)
+		local sole = at[long .. "Foot"] * CFrame.new(0, -0.15, 0)
+		out.cf[name .. "L"] = leg(torso, side, sole, math.clamp((sole.Y - FLOOR) / 0.6, 0, 1))
+	end
+	return out
+end
+
+-- ------------------------------------------------------------ poses
+local ARM_OF = { R = "RA", L = "LA" }
+
+-- a weapon in the space of the root
+local function weapon(pose: Pose, which: string): CFrame?
+	local cf = pose.cf[which]
+	if not cf then
+		return nil
+	end
+	local limb = ARM_OF[pose.hold[which]]
+	return if limb then pose.cf.Torso * pose.cf[limb] * cf else cf
+end
+
+local function blend(a: Pose, b: Pose, x: number): Pose
+	if x <= 0 then
+		return a
+	elseif x >= 1 then
+		return b
+	end
+	local out: Pose =
+		{ cf = {}, hold = {}, grip = a.grip + (b.grip - a.grip) * x, gripAt = a.gripAt + (b.gripAt - a.gripAt) * x }
+	for name, goal in b.cf do
+		local from = a.cf[name]
+		if name ~= "RW" and name ~= "LW" then
+			out.cf[name] = if from then from:Lerp(goal, x) else goal
+		end
+	end
+	-- two daggers look the same: when both have changed hands, call each by the hand it is in
+	local crossed = a.hold.RW == "L" and a.hold.LW == "R" and b.hold.RW == "R"
+	for _, name in { "RW", "LW" } do
+		local source = if crossed then (if name == "RW" then "LW" else "RW") else name
+		local goal, from = b.cf[name], a.cf[source]
+		if goal then
+			local hold = b.hold[name]
+			if not from or a.hold[source] == hold then
+				out.cf[name], out.hold[name] = if from then from:Lerp(goal, x) else goal, hold
+			else
+				local p, q = weapon(a, source), weapon(b, name)
+				out.cf[name], out.hold[name] = (p :: CFrame):Lerp(q :: CFrame, x), "N"
+			end
+		elseif from then
+			out.cf[name], out.hold[name] = from, a.hold[source]
+		end
+	end
+	return out
+end
+Body6.blend = blend
+
+-- the other hand stays on the handle, also halfway between two poses
+local function hold(pose: Pose)
+	local held = weapon(pose, "RW")
+	if pose.grip <= 0.02 or not held then
+		return
+	end
+	local goal = pose.cf.Torso:ToObjectSpace(held * CFrame.new(0, 0, pose.gripAt))
+	local block = arm(-1, goal)
+	pose.cf.LA = pose.cf.LA:Lerp(block, pose.grip)
+end
+
+local function legsOf(pose: Pose, under: Pose, share: number)
+	if share <= 0 then
+		return
+	end
+	local torso = pose.cf.Torso
+	for name, side in { RL = 1, LL = -1 } do
+		local sole = under.cf.Torso * under.cf[name] * CFrame.new(0, -1, 0)
+		local flat = CFrame.new(sole.Position) * CFrame.Angles(0, select(2, sole:ToEulerAnglesYXZ()), 0)
+		local walked = leg(torso, side, flat, 1)
+		pose.cf[name] = pose.cf[name]:Lerp(walked, share)
+	end
+end
+
+-- ------------------------------------------------------------ bodies
+-- where the pieces of a real body are in a block: from the middle of the block to the middle of the piece
+local function realOf(char: Model, kind: string): { Real }?
+	local out: { Real } = {}
+	for _, d in char:GetDescendants() do
+		local c0: CFrame?, c1: CFrame? = nil, nil
+		if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			c0, c1 = d.C0, d.C1
+		elseif d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+			c0, c1 = d.Attachment0.CFrame, d.Attachment1.CFrame
+		end
+		if c0 and c1 then
+			local joint = d :: any
+			table.insert(out, { instance = joint, from = joint.Part0.Name, to = joint.Part1.Name, c0 = c0, c1 = c1 })
+		end
+	end
+	return if #out >= (if kind == "lock" then 17 else 8) then out else nil
+end
+
+local function standIn(char: Model): Rig
+	local folder = Instance.new("Folder")
+	folder.Name = "StandIn"
+	local joints: { [string]: Joint } = {}
+	for name, s in STAND do
+		local motor = Instance.new("Motor6D")
+		motor.Name = "Stand" .. name
+		motor.C0, motor.C1 = CFrame.new(s[3]), CFrame.new(s[4])
+		motor.Parent = folder
+		joints[name] = { instance = motor, c0 = motor.C0, c1 = motor.C1 }
+	end
+	folder.Parent = char
+	return { joints = joints, keys = {}, sides = {} }
+end
+
+-- the stand-ins of a body, nothing when it is an ordinary one
+function Body6.rig(char: Model): Rig?
+	local kind = char:GetAttribute("Body6")
+	if type(kind) ~= "string" then
+		return nil
+	end
+	local found = bodies[char]
+	if found then
+		return found.rig
+	end
+	local real = realOf(char, kind)
+	if not real then
+		return nil
+	end
+	local body: Body = {
+		char = char,
+		kind = kind,
+		rig = standIn(char),
+		real = real,
+		ground = false,
+		idle = 0,
+		run = 0,
+		acts = 0,
+		key = "",
+		age = 0,
+		blend = 0,
+		stale = false,
+	}
+	bodies[char] = body
+	-- new clothes may bring new joints
+	char.DescendantAdded:Connect(function(d)
+		if
+			(d:IsA("Motor6D") or d:IsA("AnimationConstraint"))
+			and not d:IsDescendantOf(body.rig.joints.Root.instance.Parent)
+		then
+			body.stale = true
+		end
+	end)
+	char.AncestryChanged:Connect(function()
+		if not char:IsDescendantOf(workspace) then
+			bodies[char] = nil
+		end
+	end)
+	return body.rig
+end
+
+local function bodyOf(rig: any): Body?
+	local folder = rig.joints.Root.instance.Parent
+	local char = folder and folder.Parent
+	return if char then bodies[char] else nil
+end
+
+function Body6.is(rig: any): boolean
+	return bodyOf(rig) ~= nil
+end
+
+-- a move of a kit is at this second of its clip. own: 0 leaves the legs to under
+function Body6.cast(rig: any, race: string?, name: string?, t: number, own: number, under: Turns?)
+	local body = bodyOf(rig)
+	if body and race and CASTS[race] and Body6.has(name) then
+		body.cast = { name = name :: string, time = t, own = own, under = under }
+	end
+end
+
+function Body6.roll(rig: any, clip: string, t: number)
+	local body = bodyOf(rig)
+	if body and clip == "roll_f" then
+		body.roll = t
+	end
+end
+
+-- what Locomotion does with this body, and that nobody drew anything over it
+function Body6.loco(rig: any, loco: Loco)
+	local body = bodyOf(rig)
+	if body then
+		body.loco = loco
+	end
+end
+function Body6.ground(rig: any)
+	local body = bodyOf(rig)
+	if body then
+		body.ground = true
+	end
+end
+
+-- where the blade is held in the space of the root, for its ribbon
+function Body6.blade(rig: any, turns: Turns, race: string?, name: string?, t: number, left: boolean): CFrame?
+	if not bodyOf(rig) then
+		return nil
+	end
+	local pose = if race
+			and CASTS[race]
+			and Body6.has(name)
+		then Body6.sample(name :: string, t)
+		else Body6.convert(turns)
+	return weapon(pose, if left then "LW" else "RW")
+end
+
+local function smooth(x: number): number
+	return x * x * (3 - 2 * x)
+end
+
+local function turnsOf(body: Body): Turns
+	local out: Turns = {}
+	for name, joint in body.rig.joints do
+		out[name] = joint.instance.Transform
+	end
+	return out
+end
+
+-- standing and sprinting have clips, walking is worked out from the old steps
+local function moving(body: Body, loco: Loco): Pose
+	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
+	local own = OWN[(owner:GetAttribute("WeaponType") :: string?) or ""]
+	local pose: Pose? = nil
+	local pace = if own and own.sprint then loco.pace * loco.ahead else 0
+	body.run += loco.speed * loco.dt / STRIDE
+	if loco.still < 1 and (pace < 1 or not own) then
+		pose = Body6.convert(turnsOf(body))
+	end
+	if own and own.sprint and pace > 0 and loco.still < 1 then
+		local fast = Body6.sample(own.sprint, body.run % 1 * Body6.length(own.sprint))
+		pose = if pose then blend(pose, fast, smooth(pace)) else fast
+	end
+	if not own then
+		return pose or Body6.convert(turnsOf(body))
+	end
+	if loco.still <= 0 then
+		body.idle, body.act, body.acts = 0, nil, 0
+		return pose :: Pose
+	end
+	body.idle += loco.dt
+	local act = body.act
+	local rest: Pose
+	if act then
+		rest = Body6.sample(act, body.idle)
+		if body.idle >= Body6.length(act) then
+			body.act, body.idle = nil, 0
+		end
+	else
+		rest = Body6.sample(own.idle, body.idle)
+		-- an act begins where the idle is at its start, so nothing jumps
+		local length = Body6.length(own.idle)
+		local round = body.idle % length
+		if
+			own.acts
+			and loco.still >= 1
+			and body.idle > (if body.acts == 0 then QUIET else BETWEEN)
+			and round < 0.05
+		then
+			body.act = own.acts[body.acts % #own.acts + 1]
+			body.acts += 1
+			body.idle = 0
+		end
+	end
+	return if pose then blend(pose, rest, smooth(loco.still)) else rest
+end
+
+local BLEND: { [string]: number } = { cast = 0.05, roll = 0.05, ground = 0.12, other = 0.08 }
+
+local function put(body: Body, pose: Pose)
+	local torso = pose.cf.Torso
+	local at: { [string]: CFrame } = { HumanoidRootPart = CFrame.identity }
+	at.RightGrip = weapon(pose, "RW") or torso
+	at.LeftGrip = weapon(pose, "LW") or torso * pose.cf.LA * CFrame.new(0, -0.8, 0)
+	if body.kind == "lock" then
+		at.UpperTorso, at.LowerTorso = torso * CFrame.new(0, 0.2, 0), torso * CFrame.new(0, -0.8, 0)
+		at.Head = torso * pose.cf.Head * CFrame.new(0, 0.086, 0)
+		for short, long in { R = "Right", L = "Left" } do
+			local block = torso * pose.cf[short .. "A"]
+			at[long .. "UpperArm"] = block * CFrame.new(0, 0.3687, 0)
+			at[long .. "LowerArm"] = block * CFrame.new(0, -0.2241, 0)
+			at[long .. "Hand"] = block * CFrame.new(0, -0.85, 0)
+			block = torso * pose.cf[short .. "L"]
+			at[long .. "UpperLeg"] = block * CFrame.new(0, 0.5792, 0)
+			at[long .. "LowerLeg"] = block * CFrame.new(0, -0.2009, 0)
+			at[long .. "Foot"] = block * CFrame.new(0, -0.85, 0)
+		end
+	else
+		at.Torso, at.Head = torso, torso * pose.cf.Head
+		at["Right Arm"], at["Left Arm"] = torso * pose.cf.RA, torso * pose.cf.LA
+		at["Right Leg"], at["Left Leg"] = torso * pose.cf.RL, torso * pose.cf.LL
+	end
+	for _, joint in body.real do
+		local a, b = at[joint.from], at[joint.to]
+		if a and b then
+			joint.instance.Transform = joint.c0:Inverse() * a:Inverse() * b * joint.c1
+		end
+	end
+end
+
+-- after everybody has written the stand-ins. drawn: somebody with more say than the attack and the ground poses the body
+function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
+	local body = bodyOf(rig)
+	if not body then
+		return
+	end
+	if body.stale then
+		body.real = realOf(body.char, body.kind) or body.real
+		body.stale = false
+	end
+	local cast, loco = body.cast, body.loco
+	local pose: Pose
+	local key, kind = "other", "other"
+	if rolls and body.roll and Body6.has("roll") then
+		pose = Body6.sample("roll", body.roll)
+		key, kind = "roll", "roll"
+	elseif not drawn and cast then
+		pose = Body6.sample(cast.name, cast.time)
+		if cast.own < 1 and cast.under then
+			legsOf(pose, Body6.convert(cast.under), 1 - cast.own)
+		end
+		key, kind = cast.name, "cast"
+	elseif not drawn and loco and body.ground then
+		pose = moving(body, loco)
+		key, kind = "ground", "ground"
+	else
+		pose = Body6.convert(turnsOf(body))
+	end
+	if key ~= body.key then
+		body.key, body.from, body.age = key, body.shown, 0
+		body.blend = BLEND[kind]
+		if kind ~= "ground" then
+			body.idle, body.act, body.acts = 0, nil, 0
+		end
+	end
+	body.age += dt
+	local from = body.from
+	if from and body.age < body.blend then
+		pose = blend(from, pose, smooth(body.age / body.blend))
+	end
+	hold(pose)
+	body.shown = pose
+	put(body, pose)
+	body.cast, body.roll, body.ground, body.loco = nil, nil, false, nil
+end
+
+-- draws a pose as it is, for the lab's stage
+function Body6.show(rig: any, pose: Pose)
+	local body = bodyOf(rig)
+	if body then
+		hold(pose)
+		put(body, pose)
+	end
+end
+
+-- bodies of others: whoever poses them has no last word, so they get theirs here
+function Body6.others(mine: Model?, dt: number)
+	for char, body in bodies do
+		if char ~= mine and not char:GetAttribute("Stage6") then
+			Body6.finish(body.rig, dt, body.cast == nil and not body.ground, false)
+		end
+	end
+end
+
+return Body6

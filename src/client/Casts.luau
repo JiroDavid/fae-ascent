@@ -25,6 +25,7 @@ local Net = require(Shared.Net)
 local Client = script.Parent
 local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 local Bolts = require(Client:WaitForChild("Bolts"))
+local Body6 = require(Client:WaitForChild("Body6"))
 local ClipPlayer = require(Client:WaitForChild("ClipPlayer"))
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
@@ -728,6 +729,8 @@ local function feed(
 				BladeTrail.feed(one, {
 					rig = rig,
 					clip = clip,
+					race = cast.rule.kit,
+					name = cast.rule.clip,
 					under = under,
 					share = share,
 					from = math.max(shown, cut.from),
@@ -812,6 +815,7 @@ function Casts.step(
 	local out: ClipPlayer.Turns?
 	if cast.clip then
 		out = ClipPlayer.sample(cast.clip, cast.shown)
+		Body6.cast(rig, cast.rule.kit, cast.rule.clip, cast.shown, own, under)
 		if under then
 			ClipPlayer.walk(out, under, 1 - own)
 		end

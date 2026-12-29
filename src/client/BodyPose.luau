@@ -12,11 +12,14 @@ local player = Players.LocalPlayer
 -- the engine does not promise in which order the handlers of an event run. One is connected before every other script
 -- and one after them, and whichever of the two turned out to run last does the work, so nobody writes after it
 local run: ((number) -> ())? = nil
+-- makes six blocks out of the fifteen joints of bodies that have only six
+local settle: (number) -> () = function() end
 local last, seen = 1, 1
 local function call(which: number, dt: number)
 	seen = which
 	if which == last and run then
 		run(dt)
+		settle(dt)
 	end
 end
 RunService.PreSimulation:Connect(function(dt: number)
@@ -39,6 +42,7 @@ end
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local Clip = require(Shared.Rules.Clip)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
@@ -52,6 +56,16 @@ local from: ClipPlayer.Turns = {}
 local age, length = 0, 0
 
 BodyPose.owner = "ground" :: BodyOwner.Owner
+
+-- the attack and the ground may have clips of their own for a six block body, all others are worked out
+local OWN = { attack = true, recover = true, ground = true }
+settle = function(dt: number)
+	local mine = rig
+	if mine then
+		Body6.finish(mine, dt, not OWN[BodyPose.owner], BodyPose.owner == "roll")
+	end
+	Body6.others(rigOf, dt)
+end
 
 function BodyPose.rig(): Rig.Rig?
 	return rig
