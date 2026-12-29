@@ -1,3 +1,5 @@
+local fs = require("@lune/fs")
+
 local FinisherMoves = require("../src/shared/Data/FinisherMoves")
 local Finisher = require("../src/shared/Rules/Finisher")
 local Mobs = require("../src/shared/Data/Mobs")
@@ -138,5 +140,26 @@ return {
 			assert(left[1] < 0, "somebody stands on the right")
 			assert(Finisher.view(far, height, -1, open)[1] < 0, "no needless way across")
 		end
+	end,
+	["one that was broken off protects nobody again and again"] = function()
+		assert(Finisher.rested(nil, 5))
+		assert(not Finisher.rested(10, 10) and not Finisher.rested(10, 10 + Finisher.REST - 0.1))
+		assert(Finisher.rested(10, 10 + Finisher.REST) and Finisher.REST >= 3)
+		local source = fs.readFile("src/server/Services/FinisherService.luau")
+		local stop = string.match(source, "local function stop%(.-\nend\n") :: string
+		assert(string.find(stop, "broke[run.player] = now()", 1, true), "stop does not write it down")
+		local ask = string.match(source, "local function ask%(.-\nend\n") :: string
+		local rested = string.find(ask, "Finisher.rested(broke[player], now())", 1, true)
+		local reserve = string.find(ask, "mobs.reserve(", 1, true)
+		assert(rested and reserve and rested < reserve, "ask does not look at it first")
+		local leaving = string.match(source, "PlayerRemoving:Connect(.-)\n\tend%)") :: string
+		local stopped, cleared = string.find(leaving, "stop(run)", 1, true), string.find(leaving, "broke[player] = nil")
+		cleared = cleared or string.find(leaving, "broke[player] = nil, nil, nil", 1, true)
+		assert(stopped and cleared and stopped < cleared, "somebody who left stays in the list")
+	end,
+	["letting go of an enemy late does not take it from a newer finisher"] = function()
+		local source = fs.readFile("src/server/Services/FinisherService.luau")
+		local stop = string.match(source, "local function stop%(.-\nend\n") :: string
+		assert(string.find(stop, "if not held%(run.model%) then%s+mobs.release%("))
 	end,
 }

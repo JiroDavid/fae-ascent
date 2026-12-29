@@ -53,6 +53,8 @@ local mobs: Holder
 local runs: { [Player]: Run } = {}
 local asked: { [Player]: { number } } = {}
 local done: { [Player]: { number } } = {}
+-- when somebody's last one was broken off
+local broke: { [Player]: number } = {}
 local remote: RemoteEvent
 
 local function now(): number
@@ -91,16 +93,30 @@ local function over(run: Run)
 	end
 end
 
+-- is somebody in the middle of one with this enemy
+local function held(model: Model): boolean
+	for _, run in runs do
+		if run.model == model then
+			return true
+		end
+	end
+	return false
+end
+
 -- broken off: he fell, left or is somewhere else. The enemy gets up
 local function stop(run: Run)
 	if runs[run.player] ~= run then
 		return
 	end
 	over(run)
+	broke[run.player] = now()
 	tell(run.at, "stop", run.char, run.model)
 	-- a moment later, so nobody is hit by it in the same breath
 	task.delay(0.5, function()
-		mobs.release(run.model, run.player)
+		-- a newer one with the same enemy keeps it
+		if not held(run.model) then
+			mobs.release(run.model, run.player)
+		end
 	end)
 end
 
@@ -141,6 +157,8 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	local root, own = body(player.Character)
 	local target, character = model:FindFirstChildOfClass("Humanoid"), PlayerData.get(player)
 	if not folder or model.Parent ~= folder or not data or not root or not own or not target or runs[player] then
+		return false
+	elseif not Finisher.rested(broke[player], now()) then
 		return false
 	elseif not character or character.weapon.id == "" then
 		return false
@@ -255,7 +273,8 @@ function FinisherService.start(holder: Holder)
 		if run then
 			stop(run)
 		end
-		asked[player], done[player] = nil, nil
+		-- after stop, which writes it down
+		asked[player], done[player], broke[player] = nil, nil, nil
 	end)
 	PlayerGuard.provide(FinisherService.protects)
 end

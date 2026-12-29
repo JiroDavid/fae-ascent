@@ -29,6 +29,8 @@ Finisher.SAFE = 0.2
 Finisher.EARLY = 0.25
 -- so many in so many seconds, and the next one is short
 Finisher.OFTEN, Finisher.WITHIN = 3, 20
+-- seconds after one that was broken off before he may start another, or breaking them off would protect him for good
+Finisher.REST = 3
 -- of the held contact the short version keeps this much
 Finisher.KEEP = 0.15
 -- share of its full health that a kneeling enemy loses when it is not weak enough to die
@@ -38,6 +40,11 @@ Finisher.TURN, Finisher.ROUND = 60, 60
 
 function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss"
 	return if boss then "boss" elseif height >= 6 then "big" else "small"
+end
+
+-- broke: when his last one was broken off
+function Finisher.rested(broke: number?, now: number): boolean
+	return broke == nil or now - broke >= Finisher.REST
 end
 
 -- how much of the clip the short version leaves out
