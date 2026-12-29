@@ -86,11 +86,15 @@ def main(args):
     report(kind, skeleton, clips)
     if "--check" in args:
         return
-    text = S.lua(kind, clips)
-    assert len(text) < 199000, len(text)
-    with open(os.path.join(CLIPS, kind + ".luau"), "w", newline="\n") as f:
-        f.write(text)
-    print(f"{kind}: {len(clips)} clips, {len(text)} characters")
+    texts = S.files(kind, clips)
+    for name, text in texts.items():
+        with open(os.path.join(CLIPS, name + ".luau"), "w", newline="\n") as f:
+            f.write(text)
+    old = len(texts) + 1
+    while old > 1 and os.path.exists(os.path.join(CLIPS, f"{kind}_{old}.luau")):
+        os.remove(os.path.join(CLIPS, f"{kind}_{old}.luau"))
+        old += 1
+    print(f"{kind}: {len(clips)} clips, " + ", ".join(f"{n} {len(t)}" for n, t in texts.items()) + " characters")
 
 
 if __name__ == "__main__":

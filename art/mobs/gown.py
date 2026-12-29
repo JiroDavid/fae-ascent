@@ -12,9 +12,9 @@ from biped import LOOPS, about
 N = 10
 
 
-def ring(turns=0, tight=40, first=-14, drop=-62):
-    """Lies round her feet, from the right hand forward and to the left."""
-    return [(360 * turns - 62, drop)] + [(360 * turns + first + tight * i, -12) for i in range(N - 1)]
+def ring(turns=0, tight=31, first=-112, drop=-62):
+    """Lies at her right side and round behind her, so nobody in front of her stands in it."""
+    return [(360 * turns - 100, drop)] + [(360 * turns + first - tight * i, -12) for i in range(N - 1)]
 
 
 def ahead(yaw=0, pitch=-4, sag=0):
@@ -28,7 +28,7 @@ def cobra(yaw=0, base=100, curl=9, first=None):
 
 def coil(yaw=0, step=60, pitch=12, first=-20):
     """Climbs round her like a spring."""
-    return [(yaw - 60, first)] + [(yaw + step * i, pitch) for i in range(N - 1)]
+    return [(-yaw - 105, first)] + [(-yaw - 130 - step * i, pitch) for i in range(N - 1)]
 
 
 def trail(t=0, swing=16, yaw=180):
