@@ -97,7 +97,7 @@ local function launch(
 	kind: Kind?,
 	item: string?,
 	drop: number
-): (Orb, Trail)
+): (Orb, Trail, ImageLabel)
 	part.Name = "Orb"
 
 	-- a glow no wider than a hand, so ten in a heap stay ten things
@@ -137,7 +137,7 @@ local function launch(
 	}
 	part:PivotTo(pose(orb))
 	table.insert(orbs, orb)
-	return orb, trail
+	return orb, trail, halo
 end
 
 -- how long the lights hang over the body before they leave, one after the other
@@ -148,8 +148,24 @@ local function spawnLight(position: Vector3, floor: number, drop: number, turn: 
 	part.Size, part.Transparency = Vector3.one * 0.2, 1
 	part.CFrame = CFrame.new(position)
 	part.Parent = workspace
-	local orb, trail = launch(part, position, floor, COLOURS.xp, 1, "xp", nil, drop)
-	trail.LightEmission, trail.Lifetime = 0.6, 0.28
+	local orb, trail, halo = launch(part, position, floor, COLOURS.xp, 1.5, "xp", nil, drop)
+	-- there is no body in it, so the light itself has to carry over sunlit grass
+	halo.ImageTransparency = 0
+	local core = halo:Clone()
+	core.AnchorPoint, core.Position, core.Size =
+		Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.55, 0.55)
+	core.ImageColor3 = CREAM
+	core.Parent = halo
+	local top, bottom = trail.Attachment0 :: Attachment, trail.Attachment1 :: Attachment
+	top.Position, bottom.Position = Vector3.new(0, 0.17, 0), Vector3.new(0, -0.17, 0)
+	trail.Color = ColorSequence.new(CREAM, COLOURS.xp)
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.2, 1),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	trail.LightEmission, trail.Lifetime = 0.4, 0.3
 	local angle = turn * math.pi * 2 + math.random() * 0.6
 	orb.velocity = Vector3.new(math.cos(angle) * 7, 9 + math.random() * 3, math.sin(angle) * 7)
 	orb.wait = HANG + turn * APART * 5
