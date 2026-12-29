@@ -40,6 +40,8 @@ export type Attack = {
 	damage: number,
 	-- how the player it hits should take it
 	blow: "light" | "heavy",
+	-- throws whoever it hits to the ground, see Rules/Knock. Only the heaviest blow of a boss and the slam of the oni
+	knock: boolean?,
 	shape: Shape,
 	-- the body itself travels. A leap covers only the way to its target, a charge always runs all of it
 	travel: { from: number, to: number, distance: number }?,
@@ -207,6 +209,7 @@ local Mobs: { [string]: Mob } = {
 				cooldown = 7,
 				damage = 1.8,
 				blow = "heavy",
+				knock = true,
 				shape = { kind = "circle", ahead = 5, radius = 6 },
 				armour = true,
 				weight = 2,
@@ -530,6 +533,7 @@ local Mobs: { [string]: Mob } = {
 				cooldown = 9,
 				damage = 1.7,
 				blow = "heavy",
+				knock = true,
 				shape = { kind = "circle", ahead = 1.5, radius = 6 },
 				travel = { from = 0.95, to = 1.45, distance = 48 },
 				armour = true,
@@ -691,6 +695,7 @@ local Mobs: { [string]: Mob } = {
 				cooldown = 34,
 				damage = 2.4,
 				blow = "heavy",
+				knock = true,
 				shape = { kind = "circle", ahead = 0, radius = 32 },
 				open = 5,
 				weight = 2,

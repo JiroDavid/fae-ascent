@@ -10,6 +10,7 @@ AnalyticsLog.start()
 task.spawn(require(Services.ItemAssets).start)
 require(Services.CharacterService).start()
 require(Services.BeatenService).start()
+require(Services.KnockService).start()
 require(Services.CampService).start()
 -- the client's movement waits for its remote, so it runs with and without combat
 require(Services.DodgeService).start()

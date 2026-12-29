@@ -204,7 +204,7 @@ def forge():
     hold = ((-0.5, -0.62, -1.36), (0.5, -0.1, -0.85), (0.1, 0.95, 0.1))
     up, down = free(0.95, 1.0, -0.95, (0.0, 0.8, 0.6)), ((0.7, -0.52, -1.24), (-0.42, -0.3, -0.85), None)
     c.key(14, "inout", left=hold, right=up, hips=(0, -0.12, 0.05, 1, -8, 0), chest=(1, -8, 0), head=(-14, 6, 0))
-    for f, deep in ((22, 0), (44, 0), (68, 5)):
+    for f, deep in ((22, 0), (44, 0), (68, 2)):
         c.key(f - 4, "inout", right=up, left=hold, chest=(1 + deep, -8 - deep, 0), hips=(0, -0.1, 0.05, 1, -8, 0))
         c.key(f, "strike", right=down, chest=(-12 - deep, 6, 0), hips=(0, -0.2 - deep * 0.02, -0.06, -6 - deep, 2, 0), left=hold)
         c.key(f + 5, "out", right=((0.78, -0.2, -1.25), (-0.38, 0.05, -0.9), None), chest=(-10 - deep, 5, 0), left=hold)
@@ -275,6 +275,23 @@ def beaten():
     c.key(85, "in", **LIE)
     c.key(96, "linear", left=LIE_L, right=LIE_R, **LIE, **FLAT)
     c.mark("drop", 7).mark("knees", 29).mark("ground", 74)
+    return c
+
+
+# thrown down: the ground takes his feet away. f4 they leave it   f13 highest, the legs behind him, the arms reach for the
+# ground   f30 it has him   f33 a small bounce   f36 still, as rise_up begins
+def knocked():
+    c = Move("knocked", "blade", 36)
+    c.key(0, gaze=0, right_tucked=0, left_tucked=0, **STAND)
+    c.key(4, "out", hips=(0, 0.15, 0.2, -20, 4, 0), chest=(16, 6, 0), head=(14, 0, 0), right=free(1.75, 0.5, -0.6, (0.4, 0.5, -0.75)),
+          left=free(-1.7, 0.55, -0.7, (-0.3, 0.3, -0.9)), right_foot=(0.55, 0.5, 0.2, -10, 40), left_foot=(-0.55, 0.45, 0.25, 8, 40))
+    c.key(13, "out", hips=(0.05, 0.55, 0.0, -56, 8, 2), chest=(14, 4, 0), head=(20, 10, 0), right=free(1.45, 0.4, -1.45, (0.2, 0.2, -0.95)),
+          left=free(-1.4, 0.45, -1.45, (-0.2, 0.2, -0.95)), right_foot=(0.65, 2.2, 1.7, -8, 66), left_foot=(-0.7, 2.0, 1.4, 10, 66))
+    c.key(12, right_tuck=FLAT["right_tuck"], left_tuck=FLAT["left_tuck"])
+    c.key(30, "in", left=LIE_L, right=LIE_R, **LIE, **FLAT)
+    c.key(33, "out", hips=(0.1, -1.18, -0.5, -85, 12, 3), chest=(8, 6, 0), head=(8, 58, 0))
+    c.key(36, "in", left=LIE_L, right=LIE_R, **LIE, **FLAT)
+    c.mark("ground", 30)
     return c
 
 
@@ -433,7 +450,7 @@ def climb():
     return c
 
 
-CLIPS = [drink, eat, take, talk, look, pick, mine, forge, fish, beaten, rise_up, level_up, sit, aboard, swim, tread, climb]
+CLIPS = [drink, eat, take, talk, look, pick, mine, forge, fish, beaten, knocked, rise_up, level_up, sit, aboard, swim, tread, climb]
 
 
 def load(names=()):

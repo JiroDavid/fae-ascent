@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local Dodge = require(Shared.Rules.Dodge)
+local Knock = require(Shared.Rules.Knock)
 local Status = require(Shared.Rules.Status)
 local Sprint = require(Shared.Rules.Sprint)
 local Traverse = require(Shared.Rules.Traverse)
@@ -21,6 +22,7 @@ local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local Beaten = require(script.Parent:WaitForChild("Beaten"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
+local Knocked = require(script.Parent:WaitForChild("Knocked"))
 local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
@@ -191,6 +193,7 @@ local function claims(char: Model): BodyOwner.Claims
 	end
 	local out: BodyOwner.Claims = {
 		finisher = char:GetAttribute("Finisher") == true,
+		knocked = Knocked.of(char) ~= nil,
 		hurt = staggered(),
 		recover = fight == "recover" and not cut,
 		-- a raised shield counts as an attack for Combat, but whoever holds it may roll out from behind it
@@ -239,6 +242,11 @@ local function pressJump()
 		return
 	end
 	local root, hum = at.root, at.hum
+	local lying = Knocked.of(at.char)
+	if lying then
+		lying.wish = true
+		return
+	end
 	if hum.Sit or Acts.whole() and not at.grounded then
 		-- the engine gets him off a seat and up in the water
 		return
@@ -290,6 +298,7 @@ local function startDash()
 	local at = now
 	if
 		not at
+		or Knocked.of(at.char)
 		or at.hum.Health <= 0
 		or Traversal.busy()
 		or Finishers.busy()
@@ -316,6 +325,10 @@ end
 dash.Pressed:Connect(startDash)
 
 local function startRoll()
+	local lying = now and Knocked.of(now.char)
+	if lying and not Traversal.blocked() then
+		lying.wish = true
+	end
 	Traversal.roll()
 end
 roll.Pressed:Connect(startRoll)
@@ -403,6 +416,43 @@ local function landed(root: BasePart, hum: Humanoid, moving: boolean)
 		jumpKeep = -math.huge
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 	end
+end
+
+-- thrown to the ground: he goes where the server said and stays there until he stands or rolls out of it. True while
+-- the stick has nothing to say
+local lay = false
+local function lies(char: Model, root: BasePart, hum: Humanoid, dt: number): boolean
+	local fall, t = Knocked.of(char)
+	if not fall then
+		if lay then
+			lay = false
+			Traversal.face(nil)
+		end
+		return false
+	end
+	local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
+	if hum.MoveDirection.Magnitude > 0.1 and t >= Knock.STANDS then
+		Knocked.stop(char)
+	elseif fall.wish and t >= Knock.AIR and fight ~= "attack" then
+		if stamina >= Dodge.COST * effort() and Traversal.rested() then
+			Knocked.stop(char)
+			Traversal.roll()
+		end
+	end
+	if not Knocked.of(char) then
+		lay = false
+		Traversal.face(nil)
+		return false
+	end
+	lay = true
+	Traversal.face(fall.toward)
+	Traversal.lockJump(hum, true)
+	once, dashTime, flip, jumpKeep = nil, 0, 0, -math.huge
+	local left = (fall.to - root.Position) * FLAT
+	local pace = Knock.pace(left.Magnitude, t, dt)
+	local way = if left.Magnitude > 0.05 then left.Unit * pace else Vector3.zero
+	root.AssemblyLinearVelocity = Vector3.new(way.X, root.AssemblyLinearVelocity.Y, way.Z)
+	return true
 end
 
 local function weaponNow(): string?
@@ -524,14 +574,16 @@ RunService.PreSimulation:Connect(function(dt: number)
 			root.Anchored = true
 		end
 		Acts.drop()
+		Knocked.stop(char)
 		now = nil
 		return
 	end
 	local finishing = char:GetAttribute("Finisher") == true
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air and not Traversal.busy() and not finishing
+	local lying = not finishing and lies(char, root, hum, dt)
 	local velocity = root.AssemblyLinearVelocity
 	local flat = velocity * FLAT
-	local move = hum.MoveDirection * FLAT
+	local move = if lying then Vector3.zero else hum.MoveDirection * FLAT
 	local moving = move.Magnitude > 0.1
 	if stamina <= 1 then
 		exhausted = true
@@ -575,7 +627,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			char:GetAttribute("S_speed_until") :: number?,
 			workspace:GetServerTimeNow()
 		))
-		* (if wall or Acts.still() or (down and open and down.time < open) then 0 else 1)
+		* (if lying or wall or Acts.still() or (down and open and down.time < open) then 0 else 1)
 
 	if Traversal.blocked() then
 		jumpKeep = -math.huge
@@ -809,6 +861,8 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 	)
 	if owner == "finisher" then
 		return Finishers.pose(at.char, rig)
+	elseif owner == "knocked" then
+		return Knocked.pose(at.char, weapon)
 	elseif owner == "roll" or (owner == "traversal" and Traversal.owner() == "traversal") then
 		return Traversal.pose(rig, at.root.CFrame)
 	elseif owner == "traversal" then
@@ -855,6 +909,8 @@ end
 
 Finishers.start()
 Acts.start()
+-- of the others too, OtherPlayers draws them
+Acts.hear("Knocked", Knocked.begin)
 BodyPose.start(function(): BodyOwner.Claims
 	local at = now
 	local char = player.Character

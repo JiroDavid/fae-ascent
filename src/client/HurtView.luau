@@ -27,6 +27,9 @@ end
 
 -- true while the blow still holds the body: nothing new may start
 function HurtView.staggered(): boolean
+	if player:GetAttribute("Down") then
+		return true
+	end
 	local at = player:GetAttribute("HurtAt") :: number?
 	return at ~= nil and os.clock() - at < ((player:GetAttribute("HurtStagger") or 0) :: number)
 end

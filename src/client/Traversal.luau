@@ -156,6 +156,9 @@ local function lockJump(hum: Humanoid, on: boolean)
 	end
 end
 
+-- no jump of the engine; Traversal.step gives it back once the key is up
+Traversal.lockJump = lockJump
+
 -- a new life, or the body belongs to somebody else (a finisher, a blow): whatever was going on is over
 local function guide(point: Vector3?)
 	if guided ~= point then
@@ -517,6 +520,11 @@ local function startRoll(now: Now): boolean
 	return true
 end
 
+-- could a roll begin now, as far as its pause goes
+function Traversal.rested(): boolean
+	return Dodge.ready(rolls, os.clock())
+end
+
 -- the roll key. Too early it is kept for a moment
 function Traversal.roll()
 	if not Traversal.blocked() then
@@ -667,7 +675,7 @@ function Traversal.step(now: Now, dt: number)
 	if now.move.Magnitude > 0.1 then
 		pushed = clock
 	end
-	if now.claims.finisher or now.claims.hurt then
+	if now.claims.finisher or now.claims.knocked or now.claims.hurt then
 		if Traversal.busy() then
 			Traversal.stop(now.hum)
 		end

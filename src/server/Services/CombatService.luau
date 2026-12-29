@@ -25,6 +25,7 @@ local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
 local DodgeService = require(script.Parent.DodgeService)
 local FinisherService = require(script.Parent.FinisherService)
+local KnockService = require(script.Parent.KnockService)
 local Aim = require(ReplicatedStorage.Shared.Rules.Aim)
 local Lunge = require(ReplicatedStorage.Shared.Rules.Lunge)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
@@ -261,6 +262,9 @@ function CombatService.start(_mobs: Folder)
 	DodgeService.onRoll(function(player)
 		interrupt(player, JITTER)
 	end)
+	KnockService.onDown(function(player)
+		interrupt(player, 0)
+	end)
 	-- no late blow here, it could take the enemy from the finisher
 	FinisherService.onStart(function(player)
 		interrupt(player, 0)
@@ -287,7 +291,9 @@ function CombatService.start(_mobs: Folder)
 		ledger = DodgeService.ledger,
 		busy = function(player: Player): boolean
 			local times = lastUsed[player]
-			return FinisherService.busy(player) or (times ~= nil and (times.busyUntil or 0) - JITTER > os.clock())
+			return FinisherService.busy(player)
+				or KnockService.down(player)
+				or (times ~= nil and (times.busyUntil or 0) - JITTER > os.clock())
 		end,
 		began = function(player: Player)
 			DodgeService.cancel(player)
@@ -381,7 +387,7 @@ function CombatService.start(_mobs: Folder)
 		if not allow(player, "UseMove") or type(id) ~= "string" or not Moves[id] then
 			return
 		end
-		if FinisherService.busy(player) then
+		if FinisherService.busy(player) or KnockService.down(player) then
 			return
 		end
 		local character = PlayerData.get(player)
@@ -570,7 +576,8 @@ function CombatService.start(_mobs: Folder)
 				local bonus = Combat.hitBonus(has, isSkill, combo, left)
 				-- a cursed foe takes more from everyone
 				local exposed = 1 + StatusService.get(model, "expose")
-				local damage = math.floor(Combat.damage(id, against, attack, bonus, scale * crit * gain, index) * exposed)
+				local damage =
+					math.floor(Combat.damage(id, against, attack, bonus, scale * crit * gain, index) * exposed)
 				if lifesteal > 0 then
 					local drained = math.min(damage, targetHum.Health) * lifesteal
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)

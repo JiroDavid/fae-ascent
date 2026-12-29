@@ -8,6 +8,7 @@ local BodyOwner = {}
 export type Owner =
 	"beaten"
 	| "finisher"
+	| "knocked"
 	| "hurt"
 	| "attack"
 	| "roll"
@@ -18,8 +19,19 @@ export type Owner =
 	| "ground"
 export type Claims = { [string]: boolean }
 
-BodyOwner.ORDER =
-	{ "beaten", "finisher", "hurt", "attack", "roll", "traversal", "recover", "act", "air", "ground" } :: { Owner }
+BodyOwner.ORDER = {
+	"beaten",
+	"finisher",
+	"knocked",
+	"hurt",
+	"attack",
+	"roll",
+	"traversal",
+	"recover",
+	"act",
+	"air",
+	"ground",
+} :: { Owner }
 
 local RANK: { [string]: number } = {}
 for i, name in BodyOwner.ORDER do
@@ -30,6 +42,7 @@ end
 local BLEND: { [string]: number } = {
 	beaten = 0.08,
 	finisher = 0.06,
+	knocked = 0.05,
 	hurt = 0.05,
 	attack = 0.06,
 	roll = 0.04,

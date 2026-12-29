@@ -11,6 +11,7 @@ local Net = require(Shared.Net)
 local Act = require(Shared.Rules.Act)
 local Aim = require(Shared.Rules.Aim)
 local Clip = require(Shared.Rules.Clip)
+local Knock = require(Shared.Rules.Knock)
 local Lunge = require(Shared.Rules.Lunge)
 local MoveWire = require(Shared.Rules.MoveWire)
 local Remote = require(Shared.Rules.Remote)
@@ -21,6 +22,7 @@ local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local Knocked = require(script.Parent:WaitForChild("Knocked"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Warp = require(script.Parent:WaitForChild("Warp"))
@@ -71,6 +73,7 @@ type Body = {
 	air: number,
 	finishing: boolean,
 	lying: boolean?,
+	knocked: boolean?,
 	-- what he does outside a fight, when he last said so, and how that looks on him
 	act: ActBody.Playing?,
 	heard: number,
@@ -206,6 +209,9 @@ local function begin(body: Body, said: Said, root: BasePart, weapon: string?)
 	end
 	body.lunge = nil
 	endAct(body)
+	-- up at once with a roll
+	Knocked.stop(body.char)
+	body.knocked = false
 	-- the rest of a swing is not picked up again after the roll that cut it short
 	if body.cast then
 		Casts.stop(body.cast)
@@ -418,6 +424,28 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		for name, cf in finisher do
 			rig.joints[name].instance.Transform = cf
 		end
+		return
+	end
+	local thrown, since = Knocked.of(char)
+	if thrown and since >= Knock.STANDS and speed > 4 then
+		Knocked.stop(char)
+	end
+	local fall = Knocked.pose(char, weapon)
+	if (fall ~= nil) ~= (body.knocked == true) then
+		body.knocked = fall ~= nil
+		change(body)
+		body.lunge, body.move, body.act = nil, nil, nil
+		if body.cast then
+			Casts.stop(body.cast)
+			body.cast = nil
+		end
+	end
+	if fall then
+		Remote.home(body.aside, dt)
+		for name, cf in fall do
+			rig.joints[name].instance.Transform = cf
+		end
+		body.air = 0
 		return
 	end
 	if body.move then
