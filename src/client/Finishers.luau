@@ -1,0 +1,802 @@
+--!strict
+-- paired finishers as they are seen: the prompt over an enemy that can be finished, your own body on its way to the
+-- mark, both bodies on one clock (yours, and those of everybody close by), the blade kept in the chest, sparks and the
+-- camera. The server decides (FinisherService); your own body starts at once and waits for it just before the contact.
+--
+-- hooks for others:
+--   Movement.client  asks pose(char, rig) for the joints of your body
+--   OtherPlayers     asks pose(char, rig, true) for everybody else's
+--   MobView          asks victim(model, body, foot, pose) for the enemy
+--   Combat.client    try() on the attack key, busy() before any move
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local FinisherMoves = require(Shared.Data.FinisherMoves)
+local Mobs = require(Shared.Data.Mobs)
+local Races = require(Shared.Data.Races)
+local Features = require(Shared.Features)
+local Net = require(Shared.Net)
+local BodyOwner = require(Shared.Rules.BodyOwner)
+local Clip = require(Shared.Rules.Clip)
+local Enemy = require(Shared.Rules.Enemy)
+local Finisher = require(Shared.Rules.Finisher)
+local MobClip = require(Shared.Rules.MobClip)
+local Traverse = require(Shared.Rules.Traverse)
+local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local MobView = require(script.Parent:WaitForChild("MobView"))
+local Probe = require(script.Parent:WaitForChild("Probe"))
+local Rig = require(script.Parent:WaitForChild("Rig"))
+local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local Traversal = require(script.Parent:WaitForChild("Traversal"))
+local Warp = require(script.Parent:WaitForChild("Warp"))
+
+local Finishers = {}
+
+local player = Players.LocalPlayer
+local FLAT, UP = Vector3.new(1, 0, 1), Vector3.yAxis
+local State = Enum.HumanoidStateType
+-- the picture of the attacker stands still this long at the exit cut
+local STOP = 0.09
+-- an answer that takes longer than this does not come any more
+local PATIENCE = 1
+-- a press shortly before it is possible is kept
+local KEEP = 0.2
+-- the blade is led to the chest at most this far
+local LEAD = 1.6
+local EASE = 0.25
+
+type Clips = { attacker: Clip.Clip?, victim: MobClip.Clip? }
+type Pair = {
+	char: Model,
+	model: Model,
+	mine: boolean,
+	race: string,
+	entry: FinisherMoves.Entry,
+	clips: Clips,
+	data: Mobs.Mob,
+	-- the ground under the victim, looking at the attacker
+	frame: CFrame,
+	start: number,
+	-- seconds of the clip that have been shown
+	clock: number,
+	raw: number,
+	short: boolean,
+	speed: number,
+	confirmed: boolean,
+	pressed: number,
+	-- the attacker: where he came from, how much his ground is higher than the victim's
+	from: CFrame,
+	lift: number,
+	-- the victim: how far it may fly, where its chest was drawn last
+	throw: number,
+	chest: Vector3?,
+	next: number,
+	motes: number,
+	filmed: boolean,
+	-- broken off or over: both fade back into what they were doing
+	ended: number?,
+}
+local own: Pair? = nil
+local byChar: { [Model]: Pair } = {}
+local byModel: { [Model]: Pair } = {}
+local pressedAt = -math.huge
+
+local remote: RemoteEvent? = nil
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function rootOf(model: Model?): BasePart?
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local loaded: { [string]: Clips } = {}
+local function clipsOf(race: string, class: string, kind: string): Clips
+	local key = `{race} {class} {kind}`
+	local found = loaded[key]
+	if found then
+		return found
+	end
+	local out: Clips = { attacker = nil, victim = nil }
+	local folder = Shared.Data:FindFirstChild("FinisherClips")
+	local module = folder and folder:FindFirstChild(race)
+	if module then
+		local ok, all = pcall(require, module)
+		local set = ok and (all :: any)[class]
+		if not ok then
+			warn(`Finishers: FinisherClips/{race} does not load: {all}`)
+		elseif set then
+			out.attacker = set.attacker and Clip.decode(set.attacker)
+			local victim = set.victims and set.victims[kind]
+			out.victim = victim and MobClip.decode(victim)
+		end
+	end
+	loaded[key] = out
+	return out
+end
+
+---------------------------------------------------------------- where the attacker is
+
+-- further off from a fat enemy, higher up on a tall one
+local function mark(pair: Pair, t: number): Vector3
+	local entry, data = pair.entry, pair.data
+	local made = Mobs[entry.made]
+	local wider = data.radius - made.radius
+	local travel = entry.travel
+	if not travel then
+		return Vector3.new(0, 0, -(data.radius + entry.gap))
+	end
+	local p = Finisher.along(travel, t)
+	return Vector3.new(p[2], p[3] * data.height / made.height, p[4] - wider)
+end
+
+local function stood(pair: Pair): number
+	local root, hum = rootOf(pair.char), pair.char:FindFirstChildOfClass("Humanoid")
+	return if root and hum then Probe.stand(root, hum) else 3
+end
+
+local function path(pair: Pair, t: number): CFrame
+	local at = pair.frame * mark(pair, t) + UP * (pair.lift + stood(pair))
+	local goal = pair.frame.Rotation * CFrame.Angles(0, math.pi, 0) + at
+	local x = Traverse.ease(t, 0, pair.entry.beats.meet)
+	return if x >= 1 then goal else pair.from:Lerp(goal, x)
+end
+
+---------------------------------------------------------------- the clock
+
+local function tick(pair: Pair, dt: number)
+	local raw = (serverNow() - pair.start) * pair.speed
+	if pair.mine and not pair.confirmed then
+		raw = math.min(raw, pair.entry.beats.contact - 0.02)
+	end
+	-- after a late answer it catches up instead of jumping, and it never runs back
+	pair.raw = math.clamp(raw, pair.raw, pair.raw + dt * pair.speed * 2.5)
+	pair.clock = Finisher.clock(pair.entry.beats, pair.raw, pair.short)
+end
+
+-- both bodies stand still for a moment at the exit cut, but only for the one who does it
+local function shown(pair: Pair): number
+	return if pair.mine then Finisher.stop(pair.clock, pair.entry.beats.cut, STOP) else pair.clock
+end
+
+---------------------------------------------------------------- poses
+
+local function ended(pair: Pair)
+	if byChar[pair.char] == pair then
+		byChar[pair.char] = nil
+	end
+	pair.ended = pair.ended or os.clock()
+end
+
+-- the joints of an attacker, nothing when he is not in a finisher. far: his root comes over the network a little late,
+-- so the body is drawn where it belongs instead of where the root is
+function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Turns?
+	local pair = byChar[char]
+	local root = rootOf(char)
+	if not pair or not root then
+		return nil
+	end
+	local t, b = shown(pair), pair.entry.beats
+	local clip = pair.clips.attacker
+	local turns: ClipPlayer.Turns
+	if clip then
+		turns = ClipPlayer.sample(clip, t)
+	else
+		local stand = pair.entry.attacker
+		turns = Rig.solve(rig, Rig.sample(rig, stand, t, Rig.pose(rig, stand.keys[1])))
+	end
+	local at = if far then path(pair, t) else root.CFrame
+	local chest = pair.chest
+	if chest then
+		local weight = math.min(Traverse.ease(t, b.contact - 0.04, b.contact), 1 - Traverse.ease(t, b.hold, b.cut))
+		if weight > 0 then
+			local hand = Warp.hand(rig, turns, "Right")
+			local to = at:PointToObjectSpace(chest) - hand.Position
+			local off = to - hand.LookVector * to:Dot(hand.LookVector)
+			if off.Magnitude > LEAD then
+				off = off.Unit * LEAD
+			end
+			Warp.shift(rig, turns, "Right", off * weight)
+			if pair.entry.both then
+				Warp.shift(rig, turns, "Left", off * weight)
+			end
+		end
+	end
+	if far then
+		local move = root.CFrame:ToObjectSpace(at)
+		if move.Position.Magnitude < 14 then
+			local c0 = rig.joints.Root.c0
+			turns.Root = c0:Inverse() * move * c0 * turns.Root
+		end
+	end
+	return turns
+end
+
+local CHEST = { "UpperTorso", "Top", "Spine", "Stem2", "Body" }
+
+local function spin(turn: { number }): CFrame
+	return CFrame.Angles(0, math.rad(turn[2]), 0) * CFrame.Angles(math.rad(turn[1]), 0, math.rad(turn[3]))
+end
+
+local function mixed(a: { number }, b: { number }, x: number): { number }
+	return { a[1] + (b[1] - a[1]) * x, a[2] + (b[2] - a[2]) * x, a[3] + (b[3] - a[3]) * x }
+end
+local NONE = { 0, 0, 0 }
+
+local function standIn(pair: Pair, t: number): MobBody.Pose
+	local keys: { any } = pair.entry.victim
+	local a, b = keys[1], keys[#keys]
+	for i = 1, #keys - 1 do
+		if t < keys[i + 1].t then
+			a, b = keys[i], keys[i + 1]
+			break
+		end
+	end
+	local x = if a == b then 1 else math.clamp((t - a.t) / math.max(b.t - a.t, 1e-3), 0, 1)
+	x = x * x * (3 - 2 * x)
+	local turns: { [string]: CFrame } = {}
+	for name, goal in b.joints do
+		local turn = mixed(a.joints[name] or NONE, goal, x)
+		turns[name] = CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
+	end
+	local at, squash = mixed(a.at, b.at, x), mixed(a.squash, b.squash, x)
+	local middle = CFrame.new(0, pair.data.stand, 0)
+	return {
+		turns = turns,
+		-- what flies stops at a wall
+		root = CFrame.new(at[1], at[2], math.min(at[3], pair.throw))
+			* middle
+			* spin(mixed(a.turn, b.turn, x))
+			* middle:Inverse(),
+		squash = Vector3.new(squash[1], squash[2], squash[3]),
+	}
+end
+
+-- the place and pose of an enemy that is being finished; what it would do otherwise goes in and comes out for others
+function Finishers.victim(model: Model, body: MobBody.Body, foot: CFrame, pose: MobBody.Pose): (CFrame, MobBody.Pose)
+	local pair = byModel[model]
+	if not pair then
+		return foot, pose
+	end
+	local t, b = shown(pair), pair.entry.beats
+	local clip = if body.jointed then pair.clips.victim else nil
+	local goal: MobBody.Pose
+	if clip then
+		goal = MobBody.sample(body, clip, t)
+		if goal.root.Z > pair.throw then
+			goal.root += Vector3.new(0, 0, pair.throw - goal.root.Z)
+		end
+	else
+		goal = standIn(pair, t)
+	end
+	local turned = Traverse.ease(t, 0, b.meet)
+	local share = if clip then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)
+	local last = pair.ended
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	-- the dead stay as they lie until they are gone
+	if last and (hum == nil or hum.Health > 0) then
+		local left = 1 - Traverse.ease(os.clock() - last, 0, EASE)
+		turned *= left
+		share *= left
+		if left <= 0 then
+			byModel[model] = nil
+		end
+	end
+	local at = foot:Lerp(pair.frame, turned)
+	for _, name in CHEST do
+		local piece = body.pieces[name]
+		if piece then
+			pair.chest = piece.part.Position
+			break
+		end
+	end
+	return at, MobBody.blend(pose, goal, share)
+end
+
+---------------------------------------------------------------- what it looks and sounds like
+
+local function colourOf(race: string): Color3
+	local kin = Races[race]
+	local glow = kin and (kin.glow or kin.colour)
+	return if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Fx.PALE
+end
+
+local casts: any = nil
+local function Casts(): any
+	casts = casts or require(script.Parent:WaitForChild("Casts") :: any)
+	return casts
+end
+
+-- nothing may stand between the camera and either chest, so the shots are offered in the order of how good they look.
+-- ShoulderCamera.hold turns down what is blocked and what somebody who wants a calm picture should not see
+local function film(pair: Pair, root: BasePart)
+	local around = 0
+	local mobs = workspace:FindFirstChild("Mobs")
+	for _, model in if mobs then mobs:GetChildren() else {} do
+		local other = rootOf(model :: Model)
+		if other and model ~= pair.model and (other.Position - root.Position).Magnitude < 24 then
+			around += 1
+		end
+	end
+	if around >= 2 then
+		-- in a crowd he has to see what comes, so the view only closes in
+		ShoulderCamera.fov(-8)
+		return
+	end
+	local far = pair.data.radius + pair.entry.gap
+	local size = 1 + math.max(0, pair.data.height - 6) * 0.07
+	local look = Vector3.new(0, (pair.data.height - 5) * 0.25, -far * 0.5)
+	-- never across the line between the two
+	local eye = root.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+	local side = if eye.X < 0 then -1 else 1
+	local b = pair.entry.beats
+	local time = (b.free - pair.clock) / pair.speed
+	if pair.short then
+		time = (Finisher.when(b, b.free, true) - pair.raw) / pair.speed
+	end
+	for _, from in
+		{
+			Vector3.new(side * 7.5, 1.2, 2.2),
+			Vector3.new(-side * 7.5, 1.2, 2.2),
+			Vector3.new(side * 5.5, -1, -4.5),
+			Vector3.new(side * 3.5, 5.5, 6),
+		}
+	do
+		if ShoulderCamera.hold(look + from * size, look, time + EASE) then
+			return
+		end
+	end
+end
+
+local function effects(pair: Pair, dt: number)
+	local root = rootOf(pair.char)
+	if not root then
+		return
+	end
+	local b, t = pair.entry.beats, pair.clock
+	local chest = pair.chest or pair.frame * Vector3.new(0, pair.data.stand, 0)
+	local colour = colourOf(pair.race)
+	if pair.mine and not pair.filmed and pair.confirmed and t >= b.meet then
+		pair.filmed = true
+		film(pair, root)
+	end
+	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends
+	local moments = { b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
+	while moments[pair.next] and t >= moments[pair.next] do
+		local step = pair.next
+		pair.next += 1
+		if step == 1 or step == 3 then
+			Casts().trail(pair.char, true)
+			Casts().sound("whoosh", 0.5, if step == 1 then 1.2 else 0.95, root.Position)
+		elseif step == 2 then
+			Casts().trail(pair.char, false)
+			Casts().impact(pair.race, chest, root.Position, false)
+			Casts().sound("impact", 0.6, 1.1, chest)
+			if pair.mine then
+				ShoulderCamera.trauma(0.4)
+			end
+		elseif step == 4 then
+			Casts().impact(pair.race, chest, root.Position, true)
+			Fx.sparks(chest, colour, 24, 34)
+			Fx.streaks(CFrame.lookAlong(chest, root.CFrame.RightVector + UP * 0.6), colour, 6, 3)
+			Casts().sound("impact", 0.9, 0.85, chest)
+			if pair.mine then
+				ShoulderCamera.trauma(0.65)
+			end
+		else
+			Casts().trail(pair.char, false)
+		end
+	end
+	-- a few motes hang round the wound while it is held
+	if t > b.contact and t < b.hold then
+		pair.motes -= dt
+		if pair.motes <= 0 then
+			pair.motes = 0.14
+			Fx.wisps(chest, colour, 2, 0.45, 2)
+		end
+	end
+end
+
+---------------------------------------------------------------- your own body
+
+local function giveBack(pair: Pair, broken: boolean)
+	own = nil
+	ended(pair)
+	ShoulderCamera.release()
+	Traversal.face(nil)
+	pcall(function()
+		Casts().trail(pair.char, false)
+	end)
+	pair.char:SetAttribute("Finisher", nil)
+	local root, hum = rootOf(pair.char), pair.char:FindFirstChildOfClass("Humanoid")
+	if root and hum and hum.Health > 0 then
+		local high = pair.entry.travel ~= nil and broken
+		hum:ChangeState(if high then State.Freefall else State.Running)
+		root.AssemblyLinearVelocity = hum.MoveDirection * hum.WalkSpeed * pair.speed
+	end
+end
+
+local function drive(pair: Pair, dt: number)
+	local root, hum = rootOf(pair.char), pair.char:FindFirstChildOfClass("Humanoid")
+	if player.Character ~= pair.char or not root or not hum or hum.Health <= 0 then
+		giveBack(pair, true)
+		return
+	end
+	if not pair.confirmed and os.clock() - pair.pressed > PATIENCE then
+		giveBack(pair, true)
+		return
+	end
+	local before = path(pair, shown(pair))
+	tick(pair, dt)
+	local after = path(pair, shown(pair))
+	root.CFrame = before
+	root.AssemblyLinearVelocity = (after.Position - before.Position) / dt + UP * workspace.Gravity * dt / 2
+	root.AssemblyAngularVelocity = Vector3.zero
+	local b = pair.entry.beats
+	local wants = pair.clock >= b.free and (hum.MoveDirection.Magnitude > 0.1 or Traversal.wants())
+	if wants or pair.raw >= Finisher.length(b, pair.short) then
+		giveBack(pair, false)
+	end
+end
+
+-- true while one runs. Past its exit it makes room for whoever asks, so an attack can follow at once
+function Finishers.busy(): boolean
+	local pair = own
+	if pair and pair.clock >= pair.entry.beats.free then
+		giveBack(pair, false)
+		return false
+	end
+	return pair ~= nil
+end
+
+---------------------------------------------------------------- choosing
+
+local function stateOf(model: Model): string?
+	local ask = (MobView :: any).state
+	return if ask then ask(model) else nil
+end
+
+local function finishable(model: Model, data: Mobs.Mob): boolean
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or byModel[model] then
+		return false
+	end
+	local state = stateOf(model)
+	if state == "pinned" or state == "launched" or state == "leash" or state == "dead" then
+		return false
+	end
+	return state == "kneel" or (not data.boss and hum.Health / hum.MaxHealth <= Enemy.FINISH)
+end
+
+local function raceNow(): string
+	return (player:GetAttribute("Race") or "") :: string
+end
+
+-- the enemy that is meant: in reach, in front of the camera, the nearest to the middle of the view
+local function pick(): (Model?, FinisherMoves.Entry?, Mobs.Mob?)
+	local root = rootOf(player.Character)
+	local folder = workspace:FindFirstChild("Mobs")
+	if not root or not folder or player:GetAttribute("Armed") ~= true then
+		return nil, nil, nil
+	end
+	local look = workspace.CurrentCamera.CFrame.LookVector * FLAT
+	look = if look.Magnitude > 0.01 then look.Unit else root.CFrame.LookVector
+	local best: Model?, bestEntry: FinisherMoves.Entry?, bestData: Mobs.Mob?, most = nil, nil, nil, 0
+	for _, child in folder:GetChildren() do
+		local model = child :: Model
+		local data, target = Mobs[model:GetAttribute("Kind") :: any], rootOf(model)
+		if not data or not target then
+			continue
+		end
+		local line = target.Position - root.Position
+		local far = (line * FLAT).Magnitude
+		if far > Finisher.REACH + data.radius or math.abs(line.Y) > Finisher.HEIGHT + data.stand then
+			continue
+		end
+		local ahead = if far > 0.5 then look:Dot((line * FLAT).Unit) else 1
+		local score = ahead + 1 - far / 20
+		if ahead > 0.2 and score > most and finishable(model, data) then
+			local entry = FinisherMoves.get(raceNow(), data.height, data.boss)
+			if entry then
+				best, bestEntry, bestData, most = model, entry, data, score
+			end
+		end
+	end
+	return best, bestEntry, bestData
+end
+
+local function newPair(
+	char: Model,
+	model: Model,
+	race: string,
+	entry: FinisherMoves.Entry,
+	class: string,
+	data: Mobs.Mob,
+	frame: CFrame,
+	from: CFrame
+): Pair
+	local floor = Probe.floor(char, frame * Vector3.new(0, 0, -(data.radius + entry.gap)))
+	local back = -frame.LookVector
+	local middle = frame.Position + UP * math.min(data.stand, 2.5)
+	return {
+		char = char,
+		model = model,
+		mine = false,
+		race = race,
+		entry = entry,
+		clips = clipsOf(race, class, model:GetAttribute("Kind") :: string),
+		data = data,
+		frame = frame,
+		start = serverNow(),
+		clock = 0,
+		raw = 0,
+		short = false,
+		speed = 1,
+		confirmed = true,
+		pressed = os.clock(),
+		from = from,
+		lift = if floor then math.clamp(floor - frame.Y, -Finisher.SLOPE, Finisher.SLOPE) else 0,
+		throw = math.max(0, Probe.room(char, middle, back * (12 + data.radius)) - data.radius),
+		chest = nil,
+		next = 1,
+		motes = 0,
+		filmed = false,
+		ended = nil,
+	}
+end
+
+local function begin(): boolean
+	local model, entry, data = pick()
+	local char = player.Character
+	local root, hum = rootOf(char), char and char:FindFirstChildOfClass("Humanoid")
+	if not model or not entry or not data or not char or not root or not hum or hum.Health <= 0 or not remote then
+		return false
+	end
+	local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
+	if own or fight == "attack" or Traversal.busy() or player:GetAttribute("UIOpen") == true then
+		return false
+	end
+	local target = rootOf(model) :: BasePart
+	local foot = target.Position - UP * data.stand
+	local line = (root.Position - foot) * FLAT
+	local toward = if line.Magnitude > 0.1 then line else -root.CFrame.LookVector * FLAT
+	local face = target.CFrame.LookVector
+	local stand = Probe.stand(root, hum)
+	local way: number? = nil
+	-- the first side on which there is a floor and nothing in the way
+	for _, yaw in Finisher.ways(math.atan2(-face.X, -face.Z), math.atan2(-toward.X, -toward.Z)) do
+		local at = foot + CFrame.Angles(0, yaw, 0).LookVector * (data.radius + entry.gap)
+		local floor = Probe.floor(char, at)
+		if floor and math.abs(floor - foot.Y) <= Finisher.SLOPE then
+			local goal = Vector3.new(at.X, floor + stand + 0.2, at.Z)
+			local lifted = root.Position + UP * 0.2
+			if Probe.free(char, lifted, goal) and Probe.room(char, goal, target.Position - goal) > data.radius then
+				way = yaw
+				break
+			end
+		end
+	end
+	if not way then
+		return false
+	end
+	local class = Finisher.class(data.height, data.boss)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, way, 0)
+	local pair = newPair(char, model, raceNow(), entry, class, data, frame, root.CFrame)
+	pair.mine, pair.confirmed = true, false
+	pair.speed = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	own, byChar[char], byModel[model] = pair, pair, pair
+	pressedAt = -math.huge
+	-- what is left of a swing is not picked up again
+	char:SetAttribute("MoveCut", os.clock())
+	char:SetAttribute("Finisher", true)
+	hum:ChangeState(State.Physics)
+	Traversal.face(-frame.LookVector)
+	remote:FireServer(model, pair.start, way)
+	return true
+end
+
+-- the key: starts one, or keeps the wish for a moment. False when there is nobody to finish
+function Finishers.try(): boolean
+	if own then
+		return true
+	elseif begin() then
+		return true
+	end
+	if pick() then
+		pressedAt = os.clock()
+		return Traversal.busy()
+	end
+	return false
+end
+
+---------------------------------------------------------------- what the server says
+
+local function onStart(
+	char: Model,
+	model: Model,
+	foot: Vector3,
+	yaw: number,
+	start: number,
+	short: boolean,
+	speed: number
+)
+	local mine = own
+	if mine and mine.char == char and mine.model == model then
+		mine.confirmed, mine.start, mine.short, mine.speed = true, start, short, speed
+		return
+	end
+	local owner = Players:GetPlayerFromCharacter(char)
+	local root = rootOf(char)
+	local data = Mobs[model:GetAttribute("Kind") :: any]
+	-- an answer to something that was given up already
+	if not owner or owner == player or not root or not data then
+		return
+	end
+	local race = (owner:GetAttribute("Race") or "") :: string
+	local entry, class = FinisherMoves.get(race, data.height, data.boss)
+	if not entry then
+		return
+	end
+	local frame = CFrame.new(foot) * CFrame.Angles(0, yaw, 0)
+	local pair = newPair(char, model, race, entry, class, data, frame, root.CFrame)
+	pair.start, pair.short, pair.speed = start, short, speed
+	-- it began a moment ago, the way to the mark is short enough to be skipped
+	pair.raw = math.max(0, (serverNow() - start) * speed - 0.05)
+	byChar[char], byModel[model] = pair, pair
+	if own and (own :: Pair).model == model then
+		-- somebody was faster
+		giveBack(own :: Pair, true)
+	end
+end
+
+local function onStop(char: Model, model: Model?)
+	local pair = byChar[char]
+	if not pair or (model and pair.model ~= model) then
+		return
+	end
+	if pair == own then
+		giveBack(pair, true)
+	else
+		ended(pair)
+	end
+end
+
+local function onBlow(char: Model, model: Model, damage: number)
+	local pair = byModel[model]
+	local at = if pair and pair.chest then pair.chest else model:GetPivot().Position
+	local numbers = require(script.Parent:WaitForChild("DamageNumbers") :: any) :: any
+	numbers.show(at, damage, if pair and pair.race == "cindren" then "fire" else nil, model, char == player.Character)
+end
+
+---------------------------------------------------------------- the prompt
+
+local function prompt(key: InputAction)
+	local gui = Instance.new("BillboardGui")
+	gui.Name, gui.ResetOnSpawn, gui.Active = "FinisherPrompt", false, true
+	gui.Size, gui.AlwaysOnTop, gui.LightInfluence = UDim2.fromOffset(52, 52), true, 0
+	gui.Enabled = false
+	local button = Instance.new("TextButton")
+	button.Size, button.BackgroundTransparency, button.Text = UDim2.fromScale(1, 1), 1, ""
+	button.Parent = gui
+	local diamond = Instance.new("Frame")
+	diamond.AnchorPoint, diamond.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	diamond.Size, diamond.Rotation = UDim2.fromOffset(28, 28), 45
+	diamond.BackgroundColor3, diamond.BorderSizePixel = Color3.fromRGB(176, 40, 48), 0
+	diamond.Parent = button
+	local edge = Instance.new("UIStroke")
+	edge.Color, edge.Thickness = Color3.fromRGB(246, 243, 232), 1.5
+	edge.Parent = diamond
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+	label.Font, label.TextSize, label.TextColor3 = Enum.Font.GothamBold, 15, Color3.fromRGB(246, 243, 232)
+	label.ZIndex = 2
+	label.Parent = button
+	local binding = Instance.new("InputBinding")
+	binding.UIButton = button
+	binding.Parent = key
+	local function name()
+		local device = UserInputService.PreferredInput
+		label.Text = if device == Enum.PreferredInput.Gamepad
+			then "v"
+			elseif device == Enum.PreferredInput.Touch then ""
+			else "H"
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(name)
+	name()
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local looked = 0
+	RunService.PreRender:Connect(function(dt: number)
+		looked += dt
+		if looked < 0.1 then
+			return
+		end
+		looked = 0
+		local model, _, data = nil, nil, nil
+		if not own then
+			model, _, data = pick()
+		end
+		local target = rootOf(model)
+		if gui.Adornee ~= target then
+			gui.Adornee = target
+		end
+		gui.Enabled = target ~= nil
+		if data then
+			gui.StudsOffsetWorldSpace = Vector3.new(0, data.height * 0.5 + 1.4, 0)
+		end
+	end)
+end
+
+local started = false
+function Finishers.start()
+	if started or not Features.Combat then
+		return
+	end
+	started = true
+	-- the enemies are drawn by MobView, which asks here for the ones that are held
+	(MobView :: any).pair = Finishers.victim
+	local context = Instance.new("InputContext")
+	context.Parent = script
+	local key = Instance.new("InputAction")
+	key.Name = "Finisher"
+	for _, code in { Enum.KeyCode.H, Enum.KeyCode.DPadDown } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = key
+	end
+	key.Parent = context
+	key.Pressed:Connect(function()
+		Finishers.try()
+	end)
+	task.spawn(function()
+		local event = Net.event("Finisher")
+		event.OnClientEvent:Connect(function(what: string, char: Model?, model: Model?, ...: any)
+			-- a body that is not streamed in arrives as nothing
+			if not char then
+				return
+			end
+			if what == "refused" then
+				if own and not (own :: Pair).confirmed then
+					giveBack(own :: Pair, true)
+				end
+			elseif what == "stop" then
+				onStop(char, model)
+			elseif model and what == "start" then
+				onStart(char, model, ...)
+			elseif model and what == "blow" then
+				onBlow(char, model, ...)
+			end
+		end)
+		remote = event
+		prompt(key)
+	end)
+	RunService.PreSimulation:Connect(function(dt: number)
+		if own then
+			drive(own, dt)
+		elseif os.clock() - pressedAt < KEEP then
+			begin()
+		end
+		for _, pair in byModel do
+			if not pair.mine and not pair.ended then
+				tick(pair, dt)
+				if pair.raw >= Finisher.length(pair.entry.beats, pair.short) or not pair.char.Parent then
+					ended(pair)
+				end
+			end
+			if not pair.ended then
+				effects(pair, dt)
+			end
+			-- its body is gone, or nobody asks for it because the hook in MobView is missing
+			if not pair.model.Parent or (pair.ended and os.clock() - pair.ended > 4) then
+				byModel[pair.model] = nil
+			end
+		end
+	end)
+end
+
+return Finishers

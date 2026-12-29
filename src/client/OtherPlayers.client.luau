@@ -11,8 +11,10 @@ local Net = require(Shared.Net)
 local Clip = require(Shared.Rules.Clip)
 local MoveWire = require(Shared.Rules.MoveWire)
 local Stance = require(Shared.Rules.Stance)
+local Traverse = require(Shared.Rules.Traverse)
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -22,7 +24,7 @@ local FAR = 140
 -- how long the moves without a clip of their own last
 local DASH = 0.22
 -- one move of somebody else: what, how far into it, the lip or marker, and the number that came with it
-type Move = { id: string, time: number, at: Vector3?, value: number, length: number? }
+type Move = { id: string, clip: string?, time: number, at: Vector3?, value: number, length: number? }
 type Body = {
 	char: Model,
 	mover: Locomotion.Mover,
@@ -39,6 +41,7 @@ type Body = {
 	age: number,
 	-- seconds in the air
 	air: number,
+	finishing: boolean,
 }
 -- players, and in the lab the performer that shows moves off
 local bodies: { [Instance]: Body } = {}
@@ -111,7 +114,12 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 			then Warp.pose(rig, "hang_in", t, root.CFrame, lip, weapon)
 			else Warp.pose(rig, "hang_idle", t - reach, root.CFrame, lip, weapon)
 	elseif id == "hop" then
-		return MoveSampler.turns(rig, id, t / move.value * MoveSampler.get(id, weapon).length, weapon)
+		return MoveSampler.turns(
+			rig,
+			move.clip or id,
+			t / move.value * MoveSampler.get(move.clip or id, weapon).length,
+			weapon
+		)
 	end
 	return Warp.pose(rig, id, t, root.CFrame, lip, weapon)
 end
@@ -131,6 +139,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			planted = 1,
 			age = 0,
 			air = 0,
+			finishing = false,
 		}
 		bodies[player] = body
 		char.DescendantAdded:Connect(function(d)
@@ -168,6 +177,22 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			and speed < 60,
 		calm = os.clock() - body.fought > 3.5,
 	}, dt)
+	local finisher = Finishers.pose(char, rig, true)
+	if (finisher ~= nil) ~= body.finishing then
+		body.finishing = finisher ~= nil
+		change(body)
+		if body.cast then
+			Casts.stop(body.cast)
+			body.cast = nil
+		end
+	end
+	if finisher then
+		body.move = nil
+		for name, cf in finisher do
+			rig.joints[name].instance.Transform = cf
+		end
+		return
+	end
 	if body.move then
 		local out = moving(body, rig, root, weapon, dt)
 		if out then
@@ -254,8 +279,14 @@ Net.event("Traverse").OnClientEvent
 			body.cast = nil
 		end
 		local number = value or 0
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		body.move = {
 			id = id,
+			clip = if id == "hop"
+					and at
+					and root
+				then Traverse.hop(at.X, at.Z, (at - root.Position).Magnitude)
+				else nil,
 			-- it began a moment ago; skipping more than this would lose the start of it
 			time = math.clamp(workspace:GetServerTimeNow() - since, 0, 0.08),
 			at = at,

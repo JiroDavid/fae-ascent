@@ -221,6 +221,16 @@ local function reach(rig: Rig.Rig, turns: ClipPlayer.Turns, side: string, goal: 
 	turns[side .. "Wrist"] = (fore * wrist.c0):Inverse() * held * wrist.c1
 end
 
+-- where a hand is, seen from the root; -z of it is where the weapon points
+function Warp.hand(rig: Rig.Rig, turns: ClipPlayer.Turns, side: string): CFrame
+	return chain(rig, turns, CFrame.identity, { "Root", "Waist", side .. "Shoulder", side .. "Elbow", side .. "Wrist" })
+end
+
+-- moves a hand by some studs without turning it, as far as the arm goes
+function Warp.shift(rig: Rig.Rig, turns: ClipPlayer.Turns, side: string, by: Vector3)
+	reach(rig, turns, side, (Warp.hand(rig, turns, side) * CFrame.new(0, -PALM, 0)).Position + by, 1)
+end
+
 -- holds both palms on a lip that looks into the wall; root is where the body is now
 function Warp.pin(rig: Rig.Rig, turns: ClipPlayer.Turns, root: CFrame, lip: CFrame, weight: number)
 	if weight <= 0 then

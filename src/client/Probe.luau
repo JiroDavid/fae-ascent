@@ -151,6 +151,29 @@ function Probe.ledge(char: Model, root: BasePart, hum: Humanoid, way: Vector3, r
 	return nil
 end
 
+-- height of the floor close under or above a point, nothing when there is none
+function Probe.floor(char: Model, at: Vector3): number?
+	local hit = workspace:Raycast(at + UP * 4, UP * -12, solid(char))
+	return hit and hit.Position.Y
+end
+
+-- a tucked body gets from one place to the other in a straight line, both are the middle of a root
+function Probe.free(char: Model, from: Vector3, to: Vector3): boolean
+	local way = to - from
+	if way.Magnitude < 0.1 then
+		return true
+	end
+	local flat = way * FLAT
+	local look = if flat.Magnitude > 0.05 then flat else Vector3.zAxis
+	return workspace:Blockcast(CFrame.lookAlong(from, look), TUCKED, way, solid(char)) == nil
+end
+
+-- studs until something solid along a line, at most this many
+function Probe.room(char: Model, from: Vector3, way: Vector3): number
+	local hit = workspace:Raycast(from, way, solid(char))
+	return if hit then hit.Distance else way.Magnitude
+end
+
 -- seconds until the feet touch something at this speed, huge when that is far off
 function Probe.landing(char: Model, root: BasePart, hum: Humanoid): number
 	local fall = -root.AssemblyLinearVelocity.Y

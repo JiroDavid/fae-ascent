@@ -16,6 +16,7 @@ local Status = require(Shared.Rules.Status)
 local Traverse = require(Shared.Rules.Traverse)
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
@@ -166,7 +167,7 @@ local function staggered(): boolean
 	return at ~= nil and os.clock() - at < ((player:GetAttribute("HurtStagger") or 0) :: number)
 end
 
--- who wants the body. Finisher is an attribute of the character for whoever plays one
+-- who wants the body. Finisher is an attribute of the character that Finishers sets
 local cut = false
 local function claims(char: Model): BodyOwner.Claims
 	local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
@@ -219,7 +220,7 @@ end
 
 local function pressJump()
 	local at = now
-	if not at or not at.char.Parent or at.hum.Health <= 0 then
+	if not at or not at.char.Parent or at.hum.Health <= 0 or Finishers.busy() then
 		return
 	end
 	local root, hum = at.root, at.hum
@@ -265,7 +266,14 @@ jump.Pressed:Connect(pressJump)
 
 local function startDash()
 	local at = now
-	if not at or at.hum.Health <= 0 or Traversal.busy() or os.clock() < dashReady or not spend(25) then
+	if
+		not at
+		or at.hum.Health <= 0
+		or Traversal.busy()
+		or Finishers.busy()
+		or os.clock() < dashReady
+		or not spend(25)
+	then
 		return
 	end
 	dashReady = os.clock() + 1.2
@@ -382,7 +390,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		now = nil
 		return
 	end
-	local grounded = hum.FloorMaterial ~= Enum.Material.Air and not Traversal.busy()
+	local finishing = char:GetAttribute("Finisher") == true
+	local grounded = hum.FloorMaterial ~= Enum.Material.Air and not Traversal.busy() and not finishing
 	local velocity = root.AssemblyLinearVelocity
 	local flat = velocity * FLAT
 	local move = hum.MoveDirection * FLAT
@@ -412,7 +421,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	touchHeld = held
 
-	local ladder = not Traversal.busy() and Ladder.step(root, hum, dt)
+	local ladder = not Traversal.busy() and not finishing and Ladder.step(root, hum, dt)
 	now = {
 		char = char,
 		root = root,
@@ -424,9 +433,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		claims = claims(char),
 	}
 	local at = now :: Traversal.Now
-	local was = Traversal.busy()
+	local was = Traversal.busy() or finishing
 	Traversal.step(at, dt)
-	local busy = Traversal.busy()
+	local busy = Traversal.busy() or char:GetAttribute("Finisher") == true
+	if busy and finishing then
+		once, dashTime, flip = nil, 0, 0
+	end
 	if busy and not was then
 		once, dashTime, flip = nil, 0, 0
 	end
@@ -528,7 +540,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 
 	state = if busy
-		then Traversal.owner() :: string
+		then Traversal.owner() or "finisher"
 		elseif dashTime > 0 then "dash"
 		elseif wallSide ~= 0 then "wall"
 		elseif gliding then "glide"
@@ -590,7 +602,9 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 			else "none",
 		dt
 	)
-	if owner == "roll" or (owner == "traversal" and Traversal.owner() == "traversal") then
+	if owner == "finisher" then
+		return Finishers.pose(at.char, rig)
+	elseif owner == "roll" or (owner == "traversal" and Traversal.owner() == "traversal") then
 		return Traversal.pose(rig, at.root.CFrame)
 	elseif owner == "traversal" then
 		return AirPoses.turns(pose, 0, if flip > 0 then 1 - flip / AirPoses.FLIP else 0)
@@ -606,6 +620,7 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 	return nil
 end
 
+Finishers.start()
 BodyPose.start(function(): BodyOwner.Claims
 	local at = now
 	if not at then

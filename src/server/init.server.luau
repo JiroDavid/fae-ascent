@@ -15,6 +15,7 @@ if Features.Combat then
 	require(Services.CombatAssets).ensure()
 	local mobs = require(Services.MobService).start()
 	require(Services.CombatService).start(mobs)
+	require(Services.FinisherService).start(require(Services.MobService))
 end
 require(Services.SkillService).start()
 -- quest offers, hand-ins and the smith's craft; without it the quest NPCs talk through NpcTalk.client
