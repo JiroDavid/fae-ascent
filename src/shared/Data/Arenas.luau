@@ -26,10 +26,10 @@ Arenas.list = {
 		-- north, where the gate is that he came out of
 		yaw = 0,
 		kits = {
-			CourtGate = { model = 0, map = 0 },
-			CourtWalls = { model = 0, map = 0 },
-			CourtFloor = { model = 0, map = 0 },
-			CourtGrowth = { model = 0, map = 0 },
+			CourtGate = { model = 83865040989490, map = 136735198982033 },
+			CourtWalls = { model = 140300970928890, map = 135660482467106 },
+			CourtFloor = { model = 86088576933604, map = 116179748018901 },
+			CourtGrowth = { model = 97437679112439, map = 79201770001292 },
 		},
 		hidden = {
 			{ "Flora", "EMossRockB", -5775.72, 982.16 },
@@ -52,12 +52,12 @@ Arenas.list = {
 		-- east, where the road comes in under the two briars
 		yaw = math.rad(-82),
 		kits = {
-			HollowNorth = { model = 0, map = 0 },
-			HollowSouth = { model = 0, map = 0 },
-			HollowHedge = { model = 0, map = 0 },
-			HollowCanopy = { model = 0, map = 0 },
-			HollowThrone = { model = 0, map = 0 },
-			HollowFloor = { model = 0, map = 0 },
+			HollowNorth = { model = 112774786415599, map = 118700608535574 },
+			HollowSouth = { model = 118741319291724, map = 113815337162131 },
+			HollowHedge = { model = 108670280555621, map = 112655588864233 },
+			HollowCanopy = { model = 76381543661378, map = 82276825847344 },
+			HollowThrone = { model = 128465139068105, map = 120482457439624 },
+			HollowFloor = { model = 74446342604407, map = 80796616910557 },
 		},
 		hidden = {
 			{ "Trees", "ETreeB", -6215.1, 435.5 },
