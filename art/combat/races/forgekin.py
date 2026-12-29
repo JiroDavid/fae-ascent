@@ -731,7 +731,7 @@ def m1_4():
     c.key(19, right_foot=ball(1.15, -1.3, -26), left_foot=ball(-0.85, -1.7, 20))
     one = (0.35, -0.95, 0.1)
     # far enough to the left that his own back does not hide the blow from the camera
-    left = on_floor(-4.55, -3.55, (-0.83, -0.2, -0.52), one)
+    left = on_floor(-5.2, -3.1, (-0.89, -0.2, -0.41), one)
     c.lies(22, 24)
     c.cut(13, 22, 24,
           [((-0.05, 1.2, -0.95), (-0.38, 0.9, 0.1)), ((-0.25, 1.05, -1.3), (-0.62, 0.62, -0.42))],
@@ -801,14 +801,14 @@ def m1_5():
         if f <= 32:
             return -112 - 26 * _smooth((f - 24) / 6)
         if f <= 52:
-            return -138 + 468 * ((f - 32) / 20) ** 2.5
+            return -138 + 468 * ((f - 32) / 20) ** 2.7
         return 330 + 118 * (1 - (1 - (f - 52) / 13) ** 2.2)
     air = lambda f: max(0.0, sin(3.1416 * min(1, max(0, (f - 36) / 14.5))))
     c.key(24, right=((1.75, 0.15, -0.2), (0.86, -0.12, 0.35)))
     whirl(c, 26, 52, 65, turn,
           lambda f: 26 * (1 - _smooth((f - 32) / 8)) + 30 * _smooth((f - 34) / 5) * (1 - _smooth((f - 46) / 6)) + 8 * _smooth((f - 51) / 3) - 8 * _smooth((f - 56) / 9)
           + 42 * (_smooth((f - 44) / 8) - _smooth((f - 53) / 9)),
-          lambda f: (0.1 + 0.4 * _smooth((f - 40) / 12) + 0.35 * _smooth((f - 53) / 12), -0.16 + 0.26 * _smooth((f - 40) / 12) + 0.26 * _smooth((f - 53) / 12)),
+          lambda f: (0.1 + 0.5 * _smooth((f - 40) / 12) + 0.6 * _smooth((f - 52) / 7), -0.16 + 0.4 * _smooth((f - 44) / 8) + 0.4 * _smooth((f - 52) / 6)),
           lambda f: (0.2 - 0.3 * _smooth((f - 30) / 18), -1.0 + 1.25 * air(f) - 0.05 * _smooth((f - 48) / 5) + 0.25 * _smooth((f - 54) / 10),
                      -0.1 - 0.5 * _smooth((f - 34) / 16), -5 + 6 * _smooth((f - 52) / 10), 5 - 9 * _smooth((f - 40) / 12)),
           lambda f: (-32 + 46 * _smooth((f - 38) / 14) + 12 * _smooth((f - 53) / 8), -6 - 13 * _smooth((f - 44) / 8) + 21 * _smooth((f - 53) / 10)), out=1.6, near=0.65)
