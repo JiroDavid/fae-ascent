@@ -139,7 +139,7 @@ local function kit(stage)
 	bar.combo(7, 0.7, true, 1240)
 end
 
-local ALL = { "Hud", "Hero", "Menu", "Inventory", "Quests", "SkillTree", "RaceSelect", "Drinks" }
+local ALL = { "Hud", "Hero", "Menu", "Inventory", "Quests", "SkillTree", "RaceSelect", "Lasting", "Drinks" }
 scenes.list = {
 	hudonly = {
 		scripts = { "Hud", "MenuBar" },
@@ -365,6 +365,29 @@ scenes.list.chat = {
 		stage.wait(0.1)
 	end,
 }
+-- everything that can last on yourself at once, with the words of the first one
+local function lasting(boon)
+	return function(stage)
+		send(stage, function(p)
+			p.boon = { id = boon, left = 12 }
+		end)
+		kit(stage)
+		local now = stage.workspace:GetServerTimeNow()
+		local char = stage.workspace.Jiro
+		for stat, amount in { damage = 0.2, haste = 0.15, speed = 0.3 } do
+			char:SetAttribute(`S_{stat}`, amount)
+			char:SetAttribute(`S_{stat}_until`, now + 8)
+		end
+		char:SetAttribute("Shield", 40)
+		char:SetAttribute("ShieldUntil", now + 6)
+		stage.player:SetAttribute("GuardUntil", now + 5)
+		stage.service("RunService").Heartbeat:Fire(0.3)
+		stage.tap(boon)
+		stage.wait(0.1)
+	end
+end
+scenes.list.lasting = { scripts = ALL, attributes = FIGHT, at = { -4822, 872 }, act = lasting("stirrup") }
+scenes.list.lasting_round = { scripts = ALL, attributes = FIGHT, at = { -4822, 872 }, act = lasting("round") }
 scenes.list.ferry = {
 	scripts = ALL,
 	attributes = FIGHT,

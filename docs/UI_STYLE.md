@@ -69,6 +69,10 @@ Reduced Motion: `Theme.tween` sets the end value at once and pulses stand still.
 | Objective, notices, boss | one line at the top centre | two lines | two lines |
 | Windows | top strip, right | same | same |
 
+What works on yourself for a while stands in small stones over the sword, on a phone beside the small map (`Lasting.client`,
+rule `Rules/Lasting`): the drink with the enemies that are left, then strength, haste, armour, swiftness, guard and shield
+with their seconds. Hover or tap says what it does. A new lasting effect gets its line in the rule, nowhere else.
+
 In a fight only health, mana, stamina, skills, combo, map and one objective show. Nothing opens over the middle by itself.
 A phone in a fight covers 11% of the screen at most and nothing of the middle half (measured on 800 x 360). The runes stand
 49 px apart, so no two 44 px targets touch each other, the jump button or the stick.

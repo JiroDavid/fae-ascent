@@ -17,6 +17,9 @@ export type Keys = {
 	skillName: Box,
 	-- the count and the damage under it
 	combo: Box,
+	-- the stones for what lasts on yourself, and the words of one of them
+	lasting: Box,
+	lastingTip: Box,
 }
 export type Shown = { boss: boolean?, step: boolean?, goal: boolean?, line: boolean? }
 export type Top = {
@@ -41,6 +44,8 @@ HudLayout.MAP = 156
 HudLayout.SWORD, HudLayout.SWORD_HIGH = 346, 44
 HudLayout.SKILLS = { w = 196, h = 128 }
 HudLayout.COMBO = { w = 130, h = 74 }
+-- one stone of client/Lasting, and how far the next one stands from it
+HudLayout.LASTING, HudLayout.LASTING_STEP, HudLayout.LASTING_MOST = 34, 40, 6
 -- the lines at the top: heights in the lowest window and with all the room they want
 HudLayout.STEP = 34
 local BOSS, STEP, GOAL, LINE = { 36, 50 }, { 27, 34 }, { 24, 30 }, { 24, 28 }
@@ -97,13 +102,22 @@ function HudLayout.keys(wide: number, tall: number): Keys
 	local long = math.min(HudLayout.SWORD, (till - from) / swordScale - TIP)
 	local across = (long + TIP) * swordScale
 	local high = HudLayout.SWORD_HIGH * swordScale
+	local swordX = math.clamp((wide - across) / 2, from, math.max(from, till - across))
+	local swordY = floor - 12 - high - BLOW * swordScale
+	local stone = HudLayout.LASTING * scale
+	local lasting = {
+		x = swordX,
+		y = swordY - stone - 2,
+		w = HudLayout.LASTING_STEP * HudLayout.LASTING_MOST * scale,
+		h = stone,
+	}
 	return {
 		scale = scale,
 		map = map,
 		place = place,
 		sword = {
-			x = math.clamp((wide - across) / 2, from, math.max(from, till - across)),
-			y = floor - 12 - high - BLOW * swordScale,
+			x = swordX,
+			y = swordY,
 			w = across,
 			h = high + BLOW * swordScale,
 		},
@@ -112,6 +126,8 @@ function HudLayout.keys(wide: number, tall: number): Keys
 		skills = skills,
 		skillName = skillName,
 		combo = combo,
+		lasting = lasting,
+		lastingTip = { x = swordX, y = lasting.y - 42, w = math.min(across, 330, skillName.x - swordX - 4), h = 38 },
 	}
 end
 
