@@ -250,6 +250,17 @@ return {
 		local before = w.poise
 		assert(not Enemy.pierce(w, 3) and w.poise == before)
 	end,
+	["a common swing reaches a giant from beside it, but not from afar"] = function()
+		local Combat = require("../src/shared/Rules/Combat")
+		local golem = Mobs.thorn_golem
+		local first = require("../src/shared/Data/KitIndex").kits.cindren.combo[1]
+		local function reaches(away: number): boolean
+			local x, y, z = Boss.surface(0, 3, away, golem.radius, golem.height)
+			return Combat.hits(first, x, y - 3, z - away, 0)
+		end
+		local near, far = reaches(golem.radius + 3), reaches(golem.radius + 20)
+		assert(near and not far)
+	end,
 	["patches lie in the arena and leave a way through, waves pass once"] = function()
 		math.randomseed(4)
 		local middle = { x = 100, z = -50 }

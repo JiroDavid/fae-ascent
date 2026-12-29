@@ -93,7 +93,8 @@ return {
 | `downed` | loop or one frame | lying, fits the end of `launched` |
 | `rise` | 0.6 s | from `downed` back to `idle` |
 | `pinned` | loop, 1 s | held on a blade during a finisher, until paired clips replace it |
-| `death` | 0.9 s | falls and stays. The body then fades over 0.6 s into light |
+| `death` | 0.9 s | falls and stays. The body then fades over 0.6 s into light. `soft` kinds (slime) play it at double speed and are gone after 0.4 s |
+| `roar` | bosses: 2 to 3 s, then held | wakes up or changes phase. Nothing hurts it meanwhile, so it has to look like that |
 
 ### Attacks per kind (times in seconds)
 
@@ -106,12 +107,46 @@ return {
 | oni | `attack_charge` | charge | 0.90 | runs 0.90-1.75 | 2.6 | lowers the horns, runs, skids to a stop |
 | boar | `attack_gore` | melee | 0.55 | 0.65 | 1.4 | hooks the tusks up |
 | boar | `attack_charge` | charge | 1.00 | runs 1.00-1.90 | 3.0 | scrapes the ground, runs, turns round panting |
-| wolf | `attack_bite` | melee | 0.42 | 0.52 | 1.1 | crouch, snap |
+| wolf | `attack_bite` | melee | 0.583 | 0.683 | 1.3 | crouch, snap |
 | wolf | `attack_lunge` | leap | 0.60 | 0.95 | 1.7 | sinks low, jumps at the throat |
 | wendigo | `attack_claw` | melee | 0.55 | 0.65, 1.05 | 1.9 | right claw, left claw |
 | wendigo | `attack_lunge` | leap | 0.80 | 1.25 | 2.3 | drops to all fours, leaps |
 | spitter | `attack_spit` | ranged | 0.75 | 0.85 | 1.7 | swells, spits. The shot leaves from `Head` at 0.85 |
 | spitter | `attack_lash` | melee | 0.60 | 0.72 | 1.7 | vines sweep all round |
+
+### Bosses
+
+Both are built like any other kind: rig in `MobRigs/<kind>.luau`, clips in `MobClips/<kind>.luau` (empty stubs are there).
+Besides the attacks they need `idle`, `walk`, `run`, `roar`, `kneel` (0.3 s, then held 4 to 5 s: the finisher starts here), `rise`,
+`pinned` and `death`. No hit, stagger or launch clips: a boss only jerks (`flinch` joints) or goes to its knee. Both turn
+slowly, so the back is seen a lot.
+
+**`bramble_witch`**: 8.4 studs tall, radius 2, hips 4.2 above the ground (`stand`). R15 joints, `RightGrip` for the whip and a
+chain `Whip1` to `Whip6` from it (straight at rest along -z of the hand, 30 studs long in all when it strikes); skirt or
+roots as `Skirt1` to `Skirt4`. She fights from 15 studs away.
+
+| Clip | Release | Hits | Length | Reads as |
+|---|---|---|---|---|
+| `attack_lash` | 0.75 | 0.85 | 1.7 | whip straight ahead, over the head, a lane 30 long and 4.4 wide |
+| `attack_fan` | 1.05 | 1.20 | 2.3 | three lashes at once, 36 degrees apart: the whip splits. Phase 2 |
+| `attack_coil` | 1.15 | 1.30 | 2.5 | whirls the whip round herself, safe closer than 7.5 studs |
+| `attack_thorns` | 0.70 | 0.82 | 1.8 | thorns out of the ground round her feet, 9 studs |
+| `attack_vault` | 0.95 | 1.45 | 2.6 | pulls herself through the air by the whip and lands. No travel in `root` |
+| `attack_roots` | 1.10 | 1.20, 1.90, 2.60 | 3.4 | hand into the ground, one push for each burst |
+| `attack_thicket` | 1.50 | 1.70 | 2.8 | both arms up, thorns grow all over the arena. Phase 2 opens with it |
+
+**`thorn_golem`**: 17 studs tall, radius 5, hips 8.5 above the ground. R15 joints, long arms, and `ChestLeft`, `ChestRight` (two plates
+that open to the sides) over a part `Heart` that hangs on `UpperTorso`. The heart is only seen while the chest is open.
+
+| Clip | Release | Hits | Length | Reads as |
+|---|---|---|---|---|
+| `attack_sweep` | 0.85 | 1.00 | 2.2 | one arm from side to side, 150 degrees in front, 18 studs |
+| `attack_pound` | 1.50 | 1.65 | 3.2 | both fists up at 0.6, **held there until 1.45**, then down 11 studs ahead |
+| `attack_stomp` | 1.10 | 1.25 | 2.8 | one foot, the wave leaves on the blow |
+| `attack_boulder` | 1.10 | 1.25 | 2.4 | tears a stone out of the ground, throws it. It leaves from `RightHand` |
+| `attack_call` | 1.30 | 1.50 | 2.8 | shakes seeds off his back. Phase 2 opens with it |
+| `attack_spines` | 1.25 | 1.40, 2.50 | 3.8 | both hands into the ground, six lanes, turns the wrists, six more |
+| `attack_heart` | 5.00 | 5.20 | 7.0 | chest opens at 0.4 and glows brighter until 5.0, then it bursts. Phase 3 opens with it |
 
 ## 2. The fight on the server
 
@@ -126,7 +161,25 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 - **Stance**: every blow adds impact. When `poise` is full the reaction of the blow plays, then `guard` seconds of rest in
   which nothing builds up. Below that the blow is only a flinch, drawn by the client. A stun never shortens the one
   that runs, and three seconds in all is what an enemy takes until it had 8 s without one. Bosses (`stun = 1`, `pull = 1`,
-  `breaks = "kneel"`) take a stun as impact and go to one knee when the stance is gone.
+  `breaks = "kneel"`) take a stun as impact and go to one knee when the stance is gone, and stand 35% firmer after each time.
+- **A blow that does nothing** (it roars or runs home, or somebody strikes a boss from outside of the arena) takes no health,
+  sets no fire and heals nobody. `Deflect` goes to everybody close by: a pale plate, sparks back at the striker, the sound
+  `deflect`, no number.
+- **Aimed shots** (`Enemy.pierce`) bring an enemy to its knee for 2 s, the same one every 18 s at most. A boss loses a tenth of
+  its stance instead.
+- **Movement** (`Services/MoveGuard`, `Rules/MoveCheck`): a purse of studs per player. Whoever moves a player on the server calls
+  `MoveGuard.allow(player)`, whoever lets him go further than running calls `MoveGuard.grant(player, studs, seconds)`.
+
+### A boss fight
+
+`Data/Bosses.luau` holds phases and what each attack asks of a player, `Rules/Boss.luau` runs it, the arena is the area of the
+map in `MapLayout.hunts` (in the lab the marker).
+
+- Asleep until somebody comes close or strikes it from inside. Each phase allows its own attacks and begins with a roar.
+- Each player after the first adds 70% health and stance, the share of health stays. Whoever falls or leaves counts for 20 s more.
+- Nobody alive inside for 6 s: it walks home, is well again and the next fight starts at phase 1.
+- Paid is whoever did enough damage, or was inside for half of the fight and did some. Helpers it calls pay nothing.
+- **Health bar:** `client/BossFeed.luau`, `BossFeed.current()` and `BossFeed.changed`.
 
 - **A player who is hit** staggers 0.25 s (light) or 0.5 s (heavy), 1.0 s in all at most, then nothing staggers him for 1.5 s
   (`Rules/Hurt.luau`). The server only sends the number, the movement code decides what it stops.
@@ -138,6 +191,8 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 | `MobMove` (unreliable) | players within 170 studs, 10 times a second | buffer from `Rules/MobWire.luau`: id, place, facing, speed |
 | `MobState` | the same | id, state, start, place, facing, blow direction, attack, travel |
 | `MobShot` | the same | id, kind, attack, from, velocity, start |
+| `MobHazard` | the same | patches (`patch`, id, places, radius, from, burst, stay), waves (`wave`, id, at, start, speed, reach), `clear` |
+| `Deflect` | the same | model, where the blow came from, user id of the striker |
 | `Hurt` | the player who was hit | from, damage, light or heavy, seconds of stagger. `MobView` puts it in the attributes `HurtFrom`, `HurtBlow`, `HurtStagger` and last `HurtAt` (`os.clock()`) of the local player |
 
 ## 4. For other systems

@@ -20,6 +20,7 @@ local Status = require(ReplicatedStorage.Shared.Rules.Status)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local Net = require(ReplicatedStorage.Shared.Net)
+local MoveGuard = require(script.Parent.MoveGuard)
 local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
 local DodgeService = require(script.Parent.DodgeService)
@@ -157,8 +158,8 @@ function CombatService.start(_mobs: Folder)
 	dummies.Parent = workspace
 
 	-- everybody a blow can land on
-	local function foes(): { StatusService.Foe }
-		local out = MobService.foes()
+	local function foes(from: Vector3?): { StatusService.Foe }
+		local out = MobService.foes(from)
 		for _, model in dummies:GetChildren() do
 			local root = model:FindFirstChild("HumanoidRootPart")
 			local hum = model:FindFirstChildOfClass("Humanoid")
@@ -170,7 +171,9 @@ function CombatService.start(_mobs: Folder)
 	end
 
 	AimService.start({
-		foes = foes,
+		foes = function()
+			return foes()
+		end,
 		place = placeOf,
 		boost = StatusService.get,
 		hit = function(model: Model, player: Player, damage: number, react: string, from: Vector3, kind: string?)
@@ -187,7 +190,11 @@ function CombatService.start(_mobs: Folder)
 			local times = lastUsed[player]
 			return FinisherService.busy(player) or (times ~= nil and (times.busyUntil or 0) - JITTER > os.clock())
 		end,
-		began = DodgeService.cancel,
+		began = function(player: Player)
+			DodgeService.cancel(player)
+			-- a strike jumps to its victim
+			MoveGuard.grant(player, Aim.WAYS.strike.range + 6, 1.5)
+		end,
 	})
 
 	task.spawn(function()
@@ -333,6 +340,8 @@ function CombatService.start(_mobs: Folder)
 		local frame = from
 		local swing = { id = id, landed = false, dropped = false, ranked = false }
 		swinging[player] = swing
+		-- its dash, lunge or leap is moved by the player's own machine and is further than running
+		MoveGuard.grant(player, if isSkill then 40 else 16, rule.duration / pace + 0.5)
 		local combo = not isSkill and Loadout.finishes(character.race, held, id)
 		local function land(index: number)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -405,7 +414,7 @@ function CombatService.start(_mobs: Folder)
 				end
 			end
 			lifesteal += (rule.drain or 0) * effect
-			local targets = foes()
+			local targets = foes(root.Position)
 			-- one blow on one enemy, the same for swings, fields and summons. from is where it came from
 			local function wound(foe: StatusService.Foe, toward: Vector3, source: Vector3, pull: number?, stun: number?)
 				local model, targetHum = foe.model, foe.hum

@@ -28,6 +28,7 @@ local CharacterService = require(script.Parent.CharacterService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
 local PlayerGuard = require(script.Parent.PlayerGuard)
+local MoveGuard = require(script.Parent.MoveGuard)
 local Walls = require(script.Parent.Walls)
 local Hazards = require(script.Parent.Hazards)
 local ground = require(script.Parent.Ground)
@@ -306,6 +307,8 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	if character then
 		guard += Stats.of(character).guard
 	end
+	-- his own machine throws his body back
+	MoveGuard.grant(player, 20, 1.5)
 	local stopped = raised(player, root, from)
 	if stopped then
 		blocked:FireClient(player, from, stopped == "perfect")
@@ -947,11 +950,19 @@ end
 export type Foe = StatusService.Foe
 
 -- every enemy that can be hit, where it stands now
-function MobService.foes(): { Foe }
+-- from: who strikes. Bosses are then where his blow would meet them
+function MobService.foes(from: Vector3?): { Foe }
 	local out = {}
 	for model, mob in mobs do
 		if mob.brain.state ~= "dead" and mob.hum.Health > 0 then
-			table.insert(out, { model = model, hum = mob.hum, at = middle(mob) })
+			local at = middle(mob)
+			if from and mob.data.boss then
+				local b = mob.brain
+				local x, y, z =
+					Boss.surface(from.X - b.x, from.Y - mob.y, from.Z - b.z, mob.data.radius, mob.data.height)
+				at = Vector3.new(b.x + x, mob.y + y, b.z + z)
+			end
+			table.insert(out, { model = model, hum = mob.hum, at = at })
 		end
 	end
 	return out

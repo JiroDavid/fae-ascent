@@ -39,6 +39,7 @@ Boss.GONE = 20
 -- what every player after the first adds
 Boss.HEALTH, Boss.STANCE = 0.7, 0.7
 Boss.MOST = 8
+Boss.SKIN = 1.5
 -- it looks for somebody else after this long, so one player is not its only target
 Boss.BORED = 9
 -- paid without much damage: this share of the fight inside, and never less than so many seconds
@@ -58,6 +59,16 @@ function Boss.new(spec: Bosses.Boss, arena: number): Fight
 		target = nil,
 		targetSince = 0,
 	}
+end
+
+-- where a blow from a point meets a body this big: x, y, z of the striker seen from the ground under it. A blow is
+-- measured to the middle of an enemy, and the middle of a giant is out of reach
+function Boss.surface(x: number, y: number, z: number, radius: number, height: number): (number, number, number)
+	local far = math.sqrt(x * x + z * z)
+	-- as deep under the skin as the middle of a common enemy is
+	local out = math.min(math.max(radius - Boss.SKIN, 0), far)
+	local k = if far > 0.01 then out / far else 0
+	return x * k, math.clamp(y, math.min(2, height / 2), height), z * k
 end
 
 -- how much health and stance it has for so many players, one is 1
