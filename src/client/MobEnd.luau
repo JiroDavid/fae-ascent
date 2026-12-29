@@ -40,6 +40,7 @@ type Leaf = { part: BasePart?, size: Vector3, at: Vector3, from: number, colour:
 type Going = { part: BasePart, clear: number, from: number }
 type End = {
 	folder: Folder,
+	spare: Spare?,
 	-- on the server's clock: when it began, when the pieces go and when nothing is left
 	start: number,
 	leaves: number,
@@ -61,6 +62,11 @@ local ends: { End } = {}
 local before: { [number]: Before } = {}
 -- bodies that are drawn here, until the server has surely taken them away
 local taken: { [number]: number } = {}
+-- the pieces they will fall into, laid out under the ground while he still stands. The engine needs a quarter of a second
+-- to draw a part that has just got a new parent, and for so long there was nobody
+type Spare = { folder: Folder, parts: { [string]: BasePart } }
+local spares: { [number]: Spare } = {}
+local DEEP = Vector3.new(0, -60, 0)
 
 local ZERO, ONE = Vector3.zero, Vector3.one
 -- seconds after the death. The twelfth stroke of his clock (death_full) goes through him, with it he breaks
@@ -238,8 +244,32 @@ local function begin(start: number, lies: number, goes: number, sinks: boolean):
 	return one
 end
 
+local function prepare(id: number, body: MobBody.Body)
+	if spares[id] then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "MobSpare"
+	local parts: { [string]: BasePart } = {}
+	for name, piece in body.pieces do
+		local part = piece.part:Clone()
+		part.LocalTransparencyModifier = 0
+		part.CFrame = piece.part.CFrame + DEEP
+		part.Parent = folder
+		parts[name] = part
+	end
+	folder.Parent = workspace
+	spares[id] = { folder = folder, parts = parts }
+end
+
 -- the pieces of a body where they are now. They belong to it no longer
-local function take(body: MobBody.Body, foot: CFrame, pose: MobBody.Pose, folder: Folder): { [string]: Loose }
+local function take(
+	id: number,
+	body: MobBody.Body,
+	foot: CFrame,
+	pose: MobBody.Pose,
+	folder: Folder
+): { [string]: Loose }
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	MobBody.place(body, foot, pose, ZERO, parts, places)
 	local at: { [BasePart]: CFrame } = {}
@@ -247,9 +277,16 @@ local function take(body: MobBody.Body, foot: CFrame, pose: MobBody.Pose, folder
 		at[part] = places[i]
 	end
 	local out: { [string]: Loose } = {}
+	local spare = spares[id]
+	spares[id] = nil
 	for name, piece in body.pieces do
 		local cf = at[piece.part]
-		if cf then
+		local ready = spare and spare.parts[name]
+		if cf and ready then
+			ready.CFrame = cf
+			out[name] = { part = ready, at = cf, size = ready.Size }
+			piece.part.Parent = nil
+		elseif cf then
 			-- CameraClear may have made it see-through
 			piece.part.LocalTransparencyModifier = 0
 			piece.part.CFrame = cf
@@ -346,6 +383,7 @@ local function breaking(
 		return
 	end
 	local mine = before[id] or cracks(id, body, body.folder)
+	prepare(id, body)
 	-- he gapes at the joints, more and more until he breaks
 	local x = eased((t - GOLEM.cracks) / (GOLEM.takes - GOLEM.cracks))
 	local chest = body.pieces.UpperTorso
@@ -401,7 +439,8 @@ local function collapse(
 	local plain = calm()
 	local one =
 		begin(start + GOLEM.takes, if plain then 2.6 else GOLEM.lies, if plain then 0.6 else GOLEM.sinks, not plain)
-	local pieces = take(body, foot, pose, one.folder)
+	one.spare = spares[id]
+	local pieces = take(id, body, foot, pose, one.folder)
 	local names: { string } = {}
 	for name in pieces do
 		table.insert(names, name)
@@ -487,6 +526,7 @@ local function stiffening(
 	if t < WITCH.stiffens then
 		return
 	end
+	prepare(id, body)
 	local order = mine.order
 	if not order then
 		local height: { [BasePart]: number } = {}
@@ -524,7 +564,8 @@ local function scatter(
 )
 	local weak = low()
 	local one = begin(start + WITCH.takes, WITCH.lies, WITCH.sinks, true)
-	local pieces = take(body, foot, pose, one.folder)
+	one.spare = spares[id]
+	local pieces = take(id, body, foot, pose, one.folder)
 	before[id] = nil
 	local rng = Random.new(id)
 	-- away from whoever she looks at
@@ -659,6 +700,10 @@ end
 -- a model that is gone before its end began takes the cracks with it, they hang in its body
 function MobEnd.forget(id: number)
 	before[id] = nil
+	if spares[id] then
+		spares[id].folder:Destroy()
+		spares[id] = nil
+	end
 end
 
 -- the small ones, when their body begins to fade
@@ -845,6 +890,9 @@ function MobEnd.step(now: number, dt: number)
 		local one = ends[i]
 		if now > one.til then
 			one.folder:Destroy()
+			if one.spare then
+				one.spare.folder:Destroy()
+			end
 			table.remove(ends, i)
 		else
 			move(one, now, dt, parts, places)
