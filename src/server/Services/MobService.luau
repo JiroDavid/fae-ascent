@@ -138,6 +138,10 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+local function chance(): number
+	return math.random()
+end
+
 local function middle(mob: Mob): Vector3
 	return Vector3.new(mob.brain.x, mob.y + mob.data.stand, mob.brain.z)
 end
@@ -356,7 +360,7 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 		guard -= GUARD
 	end
 	if character then
-		guard += Stats.of(character).guard
+		guard += Stats.of(character, mob.brain.kind).guard
 	end
 	-- his own machine throws his body back
 	MoveGuard.grant(player, 20, 1.5, "blow")
@@ -570,12 +574,12 @@ local function plant(mob: Mob, attack: Mobs.Attack, index: number, prey: { Prey 
 				table.insert(under, { x = one.at.X, z = one.at.Z })
 			end
 		end
-		spots = Hazard.under(under, zones.count, zones.radius, home, fight.arena, math.random)
+		spots = Hazard.under(under, zones.count, zones.radius, home, fight.arena, chance)
 	else
-		spots = Hazard.scatter(zones.count, zones.radius, home, fight.arena, math.random)
+		spots = Hazard.scatter(zones.count, zones.radius, home, fight.arena, chance)
 	end
 	local burst, places = b.start + attack.hits[index], {}
-	local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow }
+	local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow :: string }
 	for _, spot in spots do
 		local at =
 			Vector3.new(spot.x, Walls.floor(Vector3.new(spot.x, mob.y, spot.z)) or ground(spot.x, spot.z), spot.z)
@@ -589,7 +593,7 @@ local function ripple(mob: Mob, attack: Mobs.Attack)
 	local wave, b = attack.wave, mob.brain
 	if wave then
 		local at, start = Vector3.new(b.x, mob.y, b.z), b.start + attack.hits[1]
-		local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow }
+		local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow :: string }
 		Hazards.wave(mob, at, start, wave.speed, wave.reach, blow)
 		tell(mobHazard, mob, "wave", b.id, at, start, wave.speed, wave.reach)
 	end
@@ -868,8 +872,8 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		sense = {
 			target = nil,
 			corner = nil,
-			ask = function(blowAt, attack)
-				local class, t = Turns.class(attack), now()
+			ask = function(blowAt: number, attack: Mobs.Attack): boolean
+				local class, t = Turns.class(attack :: any), now()
 				local last = blowAt + Enemy.lastBlow(attack) - Enemy.firstBlow(attack)
 				local fight = mob.fight
 				if not fight then
@@ -892,7 +896,7 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 				local way = Vector3.new(x, 0, z)
 				return Walls.dry(feet(mob), way, Walls.room(middle(mob), way, distance, data.radius), mob.up)
 			end,
-			roll = math.random,
+			roll = chance,
 			slow = 0,
 			pushX = 0,
 			pushZ = 0,
