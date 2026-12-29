@@ -645,8 +645,8 @@ local function arrangeKeys()
 		-- not PreferredBinding: it still says the old device in the moment a gamepad is picked up
 		local code: Enum.KeyCode? = nil
 		for _, binding in if pad and action then action:GetChildren() else {} do
-			local press = if binding:IsA("InputBinding") then binding.KeyCode else Enum.KeyCode.None
-			if string.find(press.Name, "^Button") or string.find(press.Name, "^DPad") then
+			local press = if binding:IsA("InputBinding") then binding.KeyCode else nil
+			if press and (string.find(press.Name, "^Button") or string.find(press.Name, "^DPad")) then
 				code = press
 			end
 		end

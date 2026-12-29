@@ -14,6 +14,15 @@ local TownData = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Lines = require(ReplicatedStorage.Shared.Data.NpcLines) :: any
 -- pose distances (110 / 60 at High) and the far townsfolk step rate come from the Graphics setting
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+-- speech on the paper of the windows, above the name of whoever speaks
+local bubbles = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+if bubbles then
+	bubbles.BackgroundColor3, bubbles.BackgroundTransparency = Theme.panel, 0.04
+	bubbles.TextColor3, bubbles.FontFace, bubbles.TextSize = Theme.ink, Theme.BODY, 16
+	bubbles.VerticalStudsOffset = 1.6
+end
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera

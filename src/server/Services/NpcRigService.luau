@@ -286,20 +286,20 @@ local function nameTag(head: BasePart, name: string, title: string)
 	tag.MaxDistance = 30
 	tag.LightInfluence = 0
 	tag.Adornee = head
-	local function label(text: string, y: number, h: number, size: number, colour: Color3, font: Enum.Font)
+	local function label(text: string, y: number, h: number, size: number, colour: Color3, weight: Enum.FontWeight)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
 		l.Position = UDim2.fromOffset(0, y)
 		l.Size = UDim2.new(1, 0, 0, h)
 		l.Text = text
 		l.TextSize = size
-		l.Font = font
+		l.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", weight)
 		l.TextColor3 = colour
 		l.TextStrokeTransparency = 0.45
 		l.Parent = tag
 	end
-	label(name, 0, 18, 15, Color3.fromRGB(250, 246, 236), Enum.Font.GothamBold)
-	label(title, 18, 15, 12, Color3.fromRGB(236, 214, 160), Enum.Font.Gotham)
+	label(name, 0, 19, 17, Color3.fromRGB(250, 246, 236), Enum.FontWeight.Bold)
+	label(title, 19, 16, 13, Color3.fromRGB(236, 214, 160), Enum.FontWeight.Regular)
 	tag.Parent = head
 end
 
