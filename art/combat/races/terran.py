@@ -457,11 +457,13 @@ def m1_4():
     c.stay(14, "right_foot").key(18, "in", right_foot=(1.2, -1.1, 0.7, -24, 0))
     c.key(21, "out", right_foot=(1.2, -1.75, 1.35, -14, -20))
     c.key(22, "linear", right_foot=(1.0, -2.0, 1.6, -8, -34), hips=(-0.55, -0.36, -1.1, 7, -17, 13), chest=(6, -14, 12))
-    c.key(24, "in", hips=(-0.62, -0.31, -1.35, 6, 9, 16), right_foot=(1.25, -2.7, 1.95, 0, -62))
-    c.key(26, "linear", right_foot=(1.6, -4.1, 2.45, 8, -98), hips=(-0.7, -0.22, -1.75, 4, 56, 22), chest=(-2, -14, 14), head=(-4, 0, -6))
-    c.hit(26, "in", right=sword(1.75, 0.95, 1.0, 0.7, 0.55, 0.45))
+    c.key(24, "in", hips=(-0.62, -0.31, -1.25, 6, -2, 16))
+    c.key(23, "linear", right_foot=(1.0, -1.85, 1.7, -8, -40))
+    c.key(26, "linear", right_foot=(2.5, -3.9, 2.7, -14, -98), hips=(-0.75, -0.22, -1.7, 4, 40, 26), chest=(-2, -14, 14), head=(-4, 0, -6))
+    c.striker(2, "RightFoot")
+    c.hit(26, "in", right=sword(1.0, 2.2, 0.3, 0.45, 0.75, 0.45))
     c.key(26, "in", left=shield(-2.2, 0.0, 0.4, (-0.9, 0.05, -0.35), (-0.35, 1, 0)))
-    c.key(30, "linear", right_foot=(1.6, -4.12, 2.42, 8, -97), hips=(-0.7, -0.24, -1.8, 4, 58, 22), chest=(-3, -13, 14))
+    c.key(30, "linear", right_foot=(2.5, -3.92, 2.67, -14, -97), hips=(-0.75, -0.24, -1.75, 4, 42, 26), chest=(-3, -13, 14))
     c.key(35, "inout", right_foot=(0.9, -2.7, 0.8, -14, -50), hips=(-0.2, -0.5, -1.5, 5, 6, 6))
     c.key(39, "in", right_foot=ball(1.0, -2.25, -14))
     c.mark("step", 39)
@@ -488,7 +490,7 @@ def m1_5():
     # one push that never lets up: every frame turns further than the one before
     for f in range(13, 29):
         x = (f - 12) / 16
-        c.key(f, "linear", hips=(0.4 - 0.3 * x, -1.0 + 0.55 * x - 0.28 * x * x, -1.35 - 0.35 * x, -9 + 4 * x, -56 + 384 * x ** 1.9, 4 - 10 * x),
+        c.key(f, "linear", hips=(0.4 - 0.3 * x, -1.0 + 0.55 * x - 0.28 * x * x, -1.35 - 0.35 * x, -9 + 4 * x, -56 + 384 * x ** 2.5, 4 - 10 * x),
               chest=(-9 + 5 * x, -38 + 14 * x + 30 * max(0, (x - 0.7) / 0.3) ** 1.5, 8 - 16 * x))
     c.key(33, "out", hips=(0.0, -0.95, -1.72, -9, 384, -6), chest=(-8, 24, -8))
     # arms ride on the chest: the shield is held in, then swings out on its own weight
@@ -496,16 +498,17 @@ def m1_5():
           right=((1.6, -0.2, 0.2), (0.5, 0.25, 0.8), "chest"))
     c.key(23, "linear", left=((-1.3, 0.35, -1.45), (0.95, 0.05, -0.1), (0.1, -1, 0), "chest"),
           right=((1.6, -0.2, 0.35), (0.35, 0.3, 0.87), "chest"))
+    c.striker(1, "LeftHand")
     c.hit(28, "in", left=((-2.1, 0.75, -1.05), (0.72, 0.1, -0.68), (0.3, -1, 0), "chest"),
-          right=((1.65, -0.15, 0.4), (0.4, 0.25, 0.86), "chest"))
+          right=((2.0, 0.1, 0.1), (0.9, 0.3, 0.3), "chest"))
     c.key(33, "out", left=((-2.3, 0.65, -0.1), (-0.3, 0.1, -0.93), (0.4, -1, 0), "chest"),
-          right=((1.75, 0.0, 0.5), (0.55, 0.22, 0.78), "chest"))
+          right=((2.05, 0.15, 0.1), (0.92, 0.3, 0.2), "chest"))
     c.mark("trail_on", 20)
     c.mark("trail_off", 32)
     c.key(17, "linear", gaze=1)
     c.key(19, "linear", gaze=0)
     c.key(23, "linear", gaze=0)
-    c.key(27, "linear", gaze=1, head=(0, 0, 0))
+    c.key(30, "linear", gaze=1, head=(0, 0, 0))
     c.pivot("right_foot", 13, 31, 1.0, -2.25, 34, 10)
     c.unwind(31, "right_foot")
     c.stay(13, "left_foot")
@@ -522,7 +525,7 @@ def m1_5():
     c.unwind(31, "left_foot")
     c.key(46, "linear", hips=(0.0, -1.0, -1.7, -9, 390, -6), chest=(-8, 28, -8))
     c.key(46, "linear", left=((-2.3, 0.6, 0.0), (-0.38, 0.1, -0.9), (0.4, -1, 0), "chest"),
-          right=((1.78, 0.05, 0.52), (0.58, 0.2, 0.77), "chest"))
+          right=((2.0, 0.1, 0.15), (0.9, 0.26, 0.28), "chest"))
     c.mark("recover", 46)
     c.key(60, hips=(0.05, -0.65, -0.9, -5, 346, 0), chest=(-6, 8, 0), left=shield(-1.6, 0.05, -0.85, (-0.6, 0, -0.8)),
           right=sword(1.95, -0.4, 0.1, 0.8, 0.45, 0.2))
