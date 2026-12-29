@@ -32,6 +32,7 @@ local LISTED = {
 	"glide",
 	"wall_run_l",
 	"wall_run_r",
+	"wall_up",
 }
 
 return {
@@ -80,6 +81,7 @@ return {
 		local files = {
 			require("../src/shared/Data/Clips/movement") :: any,
 			require("../src/shared/Data/Clips/movement_more") :: any,
+			require("../src/shared/Data/Clips/movement_wall") :: any,
 		}
 		for _, clips in files do
 			for name in clips do

@@ -25,6 +25,7 @@ MoveWire.MOVES = {
 	vault_l = { reach = 9 },
 	vault_r = { reach = 9 },
 	push_off = {},
+	wall_up = {},
 	dash = { least = -math.pi, most = math.pi },
 	flip = {},
 	wall = { hold = true, least = -1, most = 1 },

@@ -33,6 +33,8 @@ export type Move = {
 	speed: number?,
 	-- studs from the root to the wall it runs on
 	wall: number?,
+	-- from and to in which a foot stands on something
+	feet: { { number } },
 	-- the way of the root in the space it starts in: seconds, x, y, z, degrees to the left
 	travel: { { number } }?,
 	-- the clip is played the other way round
@@ -51,8 +53,10 @@ local function read(name: string): any
 	return if ok then found else {}
 end
 local base, sized = table.clone(read("movement")), read("movement_weapons")
-for name, raw in read("movement_more") do
-	base[name] = raw
+for _, file in { "movement_more", "movement_wall" } do
+	for name, raw in read(file) do
+		base[name] = base[name] or raw
+	end
 end
 
 local SIZE: { [string]: string } = {}
@@ -63,6 +67,16 @@ for size, types in MoveSet.SIZES :: { [string]: { string } } do
 end
 
 local made: { [string]: Move } = {}
+
+local function feetOf(raw: any): { { number } }
+	local out = {}
+	for _, contact in raw.contacts or {} do
+		if contact.part == "RightFoot" or contact.part == "LeftFoot" then
+			table.insert(out, { contact.from, contact.to })
+		end
+	end
+	return out
+end
 
 local function pinOf(raw: any, length: number): { number }?
 	for _, contact in raw.contacts or {} do
@@ -122,6 +136,7 @@ function MoveSampler.get(name: string, weapon: string?): Move
 			phase = raw.phase,
 			speed = raw.speed,
 			wall = raw.wall,
+			feet = feetOf(raw),
 			mirrored = left,
 		} :: Move
 	else
@@ -130,6 +145,7 @@ function MoveSampler.get(name: string, weapon: string?): Move
 			loop = spec.loop == true,
 			windows = (spec.windows or {}) :: any,
 			pin = spec.pin,
+			feet = {},
 		} :: Move
 	end
 	made[key] = move

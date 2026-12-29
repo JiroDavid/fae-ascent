@@ -26,6 +26,7 @@ local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
+local Warp = require(script.Parent:WaitForChild("Warp"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -157,6 +158,10 @@ type Once = { name: string, time: number, way: Vector3?, pace: number? }
 local once: Once? = nil
 -- the body is turned by turn_180
 local turning = false
+-- the wall he pushes against on foot: where the free hand lies on it, and how much
+local brace: { at: Vector3, into: Vector3 }? = nil
+local braced = 0
+local HAND_ON, REACH_ON = 0.9, 1.45
 -- seconds in the wall run or glide
 local holdTime = 0
 local rightFoot = false
@@ -517,7 +522,30 @@ RunService.PreSimulation:Connect(function(dt: number)
 	elseif stamina > 30 then
 		exhausted = false
 	end
-	local sprinting = sprint:GetState() == true and moving and not exhausted
+	-- who runs against a wall stops at arm's length with a hand on it instead of running on the spot
+	local wall = nil
+	if grounded and moving and dashTime <= 0 and not hum.Sit then
+		wall = Probe.wall(char, root, hum, move.Unit, if brace then 2.8 else 2.3)
+		if wall and wall.into:Dot(move.Unit) < (if brace then HAND_ON - 0.05 else HAND_ON) then
+			wall = nil
+		end
+	end
+	if wall then
+		local hand = root.Position
+			+ root.CFrame.RightVector * (if weaponNow() == "lute" then 0.75 else -0.75)
+			+ Vector3.new(0, 0.6, 0)
+		brace = { at = hand + wall.into * (wall.at - hand):Dot(wall.into), into = wall.into }
+		local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
+		if not fight then
+			local pull = wall.into * math.clamp((wall.gap - REACH_ON) * 12, -12, 12)
+			root.AssemblyLinearVelocity = Vector3.new(pull.X, velocity.Y, pull.Z)
+		end
+	end
+	braced = math.clamp(braced + (if wall then dt else -dt) / 0.14, 0, 1)
+	if braced <= 0 then
+		brace = nil
+	end
+	local sprinting = sprint:GetState() == true and moving and not exhausted and not wall
 	-- a heavy swing holds you back, and so does a hard landing until its hand has left the ground
 	local down = once
 	local open = if down and down.name == "land_heavy" then MoveSampler.get("land_heavy", weaponNow()).open else nil
@@ -529,7 +557,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			char:GetAttribute("S_speed_until") :: number?,
 			workspace:GetServerTimeNow()
 		))
-		* (if down and open and down.time < open then 0 else 1)
+		* (if wall or (down and open and down.time < open) then 0 else 1)
 
 	local held = touch() and hum.Jump
 	if held and not touchHeld then
@@ -774,6 +802,21 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 			return MoveSampler.turns(rig, state, airTime, weapon)
 		end
 		return AirPoses.turns(pose, 0, 0)
+	elseif owner == "ground" and brace and braced > 0 then
+		-- over whatever Combat has the body do
+		local turns: ClipPlayer.Turns = {}
+		for name, joint in rig.joints do
+			turns[name] = joint.instance.Transform
+		end
+		local side = if weapon == "lute" then "Right" else "Left"
+		local cf = at.root.CFrame
+		local x = braced * braced * (3 - 2 * braced)
+		Warp.press(rig, turns, side, cf:PointToObjectSpace(brace.at), cf:VectorToObjectSpace(brace.into), x)
+		return {
+			[side .. "Shoulder"] = turns[side .. "Shoulder"],
+			[side .. "Elbow"] = turns[side .. "Elbow"],
+			[side .. "Wrist"] = turns[side .. "Wrist"],
+		}
 	end
 	return nil
 end

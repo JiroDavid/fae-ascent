@@ -93,7 +93,8 @@ function Locomotion.join(rig: Rig.Rig, phase: number)
 end
 
 local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pose, number)
-	local moving = now.way.Magnitude > 0.05
+	-- who pushes against a wall stands
+	local moving = now.way.Magnitude > 0.05 and now.speed > 1.2
 	if self.style ~= now.style then
 		self.style, self.act, self.turn, self.nextAct = now.style, nil, 0, 4
 	end

@@ -32,6 +32,8 @@ local SCAN, LOOK = 1 / 15, 1 / 10
 local KEEP = 0.25
 -- after letting go of a ledge it is not taken again at once
 local LET_GO = 0.4
+-- running up a wall: what it costs, how near the wall has to be ahead, and the seconds before the next time
+local UP_COST, HEAD_ON, UP_AGAIN = 8, 0.85, 0.9
 local PUSH_BACK, PUSH_UP = 24, 50
 -- seconds in which the body turns into the way of a move, and back to the camera after it
 local TURN_IN, TURN_BACK = 0.07, 0.12
@@ -67,6 +69,7 @@ local marker: Probe.Marker? = nil
 local rolls = Dodge.new()
 local rollKeep, jumpKeep = -math.huge, -math.huge
 local noGrab, pushed = 0, -math.huge
+local noRun = 0
 local scanned, looked = 0, 0
 local leftFoot = false
 local jumpLocked = false
@@ -422,6 +425,59 @@ local function pushOff(now: Now, h: Hang): boolean
 	return true
 end
 
+-- straight up a wall out of a sprint: over the edge when there is one in reach, else as far as the legs carry
+local function runUp(now: Now, way: Vector3, reach: number, near: Probe.Ledge?): boolean
+	local move = MoveSampler.get("wall_up", weapon())
+	if not move.clip or not move.wall or os.clock() < noRun then
+		return false
+	end
+	local wall = Probe.wall(now.char, now.root, now.hum, way, reach)
+	if not wall or wall.closed or wall.into:Dot(way) < HEAD_ON then
+		return false
+	end
+	local most = MoveSampler.travel(move, move.length).Y
+	local edge = near or Probe.ledge(now.char, now.root, now.hum, way, reach, true, 3)
+	if edge and edge.kind ~= "mantle" then
+		edge = nil
+	end
+	local rise = most
+	if edge then
+		rise = edge.lip.Position.Y - 1.9 - now.root.Position.Y
+		if rise < 0.6 then
+			mantle(now, edge.lip, edge.into, edge.depth)
+			return true
+		elseif rise > most + 0.1 then
+			edge, rise = nil, most
+		end
+	end
+	local close = now.root.Position + wall.into * (wall.gap - move.wall)
+	rise = math.min(rise, Probe.room(now.char, close, UP * (rise + 2.5)) - 2.5)
+	if rise < 1.5 and not edge or not Traversal.spend(UP_COST) then
+		return false
+	end
+	send("wall_up")
+	begin(now, "wall_up", wall.into, {}, nil, function(later)
+		noRun = os.clock() + UP_AGAIN
+		if edge and later.move:Dot(edge.into) > 0.5 then
+			mantle(later, edge.lip, edge.into, edge.depth)
+		elseif edge then
+			grab(later, edge)
+		else
+			letGo(later, wall.into * -4)
+			send("stop")
+		end
+	end)
+	local mine = run :: Warp.Run
+	table.insert(mine.bends, { from = 0, to = 0.1, rise = 0.1, cross = 0, error = wall.into * (wall.gap - move.wall) })
+	-- only as long as it takes to have the edge in reach
+	local t = 0
+	while t < move.length and MoveSampler.travel(move, t).Y < rise do
+		t += 1 / 240
+	end
+	mine.length = math.min(t, move.length)
+	return true
+end
+
 local function startRoll(now: Now): boolean
 	local clock = os.clock()
 	if not Dodge.ready(rolls, clock) or not Traversal.spend(Dodge.COST) then
@@ -478,7 +534,15 @@ function Traversal.jump(now: Now): boolean
 		return true
 	end
 	local m = run
-	if m then
+	if m and m.name == "wall_up" then
+		run, after = nil, nil
+		noRun = clock + UP_AGAIN
+		letGo(now, UP * PUSH_UP - m.face.LookVector * PUSH_BACK)
+		playOn("push_off", MoveSampler.get("push_off").open or 0)
+		BodyPose.cut(0.05)
+		send("push_off")
+		return true
+	elseif m then
 		if m.length - m.time <= KEEP then
 			jumpKeep = clock + KEEP * 1.5 / speed()
 		end
@@ -562,6 +626,11 @@ local function feel(now: Now)
 	local way = if moving then now.move.Unit else (now.root.CFrame.LookVector * FLAT).Unit
 	local reach = if now.grounded then 2.5 + (velocity * FLAT).Magnitude * 0.06 else 2.5
 	local edge = Probe.ledge(now.char, now.root, now.hum, way, reach, moving)
+	if now.grounded and (not edge or edge.kind == "mantle") then
+		if (velocity * FLAT):Dot(way) > Traversal.RUNS * 0.8 * speed() and runUp(now, way, reach, edge) then
+			return
+		end
+	end
 	if not edge then
 		return
 	end
@@ -614,7 +683,13 @@ function Traversal.step(now: Now, dt: number)
 		rolling(now, roll :: Roll, dt)
 	elseif run then
 		local m = run :: Warp.Run
-		if not Warp.step(m, dt) then
+		if m.name == "wall_up" and (now.claims.attack or now.move:Dot(m.face.LookVector) < 0.2) then
+			-- nobody is kept on the wall against his will
+			run, after = nil, nil
+			noRun = clock + UP_AGAIN
+			letGo(now, m.face.LookVector * -4)
+			send("stop")
+		elseif not Warp.step(m, dt) then
 			local done = after
 			run, after = nil, nil
 			if done then
@@ -633,7 +708,7 @@ function Traversal.step(now: Now, dt: number)
 	elseif
 		not now.carried
 		and clock >= noGrab
-		and clock - scanned >= SCAN
+		and clock - scanned >= (if now.sprinting then SCAN / 2 else SCAN)
 		and BodyOwner.allows(now.claims, "traversal")
 	then
 		scanned = clock

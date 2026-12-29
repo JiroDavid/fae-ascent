@@ -365,6 +365,7 @@ MoveSet.moves = {
 	sprint_stop = { length = 0.3, stand = stand(0.3, { at(0, REST), at(0.1, CROUCH), at(0.3, REST) }) },
 	turn_180 = { length = 0.28, stand = stand(0.28, { at(0, REST), at(0.1, CROUCH), at(0.28, REST) }) },
 	dash = { length = 0.4, stand = stand(0.4, { at(0, RISE), at(0.4, REST) }) },
+	wall_up = { length = 0.4, stand = stand(0.4, { at(0, RISE), at(0.4, HANG) }) },
 	glide = { length = 1.5, loop = true, stand = stand(1.5, { at(0, FALL), at(1.5, FALL) }) },
 	wall_run_l = { length = 0.37, loop = true, stand = stand(0.37, { at(0, RISE), at(0.37, RISE) }) },
 	wall_run_r = { length = 0.37, loop = true, stand = stand(0.37, { at(0, RISE), at(0.37, RISE) }) },

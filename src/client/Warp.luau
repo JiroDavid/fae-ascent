@@ -244,6 +244,22 @@ function Warp.shift(rig: Rig.Rig, turns: ClipPlayer.Turns, side: string, by: Vec
 	reach(rig, turns, side, (Warp.hand(rig, turns, side) * CFrame.new(0, -PALM, 0)).Position + by, 1)
 end
 
+-- lays a palm flat on a wall, at and into (the way into the wall) as the root sees them
+function Warp.press(rig: Rig.Rig, turns: ClipPlayer.Turns, side: string, at: Vector3, into: Vector3, weight: number)
+	local wrist = rig.joints[side .. "Wrist"]
+	local names = { "Root", "Waist", side .. "Shoulder", side .. "Elbow" }
+	-- the fingers point up, the palm is the underside of the hand
+	local flat = CFrame.fromMatrix(Vector3.zero, into:Cross(Vector3.yAxis).Unit, -into, -Vector3.yAxis)
+	for _ = 1, 2 do
+		-- once to get there, once more because the arm has turned the hand on the way
+		local socket = chain(rig, turns, CFrame.identity, names) * wrist.c0
+		local want = socket.Rotation:Inverse() * flat * wrist.c1.Rotation
+		local now = turns[side .. "Wrist"] or CFrame.identity
+		turns[side .. "Wrist"] = now:Lerp(want.Rotation, weight)
+		reach(rig, turns, side, at, weight)
+	end
+end
+
 -- holds both palms on a lip that looks into the wall; root is where the body is now
 function Warp.pin(rig: Rig.Rig, turns: ClipPlayer.Turns, root: CFrame, lip: CFrame, weight: number)
 	if weight <= 0 then

@@ -80,10 +80,51 @@ local function room(at: Vector3, face: Vector3, params: RaycastParams): boolean
 		and down.Position.Y - at.Y < 0.4
 end
 
--- the edge of the wall ahead and how it may be taken, nothing when it may not
-function Probe.ledge(char: Model, root: BasePart, hum: Humanoid, way: Vector3, reach: number, climbing: boolean): Ledge?
+export type Wall = { at: Vector3, into: Vector3, gap: number, closed: boolean }
+
+-- a wall ahead that is higher and wider than a body: what it touches, the way into it and how far off it is.
+-- closed: marked as not to be climbed
+function Probe.wall(char: Model, root: BasePart, hum: Humanoid, way: Vector3, reach: number): Wall?
 	local params = solid(char)
-	local feet = root.Position.Y - Probe.stand(root, hum)
+	local from = root.Position
+	local feet = from.Y - Probe.stand(root, hum)
+	local first: RaycastResult? = nil
+	-- the chest first, most of the time there is nothing and the rest is not asked for
+	for _, spot in { { 3.5, 0 }, { 1.9, 0 }, { 5, 0 }, { 3.5, 0.9 }, { 3.5, -0.9 } } do
+		local side = way:Cross(UP) * spot[2]
+		local hit = workspace:Raycast(Vector3.new(from.X, feet + spot[1], from.Z) + side, way * reach, params)
+		if not hit or math.abs(hit.Normal.Y) > 0.25 then
+			return nil
+		end
+		local part = hit.Instance
+		if not (part:IsA("Terrain") or (part:IsA("BasePart") and part.Anchored)) then
+			return nil
+		end
+		first = first or hit
+	end
+	local hit = first :: RaycastResult
+	local into = -(hit.Normal * FLAT).Unit
+	return {
+		at = hit.Position,
+		into = into,
+		gap = ((hit.Position - from) * FLAT):Dot(into),
+		closed = tagged(hit.Instance),
+	}
+end
+
+-- the edge of the wall ahead and how it may be taken, nothing when it may not. lift: as if it stood this much higher
+function Probe.ledge(
+	char: Model,
+	root: BasePart,
+	hum: Humanoid,
+	way: Vector3,
+	reach: number,
+	climbing: boolean,
+	lift: number?
+): Ledge?
+	local params = solid(char)
+	local middle = root.Position + UP * (lift or 0)
+	local feet = middle.Y - Probe.stand(root, hum)
 	for _, height in HEIGHTS do
 		local origin = Vector3.new(root.Position.X, feet + height, root.Position.Z)
 		local hit = workspace:Spherecast(origin - way * 0.5, 0.6, way * (reach + 0.5), params)
@@ -120,7 +161,7 @@ function Probe.ledge(char: Model, root: BasePart, hum: Humanoid, way: Vector3, r
 			depth = far
 		end
 		local lip = Vector3.new(edge.X, topY, edge.Z)
-		local rise = topY + BODY.Y / 2 - root.Position.Y
+		local rise = topY + BODY.Y / 2 - middle.Y
 		local above = CFrame.lookAlong(lip - into + UP * (TUCKED.Y / 2 + 0.4), into)
 		local kind = Traverse.classify({
 			height = topY - feet,
@@ -130,7 +171,7 @@ function Probe.ledge(char: Model, root: BasePart, hum: Humanoid, way: Vector3, r
 			room = depth >= Traverse.DEPTH and room(lip + into * math.min(1.2, depth), into, params),
 			past = workspace:Blockcast(above, TUCKED, into * (depth + 3.5), params) == nil,
 			clear = rise <= 0 or workspace:Blockcast(
-				CFrame.lookAlong(root.Position, into),
+				CFrame.lookAlong(middle, into),
 				Vector3.new(1.5, 1.6, 0.6),
 				UP * rise,
 				params
