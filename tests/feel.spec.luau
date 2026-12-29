@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local BladePath = require("../src/shared/Rules/BladePath")
 local CameraRules = require("../src/shared/Rules/CameraRules")
 local ComboCount = require("../src/shared/Rules/ComboCount")
@@ -123,6 +124,15 @@ return {
 		assert(
 			CameraRules.lift(20, 10, 0) > 0 and CameraRules.lift(5, 40, 0) == 12 and CameraRules.lift(20, -5, 0) == 0
 		)
+	end,
+	["a part left at the origin of the world does not make an enemy fill the picture"] = function()
+		local x, y, z =
+			CameraRules.size({ { 0, 0, 0, 2, 4, 1 }, { 1, 3, 0, 2, 2, 2 }, { 6795, -96, -216, 0.1, 0.1, 0.1 } })
+		assert(x == 5 and y == 9 and z == 4, `{x} {y} {z}`)
+		assert(CameraRules.size({ { 5000, 0, 0, 1, 1, 1 } }) == 0)
+		-- the eyes are the parts that were left there, they are only in the body while they glow
+		local body = fs.readFile("src/client/MobBody.luau")
+		assert(string.find(body, "Parent = if share > 0 then body.folder else nil", 1, true))
 	end,
 	["who stands between camera and player is in the way, who fights him is not"] = function()
 		local eye, body = { 0, 4, 11 }, { 0, 1.6, 0 }

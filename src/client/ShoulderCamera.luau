@@ -189,7 +189,6 @@ function ShoulderCamera.start()
 	end
 
 	-- the nearest enemy that is taller than two people, and how tall it is
-	local heights: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 	local function giant(root: BasePart): (BasePart?, number, number)
 		local best: BasePart?, tall, near = nil, 0, 44
 		for _, name in { "Mobs", "Dummies" } do
@@ -200,8 +199,8 @@ function ShoulderCamera.start()
 				if body and body:IsA("BasePart") and hum and hum.Health > 0 and model:IsA("Model") then
 					local away = (body.Position - root.Position).Magnitude
 					if away < near then
-						local height = heights[model] or model:GetExtentsSize().Y
-						heights[model] = height
+						-- MobService makes the root 0.9 of the standing height, whatever pose the body is in
+						local height = body.Size.Y / 0.9
 						if height > 10 then
 							best, tall, near = body, height, away
 						end

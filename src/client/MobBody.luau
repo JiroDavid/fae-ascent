@@ -163,6 +163,9 @@ local function addEyes(body: Body)
 			part.Color = Color3.fromRGB(eye.color[1], eye.color[2], eye.color[3]):Lerp(Color3.new(), 0.2)
 			part.Material, part.CastShadow, part.Transparency = Enum.Material.Neon, false, 1
 			settle(part, body.folder)
+			-- in the body only while it glows: one that is not placed lies at the origin of the world and makes the body
+			-- thousands of studs wide for everybody who measures it
+			part.Parent = nil
 			local spot: Vector3 = on:PointToObjectSpace(vector(at, body.scale))
 			table.insert(body.eyes, {
 				piece = { part = part, size = part.Size, faded = 0 },
@@ -182,6 +185,7 @@ function MobBody.glow(body: Body, share: number, wide: number)
 	for _, eye in body.eyes do
 		eye.piece.part.Transparency = 1 - share
 		eye.piece.part.Size = eye.piece.size * wide
+		eye.piece.part.Parent = if share > 0 then body.folder else nil
 	end
 end
 

@@ -42,6 +42,24 @@ function CameraRules.between(eye: { number }, player: { number }, foe: { number 
 	return least
 end
 
+-- how big a body is: the boxes of its parts as { x, y, z, half x, half y, half z } from its middle. A part that has not
+-- been posed yet lies far off at the origin of the world and does not count
+local ASTRAY = 40
+function CameraRules.size(boxes: { { number } }): (number, number, number)
+	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, b in boxes do
+		if b[1] * b[1] + b[2] * b[2] + b[3] * b[3] < ASTRAY * ASTRAY then
+			for i = 1, 3 do
+				low[i], high[i] = math.min(low[i], b[i] - b[i + 3]), math.max(high[i], b[i] + b[i + 3])
+			end
+		end
+	end
+	if low[1] == math.huge then
+		return 0, 0, 0
+	end
+	return high[1] - low[1], high[2] - low[2], high[3] - low[3]
+end
+
 -- in the way from this close on, and out of it again only from there on, so nobody flickers at the edge
 CameraRules.ENTER, CameraRules.LEAVE = 0.8, 2.4
 -- seconds an enemy stays faded at least, and how far ahead of itself a fast one is looked at

@@ -122,6 +122,25 @@ local function numbers(v: Vector3): { number }
 	return { v.X, v.Y, v.Z }
 end
 
+local function sizeOf(root: BasePart, parts: { BasePart }): Vector3
+	local boxes = {}
+	for _, part in parts do
+		if part.Transparency < 1 then
+			local cf, s = root.CFrame:ToObjectSpace(part.CFrame), part.Size / 2
+			local r, u, l, at = cf.RightVector * s.X, cf.UpVector * s.Y, cf.LookVector * s.Z, cf.Position
+			table.insert(boxes, {
+				at.X,
+				at.Y,
+				at.Z,
+				math.abs(r.X) + math.abs(u.X) + math.abs(l.X),
+				math.abs(r.Y) + math.abs(u.Y) + math.abs(l.Y),
+				math.abs(r.Z) + math.abs(u.Z) + math.abs(l.Z),
+			})
+		end
+	end
+	return Vector3.new(CameraRules.size(boxes))
+end
+
 local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 	local near = math.huge
 	for _, name in { "Mobs", "Dummies" } do
@@ -154,7 +173,7 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 			end
 			if now - f.fresh > (if f.hidden then 0.1 else 0.5) then
 				-- bodies are built late and change what they wear
-				f.fresh, f.size = now, model:GetExtentsSize()
+				f.fresh = now
 				table.clear(f.parts)
 				table.clear(f.lines)
 				for _, part in model:GetDescendants() do
@@ -164,6 +183,7 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 						table.insert(f.lines, part)
 					end
 				end
+				f.size = sizeOf(root, f.parts)
 			end
 			local moved = (at - f.at) / math.max(dt, 1e-3)
 			-- a jump to another place is no speed
