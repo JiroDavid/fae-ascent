@@ -37,6 +37,12 @@
           "LabPanel": {
             "$path": "client/LabPanel.client.luau"
           },
+          "SoundBoard": {
+            "$path": "client/SoundBoard.client.luau"
+          },
+          "SoundBoardData": {
+            "$path": "client/SoundBoardData.luau"
+          },
           "LabCamera": {
             "$path": "client/LabCamera.client.luau"
           },
