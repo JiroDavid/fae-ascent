@@ -1422,8 +1422,9 @@ local function open(kind: string, centre: Vector3, radius: number, count: number
 	return field
 end
 
--- the home of a kind, as soon as it stands (Map/ArenaBuild). Those who live there come out of the field
-local function settleHome(kind: string, field: Field)
+-- the home of a kind, as soon as it stands (Map/ArenaBuild). Those who live there come out of its fields, the nearest
+-- ones first, so there are as many as before
+local function settleHome(kind: string, fields: { Field })
 	local at = ArenaData.middles[kind]
 	local place = at and Den.place(kind, at[1], at[3])
 	if not place then
@@ -1433,15 +1434,27 @@ local function settleHome(kind: string, field: Field)
 	if not homes or not homes:WaitForChild(kind, 120) then
 		return
 	end
+	local middleAt = Vector3.new(at[1], 0, at[3])
+	local near = table.clone(fields)
+	table.sort(near, function(a, b)
+		return ((a.centre - middleAt) * FLAT).Magnitude < ((b.centre - middleAt) * FLAT).Magnitude
+	end)
 	local count = #place.home.rest
-	resize(field, field.count - count)
-	fill({ kind = kind, centre = Vector3.new(at[1], 0, at[3]), radius = 0, count = count, used = {}, place = place })
+	local left = count
+	for _, field in near do
+		local take = math.min(left, field.count)
+		if take > 0 then
+			resize(field, field.count - take)
+			left -= take
+		end
+	end
+	fill({ kind = kind, centre = middleAt, radius = 0, count = count, used = {}, place = place })
 end
 
 -- a marker of the lab: half its width is the field, its attribute Count how many, which may change at any time
-local function follow(mark: Instance)
+local function follow(mark: Instance): Field?
 	if not mark:IsA("BasePart") or not Mobs[mark.Name] then
-		return
+		return nil
 	end
 	local function wanted(): number
 		return (mark:GetAttribute("Count") :: number?) or COUNT[mark.Name] or 4
@@ -1450,6 +1463,7 @@ local function follow(mark: Instance)
 	mark:GetAttributeChangedSignal("Count"):Connect(function()
 		resize(field, wanted())
 	end)
+	return field
 end
 
 function MobService.start(): Folder
@@ -1486,19 +1500,28 @@ function MobService.start(): Folder
 	folder.Name = "Mobs"
 	folder.Parent = workspace
 	local marks = workspace:FindFirstChild("MobSpots")
+	local fields: { [string]: { Field } } = {}
 	if marks then
 		marks.ChildAdded:Connect(follow)
 		for _, mark in marks:GetChildren() do
-			follow(mark)
+			local field = follow(mark)
+			if field then
+				fields[field.kind] = fields[field.kind] or {}
+				table.insert(fields[field.kind], field)
+			end
 		end
 	else
 		for kind, field in Map.hunts do
 			local area = Map.areas[field]
 			if area then
-				local field_ = open(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0)
-				if Features.Arenas and Arenas.homes[kind] then
-					task.spawn(settleHome, kind, field_)
-				end
+				fields[kind] = { open(kind, Vector3.new(area.x, 0, area.z), area.r, COUNT[kind] or 0) }
+			end
+		end
+	end
+	if Features.Arenas then
+		for kind, own in fields do
+			if Arenas.homes[kind] then
+				task.spawn(settleHome, kind, own)
 			end
 		end
 	end
