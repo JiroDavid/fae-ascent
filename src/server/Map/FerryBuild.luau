@@ -10,7 +10,7 @@ local Ferry = require(ReplicatedStorage.Shared.Rules.Ferry)
 local FerryData = require(script.Parent.FerryData) :: any
 
 -- the uploaded FerryKit.fbx
-local KIT = 0
+local KIT = 91612730765458
 
 local TIMBER, DARK, BRASS = Color3.fromRGB(135, 95, 70), Color3.fromRGB(84, 58, 44), Color3.fromRGB(214, 168, 84)
 local CREAM = Color3.fromRGB(248, 232, 200)
