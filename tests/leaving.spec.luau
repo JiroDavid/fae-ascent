@@ -13,7 +13,7 @@ local ID = 7
 
 -- a server with the services that write to the save
 local function open(world, stubs): any
-	local server = Engine.server(world, { stubs = stubs })
+	local server = Engine.server(world, { stubs = stubs, services = { CollectionService = {} } })
 	server.data = server.service("PlayerDataService")
 	server.data.start()
 	server.service("AnalyticsLog").start()

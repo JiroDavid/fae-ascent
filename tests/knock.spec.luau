@@ -147,4 +147,12 @@ return {
 		assert(math.abs(Clips.knocked.marks.ground - Knock.AIR) < 1e-3)
 		assert(math.abs(Knock.LIES + Clips.rise_up.marks.open - Knock.STANDS) < 1e-3)
 	end,
+	["who lies on the ground starts no blow, no shot and no finisher"] = function()
+		local fs = require("@lune/fs")
+		for name, count in { CombatService = 2, FinisherService = 1 } do
+			local _, found =
+				string.gsub(fs.readFile(`src/server/Services/{name}.luau`), "KnockService%.down%(player%)", "")
+			assert(found == count, name)
+		end
+	end,
 }

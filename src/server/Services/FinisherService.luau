@@ -16,6 +16,7 @@ local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
 local RateLimit = require(Shared.Rules.RateLimit)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
+local KnockService = require(script.Parent.KnockService)
 local PlayerData = require(script.Parent.PlayerDataService)
 local PlayerGuard = require(script.Parent.PlayerGuard)
 local Walls = require(script.Parent.Walls)
@@ -159,7 +160,7 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	local target, character = model:FindFirstChildOfClass("Humanoid"), PlayerData.get(player)
 	if not folder or model.Parent ~= folder or not data or not root or not own or not target or runs[player] then
 		return false
-	elseif not Finisher.rested(broke[player], now()) then
+	elseif not Finisher.rested(broke[player], now()) or KnockService.down(player) then
 		return false
 	elseif not character or character.weapon.id == "" then
 		return false
