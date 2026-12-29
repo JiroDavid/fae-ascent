@@ -36,6 +36,8 @@ type Body = {
 	-- who asked to be drawn this frame, and with what
 	cast: { name: string, time: number, own: number, under: Turns? }?,
 	roll: number?,
+	-- how far he turns into the way of a roll to the side
+	turn: number,
 	ground: boolean,
 	loco: Loco?,
 	idle: number,
@@ -377,6 +379,7 @@ function Body6.rig(char: Model): Rig?
 		kind = kind,
 		rig = standIn(char),
 		real = real,
+		turn = 0,
 		ground = false,
 		idle = 0,
 		run = 0,
@@ -422,10 +425,13 @@ function Body6.cast(rig: any, race: string?, name: string?, t: number, own: numb
 	end
 end
 
+-- a stiff body rolls the way it looks, so to the side it turns there first. Backwards it goes as the old clip does
+local SIDE: { [string]: number } = { roll_f = 0, roll_l = math.pi / 2, roll_r = -math.pi / 2 }
 function Body6.roll(rig: any, clip: string, t: number)
 	local body = bodyOf(rig)
-	if body and clip == "roll_f" then
-		body.roll = t
+	local turn = SIDE[clip]
+	if body and turn then
+		body.roll, body.turn = t, turn
 	end
 end
 
@@ -564,6 +570,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	local key, kind = "other", "other"
 	if rolls and body.roll and Body6.has("roll") then
 		pose = Body6.sample("roll", body.roll)
+		pose.cf.Torso = CFrame.Angles(0, body.turn, 0) * pose.cf.Torso
 		key, kind = "roll", "roll"
 	elseif not drawn and cast then
 		pose = Body6.sample(cast.name, cast.time)

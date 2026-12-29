@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Features = require(ReplicatedStorage.Shared.Features)
 local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
+local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Look = require(ReplicatedStorage.Shared.Rules.Look)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
@@ -85,8 +86,11 @@ type Finish = { hue: Color3?, upgrade: number }
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
-	-- a six block body has its weapons on joints of their own
+	-- a six block body has its weapons on joints of their own. Its fist is a whole block, so the big sword is held
+	-- nearer to the pommel or the guard stands in the arm
+	local further = CFrame.identity
 	if char:GetAttribute("Body6") then
+		further = if Items[id].weaponType == "greatsword" then CFrame.new(0, 0, -0.3) else further
 		right = (char:FindFirstChild("RightGrip") or right) :: BasePart
 		left = (char:FindFirstChild("LeftGrip") or left) :: BasePart
 	end
@@ -96,6 +100,7 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		p.CanQuery = false
 		p.CanTouch = false
 		p.Massless = true
+		offset = further * offset
 		p.CFrame = hand.CFrame * offset
 		local weld = Instance.new("Weld")
 		weld.Part0 = hand

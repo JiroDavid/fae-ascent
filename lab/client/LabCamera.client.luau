@@ -1,6 +1,7 @@
 --!strict
 -- lab only: looking at moves from outside while you play them, for recordings. Set attributes on Workspace:
 --   LabView   "side", "front" or "wide" films the spot where the view was switched on, "" gives the camera back
+--             "film" goes along with you: LabFilm is where it stands from you (Vector3), LabFov its angle
 --   LabClean  true hides everything on the screen
 -- LabFrameWorst and LabFrameMean say how long frames took, in milliseconds; setting LabFrameReset starts over
 local Players = game:GetService("Players")
@@ -42,9 +43,9 @@ workspace:GetAttributeChangedSignal("LabClean"):Connect(function()
 	end
 end)
 
--- the engine turns its camera on from the last picture, so its own is put back before it runs (as in ShoulderCamera)
+-- the engine turns its camera on from the last picture, and the keys go by it, so its own is put back before both
 local own: CFrame? = nil
-RunService:BindToRenderStep("LabCameraBack", Enum.RenderPriority.Camera.Value - 2, function()
+RunService:BindToRenderStep("LabCameraBack", Enum.RenderPriority.First.Value, function()
 	if own then
 		camera.CFrame, own = own, nil
 	end
@@ -54,6 +55,13 @@ RunService:BindToRenderStep("LabCamera", Enum.RenderPriority.Last.Value, functio
 	if view and at then
 		own = camera.CFrame
 		camera.CFrame = at * CFrame.lookAt(view[1], view[2])
+	elseif workspace:GetAttribute("LabView") == "film" and player.Character then
+		own = camera.CFrame
+		local p = player.Character:GetPivot().Position
+		local spot = Vector3.new(p.X, 3, p.Z)
+		local from = (workspace:GetAttribute("LabFilm") :: Vector3?) or Vector3.new(7, 1.6, -6)
+		camera.CFrame = CFrame.lookAt(spot + from, spot + Vector3.new(0, 0.3, 0))
+		camera.FieldOfView = (workspace:GetAttribute("LabFov") :: number?) or 50
 	end
 end)
 
