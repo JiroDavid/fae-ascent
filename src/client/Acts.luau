@@ -38,7 +38,16 @@ local toldAt = 0
 
 ---------------------------------------------------------------- playing
 
+local function stop()
+	if once and once.toward then
+		Traversal.face(nil)
+	end
+	once = nil
+end
+
 function Acts.play(name: string, rate: number?, node: BasePart?)
+	-- the last one may have turned him to a node
+	stop()
 	waiting = nil
 	once = { name = name, time = 0, rate = rate or 1, node = node ~= nil }
 	local char = player.Character
@@ -50,13 +59,6 @@ function Acts.play(name: string, rate: number?, node: BasePart?)
 			Traversal.face(way.Unit)
 		end
 	end
-end
-
-local function stop()
-	if once and once.toward then
-		Traversal.face(nil)
-	end
-	once = nil
 end
 
 -- as soon as there is a quiet moment

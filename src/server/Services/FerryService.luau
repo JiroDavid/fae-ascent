@@ -87,7 +87,8 @@ local function sail(player: Player, char: Model, root: BasePart, hum: Humanoid, 
 	end
 	if aboard() then
 		land(player, char, to)
-	elseif root.Parent then
+	elseif root.Parent and hum.Health > 0 then
+		-- whoever fell aboard stays where he lies
 		root.Anchored = false
 	end
 	shield:Destroy()
