@@ -42,6 +42,9 @@
           },
           "LabRecorder": {
             "$path": "client/LabRecorder.client.luau"
+          },
+          "LabQuiet": {
+            "$path": "client/LabQuiet.client.luau"
           }
         }
       }
