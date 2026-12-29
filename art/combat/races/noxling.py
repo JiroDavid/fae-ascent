@@ -819,10 +819,12 @@ def e():
     c.stay(8, "left_foot")
     c.key(14, left_foot=ball(-0.85, -1.3, 14))
     c.key(8, right_foot=ball(0.6, 0.5, -30, 8))
-    c.key(29, "in", hips=(-0.05, -0.85, -0.25, 5, -4, 1), chest=(16, -10, 3), head=(0, 0, 0))
+    c.key(29, "in", hips=(-0.16, -0.5, -0.16, 6, 0, 1), chest=(18, -12, 12), head=(-4, 0, -4))
     c.key(26, "in", left=L(-1.35, 0.1, -1.6, -0.1, 0.4, -0.9, 0.3, 0.8, -0.4))
-    c.hit(30, ease="linear", left=L(-2.0, 1.2, -1.35, -0.3, 0.8, -0.55, 0.3, 0.5, 0.8))
-    c.key(35, "out", hips=(-0.02, -0.72, -0.25, 5, 0, 2), chest=(14, 0, 5), head=(-2, 0, 0), left=L(-1.95, 1.65, -1.0, 0, 0.95, 0.1, 0.2, 0.1, 1))
+    c.hit(30, ease="linear", left=L(-2.2, 1.75, -0.75, -0.35, 0.9, -0.2, 0.2, 0.3, 1))
+    c.key(34, "out", hips=(-0.16, -0.38, -0.08, 8, 4, 1), chest=(22, -4, 14), head=(-8, 0, -6), left=L(-1.95, 2.25, -0.4, -0.15, 0.95, 0.15, 0.2, 0.1, 1))
+    # the knee stays left of the haft that stands beside it
+    c.key(22, right_knee=C.REST["right_knee"]).key(28, right_knee=(-0.1, 0.8, -1)).key(37, "linear", right_knee=(-0.1, 0.8, -1)).key(46, right_knee=C.REST["right_knee"])
     # the claw closes, the weight goes back, nothing gives yet
     for i, f in enumerate((39, 42, 45, 48)):
         s = 1 if i % 2 else -1
@@ -895,11 +897,11 @@ def r():
     c.key(57, "out", right_foot=ball(0.8, 0.75, 330, 14), left_foot=ball(-0.7, -0.95, 366))
     c.mark("circle", 30).mark("windup2", 58)
     c.key(61, "inout", hips=(-0.1, -0.78, 0.1, -12, 367, 3), chest=(-19, 14, 3), head=(8, 0, 0), gaze=1, left=L(-1.7, -0.7, -0.9, -0.4, -0.8, -0.4, -0.3, -1, 0))
-    c.key(65, "in", hips=(-0.08, -0.85, -0.05, 3, 372, 5), chest=(8, 10, 8), head=(-4, 0, 0))
+    c.key(65, "in", hips=(-0.1, -0.6, -0.22, 4, 370, 7), chest=(10, 6, 11), head=(-6, 0, -4))
     c.key(63, "in", left=L(-1.75, 0.3, -1.4, -0.3, 0.4, -0.8, 0.2, 0.8, -0.4))
     c.hit(66, ease="linear", left=L(-2.05, 2.0, -0.35, -0.3, 0.9, 0.1, 0.2, 0.2, 1))
-    c.key(71, "out", hips=(-0.08, -0.76, 0.0, 5, 378, 5), chest=(11, 14, 8), head=(-6, 0, -6), left=L(-2.05, 1.95, -0.65, -0.4, 0.7, -0.3, 0.2, 0.6, 0.6))
-    c.key(84, "linear", hips=(-0.08, -0.8, 0.0, 5, 381, 4), chest=(14, 18, 8), left=L(-2.15, 1.8, -0.7, -0.45, 0.65, -0.3, 0.2, 0.7, 0.5))
+    c.key(71, "out", hips=(-0.1, -0.5, -0.22, 5, 374, 8), chest=(12, 10, 12), head=(-8, 0, -8), left=L(-2.0, 2.2, -0.35, -0.3, 0.9, -0.05, 0.2, 0.3, 0.9))
+    c.key(84, "linear", hips=(-0.08, -0.68, 0.0, 5, 381, 4), chest=(14, 18, 8), left=L(-2.15, 1.8, -0.7, -0.45, 0.65, -0.3, 0.2, 0.7, 0.5))
     c.sc(66, 0.68, -0.6, -0.95, -20, 90, -58, "linear")
     c.sc(84, 0.8, -0.65, -0.95, -40, 88, -62, "linear")
     c.mark("trail_on", 32).mark("trail_off", 57).mark("recover", 84)
