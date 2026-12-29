@@ -3,8 +3,8 @@
 -- MODEL is the asset of art/out/items/Items.fbx, TEXTURE the image Items.png, the one colour map of all of them.
 -- 0 is not uploaded yet, then the bag shows drawings. size is in studs
 return {
-	MODEL = 0,
-	TEXTURE = 0,
+	MODEL = 100953008258739,
+	TEXTURE = 115930499593038,
 	size = {
 		boar_tusk = { 1.7732, 2.2, 0.9026 },
 		bramble_thorn = { 2.1059, 2.2, 0.7917 },
