@@ -104,7 +104,7 @@ return {
 | `roar2`, `roar3` | bosses: as long as `roar` | optional, the roar into that phase in place of `roar` |
 | `sleep`, `wake` | bosses: loop; `wake` of `Bosses.luau` | lies there until its fight begins, then wakes up |
 | `phase2`, `phase3` | bosses: loop | only the joints that look different from this phase on. They take the place of the same joints in every clip without the mark `own`, finishers included |
-| `death_full` | bosses: `fall` of `Bosses.luau` | the whole death. The body fades when it has ended, the pay comes at the blow |
+| `death_full` | bosses: `fall` of `Bosses.luau` | the whole death. The pay comes at the blow. `client/MobEnd.luau` takes the body over in the middle of it: the golem breaks into the pieces of his rig with the last stroke (1.36 s), the witch turns to dead wood and goes with the wind (1.75 s). With effects or motion turned down the golem only drops and the witch lies down and fades. How a piece falls is `Rules/Tumble.luau` |
 
 ### Attacks per kind (times in seconds)
 

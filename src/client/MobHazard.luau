@@ -1,6 +1,7 @@
 --!strict
 -- what bosses do to the ground, from the one message the server sends about it (Services/Hazards): patches of thorns
 -- that burst and may stay, waves that run out, and the edge of the arena while a fight is on
+local Debris = game:GetService("Debris")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local WarnShape = require(Shared.Rules.WarnShape)
@@ -36,6 +37,8 @@ local holder: Folder
 local patches: { Patch } = {}
 local waves: { Wave } = {}
 local edges: { [Model]: { folder: Folder, bars: { BasePart }, shown: number } } = {}
+-- seconds in which the edge goes out, bar after bar, when its boss has died
+local QUIET = 1.8
 
 local function onHazard(kind: string, source: number, ...: any)
 	if kind == "patch" then
@@ -180,8 +183,17 @@ function MobHazard.edge(model: Model, eye: Vector3)
 		GroundMark.line(bars, loop, CFrame.new(middle), 0.12, 0.3)
 		edges[model] = { folder = folder, bars = bars, shown = 1 }
 	elseif not on and edge then
-		edge.folder:Destroy()
 		edges[model] = nil
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health > 0 then
+			edge.folder:Destroy()
+			return
+		end
+		for i, bar in edge.bars do
+			-- from both sides at once towards the far end
+			Fx.fade(bar, 0.5, {}, QUIET * math.min(i, EDGE_BARS - i) / (EDGE_BARS / 2))
+		end
+		Debris:AddItem(edge.folder, QUIET + 1)
 	end
 end
 

@@ -22,6 +22,7 @@ local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local MobEnd = require(script.Parent:WaitForChild("MobEnd"))
 local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -353,6 +354,7 @@ local function forget(model: Model)
 		MobHazard.forget(model)
 		MobBeats.forget(view.id)
 		MobHome.forget(view.id)
+		MobEnd.forget(view.id)
 		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
 		views[model] = nil
@@ -674,7 +676,15 @@ local function step(
 		-- the clips of a finisher know nothing of phases, unless they draw this body themselves
 		pose = wear(view, pose, over, now, view.worn * (1 - drawn))
 	end
-	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else jerk, parts, places)
+	jerk = if paired then Vector3.zero else jerk
+	if
+		n.state == "dead"
+		and MobEnd.draw(view.id, view.body, foot, pose, jerk, view.at, now - n.start, paired, parts, places)
+	then
+		shine(view, false)
+		return
+	end
+	MobBody.place(view.body, foot, pose, jerk, parts, places)
 
 	-- held by a stun, or open for a finisher
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
@@ -699,6 +709,7 @@ local function step(
 		if t > fade[1] then
 			if not view.gone then
 				view.gone = true
+				MobEnd.small(view.id, view.body, view.at)
 				if not view.data.soft then
 					Fx.wisps(root.Position, MobBody.colour(view.body.kind), 12, view.data.radius, 3)
 				end
@@ -861,6 +872,7 @@ function MobView.start()
 		end
 		MobWarn.edges(warnings, now)
 		MobHazard.step(now)
+		MobEnd.step(now, dt)
 		fly(now)
 	end)
 end
