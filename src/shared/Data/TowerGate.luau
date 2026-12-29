@@ -4,7 +4,7 @@
 -- Every place is in the space of the gate: its front looks to -z, x to its right hand, y up from the paving
 return {
 	-- TowerGate.fbx and TowerGate.png of art/out/gate. While model is 0 there is no gate, and nothing asks for one
-	kits = { TowerGate = { model = 0, map = 0 } },
+	kits = { TowerGate = { model = 89643869015479, map = 130353063390245 } },
 	at = { 256.5, 173.56, -17 },
 	-- degrees round y: its front looks south and a little east, to whoever comes from the spawn
 	yaw = 205,
