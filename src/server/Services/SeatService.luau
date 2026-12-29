@@ -2,10 +2,26 @@
 -- a seat only seats a player who asks: brushing past does nothing, the Sit prompt does
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
+local Features = require(game:GetService("ReplicatedStorage").Shared.Features)
+
 local SeatService = {}
 
+-- E and the pad's X are skills in a fight, a chair must not take them
+local function key(prompt: ProximityPrompt)
+	if Features.Combat then
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.L, Enum.KeyCode.DPadUp
+	end
+end
+
 local function intent(seat: Instance)
-	if not seat:IsA("Seat") or seat:FindFirstChild("SitPrompt") then
+	if not seat:IsA("Seat") then
+		return
+	end
+	local old = seat:FindFirstChild("SitPrompt")
+	if old then
+		if old:IsA("ProximityPrompt") then
+			key(old)
+		end
 		return
 	end
 	local s = seat :: Seat
@@ -15,6 +31,7 @@ local function intent(seat: Instance)
 	prompt.ActionText = "Sit"
 	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
+	key(prompt)
 	prompt.Parent = seat
 end
 

@@ -101,6 +101,41 @@ return {
 		flag.Value = false
 		assert(Features.read(folder).Quests == false)
 	end,
+	["the main place has every switch, all of them off, and never the lab's"] = function()
+		local project = require("@lune/serde").decode("json", fs.readFile("default.project.json"))
+		local shared = project.tree.ReplicatedStorage
+		for _, name in { "CombatMode", "QuestsMode", "RoutesMode" } do
+			local flag = shared[name]
+			assert(flag and flag["$className"] == "BoolValue", `{name} is missing`)
+			assert(flag["$properties"].Value == false, `{name} is on`)
+		end
+		assert(shared.LabMode == nil, "LabMode belongs to the lab")
+	end,
+	["CombatMode turns combat on without the lab, RoutesMode only the routes"] = function()
+		local function with(name)
+			local folder = storage(nil)
+			local flag = roblox.Instance.new("BoolValue")
+			flag.Name, flag.Value = name, true
+			flag.Parent = folder
+			return folder
+		end
+		local combat = Features.read(with("CombatMode"))
+		assert(combat.Combat and not combat.Lab and not combat.Quests and not combat.Routes)
+		local routes = Features.read(with("RoutesMode"))
+		assert(routes.Routes and not routes.Combat and not routes.Lab)
+		assert(Features.Routes == false)
+	end,
+	["a chair leaves the skill keys alone in a fight"] = function()
+		local seats = fs.readFile("src/server/Services/SeatService.luau")
+		local key = string.match(seats, "KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.(%w+)") :: string
+		assert(key)
+		for _, file in fs.readDir("src/client") do
+			if string.find(file, "%.luau$") then
+				local source = fs.readFile(`src/client/{file}`)
+				assert(not string.find(source, `KeyCode%.{key}%f[%W]`), `{file} uses {key} as well`)
+			end
+		end
+	end,
 	["the quest client and server entry points guard on Features.Quests"] = function()
 		local top = head("src/client/Quests.client.luau", 12)
 		assert(

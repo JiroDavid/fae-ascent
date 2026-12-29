@@ -50,6 +50,17 @@ function Ferry.ferryman(dock: Map.Dock): (number, number)
 		dock.post[2] - dock.out[1] * along + dock.out[2] * back
 end
 
+-- which of the two things to ask at a dock is meant, the post or the ferryman: the nearer one. The one that is on stays
+-- until the other is clearly nearer, so standing between them does not flicker
+local CLEARLY = 1
+function Ferry.asked(toPost: number, toMan: number, now: string?): string
+	local lead = toMan - toPost
+	if now and math.abs(lead) < CLEARLY then
+		return now
+	end
+	return if lead >= 0 then "post" else "man"
+end
+
 -- the enemy levels around a dock, nil where nothing attacks
 function Ferry.levels(dock: Map.Dock): (number?, number?)
 	local low: number?, high: number? = nil, nil

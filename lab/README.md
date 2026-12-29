@@ -105,8 +105,9 @@ When a new combat mesh is uploaded, add it to `CombatMeshes.luau` (and, in the m
 ## Moving a finished system back into the main game
 
 1. Build and test it in the lab until it is done.
-2. To turn all of combat back on in the main game, put a BoolValue `LabMode` = true in `ReplicatedStorage`
-   (or change `Features.Combat` in `src/shared/Features.luau` to `true` for both places). `CombatAssets` restores the
+2. To turn all of combat back on in the main game, follow `docs/MAIN_MAP_SWITCH.md`: the BoolValue `CombatMode` in
+   `default.project.json` becomes true. Never put `LabMode` there, it also turns on the lab's own tools and turns off
+   the camps. `CombatAssets` restores the
    meshes from `ServerStorage.CombatStash`; you can also move them back into `ReplicatedStorage.Meshes` by hand.
 3. To bring back one part only, split the flag: add a field to `Features` (for example `Features.Weapons`) and use it
    in that system's entry points instead of `Features.Combat`. The entry points are listed above;

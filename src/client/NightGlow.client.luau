@@ -20,6 +20,7 @@ local ROOTS = {
 	"ElderwoodDock",
 	"ElderwoodDockRoute",
 	"AsterUnity",
+	"Ferry",
 }
 local GLOWS = { Glow = true, Paper = true }
 local HOLDERS = { Glow = true, Paper = true, Lamp = true }
@@ -47,6 +48,7 @@ local PAPER_SHADE: { [string]: number } = { AsterUnity = 0.55 }
 local DIMS: { [string]: { [string]: number } } = {
 	ForgeVibe = { Window = 0.25, TowerWindows = 0.25, Lantern = 0.3, LampGlow = 0.3, DoorRune = 0.35 },
 	MoonVibe = { Crystal = 0.35 },
+	Ferry = { Rune = 0.35 },
 }
 -- dimmed windows and wall lanterns go dark glass by day like every other homeland's windows; runes and crystals stay
 -- lit. The Forge glass is deep orange, so it mixes further toward the grey glass than a pale pane would.

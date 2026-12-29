@@ -1,0 +1,84 @@
+--!strict
+-- the main map's enemies: one marker in workspace.MobSpots for every point of Data/Spawns that Rules/SpawnCheck finds
+-- good, which MobService then fills. Without markers it would spread them over the field blindly, into trees and cliffs.
+-- workspace attribute StandIns = true also lets kinds in whose meshes are missing, as plain balls
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Map = require(Shared.Data.MapLayout)
+local MobRigIndex = require(Shared.Data.MobRigIndex)
+local Mobs = require(Shared.Data.Mobs)
+local Spawns = require(Shared.Data.Spawns)
+local SpawnCheck = require(Shared.Rules.SpawnCheck)
+local SpawnProbe = require(script.Parent.SpawnProbe)
+
+local SpawnMarks = {}
+
+-- has this kind a body of its own yet
+local function drawn(kind: string): boolean
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local folder = meshes and meshes:FindFirstChild("Mobs")
+	local rig = MobRigIndex[kind]
+	local any = false
+	for _, part in if rig then rig.parts else {} do
+		if part.mesh then
+			any = true
+			if not (folder and folder:FindFirstChild(part.mesh)) then
+				return false
+			end
+		end
+	end
+	return any
+end
+
+export type Verdict = { kind: string, x: number, z: number, y: number?, problem: string? }
+
+-- every point and what is wrong with it. It changes nothing, so it can be run in Edit
+function SpawnMarks.check(): { Verdict }
+	local world = SpawnProbe.world()
+	local out: { Verdict } = {}
+	for kind, points in Spawns do
+		local data = Mobs[kind]
+		local area = Map.areas[Map.hunts[kind]]
+		for _, point in points do
+			local problem, y = SpawnCheck.judge(world, point[1], point[3], data, area)
+			table.insert(out, { kind = kind, x = point[1], z = point[3], y = y, problem = problem })
+		end
+	end
+	return out
+end
+
+function SpawnMarks.build()
+	if workspace:FindFirstChild("MobSpots") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "MobSpots"
+	local all = workspace:GetAttribute("StandIns") == true
+	local left: { [string]: boolean } = {}
+	for _, spot in SpawnMarks.check() do
+		if not all and not drawn(spot.kind) then
+			left[spot.kind] = true
+			continue
+		elseif spot.problem or not spot.y then
+			warn(`SpawnMarks: no {spot.kind} at {spot.x}, {spot.z}: {spot.problem}`)
+			continue
+		end
+		local mark = Instance.new("Part")
+		mark.Name = spot.kind
+		-- half the width is the field. One enemy each, so a field of no size; a boss needs its arena
+		local wide = if Mobs[spot.kind].boss then Map.areas[Map.hunts[spot.kind]].r * 2 else 0.05
+		mark.Size = Vector3.new(wide, 0.05, wide)
+		mark.Position = Vector3.new(spot.x, spot.y, spot.z)
+		mark.Anchored, mark.Transparency = true, 1
+		mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = false, false, false, false
+		mark:SetAttribute("Count", 1)
+		mark.Parent = folder
+	end
+	folder.Parent = workspace
+	for kind in left do
+		warn(`SpawnMarks: {kind} waits for its meshes (Data/CombatMeshes)`)
+	end
+end
+
+return SpawnMarks

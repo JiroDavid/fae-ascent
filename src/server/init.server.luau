@@ -14,6 +14,10 @@ require(Services.MoveGuard).start()
 -- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back
 if Features.Combat then
 	require(Services.CombatAssets).ensure()
+	-- MobService reads the markers when it starts, so they come first
+	if not Features.Lab then
+		require(script.Map.SpawnMarks).build()
+	end
 	local mobs = require(Services.MobService).start()
 	require(Services.CombatService).start(mobs)
 	require(Services.FinisherService).start(require(Services.MobService))
@@ -29,6 +33,10 @@ require(Services.SeatService).start()
 require(Services.DrinkService).start()
 require(Services.NpcRigService).start()
 require(Services.FerryService).start()
+-- after the people and the ferry, some of which must not be climbed
+if Features.Routes then
+	require(script.Map.PerchRoutes).build()
+end
 if game:GetService("RunService"):IsStudio() then
 	local WorldMap = require(game:GetService("ReplicatedStorage").Shared.Data.WorldMap)
 	task.spawn(require(script.Map.WorldSample).warn, WorldMap)

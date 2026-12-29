@@ -2,7 +2,12 @@
   "name": "anime-fighter",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "CombatMode": { "$className": "BoolValue", "$properties": { "Value": false } },
+      "QuestsMode": { "$className": "BoolValue", "$properties": { "Value": false } },
+      "RoutesMode": { "$className": "BoolValue", "$properties": { "Value": false } }
+    },
     "ServerScriptService": {
       "Server": { "$path": "src/server" },
       "Vendor": { "$path": "vendor" }

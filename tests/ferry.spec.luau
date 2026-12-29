@@ -141,6 +141,18 @@ return {
 			end
 		end
 	end,
+	["only the nearer of post and ferryman asks, and it does not flicker"] = function()
+		assert(Ferry.asked(2, 8, nil) == "post" and Ferry.asked(8, 2, nil) == "man")
+		assert(Ferry.asked(2, 8, "man") == "post" and Ferry.asked(8, 2, "post") == "man")
+		assert(Ferry.asked(4.2, 4, "post") == "post" and Ferry.asked(4, 4.2, "man") == "man")
+		assert(Ferry.asked(4, 4, nil) == "post")
+		for _, dock in Map.docks do
+			local x, z = Ferry.ferryman(dock)
+			-- whoever stands in front of one of them gets that one, whatever was on before
+			local apart = gap(x, z, dock.post[1], dock.post[2])
+			assert(Ferry.asked(3, apart - 3, "man") == "post" and Ferry.asked(apart - 3, 3, "post") == "man", dock.id)
+		end
+	end,
 	["the ferry service is started, and the stale sample check runs in Studio only"] = function()
 		local source = fs.readFile("src/server/init.server.luau")
 		assert(string.find(source, "require(Services.FerryService).start()", 1, true))
