@@ -74,6 +74,8 @@ export type Duel = {
 	breath: { number },
 	-- he goes round the other way after so many seconds
 	circle: number,
+	-- he keeps so far away, a blade's length and not chest to chest
+	room: number,
 	-- how long the blade stays up, how long until the next time, from how close he does it, how long he kneels when it is
 	-- broken, the seconds a parry takes and the attack that follows it
 	guard: { up: number, every: number, near: number, broken: number, parry: number, answer: string },
@@ -485,6 +487,7 @@ local Mobs: { [string]: Mob } = {
 			alert = 1,
 			breath = { 1.2, 1.4 },
 			circle = 2.4,
+			room = 4.2,
 			guard = { up = 1.3, every = 5, near = 11, broken = 1.8, parry = 0.5, answer = "riposte" },
 		},
 		attacks = {

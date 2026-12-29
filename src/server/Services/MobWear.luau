@@ -27,8 +27,8 @@ type Look = {
 local LOOKS: { [string]: Look } = {
 	bandit = {
 		skin = rgb(186, 146, 116),
-		shirt = rgb(98, 86, 72),
-		pants = rgb(66, 60, 56),
+		shirt = rgb(100, 86, 71),
+		pants = rgb(54, 49, 47),
 		wear = {
 			"FaceSharp",
 			"Cowl",
@@ -40,10 +40,10 @@ local LOOKS: { [string]: Look } = {
 			"LegWraps",
 		},
 		colours = {
-			C1 = rgb(82, 70, 58),
-			C2 = rgb(122, 32, 30),
+			C1 = rgb(60, 53, 47),
+			C2 = rgb(106, 26, 25),
 			C3 = rgb(58, 51, 46),
-			Wrap = rgb(124, 111, 94),
+			Wrap = rgb(116, 103, 87),
 			Leather = rgb(96, 66, 44),
 			Metal = rgb(92, 91, 92),
 			Trim = rgb(98, 84, 62),
@@ -160,6 +160,10 @@ local function build(kind: string, look: Look): Folder?
 		for _, piece in worn:GetChildren() do
 			local weld = piece:FindFirstChildOfClass("Weld")
 			if piece:IsA("BasePart") and weld and weld.Part0 == part then
+				-- the weave of the engine is as coarse as a body part and flickers when he moves
+				if piece.Material == Enum.Material.Fabric then
+					piece.Material = Enum.Material.SmoothPlastic
+				end
 				local at = place * weld.C0
 				local share = look.cut[string.match(piece.Name, "^[^_]+") or ""]
 				if share then

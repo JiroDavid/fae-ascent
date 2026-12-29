@@ -720,7 +720,7 @@ end
 
 -- how close the middle of a player may be to the middle of its body
 function Enemy.gap(data: Mobs.Mob): number
-	return data.radius + Enemy.AIR
+	return if data.duel then data.duel.room else data.radius + Enemy.AIR
 end
 
 -- makes room when somebody stands inside its body. Not while it lunges, or lies there
