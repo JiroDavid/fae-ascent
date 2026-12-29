@@ -279,7 +279,14 @@ end
 local code: { [string]: string } = {}
 local shared: { [string]: any } = {}
 
-export type Options = { studio: boolean?, lab: boolean?, stubs: { [string]: any }? }
+-- stubs, services, globals: what a test puts in place of modules, or adds because only its service needs it
+export type Options = {
+	studio: boolean?,
+	lab: boolean?,
+	stubs: { [string]: any }?,
+	services: { [string]: any }?,
+	globals: { [string]: any }?,
+}
 
 function Engine.server(world: any, options: Options?): any
 	local how: any = options or {}
@@ -352,6 +359,10 @@ function Engine.server(world: any, options: Options?): any
 		ServerStorage = Instance_.new("ServerStorage"),
 	}
 
+	for name, service in how.services or {} do
+		services[name] = service
+	end
+
 	-- places in the tree of the game are paths of files
 	local nodes: { [string]: any } = {}
 	local function node(path: string): any
@@ -404,7 +415,8 @@ function Engine.server(world: any, options: Options?): any
 		end,
 	}
 	for name, stub in how.stubs or {} do
-		stubs[name] = stub
+		-- false: the real one
+		stubs[name] = if stub == false then nil else stub
 	end
 
 	local world_ = Instance_.new("Workspace")
@@ -497,6 +509,10 @@ function Engine.server(world: any, options: Options?): any
 		print = function() end,
 	}
 
+	for name, value in how.globals or {} do
+		env[name] = value
+	end
+
 	server.workspace, server.now = world_, clock
 	-- the things to gather
 	function server.nodes(): any
@@ -569,6 +585,6 @@ function Engine.server(world: any, options: Options?): any
 end
 
 Engine.instance = Instance_.new
-Engine.Vector3 = roblox.Vector3
+Engine.Vector3, Engine.CFrame = roblox.Vector3, roblox.CFrame
 
 return Engine
