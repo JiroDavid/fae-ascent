@@ -218,6 +218,22 @@ local function held(one: Moment): boolean
 	return ScreenClear.busy() or (fighting and (one.kind == "card" or Theme.phone()))
 end
 
+-- a card that cannot be drawn must not silence the line for good
+local function guard(what: () -> ())
+	local ok, why = pcall(what)
+	if not ok then
+		warn("The top line: " .. tostring(why))
+	end
+end
+
+-- it was cut off and waits for its rest
+local function again(one: Moment)
+	if one.till and one.colour ~= Theme.danger then
+		one.till = math.max(one.till, os.clock() + Moments.STALE)
+	end
+	table.insert(waiting, 1, one)
+end
+
 local function present(one: Moment)
 	current = one
 	if one.text then
@@ -228,28 +244,28 @@ local function present(one: Moment)
 	end
 	arrange()
 	if one.began then
-		one.began()
+		guard(one.began)
 	end
 	local left = one.seconds or WAIT
 	while left > 0 do
 		left -= task.wait(math.min(left, 0.1))
 		if one.kind == "card" and Players.LocalPlayer:GetAttribute("UIOpen") == true then
 			break
-		elseif Moments.cuts(one.kind, waiting) then
+		elseif Moments.cuts(one.kind, waiting, held) then
 			if left > Moments.REST then
 				one.seconds = left
-				table.insert(waiting, 1, one)
+				again(one)
 			end
 			break
 		elseif one.kind ~= "card" and held(one) then
 			-- it goes on when it can be read again
 			one.seconds, one.began = math.max(left, Moments.REST), nil
-			table.insert(waiting, 1, one)
+			again(one)
 			break
 		end
 	end
 	if one.ended then
-		one.ended()
+		guard(one.ended)
 	end
 	current, showing, carded = nil, false, false
 end
@@ -259,10 +275,10 @@ local function run()
 	task.wait(0.1)
 	while true do
 		Moments.forget(waiting, os.clock())
-		local at = Moments.first(waiting)
-		if not at then
+		local at = Moments.first(waiting, held)
+		if #waiting == 0 then
 			break
-		elseif held(waiting[at]) then
+		elseif not at then
 			arrange()
 			task.wait(0.1)
 			continue
@@ -292,7 +308,7 @@ function TopLine.say(text: string, colour: Color3?, seconds: number?)
 		colour = colour,
 		seconds = seconds,
 		-- a refusal belongs to what was just pressed
-		till = if colour == Theme.danger then os.clock() + 4 else nil,
+		till = os.clock() + (if colour == Theme.danger then 4 else Moments.STALE),
 	})
 end
 

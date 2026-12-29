@@ -166,6 +166,15 @@ return {
 		assert(not Moments.cuts("news", { { kind = "news" } }) and not Moments.cuts("news", {}))
 		assert(not Moments.cuts("level", { { kind = "card" } }))
 	end,
+	["a card that has to wait does not stop the others"] = function()
+		local function held(one)
+			return one.kind == "card"
+		end
+		local waiting = { { kind = "card" }, { kind = "news" }, { kind = "level" } }
+		assert(Moments.first(waiting) == 1 and Moments.first(waiting, held) == 3)
+		assert(not Moments.cuts("news", { { kind = "card" } }, held))
+		assert(Moments.first({ { kind = "card" } }, held) == nil)
+	end,
 	["the server pays as before and tells the victory before the level"] = function()
 		local source = fs.readFile("src/server/Services/MobService.luau")
 		local body = assert(string.match(source, "local function reward%(mob: Mob%).-\nend\n"))

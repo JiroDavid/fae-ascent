@@ -256,6 +256,9 @@ local function push(now: number)
 end
 
 local since, puffed = math.huge, 0
+-- he breathes slowly: this often is enough, and out of sight not at all
+local DRAW = 1 / 30
+local drawn = 0
 local there = false
 
 local function step(dt: number)
@@ -338,7 +341,11 @@ local function step(dt: number)
 			gate.dust:Emit(7)
 			Sfx.play("footfall", { at = HOME.Position, volume = 0.25, pitch = 1.3 })
 		end
-		drawGolem(golem, if calm then 0 else now * 0.8, lean)
+		local _, seen = camera:WorldToViewportPoint(HOME.Position + Vector3.new(0, 6, 0))
+		if now - drawn > DRAW and (seen or eye.Magnitude < 24) then
+			drawn = now
+			drawGolem(golem, if calm then 0 else now * 0.8, lean)
+		end
 	end
 	-- the last step puts them back to where they belong
 	if lean > 0 or not atRest then
@@ -351,7 +358,7 @@ end
 function TowerGate.tell(quests: { active: { [string]: number }, done: { [string]: boolean } })
 	local before = state
 	state = GateState.of(quests)
-	if told and before.golem and state.golem and before.shard and not state.shard and not Theme.calm() then
+	if told and built and before.golem and state.golem and before.shard and not state.shard and not Theme.calm() then
 		-- "that shard fell when it breathed"
 		local now = os.clock()
 		push(now)

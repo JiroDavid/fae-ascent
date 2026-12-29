@@ -14,6 +14,8 @@ local Moments = {}
 Moments.RANK = { card = 1, level = 2, skill = 3, news = 4 } :: { [Kind]: number }
 -- news that lost less than this when something better came is over, not said again
 Moments.REST = 2
+-- news older than this is not told any more, or a long fight would be followed by a row of old tips
+Moments.STALE = 15
 
 function Moments.add(waiting: { any }, one: Moment)
 	if one.key then
@@ -36,10 +38,13 @@ function Moments.forget(waiting: { any }, now: number)
 	end
 end
 
--- the best one, and among equals the one that has waited longest
-function Moments.first(waiting: { any }): number?
+-- the best one, and among equals the one that has waited longest. What cannot be shown now (`held`) lets others pass
+function Moments.first(waiting: { any }, held: ((any) -> boolean)?): number?
 	local best: number? = nil
 	for i, one in waiting do
+		if held and held(one) then
+			continue
+		end
 		if not best or Moments.RANK[one.kind :: Kind] < Moments.RANK[waiting[best].kind :: Kind] then
 			best = i
 		end
@@ -48,8 +53,8 @@ function Moments.first(waiting: { any }): number?
 end
 
 -- only news makes way while it is being read
-function Moments.cuts(current: Kind, waiting: { any }): boolean
-	local best = Moments.first(waiting)
+function Moments.cuts(current: Kind, waiting: { any }, held: ((any) -> boolean)?): boolean
+	local best = Moments.first(waiting, held)
 	return current == "news" and best ~= nil and waiting[best].kind ~= "news"
 end
 
