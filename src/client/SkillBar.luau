@@ -642,9 +642,15 @@ local function arrangeKeys()
 		local where = UDim2.new(0.5, 0, 0.5, if spot[2] == 1 then -tip else tip)
 		slot.letter.Position, slot.button.Position = where, where
 		local action = slot.action
-		local binding = if pad and action then (action :: any).PreferredBinding else nil
-		local code = binding and binding.KeyCode
-		local image = if code and code.Value ~= 0 then UserInputService:GetImageForKeyCode(code) else ""
+		-- not PreferredBinding: it still says the old device in the moment a gamepad is picked up
+		local code: Enum.KeyCode? = nil
+		for _, binding in if pad and action then action:GetChildren() else {} do
+			local press = if binding:IsA("InputBinding") then binding.KeyCode else Enum.KeyCode.None
+			if string.find(press.Name, "^Button") or string.find(press.Name, "^DPad") then
+				code = press
+			end
+		end
+		local image = if code then UserInputService:GetImageForKeyCode(code) else ""
 		slot.button.Image = image
 		slot.button.Visible = image ~= ""
 		slot.letter.Visible = image == "" and not pad
