@@ -300,6 +300,11 @@ function LookBlend.compute(
 		final.Contrast += 0.03 * rain
 		final.Saturation -= 0.05 * rain
 		final.ShadowSoftness += 0.25 * rain
+		-- the Forge is paved in near black stone: a rainy day there would lose the ground and everybody on it
+		local soot = (named.Forge or 0) * rain * (1 - night)
+		final.ExposureCompensation += 0.3 * soot
+		final.Contrast -= 0.1 * soot
+		final.EnvironmentDiffuseScale += 0.12 * soot
 	end
 	if spring > 0 then
 		local day = 1 - night
