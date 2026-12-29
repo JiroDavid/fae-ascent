@@ -699,7 +699,7 @@ function Traversal.step(now: Now, dt: number)
 			startRoll(now)
 		end
 		-- a held key must not jump right after a hop has landed
-		if blocked then
+		if blocked or (now.grounded and BodyOwner.committed(now.claims)) then
 			-- the engine has its own jump on the same key
 			lockJump(now.hum, true)
 		elseif jumpLocked and not roll and not Traversal.jumpHeld() then

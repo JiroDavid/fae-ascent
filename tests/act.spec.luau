@@ -64,6 +64,13 @@ return {
 		)
 		assert(BodyOwner.allows({ act = true }, "roll"))
 	end,
+	["an attack is seen through to its end, only a roll gets out of its recovery"] = function()
+		local swing = { attack = BodyOwner.fight(true, 0.3) == "attack" }
+		local after = { recover = BodyOwner.fight(true, nil) == "recover" }
+		assert(BodyOwner.committed(swing) and BodyOwner.committed(after))
+		assert(not BodyOwner.allows(swing, "roll") and BodyOwner.allows(after, "roll"))
+		assert(BodyOwner.fight(false, nil) == nil and not BodyOwner.committed({ roll = true, air = true }))
+	end,
 	["who sits can drink but not dig"] = function()
 		local seated = now({ grounded = false, seated = true })
 		assert(Act.may("drink", seated) and not Act.over("drink", 0.1, 2, 1, seated))

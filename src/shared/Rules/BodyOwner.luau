@@ -80,4 +80,10 @@ function BodyOwner.fight(attacking: unknown, burden: unknown): Owner?
 	return if burden ~= nil then "attack" else "recover"
 end
 
+-- an attack is seen through to its end: no sprint, no dash and no jump off the ground before that. Only a roll gets out
+-- of it earlier, once the blow has landed
+function BodyOwner.committed(claims: Claims): boolean
+	return claims.attack == true or claims.recover == true
+end
+
 return BodyOwner

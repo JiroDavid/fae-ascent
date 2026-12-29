@@ -251,6 +251,9 @@ local function pressJump()
 		-- the engine gets him off a seat and up in the water
 		return
 	end
+	if at.grounded and BodyOwner.committed(claims(at.char)) then
+		return
+	end
 	if Traversal.jump(at) then
 		if Traversal.busy() then
 			dashTime, flip, once = 0, 0, nil
@@ -294,8 +297,15 @@ jump.Pressed:Connect(function()
 	end
 end)
 
+-- a dash pressed at the end of an attack comes right after it
+local dashKeep = -math.huge
 local function startDash()
 	local at = now
+	if at and BodyOwner.committed(claims(at.char)) then
+		dashKeep = os.clock() + Dodge.BUFFER
+		return
+	end
+	dashKeep = -math.huge
 	if
 		not at
 		or Knocked.of(at.char)
@@ -336,7 +346,8 @@ evade.Pressed:Connect(function()
 	if PadKeys.taken(Enum.KeyCode.ButtonL1) then
 		return
 	end
-	if sprint:GetState() == true then
+	-- in an attack it is the way out, also with the sprint key down
+	if sprint:GetState() == true and not (now and BodyOwner.committed(claims(now.char))) then
 		startDash()
 	else
 		startRoll()
@@ -615,7 +626,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local far = false
 	pushed, far = Sprint.push(pushed, if touch() then move.Magnitude else 0, dt)
-	local sprinting = (sprint:GetState() == true or far) and moving and not exhausted and not wall
+	local committed = BodyOwner.committed(claims(char))
+	if not committed and os.clock() <= dashKeep then
+		startDash()
+	end
+	local sprinting = (sprint:GetState() == true or far) and moving and not exhausted and not wall and not committed
 	-- a heavy swing holds you back, and so does a hard landing until its hand has left the ground
 	local down = once
 	local open = if down and down.name == "land_heavy" then MoveSampler.get("land_heavy", weaponNow()).open else nil
