@@ -45,7 +45,7 @@ type Run = {
 -- what it needs of MobService, which only runs where there is combat and is handed in by start
 type Holder = {
 	position: (Model) -> Vector3?,
-	hit: (Model, Player, number, string?, Vector3?) -> (),
+	hit: (Model, Player, number, string?, Vector3?) -> boolean,
 	canFinish: (Model, Player) -> boolean,
 	reserve: (Model, Player, number) -> boolean,
 	release: (Model, Player) -> (),

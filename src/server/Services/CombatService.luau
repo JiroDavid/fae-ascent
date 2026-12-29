@@ -276,10 +276,11 @@ function CombatService.start(_mobs: Folder)
 		boost = StatusService.get,
 		hit = function(model: Model, player: Player, damage: number, react: string, from: Vector3, kind: string?)
 			local at = MobService.position(model)
-			MobService.hit(model, player, damage, react, from)
+			local landed = MobService.hit(model, player, damage, react, from)
 			-- AimService does not say yet which of the two it was. A strike never lands from further than this
 			local shot = kind == "shot" or (kind == nil and at ~= nil and (at - from).Magnitude > Aim.ARRIVED)
-			if shot and at then
+			-- one that glanced off brings nobody to his knee
+			if landed and shot and at then
 				MobService.pierce(model)
 			end
 		end,

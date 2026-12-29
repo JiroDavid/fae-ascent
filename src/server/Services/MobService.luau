@@ -1186,11 +1186,12 @@ function MobService.deflect(model: Model, player: Player, from: Vector3): boolea
 	return true
 end
 
--- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none
-function MobService.hit(model: Model, player: Player, damage: number, react: string?, from: Vector3?)
+-- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none. False when it
+-- did nothing
+function MobService.hit(model: Model, player: Player, damage: number, react: string?, from: Vector3?): boolean
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then
-		return
+		return false
 	end
 	local mob = mobs[model]
 	if mob then
@@ -1198,7 +1199,7 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 			if from then
 				MobService.deflect(model, player, from)
 			end
-			return
+			return false
 		end
 		local b = mob.brain
 		if b.holder ~= nil and b.holder ~= player then
@@ -1223,6 +1224,7 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 	if mob then
 		spread(mob)
 	end
+	return damage > 0
 end
 
 function MobService.canFinish(model: Model, player: Player): boolean
