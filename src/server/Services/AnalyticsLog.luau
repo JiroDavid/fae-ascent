@@ -1,19 +1,29 @@
 --!strict
--- only published servers record these, so every call is allowed to fail quietly
--- a first step counts once in a lifetime (kept in the account), coins from enemies are added up and sent once a minute
+-- what people do and where they stop, for the Creator Dashboard. What is sent and why: docs/ANALYTICS.md
+-- Nothing leaves Studio or the lab, and nothing says who somebody is. A step counts once in a lifetime (kept in the
+-- account). Coins are added up and sent once a minute, because Roblox takes 120 + 20 for every player a minute and
+-- drops the rest without a word
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local Features = require(ReplicatedStorage.Shared.Features)
 local FloorFunnel = require(ReplicatedStorage.Shared.Data.FloorFunnel)
 local Funnel = require(ReplicatedStorage.Shared.Data.Funnel)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
+local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Tally = require(ReplicatedStorage.Shared.Rules.Tally)
 local PlayerData = require(script.Parent.PlayerDataService)
 
+local ON = not RunService:IsStudio() and not Features.Lab
 local FLUSH = 60
 -- how long a step waits for the save of somebody who has just joined
 local PATIENCE = 60
+-- requests a minute, a little under what Roblox takes, so that the steps always get through
+local ROOM, ROOM_EACH = 90, 16
+-- events that found no room wait for the next minute, at most so many
+local MOST_LATE = 200
 
 local FIELDS = {
 	Enum.AnalyticsCustomFieldKeys.CustomField01.Name,
@@ -21,37 +31,76 @@ local FIELDS = {
 	Enum.AnalyticsCustomFieldKeys.CustomField03.Name,
 }
 
+type Coins = { source: string, kind: string, balance: number }
 local sums: { [Player]: Tally.Sums } = {}
--- what somebody had and was at the last coins from an enemy: the save may be closed before the last sums are sent
-local known: { [Player]: { balance: number, race: string } } = {}
+local rows: { [Player]: { [string]: Coins } } = {}
+-- the race of everybody who has coins under way: the save may be closed before the last sums are sent
+local known: { [Player]: string } = {}
+local joined: { [Player]: number } = {}
+local sent: { number } = {}
+local late: { () -> () } = {}
 
 local AnalyticsLog = {}
+
+local function room(): boolean
+	return RateLimit.allow(sent, os.clock(), ROOM + ROOM_EACH * #Players:GetPlayers(), 60)
+end
 
 local function race(player: Player): string
 	local character = PlayerData.get(player)
 	if not character then
-		return if known[player] then known[player].race else "none"
+		return known[player] or "none"
 	end
 	return if character.race ~= "" then character.race else "none"
 end
 
+-- levels in bands, so that all fields together stay far below the 8,000 values Roblox tells apart
+local BANDS = { 1, 2, 4, 6, 8, 10, 15, 25, 50, 100 }
+function AnalyticsLog.band(level: number): string
+	for i = #BANDS, 1, -1 do
+		if level >= BANDS[i] then
+			local top = if BANDS[i + 1] then BANDS[i + 1] - 1 else nil
+			return if top == nil
+				then `Level - {BANDS[i]} and up`
+				elseif top == BANDS[i] then `Level - {top}`
+				else `Level - {BANDS[i]} to {top}`
+		end
+	end
+	return "Level - 1"
+end
+
 -- something that happened; the race is always added, more holds up to two further fields
 function AnalyticsLog.event(player: Player, name: string, value: number?, more: { string }?)
+	if not ON then
+		return
+	end
 	local fields: { [string]: string } = { [FIELDS[1]] = "Race - " .. race(player) }
 	for i, text in more or {} do
 		if FIELDS[i + 1] then
 			fields[FIELDS[i + 1]] = text
 		end
 	end
-	pcall(function()
-		AnalyticsService:LogCustomEvent(player, name, value or 1, fields)
-	end)
+	local function send()
+		pcall(function()
+			AnalyticsService:LogCustomEvent(player, name, value or 1, fields)
+		end)
+	end
+	if room() then
+		send()
+	elseif #late < MOST_LATE then
+		table.insert(late, send)
+	end
 end
 
--- send runs once in a lifetime for this key, as soon as the save is there
+-- send runs once in a lifetime for this key, as soon as the save is there. While nothing is sent nothing is written
+-- down either, or a step taken in Studio would be missing later
 local function once(player: Player, key: string, send: () -> ())
+	if not ON then
+		return
+	end
 	local function log(account: any)
 		if Tally.first(account.seen, key) then
+			table.insert(sent, os.clock())
 			pcall(send)
 		end
 	end
@@ -63,9 +112,9 @@ local function once(player: Player, key: string, send: () -> ())
 	task.spawn(function()
 		local til = os.clock() + PATIENCE
 		while player.Parent == Players and os.clock() < til do
-			local late = PlayerData.account(player)
-			if late then
-				log(late)
+			local ready = PlayerData.account(player)
+			if ready then
+				log(ready)
 				return
 			end
 			task.wait(1)
@@ -73,11 +122,17 @@ local function once(player: Player, key: string, send: () -> ())
 	end)
 end
 
+-- the funnel says how many get as far. The event says how long it took them, and counts a step on its own even when
+-- the ones before it were left out
 function AnalyticsLog.step(player: Player, name: string)
 	local index = table.find(Funnel, name)
 	if index then
 		once(player, "step " .. name, function()
 			AnalyticsService:LogOnboardingFunnelStepEvent(player, index, name)
+			local since = joined[player]
+			if index > 1 and since then
+				AnalyticsLog.event(player, "First time", math.floor(os.clock() - since), { "Step - " .. name })
+			end
 		end)
 	end
 end
@@ -87,54 +142,73 @@ function AnalyticsLog.floor(player: Player, name: string)
 	local index = table.find(FloorFunnel, name)
 	if index then
 		once(player, "floor " .. name, function()
-			AnalyticsService:LogFunnelStepEvent(player, "Floor 1", "once", index, name)
+			-- the dashboard splits a funnel by the fields of its first step only
+			local fields = { [FIELDS[1]] = "Race - " .. race(player) }
+			AnalyticsService:LogFunnelStepEvent(player, "Floor 1", "once", index, name, fields)
 		end)
 	end
 end
 
-local function economy(player: Player, delta: number, balance: number, source: string, kind: string)
-	local flow = if delta > 0 then Enum.AnalyticsEconomyFlowType.Source else Enum.AnalyticsEconomyFlowType.Sink
-	pcall(function()
-		AnalyticsService:LogEconomyEvent(player, flow, "Coins", math.abs(delta), balance, kind, source)
-	end)
-end
-
 -- kind is the name of an AnalyticsEconomyTransactionType. Left out it is Gameplay for income and Shop for spending
 function AnalyticsLog.coins(player: Player, delta: number, balance: number, source: string, kind: string?)
-	if delta == 0 then
-		return
-	end
-	if delta > 0 and Mobs[source] then
-		local mine = sums[player] or {}
-		sums[player] = mine
-		Tally.add(mine, source, delta)
-		known[player] = { balance = balance, race = race(player) }
+	if not ON or delta == 0 then
 		return
 	end
 	local types = Enum.AnalyticsEconomyTransactionType
-	economy(player, delta, balance, source, kind or (if delta > 0 then types.Gameplay.Name else types.Shop.Name))
+	local what = kind or (if delta > 0 then types.Gameplay.Name else types.Shop.Name)
+	local key = `{if delta > 0 then "+" else "-"}{what} {source}`
+	local mine, list = sums[player] or {}, rows[player] or {}
+	sums[player], rows[player], known[player] = mine, list, race(player)
+	Tally.add(mine, key, math.abs(delta))
+	list[key] = { source = source, kind = what, balance = balance }
+	if delta > 0 and Mobs[source] and Mobs[source].boss then
+		AnalyticsLog.step(player, "first boss")
+	end
 end
 
-local function flush(player: Player)
-	local mine = sums[player]
+-- last: he is leaving, there is no next minute for him
+local function flush(player: Player, last: boolean)
+	local mine, list = sums[player], rows[player]
 	if not mine then
 		return
 	end
-	local character = PlayerData.get(player)
-	for source, sum in Tally.drain(mine) do
-		economy(
-			player,
-			sum.amount,
-			if character then character.coins elseif known[player] then known[player].balance else sum.amount,
-			source,
-			Enum.AnalyticsEconomyTransactionType.Gameplay.Name
-		)
-		AnalyticsLog.event(player, "Enemies defeated", sum.times, { "Enemy - " .. source })
+	local fields = {
+		[FIELDS[1]] = "Race - " .. race(player),
+		[FIELDS[2]] = AnalyticsLog.band((player:GetAttribute("Level") or 1) :: number),
+	}
+	for key, sum in table.clone(mine) do
+		if not last and not room() then
+			return
+		end
+		mine[key] = nil
+		local row = list[key]
+		local flow = if string.sub(key, 1, 1) == "+"
+			then Enum.AnalyticsEconomyFlowType.Source
+			else Enum.AnalyticsEconomyFlowType.Sink
+		pcall(function()
+			AnalyticsService:LogEconomyEvent(
+				player,
+				flow,
+				"Coins",
+				sum.amount,
+				row.balance,
+				row.kind,
+				row.source,
+				fields
+			)
+		end)
+		if Mobs[row.source] then
+			AnalyticsLog.event(player, "Enemies defeated", sum.times, { "Enemy - " .. row.source })
+		end
 	end
 end
 
 function AnalyticsLog.start()
+	if not ON then
+		return
+	end
 	local function watch(player: Player)
+		joined[player] = os.clock()
 		AnalyticsLog.step(player, "join")
 		-- PlayerDataService sets it; the first time is only the save arriving
 		local last: number? = player:GetAttribute("Level") :: number?
@@ -153,15 +227,21 @@ function AnalyticsLog.start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(watch, player)
 	end
+	PlayerData.onLesson(function(player)
+		AnalyticsLog.step(player, "first lesson")
+	end)
 	Players.PlayerRemoving:Connect(function(player)
-		flush(player)
-		sums[player], known[player] = nil, nil
+		flush(player, true)
+		sums[player], rows[player], known[player], joined[player] = nil, nil, nil, nil
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(FLUSH)
+			while late[1] and room() do
+				(table.remove(late, 1) :: () -> ())()
+			end
 			for player in table.clone(sums) do
-				flush(player)
+				flush(player, false)
 			end
 		end
 	end)

@@ -115,6 +115,7 @@ function NpcService.start()
 		end
 		local ok = Quest.turnIn(character, id, npcId)
 		if ok then
+			AnalyticsLog.step(player, "first quest handed in")
 			AnalyticsLog.floor(player, "finish " .. id)
 			AnalyticsLog.event(player, "Quest finished", character.level, { "Quest - " .. id })
 		end
@@ -126,7 +127,9 @@ function NpcService.start()
 		local ok = Crafting.craft(character, id)
 		if ok then
 			Quest.record(character, { kind = "craft", target = id })
-			AnalyticsLog.step(player, "first craft")
+			if Recipes[id].npc == "blacksmith" then
+				AnalyticsLog.step(player, "first forge")
+			end
 			AnalyticsLog.event(player, "Item made", 1, { "Recipe - " .. id })
 		end
 		return if ok then SHOP else nil

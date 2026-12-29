@@ -73,7 +73,7 @@ function CampService.start()
 			fallen[player] = camp
 			AnalyticsLog.event(player, "Fell", 1, {
 				"Enemy - " .. cause(player, at),
-				`Level - {player:GetAttribute("Level") or 1}`,
+				AnalyticsLog.band((player:GetAttribute("Level") or 1) :: number),
 			})
 			local character = PlayerData.get(player)
 			-- only an enemy's blow ties a knot, a leap off a cliff does not

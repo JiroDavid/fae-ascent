@@ -126,6 +126,13 @@ local function setGraphics(player: Player, value: unknown)
 	end
 end
 
+local learned: ((Player) -> ())? = nil
+
+-- fn hears of everybody who has just learned one of the first steps
+function PlayerData.onLesson(fn: (Player) -> ())
+	learned = fn
+end
+
 local function setLesson(player: Player, value: unknown)
 	local account = PlayerData.account(player)
 	if not account then
@@ -138,6 +145,9 @@ local function setLesson(player: Player, value: unknown)
 	end
 	if Lessons.request(account.settings, times, os.clock(), value) then
 		showLessons(player, account.settings)
+		if learned and type(value) == "string" then
+			learned(player)
+		end
 	end
 end
 

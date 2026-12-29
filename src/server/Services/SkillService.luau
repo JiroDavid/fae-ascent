@@ -48,7 +48,9 @@ function SkillService.start()
 		end
 		local ok = Race.choose(character, id, RunService:IsStudio())
 		if ok then
+			AnalyticsLog.step(player, "choose race")
 			AnalyticsLog.floor(player, "choose race")
+			AnalyticsLog.event(player, "Race chosen")
 		end
 		return ok
 	end)

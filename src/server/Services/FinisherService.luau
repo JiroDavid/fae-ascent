@@ -15,6 +15,7 @@ local Net = require(Shared.Net)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
 local RateLimit = require(Shared.Rules.RateLimit)
+local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local PlayerData = require(script.Parent.PlayerDataService)
 local PlayerGuard = require(script.Parent.PlayerGuard)
 local Walls = require(script.Parent.Walls)
@@ -226,6 +227,7 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	if begun then
 		begun(player)
 	end
+	AnalyticsLog.step(player, "first finisher")
 	tell(foot, "start", run.char, model, foot, yaw, run.start, short, speed)
 	for i, blow in b.blows do
 		task.delay(math.max(0, run.start + when(run, blow.at) - t), strike, run, i)
