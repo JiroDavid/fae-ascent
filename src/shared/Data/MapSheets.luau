@@ -15,8 +15,8 @@ MapSheets.views = {
 -- image ids, 0 while a picture is not uploaded: the land is drawn out of frames then.
 -- sheet is <id>.png on the big map, ground is <id>_ground.png under the minimap. After painting again upload again
 MapSheets.pictures = {
-	aster = { sheet = 136879570522934, ground = 86457826556678 },
-	elderwood = { sheet = 112607122140131, ground = 127583184329524 },
+	aster = { sheet = 114768336237437, ground = 87691586081761 },
+	elderwood = { sheet = 89506695167692, ground = 103150942047961 },
 	forge = { sheet = 110916547341509, ground = 83347750047497 },
 	moonmere = { sheet = 86190294974383, ground = 90826993496281 },
 } :: { [string]: { sheet: number, ground: number } }
