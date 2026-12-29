@@ -121,12 +121,13 @@ They need their meshes (step 3). Both arenas are dry open ground and their middl
 
 ### 6b. ArenasMode on: a place for each boss
 Independent of the other switches. `Map/ArenaBuild` builds Thorn Court and Bramble Hollow into `workspace.BossArenas`
-while the server starts; `docs/BOSS_ARENAS.md` says what stands where. A kit whose id is 0 in `Data/Arenas.luau` is left out with
+and the homes of the six ordinary enemies into `workspace.MobHomes` while the server starts; `docs/BOSS_ARENAS.md` says what stands where. A kit whose id is 0 in `Data/Arenas.luau` is left out with
 its colliders, so the switch does nothing before the uploads.
 - Do: put the ids into `src/shared/Data/Arenas.luau`, `"ArenasMode"` to `true`, sync.
-- Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 15 + 18 models; both
+- Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 15 + 18 models and 3 for the homes; both
   bosses sleep facing the way in; walk through the gate, along the rim and out at every gap; a floor warning can be read
   over the flags and the petals; the camera does not jump at the walls.
+- Check the homes: no enemy walks into one on its way back; walk into the den, the birches and the camp and out again.
 - Undo: `ArenasMode` to `false`, sync. The trees are back, nothing in the place was changed.
 
 ### 7. QuestsMode on

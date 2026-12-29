@@ -41,7 +41,7 @@ def land(ground, half):
     bpy.context.scene.collection.objects.link(ob)
 
 
-def bring(path, scale, move=None, only=None):
+def bring(path, scale, move=None, only=None, glow=(1, .65, .24)):
     with bpy.data.libraries.load(path) as (src, dst):
         dst.objects = [o for o in src.objects]
     for o in dst.objects:
@@ -50,7 +50,49 @@ def bring(path, scale, move=None, only=None):
             o.matrix_world = (move or Matrix()) @ Matrix.Scale(scale, 4) @ o.matrix_world
             for s in o.material_slots:
                 if s.material and o.name.startswith("Glow"):
-                    s.material = look.plain("glow", (1, .65, .24), True)
+                    s.material = look.plain("glow", glow, True)
+
+
+def man_():
+    me = bpy.data.meshes.new("man")
+    v, f = plot.box((2, 1, 5.2), .2)
+    me.from_pydata(v, [], f)
+    man = bpy.data.objects.new("man", me)
+    man.data.materials.append(look.plain("man", (.05, .06, .12)))
+    bpy.context.scene.collection.objects.link(man)
+    return man
+
+
+def homes(place):
+    """Every home with one of its people and a player, two pictures each."""
+    rows = []
+    for kind in place.KINDS:
+        path = os.path.join(plot.HERE, "work", "Home" + kind.capitalize() + ".blend")
+        if not os.path.exists(path):
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        look.stage(sun=3.4, sky=.8, ground=False, back=(.50, .68, .92))
+        ground = plot.Ground(kind, plot.GROUND[kind]["datum"])
+        land(ground, 40)
+        glow = (.35, .95, .86) if kind in ("slime", "wolf") else (1, .65, .24)
+        bring(path, plot.S, glow=glow)
+        x, z, face = place.STANDS[kind]
+        scale = {"slime": 1.0, "boar": 1.0, "wolf": 1.0, "spitter": 1.0, "oni": 1.5, "wendigo": 1.7}[kind]
+        turn = Matrix.Rotation(math.radians(90 - face), 4, "Z") @ Matrix.Rotation(math.pi, 4, "Z")
+        bring(os.path.join(plot.HERE, "..", "mobs", "work", kind + ".blend"), scale, Matrix.Translation(plot.spot(x, z, float(ground(x, z)))) @ turn, lambda n: n not in ("ground", "land"))
+        man = man_()
+        row = []
+        for X, Z, h, tx, tz, th in place.VIEWS[kind]:
+            eye, to = plot.spot(X, Z, float(ground(X, Z)) + h), plot.spot(tx, tz, float(ground(tx, tz)) + th)
+            d = eye - to
+            look.camera(to, math.degrees(math.atan2(d.x, -d.y)), math.degrees(math.asin(d.z / d.length)), d.length, fov=58)
+            way = -d.normalized()
+            side = way.cross(plot.Vector((0, 0, 1))).normalized()
+            p = eye + plot.Vector((way.x, way.y, 0)).normalized() * 17 + side * 8
+            man.location = (p.x, p.y, float(ground(-p.x, p.y)) + 2.6)
+            row.append(look.shoot(960, 540))
+        rows.append(row)
+    look.sheet(rows, "homes.jpg")
 
 
 def arena(name, place):
@@ -64,12 +106,7 @@ def arena(name, place):
     g = float(place.ground(0, 0))
     bring(boss, scale, Matrix.Translation((0, 0, g)) @ Matrix.Rotation(getattr(place, "FACE", 0), 4, "Z"), lambda n: n not in ("ground", "land"))
     # a player for the size
-    me = bpy.data.meshes.new("man")
-    v, f = plot.box((2, 1, 5.2), .2)
-    me.from_pydata(v, [], f)
-    man = bpy.data.objects.new("man", me)
-    man.data.materials.append(look.plain("man", (.05, .06, .12)))
-    bpy.context.scene.collection.objects.link(man)
+    man = man_()
     rows, row = [], []
     for X, Z, h, tx, tz, th, fov in place.VIEWS:
         eye = plot.spot(X, Z, float(place.ground(X, Z)) + h)

@@ -1,5 +1,5 @@
 --!strict
--- the two boss places of the main map: what is uploaded for them, which way their boss lies when he sleeps, and what
+-- the two boss places of the main map and the homes of the ordinary enemies: what is uploaded for them, which way their boss lies when he sleeps, and what
 -- grew there before. Shapes and places are generated: server/Map/ArenaData (art/arenas). server/Map/ArenaBuild builds
 export type Kit = {
 	-- the uploaded <name>.fbx
@@ -15,6 +15,14 @@ export type Arena = {
 	kits: { [string]: Kit },
 	-- models of workspace.ElderVibe that would stand in the fight: folder, name, x, z. Out of the world while the
 	-- arenas are on, nothing in the place is changed
+	hidden: { { any } },
+}
+
+-- the place an ordinary enemy lives in, at the edge of its field. One kit, at the point ArenaData.middles has for it
+export type Home = {
+	kits: { [string]: Kit },
+	-- the light it has, red green blue; none for the warm one
+	glow: { number }?,
 	hidden: { { any } },
 }
 
@@ -84,5 +92,27 @@ Arenas.list = {
 		},
 	},
 } :: { [string]: Arena }
+
+Arenas.homes = {
+	-- a spring at the brink that jelly has filled, with every blade thrown in for luck
+	slime = { kits = { HomeSlime = { model = 0, map = 0 } }, glow = { 104, 226, 190 }, hidden = {} },
+	-- a wallow under an uprooted tree, trunks rubbed bare, shields it ran down
+	boar = { kits = { HomeBoar = { model = 0, map = 0 } }, hidden = {} },
+	-- a den under fallen waystones, blades carried home
+	wolf = {
+		kits = { HomeWolf = { model = 0, map = 0 } },
+		glow = { 95, 224, 220 },
+		hidden = {
+			{ "Flora", "EBushE", -5973.8, -684.2 },
+			{ "Flora", "EBushE", -5963.9, -680.2 },
+		},
+	},
+	-- a sunken cart of helmets, each a flowerpot by now, among pitcher plants
+	spitter = { kits = { HomeSpitter = { model = 0, map = 0 } }, hidden = {} },
+	-- dead birches hung with blades, and somebody who waits
+	wendigo = { kits = { HomeWendigo = { model = 0, map = 0 } }, hidden = {} },
+	-- a camp behind stakes: drum, banner, a rack of clubs
+	oni = { kits = { HomeOni = { model = 0, map = 0 } }, hidden = { { "Flora", "EGrass", -6687.2, 138.8 } } },
+} :: { [string]: Home }
 
 return Arenas

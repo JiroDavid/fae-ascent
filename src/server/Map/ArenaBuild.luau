@@ -1,5 +1,6 @@
 --!strict
--- puts the two boss places into the running world: the ruin of Thorn Court and the briars of Bramble Hollow. The models
+-- puts the two boss places into the running world, the ruin of Thorn Court and the briars of Bramble Hollow, and the
+-- homes of the ordinary enemies. The models
 -- come from art/arenas (Data/Arenas has their ids, ArenaData where each piece stands). A kit without an id is left out
 -- together with its colliders, and a place none of whose kits is there keeps its trees. Nothing in the saved place is
 -- touched: with ArenasMode off all of this is gone
@@ -42,14 +43,14 @@ local function load(name: string, kit: Arenas.Kit): Pieces?
 	return pieces
 end
 
-local function dress(name: string, kit: Arenas.Kit, pieces: Pieces, at: CFrame, parent: Instance)
+local function dress(name: string, kit: Arenas.Kit, pieces: Pieces, at: CFrame, parent: Instance, lamp: Color3)
 	local data = ArenaData.kits[name]
 	local folder = Instance.new("Folder")
 	folder.Name = name
-	local lies = FLOOR[name] == true
 	for piece, p in data.parts do
 		local part = pieces[piece]
 		local glows = piece == "Glow"
+		local lies = FLOOR[name] or string.sub(piece, 1, 5) == "Floor"
 		part.Anchored = true
 		part.CanCollide, part.CanTouch = false, false
 		-- rays find it, so that it fades when it hangs between the camera and a player (client/CameraClear)
@@ -58,14 +59,14 @@ local function dress(name: string, kit: Arenas.Kit, pieces: Pieces, at: CFrame, 
 		part.Size = Vector3.new(p[4], p[5], p[6])
 		part.CFrame = at * CFrame.new(p[1], p[2], p[3])
 		if glows then
-			part.TextureID, part.Color, part.Material = "", LAMP, Enum.Material.Neon
+			part.TextureID, part.Color, part.Material = "", lamp, Enum.Material.Neon
 			for i, l in data.lights do
 				-- a point in the lamp: a light sits in the middle of what it is put on
 				local spot = Instance.new("Attachment")
 				spot.Name = `Lamp{i}`
 				spot.CFrame = CFrame.new(l[1] - p[1], l[2] - p[2], l[3] - p[3])
 				local light = Instance.new("PointLight")
-				light.Color, light.Range, light.Brightness, light.Shadows = LAMP, l[4], 0.8, false
+				light.Color, light.Range, light.Brightness, light.Shadows = lamp, l[4], 0.8, false
 				light.Parent = spot
 				spot.Parent = part
 			end
@@ -131,33 +132,40 @@ local function clear(hidden: { { any } })
 	end
 end
 
--- yields while the models load
+local function place(root: Instance, name: string, kits: { [string]: Arenas.Kit }, hidden: { { any } }, lamp: Color3)
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	local middle = ArenaData.middles[name]
+	local at = CFrame.new(middle[1], middle[2], middle[3])
+	local any = false
+	for kitName, kit in kits do
+		local pieces = load(kitName, kit)
+		if pieces then
+			dress(kitName, kit, pieces, at, folder, lamp)
+			any = true
+		end
+	end
+	if any then
+		clear(hidden)
+		folder.Parent = root
+	end
+end
+
+-- the models load in the background, every place appears when it is complete
 function ArenaBuild.build()
 	if workspace:FindFirstChild("BossArenas") or not workspace:FindFirstChild("ElderVibe") then
 		return
 	end
-	local root = Instance.new("Folder")
-	root.Name = "BossArenas"
-	root.Parent = workspace
+	local bosses, homes = Instance.new("Folder"), Instance.new("Folder")
+	bosses.Name, homes.Name = "BossArenas", "MobHomes"
+	bosses.Parent, homes.Parent = workspace, workspace
 	for _, arena in Arenas.list do
-		task.spawn(function()
-			local folder = Instance.new("Folder")
-			folder.Name = arena.area
-			local middle = ArenaData.middles[arena.area]
-			local at = CFrame.new(middle[1], middle[2], middle[3])
-			local any = false
-			for name, kit in arena.kits do
-				local pieces = load(name, kit)
-				if pieces then
-					dress(name, kit, pieces, at, folder)
-					any = true
-				end
-			end
-			if any then
-				clear(arena.hidden)
-				folder.Parent = root
-			end
-		end)
+		task.spawn(place, bosses, arena.area, arena.kits, arena.hidden, LAMP)
+	end
+	for kind, home in Arenas.homes do
+		local glow = home.glow
+		local lamp = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else LAMP
+		task.spawn(place, homes, kind, home.kits, home.hidden, lamp)
 	end
 end
 
