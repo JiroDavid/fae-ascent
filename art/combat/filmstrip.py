@@ -178,6 +178,10 @@ class Sheet:
                 self.put(name, self.bpy.data.meshes[name], place @ self.matrix(hand),
                          (0, 0, 0, 1) if black else (0.25, 0.8, 0.85, 1) if "Glow" in name else STEEL)
 
+    def ground(self, place, frame):
+        from mathutils import Matrix
+        self.put("floor", self.floor, place @ Matrix.Translation((0, 0, -3.0)), (0.72, 0.72, 0.75, 1))
+
     def reach(self, cells):
         """Half width and the lowest and highest point any cell needs, so nothing is cut off and nothing is tiny."""
         wide, low, high = 2.2, -3.2, 2.6
@@ -219,7 +223,7 @@ class Sheet:
                     edge.from_pydata([(lo[0], 0, lo[1]), (hi[0], 0, lo[1]), (hi[0], 0, hi[1]), (lo[0], 0, hi[1])], [], [(0, 1, 2, 3)])
                     self.put("edge", edge, Matrix.Translation((x, -29, z)), ORANGE)
             if not cell.get("black"):
-                self.put("floor", self.floor, place @ Matrix.Translation((0, 0, -3.0)), (0.72, 0.72, 0.75, 1))
+                self.ground(place, f)
             sides = self.C.HELD.get(self.clip.weapon, ("Right",))
             if cell.get("path"):
                 self.path(cell["path"], sides, place)

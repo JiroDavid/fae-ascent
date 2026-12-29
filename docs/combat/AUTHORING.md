@@ -171,3 +171,19 @@ between the spawn and the dummies does it, through the same remote as real playe
 
 For recordings set attributes on Workspace (`lab/client/LabCamera.client.luau`): `LabClean = true` hides the screen, `LabView = "side"`, `"front"` or
 `"wide"` films the spot you stand on, `""` gives the camera back. `LabFrameWorst` and `LabFrameMean` are frame times in ms, `LabFrameReset = true` starts them over.
+
+## 6. The movement clips
+
+Jump, land, ledge, vault, hop, roll, dash and the rest are in `art/combat/movement.py`, one function a clip with its beat table above it. `movelib.py` is what they are
+made with (its head explains the channels), `moves.py` runs them:
+
+    python3 art/combat/moves.py --table                 one line of numbers a clip, faults at the end
+    python3 art/combat/moves.py --check mantle:heavy    every fault with its frames
+    python3 art/combat/moves.py --sheet mantle roll_f   game camera and side view in art/combat/out/move_*.png
+    python3 art/combat/moves.py --path roll_f           the whole way in one picture
+    python3 art/combat/moves.py --audit                 breaks good clips on purpose, every check has to notice
+    python3 art/combat/moves.py --export                writes Clips/movement, movement_more and movement_weapons
+
+Everything is keyed in the space the clip starts in, `way` or `go` says where the root travels, and export takes that out again. `plant` and `hold` declare a contact:
+from then on the hips are moved until the limb reaches it (`within_reach`), and the check fails when it slides more than 0.05 studs. `gaits.json` holds the poses of the
+run the clips start from and end in; after a change to `Gaits.luau` run `lune run art/combat/gaits.luau`.

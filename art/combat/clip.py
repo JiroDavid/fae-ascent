@@ -338,6 +338,8 @@ QUAT, STUDS = 10000, 1000
 TOLERANCE = {"Root": 0.05, "Waist": 0.2, "Neck": 0.4, "Shoulder": 0.25, "Elbow": 0.3, "Wrist": 0.4, "Hip": 0.25, "Knee": 0.25, "Ankle": 0.4}
 # the leg of a foot that stands on the ground
 PLANTED = {"Hip": 0.05, "Knee": 0.05, "Ankle": 0.1}
+# the arm of a hand that holds on to a ledge
+HOLDING = {"Waist": 0.05, "Shoulder": 0.05, "Elbow": 0.05, "Wrist": 0.1}
 WITHIN_DEGREES, WITHIN_STUDS, WIDEST = 0.25, 0.002, 80
 
 
@@ -377,11 +379,14 @@ def standing(bodies, side):
     return [b[side + "Foot"].point((0, -0.15, -0.4))[1] < R.FLOOR + 0.04 for b in bodies]
 
 
-def pack(clip, frames):
+def pack(clip, frames, down=None, held=None):
+    """down, held: side -> for every frame whether that foot stands or that hand holds on to something, for clips whose
+    contacts are not on the floor. Without them standing() says it and no hand is held."""
     raw = {"length": round(clip.length / FPS, 4), "fps": FPS,
            "marks": {n: round(f / FPS, 4) for n, f in sorted(clip.marks.items(), key=lambda m: m[1])}, "joints": {}}
     bodies = [R.forward(t) for t in frames]
-    down = {side: standing(bodies, side) for side in ("Right", "Left")}
+    down = down or {side: standing(bodies, side) for side in ("Right", "Left")}
+    held = held or {}
     for name in R.ORDER:
         quats = []
         for t in frames:
@@ -396,6 +401,9 @@ def pack(clip, frames):
         room = [TOLERANCE[kind]] * len(quats)
         if kind in PLANTED:
             room = [PLANTED[kind] if any(down[side][max(0, f - 1):f + 2]) else TOLERANCE[kind] for f in range(len(quats))]
+        grips = [held[s] for s in held if s == side or kind == "Waist"] if kind in HOLDING else []
+        if any(map(any, grips)):
+            room = [HOLDING[kind] if any(any(g[max(0, f - 1):f + 2]) for g in grips) else room[f] for f in range(len(quats))]
         keep = _thin(quats, R.slerp, R.quat_angle, lambda a, b: R.quat_angle(a, b) > WIDEST, room)
         flat = []
         for i in keep:
