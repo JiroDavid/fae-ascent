@@ -45,7 +45,7 @@ end
 local menu = Screens.sheet(gui, "Menu", Vector2.new(620, 434))
 local pages: { GuiObject } = {}
 local mark: (number) -> ()
-local LINE = if menu.compact then 48 else 58
+local LINE = if menu.compact then 50 else 58
 -- what each page needs, the sheet is never taller than that
 local HEIGHTS = { 2 * LINE, 6 * LINE, 6 * LINE }
 local turned = 1
@@ -146,7 +146,7 @@ local function chooser(kind: string, list: any, row: number, about: string)
 	end)
 end
 chooser("Outfit", Outfits.outfits, 1, "Shown to everyone")
-chooser("Hair", Outfits.hairs, 2, "My Hair keeps your own")
+chooser("Hair", Outfits.hairs, 2, "My Hair is your own hair")
 
 -- Graphics: High is the game as designed, Medium and Low trade detail for frame rate (GraphicsMode, Rules.Graphics)
 do
@@ -164,7 +164,7 @@ do
 			Name = name,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -2 - (#GraphicsRules.LEVELS - i) * 92, 0.5, 0),
-			Size = UDim2.fromOffset(86, if menu.compact then 40 else 44),
+			Size = UDim2.fromOffset(86, 44),
 			Text = name,
 		})
 		levels[name] = b
@@ -226,7 +226,7 @@ toggle(2, "Speed lines and effects", "Effects")
 toggle(3, "Camera shake", "Shake")
 toggle(4, "Music", "Music")
 toggle(5, "Sound effects", "Sfx")
-toggle(6, "First steps", Lessons.SWITCH, "One line at a time for what is new to you", function(on)
+toggle(6, "Tips for new players", Lessons.SWITCH, "Short tips at the top of the screen", function(on)
 	Net.event(Lessons.REMOTE):FireServer(on)
 end)
 
@@ -246,11 +246,11 @@ local function controls()
 	if Theme.touch() then
 		for i, words in
 			{
-				"Hold the big rune beside jump to keep the combo going.",
-				"Hold the crosshair to aim, then strike.",
-				"The runes above jump are your skills. A number counts down until one is ready.",
-				"The arrows dash, the bent arrow rolls. A roll carries you through a blow.",
-				"The runes at the top open your bag, skills, quests and map.",
+				"Tap the big sword button to attack. Hold it to keep going.",
+				"Hold the crosshair button to aim, then attack.",
+				"The buttons above jump are your skills. A number shows the seconds until one is ready.",
+				"The arrows dash. The bent arrow rolls: nothing can hurt you in a roll.",
+				"The buttons at the top open your bag, skills, quests and map.",
 			}
 		do
 			Theme.diamond(page, UDim2.fromOffset(12, i * 42 - 21), 14, Theme.accent)
@@ -470,7 +470,7 @@ local function writeKey()
 	local p = character
 	for i, giver in if Features.Quests and p then Marks.givers(p) else {} do
 		if IslandMap.viewAt(giver.x, giver.z) == shownView then
-			local about = if giver.ready then "Your pay is waiting" else "Has a quest for you"
+			local about = if giver.ready then "Collect your reward" else "Has a quest for you"
 			MapStamp.giver(keyLine(i - 100, giver.name, about, Theme.ink, false), STONE, 28, 1, giver.ready)
 			local at = IslandMap.at(view, giver.x, giver.z)
 			local across = if map.compact then 18 else 24
@@ -507,7 +507,7 @@ local function writeKey()
 	end
 	tally.Text = if all > 0
 		then `{known} of {all} {if all == 1 then "place" else "places"} found`
-		else "Nothing hunts here"
+		else "No enemies here"
 end
 
 local showTab: (number) -> ()

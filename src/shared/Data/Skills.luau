@@ -130,7 +130,7 @@ local ATTACK_RANKS = 3
 local ROMAN = { "I", "II", "III", "IV", "V", "VI" }
 -- in this order the words read best
 local WORDS: { { string } } = {
-	{ "skillDamage", "hit %d%% harder" },
+	{ "skillDamage", "deal %d%% more damage" },
 	{ "cooldown", "are ready %d%% sooner" },
 	{ "manaCost", "cost %d%% less mana" },
 	{ "effect", "have %d%% stronger effects" },
@@ -209,7 +209,7 @@ for race, tree in Trees do
 		before[path] = add({
 			race = race,
 			name = row[1],
-			description = `{row[2]} Trains {listed(kitNames(kit))}: {math.round(trains * 100)}% harder.`,
+			description = `{row[2]} Learning it makes {listed(kitNames(kit))} deal {math.round(trains * 100)}% more damage.`,
 			kit = table.clone(kit),
 			trains = trains,
 			kind = "attack",

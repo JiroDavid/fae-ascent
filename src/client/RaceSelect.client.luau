@@ -67,7 +67,7 @@ local side = make("Frame", {
 	Position = UDim2.fromScale(1, 0),
 	Size = UDim2.new(0, SIDE, 1, 0),
 }, sheet.body)
-local BUTTON = if compact then 40 else 52
+local BUTTON = if compact then 44 else 52
 -- a phone scrolls the words, the button stays
 local words = make("ScrollingFrame", {
 	Active = true,

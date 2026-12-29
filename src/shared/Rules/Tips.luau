@@ -26,7 +26,7 @@ function Tips.current(p: Progression.Profile, device: Device?): string?
 	local active, done = p.quests.active, p.quests.done
 	local held = Items[p.weapon.id]
 	if p.weapon.id == "" then
-		local how = if touch then "tap the sign over him" else `press {key("Talk, gather, ferry", on)}`
+		local how = if touch then "tap the sign above him" else `press {key("Talk, gather, ferry", on)}`
 		return `Walk up to Pip the Guide and {how} to talk`
 	elseif active.first_blade and active.first_blade < 3 then
 		local how = if touch
@@ -35,7 +35,7 @@ function Tips.current(p: Progression.Profile, device: Device?): string?
 			else key("Attack", on)
 		return `{how} to attack. The Slime Meadow is outside the Main Gate, see your map`
 	elseif active.earn_supper == 0 then
-		local how = if touch then "Hold your finger on the sign over" else `Hold {key("Talk, gather, ferry", on)} at`
+		local how = if touch then "Hold your finger on the sign above" else `Hold {key("Talk, gather, ferry", on)} at`
 		return `{how} a carrot, copper rock or fishing spot`
 	elseif done.sharper_edge and not done.earn_supper and not active.earn_supper then
 		local how = if touch
@@ -43,10 +43,10 @@ function Tips.current(p: Progression.Profile, device: Device?): string?
 			else `Press {key("Four skills", on, 1)} or {key("Four skills", on, 2)}`
 		return `{how} to use the skills of your race`
 	elseif active.iron_over_wood and active.iron_over_wood > 0 and held and held.tier == "wood" then
-		local how = if touch then "Tap the bag at the edge of the screen" else `Open the bag with {key("Bag", on)}`
-		return `{how} and take Dunmar's iron in hand`
+		local how = if touch then "Tap the bag at the top of the screen" else `Open the bag with {key("Bag", on)}`
+		return `{how} and equip your new iron weapon`
 	elseif active.first_crossing == 0 then
-		return "The ferry leaves from the Aster Docks and costs nothing. Follow the trail to the ferry post"
+		return "The ferry leaves from the Aster Docks and is free. Follow the trail on the ground"
 	elseif active.tusks_on_the_path == 0 and Stats.pointsLeft(p) == p.level - 1 then
 		local how = if touch
 			then "Open the attributes from the menu"

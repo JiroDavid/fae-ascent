@@ -10,9 +10,9 @@ export type Boon = {
 }
 
 local Boons: { [string]: Boon } = {
-	stirrup = { power = 0.1, guard = 0, kills = 12, words = "10% more power" },
+	stirrup = { power = 0.1, guard = 0, kills = 12, words = "10% more damage" },
 	calm = { power = 0, guard = 0.06, kills = 12, words = "6% less damage taken" },
-	round = { power = 0.05, guard = 0.03, kills = 8, words = "5% more power, 3% less damage taken" },
+	round = { power = 0.05, guard = 0.03, kills = 8, words = "5% more damage dealt, 3% less damage taken" },
 }
 
 return Boons

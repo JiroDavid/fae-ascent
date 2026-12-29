@@ -27,7 +27,6 @@ local Progression = require(Shared.Rules.Progression)
 local Quest = require(Shared.Rules.Quest)
 local Shop = require(Shared.Rules.Shop)
 local Tips = require(Shared.Rules.Tips)
-local Mobs = require(Shared.Data.Mobs)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
@@ -92,9 +91,9 @@ local function recipeRow(p: Progression.Profile, id: string): Rows.Row
 	return {
 		title = if made then made.name else `{if held then held.name else "Weapon"} +{p.weapon.upgrade + 1}`,
 		about = if made and (made.level or 1) > p.level
-			then `To use from level {made.level}`
+			then `You need level {made.level} to use it`
 			elseif made then made.description
-			else "Sharper, and yours to keep",
+			else "Your weapon gets stronger",
 		note = table.concat(cost, ", "),
 		noteColour = if ready then Theme.good else Theme.danger,
 		item = if made then recipe.makes else p.weapon.id,
@@ -118,7 +117,8 @@ function pages.Talk(c, p, add)
 			words = quest.offer
 			add({
 				title = quest.title,
-				about = "For it: " .. Quest.words(quest),
+				about = quest.task,
+				note = "Reward: " .. Quest.words(quest),
 				glyph = "scroll",
 				button = "Accept",
 				act = function()
@@ -129,8 +129,8 @@ function pages.Talk(c, p, add)
 			words = quest.complete
 			add({
 				title = quest.title,
-				about = "For it: " .. Quest.words(quest),
-				note = "Done",
+				about = quest.task,
+				note = "Done. Reward: " .. Quest.words(quest),
 				noteColour = Theme.good,
 				glyph = "check",
 				button = "Finish",
@@ -142,6 +142,7 @@ function pages.Talk(c, p, add)
 			words = quest.offer
 			add({
 				title = quest.title,
+				about = quest.task,
 				note = if progress >= quest.count
 					then `Done, go to {Npcs[Quest.receiver(quest)].name}`
 					else `{progress} of {quest.count}`,
@@ -166,8 +167,8 @@ function pages.Talk(c, p, add)
 		end
 		add({
 			title = bounty.title,
-			about = "For it: " .. Quest.words(bounty),
-			note = `{when}, {if finished then "done" else `{progress} of {bounty.count}`}`,
+			about = bounty.task,
+			note = `{when}, {if finished then "done" else `{progress} of {bounty.count}`}. Reward: {Quest.words(bounty)}`,
 			noteColour = if finished then Theme.good else nil,
 			glyph = if finished then "check" else "swords",
 			progress = progress / bounty.count,
@@ -198,7 +199,7 @@ function pages.Buy(c, p, add)
 			title = item.name,
 			about = item.description,
 			note = if owned
-				then "Yours already"
+				then "You own this"
 				elseif pays and boon then `{ware.price} coins. {boon.words} for {boon.kills} enemies or one boss`
 				elseif pays then `{ware.price} coins`
 				else `{ware.price} coins, you have {p.coins}`,
@@ -233,7 +234,7 @@ function pages.Sell(c, p, add)
 		add({
 			title = `{held} {Items[id].name}`,
 			about = `{value} {if value == 1 then "coin" else "coins"} each`,
-			note = `{held * value} coins together`,
+			note = `{held * value} coins for all`,
 			item = id,
 			button = "Sell",
 			act = function()
@@ -241,7 +242,7 @@ function pages.Sell(c, p, add)
 			end,
 		})
 	end
-	return if #ids == 0 then "Nothing in your bag that anybody on the four isles buys." else Shops[shopId].line
+	return if #ids == 0 then "You have nothing to sell yet." else Shops[shopId].line
 end
 
 function pages.Make(c, p, add)
@@ -258,7 +259,7 @@ function pages.Make(c, p, add)
 	for _, id in recipes do
 		add(recipeRow(p, id))
 	end
-	return if #recipes == 0 then "I have nothing more to make for you today." else Npcs[c.npc].greeting
+	return if #recipes == 0 then "I have nothing more to make for you." else Npcs[c.npc].greeting
 end
 
 -- the lowest a sheet of a talk gets
@@ -433,10 +434,12 @@ local function writeLog()
 			local finished = progress >= bounty.count
 			add({
 				title = bounty.title,
-				about = "For it: " .. Quest.words(bounty),
+				about = bounty.task,
 				note = if finished
 					then `Done, go to {Npcs[bounty.npc].name}`
-					else `{if bounty.weekly then "This week" else "Today"}, {progress} of {bounty.count}`,
+					else `{if bounty.weekly then "This week" else "Today"}, {progress} of {bounty.count}. Reward: {Quest.words(
+						bounty
+					)}`,
 				noteColour = if finished then Theme.good else nil,
 				glyph = if finished then "check" else "swords",
 				progress = progress / bounty.count,
@@ -453,10 +456,10 @@ local function writeLog()
 			local finished = progress >= quest.count
 			add({
 				title = quest.title,
-				about = "For it: " .. Quest.words(quest),
+				about = quest.task,
 				note = if finished
 					then `Done, go to {Npcs[Quest.receiver(quest)].name}`
-					else `{progress} of {quest.count}`,
+					else `{progress} of {quest.count}. Reward: {Quest.words(quest)}`,
 				noteColour = if finished then Theme.good else nil,
 				glyph = "scroll",
 				progress = progress / quest.count,
@@ -530,14 +533,8 @@ local function golemShadow(visible: boolean)
 	end
 end
 
--- what is asked for, by the name of the monster where there is one
 local function asked(quest: Quests.Quest, progress: number): string
-	local target = next(quest.targets)
-	local mob = if quest.kind == "kill" and target and next(quest.targets, target) == nil then Mobs[target] else nil
-	return if mob
-		then `{mob.name} {progress} of {quest.count}`
-		elseif quest.count > 1 then `{quest.title} {progress} of {quest.count}`
-		else quest.title
+	return if quest.count > 1 then `{quest.task}, {progress} of {quest.count}` else quest.task
 end
 
 local lastTip: string? = nil

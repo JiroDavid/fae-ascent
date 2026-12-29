@@ -273,6 +273,22 @@ local Controls = {}
 Controls.rows = rows
 
 -- what the KEYS tab shows, for the device in hand
+-- what is written on the key of a skill: Q E R C X, or the button of the pad
+function Controls.skillKey(slot: string, pad: boolean): string
+	for _, row in rows do
+		local shown = row.shown
+		if shown and (row.name == "Four skills" or row.name == "Ultimate") then
+			local keys = string.split(shown.key or "", " ")
+			local at = table.find(keys, slot)
+			if at then
+				local buttons = if #keys == 1 then { shown.pad or "" } else string.split(shown.pad or "", " ")
+				return if pad then buttons[at] else slot
+			end
+		end
+	end
+	return slot
+end
+
 function Controls.list(pad: boolean, combat: boolean, quests: boolean): { { name: string, key: string } }
 	local out = {}
 	for _, row in rows do

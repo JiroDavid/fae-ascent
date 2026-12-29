@@ -46,6 +46,13 @@ local nextButton = Theme.button(box, "go", {
 	Text = "Next",
 })
 
+-- the small windows of phones draw this box at 0.72, the button has to stay 44 px for a finger
+Theme.onDevice(function()
+	local touch = Theme.touch()
+	box.Size = UDim2.fromOffset(480, if touch then 186 else 168)
+	nextButton.Size = UDim2.fromOffset(112, if touch then 62 else 44)
+end)
+
 local talking: Cast.Named? = nil
 local talkingName = ""
 local lineIndex = 0

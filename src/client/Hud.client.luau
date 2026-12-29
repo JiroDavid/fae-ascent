@@ -296,14 +296,16 @@ local goalDot = dot(Theme.gold, 10, 4, true)
 local function arrange()
 	local compact, touch = Theme.phone(), Theme.touch()
 	swordScale.Scale = if compact then 1 else Theme.hudScale() * 0.95
-	sword.Size = UDim2.fromOffset((if compact then 162 else LONG) + GRIP, 44)
+	-- the menu takes 275 px at the right edge of a phone, the blade starts at 180 and its point needs 9
+	local short = math.clamp(Theme.view().X - 275 - 180 - 13 - GRIP, 110, 162)
+	sword.Size = UDim2.fromOffset((if compact then short else LONG) + GRIP, 44)
 	place.Size = UDim2.fromOffset(240, 18)
 	if compact then
 		-- beside Roblox's own buttons, which end 164 px from the left
 		sword.AnchorPoint, sword.Position = Vector2.zero, UDim2.fromOffset(180, 8)
 		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.fromOffset(6, 10)
 		chartScale.Scale = 66 / SIZE
-		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(80, 4)
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(6, 80)
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	elseif touch then
 		-- the thumbs hold the lower corners of a tablet

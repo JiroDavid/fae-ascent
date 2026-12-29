@@ -15,6 +15,8 @@ if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
 local Net = require(Shared.Net)
+local Controls = require(Shared.Data.Controls)
+local KitIndex = require(Shared.Data.KitIndex)
 local Mobs = require(Shared.Data.Mobs)
 local Moves = require(Shared.Data.Moves)
 local Races = require(Shared.Data.Races)
@@ -23,6 +25,7 @@ local Skills = require(Shared.Data.Skills)
 local Trees = require(Shared.Data.Trees)
 local Combat = require(Shared.Rules.Combat)
 local HudLayout = require(Shared.Rules.HudLayout)
+local Loadout = require(Shared.Rules.Loadout)
 local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
 local TreeView = require(Shared.Rules.TreeView)
@@ -56,25 +59,25 @@ type Look = { icon: Art.Icon, colour: Color3 }
 -- the first one a passive has gives it its icon, so the most telling ones come first
 local STATS: { { any } } = {
 	{ "skillDamage", "star", AMBER, "Skill damage" },
-	{ "burnDamage", "flame", FIRE, "Lasting damage" },
-	{ "burnDuration", "flame", FIRE, "Lasting damage time" },
+	{ "burnDamage", "flame", FIRE, "Burn, bleed and poison damage" },
+	{ "burnDuration", "flame", FIRE, "Burn, bleed and poison time" },
 	{ "effect", "star", AMBER, "Effect" },
-	{ "execute", "cross", ROSE, "Damage to weak foes" },
-	{ "lifesteal", "mana", ROSE, "Life stolen per hit" },
-	{ "orbHeal", "orb", TEAL, "Orb healing" },
+	{ "execute", "cross", ROSE, "Damage to enemies low on health" },
+	{ "lifesteal", "mana", ROSE, "Damage back as health" },
+	{ "orbHeal", "orb", TEAL, "Healing from orbs" },
 	{ "finisher", "slam", RED, "Last combo hit" },
 	{ "comboDamage", "cleave", RED, "Combo damage" },
 	{ "critChance", "eye", AMBER, "Critical chance" },
 	{ "critDamage", "eye", AMBER, "Critical damage" },
-	{ "healthRegen", "health", GREEN, "Health each second" },
+	{ "healthRegen", "health", GREEN, "Health back each second" },
 	{ "damageTaken", "shield", GREEN, "Damage taken" },
 	{ "maxHealth", "health", GREEN, "Health" },
 	{ "cooldown", "clock", VIOLET, "Skill cooldown" },
 	{ "moveSpeed", "wing", TEAL, "Walking speed" },
-	{ "stamina", "bolt", TEAL, "Stamina saved" },
+	{ "stamina", "bolt", TEAL, "Stamina" },
 	{ "reach", "thrust", VIOLET, "Reach" },
 	{ "manaCost", "mana", BLUE, "Mana cost" },
-	{ "manaRegen", "mana", BLUE, "Mana recovery" },
+	{ "manaRegen", "mana", BLUE, "Mana back each second" },
 	{ "maxMana", "mana", BLUE, "Mana" },
 	{ "damage", "swords", AMBER, "Damage" },
 }
@@ -96,31 +99,31 @@ local FORM_ICONS: { [string]: Art.Icon } = {
 local SHAPE_ICONS: { [string]: Art.Icon } = { arc = "cleave", line = "thrust", sphere = "slam" }
 local ROMAN = { "I", "II", "III", "IV", "V", "VI" }
 local EFFECT_WORDS: { [string]: string } = {
-	damage = "Hit harder",
-	haste = "Clicks swing faster",
-	armor = "Take less damage",
-	speed = "Run faster",
-	weaken = "Hit softer",
-	expose = "Take more damage",
-	slow = "Move slower",
+	damage = "Damage dealt +",
+	haste = "Combo speed +",
+	armor = "Damage taken -",
+	speed = "Run speed +",
+	weaken = "Damage dealt -",
+	expose = "Damage taken +",
+	slow = "Speed -",
 }
 local SUMMON_WORDS: { [string]: { string } } = {
-	shadow = { "A shadow clone hunts", "shadow clones hunt" },
-	beast = { "A spirit beast hunts", "spirit beasts hunt" },
-	turret = { "A turret fires", "turrets fire" },
+	shadow = { "A shadow clone attacks", "shadow clones attack" },
+	beast = { "A spirit beast attacks", "spirit beasts attack" },
+	turret = { "A turret shoots", "turrets shoot" },
 }
 local FIELD_WORDS: { [string]: string } = {
 	fire = "fire",
 	smoke = "smoke",
 	rain = "rain",
 	spring = "spring",
-	plague = "cloud of rot",
+	plague = "poison cloud",
 	song = "song",
 	quake = "quake",
 	tornado = "tornado",
 }
 local LASTING: { [string]: string } =
-	{ fire = "Burns", shadow = "Bleeds", wild = "Bleeds", dark = "Curses", spark = "Scorches" }
+	{ fire = "Burns", shadow = "Bleeds", wild = "Bleeds", dark = "Poisons", spark = "Burns" }
 
 type Node = {
 	hold: TextButton,
@@ -386,6 +389,7 @@ local close = button(strip, {
 })
 trim(close, BRONZE, 1)
 Glyph.draw(close, "close", 18, CREAM, SLATE)
+Screens.closeSign(close)
 
 ---------------------------------------------------------------- middle: the trees on one sheet that zooms and moves
 local view = make("ScrollingFrame", {
@@ -446,7 +450,7 @@ local function setZoom(to: number)
 	end
 end
 for i, sign in { "-", "+" } do
-	local b = button(window, {
+	local b = button(strip, {
 		Name = if i == 1 then "Further" else "Closer",
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundTransparency = 0.15,
@@ -535,7 +539,7 @@ local hint = Theme.text(dock, {
 	TextColor3 = MUTED,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Position = UDim2.new(0, 8, 1, -52),
+	Position = UDim2.new(0, 8, 1, -56),
 	Size = UDim2.new(1, -16, 0, 32),
 })
 local learn = button(dock, {
@@ -543,7 +547,7 @@ local learn = button(dock, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	TextSize = 18,
 	Position = UDim2.new(0.5, 0, 1, -8),
-	Size = UDim2.fromOffset(220, 40),
+	Size = UDim2.fromOffset(220, 44),
 })
 local learnEdge = trim(learn, GOLD, 1.5)
 local slotButtons: { [string]: TextButton } = {}
@@ -554,7 +558,7 @@ for i, slot in SLOTS do
 		Text = slot,
 		TextSize = 17,
 		Position = UDim2.new(0.5, (i - 3) * 47, 1, -8),
-		Size = UDim2.fromOffset(44, 40),
+		Size = UDim2.fromOffset(44, 44),
 	})
 	trim(slotButtons[slot], BRONZE, 1)
 end
@@ -706,9 +710,9 @@ local function pick(id: string)
 		shake(id)
 		local need = SkillTree.title(p.race, skill.rank)
 		if SkillTree.pointsLeft(p.skills, p.level) >= skill.cost then
-			tell(`You have the points, but {skill.name} needs the rank {need}.`)
+			tell(`You have the points, but {skill.name} needs a higher rank: {need}.`)
 		else
-			tell(`{skill.name} needs the rank {need} first.`)
+			tell(`{skill.name} needs a higher rank: {need}.`)
 		end
 	end
 end
@@ -727,7 +731,8 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 		table.insert(lines, { parent = parent, child = id, branch = branch, spark = spark })
 	end
 	local size = sizeOf(skill)
-	local room = size * 1.8
+	-- a finger needs 44 px at the smallest size a tree can be read
+	local room = math.max(size * 1.8, 45 / TreeView.readable())
 	local light = Art.glow(lane, UDim2.fromOffset(at.X, at.Y), size * 3.6, tint, 0.6, 2)
 	local hold = make("TextButton", {
 		Name = id,
@@ -789,10 +794,10 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 			BackgroundColor3 = GOLD,
 			BackgroundTransparency = 0,
 			TextColor3 = NIGHT,
-			TextSize = 13,
+			TextSize = TreeView.LETTERS,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Position = UDim2.fromOffset(middle.X + size * 0.62, middle.Y - size * 0.5),
-			Size = UDim2.fromOffset(21, 21),
+			Size = UDim2.fromOffset(24, 24),
 			ZIndex = 6,
 		})
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
@@ -834,8 +839,17 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 	hold.MouseLeave:Connect(function()
 		TweenService:Create(scale, quick, { Scale = 1 }):Play()
 	end)
+	hold.SelectionGained:Connect(function()
+		if selected ~= id then
+			selected = id
+			refresh()
+		end
+	end)
 	hold.Activated:Connect(function()
 		pick(id)
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and learn.Visible then
+			GuiService.SelectedObject = learn
+		end
 	end)
 end
 
@@ -893,6 +907,34 @@ local function buildSideNode(lane: Frame, id: string, skill: Skills.Skill)
 	end)
 	hold.Activated:Connect(function()
 		pick(id)
+	end)
+end
+
+-- the small trees of other races are too fine for a finger: a tap beside a mark takes the nearest one
+local function nearest(lane: Frame)
+	local catch = make("TextButton", {
+		Name = "Nearest",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		Selectable = false,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 1,
+	}, lane) :: TextButton
+	catch.Activated:Connect(function(input: InputObject)
+		local best: string?, rate = nil, math.huge
+		for _, o in lane:GetChildren() do
+			if o:IsA("TextButton") and Skills[o.Name] then
+				local middle = o.AbsolutePosition + o.AbsoluteSize / 2
+				local far = (Vector2.new(input.Position.X, input.Position.Y) - middle).Magnitude
+				if far < rate then
+					best, rate = o.Name, far
+				end
+			end
+		end
+		if best then
+			pick(best)
+		end
 	end)
 end
 
@@ -955,6 +997,7 @@ local function buildLane(race: string, x: number, own: boolean)
 		end
 	end
 	if not own then
+		nearest(lane)
 		return
 	end
 	for _, side in { 0, 1 } do
@@ -1119,28 +1162,60 @@ local function seconds(value: number): string
 	return `{math.round(value * 10) / 10}s`
 end
 
-local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boolean): string
+-- with the weapon of the race in hand its own five skills are on the keys, and an attack of the tree makes those better.
+-- Only with another weapon is the attack itself put on a key
+type Use = { own: string?, helps: { { name: string, slot: string } } }
+local function useOf(p: Progression.Profile, skill: Skills.Skill): Use?
+	local kit = Loadout.kit(p.race, p.weapon.id)
+	if not kit or skill.kind ~= "attack" or skill.race ~= p.race then
+		return nil
+	end
+	local out: Use = { own = nil, helps = {} }
+	for slot, id in kit.slots do
+		if table.find(skill.kit or {}, id) then
+			table.insert(out.helps, { name = kit.moves[id].name, slot = slot })
+			if kit.moves[id].name == skill.name then
+				out.own = slot
+			end
+		end
+	end
+	return out
+end
+
+-- no letters for a finger, it has the stones
+local function onKey(slot: string): string
+	return if Theme.touch()
+		then ""
+		else ` on {Controls.skillKey(slot, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad)}`
+end
+
+local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boolean, use: Use?): string
 	local rows = {}
 	local function row(label: string, value: string)
 		table.insert(rows, `<font color="#9eaab8">{label}</font>  <b>{value}</b>`)
 	end
-	if skill.moveId then
-		local move = Moves[skill.moveId]
-		local hits = Combat.directHits(skill.moveId)
+	local moveId = skill.moveId
+	if use then
+		local kit = KitIndex.kits[p.race]
+		moveId = if use.own then kit.slots[use.own] else nil
+		for _, help in use.helps do
+			row(`{help.name}{onKey(help.slot)}`, `{percent(skill.trains or 0)} damage`)
+		end
+	end
+	if moveId then
+		local move = Moves[moveId]
+		local hits = Combat.directHits(moveId)
 		row("Damage", `{math.round(move.multiplier * 100)}%{if hits > 1 then ` in {hits} hits` else ""}`)
 		local extra = {}
 		local who = if move.team then "you and allies near you" else "you"
 		local function effectWords(list: { Moves.Effect }?, out: { string })
 			for _, e in list or {} do
-				table.insert(
-					out,
-					`{EFFECT_WORDS[e.stat] or e.stat} {math.round(e.amount * 100)}% for {seconds(e.time)}`
-				)
+				table.insert(out, `{EFFECT_WORDS[e.stat] or e.stat}{math.round(e.amount * 100)}% for {seconds(e.time)}`)
 			end
 		end
 		local linger = move.linger
 		if linger then
-			local words = SUMMON_WORDS[linger.kind] or { "A summon hunts", "summons hunt" }
+			local words = SUMMON_WORDS[linger.kind] or { "A helper attacks", "helpers attack" }
 			local what = if linger.summons == 1
 				then words[1]
 				elseif linger.summons then `{linger.summons} {words[2]}`
@@ -1160,7 +1235,7 @@ local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boo
 			end
 		end
 		if move.shield then
-			table.insert(extra, `Shields {who} for {math.round(move.shield * 100)}% of your health`)
+			table.insert(extra, `Shield for {who}, {math.round(move.shield * 100)}% of your health`)
 		end
 		if move.buffs then
 			local buffs = {}
@@ -1170,7 +1245,7 @@ local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boo
 		if move.curses then
 			local curses = {}
 			effectWords(move.curses, curses)
-			table.insert(extra, `Foes hit: {table.concat(curses, ", ")}`)
+			table.insert(extra, `Enemies hit: {table.concat(curses, ", ")}`)
 		end
 		if (move.stack or 1) > 1 then
 			table.insert(extra, `Up to {move.stack} at once`)
@@ -1188,13 +1263,13 @@ local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boo
 			table.insert(extra, `Gives back {math.round(move.drain * 100)}% as health`)
 		end
 		if move.guard then
-			table.insert(extra, `40% less damage for {seconds(move.guard)}`)
+			table.insert(extra, `Damage taken -40% for {seconds(move.guard)}`)
 		end
 		if move.stun then
 			table.insert(extra, `Stuns for {seconds(move.stun)}`)
 		end
 		if move.pull then
-			table.insert(extra, if move.pull > 0 then "Pulls foes in" else "Pushes foes away")
+			table.insert(extra, if move.pull > 0 then "Pulls enemies in" else "Pushes enemies away")
 		end
 		if #extra > 0 then
 			row("Also", table.concat(extra, "\n            "))
@@ -1253,13 +1328,23 @@ local function describe(p: Progression.Profile, id: string)
 		else "PASSIVE, ALWAYS ON"
 	kind.Text = `{string.upper(Races[skill.race].name)}   {what}`
 	kind.TextColor3 = if mine then tintOf(skill.race) else MUTED
-	about.Text = skill.description
-	facts.Text = factsOf(p, skill, mine and not owned)
+	local use = useOf(p, skill)
+	if use and not use.own then
+		kind.Text = `{string.upper(Races[skill.race].name)}   TRAINING`
+		about.Text = "Makes skills you already use stronger."
+	elseif use then
+		about.Text = (string.gsub(skill.description, " Learning it makes .*$", ""))
+	else
+		about.Text = skill.description
+	end
+	facts.Text = factsOf(p, skill, mine and not owned, use)
 
 	local slot = slotOf(state, id)
-	local pickable = owned and skill.kind == "attack"
+	local pickable = owned and skill.kind == "attack" and not use
+	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	for key, b in slotButtons do
 		b.Visible = pickable and SkillTree.fits(key, id)
+		b.Text = Controls.skillKey(key, pad)
 		b.BackgroundColor3 = if slot == key then GOLD else SLATE
 		b.TextColor3 = if slot == key then NIGHT else CREAM
 	end
@@ -1273,16 +1358,16 @@ local function describe(p: Progression.Profile, id: string)
 	if not mine then
 		hint.Text = `Only the {Races[skill.race].name} race can learn this`
 	elseif owned then
-		hint.Text = if skill.kind ~= "attack"
-			then "Learned"
-			elseif ultimate then "Your ultimate sits on X."
-			elseif slot then `On {slot}. Press {slot} again to take it off.`
-			else "Pick a key for this attack:"
+		hint.Text = if skill.kind ~= "attack" or use
+			then "Learned, always on"
+			elseif ultimate then `Your ultimate{onKey("X")}`
+			elseif slot then `Ready to use{onKey(slot)}. Press it here again to take it off`
+			else "Pick a button for this attack:"
 	elseif ok then
 		hint.Text = "Ready to learn"
 		hint.TextColor3 = GOLD
 	elseif problem == "rank too low" then
-		hint.Text = `Your rank is too low. You need {SkillTree.title(p.race, skill.rank)}.`
+		hint.Text = `You need a higher rank: {SkillTree.title(p.race, skill.rank)}.`
 		hint.TextColor3 = WARN
 	elseif problem == "locked" then
 		hint.Text = "Learn the skill below it first"
@@ -1323,9 +1408,17 @@ local function paintNodes(p: Progression.Profile, fresh: boolean)
 		node.light.ImageTransparency = if owned then (if skill.kind == "attack" then 0.35 else 0.6) else 0.75
 		node.halo.Enabled = id == selected
 		node.label.TextColor3 = if owned then CREAM elseif ready then CREAM:Lerp(MUTED, 0.3) else MUTED:Lerp(SLATE, 0.2)
-		local slot = slotOf(p.skills, id)
 		if node.badge then
-			node.badge.Visible, node.badge.Text = slot ~= nil, slot or ""
+			local use = useOf(p, skill)
+			local slot = if use then use.own elseif owned then slotOf(p.skills, id) else nil
+			node.badge.Visible = slot ~= nil and not Theme.touch()
+			node.badge.Text = if slot
+				then (string.gsub(
+					Controls.skillKey(slot, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad),
+					"D%-pad up",
+					"Up"
+				))
+				else ""
 		end
 	end
 	for id, strokes in marks do
@@ -1358,12 +1451,11 @@ local function paintJourney(p: Progression.Profile)
 	local chosen = Races[p.race] ~= nil
 	local can = SkillTree.canRankUp(p.skills, p.race)
 	rise.Visible = can
-	nextName.Text = if not chosen
-		then "Choose a race first"
-		elseif not goal then "There is nobody left above you"
-		else ""
+	nextName.Text = if not chosen then "Choose a race first" elseif not goal then "You have the highest rank" else ""
 	if can and goal then
-		rise.Text = if rise.Size.X.Offset < 210 then "Rise" else `Rise to {SkillTree.title(p.race, p.skills.rank + 1)}`
+		rise.Text = if rise.Size.X.Offset < 210
+			then "Rank up"
+			else `Become {SkillTree.title(p.race, p.skills.rank + 1)}`
 	end
 	local rows: { { any } } = {}
 	if chosen and goal and not can then
@@ -1440,9 +1532,9 @@ function refresh()
 	end
 	local chosen = Races[p.race] ~= nil
 	title.Text = if chosen then SkillTree.title(p.race, p.skills.rank) else "No race yet"
-	points.Text = if chosen then `{left} skill {if left == 1 then "point" else "points"}` else ""
+	points.Text = if chosen then `{math.max(0, left)} skill {if left == 1 then "point" else "points"}` else ""
 	reset.Visible, dock.Visible = chosen, chosen
-	reset.Text = if confirming then "Tap to confirm" else "Reset (free)"
+	reset.Text = if confirming then "Sure? Press again" else "Reset (free)"
 	reset.BackgroundColor3 = if confirming then Theme.danger else SLATE
 	paintNodes(p, fresh)
 	paintJourney(p)
@@ -1494,8 +1586,7 @@ local function arrange()
 	notice.Position = UDim2.fromOffset(box.x + box.w / 2, box.y + box.h - 10)
 	notice.Size = UDim2.fromOffset(math.min(box.w - 16, 520), 54)
 	for i, b in zoomButtons do
-		b.Position = UDim2.fromOffset(box.x + box.w - 6 - (2 - i) * 50, box.y + 6)
-		b.Visible = plan.fit < TreeView.readable()
+		b.Position = UDim2.new(1, -174 - (2 - i) * 48, 0, 7)
 	end
 
 	-- the top bar right of Roblox's buttons. A phone held upright has no room there for more than a name
@@ -1503,6 +1594,12 @@ local function arrange()
 	local low = plan.journey
 	local slim = room < 340
 	local ends = if slim then 60 else 176
+	-- they stand in the title line, over the tree they would cover a skill
+	local zooms = plan.fit < TreeView.readable() and not slim
+	for _, b in zoomButtons do
+		b.Visible = zooms
+	end
+	ends += if zooms then 96 else 0
 	local words = if low then room - ends - 10 else 220
 	title.Size, points.Size = UDim2.fromOffset(words, 26), UDim2.fromOffset(words, 20)
 	reset.Parent = if slim then window else strip
@@ -1668,7 +1765,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 		-- everybody on the server hears about a new god, see NewGod
 		if rank < #Ranks then
 			local race = data.character.race
-			ceremony("You have risen", SkillTree.title(race, rank), Ranks[rank].line, tintOf(race))
+			ceremony("New rank", SkillTree.title(race, rank), Ranks[rank].line, tintOf(race))
 		end
 		open()
 	end

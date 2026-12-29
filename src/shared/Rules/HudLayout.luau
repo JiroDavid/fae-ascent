@@ -45,7 +45,7 @@ HudLayout.SWORD, HudLayout.SWORD_HIGH = 346, 44
 HudLayout.SKILLS = { w = 196, h = 128 }
 HudLayout.COMBO = { w = 130, h = 74 }
 -- one stone of client/Lasting, and how far the next one stands from it
-HudLayout.LASTING, HudLayout.LASTING_STEP, HudLayout.LASTING_MOST = 34, 40, 6
+HudLayout.LASTING, HudLayout.LASTING_STEP, HudLayout.LASTING_MOST = 34, 44, 6
 -- the lines at the top: heights in the lowest window and with all the room they want
 HudLayout.STEP = 34
 local BOSS, STEP, GOAL, LINE = { 36, 50 }, { 27, 34 }, { 24, 30 }, { 24, 28 }

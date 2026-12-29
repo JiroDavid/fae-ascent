@@ -184,3 +184,21 @@ line breaks are not in it. A size like
 `683x764` works in the place of a device. Scenes are in `scenes.luau`. `guide` plays the first steps up to the first skill and reports a wrong line as a problem.
 `tools/ui_preview/walk.sh "crowd dragged leave" "640x480 1000x700"` makes no pictures: it measures where the real scripts put the
 pieces and names those that touch, leave the window or stand in the middle.
+
+## Words
+
+What the player reads is short and plain, checked by `tests/words.spec.luau`.
+
+- enemies (not foes, prey, monsters), damage (not harder, softer), combo, health, mana, stamina, stance, shield, XP, coins
+- a number says what it does: "deal 10% more damage", "a shield worth 20% of your health"
+- a skill of the tree that only makes your five skills stronger is called TRAINING, its panel names the skills and by how much
+- a quest has a `task`, one line that says what to do, and its reward stands under it. The people of the city speak in their own voice, the interface does not
+- no long dashes, no name of a place or a god without what it is
+
+## Fingers and gamepads
+
+- a button is 44 px at least on a touch screen, letters 12 px. `tools/ui_preview/render.py` prints SMALL BUTTON, small text and UNDER stick or UNDER jump
+- nothing lies over the tree: its - and + stand in the title line
+- with a gamepad something always has the focus (`Screens`, `focus`): a list that is written anew passes it to the nearest button. The gold frame is `PlayerGui.SelectionImageObject`
+- B closes and stands on the cross, L1 and R1 go to the next window. The scene `pad` of the preview walks through all of it
+- names of keys come from `Controls.skillKey`, a finger gets none

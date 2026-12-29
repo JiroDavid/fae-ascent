@@ -162,7 +162,7 @@ simulated player never sees them.
 | Briar Tonic | 0 | 0 | 0 |
 | Carrot | 4 | 1 | 1 |
 | Copper Ore | 0 | 0 | 0 |
-| Sylvareth Dust | 3 | 2 | 3 |
+| World Tree Dust | 3 | 2 | 3 |
 | Golem Heart | 1 | 1 | 1 |
 | Forge Iron | 0 | 0 | 0 |
 | Lyra's Mint Salve | 4 | 2 | 0 |

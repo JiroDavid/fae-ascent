@@ -43,7 +43,7 @@ function FerryMenu.open(here: Map.Dock, level: number, board: (string) -> ())
 				title = dock.name,
 				about = dock.about,
 				note = if low and warning
-					then `Enemies level {low} to {high}. You are {level}, stay near the dock.`
+					then `Enemies level {low} to {high}. You are level {level}: too hard for now`
 					elseif low then `Enemies level {low} to {high}`
 					else "Safe, no enemies",
 				noteColour = if warning then Theme.danger elseif low then Theme.ink else Theme.good,

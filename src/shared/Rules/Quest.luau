@@ -162,7 +162,7 @@ function Quest.words(quest: Quests.Quest): string
 		table.insert(parts, `{quest.coins} coins`)
 	end
 	if quest.xp > 0 then
-		table.insert(parts, `{quest.xp} xp`)
+		table.insert(parts, `{quest.xp} XP`)
 	end
 	for item, count in quest.items or {} do
 		table.insert(parts, if count > 1 then `{count} {Items[item].name}` else Items[item].name)

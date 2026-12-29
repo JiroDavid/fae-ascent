@@ -105,7 +105,7 @@ local function profile(stage, change)
 	p.bounties.active = { daily_wolves = 2, daily_carrots = 3, daily_oni = 0, weekly_wilds = 23 }
 	p.skills.rank, p.skills.rankXp = 3, 320
 	if change then
-		change(p)
+		change(p, stage)
 	end
 	return p
 end
@@ -613,6 +613,59 @@ scenes.list.leave = {
 		assert(open() == false and not stage.steps().StandBehindWindow, "a blow closes the skill tree")
 	end,
 }
+-- a gamepad in every window: something has the focus, still after the list is written anew, and B closes
+scenes.list.pad = {
+	scripts = { "NpcTalk", table.unpack(ALL) },
+	attributes = FIGHT,
+	act = function(stage)
+		local gui = stage.service("GuiService")
+		local function key(name)
+			stage.service("UserInputService").InputBegan:Fire({ KeyCode = stage.key(name) }, false)
+		end
+		local function check(name)
+			stage.wait(0.1)
+			assert(stage.player:GetAttribute("UIOpen") == true, `{name} does not open`)
+			local first = gui.SelectedObject
+			assert(first and first:IsDescendantOf(stage.gui), `{name} has no focus`)
+			assert(first.Name ~= "Close", `{name} begins on the way out`)
+			send(stage)
+			gui.SelectedObject = nil
+			stage.wait(0.1)
+			assert(gui.SelectedObject and gui.SelectedObject.Parent, `{name} loses the focus`)
+		end
+		local function close(name)
+			key("ButtonB")
+			assert(stage.player:GetAttribute("UIOpen") == false, `B does not close {name}`)
+		end
+		send(stage)
+		stage.press("Bag")
+		for _, name in { "Bag", "Attributes", "Skills", "Quests", "Map", "Menu" } do
+			check(name)
+			key("ButtonR1")
+		end
+		check("Bag again")
+		close("the bag")
+		stage.remote("Dialogue").OnClientEvent:Fire("cook")
+		check("a talk")
+		close("a talk")
+		scenes.list.drinks.act(stage)
+		check("a counter")
+		close("a counter")
+		stage.require("FerryMenu").open(stage.shared("Data/MapLayout").docks[1], 9, function() end)
+		check("the ferry")
+		close("the ferry")
+		scenes.list.chat.act(stage)
+		check("small talk")
+		close("small talk")
+	end,
+}
+screen("skills_done", "Skills", nil, function(p, stage)
+	p.level = 100
+	stage.shared("Rules/SkillTree").max(p.skills, "cindren")
+end)
+screen("skills_training", "Skills", function(stage)
+	stage.tap("cindren_flarebrand")
+end)
 -- everything the hud can show at once, for render.py to look for pieces that touch
 scenes.list.crowd = {
 	scripts = { "BossBar", "RaceSwap", table.unpack(ALL) },

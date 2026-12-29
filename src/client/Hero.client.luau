@@ -2,8 +2,10 @@
 -- U: strength, vitality and spirit. Also the lines at the top when a key of the kit opens or somebody wakes up at a camp
 -- the rune in the top bar carries the number of points that wait
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Controls = require(Shared.Data.Controls)
 local KitIndex = require(Shared.Data.KitIndex)
 local Features = require(Shared.Features)
 local Net = require(Shared.Net)
@@ -28,7 +30,7 @@ end
 ---------------------------------------------------------------- the sheet
 
 local GLYPHS: { [string]: string } = { strength = "greatsword", vitality = "health", spirit = "mana" }
-local WHAT: { [string]: string } = { strength = "power on every hit", vitality = "health", spirit = "mana" }
+local WHAT: { [string]: string } = { strength = "attack power", vitality = "health", spirit = "mana" }
 
 local gui = Theme.screen("Hero", 6)
 local sheet = Screens.sheet(gui, "Attributes", Vector2.new(600, 326))
@@ -46,9 +48,9 @@ local list = Rows.list(sheet.body, UDim2.new(), UDim2.new(1, 8, 1, if compact th
 local back = Theme.button(if compact then sheet.head else sheet.body, "plain", {
 	Name = "Reset",
 	AnchorPoint = if compact then Vector2.zero else Vector2.new(0, 1),
-	Position = if compact then UDim2.fromOffset(sheet.titleWidth, -6) else UDim2.fromScale(0, 1),
-	Size = if compact then UDim2.fromOffset(190, 38) else UDim2.fromOffset(250, 44),
-	Text = "Take all points back, free",
+	Position = if compact then UDim2.fromOffset(sheet.titleWidth, -9) else UDim2.fromScale(0, 1),
+	Size = if compact then UDim2.fromOffset(190, 44) else UDim2.fromOffset(250, 44),
+	Text = "Reset points (free)",
 	TextSize = if compact then 14 else 16,
 })
 
@@ -67,7 +69,7 @@ local function refresh()
 	if not sheet.window.Visible then
 		return
 	end
-	left.Text = if spare > 0 then `{spare} to spend` else "One more every level"
+	left.Text = if spare > 0 then `{spare} to spend` else "You get one point every level"
 	Rows.clear(list)
 	for i, name in Stats.ATTRIBUTES do
 		local points = p.attributes[name] or 0
@@ -92,7 +94,13 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	local kit = KitIndex.kits[now.race]
 	if before and kit and before.race == now.race then
 		for _, slot in Loadout.opened(before.level, now.level) do
-			TopLine.say(`{slot} is ready: {kit.moves[kit.slots[slot]].name}`)
+			local new = kit.moves[kit.slots[slot]].name
+			local input = UserInputService.PreferredInput
+			TopLine.say(
+				if input == Enum.PreferredInput.Touch
+					then `New skill: {new}`
+					else `New skill on {Controls.skillKey(slot, input == Enum.PreferredInput.Gamepad)}: {new}`
+			)
 		end
 	end
 	refresh()

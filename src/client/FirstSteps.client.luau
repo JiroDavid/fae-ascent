@@ -115,16 +115,16 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 		return keys({ "Movement", "Sprint" }), "Hold while you walk to sprint"
 	elseif id == "vault" then
 		if on == "touch" then
-			return {}, "Walk at the low wall and tap jump"
+			return {}, "Walk to the low wall and tap jump"
 		end
-		return keys({ "Movement", "AirJump" }), "Walk at the low wall and jump to vault it"
+		return keys({ "Movement", "AirJump" }), "Walk to the low wall and jump over it"
 	elseif id == "attack" then
 		if on == "touch" then
-			return { { glyph = SkillBar.icon("Attack") or "blade" } }, "Tap to strike, hold to keep going"
+			return { { glyph = SkillBar.icon("Attack") or "blade" } }, "Tap to attack, hold to keep going"
 		end
-		return keys({ "Combat", "Attack" }), "Strike, hold to keep going"
+		return keys({ "Combat", "Attack" }), "Attack, hold to keep going"
 	elseif id == "roll" then
-		local words = "Red ground: roll through the blow"
+		local words = "Red ground: roll to avoid the attack"
 		if on == "touch" then
 			return { { glyph = "roll" } }, words
 		end
@@ -132,19 +132,19 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 	elseif id == "skill" then
 		local key = firstSkill() or "Q"
 		if on == "touch" then
-			return { { glyph = SkillBar.icon(key) or "star" } }, "Use a skill of your race"
+			return { { glyph = SkillBar.icon(key) or "star" } }, "Use a skill"
 		end
-		return keys({ "Combat", key }), "Use a skill of your race"
+		return keys({ "Combat", key }), "Use a skill"
 	elseif id == "aim" then
 		if on == "touch" then
-			return { { glyph = "aim" }, { glyph = SkillBar.icon("Attack") or "blade" } }, "Hold to aim, then strike"
+			return { { glyph = "aim" }, { glyph = SkillBar.icon("Attack") or "blade" } }, "Hold to aim, then attack"
 		end
-		return keys({ "Combat", if pad then "Block" else "Aim" }, { "Combat", "Attack" }), "Hold to aim, then strike"
+		return keys({ "Combat", if pad then "Block" else "Aim" }, { "Combat", "Attack" }), "Hold to aim, then attack"
 	elseif id == "finisher" then
 		if on == "touch" then
-			return {}, "Tap the red stone on the enemy to finish it"
+			return {}, "Tap the red button on the enemy to finish it"
 		end
-		return keys({ "Finishers", "Finisher" }), "It is almost down: finish it"
+		return keys({ "Finishers", "Finisher" }), "It is almost defeated: finish it"
 	end
 	return nil, ""
 end
@@ -153,10 +153,10 @@ local DONE: { [string]: string } = {
 	move = "Walking",
 	sprint = "Sprint",
 	vault = "Vault",
-	attack = "Strike",
-	roll = "Rolled through",
+	attack = "Attack",
+	roll = "Attack avoided",
 	skill = "Skill used",
-	aim = "Aimed strike",
+	aim = "Aimed attack",
 	finisher = "Finished",
 }
 

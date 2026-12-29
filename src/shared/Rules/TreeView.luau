@@ -109,7 +109,8 @@ function TreeView.look(box: number, sheet: number, at: number): number
 	return math.clamp(at - box / 2, 0, math.max(0, sheet - box))
 end
 
--- the skill the tree opens on: the first one that can be learned, or else the next one on the way up
+-- the skill the tree opens on: the first one that can be learned, or else the next one on the way up. Who has them all
+-- looks at his ultimate
 function TreeView.opens(state: SkillTree.State, race: string, level: number): string?
 	local best: string? = nil
 	local rate = math.huge
@@ -120,6 +121,11 @@ function TreeView.opens(state: SkillTree.State, race: string, level: number): st
 			if mine < rate then
 				best, rate = id, mine
 			end
+		end
+	end
+	for id, skill in Skills do
+		if not best and skill.race == race and SkillTree.isUltimate(id) then
+			return id
 		end
 	end
 	return best

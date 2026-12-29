@@ -8,7 +8,7 @@
 | Weapons, 30 | `Data/HeldWeapons`, art/held_weapons.py |
 | Outfits, 4, and belt items, 4 | the player's own body in pieces of the outfit kit (`KitDress`, `Data/Keepsakes`) |
 | Blade lights, 5 | the weapon in his hand in that colour |
-| Materials, 11: Slime Gel, Copper Ore, Forge Iron, Bristle Tusk, Briar Seed, Ridge Pelt, Cloister Horn, Wendigo Antler, Sylvareth Dust, Witch's Thorn, Golem Heart | art/items |
+| Materials, 11: Slime Gel, Copper Ore, Forge Iron, Bristle Tusk, Briar Seed, Ridge Pelt, Cloister Horn, Wendigo Antler, World Tree Dust, Witch's Thorn, Golem Heart | art/items |
 | Food and drinks, 7: Carrot, River Fish, Mira's Pier Stew, Lyra's Mint Salve, Briar Tonic, Gatewarden's Cup, Mirror Lake Tea | art/items |
 | Story items, 3: Pip's Letter, Gate Shard, Olwen's Seal | art/items |
 | Armour, 4: Street Wanderer, Shadow Rogue, Astral Knight, Celestial Coat | the player's own body in it, art/armour |

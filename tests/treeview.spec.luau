@@ -85,6 +85,7 @@ return {
 		local poor = assert(TreeView.opens(SkillTree.new("cindren"), "cindren", 1))
 		assert(Skills[poor].rank == 1)
 		SkillTree.max(state, "cindren")
-		assert(TreeView.opens(state, "cindren", 100) == nil)
+		assert(SkillTree.isUltimate(assert(TreeView.opens(state, "cindren", 100))), "nothing left opens the ultimate")
+		assert(TreeView.opens(state, "", 1) == nil, "without a race there is no tree")
 	end,
 }

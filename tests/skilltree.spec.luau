@@ -286,7 +286,7 @@ return {
 	["a mastery says what it does"] = function()
 		local m = Skills.cindren_edge_mastery_i
 		assert(
-			m.description == "Ember Cleave, Cinderfall and Blazing Blade hit 10% harder and are ready 6% sooner.",
+			m.description == "Ember Cleave, Cinderfall and Blazing Blade deal 10% more damage and are ready 6% sooner.",
 			m.description
 		)
 	end,

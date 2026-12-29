@@ -122,9 +122,9 @@ end
 Drink.MESSAGES = {
 	unknown = "That is not on the menu here.",
 	far = "Step up to the counter first.",
-	cooldown = "Finish the last one first.",
+	cooldown = "Wait a moment before the next one.",
 	coins = "Not enough coins.",
-	pouring = "The last round is still on the tables.",
+	pouring = "Somebody just bought a round. Try again in a while.",
 } :: { [string]: string }
 
 return Drink

@@ -32,6 +32,23 @@ local veil = make("TextButton", {
 	Text = "",
 }, shade)
 
+-- the cross turns into the button that closes while a gamepad is in the hand
+function Screens.closeSign(close: GuiButton)
+	local cross = close:FindFirstChild("Glyph") :: GuiObject
+	local sign = make("ImageLabel", {
+		Name = "PadSign",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(28, 28),
+	}, close)
+	Theme.onDevice(function()
+		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		sign.Visible, cross.Visible = pad, not pad
+		sign.Image = if pad then UserInputService:GetImageForKeyCode(Enum.KeyCode.ButtonB) else ""
+	end)
+end
+
 -- a centred panel that shrinks to fit small screens; full ones also use the space beside the top bar
 function Screens.window(gui: ScreenGui, size: Vector2, full: boolean?): Frame
 	local frame = Theme.panelFrame(gui, {
@@ -128,6 +145,7 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 	}, head) :: TextButton
 	Glyph.draw(close, "close", 18, ink, window.BackgroundColor3)
 	Theme.press(close, close:FindFirstChild("Glyph") :: any)
+	Screens.closeSign(close)
 	close.Activated:Connect(function()
 		Screens.hide(window)
 	end)
@@ -303,7 +321,70 @@ local function settle()
 	end
 end
 
+-- where a gamepad stands. A list that is written anew takes the button under it away, then the nearest one is next, or
+-- nobody with a gamepad would get any further
+local lastFocus: Vector2? = nil
+local function shownIn(o: GuiObject, window: GuiObject): boolean
+	local up: Instance? = o
+	while up and up ~= window do
+		if up:IsA("GuiObject") and not up.Visible then
+			return false
+		end
+		up = up.Parent
+	end
+	return up == window and window.Visible
+end
+local function focus()
+	local window = current
+	if not window or UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then
+		return
+	end
+	local now = GuiService.SelectedObject
+	if now and now:IsDescendantOf(window) and shownIn(now, window) then
+		return
+	end
+	local best: GuiObject? = nil
+	local rate, from = math.huge, lastFocus
+	for _, o in window:GetDescendants() do
+		if o:IsA("GuiButton") and o.Selectable and shownIn(o, window) then
+			local middle = o.AbsolutePosition + o.AbsoluteSize / 2
+			-- without a last place the first thing to do, and the way out only when there is nothing else
+			local far = if from
+				then (middle - from).Magnitude
+				else middle.Y + middle.X * 0.01 + (if o.Name == "Close" then 1e6 else 0)
+			if far < rate then
+				best, rate = o, far
+			end
+		end
+	end
+	GuiService.SelectedObject = best
+end
+GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+	local now = GuiService.SelectedObject
+	if now and current and now:IsDescendantOf(current) then
+		lastFocus = now.AbsolutePosition + now.AbsoluteSize / 2
+	elseif current then
+		task.defer(focus)
+	end
+end)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		focus()
+	elseif current then
+		GuiService.SelectedObject = nil
+	end
+end)
+-- the frame around it, in our own gold instead of Roblox's blue one
+do
+	local mark = make("Frame", { Name = "PadFocus", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	make("UIStroke", { Color = Theme.deep, Thickness = 5 }, mark)
+	local gold = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, mark)
+	make("UIStroke", { Color = Theme.gold, Thickness = 3 }, gold);
+	(player:WaitForChild("PlayerGui") :: PlayerGui).SelectionImageObject = mark
+end
+
 -- a locked window stays up until Screens.hide, whatever else is pressed. `to` is who or what it belongs to
+local guide: () -> ()
 function Screens.show(window: GuiObject, lock: boolean?, to: Whose?)
 	if locked and current ~= window then
 		return
@@ -322,9 +403,9 @@ function Screens.show(window: GuiObject, lock: boolean?, to: Whose?)
 		pop.Scale = 0.94
 		Theme.tween(pop, OPEN, { Scale = 1 })
 	end
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService:Select(window)
-	end
+	lastFocus = nil
+	focus()
+	guide()
 end
 
 function Screens.hide(window: GuiObject)
@@ -337,6 +418,7 @@ function Screens.hide(window: GuiObject)
 	GuiService.SelectedObject = nil
 	player:SetAttribute("UIOpen", false)
 	settle()
+	guide()
 end
 
 function Screens.toggle(window: GuiObject)
@@ -371,6 +453,41 @@ local function step(by: number)
 		Screens.show(row[(at - 1 + by) % #row + 1])
 	end
 end
+
+-- with a gamepad the way to the other windows is written in the corner. The tree needs the whole screen, there B stands on
+-- the cross
+local help = Theme.screen("PadHelp", 5, { Enabled = false })
+do
+	local line = make("Frame", {
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(1, -12, 1, -10),
+		Size = UDim2.fromOffset(170, 26),
+	}, help)
+	for i, code in { Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1 } do
+		make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = UserInputService:GetImageForKeyCode(code),
+			Position = UDim2.fromOffset((i - 1) * 30, 0),
+			Size = UDim2.fromOffset(26, 26),
+		}, line)
+	end
+	Theme.outline(Theme.text(line, {
+		Position = UDim2.fromOffset(66, 0),
+		Size = UDim2.new(1, -66, 1, 0),
+		Text = "Other windows",
+		TextColor3 = Theme.white,
+		TextSize = 16,
+	}))
+end
+function guide()
+	local found = false
+	for name, window in stops do
+		found = found or (window == current and name ~= "Skills")
+	end
+	help.Enabled = found and not locked and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(guide)
 
 veil.Activated:Connect(function()
 	if current and not locked then

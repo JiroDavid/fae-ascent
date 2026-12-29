@@ -37,7 +37,7 @@ local Trees: { [string]: Tree } = {
 			{ "Soft Places", "You know where armour ends.", "critChance critDamage" },
 			{ "Slipskin", "Blows land where you were.", "damageTaken" },
 			{ "Thin Red Line", "One cut, drawn slowly.", "critDamage" },
-			{ "Loose Change", "Nothing a foe drops goes to waste.", "orbHeal" },
+			{ "Loose Change", "Enemies drop more for you.", "orbHeal" },
 			{ "No Second Breath", "The weak do not get away.", "execute" },
 			{ "Perfect Murder", "No sound, no mark, no doubt.", "critChance critDamage" },
 		},

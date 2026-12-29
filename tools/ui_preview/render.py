@@ -173,6 +173,11 @@ def text_html(p, k, w, h, name):
 # the pieces of the hud by their names, and where they were really drawn
 PIECES = {"Minimap", "Place", "Sword", "Runes", "Combo", "Boss", "Objective", "Line", "Step", "MenuRow", "Fold"}
 boxes_drawn = {}
+clips = []
+
+
+# a finger needs 44 px, and nothing of ours may lie under Roblox's stick and jump button
+fingers = []
 
 
 def note(p, x, y, w, h):
@@ -185,6 +190,10 @@ def draw(node, px, py, w, h, k, clipbox, depth=0, gx=0, gy=0):
     p = node["props"]
     gx, gy = gx + px, gy + py
     note(p, gx, gy, w, h)
+    if node["class"] in ("TextButton", "ImageButton") and w > 1 and p.get("Active", True):
+        fingers.append((p["Name"], gx, gy, w, h, "ScrollingFrame" in clips))
+    if node["class"] == "ScrollingFrame":
+        clips.append("ScrollingFrame")
     st = f"position:absolute;left:{px:.2f}px;top:{py:.2f}px;width:{w:.2f}px;height:{h:.2f}px;"
     if p["Rotation"]:
         st += f"transform:rotate({p['Rotation']}deg);"
@@ -296,6 +305,8 @@ def draw(node, px, py, w, h, k, clipbox, depth=0, gx=0, gy=0):
         inner += draw(c, x + pl - ox, y + pt - oy, b[0], b[1], k * scale_of(c), None, depth + 1, gx, gy)
     if p.get("ClipsDescendants"):
         inner = f'<div style="position:absolute;inset:0;overflow:hidden;border-radius:{r:.2f}px">{inner}</div>'
+    if node["class"] == "ScrollingFrame":
+        clips.pop()
     return f'<div style="{st}{bg}">{inner}</div>'
 
 
@@ -310,6 +321,20 @@ for g in sorted(tree["guis"], key=lambda g: g["props"]["DisplayOrder"]):
     x, y, w, h = AREAS["None" if p["IgnoreGuiInset"] else p["ScreenInsets"]]
     node = {"class": "stage", "children": g["children"], "props": {"Rotation": 0, "BackgroundTransparency": 1, "BorderSizePixel": 0, "Name": p["Name"]}}
     body += draw(node, x, y, w, h, scale_of(g), None)
+if dev["input"] == "Touch":
+    s = 74 if min(W - 2 * side, H - top - bottom) <= 500 else 148
+    cx, cy = (66, 56) if s == 74 else (132, 112)
+    jump = (W - side - (95 if s == 74 else 170), H - bottom - (90 if s == 74 else 210), 70 if s == 74 else 120)
+    for name, x, y, w, h, scrolls in fingers:
+        if w >= W - 1 or name == "JumpButton":
+            continue
+        # the marks in the small trees of other races are helped by a catch-all button (SkillTree nearest)
+        if (w < 43.5 or h < 43.5) and not (tree["scene"].startswith("skill") and w < 30):
+            warnings.append(f"SMALL BUTTON {name} {w:.0f}x{h:.0f}")
+        if not tree.get("window") and not scrolls:
+            for what, (u, v, t) in {"stick": (side + cx - s / 2, H - bottom - cy - s / 2, s), "jump": jump}.items():
+                if x < u + t - 1 and u < x + w - 1 and y < v + t - 1 and v < y + h - 1:
+                    warnings.append(f"UNDER {what}: {name}")
 if tree.get("apart"):
     boxes_drawn["RobloxButtons"] = (side, 0, side + 164, top - 4)
     if dev["input"] != "Touch":

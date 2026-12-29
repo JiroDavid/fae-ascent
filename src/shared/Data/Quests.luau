@@ -3,6 +3,8 @@
 export type Kind = "kill" | "craft" | "gather" | "talk"
 export type Quest = {
 	title: string,
+	-- what to do and where, in words that need no story
+	task: string,
 	npc: string,
 	-- who takes the finished job when it is somebody else
 	receiver: string?,
@@ -37,6 +39,7 @@ end
 local Quests: { [string]: Quest } = {
 	first_blade = {
 		title = "First Blade",
+		task = "Defeat Slimes in the Slime Meadow",
 		npc = "guide",
 		kind = "kill",
 		targets = { slime = true },
@@ -51,6 +54,7 @@ local Quests: { [string]: Quest } = {
 	},
 	sharper_edge = {
 		title = "A Sharper Edge",
+		task = "Upgrade your weapon at Dunmar the Smith",
 		npc = "blacksmith",
 		requires = "first_blade",
 		kind = "craft",
@@ -65,6 +69,7 @@ local Quests: { [string]: Quest } = {
 	},
 	earn_supper = {
 		title = "Earn Your Supper",
+		task = "Gather a carrot, a fish or copper ore",
 		npc = "cook",
 		requires = "sharper_edge",
 		kind = "gather",
@@ -79,6 +84,7 @@ local Quests: { [string]: Quest } = {
 	},
 	shadow_at_gate = {
 		title = "The Shadow at the Gate",
+		task = "Look at the tower gate with Keeper Olwen",
 		npc = "tower_keeper",
 		requires = "earn_supper",
 		kind = "talk",
@@ -93,6 +99,7 @@ local Quests: { [string]: Quest } = {
 	},
 	iron_over_wood = {
 		title = "Iron over Wood",
+		task = "Make an iron weapon at Dunmar the Smith",
 		npc = "blacksmith",
 		requires = "shadow_at_gate",
 		kind = "craft",
@@ -107,6 +114,7 @@ local Quests: { [string]: Quest } = {
 	},
 	first_crossing = {
 		title = "The First Crossing",
+		task = "Take the ferry to Elderwood and talk to Aeris",
 		npc = "guide",
 		receiver = "flight_master",
 		requires = "iron_over_wood",
@@ -121,6 +129,7 @@ local Quests: { [string]: Quest } = {
 	},
 	tusks_on_the_path = {
 		title = "Tusks on the Path",
+		task = "Defeat Bristle Boars in Boar Woods",
 		npc = "flight_master",
 		requires = "first_crossing",
 		kind = "kill",
@@ -134,6 +143,7 @@ local Quests: { [string]: Quest } = {
 	},
 	frayed_ropes = {
 		title = "Frayed Ropes",
+		task = "Defeat Briar Spitters in Elderwood",
 		npc = "elf_weaver",
 		requires = "tusks_on_the_path",
 		kind = "kill",
@@ -147,6 +157,7 @@ local Quests: { [string]: Quest } = {
 	},
 	howl_on_the_ridge = {
 		title = "A Howl on the Ridge",
+		task = "Defeat Ridge Wolves on Wolf Ridge",
 		npc = "flight_master",
 		requires = "frayed_ropes",
 		kind = "kill",
@@ -160,6 +171,7 @@ local Quests: { [string]: Quest } = {
 	},
 	horns_in_the_cloister = {
 		title = "Horns in the Cloister",
+		task = "Defeat Oni Warriors in the Ruined Cloister",
 		npc = "elf_elder",
 		requires = "howl_on_the_ridge",
 		kind = "kill",
@@ -173,6 +185,7 @@ local Quests: { [string]: Quest } = {
 	},
 	the_hungry_antlers = {
 		title = "The Hungry Antlers",
+		task = "Defeat Wendigos in the Ruined Cloister",
 		npc = "elf_elder",
 		requires = "horns_in_the_cloister",
 		kind = "kill",
@@ -187,6 +200,7 @@ local Quests: { [string]: Quest } = {
 	},
 	the_bramble_witch = {
 		title = "The Bramble Witch",
+		task = "Defeat the Bramble Witch in Bramble Hollow",
 		npc = "elf_elder",
 		requires = "the_hungry_antlers",
 		kind = "kill",
@@ -201,6 +215,7 @@ local Quests: { [string]: Quest } = {
 	},
 	the_thorn_golem = {
 		title = "The Thorn Golem",
+		task = "Defeat the Thorn Golem in Thorn Court",
 		npc = "tower_keeper",
 		requires = "the_bramble_witch",
 		kind = "kill",

@@ -56,8 +56,25 @@ function MenuBar.add(name: string, glyph: string, action: InputAction, key: stri
 		ZIndex = 3,
 	})
 	Theme.outline(letter)
+	local sign = make("ImageLabel", {
+		Name = "PadSign",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0.5, 0, 1, 4),
+		Size = UDim2.fromOffset(18, 18),
+		ZIndex = 3,
+	}, b)
 	local function keys()
 		letter.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		sign.Visible, sign.Image = false, ""
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			for _, binding in action:GetChildren() do
+				local code = if binding:IsA("InputBinding") then binding.KeyCode else nil
+				if code and (string.find(code.Name, "^DPad") or string.find(code.Name, "^Button")) then
+					sign.Visible, sign.Image = true, UserInputService:GetImageForKeyCode(code)
+				end
+			end
+		end
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(keys)
 	keys()

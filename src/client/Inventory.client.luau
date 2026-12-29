@@ -35,17 +35,17 @@ local TABS: { Tab } = {
 	{
 		name = "Armour",
 		kinds = { armour = "Armour" },
-		empty = "No armour yet. Mira sells a Street Wanderer coat, Nimwe and Dunmar make the rest.",
+		empty = "No armour yet. Buy a coat from Mira the Cook, or have some made by Dunmar the Smith.",
 	},
 	{
 		name = "Items",
 		kinds = { material = "Crafting material", food = "Food" },
-		empty = "Nothing here yet. Defeat monsters and gather around the city.",
+		empty = "Nothing here yet. Defeat enemies, or gather food and ore.",
 	},
 	{
 		name = "Looks",
-		kinds = { outfit = "Outfit", belt = "On the belt", temper = "Light in the blade" },
-		empty = "Nothing to show off yet. Mira, Dunmar and Nimwe sell keepsakes, and so do Tamsin and Selune.",
+		kinds = { outfit = "Outfit", belt = "On the belt", temper = "Blade light" },
+		empty = "Nothing here yet. Shops sell outfits, things for your belt and blade lights.",
 	},
 	{ name = "Story", kinds = { quest = "Story item" }, empty = "Items from story quests will be kept here." },
 }
@@ -204,7 +204,7 @@ local use = Theme.button(side, "go", {
 	Name = "Equip",
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.fromScale(0, 1),
-	Size = UDim2.new(1, -24, 0, if compact then 40 else 48),
+	Size = UDim2.new(1, -24, 0, if compact then 44 else 48),
 	TextSize = 18,
 })
 
@@ -267,8 +267,8 @@ local function describe(p: Progression.Profile)
 		elseif keepsake then
 			kind.Text = TABS[tab].kinds[item.kind]
 			note.Text = if item.kind == "temper"
-				then "Colours the edge and the trail of any weapon you hold, and gives it this name"
-				else "Everybody can see it. It changes nothing in a fight"
+				then "Colours the edge and the trail of every weapon you hold"
+				else "Everybody can see it. Only for looks"
 			use.Text = if Look.worn(p, id) then "Take off" else "Put on"
 			use.Visible = true
 		elseif item.boon then

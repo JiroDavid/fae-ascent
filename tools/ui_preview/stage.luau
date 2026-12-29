@@ -203,6 +203,8 @@ for _, class in
 	}
 do
 	local d = table.clone(GUI)
+	d.Active = string.find(class, "Button") ~= nil
+	d.Selectable = d.Active
 	if string.sub(class, 1, 4) == "Text" then
 		for k, v in TEXT do
 			d[k] = v
@@ -523,6 +525,7 @@ end
 local gs = service("GuiService")
 raw[gs].props.TopbarInset = roblox.Rect.new(164, 0, device.width - device.side * 2, device.top)
 raw[gs].props.ReducedMotionEnabled = false
+raw[gs].props.SelectedObject = nil
 raw[gs].props.TouchControlsEnabled = true
 methods.Select = function() end
 methods.GetGuiInset = function()
@@ -929,7 +932,14 @@ for _, g in playerGui:GetChildren() do
 end
 fs.writeFile(
 	out,
-	serde.encode("json", { device = device, scene = sceneName, night = scene.night, apart = scene.apart, guis = guis })
+	serde.encode("json", {
+		window = player:GetAttribute("UIOpen") == true,
+		device = device,
+		scene = sceneName,
+		night = scene.night,
+		apart = scene.apart,
+		guis = guis,
+	})
 )
 for _, problem in problems do
 	print(`PROBLEM {problem}`)

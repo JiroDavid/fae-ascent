@@ -7,6 +7,17 @@ export type Bounty = Quests.Quest & { from: number, to: number, weekly: boolean?
 
 local LAST = 150
 
+local TASKS: { [string]: string } = {
+	slime = "Defeat Slimes in the Slime Meadow",
+	boar = "Defeat Bristle Boars in Boar Woods",
+	spitter = "Defeat Briar Spitters in Elderwood",
+	wolf = "Defeat Ridge Wolves on Wolf Ridge",
+	oni = "Defeat Oni Warriors in the Ruined Cloister",
+	wendigo = "Defeat Wendigos in the Ruined Cloister",
+	carrot = "Gather carrots in the Orchard Fields",
+	river_fish = "Catch fish at the city docks",
+}
+
 local function hunt(
 	npc: string,
 	title: string,
@@ -22,6 +33,7 @@ local function hunt(
 		npc = npc,
 		-- work in Elderwood waits until somebody has been there
 		requires = if npc == "guide" then nil else "first_crossing",
+		task = TASKS[mob],
 		kind = "kill",
 		targets = { [mob] = true },
 		count = count,
@@ -47,6 +59,7 @@ local function errand(
 	return {
 		title = title,
 		npc = npc,
+		task = TASKS[item],
 		kind = "gather",
 		targets = { [item] = true },
 		count = count,
@@ -141,6 +154,7 @@ local Bounties: { [string]: Bounty } = {
 	),
 	weekly_wilds = {
 		title = "The Long Walk Round",
+		task = "Defeat enemies anywhere",
 		npc = "guide",
 		kind = "kill",
 		targets = { slime = true, boar = true, spitter = true, wolf = true, oni = true, wendigo = true },
