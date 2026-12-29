@@ -741,7 +741,7 @@ end
 function melodin.finale(c: Context)
 	local s = 1 + c.reach
 	local floor = CFrame.new(c.floor) * c.cf.Rotation
-	star((floor * CFrame.new(0, 2.6, -2.5)).Position, CREAM, 4.2, 0.24)
+	star((floor * CFrame.new(0, 2.6, -2.5)).Position, CREAM, 2.6, 0.16)
 	Fx.shock(floor.Position, 20 * s, HOT, 0.65)
 	for i = 0, 2 do
 		later(c, 0.05 + i * 0.09, function()
@@ -751,7 +751,7 @@ function melodin.finale(c: Context)
 	local rays = few(c, 12)
 	for i = 1, rays do
 		local out = floor * CFrame.Angles(0, rad(i * 360 / rays + 15), 0)
-		strings(out * CFrame.new(0, 0.3, -3), 5, 1.6, 20 * s, if i % 2 == 0 then CREAM else ROSE, 0.6, 12)
+		strings(out * CFrame.new(0, 0.3, -3), 3, 1.6, 20 * s, if i % 2 == 0 then CREAM else ROSE, 0.6, 12)
 	end
 	-- fountains of colour in two rounds, low enough to look over
 	for i = 1, few(c, 12) do
@@ -771,7 +771,7 @@ function melodin.finale(c: Context)
 			note(at.Position, at.Position + v3(0, between(4, 7), 0), 1.7, tone(i), 0.9)
 		end)
 	end
-	sparks(floor * CFrame.new(0, 1, 0) * CFrame.Angles(rad(90), 0, 0), few(c, 34), 60, 60, GOLD, 1.2)
+	sparks(floor * CFrame.new(0, 1, 0) * CFrame.Angles(rad(90), 0, 0), few(c, 20), 60, 70, GOLD, 0.7)
 end
 
 return melodin

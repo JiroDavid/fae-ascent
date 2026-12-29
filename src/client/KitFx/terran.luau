@@ -645,7 +645,7 @@ function terran.oath(c: Context)
 	local flat = floor * CFrame.new(0, 0.14, 0)
 	local mark = Fx.mesh("fx_rune_circle", flat, 2, EDGE)
 	if mark then
-		mark.Transparency = 0.35
+		mark.Transparency = 0.68
 		local cf, size =
 			Fx.fit("fx_rune_circle", flat * CFrame.Angles(0, 0.7, 0), Vector3.new(reach * 0.5, 1, reach * 0.5))
 		TweenService:Create(
@@ -680,7 +680,7 @@ function terran.quake(c: Context)
 		shock(floor.Position, reach, 0.5)
 	end)
 	for i = 1, 7 do
-		crack(c, floor * CFrame.Angles(0, i * 0.898 + 0.2, 0) * CFrame.new(0, 0, -4.4), 5.4, 2, 1)
+		crack(c, floor * CFrame.Angles(0, i * 0.898 + 0.2, 0) * CFrame.new(0, 0, -4.4), 5, 1.3, 0.8)
 	end
 	-- the floor goes up in rings of flagstones that run away from the foot, the far ones bigger
 	for ring = 1, 3 do
@@ -690,7 +690,7 @@ function terran.quake(c: Context)
 			dust(c, floor.Position, 5, 3 + ring * 0.5, r * 1.3, 10, 0.66)
 		end)
 	end
-	lumps(c, floor, 10, 1.5, 8, 0.95, 5)
+	lumps(c, floor, 10, 3, 9, 0.5, 5)
 	dust(c, floor.Position, 12, 4.5, 4, 32)
 	grit(c, floor * CFrame.new(0, 0.4, 0) * CFrame.Angles(math.pi / 2, 0, 0), 24, 60, 60)
 end

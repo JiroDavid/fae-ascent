@@ -772,7 +772,7 @@ end
 function cindren.spring(c: Context)
 	shock(c.floor, 5, 0.3)
 	smoke(c, c.floor, 8, 5, 4)
-	boulders(c, base(c), 5, 1.2, 2.5, 0.55)
+	boulders(c, base(c), 5, 1.2, 2.5, 0.35)
 	Fx.lightBlade(c.char, true)
 	c.cleanup(function()
 		Fx.lightBlade(c.char, false)
@@ -784,14 +784,14 @@ function cindren.somersault(c: Context)
 	local at = c.cf * CFrame.new(1, 4.6, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	for i = 0, 1 do
 		Fx.slash(at, {
-			radius = 6.4 - i * 0.6,
-			width = 1.7,
+			radius = 6 - i * 0.6,
+			width = 1.1,
 			from = i * 180,
 			to = i * 180 + 165,
 			deep = BLOOD,
 			body = EMBER,
 			edge = HOT,
-			time = 0.34,
+			time = 0.2,
 			draw = 0.12,
 		})
 	end
@@ -828,7 +828,7 @@ function cindren.plunge(c: Context)
 		local turn = floor * CFrame.Angles(0, i * 1.257 + 0.3, 0)
 		crack(c, turn * CFrame.new(0, 0, -3.6), 4.2, 1.7, 0.85)
 	end
-	boulders(c, floor, 11, 1.5, 8, 0.6)
+	boulders(c, floor, 9, 3.6, 8, 0.5)
 	-- two rings of runes burn in the ground, the outer one a moment later
 	for i, r in { 0.42, 0.8 } do
 		later(c, (i - 1) * 0.08, function()
@@ -851,7 +851,8 @@ function cindren.plunge(c: Context)
 		end)
 	end
 	-- fire bursts out of the middle, then all along the edge
-	tongue(floor.Position, 8, 0.4)
+	-- low in the middle, the enemy stands in it
+	tongue(floor.Position, 4.5, 0.32)
 	for i = 1, many(c, 12) do
 		later(c, 0.1 + (i % 4) * 0.025, function()
 			local out = floor * CFrame.Angles(0, i * 0.5236, 0) * CFrame.new(0, 0, -reach * 0.8)
@@ -861,7 +862,7 @@ function cindren.plunge(c: Context)
 	later(c, 0.05, function()
 		smoke(c, floor.Position, 9, 4, 8)
 	end)
-	embers(c, floor * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.pi / 2, 0, 0), 40, 62, 60)
+	embers(c, floor * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.pi / 2, 0, 0), 22, 62, 60)
 	glow(c, floor.Position + UP * 4, 16, 0.4)
 end
 
