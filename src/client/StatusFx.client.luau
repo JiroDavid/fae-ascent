@@ -9,6 +9,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local FxMesh = require(Shared.FxMesh)
 local Status = require(Shared.Rules.Status)
 
@@ -293,7 +294,7 @@ local FIELDS: { [string]: FieldLook } = {
 		clear = 0.95,
 		texture = FIRE,
 		tint = rgb(255, 140, 50),
-		rate = 70,
+		rate = 34,
 		size = 2.8,
 		height = 1,
 		rise = 6,
@@ -433,9 +434,6 @@ local function circleOf(colour: Color3, spin: number): PieceLook
 	}
 end
 local PIECES: { [string]: { PieceLook } } = {
-	fire = {
-		circleOf(rgb(190, 80, 24), 0.4),
-	},
 	rain = { circleOf(rgb(90, 170, 255), 0.3) },
 	spring = { circleOf(rgb(110, 240, 220), -0.5) },
 	plague = {
@@ -581,7 +579,13 @@ local function dressField(marker: BasePart)
 	e.Shape = Enum.ParticleEmitterShape.Cylinder
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.Lifetime = NumberRange.new(look.life * 0.7, look.life)
-	if kind == "smoke" then
+	if kind == "fire" then
+		-- the flames say where it burns, a disc or a drawn circle under them only looks flat
+		disc.Transparency = 1
+		Fx.asFlame(e, look.size)
+		e.Lifetime = NumberRange.new(0.5, look.life)
+		e.Acceleration = Vector3.zero
+	elseif kind == "smoke" then
 		e.LightEmission = 0
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
 	elseif kind == "tornado" then

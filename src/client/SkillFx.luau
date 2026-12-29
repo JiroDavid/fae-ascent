@@ -9,18 +9,10 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FxMesh = require(Shared.FxMesh)
 local Moves = require(Shared.Data.Moves)
 
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FEET = 2.8
 local EMBER = Color3.fromRGB(255, 112, 36)
 local GOLD = Color3.fromRGB(255, 206, 110)
 local CHAR = Color3.fromRGB(52, 34, 30)
-local HEAT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 150)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 140, 40)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 24, 10)),
-})
 -- flat strokes of the runes burned into the ground: x, z, width, length, turn
 local RUNES = {
 	{ { 0, 0, 0.3, 2.6, 0 }, { 0.5, -0.5, 0.3, 1.5, -45 }, { 0.5, 0.5, 0.3, 1.5, 45 } },
@@ -37,6 +29,12 @@ Fx.TEX = {
 	flare = "rbxassetid://76202895184569",
 	wisp = "rbxassetid://84454343674612",
 	ring = "rbxassetid://123541174507342",
+	-- v4 (art/fx_fire_v4.py): the first three are 4x4 moving pictures, blast and flame carry their own colours
+	blast = "rbxassetid://94210030034105",
+	flame = "rbxassetid://106342059698362",
+	puff = "rbxassetid://80829920443928",
+	burst = "rbxassetid://85969908578469",
+	scorch = "rbxassetid://137877100226130",
 }
 
 function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
@@ -245,6 +243,218 @@ function Fx.shockDecal(position: Vector3, color: Color3, size: number, time: num
 			})
 			e.EmissionDirection = Enum.NormalId.Top
 			e.Rotation = NumberRange.new(0, 360)
+		end
+	)
+end
+
+local WHITE = Color3.new(1, 1, 1)
+
+-- a moving picture: 4x4 frames that play once over the life of each particle
+local function moving(e: ParticleEmitter)
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	e.FlipbookStartRandom = false
+end
+
+local function steady(clear: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, clear),
+		NumberSequenceKeypoint.new(0.8, clear),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+-- an explosion: white hot, then rolling fire, then soot. size is how wide it gets in studs
+function Fx.blast(position: Vector3, size: number, time: number, count: number?)
+	local n = count or 1
+	emit(
+		CFrame.new(position),
+		Fx.TEX.blast,
+		ColorSequence.new(WHITE),
+		n,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.42),
+			NumberSequenceKeypoint.new(0.15, size * 0.56),
+			NumberSequenceKeypoint.new(1, size * 0.66),
+		}),
+		time,
+		if n > 1 then size * 1.1 else 0.01,
+		function(e)
+			moving(e)
+			e.Transparency = steady(0)
+			e.LightEmission = 0.15
+			e.Drag = 6
+			e.RotSpeed = NumberRange.new(-14, 14)
+		end
+	)
+end
+
+-- makes an emitter that is on all the time throw the same flames
+function Fx.asFlame(e: ParticleEmitter, size: number)
+	moving(e)
+	e.Texture, e.Color = Fx.TEX.flame, ColorSequence.new(WHITE)
+	e.Size =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.6), NumberSequenceKeypoint.new(1, size * 0.8) })
+	e.Transparency = steady(0.08)
+	e.LightEmission, e.LightInfluence = 0.45, 0
+	e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	e.Rotation, e.RotSpeed = NumberRange.new(-14, 14), NumberRange.new(0)
+end
+
+-- a flame that stands on a point and licks upward; count of them side by side make a fire. high is in studs
+function Fx.flames(position: Vector3, high: number, time: number, count: number?, width: number?)
+	local n = count or 1
+	for i = 1, n do
+		-- no two alike, and the smaller ones lean out: together they are one fire
+		local tall = high * (if i == 1 then 1 else 0.5 + math.random() * 0.4)
+		local a, r = math.random() * 6.28, if i == 1 then 0 else (width or high * 0.4) * 0.5
+		emit(
+			CFrame.new(position + Vector3.new(math.cos(a) * r, tall * 0.36, math.sin(a) * r)),
+			Fx.TEX.flame,
+			ColorSequence.new(WHITE),
+			1,
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, tall * 0.5), NumberSequenceKeypoint.new(1, tall * 0.62) }),
+			time * (0.75 + math.random() * 0.45),
+			tall * 0.4,
+			function(e)
+				moving(e)
+				e.Transparency = steady(0.04)
+				e.LightEmission = 0.45
+				e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+				e.Rotation = NumberRange.new(-16, 16)
+				e.EmissionDirection = Enum.NormalId.Top
+				e.SpreadAngle = Vector2.new(12, 12)
+			end
+		)
+	end
+end
+
+-- fire thrown along -Z of cf, like out of a nozzle
+function Fx.jet(cf: CFrame, count: number, size: number, speed: number, spread: number, time: number)
+	emit(
+		cf,
+		Fx.TEX.blast,
+		ColorSequence.new(WHITE),
+		count,
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.25), NumberSequenceKeypoint.new(1, size * 0.62) }),
+		time,
+		speed,
+		function(e)
+			moving(e)
+			e.Transparency = steady(0.05)
+			e.LightEmission = 0.3
+			e.EmissionDirection = Enum.NormalId.Front
+			e.SpreadAngle = Vector2.new(spread, spread)
+			e.Drag = 5
+		end
+	)
+end
+
+-- dust that rolls away over the ground on all sides: the push of a blow, without drawing a circle
+function Fx.dust(position: Vector3, size: number, color: Color3, time: number, count: number)
+	for i = 1, count do
+		local out = CFrame.new(position + Vector3.new(0, size * 0.05, 0))
+			* CFrame.Angles(0, (i + math.random() * 0.8) * 6.28 / count, 0)
+			* CFrame.Angles(0.12 + math.random() * 0.2, 0, 0)
+			* CFrame.new(0, 0, -size * 0.12)
+		local s = size * (0.14 + math.random() * 0.1)
+		emit(
+			out,
+			Fx.TEX.puff,
+			ColorSequence.new(color:Lerp(WHITE, 0.12), color),
+			1,
+			NumberSequence.new({
+				NumberSequenceKeypoint.new(0, s * 0.5),
+				NumberSequenceKeypoint.new(0.3, s),
+				NumberSequenceKeypoint.new(1, s * 1.3),
+			}),
+			time * (0.8 + math.random() * 0.4),
+			size * 3.6,
+			function(e)
+				moving(e)
+				e.Transparency = steady(0.3)
+				e.LightEmission, e.LightInfluence = 0, 0.75
+				e.EmissionDirection = Enum.NormalId.Front
+				e.SpreadAngle = Vector2.zero
+				e.Rotation = NumberRange.new(-30, 30)
+				e.RotSpeed = NumberRange.new(-20, 20)
+				e.Drag = 5
+			end
+		)
+	end
+end
+
+-- slow smoke that climbs away from a place
+function Fx.plume(position: Vector3, size: number, color: Color3, time: number, count: number, width: number)
+	for _ = 1, count do
+		local a, r = math.random() * 6.28, math.sqrt(math.random()) * width * 0.5
+		emit(
+			CFrame.new(position + Vector3.new(math.cos(a) * r, size * 0.2, math.sin(a) * r)),
+			Fx.TEX.puff,
+			ColorSequence.new(color:Lerp(WHITE, 0.1), color),
+			1,
+			NumberSequence.new(size * 0.35, size * 0.75),
+			time * (0.7 + math.random() * 0.5),
+			size * 1.6,
+			function(e)
+				moving(e)
+				e.Transparency = steady(0.35)
+				e.LightEmission, e.LightInfluence = 0, 0.75
+				e.EmissionDirection = Enum.NormalId.Top
+				e.SpreadAngle = Vector2.new(18, 18)
+				e.Rotation = NumberRange.new(-40, 40)
+				e.RotSpeed = NumberRange.new(-15, 15)
+				e.Drag = 1.6
+			end
+		)
+	end
+end
+
+-- the white splintered star of a blow that lands: there for a blink, never the same way round
+function Fx.burstStar(position: Vector3, size: number, color: Color3, time: number)
+	emit(
+		CFrame.new(position),
+		Fx.TEX.burst,
+		ColorSequence.new(WHITE, color),
+		1,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.35),
+			NumberSequenceKeypoint.new(0.25, size * 0.6),
+			NumberSequenceKeypoint.new(1, size * 0.3),
+		}),
+		time,
+		0,
+		function(e)
+			e.ZOffset = 1.5
+			e.Transparency = steady(0)
+		end
+	)
+end
+
+-- a mark burnt into the ground. glow above 0 makes it hot instead of black
+function Fx.scorch(position: Vector3, size: number, color: Color3, time: number, glow: number?)
+	emit(
+		CFrame.new(position + Vector3.new(0, 0.12, 0)),
+		Fx.TEX.scorch,
+		ColorSequence.new(color),
+		1,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.35),
+			NumberSequenceKeypoint.new(0.06, size * 0.7),
+			NumberSequenceKeypoint.new(1, size * 0.72),
+		}),
+		time,
+		0.01,
+		function(e)
+			e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+			e.EmissionDirection = Enum.NormalId.Top
+			e.SpreadAngle = Vector2.zero
+			e.LightEmission, e.LightInfluence = glow or 0, if glow then 0 else 1
+			e.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.1),
+				NumberSequenceKeypoint.new(0.6, 0.25),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 		end
 	)
 end
@@ -527,23 +737,7 @@ end
 
 -- where a burn bites: a lick of fire on the body, small, it comes every second
 function Fx.lick(position: Vector3)
-	emit(
-		CFrame.new(position),
-		FIRE,
-		HEAT,
-		4,
-		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 2.2),
-			NumberSequenceKeypoint.new(1, 0.5),
-		}),
-		0.45,
-		7,
-		function(e)
-			e.LightEmission = 0.5
-			e.SpreadAngle, e.EmissionDirection = Vector2.new(40, 40), Enum.NormalId.Top
-		end
-	)
+	Fx.flames(position - Vector3.new(0, 0.6, 0), 3, 0.5, 2, 1.4)
 end
 
 function Fx.ring(position: Vector3, size: number, color: Color3, time: number)
@@ -553,25 +747,11 @@ end
 local function flame(parent: Instance, size: number, rise: number, rate: number): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Flame"
-	e.Texture = FIRE
-	e.Color = HEAT
-	e.LightEmission = 0.8
-	e.LightInfluence = 0
-	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * 0.6),
-		NumberSequenceKeypoint.new(0.3, size),
-		NumberSequenceKeypoint.new(1, size * 0.2),
-	})
-	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.3),
-		NumberSequenceKeypoint.new(0.6, 0.45),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	e.Lifetime = NumberRange.new(0.35, 0.7)
-	e.Speed = NumberRange.new(rise * 0.5, rise)
-	e.Rotation = NumberRange.new(-40, 40)
-	e.RotSpeed = NumberRange.new(-90, 90)
-	e.SpreadAngle = Vector2.new(18, 18)
+	Fx.asFlame(e, size)
+	e.Lifetime = NumberRange.new(0.4, 0.75)
+	e.Speed = NumberRange.new(rise * 0.15, rise * 0.35)
+	e.SpreadAngle = Vector2.new(14, 14)
+	e.EmissionDirection = Enum.NormalId.Top
 	e.Rate = rate
 	e.Parent = parent
 	return e
@@ -590,20 +770,7 @@ local function blaze(position: Vector3, size: number, burst: number, time: numbe
 end
 
 local function smoke(position: Vector3, count: number, size: number)
-	local anchor = Fx.neon(Vector3.new(4, 0.2, 4), CFrame.new(position), CHAR)
-	anchor.Transparency = 1
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = SMOKE
-	e.Color = ColorSequence.new(CHAR)
-	e.Size = NumberSequence.new(size * 0.5, size)
-	e.Transparency = NumberSequence.new(0.65, 1)
-	e.Lifetime = NumberRange.new(0.8, 1.4)
-	e.Speed = NumberRange.new(4, 10)
-	e.SpreadAngle = Vector2.new(60, 60)
-	e.Rate = 0
-	e.Parent = anchor
-	e:Emit(count)
-	Debris:AddItem(anchor, 1.6)
+	Fx.plume(position, size, Color3.fromRGB(96, 82, 76), 1.2, math.ceil(count * 0.5), 4)
 end
 
 local function flash(position: Vector3, range: number, time: number)
@@ -759,7 +926,7 @@ function Fx.burn(model: Model): { Instance }
 	if not root then
 		return {}
 	end
-	local body = flame(root, 3, 7, 34)
+	local body = flame(root, 3, 7, 16)
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = EMBER, 10, 2
 	light.Parent = root
