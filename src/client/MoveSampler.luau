@@ -53,10 +53,8 @@ local function read(name: string): any
 	return if ok then found else {}
 end
 local base, sized = table.clone(read("movement")), read("movement_weapons")
-for _, file in { "movement_more", "movement_wall" } do
-	for name, raw in read(file) do
-		base[name] = base[name] or raw
-	end
+for name, raw in read("movement_more") do
+	base[name] = base[name] or raw
 end
 
 local SIZE: { [string]: string } = {}

@@ -221,7 +221,7 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 	return turns
 end
 
-local CHEST = { "UpperTorso", "Top", "Spine", "Stem2", "Body" }
+local CHEST = { "UpperTorso", "Top", "Chest", "Spine", "Stem2", "Body" }
 
 local function spin(turn: { number }): CFrame
 	return CFrame.Angles(0, math.rad(turn[2]), 0) * CFrame.Angles(math.rad(turn[1]), 0, math.rad(turn[3]))
