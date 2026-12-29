@@ -1,286 +1,544 @@
 --!strict
--- I: menu (character and settings), M: map with fog of war
+-- I: character, settings and controls. M: one survey sheet for every island, with a key of numbered places
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Data.Outfits) :: any
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Outfits = require(Shared.Data.Outfits) :: any
+local Map = require(Shared.Data.MapLayout)
+local Features = require(Shared.Features)
+local GraphicsRules = require(Shared.Rules.Graphics)
+local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local IslandMap = require(script.Parent:WaitForChild("IslandMap"))
+local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
+local Rows = require(script.Parent:WaitForChild("Rows"))
+local Screens = require(script.Parent:WaitForChild("Screens"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local TopLine = require(script.Parent:WaitForChild("TopLine"))
+
 local change = ReplicatedStorage:WaitForChild("ChangeLook") :: RemoteEvent
 local player = Players.LocalPlayer
-local Theme = require(script.Parent:WaitForChild("Theme"))
-local Screens = require(script.Parent:WaitForChild("Screens"))
-local MapImage = require(script.Parent:WaitForChild("MapImage"))
-local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
-local GraphicsRules = require(ReplicatedStorage.Shared.Rules.Graphics)
-local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local make = Theme.make
+local CENTRE = Vector2.new(0.5, 0.5)
 
-local INK = Theme.panel
-local ACCENT = Theme.accent
-local PALE = Theme.soft
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "Menus"
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 5
-gui.Parent = player:WaitForChild("PlayerGui")
-
-local function make(class: string, props: { [string]: any }, parent: Instance): any
-	local o = Instance.new(class :: any) :: any
-	for k, v in props do
-		o[k] = v
+local gui = Theme.screen("Menus", 5)
+local context = make("InputContext", {}, script)
+local function bind(name: string, keys: { Enum.KeyCode }): InputAction
+	local action = make("InputAction", { Name = name }, context)
+	for _, key in keys do
+		make("InputBinding", { KeyCode = key }, action)
 	end
-	o.Parent = parent
-	return o
+	return action
 end
-local function corner(o: Instance)
-	make("UICorner", {}, o)
+
+---------------------------------------------------------------- menu
+local menu = Screens.sheet(gui, "Menu", Vector2.new(620, 430))
+local pages: { GuiObject } = {}
+local mark: (number) -> ()
+local function turn(to: number)
+	mark(to)
+	for i, page in pages do
+		page.Visible = i == to
+	end
 end
-local function text(parent: Instance, value: string, size: UDim2, position: UDim2, textSize: number): TextLabel
-	return make("TextLabel", {
+mark = Screens.tabs(menu, { "Character", "Settings", "Controls" }, turn)
+for i = 1, 3 do
+	pages[i] = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, menu.body)
+end
+local LINE = if menu.compact then 48 else 58
+if menu.compact then
+	-- five lines of 48 do not fit a phone
+	pages[2]:Destroy()
+	pages[2] = make("ScrollingFrame", {
 		BackgroundTransparency = 1,
-		Text = value,
-		Size = size,
-		Position = position,
-		Font = Enum.Font.GothamBold,
-		TextSize = textSize,
-		TextColor3 = Theme.ink,
-		TextStrokeTransparency = 1,
-	}, parent)
-end
-local function button(parent: Instance, value: string, size: UDim2, position: UDim2, click: () -> ()): TextButton
-	local b = make("TextButton", {
-		Text = value,
-		Size = size,
-		Position = position,
-		Font = Enum.Font.GothamBold,
-		TextSize = 16,
-		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundColor3 = ACCENT,
-	}, parent)
-	corner(b)
-	b.Activated:Connect(click)
-	return b
-end
-local function window(title: string, size: Vector2): Frame
-	local f = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(size.X, size.Y),
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.fromOffset(0, 5 * LINE),
+		ScrollBarImageColor3 = Theme.soft,
+		ScrollBarThickness = 5,
+		Size = UDim2.new(1, 10, 1, 0),
 		Visible = false,
-	}, gui)
-	corner(f)
-	make("UIStroke", { Color = ACCENT, Thickness = 2 }, f)
-	text(f, title, UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 6), 22)
-	local scale = make("UIScale", {}, f)
-	local camera = workspace.CurrentCamera
-	local function fit()
-		scale.Scale = math.min(1, camera.ViewportSize.X / (size.X + 40), camera.ViewportSize.Y / (size.Y + 120))
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
-	return f
+	}, menu.body)
 end
 
--- menu
-local menu = window("MENU", Vector2.new(440, 340))
-local character = make(
-	"Frame",
-	{ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -100), Position = UDim2.fromOffset(0, 94) },
-	menu
-)
-local settings = make(
-	"Frame",
-	{ BackgroundTransparency = 1, Size = character.Size, Position = character.Position, Visible = false },
-	menu
-)
-button(menu, "Character", UDim2.fromOffset(190, 34), UDim2.fromOffset(24, 48), function()
-	character.Visible, settings.Visible = true, false
-end)
-button(menu, "Settings", UDim2.fromOffset(190, 34), UDim2.fromOffset(226, 48), function()
-	character.Visible, settings.Visible = false, true
-end)
-
-local function chooser(kind: string, list: any, y: number)
-	text(character, kind, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, y), 13).TextColor3 = PALE
-	local name = text(character, list[1].name, UDim2.new(1, -140, 0, 40), UDim2.fromOffset(70, y + 22), 18)
-	local function step(by: number)
-		local index = ((player:GetAttribute(kind) or 1) - 1 + by) % #list + 1
-		change:FireServer(kind, index)
+local function setting(page: GuiObject, row: number, words: string, about: string?): Frame
+	local line = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, (row - 1) * LINE),
+		Size = UDim2.new(1, if page:IsA("ScrollingFrame") then -16 else 0, 0, LINE - 6),
+	}, page)
+	Theme.text(line, {
+		Position = UDim2.fromOffset(4, if about then 2 else 0),
+		Size = UDim2.new(0.5, 0, if about then 0 else 1, if about then 22 else 0),
+		Text = words,
+		TextSize = 18,
+	})
+	if about then
+		Theme.text(line, {
+			FontFace = Theme.BODY,
+			Position = UDim2.fromOffset(4, 24),
+			Size = UDim2.new(0.6, 0, 0, 18),
+			Text = about,
+			TextColor3 = Theme.soft,
+			TextSize = 14,
+		})
 	end
-	button(character, "<", UDim2.fromOffset(40, 40), UDim2.fromOffset(24, y + 22), function()
-		step(-1)
-	end)
-	button(character, ">", UDim2.fromOffset(40, 40), UDim2.new(1, -64, 0, y + 22), function()
-		step(1)
-	end)
+	make("Frame", {
+		BackgroundColor3 = Theme.line,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 1, 2),
+		Size = UDim2.new(1, 0, 0, 1),
+	}, line)
+	return line
+end
+
+local function chooser(kind: string, list: any, row: number, about: string)
+	local line = setting(pages[1], row, kind, about)
+	local name = Theme.text(line, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -48, 0, 0),
+		Size = UDim2.new(0, 170, 1, 0),
+		Text = list[player:GetAttribute(kind) or 1].name,
+		TextSize = 18,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	for _, side in { -1, 1 } do
+		local b = Theme.button(line, "plain", {
+			Name = kind .. (if side < 0 then "Back" else "Next"),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, if side < 0 then -220 else -2, 0.5, 0),
+			Size = UDim2.fromOffset(44, 44),
+			Text = "",
+		})
+		Glyph.draw(b, if side < 0 then "left" else "right", 18, Theme.ink, Theme.light)
+		b.Activated:Connect(function()
+			change:FireServer(kind, ((player:GetAttribute(kind) or 1) - 1 + side) % #list + 1)
+		end)
+	end
 	player:GetAttributeChangedSignal(kind):Connect(function()
-		name.Text = list[player:GetAttribute(kind)].name
+		name.Text = list[player:GetAttribute(kind) or 1].name
 	end)
 end
-chooser("Outfit", Outfits.outfits, 8)
-chooser("Hair", Outfits.hairs, 96)
+chooser("Outfit", Outfits.outfits, 1, "Shown to everyone")
+chooser("Hair", Outfits.hairs, 2, "My Hair keeps your own")
 
-local function toggle(label: string, attribute: string, y: number, apply: ((boolean) -> ())?)
-	player:SetAttribute(attribute, true)
-	text(settings, label, UDim2.fromOffset(250, 34), UDim2.fromOffset(24, y), 16).TextXAlignment =
-		Enum.TextXAlignment.Left
-	local b: TextButton
-	b = button(settings, "ON", UDim2.fromOffset(100, 32), UDim2.new(1, -124, 0, y), function()
-		local value = not player:GetAttribute(attribute)
-		player:SetAttribute(attribute, value)
-		b.Text = if value then "ON" else "OFF"
-		b.BackgroundColor3 = if value then ACCENT else Color3.fromRGB(60, 56, 70)
-		if apply then
-			apply(value)
-		end
-	end)
-end
 -- Graphics: High is the game as designed, Medium and Low trade detail for frame rate (GraphicsMode, Rules.Graphics)
 do
-	local y = 4
-	text(settings, "Graphics", UDim2.fromOffset(120, 34), UDim2.fromOffset(24, y), 16).TextXAlignment =
-		Enum.TextXAlignment.Left
+	local line = setting(pages[2], 1, "Graphics")
 	local levels: { [string]: TextButton } = {}
 	local function paint()
 		for name, b in levels do
 			local on = name == GraphicsMode.level
-			b.BackgroundColor3 = if on then ACCENT else Color3.fromRGB(60, 56, 70)
-			b.TextColor3 = if on then Color3.new(1, 1, 1) else PALE
+			b.BackgroundColor3 = if on then Theme.accent else Theme.light
+			b.TextColor3 = if on then Theme.white else Theme.ink
 		end
 	end
 	for i, name in GraphicsRules.LEVELS do
-		levels[name] = button(
-			settings,
-			name,
-			UDim2.fromOffset(84, 32),
-			UDim2.new(1, -24 - (4 - i) * 88 + 4, 0, y),
-			function()
-				GraphicsMode.set(name)
-			end
-		)
+		local b = Theme.button(line, "plain", {
+			Name = name,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -2 - (#GraphicsRules.LEVELS - i) * 92, 0.5, 0),
+			Size = UDim2.fromOffset(86, if menu.compact then 40 else 44),
+			Text = name,
+		})
+		levels[name] = b
+		b.Activated:Connect(function()
+			GraphicsMode.set(name)
+		end)
 	end
 	GraphicsMode.onChanged(paint)
 	paint()
 end
-toggle("Speed lines and effects", "Effects", 44)
-toggle("Camera shake", "Shake", 84)
-toggle("Music", "Music", 124)
-toggle("Sound effects", "Sfx", 164)
+local function toggle(row: number, words: string, attribute: string)
+	player:SetAttribute(attribute, true)
+	local line = setting(pages[2], row, words)
+	-- the whole line can be tapped, the blade and its stone only show the state
+	local b = make("TextButton", {
+		Name = attribute,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		ZIndex = 3,
+	}, line) :: TextButton
+	local state = Theme.text(line, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -92, 0, 0),
+		Size = UDim2.new(0, 60, 1, 0),
+		TextColor3 = Theme.soft,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 17,
+	})
+	local track = Theme.strip(line, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundColor3 = Theme.good,
+		Position = UDim2.new(1, -18, 0.5, 0),
+		Size = UDim2.fromOffset(48, 12),
+	}, true)
+	local stone = Theme.diamond(track, UDim2.fromScale(1, 0.5), 28, Theme.panel, 3)
+	Theme.border(stone, Theme.ink, 2)
+	local function paint()
+		local on = player:GetAttribute(attribute) ~= false
+		state.Text = if on then "On" else "Off"
+		track.BackgroundColor3 = if on then Theme.good else Theme.line
+		Theme.tween(stone, TweenInfo.new(0.14), { Position = UDim2.fromScale(if on then 1 else 0, 0.5) })
+	end
+	b.Activated:Connect(function()
+		player:SetAttribute(attribute, player:GetAttribute(attribute) == false)
+		paint()
+	end)
+	paint()
+end
+toggle(2, "Speed lines and effects", "Effects")
+toggle(3, "Camera shake", "Shake")
+toggle(4, "Music", "Music")
+toggle(5, "Sound effects", "Sfx")
 
--- full map of the floor, hidden under fog until you have been there
-local BOARD = 560
-local map = window("VERDANT SANCTUARY", Vector2.new(BOARD + 40, BOARD + 90))
-local board = make("CanvasGroup", {
-	Position = UDim2.fromOffset(20, 50),
-	Size = UDim2.fromOffset(BOARD, BOARD),
+-- what every key does, for the device in hand. This used to be a line of small text across the fight
+local KEYS: { { any } } = {
+	{ "Attack", "Click", "R2", true },
+	{ "Four skills", "Q E R C", "X Y B R1", true },
+	{ "Ultimate", "X", "D-pad up", true },
+	{ "Block or aim", "Right click", "L2", true },
+	{ "Sprint", "Shift" },
+	{ "Dash", "F" },
+	{ "Talk", "T" },
+	{ "Lock the camera", "V" },
+	{ "Bag", "B", "D-pad left" },
+	{ "Attributes", "U", nil, true },
+	{ "Skill tree", "K", "D-pad right", true },
+	{ "Quests", "O" },
+	{ "Map", "M", "Select" },
+	{ "Menu", "I", "Start" },
+}
+local function controls()
+	local page = pages[3]
+	page:ClearAllChildren()
+	if Theme.touch() then
+		for i, words in
+			{
+				"Hold the big rune beside jump to keep the combo going.",
+				"The runes around it are your skills. A number counts down until one is ready.",
+				"The arrows dash, the bent arrow rolls. A roll carries you through a blow.",
+				"The runes at the top open your bag, skills, quests and map.",
+			}
+		do
+			Theme.diamond(page, UDim2.fromOffset(12, i * 42 - 21), 14, Theme.accent)
+			Theme.text(page, {
+				FontFace = Theme.BODY,
+				Position = UDim2.fromOffset(32, (i - 1) * 42),
+				Size = UDim2.new(1, -36, 0, 42),
+				Text = words,
+				TextWrapped = true,
+			})
+		end
+		return
+	end
+	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	local at = 0
+	for _, row in KEYS do
+		local key = if pad then row[3] else row[2]
+		if not key or (row[4] and not Features.Combat) or (row[1] == "Quests" and not Features.Quests) then
+			continue
+		end
+		local x, y = at % 2, at // 2
+		at += 1
+		local line = make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(x * 0.5, x * 8, 0, y * 44),
+			Size = UDim2.new(0.5, -8, 0, 40),
+		}, page)
+		Theme.text(line, {
+			BackgroundColor3 = Theme.ink,
+			BackgroundTransparency = 0,
+			Position = UDim2.fromOffset(0, 5),
+			Size = UDim2.fromOffset(104, 30),
+			Text = key,
+			TextColor3 = Theme.light,
+			TextSize = 16,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		Theme.text(line, {
+			FontFace = Theme.BODY,
+			Position = UDim2.fromOffset(116, 0),
+			Size = UDim2.new(1, -116, 1, 0),
+			Text = row[1],
+			TextSize = 15,
+		})
+	end
+end
+Theme.onDevice(controls)
+turn(1)
+local menuAction = bind("Menu", { Enum.KeyCode.I, Enum.KeyCode.ButtonStart })
+MenuBar.add("Menu", "menu", menuAction, "I")
+menuAction.Pressed:Connect(function()
+	Screens.toggle(menu.window)
+end)
+
+---------------------------------------------------------------- map
+type Spot = { name: string, about: string, x: number, z: number, small: boolean?, colour: Color3, area: string? }
+local spots: { { Spot } } = {}
+for i in IslandMap.VIEWS do
+	spots[i] = {}
+end
+local areaIds: { string } = {}
+for id in Map.areas do
+	-- the city is the sheet itself, not a place on it
+	if id ~= "town" then
+		table.insert(areaIds, id)
+	end
+end
+-- hunting grounds by level, then quiet places by name
+local function firstLevel(id: string): number
+	return tonumber(string.match(Map.areas[id].levels or "", "^%d+")) or 1000
+end
+table.sort(areaIds, function(a, b)
+	local first, second = firstLevel(a), firstLevel(b)
+	return if first == second then Map.areas[a].name < Map.areas[b].name else first < second
+end)
+for _, id in areaIds do
+	local area = Map.areas[id]
+	table.insert(spots[IslandMap.viewAt(area.x, area.z)], {
+		name = area.name,
+		about = if area.boss
+			then `Boss, level {area.levels}`
+			elseif area.levels then `Enemies, level {area.levels}`
+			else "Gathering, safe",
+		x = area.x,
+		z = area.z,
+		colour = if area.levels then Theme.danger else Theme.good,
+		area = id,
+	})
+end
+for _, dock in Map.docks do
+	table.insert(
+		spots[IslandMap.viewAt(dock.x, dock.z)],
+		{ name = dock.name, about = "Ferry", x = dock.x, z = dock.z, colour = Theme.ink }
+	)
+end
+for _, hall in Map.halls do
+	table.insert(
+		spots[IslandMap.viewAt(hall.x, hall.z)],
+		{ name = hall.name, about = "", x = hall.x, z = hall.z, small = true, colour = Theme.ink }
+	)
+end
+
+local map = Screens.sheet(gui, "Map", Vector2.new(960, 640))
+local side = map.size.Y
+local boardFrame = make("Frame", {
+	BackgroundColor3 = Color3.fromRGB(205, 211, 202),
 	BorderSizePixel = 0,
-	BackgroundColor3 = Color3.fromRGB(46, 44, 56),
-}, map)
-corner(board)
-local count = text(map, "", UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -32), 14)
-
--- the outer mountains are cropped off
-local SPAN = 900
-MapImage.full(board, SPAN)
-local function toMap(x: number, z: number): UDim2
-	return UDim2.fromScale((x / SPAN + 1) / 2, (z / SPAN + 1) / 2)
-end
-
+	Size = UDim2.fromOffset(side, side),
+}, map.body)
+Theme.border(boardFrame, Theme.ink, 1.5)
+local KEY_X = side + 20
+local place = Theme.text(map.body, {
+	Position = UDim2.fromOffset(KEY_X, 0),
+	Size = UDim2.new(1, -KEY_X, 0, 26),
+	TextSize = if map.compact then 18 else 23,
+})
+local tally = Theme.text(map.body, {
+	FontFace = Theme.BODY,
+	Position = UDim2.fromOffset(KEY_X, 26),
+	Size = UDim2.new(1, -KEY_X, 0, 20),
+	TextColor3 = Theme.soft,
+	TextSize = 14,
+})
+local key = Rows.list(map.body, UDim2.fromOffset(KEY_X, 50), UDim2.new(1, -KEY_X + 8, 1, -50))
+local boards: { [number]: Frame } = {}
+local shownView = 1
 local found: { [string]: boolean } = {}
-local tiles: { [string]: { fog: Frame, label: TextLabel } } = {}
-local total, areas = 0, 0
-for id, area in Map.areas do
-	areas += 1
-	local size = area.r / SPAN
-	local fog = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = toMap(area.x, area.z),
-		Size = UDim2.fromScale(size * 1.15, size * 1.15),
-		BackgroundColor3 = Color3.fromRGB(40, 42, 52),
-		BackgroundTransparency = 0.18,
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, board)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fog)
-	local name = text(board, "?", UDim2.fromOffset(150, 34), toMap(area.x, area.z), 24)
-	name.AnchorPoint, name.ZIndex, name.TextWrapped = Vector2.new(0.5, 0.5), 3, true
-	name.TextColor3, name.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
-	tiles[id] = { fog = fog, label = name }
-end
-local me = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(26, 26),
-	BackgroundTransparency = 1,
-	Text = "▲",
-	TextColor3 = ACCENT,
-	TextStrokeTransparency = 0,
-	TextSize = 22,
-	Font = Enum.Font.GothamBold,
-	ZIndex = 5,
-}, board)
+local me: Frame? = nil
+local goal: Frame? = nil
 
-local banner = text(gui, "", UDim2.new(1, 0, 0, 70), UDim2.fromScale(0, 0.14), 34)
-banner.TextColor3, banner.TextTransparency, banner.TextStrokeTransparency = Color3.new(1, 1, 1), 1, 1
+local function marker(parent: Instance, view: IslandMap.View, spot: Spot, number: number)
+	local at = IslandMap.at(view, spot.x, spot.z)
+	if map.compact and spot.small then
+		-- eight numbers in one street would lie on top of each other
+		Theme.border(Theme.diamond(parent, at, 9, spot.colour, 2), Theme.light, 1)
+		return
+	end
+	local across = if map.compact or spot.small then 20 else 26
+	Theme.border(Theme.diamond(parent, at, across, spot.colour, 3), Theme.light, 1.5)
+	Theme.text(parent, {
+		AnchorPoint = CENTRE,
+		Position = at,
+		Size = UDim2.fromOffset(24, 18),
+		Text = tostring(number),
+		TextColor3 = Theme.light,
+		TextSize = if across > 20 then 15 else 13,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	})
+end
+
+local function openBoard(i: number)
+	if boards[i] then
+		return
+	end
+	local view = IslandMap.VIEWS[i]
+	local board = make("Frame", {
+		Name = view.name,
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Size = UDim2.fromScale(1, 1),
+	}, boardFrame)
+	IslandMap.draw(make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, board), view)
+	for number, spot in spots[i] do
+		marker(board, view, spot, number)
+	end
+	boards[i] = board
+end
+
+local function writeKey()
+	Rows.clear(key)
+	local known, all = 0, 0
+	for number, spot in spots[shownView] do
+		local seen = spot.area == nil or found[spot.area] == true
+		if spot.area then
+			all += 1
+			known += if seen then 1 else 0
+		end
+		local told = spot.about ~= ""
+		local line = make("Frame", {
+			BackgroundTransparency = 1,
+			LayoutOrder = number,
+			Size = UDim2.new(1, 0, 0, if told then 40 else 28),
+		}, key)
+		local plain = map.compact and spot.small == true
+		Theme.diamond(
+			line,
+			UDim2.new(0, 16, 0.5, 0),
+			if plain then 11 else 28,
+			if seen then spot.colour else Theme.soft
+		)
+		Theme.text(line, {
+			AnchorPoint = CENTRE,
+			Position = UDim2.new(0, 16, 0.5, 0),
+			Size = UDim2.fromOffset(28, 18),
+			Text = if plain then "" else tostring(number),
+			TextColor3 = Theme.light,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 2,
+		})
+		Theme.text(line, {
+			Position = UDim2.fromOffset(40, 0),
+			Size = UDim2.new(1, -40, 0, if told then 21 else 28),
+			Text = if seen then spot.name else "Not found yet",
+			TextColor3 = if seen then Theme.ink else Theme.soft,
+			TextSize = 16,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		if told then
+			Theme.text(line, {
+				FontFace = Theme.BODY,
+				Position = UDim2.fromOffset(40, 20),
+				Size = UDim2.new(1, -40, 0, 18),
+				Text = spot.about,
+				TextColor3 = if spot.colour == Theme.danger then Theme.danger else Theme.soft,
+				TextSize = 14,
+			})
+		end
+	end
+	tally.Text = if all > 0 then `{known} of {all} places found` else "Nothing hunts here"
+end
+
+local showTab: (number) -> ()
+local function showIsland(i: number)
+	shownView = i
+	showTab(i)
+	openBoard(i)
+	for other, board in boards do
+		board.Visible = other == i
+	end
+	place.Text = IslandMap.VIEWS[i].name
+	writeKey()
+end
+local names = {}
+for i, view in IslandMap.VIEWS do
+	names[i] = view.tab
+end
+showTab = Screens.tabs(map, names, showIsland)
+
+-- you: the same small blade as on the minimap
+local function buildMe(): Frame
+	local holder = make("Frame", {
+		AnchorPoint = CENTRE,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(20, 20),
+		ZIndex = 8,
+	}, boardFrame)
+	for _, layer in { { 5, Theme.light }, { 0, Theme.accent } } :: { any } do
+		Theme.diamond(holder, UDim2.fromOffset(10, 6), 13 + layer[1], layer[2])
+		make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundColor3 = layer[2],
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(10, 6),
+			Size = UDim2.fromOffset(4 + layer[1] / 2, 12 + layer[1] / 2),
+		}, holder)
+	end
+	return holder
+end
+
 local function discover(id: string)
 	found[id] = true
-	total += 1
-	local area, entry = Map.areas[id], tiles[id]
-	TweenService:Create(entry.fog, TweenInfo.new(1), { BackgroundTransparency = 1 }):Play()
-	entry.label.Text = if area.levels then `{area.name}\nLv {area.levels}` else area.name
-	entry.label.TextSize = 13
-	count.Text = `Discovered {total} / {areas}`
-	banner.Text = "DISCOVERED\n" .. area.name
-	banner.TextTransparency, banner.TextStrokeTransparency = 0, 0.2
-	TweenService:Create(
-		banner,
-		TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2),
-		{ TextTransparency = 1, TextStrokeTransparency = 1 }
-	):Play()
+	if id == "town" then
+		return
+	end
+	if map.window.Visible then
+		writeKey()
+	end
+	TopLine.say(Map.areas[id].name, Theme.gold, 2.5)
 end
-count.Text = `Discovered 0 / {areas}`
 
-RunService.PreRender:Connect(function()
+local look = 0
+RunService.PreRender:Connect(function(dt: number)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
-	local p, look = root.Position, root.CFrame.LookVector
-	me.Position = toMap(p.X, p.Z)
-	me.Rotation = math.deg(math.atan2(look.X, -look.Z))
-	for id, area in Map.areas do
-		if not found[id] and (p.X - area.x) ^ 2 + (p.Z - area.z) ^ 2 < area.r ^ 2 then
-			discover(id)
+	local p = root.Position
+	look += dt
+	if look > 0.25 then
+		look = 0
+		for id, area in Map.areas do
+			if not found[id] and (p.X - area.x) ^ 2 + (p.Z - area.z) ^ 2 < area.r ^ 2 then
+				discover(id)
+			end
 		end
+	end
+	if not map.window.Visible then
+		return
+	end
+	local view = IslandMap.VIEWS[shownView]
+	local blade = me or buildMe()
+	me = blade
+	local at, inside = IslandMap.at(view, p.X, p.Z)
+	blade.Position, blade.Visible = at, inside
+	blade.Rotation = math.deg(math.atan2(root.CFrame.LookVector.X, -root.CFrame.LookVector.Z))
+	local flag = goal
+	if not flag then
+		flag = Theme.diamond(boardFrame, UDim2.new(), 20, Theme.gold, 7)
+		Theme.border(flag, Theme.ink, 2)
+		goal = flag
+	end
+	local target = player:GetAttribute("Goal") :: Vector3?
+	flag.Visible = false
+	if target then
+		flag.Position, flag.Visible = IslandMap.at(view, target.X, target.Z)
 	end
 end)
 
-local context = Instance.new("InputContext")
-context.Parent = script
-local function bind(name: string, keys: { Enum.KeyCode }, window_: Frame)
-	local action = Instance.new("InputAction")
-	action.Name = name
-	for _, key in keys do
-		local b = Instance.new("InputBinding")
-		b.KeyCode = key
-		b.Parent = action
+local mapAction = bind("Map", { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect })
+MenuBar.add("Map", "map", mapAction, "M")
+mapAction.Pressed:Connect(function()
+	if not map.window.Visible then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local at = if root then root.Position else Vector3.zero
+		showIsland(IslandMap.viewAt(at.X, at.Z))
 	end
-	action.Parent = context
-	local open = button(
-		gui,
-		name,
-		UDim2.fromOffset(70, 32),
-		UDim2.new(1, if name == "Menu" then -160 else -84, 0, 8),
-		function() end
-	)
-	local tap = Instance.new("InputBinding")
-	tap.UIButton = open
-	tap.Parent = action
-	action.Pressed:Connect(function()
-		Screens.toggle(window_)
-	end)
-end
-bind("Menu", { Enum.KeyCode.I, Enum.KeyCode.ButtonStart }, menu)
-bind("Map", { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect }, map)
+	Screens.toggle(map.window)
+end)

@@ -1,0 +1,308 @@
+-- the devices and the screens stage.luau can show
+local scenes = { sent = {} }
+
+-- screen, notch at each side, top bar and home bar, from the Studio Device Simulator presets
+scenes.devices = {
+	phone = { width = 800, height = 360, side = 47, top = 58, bottom = 21, input = "Touch" },
+	tablet = { width = 1180, height = 820, side = 0, top = 58, bottom = 0, input = "Touch" },
+	laptop = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
+	desktop = { width = 1920, height = 1080, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
+	gamepad = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "Gamepad" },
+}
+
+-- properties the engine has and the stage does not lay out
+scenes.extra = {}
+for _, name in
+	{
+		"ResetOnSpawn",
+		"ZIndexBehavior",
+		"Font",
+		"FontFace",
+		"AutoButtonColor",
+		"IgnoreGuiInset",
+		"ImageContent",
+		"ScaleType",
+		"ScrollingDirection",
+		"ElasticBehavior",
+		"SelectionImageObject",
+		"NextSelectionUp",
+		"NextSelectionDown",
+		"SelectionGroup",
+		"ScrollBarInset",
+		"VerticalScrollBarInset",
+		"ClipToDeviceSafeArea",
+		"SafeAreaCompatibility",
+		"Ambient",
+		"LightColor",
+		"LightDirection",
+		"CurrentCamera",
+		"Adornee",
+		"AlwaysOnTop",
+		"StudsOffsetWorldSpace",
+		"Size",
+		"MaxDistance",
+		"LightInfluence",
+		"FillDirectionMaxCells",
+		"StartCorner",
+		"VerticalAlignment",
+		"Modal",
+		"ScrollingEnabled",
+		"BottomImage",
+		"TopImage",
+		"MidImage",
+		"LineJoinMode",
+		"Interactable",
+		"Offset",
+		"FieldOfView",
+		"CFrame",
+		"AbsolutePosition",
+		"AbsoluteSize",
+		"TextDirection",
+	}
+do
+	scenes.extra[name] = true
+end
+
+local function profile(stage, change)
+	local Progression = stage.shared("Rules/Progression")
+	local p = Progression.newProfile()
+	Progression.setRace(p, "cindren")
+	p.level, p.xp, p.coins = 9, 700, 1284
+	p.weapon = { id = "iron_greatsword", upgrade = 2 }
+	p.weapons = { training_greatsword = 3, iron_blade = 0, iron_daggers = 0, iron_hammer = 0 }
+	p.inventory = {
+		slime_gel = 14,
+		boar_tusk = 5,
+		wolf_pelt = 3,
+		iron_bar = 6,
+		copper_ore = 2,
+		carrot = 3,
+		pier_stew = 1,
+		mint_salve = 2,
+		briar_seed = 8,
+		oni_horn = 1,
+		street_wanderer = 1,
+		shadow_rogue = 1,
+		pip_letter = 1,
+		gate_shard = 1,
+	}
+	p.armour = "street_wanderer"
+	for _, id in
+		{ "first_blade", "sharper_edge", "earn_supper", "shadow_at_gate", "iron_over_wood", "tusks_on_the_path" }
+	do
+		p.quests.done[id] = true
+	end
+	p.quests.active.frayed_ropes = 4
+	p.bounties.active = { daily_wolves = 2, daily_carrots = 3, daily_oni = 0, weekly_wilds = 23 }
+	p.skills.rank, p.skills.rankXp = 3, 320
+	if change then
+		change(p)
+	end
+	return p
+end
+local function send(stage, change)
+	local p = profile(stage, change)
+	local account = stage.shared("Rules/Progression").newAccount()
+	account.slots[1] = p
+	stage.remote("ProfileChanged").OnClientEvent:Fire({ character = p, account = account })
+	stage.wait(0.05)
+	return p
+end
+
+local FIGHT = { Mana = 74, MaxMana = 120, Stamina = 58, Race = "cindren", WeaponType = "greatsword" }
+
+local function kit(stage)
+	local bar = stage.require("SkillBar")
+	local Index = stage.shared("Data/KitIndex")
+	local moves = Index.kits.cindren
+	bar.colour(stage.color(255, 112, 36))
+	for _, key in { "Q", "E", "R", "C", "X" } do
+		local move = moves.moves[moves.slots[key]]
+		bar.set(key, { name = move.name, icon = bar.iconOf(moves.slots[key]) })
+	end
+	bar.set("Attack", { name = "Combo", icon = "greatsword" })
+	bar.set("Aim", { name = "Aim", icon = "aim" })
+	bar.update("Q", 0, 6, true)
+	bar.update("E", 3.4, 12, true)
+	bar.update("R", 0, 12, true)
+	bar.update("C", 0, 12, false)
+	bar.set("X", { name = "Falling Sun", icon = "comet", locked = 10 })
+	bar.combo(7, 0.7, true, 1240)
+end
+
+local ALL = { "Hud", "Hero", "Menu", "Inventory", "Quests", "SkillTree", "RaceSelect" }
+scenes.list = {
+	hudonly = {
+		scripts = { "Hud", "MenuBar" },
+		attributes = FIGHT,
+		at = { -4822, 872 },
+		act = function(stage)
+			send(stage)
+			kit(stage)
+		end,
+	},
+	fight = {
+		scripts = ALL,
+		attributes = FIGHT,
+		at = { -4822, 872 },
+		act = function(stage)
+			send(stage)
+			kit(stage)
+		end,
+	},
+	ready = {
+		scripts = ALL,
+		attributes = { Mana = 120, MaxMana = 120, Stamina = 100, Race = "cindren" },
+		health = 240,
+		act = function(stage)
+			send(stage)
+			kit(stage)
+			stage.require("SkillBar").combo(0, 0, true, 1240)
+			for _, key in { "Q", "E", "R", "C" } do
+				stage.require("SkillBar").update(key, 0, 1, true)
+			end
+			stage.require("SkillBar").set("X", { name = "Falling Sun", icon = "comet" })
+		end,
+	},
+	low = {
+		scripts = ALL,
+		attributes = { Mana = 12, MaxMana = 120, Stamina = 9, Race = "cindren" },
+		health = 38,
+		at = { -4822, 872 },
+		act = function(stage)
+			send(stage)
+			kit(stage)
+		end,
+	},
+}
+local function screen(name, action, after, change)
+	scenes.list[name] = {
+		scripts = ALL,
+		attributes = FIGHT,
+		act = function(stage)
+			send(stage, change)
+			kit(stage)
+			stage.press(action)
+			stage.wait(0.1)
+			if after then
+				after(stage)
+			end
+		end,
+	}
+end
+screen("bag", "Bag")
+screen("bag_items", "Bag", function(stage)
+	stage.tap("Items")
+end)
+screen("skills", "Skills")
+screen("skill_pick", "Skills", function(stage)
+	for id, skill in stage.shared("Data/Skills") do
+		if skill.race == "cindren" and skill.kind == "attack" and skill.rank == 2 then
+			stage.tap(id)
+			break
+		end
+	end
+end)
+screen("quests", "Quests")
+screen("map", "Map")
+screen("map_elder", "Map", function(stage)
+	stage.tap("Elderwood")
+end)
+screen("menu", "Menu")
+screen("settings", "Menu", function(stage)
+	stage.tap("Settings")
+end)
+screen("controls", "Menu", function(stage)
+	stage.tap("Controls")
+end)
+scenes.list.race = {
+	scripts = ALL,
+	act = function(stage)
+		send(stage, function(p)
+			p.race = ""
+		end)
+	end,
+}
+for name, npc in { talk = "elf_weaver", smith = "blacksmith", shop = "cook" } do
+	scenes.list[name] = {
+		scripts = ALL,
+		attributes = FIGHT,
+		act = function(stage)
+			send(stage, function(p)
+				if npc == "elf_weaver" then
+					p.quests.active.frayed_ropes = 6
+				end
+			end)
+			stage.remote("Dialogue").OnClientEvent:Fire(npc)
+			stage.wait(0.1)
+			if name == "shop" then
+				stage.tap("Buy")
+			end
+		end,
+	}
+end
+
+screen("hero", "Hero")
+scenes.list.ferry = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		stage.require("FerryMenu").open(stage.shared("Data/MapLayout").docks[1], 9, function() end)
+		stage.wait(0.1)
+	end,
+}
+scenes.list.empty = {
+	scripts = {},
+	act = function(stage)
+		for _, d in stage.gui:GetDescendants() do
+			if d.Name == "DASH" or d.Name == "ROLL" then
+				d.Visible = false
+			end
+		end
+	end,
+}
+scenes.list.boss = {
+	scripts = { "BossBar", table.unpack(ALL) },
+	attributes = FIGHT,
+	frames = 8,
+	settle = 0,
+	act = function(stage)
+		send(stage)
+		kit(stage)
+		stage.require("SkillBar").loadout("cindren", "iron_greatsword", {}, 5)
+		local mobs = stage.new("Folder", { Name = "Mobs", Parent = stage.workspace })
+		local golem = stage.new("Model", { Name = "golem", Parent = mobs })
+		local hum = stage.new("Humanoid", { Health = 7000, MaxHealth = 10000, Parent = golem })
+		for k, v in
+			{
+				Kind = "thorn_golem",
+				BossStage = "on",
+				BossArena = 1e5,
+				BossMarks = "0.65,0.3",
+				BossPhase = 1,
+				BossStance = 0.45,
+			}
+		do
+			golem:SetAttribute(k, v)
+		end
+		golem:SetAttribute("BossMiddle", stage.vector(0, 0, 0))
+		stage.frames(40)
+		hum.Health = 5400
+		golem:SetAttribute("BossPhase", 2)
+	end,
+}
+scenes.list.hurt = {
+	frames = 8,
+	settle = 0,
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		kit(stage)
+		stage.frames(40)
+		stage.hurt(52)
+	end,
+}
+
+return scenes

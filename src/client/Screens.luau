@@ -3,15 +3,27 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local TOP_BAR = 58
-
 local player = Players.LocalPlayer
+local make = Theme.make
 local current: GuiObject? = nil
 local locked = false
 
 local Screens = {}
+
+-- the world steps back behind an open window; a tap beside the window closes it
+local shade = Theme.screen("SheetShade", 4, { ScreenInsets = Enum.ScreenInsets.None, Enabled = false })
+local veil = make("TextButton", {
+	AutoButtonColor = false,
+	BackgroundColor3 = Theme.deep,
+	BackgroundTransparency = 0.42,
+	BorderSizePixel = 0,
+	Selectable = false,
+	Size = UDim2.fromScale(1, 1),
+	Text = "",
+}, shade)
 
 -- a centred panel that shrinks to fit small screens; full ones also use the space beside the top bar
 function Screens.window(gui: ScreenGui, size: Vector2, full: boolean?): Frame
@@ -19,21 +31,173 @@ function Screens.window(gui: ScreenGui, size: Vector2, full: boolean?): Frame
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(size.X, size.Y),
-		BackgroundTransparency = 0,
 		Active = true,
 		Visible = false,
 	})
-	local scale = Theme.make("UIScale", {}, frame)
+	local scale = make("UIScale", {}, frame)
 	local camera = workspace.CurrentCamera
 	local function fit()
 		local view = camera.ViewportSize
-		local height = if full then view.Y else view.Y - TOP_BAR
+		local height = if full then view.Y else view.Y - Theme.TOP_BAR
 		scale.Scale =
 			math.clamp(math.min(view.X / (size.X + 24), height / (size.Y + 12)), 0.4, if full then 1.6 else 1.25)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
 	return frame
+end
+
+export type Sheet = {
+	window: Frame,
+	-- the title line, free to the right of the title
+	head: Frame,
+	body: Frame,
+	-- phones get their own arrangement at full size instead of a shrunken window
+	compact: boolean,
+	-- pixels on the screen for each pixel of the layout
+	scale: UIScale,
+	-- the layout size of the body
+	size: Vector2,
+	ink: Color3,
+	titleWidth: number,
+}
+
+local HEAD, HEAD_COMPACT = 54, 40
+
+-- a drawn sheet with a title, its blade underneath and a close mark. `night` turns it over to the chart side
+function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: boolean?): Sheet
+	local view = Theme.view()
+	local compact = Theme.compact()
+	if compact then
+		size = Vector2.new(math.min(view.X - 16, 720), view.Y - Theme.TOP_BAR - 8)
+	end
+	local ink = if night then Theme.panel else Theme.ink
+	local holder = make("Frame", {
+		Name = "Sheet",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size.X, size.Y),
+	}, gui)
+	local scale = make("UIScale", {}, holder)
+	local window = make("Frame", {
+		Name = "Window",
+		Active = true,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = if night then Theme.night else Theme.panel,
+		BorderSizePixel = 0,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		Visible = false,
+	}, holder) :: Frame
+	Theme.frameLines(window, if night then Theme.deep else Theme.ink, if night then Theme.chart else Theme.line, 5)
+	make("UIScale", {}, window)
+
+	local high = if compact then HEAD_COMPACT else HEAD
+	local head = make("Frame", {
+		Name = "Head",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(20, 8),
+		Size = UDim2.new(1, -40, 0, high),
+	}, window) :: Frame
+	local titleSize = if compact then 21 else 27
+	Theme.text(head, {
+		Name = "Title",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Text = string.upper(title),
+		TextColor3 = ink,
+		TextSize = titleSize,
+		Size = UDim2.new(0, 10, 1, -8),
+	})
+	Theme.rule(head, UDim2.new(0, 4, 1, -4), UDim2.new(1, -8, 0, 2), if night then Theme.chart else Theme.ink)
+	local close = make("TextButton", {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(1, 12, 0, -6),
+		Size = UDim2.fromOffset(44, 44),
+		Text = "",
+	}, head) :: TextButton
+	Glyph.draw(close, "close", 18, ink, window.BackgroundColor3)
+	Theme.press(close, close:FindFirstChild("Glyph") :: any)
+	close.Activated:Connect(function()
+		Screens.hide(window)
+	end)
+	local body = make("Frame", {
+		Name = "Body",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(20, 8 + high + 8),
+		Size = UDim2.new(1, -40, 1, -high - 32),
+	}, window) :: Frame
+
+	local function fit()
+		local now = workspace.CurrentCamera.ViewportSize
+		local wide, tall = now.X, now.Y - Theme.TOP_BAR
+		scale.Scale = if compact
+			then math.min(1, (wide - 8) / size.X, (tall - 4) / size.Y)
+			else math.clamp(math.min(wide * 0.86 / size.X, tall * 0.88 / size.Y), 0.5, 1.7)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	fit()
+	return {
+		window = window,
+		head = head,
+		body = body,
+		compact = compact,
+		scale = scale,
+		size = Vector2.new(size.X - 40, size.Y - high - 32),
+		ink = ink,
+		-- the title is as wide as its letters, this leaves room for the widest
+		titleWidth = math.ceil(#title * titleSize * 0.46) + 26,
+	} :: Sheet
+end
+
+-- names in the title line; the chosen one has a blade under it. Returns a function that shows a choice
+function Screens.tabs(sheet: Sheet, names: { string }, pick: (number) -> ()): (number) -> ()
+	local x = sheet.titleWidth
+	local buttons: { TextButton } = {}
+	local marks: { Frame } = {}
+	local size = if sheet.compact then 15 else 18
+	for i, name in names do
+		local wide = math.ceil(#name * size * 0.46) + 26
+		local b = make("TextButton", {
+			Name = name,
+			BackgroundTransparency = 1,
+			FontFace = Theme.DISPLAY,
+			Position = UDim2.fromOffset(x, -4),
+			Size = UDim2.new(0, wide, 1, 4),
+			Text = name,
+			TextColor3 = Theme.soft,
+			TextSize = size,
+		}, sheet.head) :: TextButton
+		marks[i] = Theme.strip(b, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = Theme.accent,
+			Position = UDim2.new(0, 10, 1, -3),
+			Size = UDim2.new(1, -24, 0, 6),
+			ZIndex = 3,
+		}, true)
+		buttons[i] = b
+		b.Activated:Connect(function()
+			pick(i)
+		end)
+		x += wide
+	end
+	return function(chosen: number)
+		for i, b in buttons do
+			b.TextColor3 = if i == chosen then sheet.ink else Theme.soft
+			marks[i].Visible = i == chosen
+		end
+	end
+end
+
+local OPEN = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function settle()
+	shade.Enabled = current ~= nil
+	-- the stick and the jump button would only steal touches meant for the window
+	if Theme.touch() then
+		GuiService.TouchControlsEnabled = current == nil
+	end
 end
 
 -- a locked window stays up until Screens.hide, whatever else is pressed
@@ -44,9 +208,16 @@ function Screens.show(window: GuiObject, lock: boolean?)
 	if current and current ~= window then
 		current.Visible = false
 	end
+	local fresh = current ~= window
 	current, locked = window, lock == true
 	window.Visible = true
 	player:SetAttribute("UIOpen", true)
+	settle()
+	local pop = if fresh and window.Name == "Window" then window:FindFirstChildOfClass("UIScale") else nil
+	if pop then
+		pop.Scale = 0.94
+		Theme.tween(pop, OPEN, { Scale = 1 })
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService:Select(window)
 	end
@@ -60,6 +231,7 @@ function Screens.hide(window: GuiObject)
 	window.Visible = false
 	GuiService.SelectedObject = nil
 	player:SetAttribute("UIOpen", false)
+	settle()
 end
 
 function Screens.toggle(window: GuiObject)
@@ -69,5 +241,17 @@ function Screens.toggle(window: GuiObject)
 		Screens.hide(window)
 	end
 end
+
+veil.Activated:Connect(function()
+	if current and not locked then
+		Screens.hide(current)
+	end
+end)
+-- B on a gamepad steps out of a window
+UserInputService.InputBegan:Connect(function(input: InputObject)
+	if input.KeyCode == Enum.KeyCode.ButtonB and current and not locked then
+		Screens.hide(current)
+	end
+end)
 
 return Screens

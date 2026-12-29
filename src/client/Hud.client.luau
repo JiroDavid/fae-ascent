@@ -1,5 +1,7 @@
 --!strict
--- minimap, health/mana/stamina, dot cursor, guide trail and screen effects
+-- the sword that holds health, mana and stamina, the minimap, the dot cursor, the guide trail and the screen edges
+-- how it looks and why: docs/UI_STYLE.md
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,386 +11,330 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
 local Map = require(Shared.Data.MapLayout)
+local Races = require(Shared.Data.Races)
 local Guide = require(Shared.Rules.Guide)
+local Flinch = require(Shared.Rules.Flinch)
+local Place = require(Shared.Rules.Place)
 local Route = require(Shared.Rules.Route)
 local Progression = require(Shared.Rules.Progression)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
-local UiArt = require(script.Parent:WaitForChild("UiArt"))
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 local make = Theme.make
+local CENTRE = Vector2.new(0.5, 0.5)
 
-local function screen(name: string, order: number, fit: boolean): ScreenGui
-	local gui = make("ScreenGui", { Name = name, ResetOnSpawn = false, DisplayOrder = order }, playerGui)
-	if fit then
-		Theme.fit(gui)
-	end
-	return gui
-end
+-- the sword: the stone in its pommel is your race and holds your level, the blade is your health, and mana and
+-- stamina are the two bevels under it. Each is shorter than the one above, so together they taper to an edge
+local swordGui = Theme.screen("Vitals", 3, { ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets })
+local sword = make("Frame", { Name = "Sword", BackgroundTransparency = 1 }, swordGui)
+local swordScale = make("UIScale", {}, sword)
+local LONG = 300
+local GRIP = 46
+-- under this share of health the blade is chipped and red
+local LOW = 0.3
 
-local gui = screen("Hud", 3, true)
-
--- minimap
-local SIZE, VIEW = 184, 130 -- pixels across, studs from centre to edge
-local SCALE = SIZE / (VIEW * 2)
-local ring = make(
-	"Frame",
-	{ Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(SIZE, SIZE), BackgroundTransparency = 1 },
-	gui
-)
-local clip = make("Frame", {
-	Size = UDim2.fromScale(1, 1),
-	BackgroundColor3 = Color3.fromRGB(60, 80, 60),
-	BorderSizePixel = 0,
-	ClipsDescendants = true,
-}, ring)
-local rim = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, ring)
-make("UIStroke", { Color = Theme.panel, Thickness = 2, Transparency = 0.2 }, rim)
-local scroll = MapImage.minimap(clip, SCALE, SIZE)
-make("TextLabel", {
-	BackgroundTransparency = 1,
-	Text = "N",
-	Font = Enum.Font.GothamBlack,
-	TextSize = 13,
-	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0.2,
-	Size = UDim2.new(1, 0, 0, 16),
-	Position = UDim2.fromOffset(0, 3),
-	ZIndex = 4,
-}, ring)
-local place = Theme.text(ring, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 1, 4),
-	Size = UDim2.fromOffset(SIZE, 18),
-	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0.2,
-	TextSize = 14,
-	TextXAlignment = Enum.TextXAlignment.Center,
-})
-
-local function dot(colour: Color3, size: number, z: number): Frame
-	local d = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = colour,
-		BorderSizePixel = 0,
-		ZIndex = z,
-		Visible = false,
-	}, ring)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
-	make("UIStroke", { Color = Color3.fromRGB(20, 20, 24), Thickness = 1 }, d)
-	return d
-end
-local pools: { [string]: { Frame } } = { mob = {}, npc = {}, player = {} }
-local STYLE = {
-	mob = { Theme.danger, 6 },
-	npc = { Color3.fromRGB(255, 226, 90), 8 },
-	player = { Color3.fromRGB(90, 220, 255), 8 },
-}
-local me = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(22, 22),
-	BackgroundTransparency = 1,
-	Text = "▲",
-	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0,
-	TextSize = 18,
-	Font = Enum.Font.GothamBold,
-	ZIndex = 5,
-}, ring)
-local goalDot = dot(Theme.accent, 11, 4)
-goalDot.Rotation = 45
-(goalDot:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0, 2)
-
--- status panel beside the minimap: level badge, name, and slant-cut HP and MP bars
-local DARK = Color3.fromRGB(24, 27, 33)
-local EDGE = Color3.fromRGB(196, 204, 214)
-local LEFT, TOP = 14 + SIZE + 10, 14
-local WHITE = Color3.new(1, 1, 1)
-
-local function label(parent: Instance, props: { [string]: any }): TextLabel
-	props.BackgroundTransparency = 1
-	props.Font = props.Font or Enum.Font.Oswald
-	props.TextColor3 = props.TextColor3 or WHITE
-	props.TextStrokeTransparency = props.TextStrokeTransparency or 0.55
-	props.ZIndex = props.ZIndex or 5
-	return make("TextLabel", props, parent) :: any
-end
-
--- Roblox has no slanted frames, so each shape is a stack of rows, every row a little shorter
-local function rows(parent: Instance, x: number, y: number, widths: { number }, colour: Color3, z: number): { Frame }
-	local out = {}
-	for i, width in widths do
-		out[i] = make("Frame", {
-			Position = UDim2.fromOffset(x, y + i - 1),
-			Size = UDim2.fromOffset(width, if i == #widths then 1 else 2),
-			BackgroundColor3 = colour,
-			BorderSizePixel = 0,
-			ZIndex = z,
-		}, parent)
-	end
-	return out
-end
-
-local function slant(width: number, height: number): { number }
-	local widths = {}
-	for i = 1, height do
-		widths[i] = width - (i - 1)
-	end
-	return widths
-end
-
-local badge = make("Frame", {
-	Position = UDim2.fromOffset(LEFT, TOP + 6),
-	Size = UDim2.fromOffset(52, 66),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.25,
-	BorderSizePixel = 0,
-}, gui)
-make("UIStroke", { Color = EDGE, Transparency = 0.55, Thickness = 1 }, badge)
-local emblem = make("Frame", {
-	Position = UDim2.fromOffset(9, 7),
-	Size = UDim2.fromOffset(34, 34),
-	BackgroundColor3 = Color3.fromRGB(92, 98, 108),
-	BorderSizePixel = 0,
-}, badge)
-for _, size in { UDim2.fromOffset(20, 6), UDim2.fromOffset(6, 20) } do
-	make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = size,
-		BackgroundColor3 = WHITE,
-		BorderSizePixel = 0,
-	}, emblem)
-end
-local levelText =
-	label(badge, { Position = UDim2.fromOffset(0, 43), Size = UDim2.new(1, 0, 0, 20), Text = "LV: 1", TextSize = 15 })
-
-local backing = make("CanvasGroup", {
-	Position = UDim2.fromOffset(LEFT + 58, TOP),
-	Size = UDim2.fromOffset(434, 78),
-	BackgroundTransparency = 1,
-	GroupTransparency = 0.28,
-}, gui)
-rows(backing, 0, 0, slant(434, 72), DARK, 1)
-for _, line in { { 0, 0, 434 }, { 0, 72, 362 } } do
-	make("Frame", {
-		Position = UDim2.fromOffset(line[1], line[2]),
-		Size = UDim2.fromOffset(line[3], 1),
-		BackgroundColor3 = EDGE,
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, backing)
-end
-local panel = make("Frame", { Position = backing.Position, Size = backing.Size, BackgroundTransparency = 1 }, gui)
-label(panel, {
-	Position = UDim2.fromOffset(10, 4),
-	Size = UDim2.fromOffset(96, 46),
-	Text = player.DisplayName,
-	TextScaled = true,
-	TextXAlignment = Enum.TextXAlignment.Left,
-})
-
-local BAR_X = 112
-local function bar(widths: { number }, y: number, colour: Color3, tag: string, numbersY: number, numbersRight: number)
-	local height, full = #widths, widths[1]
-	local outline = {}
-	for i, width in widths do
-		outline[i] = width + 3
-	end
-	table.insert(outline, 1, full + 3)
-	table.insert(outline, widths[height] + 3)
-	rows(panel, BAR_X - 2, y - 2, outline, colour, 2)
-	rows(panel, BAR_X, y, widths, Color3.fromRGB(16, 22, 26), 3)
-	-- the pale trail shows what was just lost
-	local lag = rows(panel, BAR_X, y, widths, Color3.fromRGB(235, 240, 245), 3)
-	local fill = rows(panel, BAR_X, y, widths, colour, 4)
-	for i, row in fill do
-		local t = (i - 1) / math.max(height - 1, 1)
-		row.BackgroundColor3 = if t < 0.35
-			then colour:Lerp(WHITE, 0.45 - t)
-			else colour:Lerp(Color3.new(0, 0, 0), (t - 0.35) * 0.3)
-	end
-	local tagText = label(panel, {
-		Position = UDim2.fromOffset(numbersRight - 150, numbersY),
-		Size = UDim2.fromOffset(150, 18),
-		TextSize = 16,
-		RichText = true,
-		TextXAlignment = Enum.TextXAlignment.Right,
+local function edge(name: string, y: number, height: number, length: number, colour: Color3, hold: boolean?)
+	local steel = Theme.strip(sword, {
+		Name = name,
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Theme.steel,
+		Position = UDim2.fromOffset(GRIP - 2, y),
+		Size = UDim2.new(1, -(LONG - length) - GRIP, 0, height + 3),
 	})
-	local tagColour = colour:Lerp(WHITE, 0.25):ToHex()
-	local shown, drawn, lagged = 1, -1, -1
-	local function size(strip: { Frame }, ratio: number)
-		for i, row in strip do
-			row.Size = UDim2.fromOffset(math.clamp(ratio * full - (i - 1), 0, widths[i]), row.Size.Y.Offset)
-		end
+	local track = Theme.strip(steel, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Theme.deep,
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, height),
+		ZIndex = 2,
+	})
+	-- the pale part shows what was just lost
+	local lag = Theme.strip(track, { BackgroundColor3 = Theme.white, Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	local fill = Theme.strip(track, { BackgroundColor3 = colour, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	if height > 5 then
+		-- the light that runs along the back of a blade
+		make("Frame", {
+			BackgroundColor3 = Theme.white,
+			BackgroundTransparency = 0.62,
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, 0.34),
+			ZIndex = 2,
+		}, fill)
 	end
-	return function(now: number, max: number, dt: number)
-		local ratio = math.clamp(now / math.max(max, 1), 0, 1)
-		shown = if ratio > shown then ratio else math.max(ratio, shown - dt * 0.5)
+	local shown, drawn, lagged, before = 1, -1, -1, 1
+	local from, since = 1, 0
+	local function set(strip: Frame, ratio: number)
+		strip.Visible = ratio > 0.004
+		strip.Size = UDim2.fromScale(ratio, 1)
+	end
+	return function(ratio: number, dt: number)
+		ratio = math.clamp(ratio, 0, 1)
+		if ratio < before - 0.002 then
+			from, since = shown, 0
+		end
+		before = ratio
+		since += dt
+		if ratio >= shown then
+			shown = ratio
+		elseif hold then
+			-- the lost piece stands still for a moment before it runs out, or a quick look would miss it
+			shown = ratio + math.max(0, from - ratio) * Flinch.chunk(since)
+		else
+			shown = math.max(ratio, shown - dt * 0.7)
+		end
 		if ratio ~= drawn then
 			drawn = ratio
-			size(fill, ratio)
+			set(fill, ratio)
 		end
 		if shown ~= lagged then
 			lagged = shown
-			size(lag, shown)
+			set(lag, shown)
 		end
-		tagText.Text = `<font color="#{tagColour}">{tag}</font>  {math.ceil(now)} / {math.floor(max)}`
+	end,
+		fill,
+		steel,
+		track
+end
+local setHealth, healthFill, healthSteel, healthTrack = edge("Health", 12, 17, LONG, Theme.health, true)
+-- mana only pays for skills, which are in the lab while the main game has no combat
+local setMana = if Features.Combat then edge("Mana", 26, 7, LONG - 34, Theme.mana) else nil
+local setStamina, staminaFill = edge("Stamina", if Features.Combat then 34 else 27, 4, LONG - 62, Theme.stamina)
+
+local healthText = Theme.text(healthSteel, {
+	Position = UDim2.fromOffset(10, 0),
+	Size = UDim2.new(1, -20, 1, 0),
+	TextColor3 = Theme.white,
+	TextSize = 15,
+	ZIndex = 5,
+})
+Theme.outline(healthText)
+-- chips in the steel: low health reads without its colour too
+local chips: { Frame } = {}
+for i, at in { 0.34, 0.52, 0.71, 0.86 } do
+	chips[i] = make("Frame", {
+		AnchorPoint = CENTRE,
+		BackgroundColor3 = Theme.deep,
+		BorderSizePixel = 0,
+		Position = UDim2.fromScale(at, if i % 2 == 0 then 0 else 1),
+		Rotation = 45,
+		Size = UDim2.fromOffset(8, 8),
+		Visible = false,
+		ZIndex = 4,
+	}, healthTrack)
+end
+-- what the last blows took, at the place where the blade broke off
+local lost = Theme.text(healthTrack, {
+	Name = "Lost",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Size = UDim2.fromOffset(80, 24),
+	TextColor3 = Color3.fromRGB(255, 122, 104),
+	TextSize = 21,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Visible = false,
+	ZIndex = 6,
+})
+Theme.outline(lost, 2)
+
+-- the guard, with a point at both ends like the ones on the notice boards of Aster
+local guard = make("Frame", {
+	AnchorPoint = CENTRE,
+	BackgroundColor3 = Theme.steel,
+	BorderSizePixel = 0,
+	Position = UDim2.fromOffset(GRIP - 3, 21),
+	Size = UDim2.fromOffset(4, 34),
+	ZIndex = 4,
+}, sword)
+Theme.diamond(guard, UDim2.fromScale(0.5, 0), 7, Theme.steel)
+Theme.diamond(guard, UDim2.fromScale(0.5, 1), 7, Theme.steel)
+local gem = Theme.diamond(sword, UDim2.fromOffset(21, 21), 40, Theme.chart, 5)
+Theme.border(gem, Theme.steel, 2)
+local gemLine = make("Frame", {
+	AnchorPoint = CENTRE,
+	BackgroundTransparency = 1,
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(1, -7, 1, -7),
+}, gem)
+Theme.border(gemLine, Theme.white, 1).Transparency = 0.55
+local levelText = Theme.text(sword, {
+	AnchorPoint = CENTRE,
+	Position = UDim2.fromOffset(21, 21),
+	Size = UDim2.fromOffset(40, 24),
+	Text = "1",
+	TextColor3 = Theme.white,
+	TextSize = 18,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	ZIndex = 6,
+})
+Theme.outline(levelText)
+-- experience is a hairline under the grip side of the blade, it matters between fights and not in them
+local xpFill = make("Frame", {
+	Name = "Xp",
+	BackgroundColor3 = Theme.gold,
+	BorderSizePixel = 0,
+	Position = UDim2.fromOffset(GRIP + 4, if Features.Combat then 40 else 33),
+	Size = UDim2.fromOffset(0, 2),
+}, sword)
+
+local function raceStone()
+	local race = Races[(player:GetAttribute("Race") or "") :: string]
+	local c = race and race.colour
+	gem.BackgroundColor3 = if c then Color3.fromRGB(c[1], c[2], c[3]) else Theme.chart
+end
+player:GetAttributeChangedSignal("Race"):Connect(raceStone)
+raceStone()
+
+-- minimap, a cut corner of the survey sheet: double frame, north mark, the name of the place on a strip
+local gui = Theme.screen("Hud", 3)
+local SIZE, VIEW = 156, 130 -- pixels across, studs from centre to edge
+local SCALE = SIZE / (VIEW * 2)
+local chart = make("Frame", { Name = "Minimap", BackgroundTransparency = 1, Size = UDim2.fromOffset(SIZE, SIZE) }, gui)
+local chartScale = make("UIScale", {}, chart)
+local clip = make("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Theme.night,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+}, chart)
+Theme.border(clip, Theme.night, 3)
+local rim = make("Frame", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(3, 3),
+	Size = UDim2.new(1, -6, 1, -6),
+	ZIndex = 3,
+}, chart)
+Theme.border(rim, Theme.panel, 1.2)
+local scroll = MapImage.minimap(clip, SCALE, SIZE)
+local north = Theme.diamond(chart, UDim2.new(0.5, 0, 0, 2), 22, Theme.night, 4)
+Theme.border(north, Theme.panel, 1.2)
+-- on a phone the stone alone points north, the letter would be too small to read
+Theme.text(chart, {
+	Visible = not Theme.compact(),
+	AnchorPoint = CENTRE,
+	Position = UDim2.new(0.5, 0, 0, 2),
+	Size = UDim2.fromOffset(20, 16),
+	Text = "N",
+	TextColor3 = Theme.white,
+	TextSize = 13,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	ZIndex = 5,
+})
+local place = Theme.text(gui, {
+	Name = "Place",
+	Size = UDim2.fromOffset(240, 18),
+	TextColor3 = Theme.white,
+	TextSize = 15,
+})
+Theme.outline(place)
+
+local function dot(colour: Color3, size: number, z: number, square: boolean?): Frame
+	local d = make("Frame", {
+		AnchorPoint = CENTRE,
+		BackgroundColor3 = colour,
+		BorderSizePixel = 0,
+		Rotation = if square then 45 else 0,
+		Size = UDim2.fromOffset(size, size),
+		Visible = false,
+		ZIndex = z,
+	}, chart)
+	if not square then
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
+	end
+	make("UIStroke", { Color = Theme.deep, Thickness = 1 }, d)
+	return d
+end
+local pools: { [string]: { Frame } } = { mob = {}, npc = {}, player = {} }
+-- enemies are square, people are round, so the two can be told apart without the colour
+local STYLE: { [string]: { any } } = {
+	mob = { Theme.danger, 7, true },
+	npc = { Theme.panel, 7, false },
+	player = { Theme.mana, 8, false },
+}
+-- you: a small blade that points where you look
+local me = make("Frame", {
+	AnchorPoint = CENTRE,
+	BackgroundTransparency = 1,
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(20, 20),
+	ZIndex = 5,
+}, chart)
+for _, layer in { { 4, Theme.deep }, { 0, Theme.white } } :: { any } do
+	local grow, tone = layer[1], layer[2]
+	Theme.diamond(me, UDim2.fromOffset(10, 6), 11 + grow, tone)
+	make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = tone,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.fromOffset(4 + grow / 2, 11 + grow / 2),
+	}, me)
+end
+local goalDot = dot(Theme.gold, 10, 4, true)
+
+local function arrange()
+	local compact, touch, scale = Theme.compact(), Theme.touch(), Theme.hudScale()
+	swordScale.Scale = if compact then 1 else scale * (if touch then 0.95 else 1.1)
+	sword.Size = UDim2.fromOffset((if compact then 194 else LONG) + GRIP, 44)
+	if compact then
+		-- beside Roblox's own buttons, which end 164 px from the left
+		sword.AnchorPoint, sword.Position = Vector2.zero, UDim2.fromOffset(180, 8)
+		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.fromOffset(6, 10)
+		chartScale.Scale = 84 / SIZE
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(98, 4)
+		place.TextXAlignment = Enum.TextXAlignment.Left
+	elseif touch then
+		-- the thumbs hold the lower corners of a tablet
+		sword.AnchorPoint, sword.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -20)
+		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.fromOffset(16, 20)
+		chartScale.Scale = 1
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(16, 26 + SIZE)
+		place.TextXAlignment = Enum.TextXAlignment.Left
+	else
+		sword.AnchorPoint, sword.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -12)
+		chart.AnchorPoint, chart.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -18)
+		chartScale.Scale = scale
+		place.AnchorPoint, place.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -34 - SIZE * scale)
+		place.TextXAlignment = Enum.TextXAlignment.Left
 	end
 end
+Theme.onDevice(arrange)
+player:GetAttributeChangedSignal("UIOpen"):Connect(function()
+	local open = player:GetAttribute("UIOpen") == true
+	-- on a phone a window needs the room, elsewhere the hud stays behind the shade
+	gui.Enabled = not (open and Theme.compact())
+end)
 
--- the health bar steps down to a thinner tail, leaving room for its numbers underneath
-local healthWidths = slant(300, 24)
-for i = 14, #healthWidths do
-	healthWidths[i] = 176 - (i - 14)
-end
-local healthBar = bar(healthWidths, 9, Theme.health, "HP", 21, 394)
--- mana only pays for skills, which are in the lab while the main game has no combat
-local manaBar = if Features.Combat then bar(slant(278, 11), 42, Theme.mana, "MP", 54, 372) else nil
-rows(panel, 418, 9, slant(16, 14), Theme.accent, 3)
-
-local xpBack = make("Frame", {
-	Position = UDim2.fromOffset(LEFT + 58, TOP + 77),
-	Size = UDim2.fromOffset(362, 2),
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.4,
-	BorderSizePixel = 0,
-}, gui)
-local xpFill =
-	make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, xpBack)
-
--- stamina: a thin white line under the character that drains in from both ends
-local staminaGui = screen("Stamina", 3, true)
-local LINE = 360
-local holder = make("CanvasGroup", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.72),
-	Size = UDim2.fromOffset(LINE, 9),
-	BackgroundTransparency = 1,
-	GroupTransparency = 1,
-}, staminaGui)
-local function line(height: number, colour: Color3, transparency: number, z: number): Frame
-	local f = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = colour,
-		BackgroundTransparency = transparency,
-		BorderSizePixel = 0,
-		ZIndex = z,
-	}, holder)
-	-- needle tips
-	make("UIGradient", {
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.07, 0),
-			NumberSequenceKeypoint.new(0.93, 0),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	}, f)
-	return f
-end
-line(1, Color3.new(1, 1, 1), 0.7, 1) -- the spent part stays as a faint hairline
-local shadow = line(5, Color3.new(0, 0, 0), 0.65, 2)
-local fill = line(3, Color3.new(1, 1, 1), 0, 3)
-local fullSince = 0
-local function stamina(value: number, dt: number)
-	local ratio = math.clamp(value / 100, 0, 1)
-	fill.Size = UDim2.new(ratio, 0, 0, 3)
-	shadow.Size = UDim2.new(ratio, 0, 0, 5)
-	fill.BackgroundColor3 = if ratio < 0.25 then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
-	-- out of the way once it has been full for a moment
-	fullSince = if ratio >= 0.995 then fullSince + dt else 0
-	local want = if fullSince > 0.8 then 1 else 0
-	holder.GroupTransparency += (want - holder.GroupTransparency) * math.min(1, dt * 10)
-end
-
--- screen edge tint for damage, healing and level ups
-local fx = screen("ScreenEffects", 1, false)
-fx.IgnoreGuiInset = true
+-- the edges of the screen for low health and level ups. They end well before the middle, where enemies are
+local fx = Theme.screen("ScreenEffects", 1, { ScreenInsets = Enum.ScreenInsets.None })
 local edges: { Frame } = {}
-for _, side in { { 0, 0, 1, 0.22, 90 }, { 0, 0.78, 1, 0.22, 270 }, { 0, 0, 0.18, 1, 0 }, { 0.82, 0, 0.18, 1, 180 } } do
-	local edge = make("Frame", {
+for _, side in { { 0, 0, 1, 0.16, 90 }, { 0, 0.84, 1, 0.16, 270 }, { 0, 0, 0.11, 1, 0 }, { 0.89, 0, 0.11, 1, 180 } } do
+	local e = make("Frame", {
 		Position = UDim2.fromScale(side[1], side[2]),
 		Size = UDim2.fromScale(side[3], side[4]),
 		BorderSizePixel = 0,
 		BackgroundColor3 = Theme.danger,
 		BackgroundTransparency = 1,
-		Active = false,
 	}, fx)
 	make("UIGradient", {
 		Rotation = side[5],
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
-	}, edge)
-	table.insert(edges, edge)
+	}, e)
+	table.insert(edges, e)
 end
 local tint, tintColour = 0, Theme.danger
 local function flash(colour: Color3, strength: number)
 	tint, tintColour = math.max(tint, strength), colour
 end
 
--- dot cursor, and the locked crosshair: dot, four chevrons and a slowly turning ring
-local cursorGui = screen("Cursor", 20, false)
-cursorGui.IgnoreGuiInset = true
+local cursorGui = Theme.screen("Cursor", 20, { ScreenInsets = Enum.ScreenInsets.None })
 local cursor = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
+	AnchorPoint = CENTRE,
 	Size = UDim2.fromOffset(7, 7),
-	BackgroundColor3 = Color3.new(1, 1, 1),
+	BackgroundColor3 = Theme.white,
 	BorderSizePixel = 0,
 }, cursorGui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, cursor)
-make("UIStroke", { Color = Color3.fromRGB(20, 20, 26), Thickness = 1.5, Transparency = 0.25 }, cursor)
-
-local USE_CROSSHAIR = false -- the dynamic crosshair is parked; the plain dot is back
-local CROSS = 104
-local function pic(id: number): string
-	return if id > 0 then `rbxassetid://{id}` else ""
-end
-local crosshair = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(CROSS, CROSS),
-	BackgroundTransparency = 1,
-	Visible = false,
-}, cursorGui)
-local function layer(id: number): ImageLabel
-	return make("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Image = pic(id),
-	}, crosshair)
-end
-local turning = layer(UiArt.crosshairDiamond)
-layer(UiArt.crosshairCore)
-local arrows: { ImageLabel } = {}
-for k = 0, 3 do
-	local arm = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Rotation = k * 90,
-	}, crosshair)
-	table.insert(
-		arrows,
-		make("ImageLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Image = pic(UiArt.crosshairChevron),
-		}, arm)
-	)
-end
-local ringAngle = 0
--- springs give the crosshair a bounce: it overshoots and settles instead of easing out
-local spread, spreadSpeed = 0, 0
-local lastState = Enum.HumanoidStateType.None
+make("UIStroke", { Color = Theme.deep, Thickness = 1.5, Transparency = 0.25 }, cursor)
 
 -- guide: chevrons along the road and a marker over the destination
 local trail = make("Folder", { Name = "GuideTrail" }, workspace)
@@ -404,7 +350,7 @@ local function chevron(): { BasePart }
 				CanTouch = false,
 				CastShadow = false,
 				Material = Enum.Material.Neon,
-				Color = Theme.accent,
+				Color = Theme.gold,
 				Size = Vector3.new(0.35, 0.12, 2),
 				Transparency = 1,
 			}, trail)
@@ -426,14 +372,13 @@ local board = make(
 	{ Size = UDim2.fromOffset(180, 46), AlwaysOnTop = true, StudsOffsetWorldSpace = Vector3.new(0, 9, 0) },
 	beacon
 )
-local boardText = make("TextLabel", {
-	BackgroundTransparency = 1,
+local boardText = Theme.text(board, {
 	Size = UDim2.fromScale(1, 1),
-	Font = Enum.Font.GothamBold,
-	TextSize = 15,
-	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0.1,
-}, board)
+	TextColor3 = Theme.white,
+	TextSize = 16,
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
+Theme.outline(boardText)
 
 local character: Progression.Profile? = nil
 local goal: Guide.Target? = nil
@@ -457,14 +402,17 @@ local function replan()
 end
 
 local lastLevel: number? = nil
+local levelUntil = 0
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	character = snapshot.character
 	local p = snapshot.character :: Progression.Profile
-	levelText.Text = `LV: {p.level}`
-	xpFill.Size = UDim2.fromScale(math.clamp(p.xp / Progression.xpToNext(p.level), 0, 1), 1)
+	levelText.Text = tostring(p.level)
+	local ratio = math.clamp(p.xp / Progression.xpToNext(p.level), 0, 1)
+	xpFill.Size = UDim2.new(ratio, -ratio * (GRIP + 80), 0, 2)
 	if lastLevel and p.level > lastLevel then
-		flash(Theme.accent, 0.9)
-		place.Text = "LEVEL UP!"
+		flash(Theme.gold, 0.9)
+		place.Text = `Level {p.level}`
+		levelUntil = os.clock() + 2.5
 	end
 	lastLevel = p.level
 	replan()
@@ -477,7 +425,8 @@ task.spawn(function()
 	end
 end)
 
-local lastHealth, lastMana = 100, 100
+local lastHealth, lastMax = 100, 100
+local lostSum, lostTil, struckAt = 0, 0, -1
 local slow = 0
 local function place3(name: string, list: { Vector3 }, from: Vector3)
 	local pool = pools[name]
@@ -488,7 +437,7 @@ local function place3(name: string, list: { Vector3 }, from: Vector3)
 			used += 1
 			local d = pool[used]
 			if not d then
-				d = dot(STYLE[name][1] :: Color3, STYLE[name][2] :: number, 3)
+				d = dot(STYLE[name][1], STYLE[name][2], 3, STYLE[name][3])
 				pool[used] = d
 			end
 			d.Position = UDim2.fromOffset(SIZE / 2 + dx, SIZE / 2 + dz)
@@ -500,61 +449,22 @@ local function place3(name: string, list: { Vector3 }, from: Vector3)
 	end
 end
 
-local function areaName(position: Vector3): string
-	for _, area in Map.homelands do
-		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
-			return area.name
-		end
-	end
-	for _, area in Map.areas do
-		if (position.X - area.x) ^ 2 + (position.Z - area.z) ^ 2 < area.r ^ 2 then
-			return if area.levels then `{area.name}  Lv {area.levels}` else area.name
-		end
-	end
-	return "Verdant Sanctuary"
-end
-
-UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
-		spreadSpeed += 5
-	end
-end)
-
 -- the arms all start hidden; the walk below is skipped while there is no goal and they are still hidden
 local chevronsHidden = true
 
 -- properties below are only written when the value differs, so an unchanged HUD costs no writes
 RunService.PreRender:Connect(function(dt: number)
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-	local cursorShown = mouse and not (held and USE_CROSSHAIR)
-	if cursor.Visible ~= cursorShown then
-		cursor.Visible = cursorShown
-	end
-	local crosshairShown = mouse and held and USE_CROSSHAIR
-	if crosshair.Visible ~= crosshairShown then
-		crosshair.Visible = crosshairShown
+	if cursor.Visible ~= mouse then
+		cursor.Visible = mouse
 	end
 	if UserInputService.MouseIconEnabled ~= not mouse then
 		UserInputService.MouseIconEnabled = not mouse
 	end
 	if mouse then
+		local held = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
 		local at = if held then workspace.CurrentCamera.ViewportSize / 2 else UserInputService:GetMouseLocation()
 		cursor.Position = UDim2.fromOffset(at.X, at.Y)
-		crosshair.Position = UDim2.fromOffset(at.X, at.Y)
-	end
-	if crosshair.Visible then
-		local rush = (player:GetAttribute("Rush") or 0) :: number
-		local step = math.min(dt, 1 / 30)
-		spreadSpeed += (230 * (rush * 1.4 - spread) - 9 * spreadSpeed) * step
-		spread += spreadSpeed * step
-		ringAngle = (ringAngle + dt * (16 + math.abs(spreadSpeed) * 22 + rush * 60)) % 360
-		turning.Rotation = ringAngle
-		local grow = 1 + math.max(-0.2, spread) * 0.16
-		turning.Size = UDim2.fromScale(grow, grow)
-		for _, tip in arrows do
-			tip.Position = UDim2.new(0.5, 0, 0.5, -spread * 9)
-		end
 	end
 
 	local char = player.Character
@@ -563,36 +473,54 @@ RunService.PreRender:Connect(function(dt: number)
 	if not (root and hum) then
 		return
 	end
-	local state = hum:GetState()
-	if state ~= lastState then
-		if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Landed then
-			spreadSpeed += if state == Enum.HumanoidStateType.Landed then 7 else 4
-		end
-		lastState = state
-	end
 	local position, look = root.Position, root.CFrame.LookVector
 	scroll(position.X, position.Z)
 	me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 
-	local mana = player:GetAttribute("Mana") or 100
-	healthBar(hum.Health, hum.MaxHealth, dt)
-	if manaBar then
-		manaBar(mana, player:GetAttribute("MaxMana") or 100, dt)
+	setHealth(hum.Health / math.max(hum.MaxHealth, 1), dt)
+	local words = `{math.ceil(hum.Health)} / {math.floor(hum.MaxHealth)}`
+	if healthText.Text ~= words then
+		healthText.Text = words
 	end
-	stamina(player:GetAttribute("Stamina") or 100, dt)
+	if setMana then
+		setMana((player:GetAttribute("Mana") or 100) / math.max(player:GetAttribute("MaxMana") or 100, 1), dt)
+	end
+	local breath = math.clamp((player:GetAttribute("Stamina") or 100) / 100, 0, 1)
+	setStamina(breath, dt)
+	-- under a quarter there is no breath left for a roll
+	local tired = if breath < 0.25 then Theme.danger else Theme.stamina
+	if staminaFill.BackgroundColor3 ~= tired then
+		staminaFill.BackgroundColor3 = tired
+	end
 
-	if player:GetAttribute("Effects") ~= false then
-		if hum.Health < lastHealth - 0.5 then
-			flash(Theme.danger, math.clamp((lastHealth - hum.Health) / hum.MaxHealth * 4, 0.35, 0.9))
-		end
-		if mana < lastMana - 5 then
-			flash(Theme.mana, 0.3)
+	-- the wash over the edges of the screen for a blow is HurtView's, here the blade itself tells it
+	local now = os.clock()
+	local share = hum.Health / math.max(hum.MaxHealth, 1)
+	if hum.Health < lastHealth - 0.5 and hum.MaxHealth == lastMax then
+		lostSum = (if now < lostTil then lostSum else 0) + lastHealth - hum.Health
+		lostTil = now + 0.9
+		lost.Text = `-{math.max(1, math.round(lostSum))}`
+		struckAt = now
+	end
+	lastHealth, lastMax = hum.Health, hum.MaxHealth
+	if now < lostTil then
+		lost.Visible = true
+		lost.Position = UDim2.new(math.clamp(share, 0.08, 0.95), 0, 0, if Theme.compact() then 74 else -5)
+	elseif lost.Visible then
+		lost.Visible = false
+	end
+	local low = hum.Health > 0 and share < LOW
+	local beat = if GuiService.ReducedMotionEnabled then 0 else math.sin(now * 5)
+	local blow = math.clamp(1 - (now - struckAt) / 0.35, 0, 1)
+	healthSteel.BackgroundColor3 = Theme.steel:Lerp(Theme.danger, math.max(blow, if low then 0.7 + beat * 0.3 else 0))
+	healthFill.BackgroundColor3 = if low then Theme.danger:Lerp(Theme.white, 0.12 + beat * 0.12) else Theme.health
+	if chips[1].Visible ~= low then
+		for _, chip in chips do
+			chip.Visible = low
 		end
 	end
-	lastHealth, lastMana = hum.Health, mana
 	tint = math.max(0, tint - dt * 1.4)
-	local low = hum.Health > 0 and hum.Health < hum.MaxHealth * 0.3
-	local strength = if low then math.max(tint, 0.35 + math.sin(os.clock() * 5) * 0.12) else tint
+	local strength = if low then math.max(tint, 0.35 + beat * 0.12) else tint
 	local edgeColour = if low and tint < 0.05 then Theme.danger else tintColour
 	local edgeClear = 1 - strength * 0.75
 	for _, edge in edges do
@@ -608,7 +536,9 @@ RunService.PreRender:Connect(function(dt: number)
 	if slow > 0.2 then
 		slow = 0
 		replan()
-		place.Text = areaName(position)
+		if os.clock() > levelUntil then
+			place.Text = Place.label(position.X, position.Z)
+		end
 		local mobs, npcs, others = {}, {}, {}
 		local folder = workspace:FindFirstChild("Mobs")
 		for _, model in if folder then folder:GetChildren() else {} do
@@ -645,7 +575,7 @@ RunService.PreRender:Connect(function(dt: number)
 		goalDot.Position = UDim2.fromOffset(SIZE / 2 + shown.X, SIZE / 2 + shown.Y)
 		goalDot.Visible = true
 		beacon.Position = Vector3.new(goal.x, floorAt(goal.x, goal.z), goal.z)
-		boardText.Text = `◆ {goal.label}\n{math.floor(distance * 0.28)}m`
+		boardText.Text = `{goal.label}\n{math.floor(distance * 0.28)} m`
 		board.Enabled = distance > 14
 	else
 		goalDot.Visible, board.Enabled = false, false

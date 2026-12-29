@@ -1,6 +1,7 @@
 --!strict
 -- K: the skill tree. Your race grows in the middle, the other eight stand grey on both sides
 -- a tree starts at the bottom and ends in a god, everything above your rank is still in the dark
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,29 +25,36 @@ local SkillTree = require(Shared.Rules.SkillTree)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Art = require(script.Parent:WaitForChild("SkillArt"))
+local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
+local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
 local CENTRE = Vector2.new(0.5, 0.5)
 local SLOTS = { "Q", "E", "R", "C", "X" }
-local SIZE = Vector2.new(1240, 650)
+-- a phone shows only your own tree, with the picked skill beside it instead of below
+local COMPACT = Theme.compact()
+local SIZE = if COMPACT then Vector2.new(692, 272) else Vector2.new(1240, 650)
 local SIDE, GAP = 90, 6
-local OWN = SIZE.X - 8 * (SIDE + GAP)
+local OWN = if COMPACT then 424 else SIZE.X - 8 * (SIDE + GAP)
 local VIEW_TOP, VIEW_BOTTOM = 112, 538
+if COMPACT then
+	VIEW_TOP, VIEW_BOTTOM = 76, SIZE.Y
+end
 -- distance between two ranks, and the room above the god and below the first skill
 local BAND, ABOVE, BELOW = 150, 96, 62
 local TALL = ABOVE + 175 + 7 * BAND + 118 + BELOW
 
-local TITLE = Enum.Font.Garamond
 local WHITE = Color3.new(1, 1, 1)
-local CREAM = Color3.fromRGB(244, 236, 218)
-local MUTED = Color3.fromRGB(150, 148, 160)
-local GOLD = Color3.fromRGB(232, 194, 116)
-local BRONZE = Color3.fromRGB(122, 100, 66)
-local NIGHT = Color3.fromRGB(10, 10, 18)
-local SLATE = Color3.fromRGB(30, 31, 42)
-local ASH = Color3.fromRGB(86, 88, 100)
-local WARN = Color3.fromRGB(255, 132, 110)
+-- the night side of the survey sheet, gold only for what is learned
+local CREAM = Theme.panel
+local MUTED = Color3.fromRGB(158, 170, 184)
+local GOLD = Theme.gold
+local BRONZE = Theme.chart
+local NIGHT = Theme.deep
+local SLATE = Theme.night
+local ASH = Theme.chart
+local WARN = Color3.fromRGB(255, 142, 118)
 
 local AMBER, FIRE, ROSE = Color3.fromRGB(206, 150, 40), Color3.fromRGB(226, 104, 36), Color3.fromRGB(198, 56, 110)
 local RED, GREEN, BLUE = Color3.fromRGB(196, 62, 52), Color3.fromRGB(64, 156, 78), Color3.fromRGB(52, 118, 206)
@@ -169,18 +177,12 @@ local function tintOf(race: string): Color3
 end
 
 local function heading(parent: Instance, props: { [string]: any }): TextLabel
-	props.Font = props.Font or TITLE
 	props.TextColor3 = props.TextColor3 or CREAM
 	return Theme.text(parent, props)
 end
 
-local gui = make("ScreenGui", {
-	Name = "SkillTree",
-	ResetOnSpawn = false,
-	DisplayOrder = 6,
-	IgnoreGuiInset = true,
-	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-}, player:WaitForChild("PlayerGui")) :: ScreenGui
+local gui = Theme.screen("SkillTree", 6)
+local behind = Theme.screen("SkillSky", 5, { ScreenInsets = Enum.ScreenInsets.None })
 
 ---------------------------------------------------------------- the sky behind everything
 local sky = make("Frame", {
@@ -189,7 +191,7 @@ local sky = make("Frame", {
 	ClipsDescendants = true,
 	Size = UDim2.fromScale(1, 1),
 	Visible = false,
-}, gui)
+}, behind)
 local skyColour = make("UIGradient", { Rotation = 90 }, sky)
 local clouds: { ImageLabel } = {}
 for i, spot in { { 0.12, 0.2, 900 }, { 0.5, 0.05, 1100 }, { 0.9, 0.3, 950 }, { 0.3, 0.95, 1000 }, { 0.75, 0.9, 1100 } } do
@@ -214,7 +216,7 @@ for i = 1, 70 do
 		Rotation = 45,
 		Size = UDim2.fromOffset(size, size),
 	}, sky)
-	if i % 3 == 0 then
+	if i % 3 == 0 and not GuiService.ReducedMotionEnabled then
 		local info = TweenInfo.new(
 			random:NextNumber(1.2, 3),
 			Enum.EasingStyle.Sine,
@@ -227,17 +229,21 @@ for i = 1, 70 do
 	end
 end
 
-local window = Screens.window(gui, SIZE, true)
+local window = Screens.window(gui, SIZE)
 window.BackgroundTransparency = 1
 local windowEdge = window:FindFirstChildOfClass("UIStroke")
 if windowEdge then
 	windowEdge:Destroy()
 end
+local drawnLines = window:FindFirstChild("Lines")
+if drawnLines then
+	drawnLines:Destroy()
+end
 local windowScale = window:FindFirstChildOfClass("UIScale") :: UIScale
 local sealHold = make("Frame", {
 	AnchorPoint = CENTRE,
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(SIZE.X / 2, 330),
+	Position = UDim2.fromOffset(if COMPACT then OWN / 2 else SIZE.X / 2, if COMPACT then 170 else 330),
 	Size = UDim2.fromOffset(1, 1),
 }, window)
 
@@ -245,15 +251,16 @@ local function button(parent: Instance, props: { [string]: any }): TextButton
 	local b = make("TextButton", {
 		BackgroundColor3 = SLATE,
 		BorderSizePixel = 0,
-		Font = Enum.Font.GothamBold,
+		FontFace = Theme.DISPLAY,
+		AutoButtonColor = false,
 		TextColor3 = CREAM,
 		TextSize = 13,
 	})
 	for key, value in props do
 		b[key] = value
 	end
-	make("UICorner", { CornerRadius = UDim.new(0, 5) }, b)
 	b.Parent = parent
+	Theme.press(b)
 	return b
 end
 -- the gold line around everything you can press
@@ -292,21 +299,17 @@ local function ornament(parent: Instance, y: number, width: number, colour: Colo
 end
 
 ---------------------------------------------------------------- top: who you are and what is next
-local crestLight = Art.glow(window, UDim2.fromOffset(44, 46), 130, GOLD, 0.5, 1)
-local portrait = Art.circle(window, Vector2.new(44, 46), 66, { BackgroundColor3 = NIGHT, ZIndex = 3 })
-trim(portrait, GOLD, 2.5)
-local outer = Art.circle(window, Vector2.new(44, 46), 78, { BackgroundTransparency = 1, ZIndex = 3 })
-trim(outer, BRONZE, 1.5)
-for i = 0, 3 do
-	local a = math.rad(i * 90)
-	Art.diamond(
-		window,
-		Vector2.new(44 + math.cos(a) * 39, 46 + math.sin(a) * 39),
-		8,
-		1,
-		{ BackgroundColor3 = GOLD, ZIndex = 4 }
-	)
-end
+local crest = make("Frame", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(6, 6),
+	Size = UDim2.fromOffset(80, 80),
+	Visible = not COMPACT,
+	ZIndex = 3,
+}, window)
+local crestLight = Art.glow(crest, UDim2.fromOffset(40, 40), 130, GOLD, 0.5, 1)
+trim(Theme.diamond(crest, UDim2.fromOffset(40, 40), 84, NIGHT, 2), BRONZE, 1.5)
+local portrait = Art.circle(crest, Vector2.new(40, 40), 50, { BackgroundColor3 = NIGHT, ZIndex = 3 })
+trim(portrait, GOLD, 2)
 local face = make("ImageLabel", {
 	BackgroundTransparency = 1,
 	Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`,
@@ -314,23 +317,24 @@ local face = make("ImageLabel", {
 }, portrait)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, face)
 local title = heading(window, {
-	TextSize = 34,
-	Position = UDim2.fromOffset(98, 12),
-	Size = UDim2.fromOffset(340, 36),
+	TextSize = if COMPACT then 19 else 32,
+	Position = if COMPACT then UDim2.fromOffset(4, 0) else UDim2.fromOffset(98, 12),
+	Size = UDim2.fromOffset(if COMPACT then 270 else 340, if COMPACT then 24 else 36),
 	ZIndex = 3,
 })
 local points = heading(window, {
 	TextColor3 = GOLD,
-	TextSize = 20,
-	Position = UDim2.fromOffset(98, 48),
-	Size = UDim2.fromOffset(340, 24),
+	TextSize = if COMPACT then 16 else 19,
+	TextXAlignment = if COMPACT then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
+	Position = if COMPACT then UDim2.fromOffset(OWN - 144, 0) else UDim2.fromOffset(98, 48),
+	Size = UDim2.fromOffset(if COMPACT then 140 else 340, 24),
 	ZIndex = 3,
 })
 
 local journey = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(SIZE.X / 2, 4),
+	Position = if COMPACT then UDim2.fromOffset(OWN / 2, -8) else UDim2.fromOffset(SIZE.X / 2, 4),
 	Size = UDim2.fromOffset(OWN, 84),
 	ZIndex = 3,
 }, window)
@@ -339,6 +343,8 @@ local nextName = heading(journey, {
 	TextXAlignment = Enum.TextXAlignment.Center,
 	Position = UDim2.fromOffset(0, 2),
 	Size = UDim2.new(1, 0, 0, 24),
+	-- the bars below say the same, a phone has no line to spare
+	Visible = not COMPACT,
 })
 type Meter = { frame: Frame, fill: Frame, text: TextLabel }
 local meters: { Meter } = {}
@@ -350,13 +356,11 @@ for i = 1, 3 do
 		Size = UDim2.fromOffset(140, 22),
 		ClipsDescendants = true,
 	}, journey)
-	make("UICorner", { CornerRadius = UDim.new(0, 4) }, frame)
 	trim(frame, BRONZE, 1)
 	local fill = make("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, frame)
-	make("UICorner", { CornerRadius = UDim.new(0, 4) }, fill)
 	local text = Theme.text(frame, {
 		TextColor3 = CREAM,
-		TextSize = 12,
+		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
@@ -366,17 +370,12 @@ end
 local rise = button(journey, {
 	Name = "Rise",
 	AnchorPoint = Vector2.new(0.5, 0),
-	BackgroundColor3 = WHITE,
-	Font = TITLE,
-	TextColor3 = Color3.fromRGB(48, 30, 8),
-	TextSize = 24,
-	Position = UDim2.new(0.5, 0, 0, 28),
-	Size = UDim2.fromOffset(270, 42),
+	BackgroundColor3 = GOLD,
+	TextColor3 = NIGHT,
+	TextSize = if COMPACT then 18 else 22,
+	Position = UDim2.new(0.5, 0, 0, if COMPACT then 34 else 28),
+	Size = UDim2.fromOffset(280, if COMPACT then 28 else 44),
 })
-make("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(255, 232, 160), Color3.fromRGB(226, 164, 62)),
-	Rotation = 90,
-}, rise)
 local riseEdge = trim(rise, WHITE, 2)
 TweenService:Create(
 	riseEdge,
@@ -384,23 +383,25 @@ TweenService:Create(
 	{ Transparency = 0.8 }
 ):Play()
 
+-- two buttons for testing, never in the published game
+local TESTING = RunService:IsStudio() and not COMPACT
 local change = button(window, {
 	Name = "ChangeRace",
 	Text = "Change race (test)",
-	TextSize = 12,
+	TextSize = 14,
 	Position = UDim2.fromOffset(SIZE.X - 322, 20),
 	Size = UDim2.fromOffset(136, 34),
-	Visible = RunService:IsStudio(),
+	Visible = TESTING,
 	ZIndex = 3,
 })
 trim(change, BRONZE, 1)
 local maxed = button(window, {
 	Name = "MaxTree",
 	Text = "Max everything (test)",
-	TextSize = 12,
+	TextSize = 14,
 	Position = UDim2.fromOffset(SIZE.X - 322, 58),
 	Size = UDim2.fromOffset(136, 28),
-	Visible = RunService:IsStudio(),
+	Visible = TESTING,
 	ZIndex = 5,
 })
 trim(maxed, GOLD, 1.5)
@@ -409,20 +410,21 @@ maxed.Activated:Connect(function()
 end)
 local reset = button(window, {
 	Name = "Reset",
-	Position = UDim2.fromOffset(SIZE.X - 178, 20),
-	Size = UDim2.fromOffset(126, 34),
+	TextSize = 15,
+	Position = if COMPACT then UDim2.fromOffset(OWN + 10, 0) else UDim2.fromOffset(SIZE.X - 188, 16),
+	Size = UDim2.fromOffset(if COMPACT then 150 else 130, if COMPACT then 40 else 44),
 	ZIndex = 3,
 })
 trim(reset, BRONZE, 1)
 local close = button(window, {
 	Name = "Close",
-	Text = "X",
-	TextSize = 16,
-	Position = UDim2.fromOffset(SIZE.X - 44, 20),
-	Size = UDim2.fromOffset(38, 34),
+	Text = "",
+	Position = if COMPACT then UDim2.fromOffset(SIZE.X - 44, 0) else UDim2.fromOffset(SIZE.X - 48, 16),
+	Size = UDim2.fromOffset(44, if COMPACT then 40 else 44),
 	ZIndex = 3,
 })
-trim(close, GOLD, 1.5)
+trim(close, BRONZE, 1)
+Glyph.draw(close, "close", 18, CREAM, SLATE)
 
 ---------------------------------------------------------------- middle: the nine trees
 local heads = make("Frame", {
@@ -436,7 +438,7 @@ local view = make("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	Position = UDim2.fromOffset(0, VIEW_TOP),
-	Size = UDim2.fromOffset(SIZE.X + 8, VIEW_BOTTOM - VIEW_TOP),
+	Size = UDim2.fromOffset(if COMPACT then OWN + 6 else SIZE.X + 8, VIEW_BOTTOM - VIEW_TOP),
 	CanvasSize = UDim2.fromOffset(0, TALL),
 	ScrollingDirection = Enum.ScrollingDirection.Y,
 	ScrollBarThickness = 4,
@@ -452,39 +454,51 @@ local dock = make("Frame", {
 	BackgroundColor3 = WHITE,
 	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(0, VIEW_BOTTOM + 8),
-	Size = UDim2.fromOffset(SIZE.X, SIZE.Y - VIEW_BOTTOM - 10),
+	Position = if COMPACT then UDim2.fromOffset(OWN + 12, 48) else UDim2.fromOffset(0, VIEW_BOTTOM + 8),
+	Size = if COMPACT
+		then UDim2.fromOffset(SIZE.X - OWN - 16, SIZE.Y - 52)
+		else UDim2.fromOffset(SIZE.X, SIZE.Y - VIEW_BOTTOM - 10),
 	ZIndex = 4,
 }, window)
-make("UICorner", { CornerRadius = UDim.new(0, 8) }, dock)
 local dockColour = make("UIGradient", { Rotation = 0 }, dock)
 trim(dock, BRONZE, 1.5)
 for _, corner in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
-	local gem = Art.diamond(dock, Vector2.zero, 10, 1, { BackgroundColor3 = GOLD, ZIndex = 3 })
+	local gem = Art.diamond(dock, Vector2.zero, 10, 1, { BackgroundColor3 = BRONZE, ZIndex = 3 })
 	gem.Position = UDim2.fromScale(corner[1], corner[2])
 end
-local sampleLight = Art.glow(dock, UDim2.fromOffset(60, 52), 150, GOLD, 0.6, 1)
-local sample = make("Frame", {
+local sampleLight = Art.glow(
+	dock,
+	UDim2.fromOffset(if COMPACT then 28 else 60, if COMPACT then 28 else 52),
+	if COMPACT then 80 else 150,
+	GOLD,
+	0.6,
+	1
+)
+local sampleHold = make("Frame", {
 	AnchorPoint = CENTRE,
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(60, 52),
+	Position = if COMPACT then UDim2.fromOffset(28, 28) else UDim2.fromOffset(60, 52),
 	Size = UDim2.fromOffset(80, 80),
 	ZIndex = 2,
 }, dock)
+make("UIScale", { Scale = if COMPACT then 0.56 else 1 }, sampleHold)
+local sample = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, sampleHold)
 local name = heading(dock, {
-	TextSize = 28,
-	Position = UDim2.fromOffset(120, 6),
-	Size = UDim2.fromOffset(400, 32),
+	TextSize = if COMPACT then 18 else 26,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Position = if COMPACT then UDim2.fromOffset(58, 6) else UDim2.fromOffset(120, 6),
+	Size = UDim2.fromOffset(if COMPACT then 186 else 400, if COMPACT then 22 else 32),
 })
 local kind = Theme.text(dock, {
-	TextSize = 12,
-	Position = UDim2.fromOffset(120, 38),
-	Size = UDim2.fromOffset(400, 15),
+	TextSize = 14,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Position = if COMPACT then UDim2.fromOffset(58, 28) else UDim2.fromOffset(120, 38),
+	Size = UDim2.fromOffset(if COMPACT then 186 else 400, 17),
 })
 local about = Theme.text(dock, {
 	TextColor3 = CREAM,
 	TextSize = 14,
-	Font = Enum.Font.GothamMedium,
+	FontFace = Theme.BODY,
 	TextWrapped = true,
 	TextYAlignment = Enum.TextYAlignment.Top,
 	Position = UDim2.fromOffset(120, 59),
@@ -492,26 +506,48 @@ local about = Theme.text(dock, {
 })
 local facts = Theme.text(dock, {
 	TextColor3 = CREAM,
-	TextSize = 13,
+	TextSize = 14,
 	RichText = true,
-	LineHeight = 1.2,
+	LineHeight = if COMPACT then 1 else 1.2,
 	Position = UDim2.fromOffset(548, 4),
 	Size = UDim2.fromOffset(330, 94),
 })
+if COMPACT then
+	-- an attack can have eight lines to say, so they scroll between the name and the button
+	local reader = make("ScrollingFrame", {
+		Active = true,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		Position = UDim2.fromOffset(12, 50),
+		ScrollBarImageColor3 = BRONZE,
+		ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Size = UDim2.fromOffset(238, 92),
+	}, dock)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, reader)
+	for i, text in { about, facts } do
+		text.AutomaticSize = Enum.AutomaticSize.Y
+		text.LayoutOrder = i
+		text.Size = UDim2.fromOffset(226, 0)
+		text.TextWrapped = true
+		text.Parent = reader
+	end
+end
 local hint = Theme.text(dock, {
-	TextSize = 13,
+	TextSize = if COMPACT then 14 else 15,
 	TextColor3 = MUTED,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(888, 4),
-	Size = UDim2.fromOffset(336, 40),
+	Position = if COMPACT then UDim2.fromOffset(8, 142) else UDim2.fromOffset(888, 4),
+	Size = UDim2.fromOffset(if COMPACT then 236 else 336, if COMPACT then 34 else 40),
 })
 local learn = button(dock, {
 	Name = "Unlock",
-	Font = TITLE,
-	TextSize = 22,
-	Position = UDim2.fromOffset(946, 48),
-	Size = UDim2.fromOffset(220, 42),
+	TextSize = 18,
+	Position = if COMPACT then UDim2.fromOffset(16, 178) else UDim2.fromOffset(946, 48),
+	Size = UDim2.fromOffset(220, if COMPACT then 36 else 44),
 })
 local learnEdge = trim(learn, GOLD, 1.5)
 local slotButtons: { [string]: TextButton } = {}
@@ -520,8 +556,10 @@ for i, slot in SLOTS do
 		Name = "Slot" .. slot,
 		Text = slot,
 		TextSize = 17,
-		Position = UDim2.fromOffset(946 + (i - 1) * 57, 48),
-		Size = UDim2.fromOffset(49, 42),
+		Position = if COMPACT
+			then UDim2.fromOffset(8 + (i - 1) * 48, 178)
+			else UDim2.fromOffset(946 + (i - 1) * 57, 48),
+		Size = UDim2.fromOffset(if COMPACT then 44 else 49, if COMPACT then 36 else 44),
 	})
 	trim(slotButtons[slot], BRONZE, 1)
 end
@@ -529,15 +567,14 @@ end
 -- a short message over the tree, for things that cannot be done yet
 local notice = make("CanvasGroup", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	BackgroundColor3 = Color3.fromRGB(48, 18, 20),
+	BackgroundColor3 = NIGHT,
 	BorderSizePixel = 0,
 	GroupTransparency = 1,
 	Visible = false,
-	Position = UDim2.fromOffset(SIZE.X / 2, VIEW_BOTTOM - 12),
-	Size = UDim2.fromOffset(520, 54),
+	Position = UDim2.fromOffset(if COMPACT then OWN / 2 else SIZE.X / 2, VIEW_BOTTOM - 12),
+	Size = UDim2.fromOffset(if COMPACT then OWN - 16 else 520, 54),
 	ZIndex = 6,
 }, window)
-make("UICorner", { CornerRadius = UDim.new(0, 8) }, notice)
 trim(notice, WARN, 2)
 local noticeLock = make("Frame", {
 	AnchorPoint = CENTRE,
@@ -545,7 +582,7 @@ local noticeLock = make("Frame", {
 	Position = UDim2.fromOffset(30, 27),
 	Size = UDim2.fromOffset(24, 24),
 }, notice)
-Art.icon(noticeLock, "lock", WARN, Color3.fromRGB(48, 18, 20))
+Art.icon(noticeLock, "lock", WARN, NIGHT)
 local noticeText = Theme.text(notice, {
 	TextColor3 = CREAM,
 	TextSize = 14,
@@ -569,34 +606,6 @@ local function tell(text: string)
 		end
 	end)
 end
-
--- sits on its own layer, or it would cover the window on small screens
-local bar = make(
-	"ScreenGui",
-	{ Name = "SkillButton", ResetOnSpawn = false, DisplayOrder = 3 },
-	player:WaitForChild("PlayerGui")
-)
-local opener = button(bar, {
-	Name = "Open",
-	Text = "Skills",
-	TextSize = 16,
-	BackgroundColor3 = Theme.accent,
-	TextColor3 = WHITE,
-	Position = UDim2.new(1, -236, 0, 8),
-	Size = UDim2.fromOffset(70, 32),
-})
-local unspent = Theme.text(opener, {
-	AnchorPoint = CENTRE,
-	BackgroundColor3 = Theme.danger,
-	BackgroundTransparency = 0,
-	TextColor3 = WHITE,
-	TextSize = 12,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(4, 2),
-	Size = UDim2.fromOffset(24, 18),
-	Visible = false,
-})
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, unspent)
 
 ---------------------------------------------------------------- where everything grows
 local function rowY(rank: number): number
@@ -685,7 +694,7 @@ local function gem(parent: Instance, skill: Skills.Skill, size: number): (Frame,
 	end
 	-- light falls on it from above
 	make("UIGradient", {
-		Color = ColorSequence.new(WHITE, Color3.fromRGB(96, 96, 110)),
+		Color = ColorSequence.new(WHITE, Color3.fromRGB(110, 116, 126)),
 		Rotation = if skill.kind == "attack" then 45 else 90,
 	}, body)
 	return body, trims
@@ -790,7 +799,6 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 	if skill.kind == "upgrade" then
 		numeral = heading(hold, {
 			Text = ROMAN[skill.step] or "",
-			Font = Enum.Font.GothamBold,
 			TextSize = 16,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1),
@@ -818,14 +826,21 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 	local label = heading(lane, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Text = if skill.kind == "upgrade" then "" else skill.name,
-		TextSize = if skill.rank == #Ranks then 24 elseif big then 18 elseif skill.twig then 13 else 15,
+		TextSize = if skill.rank == #Ranks
+			then 22
+			elseif COMPACT and skill.twig then 13
+			elseif big and not COMPACT then 17
+			else 15,
 		TextStrokeColor3 = NIGHT,
 		TextStrokeTransparency = 0.25,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(at.X, at.Y + drop),
-		Size = UDim2.fromOffset(if skill.path == 0 then 320 elseif skill.twig then 84 else 130, 34),
+		Size = UDim2.fromOffset(
+			if skill.path == 0 then 320 elseif skill.twig then 84 elseif COMPACT then 112 else 130,
+			34
+		),
 		ZIndex = 6,
 	})
 	nodes[id] = {
@@ -872,7 +887,7 @@ end
 -- the other races are grey and small, only there to look at
 local function buildSideNode(lane: Frame, id: string, skill: Skills.Skill)
 	local at = place(skill, SIDE)
-	local grey = Color3.fromRGB(74, 76, 88)
+	local grey = Color3.fromRGB(58, 74, 94)
 	for _, parent in skill.requires do
 		local branch = Art.branch(lane, place(Skills[parent], SIDE), at, 1, if skill.path == 2 then 1 else 3)
 		for i, piece in branch.core do
@@ -895,17 +910,17 @@ local function buildSideNode(lane: Frame, id: string, skill: Skills.Skill)
 	}, lane)
 	local middle = Vector2.one * math.max(size + 8, 20) / 2
 	local fill = if attack
-		then Art.diamond(hold, middle, size, 2, { BackgroundColor3 = Color3.fromRGB(92, 94, 108) })
-		else Art.circle(hold, middle, size, { BackgroundColor3 = Color3.fromRGB(64, 66, 78) })
-	marks[id] = { trim(fill, Color3.fromRGB(128, 130, 144), 1) }
+		then Art.diamond(hold, middle, size, 2, { BackgroundColor3 = Color3.fromRGB(78, 96, 118) })
+		else Art.circle(hold, middle, size, { BackgroundColor3 = Color3.fromRGB(50, 64, 82) })
+	marks[id] = { trim(fill, Color3.fromRGB(110, 130, 152), 1) }
 	if skill.rank == #Ranks then
-		Art.icon(iconHolder(hold, 0.62, 3), "crown", Color3.fromRGB(160, 162, 176), Color3.fromRGB(64, 66, 78))
+		Art.icon(iconHolder(hold, 0.62, 3), "crown", Color3.fromRGB(150, 164, 180), Color3.fromRGB(50, 64, 82))
 	end
 	hold.MouseEnter:Connect(function()
-		fill.BackgroundColor3 = Color3.fromRGB(190, 192, 204)
+		fill.BackgroundColor3 = Color3.fromRGB(190, 202, 214)
 	end)
 	hold.MouseLeave:Connect(function()
-		fill.BackgroundColor3 = if attack then Color3.fromRGB(92, 94, 108) else Color3.fromRGB(64, 66, 78)
+		fill.BackgroundColor3 = if attack then Color3.fromRGB(78, 96, 118) else Color3.fromRGB(50, 64, 82)
 	end)
 	hold.Activated:Connect(function()
 		pick(id)
@@ -925,11 +940,11 @@ local function buildLane(race: string, x: number, own: boolean)
 	make("UIGradient", {
 		Color = if own
 			then ColorSequence.new({
-				ColorSequenceKeypoint.new(0, tint:Lerp(NIGHT, 0.62)),
-				ColorSequenceKeypoint.new(0.35, tint:Lerp(NIGHT, 0.84)),
+				ColorSequenceKeypoint.new(0, SLATE:Lerp(tint, 0.22)),
+				ColorSequenceKeypoint.new(0.35, SLATE:Lerp(tint, 0.08)),
 				ColorSequenceKeypoint.new(1, NIGHT),
 			})
-			else ColorSequence.new(Color3.fromRGB(40, 41, 50), Color3.fromRGB(16, 16, 24)),
+			else ColorSequence.new(SLATE, NIGHT),
 		Transparency = NumberSequence.new(if own then 0.25 else 0.5),
 		Rotation = 90,
 	}, lane)
@@ -937,7 +952,7 @@ local function buildLane(race: string, x: number, own: boolean)
 	local head = make("Frame", {
 		Name = race,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(x, 84),
+		Position = UDim2.fromOffset(x, VIEW_TOP - 28),
 		Size = UDim2.fromOffset(width, 28),
 	}, heads)
 	if own then
@@ -946,7 +961,7 @@ local function buildLane(race: string, x: number, own: boolean)
 				AnchorPoint = Vector2.new(0.5, 0),
 				Text = path,
 				TextColor3 = tint:Lerp(CREAM, 0.35),
-				TextSize = 21,
+				TextSize = if COMPACT then 16 else 20,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Position = UDim2.fromOffset(width / 2 + (i - 2) * width * 0.3, -2),
 				Size = UDim2.fromOffset(130, 24),
@@ -956,13 +971,13 @@ local function buildLane(race: string, x: number, own: boolean)
 	else
 		heading(head, {
 			Text = Races[race].name,
-			TextColor3 = Color3.fromRGB(136, 138, 150),
+			TextColor3 = Color3.fromRGB(146, 160, 176),
 			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.new(1, 0, 0, 24),
 		})
 		make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(74, 76, 88),
+			BackgroundColor3 = Color3.fromRGB(58, 74, 94),
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(8, 25),
 			Size = UDim2.new(1, -16, 0, 1),
@@ -1000,7 +1015,7 @@ local function buildLane(race: string, x: number, own: boolean)
 	end
 	-- the dark that lifts a little with every rank
 	local dark = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(8, 8, 14),
+		BackgroundColor3 = NIGHT,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 0),
 		ZIndex = 7,
@@ -1031,8 +1046,8 @@ local function build(race: string)
 	builtFor, selected, veil, edge = race, nil, nil, nil
 	local middle = table.find(order, race)
 	local tint = if middle then tintOf(race) else MUTED
-	skyColour.Color = ColorSequence.new(tint:Lerp(NIGHT, 0.82), NIGHT)
-	dockColour.Color = ColorSequence.new(tint:Lerp(NIGHT, 0.78), Color3.fromRGB(16, 16, 26))
+	skyColour.Color = ColorSequence.new(SLATE:Lerp(tint, 0.1), NIGHT)
+	dockColour.Color = ColorSequence.new(SLATE:Lerp(tint, 0.1), SLATE)
 	crestLight.ImageColor3 = tint
 	for _, cloud in clouds do
 		cloud.ImageColor3 = tint
@@ -1046,7 +1061,8 @@ local function build(race: string)
 	}):Play()
 	seal = disc
 	local x = 0
-	for offset = -4, 4 do
+	local beside = if COMPACT then 0 else 4
+	for offset = -beside, beside do
 		buildLane(order[(middle + offset - 1) % #order + 1], x, offset == 0)
 		x += (if offset == 0 then OWN else SIDE) + GAP
 	end
@@ -1097,7 +1113,7 @@ local function ceremony(over: string, big: string, under: string, colour: Color3
 		Name = "Risen",
 		ResetOnSpawn = false,
 		DisplayOrder = 20,
-		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None,
 	}, player:WaitForChild("PlayerGui"))
 	local sheet = make("CanvasGroup", {
 		AnchorPoint = CENTRE,
@@ -1157,7 +1173,7 @@ end
 local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boolean): string
 	local rows = {}
 	local function row(label: string, value: string)
-		table.insert(rows, `<font color="#96949f">{label}</font>  <b>{value}</b>`)
+		table.insert(rows, `<font color="#9eaab8">{label}</font>  <b>{value}</b>`)
 	end
 	if skill.moveId then
 		local move = Moves[skill.moveId]
@@ -1270,7 +1286,6 @@ local function describe(p: Progression.Profile, id: string)
 	if skill.kind == "upgrade" then
 		heading(sample, {
 			Text = ROMAN[skill.step] or "",
-			Font = Enum.Font.GothamBold,
 			TextSize = 26,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1),
@@ -1301,10 +1316,10 @@ local function describe(p: Progression.Profile, id: string)
 	end
 	local ok, problem = SkillTree.canUnlock(state, p.race, p.level, id)
 	learn.Visible = mine and not owned
-	learn.Text = `Learn  -  {skill.cost} {if skill.cost == 1 then "point" else "points"}`
+	learn.Text = `Learn for {skill.cost} {if skill.cost == 1 then "point" else "points"}`
 	learn.BackgroundColor3 = if ok then GOLD else SLATE
 	learn.TextColor3 = if ok then NIGHT else MUTED
-	learnEdge.Color = if ok then WHITE else BRONZE
+	learnEdge.Color = if ok then GOLD else BRONZE
 	hint.TextColor3 = MUTED
 	if not mine then
 		hint.Text = `Only the {Races[skill.race].name} race can learn this`
@@ -1345,9 +1360,9 @@ local function paintNodes(p: Progression.Profile, fresh: boolean)
 			line.Color = if owned
 				then (if i == 1 then GOLD else GOLD:Lerp(BRONZE, 0.4))
 				elseif ready then BRONZE:Lerp(GOLD, 0.35)
-				else Color3.fromRGB(64, 62, 72)
+				else Color3.fromRGB(58, 74, 94)
 		end
-		local ink = if owned then WHITE elseif ready then CREAM else Color3.fromRGB(112, 112, 128)
+		local ink = if owned then WHITE elseif ready then CREAM else Color3.fromRGB(118, 134, 152)
 		if node.art then
 			Art.icon(node.art, node.look.icon, ink, shade)
 		end
@@ -1368,7 +1383,7 @@ local function paintNodes(p: Progression.Profile, fresh: boolean)
 		local picked = id == selected
 		for _, line in strokes do
 			line.Thickness = if picked then 2.5 else 1
-			line.Color = if picked then WHITE else Color3.fromRGB(128, 130, 144)
+			line.Color = if picked then WHITE else Color3.fromRGB(110, 130, 152)
 		end
 	end
 	-- a branch fills with light once both of its ends are yours
@@ -1383,7 +1398,7 @@ local function paintNodes(p: Progression.Profile, fresh: boolean)
 			piece.BackgroundColor3 = if both
 				then tint:Lerp(WHITE, 0.45)
 				elseif from then BRONZE
-				else Color3.fromRGB(58, 58, 72)
+				else Color3.fromRGB(54, 70, 90)
 		end
 		line.spark.Visible = both
 	end
@@ -1420,7 +1435,7 @@ local function paintJourney(p: Progression.Profile)
 		local row = rows[i]
 		meter.frame.Visible = row ~= nil
 		if row then
-			local wide = if #rows == 1 then 300 else 144
+			local wide = if #rows == 1 then 300 elseif COMPACT then 136 else 144
 			meter.frame.Size = UDim2.fromOffset(wide, 22)
 			meter.frame.Position = UDim2.new(0.5, (i - 1) * (wide + 8) - (#rows * (wide + 8) - 8) / 2, 0, 34)
 			local done = row[2] >= row[3]
@@ -1457,7 +1472,7 @@ function refresh()
 		return
 	end
 	local left = SkillTree.pointsLeft(p.skills, p.level)
-	unspent.Visible, unspent.Text = waiting(p), if left > 0 then tostring(left) else "!"
+	MenuBar.badge("Skills", if not waiting(p) then nil elseif left > 0 then tostring(left) else "!")
 	-- nine trees are a lot to draw, so only when somebody looks
 	if not window.Visible then
 		return
@@ -1554,7 +1569,7 @@ local action = make("InputAction", { Name = "Skills" }, context)
 for _, key in { Enum.KeyCode.K, Enum.KeyCode.DPadRight } do
 	make("InputBinding", { KeyCode = key }, action)
 end
-make("InputBinding", { UIButton = opener }, action)
+MenuBar.add("Skills", "chart", action, "K")
 action.Pressed:Connect(function()
 	Screens.toggle(window)
 end)

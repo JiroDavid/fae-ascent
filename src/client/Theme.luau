@@ -1,58 +1,316 @@
 --!strict
--- shared look for every screen: pale glass panels, dark ink, amber accent
+-- the look of every screen, described in docs/UI_STYLE.md: limestone sheets drawn in bark ink, night charts for magic,
+-- and one shape for anything that acts, a strip that ends in a sword point
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local rgb = Color3.fromRGB
 local Theme = {
-	panel = Color3.fromRGB(244, 244, 240),
-	ink = Color3.fromRGB(46, 48, 54),
-	soft = Color3.fromRGB(120, 122, 128),
-	accent = Color3.fromRGB(245, 160, 32),
-	health = Color3.fromRGB(112, 196, 62),
-	mana = Color3.fromRGB(58, 146, 232),
-	stamina = Color3.fromRGB(240, 186, 40),
-	danger = Color3.fromRGB(226, 66, 54),
+	-- paper and ink
+	panel = rgb(234, 226, 209),
+	light = rgb(246, 240, 227),
+	well = rgb(219, 208, 186),
+	line = rgb(176, 160, 134),
+	ink = rgb(52, 37, 28),
+	soft = rgb(104, 86, 70),
+	-- the back of the sheet: magic, and everything drawn over the world
+	night = rgb(27, 38, 54),
+	deep = rgb(17, 24, 35),
+	chart = rgb(94, 118, 146),
+	steel = rgb(208, 214, 218),
+	white = rgb(255, 251, 242),
+	-- wax red is for what you press, gold only for what is earned
+	accent = rgb(172, 72, 44),
+	gold = rgb(216, 166, 73),
+	good = rgb(47, 107, 69),
+	health = rgb(134, 182, 74),
+	mana = rgb(108, 178, 226),
+	stamina = rgb(222, 172, 78),
+	danger = rgb(196, 48, 44),
+
+	DISPLAY = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+	LABEL = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Regular),
+	BODY = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular),
+	QUOTE = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular, Enum.FontStyle.Italic),
+	TOP_BAR = 58,
+}
+
+-- older scripts still ask for Gotham by name, they get the two faces of the game
+local FACES: { [Enum.Font]: Font } = {
+	[Enum.Font.GothamBold] = Theme.DISPLAY,
+	[Enum.Font.GothamBlack] = Theme.DISPLAY,
+	[Enum.Font.GothamMedium] = Theme.BODY,
+	[Enum.Font.Gotham] = Theme.BODY,
 }
 
 function Theme.make(class: string, props: { [string]: any }, parent: Instance?): any
 	local o = Instance.new(class :: any) :: any
 	for key, value in props do
-		o[key] = value
+		if key == "Font" and FACES[value] then
+			o.FontFace = FACES[value]
+		else
+			o[key] = value
+		end
 	end
 	o.Parent = parent
 	return o
 end
+local make = Theme.make
 
-function Theme.panelFrame(parent: Instance, props: { [string]: any }): Frame
-	props.BackgroundColor3 = props.BackgroundColor3 or Theme.panel
-	props.BackgroundTransparency = props.BackgroundTransparency or 0.12
-	props.BorderSizePixel = 0
-	local frame = Theme.make("Frame", props, parent)
-	Theme.make("UICorner", { CornerRadius = UDim.new(0, 4) }, frame)
-	Theme.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.2 }, frame)
-	return frame
+-- a gui of the game: siblings stack by their own ZIndex and nothing starts over on respawn
+function Theme.screen(name: string, order: number, props: { [string]: any }?): ScreenGui
+	local gui = make("ScreenGui", {
+		Name = name,
+		DisplayOrder = order,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
+	for key, value in props or {} do
+		gui[key] = value
+	end
+	gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+	return gui
 end
 
 function Theme.text(parent: Instance, props: { [string]: any }): TextLabel
-	local defaults = {
+	local all: { [string]: any } = {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
+		BorderSizePixel = 0,
 		TextSize = 15,
 		TextColor3 = Theme.ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 	}
 	for key, value in props do
-		(defaults :: any)[key] = value
+		all[key] = value
 	end
-	return Theme.make("TextLabel", defaults, parent)
+	if not all.Font and not all.FontFace then
+		all.FontFace = Theme.DISPLAY
+	end
+	return make("TextLabel", all, parent)
+end
+
+-- text over the world gets a dark edge, or it is lost against the sky
+function Theme.outline(label: Instance, thickness: number?)
+	make("UIStroke", { Color = Theme.deep, Thickness = thickness or 1.5, Transparency = 0.15 }, label)
+end
+
+function Theme.border(parent: Instance, colour: Color3, thickness: number): UIStroke
+	return make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = colour,
+		Thickness = thickness,
+	}, parent)
+end
+
+local CENTRE = Vector2.new(0.5, 0.5)
+
+-- a square on its corner, `across` from tip to tip
+function Theme.diamond(parent: Instance, at: UDim2, across: number, colour: Color3, layer: number?): Frame
+	local side = across * 0.7071
+	return make("Frame", {
+		AnchorPoint = CENTRE,
+		BackgroundColor3 = colour,
+		BorderSizePixel = 0,
+		Position = at,
+		Rotation = 45,
+		Size = UDim2.fromOffset(side, side),
+		ZIndex = layer or 1,
+	}, parent)
+end
+
+-- the sword shape: puts a point on the right end of a frame, or on both. It keeps the colour of the frame
+function Theme.point(frame: GuiObject, both: boolean?)
+	for side = if both then 0 else 1, 1 do
+		local tip = make("Frame", {
+			Name = "Tip",
+			AnchorPoint = CENTRE,
+			BackgroundColor3 = frame.BackgroundColor3,
+			BackgroundTransparency = frame.BackgroundTransparency,
+			BorderSizePixel = 0,
+			Position = UDim2.fromScale(side, 0.5),
+			Rotation = 45,
+			Size = UDim2.fromScale(0.7071, 0.7071),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			ZIndex = 0,
+		}, frame)
+		frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+			tip.BackgroundColor3 = frame.BackgroundColor3
+		end)
+		frame:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+			tip.BackgroundTransparency = frame.BackgroundTransparency
+		end)
+	end
+end
+
+function Theme.strip(parent: Instance, props: { [string]: any }, both: boolean?): Frame
+	props.BorderSizePixel = 0
+	local frame = make("Frame", props, parent)
+	Theme.point(frame, both)
+	return frame
+end
+
+-- the line under a title: a pommel, then a thin blade
+function Theme.rule(parent: Instance, position: UDim2, size: UDim2, colour: Color3): Frame
+	local blade = Theme.strip(parent, { BackgroundColor3 = colour, Position = position, Size = size })
+	Theme.diamond(blade, UDim2.fromScale(0, 0.5), 9, colour, 2)
+	return blade
+end
+
+-- the double line with squared corners that the drawings of the academies have
+function Theme.frameLines(frame: GuiObject, edge: Color3, line: Color3, inset: number)
+	Theme.border(frame, edge, 1.5)
+	local inner = make("Frame", {
+		Name = "Lines",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(inset, inset),
+		Size = UDim2.new(1, -inset * 2, 1, -inset * 2),
+		ZIndex = 0,
+	}, frame)
+	Theme.border(inner, line, 1)
+	for x = 0, 1 do
+		for y = 0, 1 do
+			local corner = make("Frame", {
+				AnchorPoint = Vector2.new(x, y),
+				BackgroundColor3 = frame.BackgroundColor3,
+				BorderSizePixel = 0,
+				Position = UDim2.fromScale(x, y),
+				Size = UDim2.fromOffset(9, 9),
+			}, inner)
+			Theme.border(corner, line, 1)
+			frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+				corner.BackgroundColor3 = frame.BackgroundColor3
+			end)
+		end
+	end
+end
+
+function Theme.panelFrame(parent: Instance, props: { [string]: any }): Frame
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.panel
+	props.BackgroundTransparency = props.BackgroundTransparency or 0
+	props.BorderSizePixel = 0
+	local frame = make("Frame", props, parent)
+	Theme.frameLines(frame, Theme.ink, Theme.line, 4)
+	return frame
+end
+
+local PRESS = TweenInfo.new(0.07)
+local BACK = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+function Theme.tween(o: Instance, info: TweenInfo, goal: { [string]: any })
+	if GuiService.ReducedMotionEnabled then
+		for key, value in goal do
+			(o :: any)[key] = value
+		end
+	else
+		TweenService:Create(o, info, goal):Play()
+	end
+end
+
+-- anything that is pressed gives a little and comes back
+function Theme.press(button: GuiButton, body: GuiObject?)
+	local scale = make("UIScale", {}, body or button)
+	button.Activated:Connect(function()
+		Theme.tween(scale, PRESS, { Scale = 0.93 })
+		task.delay(0.07, Theme.tween, scale, BACK, { Scale = 1 })
+	end)
+end
+
+-- "go" ends in a point and is the one thing to do, "plain" is a drawn box, both are 44 high for a thumb
+export type Kind = "go" | "plain"
+function Theme.button(parent: Instance, kind: Kind, props: { [string]: any }): TextButton
+	local all: { [string]: any } = {
+		AutoButtonColor = false,
+		BackgroundColor3 = if kind == "go" then Theme.accent else Theme.light,
+		BorderSizePixel = 0,
+		FontFace = Theme.DISPLAY,
+		TextColor3 = if kind == "go" then Theme.white else Theme.ink,
+		TextSize = 17,
+	}
+	for key, value in props do
+		all[key] = value
+	end
+	local b = make("TextButton", all, parent) :: TextButton
+	if kind == "go" then
+		Theme.point(b)
+	else
+		Theme.border(b, Theme.line, 1)
+	end
+	-- a mouse lifts it, a finger does not
+	local veil = make("Frame", {
+		Name = "Hover",
+		BackgroundColor3 = if kind == "go" then Theme.white else Theme.ink,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+	}, b)
+	b.MouseEnter:Connect(function()
+		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and b.Active then
+			veil.BackgroundTransparency = 0.88
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		veil.BackgroundTransparency = 1
+	end)
+	Theme.press(b)
+	return b
+end
+
+-- a button that cannot be used now is flat paper, and says why in its own text
+function Theme.enable(button: TextButton, on: boolean, text: string?)
+	button.Active = on
+	button.BackgroundColor3 = if on then Theme.accent else Theme.well
+	button.TextColor3 = if on then Theme.white else Theme.soft
+	if text then
+		button.Text = text
+	end
+end
+
+-- the size of the window once the engine knows it, the first frames report a placeholder
+function Theme.view(): Vector2
+	local camera = workspace.CurrentCamera
+	while camera.ViewportSize.X < 100 do
+		task.wait()
+	end
+	return camera.ViewportSize
+end
+
+function Theme.touch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+-- a phone: less than 440 px between the top bar and the bottom
+function Theme.compact(): boolean
+	return Theme.view().Y - Theme.TOP_BAR < 440
+end
+
+-- how much larger than on a phone things over the world are drawn. Roblox grows its own touch controls the same way
+function Theme.hudScale(): number
+	local view = Theme.view()
+	if Theme.compact() then
+		return 1
+	elseif Theme.touch() then
+		return 1.5
+	end
+	return math.clamp(view.Y / 800, 1, 1.4)
+end
+
+-- calls back now and whenever the window or the kind of input changes
+function Theme.onDevice(callback: () -> ())
+	Theme.view()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(callback)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(callback)
+	callback()
 end
 
 -- shrinks a screen's contents on small displays
 function Theme.fit(gui: ScreenGui)
-	local scale = Theme.make("UIScale", {}, gui)
+	local scale = make("UIScale", {}, gui)
 	local camera = workspace.CurrentCamera
 	local function apply()
 		local view = camera.ViewportSize
-		-- narrow windows shrink by width too, or the status panel runs under the quest box
-		scale.Scale = math.clamp(math.min(view.Y / 760, view.X / 1150), 0.55, 1)
+		scale.Scale = math.clamp(math.min(view.Y / 760, view.X / 1150), 0.72, 1.25)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(apply)
 	apply()

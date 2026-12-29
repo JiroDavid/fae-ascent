@@ -1,0 +1,93 @@
+--!strict
+-- the row of small runes in the top strip beside Roblox's own buttons, one for each window
+local UserInputService = game:GetService("UserInputService")
+local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local make = Theme.make
+local ORDER = { Bag = 1, Attributes = 2, Skills = 3, Quests = 4, Map = 5, Menu = 6 }
+
+local gui = Theme.screen("MenuBar", 3, { ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets })
+local row = make("Frame", {
+	AnchorPoint = Vector2.new(1, 0),
+	BackgroundTransparency = 1,
+	Position = UDim2.new(1, -6, 0, 4),
+	Size = UDim2.fromOffset(280, 50),
+}, gui)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Right,
+	Padding = UDim.new(0, 1),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, row)
+
+local MenuBar = {}
+local badges: { [string]: TextLabel } = {}
+
+-- `action` gets pressed by the button too; its first key is written under the rune while there is a keyboard
+function MenuBar.add(name: string, glyph: string, action: InputAction, key: string): TextButton
+	local b = make("TextButton", {
+		Name = name,
+		BackgroundTransparency = 1,
+		LayoutOrder = ORDER[name] or 9,
+		Size = UDim2.fromOffset(44, 50),
+		Text = "",
+	}, row) :: TextButton
+	local plate = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+	}, b)
+	local stone = Theme.diamond(plate, UDim2.fromScale(0.5, 0.5), 38, Theme.night)
+	stone.BackgroundTransparency = 0.12
+	local edge = Theme.border(stone, Theme.steel, 1.2)
+	Glyph.draw(plate, glyph, 17, Theme.panel, Theme.night)
+	local letter = Theme.text(b, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 2),
+		Size = UDim2.fromOffset(30, 15),
+		Text = key,
+		TextColor3 = Theme.white,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 3,
+	})
+	Theme.outline(letter)
+	local function keys()
+		letter.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(keys)
+	keys()
+	b.MouseEnter:Connect(function()
+		edge.Color, letter.Text = Theme.gold, name
+	end)
+	b.MouseLeave:Connect(function()
+		edge.Color, letter.Text = Theme.steel, key
+	end)
+	Theme.press(b, plate)
+	make("InputBinding", { UIButton = b }, action)
+
+	local badge = Theme.text(b, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Theme.accent,
+		BackgroundTransparency = 0,
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(18, 16),
+		TextColor3 = Theme.white,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 4,
+	})
+	badges[name] = badge
+	return b
+end
+
+-- a small number on a rune, nil takes it away
+function MenuBar.badge(name: string, text: string?)
+	local badge = badges[name]
+	if badge then
+		badge.Visible, badge.Text = text ~= nil, text or ""
+	end
+end
+
+return MenuBar
