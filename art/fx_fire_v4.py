@@ -206,7 +206,7 @@ def flame():
         rgb, a = march(dense, colour, 0.3)
         rgbs.append(rgb)
         # the foot fades out, so flames side by side melt into one fire
-        foot = smooth(-0.42, -0.24, -CY)
+        foot = smooth(-0.40, -0.12, -CY - 3.2 * CX**2)
         alphas.append(smooth(0.08, 0.7, a) * edge * foot * (1 - 0.5 * smooth(0.75, 1.0, t)))
     save("fx4_flame", sheet(rgbs), sheet(alphas))
 

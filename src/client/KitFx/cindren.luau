@@ -20,7 +20,7 @@ local EMBER, GOLD, BLOOD = rgb(255, 112, 36), rgb(255, 206, 110), rgb(170, 34, 1
 local HOT = rgb(255, 232, 170)
 -- for neon on the ground: the engine turns a plain red or orange there into signal red and yellow
 local FLAME = rgb(196, 78, 24)
-local CHAR, ASH, COOL = rgb(52, 34, 30), rgb(112, 96, 86), rgb(70, 22, 14)
+local CHAR, ASH = rgb(52, 34, 30), rgb(112, 96, 86)
 local BURNT = rgb(22, 15, 13)
 local HEAT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, rgb(255, 226, 150)),
@@ -240,26 +240,11 @@ local function sink(c: Context, p: BasePart, wait: number, time: number, goal: {
 	end)
 end
 
--- a crack in the ground: burnt stone that stays, with heat in it that cools
+-- where the ground was burnt: a black mark that stays, with heat in it that cools
 local function crack(c: Context, at: CFrame, long: number, wide: number, stay: number)
-	local flat = at * CFrame.new(0, 0.06, 0)
-	shape(
-		"fx_crack",
-		flat,
-		Vector3.new(wide, 1, long),
-		flat,
-		Vector3.new(wide, 1, long),
-		CHAR,
-		0,
-		0.5,
-		stay / c.speed,
-		Enum.Material.Slate
-	)
-	local hot = Fx.mesh("fx_crack", flat * CFrame.new(0, 0.05, 0), Vector3.new(wide * 0.62, 1, long * 0.72), EMBER)
-	if hot then
-		hot.Transparency = 0.05
-		Fx.fade(hot, 0.7, { Color = COOL }, stay * 0.45)
-	end
+	local size = (long + wide) * 0.95
+	Fx.scorch(at.Position, size, BURNT, 0.5 + stay / c.speed)
+	Fx.scorch(at.Position + UP * 0.03, size * 0.6, FLAME, stay * 0.7, 0.6)
 end
 
 -- a tongue of fire: it shoots out of the ground, licks upwards and is gone
@@ -973,10 +958,7 @@ function cindren.sunbreak(c: Context)
 	end
 	local wide = linger.radius or 16
 	local floor = place * CFrame.new(0, 0.05, 0)
-	local scorch = Fx.mesh("fx_crack", floor, Vector3.new(wide * 0.9, 1, wide * 0.9), CHAR, Enum.Material.Slate)
-	if scorch then
-		Fx.fade(scorch, 1, {}, linger.time)
-	end
+	Fx.scorch(floor.Position, wide * 1.9, BURNT, linger.time)
 	-- it flares up with every tick of the damage
 	for tick = 1, math.floor(linger.time / linger.every + 1e-6) do
 		later(c, tick * linger.every, function()

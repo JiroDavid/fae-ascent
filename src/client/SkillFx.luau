@@ -31,10 +31,12 @@ Fx.TEX = {
 	ring = "rbxassetid://123541174507342",
 	-- v4 (art/fx_fire_v4.py): the first three are 4x4 moving pictures, blast and flame carry their own colours
 	blast = "rbxassetid://94210030034105",
-	flame = "rbxassetid://106342059698362",
+	flame = "rbxassetid://124691413836035",
 	puff = "rbxassetid://80829920443928",
 	burst = "rbxassetid://85969908578469",
 	scorch = "rbxassetid://137877100226130",
+	-- hairs across a beam, the same all along it (art/fx_trail_v4.py)
+	brush = "rbxassetid://136086340894632",
 }
 
 function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
@@ -575,6 +577,9 @@ local BEHIND = 0.45
 type Joint = { at: Attachment, width: number }
 type Band = { joints: { Joint }, beams: { Beam }, look: { number } }
 
+-- the brush fades out at both sides, so a stroke is laid on wider than it looks
+local SOFT = 1.35
+
 function Fx.slash(cf: CFrame, s: Slash)
 	local anchor = Fx.neon(Vector3.one * 0.05, cf, s.body)
 	anchor.Transparency, anchor.Name = 1, "Slash"
@@ -601,6 +606,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 				beam.FaceCamera, beam.Segments = false, 5
 				beam.LightInfluence, beam.LightEmission = 0, look[3] * (if i == #STROKES then 1 else glow)
 				beam.Color, beam.ZOffset = ColorSequence.new(colour), look[4]
+				beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
 				beam.Parent = anchor
 				band.beams[k] = beam
 			end
@@ -632,7 +638,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 			for k = 0, PARTS do
 				local angle = math.rad(tail) + step * k
 				local ray = Vector3.new(math.sin(angle), 0, -math.cos(angle))
-				local width = s.width * band.look[1] * thin * math.sin(math.pi * (k / PARTS) ^ 1.25)
+				local width = s.width * band.look[1] * SOFT * thin * math.sin(math.pi * (k / PARTS) ^ 1.25)
 				band.joints[k + 1].width = width
 				across[k + 1] = ray * math.cos(lean) + Vector3.yAxis * math.sin(lean)
 				-- the outer edge stays on the circle, whatever the width
@@ -913,7 +919,10 @@ function Fx.lightBlade(char: Model, on: boolean)
 	end
 	local fire = blade:FindFirstChild("Flame") :: ParticleEmitter?
 	if on and not fire then
-		fire = flame(blade, 1.7, 3, 48)
+		local made = flame(blade, 1.5, 3, 44)
+		-- short, or a fast swing leaves flames standing in the air
+		made.Lifetime = NumberRange.new(0.14, 0.26)
+		fire = made
 	end
 	if fire then
 		fire.Enabled = on

@@ -75,6 +75,8 @@ LANES.other = LANES.terran
 local FAR, NEAR = 100, 5
 -- the longest a ribbon can get: a whole life at normal speed, with room for a slow swing
 local ROWS = 30
+-- soft at both sides (SkillFx.TEX.brush), so a lane is laid on wider than it looks
+local BRUSH, SOFT = "rbxassetid://136086340894632", 1.4
 
 type Row = { guard: Vector3, tip: Vector3, across: Vector3, age: number, moving: number }
 type Strip = { joints: { Attachment }, beams: { Beam } }
@@ -271,6 +273,7 @@ local function strip(ribbon: Ribbon, i: number, count: number)
 			beam.FaceCamera, beam.Segments = false, 3
 			beam.LightInfluence, beam.LightEmission = if lane.glow > 0 then 0 else 0.4, lane.glow
 			beam.ZOffset = i * 0.12
+			beam.Texture, beam.TextureSpeed, beam.TextureMode = BRUSH, 0, Enum.TextureMode.Stretch
 			beam.Parent = parent
 			s.beams[k - 1] = beam
 		end
@@ -304,7 +307,7 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 			places[k] = row.guard + blade * along + row.across * (lane.side or 0)
 			local old = BladePath.old(row.age, along)
 			-- the tail runs out to a point
-			widths[k] = blade.Magnitude * lane.wide * (1 + 0.2 * power) * (1 - 0.7 * old)
+			widths[k] = blade.Magnitude * lane.wide * SOFT * (1 + 0.2 * power) * (1 - 0.7 * old)
 			local see = BladePath.see(row.age, along, lane.clear)
 			local near = math.clamp(((places[k] - eye).Magnitude - 2.5) / (NEAR - 2.5), 0, 1)
 			sees[k] = 1 - (1 - see) * near * row.moving * ribbon.strength
