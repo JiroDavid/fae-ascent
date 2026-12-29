@@ -676,15 +676,15 @@ def push_off(kind):
     c.way(way)
     c.key(0, **HANG)
     c.key(4, hips=(0, 0.08, 0.5, -14, 2, 0), chest=(-4, 0, 0), head=(20, 4, 0))
-    c.key(7, "in", hips=(0, 0, 0.2, 10, 14, 6), chest=(10, 10, 0), head=(12, 14, 0))
-    c.key(12, hips=(0, 0.1, 0, 4, 22, 12), chest=(-10, 14, 0), head=(6, 20, 0))
+    c.key(8, "out", hips=(0, 0.1, 0.1, 24, 16, 8), chest=(20, 14, 4), head=(14, 16, 0))
+    c.key(13, hips=(0, 0.1, 0, -4, 26, 16), chest=(-16, 20, 4), head=(6, 20, 0))
     c.key(17, hips=(0, 0.05, 0, -8, 8, 5), chest=(4, 8, 0), head=(-6, 4, 0))
     for side in C.HANDS:
         c.key(4, "linear", path="root", **{side: HANG[side]})
     for side, s in (("right", 1), ("left", -1)):
-        c.key(6, path="root", **{side: ((1.2 * s, LIP + 0.75, -WALL + 0.95), (s, 0, 0), (0, -0.5, -0.87))})
-    c.key(9, right=free(1.95, 0.7, -0.5, (0.8, 0.35, 0.3)), left=free(-1.5, 0.3, -0.9, (-0.3, 0.3, -0.9)))
-    c.key(15, right=free(1.95, 0.15, 0.35, (0.8, 0.05, 0.6)), left=free(-1.3, -0.3, -1.0, (0, 0.1, -1)))
+        c.key(6, path="root", **{side: ((1.2 * s, LIP + 0.95, -WALL + 1.25), (s, 0, 0), (0, -0.5, -0.87))})
+    c.key(9, "out", right=free(1.9, 1.55, 0.35, (0.65, 0.75, 0.1)), left=free(-1.95, 1.3, 0.25, (-0.8, 0.5, 0.2)))
+    c.key(15, right=free(2.0, 0.2, 0.55, (0.8, 0.05, 0.6)), left=free(-0.75, 0.15, -1.3, (0.6, 0.2, -0.8)))
     for side, s in (("right", 1), ("left", -1)):
         c.key(3, "in", **{side + "_wall": (0.5 * s, 1.75, 0, 5 * s, 10)})
         c.key(6, "linear", **{side + "_wall": (0.5 * s, 1.75, 0, 5 * s, 30)})
@@ -692,8 +692,8 @@ def push_off(kind):
     c.key(3, "out", left_tucked=0)
     c.key(6, "linear", left_tucked=0, right_tucked=0)
     c.key(11, "inout", left_tucked=1, right_tucked=1)
-    c.key(7, right_tuck=(0.5, 0.1, -0.7, 0, 20), left_tuck=(-0.5, 0.1, -0.7, 0, 20))
-    c.key(13, right_tuck=(0.5, 1.1, -0.5, 0, 30), left_tuck=(-0.5, 1.0, -0.1, 0, 35))
+    c.key(8, "out", right_tuck=(0.4, 0.05, -0.55, 0, 45), left_tuck=(-0.4, 0.0, -0.35, 0, 45))
+    c.key(14, right_tuck=(0.55, 1.45, -0.75, 0, 20), left_tuck=(-0.55, 0.45, 0.75, 0, 50))
     c.key(22, "inout", **{k: v for k, v in FALL.items() if not k.endswith("_tucked")})
     c.key(4, right_bend=1, left_bend=1).key(9, right_bend=0, left_bend=0)
     c.hold("right", 0, 4).hold("left", 0, 4).plant("right", 3, 6).plant("left", 3, 6)
@@ -854,7 +854,7 @@ def roll_side(kind, side):
                 aim = (0.05 * s, {0: 0.3, 2: 0.4, 4: 0.35, 6: 0.15}.get(f, 0.08), -1)
                 if s < 0 and hand == "right":
                     # coming up on the left it goes out to the side at once, over the ground and not through it
-                    aim = {12: (0.35, 0.15, -0.95), 14: (0.7, 0.35, -0.7), 16: (0.95, 0.45, -0.2)}.get(f, aim)
+                    aim = {10: (0.1, 0.12, -0.99), 12: (0.3, 0.2, -0.95), 14: (0.52, 0.36, -0.8), 16: (0.78, 0.5, -0.5)}.get(f, aim)
                 c.key(f, "linear", **{hand: free(*at, upper.back(R.unit(aim)))})
     c.key(4, "out", left=ball["left"]) if kind != "light" else None
     c.key(ROLL, "out", **end)
