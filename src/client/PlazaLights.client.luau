@@ -10,7 +10,7 @@ local MIDDLE = Vector3.new(300, 173.5, -25)
 local SEEN = 420
 local WARM = Color3.fromRGB(255, 200, 146)
 local AMBER = Color3.fromRGB(255, 184, 118)
-local COLD = Color3.fromRGB(112, 206, 214)
+local COLD = Color3.fromRGB(84, 178, 200)
 local WATER = Color3.fromRGB(178, 216, 255)
 
 local folder = Instance.new("Folder")
@@ -82,7 +82,7 @@ for side = 0, 3 do
 	end
 	for _, out in { -1, 1 } do
 		local foot = MIDDLE + way * Vector3.new(out * 17, 1, -146)
-		add(foot, 52, 2.2, AMBER, false, MIDDLE + way * Vector3.new(out * 21, 44, -161))
+		add(foot, 52, 1.8, AMBER, false, MIDDLE + way * Vector3.new(out * 21, 44, -161))
 	end
 end
 -- under the arches, so that they glow from inside
@@ -92,8 +92,8 @@ end
 
 -- the tower gate in the city wall below the north steps: cold light up the tower, one lamp on each side of the way
 local GATE = Vector3.new(311, 143.2, -327)
-add(GATE + Vector3.new(-13, 1, 13), 48, 1.9, COLD, false, GATE + Vector3.new(-3, 26, -4))
-add(GATE + Vector3.new(13, 1, 13), 48, 1.9, COLD, false, GATE + Vector3.new(3, 26, -4))
+add(GATE + Vector3.new(-13, 1, 13), 48, 1.1, COLD, false, GATE + Vector3.new(-3, 26, -4))
+add(GATE + Vector3.new(13, 1, 13), 48, 1.1, COLD, false, GATE + Vector3.new(3, 26, -4))
 add(GATE + Vector3.new(0, 7, 8), 20, 0.7, COLD)
 for _, out in { -1, 1 } do
 	add(GATE + Vector3.new(out * 10, 11, 28), 30, 0.7, WARM)

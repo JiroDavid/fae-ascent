@@ -131,7 +131,7 @@ local function trackAster(d: Instance)
 	end
 	-- the plaza star is one big glowing face: at a window's level it clips to white, a dimmed amber reads as dull red
 	if string.find(d.Name, "StarFountain") then
-		glow = Color3.fromRGB(214, 164, 88)
+		glow = Color3.fromRGB(212, 138, 64)
 	end
 	-- the castle gatehouse panes are big and face the road, so at a window's level they read as flat orange slabs
 	if string.find(d.Name, "Gatehouse") then
