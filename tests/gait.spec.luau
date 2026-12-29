@@ -89,6 +89,28 @@ return {
 			end
 		end
 	end,
+	["both legs reach their feet all the way through a step, and front paws are as fast as the ground"] = function()
+		for name, style in Gaits.styles do
+			for pace, speed in { walk = 18, run = 36 } do
+				if style[pace].hover then
+					continue
+				end
+				local stride, rate = Gait.match(style[pace], 1, speed)
+				for _, dir in DIRECTIONS do
+					for i = 0, 99 do
+						local key = Gait.step(stride, i / 100, dir[1], dir[2], 1)
+						assert(Gait.dip(key.body, { key.rightFoot, key.leftFoot }) < 0.02, `{name} {pace} {i}`)
+					end
+				end
+				if stride.paws then
+					-- the right one comes down at 0.54 of a cycle
+					local a = Gait.step(stride, 0.55, 0, -1, 1).right[1][3]
+					local b = Gait.step(stride, 0.65, 0, -1, 1).right[1][3]
+					assert(math.abs((b - a) / 0.1 * rate - speed) < 1, `{name}: {(b - a) / 0.1 * rate}`)
+				end
+			end
+		end
+	end,
 	["idle acts start and end standing still, with their moments in order"] = function()
 		for name, style in Gaits.styles do
 			for _, act in style.acts do

@@ -131,7 +131,7 @@ style(
 	},
 	{
 		rate = 1.75,
-		stride = 2.5,
+		stride = 2.1,
 		duty = 0.46,
 		lift = 0.45,
 		width = 0.4,
@@ -149,7 +149,7 @@ style(
 	},
 	{
 		rate = 2.4,
-		stride = 3.2,
+		stride = 2.6,
 		duty = 0.3,
 		lift = 0.9,
 		width = 0.3,
@@ -249,7 +249,7 @@ style(
 	},
 	{
 		rate = 1.5,
-		stride = 2.6,
+		stride = 2.3,
 		duty = 0.5,
 		lift = 0.45,
 		width = 0.55,
@@ -268,7 +268,7 @@ style(
 	{
 		-- both hands on the grip, the sword ploughs along behind
 		rate = 2,
-		stride = 3.1,
+		stride = 2.8,
 		duty = 0.38,
 		lift = 0.8,
 		width = 0.45,
@@ -374,7 +374,7 @@ style(
 	{
 		-- one foot in front of the other and a head that never moves up or down
 		rate = 1.7,
-		stride = 2.8,
+		stride = 2.6,
 		duty = 0.5,
 		lift = 0.5,
 		width = 0.12,
@@ -393,7 +393,7 @@ style(
 	{
 		-- folded forward, arms left behind
 		rate = 2.9,
-		stride = 3.4,
+		stride = 2.8,
 		duty = 0.27,
 		lift = 0.85,
 		width = 0.22,
@@ -532,7 +532,7 @@ style(
 	{
 		-- a real gallop on all fours
 		rate = 2.3,
-		stride = 3,
+		stride = 2.7,
 		duty = 0.3,
 		lift = 0.7,
 		width = 0.42,
@@ -609,11 +609,11 @@ style(
 	},
 	{
 		rate = 1.75,
-		stride = 2.7,
+		stride = 2.1,
 		duty = 0.42,
 		lift = 0.35,
 		width = 0.16,
-		sink = 0.02,
+		sink = -0.08,
 		bob = 0.08,
 		lean = -1,
 		roll = 1,
@@ -627,11 +627,11 @@ style(
 	{
 		-- long floating leaps, the ground is only there for pushing off
 		rate = 1.85,
-		stride = 3.6,
+		stride = 2.6,
 		duty = 0.22,
 		lift = 1.05,
 		width = 0.18,
-		sink = 0.08,
+		sink = -0.15,
 		bob = 0.4,
 		lean = -17,
 		roll = 1,
@@ -692,11 +692,11 @@ style(
 	},
 	{
 		rate = 1.5,
-		stride = 2.3,
+		stride = 2,
 		duty = 0.54,
 		lift = 0.3,
 		width = 0.3,
-		sink = -0.04,
+		sink = -0.08,
 		bob = 0.05,
 		lean = -2,
 		roll = 1,
@@ -710,11 +710,11 @@ style(
 	},
 	{
 		rate = 2.3,
-		stride = 3,
+		stride = 2.5,
 		duty = 0.32,
 		lift = 0.7,
 		width = 0.28,
-		sink = -0.2,
+		sink = -0.25,
 		bob = 0.14,
 		lean = -15,
 		roll = 2,
@@ -876,11 +876,11 @@ style(
 	{
 		-- more skipping than walking
 		rate = 1.45,
-		stride = 2.3,
+		stride = 2,
 		duty = 0.4,
 		lift = 0.6,
 		width = 0.3,
-		sink = 0,
+		sink = -0.06,
 		bob = 0.2,
 		lean = -2,
 		roll = 6,
@@ -893,11 +893,11 @@ style(
 	},
 	{
 		rate = 2.1,
-		stride = 3.2,
+		stride = 2.6,
 		duty = 0.28,
 		lift = 0.95,
 		width = 0.24,
-		sink = 0,
+		sink = -0.15,
 		bob = 0.32,
 		lean = -11,
 		roll = 4,
@@ -959,7 +959,7 @@ style(
 	{
 		-- knees up, in step with an army nobody else can hear
 		rate = 1.6,
-		stride = 2.3,
+		stride = 2.1,
 		duty = 0.5,
 		lift = 0.75,
 		width = 0.45,
@@ -977,7 +977,7 @@ style(
 	{
 		-- shield first
 		rate = 2.3,
-		stride = 2.9,
+		stride = 2.6,
 		duty = 0.35,
 		lift = 0.75,
 		width = 0.4,
