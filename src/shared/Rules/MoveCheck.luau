@@ -15,6 +15,8 @@ export type State = {
 	-- extra on top of a full purse, and until when
 	extra: number,
 	extraTil: number,
+	-- what he may still spend of extras. It fills slowly, so asking for them all the time gives nothing
+	budget: number,
 	-- after a correction: positions from before it are still on their way until then
 	deafTil: number,
 	corrected: number,
@@ -32,6 +34,8 @@ MoveCheck.LAG, MoveCheck.BURST = 1.5, 34
 MoveCheck.CLIMB, MoveCheck.RISE = 40, 34
 -- seconds nothing is judged after a correction, on top of the way there and back
 MoveCheck.DEAF = 0.35
+-- studs of extras at once, and how many come back a second. Only what running does not cover is spent
+MoveCheck.EXTRA, MoveCheck.REFILL = 120, 24
 
 function MoveCheck.new(): State
 	return {
@@ -43,6 +47,7 @@ function MoveCheck.new(): State
 		up = 0,
 		extra = 0,
 		extraTil = 0,
+		budget = MoveCheck.EXTRA,
 		deafTil = 0,
 		corrected = 0,
 	}
@@ -58,9 +63,20 @@ function MoveCheck.reset(s: State)
 	s.x, s.extra, s.deafTil = nil, 0, 0
 end
 
+local function full(rate: number): (number, number)
+	return rate * MoveCheck.LAG + MoveCheck.BURST, MoveCheck.CLIMB * MoveCheck.LAG + MoveCheck.RISE
+end
+
+-- the server has put him here. For wait seconds places from before are still on their way and count for nothing
+function MoveCheck.rebase(s: State, x: number, y: number, z: number, now: number, wait: number)
+	s.x, s.y, s.z, s.at = x, y, z, now
+	s.flat, s.up = full(MoveCheck.rate(1, true))
+	s.extra, s.deafTil = 0, now + wait
+end
+
 -- the server lets him go further for a moment. More of them at once count together, but not without an end
 function MoveCheck.grant(s: State, studs: number, seconds: number, now: number)
-	s.extra = math.min((if now < s.extraTil then s.extra else 0) + studs, 120)
+	s.extra = math.min((if now < s.extraTil then s.extra else 0) + studs, MoveCheck.EXTRA)
 	s.extraTil = math.max(s.extraTil, now + seconds)
 end
 
@@ -76,7 +92,7 @@ function MoveCheck.step(
 	now: number
 ): boolean
 	local rate = MoveCheck.rate(boost, grounded)
-	local most, high = rate * MoveCheck.LAG + MoveCheck.BURST, MoveCheck.CLIMB * MoveCheck.LAG + MoveCheck.RISE
+	local most, high = full(rate)
 	if x ~= x or y ~= y or z ~= z then
 		-- a place that is no number
 		return s.x == nil
@@ -90,6 +106,7 @@ function MoveCheck.step(
 	s.at = now
 	s.flat = math.min(s.flat + rate * passed, most)
 	s.up = math.min(s.up + MoveCheck.CLIMB * passed, high)
+	s.budget = math.min(s.budget + MoveCheck.REFILL * passed, MoveCheck.EXTRA)
 	if now >= s.extraTil then
 		s.extra = 0
 	end
@@ -103,7 +120,7 @@ function MoveCheck.step(
 	end
 	-- the purse first, then what was granted
 	local short = math.max(far - s.flat, 0) + math.max(rise - s.up, 0)
-	if short > s.extra then
+	if short > math.min(s.extra, s.budget) then
 		s.deafTil = now + ping + MoveCheck.DEAF
 		s.corrected += 1
 		-- nothing is given for being put back, or going too fast would pay
@@ -111,6 +128,7 @@ function MoveCheck.step(
 		return false
 	end
 	s.extra -= short
+	s.budget -= short
 	s.flat, s.up = math.max(s.flat - far, 0), math.max(s.up - rise, 0)
 	s.x, s.y, s.z = x, y, z
 	return true

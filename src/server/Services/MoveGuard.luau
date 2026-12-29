@@ -2,8 +2,8 @@
 -- watches how far every player gets and puts him back to the last place that was possible (Rules/MoveCheck). It never
 -- hurts, kicks or counts against anybody: a wrong correction costs a step, not a player.
 --
--- whoever moves a player on the server calls MoveGuard.allow(player) right after. Not needed for a body that is
--- anchored meanwhile (the ferry), sits, is dead or has just come back.
+-- whoever moves a player on the server calls MoveGuard.allow(player) right after, a new body included. Not needed for
+-- one that is anchored meanwhile (the ferry), sits or is dead.
 -- whoever lets a player move further than running calls MoveGuard.grant(player, studs, seconds)
 --
 -- in Studio it only watches with the attribute MoveGuard = true on workspace, so flying about while building works
@@ -20,30 +20,67 @@ local MoveGuard = {}
 type Watched = {
 	state: MoveCheck.State,
 	char: Model?,
-	freeTil: number,
+	-- a new body is not judged before it stands on the spawn or a service has put it somewhere, at the latest until then
+	bornTil: number,
+	seat: BasePart?,
 	grounded: boolean,
 	looked: number,
 	told: number,
 }
 local watched: { [Player]: Watched } = {}
--- nothing is judged for so long after somebody was put somewhere, and after he came back into the world
+-- seconds for places from before somebody was put somewhere to run out, on top of the way there and back, and the
+-- longest a new body goes without being judged
 local ALLOW, BORN = 1, 4
+-- studs from the edge of a spawn that still are the spawn
+local BESIDE = 12
 local LOOK = 0.2
 
 local function of(player: Player): Watched
 	local one = watched[player]
 	if not one then
-		one = { state = MoveCheck.new(), char = nil, freeTil = 0, grounded = true, looked = 0, told = -math.huge }
+		one = {
+			state = MoveCheck.new(),
+			char = nil,
+			bornTil = 0,
+			seat = nil,
+			grounded = true,
+			looked = 0,
+			told = -math.huge,
+		}
 		watched[player] = one
 	end
 	return one
 end
 
--- the server has moved him, or is about to
-function MoveGuard.allow(player: Player, seconds: number?)
+local function lag(player: Player): number
+	return math.clamp(player:GetNetworkPing() * 2, 0, 1)
+end
+
+-- the server has just moved him: from now on he belongs where his body is
+function MoveGuard.allow(player: Player)
 	local one = of(player)
-	one.freeTil = math.max(one.freeTil, os.clock() + (seconds or ALLOW))
-	MoveCheck.reset(one.state)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	one.char, one.bornTil, one.seat = char, 0, nil
+	if root and root:IsA("BasePart") then
+		local at = root.Position
+		MoveCheck.rebase(one.state, at.X, at.Y, at.Z, os.clock(), lag(player) + ALLOW)
+	else
+		MoveCheck.reset(one.state)
+	end
+end
+
+local spawnAt: SpawnLocation? = nil
+local function onSpawn(player: Player, at: Vector3): boolean
+	if not spawnAt or not spawnAt:IsDescendantOf(workspace) then
+		spawnAt = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	end
+	local spawn = player.RespawnLocation or spawnAt
+	if not spawn then
+		return false
+	end
+	local way = (at - spawn.Position) * Vector3.new(1, 0, 1)
+	return way.Magnitude <= math.max(spawn.Size.X, spawn.Size.Z) * 0.75 + BESIDE
 end
 
 function MoveGuard.grant(player: Player, studs: number, seconds: number)
@@ -56,17 +93,23 @@ local function look(player: Player, now: number)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local one = of(player)
 	if one.char ~= char then
-		one.char = char
-		MoveGuard.allow(player, BORN)
+		one.char, one.bornTil, one.seat = char, now + BORN, nil
+		MoveCheck.reset(one.state)
 	end
 	if not char or not root or not root:IsA("BasePart") or not hum then
 		return
 	end
-	if root.Anchored or hum.Sit or hum.Health <= 0 or now < one.freeTil then
+	if root.Anchored or hum.Health <= 0 then
 		MoveCheck.reset(one.state)
 		return
 	end
 	local at = root.Position
+	if now < one.bornTil then
+		if not onSpawn(player, at) then
+			return
+		end
+		one.bornTil = 0
+	end
 	if now - one.looked > LOOK then
 		one.looked = now
 		one.grounded = Walls.hit(at, at - Vector3.new(0, 5, 0)) ~= nil
@@ -79,7 +122,20 @@ local function look(player: Player, now: number)
 		workspace:GetServerTimeNow()
 	)
 	local boost = (1 + swift) * (1 + haste)
-	local ping = math.clamp(player:GetNetworkPing() * 2, 0, 1)
+	local ping = lag(player)
+	-- Sit alone is only a word of his own machine. In a seat he belongs where the seat is, which has to be in reach
+	local seat = hum.SeatPart
+	if seat then
+		local there = seat.Position
+		if one.seat == seat or MoveCheck.step(one.state, there.X, there.Y, there.Z, boost, one.grounded, ping, now) then
+			one.seat = seat
+			MoveCheck.rebase(one.state, there.X, there.Y, there.Z, now, 0)
+		else
+			hum.Sit = false
+		end
+		return
+	end
+	one.seat = nil
 	if MoveCheck.step(one.state, at.X, at.Y, at.Z, boost, one.grounded, ping, now) then
 		return
 	end
