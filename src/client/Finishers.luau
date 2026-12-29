@@ -37,6 +37,7 @@ local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Warp = require(script.Parent:WaitForChild("Warp"))
 
@@ -408,6 +409,10 @@ local function film(pair: Pair)
 	end
 end
 
+-- what is seen during the last blow on a boss: numbers, other enemies' warnings, and what lies over the whole picture
+local STAY =
+	{ DamageNumbers = true, MobWarnings = true, ScreenEffects = true, HurtWash = true, Cursor = true, TouchGui = true }
+
 local function effects(pair: Pair, dt: number)
 	local root = rootOf(pair.char)
 	if not root then
@@ -420,6 +425,10 @@ local function effects(pair: Pair, dt: number)
 		-- at once, so the camera is in its place before the blade goes in
 		pair.filmed = true
 		film(pair)
+		-- the last blow on a boss has the screen to itself. With the small ones it would only flicker
+		if pair.data.boss and player:GetAttribute("UIOpen") ~= true then
+			ScreenClear.hide("finisher", STAY)
+		end
 	end
 	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends
 	local moments = { b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
@@ -464,6 +473,7 @@ local function giveBack(pair: Pair, broken: boolean)
 	own = nil
 	ended(pair)
 	ShoulderCamera.release()
+	ScreenClear.show("finisher")
 	Traversal.face(nil)
 	pcall(function()
 		Casts().trail(pair.char, false)

@@ -12,6 +12,7 @@ local Map = require(Shared.Data.MapLayout)
 local Ferry = require(Shared.Rules.Ferry)
 local Net = require(Shared.Net)
 local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local FerryMenu = require(script.Parent:WaitForChild("FerryMenu"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local make = Theme.make
@@ -141,48 +142,16 @@ local function moored(dock: Map.Dock, shown: boolean)
 	end
 end
 
--- nothing of the game's own screen is seen while the ferry sails. Whoever shows or hides his part meanwhile is
--- remembered and gets his way at the end
-type Away = { want: boolean, link: RBXScriptConnection }
-local away: { [ScreenGui]: Away } = {}
-local coming: RBXScriptConnection? = nil
-local function hide(gui: Instance)
-	if not gui:IsA("ScreenGui") or gui == scene or away[gui] then
-		return
-	end
-	local one: any = { want = gui.Enabled }
-	away[gui] = one
-	gui.Enabled = false
-	one.link = gui:GetPropertyChangedSignal("Enabled"):Connect(function()
-		if away[gui] == one and gui.Enabled then
-			one.want = true
-			gui.Enabled = false
-		end
-	end)
-end
-
+-- nothing of the game's own screen is seen while the ferry sails
 local function clear(on: boolean)
 	-- Roblox's box about the pause while the ground loads. The mist says the same, more kindly
 	GuiService:SetGameplayPausedNotificationEnabled(not on)
 	if on then
 		CoreScreen.hold("ferry")
-		for _, gui in playerGui:GetChildren() do
-			hide(gui)
-		end
-		coming = coming or playerGui.ChildAdded:Connect(hide)
-		return
-	end
-	CoreScreen.release("ferry")
-	if coming then
-		coming:Disconnect()
-		coming = nil
-	end
-	local back = away
-	away = {}
-	for gui, one in back do
-		one.link:Disconnect()
-		-- somebody may have shown it in this very frame, and his signal is still on its way
-		gui.Enabled = one.want or gui.Enabled
+		ScreenClear.hide("ferry", { [scene.Name] = true })
+	else
+		CoreScreen.release("ferry")
+		ScreenClear.show("ferry")
 	end
 end
 
