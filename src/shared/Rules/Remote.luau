@@ -10,7 +10,8 @@ Remote.LAG, Remote.MOST = 0.1, 0.3
 local CLEAR = 15
 -- studs a body may be drawn beside its root to keep a foot still, and studs a second it goes back with
 Remote.ASIDE = 1
-local BACK = 7
+-- from far away it comes back faster, but never a stud in a frame
+local BACK, FAST = 7, 50
 
 -- along the ground and up, studs a second
 export type Speed = { flat: number, up: number }
@@ -112,22 +113,75 @@ function Remote.step(f: Follow, dt: number, x: number, y: number, z: number, yaw
 		off[3] += tz * math.cos(yaw) - tx * math.sin(yaw) - dz
 		local far = math.sqrt(off[1] ^ 2 + off[2] ^ 2 + off[3] ^ 2)
 		if far > Remote.ASIDE then
-			for i = 1, 3 do
-				off[i] *= Remote.ASIDE / far
-			end
+			Remote.home(off, dt)
 		end
 	else
 		Remote.home(off, dt)
 	end
 end
 
+-- close enough to its root to be left there
+function Remote.still(off: { number }): boolean
+	return off[1] ^ 2 + off[2] ^ 2 + off[3] ^ 2 <= Remote.ASIDE ^ 2
+end
+
 -- back over the root, for whoever is not standing on a foot
 function Remote.home(off: { number }, dt: number)
 	local far = math.sqrt(off[1] ^ 2 + off[2] ^ 2 + off[3] ^ 2)
-	local keep = if far > BACK * dt then 1 - BACK * dt / far else 0
+	local step = math.clamp(far * 7, BACK, FAST) * dt
+	local keep = if far > step then 1 - step / far else 0
 	for i = 1, 3 do
 		off[i] *= keep
 	end
+end
+
+-- how long the clip of an attack waits in front of its dash for word of where that ends
+Remote.PATIENCE = 0.12
+-- how far the clip may run this frame, and how long it has waited. ahead: seconds of the clip until the dash
+function Remote.hold(run: number, ahead: number, waited: number, dt: number): (number, number)
+	if ahead >= run or waited >= Remote.PATIENCE then
+		return run, waited
+	end
+	return math.max(0, ahead), waited + dt
+end
+
+-- a body on its way to where an attack ends. It is drawn on that way at the time of the clip, whatever the root does,
+-- and waits at the end until the root has come after it
+export type Lunge = {
+	from: { number },
+	to: { number },
+	over: number,
+	time: number,
+	-- fast at first and slower into the end, the way a shadow strike goes
+	soft: boolean,
+	near: number,
+}
+
+-- x, z: where the body is drawn now
+function Remote.lunge(x: number, z: number, toX: number, toZ: number, over: number, soft: boolean?): Lunge
+	return { from = { x, z }, to = { toX, toZ }, over = over, time = 0, soft = soft == true, near = math.huge }
+end
+
+-- one frame: writes how far beside its root the body is drawn, false when the root has it back. speed: of the root
+function Remote.lunged(l: Lunge, off: { number }, dt: number, x: number, z: number, speed: number): boolean
+	l.time += dt
+	local share = if l.over > 0 then math.clamp(l.time / l.over, 0, 1) else 1
+	if l.soft then
+		share = 1 - (1 - share) ^ 2
+	end
+	off[1] = l.from[1] + (l.to[1] - l.from[1]) * share - x
+	off[3] = l.from[2] + (l.to[2] - l.from[2]) * share - z
+	if share < 1 then
+		return true
+	end
+	local far = math.sqrt(off[1] ^ 2 + off[3] ^ 2)
+	l.near = math.min(l.near, far)
+	-- it never came: somebody was in the way, or the move was broken off
+	if l.time - l.over > Remote.MOST and far > Remote.ASIDE then
+		return false
+	end
+	-- it was there and goes on
+	return not (l.near < Remote.ASIDE and (far > Remote.ASIDE or (speed > 6 and l.time - l.over > Remote.MOST)))
 end
 
 -- what is seen of a body: its speed, whether it is in the air, and the studs to the edge it holds on to

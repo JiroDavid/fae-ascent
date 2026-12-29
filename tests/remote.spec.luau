@@ -1,6 +1,8 @@
 -- what somebody else sees. The moves are run the way his own machine runs them, sent 20 times a second over a connection
 -- of 100 to 250 ms that is never quite even, and drawn from the interpolated body by the same rules as in
 -- client/OtherPlayers. How long the engine really holds a body back is not documented: 60 to 140 ms are tried
+local Kits = require("../src/shared/Data/KitIndex")
+local Lunge = require("../src/shared/Rules/Lunge")
 local Remote = require("../src/shared/Rules/Remote")
 local Traverse = require("../src/shared/Rules/Traverse")
 
@@ -168,6 +170,117 @@ local WATCHED = {
 	{ name = "push_off", before = 0, after = 0, paced = false },
 }
 
+-- an attack that carries the body: he stands (or runs in), winds up, dashes and stays there
+type Attack = {
+	at: number,
+	far: number,
+	over: number,
+	-- how fast he ran before, how far he really got, and when he broke it off
+	before: number?,
+	got: number?,
+	-- word of the way is lost, or its author came in the middle
+	lost: boolean?,
+	soft: boolean?,
+	cancel: number?,
+}
+type Seen = { slide: number, snap: number, off: number, last: number }
+
+local function attack(a: Attack, delay: number, hold: number, seed: number): Seen
+	local got = a.got or a.far
+	local function share(t: number): number
+		local x = if a.over > 0 then math.clamp(t / a.over, 0, 1) else (if t >= 0 then 1 else 0)
+		return if a.soft then 1 - (1 - x) ^ 2 else x
+	end
+	local function path(t: number): (number, number)
+		if t < 0 then
+			return -(a.before or 0) * t, 0
+		end
+		return -math.min(got, a.far * share(math.min(t, a.cancel or math.huge) - a.at)), 0
+	end
+	local seen = line(path, delay, hold, seed)
+	-- the two messages come over the same line, each up to 20 ms late
+	local uneven = (seed % 97) / 97 * 0.02
+	local heard, told = delay + uneven, delay + a.at + ((seed * 31) % 89) / 89 * 0.02
+	if a.at == 0 then
+		-- a strike is one message, there is no other to wait for
+		told = heard
+	end
+	local off, lunge: any = { 0, 0, 0 }, nil
+	local clip, waited, dashed, over = 0, 0, false, false
+	local out = { slide = 0, snap = 0, off = 0, last = 0 }
+	local first: number?, before: number? = nil, nil
+	local began, rootBefore = nil :: number?, nil :: number?
+	for i = 0, 120 do
+		local t = heard + i * FRAME
+		local x = seen(t)
+		local speed = math.abs(x - seen(t - FRAME)) / FRAME
+		if a.cancel and t >= delay + a.cancel and not over then
+			over, lunge = true, nil
+		end
+		if lunge then
+			if not Remote.lunged(lunge, off, FRAME, 0, x, speed) then
+				lunge = nil
+			end
+		elseif speed > 2 or not Remote.still(off) then
+			Remote.home(off, FRAME)
+		end
+		local drawn = x + off[3]
+		if not over then
+			local known, run = not a.lost and t >= told, FRAME
+			if not dashed and not known then
+				run, waited = Remote.hold(run, a.at - 1e-4 - clip, waited, FRAME)
+			end
+			clip += run
+			if not dashed and clip >= a.at then
+				dashed, began = true, t
+				if known then
+					lunge = Remote.lunge(0, drawn, 0, -a.far, a.over, a.soft)
+				end
+			end
+		end
+		-- the feet stand before the dash, for who did not run in, and from its end on
+		local stands = (not dashed and not a.before) or (began ~= nil and t > began + a.over + FRAME * 1.5)
+		if began and not stands then
+			first = nil
+		end
+		if stands then
+			first = first or drawn
+			out.slide = math.max(out.slide, math.abs(drawn - first :: number))
+		end
+		if before then
+			-- a frame of the dash itself, or of the root, is no snap
+			local fair = math.max(math.abs(x - (rootBefore or x)), if a.over > 0 then a.far / a.over * FRAME else a.far)
+			if a.soft then
+				fair *= 2
+			end
+			if not (began and t <= began + a.over + FRAME * 1.5) then
+				fair = math.abs(x - (rootBefore or x))
+			end
+			out.snap = math.max(out.snap, math.abs(drawn - before) - fair)
+		end
+		before, rootBefore = drawn, x
+		out.off = math.abs(off[3])
+		if math.abs(off[3]) > Remote.ASIDE then
+			out.last = t - heard
+		end
+	end
+	return out
+end
+
+-- every dash there is in the kits
+local DASHES: { Attack & { name: string } } = {
+	{ name = "shadow strike", at = 0, far = 28, over = 0.22, soft = true },
+}
+for race, kit in Kits.kits :: any do
+	for id, move in kit.moves do
+		for _, event in move.timeline or {} do
+			if event.dash then
+				table.insert(DASHES, { name = `{race} {id}`, at = 0.2, far = event.dash, over = event.over or 0 })
+			end
+		end
+	end
+end
+
 return {
 	["a planted foot of somebody else stays within .10 and the body never snaps"] = function()
 		for _, move in WATCHED do
@@ -221,6 +334,68 @@ return {
 				assert(slid <= 0.8, `{speed}: {slid}`)
 			end)
 		end
+	end,
+	["an attack that carries the body: planted feet stay within .10, for every dash of the kits"] = function()
+		assert(#DASHES > 10)
+		for _, a in DASHES do
+			every(function(delay, hold, seed)
+				local r = attack(a, delay, hold, seed)
+				assert(r.slide <= 0.1, `{a.name}: slides {r.slide} at {delay}, {hold}`)
+				assert(r.snap <= 1, `{a.name}: jumps {r.snap}`)
+				assert(r.off <= 0.1, `{a.name}: ends {r.off} beside the root`)
+			end)
+		end
+	end,
+	["out of a run the feet stand from the end of the dash on"] = function()
+		every(function(delay, hold, seed)
+			local r = attack({ at = 0.2, far = 11, over = 0.13, before = 36 }, delay, hold, seed)
+			assert(r.slide <= 0.1 and r.snap <= 1 and r.off <= 0.1, `{r.slide} {r.snap} {r.off}`)
+		end)
+	end,
+	["whatever ends an attack early, the body is back with its root soon and without a jump"] = function()
+		local ends: { [string]: Attack } = {
+			["somebody stepped in the way"] = { at = 0.2, far = 16, over = 0.12, got = 7 },
+			["a roll or a finisher in the middle"] = { at = 0.2, far = 24, over = 0.1, cancel = 0.25 },
+			["a roll right after it"] = { at = 0.2, far = 24, over = 0.1, cancel = 0.31 },
+			["he died before it"] = { at = 0.2, far = 11, over = 0.13, cancel = 0.15 },
+			["the word is lost, or came before the player"] = { at = 0.2, far = 11, over = 0.13, lost = true },
+			["a strike whose victim ran off"] = { at = 0, far = 28, over = 0.22, soft = true, got = 20 },
+		}
+		for name, a in ends do
+			every(function(delay, hold, seed)
+				local r = attack(a, delay, hold, seed)
+				assert(r.snap <= 1, `{name}: jumps {r.snap}`)
+				assert(r.off <= Remote.ASIDE, `{name}: stays {r.off} beside the root`)
+				assert(r.last < 1.2, `{name}: takes {r.last} s`)
+			end)
+		end
+	end,
+	["the server passes on only a dash the move has, once, and no further than it goes"] = function()
+		local line_ = { { at = 0 }, { at = 0.2, dash = 11, over = 0.13 }, { at = 0.5, dash = 5 } }
+		local function ask(change: any?): number?
+			local all: any = {
+				timeline = line_,
+				index = 2,
+				last = 0,
+				to = { 0, 3, -11 },
+				from = { 0, 3, 0 },
+				time = 0.2,
+				length = 0.8,
+			}
+			for key, value in change or {} do
+				all[key] = value
+			end
+			return Lunge.check(all)
+		end
+		assert(ask() == 0.13 and ask({ index = 3, last = 2, time = 0.5 }) == 0)
+		assert(
+			not ask({ index = 1 }) and not ask({ index = 9 }) and not ask({ index = 2.5 }) and not ask({ index = "2" })
+		)
+		assert(not ask({ last = 2 }), "told twice")
+		assert(not ask({ to = { 0, 3, -40 } }) and not ask({ to = { 0, 40, -5 } }))
+		assert(not ask({ to = { 0 / 0, 3, 0 } }) and not ask({ to = { math.huge, 3, 0 } }) and not ask({ to = {} }))
+		assert(not ask({ time = 2 }) and not ask({ index = 3, time = 0.1 }))
+		assert(not Lunge.check({ index = 1, last = 0, to = { 0, 0, 0 }, from = { 0, 0, 0 }, time = 0, length = 1 }))
 	end,
 	["what lasts ends without the word stop"] = function()
 		local function lasts(id: string, seen: any): number

@@ -8,7 +8,9 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Features = require(Shared:WaitForChild("Features"))
 local Net = require(Shared.Net)
+local Aim = require(Shared.Rules.Aim)
 local Clip = require(Shared.Rules.Clip)
+local Lunge = require(Shared.Rules.Lunge)
 local MoveWire = require(Shared.Rules.MoveWire)
 local Remote = require(Shared.Rules.Remote)
 local Stance = require(Shared.Rules.Stance)
@@ -55,6 +57,11 @@ type Body = {
 	lag: number,
 	aside: { number },
 	place: Vector3,
+	-- the way of an attack he is drawn on
+	lunge: Remote.Lunge?,
+	-- what the root joint was set to with aside in it, and what of it was aside
+	wrote: CFrame?,
+	shift: Vector3,
 	-- blends whatever comes from what the body looked like when it changed
 	from: ClipPlayer.Turns?,
 	age: number,
@@ -76,6 +83,9 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 local BLEND = 0.08
+local function near(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-3
+end
 local function change(body: Body)
 	local rig = body.rig
 	if not rig then
@@ -85,7 +95,17 @@ local function change(body: Body)
 	for _, name in Clip.JOINTS do
 		from[name] = rig.joints[name].instance.Transform
 	end
+	-- aside goes on top of the blend, it must not be in it as well
+	if body.wrote and near(from.Root, body.wrote) then
+		from.Root -= body.shift
+	end
 	body.from, body.age = from, 0
+end
+
+-- carries the drawn body to where his attack ends
+local function carry(body: Body, root: BasePart, to: Vector3, over: number, soft: boolean?)
+	local at = root.Position
+	body.lunge = Remote.lunge(at.X + body.aside[1], at.Z + body.aside[3], to.X, to.Z, over, soft)
 end
 
 local function lengthOf(id: string, value: number, weapon: string?): number?
@@ -138,6 +158,7 @@ local function begin(body: Body, said: Said, root: BasePart, weapon: string?)
 		body.move = nil
 		return
 	end
+	body.lunge = nil
 	-- the rest of a swing is not picked up again after the roll that cut it short
 	if body.cast then
 		Casts.stop(body.cast)
@@ -283,6 +304,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			lag = Remote.LAG,
 			aside = { 0, 0, 0 },
 			place = root.Position,
+			shift = Vector3.zero,
 		}
 		bodies[player] = body
 		char.DescendantAdded:Connect(function(d)
@@ -326,6 +348,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if (finisher ~= nil) ~= body.finishing then
 		body.finishing = finisher ~= nil
 		change(body)
+		body.lunge = nil
 		if body.cast then
 			Casts.stop(body.cast)
 			body.cast = nil
@@ -334,6 +357,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if finisher then
 		body.move = nil
 		table.clear(body.said)
+		Remote.home(body.aside, dt)
 		for name, cf in finisher do
 			rig.joints[name].instance.Transform = cf
 		end
@@ -342,14 +366,22 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if body.move then
 		local out = moving(body, rig, root, weapon, dt)
 		if out then
-			local aside = root.CFrame:VectorToObjectSpace(Vector3.new(body.aside[1], body.aside[2], body.aside[3]))
 			for name, cf in out do
-				rig.joints[name].instance.Transform = if name == "Root" then cf + aside else cf
+				rig.joints[name].instance.Transform = cf
 			end
 			return
 		end
 	end
-	Remote.home(body.aside, dt)
+	local lunge, at = body.lunge, root.Position
+	if lunge then
+		local slow = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+		if not Remote.lunged(lunge, body.aside, dt * slow, at.X, at.Z, speed) then
+			body.lunge = nil
+		end
+	elseif speed > 2 or not Remote.still(body.aside) then
+		-- who stands is not pushed the last bit over the ground
+		Remote.home(body.aside, dt)
+	end
 	if body.cast then
 		-- the faster he is carried, the sooner his legs have to run along
 		body.planted = Remote.planted(body.planted, speed, dt)
@@ -390,11 +422,9 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	end
 end
 
-local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid, dt: number)
-	draw(player, char, root, hum, dt)
-	local body = bodies[player]
-	local from, rig = body.from, body.rig
-	if not from or not rig then
+local function blend(body: Body, rig: Rig.Rig, dt: number)
+	local from = body.from
+	if not from then
 		return
 	end
 	body.age += dt
@@ -407,6 +437,31 @@ local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	for name, before in from do
 		local joint = rig.joints[name].instance
 		joint.Transform = before:Lerp(joint.Transform, x)
+	end
+end
+
+local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid, dt: number)
+	local known = bodies[player]
+	local joints = known and known.char == char and known.rig
+	if joints and known.wrote then
+		-- some poses are blended with what stands in the joints
+		local joint = joints.joints.Root.instance
+		if near(joint.Transform, known.wrote) then
+			joint.Transform -= known.shift
+		end
+		known.wrote = nil
+	end
+	draw(player, char, root, hum, dt)
+	local body = bodies[player]
+	if body.rig then
+		blend(body, body.rig, dt)
+		local aside = body.aside
+		local shift = root.CFrame:VectorToObjectSpace(Vector3.new(aside[1], aside[2], aside[3]))
+		if shift.Magnitude > 1e-3 then
+			local joint = body.rig.joints.Root.instance
+			joint.Transform += shift
+			body.wrote, body.shift = joint.Transform, shift
+		end
 	end
 end
 
@@ -452,13 +507,51 @@ if Casts then
 			body.move = nil
 		end
 		body.fought = os.clock()
+		body.lunge = nil
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		body.cast =
 			Casts.start(char, id, owner:GetAttribute("WeaponType") :: string?, owner:GetAttribute("Race") :: string?, {
 				pace = pace,
 				-- the move began a moment ago on the server; more than this would skip the wind up
 				late = math.clamp(workspace:GetServerTimeNow() - since, 0, 0.12) * pace,
 				worn = body.worn,
+				aside = body.aside,
+				-- the performer of the lab stands still
+				onDash = if owner:IsA("Player") and root
+					then function(to: Vector3, over: number)
+						carry(body, root, to, over)
+					end
+					else nil,
 			})
+	end)
+	Net.event("Lunge").OnClientEvent
+		:Connect(function(char: Model?, id: string, index: number, to: Vector3, start: number)
+			local owner = char and Players:GetPlayerFromCharacter(char)
+			local body = owner and bodies[owner]
+			-- who came in the middle has no move to go with it: he sees the root go there by itself
+			if not body or owner == me or body.char ~= char or not body.cast or body.cast.id ~= id then
+				return
+			end
+			if workspace:GetServerTimeNow() - start < Lunge.OLD then
+				Casts.way(body.cast, index, to)
+			end
+		end)
+	-- a shadow strike: the server names the enemy, the way ends an arm in front of him
+	task.spawn(function()
+		Net.event("AimSeen").OnClientEvent:Connect(function(char: Model?, kind: string, model: Model?)
+			local owner = char and Players:GetPlayerFromCharacter(char)
+			local body = owner and bodies[owner]
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local victim = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if kind ~= "strike" or owner == me or not body or body.char ~= char or not root or not victim then
+				return
+			end
+			local way = (victim.Position - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 0.1 then
+				local to = root.Position + way.Unit * Aim.path(way.Magnitude)
+				carry(body, root, to, Aim.WAYS.strike.delay / Casts.speed(), true)
+			end
+		end)
 	end)
 end
 
@@ -484,7 +577,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 			if body.cast then
 				Casts.stop(body.cast)
 			end
-			body.cast, body.move, body.from = nil, nil, nil
+			body.cast, body.move, body.from, body.lunge = nil, nil, nil, nil
+			table.move({ 0, 0, 0 }, 1, 3, 1, body.aside)
 			table.clear(body.said)
 		end
 	end

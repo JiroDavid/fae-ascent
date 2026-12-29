@@ -20,6 +20,8 @@ local Clip = require(Shared.Rules.Clip)
 local Combat = require(Shared.Rules.Combat)
 local BladePath = require(Shared.Rules.BladePath)
 local Impact = require(Shared.Rules.Impact)
+local Remote = require(Shared.Rules.Remote)
+local Net = require(Shared.Net)
 local Client = script.Parent
 local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 local Bolts = require(Client:WaitForChild("Bolts"))
@@ -47,7 +49,8 @@ local TRACED: { [string]: boolean } = { cindren = true, zephyrin = true, terran 
 
 -- a stretch of the clip in which the blade leaves its ribbon
 type Cut = { ribbons: { BladeTrail.Ribbon }, from: number, to: number? }
-type Beat = { at: number, event: Moves.TimelineEvent, hit: number }
+-- index is its place in the timeline of the kit
+type Beat = { at: number, event: Moves.TimelineEvent, hit: number, index: number }
 export type Cast = {
 	id: string,
 	rule: Moves.Move,
@@ -78,6 +81,12 @@ export type Cast = {
 	reach: number,
 	colour: Color3,
 	dash: { left: number, velocity: Vector3, through: boolean }?,
+	-- somebody else's: where the server says its dashes end, who draws the body there, how far beside its root it is
+	-- drawn, and how long the clip has stood in front of a dash nobody has told of yet
+	ways: { [number]: Vector3 },
+	onDash: ((Vector3, number) -> ())?,
+	aside: { number }?,
+	waited: number,
 	hang: number,
 	drop: number?,
 	ends: { () -> () },
@@ -97,6 +106,9 @@ export type Options = {
 	from: Rig.Pose?,
 	worn: ClipPlayer.Worn?,
 	onStrike: Strike?,
+	-- for the body of another player: carries it to a point within some seconds, and is told of it by Casts.way
+	onDash: ((Vector3, number) -> ())?,
+	aside: { number }?,
 }
 
 local Casts = {}
@@ -217,6 +229,11 @@ end
 
 local ahead: (root: BasePart) -> number
 
+-- where the body is drawn, which for somebody else is not always where its root is
+local function placed(root: BasePart, aside: { number }?): CFrame
+	return if aside then root.CFrame + Vector3.new(aside[1], aside[2], aside[3]) else root.CFrame
+end
+
 local function context(cast: Cast, index: number): FxContext.Context
 	local char, root = cast.char, cast.root
 	local kit = KitIndex.kits[cast.rule.kit or ""]
@@ -228,7 +245,7 @@ local function context(cast: Cast, index: number): FxContext.Context
 		return if part then part.CFrame else root.CFrame
 	end
 	return {
-		cf = root.CFrame,
+		cf = placed(root, cast.aside),
 		floor = floorUnder(root, char),
 		char = char,
 		root = root,
@@ -277,7 +294,7 @@ Casts.afterImage = afterImage
 local ARM = 4
 
 -- through: he runs past whoever is in the way, otherwise the dash ends at arm's length in front of them
-local function dash(cast: Cast, distance: number, over: number, through: boolean)
+local function dash(cast: Cast, distance: number, over: number, through: boolean, index: number)
 	local root = cast.root
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -292,6 +309,7 @@ local function dash(cast: Cast, distance: number, over: number, through: boolean
 	if distance > 0 and not through then
 		distance = math.clamp(ahead(root) - ARM, 0, distance)
 	end
+	Net.event("Lunge"):FireServer(index, root.Position + look * distance)
 	if over <= 0 then
 		root.CFrame += look * distance
 	else
@@ -392,7 +410,9 @@ local function fire(cast: Cast, beat: Beat)
 		if cast.mine then
 			-- a move the server measures from where it began (dash in the kit) is meant to cross its foes
 			local through = if event.through ~= nil then event.through else cast.rule.dash ~= nil
-			dash(cast, event.dash, event.over or 0, through)
+			dash(cast, event.dash, event.over or 0, through, beat.index)
+		elseif cast.onDash and cast.ways[beat.index] then
+			cast.onDash(cast.ways[beat.index], (event.over or 0) / cast.speed)
 		end
 	end
 	if event.fx then
@@ -459,6 +479,20 @@ local function oldStrike(cast: Cast, index: number)
 	Casts.sound("impact", 0.5, 0.9, cast.root.Position)
 end
 
+function Casts.dashes(id: string): boolean
+	for _, event in (Moves[id] and Moves[id].timeline) or {} do
+		if event.dash then
+			return true
+		end
+	end
+	return false
+end
+
+-- the server says where a dash of this move ends
+function Casts.way(cast: Cast, index: number, to: Vector3)
+	cast.ways[index] = to
+end
+
 function Casts.start(char: Model, id: string, weapon: string?, race: string?, options: Options): Cast?
 	local rule = Moves[id]
 	local root = char:FindFirstChild("HumanoidRootPart")
@@ -468,11 +502,14 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	local clip = ClipIndex.get(rule.kit, rule.clip)
 	local hits = Combat.hitTimes(id)
 	local beats: { Beat } = {}
-	for _, event in rule.timeline or {} do
+	for index, event in rule.timeline or {} do
 		local at = Clip.moment(event.at, hits, clip and clip.marks, rule)
 		if at then
 			local hit = if type(event.at) == "string" then tonumber(string.match(event.at, "^hit(%d+)$")) else nil
-			table.insert(beats, { at = math.max(0, at + (event.offset or 0)), event = event, hit = hit or 0 })
+			table.insert(
+				beats,
+				{ at = math.max(0, at + (event.offset or 0)), event = event, hit = hit or 0, index = index }
+			)
 		else
 			warn(`Casts: {id} has nothing called {event.at}`)
 		end
@@ -482,6 +519,10 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	end)
 	local parts = rule.parts or (if Swings.moves[id] then { { swing = id, at = 0, speed = 1 } } else {})
 	local late = options.late or 0
+	if options.onDash and Casts.dashes(id) then
+		-- word of the dash is as late as word of the move was, so the clip must not run ahead of it
+		late = 0
+	end
 	return {
 		id = id,
 		rule = rule,
@@ -507,10 +548,14 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		count = #hits,
 		touched = false,
 		cuts = {},
-		was = root.CFrame,
+		was = placed(root, options.aside),
 		reach = options.reach or 0,
 		colour = colourOf(rule, rule.kit or race),
 		hang = 0,
+		ways = {},
+		onDash = options.onDash,
+		aside = options.aside,
+		waited = 0,
 		ends = {},
 		over = false,
 		onStrike = options.onStrike,
@@ -709,6 +754,10 @@ function Casts.step(
 		return false
 	end
 	local run = dt * cast.pace
+	local coming = cast.beats[cast.next]
+	if cast.onDash and coming and coming.event.dash and not cast.ways[coming.index] then
+		run, cast.waited = Remote.hold(run, coming.at - 1e-4 - cast.shown, cast.waited, dt)
+	end
 	local shown, held = cast.shown, cast.hold > 0
 	cast.time += run
 	cast.age += run
@@ -739,7 +788,7 @@ function Casts.step(
 	until false
 	movement(cast, dt)
 	local before = cast.was
-	cast.was = cast.root.CFrame
+	cast.was = placed(cast.root, cast.aside)
 
 	local length = cast.rule.duration
 	if cast.shown >= length then

@@ -26,6 +26,8 @@ local MobService = require(script.Parent.MobService)
 local DodgeService = require(script.Parent.DodgeService)
 local FinisherService = require(script.Parent.FinisherService)
 local Aim = require(ReplicatedStorage.Shared.Rules.Aim)
+local Lunge = require(ReplicatedStorage.Shared.Rules.Lunge)
+local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local AimService = require(script.Parent.AimService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
@@ -117,8 +119,67 @@ local function burn(hitFx: RemoteEvent)
 	end
 end
 
+type Chain = { step: number, til: number }
+type Swing = {
+	id: string,
+	landed: boolean,
+	dropped: boolean,
+	ranked: boolean,
+	began: number,
+	pace: number,
+	-- the blows that have been dealt, and what deals one
+	struck: { [number]: boolean },
+	land: (number) -> (),
+	-- no shield before this moment (os.clock)
+	holds: number,
+	-- the combo as it was before
+	before: Chain?,
+	-- the last beat whose dash he told of
+	dashed: number,
+}
+
 -- how far away a move is still drawn, a little more than OtherPlayers poses bodies
 local SEEN = 150
+-- dashes a second he may tell of
+local LUNGES = 10
+
+-- where the dash of a move ends: from here on the clip and the body of somebody else go the same way
+local function carry(player: Player, swing: Swing, index: unknown, to: unknown)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if
+		swing.dropped
+		or typeof(to) ~= "Vector3"
+		or not hum
+		or hum.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
+		return
+	end
+	local here, rule = root.Position, Moves[swing.id]
+	local over = Lunge.check({
+		timeline = rule.timeline,
+		index = index,
+		last = swing.dashed,
+		to = { to.X, to.Y, to.Z },
+		from = { here.X, here.Y, here.Z },
+		time = (os.clock() - swing.began) * swing.pace,
+		length = rule.duration,
+	})
+	if not over or not Walls.clear(here, to) then
+		return
+	end
+	swing.dashed = index :: number
+	local lunge, now = Net.event("Lunge"), workspace:GetServerTimeNow()
+	for _, other in Players:GetPlayers() do
+		local eye = other.Character
+		if other ~= player and eye and (eye:GetPivot().Position - here).Magnitude < SEEN then
+			lunge:FireClient(other, char, swing.id, index, to, now)
+		end
+	end
+end
 
 -- tells every player in sight that a body began a move, except the one who did it. Also the lab's performer
 function CombatService.show(char: Model, id: string, pace: number, except: Player?)
@@ -137,23 +198,6 @@ local function weaponAttack(character: Progression.Profile): number
 	local attack = item and item.attack or 0
 	return attack + character.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 end
-
-type Chain = { step: number, til: number }
-type Swing = {
-	id: string,
-	landed: boolean,
-	dropped: boolean,
-	ranked: boolean,
-	began: number,
-	pace: number,
-	-- the blows that have been dealt, and what deals one
-	struck: { [number]: boolean },
-	land: (number) -> (),
-	-- no shield before this moment (os.clock)
-	holds: number,
-	-- the combo as it was before
-	before: Chain?,
-}
 
 function CombatService.start(_mobs: Folder)
 	local useMove = Net.event("UseMove")
@@ -259,9 +303,17 @@ function CombatService.start(_mobs: Folder)
 	end)
 	-- made now, so clients find it at start
 	Net.event("Cast")
+	local told: { [Player]: { number } } = {}
+	Net.event("Lunge").OnServerEvent:Connect(function(player: Player, index: unknown, to: unknown)
+		local swing, times = swinging[player], told[player] or {}
+		told[player] = times
+		if swing and RateLimit.allow(times, os.clock(), LUNGES, 1) and not FinisherService.busy(player) then
+			carry(player, swing, index, to)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastUsed[player], swinging[player], charging[player] = nil, nil, nil
-		chains[player], books[player], raising[player] = nil, nil, nil
+		chains[player], books[player], raising[player], told[player] = nil, nil, nil, nil
 	end)
 	-- a new body starts with nothing in its hands
 	local function watch(player: Player)
@@ -421,6 +473,7 @@ function CombatService.start(_mobs: Folder)
 			land = function() end,
 			holds = began + Combat.cancel(id) / pace,
 			before = before,
+			dashed = 0,
 		}
 		swinging[player] = swing
 		-- its dash, lunge or leap is moved by the player's own machine and is further than running
