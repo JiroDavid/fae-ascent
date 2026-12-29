@@ -323,7 +323,7 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 		guard += Stats.of(character).guard
 	end
 	-- his own machine throws his body back
-	MoveGuard.grant(player, 20, 1.5)
+	MoveGuard.grant(player, 20, 1.5, "blow")
 	local stopped = raised(player, root, from)
 	if stopped then
 		blocked:FireClient(player, from, stopped == "perfect")
