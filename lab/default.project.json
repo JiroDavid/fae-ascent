@@ -22,6 +22,9 @@
       },
       "Lab": {
         "$path": "server/Lab.server.luau"
+      },
+      "Course": {
+        "$path": "server/Course.server.luau"
       }
     },
     "StarterPlayer": {
@@ -33,6 +36,9 @@
           },
           "LabCamera": {
             "$path": "client/LabCamera.client.luau"
+          },
+          "LabRecorder": {
+            "$path": "client/LabRecorder.client.luau"
           }
         }
       }

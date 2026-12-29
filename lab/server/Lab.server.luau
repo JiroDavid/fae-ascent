@@ -239,6 +239,26 @@ task.spawn(function()
 	print(`Lab: {bringNpcs()} named NPCs brought to the yard`)
 end)
 
-Players.PlayerAdded:Connect(function(player)
+-- a new lab save has no race, and the race screen would cover every recording. Set LabRaceStart on Workspace to change it
+local function begin(player: Player)
 	player:SetAttribute("Lab", true)
-end)
+	local p: Progression.Profile? = nil
+	while not p and player.Parent do
+		task.wait(0.2)
+		p = PlayerData.get(player) :: Progression.Profile?
+	end
+	if not p or p.race ~= "" then
+		return
+	end
+	local wanted = workspace:GetAttribute("LabRaceStart")
+	local id = if type(wanted) == "string" and Races[wanted] then wanted else "cindren"
+	Race.choose(p, id, true)
+	hold(p, Races[id].training)
+	CharacterService.refresh(player, true)
+	PlayerData.changed(player)
+end
+
+Players.PlayerAdded:Connect(begin)
+for _, player in Players:GetPlayers() do
+	task.spawn(begin, player)
+end
