@@ -6,8 +6,8 @@
 export type Piece = { part: string, at: { number }, size: { number } }
 export type Suit = { shirt: { number }, pants: { number }, pieces: { Piece } }
 return {
-	MODEL = 0,
-	TEXTURE = 0,
+	MODEL = 135635072799922,
+	TEXTURE = 112035801736584,
 	suits = {
 		street_wanderer = {
 			shirt = { 239, 227, 200 },
