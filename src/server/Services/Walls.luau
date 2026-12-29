@@ -2,7 +2,10 @@
 -- what stands in the way in a fight: only the solid world, never a body, an effect or something one can walk through
 local Players = game:GetService("Players")
 
-local Sight = require(game:GetService("ReplicatedStorage").Shared.Rules.Sight)
+local Rules = game:GetService("ReplicatedStorage").Shared.Rules
+local Footing = require(Rules.Footing)
+local Sight = require(Rules.Sight)
+local ground = require(script.Parent.Ground)
 
 local Walls = {}
 
@@ -121,19 +124,34 @@ function Walls.wet(at: Vector3): boolean
 	return materials[1][1][1] == Enum.Material.Water and share[1][1][1] >= 0.5
 end
 
--- how far one gets from a place on the ground along a direction before water, at most distance
-function Walls.dry(from: Vector3, way: Vector3, distance: number): number
-	local at = 0
-	local floor = from.Y
-	while at < distance do
-		local nextAt = math.min(at + 3, distance)
-		local y, depth = Walls.ground(Vector3.new(from.X + way.X * nextAt, floor, from.Z + way.Z * nextAt))
-		if depth > Walls.SHALLOW then
-			return at
-		end
-		at, floor = nextAt, y or floor
-	end
-	return distance
+-- the floor so far along a direction, last: about how high it should be. Where nothing is close under it, it is the
+-- ground far below
+local function ahead(from: Vector3, way: Vector3, far: number, last: number): (number, number)
+	local x, z = from.X + way.X * far, from.Z + way.Z * far
+	local y, depth = Walls.ground(Vector3.new(x, last, z))
+	return y or ground(x, z), depth
+end
+
+-- the floor it stands on now. Over a gap between two planks that is the plank
+local function under(from: Vector3): number
+	local y = ahead(from, Vector3.zero, 0, from.Y)
+	return if from.Y - y > Footing.DOWN then from.Y else y
+end
+
+-- how far one gets on foot from a place on the ground along a direction before water, a drop or a step too high (up), at
+-- most distance
+function Walls.dry(from: Vector3, way: Vector3, distance: number, up: number): number
+	return Footing.clear(function(at, last)
+		local y, depth = ahead(from, way, at, last)
+		return y, depth > Walls.SHALLOW
+	end, under(from), distance, up)
+end
+
+-- is there a drop or a step too high right in front of a body that goes this way?
+function Walls.edge(from: Vector3, way: Vector3, up: number): boolean
+	return Footing.edge(function(at)
+		return if at == 0 then under(from) else (ahead(from, way, at, from.Y))
+	end, up)
 end
 
 return Walls

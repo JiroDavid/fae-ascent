@@ -79,7 +79,7 @@ export type Brain = {
 	-- it never gets further from home than this
 	bound: number?,
 	planted: number,
-	-- since when water keeps it from the one it is after
+	-- since when water, a drop or a wall keeps it from the one it is after
 	cut: number?,
 }
 
@@ -136,8 +136,9 @@ Enemy.PARRY = 0.35
 Enemy.FINISH = 0.2
 -- it stays held this long after the one who held it is gone
 Enemy.LET_GO = 0.5
--- seconds it waits at the shore for somebody it cannot reach
-Enemy.SHORE = 2.5
+-- seconds it waits at the shore or at an edge for somebody it cannot reach, and after how many of them his blows count
+-- for nothing
+Enemy.SHORE, Enemy.SEVERED = 2.5, 0.5
 -- the strike is over this long after the last blow
 local AFTER = 0.12
 local TURN = 9
@@ -617,7 +618,29 @@ function Enemy.arm(data: Mobs.Mob): number
 	return arm
 end
 
--- water is all there is between it and its target: it waits a moment at the shore and then goes home. True when it does
+-- can none of its blows land on somebody from here? far: studs over the ground, up: how much higher he stands. A shot
+-- climbs as steeply as it flies far
+local HIP = 3
+function Enemy.outOfReach(data: Mobs.Mob, far: number, up: number): boolean
+	if not (far <= Enemy.arm(data)) then
+		return true
+	end
+	local high = data.height / 2 + 4
+	for _, attack in data.attacks do
+		if attack.shot then
+			high += far
+			break
+		end
+	end
+	return not (math.abs(up + HIP - data.stand) < high)
+end
+
+-- it stands at an edge and cannot get to the one it is after
+function Enemy.severed(b: Brain, now: number): boolean
+	return b.cut ~= nil and now - b.cut >= Enemy.SEVERED
+end
+
+-- water, a drop or a wall is all there is between it and its target: it waits a moment and then goes home. True when it does
 function Enemy.waits(b: Brain, cut: boolean, now: number): boolean
 	if not cut or b.state == "leash" or b.state == "dead" then
 		b.cut = nil

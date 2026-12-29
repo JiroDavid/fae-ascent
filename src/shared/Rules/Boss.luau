@@ -44,6 +44,8 @@ Boss.SKIN = 1.5
 Boss.BORED = 9
 -- paid without much damage: this share of the fight inside, and never less than so many seconds
 Boss.STAYED, Boss.LEAST = 0.5, 20
+-- health is kept in 32 bits, so a share is never met exactly
+local CLOSE = 1e-4
 
 function Boss.new(spec: Bosses.Boss, arena: number): Fight
 	return {
@@ -131,12 +133,27 @@ function Boss.step(f: Fight, crowd: { [any]: One }, hurt: boolean, free: boolean
 		table.insert(out, "scale")
 	end
 	local following = f.spec.phases[f.phase + 1]
-	if free and following and share <= following.from then
+	if free and following and share <= following.from + CLOSE then
 		-- one at a time, so no phase is ever left out
 		f.phase += 1
 		table.insert(out, "phase")
 	end
 	return out
+end
+
+-- it has come to the share where its next phase begins, and nothing hurts it until that has begun
+function Boss.gated(f: Fight, health: number, max: number): boolean
+	local following = f.spec.phases[f.phase + 1]
+	return following ~= nil and health <= (following.from + CLOSE) * max
+end
+
+-- how much of a blow it takes: however big, it ends where the next phase begins, so none is skipped
+function Boss.most(f: Fight, health: number, max: number, damage: number): number
+	local following = f.spec.phases[f.phase + 1]
+	if Boss.gated(f, health, max) then
+		return 0
+	end
+	return math.clamp(damage, 0, if following then health - following.from * max else health)
 end
 
 -- it is home and well: the next fight begins from the start

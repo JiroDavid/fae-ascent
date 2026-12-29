@@ -12,6 +12,7 @@ local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
+local Footing = require(ReplicatedStorage.Shared.Rules.Footing)
 local Hazard = require(ReplicatedStorage.Shared.Rules.Hazard)
 local Hurt = require(ReplicatedStorage.Shared.Rules.Hurt)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
@@ -48,6 +49,8 @@ local BODY = 1
 local NEAR, FAR = 170, 190
 -- nobody this close: it does not need to think
 local ASLEEP = 230
+-- it looks this far ahead for water and edges, what is further away it sees when it gets there
+local AHEAD = 24
 local THINK, SEND = 0.15, 0.1
 -- a dead body stays this long, the client lets it fall and fade
 local REMAINS = 1.7
@@ -70,6 +73,10 @@ type Mob = {
 	y: number,
 	-- where its replicated root was left
 	parked: Vector3,
+	-- how high it steps
+	up: number,
+	-- an edge or water has stopped it on its way since it thought last
+	refused: boolean,
 	target: Player?,
 	sense: Enemy.Sense,
 	think: number,
@@ -142,6 +149,29 @@ local function wet(one: Prey): boolean
 		swims[one] = answer
 	end
 	return answer
+end
+
+-- how high the floor is that somebody stands on, or jumps over
+local stands: { [Prey]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function footing(one: Prey): number
+	local answer = stands[one]
+	if answer == nil then
+		answer = Walls.floor(one.at) or one.at.Y - 3
+		stands[one] = answer
+	end
+	return answer
+end
+
+-- it can neither strike him from where it stands nor walk on towards him
+local function severed(mob: Mob, one: Prey): boolean
+	local line = (one.at - middle(mob)) * FLAT
+	local far = line.Magnitude
+	if not Enemy.outOfReach(mob.data, far, footing(one) - mob.y) then
+		return false
+	end
+	-- he stands over its head, or an edge is right in front of it
+	local ahead = math.min(far, mob.data.radius + 4)
+	return far <= Enemy.arm(mob.data) or Walls.dry(feet(mob), line.Unit, ahead, mob.up) < ahead
 end
 
 ---------------------------------------------------------------- orbs and rewards
@@ -340,6 +370,8 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	local incoming = Status.incoming(damage, armor, weak, guard) * (if stopped then BLOCKED else 1)
 	local rest = StatusService.absorb(body, incoming)
 	if rest > 0 then
+		-- CampService writes down who struck last
+		player:SetAttribute("HurtBy", mob.brain.kind)
 		victim.hum:TakeDamage(math.min(rest, victim.hum.Health))
 	end
 	if not stopped then
@@ -480,7 +512,8 @@ end
 
 local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, t: number, gone: (Mob) -> ())
 	local b = mob.brain
-	local free = not Enemy.controlled(b) and b.state ~= "roar"
+	-- it gets up from its knee for the next phase, because until that begins nothing hurts it
+	local free = (b.state == "kneel" or not Enemy.controlled(b)) and b.state ~= "roar"
 	local share = mob.hum.Health / mob.hum.MaxHealth
 	for _, event in Boss.step(fight, crowd, b.hurt, free, share, t) do
 		if event == "wake" then
@@ -641,9 +674,17 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 		then
 			continue
 		end
-		-- somebody in the water is left alone, unless it is after him already or he comes within reach
-		if not hunting and far > Enemy.arm(data) and wet(one) then
-			continue
+		-- somebody in the water, on a rock or across a drop is left alone, unless it is after him already or he comes
+		-- within reach
+		if not hunting and Enemy.outOfReach(data, far, footing(one) - mob.y) then
+			local ahead = math.min(far, AHEAD)
+			if
+				far <= Enemy.arm(data)
+				or wet(one)
+				or Walls.dry(feet(mob), ((one.at - at) * FLAT).Unit, ahead, mob.up) < ahead
+			then
+				continue
+			end
 		end
 		-- it does not change its mind for a few studs
 		local felt = if one.player == mob.target then far - 6 else far
@@ -678,11 +719,12 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 		local far = line.Magnitude
 		-- nobody finds a way to somebody in the water, so it runs straight to the shore
 		local swimmer = b.state == "chase" and best ~= nil and wet(best)
+		local ahead = math.min(far, AHEAD)
 		if
 			far < 2
 			or (
 				Walls.room(at, line.Unit, far, data.radius) >= far - data.radius - 1.5
-				and (swimmer or Walls.dry(feet(mob), line.Unit, far) >= far)
+				and (swimmer or Walls.dry(feet(mob), line.Unit, ahead, mob.up) >= ahead)
 			)
 		then
 			mob.corners = {}
@@ -695,13 +737,21 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 
 	if not fight then
 		local cut = false
-		if best and mob.corners[mob.corner] == nil then
+		if best and Enemy.attacking(b) then
+			-- a leap that falls short at the edge does not bring it closer
+			cut = b.cut ~= nil and severed(mob, best)
+		elseif best and (mob.refused or mob.corners[mob.corner] == nil) then
 			local line = (best.at - at) * FLAT
 			local far = line.Magnitude
-			-- the shore is right in front of it, and he is out of reach on the other side
 			local ahead = math.min(far, data.radius + 4)
-			cut = far > Enemy.arm(data) and Walls.dry(feet(mob), line.Unit, ahead) < ahead
+			-- the second look is for what no path leads round: an edge beside the straight line, or a wall
+			cut = severed(mob, best)
+				or (
+					Enemy.outOfReach(data, far, footing(best) - mob.y)
+					and (mob.refused or Walls.room(at, line.Unit, ahead, data.radius) < ahead - data.radius - 1.5)
+				)
 		end
+		mob.refused = false
 		if Enemy.waits(b, cut, t) then
 			mob.target, mob.sense.target, mob.corners = nil, nil, {}
 		end
@@ -796,6 +846,8 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		hum = hum,
 		y = y,
 		parked = root.Position,
+		up = Footing.up(data.stand),
+		refused = false,
 		target = nil,
 		sense = {
 			target = nil,
@@ -822,7 +874,7 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 			end,
 			room = function(x, z, distance)
 				local way = Vector3.new(x, 0, z)
-				return Walls.dry(feet(mob), way, Walls.room(middle(mob), way, distance, data.radius))
+				return Walls.dry(feet(mob), way, Walls.room(middle(mob), way, distance, data.radius), mob.up)
 			end,
 			roll = math.random,
 			slow = 0,
@@ -886,6 +938,9 @@ local function resize(field: Field, count: number)
 		if mob.field == field and mob.slot > field.count then
 			field.used[mob.slot] = nil
 			mob.field = nil
+			if mob.fight then
+				dismiss(mob, die)
+			end
 			Turns.done(turns, mob)
 			remove(mob)
 		end
@@ -924,7 +979,10 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	Enemy.keepIn(b)
 
 	local moved = Vector3.new(b.x - x, 0, b.z - z)
-	if moved.Magnitude > 1e-4 then
+	if events[1] and events[1].type == "heal" then
+		-- one that did not find the way back is put there, over whatever lies between
+		mob.y = ground(b.x, b.z)
+	elseif moved.Magnitude > 1e-4 then
 		local old = Vector3.new(x, mob.y + mob.data.stand, z)
 		local free = Walls.step(old, moved, mob.data.radius * 0.7)
 		local spot = old + free
@@ -932,12 +990,22 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 		local floor = under or ground(spot.X, spot.Z)
 		-- one that stands in water already, however it got there, may walk out
 		local drowns = depth > Walls.SHALLOW and select(2, Walls.ground(Vector3.new(x, mob.y, z))) <= Walls.SHALLOW
-		if drowns or math.abs(floor - mob.y) > 5 then
-			-- a drop, a ledge or the shore: it stays where it is
+		if drowns or (free.Magnitude > 1e-4 and Walls.edge(Vector3.new(x, mob.y, z), (free * FLAT).Unit, mob.up)) then
+			-- a drop, a wall or the shore: it stays where it is
 			b.x, b.z = x, z
+			local target = mob.sense.target
+			if b.state == "chase" and target then
+				-- one that only circles is not on its way to him
+				local corner = mob.sense.corner or target
+				local way = Vector3.new(corner.x - x, 0, corner.z - z)
+				mob.refused = mob.refused or (way.Magnitude > 0.1 and moved.Unit:Dot(way.Unit) > 0.5)
+			end
 		else
 			b.x, b.z = spot.X, spot.Z
-			mob.y += (floor - mob.y) * math.min(1, dt * 14)
+			if floor - mob.y > -Footing.DOWN * 2 then
+				-- over a gap between two planks it stays up
+				mob.y += (floor - mob.y) * math.min(1, dt * 14)
+			end
 		end
 	end
 
@@ -1059,8 +1127,11 @@ local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	if fight then
 		return not ((at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 <= (fight.arena + 3) ^ 2)
 	end
-	-- the water is looked at last, a place that is no number is out by then
-	return Enemy.unfair(b, at.X, at.Y - mob.y, at.Z) or Enemy.unfair(b, at.X, at.Y - mob.y, at.Z, Walls.wet(at))
+	-- the water and the edges are looked at last, a place that is no number is out by then
+	if Enemy.unfair(b, at.X, at.Y - mob.y, at.Z) or Enemy.unfair(b, at.X, at.Y - mob.y, at.Z, Walls.wet(at)) then
+		return true
+	end
+	return Enemy.severed(b, now()) and severed(mob, { player = player, hum = mob.hum, at = at })
 end
 
 -- the shot of aim mode, see Enemy.pierce. Returns true when it brought the enemy to its knee
@@ -1105,6 +1176,9 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 		if b.holder ~= nil and b.holder ~= player then
 			-- held for somebody's finisher: nobody else takes the kill
 			damage = math.min(damage, hum.Health - 1)
+		end
+		if mob.fight then
+			damage = Boss.most(mob.fight, hum.Health, hum.MaxHealth, damage)
 		end
 		mob.damage[player.UserId] = (mob.damage[player.UserId] or 0) + math.min(damage, hum.Health)
 		b.hurt = true

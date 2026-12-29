@@ -158,6 +158,10 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 - **Turns** (`Rules/Turns.luau`): at most one light, one heavy and two ranged attacks are aimed at one player at a time,
   and their blows are at least 0.4 s apart. The others circle at `hold`.
 - **Paths**: straight ahead while a body-wide cast to the goal is free, else `PathfindingService`, once a second at most.
+- **Edges** (`Rules/Footing.luau`): a drop of more than 4 studs or a step of more than 2 (half the hip height for the big
+  ones) stops everybody like the shore does, measured over a short way so that a steep cliff counts too; the limit is about 58
+  degrees. Leaps, charges and shoves end there. Who cannot be reached is waited for 2.5 s, then it goes home and is well
+  again; after the first half second his blows glance off. One that is not in a fight leaves people on rocks alone.
 - **Stance**: every blow adds impact. When `poise` is full the reaction of the blow plays, then `guard` seconds of rest in
   which nothing builds up. Below that the blow is only a flinch, drawn by the client. A stun never shortens the one
   that runs, and three seconds in all is what an enemy takes until it had 8 s without one. Bosses (`stun = 1`, `pull = 1`,
@@ -187,6 +191,8 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 map in `MapLayout.hunts` (in the lab the marker).
 
 - Asleep until somebody comes close or strikes it from inside. Each phase allows its own attacks and begins with a roar.
+- No phase is skipped: a blow ends at the share where the next one begins (`Boss.most`), and nothing hurts it until that has
+  begun. It gets up from its knee for it; only a finisher is played to its end first.
 - Each player after the first adds 70% health and stance, the share of health stays. Whoever falls or leaves counts for 20 s more.
 - Nobody alive inside for 6 s: it walks home, is well again and the next fight starts at phase 1.
 - Paid is whoever did enough damage, or was inside for half of the fight and did some. Helpers it calls pay nothing.
