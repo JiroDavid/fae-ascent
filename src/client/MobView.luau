@@ -362,6 +362,7 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		side = n.side,
 		speed = speed,
 		sleeps = view.data.boss,
+		phase = view.model:GetAttribute("BossPhase") :: number?,
 	}
 	if n.state == "dead" and view.data.soft then
 		-- small ones are gone at once, the whole clip is too long to look at

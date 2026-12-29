@@ -96,6 +96,7 @@ return {
 | `pinned` | loop, 1 s | held on a blade during a finisher, until paired clips replace it |
 | `death` | 0.9 s | falls and stays. The body then fades over 0.6 s into light. `soft` kinds (slime) play it at double speed and are gone after 0.4 s |
 | `roar` | bosses: `roar` of `Bosses.luau` | changes its phase. Nothing hurts it meanwhile, so it has to look like that |
+| `roar2`, `roar3` | bosses: as long as `roar` | optional, the roar into that phase in place of `roar` |
 | `sleep`, `wake` | bosses: loop; `wake` of `Bosses.luau` | lies there until its fight begins, then wakes up |
 | `phase2`, `phase3` | bosses: loop | only the joints that look different from this phase on. They take the place of the same joints in every clip without the mark `own`, finishers included |
 | `death_full` | bosses: `fall` of `Bosses.luau` | the whole death. The body fades when it has ended, the pay comes at the blow |

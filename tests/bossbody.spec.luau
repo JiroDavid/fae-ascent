@@ -38,6 +38,17 @@ return {
 			end
 		end
 	end,
+	["a phase with a roar of its own plays that one"] = function()
+		assert(MobClip.names({ state = "roar", phase = 3 })[1] == "roar3")
+		assert(MobClip.names({ state = "roar", phase = 3 })[2] == "roar")
+		assert(MobClip.names({ state = "roar", react = "wake", phase = 1 })[1] == "wake")
+		for kind, spec in Bosses do
+			for i = 2, #spec.phases do
+				local clip = MobClipIndex.raw[kind][`roar{i}`]
+				assert(not clip or math.abs(clip.length - spec.roar) < 0.02, `{kind} roar{i}`)
+			end
+		end
+	end,
 	["the latest phase there is a body for is worn, none in the first"] = function()
 		local two = function(name)
 			return name == "phase2"

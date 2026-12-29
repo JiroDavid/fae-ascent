@@ -54,7 +54,7 @@ return {
 		notice = 38,
 		wake = 3,
 		roar = 2.6,
-		fall = 2.8,
+		fall = 4.5,
 		phases = {
 			{ from = 1, attacks = { "sweep", "pound", "boulder", "stomp" }, breath = { 0.8, 0.6 } },
 			{

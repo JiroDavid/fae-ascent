@@ -66,6 +66,8 @@ export type Moment = {
 	speed: number?,
 	-- a boss lies there until its fight begins
 	sleeps: boolean?,
+	-- the phase a boss is in, or goes into with its roar
+	phase: number?,
 }
 
 -- the clips that would fit a moment, the best one first; the first one that exists is played
@@ -88,7 +90,10 @@ function MobClip.names(m: Moment): { string }
 	elseif state == "kneel" or state == "rise" then
 		return { state }
 	elseif state == "roar" then
-		return if m.react == "wake" then { "wake", "roar" } else { "roar" }
+		if m.react == "wake" then
+			return { "wake", "roar" }
+		end
+		return if m.phase and m.phase > 1 then { `roar{m.phase}`, "roar" } else { "roar" }
 	elseif state == "dead" then
 		return { "death_full", "death", "launched" }
 	elseif state == "idle" and m.sleeps then
