@@ -301,6 +301,16 @@ function MobBody.sample(body: Body, clip: MobClip.Clip, t: number): Pose
 	return { turns = turns, root = CFrame.new(hips), squash = squash }
 end
 
+-- the same pose with the joints of another clip in place of its own, x is how much of them. Its hips do not count
+function MobBody.wear(pose: Pose, clip: MobClip.Clip, t: number, x: number): Pose
+	local keys = loaded[clip] or load(clip)
+	local turns = table.clone(pose.turns)
+	for name, track in keys.joints do
+		turns[name] = (turns[name] or CFrame.identity):Lerp(at(track, t), x)
+	end
+	return { turns = turns, root = pose.root, squash = pose.squash }
+end
+
 function MobBody.blend(from: Pose, to: Pose, x: number): Pose
 	if x >= 1 then
 		return to

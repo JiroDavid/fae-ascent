@@ -1235,8 +1235,8 @@ function MobService.release(model: Model, player: Player)
 	end
 end
 
--- the lab only: brings an enemy to its knee with a fifth of its health left, ready for a finisher
-function MobService.labKneel(model: Model, seconds: number): boolean
+-- the lab only: brings an enemy to its knee with a fifth of its health left, or less (share)
+function MobService.labKneel(model: Model, seconds: number, share: number?): boolean
 	local mob = mobs[model]
 	if not Features.Lab or not mob or mob.hum.Health <= 0 then
 		return false
@@ -1252,7 +1252,7 @@ function MobService.labKneel(model: Model, seconds: number): boolean
 		mob.brain.next = nil
 	end
 	mob.brain.hurt = true
-	mob.hum.Health = mob.hum.MaxHealth * Enemy.FINISH
+	mob.hum.Health = mob.hum.MaxHealth * math.clamp(share or Enemy.FINISH, 0.01, Enemy.FINISH)
 	Turns.done(turns, mob)
 	spread(mob)
 	return true

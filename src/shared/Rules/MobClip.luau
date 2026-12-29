@@ -58,7 +58,15 @@ function MobClip.decode(raw: Raw): Clip
 	}
 end
 
-export type Moment = { state: string, attack: string?, react: string?, side: string?, speed: number? }
+export type Moment = {
+	state: string,
+	attack: string?,
+	react: string?,
+	side: string?,
+	speed: number?,
+	-- a boss lies there until its fight begins
+	sleeps: boolean?,
+}
 
 -- the clips that would fit a moment, the best one first; the first one that exists is played
 function MobClip.names(m: Moment): { string }
@@ -74,12 +82,17 @@ function MobClip.names(m: Moment): { string }
 		return if m.react == "slam" then { "slammed", "launched" } else { "launched" }
 	elseif state == "pinned" then
 		return { "pinned", "kneel", "stagger" }
-	elseif state == "kneel" or state == "downed" or state == "rise" then
+	elseif state == "downed" then
+		-- a boss never lies on its back, after a finisher it gets up from its knee
+		return { "downed", "kneel" }
+	elseif state == "kneel" or state == "rise" then
 		return { state }
 	elseif state == "roar" then
-		return { "roar" }
+		return if m.react == "wake" then { "wake", "roar" } else { "roar" }
 	elseif state == "dead" then
-		return { "death", "launched" }
+		return { "death_full", "death", "launched" }
+	elseif state == "idle" and m.sleeps then
+		return { "sleep", "idle" }
 	end
 	local speed = m.speed or 0
 	return if speed > 6.5
@@ -88,7 +101,19 @@ function MobClip.names(m: Moment): { string }
 		else { "idle" }
 end
 
-local LOOPS = { idle = true, walk = true, run = true, downed = true, pinned = true }
+local LOOPS =
+	{ idle = true, walk = true, run = true, downed = true, pinned = true, sleep = true, phase2 = true, phase3 = true }
+
+-- the clip whose joints are laid over every other one in this phase, the latest there is. Clips with the mark own hold
+-- those joints themselves
+function MobClip.dress(phase: number, has: (string) -> boolean): string?
+	for i = math.min(phase, 9), 2, -1 do
+		if has(`phase{i}`) then
+			return `phase{i}`
+		end
+	end
+	return nil
+end
 
 -- where in the clip a moment is: loops start over, everything else holds its last frame
 function MobClip.at(name: string, length: number, t: number): number

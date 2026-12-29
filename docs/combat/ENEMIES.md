@@ -16,6 +16,7 @@ is optional and is picked up as soon as it is in the file. **Timing comes from `
 
 Meshes: add each to `src/shared/Data/CombatMeshes.luau` with `folder = "Mobs"`; they end up in
 `ReplicatedStorage.Meshes.Mobs.<mesh name>`. Do not touch `MobRigIndex` or `MobClipIndex`.
+Clips too long for one script go on in `<kind>_2.luau`, `<kind>_3.luau`, which the first file joins (`art/mobs/skeleton.py`).
 No SurfaceAppearance on enemies (texture rate limit): one `TextureID` colour map, or plain colours.
 
 ### Rig
@@ -94,7 +95,10 @@ return {
 | `rise` | 0.6 s | from `downed` back to `idle` |
 | `pinned` | loop, 1 s | held on a blade during a finisher, until paired clips replace it |
 | `death` | 0.9 s | falls and stays. The body then fades over 0.6 s into light. `soft` kinds (slime) play it at double speed and are gone after 0.4 s |
-| `roar` | bosses: 2 to 3 s, then held | wakes up or changes phase. Nothing hurts it meanwhile, so it has to look like that |
+| `roar` | bosses: `roar` of `Bosses.luau` | changes its phase. Nothing hurts it meanwhile, so it has to look like that |
+| `sleep`, `wake` | bosses: loop; `wake` of `Bosses.luau` | lies there until its fight begins, then wakes up |
+| `phase2`, `phase3` | bosses: loop | only the joints that look different from this phase on. They take the place of the same joints in every clip without the mark `own`, finishers included |
+| `death_full` | bosses: `fall` of `Bosses.luau` | the whole death. The body fades when it has ended, the pay comes at the blow |
 
 ### Attacks per kind (times in seconds)
 

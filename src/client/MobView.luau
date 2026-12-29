@@ -54,6 +54,9 @@ type View = {
 	yaw: number,
 	-- the clip that plays and the pose it took over from
 	clip: string,
+	-- the clip of the phase that lies over it, and how much of it shows on a body that a finisher moves
+	dress: string?,
+	worn: number,
 	version: number,
 	pose: MobBody.Pose?,
 	from: MobBody.Pose?,
@@ -89,6 +92,9 @@ local LITE, FULL = 78, 70
 local FADE, SOFT_FADE, SOFT_PACE = { 0.9, 0.6 }, { 0.24, 0.16 }, 2
 -- a blow that takes all of its health jerks it this much further than one that hardly scratches it
 local HARDER = 1.4
+-- seconds in which the body of a phase comes and goes, and in which a clip takes over when not at once
+local DRESS = 0.4
+local SLOW = { sleep = 0.9, wake = 0.25, death_full = 0.15 } :: { [string]: number }
 local GOLD = Color3.fromRGB(255, 226, 120)
 
 local MobView = {}
@@ -249,6 +255,8 @@ local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart)
 		at = root.Position - Vector3.new(0, data.stand, 0),
 		yaw = yaw,
 		clip = "",
+		dress = nil,
+		worn = 0,
 		version = 0,
 		pose = nil,
 		from = nil,
@@ -324,6 +332,23 @@ local function wholeBody(p: MobPose.Pose): MobBody.Pose
 	return { turns = {}, root = root, squash = Vector3.new(wide, p.tall, wide) }
 end
 
+-- the clip of the phase its fight is in. It comes from the model, so whoever arrives late sees the same
+local function dressOf(view: View): string?
+	local phase = view.model:GetAttribute("BossPhase")
+	if not view.body.jointed or type(phase) ~= "number" then
+		return nil
+	end
+	local kind = view.body.kind
+	return MobClip.dress(phase, function(name)
+		return MobClipIndex.has(kind, name)
+	end)
+end
+
+local function wear(view: View, pose: MobBody.Pose, name: string, now: number, x: number): MobBody.Pose
+	local clip = MobClipIndex.get(view.body.kind, name)
+	return if clip then MobBody.wear(pose, clip, MobClip.at(name, clip.length, now), x) else pose
+end
+
 local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number): MobBody.Pose
 	local kind = view.body.kind
 	local t = now - n.start
@@ -336,6 +361,7 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		react = n.react,
 		side = n.side,
 		speed = speed,
+		sleeps = view.data.boss,
 	}
 	if n.state == "dead" and view.data.soft then
 		-- small ones are gone at once, the whole clip is too long to look at
@@ -357,11 +383,16 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		-- the second message of an attack only says where it goes
 		fresh = false
 	end
+	-- a clip that holds the joints of the phase itself is left alone
+	local dress = if clip and clip.marks.own then nil else dressOf(view)
 	if fresh then
 		view.from, view.blendAt = view.pose, now
-		view.blend = if calm then 0.16 else 0.06
+		view.blend = SLOW[name] or (if calm then 0.16 else 0.06)
 		view.clip = name
+	elseif dress ~= view.dress then
+		view.from, view.blendAt, view.blend = view.pose, now, DRESS
 	end
+	view.dress = dress
 	view.version = n.version
 
 	local pose: MobBody.Pose
@@ -387,6 +418,9 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			clock = now % 1000,
 			seed = view.id * 1.3,
 		}, view.data.stand, view.data.radius))
+	end
+	if dress then
+		pose = wear(view, pose, dress, now, 1)
 	end
 	if view.from then
 		local x = (now - view.blendAt) / view.blend
@@ -534,6 +568,12 @@ local function step(
 		foot, pose = pair(view.model, view.body, foot, pose)
 	end
 	local paired = pose ~= own
+	view.worn = math.clamp(view.worn + (if view.dress then dt else -dt) / DRESS, 0, 1)
+	local over = if paired and view.worn > 0 then dressOf(view) else nil
+	if over then
+		-- the clips of a finisher know nothing of phases
+		pose = wear(view, pose, over, now, view.worn)
+	end
 	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else lean, parts, places)
 
 	-- held by a stun, or open for a finisher
@@ -542,6 +582,10 @@ local function step(
 	if n.state == "dead" then
 		local t = now - n.start
 		local fade = if view.data.soft and not paired then SOFT_FADE else FADE
+		local full = if view.clip == "death_full" then MobClipIndex.get(view.body.kind, "death_full") else nil
+		if full then
+			fade = { full.length, FADE[2] }
+		end
 		if not view.burst then
 			view.burst = true
 			local colour = MobBody.colour(view.body.kind)
