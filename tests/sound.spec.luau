@@ -257,8 +257,9 @@ return {
 		assert(SoundRules.beat("chime", 1.125, 0.35, 1, nil, nil).pitch == 1.125)
 	end,
 	["every move on the wire is heard, except those that go on"] = function()
-		for id in MoveWire.MOVES do
-			local quiet = id == "wall" or id == "glide" or id == "stop"
+		for id, kind in MoveWire.MOVES do
+			-- an act is only seen
+			local quiet = id == "wall" or id == "glide" or id == "stop" or kind.act ~= nil
 			assert(quiet or SoundMap.CUES[SoundMap.MOVES[id] or ""], id)
 		end
 	end,

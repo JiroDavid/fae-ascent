@@ -18,6 +18,7 @@ local Stamina = require(Shared.Rules.Stamina)
 local Traverse = require(Shared.Rules.Traverse)
 
 local MoveGuard = require(script.Parent.MoveGuard)
+local PlayerGuard = require(script.Parent.PlayerGuard)
 
 local DodgeService = {}
 
@@ -28,14 +29,14 @@ local SEEN = 150
 -- a marker is where the client says it is, give or take rounding
 local NEAR = 1
 
-type Mover = { roll: Dodge.State, from: Vector3?, ledger: Stamina.Ledger, times: { number } }
+type Mover = { roll: Dodge.State, from: Vector3?, ledger: Stamina.Ledger, times: { number }, acts: { number } }
 local movers: { [Player]: Mover } = {}
 local rolled: ((Player) -> ())? = nil
 
 local function of(player: Player): Mover
 	local mover = movers[player]
 	if not mover then
-		mover = { roll = Dodge.new(), ledger = Stamina.new(), times = {} }
+		mover = { roll = Dodge.new(), ledger = Stamina.new(), times = {}, acts = {} }
 		movers[player] = mover
 	end
 	return mover
@@ -105,7 +106,19 @@ function DodgeService.start()
 	local traverse = Net.event("Traverse")
 	traverse.OnServerEvent:Connect(function(player: Player, id: unknown, at: unknown, value: unknown)
 		local mover, root = of(player), rootOf(player)
-		if not root or not RateLimit.allow(mover.times, os.clock(), MoveWire.LIMIT, 1) then
+		local kind = if type(id) == "string" then MoveWire.MOVES[id] else nil
+		if not root or not kind then
+			return
+		end
+		local act = kind.act ~= nil
+		if
+			not RateLimit.allow(
+				if act then mover.acts else mover.times,
+				os.clock(),
+				if act then MoveWire.ACTS else MoveWire.LIMIT,
+				1
+			)
+		then
 			return
 		end
 		local here = root.Position
@@ -124,7 +137,9 @@ function DodgeService.start()
 		if (name == "roll_f" or name == "roll_b") and not roll(player, mover, root) then
 			return
 		end
-		MoveGuard.move(player, name)
+		if not act then
+			MoveGuard.move(player, name)
+		end
 		local now = workspace:GetServerTimeNow()
 		for _, other in Players:GetPlayers() do
 			local eye = other.Character
@@ -137,10 +152,7 @@ function DodgeService.start()
 		movers[player] = nil
 	end)
 	-- the enemies ask through this one, see docs/combat/ENEMIES.md
-	local guard = script.Parent:FindFirstChild("PlayerGuard")
-	if guard then
-		(require(guard) :: any).provide(DodgeService.protects)
-	end
+	PlayerGuard.provide(DodgeService.protects)
 end
 
 return DodgeService

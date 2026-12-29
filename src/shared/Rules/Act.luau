@@ -38,7 +38,7 @@ Act.SPECS = {
 	look = { part = "arm", hides = "free" },
 	pick = { part = "body", hides = "all" },
 	mine = { part = "body", hides = "all", prop = "pickaxe" },
-	fish = { part = "body", hides = "all" },
+	fish = { part = "body", hides = "all", prop = "net" },
 	forge = { part = "body", hides = "all", prop = "hammer" },
 	level_up = { part = "body", waits = 4 },
 	rise_up = { part = "body", waits = 2, still = true },
@@ -48,6 +48,11 @@ Act.SPECS = {
 	tread = { part = "body", hides = "all", carried = true },
 	climb = { part = "body", hides = "all", carried = true },
 } :: { [string]: Spec }
+
+-- goes on until the moment is over
+function Act.loops(name: string): boolean
+	return Act.SPECS[name].carried == true or name == "talk" or name == "look"
+end
 
 -- what holding the prompt of a gathering place looks like
 Act.GATHER = { carrot = "pick", copper_ore = "mine", river_fish = "fish" } :: { [string]: string }

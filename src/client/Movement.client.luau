@@ -523,6 +523,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			-- the server does the same a moment later, until then nothing tips him over
 			root.Anchored = true
 		end
+		Acts.drop()
 		now = nil
 		return
 	end

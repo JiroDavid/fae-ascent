@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Features = require(Shared:WaitForChild("Features"))
 local Net = require(Shared.Net)
+local Act = require(Shared.Rules.Act)
 local Aim = require(Shared.Rules.Aim)
 local Clip = require(Shared.Rules.Clip)
 local Lunge = require(Shared.Rules.Lunge)
@@ -15,6 +16,7 @@ local MoveWire = require(Shared.Rules.MoveWire)
 local Remote = require(Shared.Rules.Remote)
 local Stance = require(Shared.Rules.Stance)
 local Traverse = require(Shared.Rules.Traverse)
+local ActBody = require(script.Parent:WaitForChild("ActBody"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
@@ -69,6 +71,10 @@ type Body = {
 	air: number,
 	finishing: boolean,
 	lying: boolean?,
+	-- what he does outside a fight, when he last said so, and how that looks on him
+	act: ActBody.Playing?,
+	heard: number,
+	looks: ActBody.Body,
 }
 -- players, and in the lab the performer that shows moves off
 local bodies: { [Instance]: Body } = {}
@@ -102,6 +108,33 @@ local function change(body: Body)
 		from.Root -= body.shift
 	end
 	body.from, body.age = from, 0
+end
+
+-- seconds without a word after which something that goes on is taken for over
+local SILENT = 10
+-- who runs does not dig any more, even when the word about it was lost
+local RUNS = 9
+local function endAct(body: Body)
+	if body.act then
+		change(body)
+		body.act = nil
+	end
+end
+
+-- the act he is in, one step further
+local function acting(body: Body, velocity: Vector3, weapon: string?, dt: number)
+	local it = body.act
+	if it then
+		local spec = Act.SPECS[it.name]
+		it.time += dt * (((workspace:GetAttribute("LabSpeed") :: number?) or 1) * ActBody.rate(it.name, velocity))
+		local loop = Act.loops(it.name)
+		local far = (velocity * Vector3.new(1, 0, 1)).Magnitude > RUNS and spec.part == "body" and not spec.carried
+		local over = if loop then os.clock() - body.heard > SILENT else it.time >= ActBody.clip(it.name).length
+		if over or (far and not spec.still) then
+			endAct(body)
+		end
+	end
+	ActBody.hands(body.looks, body.act, weapon)
 end
 
 -- carries the drawn body to where his attack ends
@@ -172,6 +205,7 @@ local function begin(body: Body, said: Said, root: BasePart, weapon: string?)
 		return
 	end
 	body.lunge = nil
+	endAct(body)
 	-- the rest of a swing is not picked up again after the roll that cut it short
 	if body.cast then
 		Casts.stop(body.cast)
@@ -297,6 +331,13 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 	return Warp.pose(rig, move.clip or id, t, drawnAt, lip, weapon)
 end
 
+-- the arm that lifts a cup, over whatever the legs do
+local function lift(body: Body, rig: Rig.Rig, weapon: string?, dt: number)
+	for name, cf in ActBody.over(body.looks, rig, body.act, nil, weapon, dt) or {} do
+		rig.joints[name].instance.Transform = cf
+	end
+end
+
 local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid, dt: number)
 	local body = bodies[player]
 	if not body or body.char ~= char then
@@ -313,6 +354,8 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			age = 0,
 			air = 0,
 			finishing = false,
+			heard = 0,
+			looks = ActBody.new(char),
 			said = {},
 			lag = Remote.LAG,
 			aside = { 0, 0, 0 },
@@ -357,6 +400,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	}, dt)
 	listen(body, root, weapon, { flat = speed, up = velocity.Y }, dt)
 	body.place = root.Position
+	acting(body, velocity, weapon, dt)
 	local finisher = Finishers.pose(char, rig, true)
 	if (finisher ~= nil) ~= body.finishing then
 		body.finishing = finisher ~= nil
@@ -368,7 +412,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		end
 	end
 	if finisher then
-		body.move = nil
+		body.move, body.act = nil, nil
 		table.clear(body.said)
 		Remote.home(body.aside, dt)
 		for name, cf in finisher do
@@ -404,6 +448,14 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		end
 		body.cast = nil
 	end
+	local it = body.act
+	if it and Act.SPECS[it.name].part == "body" then
+		for name, cf in ActBody.over(body.looks, rig, it, ActBody.sample(it, weapon), weapon, dt) :: ClipPlayer.Turns do
+			rig.joints[name].instance.Transform = cf
+		end
+		body.air = 0
+		return
+	end
 	-- up and down through the air
 	local flying = state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
 	local before = body.air
@@ -422,6 +474,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		return
 	end
 	if weight <= 0 then
+		lift(body, rig, weapon, dt)
 		return
 	end
 	for name, cf in Rig.solve(rig, goal) do
@@ -434,6 +487,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if body.worn then
 		body.worn.at = os.clock()
 	end
+	lift(body, rig, weapon, dt)
 end
 
 local function blend(body: Body, rig: Rig.Rig, dt: number)
@@ -487,7 +541,8 @@ local function lie(player: Player, body: Body, rig: Rig.Rig, root: BasePart, dt:
 		if body.cast then
 			Casts.stop(body.cast)
 		end
-		body.cast, body.move, body.lunge = nil, nil, nil
+		body.cast, body.move, body.lunge, body.act = nil, nil, nil, nil
+		ActBody.hands(body.looks, nil, nil)
 		table.move({ 0, 0, 0 }, 1, 3, 1, body.aside)
 		table.clear(body.said)
 	end
@@ -505,6 +560,17 @@ Net.event("Traverse").OnClientEvent:Connect(function(char: Model?, id: string, a
 	end
 	local root = body.char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
+		return
+	end
+	local act = MoveWire.MOVES[id].act
+	if act then
+		body.heard = os.clock()
+		if act == "" then
+			endAct(body)
+		elseif not (body.act and body.act.name == act and Act.loops(act)) then
+			change(body)
+			body.act = { name = act, time = 0, rate = 1 }
+		end
 		return
 	end
 	Sfx.move(id, root.Position)
@@ -540,6 +606,7 @@ if Casts then
 		end
 		body.fought = os.clock()
 		body.lunge = nil
+		endAct(body)
 		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		body.cast =
 			Casts.start(char, id, owner:GetAttribute("WeaponType") :: string?, owner:GetAttribute("Race") :: string?, {
@@ -622,6 +689,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 				Casts.stop(body.cast)
 			end
 			body.cast, body.move, body.from, body.lunge = nil, nil, nil, nil
+			if body.act then
+				body.act = nil
+				ActBody.hands(body.looks, nil, nil)
+			end
 			table.move({ 0, 0, 0 }, 1, 3, 1, body.aside)
 			table.clear(body.said)
 		end

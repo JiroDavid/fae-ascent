@@ -1,6 +1,8 @@
 --!strict
 -- what a player may tell the others about how it moves (the Traverse remote): a name, sometimes a point and a number.
 -- The server passes on only what stands here and makes sense from where it sees the body
+local Act = require("./Act")
+
 local MoveWire = {}
 
 export type Kind = {
@@ -13,6 +15,8 @@ export type Kind = {
 	-- the number: the side of a wall, the way of a dash as an angle, the time of a flight
 	least: number?,
 	most: number?,
+	-- what somebody does outside a fight (Rules/Act): only seen, nothing in the game hangs on it
+	act: string?,
 }
 
 MoveWire.MOVES = {
@@ -31,12 +35,19 @@ MoveWire.MOVES = {
 	wall = { hold = true, least = -1, most = 1 },
 	glide = { hold = true },
 	stop = {},
+	-- the act is over
+	act_stop = { act = "" },
 } :: { [string]: Kind }
+for name in Act.SPECS do
+	MoveWire.MOVES["act_" .. name] = { act = name }
+end
 
 -- a body on the server is a little behind and moves fast
 MoveWire.SLACK = 14
 -- messages a second; a chain of hops, rolls and dashes needs about five
 MoveWire.LIMIT = 15
+-- acts have a count of their own, so they never cost anybody a roll
+MoveWire.ACTS = 5
 
 local function sane(n: unknown): boolean
 	return type(n) == "number" and n == n and math.abs(n) < 1e6

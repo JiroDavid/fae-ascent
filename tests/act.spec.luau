@@ -20,9 +20,7 @@ return {
 			local clip = Clip.decode(raw)
 			assert(clip.length > 0.3 and raw.marks.open < raw.length, name)
 			assert(spec.part == "arm" or spec.part == "body", name)
-			if spec.carried then
-				assert(raw.loop, name .. " has to go on")
-			end
+			assert((raw.loop == true) == Act.loops(name), name)
 		end
 	end,
 	["every gathering place has its own work, done when the prompt is"] = function()
