@@ -100,8 +100,14 @@ local function sizeFor(damage: number): number
 	return math.min(14 + 4.6 * math.max(damage, 0) ^ 0.33, MAX_SIZE)
 end
 
+-- a phone shows the same picture on half the pixels, full size numbers would hide the fight
+local function room(): number
+	return math.clamp(workspace.CurrentCamera.ViewportSize.Y / 720, 0.6, 1)
+end
+
 -- the font only comes thin, so the letters are drawn fatter with a line of their own colour
 local function setSize(figure: Figure, size: number)
+	size = math.max(size * room(), 13)
 	local fat = size * 0.024
 	figure.fill.TextSize, figure.back.TextSize = size, size
 	figure.body.Thickness = fat
