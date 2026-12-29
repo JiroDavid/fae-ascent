@@ -1422,6 +1422,23 @@ local function open(kind: string, centre: Vector3, radius: number, count: number
 	return field
 end
 
+-- waits until nobody fights those of a field that are about to leave it: one that vanishes in a fight pays nothing
+local PATIENCE = 60
+local function untilCalm(field: Field, count: number)
+	local til = os.clock() + PATIENCE
+	local function fought(): boolean
+		for _, mob in mobs do
+			if mob.field == field and mob.slot > count and (mob.target ~= nil or next(mob.damage) ~= nil) then
+				return true
+			end
+		end
+		return false
+	end
+	while fought() and os.clock() < til do
+		task.wait(0.5)
+	end
+end
+
 -- the home of a kind, as soon as it stands (Map/ArenaBuild). Those who live there come out of its fields, the nearest
 -- ones first, so there are as many as before
 local function settleHome(kind: string, fields: { Field })
@@ -1444,6 +1461,7 @@ local function settleHome(kind: string, fields: { Field })
 	for _, field in near do
 		local take = math.min(left, field.count)
 		if take > 0 then
+			untilCalm(field, field.count - take)
 			resize(field, field.count - take)
 			left -= take
 		end
