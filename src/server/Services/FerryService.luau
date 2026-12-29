@@ -15,6 +15,8 @@ local FerryService = {}
 
 local sailing: { [Player]: Model } = {}
 local hurtAt: { [Player]: number } = {}
+-- passengers in the mist who still wait for the ground of the far shore
+local waiting: { [Player]: boolean } = {}
 local requests: { [Player]: { number } } = {}
 
 local function parts(char: Model): (BasePart?, Humanoid?)
@@ -74,7 +76,13 @@ local function sail(player: Player, char: Model, root: BasePart, hum: Humanoid, 
 	end
 	if aboard() then
 		char:PivotTo(FerryBuild.berth(to) * seat * up)
+		waiting[player] = true
 		remote:FireClient(player, "arrive", from.id, to.id)
+		local til = os.clock() + Ferry.HOLD
+		while waiting[player] and os.clock() < til and aboard() do
+			task.wait(0.1)
+		end
+		waiting[player] = nil
 		task.wait(Ferry.ARRIVE)
 	end
 	if aboard() then
@@ -94,6 +102,10 @@ end
 local function request(player: Player, to: unknown)
 	local times = requests[player] or {}
 	requests[player] = times
+	if to == Ferry.ASHORE then
+		waiting[player] = nil
+		return
+	end
 	if not RateLimit.allow(times, os.clock(), 4, 2) then
 		return
 	end
@@ -148,7 +160,7 @@ function FerryService.start()
 		onPlayer(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		sailing[player], hurtAt[player], requests[player] = nil, nil, nil
+		sailing[player], hurtAt[player], requests[player], waiting[player] = nil, nil, nil, nil
 	end)
 end
 

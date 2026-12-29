@@ -8,8 +8,14 @@ local Ferry = {}
 Ferry.DEPART, Ferry.MIST, Ferry.ARRIVE = 5.5, 1.4, 5.5
 -- the mist waits this long at most for the far shore to load
 Ferry.LOAD = 8
+-- and once more for the passenger to say that it is there
+Ferry.HOLD = 6
+-- what he says then, in the place of a dock
+Ferry.ASHORE = "ashore"
 -- how close to the ferry post a passenger has to stand, and how long after being hurt nobody may board
 Ferry.REACH = 24
+-- how far the prompts at the post and of the ferryman reach (NpcRigService.TALK), a little less for him
+Ferry.ASK, Ferry.TALK = 18, 9
 Ferry.CALM = 10
 
 -- the open deck above the waterline, and where passengers stand on it: across, and back from the middle
@@ -51,9 +57,12 @@ function Ferry.ferryman(dock: Map.Dock): (number, number)
 end
 
 -- which of the two things to ask at a dock is meant, the post or the ferryman: the nearer one. The one that is on stays
--- until the other is clearly nearer, so standing between them does not flicker
+-- until the other is clearly nearer, so standing between them does not flicker. The post reaches further than he does
 local CLEARLY = 1
 function Ferry.asked(toPost: number, toMan: number, now: string?): string
+	if toMan > Ferry.TALK then
+		return "post"
+	end
 	local lead = toMan - toPost
 	if now and math.abs(lead) < CLEARLY then
 		return now

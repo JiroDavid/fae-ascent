@@ -203,7 +203,7 @@ local function prompt(parent: Instance, dock: Map.Dock)
 	ask.Name = "FerryPrompt"
 	ask.ActionText, ask.ObjectText = "Take the ferry", dock.name
 	ask.KeyboardKeyCode, ask.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
-	ask.MaxActivationDistance = 14
+	ask.MaxActivationDistance = Ferry.ASK
 	ask.RequiresLineOfSight = false
 	ask.Parent = parent
 end

@@ -18,6 +18,19 @@ return {
 		end
 		assert(Place.label(-3000, 3000) == "Open water")
 	end,
+	["a dock says its own name, and the way ashore from it is no open water"] = function()
+		for _, dock in Map.docks do
+			for _, spot in { { dock.x, dock.z }, dock.post, dock.berth, table.unpack(dock.pier or {}) } do
+				local label = Place.label(spot[1], spot[2])
+				assert(label == dock.name, `{dock.id} at {spot[1]}, {spot[2]} is called {label}`)
+			end
+			for far = 0, 400, 10 do
+				local label = Place.label(dock.x - dock.out[1] * far, dock.z - dock.out[2] * far)
+				assert(label ~= "Open water", `{dock.id}, {far} studs ashore`)
+			end
+		end
+		assert(Place.label(-1210, 700) == "Open water", "the sea in front of the docks")
+	end,
 	["every island has a sheet of the map that shows all of its places"] = function()
 		-- IslandMap draws, so its numbers are read out of the file
 		local views = {}

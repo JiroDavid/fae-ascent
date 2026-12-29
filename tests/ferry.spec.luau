@@ -146,12 +146,27 @@ return {
 		assert(Ferry.asked(2, 8, "man") == "post" and Ferry.asked(8, 2, "post") == "man")
 		assert(Ferry.asked(4.2, 4, "post") == "post" and Ferry.asked(4, 4.2, "man") == "man")
 		assert(Ferry.asked(4, 4, nil) == "post")
+		-- the post reaches further than the ferryman, so on the way to both of them it asks
+		assert(Ferry.asked(14, Ferry.TALK + 1, "man") == "post" and Ferry.asked(9, Ferry.TALK - 1, "man") == "man")
+		local talk = string.match(fs.readFile("src/server/Services/NpcRigService.luau"), "TALK = (%d+)")
+		assert(Ferry.TALK < tonumber(talk) and Ferry.ASK < Ferry.REACH)
 		for _, dock in Map.docks do
 			local x, z = Ferry.ferryman(dock)
 			-- whoever stands in front of one of them gets that one, whatever was on before
 			local apart = gap(x, z, dock.post[1], dock.post[2])
 			assert(Ferry.asked(3, apart - 3, "man") == "post" and Ferry.asked(apart - 3, 3, "post") == "man", dock.id)
 		end
+	end,
+	["the mist waits for the far shore, on both sides and not for ever"] = function()
+		assert(Ferry.dock(Ferry.ASHORE) == nil, "a dock has the name of the answer")
+		local server = fs.readFile("src/server/Services/FerryService.luau")
+		local client = fs.readFile("src/client/Ferry.client.luau")
+		assert(
+			string.find(server, "os.clock() + Ferry.HOLD", 1, true) and string.find(client, "t < Ferry.HOLD", 1, true)
+		)
+		assert(string.find(client, "remote:FireServer(Ferry.ASHORE)", 1, true))
+		local ended = string.match(client, "\nlocal function finish%(%)(.-)\nend") :: string
+		assert(string.find(ended, "clear(false)", 1, true), "the screen never comes back")
 	end,
 	["the ferry service is started, and the stale sample check runs in Studio only"] = function()
 		local source = fs.readFile("src/server/init.server.luau")

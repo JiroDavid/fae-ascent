@@ -1,6 +1,7 @@
 --!strict
 -- the ferry menu, and the crossing: the boat pulls away with you aboard, the shore fades into mist, and the other
 -- island comes out of it. The server moves the body and says when each part starts (FerryService)
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -117,6 +118,8 @@ type Trip = {
 	jumped: boolean,
 	-- when the moored boat was last hidden: it may stream in at any moment, but looking every frame is wasteful
 	hid: number,
+	-- at the far shore: the mist still waits for the ground
+	waits: boolean,
 }
 local trip: Trip? = nil
 local STEP = "FerryCrossing"
@@ -137,6 +140,81 @@ local function moored(dock: Map.Dock, shown: boolean)
 	end
 end
 
+-- nothing of the game's own screen is seen while the ferry sails. Whoever shows or hides his part meanwhile is
+-- remembered and gets his way at the end
+type Away = { want: boolean, link: RBXScriptConnection }
+local away: { [ScreenGui]: Away } = {}
+local coming: RBXScriptConnection? = nil
+local function hide(gui: Instance)
+	if not gui:IsA("ScreenGui") or gui == scene or away[gui] then
+		return
+	end
+	local one: any = { want = gui.Enabled }
+	away[gui] = one
+	gui.Enabled = false
+	one.link = gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if away[gui] == one and gui.Enabled then
+			one.want = true
+			gui.Enabled = false
+		end
+	end)
+end
+
+local function clear(on: boolean)
+	-- Roblox's box about the pause while the ground loads. The mist says the same, more kindly
+	GuiService:SetGameplayPausedNotificationEnabled(not on)
+	if on then
+		for _, gui in playerGui:GetChildren() do
+			hide(gui)
+		end
+		coming = coming or playerGui.ChildAdded:Connect(hide)
+		return
+	end
+	if coming then
+		coming:Disconnect()
+		coming = nil
+	end
+	local back = away
+	away = {}
+	for gui, one in back do
+		one.link:Disconnect()
+		gui.Enabled = one.want
+	end
+end
+
+-- the ground all round a dock. In the built place every one of these points has land or water under it, so a miss is
+-- ground that has not come yet
+local LOOK = { 0, 40, 90 }
+local function solid(dock: Map.Dock): boolean
+	if (player :: any).GameplayPaused then
+		return false
+	end
+	local folder = workspace:FindFirstChild("Ferry")
+	if not (folder and folder:FindFirstChild(`Post_{dock.id}`)) then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local others: { Instance } = { folder }
+	if player.Character then
+		table.insert(others, player.Character)
+	end
+	params.FilterDescendantsInstances = others
+	for _, far in LOOK do
+		for i = 0, if far == 0 then 0 else 7 do
+			local from = Vector3.new(
+				dock.x + math.cos(i * math.pi / 4) * far,
+				dock.y + 150,
+				dock.z + math.sin(i * math.pi / 4) * far
+			)
+			if not workspace:Raycast(from, Vector3.new(0, -300, 0), params) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 local function cover(amount: number, words: number)
 	mist.BackgroundTransparency = 1 - math.clamp(amount, 0, 1)
 	title.TextTransparency = 1 - math.clamp(words, 0, 1)
@@ -153,6 +231,8 @@ local function finish()
 	now.boat:Destroy()
 	moored(now.from, true)
 	moored(now.to, true)
+	-- under the last white frame, so the screen comes back with the picture
+	clear(false)
 	-- out of the last white frame, back into the player's own camera
 	task.spawn(function()
 		for i = 10, 0, -1 do
@@ -179,6 +259,17 @@ local function draw()
 		return
 	end
 	local leaving = now.stage == "sail"
+	if now.waits then
+		if t < Ferry.HOLD and (os.clock() - now.hid < 0.2 or not solid(now.to)) then
+			if os.clock() - now.hid >= 0.2 then
+				now.hid = os.clock()
+			end
+			t = 0
+		else
+			now.waits, now.since, now.hid, t = false, os.clock(), 0, 0
+			remote:FireServer(Ferry.ASHORE)
+		end
+	end
 	local dock = if leaving then now.from else now.to
 	local part = math.clamp(t / (if leaving then Ferry.DEPART else Ferry.ARRIVE), 0, 1)
 	local x, z, dx, dz = Ferry.lane(dock, if leaving then "depart" else "arrive", part)
@@ -195,7 +286,7 @@ local function draw()
 			trail:Clear()
 		end
 	end
-	if os.clock() - now.hid > 0.25 then
+	if not now.waits and os.clock() - now.hid > 0.25 then
 		now.hid = os.clock()
 		moored(dock, false)
 	end
@@ -267,8 +358,18 @@ local function begin(from: Map.Dock, to: Map.Dock)
 	under.Text = Ferry.advice(to, level())
 	scene.Enabled = true
 	cover(1, 0)
-	trip =
-		{ stage = "sail", since = os.clock(), from = from, to = to, boat = boat, char = char, jumped = false, hid = 0 }
+	clear(true)
+	trip = {
+		stage = "sail",
+		since = os.clock(),
+		from = from,
+		to = to,
+		boat = boat,
+		char = char,
+		jumped = false,
+		hid = 0,
+		waits = false,
+	}
 	-- after the game's own camera, which carries on underneath and takes over again at the end
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Last.Value, draw)
 end
@@ -287,6 +388,7 @@ remote.OnClientEvent:Connect(function(what: string, a: string, b: string?)
 	elseif what == "arrive" and trip then
 		moored(trip.from, true)
 		trip.stage, trip.since, trip.jumped, trip.hid = "arrive", os.clock(), true, 0
+		trip.waits = true
 	elseif what == "done" then
 		finish()
 	end
