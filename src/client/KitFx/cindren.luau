@@ -219,7 +219,7 @@ end
 -- the stroke itself: it starts behind the blade, runs on past it and is wiped off. back is how many degrees it reaches back
 local function stroke(c: Context, s: Stroke, radius: number, width: number, time: number, back: number?)
 	-- the block body swings its own way and its ribbon burns by itself: the rest follows the real blade
-	if c.char:GetAttribute("Body6") and c.move.clip and string.sub(c.move.clip, 1, 2) == "m1" then
+	if c.char:GetAttribute("Body6") then
 		local way, tip = BladeTrail.way(c.char), c.tip()
 		local aim = tip - c.cf.Position
 		if way and aim.Magnitude > 1 and math.abs(way:Dot(aim.Unit)) < 0.95 then
@@ -501,10 +501,12 @@ function cindren.cleave(c: Context)
 		lean = 50,
 	})
 	local n = many(c, 13)
+	-- the block body cuts from right to left
+	local from = if c.char:GetAttribute("Body6") then -1 else 1
 	for i = 0, n - 1 do
 		local x = i / (n - 1)
 		later(c, 0.02 + x * 0.13, function()
-			local out = floor * CFrame.Angles(0, math.rad(80 - 160 * x), 0)
+			local out = floor * CFrame.Angles(0, math.rad((80 - 160 * x) * from), 0)
 			local at = ground(c, (out * CFrame.new(0, 0, -reach * 0.86)).Position)
 			tongue(at, between(3.8, 5.4), between(0.42, 0.6))
 			if i % 3 == 1 then
@@ -525,14 +527,14 @@ function cindren.plough(c: Context)
 		live = false
 	end)
 	local last = c.tip()
-	for i = 1, 13 do
+	for i = 1, 16 do
 		later(c, i * 0.0167, function()
 			if not live then
 				return
 			end
 			local tip = c.tip()
 			local gone = tip - last
-			if gone.Magnitude < 0.25 or tip.Y > c.floor.Y + 1.2 then
+			if gone.Magnitude < 0.1 or tip.Y > c.floor.Y + 1.2 then
 				return
 			end
 			local a, b = Vector3.new(last.X, c.floor.Y + 0.08, last.Z), Vector3.new(tip.X, c.floor.Y + 0.08, tip.Z)
@@ -687,6 +689,10 @@ end
 
 -- the somersault: the blade draws a burning wheel in the air
 function cindren.somersault(c: Context)
+	-- the block body leaps without turning over
+	if c.char:GetAttribute("Body6") then
+		return
+	end
 	local at = c.cf * CFrame.new(1, 4.6, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	for i = 0, 1 do
 		Fx.slash(at, {
@@ -757,7 +763,8 @@ function cindren.spiral(c: Context)
 		Fx.lightBlade(c.char, false)
 	end)
 	crash(c, c.floor, 8, false)
-	for i = 0, 4 do
+	-- and goes straight up, with the ribbon of its own blade
+	for i = 0, if c.char:GetAttribute("Body6") then -1 else 4 do
 		later(c, i * 0.075, function()
 			local at = c.root.CFrame
 				* CFrame.new(0, -1.6 + i * 0.95, 0)

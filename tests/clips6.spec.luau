@@ -1,8 +1,10 @@
 local Forgekin = require("../src/shared/Data/Clips6Forgekin")
 local Clips6 = table.clone(require("../src/shared/Data/Clips6"))
-for name, clip in Forgekin do
-	assert(not Clips6[name], name)
-	Clips6[name] = clip
+for _, more in { Forgekin, require("../src/shared/Data/Clips6Skills") } do
+	for name, clip in more do
+		assert(not Clips6[name], name)
+		Clips6[name] = clip
+	end
 end
 
 local COMBO = { m1_1 = 32, m1_2 = 29, m1_3 = 36, m1_4 = 42, m1_5 = 46 }
@@ -46,6 +48,14 @@ return {
 			assert(not Clips6[name].loop, name)
 		end
 		assert(Clips6.idle.loop and Clips6.sprint.loop and Clips6.dagger_idle.loop)
+	end,
+	["the greatsword's abilities are as long as the kit's, and hit when it does"] = function()
+		local kit = require("../src/shared/Data/Kits/cindren")
+		for _, name in { "q", "e", "r", "c", "x" } do
+			local move, clip = kit.moves[`cindren_{name}`], Clips6[name]
+			assert(math.abs(move.duration - clip.length) < 0.02, name)
+			assert(math.abs(move.hit - clip.marks.hit1) < 0.02, name)
+		end
 	end,
 	["the hammer's clips are as long as the moves of its kit"] = function()
 		local kit = require("../src/shared/Data/Kits/forgekin")

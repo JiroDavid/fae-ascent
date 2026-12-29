@@ -239,7 +239,6 @@ return {
 				{ at = "windup", fx = "stoke" },
 				{
 					at = "scrape",
-					fx = "plough",
 					pitch = 0.5,
 					shake = 0.15,
 					sound = "whoosh",
@@ -247,6 +246,7 @@ return {
 					volume = 0.5,
 				},
 				{ at = "step", push = 18 },
+				{ at = "hit1", fx = "plough", offset = 0.02 },
 				{ at = "hit1", offset = -0.06, pitch = 0.8, sound = "whoosh" },
 				{
 					at = "hit1",

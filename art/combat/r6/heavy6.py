@@ -8,7 +8,7 @@
 
 A sweep is drawn with plain angles and not between poses, so a blade can go further than half way round.
 """
-from math import sin, cos, tan, radians, degrees
+from math import sin, cos, tan, atan2, pi, radians, degrees
 
 from clip6 import Six
 import body6 as B
@@ -48,15 +48,24 @@ def smooth(keys, f):
 
 
 class Heavy(Six):
-    def sweep(self, rows):
+    def guard(self, frame, ease=None, turns=0, **changes):
+        """Back to the stance with whichever edge is nearer: turned over it looks the same, and Body6 goes on from there."""
+        edge, hand = getattr(self, "edge", None), self.home["right"]
+        if frame and edge and "right" not in changes:
+            if not isinstance(hand, CF) and dot(hand[2], edge) < 0:
+                changes["right"] = (hand[0], hand[1], mul(hand[2], -1), *hand[3:])
+        return super().guard(frame, ease, turns, **changes)
+
+    def sweep(self, rows, edges=None):
         """rows: { frame: { field: value } }, a field that is left out goes on to its next key.
         yaw: the torso. lean, side: it tips ahead and to the left, seen from the root. x, y, z: the weight.
         arm: the right arm round the body, counted from where the chest looks. lift: how high it points.
-        blade, tilt: where the blade points, seen from the root. slide: how far the arm comes out of the shoulder. inn: the arm leans over to the left, for two fists over the head."""
+        blade, tilt: where the blade points, seen from the root. slide: how far the arm comes out of the shoulder. inn: the arm leans over to the left, for two fists over the head.
+        edges: { frame: way }, where the edge has to look at a frame, as in the pose a move begins or ends with."""
         tracks = {n: [(f, r[n]) for f, r in sorted(rows.items()) if n in r] for n in FIELDS}
         first, last = min(rows), max(rows)
         at = lambda n, f: smooth(tracks[n], f) if tracks[n] else 0
-        edge = None
+        fists = []
         for f in range(first, last + 1):
             v = {n: at(n, f) for n in FIELDS}
             turn = R.rx(-radians(v["lean"])) * R.rz(radians(v["side"])) * R.ry(radians(v["yaw"]))
@@ -65,20 +74,49 @@ class Heavy(Six):
             hips = (v["x"], v["y"], v["z"], x, y, z)
             torso = R.motion(hips)
             aim = way(v["blade"], v["tilt"])
-            # the edge leads; a blade has two of them, so it never turns over between two swings
             go = sub(way(at("blade", f + 0.5), at("tilt", f + 0.5)), way(at("blade", f - 0.5), at("tilt", f - 0.5)))
-            old = edge or getattr(self, "edge", None)
-            if size(go) > 0.05 or not old:
-                new = unit(go) if size(go) > 1e-4 else (0, -1, 0)
-                edge = mul(new, -1) if old and dot(new, old) < 0 else new
-                if old:
-                    share = min(1, size(go) / 0.35)
-                    edge = unit(add(mul(old, 1 - share), mul(edge, share)))
-            else:
-                edge = old
             joint = torso.point((1.5, B.SHOULDER, 0))
             arm = unit(add(way(v["yaw"] + v["arm"], v["lift"]), torso.turn((-tan(radians(v["inn"])), 0, 0))))
             fist = add(joint, mul(arm, B.REACH + v["slide"]))
+            fists.append((f, hips, torso, fist, aim, go))
+        # the edge leads, and a blade has two of them. What counts is how far it turns round its own length: ref goes along
+        # with the blade without ever doing that, and the angle from ref to the edge is what is chosen: only fast frames
+        # ask for one, so the edge turns to where a blow will go while the weapon is still slow
+        ref, before, turns, seen = None, None, [], []
+        for f, _, _, _, aim, go in fists:
+            if ref is None:
+                ref = getattr(self, "edge", None) or unit(cross(aim, (0.3, 0.9, 0.1)))
+            else:
+                axis = cross(before, aim)
+                if size(axis) > 1e-7:
+                    k, c, s = unit(axis), dot(before, aim), size(axis)
+                    ref = add(add(mul(ref, c), mul(cross(k, ref), s)), mul(k, dot(k, ref) * (1 - c)))
+            ref = unit(sub(ref, mul(aim, dot(ref, aim))))
+            before = aim
+            seen.append(ref)
+            pinned = (edges or {}).get(f)
+            new, w = pinned or go, 1e3 if pinned else min(1, size(go) / 0.35) ** 3
+            if w > 0.02:
+                a = atan2(dot(new, cross(aim, ref)), dot(new, ref))
+                a -= pi * round((a - (turns[-1][1] if turns else 0)) / pi)
+                turns.append((f, a, w))
+        if not turns:
+            aim, ref = fists[0][4], seen[0]
+            turns.append((first, atan2(dot((0, -1, 0), cross(aim, ref)), dot((0, -1, 0), ref)), 1))
+        # as near to the edges of the fast frames as it goes with as little turning as possible (a tridiagonal system)
+        n, stiff = len(fists), 25
+        want = {f - first: (a, w) for f, a, w in turns}
+        diag = [want.get(i, (0, 0))[1] + stiff * ((i > 0) + (i < n - 1)) for i in range(n)]
+        right = [want[i][0] * want[i][1] if i in want else 0 for i in range(n)]
+        for i in range(1, n):
+            k = -stiff / diag[i - 1]
+            diag[i] += k * stiff
+            right[i] -= k * right[i - 1]
+        best = [0] * n
+        for i in reversed(range(n)):
+            best[i] = (right[i] + (stiff * best[i + 1] if i < n - 1 else 0)) / diag[i]
+        for (f, hips, torso, fist, aim, _), ref, a in zip(fists, seen, best):
+            edge = add(mul(ref, cos(a)), mul(cross(aim, ref), sin(a)))
             self.key(f, "linear", hips=hips, right=torso.inv() * R.grasp(fist, aim, edge))
         self.edge = edge
         return self

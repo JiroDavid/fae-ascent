@@ -11,8 +11,10 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local Clips6: { [string]: any } = table.clone(require(Shared.Data.Clips6))
-for name, clip in require(Shared.Data.Clips6Forgekin) do
-	Clips6[name] = clip
+for _, more in { require(Shared.Data.Clips6Skills), require(Shared.Data.Clips6Forgekin) } do
+	for name, clip in more :: { [string]: any } do
+		Clips6[name] = clip
+	end
 end
 
 type Turns = { [string]: CFrame }
@@ -308,6 +310,41 @@ local function nearest(from: CFrame, goal: CFrame): (CFrame, CFrame)
 	return best, turn
 end
 
+-- Turning the short way from one pose to another may twist a weapon round its own length, which no swing does and which
+-- looks like it spins in his hands. So the way it points and its twist are blended apart, and a weapon with two like sides
+-- never twists more than a quarter
+local LIKE: { [string]: boolean } = { greatsword = true, hammer = true, daggers = true, staff = true, spear = true }
+local HALF = CFrame.Angles(0, 0, math.pi)
+local function twist(from: CFrame, to: CFrame): (Vector3, number, number)
+	local a, b = from.LookVector, to.LookVector
+	local axis = a:Cross(b)
+	local angle = math.atan2(axis.Magnitude, a:Dot(b))
+	-- straight back: over the head, like every blow
+	axis = if axis.Magnitude > 1e-4 then axis.Unit else from.RightVector
+	local up = CFrame.fromAxisAngle(axis, angle):VectorToWorldSpace(from.UpVector)
+	return axis, angle, math.atan2(up:Cross(to.UpVector):Dot(b), up:Dot(to.UpVector))
+end
+local function aimed(from: CFrame, to: CFrame, x: number): CFrame
+	from, to = from.Rotation, to.Rotation
+	local axis, angle, about = twist(from, to)
+	return CFrame.fromAxisAngle(axis, angle * x) * from * CFrame.Angles(0, 0, -about * x)
+end
+-- turns a weapon over when that is closer to how it was last seen
+local function sameSide(pose: Pose, last: Pose, weaponType: string?)
+	if not LIKE[weaponType or ""] then
+		return
+	end
+	for _, name in { "RW", "LW" } do
+		local before, now = weapon(last, name), weapon(pose, name)
+		if before and now then
+			local _, _, about = twist(before.Rotation, now.Rotation)
+			if math.abs(about) > math.pi / 2 then
+				pose.cf[name] *= HALF
+			end
+		end
+	end
+end
+
 local function blend(a: Pose, b: Pose, x: number): Pose
 	if x <= 0 then
 		return a
@@ -337,9 +374,14 @@ local function blend(a: Pose, b: Pose, x: number): Pose
 			if from and a.hold[source] == hold and limb and turned[limb] then
 				-- the blade goes the straight way as seen by the body, the fist stays at the end of the arm
 				local now = out.cf[limb]
-				local blade = (a.cf[limb] * from).Rotation:Lerp((b.cf[limb] * goal).Rotation, x)
+				local blade = aimed(a.cf[limb] * from, b.cf[limb] * goal, x)
 				local fist = from.Position:Lerp(turned[limb]:PointToObjectSpace(goal.Position), x)
 				out.cf[name], out.hold[name] = now.Rotation:Inverse() * blade + fist, hold
+			elseif from and a.hold[source] == hold and limb then
+				local now = out.cf[limb]
+				local blade = aimed(a.cf[limb] * from, b.cf[limb] * goal, x)
+				out.cf[name], out.hold[name] =
+					now.Rotation:Inverse() * blade + from.Position:Lerp(goal.Position, x), hold
 			elseif not from or a.hold[source] == hold then
 				out.cf[name], out.hold[name] = if from then from:Lerp(goal, x) else goal, hold
 			else
@@ -665,8 +707,10 @@ local function moving(body: Body, loco: Loco): Pose
 	return if pose then blend(pose, rest, smooth(still)) else rest
 end
 
+-- settle: out of a swing into a walk, a heavy weapon is brought back and does not jump
 -- chain: a swing out of the one before it or out of a walk, whose weapon is somewhere else than where the swing begins
-local BLEND: { [string]: number } = { cast = 0.05, chain = 0.13, roll = 0.05, ground = 0.12, other = 0.08 }
+local BLEND: { [string]: number } =
+	{ cast = 0.05, chain = 0.13, roll = 0.05, ground = 0.12, settle = 0.24, other = 0.08 }
 
 local function put(body: Body, pose: Pose)
 	local torso = pose.cf.Torso
@@ -711,7 +755,7 @@ local function steady(pose: Pose, last: Pose, dt: number)
 				local _, angle = (before.Rotation:Inverse() * now.Rotation):ToAxisAngle()
 				local most = TURN * dt
 				if math.abs(angle) > most then
-					local blade = before.Rotation:Lerp(now.Rotation, most / math.abs(angle))
+					local blade = aimed(before, now, most / math.abs(angle))
 					pose.cf[name] = (pose.cf.Torso * pose.cf[limb]).Rotation:Inverse() * blade + pose.cf[name].Position
 				end
 			end
@@ -754,6 +798,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		table.clear(body.carry)
 		body.blend = if kind == "cast" and (body.lastKind == "cast" or body.lastKind == "ground")
 			then BLEND.chain
+			elseif kind == "ground" and body.lastKind == "cast" then BLEND.settle
 			else BLEND[kind]
 		if kind ~= "ground" then
 			body.idle, body.act, body.acts = 0, nil, 0
@@ -761,9 +806,17 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	end
 	body.lastKind = kind
 	body.age += dt
+	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
+	local held = owner:GetAttribute("WeaponType") :: string?
 	local from = body.from
+	if from then
+		sameSide(pose, from, held)
+	end
 	if from and body.age < body.blend then
 		pose = blend(from, pose, smooth(body.age / body.blend))
+	end
+	if body.shown then
+		sameSide(pose, body.shown, held)
 	end
 	if key == "ground" and body.shown and not body.act then
 		steady(pose, body.shown, dt)
