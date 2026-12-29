@@ -36,6 +36,7 @@ type Body = {
 	-- who asked to be drawn this frame, and with what
 	cast: { name: string, time: number, own: number, under: Turns? }?,
 	roll: number?,
+	lastKind: string?,
 	-- how far he turns into the way of a roll to the side
 	turn: number,
 	rolled: number,
@@ -619,7 +620,8 @@ local function moving(body: Body, loco: Loco): Pose
 	return if pose then blend(pose, rest, smooth(still)) else rest
 end
 
-local BLEND: { [string]: number } = { cast = 0.05, roll = 0.05, ground = 0.12, other = 0.08 }
+-- chain: a swing out of the one before it, whose weapon may already be on its way back up
+local BLEND: { [string]: number } = { cast = 0.05, chain = 0.13, roll = 0.05, ground = 0.12, other = 0.08 }
 
 local function put(body: Body, pose: Pose)
 	local torso = pose.cf.Torso
@@ -705,11 +707,12 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	if key ~= body.key then
 		body.key, body.from, body.age = key, body.shown, 0
 		table.clear(body.carry)
-		body.blend = BLEND[kind]
+		body.blend = if kind == "cast" and body.lastKind == "cast" then BLEND.chain else BLEND[kind]
 		if kind ~= "ground" then
 			body.idle, body.act, body.acts = 0, nil, 0
 		end
 	end
+	body.lastKind = kind
 	body.age += dt
 	local from = body.from
 	if from and body.age < body.blend then

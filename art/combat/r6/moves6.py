@@ -13,6 +13,7 @@ import sys
 
 from clip6 import Six, fist, pack, lua, HERE
 import clip6
+from heavy6 import Heavy
 import body6 as B
 import rigmath as R
 
@@ -45,207 +46,187 @@ def idle():
 
 
 def m1_1():
-    """Dragged out behind him at arm's length, free hand on the enemy, then all of it comes round and down to the left."""
-    c = Six("m1_1", "greatsword", 90, SWORD)
+    """Hauled out from behind his right side: the back foot steps through and the blade comes nearly once round him."""
+    c = Heavy("m1_1", "greatsword", 90, SWORD)
     c.guard(0)
-    # back: the hips go first, the blade falls off the shoulder last
-    c.key(9, "out", hips=(0.15, -0.55, 0.35, 3, -58, 4))
-    c.key(17, "out", hips=(0.22, -0.66, 0.5, 7, -76, 6), head=(0, 4, -4))
-    c.key(8, "inout", right=fist("right", (0.75, -0.1, -0.5), (0.45, 0.85, 0.3), (0.6, -0.2, -0.7)))
-    c.key(18, "out", right=fist("right", (0.9, 0.35, 0.25), (0.62, 0.62, 0.5), (0.5, 0.2, -0.8), 0.2))
-    c.key(15, "out", left=fist("left", (-0.55, 0.1, -0.85), (0, 0.4, -1), None, 0.1))
-    c.key(27, "linear", hips=(0.26, -0.72, 0.56, 8, -82, 7), left=fist("left", (-0.6, 0.14, -0.8), (0, 0.4, -1), None, 0.16),
-          right=fist("right", (0.88, 0.45, 0.32), (0.62, 0.55, 0.58), (0.5, 0.2, -0.8), 0.25))
+    c.key(0, grip=0, grip_at=1.0)
+    c.key(8, "inout", grip=1)
+    c.sweep({
+        0: dict(yaw=-30, lean=5, side=0, x=0.05, y=-0.42, z=0.1, arm=0, lift=-30, blade=-154, tilt=47, slide=0),
+        10: dict(yaw=-82, lean=-4, side=-6, x=0.15, y=-0.66, z=0.4, arm=24, lift=-2, blade=-186, tilt=24, slide=0.0),
+        22: dict(yaw=-100, lean=-8, side=-8, x=0.2, y=-0.85, z=0.55, arm=30, lift=4, blade=-206, tilt=6, slide=0.0),
+        26: dict(yaw=-78, lean=2, y=-0.95, z=0.2, arm=26, blade=-204, tilt=0),
+        29: dict(yaw=-18, lean=16, side=0, z=-0.4, arm=4, lift=2, blade=-140, tilt=-4, slide=0.3),
+        31: dict(yaw=28, arm=0, blade=-48, tilt=-7),
+        32: dict(yaw=46, lean=24, z=-0.9, arm=2, lift=-4, blade=4, tilt=-8, slide=0.6),
+        33: dict(yaw=60, arm=16, blade=54),
+        35: dict(yaw=80, arm=36, blade=112, y=-1.05, tilt=-8),
+        39: dict(yaw=93, lean=26, side=8, x=-0.1, z=-1.05, arm=48, lift=-8, blade=142, tilt=-8, slide=0.65),
+        56: dict(yaw=95, lean=28, side=9, y=-1.16, z=-1.05, arm=50, lift=-11, blade=147, tilt=-11, slide=0.6)})
     c.mark("windup", 17)
-    c.key(18, right_foot=(1.0, 0.8, 0, -60), left_foot=(-0.75, -0.95, 0, 0))
-    c.key(20, left_foot=(-0.75, -0.95, 0, 0))
-    c.key(28, "in", left_foot=(-0.75, -2.1, 0, 14))
+    c.key(20, right_foot=(1.0, 0.85, 0, -50), left_foot=(-0.7, -1.1, 0, 0))
+    c.key(31, "inout", right_foot=(0.75, -2.5, 0, 25), left_foot=(-0.7, 0.3, 0, 30))
+    c.key(37, "out", left_foot=(-0.75, 0.75, 0, 65))
     c.mark("step", 28)
-    # the blow: 28 to 33
     c.mark("trail_on", 28)
-    c.key(30, "linear", hips=(0.0, -0.8, -0.1, -6, -34, 0), right=fist("right", (0.75, 0.75, -0.25), (0.66, 0.75, -0.05), (0.3, 0.1, -0.9), 0.3))
-    c.key(31, "linear", hips=(-0.1, -0.9, -0.4, -15, -4, -4), left=fist("left", (-0.9, -0.1, -0.3), (0, 0, -1), None, 0.1),
-          right=fist("right", (0.55, 0.5, -0.8), (0.72, 0.3, -0.62), (0, -0.4, -0.9), 0.4))
-    c.hit(32, "linear", hips=(-0.18, -1.0, -0.6, -23, 26, -8), head=(4, 0, 6),
-          right=fist("right", (0.2, 0.0, -1.0), (0.3, -0.2, -0.93), (-0.6, -0.6, 0), 0.5))
-    c.key(33, "linear", hips=(-0.22, -1.05, -0.68, -28, 48, -9),
-          right=fist("right", (-0.35, -0.2, -0.95), (-0.55, -0.3, -0.75), (-0.6, -0.6, 0.4), 0.5))
-    c.key(35, "out", hips=(-0.25, -1.1, -0.72, -31, 66, -9), left=fist("left", (-0.65, 0.1, 0.75), (0, 0.3, 1), None, 0.15),
-          right=fist("right", (-0.72, -0.25, -0.75), (-0.98, 0.0, 0.1), (-0.2, -0.6, 0.8), 0.5), right_foot=(1.0, 0.8, 0, -20))
+    c.mark("hit1", 32)
     c.mark("trail_off", 36)
-    # it stands, only the weight sinks
-    c.key(39, "out", hips=(-0.24, -1.06, -0.7, -28, 62, -8), right=fist("right", (-0.72, -0.24, -0.75), (-0.95, 0.1, 0.24), (-0.2, -0.6, 0.8), 0.48),
-          left=fist("left", (-0.7, 0.0, 0.72), (0, 0.3, 1), None, 0.12))
-    c.key(56, "linear", hips=(-0.25, -1.12, -0.7, -29, 64, -8), head=(6, 0, 4),
-          right=fist("right", (-0.72, -0.28, -0.74), (-0.94, 0.06, 0.28), (-0.2, -0.6, 0.8), 0.46),
-          left=fist("left", (-0.7, -0.06, 0.7), (0, 0.3, 1), None, 0.1), left_foot=(-0.75, -2.1, 0, 14), right_foot=(1.0, 0.8, 0, -20))
+    c.key(39, "out", head=(4, 0, 0))
+    c.key(56, right_foot=(0.75, -2.5, 0, 25), left_foot=(-0.75, 0.75, 0, 65), head=(6, 0, 0), grip=1)
     c.mark("recover", 50)
-    c.key(70, hips=(0, -0.55, -0.15, -8, 10, -1), right=fist("right", (0.0, -0.1, -1), (-0.45, 0.88, -0.1), (0.2, -0.3, -0.9), 0.1))
-    c.key(70, left_foot=(-0.75, -2.1, 0, 14), right_foot=(1.0, 0.8, 0, -20))
+    c.key(66, "inout", grip=0)
+    c.key(72, hips=(0, -0.6, -0.25, -8, 20, -1), right=fist("right", (0.05, -0.15, -1), (-0.45, 0.88, -0.1), (0.2, -0.3, -0.9), 0.1))
+    c.key(72, right_foot=(0.75, -2.5, 0, 25))
     c.guard(90, "inout")
     return c
 
 
 def m1_2():
-    """From where it lies: coils a last bit further, then the blade is torn up through the middle to the high right."""
-    c = Six("m1_2", "greatsword", 88, SWORD)
+    """Torn back out of the coil, from low behind his left heel up and round to the right; the free arm is thrown off it."""
+    c = Heavy("m1_2", "greatsword", 88, SWORD)
     c.start_from(m1_1(), 52)
-    c.key(12, "out", hips=(-0.35, -0.95, -0.3, -24, 88, -10), head=(4, -6, 4),
-          right=fist("right", (-0.7, -0.45, -0.6), (-0.72, -0.35, 0.6), (-0.7, -0.6, -0.4), 0.3),
-          left=fist("left", (-0.8, 0.2, 0.5), (0, 0.3, 1), None, 0.1))
-    c.key(24, "linear", hips=(-0.4, -1.0, -0.2, -25, 98, -11), head=(4, -8, 4),
-          right=fist("right", (-0.7, -0.5, -0.55), (-0.55, -0.38, 0.74), (-0.7, -0.6, -0.4), 0.3))
+    off = fist("left", (-0.95, 0.12, -0.2), (-1, 0, -0.2), None, 0.25)
+    c.sweep({
+        0: dict(yaw=95, lean=28, side=9, x=-0.1, y=-1.15, z=-1.05, arm=50, lift=-10, blade=146, tilt=-10, slide=0.6),
+        12: dict(yaw=108, lean=24, side=6, y=-1.2, z=-0.7, arm=50, lift=-13, blade=166, tilt=-11, slide=0.5),
+        21: dict(yaw=113, lean=20, side=4, y=-1.25, z=-0.6, arm=50, lift=-14, blade=178, tilt=-11, slide=0.45),
+        24: dict(yaw=92, y=-1.15, arm=52, blade=178, tilt=-11),
+        26: dict(yaw=52, lean=14, z=-0.8, arm=48, lift=-12, blade=140, tilt=-10, slide=0.5),
+        28: dict(yaw=-2, arm=20, blade=52, tilt=-4),
+        29: dict(yaw=-26, lean=8, side=0, y=-0.85, z=-1.1, arm=6, lift=4, blade=0, tilt=8, slide=0.65),
+        30: dict(yaw=-46, arm=-12, blade=-50, tilt=17),
+        32: dict(yaw=-74, arm=-36, blade=-108, tilt=26),
+        36: dict(yaw=-92, lean=6, side=-8, x=0.1, y=-0.8, z=-1.2, arm=-50, lift=22, blade=-140, tilt=28, slide=0.7),
+        54: dict(yaw=-95, lean=5, side=-9, y=-0.92, z=-1.2, arm=-53, lift=17, blade=-148, tilt=19, slide=0.62)})
     c.mark("windup", 12)
-    c.key(13, left_foot=(-0.75, -2.1, 0, 14), right_foot=(1.0, 0.8, 0, -20))
-    c.key(24, "inout", right_foot=(1.35, -2.3, 0, -20))
+    c.key(26, "linear", grip=1)
+    c.key(30, "inout", grip=0)
+    c.key(26, left=off)
+    c.key(32, "out", left=off)
+    c.key(54, "linear", left=fist("left", (-0.95, 0.02, -0.2), (-1, -0.1, -0.2), None, 0.2))
+    c.key(19, right_foot=(0.75, -2.5, 0, 25), left_foot=(-0.75, 0.75, 0, 65))
+    c.key(29, "inout", left_foot=(-0.75, -2.5, 0, -25), right_foot=(0.75, 0.2, 0, -30))
+    c.key(35, "out", right_foot=(0.8, 0.75, 0, -65))
     c.mark("step", 23)
     c.mark("trail_on", 25)
-    c.key(27, "linear", hips=(-0.05, -0.95, -0.7, -12, 52, -4),
-          right=fist("right", (-0.35, -0.5, -0.8), (-0.9, -0.4, -0.2), (-0.2, 0.3, -0.9), 0.4))
-    c.key(28, "linear", hips=(0.05, -0.8, -0.95, -4, 24, 0),
-          right=fist("right", (0.05, -0.3, -0.95), (-0.55, -0.22, -0.8), (0.4, 0.7, -0.5), 0.5))
-    c.hit(29, "linear", hips=(0.15, -0.6, -1.1, 4, -8, 4), head=(-3, 0, -4), left=fist("left", (-0.6, -0.6, -0.5), (0, 0, -1), None, 0),
-          right=fist("right", (0.4, 0.25, -0.9), (0.28, 0.3, -0.91), (0.5, 0.8, 0.2), 0.55))
-    c.key(30, "linear", hips=(0.2, -0.45, -1.18, 9, -34, 6),
-          right=fist("right", (0.6, 0.75, -0.4), (0.62, 0.75, -0.2), (0.3, 0.2, 0.9), 0.5))
-    c.key(32, "out", hips=(0.25, -0.36, -1.22, 14, -54, 8), left=fist("left", (-0.75, -0.55, -0.35), (0, -0.4, -1), None, 0.1),
-          right=fist("right", (0.85, 0.7, 0.05), (0.66, 0.62, 0.42), (0.2, -0.5, 0.8), 0.4))
+    c.mark("hit1", 29)
     c.mark("trail_off", 34)
-    c.key(37, "out", hips=(0.24, -0.42, -1.2, 11, -50, 7), head=(-2, 4, -5),
-          right=fist("right", (0.87, 0.64, 0.1), (0.6, 0.6, 0.52), (0.2, -0.5, 0.8), 0.32),
-          left=fist("left", (-0.72, -0.62, -0.3), (0, -0.4, -1), None, 0.05))
-    c.key(54, "linear", hips=(0.24, -0.48, -1.18, 10, -52, 7),
-          right=fist("right", (0.88, 0.58, 0.16), (0.58, 0.57, 0.57), (0.2, -0.5, 0.8), 0.28), head=(-2, 4, -5),
-          left=fist("left", (-0.7, -0.66, -0.28), (0, -0.4, -1), None, 0.03), right_foot=(1.35, -2.3, 0, -20))
-    c.key(30, left_foot=(-0.75, 0.3, 0, 40))
-    c.key(56, left_foot=(-0.75, 0.3, 0, 40))
+    c.key(36, "out", head=(-2, 0, 0))
+    c.key(56, left_foot=(-0.75, -2.5, 0, -25), right_foot=(0.8, 0.75, 0, -65))
     c.mark("recover", 48)
-    c.key(56, right_foot=(1.35, -2.3, 0, -20))
     c.guard(88, "inout")
-    c.key(72, right_foot=(1.0, 0.8, 0, -38))
     return c
 
 
 def m1_3():
-    """The blade goes level beside the cheek, the free hand lies along it, and the whole body is thrown behind the point."""
-    c = Six("m1_3", "greatsword", 94, SWORD)
+    """The blade comes level beside his cheek, then shoulder, arm and blade are thrown forward in one line, as far as he goes."""
+    c = Heavy("m1_3", "greatsword", 94, SWORD)
     c.start_from(m1_2(), 52)
-    c.key(14, "out", hips=(0.2, -0.75, -0.15, 2, -78, 4), head=(0, 4, -4),
-          right=fist("right", (0.55, 0.1, 0.6), (-0.06, 0.03, -1), (0, -1, 0), 0.1),
-          left=fist("left", (-0.35, 0.05, -0.9), (0, 0.2, -1), None, 0.3))
-    c.key(30, "linear", hips=(0.24, -0.86, 0.1, 4, -88, 5), head=(0, 4, -4),
-          right=fist("right", (0.6, 0.08, 0.75), (-0.05, 0.02, -1), (0, -1, 0), 0.2),
-          left=fist("left", (-0.4, 0.05, -0.88), (0, 0.2, -1), None, 0.4))
+    c.sweep({
+        0: dict(yaw=-95, lean=5, side=-9, x=0.1, y=-0.91, z=-1.2, arm=-53, lift=18, blade=-147, tilt=20, slide=0.62),
+        8: dict(yaw=-88, lean=2, y=-0.8, z=-0.5, arm=-70, lift=10, blade=-70, tilt=6, slide=0.3),
+        16: dict(yaw=-94, lean=-5, side=0, y=-0.85, z=0.1, arm=-86, lift=6, blade=-4, tilt=1, slide=0.15),
+        30: dict(yaw=-103, lean=-9, y=-0.98, z=0.4, arm=-88, lift=8, blade=0, tilt=0, slide=0.25),
+        33: dict(yaw=-50, lean=6, z=-0.5, arm=-78, lift=0, slide=-0.3),
+        35: dict(yaw=22, lean=20, z=-1.4, arm=-58, slide=0.2),
+        36: dict(yaw=52, lean=24, y=-1.1, z=-1.75, arm=-58, lift=4, tilt=-2, slide=0.7),
+        38: dict(yaw=74, lean=26, y=-1.15, z=-2.0, arm=-73, blade=0, lift=5, slide=0.7),
+        44: dict(yaw=74, lean=24, z=-1.86, arm=-73, tilt=-2, slide=0.62),
+        58: dict(yaw=74, lean=25, y=-1.22, z=-1.84, arm=-73, lift=2, tilt=-5, slide=0.58)})
+    c.key(15, "inout", left=fist("left", (-0.95, 0.05, 0.1), (-1, 0.1, 0), None, 0.3))
+    c.key(30, "linear", left=fist("left", (-0.95, 0.08, 0.15), (-1, 0.1, 0), None, 0.4))
+    c.key(36, "linear", left=fist("left", (-0.95, 0.15, 0.2), (-1, 0.1, 0), None, 0.3))
+    c.key(58, "linear", left=fist("left", (-0.95, 0.02, 0.2), (-1, -0.1, 0), None, 0.2))
     c.mark("windup", 14)
-    c.key(2, right_foot=(1.35, -2.3, 0, -20), left_foot=(-0.75, 0.3, 0, 40))
-    c.key(14, right_foot=(0.8, 1.3, 0, -65), left_foot=(-0.75, 0.3, 0, 40))
-    c.key(20, "inout", left_foot=(-0.6, -0.9, 0, 0))
-    c.key(26, left_foot=(-0.6, -0.9, 0, 0))
+    c.key(2, left_foot=(-0.75, -2.5, 0, -25), right_foot=(0.8, 0.75, 0, -65))
+    c.key(14, left_foot=(-0.7, -1.5, 0, -15), right_foot=(0.8, 1.3, 0, -70))
+    c.key(27, left_foot=(-0.7, -1.5, 0, -15), right_foot=(0.8, 1.3, 0, -70))
+    c.key(36, "inout", right_foot=(0.65, -3.5, 0, 5), left_foot=(-0.65, 0.2, 0, 50))
+    c.key(42, "out", left_foot=(-0.65, 0.45, 0, 60))
     c.mark("trail_on", 31)
-    c.key(33, "linear", hips=(0.1, -0.9, -0.7, -12, -40, 0),
-          right=fist("right", (0.5, -0.05, -0.6), (-0.06, 0.02, -1), (0, -1, 0), 0.1))
-    c.key(35, "linear", hips=(-0.05, -1.0, -1.35, -20, 22, -4), left=fist("left", (-0.95, 0.1, 0.1), (0, 0, 1), None, 0.1),
-          right=fist("right", (0.05, 0.28, -0.98), (-0.06, 0.0, -1), (0, -1, 0), 0.5))
-    c.hit(36, "linear", hips=(-0.1, -1.05, -1.65, -24, 52, -6), head=(6, 0, 4),
-          right=fist("right", (0.35, 0.35, -0.98), (-0.04, -0.02, -1), (0, -1, 0), 0.7))
-    c.key(34, "in", left_foot=(-0.6, -2.9, 0, 6))
-    c.key(37, "out", hips=(-0.12, -1.08, -1.8, -27, 64, -7), left=fist("left", (-0.75, 0.3, 0.6), (0, 0.2, 1), None, 0.2),
-          right=fist("right", (0.62, 0.36, -0.8), (-0.03, -0.03, -1), (0, -1, 0), 0.7))
+    c.mark("hit1", 36)
     c.mark("trail_off", 40)
-    c.key(43, "out", hips=(-0.1, -1.08, -1.66, -25, 60, -6), head=(6, 0, 4),
-          right=fist("right", (0.6, 0.32, -0.8), (-0.03, -0.03, -1), (0, -1, 0), 0.62),
-          left=fist("left", (-0.75, 0.2, 0.62), (0, 0.2, 1), None, 0.15))
-    c.key(58, "linear", hips=(-0.1, -1.13, -1.62, -25, 60, -6), head=(6, 0, 4),
-          right=fist("right", (0.6, 0.28, -0.8), (-0.03, -0.05, -1), (0, -1, 0), 0.58),
-          left=fist("left", (-0.76, 0.14, 0.6), (0, 0.2, 1), None, 0.12), left_foot=(-0.6, -2.9, 0, 6), right_foot=(0.8, 1.3, 0, -65))
-    c.key(36, right_foot=(0.8, 0.9, 0, -40))
-    c.key(60, right_foot=(0.8, 0.9, 0, -40), left_foot=(-0.6, -2.9, 0, 6))
+    c.key(60, right_foot=(0.65, -3.5, 0, 5), left_foot=(-0.65, 0.45, 0, 60))
     c.mark("recover", 53)
-    c.key(76, hips=(0, -0.55, -0.4, -6, -10, 0), right=fist("right", (0.2, -0.2, -0.95), (0.05, 0.9, -0.4), (0.5, -0.5, 0.2)))
+    c.key(76, hips=(0, -0.6, -0.4, -6, 0, 0), right=fist("right", (0.2, -0.2, -0.95), (0.05, 0.9, -0.4), (0.5, -0.5, 0.2)))
     c.guard(94, "inout")
     return c
 
 
 def m1_4():
-    """The millstone: thrown out to full length he goes round once and a bit with it, and comes to rest low, one hand down."""
-    c = Six("m1_4", "greatsword", 106, SWORD)
+    """The millstone: he hangs off the blade and it takes him round once and a half, until he sits low on the front leg."""
+    c = Heavy("m1_4", "greatsword", 106, SWORD)
     c.start_from(m1_3(), 55)
-    c.key(10, "out", hips=(0.15, -0.7, -0.5, 0, -40, 4))
-    c.key(9, right=fist("right", (0.75, 0.0, -0.55), (0.7, 0.3, -0.6), (0.6, 0, 0.7), 0.1))
-    c.key(17, "out", hips=(0.2, -0.95, -0.1, -4, -84, 5), head=(0, 6, -4),
-          right=fist("right", (0.85, 0.0, 0.4), (0.35, 0.02, 0.93), (0.8, 0, -0.5), 0.3),
-          left=fist("left", (0.3, 0.1, -0.95), (0, 0.4, -1), None, 0.2))
-    c.key(22, "linear", hips=(0.22, -1.02, 0.0, -4, -92, 5),
-          right=fist("right", (0.85, 0.0, 0.48), (0.25, 0.02, 0.97), (0.8, 0, -0.5), 0.35),
-          left=fist("left", (0.32, 0.1, -0.95), (0, 0.4, -1), None, 0.25))
+    c.key(9, "inout", grip=1)
+    c.sweep({
+        0: dict(yaw=74, lean=25, side=0, x=0.1, y=-1.21, z=-1.84, arm=-73, lift=2, blade=0, tilt=-5, slide=0.58),
+        10: dict(yaw=92, lean=12, y=-1.0, z=-1.2, arm=10, lift=-4, blade=92, tilt=2, slide=0.3),
+        18: dict(yaw=108, lean=6, y=-1.1, z=-0.8, arm=42, lift=-6, blade=156, tilt=-4, slide=0.4),
+        22: dict(yaw=108, lean=6, y=-1.15, z=-0.75, arm=44, blade=166, tilt=-6),
+        25: dict(yaw=46, lean=8, y=-0.9, arm=38, blade=104, tilt=-3, slide=0.5),
+        27: dict(yaw=-24, lean=6, y=-0.5, z=-1.0, arm=28, lift=0, blade=0, tilt=2, slide=0.7),
+        32: dict(yaw=-168, lean=4, arm=30, blade=-142, tilt=4),
+        37: dict(yaw=-286, lean=6, y=-0.45, arm=28, blade=-262, tilt=2),
+        42: dict(yaw=-386, lean=12, y=-0.6, z=-1.1, arm=22, lift=-8, blade=-360, tilt=-10, slide=0.7),
+        44: dict(yaw=-418, arm=-18, blade=-438),
+        47: dict(yaw=-446, lean=20, y=-1.38, z=-1.2, side=-6, arm=-46, lift=-12, blade=-492, tilt=-14, slide=0.7),
+        52: dict(yaw=-454, lean=20, y=-1.4, side=-8, arm=-52, lift=-12, blade=-508, tilt=-15),
+        66: dict(yaw=-455, lean=21, y=-1.46, side=-8, z=-1.2, arm=-53, lift=-15, blade=-510, tilt=-18, slide=0.62)})
     c.mark("windup", 14)
-    c.key(1, right_foot=(0.8, 0.9, 0, -40), left_foot=(-0.6, -2.9, 0, 6))
-    c.key(13, left_foot=(-0.8, -1.5, 0, 0), right_foot=(0.8, 0.9, 0, -40))
-    c.key(22, right_foot=(0.95, 0.9, 0, -50), left_foot=(-0.8, -1.5, 0, 0))
-    c.key(22, ride=0)
-    c.key(27, "inout", ride=1)
-    c.key(42, ride=1)
-    c.key(47, "inout", ride=0)
+    off = fist("left", (-0.9, -0.45, -0.3), (-1, -0.3, -0.2), None, 0.25)
+    c.key(43, "linear", grip=1, left=off)
+    c.key(47, "out", grip=0, left=off)
+    c.key(66, "linear", left=fist("left", (-0.88, -0.52, -0.3), (-1, -0.3, -0.2), None, 0.2))
+    c.key(1, right_foot=(0.65, -3.5, 0, 5), left_foot=(-0.65, 0.45, 0, 60))
+    c.key(13, right_foot=(0.7, -2.4, 0, 25), left_foot=(-0.65, 0.45, 0, 60))
+    c.key(22, right_foot=(0.7, -2.4, 0, 25), left_foot=(-0.7, 0.6, 0, 60), ride=0)
+    c.key(27, "inout", ride=1, right_foot=(1.0, -0.3, 0, 0), left_foot=(-1.0, 0.3, 0, 0))
+    c.key(42, ride=1, right_foot=(1.0, 0.3, 0, 0), left_foot=(-1.0, -0.3, 0, 0))
+    c.key(46, "inout", ride=0, left_foot=(-0.8, -2.8, 0, -20), right_foot=(0.85, 0.6, 0, -60))
+    c.key(68, left_foot=(-0.8, -2.8, 0, -20), right_foot=(0.85, 0.6, 0, -60))
     c.mark("trail_on", 22)
-
-    def out(yaw, tilt, slide=0.32):
-        """Arm and blade in one line, sideways out of a body that is turned by yaw."""
-        a = R.radians(yaw)
-        way = (R.cos(a), tilt, -R.sin(a))
-        return fist("right", (0.97, tilt * 0.6, -0.25), way, (-R.sin(a), 0, -R.cos(a)), slide)
-    c.key(25, "linear", hips=(0.05, -0.95, -0.4, -8, -30, 0), right=out(-40, 0.02), left=fist("left", (-0.8, 0.2, -0.5), (0, 0, -1)))
-    c.hit(27, "linear", hips=(-0.05, -0.9, -0.75, -10, 40, -4), right=out(50, 0.04), left=fist("left", (-0.95, 0.15, 0.2), (0, 0, 1), None, 0.2),
-          left_foot=(-0.8, -0.9, 0, 0), right_foot=(0.8, 0.9, 0, 0))
-    for f, yaw in ((30, 130), (33, 205), (36, 280), (39, 345)):
-        c.key(f, "linear", hips=(-0.05, -0.8 - (f - 27) * 0.012, -0.85, -6, yaw, -6), right=out(yaw + 8, 0.06 - (f - 27) * 0.01))
-    c.key(39, left=fist("left", (-0.95, 0.15, 0.2), (0, 0, 1), None, 0.2))
-    c.hit(42, "linear", hips=(-0.1, -1.1, -0.95, -18, 412, -8), right=fist("right", (0.6, -0.1, -0.8), (0.25, -0.3, -0.92), (-0.8, 0, -0.3), 0.6))
-    c.key(44, "linear", hips=(-0.2, -1.05, -1.0, -26, 442, -10), right=fist("right", (-0.1, -0.3, -0.95), (-0.88, -0.22, -0.42), (-0.4, 0, 0.9), 0.6))
-    c.key(46, "out", hips=(-0.25, -1.1, -1.0, -31, 462, -10), head=(10, -8, 6),
-          right=fist("right", (-0.55, -0.35, -0.8), (-0.82, -0.12, 0.56), (0.5, 0, 0.8), 0.45),
-          left=fist("left", (-0.35, -0.95, 0.15), (0, -0.2, 1), None, 0.1))
-    c.key(43, left_foot=(-1.0, -2.2, 0, 10), right_foot=(1.1, 0.9, 0, -30))
+    c.mark("hit1", 27)
+    c.mark("hit2", 42)
     c.mark("trail_off", 47)
-    c.key(52, "out", hips=(-0.24, -1.04, -0.98, -28, 456, -9), head=(8, -8, 6),
-          right=fist("right", (-0.55, -0.38, -0.8), (-0.8, -0.12, 0.6), (0.5, 0, 0.8), 0.4),
-          left=fist("left", (-0.4, -0.93, 0.1), (0, -0.2, 1), None, 0.05))
-    c.key(66, "linear", hips=(-0.24, -1.1, -0.96, -29, 457, -9), head=(8, -8, 6),
-          right=fist("right", (-0.55, -0.42, -0.78), (-0.78, -0.12, 0.62), (0.5, 0, 0.8), 0.38),
-          left=fist("left", (-0.4, -0.93, 0.1), (0, -0.2, 1), None, 0.05), left_foot=(-1.0, -2.2, 0, 10), right_foot=(1.1, 0.9, 0, -30))
     c.mark("recover", 60)
-    c.key(85, hips=(0, -0.6, -0.25, -8, 372, -1), right=fist("right", (0.05, -0.15, -1), (-0.4, 0.9, -0.1), (0.2, -0.3, -0.9), 0.1),
-          left_foot=(-1.0, -2.2, 0, 10))
-    c.guard(106, "inout", turns=1)
+    c.guard(106, "inout", turns=-1)
     return c
 
 
 def m1_5():
-    """Both fists on the handle: up over his head until it hangs down his back, a breath, and straight down into the ground."""
-    c = Six("m1_5", "greatsword", 111, SWORD)
+    """Both fists on the handle: up until it hangs down his back and bends him over backwards, and then all of him goes down."""
+    c = Heavy("m1_5", "greatsword", 111, SWORD)
     c.start_from(m1_4(), 60)
-    h = c.tracks["hips"][0]
-    c.key(0, pin=True, hips=(*h[1][:4], h[1][4] - 360, h[1][5]))
-    c.key(14, "inout", hips=(0, -0.6, -0.3, -4, 10, 0), right=fist("right", (-0.35, 0.1, -0.95), (0.1, 0.9, -0.3), (0, 0, -1), 0.4))
-    c.key(10, grip=0, grip_at=1.0)
+    c.key(8, "linear", grip=0, grip_at=1.0)
     c.key(17, "inout", grip=1)
-    c.key(26, "out", hips=(0, -0.38, 0.35, 15, -12, 0), head=(-6, 4, 0), right=fist("right", (-0.42, 0.9, -0.1), (0.05, 0.45, 0.9), (0, 0.9, -0.45), 0.5))
-    c.key(40, "linear", hips=(0, -0.42, 0.45, 19, -14, 0), head=(-8, 4, 0), right=fist("right", (-0.42, 0.9, 0.0), (0.05, 0.25, 0.97), (0, 0.97, -0.25), 0.5))
+    c.sweep({
+        0: dict(yaw=-95, lean=21, side=-8, x=0.1, y=-1.43, z=-1.2, arm=-53, lift=-14, blade=30, tilt=196, slide=0.65, inn=0),
+        12: dict(yaw=-52, lean=6, side=-2, y=-0.8, z=-0.6, arm=-34, lift=42, blade=14, tilt=172, slide=0.4),
+        24: dict(yaw=-14, lean=-14, side=0, x=0, y=-0.42, z=0.2, arm=8, lift=104, blade=0, tilt=196, slide=0.3, inn=36),
+        39: dict(yaw=-14, lean=-24, y=-0.5, z=0.5, arm=8, lift=118, blade=0, tilt=226, slide=0.3, inn=38),
+        42: dict(yaw=-8, lean=-6, y=-0.5, z=0.0, arm=8, lift=118, tilt=214, inn=38),
+        44: dict(lean=22, y=-0.8, z=-0.8, lift=96, tilt=140, slide=0.7),
+        45: dict(lean=36, lift=58, tilt=78),
+        46: dict(yaw=4, lean=46, y=-1.25, z=-1.4, arm=14, lift=4, tilt=12, slide=0.7),
+        47: dict(lift=-22, tilt=-8),
+        49: dict(yaw=6, lean=54, y=-1.42, z=-1.55, arm=16, lift=-34, tilt=-9, slide=0.6, inn=24),
+        55: dict(lean=50, y=-1.34, z=-1.5, lift=-32, tilt=-8, slide=0.6),
+        74: dict(yaw=6, lean=52, side=0, x=0, y=-1.4, z=-1.5, arm=16, lift=-34, blade=0, tilt=-8, slide=0.6, inn=24)})
     c.mark("windup", 24)
-    c.key(12, right_foot=(1.0, 0.9, 0, -30), left_foot=(-0.9, -1.0, 0, 8))
-    c.key(38, left_foot=(-0.9, -1.0, 0, 8))
-    c.key(45, "in", left_foot=(-0.9, -2.2, 0, 8))
+    c.key(4, left_foot=(-0.8, -2.8, 0, -20), right_foot=(0.85, 0.6, 0, -60))
+    c.key(18, left_foot=(-0.8, -1.5, 0, 0), right_foot=(0.9, 1.0, 0, -30))
+    c.key(37, left_foot=(-0.8, -1.5, 0, 0), right_foot=(0.9, 1.0, 0, -30))
+    c.key(45, "in", right_foot=(0.9, -2.9, 0, -5), left_foot=(-0.8, 0.0, 0, 15))
+    c.key(50, "out", left_foot=(-0.8, 0.4, 0, 20))
     c.mark("trail_on", 41)
-    c.key(43, "linear", hips=(0, -0.55, -0.1, 0, -6, 0), right=fist("right", (-0.42, 0.85, -0.5), (0, 0.95, 0.3), (0, 0.3, -0.95), 0.5))
-    c.key(45, "linear", hips=(0, -0.9, -0.7, -26, 0, 0), right=fist("right", (-0.45, 0.35, -0.95), (0, 0.45, -0.9), (0, -0.9, -0.4), 0.55))
-    c.hit(46, "linear", hips=(0, -1.15, -0.95, -40, 2, 0), head=(14, 0, 0), right=fist("right", (-0.45, 0.0, -1), (0, -0.2, -0.98), (0, -1, 0.2), 0.55))
-    c.key(48, "out", hips=(0, -1.25, -1.0, -44, 2, 0), right=fist("right", (-0.45, -0.05, -1), (0, -0.24, -0.97), (0, -1, 0.2), 0.5))
+    c.mark("hit1", 46)
     c.mark("trail_off", 49)
-    c.key(54, "out", hips=(0, -1.17, -0.96, -40, 2, 0), head=(12, 0, 0), right=fist("right", (-0.45, -0.05, -1), (0, -0.23, -0.97), (0, -1, 0.2), 0.45))
-    c.key(74, "linear", hips=(0, -1.22, -0.95, -41, 2, 0), head=(12, 0, 0), right=fist("right", (-0.45, -0.08, -1), (0, -0.22, -0.97), (0, -1, 0.2), 0.45),
-          left_foot=(-0.9, -2.2, 0, 8), right_foot=(1.0, 0.9, 0, -30), grip=1)
+    c.key(30, head=(-8, 0, 0))
+    c.key(49, "linear", head=(14, 0, 0))
+    c.key(76, right_foot=(0.9, -2.9, 0, -5), left_foot=(-0.8, 0.4, 0, 20), grip=1, head=(12, 0, 0))
     c.mark("recover", 66)
-    c.key(84, "inout", grip=0)
-    c.key(90, hips=(0, -0.55, -0.2, -8, -10, 0), right=fist("right", (0.0, -0.2, -0.95), (0.0, 0.9, -0.3), (0.4, -0.5, 0.2), 0.1))
+    c.key(86, "inout", grip=0)
+    c.key(92, hips=(0, -0.6, -0.25, -8, -10, 0), right=fist("right", (0.0, -0.2, -0.95), (0.0, 0.9, -0.3), (0.4, -0.5, 0.2), 0.1))
     c.guard(111, "inout")
     return c
 
