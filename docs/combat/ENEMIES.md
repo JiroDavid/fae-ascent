@@ -158,10 +158,14 @@ that open to the sides) over a part `Heart` that hangs on `UpperTorso`. The hear
 | `attack_spines` | 1.25 | 1.40, 2.50 | 3.8 | both hands into the ground, six lanes, turns the wrists, six more |
 | `attack_heart` | 5.00 | 5.20 | 7.0 | chest opens at 0.4 and glows brighter until 5.0, then it bursts. Phase 3 opens with it |
 
+| `home_<act>` | loop, any length | what it does at home while nobody is near (`Data/HomeLife.luau`). Written in `art/mobs/home.py` |
+| `up_<act>`, `up` | the `up` of its slot | from that pose to the ready stance the moment it notices somebody; `up` serves every act without its own |
+| `leap` | 0.9 s | slime: over the edge of the spring and back. In the air from 0.3 to 0.78 s, the server moves it |
+
 ## 2. The fight on the server
 
 `Rules/Enemy.luau` is a pure state machine: `idle, chase, telegraph, strike, recover, stagger, kneel, launched, downed,
-rise, pinned, leash, dead`. `MobService` is the only place that touches the engine: one Heartbeat runs everybody.
+rise, pinned, leash, dead`, and at home `busy, alert, leap`. `MobService` is the only place that touches the engine: one Heartbeat runs everybody.
 
 - **Damage frame.** Telegraph, strike and recover are one clip that began at `start` (server clock). The server hurts at
   `start + hit`; clients draw the clip at `serverNow - start`, so the drawn blow is on the same moment.
@@ -194,6 +198,25 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
   `Rules/MoveWire` that is faster than a sprint needs a line in `MoveCheck.MOVES`. Who owes for a quarter of a second goes back
   to where he was before it began, and `[MoveGuard]` writes one line: when, where, how fast, what was granted and why.
   `tests/movesim.luau` plays every race, weapon and skill over bad connections; a new way to move belongs in there.
+
+### At home
+
+`Data/HomeLife.luau` lists for each home of `Data/Arenas` places to rest and slots: an act, its place and facing, the way in,
+how long, how far it sees meanwhile and how long it takes to get up. `Rules/Den.luau` runs it, `MobService` only calls it.
+
+- As many enemies as there are places to rest live there, out of the count of the field. One slot holds one enemy.
+- `busy` counts as calm like `idle`: who is far from every player is not stepped at all. The act travels as `react` in
+  `MobState`, nothing else is sent.
+- Noticing somebody ends it at once: `alert` for the `up` seconds of the slot, then `chase`. `sight` in the slot is the share of
+  the usual sight while it is busy, half of that behind its back. A sleeping wolf hears nobody further away than a quarter of it.
+- A blow throws it out of the act like any other blow. Who is up in the spring first jumps out over the edge.
+- `night` slots (howling) are only taken in the dark. `beat` keeps two clips in step: the slimes jump in turn.
+- `HomeLife.slope`: in these acts the drawn body leans with the ground. `client/MobHome.luau` adds the drum, sparks, dirt and
+  the blade of the wendigo from the marks of the clip.
+- Moving a prop of a home means looking at its slot again: `tests/den.spec.luau` walks every way in and out against the
+  colliders, but it does not see limbs.
+- Lab: `workspace` attribute `LabHome` = `wolf/howl` (also `slime/play`, two of them), `LabHomeDeaf` = true so that nobody
+  disturbs it, `LabHome` = `` ends it. Plain blocks stand in for the props.
 
 ### A boss fight
 
