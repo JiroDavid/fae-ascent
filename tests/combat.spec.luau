@@ -26,16 +26,16 @@ return {
 		assert(Combat.begin(used, "crescent", 200))
 		assert(not Combat.begin(used, "crescent", 201))
 	end,
-	["void step covers the whole dash from where it started"] = function()
-		assert(Combat.hits("voidStep", 0, 0, -26))
-		assert(not Combat.hits("voidStep", 0, 0, 12))
-		assert(not Combat.hits("voidStep", 9, 0, -10))
+	["a rush covers the whole dash from where it started"] = function()
+		assert(Combat.hits("umbral_blackglass_rush", 0, 0, -24))
+		assert(not Combat.hits("umbral_blackglass_rush", 0, 0, 12))
+		assert(not Combat.hits("umbral_blackglass_rush", 9, 0, -10))
 	end,
 	["melee cannot reach far above or below"] = function()
 		assert(Combat.hits("blade1", 0, 0, -5))
 		assert(not Combat.hits("blade1", 0, -20, -5))
 		assert(not Combat.hits("crescent", 0, -20, -5))
-		assert(not Combat.hits("voidStep", 0, -20, -5))
+		assert(not Combat.hits("umbral_blackglass_rush", 0, -20, -5))
 		assert(not Combat.hits("starfall", 0, -20, 0))
 	end,
 	["each hit shape covers the right ground"] = function()

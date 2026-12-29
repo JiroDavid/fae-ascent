@@ -65,51 +65,6 @@ Moves.Crescent = {
 	},
 }
 
-Moves.VoidStep = {
-	duration = 0.6,
-	hit = 0.2,
-	damage = 26,
-	range = 14,
-	cooldown = 4,
-	fx = "dash",
-	tilt = 0,
-	dash = 26,
-	keys = {
-		k(0, guard),
-		k(0.08, {
-			Waist = { -30, -40, 0 },
-			Neck = { 25, 30, 0 },
-			RightShoulder = { -30, 0, 30 },
-			LeftShoulder = { 60, 0, -20 },
-			LeftHip = { 60, 0, -5 },
-			LeftKnee = { -80, 0, 0 },
-			RightHip = { -40, 0, 5 },
-			RightKnee = { -30, 0, 0 },
-		}),
-		k(0.22, {
-			Waist = { -35, 45, 0 },
-			Neck = { 30, -35, 0 },
-			RightShoulder = { 85, 0, 90 },
-			RightElbow = { 0, 0, 0 },
-			LeftShoulder = { -55, 0, -35 },
-			LeftHip = { 65, 0, -5 },
-			LeftKnee = { -75, 0, 0 },
-			RightHip = { -50, 0, 5 },
-			RightKnee = { -15, 0, 0 },
-		}),
-		k(0.45, {
-			Waist = { -30, 55, 0 },
-			Neck = { 25, -45, 0 },
-			RightShoulder = { 70, 0, 100 },
-			LeftShoulder = { -55, 0, -35 },
-			LeftHip = { 65, 0, -5 },
-			LeftKnee = { -75, 0, 0 },
-			RightHip = { -50, 0, 5 },
-		}),
-		k(0.6, guard),
-	},
-}
-
 Moves.Starfall = {
 	duration = 1.35,
 	hit = 0.78,
@@ -361,8 +316,6 @@ Moves.Cinderfall.root = {
 }
 Moves.Crescent.root =
 	{ { 0, 0, 0, 0 }, { 0.25, -60, 5, -0.7 }, { 0.35, 45, -14, -0.8 }, { 0.58, 55, -12, -0.7 }, { 0.8, 0, 0, 0 } }
-Moves.VoidStep.root =
-	{ { 0, 0, 0, 0 }, { 0.08, -40, -25, -1 }, { 0.22, 30, -35, -1.1 }, { 0.45, 35, -28, -1 }, { 0.6, 0, 0, 0 } }
 Moves.Starfall.root = {
 	{ 0, 0, 0, 0 },
 	{ 0.14, 0, -20, -1.1 },

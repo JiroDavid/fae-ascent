@@ -471,16 +471,6 @@ local Moves: { [string]: Move } = {
 		mana = 15,
 		shape = { kind = "line", halfWidth = 8, front = 41, back = 0 },
 	},
-	voidStep = {
-		dash = 26,
-		multiplier = 1.5,
-		cooldown = 4,
-		range = 31,
-		duration = 0.6,
-		hit = 0.2,
-		mana = 20,
-		shape = { kind = "line", halfWidth = 7, front = 30, back = 4 },
-	},
 	starfall = {
 		multiplier = 3.0,
 		cooldown = 8,

@@ -170,7 +170,7 @@ local function hands(): { [string]: { swings: { string }, skills: { string } } }
 	for id in Moves do
 		local weapon, number = string.match(id, "^(%a+_?%a*)(%d+)$")
 		if weapon and not Moves[id].kit and Moves[id].mana == nil and Swings.moves[id] then
-			local hand = out[weapon] or { swings = {}, skills = { "voidStep", "crescent", "emberCleave", "starfall" } }
+			local hand = out[weapon] or { swings = {}, skills = { "crescent", "emberCleave", "starfall" } }
 			out[weapon] = hand
 			table.insert(hand.swings, id)
 			table.sort(hand.swings)

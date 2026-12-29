@@ -52,7 +52,7 @@ Repo: `E:\Roblox Games\anime-fighter` (WSL path `/mnt/e/Roblox Games/anime-fight
 
 | Area | Files | Notes |
 |---|---|---|
-| Move data (server rules) | `src/shared/Data/Moves.luau` | per move: `multiplier`, `cooldown`, `range`, `duration`, `hit` (seconds into the animation), optional `mana`. Moves: slash1, slash2, slash3, crescent, voidStep, starfall |
+| Move data (server rules) | `src/shared/Data/Moves.luau` | per move: `multiplier`, `cooldown`, `range`, `duration`, `hit` (seconds into the animation), optional `mana`. Moves: slash1, slash2, slash3, crescent, starfall |
 | Move rules | `src/shared/Rules/Combat.luau` | pure functions: `damage`, `canUse`, `begin`, `hits` (hit volume per move), `regen`, `nearest`, `inReach`, `credit` |
 | Server combat | `src/server/Services/CombatService.luau` | listens on the `UseMove` remote, validates id and mana and cooldown, waits `hit` seconds, tests targets in the player's local frame, fires `HitFx` to all clients, calls `MobService.hit` |
 | Client combat | `src/client/Combat.client.luau` (654 lines) | input via `InputAction` objects (click/J, Q, E, R, V camera lock), animation, effects, camera, cooldown bars, audio |
