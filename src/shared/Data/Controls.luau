@@ -272,23 +272,58 @@ local rows: { Row } = {
 local Controls = {}
 Controls.rows = rows
 
--- what the KEYS tab shows, for the device in hand
--- what is written on the key of a skill: Q E R C X, or the button of the pad
-function Controls.skillKey(slot: string, pad: boolean): string
+local PAD: { [string]: string } = {}
+for _, name in { "A", "B", "X", "Y", "L1", "L2", "L3", "R1", "R2", "R3" } do
+	PAD[name] = "Button" .. name
+end
+
+-- the buttons a `shown.pad` speaks of, by the names of their key codes
+function Controls.padCodes(text: string): { string }
+	local out = {}
+	local whole = string.gsub(text, "D%-pad (%l)", function(first)
+		return "DPad" .. string.upper(first)
+	end)
+	for word in string.gmatch(whole, "%w+") do
+		local code = if string.find(word, "^DPad") then word else PAD[word]
+		if code then
+			table.insert(out, code)
+		end
+	end
+	return out
+end
+
+-- the pad button of a skill, asked for by its key Q E R C X
+function Controls.skillCode(slot: string): string?
 	for _, row in rows do
 		local shown = row.shown
-		if shown and (row.name == "Four skills" or row.name == "Ultimate") then
-			local keys = string.split(shown.key or "", " ")
-			local at = table.find(keys, slot)
+		if shown and shown.pad and (row.name == "Four skills" or row.name == "Ultimate") then
+			local at = table.find(string.split(shown.key or "", " "), slot)
 			if at then
-				local buttons = if #keys == 1 then { shown.pad or "" } else string.split(shown.pad or "", " ")
-				return if pad then buttons[at] else slot
+				return Controls.padCodes(shown.pad)[at]
 			end
 		end
 	end
-	return slot
+	return nil
 end
 
+-- a pad button as a word. `said` is what GetStringForKeyCode answers: ButtonCross on PlayStation, ButtonRB on Xbox
+local XBOX = {
+	ButtonL1 = "LB",
+	ButtonL2 = "LT",
+	ButtonL3 = "LS",
+	ButtonR1 = "RB",
+	ButtonR2 = "RT",
+	ButtonR3 = "RS",
+}
+function Controls.padName(code: string, said: string): string
+	local way = string.match(code, "^DPad(%a+)$")
+	if way then
+		return "D-pad " .. string.lower(way)
+	end
+	return string.match(said, "^Button(%w+)$") or XBOX[code] or (string.gsub(code, "^Button", ""))
+end
+
+-- what the KEYS tab shows, for the device in hand
 function Controls.list(pad: boolean, combat: boolean, quests: boolean): { { name: string, key: string } }
 	local out = {}
 	for _, row in rows do

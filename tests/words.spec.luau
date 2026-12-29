@@ -60,11 +60,19 @@ return {
 		walk(Bounties, "Bounties")
 		assert(seen > 10, "no quests found")
 	end,
-	["the name of a key follows the device"] = function()
-		for _, slot in { "Q", "E", "R", "C", "X" } do
-			assert(Controls.skillKey(slot, false) == slot)
+	["the name of a button follows the pad"] = function()
+		assert(Controls.skillCode("Q") == "ButtonX" and Controls.skillCode("C") == "ButtonR1")
+		assert(Controls.skillCode("X") == "DPadUp" and Controls.skillCode("H") == nil)
+		assert(Controls.padName("ButtonR1", "ButtonRB") == "RB" and Controls.padName("ButtonR1", "ButtonR1") == "R1")
+		assert(Controls.padName("ButtonX", "ButtonSquare") == "Square")
+		assert(Controls.padName("ButtonR1", "") == "RB" and Controls.padName("ButtonX", "") == "X")
+		assert(Controls.padName("DPadUp", "") == "D-pad up")
+		assert(table.concat(Controls.padCodes("L3 and L1"), " ") == "ButtonL3 ButtonL1")
+		for _, row in Controls.rows do
+			local pad = row.shown and row.shown.pad
+			if pad and pad ~= "" then
+				assert(#Controls.padCodes(pad) > 0, `{row.name}: no picture for "{pad}"`)
+			end
 		end
-		assert(Controls.skillKey("Q", true) == "X" and Controls.skillKey("C", true) == "R1")
-		assert(Controls.skillKey("X", true) == "D-pad up")
 	end,
 }

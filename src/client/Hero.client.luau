@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Controls = require(Shared.Data.Controls)
 local KitIndex = require(Shared.Data.KitIndex)
 local Features = require(Shared.Features)
 local Net = require(Shared.Net)
@@ -13,6 +12,7 @@ local Loadout = require(Shared.Rules.Loadout)
 local Progression = require(Shared.Rules.Progression)
 local Stats = require(Shared.Rules.Stats)
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
+local PadSign = require(script.Parent:WaitForChild("PadSign"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -99,7 +99,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 			TopLine.say(
 				if input == Enum.PreferredInput.Touch
 					then `New skill: {new}`
-					else `New skill on {Controls.skillKey(slot, input == Enum.PreferredInput.Gamepad)}: {new}`
+					else `New skill on {PadSign.word(slot)}: {new}`
 			)
 		end
 	end

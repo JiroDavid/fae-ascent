@@ -15,7 +15,6 @@ if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
 local Net = require(Shared.Net)
-local Controls = require(Shared.Data.Controls)
 local KitIndex = require(Shared.Data.KitIndex)
 local Mobs = require(Shared.Data.Mobs)
 local Moves = require(Shared.Data.Moves)
@@ -34,6 +33,7 @@ local Screens = require(script.Parent:WaitForChild("Screens"))
 local Art = require(script.Parent:WaitForChild("SkillArt"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
+local PadSign = require(script.Parent:WaitForChild("PadSign"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
@@ -233,6 +233,7 @@ local window = make("Frame", {
 	Visible = false,
 }, gui) :: Frame
 Screens.still(window)
+window:SetAttribute("Night", true)
 -- the title and the buttons stand in Roblox's top bar, so the tree gets all of the height below it
 local top = Theme.screen("SkillTop", 6, { ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets })
 local strip = make("Frame", {
@@ -247,6 +248,19 @@ local sealHold = make("Frame", {
 	Size = UDim2.fromOffset(1, 1),
 }, window)
 local sealScale = make("UIScale", {}, sealHold)
+
+-- the picture of a pad button on a badge or a button, see PadSign
+local signs: { [Instance]: ImageLabel } = {}
+local function padSign(on: GuiObject, size: number)
+	signs[on] = make("ImageLabel", {
+		Name = "PadSign",
+		AnchorPoint = CENTRE,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = 7,
+	}, on)
+end
 
 local function button(parent: Instance, props: { [string]: any }): TextButton
 	local b = make("TextButton", {
@@ -389,7 +403,7 @@ local close = button(strip, {
 })
 trim(close, BRONZE, 1)
 Glyph.draw(close, "close", 18, CREAM, SLATE)
-Screens.closeSign(close)
+Screens.closeSign(close, WHITE)
 
 ---------------------------------------------------------------- middle: the trees on one sheet that zooms and moves
 local view = make("ScrollingFrame", {
@@ -404,6 +418,7 @@ local view = make("ScrollingFrame", {
 	ScrollBarImageTransparency = 0.4,
 	ElasticBehavior = Enum.ElasticBehavior.Never,
 	ZIndex = 2,
+	Selectable = false,
 }, window) :: ScrollingFrame
 local sheet = make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, view)
 local sheetScale = make("UIScale", {}, sheet)
@@ -525,6 +540,7 @@ local reader = make("ScrollingFrame", {
 	ScrollBarThickness = 4,
 	ScrollingDirection = Enum.ScrollingDirection.Y,
 }, dock) :: ScrollingFrame
+Theme.scroll(reader)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, reader)
 for i, text in { about, facts } do
 	text.AutomaticSize = Enum.AutomaticSize.Y
@@ -561,6 +577,7 @@ for i, slot in SLOTS do
 		Size = UDim2.fromOffset(44, 44),
 	})
 	trim(slotButtons[slot], BRONZE, 1)
+	padSign(slotButtons[slot], 30)
 end
 
 -- a short message over the tree, for things that cannot be done yet
@@ -801,6 +818,7 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 			ZIndex = 6,
 		})
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+		padSign(badge, 28)
 	end
 	local alone = skill.path == 0
 	local label = heading(lane, {
@@ -1184,9 +1202,7 @@ end
 
 -- no letters for a finger, it has the stones
 local function onKey(slot: string): string
-	return if Theme.touch()
-		then ""
-		else ` on {Controls.skillKey(slot, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad)}`
+	return if Theme.touch() then "" else ` on {PadSign.word(slot)}`
 end
 
 local function factsOf(p: Progression.Profile, skill: Skills.Skill, missing: boolean, use: Use?): string
@@ -1341,10 +1357,11 @@ local function describe(p: Progression.Profile, id: string)
 
 	local slot = slotOf(state, id)
 	local pickable = owned and skill.kind == "attack" and not use
-	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	for key, b in slotButtons do
 		b.Visible = pickable and SkillTree.fits(key, id)
-		b.Text = Controls.skillKey(key, pad)
+		signs[b].Image = PadSign.skill(key)
+		signs[b].ImageColor3 = if slot == key then NIGHT else WHITE
+		b.Text = if signs[b].Image == "" then key else ""
 		b.BackgroundColor3 = if slot == key then GOLD else SLATE
 		b.TextColor3 = if slot == key then NIGHT else CREAM
 	end
@@ -1412,13 +1429,12 @@ local function paintNodes(p: Progression.Profile, fresh: boolean)
 			local use = useOf(p, skill)
 			local slot = if use then use.own elseif owned then slotOf(p.skills, id) else nil
 			node.badge.Visible = slot ~= nil and not Theme.touch()
-			node.badge.Text = if slot
-				then (string.gsub(
-					Controls.skillKey(slot, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad),
-					"D%-pad up",
-					"Up"
-				))
-				else ""
+			local sign = signs[node.badge]
+			sign.Image = if slot then PadSign.skill(slot) else ""
+			node.badge.Text = if sign.Image == "" then slot or "" else ""
+			-- the engine draws white lines, they need the dark behind them
+			node.badge.BackgroundColor3 = if sign.Image == "" then GOLD else NIGHT
+			node.badge.Size = if sign.Image == "" then UDim2.fromOffset(24, 24) else UDim2.fromOffset(32, 32)
 		end
 	end
 	for id, strokes in marks do
@@ -1451,7 +1467,10 @@ local function paintJourney(p: Progression.Profile)
 	local chosen = Races[p.race] ~= nil
 	local can = SkillTree.canRankUp(p.skills, p.race)
 	rise.Visible = can
-	nextName.Text = if not chosen then "Choose a race first" elseif not goal then "You have the highest rank" else ""
+	nextName.Text = if not chosen
+		then "Choose a race first"
+		elseif goal or plan.journey then ""
+		else "You have the highest rank"
 	if can and goal then
 		rise.Text = if rise.Size.X.Offset < 210
 			then "Rank up"

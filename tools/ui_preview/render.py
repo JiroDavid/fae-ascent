@@ -335,6 +335,10 @@ if dev["input"] == "Touch":
             for what, (u, v, t) in {"stick": (side + cx - s / 2, H - bottom - cy - s / 2, s), "jump": jump}.items():
                 if x < u + t - 1 and u < x + w - 1 and y < v + t - 1 and v < y + h - 1:
                     warnings.append(f"UNDER {what}: {name}")
+if dev.get("tv"):
+    for a, (x0, y0, x1, y1) in boxes_drawn.items():
+        if x0 < W * .05 - 0.5 or y0 < H * .05 - 0.5 or x1 > W * .95 + 0.5 or y1 > H * .95 + 0.5:
+            warnings.append(f"AT THE EDGE {a} {[round(v) for v in (x0, y0, x1, y1)]}")
 if tree.get("apart"):
     boxes_drawn["RobloxButtons"] = (side, 0, side + 164, top - 4)
     if dev["input"] != "Touch":

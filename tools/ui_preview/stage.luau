@@ -28,6 +28,7 @@ for _, name in
 		"MouseLeave",
 		"MouseButton1Click",
 		"InputBegan",
+		"DescendantRemoving",
 		"InputEnded",
 		"InputChanged",
 		"TouchPinch",
@@ -218,6 +219,7 @@ do
 	elseif class == "ScrollingFrame" then
 		d.CanvasSize, d.CanvasPosition, d.ScrollBarThickness = UD2.fromScale(0, 2), V2.new(0, 0), 12
 		d.ScrollBarImageColor3, d.ScrollBarImageTransparency = roblox.Color3.new(0, 0, 0), 0
+		d.Selectable = true
 		d.AutomaticCanvasSize, d.ClipsDescendants = Enum.AutomaticSize.None, true
 	end
 	DEFAULTS[class] = d
@@ -266,7 +268,7 @@ function meta.__index(self, key)
 	elseif EVENTS[key] then
 		r.signals[key] = r.signals[key] or signal()
 		return r.signals[key]
-	elseif key == "AbsoluteSize" then
+	elseif key == "AbsoluteSize" or key == "AbsoluteCanvasSize" then
 		return absolute(self)
 	elseif key == "AbsolutePosition" then
 		return V2.new(0, 0)
@@ -500,6 +502,9 @@ methods.GetMouseLocation = function()
 end
 methods.GetStringForKeyCode = function(_, key)
 	return if #key.Name == 1 then key.Name else ""
+end
+methods.IsTenFootInterface = function()
+	return device.tv == true
 end
 methods.GetImageForKeyCode = function(_, key)
 	return "gamepad:" .. key.Name

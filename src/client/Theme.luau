@@ -5,6 +5,9 @@ local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+-- a television hides or bends its edge, Roblox asks for 5% on every side
+local TELEVISION = GuiService:IsTenFootInterface()
+
 local HudLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.HudLayout)
 
 local rgb = Color3.fromRGB
@@ -60,6 +63,32 @@ function Theme.make(class: string, props: { [string]: any }, parent: Instance?):
 end
 local make = Theme.make
 
+-- on a television: how far everything stays away from the sides and from below, and how far it all moves down. The bar at
+-- the top moves with it, so the window is only smaller and nothing has to know why
+local function edges(): (number, number, number)
+	if not TELEVISION then
+		return 0, 0, 0
+	end
+	local full = workspace.CurrentCamera.ViewportSize
+	return math.ceil(full.X * 0.05), math.ceil(full.Y * 0.05), math.ceil(full.Y * 0.05) - 4
+end
+
+function Theme.inset(gui: ScreenGui)
+	local pad = make("UIPadding", {}, gui)
+	local inBar = gui.ScreenInsets == Enum.ScreenInsets.TopbarSafeInsets
+	local function fit()
+		local side, below, down = edges()
+		-- Roblox's own buttons may already keep the bar away from the left side
+		pad.PaddingLeft = UDim.new(0, if inBar then math.max(0, side - gui.AbsolutePosition.X) else side)
+		pad.PaddingRight = UDim.new(0, side)
+		pad.PaddingTop = UDim.new(0, down)
+		pad.PaddingBottom = UDim.new(0, if inBar then -down else below)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(fit)
+	fit()
+end
+
 -- a gui of the game: siblings stack by their own ZIndex and nothing starts over on respawn
 function Theme.screen(name: string, order: number, props: { [string]: any }?): ScreenGui
 	local gui = make("ScreenGui", {
@@ -72,6 +101,9 @@ function Theme.screen(name: string, order: number, props: { [string]: any }?): S
 		gui[key] = value
 	end
 	gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+	if TELEVISION and gui.ScreenInsets ~= Enum.ScreenInsets.None then
+		Theme.inset(gui)
+	end
 	return gui
 end
 
@@ -275,13 +307,47 @@ function Theme.number(holder: Instance, name: string, other: number): number
 	return if type(value) == "number" then value else other
 end
 
--- the size of the window once the engine knows it, the first frames report a placeholder
+-- the size of the window once the engine knows it, the first frames report a placeholder. On a television without its edge
 function Theme.view(): Vector2
 	local camera = workspace.CurrentCamera
 	while camera.ViewportSize.X < 100 do
 		task.wait()
 	end
-	return camera.ViewportSize
+	local side, below, down = edges()
+	return camera.ViewportSize - Vector2.new(side * 2, below + down)
+end
+
+-- a gamepad stands on the things in a list, not on the list. Only one with nothing but words to scroll is a stop itself
+function Theme.scroll(list: ScrollingFrame)
+	list.Selectable = false
+	local waiting = false
+	local function fit()
+		waiting = false
+		local stop = list.AbsoluteCanvasSize.Y > list.AbsoluteSize.Y + 1
+		if stop then
+			for _, o in list:GetDescendants() do
+				if o:IsA("GuiButton") and o.Selectable then
+					stop = false
+					break
+				end
+			end
+		end
+		list.Selectable = stop
+		if not stop and GuiService.SelectedObject == list then
+			GuiService.SelectedObject = nil
+		end
+	end
+	local function soon()
+		if not waiting then
+			waiting = true
+			task.defer(fit)
+		end
+	end
+	list:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(soon)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
+	list.DescendantAdded:Connect(soon)
+	list.DescendantRemoving:Connect(soon)
+	soon()
 end
 
 function Theme.touch(): boolean
@@ -328,7 +394,7 @@ function Theme.fit(gui: ScreenGui)
 	local scale = make("UIScale", {}, gui)
 	local camera = workspace.CurrentCamera
 	local function apply()
-		local view = camera.ViewportSize
+		local view = Theme.view()
 		scale.Scale = math.clamp(math.min(view.Y / 760, view.X / 1150), 0.72, 1.25)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(apply)

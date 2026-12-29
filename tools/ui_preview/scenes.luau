@@ -17,6 +17,8 @@ scenes.devices = {
 	studio = { width = 954, height = 764, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
 	qhd = { width = 2560, height = 1440, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
 	gamepad = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "Gamepad" },
+	-- a television: Roblox wants 5% of it empty on every side
+	tv = { width = 1920, height = 1080, side = 0, top = 58, bottom = 0, input = "Gamepad", tv = true },
 }
 
 -- properties the engine has and the stage does not lay out
@@ -628,6 +630,7 @@ scenes.list.pad = {
 			local first = gui.SelectedObject
 			assert(first and first:IsDescendantOf(stage.gui), `{name} has no focus`)
 			assert(first.Name ~= "Close", `{name} begins on the way out`)
+			assert(not first:IsA("ScrollingFrame"), `{name} begins on a whole list`)
 			send(stage)
 			gui.SelectedObject = nil
 			stage.wait(0.1)
@@ -644,6 +647,11 @@ scenes.list.pad = {
 			key("ButtonR1")
 		end
 		check("Bag again")
+		stage.tap("Armour")
+		stage.wait(0.1)
+		for _, o in stage.gui.Inventory:GetDescendants() do
+			assert(not (o:IsA("ScrollingFrame") and o.Selectable), "an empty list takes the focus")
+		end
 		close("the bag")
 		stage.remote("Dialogue").OnClientEvent:Fire("cook")
 		check("a talk")

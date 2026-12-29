@@ -101,6 +101,7 @@ local grid = make("ScrollingFrame", {
 	ScrollingDirection = Enum.ScrollingDirection.Y,
 	Size = UDim2.new(1, -SIDE - 14, 1, 0),
 }, sheet.body)
+Theme.scroll(grid)
 make("UIPadding", {
 	PaddingLeft = UDim.new(0, 3),
 	PaddingTop = UDim.new(0, 3),

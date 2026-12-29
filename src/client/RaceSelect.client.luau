@@ -78,6 +78,7 @@ local words = make("ScrollingFrame", {
 	ScrollingDirection = Enum.ScrollingDirection.Y,
 	Size = UDim2.new(1, 0, 1, -BUTTON - 8),
 }, side)
+Theme.scroll(words)
 local INNER = SIDE - 12
 local y = 0
 local function lineOf(high: number, props: { [string]: any }): TextLabel

@@ -32,13 +32,14 @@ local veil = make("TextButton", {
 	Text = "",
 }, shade)
 
--- the cross turns into the button that closes while a gamepad is in the hand
-function Screens.closeSign(close: GuiButton)
+-- the cross turns into the button that closes while a gamepad is in the hand. The engine draws it white, `ink` is for paper
+function Screens.closeSign(close: GuiButton, ink: Color3)
 	local cross = close:FindFirstChild("Glyph") :: GuiObject
 	local sign = make("ImageLabel", {
 		Name = "PadSign",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
+		ImageColor3 = ink,
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(28, 28),
 	}, close)
@@ -61,7 +62,7 @@ function Screens.window(gui: ScreenGui, size: Vector2, full: boolean?): Frame
 	local scale = make("UIScale", {}, frame)
 	local camera = workspace.CurrentCamera
 	local function fit()
-		local view = camera.ViewportSize
+		local view = Theme.view()
 		local height = if full then view.Y else view.Y - Theme.TOP_BAR
 		scale.Scale =
 			math.clamp(math.min(view.X / (size.X + 24), height / (size.Y + 12)), 0.4, if full then 1.6 else 1.25)
@@ -145,7 +146,8 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 	}, head) :: TextButton
 	Glyph.draw(close, "close", 18, ink, window.BackgroundColor3)
 	Theme.press(close, close:FindFirstChild("Glyph") :: any)
-	Screens.closeSign(close)
+	Screens.closeSign(close, if night then Theme.white else Theme.ink)
+	window:SetAttribute("Night", night == true)
 	close.Activated:Connect(function()
 		Screens.hide(window)
 	end)
@@ -157,7 +159,7 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 	}, window) :: Frame
 
 	local function fit()
-		local now = workspace.CurrentCamera.ViewportSize
+		local now = Theme.view()
 		local wide, tall = now.X, now.Y - Theme.TOP_BAR
 		-- a narrow window gives nearly all of its width, or the words get too small
 		local across = math.max(wide * 0.86, math.min(wide - 24, 760))
@@ -334,13 +336,15 @@ local function shownIn(o: GuiObject, window: GuiObject): boolean
 	end
 	return up == window and window.Visible
 end
+local markFor: (GuiObject) -> ()
 local function focus()
 	local window = current
 	if not window or UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then
 		return
 	end
+	markFor(window)
 	local now = GuiService.SelectedObject
-	if now and now:IsDescendantOf(window) and shownIn(now, window) then
+	if now and now.Selectable and now:IsDescendantOf(window) and shownIn(now, window) then
 		return
 	end
 	local best: GuiObject? = nil
@@ -374,13 +378,26 @@ UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		GuiService.SelectedObject = nil
 	end
 end)
--- the frame around it, in our own gold instead of Roblox's blue one
+-- the frame around it instead of Roblox's blue one: ink on paper, gold in the dark. There it keeps a gap, a gold button would
+-- swallow it
 do
-	local mark = make("Frame", { Name = "PadFocus", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-	make("UIStroke", { Color = Theme.deep, Thickness = 5 }, mark)
-	local gold = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, mark)
-	make("UIStroke", { Color = Theme.gold, Thickness = 3 }, gold);
-	(player:WaitForChild("PlayerGui") :: PlayerGui).SelectionImageObject = mark
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	local function frame(name: string, colour: Color3, gap: number): Frame
+		local mark = make("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(-gap, -gap),
+			Size = UDim2.new(1, gap * 2, 1, gap * 2),
+		})
+		make("UIStroke", { Color = colour, Thickness = 3 }, mark)
+		return mark
+	end
+	-- lists cut off what stands out more than 2 px on their left
+	local paper, dark = frame("PadFocus", Theme.night, -1), frame("PadFocusNight", Theme.gold, 3)
+	function markFor(window: GuiObject)
+		playerGui.SelectionImageObject = if window:GetAttribute("Night") then dark else paper
+	end
+	playerGui.SelectionImageObject = dark
 end
 
 -- a locked window stays up until Screens.hide, whatever else is pressed. `to` is who or what it belongs to

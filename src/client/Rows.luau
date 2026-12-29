@@ -44,6 +44,7 @@ function Rows.list(parent: Instance, position: UDim2, size: UDim2, wide: number?
 		Size = size,
 	}, parent)
 	list:SetAttribute("Wide", wide)
+	Theme.scroll(list)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 2),

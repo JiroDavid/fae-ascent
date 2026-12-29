@@ -22,6 +22,7 @@ local IslandMap = require(script.Parent:WaitForChild("IslandMap"))
 local MapStamp = require(script.Parent:WaitForChild("MapStamp"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
+local PadSign = require(script.Parent:WaitForChild("PadSign"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
@@ -77,6 +78,12 @@ for i = 1, 3 do
 			{ BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false },
 			menu.body
 		)
+end
+
+for _, page in pages do
+	if page:IsA("ScrollingFrame") then
+		Theme.scroll(page)
+	end
 end
 
 local function setting(page: GuiObject, row: number, words: string, about: string?): Frame
@@ -278,7 +285,7 @@ local function controls()
 			Position = UDim2.new(x * 0.5, x * 8, 0, y * line),
 			Size = UDim2.new(0.5, -8, 0, line - 4),
 		}, page)
-		Theme.text(entry, {
+		local plate = Theme.text(entry, {
 			BackgroundColor3 = Theme.ink,
 			BackgroundTransparency = 0,
 			Position = UDim2.fromOffset(0, 2),
@@ -288,6 +295,24 @@ local function controls()
 			TextSize = 16,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
+		local codes = if pad then Controls.padCodes(row.key) else {}
+		if #codes > 0 then
+			plate.Text = ""
+			make("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+			}, plate)
+			for i, code in codes do
+				make("ImageLabel", {
+					BackgroundTransparency = 1,
+					Image = PadSign.image(code),
+					LayoutOrder = i,
+					Size = UDim2.fromOffset(26, 26),
+				}, plate)
+			end
+		end
 		Theme.text(entry, {
 			FontFace = Theme.BODY,
 			Position = UDim2.fromOffset(116, 0),

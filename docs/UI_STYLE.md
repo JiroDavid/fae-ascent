@@ -199,6 +199,8 @@ What the player reads is short and plain, checked by `tests/words.spec.luau`.
 
 - a button is 44 px at least on a touch screen, letters 12 px. `tools/ui_preview/render.py` prints SMALL BUTTON, small text and UNDER stick or UNDER jump
 - nothing lies over the tree: its - and + stand in the title line
-- with a gamepad something always has the focus (`Screens`, `focus`): a list that is written anew passes it to the nearest button. The gold frame is `PlayerGui.SelectionImageObject`
+- with a gamepad something always has the focus (`Screens`, `focus`): a list that is written anew passes it to the nearest button. The frame is `PlayerGui.SelectionImageObject`: ink on paper, gold in windows with the attribute `Night`
+- lists go through `Theme.scroll`, so the focus lands on a card and never on the list
 - B closes and stands on the cross, L1 and R1 go to the next window. The scene `pad` of the preview walks through all of it
-- names of keys come from `Controls.skillKey`, a finger gets none
+- pictures and names of pad buttons come from `PadSign` (RB on Xbox, R1 on PlayStation), a finger gets none
+- on a television (`GuiService:IsTenFootInterface`) `Theme.screen` keeps 5% free on every side and `Theme.view` is the size without it
