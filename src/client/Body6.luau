@@ -272,6 +272,25 @@ local function weapon(pose: Pose, which: string): CFrame?
 	return if limb then pose.cf.Torso * pose.cf[limb] * cf else cf
 end
 
+-- a square arm looks the same after a quarter turn round itself, and the clips make use of that. On the way from one
+-- pose to the next the turn would be seen, on the weapon most of all: this is the goal in the quarter closest to from
+local QUARTERS = { CFrame.identity }
+for i = 1, 3 do
+	QUARTERS[i + 1] = CFrame.Angles(0, i * math.pi / 2, 0)
+end
+local function nearest(from: CFrame, goal: CFrame): (CFrame, CFrame)
+	local best, turn, least = goal, QUARTERS[1], math.huge
+	for _, quarter in QUARTERS do
+		local it = goal * quarter
+		-- the less the axes disagree, the smaller the turn between them
+		local off = 3 - from.XVector:Dot(it.XVector) - from.YVector:Dot(it.YVector) - from.ZVector:Dot(it.ZVector)
+		if off < least - 1e-4 then
+			best, turn, least = it, quarter, off
+		end
+	end
+	return best, turn
+end
+
 local function blend(a: Pose, b: Pose, x: number): Pose
 	if x <= 0 then
 		return a
@@ -280,8 +299,12 @@ local function blend(a: Pose, b: Pose, x: number): Pose
 	end
 	local out: Pose =
 		{ cf = {}, hold = {}, grip = a.grip + (b.grip - a.grip) * x, gripAt = a.gripAt + (b.gripAt - a.gripAt) * x }
+	local turned: { [string]: CFrame } = {}
 	for name, goal in b.cf do
 		local from = a.cf[name]
+		if from and (name == "RA" or name == "LA") then
+			goal, turned[name] = nearest(from, goal)
+		end
 		if name ~= "RW" and name ~= "LW" then
 			out.cf[name] = if from then from:Lerp(goal, x) else goal
 		end
@@ -293,7 +316,14 @@ local function blend(a: Pose, b: Pose, x: number): Pose
 		local goal, from = b.cf[name], a.cf[source]
 		if goal then
 			local hold = b.hold[name]
-			if not from or a.hold[source] == hold then
+			local limb = ARM_OF[hold]
+			if from and a.hold[source] == hold and limb and turned[limb] then
+				-- the blade goes the straight way as seen by the body, the fist stays at the end of the arm
+				local now = out.cf[limb]
+				local blade = (a.cf[limb] * from).Rotation:Lerp((b.cf[limb] * goal).Rotation, x)
+				local fist = from.Position:Lerp(turned[limb]:PointToObjectSpace(goal.Position), x)
+				out.cf[name], out.hold[name] = now.Rotation:Inverse() * blade + fist, hold
+			elseif not from or a.hold[source] == hold then
 				out.cf[name], out.hold[name] = if from then from:Lerp(goal, x) else goal, hold
 			else
 				local p, q = weapon(a, source), weapon(b, name)
@@ -315,7 +345,7 @@ local function hold(pose: Pose)
 	end
 	local goal = pose.cf.Torso:ToObjectSpace(held * CFrame.new(0, 0, pose.gripAt))
 	local block = arm(-1, goal)
-	pose.cf.LA = pose.cf.LA:Lerp(block, pose.grip)
+	pose.cf.LA = pose.cf.LA:Lerp((nearest(pose.cf.LA, block)), pose.grip)
 end
 
 local function legsOf(pose: Pose, under: Pose, share: number)
@@ -484,8 +514,10 @@ end
 -- The old steps keep the blade pointing one way, so the wrist works against the arm in every step and the weapon looks
 -- nailed to the air. Here the arms swing against the legs, the weapon lies still in the fist and goes along, and its
 -- weight comes after the arm on a spring
-local SWING, HEAVY = 0.3, 0.45
-local SETTLE, SPRING, DAMP, MOST = 1.8, 13, 0.42, 0.42
+local SWING, SPRINT, HEAVY = 0.45, 0.85, 0.5
+-- the weapon drops when a foot lands and comes up between the steps
+local BOUNCE = 0.5
+local SETTLE, SPRING, DAMP, MOST = 1.8, 17, 0.35, 0.6
 local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
 	if share <= 0 then
 		table.clear(body.carry)
@@ -495,30 +527,40 @@ local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
 	local both = pose.grip > 0.5
 	-- above 0 while the left leg is in front
 	local step = math.clamp(cf.LL.YVector.Z - cf.RL.YVector.Z, -1.4, 1.4)
-	local dt = math.min(loco.dt, 1 / 20)
+	local wide = math.abs(step)
+	local swing = SWING + (SPRINT - SWING) * loco.pace
+	local dt = math.min(loco.dt, 1 / 30)
 	for side, name in { R = "RW", L = "LW" } do
 		local sign = if side == "R" then 1 else -1
 		local limb = side .. "A"
 		local shoulder = CFrame.new(1.5 * sign, SHOULDER, 0)
-		local angle = SWING * step * sign * share * (if both then HEAVY else 1)
-		local block = shoulder * CFrame.Angles(angle, 0, 0) * shoulder:Inverse() * cf[limb]
-		local lies = cf[name]
+		local angle = swing * step * sign * share * (if both then HEAVY else 1)
+		local before = cf[limb]
+		local block = shoulder * CFrame.Angles(angle, 0, 0) * shoulder:Inverse() * before
+		local rel = cf[name]
 		cf[limb] = block
-		if lies and pose.hold[name] == side then
+		if rel and pose.hold[name] == side then
+			-- against the way of the arm and not its roll, which jumps by quarters
+			local lies = carried(-before.YVector):Inverse() * (before * rel).Rotation
 			local pitch = math.atan2(block.YVector.Z, block.YVector.Y)
 			local carry = body.carry[name]
 			if not carry then
 				carry = { lies = lies, at = pitch, speed = 0 }
 				body.carry[name] = carry
 			end
-			carry.lies = carry.lies:Lerp(lies, 1 - math.exp(-dt * SETTLE))
-			carry.speed += (SPRING * SPRING * (pitch - carry.at) - 2 * DAMP * SPRING * carry.speed) * dt
+			-- while he sets off or changes pace the grip still moves into place
+			local settled = share >= 0.99 * loco.loose and (loco.pace <= 0 or loco.pace >= 1)
+			carry.lies = if settled then carry.lies:Lerp(lies, 1 - math.exp(-dt * SETTLE)) else lies
+			local goal = pitch - BOUNCE * (wide - 0.45) * share
+			-- an arm that goes over the top starts a new round
+			if math.abs(goal - carry.at) > 2 then
+				carry.at, carry.speed = goal, 0
+			end
+			carry.speed += (SPRING * SPRING * (goal - carry.at) - 2 * DAMP * SPRING * carry.speed) * dt
 			carry.at += carry.speed * dt
 			local behind = math.clamp(carry.at - pitch, -MOST, MOST) * share
-			local turned = lies.Rotation:Lerp(carry.lies.Rotation, share)
-			local held = block * (turned + lies.Position)
-			held = CFrame.new(held.Position) * CFrame.Angles(behind, 0, 0) * held.Rotation
-			cf[name] = block:ToObjectSpace(held)
+			local blade = CFrame.Angles(behind, 0, 0) * carried(-block.YVector) * lies:Lerp(carry.lies, share)
+			cf[name] = block.Rotation:Inverse() * blade + rel.Position
 		end
 	end
 end
@@ -549,7 +591,7 @@ local function moving(body: Body, loco: Loco): Pose
 		return old
 	end
 	if pose then
-		swinging(body, pose, loco, (1 - still) * loco.loose)
+		swinging(body, pose, loco, (1 - still) * math.max(loco.loose, if own.sprint then 0.7 * loco.pace else 0))
 	end
 	if still <= 0 then
 		body.idle, body.act, body.acts = 0, nil, 0
@@ -610,6 +652,26 @@ local function put(body: Body, pose: Pose)
 	end
 end
 
+-- on the shoulder and dragged behind point nearly opposite ways, where the short way round can change sides from one frame
+-- to the next. On his feet the weapon turns no faster than this, in radians a second
+local TURN = 14
+local function steady(pose: Pose, last: Pose, dt: number)
+	for name, held in pose.hold do
+		local limb = ARM_OF[held]
+		if limb and last.hold[name] == held then
+			local before, now = weapon(last, name), weapon(pose, name)
+			if before and now then
+				local _, angle = (before.Rotation:Inverse() * now.Rotation):ToAxisAngle()
+				local most = TURN * dt
+				if math.abs(angle) > most then
+					local blade = before.Rotation:Lerp(now.Rotation, most / math.abs(angle))
+					pose.cf[name] = (pose.cf.Torso * pose.cf[limb]).Rotation:Inverse() * blade + pose.cf[name].Position
+				end
+			end
+		end
+	end
+end
+
 -- after everybody has written the stand-ins. drawn: somebody with more say than the attack and the ground poses the body
 function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	local body = bodyOf(rig)
@@ -642,6 +704,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	end
 	if key ~= body.key then
 		body.key, body.from, body.age = key, body.shown, 0
+		table.clear(body.carry)
 		body.blend = BLEND[kind]
 		if kind ~= "ground" then
 			body.idle, body.act, body.acts = 0, nil, 0
@@ -651,6 +714,9 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	local from = body.from
 	if from and body.age < body.blend then
 		pose = blend(from, pose, smooth(body.age / body.blend))
+	end
+	if key == "ground" and body.shown and not body.act then
+		steady(pose, body.shown, dt)
 	end
 	hold(pose)
 	body.shown = pose
