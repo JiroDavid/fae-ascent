@@ -123,6 +123,8 @@ export type Dock = {
 	berth: { number },
 	heading: { number },
 	out: { number },
+	-- the ferryman's desk, studs beside the post: over 0 is to the post's own right, away from the board
+	stand: number,
 	pier: { { number } }?,
 }
 Map.docks = {
@@ -138,6 +140,7 @@ Map.docks = {
 		berth = { -1210, 554 },
 		heading = { -1, 0 },
 		out = { 0, 1 },
+		stand = 4.2,
 	},
 	{
 		id = "elderwood",
@@ -151,6 +154,7 @@ Map.docks = {
 		berth = { -4189, 2 },
 		heading = { 0, -1 },
 		out = { 1, 0 },
+		stand = -4.2,
 	},
 	{
 		id = "forge",
@@ -164,6 +168,7 @@ Map.docks = {
 		berth = { 1557.5, -3014.5 },
 		heading = { -0.8805, -0.474 },
 		out = { -0.474, 0.8805 },
+		stand = 4.2,
 	},
 	{
 		id = "moonmere",
@@ -177,6 +182,7 @@ Map.docks = {
 		berth = { 2120, 5116 },
 		heading = { 1, 0 },
 		out = { 0, -1 },
+		stand = -4.8,
 		pier = { { 2120, 5159.5 }, { 2120, 5146.1 }, { 2120, 5132.7 } },
 	},
 	{
@@ -191,6 +197,7 @@ Map.docks = {
 		berth = { 2400, 3721 },
 		heading = { 1, 0 },
 		out = { 0, 1 },
+		stand = 4.8,
 		pier = { { 2400, 3677.7 }, { 2400, 3691.1 }, { 2400, 3704.5 } },
 	},
 } :: { Dock }
@@ -219,6 +226,7 @@ Map.npcs = {
 	mirelle = { -258.2, 33 },
 	osric = { 679, -50 },
 	bessa = { 239, -241.6 },
+	corin = { -1206.6, 539.1 },
 	-- Elderwood
 	elf_elder = { -5272, 823.5 },
 	flight_master = { -4414, 9 },
@@ -226,15 +234,19 @@ Map.npcs = {
 	fennick = { -5117.9, 777.3 },
 	lyra = { -5294.7, 801 },
 	sylvan = { -4413.5, -8 },
+	wenna = { -4206.4, 3.9 },
 	-- the Forge
 	hilda = { 2008.3, -3689.2 },
 	brannoc = { 1658.3, -3248.1 },
 	tamsin = { 1784.3, -3555.2 },
 	grenmar = { 1791.8, -3301.5 },
+	dorrik = { 1565.4, -3035.3 },
 	-- Moonmere
 	selune = { 2234.9, 5253.9 },
 	ondo = { 2355.2, 5154.3 },
 	kaida = { 2043.8, 5261.5 },
+	shiori = { 2123.5, 5127.9 },
+	nerin = { 2403.5, 3709.1 },
 } :: { [string]: { number } }
 
 Map.nodes = {

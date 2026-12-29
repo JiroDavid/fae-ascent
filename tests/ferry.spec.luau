@@ -1,5 +1,6 @@
 local fs = require("@lune/fs")
 local Ferry = require("../src/shared/Rules/Ferry")
+local FerryData = require("../src/server/Map/FerryData") :: any
 local Map = require("../src/shared/Data/MapLayout")
 local Route = require("../src/shared/Rules/Route")
 local WorldMap = require("../src/shared/Data/WorldMap")
@@ -82,6 +83,62 @@ return {
 			assert(Ferry.nearest(dock.x, dock.z) == dock)
 			assert(math.abs(gap(0, 0, dock.out[1], dock.out[2]) - 1) < 0.001, dock.id)
 			assert(math.abs(dock.out[1] * dock.heading[1] + dock.out[2] * dock.heading[2]) < 0.01, dock.id)
+		end
+	end,
+	["the ferry kit has every piece the docks and the boat ask for, in every colour"] = function()
+		local function dressed(name, look)
+			local piece = FerryData.pieces[name]
+			assert(piece and #piece.meshes > 0, `no piece {name}`)
+			for _, mesh in piece.meshes do
+				assert(FerryData.looks[look][mesh[1]], `{name}: {look} has no {mesh[1]}`)
+			end
+		end
+		for look, home in { aster = "Aster", elder = "Elder", forge = "Forge", moon = "Moon" } do
+			for _, kind in { "Post", "Sign", "Bell" } do
+				dressed(kind .. home, look)
+			end
+			for _, name in { "FerryDesk", "FerryLedger", "FerryCrook", "FerryLantern" } do
+				dressed(name, look)
+			end
+			assert(FerryData.hangs["Bell" .. home] and FerryData.boards["Sign" .. home], home)
+		end
+		for _, name in { "PierDeck", "PierMoonNew", "PierMoonHalf", "PierMoonFull" } do
+			dressed(name, "moon")
+		end
+		for _, name in FerryData.boat do
+			dressed(name, "boat")
+		end
+		for _, thing in FerryData.aboard do
+			dressed(thing[1], "boat")
+		end
+	end,
+	["passengers stand on the deck and inside nothing"] = function()
+		for _, seat in Ferry.SEATS do
+			local floor = false
+			for _, name in FerryData.boat do
+				for _, s in FerryData.pieces[name].solids do
+					if not s[8] and s[1] == "box" then
+						local over = math.abs(seat[1] - s[5]) < s[2] / 2 and math.abs(seat[2] - s[7]) < s[4] / 2
+						local top, bottom = s[6] + s[3] / 2, s[6] - s[3] / 2
+						floor = floor or (over and math.abs(top - Ferry.DECK) < 0.1)
+						assert(not over or top < Ferry.DECK + 0.1 or bottom > Ferry.DECK + 5, `{name} is on a seat`)
+					end
+				end
+			end
+			assert(floor, `no deck under {seat[1]}, {seat[2]}`)
+		end
+	end,
+	["every dock has its own ferryman beside the desk"] = function()
+		local men = { aster = "corin", elderwood = "wenna", forge = "dorrik", moonmere = "shiori", lake = "nerin" }
+		local NpcLines = require("../src/shared/Data/NpcLines")
+		for _, dock in Map.docks do
+			local id = men[dock.id]
+			local x, z = Ferry.ferryman(dock)
+			assert(gap(x, z, Map.npcs[id][1], Map.npcs[id][2]) < 0.2, `{id} is not at {x}, {z}`)
+			assert(gap(x, z, dock.post[1], dock.post[2]) > 6, `{id} stands in the way of the ferry prompt`)
+			for _, line in NpcLines.named[id] do
+				assert(#line <= 110, `{id} talks too long: {line}`)
+			end
 		end
 	end,
 	["the ferry service is started, and the stale sample check runs in Studio only"] = function()

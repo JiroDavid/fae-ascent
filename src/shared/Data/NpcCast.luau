@@ -98,6 +98,19 @@ Cast.named = {
 			"Step into the ring when you are ready. We start with one stone and end with a rampart.",
 		},
 	},
+	{
+		id = "dorrik",
+		name = "Dorrik Slagkeel",
+		title = "Ferryman of the Forge",
+		home = "forge",
+		role = "talk",
+		pos = Vector3.new(1565.4, 8.4, -3035.3),
+		yaw = -0.494,
+		lines = {
+			"Hammer's head down because it's finished working. I'm not. Where to?",
+			"Bell's square. Round ones crack in this heat. Ask me how I know.",
+		},
+	},
 
 	-- Moonmere
 	{
@@ -144,6 +157,32 @@ Cast.named = {
 			"The moon-blade in the stone chooses its bearer. It has not chosen in a long while.",
 		},
 	},
+	{
+		id = "nerin",
+		name = "Old Nerin",
+		title = "Ferryman of Mirror Lake",
+		home = "moon",
+		role = "talk",
+		pos = Vector3.new(2403.5, 4.6, 3709.1),
+		yaw = 0,
+		lines = {
+			"Look down. The lake shows the boat before the mist shows it to you.",
+			"Ondo and I share this water. He takes the fish. I take whoever scares them.",
+		},
+	},
+	{
+		id = "shiori",
+		name = "Shiori",
+		title = "Ferrywoman of Moonmere",
+		home = "moon",
+		role = "talk",
+		pos = Vector3.new(2123.5, 4.6, 5127.9),
+		yaw = 3.142,
+		lines = {
+			"New moon, half moon, full moon. Walk my pier to its end and a month has passed.",
+			"The bell hangs from a moon-blade. It was drawn once. The tide has not come as high since.",
+		},
+	},
 
 	-- Elderwood
 	{
@@ -185,6 +224,19 @@ Cast.named = {
 			"Welcome to Elderwood. Every path into the forest starts at this dock, and I watch them all.",
 			"Zephyrin feet barely touch the ground. I teach Gale Step: ride the wind for three strides.",
 			"The world tree keeps its blade-leaves sharp. Do not climb carelessly.",
+		},
+	},
+	{
+		id = "wenna",
+		name = "Wenna Reedlight",
+		title = "Ferrywoman of Elderwood",
+		home = "elder",
+		role = "talk",
+		pos = Vector3.new(-4206.4, 8.5, 3.9),
+		yaw = 1.571,
+		lines = {
+			"The post grew around the blade, not the other way. We only hung the bell on it.",
+			"Mind the moss. It was here before the dock, and it will tell you so.",
 		},
 	},
 
@@ -240,6 +292,19 @@ Cast.named = {
 		lines = {
 			"Fresh rune-rolls, still warm from the hearth stone.",
 			"Even heroes need breakfast. Especially heroes.",
+		},
+	},
+	{
+		id = "corin",
+		name = "Corin Hale",
+		title = "Ferryman of Aster",
+		home = "aster",
+		role = "talk",
+		pos = Vector3.new(-1206.6, 4.4, 539.1),
+		yaw = 0,
+		lines = {
+			"Ring the bell on the longsword and I'll bring her in. No fare. Aster pays me in rune-rolls.",
+			"That's a blade on the bow, not a figurehead. Mist won't move for wood.",
 		},
 	},
 

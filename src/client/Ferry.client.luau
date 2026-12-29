@@ -113,12 +113,37 @@ local function open(dock: Map.Dock)
 	Screens.show(window)
 end
 
+-- whoever asks for the boat rings for it: the bell swings on its hook and settles
+local ringing: { [Model]: boolean } = {}
+local function ring(post: Instance?)
+	local bell = post and post:FindFirstChild("Bell")
+	if not (bell and bell:IsA("Model")) or ringing[bell] then
+		return
+	end
+	ringing[bell] = true
+	local rest = bell:GetPivot()
+	local began = os.clock()
+	while bell.Parent do
+		local t = os.clock() - began
+		if t > 3 then
+			break
+		end
+		bell:PivotTo(rest * CFrame.Angles(0, 0, math.sin(t * 6.5) * 0.45 * (1 - t / 3) ^ 2))
+		RunService.RenderStepped:Wait()
+	end
+	if bell.Parent then
+		bell:PivotTo(rest)
+	end
+	ringing[bell] = nil
+end
+
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 	if who ~= player or prompt.Name ~= "FerryPrompt" or player:GetAttribute("UIOpen") then
 		return
 	end
 	local at = prompt.Parent
 	if at and at:IsA("BasePart") then
+		task.spawn(ring, at.Parent)
 		open(Ferry.nearest(at.Position.X, at.Position.Z))
 	end
 end)
@@ -169,6 +194,8 @@ type Trip = {
 	char: Model,
 	-- the boat has just jumped to the other island, its wake must not
 	jumped: boolean,
+	-- when the moored boat was last hidden: it may stream in at any moment, but looking every frame is wasteful
+	hid: number,
 }
 local trip: Trip? = nil
 local STEP = "FerryCrossing"
@@ -181,6 +208,10 @@ local function moored(dock: Map.Dock, shown: boolean)
 	for _, part in if model then model:GetDescendants() else {} do
 		if part:IsA("BasePart") then
 			part.LocalTransparencyModifier = if shown then 0 else 1
+		elseif part:IsA("PointLight") then
+			local full = part:GetAttribute("Full") or part.Brightness
+			part:SetAttribute("Full", full)
+			part.Brightness = if shown then full else 0
 		end
 	end
 end
@@ -243,7 +274,10 @@ local function draw()
 			trail:Clear()
 		end
 	end
-	moored(dock, false)
+	if os.clock() - now.hid > 0.25 then
+		now.hid = os.clock()
+		moored(dock, false)
+	end
 
 	local root = now.char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hum = now.char:FindFirstChildOfClass("Humanoid")
@@ -307,13 +341,15 @@ local function begin(from: Map.Dock, to: Map.Dock)
 	end
 	local x, z, dx, dz = Ferry.lane(from, "depart", 0)
 	boat:PivotTo(CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(x + dx, 0, z + dz)))
-	boat.Parent = workspace
+	-- beside the moored ones, so its lamps keep the same hours (NightGlow)
+	boat.Parent = workspace:FindFirstChild("Ferry") or workspace
 	wake(boat)
 	title.Text = string.upper(to.name)
 	under.Text = Ferry.advice(to, level())
 	scene.Enabled = true
 	cover(1, 0)
-	trip = { stage = "sail", since = os.clock(), from = from, to = to, boat = boat, char = char, jumped = false }
+	trip =
+		{ stage = "sail", since = os.clock(), from = from, to = to, boat = boat, char = char, jumped = false, hid = 0 }
 	-- after the game's own camera, which carries on underneath and takes over again at the end
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Last.Value, draw)
 end
@@ -331,7 +367,7 @@ remote.OnClientEvent:Connect(function(what: string, a: string, b: string?)
 		begin(from, to)
 	elseif what == "arrive" and trip then
 		moored(trip.from, true)
-		trip.stage, trip.since, trip.jumped = "arrive", os.clock(), true
+		trip.stage, trip.since, trip.jumped, trip.hid = "arrive", os.clock(), true, 0
 	elseif what == "done" then
 		finish()
 	end

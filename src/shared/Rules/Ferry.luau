@@ -16,6 +16,9 @@ Ferry.CALM = 10
 Ferry.DECK = 2.8
 Ferry.SEATS = { { 4, 3 }, { -4, 3 }, { 4, 7 }, { -4, 7 }, { 4, 11 }, { -4, 11 } }
 
+-- the ferryman's desk stands this far behind the post, and he this far on from the desk
+Ferry.STAND_BACK, Ferry.STAND_ON = 0.9, 3.7
+
 export type Sea = "depart" | "arrive"
 
 function Ferry.dock(id: unknown): Map.Dock?
@@ -37,6 +40,14 @@ function Ferry.nearest(x: number, z: number): Map.Dock
 		end
 	end
 	return best
+end
+
+-- where the ferryman stands, beside his desk and looking to the shore
+function Ferry.ferryman(dock: Map.Dock): (number, number)
+	local along = dock.stand + math.sign(dock.stand) * Ferry.STAND_ON
+	local back = Ferry.STAND_BACK + 0.2
+	return dock.post[1] + dock.out[2] * along + dock.out[1] * back,
+		dock.post[2] - dock.out[1] * along + dock.out[2] * back
 end
 
 -- the enemy levels around a dock, nil where nothing attacks
