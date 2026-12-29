@@ -10,6 +10,7 @@ def small():
     """hooked from behind and hauled in, one pull after the other, until it looks him in the eye"""
     p = Pair("noxling", "small", "scythe", "slime", 3.1, dict(meet=9, contact=15, hold=46, cut=50, free=67, length=96))
     v, a = p.victim, p.a
+    p.aside(boar=(40, 1.0), wolf=(40, 1.0))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(10, "inout", size=(0.94, 1.12, 0.94), Top=(8, 0, 0))
     v.key(15, "linear", size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))

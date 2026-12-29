@@ -6,7 +6,7 @@ def small():
     """hooked in passing and dragged along the ground by the blade that caught it"""
     p = Pair("umbral", "small", "daggers", "slime", 2.4, dict(meet=7, contact=13, hold=42, cut=45, free=58, length=86))
     v, a = p.victim, p.a
-    p.aside(boar=(25, .9), wolf=(0, .8), spitter=(0, .9))
+    p.aside(boar=(30, 1.3), wolf=(0, .8), spitter=(0, .9))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(8, "inout", size=(0.94, 1.12, 0.94), Top=(10, 0, 0))
     v.key(13, "linear", size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))

@@ -78,11 +78,12 @@ def big():
     v, a = p.victim, p.a
     v.lies = True
     p.rest = 2.6 if p.made == "wendigo" else 2.35                # the face of the hammer on its chest
+    back = 44 if p.made == "wendigo" else 26        # a long jaw has to get out of the way of it
     v.guard(0)
     v.guard(12)
-    v.key(18, "inout", hips=(0.04, -0.20, 0.10, 4, -6, 0), chest=(4, 0, 0), head=(26, 0, 0))
+    v.key(18, "inout", hips=(0.04, -0.20, 0.10, 4, -6, 0), chest=(4, 0, 0), head=(back, 0, 0))
     v.key(17, "inout", left=((-1.35, 0.6, -1.2), (0.2, 0.8, -0.6)))
-    v.key(21, "linear", hips=(0, -0.75, -0.10, 36, 0, 0), chest=(-26, 0, 0), head=(24, 0, 0), ride=0.5, gaze=0.2)
+    v.key(21, "linear", hips=(0, -0.75, -0.10, 36, 0, 0), chest=(-26, 0, 0), head=(back, 0, 0), ride=0.5, gaze=0.2)
     v.key(25, "linear", hips=(0, -1.18, -0.80, 84, 0, 0), chest=(-14, 0, 0), head=(30, 0, 0), ride=1, gaze=0, right_foot=(1.0, -1.0, 0.55, -30, 10), left_foot=(-0.95, -0.95, 0.5, 26, 10))
     v.key(26, "out", right=((2.3, 0.9, -0.6), (0.9, 0.3, -0.1), "hips"), left=((-2.2, 1.0, -0.7), (-0.6, 0.7, -0.3), "hips"))
     v.key(30, "out", hips=(0, -1.12, -0.86, 88, 0, 0), chest=(-2, 0, 0), head=(4, 0, 0))
@@ -231,20 +232,21 @@ def giant():
     a.key(15, "linear", hips=(*at(-.9, 2.25, -7.9), 0, -64, 3), chest=(-4, -38, 2), right=(at(-2.9, 2.7, -8.9), (0.66, 0.10, 0.74)))
     a.key(20, "linear", hips=(*at(-1.1, 2.2, -7.2), -12, 6, -2), chest=(-8, 22, 0), head=(4, -16, 0), right=(at(-1.5, 2.1, -5.8), (0.10, -0.06, -1)))
     a.key(24, "out", hips=(*at(-1.1, 2.3, -7.2), -8, 44, -4), chest=(-4, 36, 0), head=(2, -50, 0), right=(at(-.1, 2.6, -6.2), (-0.92, 0.10, -0.35)))
-    a.key(22, right_foot=p.foot(-2.1, -8.2, 0, -44, 40))
+    a.key(20, right_foot=p.foot(-2.1, -8.2, 0, -44, 40)).key(28, left_foot=p.foot(-.5, -6.9, 0, -10, 0))
+    a.key(25, right_foot=p.foot(-1.7, -8.7, .5, -36, 20)).key(32, left_foot=p.foot(.2, -7.7, .5, 0, 10))
     # out from under it, and the head of the hammer to the front
-    a.key(29, right_foot=p.foot(-1.0, -9.8, 0, -30, 0)).key(35, left_foot=p.foot(.6, -8.3, 0, 8, 0))
+    a.key(29, right_foot=p.foot(-1.0, -9.3, 0, -30, 0)).key(35, left_foot=p.foot(.6, -8.3, 0, 8, 0))
     a.key(33, "inout", hips=(*at(.1, 2.2, -9.3), 0, -34, 0), chest=(0, -20, 0), head=(8, 30, 0), right=(at(-1.0, 2.4, -8.9), (-0.10, 0.12, -1)))
     p.stab([(40, (-0.02, 0.18, -0.98), 5.35), (46, (-0.02, 0.24, -0.97), 5.05), (53, (-0.02, 0.18, -0.98), 5.3, 5), (58, (-0.02, 0.25, -0.97), 5.05), (66, (-0.02, 0.20, -0.98), 5.3, -5), (71, (-0.02, 0.26, -0.97), 5.0), (74, (-0.02, 0.24, -0.97), 5.1)])
     for f, on in ((40, 1), (46, 1), (53, 0), (58, 1), (66, 0), (71, 1), (74, 0)):
         p.behind(f, (-14 - 10 * on, -14 + 10 * on, 0), (-6 - 6 * on, -10 + 14 * on, 0), (-.10, -.10 - .1 * on, -.95 - .35 * on), "linear" if f == 40 else "out" if on else "inout", head=(16, 6, 0))
-    a.key(74, left_foot=p.foot(.6, -8.3, 0, 8, 0), right_foot=p.foot(-1.0, -9.8, 0, -30, 0))
+    a.key(74, left_foot=p.foot(.6, -8.3, 0, 8, 0), right_foot=p.foot(-1.0, -9.3, 0, -30, 0))
     # from under the sill, straight up
     a.key(78, "linear", hips=(*at(-.1, 2.9, -8.6), 6, 12, 0), chest=(12, 14, 0), head=(18, -10, 0), right=(at(-.5, 5.0, -7.6), (0.0, 0.62, -0.78)))
     a.key(86, "out", hips=(*at(-.1, 3.0, -8.9), 14, 6, 0), chest=(20, 6, 0), head=(-6, 0, 0), right=(at(-.5, 7.4, -9.0), (0.05, 0.60, 0.80)))
     a.key(102, "inout", hips=(*at(-.1, 2.5, -9.5), -4, -30, 0), chest=(-4, -16, 0), head=(0, 30, 0), right=(at(-1.6, 3.4, -9.6), (0.40, 0.70, 0.60)))
     a.key(98, grip=1).key(112, grip=0)
     p.settle(100, 108)
-    a.plant("right", 10, 20).plant("left", 12, 28).plant("right", 29, 90).plant("left", 35, 96)
+    a.plant("right", 10, 20).plant("left", 12, 28).plant("right", 29, 74).plant("left", 35, 74)
     a.within_reach(0.97)
     return p
