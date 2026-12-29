@@ -562,8 +562,9 @@ def c_():
     c.key(27, left_foot=ball(-0.6, 0.7, 30, 20)).key(35, "inout", left_foot=ball(-1.25, 1.5, 45, 20))
     c.key(29, "in", hips=(0.05, -0.38, 0.0, -4, -24, -2), chest=(4, -14, -4), gaze=0.5, head=(4, 0, 0))
     c.hit(30, ease="in", right=R(2.05, 1.7, -0.7, 0.78, 0.55, -0.28))
-    c.key(29, "linear", path="root", left=((-1.7, -1.02, -2.0), (-0.3, -0.92, -0.2)))
-    c.key(31, "out", left=L(-2.2, -0.05, -0.8, -0.88, -0.3, -0.3))
+    c.key(25, "linear", path="root", left=((-1.7, -1.02, -2.0), (-0.3, -0.92, -0.2)))
+    # the left blade lets go a beat before the right one, both are out when it cuts
+    c.key(29, "in", left=L(-2.35, 0.55, -0.4, -0.92, 0.15, -0.1, (-0.32, 0.94, 0.15)))
     c.key(31, "out", hips=(0.05, -0.2, 0.1, 2, -20, -2), chest=(17, -10, -5), pin=True)
     c.key(35, "out", left=L(-2.35, 0.85, -0.2, -0.92, 0.3, 0.1))
     c.key(36, "out", hips=(0.05, -0.12, 0.16, 0, -14, 0), chest=(26, -8, -4), head=(4, 0, 0), gaze=0.3,
