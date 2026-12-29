@@ -7,7 +7,6 @@ local Loot = require("../Data/Loot")
 local Npcs = require("../Data/Npcs")
 local Shops = require("../Data/Shops")
 local Crafting = require("./Crafting")
-local Ferry = require("./Ferry")
 local Progression = require("./Progression")
 local Quest = require("./Quest")
 
@@ -85,7 +84,8 @@ local function craft(p: Progression.Profile, quest: Quests.Quest): Target
 	return if missing then source(missing) else area("meadow")
 end
 
-local function goal(p: Progression.Profile, fx: number, fz: number): Target?
+-- where the player should head next, or nil when the story is done for now
+function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
 	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
@@ -104,19 +104,6 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 		end
 	end
 	return nil
-end
-
--- where the player should head next, or nil when the story is done for now. Across the sea that is the ferry
-function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
-	local target = goal(p, fx, fz)
-	if not target then
-		return nil
-	end
-	local here, there = Ferry.nearest(fx, fz), Ferry.nearest(target.x, target.z)
-	if here == there then
-		return target
-	end
-	return { x = here.x, z = here.z, label = `Ferry to {there.name}` }
 end
 
 return Guide
