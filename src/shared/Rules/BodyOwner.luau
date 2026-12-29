@@ -5,10 +5,21 @@
 -- act is what a body does outside a fight, see Rules/Act: it beats falling, because a seat or the water carries him
 local BodyOwner = {}
 
-export type Owner = "finisher" | "hurt" | "attack" | "roll" | "traversal" | "recover" | "act" | "air" | "ground"
+export type Owner =
+	"beaten"
+	| "finisher"
+	| "hurt"
+	| "attack"
+	| "roll"
+	| "traversal"
+	| "recover"
+	| "act"
+	| "air"
+	| "ground"
 export type Claims = { [string]: boolean }
 
-BodyOwner.ORDER = { "finisher", "hurt", "attack", "roll", "traversal", "recover", "act", "air", "ground" } :: { Owner }
+BodyOwner.ORDER =
+	{ "beaten", "finisher", "hurt", "attack", "roll", "traversal", "recover", "act", "air", "ground" } :: { Owner }
 
 local RANK: { [string]: number } = {}
 for i, name in BodyOwner.ORDER do
@@ -17,6 +28,7 @@ end
 
 -- seconds a new owner takes to come in from whatever the body was doing. What answers a key is quick
 local BLEND: { [string]: number } = {
+	beaten = 0.08,
 	finisher = 0.06,
 	hurt = 0.05,
 	attack = 0.06,

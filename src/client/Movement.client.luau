@@ -18,6 +18,7 @@ local Sprint = require(Shared.Rules.Sprint)
 local Traverse = require(Shared.Rules.Traverse)
 local Acts = require(script.Parent:WaitForChild("Acts"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
+local Beaten = require(script.Parent:WaitForChild("Beaten"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Ladder = require(script.Parent:WaitForChild("Ladder"))
@@ -518,6 +519,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 		if Traversal.busy() then
 			Traversal.stop(nil)
 		end
+		if hum.FloorMaterial ~= Enum.Material.Air then
+			-- the server does the same a moment later, until then nothing tips him over
+			root.Anchored = true
+		end
 		now = nil
 		return
 	end
@@ -778,6 +783,10 @@ local shownMove: string? = nil
 
 local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlayer.Turns?
 	local root = rig.joints.Root.instance:FindFirstAncestorOfClass("Model")
+	if owner == "beaten" then
+		local middle = root and root:FindFirstChild("HumanoidRootPart")
+		return if root and middle and middle:IsA("BasePart") then Beaten.pose(root, middle, weaponNow()) else nil
+	end
 	local at = now
 	if not at or root ~= at.char then
 		return nil
@@ -847,6 +856,11 @@ Finishers.start()
 Acts.start()
 BodyPose.start(function(): BodyOwner.Claims
 	local at = now
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health <= 0 then
+		return { beaten = true }
+	end
 	if not at then
 		return { ground = true }
 	end

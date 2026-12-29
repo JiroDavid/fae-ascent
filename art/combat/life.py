@@ -268,7 +268,7 @@ def beaten():
     c.key(79, "out", hips=(0.1, -1.3, -0.5, -85, 12, 3), chest=(8, 6, 0), head=(8, 58, 0))
     c.key(85, "in", **LIE)
     c.key(96, "linear", left=LIE_L, right=LIE_R, **LIE, **FLAT)
-    c.mark("knees", 29).mark("ground", 74)
+    c.mark("drop", 7).mark("knees", 29).mark("ground", 74)
     return c
 
 

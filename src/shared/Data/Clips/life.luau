@@ -259,7 +259,7 @@ return {
 		length = 1.6,
 		fps = 60,
 		drive = "engine",
-		marks = { knees = 0.4833, ground = 1.2333 },
+		marks = { drop = 0.1167, knees = 0.4833, ground = 1.2333 },
 		joints = {
 			Root = "#&P#P#P##*MyQNP]#.L9RjQ9#2JrSpQk#6IlTaR9#:I(U<RX#>HZU^Rk#BHMUiRr#FHjUGR]#JI[TIR$#NJrS%Q1#RLFQEP6#VN(OcO>#ZO`N/NQ#_Q(LqMu#cR&K|MR#gRGK`ME#kREK`MG#oR=KdMN#sR0KhMY#wQyKpMi#{QbKyM}$$QEL)N:$(Q$L7NV$,PXLHNx$0P.L[OC$4OXLrOo$8O%M1PC$<NFMMPx$@MeMoQW$DLRNBQ@$HK`NcQ0$LK1NvQ'$PJ}N|Q$$yKWPXOG%BL&R*Mv%FKtR+My%JKKR/N#%NJbR6N.%RI^R?N<%VH>RLNP%ZF`R]Nj%_DgRqO-%cBTS-OR%g@)SHP#%k=BShPU%o:FT1Q6%s76TXQy%w7#TZQ}%{6DT^R,&$5@TeR=&(3qTnRV&,2%TzRw&0/nU-SB&4-<U=Sr&8*MUOTK&<'GUdU,&@$4UxUl&D$ZU{Ui&H$zU|Ug&L%4V#Ue&P%BV$Ud&T%FV$Ud&X%CV$Ud&]%:V$Ue&a%+U}Uf&e$qU|Uh&i$TUzUj&m$4UxUl'>$4UxUl",
 			Waist = "#&P#P#P##*L5QmP|#.I&SIQ|#2FPTiRt#6DUUoS_#:C4VXT8#>BFW(TY#BB.W6Td#FBJVjTE#JC?U]SO#ND[T#R:#VH(P-OM#ZIoN<N9#_KGLjM=#cLPKiL`#gLvKFLK#oLnKLLV#wLTK[Lz$(KmL+N%$4JdLsOb$@I<N%Q{$DGEO%Qj$HF&OeQb$LE7P0Q^$PDyP<Q]$uG%QPOk%BI6S$MW%NI>S&Mh%VIJS*N(%gIvS5O,%sJLS?P=%{JiS?P;&(KbS?P7&0M9S@P0&8OHS@P%&@R6S@Os&HS[S@Ol&PTBS?Oi&TTJS?Oh&]T3S?Oj&eSKS@Om&mR6S@Os'>R6S@Os",

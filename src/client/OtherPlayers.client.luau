@@ -68,11 +68,13 @@ type Body = {
 	-- seconds in the air
 	air: number,
 	finishing: boolean,
+	lying: boolean?,
 }
 -- players, and in the lab the performer that shows moves off
 local bodies: { [Instance]: Body } = {}
 local me = Players.LocalPlayer
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Beaten = require(script.Parent:WaitForChild("Beaten"))
 local Casts: any = nil
 if Features.Combat then
 	Casts = require(script.Parent:WaitForChild("Casts"))
@@ -477,6 +479,24 @@ local function pose(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	end
 end
 
+-- he is beaten: whatever he did ends in this
+local function lie(player: Player, body: Body, rig: Rig.Rig, root: BasePart, dt: number)
+	if not body.lying then
+		body.lying = true
+		change(body)
+		if body.cast then
+			Casts.stop(body.cast)
+		end
+		body.cast, body.move, body.lunge = nil, nil, nil
+		table.move({ 0, 0, 0 }, 1, 3, 1, body.aside)
+		table.clear(body.said)
+	end
+	for name, cf in Beaten.pose(body.char, root, player:GetAttribute("WeaponType") :: string?) do
+		rig.joints[name].instance.Transform = cf
+	end
+	blend(body, rig, dt)
+end
+
 Net.event("Traverse").OnClientEvent:Connect(function(char: Model?, id: string, at: Vector3?, value: number?)
 	local owner = char and Players:GetPlayerFromCharacter(char)
 	local body = owner and bodies[owner]
@@ -592,6 +612,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		elseif bodies[player] then
 			-- dead, gone or too far to be drawn: nothing of it is picked up again later
 			local body = bodies[player]
+			local rig = body.rig
+			local lying = char == body.char and hum ~= nil and hum.Health <= 0
+			if lying and rig and root and root:IsA("BasePart") and (root.Position - eye).Magnitude < FAR then
+				lie(player, body, rig, root, dt)
+				continue
+			end
 			if body.cast then
 				Casts.stop(body.cast)
 			end
