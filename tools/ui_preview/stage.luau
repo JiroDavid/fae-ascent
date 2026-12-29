@@ -28,6 +28,7 @@ for _, name in
 		"MouseLeave",
 		"MouseButton1Click",
 		"InputBegan",
+		"HealthChanged",
 		"DescendantRemoving",
 		"InputEnded",
 		"InputChanged",

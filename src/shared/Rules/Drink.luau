@@ -127,4 +127,9 @@ Drink.MESSAGES = {
 	pouring = "Somebody just bought a round. Try again in a while.",
 } :: { [string]: string }
 
+-- what the row says before anybody pays: nothing is restored to somebody who has all of it
+function Drink.note(price: number, heal: number, full: boolean): string
+	return if full then `{price} coins. You are at full health` else `{price} coins, restores {heal} health`
+end
+
 return Drink

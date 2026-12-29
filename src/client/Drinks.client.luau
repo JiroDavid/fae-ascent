@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Counter = require(ReplicatedStorage.Shared.Rules.Counter)
+local Drink = require(ReplicatedStorage.Shared.Rules.Drink)
 local Purse = require(script.Parent:WaitForChild("Purse"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
@@ -27,11 +28,33 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot: any)
 	purse(snapshot.character.coins)
 end)
 
+local function full(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.Health >= hum.MaxHealth
+end
+-- health comes back by itself while somebody reads the board
+local notes: { [Frame]: { price: number, heal: number } } = {}
+local watch: RBXScriptConnection? = nil
+local function write()
+	local whole = full()
+	for box, row in notes do
+		local label = box:FindFirstChild("Note") :: TextLabel?
+		if label then
+			label.Text = Drink.note(row.price, row.heal, whole)
+		end
+	end
+end
+
 local counter: BasePart? = nil
 -- Screens closes it too: when the player walks off, is hit or falls
 sheet.window:GetPropertyChangedSignal("Visible"):Connect(function()
 	if not sheet.window.Visible then
 		counter = nil
+		if watch then
+			watch:Disconnect()
+			watch = nil
+		end
 	end
 end)
 
@@ -43,6 +66,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 		return
 	end
 	Rows.clear(list)
+	table.clear(notes)
 	list.CanvasPosition = Vector2.zero
 	local high = 0
 	for i, row in rows :: { any } do
@@ -54,7 +78,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 			title = tostring(row.name),
 			about = if row.text then tostring(row.text) else nil,
 			whole = true,
-			note = `{row.price} coins, restores {row.heal} health`,
+			note = Drink.note(row.price, row.heal, full()),
 			item = if Items[id] then id else nil,
 			glyph = Counter.vessel(tostring(row.name), row.kind == "food"),
 			button = "Buy",
@@ -64,6 +88,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 				end
 			end,
 		})
+		notes[made] = { price = row.price, heal = row.heal }
 		high += made.Size.Y.Offset + 6
 	end
 	if high == 0 then
@@ -71,6 +96,12 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 	end
 	sheet.resize(high + 6)
 	counter = at
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if watch then
+		watch:Disconnect()
+	end
+	watch = if hum then hum.HealthChanged:Connect(write) else nil
 	Screens.show(sheet.window, false, at)
 end)
 

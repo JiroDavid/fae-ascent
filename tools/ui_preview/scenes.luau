@@ -419,6 +419,30 @@ scenes.list.drinks = {
 		stage.wait(0.1)
 	end,
 }
+scenes.list.drinks_full = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		local hum = stage.workspace.Jiro.Humanoid
+		hum.Health = hum.MaxHealth
+		scenes.list.drinks.act(stage)
+	end,
+}
+-- the longest thing anybody says about a quest
+scenes.list.talk_long = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage, function(p)
+			for id in stage.shared("Data/Quests") do
+				p.quests.done[id] = id ~= "the_thorn_golem" or nil
+			end
+			p.quests.active = {}
+		end)
+		stage.remote("Dialogue").OnClientEvent:Fire("elf_elder")
+		stage.wait(0.1)
+	end,
+}
 -- somebody of the town with the longest line there is
 scenes.list.chat = {
 	scripts = { "NpcTalk", table.unpack(ALL) },

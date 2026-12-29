@@ -25,6 +25,7 @@ local Counters = require(Shared.Rules.Counter)
 local Crafting = require(Shared.Rules.Crafting)
 local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
+local Objective = require(Shared.Rules.Objective)
 local Quest = require(Shared.Rules.Quest)
 local Shop = require(Shared.Rules.Shop)
 local Tips = require(Shared.Rules.Tips)
@@ -571,53 +572,15 @@ local function golemShadow(visible: boolean)
 	end
 end
 
-local function asked(quest: Quests.Quest, progress: number): string
-	return if quest.count > 1 then `{quest.task}, {progress} of {quest.count}` else quest.task
-end
-
 local lastTip: string? = nil
 local function refresh()
 	local p = character
 	if not p then
 		return
 	end
-	local goal: string? = nil
-	local finished = false
-	local ready = 0
-	local nextNpc: string? = nil
-	for _, id in Quest.ORDER do
-		local quest, progress = Quests[id], p.quests.active[id]
-		if progress then
-			local receiver = Quest.receiver(quest)
-			local complete = progress >= quest.count
-			ready += if complete then 1 else 0
-			if not goal then
-				finished = complete
-				goal = if complete then `Return to {Npcs[receiver].name}` else asked(quest, progress)
-			end
-			if complete or quest.kind == "craft" or quest.kind == "talk" then
-				nextNpc = nextNpc or receiver
-			end
-		elseif Quest.available(p, id) then
-			goal = goal or `Talk to {Npcs[quest.npc].name}`
-			nextNpc = nextNpc or quest.npc
-		end
-	end
-	local jobs = {}
-	for id, progress in p.bounties.active do
-		if Bounties[id] then
-			table.insert(jobs, id)
-			ready += if progress >= Bounties[id].count then 1 else 0
-		end
-	end
-	if not goal and #jobs > 0 then
-		table.sort(jobs)
-		local bounty, progress = Bounties[jobs[1]], p.bounties.active[jobs[1]]
-		finished = progress >= bounty.count
-		goal = if finished then `Return to {Npcs[bounty.npc].name}` else asked(bounty, progress)
-	end
-	TopLine.objective(goal, finished)
-	MenuBar.badge("Quests", if ready > 0 then tostring(ready) else nil)
+	local now = Objective.of(p)
+	TopLine.objective(now.text, now.finished)
+	MenuBar.badge("Quests", if now.ready > 0 then tostring(now.ready) else nil)
 	local input = UserInputService.PreferredInput
 	local tip = Tips.current(
 		p,
@@ -631,7 +594,7 @@ local function refresh()
 	end
 	lastTip = tip
 	local npcs = workspace:FindFirstChild("Npcs")
-	local model = npcs and nextNpc and npcs:FindFirstChild(nextNpc)
+	local model = npcs and now.npc and npcs:FindFirstChild(now.npc)
 	marker.Adornee = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	marker.Enabled = marker.Adornee ~= nil
 	golemShadow(p.quests.active.shadow_at_gate ~= nil or p.quests.done.shadow_at_gate == true)

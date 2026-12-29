@@ -127,4 +127,8 @@ return {
 		assert(Drink.refuseRound(1000, math.huge, 0, nil) == "far")
 		assert(Drink.refuse(1000, "ember_ale", { "ember_ale" }, math.huge, 0, nil) == "far")
 	end,
+	["a row says that there is nothing to restore"] = function()
+		assert(Drink.note(4, 20, false) == "4 coins, restores 20 health")
+		assert(Drink.note(4, 20, true) == "4 coins. You are at full health")
+	end,
 }
