@@ -1,11 +1,13 @@
 --!strict
--- K: the skill tree. Your race grows in the middle, the other eight stand grey on both sides
--- a tree starts at the bottom and ends in a god, everything above your rank is still in the dark
+-- K: the skill tree. Your race grows in the middle, others stand grey beside it where the window has room for them.
+-- A tree starts at the bottom and ends in a god, everything above your rank is still in the dark.
+-- Rules/TreeView says where everything goes in a window of any shape; `arrange` puts it there
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 -- combat is built in the lab for now (lab/README.md)
@@ -20,8 +22,10 @@ local Ranks = require(Shared.Data.Ranks)
 local Skills = require(Shared.Data.Skills)
 local Trees = require(Shared.Data.Trees)
 local Combat = require(Shared.Rules.Combat)
+local HudLayout = require(Shared.Rules.HudLayout)
 local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
+local TreeView = require(Shared.Rules.TreeView)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Art = require(script.Parent:WaitForChild("SkillArt"))
@@ -32,18 +36,7 @@ local player = Players.LocalPlayer
 local make = Theme.make
 local CENTRE = Vector2.new(0.5, 0.5)
 local SLOTS = { "Q", "E", "R", "C", "X" }
--- a phone shows only your own tree, with the picked skill beside it instead of below
-local COMPACT = Theme.small()
-local SIZE = if COMPACT then Vector2.new(692, 272) else Vector2.new(1240, 650)
-local SIDE, GAP = 90, 6
-local OWN = if COMPACT then 424 else SIZE.X - 8 * (SIDE + GAP)
-local VIEW_TOP, VIEW_BOTTOM = 112, 538
-if COMPACT then
-	VIEW_TOP, VIEW_BOTTOM = 76, SIZE.Y
-end
--- distance between two ranks, and the room above the god and below the first skill
-local BAND, ABOVE, BELOW = 150, 96, 62
-local TALL = ABOVE + 175 + 7 * BAND + 118 + BELOW
+local SIDE, GAP, WIDE, TALL = TreeView.SIDE, TreeView.GAP, TreeView.WIDE, TreeView.TALL
 
 local WHITE = Color3.new(1, 1, 1)
 -- the night side of the survey sheet, gold only for what is learned
@@ -149,6 +142,7 @@ type Line = { parent: string, child: string, branch: Art.Branch, spark: Frame }
 local character: Progression.Profile? = nil
 local selected: string? = nil
 local builtFor: string? = nil
+local builtOthers = -1
 local lastRank: number? = nil
 local nodes: { [string]: Node } = {}
 local lines: { Line } = {}
@@ -229,24 +223,27 @@ for i = 1, 70 do
 	end
 end
 
-local window = Screens.window(gui, SIZE)
+local window = make("Frame", {
+	Name = "Tree",
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(1, 1),
+	Visible = false,
+}, gui) :: Frame
 Screens.still(window)
-window.BackgroundTransparency = 1
-local windowEdge = window:FindFirstChildOfClass("UIStroke")
-if windowEdge then
-	windowEdge:Destroy()
-end
-local drawnLines = window:FindFirstChild("Lines")
-if drawnLines then
-	drawnLines:Destroy()
-end
-local windowScale = window:FindFirstChildOfClass("UIScale") :: UIScale
+-- the title and the buttons stand in Roblox's top bar, so the tree gets all of the height below it
+local top = Theme.screen("SkillTop", 6, { ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets })
+local strip = make("Frame", {
+	Name = "Strip",
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(1, 1),
+	Visible = false,
+}, top)
 local sealHold = make("Frame", {
 	AnchorPoint = CENTRE,
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(if COMPACT then OWN / 2 else SIZE.X / 2, if COMPACT then 170 else 330),
 	Size = UDim2.fromOffset(1, 1),
 }, window)
+local sealScale = make("UIScale", {}, sealHold)
 
 local function button(parent: Instance, props: { [string]: any }): TextButton
 	local b = make("TextButton", {
@@ -300,61 +297,32 @@ local function ornament(parent: Instance, y: number, width: number, colour: Colo
 end
 
 ---------------------------------------------------------------- top: who you are and what is next
-local crest = make("Frame", {
-	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(6, 6),
-	Size = UDim2.fromOffset(80, 80),
-	Visible = not COMPACT,
-	ZIndex = 3,
-}, window)
-local crestLight = Art.glow(crest, UDim2.fromOffset(40, 40), 130, GOLD, 0.5, 1)
-trim(Theme.diamond(crest, UDim2.fromOffset(40, 40), 84, NIGHT, 2), BRONZE, 1.5)
-local portrait = Art.circle(crest, Vector2.new(40, 40), 50, { BackgroundColor3 = NIGHT, ZIndex = 3 })
-trim(portrait, GOLD, 2)
-local face = make("ImageLabel", {
-	BackgroundTransparency = 1,
-	Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`,
-	Size = UDim2.fromScale(1, 1),
-}, portrait)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, face)
-local title = heading(window, {
-	TextSize = if COMPACT then 19 else 32,
-	Position = if COMPACT then UDim2.fromOffset(4, 0) else UDim2.fromOffset(98, 12),
-	Size = UDim2.fromOffset(if COMPACT then 270 else 340, if COMPACT then 24 else 36),
-	ZIndex = 3,
+local title = heading(strip, {
+	TextSize = 23,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Position = UDim2.fromOffset(10, 4),
 })
-local points = heading(window, {
+local points = heading(strip, {
 	TextColor3 = GOLD,
-	TextSize = if COMPACT then 16 else 19,
-	TextXAlignment = if COMPACT then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
-	Position = if COMPACT then UDim2.fromOffset(OWN - 144, 0) else UDim2.fromOffset(98, 48),
-	Size = UDim2.fromOffset(if COMPACT then 140 else 340, 24),
-	ZIndex = 3,
+	TextSize = 16,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Position = UDim2.fromOffset(10, 31),
 })
 
-local journey = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0),
-	BackgroundTransparency = 1,
-	Position = if COMPACT then UDim2.fromOffset(OWN / 2, -8) else UDim2.fromOffset(SIZE.X / 2, 4),
-	Size = UDim2.fromOffset(OWN, 84),
-	ZIndex = 3,
-}, window)
+local journey = make("Frame", { BackgroundTransparency = 1, ZIndex = 3 }, strip)
 local nextName = heading(journey, {
-	TextSize = 20,
+	TextSize = 18,
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 2),
-	Size = UDim2.new(1, 0, 0, 24),
-	-- the bars below say the same, a phone has no line to spare
-	Visible = not COMPACT,
+	Size = UDim2.fromScale(1, 1),
 })
 type Meter = { frame: Frame, fill: Frame, text: TextLabel }
 local meters: { Meter } = {}
 for i = 1, 3 do
 	local frame = make("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = NIGHT,
 		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(140, 22),
 		ClipsDescendants = true,
 	}, journey)
 	trim(frame, BRONZE, 1)
@@ -368,200 +336,225 @@ for i = 1, 3 do
 	})
 	meters[i] = { frame = frame, fill = fill, text = text }
 end
-local rise = button(journey, {
+local rise = button(strip, {
 	Name = "Rise",
-	AnchorPoint = Vector2.new(0.5, 0),
+	AnchorPoint = CENTRE,
 	BackgroundColor3 = GOLD,
 	TextColor3 = NIGHT,
-	TextSize = if COMPACT then 18 else 22,
-	Position = UDim2.new(0.5, 0, 0, if COMPACT then 34 else 28),
-	Size = UDim2.fromOffset(280, if COMPACT then 28 else 44),
+	TextSize = 18,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 })
 local riseEdge = trim(rise, WHITE, 2)
-TweenService:Create(
-	riseEdge,
-	TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-	{ Transparency = 0.8 }
-):Play()
+if not GuiService.ReducedMotionEnabled then
+	TweenService:Create(
+		riseEdge,
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Transparency = 0.8 }
+	):Play()
+end
 
 -- two buttons for testing, never in the published game
-local TESTING = RunService:IsStudio() and not COMPACT
-local change = button(window, {
+local change = button(strip, {
 	Name = "ChangeRace",
 	Text = "Change race (test)",
 	TextSize = 14,
-	Position = UDim2.fromOffset(SIZE.X - 370, 16),
-	Size = UDim2.fromOffset(150, 32),
-	Visible = TESTING,
-	ZIndex = 3,
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -184, 0, 4),
+	Size = UDim2.fromOffset(140, 23),
 })
 trim(change, BRONZE, 1)
-local maxed = button(window, {
+local maxed = button(strip, {
 	Name = "MaxTree",
 	Text = "Max everything (test)",
 	TextSize = 14,
-	Position = UDim2.fromOffset(SIZE.X - 370, 52),
-	Size = UDim2.fromOffset(150, 32),
-	Visible = TESTING,
-	ZIndex = 5,
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -184, 0, 30),
+	Size = UDim2.fromOffset(140, 23),
 })
 trim(maxed, GOLD, 1.5)
 maxed.Activated:Connect(function()
 	Net.event("DevMaxTree"):FireServer()
 end)
-local reset = button(window, {
-	Name = "Reset",
-	TextSize = 15,
-	Position = if COMPACT then UDim2.fromOffset(OWN + 10, 0) else UDim2.fromOffset(SIZE.X - 188, 16),
-	Size = UDim2.fromOffset(if COMPACT then 150 else 130, if COMPACT then 40 else 44),
-	ZIndex = 3,
-})
+local reset = button(strip, { Name = "Reset", AnchorPoint = Vector2.new(1, 0), TextSize = 15 })
 trim(reset, BRONZE, 1)
-local close = button(window, {
+local close = button(strip, {
 	Name = "Close",
+	AnchorPoint = Vector2.new(1, 0),
 	Text = "",
-	Position = if COMPACT then UDim2.fromOffset(SIZE.X - 44, 0) else UDim2.fromOffset(SIZE.X - 48, 16),
-	Size = UDim2.fromOffset(44, if COMPACT then 40 else 44),
-	ZIndex = 3,
+	Position = UDim2.new(1, -8, 0, 7),
+	Size = UDim2.fromOffset(44, 44),
 })
 trim(close, BRONZE, 1)
 Glyph.draw(close, "close", 18, CREAM, SLATE)
 
----------------------------------------------------------------- middle: the nine trees
-local heads = make("Frame", {
-	Name = "Heads",
-	BackgroundTransparency = 1,
-	Size = UDim2.fromScale(1, 1),
-	ZIndex = 4,
-}, window)
+---------------------------------------------------------------- middle: the trees on one sheet that zooms and moves
 local view = make("ScrollingFrame", {
 	Name = "Lanes",
+	Active = true,
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(0, VIEW_TOP),
-	Size = UDim2.fromOffset(if COMPACT then OWN + 6 else SIZE.X + 8, VIEW_BOTTOM - VIEW_TOP),
-	CanvasSize = UDim2.fromOffset(0, TALL),
-	ScrollingDirection = Enum.ScrollingDirection.Y,
+	CanvasSize = UDim2.new(),
+	ScrollingDirection = Enum.ScrollingDirection.XY,
 	ScrollBarThickness = 4,
 	ScrollBarImageColor3 = GOLD,
 	ScrollBarImageTransparency = 0.4,
 	ElasticBehavior = Enum.ElasticBehavior.Never,
 	ZIndex = 2,
 }, window) :: ScrollingFrame
+local sheet = make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, view)
+local sheetScale = make("UIScale", {}, sheet)
+local grove = make("Frame", { Name = "Grove", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, sheet)
 
----------------------------------------------------------------- bottom: the skill you picked
+local plan = TreeView.plan(954, 706)
+local zoom = plan.zoom
+local function sheetWide(): number
+	return WIDE + plan.others * 2 * (SIDE + GAP)
+end
+-- the canvas is measured in pixels of the screen, a place on the sheet in its own
+local function lookAt(x: number, y: number)
+	view.CanvasPosition = Vector2.new(
+		TreeView.look(plan.tree.w, sheetWide() * zoom, x * zoom),
+		TreeView.look(plan.tree.h, TALL * zoom, y * zoom)
+	)
+end
+local function lookAtSkill(id: string)
+	local node = nodes[id]
+	if node then
+		lookAt(node.at.X + plan.others * (SIDE + GAP), node.at.Y)
+	end
+end
+
+local zoomButtons: { TextButton } = {}
+local function setZoom(to: number)
+	local box = plan.tree
+	-- what is in the middle stays there
+	local middle = (view.CanvasPosition + Vector2.new(box.w, box.h) / 2) / zoom
+	zoom = math.clamp(to, plan.fit, math.max(TreeView.CLOSEST, plan.fit))
+	local across, down = sheetWide() * zoom, TALL * zoom
+	sheetScale.Scale = zoom
+	sheet.Size = UDim2.fromOffset(sheetWide(), TALL)
+	sheet.Position = UDim2.fromOffset(math.max(0, box.w - across) / 2, math.max(0, box.h - down) / 2)
+	view.CanvasSize = UDim2.fromOffset(math.max(across, 0), math.max(down, 0))
+	view.ScrollBarThickness = if zoom > plan.fit + 0.001 then 4 else 0
+	lookAt(middle.X, middle.Y)
+	-- from far away the names are only dust
+	for _, node in nodes do
+		node.label.Visible = zoom * TreeView.LETTERS >= 11
+	end
+	for i, b in zoomButtons do
+		b.TextTransparency = if (i == 1 and zoom <= plan.fit) or (i == 2 and zoom >= TreeView.CLOSEST) then 0.6 else 0
+	end
+end
+for i, sign in { "-", "+" } do
+	local b = button(window, {
+		Name = if i == 1 then "Further" else "Closer",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 0.15,
+		Text = sign,
+		TextSize = 26,
+		Size = UDim2.fromOffset(44, 44),
+		ZIndex = 4,
+	})
+	trim(b, BRONZE, 1)
+	zoomButtons[i] = b
+	b.Activated:Connect(function()
+		local to = if i == 1 then zoom / 1.35 else zoom * 1.35
+		-- the last step out shows all of it, the first one in can be read
+		if i == 1 and to < math.max(plan.fit * 1.2, TreeView.readable() * 0.95) then
+			to = plan.fit
+		elseif i == 2 and zoom < TreeView.readable() then
+			to = TreeView.readable()
+		end
+		setZoom(to)
+	end)
+end
+
+---------------------------------------------------------------- beside or below: the skill you picked
 local dock = make("Frame", {
 	Name = "Dock",
+	Active = true,
 	BackgroundColor3 = WHITE,
 	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
-	Position = if COMPACT then UDim2.fromOffset(OWN + 12, 48) else UDim2.fromOffset(0, VIEW_BOTTOM + 8),
-	Size = if COMPACT
-		then UDim2.fromOffset(SIZE.X - OWN - 16, SIZE.Y - 52)
-		else UDim2.fromOffset(SIZE.X, SIZE.Y - VIEW_BOTTOM - 10),
 	ZIndex = 4,
 }, window)
+local dockScale = make("UIScale", {}, dock)
 local dockColour = make("UIGradient", { Rotation = 0 }, dock)
 trim(dock, BRONZE, 1.5)
 for _, corner in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
 	local gem = Art.diamond(dock, Vector2.zero, 10, 1, { BackgroundColor3 = BRONZE, ZIndex = 3 })
 	gem.Position = UDim2.fromScale(corner[1], corner[2])
 end
-local sampleLight = Art.glow(
-	dock,
-	UDim2.fromOffset(if COMPACT then 28 else 60, if COMPACT then 28 else 52),
-	if COMPACT then 80 else 150,
-	GOLD,
-	0.6,
-	1
-)
+local sampleLight = Art.glow(dock, UDim2.fromOffset(34, 34), 90, GOLD, 0.6, 1)
 local sampleHold = make("Frame", {
 	AnchorPoint = CENTRE,
 	BackgroundTransparency = 1,
-	Position = if COMPACT then UDim2.fromOffset(28, 28) else UDim2.fromOffset(60, 52),
+	Position = UDim2.fromOffset(34, 34),
 	Size = UDim2.fromOffset(80, 80),
 	ZIndex = 2,
 }, dock)
-make("UIScale", { Scale = if COMPACT then 0.56 else 1 }, sampleHold)
+make("UIScale", { Scale = 0.62 }, sampleHold)
 local sample = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, sampleHold)
 local name = heading(dock, {
-	TextSize = if COMPACT then 18 else 26,
+	TextSize = 20,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-	Position = if COMPACT then UDim2.fromOffset(58, 6) else UDim2.fromOffset(120, 6),
-	Size = UDim2.fromOffset(if COMPACT then 186 else 400, if COMPACT then 22 else 32),
+	Position = UDim2.fromOffset(68, 8),
+	Size = UDim2.new(1, -74, 0, 24),
 })
 local kind = Theme.text(dock, {
 	TextSize = 14,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-	Position = if COMPACT then UDim2.fromOffset(58, 28) else UDim2.fromOffset(120, 38),
-	Size = UDim2.fromOffset(if COMPACT then 186 else 400, 17),
+	Position = UDim2.fromOffset(68, 33),
+	Size = UDim2.new(1, -74, 0, 17),
 })
-local about = Theme.text(dock, {
-	TextColor3 = CREAM,
-	TextSize = 14,
-	FontFace = Theme.BODY,
-	TextWrapped = true,
-	TextYAlignment = Enum.TextYAlignment.Top,
-	Position = UDim2.fromOffset(120, 59),
-	Size = UDim2.fromOffset(400, 38),
-})
-local facts = Theme.text(dock, {
-	TextColor3 = CREAM,
-	TextSize = 14,
-	RichText = true,
-	LineHeight = if COMPACT then 1 else 1.2,
-	Position = UDim2.fromOffset(548, 4),
-	Size = UDim2.fromOffset(330, 94),
-})
-do
-	-- an attack can have eight lines to say, so they scroll. On a phone the sentence scrolls with them
-	local wide = if COMPACT then 238 else 336
-	local reader = make("ScrollingFrame", {
-		Active = true,
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		Position = if COMPACT then UDim2.fromOffset(12, 50) else UDim2.fromOffset(548, 6),
-		ScrollBarImageColor3 = BRONZE,
-		ScrollBarThickness = 4,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Size = UDim2.fromOffset(wide, 92),
-	}, dock)
-	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, reader)
-	for i, text in if COMPACT then { about, facts } else { facts } do
-		text.AutomaticSize = Enum.AutomaticSize.Y
-		text.LayoutOrder = i
-		text.Size = UDim2.fromOffset(wide - 12, 0)
-		text.TextWrapped = true
-		text.Parent = reader
-	end
+local about = Theme.text(dock, { TextColor3 = CREAM, FontFace = Theme.BODY })
+local facts = Theme.text(dock, { TextColor3 = CREAM, RichText = true, LineHeight = 1.15 })
+-- an attack can have eight lines to say, so they scroll, and the sentence with them
+local reader = make("ScrollingFrame", {
+	Active = true,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(),
+	Position = UDim2.fromOffset(14, 66),
+	ScrollBarImageColor3 = BRONZE,
+	ScrollBarThickness = 4,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+}, dock) :: ScrollingFrame
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, reader)
+for i, text in { about, facts } do
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.LayoutOrder = i
+	text.TextWrapped = true
+	text.TextYAlignment = Enum.TextYAlignment.Top
+	text.Parent = reader
 end
 local hint = Theme.text(dock, {
-	TextSize = if COMPACT then 14 else 15,
+	AnchorPoint = Vector2.new(0, 1),
+	TextSize = 14,
 	TextColor3 = MUTED,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Center,
-	Position = if COMPACT then UDim2.fromOffset(8, 142) else UDim2.fromOffset(888, 4),
-	Size = UDim2.fromOffset(if COMPACT then 236 else 336, if COMPACT then 34 else 40),
+	Position = UDim2.new(0, 8, 1, -52),
+	Size = UDim2.new(1, -16, 0, 32),
 })
 local learn = button(dock, {
 	Name = "Unlock",
+	AnchorPoint = Vector2.new(0.5, 1),
 	TextSize = 18,
-	Position = if COMPACT then UDim2.fromOffset(16, 178) else UDim2.fromOffset(946, 48),
-	Size = UDim2.fromOffset(220, if COMPACT then 36 else 44),
+	Position = UDim2.new(0.5, 0, 1, -8),
+	Size = UDim2.fromOffset(220, 40),
 })
 local learnEdge = trim(learn, GOLD, 1.5)
 local slotButtons: { [string]: TextButton } = {}
 for i, slot in SLOTS do
 	slotButtons[slot] = button(dock, {
 		Name = "Slot" .. slot,
+		AnchorPoint = Vector2.new(0.5, 1),
 		Text = slot,
 		TextSize = 17,
-		Position = if COMPACT
-			then UDim2.fromOffset(8 + (i - 1) * 48, 178)
-			else UDim2.fromOffset(946 + (i - 1) * 57, 48),
-		Size = UDim2.fromOffset(if COMPACT then 44 else 49, if COMPACT then 36 else 44),
+		Position = UDim2.new(0.5, (i - 3) * 47, 1, -8),
+		Size = UDim2.fromOffset(44, 40),
 	})
 	trim(slotButtons[slot], BRONZE, 1)
 end
@@ -573,8 +566,6 @@ local notice = make("CanvasGroup", {
 	BorderSizePixel = 0,
 	GroupTransparency = 1,
 	Visible = false,
-	Position = UDim2.fromOffset(if COMPACT then OWN / 2 else SIZE.X / 2, VIEW_BOTTOM - 12),
-	Size = UDim2.fromOffset(if COMPACT then OWN - 16 else 520, 54),
 	ZIndex = 6,
 }, window)
 trim(notice, WARN, 2)
@@ -610,24 +601,8 @@ local function tell(text: string)
 end
 
 ---------------------------------------------------------------- where everything grows
-local function rowY(rank: number): number
-	return TALL - BELOW - 118 - (rank - 1) * BAND
-end
-
 local function place(skill: Skills.Skill, width: number): Vector2
-	local middle = width / 2
-	if skill.path == 0 then
-		return Vector2.new(middle, if skill.rank == 1 then TALL - BELOW else ABOVE)
-	end
-	local out = skill.path - 2
-	-- the crown of the tree is wider than its foot, and no branch grows perfectly straight
-	local spread = width * (0.27 + 0.05 * math.sin(skill.rank / 8 * math.pi))
-	local sway = math.sin(skill.rank * 1.7 + skill.path * 2.1) * width * 0.022
-	local at = Vector2.new(middle + out * spread + sway, rowY(skill.rank) - (if out == 0 then 28 else 0))
-	if skill.twig then
-		return at + Vector2.new(-out * width * 0.115, -66)
-	end
-	return at
+	return Vector2.new(TreeView.at(skill.path, skill.rank, skill.twig == true, width))
 end
 
 local function lookOf(skill: Skills.Skill): Look
@@ -704,11 +679,10 @@ end
 
 local function sizeOf(skill: Skills.Skill): number
 	return if skill.rank == #Ranks
-		then 66
-		elseif skill.kind == "attack" then 46
+		then 62
+		elseif skill.kind == "attack" then 43
 		elseif skill.cost == 0 then 44
-		elseif skill.twig then 26
-		elseif skill.kind == "upgrade" then 32
+		elseif skill.twig then 27
 		else 34
 end
 
@@ -740,11 +714,11 @@ local function pick(id: string)
 end
 
 local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: Color3)
-	local at = place(skill, OWN)
+	local at = place(skill, WIDE)
 	for _, parent in skill.requires do
 		local branch = Art.branch(
 			lane,
-			place(Skills[parent], OWN),
+			place(Skills[parent], WIDE),
 			at,
 			if skill.twig then 1.5 else 2.5,
 			if skill.twig then 6 else 10
@@ -801,7 +775,7 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 	if skill.kind == "upgrade" then
 		numeral = heading(hold, {
 			Text = ROMAN[skill.step] or "",
-			TextSize = 16,
+			TextSize = TreeView.LETTERS,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 5,
@@ -823,26 +797,19 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 		})
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
 	end
-	local big = skill.kind == "attack" or skill.path == 0
-	local drop = if skill.kind == "attack" then size * 0.78 else size * 0.66
+	local alone = skill.path == 0
 	local label = heading(lane, {
-		AnchorPoint = Vector2.new(0.5, 0),
+		-- the root and the god have the sheet beside them for themselves
+		AnchorPoint = if alone then Vector2.new(0, 0.5) else Vector2.new(0.5, 0),
 		Text = if skill.kind == "upgrade" then "" else skill.name,
-		TextSize = if skill.rank == #Ranks
-			then 22
-			elseif COMPACT and skill.twig then 13
-			elseif big and not COMPACT then 17
-			else 15,
+		TextSize = if alone then 21 else TreeView.LETTERS,
 		TextStrokeColor3 = NIGHT,
 		TextStrokeTransparency = 0.25,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(at.X, at.Y + drop),
-		Size = UDim2.fromOffset(
-			if skill.path == 0 then 320 elseif skill.twig then 84 elseif COMPACT then 112 else 130,
-			34
-		),
+		TextXAlignment = if alone then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
+		Position = if alone
+			then UDim2.fromOffset(at.X + size * 0.8, at.Y)
+			else UDim2.fromOffset(at.X, at.Y + size * 0.76),
+		Size = UDim2.fromOffset(if alone then 320 else 160, 22),
 		ZIndex = 6,
 	})
 	nodes[id] = {
@@ -930,7 +897,7 @@ local function buildSideNode(lane: Frame, id: string, skill: Skills.Skill)
 end
 
 local function buildLane(race: string, x: number, own: boolean)
-	local width = if own then OWN else SIDE
+	local width = if own then WIDE else SIDE
 	local tint = tintOf(race)
 	local lane = make("Frame", {
 		Name = race,
@@ -938,7 +905,7 @@ local function buildLane(race: string, x: number, own: boolean)
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(x, 0),
 		Size = UDim2.fromOffset(width, TALL),
-	}, view)
+	}, grove)
 	make("UIGradient", {
 		Color = if own
 			then ColorSequence.new({
@@ -951,50 +918,37 @@ local function buildLane(race: string, x: number, own: boolean)
 		Rotation = 90,
 	}, lane)
 
-	local head = make("Frame", {
-		Name = race,
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(x, VIEW_TOP - 28),
-		Size = UDim2.fromOffset(width, 28),
-	}, heads)
 	if own then
 		for i, path in Trees[race].paths do
-			heading(head, {
+			heading(lane, {
 				AnchorPoint = Vector2.new(0.5, 0),
 				Text = path,
 				TextColor3 = tint:Lerp(CREAM, 0.35),
-				TextSize = if COMPACT then 16 else 20,
+				TextSize = 22,
+				TextStrokeColor3 = NIGHT,
+				TextStrokeTransparency = 0.25,
 				TextXAlignment = Enum.TextXAlignment.Center,
-				Position = UDim2.fromOffset(width / 2 + (i - 2) * width * 0.3, -2),
-				Size = UDim2.fromOffset(130, 24),
+				Position = UDim2.fromOffset(width * (0.5 + (i - 2) * 0.355), 98),
+				Size = UDim2.fromOffset(160, 26),
+				ZIndex = 9,
 			})
 		end
-		if not COMPACT then
-			ornament(head, 25, width, GOLD, 2)
-		end
 	else
-		heading(head, {
+		heading(lane, {
 			Text = Races[race].name,
 			TextColor3 = Color3.fromRGB(146, 160, 176),
-			TextSize = 17,
+			TextSize = TreeView.LETTERS,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Size = UDim2.new(1, 0, 0, 24),
+			Position = UDim2.fromOffset(0, 4),
+			Size = UDim2.new(1, 0, 0, 22),
+			ZIndex = 5,
 		})
-		make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(58, 74, 94),
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(8, 25),
-			Size = UDim2.new(1, -16, 0, 1),
-		}, head)
 	end
 
 	for id, skill in Skills do
 		if skill.race ~= race then
 			continue
 		elseif own then
-			if skill.cost == 0 then
-				selected = id
-			end
 			buildOwnNode(lane, id, skill, tint)
 		else
 			buildSideNode(lane, id, skill)
@@ -1014,7 +968,7 @@ local function buildLane(race: string, x: number, own: boolean)
 			ZIndex = 8,
 		}, lane)
 		for rank = 1, 8 do
-			Art.diamond(rail, Vector2.new(1, rowY(rank) + 60), 8, 1, { BackgroundColor3 = GOLD, ZIndex = 8 })
+			Art.diamond(rail, Vector2.new(1, TreeView.row(rank) - 34), 8, 1, { BackgroundColor3 = GOLD, ZIndex = 8 })
 		end
 	end
 	-- the dark that lifts a little with every rank
@@ -1033,13 +987,12 @@ local function buildLane(race: string, x: number, own: boolean)
 		}),
 	}, dark)
 	veil = dark
-	edge = ornament(lane, 0, OWN - 30, GOLD, 8)
+	edge = ornament(lane, 0, WIDE - 30, GOLD, 8)
 end
 
 local seal: Frame? = nil
 local function build(race: string)
-	view:ClearAllChildren()
-	heads:ClearAllChildren()
+	grove:ClearAllChildren()
 	for _, list in { nodes, lines, marks } :: { any } do
 		table.clear(list)
 	end
@@ -1052,7 +1005,6 @@ local function build(race: string)
 	local tint = if middle then tintOf(race) else MUTED
 	skyColour.Color = ColorSequence.new(SLATE:Lerp(tint, 0.1), NIGHT)
 	dockColour.Color = ColorSequence.new(SLATE:Lerp(tint, 0.1), SLATE)
-	crestLight.ImageColor3 = tint
 	for _, cloud in clouds do
 		cloud.ImageColor3 = tint
 	end
@@ -1065,23 +1017,16 @@ local function build(race: string)
 	}):Play()
 	seal = disc
 	local x = 0
-	local beside = if COMPACT then 0 else 4
+	local beside = plan.others
 	for offset = -beside, beside do
 		buildLane(order[(middle + offset - 1) % #order + 1], x, offset == 0)
-		x += (if offset == 0 then OWN else SIDE) + GAP
+		x += (if offset == 0 then WIDE else SIDE) + GAP
 	end
-end
-
-local function lookAtRank(rank: number)
-	local height = VIEW_BOTTOM - VIEW_TOP
-	local y = if rank >= #Ranks then 0 else rowY(rank) - height * 0.55
-	-- the canvas is measured in real pixels, after the window has been scaled
-	view.CanvasPosition = Vector2.new(0, math.clamp(y, 0, TALL - height) * windowScale.Scale)
 end
 
 -- light that spreads out when a skill wakes up
 local function burst(id: string)
-	local lane, node = view:FindFirstChild(Skills[id].race), nodes[id]
+	local lane, node = grove:FindFirstChild(Skills[id].race), nodes[id]
 	if not lane or not node then
 		return
 	end
@@ -1119,7 +1064,7 @@ local function ceremony(over: string, big: string, under: string, colour: Color3
 		DisplayOrder = 20,
 		ScreenInsets = Enum.ScreenInsets.None,
 	}, player:WaitForChild("PlayerGui"))
-	local sheet = make("CanvasGroup", {
+	local banner = make("CanvasGroup", {
 		AnchorPoint = CENTRE,
 		BackgroundColor3 = WHITE,
 		BorderSizePixel = 0,
@@ -1133,13 +1078,13 @@ local function ceremony(over: string, big: string, under: string, colour: Color3
 			ColorSequenceKeypoint.new(0.5, colour:Lerp(NIGHT, 0.72)),
 			ColorSequenceKeypoint.new(1, NIGHT),
 		}),
-	}, sheet)
-	Art.glow(sheet, UDim2.fromScale(0.5, 0.5), 620, colour, 0.35, 1)
+	}, banner)
+	Art.glow(banner, UDim2.fromScale(0.5, 0.5), 620, colour, 0.35, 1)
 	for _, y in { 10, 198 } do
-		ornament(sheet, y, 1100, GOLD, 2)
+		ornament(banner, y, 1100, GOLD, 2)
 	end
 	local function row(text: string, shade: Color3, size: number, y: number): TextLabel
-		return heading(sheet, {
+		return heading(banner, {
 			Text = text,
 			TextColor3 = shade,
 			TextSize = size,
@@ -1153,11 +1098,11 @@ local function ceremony(over: string, big: string, under: string, colour: Color3
 	row(over, GOLD, 24, 44)
 	local swell = make("UIScale", { Scale = 1.4 }, row(big, CREAM, 72, 100))
 	row(under, CREAM, 24, 160)
-	TweenService:Create(sheet, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
+	TweenService:Create(banner, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
 	TweenService:Create(swell, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
 	task.delay(2.6, function()
-		local out = TweenService:Create(sheet, TweenInfo.new(0.5), { GroupTransparency = 1 })
+		local out = TweenService:Create(banner, TweenInfo.new(0.5), { GroupTransparency = 1 })
 		out.Completed:Once(function()
 			layer:Destroy()
 		end)
@@ -1416,10 +1361,9 @@ local function paintJourney(p: Progression.Profile)
 	nextName.Text = if not chosen
 		then "Choose a race first"
 		elseif not goal then "There is nobody left above you"
-		elseif can then "You are ready"
-		else `Next rank: {goal.name}`
+		else ""
 	if can and goal then
-		rise.Text = `Rise to {SkillTree.title(p.race, p.skills.rank + 1)}`
+		rise.Text = if rise.Size.X.Offset < 210 then "Rise" else `Rise to {SkillTree.title(p.race, p.skills.rank + 1)}`
 	end
 	local rows: { { any } } = {}
 	if chosen and goal and not can then
@@ -1439,9 +1383,10 @@ local function paintJourney(p: Progression.Profile)
 		local row = rows[i]
 		meter.frame.Visible = row ~= nil
 		if row then
-			local wide = if #rows == 1 then 300 elseif COMPACT then 136 else 144
+			local room = journey.Size.X.Offset
+			local wide = math.min(300, (room + 8) / #rows - 8)
 			meter.frame.Size = UDim2.fromOffset(wide, 22)
-			meter.frame.Position = UDim2.new(0.5, (i - 1) * (wide + 8) - (#rows * (wide + 8) - 8) / 2, 0, 34)
+			meter.frame.Position = UDim2.new(0.5, (i - 1) * (wide + 8) - (#rows * (wide + 8) - 8) / 2, 0.5, 0)
 			local done = row[2] >= row[3]
 			meter.fill.Size = UDim2.fromScale(math.clamp(row[2] / row[3], 0, 1), 1)
 			meter.fill.BackgroundColor3 = if done then Color3.fromRGB(150, 112, 44) else tint:Lerp(NIGHT, 0.5)
@@ -1450,7 +1395,7 @@ local function paintJourney(p: Progression.Profile)
 	end
 	if veil and edge then
 		-- everything above the last open rank lies in the dark
-		local y = if not goal then 0 elseif p.skills.rank == #Ranks - 1 then 168 else rowY(p.skills.rank) - 96
+		local y = if not goal then 0 elseif p.skills.rank == #Ranks - 1 then 94 else TreeView.row(p.skills.rank) - 34
 		veil.Size = UDim2.new(1, 0, 0, y)
 		edge.Position = UDim2.new(0.5, 0, 0, y)
 		veil.Visible, edge.Visible = goal ~= nil, goal ~= nil
@@ -1481,10 +1426,17 @@ function refresh()
 	if not window.Visible then
 		return
 	end
-	local fresh = builtFor ~= p.race
+	local fresh = builtFor ~= p.race or builtOthers ~= plan.others
 	if fresh then
+		local kept = if builtFor == p.race then selected else nil
 		build(p.race)
-		lookAtRank(p.skills.rank)
+		builtOthers = plan.others
+		if kept then
+			selected = kept
+		else
+			selected = TreeView.opens(p.skills, p.race, p.level)
+		end
+		setZoom(zoom)
 	end
 	local chosen = Races[p.race] ~= nil
 	title.Text = if chosen then SkillTree.title(p.race, p.skills.rank) else "No race yet"
@@ -1499,10 +1451,140 @@ function refresh()
 	end
 end
 
--- small lights run up every branch you own
-RunService.PreRender:Connect(function()
+-- the first skill that can be learned, in the middle of the box
+local function open()
+	local p = character
+	if not p or not Races[p.race] then
+		return
+	end
+	selected = TreeView.opens(p.skills, p.race, p.level) or selected
+	refresh()
+	setZoom(plan.zoom)
+	local id: string? = selected
+	if id then
+		lookAtSkill(id)
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		-- after Screens has picked something of its own
+		task.defer(function()
+			local node = selected and nodes[selected]
+			if window.Visible and node then
+				GuiService.SelectedObject = node.hold
+			end
+		end)
+	end
+end
+
+local function arrange()
+	local size = Theme.view()
+	plan = TreeView.plan(size.X, size.Y - Theme.TOP_BAR)
+	local box, panel, scale = plan.tree, plan.panel, plan.scale
+	view.Position, view.Size = UDim2.fromOffset(box.x, box.y), UDim2.fromOffset(box.w, box.h)
+	sealHold.Position = UDim2.fromOffset(box.x + box.w / 2, box.y + box.h / 2)
+	sealScale.Scale = math.min(box.w, box.h) / 640
+	dock.Position = UDim2.fromOffset(panel.x, panel.y)
+	dock.Size = UDim2.fromOffset(panel.w / scale, panel.h / scale)
+	dockScale.Scale = scale
+	local across, down = panel.w / scale - 28, panel.h / scale - 154
+	reader.Size = UDim2.fromOffset(across, math.max(down, 18))
+	for _, text in { about, facts } do
+		text.Size = UDim2.fromOffset(across - 10, 0)
+		text.TextSize = if across > 260 then 15 else 14
+	end
+	notice.Position = UDim2.fromOffset(box.x + box.w / 2, box.y + box.h - 10)
+	notice.Size = UDim2.fromOffset(math.min(box.w - 16, 520), 54)
+	for i, b in zoomButtons do
+		b.Position = UDim2.fromOffset(box.x + box.w - 6 - (2 - i) * 50, box.y + 6)
+		b.Visible = plan.fit < TreeView.readable()
+	end
+
+	-- the top bar right of Roblox's buttons. A phone held upright has no room there for more than a name
+	local room = size.X - HudLayout.ROBLOX
+	local low = plan.journey
+	local slim = room < 340
+	local ends = if slim then 60 else 176
+	local words = if low then room - ends - 10 else 220
+	title.Size, points.Size = UDim2.fromOffset(words, 26), UDim2.fromOffset(words, 20)
+	reset.Parent = if slim then window else strip
+	reset.Position = if slim then UDim2.new(1, -8, 0, 2) else UDim2.new(1, -60, 0, 7)
+	reset.Size = UDim2.fromOffset(if slim then 90 else 108, if slim then 24 else 44)
+	local tests = RunService:IsStudio() and room > 1150
+	change.Visible, maxed.Visible = tests, tests
+	if tests then
+		ends += 156
+	end
+	if low then
+		journey.Parent = window
+		journey.Position = UDim2.fromOffset(low.x, low.y)
+		journey.Size = UDim2.fromOffset(low.w - (if slim then 98 else 0), low.h)
+		-- a rank is waiting, so nobody misses the bars it stands on
+		rise.Parent = window
+		rise.Position = UDim2.fromOffset(low.x + journey.Size.X.Offset / 2, low.y + 12)
+		rise.Size = UDim2.fromOffset(math.min(300, journey.Size.X.Offset), 26)
+	else
+		journey.Parent = strip
+		journey.Position = UDim2.fromOffset(words + 20, 0)
+		journey.Size = UDim2.fromOffset(room - words - 30 - ends, 58)
+		rise.Parent = strip
+		rise.Position = UDim2.fromOffset(words + 20 + journey.Size.X.Offset / 2, 29)
+		rise.Size = UDim2.fromOffset(math.min(300, journey.Size.X.Offset), 44)
+	end
+	refresh()
+	setZoom(plan.zoom)
+	if selected then
+		lookAtSkill(selected)
+	end
+end
+Theme.onDevice(arrange)
+
+-- the empty part of the sheet can be dragged with the mouse, a finger does it without help
+local grip: Vector2? = nil
+view.InputBegan:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		grip = Vector2.new(input.Position.X, input.Position.Y)
+	end
+end)
+UserInputService.InputChanged:Connect(function(input: InputObject)
+	if grip and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local now = Vector2.new(input.Position.X, input.Position.Y)
+		view.CanvasPosition += grip - now
+		grip = now
+	end
+end)
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		grip = nil
+	end
+end)
+local pinched = 1
+UserInputService.TouchPinch:Connect(function(_, spread: number, _, state: Enum.UserInputState)
 	if not window.Visible then
 		return
+	elseif state == Enum.UserInputState.Begin then
+		pinched = zoom
+	end
+	setZoom(pinched * spread)
+end)
+-- nobody walks behind this window (Screens.still), so the walking keys move the tree
+local steering = make("InputContext", { Name = "TreeSteering", Enabled = false, Priority = 5000, Sink = true }, script)
+local steer = make("InputAction", { Name = "TreePan", Type = Enum.InputActionType.Direction2D }, steering)
+make("InputBinding", {
+	Up = Enum.KeyCode.W,
+	Down = Enum.KeyCode.S,
+	Left = Enum.KeyCode.A,
+	Right = Enum.KeyCode.D,
+}, steer)
+make("InputBinding", { KeyCode = Enum.KeyCode.Thumbstick2 }, steer)
+local PACE = 900
+
+-- small lights run up every branch you own
+RunService.PreRender:Connect(function(dt: number)
+	if not window.Visible then
+		return
+	end
+	local push = steer:GetState()
+	if typeof(push) == "Vector2" and push.Magnitude > 0.15 then
+		view.CanvasPosition += Vector2.new(push.X, -push.Y) * PACE * dt
 	end
 	local now = os.clock()
 	for i, line in lines do
@@ -1549,9 +1631,9 @@ reset.Activated:Connect(function()
 	refresh()
 end)
 change.Activated:Connect(function()
-	local open = player:FindFirstChild("OpenRaceSelect") :: BindableEvent?
-	if open then
-		open:Fire()
+	local chooser = player:FindFirstChild("OpenRaceSelect") :: BindableEvent?
+	if chooser then
+		chooser:Fire()
 	end
 end)
 close.Activated:Connect(function()
@@ -1559,12 +1641,10 @@ close.Activated:Connect(function()
 end)
 
 window:GetPropertyChangedSignal("Visible"):Connect(function()
-	sky.Visible = window.Visible
+	sky.Visible, strip.Visible, steering.Enabled = window.Visible, window.Visible, window.Visible
+	grip = nil
 	if window.Visible then
-		refresh()
-		if character then
-			lookAtRank(character.skills.rank)
-		end
+		open()
 	end
 end)
 
@@ -1590,7 +1670,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 			local race = data.character.race
 			ceremony("You have risen", SkillTree.title(race, rank), Ranks[rank].line, tintOf(race))
 		end
-		lookAtRank(rank)
+		open()
 	end
 end)
 Net.event("NewGod").OnClientEvent:Connect(function(who: string, race: string)

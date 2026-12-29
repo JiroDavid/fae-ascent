@@ -67,7 +67,7 @@ local side = make("Frame", {
 	Position = UDim2.fromScale(1, 0),
 	Size = UDim2.new(0, SIDE, 1, 0),
 }, sheet.body)
-local BUTTON = if compact then 42 else 52
+local BUTTON = if compact then 40 else 52
 -- a phone scrolls the words, the button stays
 local words = make("ScrollingFrame", {
 	Active = true,
@@ -88,14 +88,14 @@ local function lineOf(high: number, props: { [string]: any }): TextLabel
 end
 local name = lineOf(if compact then 26 else 34, { TextSize = if compact then 22 else 30 })
 local role = lineOf(20, { FontFace = Theme.LABEL, TextColor3 = Theme.soft, TextSize = 16 })
-y += 4
-local about = lineOf(if compact then 56 else 68, {
+y += if compact then 0 else 4
+local about = lineOf(if compact then 54 else 68, {
 	FontFace = Theme.BODY,
 	TextSize = if compact then 14 else 15,
 	TextWrapped = true,
 	TextYAlignment = Enum.TextYAlignment.Top,
 })
-y += 4
+y += if compact then 0 else 4
 
 -- the five skills as they will stand on the screen
 type Rune = { hold: TextButton, edge: UIStroke, name: string }
@@ -230,22 +230,25 @@ for _, id in ids do
 	local left = if compact then 50 else 0
 	local align = if compact then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 	Theme.text(card, {
-		Position = if compact then UDim2.new(0, left, 0.5, -19) else UDim2.new(0, 0, 0.7, -2),
+		Position = if compact then UDim2.new(0, left, 0.5, -11) else UDim2.new(0, 0, 0.7, -2),
 		Size = UDim2.new(1, -left, 0, 22),
 		Text = race.name,
 		TextSize = if compact then 16 else 20,
 		TextXAlignment = align,
 	})
-	Theme.text(card, {
-		FontFace = Theme.LABEL,
-		Position = if compact then UDim2.new(0, left, 0.5, 1) else UDim2.new(0, 0, 0.7, 20),
-		Size = UDim2.new(1, -left, 0, 18),
-		Text = race.role,
-		TextColor3 = Theme.soft,
-		TextSize = 14,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		TextXAlignment = align,
-	})
+	-- a phone has no room for it here, it stands beside the cards
+	if not compact then
+		Theme.text(card, {
+			FontFace = Theme.LABEL,
+			Position = UDim2.new(0, 0, 0.7, 20),
+			Size = UDim2.new(1, 0, 0, 18),
+			Text = race.role,
+			TextColor3 = Theme.soft,
+			TextSize = 14,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextXAlignment = align,
+		})
+	end
 	card.Activated:Connect(function()
 		selected = id
 		show()

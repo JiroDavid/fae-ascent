@@ -261,6 +261,9 @@ function pages.Make(c, p, add)
 	return if #recipes == 0 then "I have nothing more to make for you today." else Npcs[c.npc].greeting
 end
 
+-- the lowest a sheet of a talk gets
+local SHORTEST = 140
+
 -- another page begins at its top, with nothing chosen
 local function leaf(c: Counter, page: Page)
 	c.page, c.open, c.fresh = page, nil, not c.sheet.compact
@@ -315,6 +318,13 @@ local function show()
 		end
 	end)
 	c.tops = tops
+	-- the list begins under what is said, and the sheet ends under the list
+	local size = c.words.TextSize
+	local lines = math.max(1, math.ceil(#c.words.Text * size * 0.42 / (c.sheet.size.X - 4)))
+	local high = math.ceil(lines * size * 1.35) + 8
+	c.words.Size = UDim2.new(1, -4, 0, high)
+	c.list.Position, c.list.Size = UDim2.fromOffset(0, high + 4), UDim2.new(1, 8, 1, -high - 4)
+	c.sheet.resize(math.max(SHORTEST, high + 4 + top + 6))
 	if order == 0 then
 		Rows.heading(c.list, 1, "Nothing here today")
 	end

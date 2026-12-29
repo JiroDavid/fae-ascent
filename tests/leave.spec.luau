@@ -57,11 +57,18 @@ return {
 				["Quests.client"] = "Screens.show(c.sheet.window, false, whereIs(npc))",
 				["FerryMenu"] = "Screens.show(sheet.window, false, Vector3.new(here.post[1]",
 				["NpcTalk.client"] = "Screens.show(box, false, ",
-				["Drinks.client"] = "Screens.show(box, false, at)",
+				["Drinks.client"] = "Screens.show(sheet.window, false, at)",
 			}
 		do
 			assert(has(client(name), call), name)
 		end
+	end,
+	["only losing health is a blow"] = function()
+		local function at(health: number, most: number?): Leave.State
+			return { far = nil, health = health, most = most or 100, air = 0 }
+		end
+		assert(Leave.hit(at(100), at(88)) and not Leave.hit(at(88), at(100)) and not Leave.hit(at(100), at(100)))
+		assert(not Leave.hit(at(100), at(80, 80)), "other armour is no blow")
 	end,
 	["what hides the world holds the player still"] = function()
 		for _, name in { "RaceSelect.client", "SkillTree.client" } do

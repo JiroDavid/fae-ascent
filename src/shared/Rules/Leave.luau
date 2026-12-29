@@ -1,6 +1,7 @@
 --!strict
 -- when a window that belongs to somebody or to a place closes by itself: the player walked off, was hit, fell, or the
--- other one is gone. client/Screens asks while such a window is open; the bag, the map and the like belong to nobody
+-- other one is gone. client/Screens asks while such a window is open; the bag, the map and the like belong to nobody.
+-- A window that hides the world closes on a blow, whoever it belongs to: nobody can defend himself behind it
 
 local Leave = {}
 
@@ -19,6 +20,11 @@ Leave.MORE = 4
 -- a kerb or one hop on the spot is no fall
 Leave.AIR = 0.7
 
+-- a blow. Other armour changes the most and takes health with it, that is none
+function Leave.hit(before: State, now: State): boolean
+	return now.health < before.health - 0.5 and now.most == before.most
+end
+
 -- how far the player may go, from how far off the window was opened
 function Leave.limit(opened: number?): number
 	return math.max(Leave.FAR, (opened or 0) + Leave.MORE)
@@ -29,8 +35,7 @@ function Leave.why(before: State, now: State, limit: number): string?
 		return "gone"
 	elseif now.far > limit then
 		return "far"
-	-- other armour changes the most and takes health with it, that is no blow
-	elseif now.health < before.health - 0.5 and now.most == before.most then
+	elseif Leave.hit(before, now) then
 		return "hit"
 	elseif now.air >= Leave.AIR then
 		return "fall"

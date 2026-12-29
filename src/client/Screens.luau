@@ -1,7 +1,7 @@
 --!strict
 -- one big window at a time, so menus never stack and UIOpen always matches what is on screen. Nothing else sets it: the
 -- movement keeps its jumps, rolls and dashes back while it is true. Walking goes on behind a window, except behind one that
--- hides the world (Screens.still); on touch the stick is gone while any window is open
+-- hides the world (Screens.still): there he stands, and a blow closes it. On touch the stick is gone while any window is open
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local Leave = require(ReplicatedStorage:WaitForChild("Shared").Rules.Leave)
 local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local TopLine = require(script.Parent:WaitForChild("TopLine"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
@@ -209,6 +210,11 @@ end
 -- a window can belong to somebody: a part of him, or a place. It closes when the player leaves, see Rules/Leave
 export type Whose = BasePart | Vector3
 local whose: Whose? = nil
+-- windows that hide the world: nobody walks where he cannot see
+local stills: { [GuiObject]: boolean } = {}
+function Screens.still(window: GuiObject)
+	stills[window] = true
+end
 local watch: RBXScriptConnection? = nil
 local LOOK = 0.1
 
@@ -236,7 +242,9 @@ local function belong(to: Whose?)
 		watch = nil
 	end
 	whose = to
-	if not to then
+	-- a locked one is the first choice of a race, that stays
+	local blind = current ~= nil and not locked and stills[current] == true
+	if not to and not blind then
 		return
 	end
 	local before = stateNow(0)
@@ -249,37 +257,33 @@ local function belong(to: Whose?)
 		end
 		local now = stateNow(before.air + wait)
 		wait = 0
-		if Leave.why(before, now, limit) and current then
+		if to and Leave.why(before, now, limit) and current then
 			Screens.hide(current)
+		elseif not to and Leave.hit(before, now) and current then
+			Screens.hide(current)
+			TopLine.say("You were hit, the window closed", Theme.danger, 3)
 		end
 		before = now
 	end)
 end
 
--- windows that hide the world: nobody walks where he cannot see
-local stills: { [GuiObject]: boolean } = {}
-function Screens.still(window: GuiObject)
-	stills[window] = true
-end
-local wanted, held = false, false
+-- Roblox's own control scripts have changed the way they are switched off more than once, and each time he walked on behind
+-- the window. So he is told to stand right after they have told him where to go, on every frame
+local STAND = "StandBehindWindow"
+local held = false
 local function hold(on: boolean)
-	if wanted == on then
+	if held == on then
 		return
 	end
-	wanted = on
-	task.spawn(function()
-		-- the first window of a new player can be here before Roblox's own scripts are
-		local scripts = player:WaitForChild("PlayerScripts", 20)
-		local module = scripts and scripts:WaitForChild("PlayerModule", 20)
-		if not module or held == wanted then
-			return
-		end
-		local controls = (require :: any)(module):GetControls()
-		held = wanted
-		if held then
-			controls:Disable()
-		else
-			controls:Enable()
+	held = on
+	if not on then
+		RunService:UnbindFromRenderStep(STAND)
+		return
+	end
+	RunService:BindToRenderStep(STAND, Enum.RenderPriority.Input.Value + 1, function()
+		local char = player.Character
+		if char and char:FindFirstChildOfClass("Humanoid") then
+			player:Move(Vector3.zero, false)
 		end
 	end)
 end

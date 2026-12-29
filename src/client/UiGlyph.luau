@@ -209,6 +209,16 @@ local DRAW: { [string]: (Instance, Color3, Color3) -> () } = {
 		end
 		bar(parent, 0, 6, 5, 6, 0, back)
 	end,
+	-- a tankard with foam on it
+	cup = function(parent, colour, back)
+		ring(parent, 6, 2, 11, 2.6, colour)
+		bar(parent, -2, 2.5, 13, 15, 0, colour)
+		bar(parent, -4.5, 3.5, 2, 8, 0, back)
+		bar(parent, 0.5, 3.5, 2, 8, 0, back)
+		for x = -1, 1 do
+			disc(parent, x * 5 - 2, -6, 7, colour)
+		end
+	end,
 	eclipse = function(parent, colour, back)
 		ring(parent, 0, 0, 20, 2, colour)
 		disc(parent, 0, 0, 11, colour)

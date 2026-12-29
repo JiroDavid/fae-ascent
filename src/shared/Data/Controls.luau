@@ -176,6 +176,14 @@ local rows: { Row } = {
 		files = { "src/client/SkillTree.client.luau" },
 	},
 	{
+		name = "Move the skill tree",
+		keys = { "W", "A", "S", "D" },
+		pad = { "Thumbstick2" },
+		when = "window",
+		shares = "nobody walks while the skill tree hides the world",
+		files = { "src/client/SkillTree.client.luau" },
+	},
+	{
 		name = "Quests",
 		keys = { "Y" },
 		pad = {},

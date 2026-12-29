@@ -11,47 +11,40 @@ local NpcLines = require(ReplicatedStorage.Shared.Data.NpcLines)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Screens = require(script.Parent:WaitForChild("Screens"))
-local Theme = require(script.Parent.Theme)
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
 
-local gui = Theme.make(
-	"ScreenGui",
-	{ Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6 },
-	player:WaitForChild("PlayerGui")
-)
+local gui = Theme.screen("NpcTalk", 6)
 local box = Theme.panelFrame(gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -200),
-	Size = UDim2.fromOffset(480, 140),
+	Size = UDim2.fromOffset(480, 168),
 	Active = true,
 	Visible = false,
 })
 Theme.fit(gui)
-local nameLabel = Theme.text(
-	box,
-	{ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 20), TextSize = 17, TextColor3 = Theme.accent }
-)
+local nameLabel = Theme.text(box, {
+	Position = UDim2.fromOffset(20, 12),
+	Size = UDim2.new(1, -40, 0, 24),
+	TextColor3 = Theme.accent,
+	TextSize = 20,
+})
 local lineLabel = Theme.text(box, {
-	Position = UDim2.fromOffset(16, 36),
-	Size = UDim2.new(1, -32, 0, 64),
+	FontFace = Theme.QUOTE,
+	Position = UDim2.fromOffset(20, 40),
+	Size = UDim2.new(1, -40, 0, 68),
+	TextSize = 18,
 	TextWrapped = true,
 	TextYAlignment = Enum.TextYAlignment.Top,
-	Font = Enum.Font.Gotham,
-	TextSize = 15,
 })
-local nextButton = Theme.make("TextButton", {
+local nextButton = Theme.button(box, "go", {
+	Name = "Next",
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -12, 1, -10),
-	Size = UDim2.fromOffset(96, 26),
-	BackgroundColor3 = Theme.accent,
-	Font = Enum.Font.GothamBold,
-	TextSize = 14,
-	TextColor3 = Color3.new(1, 1, 1),
+	Position = UDim2.new(1, -26, 1, -10),
+	Size = UDim2.fromOffset(112, 44),
 	Text = "Next",
-	AutoButtonColor = true,
-}, box)
-Theme.make("UICorner", { CornerRadius = UDim.new(0, 4) }, nextButton)
+})
 
 local talking: Cast.Named? = nil
 local talkingName = ""

@@ -25,6 +25,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Bag | B | DPadLeft | always | yes |
 | Attributes | U | - | combat on | |
 | Skill tree | K | - | combat on | |
+| Move the skill tree | W, A, S, D | Thumbstick2 | the skill tree is open; nobody walks then | |
 | Quests | Y | - | quests on | |
 | Map | M | - | always | |
 | Menu | G | DPadRight | always | yes |
@@ -50,6 +51,16 @@ Prompts borrow three buttons of the fight: D-pad up, X and Y. `client/PadKeys.lu
 A keyboard and a phone borrow nothing: their prompts stay up in a fight, so on a keyboard each needs a key of its own.
 
 The bag and the menu have a button; the skill tree, attributes, quests and map are reached from there with L1 and R1.
+
+## Walking while a window is open
+
+- The bag, attributes, quests, map, menu, a talk, a shop, a counter and the ferry leave the world visible: keys and stick
+  keep walking. On touch the stick is gone while any window is open.
+- The skill tree and the choice of a race hide the world, so nobody walks: keys, stick and touch all stop. In the skill
+  tree W, A, S, D and the right stick move the tree instead, the left stick and the D-pad move from skill to skill.
+- The tree can also be dragged with the mouse or a finger. Where it does not fit as a whole, two stones or two fingers
+  bring it closer and further.
+- A blow closes the skill tree, with "You were hit, the window closed" at the top. The first choice of a race stays open.
 
 ## Sprint on a phone
 
@@ -86,4 +97,6 @@ Only a gamepad in hand can show these; the tests check the rule and the lists, n
 1. That a press on a prompt never sets off the skill as well, in either order (0.15 seconds of care on both sides).
 2. That X, Y and D-pad up show the right picture on the prompt.
 3. That closing a window with B does not cast the skill on B.
-4. That a thumb on a real phone reaches 95% without trying, and does not sprint when it only wants to walk.
+4. That nobody walks behind the skill tree in the real game with keys, stick and thumb, and that a blow closes it.
+5. That two fingers on the tree bring it closer without choosing a skill.
+6. That a thumb on a real phone reaches 95% without trying, and does not sprint when it only wants to walk.

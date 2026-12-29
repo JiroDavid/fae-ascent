@@ -30,6 +30,8 @@ for _, name in
 		"InputBegan",
 		"InputEnded",
 		"InputChanged",
+		"TouchPinch",
+		"PromptTriggered",
 		"ChildAdded",
 		"ChildRemoved",
 		"DescendantAdded",
@@ -527,6 +529,12 @@ methods.GetGuiInset = function()
 	return V2.new(0, device.top), V2.new(0, 0)
 end
 methods.SetCoreGuiEnabled = function() end
+methods.BindToRenderStep = function(_, name, _, step)
+	scenes.steps[name] = step
+end
+methods.UnbindFromRenderStep = function(_, name)
+	scenes.steps[name] = nil
+end
 methods.GetCoreGuiEnabled = function()
 	return true
 end
@@ -537,6 +545,16 @@ methods.GetInstanceAddedSignal = function()
 	return signal()
 end
 methods.GetInstanceRemovedSignal = methods.GetInstanceAddedSignal
+methods.FindFirstAncestorOfClass = function(self, class)
+	local up = self.Parent
+	while up and up.ClassName ~= class do
+		up = up.Parent
+	end
+	return up
+end
+methods.GetServerTimeNow = function()
+	return 1000
+end
 methods.Raycast = function()
 	return nil
 end
@@ -827,6 +845,9 @@ local stage = {
 	vector = roblox.Vector3.new,
 	size = V2.new,
 	new = new,
+	steps = function()
+		return scenes.steps
+	end,
 }
 task.wait(0.05)
 local steps = 0

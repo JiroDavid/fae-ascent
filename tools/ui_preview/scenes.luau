@@ -2,11 +2,15 @@
 local scenes = { sent = {} }
 
 -- screen, notch at each side, top bar and home bar, from the Studio Device Simulator presets
+scenes.steps = {}
 scenes.devices = {
 	phone = { width = 800, height = 360, side = 47, top = 58, bottom = 21, input = "Touch" },
 	tablet = { width = 1180, height = 820, side = 0, top = 58, bottom = 0, input = "Touch" },
 	laptop = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
 	desktop = { width = 1920, height = 1080, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
+	-- on their side and upright
+	low = { width = 640, height = 360, side = 0, top = 58, bottom = 0, input = "Touch" },
+	upright = { width = 390, height = 844, side = 0, top = 58, bottom = 34, input = "Touch" },
 	iphone = { width = 874, height = 402, side = 62, top = 58, bottom = 21, input = "Touch" },
 	fire = { width = 960, height = 600, side = 0, top = 58, bottom = 0, input = "Touch" },
 	-- a Studio window with its panels open
@@ -135,7 +139,7 @@ local function kit(stage)
 	bar.combo(7, 0.7, true, 1240)
 end
 
-local ALL = { "Hud", "Hero", "Menu", "Inventory", "Quests", "SkillTree", "RaceSelect" }
+local ALL = { "Hud", "Hero", "Menu", "Inventory", "Quests", "SkillTree", "RaceSelect", "Drinks" }
 scenes.list = {
 	hudonly = {
 		scripts = { "Hud", "MenuBar" },
@@ -320,6 +324,47 @@ for _, npc in { "blacksmith", "elf_weaver", "cook", "tamsin", "selune" } do
 end
 
 screen("hero", "Hero")
+scenes.list.drinks = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		local counter = stage.new("Part", { Name = "Counter", Parent = stage.workspace })
+		counter.Position = stage.workspace.Jiro.HumanoidRootPart.Position
+		local rows = {}
+		for _, id in { "ember_ale", "runewine", "hot_broth", "dewleaf_tea" } do
+			local drink = stage.shared("Data/Drinks")[id]
+			table.insert(
+				rows,
+				{ id = id, name = drink.name, price = drink.price, text = drink.text, kind = drink.kind }
+			)
+		end
+		stage.remote("DrinkMenu").OnClientEvent:Fire(counter, rows)
+		stage.wait(0.1)
+	end,
+}
+-- somebody of the town with the longest line there is
+scenes.list.chat = {
+	scripts = { "NpcTalk", table.unpack(ALL) },
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		local who, most = nil, 0
+		local npcs, named = stage.shared("Data/Npcs"), stage.shared("Data/NpcLines").named
+		for id, lines in named do
+			if not npcs[id] and stage.shared("Data/NpcCast").byId[id] and #lines[1] > most then
+				who, most = id, #lines[1]
+			end
+		end
+		local model = stage.new("Model", { Name = who, Parent = stage.workspace })
+		local root = stage.new("Part", { Name = "HumanoidRootPart", Parent = model })
+		root.Position = stage.workspace.Jiro.HumanoidRootPart.Position
+		local prompt = stage.new("ProximityPrompt", { Parent = root })
+		prompt:SetAttribute("NpcId", who)
+		stage.service("ProximityPromptService").PromptTriggered:Fire(prompt, stage.player)
+		stage.wait(0.1)
+	end,
+}
 scenes.list.ferry = {
 	scripts = ALL,
 	attributes = FIGHT,
@@ -535,6 +580,11 @@ scenes.list.leave = {
 		root.Position = home - stage.vector(60, 0, 0)
 		run(2)
 		assert(open() == true, "the bag belongs to nobody and stays")
+		stage.press("Skills")
+		assert(open() == true and stage.steps().StandBehindWindow, "nobody walks behind the skill tree")
+		stage.hurt(12)
+		run(0.3)
+		assert(open() == false and not stage.steps().StandBehindWindow, "a blow closes the skill tree")
 	end,
 }
 -- everything the hud can show at once, for render.py to look for pieces that touch

@@ -90,7 +90,7 @@ than 14 studs away (at the ferry 4 more than where it was opened), is hit, falls
 rules are in `Rules/Leave`. Bag, attributes, skills, quests, map and menu belong to nobody and stay.
 Only `Screens` sets the player attribute `UIOpen`, always true or false: no jump, roll, dash or attack starts while it is true.
 Walking goes on behind a window. Behind the skill tree and the choice of a race it does not (`Screens.still`), they hide the
-world. On touch the stick is gone while any window is open.
+world. A blow closes the skill tree and a line at the top says so. On touch the stick is gone while any window is open.
 
 ## Keys
 
@@ -162,6 +162,8 @@ on again after everything is learned starts over. Whoever already had a level or
   a mesh of `art/items` for materials, meals, drinks and story items (docs/ITEMS.md), a weapon, an outfit or belt piece on the player's own body, a temper on the weapon in his hand. Lists show still pictures;
   only the selected item gets `turns = true`, and a new one stops the one before it. Armour has no model yet, so it keeps its glyph.
 - A row with `pick` opens on a press (`open`): large picture, all of its text. What a thing costs is never cut off, open or not.
+- `Rules/TreeView` places the skill tree for a window of any size: the whole height, the panel beside it or below it, and
+  the zoom at which its names can be read. `tests/treeview.spec.luau` walks through the sizes.
 - `SkillBar`, `BossBar`, `FerryMenu`, `IslandMap`: how to use each stands in its first lines.
 
 ## Testing in Studio
