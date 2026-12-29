@@ -3,7 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Land = require(ReplicatedStorage.Shared.Data.Land)
-local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
+local Map = require(ReplicatedStorage.Shared.Data.OldFloor)
 local Village = require(ReplicatedStorage.Shared.Data.Village)
 local Kit = require(script.Parent.Kit)
 

@@ -1,39 +1,99 @@
 --!strict
--- Floor 1 as data: the world builder, the minimap and the game services all read this
-local Land = require("./Land")
-local Town = require("./Town")
-local Village = require("./Village")
+-- Where things are in the built world (the four islands), for the minimap, the markers and the game services.
+-- Checked against the saved place on 2026-12-29. tests/maplayout.spec holds these to NpcCast, CityPlots and WorldMap.
+local WorldMap = require("./WorldMap")
 
 local Map = {}
 
-Map.SIZE = Land.SIZE
-Map.GROUND = Land.SEA
-Map.TOWER_Y = Land.SEA + Land.TOWER_Y
--- the box round the walled city; Map.inCity follows the walls themselves
-Map.CITY = { x0 = -1450, x1 = 1150, z0 = 1620, z1 = 2980 }
-Map.PLAZA = { x = -300, z = 2480, r = 62 }
-Map.spawn = { -300, 2530 }
-Map.tower = { 0, -2700 }
-Map.dummies = { { -262, 2462 }, { -262, 2480 }, { -262, 2498 } }
-Map.inCity = Land.inTown
-Map.height = Land.height
-Map.town = Land.town
-Map.landmarks = Town.landmarks
+Map.SIZE = 7000 -- half width of the world
+Map.GROUND = WorldMap.SEA -- the sea surface, the lowest anything may stand
+Map.height = WorldMap.height
+Map.kind = WorldMap.kind
+
+-- the SpawnLocation on Aster's Central Plaza
+Map.spawn = { 300, 60 }
+-- the clear floor of the Barracks Yard, west of the sparring ring
+Map.dummies = { { 752, -184 }, { 766, -184 }, { 780, -184 } }
+
+-- Aster's wall, tower to tower; the Main Gate is the corner at -904, -272
+Map.wall = {
+	{ -1160, 49 },
+	{ -1150, -69 },
+	{ -1072, -158 },
+	{ -1018, -183 },
+	{ -904, -272 },
+	{ -815, -259 },
+	{ -677, -316 },
+	{ -516, -361 },
+	{ -362, -392 },
+	{ -195, -381 },
+	{ -39, -347 },
+	{ -4, -381 },
+	{ 154, -363 },
+	{ 311, -338 },
+	{ 478, -331 },
+	{ 636, -318 },
+	{ 630, -256 },
+	{ 779, -263 },
+	{ 921, -209 },
+	{ 1035, -116 },
+	{ 1061, 36 },
+	{ 991, 166 },
+	{ 857, 235 },
+	{ 707, 252 },
+	{ 703, 311 },
+	{ 567, 299 },
+	{ 432, 316 },
+	{ 296, 335 },
+	{ 160, 338 },
+	{ 24, 346 },
+	{ -56, 343 },
+	{ -202, 383 },
+	{ -354, 390 },
+	{ -498, 383 },
+	{ -646, 352 },
+	{ -786, 294 },
+	{ -807, 363 },
+	{ -903, 307 },
+	{ -1048, 89 },
+}
+
+function Map.inCity(x: number, z: number): boolean
+	local inside = false
+	local a = Map.wall[#Map.wall]
+	for _, b in Map.wall do
+		if (a[2] > z) ~= (b[2] > z) and x < a[1] + (b[1] - a[1]) * (z - a[2]) / (b[2] - a[2]) then
+			inside = not inside
+		end
+		a = b
+	end
+	return inside
+end
 
 export type Area = { name: string, x: number, z: number, r: number, levels: string? }
+-- The fields rise with the distance from Aster: the green outside the Main Gate, then Elderwood's wilds, each
+-- further from its dock than the last. Areas with levels hold enemies, so they stay clear of towns and doors.
 Map.areas = {
-	town = { name = "City of Aster", x = -150, z = 2300, r = 1300 },
-	meadow = { name = "Slime Meadow", x = 500, z = 1300, r = 85, levels = "1-3" },
-	orchard = { name = "Orchard Fields", x = -700, z = 1330, r = 100 },
-	village = { name = "Sylvareth", x = Village.x, z = Village.z, r = Village.r },
-	woods = { name = "Boar Woods", x = -900, z = 500, r = 130, levels = "3-6" },
-	quarry = { name = "Old Quarry", x = -1800, z = 1500, r = 85 },
-	lake = { name = "Mirror Lake", x = -2040, z = 1330, r = 130 },
-	ridge = { name = "Wolf Ridge", x = -1500, z = -1200, r = 130, levels = "6-8" },
-	cathedral = { name = "Overgrown Cathedral", x = 900, z = 200, r = 100 },
-	cloister = { name = "Ruined Cloister", x = 1800, z = -1500, r = 90, levels = "8-10" },
-	arena = { name = "Tower Gate", x = 0, z = -2260, r = 90 },
+	town = { name = "City of Aster", x = 60, z = 0, r = 1040 },
+	meadow = { name = "Slime Meadow", x = -960, z = -356, r = 34, levels = "1-3" },
+	woods = { name = "Boar Woods", x = -4822, z = 872, r = 110, levels = "3-6" },
+	ridge = { name = "Wolf Ridge", x = -5940, z = -600, r = 85, levels = "6-8" },
+	cloister = { name = "Ruined Cloister", x = -6766, z = 146, r = 72, levels = "8-10" },
+	-- gathering, safe
+	orchard = { name = "Orchard Fields", x = -36, z = -180, r = 45 },
+	quarry = { name = "Old Quarry", x = 2540, z = -3310, r = 80 },
+	lake = { name = "Mirror Lake", x = 2460, z = 3640, r = 75 },
 } :: { [string]: Area }
+
+-- which field each kind of enemy lives in
+Map.hunts = {
+	slime = "meadow",
+	boar = "woods",
+	spitter = "woods",
+	wolf = "ridge",
+	wendigo = "cloister",
+	oni = "cloister",
+} :: { [string]: string }
 
 -- homeland districts, used only for the area name on the minimap
 Map.homelands = {
@@ -42,288 +102,223 @@ Map.homelands = {
 	{ name = "Moonmere", x = 2300, z = 4350, r = 1700 },
 } :: { Area }
 
--- enterable buildings: centre, half size, which way the door faces (-1 north, 1 south)
-export type Hall = { id: string, name: string, x: number, z: number, hx: number, hz: number, door: number }
+-- the buildings worth a marker: their CityPlots id and the middle of the front, where the door is
+export type Hall = { id: string, name: string, plot: number, x: number, z: number }
 Map.halls = {
-	{ id = "guild", name = "Adventurers' Guild", x = 160, z = 2130, hx = 34, hz = 28, door = -1 },
-	{ id = "smithy", name = "Brannoc's Forge", x = -420, z = 1835, hx = 23, hz = 20, door = -1 },
-	{ id = "tavern", name = "The Gilded Ladle", x = -410, z = 2420, hx = 29, hz = 23, door = 1 },
-	{ id = "store", name = "Trading Post", x = -180, z = 2420, hx = 24, hz = 21, door = 1 },
-	{ id = "bakery", name = "Honeycrust Bakery", x = -440, z = 2080, hx = 23, hz = 20, door = 1 },
-	{ id = "library", name = "Library", x = 345, z = 2130, hx = 27, hz = 21, door = -1 },
-	{ id = "tailor", name = "Threadwell Tailor", x = -190, z = 2090, hx = 21, hz = 19, door = -1 },
-	{ id = "inn", name = "Lantern Inn", x = -500, z = 2525, hx = 29, hz = 23, door = -1 },
+	{ id = "guild", name = "Adventurers' Guild Hall", plot = 3, x = -40, z = 23 },
+	{ id = "smithy", name = "Smithy", plot = 19, x = -374, z = -262.6 },
+	{ id = "tavern", name = "Silver Stag Tavern", plot = 12, x = -249.6, z = -90.4 },
+	{ id = "store", name = "General Store", plot = 18, x = -141, z = 25 },
+	{ id = "bakery", name = "Bakery House", plot = 34, x = -405.4, z = 41.3 },
+	{ id = "library", name = "Hall of Records", plot = 13, x = -349.3, z = -112.1 },
+	{ id = "tailor", name = "Tailor and Outfitter", plot = 16, x = -606.6, z = -186.1 },
+	{ id = "inn", name = "Wayfarer's Inn", plot = 17, x = -701.6, z = -218.4 },
 } :: { Hall }
 
+-- everyone in NpcCast, by id
 Map.npcs = {
-	guide = { 160, 2136 },
-	blacksmith = { -420, 1842 },
-	cook = { -410, 2410 },
-	tower_keeper = { -232, 1665 },
-	elf_elder = { -20, 410 },
-	flight_master = { -175, 345 },
-	elf_weaver = { 40, 610 },
+	-- Aster
+	guide = { 300, 22 },
+	blacksmith = { 282, 30 },
+	cook = { 318, 30 },
+	tower_keeper = { 264, -4 },
+	varro = { 720.6, -217 },
+	mirelle = { -258.2, 33 },
+	osric = { 679, -50 },
+	bessa = { 239, -241.6 },
+	-- Elderwood
+	elf_elder = { -5272, 823.5 },
+	flight_master = { -4414, 9 },
+	elf_weaver = { -5312, 784 },
+	fennick = { -5117.9, 777.3 },
+	lyra = { -5294.7, 801 },
+	sylvan = { -4413.5, -8 },
+	-- the Forge
+	hilda = { 2008.3, -3689.2 },
+	brannoc = { 1658.3, -3248.1 },
+	tamsin = { 1784.3, -3555.2 },
+	grenmar = { 1791.8, -3301.5 },
+	-- Moonmere
+	selune = { 2234.9, 5253.9 },
+	ondo = { 2355.2, 5154.3 },
+	kaida = { 2043.8, 5261.5 },
 } :: { [string]: { number } }
 
 Map.nodes = {
-	{ item = "carrot", x = -694, z = 1316 },
-	{ item = "carrot", x = -684, z = 1324 },
-	{ item = "carrot", x = -704, z = 1330 },
-	{ item = "carrot", x = -690, z = 1338 },
-	{ item = "copper_ore", x = -1788, z = 1486 },
-	{ item = "copper_ore", x = -1810, z = 1508 },
-	{ item = "copper_ore", x = -1790, z = 1522 },
-	{ item = "river_fish", x = -2100, z = 1318 },
-	{ item = "river_fish", x = -2102, z = 1346 },
+	-- the open strip in front of the orchard trees
+	{ item = "carrot", x = -56, z = -161 },
+	{ item = "carrot", x = -40, z = -161 },
+	{ item = "carrot", x = -24, z = -161 },
+	-- the quarry's edge, by the cliff
+	{ item = "copper_ore", x = 2516, z = -3304 },
+	{ item = "copper_ore", x = 2532, z = -3276 },
+	{ item = "copper_ore", x = 2562, z = -3262 },
+	-- off Aster's middle pier, then the lake's north shore
+	{ item = "river_fish", x = -1222, z = 440 },
+	{ item = "river_fish", x = -1222, z = 470 },
+	{ item = "river_fish", x = 2436, z = 3690 },
+	{ item = "river_fish", x = 2516, z = 3710 },
 }
 
-for _, hall in Map.halls do
-	table.insert(Land.pads, { x = hall.x, z = hall.z, hx = hall.hx + 8, hz = hall.hz + 8 })
-end
-table.insert(Land.pads, { x = Map.PLAZA.x, z = Map.PLAZA.z, hx = 45, hz = 45 })
-for _, mark in Town.landmarks do
-	-- the lighthouse has its sandbar and the castle its rock
-	if mark.id ~= "cathedral" then
-		continue
-	end
-	table.insert(Land.pads, { x = mark.x, z = mark.z, hx = mark.r * 0.8, hz = mark.r * 0.8, fade = 40 })
-end
-for _, id in { "meadow", "orchard", "woods", "quarry", "ridge", "cathedral", "cloister", "arena" } do
-	local area = Map.areas[id]
-	table.insert(Land.pads, { x = area.x, z = area.z, hx = area.r * 0.75, hz = area.r * 0.75, fade = 150 })
-end
-
-Map.roads = {} :: { { { number } } }
-Map.widths = {} :: { number }
-local function road(width: number, ...: { number })
-	table.insert(Map.roads, { ... })
-	table.insert(Map.widths, width)
-end
-
-for _, street in Land.streets do
-	road(18, table.unpack(street))
-end
--- paths to the doors, and on to whoever is inside
-for _, hall in Map.halls do
-	local door = { hall.x, hall.z + hall.door * hall.hz }
-	local best, closest = Land.streets[1][1], math.huge
-	for _, street in Land.streets do
-		for _, point in street do
-			local d = (point[1] - door[1]) ^ 2 + (point[2] - door[2]) ^ 2
-			if d < closest then
-				best, closest = point, d
-			end
-		end
-	end
-	road(6, best, door, { hall.x, hall.z })
-end
-road(12, { -300, 2418 }, { -300, 2448 })
-road(6, { -300, 2510 }, { -300, 2542 })
-road(6, { -300, 2448 }, { -262, 2480 })
-road(6, { -260, 1620 }, { -232, 1665 })
-road(14, { -1220, 1780 }, { -1400, 1910 }, { -1530, 1945 })
-road(14, { 1030, 2320 }, { 1125, 2350 }, { 1250, 2362 })
-road(6, { -262, 2480 }, { -300, 2510 })
-road(6, { -300, 2448 }, { -362, 2480 }, { -300, 2510 })
--- country roads
-road(
-	14,
-	{ -260, 1620 },
-	{ -260, 1540 },
-	{ -150, 1250 },
-	{ 200, 800 },
-	{ -100, 300 },
-	{ 150, -150 },
-	{ 200, -200 },
-	{ 200, -660 },
-	{ -150, -900 },
-	{ 300, -1500 },
-	{ 0, -2100 },
-	{ 0, -2260 }
-)
-road(11, { -150, 1250 }, { 150, 1290 }, { 500, 1300 })
-road(11, { -260, 1540 }, { -500, 1400 }, { -700, 1330 })
-road(10, { 200, 800 }, { -300, 700 }, { -900, 500 })
-road(11, { -700, 1330 }, { -1300, 1500 }, { -1800, 1500 })
-road(9, { -1800, 1500 }, { -2040, 1330 })
-road(10, { 200, 800 }, { 550, 450 }, { 900, 200 })
-road(9, { -150, -900 }, { -700, -1100 }, { -1500, -1200 })
-road(9, { 300, -1500 }, { 1000, -1600 }, { 1800, -1500 })
-
--- distance from the edge of the nearest road, plus 7 so a road of width 14 reads as before
-function Map.roadDistance(x: number, z: number): number
-	local best = math.huge
-	for r, road_ in Map.roads do
-		local extra = Map.widths[r] / 2 - 7
-		for i = 1, #road_ - 1 do
-			local ax, az, bx, bz = road_[i][1], road_[i][2], road_[i + 1][1], road_[i + 1][2]
-			local dx, dz = bx - ax, bz - az
-			local long = dx * dx + dz * dz
-			if long > 0 then
-				local t = math.clamp(((x - ax) * dx + (z - az) * dz) / long, 0, 1)
-				best = math.min(best, math.sqrt((x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2) - extra)
-			end
-		end
-	end
-	return best
-end
-
--- an Enum.Material name
-function Map.material(x: number, z: number): string
-	local height = Land.height(x, z)
-	if height < Map.GROUND - 1 then
-		return "Water"
-	end
-	-- the lighthouse's sandbar is all beach
-	if ((x - 790) / 1.7) ^ 2 + (z - 3170) ^ 2 < 70 ^ 2 then
-		return "Sand"
-	end
-	if Land.inTown(x, z) then
-		-- bare stone under the halls, or grass pokes through their floors
-		for _, hall in Map.halls do
-			if math.abs(x - hall.x) < hall.hx + 4 and math.abs(z - hall.z) < hall.hz + 4 then
-				return "Pavement"
-			end
-		end
-		for _, f in Town.fountains do
-			if (x - f[1]) ^ 2 + (z - f[2]) ^ 2 < f[3] ^ 2 then
-				return "Pavement"
-			end
-		end
-		if Town.inside(Town.castle, x, z) then
-			return "Pavement"
-		end
-		for _, farm in Town.farms do
-			if Town.inside(farm, x, z) then
-				return "Mud"
-			end
-		end
-		if Town.inside(Town.pasture, x, z) then
-			return "Grass"
-		end
-		if Town.inside(Town.market, x, z) then
-			return "Cobblestone"
-		end
-		local road_ = Map.roadDistance(x, z)
-		if road_ < 9 then
-			return "Cobblestone"
-		elseif road_ < 16 then
-			return "Limestone"
-		end
-		return "Grass"
-	end
-	if Map.roadDistance(x, z) < 7 then
-		return "Ground"
-	elseif height < Map.GROUND + 3 and Land.gorgeDistance(x, z) > 62 then
-		return "Sand"
-	elseif height > Map.GROUND + 520 then
-		return "Snow"
-	elseif height > Map.GROUND + 380 then
-		return "Rock"
-	end
-	local function inside(id: string, scale: number?): boolean
-		local area = Map.areas[id]
-		return (x - area.x) ^ 2 + (z - area.z) ^ 2 < (area.r * (scale or 1) + math.noise(x / 30, z / 30, 1.1) * 14) ^ 2
-	end
-	if inside("quarry") then
-		return if math.noise(x / 18, z / 18, 3) > 0.1 then "Slate" else "Ground"
-	elseif inside("cathedral", 0.8) then
-		return if math.noise(x / 14, z / 14, 4) > 0.15 then "Grass" else "Pavement"
-	elseif inside("cloister", 0.8) then
-		return "Slate"
-	elseif inside("arena", 1.6) then
-		return "Basalt"
-	elseif inside("orchard", 0.7) and math.floor(x / 12) % 2 == 0 then
-		return "Mud"
-	end
-	return if math.noise(x / 160, z / 160, 9) > 0.18 or math.abs(z - 500) < 700 then "LeafyGrass" else "Grass"
-end
-
-local function random(seed: number): () -> number
-	return function()
-		seed = (seed * 16807) % 2147483647
-		return seed / 2147483647
-	end
-end
-
-export type Building = Town.Building
-export type Giant = Village.Giant
-
-local planned: Village.Plan? = nil
--- the elven wood: giant trees, decks, bridges and stairs
-function Map.village(): Village.Plan
-	local plan = planned
-		or Village.plan({ height = Map.height, roadDistance = Map.roadDistance, areas = Map.areas :: any })
-	planned = plan
-	return plan
-end
-
-local houses: { Building }? = nil
-local world = { height = Map.height, material = Map.material, roadDistance = Map.roadDistance, halls = Map.halls }
--- the houses you cannot enter
-function Map.buildings(): { Building }
-	local built = houses or Town.houses(world)
-	houses = built
-	return built
-end
-
-local placed: { Town.Prop }? = nil
--- walls, bridges, stalls, people and everything else that makes the town
-function Map.townProps(): { Town.Prop }
-	local list = placed or Town.props(world, Map.buildings())
-	placed = list
-	return list
-end
-
-export type Prop = { kind: string, x: number, z: number, scale: number, turn: number }
-
-local scattered: { Prop }? = nil
--- trees, rocks, bushes and flowers, identical on server and client
-function Map.scatter(): { Prop }
-	if scattered then
-		return table.clone(scattered)
-	end
-	local props: { Prop } = {}
-	local rand = random(17)
-	local edge = Map.SIZE - 300
-	for gx = -edge, edge, 44 do
-		for gz = -edge, edge, 44 do
-			local x, z = gx + (rand() - 0.5) * 36, gz + (rand() - 0.5) * 36
-			local roll, scale, turn = rand(), 1 + rand() * 0.9, rand() * math.pi * 2
-			local forest = math.abs(z - 500) < 850 and x > -2700 and x < 2300
-			local wood = math.noise(x / 390, z / 390, 12.5)
-			local chance = if forest then 0.78 elseif wood > 0.16 then 0.6 elseif wood > -0.1 then 0.08 else 0.025
-			if roll > chance or Land.inTown(x, z) or Map.roadDistance(x, z) <= 12 then
-				continue
-			end
-			local height = Map.height(x, z)
-			local steep = math.abs(Map.height(x + 8, z) - height) + math.abs(Map.height(x, z + 8) - height)
-			if height < Map.GROUND + 1 or height > Map.GROUND + 420 or steep > 9 then
-				continue
-			end
-			if (x - Map.tower[1]) ^ 2 + (z - Map.tower[2]) ^ 2 < 560 ^ 2 then
-				continue
-			end
-			local kind = "tree"
-			if height > Map.GROUND + 170 then
-				kind = "pine"
-			elseif roll < 0.012 then
-				kind = "rock"
-			elseif roll < 0.02 then
-				kind = "bush"
-			elseif roll < 0.024 then
-				kind = "flowers"
-			elseif not forest and roll < 0.03 then
-				kind = "blossom"
-			end
-			table.insert(
-				props,
-				{ kind = kind, x = x, z = z, scale = if forest then scale * 1.7 else scale, turn = turn }
-			)
-		end
-	end
-	scattered = props
-	return table.clone(props)
-end
+-- Walked with PathfindingService in the built place, round the water where there is a dry way. Roads that share a point join there. The islands are not joined:
+-- the sea lies between them, and nothing leads across it yet.
+Map.roads = {
+	-- Aster: the plaza, Main Street and the Main Gate, then out to the meadow
+	{
+		{ 300, 60 },
+		{ 258, 55 },
+		{ 236, -2 },
+		{ 206, -3 },
+		{ 141, -30 },
+		{ 34, -26 },
+		{ 2, -37 },
+		{ -215, -62 },
+		{ -304, -83 },
+		{ -320, -87 },
+		{ -397, -110 },
+		{ -449, -116 },
+		{ -480, -130 },
+		{ -581, -139 },
+		{ -805, -218 },
+		{ -858, -219 },
+		{ -903, -225 },
+		{ -899, -273 },
+		{ -909, -292 },
+		{ -955, -300 },
+		{ -950, -316 },
+		{ -962, -340 },
+		{ -960, -356 },
+	},
+	{ { 2, -37 }, { -2, 2 }, { -40, 18 }, { -108, 16 }, { -120, 28 }, { -137, 25 } },
+	{ { 2, -37 }, { 16, -62 }, { 4, -66 }, { 2, -80 }, { 2, -154 }, { -40, -156 } },
+	{ { -215, -62 }, { -250, -86 } },
+	{ { -215, -62 }, { -258, -44 }, { -258, 33 } },
+	{ { -320, -87 }, { -350, -108 } },
+	{ { -397, -110 }, { -394, -73 }, { -385, 1 }, { -394, 26 }, { -405, 37 } },
+	{ { -397, -110 }, { -383, -134 }, { -393, -140 }, { -423, -230 }, { -397, -239 }, { -375, -257 } },
+	{ { -581, -139 }, { -578, -160 }, { -608, -182 }, { -655, -182 }, { -704, -214 } },
+	-- up the Castle Stair to the Barracks Yard
+	{
+		{ 300, 60 },
+		{ 330, 51 },
+		{ 380, 17 },
+		{ 391, -2 },
+		{ 430, -5 },
+		{ 453, -43 },
+		{ 500, -28 },
+		{ 558, -42 },
+		{ 588, -44 },
+		{ 601, -26 },
+		{ 660, -25 },
+		{ 679, -50 },
+	},
+	{ { 679, -50 }, { 638, -77 }, { 626, -108 }, { 606, -126 }, { 703, -181 }, { 766, -178 } },
+	{ { 703, -181 }, { 714, -191 }, { 721, -217 } },
+	-- the Plaza North Steps
+	{
+		{ 300, 60 },
+		{ 262, 6 },
+		{ 268, -3 },
+		{ 248, -138 },
+		{ 258, -181 },
+		{ 248, -198 },
+		{ 252, -214 },
+		{ 232, -229 },
+		{ 239, -242 },
+	},
+	-- down through the harbour gate to the piers
+	{
+		{ -903, -225 },
+		{ -921, -148 },
+		{ -933, -146 },
+		{ -960, -119 },
+		{ -956, -71 },
+		{ -958, 0 },
+		{ -969, 30 },
+		{ -987, 38 },
+		{ -987, 68 },
+		{ -1016, 70 },
+		{ -1027, 86 },
+		{ -1060, 96 },
+		{ -1157, 138 },
+		{ -1184, 134 },
+		{ -1218, 148 },
+		{ -1214, 343 },
+		{ -1210, 424 },
+	},
+	-- Elderwood: the dock to the woods, the ridge and the cloister
+	{
+		{ -4430, 8 },
+		{ -4472, 64 },
+		{ -4524, 88 },
+		{ -4514, 121 },
+		{ -4546, 132 },
+		{ -4561, 180 },
+		{ -4603, 242 },
+		{ -4667, 289 },
+		{ -4675, 310 },
+		{ -4717, 328 },
+		{ -4755, 471 },
+		{ -4814, 509 },
+		{ -4857, 512 },
+		{ -4870, 657 },
+		{ -4822, 872 },
+	},
+	{
+		{ -4430, 8 },
+		{ -4456, -8 },
+		{ -4513, -51 },
+		{ -4525, -71 },
+		{ -4732, -85 },
+		{ -4761, -116 },
+		{ -4797, -120 },
+		{ -4803, -192 },
+		{ -4945, -306 },
+		{ -5124, -327 },
+		{ -5223, -372 },
+		{ -5354, -376 },
+		{ -5373, -380 },
+		{ -5599, -506 },
+		{ -5734, -533 },
+		{ -5821, -558 },
+		{ -5832, -577 },
+		{ -5940, -600 },
+	},
+	{
+		{ -5940, -600 },
+		{ -6004, -555 },
+		{ -6033, -499 },
+		{ -6090, -320 },
+		{ -6141, -239 },
+		{ -6151, -192 },
+		{ -6141, -184 },
+		{ -6142, -143 },
+		{ -6218, -105 },
+		{ -6333, -85 },
+		{ -6395, -22 },
+		{ -6529, -2 },
+		{ -6598, 59 },
+		{ -6698, 100 },
+		{ -6766, 146 },
+	},
+	-- the Forge: the dock to the quarry
+	{
+		{ 1611, -3125 },
+		{ 1650, -3178 },
+		{ 1736, -3180 },
+		{ 1823, -3161 },
+		{ 1897, -3131 },
+		{ 2048, -3134 },
+		{ 2230, -3192 },
+		{ 2302, -3196 },
+		{ 2348, -3212 },
+		{ 2401, -3263 },
+		{ 2454, -3260 },
+		{ 2473, -3279 },
+		{ 2540, -3310 },
+	},
+	-- Moonmere: the north village to the lake shore
+	{ { 2010, 3690 }, { 2176, 3646 }, { 2460, 3640 } },
+} :: { { { number } } }
 
 return Map

@@ -121,7 +121,7 @@ Land.mesas = {
 	{ 1500, -1100, 250, 300 },
 	{ -2900, -200, 330, 260 },
 }
--- flat ground for buildings and fights; filled in by MapLayout
+-- flat ground for buildings and fights; filled in by OldFloor
 Land.pads = {} :: { Pad }
 
 local function smooth(t: number): number

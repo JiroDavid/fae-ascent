@@ -1,11 +1,11 @@
 --!strict
--- run once in Edit mode to (re)create Floor 1 from MapLayout; the result is saved with the place
+-- run once in Edit mode to (re)create Floor 1 from OldFloor; the result is saved with the place
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
 local Land = require(ReplicatedStorage.Shared.Data.Land)
 local Town = require(game:GetService("ReplicatedStorage").Shared.Data.Town)
-local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
+local Map = require(ReplicatedStorage.Shared.Data.OldFloor)
 local Kit = require(script.Parent.Kit)
 local Places = require(script.Parent.Places)
 

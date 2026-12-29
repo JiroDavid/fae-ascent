@@ -10,26 +10,23 @@ local function ids(list)
 end
 
 return {
-	["in the city you see at most four nearby halls and the tower"] = function()
+	["in the city you see the four nearest halls and nothing else"] = function()
 		local shown = Waypoints.pick(Map.spawn[1], Map.spawn[2], nil)
-		local halls, others = 0, 0
+		assert(#shown == 4, #shown)
 		for _, entry in shown do
-			if entry.poi.kind == "hall" then
-				halls += 1
-			else
-				others += 1
-				assert(entry.poi.kind == "tower", entry.poi.id)
-			end
+			assert(entry.poi.kind == "hall", entry.poi.id)
 		end
-		assert(halls == 4 and others == 1, `{halls} {others}`)
+		assert(ids(shown).store and ids(shown).guild)
 	end,
 	["outside the walls you see the three nearest places and no halls"] = function()
-		local lake = Map.areas.lake
-		local shown = Waypoints.pick(-1300, 1400, nil)
-		assert(#shown == 4, #shown)
-		assert(ids(shown).lake and ids(shown).orchard and ids(shown).tower, lake.name)
-		for _, entry in shown do
-			assert(entry.poi.kind ~= "hall")
+		local shown = Waypoints.pick(-4430, 8, nil)
+		assert(#shown == 3, #shown)
+		assert(ids(shown).woods and ids(shown).ridge and ids(shown).cloister)
+	end,
+	["nothing unbuilt gets a marker"] = function()
+		for _, poi in Waypoints.all() do
+			assert(Map.kind(poi.x, poi.z) ~= "sea", poi.id)
+			assert(poi.kind ~= "tower", "add the tower back once it stands in the place")
 		end
 	end,
 	["a place you are standing at, or one the quest already marks, is left off"] = function()
