@@ -37,6 +37,7 @@ local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
+local TowerGate = require(script.Parent:WaitForChild("TowerGate"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
@@ -539,39 +540,6 @@ local marker = make("BillboardGui", {
 Theme.border(Theme.diamond(marker, UDim2.fromScale(0.5, 0.5), 40, Theme.gold), Theme.deep, 2)
 Glyph.draw(marker, "scroll", 18, Theme.ink, Theme.gold, 2)
 
-local shadow: Model? = nil
-local function golemShadow(visible: boolean)
-	if visible and not shadow then
-		local model = Instance.new("Model")
-		-- width, height, x, centre height: a hulking shape with lit eyes
-		for _, shape in
-			{
-				{ 8, 9, 0, 6 },
-				{ 4, 3.5, 0, 12 },
-				{ 3, 9, -5.5, 6 },
-				{ 3, 9, 5.5, 6 },
-				{ 0.7, 0.4, -0.9, 12.4 },
-				{ 0.7, 0.4, 0.9, 12.4 },
-			}
-		do
-			local part = Instance.new("Part")
-			part.Anchored, part.CanCollide, part.CanQuery = true, false, false
-			local eye = shape[1] < 1
-			part.Color = if eye then Color3.fromRGB(255, 80, 50) else Color3.fromRGB(20, 8, 32)
-			part.Material = Enum.Material.Neon
-			part.Transparency = if eye then 0 else 0.55
-			part.Size = Vector3.new(shape[1], shape[2], 1)
-			part.CFrame = CFrame.new(shape[3], shape[4] + 2, if eye then -51.4 else -52)
-			part.Parent = model
-		end
-		model.Parent = workspace
-		shadow = model
-	elseif not visible and shadow then
-		shadow:Destroy()
-		shadow = nil
-	end
-end
-
 local lastTip: string? = nil
 local function refresh()
 	local p = character
@@ -597,7 +565,7 @@ local function refresh()
 	local model = npcs and now.npc and npcs:FindFirstChild(now.npc)
 	marker.Adornee = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	marker.Enabled = marker.Adornee ~= nil
-	golemShadow(p.quests.active.shadow_at_gate ~= nil or p.quests.done.shadow_at_gate == true)
+	TowerGate.tell(p.quests)
 	show()
 	writeLog()
 end

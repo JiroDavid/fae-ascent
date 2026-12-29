@@ -1,7 +1,7 @@
 --!strict
 -- puts the two boss places into the running world, the ruin of Thorn Court and the briars of Bramble Hollow, and the
--- homes of the ordinary enemies. The models
--- come from art/arenas (Data/Arenas has their ids, ArenaData where each piece stands). A kit without an id is left out
+-- homes of the ordinary enemies, and the sealed gate on the plaza of Aster. The models
+-- come from art/arenas and art/gate (Data/Arenas has their ids, ArenaData where each piece stands). A kit without an id is left out
 -- together with its colliders, and a place none of whose kits is there keeps its trees. Nothing in the saved place is
 -- touched: with ArenasMode off all of this is gone
 local InsertService = game:GetService("InsertService")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Arenas = require(ReplicatedStorage.Shared.Data.Arenas)
+local TowerGate = require(ReplicatedStorage.Shared.Data.TowerGate)
 local ArenaData = require(script.Parent.ArenaData)
 local retry = require(script.Parent.Parent.Services.Retry)
 
@@ -60,7 +61,13 @@ local function dress(name: string, kit: Arenas.Kit, pieces: Pieces, at: CFrame, 
 		part.CastShadow = not (lies or glows)
 		part.Size = Vector3.new(p[4], p[5], p[6])
 		part.CFrame = at * CFrame.new(p[1], p[2], p[3])
-		if glows then
+		if piece == "Mist" then
+			-- the curtain behind the bars of the gate, dark until client/TowerGate lights it
+			local dark = TowerGate.colour.closed
+			part.TextureID, part.Material = "", Enum.Material.Neon
+			part.Color = Color3.fromRGB(dark[1], dark[2], dark[3])
+			part.CanQuery, part.CastShadow = false, false
+		elseif glows then
 			part.TextureID, part.Color, part.Material = "", lamp, Enum.Material.Neon
 			for i, l in data.lights do
 				-- a point in the lamp: a light sits in the middle of what it is put on
@@ -153,6 +160,23 @@ local function place(root: Instance, name: string, kits: { [string]: Arenas.Kit 
 	end
 end
 
+-- it arrives in one piece or not at all: client/TowerGate moves its leaves from where the server says they rest
+local function gate()
+	local kit = TowerGate.kits.TowerGate
+	local pieces = load("TowerGate", kit)
+	if not pieces then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name, model.ModelStreamingMode = "TowerGate", Enum.ModelStreamingMode.Atomic
+	local at = CFrame.new(TowerGate.at[1], TowerGate.at[2], TowerGate.at[3])
+	dress("TowerGate", kit, pieces, at * CFrame.Angles(0, math.rad(TowerGate.yaw), 0), model, LAMP)
+	for _, part in pieces do
+		part:SetAttribute("Rest", part.CFrame)
+	end
+	model.Parent = workspace
+end
+
 -- the models load in the background, every place appears when it is complete
 function ArenaBuild.build()
 	if workspace:FindFirstChild("BossArenas") or not workspace:FindFirstChild("ElderVibe") then
@@ -164,6 +188,7 @@ function ArenaBuild.build()
 	for _, arena in Arenas.list do
 		task.spawn(place, bosses, arena.area, arena.kits, arena.hidden, LAMP)
 	end
+	task.spawn(gate)
 	for kind, home in Arenas.homes do
 		local glow = home.glow
 		local lamp = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else LAMP

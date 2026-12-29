@@ -6,6 +6,7 @@ local Bosses = require("../src/shared/Data/Bosses")
 local Map = require("../src/shared/Data/MapLayout")
 local Mobs = require("../src/shared/Data/Mobs")
 local Spawns = require("../src/shared/Data/Spawns")
+local TowerGate = require("../src/shared/Data/TowerGate")
 
 local GROUND = serde.decode("json", fs.readFile("art/arenas/ground.json"))
 for kind, ground in serde.decode("json", fs.readFile("art/arenas/ground_homes.json")) do
@@ -155,6 +156,10 @@ return {
 					kits[name] = true
 				end
 			end
+		end
+		for name in TowerGate.kits do
+			assert(ArenaData.kits[name], `{name} has no data, run art/arenas/data.py`)
+			kits[name] = true
 		end
 		for name in ArenaData.kits do
 			assert(kits[name], `{name} is in no arena`)

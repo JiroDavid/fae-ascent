@@ -238,11 +238,12 @@ function MobBody.ready(kind: string): boolean
 	return #parts > 0
 end
 
-function MobBody.new(kind: string, model: Model): Body
+-- size: of the whole creature, for one that is drawn smaller than it is
+function MobBody.new(kind: string, model: Model, size: number?): Body
 	local data, rig = Mobs[kind], MobRigIndex[kind]
 	local folder = Instance.new("Model")
 	folder.Name = "Body"
-	local scale = rig.scale or 1
+	local scale = (rig.scale or 1) * (size or 1)
 	local body: Body = {
 		kind = kind,
 		folder = folder,
@@ -251,7 +252,7 @@ function MobBody.new(kind: string, model: Model): Body
 		loose = {},
 		scale = scale,
 		flinch = rig.flinch or {},
-		stand = data.stand,
+		stand = data.stand * (size or 1),
 		jointed = false,
 		squash = ONE,
 		lite = false,

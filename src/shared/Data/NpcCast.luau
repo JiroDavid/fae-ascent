@@ -345,8 +345,9 @@ Cast.named = {
 		title = "Tower Keeper",
 		home = "aster",
 		role = "quest",
-		pos = Vector3.new(264, 173.4, -4),
-		yaw = facing(Vector3.new(264, 0, -4), Vector3.new(300, 0, 60)),
+		-- beside the tower gate (Data/TowerGate), out of the way of whoever looks through its bars
+		pos = Vector3.new(266, 173.4, -9),
+		yaw = facing(Vector3.new(266, 0, -9), Vector3.new(300, 0, 60)),
 		lines = {},
 	},
 	{

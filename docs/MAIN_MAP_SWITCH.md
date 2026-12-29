@@ -127,6 +127,8 @@ its colliders, so the switch does nothing before the uploads.
 - Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 15 + 18 models and 3 for the homes; both
   bosses sleep facing the way in; walk through the gate, along the rim and out at every gap; a floor warning can be read
   over the flags and the petals; the camera does not jump at the walls.
+- The tower gate next to Keeper Olwen comes with it once `src/shared/Data/TowerGate.luau` has its ids: check it before, during and
+  after "The Shadow at the Gate", from the back too, and by night.
 - Check the homes: no enemy walks into one on its way back; walk into the den, the birches and the camp and out again.
 - Undo: `ArenasMode` to `false`, sync. The trees are back, nothing in the place was changed.
 
