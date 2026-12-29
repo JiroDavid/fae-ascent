@@ -151,7 +151,7 @@ return {
 				{ at = 0.03, fx = "flow" },
 				{ at = "windup", fx = "crest", pitch = 1.2, sound = "whoosh", volume = 0.4 },
 				{ at = "trail_on", pitch = 0.85, sound = "whoosh", trail = true },
-				-- a bolt touches nobody at the moment it leaves, so the short stop is told to happen anyway
+				-- a bolt touches nobody at the moment it leaves, so the stop is told to happen anyway
 				{
 					at = "hit1",
 					always = true,
@@ -162,7 +162,7 @@ return {
 					push = 16,
 					shake = 0.45,
 					sound = "impact",
-					stop = 0.05,
+					stop = 0.12,
 				},
 				{ at = "trail_off", offset = 0.06, trail = false },
 			},
