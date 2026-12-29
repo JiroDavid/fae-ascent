@@ -17,6 +17,7 @@ local Mobs = require(Shared.Data.Mobs)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 
 -- what the server last said about an enemy. It can come before the model does
@@ -64,11 +65,22 @@ type View = {
 	hold: number,
 	way: Vector3,
 	predicted: number,
+	-- when the last blow that did nothing was drawn
+	glanced: number,
+	-- its health as it was, and how much of the whole the last blow took
+	health: number,
+	share: number,
+	sharedAt: number,
+	burst: boolean,
 	gone: boolean,
 	rebuilt: number,
 }
 
 local FAR = 230
+-- how the dead go: seconds until they fade and how long that takes. Soft ones collapse at double speed
+local FADE, SOFT_FADE, SOFT_PACE = { 0.9, 0.6 }, { 0.24, 0.16 }, 2
+-- a blow that takes all of its health jerks it this much further than one that hardly scratches it
+local HARDER = 1.4
 local GOLD = Color3.fromRGB(255, 226, 120)
 
 local MobView = {}
@@ -232,6 +244,11 @@ local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart)
 		hold = 0,
 		way = Vector3.zAxis,
 		predicted = -math.huge,
+		glanced = -math.huge,
+		health = math.huge,
+		share = 0,
+		sharedAt = -math.huge,
+		burst = false,
 		gone = false,
 		rebuilt = 0,
 	}
@@ -248,6 +265,7 @@ local function forget(model: Model)
 	local view = views[model]
 	if view then
 		unwarn(view, false)
+		MobHazard.forget(model)
 		view.body.folder:Destroy()
 		views[model] = nil
 	end
@@ -298,6 +316,10 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		side = n.side,
 		speed = speed,
 	}
+	if n.state == "dead" and view.data.soft then
+		-- small ones are gone at once, the whole clip is too long to look at
+		t *= SOFT_PACE
+	end
 	local name, clip = "", nil
 	if view.body.jointed then
 		for _, wanted in MobClip.names(moment) do
@@ -433,33 +455,91 @@ local function step(view: View, root: BasePart, now: number, dt: number, parts: 
 	-- so everything that looks for an enemy finds it where it is drawn
 	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
 
+	local hum = view.model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		if hum.Health < view.health and view.health < math.huge then
+			view.share = math.clamp((view.health - hum.Health) / hum.MaxHealth, 0, 1)
+			view.sharedAt = os.clock()
+		end
+		view.health = hum.Health
+	end
 	local since = os.clock() - view.felt
 	local lean = Vector3.zero
 	if since < MobPose.FLINCH + view.hold then
 		local frozen = since < view.hold
 		local e = MobPose.flinch(view.react, if frozen then math.min(since, 0.045) else since - view.hold + 0.045)
+		-- the number may come a little before or after the blow is drawn
+		if math.abs(view.sharedAt - view.felt) < 0.4 then
+			e *= 1 + HARDER * view.share
+		end
 		lean = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
+		if view.data.soft then
+			-- pressed flat along the blow and pushed out to the sides, then it swings back
+			local flat = math.clamp(e * 1.3, -0.35, 0.6)
+			local x, z = math.abs(view.way.X), math.abs(view.way.Z)
+			local squash = Vector3.new(1 - flat * x + flat * 0.4 * z, 1 + flat * 0.45, 1 - flat * z + flat * 0.4 * x)
+			pose = { turns = pose.turns, root = pose.root, squash = pose.squash * squash }
+			foot *= CFrame.new(view.way * e * 1.6)
+		end
 		if frozen then
 			foot *= CFrame.new(math.sin(os.clock() * 95) * 0.08, 0, 0)
 		end
 	end
-	MobBody.place(view.body, foot, pose, lean, parts, places)
+	-- held by a finisher, both bodies follow its clip (client/Finishers)
+	local pair, own = (MobView :: any).pair, pose
+	if pair then
+		foot, pose = pair(view.model, view.body, foot, pose)
+	end
+	local paired = pose ~= own
+	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else lean, parts, places)
 
 	-- held by a stun, or open for a finisher
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
 	if n.state == "dead" then
 		local t = now - n.start
-		if t > 0.9 then
+		local fade = if view.data.soft and not paired then SOFT_FADE else FADE
+		if not view.burst then
+			view.burst = true
+			local colour = MobBody.colour(view.body.kind)
+			if view.data.soft then
+				Fx.sparks(root.Position, colour, 22, 26)
+				Fx.wisps(root.Position, colour, 14, view.data.radius * 1.4, 2)
+			else
+				Fx.flare(root.Position, colour:Lerp(Color3.new(1, 1, 1), 0.4), view.data.height * 0.7, 0.18)
+			end
+		end
+		if t > fade[1] then
 			if not view.gone then
 				view.gone = true
-				Fx.wisps(root.Position, MobBody.colour(view.body.kind), 12, view.data.radius, 3)
+				if not view.data.soft then
+					Fx.wisps(root.Position, MobBody.colour(view.body.kind), 12, view.data.radius, 3)
+				end
 			end
-			MobBody.fade(view.body, math.clamp((t - 0.9) / 0.6, 0, 1))
+			MobBody.fade(view.body, math.clamp((t - fade[1]) / fade[2], 0, 1))
 		end
 	end
 end
 
 ---------------------------------------------------------------- outside
+
+-- what an enemy is doing as far as this screen knows: a state of Rules/Enemy, or nil
+function MobView.state(model: Model): string?
+	local view = views[model]
+	local n = view and news[view.id]
+	return if n then n.state else nil
+end
+
+-- the blow did nothing
+local function glance(view: View, from: Vector3)
+	if os.clock() - view.glanced < 0.35 then
+		return
+	end
+	view.glanced = os.clock()
+	local way = (from - view.at) * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.1 then way.Unit else look(view.yaw)
+	local at = view.at + Vector3.new(0, math.min(view.data.height * 0.55, 6), 0) + way * view.data.radius
+	MobHazard.glance(at, from)
+end
 
 -- the jerk of a blow the moment it touches. The server decides whether its stance breaks, that arrives as a state
 function MobView.flinch(model: Model, react: string?, from: Vector3, stop: number?, predicted: boolean?)
@@ -468,6 +548,11 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 		return
 	end
 	local now = os.clock()
+	local state = MobView.state(model)
+	if state == "leash" or state == "roar" then
+		glance(view, from)
+		return
+	end
 	if predicted then
 		view.predicted = now
 	elseif now - view.predicted < 0.6 then
@@ -486,6 +571,13 @@ end
 
 function MobView.start()
 	MobWarn.start()
+	MobHazard.start()
+	Net.event("Deflect").OnClientEvent:Connect(function(model: Model, from: Vector3)
+		local view = views[model]
+		if view then
+			glance(view, from)
+		end
+	end)
 	Net.event("MobState").OnClientEvent:Connect(onState)
 	Net.event("MobShot").OnClientEvent:Connect(onShot);
 	(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MobMove") :: UnreliableRemoteEvent).OnClientEvent:Connect(
@@ -537,12 +629,16 @@ function MobView.start()
 			if (seen.at - eye).Magnitude < FAR then
 				step(seen, root, now, dt, parts, places)
 			end
+			if seen.data.boss then
+				MobHazard.edge(model, eye)
+			end
 			if seen.warning then
 				table.insert(warnings, seen.warning)
 			end
 		end
 		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 		MobWarn.edges(warnings, now)
+		MobHazard.step(now)
 		fly(now)
 	end)
 end

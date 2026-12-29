@@ -68,12 +68,14 @@ local function ball(folder: Model, size: Vector3, colour: Color3, clear: number?
 end
 
 local COLOURS: { [string]: Color3 } = {
-	slime = Color3.fromRGB(110, 220, 130),
+	slime = Color3.fromRGB(92, 203, 156),
 	oni = Color3.fromRGB(150, 60, 54),
 	boar = Color3.fromRGB(112, 82, 60),
 	wolf = Color3.fromRGB(120, 126, 138),
 	wendigo = Color3.fromRGB(196, 188, 170),
 	spitter = Color3.fromRGB(96, 140, 70),
+	bramble_witch = Color3.fromRGB(96, 66, 84),
+	thorn_golem = Color3.fromRGB(98, 88, 70),
 }
 
 function MobBody.colour(kind: string): Color3
