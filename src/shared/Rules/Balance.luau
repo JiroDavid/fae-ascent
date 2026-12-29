@@ -1,12 +1,16 @@
 --!strict
--- a rough measure of how strong a race is alone: the damage of its best four keys and its ultimate, and how well it survives
+-- a rough measure of how strong a race is alone: the damage of the four skills and the ultimate of its kit, and how
+-- well it survives
 -- it is a yardstick for keeping races level, not a simulation; one target, every cast as soon as it is ready
-local Attacks = require("../Data/Attacks")
+local KitIndex = require("../Data/KitIndex")
 local Moves = require("../Data/Moves")
+local Combat = require("./Combat")
+local Loadout = require("./Loadout")
+local Stats = require("./Stats")
 
 local Balance = {}
 
--- damage of the plain combo each second, the same for every weapon by design
+-- damage of the swings between the skills each second. A kit swings for about 3.2 when nothing else is cast
 Balance.COMBO = 2.2
 -- a share of health enemies take from you each second in a fair fight, healing above that is wasted
 local INCOMING = 0.06
@@ -118,46 +122,81 @@ function Balance.survival(ids: { string }): number
 	return math.min(1, math.min(p.guard, 0.8) + p.life / INCOMING) * SAFE
 end
 
--- the moves of a race: the nine for its keys and the ultimate
-function Balance.moves(race: string): ({ string }, string)
-	local keys, ultimate = {}, ""
-	for i, row in Attacks.rows[race] do
-		local id = row[5].made or Attacks.idOf(race, row[1])
-		if i == #Attacks.rows[race] then
-			ultimate = id
-		else
-			table.insert(keys, id)
-		end
-	end
-	return keys, ultimate
-end
-
--- every way of picking four keys, with the ultimate added
-function Balance.loadouts(race: string): { { string } }
-	local keys, ultimate = Balance.moves(race)
-	local out = {}
-	for a = 1, #keys do
-		for b = a + 1, #keys do
-			for c = b + 1, #keys do
-				for d = c + 1, #keys do
-					table.insert(out, { keys[a], keys[b], keys[c], keys[d], ultimate })
-				end
-			end
-		end
+-- what a race fights with: the four skills of its kit and its ultimate
+function Balance.moves(race: string): { string }
+	local kit, out = KitIndex.kits[race], {}
+	for _, slot in Loadout.SLOTS do
+		table.insert(out, kit.slots[slot])
 	end
 	return out
 end
 
--- the best damage loadout, the best survival loadout, and a balanced one that weighs both
 function Balance.race(race: string): { damage: number, survival: number, mixed: number }
-	local best = { damage = 0, survival = 0, mixed = 0 }
-	for _, ids in Balance.loadouts(race) do
-		local damage, survival = Balance.damage(ids), Balance.survival(ids)
-		best.damage = math.max(best.damage, damage)
-		best.survival = math.max(best.survival, survival)
-		best.mixed = math.max(best.mixed, damage + survival)
+	local ids = Balance.moves(race)
+	local damage, survival = Balance.damage(ids), Balance.survival(ids)
+	return { damage = damage, survival = survival, mixed = damage + survival }
+end
+
+-- damage of the swings of a kit each second while nothing gets in the way
+function Balance.combo(race: string): number
+	local total, time = 0, 0
+	for _, id in KitIndex.kits[race].combo do
+		total += Moves[id].multiplier
+		time += Combat.open(id)
 	end
-	return best
+	return total / time
+end
+
+-- mana each second when every skill is cast as soon as it is ready. Far more than comes back, so what to cast is a
+-- choice; the measures above leave mana out, which is only fair while this is about the same for everybody
+function Balance.mana(race: string): number
+	local total = 0
+	for _, id in Balance.moves(race) do
+		total += (Moves[id].mana or 0) / Moves[id].cooldown
+	end
+	return total
+end
+
+---------------------------------------------------------------- how long an enemy should last
+
+-- the seconds one player of the right level needs for one enemy, with the weapon the quests have given out by then
+-- and dodging as often as the enemy asks for. These are the goals, the health in Data/Mobs should follow from them
+export type Target = { seconds: number, level: number, tier: string, upgrade: number }
+Balance.TARGETS = {
+	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0 },
+	boar = { seconds = 6, level = 4, tier = "iron", upgrade = 0 },
+	spitter = { seconds = 4, level = 5, tier = "iron", upgrade = 0 },
+	wolf = { seconds = 5, level = 7, tier = "iron", upgrade = 2 },
+	oni = { seconds = 11, level = 9, tier = "fae", upgrade = 0 },
+	wendigo = { seconds = 14, level = 9, tier = "fae", upgrade = 0 },
+	bramble_witch = { seconds = 90, level = 10, tier = "fae", upgrade = 2 },
+	thorn_golem = { seconds = 180, level = 10, tier = "fae", upgrade = 3 },
+} :: { [string]: Target }
+-- the share of a fight somebody really hits: the rest goes to walking up, dodging and enemies that are moved about
+Balance.CONTACT = 0.5
+
+-- damage each second a player of this level lands on one enemy, the mean of all races
+function Balance.output(level: number, attack: number): number
+	local total, count = 0, 0
+	for _, kit in KitIndex.kits do
+		local ids = {}
+		for _, slot in Loadout.SLOTS do
+			if Loadout.open(slot, level) then
+				table.insert(ids, kit.slots[slot])
+			end
+		end
+		total += Balance.damage(ids)
+		count += 1
+	end
+	-- somebody who puts a third of the points into each attribute
+	return total / count * (Stats.power(level, (level - 1) / 3) + attack) * Balance.CONTACT
+end
+
+-- the health that makes an enemy last as long as its target says
+function Balance.health(kind: string): number
+	local goal = Balance.TARGETS[kind]
+	local attack = Stats.ATTACK[goal.tier] + goal.upgrade * Stats.PER_UPGRADE
+	return goal.seconds * Balance.output(goal.level, attack)
 end
 
 return Balance

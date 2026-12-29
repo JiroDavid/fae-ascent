@@ -366,7 +366,7 @@ return {
 		},
 		forgekin_c = {
 			name = "Iron Plating",
-			about = "Bolt plates onto yourself. They soak up blows worth 30% of your health, and you take 20% less damage for 8 seconds.",
+			about = "Bolt plates onto yourself. They soak up blows worth 20% of your health, and you take 20% less damage for 8 seconds.",
 			clip = "c",
 			multiplier = 1.84,
 			cooldown = 8,
@@ -379,7 +379,7 @@ return {
 			element = "spark",
 			buffs = { { stat = "armor", amount = 0.2, time = 8 } },
 			form = "burst",
-			shield = 0.3,
+			shield = 0.2,
 			hit = 0.783,
 			open = 1.2,
 			cancel = 1.133,

@@ -160,6 +160,23 @@ return {
 		assert(not Loadout.canUse("cindren", "training_daggers", p.skills, "umbral_m1_1"))
 		assert(not Loadout.canUse("cindren", "training_daggers", p.skills, "cindren_q"))
 	end,
+	["the skills of a kit open one after the other, the swings are there from the start"] = function()
+		for race, kit in KitIndex.kits do
+			local p = born(race)
+			for _, slot in Loadout.SLOTS do
+				local id, level = kit.slots[slot], Loadout.UNLOCK[slot]
+				if level > 1 then
+					assert(not Loadout.canUse(race, p.weapon.id, p.skills, id, level - 1), id)
+					assert(Loadout.moveOn(race, p.weapon.id, p.skills, slot, level - 1) == nil, id)
+				end
+				assert(Loadout.canUse(race, p.weapon.id, p.skills, id, level), id)
+				assert(Loadout.moveOn(race, p.weapon.id, p.skills, slot, level) == id, id)
+			end
+			assert(Loadout.canUse(race, p.weapon.id, p.skills, kit.combo[1], 1), race)
+		end
+		assert(Loadout.UNLOCK.Q == 1 and Loadout.UNLOCK.X == 10)
+		assert(#Loadout.opened(1, 1) == 0 and table.concat(Loadout.opened(1, 4)) == "ER")
+	end,
 	["nobody can send only finishers"] = function()
 		local combo = { "a", "b", "c", "d" }
 		assert(Loadout.follows(combo, nil, "a") and not Loadout.follows(combo, nil, "d"))

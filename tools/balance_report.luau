@@ -1,25 +1,55 @@
--- prints how strong every race is alone, run with: lune run tools/balance_report.luau
+-- prints how strong the kit of every race is alone and how long every enemy lasts
+-- run with: lune run tools/balance_report.luau, "detail" after it adds a line for every skill
 local Balance = require("../src/shared/Rules/Balance")
-local Attacks = require("../src/shared/Data/Attacks")
+local KitIndex = require("../src/shared/Data/KitIndex")
+local Mobs = require("../src/shared/Data/Mobs")
 local Moves = require("../src/shared/Data/Moves")
+
 local races = {}
-for race in Attacks.rows do
+for race in KitIndex.kits do
 	table.insert(races, race)
 end
 table.sort(races)
 for _, race in races do
 	local r = Balance.race(race)
-	print(string.format("%-9s damage %5.2f  survival %5.2f  mixed %5.2f", race, r.damage, r.survival, r.mixed))
+	print(
+		string.format(
+			"%-9s damage %5.2f  survival %5.2f  mixed %5.2f  mana %4.1f/s  combo %4.2f/s",
+			race,
+			r.damage,
+			r.survival,
+			r.mixed,
+			Balance.mana(race),
+			Balance.combo(race)
+		)
+	)
+end
+print()
+for kind, goal in Balance.TARGETS do
+	local need, mob = Balance.health(kind), Mobs[kind]
+	local now = if mob
+		then string.format("has %d, lasts %.1f s", mob.health, mob.health / need * goal.seconds)
+		else "not in Mobs"
+	print(
+		string.format(
+			"%-14s level %2d %-4s +%d  target %3d s  needs %5d health  %s",
+			kind,
+			goal.level,
+			goal.tier,
+			goal.upgrade,
+			goal.seconds,
+			math.round(need),
+			now
+		)
+	)
 end
 if require("@lune/process").args[1] == "detail" then
 	for _, race in races do
-		local keys, ult = Balance.moves(race)
-		table.insert(keys, ult)
-		for _, id in keys do
+		for _, id in Balance.moves(race) do
 			local p = Balance.attack(id)
 			print(
 				string.format(
-					"  %-30s hits %.2f boost %.2f haste %.2f life %.3f guard %.2f cd %d",
+					"  %-14s hits %.2f boost %.2f haste %.2f life %.3f guard %.2f cd %d",
 					id,
 					p.hits,
 					p.boost,
