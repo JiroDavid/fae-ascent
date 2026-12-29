@@ -499,7 +499,7 @@ function cindren.cleave(c: Context)
 		later(c, 0.02 + x * 0.13, function()
 			local out = floor * CFrame.Angles(0, math.rad(80 - 160 * x), 0)
 			local at = ground(c, (out * CFrame.new(0, 0, -reach * 0.86)).Position)
-			tongue(at, between(2.4, 3.6), between(0.42, 0.6))
+			tongue(at, between(3.8, 5.4), between(0.42, 0.6))
 			if i % 3 == 1 then
 				crack(c, CFrame.new(at) * out.Rotation * CFrame.new(0, 0, 1.2), 1.9, 1.1, 0.5)
 			end
@@ -871,10 +871,10 @@ function cindren.sunfall(c: Context)
 		return
 	end
 	local place, high = sun.place, sun.at
-	local tail = Fx.mesh("fx3_meteor_tail", CFrame.lookAt(high, place.Position), 5, FLAME)
-	if tail then
-		tail.Transparency = 0.45
-		tail.Parent = sun.body
+	-- it tears fire out of itself on the way down
+	local licks = sun.body:FindFirstChildWhichIsA("ParticleEmitter", true)
+	if licks then
+		licks.Rate = many(c, 90)
 	end
 	local began = os.clock()
 	local fall: RBXScriptConnection
@@ -886,10 +886,6 @@ function cindren.sunfall(c: Context)
 		-- hangs for the first half and is there with the blade
 		local x = math.min((os.clock() - began) * c.speed / 0.433, 1) ^ 3.2
 		sun.at = high - UP * (high.Y - place.Y - 2) * x
-		if tail then
-			tail:PivotTo(CFrame.lookAt(sun.at, sun.at - UP, place.LookVector))
-			tail.Transparency = 0.9 - 0.5 * x
-		end
 	end)
 end
 

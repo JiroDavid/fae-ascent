@@ -937,7 +937,7 @@ function Fx.burn(model: Model): { Instance }
 	end
 	local body = flame(root, 3, 7, 16)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = EMBER, 10, 2
+	light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 160, 84), 9, 1.1
 	light.Parent = root
 	return { body, light }
 end
