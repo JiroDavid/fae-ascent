@@ -102,10 +102,11 @@ function ShoulderCamera.hold(from: Vector3, look: Vector3, time: number): boolea
 end
 function ShoulderCamera.release()
 	if shot then
-		shot.left = math.min(shot.left, 0.25)
+		shot.left = math.min(shot.left, 0.2)
 	end
 end
-local EASE = 0.25
+-- seconds in which a filmed shot is reached, and left again
+local EASE = 0.2
 
 local started = false
 function ShoulderCamera.start()
