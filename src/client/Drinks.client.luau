@@ -46,7 +46,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 		local made = Rows.add(list, i, {
 			title = tostring(row.name),
 			about = if row.text then tostring(row.text) else nil,
-			note = `{row.price} coins`,
+			note = `{row.price} coins, restores {row.heal} health`,
 			item = if Items[id] then id else nil,
 			glyph = if row.kind == "food" then "health" else "cup",
 			button = "Buy",

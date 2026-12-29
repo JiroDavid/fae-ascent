@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boons = require(ReplicatedStorage.Shared.Data.Boons)
 local Drinks = require(ReplicatedStorage.Shared.Data.Drinks)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Boon = require(ReplicatedStorage.Shared.Rules.Boon)
@@ -149,8 +150,10 @@ local function round(player: Player, counter: BasePart)
 			continue
 		end
 		heal(guest, Drink.ROUND_HEAL)
-		-- nobody loses the better drink he had
-		if not Boon.of(save) then
+		-- nobody loses the better drink he had, an older round begins again
+		local had = Boon.of(save)
+		local better = had ~= nil and had ~= Boons.round
+		if not better then
 			Boon.take(save, "round")
 		end
 		PlayerData.changed(guest)
@@ -159,7 +162,9 @@ local function round(player: Player, counter: BasePart)
 			name = if guest == player
 				then "You buy the house a round"
 				else `{player.DisplayName} buys the house a round`,
-			text = "Cups up. A little stronger and a little calmer for your next eight enemies.",
+			text = if better
+				then "Cups up. The drink you had still works, and it is the better one."
+				else `Cups up. A little stronger and a little calmer for your next {Boons.round.kills} enemies.`,
 			price = if guest == player then Drink.ROUND_PRICE else nil,
 		})
 	end
@@ -242,10 +247,13 @@ function DrinkService.start()
 		if not (distanceTo(player, counter) <= Drink.REACH) then
 			return
 		end
-		local rows: { { id: string, name: string, price: number, text: string, kind: string } } = {}
+		local rows: { { id: string, name: string, price: number, heal: number, text: string, kind: string } } = {}
 		for _, id in offers do
 			local row = Drinks[id]
-			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text, kind = row.kind })
+			table.insert(
+				rows,
+				{ id = id, name = row.name, price = row.price, heal = row.heal, text = row.text, kind = row.kind }
+			)
 		end
 		-- it makes a fighter stronger, so it is only sold where there are fights
 		if Features.Combat then
@@ -253,7 +261,8 @@ function DrinkService.start()
 				id = Drink.ROUND,
 				name = "A round for the whole house",
 				price = Drink.ROUND_PRICE,
-				text = "",
+				heal = Drink.ROUND_HEAL,
+				text = `For everybody here: {Boons.round.words}`,
 				kind = "drink",
 			})
 		end

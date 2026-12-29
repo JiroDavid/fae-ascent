@@ -514,7 +514,7 @@ function Engine.server(world: any, options: Options?): any
 		env[name] = value
 	end
 
-	server.workspace, server.now = world_, clock
+	server.workspace, server.services, server.now = world_, services, clock
 	-- the things to gather
 	function server.nodes(): any
 		return world_.children.GatherNodes.children
@@ -585,7 +585,7 @@ function Engine.server(world: any, options: Options?): any
 	return server
 end
 
-Engine.instance = Instance_.new
+Engine.instance, Engine.signal = Instance_.new, signal
 Engine.Vector3, Engine.CFrame = roblox.Vector3, roblox.CFrame
 
 return Engine

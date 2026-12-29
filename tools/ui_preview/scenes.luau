@@ -341,7 +341,14 @@ scenes.list.drinks = {
 			local drink = stage.shared("Data/Drinks")[id]
 			table.insert(
 				rows,
-				{ id = id, name = drink.name, price = drink.price, text = drink.text, kind = drink.kind }
+				{
+					id = id,
+					name = drink.name,
+					price = drink.price,
+					heal = drink.heal,
+					text = drink.text,
+					kind = drink.kind,
+				}
 			)
 		end
 		stage.remote("DrinkMenu").OnClientEvent:Fire(counter, rows)
