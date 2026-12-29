@@ -4,8 +4,8 @@
 -- 0 is not uploaded yet, then ActProps builds them from parts. size in studs, at: the middle, from the hand that holds
 -- it (the anvil: from the root)
 return {
-	MODEL = 0,
-	TEXTURE = 0,
+	MODEL = 79113328081423,
+	TEXTURE = 140121224212993,
 	size = {
 		anvil = { 1.85, 2.1498, 1.1793 },
 		bread = { 0.45, 0.38, 0.67 },
