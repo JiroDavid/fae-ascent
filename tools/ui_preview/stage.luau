@@ -527,6 +527,9 @@ methods.GetGuiInset = function()
 	return V2.new(0, device.top), V2.new(0, 0)
 end
 methods.SetCoreGuiEnabled = function() end
+methods.GetCoreGuiEnabled = function()
+	return true
+end
 methods.GetTagged = function()
 	return {}
 end
@@ -737,7 +740,18 @@ function run(path: string, script: any)
 			return { Time = time, RepeatCount = count }
 		end,
 	}
-	return luau.load(fs.readFile(path), { debugName = path, environment = env, injectGlobals = true })()
+	local source = fs.readFile(path)
+	if string.find(path, "MapSheets", 1, true) and not scene.plain then
+		-- the painted maps as if they were uploaded
+		for _, id in { "aster", "elderwood", "forge", "moonmere" } do
+			source = string.gsub(
+				source,
+				id .. " = { sheet = %d+, ground = %d+ }",
+				`{id} = \{ sheet = "{id}", ground = "{id}_ground" \}`
+			)
+		end
+	end
+	return luau.load(source, { debugName = path, environment = env, injectGlobals = true })()
 end
 
 local loading = #scene.scripts

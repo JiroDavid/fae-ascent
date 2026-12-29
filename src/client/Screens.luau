@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Leave = require(ReplicatedStorage:WaitForChild("Shared").Rules.Leave)
+local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -286,6 +287,11 @@ end
 local OPEN = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local function settle()
 	shade.Enabled = current ~= nil
+	if current then
+		CoreScreen.hold("window")
+	else
+		CoreScreen.release("window")
+	end
 	hold(current ~= nil and stills[current] == true)
 	-- the stick and the jump button would only steal touches meant for the window
 	if Theme.touch() then

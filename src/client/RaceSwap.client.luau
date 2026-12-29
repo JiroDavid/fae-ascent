@@ -76,23 +76,23 @@ local corner = Theme.make("Frame", {
 	BackgroundTransparency = 1,
 	Size = UDim2.fromOffset(124, 104),
 }, layer)
-local function testButton(name: string, words: string, y: number, size: Vector2): TextButton
+local function testButton(name: string, words: string, x: number, y: number, wide: number): TextButton
 	return Theme.make("TextButton", {
 		Name = name,
 		BackgroundColor3 = Theme.night,
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 		FontFace = Theme.LABEL,
-		Position = UDim2.fromOffset(0, y),
-		Size = UDim2.fromOffset(size.X, size.Y),
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(wide, 22),
 		Text = words,
 		TextColor3 = Theme.steel,
 		TextSize = 14,
 	}, corner) :: TextButton
 end
-local FOLDED = HudLayout.TESTING
-local fold = testButton("Fold", "Test", 0, Vector2.new(FOLDED.w, FOLDED.h))
-local open = testButton("Open", "Race (N)", FOLDED.h + 4, Vector2.new(120, 32))
+local PLACE = HudLayout.TESTING
+local fold = testButton("Fold", "Test", 0, 0, 44)
+local open = testButton("Open", "Race (N)", 0, 26, 78)
 open.Visible = false
 local tests: { TextButton } = { open }
 fold.Activated:Connect(function()
@@ -104,7 +104,11 @@ fold.Activated:Connect(function()
 end)
 Theme.onDevice(function()
 	-- on touch the map stands in that corner
-	corner.Position = if Theme.touch() then UDim2.new(0, 8, 0.5, -36) else UDim2.fromOffset(FOLDED.x, FOLDED.y)
+	local touch = Theme.touch()
+	layer.ScreenInsets = if touch then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.TopbarSafeInsets
+	corner.Position = if touch
+		then UDim2.new(0, 8, 0.5, -36)
+		else UDim2.fromOffset(PLACE.x - HudLayout.ROBLOX, PLACE.y + HudLayout.BAR)
 end)
 local context = Theme.make("InputContext", {}, script)
 local action = Theme.make("InputAction", { Name = "RaceSwap" }, context)
@@ -116,7 +120,7 @@ end)
 
 -- the skill tree lives in the lab while the main game has no combat
 if Features.Combat then
-	local maxed = testButton("MaxTree", "Max skills (P)", FOLDED.h + 40, Vector2.new(120, 32))
+	local maxed = testButton("MaxTree", "Max skills (P)", 82, 26, 98)
 	maxed.Visible = false
 	table.insert(tests, maxed)
 	local most = Theme.make("InputAction", { Name = "MaxTree" }, context)

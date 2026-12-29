@@ -369,6 +369,7 @@ local tally = Theme.text(map.body, {
 })
 local key = Rows.list(map.body, UDim2.fromOffset(KEY_X, 50), UDim2.new(1, -KEY_X + 8, 1, -50))
 local boards: { [number]: Frame } = {}
+local lands: { [number]: Frame } = {}
 local shownView = 1
 local found: { [string]: boolean } = {}
 local me: Frame? = nil
@@ -402,8 +403,17 @@ local function marker(parent: Instance, view: IslandMap.View, spot: Spot)
 	})
 end
 
+local function openLand(i: number, board: Frame)
+	local land = make("Frame", { Name = "Land", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, board)
+	lands[i] = land
+	IslandMap.draw(land, IslandMap.VIEWS[i], side)
+end
+
 local function openBoard(i: number)
 	if boards[i] then
+		if not lands[i] then
+			openLand(i, boards[i])
+		end
 		return
 	end
 	local view = IslandMap.VIEWS[i]
@@ -413,7 +423,7 @@ local function openBoard(i: number)
 		ClipsDescendants = true,
 		Size = UDim2.fromScale(1, 1),
 	}, boardFrame)
-	IslandMap.draw(make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, board), view, side)
+	openLand(i, board)
 	for _, spot in spots[i] do
 		marker(board, view, spot)
 	end
@@ -507,6 +517,12 @@ local function showIsland(i: number)
 	openBoard(i)
 	for other, board in boards do
 		board.Visible = other == i
+		local land = lands[other]
+		-- a land out of gradients would take them away from the next one
+		if other ~= i and land and land:FindFirstChildWhichIsA("UIGradient", true) then
+			land:Destroy()
+			lands[other] = nil
+		end
 	end
 	place.Text = IslandMap.VIEWS[i].name
 	writeKey()

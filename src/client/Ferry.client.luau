@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Map = require(Shared.Data.MapLayout)
 local Ferry = require(Shared.Rules.Ferry)
 local Net = require(Shared.Net)
+local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
 local FerryMenu = require(script.Parent:WaitForChild("FerryMenu"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local make = Theme.make
@@ -164,12 +165,14 @@ local function clear(on: boolean)
 	-- Roblox's box about the pause while the ground loads. The mist says the same, more kindly
 	GuiService:SetGameplayPausedNotificationEnabled(not on)
 	if on then
+		CoreScreen.hold("ferry")
 		for _, gui in playerGui:GetChildren() do
 			hide(gui)
 		end
 		coming = coming or playerGui.ChildAdded:Connect(hide)
 		return
 	end
+	CoreScreen.release("ferry")
 	if coming then
 		coming:Disconnect()
 		coming = nil

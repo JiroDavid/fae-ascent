@@ -233,6 +233,8 @@ def draw(node, px, py, w, h, k, clipbox, depth=0, gx=0, gy=0):
             b = io.BytesIO()
             im.save(b, "PNG")
             inner += f'<img style="position:absolute;inset:0;width:100%;height:100%;opacity:{1-p["ImageTransparency"]}" src="data:image/png;base64,{base64.b64encode(b.getvalue()).decode()}">'
+        elif os.path.exists(painted := f'art/out/maps/{str(p["Image"]).rsplit("/", 1)[-1]}.png'):
+            inner += f'<img style="position:absolute;inset:0;width:100%;height:100%" src="data:image/png;base64,{base64.b64encode(open(painted, "rb").read()).decode()}">'
         elif str(p["Image"]).startswith("gamepad:"):
             inner += f'<div style="position:absolute;inset:0;border-radius:50%;background:#20262e;color:#fff;font:bold {h*.5:.0f}px sans-serif;display:flex;align-items:center;justify-content:center">{p["Image"].replace("gamepad:Button","").replace("gamepad:DPad","+")}</div>'
         elif "sparkles_main" in p["Image"]:

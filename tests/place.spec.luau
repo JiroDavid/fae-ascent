@@ -1,6 +1,5 @@
-local fs = require("@lune/fs")
-
 local Map = require("../src/shared/Data/MapLayout")
+local MapSheets = require("../src/shared/Data/MapSheets")
 local Place = require("../src/shared/Rules/Place")
 
 return {
@@ -32,13 +31,7 @@ return {
 		assert(Place.label(-1210, 700) == "Open water", "the sea in front of the docks")
 	end,
 	["every island has a sheet of the map that shows all of its places"] = function()
-		-- IslandMap draws, so its numbers are read out of the file
-		local views = {}
-		for x, z, span in
-			string.gmatch(fs.readFile("src/client/IslandMap.luau"), "x = (%-?%d+), z = (%-?%d+), span = (%d+)")
-		do
-			table.insert(views, { x = tonumber(x), z = tonumber(z), span = tonumber(span) })
-		end
+		local views = MapSheets.views
 		assert(#views == 4)
 		for _, list in { Map.areas, Map.docks, Map.halls } :: { any } do
 			for _, spot in list do

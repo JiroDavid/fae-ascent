@@ -1,6 +1,9 @@
 --!strict
 -- the row of small runes in the top strip beside Roblox's own buttons, one for each window
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local HudLayout = require(ReplicatedStorage:WaitForChild("Shared").Rules.HudLayout)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -13,7 +16,7 @@ local row = make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundTransparency = 1,
 	Position = UDim2.new(1, -6, 0, 4),
-	Size = UDim2.fromOffset(280, 50),
+	Size = UDim2.fromOffset(HudLayout.MENU.w, HudLayout.MENU.h),
 }, gui)
 make("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,

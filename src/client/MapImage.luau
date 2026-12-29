@@ -6,64 +6,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Map = require(Shared.Data.MapLayout)
+local MapSheets = require(Shared.Data.MapSheets)
 local Chart = require(Shared.Rules.Chart)
 
 local MapImage = {}
 
-type Tone = { number }
-type Tones = { [string]: Tone }
-local SEA: Tone = { 72, 148, 196 }
-local ISLANDS: { [string]: Tones } = {
-	["City of Aster"] = {
-		grass = { 112, 160, 76 },
-		moss = { 96, 148, 72 },
-		sand = { 206, 188, 146 },
-		rock = { 150, 142, 126 },
-		path = { 204, 192, 164 },
-		water = { 84, 160, 204 },
-		lava = { 232, 112, 44 },
-		roof = { 172, 72, 60 },
-		great = { 172, 72, 60 },
-		leaf = { 58, 104, 48 },
-	},
-	Elderwood = {
-		-- the bare earth between the mosses
-		grass = { 142, 134, 82 },
-		moss = { 110, 144, 78 },
-		sand = { 208, 192, 150 },
-		rock = { 128, 126, 110 },
-		path = { 214, 194, 152 },
-		water = { 84, 160, 204 },
-		lava = { 232, 112, 44 },
-		roof = { 124, 80, 128 },
-		great = { 92, 58, 112 },
-		leaf = { 48, 98, 50 },
-	},
-	["The Forge"] = {
-		grass = { 122, 106, 98 },
-		moss = { 116, 122, 84 },
-		sand = { 178, 156, 130 },
-		rock = { 92, 82, 88 },
-		path = { 190, 170, 148 },
-		water = { 84, 160, 204 },
-		lava = { 240, 124, 44 },
-		roof = { 196, 92, 48 },
-		great = { 146, 56, 40 },
-		leaf = { 74, 96, 56 },
-	},
-	Moonmere = {
-		grass = { 118, 158, 114 },
-		moss = { 100, 146, 110 },
-		sand = { 212, 202, 176 },
-		rock = { 134, 132, 144 },
-		path = { 208, 202, 192 },
-		water = { 84, 160, 204 },
-		lava = { 232, 112, 44 },
-		roof = { 76, 88, 142 },
-		great = { 54, 60, 112 },
-		leaf = { 60, 112, 72 },
-	},
-}
+type Tone = MapSheets.Tone
+type Tones = MapSheets.Tones
+local SEA = MapSheets.SEA
+local ISLANDS = MapSheets.ground
 local CROWNS: Tones = {
 	conifer = { 40, 86, 62 },
 	blossom = { 222, 152, 184 },
@@ -96,6 +47,29 @@ local function groundAt(x: number, z: number): Color3
 		math.clamp(tone[2] + shade, 0, 255),
 		math.clamp(tone[3] + shade, 0, 255)
 	)
+end
+
+-- how long an uploaded picture may take before the land is drawn without it
+local PATIENCE = 8
+
+-- fills `parent` with an uploaded picture. `instead` runs when there is none, or when it does not come
+function MapImage.picture(parent: Instance, id: number, instead: () -> ()): ImageLabel?
+	if id == 0 then
+		instead()
+		return nil
+	end
+	local label = Instance.new("ImageLabel")
+	label.Name = "Picture"
+	label.BackgroundTransparency = 1
+	label.Image = `rbxassetid://{id}`
+	label.Size = UDim2.fromScale(1, 1)
+	label.Parent = parent
+	task.delay(PATIENCE, function()
+		if label.Parent and not label.IsLoaded then
+			instead()
+		end
+	end)
+	return label
 end
 
 -- a gradient holds 20 colours at most
@@ -178,17 +152,49 @@ function MapImage.minimap(clip: GuiObject, scale: number, span: number): (x: num
 	local half = wide * ACROSS / 2
 	local count = wide * ACROSS / STEP
 	local washes: { UIGradient } = {}
-	for j = 0, count - 1 do
-		for i = 0, ACROSS - 1 do
-			local f = frame(holder, 1)
-			f.AnchorPoint = Vector2.zero
-			f.Position = UDim2.fromOffset((i * wide - half) * scale, (j * STEP - half) * scale)
-			-- a little over the next one, or the seams shine through
-			f.Size = UDim2.fromOffset(wide * scale + 0.5, STEP * scale + 1)
-			f.BackgroundColor3 = Color3.new(1, 1, 1)
-			local gradient = Instance.new("UIGradient")
-			gradient.Parent = f
-			table.insert(washes, gradient)
+	local function buildWashes()
+		for j = 0, count - 1 do
+			for i = 0, ACROSS - 1 do
+				local f = frame(holder, 1)
+				f.AnchorPoint = Vector2.zero
+				f.Position = UDim2.fromOffset((i * wide - half) * scale, (j * STEP - half) * scale)
+				-- a little over the next one, or the seams shine through
+				f.Size = UDim2.fromOffset(wide * scale + 0.5, STEP * scale + 1)
+				f.BackgroundColor3 = Color3.new(1, 1, 1)
+				local gradient = Instance.new("UIGradient")
+				gradient.Parent = f
+				table.insert(washes, gradient)
+			end
+		end
+	end
+	-- the ground of every island whose picture is uploaded lies there at its full size and only moves
+	local pictures: { [string]: Frame } = {}
+	local missing: { [string]: boolean } = {}
+	local lastX, lastZ = math.huge, math.huge
+	clip.BackgroundColor3 = rgb(SEA)
+	for _, view in MapSheets.views do
+		local box = Chart.box(view.name)
+		local id = MapSheets.pictures[view.id].ground
+		missing[view.name] = id == 0
+		if box and id ~= 0 then
+			local under = frame(holder, 1)
+			under.AnchorPoint = Vector2.zero
+			under.BackgroundTransparency = 1
+			under.Size = UDim2.fromOffset(box.w * scale, box.d * scale)
+			under.Visible = false
+			pictures[view.name] = under
+		end
+	end
+	local asked: { [string]: boolean } = {}
+	local function ask(name: string, under: Frame)
+		asked[name] = true
+		for _, view in MapSheets.views do
+			if view.name == name then
+				MapImage.picture(under, MapSheets.pictures[view.id].ground, function()
+					missing[name] = true
+					lastX = math.huge
+				end)
+			end
 		end
 	end
 	-- what was worked out once is kept while the player walks about
@@ -240,7 +246,10 @@ function MapImage.minimap(clip: GuiObject, scale: number, span: number): (x: num
 	end)
 
 	local reach = span / scale / 2 + HOP
-	local function lay(cx: number, cz: number)
+	local function wash(cx: number, cz: number)
+		if #washes == 0 then
+			buildWashes()
+		end
 		local colours: { Color3 } = table.create(count + 1) :: any
 		for j = 0, count - 1 do
 			local z = cz - half + (j + 0.5) * STEP
@@ -251,8 +260,29 @@ function MapImage.minimap(clip: GuiObject, scale: number, span: number): (x: num
 				MapImage.wash(washes[j * ACROSS + i + 1], colours, i * STOPS + 1)
 			end
 		end
+	end
 
+	local function lay(cx: number, cz: number)
 		local island = Chart.island(cx, cz)
+		for name, under in pictures do
+			local box = Chart.box(name) :: any
+			local near = math.abs(cx - box.x - box.w / 2) < box.w / 2 + reach
+				and math.abs(cz - box.z - box.d / 2) < box.d / 2 + reach
+			under.Visible = near
+			if near then
+				if not asked[name] then
+					ask(name, under)
+				end
+				under.Position = UDim2.fromOffset((box.x - cx) * scale, (box.z - cz) * scale)
+			end
+		end
+		if island and missing[island] then
+			wash(cx, cz)
+		end
+		for _, gradient in washes do
+			(gradient.Parent :: Frame).Visible = island ~= nil and missing[island] == true
+		end
+
 		local tones = ISLANDS[island or "City of Aster"]
 		for _, line in lines do
 			local x, z = (line.ax + line.bx) / 2 - cx, (line.az + line.bz) / 2 - cz
@@ -293,7 +323,6 @@ function MapImage.minimap(clip: GuiObject, scale: number, span: number): (x: num
 		roofsDone()
 	end
 
-	local lastX, lastZ = math.huge, math.huge
 	return function(x, z)
 		local cx, cz = math.round(x / HOP) * HOP, math.round(z / HOP) * HOP
 		if cx ~= lastX or cz ~= lastZ then

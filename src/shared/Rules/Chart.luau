@@ -142,6 +142,17 @@ function Chart.island(x: number, z: number): string?
 	return if island then island.name else nil
 end
 
+-- the ground that was sampled for an island: its corner and how far it goes
+function Chart.box(name: string): { x: number, z: number, w: number, d: number }?
+	for _, island in islands do
+		if island.name == name then
+			local data = island.data
+			return { x = data.x, z = data.z, w = data.width * CELL, d = #data.rows * CELL }
+		end
+	end
+	return nil
+end
+
 -- the ground itself, under the trees and the roofs
 function Chart.ground(x: number, z: number): Kind
 	local island = find(x, z)

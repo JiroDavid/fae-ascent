@@ -124,16 +124,31 @@ on again after everything is learned starts over. Whoever already had a level or
 
 ## Minimap and map
 
-- Both are drawn from data of the built place, without uploads: `Rules/Chart` knows the ground every 8 studs, every tree
+- Both are drawn from data of the built place: `Rules/Chart` knows the ground every 8 studs, every tree
   crown and every roof. `docs/WORLDGRID.md` says how to renew it.
-- The minimap (`MapImage`) is plain frames. The published place does not allow editable images, so nothing may need them.
-  Ground in soft rows, then trails and Aster's wall, crowns, roofs. Giants are nearly clear, people live under them.
-- The colours of an island are in `MapImage` (minimap) and `IslandMap` (paper of the big map). Path is always the
+- The land itself is painted offline: `tools/mapsheet.sh [ids]` writes `art/out/maps/<id>.png` (the inked sheet) and
+  `<id>_ground.png` (bare ground for the minimap). Upload them and put the ids in `Data/MapSheets.pictures`. Paint and
+  upload again after the world, the colours or a view in `MapSheets.views` changed, or signs and land drift apart.
+- Id 0, or a picture that does not come in 8 seconds: the land is drawn out of gradients, coarser. The engine shows only
+  about a thousand different gradients and leaves the rest white, so one sheet stays under 700 and is dropped when its tab closes.
+  The published place does not allow editable images, so nothing may need them.
+- Live on top of the pictures: trails, Aster's wall and signs, on the minimap also crowns and roofs, so they stay sharp.
+  Giants are nearly clear, people live under them.
+- The colours of an island are in `Data/MapSheets`, `paper` for the big map and `ground` for the minimap. Path is always the
   lightest tone, crowns the darkest green, roofs the colour of the race.
 - `Rules/Marks` is the one list of places for both: fields with a border (red hunts, two lines for a boss, green gathers),
   ferry and camp signs, halls, and a gold stone for whoever has a quest (`!`) or owes a pay (tick). `MapStamp` draws them.
   A new sort of place goes there, never into only one of the two.
 - A ferry sign turns gold when the quest leads there.
+
+## Roblox's own interface
+
+- The player list and the chat lie above everything of ours and catch the clicks. `Screens` takes them away while a window
+  is open and the ferry while it sails, both through `CoreScreen` (rule: `Rules/CoreUi`). A new thing that fills the
+  screen without `Screens` calls `CoreScreen.hold(name)` and `CoreScreen.release(name)`.
+- Health, Backpack, EmotesMenu and Captures are off for good, `CoreUi.NEVER`. The Roblox menu button stays.
+- Studio's screen_capture and the preview do not show Roblox's interface: click in Play.
+- What can be pressed without a window stands in the top strip or at the bottom, never under the bar in the upper corners.
 
 ## Modules
 
@@ -151,7 +166,7 @@ on again after everything is learned starts over. Whoever already had a level or
 
 ## Testing in Studio
 
-"Test" in the corner under Roblox's buttons unfolds the race swap (N) and the full skill tree (P). It starts folded and is
+"Test" beside Roblox's buttons in the top bar unfolds the race swap (N) and the full skill tree (P). It starts folded and is
 never there outside Studio.
 
 ## Looking at it without Studio

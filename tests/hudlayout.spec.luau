@@ -41,8 +41,8 @@ local function pieces(wide: number, tall: number, shown)
 		step = top.step,
 		goal = top.goal,
 		line = top.line,
-		buttons = { x = 0, y = -bar, w = 164, h = bar - 4 },
-		menu = { x = wide - 280, y = -bar, w = 280, h = 54 },
+		buttons = { x = 0, y = -bar, w = HudLayout.ROBLOX, h = bar - 4 },
+		menu = { x = wide - 6 - HudLayout.MENU.w, y = -bar + 4, w = HudLayout.MENU.w, h = HudLayout.MENU.h },
 		testing = HudLayout.TESTING,
 	}
 	return list, keys
@@ -136,5 +136,16 @@ return {
 				near(HudLayout.top(wide, tall, shown), HudLayout.top(wide, tall + 1, shown), tall)
 			end
 		end
+	end,
+	["what can be pressed at the top stays clear of Roblox's chat and player list, open or closed"] = function()
+		sizes(function(wide, tall, size)
+			local list = pieces(wide, tall, FLAGS[16])
+			-- the largest they are: the chat goes to 0.4 of the window, the list has a column of 210
+			local chat = { x = 8, y = 12, w = math.min(wide * 0.4, 475), h = tall }
+			local names = { x = wide - 214, y = 0, w = 214, h = tall / 2 }
+			for _, name in { "menu", "testing" } do
+				assert(not meets(list[name], chat) and not meets(list[name], names), `{size}: {name}`)
+			end
+		end)
 	end,
 }

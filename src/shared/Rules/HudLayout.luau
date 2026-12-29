@@ -32,8 +32,11 @@ export type Top = {
 local HudLayout = {}
 
 HudLayout.BAR = 58
--- the folded test buttons in Studio, client/RaceSwap
-HudLayout.TESTING = { x = 8, y = 6, w = 44, h = 22 }
+-- Roblox's own buttons at the left end of the top bar, and the row of runes at the right end
+HudLayout.ROBLOX = 164
+HudLayout.MENU = { w = 280, h = 50 }
+-- the test buttons in Studio, client/RaceSwap. In the top bar, because an open chat covers everything below it
+HudLayout.TESTING = { x = HudLayout.ROBLOX + 8, y = 4 - HudLayout.BAR, w = 180, h = 48 }
 HudLayout.MAP = 156
 HudLayout.SWORD, HudLayout.SWORD_HIGH = 346, 44
 HudLayout.SKILLS = { w = 196, h = 128 }
