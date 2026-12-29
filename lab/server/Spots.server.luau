@@ -5,6 +5,8 @@
 --   LabCount_<kind>  how many of a kind live in its field, 0 for none (also slime and oni)
 --   LabLoad          so many enemies of all kinds in one field, for the load test (30)
 --   LabGoTo          a kind, "load" or "spawn": puts everybody at the edge of that field
+--   LabKneel         a kind: puts the first player in front of the nearest one, which has lost its stance and most of its
+--                    health, ready for a finisher (H)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -16,6 +18,7 @@ end
 local MapLayout = require(Shared.Data.MapLayout)
 local Mobs = require(Shared.Data.Mobs)
 local MoveGuard = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("MoveGuard"))
+local MobService = require(ServerScriptService.Server.Services.MobService)
 
 type Spot = { x: number, z: number, r: number, count: number, ground: Enum.Material, colour: Color3 }
 local M, rgb = Enum.Material, Color3.fromRGB
@@ -141,4 +144,37 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	end
 	-- the same name works again
 	workspace:SetAttribute("LabGoTo", nil)
+end)
+
+workspace:GetAttributeChangedSignal("LabKneel"):Connect(function()
+	local kind = workspace:GetAttribute("LabKneel")
+	local player = Players:GetPlayers()[1]
+	local char = player and player.Character
+	if type(kind) ~= "string" or not char then
+		return
+	end
+	local me = char:GetPivot().Position
+	local best: Model?, bestAt = nil, Vector3.zero
+	for _, foe in MobService.foes() do
+		if
+			foe.model:GetAttribute("Kind") == kind
+			and (not best or (foe.at - me).Magnitude < (bestAt - me).Magnitude)
+		then
+			best, bestAt = foe.model, foe.at
+		end
+	end
+	local hum = best and best:FindFirstChildOfClass("Humanoid")
+	if best and hum then
+		local way = (me - bestAt) * Vector3.new(1, 0, 1)
+		way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
+		local at = Vector3.new(bestAt.X, 0, bestAt.Z) + way * (Mobs[kind].radius + 4)
+		char:PivotTo(CFrame.lookAt(Vector3.new(at.X, 4, at.Z), Vector3.new(bestAt.X, 4, bestAt.Z)))
+		MoveGuard.allow(player)
+		hum.Health = math.min(hum.Health, hum.MaxHealth * 0.2)
+		task.wait(0.3)
+		for _ = 1, 30 do
+			MobService.hit(best, player, 0, "heavy", Vector3.new(at.X, bestAt.Y, at.Z))
+		end
+	end
+	workspace:SetAttribute("LabKneel", nil)
 end)
