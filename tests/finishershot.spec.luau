@@ -81,6 +81,19 @@ return {
 			assert(FinisherShot.list(scene, 4 / 3, 1, false)[1], name)
 		end)
 	end,
+	["the open gate of the golem is filmed from the front, past the attacker"] = function()
+		each(false, function(scene, name)
+			assert(scene.gate == (string.find(name, "giant") ~= nil), name)
+			for _, crowd in if scene.gate then { true, false } else {} do
+				for _, side in { 1, -1 } do
+					local shot = FinisherShot.list(scene, 16 / 9, side, crowd)[1]
+					local x, z = shot.from[1] - shot.look[1], shot.look[3] - shot.from[3]
+					local round = math.deg(math.atan2(math.abs(x), z))
+					assert(round >= 20 and round <= 45, `{name}: {round} degrees round`)
+				end
+			end
+		end)
+	end,
 	["between other enemies the view comes from behind him where it can"] = function()
 		local behind = 0
 		local count = each(false, function(scene, name)

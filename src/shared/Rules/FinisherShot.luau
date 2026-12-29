@@ -30,6 +30,8 @@ export type Scene = {
 	marks: { Moment },
 	look: Point,
 	size: number,
+	-- its heart is behind a gate that opens to the front, from the side its own trunk is before it
+	gate: boolean,
 }
 export type Shot = { from: Point, look: Point }
 
@@ -249,6 +251,15 @@ local function victim(v: Victim, t: number): ({ Ball }, Point)
 	return out, { cf[1], cf[2], cf[3] }
 end
 
+local function gated(v: Victim): boolean
+	for _, part in if v.clip then v.rig.parts else {} do
+		if part.name == "Heart" then
+			return true
+		end
+	end
+	return false
+end
+
 -- both bodies from the start to the moment anything may follow. mark says where the attacker's root is
 function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) -> Point, enemy: Victim): Scene
 	local times = { 0, beats.meet, beats.contact, (beats.contact + beats.hold) / 2, beats.hold }
@@ -276,6 +287,7 @@ function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) 
 		marks = marks,
 		look = { (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, (low[3] + high[3]) / 2 },
 		size = 1 + math.max(0, enemy.height - 6) * 0.07,
+		gate = gated(enemy),
 	}
 end
 
@@ -400,6 +412,9 @@ local DRAWN = { { 74, 9, 7.9 }, { 129, -8, 7.2 }, { 30, 38, 8.9 } }
 local ROUND = { { 55, 14, 8.5 }, { 95, 12, 8 }, { 110, 25, 8.5 }, { 65, 32, 9 }, { 145, 20, 8.5 } }
 -- while other enemies are close he has to see what comes, so the view stays behind him
 local BEHIND = { { 48, 13, 8.5 }, { 40, 13, 8.5 }, { 57, 13, 8.5 }, { 45, 28, 9 } }
+-- into an open gate, past him: here most of the heart is seen on the real meshes (docs/combat/FINISHERS.md)
+local GATE =
+	{ { 35, 12, 8.5 }, { 42, 9, 8.5 }, { 35, 22, 8.5 }, { 27, 10, 8.5 }, { 42, 20, 8.5 }, { 25, 24, 9 }, { 36, 36, 9 } }
 local FURTHER = { 1, 1.25, 1.55, 1.9, 2.4 }
 
 -- so many places are enough to find one without a wall in front of it
@@ -427,7 +442,11 @@ function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boo
 			end
 		end
 	end
-	for _, lists in if crowd then { { BEHIND }, { DRAWN, ROUND } } else { { DRAWN, ROUND } } do
+	local order = if crowd then { { BEHIND }, { DRAWN, ROUND } } else { { DRAWN, ROUND } }
+	if scene.gate then
+		table.insert(order, 1, { GATE })
+	end
+	for _, lists in order do
 		for _, more in FURTHER do
 			for _, list in lists do
 				for _, place in list do
