@@ -161,6 +161,11 @@ function Boss.rest(f: Fight)
 	f.stage, f.phase, f.people, f.count, f.empty, f.target = "asleep", 1, {}, 1, nil, nil
 end
 
+-- for the lab: awake and in its last phase, so nothing that is due interrupts it
+function Boss.last(f: Fight, now: number)
+	f.stage, f.phase, f.began, f.last, f.empty = "on", #f.spec.phases, now, now, nil
+end
+
 function Boss.leave(f: Fight, who: any)
 	f.people[who] = nil
 	if f.target == who then

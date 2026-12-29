@@ -16,6 +16,8 @@ export type Boss = {
 	-- seconds it takes to wake up, and to go from one phase into the next. Nothing hurts it meanwhile
 	wake: number,
 	roar: number,
+	-- seconds its death takes (clip death_full). The body stays that long
+	fall: number,
 	phases: { Phase },
 	-- what a player has to do about each attack. No two of a boss ask the same
 	asks: { [string]: string },
@@ -27,6 +29,7 @@ return {
 		notice = 30,
 		wake = 2.4,
 		roar = 2,
+		fall = 2.8,
 		phases = {
 			{ from = 1, attacks = { "lash", "thorns", "vault", "roots", "coil" }, breath = { 0.6, 0.6 } },
 			{
@@ -51,6 +54,7 @@ return {
 		notice = 38,
 		wake = 3,
 		roar = 2.6,
+		fall = 2.8,
 		phases = {
 			{ from = 1, attacks = { "sweep", "pound", "boulder", "stomp" }, breath = { 0.8, 0.6 } },
 			{

@@ -326,12 +326,12 @@ function Enemy.die(b: Brain, now: number)
 	become(b, "dead", now)
 end
 
--- a boss wakes up or changes its phase. Whatever it was doing is over
-function Enemy.roar(b: Brain, seconds: number, now: number)
+-- a boss wakes up (why is "wake") or changes its phase. Whatever it was doing is over
+function Enemy.roar(b: Brain, seconds: number, now: number, why: string?)
 	if b.state == "dead" or b.holder ~= nil then
 		return
 	end
-	b.slide, b.poise, b.speed = nil, 0, 0
+	b.slide, b.poise, b.speed, b.react = nil, 0, 0, why
 	become(b, "roar", now, seconds)
 	b.guardTill = now + seconds + 1
 end
@@ -487,6 +487,18 @@ function Enemy.daze(b: Brain, seconds: number, now: number)
 	b.react, b.side = "heavy", "front"
 	become(b, "kneel", now, seconds)
 	b.guardTill = now + seconds + tough.guard
+end
+
+-- for the lab: to its knee whatever it was doing, for so long
+function Enemy.kneel(b: Brain, seconds: number, now: number): boolean
+	if b.state == "dead" or b.holder ~= nil then
+		return false
+	end
+	b.poise, b.slide, b.speed, b.next = 0, nil, 0, nil
+	b.react, b.side = "heavy", "front"
+	become(b, "kneel", now, seconds)
+	b.guardTill = now + seconds + b.data.tough.guard
+	return true
 end
 
 -- a shot out of aim mode finds the weak spot: to one knee, once in a while. A boss loses a small part of its stance, and
