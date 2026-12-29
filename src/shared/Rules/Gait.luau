@@ -25,6 +25,31 @@ local function hang(spec: { any }, x: number, y: number, z: number): { any }
 	return { { at[1] + x, at[2] + y, at[3] + z }, spec[2], spec[3] }
 end
 
+-- how much of its full length a step has, size is 0 to 1
+local function full(size: number): number
+	return 0.35 + 0.65 * size
+end
+
+-- a foot is down for at least this share of a cycle, and no body makes more cycles a second
+local SHORTEST, QUICKEST = 0.2, 4.5
+-- the stride and the cycles a second with which the feet stand still on the ground at this speed. Going faster than the
+-- stride was drawn for takes a bit of everything: longer as far as the legs reach, quicker, each foot down for less
+function Gait.match(s: Gaits.Stride, size: number, speed: number): (Gaits.Stride, number)
+	local fast = speed / (s.stride * full(size) * s.rate / s.duty)
+	if fast <= 1 then
+		return s, s.rate * fast
+	end
+	local out = table.clone(s)
+	out.stride = math.max(s.stride, math.min(s.stride * math.sqrt(fast), 2.4 - s.sink))
+	out.duty = math.max(SHORTEST, s.duty / math.sqrt(fast * s.stride / out.stride))
+	if not s.paws then
+		-- lower hips, or the foot in front would not reach the ground
+		local over = math.max(0, out.stride - 2.4 + s.sink)
+		out.sink -= (0.15 + 0.15 * over) * math.min(1, (fast - 1) / 0.4)
+	end
+	return out, math.min(QUICKEST, speed * out.duty / (out.stride * full(size)))
+end
+
 -- degrees the hips turn towards where the feet go; walking backwards they turn the other way round
 function Gait.heading(x: number, z: number): number
 	local angle = math.deg(math.atan2(-x, -z))
@@ -53,7 +78,7 @@ function Gait.step(s: Gaits.Stride, phase: number, x: number, z: number, size: n
 		else
 			local offset = if s.paws then (i - 1) * 0.14 else (i - 1) * 0.5
 			local along, height = path(s, phase + offset)
-			along *= s.stride * (0.35 + 0.65 * size)
+			along *= s.stride * full(size)
 			feet[i] = { sign * s.width + x * along, z * along, height * (0.4 + 0.6 * size), heading * 0.8 }
 		end
 	end
@@ -72,7 +97,7 @@ function Gait.step(s: Gaits.Stride, phase: number, x: number, z: number, size: n
 		for i, name in { "right", "left" } do
 			local spec = (s :: any)[name]
 			local along, height = path(s, phase + 0.46 + (i - 1) * 0.14)
-			along *= s.stride * 0.62 * (0.35 + 0.65 * size)
+			along *= s.stride * 0.62 * full(size)
 			local px, pz = spec[1][1], -s.paws
 			key[name] = {
 				{

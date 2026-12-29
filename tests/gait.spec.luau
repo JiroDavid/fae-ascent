@@ -71,6 +71,24 @@ return {
 			assert((b[1] - a[1]) * x + (b[2] - a[2]) * z < -0.5, name)
 		end)
 	end,
+	["at every speed a foot on the ground stays where it is"] = function()
+		for name, style in Gaits.styles do
+			for pace, usual in { walk = 18, run = 36 } do
+				if style[pace].hover then
+					continue
+				end
+				for _, speed in { 6, 12, 18, 27, 36, 42 } do
+					local size = math.clamp(speed / usual, 0.35, 1)
+					local stride, rate = Gait.match(style[pace], size, speed)
+					local a = Gait.step(stride, 0.02, 0, -1, size).rightFoot
+					local b = Gait.step(stride, stride.duty * 0.9, 0, -1, size).rightFoot
+					local back = (b[2] - a[2]) / (stride.duty * 0.9 - 0.02) * rate
+					assert(math.abs(back - speed) < 0.5, `{name} {pace} at {speed}: {back}`)
+					assert(rate <= 4.5 and stride.stride <= math.max(style[pace].stride, 3.2), name)
+				end
+			end
+		end
+	end,
 	["idle acts start and end standing still, with their moments in order"] = function()
 		for name, style in Gaits.styles do
 			for _, act in style.acts do

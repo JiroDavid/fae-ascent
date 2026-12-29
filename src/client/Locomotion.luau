@@ -78,6 +78,20 @@ local function standing(self: Mover, rig: Rig.Rig, now: Now, dt: number): Rig.Po
 	return Rig.blend(guard, rest, smooth(self.ease))
 end
 
+-- who floats has no feet to keep on the ground
+local function steps(stride: Gaits.Stride, size: number, share: number, speed: number): (Gaits.Stride, number)
+	if stride.hover then
+		return stride, stride.rate * math.clamp(share, 0.45, 1.5)
+	end
+	return Gait.match(stride, size, speed)
+end
+
+-- a movement clip that ends in the middle of a run says where the legs are then, for whoever walks this body
+local joined: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Locomotion.join(rig: Rig.Rig, phase: number)
+	joined[rig.joints.Root.instance] = phase
+end
+
 local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pose, number)
 	local moving = now.way.Magnitude > 0.05
 	if self.style ~= now.style then
@@ -94,25 +108,35 @@ local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pos
 		self.way = self.way:Lerp(now.way.Unit, 1 - math.exp(-dt * 11))
 	end
 
+	local joint = rig.joints.Root.instance
+	local from = joined[joint]
+	if from then
+		joined[joint] = nil
+		if moving then
+			self.phase, self.still, self.ground = from, 0, 1
+			self.pace = if now.sprint then 1 else self.pace
+		end
+	end
+
 	self.scrape = nil
 	if self.still >= 1 then
 		self.phase = 0.2
 		return standing(self, rig, now, dt), self.ground
 	end
 	local style = now.style
-	local usual = WALK + (RUN - WALK) * self.pace
-	local share = now.speed / usual
-	local rate = style.walk.rate + (style.run.rate - style.walk.rate) * self.pace
-	self.phase += dt * rate * math.clamp(share, 0.45, 1.5)
+	local share = now.speed / (WALK + (RUN - WALK) * self.pace)
 	local size = math.clamp(share, 0.35, 1)
+	local walk, slow = steps(style.walk, size, share, now.speed)
+	local run, quick = steps(style.run, size, share, now.speed)
+	self.phase += dt * (slow + (quick - slow) * self.pace)
 	local x, z = self.way.X, self.way.Z
 	local pose: Rig.Pose
 	if self.pace < 1 then
-		pose = Rig.pose(rig, Gait.step(style.walk, self.phase, x, z, size))
+		pose = Rig.pose(rig, Gait.step(walk, self.phase, x, z, size))
 	end
 	if self.pace > 0 then
-		local run = Rig.pose(rig, Gait.step(style.run, self.phase, x, z, size))
-		pose = if self.pace < 1 then Rig.blend(pose, run, smooth(self.pace)) else run
+		local fast = Rig.pose(rig, Gait.step(run, self.phase, x, z, size))
+		pose = if self.pace < 1 then Rig.blend(pose, fast, smooth(self.pace)) else fast
 		local drag = style.run.drag
 		if drag and self.pace > 0.7 and self.still <= 0 and now.grounded then
 			self.scrape = (pose.right * CFrame.new(0, 0, -drag)).Position
