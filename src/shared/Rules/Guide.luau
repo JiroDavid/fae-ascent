@@ -89,8 +89,8 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
-			if progress >= quest.count then
-				return npc(quest.npc)
+			if progress >= quest.count or quest.kind == "talk" then
+				return npc(Quest.receiver(quest))
 			elseif quest.kind == "kill" then
 				return hunt(quest.targets)
 			elseif quest.kind == "craft" then

@@ -256,13 +256,13 @@ local Items: { [string]: Item } = {
 	bramble_thorn = {
 		name = "Witch's Thorn",
 		kind = "material",
-		description = "As long as a hand, from the Bramble Witch's own whip. It curls toward warm things.",
+		description = "As long as a hand, from the whip of the Bramble Witch in Bramble Hollow. It curls toward warm things.",
 		value = 25,
 	},
 	golem_heart = {
 		name = "Golem Heart",
 		kind = "material",
-		description = "A knot of root and gate stone. It beat behind Olwen's gate for longer than Olwen did.",
+		description = "A knot of root and gate stone. It kept time in Thorn Court for longer than Olwen has kept her gate.",
 		value = 60,
 	},
 

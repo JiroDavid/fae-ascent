@@ -19,6 +19,8 @@ function Tips.current(p: Progression.Profile): string?
 		return "Press Q or E (or tap them) to use the skills of your race"
 	elseif active.iron_over_wood and active.iron_over_wood > 0 and held and held.tier == "wood" then
 		return "Open the bag with B and take Dunmar's iron in hand"
+	elseif active.first_crossing == 0 then
+		return "The ferry leaves from the Aster Docks and costs nothing. Follow the trail to the ferry post"
 	elseif active.tusks_on_the_path == 0 and Stats.pointsLeft(p) == p.level - 1 then
 		return "Press U to put your points into Strength, Vitality or Spirit"
 	end

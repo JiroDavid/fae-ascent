@@ -38,7 +38,7 @@ Theme.make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new
 Theme.make("UISizeConstraint", { MaxSize = Vector2.new(620, 60) }, strip)
 local words = Theme.text(strip, {
 	AutomaticSize = Enum.AutomaticSize.X,
-	Size = UDim2.new(0, 0, 1, 0),
+	Size = UDim2.fromScale(0, 1),
 	TextXAlignment = Enum.TextXAlignment.Center,
 })
 local fit = Theme.make("UIScale", {}, strip)

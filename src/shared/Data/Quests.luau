@@ -1,9 +1,11 @@
 --!strict
--- the chain of Floor 1, in ORDER. The first five happen in Aster, the rest across the water in Elderwood
+-- the chain of Floor 1, in ORDER. The first five happen in Aster, then the ferry takes the story to Elderwood
 export type Kind = "kill" | "craft" | "gather" | "talk"
 export type Quest = {
 	title: string,
 	npc: string,
+	-- who takes the finished job when it is somebody else
+	receiver: string?,
 	requires: string?,
 	kind: Kind,
 	targets: { [string]: boolean },
@@ -100,12 +102,26 @@ local Quests: { [string]: Quest } = {
 		xp = 120,
 		rankXp = 10,
 		offer = "Olwen told me what you saw. Nobody meets a Golem holding a stick. Bring Forge iron and gel. Mira sells the bars.",
-		complete = "Ember Gate iron, that. Now Aeris can stop writing to me about sending somebody over to Elderwood.",
+		complete = "Ember Gate iron, that. Pip has a letter from Elderwood for you, and he keeps losing it.",
+	},
+	first_crossing = {
+		title = "The First Crossing",
+		npc = "guide",
+		receiver = "flight_master",
+		requires = "iron_over_wood",
+		kind = "talk",
+		targets = { flight_master = true },
+		count = 1,
+		coins = 20,
+		xp = 60,
+		rankXp = 5,
+		offer = "Aeris needs a blade in Elderwood. Down to the Aster Docks, hold the ferry post, pick Elderwood Dock. It is free. I only fell in twice.",
+		complete = "You came by water! Slow, but dry. I am Aeris, I keep the wind here. Pip wrote that you listen. Good. Listen to this.",
 	},
 	tusks_on_the_path = {
 		title = "Tusks on the Path",
 		npc = "flight_master",
-		requires = "iron_over_wood",
+		requires = "first_crossing",
 		kind = "kill",
 		targets = { boar = true },
 		count = 6,
@@ -177,8 +193,8 @@ local Quests: { [string]: Quest } = {
 		coins = 150,
 		xp = 1300,
 		rankXp = 40,
-		offer = "She was our gardener before Fennick. She fed the deer, and she feeds the Golem. Mind the whip, and the roots after it.",
-		complete = "Then the Golem goes hungry tonight. Go back to Aster. Tell Olwen her lock has waited long enough.",
+		offer = "Bramble Hollow was our garden, and she kept it before Fennick. She fed the deer, and she feeds the Golem. Mind the whip, then the roots.",
+		complete = "Then the Golem goes hungry tonight. Take the ferry back to Aster and tell Olwen. She has listened to it for thirty years.",
 	},
 	the_thorn_golem = {
 		title = "The Thorn Golem",
@@ -190,9 +206,9 @@ local Quests: { [string]: Quest } = {
 		coins = 300,
 		xp = 1600,
 		rankXp = 80,
-		offer = "You gave me its shape once. Now I open the gate for you, and close it behind you. Rune or blade, bring both.",
+		offer = "My gate went quiet: it has walked home, to Thorn Court in Elderwood, south past Elder Thessaly's square. Take the ferry. Rune or blade, bring both.",
 		reward = "golem_seal",
-		complete = "Listen. The lock has stopped sulking. Take my seal, I have only ever given one. The tower is yours to climb.",
+		complete = "Listen. Nothing leans on the other side, and the lock has stopped sulking. Take my seal, I have only ever given one. The tower is yours to climb.",
 	},
 }
 

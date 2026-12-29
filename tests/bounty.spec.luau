@@ -12,7 +12,7 @@ local NOW = 20816 * DAY + 3600
 local function ready(level)
 	local p = Progression.newProfile()
 	p.level = level or 4
-	p.quests.done.first_blade = true
+	p.quests.done = { first_blade = true, first_crossing = true }
 	Bounty.refresh(p, NOW)
 	return p
 end
@@ -42,10 +42,22 @@ return {
 		for _, level in { 1, 2, 3, 5, 8, 10, 40, 150 } do
 			for day = 0, 20 do
 				local q = Progression.newProfile()
-				q.level, q.quests.done.first_blade = level, true
+				q.level, q.quests.done = level, { first_blade = true, first_crossing = true }
 				assert(Bounty.refresh(q, NOW + day * DAY))
 				local daily, weekly = split(q)
 				assert(#daily == 3 and #weekly == 1, `level {level}: {#daily} {#weekly}`)
+			end
+		end
+	end,
+	["before the first crossing nobody gets work across the sea"] = function()
+		for day = 0, 20 do
+			local p = Progression.newProfile()
+			p.level, p.quests.done.first_blade = 4, true
+			Bounty.refresh(p, NOW + day * DAY)
+			local daily = split(p)
+			assert(#daily == 3, #daily)
+			for _, id in daily do
+				assert(Bounties[id].npc == "guide" or Bounties[id].npc == "cook", id)
 			end
 		end
 	end,
@@ -54,7 +66,7 @@ return {
 		local seen = {}
 		for day = 0, 9 do
 			local p = Progression.newProfile()
-			p.level, p.quests.done.first_blade = 5, true
+			p.level, p.quests.done = 5, { first_blade = true, first_crossing = true }
 			Bounty.refresh(p, NOW + day * DAY)
 			seen[table.concat((split(p)))] = true
 		end

@@ -85,11 +85,14 @@ function NpcService.start()
 	local TIMED = Enum.AnalyticsEconomyTransactionType.TimedReward.Name
 	local SHOP = Enum.AnalyticsEconomyTransactionType.Shop.Name
 
-	local function questNpc(id: string): string?
-		local job = Quests[id] or Bounties[id]
-		return job and job.npc
+	local function giver(id: string): string?
+		return Quests[id] and Quests[id].npc
 	end
-	handle("AcceptQuest", questNpc, function(player, character, id)
+	local function receiver(id: string): string?
+		local job = Quests[id] or Bounties[id]
+		return job and Quest.receiver(job)
+	end
+	handle("AcceptQuest", giver, function(player, character, id)
 		local ok = Quest.accept(character, id)
 		if ok then
 			AnalyticsLog.step(player, "accept first quest")
@@ -99,7 +102,7 @@ function NpcService.start()
 		end
 		return if ok then GAMEPLAY else nil
 	end)
-	handle("TurnInQuest", questNpc, function(player, character, id, npcId)
+	handle("TurnInQuest", receiver, function(player, character, id, npcId)
 		if Bounties[id] then
 			local done = Bounty.turnIn(character, id, npcId)
 			if done then

@@ -161,9 +161,12 @@ end
 
 -- the seconds one player of the right level needs for one enemy, with the weapon the quests have given out by then
 -- and dodging as often as the enemy asks for. These are the goals, the health in Data/Mobs should follow from them
-export type Target = { seconds: number, level: number, tier: string, upgrade: number }
+-- contact is the share of the fight somebody really hits: the rest goes to walking up, dodging and enemies that are
+-- moved about
+export type Target = { seconds: number, level: number, tier: string, upgrade: number, contact: number? }
 Balance.TARGETS = {
-	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0 },
+	-- measured 2026-12-29: 60 health were gone in two swings, a slime hardly interrupts anybody
+	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0, contact = 0.8 },
 	boar = { seconds = 6, level = 4, tier = "iron", upgrade = 0 },
 	spitter = { seconds = 4, level = 5, tier = "iron", upgrade = 0 },
 	wolf = { seconds = 5, level = 7, tier = "iron", upgrade = 2 },
@@ -172,11 +175,11 @@ Balance.TARGETS = {
 	bramble_witch = { seconds = 90, level = 10, tier = "fae", upgrade = 2 },
 	thorn_golem = { seconds = 180, level = 10, tier = "fae", upgrade = 3 },
 } :: { [string]: Target }
--- the share of a fight somebody really hits: the rest goes to walking up, dodging and enemies that are moved about
+-- an estimate for everything that dodges, shoves and hits back, until somebody measures it
 Balance.CONTACT = 0.5
 
 -- damage each second a player of this level lands on one enemy, the mean of all races
-function Balance.output(level: number, attack: number): number
+function Balance.output(level: number, attack: number, contact: number?): number
 	local total, count = 0, 0
 	for _, kit in KitIndex.kits do
 		local ids = {}
@@ -189,14 +192,14 @@ function Balance.output(level: number, attack: number): number
 		count += 1
 	end
 	-- somebody who puts a third of the points into each attribute
-	return total / count * (Stats.power(level, (level - 1) / 3) + attack) * Balance.CONTACT
+	return total / count * (Stats.power(level, (level - 1) / 3) + attack) * (contact or Balance.CONTACT)
 end
 
 -- the health that makes an enemy last as long as its target says
 function Balance.health(kind: string): number
 	local goal = Balance.TARGETS[kind]
 	local attack = Stats.ATTACK[goal.tier] + goal.upgrade * Stats.PER_UPGRADE
-	return goal.seconds * Balance.output(goal.level, attack)
+	return goal.seconds * Balance.output(goal.level, attack, goal.contact)
 end
 
 return Balance

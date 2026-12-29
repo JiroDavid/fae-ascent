@@ -2,6 +2,9 @@ local Progression = require("../src/shared/Rules/Progression")
 local Quest = require("../src/shared/Rules/Quest")
 local Quests = require("../src/shared/Data/Quests")
 local Crafting = require("../src/shared/Rules/Crafting")
+local Guide = require("../src/shared/Rules/Guide")
+local Map = require("../src/shared/Data/MapLayout")
+local Tips = require("../src/shared/Rules/Tips")
 local Items = require("../src/shared/Data/Items")
 local Loot = require("../src/shared/Data/Loot")
 local Mobs = require("../src/shared/Data/Mobs")
@@ -77,7 +80,7 @@ return {
 		local count = 0
 		for id, quest in Quests do
 			count += 1
-			assert(Npcs[quest.npc] and quest.offer ~= "" and quest.complete ~= "", id)
+			assert(Npcs[quest.npc] and Npcs[Quest.receiver(quest)] and quest.offer ~= "" and quest.complete ~= "", id)
 			for target in quest.targets do
 				assert(quest.kind ~= "craft" or Recipes[target], id)
 				assert(quest.kind ~= "gather" or Items[target], id)
@@ -98,6 +101,31 @@ return {
 				assert(not Quest.available(p, id) and not Quest.accept(p, id), id)
 			end
 		end
+	end,
+	["nobody is sent to Elderwood before the ferry has been explained"] = function()
+		local crossed = false
+		for _, id in Quest.ORDER do
+			local quest = Quests[id]
+			local away = Map.npcs[quest.npc][1] < -3000
+			assert(crossed or not away, `{id} is across the sea`)
+			crossed = crossed or id == "first_crossing"
+			if quest.kind == "kill" then
+				local x = Map.areas[Map.hunts[next(quest.targets)]].x
+				assert(crossed or x > -3000, `{id} hunts across the sea`)
+			end
+		end
+		local p = Progression.newProfile()
+		p.weapon.id = "starter_sword"
+		for _, id in Quest.ORDER do
+			if id == "first_crossing" then
+				break
+			end
+			p.quests.done[id] = true
+		end
+		assert(Quest.accept(p, "first_crossing") and p.quests.active.first_crossing == 0)
+		assert(string.find(Guide.target(p, 300, 60).label, "Ferry to Elderwood", 1, true))
+		assert(string.find(Tips.current(p), "ferry", 1, true))
+		assert(Guide.target(p, -4300, 9).x == Map.npcs.flight_master[1])
 	end,
 	["iron made before Dunmar asks for it counts"] = function()
 		local p = Progression.newProfile()
@@ -141,7 +169,13 @@ return {
 				end
 				Quest.record(p, { kind = "craft", target = recipe })
 			end
-			assert(Quest.turnIn(p, id, quest.npc), id)
+			if id == "first_crossing" then
+				Quest.record(p, { kind = "talk", target = "guide" })
+				assert(not Quest.turnIn(p, id, "guide") and not Quest.turnIn(p, id, "flight_master"))
+				Quest.record(p, { kind = "talk", target = "flight_master" })
+				assert(not Quest.turnIn(p, id, "guide"), "Aeris takes it, not Pip")
+			end
+			assert(Quest.turnIn(p, id, Quest.receiver(quest)), id)
 		end
 		assert(p.level == 9 or p.level == 10, `level {p.level} at the end`)
 		assert(p.weapons.iron_greatsword or p.weapon.id == "iron_greatsword")

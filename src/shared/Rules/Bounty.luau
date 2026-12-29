@@ -24,6 +24,7 @@ local function open(p: Progression.Profile, id: string, weekly: boolean): boolea
 	return (bounty.weekly == true) == weekly
 		and p.level >= bounty.from
 		and p.level <= bounty.to
+		and (bounty.requires == nil or p.quests.done[bounty.requires] == true)
 		and p.quests.active[id] == nil
 		and p.bounties.active[id] == nil
 		and Quest.possible(bounty)

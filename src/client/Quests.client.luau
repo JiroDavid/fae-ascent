@@ -265,22 +265,18 @@ function show()
 		return
 	end
 	for _, id in Quest.ORDER do
-		local quest = Quests[id]
-		if quest.npc ~= npc then
-			continue
-		end
-		local progress = p.quests.active[id]
-		if Quest.available(p, id) then
+		local quest, progress = Quests[id], p.quests.active[id]
+		if quest.npc == npc and Quest.available(p, id) then
 			body.Text = quest.offer
 			button(`Accept: {quest.title} ({Quest.words(quest)})`, function()
 				Net.event("AcceptQuest"):FireServer(id)
 			end)
-		elseif progress and progress >= quest.count then
+		elseif Quest.receiver(quest) == npc and progress and progress >= quest.count then
 			body.Text = quest.complete
 			button("Complete: " .. quest.title, function()
 				Net.event("TurnInQuest"):FireServer(id)
 			end)
-		elseif progress then
+		elseif quest.npc == npc and progress then
 			body.Text = quest.offer
 			button(`{quest.title} ({progress}/{quest.count})`, nil)
 		end
@@ -392,9 +388,12 @@ local function refresh()
 			local complete = progress >= quest.count
 			table.insert(lines, "")
 			table.insert(lines, quest.title)
-			table.insert(lines, if complete then "Return to " .. Npcs[quest.npc].name else `{progress}/{quest.count}`)
+			table.insert(
+				lines,
+				if complete then "Return to " .. Npcs[Quest.receiver(quest)].name else `{progress}/{quest.count}`
+			)
 			if complete or quest.kind == "craft" or quest.kind == "talk" then
-				nextNpc = nextNpc or quest.npc
+				nextNpc = nextNpc or Quest.receiver(quest)
 			end
 		elseif Quest.available(p, id) then
 			table.insert(lines, "")

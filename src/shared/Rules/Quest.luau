@@ -74,6 +74,11 @@ local function made(p: Progression.Profile, quest: Quests.Quest): boolean
 	return false
 end
 
+-- who takes the finished job
+function Quest.receiver(quest: Quests.Quest): string
+	return quest.receiver or quest.npc
+end
+
 function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 	local quest = Quests[id]
 	if not quest then
@@ -135,7 +140,7 @@ function Quest.turnIn(p: Progression.Profile, id: string, npcId: string): (boole
 	if not quest or not progress then
 		return false, "not active"
 	end
-	if quest.npc ~= npcId then
+	if Quest.receiver(quest) ~= npcId then
 		return false, "wrong npc"
 	end
 	if progress < quest.count then

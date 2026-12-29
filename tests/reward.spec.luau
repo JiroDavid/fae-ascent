@@ -4,6 +4,7 @@ local Quest = require("../src/shared/Rules/Quest")
 local Combat = require("../src/shared/Rules/Combat")
 local Reward = require("../src/shared/Rules/Reward")
 local Camp = require("../src/shared/Rules/Camp")
+local Ferry = require("../src/shared/Rules/Ferry")
 local Look = require("../src/shared/Rules/Look")
 local Map = require("../src/shared/Data/MapLayout")
 local Mobs = require("../src/shared/Data/Mobs")
@@ -83,8 +84,13 @@ return {
 	end,
 	["whoever falls wakes up on the same island"] = function()
 		assert(Camp.nearest(Map.areas.meadow.x, Map.areas.meadow.z).id == "guide")
-		for _, field in { "woods", "ridge", "cloister" } do
+		for _, field in { "woods", "ridge", "cloister", "hollow", "court" } do
 			assert(Camp.nearest(Map.areas[field].x, Map.areas[field].z).id == "flight_master", field)
+		end
+		-- the ferry counts on it: camp and dock are on the same island from everywhere
+		for _, dock in Map.docks do
+			local camp = Camp.nearest(dock.x, dock.z)
+			assert(Ferry.nearest(camp.x, camp.z).island == dock.island, dock.id)
 		end
 		assert(Camp.nearest(Map.areas.quarry.x, Map.areas.quarry.z).id == "brannoc")
 		assert(Camp.nearest(Map.areas.lake.x, Map.areas.lake.z).id == "ondo")

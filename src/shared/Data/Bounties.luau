@@ -20,6 +20,8 @@ local function hunt(
 	return {
 		title = title,
 		npc = npc,
+		-- work in Elderwood waits until somebody has been there
+		requires = if npc == "guide" then nil else "first_crossing",
 		kind = "kill",
 		targets = { [mob] = true },
 		count = count,
