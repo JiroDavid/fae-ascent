@@ -3,6 +3,8 @@
 -- step. On top of it, each for its own reason and only for a moment:
 --   stall   a connection that stood still catches up: as much as he could have run in that time
 --   grants  what the server knows of and moves him further than running: a dash, a hop, a skill, a blow
+-- Upwards he has a height he can get to from the ground. It comes back while he stands or falls and not in the air, and
+-- grants add only a little to it until he stands again, so nobody flies.
 -- All of them begin empty. When he is overdrawn for a moment longer than an unsteady connection explains, he goes back
 -- to where he was before it began, not to the edge of what would have been possible.
 --
@@ -35,6 +37,16 @@ export type State = {
 	-- all that was granted since then, and the fastest he could go
 	homeExtra: number,
 	homeRate: number,
+	-- how far up he could go from there
+	homeUp: number,
+	-- the last place he stood on, what grants may still lift him until he stands again, and until when a hop counts as
+	-- ground: the server has seen the perch it goes to, but may miss the moment on it
+	floor: Place,
+	lift: number,
+	hopTil: number,
+	-- flips and wall runs that are still believed before he stands again
+	flips: number,
+	walls: number,
 	-- the last place that needed nothing but the purse, and the ones of the last seconds
 	good: Place,
 	trail: { Place },
@@ -57,6 +69,10 @@ MoveCheck.PURSE = 18
 local KEEP = MoveCheck.PURSE / 2
 -- up: stairs at a run or a tower of hops, and in one go a jump, a second one and a kick off a wall
 MoveCheck.CLIMB, MoveCheck.RISE = 40, 34
+-- what grants add to that before he stands again
+MoveCheck.LIFT = 40
+-- seconds a hop counts as ground, and wall runs in one go that give the flip back
+local HOP, WALLS = 0.6, 8
 -- a connection may stand still this long, and has this long to catch up
 MoveCheck.LAG = 1.5
 local CATCH = 0.6
@@ -107,6 +123,12 @@ function MoveCheck.new(): State
 		homeTil = 0,
 		homeExtra = 0,
 		homeRate = 0,
+		homeUp = 0,
+		floor = { t = 0, x = 0, y = 0, z = 0 },
+		lift = 0,
+		hopTil = 0,
+		flips = 1,
+		walls = WALLS,
 		good = { t = 0, x = 0, y = 0, z = 0 },
 		trail = {},
 		hold = nil,
@@ -133,6 +155,7 @@ local function settle(s: State, x: number, y: number, z: number, now: number)
 	s.flat, s.up, s.stall, s.since = MoveCheck.PURSE, MoveCheck.RISE, 0, nil
 	s.good = { t = now, x = x, y = y, z = z }
 	s.trail = { s.good }
+	s.floor, s.lift = s.good, MoveCheck.LIFT
 end
 
 function MoveCheck.reset(s: State)
@@ -145,7 +168,7 @@ function MoveCheck.rebase(s: State, x: number, y: number, z: number, now: number
 	settle(s, x, y, z, now)
 	table.clear(s.grants)
 	s.home = if wait > 0 then { t = now, x = x, y = y, z = z } else nil
-	s.homeTil, s.homeExtra, s.homeRate = now + wait, 0, 0
+	s.homeTil, s.homeExtra, s.homeRate, s.homeUp = now + wait, 0, 0, MoveCheck.RISE
 end
 
 -- the server lets him go further for a moment
@@ -161,6 +184,16 @@ end
 -- his machine tells of a move (Rules/MoveWire)
 function MoveCheck.move(s: State, name: string, now: number)
 	local one = MoveCheck.MOVES[name]
+	if name == "flip" then
+		-- a second jump comes once before he stands again, and once more after every wall
+		if s.flips <= 0 then
+			one = nil
+		end
+		s.flips = math.max(s.flips - 1, 0)
+	elseif name == "wall" and s.walls > 0 then
+		s.walls -= 1
+		s.flips = 2
+	end
 	if one then
 		local due = s.due[name] or -math.huge
 		if due - now <= JITTER then
@@ -169,6 +202,9 @@ function MoveCheck.move(s: State, name: string, now: number)
 			local sent = if now - s.stallAt < CATCH then now - MoveCheck.LAG else now
 			s.due[name] = math.max(sent, due) + one[2]
 			MoveCheck.grant(s, one[1], GRANTED, now, name)
+			if name == "hop" then
+				s.hopTil = now + HOP
+			end
 		end
 	end
 	-- a hold lasts until his machine says something else
@@ -255,9 +291,12 @@ local function correct(
 		ping * 1000
 	)
 	s.corrected += 1
-	local hold = s.hold
+	local hold, floor, lift = s.hold, s.floor, s.lift
 	MoveCheck.rebase(s, to.x, to.y, to.z, now, ping + MoveCheck.DEAF)
-	s.hold = hold
+	-- being put back into the air is no ground to rise from again
+	s.hold, s.floor, s.lift = hold, floor, lift
+	s.up = math.clamp(MoveCheck.RISE - (to.y - floor.y), 0, MoveCheck.RISE)
+	s.homeUp = s.up
 end
 
 -- he stands, or nothing has come from him: that is what he may catch up on, for a moment after it
@@ -275,7 +314,7 @@ local function fromHome(s: State, home: Place, x: number, y: number, z: number, 
 	local far = math.sqrt((x - home.x) ^ 2 + (z - home.z) ^ 2)
 	local passed = now - home.t
 	return far <= MoveCheck.PURSE + s.homeRate * passed + s.homeExtra
-		and y - home.y <= MoveCheck.RISE + MoveCheck.CLIMB * passed
+		and y - home.y <= s.homeUp + math.min(s.homeExtra, s.lift)
 end
 
 -- true when this place is fine. When it is not, s.x, s.y and s.z are where he belongs and s.why says what happened.
@@ -309,8 +348,16 @@ function MoveCheck.step(
 	s.at = now
 	s.budget = math.min(s.budget + MoveCheck.REFILL * passed, MoveCheck.EXTRA)
 
+	local stands = grounded or now < s.hopTil
+	if grounded then
+		s.flips, s.walls = 1, WALLS
+	end
+
 	local home = s.home
 	if home then
+		if stands then
+			s.homeUp += MoveCheck.CLIMB * passed
+		end
 		s.homeRate = math.max(s.homeRate, rate)
 		local fits = fromHome(s, home, x, y, z, now)
 		if fits then
@@ -325,15 +372,23 @@ function MoveCheck.step(
 			correct(s, home, x, y, z, now, rate, ping, "did not come from where the server put him")
 			return false
 		end
-		local stall = s.stall
+		local stall, floor, rest = s.stall, s.floor, s.homeUp - (y - home.y)
+		local lift = s.lift + math.min(rest, 0)
 		settle(s, x, y, z, now)
 		s.stall = stall
+		if not grounded then
+			s.floor, s.lift, s.up = floor, lift, math.clamp(rest, 0, MoveCheck.RISE)
+		end
 		return true
 	end
 
 	local far, gain = math.sqrt((x - oldX) ^ 2 + (z - s.z) ^ 2), rate * passed
 	s.flat += gain - far
-	s.up = math.min(s.up + MoveCheck.CLIMB * passed - math.max(y - s.y, 0), MoveCheck.RISE)
+	-- falling gives back what rising took, so a body that bobs pays nothing
+	s.up = math.min(s.up + (if stands then MoveCheck.CLIMB * passed else 0) - (y - s.y), MoveCheck.RISE)
+	if grounded then
+		s.lift = MoveCheck.LIFT
+	end
 	s.x, s.y, s.z = x, y, z
 	s.flat = math.min(s.flat, MoveCheck.PURSE)
 	stood(s, far, rate, passed, now)
@@ -347,11 +402,12 @@ function MoveCheck.step(
 	if s.flat < KEEP or s.up < 0 then
 		local most = left(s, now)
 		local part = math.min(math.max(KEEP - s.flat, 0), most)
-		local high = math.min(math.max(-s.up, 0), most - part)
+		local high = math.min(math.max(-s.up, 0), most - part, s.lift)
 		if part + high > 0 then
 			spend(s, part + high)
 			s.flat += part
 			s.up += high
+			s.lift -= high
 			own = false
 		end
 	end
@@ -359,6 +415,9 @@ function MoveCheck.step(
 	local here = { t = now, x = x, y = y, z = z }
 	if s.flat >= 0 and s.up >= 0 then
 		s.since = nil
+		if grounded then
+			s.floor = here
+		end
 		if own and s.flat >= KEEP then
 			s.good = here
 		end
@@ -374,8 +433,8 @@ function MoveCheck.step(
 		return true
 	end
 	-- the last good place, or for somebody who was a little too fast for long the one from a moment before
-	local to = s.good
-	for _, place in s.trail do
+	local to = if s.up < 0 then s.floor else s.good
+	for _, place in if s.up < 0 then {} else s.trail do
 		if place.t > since - BEFORE then
 			break
 		elseif place.t > to.t then

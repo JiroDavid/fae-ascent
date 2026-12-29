@@ -9,6 +9,7 @@
 -- DodgeService passes on what his own machine says about dashes, hops, glides and wall runs
 --
 -- in Studio it only watches with the attribute MoveGuard = true on workspace, so flying about while building works
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -39,7 +40,8 @@ local watched: { [Player]: Watched } = {}
 local ALLOW, BORN = 1, 4
 -- studs from the edge of a spawn that still are the spawn
 local BESIDE = 12
-local LOOK = 0.2
+-- seconds between two looks for the ground, on it and in the air, where a landing is short
+local LOOK, LANDS = 0.2, 0.1
 
 local function of(player: Player): Watched
 	local one = watched[player]
@@ -100,6 +102,20 @@ function MoveGuard.move(player: Player, name: string)
 	MoveCheck.move(of(player).state, name, os.clock())
 end
 
+-- a ladder carries a body like ground does, and so does water: the sea is deeper than anybody can jump.
+-- The box is the one of client/Ladder with a little for the way here
+local function onLadder(at: Vector3): boolean
+	for _, ladder in CollectionService:GetTagged("Ladder") do
+		if ladder:IsA("BasePart") then
+			local rel = ladder.CFrame:PointToObjectSpace(at)
+			if math.abs(rel.X) < 4 and math.abs(rel.Z) < 4 and math.abs(rel.Y) < ladder.Size.Y / 2 + 5 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function look(player: Player, now: number)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -128,9 +144,9 @@ local function look(player: Player, now: number)
 		MoveGuard.allow(player)
 	end
 	local at = root.Position
-	if now - one.looked > LOOK then
+	if now - one.looked > (if one.grounded then LOOK else LANDS) then
 		one.looked = now
-		one.grounded = Walls.hit(at, at - Vector3.new(0, 5, 0)) ~= nil
+		one.grounded = Walls.hit(at, at - Vector3.new(0, 5, 0)) ~= nil or onLadder(at) or Walls.sunk(at)
 	end
 	local swift = (player:GetAttribute("Swift") or 0) :: number
 	-- the same attributes the client walks with, but the server's own copy of them

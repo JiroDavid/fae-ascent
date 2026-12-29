@@ -111,17 +111,18 @@ function Walls.ground(at: Vector3): (number?, number)
 	return bottom and bottom.Position.Y, if bottom then hit.Position.Y - bottom.Position.Y else math.huge
 end
 
--- is somebody at this point in water: wading, swimming or under it
-function Walls.wet(at: Vector3): boolean
-	local _, depth = Walls.ground(at)
-	if depth > Walls.SHALLOW then
-		return true
-	end
-	-- a cast that starts under water does not see the surface above it
+-- is this point itself in water. A cast that starts under water does not see the surface above it
+function Walls.sunk(at: Vector3): boolean
 	local cell = Vector3.new(at.X // 4, at.Y // 4, at.Z // 4) * 4
 	local region = Region3.new(cell, cell + Vector3.new(4, 4, 4))
 	local materials, share = workspace.Terrain:ReadVoxels(region, 4)
 	return materials[1][1][1] == Enum.Material.Water and share[1][1][1] >= 0.5
+end
+
+-- is somebody at this point in water: wading, swimming or under it
+function Walls.wet(at: Vector3): boolean
+	local _, depth = Walls.ground(at)
+	return depth > Walls.SHALLOW or Walls.sunk(at)
 end
 
 -- the floor so far along a direction, last: about how high it should be. Where nothing is close under it, it is the

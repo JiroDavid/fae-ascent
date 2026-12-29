@@ -1,4 +1,6 @@
 -- what honest players do at every connection, and what a changed client does. The player and the network: movesim.luau
+local fs = require("@lune/fs")
+
 local Combat = require("../src/shared/Rules/Combat")
 local FinisherMoves = require("../src/shared/Data/FinisherMoves")
 local Loadout = require("../src/shared/Rules/Loadout")
@@ -446,5 +448,130 @@ return {
 		for _, part in { "too far", "200.0, 3.0, 0.0", "0.0, 3.0, 0.0", "studs/s", "allowed", "dash 18", "ping 100 ms" } do
 			assert(string.find(line :: string, part, 1, true), `{part} is not in: {line}`)
 		end
+	end,
+	["nobody gets higher than one go without ground, whatever he says he does"] = function()
+		local function climbs(speed: number, says: { string }, ping: number): number
+			local s = MoveCheck.new()
+			MoveCheck.rebase(s, 0, 0, 0, 0, 0)
+			local y, now, highest = 0, 0, 0
+			while now < 60 do
+				now += TICK
+				for _, name in says do
+					MoveCheck.move(s, name, now)
+				end
+				if #says > 0 then
+					MoveCheck.grant(s, 16, 1, now, "swing")
+				end
+				y += speed * TICK
+				if not MoveCheck.step(s, 0, y, 0, 1, y < 2, ping, now) then
+					y = s.y
+				end
+				-- right after he was put back his place is not believed, only looked at
+				highest = math.max(highest, s.y)
+			end
+			return highest
+		end
+		for _, ping in { 0.01, 0.2 } do
+			for _, speed in { 5, 20, 39, 60, 200 } do
+				-- the last step on the ground and what he gets to before it is noticed come on top
+				local over = speed * 0.5 + 3
+				local plain = climbs(speed, {}, ping)
+				assert(plain <= MoveCheck.RISE + over, `{speed} studs/s up: {plain}`)
+				local most = MoveCheck.RISE + MoveCheck.LIFT + over
+				for _, says in { { "flip" }, { "wall", "flip", "wall_up", "mantle", "push_off", "vault_l", "dash" } } do
+					local got = climbs(speed, says, ping)
+					assert(got <= most, `{speed} studs/s up saying {says[1]}: {got}`)
+				end
+			end
+		end
+	end,
+	["being put back for being too fast gives no new height"] = function()
+		local s = MoveCheck.new()
+		MoveCheck.rebase(s, 0, 0, 0, 0, 0)
+		local x, y, now, highest = 0, 0, 0, 0
+		while now < 60 do
+			now += TICK
+			x, y = x + 90 * TICK, y + 20 * TICK
+			if MoveCheck.step(s, x, y, 0, 1, y < 2, 0.05, now) then
+				highest = math.max(highest, y)
+			else
+				x, y = s.x :: number, s.y
+			end
+		end
+		assert(highest <= MoveCheck.RISE + MoveCheck.LIFT + 9, `{highest}`)
+	end,
+	["ladders and water carry a body like ground"] = function()
+		local source = fs.readFile("src/server/Services/MoveGuard.luau")
+		assert(string.find(source, "or onLadder(at) or Walls.sunk(at)", 1, true))
+	end,
+	["a flip counts once before he stands again, and again after a wall"] = function()
+		local s = MoveCheck.new()
+		MoveCheck.rebase(s, 0, 0, 0, 0, 0)
+		MoveCheck.step(s, 0, 0, 0, 1, true, 0, 1)
+		local function flips(): number
+			local count = 0
+			for _, grant in s.grants do
+				count += if grant.why == "flip" then 1 else 0
+			end
+			return count
+		end
+		MoveCheck.move(s, "flip", 1)
+		MoveCheck.move(s, "flip", 1.5)
+		assert(flips() == 1)
+		MoveCheck.move(s, "wall", 1.8)
+		MoveCheck.move(s, "flip", 2)
+		assert(flips() == 2)
+		MoveCheck.step(s, 0, 0, 0, 1, true, 0, 2.2)
+		MoveCheck.move(s, "flip", 2.4)
+		assert(flips() == 3)
+	end,
+	["bobbing in the air, a long ladder and a jump with everything in it stay free"] = function()
+		honest("bobbing", function()
+			local b = Sim.body()
+			b.air = true
+			Sim.go(b, 60, function()
+				return 0
+			end, function(t)
+				return 8 * math.cos(t * 3)
+			end)
+			return b
+		end)
+		honest("a ladder", function()
+			local b = Sim.body()
+			Sim.go(b, 1.7, function()
+				return 0
+			end, function()
+				return 20
+			end)
+			Sim.run(b, 2)
+			return b
+		end)
+		honest("jump, double jump, wall, kick, double jump", function()
+			local b = Sim.body(1.3)
+			Sim.run(b, 1)
+			for _ = 1, 4 do
+				Sim.jump(b, 50, 0.25)
+				Sim.say(b, "move", "flip")
+				Sim.jump(b, 62, 0.3)
+				Sim.wall(b, 0.5)
+				Sim.say(b, "move", "flip")
+				Sim.jump(b, 62, 0.3)
+				Sim.jump(b, -20, 0.6)
+				Sim.land(b)
+				Sim.run(b, 0.3)
+			end
+			return b
+		end)
+	end,
+	["two jumps, a run up a wall and over its edge at every turn"] = function()
+		honest("up walls", function()
+			local b = Sim.body(1.3)
+			for _ = 1, 6 do
+				Sim.run(b, 0.8)
+				Sim.up(b)
+				Sim.run(b, 0.8)
+			end
+			return b
+		end)
 	end,
 }
