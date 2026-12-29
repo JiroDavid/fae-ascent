@@ -14,11 +14,13 @@ local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 local ContactFx = {}
 
-type Size = { line: number, count: number, streak: number, speed: number, flare: number, time: number }
+type Size = { line: number, count: number, grain: number, speed: number, flare: number, time: number }
+-- the engine draws a particle about twice as wide as its Size, and thirty of them on one spot add up to a white ball
+-- that hides both bodies: many thin grains, never big ones
 local SIZES: { [string]: Size } = {
-	light = { line = 4.5, count = 14, streak = 2, speed = 38, flare = 3, time = 0.28 },
-	heavy = { line = 7.5, count = 24, streak = 2.8, speed = 56, flare = 4.6, time = 0.36 },
-	finisher = { line = 11, count = 34, streak = 3.6, speed = 72, flare = 6.4, time = 0.44 },
+	light = { line = 4.5, count = 12, grain = 0.42, speed = 38, flare = 1.1, time = 0.26 },
+	heavy = { line = 6.5, count = 18, grain = 0.52, speed = 56, flare = 1.5, time = 0.32 },
+	finisher = { line = 9, count = 26, grain = 0.62, speed = 72, flare = 2, time = 0.38 },
 }
 -- the effects of the races lie this far in front of the place they are given
 local LEAD = 0.8
@@ -54,20 +56,20 @@ local function throw(cf: CFrame, hue: Color3, size: Size, count: number, hot: bo
 	local anchor = Fx.neon(Vector3.one * 0.2, cf, hue)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = Fx.TEX.streak
+	-- the picture is a star: pressed flat and laid along its way it is a thin line. TEX.streak is a wide crescent
+	e.Texture = Fx.TEX.spark
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
-	e.Rotation = NumberRange.new(-90, -90)
+	e.Squash = NumberSequence.new(1.8)
 	e.EmissionDirection = Enum.NormalId.Front
 	-- by day a spark that only adds light is lost on the grass, so most of them are solid colour
-	e.LightEmission, e.LightInfluence = if hot then 1 else 0.45, 0
-	e.Brightness = if hot then 2.5 else 1.6
+	e.LightEmission, e.LightInfluence = if hot then 0.8 else 0.25, 0
+	e.Brightness = if hot then 1.8 else 1.4
 	e.Color = if hot
-		then ColorSequence.new(Color3.new(1, 1, 1), hue:Lerp(Color3.new(1, 1, 1), 0.5))
-		else ColorSequence.new(hue:Lerp(Color3.new(1, 1, 1), 0.35), hue)
-	local long = size.streak * (if hot then 0.8 else 1)
+		then ColorSequence.new(Color3.new(1, 1, 1), hue:Lerp(Color3.new(1, 1, 1), 0.4))
+		else ColorSequence.new(hue:Lerp(Color3.new(1, 1, 1), 0.25), hue)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, long),
-		NumberSequenceKeypoint.new(0.5, long * 0.75),
+		NumberSequenceKeypoint.new(0, size.grain),
+		NumberSequenceKeypoint.new(0.5, size.grain * 0.75),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	e.Lifetime = NumberRange.new(size.time * 0.55, size.time)
@@ -105,11 +107,11 @@ function ContactFx.play(
 	local size, hue = SIZES[strength], ContactFx.hue(race)
 	local eye = (workspace.CurrentCamera.CFrame.Position - at).Unit
 	-- a cut that runs away from the camera would hide its own sparks behind the enemy
-	local way = (cut + eye * 0.3 + Vector3.new(0, 0.2, 0)).Unit
+	local way = (cut + eye * 0.2 + Vector3.new(0, 0.2, 0)).Unit
 	local cf = CFrame.lookAlong(at, way)
 	local count = if far then math.ceil(size.count / 2) else size.count
 	throw(cf, hue, size, count, false)
-	throw(cf, hue, size, math.ceil(count / 3), true)
+	throw(cf, hue, size, math.ceil(count / 4), true)
 	if not far then
 		local line = Fx.neon(
 			Vector3.new(0.2, 0.2, size.line * 0.6),
@@ -119,7 +121,7 @@ function ContactFx.play(
 		line.Transparency = 0
 		-- it stands for the length of a light hit stop, or nobody sees it
 		Fx.fade(line, 0.14, { Size = Vector3.new(0.03, 0.03, size.line) }, 0.05)
-		Fx.flare(at + eye * 0.4, hue, size.flare, 0.12)
+		Fx.flare(at + eye * 0.4, hue, size.flare, 0.09)
 	end
 	local flat = (from - at) * Vector3.new(1, 0, 1)
 	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zero

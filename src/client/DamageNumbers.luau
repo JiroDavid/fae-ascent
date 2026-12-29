@@ -1,5 +1,5 @@
 --!strict
--- every hit throws out its own number, and hits that follow each other pile up into one big total
+-- every hit throws out its own number, one for each blow. What a whole combo did stands beside its counter (ComboView)
 -- one flat colour for each kind of magic with a darker rim of the same colour, so they stay readable on top of each other
 -- Your own blow shows its number in the frame it touches (expect), worked out here; the server's answer then puts the
 -- right one in its place (show). They are drawn on the screen and not in the world, so nothing can stand before them.
@@ -30,11 +30,8 @@ type Single = {
 	waits: boolean,
 	colours: Look,
 }
-type Total = { figure: Figure, at: Vector3, high: number, shown: number, damage: number, hits: number, last: number }
 
 local FACE = Font.new("rbxasset://fonts/families/Guru.json")
--- how long a total waits for the next hit, then how long it takes to fade
-local HOLD, FADE = 0.9, 0.7
 -- the engine draws no text bigger than 100
 local MAX_SIZE = 100
 -- a blow the server says nothing about did not count, its number goes after this
@@ -65,7 +62,6 @@ local LOOKS: { [string]: Look } = {
 local CRIT = look(255, 200, 72)
 
 local singles: { Single } = {}
-local totals: { [Instance]: Total } = {}
 
 local DamageNumbers = {}
 
@@ -186,32 +182,6 @@ local function single(at: Vector3, text: string, size: number, colours: Look, lo
 	return new
 end
 
-local function pile(key: Instance, position: Vector3, damage: number, colours: Look, crit: boolean)
-	local total = totals[key]
-	if not total then
-		local high = 4.6
-		if key:IsA("Model") then
-			high = math.clamp(key:GetExtentsSize().Y / 2 + 1.8, 3.2, 12)
-		end
-		total = {
-			-- a running total always reads on top of the small numbers
-			figure = figureOf(sizeFor(0), colours, 5),
-			at = position + Vector3.new(0, high, 0),
-			high = high,
-			shown = 0,
-			damage = 0,
-			hits = 0,
-			last = 0,
-		}
-		totals[key] = total
-	end
-	total.damage += damage
-	total.hits += 1
-	total.last = os.clock()
-	paint(total.figure, colours)
-	total.figure.over, total.figure.fast = if crit then 0.4 else 0.22, 0.18
-end
-
 local side = 1
 local function scatter(position: Vector3): Vector3
 	side = -side
@@ -243,7 +213,18 @@ function DamageNumbers.expect(
 	new.model, new.waits = model, true
 end
 
--- kind is an element or "burn"; only your own hits pile up
+-- the server says that the blow did nothing: the number that was drawn ahead of it goes at once
+function DamageNumbers.refuse(model: Instance)
+	for i = #singles, 1, -1 do
+		local one = singles[i]
+		if one.waits and one.model == model then
+			one.figure.holder:Destroy()
+			table.remove(singles, i)
+		end
+	end
+end
+
+-- kind is an element or "burn"
 function DamageNumbers.show(
 	position: Vector3,
 	damage: number,
@@ -274,9 +255,6 @@ function DamageNumbers.show(
 		local size = sizeFor(damage) * (if crit then 1.25 elseif mine then 1 else 0.6)
 		single(scatter(position), tostring(damage), math.clamp(size, 16, MAX_SIZE), colours, crit == true, UP)
 	end
-	if mine and model then
-		pile(model, position, damage, colours, crit == true)
-	end
 end
 
 function DamageNumbers.word(position: Vector3, text: string, kind: string, loud: boolean)
@@ -289,7 +267,6 @@ local function settle(figure: Figure, dt: number)
 end
 
 RunService.PreRender:Connect(function(dt: number)
-	local now = os.clock()
 	for i = #singles, 1, -1 do
 		local one = singles[i]
 		one.age += dt
@@ -305,28 +282,6 @@ RunService.PreRender:Connect(function(dt: number)
 		if gone >= 1 then
 			one.figure.holder:Destroy()
 			table.remove(singles, i)
-		end
-	end
-	for key, total in totals do
-		-- the number races up to the new total instead of jumping
-		total.shown += (total.damage - total.shown) * math.min(1, dt * 14)
-		write(total.figure, tostring(math.round(total.shown)))
-		local root = key:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			total.at = total.at:Lerp(root.Position + Vector3.new(0, total.high, 0), math.min(1, dt * 8))
-		end
-		if total.hits >= 2 then
-			place(total.figure, total.at)
-		end
-		-- the size follows the number on screen, so a total swells as it counts up
-		setSize(total.figure, sizeFor(total.shown))
-		settle(total.figure, dt)
-		-- a hit during the fade brings the total back
-		local gone = math.clamp((now - total.last - HOLD) / FADE, 0, 1)
-		setGone(total.figure, gone)
-		if gone >= 1 then
-			totals[key] = nil
-			total.figure.holder:Destroy()
 		end
 	end
 end)

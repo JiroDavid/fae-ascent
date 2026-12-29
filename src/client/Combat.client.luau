@@ -27,6 +27,7 @@ local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Stamina = require(Shared.Rules.Stamina)
 local Stance = require(Shared.Rules.Stance)
+local Stats = require(Shared.Rules.Stats)
 local Status = require(Shared.Rules.Status)
 local Weapon = require(Shared.Rules.Weapon)
 local AimMode = require(script.Parent:WaitForChild("AimMode"))
@@ -39,13 +40,16 @@ local ContactFx = require(script.Parent:WaitForChild("ContactFx"))
 local DamageNumbers = require(script.Parent:WaitForChild("DamageNumbers"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
+local FxWarm = require(script.Parent:WaitForChild("FxWarm"))
 local HitReact = require(script.Parent:WaitForChild("HitReact"))
 local HurtView = require(script.Parent:WaitForChild("HurtView"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local MobView = require(script.Parent:WaitForChild("MobView"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
 local SwingFx = require(script.Parent:WaitForChild("SwingFx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
 local neon, fade, sparks, arc, ring = Fx.neon, Fx.fade, Fx.sparks, Fx.arc, Fx.ring
 local strike = Net.event("UseMove")
@@ -247,7 +251,7 @@ local function guess(id: string, index: number, model: Instance): number
 	local item = Items[held()]
 	local weapon = (item and item.attack or 0) + now.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 	local more = CombatRules.hitBonus(has, isSkill, last, hum.Health / math.max(hum.MaxHealth, 1))
-	local power, scale = Progression.stats(now.level).power, Weapon.mastery(now.race, held())
+	local power, scale = Stats.of(now).power, Weapon.mastery(now.race, held())
 	return math.floor(CombatRules.damage(id, power, weapon, more, scale, index) * (1 + buff(model, "expose")))
 end
 
@@ -475,6 +479,11 @@ local function touch(
 	end
 	shown[model] = os.clock()
 	HitReact.play(model, react, root.Position, stop, true)
+	local state = MobView.state(model)
+	if state == "leash" or state == "roar" then
+		-- nothing hurts it now. MobView draws how the blow glances off, a number or a cut would say it landed
+		return
+	end
 	local at, cut = ContactFx.play(model, char, root.Position, raceNow(), strength)
 	if not at then
 		return
@@ -642,6 +651,7 @@ local function play(name: string, stage: number?): boolean
 	char:SetAttribute("Attacking", true)
 	-- the server lowers the shield by itself when an attack starts
 	shielding = false
+	char:SetAttribute("Blocking", false)
 	-- a frame that came late must not slow the rhythm down
 	elapsed = if link and link.length > 0.06 then late else 0
 	late = 0
@@ -792,6 +802,7 @@ local function tryCharge(char: Model)
 	char:SetAttribute("Attacking", true)
 	char:SetAttribute("Burden", 0.4)
 	shielding = false
+	char:SetAttribute("Blocking", false)
 	chargeUp:FireServer(true)
 end
 
@@ -1052,6 +1063,8 @@ local function frame(dt: number)
 			and not AimMode.busy()
 			and shieldKey:GetState() == true
 			and hasShield()
+			-- a roll takes the shield down, and it comes back up behind it while the key is held
+			and Traversal.owner() ~= "roll"
 			and walker ~= nil
 			and walker.Health > 0
 		if up ~= shielding then
@@ -1060,6 +1073,7 @@ local function frame(dt: number)
 			block:FireServer(up)
 			char:SetAttribute("Attacking", up)
 			char:SetAttribute("Burden", if up then 0.45 else nil)
+			char:SetAttribute("Blocking", up)
 			if up then
 				sound(7118966167, 0.4, 0.7)
 			end
@@ -1286,6 +1300,7 @@ ShoulderCamera.start()
 HitReact.start()
 HurtView.start()
 ComboView.start()
+FxWarm.start()
 AimMode.race = raceNow
 AimMode.landed = function(model: Model, kind: string)
 	local strength: Impact.Strength = if kind == "strike" then "finisher" else "heavy"
@@ -1303,6 +1318,8 @@ HurtView.onHit(function(blow)
 		letGo(char)
 	end
 end)
+
+Net.event("Deflect").OnClientEvent:Connect(DamageNumbers.refuse)
 
 hitFx.OnClientEvent:Connect(
 	function(
@@ -1334,7 +1351,7 @@ hitFx.OnClientEvent:Connect(
 			return
 		end
 		if attacker == player.UserId then
-			ComboView.hit()
+			ComboView.hit(damage)
 		end
 		if attacker == player.UserId and model and os.clock() - (shown[model] or -math.huge) < 0.6 then
 			-- this blow was already drawn when it landed on this screen

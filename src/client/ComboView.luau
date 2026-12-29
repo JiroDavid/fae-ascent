@@ -1,5 +1,5 @@
 --!strict
--- the counter of blows in a row, top left under the map, and the weapon that catches fire in the colour of its race
+-- the counter of blows in a row with the damage they did together, on the left inside the safe area, and the weapon that catches fire in the colour of its race
 -- from the fifth on (Rules/ComboCount). Only blows the server confirmed count. Combat.client tells it.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -113,10 +113,17 @@ local number: TextLabel
 local word: TextLabel
 local line: Frame
 local group: CanvasGroup
+local sum: TextLabel
+-- what the running combo did so far, and how much of it is on screen
+local dealt, told = 0, 0
 
 -- a blow of yours that the server confirmed
-function ComboView.hit()
+function ComboView.hit(damage: number)
 	local hits = ComboCount.hit(state, os.clock())
+	if hits <= 1 then
+		dealt, told = 0, 0
+	end
+	dealt += damage
 	if not number then
 		return
 	end
@@ -134,16 +141,29 @@ function ComboView.lit(): boolean
 end
 
 function ComboView.start()
-	local gui =
-		make("ScreenGui", { Name = "Combo", ResetOnSpawn = false, DisplayOrder = 3 }, player:WaitForChild("PlayerGui"))
-	Theme.fit(gui)
-	-- under the map and its place name
+	-- no notch and no rounded corner reaches into this one
+	local gui = make("ScreenGui", {
+		Name = "Combo",
+		ResetOnSpawn = false,
+		DisplayOrder = 3,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+	}, player:WaitForChild("PlayerGui"))
+	-- above the thumb stick and the map, below the chat. The scale sits on the group, so the margin stays in pixels
 	group = make("CanvasGroup", {
-		Position = UDim2.fromOffset(18, 226),
-		Size = UDim2.fromOffset(200, 84),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 28, 0.4, 0),
+		Size = UDim2.fromOffset(200, 104),
 		BackgroundTransparency = 1,
 		GroupTransparency = 1,
 	}, gui)
+	local scale = make("UIScale", {}, group)
+	local camera = workspace.CurrentCamera
+	local function fit()
+		local view = camera.ViewportSize
+		scale.Scale = math.clamp(math.min(view.Y / 760, view.X / 1150), 0.72, 1.2)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	fit()
 	local function text(props: { [string]: any }): TextLabel
 		props.BackgroundTransparency, props.TextColor3 = 1, Color3.new(1, 1, 1)
 		props.TextXAlignment, props.Font = Enum.TextXAlignment.Left, Enum.Font.Oswald
@@ -153,19 +173,21 @@ function ComboView.start()
 	end
 	number = text({
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(6, 34),
-		Size = UDim2.fromOffset(110, 60),
+		Position = UDim2.fromOffset(10, 38),
+		Size = UDim2.fromOffset(72, 60),
 		TextSize = 54,
 		Text = "0",
 	})
 	pop = make("UIScale", {}, number)
-	word = text({ Position = UDim2.fromOffset(6, 60), Size = UDim2.fromOffset(110, 16), TextSize = 14, Text = "HITS" })
+	word = text({ Position = UDim2.fromOffset(84, 40), Size = UDim2.fromOffset(100, 20), TextSize = 18, Text = "HITS" })
 	line = make("Frame", {
-		Position = UDim2.fromOffset(6, 79),
-		Size = UDim2.fromOffset(120, 2),
+		Position = UDim2.fromOffset(10, 70),
+		Size = UDim2.fromOffset(120, 3),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 	}, group)
+	-- with its word beside it nobody takes the total for one blow
+	sum = text({ Position = UDim2.fromOffset(10, 77), Size = UDim2.fromOffset(180, 20), TextSize = 17, Text = "" })
 
 	local clear = 1
 	RunService.PreRender:Connect(function(dt: number)
@@ -189,7 +211,12 @@ function ComboView.start()
 		if hits > 0 then
 			local colour = if hot then hue():Lerp(Color3.new(1, 1, 1), 0.25) else Color3.new(1, 1, 1)
 			number.TextColor3, word.TextColor3, line.BackgroundColor3 = colour, colour, colour
-			line.Size = UDim2.fromOffset(120 * ComboCount.left(state, now), 2)
+			line.Size = UDim2.fromOffset(120 * ComboCount.left(state, now), 3)
+			if told ~= dealt then
+				-- it counts up instead of jumping
+				told = if dealt - told < 1 then dealt else told + (dealt - told) * math.min(1, dt * 14)
+				sum.Text = `{math.round(told)} damage`
+			end
 		end
 	end)
 end

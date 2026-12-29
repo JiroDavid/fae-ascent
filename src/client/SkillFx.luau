@@ -230,18 +230,22 @@ end
 
 -- streaks of light thrown along a direction, for slashes
 function Fx.streaks(cf: CFrame, color: Color3, count: number, length: number)
+	-- the star pressed flat along its way. TEX.streak is a wide crescent, a few of those are a white blot
+	local size = length * 0.22
 	emit(
 		cf,
-		Fx.TEX.streak,
-		ColorSequence.new(Color3.new(1, 1, 1), color),
+		Fx.TEX.spark,
+		ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.5), color),
 		count,
-		NumberSequence.new({ NumberSequenceKeypoint.new(0, length), NumberSequenceKeypoint.new(1, length * 0.3) }),
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 0.3) }),
 		0.3,
 		length * 10,
 		function(e)
 			e.Orientation = Enum.ParticleOrientation.VelocityParallel
 			e.EmissionDirection = Enum.NormalId.Front
-			e.Rotation = NumberRange.new(-90, -90)
+			e.Rotation = NumberRange.new(0)
+			e.Squash = NumberSequence.new(1.8)
+			e.LightEmission = 0.5
 			e.SpreadAngle = Vector2.new(35, 35)
 			e.Drag = 6
 		end

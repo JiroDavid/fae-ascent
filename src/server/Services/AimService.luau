@@ -15,6 +15,7 @@ local Progression = require(Shared.Rules.Progression)
 local RateLimit = require(Shared.Rules.RateLimit)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Stamina = require(Shared.Rules.Stamina)
+local Stats = require(Shared.Rules.Stats)
 local Weapon = require(Shared.Rules.Weapon)
 local Net = require(Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -37,8 +38,9 @@ export type Lent = {
 	place: (Foe) -> Vector3,
 	-- how much of a buff or a curse somebody has
 	boost: (Model?, string) -> number,
-	-- takes the health: react is what it does to the body, from where it came from
-	hit: (Model, Player, number, string, Vector3) -> (),
+	-- takes the health, or not when the enemy shrugs it off: react is what it does to the body, from where it came
+	-- from, kind is shot or strike
+	hit: (Model, Player, number, string, Vector3, string) -> (),
 	-- the one count of stamina a player has
 	ledger: (Player) -> Stamina.Ledger,
 	-- true while a swing of his still runs
@@ -127,15 +129,20 @@ function AimService.start(lent: Lent)
 			Combat.critical(SkillTree.bonus(skills, "critChance"), SkillTree.bonus(skills, "critDamage"), math.random())
 		local bonus = SkillTree.bonus(skills, "damage") + lent.boost(player.Character, "damage")
 		local scale = Weapon.mastery(character.race, character.weapon.id) * crit
-		local power = Progression.stats(character.level).power
+		local power = Stats.of(character).power
 		local exposed = 1 + lent.boost(foe.model, "expose")
 		local damage = math.floor(Aim.damage(kind, power, attack, bonus, scale) * exposed)
 		local at = lent.place(foe)
 		local react = Aim.WAYS[kind].react
+		local before = foe.hum.Health
+		lent.hit(foe.model, player, damage, react, root.Position, kind)
+		if foe.hum.Health >= before then
+			-- it did nothing: MobService has told everybody that it glanced off, and no number may say otherwise
+			return
+		end
 		for _, other in near(at) do
 			hitFx:FireClient(other, at, damage, player.UserId, nil, foe.model, crit > 1, react)
 		end
-		lent.hit(foe.model, player, damage, react, root.Position)
 	end
 
 	aim.OnServerEvent:Connect(function(player: Player, what: unknown, model: unknown)
