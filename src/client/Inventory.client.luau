@@ -1,6 +1,8 @@
 --!strict
 -- B: the bag, with weapons, items and story items (no weapons tab while combat is in the lab)
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boons = require(Shared.Data.Boons)
@@ -366,6 +368,15 @@ local function owned(p: Progression.Profile): { { id: string, count: number } }
 end
 
 local refresh: () -> ()
+local cards: { [string]: { button: TextButton, edge: UIStroke } } = {}
+local function mark(id: string)
+	local one = cards[id]
+	if one then
+		local chosen = id == selected
+		one.button.BackgroundColor3 = if chosen then Theme.light else Theme.well
+		one.edge.Color, one.edge.Thickness = if chosen then Theme.accent else Theme.line, if chosen then 2.5 else 1
+	end
+end
 
 local function tag(parent: Instance, text: string, colour: Color3, ink: Color3)
 	Theme.text(parent, {
@@ -387,16 +398,15 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 	local item = Items[id]
 	local isWeapon = item.kind == "weapon"
 	local own, usable = isWeapon and isOwn(p, id), not isWeapon or Weapon.canUse(p.race, id)
-	local chosen = id == selected
 	local b = make("TextButton", {
 		Name = id,
 		AutoButtonColor = false,
-		BackgroundColor3 = if chosen then Theme.light else Theme.well,
 		BorderSizePixel = 0,
 		LayoutOrder = order,
 		Text = "",
 	}, grid) :: TextButton
-	Theme.border(b, if chosen then Theme.accent else Theme.line, if chosen then 2.5 else 1)
+	cards[id] = { button = b, edge = Theme.border(b, Theme.line, 1) }
+	mark(id)
 	local names = if compact then 32 else 38
 	-- the tag has the top line for itself, so it never lies on the picture
 	local shown = ItemPicture(b, id, { Position = UDim2.fromOffset(6, 19), Size = UDim2.new(1, -12, 1, -names - 21) })
@@ -422,12 +432,25 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 		tag(b, tostring(entry.count), Theme.ink, Theme.light)
 	end
 	b.Activated:Connect(function()
+		local mine, before = profile, selected
+		if not mine then
+			return
+		end
+		-- the list stays as it is: written anew it would lose the place of the finger and of the gamepad
 		selected = id
-		refresh()
+		if before then
+			mark(before)
+		end
+		mark(id)
+		describe(mine)
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and use.Visible and use.Active then
+			GuiService.SelectedObject = use
+		end
 	end)
 end
 
 local showTab: (number) -> ()
+local drawnTab = 0
 function refresh()
 	local p = profile
 	if not p or not window.Visible then
@@ -435,6 +458,11 @@ function refresh()
 	end
 	coins.Text = tostring(p.coins)
 	showTab(tab)
+	local focus = GuiService.SelectedObject
+	local stood = if focus and focus.Parent == grid then focus.Name else nil
+	local at = if drawnTab == tab then grid.CanvasPosition else Vector2.zero
+	drawnTab = tab
+	table.clear(cards)
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
@@ -450,6 +478,11 @@ function refresh()
 	end
 	for i, entry in list do
 		card(p, entry, i)
+	end
+	grid.CanvasPosition = at
+	local again = stood and cards[stood]
+	if again then
+		GuiService.SelectedObject = again.button
 	end
 	empty.Text = if #list == 0 then TABS[tab].empty else ""
 	describe(p)

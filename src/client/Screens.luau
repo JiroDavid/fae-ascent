@@ -190,6 +190,8 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 end
 
 -- names in the title line; the chosen one has a blade under it. Returns a function that shows a choice
+-- the pages of a window, for the triggers of a gamepad
+local pages: { [GuiObject]: { tabs: { TextButton }, at: number, pick: (number) -> () } } = {}
 function Screens.tabs(sheet: Sheet, names: { string }, pick: (number) -> ()): (number) -> ()
 	local x = sheet.titleWidth
 	local buttons: { TextButton } = {}
@@ -220,7 +222,10 @@ function Screens.tabs(sheet: Sheet, names: { string }, pick: (number) -> ()): (n
 		end)
 		x += wide
 	end
+	local mine = { tabs = buttons, at = 1, pick = pick }
+	pages[sheet.window] = mine
 	return function(chosen: number)
+		mine.at = chosen
 		for i, b in buttons do
 			b.TextColor3 = if i == chosen then sheet.ink else Theme.soft
 			marks[i].Visible = i == chosen
@@ -364,8 +369,19 @@ local function focus()
 	end
 	GuiService.SelectedObject = best
 end
+local gone: RBXScriptConnection? = nil
 GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
 	local now = GuiService.SelectedObject
+	if gone then
+		gone:Disconnect()
+		gone = nil
+	end
+	if now then
+		-- the engine keeps a destroyed button selected and says nothing about it
+		gone = now.Destroying:Connect(function()
+			task.defer(focus)
+		end)
+	end
 	if now and current and now:IsDescendantOf(current) then
 		lastFocus = now.AbsolutePosition + now.AbsoluteSize / 2
 	elseif current then
@@ -475,38 +491,66 @@ local function step(by: number)
 	end
 end
 
+local function turn(by: number)
+	local book = current and pages[current]
+	if not book or #book.tabs < 2 then
+		return
+	end
+	local onTab = table.find(book.tabs, GuiService.SelectedObject :: any)
+	book.pick((book.at - 1 + by) % #book.tabs + 1)
+	if onTab then
+		GuiService.SelectedObject = book.tabs[book.at]
+	else
+		-- what he stood on may be on the page before
+		task.defer(focus)
+	end
+end
+
 -- with a gamepad the way to the other windows is written in the corner. The tree needs the whole screen, there B stands on
 -- the cross
 local help = Theme.screen("PadHelp", 5, { Enabled = false })
+local others: Frame, leaves: Frame
 do
-	local line = make("Frame", {
-		AnchorPoint = Vector2.new(1, 1),
-		BackgroundTransparency = 1,
-		Position = UDim2.new(1, -12, 1, -10),
-		Size = UDim2.fromOffset(170, 26),
-	}, help)
-	for i, code in { Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1 } do
-		make("ImageLabel", {
+	local function hint(row: number, codes: { Enum.KeyCode }, words: string): Frame
+		local line = make("Frame", {
+			AnchorPoint = Vector2.new(1, 1),
 			BackgroundTransparency = 1,
-			Image = UserInputService:GetImageForKeyCode(code),
-			Position = UDim2.fromOffset((i - 1) * 30, 0),
-			Size = UDim2.fromOffset(26, 26),
-		}, line)
+			Position = UDim2.new(1, -12, 1, -10 - row * 32),
+			Size = UDim2.fromOffset(170, 26),
+		}, help)
+		for i, code in codes do
+			make("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = UserInputService:GetImageForKeyCode(code),
+				Position = UDim2.fromOffset((i - 1) * 30, 0),
+				Size = UDim2.fromOffset(26, 26),
+			}, line)
+		end
+		Theme.outline(Theme.text(line, {
+			Position = UDim2.fromOffset(66, 0),
+			Size = UDim2.new(1, -66, 1, 0),
+			Text = words,
+			TextColor3 = Theme.white,
+			TextSize = 16,
+		}))
+		return line
 	end
-	Theme.outline(Theme.text(line, {
-		Position = UDim2.fromOffset(66, 0),
-		Size = UDim2.new(1, -66, 1, 0),
-		Text = "Other windows",
-		TextColor3 = Theme.white,
-		TextSize = 16,
-	}))
+	others = hint(0, { Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1 }, "Other windows")
+	leaves = hint(1, { Enum.KeyCode.ButtonL2, Enum.KeyCode.ButtonR2 }, "Pages")
 end
 function guide()
 	local found = false
 	for name, window in stops do
 		found = found or (window == current and name ~= "Skills")
 	end
-	ScreenClear.set(help, found and not locked and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad)
+	local book = current and pages[current]
+	others.Visible = found
+	leaves.Visible = book ~= nil and #book.tabs > 1
+	leaves.Position = UDim2.new(1, -12, 1, if found then -42 else -10)
+	ScreenClear.set(
+		help,
+		(found or leaves.Visible) and not locked and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(guide)
 
@@ -523,6 +567,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject)
 		step(-1)
 	elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
 		step(1)
+	elseif input.KeyCode == Enum.KeyCode.ButtonL2 and not locked then
+		turn(-1)
+	elseif input.KeyCode == Enum.KeyCode.ButtonR2 and not locked then
+		turn(1)
 	end
 end)
 

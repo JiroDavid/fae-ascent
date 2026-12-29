@@ -201,7 +201,7 @@ What the player reads is short and plain, checked by `tests/words.spec.luau`.
 - nothing lies over the tree: its - and + stand in the title line
 - with a gamepad something always has the focus (`Screens`, `focus`): a list that is written anew passes it to the nearest button. The frame is `PlayerGui.SelectionImageObject`: ink on paper, gold in windows with the attribute `Night`
 - lists go through `Theme.scroll`, so the focus lands on a card and never on the list
-- B closes and stands on the cross, L1 and R1 go to the next window. The scene `pad` of the preview walks through all of it
+- B closes and stands on the cross, L1 and R1 go to the next window. L2 and R2 turn the pages of a window with tabs. The scene `pad` of the preview walks through all of it
 - pictures and names of pad buttons come from `PadSign` (RB on Xbox, R1 on PlayStation), a finger gets none
 - on a television (`GuiService:IsTenFootInterface`) `Theme.screen` keeps 5% free on every side and `Theme.view` is the size without it
 

@@ -30,6 +30,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Map | M | - | always | |
 | Menu | G | DPadRight | always | yes |
 | Next window | - | ButtonL1, ButtonR1 | a window is open | |
+| Next page | - | ButtonL2, ButtonR2 | a window with tabs is open | |
 | Close a window | - | ButtonB | a window is open; on a keyboard its own key, or a click outside | |
 | Change race | N | - | Studio only | |
 | Whole skill tree | P | - | combat on, Studio only | |

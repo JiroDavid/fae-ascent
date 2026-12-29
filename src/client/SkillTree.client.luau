@@ -865,8 +865,12 @@ local function buildOwnNode(lane: Frame, id: string, skill: Skills.Skill, tint: 
 	end)
 	hold.Activated:Connect(function()
 		pick(id)
-		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and learn.Visible then
-			GuiService.SelectedObject = learn
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			local next = if learn.Visible then learn else nil
+			for _, slot in SLOTS do
+				next = next or if slotButtons[slot].Visible then slotButtons[slot] else nil
+			end
+			GuiService.SelectedObject = next or GuiService.SelectedObject
 		end
 	end)
 end
@@ -1357,6 +1361,7 @@ local function describe(p: Progression.Profile, id: string)
 
 	local slot = slotOf(state, id)
 	local pickable = owned and skill.kind == "attack" and not use
+	local focus = GuiService.SelectedObject
 	for key, b in slotButtons do
 		b.Visible = pickable and SkillTree.fits(key, id)
 		signs[b].Image = PadSign.skill(key)
@@ -1390,6 +1395,10 @@ local function describe(p: Progression.Profile, id: string)
 		hint.Text = "Learn the skill below it first"
 	else
 		hint.Text = "Not enough points"
+	end
+	-- the button a gamepad stood on is gone once the skill is learned: back to the skill, not into the tree next to it
+	if focus and focus:IsDescendantOf(dock) and not (focus :: GuiObject).Visible and nodes[id] then
+		GuiService.SelectedObject = nodes[id].hold
 	end
 end
 

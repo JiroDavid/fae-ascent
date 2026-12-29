@@ -298,6 +298,8 @@ local function controls()
 		local codes = if pad then Controls.padCodes(row.key) else {}
 		if #codes > 0 then
 			plate.Text = ""
+			-- four in a row would touch the edges
+			local across = math.min(26, 96 // #codes)
 			make("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -309,7 +311,7 @@ local function controls()
 					BackgroundTransparency = 1,
 					Image = PadSign.image(code),
 					LayoutOrder = i,
-					Size = UDim2.fromOffset(26, 26),
+					Size = UDim2.fromOffset(across, across),
 				}, plate)
 			end
 		end

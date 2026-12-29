@@ -218,6 +218,14 @@ local rows: { Row } = {
 		files = { "src/client/Screens.luau" },
 	},
 	{
+		name = "Next page",
+		keys = {},
+		pad = { "ButtonL2", "ButtonR2" },
+		when = "window",
+		shown = { pad = "L2 and R2" },
+		files = { "src/client/Screens.luau" },
+	},
+	{
 		name = "Close a window",
 		keys = {},
 		pad = { "ButtonB" },
