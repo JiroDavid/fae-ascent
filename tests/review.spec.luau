@@ -6,7 +6,6 @@ local Combat = require("../src/shared/Rules/Combat")
 local Dodge = require("../src/shared/Rules/Dodge")
 local Enemy = require("../src/shared/Rules/Enemy")
 local Loadout = require("../src/shared/Rules/Loadout")
-local MoveCheck = require("../src/shared/Rules/MoveCheck")
 local Moves = require("../src/shared/Data/Moves")
 local Races = require("../src/shared/Data/Races")
 local Progression = require("../src/shared/Rules/Progression")
@@ -116,42 +115,12 @@ return {
 			assert(Combat.cancel(id) - move.duration <= 0.05, id)
 		end
 	end,
-	["200 ms: running, strikes, dashes and a connection that stands still are never put back"] = function()
-		local s, now, x = MoveCheck.new(), 0, 0
-		MoveCheck.step(s, 0, 0, 0, 1, true, 0.2, 0)
-		local arrives = 0
-		for frame = 1, 60 * 30 do
-			now = frame / 60
-			x += MoveCheck.RUN / 60
-			if frame % 72 == 0 then
-				-- a shadow strike every 1.2 s, which is as often as it can be
-				MoveCheck.grant(s, Aim.WAYS.strike.range + 6, 1.5, now)
-				x += Aim.WAYS.strike.range
-			elseif frame % 72 == 36 then
-				MoveCheck.grant(s, 16, 1, now)
-				x += 8
-			end
-			-- every four seconds nothing comes for half a second, and then all of it at once
-			if frame % 240 == 0 then
-				arrives = now + 0.5
-			end
-			if now >= arrives then
-				assert(MoveCheck.step(s, x, 0, 0, 1, true, 0.2, now), `put back after {now} s, {s.budget} left`)
-			end
-		end
-	end,
-	["200 ms: he stands up, wakes and is moved without being put back"] = function()
-		local s = MoveCheck.new()
-		-- woken at a camp far away. For 0.2 s his machine still says the plaza, then it knows and he runs
-		MoveCheck.rebase(s, 900, 40, 300, 0, 0.2 + 1)
-		for frame = 1, 12 do
-			assert(MoveCheck.step(s, 0, 5, 0, 1, true, 0.2, frame / 60))
-		end
-		for frame = 13, 240 do
-			local x = 900 + (frame - 13) * MoveCheck.RUN / 60
-			assert(MoveCheck.step(s, x, 40, 300, 1, true, 0.2, frame / 60))
-			assert(s.x == x)
-		end
+	["4 and 8 are in movecheck.spec, with the services that feed it"] = function()
+		local guard = service("MoveGuard")
+		assert(has(guard, "MoveCheck.rebase(") and has(guard, "MoveCheck.near("))
+		assert(has(service("DodgeService"), "MoveGuard.move(player, name)"), "a dash is not announced")
+		assert(has(service("CombatService"), 'finisher"'), "a finisher is not announced")
+		assert(has(guard, "s.why"), "the log does not say why")
 	end,
 	["3 aim and a move exclude each other"] = function()
 		local source = service("AimService")
@@ -168,23 +137,6 @@ return {
 			"Charge does not look whether there is a charged swing"
 		)
 		assert(has(source, "chains[player] = swing.before"), "the combo stays ahead")
-	end,
-	["4 asking often gives no more way than asking a few times"] = function()
-		local s = MoveCheck.new()
-		MoveCheck.step(s, 0, 0, 0, 1, true, 0.1, 0)
-		local x, now = 0, 0
-		-- ten swings a second begun and dropped, for ten seconds, by somebody who is as fast as he is allowed to be
-		for i = 1, 600 do
-			now = i / 60
-			if i % 6 == 0 then
-				MoveCheck.grant(s, 16, 1, now)
-			end
-			if MoveCheck.step(s, x + 4, 0, 0, 1, true, 0, now) then
-				x = s.x :: number
-			end
-		end
-		local honest = MoveCheck.rate(1, true) * 11.5 + MoveCheck.BURST
-		assert(x < honest + 380, `{x} studs in 10 s, {honest} without`)
 	end,
 	["6 an aim that ran out and was never ended is paid first"] = function()
 		local state = Aim.new()
@@ -211,17 +163,6 @@ return {
 			end
 		end
 		assert(not Enemy.unfair(Enemy.new("thorn_golem", 1, 0, 0, 0), 500, 0, 0), "a boss has its arena")
-	end,
-	["8 a new place counts at once, late packets of the old one do not"] = function()
-		local s = MoveCheck.new()
-		MoveCheck.step(s, 0, 0, 0, 1, true, 0.2, 0)
-		MoveCheck.rebase(s, 500, 10, 0, 1, 1)
-		assert(MoveCheck.step(s, 2, 0, 0, 1, true, 0.2, 1.1) and s.x == 500, "an old packet")
-		assert(MoveCheck.step(s, 503, 10, 0, 1, true, 0.2, 1.3) and s.x == 503, "he has arrived")
-		assert(not MoveCheck.step(s, 900, 10, 0, 1, true, 0.2, 1.4), "and may not go on from there for free")
-		local t = MoveCheck.new()
-		MoveCheck.rebase(t, 0, 0, 0, 0, 1)
-		assert(not MoveCheck.step(t, 900, 0, 0, 1, true, 0.2, 1.5) and t.x == 0, "never came")
 	end,
 	["9 far away or nowhere nobody picks or talks"] = function()
 		local Near = require("../src/shared/Rules/Near")

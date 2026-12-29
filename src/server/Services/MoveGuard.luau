@@ -1,10 +1,12 @@
 --!strict
--- watches how far every player gets and puts him back to the last place that was possible (Rules/MoveCheck). It never
--- hurts, kicks or counts against anybody: a wrong correction costs a step, not a player.
+-- watches how far every player gets and puts him back to the last good place when he cannot have come this far
+-- (Rules/MoveCheck). It never hurts, kicks or counts against anybody. Every correction is one line in the output, and
+-- honest play writes none.
 --
 -- whoever moves a player on the server calls MoveGuard.allow(player) right after, a new body included. Not needed for
 -- one that is anchored meanwhile (the ferry), sits or is dead.
--- whoever lets a player move further than running calls MoveGuard.grant(player, studs, seconds)
+-- whoever lets a player move further than running calls MoveGuard.grant(player, studs, seconds, why).
+-- DodgeService passes on what his own machine says about dashes, hops, glides and wall runs
 --
 -- in Studio it only watches with the attribute MoveGuard = true on workspace, so flying about while building works
 local Players = game:GetService("Players")
@@ -23,9 +25,13 @@ type Watched = {
 	-- a new body is not judged before it stands on the spawn or a service has put it somewhere, at the latest until then
 	bornTil: number,
 	seat: BasePart?,
+	-- the server held the body still, its own machine still has to hear that it is free
+	held: boolean,
 	grounded: boolean,
 	looked: number,
-	told: number,
+	-- the fastest he was in the last moments: a buff ends here before it has ended on his way here
+	boost: number,
+	boostTil: number,
 }
 local watched: { [Player]: Watched } = {}
 -- seconds for places from before somebody was put somewhere to run out, on top of the way there and back, and the
@@ -43,9 +49,11 @@ local function of(player: Player): Watched
 			char = nil,
 			bornTil = 0,
 			seat = nil,
+			held = false,
 			grounded = true,
 			looked = 0,
-			told = -math.huge,
+			boost = 1,
+			boostTil = 0,
 		}
 		watched[player] = one
 	end
@@ -61,7 +69,7 @@ function MoveGuard.allow(player: Player)
 	local one = of(player)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	one.char, one.bornTil, one.seat = char, 0, nil
+	one.char, one.bornTil, one.seat, one.held = char, 0, nil, false
 	if root and root:IsA("BasePart") then
 		local at = root.Position
 		MoveCheck.rebase(one.state, at.X, at.Y, at.Z, os.clock(), lag(player) + ALLOW)
@@ -83,8 +91,13 @@ local function onSpawn(player: Player, at: Vector3): boolean
 	return way.Magnitude <= math.max(spawn.Size.X, spawn.Size.Z) * 0.75 + BESIDE
 end
 
-function MoveGuard.grant(player: Player, studs: number, seconds: number)
-	MoveCheck.grant(of(player).state, studs, seconds, os.clock())
+function MoveGuard.grant(player: Player, studs: number, seconds: number, why: string?)
+	MoveCheck.grant(of(player).state, studs, seconds, os.clock(), why)
+end
+
+-- a move of Rules/MoveWire that his own machine makes now
+function MoveGuard.move(player: Player, name: string)
+	MoveCheck.move(of(player).state, name, os.clock())
 end
 
 local function look(player: Player, now: number)
@@ -92,24 +105,29 @@ local function look(player: Player, now: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local one = of(player)
+	local s = one.state
 	if one.char ~= char then
-		one.char, one.bornTil, one.seat = char, now + BORN, nil
-		MoveCheck.reset(one.state)
+		one.char, one.bornTil, one.seat, one.held = char, now + BORN, nil, false
+		MoveCheck.reset(s)
 	end
 	if not char or not root or not root:IsA("BasePart") or not hum then
 		return
 	end
 	if root.Anchored or hum.Health <= 0 then
-		MoveCheck.reset(one.state)
+		one.held = root.Anchored
+		MoveCheck.reset(s)
 		return
 	end
-	local at = root.Position
 	if now < one.bornTil then
-		if not onSpawn(player, at) then
+		if not onSpawn(player, root.Position) then
 			return
 		end
-		one.bornTil = 0
+		one.held = true
 	end
+	if one.held then
+		MoveGuard.allow(player)
+	end
+	local at = root.Position
 	if now - one.looked > LOOK then
 		one.looked = now
 		one.grounded = Walls.hit(at, at - Vector3.new(0, 5, 0)) ~= nil
@@ -122,32 +140,29 @@ local function look(player: Player, now: number)
 		workspace:GetServerTimeNow()
 	)
 	local boost = (1 + swift) * (1 + haste)
-	local ping = lag(player)
+	if boost >= one.boost or now > one.boostTil then
+		one.boost, one.boostTil = boost, now + 1
+	end
 	-- Sit alone is only a word of his own machine. In a seat he belongs where the seat is, which has to be in reach
 	local seat = hum.SeatPart
 	if seat then
 		local there = seat.Position
-		if one.seat == seat or MoveCheck.step(one.state, there.X, there.Y, there.Z, boost, one.grounded, ping, now) then
+		if one.seat == seat or MoveCheck.near(s, there.X, there.Y, there.Z) then
 			one.seat = seat
-			MoveCheck.rebase(one.state, there.X, there.Y, there.Z, now, 0)
+			MoveCheck.rebase(s, there.X, there.Y, there.Z, now, 0)
 		else
 			hum.Sit = false
 		end
 		return
 	end
 	one.seat = nil
-	if MoveCheck.step(one.state, at.X, at.Y, at.Z, boost, one.grounded, ping, now) then
+	if MoveCheck.step(s, at.X, at.Y, at.Z, one.boost, one.grounded, lag(player), now) then
 		return
 	end
-	local s = one.state
 	if s.x then
-		local back = Vector3.new(s.x, s.y, s.z)
 		root.AssemblyLinearVelocity = Vector3.zero
-		char:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
-		if now - one.told > 5 then
-			one.told = now
-			print(`[MoveGuard] {player.Name} put back {math.round((at - back).Magnitude)} studs, {s.corrected} so far`)
-		end
+		char:PivotTo(CFrame.new(s.x, s.y, s.z) * root.CFrame.Rotation)
+		warn(`[MoveGuard] {string.format("%.2f", now)} {player.Name} put back, {s.corrected} so far. {s.why}`)
 	end
 end
 

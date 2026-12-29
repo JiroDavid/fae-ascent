@@ -220,6 +220,8 @@ function CombatService.start(_mobs: Folder)
 	-- no late blow here, it could take the enemy from the finisher
 	FinisherService.onStart(function(player)
 		interrupt(player, 0)
+		-- to his mark, and over the enemy or past it
+		MoveGuard.grant(player, 24, 2.5, "finisher")
 	end)
 
 	AimService.start({
@@ -245,7 +247,7 @@ function CombatService.start(_mobs: Folder)
 		began = function(player: Player)
 			DodgeService.cancel(player)
 			-- a strike jumps to its victim
-			MoveGuard.grant(player, Aim.WAYS.strike.range + 6, 1.5)
+			MoveGuard.grant(player, Aim.WAYS.strike.range + 6, 1.5, "strike")
 		end,
 	})
 
@@ -422,7 +424,7 @@ function CombatService.start(_mobs: Folder)
 		}
 		swinging[player] = swing
 		-- its dash, lunge or leap is moved by the player's own machine and is further than running
-		MoveGuard.grant(player, if isSkill then 40 else 16, rule.duration / pace + 0.5)
+		MoveGuard.grant(player, if isSkill then 40 else 16, rule.duration / pace + 0.5, id)
 		local combo = not isSkill and Loadout.finishes(character.race, held, id)
 		local function land(index: number)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?

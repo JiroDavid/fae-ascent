@@ -173,10 +173,13 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
   aim mode. `DodgeService.onRoll` and `FinisherService.onStart` tell `CombatService`.
 - **Aimed shots** (`Enemy.pierce`) bring an enemy to its knee for 2 s, the same one every 18 s at most. A boss loses a tenth of
   its stance instead.
-- **Movement** (`Services/MoveGuard`, `Rules/MoveCheck`): a purse of studs per player. Whoever moves a player on the server calls
-  `MoveGuard.allow(player)` right after, whoever lets him go further than running calls `MoveGuard.grant(player, studs, seconds)`.
-  Grants pay only for what running does not cover, 120 studs at once and 24 a second. A new body is judged from the spawn, a
-  sitting one from its seat.
+- **Movement** (`Services/MoveGuard`, `Rules/MoveCheck`): a small purse of studs per player that fills as fast as he can run.
+  Whoever moves a player on the server calls `MoveGuard.allow(player)` right after: for a second only the new place and what can
+  be reached from it count, because packets from the old one still arrive. Whoever lets him go further than running calls
+  `MoveGuard.grant(player, studs, seconds, why)`. `DodgeService` passes on dashes, hops, glides and wall runs; a new move of
+  `Rules/MoveWire` that is faster than a sprint needs a line in `MoveCheck.MOVES`. Who owes for a quarter of a second goes back
+  to where he was before it began, and `[MoveGuard]` writes one line: when, where, how fast, what was granted and why.
+  `tests/movesim.luau` plays every race, weapon and skill over bad connections; a new way to move belongs in there.
 
 ### A boss fight
 

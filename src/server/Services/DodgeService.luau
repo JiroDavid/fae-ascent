@@ -17,6 +17,8 @@ local RateLimit = require(Shared.Rules.RateLimit)
 local Stamina = require(Shared.Rules.Stamina)
 local Traverse = require(Shared.Rules.Traverse)
 
+local MoveGuard = require(script.Parent.MoveGuard)
+
 local DodgeService = {}
 
 -- seconds a request may arrive early because of an uneven connection
@@ -122,6 +124,7 @@ function DodgeService.start()
 		if (name == "roll_f" or name == "roll_b") and not roll(player, mover, root) then
 			return
 		end
+		MoveGuard.move(player, name)
 		local now = workspace:GetServerTimeNow()
 		for _, other in Players:GetPlayers() do
 			local eye = other.Character
