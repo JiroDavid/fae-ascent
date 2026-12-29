@@ -8,7 +8,7 @@ from shapes import Soft, at, box, lathe, lock, mirrored, rot, tube, turned
 from wolf import legs
 
 SCALE, STAND, ATLAS = 1.0, 2.2, 1024
-LITE = {"*": .62}
+LITE = {"*": .42}
 HIPS, SPINE, NECK, HEAD, JAW, TAIL = (0, 1.35, 2.15), (0, .45, 2.35), (0, -1.05, 2.45), (0, -1.60, 2.40), (0, -1.95, 2.00), (0, 1.98, 2.55)
 F_TOP, F_KNEE, F_FOOT = (.72, -.78, 1.85), (.74, -.52, 1.05), (.74, -.74, .42)
 B_TOP, B_KNEE, B_FOOT = (.58, 1.40, 1.85), (.62, 1.10, 1.12), (.62, 1.52, .55)

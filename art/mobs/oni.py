@@ -10,7 +10,7 @@ from kit import Body, mix, noise, ramp, rgb
 from shapes import Soft, at, box, curve, join, lathe, lock, mirrored, rot, sheet, tube, turned
 
 SCALE, STAND = 1.5, 4.0
-LITE = {"Head": .52, "Club": .50, "UpperTorso": .55, "LowerTorso": .62, "LeftUpperArm": .55, "*": .72}
+LITE = {"Head": .42, "Club": .36, "UpperTorso": .38, "*": .46}
 # places in the resting body, x is his left
 SHOULDER, ELBOW, WRIST, HAND = (1.24, 0.05, 3.92), (1.24, 0.05, 2.72), (1.24, 0.05, 1.52), (1.24, 0.05, 1.2)
 HIP, KNEE, ANKLE = (0.55, 0, 1.86), (0.55, 0, 1.06), (0.55, 0, 0.25)

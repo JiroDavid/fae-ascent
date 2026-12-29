@@ -10,7 +10,7 @@ from oni import _outward
 from shapes import Soft, at, box, curve, join, lathe, lock, rot, sheet, tube, turned
 
 SCALE, STAND, ATLAS = 1.7, 4.5, 1024
-LITE = {"*": .60}
+LITE = {"*": .42}
 # the solver wants every limb straight front to back at rest
 SHOULDER, ELBOW, WRIST, HAND = (.86, .08, 3.98), (.96, .08, 2.72), (.96, .08, 1.52), (.96, .08, 1.2)
 HIP, KNEE, ANKLE = (.36, .05, 1.92), (.40, .05, 1.12), (.40, .05, .42)
