@@ -32,6 +32,7 @@ REST = {
     "right_knee": (0.35, 0, -1), "left_knee": (-0.35, 0, -1),
 }
 HANDS, FEET = ("right", "left"), ("right_foot", "left_foot")
+STRIKERS = ("RightHand", "LeftHand", "RightFoot", "LeftFoot", "Butt")
 WIDTH = {name: len(value) for name, value in REST.items() if name not in HANDS}
 
 def _back(x):
@@ -105,6 +106,8 @@ class Clip:
         self.holder = holder or ("left" if weapon == "lute" else "right")
         self.tracks = {name: [] for name in REST}   # (frame, value, ease, pinned)
         self.marks, self.lags = {}, {}
+        # hit number -> the part that strikes it, for a blow that is not given with the held weapon
+        self.strikers = {}
         self.baked = None
         # True lifts the heel of a standing foot as far as it takes to keep the shin out of the floor
         self.heels = False
@@ -154,6 +157,13 @@ class Clip:
     def mark(self, name, frame):
         assert 0 <= frame <= self.length, f"{self.name}: mark {name} is outside the clip"
         self.marks[name] = frame
+        return self
+
+    def striker(self, hit, part):
+        """Says that this hit is a kick, a cast or a blow with the back end of the weapon (Butt). The report then measures
+        that part instead of the tip."""
+        assert part in STRIKERS, f"{self.name}: {part} cannot strike, there are {', '.join(STRIKERS)}"
+        self.strikers[hit] = part
         return self
 
     def lag(self, **frames):
@@ -500,6 +510,10 @@ def butt(weapon, tier="fae"):
     return w["at"][2] + w["size"][2] / 2
 
 
+def butt_end(parts, weapon, side="Right"):
+    return (parts[side + "Hand"] * CF(R.WEAPON_AT)).point((0, 0, butt(weapon)))
+
+
 def tip(parts, weapon, side="Right"):
     near, far = blade(weapon)
     hand = parts[side + "Hand"] * CF(R.WEAPON_AT)
@@ -517,24 +531,35 @@ def report(clip):
     bodies = [R.forward(replay(raw, f)) for f in range(clip.length + 1)]
     drawn = isinstance(clip, Clip)
     misses = clip.solve()[1] if drawn else []
-    hits = [f for n, f in sorted(clip.marks.items()) if n.startswith("hit")]
+    named = {int(n[3:]): f for n, f in clip.marks.items() if n.startswith("hit")}
+    hits = [f for _, f in sorted(named.items())]
+    strikers = getattr(clip, "strikers", {})
     lines = [f"{clip.name}  {clip.weapon}  {clip.length} frames = {clip.length / FPS:.2f} s, "
              f"first hit at {hits[0] / clip.length:.0%}" if hits else f"!! {clip.name} has no hit",
              "marks  " + "  ".join(f"{n} f{f} ({f / FPS:.3f} s)" for n, f in sorted(clip.marks.items(), key=lambda m: m[1]))]
+    speeds = {side: _speed([tip(b, clip.weapon, side)[1] for b in bodies]) for side in HELD.get(clip.weapon, ("Right",))}
+    for part in set(strikers.values()):
+        speeds[part] = _speed([butt_end(b, clip.weapon) if part == "Butt" else b[part].p for b in bodies])
+    before_it = -99
+    for n, h in sorted(named.items()):
+        # with a weapon in each hand the one that is faster as the blow lands gives it
+        by = strikers.get(n) or max((s for s in speeds if s not in STRIKERS), key=lambda s: max(speeds[s][max(1, h - 3):h + 2]))
+        speed = speeds[by]
+        # the follow through of the hit before is not the way to this one
+        near = range(max(1, h - 12, before_it + 3), min(len(speed), h + 5))
+        before_it = h
+        top = max(near, key=lambda f: speed[f])
+        before = speed[1:max(2, h - 6)]
+        calm = sum(before) / len(before)
+        warn = "" if h - 2 <= top <= h else "!! "
+        lines.append(f"   {warn}hit f{h} by the {by if by in STRIKERS else by.lower() + ' weapon'}: fastest at f{top} "
+                     f"({top - h:+d}) with {speed[top]:.2f}, {speed[top] / max(calm, 1e-3):.1f}x the wind-up average")
     for side in HELD.get(clip.weapon, ("Right",)):
         tips = [tip(b, clip.weapon, side)[1] for b in bodies]
-        speed = [0] + [R.size(R.sub(b, a)) for a, b in zip(tips, tips[1:])]
+        speed = speeds[side]
         lines.append(f"tip speed, {side.lower()} hand, studs per frame:")
         for i in range(0, len(speed), 12):
             lines.append(f"   f{i:3d}  " + " ".join(f"{s:5.2f}" for s in speed[i:i + 12]))
-        for h in hits:
-            near = range(max(1, h - 12), min(len(speed), h + 5))
-            top = max(near, key=lambda f: speed[f])
-            before = speed[1:max(2, h - 6)]
-            calm = sum(before) / len(before)
-            warn = "" if h - 2 <= top <= h else "!! "
-            lines.append(f"   {warn}hit f{h}: fastest at f{top} ({top - h:+d}) with {speed[top]:.2f}, "
-                         f"{speed[top] / max(calm, 1e-3):.1f}x the wind-up average")
         low = [(f, t[1] - R.FLOOR) for f, t in enumerate(tips) if t[1] < R.FLOOR - 0.05]
         if low:
             lines.append(f"!! the tip is under the floor at f{low[0][0]}-f{low[-1][0]}, deepest {min(d for _, d in low):.2f}")
@@ -565,6 +590,9 @@ def report(clip):
             lines.append(f"!! the {side.lower()} leg is under the floor: {_runs(low)}, deepest {max(deep):.2f}")
         for what, label in ((side, "hand"), (side + "Foot", "foot")):
             far = [(m[what], f) for f, m in enumerate(misses) if m[what] > 0.06]
+            if label == "foot":
+                # a foot that is meant to be in the air may be anywhere near its place, one meant to stand may not
+                far = [(d, f) for d, f in far if not _lifted(clip.sample(f), side.lower() + "_foot")]
             if far:
                 lines.append(f"!! the {side.lower()} {label} cannot reach its place: {_runs([f for _, f in far])}, "
                              f"worst {max(far)[0]:.2f} studs at f{max(far)[1]}")
@@ -574,6 +602,10 @@ def report(clip):
             angle = R.quat_angle(turns[f - 1][name].quat(), turns[f][name].quat())
             if angle > 60:
                 lines.append(f"!! {name} jumps {angle:.0f} degrees at f{f}")
+    for side in ("Right", "Left"):
+        for part, axis in ((side + "Hand", "z"), (side + "LowerArm", "y")):
+            for f, roll, way in _rolls(bodies, part, axis):
+                lines.append(f"!! {part} spins {roll:.0f} degrees round its length at f{f} while it moves {way:.2f} studs")
     keys = sum(len(v) // 5 for v in raw["joints"].values()) + len(raw["root"]) // 4
     lines.append(f"{keys} keys exported")
     if not drawn:
@@ -589,6 +621,35 @@ def report(clip):
         if off > 0.05:
             lines.append(f"{'!! ' if label == 'ends' else ''}{label} {off:.2f} studs away from the guard")
     return lines
+
+
+# a hand or forearm that turns more than this round its own length in one frame, without a wide stroke to carry it, reads
+# as a flip: the weapon in it changes sides between two pictures
+SPIN, CARRIED = 60, 1.0
+
+
+def _speed(places):
+    return [0] + [R.size(R.sub(b, a)) for a, b in zip(places, places[1:])]
+
+
+def _lifted(pose, foot):
+    at = pose[foot]
+    if isinstance(at, CF):
+        return pose["ride"] > 0 or at.point((0, 0, -0.4))[1] > R.FLOOR + 0.04
+    return pose["ride"] > 0 or at[2] > 0.04
+
+
+def _rolls(bodies, part, axis):
+    """(frame, degrees round the own length, studs moved) of every frame that spins."""
+    out = []
+    for f, (a, b) in enumerate(zip(bodies, bodies[1:]), 1):
+        a, b = a[part], b[part]
+        swing = degrees(acos(R.clamp(R.dot(getattr(a, axis), getattr(b, axis)), -1, 1)))
+        roll = sqrt(max(0, R.quat_angle(a.quat(), b.quat()) ** 2 - swing ** 2))
+        way = R.size(R.sub(b.p, a.p))
+        if roll > SPIN and way < CARRIED:
+            out.append((f, roll, way))
+    return out
 
 
 # how far the ball of a foot may drift while it stands, and how deep a corner of a leg may sink into the floor
