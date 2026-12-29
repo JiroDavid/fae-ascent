@@ -33,6 +33,8 @@ type Watched = {
 	-- the fastest he was in the last moments: a buff ends here before it has ended on his way here
 	boost: number,
 	boostTil: number,
+	-- when the check of him last went wrong and was written down
+	failed: number,
 }
 local watched: { [Player]: Watched } = {}
 -- seconds for places from before somebody was put somewhere to run out, on top of the way there and back, and the
@@ -42,6 +44,8 @@ local ALLOW, BORN = 1, 4
 local BESIDE = 12
 -- seconds between two looks for the ground, on it and in the air, where a landing is short
 local LOOK, LANDS = 0.2, 0.1
+-- seconds between two lines about the same player when his check goes wrong
+local QUIET = 30
 
 local function of(player: Player): Watched
 	local one = watched[player]
@@ -56,6 +60,7 @@ local function of(player: Player): Watched
 			looked = 0,
 			boost = 1,
 			boostTil = 0,
+			failed = -math.huge,
 		}
 		watched[player] = one
 	end
@@ -194,7 +199,13 @@ function MoveGuard.start()
 		end
 		local now = os.clock()
 		for _, player in Players:GetPlayers() do
-			look(player, now)
+			-- what goes wrong with one of them must not leave the others unwatched
+			local ok, problem = pcall(look, player, now)
+			local one = of(player)
+			if not ok and now - one.failed > QUIET then
+				one.failed = now
+				warn(`[MoveGuard] could not look at {player.Name}: {problem}`)
+			end
 		end
 	end)
 end

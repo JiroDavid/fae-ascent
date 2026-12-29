@@ -113,6 +113,10 @@ end
 
 -- is this point itself in water. A cast that starts under water does not see the surface above it
 function Walls.sunk(at: Vector3): boolean
+	-- a body can be sent to a place that is none, and ReadVoxels throws there. NaN fails this too
+	if not (at.Magnitude < 1e5) then
+		return false
+	end
 	local cell = Vector3.new(at.X // 4, at.Y // 4, at.Z // 4) * 4
 	local region = Region3.new(cell, cell + Vector3.new(4, 4, 4))
 	local materials, share = workspace.Terrain:ReadVoxels(region, 4)
