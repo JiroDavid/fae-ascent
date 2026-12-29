@@ -4,13 +4,13 @@
 -- others see your body stand
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Data.Clips.life) :: any
 local Drinks = require(Shared.Data.Drinks)
 local Act = require(Shared.Rules.Act)
 local Clip = require(Shared.Rules.Clip)
-local Net = require(Shared.Net)
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -376,34 +376,54 @@ for _, row in Drinks :: any do
 	KIND[row.name] = row.kind
 end
 
+-- a place without shops, camps or a ferry never makes their remotes: waiting for one must not hold up the bodies
+local function hear(name: string, react: (...any) -> ())
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Remotes")
+		local remote = remotes:FindFirstChild(name)
+		while not remote do
+			local made = remotes.ChildAdded:Wait()
+			remote = if made.Name == name then made else nil
+		end
+		(remote :: RemoteEvent).OnClientEvent:Connect(react)
+	end)
+end
+
 function Acts.start()
-	Net.event("DrinkResult").OnClientEvent:Connect(function(got: any)
+	-- the lab shows one on demand
+	workspace:GetAttributeChangedSignal("LabAct"):Connect(function()
+		local name = workspace:GetAttribute("LabAct")
+		if type(name) == "string" and Act.SPECS[name] then
+			Acts.play(name)
+		end
+	end)
+	hear("DrinkResult", function(got: any)
 		if type(got) == "table" and got.ok == true then
 			soon(if KIND[got.name] == "food" then "eat" else "drink")
 		end
 	end)
-	Net.event("ShopResult").OnClientEvent:Connect(function(ok: unknown)
+	hear("ShopResult", function(ok: unknown)
 		if ok == true then
 			soon("take")
 		end
 	end)
-	Net.event("WokeAtCamp").OnClientEvent:Connect(function()
+	hear("WokeAtCamp", function()
 		soon("rise_up")
 	end)
-	Net.event("Ferry").OnClientEvent:Connect(function(what: unknown)
+	hear("Ferry", function(what: unknown)
 		if what == "sail" then
 			aboard = true
 		elseif what == "done" then
 			aboard = false
 		end
 	end)
-	Net.event("Dialogue").OnClientEvent:Connect(function()
+	hear("Dialogue", function()
 		talkAt = os.clock()
 		talking = talking or player:GetAttribute("UIOpen") == true
 	end)
 
 	local level: number? = nil
-	Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot: any)
+	hear("ProfileChanged", function(snapshot: any)
 		local character = snapshot and snapshot.character
 		if not character then
 			return

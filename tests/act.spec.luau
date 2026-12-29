@@ -75,4 +75,9 @@ return {
 		)
 		assert(Act.held(now({ window = true, moving = true })) == nil and Act.held(now()) == nil)
 	end,
+	["a place without shops still moves its bodies"] = function()
+		-- Net.event waits for the remote: Movement.client starts the acts before it starts to pose anybody
+		local source = require("@lune/fs").readFile("src/client/Acts.luau")
+		assert(not string.find(source, "Net.event", 1, true))
+	end,
 }
