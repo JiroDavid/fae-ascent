@@ -4,7 +4,7 @@ Two materials, no third one.
 
 - **Steel**, for everything over the world. Health, mana and stamina are the edges of one sword. The stone of the
   race sits in its pommel with the level inside. Skills are dark stones on their corner with icons drawn in code.
-- **The survey sheet**, for every window. Limestone paper from Aster, bark ink, a double hairline with squared corners,
+- **The survey sheet**, for every window. Limestone paper from Aster, bark ink, a double hairline with round corners,
   numbered plates, and the title on a thin blade. The skill tree is the slate-blue back of the same sheet.
 
 One detail belongs to this game alone: whatever acts ends in a sword point. The health bar, the "go" button, the
@@ -33,7 +33,8 @@ Size and stroke are never tweened.
 
 ## Shapes and spacing
 
-- Square corners and 45 degree cuts. No rounded cards, no gradient buttons, no glass, no emoji, no icon packs.
+- Round corners since 2026-12-29 (Jiro: "less squary"): `Theme.round` with `WINDOW` 18, `CARD` 12 (cards, rows, buttons),
+  `PICTURE` and `TAG` 8. Diamonds, sword bars and the maps keep their shape. No gradient buttons, no glass, no emoji, no icon packs.
 - Icons come from `UiGlyph` (24 px grid, filled shapes, one colour) or from `SkillArt`.
 - Rows are 6 px apart, sheets have 20 px at the sides. Everything that is pressed is 44 px, the drawing may be smaller.
   Two exceptions on a phone, 38 to 42 px high because the sheet is 272 px tall: buttons in a title line and in the tree.

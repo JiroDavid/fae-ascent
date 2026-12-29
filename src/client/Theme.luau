@@ -192,8 +192,16 @@ function Theme.rule(parent: Instance, position: UDim2, size: UDim2, colour: Colo
 	return blade
 end
 
--- the double line with squared corners that the drawings of the academies have
+-- how round things are, in px: a window, what lies in it (cards, rows, buttons), a picture inside a card, a small tag
+Theme.WINDOW, Theme.CARD, Theme.PICTURE, Theme.TAG = 18, 12, 8, 8
+
+function Theme.round(o: GuiObject, radius: number)
+	make("UICorner", { CornerRadius = UDim.new(0, radius) }, o)
+end
+
+-- the double line round a window. The inner one runs beside the outer one through the corners as well
 function Theme.frameLines(frame: GuiObject, edge: Color3, line: Color3, inset: number)
+	Theme.round(frame, Theme.WINDOW)
 	Theme.border(frame, edge, 1.5)
 	local inner = make("Frame", {
 		Name = "Lines",
@@ -203,22 +211,8 @@ function Theme.frameLines(frame: GuiObject, edge: Color3, line: Color3, inset: n
 		Size = UDim2.new(1, -inset * 2, 1, -inset * 2),
 		ZIndex = 0,
 	}, frame)
+	Theme.round(inner, Theme.WINDOW - inset)
 	Theme.border(inner, line, 1)
-	for x = 0, 1 do
-		for y = 0, 1 do
-			local corner = make("Frame", {
-				AnchorPoint = Vector2.new(x, y),
-				BackgroundColor3 = frame.BackgroundColor3,
-				BorderSizePixel = 0,
-				Position = UDim2.fromScale(x, y),
-				Size = UDim2.fromOffset(9, 9),
-			}, inner)
-			Theme.border(corner, line, 1)
-			frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
-				corner.BackgroundColor3 = frame.BackgroundColor3
-			end)
-		end
-	end
 end
 
 function Theme.panelFrame(parent: Instance, props: { [string]: any }): Frame
@@ -256,7 +250,7 @@ function Theme.press(button: GuiButton, body: GuiObject?)
 	end)
 end
 
--- "go" ends in a point and is the one thing to do, "plain" is a drawn box, both are 44 high for a thumb
+-- "go" is filled and is the one thing to do, "plain" is a drawn box, both are 44 high for a thumb
 export type Kind = "go" | "plain"
 function Theme.button(parent: Instance, kind: Kind, props: { [string]: any }): TextButton
 	local all: { [string]: any } = {
@@ -271,9 +265,8 @@ function Theme.button(parent: Instance, kind: Kind, props: { [string]: any }): T
 		all[key] = value
 	end
 	local b = make("TextButton", all, parent) :: TextButton
-	if kind == "go" then
-		Theme.point(b)
-	else
+	Theme.round(b, Theme.CARD)
+	if kind == "plain" then
 		Theme.border(b, Theme.line, 1)
 	end
 	-- a mouse lifts it, a finger does not
@@ -284,6 +277,7 @@ function Theme.button(parent: Instance, kind: Kind, props: { [string]: any }): T
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 	}, b)
+	Theme.round(veil, Theme.CARD)
 	b.MouseEnter:Connect(function()
 		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and b.Active then
 			veil.BackgroundTransparency = 0.88

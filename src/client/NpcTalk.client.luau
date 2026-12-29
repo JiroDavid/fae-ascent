@@ -41,7 +41,7 @@ local lineLabel = Theme.text(box, {
 local nextButton = Theme.button(box, "go", {
 	Name = "Next",
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -26, 1, -10),
+	Position = UDim2.new(1, -16, 1, -14),
 	Size = UDim2.fromOffset(112, 44),
 	Text = "Next",
 })

@@ -1,6 +1,7 @@
 --!strict
 -- a slain monster leaves small things that lie around for a while, walk over them or wait until they fly to you: a leaf
--- gives health, a drop gives mana and a splinter of amber is experience. The shape alone says which one it is.
+-- gives health, a drop gives mana. The shape alone says which one it is. Experience never lies on the ground: a few
+-- lights rise out of the body and go straight to whoever earned them.
 -- what it left for the bag springs out too, as the model the bag shows. It is in the bag already, only the eye waits
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -53,10 +54,9 @@ local COLOURS: { [Kind]: Color3 } = {
 }
 type Shape = { mesh: string, scale: Vector3, size: Vector3 }
 -- size is for a place without the meshes
-local SHAPES: { [Kind]: Shape } = {
+local SHAPES = {
 	health = { mesh = "fx_leaf", scale = Vector3.new(0.9, 0.8, 0.75), size = Vector3.new(0.4, 0.08, 0.9) },
 	mana = { mesh = "fx_drop", scale = Vector3.one * 0.42, size = Vector3.new(0.36, 0.62, 0.36) },
-	xp = { mesh = "fx_shard", scale = Vector3.new(0.62, 0.46, 0.62), size = Vector3.new(0.2, 0.6, 0.2) },
 }
 local CREAM = Color3.fromRGB(240, 226, 190)
 local WORDS: { [Kind]: string } = { health = "HP", mana = "MP", xp = "XP" }
@@ -97,7 +97,7 @@ local function launch(
 	kind: Kind?,
 	item: string?,
 	drop: number
-)
+): (Orb, Trail)
 	part.Name = "Orb"
 
 	-- a glow no wider than a hand, so ten in a heap stay ten things
@@ -137,9 +137,25 @@ local function launch(
 	}
 	part:PivotTo(pose(orb))
 	table.insert(orbs, orb)
+	return orb, trail
 end
 
-local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
+-- how long the lights hang over the body before they leave, one after the other
+local HANG, APART = 0.32, 0.06
+local function spawnLight(position: Vector3, floor: number, drop: number, turn: number)
+	local part = Instance.new("Part")
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.Size, part.Transparency = Vector3.one * 0.2, 1
+	part.CFrame = CFrame.new(position)
+	part.Parent = workspace
+	local orb, trail = launch(part, position, floor, COLOURS.xp, 1, "xp", nil, drop)
+	trail.LightEmission, trail.Lifetime = 0.6, 0.28
+	local angle = turn * math.pi * 2 + math.random() * 0.6
+	orb.velocity = Vector3.new(math.cos(angle) * 7, 9 + math.random() * 3, math.sin(angle) * 7)
+	orb.wait = HANG + turn * APART * 5
+end
+
+local function spawnOrb(position: Vector3, floor: number, kind: "health" | "mana", drop: number)
 	local colour, shape = COLOURS[kind], SHAPES[kind]
 	local size = 0.85 + math.random() * 0.3
 	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, colour)
@@ -298,13 +314,13 @@ Net.event("XpFx").OnClientEvent
 		local ground = workspace:Raycast(position + Vector3.yAxis, Vector3.new(0, -40, 0), params)
 		local floor = if ground then ground.Position.Y else position.Y - 2
 		fell = { at = position, floor = floor, time = os.clock() }
-		local count = math.clamp(math.floor(xp / 5), 4, 10)
+		local count = math.clamp(math.floor(xp / 12), 3, 6)
 		xpEach[drop] = xp / count
 		task.delay(LIFETIME + 1, function()
 			xpEach[drop] = nil
 		end)
-		for _ = 1, count do
-			spawnOrb(position, floor, "xp", drop)
+		for i = 1, count do
+			spawnLight(position, floor, drop, i / count)
 		end
 		for _ = 1, health do
 			spawnOrb(position, floor, "health", drop)
@@ -323,7 +339,7 @@ RunService.PreRender:Connect(function(dt: number)
 		local position = orb.at
 		local away = if root then (root.Position - position).Magnitude else math.huge
 		if alive and not orb.chasing then
-			local near = orb.age > 0.7 and away < TOUCH
+			local near = orb.kind ~= "xp" and orb.age > 0.7 and away < TOUCH
 			if near or (orb.age > orb.wait and (orb.kind == "xp" or orb.item or away < PULL)) then
 				orb.chasing = 0
 			end
@@ -355,6 +371,12 @@ RunService.PreRender:Connect(function(dt: number)
 			orb.part:PivotTo(pose(orb))
 			-- blink out near the end so nobody runs for an orb that is about to go
 			orb.part.Transparency = if LIFETIME - orb.age < 3 and math.sin(orb.age * 14 + orb.phase) > 0 then 0.7 else 0
+			continue
+		end
+		if orb.kind == "xp" then
+			orb.velocity *= math.exp(-dt * 5)
+			orb.at = position + orb.velocity * dt
+			orb.part:PivotTo(pose(orb))
 			continue
 		end
 		orb.velocity -= Vector3.new(0, GRAVITY * dt, 0)

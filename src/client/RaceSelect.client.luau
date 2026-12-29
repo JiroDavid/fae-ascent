@@ -165,7 +165,7 @@ local choose = Theme.button(side, "go", {
 	Name = "Choose",
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.fromScale(0, 1),
-	Size = UDim2.new(1, -BUTTON / 2, 0, BUTTON),
+	Size = UDim2.new(1, 0, 0, BUTTON),
 	TextSize = if compact then 18 else 21,
 })
 
@@ -227,6 +227,7 @@ for _, id in ids do
 	}, card)
 	Theme.border(Theme.diamond(at, UDim2.fromScale(0.5, 0.5), across, colourOf(id)), Theme.ink, 1.5)
 	Glyph.draw(at, Items[race.training].weaponType or "blade", across * 0.46, Theme.white, colourOf(id), 2)
+	Theme.round(card, Theme.CARD)
 	cards[id] = { edge = Theme.border(card, Theme.line, 1), face = card }
 	local left = if compact then 50 else 0
 	local align = if compact then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center

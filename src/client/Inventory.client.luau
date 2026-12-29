@@ -208,7 +208,7 @@ local use = Theme.button(side, "go", {
 	Name = "Equip",
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.fromScale(0, 1),
-	Size = UDim2.new(1, -24, 0, if compact then 44 else 48),
+	Size = UDim2.new(1, 0, 0, if compact then 44 else 48),
 	TextSize = 18,
 })
 
@@ -237,6 +237,7 @@ local function describe(p: Progression.Profile)
 	stage.Visible = not compact or keepsake
 	if stage.Visible then
 		ItemPicture(stage, id, { Size = UDim2.fromScale(1, 1) }, true)
+		Theme.round(stage, Theme.CARD)
 		Theme.border(stage, Theme.line, 1)
 	end
 	title.Text = if p.weapon.id == id then Look.weaponName(p) or item.name else item.name
@@ -379,11 +380,11 @@ local function mark(id: string)
 end
 
 local function tag(parent: Instance, text: string, colour: Color3, ink: Color3)
-	Theme.text(parent, {
+	local label = Theme.text(parent, {
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundColor3 = colour,
 		BackgroundTransparency = 0,
-		Position = UDim2.fromScale(1, 0),
+		Position = UDim2.new(1, -4, 0, 4),
 		Size = UDim2.fromOffset(#text * 6.5 + 12, 18),
 		Text = text,
 		TextColor3 = ink,
@@ -391,6 +392,7 @@ local function tag(parent: Instance, text: string, colour: Color3, ink: Color3)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 3,
 	})
+	Theme.round(label, Theme.TAG)
 end
 
 local function card(p: Progression.Profile, entry: { id: string, count: number }, order: number)
@@ -405,6 +407,7 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 		LayoutOrder = order,
 		Text = "",
 	}, grid) :: TextButton
+	Theme.round(b, Theme.CARD)
 	cards[id] = { button = b, edge = Theme.border(b, Theme.line, 1) }
 	mark(id)
 	local names = if compact then 32 else 38

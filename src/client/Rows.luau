@@ -133,15 +133,17 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, high),
 	}, list)
+	Theme.round(box, Theme.CARD)
 	Theme.border(box, if open then Theme.accent else Theme.line, if open then 2 else 1)
 	if row.item then
 		local stage = make("Frame", {
 			BackgroundColor3 = Theme.well,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
-			Position = UDim2.fromOffset(0, 0),
-			Size = UDim2.new(0, well, 1, 0),
+			Position = UDim2.fromOffset(5, 5),
+			Size = UDim2.new(0, well - 4, 1, -10),
 		}, box)
+		Theme.round(stage, Theme.PICTURE)
 		local picture = ItemPicture(stage, row.item, { Size = UDim2.fromScale(1, 1) }, open)
 		if answer and answer.fresh and not Theme.calm() then
 			picture.Position = UDim2.fromOffset(0, 12)
@@ -257,8 +259,8 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 		local b = Theme.button(box, "go", {
 			Name = row.button,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -24, 0.5, 0),
-			Size = UDim2.fromOffset(96, 44),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(104, 44),
 			Text = row.button,
 			TextSize = 16,
 		})

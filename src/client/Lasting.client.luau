@@ -40,6 +40,7 @@ local tip = make("Frame", {
 	Visible = false,
 	ZIndex = 5,
 }, gui)
+Theme.round(tip, Theme.TAG)
 Theme.border(tip, Theme.steel, 1)
 local tipText = Theme.text(tip, {
 	Position = UDim2.fromOffset(8, 2),
