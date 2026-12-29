@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 
 -- what may be stood on besides the terrain. Buildings, trees and props are left out, so nothing lands on a roof.
--- Baseplate is the lab's floor
+-- Baseplate and LabSpots are the lab's floors
 local FLOORS = {
 	"AsterIsle",
 	"AsterFoundation",
@@ -14,6 +14,7 @@ local FLOORS = {
 	"ElderwoodDock",
 	"ForgeDock",
 	"Baseplate",
+	"LabSpots",
 }
 
 local floors: { Instance } = { workspace.Terrain }
@@ -28,6 +29,14 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances = floors
 params.RespectCanCollide = true
+
+-- the lab builds its fields while the server starts, so a floor may come after this list was made
+workspace.ChildAdded:Connect(function(child: Instance)
+	if table.find(FLOORS, child.Name) then
+		table.insert(floors, child)
+		params.FilterDescendantsInstances = floors
+	end
+end)
 
 -- height of the ground under a point, and whether it was really found.
 -- On a miss it is the sampled height of the built map, never a bare 0
