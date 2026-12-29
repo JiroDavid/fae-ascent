@@ -18,6 +18,7 @@ local Combat = require(Shared.Rules.Combat)
 local HudLayout = require(Shared.Rules.HudLayout)
 local Loadout = require(Shared.Rules.Loadout)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
@@ -686,7 +687,7 @@ end
 
 -- a window covers the lower half of a phone, so the runes step aside for it
 player:GetAttributeChangedSignal("UIOpen"):Connect(function()
-	gui.Enabled = player:GetAttribute("UIOpen") ~= true
+	ScreenClear.set(gui, player:GetAttribute("UIOpen") ~= true)
 end)
 
 local function raceColour()

@@ -37,6 +37,22 @@ function ScreenClear.hide(who: string, keep: { [string]: boolean })
 	coming = playerGui.ChildAdded:Connect(one)
 end
 
+-- how the owner of a screen shows and hides it. Off while it is away gives no signal, it is off already, so without this
+-- it would come back at the end of the scene
+function ScreenClear.set(gui: ScreenGui, on: boolean)
+	local entry = away[gui]
+	if entry then
+		entry.want = on
+	else
+		gui.Enabled = on
+	end
+end
+
+-- while a scene has the screen nobody would see what is said on it
+function ScreenClear.busy(): boolean
+	return holder ~= nil
+end
+
 function ScreenClear.show(who: string)
 	if holder ~= who then
 		return

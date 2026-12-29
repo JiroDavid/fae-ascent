@@ -16,6 +16,7 @@ local Lasting = require(Shared.Rules.Lasting)
 local Progression = require(Shared.Rules.Progression)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local ItemPicture = require(script.Parent:WaitForChild("ItemPicture"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
@@ -213,7 +214,7 @@ Theme.onDevice(function()
 end)
 
 player:GetAttributeChangedSignal("UIOpen"):Connect(function()
-	gui.Enabled = not (player:GetAttribute("UIOpen") == true and Theme.compact())
+	ScreenClear.set(gui, not (player:GetAttribute("UIOpen") == true and Theme.compact()))
 end)
 Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Progression.Profile })
 	profile = data.character

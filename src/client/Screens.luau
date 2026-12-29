@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Leave = require(ReplicatedStorage:WaitForChild("Shared").Rules.Leave)
 local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
+local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
 
@@ -310,7 +311,7 @@ end
 
 local OPEN = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local function settle()
-	shade.Enabled = current ~= nil
+	ScreenClear.set(shade, current ~= nil)
 	if current then
 		CoreScreen.hold("window")
 	else
@@ -404,6 +405,9 @@ end
 local guide: () -> ()
 function Screens.show(window: GuiObject, lock: boolean?, to: Whose?)
 	if locked and current ~= window then
+		return
+	elseif not current and not lock and ScreenClear.busy() then
+		-- a scene has the screen, the window would be open and nobody could see it
 		return
 	end
 	if current and current ~= window then
@@ -502,7 +506,7 @@ function guide()
 	for name, window in stops do
 		found = found or (window == current and name ~= "Skills")
 	end
-	help.Enabled = found and not locked and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	ScreenClear.set(help, found and not locked and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(guide)
 
