@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local CombatMeshes = require(ReplicatedStorage.Shared.Data.CombatMeshes)
+local retry = require(script.Parent.Retry)
 
 local CombatAssets = {}
 
@@ -22,13 +23,12 @@ local function child(parent: Instance, name: string, class: string): Instance
 end
 
 local function build(entry: CombatMeshes.Entry): MeshPart?
-	local ok, part = pcall(function()
+	local part = retry(`CombatAssets: mesh {entry.name} ({entry.mesh})`, function()
 		return AssetService:CreateMeshPartAsync(Content.fromAssetId(entry.mesh), {
 			CollisionFidelity = (Enum.CollisionFidelity :: any)[entry.collision],
 		})
 	end)
-	if not ok or not part then
-		warn(`CombatAssets: mesh {entry.name} ({entry.mesh}) did not load: {part}`)
+	if not part then
 		return nil
 	end
 	part.Name = entry.name

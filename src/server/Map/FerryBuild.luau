@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Ferry = require(ReplicatedStorage.Shared.Rules.Ferry)
 local FerryData = require(script.Parent.FerryData) :: any
+local retry = require(script.Parent.Parent.Services.Retry)
 
 -- the uploaded FerryKit.fbx
 local KIT = 91612730765458
@@ -72,9 +73,10 @@ local function loadKit(): Kit?
 	if KIT == 0 then
 		return nil
 	end
-	local ok, model = pcall(InsertService.LoadAsset, InsertService, KIT)
-	if not ok then
-		warn("ferry: the kit did not load:", model)
+	local model = retry("ferry: the kit", function()
+		return InsertService:LoadAsset(KIT)
+	end)
+	if not model then
 		return nil
 	end
 	local kit: Kit = {}

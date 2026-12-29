@@ -16,6 +16,7 @@ local KitDress = require(ReplicatedStorage.Shared.KitDress)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Townsfolk = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Weapons = require(script.Parent.Parent.Map.Weapons)
+local retry = require(script.Parent.Retry)
 
 local KIT = 135390085925536
 
@@ -41,29 +42,39 @@ local HOME_ROOT: { [string]: string } = { forge = "ForgeVibe", moon = "MoonVibe"
 -- the pieces of the outfit kit by name. Whoever asks while they are on their way waits for the same ones
 local kit: { [string]: MeshPart }? = nil
 local loading = false
+-- without it people go on undressed, and whoever asks this many seconds later tries again
+local AGAIN = 60
+local nextTry = -math.huge
 local function loadKit(): { [string]: MeshPart }
 	while loading do
 		task.wait()
 	end
 	if kit then
 		return kit
+	elseif os.clock() < nextTry then
+		return {}
 	end
 	loading = true
-	local found: { [string]: MeshPart } = {}
-	local ok, model = pcall(function()
+	local model = retry("NpcRig: the outfit kit", function()
 		return InsertService:LoadAsset(KIT)
 	end)
-	if ok and model then
+	local found: { [string]: MeshPart } = {}
+	if model then
 		for _, d in model:GetDescendants() do
 			if d:IsA("MeshPart") then
 				found[d.Name] = d
 			end
 		end
-		KitDress.publish(found)
+		kit = found
+		-- whatever goes wrong here, those who wait must be let go
+		local ok, problem = pcall(KitDress.publish, found)
+		if not ok then
+			warn("NpcRig: the outfit kit is not there for the pictures: " .. tostring(problem))
+		end
 	else
-		warn("NpcRig: outfit kit did not load: " .. tostring(model))
+		nextTry = os.clock() + AGAIN
 	end
-	kit, loading = found, false
+	loading = false
 	return found
 end
 NpcRigService.kit = loadKit

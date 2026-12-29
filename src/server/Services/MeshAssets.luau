@@ -4,7 +4,7 @@
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local TRIES = 3
+local retry = require(script.Parent.Retry)
 
 local MeshAssets = {}
 
@@ -19,20 +19,9 @@ function MeshAssets.load(
 	if asset == 0 then
 		return nil
 	end
-	local model: Instance? = nil
-	for try = 1, TRIES do
-		local ok, result = pcall(function()
-			return InsertService:LoadAsset(asset)
-		end)
-		if ok then
-			model = result
-			break
-		end
-		warn(`MeshAssets: {name} did not load: {result}`)
-		if try < TRIES then
-			task.wait(2 * try)
-		end
-	end
+	local model = retry(`MeshAssets: {name}`, function()
+		return InsertService:LoadAsset(asset)
+	end)
 	if not model then
 		return nil
 	end

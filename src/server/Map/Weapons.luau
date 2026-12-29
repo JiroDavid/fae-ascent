@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local KitData = require(script.Parent.WeaponKitData) :: any
 -- kit v2 (art/weapon_kit_v2.py): ten hero pieces named W2*, each drawn in its own faction palette
 local KitDataV2 = require(script.Parent.WeaponKitV2Data) :: any
+local retry = require(script.Parent.Parent.Services.Retry)
 
 local Weapons = {}
 Weapons.KIT = 124560683857213
@@ -97,6 +98,8 @@ local BLADE = {
 Weapons.BLADE = BLADE
 
 local kits: { [number]: { [string]: MeshPart } } = {}
+-- the ones on their way: a whole town asks at once and waits for the same load
+local loading: { [number]: boolean } = {}
 
 local function collect(root: Instance, into: { [string]: MeshPart })
 	for _, d in root:GetDescendants() do
@@ -117,16 +120,26 @@ end
 -- the MeshParts of a kit by name; v2 uses the templates in ServerStorage.WeaponKitV2 when they are there
 function Weapons.loadKit(v2: boolean?): { [string]: MeshPart }
 	local id = if v2 then Weapons.KIT_V2 else Weapons.KIT
+	local waited = loading[id]
+	while loading[id] do
+		task.wait()
+	end
 	local cached = kits[id]
 	if cached then
 		return cached
 	end
+	assert(not waited, "the weapon kit did not load")
 	local found: { [string]: MeshPart } = {}
 	local held = if v2 then ServerStorage:FindFirstChild("WeaponKitV2") else nil
 	if held and held:GetAttribute("AssetId") == id then
 		collect(held, found)
 	else
-		collect(InsertService:LoadAsset(id), found)
+		loading[id] = true
+		local model = retry("the weapon kit", function()
+			return InsertService:LoadAsset(id)
+		end)
+		loading[id] = nil
+		collect(assert(model, "the weapon kit did not load"), found)
 	end
 	kits[id] = found
 	return found

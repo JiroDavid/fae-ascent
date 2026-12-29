@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Arenas = require(ReplicatedStorage.Shared.Data.Arenas)
 local ArenaData = require(script.Parent.ArenaData)
+local retry = require(script.Parent.Parent.Services.Retry)
 
 local ArenaBuild = {}
 
@@ -23,9 +24,10 @@ local function load(name: string, kit: Arenas.Kit): Pieces?
 	if kit.model == 0 then
 		return nil
 	end
-	local ok, model = pcall(InsertService.LoadAsset, InsertService, kit.model)
-	if not ok then
-		warn(`arenas: {name} did not load: {model}`)
+	local model = retry(`arenas: {name}`, function()
+		return InsertService:LoadAsset(kit.model)
+	end)
+	if not model then
 		return nil
 	end
 	local pieces: Pieces = {}
