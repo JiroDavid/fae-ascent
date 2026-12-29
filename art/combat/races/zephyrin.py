@@ -21,7 +21,7 @@ SIDES = {"right": 1, "left": -1}
 # en garde, the same numbers as stance.ready in Data/Kits/zephyrin.luau
 base.GUARDS["zephyrin:rapier"] = {
     "hips": [0, -0.3, 0.05, 1, 40, -3], "chest": [3, 12, -2], "grip": 0,
-    "right": [[1.0, 0.3, -1.95], [-0.1, 0.2, -1], [0, -1, -0.3]],
+    "right": [[1.2, 0.4, -1.8], [0.4, 0.46, -0.79], [0, -1, -0.3]],
     "left": [[-1.45, 1.6, 0.95], [0.1, 0.35, -1], [-0.2, 1, 0.1]],
     "right_foot": [0.32, -0.8, 0, -4], "left_foot": [-0.42, 0.85, 0, 72, 14],
 }
@@ -469,13 +469,13 @@ def m1_5():
     c.feet(29, (0.2, -2.75, 356), ease="in")
     c.body(29, -0.2, -0.3, -2.4, 392, 14, (34, -14), (10, -4), "in", pin=True, lead=2, early=0.66, head=(-4, 0, 0))
     c.hit(29)
-    c.thrust(29, (-344, 8, 1.62), (-350, 9))
+    c.thrust(29, (-342, 15, 1.62), (-335, 30), cock=(6, 34))
     c.feet(33, left=(-1.75, 0.6, 385, 0, 3.2), ease="out")
     c.arm(33, "left", (-508, 44, 1.58), ease="out")
     c.body(33, -0.22, -0.26, -2.45, 398, 18, (44, -20), (4, -2), "out", pin=True, head=(-10, 0, 0))
     c.mark("trail_on", 25).mark("trail_off", 33)
     c.body(51, -0.2, -0.22, -2.42, 396, 16, (40, -18), (4, -2), "linear").stand(51)
-    c.arm(51, "right", (-344, 11, 1.6), (-350, 12), "linear").arm(51, "left", (-506, 40, 1.58), ease="linear")
+    c.arm(51, "right", (-342, 17, 1.6), (-335, 32), "linear").arm(51, "left", (-506, 40, 1.58), ease="linear")
     c.feet(51, left=(-1.72, 0.6, 385, 0, 3.05), ease="linear")
     c.mark("recover", 51)
     c.feet(62, left=(-0.45, 0.6, 420), ease="inout")
