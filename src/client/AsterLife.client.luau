@@ -244,12 +244,13 @@ end
 local DOVE_REACH = 420
 
 -- sky lanterns from the plaza on festival evenings: every third night by the server clock, or workspace AsterFestival
-local LANTERNS = 30
+-- few and faint: from the ground thirty bright ones read as giant fireflies
+local LANTERNS = 12
 local skyRng = Random.new(31)
 type Sky = { part: Part, at: Vector3, rise: number, phase: number }
 local skies: { Sky } = {}
 for i = 1, LANTERNS do
-	local p = holder("SkyLantern", Vector3.new(0, -500, 0), Vector3.new(1.1, 1.5, 1.1) * skyRng:NextNumber(0.85, 1.25))
+	local p = holder("SkyLantern", Vector3.new(0, -500, 0), Vector3.new(0.7, 0.95, 0.7) * skyRng:NextNumber(0.8, 1.2))
 	p.Material = Enum.Material.Neon
 	p.Color = Color3.fromRGB(255, 168, 92):Lerp(GOLDEN, skyRng:NextNumber())
 	skies[i] = { part = p, at = Vector3.zero, rise = skyRng:NextNumber(0.9, 1.7), phase = skyRng:NextNumber(0, 10) }
@@ -257,7 +258,7 @@ end
 local function skySpot(fresh: boolean): Vector3
 	local a = skyRng:NextNumber(0, math.pi * 2)
 	local r = skyRng:NextNumber(20, 120)
-	local h = if fresh then skyRng:NextNumber(10, 150) else skyRng:NextNumber(4, 12)
+	local h = if fresh then skyRng:NextNumber(40, 150) else skyRng:NextNumber(4, 12)
 	return PLAZA + Vector3.new(math.cos(a) * r, h, math.sin(a) * r)
 end
 
@@ -378,7 +379,7 @@ RunService.PreRender:Connect(function(dt)
 	local sky = aster * dry * math.clamp((night - 0.35) / 0.4, 0, 1)
 	sky = if festival() and (here - PLAZA).Magnitude < 900 then sky else 0
 	skiesOn = sky > 0.02
-	local fade = if skiesOn then 1 - sky * 0.92 else 1
+	local fade = if skiesOn then 1 - sky * 0.6 else 1
 	if math.abs(fade - skyFade) > 0.01 then
 		skyFade = fade
 		for _, s in skies do
