@@ -21,6 +21,17 @@ local LISTED = {
 	"push_off",
 	"roll_f",
 	"roll_b",
+	"roll_l",
+	"roll_r",
+	"double_jump",
+	"crouch_up",
+	"sprint_start",
+	"sprint_stop",
+	"turn_180",
+	"dash",
+	"glide",
+	"wall_run_l",
+	"wall_run_r",
 }
 
 return {
@@ -66,12 +77,14 @@ return {
 		end
 	end,
 	["drawn movement clips have names the game asks for"] = function()
-		local drawn, base = pcall(require, "../src/shared/Data/Clips/movement")
-		if not drawn then
-			return
-		end
-		for name in base do
-			assert(MoveSet.moves[name], name)
+		local files = {
+			require("../src/shared/Data/Clips/movement") :: any,
+			require("../src/shared/Data/Clips/movement_more") :: any,
+		}
+		for _, clips in files do
+			for name in clips do
+				assert(MoveSet.moves[name], name)
+			end
 		end
 	end,
 }

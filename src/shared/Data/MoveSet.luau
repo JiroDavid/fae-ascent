@@ -1,6 +1,6 @@
 --!strict
 -- the movement clips of every race: how long each takes in the game, what it touches and a stand-in pose for as long as
--- the clip itself is not drawn. The clips are in Data/Clips/movement and, for a size of weapon, movement_weapons
+-- the clip itself is not drawn. The clips are in Data/Clips/movement, movement_more and, for a size of weapon, movement_weapons
 -- (art/combat/moves.py); a drawn one brings its own length, windows and way, see src/client/MoveSampler.luau.
 --
 -- windows bend the way of the root so that a part of the body meets a point in the world, see src/client/Warp.luau:
@@ -128,11 +128,11 @@ local function at(t: number, pose: any, ease: string?): any
 	return out
 end
 
--- the hands are 0.8 studs apart on the lip, the arms still bent so there is room to sink
+-- the hands are 1.7 studs apart on the lip, the arms still bent so there is room to sink
 local HANG = {
 	body = { 0, 0, 0.1, 6, 0, 0 },
-	right = { { 0.4, 1.95, -0.8 }, AHEAD },
-	left = { { -0.4, 1.95, -0.8 }, AHEAD },
+	right = { { 0.85, 1.95, -0.8 }, AHEAD },
+	left = { { -0.85, 1.95, -0.8 }, AHEAD },
 	rightFoot = { 0.35, -0.5, 1, 0, 0 },
 	leftFoot = { -0.35, -0.35, 0.6, 0, 0 },
 }
@@ -356,6 +356,18 @@ MoveSet.moves = {
 	},
 	roll_f = { length = 0.36, stand = roll(1) },
 	roll_b = { length = 0.36, stand = roll(-1) },
+	roll_l = { length = 0.36, stand = roll(1) },
+	roll_r = { length = 0.36, stand = roll(1) },
+	crouch_up = { length = 0.2, stand = stand(0.2, { at(0, CROUCH), at(0.2, REST) }) },
+	-- the rest is drawn, these only keep a body from freezing should a clip get lost
+	double_jump = { length = 0.45, stand = stand(0.45, { at(0, JUMP[1]), at(0.2, JUMP[2]), at(0.45, RISE) }) },
+	sprint_start = { length = 0.2, stand = stand(0.2, { at(0, REST), at(0.2, CROUCH) }) },
+	sprint_stop = { length = 0.3, stand = stand(0.3, { at(0, REST), at(0.1, CROUCH), at(0.3, REST) }) },
+	turn_180 = { length = 0.28, stand = stand(0.28, { at(0, REST), at(0.1, CROUCH), at(0.28, REST) }) },
+	dash = { length = 0.4, stand = stand(0.4, { at(0, RISE), at(0.4, REST) }) },
+	glide = { length = 1.5, loop = true, stand = stand(1.5, { at(0, FALL), at(1.5, FALL) }) },
+	wall_run_l = { length = 0.37, loop = true, stand = stand(0.37, { at(0, RISE), at(0.37, RISE) }) },
+	wall_run_r = { length = 0.37, loop = true, stand = stand(0.37, { at(0, RISE), at(0.37, RISE) }) },
 } :: { [string]: Spec }
 
 -- which size of weapon asks for its own version of a clip

@@ -1,6 +1,6 @@
 --!strict
--- the movement clips as the game plays them: the drawn one of Data/Clips/movement (or movement_weapons for a size of
--- weapon) with its own length, windows and way of the root, the stand-in of Data/MoveSet until it is there
+-- the movement clips as the game plays them: the drawn one of Data/Clips/movement and movement_more (or movement_weapons
+-- for a size of weapon) with its own length, windows and way of the root, the stand-in of Data/MoveSet until it is there
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MoveSet = require(Shared.Data.MoveSet)
 local Clip = require(Shared.Rules.Clip)
@@ -25,7 +25,15 @@ export type Move = {
 	windows: { Window },
 	pin: { number }?,
 	clip: Clip.Clip?,
-	-- the way of the root in the space it starts in: seconds, x, y, z
+	-- seconds from which the player has control again, and what the body does when the clip is over: another clip, or
+	-- the run at this phase of its cycle. speed is how fast the ground goes by under the feet
+	open: number?,
+	next: string?,
+	phase: number?,
+	speed: number?,
+	-- studs from the root to the wall it runs on
+	wall: number?,
+	-- the way of the root in the space it starts in: seconds, x, y, z, degrees to the left
 	travel: { { number } }?,
 	-- the clip is played the other way round
 	mirrored: boolean?,
@@ -42,7 +50,10 @@ local function read(name: string): any
 	end
 	return if ok then found else {}
 end
-local base, sized = read("movement"), read("movement_weapons")
+local base, sized = table.clone(read("movement")), read("movement_weapons")
+for name, raw in read("movement_more") do
+	base[name] = raw
+end
 
 local SIZE: { [string]: string } = {}
 for size, types in MoveSet.SIZES :: { [string]: { string } } do
@@ -78,7 +89,10 @@ function MoveSampler.get(name: string, weapon: string?): Move
 		return found
 	end
 	local spec = MoveSet.moves[name]
-	local raw = (sized[size] and sized[size][name]) or base[name]
+	-- in the mirror the left roll is the right one
+	local twin = if left then string.gsub(name, "_([lr])$", { l = "_r", r = "_l" }) else name
+	local from = if base[twin] then twin else name
+	local raw = (sized[size] and sized[size][from]) or base[from]
 	local like = LIKE[name]
 	if not raw and like then
 		raw = (sized[size] and sized[size][like.name]) or base[like.name]
@@ -103,6 +117,11 @@ function MoveSampler.get(name: string, weapon: string?): Move
 			pin = if spec.pin then pinOf(raw, raw.length) else nil,
 			clip = Clip.decode(raw),
 			travel = raw.travel,
+			open = raw.marks and raw.marks.open,
+			next = raw.next,
+			phase = raw.phase,
+			speed = raw.speed,
+			wall = raw.wall,
 			mirrored = left,
 		} :: Move
 	else
@@ -131,22 +150,32 @@ local function mirror(turns: ClipPlayer.Turns): ClipPlayer.Turns
 	return out
 end
 
--- how far the clip itself has carried the root after t seconds
-function MoveSampler.travel(move: Move, t: number): Vector3
+-- how far the clip itself has carried the root after t seconds, and how far it has turned it, in radians to the left
+function MoveSampler.travel(move: Move, t: number): (Vector3, number)
+	local hand = if move.mirrored then -1 else 1
 	local side = if move.mirrored then Vector3.new(-1, 1, 1) else Vector3.one
 	local keys = move.travel
 	if not keys or #keys == 0 then
-		return Vector3.zero
+		return Vector3.zero, 0
 	end
 	local before = keys[1]
 	for _, key in keys do
 		if key[1] >= t then
 			local x = if key[1] > before[1] then math.clamp((t - before[1]) / (key[1] - before[1]), 0, 1) else 1
-			return Vector3.new(before[2], before[3], before[4]):Lerp(Vector3.new(key[2], key[3], key[4]), x) * side
+			local from, turned = Vector3.new(before[2], before[3], before[4]), before[5] or 0
+			return from:Lerp(Vector3.new(key[2], key[3], key[4]), x) * side,
+				math.rad(turned + ((key[5] or 0) - turned) * x) * hand
 		end
 		before = key
 	end
-	return Vector3.new(before[2], before[3], before[4]) * side
+	return Vector3.new(before[2], before[3], before[4]) * side, math.rad(before[5] or 0) * hand
+end
+
+-- studs a second the clip carries the root at that moment, in the space it starts in
+function MoveSampler.pace(move: Move, t: number): Vector3
+	local from, to = math.max(0, t - 1 / 120), math.min(move.length, t + 1 / 120)
+	local a, b = MoveSampler.travel(move, from), MoveSampler.travel(move, to)
+	return (b - a) / (to - from)
 end
 
 -- t in seconds of the clip

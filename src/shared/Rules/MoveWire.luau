@@ -16,7 +16,8 @@ export type Kind = {
 }
 
 MoveWire.MOVES = {
-	roll_f = {},
+	-- the number: 0 ahead, -1 over the left shoulder, 1 over the right one
+	roll_f = { least = -1, most = 1 },
 	roll_b = {},
 	hop = { reach = 28, perch = true, least = 0.4, most = 0.55 },
 	hang = { reach = 7, hold = true },

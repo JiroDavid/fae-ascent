@@ -23,6 +23,7 @@ local Warp = require(script.Parent:WaitForChild("Warp"))
 local FAR = 140
 -- how long the moves without a clip of their own last
 local DASH = 0.22
+local CLIPS = { dash = "dash", flip = "double_jump", glide = "glide" }
 -- one move of somebody else: what, how far into it, the lip or marker, and the number that came with it
 type Move = { id: string, clip: string?, time: number, at: Vector3?, value: number, length: number? }
 type Body = {
@@ -89,16 +90,24 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 	if length and move.time >= length then
 		body.move = nil
 		change(body)
-		if move.id ~= "hop" then
+		-- a hop lands on its feet, and who stays there after a roll or on a ledge gets up again
+		local name = if move.id == "hop"
+			then "hop_land"
+			elseif move.id == "roll_f" or move.id == "roll_b" or move.id == "mantle" then "crouch_up"
+			else nil
+		local slow = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude < 6
+		if not name or (name == "crouch_up" and not slow) then
 			return nil
 		end
-		-- a hop lands on its feet
-		local spec = MoveSampler.get("hop_land", weapon)
-		move = { id = "hop_land", time = 0, value = 0, length = spec.length } :: Move
+		move = { id = name, time = 0, value = 0, length = MoveSampler.get(name, weapon).length } :: Move
 		body.move = move
 	end
 	local id, t = move.id, move.time
-	if id == "wall" or id == "glide" or id == "dash" or id == "flip" then
+	local drawn = if id == "wall" then (if move.value > 0 then "wall_run_r" else "wall_run_l") else CLIPS[id]
+	-- the clip of a dash goes ahead, to the side and back it leans on the springs
+	if drawn and MoveSampler.get(drawn, weapon).clip and (id ~= "dash" or math.abs(move.value) < 0.1) then
+		return MoveSampler.turns(rig, drawn, t, weapon)
+	elseif id == "wall" or id == "glide" or id == "dash" or id == "flip" then
 		local look = {
 			side = if id == "wall" then move.value else 0,
 			way = CFrame.Angles(0, move.value, 0).LookVector,
@@ -121,7 +130,7 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 			weapon
 		)
 	end
-	return Warp.pose(rig, id, t, root.CFrame, lip, weapon)
+	return Warp.pose(rig, move.clip or id, t, root.CFrame, lip, weapon)
 end
 
 local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid, dt: number)
@@ -282,10 +291,9 @@ Net.event("Traverse").OnClientEvent
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		body.move = {
 			id = id,
-			clip = if id == "hop"
-					and at
-					and root
-				then Traverse.hop(at.X, at.Z, (at - root.Position).Magnitude)
+			clip = if id == "roll_f" and number ~= 0
+				then (if number < 0 then "roll_l" else "roll_r")
+				elseif id == "hop" and at and root then Traverse.hop(at.X, at.Z, (at - root.Position).Magnitude)
 				else nil,
 			-- it began a moment ago; skipping more than this would lose the start of it
 			time = math.clamp(workspace:GetServerTimeNow() - since, 0, 0.08),

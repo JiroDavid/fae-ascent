@@ -12,8 +12,6 @@ return {
 			assert(now > before and now - before < step + 1e-9)
 			before, step = now, now - before
 		end
-		local late = (Dodge.travelled(Dodge.LENGTH) - Dodge.travelled(Dodge.LENGTH - 1e-4)) / 1e-4
-		assert(math.abs(late - Dodge.OUT) < 0.1)
 	end,
 	["nothing hits between 0.04 and 0.26 seconds, everything does outside"] = function()
 		local state = Dodge.new()
@@ -63,6 +61,29 @@ return {
 		assert(clip == "roll_b" and turn > 0 and turn < 0.3)
 		clip, turn = Dodge.pick(0, 0)
 		near(clip, turn, "roll_b", 0)
+	end,
+	["held by the camera it goes over a shoulder and hardly turns"] = function()
+		for degrees = -180, 180, 5 do
+			local a = math.rad(degrees)
+			local clip, turn = Dodge.pick(-math.sin(a), -math.cos(a), true)
+			assert(math.abs(turn) <= math.rad(46), degrees)
+			local along = ({ roll_f = 0, roll_l = 90, roll_r = -90, roll_b = 180 })[clip]
+			local off = (math.deg(turn) + along - degrees + 180) % 360 - 180
+			assert(math.abs(off) < 1e-3 or math.abs(off) > 359.9, `{degrees} {clip}`)
+		end
+		assert(Dodge.pick(-1, 0, true) == "roll_l" and Dodge.pick(1, 0, true) == "roll_r")
+	end,
+	["a roll moves like its clip"] = function()
+		local clips = require("../src/shared/Data/Clips/movement") :: any
+		local more = require("../src/shared/Data/Clips/movement_more") :: any
+		for name, column in { roll_f = 4, roll_b = 4, roll_l = 2, roll_r = 2 } do
+			local raw = clips[name] or more[name]
+			assert(math.abs(raw.length - Dodge.LENGTH) < 1e-3, name)
+			for _, key in raw.travel do
+				assert(math.abs(math.abs(key[column]) - Dodge.travelled(key[1], name)) < 0.05, `{name} {key[1]}`)
+			end
+			assert(math.abs(raw.marks.open - Dodge.EXIT) < 1e-3, name)
+		end
 	end,
 	["the body has one owner, in this order"] = function()
 		local claims = {}

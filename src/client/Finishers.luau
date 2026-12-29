@@ -345,7 +345,7 @@ end
 
 -- nothing may stand between the camera and either chest, so the shots are offered in the order of how good they look.
 -- ShoulderCamera.hold turns down what is blocked and what somebody who wants a calm picture should not see
-local function film(pair: Pair, root: BasePart, foes: { Foe })
+local function film(pair: Pair, foes: { Foe })
 	local b = pair.entry.beats
 	local time = (b.free - pair.clock) / pair.speed
 	if pair.short then
@@ -404,7 +404,7 @@ local function effects(pair: Pair, dt: number)
 		-- the view over the shoulder is a short way, it is there before the blade is in
 		if #foes >= CROWD or t >= b.meet then
 			pair.filmed = true
-			film(pair, root, foes)
+			film(pair, foes)
 		end
 	end
 	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends

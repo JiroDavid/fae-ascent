@@ -46,7 +46,7 @@ return {
 	["everything the game asks for that is on the list is drawn"] = function()
 		for name in MoveSet.moves do
 			-- these two borrow hop, see MoveSampler
-			assert(FILES.base[name] or name == "hop_l" or name == "hop_far", name)
+			assert(FILES.base[name] or FILES.more[name] or name == "hop_l" or name == "hop_far", name)
 		end
 	end,
 	["the sizes of weapon have their own land, mantle and rolls"] = function()

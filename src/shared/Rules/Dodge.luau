@@ -3,8 +3,9 @@
 -- the server keeps its own State from when the request arrived and never believes a time or place from the client
 local Dodge = {}
 
-Dodge.LENGTH = 0.36
-Dodge.DISTANCE = 12
+Dodge.LENGTH = 22 / 60
+-- a roll backwards is a stud shorter
+Dodge.DISTANCE, Dodge.BACK = 12, 11
 -- nothing hits you between these two moments
 Dodge.FROM, Dodge.TO = 0.04, 0.26
 -- from here an attack or a jump may start
@@ -23,14 +24,12 @@ function Dodge.new(): State
 	return { at = -math.huge, due = -math.huge }
 end
 
--- studs along the way: three times as fast at the start as at the end, where it runs on into a sprint
-function Dodge.travelled(t: number): number
+-- studs along the way, the same curve the clips are drawn on (way in art/combat/movement.py), so the feet that come
+-- down at the end stand still
+function Dodge.travelled(t: number, clip: string?): number
 	local x = math.clamp(t / Dodge.LENGTH, 0, 1)
-	return Dodge.DISTANCE * (0.5 * (1 - (1 - x) ^ 2) + 0.5 * x)
+	return (if clip == "roll_b" then Dodge.BACK else Dodge.DISTANCE) * (1 - (1 - x) ^ 2.1)
 end
-
--- studs a second the body still has when the roll ends
-Dodge.OUT = Dodge.DISTANCE / Dodge.LENGTH * 0.5
 
 function Dodge.ready(state: State, now: number, grace: number?): boolean
 	return state.due - now <= (grace or 0)
@@ -61,14 +60,19 @@ function Dodge.protects(state: State, now: number, moved: number?): boolean
 end
 
 -- which clip goes with a push of the stick, x and z as seen by the body (-z is ahead), and how far the body turns
--- (radians, positive is left) so that it rolls along its own middle. No push is a hop back out of reach
-function Dodge.pick(x: number, z: number): (string, number)
+-- (radians, positive is left) so that it rolls along its own middle. No push is a hop back out of reach.
+-- held: the camera keeps the body facing ahead, then it goes over a shoulder instead of turning far
+function Dodge.pick(x: number, z: number, held: boolean?): (string, number)
 	if x * x + z * z < 0.01 then
 		return "roll_b", 0
 	end
 	local angle = math.atan2(-x, -z)
 	if math.abs(angle) > math.rad(135) then
 		return "roll_b", angle - math.sign(angle) * math.pi
+	end
+	if held and math.abs(angle) > math.rad(46) then
+		local side = math.sign(angle)
+		return if side > 0 then "roll_l" else "roll_r", angle - side * math.pi / 2
 	end
 	return "roll_f", angle
 end

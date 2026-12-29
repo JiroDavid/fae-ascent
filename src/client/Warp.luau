@@ -14,7 +14,7 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Warp = {}
 
 -- half the space between the hands on a lip, and the middle of a palm and of a foot down to its underside
-local GRIP, PALM, SOLE = 0.4, 0.15, 0.25
+local GRIP, PALM, SOLE = 0.85, 0.15, 0.25
 local UP = Vector3.yAxis
 
 type Bend = { from: number, to: number, rise: number, cross: number, error: Vector3 }
@@ -96,20 +96,22 @@ function Warp.contact(rig: Rig.Rig?, turns: ClipPlayer.Turns?, what: string): Ve
 	return if what == "hand" then middle else Vector3.new(middle.X, math.min(a.Y, b.Y), middle.Z)
 end
 
-local function base(run: Run, t: number): Vector3
+local function base(run: Run, t: number): (Vector3, number)
 	local arc = run.arc
 	if arc then
 		local along, up = Traverse.at(arc, math.min(t, arc.time))
-		return run.start + run.way * along + UP * up
+		return run.start + run.way * along + UP * up, 0
 	end
-	return run.start + run.face:VectorToWorldSpace(MoveSampler.travel(run.move, t / run.stretch))
+	local travel, turned = MoveSampler.travel(run.move, t / run.stretch)
+	return run.start + run.face:VectorToWorldSpace(travel), turned
 end
 
 function Warp.start(options: Options): Run
 	local move = MoveSampler.get(options.name, options.weapon)
 	local arc = options.arc
-	local length = if arc then arc.time else move.length
-	local stretch = length / move.length
+	-- the player gets the body back where the clip says so, the rest of it is played on the way
+	local length = if arc then arc.time else move.open or move.length
+	local stretch = if arc then length / move.length else 1
 	local face = CFrame.lookAlong(Vector3.zero, options.face)
 	for _, window in move.windows do
 		local target = options.targets[window.target]
@@ -150,7 +152,8 @@ function Warp.start(options: Options): Run
 			at = Warp.contact(rig, turns, window.target)
 		end
 		local goal = target.Position - face:VectorToWorldSpace(at :: Vector3)
-		local left = goal - base(run, window.to * stretch) - added
+		local at0 = base(run, window.to * stretch)
+		local left = goal - at0 - added
 		added += left
 		table.insert(run.bends, {
 			from = window.from * stretch,
@@ -165,12 +168,22 @@ end
 
 -- the root t seconds in
 function Warp.at(run: Run, t: number): CFrame
-	local at = base(run, t)
+	local at, turned = base(run, t)
 	for _, bend in run.bends do
 		at += bend.error * Vector3.new(1, 0, 1) * Traverse.ease(t, bend.cross, bend.to)
 		at += UP * bend.error.Y * Traverse.ease(t, bend.from, bend.rise)
 	end
-	return run.turn:Lerp(run.face, smooth(t / run.turnTime)) + at
+	return run.turn:Lerp(run.face, smooth(t / run.turnTime)) * CFrame.Angles(0, turned, 0) + at
+end
+
+-- the way the body faces when the move itself is done with turning it, and the speed the root has there
+function Warp.facing(run: Run): Vector3
+	local _, turned = base(run, run.time)
+	return (run.face * CFrame.Angles(0, turned, 0)).LookVector
+end
+function Warp.leaving(run: Run): Vector3
+	local step = 1 / 120
+	return (Warp.at(run, run.length).Position - Warp.at(run, run.length - step).Position) / step
 end
 
 -- puts the root where it belongs now and gives it the speed that carries it to where it belongs after this step.
