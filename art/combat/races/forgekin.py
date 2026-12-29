@@ -4,7 +4,7 @@ A war hammer is dropped, not swung: it falls, it bounces, and what comes back ou
 Between the blows the free hand works the machine in it: racks the haft, pulls a cord, throws a lever, hauls on a chain.
 Maul is the two-handed Clip of cindren.py fitted to a hammer, whose head must stay out of floor and body.
 """
-from math import cos, radians, sin
+from math import atan2, cos, radians, sin
 
 import clip as C
 import rigmath as R
@@ -76,6 +76,7 @@ def _give(pose, u):
 
 HALF = {"chest": (1.0, 0.8, 0.5), "head": (0.6, 0.6, 0.6)}
 BUTT = C.butt(WEAPON)
+LEGS = ("RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg")
 
 
 def lowest(hand):
@@ -98,6 +99,9 @@ def _crowded(pose, u, deep):
     for d, margin in ((0, 0.4), (0.7, 0.15), (1.1, 0.15), (1.45, 0.15), (BUTT, 0.12), (-0.9, 0.25), (-1.6, 0.25), (-2.4, 0.2), (-3.1, 0.3), (-3.95, 0.75)):
         at = hand.point((0, 0, d))
         bad += (45 if d < 0.5 else 60) * (inside(upper, HALF["chest"], at, margin) + inside(skull, HALF["head"], at, margin))
+    for box, half in pose.get("legs", ()):
+        for d in (0.5, 0.9, 1.3, BUTT):
+            bad += 60 * inside(box, half, hand.point((0, 0, d)), 0.14)
     far = R.size(R.sub(hand.point(R.c1("RightWrist")), upper.point(R.c0("RightShoulder")))) - 1.53
     bad += 45 * far * far if far > 0 else 0
     # nothing passes behind the shoulder on the inside
@@ -218,9 +222,20 @@ class Maul(Clip):
             settle -= 0.05
         # a blow on the floor has to land on the face, whichever way the arm would like to turn it
         face = at[2] if len(at) > 2 else None
-        if face:
-            side = 1 if R.dot(path[-1][2], face) > 0 else -1
         push = R.mul(place(0)[2], side)
+        if face:
+            # carried along the stroke without rolling, then the roll that is missing at the end is shared out evenly
+            def carry(way):
+                out = [R.mul(place(0)[2], way)]
+                for f in range(start + 1, hit + 1):
+                    old, new = (place(gone((g - start) / (hit - start)))[1] for g in (f - 1, f))
+                    out.append(_carried(old, out[-1], new))
+                end_aim = place(mid)[1]
+                want = R.unit(R.sub(face, R.mul(end_aim, R.dot(face, end_aim))))
+                have = R.unit(R.sub(out[-1], R.mul(end_aim, R.dot(out[-1], end_aim))))
+                return out, atan2(R.dot(R.cross(have, want), end_aim), R.dot(have, want))
+            carried, missing = min((carry(way) for way in (1, -1)), key=lambda c: abs(c[1]))
+            push = carried[0]
         first = push
         for f in range(start, end + 1):
             length = gone((f - start) / (hit - start)) if f <= hit else \
@@ -229,7 +244,8 @@ class Maul(Clip):
             if f <= hit:
                 push = R.mul(edge, side)
                 if face:
-                    push = R.unit(R.add(push, R.mul(R.sub(face, push), _smooth(((f - start) / (hit - start) - 0.4) / 0.5))))
+                    v, t = carried[f - start], missing * _smooth((f - start) / (hit - start))
+                    push = R.add(R.mul(v, cos(t)), R.mul(R.cross(a, v), sin(t)))
             elif face:
                 push = face
             elif R.dot(edge, push) > 0.5:
@@ -291,7 +307,7 @@ class Maul(Clip):
                         # before and after a stroke the hand keeps the turn it needs for it, or the head would roll over
                         for start, first, end, last in self.rolls:
                             if start - 9 <= frame < start:
-                                value = (*value, first)
+                                value = (*value[:2], first)
                             elif end < frame <= end + 32:
                                 value = (*value[:2], last)
                     value = (R.add(value[0], _sample(hips, frame)[:3]), *value[1:])
@@ -319,6 +335,9 @@ class Maul(Clip):
         poses = []
         for f in range(0, self.length + self.STEP + 1, self.STEP):
             pose = self.sample(min(f, self.length), bare=True)
+            # turning the chest does not move the legs, so once is enough
+            body = R.forward(R.solve(pose, {}, {}))
+            pose["legs"] = [(body[part], tuple(s / 2 for s in R.SIZES[part])) for part in LEGS]
             poses.append((pose, any(a <= f <= b for a, b in self.deep)))
         n = len(poses)
         room = [[0.0] * 6 for _ in range(n)]
@@ -612,6 +631,8 @@ def m1_2():
     c.start_from(m1_1(), 60)
     c.key(6, "out", hips=(-0.2, -0.75, 0.0, 0, 42, -5), chest=(-2, 34, -6), head=(0, -8, 3))
     c.key(1, grip=0)
+    # palm up on the way to the haft, or the wrist snaps round as it closes
+    c.key(5, left=((-1.3, 0.5, -0.9), (-0.1, 0.75, -0.6), (-0.3, -0.6, -0.7), FREE))
     c.key(14, "inout", grip=1)
     c.key(18, "linear", head=(0, -14, 4))
     c.mark("windup", 10)
@@ -709,21 +730,22 @@ def m1_4():
     c.key(4, right_foot=ball(0.7, -0.35, -10, 44), left_foot=ball(-0.85, -1.7, 16, 22))
     c.key(19, right_foot=ball(1.15, -1.3, -26), left_foot=ball(-0.85, -1.7, 20))
     one = (0.35, -0.95, 0.1)
-    left = on_floor(-3.2, -4.7, (-0.66, -0.2, -0.72), one)
+    # far enough to the left that his own back does not hide the blow from the camera
+    left = on_floor(-4.55, -3.55, (-0.83, -0.2, -0.52), one)
     c.lies(22, 24)
     c.cut(13, 22, 24,
-          [((-0.05, 1.2, -0.95), (-0.38, 0.9, 0.1)), ((-0.1, 1.0, -1.35), (-0.5, 0.62, -0.6))],
+          [((-0.05, 1.2, -0.95), (-0.38, 0.9, 0.1)), ((-0.25, 1.05, -1.3), (-0.62, 0.62, -0.42))],
           left, [(R.add(left[0], (0, 0.02, 0)), left[1])], power=2.8)
     c.mark("trail_on", 16)
-    c.key(21, "in", hips=(0.3, -0.85, 0.1, -12, 26, -3))
-    c.key(22, "in", chest=(-20, 16, -4), head=(6, 0, 0))
-    c.key(24, "out", hips=(*one, -13, 28, -3), chest=(-22, 18, -5))
+    c.key(21, "in", hips=(0.3, -0.85, 0.1, -12, 46, -3))
+    c.key(22, "in", chest=(-20, 34, -4), head=(6, 0, 0))
+    c.key(24, "out", hips=(*one, -13, 50, -3), chest=(-22, 36, -5))
     # a short bounce, over to the other side and down again with all of him behind it
-    c.key(31, "out", hips=(0.05, -0.2, -0.5, 6, -12, 3), chest=(12, -14, 5), head=(-2, 0, 0))
+    c.key(32, "inout", hips=(0.05, -0.2, -0.5, 6, -12, 3), chest=(12, -14, 5), head=(-2, 0, 0))
     c.key(36, "linear", hips=(0.06, -0.14, -0.48, 7, -14, 3), chest=(15, -16, 5))
-    c.key(26, "linear", right=((-0.05, 0.05, -1.75), (-0.42, 0.12, -0.9)))
-    c.key(28, "linear", right=((0.25, 0.45, -1.65), (-0.2, 0.5, -0.82)))
-    c.key(30, "linear", right=((0.52, 0.8, -1.45), (0.02, 0.8, -0.55)))
+    c.key(26, "linear", right=((-1.75, 0.6, -1.5), (-0.6, 0.02, -0.8)))
+    c.key(28, "linear", right=((-1.0, 0.85, -1.55), (-0.5, 0.45, -0.74)))
+    c.key(30, "linear", right=((-0.1, 1.0, -1.45), (-0.25, 0.8, -0.55)))
     c.key(34, "out", right=((0.8, 1.1, -1.25), (0.22, 0.95, -0.1)))
     c.key(25, left_foot=ball(-0.85, -1.7, 20))
     c.key(31, left_foot=ball(-0.85, -1.9, 10, 0, 0.75))
@@ -737,8 +759,8 @@ def m1_4():
     c.key(40, "in", hips=(-0.32, -1.18, -0.56, -8, -28, 8))
     c.key(41, "in", chest=(-14, -12, 14), head=(8, 0, -4))
     c.key(44, "out", hips=(*two, -9, -30, 9), chest=(-17, -14, 16))
-    c.key(31, grip=1, left=((-1.3, 0.2, -1.0), (0, 0, -1), FREE))
-    c.key(36, "inout", grip=0)
+    c.key(29, grip=1, left=((-1.3, 0.2, -1.0), (0, 0, -1), FREE))
+    c.key(38, "inout", grip=0)
     c.key(46, "out", left=((-2.0, 0.9, 0.7), (-0.4, 0.3, -0.8), FREE))
     c.key(63, left=((-1.7, 0.2, -0.7), (-0.1, 0.4, -0.9), FREE))
     c.mark("trail_off", 43)
@@ -779,12 +801,12 @@ def m1_5():
         if f <= 32:
             return -112 - 26 * _smooth((f - 24) / 6)
         if f <= 52:
-            return -138 + 520 * ((f - 32) / 20) ** 2.05
-        return 382 + 66 * (1 - (1 - (f - 52) / 13) ** 2.2)
-    air = lambda f: max(0.0, sin(3.1416 * min(1, max(0, (f - 36) / 13))))
+            return -138 + 526 * ((f - 32) / 20) ** 2.05
+        return 388 + 60 * (1 - (1 - (f - 52) / 13) ** 2.2)
+    air = lambda f: max(0.0, sin(3.1416 * min(1, max(0, (f - 36) / 14.5))))
     c.key(24, right=((1.75, 0.15, -0.2), (0.86, -0.12, 0.35)))
     whirl(c, 26, 52, 65, turn,
-          lambda f: 26 * (1 - _smooth((f - 32) / 8)) + 30 * _smooth((f - 34) / 5) * (1 - _smooth((f - 46) / 6)) - 8 * _smooth((f - 53) / 9),
+          lambda f: 26 * (1 - _smooth((f - 32) / 8)) + 30 * _smooth((f - 34) / 5) * (1 - _smooth((f - 46) / 6)) + 8 * _smooth((f - 51) / 3) - 8 * _smooth((f - 56) / 9),
           lambda f: (0.1 + 0.4 * _smooth((f - 40) / 12) + 0.35 * _smooth((f - 53) / 12), -0.16 + 0.26 * _smooth((f - 40) / 12) + 0.26 * _smooth((f - 53) / 12)),
           lambda f: (0.2 - 0.3 * _smooth((f - 30) / 18), -1.0 + 1.25 * air(f) - 0.05 * _smooth((f - 48) / 5) + 0.25 * _smooth((f - 54) / 10),
                      -0.1 - 0.5 * _smooth((f - 34) / 16), -5 + 6 * _smooth((f - 52) / 10), 5 - 9 * _smooth((f - 40) / 12)),
@@ -813,7 +835,7 @@ def m1_5():
     c.key(38, right_foot=ball(1.0, 0.2, 0, 0, 0.35), left_foot=ball(-0.7, -1.0, 0, 0, 0.35))
     c.key(43, right_foot=ball(0.7, 0.35, -6, 0, 0.6), left_foot=ball(-0.6, -0.5, 4, 0, 0.45))
     c.key(50, "linear", right_foot=ball(1.05, 1.0, -30, 0, 1.4), left_foot=ball(-0.8, -1.05, 14, 0, 1.5))
-    c.key(51, "linear", right_foot=ball(1.05, 0.7, -32, 0, 0.9), left_foot=ball(-0.82, -1.3, 15, 0, 1.0))
+    c.key(51, "linear", right_foot=ball(1.05, 0.7, -32, 0, 1.2), left_foot=ball(-0.82, -1.3, 15, 0, 1.2))
     c.key(52, "linear", right_foot=ball(1.05, 0.5, -34, 10), left_foot=ball(-0.85, -1.55, 16))
     c.mark("step", 52)
     c.key(63, right_foot=ball(1.05, 0.5, 14, 46), left_foot=ball(-0.85, -1.55, 34))
@@ -854,7 +876,7 @@ def q():
     c.key(30, "out", hips=(0.0, 4.9, 0.0, 12, -30, 3), chest=(18, -20, 6), head=(-14, 8, 0))
     c.key(20, right=((1.7, 0.7, -0.8), (0.75, 0.6, 0.1)))
     c.key(26, "inout", right=((0.95, 1.5, -0.4), (0.4, 0.85, 0.4)))
-    c.key(33, "inout", right=((0.8, 1.6, -0.1), (0.32, 0.15, 0.93)))
+    c.key(34, "inout", right=((0.8, 1.6, -0.1), (0.32, 0.15, 0.93)))
     c.key(18, grip=0, left=((-2.1, 0.7, 0.1), (-0.2, 0.3, -0.9), FREE))
     c.key(29, "inout", grip=1)
     c.key(24, right_foot=ball(0.8, 0.5, -20, 0, 1.9), left_foot=ball(-0.7, -0.7, 5, 0, 2.6))
@@ -949,7 +971,8 @@ def e():
     c.key(82, "linear", left=((-1.65, -0.85, -0.45), (0.15, -0.6, -0.8), FREE), hips=(-0.3, -1.05, 0.02, -4, 62, -5), chest=(-10, 32, -8),
           right=((1.0, 0.0, -1.45), (0.55, -0.5, -0.66)), right_foot=ball(0.35, -1.0, 30), left_foot=ball(-1.5, -0.8, 55))
     c.mark("recover", 80)
-    c.key(98, right_foot=HOME_R, hips=(0.05, -0.4, 0.05, 2, -10, 2), chest=(4, 6, 3), head=(0, 0, 0), right=((1.2, 0.45, -1.05), (0.45, 0.85, 0.25)))
+    c.key(90, "inout", right=((1.25, 0.6, -1.45), (0.62, 0.2, -0.75)))
+    c.key(98, right_foot=HOME_R, hips=(0.05, -0.4, 0.05, 2, -10, 2), chest=(4, 6, 3), head=(0, 0, 0), right=((1.2, 0.6, -1.1), (0.45, 0.85, 0.15)))
     c.key(90, left_foot=ball(-1.5, -0.8, 55))
     c.key(105, left_foot=HOME_L)
     c.guard(112, "inout")
@@ -1090,8 +1113,9 @@ def x():
           [((1.05, 1.32, 0.1), (0.45, 0.1, 0.89)), ((1.0, 1.65, -0.45), (0.42, 0.9, 0.12)), ((1.1, 1.0, -1.4), (0.44, 0.5, -0.75))],
           down, [(R.add(down[0], (0, 0.02, 0)), down[1])], power=2.6)
     c.mark("trail_on", 38)
-    c.key(37, grip=1, left=((-1.3, 0.2, -1.0), (0, 0, -1), FREE))
-    c.key(42, "inout", grip=0)
+    # the free hand points the way the haft does while it lets go, or it would flip over
+    c.key(35, grip=1, left=((-1.3, 0.5, -1.0), (0.1, 0.95, 0.1), (0, 0, 1), FREE))
+    c.key(45, "inout", grip=0, left=((-1.6, 0.9, -0.8), (-0.1, 0.95, -0.2), (0, 0, 1), FREE))
     c.key(51, "out", left=((-1.9, 1.7, 0.1), (-0.35, 0.9, -0.2), FREE))
     c.key(45, "in", hips=(-0.4, -1.05, -0.57, -10, 0, 6))
     c.key(46, "in", chest=(-22, 10, 8), head=(8, 0, -4))
