@@ -43,7 +43,8 @@ def inside(args):
     b.save(os.path.join(HERE, "work", name + ".blend"))
     look.stage()
     tall = max(v.co.z for o in b.objects.values() for v in o.data.vertices)
-    look.turnaround(b, name, tall)
+    long = max(v.co.y for o in b.objects.values() for v in o.data.vertices) - min(v.co.y for o in b.objects.values() for v in o.data.vertices)
+    look.turnaround(b, name, tall, wide=max(1, long * .80 / tall))
     if hasattr(b, "lites"):
         look.compare(b, name, tall)
     if "--fast" not in args:

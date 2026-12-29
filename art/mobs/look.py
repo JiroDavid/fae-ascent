@@ -103,11 +103,11 @@ def sheet(rows, name):
     print("look " + im.filepath_raw.replace("\\", "/"))
 
 
-def turnaround(body, name, height, px=520):
+def turnaround(body, name, height, px=520, wide=1):
     """Design units: the objects as built."""
     mid = (0, 0, height * 0.5)
-    big = [shoot(px, px) for a in (0, 40, 90, 180, 320) if camera(mid, a, 8, 60, ortho=height * 1.32)]
-    up = [shoot(px, px) for t, a, d, o in ((body.face, 0, 4, .42), (body.face, 35, 5, .42), (body.face, 90, 5, .42), (mid, 30, 40, 1.35), (mid, 200, 35, 1.35))
+    big = [shoot(px, px) for a in (0, 40, 90, 180, 320) if camera(mid, a, 8, 60, ortho=height * 1.32 * wide)]
+    up = [shoot(px, px) for t, a, d, o in ((body.face, 0, 4, .42), (body.face, 35, 5, .42), (body.face, 90, 5, .42), (mid, 30, 40, 1.35 * wide), (mid, 200, 35, 1.35 * wide))
           if camera(t, a, d, 60, ortho=height * o)]
     sheet([big, up], name + "_turn")
 

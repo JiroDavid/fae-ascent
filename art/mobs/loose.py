@@ -29,7 +29,7 @@ class Clip:
     def __init__(self, name, length, springs=(), middle=0.0):
         self.name, self.length, self.keys, self.marks = name, length, {}, {}
         self.springs, self.middle, self.fn, self.shakes = springs, middle, None, []
-        self.stiff, self.lowest = (), None
+        self.stiff, self.lowest, self.other = (), None, ()
 
     def key(self, frame, ease="inout", **channels):
         for n, v in channels.items():
@@ -64,7 +64,7 @@ class Clip:
     def frames(self):
         from math import exp, pi, sin
         n, loop = self.length + 1, self.name in LOOPS
-        names = {k for k in self.keys if k not in REST} | ({k for k in self.fn(0) if k not in REST} if self.fn else set())
+        names = {k for k in self.keys if k not in REST and k not in self.other} | ({k for k in self.fn(0) if k not in REST and k not in self.other} if self.fn else set())
         names |= {s[0] for s in self.springs} | {"Root"}
         size = []
         for f in range(n):
@@ -116,7 +116,7 @@ class Clip:
             x, y, z = self.value("at", f)
             tall = size[f][1]
             # turned about its middle and not about the point on the ground
-            m = (0, self.middle, 0)
+            m = self.middle if isinstance(self.middle, tuple) else (0, self.middle, 0)
             swing = R.sub(m, frame["Root"].turn(m)) if self.value("spin", f)[0] else (0, 0, 0)
             frame["Root"] = frame["Root"].at((x / size[f][0] + swing[0], y / tall + swing[1], z / size[f][2] + swing[2]))
             frame.pop("spin", None)
