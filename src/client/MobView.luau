@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemy = require(Shared.Rules.Enemy)
+local HomeLife = require(Shared.Data.HomeLife)
 local MobClip = require(Shared.Rules.MobClip)
 local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobPose = require(Shared.Rules.MobPose)
@@ -21,6 +22,7 @@ local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
@@ -53,6 +55,10 @@ type View = {
 	body: MobBody.Body,
 	at: Vector3,
 	yaw: number,
+	-- how it leans with the ground while it lies there, and the state that was felt for
+	tilt: CFrame,
+	lie: CFrame,
+	laid: number,
 	-- the clip that plays and the pose it took over from
 	clip: string,
 	-- what its marks set off (MobBeats)
@@ -98,6 +104,11 @@ local HARDER = 1.4
 -- seconds in which the body of a phase comes and goes, and in which a clip takes over when not at once
 local DRESS = 0.4
 local SLOW = { sleep = 0.9, wake = 0.25, death_full = 0.15 } :: { [string]: number }
+-- into what it does at home and out of it again it takes its time, unless it has noticed somebody
+local HOME = { busy = 0.6, alert = 0.14, leap = 0.14 } :: { [string]: number }
+local LEAVES = 0.7
+-- studs around it in which the slope under it is felt
+local SPAN = 1.6
 local GOLD = Color3.fromRGB(255, 226, 120)
 
 local MobView = {}
@@ -297,6 +308,9 @@ local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart)
 		beat = { id = id, body = body, clip = "", marks = {}, length = 0, t = 0, floor = 0, held = false },
 		at = root.Position - Vector3.new(0, data.stand, 0),
 		yaw = yaw,
+		tilt = CFrame.identity,
+		lie = CFrame.identity,
+		laid = -1,
 		clip = "",
 		dress = nil,
 		worn = 0,
@@ -338,6 +352,7 @@ local function forget(model: Model)
 		unwarn(view, false)
 		MobHazard.forget(model)
 		MobBeats.forget(view.id)
+		MobHome.forget(view.id)
 		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
 		views[model] = nil
@@ -432,7 +447,8 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 	local dress = if clip and clip.marks.own then nil else dressOf(view)
 	if fresh then
 		view.from, view.blendAt = view.pose, now
-		view.blend = SLOW[name] or (if calm then 0.16 else 0.06)
+		local left = calm and string.sub(view.clip, 1, 5) == "home_"
+		view.blend = SLOW[name] or HOME[n.state] or (if left then LEAVES elseif calm then 0.16 else 0.06)
 		view.clip = name
 	elseif dress ~= view.dress then
 		view.from, view.blendAt, view.blend = view.pose, now, DRESS
@@ -480,6 +496,34 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 	end
 	view.pose = pose
 	return pose
+end
+
+-- the way the ground leans under it, from four rays
+local function slope(at: Vector3): CFrame
+	local params = Fx.groundOnly()
+	local function height(x: number, z: number): number
+		local hit = workspace:Raycast(at + Vector3.new(x, 3, z), Vector3.new(0, -8, 0), params)
+		return if hit then hit.Position.Y else at.Y
+	end
+	local dx = (height(SPAN, 0) - height(-SPAN, 0)) / (2 * SPAN)
+	local dz = (height(0, SPAN) - height(0, -SPAN)) / (2 * SPAN)
+	local up = Vector3.new(-dx, 1, -dz).Unit
+	local axis = Vector3.yAxis:Cross(up)
+	return if axis.Magnitude < 0.02
+		then CFrame.identity
+		else CFrame.fromAxisAngle(axis.Unit, math.min(math.asin(math.min(axis.Magnitude, 1)), 0.7))
+end
+
+-- what lies or has its nose in the dirt leans with the ground
+local function lean(view: View, n: News, dt: number): CFrame
+	local lies = n.state == "busy" and n.react ~= nil and HomeLife.slope[n.react] == true
+	if not lies then
+		view.lie = CFrame.identity
+	elseif view.laid ~= n.version and (n.at - view.at).Magnitude < 1 then
+		view.lie, view.laid = slope(n.at), n.version
+	end
+	view.tilt = view.tilt:Lerp(view.lie, 1 - math.exp(-dt * (if n.state == "alert" then 9 else 5)))
+	return view.tilt
 end
 
 local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, now: number)
@@ -534,7 +578,12 @@ end
 local function moonlit(view: View, n: News, attack: Mobs.Attack?, night: number, now: number, dt: number)
 	local windup = attack ~= nil and now - n.start < (attack.hits[#attack.hits] or attack.release)
 	local alive = n.state ~= "dead"
-	MobBody.glow(view.body, NightRules.eyes(if alive then night else 0, windup))
+	local asleep = n.state == "busy" and (n.react == "sleep" or n.react == "doze")
+	if asleep then
+		MobBody.shut(view.body)
+	else
+		MobBody.glow(view.body, NightRules.eyes(if alive then night else 0, windup))
+	end
 	local _, piece = next(view.body.pieces)
 	-- CameraClear makes it see-through when it stands in the way
 	local clear = if piece then piece.part.LocalTransparencyModifier else 0
@@ -577,8 +626,10 @@ local function step(
 	walk(view, n, attack, now, dt)
 	local pose = posed(view, n, attack, now, dt)
 	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
+	local leant = CFrame.new(view.at) * lean(view, n, dt) * CFrame.Angles(0, view.yaw, 0)
 	-- so everything that looks for an enemy finds it where it is drawn
 	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
+	foot = leant
 
 	local hum = view.model:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -589,7 +640,7 @@ local function step(
 		view.health = hum.Health
 	end
 	local since = os.clock() - view.felt
-	local lean = Vector3.zero
+	local jerk = Vector3.zero
 	if since < MobPose.FLINCH + view.hold then
 		local frozen = since < view.hold
 		local e = MobPose.flinch(view.react, if frozen then math.min(since, 0.045) else since - view.hold + 0.045)
@@ -597,7 +648,7 @@ local function step(
 		if math.abs(view.sharedAt - view.felt) < 0.4 then
 			e *= 1 + HARDER * view.share
 		end
-		lean = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
+		jerk = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
 		if view.data.soft then
 			-- pressed flat along the blow and pushed out to the sides, then it swings back
 			local flat = math.clamp(e * 1.3, -0.35, 0.6)
@@ -623,7 +674,7 @@ local function step(
 		-- the clips of a finisher know nothing of phases, unless they draw this body themselves
 		pose = wear(view, pose, over, now, view.worn * (1 - drawn))
 	end
-	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else lean, parts, places)
+	MobBody.place(view.body, foot, pose, if paired then Vector3.zero else jerk, parts, places)
 
 	-- held by a stun, or open for a finisher
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
@@ -794,6 +845,7 @@ function MobView.start()
 				table.insert(drawn, seen.beat)
 			else
 				MobBeats.forget(seen.id)
+				MobHome.forget(seen.id)
 			end
 			if seen.data.boss then
 				MobHazard.edge(model, eye)
@@ -805,6 +857,7 @@ function MobView.start()
 		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 		for _, beat in drawn do
 			MobBeats.step(beat, now, dt)
+			MobHome.step(beat, now)
 		end
 		MobWarn.edges(warnings, now)
 		MobHazard.step(now)

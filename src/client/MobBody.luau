@@ -30,9 +30,11 @@ export type Body = {
 	squash: Vector3,
 	lite: boolean,
 	-- what glows at night (Data/MobEyes), how much of it shows and how much bigger than life it is
-	eyes: { { piece: Piece, on: string, at: CFrame } },
+	eyes: { { piece: Piece, on: string, at: CFrame, colour: Color3 } },
 	lit: number,
 	wide: number,
+	-- they are closed
+	lidded: boolean,
 }
 
 local MobBody = {}
@@ -138,6 +140,9 @@ local COLOURS: { [string]: Color3 } = {
 	thorn_golem = Color3.fromRGB(98, 88, 70),
 }
 
+-- who sleeps with its eyes painted open
+local LIDS: { [string]: Color3 } = { wolf = Color3.fromRGB(42, 46, 66) }
+
 function MobBody.colour(kind: string): Color3
 	return COLOURS[kind] or Color3.fromRGB(150, 150, 150)
 end
@@ -171,6 +176,7 @@ local function addEyes(body: Body)
 				piece = { part = part, size = part.Size, faded = 0 },
 				on = eye.part,
 				at = CFrame.new(spot),
+				colour = part.Color,
 			})
 		end
 	end
@@ -178,6 +184,12 @@ end
 
 -- share: how much of them shows, 0 to 1
 function MobBody.glow(body: Body, share: number, wide: number)
+	if body.lidded then
+		body.lidded = false
+		for _, eye in body.eyes do
+			eye.piece.part.Color, eye.piece.part.Material = eye.colour, Enum.Material.Neon
+		end
+	end
 	if math.abs(share - body.lit) < 0.01 and wide == body.wide then
 		return
 	end
@@ -246,6 +258,7 @@ function MobBody.new(kind: string, model: Model): Body
 		eyes = {},
 		lit = 0,
 		wide = 1,
+		lidded = false,
 	}
 	if MobBody.ready(kind) then
 		body.jointed = true
@@ -414,6 +427,22 @@ function MobBody.place(body: Body, foot: CFrame, pose: Pose, lean: Vector3, part
 		for _, eye in body.eyes do
 			put(eye.piece, frames[eye.on] * eye.at)
 		end
+	end
+end
+
+-- closes the painted eyes with lids in the colour of its fur, where it has any
+function MobBody.shut(body: Body)
+	local fur = LIDS[body.kind]
+	if not fur then
+		MobBody.glow(body, 0, 1)
+		return
+	elseif body.lidded then
+		return
+	end
+	MobBody.glow(body, 1, 1.35)
+	body.lidded = true
+	for _, eye in body.eyes do
+		eye.piece.part.Color, eye.piece.part.Material = fur, Enum.Material.SmoothPlastic
 	end
 end
 

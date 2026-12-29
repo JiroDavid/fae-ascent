@@ -85,7 +85,7 @@ local function look()
 				local state = MobView.state(model)
 				table.insert(foes, {
 					far = (body.Position - root.Position).Magnitude,
-					hunting = state ~= nil and state ~= "idle" and state ~= "leash" and state ~= "dead",
+					hunting = state ~= nil and state ~= "idle" and state ~= "busy" and state ~= "leash" and state ~= "dead",
 				})
 			end
 		end
