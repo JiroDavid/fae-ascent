@@ -1,0 +1,164 @@
+--!strict
+-- puts the two boss places into the running world: the ruin of Thorn Court and the briars of Bramble Hollow. The models
+-- come from art/arenas (Data/Arenas has their ids, ArenaData where each piece stands). A kit without an id is left out
+-- together with its colliders, and a place none of whose kits is there keeps its trees. Nothing in the saved place is
+-- touched: with ArenasMode off all of this is gone
+local InsertService = game:GetService("InsertService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Arenas = require(ReplicatedStorage.Shared.Data.Arenas)
+local ArenaData = require(script.Parent.ArenaData)
+
+local ArenaBuild = {}
+
+local LAMP = Color3.fromRGB(255, 184, 112)
+-- what lies on the ground: nobody bumps into it, no ray stops at it and it throws no shadow
+local FLOOR = { CourtFloor = true, HollowFloor = true }
+
+type Pieces = { [string]: MeshPart }
+
+local function load(name: string, kit: Arenas.Kit): Pieces?
+	if kit.model == 0 then
+		return nil
+	end
+	local ok, model = pcall(InsertService.LoadAsset, InsertService, kit.model)
+	if not ok then
+		warn(`arenas: {name} did not load: {model}`)
+		return nil
+	end
+	local pieces: Pieces = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("MeshPart") then
+			pieces[d.Name] = d
+		end
+	end
+	for piece in ArenaData.kits[name].parts do
+		if not pieces[piece] then
+			warn(`arenas: {name} has no {piece}`)
+			return nil
+		end
+	end
+	return pieces
+end
+
+local function dress(name: string, kit: Arenas.Kit, pieces: Pieces, at: CFrame, parent: Instance)
+	local data = ArenaData.kits[name]
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	local lies = FLOOR[name] == true
+	for piece, p in data.parts do
+		local part = pieces[piece]
+		local glows = piece == "Glow"
+		part.Anchored = true
+		part.CanCollide, part.CanTouch = false, false
+		-- rays find it, so that it fades when it hangs between the camera and a player (client/CameraClear)
+		part.CanQuery = not (lies or glows)
+		part.CastShadow = not (lies or glows)
+		part.Size = Vector3.new(p[4], p[5], p[6])
+		part.CFrame = at * CFrame.new(p[1], p[2], p[3])
+		if glows then
+			part.TextureID, part.Color, part.Material = "", LAMP, Enum.Material.Neon
+			for i, l in data.lights do
+				-- a point in the lamp: a light sits in the middle of what it is put on
+				local spot = Instance.new("Attachment")
+				spot.Name = `Lamp{i}`
+				spot.CFrame = CFrame.new(l[1] - p[1], l[2] - p[2], l[3] - p[3])
+				local light = Instance.new("PointLight")
+				light.Color, light.Range, light.Brightness, light.Shadows = LAMP, l[4], 0.8, false
+				light.Parent = spot
+				spot.Parent = part
+			end
+		else
+			part.Color, part.Material = Color3.new(1, 1, 1), Enum.Material.Plastic
+			if kit.map ~= 0 then
+				part.TextureID = `rbxassetid://{kit.map}`
+			end
+		end
+		part.Parent = folder
+	end
+	for _, s in data.solids do
+		local part = Instance.new("Part")
+		part.Name = "Solid"
+		local drum = s[1] == "drum"
+		if drum then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		part.Anchored, part.Transparency = true, 1
+		part.CanTouch, part.CastShadow = false, false
+		part.Material = Enum.Material.Rock
+		part.Size = if drum then Vector3.new(s[6], s[5], s[7]) else Vector3.new(s[5], s[6], s[7])
+		local place = CFrame.new(s[2], s[3], s[4], s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15], s[16])
+		-- a cylinder lies along its x, the drum of a tower along its y
+		part.CFrame = at * place * (if drum then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity)
+		part.Parent = folder
+	end
+	folder.Parent = parent
+end
+
+-- the trees that would stand in the fight wait in ServerStorage, where no player ever gets them
+local function clear(hidden: { { any } })
+	local root = workspace:FindFirstChild("ElderVibe")
+	local store = ServerStorage:FindFirstChild("ArenaHidden") or Instance.new("Folder")
+	store.Name = "ArenaHidden"
+	store.Parent = ServerStorage
+	local wanted: { [string]: { { any } } } = {}
+	for _, h in hidden do
+		wanted[h[1]] = wanted[h[1]] or {}
+		table.insert(wanted[h[1]], h)
+	end
+	for name, list in wanted do
+		local folder = root and root:FindFirstChild(name)
+		local left = #list
+		for _, child in if folder then folder:GetChildren() else {} do
+			if left == 0 then
+				break
+			elseif not child:IsA("Model") then
+				continue
+			end
+			local at = child:GetPivot().Position
+			for _, h in list do
+				if child.Name == h[2] and math.abs(at.X - h[3]) < 0.6 and math.abs(at.Z - h[4]) < 0.6 then
+					child.Parent = store
+					left -= 1
+					break
+				end
+			end
+		end
+		if left > 0 then
+			warn(`arenas: {left} of {#list} in ElderVibe.{name} are not where Data/Arenas says`)
+		end
+	end
+end
+
+-- yields while the models load
+function ArenaBuild.build()
+	if workspace:FindFirstChild("BossArenas") or not workspace:FindFirstChild("ElderVibe") then
+		return
+	end
+	local root = Instance.new("Folder")
+	root.Name = "BossArenas"
+	root.Parent = workspace
+	for _, arena in Arenas.list do
+		task.spawn(function()
+			local folder = Instance.new("Folder")
+			folder.Name = arena.area
+			local middle = ArenaData.middles[arena.area]
+			local at = CFrame.new(middle[1], middle[2], middle[3])
+			local any = false
+			for name, kit in arena.kits do
+				local pieces = load(name, kit)
+				if pieces then
+					dress(name, kit, pieces, at, folder)
+					any = true
+				end
+			end
+			if any then
+				clear(arena.hidden)
+				folder.Parent = root
+			end
+		end)
+	end
+end
+
+return ArenaBuild

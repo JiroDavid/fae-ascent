@@ -6,7 +6,8 @@
       "Shared": { "$path": "src/shared" },
       "CombatMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "QuestsMode": { "$className": "BoolValue", "$properties": { "Value": false } },
-      "RoutesMode": { "$className": "BoolValue", "$properties": { "Value": false } }
+      "RoutesMode": { "$className": "BoolValue", "$properties": { "Value": false } },
+      "ArenasMode": { "$className": "BoolValue", "$properties": { "Value": false } }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" },

@@ -3,7 +3,7 @@
 Written 2026-12-29 from read-only casts in the open place and from the code. Nothing here has been played yet.
 "Checked in Edit" means casts in the saved place; "not verified" means it needs Play.
 
-Three switches live in `default.project.json`, all `false`: `CombatMode`, `QuestsMode`, `RoutesMode` (BoolValues in
+Four switches live in `default.project.json`, all `false`: `CombatMode`, `QuestsMode`, `RoutesMode`, `ArenasMode` (BoolValues in
 `ReplicatedStorage`, read once at start by `src/shared/Features.luau`). Never put `LabMode` into the main place: it also
 turns on the lab's free skills and speed and turns the camps off.
 
@@ -33,7 +33,7 @@ Do one step, check it, then go on. Undo is always possible by itself.
 
 ### 1. Sync the scripts, all switches false
 - Do: sync the repo into the place with Rojo.
-- Check: `ReplicatedStorage` has `CombatMode`, `QuestsMode`, `RoutesMode`, all false, and no `LabMode`. Play: walking,
+- Check: `ReplicatedStorage` has `CombatMode`, `QuestsMode`, `RoutesMode`, `ArenasMode`, all false, and no `LabMode`. Play: walking,
   talking, the ferry and the drinks work, no red in the output, no `workspace.Mobs`.
 - Undo: the copy from step 0.
 
@@ -118,6 +118,16 @@ They need their meshes (step 3). Both arenas are dry open ground and their middl
 - Check: the ring of the arena lies on the ground the whole way round, the boss bar shows inside and goes outside, the
   boss comes back after its respawn time.
 - Undo: remove its entry from `Data/Spawns.luau`; it then has no marker.
+
+### 6b. ArenasMode on: a place for each boss
+Independent of the other switches. `Map/ArenaBuild` builds Thorn Court and Bramble Hollow into `workspace.BossArenas`
+while the server starts; `docs/BOSS_ARENAS.md` says what stands where. A kit whose id is 0 in `Data/Arenas.luau` is left out with
+its colliders, so the switch does nothing before the uploads.
+- Do: put the ids into `src/shared/Data/Arenas.luau`, `"ArenasMode"` to `true`, sync.
+- Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 13 + 18 models; both
+  bosses sleep facing the way in; walk through the gate, along the rim and out at every gap; a floor warning can be read
+  over the flags and the petals; the camera does not jump at the walls.
+- Undo: `ArenasMode` to `false`, sync. The trees are back, nothing in the place was changed.
 
 ### 7. QuestsMode on
 - Do: `"QuestsMode"` to `true`, sync. Combat has to be on, the first quest hunts slimes.

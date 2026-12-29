@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Arenas = require(ReplicatedStorage.Shared.Data.Arenas)
 local Bosses = require(ReplicatedStorage.Shared.Data.Bosses)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
@@ -555,6 +556,10 @@ end
 -- home and well: whoever comes next finds it as it was
 local function settle(mob: Mob, fight: Boss.Fight)
 	Boss.rest(fight)
+	local place = if Features.Arenas then Arenas.list[mob.brain.kind] else nil
+	if place then
+		mob.brain.yaw = place.yaw
+	end
 	strengthen(mob, 1)
 	mob.brain.allowed, mob.brain.next = nil, nil
 end
@@ -832,7 +837,9 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	local data = Mobs[kind]
 	nextId = nextId % 65535 + 1
 	local brain = Enemy.new(kind, nextId, home.X, home.Z, now())
-	brain.yaw = math.random() * 2 * math.pi
+	-- in its own arena a boss sleeps facing the way in
+	local place = if Features.Arenas then Arenas.list[kind] else nil
+	brain.yaw = if place then place.yaw else math.random() * 2 * math.pi
 	local y = ground(home.X, home.Z)
 	local model = Instance.new("Model")
 	model.Name = data.name

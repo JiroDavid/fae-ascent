@@ -104,7 +104,7 @@ return {
 	["the main place has every switch, all of them off, and never the lab's"] = function()
 		local project = require("@lune/serde").decode("json", fs.readFile("default.project.json"))
 		local shared = project.tree.ReplicatedStorage
-		for _, name in { "CombatMode", "QuestsMode", "RoutesMode" } do
+		for _, name in { "CombatMode", "QuestsMode", "RoutesMode", "ArenasMode" } do
 			local flag = shared[name]
 			assert(flag and flag["$className"] == "BoolValue", `{name} is missing`)
 			assert(flag["$properties"].Value == false, `{name} is on`)
@@ -124,6 +124,8 @@ return {
 		local routes = Features.read(with("RoutesMode"))
 		assert(routes.Routes and not routes.Combat and not routes.Lab)
 		assert(Features.Routes == false)
+		local arenas = Features.read(with("ArenasMode"))
+		assert(arenas.Arenas and not arenas.Combat and not arenas.Routes and Features.Arenas == false)
 	end,
 	["a chair leaves the skill keys alone in a fight"] = function()
 		local seats = fs.readFile("src/server/Services/SeatService.luau")
