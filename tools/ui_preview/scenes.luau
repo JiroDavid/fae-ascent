@@ -7,6 +7,11 @@ scenes.devices = {
 	tablet = { width = 1180, height = 820, side = 0, top = 58, bottom = 0, input = "Touch" },
 	laptop = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
 	desktop = { width = 1920, height = 1080, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
+	iphone = { width = 874, height = 402, side = 62, top = 58, bottom = 21, input = "Touch" },
+	fire = { width = 960, height = 600, side = 0, top = 58, bottom = 0, input = "Touch" },
+	-- a Studio window with its panels open
+	studio = { width = 954, height = 764, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
+	qhd = { width = 2560, height = 1440, side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" },
 	gamepad = { width = 1366, height = 768, side = 0, top = 58, bottom = 0, input = "Gamepad" },
 }
 
@@ -203,6 +208,8 @@ screen("skill_pick", "Skills", function(stage)
 		end
 	end
 end)
+screen("skills_test", "Skills")
+scenes.list.skills_test.studio = true
 screen("quests", "Quests")
 screen("map", "Map")
 screen("map_elder", "Map", function(stage)
@@ -252,6 +259,35 @@ scenes.list.ferry = {
 		stage.wait(0.1)
 	end,
 }
+for name, on in { step_roll = "roll", step_aim = "aim", step_done = "done" } do
+	scenes.list[name] = {
+		scripts = ALL,
+		attributes = FIGHT,
+		act = function(stage)
+			send(stage)
+			kit(stage)
+			local line = stage.require("TopLine")
+			local caps
+			if stage.device.input == "Touch" then
+				caps = if on == "roll" then { { glyph = "roll" } } else { { glyph = "aim" }, { glyph = "greatsword" } }
+			elseif stage.device.input == "Gamepad" then
+				caps = if on == "roll"
+					then { { code = stage.key("ButtonL1") } }
+					else { { code = stage.key("ButtonL2") }, { code = stage.key("ButtonR2") } }
+			else
+				caps = if on == "roll" then { { text = "Ctrl" } } else { { text = "Alt" }, { text = "Click" } }
+			end
+			if on == "done" then
+				line.step({}, "Rolled through", true)
+			else
+				line.step(
+					caps,
+					if on == "roll" then "Red ground: roll through the blow" else "Hold to aim, then strike"
+				)
+			end
+		end,
+	}
+end
 scenes.list.empty = {
 	scripts = {},
 	act = function(stage)

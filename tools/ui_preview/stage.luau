@@ -460,6 +460,9 @@ methods.IsLoaded = function()
 	return true
 end
 local RunService, Uis, Tween = service("RunService"), service("UserInputService"), service("TweenService")
+methods.IsGamepadButtonDown = function()
+	return false
+end
 methods.IsStudio = function()
 	return scene.studio == true
 end
@@ -731,6 +734,10 @@ local stage = {
 		hum.Health -= amount
 	end,
 	player = player,
+	device = device,
+	key = function(name)
+		return roblox.Enum.KeyCode[name]
+	end,
 	gui = playerGui,
 	storage = storage,
 	client = starter,

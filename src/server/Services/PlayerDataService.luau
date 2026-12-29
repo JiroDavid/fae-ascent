@@ -12,6 +12,7 @@ local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Bounty = require(ReplicatedStorage.Shared.Rules.Bounty)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
+local Lessons = require(ReplicatedStorage.Shared.Rules.Lessons)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 
 local LOAD_FAILED = "Your save could not load. Please rejoin."
@@ -19,6 +20,7 @@ local LOAD_FAILED = "Your save could not load. Please rejoin."
 local store = ProfileStore.New("PlayerData_v1", Progression.newAccount())
 local sessions: { [Player]: any } = {}
 local graphicsTimes: { [Player]: { number } } = {}
+local lessonTimes: { [Player]: { number } } = {}
 local readyTimes: { [Player]: { number } } = {}
 local readyOwed: { [Player]: boolean } = {}
 
@@ -61,6 +63,12 @@ function PlayerData.changed(player: Player)
 	})
 end
 
+-- the client's FirstSteps reads these two, like the graphics level
+local function showLessons(player: Player, settings: Lessons.Settings)
+	player:SetAttribute(Lessons.LEARNED, Lessons.pack(settings.learned))
+	player:SetAttribute(Lessons.SWITCH, settings.lessons)
+end
+
 local function load(player: Player)
 	local ok, session = pcall(function()
 		return store:StartSessionAsync(tostring(player.UserId), {
@@ -98,6 +106,7 @@ local function load(player: Player)
 	sessions[player] = session
 	-- the client's GraphicsMode reads this attribute, so the saved level is back before the menu opens
 	player:SetAttribute(Graphics.ATTRIBUTE, session.Data.settings.graphics)
+	showLessons(player, session.Data.settings)
 	PlayerData.changed(player)
 end
 
@@ -114,6 +123,21 @@ local function setGraphics(player: Player, value: unknown)
 	local saved = Graphics.request(account.settings, times, os.clock(), value)
 	if saved then
 		player:SetAttribute(Graphics.ATTRIBUTE, saved)
+	end
+end
+
+local function setLesson(player: Player, value: unknown)
+	local account = PlayerData.account(player)
+	if not account then
+		return
+	end
+	local times = lessonTimes[player]
+	if not times then
+		times = {}
+		lessonTimes[player] = times
+	end
+	if Lessons.request(account.settings, times, os.clock(), value) then
+		showLessons(player, account.settings)
 	end
 end
 
@@ -150,6 +174,7 @@ function PlayerData.start()
 	changed = Net.event("ProfileChanged")
 	Net.event("Ready").OnServerEvent:Connect(ready)
 	Net.event(Graphics.REMOTE).OnServerEvent:Connect(setGraphics)
+	Net.event(Lessons.REMOTE).OnServerEvent:Connect(setLesson)
 
 	Players.PlayerAdded:Connect(load)
 	for _, player in Players:GetPlayers() do
@@ -157,6 +182,7 @@ function PlayerData.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		graphicsTimes[player] = nil
+		lessonTimes[player] = nil
 		readyTimes[player] = nil
 		local session = sessions[player]
 		if session then

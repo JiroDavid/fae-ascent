@@ -267,6 +267,12 @@ function Theme.enable(button: TextButton, on: boolean, text: string?)
 	end
 end
 
+-- an attribute as a number, whatever is really in there
+function Theme.number(holder: Instance, name: string, other: number): number
+	local value = holder:GetAttribute(name)
+	return if type(value) == "number" then value else other
+end
+
 -- the size of the window once the engine knows it, the first frames report a placeholder
 function Theme.view(): Vector2
 	local camera = workspace.CurrentCamera
@@ -291,7 +297,7 @@ function Theme.hudScale(): number
 	if Theme.compact() then
 		return 1
 	elseif Theme.touch() then
-		return 1.5
+		return if view.Y < 700 then 1.15 else 1.5
 	end
 	return math.clamp(view.Y / 800, 1, 1.4)
 end

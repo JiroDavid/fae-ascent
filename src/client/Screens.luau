@@ -60,6 +60,8 @@ export type Sheet = {
 	size: Vector2,
 	ink: Color3,
 	titleWidth: number,
+	-- makes the sheet as tall as its contents, the title stays where it is. Phones keep the whole height
+	resize: (bodyHeight: number) -> (),
 }
 
 local HEAD, HEAD_COMPACT = 54, 40
@@ -74,9 +76,8 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 	local ink = if night then Theme.panel else Theme.ink
 	local holder = make("Frame", {
 		Name = "Sheet",
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(size.X, size.Y),
 	}, gui)
 	local scale = make("UIScale", {}, holder)
@@ -136,6 +137,7 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 		scale.Scale = if compact
 			then math.min(1, (wide - 8) / size.X, (tall - 4) / size.Y)
 			else math.clamp(math.min(wide * 0.86 / size.X, tall * 0.88 / size.Y), 0.5, 1.7)
+		holder.Position = UDim2.new(0.5, 0, 0.5, -size.Y * scale.Scale / 2)
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
@@ -149,6 +151,11 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 		ink = ink,
 		-- the title is as wide as its letters, this leaves room for the widest
 		titleWidth = math.ceil(#title * titleSize * 0.46) + 26,
+		resize = function(bodyHeight: number)
+			if not compact then
+				holder.Size = UDim2.fromOffset(size.X, math.min(size.Y, bodyHeight + high + 32))
+			end
+		end,
 	} :: Sheet
 end
 
@@ -235,10 +242,35 @@ function Screens.hide(window: GuiObject)
 end
 
 function Screens.toggle(window: GuiObject)
+	-- in a window the D-pad moves the selection, so there it neither closes nor swaps it: B and the shoulders do
+	if current and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		return
+	end
 	if current ~= window then
 		Screens.show(window)
 	elseif not locked then
 		Screens.hide(window)
+	end
+end
+
+-- the windows the shoulder buttons step through, in the order of the runes at the top
+local STOPS = { "Bag", "Attributes", "Skills", "Quests", "Map", "Menu" }
+local stops: { [string]: GuiObject } = {}
+function Screens.stop(name: string, window: GuiObject)
+	stops[name] = window
+end
+
+local function step(by: number)
+	local row: { GuiObject } = {}
+	for _, name in STOPS do
+		if stops[name] then
+			table.insert(row, stops[name])
+		end
+	end
+	-- a conversation or the ferry is not in the row and stays
+	local at = current and table.find(row, current)
+	if at and not locked then
+		Screens.show(row[(at - 1 + by) % #row + 1])
 	end
 end
 
@@ -247,10 +279,14 @@ veil.Activated:Connect(function()
 		Screens.hide(current)
 	end
 end)
--- B on a gamepad steps out of a window
+-- B on a gamepad steps out of a window, L1 and R1 go to the one before and after
 UserInputService.InputBegan:Connect(function(input: InputObject)
 	if input.KeyCode == Enum.KeyCode.ButtonB and current and not locked then
 		Screens.hide(current)
+	elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
+		step(-1)
+	elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+		step(1)
 	end
 end)
 

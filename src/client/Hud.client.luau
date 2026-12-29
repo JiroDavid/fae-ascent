@@ -208,9 +208,7 @@ Theme.border(rim, Theme.panel, 1.2)
 local scroll = MapImage.minimap(clip, SCALE, SIZE)
 local north = Theme.diamond(chart, UDim2.new(0.5, 0, 0, 2), 22, Theme.night, 4)
 Theme.border(north, Theme.panel, 1.2)
--- on a phone the stone alone points north, the letter would be too small to read
-Theme.text(chart, {
-	Visible = not Theme.compact(),
+local northLetter = Theme.text(chart, {
 	AnchorPoint = CENTRE,
 	Position = UDim2.new(0.5, 0, 0, 2),
 	Size = UDim2.fromOffset(20, 16),
@@ -275,20 +273,22 @@ local goalDot = dot(Theme.gold, 10, 4, true)
 local function arrange()
 	local compact, touch, scale = Theme.compact(), Theme.touch(), Theme.hudScale()
 	swordScale.Scale = if compact then 1 else scale * (if touch then 0.95 else 1.1)
-	sword.Size = UDim2.fromOffset((if compact then 194 else LONG) + GRIP, 44)
+	sword.Size = UDim2.fromOffset((if compact then 162 else LONG) + GRIP, 44)
 	if compact then
 		-- beside Roblox's own buttons, which end 164 px from the left
 		sword.AnchorPoint, sword.Position = Vector2.zero, UDim2.fromOffset(180, 8)
 		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.fromOffset(6, 10)
-		chartScale.Scale = 84 / SIZE
-		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(98, 4)
+		chartScale.Scale = 66 / SIZE
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(80, 4)
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	elseif touch then
 		-- the thumbs hold the lower corners of a tablet
 		sword.AnchorPoint, sword.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -20)
 		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.fromOffset(16, 20)
-		chartScale.Scale = 1
-		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(16, 26 + SIZE)
+		-- a small tablet is hardly larger than a phone
+		local small = Theme.view().Y < 700
+		chartScale.Scale = if small then 0.7 else 1
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(16, 26 + SIZE * chartScale.Scale)
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	else
 		sword.AnchorPoint, sword.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -12)
@@ -298,7 +298,11 @@ local function arrange()
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	end
 end
-Theme.onDevice(arrange)
+Theme.onDevice(function()
+	arrange()
+	-- on a small chart the stone alone points north, the letter would be too small to read
+	northLetter.Visible = chartScale.Scale >= 1
+end)
 player:GetAttributeChangedSignal("UIOpen"):Connect(function()
 	local open = player:GetAttribute("UIOpen") == true
 	-- on a phone a window needs the room, elsewhere the hud stays behind the shade
@@ -451,6 +455,7 @@ local function place3(name: string, list: { Vector3 }, from: Vector3)
 	end
 end
 
+local placeUntil = 0
 -- the arms all start hidden; the walk below is skipped while there is no goal and they are still hidden
 local chevronsHidden = true
 
@@ -485,9 +490,9 @@ RunService.PreRender:Connect(function(dt: number)
 		healthText.Text = words
 	end
 	if setMana then
-		setMana((player:GetAttribute("Mana") or 100) / math.max(player:GetAttribute("MaxMana") or 100, 1), dt)
+		setMana(Theme.number(player, "Mana", 100) / math.max(Theme.number(player, "MaxMana", 100), 1), dt)
 	end
-	local breath = math.clamp((player:GetAttribute("Stamina") or 100) / 100, 0, 1)
+	local breath = math.clamp(Theme.number(player, "Stamina", 100) / 100, 0, 1)
 	setStamina(breath, dt)
 	-- under a quarter there is no breath left for a roll
 	local tired = if breath < 0.25 then Theme.danger else Theme.stamina
@@ -525,12 +530,12 @@ RunService.PreRender:Connect(function(dt: number)
 	local strength = if low then math.max(tint, 0.35 + beat * 0.12) else tint
 	local edgeColour = if low and tint < 0.05 then Theme.danger else tintColour
 	local edgeClear = 1 - strength * 0.75
-	for _, edge in edges do
-		if edge.BackgroundColor3 ~= edgeColour then
-			edge.BackgroundColor3 = edgeColour
+	for _, band in edges do
+		if band.BackgroundColor3 ~= edgeColour then
+			band.BackgroundColor3 = edgeColour
 		end
-		if edge.BackgroundTransparency ~= edgeClear then
-			edge.BackgroundTransparency = edgeClear
+		if band.BackgroundTransparency ~= edgeClear then
+			band.BackgroundTransparency = edgeClear
 		end
 	end
 
@@ -539,8 +544,13 @@ RunService.PreRender:Connect(function(dt: number)
 		slow = 0
 		replan()
 		if os.clock() > levelUntil then
-			place.Text = Place.label(position.X, position.Z)
+			local label = Place.label(position.X, position.Z)
+			if place.Text ~= label then
+				place.Text, placeUntil = label, os.clock() + 5
+			end
 		end
+		-- a phone has no room to say all the time where you are, only when it changes
+		place.Visible = not Theme.compact() or os.clock() < math.max(placeUntil, levelUntil)
 		local mobs, npcs, others = {}, {}, {}
 		local folder = workspace:FindFirstChild("Mobs")
 		for _, model in if folder then folder:GetChildren() else {} do

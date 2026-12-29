@@ -389,8 +389,8 @@ local change = button(window, {
 	Name = "ChangeRace",
 	Text = "Change race (test)",
 	TextSize = 14,
-	Position = UDim2.fromOffset(SIZE.X - 322, 20),
-	Size = UDim2.fromOffset(136, 34),
+	Position = UDim2.fromOffset(SIZE.X - 370, 16),
+	Size = UDim2.fromOffset(150, 32),
 	Visible = TESTING,
 	ZIndex = 3,
 })
@@ -399,8 +399,8 @@ local maxed = button(window, {
 	Name = "MaxTree",
 	Text = "Max everything (test)",
 	TextSize = 14,
-	Position = UDim2.fromOffset(SIZE.X - 322, 58),
-	Size = UDim2.fromOffset(136, 28),
+	Position = UDim2.fromOffset(SIZE.X - 370, 52),
+	Size = UDim2.fromOffset(150, 32),
 	Visible = TESTING,
 	ZIndex = 5,
 })
@@ -1569,13 +1569,12 @@ end)
 
 local context = make("InputContext", {}, script)
 local action = make("InputAction", { Name = "Skills" }, context)
-for _, key in { Enum.KeyCode.K, Enum.KeyCode.DPadRight } do
-	make("InputBinding", { KeyCode = key }, action)
-end
+make("InputBinding", { KeyCode = Enum.KeyCode.K }, action)
 MenuBar.add("Skills", "chart", action, "K")
 action.Pressed:Connect(function()
 	Screens.toggle(window)
 end)
+Screens.stop("Skills", window)
 
 Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Progression.Profile })
 	local before = character

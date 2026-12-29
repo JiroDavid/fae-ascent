@@ -1,5 +1,5 @@
 --!strict
--- I: character, settings and controls. M: one survey sheet for every island, with a key of numbered places
+-- G: character, settings and controls. M: one survey sheet for every island, with a key of numbered places
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +10,9 @@ local Outfits = require(Shared.Data.Outfits) :: any
 local Map = require(Shared.Data.MapLayout)
 local Features = require(Shared.Features)
 local GraphicsRules = require(Shared.Rules.Graphics)
+local Controls = require(Shared.Data.Controls)
+local Lessons = require(Shared.Rules.Lessons)
+local Net = require(Shared.Net)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local IslandMap = require(script.Parent:WaitForChild("IslandMap"))
@@ -35,32 +38,41 @@ local function bind(name: string, keys: { Enum.KeyCode }): InputAction
 end
 
 ---------------------------------------------------------------- menu
-local menu = Screens.sheet(gui, "Menu", Vector2.new(620, 430))
+local menu = Screens.sheet(gui, "Menu", Vector2.new(620, 434))
 local pages: { GuiObject } = {}
 local mark: (number) -> ()
+local LINE = if menu.compact then 48 else 58
+-- what each page needs, the sheet is never taller than that
+local HEIGHTS = { 2 * LINE, 6 * LINE, 6 * LINE }
+local turned = 1
 local function turn(to: number)
 	mark(to)
+	turned = to
+	menu.resize(HEIGHTS[to])
 	for i, page in pages do
 		page.Visible = i == to
 	end
 end
 mark = Screens.tabs(menu, { "Character", "Settings", "Controls" }, turn)
 for i = 1, 3 do
-	pages[i] = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, menu.body)
-end
-local LINE = if menu.compact then 48 else 58
-if menu.compact then
-	-- five lines of 48 do not fit a phone
-	pages[2]:Destroy()
-	pages[2] = make("ScrollingFrame", {
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.fromOffset(0, 5 * LINE),
-		ScrollBarImageColor3 = Theme.soft,
-		ScrollBarThickness = 5,
-		Size = UDim2.new(1, 10, 1, 0),
-		Visible = false,
-	}, menu.body)
+	pages[i] = if menu.compact and i > 1
+		-- six lines of 48 do not fit a phone, nor do the keys in a low window
+		then make("ScrollingFrame", {
+			Active = true,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			CanvasSize = UDim2.fromOffset(0, HEIGHTS[i]),
+			ScrollBarImageColor3 = Theme.soft,
+			ScrollBarThickness = 5,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			Size = UDim2.new(1, 10, 1, 0),
+			Visible = false,
+		}, menu.body)
+		else make(
+			"Frame",
+			{ BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false },
+			menu.body
+		)
 end
 
 local function setting(page: GuiObject, row: number, words: string, about: string?): Frame
@@ -100,7 +112,7 @@ local function chooser(kind: string, list: any, row: number, about: string)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -48, 0, 0),
 		Size = UDim2.new(0, 170, 1, 0),
-		Text = list[player:GetAttribute(kind) or 1].name,
+		Text = list[Theme.number(player, kind, 1)].name,
 		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
@@ -114,11 +126,11 @@ local function chooser(kind: string, list: any, row: number, about: string)
 		})
 		Glyph.draw(b, if side < 0 then "left" else "right", 18, Theme.ink, Theme.light)
 		b.Activated:Connect(function()
-			change:FireServer(kind, ((player:GetAttribute(kind) or 1) - 1 + side) % #list + 1)
+			change:FireServer(kind, (Theme.number(player, kind, 1) - 1 + side) % #list + 1)
 		end)
 	end
 	player:GetAttributeChangedSignal(kind):Connect(function()
-		name.Text = list[player:GetAttribute(kind) or 1].name
+		name.Text = list[Theme.number(player, kind, 1)].name
 	end)
 end
 chooser("Outfit", Outfits.outfits, 1, "Shown to everyone")
@@ -151,9 +163,12 @@ do
 	GraphicsMode.onChanged(paint)
 	paint()
 end
-local function toggle(row: number, words: string, attribute: string)
-	player:SetAttribute(attribute, true)
-	local line = setting(pages[2], row, words)
+-- save is for the ones the server keeps, it answers through the attribute. The others live as long as the visit
+local function toggle(row: number, words: string, attribute: string, about: string?, save: ((boolean) -> ())?)
+	if not save then
+		player:SetAttribute(attribute, true)
+	end
+	local line = setting(pages[2], row, words, about)
 	-- the whole line can be tapped, the blade and its stone only show the state
 	local b = make("TextButton", {
 		Name = attribute,
@@ -185,41 +200,43 @@ local function toggle(row: number, words: string, attribute: string)
 		Theme.tween(stone, TweenInfo.new(0.14), { Position = UDim2.fromScale(if on then 1 else 0, 0.5) })
 	end
 	b.Activated:Connect(function()
-		player:SetAttribute(attribute, player:GetAttribute(attribute) == false)
-		paint()
+		local on = player:GetAttribute(attribute) == false
+		if save then
+			save(on)
+		else
+			player:SetAttribute(attribute, on)
+		end
 	end)
+	player:GetAttributeChangedSignal(attribute):Connect(paint)
 	paint()
 end
 toggle(2, "Speed lines and effects", "Effects")
 toggle(3, "Camera shake", "Shake")
 toggle(4, "Music", "Music")
 toggle(5, "Sound effects", "Sfx")
+toggle(6, "First steps", Lessons.SWITCH, "One line at a time for what is new to you", function(on)
+	Net.event(Lessons.REMOTE):FireServer(on)
+end)
 
 -- what every key does, for the device in hand. This used to be a line of small text across the fight
-local KEYS: { { any } } = {
-	{ "Attack", "Click", "R2", true },
-	{ "Four skills", "Q E R C", "X Y B R1", true },
-	{ "Ultimate", "X", "D-pad up", true },
-	{ "Block or aim", "Right click", "L2", true },
-	{ "Sprint", "Shift" },
-	{ "Dash", "F" },
-	{ "Talk", "T" },
-	{ "Lock the camera", "V" },
-	{ "Bag", "B", "D-pad left" },
-	{ "Attributes", "U", nil, true },
-	{ "Skill tree", "K", "D-pad right", true },
-	{ "Quests", "Y" },
-	{ "Map", "M", "Select" },
-	{ "Menu", "G", "Start" },
-}
 local function controls()
 	local page = pages[3]
+	local function high(height: number)
+		HEIGHTS[3] = height
+		if page:IsA("ScrollingFrame") then
+			page.CanvasSize = UDim2.fromOffset(0, height)
+		end
+		if turned == 3 then
+			menu.resize(height)
+		end
+	end
 	page:ClearAllChildren()
 	if Theme.touch() then
 		for i, words in
 			{
 				"Hold the big rune beside jump to keep the combo going.",
-				"The runes around it are your skills. A number counts down until one is ready.",
+				"Hold the crosshair to aim, then strike.",
+				"The runes above jump are your skills. A number counts down until one is ready.",
 				"The arrows dash, the bent arrow rolls. A roll carries you through a blow.",
 				"The runes at the top open your bag, skills, quests and map.",
 			}
@@ -233,49 +250,51 @@ local function controls()
 				TextWrapped = true,
 			})
 		end
+		high(5 * 42)
 		return
 	end
 	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	local rows = Controls.list(pad, Features.Combat, Features.Quests)
+	-- the list grows with the game, the lines move together before it leaves the sheet
+	local line = if menu.compact then 44 else math.min(44, menu.size.Y // math.ceil(#rows / 2))
 	local at = 0
-	for _, row in KEYS do
-		local key = if pad then row[3] else row[2]
-		if not key or (row[4] and not Features.Combat) or (row[1] == "Quests" and not Features.Quests) then
-			continue
-		end
+	for _, row in rows do
 		local x, y = at % 2, at // 2
 		at += 1
-		local line = make("Frame", {
+		local entry = make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.new(x * 0.5, x * 8, 0, y * 44),
-			Size = UDim2.new(0.5, -8, 0, 40),
+			Position = UDim2.new(x * 0.5, x * 8, 0, y * line),
+			Size = UDim2.new(0.5, -8, 0, line - 4),
 		}, page)
-		Theme.text(line, {
+		Theme.text(entry, {
 			BackgroundColor3 = Theme.ink,
 			BackgroundTransparency = 0,
-			Position = UDim2.fromOffset(0, 5),
-			Size = UDim2.fromOffset(104, 30),
-			Text = key,
+			Position = UDim2.fromOffset(0, 2),
+			Size = UDim2.new(0, 104, 1, -4),
+			Text = row.key,
 			TextColor3 = Theme.light,
 			TextSize = 16,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
-		Theme.text(line, {
+		Theme.text(entry, {
 			FontFace = Theme.BODY,
 			Position = UDim2.fromOffset(116, 0),
 			Size = UDim2.new(1, -116, 1, 0),
-			Text = row[1],
+			Text = row.name,
 			TextSize = 15,
 		})
 	end
+	high(math.ceil(at / 2) * line)
 end
 Theme.onDevice(controls)
 turn(1)
 -- not I or O: Roblox's camera takes both to zoom, whatever our priority
-local menuAction = bind("Menu", { Enum.KeyCode.G, Enum.KeyCode.ButtonStart })
+local menuAction = bind("Menu", { Enum.KeyCode.G, Enum.KeyCode.DPadRight })
 MenuBar.add("Menu", "menu", menuAction, "G")
 menuAction.Pressed:Connect(function()
 	Screens.toggle(menu.window)
 end)
+Screens.stop("Menu", menu.window)
 
 ---------------------------------------------------------------- map
 type Spot = { name: string, about: string, x: number, z: number, small: boolean?, colour: Color3, area: string? }
@@ -520,9 +539,8 @@ RunService.PreRender:Connect(function(dt: number)
 	local at, inside = IslandMap.at(view, p.X, p.Z)
 	blade.Position, blade.Visible = at, inside
 	blade.Rotation = math.deg(math.atan2(root.CFrame.LookVector.X, -root.CFrame.LookVector.Z))
-	local flag = goal
-	if not flag then
-		flag = Theme.diamond(boardFrame, UDim2.new(), 20, Theme.gold, 7)
+	local flag: Frame = goal or Theme.diamond(boardFrame, UDim2.new(), 20, Theme.gold, 7)
+	if not goal then
 		Theme.border(flag, Theme.ink, 2)
 		goal = flag
 	end
@@ -533,13 +551,16 @@ RunService.PreRender:Connect(function(dt: number)
 	end
 end)
 
-local mapAction = bind("Map", { Enum.KeyCode.M, Enum.KeyCode.ButtonSelect })
+local mapAction = bind("Map", { Enum.KeyCode.M })
 MenuBar.add("Map", "map", mapAction, "M")
-mapAction.Pressed:Connect(function()
-	if not map.window.Visible then
+map.window:GetPropertyChangedSignal("Visible"):Connect(function()
+	if map.window.Visible then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local at = if root then root.Position else Vector3.zero
 		showIsland(IslandMap.viewAt(at.X, at.Z))
 	end
+end)
+mapAction.Pressed:Connect(function()
 	Screens.toggle(map.window)
 end)
+Screens.stop("Map", map.window)

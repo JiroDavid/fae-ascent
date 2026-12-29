@@ -31,7 +31,7 @@ local GLYPHS: { [string]: string } = { strength = "greatsword", vitality = "heal
 local WHAT: { [string]: string } = { strength = "power on every hit", vitality = "health", spirit = "mana" }
 
 local gui = Theme.screen("Hero", 6)
-local sheet = Screens.sheet(gui, "Attributes", Vector2.new(600, 392))
+local sheet = Screens.sheet(gui, "Attributes", Vector2.new(600, 326))
 local left = Theme.text(sheet.head, {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -44, 0, 0),
@@ -105,4 +105,5 @@ MenuBar.add("Attributes", "hero", action, "U")
 action.Pressed:Connect(function()
 	Screens.toggle(sheet.window)
 end)
+Screens.stop("Attributes", sheet.window)
 Net.event("Ready"):FireServer()

@@ -79,7 +79,7 @@ return {
 	end,
 	["a new account starts on High graphics"] = function()
 		local a = Progression.newAccount()
-		assert(a.version == 3 and a.settings.graphics == "High")
+		assert(a.version == 4 and a.settings.graphics == "High")
 	end,
 	["an account from before settings gets High and keeps everything else"] = function()
 		local a = Progression.newAccount() :: any
@@ -88,7 +88,7 @@ return {
 		a.slots[2] = Progression.newProfile()
 		a.slots[1].coins = 90
 		Progression.migrateAccount(a)
-		assert(a.version == 3 and a.settings.graphics == "High")
+		assert(a.version == 4 and a.settings.graphics == "High")
 		assert(a.gems == 37 and a.spins == 4 and a.active == 2 and a.codes.LAUNCH and #a.slots == 2)
 		assert(a.slots[1].coins == 90)
 	end,
@@ -136,10 +136,10 @@ return {
 		a.version, a.seen = 2, nil
 		a.slots[1].level = 4
 		Progression.migrateAccount(a)
-		assert(a.version == 3 and a.seen["step first kill"])
+		assert(a.version == 4 and a.seen["step first kill"])
 		local b = Progression.newAccount() :: any
 		b.version, b.seen = 2, nil
 		Progression.migrateAccount(b)
-		assert(b.version == 3 and next(b.seen) == nil)
+		assert(b.version == 4 and next(b.seen) == nil)
 	end,
 }

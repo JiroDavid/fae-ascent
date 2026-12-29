@@ -37,7 +37,7 @@ function MenuBar.add(name: string, glyph: string, action: InputAction, key: stri
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 40),
 	}, b)
-	local stone = Theme.diamond(plate, UDim2.fromScale(0.5, 0.5), 38, Theme.night)
+	local stone = Theme.diamond(plate, UDim2.fromScale(0.5, 0.5), if Theme.compact() then 33 else 38, Theme.night)
 	stone.BackgroundTransparency = 0.12
 	local edge = Theme.border(stone, Theme.steel, 1.2)
 	Glyph.draw(plate, glyph, 17, Theme.panel, Theme.night)

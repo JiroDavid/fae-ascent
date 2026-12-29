@@ -199,7 +199,7 @@ end
 
 function pages.Sell(c, p, add)
 	local shopId = c.shop :: string
-	local ids = {}
+	local ids: { string } = {}
 	for id in p.inventory do
 		if Items[id] and Items[id].value then
 			table.insert(ids, id)
@@ -268,12 +268,12 @@ local function counterOf(npc: string): Counter
 	local shopId = Shop.of(npc)
 	local list: { Page } = { "Talk" }
 	if shopId then
-		table.insert(list, "Buy")
-		table.insert(list, "Sell")
+		table.insert(list, "Buy" :: Page)
+		table.insert(list, "Sell" :: Page)
 	end
 	for _, recipe in Recipes do
 		if recipe.npc == npc then
-			table.insert(list, "Make")
+			table.insert(list, "Make" :: Page)
 			break
 		end
 	end
@@ -401,6 +401,7 @@ MenuBar.add("Quests", "scroll", action, "Y")
 action.Pressed:Connect(function()
 	Screens.toggle(log.window)
 end)
+Screens.stop("Quests", log.window)
 
 ---------------------------------------------------------------- over the head of whoever is next
 local marker = make("BillboardGui", {

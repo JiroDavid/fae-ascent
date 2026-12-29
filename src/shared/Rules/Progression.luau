@@ -2,6 +2,7 @@
 local Funnel = require("../Data/Funnel")
 local Items = require("../Data/Items")
 local Graphics = require("./Graphics")
+local Lessons = require("./Lessons")
 local Races = require("../Data/Races")
 local SkillTree = require("./SkillTree")
 
@@ -45,7 +46,7 @@ export type Account = {
 	gems: number,
 	codes: { [string]: boolean },
 	-- the player's own options, shared by every character slot
-	settings: { graphics: string },
+	settings: { graphics: string, lessons: boolean, learned: { [string]: boolean } },
 	-- what only ever counts once for the statistics, see Rules/Tally
 	seen: { [string]: boolean },
 }
@@ -125,14 +126,14 @@ end
 
 function Progression.newAccount(): Account
 	return {
-		version = 3,
+		version = 4,
 		slots = { Progression.newProfile() },
 		active = 1,
 		slotLimit = 2,
 		spins = 10,
 		gems = 0,
 		codes = {},
-		settings = { graphics = Graphics.DEFAULT },
+		settings = { graphics = Graphics.DEFAULT, lessons = true, learned = Lessons.new() },
 		seen = {},
 	}
 end
@@ -161,6 +162,16 @@ function Progression.migrateAccount(a: Account)
 		raw.version = 3
 	end
 	raw.seen = raw.seen or {}
+	-- version 4 teaches the first steps. Whoever has a level or a finished quest needs no lesson in walking
+	if raw.version < 4 then
+		for _, slot in raw.slots or {} do
+			if slot.level > 1 or next(slot.quests and slot.quests.done or {}) ~= nil then
+				raw.settings.learned = Lessons.all()
+			end
+		end
+		raw.version = 4
+	end
+	Lessons.tidy(raw.settings)
 end
 
 local function copy(value: any): any

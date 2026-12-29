@@ -156,8 +156,11 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 			TextSize = 16,
 		})
 		Theme.enable(b, row.act ~= nil)
-		if row.act then
-			b.Activated:Connect(row.act)
+		local act = row.act
+		if act then
+			b.Activated:Connect(function()
+				act()
+			end)
 		end
 	end
 	return box

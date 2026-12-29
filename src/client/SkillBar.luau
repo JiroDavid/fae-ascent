@@ -98,18 +98,20 @@ local KEYS = { "Attack", "Block", "Aim", "Q", "E", "R", "C", "X" }
 local LETTERS = { Attack = "Click", Block = "M2", Aim = "Alt" }
 -- places in the chain for keyboard and gamepad: steps right, and up or down
 local CHAIN: { [string]: { number } } = { Q = { 0, 0 }, E = { 1, 1 }, R = { 2, 0 }, C = { 3, 1 }, X = { 4.12, 0.12 } }
--- places around the jump button on touch: degrees from the right, distance and size, for a jump button 70 px wide
+-- places beside the jump button on touch: from its middle to the right and down, and the size from tip to tip, all for a
+-- jump button 70 px wide. Straight rows of 49, so no two targets of 44 share a pixel and none touches the jump button,
+-- and three columns are all that fits between the edge of a phone and the middle of its screen
 local RING: { [string]: { number } } = {
-	Attack = { 180, 80, 62 },
-	Block = { 196, 134, 50 },
-	Aim = { 184, 186, 46 },
-	Q = { 177, 132, 52 },
-	E = { 158, 132, 52 },
-	R = { 139, 132, 52 },
-	C = { 120, 132, 52 },
-	X = { 98, 133, 58 },
-	ROLL = { 130, 80, 46 },
-	DASH = { 92, 80, 46 },
+	Attack = { -67, 17, 60 },
+	Aim = { -121, 24, 46 },
+	Block = { -170, 24, 46 },
+	Q = { -66, -59, 46 },
+	ROLL = { -17, -59, 46 },
+	DASH = { 32, -59, 46 },
+	E = { -66, -108, 46 },
+	R = { -17, -108, 46 },
+	C = { 32, -108, 46 },
+	X = { 30, -159, 50 },
 }
 local ACROSS, BIG, STEP = 54, 64, 31
 
@@ -365,7 +367,7 @@ function SkillBar.loadout(race: string?, weapon: string, skills: any, level: num
 			key,
 			if move and id
 				then {
-					name = move.name,
+					name = move.name or key,
 					icon = SkillBar.iconOf(if ICONS[id] then id else move),
 					locked = if kit and not Loadout.open(key, level) then Loadout.UNLOCK[key] else nil,
 				}
@@ -417,6 +419,20 @@ function SkillBar.update(key: string, remaining: number, total: number, usable: 
 	end
 end
 
+-- whether this key was used and waits, and whether it could be used now
+function SkillBar.resting(key: string): boolean
+	return slots[key].left > 0
+end
+function SkillBar.ready(key: string): boolean
+	local slot = slots[key]
+	return slot.skill ~= nil and not slot.skill.locked and slot.left <= 0 and slot.usable ~= false
+end
+-- the drawing on the button, for a line that explains it to somebody without keys
+function SkillBar.icon(key: string): string?
+	local skill = slots[key].skill
+	return if skill and not skill.locked then skill.icon else nil
+end
+
 function SkillBar.colour(c: Color3)
 	if colour ~= c then
 		colour = c
@@ -453,7 +469,7 @@ local word = Theme.text(combo, {
 	Size = UDim2.fromOffset(36, 18),
 	Text = "HITS",
 	TextColor3 = Theme.white,
-	TextSize = 15,
+	TextSize = 17,
 })
 Theme.outline(word)
 local rest = Theme.strip(combo, {
@@ -497,12 +513,12 @@ for _, item in combo:GetDescendants() do
 	end
 end
 local function fadeCombo(gone: number)
-	for _, paint in comboPaint do
-		(paint.item :: any)[paint.property] = paint.rest + (1 - paint.rest) * gone
+	for _, piece in comboPaint do
+		(piece.item :: any)[piece.property] = piece.rest + (1 - piece.rest) * gone
 	end
 end
 
-local FADE = 0.25
+local COMBO_FADE = 0.25
 local overAt: number? = nil
 local shown = 0
 local BUMP = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -515,7 +531,7 @@ function SkillBar.combo(hits: number, left: number, hot: boolean?, dealt: number
 		if combo.Visible then
 			local since = overAt or os.clock()
 			overAt = since
-			local gone = math.min((os.clock() - since) / FADE, 1)
+			local gone = math.min((os.clock() - since) / COMBO_FADE, 1)
 			fadeCombo(gone)
 			combo.Visible = gone < 1
 		end
@@ -573,12 +589,14 @@ local function arrangeTouch()
 		elseif across == 120 then Vector2.new(size.X - 110, size.Y - 150)
 		else Vector2.new(size.X - 60, size.Y - 55)
 	-- a tablet is wide enough to keep the runes a little smaller than the engine grows its button
-	local k = if across > 90 then across / 70 * 0.88 else across / 70
+	local far = across / 70
+	local small = across > 90 and Theme.view().Y < 700
+	local k = if across < 90 then far else far * (if small then 0.78 else 0.88)
+	-- on a small tablet the columns stand closer, or the first one reaches the middle of the screen
+	local side = if small then far * 0.87 else far
 	local function at(key: string): (UDim2, number)
 		local spot = RING[key]
-		local angle = math.rad(spot[1])
-		return UDim2.fromOffset(middle.X + math.cos(angle) * spot[2] * k, middle.Y - math.sin(angle) * spot[2] * k),
-			spot[3] * k
+		return UDim2.fromOffset(middle.X + spot[1] * side, middle.Y + spot[2] * far), spot[3] * k
 	end
 	for key, slot in slots do
 		local place, wide = at(key)
@@ -596,8 +614,11 @@ local function arrangeTouch()
 			stone.Size = UDim2.fromOffset(wide * 0.7071, wide * 0.7071)
 		end
 	end
-	combo.Position = UDim2.new(1, -8, 0, 58)
-	comboScale.Scale = math.max(0.85, k * 0.85)
+	local compact = Theme.compact()
+	-- on a phone it fits between the top row and the runes, the total stays away
+	combo.Position = UDim2.new(1, -8, 0, if compact then 36 else 58)
+	comboScale.Scale = if compact then 0.72 else math.max(0.85, k * 0.85)
+	dealtLabel.Visible = not compact
 end
 
 local function arrangeKeys()
@@ -626,6 +647,7 @@ local function arrangeKeys()
 		slot.letter.Visible = image == "" and not pad
 	end
 	combo.Position = UDim2.new(1, -22, 1, -16 - 134 * scale)
+	dealtLabel.Visible = true
 	comboScale.Scale = scale
 end
 
