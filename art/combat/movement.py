@@ -701,6 +701,41 @@ def push_off(kind):
     return c
 
 
+# straight up a wall at the end of a sprint, 5.6 studs, slower and slower. f0 the knee drives up   f3 right sole on the wall
+# f10 left sole, free hand reaches   f17 right sole once more, both arms go up for an edge   f24 out of strength
+def wall_up(kind):
+    c = Move("wall_up", "blade", 24, drive="warp")
+    c.along = True
+    c.info = {"next": "fall", "ground": "none", "wall": 1.3}
+    c.way(lambda f: (0, 26 * f / 60 - 30 * (f / 60) ** 2, 0, 0))
+    c.blocks = [((0, 4, -2.8), (10, 20, 3))]
+    c.surface = front_wall(-1.3)
+    c.key(0, hips=(0, -0.2, 0.1, -12, -12, 0), chest=(4, 16, 0), head=(16, 0, 0),
+          right=free(1.5, -0.6, 0.7, (0.2, -0.2, 0.96)), left=free(-1.3, 0.4, -0.7, (-0.2, 0.7, -0.6)),
+          **legs((0.45, 1.3, -0.3, 0, 10), (-0.45, 0.1, 0.6, 0, 50)))
+    c.key(6, hips=(0, 0, 0.15, -8, 10, 2), chest=(8, -14, 0), head=(24, 0, 0))
+    c.key(6, right=free(1.7, -0.5, 0.35, (0.4, -0.1, 0.9)), left=free(-1.45, -0.3, 0.3, (-0.4, 0.2, -0.9)))
+    c.key(13, hips=(0, 0, 0.15, -6, -10, -2), chest=(8, 14, 0), head=(26, 0, 0))
+    c.key(13, right=free(1.75, -0.2, 0.5, (0.45, 0, 0.9)), left=free(-1.35, 1.35, -0.6, (-0.2, 0.9, -0.3)))
+    c.key(20, hips=(0, 0.1, 0.15, -6, 4, 0), chest=(8, -4, 0), head=(26, 0, 0))
+    c.key(20, right=free(1.5, 1.4, -0.5, (0.9, 0.2, 0.2)), left=free(-1.4, 1.6, -0.7, (-0.5, 0.8, -0.2)))
+    c.key(24, hips=(0, 0.05, 0.15, -6, 4, 0), chest=(8, -6, 0), head=(20, 0, 0),
+          right=free(1.45, 1.6, -0.6, (1, 0, 0)), left=free(-1.45, 1.7, -0.7, (-1, 0, 0)))
+    for side, s, first, z in (("right", 1, 3, 0.0), ("left", -1, 10, -2.2), ("right", 1, 17, -3.45)):
+        foot, sole = side + "_wall", (0.42 * s, z, 0, 0, 0)
+        c.key(first, "in", **{foot: sole, side + "_on": 1, side + "_tucked": 0})
+        c.key(first + 3, "linear", **{foot: (*sole[:4], 25), side + "_on": 1, side + "_tucked": 0})
+        c.key(min(first + 6, 24), "inout", **{side + "_tucked": 1, side + "_tuck": (0.45 * s, 0.35, 0.45, 0, 45)})
+        if first == 3:
+            c.key(13, **{side + "_tuck": (0.45 * s, 1.35, -0.1, 0, 15), side + "_tucked": 1})
+            c.key(14, "linear", **{foot: (0.42 * s, -3.0, 0.6, 0, 0), side + "_tucked": 1})
+        c.plant(side, first, first + 3)
+    c.key(6, left_tuck=(-0.45, 1.3, -0.1, 0, 15), left_tucked=1)
+    c.key(7, "linear", left_wall=(-0.42, -1.5, 0.6, 0, 0))
+    c.mark("step_right", 3).mark("step_left", 10).mark("open", 24)
+    return c
+
+
 # ---------------------------------------------------------------- rolls
 
 ROLL, FAR = 22, 12.0
@@ -809,6 +844,10 @@ def roll_b(kind):
     return c
 
 
+# rolling to the left: where the weapon points, and how far the hand is in front of the chest
+COME_UP = {8: (0, 0, -1, 0.4), 10: (0.09, 0.52, -1.04, 0.85), 12: (0.5, 0.02, -1.08, 0.4), 14: (0.57, 0.41, -0.68, 0.32), 16: (0.61, 0.85, -0.75, -0.1)}
+
+
 # facing ahead, going sideways. f0 the near knee gives way   f3 on the shoulder   f8 on the back of it, a ball, blade points
 # where the eyes look   f15 the leading foot is under again   f20 the other one   f22 crouched
 def roll_side(kind, side):
@@ -850,11 +889,11 @@ def roll_side(kind, side):
                 x = min(1, f / 5)
                 at = [a + (b - a) * x for a, b in zip(start[hand], ball[hand][0])]
                 if s < 0 and hand == "right" and f >= 8:
-                    at[0] -= 0.75 * (min(1, (f - 6) / 5) if f < 14 else 0.5 if f == 14 else -0.3)       # that side is down now: the hand comes up in front of the chest
+                    at[0] -= 0.75 * COME_UP[f][3]       # that side is down now: the hand comes up in front of the chest
                 aim = (0.05 * s, {0: 0.3, 2: 0.4, 4: 0.35, 6: 0.15}.get(f, 0.08), -1)
                 if s < 0 and hand == "right":
                     # coming up on the left it goes out to the side at once, over the ground and not through it
-                    aim = {10: (0.1, 0.12, -0.99), 12: (0.3, 0.2, -0.95), 14: (0.52, 0.36, -0.8), 16: (0.78, 0.5, -0.5)}.get(f, aim)
+                    aim = COME_UP[f][:3] if f > 8 else aim
                 c.key(f, "linear", **{hand: free(*at, upper.back(R.unit(aim)))})
     c.key(4, "out", left=ball["left"]) if kind != "light" else None
     c.key(ROLL, "out", **end)
@@ -956,11 +995,11 @@ def both(fn, *sides):
 
 
 BASE = [*both(jump, "l", "r"), rise, fall, double_jump, land, land_run, land_heavy, crouch_up, sprint_start, sprint_stop, turn_180, hang_in,
-        hang_idle, mantle, *both(vault, "l", "r"), hop, hop_land, push_off, roll_f, roll_b, *both(roll_side, "l", "r"), dash, glide,
+        hang_idle, mantle, *both(vault, "l", "r"), hop, hop_land, push_off, wall_up, roll_f, roll_b, *both(roll_side, "l", "r"), dash, glide,
         *both(wall_run, "l", "r")]
 CLIPS = [(finished(make), "base") for make in BASE]
 CLIPS += [(finished(make), kind) for kind in ("light", "long", "heavy") for make in (land, mantle, roll_f, roll_b, *both(roll_side, "l", "r"), crouch_up)]
 
 # what src/shared/Data/MoveSet.luau has a name for goes into Clips/movement, the rest into Clips/movement_more
-ASKED = {"jump_l", "jump_r", "rise", "fall", "land", "land_run", "land_heavy", "hang_in", "hang_idle", "mantle", "vault_l", "vault_r",
+ASKED = {"wall_up", "jump_l", "jump_r", "rise", "fall", "land", "land_run", "land_heavy", "hang_in", "hang_idle", "mantle", "vault_l", "vault_r",
          "hop", "hop_land", "push_off", "roll_f", "roll_b"}

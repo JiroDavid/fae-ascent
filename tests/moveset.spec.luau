@@ -81,7 +81,6 @@ return {
 		local files = {
 			require("../src/shared/Data/Clips/movement") :: any,
 			require("../src/shared/Data/Clips/movement_more") :: any,
-			require("../src/shared/Data/Clips/movement_wall") :: any,
 		}
 		for _, clips in files do
 			for name in clips do

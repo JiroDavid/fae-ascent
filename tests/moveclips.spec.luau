@@ -6,7 +6,6 @@ local MoveSet = require("../src/shared/Data/MoveSet")
 local FILES: { [string]: any } = {
 	base = require("../src/shared/Data/Clips/movement"),
 	more = require("../src/shared/Data/Clips/movement_more"),
-	wall = require("../src/shared/Data/Clips/movement_wall"),
 }
 for size, clips in require("../src/shared/Data/Clips/movement_weapons") :: any do
 	FILES[size] = clips
@@ -47,10 +46,7 @@ return {
 	["everything the game asks for that is on the list is drawn"] = function()
 		for name in MoveSet.moves do
 			-- these two borrow hop, see MoveSampler
-			assert(
-				FILES.base[name] or FILES.more[name] or FILES.wall[name] or name == "hop_l" or name == "hop_far",
-				name
-			)
+			assert(FILES.base[name] or FILES.more[name] or name == "hop_l" or name == "hop_far", name)
 		end
 	end,
 	["the sizes of weapon have their own land, mantle and rolls"] = function()
