@@ -32,19 +32,29 @@ function StatusService.get(model: Instance?, stat: string): number
 	return Status.value(model:GetAttribute(amountKey) :: number?, model:GetAttribute(endsKey) :: number?, now())
 end
 
-function StatusService.apply(model: Instance, stat: string, amount: number, seconds: number)
+-- every cast that still runs, the attributes only show the strongest
+local layers: { [Instance]: { [string]: { Status.Layer } } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function show(model: Instance, stat: string)
 	local amountKey, endsKey = Status.key(stat)
+	local held = layers[model]
+	local top = held and held[stat] and Status.top(held[stat], now())
+	model:SetAttribute(amountKey, top and top.amount)
+	model:SetAttribute(endsKey, top and top.ends)
+end
+
+function StatusService.apply(model: Instance, stat: string, amount: number, seconds: number)
 	local t = now()
-	local strongest, ends = Status.merge(
-		stat,
-		model:GetAttribute(amountKey) :: number?,
-		model:GetAttribute(endsKey) :: number?,
-		amount,
-		t + seconds,
-		t
-	)
-	model:SetAttribute(amountKey, strongest)
-	model:SetAttribute(endsKey, ends)
+	local held = layers[model] or {}
+	layers[model] = held
+	held[stat] = Status.add(held[stat] or {}, stat, amount, t + seconds, t)
+	show(model, stat)
+	-- a weaker one underneath comes up when this one is over
+	task.delay(seconds + 0.02, function()
+		if model.Parent then
+			show(model, stat)
+		end
+	end)
 end
 
 -- a shield is health on top of health: the bigger one stays and it fades after a while
@@ -329,8 +339,11 @@ function StatusService.summon(kind: string, owner: Model, colour: Color3, slot: 
 	return s
 end
 
+-- somebody who can be hit, and where the middle of the body is on the server
+export type Foe = { model: Model, hum: Humanoid, at: Vector3 }
+
 -- the summon runs at the target, or a turret turns and shoots
-function StatusService.strike(s: Summon, target: BasePart?)
+function StatusService.strike(s: Summon, target: Vector3?)
 	local at = s.model:GetPivot()
 	local feet = if s.model:GetAttribute("Summon") == "shadow" then 0 else -3
 	if not target then
@@ -339,35 +352,35 @@ function StatusService.strike(s: Summon, target: BasePart?)
 		end
 		return
 	end
-	local flat = Vector3.new(target.Position.X, at.Y, target.Position.Z)
+	local flat = Vector3.new(target.X, at.Y, target.Z)
 	if s.still then
 		s.goal = CFrame.lookAt(at.Position, flat)
 		local from = at.Position + Vector3.new(0, 2.2, 0)
-		local length = (target.Position - from).Magnitude
+		local length = (target - from).Magnitude
 		local beam = Instance.new("Part")
 		beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
 		beam.Material, beam.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 110)
 		beam.Size = Vector3.new(0.14, 0.14, length)
-		beam.CFrame = CFrame.lookAt(from, target.Position) * CFrame.new(0, 0, -length / 2)
+		beam.CFrame = CFrame.lookAt(from, target) * CFrame.new(0, 0, -length / 2)
 		beam.Parent = holder()
 		Debris:AddItem(beam, 0.12)
 		return
 	end
-	local side = (s.owner:GetPivot().Position - target.Position) * Vector3.new(1, 0, 1)
+	local side = (s.owner:GetPivot().Position - target) * Vector3.new(1, 0, 1)
 	side = if side.Magnitude > 0.1 then side.Unit else Vector3.zAxis
 	side = CFrame.Angles(0, math.rad(SIDES[(s.slot - 1) % #SIDES + 1]), 0) * side
-	local stand = target.Position + side * 3.2
-	stand = Vector3.new(stand.X, target.Position.Y + feet, stand.Z)
-	s.goal = CFrame.lookAt(stand, Vector3.new(target.Position.X, stand.Y, target.Position.Z))
+	local stand = target + side * 3.2
+	stand = Vector3.new(stand.X, target.Y + feet, stand.Z)
+	s.goal = CFrame.lookAt(stand, Vector3.new(target.X, stand.Y, target.Z))
 end
 
 -- the nearest living enemy to a point
-function StatusService.nearest(roots: { BasePart }, at: Vector3, radius: number): BasePart?
-	local best, closest = nil, radius
-	for _, root in roots do
-		local d = (root.Position - at).Magnitude
+function StatusService.nearest(foes: { Foe }, at: Vector3, radius: number): Foe?
+	local best: Foe?, closest = nil, radius
+	for _, foe in foes do
+		local d = (foe.at - at).Magnitude
 		if d <= closest then
-			best, closest = root, d
+			best, closest = foe, d
 		end
 	end
 	return best

@@ -6,17 +6,35 @@ return {
 		assert(Status.value(0.2, 10, 10) == 0)
 		assert(Status.value(nil, nil, 0) == 0)
 	end,
-	["a weaker cast keeps the stronger amount and the later end"] = function()
-		local amount, ends = Status.merge("damage", 0.25, 20, 0.15, 12, 5)
-		assert(amount == 0.25 and ends == 20)
-		amount, ends = Status.merge("damage", 0.15, 8, 0.25, 12, 5)
-		assert(amount == 0.25 and ends == 12)
-		amount, ends = Status.merge("damage", 0.4, 4, 0.1, 30, 5)
-		assert(amount == 0.1 and ends == 30)
+	["a weak buff never makes a strong one last longer"] = function()
+		local layers = Status.add({}, "damage", 0.4, 10, 0)
+		layers = Status.add(layers, "damage", 0.1, 30, 5)
+		local top = Status.top(layers, 6)
+		assert(top and top.amount == 0.4 and top.ends == 10)
+		-- the weak one is still there once the strong one is over
+		top = Status.top(layers, 11)
+		assert(top and top.amount == 0.1 and top.ends == 30)
+		assert(Status.top(layers, 30) == nil)
 	end,
-	["buffs from many players stop at a cap"] = function()
-		local amount = Status.merge("damage", 0.45, 20, 0.9, 20, 0)
-		assert(amount == 0.5)
+	["a weak buff spammed for ever leaves the strong one its own end"] = function()
+		local layers = Status.add({}, "haste", 0.5, 8, 0)
+		for t = 0.5, 20, 0.5 do
+			layers = Status.add(layers, "haste", 0.1, t + 8, t)
+			local top = Status.top(layers, t)
+			assert(top and top.amount == (if t < 8 then 0.5 else 0.1), `at {t}`)
+			assert(#layers <= 2, "old casts pile up")
+		end
+	end,
+	["a cast that can never show is not kept, a longer or stronger one is"] = function()
+		local layers = Status.add({}, "slow", 0.5, 10, 0)
+		assert(#Status.add(layers, "slow", 0.3, 9, 0) == 1)
+		assert(#Status.add(layers, "slow", 0.5, 10, 0) == 1)
+		local stronger = Status.add(layers, "slow", 0.6, 12, 0)
+		assert(#stronger == 1 and stronger[1].amount == 0.6 and stronger[1].ends == 12)
+	end,
+	["no buff gets past its cap"] = function()
+		local top = Status.top(Status.add({}, "damage", 0.9, 20, 0), 1)
+		assert(top and top.amount == 0.5)
 	end,
 	["a shield soaks up blows until it breaks"] = function()
 		local left, rest = Status.absorb(30, 20)

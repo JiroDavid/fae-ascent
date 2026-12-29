@@ -7,7 +7,9 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Moves = require(ReplicatedStorage.Shared.Data.Moves)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
+local Burn = require(ReplicatedStorage.Shared.Rules.Burn)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Loadout = require(ReplicatedStorage.Shared.Rules.Loadout)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
@@ -20,6 +22,7 @@ local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
+local Walls = require(script.Parent.Walls)
 
 local Map = require(game:GetService("ReplicatedStorage").Shared.Data.MapLayout)
 local CombatService = {}
@@ -27,57 +30,81 @@ local CombatService = {}
 -- seconds a request may arrive early because of an uneven connection
 local JITTER = 0.1
 
-local burning: { [Model]: { [Player]: { {} } } } = setmetatable({}, { __mode = "k" }) :: any
+-- players this far from a hit still see it
+local HIT_SEEN = 200
 
--- a new burn from the same player replaces their oldest one, a move with stack lets that many run at once
-local function ignite(
-	model: Model,
-	player: Player,
-	ticks: { number },
-	element: string?,
-	hitFx: RemoteEvent,
-	stack: number?
-)
+-- tells the players close to something, and the one who did it wherever he is
+local function tell(remote: RemoteEvent, at: Vector3, by: Player, ...: any)
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		if player == by or (char and (char:GetPivot().Position - at).Magnitude < HIT_SEEN) then
+			remote:FireClient(player, ...)
+		end
+	end
+end
+
+-- where somebody who can be hit is now
+local function placeOf(foe: StatusService.Foe): Vector3
+	return MobService.position(foe.model)
+		or (foe.model:FindFirstChild("HumanoidRootPart") and foe.model:GetPivot().Position)
+		or foe.at
+end
+
+type Fires = { list: { Burn.Fire }, element: string? }
+local burning: { [Model]: { [Player]: Fires } } = {}
+
+-- a new burn from the same player feeds the one that runs, a move with stack lets that many run at once
+local function ignite(model: Model, player: Player, ticks: { number }, element: string?, stack: number?)
 	if #ticks == 0 then
 		return
 	end
-	local token = {}
 	local burns = burning[model] or {}
 	burning[model] = burns
-	local mine = burns[player] or {}
+	local mine = burns[player] or { list = {}, element = element }
 	burns[player] = mine
-	table.insert(mine, token)
-	while #mine > math.max(1, stack or 1) do
-		table.remove(mine, 1)
-	end
+	mine.element = element
+	Burn.add(mine.list, ticks, os.clock(), stack)
 	-- every client draws flames on tagged models
-	local fire = element == "fire"
-	if fire then
+	if element == "fire" then
 		CollectionService:AddTag(model, "Burning")
 	end
-	task.spawn(function()
-		for _, tick in ticks do
-			task.wait(1)
-			local damage = math.floor(tick * (1 + StatusService.get(model, "expose")))
-			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local hum = model:FindFirstChildOfClass("Humanoid")
-			if not table.find(mine, token) or not player.Parent or not root or not hum or hum.Health <= 0 then
-				break
+end
+
+-- one loop for every fire there is
+local function burn(hitFx: RemoteEvent)
+	for model, burns in burning do
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if not model.Parent or not hum or hum.Health <= 0 then
+			burning[model] = nil
+			CollectionService:RemoveTag(model, "Burning")
+			continue
+		end
+		local lit = false
+		for player, fires in burns do
+			if not player.Parent then
+				burns[player] = nil
+				continue
 			end
-			hitFx:FireAllClients(root.Position, damage, player.UserId, if fire then "burn" else `tick_{element}`, model)
-			MobService.hit(model, player, damage)
-		end
-		local at = table.find(mine, token)
-		if at then
-			table.remove(mine, at)
-		end
-		if #mine == 0 and burns[player] == mine then
-			burns[player] = nil
-			if next(burns) == nil then
-				CollectionService:RemoveTag(model, "Burning")
+			for _, tick in Burn.step(fires.list, os.clock()) do
+				local damage = math.floor(tick * (1 + StatusService.get(model, "expose")))
+				local at = MobService.position(model) or model:GetPivot().Position
+				local kind = if fires.element == "fire" then "burn" else `tick_{fires.element}`
+				tell(hitFx, at, player, at, damage, player.UserId, kind, model)
+				MobService.hit(model, player, damage)
+			end
+			if #fires.list == 0 then
+				burns[player] = nil
+			elseif fires.element == "fire" then
+				lit = true
 			end
 		end
-	end)
+		if not lit then
+			CollectionService:RemoveTag(model, "Burning")
+		end
+		if next(burns) == nil then
+			burning[model] = nil
+		end
+	end
 end
 
 -- how far away a move is still drawn, a little more than OtherPlayers poses bodies
@@ -101,7 +128,7 @@ local function weaponAttack(character: Progression.Profile): number
 	return attack + character.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 end
 
-function CombatService.start(mobs: Folder)
+function CombatService.start(_mobs: Folder)
 	local useMove = Net.event("UseMove")
 	local hitFx = Net.event("HitFx")
 	local lastUsed: { [Player]: { [string]: number } } = {}
@@ -111,11 +138,40 @@ function CombatService.start(mobs: Folder)
 	-- the stamina moves cost, and how far everybody is in their combo
 	local ledgers: { [Player]: Stamina.Ledger } = {}
 	local chains: { [Player]: { step: number, til: number } } = {}
+	local books: { [Player]: Limits.Book } = {}
+	local function allow(player: Player, name: string): boolean
+		local book = books[player] or {}
+		books[player] = book
+		return Limits.allow(book, name, os.clock())
+	end
+	local dummies = Instance.new("Folder")
+	dummies.Name = "Dummies"
+	dummies.Parent = workspace
+
+	-- everybody a blow can land on
+	local function foes(): { StatusService.Foe }
+		local out = MobService.foes()
+		for _, model in dummies:GetChildren() do
+			local root = model:FindFirstChild("HumanoidRootPart")
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			if model:IsA("Model") and root and root:IsA("BasePart") and hum and hum.Health > 0 then
+				table.insert(out, { model = model, hum = hum, at = root.Position })
+			end
+		end
+		return out
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			burn(hitFx)
+		end
+	end)
 	-- made now, so clients find it at start
 	Net.event("Cast")
 	Players.PlayerRemoving:Connect(function(player)
 		lastUsed[player], swinging[player], charging[player] = nil, nil, nil
-		ledgers[player], chains[player] = nil, nil
+		ledgers[player], chains[player], books[player] = nil, nil, nil
 	end)
 
 	task.spawn(function()
@@ -139,9 +195,13 @@ function CombatService.start(mobs: Folder)
 
 	-- the charge is timed here, the client only says when it begins
 	Net.event("Charge").OnServerEvent:Connect(function(player: Player, down: unknown)
+		-- letting go always counts, only pressing has a limit
 		charging[player] = nil
+		if down ~= true or not allow(player, "Charge") then
+			return
+		end
 		local character = PlayerData.get(player)
-		if down ~= true or not character or character.weapon.id == "" then
+		if not character or character.weapon.id == "" then
 			return
 		end
 		local now = os.clock()
@@ -158,7 +218,7 @@ function CombatService.start(mobs: Folder)
 	end)
 
 	useMove.OnServerEvent:Connect(function(player: Player, id: unknown)
-		if type(id) ~= "string" or not Moves[id] then
+		if not allow(player, "UseMove") or type(id) ~= "string" or not Moves[id] then
 			return
 		end
 		local character = PlayerData.get(player)
@@ -282,7 +342,8 @@ function CombatService.start(mobs: Folder)
 					if rule.heal then
 						friendHum.Health =
 							math.min(friendHum.MaxHealth, friendHum.Health + friendHum.MaxHealth * rule.heal * effect)
-						hitFx:FireAllClients(friend:GetPivot().Position, 0, player.UserId, "mend", friend)
+						local place_ = friend:GetPivot().Position
+						tell(hitFx, place_, player, place_, 0, player.UserId, "mend", friend)
 					end
 					if rule.shield then
 						StatusService.shield(friend, hum.MaxHealth * rule.shield * effect, rule.element)
@@ -309,18 +370,10 @@ function CombatService.start(mobs: Folder)
 				end
 			end
 			lifesteal += (rule.drain or 0) * effect
-			local roots: { BasePart } = {}
-			for _, folder in { mobs, workspace:FindFirstChild("Dummies") } :: { any } do
-				for _, model in folder:GetChildren() do
-					local target = model:FindFirstChild("HumanoidRootPart")
-					local targetHum = model:FindFirstChildOfClass("Humanoid")
-					if target and targetHum and targetHum.Health > 0 then
-						table.insert(roots, target)
-					end
-				end
-			end
-			-- one blow on one enemy, the same for swings, fields and summons
-			local function wound(model: Model, targetHum: Humanoid, toward: Vector3, pull: number?, stun: number?)
+			local targets = foes()
+			-- one blow on one enemy, the same for swings, fields and summons. from is where it came from
+			local function wound(foe: StatusService.Foe, toward: Vector3, source: Vector3, pull: number?, stun: number?)
+				local model, targetHum = foe.model, foe.hum
 				AnalyticsLog.step(player, "first hit")
 				local left = targetHum.Health / targetHum.MaxHealth
 				local crit = Combat.critical(critChance, critDamage, math.random())
@@ -332,18 +385,11 @@ function CombatService.start(mobs: Folder)
 					local drained = math.min(damage, targetHum.Health) * lifesteal
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)
 				end
-				local target = model:FindFirstChild("HumanoidRootPart") :: BasePart
-				hitFx:FireAllClients(
-					target.Position,
-					damage,
-					player.UserId,
-					rule.element,
-					model,
-					crit > 1,
-					if lingering then "light" else rule.react
-				)
-				MobService.hit(model, player, damage)
-				ignite(model, player, ticks, rule.element, hitFx, rule.stack)
+				local react = if lingering then "light" else rule.react
+				local hitAt = placeOf(foe)
+				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, rule.element, model, crit > 1, react)
+				MobService.hit(model, player, damage, react, source)
+				ignite(model, player, ticks, rule.element, rule.stack)
 				local curses = if lingering and linger then linger.curses else rule.curses
 				for _, curse in curses or {} do
 					StatusService.apply(model, curse.stat, curse.amount, curse.time * effect)
@@ -359,18 +405,22 @@ function CombatService.start(mobs: Folder)
 						if not s.model.Parent then
 							continue
 						end
-						local near = StatusService.nearest(roots, root.Position, linger.radius)
 						local spot = if s.still then s.model:GetPivot().Position else root.Position
-						if s.still then
-							near = StatusService.nearest(roots, spot, linger.radius)
+						local seen = {}
+						for _, foe in targets do
+							if
+								(foe.at - spot).Magnitude <= linger.radius
+								and Walls.clear(spot, foe.at, if s.still then 2 else 0)
+							then
+								table.insert(seen, foe)
+							end
 						end
-						StatusService.strike(s, near)
-						local model = near and near.Parent :: Model
-						local targetHum = model and model:FindFirstChildOfClass("Humanoid")
-						if model and targetHum and targetHum.Health > 0 then
+						local near = StatusService.nearest(seen, spot, linger.radius)
+						StatusService.strike(s, near and near.at)
+						if near then
 							task.delay(if s.still then 0 else 0.18, function()
-								if targetHum.Health > 0 and s.model.Parent then
-									wound(model, targetHum, spot)
+								if near.hum.Health > 0 and s.model.Parent then
+									wound(near, spot, s.model:GetPivot().Position)
 								end
 							end)
 						end
@@ -393,17 +443,15 @@ function CombatService.start(mobs: Folder)
 							StatusService.apply(friend, buff.stat, buff.amount, buff.time)
 						end
 					end
-					for _, target in roots do
-						local model = target.Parent :: Model
-						local targetHum = model:FindFirstChildOfClass("Humanoid")
-						local flat = (target.Position - centre.Position) * Vector3.new(1, 0, 1)
+					for _, foe in targets do
+						local flat = (foe.at - centre.Position) * Vector3.new(1, 0, 1)
 						if
-							targetHum
-							and targetHum.Health > 0
+							foe.hum.Health > 0
 							and flat.Magnitude <= linger.radius
-							and math.abs(target.Position.Y - centre.Position.Y) < 12
+							and math.abs(foe.at.Y - centre.Position.Y) < 12
+							and Walls.clear(centre.Position, foe.at, 1)
 						then
-							wound(model, targetHum, centre.Position, linger.pull, linger.stun)
+							wound(foe, centre.Position, centre.Position, linger.pull, linger.stun)
 						end
 					end
 				end
@@ -420,32 +468,42 @@ function CombatService.start(mobs: Folder)
 
 			local bolt, burst = rule.bolt, nil :: Vector3?
 			if bolt then
-				local offsets = {}
-				for i, target in roots do
-					offsets[i] = at:PointToObjectSpace(target.Position)
+				-- it flies at the nearest one it can see
+				local seen, offsets = {}, {}
+				for _, foe in targets do
+					local offset = at:PointToObjectSpace(foe.at)
+					if offset.Magnitude < bolt.reach * (1 + reach) + 10 and Walls.clear(at.Position, foe.at) then
+						table.insert(seen, foe)
+						table.insert(offsets, offset)
+					end
 				end
 				local hit = Combat.aim(bolt, offsets, reach)
 				if not hit then
 					return
 				end
-				task.wait((roots[hit].Position - at.Position).Magnitude / bolt.speed)
-				burst = roots[hit].Position
+				task.wait((seen[hit].at - at.Position).Magnitude / bolt.speed)
+				burst = placeOf(seen[hit])
 			end
-			for _, target in roots do
-				local model = target.Parent
-				local targetHum = model and model:FindFirstChildOfClass("Humanoid")
-				if model and targetHum and targetHum.Health > 0 then
-					local rel = at:PointToObjectSpace(target.Position)
+			-- a dash has moved on by now, what it passed on the way is seen from either end
+			local here = root.Position
+			for _, foe in targets do
+				if foe.hum.Health > 0 then
+					local place = if bolt then placeOf(foe) else foe.at
+					local rel = at:PointToObjectSpace(place)
 					local inside = if bolt and burst
-						then (target.Position - burst).Magnitude <= bolt.splash * (1 + further)
+						then (place - burst).Magnitude <= bolt.splash * (1 + further)
 						else Combat.hits(id, rel.X, rel.Y, rel.Z, reach)
 					if not inside then
 						continue
 					end
+					local source = burst or at.Position
+					if not Walls.clear(source, place) and (burst or not rule.dash or not Walls.clear(here, place)) then
+						continue
+					end
 					wound(
-						model :: Model,
-						targetHum,
+						foe,
 						(at * CFrame.new(0, 0, -((rule.shape :: any).ahead or 0))).Position,
+						at.Position,
 						if not rule.pullOn or rule.pullOn == index then rule.pull else nil,
 						rule.stun
 					)
@@ -461,10 +519,17 @@ function CombatService.start(mobs: Folder)
 
 	-- only a hand on a shield can raise it, what it stops is up to MobService
 	Net.event("Block").OnServerEvent:Connect(function(player: Player, up: unknown)
+		if up ~= true then
+			player:SetAttribute("BlockSince", nil)
+			return
+		end
+		if not allow(player, "Block") then
+			return
+		end
 		local character = PlayerData.get(player)
 		local weapon = character and Items[character.weapon.id]
 		local since = player:GetAttribute("BlockSince")
-		if up ~= true or not weapon or weapon.weaponType ~= "sword_shield" then
+		if not weapon or weapon.weaponType ~= "sword_shield" then
 			player:SetAttribute("BlockSince", nil)
 			return
 		end
@@ -477,9 +542,6 @@ function CombatService.start(mobs: Folder)
 		end
 	end)
 
-	local dummies = Instance.new("Folder")
-	dummies.Name = "Dummies"
-	dummies.Parent = workspace
 	local function spawnDummy(at: CFrame)
 		local model = Players:CreateHumanoidModelFromDescriptionAsync(
 			Instance.new("HumanoidDescription"),

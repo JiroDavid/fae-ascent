@@ -34,19 +34,37 @@ function Status.value(amount: number?, ends: number?, now: number): number
 	return amount
 end
 
--- a second cast never weakens what is already there: the stronger amount stays and the time is whichever ends later
-function Status.merge(
-	stat: string,
-	oldAmount: number?,
-	oldEnds: number?,
-	amount: number,
-	ends: number,
-	now: number
-): (number, number)
-	local current = Status.value(oldAmount, oldEnds, now)
-	local strongest = math.min(CAP[stat] or 1, math.max(current, amount))
-	local later = if current > 0 then math.max(oldEnds :: number, ends) else ends
-	return strongest, later
+export type Layer = { amount: number, ends: number }
+
+-- another cast of the same stat. Every cast keeps its own end: a weak one never makes a strong one last longer, it
+-- waits underneath and shows when the strong one is over. What can never show any more is thrown away
+function Status.add(layers: { Layer }, stat: string, amount: number, ends: number, now: number): { Layer }
+	local new = { amount = math.min(CAP[stat] or 1, amount), ends = ends }
+	local out: { Layer } = {}
+	for _, layer in layers do
+		if layer.ends <= now or (layer.amount <= new.amount and layer.ends <= new.ends) then
+			continue
+		end
+		if layer.amount >= new.amount and layer.ends >= new.ends then
+			new.ends = now
+		end
+		table.insert(out, layer)
+	end
+	if new.ends > now then
+		table.insert(out, new)
+	end
+	return out
+end
+
+-- the strongest cast that still runs, nothing when all are over
+function Status.top(layers: { Layer }, now: number): Layer?
+	local best: Layer? = nil
+	for _, layer in layers do
+		if layer.ends > now and (not best or layer.amount > best.amount) then
+			best = layer
+		end
+	end
+	return best
 end
 
 -- what a shield soaks up of a blow: what is left of the shield and what still gets through
