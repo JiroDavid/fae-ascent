@@ -31,8 +31,9 @@ require(Services.GatherService).start()
 require(Services.ForgeHazard).start()
 require(Services.SeatService).start()
 require(Services.DrinkService).start()
-require(Services.NpcRigService).start()
+-- lays the piers, which some of the people stand on
 require(Services.FerryService).start()
+require(Services.NpcRigService).start()
 -- after the people and the ferry, some of which must not be climbed
 if Features.Routes then
 	require(script.Map.PerchRoutes).build()

@@ -301,7 +301,7 @@ light()
 local opener = Theme.make("ScreenGui", { Name = "LabButton", ResetOnSpawn = false, DisplayOrder = 3 }, gui.Parent)
 local open = Theme.make("TextButton", {
 	Name = "Open",
-	Text = "Lab (L)",
+	Text = "Lab ( ] )",
 	Font = Enum.Font.GothamBold,
 	TextSize = 15,
 	TextColor3 = Color3.new(1, 1, 1),
@@ -313,7 +313,7 @@ local open = Theme.make("TextButton", {
 Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, open)
 local context = Theme.make("InputContext", {}, script)
 local action = Theme.make("InputAction", { Name = "LabPanel" }, context)
-Theme.make("InputBinding", { KeyCode = Enum.KeyCode.L }, action)
+Theme.make("InputBinding", { KeyCode = Enum.KeyCode.RightBracket }, action)
 Theme.make("InputBinding", { UIButton = open }, action)
 action.Pressed:Connect(function()
 	Screens.toggle(window)

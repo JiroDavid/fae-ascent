@@ -21,6 +21,7 @@ local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
+local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
@@ -53,6 +54,7 @@ local roll = action("Roll", { Enum.KeyCode.LeftControl, Enum.KeyCode.Z })
 local evade = action("Evade", { Enum.KeyCode.ButtonL1 })
 
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+PadKeys.start()
 
 local function neon(size: Vector3, cf: CFrame, transparency: number): Part
 	local p = Instance.new("Part")
@@ -263,7 +265,11 @@ local function pressJump()
 		Traversal.send("flip")
 	end
 end
-jump.Pressed:Connect(pressJump)
+jump.Pressed:Connect(function()
+	if not PadKeys.taken(Enum.KeyCode.ButtonA) then
+		pressJump()
+	end
+end)
 
 local function startDash()
 	local at = now
@@ -298,6 +304,9 @@ local function startRoll()
 end
 roll.Pressed:Connect(startRoll)
 evade.Pressed:Connect(function()
+	if PadKeys.taken(Enum.KeyCode.ButtonL1) then
+		return
+	end
 	if sprint:GetState() == true then
 		startDash()
 	else

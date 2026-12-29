@@ -29,6 +29,7 @@ local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local MobView = require(script.Parent:WaitForChild("MobView"))
+local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
@@ -792,7 +793,9 @@ function Finishers.start()
 	end
 	key.Parent = context
 	key.Pressed:Connect(function()
-		Finishers.try()
+		if not PadKeys.taken(Enum.KeyCode.DPadDown) then
+			Finishers.try()
+		end
 	end)
 	task.spawn(function()
 		local event = Net.event("Finisher")

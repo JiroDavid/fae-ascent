@@ -21,6 +21,16 @@ local PLACES = {
 	[Enum.KeyCode.Four] = Vector3.new(2561, 520, -4605),
 }
 
+-- the keys that steer a flight are also the jump, two skills, the roll and the sprint
+local steering = Instance.new("InputContext")
+steering.Name, steering.Priority, steering.Sink, steering.Enabled = "Steering", 5000, true, false
+for _, key in { Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.LeftControl, Enum.KeyCode.Q, Enum.KeyCode.LeftShift } do
+	local action, binding = Instance.new("InputAction"), Instance.new("InputBinding")
+	binding.KeyCode, binding.Parent = key, action
+	action.Name, action.Parent = key.Name, steering
+end
+steering.Parent = script
+
 local function parts(): (Humanoid?, BasePart?)
 	local char = player.Character
 	return char and char:FindFirstChildOfClass("Humanoid"),
@@ -28,7 +38,7 @@ local function parts(): (Humanoid?, BasePart?)
 end
 
 local function setFlying(on: boolean)
-	flying = on
+	flying, steering.Enabled = on, on
 	local hum, root = parts()
 	if not (hum and root) then
 		return
@@ -44,7 +54,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	if processed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.F then
+	if input.KeyCode == Enum.KeyCode.LeftBracket then
 		setFlying(not flying)
 	elseif input.KeyCode == Enum.KeyCode.Equals then
 		speedIndex = math.min(#SPEEDS, speedIndex + 1)
@@ -60,7 +70,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 end)
 
 player.CharacterAdded:Connect(function()
-	flying = false
+	flying, steering.Enabled = false, false
 end)
 
 RunService.PreRender:Connect(function()

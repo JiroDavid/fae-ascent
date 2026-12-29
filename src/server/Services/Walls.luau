@@ -11,6 +11,10 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 params.IgnoreWater = true
+-- the same with the surface of the water in it
+local wetParams = RaycastParams.new()
+wetParams.FilterType = Enum.RaycastFilterType.Exclude
+wetParams.RespectCanCollide = true
 local fresh = -math.huge
 
 local function solid(): RaycastParams
@@ -30,6 +34,7 @@ local function solid(): RaycastParams
 			end
 		end
 		params.FilterDescendantsInstances = out
+		wetParams.FilterDescendantsInstances = out
 	end
 	return params
 end
@@ -84,6 +89,51 @@ end
 function Walls.floor(at: Vector3): number?
 	local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -16, 0), solid())
 	return hit and hit.Position.Y
+end
+
+-- studs of water that still count as dry ground, a wet beach
+Walls.SHALLOW = 0.3
+
+-- the floor under a point and how deep the water over it is. Under a pier or a bridge there is water, on it there is none
+function Walls.ground(at: Vector3): (number?, number)
+	local exclude = solid()
+	local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -16, 0), wetParams)
+	if not hit then
+		return nil, 0
+	end
+	if hit.Material ~= Enum.Material.Water then
+		return hit.Position.Y, 0
+	end
+	local bottom = workspace:Raycast(hit.Position, Vector3.new(0, -16, 0), exclude)
+	return bottom and bottom.Position.Y, if bottom then hit.Position.Y - bottom.Position.Y else math.huge
+end
+
+-- is somebody at this point in water: wading, swimming or under it
+function Walls.wet(at: Vector3): boolean
+	local _, depth = Walls.ground(at)
+	if depth > Walls.SHALLOW then
+		return true
+	end
+	-- a cast that starts under water does not see the surface above it
+	local cell = Vector3.new(at.X // 4, at.Y // 4, at.Z // 4) * 4
+	local region = Region3.new(cell, cell + Vector3.new(4, 4, 4))
+	local materials, share = workspace.Terrain:ReadVoxels(region, 4)
+	return materials[1][1][1] == Enum.Material.Water and share[1][1][1] >= 0.5
+end
+
+-- how far one gets from a place on the ground along a direction before water, at most distance
+function Walls.dry(from: Vector3, way: Vector3, distance: number): number
+	local at = 0
+	local floor = from.Y
+	while at < distance do
+		local nextAt = math.min(at + 3, distance)
+		local y, depth = Walls.ground(Vector3.new(from.X + way.X * nextAt, floor, from.Z + way.Z * nextAt))
+		if depth > Walls.SHALLOW then
+			return at
+		end
+		at, floor = nextAt, y or floor
+	end
+	return distance
 end
 
 return Walls

@@ -111,8 +111,9 @@ They need their meshes (step 3). Both arenas are dry open ground and their middl
 - Check: the chain from Pip on, as far as the enemies exist; the marker leads to the right place; accept and hand in at
   each person. Quest progress is in the save with the switch off as well.
 - People: all 26 named NPCs have ground under their feet within 1.6 studs (checked in Edit; Shiori and Nerin
-  stand on piers that are laid when the server starts). Hilda floats 1.5 over the kerb by the numbers and Brannoc is 1
-  under the ground; look at both. The rig may settle them itself: not verified.
+  stand on piers that are laid when the server starts, now before the people come). `NpcRigService` casts to the floor
+  for everybody, so Hilda (54.26) and Brannoc (12.00) stand on it and not at the heights in `NpcCast`. The two on the
+  stage of the Melodin Quarter had a fixed height 2.6 studs over the deck and are cast now as well.
 - Undo: `QuestsMode` to `false`, sync.
 
 ### 8. RoutesMode on
@@ -156,11 +157,9 @@ meshes are built from ids, which is slower) and the built map. `workspace.DummyS
 
 ## Open, for others
 
-- G opens the menu since commit 16c18e8 and still orders a drink at a bar (`DrinkService`), with or without combat.
-  One of the two needs another key.
-- Pad: the X skill and all T and chair prompts share DPadUp, and Drink shares DPadRight with the skill tree. One of them
-  needs another button (`Combat.client`, `SkillTree.client`, or all prompts).
-- Water: enemies ignore it. The meadow has water 42 studs from its middle and the cloister 78, both inside the leash,
-  so an enemy can follow a player into it. `Ground.luau` also takes the water surface for ground. The spawn points are
-  safe, chasing is not (`MobService`, `Ground`).
+- Keys: settled, see `docs/CONTROLS.md`.
+- Water: an enemy stops at the shore, waits 2.5 seconds and goes home; blows out of the water from where it cannot
+  answer glance off. In the place the water near the meadow (42 studs) and the cloister (76) is the sea at the foot of
+  cliffs of 75 to 85 studs. By the code an enemy may still follow somebody down such a cliff, because only a step of
+  more than 5 studs is refused and each frame is a short one: not verified.
 - The points sit still in `Data/Spawns`: an enemy always comes back to the same place. That is intended for now.

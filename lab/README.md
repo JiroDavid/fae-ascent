@@ -56,7 +56,7 @@ tracked, so the lab always builds from the repo alone. Nothing here is published
 | Slime and Oni zones | marker parts `Workspace.MobSpots.slime` / `oni` (zone = part centre, radius = half its width), floor pads `SlimePad`, `OniPad` |
 | NPC yard | `Workspace.NpcYard`; the named NPCs are walked there 3 s after they finish building |
 | Day lighting (copied from the main place, 2026-12-22) | `Lighting` in `lab/default.project.json` |
-| Test panel (L, or the Lab button) | `lab/client/LabPanel.client.luau` (client), `lab/server/Lab.server.luau` (server) |
+| Test panel (`]`, or the Lab button) | `lab/client/LabPanel.client.luau` (client), `lab/server/Lab.server.luau` (server) |
 
 The panel:
 

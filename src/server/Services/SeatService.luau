@@ -6,11 +6,12 @@ local Features = require(game:GetService("ReplicatedStorage").Shared.Features)
 
 local SeatService = {}
 
--- E and the pad's X are skills in a fight, a chair must not take them
+-- E is a skill in a fight, a chair must not take it. The pad's X is one too, client/PadKeys shares it out
 local function key(prompt: ProximityPrompt)
 	if Features.Combat then
-		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.L, Enum.KeyCode.DPadUp
+		prompt.KeyboardKeyCode = Enum.KeyCode.L
 	end
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 end
 
 local function intent(seat: Instance)

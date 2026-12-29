@@ -63,6 +63,11 @@ local function designOf(counter: Instance): string?
 	return nil
 end
 
+-- not G, which opens the menu. On a pad it borrows a skill while no fight runs, see client/PadKeys
+local function keys(prompt: ProximityPrompt)
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.Five, Enum.KeyCode.ButtonY
+end
+
 local function offer(counter: Instance)
 	if not counter:IsA("BasePart") or counter.Name ~= "Counter" or counters[counter] then
 		return
@@ -80,6 +85,7 @@ local function offer(counter: Instance)
 	local existing = counter:FindFirstChild(PROMPT)
 	if existing and existing:IsA("ProximityPrompt") then
 		existing.ActionText = Drink.actionText(offers)
+		keys(existing)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -88,8 +94,7 @@ local function offer(counter: Instance)
 	prompt.ObjectText = "Counter"
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = Enum.KeyCode.G
-	prompt.GamepadKeyCode = Enum.KeyCode.DPadRight
+	keys(prompt)
 	prompt.Parent = counter
 end
 

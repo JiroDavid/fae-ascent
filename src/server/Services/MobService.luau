@@ -129,6 +129,21 @@ local function middle(mob: Mob): Vector3
 	return Vector3.new(mob.brain.x, mob.y + mob.data.stand, mob.brain.z)
 end
 
+local function feet(mob: Mob): Vector3
+	return Vector3.new(mob.brain.x, mob.y, mob.brain.z)
+end
+
+-- a prey is made new every frame, so what is found out about it holds for all who ask in that frame
+local swims: { [Prey]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function wet(one: Prey): boolean
+	local answer = swims[one]
+	if answer == nil then
+		answer = Walls.wet(one.at)
+		swims[one] = answer
+	end
+	return answer
+end
+
 ---------------------------------------------------------------- orbs and rewards
 
 type Waiting = { drop: Orbs.Drop, position: Vector3 }
@@ -576,6 +591,8 @@ local function findPath(mob: Mob, goal: Vector3)
 				AgentRadius = math.ceil(mob.data.radius),
 				AgentHeight = math.ceil(mob.data.height),
 				AgentCanJump = false,
+				-- an enemy never enters water
+				Costs = { Water = math.huge },
 				WaypointSpacing = 6,
 			})
 		mob.path = path
@@ -624,6 +641,10 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 		then
 			continue
 		end
+		-- somebody in the water is left alone, unless it is after him already or he comes within reach
+		if not hunting and far > Enemy.arm(data) and wet(one) then
+			continue
+		end
 		-- it does not change its mind for a few studs
 		local felt = if one.player == mob.target then far - 6 else far
 		if felt < closest and (hunting or Walls.clear(at, one.at)) then
@@ -655,13 +676,35 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 	if goal then
 		local line = (goal - at) * FLAT
 		local far = line.Magnitude
-		if far < 2 or Walls.room(at, line.Unit, far, data.radius) >= far - data.radius - 1.5 then
+		-- nobody finds a way to somebody in the water, so it runs straight to the shore
+		local swimmer = b.state == "chase" and best ~= nil and wet(best)
+		if
+			far < 2
+			or (
+				Walls.room(at, line.Unit, far, data.radius) >= far - data.radius - 1.5
+				and (swimmer or Walls.dry(feet(mob), line.Unit, far) >= far)
+			)
+		then
 			mob.corners = {}
 		else
 			findPath(mob, goal)
 		end
 	else
 		mob.corners = {}
+	end
+
+	if not fight then
+		local cut = false
+		if best and mob.corners[mob.corner] == nil then
+			local line = (best.at - at) * FLAT
+			local far = line.Magnitude
+			-- the shore is right in front of it, and he is out of reach on the other side
+			local ahead = math.min(far, data.radius + 4)
+			cut = far > Enemy.arm(data) and Walls.dry(feet(mob), line.Unit, ahead) < ahead
+		end
+		if Enemy.waits(b, cut, t) then
+			mob.target, mob.sense.target, mob.corners = nil, nil, {}
+		end
 	end
 end
 
@@ -778,7 +821,8 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 				return true
 			end,
 			room = function(x, z, distance)
-				return Walls.room(middle(mob), Vector3.new(x, 0, z), distance, data.radius)
+				local way = Vector3.new(x, 0, z)
+				return Walls.dry(feet(mob), way, Walls.room(middle(mob), way, distance, data.radius))
 			end,
 			roll = math.random,
 			slow = 0,
@@ -884,9 +928,12 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 		local old = Vector3.new(x, mob.y + mob.data.stand, z)
 		local free = Walls.step(old, moved, mob.data.radius * 0.7)
 		local spot = old + free
-		local floor = Walls.floor(Vector3.new(spot.X, mob.y, spot.Z)) or ground(spot.X, spot.Z)
-		if math.abs(floor - mob.y) > 5 then
-			-- a drop or a ledge: it stays where it is
+		local under, depth = Walls.ground(Vector3.new(spot.X, mob.y, spot.Z))
+		local floor = under or ground(spot.X, spot.Z)
+		-- one that stands in water already, however it got there, may walk out
+		local drowns = depth > Walls.SHALLOW and select(2, Walls.ground(Vector3.new(x, mob.y, z))) <= Walls.SHALLOW
+		if drowns or math.abs(floor - mob.y) > 5 then
+			-- a drop, a ledge or the shore: it stays where it is
 			b.x, b.z = x, z
 		else
 			b.x, b.z = spot.X, spot.Z
@@ -993,7 +1040,7 @@ function MobService.shove(model: Model, from: Vector3, pull: number, stun: numbe
 end
 
 -- does nothing this player does count now? It runs home or roars, belongs to somebody's finisher, or he strikes a boss
--- from outside of its arena. blow: he strikes now, which he may not from where it cannot answer. A burn he lit earlier
+-- from outside of its arena, or another one out of the water. blow: he strikes now, which he may not from where it cannot answer. A burn he lit earlier
 -- goes on wherever he runs
 local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	local b, fight = mob.brain, mob.fight
@@ -1012,7 +1059,8 @@ local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	if fight then
 		return not ((at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 <= (fight.arena + 3) ^ 2)
 	end
-	return Enemy.unfair(b, at.X, at.Y - mob.y, at.Z)
+	-- the water is looked at last, a place that is no number is out by then
+	return Enemy.unfair(b, at.X, at.Y - mob.y, at.Z) or Enemy.unfair(b, at.X, at.Y - mob.y, at.Z, Walls.wet(at))
 end
 
 -- the shot of aim mode, see Enemy.pierce. Returns true when it brought the enemy to its knee

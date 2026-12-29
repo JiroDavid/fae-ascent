@@ -127,7 +127,7 @@ return {
 	end,
 	["a chair leaves the skill keys alone in a fight"] = function()
 		local seats = fs.readFile("src/server/Services/SeatService.luau")
-		local key = string.match(seats, "KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.(%w+)") :: string
+		local key = string.match(seats, "prompt.KeyboardKeyCode = Enum.KeyCode.(%w+)") :: string
 		assert(key)
 		for _, file in fs.readDir("src/client") do
 			if string.find(file, "%.luau$") then

@@ -46,6 +46,7 @@ local HitReact = require(script.Parent:WaitForChild("HitReact"))
 local HurtView = require(script.Parent:WaitForChild("HurtView"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local MobView = require(script.Parent:WaitForChild("MobView"))
+local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
 local SwingFx = require(script.Parent:WaitForChild("SwingFx"))
@@ -728,7 +729,12 @@ local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ()): I
 		binding.Parent = action
 	end
 	action.Parent = context
-	action.Pressed:Connect(callback)
+	local button = PadKeys.of(keys)
+	action.Pressed:Connect(function()
+		if not PadKeys.taken(button) then
+			callback()
+		end
+	end)
 	return action
 end
 local attackKey = bind("Attack", { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.J, Enum.KeyCode.ButtonR2 }, attack)

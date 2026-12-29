@@ -79,6 +79,8 @@ export type Brain = {
 	-- it never gets further from home than this
 	bound: number?,
 	planted: number,
+	-- since when water keeps it from the one it is after
+	cut: number?,
 }
 
 export type Sense = {
@@ -134,6 +136,8 @@ Enemy.PARRY = 0.35
 Enemy.FINISH = 0.2
 -- it stays held this long after the one who held it is gone
 Enemy.LET_GO = 0.5
+-- seconds it waits at the shore for somebody it cannot reach
+Enemy.SHORE = 2.5
 -- the strike is over this long after the last blow
 local AFTER = 0.12
 local TURN = 9
@@ -189,6 +193,7 @@ function Enemy.new(kind: string, id: number, x: number, z: number, now: number, 
 		pierced = 0,
 		bound = nil,
 		planted = 0,
+		cut = nil,
 	}
 end
 
@@ -575,8 +580,9 @@ end
 -- a blow from where it would never answer counts for nothing: further away than it follows, high above it, or beyond the
 -- end of its leash and out of reach of its own blows. x, z: where he stands, up: how far above its feet.
 -- a boss has its arena instead
+-- wet: he stands in water, where it never follows
 local HIGH, BEYOND = 30, 6
-function Enemy.unfair(b: Brain, x: number, up: number, z: number): boolean
+function Enemy.unfair(b: Brain, x: number, up: number, z: number, wet: boolean?): boolean
 	if b.data.boss then
 		return false
 	end
@@ -584,11 +590,48 @@ function Enemy.unfair(b: Brain, x: number, up: number, z: number): boolean
 	if not (far <= b.data.keep and math.abs(up) <= HIGH) then
 		return true
 	end
+	if wet and not (far <= Enemy.arm(b.data)) then
+		return true
+	end
 	local arm = 0
 	for _, attack in b.data.attacks do
 		arm = math.max(arm, attack.to)
 	end
 	return far > arm and (x - b.homeX) ^ 2 + (z - b.homeZ) ^ 2 > (b.data.leash + BEYOND) ^ 2
+end
+
+-- how far its blows land without a step: a lunge or a charge ends at the shore
+function Enemy.arm(data: Mobs.Mob): number
+	local arm = 0
+	for _, attack in data.attacks do
+		local shape = attack.shape
+		local far = attack.to
+		if attack.travel then
+			far = if shape.kind == "circle"
+				then shape.ahead + shape.radius
+				elseif shape.kind == "strip" then shape.length
+				else shape.radius
+		end
+		arm = math.max(arm, far)
+	end
+	return arm
+end
+
+-- water is all there is between it and its target: it waits a moment at the shore and then goes home. True when it does
+function Enemy.waits(b: Brain, cut: boolean, now: number): boolean
+	if not cut or b.state == "leash" or b.state == "dead" then
+		b.cut = nil
+		return false
+	end
+	local since = b.cut or now
+	b.cut = since
+	-- a blow that has begun is not taken back
+	if now - since < Enemy.SHORE or b.state ~= "chase" then
+		return false
+	end
+	b.cut = nil
+	Enemy.goHome(b, now)
+	return true
 end
 
 -- how close the middle of a player may be to the middle of its body
