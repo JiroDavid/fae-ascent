@@ -143,8 +143,14 @@ RunService:BindToRenderStep("MoveFacing", Enum.RenderPriority.Camera.Value + 2, 
 	end
 end)
 
+-- with a window open no key starts a move, what already runs goes on. Some windows set their name instead of true
+function Traversal.blocked(): boolean
+	local open = player:GetAttribute("UIOpen")
+	return open ~= nil and open ~= false
+end
+
 local function lockJump(hum: Humanoid, on: boolean)
-	if jumpLocked ~= on then
+	if jumpLocked ~= on or hum:GetStateEnabled(State.Jumping) == on then
 		jumpLocked = on
 		hum:SetStateEnabled(State.Jumping, not on)
 	end
@@ -324,6 +330,9 @@ end
 
 -- to the marker that is meant, false when there is none in reach
 function hop(now: Now): boolean
+	if Traversal.blocked() then
+		return false
+	end
 	lookFor(now, now.root.Position)
 	local to = marker
 	if not to then
@@ -510,7 +519,7 @@ end
 
 -- the roll key. Too early it is kept for a moment
 function Traversal.roll()
-	if player:GetAttribute("UIOpen") ~= true then
+	if not Traversal.blocked() then
 		rollKeep = os.clock() + Dodge.BUFFER
 	end
 end
@@ -650,6 +659,11 @@ end
 
 function Traversal.step(now: Now, dt: number)
 	local clock = os.clock()
+	local blocked = Traversal.blocked()
+	if blocked then
+		-- nor does a key from just before it opened
+		rollKeep, jumpKeep = -math.huge, -math.huge
+	end
 	if now.move.Magnitude > 0.1 then
 		pushed = clock
 	end
@@ -674,7 +688,10 @@ function Traversal.step(now: Now, dt: number)
 			startRoll(now)
 		end
 		-- a held key must not jump right after a hop has landed
-		if jumpLocked and not roll and not Traversal.jumpHeld() then
+		if blocked then
+			-- the engine has its own jump on the same key
+			lockJump(now.hum, true)
+		elseif jumpLocked and not roll and not Traversal.jumpHeld() then
 			lockJump(now.hum, false)
 		end
 	end
@@ -707,6 +724,7 @@ function Traversal.step(now: Now, dt: number)
 		hanging(now, hang :: Hang, dt)
 	elseif
 		not now.carried
+		and not blocked
 		and clock >= noGrab
 		and clock - scanned >= (if now.sprinting then SCAN / 2 else SCAN)
 		and BodyOwner.allows(now.claims, "traversal")
@@ -718,7 +736,7 @@ function Traversal.step(now: Now, dt: number)
 	if clock - looked >= LOOK then
 		looked = clock
 		local m = run
-		if player:GetAttribute("UIOpen") == true or now.carried or (m and not m.arc) then
+		if Traversal.blocked() or now.carried or (m and not m.arc) then
 			marker = nil
 		else
 			-- in flight it already shows where to go from the landing

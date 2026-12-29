@@ -229,7 +229,7 @@ end
 
 local function pressJump()
 	local at = now
-	if not at or not at.char.Parent or at.hum.Health <= 0 or Finishers.busy() then
+	if not at or not at.char.Parent or at.hum.Health <= 0 or Finishers.busy() or Traversal.blocked() then
 		return
 	end
 	local root, hum = at.root, at.hum
@@ -283,6 +283,7 @@ local function startDash()
 		or at.hum.Health <= 0
 		or Traversal.busy()
 		or Finishers.busy()
+		or Traversal.blocked()
 		or os.clock() < dashReady
 		or not spend(25)
 	then
@@ -559,6 +560,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 		))
 		* (if wall or (down and open and down.time < open) then 0 else 1)
 
+	if Traversal.blocked() then
+		jumpKeep = -math.huge
+	end
 	local held = touch() and hum.Jump
 	if held and not touchHeld then
 		pressJump()

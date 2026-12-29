@@ -605,7 +605,7 @@ local function begin(): boolean
 		return false
 	end
 	local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
-	if own or fight == "attack" or Traversal.busy() or player:GetAttribute("UIOpen") == true then
+	if own or fight == "attack" or Traversal.busy() or Traversal.blocked() then
 		return false
 	end
 	local target = rootOf(model) :: BasePart
@@ -764,7 +764,7 @@ local function prompt(key: InputAction)
 		end
 		looked = 0
 		local model, _, data = nil, nil, nil
-		if not own then
+		if not own and not Traversal.blocked() then
 			model, _, data = pick()
 		end
 		local target = rootOf(model)
@@ -797,7 +797,7 @@ function Finishers.start()
 	end
 	key.Parent = context
 	key.Pressed:Connect(function()
-		if not PadKeys.taken(Enum.KeyCode.DPadDown) then
+		if not Traversal.blocked() and not PadKeys.taken(Enum.KeyCode.DPadDown) then
 			Finishers.try()
 		end
 	end)
