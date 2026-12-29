@@ -1,6 +1,6 @@
 --!strict
--- a small picture of the real model of an item: weapons from the side with the tip up, outfits and what hangs on a belt
--- on the player's own body, the light of a blade on the weapon in his hand.
+-- a small picture of the real model of an item: weapons from the side with the tip up, outfits, armour and what hangs
+-- on a belt on the player's own body, the light of a blade on the weapon in his hand.
 -- Pictures are drawn once. With `turn` one goes round slowly, and the one that turned before it stands still
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local Items = require(Shared.Data.Items)
 local Keepsakes = require(Shared.Data.Keepsakes)
 local KitData = require(Shared.Data.NpcKitData) :: any
 local Races = require(Shared.Data.Races)
+local ArmourDress = require(Shared.ArmourDress)
 local ItemModel = require(Shared.ItemModel)
 local KitDress = require(Shared.KitDress)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
@@ -90,9 +91,6 @@ local LOOKS = {
 	"BasePart",
 	"Accessory",
 	"Humanoid",
-	"Clothing",
-	"ShirtGraphic",
-	"BodyColors",
 	"Decal",
 	"DataModelMesh",
 	"Folder",
@@ -108,9 +106,9 @@ local function isOne(o: Instance, classes: { string }): boolean
 	return false
 end
 
--- a copy that stands upright at the origin, whatever the player is doing. Without his clothes when bare is set.
+-- a copy that stands upright at the origin, whatever the player is doing, with his face and hair and none of his clothes.
 -- lift: the side whose arm is held away from the body, -1 for the left one, so a thing on that hip can be seen
-local function body(bare: boolean, lift: number?): Model?
+local function body(lift: number?): Model?
 	local char = player.Character
 	if not char then
 		return nil
@@ -135,8 +133,11 @@ local function body(bare: boolean, lift: number?): Model?
 			or name == "Blade"
 			or name == "Belt"
 			or name == "HumanoidRootPart"
-			or (bare and (name == "Kit" or child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")))
-			or (bare and child:IsA("Accessory") and not FACE[child.AccessoryType])
+			or name == "Kit"
+			or child:IsA("Clothing")
+			or child:IsA("ShirtGraphic")
+			or child:IsA("BodyColors")
+			or (child:IsA("Accessory") and not FACE[child.AccessoryType])
 		then
 			child:Destroy()
 		end
@@ -209,60 +210,103 @@ local function shoot(view: ViewportFrame, middle: Vector3, from: Vector3, tall: 
 	return { camera = camera, at = camera.CFrame, middle = middle, axis = Vector3.yAxis }
 end
 
--- a body looks to -z
-local function outfit(view: ViewportFrame, id: string): Shot?
-	local parts = KitDress.published()
-	local copy = if parts then body(true) else nil
-	if not parts or not copy then
-		return nil
-	end
-	local look = Keepsakes.outfits[id]
-	local skin = (copy:FindFirstChild("Head") :: BasePart).Color
-	for name in KitData.rest do
-		local limb = copy:FindFirstChild(name) :: BasePart
-		if string.find(name, "Hand") then
-			limb.Color = skin
-		elseif string.find(name, "Leg") or string.find(name, "Foot") then
-			limb.Color = KitDress.rgb(look.pants)
-		elseif name ~= "Head" then
-			limb.Color = KitDress.rgb(look.shirt)
-		end
-	end
+-- his body in plain clothes of these colours, whatever he wears
+local function plain(shirt: Color3, pants: Color3, lift: number?): (Model?, Folder)
 	local folder = Instance.new("Folder")
-	folder.Parent = copy
-	KitDress.outfit(parts, copy, folder, id)
+	local copy = body(lift)
+	if copy then
+		local skin = (copy:FindFirstChild("Head") :: BasePart).Color
+		for name in KitData.rest do
+			local limb = copy:FindFirstChild(name) :: BasePart
+			if string.find(name, "Hand") then
+				limb.Color = skin
+			elseif string.find(name, "Leg") or string.find(name, "Foot") then
+				limb.Color = pants
+			elseif name ~= "Head" then
+				limb.Color = shirt
+			end
+		end
+		folder.Parent = copy
+	end
+	return copy, folder
+end
+
+-- a body looks to -z
+local function whole(view: ViewportFrame, copy: Model, folder: Folder): Shot
 	still(folder)
 	copy.Parent = view
 	return shoot(view, Vector3.new(0, 3, 0), Vector3.new(-0.45, 0.12, -1), 6.7, Vector3.yAxis)
 end
 
-local function belt(view: ViewportFrame, id: string): Shot?
+local function outfit(view: ViewportFrame, id: string): Shot?
 	local parts = KitDress.published()
-	local hang = Keepsakes.belts[id].hang
-	local copy = if parts then body(false, if hang then math.sign(hang.at[1]) else nil) else nil
-	if not parts or not copy then
+	if not parts then
 		return nil
 	end
-	local folder = Instance.new("Folder")
-	folder.Parent = copy
+	local look = Keepsakes.outfits[id]
+	local copy, folder = plain(KitDress.rgb(look.shirt), KitDress.rgb(look.pants))
+	if not copy then
+		return nil
+	end
+	KitDress.outfit(parts, copy, folder, id)
+	return whole(view, copy, folder)
+end
+
+local function armour(view: ViewportFrame, id: string): Shot?
+	local shirt, pants = ArmourDress.under(id)
+	if not shirt or not pants then
+		return nil
+	end
+	local copy, folder = plain(shirt, pants)
+	if not copy or not ArmourDress.put(copy, folder, id) then
+		return nil
+	end
+	return whole(view, copy, folder)
+end
+
+-- quiet cloth, so the thing on the belt is what one sees
+local LINEN, WOOL = Color3.fromRGB(214, 206, 190), Color3.fromRGB(74, 70, 72)
+-- the share of the picture the thing on the belt fills
+local FILL = 0.72
+local function belt(view: ViewportFrame, id: string): Shot?
+	local parts = KitDress.published()
+	if not parts then
+		return nil
+	end
+	local hang = Keepsakes.belts[id].hang
+	-- what goes all round the hips is seen from his right, that half of it fills the picture
+	local round = not hang and KitData.pieces[Keepsakes.belts[id].piece][1][2] == "LowerTorso"
+	local copy, folder = plain(LINEN, WOOL, if hang then math.sign(hang.at[1]) elseif round then -1 else nil)
+	if not copy then
+		return nil
+	end
 	KitDress.belt(parts, copy, folder, id)
 	still(folder)
-	local first = folder:FindFirstChildWhichIsA("BasePart")
-	if not first then
+	-- from the side it hangs on, as near as its own size allows
+	local side = if hang then math.sign(hang.at[1]) * 0.9 elseif round then -1.3 else -0.3
+	local from = Vector3.new(side, 0.2, -1)
+	local eye = CFrame.lookAt(from, Vector3.zero)
+	local low: Vector3, high: Vector3 = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, part in folder:GetChildren() do
+		if part:IsA("BasePart") then
+			for i = 0, 7 do
+				local corner = Vector3.new(i % 2 - 0.5, i // 2 % 2 - 0.5, i // 4 - 0.5)
+				local at = part.CFrame:PointToWorldSpace(part.Size * corner)
+				if round then
+					at = Vector3.new(math.min(at.X, -0.4), at.Y, at.Z)
+				end
+				local p: Vector3 = eye:PointToObjectSpace(at)
+				low, high = low:Min(p), high:Max(p)
+			end
+		end
+	end
+	if low.X == math.huge then
 		copy:Destroy()
 		return nil
 	end
 	copy.Parent = view
-	-- from the side it hangs on, near enough to see what it is
-	local at = first.Position
-	local side = if math.abs(at.X) < 0.3 then -0.3 else math.sign(at.X) * 0.9
-	return shoot(
-		view,
-		Vector3.new(at.X * 0.8, at.Y, 0),
-		Vector3.new(side, 0.2, -1),
-		if hang then 2.6 else 3.4,
-		Vector3.yAxis
-	)
+	local size: Vector3 = high - low
+	return shoot(view, eye:PointToWorldSpace((low + high) / 2), from, math.max(size.X, size.Y) / FILL, Vector3.yAxis)
 end
 
 ---------------------------------------------------------------- weapons
@@ -363,8 +407,12 @@ return function(parent: Instance, id: string, props: { [string]: any }, turns: b
 		-- what looks at the eye is lit from the front
 		view.LightDirection = Vector3.new(0.5, -0.7, 1)
 	end
-	if item.kind == "outfit" or item.kind == "belt" then
-		shot = if item.kind == "outfit" then outfit(view, id) else belt(view, id)
+	if item.kind == "outfit" then
+		shot = outfit(view, id)
+	elseif item.kind == "belt" then
+		shot = belt(view, id)
+	elseif item.kind == "armour" then
+		shot = armour(view, id)
 	elseif item.kind == "temper" then
 		shot = weapon(view, inHand(), KitDress.rgb(Keepsakes.tempers[id]))
 	elseif item.weaponType then

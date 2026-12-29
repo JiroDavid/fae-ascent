@@ -228,8 +228,8 @@ local function describe(p: Progression.Profile)
 		return
 	end
 	local item = Items[id]
-	local keepsake = item.kind == "outfit" or item.kind == "belt" or item.kind == "temper"
-	-- on a phone only what is bought for its looks gets the room of the three blades
+	-- worn where everybody sees it, so on a phone it gets the room of the three blades
+	local keepsake = item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" or item.kind == "armour"
 	stage.Visible = not compact or keepsake
 	if stage.Visible then
 		ItemPicture(stage, id, { Size = UDim2.fromScale(1, 1) }, true)
@@ -255,9 +255,13 @@ local function describe(p: Progression.Profile)
 		local ready = true
 		if item.kind == "armour" then
 			ready = p.level >= (item.level or 1)
-			kind.Text = "Armour"
-			note.Text =
-				`{math.round((item.health or 0) * 100)}% more health, {math.round((item.guard or 0) * 100)}% less damage taken`
+			local numbers =
+				`{math.round((item.health or 0) * 100)}% more health, {math.round((item.guard or 0) * 100)}% less damage`
+			local cover = "A bought or found outfit covers its look, not its numbers"
+			-- on a phone there is no room for the note
+			kind.Text = if beside then numbers else "Armour"
+			about.Text = if beside then `{item.description}\n{cover}` else item.description
+			note.Text = `{numbers} taken. {cover}`
 			use.Text = if p.armour == id then "Take off" elseif ready then "Wear" else `From level {item.level}`
 			use.Visible = wear ~= nil
 		elseif keepsake then

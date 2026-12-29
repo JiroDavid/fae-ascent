@@ -89,6 +89,16 @@ function Look.wear(p: Progression.Profile, id: unknown): string?
 	return item.kind
 end
 
+-- the armour everybody sees on him. An outfit that was bought or found covers it, its numbers stay (Stats.of)
+function Look.armour(p: Progression.Profile): string?
+	local item = Items[p.armour]
+	if not item or item.kind ~= "armour" or (p.inventory[p.armour] or 0) < 1 then
+		return nil
+	end
+	local outfit = LISTS.Outfit.list[Look.index(p, "Outfit")]
+	return if outfit.item and has(p, outfit) then nil else p.armour
+end
+
 -- the light in the blade, nil for the one of the race
 function Look.hue(p: Progression.Profile): { number }?
 	return if (p.inventory[p.look.temper] or 0) > 0 then Keepsakes.tempers[p.look.temper] else nil

@@ -1,4 +1,5 @@
--- everything in a bag has a picture of a real model: weapons by type, keepsakes on the body, the rest out of art/items
+-- everything in a bag has a picture of a real model: weapons by type, keepsakes and armour on the body, the rest out of art/items
+local ArmourMeshes = require("../src/shared/Data/ArmourMeshes")
 local HeldWeapons = require("../src/shared/Data/HeldWeapons")
 local ItemMeshes = require("../src/shared/Data/ItemMeshes")
 local Items = require("../src/shared/Data/Items")
@@ -6,14 +7,14 @@ local Keepsakes = require("../src/shared/Data/Keepsakes")
 local Loot = require("../src/shared/Data/Loot")
 
 return {
-	["every item has a model, only the worn armour still waits for one"] = function()
+	["every item has a model"] = function()
 		for id, item in Items do
 			if item.kind == "weapon" then
 				assert(HeldWeapons.types[item.weaponType][item.tier], id)
 			elseif item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" then
 				assert(Keepsakes.outfits[id] or Keepsakes.belts[id] or Keepsakes.tempers[id], id)
 			elseif item.kind == "armour" then
-				assert(not ItemMeshes.size[id], `{id} has a mesh, so the bag need not draw a coat any more`)
+				assert(ArmourMeshes.suits[id], id)
 			else
 				assert(ItemMeshes.size[id], `{id} has no model in art/items`)
 			end

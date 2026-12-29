@@ -150,7 +150,8 @@ function KitDress.outfit(parts: Parts, model: Model, folder: Instance, id: strin
 	return whole
 end
 
-function KitDress.belt(parts: Parts, model: Model, folder: Instance, id: string): boolean
+-- out: how much further from the hip a hanging piece is, for a skirt of armour under it
+function KitDress.belt(parts: Parts, model: Model, folder: Instance, id: string, out: number?): boolean
 	local belt = Keepsakes.belts[id]
 	local hang = belt.hang
 	return KitDress.piece(
@@ -160,7 +161,11 @@ function KitDress.belt(parts: Parts, model: Model, folder: Instance, id: string)
 		belt.piece,
 		palette(belt.colours),
 		if hang
-			then { part = hang.part, at = Vector3.new(hang.at[1], hang.at[2], hang.at[3]), scale = hang.scale }
+			then {
+				part = hang.part,
+				at = Vector3.new(hang.at[1] + math.sign(hang.at[1]) * (out or 0), hang.at[2], hang.at[3]),
+				scale = hang.scale,
+			}
 			else nil
 	)
 end

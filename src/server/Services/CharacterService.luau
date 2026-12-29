@@ -12,6 +12,7 @@ local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ArmourAssets = require(script.Parent.ArmourAssets)
 local PlayerData = require(script.Parent.PlayerDataService)
 local NpcRigService = require(script.Parent.NpcRigService)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
@@ -143,6 +144,13 @@ local function bonus(character: Progression.Profile, stat: any): number
 	return if Features.Combat then SkillTree.bonus(character.skills, stat) else 0
 end
 
+-- armour is worn for fights, so it is not seen where there are none
+local function armourOf(character: Progression.Profile): string
+	return if Features.Combat then Look.armour(character) or "" else ""
+end
+
+local dress: (Player, Model) -> ()
+
 -- puts the weapon and level health on the current character
 -- keepWounds stops skill changes from working as a free heal
 function CharacterService.refresh(player: Player, keepWounds: boolean?)
@@ -179,6 +187,11 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 			})
 		end
 	end
+	-- a body that is being dressed comes back here when it is done
+	local seen = char:GetAttribute("Armour")
+	if not busy[player] and seen and seen ~= armourOf(character) then
+		task.spawn(dress, player, char)
+	end
 end
 
 local function hang(player: Player, char: Model)
@@ -196,7 +209,7 @@ function CharacterService.previewTier(player: Player, tier: string?)
 	CharacterService.refresh(player, true)
 end
 
-local function dress(player: Player, char: Model)
+function dress(player: Player, char: Model)
 	busy[player] = true
 	-- the save knows what to wear
 	while player.Parent and char.Parent and not PlayerData.get(player) do
@@ -208,7 +221,13 @@ local function dress(player: Player, char: Model)
 			player:SetAttribute(kind, Look.index(character, kind))
 		end
 	end
-	Wardrobe.apply(player, char)
+	local armour = if character then armourOf(character) else ""
+	if char:GetAttribute("Armour") ~= armour then
+		char:SetAttribute("Armour", armour)
+		-- the thing on the belt makes room for it
+		char:SetAttribute("Belt", nil)
+	end
+	Wardrobe.apply(player, char, if armour ~= "" then armour else nil)
 	busy[player] = nil
 	disarm(char)
 	char:SetAttribute("Held", nil)
@@ -221,6 +240,7 @@ end
 function CharacterService.start()
 	-- the shops show the outfits on the body of whoever looks, so the kit is needed before anybody buys one
 	task.spawn(NpcRigService.kit)
+	task.spawn(ArmourAssets.ready)
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(char)
 			task.defer(dress, player, char)
