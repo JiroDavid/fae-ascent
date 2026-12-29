@@ -38,6 +38,7 @@ type Body = {
 	roll: number?,
 	-- how far he turns into the way of a roll to the side
 	turn: number,
+	rolled: number,
 	ground: boolean,
 	loco: Loco?,
 	idle: number,
@@ -66,6 +67,8 @@ local OWN: { [string]: { idle: string, sprint: string?, acts: { string }? } } = 
 }
 local CASTS: { [string]: boolean } = { cindren = true }
 local QUIET, BETWEEN = 3, 4
+-- faster than any walk
+local RUNS = 24
 
 local Body6 = {}
 
@@ -380,6 +383,7 @@ function Body6.rig(char: Model): Rig?
 		rig = standIn(char),
 		real = real,
 		turn = 0,
+		rolled = -math.huge,
 		ground = false,
 		idle = 0,
 		run = 0,
@@ -481,17 +485,23 @@ local function moving(body: Body, loco: Loco): Pose
 	local pose: Pose? = nil
 	local pace = if own and own.sprint then loco.pace * loco.ahead else 0
 	body.run += loco.speed * loco.dt / STRIDE
-	if loco.still < 1 and (pace < 1 or not own) then
+	-- out of a roll he runs on as before, while the old steps still come up to speed
+	local running = loco.speed > RUNS and os.clock() - body.rolled < 0.4
+	if running and own and own.sprint then
+		pace = loco.ahead
+	end
+	local still = if running then 0 else loco.still
+	if still < 1 and (pace < 1 or not own) then
 		pose = Body6.convert(turnsOf(body))
 	end
-	if own and own.sprint and pace > 0 and loco.still < 1 then
+	if own and own.sprint and pace > 0 and still < 1 then
 		local fast = Body6.sample(own.sprint, body.run % 1 * Body6.length(own.sprint))
 		pose = if pose then blend(pose, fast, smooth(pace)) else fast
 	end
 	if not own then
 		return pose or Body6.convert(turnsOf(body))
 	end
-	if loco.still <= 0 then
+	if still <= 0 then
 		body.idle, body.act, body.acts = 0, nil, 0
 		return pose :: Pose
 	end
@@ -508,18 +518,13 @@ local function moving(body: Body, loco: Loco): Pose
 		-- an act begins where the idle is at its start, so nothing jumps
 		local length = Body6.length(own.idle)
 		local round = body.idle % length
-		if
-			own.acts
-			and loco.still >= 1
-			and body.idle > (if body.acts == 0 then QUIET else BETWEEN)
-			and round < 0.05
-		then
+		if own.acts and still >= 1 and body.idle > (if body.acts == 0 then QUIET else BETWEEN) and round < 0.1 then
 			body.act = own.acts[body.acts % #own.acts + 1]
 			body.acts += 1
 			body.idle = 0
 		end
 	end
-	return if pose then blend(pose, rest, smooth(loco.still)) else rest
+	return if pose then blend(pose, rest, smooth(still)) else rest
 end
 
 local BLEND: { [string]: number } = { cast = 0.05, roll = 0.05, ground = 0.12, other = 0.08 }
@@ -572,6 +577,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		pose = Body6.sample("roll", body.roll)
 		pose.cf.Torso = CFrame.Angles(0, body.turn, 0) * pose.cf.Torso
 		key, kind = "roll", "roll"
+		body.rolled = os.clock()
 	elseif not drawn and cast then
 		pose = Body6.sample(cast.name, cast.time)
 		if cast.own < 1 and cast.under then
