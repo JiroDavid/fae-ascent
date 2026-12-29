@@ -546,7 +546,7 @@ style(
 		stride = 2.7,
 		duty = 0.3,
 		lift = 0.7,
-		width = 0.55,
+		width = 0.46,
 		sink = -0.78,
 		bob = 0.17,
 		lean = -69,
