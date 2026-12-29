@@ -136,6 +136,36 @@ local HANG = {
 	rightFoot = { 0.35, -0.5, 1, 0, 0 },
 	leftFoot = { -0.35, -0.35, 0.6, 0, 0 },
 }
+-- the right knee drives up and the left leg trails, both come together for the landing
+local HOP = {
+	at(0, JUMP[1]),
+	{
+		t = 0.12,
+		ease = "out",
+		body = { 0, 0.1, 0, -14, 8, 0 },
+		chest = { 0, 10, 0 },
+		right = { { 1.3, -0.3, 0.6 }, AHEAD },
+		left = { { -1.2, 1, -0.9 }, AHEAD },
+		rightFoot = { 0.45, -0.7, 1.7, 0, 0 },
+		leftFoot = { -0.45, 1.3, 0.6, 0, 35 },
+	},
+	{
+		t = 0.29,
+		body = { 0, 0.1, 0, -20, 0, 0 },
+		chest = { -6, 0, 0 },
+		right = { { 1.6, 0.4, -0.1 }, AHEAD },
+		left = { { -1.6, 0.6, -0.3 }, AHEAD },
+		rightFoot = { 0.45, -0.6, 1.4, 0, 0 },
+		leftFoot = { -0.45, -0.1, 1.2, 0, 0 },
+	},
+	{
+		t = 0.45,
+		body = { 0, -0.2, 0, -8, 0, 0 },
+		chest = { 0, 0, 0 },
+		rightFoot = { 0.5, -0.3, 0, 0, 0 },
+		leftFoot = { -0.5, 0.3, 0, 0, 0 },
+	},
+}
 local VAULT = {
 	at(0, RISE),
 	{
@@ -258,18 +288,43 @@ MoveSet.moves = {
 	hop = {
 		length = 0.45,
 		windows = { { from = 0.1, to = 0.45, target = "foot", rotate = "face" } },
+		stand = stand(0.45, HOP),
+	},
+	-- leads with the other leg
+	hop_l = {
+		length = 0.45,
+		windows = { { from = 0.1, to = 0.45, target = "foot", rotate = "face" } },
+		stand = stand(0.45, mirrored(HOP)),
+	},
+	-- a long one: stretched out with the arms back, the legs come forward late
+	hop_far = {
+		length = 0.45,
+		windows = { { from = 0.1, to = 0.45, target = "foot", rotate = "face" } },
 		stand = stand(0.45, {
 			at(0, JUMP[1]),
-			at(0.12, RISE),
 			{
-				t = 0.28,
-				body = { 0, 0.1, 0, -20, 0, 0 },
-				rightFoot = { 0.45, -0.5, 1.5, 0, 0 },
-				leftFoot = { -0.45, -0.3, 1.4, 0, 0 },
+				t = 0.13,
+				ease = "out",
+				body = { 0, 0.1, 0, -34, 0, 0 },
+				chest = { -8, 0, 0 },
+				right = { { 1.5, -0.1, 0.9 }, { 0.2, 0, 1 } },
+				left = { { -1.5, -0.1, 0.9 }, { -0.2, 0, 1 } },
+				rightFoot = { 0.4, 1.2, 0.8, 0, 30 },
+				leftFoot = { -0.4, 1.8, 1.2, 0, 40 },
+			},
+			{
+				t = 0.31,
+				body = { 0, 0.2, 0, -12, 0, 0 },
+				chest = { -14, 0, 0 },
+				right = { { 1.7, 0.7, -0.3 }, { 0.3, 0.2, -1 } },
+				left = { { -1.7, 0.7, -0.3 }, { -0.3, 0.2, -1 } },
+				rightFoot = { 0.45, -0.8, 1.3, 0, 0 },
+				leftFoot = { -0.45, -0.5, 1.6, 0, 0 },
 			},
 			{
 				t = 0.45,
 				body = { 0, -0.2, 0, -8, 0, 0 },
+				chest = { 0, 0, 0 },
 				rightFoot = { 0.5, -0.3, 0, 0, 0 },
 				leftFoot = { -0.5, 0.3, 0, 0, 0 },
 			},

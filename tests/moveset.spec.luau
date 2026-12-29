@@ -15,6 +15,8 @@ local LISTED = {
 	"vault_l",
 	"vault_r",
 	"hop",
+	"hop_l",
+	"hop_far",
 	"hop_land",
 	"push_off",
 	"roll_f",

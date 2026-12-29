@@ -125,6 +125,15 @@ function Traverse.point(perch: any): any
 	return nil
 end
 
+-- which of the three poses a flight has: long ones stretch, the others lead with one leg or the other. It follows from
+-- where the marker is, so everybody who watches picks the same one
+function Traverse.hop(x: number, z: number, far: number): string
+	if far > 17 then
+		return "hop_far"
+	end
+	return if math.floor(x / 5) % 2 == math.floor(z / 5) % 2 then "hop" else "hop_l"
+end
+
 Traverse.COYOTE, Traverse.BUFFER = 0.1, 0.12
 
 export type Air = {

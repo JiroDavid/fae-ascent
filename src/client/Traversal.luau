@@ -270,7 +270,8 @@ function hop(now: Now): boolean
 	end
 	Traversal.dust(now.root.Position - UP * Probe.stand(now.root, now.hum))
 	send("hop", to.at, to.arc.time)
-	begin(now, "hop", to.way, { foot = CFrame.lookAlong(to.at, to.way) }, to.arc, function(later)
+	local name = Traverse.hop(to.at.X, to.at.Z, (to.at - now.root.Position).Magnitude)
+	begin(now, name, to.way, { foot = CFrame.lookAlong(to.at, to.way) }, to.arc, function(later)
 		Traversal.dust(to.at)
 		stand(later, "hop_land")
 	end)
@@ -358,6 +359,11 @@ function Traversal.roll()
 	if player:GetAttribute("UIOpen") ~= true then
 		rollKeep = os.clock() + Dodge.BUFFER
 	end
+end
+
+-- the roll key was pressed a moment ago
+function Traversal.wants(): boolean
+	return os.clock() <= rollKeep
 end
 
 -- the jump key, true when it was one of these moves
@@ -477,9 +483,11 @@ function Traversal.step(now: Now, dt: number)
 		pushed = clock
 	end
 	if now.claims.finisher or now.claims.hurt then
-		if Traversal.busy() or tail then
+		if Traversal.busy() then
 			Traversal.stop(now.hum)
 		end
+		-- a finisher has its own way to face, so stop is not for the end of a landing
+		tail, marker = nil, nil
 		return
 	end
 	local t = tail
@@ -531,7 +539,7 @@ function Traversal.step(now: Now, dt: number)
 	if clock - looked >= LOOK then
 		looked = clock
 		local m = run
-		if player:GetAttribute("UIOpen") == true or now.carried or (m and m.name ~= "hop") then
+		if player:GetAttribute("UIOpen") == true or now.carried or (m and not m.arc) then
 			marker = nil
 		else
 			-- in flight it already shows where to go from the landing

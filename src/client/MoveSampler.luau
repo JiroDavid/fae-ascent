@@ -27,6 +27,8 @@ export type Move = {
 	clip: Clip.Clip?,
 	-- the way of the root in the space it starts in: seconds, x, y, z
 	travel: { { number } }?,
+	-- the clip is played the other way round
+	mirrored: boolean?,
 }
 
 local function read(name: string): any
@@ -60,15 +62,28 @@ local function pinOf(raw: any, length: number): { number }?
 	return nil
 end
 
+-- a flight that is not drawn yet borrows the one that is, so drawn and stand-in poses never mix
+local LIKE: { [string]: { name: string, mirrored: boolean } } = {
+	hop_l = { name = "hop", mirrored = true },
+	hop_far = { name = "hop", mirrored = false },
+}
+
 function MoveSampler.get(name: string, weapon: string?): Move
 	local size = SIZE[weapon or ""] or "base"
-	local key = `{name}:{size}`
+	-- the lute is in the left hand
+	local left = weapon == "lute"
+	local key = `{name}:{size}:{left}`
 	local found = made[key]
 	if found then
 		return found
 	end
 	local spec = MoveSet.moves[name]
 	local raw = (sized[size] and sized[size][name]) or base[name]
+	local like = LIKE[name]
+	if not raw and like then
+		raw = (sized[size] and sized[size][like.name]) or base[like.name]
+		left = left ~= like.mirrored
+	end
 	local move: Move
 	if raw then
 		local windows = {}
@@ -78,7 +93,7 @@ function MoveSampler.get(name: string, weapon: string?): Move
 				to = w.to,
 				target = w.target,
 				rotate = w.rotate,
-				at = Vector3.new(w.at[1], w.at[2], w.at[3]),
+				at = Vector3.new(if left then -w.at[1] else w.at[1], w.at[2], w.at[3]),
 			})
 		end
 		move = {
@@ -88,6 +103,7 @@ function MoveSampler.get(name: string, weapon: string?): Move
 			pin = if spec.pin then pinOf(raw, raw.length) else nil,
 			clip = Clip.decode(raw),
 			travel = raw.travel,
+			mirrored = left,
 		} :: Move
 	else
 		move = {
@@ -101,8 +117,23 @@ function MoveSampler.get(name: string, weapon: string?): Move
 	return move
 end
 
+-- the same pose seen in a mirror
+local function mirror(turns: ClipPlayer.Turns): ClipPlayer.Turns
+	local out: ClipPlayer.Turns = {}
+	for name, cf in turns do
+		local x, y, z, a, b, c, d, e, f, g, h, i = cf:GetComponents()
+		local other = if string.sub(name, 1, 5) == "Right"
+			then "Left" .. string.sub(name, 6)
+			elseif string.sub(name, 1, 4) == "Left" then "Right" .. string.sub(name, 5)
+			else name
+		out[other] = CFrame.new(-x, y, z, a, -b, -c, -d, e, f, -g, h, i)
+	end
+	return out
+end
+
 -- how far the clip itself has carried the root after t seconds
 function MoveSampler.travel(move: Move, t: number): Vector3
+	local side = if move.mirrored then Vector3.new(-1, 1, 1) else Vector3.one
 	local keys = move.travel
 	if not keys or #keys == 0 then
 		return Vector3.zero
@@ -111,11 +142,11 @@ function MoveSampler.travel(move: Move, t: number): Vector3
 	for _, key in keys do
 		if key[1] >= t then
 			local x = if key[1] > before[1] then math.clamp((t - before[1]) / (key[1] - before[1]), 0, 1) else 1
-			return Vector3.new(before[2], before[3], before[4]):Lerp(Vector3.new(key[2], key[3], key[4]), x)
+			return Vector3.new(before[2], before[3], before[4]):Lerp(Vector3.new(key[2], key[3], key[4]), x) * side
 		end
 		before = key
 	end
-	return Vector3.new(before[2], before[3], before[4])
+	return Vector3.new(before[2], before[3], before[4]) * side
 end
 
 -- t in seconds of the clip
@@ -123,7 +154,8 @@ function MoveSampler.turns(rig: Rig.Rig, name: string, t: number, weapon: string
 	local move = MoveSampler.get(name, weapon)
 	t = if move.loop then t % move.length else math.clamp(t, 0, move.length)
 	if move.clip then
-		return ClipPlayer.sample(move.clip, t)
+		local turns = ClipPlayer.sample(move.clip, t)
+		return if move.mirrored then mirror(turns) else turns
 	end
 	local stand = MoveSet.moves[name].stand
 	return Rig.solve(rig, Rig.sample(rig, stand, t, Rig.pose(rig, stand.keys[1])))
