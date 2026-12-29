@@ -91,6 +91,30 @@ return {
 		-- he stands still while the last blow hangs
 		assert(Enemy.travelled(attack, 1.3) == Enemy.travelled(attack, 1.9))
 	end,
+	["between the blows of a string he turns after you, without a jump"] = function()
+		local b, now = Enemy.new("bandit", 1, 0, 0, 0), 0
+		b.hurt, b.next = true, "string"
+		local x, z, jump = b.x, b.z, 0
+		local yaw = nil
+		for _ = 1, 60 * 6 do
+			now += FRAME
+			local s = sense(-6)
+			if b.state == "strike" or (b.attack == "string" and now - b.start > 0.75) then
+				-- he has walked round to the side
+				s.target.x, s.target.z = 5, -4
+				yaw = yaw or b.yaw
+			end
+			x, z = b.x, b.z
+			Enemy.step(b, s, now, FRAME)
+			if b.attack == "string" then
+				jump = math.max(jump, math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2))
+			elseif yaw then
+				break
+			end
+		end
+		assert(yaw and math.abs(b.yaw - yaw) > 0.5, "he goes on into the air")
+		assert(jump < 1, `he jumped {jump} studs in a frame`)
+	end,
 	["there is a clip for everything he can do, and its joints move with their turns"] = function()
 		local states = {
 			{ state = "idle" },

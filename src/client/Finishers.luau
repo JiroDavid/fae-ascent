@@ -243,7 +243,9 @@ local function mixed(a: { number }, b: { number }, x: number): { number }
 end
 local NONE = { 0, 0, 0 }
 
-local function standIn(pair: Pair, t: number): MobBody.Pose
+-- own: what the body does by itself. Somebody with limbs keeps them as they are when the keys say nothing about joints, and
+-- a person is never squashed
+local function standIn(pair: Pair, t: number, own: MobBody.Pose): MobBody.Pose
 	local keys: { any } = pair.entry.victim
 	local a, b = keys[1], keys[#keys]
 	for i = 1, #keys - 1 do
@@ -254,9 +256,9 @@ local function standIn(pair: Pair, t: number): MobBody.Pose
 	end
 	local x = if a == b then 1 else math.clamp((t - a.t) / math.max(b.t - a.t, 1e-3), 0, 1)
 	x = x * x * (3 - 2 * x)
-	local turns: { [string]: CFrame } = {}
-	for name, goal in b.joints do
-		local turn = mixed(a.joints[name] or NONE, goal, x)
+	local turns: { [string]: CFrame } = if b.joints then {} else own.turns
+	for name, goal in b.joints or {} do
+		local turn = mixed(a.joints and a.joints[name] or NONE, goal, x)
 		turns[name] = CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
 	end
 	local at, squash = mixed(a.at, b.at, x), mixed(a.squash, b.squash, x)
@@ -268,7 +270,7 @@ local function standIn(pair: Pair, t: number): MobBody.Pose
 			* middle
 			* spin(mixed(a.turn, b.turn, x))
 			* middle:Inverse(),
-		squash = Vector3.new(squash[1], squash[2], squash[3]),
+		squash = if pair.data.duel then Vector3.one else Vector3.new(squash[1], squash[2], squash[3]),
 	}
 end
 
@@ -293,7 +295,7 @@ function Finishers.victim(
 			goal.root += Vector3.new(0, 0, pair.throw - goal.root.Z)
 		end
 	else
-		goal = standIn(pair, t)
+		goal = standIn(pair, t, pose)
 	end
 	local turned = Traverse.ease(t, 0, b.meet)
 	local share = if clip then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)

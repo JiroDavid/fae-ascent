@@ -23,6 +23,8 @@ type Look = {
 	own: { [string]: { [string]: Color3 } },
 	-- a piece cut to this share of its length, from below, so the legs are seen
 	cut: { [string]: number },
+	-- pieces that belong to rounder limbs and would hang in the air
+	drop: { [string]: boolean },
 }
 local LOOKS: { [string]: Look } = {
 	bandit = {
@@ -30,7 +32,7 @@ local LOOKS: { [string]: Look } = {
 		shirt = rgb(100, 86, 71),
 		pants = rgb(54, 49, 47),
 		wear = {
-			"FaceSharp",
+			"FaceStern",
 			"Cowl",
 			"Harness",
 			"BuckleBelt",
@@ -58,6 +60,7 @@ local LOOKS: { [string]: Look } = {
 		},
 		own = { TatteredSkirt = { C1 = rgb(72, 62, 53), C2 = rgb(92, 78, 63) } },
 		cut = { TatteredSkirt = 0.5 },
+		drop = { Bracers_Metal = true },
 	},
 }
 
@@ -159,7 +162,7 @@ local function build(kind: string, look: Look): Folder?
 		local on, place = spot[1], CFrame.new(0, spot[2], 0)
 		for _, piece in worn:GetChildren() do
 			local weld = piece:FindFirstChildOfClass("Weld")
-			if piece:IsA("BasePart") and weld and weld.Part0 == part then
+			if piece:IsA("BasePart") and weld and weld.Part0 == part and not look.drop[piece.Name] then
 				-- the weave of the engine is as coarse as a body part and flickers when he moves
 				if piece.Material == Enum.Material.Fabric then
 					piece.Material = Enum.Material.SmoothPlastic
@@ -187,6 +190,12 @@ local function build(kind: string, look: Look): Folder?
 	end
 	model:Destroy()
 	worn:Destroy()
+	-- the lining of the hood, down to the brows
+	local lining = Instance.new("Part")
+	lining.Name, lining.Size, lining.Color = "Lining", Vector3.new(1.26, 0.46, 1.26), look.colours.C3
+	lining.Material = Enum.Material.SmoothPlastic
+	lining.TopSurface, lining.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	leave(folder, lining, "Head", CFrame.new(0, 0.46, 0))
 	sword(folder)
 	folder.Name = kind
 	folder:SetAttribute("Count", #folder:GetChildren())

@@ -719,6 +719,9 @@ function Enemy.waits(b: Brain, cut: boolean, now: number): boolean
 end
 
 -- how close the middle of a player may be to the middle of its body
+-- how far somebody with a string turns between two of its blows
+Enemy.REAIM = math.rad(50)
+
 function Enemy.gap(data: Mobs.Mob): number
 	return if data.duel then data.duel.room else data.radius + Enemy.AIR
 end
@@ -944,6 +947,25 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 			b.reach = s.room(fx, fz, Enemy.roomInside(b, fx, fz, far))
 		end
 		b.version += 1
+	end
+	local steps = attack.travel and attack.travel.steps
+	if b.locked and steps and target then
+		-- between the blows of a string he looks again, but turns only so far
+		for _, step in steps do
+			if step.from > attack.track and t >= step.from and b.last < step.from and step.from > steps[1].from then
+				local toward = Enemy.facing(target.x - b.x, target.z - b.z)
+				b.yaw = turned(b.yaw, toward, Enemy.REAIM)
+				local fx, fz = Enemy.look(b.yaw)
+				local distance = math.sqrt((target.x - b.x) ^ 2 + (target.z - b.z) ^ 2)
+				local done = Enemy.travelled(attack, t)
+				local left = (attack.travel :: any).distance * step.share
+				local far = math.clamp(distance - Enemy.gap(b.data), 0, left)
+				-- what is still to come is a share of the whole way, which is measured from where it would have begun
+				b.reach = s.room(fx, fz, Enemy.roomInside(b, fx, fz, far)) / step.share
+				b.fromX, b.fromZ = b.x - fx * b.reach * done, b.z - fz * b.reach * done
+				b.version += 1
+			end
+		end
 	end
 	if b.locked and attack.travel then
 		local fx, fz = Enemy.look(b.yaw)
