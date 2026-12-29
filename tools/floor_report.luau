@@ -1,6 +1,7 @@
 -- writes docs/BALANCE.md: the simulated players of tools/floor_sim on Floor 1, and the measures of the kits and enemies
 -- run with: lune run tools/floor_report.luau
 local fs = require("@lune/fs")
+local Hour = require("./first_hour")
 local Balance = require("../src/shared/Rules/Balance")
 local Items = require("../src/shared/Data/Items")
 local KitIndex = require("../src/shared/Data/KitIndex")
@@ -15,6 +16,70 @@ local Sim = require("./floor_sim")
 
 local SEEDS = 5
 local STYLES = { "careful", "average", "poor" }
+
+-- the first hour with the quests, prices and drops as they were before 2026-12-30
+local BEFORE = {
+	["follows the quests"] = {
+		["Longest stretch with nothing new, middle and worst"] = "5.5, 10.4 min",
+		["Players with a stretch over 5 minutes"] = "26 of 27",
+		["Level 3"] = "5 min",
+		["Level 5"] = "15 min",
+		["Level 6"] = "16 min",
+		["Level 7"] = "21 min",
+		["Level 8"] = "21 min",
+		["Level 9"] = "30 min",
+		["Level 10"] = "41 min",
+		["Levels 7 and 8 at the same moment"] = "27 of 27",
+		["Street Wanderer"] = "never",
+		["A weapon of iron"] = "7 min",
+		["Shadow Rogue"] = "22 min",
+		["Astral Knight"] = "never",
+		["A weapon of fae"] = "34 min",
+		["Celestial Coat"] = "57 min",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "16, 233, 478, 445, 875, 349",
+		["Coins earned, spent"] = "2147, 1977",
+	},
+	["only fights"] = {
+		["Longest stretch with nothing new, middle and worst"] = "7.1, 9.7 min",
+		["Players with a stretch over 5 minutes"] = "26 of 27",
+		["Level 3"] = "2 min",
+		["Level 5"] = "15 min",
+		["Level 6"] = "18 min",
+		["Level 7"] = "26 min",
+		["Level 8"] = "30 min",
+		["Level 9"] = "49 min",
+		["Level 10"] = "never",
+		["Levels 7 and 8 at the same moment"] = "0 of 27",
+		["Street Wanderer"] = "3 min",
+		["A weapon of iron"] = "10 min",
+		["Shadow Rogue"] = "23 min",
+		["Astral Knight"] = "51 min",
+		["A weapon of fae"] = "40 min",
+		["Celestial Coat"] = "never",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "3, 255, 690, 521, 456, 588",
+		["Coins earned, spent"] = "1869, 1211",
+	},
+	["explores"] = {
+		["Longest stretch with nothing new, middle and worst"] = "3.0, 3.4 min",
+		["Players with a stretch over 5 minutes"] = "0 of 27",
+		["Level 3"] = "7 min",
+		["Level 5"] = "14 min",
+		["Level 6"] = "19 min",
+		["Level 7"] = "41 min",
+		["Level 8"] = "43 min",
+		["Level 9"] = "48 min",
+		["Level 10"] = "never",
+		["Levels 7 and 8 at the same moment"] = "0 of 27",
+		["Street Wanderer"] = "9 min",
+		["A weapon of iron"] = "9 min",
+		["Shadow Rogue"] = "44 min",
+		["Astral Knight"] = "never",
+		["A weapon of fae"] = "55 min",
+		["Celestial Coat"] = "never",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "2, 217, 115, 115, 410, 465",
+		["Coins earned, spent"] = "1266, 801",
+	},
+} :: { [string]: { [string]: string } }
 
 local out: { string } = {}
 local function say(line: string?)
@@ -154,6 +219,34 @@ for _, style in STYLES do
 			lost / n,
 			worst
 		)
+	end
+end
+say()
+say("## The first hour")
+say()
+say(
+	"Written by `tools/first_hour.luau`: 27 players of each kind (nine races, three seeds), who fight like the average player."
+)
+say(
+	"New is whatever comes for the first time: a place, a person, an enemy, a quest taken or finished, a level, a skill, a"
+)
+say("rank, a weapon, an upgrade, armour, a keepsake, a thing in the bag. A fight with a boss is not a quiet stretch.")
+say()
+say("- Follows the quests: the whole story, then on to the fields.")
+say("- Only fights: never takes a quest, hunts in the best field for his level, goes home to forge.")
+say(
+	"- Explores: the nearest person or place he has not seen, all four islands, quests on the way, the story after that."
+)
+say()
+say("Before are the numbers of 2026-12-29, in the same simulation.")
+for _, style in Hour.STYLES do
+	say()
+	f("### %s", style)
+	say()
+	say("| | before | now |")
+	say("|---|---|---|")
+	for _, line in Hour.summary(Hour.all(style, 3)) do
+		f("| %s | %s | %s |", line.name, BEFORE[style][line.name], line.value)
 	end
 end
 say()

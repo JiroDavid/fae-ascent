@@ -16,7 +16,7 @@ local Shops: { [string]: Shop } = {
 			{ item = "iron_bar", price = 10 },
 			{ item = "copper_ore", price = 8 },
 			{ item = "slime_gel", price = 6 },
-			{ item = "street_wanderer", price = 45 },
+			{ item = "street_wanderer", price = 30 },
 			{ item = "stirrup_cup", price = 25 },
 			{ item = "belt_lantern", price = 40 },
 			{ item = "belt_tome", price = 150 },

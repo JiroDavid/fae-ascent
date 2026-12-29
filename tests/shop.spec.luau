@@ -56,7 +56,7 @@ return {
 		local p = rich(200)
 		assert(Shop.buy(p, "mira", "street_wanderer", 2, 5) == "owned")
 		assert(Shop.buy(p, "mira", "street_wanderer", 1, 5) == nil)
-		assert(Shop.buy(p, "mira", "street_wanderer", 1, 5) == "owned" and p.coins == 155)
+		assert(Shop.buy(p, "mira", "street_wanderer", 1, 5) == "owned" and p.coins == 170)
 	end,
 	["selling pays, but never for story items or more than there is"] = function()
 		local p = rich(0)

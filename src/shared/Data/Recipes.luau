@@ -48,12 +48,12 @@ for id, item in Items do
 	if item.kind == "weapon" and item.tier == "iron" then
 		make(id, "blacksmith", 10, 30, { iron_bar = 4, slime_gel = 5 })
 	elseif item.kind == "weapon" and item.tier == "fae" then
-		make(id, "blacksmith", 20, 150, { fae_dust = 5, wendigo_antler = 3, iron_bar = 4 })
+		make(id, "blacksmith", 20, 150, { fae_dust = 4, wendigo_antler = 2, iron_bar = 4 })
 	end
 end
 
-make("shadow_rogue", "elf_weaver", 30, 60, { wolf_pelt = 5, boar_tusk = 3 })
-make("astral_knight", "blacksmith", 31, 140, { oni_horn = 6, iron_bar = 6 })
+make("shadow_rogue", "elf_weaver", 30, 60, { wolf_pelt = 4, boar_tusk = 2, briar_seed = 3 })
+make("astral_knight", "blacksmith", 31, 140, { oni_horn = 3, iron_bar = 5 })
 make("celestial_coat", "elf_weaver", 32, 300, { bramble_thorn = 2, golem_heart = 1, fae_dust = 6 })
 
 make("pier_stew", "cook", 40, 2, { carrot = 1, river_fish = 1 })

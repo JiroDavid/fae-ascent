@@ -98,6 +98,8 @@ export type Result = {
 	stuck: string?,
 	profile: Progression.Profile,
 }
+-- something he meets, gets or can do for the first time
+export type News = { at: number, kind: string, id: string, level: number }
 
 local RUN = 30 -- studs a second on the road, between walking and sprinting
 local WINDING = 1.3
@@ -120,7 +122,7 @@ local function random(seed: number): () -> number
 	end
 end
 
-type Hero = {
+export type Hero = {
 	p: Progression.Profile,
 	style: Style,
 	roll: () -> number,
@@ -135,10 +137,29 @@ type Hero = {
 	fancy: boolean,
 	out: Result,
 	deaths: number,
+	-- goes to the smith and the counters without waiting for the quests that lead there
+	free: boolean?,
+	-- told whenever time has passed or something may have changed, see tools/first_hour
+	watch: ((Hero) -> ())?,
+	-- told of enemies and places as he comes to them
+	meet: ((Hero, string, string) -> ())?,
 }
+
+local function look(h: Hero)
+	if h.watch then
+		h.watch(h)
+	end
+end
+
+local function meet(h: Hero, kind: string, id: string)
+	if h.meet then
+		h.meet(h, kind, id)
+	end
+end
 
 local function tally(h: Hero)
 	h.out.purse[h.p.level] = h.out.purse[h.p.level] or h.p.coins
+	look(h)
 end
 
 local function life(h: Hero): number
@@ -155,6 +176,7 @@ local function pass(h: Hero, seconds: number)
 	h.row.seconds += seconds
 	h.hp = math.min(life(h), h.hp + life(h) * REGEN * seconds)
 	h.mana = Combat.regen(h.mana, seconds, pool(h), SkillTree.bonus(h.p.skills, "manaRegen"))
+	look(h)
 end
 
 local function go(h: Hero, x: number, z: number)
@@ -178,6 +200,7 @@ local function visit(h: Hero, npc: string)
 		go(h, at[1], at[2])
 		pass(h, TALK)
 	end
+	meet(h, "person", npc)
 end
 
 ---------------------------------------------------------------- one fight
@@ -232,6 +255,7 @@ local function fight(h: Hero, kind: string, count: number): boolean
 	end
 	local now = if boss then boss.wake else 1
 	pass(h, now)
+	meet(h, "enemy", kind)
 
 	while #foes > 0 do
 		now += STEP
@@ -495,6 +519,7 @@ local function tend(h: Hero)
 		local n = Stats.pointsLeft(p) % 5
 		Stats.spend(p, if n < 2 then "strength" elseif n < 4 then "vitality" else "spirit", 1)
 	end
+	look(h)
 end
 
 -- the best thing he owns goes into his hand and onto his back
@@ -516,6 +541,7 @@ local function dress(h: Hero)
 			end
 		end
 	end
+	look(h)
 end
 
 local function mine(h: Hero, id: string): boolean
@@ -568,7 +594,7 @@ local function worth(h: Hero, id: string): boolean
 	local item = recipe.makes and Items[recipe.makes]
 	if not item then
 		-- nobody feeds the last materials to a blade that is about to be put away
-		return not (Items[p.weapon.id].tier == "wood" and p.quests.done.shadow_at_gate)
+		return not (Items[p.weapon.id].tier == "wood" and (p.quests.done.shadow_at_gate or h.free))
 	end
 	if (item.level or 1) > p.level then
 		return false
@@ -610,9 +636,19 @@ local function wish(h: Hero)
 	end
 end
 
+-- whether a walk to the smith or Nimwe is worth it now
+local function wants(h: Hero): boolean
+	for id in Recipes do
+		if worth(h, id) then
+			return true
+		end
+	end
+	return false
+end
+
 local function errands(h: Hero)
 	local p = h.p
-	if h.style.tends and p.quests.done.shadow_at_gate then
+	if h.style.tends and (p.quests.done.shadow_at_gate or h.free) then
 		local ids = {}
 		for id in Recipes do
 			table.insert(ids, id)
@@ -637,10 +673,10 @@ local function errands(h: Hero)
 			end
 		end
 	end
-	if h.style.tends and p.quests.done.iron_over_wood then
+	if h.style.tends and (p.quests.done.iron_over_wood or h.free) then
 		local shop = if h.x < -3000 then "nimwe" else "mira"
 		local npc = if shop == "mira" then "cook" else "elf_weaver"
-		if shop == "mira" and p.armour == "" and p.coins >= 45 then
+		if shop == "mira" and p.armour == "" and p.coins >= Shop.price("mira", "street_wanderer") :: number then
 			visit(h, npc)
 			Shop.buy(p, shop, "street_wanderer", 1, 5)
 			dress(h)
@@ -652,7 +688,11 @@ local function errands(h: Hero)
 		end
 		if h.fancy then
 			local cup = if shop == "mira" then CUPS[1] else CUPS[2]
-			if p.quests.done.horns_in_the_cloister and (p.inventory[cup] or 0) == 0 and p.coins >= KEEP * p.level then
+			if
+				(p.quests.done.horns_in_the_cloister or (h.free and p.level >= 8))
+				and (p.inventory[cup] or 0) == 0
+				and p.coins >= KEEP * p.level
+			then
 				visit(h, npc)
 				Shop.buy(p, shop, cup, 1, 5)
 			end
@@ -668,6 +708,7 @@ local function hunt(h: Hero, kind: string, done: () -> boolean)
 	while not done() and not h.out.stuck do
 		go(h, area.x, area.z)
 		h.out.arrival[Map.hunts[kind]] = h.out.arrival[Map.hunts[kind]] or h.p.level
+		meet(h, "place", Map.hunts[kind])
 		while not done() do
 			local pack = if kind == "wolf" then math.max(WOLF_PACK, h.style.pull) else h.style.pull
 			if not fight(h, kind, if Mobs[kind].boss then 1 else math.min(pack, #Spawns[kind])) then
@@ -802,8 +843,8 @@ local function row(h: Hero, id: string): Row
 	return new
 end
 
--- day is a number of days since 1970, it decides the bounties. thrifty: buys only what the fights ask for
-function Sim.run(race: string, styleName: string, seed: number, day: number?, thrifty: boolean?): Result
+-- somebody new in the Central Plaza, a moment after choosing a race
+function Sim.hero(race: string, styleName: string, seed: number): Hero
 	local p = Progression.newProfile()
 	local style = Sim.STYLES[styleName]
 	assert(Race.choose(p, race, false))
@@ -838,8 +879,17 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?, th
 		row = nil :: any,
 		out = out,
 		deaths = 0,
-		fancy = not thrifty,
+		fancy = true,
 	}
+	return h
+end
+
+-- day is a number of days since 1970, it decides the bounties. thrifty: buys only what the fights ask for
+-- hero: somebody made by Sim.hero, with a watch over him
+function Sim.run(race: string, styleName: string, seed: number, day: number?, thrifty: boolean?, hero: Hero?): Result
+	local h = hero or Sim.hero(race, styleName, seed)
+	h.fancy = not thrifty
+	local p, style, out = h.p, h.style, h.out
 	local today = (day or 20816) * 86400
 	for _, id in Quest.ORDER do
 		local quest = Quests[id]
@@ -908,5 +958,10 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?, th
 	out.level, out.xp, out.coins, out.rank = p.level, p.xp, p.coins, p.skills.rank
 	return out
 end
+
+-- what a player does, for simulations of other kinds of player
+Sim.go, Sim.visit, Sim.pass, Sim.fight, Sim.hunt = go, visit, pass, fight, hunt
+Sim.tend, Sim.errands, Sim.gather, Sim.forge, Sim.handIn, Sim.row = tend, errands, gather, forge, handIn, row
+Sim.mine, Sim.wants = mine, wants
 
 return Sim
