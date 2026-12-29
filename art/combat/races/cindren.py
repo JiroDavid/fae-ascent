@@ -3,7 +3,7 @@
 A greatsword is hauled, never flicked: the hips go, the chest follows, the blade comes last and drags the body on.
 Blade is a Clip with four habits that keep a two-handed weapon honest, see there.
 """
-from math import cos, degrees, radians, sin
+from math import atan2, cos, degrees, pi, radians, sin
 
 import clip as C
 import rigmath as R
@@ -71,6 +71,7 @@ def _give(pose, u):
 
 HALF = {"chest": (1.0, 0.8, 0.5), "head": (0.6, 0.6, 0.6)}
 BUTT = C.butt("greatsword")
+LEGS = ("RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg")
 
 
 def _crowded(pose, u, deep):
@@ -88,6 +89,9 @@ def _crowded(pose, u, deep):
     for d, margin in ((0, 0.4), (0.7, 0.15), (1.1, 0.15), (1.45, 0.15), (BUTT, 0.12), (-0.9, 0.25), (-1.6, 0.25), (-2.4, 0.2)):
         at = hand.point((0, 0, d))
         bad += (45 if d < 0.5 else 60) * (inside(upper, HALF["chest"], at, margin) + inside(skull, HALF["head"], at, margin))
+    for box, half in pose.get("legs", ()):
+        for d in (0.5, 0.9, 1.3, BUTT):
+            bad += 60 * inside(box, half, hand.point((0, 0, d)), 0.14)
     far = R.size(R.sub(hand.point(R.c1("RightWrist")), upper.point(R.c0("RightShoulder")))) - 1.53
     bad += 45 * far * far if far > 0 else 0
     # nothing passes behind the shoulder on the inside
@@ -131,10 +135,11 @@ class Blade(Clip):
         self.deep.append((a, b))
         return self
 
-    def cut(self, start, hit, end, before, at, after, power=2.4, settle=2.6, mark=True, lead=0.0):
+    def cut(self, start, hit, end, before, at, after, power=2.4, settle=2.6, mark=True, lead=0.0, even=0):
         """before, at and after are (where the hand is, where the blade points). The tip gains speed all the way to `at`
         on frame hit, then runs out through after until frame end. lead is
-        the share of the way it covers at an even pace, for a blade that is already moving."""
+        the share of the way it covers at an even pace, for a blade that is already moving. even spreads the
+        roll of the blade over the stroke, for one that would snap round its own length where the stroke bends."""
         points = [*before, at, *after]
         n, steps = len(points) - 1, 60
         dense = []
@@ -164,14 +169,25 @@ class Blade(Clip):
         last = mid - gone((hit - start - 1) / (hit - start))
         while settle > 1 and (run[-1] - mid) * (1 - (1 - 1 / (end - hit)) ** settle) > last * 0.7:
             settle -= 0.05
-        push = R.mul(place(0)[2], side)
-        first = push
+        # which way the edge leads in every frame, told as a roll on a blade carried along the stroke
+        strokes = [place(gone((f - start) / (hit - start))) for f in range(start, hit + 1)]
+        carried, rolls = [R.mul(strokes[0][2], side)], [0.0]
+        for (_, old, _), (_, new, edge) in zip(strokes, strokes[1:]):
+            v = _carried(old, carried[-1], new)
+            v = R.unit(R.sub(v, R.mul(new, R.dot(v, new))))
+            carried.append(v)
+            turn = atan2(R.dot(R.cross(v, R.mul(edge, side)), new), R.dot(v, R.mul(edge, side)))
+            rolls.append(rolls[-1] + (turn - rolls[-1] + pi) % (2 * pi) - pi)
+        for _ in range(even):
+            rolls = [rolls[0], *((a + 2 * b + c) / 4 for a, b, c in zip(rolls, rolls[1:], rolls[2:])), rolls[-1]]
+        leads = [R.add(R.mul(v, cos(t)), R.mul(R.cross(aim, v), sin(t))) for v, t, (_, aim, _) in zip(carried, rolls, strokes)]
+        push = first = leads[0]
         for f in range(start, end + 1):
             length = gone((f - start) / (hit - start)) if f <= hit else \
                 mid + (run[-1] - mid) * (1 - (1 - (f - hit) / (end - hit)) ** settle)
             p, a, edge = place(length)
             if f <= hit:
-                push = R.mul(edge, side)
+                push = leads[f - start]
             elif R.dot(edge, push) > 0.5:
                 push = R.unit(R.add(push, edge))
             self.key(f, "linear", pin=True, right=(p, a, push))
@@ -231,7 +247,7 @@ class Blade(Clip):
                         # before and after a stroke the hand keeps the turn it needs for it, or the blade would roll over
                         for start, first, end, last in self.rolls:
                             if start - 9 <= frame < start:
-                                value = (*value, first)
+                                value = (*value[:2], first)
                             elif end < frame <= end + 32:
                                 value = (*value[:2], last)
                     value = (R.add(value[0], _sample(hips, frame)[:3]), *value[1:])
@@ -259,6 +275,9 @@ class Blade(Clip):
         poses = []
         for f in range(0, self.length + self.STEP + 1, self.STEP):
             pose = self.sample(min(f, self.length), bare=True)
+            # turning the chest does not move the legs, so once is enough
+            body = R.forward(R.solve(pose, {}, {}))
+            pose["legs"] = [(body[part], tuple(s / 2 for s in R.SIZES[part])) for part in LEGS]
             poses.append((pose, any(a <= f <= b for a, b in self.deep)))
         n = len(poses)
         room = [[0.0] * 6 for _ in range(n)]
@@ -761,7 +780,7 @@ def q():
     c.cut(17, 25, 33,
           [((-0.85, 0.7, -0.6), (-0.8, 0.32, 0.5)), ((-1.0, 0.6, -0.8), (-0.99, 0.12, -0.05)), ((-0.3, 0.6, -1.3), (-0.62, 0.14, -0.77))],
           ((1.8, 0.7, -1.4), (0.76, 0.07, -0.64)),
-          [((2.0, 0.6, -0.55), (0.97, 0.03, -0.02)), ((2.15, 0.65, 0.55), (0.6, -0.12, 0.8))], power=2.1, lead=0.08)
+          [((2.0, 0.6, -0.55), (0.97, 0.03, -0.02)), ((2.15, 0.65, 0.55), (0.6, -0.12, 0.8))], power=2.1, lead=0.08, even=6)
     c.mark("trail_on", 19)
     c.key(24, "in", hips=(0.1, -1.25, -0.78, -12, -8, 3))
     c.key(25, "in", chest=(-24, -24, 13), head=(2, 6, -2))
@@ -803,7 +822,7 @@ def e():
     c.cut(33, 44, 53,
           [((0.95, 0.05, 0.65), (0.3, -0.36, 0.87)), ((1.35, -0.1, -0.1), (0.95, -0.5, 0.2)), ((1.65, -0.1, -0.95), (0.86, -0.5, -0.4))],
           ((2.05, 0.6, -1.55), (0.62, 0.52, -0.6)),
-          [((1.6, 1.35, -1.3), (0.42, 0.74, -0.5)), ((0.85, 1.85, -0.55), (0.06, 0.93, 0.36))], power=4.8, settle=2.2, lead=0.28)
+          [((1.6, 1.35, -1.3), (0.42, 0.74, -0.5)), ((0.85, 1.85, -0.55), (0.06, 0.93, 0.36))], power=4.8, settle=2.2, lead=0.28, even=6)
     c.mark("scrape", 35)
     c.bury(31, 41)
     c.mark("trail_on", 36)
@@ -845,7 +864,7 @@ def r():
     c.cut(33, 42, 52,
           [((0.45, 0.75, -1.55), (-0.14, 0.98, -0.06)), ((0.4, 0.8, -1.55), (0.08, 0.55, -0.83)), ((0.9, 0.5, -1.4), (0.5, -0.05, -0.86)), ((1.6, 0.9, -0.8), (0.95, 0.2, -0.2))],
           ((2.0, 1.35, 0.15), (0.86, 0.48, 0.18)),
-          [((2.0, 1.75, 0.45), (0.6, 0.68, 0.45)), ((2.0, 1.7, 0.5), (0.42, 0.66, 0.65))], power=1.8)
+          [((2.0, 1.75, 0.45), (0.6, 0.68, 0.45)), ((2.0, 1.7, 0.5), (0.42, 0.66, 0.65))], power=1.8, even=6)
     c.mark("trail_on", 36)
     c.key(35, grip=1)
     c.key(41, "inout", grip=0)
