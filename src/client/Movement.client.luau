@@ -14,6 +14,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local Dodge = require(Shared.Rules.Dodge)
 local Status = require(Shared.Rules.Status)
+local Sprint = require(Shared.Rules.Sprint)
 local Traverse = require(Shared.Rules.Traverse)
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
@@ -161,6 +162,8 @@ local turning = false
 -- the wall he pushes against on foot: where the free hand lies on it, and how much
 local brace: { at: Vector3, into: Vector3 }? = nil
 local braced = 0
+-- seconds the stick of a phone has been pushed all the way
+local pushed = 0
 local HAND_ON, REACH_ON = 0.9, 1.45
 -- seconds in the wall run or glide
 local holdTime = 0
@@ -546,7 +549,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if braced <= 0 then
 		brace = nil
 	end
-	local sprinting = sprint:GetState() == true and moving and not exhausted and not wall
+	local far = false
+	pushed, far = Sprint.push(pushed, if touch() then move.Magnitude else 0, dt)
+	local sprinting = (sprint:GetState() == true or far) and moving and not exhausted and not wall
 	-- a heavy swing holds you back, and so does a hard landing until its hand has left the ground
 	local down = once
 	local open = if down and down.name == "land_heavy" then MoveSampler.get("land_heavy", weaponNow()).open else nil

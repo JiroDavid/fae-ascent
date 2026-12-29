@@ -109,8 +109,10 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 		end
 		return if pad then { { code = Enum.KeyCode.Thumbstick1 } } else { { text = "W A S D" } }, "Walk"
 	elseif id == "sprint" then
-		-- a phone has no button for it yet
-		return if on == "touch" then nil else keys({ "Movement", "Sprint" }), "Hold while you walk to sprint"
+		if on == "touch" then
+			return {}, "Push the stick all the way and keep it there to sprint"
+		end
+		return keys({ "Movement", "Sprint" }), "Hold while you walk to sprint"
 	elseif id == "vault" then
 		if on == "touch" then
 			return {}, "Walk at the low wall and tap jump"

@@ -51,6 +51,11 @@ A keyboard and a phone borrow nothing: their prompts stay up in a fight, so on a
 
 The bag and the menu have a button; the skill tree, attributes, quests and map are reached from there with L1 and R1.
 
+## Sprint on a phone
+
+There is no button for it: the thumbstick pushed all the way (95%) for 0.35 seconds is a sprint, until it comes back
+under 80%. It costs the same stamina and ends the same way when that runs out. The rule is `Rules/Sprint.luau`.
+
 ## Keys that Roblox keeps
 
 | Key | What Roblox does | In the game |
@@ -81,3 +86,4 @@ Only a gamepad in hand can show these; the tests check the rule and the lists, n
 1. That a press on a prompt never sets off the skill as well, in either order (0.15 seconds of care on both sides).
 2. That X, Y and D-pad up show the right picture on the prompt.
 3. That closing a window with B does not cast the skill on B.
+4. That a thumb on a real phone reaches 95% without trying, and does not sprint when it only wants to walk.
