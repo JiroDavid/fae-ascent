@@ -1,6 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Keepsakes = require(Shared.Data.Keepsakes)
+local KitDress = require(Shared.KitDress)
 local Outfits = require(Shared.Data.Outfits) :: any
 local NpcRigService = require(script.Parent.NpcRigService)
 
@@ -11,17 +12,7 @@ end)
 
 local Wardrobe = {}
 
-local function rgb(c: { number }): Color3
-	return Color3.fromRGB(c[1], c[2], c[3])
-end
-
-local function palette(from: { [string]: { number } }): { [string]: Color3 }
-	local out = {}
-	for name, c in from do
-		out[name] = rgb(c)
-	end
-	return out
-end
+local rgb = KitDress.rgb
 
 -- an empty folder on the body for pieces of the kit, the one from before is gone
 local function rack(char: Model, name: string): Folder
@@ -43,16 +34,7 @@ function Wardrobe.belt(char: Model, id: string)
 	if not belt then
 		return
 	end
-	local hang = belt.hang
-	NpcRigService.dress(
-		char,
-		folder,
-		belt.piece,
-		palette(belt.colours),
-		if hang
-			then { part = hang.part, at = Vector3.new(hang.at[1], hang.at[2], hang.at[3]), scale = hang.scale }
-			else nil
-	)
+	KitDress.belt(NpcRigService.kit(), char, folder, id)
 	local flame = if belt.light then folder:FindFirstChild(belt.piece .. "_Glow") else nil
 	if flame then
 		local light = Instance.new("PointLight")
@@ -124,9 +106,7 @@ function Wardrobe.apply(player: Player, char: Model): boolean
 				hand.Color = original.HeadColor
 			end
 		end
-		for _, piece in kit.wear do
-			NpcRigService.dress(char, folder, piece, palette(kit.colours))
-		end
+		KitDress.outfit(NpcRigService.kit(), char, folder, outfit.item)
 	end
 	return ok
 end

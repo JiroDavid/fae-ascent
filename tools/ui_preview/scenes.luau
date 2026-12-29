@@ -199,6 +199,11 @@ screen("bag", "Bag")
 screen("bag_items", "Bag", function(stage)
 	stage.tap("Items")
 end)
+screen("bag_looks", "Bag", function(stage)
+	stage.tap("Looks")
+end, function(p)
+	p.inventory.belt_lantern, p.inventory.outfit_bridge, p.inventory.temper_dew = 1, 1, 1
+end)
 screen("skills", "Skills")
 screen("skill_pick", "Skills", function(stage)
 	for id, skill in stage.shared("Data/Skills") do
@@ -247,6 +252,37 @@ for name, npc in { talk = "elf_weaver", smith = "blacksmith", shop = "cook" } do
 			end
 		end,
 	}
+end
+
+-- what a keeper sells or makes, with the last row open: render.py warns about words that are cut off
+for _, npc in { "blacksmith", "elf_weaver", "cook", "tamsin", "selune" } do
+	for _, page in { "Buy", "Make" } do
+		scenes.list[`{page}_{npc}`] = {
+			scripts = ALL,
+			attributes = FIGHT,
+			act = function(stage)
+				send(stage, function(p)
+					p.level = 7
+				end)
+				stage.remote("Dialogue").OnClientEvent:Fire(npc)
+				stage.wait(0.1)
+				if stage.gui:FindFirstChild(page, true) then
+					stage.tap(page)
+				end
+				stage.wait(0.1)
+				local rows = {}
+				for _, o in stage.gui:GetDescendants() do
+					if o.Name == "Pick" then
+						table.insert(rows, o)
+					end
+				end
+				if #rows > 1 then
+					rows[#rows].Activated:Fire()
+				end
+				stage.wait(0.1)
+			end,
+		}
+	end
 end
 
 screen("hero", "Hero")

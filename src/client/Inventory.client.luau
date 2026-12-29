@@ -194,7 +194,10 @@ local note = lineOf(if compact then 20 else 40, {
 	TextWrapped = true,
 	TextYAlignment = Enum.TextYAlignment.Top,
 })
-local noteAt = note.Position
+local noteAt, aboutAt, aboutSize = note.Position, about.Position, about.Size
+if compact then
+	stage.Position, stage.Size = UDim2.fromOffset(0, 48), UDim2.new(0, 104, 1, -98)
+end
 local use = Theme.button(side, "go", {
 	Name = "Equip",
 	AnchorPoint = Vector2.new(0, 1),
@@ -222,13 +225,21 @@ local function describe(p: Progression.Profile)
 	if not id then
 		return
 	end
-	if not compact then
-		ItemPicture(stage, id, { Size = UDim2.fromScale(1, 1) })
+	local item = Items[id]
+	local keepsake = item.kind == "outfit" or item.kind == "belt" or item.kind == "temper"
+	-- on a phone only what is bought for its looks gets the room of the three blades
+	stage.Visible = not compact or keepsake
+	if stage.Visible then
+		ItemPicture(stage, id, { Size = UDim2.fromScale(1, 1) }, true)
 		Theme.border(stage, Theme.line, 1)
 	end
-	local item = Items[id]
 	title.Text = if p.weapon.id == id then Look.weaponName(p) or item.name else item.name
 	about.Text = item.description
+	-- there the words go beside the picture
+	local beside = compact and keepsake
+	about.Position = if beside then UDim2.fromOffset(114, 46) else aboutAt
+	about.Size = if beside then UDim2.new(1, -114, 1, -96) else aboutSize
+	note.Visible = not beside
 	local isWeapon = item.kind == "weapon"
 	use.Visible = isWeapon
 	for _, bar in bars do
@@ -247,7 +258,7 @@ local function describe(p: Progression.Profile)
 				`{math.round((item.health or 0) * 100)}% more health, {math.round((item.guard or 0) * 100)}% less damage taken`
 			use.Text = if p.armour == id then "Take off" elseif ready then "Wear" else `From level {item.level}`
 			use.Visible = wear ~= nil
-		elseif item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" then
+		elseif keepsake then
 			kind.Text = TABS[tab].kinds[item.kind]
 			note.Text = if item.kind == "temper"
 				then "Colours the edge and the trail of any weapon you hold, and gives it this name"

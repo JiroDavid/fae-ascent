@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local Looks = require(ReplicatedStorage.Shared.Data.NpcLooks) :: any
 local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
+local KitDress = require(ReplicatedStorage.Shared.KitDress)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Townsfolk = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Weapons = require(script.Parent.Parent.Map.Weapons)
@@ -35,54 +36,19 @@ function NpcRigService.onTalk(fn: (string, Player) -> ())
 	talkHandler = fn
 end
 
-type MatLook = { mat: Enum.Material, refl: number? }
-local MATERIAL: { [string]: MatLook } = {
-	C1 = { mat = Enum.Material.Fabric },
-	C2 = { mat = Enum.Material.Fabric },
-	C3 = { mat = Enum.Material.Fabric },
-	Wrap = { mat = Enum.Material.Fabric },
-	Fur = { mat = Enum.Material.Fabric },
-	Leather = { mat = Enum.Material.Leather },
-	Metal = { mat = Enum.Material.Metal },
-	Trim = { mat = Enum.Material.Metal, refl = 0.05 },
-	Wood = { mat = Enum.Material.Wood },
-	Hair = { mat = Enum.Material.SmoothPlastic },
-	Skin = { mat = Enum.Material.SmoothPlastic },
-	Paper = { mat = Enum.Material.SmoothPlastic },
-	Ink = { mat = Enum.Material.SmoothPlastic },
-	Eye = { mat = Enum.Material.SmoothPlastic, refl = 0.1 },
-	Blush = { mat = Enum.Material.SmoothPlastic },
-	Horn = { mat = Enum.Material.SmoothPlastic, refl = 0.04 },
-	Coral = { mat = Enum.Material.SmoothPlastic },
-	Glow = { mat = Enum.Material.Neon },
-}
-local FALLBACK: { [string]: Color3 } = {
-	C1 = Color3.fromRGB(200, 200, 204),
-	C2 = Color3.fromRGB(120, 120, 126),
-	C3 = Color3.fromRGB(60, 60, 66),
-	Leather = Color3.fromRGB(70, 52, 40),
-	Metal = Color3.fromRGB(110, 110, 116),
-	Trim = Color3.fromRGB(192, 146, 70),
-	Wrap = Color3.fromRGB(226, 222, 214),
-	Hair = Color3.fromRGB(60, 44, 34),
-	Fur = Color3.fromRGB(236, 228, 212),
-	Wood = Color3.fromRGB(87, 72, 58),
-	Paper = Color3.fromRGB(240, 236, 226),
-	Glow = Color3.fromRGB(255, 214, 120),
-	Ink = Color3.fromRGB(28, 24, 28),
-	Eye = Color3.fromRGB(60, 70, 90),
-	Skin = Color3.fromRGB(230, 200, 170),
-	Blush = Color3.fromRGB(236, 150, 140),
-	Horn = Color3.fromRGB(58, 44, 40),
-	Coral = Color3.fromRGB(96, 150, 226),
-}
 local HOME_ROOT: { [string]: string } = { forge = "ForgeVibe", moon = "MoonVibe", elder = "ElderVibe" }
 
+-- the pieces of the outfit kit by name. Whoever asks while they are on their way waits for the same ones
 local kit: { [string]: MeshPart }? = nil
+local loading = false
 local function loadKit(): { [string]: MeshPart }
+	while loading do
+		task.wait()
+	end
 	if kit then
 		return kit
 	end
+	loading = true
 	local found: { [string]: MeshPart } = {}
 	local ok, model = pcall(function()
 		return InsertService:LoadAsset(KIT)
@@ -93,87 +59,20 @@ local function loadKit(): { [string]: MeshPart }
 				found[d.Name] = d
 			end
 		end
+		KitDress.publish(found)
 	else
 		warn("NpcRig: outfit kit did not load: " .. tostring(model))
 	end
-	kit = found
+	kit, loading = found, false
 	return found
 end
+NpcRigService.kit = loadKit
 
-local function quiet(p: BasePart)
-	p.Anchored = false
-	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-	p.Massless = true
+local quiet, weld, restRatio = KitDress.quiet, KitDress.weld, KitDress.restRatio
+
+local function dressPiece(model: Model, folder: Instance, piece: string, colours: { [string]: Color3 }): boolean
+	return KitDress.piece(loadKit(), model, folder, piece, colours)
 end
-
-local function weld(to: BasePart, p: BasePart)
-	local w = Instance.new("Weld")
-	w.Part0, w.Part1 = to, p
-	w.C0 = to.CFrame:ToObjectSpace(p.CFrame)
-	w.Parent = p
-end
-
--- a point given in Roblox body space of the rest pose, moved onto part P of this (possibly scaled) rig
-local function restRatio(P: BasePart, name: string): (Vector3, Vector3)
-	local r = KitData.rest[name]
-	local c = Vector3.new(r[1], r[2], r[3])
-	local s = Vector3.new(r[4], r[5], r[6])
-	return c, P.Size / s
-end
-
--- a piece that hangs somewhere else than it was made for: the part, the middle of its first mesh there, and its scale
-export type Hang = { part: string, at: Vector3, scale: number }
-
-local function dressPiece(
-	model: Model,
-	folder: Instance,
-	piece: string,
-	colours: { [string]: Color3 },
-	hang: Hang?
-): boolean
-	local meshes = KitData.pieces[piece]
-	if not meshes then
-		warn("NpcRig: no kit piece " .. piece)
-		return false
-	end
-	local placed = false
-	local parts = loadKit()
-	for _, m in meshes do
-		local mat: string, partName: string = m[1], m[2]
-		local source = parts[piece .. "__" .. mat .. "__" .. partName]
-		local onto = if hang then hang.part else partName
-		local P = model:FindFirstChild(onto) :: BasePart?
-		if source and P then
-			local c, ratio = restRatio(P, onto)
-			local at, scale = Vector3.new(m[3], m[4], m[5]), 1
-			if hang then
-				local first = meshes[1]
-				scale = hang.scale
-				at = hang.at + (at - Vector3.new(first[3], first[4], first[5])) * scale
-			end
-			local offset = (at - c) * ratio
-			local p = source:Clone()
-			p:ClearAllChildren()
-			p.Name = piece .. "_" .. mat
-			p.TextureID = ""
-			p.Size = Vector3.new(m[6], m[7], m[8]) * ratio * scale
-			p.CFrame = P.CFrame * CFrame.new(offset)
-			local look = MATERIAL[mat] or MATERIAL.C1
-			p.Material = look.mat
-			p.Reflectance = look.refl or 0
-			p.Color = colours[mat] or FALLBACK[mat] or Color3.new(1, 1, 1)
-			p.CastShadow = mat ~= "Glow" and mat ~= "Ink" and mat ~= "Eye" and mat ~= "Blush" and mat ~= "Paper"
-			quiet(p)
-			weld(P, p)
-			p.Parent = folder
-			placed = true
-		end
-	end
-	return placed
-end
-
--- players wear keepsakes from the same kit, see Wardrobe
-NpcRigService.dress = dressPiece
 
 local function rad3(a: { number }): CFrame
 	return CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))

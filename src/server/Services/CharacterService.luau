@@ -13,6 +13,7 @@ local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
+local NpcRigService = require(script.Parent.NpcRigService)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
 
 local VIOLET = Color3.fromRGB(150, 70, 255)
@@ -218,6 +219,8 @@ local function dress(player: Player, char: Model)
 end
 
 function CharacterService.start()
+	-- the shops show the outfits on the body of whoever looks, so the kit is needed before anybody buys one
+	task.spawn(NpcRigService.kit)
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(char)
 			task.defer(dress, player, char)

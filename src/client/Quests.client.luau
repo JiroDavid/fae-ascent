@@ -1,6 +1,7 @@
 --!strict
 -- the objective line, the quest log (Y) and the sheet of whoever is spoken to: talk, buy, sell, make. Off while the main game is about map design
 -- (Features.Quests); the quest NPCs then talk through NpcTalk.client like everyone else.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -53,6 +54,12 @@ type Counter = {
 	pages: { Page },
 	page: Page,
 	mark: (number) -> (),
+	-- the row that is open and how high it is, and where every row began when the list was last written
+	open: string?,
+	-- the first row opens by itself, so it shows that rows can be opened. A phone has no room for that
+	fresh: boolean,
+	tops: { [string]: number },
+	high: number,
 }
 local counters: { [string]: Counter } = {}
 local talking: Counter? = nil
@@ -254,6 +261,12 @@ function pages.Make(c, p, add)
 	return if #recipes == 0 then "I have nothing more to make for you today." else Npcs[c.npc].greeting
 end
 
+-- another page begins at its top, with nothing chosen
+local function leaf(c: Counter, page: Page)
+	c.page, c.open, c.fresh = page, nil, not c.sheet.compact
+	c.list.CanvasPosition = Vector2.zero
+end
+
 local function show()
 	local p, c = character, talking
 	if not (p and c) then
@@ -263,14 +276,57 @@ local function show()
 	local at = c.list.CanvasPosition
 	Rows.clear(c.list)
 	local order = 0
+	local top, tops = 0, {}
+	local focus = GuiService.SelectedObject
+	local owner = focus and focus:IsDescendantOf(c.list) and focus.Parent
+	local wasRow, wasButton = owner and owner.Name, focus and focus.Name
 	c.words.Text = pages[c.page](c, p, function(row)
 		order += 1
-		Rows.add(c.list, order, row)
+		local name = row.title
+		if row.item and c.page ~= "Sell" then
+			if c.fresh then
+				c.open, c.fresh = name, false
+			end
+			row.open = c.open == name
+			row.pick = function()
+				local before, y = c.tops[name] or 0, c.list.CanvasPosition.Y
+				c.open = if c.open == name then nil else name
+				show()
+				-- a row above may have closed: the pressed one stays under the finger, and all of it is on the page
+				local size = c.words.AbsoluteSize.Y / c.words.Size.Y.Offset
+				local now = c.tops[name] or 0
+				y += (now - before) * size
+				if c.open then
+					y = math.min(math.max(y, (now + c.high + 6) * size - c.list.AbsoluteSize.Y), now * size)
+				end
+				local to = Vector2.new(0, math.max(0, y))
+				c.list.CanvasPosition = to
+				-- the page may still have its old length here and refuse to go that far
+				task.defer(function()
+					c.list.CanvasPosition = to
+				end)
+			end
+		end
+		local box = Rows.add(c.list, order, row)
+		tops[name] = top
+		top += box.Size.Y.Offset + 6
+		if row.open then
+			c.high = box.Size.Y.Offset
+		end
 	end)
+	c.tops = tops
 	if order == 0 then
 		Rows.heading(c.list, 1, "Nothing here today")
 	end
 	c.list.CanvasPosition = at
+	-- the list is new, somebody with a gamepad is still where he was
+	local again = wasRow and c.list:FindFirstChild(wasRow)
+	local button = again
+		and wasButton
+		and (again:FindFirstChild(wasButton) or again:FindFirstChildWhichIsA("GuiButton"))
+	if button and button:IsA("GuiObject") then
+		GuiService.SelectedObject = button
+	end
 	c.mark(table.find(c.pages, c.page) or 1)
 end
 
@@ -314,15 +370,17 @@ local function counterOf(npc: string): Counter
 			TextSize = 16,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}),
-		list = Rows.list(sheet.body, UDim2.fromOffset(0, high + 4), UDim2.new(1, 8, 1, -high - 4)),
+		list = Rows.list(sheet.body, UDim2.fromOffset(0, high + 4), UDim2.new(1, 8, 1, -high - 4), sheet.size.X - 6),
 		pages = list,
 		page = "Talk",
 		mark = function() end,
+		fresh = false,
+		tops = {},
+		high = 0,
 	}
 	if #list > 1 then
 		c.mark = Screens.tabs(sheet, list :: any, function(i: number)
-			c.page = c.pages[i]
-			c.list.CanvasPosition = Vector2.zero
+			leaf(c, c.pages[i])
 			show()
 		end)
 	end
@@ -337,7 +395,7 @@ end
 
 ---------------------------------------------------------------- the log
 local log = Screens.sheet(gui, "Quests", Vector2.new(700, 480))
-local logList = Rows.list(log.body, UDim2.new(), UDim2.new(1, 8, 1, 0))
+local logList = Rows.list(log.body, UDim2.new(), UDim2.new(1, 8, 1, 0), log.size.X - 6)
 local logPage = 1
 local markLog: (number) -> ()
 local function writeLog()
@@ -557,7 +615,8 @@ Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 		return
 	end
 	local c = counterOf(npc)
-	c.page, talking = "Talk", c
+	talking = c
+	leaf(c, "Talk")
 	local lines = NpcLines.named[npc]
 	if lines and #lines > 0 then
 		c.greeting = lines[math.random(#lines)]
@@ -571,7 +630,7 @@ Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 	end
 	if jobs == 0 and #c.pages > 1 then
 		local bench = c.shop ~= nil and Shops[c.shop].bench == true
-		c.page = if bench then "Make" else c.pages[2]
+		leaf(c, if bench then "Make" else c.pages[2])
 	end
 	show()
 	Screens.show(c.sheet.window, false, whereIs(npc))

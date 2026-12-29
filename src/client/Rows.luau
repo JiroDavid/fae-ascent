@@ -20,11 +20,15 @@ export type Row = {
 	-- no action means the button is flat and says why
 	act: (() -> ())?,
 	faded: boolean?,
+	-- a press beside the button opens the row: a large picture that turns, and every word of the text
+	open: boolean?,
+	pick: (() -> ())?,
 }
 
 local Rows = {}
 
-function Rows.list(parent: Instance, position: UDim2, size: UDim2): ScrollingFrame
+-- wide: how much room a row has, for lists whose text may take more than one line
+function Rows.list(parent: Instance, position: UDim2, size: UDim2, wide: number?): ScrollingFrame
 	local list = make("ScrollingFrame", {
 		Name = "List",
 		Active = true,
@@ -39,6 +43,7 @@ function Rows.list(parent: Instance, position: UDim2, size: UDim2): ScrollingFra
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Size = size,
 	}, parent)
+	list:SetAttribute("Wide", wide)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 2),
@@ -68,14 +73,27 @@ function Rows.heading(list: ScrollingFrame, order: number, text: string)
 	return h
 end
 
+-- letters of a line that is this wide. Measured too narrow on purpose: an empty end is better than a word cut off
+local function lines(text: string, size: number, letter: number, wide: number): number
+	return math.max(1, math.ceil(#text / math.max(8, wide / (size * letter) - 3)))
+end
+
 function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
-	local lines = 0
-	for _, line in { row.about, row.note } do
-		if line then
-			lines += 1
-		end
-	end
-	local high = math.max(if row.button then 54 else 44, 28 + lines * 19 + (if row.progress then 10 else 0))
+	local open = row.open == true
+	local wide = (list:GetAttribute("Wide") or 620) :: number
+	-- an open row shows its picture large, on a phone a little less so
+	local well = if open and row.item then (if Theme.small() then 104 else 150) else 54
+	local left = if row.item then well + 12 elseif row.glyph then 58 else 14
+	local right = if row.button then 132 else 10
+	local room = wide - left - right
+	-- what it costs must always be readable, the story behind it only once somebody asks
+	local about = if row.about and open then lines(row.about, 14, 0.54, room) else 1
+	local note = if row.note then lines(row.note, 15, 0.45, room) else 1
+	local total = 20
+		+ (if row.about then about * 18 + 1 else 0)
+		+ (if row.note then note * 18 + 1 else 0)
+		+ (if row.progress then 10 else 0)
+	local high = math.max(if row.button then 54 else 44, total + 8, if open and row.item then well + 6 else 0)
 	local box = make("Frame", {
 		Name = row.title,
 		BackgroundColor3 = if row.faded then Theme.panel else Theme.light,
@@ -83,17 +101,15 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, high),
 	}, list)
-	Theme.border(box, Theme.line, 1)
-	local left = 14
+	Theme.border(box, if open then Theme.accent else Theme.line, if open then 2 else 1)
 	if row.item then
-		local well = make("Frame", {
+		local stage = make("Frame", {
 			BackgroundColor3 = Theme.well,
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(0, 0),
-			Size = UDim2.new(0, 54, 1, 0),
+			Size = UDim2.new(0, well, 1, 0),
 		}, box)
-		ItemPicture(well, row.item, { Size = UDim2.fromScale(1, 1) })
-		left = 66
+		ItemPicture(stage, row.item, { Size = UDim2.fromScale(1, 1) }, open)
 	elseif row.glyph then
 		local at = make("Frame", {
 			BackgroundTransparency = 1,
@@ -102,10 +118,7 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 		}, box)
 		Theme.diamond(at, UDim2.fromScale(0.5, 0.5), 38, if row.faded then Theme.line else Theme.ink)
 		Glyph.draw(at, row.glyph, 17, Theme.light, if row.faded then Theme.line else Theme.ink)
-		left = 58
 	end
-	local right = if row.button then 132 else 10
-	local total = 20 + lines * 19 + (if row.progress then 10 else 0)
 	local y = (high - total) / 2
 	Theme.text(box, {
 		Name = "Title",
@@ -119,17 +132,33 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 	y += 20
 	for i, line in { row.about or false, row.note or false } :: { any } do
 		if line then
+			local count = if i == 1 then about else note
 			Theme.text(box, {
+				Name = if i == 1 then "About" else "Note",
 				FontFace = if i == 1 then Theme.BODY else Theme.LABEL,
 				Position = UDim2.fromOffset(left, y),
-				Size = UDim2.new(1, -left - right, 0, 18),
+				Size = UDim2.new(1, -left - right, 0, count * 18),
 				Text = line,
 				TextColor3 = if i == 2 and row.noteColour then row.noteColour else Theme.soft,
 				TextSize = if i == 1 then 14 else 15,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextTruncate = if i == 1 and not open then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None,
+				TextWrapped = count > 1,
+				TextYAlignment = if count > 1 then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center,
 			})
-			y += 19
+			y += count * 18 + 1
 		end
+	end
+	local pick = row.pick
+	if pick then
+		make("TextButton", {
+			Name = "Pick",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, if row.button then -right else 0, 1, 0),
+			Text = "",
+			ZIndex = 2,
+		}, box).Activated:Connect(function()
+			pick()
+		end)
 	end
 	if row.progress then
 		local track = Theme.strip(box, {

@@ -1,10 +1,19 @@
 --!strict
--- a small picture of the real model of an item, seen from the side with the tip up
+-- a small picture of the real model of an item: weapons from the side with the tip up, outfits and what hangs on a belt
+-- on the player's own body, the light of a blade on the weapon in his hand.
+-- Pictures are drawn once. With `turn` one goes round slowly, and the one that turned before it stands still
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Data.Items)
+local Keepsakes = require(Shared.Data.Keepsakes)
+local KitData = require(Shared.Data.NpcKitData) :: any
+local Races = require(Shared.Data.Races)
 local ItemModel = require(Shared.ItemModel)
+local KitDress = require(Shared.KitDress)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -18,40 +27,308 @@ local GLYPHS: { [string]: string } = {
 	temper = "phoenix",
 }
 
-return function(parent: Instance, id: string, props: { [string]: any }): ViewportFrame
-	props.BackgroundTransparency = 1
-	props.Ambient = Color3.fromRGB(170, 170, 185)
-	props.LightColor = Color3.fromRGB(255, 246, 230)
-	props.LightDirection = Vector3.new(-1, -0.6, 0.4)
-	local view = Theme.make("ViewportFrame", props, parent)
+local LIGHT = Vector3.new(-1, -0.6, 0.4)
+local FIELD = 20
+-- seconds for one time round
+local ROUND = 9
+
+local player = Players.LocalPlayer
+
+-- where the camera stands, and the line it goes round
+type Shot = { camera: Camera, at: CFrame, middle: Vector3, axis: Vector3 }
+
+---------------------------------------------------------------- the one that turns
+type Turning = { view: ViewportFrame, shot: Shot, light: Vector3, angle: number }
+local turning: Turning? = nil
+local beat: RBXScriptConnection? = nil
+
+local function seen(view: Instance): boolean
+	local at: Instance? = view
+	while at and not at:IsA("ScreenGui") do
+		if at:IsA("GuiObject") and not at.Visible then
+			return false
+		end
+		at = at.Parent
+	end
+	return at ~= nil and (at :: ScreenGui).Enabled
+end
+
+local function turn(view: ViewportFrame, shot: Shot)
+	turning = { view = view, shot = shot, light = view.LightDirection, angle = 0 }
+	if beat or GuiService.ReducedMotionEnabled then
+		return
+	end
+	beat = RunService.PreRender:Connect(function(dt: number)
+		local now = turning
+		if not now or not now.view.Parent then
+			turning = nil
+			if beat then
+				beat:Disconnect()
+				beat = nil
+			end
+			return
+		elseif not seen(now.view) then
+			return
+		end
+		now.angle = (now.angle + dt * 2 * math.pi / ROUND) % (2 * math.pi)
+		local spin = CFrame.fromAxisAngle(now.shot.axis, now.angle)
+		now.shot.camera.CFrame = CFrame.new(now.shot.middle) * spin * CFrame.new(-now.shot.middle) * now.shot.at
+		-- the lamp goes with the eye, or the back would be dark
+		now.view.LightDirection = spin * now.light
+	end)
+end
+
+---------------------------------------------------------------- the player's own body
+local FACE = {
+	[Enum.AccessoryType.Hair] = true,
+	[Enum.AccessoryType.Face] = true,
+	[Enum.AccessoryType.Eyelash] = true,
+	[Enum.AccessoryType.Eyebrow] = true,
+}
+-- what makes up the look of a body. Joints, scripts, sounds, sparks and tags stay behind
+local LOOKS = {
+	"BasePart",
+	"Accessory",
+	"Humanoid",
+	"Clothing",
+	"ShirtGraphic",
+	"BodyColors",
+	"Decal",
+	"DataModelMesh",
+	"Folder",
+}
+local WRAPS = { "BaseWrap", "SurfaceAppearance" }
+
+local function isOne(o: Instance, classes: { string }): boolean
+	for _, class in classes do
+		if o:IsA(class) then
+			return true
+		end
+	end
+	return false
+end
+
+-- a copy that stands upright at the origin, whatever the player is doing. Without his clothes when bare is set
+local function body(bare: boolean): Model?
+	local char = player.Character
+	if not char then
+		return nil
+	end
+	local before = char.Archivable
+	char.Archivable = true
+	local copy = char:Clone()
+	char.Archivable = before
+	local limbs: { [string]: BasePart } = {}
+	for name in KitData.rest do
+		local limb = copy:FindFirstChild(name)
+		if not limb or not limb:IsA("BasePart") then
+			copy:Destroy()
+			return nil
+		end
+		limbs[name] = limb
+	end
+	for _, child in copy:GetChildren() do
+		local name = child.Name
+		if
+			name == "Weapon"
+			or name == "Blade"
+			or name == "Belt"
+			or name == "HumanoidRootPart"
+			or (bare and (name == "Kit" or child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("BodyColors")))
+			or (bare and child:IsA("Accessory") and not FACE[child.AccessoryType])
+		then
+			child:Destroy()
+		end
+	end
+	-- hair and clothes keep their place on the limb they are fixed to
+	local held: { { part: BasePart, limb: string, at: CFrame } } = {}
+	for _, joint in copy:GetDescendants() do
+		if joint:IsA("Weld") and joint.Part0 and joint.Part1 then
+			local one, other = joint.Part0 :: BasePart, joint.Part1 :: BasePart
+			if limbs[one.Name] == one then
+				one, other = other, one
+			end
+			if limbs[other.Name] == other and limbs[one.Name] ~= one then
+				table.insert(held, { part = one, limb = other.Name, at = other.CFrame:ToObjectSpace(one.CFrame) })
+			end
+		end
+	end
+	for _, o in copy:GetDescendants() do
+		if not isOne(o, LOOKS) and not isOne(o, WRAPS) and not o:IsA("Attachment") then
+			o:Destroy()
+		elseif o:IsA("BasePart") then
+			o.Anchored = true
+			o.LocalTransparencyModifier = 0
+		elseif o:IsA("Humanoid") then
+			o.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+	end
+	for name, limb in limbs do
+		local at = KitData.rest[name]
+		limb.CFrame = CFrame.new(at[1], at[2], at[3])
+	end
+	for _, one in held do
+		one.part.CFrame = limbs[one.limb].CFrame * one.at
+	end
+	return copy
+end
+
+local function still(folder: Instance)
+	for _, part in folder:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
+	end
+end
+
+-- the eye looks at middle from this side; tall is the height of what must be in the picture
+local function shoot(view: ViewportFrame, middle: Vector3, from: Vector3, tall: number, up: Vector3): Shot
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FIELD
+	local distance = tall / 2 / math.tan(math.rad(FIELD / 2))
+	camera.CFrame = CFrame.lookAt(middle + from.Unit * distance, middle, up)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	return { camera = camera, at = camera.CFrame, middle = middle, axis = Vector3.yAxis }
+end
+
+-- a body looks to -z
+local function outfit(view: ViewportFrame, id: string): Shot?
+	local parts = KitDress.published()
+	local copy = if parts then body(true) else nil
+	if not parts or not copy then
+		return nil
+	end
+	local look = Keepsakes.outfits[id]
+	local skin = (copy:FindFirstChild("Head") :: BasePart).Color
+	for name in KitData.rest do
+		local limb = copy:FindFirstChild(name) :: BasePart
+		if string.find(name, "Hand") then
+			limb.Color = skin
+		elseif string.find(name, "Leg") or string.find(name, "Foot") then
+			limb.Color = KitDress.rgb(look.pants)
+		elseif name ~= "Head" then
+			limb.Color = KitDress.rgb(look.shirt)
+		end
+	end
+	local folder = Instance.new("Folder")
+	folder.Parent = copy
+	KitDress.outfit(parts, copy, folder, id)
+	still(folder)
+	copy.Parent = view
+	return shoot(view, Vector3.new(0, 3, 0), Vector3.new(-0.45, 0.12, -1), 6.7, Vector3.yAxis)
+end
+
+local function belt(view: ViewportFrame, id: string): Shot?
+	local parts = KitDress.published()
+	local copy = if parts then body(false) else nil
+	if not parts or not copy then
+		return nil
+	end
+	local folder = Instance.new("Folder")
+	folder.Parent = copy
+	KitDress.belt(parts, copy, folder, id)
+	still(folder)
+	local first = folder:FindFirstChildWhichIsA("BasePart")
+	if not first then
+		copy:Destroy()
+		return nil
+	end
+	copy.Parent = view
+	-- from the side it hangs on, near enough to see what it is
+	local at = first.Position
+	local side = if math.abs(at.X) < 0.3 then -0.3 else math.sign(at.X) * 0.9
+	return shoot(view, Vector3.new(at.X * 0.6, at.Y, 0), Vector3.new(side, 0.2, -1), 3.4, Vector3.yAxis)
+end
+
+---------------------------------------------------------------- weapons
+-- what he holds. The server writes it on the body as race, weapon, tier and light
+local function inHand(): string
+	local char = player.Character
+	local held = char and char:GetAttribute("Held")
+	local id = if type(held) == "string" then string.split(held, ":")[2] else nil
+	if id and Items[id] and Items[id].weaponType then
+		return id
+	end
+	local race = Races[tostring(player:GetAttribute("Race"))]
+	return if race then race.training else "starter_sword"
+end
+
+-- the ribbon a cut leaves, as a fan of thin plates: beams are not drawn in a picture
+local FAN, OPEN = 18, math.rad(80)
+local function ribbon(view: ViewportFrame, id: string, hue: Color3)
+	local look = ItemModel.look(id)
+	local tip = if look and look.edge then look.edge[2] else 4.1
+	local deep = tip * 0.4
+	for i = 1, FAN do
+		local plate = Instance.new("Part")
+		plate.Anchored = true
+		plate.Material = Enum.Material.Neon
+		plate.Color = hue
+		plate.Transparency = 0.25 + 0.7 * i / FAN
+		plate.Size = Vector3.new(0.03, tip * OPEN / FAN, deep)
+		plate.CFrame = CFrame.Angles(OPEN * i / FAN, 0, 0) * CFrame.new(0, 0, deep / 2 - tip)
+		plate.Parent = view
+	end
+end
+
+local function weapon(view: ViewportFrame, id: string, hue: Color3?): Shot?
 	local item = Items[id]
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, piece in ItemModel.build(id) do
 		-- the off hand sits beside the main one so both can be seen
-		local shift = if not piece.left
-			then CFrame.identity -- turned half round: in the hand the shield's face looks away from the arm, so the camera saw its back
-
-			elseif item.weaponType == "sword_shield" then CFrame.new(0, -1.6, -1) * CFrame.Angles(0, math.pi, 0)
-			else CFrame.new(0, -1.5, 0.3)
+		local shift = CFrame.identity
+		if piece.left and item.weaponType == "sword_shield" then
+			-- turned half round: in the hand the shield's face looks away from the arm, so the camera saw its back
+			shift = CFrame.new(0, -1.6, -1) * CFrame.Angles(0, math.pi, 0)
+		elseif piece.left then
+			shift = CFrame.new(0, -1.5, 0.3)
+		end
 		piece.part.CFrame = shift * piece.offset
 		piece.part.Anchored = true
+		if hue and piece.part.Material == Enum.Material.Neon then
+			piece.part.Color = hue
+		end
 		piece.part.Parent = view
 		local reach = piece.part.Size.Magnitude / 2 * 0.8
 		low = low:Min(piece.part.CFrame.Position - Vector3.one * reach)
 		high = high:Max(piece.part.CFrame.Position + Vector3.one * reach)
 	end
 	if low.X == math.huge then
+		return nil
+	end
+	if hue then
+		ribbon(view, id, hue)
+	end
+	local size = high - low
+	local shot = shoot(view, (low + high) / 2, Vector3.new(1, 0.12, 0), math.max(size.Y, size.Z), Vector3.new(0, 1, -1))
+	-- round its own length, so it never points at the eye
+	shot.axis = Vector3.zAxis
+	return shot
+end
+
+return function(parent: Instance, id: string, props: { [string]: any }, turns: boolean?): ViewportFrame
+	props.BackgroundTransparency = 1
+	props.Ambient = Color3.fromRGB(170, 170, 185)
+	props.LightColor = Color3.fromRGB(255, 246, 230)
+	props.LightDirection = LIGHT
+	local view = Theme.make("ViewportFrame", props, parent)
+	local item = Items[id]
+	local shot: Shot? = nil
+	if item.kind == "outfit" or item.kind == "belt" then
+		-- a body is lit from the front
+		view.LightDirection = Vector3.new(0.5, -0.7, 1)
+		shot = if item.kind == "outfit" then outfit(view, id) else belt(view, id)
+	elseif item.kind == "temper" then
+		shot = weapon(view, inHand(), KitDress.rgb(Keepsakes.tempers[id]))
+	else
+		shot = weapon(view, id)
+	end
+	if not shot then
 		-- no model of its own, so the kind is drawn instead of an empty box
 		Glyph.draw(view, GLYPHS[item.kind] or item.weaponType or "star", 34, Theme.soft, Theme.light)
-		return view
+	elseif turns then
+		turn(view, shot)
 	end
-	local middle, size = (low + high) / 2, high - low
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 20
-	local across = math.max(size.Y, size.Z) * 0.5
-	local distance = across / math.tan(math.rad(10))
-	camera.CFrame = CFrame.lookAt(middle + Vector3.new(distance, distance * 0.12, 0), middle, Vector3.new(0, 1, -1))
-	camera.Parent = view
-	view.CurrentCamera = camera
 	return view
 end

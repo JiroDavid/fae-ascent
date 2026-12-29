@@ -28,6 +28,28 @@ local function somebody(coins)
 end
 
 return {
+	["a picture finds a limb for every piece of an outfit and a belt"] = function()
+		local limbs = 0
+		for _ in KitData.rest do
+			limbs += 1
+		end
+		assert(limbs == 15, "a picture stands the body up by these")
+		local function fits(piece, owner)
+			assert(#KitData.pieces[piece] > 0, piece)
+			for _, mesh in KitData.pieces[piece] do
+				assert(KitData.rest[mesh[2]], `{owner}: {piece} on {mesh[2]}`)
+			end
+		end
+		for id, outfit in Keepsakes.outfits do
+			for _, piece in outfit.wear do
+				fits(piece, id)
+			end
+		end
+		for id, belt in Keepsakes.belts do
+			fits(belt.piece, id)
+			assert(not belt.hang or KitData.rest[belt.hang.part], id)
+		end
+	end,
 	["every keepsake has a look, a keeper and one price"] = function()
 		local sold = {}
 		for shopId, shop in Shops do
