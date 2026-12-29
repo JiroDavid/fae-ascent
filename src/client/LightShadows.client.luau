@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 -- cost about 5 fps with 12 + 8; 6 + 4 keeps the lamps right beside the player shadowed and the rest unshadowed.
 -- Those counts (6 outdoor within 70 studs, 4 rooms) are the High preset in Rules.Graphics; Medium and Low lower them
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local RoomLamps = require(script.Parent:WaitForChild("RoomLamps"))
 local ROOM_REACH = 60
 -- a light already in the set keeps its place until it drops this many ranks, so the set does not churn while walking
 local SLACK = 3
@@ -29,7 +30,17 @@ local homes: { [PointLight]: { any } | false } = {}
 local HOMELANDS = { ForgeVibe = true, ElderVibe = true, MoonVibe = true }
 local inHomeland: { [PointLight]: boolean } = {}
 
-local function track(light: PointLight)
+local function where(light: PointLight): Vector3?
+	local holder = light.Parent
+	if holder and holder:IsA("BasePart") then
+		return holder.Position
+	elseif holder and holder:IsA("Attachment") then
+		return holder.WorldPosition
+	end
+	return nil
+end
+
+local function sort(light: PointLight)
 	if lights[light] or rooms[light] or fills[light] then
 		return
 	end
@@ -63,6 +74,16 @@ local function track(light: PointLight)
 	end
 end
 
+-- lamps that RoomLamps hung up itself are its own business
+local function track(light: PointLight)
+	if not light:GetAttribute("RoomLamp") then
+		sort(light)
+		RoomLamps.meet(light, where(light))
+	end
+end
+
+RoomLamps.start()
+
 workspace.DescendantAdded:Connect(function(d)
 	if d:IsA("PointLight") then
 		track(d)
@@ -77,6 +98,7 @@ workspace.DescendantRemoving:Connect(function(d)
 		homes[d] = nil
 		shadowed[d] = nil
 		lit[d] = nil
+		RoomLamps.forget(d)
 	end
 end)
 
@@ -92,16 +114,6 @@ task.spawn(function()
 		end
 	end
 end)
-
-local function where(light: PointLight): Vector3?
-	local holder = light.Parent
-	if holder and holder:IsA("BasePart") then
-		return holder.Position
-	elseif holder and holder:IsA("Attachment") then
-		return holder.WorldPosition
-	end
-	return nil
-end
 
 -- the room's own building: shadowed lamps in some kit houses are shut in by the merged wall meshes and leave the room
 -- black, so while the camera stands inside that building its lamps drop shadows (the leak only shows from outside)
