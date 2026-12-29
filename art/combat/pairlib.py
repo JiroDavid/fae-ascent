@@ -172,6 +172,28 @@ class Pair:
         a = radians(twist)
         return (R.sub(R.add(self.chest(frame), off), R.mul(aim, depth)), aim, R.add(R.mul(up, R.cos(a)), R.mul(R.cross(aim, up), R.sin(a))))
 
+    def behind(self, frame, turn=(0, 0, 0), chest=(0, 0, 0), arm=(0, 0, -1.3), ease="inout", side=None, **more):
+        """Hips so that the shoulder lies exactly one arm (from the shoulder to the hand, seen by the attacker) behind a hand that has a key here."""
+        side = side or self.lead
+        hand = next(k[1][0] for k in self.a.tracks[side] if k[0] == frame)
+        shoulder = R.torso((0, 0, 0, *turn), chest)[1].point(R.c0(side.capitalize() + "Shoulder"))
+        self.a.key(frame, ease, hips=(*R.sub(R.sub(hand, arm), shoulder), *turn), chest=chest, **more)
+        return self
+
+    def settle(self, right, left, turns=0, flips=0):
+        """The guard at the end, the feet on its marks from right and left on. turns, flips: whole turns to the left and backwards made by then."""
+        end, a = self.beats["length"], self.a
+        self.guard(end, "inout", turns=turns)
+        for name, f in (("right_foot", right), ("left_foot", left)):
+            k = a.tracks[name][-1][1]
+            k = (*k[:3], k[3] + 360 * turns, *k[4:])
+            a.key(end, **{name: k}).key(f, **{name: k})
+            a.plant(name.split("_")[0], f, end)
+        if flips:
+            h = a.tracks["hips"][-1][1]
+            a.key(end, "inout", hips=(*h[:3], h[3] + 360 * flips, *h[4:]))
+        return self
+
     def solved(self):
         """The attacker as the game plays him: turns, and parts in pair space."""
         if getattr(self, "_solved", None) is None:
