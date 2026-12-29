@@ -1,6 +1,7 @@
 --!strict
 -- the drawn body of one enemy: built from its rig (Data/MobRigIndex) or, while its meshes are missing, from a simple
 -- stand-in, and put into a pose. Everything is anchored, local and moved in one go; MobView decides the pose
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -61,10 +62,39 @@ local function mesh(name: string?): MeshPart?
 	return if found and found:IsA("MeshPart") then found:Clone() else nil
 end
 
+-- ApplyMesh stands still until the mesh is here, about 0.17 s for every part and 3.4 s for a boar. So the meshes of a
+-- kind come in the background first, and its bodies keep what they wear until then
+local fetched: { [string]: boolean } = {}
+local function here(kind: string, lite: boolean): boolean
+	local prefix = kind .. (if lite then "_lite_" else "_")
+	local known = fetched[prefix]
+	if known ~= nil then
+		return known
+	end
+	fetched[prefix] = false
+	local wanted: { Instance } = {}
+	for _, spec in MobRigIndex[kind].parts do
+		local found = mesh(prefix .. spec.name)
+		if found then
+			table.insert(wanted, found)
+		end
+	end
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(wanted)
+		end)
+		for _, part in wanted do
+			part:Destroy()
+		end
+		fetched[prefix] = true
+	end)
+	return false
+end
+
 -- the same parts with fewer than half the triangles (Data/CombatMeshes, <kind>_lite_<part>), for far away and phones.
 -- Says whether anything changed; a kind without light meshes keeps its full ones
 function MobBody.lite(body: Body, on: boolean): boolean
-	if not body.jointed or body.lite == on then
+	if not body.jointed or body.lite == on or not here(body.kind, on) then
 		return false
 	end
 	body.lite = on
