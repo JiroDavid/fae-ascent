@@ -280,7 +280,7 @@ return {
 			range = 16.5,
 			shape = { kind = "line", back = 1, front = 16, halfWidth = 5 },
 			hit = 0.2,
-			again = { 0.3, 0.4, 0.5, 0.6, 0.983 },
+			again = { 0.333, 0.467, 0.6, 0.733, 1.033 },
 			open = 1.233,
 			cancel = 1.167,
 			duration = 1.633,
