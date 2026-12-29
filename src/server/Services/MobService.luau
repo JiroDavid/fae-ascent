@@ -478,14 +478,15 @@ end
 
 local spawnMob: (kind: string, home: Vector3, field: Field?, slot: number, lord: Mob?) -> Mob
 
-local function crowdOf(mob: Mob, all: { Prey }): { [any]: Boss.One }
+local function crowdOf(mob: Mob, fight: Boss.Fight, all: { Prey }): { [any]: Boss.One }
 	local out: { [any]: Boss.One } = {}
 	local b = mob.brain
 	for _, one in all do
-		if math.abs(one.at.Y - mob.y) < 45 then
-			local x, z = one.at.X, one.at.Z
+		local x, z = one.at.X, one.at.Z
+		local far = math.sqrt((x - b.homeX) ^ 2 + (z - b.homeZ) ^ 2)
+		if Boss.within(fight, far, one.at.Y - mob.y) then
 			out[one.player] = {
-				far = math.sqrt((x - b.homeX) ^ 2 + (z - b.homeZ) ^ 2),
+				far = far,
 				near = math.sqrt((x - b.x) ^ 2 + (z - b.z) ^ 2),
 				alive = one.hum.Health > 0,
 			}
@@ -670,7 +671,7 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 	local best: Prey?, closest, nearest = nil, math.huge, math.huge
 	local fight, chosen = mob.fight, nil
 	if fight then
-		local crowd = crowdOf(mob, all)
+		local crowd = crowdOf(mob, fight, all)
 		command(mob, fight, crowd, t, gone)
 		chosen = Boss.pick(fight, crowd, t)
 	end
@@ -1140,7 +1141,8 @@ local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	end
 	local at = root.Position
 	if fight then
-		return not ((at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2 <= (fight.arena + 3) ^ 2)
+		local far = math.sqrt((at.X - b.homeX) ^ 2 + (at.Z - b.homeZ) ^ 2)
+		return not Boss.within(fight, far, at.Y - mob.y)
 	end
 	-- the water and the edges are looked at last, a place that is no number is out by then
 	if Enemy.unfair(b, at.X, at.Y - mob.y, at.Z) or Enemy.unfair(b, at.X, at.Y - mob.y, at.Z, Walls.wet(at)) then

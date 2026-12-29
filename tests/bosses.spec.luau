@@ -59,6 +59,20 @@ return {
 		local g = fight()
 		assert(has(Boss.step(g, { a = one(50, 45) }, true, true, 1, 1), "wake"), "a shot from inside wakes it")
 	end,
+	["who can strike it can wake it, and the other way round"] = function()
+		for _, far in { 0, 30, 55.9, 56, 56.1, 57, 59, 200, 0 / 0 } do
+			for _, up in { -200, -45, -44, 0, 30, 44.9, 45, 60, 0 / 0 } do
+				local f = fight()
+				local counts = Boss.within(f, far, up)
+				local wakes = has(Boss.step(f, if counts then { a = one(far) } else {}, true, true, 1, 1), "wake")
+				assert(counts == wakes and counts == (far <= 56 and math.abs(up) < 45), `{far} away, {up} up`)
+			end
+		end
+		local source = require("@lune/fs").readFile("src/server/Services/MobService.luau")
+		local _, uses = string.gsub(source, "Boss%.within%(fight, far, ", "")
+		assert(uses == 2, "blows and targets ask the same question")
+		assert(not string.find(source, "fight.arena + 3", 1, true))
+	end,
 	["phases begin at their share, one after the other, never in the middle of a reaction"] = function()
 		local f = Boss.new(Bosses.thorn_golem, 72)
 		Boss.step(f, { a = one(10) }, false, true, 1, 0)

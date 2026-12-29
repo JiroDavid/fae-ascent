@@ -73,6 +73,13 @@ function Boss.surface(x: number, y: number, z: number, radius: number, height: n
 	return x * k, math.clamp(y, math.min(2, height / 2), height), z * k
 end
 
+-- does somebody stand where the fight is? Whoever does not is no target, does not wake it and does not hurt it, so nobody
+-- strikes it from where it never answers. up: how much higher than its feet he is
+Boss.HIGH = 45
+function Boss.within(f: Fight, far: number, up: number): boolean
+	return far <= f.arena and math.abs(up) < Boss.HIGH
+end
+
 -- how much health and stance it has for so many players, one is 1
 function Boss.strength(count: number): (number, number)
 	local more = math.clamp(count, 1, Boss.MOST) - 1
