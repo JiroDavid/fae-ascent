@@ -25,6 +25,7 @@ local Clip = require(Shared.Rules.Clip)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
 local FinisherShot = require(Shared.Rules.FinisherShot)
+local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobClip = require(Shared.Rules.MobClip)
 local Remote = require(Shared.Rules.Remote)
 local Traverse = require(Shared.Rules.Traverse)
@@ -90,6 +91,8 @@ type Pair = {
 	ended: number?,
 	-- since when the enemy has its body back
 	let: number?,
+	-- since when somebody who fights like a person flies from the last blow
+	fell: number?,
 }
 local own: Pair? = nil
 local byChar: { [Model]: Pair } = {}
@@ -296,6 +299,19 @@ function Finishers.victim(
 		end
 	else
 		goal = standIn(pair, t, pose)
+		-- a person does not roll like a ball: he stays as he kneels until the last blow and is thrown on his back by it
+		local thrown = pair.data.duel and MobClipIndex.get(body.kind, "launched")
+		if thrown then
+			goal = pose
+			if t >= b.cut then
+				pair.fell = pair.fell or os.clock()
+				local fallen = os.clock() - (pair.fell :: number)
+				local root =
+					CFrame.new(0, 0, math.min(pair.throw, 4) * (1 - (1 - math.min(fallen / thrown.length, 1)) ^ 2))
+				goal = MobBody.sample(body, thrown, math.min(fallen, thrown.length))
+				goal.root = root * goal.root
+			end
+		end
 	end
 	local turned = Traverse.ease(t, 0, b.meet)
 	local share = if clip then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)
