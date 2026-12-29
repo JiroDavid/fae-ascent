@@ -76,7 +76,15 @@ function CampService.start()
 				`Level - {player:GetAttribute("Level") or 1}`,
 			})
 			local character = PlayerData.get(player)
-			if Features.Combat and Features.Quests and character and Mercy.fell(character, at.X, at.Z) > 0 then
+			-- only an enemy's blow ties a knot, a leap off a cliff does not
+			local beaten = type(player:GetAttribute("HurtBy")) == "string"
+			if
+				beaten
+				and Features.Combat
+				and Features.Quests
+				and character
+				and Mercy.fell(character, at.X, at.Z) > 0
+			then
 				PlayerData.changed(player)
 			end
 			-- the camp loads while the body lies there

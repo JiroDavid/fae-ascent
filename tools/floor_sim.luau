@@ -328,7 +328,7 @@ local function fight(h: Hero, kind: string, count: number): boolean
 			has.damage += active("damage", now)
 			local more = Combat.hitBonus(has, isSkill, blow.id == kit.combo[#kit.combo], foe.hp / mob.health)
 			local crit = Combat.critical(bonus("critChance"), bonus("critDamage"), roll())
-			local power = Stats.of(p).power
+			local power = Stats.of(p, kind).power
 			local damage =
 				math.floor(Combat.damage(blow.id, power, attack, more, crit, blow.index) * (1 + active("expose", now)))
 			foe.hp -= damage
@@ -372,7 +372,9 @@ local function fight(h: Hero, kind: string, count: number): boolean
 				if blow.at <= now then
 					table.remove(foe.blows, i)
 					if roll() >= style.dodge then
-						local guard = bonus("damageTaken") + Stats.of(p).guard - (if guardTil > now then GUARD else 0)
+						local guard = bonus("damageTaken")
+							+ Stats.of(p, kind).guard
+							- (if guardTil > now then GUARD else 0)
 						local hurt = Status.incoming(blow.damage, active("armor", now), active("weaken", now), guard)
 						shield, hurt = Status.absorb(shield, hurt)
 						h.hp -= hurt

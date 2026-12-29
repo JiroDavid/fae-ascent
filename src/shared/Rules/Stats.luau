@@ -59,9 +59,13 @@ local function worn(p: Progression.Profile): Items.Item?
 	return if item and item.kind == "armour" then item else nil
 end
 
-function Stats.of(p: Progression.Profile): { maxHealth: number, power: number, mana: number, guard: number }
+-- against: the kind of enemy it is about, for the knots of a hunt (Rules/Mercy). Without it they do not count
+function Stats.of(
+	p: Progression.Profile,
+	against: string?
+): { maxHealth: number, power: number, mana: number, guard: number }
 	local item = worn(p)
-	local a, knots, boon = p.attributes, Mercy.knots(p), Boon.of(p)
+	local a, knots, boon = p.attributes, if against then Mercy.knots(p, against) else 0, Boon.of(p)
 	local health = Progression.stats(p.level).maxHealth + (a.vitality or 0) * Stats.PER_POINT.vitality
 	return {
 		maxHealth = math.round(health * (1 + (item and item.health or 0))),

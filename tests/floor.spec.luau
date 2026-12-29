@@ -1,5 +1,7 @@
 -- nobody meets a dead end on Floor 1: the simulated player of tools/floor_sim goes all the way as every race, and what
 -- can be found, made and bought is checked for holes. The figures: lune run tools/floor_report.luau
+local fs = require("@lune/fs")
+
 local Crafting = require("../src/shared/Rules/Crafting")
 local Items = require("../src/shared/Data/Items")
 local Loot = require("../src/shared/Data/Loot")
@@ -164,17 +166,38 @@ return {
 	end,
 	["whoever keeps falling on a hunt of the story gets stronger until it is done"] = function()
 		local p, x, z = onTheWay("the_thorn_golem")
-		local before = Stats.of(p)
-		assert(Mercy.fell(p, x, z) == 0 and Stats.of(p).power == before.power, "the first fall is free")
-		assert(Mercy.fell(p, x, z) == 1 and Stats.of(p).power > before.power and Stats.of(p).guard < before.guard)
+		local kind = "thorn_golem"
+		local before = Stats.of(p, kind)
+		assert(Mercy.fell(p, x, z) == 0 and Stats.of(p, kind).power == before.power, "the first fall is free")
+		assert(Mercy.fell(p, x, z) == 1)
+		assert(Stats.of(p, kind).power > before.power and Stats.of(p, kind).guard < before.guard)
 		assert(Mercy.line(p))
 		for _ = 1, 20 do
 			Mercy.fell(p, x, z)
 		end
 		assert(Mercy.knots(p) == Mercy.MOST)
 		p.quests.active.the_thorn_golem = 1
-		assert(Mercy.knots(p) == 0 and Stats.of(p).power == before.power and Mercy.line(p) == nil)
+		assert(Mercy.knots(p) == 0 and Stats.of(p, kind).power == before.power and Mercy.line(p) == nil)
 		assert(Quest.turnIn(p, "the_thorn_golem", "tower_keeper") and p.quests.falls.the_thorn_golem == nil)
+	end,
+	["the knots of a hunt count against its own enemies and nobody else"] = function()
+		local p, x, z = onTheWay("the_thorn_golem")
+		local before = Stats.of(p)
+		for _ = 1, 4 do
+			Mercy.fell(p, x, z)
+		end
+		assert(Mercy.knots(p, "thorn_golem") == 3 and Stats.of(p, "thorn_golem").power > before.power)
+		for _, other in { "slime", "bramble_witch", "nobody" } do
+			local now = Stats.of(p, other)
+			assert(now.power == before.power and now.guard == before.guard, other)
+		end
+		assert(Stats.of(p).power == before.power and Stats.of(p).guard == before.guard)
+	end,
+	["only somebody an enemy has struck gets a knot"] = function()
+		local source = fs.readFile("src/server/Services/CampService.luau")
+		local asked = string.find(source, 'type(player:GetAttribute("HurtBy")) == "string"', 1, true)
+		local told = string.find(source, "beaten\n%s+and Features.Combat.-and Mercy.fell%(")
+		assert(asked and told and asked < told)
 	end,
 	["falling anywhere else ties no knot"] = function()
 		local p, x, z = onTheWay("the_thorn_golem")

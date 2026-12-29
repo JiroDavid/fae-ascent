@@ -1,6 +1,7 @@
 --!strict
 -- nobody gets stuck on a hunt of the story. Whoever keeps falling in its field gets a knot of wind tied round the blade
--- by the keeper of the camp: more power and less hurt with every fall, until the hunt is done. Stats counts it in
+-- by the keeper of the camp: more power and less hurt with every fall, until the hunt is done. It counts against the
+-- enemies of that hunt and nobody else. Stats counts it in
 local Map = require("../Data/MapLayout")
 local Quests = require("../Data/Quests")
 local Progression = require("./Progression")
@@ -36,10 +37,12 @@ function Mercy.fell(p: Progression.Profile, x: number, z: number): number
 	return 0
 end
 
-function Mercy.knots(p: Progression.Profile): number
+-- kind: only the knots that count against this enemy
+function Mercy.knots(p: Progression.Profile, kind: string?): number
 	local most = 0
 	for id, count in p.quests.falls or {} do
-		if hunting(p, id) then
+		local quest = hunting(p, id)
+		if quest and (kind == nil or quest.targets[kind]) then
 			most = math.max(most, count - Mercy.FREE)
 		end
 	end
