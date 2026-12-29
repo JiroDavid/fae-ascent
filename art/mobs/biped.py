@@ -60,10 +60,11 @@ class Biped:
         if sizes:
             R.SIZES.update(sizes)
         self.weapon, self.extras = weapon, extras
+        self.skip = ()      # beginnings of part names that follow the body later: a skirt, a whip
         self.sink = {}      # part -> how far it may dig in when the body lies: antlers, horns
         with open(os.path.join(S.HERE, "work", kind + ".points.json")) as f:
             points = json.load(f)
-        skeleton = self.skeleton
+        skeleton, self.points = self.skeleton, points
 
         def sole(spec, ride):
             """The player's, with the ball of the foot where this creature has it."""
@@ -156,7 +157,7 @@ class Biped:
 
         def lie_on_floor(clip, frames):
             """Clips that end on the ground: the body is lifted out of it, arms left to themselves."""
-            body = [p for p in points if p not in ("Jaw", "Club", "Flap", "Lamp")]
+            body = [p for p in points if p not in ("Jaw", "Club", "Flap", "Lamp") and not p.startswith(tuple(self.skip))]
             need = soft([max(0, -low(f, *(p for p in body if p not in self.sink)) - 0.06, *(-low(f, p) - s for p, s in self.sink.items())) for f in frames], clip.name in LOOPS, 1, 1)
             for i, f in enumerate(frames):
                 f["Root"] = f["Root"].at(R.add(f["Root"].p, (0, need[i], 0)))

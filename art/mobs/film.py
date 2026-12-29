@@ -26,7 +26,8 @@ def inside(args):
             break
         names.append(a)
     bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "work", kind + ".blend"))
-    card, skeleton, clips = animate.load(kind, None if "--all" in args else names)
+    card, skeleton, clips = animate.load(kind, None if "--all" in args else names + ["phase2"] * ("--phase2" in args))
+    over = clips.pop("phase2") if "--phase2" in args else None
     look.stage()
     s = bpy.context.scene
     s.render.engine = "BLENDER_EEVEE"
@@ -89,6 +90,9 @@ def inside(args):
         high = max(raw["root"][2::4]) / 1000
         for f in frames:
             turns, squash = S.replay(raw, f, skeleton.names)
+            if over and "own" not in raw["marks"]:
+                late = S.replay(over, f % 120, skeleton.names)[0]
+                turns.update({n: late[n] for n in over["joints"]})
             parts = skeleton.pose(turns)
             for part, o in objects.items():
                 cf = parts[part]
@@ -100,7 +104,7 @@ def inside(args):
                 reach = tall * float(opt("--zoom", 1.75 if "attack" in name or name in ("launched", "death", "slammed", "downed", "rise") else 1.4))
                 if high > 1.5:
                     reach = tall * 1.35 + high
-                turn, down, up = {"front": (30, 10, .42), "side": (-90, 6, .42), "left": (90, 6, .42), "play": (8, 16, .42), "back": (180, 10, .42), "top": (0, 86, .3)}[v]
+                turn, down, up = {"front": (30, 10, .42), "side": (-90, 6, .42), "left": (90, 6, .42), "far": (8, 14, .42), "play": (8, 16, .42), "back": (180, 10, .42), "top": (0, 86, .3)}[v]
                 look.camera((0, 0, reach * .42 if high > 1.5 else tall * up), turn, down, 60, ortho=reach)
                 cu.body = f"{f / 60:.2f} " + " ".join(marks.get(f, []))
                 cu.size = reach * 0.055

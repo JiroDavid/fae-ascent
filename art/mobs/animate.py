@@ -28,7 +28,13 @@ def load(kind, only=None):
         marks = {n: f for n, f in c.marks.items() if n != "stride"}
         if hasattr(c, "stride"):
             marks["stride"] = round(c.stride * card["scale"], 3)
-        out[c.name] = S.store(c.name, c.frames(), marks, getattr(c, "squash", None) and c.squash())
+        frames = c.frames()
+        if getattr(c, "only", None):
+            # laid over another clip: nothing but its own joints
+            frames = [{n: f[n] for n in ("Root", *c.only)} for f in frames]
+            for f in frames:
+                f["Root"] = S.CF()
+        out[c.name] = S.store(c.name, frames, marks, getattr(c, "squash", None) and c.squash())
         out[c.name]["miss"] = getattr(c, "miss", [])
     return card, skeleton, out
 
@@ -47,6 +53,8 @@ def report(kind, skeleton, clips):
         lows = [lowest(skeleton, points, raw, f) for f in range(last + 1)]
         notes = []
         for part in points:
+            if part.startswith("Whip"):
+                continue
             deep = [(l[part], f) for f, l in enumerate(lows) if l[part] < -0.08]
             if deep:
                 notes.append(f"{part} {min(deep)[0]:.2f} under at f{min(deep)[1]} ({len(deep)} f)")
@@ -79,7 +87,7 @@ def main(args):
     if "--check" in args:
         return
     text = S.lua(kind, clips)
-    assert len(text) < 180000, len(text)
+    assert len(text) < 199000, len(text)
     with open(os.path.join(CLIPS, kind + ".luau"), "w", newline="\n") as f:
         f.write(text)
     print(f"{kind}: {len(clips)} clips, {len(text)} characters")
