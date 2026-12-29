@@ -85,7 +85,11 @@ return {
 	["whoever falls wakes up on the same island"] = function()
 		assert(Camp.nearest(Map.areas.meadow.x, Map.areas.meadow.z).id == "guide")
 		for _, field in { "woods", "ridge", "cloister", "hollow", "court" } do
-			assert(Camp.nearest(Map.areas[field].x, Map.areas[field].z).id == "flight_master", field)
+			local area = Map.areas[field]
+			local camp = Camp.nearest(area.x, area.z)
+			assert(camp.id == "flight_master" or camp.id == "elf_elder", field)
+			-- nobody runs for a minute after every fall
+			assert(math.sqrt((camp.x - area.x) ^ 2 + (camp.z - area.z) ^ 2) < 1700, field)
 		end
 		-- the ferry counts on it: camp and dock are on the same island from everywhere
 		for _, dock in Map.docks do
