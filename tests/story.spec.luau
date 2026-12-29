@@ -18,6 +18,7 @@ local Objective = require("../src/shared/Rules/Objective")
 local Quest = require("../src/shared/Rules/Quest")
 local Reward = require("../src/shared/Rules/Reward")
 local Shop = require("../src/shared/Rules/Shop")
+local Weapon = require("../src/shared/Rules/Weapon")
 
 local ID = 7
 
@@ -386,18 +387,15 @@ return {
 	["every recipe is made by its maker for its price, by nobody else, and once where one is enough"] = function()
 		for id, recipe in Recipes do
 			local made = recipe.makes and Items[recipe.makes]
-			local race = "terran"
-			for one, row in Races do
-				if made and made.weaponType and Items[row.training].weaponType == made.weaponType then
+			local race = nil
+			for one in Races do
+				if not made or not made.weaponType or Weapon.canUse(one, recipe.makes) then
 					race = one
 				end
 			end
+			assert(race, `nobody can make {id}`)
 			local play = open(race)
 			local p = play.p
-			-- the plain blade belongs to no race
-			if made and made.weaponType and Items[Races[race].training].weaponType ~= made.weaponType then
-				continue
-			end
 			p.level, p.coins = 10, recipe.coins * 2
 			p.weapon.upgrade = recipe.upgradeFrom or 0
 			for item, n in recipe.cost do
