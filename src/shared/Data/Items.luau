@@ -194,7 +194,7 @@ local Items: { [string]: Item } = {
 	briar_seed = {
 		name = "Briar Seed",
 		kind = "material",
-		description = "The hard seed a Briar Spitter shoots at you. Dropped in Elderwood.",
+		description = "The hard seed a Briar Spitter shoots at you. Dropped in Boar Woods.",
 		value = 3,
 	},
 	wolf_pelt = {

@@ -143,7 +143,7 @@ local Quests: { [string]: Quest } = {
 	},
 	frayed_ropes = {
 		title = "Frayed Ropes",
-		task = "Defeat Briar Spitters in Elderwood",
+		task = "Defeat Briar Spitters in Boar Woods",
 		npc = "elf_weaver",
 		requires = "tusks_on_the_path",
 		kind = "kill",
@@ -197,7 +197,7 @@ local Quests: { [string]: Quest } = {
 		rankXp = 30,
 		items = { fae_dust = 3, wendigo_antler = 2 },
 		offer = "The Wendigos ate Sylvareth's dust and never felt full again. Let it reach for you, then answer. Be kind and be quick.",
-		complete = "They were deer, before. Take this dust and horn across to Nimwe, she binds fae weapons with it. The one who fed them lives in the brambles.",
+		complete = "They were deer, before. Take this dust and these antlers over to Nimwe, she binds fae weapons with them. The one who fed them lives in the brambles.",
 	},
 	the_bramble_witch = {
 		title = "The Bramble Witch",
@@ -227,7 +227,7 @@ local Quests: { [string]: Quest } = {
 		xp = 50,
 		rankXp = 80,
 		items = { golem_heart = 1 },
-		offer = "Olwen's gate went quiet: the Golem has walked home, to Thorn Court, south past my square. Rune or blade, bring both. Then tell Olwen, she has listened to it for thirty years.",
+		offer = "Olwen's gate went quiet: the Golem has walked home to Thorn Court, west of my square. Rune or blade, bring both. Then tell Olwen, she has listened to it for thirty years.",
 		takes = "gate_shard",
 		reward = "golem_seal",
 		complete = "Listen. Nothing leans on the other side, and your shard fits the crack. Take my seal, I have only ever given one. The tower is yours to climb.",

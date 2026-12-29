@@ -10,7 +10,7 @@ local LAST = 150
 local TASKS: { [string]: string } = {
 	slime = "Defeat Slimes in the Slime Meadow",
 	boar = "Defeat Bristle Boars in Boar Woods",
-	spitter = "Defeat Briar Spitters in Elderwood",
+	spitter = "Defeat Briar Spitters in Boar Woods",
 	wolf = "Defeat Ridge Wolves on Wolf Ridge",
 	oni = "Defeat Oni Warriors in the Ruined Cloister",
 	wendigo = "Defeat Wendigos in the Ruined Cloister",
@@ -119,7 +119,7 @@ local Bounties: { [string]: Bounty } = {
 		5,
 		{ 4, 9 },
 		{ 35, 80 },
-		"I hang a new line over the Elderwood today. Five Briar Spitters fewer and it might even stay up.",
+		"I hang a new line over Elderwood today. Five Briar Spitters fewer and it might even stay up.",
 		"Up, and only a little sway. A bridge should sway a little."
 	),
 	daily_wolves = hunt(

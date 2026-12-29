@@ -26,7 +26,7 @@ local Shops: { [string]: Shop } = {
 		npc = "elf_weaver",
 		name = "Nimwe's Basket",
 		line = "Lyra makes the salve, I only carry it over the bridges. That is the hard part.",
-		making = "Fae dust in the grain, antler for the spine, a knot to hold them. No fire. Sylvareth would mind.",
+		making = "World tree dust in the grain, antler for the spine, a knot to hold them. No fire. Sylvareth would mind.",
 		wares = {
 			{ item = "mint_salve", price = 14 },
 			{ item = "briar_tonic", price = 16 },

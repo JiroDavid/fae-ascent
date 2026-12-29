@@ -3,9 +3,14 @@
 local Attacks = require("../src/shared/Data/Attacks") :: any
 local Boons = require("../src/shared/Data/Boons") :: any
 local Bounties = require("../src/shared/Data/Bounties") :: any
+local fs = require("@lune/fs")
 local Controls = require("../src/shared/Data/Controls")
+local Drinks = require("../src/shared/Data/Drinks") :: any
 local Items = require("../src/shared/Data/Items") :: any
+local NpcLines = require("../src/shared/Data/NpcLines") :: any
+local Npcs = require("../src/shared/Data/Npcs") :: any
 local Quests = require("../src/shared/Data/Quests") :: any
+local Shops = require("../src/shared/Data/Shops") :: any
 local Skills = require("../src/shared/Data/Skills") :: any
 
 local WRONG = {
@@ -59,6 +64,70 @@ return {
 		walk(Quests, "Quests")
 		walk(Bounties, "Bounties")
 		assert(seen > 10, "no quests found")
+	end,
+	["what people say is short enough for the talk window, in plain signs and without doubled words"] = function()
+		local seen = 0
+		local function walk(at: any, path: string)
+			for key, value in at do
+				if type(value) == "table" then
+					walk(value, `{path}.{key}`)
+				elseif type(value) == "string" and string.find(value, " ") then
+					seen += 1
+					assert(#value <= 170, `{path}.{key}: {#value} letters`)
+					assert(not string.find(value, "[\128-\255]"), `{path}.{key} has a sign that is not plain`)
+					assert(
+						not string.find(value, "  ") and not string.find(value, " [,.!?]"),
+						`{path}.{key}: a stray space`
+					)
+					for part in string.gmatch(string.lower(value), "[^.,!?:]+") do
+						local last = ""
+						for word in string.gmatch(part, "[%a']+") do
+							assert(word ~= last, `{path}.{key}: {word} {word}`)
+							last = word
+						end
+					end
+				end
+			end
+		end
+		for name, list in
+			{
+				Quests = Quests,
+				Bounties = Bounties,
+				NpcLines = NpcLines,
+				Npcs = Npcs,
+				Shops = Shops,
+				Drinks = Drinks,
+				Items = Items,
+			} :: { [string]: any }
+		do
+			walk(list, name)
+		end
+		assert(seen > 400, seen)
+	end,
+	["a trainer names a move that the game has, and no two people share a name"] = function()
+		local moves: { [string]: boolean } = { Smithing = true }
+		for _, skill in Skills do
+			moves[skill.name] = true
+		end
+		local cast = fs.readFile("src/shared/Data/NpcCast.luau")
+		local seen = 0
+		for move in string.gmatch(cast, 'teaches = "([^"]+)"') do
+			seen += 1
+			assert(moves[move], `nobody can learn {move}`)
+			assert(
+				move == "Smithing" or string.find(fs.readFile("src/shared/Data/NpcLines.luau"), `I teach {move}`),
+				move
+			)
+		end
+		assert(seen == 6, seen)
+		local names: { [string]: boolean } = {}
+		for word in string.gmatch(cast, 'name = "([^"]+)"') do
+			names[(string.gsub(word, "^Old ", ""))] = true
+		end
+		for id, person in NpcLines.townsfolk do
+			assert(not names[person.name], `{id}: another {person.name}`)
+			names[person.name] = true
+		end
 	end,
 	["the name of a button follows the pad"] = function()
 		assert(Controls.skillCode("Q") == "ButtonX" and Controls.skillCode("C") == "ButtonR1")

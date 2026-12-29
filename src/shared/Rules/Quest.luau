@@ -108,7 +108,9 @@ function Quest.record(p: Progression.Profile, event: { kind: string, target: str
 	local changed = {}
 	for id, progress in p.quests.active do
 		local quest = Quests[id]
-		if quest and Quest.counts(quest, event) and progress < quest.count then
+		-- a step that Nimwe put on the blade finishes Dunmar's lesson, he could not do it a second time
+		local other = quest and quest.kind == "craft" and event.kind == "craft" and made(p, quest)
+		if quest and progress < quest.count and (other or Quest.counts(quest, event)) then
 			p.quests.active[id] = progress + 1
 			table.insert(changed, id)
 		end

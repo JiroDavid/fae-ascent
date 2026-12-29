@@ -11,7 +11,7 @@ local NpcLines: {
 		named = {
 			hilda = {
 				"Mind the sparks. Every blade on this street was quenched in the mountain's own fire.",
-				"Cindren blood runs hot. I teach Ember Strike: put the forge's heat into the edge, then let it go.",
+				"Cindren blood runs hot. I teach Ember Cleave: put the forge's heat into the edge, then let it go.",
 				"Who bent this tong? No, don't tell me. I'll only shout, and then I'll have to shout twice.",
 				"Aster's mages call fire refined. Ha! Let them stand by the crucible for one shift.",
 				"A sword never asked anyone for their rank. It only asks if you're holding it right.",
@@ -19,7 +19,7 @@ local NpcLines: {
 				"Stop gawping at the flame and watch your wrist. The heat is easy. Holding it back is the craft.",
 			},
 			brannoc = {
-				"The Ember Gate has never fallen. I teach Iron Guard: plant your feet and let the blow break on you.",
+				"The Ember Gate has never fallen. I teach Iron Plating: bolt it on, plant your feet and let the blow break on you.",
 				"Up the stair lies the caldera. Keep your blade drawn and your feet off the slag.",
 				"Off the boat? Mind the quay, watch the stair, and don't argue with anyone holding a hammer.",
 				"I've stood this gate through ash storms. A polite traveller is no trouble at all.",
@@ -39,7 +39,7 @@ local NpcLines: {
 			},
 			grenmar = {
 				"Feel that? The mountain already listens to you. You just have not asked it anything yet.",
-				"I teach Stone Wall. Stamp, lift, hold. A wall of living rock between you and whatever comes.",
+				"I teach Raise the Ramparts. Stamp, lift, hold. A wall of living rock between you and whatever comes.",
 				"Step into the ring when you are ready. We start with one stone and end with a rampart.",
 				"No hurry. The mountain took an age to stand. You may take an afternoon.",
 				"Deep under the caldera the rock is warm as bread. Good place to sit and think.",
@@ -66,7 +66,7 @@ local NpcLines: {
 			},
 			kaida = {
 				"This dojo keeps the shadow arts. Step lightly on the boards.",
-				"Umbral learn to vanish before they learn to strike. I teach Shadow Step: one breath in the dark, then behind them.",
+				"Umbral learn to vanish before they learn to strike. I teach Blackglass Rush: one breath in the dark, then straight through them.",
 				"The moon-blade in the stone chooses its bearer. It has not chosen in a long while.",
 				"You were loud on the stair.",
 				"Two daggers. No speeches.",
@@ -94,7 +94,7 @@ local NpcLines: {
 			},
 			sylvan = {
 				"Welcome to Elderwood. Every path into the forest starts at this dock, and I watch them all.",
-				"Zephyrin feet barely touch the ground. I teach Gale Step: ride the wind for three strides.",
+				"Zephyrin feet barely touch the ground. I teach Skylark Thrust: ride the wind for three strides, point first.",
 				"The world tree keeps its blade-leaves sharp. Do not climb carelessly.",
 				"Listen before you move. The canopy tells you where the wind will be.",
 				"Sylvareth was old when Aster's first stone was laid. Walk under it politely.",
@@ -179,7 +179,7 @@ local NpcLines: {
 				"The rune on top is just for show, love. Mostly.",
 				"Academy students queue at dawn. Teal robes push in, sword trainees hold the door.",
 				"Flour on my ears again, isn't there? Don't laugh.",
-				"I left the Elderwood for a good oven. Don't tell my mother it was only the oven.",
+				"I left Elderwood for a good oven. Don't tell my mother it was only the oven.",
 				"Take the burnt one. No charge. It has character.",
 			},
 		},
@@ -294,7 +294,7 @@ local NpcLines: {
 				},
 			},
 			tf_moon_1 = {
-				name = "Nerin",
+				name = "Suzu",
 				barks = { "One wick, one wish.", "The lake likes them lit.", "Dusk comes early on the water." },
 			},
 			tf_moon_2 = {
