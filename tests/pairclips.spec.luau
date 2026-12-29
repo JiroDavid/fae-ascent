@@ -4,6 +4,7 @@ local FinisherMoves = require("../src/shared/Data/FinisherMoves")
 local MobClip = require("../src/shared/Rules/MobClip")
 
 local CLIPS: { [string]: any } = {
+	terran = require("../src/shared/Data/FinisherClips/terran"),
 	melodin = require("../src/shared/Data/FinisherClips/melodin"),
 	noxling = require("../src/shared/Data/FinisherClips/noxling"),
 	undra = require("../src/shared/Data/FinisherClips/undra"),
