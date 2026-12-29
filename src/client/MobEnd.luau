@@ -52,7 +52,8 @@ type End = {
 	wind: Vector3,
 	dust: number,
 }
-type Seam = { part: BasePart, joint: number, from: number, wide: number }
+-- one thin ray of light between two stones: `turn` says which way round the joint it breaks out
+type Seam = { part: BasePart, joint: number, from: number, wide: number, turn: number, lead: boolean }
 type Before = { seams: { Seam }, wooden: { [string]: boolean }, order: { [string]: number }? }
 
 local MobEnd = {}
@@ -305,16 +306,21 @@ local function cracks(id: number, body: MobBody.Body, folder: Instance): Before
 			if not over or not under then
 				continue
 			end
-			local part = Fx.neon(ONE * 0.05, CFrame.new(under.part.Position), CRACK, Enum.PartType.Cylinder)
-			part.Transparency = 1
-			part.Parent = folder
-			table.insert(seams, {
-				part = part,
-				joint = index,
-				-- from the heart outwards
-				from = GOLEM.cracks + 0.65 * i / #SEAMS,
-				wide = math.min(median(over.size), median(under.size)) * 0.86,
-			})
+			local rng, rays = Random.new(id * 31 + i), if low() == 2 then 3 else 5
+			for ray = 1, rays do
+				local part = Fx.neon(ONE * 0.05, CFrame.new(under.part.Position), CRACK)
+				part.Transparency = 1
+				part.Parent = folder
+				table.insert(seams, {
+					part = part,
+					joint = index,
+					-- from the heart outwards
+					from = GOLEM.cracks + 0.65 * i / #SEAMS + rng:NextNumber(0, 0.12),
+					wide = math.min(median(over.size), median(under.size)) * rng:NextNumber(0.5, 0.72),
+					turn = (ray + rng:NextNumber(-0.3, 0.3)) * math.pi * 2 / rays,
+					lead = ray == 1,
+				})
+			end
 		end
 	end
 	local made: Before = { seams = seams, wooden = {}, order = nil }
@@ -369,12 +375,15 @@ local function breaking(
 		local spot = (if over.turn then a * over.turn:Inverse() else a) * joint.c0.Position
 		local line = b.Position - a.Position
 		if line.Magnitude > 0.1 then
-			seam.part.Size = Vector3.new(0.1 + 0.16 * grown, seam.wide * grown + 0.05, seam.wide * grown + 0.05)
+			local long = seam.wide * grown + 0.05
+			seam.part.Size = Vector3.new(0.07, long, 0.07 + 0.05 * grown)
 			-- it flickers a little and never burns full
-			seam.part.Transparency = 1 - grown * (0.62 + 0.14 * math.sin(t * 23 + seam.joint))
-			-- a cylinder lies along its x
+			seam.part.Transparency = 1 - grown * (0.82 + 0.14 * math.sin(t * 23 + seam.joint))
 			table.insert(parts, seam.part)
-			table.insert(places, CFrame.lookAlong(spot, line) * CFrame.Angles(0, math.pi / 2, 0))
+			table.insert(
+				places,
+				CFrame.lookAlong(spot, line) * CFrame.Angles(0, 0, seam.turn) * CFrame.new(0, long / 2, 0)
+			)
 		end
 	end
 end
@@ -426,10 +435,10 @@ local function collapse(
 	end
 	for i, seam in if mine then mine.seams else {} do
 		seam.part.Parent = one.folder
-		if i <= 6 then
+		if seam.lead and i <= 30 then
 			Fx.sparks(seam.part.Position, CRACK, 3, 13)
 		end
-		Fx.fade(seam.part, 0.28, { Size = Vector3.new(0.05, seam.wide, seam.wide) })
+		Fx.fade(seam.part, 0.28, { Size = Vector3.new(0.03, seam.wide * 1.7, 0.03) })
 	end
 	if paired then
 		-- the finisher has stopped his clock, so its last stroke is heard here
