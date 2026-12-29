@@ -63,19 +63,54 @@ Reduced Motion: `Theme.tween` sets the end value at once and pulses stand still.
 | | Phone | Tablet | Desktop, gamepad |
 |---|---|---|---|
 | Sword | top strip | bottom centre | bottom centre |
-| Map | top left, 84 px | top left | bottom left |
-| Skills | arc round the jump button | same | chain at bottom right |
+| Map | top left, 66 px, the name of a place for 5 s | top left | bottom left |
+| Skills | rows of three above the jump button, attack and aim left of it | same, further apart | chain at bottom right |
 | Combo | right, under the strip | same | above the chain |
 | Objective, notices, boss | one line at the top centre | two lines | two lines |
 | Windows | top strip, right | same | same |
 
 In a fight only health, mana, stamina, skills, combo, map and one objective show. Nothing opens over the middle by itself.
+A phone in a fight covers 11% of the screen at most and nothing of the middle half (measured on 800 x 360). The runes stand
+49 px apart, so no two 44 px targets touch each other, the jump button or the stick.
 A phone gets its own arrangement of every sheet (`sheet.compact`), not a shrunken one.
+
+## Keys
+
+All of them stand in `src/shared/Data/Controls.luau`, with `docs/CONTROLS.md` for people and `tests/controls.spec.luau` to
+keep them true. The Controls tab reads the same list. A new key goes in there first.
+
+| | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| Attack | click, J | R2 | sword stone, hold |
+| Skills, ultimate | Q E R C, X | X Y B R1, D-pad up | stones above jump |
+| Block or aim | right click, Alt only aims | L2 | shield stone, crosshair stone |
+| Sprint | Shift | L3 | none yet |
+| Dash, roll | F, Ctrl or Z | L3 with L1, L1 | arrows, bent arrow |
+| Finish | H | D-pad down | the stone on the enemy |
+| Lock the camera | V | R3 | |
+| Talk, sit, drink | T, L, 5 | D-pad up, X, Y | tap the prompt |
+| Bag, attributes, skills | B, U, K | D-pad left, then L1 and R1 | stones at the top |
+| Quests, map, menu | Y, M, G | D-pad right is the menu, L1 and R1 the rest | stones at the top |
+
+I and O belong to the zoom of Roblox's camera and never arrive. Start and Select belong to Roblox as well. In an open window
+the D-pad moves the selection, L1 and R1 go to the window before and after, and B closes.
+
+## First steps
+
+`FirstSteps.client` teaches eight things, one line at a time in the place of the objective: walk, sprint, vault, strike,
+roll through a warning, skill, aim, finisher. A line comes when its moment is there (an enemy is near, the ground is red),
+shows the key of the device in hand and leaves with a gold tick once the thing is done. Doing it without the line counts.
+`Rules/Lessons` picks the next one. What is learned and the switch in the menu are saved in `Account.settings`; switching it
+on again after everything is learned starts over. Whoever already had a level or a finished quest starts with all of them learned. A new lesson goes to the end of
+`Lessons.ORDER`, its place there is its bit in the save attribute.
 
 ## Modules
 
 - `Theme` colours, faces and shapes. `UiGlyph` icons. `Screens` sheets and tabs, one open at a time.
 - `MenuBar.add(name, glyph, action, key)` and `MenuBar.badge(name, text)` for the stones at the top right.
+- `sheet.resize(height)` makes a sheet as tall as its contents, the title stays where it is. Phones ignore it.
+- `Screens.stop(name, window)` puts a window in the row that L1 and R1 step through.
+- `TopLine.step(caps, text, learned)` is the line of the first steps, `nil` takes it away.
 - `TopLine.objective(text, finished)`, `TopLine.say(text, colour, seconds)`, `TopLine.fight(on)`.
 - `Rows.add(list, order, row)` for anything with a name, a line and one button. `ItemPicture` for models of items.
 - `SkillBar`, `BossBar`, `FerryMenu`, `IslandMap`: how to use each stands in its first lines.
@@ -85,4 +120,5 @@ A phone gets its own arrangement of every sheet (`sheet.compact`), not a shrunke
 `BACK=picture.jpg tools/ui_preview/shots.sh "fight bag map" "phone tablet laptop gamepad"` runs the real client scripts
 against a small stand-in of the engine and writes pictures to `art/out/ui`. It warns about cut-off text, small text and
 default borders. It is no replacement for Studio: models in viewports, gamepad pictures, real touch and Roblox's own
-line breaks are not in it. Scenes are in `scenes.luau`.
+line breaks are not in it. Scenes are in
+`scenes.luau`. `guide` plays the first steps up to the first skill and reports a wrong line as a problem.

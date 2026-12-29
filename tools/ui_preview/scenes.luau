@@ -288,6 +288,114 @@ for name, on in { step_roll = "roll", step_aim = "aim", step_done = "done" } do
 		end,
 	}
 end
+-- the real client/FirstSteps from the first second to the roll: it stops with a problem when the wrong line shows
+scenes.list.guide = {
+	scripts = { "Hud", "FirstSteps" },
+	attributes = { Learned = 0, FirstSteps = true, Race = "cindren", Armed = true, Mana = 74, MaxMana = 120 },
+	act = function(stage)
+		send(stage)
+		kit(stage)
+		-- one that rests counts as used
+		stage.require("SkillBar").update("E", 0, 12, true)
+		local char = stage.workspace.Jiro
+		local root, hum = char.HumanoidRootPart, char.Humanoid
+		hum.FloorMaterial = stage.enum.Material.Air
+		for owner, actions in
+			{
+				Movement = { Sprint = { "LeftShift", "ButtonL3" }, Roll = { "LeftControl" }, Evade = { "ButtonL1" } },
+				Combat = { Attack = { "MouseLeftButton", "ButtonR2" }, Q = { "Q", "ButtonX" } },
+			}
+		do
+			local context = stage.new("InputContext", { Name = "InputContext", Parent = stage.client[owner] })
+			for name, keys in actions do
+				local action = stage.new("InputAction", { Name = name, Parent = context })
+				for _, key in keys do
+					stage.new("InputBinding", { KeyCode = stage.key(key), Parent = action })
+				end
+			end
+		end
+		local function run(seconds, speed)
+			hum.MoveDirection = stage.vector(if speed then 1 else 0, 0, 0)
+			for _ = 1, seconds * 10 do
+				root.Position += stage.vector((speed or 0) / 10, 0, 0)
+				stage.service("RunService").Heartbeat:Fire(0.2)
+				stage.wait()
+			end
+		end
+		local function expect(words)
+			local seen = {}
+			for _, o in stage.gui:GetDescendants() do
+				if o.Name == "Part" and o.ClassName == "TextLabel" then
+					table.insert(seen, o.Text)
+				end
+			end
+			seen = table.concat(seen, " ")
+			assert(string.find(seen, words, 1, true), `wanted "{words}", there is "{seen}"`)
+		end
+		local touch = stage.device.input == "Touch"
+		stage.wait(0.3)
+		run(1.5)
+		expect(if touch then "Drag on the left side to walk" else "Walk")
+		run(1, 24)
+		expect("Walking")
+		stage.wait(1.2)
+		run(3, 24)
+		if not touch then
+			expect("sprint")
+		end
+		stage.player:SetAttribute("Motion", "sprint")
+		run(1, 30)
+		stage.player:SetAttribute("Motion", "idle")
+		stage.wait(1.2)
+		local mobs = stage.workspace:FindFirstChild("Mobs")
+			or stage.new("Folder", { Name = "Mobs", Parent = stage.workspace })
+		local mob = stage.new("Model", { Name = "Boar", Parent = mobs })
+		local body = stage.new(
+			"Part",
+			{ Name = "HumanoidRootPart", Position = root.Position + stage.vector(8, 0, 0), Parent = mob }
+		)
+		stage.new("Humanoid", { Name = "Humanoid", Health = 50, MaxHealth = 50, Parent = mob })
+		run(1)
+		expect(if touch then "Tap to strike" else "Strike, hold")
+		for _ = 1, 3 do
+			stage.press("Attack")
+		end
+		expect("Strike")
+		stage.wait(1.2)
+		local warnings = stage.new("Folder", { Name = "MobWarnings", Parent = stage.workspace })
+		local warning = stage.new("Folder", { Name = "Warning", Parent = warnings })
+		local stone = stage.new("BillboardGui", { Name = "Stone", Adornee = body, Parent = warning })
+		stage.new("Frame", { Name = "Gem", BackgroundColor3 = stage.color(230, 30, 30), Parent = stone })
+		run(1)
+		expect("Red ground")
+		stage.player:SetAttribute("Motion", "roll")
+		stage.wait(0.8)
+		run(0.2)
+		expect("Rolled through")
+		stage.wait(1.2)
+		warnings:Destroy()
+		run(1)
+		expect("Use a skill of your race")
+		stage.player:SetAttribute("FirstSteps", false)
+		run(0.5)
+		assert(not stage.gui:FindFirstChild("Step", true).Visible, "switched off and still there")
+		stage.player:SetAttribute("FirstSteps", true)
+		run(0.5)
+		expect("Use a skill of your race")
+	end,
+}
+-- one step to the right from the bag, as R1 does it
+scenes.list.shoulder = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		kit(stage)
+		stage.press("Bag")
+		stage.service("UserInputService").InputBegan:Fire({ KeyCode = stage.key("ButtonR1") }, false)
+		stage.wait(0.1)
+	end,
+}
 scenes.list.empty = {
 	scripts = {},
 	act = function(stage)

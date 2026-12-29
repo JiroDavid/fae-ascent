@@ -377,12 +377,24 @@ function methods:FindFirstChildOfClass(class)
 	return nil
 end
 methods.FindFirstChildWhichIsA = methods.FindFirstChildOfClass
-function methods:WaitForChild(name)
+function methods:WaitForChild(name, patience)
 	local found = self:FindFirstChild(name)
 	if found then
 		return found
 	elseif raw[self].remotes then
 		return new("RemoteEvent", { Name = name, Parent = self })
+	end
+	-- a scene may bring it a little later
+	if patience then
+		local till = os.clock() + patience
+		while os.clock() < till do
+			task.wait(0.05)
+			found = self:FindFirstChild(name)
+			if found then
+				return found
+			end
+		end
+		return nil
 	end
 	-- like the engine: nothing comes, so the script stops here
 	coroutine.yield()
@@ -515,6 +527,14 @@ methods.SetCoreGuiEnabled = function() end
 methods.GetTagged = function()
 	return {}
 end
+methods.GetInstanceAddedSignal = function()
+	return signal()
+end
+methods.GetInstanceRemovedSignal = methods.GetInstanceAddedSignal
+methods.Raycast = function()
+	return nil
+end
+methods.Spherecast = methods.Raycast
 methods.GetPlayers = function()
 	return { services.Players.LocalPlayer }
 end
@@ -734,7 +754,9 @@ local stage = {
 		hum.Health -= amount
 	end,
 	player = player,
+	enum = Enum,
 	device = device,
+	service = service,
 	key = function(name)
 		return roblox.Enum.KeyCode[name]
 	end,
