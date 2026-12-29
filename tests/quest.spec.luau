@@ -1,5 +1,15 @@
 local Progression = require("../src/shared/Rules/Progression")
 local Quest = require("../src/shared/Rules/Quest")
+local Quests = require("../src/shared/Data/Quests")
+local Crafting = require("../src/shared/Rules/Crafting")
+local Items = require("../src/shared/Data/Items")
+local Loot = require("../src/shared/Data/Loot")
+local Mobs = require("../src/shared/Data/Mobs")
+local Npcs = require("../src/shared/Data/Npcs")
+local Race = require("../src/shared/Rules/Race")
+local Recipes = require("../src/shared/Data/Recipes")
+local Reward = require("../src/shared/Rules/Reward")
+local Shop = require("../src/shared/Rules/Shop")
 
 local function kill(p, times)
 	for _ = 1, times do
@@ -61,5 +71,79 @@ return {
 		assert(Quest.accept(p, "shadow_at_gate"))
 		assert(p.quests.active.shadow_at_gate == 1)
 		assert(Quest.turnIn(p, "shadow_at_gate", "tower_keeper"))
+	end,
+	["the chain is one line from Pip to the tower"] = function()
+		assert(Quest.ORDER[1] == "first_blade" and Quest.ORDER[#Quest.ORDER] == "the_thorn_golem")
+		local count = 0
+		for id, quest in Quests do
+			count += 1
+			assert(Npcs[quest.npc] and quest.offer ~= "" and quest.complete ~= "", id)
+			for target in quest.targets do
+				assert(quest.kind ~= "craft" or Recipes[target], id)
+				assert(quest.kind ~= "gather" or Items[target], id)
+				assert(quest.kind ~= "kill" or Loot[target], id)
+			end
+			for item in quest.items or {} do
+				assert(Items[item], id)
+			end
+		end
+		assert(count == #Quest.ORDER, "a quest hangs beside the chain")
+	end,
+	["a hunt for something that does not exist yet is not offered"] = function()
+		local p = Progression.newProfile()
+		for _, id in Quest.ORDER do
+			if not Quest.possible(Quests[id]) then
+				assert(not Mobs[next(Quests[id].targets)], id)
+				p.quests.done[Quests[id].requires] = true
+				assert(not Quest.available(p, id) and not Quest.accept(p, id), id)
+			end
+		end
+	end,
+	["iron made before Dunmar asks for it counts"] = function()
+		local p = Progression.newProfile()
+		p.quests.done.shadow_at_gate = true
+		p.weapons.iron_staff = 0
+		assert(Quest.accept(p, "iron_over_wood") and p.quests.active.iron_over_wood == 1)
+	end,
+	["following the chain is enough to be strong and rich enough for the next step"] = function()
+		local p = Progression.newProfile()
+		Race.choose(p, "cindren", false)
+		local function slay(kind, times)
+			for _ = 1, times do
+				-- unlucky: only what always falls
+				Reward.kill(p, kind, function()
+					return 0.999
+				end)
+			end
+		end
+		local wants = { iron_over_wood = 2, tusks_on_the_path = 3, howl_on_the_ridge = 5, horns_in_the_cloister = 7 }
+		for _, id in Quest.ORDER do
+			local quest = Quests[id]
+			if not Quest.possible(quest) then
+				break
+			end
+			assert(p.level >= (wants[id] or 1), `{id} at level {p.level}`)
+			assert(Quest.accept(p, id), id)
+			if quest.kind == "kill" then
+				slay(next(quest.targets), quest.count)
+			elseif quest.kind == "gather" then
+				Quest.record(p, { kind = "gather", target = "carrot" })
+			elseif id == "sharper_edge" or id == "iron_over_wood" then
+				local recipe = if id == "sharper_edge" then "sword_upgrade_1" else "make_iron_greatsword"
+				local rounds = 0
+				while not Crafting.craft(p, recipe) do
+					rounds += 1
+					assert(rounds < 20, `{id}: still missing {Crafting.refuse(p, recipe)} after {rounds} slimes`)
+					slay("slime", 1)
+					if id == "iron_over_wood" and p.coins >= 70 then
+						Shop.buy(p, "mira", "iron_bar", 4 - (p.inventory.iron_bar or 0), 5)
+					end
+				end
+				Quest.record(p, { kind = "craft", target = recipe })
+			end
+			assert(Quest.turnIn(p, id, quest.npc), id)
+		end
+		assert(p.level == 9 or p.level == 10, `level {p.level} at the end`)
+		assert(p.weapons.iron_greatsword or p.weapon.id == "iron_greatsword")
 	end,
 }

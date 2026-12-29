@@ -1,6 +1,7 @@
 local Moves = require("../src/shared/Data/Moves")
 local Skills = require("../src/shared/Data/Skills")
 local Items = require("../src/shared/Data/Items")
+local KitIndex = require("../src/shared/Data/KitIndex")
 local Races = require("../src/shared/Data/Races")
 local Ranks = require("../src/shared/Data/Ranks")
 local Progression = require("../src/shared/Rules/Progression")
@@ -504,5 +505,51 @@ return {
 		local state = SkillTree.new(RACE)
 		state.unlocked.cindren_removed = true
 		assert(SkillTree.pointsSpent(state) == 0 and SkillTree.bonus(state, "damage") == 0.03)
+	end,
+	["every attack and every mastery also counts for the kit of the race"] = function()
+		for id, skill in Skills do
+			if skill.kind == "passive" then
+				assert(not skill.kit and not skill.trains, id)
+				continue
+			end
+			assert(skill.kit and #skill.kit > 0, id)
+			assert((skill.kind == "attack") == (skill.trains ~= nil), id)
+			for _, moveId in skill.kit do
+				local move = Moves[moveId]
+				assert(move.kit == skill.race and move.mana, `{id} {moveId}`)
+				assert(string.find(skill.description, move.name, 1, true), `{id} does not name {move.name}`)
+			end
+		end
+		-- no skill of a kit is left without masteries
+		for race, kit in KitIndex.kits do
+			for _, moveId in kit.slots do
+				local masteries = 0
+				for _, skill in Skills do
+					if skill.kind == "upgrade" and table.find(skill.kit, moveId) then
+						masteries += 1
+					end
+				end
+				assert(masteries >= 4, `{race} {moveId} has {masteries}`)
+			end
+		end
+	end,
+	["what is learned makes the kit better and only that kit"] = function()
+		local state = SkillTree.new("cindren")
+		assert(SkillTree.bonus(state, "skillDamage", "cindren_q") == 0)
+		state.unlocked.cindren_ember_cleave = true
+		assert(math.abs(SkillTree.bonus(state, "skillDamage", "cindren_q") - 0.1) < 1e-9)
+		assert(SkillTree.bonus(state, "skillDamage", "cindren_e") == 0)
+		assert(SkillTree.bonus(state, "skillDamage", "umbral_q") == 0)
+		-- a whole tree helps a lot without making the kit something else
+		for race in Races do
+			local full = SkillTree.new(race)
+			SkillTree.max(full, race)
+			for _, moveId in KitIndex.kits[race].slots do
+				local more = SkillTree.bonus(full, "skillDamage", moveId)
+				local cooler = SkillTree.bonus(full, "cooldown", moveId)
+				assert(more > 0.2 and more < 1.2, `{moveId} {more}`)
+				assert(cooler <= 0 and cooler > -0.6, `{moveId} {cooler}`)
+			end
+		end
 	end,
 }

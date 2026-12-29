@@ -1,8 +1,17 @@
 --!strict
+local Funnel = require("../Data/Funnel")
 local Items = require("../Data/Items")
 local Graphics = require("./Graphics")
 local Races = require("../Data/Races")
 local SkillTree = require("./SkillTree")
+
+export type Bounties = {
+	-- the day and the week the lists were made for
+	day: number,
+	week: number,
+	active: { [string]: number },
+	done: { [string]: boolean },
+}
 
 export type Profile = {
 	version: number,
@@ -17,6 +26,14 @@ export type Profile = {
 	quests: { active: { [string]: number }, done: { [string]: boolean } },
 	discovered: { [string]: boolean },
 	skills: SkillTree.State,
+	-- the armour that is worn, it stays in the inventory
+	armour: string,
+	-- points put into strength, vitality and spirit, see Rules/Stats
+	attributes: { [string]: number },
+	-- the jobs of today and of this week with their progress, see Rules/Bounty
+	bounties: Bounties,
+	-- names in Data/Outfits, empty for the first one
+	look: { outfit: string, hair: string },
 }
 
 export type Account = {
@@ -29,6 +46,8 @@ export type Account = {
 	codes: { [string]: boolean },
 	-- the player's own options, shared by every character slot
 	settings: { graphics: string },
+	-- what only ever counts once for the statistics, see Rules/Tally
+	seen: { [string]: boolean },
 }
 
 local MAX_LEVEL = 150
@@ -38,7 +57,7 @@ Progression.MAX_LEVEL = MAX_LEVEL
 
 function Progression.newProfile(): Profile
 	return {
-		version = 6,
+		version = 7,
 		level = 1,
 		xp = 0,
 		race = "",
@@ -49,6 +68,10 @@ function Progression.newProfile(): Profile
 		quests = { active = {}, done = {} },
 		discovered = {},
 		skills = SkillTree.new(""),
+		armour = "",
+		attributes = { strength = 0, vitality = 0, spirit = 0 },
+		bounties = { day = 0, week = 0, active = {}, done = {} },
+		look = { outfit = "", hair = "" },
 	}
 end
 
@@ -65,7 +88,7 @@ function Progression.migrate(p: Profile)
 		p.version = 4
 	end
 	p.skills.rankXp = p.skills.rankXp or 0
-	-- weapons that were taken out of the game leave the bag, the hand gets the race's own one back
+	-- weapons that are not in the game leave the bag, the hand gets the race's own one back
 	if p.version < 5 then
 		for id in table.clone(p.weapons) do
 			if not Items[id] then
@@ -85,6 +108,11 @@ function Progression.migrate(p: Profile)
 		SkillTree.respec(p.skills, p.race)
 		p.version = 6
 	end
+	-- armour, attributes, bounties and the saved look came in, filled in above. Skills now also work on the kit of the
+	-- race and nothing that was learned changes. The attribute points of earlier levels are there to spend
+	if p.version < 7 then
+		p.version = 7
+	end
 	SkillTree.tidy(p.skills)
 end
 
@@ -96,7 +124,7 @@ end
 
 function Progression.newAccount(): Account
 	return {
-		version = 2,
+		version = 3,
 		slots = { Progression.newProfile() },
 		active = 1,
 		slotLimit = 2,
@@ -104,6 +132,7 @@ function Progression.newAccount(): Account
 		gems = 0,
 		codes = {},
 		settings = { graphics = Graphics.DEFAULT },
+		seen = {},
 	}
 end
 
@@ -118,6 +147,19 @@ function Progression.migrateAccount(a: Account)
 	if type(raw.version) ~= "number" or raw.version < 2 then
 		raw.version = 2
 	end
+	-- version 3 remembers which first steps were counted. Whoever has played before took them already
+	if raw.version < 3 then
+		raw.seen = {}
+		for _, slot in raw.slots or {} do
+			if slot.race ~= "" or slot.level > 1 or next(slot.quests and slot.quests.done or {}) ~= nil then
+				for _, step in Funnel do
+					raw.seen["step " .. step] = true
+				end
+			end
+		end
+		raw.version = 3
+	end
+	raw.seen = raw.seen or {}
 end
 
 function Progression.xpToNext(level: number): number

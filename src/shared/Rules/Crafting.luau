@@ -1,31 +1,63 @@
 --!strict
+local Items = require("../Data/Items")
 local Recipes = require("../Data/Recipes")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
+local Weapon = require("./Weapon")
 
 local Crafting = {}
 
-function Crafting.craft(p: Progression.Profile, recipeId: string): (boolean, string?)
+-- only one of each weapon and each suit of armour fits a character
+function Crafting.owned(p: Progression.Profile, id: string): boolean
+	local item = Items[id]
+	if not item then
+		return false
+	end
+	return if item.kind == "weapon" then Weapon.owns(p, id) else item.kind == "armour" and Inventory.count(p, id) > 0
+end
+
+-- nil when it can be made now, else why not
+function Crafting.refuse(p: Progression.Profile, recipeId: string): string?
 	local recipe = Recipes[recipeId]
 	if not recipe then
-		return false, "unknown recipe"
+		return "unknown recipe"
 	end
-	if p.weapon.id == "" or p.weapon.upgrade ~= recipe.upgradeFrom then
-		return false, "wrong weapon"
+	if recipe.makes then
+		if Crafting.owned(p, recipe.makes) then
+			return "already owned"
+		end
+	elseif p.weapon.id == "" or p.weapon.upgrade ~= recipe.upgradeFrom then
+		return "wrong weapon"
 	end
 	if p.coins < recipe.coins then
-		return false, "not enough coins"
+		return "not enough coins"
 	end
 	for item, n in recipe.cost do
 		if Inventory.count(p, item) < n then
-			return false, "missing materials"
+			return "missing materials"
 		end
 	end
+	return nil
+end
+
+function Crafting.craft(p: Progression.Profile, recipeId: string): (boolean, string?)
+	local problem = Crafting.refuse(p, recipeId)
+	if problem then
+		return false, problem
+	end
+	local recipe = Recipes[recipeId]
 	for item, n in recipe.cost do
 		Inventory.remove(p, item, n)
 	end
 	p.coins -= recipe.coins
-	p.weapon.upgrade += 1
+	local made = recipe.makes
+	if not made then
+		p.weapon.upgrade += 1
+	elseif Items[made].kind == "weapon" then
+		Weapon.give(p, made)
+	else
+		Inventory.add(p, made, 1)
+	end
 	return true
 end
 

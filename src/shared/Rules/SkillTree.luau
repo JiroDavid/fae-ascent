@@ -10,7 +10,7 @@ export type State = {
 	equipped: { [string]: string },
 	-- how far the race has risen, a key of Ranks
 	rank: number,
-	-- earned towards the next rank by finishing the quests of the race master
+	-- earned towards the next rank by landing skills, defeating enemies and finishing quests
 	rankXp: number,
 	-- enemies defeated as this race, by their key in Mobs
 	felled: { [string]: number },
@@ -124,7 +124,7 @@ function SkillTree.fell(state: State, mob: string)
 	state.felled[mob] = (state.felled[mob] or 0) + 1
 end
 
--- what a race master pays for a quest; it stops at the next rank until somebody rises
+-- from Rules/Rank, Rules/Reward and quests; it stops at the next rank until somebody rises
 function SkillTree.addRankXp(state: State, amount: number)
 	local goal = Ranks[state.rank + 1]
 	if goal and amount > 0 then
@@ -293,9 +293,15 @@ function SkillTree.bonus(state: State, stat: Skills.Stat, moveId: string?): numb
 	local total = 0
 	for id in state.unlocked do
 		local skill = Skills[id]
-		local improves = skill and skill.improves
-		if skill and skill.bonuses and (not improves or (moveId ~= nil and table.find(improves, moveId) ~= nil)) then
+		if not skill then
+			continue
+		end
+		local improves, kit = skill.improves, skill.kit
+		local onKit = kit ~= nil and moveId ~= nil and table.find(kit, moveId) ~= nil
+		if skill.bonuses and (not improves or onKit or (moveId ~= nil and table.find(improves, moveId) ~= nil)) then
 			total += skill.bonuses[stat] or 0
+		elseif skill.trains and onKit and stat == "skillDamage" then
+			total += skill.trains
 		end
 	end
 	return total

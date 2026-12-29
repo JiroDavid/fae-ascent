@@ -83,6 +83,12 @@ function Weapon.give(p: Progression.Profile, id: string): boolean
 	return true
 end
 
+-- iron and fae want some experience first
+function Weapon.levelOf(id: string): number
+	local item = Items[id]
+	return item and item.level or 1
+end
+
 -- the old weapon goes back in the bag with its upgrades
 function Weapon.equip(p: Progression.Profile, id: string): (boolean, string?)
 	local upgrade = p.weapons[id]
@@ -91,6 +97,9 @@ function Weapon.equip(p: Progression.Profile, id: string): (boolean, string?)
 	end
 	if not Weapon.canUse(p.race, id) then
 		return false, "wrong group"
+	end
+	if p.level < Weapon.levelOf(id) then
+		return false, "level too low"
 	end
 	p.weapons[id] = nil
 	if p.weapon.id ~= "" then

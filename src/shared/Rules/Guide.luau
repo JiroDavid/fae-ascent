@@ -3,24 +3,13 @@ local Map = require("../Data/MapLayout")
 local Quests = require("../Data/Quests")
 local Recipes = require("../Data/Recipes")
 local Items = require("../Data/Items")
+local Loot = require("../Data/Loot")
 local Npcs = require("../Data/Npcs")
+local Shops = require("../Data/Shops")
+local Crafting = require("./Crafting")
+local Ferry = require("./Ferry")
 local Progression = require("./Progression")
-
--- the story, one quest after the other: each asks for the one before it
-local ORDER: { string } = {}
-do
-	local after: { [string]: string } = {}
-	for id, quest in Quests do
-		if quest.requires then
-			after[quest.requires] = id
-		end
-	end
-	local id: string? = "first_blade"
-	while id do
-		table.insert(ORDER, id)
-		id = after[id]
-	end
-end
+local Quest = require("./Quest")
 
 local Guide = {}
 
@@ -55,25 +44,49 @@ local function nearestNode(fx: number, fz: number, targets: { [string]: boolean 
 	return { x = best.x, z = best.z, label = Items[best.item].name }
 end
 
-local function materialsReady(p: Progression.Profile, targets: { [string]: boolean }): boolean
-	for id in targets do
-		local recipe = Recipes[id]
-		local ready = recipe ~= nil and p.coins >= recipe.coins
-		if ready then
-			for item, n in recipe.cost do
-				ready = ready and (p.inventory[item] or 0) >= n
+-- who sells an ingredient, or the field of the enemy that leaves it behind
+local function source(item: string): Target
+	for _, shop in Shops do
+		for _, ware in shop.wares do
+			if ware.item == item and Map.npcs[shop.npc] then
+				return npc(shop.npc)
 			end
 		end
-		if ready then
-			return true
+	end
+	for kind, loot in Loot do
+		for _, drop in loot.drops do
+			if drop.item == item and Map.hunts[kind] then
+				return area(Map.hunts[kind])
+			end
 		end
 	end
-	return false
+	return area("meadow")
 end
 
--- where the player should head next, or nil when the story is done for now
-function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
-	for _, id in ORDER do
+-- to the smith once everything is in the bag, before that to the first thing that is missing
+local function craft(p: Progression.Profile, quest: Quests.Quest): Target
+	local wanted: string? = nil
+	for id in quest.targets do
+		if not Crafting.refuse(p, id) then
+			return npc(quest.npc)
+		end
+		-- of several recipes the first by name, so the arrow does not jump about
+		if not wanted or id < wanted then
+			wanted = id
+		end
+	end
+	local missing: string? = nil
+	for item, n in Recipes[wanted :: string].cost do
+		-- gel before iron: the meadow pays the coins that the bars cost
+		if (p.inventory[item] or 0) < n and (not missing or item > missing) then
+			missing = item
+		end
+	end
+	return if missing then source(missing) else area("meadow")
+end
+
+local function goal(p: Progression.Profile, fx: number, fz: number): Target?
+	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
 			if progress >= quest.count then
@@ -81,16 +94,29 @@ function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
 			elseif quest.kind == "kill" then
 				return hunt(quest.targets)
 			elseif quest.kind == "craft" then
-				return if materialsReady(p, quest.targets) then npc(quest.npc) else area("meadow")
+				return craft(p, quest)
 			elseif quest.kind == "gather" then
 				return nearestNode(fx, fz, quest.targets)
 			end
 			return npc(quest.npc)
-		elseif not p.quests.done[id] and (quest.requires == nil or p.quests.done[quest.requires]) then
+		elseif Quest.available(p, id) then
 			return npc(quest.npc)
 		end
 	end
 	return nil
+end
+
+-- where the player should head next, or nil when the story is done for now. Across the sea that is the ferry
+function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
+	local target = goal(p, fx, fz)
+	if not target then
+		return nil
+	end
+	local here, there = Ferry.nearest(fx, fz), Ferry.nearest(target.x, target.z)
+	if here == there then
+		return target
+	end
+	return { x = here.x, z = here.z, label = `Ferry to {there.name}` }
 end
 
 return Guide

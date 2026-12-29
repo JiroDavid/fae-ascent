@@ -1,4 +1,5 @@
 --!strict
+-- the chain of Floor 1, in ORDER. The first five happen in Aster, the rest across the water in Elderwood
 export type Kind = "kill" | "craft" | "gather" | "talk"
 export type Quest = {
 	title: string,
@@ -9,15 +10,27 @@ export type Quest = {
 	count: number,
 	coins: number,
 	xp: number,
-	-- only on the quests of a race master
+	-- towards the rank of the race
 	rankXp: number?,
 	gives: string?,
 	-- story items: one handed over on completion, one used up by it
 	reward: string?,
 	takes: string?,
+	-- anything else handed over, item to count
+	items: { [string]: number }?,
 	offer: string,
 	complete: string,
 }
+
+local function anyWeapon(tier: string): { [string]: boolean }
+	local out = {}
+	for id, item in require("./Items") do
+		if item.kind == "weapon" and item.tier == tier then
+			out["make_" .. id] = true
+		end
+	end
+	return out
+end
 
 local Quests: { [string]: Quest } = {
 	first_blade = {
@@ -28,10 +41,11 @@ local Quests: { [string]: Quest } = {
 		count = 3,
 		coins = 20,
 		xp = 0,
+		rankXp = 5,
 		gives = "starter_sword",
-		offer = "Put that weapon to use. Clear three slimes in the meadow.",
+		offer = "Out of the Main Gate, down to the Slime Meadow. Three slimes. I got lost there once, so follow the road.",
 		reward = "pip_letter",
-		complete = "Not bad at all. Here, for your trouble. Show this letter to the blacksmith.",
+		complete = "All three? Dunmar owes me a bun. Take him this letter, he only trusts people I write about.",
 	},
 	sharper_edge = {
 		title = "A Sharper Edge",
@@ -42,9 +56,10 @@ local Quests: { [string]: Quest } = {
 		count = 1,
 		coins = 10,
 		xp = 40,
-		offer = "That gel can harden your blade. Let me upgrade it.",
+		rankXp = 5,
+		offer = "Pip's writing. Terrible. Three lumps of that slime gel and I can quench your weapon properly.",
 		takes = "pip_letter",
-		complete = "Now it has a proper edge.",
+		complete = "Hear that ring? That's a good edge. City coal, meadow gel, my beard only caught fire once.",
 	},
 	earn_supper = {
 		title = "Earn Your Supper",
@@ -55,8 +70,10 @@ local Quests: { [string]: Quest } = {
 		count = 1,
 		coins = 25,
 		xp = 60,
-		offer = "Fetch me a carrot, a fish or some copper for the pot. Your pick.",
-		complete = "Lovely. Sit, eat.",
+		rankXp = 5,
+		items = { pier_stew = 1 },
+		offer = "A carrot from the Orchard Fields, or a fish off the middle pier. Copper will do too, the pot has a hole.",
+		complete = "Lovely, right on the beat. Here, first bowl of pier stew is yours. Keep it for a bad day.",
 	},
 	shadow_at_gate = {
 		title = "The Shadow at the Gate",
@@ -67,9 +84,115 @@ local Quests: { [string]: Quest } = {
 		count = 1,
 		coins = 0,
 		xp = 40,
-		offer = "Something stirs behind the gate. Look, and tell me what you see.",
+		rankXp = 5,
+		offer = "The old lock is sulking, and something leans on the other side. Look through, and tell me its shape.",
 		reward = "gate_shard",
-		complete = "So you saw the Golem too. Grow stronger.",
+		complete = "Stone and roots, then. The Thorn Golem is awake. That shard fell when it breathed. Keep it.",
+	},
+	iron_over_wood = {
+		title = "Iron over Wood",
+		npc = "blacksmith",
+		requires = "shadow_at_gate",
+		kind = "craft",
+		targets = anyWeapon("iron"),
+		count = 1,
+		coins = 30,
+		xp = 120,
+		rankXp = 10,
+		offer = "Olwen told me what you saw. Nobody meets a Golem holding a stick. Bring Forge iron and gel. Mira sells the bars.",
+		complete = "Ember Gate iron, that. Now Aeris can stop writing to me about sending somebody over to Elderwood.",
+	},
+	tusks_on_the_path = {
+		title = "Tusks on the Path",
+		npc = "flight_master",
+		requires = "iron_over_wood",
+		kind = "kill",
+		targets = { boar = true },
+		count = 6,
+		coins = 40,
+		xp = 320,
+		rankXp = 15,
+		offer = "Fennick sowed Boar Woods with mint. The Bristle Boars approve. Wait for the charge, step aside, then strike.",
+		complete = "You practised falling, I see. Most people do, with boars. Fennick sends mint. So much mint.",
+	},
+	frayed_ropes = {
+		title = "Frayed Ropes",
+		npc = "elf_weaver",
+		requires = "tusks_on_the_path",
+		kind = "kill",
+		targets = { spitter = true },
+		count = 6,
+		coins = 45,
+		xp = 520,
+		rankXp = 15,
+		offer = "Three strands to a rope, and the Briar Spitters shoot through all three. Get close to them. They hate close.",
+		complete = "Not one new hole since morning. My grandmother's knots thank you, and so do my fingers.",
+	},
+	howl_on_the_ridge = {
+		title = "A Howl on the Ridge",
+		npc = "flight_master",
+		requires = "frayed_ropes",
+		kind = "kill",
+		targets = { wolf = true },
+		count = 9,
+		coins = 60,
+		xp = 900,
+		rankXp = 20,
+		offer = "The wind off Wolf Ridge carries howling, and it is coming nearer the dock. They hunt in threes. Do not stand still.",
+		complete = "Quiet wind tonight. Sylvan heard you from the dock, and he pretends not to be impressed.",
+	},
+	horns_in_the_cloister = {
+		title = "Horns in the Cloister",
+		npc = "elf_elder",
+		requires = "howl_on_the_ridge",
+		kind = "kill",
+		targets = { oni = true },
+		count = 6,
+		coins = 80,
+		xp = 1200,
+		rankXp = 25,
+		offer = "Oni Warriors have taken the Ruined Cloister, where we once sang to Sylvareth. I would like to sing there again.",
+		complete = "A leaf fell while you were gone. A green one. I have not swept one of those in a hundred years.",
+	},
+	the_hungry_antlers = {
+		title = "The Hungry Antlers",
+		npc = "elf_elder",
+		requires = "horns_in_the_cloister",
+		kind = "kill",
+		targets = { wendigo = true },
+		count = 5,
+		coins = 100,
+		xp = 1500,
+		rankXp = 30,
+		offer = "The Wendigos ate Sylvareth's dust and never felt full again. Let it reach for you, then answer. Be kind and be quick.",
+		complete = "They were deer, before. Thank you. Somebody fed them that dust, and she lives in the brambles.",
+	},
+	the_bramble_witch = {
+		title = "The Bramble Witch",
+		npc = "elf_elder",
+		requires = "the_hungry_antlers",
+		kind = "kill",
+		targets = { bramble_witch = true },
+		count = 1,
+		coins = 150,
+		xp = 1300,
+		rankXp = 40,
+		offer = "She was our gardener before Fennick. She fed the deer, and she feeds the Golem. Mind the whip, and the roots after it.",
+		complete = "Then the Golem goes hungry tonight. Go back to Aster. Tell Olwen her lock has waited long enough.",
+	},
+	the_thorn_golem = {
+		title = "The Thorn Golem",
+		npc = "tower_keeper",
+		requires = "the_bramble_witch",
+		kind = "kill",
+		targets = { thorn_golem = true },
+		count = 1,
+		coins = 300,
+		xp = 1600,
+		rankXp = 80,
+		offer = "You gave me its shape once. Now I open the gate for you, and close it behind you. Rune or blade, bring both.",
+		reward = "golem_seal",
+		complete = "Listen. The lock has stopped sulking. Take my seal, I have only ever given one. The tower is yours to climb.",
 	},
 }
 

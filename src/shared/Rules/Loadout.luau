@@ -10,10 +10,29 @@ local Weapon = require("./Weapon")
 local Loadout = {}
 
 Loadout.SLOTS = { "Q", "E", "R", "C", "X" }
+-- the level that puts each skill of a kit on its key: E comes with the third slime, the ultimate is there for the Golem
+Loadout.UNLOCK = { Q = 1, E = 2, R = 4, C = 7, X = 10 } :: { [string]: number }
 
 function Loadout.kit(race: string?, weaponId: string): KitIndex.Kit?
 	local item, kit = Items[weaponId], KitIndex.kits[race or ""]
 	return if item and kit and item.weaponType == kit.weapon then kit else nil
+end
+
+-- without a level everything is open, that is how the lab asks
+function Loadout.open(slot: string, level: number?): boolean
+	return level == nil or level >= (Loadout.UNLOCK[slot] or math.huge)
+end
+
+-- the keys of a kit that opened on the way from one level to another
+function Loadout.opened(from: number, to: number): { string }
+	local out = {}
+	for _, slot in Loadout.SLOTS do
+		local at = Loadout.UNLOCK[slot]
+		if at > from and at <= to then
+			table.insert(out, slot)
+		end
+	end
+	return out
 end
 
 function Loadout.combo(race: string?, weaponId: string): { string }
@@ -21,16 +40,16 @@ function Loadout.combo(race: string?, weaponId: string): { string }
 	return if kit then kit.combo else Weapon.combo(weaponId)
 end
 
-function Loadout.moveOn(race: string?, weaponId: string, skills: SkillTree.State, slot: string): string?
+function Loadout.moveOn(race: string?, weaponId: string, skills: SkillTree.State, slot: string, level: number?): string?
 	local kit = Loadout.kit(race, weaponId)
 	if kit then
-		return kit.slots[slot]
+		return if Loadout.open(slot, level) then kit.slots[slot] else nil
 	end
 	return SkillTree.moveOn(skills, slot)
 end
 
 -- everything a request may ask for: the combo, the air attacks, the keys and (without a kit) the charged swing
-function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State, id: string): boolean
+function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State, id: string, level: number?): boolean
 	local kit = Loadout.kit(race, weaponId)
 	if table.find(Weapon.air(weaponId), id) then
 		return true
@@ -41,7 +60,7 @@ function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State
 		end
 		for _, slot in Loadout.SLOTS do
 			if kit.slots[slot] == id then
-				return true
+				return Loadout.open(slot, level)
 			end
 		end
 		return false

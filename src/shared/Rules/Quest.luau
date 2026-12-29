@@ -1,10 +1,78 @@
 --!strict
+local Items = require("../Data/Items")
+local Mobs = require("../Data/Mobs")
 local Quests = require("../Data/Quests")
+local Recipes = require("../Data/Recipes")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
 local SkillTree = require("./SkillTree")
+local Weapon = require("./Weapon")
 
 local Quest = {}
+
+-- the chain from first to last, every quest after the one it requires
+local function chain(): { string }
+	local out: { string } = {}
+	local last: string? = nil
+	repeat
+		local found: string? = nil
+		for id, quest in Quests do
+			if quest.requires == last then
+				assert(not found, `{id} and {found} both follow {last}`)
+				found = id
+			end
+		end
+		if found then
+			table.insert(out, found)
+			last = found
+		end
+	until not found
+	return out
+end
+Quest.ORDER = chain()
+
+-- a hunt for something that is not in the world yet is not offered, so nobody gets stuck on it
+function Quest.possible(quest: Quests.Quest): boolean
+	if quest.kind ~= "kill" then
+		return true
+	end
+	for target in quest.targets do
+		if Mobs[target] then
+			return true
+		end
+	end
+	return false
+end
+
+function Quest.available(p: Progression.Profile, id: string): boolean
+	local quest = Quests[id]
+	return quest ~= nil
+		and not p.quests.done[id]
+		and not p.quests.active[id]
+		and (quest.requires == nil or p.quests.done[quest.requires] == true)
+		and Quest.possible(quest)
+end
+
+-- an upgrade or a weapon made before taking the quest would otherwise leave it impossible
+local function made(p: Progression.Profile, quest: Quests.Quest): boolean
+	for target in quest.targets do
+		local recipe = Recipes[target]
+		if recipe.makes then
+			if Weapon.owns(p, recipe.makes) then
+				return true
+			end
+		else
+			local best = p.weapon.upgrade
+			for _, upgrade in p.weapons do
+				best = math.max(best, upgrade)
+			end
+			if best > (recipe.upgradeFrom or 0) then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 	local quest = Quests[id]
@@ -14,13 +82,11 @@ function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 	if p.quests.done[id] or p.quests.active[id] then
 		return false, "already taken"
 	end
-	if quest.requires and not p.quests.done[quest.requires] then
+	if not Quest.available(p, id) then
 		return false, "locked"
 	end
-	-- an upgrade made before taking the quest would otherwise leave it impossible
-	-- so would "talk to the person you are already talking to", which only showed a greyed out 0/1
-	local already = (quest.kind == "craft" and p.weapon.upgrade > 0)
-		or (quest.kind == "talk" and quest.targets[quest.npc])
+	-- "talk to the person you are already talking to" would only show a greyed out 0/1
+	local already = (quest.kind == "craft" and made(p, quest)) or (quest.kind == "talk" and quest.targets[quest.npc])
 	p.quests.active[id] = if already then quest.count else 0
 	-- the race weapon is already in hand by now, so this only arms somebody without one
 	if quest.gives and p.weapon.id == "" then
@@ -29,16 +95,38 @@ function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 	return true
 end
 
+function Quest.counts(quest: Quests.Quest, event: { kind: string, target: string }): boolean
+	return quest.kind == event.kind and quest.targets[event.target] == true
+end
+
 function Quest.record(p: Progression.Profile, event: { kind: string, target: string }): { string }
 	local changed = {}
 	for id, progress in p.quests.active do
 		local quest = Quests[id]
-		if quest and quest.kind == event.kind and quest.targets[event.target] and progress < quest.count then
+		if quest and Quest.counts(quest, event) and progress < quest.count then
 			p.quests.active[id] = progress + 1
 			table.insert(changed, id)
 		end
 	end
 	return changed
+end
+
+-- hands over everything a finished job pays
+function Quest.pay(p: Progression.Profile, quest: Quests.Quest)
+	p.coins += quest.coins
+	if quest.takes then
+		Inventory.remove(p, quest.takes, 1)
+	end
+	if quest.reward then
+		Inventory.add(p, quest.reward, 1)
+	end
+	for item, count in quest.items or {} do
+		Inventory.add(p, item, count)
+	end
+	if quest.rankXp then
+		SkillTree.addRankXp(p.skills, quest.rankXp)
+	end
+	Progression.addXp(p, quest.xp)
 end
 
 function Quest.turnIn(p: Progression.Profile, id: string, npcId: string): (boolean, string?)
@@ -55,18 +143,23 @@ function Quest.turnIn(p: Progression.Profile, id: string, npcId: string): (boole
 	end
 	p.quests.active[id] = nil
 	p.quests.done[id] = true
-	p.coins += quest.coins
-	if quest.takes then
-		Inventory.remove(p, quest.takes, 1)
-	end
-	if quest.reward then
-		Inventory.add(p, quest.reward, 1)
-	end
-	if quest.rankXp then
-		SkillTree.addRankXp(p.skills, quest.rankXp)
-	end
-	Progression.addXp(p, quest.xp)
+	Quest.pay(p, quest)
 	return true
+end
+
+-- the words of what a job pays, for the quest window
+function Quest.words(quest: Quests.Quest): string
+	local parts = {}
+	if quest.coins > 0 then
+		table.insert(parts, `{quest.coins} coins`)
+	end
+	if quest.xp > 0 then
+		table.insert(parts, `{quest.xp} xp`)
+	end
+	for item, count in quest.items or {} do
+		table.insert(parts, if count > 1 then `{count} {Items[item].name}` else Items[item].name)
+	end
+	return table.concat(parts, ", ")
 end
 
 return Quest

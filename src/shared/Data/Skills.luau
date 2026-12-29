@@ -1,6 +1,7 @@
 --!strict
 -- turns Attacks and Trees into skills: attacks on the first ranks, masteries that improve them on the higher ones, ids are the race and the name, like cindren_ember_cleave
 local Attacks = require("./Attacks")
+local KitIndex = require("./KitIndex")
 local Ranks = require("./Ranks")
 local Trees = require("./Trees")
 
@@ -53,6 +54,10 @@ export type Skill = {
 	weapon: string?,
 	-- when set, the bonuses only count for these moves, the attacks on the branch of a mastery
 	improves: { string }?,
+	-- the moves of the race's kit this skill makes better, for whoever holds the race's own weapon
+	kit: { string }?,
+	-- on attacks only: how much harder those kit moves hit once it is learned
+	trains: number?,
 	bonuses: { [Stat]: number }?,
 }
 
@@ -132,6 +137,33 @@ local WORDS: { { string } } = {
 	{ "reach", "reach %d%% further" },
 }
 
+-- learning an attack also trains the kit: a lot when it is the same move by name, a little for the rest of its branch
+local TRAINS_OWN, TRAINS_BRANCH = 0.1, 0.04
+-- a kit move sits on the branch of the attack it is named after. These have none, or would leave a branch empty
+local KIT_PATHS: { [string]: { [string]: number } } = {
+	felyn = { C = 3 },
+	umbral = { Q = 3 },
+	zephyrin = { R = 3 },
+}
+
+local function kitOf(race: string, list: { any }): ({ { string } }, { [string]: string })
+	local kit = KitIndex.kits[race]
+	local onPath: { { string } }, named: { [string]: string } = { {}, {}, {} }, {}
+	for _, slot in { "Q", "E", "R", "C", "X" } do
+		local id = kit.slots[slot]
+		local path = (KIT_PATHS[race] or {})[slot]
+		for i, row in list do
+			if row[1] == kit.moves[id].name then
+				named[row[1]] = id
+				path = path or (if i == #list then 2 else (i - 1) % 3 + 1)
+			end
+		end
+		assert(path, `{id} is on no branch of its tree`)
+		table.insert(onPath[path], id)
+	end
+	return onPath, named
+end
+
 local function listed(names: { string }): string
 	if #names == 1 then
 		return names[1]
@@ -158,15 +190,28 @@ for race, tree in Trees do
 	local namesOn: { { string } } = { {}, {}, {} }
 	-- three attacks a rank, one on each branch, and the ultimate closes the middle branch
 	local list = Attacks.rows[race]
+	local kitOn, kitNamed = kitOf(race, list)
+	local function kitNames(ids: { string }): { string }
+		local out = {}
+		for _, id in ids do
+			table.insert(out, KitIndex.kits[race].moves[id].name)
+		end
+		return out
+	end
 	for i, row in list do
 		local ultimate = i == #list
 		local path = if ultimate then 2 else (i - 1) % 3 + 1
 		local rank = if ultimate then ATTACK_RANKS + 1 else math.ceil(i / 3)
 		local moveId = row[5].made or Attacks.idOf(race, row[1])
+		local own = kitNamed[row[1]]
+		local kit = if own then { own } else kitOn[path]
+		local trains = if own then TRAINS_OWN else TRAINS_BRANCH
 		before[path] = add({
 			race = race,
 			name = row[1],
-			description = row[2],
+			description = `{row[2]} Trains {listed(kitNames(kit))}: {math.round(trains * 100)}% harder.`,
+			kit = table.clone(kit),
+			trains = trains,
 			kind = "attack",
 			path = path,
 			rank = rank,
@@ -187,10 +232,16 @@ for race, tree in Trees do
 			end
 			tier += 1
 			local bonuses = table.clone(MASTERY[rank])
+			local names = table.clone(namesOn[path])
+			for _, name in kitNames(kitOn[path]) do
+				if not table.find(names, name) then
+					table.insert(names, name)
+				end
+			end
 			before[path] = add({
 				race = race,
 				name = `{tree.paths[path]} Mastery {ROMAN[tier]}`,
-				description = masteryWords(namesOn[path], bonuses),
+				description = masteryWords(names, bonuses),
 				kind = "upgrade",
 				path = path,
 				rank = rank,
@@ -198,6 +249,7 @@ for race, tree in Trees do
 				cost = COST[rank],
 				requires = { before[path] },
 				improves = table.clone(movesOn[path]),
+				kit = table.clone(kitOn[path]),
 				bonuses = bonuses,
 			})
 			onPath[path][rank] = before[path]

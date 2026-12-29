@@ -1,5 +1,5 @@
 --!strict
-export type Kind = "weapon" | "material" | "food" | "quest"
+export type Kind = "weapon" | "armour" | "material" | "food" | "quest"
 -- training weapons are free, so picking a race may swap one for another
 export type Item = {
 	name: string,
@@ -10,6 +10,16 @@ export type Item = {
 	training: boolean?,
 	-- what a weapon is made of, picks its model and colours (art/held_weapons.py has wood, iron and fae)
 	tier: ("wood" | "iron" | "fae")?,
+	-- the level it can be worn or held from
+	level: number?,
+	-- armour: shares, 0.1 is 10% more health and 10% less damage taken
+	health: number?,
+	guard: number?,
+	-- food and draughts: the share of health and mana they give back
+	heal: number?,
+	mana: number?,
+	-- coins a shop pays for one, left out for what nobody buys
+	value: number?,
 }
 
 local function wooden(name: string, weaponType: string, description: string): Item
@@ -21,6 +31,21 @@ local function wooden(name: string, weaponType: string, description: string): It
 		weaponType = weaponType,
 		training = true,
 		tier = "wood",
+	}
+end
+
+-- what each tier hits for and from which level it can be held. A wooden blade raised to +5 matches fresh iron
+local TIERS = { iron = { attack = 20, level = 3 }, fae = { attack = 32, level = 8 } }
+
+local function forged(tier: "iron" | "fae", name: string, weaponType: string, description: string): Item
+	return {
+		name = name,
+		kind = "weapon",
+		description = description,
+		attack = TIERS[tier].attack,
+		level = TIERS[tier].level,
+		weaponType = weaponType,
+		tier = tier,
 	}
 end
 
@@ -44,18 +69,235 @@ local Items: { [string]: Item } = {
 	),
 	training_hammer = wooden("Wooden Hammer", "hammer", "The heaviest thing in the yard. Aim first."),
 
+	iron_blade = forged("iron", "Aster Guard Blade", "blade", "Dunmar makes these by the dozen for the wall watch."),
+	iron_greatsword = forged(
+		"iron",
+		"Emberhand Greatsword",
+		"greatsword",
+		"Drawn to Hilda Emberhand's pattern. The spine still smells of her forge."
+	),
+	iron_daggers = forged(
+		"iron",
+		"Lantern Street Daggers",
+		"daggers",
+		"Blackened twice, because Kaida sends back anything that shines."
+	),
+	iron_rapier = forged("iron", "Dockwind Rapier", "rapier", "Warden Sylvan carries its twin on the Elderwood dock."),
+	iron_claws = forged(
+		"iron",
+		"Bracken's Claws",
+		"claws",
+		"Bracken hunts Elderwood in a pair like this. Mind the thumbs."
+	),
+	iron_staff = forged(
+		"iron",
+		"Silverfin Staff",
+		"staff",
+		"Ondo's old boat hook, straightened. Moonmere's water still follows it."
+	),
+	iron_scythe = forged(
+		"iron",
+		"Archive Scythe",
+		"scythe",
+		"Mirelle had runes cut in the blade. She will not say which."
+	),
+	iron_lute = forged("iron", "Silver Stag Lute", "lute", "It hung over the bar of the Silver Stag for nine winters."),
+	iron_sword_shield = forged(
+		"iron",
+		"Gatewarden's Sword and Shield",
+		"sword_shield",
+		"The shield Osric leans on at the high quarter gate, dents and all."
+	),
+	iron_hammer = forged(
+		"iron",
+		"Tamsin's Second Hammer",
+		"hammer",
+		"Old Tamsin wore out the first one, and three anvils."
+	),
+
+	fae_blade = forged(
+		"fae",
+		"Sylvareth Blade",
+		"blade",
+		"Ground from a leaf the world tree dropped. It never took rust."
+	),
+	fae_greatsword = forged(
+		"fae",
+		"Caldera Greatsword",
+		"greatsword",
+		"Quenched in the lava lake below the Ember Gate. It glows before rain."
+	),
+	fae_daggers = forged(
+		"fae",
+		"Moonmere Daggers",
+		"daggers",
+		"Cut from the same stone as the moon-blade that has not chosen anyone."
+	),
+	fae_rapier = forged(
+		"fae",
+		"High Bough Rapier",
+		"rapier",
+		"Aeris tunes each one until it whistles in the right wind."
+	),
+	fae_claws = forged(
+		"fae",
+		"Rootwalker Claws",
+		"claws",
+		"Sylvareth's roots made room for the hunter who first wore these."
+	),
+	fae_staff = forged("fae", "Deep Lake Staff", "staff", "Its bead glows like the thing Ondo will not fish for."),
+	fae_scythe = forged(
+		"fae",
+		"Third Shelf Scythe",
+		"scythe",
+		"Mirelle keeps three shelves on what this can do to a rune."
+	),
+	fae_lute = forged("fae", "Leaf Shrine Lute", "lute", "Liri strung it at the leaf shrine. The leaves kept time."),
+	fae_sword_shield = forged(
+		"fae",
+		"Caldera Rampart",
+		"sword_shield",
+		"Grenmar lifted this stone himself. A promise to whoever stands behind it."
+	),
+	fae_hammer = forged(
+		"fae",
+		"Ember Gate Hammer",
+		"hammer",
+		"Brannoc's gate rings with it once a year, and never falls."
+	),
+
+	street_wanderer = {
+		name = "Street Wanderer",
+		kind = "armour",
+		description = "A long coat from Aster's Main Street. Every second student at the academies owns one.",
+		level = 1,
+		health = 0.06,
+		guard = 0.03,
+	},
+	shadow_rogue = {
+		name = "Shadow Rogue",
+		kind = "armour",
+		description = "Wolf Ridge pelts sewn with bridge thread. Nimwe swears the stitches outlive the wearer.",
+		level = 5,
+		health = 0.12,
+		guard = 0.06,
+	},
+	astral_knight = {
+		name = "Astral Knight",
+		kind = "armour",
+		description = "Plate for the castle's gold and white guard, with cloister horn under the shoulders.",
+		level = 8,
+		health = 0.18,
+		guard = 0.1,
+	},
+	celestial_coat = {
+		name = "Celestial Coat",
+		kind = "armour",
+		description = "Briar silk around a splinter of the Golem's heart. It is warm on the left side.",
+		level = 10,
+		health = 0.24,
+		guard = 0.13,
+	},
+
 	slime_gel = {
 		name = "Slime Gel",
 		kind = "material",
-		description = "Sticky and springy. Smiths use it to harden a blade.",
+		description = "Sticky and springy, straight from the Slime Meadow. Dunmar quenches blades in it.",
+		value = 2,
 	},
 	copper_ore = {
 		name = "Copper Ore",
 		kind = "material",
-		description = "Warm coloured rock with metal running through it.",
+		description = "From the Old Quarry on the Forge's coast. Bram says the rock was chatty that day.",
+		value = 3,
 	},
-	carrot = { name = "Carrot", kind = "food", description = "Crisp and sweet. The cook always wants more." },
-	river_fish = { name = "River Fish", kind = "food", description = "Fresh from the river and not happy about it." },
+	iron_bar = {
+		name = "Forge Iron",
+		kind = "material",
+		description = "Stamped with the Ember Gate, so Dunmar knows it is honest weight.",
+		value = 4,
+	},
+	boar_tusk = {
+		name = "Bristle Tusk",
+		kind = "material",
+		description = "Worn smooth on the oaks of Boar Woods. Takes an edge better than bone should.",
+		value = 4,
+	},
+	briar_seed = {
+		name = "Briar Seed",
+		kind = "material",
+		description = "A Briar Spitter's ammunition. Keep it away from Fennick's beds.",
+		value = 3,
+	},
+	wolf_pelt = {
+		name = "Ridge Pelt",
+		kind = "material",
+		description = "Thick grey fur from Wolf Ridge. It still points into the wind.",
+		value = 5,
+	},
+	oni_horn = {
+		name = "Cloister Horn",
+		kind = "material",
+		description = "Broken off an Oni Warrior in the Ruined Cloister. Rings when a bell is near.",
+		value = 7,
+	},
+	wendigo_antler = {
+		name = "Wendigo Antler",
+		kind = "material",
+		description = "Cold even beside Hilda's crucible. Moss from the cloister grows in the forks.",
+		value = 9,
+	},
+	fae_dust = {
+		name = "Sylvareth Dust",
+		kind = "material",
+		description = "Falls from the world tree. Whatever eats it in the wilds grows strong, and hungry.",
+		value = 8,
+	},
+	bramble_thorn = {
+		name = "Witch's Thorn",
+		kind = "material",
+		description = "As long as a hand, from the Bramble Witch's own whip. It curls toward warm things.",
+		value = 25,
+	},
+	golem_heart = {
+		name = "Golem Heart",
+		kind = "material",
+		description = "A knot of root and gate stone. It beat behind Olwen's gate for longer than Olwen did.",
+		value = 60,
+	},
+
+	carrot = {
+		name = "Carrot",
+		kind = "food",
+		description = "Pulled in the Orchard Fields. Mira hums to hers, and says it shows.",
+		heal = 0.08,
+		value = 1,
+	},
+	river_fish = {
+		name = "River Fish",
+		kind = "food",
+		description = "Off Aster's middle pier and not happy about it. Better in Mira's stew.",
+		heal = 0.08,
+		value = 2,
+	},
+	pier_stew = {
+		name = "Mira's Pier Stew",
+		kind = "food",
+		description = "One fish, one carrot, stirred in time. Lose the beat and it sticks.",
+		heal = 0.45,
+	},
+	mint_salve = {
+		name = "Lyra's Mint Salve",
+		kind = "food",
+		description = "Lyra Thistledown's own. It stings, and then you smell of mint for a day.",
+		heal = 0.3,
+	},
+	briar_tonic = {
+		name = "Briar Tonic",
+		kind = "food",
+		description = "Seeds a Briar Spitter was saving for you, steeped until they gave up. Mages swear by it.",
+		mana = 0.5,
+	},
 
 	pip_letter = {
 		name = "Pip's Letter",
@@ -66,6 +308,11 @@ local Items: { [string]: Item } = {
 		name = "Gate Shard",
 		kind = "quest",
 		description = "A sliver of stone from the tower gate. It is still warm, as if something breathes behind it.",
+	},
+	golem_seal = {
+		name = "Olwen's Seal",
+		kind = "quest",
+		description = "Keeper Olwen's own mark, given once. The lock of the tower gate stops sulking when it is near.",
 	},
 }
 
