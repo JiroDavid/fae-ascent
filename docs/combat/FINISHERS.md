@@ -60,11 +60,50 @@ return {
 - **Exit cut:** hold to cut in 2-5 frames at 60. The body leaves the blade at `cut`, not before.
 - No blood, no severed parts.
 
-| Cindren (s) | meet | contact | hold | cut | free | length | distance from the middle |
+| Seconds | meet | contact | hold | cut | free | length | distance from the middle |
 |---|---|---|---|---|---|---|---|
-| small | 0.16 | 0.20 | 0.70 | 0.76 | 0.95 | 1.40 | 3.3 (slime) |
-| big | 0.18 | 0.24 | 0.80 | 0.88 | 1.15 | 1.70 | 4.6 (oni) |
-| boss | 0.20 | 0.80 | 1.38 | 1.50 | 1.95 | 2.40 | 5.2, travels |
+| Cindren small | 0.15 | 0.22 | 0.70 | 0.77 | 0.97 | 1.43 | 3.6 |
+| Cindren big | 0.18 | 0.25 | 0.78 | 0.87 | 1.17 | 1.73 | 5.2 |
+| Cindren boss | 0.20 | 0.77 | 1.33 | 1.42 | 1.90 | 2.33 | 5.2, travels |
+| Forgekin small | 0.15 | 0.27 | 0.73 | 0.80 | 1.03 | 1.53 | 4.3 |
+| Forgekin big | 0.18 | 0.30 | 0.83 | 0.88 | 1.17 | 1.83 | 5.0 |
+| Forgekin boss | 0.20 | 0.37 | 0.95 | 1.02 | 1.43 | 2.03 | 5.6 |
+| Umbral small | 0.12 | 0.22 | 0.70 | 0.75 | 0.97 | 1.43 | 4.1, travels |
+| Umbral big | 0.13 | 0.32 | 0.83 | 0.90 | 1.15 | 1.73 | 4.4, travels |
+| Umbral boss | 0.17 | 0.67 | 1.22 | 1.28 | 1.70 | 2.20 | 5.0, travels |
+| Zephyrin small | 0.15 | 0.28 | 0.75 | 0.80 | 1.07 | 1.53 | 4.3, travels |
+| Zephyrin big | 0.15 | 0.32 | 0.87 | 0.92 | 1.18 | 1.77 | 5.4, travels |
+| Zephyrin boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.43 | 2.03 | 6.2, travels |
+| Felyn small | 0.13 | 0.23 | 0.73 | 0.78 | 1.00 | 1.50 | 4.1, travels |
+| Felyn big | 0.15 | 0.30 | 0.88 | 0.95 | 1.22 | 1.80 | 5.6, travels |
+| Felyn boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.43 | 2.03 | 5.8, travels |
+| Undra small | 0.15 | 0.25 | 0.80 | 0.85 | 1.13 | 1.60 | 4.5, travels |
+| Undra big | 0.17 | 0.28 | 0.87 | 0.93 | 1.20 | 1.80 | 5.4, travels |
+| Undra boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.47 | 2.10 | 5.8, travels |
+| Noxling small | 0.15 | 0.25 | 0.77 | 0.83 | 1.12 | 1.60 | 4.8, travels |
+| Noxling big | 0.17 | 0.30 | 0.87 | 0.93 | 1.20 | 1.80 | 5.8, travels |
+| Noxling boss | 0.20 | 0.40 | 1.00 | 1.07 | 1.50 | 2.13 | 5.6, travels |
+| Melodin small | 0.13 | 0.23 | 0.80 | 0.85 | 1.10 | 1.60 | 5.1, travels |
+| Melodin big | 0.15 | 0.28 | 0.88 | 0.95 | 1.22 | 1.83 | 6.0, travels |
+| Melodin boss | 0.20 | 0.40 | 1.00 | 1.07 | 1.50 | 2.17 | 7.4, travels |
+| Terran small | 0.13 | 0.27 | 0.78 | 0.85 | 1.13 | 1.60 | 4.0, travels |
+| Terran big | 0.15 | 0.25 | 0.83 | 0.90 | 1.17 | 1.77 | 4.8, travels |
+| Terran boss | 0.20 | 0.37 | 0.97 | 1.05 | 1.50 | 2.13 | 5.6, travels |
+
+The short version keeps 0.15 s of the hold and has to stay under a second: contact + (free - hold) at most 0.65 s for small and big.
+
+## Drawing one
+
+`art/combat/finishers/<race>.py` holds the three scenes of a race, both bodies in one place; `pairlib.py` has the tools.
+
+```
+python3 art/combat/pairs.py --check undra:big           numbers, no pictures
+python3 art/combat/pairs.py --sheet undra:big --shots   the four camera shots into art/combat/out
+python3 art/combat/pairs.py --export undra              clip file and the block of the race in FinisherMoves.luau
+```
+
+What stands between `-- generated <race>:` and `-- end <race>` in `FinisherMoves.luau` is written by the export: change the drawing,
+not the block. Hammer, staff and lute press on the chest or point at it, they do not go through.
 
 ## Another race
 

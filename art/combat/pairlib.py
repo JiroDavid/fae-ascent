@@ -120,6 +120,10 @@ class Pair:
     # ---- the attacker
     def go(self, *keys):
         """The way of the root in pair space, y 0 is standing. The game eases between the keys like "inout" does."""
+        first = keys[0][3]
+        assert abs(first + self.far) < 0.5, f"he starts at {-self.far:.2f}, not at {first}"
+        # the first frame is where the game puts him, to the hair; so is every key that says the same
+        keys = [(f, x, y, -self.far if z == first else z) for f, x, y, z in keys]
         self.way = keys
         for f, x, y, z in keys:
             at = self.home.inv().point((x, y + 3, z))
