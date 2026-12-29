@@ -120,13 +120,15 @@ function Gait.step(s: Gaits.Stride, phase: number, x: number, z: number, size: n
 			local along, height = path(s, phase + 0.46 + (i - 1) * 0.14, s.duty * PAWS)
 			along *= s.stride * PAWS * full(size)
 			local px, pz = spec[1][1], -s.paws
+			-- the claws point outward by this much, or his own body hides them from behind
+			local out = (s.splay or 0) * (if i == 1 then 1 else -1)
 			key[name] = {
 				{
 					px * math.cos(a) + pz * math.sin(a) + x * along,
 					spec[1][2] + height * 0.9,
 					-px * math.sin(a) + pz * math.cos(a) + z * along,
 				},
-				{ -math.sin(a), 0.05, -math.cos(a) },
+				{ out * math.cos(a) - math.sin(a), 0.05, -math.cos(a) - out * math.sin(a) },
 				spec[3],
 			}
 		end

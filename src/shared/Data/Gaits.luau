@@ -35,6 +35,8 @@ export type Stride = {
 	hover: number?,
 	-- hands are front paws, this is how far ahead they land
 	paws: number?,
+	-- how far the claws of those paws point outward
+	splay: number?,
 }
 export type Act = { duration: number, keys: { any } }
 export type Style = { idle: any, breath: number, strum: number?, acts: { Act }, walk: Stride, run: Stride }
@@ -168,7 +170,8 @@ style(
 )
 
 ---------------------------------------------------------------- greatsword: everything the body does is about that sword
-local SHOULDERED = { { 0.85, 0.6, -0.85 }, { 0.16, 0.4, 0.9 } }
+-- it lies across the shoulder and not along the view of the camera behind him, which would hide it
+local SHOULDERED = { { 0.95, 0.6, -0.8 }, { 0.58, 0.56, 0.6 } }
 style(
 	"greatsword",
 	"greatsword",
@@ -391,7 +394,7 @@ style(
 		armL = 0.28,
 	},
 	{
-		-- folded forward, arms left behind
+		-- folded forward, arms left behind, the two blades spread like the wings of a swift
 		rate = 2.9,
 		stride = 2.8,
 		duty = 0.27,
@@ -404,8 +407,8 @@ style(
 		twist = 8,
 		sway = 0.02,
 		chest = { -6, 0, 0 },
-		right = { { 1, -0.3, 0.5 }, { 0.22, 0.12, 0.97 }, { 0.3, -0.9, 0 } },
-		left = { { -1, -0.3, 0.5 }, { -0.22, 0.12, 0.97 }, { -0.3, -0.9, 0 } },
+		right = { { 1.35, -0.1, 0.3 }, { 0.8, 0.42, 0.43 }, { 0.3, -0.9, 0 } },
+		left = { { -1.35, -0.1, 0.3 }, { -0.8, 0.42, 0.43 }, { -0.3, -0.9, 0 } },
 		armR = 0.05,
 		armL = 0.05,
 	}
@@ -543,9 +546,10 @@ style(
 		twist = 0,
 		sway = 0,
 		chest = { 0, 0, 0 },
-		right = paw(0.5, -2.55, 0),
-		left = paw(-0.5, -2.55, 0),
+		right = paw(0.85, -2.5, 0),
+		left = paw(-0.85, -2.5, 0),
 		paws = 2.2,
+		splay = 0.75,
 	}
 )
 -- anybody else who puts the claws on stays on two legs
@@ -638,7 +642,8 @@ style(
 		twist = 9,
 		sway = 0.02,
 		chest = { 2, 0, 0 },
-		right = { { 1.35, -0.15, 0.6 }, { 0.3, 0.02, 0.95 } },
+		-- the blade stands up behind the shoulder like a mast
+		right = { { 1.4, -0.05, 0.1 }, { 0.36, 0.9, 0.24 } },
 		left = { { -1.25, 0, -0.4 }, { -0.1, 0.1, -1 } },
 		armR = 0.1,
 		armL = 0.6,
@@ -721,7 +726,8 @@ style(
 		twist = 8,
 		sway = 0.04,
 		chest = { 0, 0, 0 },
-		right = { { 1.35, -0.5, -0.1 }, { 0.12, 0.16, -0.98 }, { 0.3, -0.9, 0 } },
+		-- carried level across the body, the ring end shows far out beside him from behind
+		right = { { 1.35, -0.4, -0.85 }, { 0.93, 0.26, 0.24 }, { 0, -0.6, -0.8 } },
 		left = { { -1.05, -0.1, -0.7 }, { 0.5, 0.4, -0.7 } },
 		armR = 0.25,
 		armL = 0.55,
@@ -989,7 +995,7 @@ style(
 		sway = 0.1,
 		chest = { -4, -18, 0 },
 		right = { { 1.4, -0.45, 0.35 }, { 0.25, 0.1, 0.96 } },
-		left = { { -0.35, 0.1, -1.75 }, ACROSS, DOWN },
+		left = { { -0.8, 0.15, -1.55 }, ACROSS, DOWN },
 		armR = 0.2,
 		heft = 0.05,
 	}
