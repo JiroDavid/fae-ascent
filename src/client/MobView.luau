@@ -1,0 +1,550 @@
+--!strict
+-- draws every enemy close by. The server says where they are ten times a second and which state began when; this file
+-- fills in the rest: smooth walking, the clip of the state on the server's clock, the jerk of a blow, warnings, shots
+-- and the end of a body. How it fits together: docs/combat/ENEMIES.md
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Enemy = require(Shared.Rules.Enemy)
+local MobClip = require(Shared.Rules.MobClip)
+local MobClipIndex = require(Shared.Data.MobClipIndex)
+local MobPose = require(Shared.Rules.MobPose)
+local MobWire = require(Shared.Rules.MobWire)
+local Mobs = require(Shared.Data.Mobs)
+local Net = require(Shared.Net)
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
+
+-- what the server last said about an enemy. It can come before the model does
+type News = {
+	state: string,
+	start: number,
+	at: Vector3,
+	yaw: number,
+	push: number,
+	attack: string?,
+	reach: number,
+	react: string?,
+	side: string?,
+	-- it has picked its way: at, yaw and reach are final
+	aimed: boolean,
+	-- the last two places from MobMove
+	spot: MobWire.Spot?,
+	spotAt: number,
+	velocity: Vector3,
+	-- goes up with every state
+	version: number,
+}
+type View = {
+	id: number,
+	model: Model,
+	data: Mobs.Mob,
+	body: MobBody.Body,
+	at: Vector3,
+	yaw: number,
+	-- the clip that plays and the pose it took over from
+	clip: string,
+	version: number,
+	pose: MobBody.Pose?,
+	from: MobBody.Pose?,
+	blendAt: number,
+	blend: number,
+	stride: number,
+	warning: MobWarn.Warning?,
+	warned: number,
+	aimed: boolean,
+	glow: Highlight?,
+	-- the last blow it felt
+	react: string,
+	felt: number,
+	hold: number,
+	way: Vector3,
+	predicted: number,
+	gone: boolean,
+	rebuilt: number,
+}
+
+local FAR = 230
+local GOLD = Color3.fromRGB(255, 226, 120)
+
+local MobView = {}
+local news: { [number]: News } = {}
+local views: { [Model]: View } = {}
+local folder: Instance? = nil
+local heard = 0
+
+local function look(yaw: number): Vector3
+	local x, z = Enemy.look(yaw)
+	return Vector3.new(x, 0, z)
+end
+
+local function turned(from: number, to: number, x: number): number
+	return from + ((to - from + math.pi) % (2 * math.pi) - math.pi) * x
+end
+
+---------------------------------------------------------------- news
+
+local function onPlaces(data: buffer)
+	local time, spots = MobWire.unpack(data)
+	-- a packet that was overtaken by a newer one. Two of one moment belong together
+	if time < heard then
+		return
+	end
+	heard = time
+	for _, spot in spots do
+		local n = news[spot.id]
+		if not n then
+			continue
+		end
+		local old, gap = n.spot, time - n.spotAt
+		if old and spot.speed > 0 and gap > 0.02 and gap < 0.35 then
+			n.velocity = Vector3.new(spot.x - old.x, spot.y - old.y, spot.z - old.z) / gap
+		else
+			n.velocity = Vector3.zero
+		end
+		n.spot, n.spotAt = spot, time
+	end
+end
+
+local function onState(
+	id: number,
+	state: string,
+	start: number,
+	at: Vector3,
+	yaw: number,
+	push: number,
+	attack: string?,
+	reach: number,
+	react: string?,
+	side: string?,
+	aimed: boolean
+)
+	local old = news[id]
+	news[id] = {
+		state = state,
+		start = start,
+		at = at,
+		yaw = yaw,
+		push = push,
+		attack = attack,
+		reach = reach,
+		react = react,
+		side = side,
+		aimed = aimed,
+		spot = old and old.spot,
+		spotAt = if old then old.spotAt else 0,
+		velocity = if old then old.velocity else Vector3.zero,
+		version = if old then old.version + 1 else 1,
+	}
+end
+
+---------------------------------------------------------------- shots
+
+type Shot = { part: BasePart, from: Vector3, velocity: Vector3, start: number, til: number, colour: Color3 }
+local shots: { Shot } = {}
+
+local function onShot(_: number, kind: string, attack: string, from: Vector3, velocity: Vector3, start: number)
+	local spec = Mobs[kind] and Mobs[kind].attacks[attack]
+	local shot = spec and spec.shot
+	if not shot then
+		return
+	end
+	local colour = MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
+	local part = Fx.neon(Vector3.one * shot.radius * 1.1, CFrame.new(from), colour, Enum.PartType.Ball)
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Position, b.Position = Vector3.new(0, shot.radius * 0.45, 0), Vector3.new(0, -shot.radius * 0.45, 0)
+	a.Parent, b.Parent = part, part
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1, trail.Lifetime = a, b, 0.18
+	trail.Color, trail.FaceCamera = ColorSequence.new(colour), true
+	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.Parent = part
+	table.insert(
+		shots,
+		{ part = part, from = from, velocity = velocity, start = start, til = start + shot.life, colour = colour }
+	)
+end
+
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Exclude
+solid.RespectCanCollide = true
+
+local function fly(now: number)
+	if #shots == 0 then
+		return
+	end
+	local filter: { Instance } = { folder :: any }
+	local bodies: { Vector3 } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(filter, player.Character)
+			table.insert(bodies, player.Character:GetPivot().Position)
+		end
+	end
+	solid.FilterDescendantsInstances = filter
+	for i = #shots, 1, -1 do
+		local shot = shots[i]
+		local old = shot.part.Position
+		local at = shot.from + shot.velocity * math.max(now - shot.start, 0)
+		local wall = workspace:Raycast(old, at - old, solid)
+		local over = wall ~= nil or now > shot.til
+		for _, body in bodies do
+			over = over or (body - at).Magnitude < 2.6
+		end
+		shot.part.CFrame = CFrame.lookAlong(if wall then wall.Position else at, shot.velocity)
+		if over then
+			Fx.sparks(shot.part.Position, shot.colour, 14, 18)
+			shot.part.Transparency = 1
+			Debris:AddItem(shot.part, 0.25)
+			table.remove(shots, i)
+		end
+	end
+end
+
+---------------------------------------------------------------- one enemy
+
+local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart): View
+	local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+	return {
+		id = id,
+		model = model,
+		data = data,
+		body = MobBody.new(model:GetAttribute("Kind") :: string, model),
+		at = root.Position - Vector3.new(0, data.stand, 0),
+		yaw = yaw,
+		clip = "",
+		version = 0,
+		pose = nil,
+		from = nil,
+		blendAt = 0,
+		blend = 0.15,
+		stride = 0,
+		warning = nil,
+		warned = -1,
+		aimed = false,
+		glow = nil,
+		react = "light",
+		felt = -math.huge,
+		hold = 0,
+		way = Vector3.zAxis,
+		predicted = -math.huge,
+		gone = false,
+		rebuilt = 0,
+	}
+end
+
+local function unwarn(view: View, landed: boolean)
+	if view.warning then
+		MobWarn.stop(view.warning, landed)
+		view.warning = nil
+	end
+end
+
+local function forget(model: Model)
+	local view = views[model]
+	if view then
+		unwarn(view, false)
+		view.body.folder:Destroy()
+		views[model] = nil
+	end
+end
+
+local function walk(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number)
+	local t = now - n.start
+	local goal, facing, quick = view.at, n.yaw, 14
+	if attack and view.aimed and attack.travel and t < attack.travel.to + 0.1 then
+		-- the same way the server goes, on the same clock
+		goal = n.at + look(n.yaw) * n.reach * Enemy.travelled(attack, t)
+		quick = 45
+	elseif n.spot and n.spotAt >= n.start - 0.2 then
+		local spot = n.spot
+		goal = Vector3.new(spot.x, spot.y, spot.z) + n.velocity * math.clamp(now - n.spotAt, 0, 0.2)
+		facing = if attack and view.aimed then n.yaw else spot.yaw
+	else
+		goal = n.at
+	end
+	if (goal - view.at).Magnitude > 25 then
+		view.at, view.yaw = goal, facing
+	else
+		view.at = view.at:Lerp(goal, 1 - math.exp(-quick * dt))
+		view.yaw = turned(view.yaw, facing, 1 - math.exp(-12 * dt))
+	end
+end
+
+local function wholeBody(p: MobPose.Pose): MobBody.Pose
+	local tilt = Vector3.new(p.tiltX, 0, p.tiltZ)
+	local root = CFrame.new(p.x, p.y, p.z)
+	if tilt.Magnitude > 1e-3 then
+		root *= CFrame.fromAxisAngle(tilt.Unit, tilt.Magnitude)
+	end
+	local wide = 1 / math.sqrt(math.max(p.tall, 0.2))
+	return { turns = {}, root = root, squash = Vector3.new(wide, p.tall, wide) }
+end
+
+local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number): MobBody.Pose
+	local kind = view.body.kind
+	local t = now - n.start
+	local flat = n.velocity * Vector3.new(1, 0, 1)
+	local calm = n.state == "idle" or n.state == "chase" or n.state == "leash"
+	local speed = if calm and now - n.spotAt < 0.35 then flat.Magnitude else 0
+	local moment: MobClip.Moment = {
+		state = n.state,
+		attack = n.attack,
+		react = n.react,
+		side = n.side,
+		speed = speed,
+	}
+	local name, clip = "", nil
+	if view.body.jointed then
+		for _, wanted in MobClip.names(moment) do
+			clip = MobClipIndex.get(kind, wanted)
+			if clip then
+				name = wanted
+				break
+			end
+		end
+	end
+	-- a new clip, or the same one from its start, takes over from wherever the body was
+	local fresh = if calm then name ~= view.clip else name ~= view.clip or n.version ~= view.version
+	if attack and view.version > 0 and name == view.clip then
+		-- the second message of an attack only says where it goes
+		fresh = false
+	end
+	if fresh then
+		view.from, view.blendAt = view.pose, now
+		view.blend = if calm then 0.16 else 0.06
+		view.clip = name
+	end
+	view.version = n.version
+
+	local pose: MobBody.Pose
+	if clip then
+		local stride = clip.marks.stride
+		if stride and calm and speed > 0 then
+			view.stride += speed * dt / stride * clip.length
+			t = view.stride
+		elseif calm then
+			t = now + view.id * 0.7
+		end
+		pose = MobBody.sample(view.body, clip, MobClip.at(name, clip.length, t))
+	else
+		local way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(look(n.push))
+		pose = wholeBody(MobPose.at({
+			state = n.state,
+			t = t,
+			attack = attack,
+			react = n.react,
+			wayX = way.X,
+			wayZ = way.Z,
+			speed = speed,
+			clock = now % 1000,
+			seed = view.id * 1.3,
+		}, view.data.stand, view.data.radius))
+	end
+	if view.from then
+		local x = (now - view.blendAt) / view.blend
+		if x < 1 then
+			pose = MobBody.blend(view.from, pose, math.max(x, 0) * math.max(x, 0) * (3 - 2 * math.max(x, 0)))
+		else
+			view.from = nil
+		end
+	end
+	view.pose = pose
+	return pose
+end
+
+local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, now: number)
+	local first = attack and (attack.hits[1] or attack.release)
+	if attack and first and view.warned ~= n.start and now < n.start + first then
+		unwarn(view, false)
+		view.warned, view.aimed = n.start, false
+		view.warning = MobWarn.new(attack, n.start, root)
+	end
+	local warning = view.warning
+	if not attack then
+		-- broken off, or over
+		unwarn(view, false)
+		view.aimed = false
+		return
+	end
+	if n.aimed and not view.aimed and view.warned == n.start then
+		view.aimed = true
+		if warning then
+			MobWarn.aimed(warning, n.reach)
+		end
+	end
+	if warning then
+		if now > warning.til then
+			unwarn(view, true)
+			return
+		end
+		local from = if view.aimed then n.at else view.at
+		local yaw = if view.aimed then n.yaw else view.yaw
+		local foot = CFrame.new(from) * CFrame.Angles(0, yaw, 0)
+		MobWarn.step(warning, foot, root.Position, view.data.height * 0.5 + 1.8, now, n.start)
+	end
+end
+
+local function shine(view: View, on: boolean)
+	if on and not view.glow then
+		local glow = Instance.new("Highlight")
+		glow.FillColor, glow.FillTransparency = GOLD, 0.7
+		glow.OutlineColor, glow.DepthMode = GOLD, Enum.HighlightDepthMode.Occluded
+		glow.Adornee = view.body.folder
+		glow.Parent = view.body.folder
+		view.glow = glow
+	elseif not on and view.glow then
+		view.glow:Destroy()
+		view.glow = nil
+	end
+end
+
+local function step(view: View, root: BasePart, now: number, dt: number, parts: { BasePart }, places: { CFrame })
+	local known = news[view.id]
+	local n: News = known
+	if not known then
+		-- too far away for the server to tell: it stands where it was left
+		n = {
+			state = "idle",
+			start = 0,
+			at = view.at,
+			yaw = view.yaw,
+			push = 0,
+			attack = nil,
+			reach = 0,
+			react = nil,
+			side = nil,
+			aimed = false,
+			spot = nil,
+			spotAt = 0,
+			velocity = Vector3.zero,
+			version = 0,
+		}
+	end
+	local attack = n.attack and view.data.attacks[n.attack]
+	cue(view, n, attack, root, now)
+	walk(view, n, attack, now, dt)
+	local pose = posed(view, n, attack, now, dt)
+	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
+	-- so everything that looks for an enemy finds it where it is drawn
+	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
+
+	local since = os.clock() - view.felt
+	local lean = Vector3.zero
+	if since < MobPose.FLINCH + view.hold then
+		local frozen = since < view.hold
+		local e = MobPose.flinch(view.react, if frozen then math.min(since, 0.045) else since - view.hold + 0.045)
+		lean = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
+		if frozen then
+			foot *= CFrame.new(math.sin(os.clock() * 95) * 0.08, 0, 0)
+		end
+	end
+	MobBody.place(view.body, foot, pose, lean, parts, places)
+
+	-- held by a stun, or open for a finisher
+	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
+	if n.state == "dead" then
+		local t = now - n.start
+		if t > 0.9 then
+			if not view.gone then
+				view.gone = true
+				Fx.wisps(root.Position, MobBody.colour(view.body.kind), 12, view.data.radius, 3)
+			end
+			MobBody.fade(view.body, math.clamp((t - 0.9) / 0.6, 0, 1))
+		end
+	end
+end
+
+---------------------------------------------------------------- outside
+
+-- the jerk of a blow the moment it touches. The server decides whether its stance breaks, that arrives as a state
+function MobView.flinch(model: Model, react: string?, from: Vector3, stop: number?, predicted: boolean?)
+	local view = views[model]
+	if not view then
+		return
+	end
+	local now = os.clock()
+	if predicted then
+		view.predicted = now
+	elseif now - view.predicted < 0.6 then
+		return
+	end
+	local away = (view.at - from) * Vector3.new(1, 0, 1)
+	away = if away.Magnitude > 0.1 then away.Unit else -look(view.yaw)
+	view.way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(away)
+	view.react, view.felt, view.hold = react or "light", now, stop or 0.05
+	local flash = Instance.new("Highlight")
+	flash.FillColor, flash.FillTransparency, flash.OutlineTransparency = Color3.new(1, 1, 1), 0.35, 1
+	flash.DepthMode = Enum.HighlightDepthMode.Occluded
+	flash.Adornee, flash.Parent = view.body.folder, view.body.folder
+	Debris:AddItem(flash, 0.06)
+end
+
+function MobView.start()
+	MobWarn.start()
+	Net.event("MobState").OnClientEvent:Connect(onState)
+	Net.event("MobShot").OnClientEvent:Connect(onShot);
+	(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MobMove") :: UnreliableRemoteEvent).OnClientEvent:Connect(
+		onPlaces
+	)
+	local player = Players.LocalPlayer
+	Net.event("Hurt").OnClientEvent:Connect(function(from: Vector3, _: number, blow: string, stagger: number)
+		player:SetAttribute("HurtFrom", from)
+		player:SetAttribute("HurtBlow", blow)
+		player:SetAttribute("HurtStagger", stagger)
+		player:SetAttribute("HurtAt", os.clock())
+	end)
+	local mobs = workspace:WaitForChild("Mobs")
+	folder = mobs
+	mobs.ChildRemoved:Connect(function(model)
+		forget(model :: Model)
+		local id = model:GetAttribute("Id")
+		if type(id) == "number" then
+			news[id] = nil
+		end
+	end)
+	RunService.PreRender:Connect(function(dt)
+		local now = workspace:GetServerTimeNow()
+		local eye = workspace.CurrentCamera.CFrame.Position
+		local parts: { BasePart }, places: { CFrame } = {}, {}
+		local warnings = {}
+		for _, model in mobs:GetChildren() do
+			local id, kind = model:GetAttribute("Id"), model:GetAttribute("Kind")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if not model:IsA("Model") or not root or not root:IsA("BasePart") or not Mobs[kind :: any] then
+				-- streamed out
+				forget(model :: Model)
+				continue
+			end
+			local view: View? = views[model]
+			if view and not view.body.jointed and now > view.rebuilt then
+				-- the meshes of its rig may still be on their way
+				view.rebuilt = now + 3
+				if MobBody.ready(view.body.kind) then
+					forget(model)
+					view = nil
+				end
+			end
+			if not view then
+				view = newView(model, id :: number, Mobs[kind :: string], root)
+				views[model] = view :: View
+			end
+			local seen = view :: View
+			if (seen.at - eye).Magnitude < FAR then
+				step(seen, root, now, dt, parts, places)
+			end
+			if seen.warning then
+				table.insert(warnings, seen.warning)
+			end
+		end
+		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+		MobWarn.edges(warnings, now)
+		fly(now)
+	end)
+end
+
+return MobView

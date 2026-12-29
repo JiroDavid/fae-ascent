@@ -1,9 +1,10 @@
 --!strict
--- how a training dummy takes a hit: light rocks it, heavy sends it stumbling back, launch throws it on its back and
+-- how a training dummy takes a hit (enemies are drawn by MobView): light rocks it, heavy sends it stumbling back, launch throws it on its back and
 -- slam folds it to the ground. Its root is anchored on the server; only the drawing moves, on this machine.
 -- Combat.client calls play the moment your own blow touches, and for everybody else's when the server says so.
 local RunService = game:GetService("RunService")
 
+local MobView = require(script.Parent:WaitForChild("MobView"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
 type State = {
@@ -221,6 +222,8 @@ end
 function HitReact.play(model: Model, kind: string?, from: Vector3, stop: number?, predicted: boolean?)
 	local state = states[model]
 	if not state then
+		-- an enemy: it jerks at once, whether it staggers or flies is up to the server
+		MobView.flinch(model, kind, from, stop, predicted)
 		return
 	end
 	local now = os.clock()

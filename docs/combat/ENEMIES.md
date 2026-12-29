@@ -120,12 +120,16 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 
 - **Damage frame.** Telegraph, strike and recover are one clip that began at `start` (server clock). The server hurts at
   `start + hit`; clients draw the clip at `serverNow - start`, so the drawn blow is on the same moment.
-- **Turns** (`Rules/Turns.luau`): two enemies at most attack one player at a time and their blows are at least 0.4 s
-  apart. The others circle at `hold`.
+- **Turns** (`Rules/Turns.luau`): at most one light, one heavy and two ranged attacks are aimed at one player at a time,
+  and their blows are at least 0.4 s apart. The others circle at `hold`.
 - **Paths**: straight ahead while a body-wide cast to the goal is free, else `PathfindingService`, once a second at most.
 - **Stance**: every blow adds impact. When `poise` is full the reaction of the blow plays, then `guard` seconds of rest in
-  which nothing builds up. Below that the blow is only a flinch, drawn by the client. Stuns wear off: full, half,
-  a quarter, nothing, until 8 s without one. Bosses take stuns and pulls as impact and go to one knee.
+  which nothing builds up. Below that the blow is only a flinch, drawn by the client. A stun never shortens the one
+  that runs, and three seconds in all is what an enemy takes until it had 8 s without one. Bosses (`stun = 1`, `pull = 1`,
+  `breaks = "kneel"`) take a stun as impact and go to one knee when the stance is gone.
+
+- **A player who is hit** staggers 0.25 s (light) or 0.5 s (heavy), 1.0 s in all at most, then nothing staggers him for 1.5 s
+  (`Rules/Hurt.luau`). The server only sends the number, the movement code decides what it stops.
 
 ## 3. What is sent
 
@@ -134,14 +138,14 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
 | `MobMove` (unreliable) | players within 170 studs, 10 times a second | buffer from `Rules/MobWire.luau`: id, place, facing, speed |
 | `MobState` | the same | id, state, start, place, facing, blow direction, attack, travel |
 | `MobShot` | the same | id, kind, attack, from, velocity, start |
-| `Hurt` | the player who was hit | from, damage, light or heavy. `MobView` puts it in the attributes `HurtAt`, `HurtFrom`, `HurtBlow` of the local player |
+| `Hurt` | the player who was hit | from, damage, light or heavy, seconds of stagger. `MobView` puts it in the attributes `HurtFrom`, `HurtBlow`, `HurtStagger` and last `HurtAt` (`os.clock()`) of the local player |
 
 ## 4. For other systems
 
 - **Dodge roll:** `require(Services.PlayerGuard).provide(function(player, now) return true or false end)`. `now` is
   `workspace:GetServerTimeNow()`. Asked at the moment of each blow, before the shield. Without a provider nobody is protected.
 - **Finishers:** `MobService.canFinish(model, player)`, `MobService.reserve(model, player, seconds)`,
-  `MobService.release(model, player, then)`. A held enemy cannot act, slide or be finished by somebody else, and only
+  `MobService.release(model, player)`. A held enemy cannot act, slide or be finished by somebody else, and only
   the holder can kill it. It lets go by itself after `seconds`, or 0.5 s after the holder dies or leaves.
-- **A new kind:** a row in `Mobs.luau`, stub files in both folders, a line in both indexes, and a place: a part
-  `workspace.MobSpots.<kind>` (centre, half its width is the zone, attribute `Count` how many) or a zone in `MobService`.
+- **A new kind:** a row in `Mobs.luau`, stub files in both folders, a line in both indexes, and a place: a line in
+  `MapLayout.hunts`, or a part `workspace.MobSpots.<kind>` (centre, half its width is the zone, attribute `Count` how many).

@@ -1,0 +1,301 @@
+--!strict
+-- the drawn body of one enemy: built from its rig (Data/MobRigIndex) or, while its meshes are missing, from a simple
+-- stand-in, and put into a pose. Everything is anchored, local and moved in one go; MobView decides the pose
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Clip = require(Shared.Rules.Clip)
+local MobClip = require(Shared.Rules.MobClip)
+local MobRigIndex = require(Shared.Data.MobRigIndex)
+local Mobs = require(Shared.Data.Mobs)
+
+export type Turns = { [string]: CFrame }
+export type Pose = { turns: Turns, root: CFrame, squash: Vector3 }
+
+type Joint = { name: string, from: string, to: string, c0: CFrame, c1: CFrame }
+type Piece = { part: BasePart, size: Vector3, turn: CFrame?, faded: number }
+export type Body = {
+	kind: string,
+	folder: Model,
+	-- by the name in the rig; a stand-in hangs all of its pieces on the root
+	pieces: { [string]: Piece },
+	joints: { Joint },
+	loose: { { piece: Piece, at: CFrame } },
+	scale: number,
+	flinch: { string },
+	stand: number,
+	jointed: boolean,
+	squash: Vector3,
+}
+
+local MobBody = {}
+
+local ONE = Vector3.one
+
+---------------------------------------------------------------- building
+
+local function vector(v: { number }, scale: number): Vector3
+	return Vector3.new(v[1], v[2], v[3]) * scale
+end
+
+local function hinge(c: { number }, scale: number): CFrame
+	local turn = CFrame.new(vector(c, scale))
+	return if c[4] then turn * CFrame.Angles(math.rad(c[4]), math.rad(c[5] or 0), math.rad(c[6] or 0)) else turn
+end
+
+local function settle(part: BasePart, folder: Model)
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+	part.Parent = folder
+end
+
+local function mesh(name: string?): MeshPart?
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local mobs = meshes and meshes:FindFirstChild("Mobs")
+	local found = name and mobs and mobs:FindFirstChild(name)
+	return if found and found:IsA("MeshPart") then found:Clone() else nil
+end
+
+local function ball(folder: Model, size: Vector3, colour: Color3, clear: number?): Piece
+	local part = Instance.new("Part")
+	part.Size, part.Color = size, colour
+	part.Material = Enum.Material.SmoothPlastic
+	part.Transparency = clear or 0
+	local round = Instance.new("SpecialMesh")
+	round.MeshType = Enum.MeshType.Sphere
+	round.Parent = part
+	settle(part, folder)
+	return { part = part, size = size, faded = clear or 0 }
+end
+
+local COLOURS: { [string]: Color3 } = {
+	slime = Color3.fromRGB(110, 220, 130),
+	oni = Color3.fromRGB(150, 60, 54),
+	boar = Color3.fromRGB(112, 82, 60),
+	wolf = Color3.fromRGB(120, 126, 138),
+	wendigo = Color3.fromRGB(196, 188, 170),
+	spitter = Color3.fromRGB(96, 140, 70),
+}
+
+function MobBody.colour(kind: string): Color3
+	return COLOURS[kind] or Color3.fromRGB(150, 150, 150)
+end
+
+-- a round body with two eyes, or the old oni in one piece
+local function standIn(body: Body, data: Mobs.Mob)
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local old = body.kind == "oni" and meshes and meshes:FindFirstChild("Oni")
+	if old and old:IsA("MeshPart") then
+		local part = old:Clone()
+		settle(part, body.folder)
+		table.insert(body.loose, { piece = { part = part, size = part.Size, faded = 0 }, at = CFrame.identity })
+		return
+	end
+	local size = Vector3.new(data.radius * 2, data.height, data.radius * 2)
+	local colour = MobBody.colour(body.kind)
+	table.insert(body.loose, {
+		piece = ball(body.folder, size, colour, if body.kind == "slime" then 0.25 else 0),
+		at = CFrame.identity,
+	})
+	for _, side in { -1, 1 } do
+		table.insert(body.loose, {
+			piece = ball(body.folder, ONE * data.radius * 0.3, Color3.fromRGB(20, 26, 28)),
+			at = CFrame.new(side * data.radius * 0.35, data.height * 0.14, -data.radius * 0.86),
+		})
+	end
+end
+
+-- can its rig be built? Blocks are fine for parts that never had a mesh, but a mesh that is not here yet leaves a hole
+function MobBody.ready(kind: string): boolean
+	local parts = MobRigIndex[kind].parts
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local mobs = meshes and meshes:FindFirstChild("Mobs")
+	for _, spec in parts do
+		if spec.mesh and not (mobs and mobs:FindFirstChild(spec.mesh)) then
+			return false
+		end
+	end
+	return #parts > 0
+end
+
+function MobBody.new(kind: string, model: Model): Body
+	local data, rig = Mobs[kind], MobRigIndex[kind]
+	local folder = Instance.new("Model")
+	folder.Name = "Body"
+	local scale = rig.scale or 1
+	local body: Body = {
+		kind = kind,
+		folder = folder,
+		pieces = {},
+		joints = {},
+		loose = {},
+		scale = scale,
+		flinch = rig.flinch or {},
+		stand = data.stand,
+		jointed = false,
+		squash = ONE,
+	}
+	if MobBody.ready(kind) then
+		body.jointed = true
+		for _, spec in rig.parts do
+			local part: BasePart = mesh(spec.mesh) or Instance.new("Part")
+			part.Name = spec.name
+			part.Size = vector(spec.size, scale)
+			if not (part:IsA("MeshPart") and part.TextureID ~= "") then
+				part.Color = Color3.fromRGB(spec.color[1], spec.color[2], spec.color[3])
+			end
+			if spec.material then
+				part.Material = (Enum.Material :: any)[spec.material]
+			end
+			settle(part, folder)
+			local turn = spec.turn
+			body.pieces[spec.name] = {
+				part = part,
+				size = part.Size,
+				turn = if turn then CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3])) else nil,
+				faded = part.Transparency,
+			}
+		end
+		for _, joint in rig.joints do
+			table.insert(body.joints, {
+				name = joint.name,
+				from = joint.part0,
+				to = joint.part1,
+				c0 = hinge(joint.c0, scale),
+				c1 = hinge(joint.c1, scale):Inverse(),
+			})
+		end
+	else
+		standIn(body, data)
+	end
+	folder.Parent = model
+	return body
+end
+
+---------------------------------------------------------------- clips
+
+type Track = { times: { number }, frames: { CFrame } }
+type Loaded = { joints: { [string]: Track }, root: Track, squash: { times: { number }, sizes: { Vector3 } }? }
+local loaded: { [MobClip.Clip]: Loaded } = {}
+
+local function load(clip: MobClip.Clip): Loaded
+	local out: Loaded = { joints = {}, root = { times = clip.root.times, frames = {} }, squash = nil }
+	for name, track in clip.joints do
+		local frames = table.create(#track.values)
+		for i, q in track.values do
+			frames[i] = CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
+		end
+		out.joints[name] = { times = track.times, frames = frames }
+	end
+	for i, p in clip.root.values do
+		out.root.frames[i] = CFrame.new(p[1], p[2], p[3])
+	end
+	if clip.scale then
+		local sizes = {}
+		for i, s in clip.scale.values do
+			sizes[i] = Vector3.new(s[1], s[2], s[3])
+		end
+		out.squash = { times = clip.scale.times, sizes = sizes }
+	end
+	loaded[clip] = out
+	return out
+end
+
+local function at(track: Track, t: number): CFrame
+	local a, b, x = Clip.span(track.times, t)
+	return if x == 0 then track.frames[a] else track.frames[a]:Lerp(track.frames[b], x)
+end
+
+-- one moment of a clip. The travel of the hips is in studs before the scale of the rig
+function MobBody.sample(body: Body, clip: MobClip.Clip, t: number): Pose
+	local keys = loaded[clip] or load(clip)
+	local turns: Turns = {}
+	for name, track in keys.joints do
+		turns[name] = at(track, t)
+	end
+	local squash = ONE
+	if keys.squash then
+		local a, b, x = Clip.span(keys.squash.times, t)
+		squash = keys.squash.sizes[a]:Lerp(keys.squash.sizes[b], x)
+	end
+	local hips = at(keys.root, t).Position * body.scale
+	return { turns = turns, root = CFrame.new(hips), squash = squash }
+end
+
+function MobBody.blend(from: Pose, to: Pose, x: number): Pose
+	if x >= 1 then
+		return to
+	end
+	local turns: Turns = {}
+	for name, goal in to.turns do
+		turns[name] = (from.turns[name] or CFrame.identity):Lerp(goal, x)
+	end
+	for name, start in from.turns do
+		if not turns[name] then
+			turns[name] = start:Lerp(CFrame.identity, x)
+		end
+	end
+	return { turns = turns, root = from.root:Lerp(to.root, x), squash = from.squash:Lerp(to.squash, x) }
+end
+
+---------------------------------------------------------------- drawing
+
+-- adds where every part belongs to the two lists. foot is the point on the ground under it, facing its way; lean is
+-- the jerk of a blow in the space of the body, shared by the joints that bend
+function MobBody.place(body: Body, foot: CFrame, pose: Pose, lean: Vector3, parts: { BasePart }, places: { CFrame })
+	local squash = pose.squash
+	local even = (squash - ONE).Magnitude < 1e-3
+	if (squash - body.squash).Magnitude > 2e-3 then
+		body.squash = squash
+		for _, piece in body.pieces do
+			piece.part.Size = piece.size * squash
+		end
+		for _, one in body.loose do
+			one.piece.part.Size = one.piece.size * squash
+		end
+	end
+	local far = lean.Magnitude
+	local root = pose.root
+	local hangs = CFrame.new(0, body.stand, 0)
+	if far > 1e-3 and (not body.jointed or #body.flinch == 0) then
+		root = CFrame.fromAxisAngle(lean / far, far) * root
+		far = 0
+	end
+	local function put(piece: Piece, cf: CFrame)
+		if not even then
+			-- squeezed towards the ground it stands on
+			cf = CFrame.new(cf.Position * squash) * cf.Rotation
+		end
+		cf = foot * cf
+		table.insert(parts, piece.part)
+		table.insert(places, if piece.turn then cf * piece.turn else cf)
+	end
+	if not body.jointed then
+		for _, one in body.loose do
+			put(one.piece, root * hangs * one.at)
+		end
+		return
+	end
+	local bend = if far > 1e-3 then CFrame.fromAxisAngle(lean / far, far / #body.flinch) else nil
+	local frames: { [string]: CFrame } = { HumanoidRootPart = root * hangs }
+	for _, joint in body.joints do
+		local turn = pose.turns[joint.name] or CFrame.identity
+		if bend and table.find(body.flinch, joint.name) then
+			turn = bend * turn
+		end
+		local cf = frames[joint.from] * joint.c0 * turn * joint.c1
+		frames[joint.to] = cf
+		put(body.pieces[joint.to], cf)
+	end
+end
+
+-- 0 is as it was built, 1 is gone
+function MobBody.fade(body: Body, x: number)
+	for _, piece in body.pieces do
+		piece.part.Transparency = piece.faded + (1 - piece.faded) * x
+	end
+	for _, one in body.loose do
+		one.piece.part.Transparency = one.piece.faded + (1 - one.piece.faded) * x
+	end
+end
+
+return MobBody

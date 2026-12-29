@@ -1,0 +1,646 @@
+--!strict
+-- how one enemy thinks: a state machine without engine types. MobService feeds it what the enemy senses and does what
+-- it answers, the clients draw the clip that belongs to the state. Times are the server clock in seconds, x and z are
+-- studs, a yaw of 0 looks along -z
+local Combat = require("./Combat")
+local Mobs = require("../Data/Mobs")
+
+export type State =
+	"idle"
+	| "chase"
+	| "telegraph"
+	| "strike"
+	| "recover"
+	| "stagger"
+	| "kneel"
+	| "launched"
+	| "downed"
+	| "rise"
+	| "pinned"
+	| "leash"
+	| "dead"
+
+export type Brain = {
+	id: number,
+	kind: string,
+	data: Mobs.Mob,
+	state: State,
+	-- when the clip of the state began; telegraph, strike and recover share one clip
+	start: number,
+	-- when a state with an end is over
+	till: number,
+	-- goes up with every change the clients have to hear about
+	version: number,
+	x: number,
+	z: number,
+	yaw: number,
+	speed: number,
+	homeX: number,
+	homeZ: number,
+	-- a player has hit it, so it no longer waits until somebody comes close
+	hurt: boolean,
+
+	attack: string?,
+	fired: number,
+	locked: boolean,
+	-- where the attack started to travel and how far it goes
+	fromX: number,
+	fromZ: number,
+	reach: number,
+	last: number,
+	ready: { [string]: number },
+	rest: number,
+	denied: number,
+
+	poise: number,
+	poisedAt: number,
+	guardTill: number,
+	stunLeft: number,
+	stunnedAt: number,
+	slide: { x: number, z: number, left: number }?,
+	-- the last blow: what kind, which way it pushed (yaw) and from which side it came
+	react: string?,
+	push: number,
+	side: string?,
+	holder: any?,
+}
+
+export type Sense = {
+	-- the player it is after; seen is false with a wall in between
+	target: { x: number, z: number, seen: boolean }?,
+	-- the next corner when the straight way is blocked
+	corner: { x: number, z: number }?,
+	-- may this attack start, its first blow landing then?
+	ask: (blowAt: number, attack: Mobs.Attack) -> boolean,
+	-- how far the body can go along a direction before a wall, at most distance
+	room: (x: number, z: number, distance: number) -> number,
+	-- 0 to 1
+	roll: () -> number,
+	slow: number,
+	-- away from the others that stand too close, studs a second
+	pushX: number,
+	pushZ: number,
+}
+
+-- state: tell the clients. hit: the blow with this index lands now. sweep: the body hurts what it touches now.
+-- shoot: let go of the shot. heal: it is home again and well
+export type Event = { type: "hit" | "sweep" | "shoot" | "heal", index: number }
+
+local Enemy = {}
+
+Enemy.IMPACT = { light = 10, heavy = 30, launch = 45, slam = 45 } :: { [string]: number }
+-- how long each part of a reaction takes, the clips are as long
+Enemy.TIMES = { light = 0.35, heavy = 0.8, launched = 0.62, slammed = 0.14, downed = 0.7, rise = 0.6 }
+-- studs a blow drives it back when the move does not say
+Enemy.KNOCK = { light = 1.2, heavy = 4, launch = 8, slam = 0.6 } :: { [string]: number }
+-- seconds of stun it takes in all before it is used to it, and how long it takes to forget
+Enemy.STUN, Enemy.STUN_REST = 3, 8
+-- impact fades when nothing hits it for this long
+Enemy.CALM = 4
+-- a perfect block takes this much of the stance of a boss
+Enemy.PARRY = 0.35
+-- the share of health at which an ordinary enemy can be finished
+Enemy.FINISH = 0.2
+-- it stays held this long after the one who held it is gone
+Enemy.LET_GO = 0.5
+-- the strike is over this long after the last blow
+local AFTER = 0.12
+local TURN = 9
+local SLIDE = 0.25
+
+local CONTROLLED = { stagger = true, kneel = true, launched = true, downed = true, rise = true, pinned = true }
+local ATTACKING = { telegraph = true, strike = true, recover = true }
+
+function Enemy.new(kind: string, id: number, x: number, z: number, now: number, data: Mobs.Mob?): Brain
+	local own = data or Mobs[kind]
+	return {
+		id = id,
+		kind = kind,
+		data = own,
+		state = "idle",
+		start = now,
+		till = math.huge,
+		version = 1,
+		x = x,
+		z = z,
+		yaw = 0,
+		speed = 0,
+		homeX = x,
+		homeZ = z,
+		hurt = false,
+		attack = nil,
+		fired = 0,
+		locked = false,
+		fromX = x,
+		fromZ = z,
+		reach = 0,
+		last = 0,
+		ready = {},
+		rest = 0,
+		denied = 0,
+		poise = 0,
+		poisedAt = 0,
+		guardTill = 0,
+		stunLeft = Enemy.STUN,
+		stunnedAt = -math.huge,
+		slide = nil,
+		react = nil,
+		push = 0,
+		side = nil,
+		holder = nil,
+	}
+end
+
+function Enemy.look(yaw: number): (number, number)
+	return -math.sin(yaw), -math.cos(yaw)
+end
+
+function Enemy.facing(x: number, z: number): number
+	return math.atan2(-x, -z)
+end
+
+local function turned(yaw: number, goal: number, most: number): number
+	local way = (goal - yaw + math.pi) % (2 * math.pi) - math.pi
+	return yaw + math.clamp(way, -most, most)
+end
+
+function Enemy.controlled(b: Brain): boolean
+	return (CONTROLLED :: any)[b.state] == true
+end
+
+function Enemy.attacking(b: Brain): boolean
+	return (ATTACKING :: any)[b.state] == true
+end
+
+-- from which side a blow came, seen by the one it hits: dx, dz point from it to the attacker
+function Enemy.sideOf(yaw: number, dx: number, dz: number): string
+	local fx, fz = Enemy.look(yaw)
+	local ahead, right = dx * fx + dz * fz, dx * -fz + dz * fx
+	if math.abs(ahead) >= math.abs(right) then
+		return if ahead >= 0 then "front" else "back"
+	end
+	return if right > 0 then "right" else "left"
+end
+
+---------------------------------------------------------------- attacks
+
+-- when the first blow of an attack can land
+function Enemy.firstBlow(attack: Mobs.Attack): number
+	return attack.hits[1] or (attack.sweep and attack.sweep.from) or attack.release
+end
+
+local function lastBlow(attack: Mobs.Attack): number
+	return math.max(attack.hits[#attack.hits] or 0, if attack.sweep then attack.sweep.to else 0, attack.release)
+end
+
+function Enemy.phase(attack: Mobs.Attack, t: number): State
+	return if t < attack.release then "telegraph" elseif t < lastBlow(attack) + AFTER then "strike" else "recover"
+end
+
+-- the share of its way a travelling body has done
+function Enemy.travelled(attack: Mobs.Attack, t: number): number
+	local travel = attack.travel
+	if not travel then
+		return 0
+	end
+	local x = math.clamp((t - travel.from) / (travel.to - travel.from), 0, 1)
+	return if attack.style == "charge" then x else x * x * (3 - 2 * x)
+end
+
+-- dx, dz: from the enemy to somebody. extra is the width of that body
+function Enemy.inShape(shape: Mobs.Shape, yaw: number, dx: number, dz: number, extra: number?): boolean
+	local fx, fz = Enemy.look(yaw)
+	local more = extra or 0
+	if shape.kind == "circle" then
+		local x, z = dx - fx * shape.ahead, dz - fz * shape.ahead
+		return x * x + z * z <= (shape.radius + more) ^ 2
+	end
+	local far = math.sqrt(dx * dx + dz * dz)
+	if far > shape.radius + more then
+		return false
+	end
+	-- nobody is safe by standing inside it
+	return far < 1.5 or (dx * fx + dz * fz) / far >= math.cos(math.rad(shape.half))
+end
+
+-- true when a shot that went from a to b came within reach of p, all as { x, y, z }
+function Enemy.passes(a: { number }, b: { number }, p: { number }, reach: number): boolean
+	local x, y, z = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+	local long = x * x + y * y + z * z
+	local t = if long > 0
+		then math.clamp(((p[1] - a[1]) * x + (p[2] - a[2]) * y + (p[3] - a[3]) * z) / long, 0, 1)
+		else 0
+	return (a[1] + x * t - p[1]) ^ 2 + (a[2] + y * t - p[2]) ^ 2 + (a[3] + z * t - p[3]) ^ 2 <= reach * reach
+end
+
+---------------------------------------------------------------- changing state
+
+local function become(b: Brain, state: State, now: number, seconds: number?)
+	b.state, b.start, b.till = state, now, if seconds then now + seconds else math.huge
+	b.version += 1
+	if not (ATTACKING :: any)[state] then
+		b.attack = nil
+	end
+end
+
+local function begin(b: Brain, id: string, now: number)
+	local attack = b.data.attacks[id]
+	become(b, "telegraph", now)
+	b.attack, b.fired, b.locked, b.reach, b.last = id, 0, false, 0, 0
+	b.fromX, b.fromZ = b.x, b.z
+	b.ready[id] = now + attack.duration + attack.cooldown
+	b.speed = 0
+end
+
+function Enemy.die(b: Brain, now: number)
+	b.holder, b.slide = nil, nil
+	become(b, "dead", now)
+end
+
+-- it breaks: the reaction of the blow plays, or it goes to one knee
+local function crumble(b: Brain, react: string, now: number)
+	local tough, times = b.data.tough, Enemy.TIMES
+	b.poise = 0
+	b.react = react
+	local over: number
+	if tough.breaks == "kneel" then
+		over = tough.kneel
+		become(b, "kneel", now, over)
+	elseif react == "launch" or react == "slam" then
+		local fall = if react == "launch" then times.launched else times.slammed
+		over = fall + times.downed + times.rise
+		become(b, "launched", now, fall)
+	else
+		over = if react == "light" then times.light else times.heavy
+		become(b, "stagger", now, over)
+	end
+	b.guardTill = now + over + tough.guard
+end
+
+-- one blow of a player. "break" when its stance gives way, "flinch" when it only jerks, nil when it does not feel it
+function Enemy.hit(b: Brain, react: string?, fromX: number, fromZ: number, now: number): string?
+	if b.state == "dead" then
+		return nil
+	end
+	local kind = if react and Enemy.IMPACT[react] then react else "light"
+	local dx, dz = fromX - b.x, fromZ - b.z
+	b.hurt = true
+	if b.state == "pinned" or b.state == "leash" then
+		return "flinch"
+	end
+	-- what goes on keeps the direction it began with
+	if (CONTROLLED :: any)[b.state] or now < b.guardTill then
+		return "flinch"
+	end
+	if now - b.poisedAt > Enemy.CALM then
+		b.poise = 0
+	end
+	b.poisedAt = now
+	local impact = Enemy.IMPACT[kind]
+	local attack = b.attack and b.data.attacks[b.attack]
+	if attack and b.state ~= "recover" then
+		-- hitting it while it winds up is worth more, unless the attack is an armoured one
+		impact *= if attack.armour then 0.5 else 1.5
+	end
+	b.poise += impact
+	if b.poise < b.data.tough.poise then
+		return "flinch"
+	end
+	b.push = Enemy.facing(-dx, -dz)
+	b.side = Enemy.sideOf(b.yaw, dx, dz)
+	crumble(b, kind, now)
+	Enemy.pull(b, fromX, fromZ, -Enemy.KNOCK[kind])
+	return "break"
+end
+
+-- slides it towards a point, away from it when the number is less than zero. This never touches a stun
+function Enemy.pull(b: Brain, fromX: number, fromZ: number, studs: number)
+	if b.state == "dead" or b.state == "pinned" or b.state == "leash" then
+		return
+	end
+	local x, z = fromX - b.x, fromZ - b.z
+	local far = math.sqrt(x * x + z * z)
+	local way = Combat.slide(studs, far) * (1 - b.data.tough.pull)
+	if far < 0.1 or math.abs(way) < 0.05 then
+		return
+	end
+	b.slide = { x = x / far * way / SLIDE, z = z / far * way / SLIDE, left = SLIDE }
+end
+
+-- holds it still. A stun only ever makes the one that runs longer, and after a few seconds in all it is used to them
+function Enemy.stun(b: Brain, seconds: number, now: number)
+	if seconds <= 0 or b.state == "dead" or b.state == "pinned" or b.state == "leash" then
+		return
+	end
+	local tough = b.data.tough
+	if tough.stun >= 1 then
+		-- too big to be held: it counts as a push against its stance
+		if now >= b.guardTill and not (CONTROLLED :: any)[b.state] then
+			b.poise += seconds * 20
+			b.poisedAt = now
+			if b.poise >= tough.poise then
+				crumble(b, "heavy", now)
+			end
+		end
+		return
+	end
+	if b.state == "launched" or b.state == "rise" then
+		return
+	end
+	if now - b.stunnedAt > Enemy.STUN_REST then
+		b.stunLeft = Enemy.STUN
+	end
+	local runs = if (CONTROLLED :: any)[b.state] then b.till else now
+	local more = math.min(now + seconds * (1 - tough.stun) - runs, b.stunLeft)
+	if more <= 0.05 then
+		return
+	end
+	b.stunLeft -= more
+	b.stunnedAt = runs + more
+	if b.state == "stagger" or b.state == "kneel" or b.state == "downed" then
+		b.till = runs + more
+	else
+		b.react, b.side = nil, nil
+		become(b, "stagger", now, more)
+	end
+end
+
+-- a perfect block throws the blow back: to one knee, open for a finisher. A boss only loses part of its stance
+function Enemy.daze(b: Brain, seconds: number, now: number)
+	if b.state == "dead" or b.state == "pinned" then
+		return
+	end
+	local tough = b.data.tough
+	if b.data.boss then
+		b.poise += tough.poise * Enemy.PARRY
+		b.poisedAt = now
+		if b.poise >= tough.poise then
+			crumble(b, "heavy", now)
+		end
+		return
+	end
+	b.poise = 0
+	b.react, b.side = "heavy", "front"
+	become(b, "kneel", now, seconds)
+	b.guardTill = now + seconds + tough.guard
+end
+
+---------------------------------------------------------------- finishers
+
+-- share is how much health it has left
+function Enemy.canFinish(b: Brain, by: any, share: number): boolean
+	if b.state == "dead" or b.state == "leash" or b.state == "launched" or (b.holder ~= nil and b.holder ~= by) then
+		return false
+	end
+	return b.state == "kneel" or (not b.data.boss and share <= Enemy.FINISH)
+end
+
+-- holds it for one player, so nobody else can finish it
+function Enemy.reserve(b: Brain, by: any, seconds: number, now: number): boolean
+	if b.state == "dead" or b.state == "leash" or b.holder ~= nil then
+		return false
+	end
+	b.holder, b.slide = by, nil
+	become(b, "pinned", now, seconds)
+	return true
+end
+
+-- lets go: it lands on its back and gets up. Never back on its knee, or a boss could be held for ever
+function Enemy.release(b: Brain, by: any, now: number): boolean
+	if b.holder == nil or b.holder ~= by then
+		return false
+	end
+	b.holder = nil
+	become(b, "downed", now, Enemy.TIMES.downed)
+	b.guardTill = b.till + Enemy.TIMES.rise + b.data.tough.guard
+	return true
+end
+
+-- the one who held it has left or fallen
+function Enemy.abandon(b: Brain, by: any, now: number)
+	if b.holder ~= nil and b.holder == by then
+		b.till = math.min(b.till, now + Enemy.LET_GO)
+	end
+end
+
+---------------------------------------------------------------- one step
+
+local function away(b: Brain): number
+	return math.sqrt((b.x - b.homeX) ^ 2 + (b.z - b.homeZ) ^ 2)
+end
+
+-- walks along a direction, face is where it looks meanwhile (along the way when not given)
+local function go(b: Brain, x: number, z: number, speed: number, s: Sense, dt: number, face: number?)
+	local far = math.sqrt(x * x + z * z)
+	local quick = speed * (1 - s.slow)
+	if far > 0.01 then
+		b.x += x / far * quick * dt
+		b.z += z / far * quick * dt
+		b.speed = quick
+	end
+	b.x += s.pushX * dt
+	b.z += s.pushZ * dt
+	b.yaw = turned(b.yaw, face or Enemy.facing(x, z), TURN * dt)
+end
+
+local function choose(b: Brain, distance: number, seen: boolean, s: Sense, now: number): string?
+	local fits: { string }, total = {}, 0
+	for id, attack in b.data.attacks do
+		if (b.ready[id] or 0) <= now and distance >= attack.from and distance <= attack.to and seen then
+			table.insert(fits, id)
+			total += attack.weight
+		end
+	end
+	-- a table with names has no order of its own
+	table.sort(fits)
+	local at = s.roll() * total
+	for _, id in fits do
+		at -= b.data.attacks[id].weight
+		if at <= 0 then
+			return id
+		end
+	end
+	return fits[#fits]
+end
+
+-- how close it wants to be: next to the player with a blow ready, else out of the way of the others
+local function spacing(b: Brain, now: number): number
+	local close = nil
+	for _, attack in b.data.attacks do
+		if attack.style == "ranged" then
+			return b.data.hold
+		end
+	end
+	if now >= b.denied and now >= b.rest then
+		for id, attack in b.data.attacks do
+			if attack.from == 0 and (b.ready[id] or 0) <= now + 0.4 then
+				close = math.max(close or 0, attack.to * 0.8)
+			end
+		end
+	end
+	return close or b.data.hold
+end
+
+local function hunt(b: Brain, s: Sense, now: number, dt: number)
+	local target = s.target
+	if not target then
+		become(b, if away(b) > 12 then "leash" else "idle", now)
+		return
+	end
+	if away(b) > b.data.leash then
+		become(b, "leash", now)
+		return
+	end
+	local dx, dz = target.x - b.x, target.z - b.z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	local toward = Enemy.facing(dx, dz)
+	if now >= b.rest and now >= b.denied then
+		local id = choose(b, distance, target.seen, s, now)
+		if id then
+			local attack = b.data.attacks[id]
+			if s.ask(now + Enemy.firstBlow(attack), attack) then
+				b.yaw = turned(b.yaw, toward, TURN * dt)
+				begin(b, id, now)
+				return
+			end
+			-- somebody else's turn
+			b.denied = now + 0.35 + 0.25 * s.roll()
+		end
+	end
+	b.speed = 0
+	local corner = s.corner
+	if corner then
+		go(b, corner.x - b.x, corner.z - b.z, b.data.run, s, dt)
+		return
+	end
+	local want = spacing(b, now)
+	if distance > want + 1 then
+		go(b, dx, dz, if distance > want + 4 then b.data.run else b.data.walk * 1.5, s, dt)
+	elseif want == b.data.hold and distance < want - 3 then
+		go(b, -dx, -dz, b.data.walk, s, dt, toward)
+	elseif want == b.data.hold then
+		-- waits in a circle, half of them each way, so they come from more than one side
+		local way = if b.id % 2 == 0 then 1 else -1
+		go(b, -dz * way, dx * way, b.data.walk * 0.7, s, dt, toward)
+	else
+		go(b, 0, 0, 0, s, dt, toward)
+	end
+end
+
+local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event })
+	local attack = b.data.attacks[b.attack :: string]
+	local t = now - b.start
+	local target = s.target
+	if t < attack.track then
+		if target then
+			b.yaw = turned(b.yaw, Enemy.facing(target.x - b.x, target.z - b.z), TURN * 0.6 * dt)
+		end
+	elseif not b.locked then
+		b.locked = true
+		b.fromX, b.fromZ = b.x, b.z
+		local travel = attack.travel
+		if travel then
+			local far = travel.distance
+			if attack.style ~= "charge" and target then
+				local gap = if attack.shape.kind == "circle" then attack.shape.ahead + 1 else attack.shape.radius * 0.5
+				local distance = math.sqrt((target.x - b.x) ^ 2 + (target.z - b.z) ^ 2)
+				far = math.clamp(distance - gap, 0, far)
+			end
+			local fx, fz = Enemy.look(b.yaw)
+			b.reach = s.room(fx, fz, far)
+		end
+		b.version += 1
+	end
+	if b.locked and attack.travel then
+		local fx, fz = Enemy.look(b.yaw)
+		local far = b.reach * Enemy.travelled(attack, t)
+		b.x, b.z = b.fromX + fx * far, b.fromZ + fz * far
+	end
+	local phase = Enemy.phase(attack, t)
+	if phase ~= b.state then
+		b.state = phase
+	end
+	local sweep = attack.sweep
+	if sweep and t >= sweep.from and b.last <= sweep.to then
+		table.insert(out, { type = "sweep", index = 1 } :: Event)
+	end
+	while attack.hits[b.fired + 1] and t >= attack.hits[b.fired + 1] do
+		b.fired += 1
+		table.insert(out, { type = if attack.shot then "shoot" else "hit", index = b.fired } :: Event)
+	end
+	b.last = t
+	if t >= attack.duration then
+		become(b, "chase", now)
+		b.rest = now + 0.2 + 0.5 * s.roll()
+	end
+end
+
+function Enemy.step(b: Brain, s: Sense, now: number, dt: number): { Event }
+	local out: { Event } = {}
+	if b.state == "dead" then
+		return out
+	end
+	local slide = b.slide
+	if slide then
+		local step = math.min(dt, slide.left)
+		b.x += slide.x * step
+		b.z += slide.z * step
+		b.fromX += slide.x * step
+		b.fromZ += slide.z * step
+		slide.left -= step
+		if slide.left <= 0 then
+			b.slide = nil
+		end
+	end
+	local state = b.state
+	if (ATTACKING :: any)[state] then
+		fight(b, s, now, dt, out)
+	elseif (CONTROLLED :: any)[state] then
+		b.speed = 0
+		if now >= b.till then
+			if state == "launched" then
+				become(b, "downed", b.till, Enemy.TIMES.downed)
+			elseif state == "downed" then
+				become(b, "rise", b.till, Enemy.TIMES.rise)
+			elseif state == "pinned" then
+				Enemy.release(b, b.holder, now)
+			else
+				become(b, "chase", now)
+				b.rest = now + 0.25
+			end
+		end
+	elseif state == "leash" then
+		b.speed = 0
+		local corner = s.corner
+		if away(b) < 4 or now - b.start > 14 then
+			if away(b) >= 4 then
+				-- it cannot find the way back
+				b.x, b.z = b.homeX, b.homeZ
+			end
+			b.hurt, b.poise = false, 0
+			become(b, "idle", now)
+			table.insert(out, { type = "heal", index = 1 } :: Event)
+		elseif corner then
+			go(b, corner.x - b.x, corner.z - b.z, b.data.run, s, dt)
+		else
+			go(b, b.homeX - b.x, b.homeZ - b.z, b.data.run, s, dt)
+		end
+	elseif state == "idle" then
+		b.speed = 0
+		if s.target then
+			become(b, "chase", now)
+			return out
+		end
+		-- strolls round its home
+		local x = b.homeX + math.sin(now * 0.3 + b.id * 1.7) * 5 - b.x
+		local z = b.homeZ + math.cos(now * 0.23 + b.id * 2.3) * 5 - b.z
+		if x * x + z * z > 1.5 then
+			go(b, x, z, b.data.walk * 0.6, s, dt)
+		end
+	else
+		hunt(b, s, now, dt)
+	end
+	return out
+end
+
+return Enemy

@@ -80,7 +80,10 @@ function MobClip.names(m: Moment): { string }
 		return { "death", "launched" }
 	end
 	local speed = m.speed or 0
-	return if speed > 6.5 then { "run", "walk", "idle" } elseif speed > 0.4 then { "walk", "run", "idle" } else { "idle" }
+	return if speed > 6.5
+		then { "run", "walk", "idle" }
+		elseif speed > 0.4 then { "walk", "run", "idle" }
+		else { "idle" }
 end
 
 local LOOPS = { idle = true, walk = true, run = true, downed = true, pinned = true }
