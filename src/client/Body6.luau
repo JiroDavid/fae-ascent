@@ -11,9 +11,12 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local Clips6: { [string]: any } = table.clone(require(Shared.Data.Clips6))
-for _, more in { require(Shared.Data.Clips6Skills), require(Shared.Data.Clips6Forgekin) } do
-	for name, clip in more :: { [string]: any } do
-		Clips6[name] = clip
+-- one script may not hold them all, so every race has files of its own: Clips6Noxling, Clips6NoxlingSkills
+for _, more in Shared.Data:GetChildren() do
+	if string.match(more.Name, "^Clips6.") then
+		for name, clip in (require :: any)(more) :: { [string]: any } do
+			Clips6[name] = clip
+		end
 	end
 end
 
@@ -59,6 +62,10 @@ type Body = {
 	blend: number,
 	shown: Pose?,
 	stale: boolean,
+	-- how far the weapon is on its way to his back, whether it should be there, and since when nobody ran
+	stow: number,
+	away: boolean,
+	calm: number,
 }
 
 local SHOULDER, HIP, REACH = 0.5, -1, 1.3
@@ -69,19 +76,38 @@ local DOWN = -Vector3.yAxis
 local WALKED, STRIDE = 9, 14
 
 -- the weapons that have clips of their own for standing, walking and sprinting. acts are played in turn after some quiet
-local OWN: { [string]: { idle: string, walk: string?, sprint: string?, acts: { string }? } } = {
-	greatsword = { idle = "idle", walk = "walk", sprint = "sprint" },
-	hammer = { idle = "forgekin_idle", walk = "forgekin_walk", sprint = "forgekin_sprint" },
+local OWN: { [string]: { idle: string, walk: string?, acts: { string }? } } = {
+	greatsword = { idle = "idle", walk = "walk" },
+	hammer = { idle = "forgekin_idle", walk = "forgekin_walk" },
 	daggers = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
 }
--- the races whose moves are drawn for this body, and what their clips are called before the name of the move
-local CASTS: { [string]: string } = { cindren = "", forgekin = "forgekin_" }
+-- every other weapon belongs to a race: its clips are used as soon as they are there
+for weapon, race in
+	{
+		scythe = "noxling",
+		staff = "undra",
+		sword_shield = "terran",
+		lute = "melodin",
+		rapier = "zephyrin",
+		claws = "felyn",
+		daggers = "umbral",
+	}
+do
+	if Clips6[race .. "_idle"] then
+		local own = OWN[weapon] or {}
+		own.idle, own.walk = race .. "_idle", if Clips6[race .. "_walk"] then race .. "_walk" else nil
+		OWN[weapon] = own
+	end
+end
+-- what the clips of a race are called before the name of the move
+local BEFORE: { [string]: string } = { cindren = "" }
 local function clipOf(race: string?, name: string?): string?
-	local before = CASTS[race or ""]
-	local full = if before and name then before .. name else nil
+	local full = if race and name then (BEFORE[race] or race .. "_") .. name else nil
 	return if full and Clips6[full] then full else nil
 end
 local QUIET, BETWEEN = 3, 4
+-- everybody sprints with empty hands
+local RUN = "run"
 -- faster than any walk
 local RUNS = 24
 
@@ -484,6 +510,9 @@ function Body6.rig(char: Model): Rig?
 		age = 0,
 		blend = 0,
 		stale = false,
+		stow = 0,
+		away = false,
+		calm = 0,
 	}
 	bodies[char] = body
 	-- new clothes may bring new joints
@@ -652,12 +681,12 @@ local function moving(body: Body, loco: Loco): Pose
 	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
 	local own = OWN[(owner:GetAttribute("WeaponType") :: string?) or ""]
 	local pose: Pose? = nil
-	local pace = if own and own.sprint then loco.pace * loco.ahead else 0
+	local pace = loco.pace * loco.ahead
 	local strolls = own and own.walk
 	body.run += loco.speed * loco.dt / (if strolls then WALKED + (STRIDE - WALKED) * smooth(pace) else STRIDE)
 	-- out of a roll he runs on as before, while the old steps still come up to speed
 	local running = loco.speed > RUNS and os.clock() - body.rolled < 0.4
-	if running and own and own.sprint then
+	if running then
 		pace = loco.ahead
 	end
 	local still = if running then 0 else loco.still
@@ -669,17 +698,17 @@ local function moving(body: Body, loco: Loco): Pose
 			pose = Body6.convert(turnsOf(body))
 		end
 	end
-	if own and own.sprint and pace > 0 and still < 1 then
-		local fast = Body6.sample(own.sprint, body.run % 1 * Body6.length(own.sprint))
-		pose = if pose then blend(pose, fast, smooth(pace)) else fast
-	end
+	local fast = if pace > 0 and still < 1 then Body6.sample(RUN, body.run % 1 * Body6.length(RUN)) else nil
 	if not own then
 		local old = pose or Body6.convert(turnsOf(body))
-		swinging(body, old, loco, (1 - still) * loco.loose)
-		return old
+		swinging(body, old, loco, (1 - still) * loco.loose * (1 - pace))
+		return if fast then blend(old, fast, smooth(pace * (1 - still))) else old
+	end
+	if fast then
+		pose = if pose then blend(pose, fast, smooth(pace)) else fast
 	end
 	if pose and not strolls then
-		swinging(body, pose, loco, (1 - still) * math.max(loco.loose, if own.sprint then 0.7 * loco.pace else 0))
+		swinging(body, pose, loco, (1 - still) * loco.loose * (1 - pace))
 	end
 	if still <= 0 then
 		body.idle, body.act, body.acts = 0, nil, 0
@@ -763,6 +792,121 @@ local function steady(pose: Pose, last: Pose, dt: number)
 	end
 end
 
+-- where a weapon hangs while he runs: the place of the fist on it, the way it points and the way its edge looks, all as
+-- seen by the torso. take: how far up the handle the hand grabs it there. Claws are worn, they stay where they are
+local function slung(at: Vector3, points: Vector3, edge: Vector3): CFrame
+	local z = -points.Unit
+	local x = edge:Cross(z).Unit
+	return CFrame.fromMatrix(at, x, z:Cross(x), z)
+end
+type Slot = { at: CFrame, take: number }
+local BACK_PLANE = Vector3.new(0.8, 0.6, 0)
+local SLOTS: { [string]: { [string]: Slot } } = {
+	greatsword = {
+		RW = { at = slung(Vector3.new(0.95, 1.25, 0.8), Vector3.new(-0.68, -0.72, 0.08), BACK_PLANE), take = 0 },
+	},
+	blade = { RW = { at = slung(Vector3.new(0.9, 1.1, 0.72), Vector3.new(-0.62, -0.78, 0.05), BACK_PLANE), take = 0 } },
+	rapier = { RW = { at = slung(Vector3.new(0.9, 1.1, 0.85), Vector3.new(-0.62, -0.78, 0.05), BACK_PLANE), take = 0 } },
+	hammer = {
+		RW = {
+			at = slung(Vector3.new(-0.75, -1.25, 1.0), Vector3.new(0.5, 0.86, 0.05), Vector3.new(0.86, -0.5, 0)),
+			take = 2.4,
+		},
+	},
+	scythe = {
+		RW = {
+			at = slung(Vector3.new(-0.55, -1.0, 0.8), Vector3.new(0.45, 0.89, 0.02), Vector3.new(0.89, -0.45, 0)),
+			take = 2.2,
+		},
+	},
+	staff = {
+		RW = {
+			at = slung(Vector3.new(-0.45, -0.7, 0.8), Vector3.new(0.5, 0.86, 0.03), Vector3.new(0.86, -0.5, 0)),
+			take = 2.0,
+		},
+	},
+	sword_shield = {
+		RW = { at = slung(Vector3.new(0.9, 1.15, 0.68), Vector3.new(-0.62, -0.78, 0), BACK_PLANE), take = 0 },
+		LW = { at = CFrame.fromMatrix(Vector3.new(-0.1, 0, 0.62), Vector3.new(0, 0, -1), Vector3.yAxis), take = 0 },
+	},
+	lute = {
+		LW = {
+			at = slung(Vector3.new(-0.75, 0.95, 1.0), Vector3.new(0.55, -0.83, 0.05), Vector3.new(0.83, 0.55, 0)),
+			take = 0,
+		},
+	},
+	daggers = {
+		RW = {
+			at = slung(Vector3.new(0.95, -0.35, 0.72), Vector3.new(-0.85, -0.5, 0.05), Vector3.new(0.5, -0.85, 0)),
+			take = 0,
+		},
+		LW = {
+			at = slung(Vector3.new(-0.95, -0.35, 0.92), Vector3.new(0.85, -0.5, 0.05), Vector3.new(-0.5, -0.85, 0)),
+			take = 0,
+		},
+	},
+}
+-- seconds for putting it away, for taking it out again, and for taking it out with a blow
+local AWAY, OUT, QUICK = 0.34, 0.3, 0.09
+-- he may stop for a moment without reaching for it
+local REST = 0.3
+-- the hand has the weapon up to here, after that it is free
+local LET_GO = 0.62
+
+local function stowing(body: Body, kind: string, loco: Loco?, held: string?, dt: number)
+	local slot = SLOTS[held or ""]
+	local speed = OUT
+	if not slot then
+		body.away = false
+	elseif kind == "cast" then
+		body.away, body.calm, speed = false, REST, QUICK
+	elseif kind == "ground" and loco then
+		if loco.pace > 0.5 and loco.still < 0.5 then
+			body.away, body.calm = true, 0
+		else
+			body.calm += dt
+			body.away = body.away and body.calm < REST
+		end
+	end
+	body.stow = if body.away then math.min(1, body.stow + dt / AWAY) else math.max(0, body.stow - dt / speed)
+end
+
+-- the pose with the weapon on its way over the shoulder, or on the back
+local function stowed(pose: Pose, body: Body, held: string?, ground: boolean): Pose
+	local slots = SLOTS[held or ""]
+	if body.stow <= 0 or not slots then
+		return pose
+	end
+	local out: Pose =
+		{ cf = table.clone(pose.cf), hold = table.clone(pose.hold), grip = pose.grip, gripAt = pose.gripAt }
+	local torso = pose.cf.Torso
+	local gone = smooth(math.clamp(body.stow / LET_GO, 0, 1))
+	local free = smooth(math.clamp((body.stow - LET_GO) / (1 - LET_GO), 0, 1))
+	local pumping = if ground then Body6.sample(RUN, body.run % 1 * Body6.length(RUN)).cf else pose.cf
+	-- a hand that only helped has nothing left to hold
+	for limb, name in { RA = "RW", LA = "LW" } do
+		if not slots[name] then
+			out.cf[limb] = pose.cf[limb]:Lerp((nearest(pose.cf[limb], pumping[limb])), gone)
+		end
+	end
+	for name, slot in slots do
+		local from = weapon(pose, name)
+		if from then
+			local limb, side = if name == "RW" then "RA" else "LA", if name == "RW" then 1 else -1
+			local start = torso:ToObjectSpace(from)
+			-- out to the side and over the shoulder, not through the chest
+			local over = math.sin(math.pi * gone) * Vector3.new(0.75 * side, if held == "daggers" then 0 else 0.8, 0)
+			local now = aimed(start, slot.at, gone) + start.Position:Lerp(slot.at.Position, gone) + over
+			local block = arm(side, now * CFrame.new(0, 0, -slot.take * gone))
+			block = nearest(pose.cf[limb], block)
+			local rest = pumping[limb]
+			out.cf[limb] = block:Lerp((nearest(block, rest)), free)
+			out.cf[name], out.hold[name] = torso * now, "N"
+		end
+	end
+	return out
+end
+
 -- after everybody has written the stand-ins. drawn: somebody with more say than the attack and the ground poses the body
 function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	local body = bodyOf(rig)
@@ -823,7 +967,8 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	end
 	hold(pose)
 	body.shown = pose
-	put(body, pose)
+	stowing(body, kind, loco, held, dt)
+	put(body, stowed(pose, body, held, kind == "ground"))
 	body.cast, body.roll, body.ground, body.loco = nil, nil, false, nil
 end
 

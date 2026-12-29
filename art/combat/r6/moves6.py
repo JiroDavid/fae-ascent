@@ -8,8 +8,10 @@ What makes them read, measured frame by frame on the owner's reference films: a 
 blow itself in two to four frames of sixty with the hips a frame ahead of the blade, then the pose stands for a third of a
 second and only settles. Legs are wide, the torso turns a hundred degrees, the free arm throws itself the other way.
 """
+import importlib
 import math
 import os
+import re
 import sys
 
 from clip6 import Six, fist, pack, lua, HERE
@@ -260,6 +262,15 @@ def stride(name, n, pace):
         ahead = cos(a)
         hips = (p["sway"] * sin(a), p["high"] - p["bounce"] * load, 0,
                 -p["lean"] - p["nod"] * cos(2 * a - 2.4), p["turn"] - p["twist"] * ahead, p["roll"] * sin(a))
+        if p.get("free"):
+            # nothing in his hands: the arms go against the legs, from the shoulder, a little more behind him than ahead
+            def pump(side, ahead):
+                t = p["free"] * ahead - 0.22
+                go = (0.2 * (1 if side == "right" else -1) - (0.16 if side == "right" else -0.16) * max(0, ahead), -cos(t), -sin(t))
+                return fist(side, go, go, None, 0.1)
+            late = cos(a - 0.25)
+            return dict(hips=hips, head=(p["look"], -0.7 * (p["turn"] - p["twist"] * ahead), -0.6 * p["roll"] * sin(a)), grip=0,
+                        right_foot=foot(f / n, p["wide"]), left_foot=foot(f / n + 0.5, -p["wide"]), right=pump("right", -late), left=pump("left", late))
         # both fists on the handle in front of the belly, the blade up ahead of him. It is heavy: it sinks a moment after
         # each foot lands, comes up again between the steps, and rocks a little from side to side with the shoulders
         sink = cos(2 * (a - pi * duty) - p["drag"])
@@ -282,11 +293,12 @@ def walk():
         lean=6, nod=1, twist=7, turn=-5, roll=2, drag=0.9, dip=0.03, aim=4, rock=3, tip=56, swing=3.5, grip=0.6, look=3))
 
 
-def sprint():
-    """The same hold at full speed: he leans in and the point comes down ahead of him."""
-    return stride("sprint", 28, dict(
-        duty=0.26, front=-1.35, back=1.9, heel=1.2, lift=0.95, wide=0.4, high=-0.32, bounce=0.17, sway=0.08,
-        lean=22, nod=2, twist=10, turn=-5, roll=3, drag=0.9, dip=0.05, aim=5, rock=5, tip=44, swing=5, grip=0.6, look=12))
+def run():
+    """Every race sprints like this: the weapon is on his back and both arms pump."""
+    return stride("run", 28, dict(
+        weapon="claws", home=LOW, free=1.0,
+        duty=0.26, front=-1.4, back=1.95, heel=1.25, lift=1.0, wide=0.36, high=-0.3, bounce=0.18, sway=0.07,
+        lean=26, nod=2, twist=14, turn=0, roll=3, look=16))
 
 
 def hammer_walk():
@@ -295,14 +307,6 @@ def hammer_walk():
         weapon="hammer", home=HAMMER, across=-0.95, height=-0.62,
         duty=0.36, front=-1.15, back=1.3, heel=0.65, lift=0.5, wide=0.5, high=-0.26, bounce=0.12, sway=0.1,
         lean=8, nod=1.5, twist=6, turn=-8, roll=3, drag=1.0, dip=0.05, aim=-34, rock=4, tip=52, swing=5, grip=0.75, look=4))
-
-
-def hammer_sprint():
-    """The same hold, leaning into it: the head nods with every step."""
-    return stride("forgekin_sprint", 30, dict(
-        weapon="hammer", home=HAMMER, across=-0.95, height=-0.62,
-        duty=0.28, front=-1.3, back=1.8, heel=1.1, lift=0.9, wide=0.48, high=-0.36, bounce=0.2, sway=0.1,
-        lean=23, nod=2.5, twist=9, turn=-8, roll=4, drag=1.0, dip=0.07, aim=-28, rock=6, tip=42, swing=7, grip=0.75, look=13))
 
 
 def roll():
@@ -425,11 +429,11 @@ def x():
     return skills6.falling_sun(SWORD)
 
 
-def rolled(frames):
+def rolled(frames, fist="RW"):
     """How far the weapon turns round its own length from frame to frame, in degrees: a blade that does is spinning."""
     out = [0]
     for a, b in zip(frames, frames[1:]):
-        a, b = a["RW"], b["RW"]
+        a, b = a[fist], b[fist]
         axis = R.cross(a.z, b.z)
         up = a.y
         if R.size(axis) > 1e-6:
@@ -440,10 +444,10 @@ def rolled(frames):
     return out
 
 
-CLIPS = [q, e, r, c, x, idle, walk, sprint, m1_1, m1_2, m1_3, m1_4, m1_5, roll, dagger_idle, dagger_flip, dagger_swap,
-         hammer_idle, hammer_walk, hammer_sprint, hammer_1, hammer_2, hammer_3, hammer_4, hammer_5]
+CLIPS = [q, e, r, c, x, idle, walk, run, m1_1, m1_2, m1_3, m1_4, m1_5, roll, dagger_idle, dagger_flip, dagger_swap,
+         hammer_idle, hammer_walk, hammer_1, hammer_2, hammer_3, hammer_4, hammer_5]
 # what belongs to a race other than cindren carries its name
-KEYS = {"hammer_idle": "forgekin_idle", "hammer_walk": "forgekin_walk", "hammer_sprint": "forgekin_sprint",
+KEYS = {"hammer_idle": "forgekin_idle", "hammer_walk": "forgekin_walk",
         **{f"hammer_{i}": f"forgekin_m1_{i}" for i in range(1, 6)}}
 OUT = os.path.join(HERE, "..", "..", "..", "src", "shared", "Data", "Clips6.luau")
 
@@ -452,8 +456,30 @@ def value(args, name, other):
     return args[args.index(name) + 1] if name in args else other
 
 
+TIPS = {"greatsword": 5.9, "daggers": 2.2, "claws": 2.2, "rapier": 5.0, "scythe": 4.6, "staff": 4.9, "sword_shield": 3.7, "lute": 4.1}
+
+
+def kit_times(race):
+    """What the kit of a race asks of its clips: { clip: (length, [hits]) } in frames."""
+    text = open(os.path.join(HERE, "..", "..", "..", "src", "shared", "Data", "Kits", race + ".luau")).read()
+    out = {}
+    for block in re.findall(r"\n\t\t" + race + r"_\w+ = \{\n(.*?)\n\t\t\},", text, re.S):
+        rows = dict(re.findall(r"^\t\t\t(\w+) = (.+),$", block, re.M))
+        hits = [float(rows["hit"])] + [float(x) for x in re.findall(r"[\d.]+", rows.get("again", ""))] if "hit" in rows else []
+        out[rows["clip"].strip('"')] = (float(rows["duration"]) * 60, [h * 60 for h in hits])
+    return out
+
+
+def of_race(race, part):
+    """The clips of races6/<race>_combo.py or <race>_skills.py, only that file is read."""
+    sys.path.insert(0, os.path.join(HERE, "races6"))
+    module = importlib.import_module(f"{race}_{part}")
+    return {f"{race}_{name}": make for name, make in module.CLIPS.items()}
+
+
 def main(args):
-    names = {KEYS.get(f.__name__, f.__name__): f for f in CLIPS}
+    race, part = value(args, "--race", None), value(args, "--part", "combo")
+    names = of_race(race, part) if race else {KEYS.get(f.__name__, f.__name__): f for f in CLIPS}
     if "--sheet" in args:
         import draw6 as D
         name = args[args.index("--sheet") + 1]
@@ -476,14 +502,19 @@ def main(args):
             frames = c.frames()
             worst = {k: max((m[k], f) for f, m in enumerate(c.misses)) for k in c.misses[0]}
             low = min((clip6.low(p), f) for f, p in enumerate(frames))
-            tip = [p["RW"].point((0, 0, -5.9 if c.weapon == "greatsword" else -2.2)) for p in frames]
+            tip = [p["LW" if c.weapon == "lute" else "RW"].point((0, 0, -TIPS.get(c.weapon, 2.2))) for p in frames]
             deep = min((t[1], f) for f, t in enumerate(tip))
-            turns = rolled(frames)
+            turns = rolled(frames, "LW" if c.weapon == "lute" else "RW")
             spin = max((sum(turns[f:f + 6]), f) for f in range(len(turns)))
             if c.weapon == "hammer":
                 deep = min((q[1], f) for f, p in enumerate(frames) for q in clip6.corners(p["RW"] * R.move(0, 0, -3.7), (1.1, 2.7, 1.3)))
             print(f"{name:15} {c.length:4}  low {low[0]:.2f} f{low[1]}  tip {deep[0]:.2f} f{deep[1]}  roll in 0.1 s {spin[0]:.0f} f{spin[1]}  "
                   + "  ".join(f"{k} {v:.2f} f{f}" for k, (v, f) in worst.items() if v > 0.1))
+            wants = kit_times(race).get(name[len(race) + 1:]) if race else None
+            if wants:
+                hits = sorted(f for m, f in c.marks.items() if m.startswith("hit"))
+                if abs(wants[0] - c.length) > 1 or len(hits) != len(wants[1]) or any(abs(a - b) > 1 for a, b in zip(hits, wants[1])):
+                    print(f"  WRONG TIMES: the kit wants length {wants[0]:.0f} and hits {[round(h) for h in wants[1]]}, this has {c.length} and {hits}")
     if "--export" in args:
         text = ["--!strict", "-- generated by art/combat/r6/moves6.py, never edited by hand: clips for the six block body (client/Body6.luau).",
                 "-- a track is flat { frame, x, y, z (studs x 1000), qx, qy, qz, qw (x 10000), ... }, 60 frames a second",
@@ -491,9 +522,9 @@ def main(args):
         # a script may not be longer than 200000 characters, so there are a few files
         def home(n):
             return "Forgekin" if n.startswith("forgekin_") else "Skills" if n in ("q", "e", "r", "c", "x") else ""
-        for part in ("", "Skills", "Forgekin"):
-            out = OUT.replace("Clips6", "Clips6" + part)
-            mine = [n for n in names if home(n) == part]
+        for part in (("Skills" if part == "skills" else "",) if race else ("", "Skills", "Forgekin")):
+            out = OUT.replace("Clips6", "Clips6" + (race.capitalize() if race else "") + part)
+            mine = [n for n in names if race or home(n) == part]
             body = text + [lua(n, pack(names[n]())) for n in mine] + ["} :: { [string]: any }", ""]
             with open(out, "w", newline="\n") as f:
                 f.write("\n".join(body))

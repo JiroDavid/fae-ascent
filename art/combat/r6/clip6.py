@@ -172,6 +172,8 @@ def low(parts):
 # parts are kept relative to the torso, a weapon relative to the arm that holds it (or the root while it flies), so a
 # blend between two clips can never pull it out of the fist
 TRACKS = ("Torso", "Head", "RA", "LA", "RL", "LL", "RW", "LW")
+# the weapons with something in the left fist: a second one, the shield, or the lute, which is held by its neck
+LEFT = ("daggers", "claws", "sword_shield", "lute")
 ROOM = {"Torso": (0.12, 0.006), "RL": (0.2, 0.01), "LL": (0.2, 0.01)}
 
 
@@ -189,7 +191,7 @@ def pack(clip):
     raw = {"length": round(clip.length / FPS, 4), "loop": clip.loop, "marks": {n: round(f / FPS, 4) for n, f in clip.marks.items()},
            "tracks": {}, "hold": {}, "grip": []}
     for name in TRACKS:
-        if name == "LW" and clip.weapon != "daggers":
+        if name == "LW" and clip.weapon not in LEFT:
             continue
         cfs = [local(p, name) for p in frames]
         degrees, studs = ROOM.get(name, (0.4, 0.008))

@@ -9,6 +9,7 @@ FACES = [((0, 1, 3, 2), (-1, 0, 0)), ((4, 6, 7, 5), (1, 0, 0)), ((0, 4, 5, 1), (
 COLOURS = {"Torso": (92, 98, 120), "Head": (240, 205, 80), "RA": (240, 120, 90), "LA": (90, 160, 240), "RL": (196, 84, 60),
            "LL": (60, 110, 190)}
 STEEL, GOLD, DARK, FACE = (225, 228, 236), (214, 160, 66), (70, 60, 60), (30, 30, 36)
+SHIELD = [((.5, 3.4, 2.3), (-.4, .08, 0), (150, 120, 80)), ((.3, .9, .9), (-.75, .08, 0), GOLD)]
 WEAPONS = {
     "sword": [((.1, .42, 3.3), (0, 0, -2.6), STEEL), ((.34, 1.1, .2), (0, 0, -.85), DARK), ((.24, .24, 1.3), (0, 0, 0), DARK),
               ((.36, .36, .3), (0, 0, .8), DARK)],
@@ -17,7 +18,15 @@ WEAPONS = {
     "hammer": [((1.1, 2.7, 1.3), (0, 0, -3.7), STEEL), ((.26, .26, 5.2), (0, 0, -1.1), DARK), ((.4, .4, .3), (0, 0, 1.5), GOLD)],
     "daggers": [((.12, .42, 1.7), (0, 0, -1.3), STEEL), ((.26, .7, .16), (0, 0, -.42), GOLD), ((.2, .2, .9), (0, 0, .05), DARK),
                 ((.26, .26, .2), (0, 0, .6), GOLD)],
+    "claws": [((1.0, .2, 1.8), (0, .2, -1.35), STEEL), ((1.2, .5, .9), (0, .24, -.12), GOLD)],
+    "rapier": [((.16, .16, 4.4), (0, 0, -2.8), STEEL), ((1.1, 1.1, .3), (0, .1, -.6), GOLD), ((.26, .26, .92), (0, 0, .07), DARK)],
+    "scythe": [((.26, .3, 6.7), (0, .3, -1.16), DARK), ((.2, 3.4, .8), (0, -1.4, -4.2), STEEL), ((.4, .5, .5), (0, .3, -4.2), GOLD)],
+    "staff": [((.32, .32, 6.6), (0, 0, -1.0), DARK), ((1.2, 1.1, 1.1), (0, -.1, -4.5), STEEL), ((.5, .5, .4), (0, 0, 2.2), GOLD)],
+    "sword_shield": [((.2, .6, 3.6), (0, 0, -2.5), STEEL), ((.4, 1.4, .3), (0, 0, -.7), GOLD), ((.3, .3, 1.2), (0, 0, 0), DARK)],
 }
+# what is in the left fist, where that is not the same as in the right one
+LEFTS = {"lute": [((.66, 1.8, 2.6), (0, 0, -2.7), (190, 120, 70)), ((.24, .34, 3.4), (0, 0, .2), DARK), ((.4, .7, .7), (0, 0, 1.8), GOLD)],
+         "sword_shield": SHIELD}
 # degrees round the body from straight ahead of it (180 is behind), degrees up, studs away
 VIEWS = {"game": (155, 14, 15), "back": (180, 12, 15), "side": (90, 4, 15), "left": (-90, 4, 15), "front": (28, 10, 15), "top": (180, 80, 17),
          "threeq": (50, 12, 15)}
@@ -98,8 +107,8 @@ class Shot:
         self.box(parts["Head"] * move(0, .1, -.56), (.8, .3, .12), FACE)
         self.box(parts["Torso"] * move(0, .3, -.5), (.5, .5, .06), (150, 150, 170))
         for hand in ("RW", "LW"):
-            if hand == "RW" or weapon == "daggers":
-                for s, at, col in WEAPONS[weapon]:
+            if hand == "RW" and weapon in WEAPONS or hand == "LW" and (weapon in LEFTS or weapon in ("daggers", "claws")):
+                for s, at, col in WEAPONS[weapon] if hand == "RW" else LEFTS.get(weapon) or WEAPONS[weapon]:
                     self.box(parts[hand] * move(*at), s, (20, 20, 24) if black else col)
 
     def done(self, label="", mark=False):

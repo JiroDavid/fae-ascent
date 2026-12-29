@@ -1,11 +1,14 @@
-local Forgekin = require("../src/shared/Data/Clips6Forgekin")
-local Clips6 = table.clone(require("../src/shared/Data/Clips6"))
-for _, more in { Forgekin, require("../src/shared/Data/Clips6Skills") } do
-	for name, clip in more do
+local fs = require("@lune/fs")
+
+local Clips6 = {}
+for _, file in fs.readDir("src/shared/Data") do
+	local part = string.match(file, "^(Clips6%a*)%.luau$")
+	for name, clip in if part then (require :: any)(`../src/shared/Data/{part}`) else {} do
 		assert(not Clips6[name], name)
 		Clips6[name] = clip
 	end
 end
+local RACES = { "forgekin", "noxling", "undra", "terran", "umbral", "zephyrin", "felyn", "melodin" }
 
 local COMBO = { m1_1 = 32, m1_2 = 29, m1_3 = 36, m1_4 = 42, m1_5 = 46 }
 
@@ -38,7 +41,7 @@ return {
 			end
 		end
 	end,
-	["the greatsword combo is as long as the kit's and its idle and sprint are loops"] = function()
+	["the greatsword combo is as long as the kit's and its idle and run are loops"] = function()
 		local kit = require("../src/shared/Data/Kits/cindren")
 		for name in COMBO do
 			local move = kit.moves[`cindren_{name}`] or kit.moves[name]
@@ -47,7 +50,7 @@ return {
 			end
 			assert(not Clips6[name].loop, name)
 		end
-		assert(Clips6.idle.loop and Clips6.sprint.loop and Clips6.dagger_idle.loop)
+		assert(Clips6.idle.loop and Clips6.run.loop and Clips6.dagger_idle.loop)
 	end,
 	["the greatsword's abilities are as long as the kit's, and hit when it does"] = function()
 		local kit = require("../src/shared/Data/Kits/cindren")
@@ -57,12 +60,20 @@ return {
 			assert(math.abs(move.hit - clip.marks.hit1) < 0.02, name)
 		end
 	end,
-	["the hammer's clips are as long as the moves of its kit"] = function()
-		local kit = require("../src/shared/Data/Kits/forgekin")
-		for _, id in kit.combo do
-			assert(Forgekin[id] and not Forgekin[id].loop, id)
-			assert(math.abs(kit.moves[id].duration - Forgekin[id].length) < 0.02, id)
+	["the clips of a race are as long as the moves of its kit, and hit when they do"] = function()
+		for _, race in RACES do
+			local kit = require(`../src/shared/Data/Kits/{race}`)
+			for id, move in kit.moves do
+				local clip = Clips6[`{race}_{move.clip}`]
+				if clip then
+					assert(not clip.loop and math.abs(move.duration - clip.length) < 0.02, id)
+					assert(not move.hit or math.abs(move.hit - clip.marks.hit1) < 0.02, id)
+				end
+			end
+			for _, loop in { "idle", "walk" } do
+				local clip = Clips6[`{race}_{loop}`]
+				assert(not clip or clip.loop, `{race} {loop}`)
+			end
 		end
-		assert(Forgekin.forgekin_idle.loop and Forgekin.forgekin_walk.loop and Forgekin.forgekin_sprint.loop)
 	end,
 }

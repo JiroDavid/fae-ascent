@@ -47,6 +47,50 @@ def smooth(keys, f):
     return a + x * (m + x * (3 * (b - a) - 2 * m - n + x * (2 * (a - b) + m + n)))
 
 
+def least_roll(path, edges=None, start=None):
+    """path: [(frame, aim, go)] for every frame, where the weapon points and where it is going (not of length one, its
+    length is how fast). Gives the way of the edge for every frame. edges: { frame: way } where it has to look at a frame.
+
+    The edge leads, and a blade has two of them. What counts is how far it turns round its own length: ref goes along with
+    the blade without ever doing that, and the angle from ref to the edge is what is chosen: only fast frames ask for one,
+    so the edge turns to where a blow will go while the weapon is still slow."""
+    ref, before, turns, seen = None, None, [], []
+    for f, aim, go in path:
+        if ref is None:
+            ref = start or unit(cross(aim, (0.3, 0.9, 0.1)))
+        else:
+            axis = cross(before, aim)
+            if size(axis) > 1e-7:
+                k, c, s = unit(axis), dot(before, aim), size(axis)
+                ref = add(add(mul(ref, c), mul(cross(k, ref), s)), mul(k, dot(k, ref) * (1 - c)))
+        ref = unit(sub(ref, mul(aim, dot(ref, aim))))
+        before = aim
+        seen.append(ref)
+        pinned = (edges or {}).get(f)
+        new, w = pinned or go, 1e3 if pinned else min(1, size(go) / 0.35) ** 3
+        if w > 0.02:
+            a = atan2(dot(new, cross(aim, ref)), dot(new, ref))
+            a -= pi * round((a - (turns[-1][1] if turns else 0)) / pi)
+            turns.append((f, a, w))
+    first = path[0][0]
+    if not turns:
+        aim, ref = path[0][1], seen[0]
+        turns.append((first, atan2(dot((0, -1, 0), cross(aim, ref)), dot((0, -1, 0), ref)), 1))
+    # as near to the edges of the fast frames as it goes with as little turning as possible (a tridiagonal system)
+    n, stiff = len(path), 25
+    want = {f - first: (a, w) for f, a, w in turns}
+    diag = [want.get(i, (0, 0))[1] + stiff * ((i > 0) + (i < n - 1)) for i in range(n)]
+    right = [want[i][0] * want[i][1] if i in want else 0 for i in range(n)]
+    for i in range(1, n):
+        k = -stiff / diag[i - 1]
+        diag[i] += k * stiff
+        right[i] -= k * right[i - 1]
+    best = [0] * n
+    for i in reversed(range(n)):
+        best[i] = (right[i] + (stiff * best[i + 1] if i < n - 1 else 0)) / diag[i]
+    return [add(mul(ref, cos(a)), mul(cross(aim, ref), sin(a))) for (_, aim, _), ref, a in zip(path, seen, best)]
+
+
 class Heavy(Six):
     def guard(self, frame, ease=None, turns=0, **changes):
         """Back to the stance with whichever edge is nearer: turned over it looks the same, and Body6 goes on from there."""
@@ -79,44 +123,8 @@ class Heavy(Six):
             arm = unit(add(way(v["yaw"] + v["arm"], v["lift"]), torso.turn((-tan(radians(v["inn"])), 0, 0))))
             fist = add(joint, mul(arm, B.REACH + v["slide"]))
             fists.append((f, hips, torso, fist, aim, go))
-        # the edge leads, and a blade has two of them. What counts is how far it turns round its own length: ref goes along
-        # with the blade without ever doing that, and the angle from ref to the edge is what is chosen: only fast frames
-        # ask for one, so the edge turns to where a blow will go while the weapon is still slow
-        ref, before, turns, seen = None, None, [], []
-        for f, _, _, _, aim, go in fists:
-            if ref is None:
-                ref = getattr(self, "edge", None) or unit(cross(aim, (0.3, 0.9, 0.1)))
-            else:
-                axis = cross(before, aim)
-                if size(axis) > 1e-7:
-                    k, c, s = unit(axis), dot(before, aim), size(axis)
-                    ref = add(add(mul(ref, c), mul(cross(k, ref), s)), mul(k, dot(k, ref) * (1 - c)))
-            ref = unit(sub(ref, mul(aim, dot(ref, aim))))
-            before = aim
-            seen.append(ref)
-            pinned = (edges or {}).get(f)
-            new, w = pinned or go, 1e3 if pinned else min(1, size(go) / 0.35) ** 3
-            if w > 0.02:
-                a = atan2(dot(new, cross(aim, ref)), dot(new, ref))
-                a -= pi * round((a - (turns[-1][1] if turns else 0)) / pi)
-                turns.append((f, a, w))
-        if not turns:
-            aim, ref = fists[0][4], seen[0]
-            turns.append((first, atan2(dot((0, -1, 0), cross(aim, ref)), dot((0, -1, 0), ref)), 1))
-        # as near to the edges of the fast frames as it goes with as little turning as possible (a tridiagonal system)
-        n, stiff = len(fists), 25
-        want = {f - first: (a, w) for f, a, w in turns}
-        diag = [want.get(i, (0, 0))[1] + stiff * ((i > 0) + (i < n - 1)) for i in range(n)]
-        right = [want[i][0] * want[i][1] if i in want else 0 for i in range(n)]
-        for i in range(1, n):
-            k = -stiff / diag[i - 1]
-            diag[i] += k * stiff
-            right[i] -= k * right[i - 1]
-        best = [0] * n
-        for i in reversed(range(n)):
-            best[i] = (right[i] + (stiff * best[i + 1] if i < n - 1 else 0)) / diag[i]
-        for (f, hips, torso, fist, aim, _), ref, a in zip(fists, seen, best):
-            edge = add(mul(ref, cos(a)), mul(cross(aim, ref), sin(a)))
+        found = least_roll([(f, aim, go) for f, _, _, _, aim, go in fists], edges, getattr(self, "edge", None))
+        for (f, hips, torso, fist, aim, _), edge in zip(fists, found):
             self.key(f, "linear", hips=hips, right=torso.inv() * R.grasp(fist, aim, edge))
         self.edge = edge
         return self
