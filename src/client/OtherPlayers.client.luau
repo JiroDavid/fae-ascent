@@ -108,6 +108,17 @@ local function carry(body: Body, root: BasePart, to: Vector3, over: number, soft
 	body.lunge = Remote.lunge(at.X + body.aside[1], at.Z + body.aside[3], to.X, to.Z, over, soft)
 end
 
+local solid = RaycastParams.new()
+solid.FilterType, solid.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+local function blocked(body: Body, root: BasePart, to: Vector3): boolean
+	-- how near somebody stands is already in the length of the step
+	solid.FilterDescendantsInstances =
+		{ body.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	local from = root.Position + Vector3.new(body.aside[1], 0, body.aside[3])
+	local way = (to - from) * Vector3.new(1, 0, 1)
+	return way.Magnitude < 0.05 or workspace:Raycast(from, way + way.Unit, solid) ~= nil
+end
+
 local function lengthOf(id: string, value: number, weapon: string?): number?
 	if MoveWire.MOVES[id].hold then
 		return nil
@@ -385,6 +396,7 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	if body.cast then
 		-- the faster he is carried, the sooner his legs have to run along
 		body.planted = Remote.planted(body.planted, speed, dt)
+		body.cast.stands = Remote.stands(body.cast.stands, speed, body.cast.age, dt)
 		if Casts.step(body.cast, rig, body.worn, if weight > 0 then goal else nil, body.planted, dt) then
 			return
 		end
@@ -518,11 +530,17 @@ if Casts then
 				aside = body.aside,
 				-- the performer of the lab stands still
 				onDash = if owner:IsA("Player") and root
-					then function(to: Vector3, over: number)
-						carry(body, root, to, over)
+					then function(to: Vector3, over: number, step: boolean?)
+						-- in the air a push is not a step, and a wall ends it
+						if not step or not (airborne(body) or blocked(body, root, to)) then
+							carry(body, root, to, over, step)
+						end
 					end
 					else nil,
 			})
+		if body.cast and root and (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > 6 then
+			body.cast.stands, body.planted = 0, 0
+		end
 	end)
 	Net.event("Lunge").OnClientEvent
 		:Connect(function(char: Model?, id: string, index: number, to: Vector3, start: number)

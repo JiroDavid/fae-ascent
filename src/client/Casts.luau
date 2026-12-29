@@ -84,9 +84,11 @@ export type Cast = {
 	-- somebody else's: where the server says its dashes end, who draws the body there, how far beside its root it is
 	-- drawn, and how long the clip has stood in front of a dash nobody has told of yet
 	ways: { [number]: Vector3 },
-	onDash: ((Vector3, number) -> ())?,
+	onDash: ((Vector3, number, boolean?) -> ())?,
 	aside: { number }?,
 	waited: number,
+	-- 0 while he still runs in and his legs with him, 1 when the legs belong to the move
+	stands: number,
 	hang: number,
 	drop: number?,
 	ends: { () -> () },
@@ -107,7 +109,7 @@ export type Options = {
 	worn: ClipPlayer.Worn?,
 	onStrike: Strike?,
 	-- for the body of another player: carries it to a point within some seconds, and is told of it by Casts.way
-	onDash: ((Vector3, number) -> ())?,
+	onDash: ((Vector3, number, boolean?) -> ())?,
 	aside: { number }?,
 }
 
@@ -415,6 +417,12 @@ local function fire(cast: Cast, beat: Beat)
 			cast.onDash(cast.ways[beat.index], (event.over or 0) / cast.speed)
 		end
 	end
+	if event.push and not event.leap and cast.onDash then
+		-- everybody can work out a step in by himself, so nothing is sent for it
+		local at = placed(root, cast.aside)
+		local share = if event.push > 0 then room(root) else 1
+		cast.onDash(at.Position + at.LookVector * Remote.stepped(event.push * share), Remote.FADE / cast.speed, true)
+	end
 	if event.fx then
 		local race = cast.rule.kit :: string
 		local run = effectsOf(race) and effectsOf(race)[event.fx]
@@ -556,6 +564,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		onDash = options.onDash,
 		aside = options.aside,
 		waited = 0,
+		stands = 1,
 		ends = {},
 		over = false,
 		onStrike = options.onStrike,
@@ -798,7 +807,7 @@ function Casts.step(
 	if not rig then
 		return true
 	end
-	local own = if cast.rule.legs == "walk" then planted else 1
+	local own = if cast.rule.legs == "walk" then planted else cast.stands
 	local under = base and Rig.solve(rig, base)
 	local out: ClipPlayer.Turns?
 	if cast.clip then

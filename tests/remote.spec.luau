@@ -1,8 +1,13 @@
 -- what somebody else sees. The moves are run the way his own machine runs them, sent 20 times a second over a connection
 -- of 100 to 250 ms that is never quite even, and drawn from the interpolated body by the same rules as in
 -- client/OtherPlayers. How long the engine really holds a body back is not documented: 60 to 140 ms are tried
+local Items = require("../src/shared/Data/Items")
 local Kits = require("../src/shared/Data/KitIndex")
+local Loadout = require("../src/shared/Rules/Loadout")
 local Lunge = require("../src/shared/Rules/Lunge")
+local Moves = require("../src/shared/Data/Moves")
+local Races = require("../src/shared/Data/Races")
+local Skills = require("../src/shared/Data/Skills")
 local Remote = require("../src/shared/Rules/Remote")
 local Traverse = require("../src/shared/Rules/Traverse")
 
@@ -11,7 +16,6 @@ for _, file in
 	{
 		require("../src/shared/Data/Clips/movement") :: any,
 		require("../src/shared/Data/Clips/movement_more") :: any,
-		require("../src/shared/Data/Clips/movement_wall") :: any,
 	}
 do
 	for name, clip in file do
@@ -182,20 +186,25 @@ type Attack = {
 	lost: boolean?,
 	soft: boolean?,
 	cancel: number?,
+	-- a step in: no word comes, everybody plans it for himself. fade: the seconds the ground really takes
+	push: number?,
+	fade: number?,
 }
 type Seen = { slide: number, snap: number, off: number, last: number }
 
 local function attack(a: Attack, delay: number, hold: number, seed: number): Seen
 	local got = a.got or a.far
+	local real = a.fade or a.over
+	local goes = if a.push then a.push * real / 2 else a.far
 	local function share(t: number): number
-		local x = if a.over > 0 then math.clamp(t / a.over, 0, 1) else (if t >= 0 then 1 else 0)
+		local x = if a.over > 0 then math.clamp(t / real, 0, 1) else (if t >= 0 then 1 else 0)
 		return if a.soft then 1 - (1 - x) ^ 2 else x
 	end
 	local function path(t: number): (number, number)
 		if t < 0 then
 			return -(a.before or 0) * t, 0
 		end
-		return -math.min(got, a.far * share(math.min(t, a.cancel or math.huge) - a.at)), 0
+		return -math.min(if a.push then goes else got, goes * share(math.min(t, a.cancel or math.huge) - a.at)), 0
 	end
 	local seen = line(path, delay, hold, seed)
 	-- the two messages come over the same line, each up to 20 ms late
@@ -226,7 +235,7 @@ local function attack(a: Attack, delay: number, hold: number, seed: number): See
 		end
 		local drawn = x + off[3]
 		if not over then
-			local known, run = not a.lost and t >= told, FRAME
+			local known, run = (a.push ~= nil or not a.lost) and (a.push ~= nil or t >= told), FRAME
 			if not dashed and not known then
 				run, waited = Remote.hold(run, a.at - 1e-4 - clip, waited, FRAME)
 			end
@@ -351,6 +360,67 @@ return {
 			local r = attack({ at = 0.2, far = 11, over = 0.13, before = 36 }, delay, hold, seed)
 			assert(r.slide <= 0.1 and r.snap <= 1 and r.off <= 0.1, `{r.slide} {r.snap} {r.off}`)
 		end)
+	end,
+	["a step built into a swing needs no word: the feet stand, however fast the ground takes the push"] = function()
+		local pushes = {}
+		for _, kit in Kits.kits :: any do
+			for _, move in kit.moves do
+				for _, event in move.timeline or {} do
+					if event.push and not event.leap then
+						pushes[math.abs(event.push)] = true
+					end
+				end
+			end
+		end
+		for push in pushes do
+			for _, fade in { 0.12, 0.17, 0.22 } do
+				local far, over = Remote.stepped(push), Remote.FADE
+				local a: Attack = { at = 0.2, far = far, over = over, soft = true, push = push, fade = fade }
+				every(function(delay, hold, seed)
+					local r = attack(a, delay, hold, seed)
+					assert(r.slide <= 0.1 and r.snap <= 1, `{push} in {fade}: {r.slide} {r.snap}`)
+					assert(r.off <= Remote.ASIDE, `{push} in {fade}: {r.off} beside the root`)
+				end)
+			end
+		end
+	end,
+	["who runs into his attack runs until he stands, only then the legs belong to the move"] = function()
+		for _, speed in { 12, 18, 36 } do
+			every(function(delay, hold, seed)
+				local function path(t: number): (number, number)
+					-- he brakes within a tenth of a second of the press
+					return if t < 0 then -speed * t else -speed * (math.min(t, 0.1) - math.min(t, 0.1) ^ 2 / 0.2), 0
+				end
+				local seen = line(path, delay, hold, seed)
+				local share, slid = 0, 0
+				for i = 0, 60 do
+					local now = speeds(seen, delay + i * FRAME).flat
+					share = Remote.stands(share, now, i * FRAME, FRAME)
+					slid += share * now * FRAME
+				end
+				assert(share == 1 and slid <= 0.1, `{speed}: {slid}`)
+			end)
+		end
+	end,
+	["every move with a dash that can be used says so in its timeline, or nobody else sees where it goes"] = function()
+		local seen = 0
+		for id, move in Moves :: any do
+			if move.dash and not move.timeline then
+				seen += 1
+				for race in Races :: any do
+					for item, def in Items :: any do
+						for skill, info in Skills :: any do
+							if def.weaponType and info.moveId == id and info.race == race then
+								-- a tree belongs to one race and starts again with the next
+								local state = { unlocked = { [skill] = 1 }, equipped = { Q = skill } }
+								assert(not Loadout.canUse(race, item, state :: any, id), `{id} with {item}`)
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(seen == 2, `{seen} old moves with a dash, look whether they can be used`)
 	end,
 	["whatever ends an attack early, the body is back with its root soon and without a jump"] = function()
 		local ends: { [string]: Attack } = {

@@ -145,6 +145,19 @@ function Remote.hold(run: number, ahead: number, waited: number, dt: number): (n
 	return math.max(0, ahead), waited + dt
 end
 
+-- a step built into a swing is a push that the ground takes back within about FADE seconds. How fast exactly is up to the
+-- engine; being wrong by less than ASIDE is not seen, because the body is then left standing where it is
+Remote.FADE = 0.17
+function Remote.stepped(push: number): number
+	return push * Remote.FADE / 2
+end
+
+-- the legs of somebody who runs into his attack run on until the ground under him stands still
+Remote.ARRIVE = 0.35
+function Remote.stands(share: number, speed: number, age: number, dt: number): number
+	return if speed > 6 and share < 1 and age < Remote.ARRIVE then share else math.min(1, share + dt * 10)
+end
+
 -- a body on its way to where an attack ends. It is drawn on that way at the time of the clip, whatever the root does,
 -- and waits at the end until the root has come after it
 export type Lunge = {
