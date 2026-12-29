@@ -7,6 +7,10 @@
 --   LabGoTo          a kind, "load" or "spawn": puts everybody at the edge of that field
 --   LabKneel         a kind: puts the first player in front of the nearest one, which has lost its stance and most of its
 --                    health, ready for a finisher (H)
+--   LabHome          "wolf/howl": one of the kind (two slimes for play) does what it does at home (Data/HomeLife) in the
+--                    middle of its field, with plain blocks for what belongs there. It goes on until the next one; "" or
+--                    only a kind ends it and they live on
+--   LabHomeDeaf      true: nobody disturbs it. Without that it notices you as in the game (set it before LabHome)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -96,6 +100,11 @@ for i, kind in kinds do
 	crowd[i].Parent = spots
 end
 
+-- nobody waits five minutes for a boss here
+for _, data in Mobs :: any do
+	data.respawn = math.min(data.respawn, 3)
+end
+
 for kind, part in fields do
 	local name = `LabCount_{kind}`
 	local function set()
@@ -173,3 +182,72 @@ workspace:GetAttributeChangedSignal("LabKneel"):Connect(function()
 	end
 	workspace:SetAttribute("LabKneel", nil)
 end)
+
+-- the plain blocks for an act, seen from the feet of who does it: x to its right, z behind it
+type Block = { at: Vector3, size: Vector3, turn: CFrame?, round: boolean?, clear: number? }
+local FLAT = CFrame.Angles(0, 0, math.pi / 2)
+local function block(at: Vector3, size: Vector3, turn: CFrame?, round: boolean?, clear: number?): Block
+	return { at = at, size = size, turn = turn, round = round, clear = clear }
+end
+local V = Vector3.new
+local STANDINS: { [string]: { Block } } = {
+	["slime/bathe"] = { block(V(0, -0.4, 0), V(0.8, 8, 8), FLAT, true, 0.4) },
+	["wolf/sleep"] = { block(V(0, -0.1, 0), V(0.2, 7, 7), FLAT, true) },
+	["wolf/gnaw"] = { block(V(0, 0.15, -3), V(1.4, 0.3, 0.3)) },
+	["boar/roll"] = { block(V(0, 0.02, 0), V(0.08, 11, 11), FLAT, true) },
+	["boar/rub"] = { block(V(2.45, 6, 0), V(12, 2.3, 2.3), FLAT, true) },
+	["boar/dig"] = { block(V(0, 0.05, -3.2), V(1.6, 0.14, 3)) },
+	["spitter/plant"] = {
+		block(V(-4, 2.5, 1.5), V(5, 2.4, 2.4), FLAT, true),
+		block(V(4, 3.5, 2.5), V(7, 3, 3), FLAT, true),
+	},
+	["spitter/drink"] = { block(V(0, 0.4, -2.6), V(0.8, 1.5, 1.5), FLAT, true, 0.4) },
+	["wendigo/stare"] = { block(V(0, 4, -6), V(2, 8, 1.4)) },
+	["wendigo/hang"] = { block(V(0, 12.1, -2.4), V(10, 0.12, 0.12)) },
+	["oni/sit"] = {
+		block(V(0, 0.45, 2.53), V(0.9, 2.6, 2.6), FLAT, true),
+		block(V(-3.6, 0.3, 0.2), V(0.6, 2, 2), FLAT, true),
+	},
+	["oni/drum"] = { block(V(0, 3.9, -8), V(2, 4, 4), CFrame.Angles(0, math.pi / 2, 0), true) },
+	["oni/sharpen"] = {
+		block(V(0, 1.4, -5.8), V(3, 2.8, 3)),
+		block(V(0, 5.2, -5.8), V(0.3, 5, 0.9)),
+	},
+}
+local props: Folder? = nil
+
+local function home()
+	local wanted = workspace:GetAttribute("LabHome")
+	if props then
+		props:Destroy()
+		props = nil
+	end
+	if type(wanted) ~= "string" then
+		return
+	end
+	local kind, act = string.match(wanted, "^([%a_]+)/(%a+)$")
+	if not kind then
+		-- all of them live on
+		for one in if Mobs[wanted] then { [wanted] = true } else Mobs :: any do
+			MobService.labHome(one, nil, false)
+		end
+		return
+	end
+	local all = Instance.new("Folder")
+	all.Name = "LabHome"
+	for _, foot in MobService.labHome(kind, act, workspace:GetAttribute("LabHomeDeaf") == true) do
+		for _, spec in STANDINS[`{kind}/{act}`] or {} do
+			local part = Instance.new("Part")
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Shape = if spec.round then Enum.PartType.Cylinder else Enum.PartType.Block
+			part.Size, part.CFrame = spec.size, foot * CFrame.new(spec.at) * (spec.turn or CFrame.identity)
+			part.Color, part.Material = rgb(158, 158, 152), M.SmoothPlastic
+			part.Transparency = spec.clear or 0
+			part.Parent = all
+		end
+	end
+	all.Parent = workspace
+	props = all
+end
+home()
+workspace:GetAttributeChangedSignal("LabHome"):Connect(home)
