@@ -14,6 +14,7 @@ def small():
     """scooped up on the shield, carried over his head like a sack of stones, and put down under it"""
     p = Pair("terran", "small", "sword_shield", "slime", 2.3, dict(meet=8, contact=16, hold=47, cut=51, free=68, length=96))
     v, a = p.victim, p.a
+    p.aside(boar=(90, 1.1), wolf=(90, .6))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.95, 1.10, 0.95), Top=(8, 0, 0))
     v.key(11, "linear", size=(1.10, 0.86, 1.10), at=(0, 0.1, 0), Top=(0, 0, 0))

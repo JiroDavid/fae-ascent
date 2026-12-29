@@ -24,18 +24,23 @@ local function sceneOf(race, class, entry, kind)
 	local data = Mobs[kind]
 	local set = CLIPS[race][class]
 	local raw = set.victims[kind]
-	return FinisherShot.scene(entry.beats, Clip.decode(set.attacker), function(t)
-		local p = FinisherShot.mark(entry, data, Mobs[entry.made], t)
-		return { p[1], p[2] + 3, p[3] }
-	end, {
-		stand = data.stand,
-		radius = data.radius,
-		height = data.height,
-		throw = 12,
-		rig = MobRigIndex[kind],
-		clip = raw and MobClip.decode(raw),
-		keys = entry.victim,
-	})
+	return FinisherShot.scene(
+		entry.beats,
+		Clip.decode(set.attackers and set.attackers[kind] or set.attacker),
+		function(t)
+			local p = FinisherShot.mark(entry, data, Mobs[entry.made], t)
+			return { p[1], p[2] + 3, p[3] }
+		end,
+		{
+			stand = data.stand,
+			radius = data.radius,
+			height = data.height,
+			throw = 12,
+			rig = MobRigIndex[kind],
+			clip = raw and MobClip.decode(raw),
+			keys = entry.victim,
+		}
+	)
 end
 
 -- every race with every enemy of the size, or only with the one the clips are drawn with

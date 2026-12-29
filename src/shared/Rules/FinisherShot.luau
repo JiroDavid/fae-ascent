@@ -150,15 +150,22 @@ local function posed(joints: { [string]: Clip.Track }, t: number): { [string]: F
 	return out
 end
 
--- the attacker with his root at a place, looking at the victim
-local function attacker(clip: any, t: number, root: Point): ({ Ball }, Point)
+FinisherShot.mul, FinisherShot.back = mul, back
+
+-- the parts of a player who plays a clip with his root at a place
+function FinisherShot.player(joints: { Joint }, clip: any, t: number, root: Frame): { [string]: Frame }
 	local turns = if clip then posed(clip.joints, t) else {}
 	if clip then
 		local p = at(clip.root, t)
 		turns.Root = turns.Root or { 0, 0, 0, 0, 0, 0, 1 }
 		turns.Root[1], turns.Root[2], turns.Root[3] = p[1], p[2], p[3]
 	end
-	local parts = placed(PLAYER, { root[1], root[2], root[3], 0, 1, 0, 0 }, turns, 1)
+	return placed(joints, root, turns, 1)
+end
+
+-- the attacker with his root at a place, looking at the victim
+local function attacker(clip: any, t: number, root: Point): ({ Ball }, Point)
+	local parts = FinisherShot.player(PLAYER, clip, t, { root[1], root[2], root[3], 0, 1, 0, 0 })
 	local out = {}
 	for name, cf in parts do
 		if name ~= "HumanoidRootPart" then
@@ -183,14 +190,20 @@ export type Victim = {
 -- the names a chest may have, the same ones the blade is led to
 local CHEST = { "UpperTorso", "Top", "Spine", "Stem2", "Body" }
 
+-- the parts of an enemy that plays its clip, and how it is squashed: that goes for the places of the parts too
+function FinisherShot.enemy(v: Victim, t: number): ({ [string]: Frame }, { number })
+	local scale = v.rig.scale or 1
+	local p = at(v.clip.root, t)
+	local root = { p[1] * scale, p[2] * scale + v.stand, math.min(p[3] * scale, v.throw), 0, 0, 0, 1 }
+	local squash = if v.clip.scale then at(v.clip.scale, t) else { 1, 1, 1 }
+	return placed(v.rig.joints, root, posed(v.clip.joints, t), scale), squash
+end
+
 local function victim(v: Victim, t: number): ({ Ball }, Point)
 	local out = {}
 	if v.clip then
 		local scale = v.rig.scale or 1
-		local p = at(v.clip.root, t)
-		local root = { p[1] * scale, p[2] * scale + v.stand, math.min(p[3] * scale, v.throw), 0, 0, 0, 1 }
-		local parts = placed(v.rig.joints, root, posed(v.clip.joints, t), scale)
-		local squash = if v.clip.scale then at(v.clip.scale, t) else { 1, 1, 1 }
+		local parts, squash = FinisherShot.enemy(v, t)
 		local chest: Point? = nil
 		for _, part in v.rig.parts do
 			local cf = parts[part.name]

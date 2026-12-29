@@ -26,6 +26,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "races")]
 BLENDER = "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"
+# nice does not reach a Windows program: Blender puts itself below normal priority, and takes four threads
+QUIET = "import ctypes;k=ctypes.windll.kernel32;k.GetCurrentProcess.restype=ctypes.c_void_p;k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()),0x4000);print('quiet',hex(k.GetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()))))"
+CALM = ["--background", "--factory-startup", "--threads", "4", "--python-exit-code", "1", "--python-expr", QUIET]
 
 
 def options(args):
@@ -56,7 +59,7 @@ def launch(args):
         # Blender runs on Windows and starts in its own folder
         at = args.index("--out") + 1
         args = args[:at] + [windows(o.out if ":" in o.out else os.path.abspath(o.out))] + args[at + 1:]
-    r = subprocess.run([o.blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+    r = subprocess.run(["nice", "-n", "15", o.blender, *CALM, "--python",
                         windows(os.path.abspath(__file__)), "--", *args], capture_output=True, text=True, errors="replace")
     said = [line for line in r.stdout.splitlines() if line.startswith("sheet ")]
     print("\n".join(said))

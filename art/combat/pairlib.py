@@ -31,11 +31,13 @@ KINDS = {"slime": {"radius": 1.7, "height": 3, "stand": 1.5, "rig": "slime", "ch
          "oni": {"radius": 2.4, "height": 8, "stand": 4, "rig": "oni", "chest": "UpperTorso"},
          "wendigo": {"radius": 2.2, "height": 9, "stand": 4.5, "rig": "wendigo", "chest": "UpperTorso"},
          "bramble_witch": {"radius": 2.0, "height": 8.4, "stand": 4.2, "rig": "bramble_witch", "chest": "UpperTorso"},
+         "thorn_golem": {"radius": 5, "height": 17, "stand": 8.5, "rig": "thorn_golem", "chest": "Heart"},
          "wolf": {"radius": 1.8, "height": 4, "stand": 2, "rig": "wolf", "chest": "Chest"},
          "boar": {"radius": 2.2, "height": 4.4, "stand": 2.2, "rig": "boar", "chest": "Chest"},
          "spitter": {"radius": 1.6, "height": 5, "stand": 2.5, "rig": "spitter", "chest": "Stem2"}}
 # a scene is written for one body of its size. Who else plays the part: name of the written one -> name of the other
 CAST = {}
+GUEST = None        # the beast that will take the place of the victim (pairs.cast), so that a scene can suit it
 NEAR, DEEP = 0.25, 0.3       # the blade from the chest, and how much of it has to look out behind the chest's middle
 
 
@@ -68,10 +70,16 @@ class Rig:
         self.size = {n: R.mul(p["size"], 1 / card["scale"]) for n, p in card["parts"].items()}   # the card has them in studs
         self.colour = {n: tuple(c / 255 for c in p["color"]) for n, p in card["parts"].items()}
 
+    def skinned(self):
+        """The triangles of every part (surface.py), read when they are needed."""
+        if not hasattr(self, "skin"):
+            with open(os.path.join(MOBS, "work", self.data["rig"] + ".skin.json")) as f:
+                self.skin = json.load(f)
+
     def clip(self, name, length):
         if self.kind in ("bramble_witch", "wendigo"):
             return self._other(name, length)
-        if self.data["rig"] in ("oni", "wolf", "boar"):
+        if self.data["rig"] in ("oni", "wolf", "boar", "thorn_golem"):
             return self.writer.clip(name, length)
         if self.kind == "spitter":
             like = self.clips[0]
@@ -139,7 +147,9 @@ class Pair:
             self.whip()
         self.way = None             # keys of the travel { frame, x, y, z } in pair space, y above standing
         self._seen = None
-        self.stabs = []
+        self.stabs, self.treads = [], []
+        self.guest = GUEST or self.made
+        self.rest = 0               # studs from the middle of the chest to the middle of a blunt head that lies on it
         self.blunt = weapon in ("hammer", "staff", "lute")      # presses on the chest instead of going through
 
     # ---- the victim
@@ -172,6 +182,15 @@ class Pair:
         """The middle of the chest, seen by the attacker from where his root starts."""
         return self.home.inv().point(self.seen()[f]["at"][part or self.rig.data["chest"]].p)
 
+    def aimed(self, f):
+        """Where the chest is that a weapon rests on: that of the beast, if one stands in for the slime."""
+        if self.rest and self.guest != self.made:
+            import beasts
+            if not hasattr(self, "stand_in"):
+                self.stand_in = beasts.Guest(self, self.guest)       # it only looks at the victim of the scene
+            return self.stand_in.chest(f)
+        return self.chest(f)
+
     def by(self, f, x, y, z):
         """A point this far from the chest of a frame, seen by the attacker."""
         return R.add(self.chest(f), (x, y, z))
@@ -179,6 +198,18 @@ class Pair:
     def spot(self, x, y, z):
         """A point of the pair, seen by the attacker."""
         return self.home.inv().point((x, y, z))
+
+    def aside(self, **kinds):
+        """A long body does not keep its head in his face: kind = (degrees it turns to its left, studs it lies further out along the weapon)."""
+        b = self.beats
+        self.swing = {k: [(1, 0), (b["meet"] + 1, turn), (b["hold"], turn * .9), (b["cut"] + 9, 0)] for k, (turn, _) in kinds.items()}
+        self.carry = {k: out for k, (_, out) in kinds.items()}
+        return self
+
+    def foot(self, x, z, *more):
+        """The key of a foot on the ground at a point of the pair: height, turn, heel follow."""
+        q = self.spot(x, 0, z)
+        return (q[0], q[2], *more)
 
     # ---- the attacker
     def go(self, *keys):
@@ -219,13 +250,14 @@ class Pair:
         side = side or self.lead
         full = [(k[0], (*R.unit(k[1]), k[2], k[3] if len(k) > 3 else 0, *(k[4] if len(k) > 4 else (0, 0, 0))), "flow") for k in keys]
         first, last = keys[0][0], keys[-1][0]
+        self.points, self.aims = R.unit(keys[0][1]), {}
         for f in range(first, last + 1):
             v = C._sample(full, f)
-            aim = R.unit(v[:3])
-            at = R.sub(R.add(self.chest(f), v[5:8]), R.mul(aim, v[3]))
+            aim = self.aims[f] = R.unit(v[:3])
             up = R.sub(push, R.mul(aim, R.dot(push, aim)))
             a = radians(v[4])
             up = R.add(R.mul(R.unit(up), R.cos(a)), R.mul(R.cross(aim, R.unit(up)), R.sin(a)))
+            at = R.sub(R.sub(R.add(self.aimed(f), v[5:8]), R.mul(aim, v[3])), R.mul(up, self.rest))
             self.a.key(f, "linear", pin=True, **{side: (at, aim, up)})
         if reach:
             self.a.hold(side, first, last)
@@ -237,7 +269,8 @@ class Pair:
         aim = R.unit(aim)
         up = R.unit(R.sub(push, R.mul(aim, R.dot(push, aim))))
         a = radians(twist)
-        return (R.sub(R.add(self.chest(frame), off), R.mul(aim, depth)), aim, R.add(R.mul(up, R.cos(a)), R.mul(R.cross(aim, up), R.sin(a))))
+        up = R.add(R.mul(up, R.cos(a)), R.mul(R.cross(aim, up), R.sin(a)))
+        return (R.sub(R.sub(R.add(self.aimed(frame), off), R.mul(aim, depth)), R.mul(up, self.rest)), aim, up)
 
     def point(self, keys, push=(0, -1, 0), side=None):
         """The hand held out towards the chest without touching it, after the keys of the body. keys: (frame, reach from the shoulder, shift of the hand)."""
@@ -305,7 +338,70 @@ class Pair:
         return self._solved
 
 
+    # ---- the attacker on the victim: a stone knee is a floor that moves
+    def on(self, f, part, x, z):
+        """The top of a part of the victim under a point of the pair, as a place in that part (surface.py)."""
+        s, cf = self.rig.scale, self.seen()[f]["parts"][part]
+        self.rig.skinned()
+        px, pz, best, near = x / s, z / s, None, []
+        for t in self.rig.skin[part]:
+            (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (cf.point(t[i:i + 3]) for i in (0, 3, 6))
+            near.append((ax * s, az * s))
+            d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+            if abs(d) < 1e-9:
+                continue
+            u, v = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / d, ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / d
+            if u >= 0 and v >= 0 and u + v <= 1:
+                y = u * ay + v * by + (1 - u - v) * cy
+                best = y if best is None else max(best, y)
+        assert best is not None, f"{part} is not under {x} {z} at f{f}: x {min(near)[0]:.1f} {max(near)[0]:.1f}, z {min(n[1] for n in near):.1f} {max(n[1] for n in near):.1f}"
+        return part, cf.inv().point((px, best, pz))
+
+    def of(self, f, place):
+        """Where such a place is in a frame, seen by the attacker."""
+        part, q = place
+        return self.home.inv().point(R.mul(self.seen()[f]["parts"][part].point(q), self.rig.scale))
+
+    def tread(self, side, first, last, place, turn=0, heel=0, more=0):
+        """This foot stands on a place of the victim (on) and goes with it. more: studs over it, for a sloping top."""
+        for f in range(first, last + 1):
+            x, y, z = self.of(f, place)
+            self.a.key(f, "linear", pin=True, **{side + "_foot": (x, z, 0, turn, heel, y + 3 + more)})
+        self.a.plant(side, first, last)
+        self.treads.append((side, first, last, place, "Foot"))
+        return self
+
+    def grab(self, side, first, last, place, aim, push=(0, -1, 0), off=(0, 0, 0)):
+        """This hand holds on to a place of the victim and goes with it."""
+        for f in range(first, last + 1):
+            self.a.key(f, "linear", pin=True, **{side: (R.add(self.of(f, place), off), aim, push)})
+        self.a.hold(side, first, last)
+        self.treads.append((side, first, last, place, "Hand"))
+        return self
+
+
 # ---------------------------------------------------------------- what more than one race needs
+
+# the golem on one knee, looking at the one who comes, in his own units: 2.8 studs
+STONE = dict(hips=(.03, -1.06, .30, -6, -6, 2), chest=(-18, -4, 3), head=(-2, 6, 4), right=((1.95, -1.90, -.95), (.1, -.1, -1)), left=((-1.85, -1.75, -.85), (-.1, -.05, -1)),
+             right_foot=(.82, 1.12, .10, -8, 58), left_foot=(-.84, -.62, 0, 12, 0))
+STONE_BEATEN = dict(hips=(.03, -1.08, .32, -14, -6, 3), chest=(-32, -4, 5), head=(-30, 6, 10), right=((1.95, -2.10, -1.35), (.1, -.2, -1)), left=((-1.85, -2.0, -1.15), (-.1, -.2, -1)))
+
+
+def gate(v, *keys):
+    """The two leaves of the golem's gate: (frame, left, right, ease). The bolt falls as soon as they are further open than ajar."""
+    for f, left, right, *ease in keys:
+        v.extra("ChestLeft", f, (0, left, 0), *(ease or ("inout",)))
+        v.extra("ChestRight", f, (0, -right, 0), *(ease or ("inout",)))
+    wide = next((f for f, left, right, *_ in keys if left > 40), 0)
+    v.extra("Bolt", max(0, wide - 3), (0, 0, 0 if wide else -84)).extra("Bolt", wide + 5, (0, 0, -84), "in")
+
+
+def heartbeat(v, *keys):
+    """(frame, how strong, turn): it throws itself about in there."""
+    for f, strong, turn in keys:
+        v.extra("Heart", f, (7 * strong, turn, 9 * strong), "out")
+
 
 # the boss on one knee, before and after
 KNEEL = dict(hips=(0, -0.98, 0.20, 2, -4, 2), chest=(-14, 4, 3), head=(-6, 6, 4), right=((1.75, -1.15, -0.70), (0.70, -0.40, -0.45)),
@@ -338,8 +434,9 @@ def eyes(v, *keys):
 
 # ---------------------------------------------------------------- export
 
-def victim_lua(raw, tab):
-    out = [f"length = {raw['length']},", f"fps = {raw['fps']},", "marks = {},", "joints = {"]
+def victim_lua(raw, tab, marks=None):
+    words = ", ".join(f"{k} = {round(v, 3)}" for k, v in (marks or {}).items())
+    out = [f"length = {raw['length']},", f"fps = {raw['fps']},", f"marks = {{ {words} }}," if words else "marks = {},", "joints = {"]
     out += [f'\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
     out += ["},", f'root = "{C.text(raw["root"], 3)}",']
     if raw.get("scale"):
@@ -347,18 +444,30 @@ def victim_lua(raw, tab):
     return [tab + line for line in out]
 
 
-def pair_lua(pairs):
-    """pairs of one size: the first one gives the attacker."""
-    p = pairs[0]
+def attacker_lua(p, tab):
     p.solved()
     raw = p.packed
-    out = [f"\t{p.size} = {{", "\t\tattacker = {", f"\t\t\tlength = {raw['length']},", "\t\t\tfps = 60,", "\t\t\tmarks = {},", "\t\t\tjoints = {"]
-    out += [f'\t\t\t\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
-    out += ["\t\t\t},", f'\t\t\troot = "{C.text(raw["root"], 3)}",', "\t\t},", "\t\tvictims = {"]
+    out = [f"length = {raw['length']},", "fps = 60,", "marks = {},", "joints = {"]
+    out += [f'\t{joint} = "{C.text(flat, 4)}",' for joint, flat in raw["joints"].items()]
+    return [tab + line for line in out + ["},", f'root = "{C.text(raw["root"], 3)}",']]
+
+
+def pair_lua(pairs):
+    """pairs of one size: the first one gives the attacker, and a body that needs one of its own brings it (rest)."""
+    p = pairs[0]
+    out = [f"\t{p.size} = {{", "\t\tattacker = {", *attacker_lua(p, "\t\t\t"), "\t\t},"]
+    own = [q for q in pairs[1:] if q.rest and hasattr(q, "host")]
+    if own:
+        out.append("\t\tattackers = {")
+        for q in own:
+            out += [f"\t\t\t{q.made} = {{", *attacker_lua(q, "\t\t\t\t"), "\t\t\t},"]
+        out.append("\t\t},")
+    out.append("\t\tvictims = {")
     for q in pairs:
         if not q.rig.data.get("stands_in"):
             q.seen()
-            out += [f"\t\t\t{q.made} = {{", *victim_lua(q.raw, "\t\t\t\t"), "\t\t\t},"]
+            marks = {**({"rest": q.rest} if q.rest else {}), **({"own": 0} if q.made == "thorn_golem" else {})}
+            out += [f"\t\t\t{q.made} = {{", *victim_lua(q.raw, "\t\t\t\t", marks), "\t\t\t},"]
     return out + ["\t\t},", "\t},"]
 
 
@@ -445,12 +554,12 @@ def report(p):
     turns, world = p.solved()
     seen = p.seen()
     out = [f"{p.race} {p.size}: {b['length']} frames = {b['length'] / FPS:.2f} s, " + " ".join(f"{n} {f}" for n, f in b.items())]
-    if not (84 - 6 <= b["length"] <= (156 if p.size == "boss" else 114)) or not 27 <= b["hold"] - b["contact"] <= 36 or not 2 <= b["cut"] - b["hold"] <= 7 or b["meet"] > 12:
+    if not (84 - 6 <= b["length"] <= (156 if p.size in ("boss", "giant") else 114)) or not 27 <= b["hold"] - b["contact"] <= 36 or not 2 <= b["cut"] - b["hold"] <= 7 or b["meet"] > 12:
         out.append("!! the beats are outside of the contract")
     part = p.rig.data["chest"]
     lead = p.lead.capitalize() + "Hand"
     near, tip = C.blade(p.weapon)
-    lines = [off_line(world[f][lead], seen[f]["at"][part].p) for f in range(b["length"] + 1)]
+    lines = [off_line(world[f][lead], R.add(seen[f]["at"][part].p, R.mul(world[f][lead].y, p.rest))) for f in range(b["length"] + 1)]
     held = range(b["contact"], b["hold"] + 1)
     worst = max((lines[f][0], f) for f in held)
     depth = [lines[f][1] for f in held]
@@ -488,7 +597,7 @@ def report(p):
     if min(low) < -0.35:
         out.append(f"!! the victim is {-min(low):.2f} in the floor at f{low.index(min(low))}")
     out.append(f"victim: lowest {min(low):.2f}, highest off the floor {max(low):.2f} at f{low.index(max(low))}, {low[-1]:.2f} at the end")
-    if p.rig.data["rig"] in ("oni", "wendigo") and p.size != "boss":
+    if p.rig.data["rig"] in ("oni", "wendigo") and p.size not in ("boss", "giant"):
         front = R.mul(seen[-1]["at"]["UpperTorso"].z, -1)
         if front[1] < 0.6:
             out.append(f"!! the victim does not end on its back: its chest looks {front[1]:.2f} up")
@@ -516,7 +625,25 @@ def report(p):
     missed = [(m[side], f) for f, m in enumerate(p.misses) if f in held and m[side] > 0.05]
     if missed:
         out.append(f"!! the hand is {max(missed)[0]:.2f} short of its place: {C._runs([f for _, f in missed])}")
+    for side, first, last, place, limb in p.treads:
+        name, spot = side.capitalize() + limb, M.SOLE if limb == "Foot" else (0, 0, 0)
+        at = [R.sub(p.home.inv().point(world[f][name].point(spot)), p.of(f, place)) for f in range(first, last + 1)]
+        mid = R.mul(R.add(at[0], at[-1]), 0.5) if len(at) < 3 else sorted(at)[len(at) // 2]
+        gone = max((R.size(R.sub(q, mid)), first + i) for i, q in enumerate(at))
+        out.append(f"{'!! ' if gone[0] > 0.1 else ''}{name} on its {place[0]} f{first}-f{last}: slides {gone[0]:.3f} at most (f{gone[1]})")
+    if p.treads:
+        # movelib takes the height of the next step for the floor on the way there; only the real one counts here
+        for part in ("Foot", "LowerLeg", "UpperLeg", "UpperTorso", "Head"):
+            for side in (("Right", "Left") if part.endswith(("Foot", "Leg")) else ("",)):
+                deep = [(-M.lowest(w[side + part], side + part), f) for f, w in enumerate(world)]
+                if max(deep)[0] > (0.12 if part == "Foot" else 0.3):
+                    out.append(f"!! {side + part} is {max(deep)[0]:.2f} in the ground at f{max(deep)[1]}")
     for line in M.report(p.a):
+        if p.treads and ("in the floor" in line or "brushes the floor" in line):
+            continue
+        if re.search(r"(\w+) holds f(\d+)-f(\d+)", line) and (m := re.search(r"(Left|Right)(Foot|Hand) holds f(\d+)-f(\d+)", line)) and any(
+                (m[1].lower(), int(m[3]), int(m[4]), m[2]) == (s, a, b, l) for s, a, b, _, l in p.treads):
+            continue
         if "cannot reach its place at" in line and "Hand" in line:
             continue
         turn = re.search(r"turns (\d+) degrees into f(\d+)", line)
@@ -530,6 +657,31 @@ def report(p):
             out.append(line)
         elif "runs through the body" in line or "(right) is in the floor" in line or "is stretched" in line:
             out.append(line)
+    return out
+
+
+def air(q, step=2):
+    """How much room there is between his head and trunk and the skin of the victim: {his part: (studs, below 0 is inside, frame, part of the victim)},
+    from the moment they meet to the cut."""
+    world, seen, s, out = q.solved()[1], q.seen(), q.rig.scale, {}
+    q.rig.skinned()
+    if not hasattr(q.rig, "bare"):
+        q.rig.bare = {n: list({tuple(t[i:i + 3]) for t in tri for i in (0, 3, 6)})[::2] for n, tri in q.rig.skin.items()}
+    for f in range(q.beats["meet"], q.beats["cut"] + 1, step):
+        one = seen[f]
+        for mine in ("Head", "UpperTorso"):
+            box, half = world[f][mine], R.mul(R.SIZES[mine], 0.5)
+            for part, points in q.rig.bare.items():
+                cf, mid, sq = one["parts"][part], one["at"][part].p, one["squash"]
+                if R.size(R.sub(mid, box.p)) > 5 + max(q.rig.size[part]) * s:
+                    continue
+                for v in points:
+                    w = R.mul(cf.point(v), s)
+                    p = box.back(R.sub((w[0] * sq[0], w[1] * sq[1], w[2] * sq[2]), box.p))
+                    over = [abs(c) - h for c, h in zip(p, half)]
+                    gap = max(over) if max(over) < 0 else sum(max(0, c) ** 2 for c in over) ** .5
+                    if gap < out.get(mine, (9,))[0]:
+                        out[mine] = (round(gap, 2), f, part)
     return out
 
 

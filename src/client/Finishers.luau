@@ -120,7 +120,9 @@ local function clipsOf(race: string, class: string, kind: string): Clips
 		if not ok then
 			warn(`Finishers: FinisherClips/{race} does not load: {all}`)
 		elseif set then
-			out.attacker = set.attacker and Clip.decode(set.attacker)
+			-- a body of another build can have an attacker of its own
+			local attacker = set.attackers and set.attackers[kind] or set.attacker
+			out.attacker = attacker and Clip.decode(attacker)
 			local victim = set.victims and set.victims[kind]
 			out.victim = victim and MobClip.decode(victim)
 		end
@@ -203,10 +205,16 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 		if weight > 0 then
 			local hand = Warp.hand(rig, turns, "Right")
 			local to = at:PointToObjectSpace(chest) - hand.Position
-			local off = to - hand.LookVector * to:Dot(hand.LookVector)
-			if off.Magnitude > LEAD then
-				off = off.Unit * LEAD
-			end
+			local look, up = hand.LookVector, hand.UpVector
+			local victim = pair.clips.victim
+			local by = Finisher.lead(
+				{ to.X, to.Y, to.Z },
+				{ look.X, look.Y, look.Z },
+				{ up.X, up.Y, up.Z },
+				victim and victim.marks.rest,
+				LEAD
+			)
+			local off = Vector3.new(by[1], by[2], by[3])
 			Warp.shift(rig, turns, "Right", off * weight)
 			if pair.entry.both then
 				Warp.shift(rig, turns, "Left", off * weight)

@@ -35,7 +35,7 @@ def soft(line, wide):
 class Part:
     """What the slime does, said so that any body can do it."""
 
-    def __init__(self, p):
+    def __init__(self, p, kind=None):
         b, v, s = p.beats, p.victim, p.seen()
         self.n, self.b = b["length"], b
         n, cut = self.n, b["cut"]
@@ -60,8 +60,15 @@ class Part:
                 for f in range(cut, n + 1):
                     turn[f][i] = start + (turn[f][i] - start) * less / way
         self.turn = turn
-        aim = R.mul(p.solved()[1][b["contact"]][p.lead.capitalize() + "Hand"].z, -1)
+        # a scene that is still being written cannot be solved yet, its keys say where the weapon points
+        aim = p.points if p.rest else R.mul(p.solved()[1][b["contact"]][p.lead.capitalize() + "Hand"].z, -1)
         self.aim = R.unit(aim)
+        # a long body does not always point the way the slime does: p.swing = [(frame, degrees to the left)]
+        # or { kind = the same }, for a head that would be in his face
+        swing = getattr(p, "swing", None)
+        swing = swing.get(kind) if isinstance(swing, dict) else swing
+        for f in range(n + 1):
+            turn[f][1] += C._sample([(g, (w,), "inout") for g, w in swing], f)[0] if swing else 0
         go = [R.sub(self.at[min(f + 1, n)], self.at[max(f - 1, 0)]) for f in range(n + 1)]
         self.speed = [tuple(c / 2 for c in g) for g in go]
 
@@ -90,6 +97,7 @@ def animal(kind, part):
     c, h, k, land = b["contact"], b["hold"], b["cut"], part.land
     heavy = look["heavy"]
     x, down, z = part.aim[0], max(0, -part.aim[1]), part.aim[2]
+    first = min(k + 3, land - 9)        # a short way down: it begins to turn over before it falls
     side = -1 if part.at[n][0] > 0.3 else 1      # it lies with its back to the middle
     hang = 1 - abs(part.aim[1])
     air = soft(part.air, 2)
@@ -100,7 +108,7 @@ def animal(kind, part):
         hit, held = pulse(f, c - 1, 3, 7), smooth((f - c) / 5) * (1 - smooth((f - k + 1) / 3))
         fight = struggle(f, c + 3, h)
         off, fly = pulse(f, k - 2, 4, 9), smooth((f - k) / 5) * (1 - smooth((f - land) / 2))
-        over = smooth((f - k - 3) / max(land - k - 5, 1))
+        over = smooth((f - first) / (land - 2 - first))
         thud = pulse(f, land - 1, 2, 5)
         lies = smooth((f - land + 3) / 4)
         w1, w2, w3 = sin(2 * pi * 4.3 * t), sin(2 * pi * 3.1 * t + 1), sin(2 * pi * 5.7 * t + 2)
@@ -171,6 +179,7 @@ def plant(part, bend):
     c, h, k = b["contact"], b["hold"], b["cut"]
     down, z = max(0, -part.aim[1]), part.aim[2]
     hang, air = 1 - abs(part.aim[1]), soft(part.air, 2)
+    first = min(k + 3, land - 9)        # a short way down: it begins to turn over before it falls
     side = -1 if part.at[n][0] > 0.3 else 1
     out, stand, going, last = [], {i: (0.0, 0.0) for i in range(1, 5)}, {}, -9
     for f in range(n + 1):
@@ -179,7 +188,7 @@ def plant(part, bend):
         hit, held = pulse(f, c - 1, 3, 7), smooth((f - c) / 5) * (1 - smooth((f - k + 1) / 3))
         fight = struggle(f, c + 3, h)
         off, fly = pulse(f, k - 2, 4, 9), smooth((f - k) / 5) * (1 - smooth((f - land) / 2))
-        over, lies = smooth((f - k - 3) / max(land - k - 5, 1)), smooth((f - land + 3) / 4)
+        over, lies = smooth((f - first) / (land - 2 - first)), smooth((f - land + 3) / 4)
         thud = pulse(f, land - 1, 2, 5)
         w1, w2, w3 = sin(2 * pi * 4.1 * t), sin(2 * pi * 2.9 * t + 1), sin(2 * pi * 5.3 * t + 2)
         up = air[f] * held
@@ -262,16 +271,24 @@ def legs(kind, part, rows, f):
 
 class Guest(P.Pair):
     def __init__(self, p, kind):
+        self.meet(p, kind)
+        self.perform()
+
+    def meet(self, p, kind):
         self.host, self.made = p, kind
-        for n in ("race", "size", "weapon", "gap", "beats", "both", "blows", "lead", "a", "stabs", "blunt"):
+        for n in ("race", "size", "weapon", "gap", "beats", "both", "blows", "lead", "a", "stabs", "blunt", "rest"):
             setattr(self, n, getattr(p, n))
         self.rig = P.Rig(kind)
         self.far = self.rig.data["radius"] + p.gap
         self.home = R.move(0, 3, -self.far) * R.ry(pi)
         self.wider = self.rig.data["radius"] - p.rig.data["radius"]
         self.way = p.way and [(*k[:3], k[3] - self.wider) for k in p.way]
-        self._seen, self.part = None, Part(p)
-        self.perform()
+        self._seen, self.part = None, Part(p, kind)
+
+    def along(self, f):
+        """Which way the weapon points in a frame, for him."""
+        aims = getattr(self.host, "aims", None) or {self.beats["contact"]: self.host.points}
+        return aims[min(max(f, min(aims)), max(aims))]
 
     def goal(self, f):
         """Where its chest has to be."""
@@ -280,6 +297,9 @@ class Guest(P.Pair):
         x, y, z = part.at[f]
         floor = look["lowest"] + (look["lying"] - look["lowest"]) * smooth((f - part.land + 4) / 4)
         came = smooth((f - 1) / (b["contact"] - 2))
+        # a thicker body lies further out along the weapon that carries it
+        out = getattr(self.host, "carry", {}).get(self.made, 0) * smooth((f - b["contact"] + 7) / 7) * (1 - smooth((f - b["cut"]) / 10))
+        x, y, z = R.add((x, y, z), R.mul(self.home.turn(self.along(f)), out)) if out else (x, y, z)
         return (x * came, rest[1] + (max(y, floor) - rest[1]) * smooth((f - b["contact"] + 7) / 7), z * came if self.made != "spitter" else rest[2] * (1 - came) + z * came)
 
     def perform(self):
@@ -321,7 +341,9 @@ class Guest(P.Pair):
                 for joint, a in turns.items():
                     frame[joint] = R.blend(frame[joint], R.euler(a), share) if share < 1 else R.euler(a)
                 pose = self.rig.skeleton.pose(frame)
-                lift.append(max(0, -.10 - min(pose[q].point(c)[1] for q in body for c in self.rig.points[q])) if share > .02 else 0)
+                # the bark on the back of the boar gives way when it lies on it
+                deep = -.10 - (.30 * smooth((f - land + 3) / 4) if kind == "boar" else 0)
+                lift.append(max(0, deep - min(pose[q].point(c)[1] for q in body for c in self.rig.points[q])) if share > .02 or kind == "boar" else 0)
             for frame, up in zip(made, [max(a, b) for a, b in zip(lift, soft(lift, 2))]):
                 frame["Root"] = frame["Root"].at(R.add(frame["Root"].p, (0, up, 0)))
             calm(made, [n for n in self.rig.skeleton.names if n != "Root" and n in made[0]], [row["ride"][0] + row["flat"] for row in rows])
@@ -363,7 +385,7 @@ class Guest(P.Pair):
                 if w > 0:
                     hand = body["RightHand"]
                     aim = R.mul(hand.z, -1)
-                    to = R.sub(seen[f]["at"][self.rig.data["chest"]].p, hand.p)
+                    to = R.sub(R.add(seen[f]["at"][self.rig.data["chest"]].p, R.mul(hand.y, self.rest)), hand.p)
                     off = R.sub(to, R.mul(aim, R.dot(to, aim)))
                     if f >= b["contact"] and f <= b["hold"]:
                         self.led.append((R.size(off), f))
@@ -381,8 +403,9 @@ class Double(Guest):
 
     def __init__(self, p, own):
         self.host, self.made = p, own.made
-        for n in ("race", "size", "weapon", "gap", "beats", "both", "blows", "lead", "a", "stabs", "blunt"):
+        for n in ("race", "size", "weapon", "gap", "beats", "both", "blows", "lead", "a", "stabs", "blunt", "rest"):
             setattr(self, n, getattr(p, n))
+        self.rest = own.rest
         self.rig, self.victim, self.home, self.far = own.rig, own.victim, own.home, own.far
         self.wider = self.rig.data["radius"] - p.rig.data["radius"]
         self.way = p.way and [(*k[:3], k[3] - self.wider) for k in p.way]

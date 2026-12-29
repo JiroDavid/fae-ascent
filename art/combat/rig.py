@@ -27,11 +27,11 @@ rig.live(bpy.app.driver_namespace)
 
 
 def launch(args):
-    from filmstrip import BLENDER, windows
+    from filmstrip import BLENDER, CALM, windows
     if "--export" in args:
         i = args.index("--export") + 1
         args = args[:i] + [windows(os.path.abspath(args[i]) if ":" not in args[i] else args[i])] + args[i + 1:]
-    r = subprocess.run([BLENDER, "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+    r = subprocess.run(["nice", "-n", "15", BLENDER, *CALM, "--python",
                         windows(os.path.abspath(__file__)), "--", *args], capture_output=True, text=True, errors="replace")
     said = [line for line in r.stdout.splitlines() if line.startswith("rig ")]
     print("\n".join(said))

@@ -42,6 +42,30 @@ function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss
 	return if boss then "boss" elseif height >= 6 then "big" else "small"
 end
 
+-- how far a hand has to move, seen by the root, so that its weapon points through the chest, at most so many studs.
+-- to: from the hand to the chest, look and up: of the hand. rest: the head of a blunt weapon lies on the body with the
+-- side under the hand's up, its middle this many studs from that of the chest
+function Finisher.lead(to: { number }, look: { number }, up: { number }, rest: number?, most: number): { number }
+	local lift, along = rest or 0, 0
+	local off = {}
+	for i = 1, 3 do
+		off[i] = to[i] + up[i] * lift
+		along += off[i] * look[i]
+	end
+	local size = 0
+	for i = 1, 3 do
+		off[i] -= look[i] * along
+		size += off[i] * off[i]
+	end
+	size = math.sqrt(size)
+	if size > most then
+		for i = 1, 3 do
+			off[i] *= most / size
+		end
+	end
+	return off
+end
+
 -- broke: when his last one was broken off
 function Finisher.rested(broke: number?, now: number): boolean
 	return broke == nil or now - broke >= Finisher.REST

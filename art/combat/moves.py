@@ -112,8 +112,8 @@ def main(args):
     elif "--audit" in args:
         audit()
     else:
-        from filmstrip import BLENDER, windows
-        r = subprocess.run([BLENDER, "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+        from filmstrip import BLENDER, CALM, windows
+        r = subprocess.run(["nice", "-n", "15", BLENDER, *CALM, "--python",
                             windows(os.path.join(HERE, "movestrip.py")), "--", *args], capture_output=True, text=True, errors="replace")
         said = [line for line in r.stdout.splitlines() if line.startswith("sheet ")]
         print("\n".join(said))

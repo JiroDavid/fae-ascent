@@ -1,5 +1,5 @@
 """Cindren, greatsword: whatever hangs on that blade goes where the fire goes, up."""
-from pairlib import Pair
+from pairlib import STONE, STONE_BEATEN, Pair, gate, heartbeat, jaw
 
 
 def big():
@@ -67,6 +67,7 @@ def small():
     """pinned to the ground from above, stirred like embers, scooped up and over"""
     p = Pair("cindren", "small", "greatsword", "slime", 1.9, dict(meet=9, contact=13, hold=42, cut=46, free=58, length=86), both=True)
     v, a = p.victim, p.a
+    p.aside(boar=(95, 1.0), wolf=(95, 1.0), spitter=(80, .6))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.94, 1.12, 0.94), at=(0, 0, 0), Root=(3, 0, 0), Top=(8, 0, 0))
     v.key(13, "linear", size=(1.0, 0.98, 1.0), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -176,5 +177,64 @@ def boss():
     a.key(107, left_foot=(-0.65, 0.65, 0, 2, 0))
     a.info["ground"] = "none"
     a.plant("left", 107, 140).plant("right", 110, 140)
+    a.within_reach(0.97)
+    return p
+
+
+def giant():
+    """it strikes at him and gives him a bridge: up the arm, off the elbow, and the blade through the open gate to the hilt"""
+    p = Pair("cindren", "giant", "greatsword", "thorn_golem", 3.6, dict(meet=12, contact=44, hold=78, cut=83, free=112, length=142), both=True, blows=(0.5, 0.5))
+    v, a = p.victim, p.a
+    v.key(0, **STONE)
+    # the left fist comes down on the spot where he stood
+    v.key(7, "out", hips=(.05, -1.00, .30, 2, 10, -3), chest=(-4, 14, -4), head=(4, -6, 0), left=((-2.10, .55, -1.00), (-.1, .8, -.6)))
+    v.key(14, "in", hips=(0, -1.08, .22, -18, -8, 3), chest=(-28, -14, 6), head=(16, 8, 0), left=((-1.35, -2.62, -1.95), (0, 0, -1), (0, -1, -.1)))
+    v.key(27, "inout", hips=(0, -1.07, .23, -17, -8, 3), chest=(-26, -14, 6), head=(20, 14, 0), left=((-1.35, -2.62, -1.95), (0, 0, -1), (0, -1, -.1)))
+    v.key(37, "inout", hips=(0, -1.02, .30, -6, -4, 0), chest=(-10, -6, 0), head=(26, 4, 0), left=((-1.90, -2.20, -1.45), (-.1, -.2, -1)))
+    v.key(44, "linear", hips=(0, -1.00, .32, 0, 0, 0), chest=(-4, 0, 0), head=(20, 0, 0))
+    v.key(50, "out", hips=(0, -.92, .46, 12, 0, 0), chest=(8, 0, 0), head=(30, 0, 6), right=((2.45, -.55, -.50), (.7, .3, -.6)), left=((-2.40, -.30, -.80), (-.6, .4, -.6)))
+    v.key(61, "inout", hips=(.03, -.96, .42, 9, 3, 2), chest=(4, 4, 4), head=(20, 8, 6))
+    v.key(70, "inout", hips=(-.03, -.92, .46, 12, -3, -2), chest=(8, -4, -4), head=(28, -8, -4))
+    v.key(78, "inout", hips=(0, -.95, .42, 9, 0, 0), chest=(4, 0, 0), head=(20, 0, 0), right=((2.30, -.90, -.60), (.6, .1, -.7)), left=((-2.25, -.75, -.90), (-.5, .2, -.7)))
+    v.key(84, "expo", hips=(0, -.86, .54, 17, 0, 0), chest=(16, 0, 0), head=(26, 0, 0), right=((2.60, -.20, -.10), (.8, .3, -.4)), left=((-2.60, .0, -.40), (-.7, .4, -.4)))
+    v.key(108, "in", **STONE_BEATEN)
+    v.key(116, "out", chest=(-28, -4, 5), head=(-24, 6, 10))
+    v.key(142, "inout", **STONE_BEATEN)
+    gate(v, (0, 24, 17), (42, 24, 17), (46, 112, 106, "out"), (54, 96, 92), (78, 100, 96), (84, 124, 118, "out"), (112, 40, 34, "in"), (120, 52, 44), (142, 48, 40))
+    heartbeat(v, (0, .4, 0), (20, .8, 6), (44, 1, 0), (47, 2, 30), (56, 1, -14), (66, 1.6, 20), (78, 1, 0), (84, 2.4, -30), (100, .3, 0), (142, 0, 0))
+    jaw(v, (0, -4), (8, -26), (16, -8), (44, -10), (49, -44), (61, -20), (70, -36), (78, -16), (85, -46), (112, -14), (142, -20))
+
+    p.go((0, 0, 0, -8.6), (12, -1.2, 0, -8.0), (20, -2.6, 0.8, -5.6), (28, -2.8, 2.8, -4.4), (36, -1.0, 5.0, -4.6), (44, 0, 3.4, -4.4), (82, 0, 3.4, -4.4), (98, 0, 3.0, -6.6), (112, 0, 0, -8.6), (142, 0, 0, -8.6))
+    at = p.spot
+    fist, elbow = p.on(20, "LeftHand", -3.7, -5.4), p.on(24, "LeftLowerArm", -4.4, -3.6)
+    p.guard(0)
+    a.key(0, left_bend=1, left_elbow=(-0.9, -0.55, 0.25))
+    a.key(8, "out", hips=(*at(-0.9, 2.2, -8.5), -18, -30, -6), chest=(-10, -10, -4), right=((*at(-2.2, 2.2, -8.6),), (0.35, -0.05, 0.93)))
+    a.key(16, "linear", hips=(*at(-2.9, 2.7, -7.2), -26, -10, 0), chest=(-10, -10, 0), head=(20, 0, 0), right=((*at(-4.2, 2.3, -7.4),), (0.35, -0.10, 0.93)), left=((*at(-1.7, 2.9, -6.0),), (0, 0.1, -1)), grip=0)
+    a.key(8, right_foot=(*[at(-1.8, 0, -8.6)[i] for i in (0, 2)], 0, -20, 10))
+    a.key(14, right_foot=(*[at(-1.8, 0, -8.6)[i] for i in (0, 2)], 0, -20, 45))
+    a.key(12, left_foot=(*[at(-2.3, 0, -9.0)[i] for i in (0, 2)], 0, 0, 40))
+    p.tread("left", 17, 22, fist, heel=10)
+    p.tread("right", 23, 27, elbow, heel=15)
+    a.key(21, "linear", hips=(*at(-3.4, 4.6, -5.3), -24, 4, 2), chest=(-10, 4, 0), right=((*at(-4.8, 4.2, -6.2),), (0.3, -0.2, 0.93)))
+    a.key(27, "linear", hips=(*at(-3.9, 6.6, -4.3), -10, 0, 0), chest=(4, 0, 0), right=((*at(-4.2, 8.6, -4.8),), (0.1, 0.4, 0.9)), left=((*at(-2.6, 8.2, -5.2),), (0, 0.4, -0.9)))
+    a.key(36, "out", hips=(*at(-1.4, 9.6, -5.0), 18, -4, 0), chest=(20, 0, 0), head=(-20, 0, 0), right=((*at(-1.0, 12.0, -4.6),), (0.0, 0.62, 0.78)), grip=1)
+    a.key(30, ride=0).key(35, ride=1, right_foot=(0.55, 0.9, 0.7, 0, 40), left_foot=(-0.45, 0.2, 0.4, 0, 30))
+    p.stab([(44, (0.0, -0.42, -0.90), 3.6), (50, (0.0, -0.36, -0.93), 3.1), (61, (0.05, -0.30, -0.95), 3.3, 8), (70, (-0.05, -0.34, -0.93), 3.05, -8), (78, (0.0, -0.32, -0.94), 3.2)])
+    p.behind(44, (-24, 4, 0), (-14, 2, 0), (0.05, -0.55, -1.25), "in", head=(8, 0, 0))
+    p.behind(50, (-34, 4, 0), (-20, 2, 0), (0.05, -0.55, -1.25), "out")
+    p.behind(61, (-26, -6, 3), (-16, -6, 3), (0.05, -0.60, -1.15))
+    p.behind(70, (-34, 8, -3), (-20, 8, -3), (0.05, -0.55, -1.22))
+    p.behind(78, (-28, -4, 0), (-18, -4, 0), (0.05, -0.60, -1.15))
+    a.key(44, "in", right_foot=(0.85, -0.9, 1.0, -10, 0), left_foot=(-0.75, 0.2, 0.7, 10, 20))
+    a.key(83, "in", hips=(*at(0, 7.6, -5.4), 12, 14, 0), chest=(10, 18, 0), head=(4, 0, 0), right=((*at(0.3, 9.2, -5.6),), (-0.25, 0.60, -0.76)))
+    a.key(93, "out", hips=(*at(0, 8.4, -6.6), 110, 0, 0), chest=(12, 0, 0), right=((*at(-0.3, 9.4, -8.0),), (0.1, -0.3, 0.95)), right_foot=(0.55, 0.9, 1.2, 0, 40), left_foot=(-0.55, 0.7, 1.2, 0, 40))
+    a.key(108, "in", hips=(*at(0, 2.5, -8.4), 346, -20, 0), chest=(-4, -10, 0), head=(6, 0, 0), right=((*at(-1.7, 3.2, -8.8),), (0.75, -0.10, 0.65)), grip=0.2, gaze=0)
+    a.key(105, ride=1).key(109, ride=0)
+    a.key(114, "out", hips=(*at(0, 1.6, -8.5), 336, -34, 2), chest=(-10, -18, 3), right=((*at(-1.65, 1.9, -8.2),), (0.66, -0.12, 0.74)), left=((*at(1.3, 1.7, -9.0),), (0.1, -0.1, -1)), grip=0)
+    p.settle(109, 109, flips=1)
+    a.key(44, gaze=0).key(142, gaze=1)
+    a.info["ground"] = "none"
+    a.plant("right", 8, 14)
     a.within_reach(0.97)
     return p

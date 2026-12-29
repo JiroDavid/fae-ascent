@@ -11,6 +11,7 @@ def small():
     """caught, rolled onto her back with it, kicked with both hind legs and batted away like a ball of wool"""
     p = Pair("felyn", "small", "claws", "slime", 2.4, dict(meet=8, contact=14, hold=44, cut=47, free=60, length=90))
     v, a = p.victim, p.a
+    p.aside(boar=(-95, .7), wolf=(-95, .7), spitter=(-80, .4))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.92, 1.14, 0.92), Top=(8, 0, 0))
     v.key(14, "linear", size=(1, 0.98, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))

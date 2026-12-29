@@ -1,5 +1,5 @@
 """Zephyrin, rapier: the one who weighs nothing. The body is where no body can be, only the point holds it there."""
-from pairlib import BEATEN, KNEEL, SHUT, WIDE, Pair, eyes, jaw, lands
+from pairlib import BEATEN, KNEEL, R, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # feet that go with the body: together and stretched, one knee drawn up
 LINE = dict(right_foot=(0.42, 0.12, -0.02, -6, 60), left_foot=(-0.42, -0.10, -0.02, 6, 60))
@@ -11,6 +11,7 @@ def small():
     """the slime is a spring: pressed flat from above by one hand on the hilt, it throws him up and itself with him"""
     p = Pair("zephyrin", "small", "rapier", "slime", 2.6, dict(meet=9, contact=17, hold=45, cut=48, free=64, length=92))
     v, a = p.victim, p.a
+    p.aside(boar=(90, 0), wolf=(90, 0))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(12, "inout", size=(0.94, 1.12, 0.94), Top=(-14, 0, 0))
     v.key(17, "linear", size=(1, 1.02, 1), Top=(-6, 0, 0))
@@ -48,7 +49,7 @@ def small():
     p.behind(45, (-180, 0, 8), (0, 0, 0), (0.05, -1.05, 0.0), left=((-2.3, 1.2, -4.4), (-0.95, -0.2, 0.2)))
     a.key(44, right_foot=(0.45, -0.3, 0.75, 0, 50), left_foot=(-0.45, -0.3, 0.75, 0, 50))
     # the spring lets go
-    a.key(48, "linear", hips=(-0.6, 3.1, -4.2, -190, 0, 4), chest=(8, 0, 0), right=((1.0, 1.3, -4.6), (0.75, -0.6, -0.2)), left=((-2.2, 1.6, -4.3), (-0.9, -0.3, 0.2)), **LINE)
+    a.key(48, "linear", hips=(-0.6, 4.4, -4.2, -190, 0, 4), chest=(8, 0, 0), right=((1.0, 2.6, -4.6), (0.75, -0.6, -0.2)), left=((-2.2, 2.5, -4.3), (-0.9, -0.3, 0.2)), **LINE)
     a.key(56, "out", hips=(-0.2, 4.0, -2.3, -290, 0, 0), chest=(-16, 0, 0), right=((1.7, 3.6, -2.4), (0.9, 0.2, -0.3)), left=((-2.0, 3.6, -2.4), (-0.9, 0.2, -0.3)))
     a.key(56, **TUCK)
     a.key(65, "linear", ride=0.2, hips=(0, 0.6, -0.3, -355, 24, 0), chest=(-4, 6, 0), right=((1.8, 1.3, -0.8), (0.75, 0.6, -0.2)), left=((-1.9, 1.2, 0.4), (-0.7, 0.6, 0.2)))
@@ -166,5 +167,58 @@ def boss():
     p.settle(84, 82, flips=-1)
     a.key(122, gaze=1)
     a.plant("right", 0, 17).plant("left", 0, 18).plant("right", 22, 26)
+    a.within_reach(0.97)
+    return p
+
+
+def giant():
+    """one leap as straight as an arrow; the gate breathes out, and she stands in its wind like a flag on her own blade"""
+    p = Pair("zephyrin", "giant", "rapier", "thorn_golem", 5.4, dict(meet=12, contact=28, hold=63, cut=67, free=96, length=132), blows=(0.5, 0.5))
+    v, a = p.victim, p.a
+    v.key(0, **STONE)
+    v.key(16, "inout", hips=(.03, -1.04, .30, -4, 0, 2), chest=(-12, 0, 2), head=(8, 0, 2))
+    # the arms close too late
+    v.key(20, "out", right=((2.50, -.50, -.90), (.5, .3, -.8)), left=((-2.45, -.40, -1.00), (-.5, .3, -.8)))
+    v.key(28, "linear", hips=(0, -1.02, .30, -2, 0, 0), chest=(-8, 0, 0), head=(12, 0, 0), right=((1.55, -.80, -1.95), (-.5, .1, -.9)), left=((-1.55, -.75, -2.00), (.5, .1, -.9)))
+    v.key(34, "out", hips=(0, -.92, .48, 10, 0, 0), chest=(6, 0, 0), head=(26, 0, 4), right=((2.60, -.10, -.50), (.8, .4, -.5)), left=((-2.60, .00, -.60), (-.8, .4, -.5)))
+    v.key(46, "inout", hips=(.03, -.95, .43, 7, 3, 2), chest=(2, 4, 3), head=(18, 8, 6), right=((2.45, -.45, -.50), (.7, .2, -.6)), left=((-2.50, -.25, -.55), (-.7, .3, -.6)))
+    v.key(56, "inout", hips=(-.03, -.93, .46, 9, -3, -2), chest=(5, -4, -3), head=(24, -8, -4), right=((2.55, -.20, -.45), (.8, .3, -.5)), left=((-2.45, -.45, -.50), (-.7, .2, -.6)))
+    v.key(63, "inout", hips=(0, -.95, .43, 7, 0, 0), chest=(2, 0, 0), head=(18, 0, 0))
+    v.key(68, "expo", hips=(0, -.98, .28, -8, 0, 0), chest=(-16, 0, 0), head=(-10, 0, 0), right=((2.20, -1.20, -1.20), (.3, .0, -1)), left=((-2.15, -1.15, -1.25), (-.3, .0, -1)))
+    v.key(76, "out", hips=(0, -.98, .36, 0, 0, 0), chest=(-6, 0, 0), head=(12, 0, 0))
+    v.key(98, "in", **STONE_BEATEN)
+    v.key(106, "out", chest=(-27, -4, 5), head=(-22, 6, 10))
+    v.key(132, "inout", **STONE_BEATEN)
+    gate(v, (0, 24, 17), (25, 24, 17), (30, 124, 118, "out"), (38, 104, 100), (45, 116, 110), (52, 104, 102), (59, 116, 112), (66, 108, 104), (74, 124, 118, "out"), (98, 38, 30, "in"), (106, 52, 44), (132, 46, 38))
+    heartbeat(v, (0, .4, 0), (28, 1, 0), (31, 2.2, 28), (44, 1, -14), (54, 1.8, 20), (63, 1, 0), (68, 2.8, -30), (88, .3, 0), (132, 0, 0))
+    jaw(v, (0, -4), (20, -16), (28, -10), (33, -46), (46, -30), (56, -42), (63, -28), (69, -46), (98, -14), (132, -20))
+
+    p.go((0, 0, 0, -10.4), (14, 0, 0, -10.4), (28, 0, 4.0, -5.0), (34, 0, 4.4, -4.4), (65, 0, 4.4, -4.4), (78, 0, 5.4, -7.0), (94, 0, 0, -9.4), (132, 0, 0, -9.4))
+    at = p.spot
+    p.guard(0)
+    a.key(11, "out", hips=(*at(0, 1.9, -11.0), -20, 40, -3), chest=(-6, 14, -3), head=(12, -20, 0), right=(at(-1.0, 3.1, -11.2), (-0.05, 0.35, -0.94)), left=(at(1.7, 2.8, -9.9), (0.2, 0.3, -1)))
+    a.key(11, right_foot=p.foot(-.3, -9.7, 0, -6, 0), left_foot=p.foot(.5, -11.6, 0, 60, 20))
+    a.key(15, "linear", hips=(*at(0, 1.9, -10.8), -26, 40, -3), chest=(-8, 14, -3), right=(at(-1.0, 3.1, -11.1), (-0.05, 0.38, -0.92)))
+    a.key(16, right_foot=p.foot(-.3, -9.7, 0, -6, 30), left_foot=p.foot(.5, -11.6, 0, 60, 45), ride=0)
+    a.key(21, ride=1, gaze=0, right_foot=(0.25, 0.25, 0.10, 0, 60), left_foot=(-0.30, 0.45, 0.30, 0, 60))
+    p.stab([(28, (-0.03, 0.10, -0.99), 2.9), (34, (-0.03, 0.02, -1.0), 2.65), (46, (0.02, -0.02, -1.0), 2.8, 6), (56, (-0.02, 0.02, -1.0), 2.65, -6), (63, (0.0, 0.0, -1.0), 2.75)])
+    p.behind(28, (-66, 6, 0), (0, 8, 0), (0.0, 0.18, -1.48), "in", head=(38, 0, 0), left=(p.by(28, -1.6, -1.3, 5.6), (-0.4, -0.2, 0.9)))
+    # the wind out of the gate takes everything but the hand
+    for f, tilt, roll, sway in ((34, -92, 0, .10), (40, -84, 8, -.05), (46, -94, 10, .12), (51, -86, 0, -.05), (56, -95, -10, .12), (63, -88, 0, 0)):
+        p.behind(f, (tilt, 0, roll), (4 - 60 * sway, 0, roll * .5), (-.05, .12 + sway, -1.46), "out" if f == 34 else "inout", head=(40, 0, 0))
+        a.key(f, "inout", left=(R.add(p.chest(f), (-1.7, .35 + 2.4 * sway, 5.4)), (-0.5, 0.25 + sway, 0.8)))
+        a.key(f, right_foot=(0.24, 0.10 + 1.6 * sway, 0.0, 0, 62), left_foot=(-0.24, 0.10 - 2.0 * sway, 0.1, 0, 62))
+    # the last breath blows her off
+    a.key(67, "linear", hips=(*at(0, 8.4, -5.8), -60, 0, 0), chest=(10, 0, 0), right=(at(-1.7, 9.4, -5.6), (0.6, 0.6, -0.4)), left=(at(1.8, 9.2, -5.5), (-0.6, 0.6, -0.2)))
+    a.key(78, "out", hips=(*at(0, 9.0, -7.6), 40, 0, 0), chest=(14, 0, 0), head=(-6, 0, 0), right=(at(-2.0, 10.2, -7.5), (0.9, 0.35, 0.2)), left=(at(2.0, 10.2, -7.5), (-0.9, 0.35, 0.2)))
+    a.key(78, right_foot=(0.35, -0.4, 0.8, 0, 40), left_foot=(-0.35, 0.3, 0.2, 0, 50))
+    a.key(90, "linear", hips=(*at(0, 4.0, -9.0), 6, 20, 0), chest=(0, 6, 0), right=(at(-1.9, 4.9, -8.9), (0.75, 0.5, -0.2)), left=(at(1.8, 4.6, -9.4), (-0.7, 0.4, 0.4)))
+    a.key(90, ride=1).key(94, ride=0)
+    a.key(98, "out", hips=(*at(0, 2.2, -9.2), -8, 38, 0), chest=(-8, 8, 0), head=(4, -20, 0), right=(at(-1.9, 2.9, -9.6), (0.8, -0.4, -0.4)), left=(at(1.4, 3.7, -10.5), (-0.3, 0.6, 0.7)))
+    a.key(100, gaze=0)
+    p.settle(94, 95)
+    a.key(132, gaze=1)
+    a.info["ground"] = "none"
+    a.plant("right", 11, 16).plant("left", 11, 16)
     a.within_reach(0.97)
     return p

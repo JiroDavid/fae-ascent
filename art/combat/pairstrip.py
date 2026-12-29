@@ -117,6 +117,8 @@ class Stage(F.Sheet):
         size = 1 + max(0, data["height"] - 6) * 0.07
         look = (0, (data["height"] - 5) * 0.25, -far * 0.5)
         shots = {"right": (7.5, 1.2, 2.2), "left": (-7.5, 1.2, 2.2), "low": (5.5, -1, -4.5), "high": (3.5, 5.5, 6)}
+        if view == "pick":
+            return self.at[:3], self.at[3:]
         if view in shots:
             eye = R.add(look, R.mul(shots[view], size))
         elif view == "game":
@@ -142,6 +144,51 @@ class Stage(F.Sheet):
         im.pixels.foreach_get(px)
         bpy.data.images.remove(im)
         return px.reshape(h, w, 4)[::-1, :, :3].copy()
+
+
+def inside(q, tri):
+    """Which points are inside a mesh that may be made of several shells: the winding number."""
+    a, b, c = (tri[None, :, i] - q[:, None] for i in range(3))
+    la, lb, lc = (np.linalg.norm(v, axis=2) for v in (a, b, c))
+    top = np.einsum("ijk,ijk->ij", a, np.cross(b, c))
+    low = la * lb * lc + np.einsum("ijk,ijk->ij", a, b) * lc + np.einsum("ijk,ijk->ij", b, c) * la + np.einsum("ijk,ijk->ij", c, a) * lb
+    return np.abs(np.arctan2(top, low).sum(1)) / (2 * np.pi) > .5
+
+
+def press(stage, p, step):
+    """How deep each held thing and each part of the victim are in each other between contact and hold, on the real meshes."""
+    from mathutils.bvhtree import BVHTree
+
+    def mesh(o):
+        o.data.calc_loop_triangles()
+        v = np.array([o.matrix_world @ q.co for q in o.data.vertices])
+        return v, np.array([t.vertices[:] for t in o.data.loop_triangles])
+
+    def deep(q, v, tri):
+        near = ((q > v.min(0)) & (q < v.max(0))).all(1)
+        q = q[near]
+        if not len(q):
+            return 0
+        q = q[inside(q, v[tri])]
+        tree = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+        return max((tree.find_nearest(c.tolist())[3] for c in q), default=0)
+
+    b, worst, line = p.beats, {}, {}
+    for f in range(b["contact"], b["hold"] + 1, step):
+        stage.pose(f, 0)
+        bpy.context.view_layer.update()
+        for o in stage.moving:
+            if not o.name.startswith("HW_") or "Glow" in o.name:
+                continue
+            kind = o.name.split("_")[1]
+            v, tri = mesh(o)
+            for n, m in stage.meat.items():
+                w, other = mesh(m)
+                d = max(deep(v, w, other), deep(w, v, tri))
+                if d > .05:
+                    line.setdefault((kind, n), []).append(f"{d:.2f}")
+                    worst[kind, n] = max(worst.get((kind, n), (0, 0)), (d, f))
+    print(f"sheet {p.race} {p.size} on {p.made}: " + "; ".join(f"{k} in {n} {d:.2f} (f{f}, {len(line[k, n])} looks)" for (k, n), (d, f) in sorted(worst.items(), key=lambda i: -i[1][0])))
 
 
 DIGITS = {"0": "757", "1": "262", "2": "517", "3": "717", "4": "571", "5": "747", "6": "477", "7": "711", "8": "777", "9": "771"}
@@ -170,6 +217,10 @@ def main(args):
         for p, _ in pairs.load(name):
             b = p.beats
             stage = Stage(p, "--black" in args)
+            if "--press" in args:
+                press(stage, p, int(value("--press")))
+                continue
+            stage.at = [float(c) for c in value("--at", "0,0,0,0,0,0").split(",")]
             views = value("--views", "right,left,low,high" if "--shots" in args else "game,right").split(",")
             if value("--frames"):
                 frames = F.frames_of(value("--frames"), b["length"])
