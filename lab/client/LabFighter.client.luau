@@ -105,7 +105,14 @@ RunService:BindToRenderStep("LabFighter", Enum.RenderPriority.Input.Value + 1, f
 		local last = hits[#hits]
 		if foe.attack == "string" and strings % 2 == 1 and t < hits[2] + 0.1 then
 			-- out of reach of the first two
-			move = -way
+			move = if far < 8.5 then -way else move
+		elseif t > last + 0.12 then
+			-- the opening he leaves
+			if far > 5.5 then
+				move = way
+			else
+				hit = true
+			end
 		elseif t > last - 0.3 then
 			move = if foe.attack == "string" then across * side + way * 0.5 else across * side
 			if foe.done == 1 then
@@ -167,7 +174,7 @@ RunService:BindToRenderStep("LabTurn", Enum.RenderPriority.Camera.Value + 1, fun
 		return
 	end
 	local look = camera.CFrame.LookVector
-	local yaw, want = math.atan2(-look.X, -look.Z), math.atan2(-way.X, -way.Z) + math.rad(30)
+	local yaw, want = math.atan2(-look.X, -look.Z), math.atan2(-way.X, -way.Z) - math.rad(27)
 	local off = (want - yaw + math.pi) % (2 * math.pi) - math.pi
 	local turned = CFrame.Angles(0, yaw + off * math.min(1, dt * 4), 0) * CFrame.Angles(math.rad(-19), 0, 0)
 	local distance = (camera.CFrame.Position - focus).Magnitude
