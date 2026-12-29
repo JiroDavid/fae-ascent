@@ -1,0 +1,150 @@
+--!strict
+-- the rules of a paired finisher: how far it reaches, how the two bodies stand to each other, its clock and what it
+-- hurts. Plain numbers, so server, attacker and onlookers come to the same answer. How it fits together:
+-- docs/combat/FINISHERS.md
+local Finisher = {}
+
+-- seconds of the clip. The attacker has reached his mark at meet, the blade goes in at contact and stays until hold, the
+-- exit cut lands at cut, from free on any other move may take over
+export type Beats = {
+	meet: number,
+	contact: number,
+	hold: number,
+	cut: number,
+	free: number,
+	length: number,
+	-- what part of the damage lands when. The last one ends it
+	blows: { { at: number, part: number } },
+}
+
+-- studs between the two bodies' surfaces from which it may start, and how much height may lie between them
+Finisher.REACH, Finisher.HEIGHT = 9, 6
+-- a body on the server is a little behind
+Finisher.SLACK = 6
+-- a slope between the two
+Finisher.SLOPE = 2.5
+-- nothing hurts the attacker until this long after the exit cut
+Finisher.SAFE = 0.2
+-- the client says when it pressed. The server believes at most this much
+Finisher.EARLY = 0.25
+-- so many in so many seconds, and the next one is short
+Finisher.OFTEN, Finisher.WITHIN = 3, 20
+-- of the held contact the short version keeps this much
+Finisher.KEEP = 0.15
+-- share of its full health that a kneeling enemy loses when it is not weak enough to die
+Finisher.HURTS, Finisher.BOSS = 0.5, 0.15
+-- degrees the victim is turned, and degrees the attacker walks round it, before more is asked of the victim
+Finisher.TURN, Finisher.ROUND = 60, 60
+
+function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss"
+	return if boss then "boss" elseif height >= 6 then "big" else "small"
+end
+
+-- how much of the clip the short version leaves out
+function Finisher.skipped(b: Beats, short: boolean): number
+	return if short then math.max(0, b.hold - b.contact - Finisher.KEEP) else 0
+end
+
+-- the moment of the clip t seconds in. The short version runs through the hold faster, so nothing jumps
+function Finisher.clock(b: Beats, t: number, short: boolean): number
+	if not short or t <= b.contact then
+		return t
+	elseif t < b.contact + Finisher.KEEP then
+		return b.contact + (t - b.contact) * (b.hold - b.contact) / Finisher.KEEP
+	end
+	return t + Finisher.skipped(b, short)
+end
+
+-- when a moment of the clip comes
+function Finisher.when(b: Beats, mark: number, short: boolean): number
+	if not short or mark <= b.contact then
+		return mark
+	elseif mark < b.hold then
+		return b.contact + (mark - b.contact) * Finisher.KEEP / (b.hold - b.contact)
+	end
+	return mark - Finisher.skipped(b, short)
+end
+
+-- how long it takes in all; the short one also gives its tail away
+function Finisher.length(b: Beats, short: boolean): number
+	local whole = Finisher.when(b, b.length, short)
+	return if short then math.min(whole, Finisher.when(b, b.free, short) + 0.2) else whole
+end
+
+-- the attacker sees the exit cut stand still for a moment, then the picture catches up with the clock
+function Finisher.stop(t: number, at: number, hold: number): number
+	if t <= at or t >= at + hold * 4 then
+		return t
+	elseif t <= at + hold then
+		return at
+	end
+	return at + (t - at - hold) * 4 / 3
+end
+
+function Finisher.short(times: { number }, now: number): boolean
+	local count = 0
+	for _, at in times do
+		if now - at < Finisher.WITHIN then
+			count += 1
+		end
+	end
+	return count >= Finisher.OFTEN
+end
+
+-- weak: it is below the line at which it dies. The first blows never kill, or the body would fall off the blade
+function Finisher.damage(
+	last: boolean,
+	part: number,
+	health: number,
+	most: number,
+	weak: boolean,
+	boss: boolean?
+): number
+	if weak and not boss then
+		return if last then health else math.max(0, math.min(math.floor(most * part * 0.2), health - 1))
+	end
+	local whole = most * (if boss then Finisher.BOSS else Finisher.HURTS)
+	local blow = math.max(1, math.floor(whole * part))
+	return if last then math.min(blow, health) else math.max(0, math.min(blow, health - 1))
+end
+
+local function wrap(a: number): number
+	return (a + math.pi) % (2 * math.pi) - math.pi
+end
+
+-- which way the victim may face, best first. facing: where it looks now, line: the direction from it to the attacker.
+-- the first one turns the victim no further than it must; the others are for when something stands in the way
+function Finisher.ways(facing: number, line: number): { number }
+	local off = wrap(line - facing)
+	local turn, round = math.rad(Finisher.TURN), math.rad(Finisher.ROUND)
+	local rest = off - math.clamp(off, -turn, turn)
+	local out = { wrap(line - math.clamp(rest, -round, round)), wrap(line) }
+	for _, degrees in { 30, -30, 60, -60, 90, -90 } do
+		table.insert(out, wrap(line + math.rad(degrees)))
+	end
+	return out
+end
+
+-- where something is along keys { t, ... }, with the pace of a body that starts and stops. The first column is time
+function Finisher.along(keys: { { number } }, t: number): { number }
+	local before = keys[1]
+	if t <= before[1] then
+		return before
+	end
+	for i = 2, #keys do
+		local key = keys[i]
+		if t < key[1] then
+			local x = (t - before[1]) / (key[1] - before[1])
+			x = x * x * (3 - 2 * x)
+			local out = {}
+			for j = 1, #key do
+				out[j] = before[j] + (key[j] - before[j]) * x
+			end
+			return out
+		end
+		before = key
+	end
+	return before
+end
+
+return Finisher
