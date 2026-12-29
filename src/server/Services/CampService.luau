@@ -19,15 +19,19 @@ local ground = require(script.Parent.Ground)
 
 -- studs from the keeper, and how far the floor may be from his feet to count as the same floor
 local BESIDE, STEP = 7, 4
+-- studs: open sky over his feet, and the way back and up to his camera
+local SKY, BACK, UP = 16, 11, 5
 
 local CampService = {}
 
 local fallen: { [Player]: Camps.Camp } = {}
 
--- a free spot round the keeper on the floor he stands on, looking at him
+-- a free spot round the keeper on the floor he stands on, looking at him. One under a roof or with a beam in front of
+-- the camera only when there is no other
 local function spot(camp: Camps.Camp): CFrame
 	local keeper = NpcRigService.position(camp.npc)
 	local middle = keeper or Vector3.new(camp.x, (ground(camp.x, camp.z)), camp.z)
+	local second: CFrame? = nil
 	for i = 0, 7 do
 		local way = CFrame.Angles(0, i * math.pi / 4, 0).LookVector
 		local above = middle + way * BESIDE + Vector3.new(0, STEP, 0)
@@ -35,10 +39,16 @@ local function spot(camp: Camps.Camp): CFrame
 		local floor = if wall then nil else workspace:Raycast(above, Vector3.new(0, -2 * STEP, 0))
 		if floor then
 			local feet = floor.Position + Vector3.new(0, 3.2, 0)
-			return CFrame.lookAt(feet, Vector3.new(middle.X, feet.Y, middle.Z))
+			local at = CFrame.lookAt(feet, Vector3.new(middle.X, feet.Y, middle.Z))
+			local roof = workspace:Raycast(feet, Vector3.new(0, SKY, 0))
+			local behind = workspace:Raycast(feet + Vector3.new(0, 1.5, 0), way * BACK + Vector3.new(0, UP, 0))
+			if not roof and not behind then
+				return at
+			end
+			second = second or at
 		end
 	end
-	return CFrame.new(middle + Vector3.new(0, 6, 0))
+	return second or CFrame.new(middle + Vector3.new(0, 6, 0))
 end
 
 -- who dealt the last blow (MobService writes HurtBy), or at least the field it happened in

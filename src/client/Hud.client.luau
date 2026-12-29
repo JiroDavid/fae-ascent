@@ -386,7 +386,8 @@ local function chevron(): { BasePart }
 				CanTouch = false,
 				CastShadow = false,
 				Material = Enum.Material.Neon,
-				Color = Theme.gold,
+				-- neon burns the theme's gold out to a hard yellow, a third less of it stays gold
+				Color = Theme.gold:Lerp(Color3.new(), 0.35),
 				Size = Vector3.new(0.35, 0.12, 2),
 				Transparency = 1,
 			}, trail)
@@ -678,7 +679,8 @@ RunService.PreRender:Connect(function(dt: number)
 		return
 	end
 	chevronsHidden = not goal
-	for _, arms in chevrons do
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for n, arms in chevrons do
 		local shownAt: CFrame? = nil
 		while goal and index < #path do
 			local a, b = path[index], path[index + 1]
@@ -697,7 +699,13 @@ RunService.PreRender:Connect(function(dt: number)
 		end
 		for i, arm in arms do
 			local side = if i == 1 then -1 else 1
-			local clear = if shownAt then 0.25 else 1
+			local clear = 1
+			if shownAt then
+				-- one right before the camera would lie across the screen, and the last ones run out softly
+				local near = math.clamp(((shownAt.Position - eye).Magnitude - 9) / 7, 0, 1)
+				local far = math.clamp((#chevrons + 1 - n - phase / spacing) / 4, 0, 1)
+				clear = 1 - 0.75 * near * far
+			end
 			if arm.Transparency ~= clear then
 				arm.Transparency = clear
 			end
