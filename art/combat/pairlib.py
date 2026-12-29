@@ -172,6 +172,26 @@ class Pair:
         a = radians(twist)
         return (R.sub(R.add(self.chest(frame), off), R.mul(aim, depth)), aim, R.add(R.mul(up, R.cos(a)), R.mul(R.cross(aim, up), R.sin(a))))
 
+    def point(self, keys, push=(0, -1, 0), side=None):
+        """The hand held out towards the chest without touching it, after the keys of the body. keys: (frame, reach from the shoulder, shift of the hand)."""
+        side = side or self.lead
+        full = [(k[0], (k[1], *(k[2] if len(k) > 2 else (0, 0, 0))), "flow") for k in keys]
+        first, last, joint = keys[0][0], keys[-1][0], R.c0(side.capitalize() + "Shoulder")
+        put = []
+        for f in range(first, last + 1):
+            pose, v = self.a.sample(f), C._sample(full, f)
+            shoulder = self.a.place(f).point(R.torso(pose["hips"], pose["chest"])[1].point(joint))
+            way = R.add(R.mul(R.unit(R.sub(self.chest(f), shoulder)), v[0]), v[1:4])
+            if R.size(way) > 1.5:
+                way = R.mul(R.unit(way), 1.5)
+            at = R.add(shoulder, way)
+            put.append((f, at, R.unit(R.sub(self.chest(f), at))))
+        for f, at, aim in put:
+            self.a.key(f, "linear", pin=True, **{side: (at, aim, push)})
+        self.a.hold(side, first, last)
+        self.stabs.append((side, first, last))
+        return self
+
     def behind(self, frame, turn=(0, 0, 0), chest=(0, 0, 0), arm=(0, 0, -1.3), ease="inout", side=None, **more):
         """Hips so that the shoulder lies exactly one arm (from the shoulder to the hand, seen by the attacker) behind a hand that has a key here."""
         side = side or self.lead
