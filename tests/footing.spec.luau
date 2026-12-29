@@ -251,6 +251,8 @@ return {
 			assert(a and b and b - a < 1500, `{first} ... {second}`)
 		end
 		before('player:SetAttribute("HurtBy", mob.brain.kind)', "victim.hum:TakeDamage(")
+		-- a fall long after a fight is nobody's work
+		before("struck[player] = at", 'player:SetAttribute("HurtBy", nil)')
 		before("Walls.edge(", "b.x, b.z = x, z")
 		before("Boss.most(", "hum:TakeDamage(")
 		before('event == "reset"', "dismiss(mob, gone)")

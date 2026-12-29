@@ -10,6 +10,7 @@ local Bosses = require(ReplicatedStorage.Shared.Data.Bosses)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
 local Footing = require(ReplicatedStorage.Shared.Rules.Footing)
@@ -54,6 +55,8 @@ local AHEAD = 24
 local THINK, SEND = 0.15, 0.1
 -- a dead body stays this long, the client lets it fall and fade
 local REMAINS = 1.7
+-- after the death of a boss the client needs this long to let the body fade
+local FADES = 0.9
 local FLAT = Vector3.new(1, 0, 1)
 
 -- where a kind lives. used: the places somebody lives in, or is about to come back to
@@ -111,6 +114,9 @@ local mobs: { [Model]: Mob } = {}
 local shots: { Shot } = {}
 local turns: Turns.Book = {}
 local staggers: { [Player]: Hurt.State } = {}
+-- when somebody was last struck, and how long after that a death is still the work of whoever did it
+local struck: { [Player]: number } = {}
+local FORGET = 6
 local known: { [Player]: { [number]: boolean } } = {}
 local books: { [Player]: Limits.Book } = {}
 local nextId = 0
@@ -372,6 +378,14 @@ local function wound(mob: Mob, victim: Prey, from: Vector3, damage: number, blow
 	if rest > 0 then
 		-- CampService writes down who struck last
 		player:SetAttribute("HurtBy", mob.brain.kind)
+		local at = os.clock()
+		struck[player] = at
+		task.delay(FORGET, function()
+			if struck[player] == at then
+				struck[player] = nil
+				player:SetAttribute("HurtBy", nil)
+			end
+		end)
 		victim.hum:TakeDamage(math.min(rest, victim.hum.Health))
 	end
 	if not stopped then
@@ -518,7 +532,7 @@ local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, 
 	for _, event in Boss.step(fight, crowd, b.hurt, free, share, t) do
 		if event == "wake" then
 			phase(mob, fight)
-			Enemy.roar(b, fight.spec.wake, t)
+			Enemy.roar(b, fight.spec.wake, t, "wake")
 		elseif event == "phase" then
 			Turns.done(turns, mob)
 			phase(mob, fight)
@@ -798,10 +812,11 @@ local function die(mob: Mob)
 		feed(mob, fight)
 		dismiss(mob, die)
 	end
-	task.delay(REMAINS, remove, mob)
+	local remains = if fight then math.max(REMAINS, fight.spec.fall + FADES) else REMAINS
+	task.delay(remains, remove, mob)
 	local field, slot = mob.field, mob.slot
 	if field then
-		task.delay(math.max(mob.data.respawn, REMAINS), function()
+		task.delay(math.max(mob.data.respawn, remains), function()
 			field.used[slot] = nil
 			fill(field)
 		end)
@@ -1218,6 +1233,29 @@ function MobService.release(model: Model, player: Player)
 	if mob and Enemy.release(mob.brain, player, now()) then
 		spread(mob)
 	end
+end
+
+-- the lab only: brings an enemy to its knee with a fifth of its health left, ready for a finisher
+function MobService.labKneel(model: Model, seconds: number): boolean
+	local mob = mobs[model]
+	if not Features.Lab or not mob or mob.hum.Health <= 0 then
+		return false
+	end
+	local t = now()
+	if not Enemy.kneel(mob.brain, math.max(seconds, 8), t) then
+		return false
+	end
+	local fight = mob.fight
+	if fight then
+		Boss.last(fight, t)
+		phase(mob, fight)
+		mob.brain.next = nil
+	end
+	mob.brain.hurt = true
+	mob.hum.Health = mob.hum.MaxHealth * Enemy.FINISH
+	Turns.done(turns, mob)
+	spread(mob)
+	return true
 end
 
 local function letGo(player: Player)
