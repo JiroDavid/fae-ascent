@@ -33,6 +33,7 @@ local LOOKS: { [string]: Look } = {
 		pants = rgb(54, 49, 47),
 		wear = {
 			"FaceStern",
+			"HairSwept",
 			"Cowl",
 			"Harness",
 			"BuckleBelt",
@@ -190,12 +191,6 @@ local function build(kind: string, look: Look): Folder?
 	end
 	model:Destroy()
 	worn:Destroy()
-	-- the lining of the hood, down to the brows
-	local lining = Instance.new("Part")
-	lining.Name, lining.Size, lining.Color = "Lining", Vector3.new(1.26, 0.46, 1.26), look.colours.C3
-	lining.Material = Enum.Material.SmoothPlastic
-	lining.TopSurface, lining.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	leave(folder, lining, "Head", CFrame.new(0, 0.46, 0))
 	sword(folder)
 	folder.Name = kind
 	folder:SetAttribute("Count", #folder:GetChildren())
