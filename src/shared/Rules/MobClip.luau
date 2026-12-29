@@ -120,6 +120,61 @@ function MobClip.dress(phase: number, has: (string) -> boolean): string?
 	return nil
 end
 
+-- the marks with a number (step1, stroke2, hit1) that lie between two moments of a clip, in their order. Moments run on
+-- where a loop starts over. After a long gap there are none: what nobody saw is not made up for
+function MobClip.beats(marks: { [string]: number }, name: string, length: number, from: number, to: number): { string }
+	local out: { { name: string, at: number } } = {}
+	if to <= from or to - from > 0.5 then
+		return {}
+	end
+	local loop = (LOOPS :: any)[name] and length > 0
+	for mark, at in marks do
+		if not string.find(mark, "%d$") then
+			continue
+		end
+		if loop then
+			at += math.ceil((from - at) / length) * length
+			if at <= from then
+				at += length
+			end
+		end
+		if at > from and at <= to then
+			table.insert(out, { name = mark, at = at })
+		end
+	end
+	table.sort(out, function(a: { at: number }, b: { at: number }): boolean
+		return a.at < b.at
+	end)
+	local names = {}
+	for i, one in out do
+		names[i] = one.name
+	end
+	return names
+end
+
+-- the bell of the clock in the gate: how fast its take runs for this stroke, a whole tone up every time
+function MobClip.toll(stroke: number): number
+	return 0.15 * 2 ^ ((stroke - 1) / 6)
+end
+
+-- how brightly the heart shines at a moment, 0 to 1: it leaps up with every stroke and sinks a little until the next, each
+-- time from higher up. After the blow, or after the only stroke, it goes out
+function MobClip.beating(marks: { [string]: number }, t: number): number
+	local count, last, at = 0, 0, 0
+	while marks[`stroke{count + 1}`] do
+		count += 1
+		if marks[`stroke{count}`] <= t then
+			last, at = count, marks[`stroke{count}`]
+		end
+	end
+	if last == 0 then
+		return 0
+	end
+	local level = (0.25 + 0.75 * last / count) * (0.6 + 0.4 * math.exp(-(t - at) * 4))
+	local over = marks.hit1 or marks[`stroke{count}`]
+	return if t > over then level * math.exp(-(t - over) * 3) else level
+end
+
 -- where in the clip a moment is: loops start over, everything else holds its last frame
 function MobClip.at(name: string, length: number, t: number): number
 	if length <= 0 then

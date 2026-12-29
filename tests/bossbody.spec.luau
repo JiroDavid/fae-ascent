@@ -49,6 +49,80 @@ return {
 			end
 		end
 	end,
+	["the body of a later phase holds everything of the one before, because only one is worn"] = function()
+		for kind in Bosses do
+			local clips = MobClipIndex.raw[kind]
+			for i = 3, 9 do
+				if clips[`phase{i}`] then
+					assert(MobClip.dress(i, function(name)
+						return clips[name] ~= nil
+					end) == `phase{i}`)
+					for joint in clips[`phase{i - 1}`].joints do
+						assert(clips[`phase{i}`].joints[joint], `{kind} phase{i} has no {joint}`)
+					end
+				end
+			end
+		end
+	end,
+	["every foot and every stroke is heard once, at any frame rate"] = function()
+		local clips = MobClipIndex.raw.thorn_golem
+		for _, name in { "walk", "run", "attack_heart", "death_full", "attack_spines" } do
+			local clip = clips[name]
+			for _, dt in { 1 / 240, 1 / 60, 1 / 24, 1 / 7 } do
+				local loops = name == "walk" or name == "run"
+				local rounds = if loops then 10 else 1
+				local count, t, all = {}, 0, ""
+				-- a loop is looked at from the middle of nowhere, as somebody who arrives does
+				local start = if loops then 1234 * clip.length + 0.3 else 0
+				while t < clip.length * rounds - 1e-6 do
+					local to = math.min(t + dt, clip.length * rounds)
+					for _, mark in MobClip.beats(clip.marks, name, clip.length, start + t, start + to) do
+						count[mark] = (count[mark] or 0) + 1
+						all ..= mark
+					end
+					t = to
+				end
+				for mark in clip.marks do
+					if string.find(mark, "%d$") then
+						assert(count[mark] == rounds, `{name} {mark}: {count[mark]} at {dt}`)
+					end
+				end
+				if name == "attack_heart" then
+					assert(all == "stroke1stroke2stroke3stroke4stroke5stroke6hit1", all)
+				elseif loops then
+					assert(all == string.rep("step1step2", 10) or all == string.rep("step2step1", 10), all)
+				end
+			end
+			assert(#MobClip.beats(clip.marks, name, clip.length, 0, 30) == 0, "nothing after a long gap")
+			assert(#MobClip.beats(clip.marks, name, clip.length, 1, 1) == 0)
+		end
+	end,
+	["every stroke is higher and brighter than the last, and the heart goes out after the blow"] = function()
+		local marks = MobClipIndex.raw.thorn_golem.attack_heart.marks
+		assert(MobClip.beating(marks, 0) == 0 and MobClip.beating(marks, 1.1) == 0)
+		for i = 1, 5 do
+			local here, there = marks[`stroke{i}`], marks[`stroke{i + 1}`]
+			assert(MobClip.toll(i + 1) > MobClip.toll(i) * 1.1)
+			assert(MobClip.beating(marks, there) > MobClip.beating(marks, here) + 0.1)
+			assert(MobClip.beating(marks, there - 0.02) < MobClip.beating(marks, here), "it sinks between two")
+		end
+		assert(MobClip.beating(marks, marks.stroke6) == 1 and MobClip.beating(marks, 7) < 0.02)
+		local death = MobClipIndex.raw.thorn_golem.death_full
+		assert(MobClip.beating(death.marks, death.marks.stroke1) == 1)
+		assert(MobClip.beating(death.marks, death.length - 0.5) < 0.02, "dark before the body fades")
+		assert(MobClip.beating({ step1 = 0 }, 1) == 0)
+	end,
+	["the stone is in his hand before it flies"] = function()
+		local marks = MobClipIndex.raw.thorn_golem.attack_boulder.marks
+		local attack = require("../src/shared/Data/Mobs").thorn_golem.attacks.boulder
+		assert(marks.grab < marks.release and marks.release < marks.hit1)
+		assert(attack.shot and math.abs(attack.hits[1] - marks.hit1) < 0.02)
+	end,
+	["the armour of the knots counts against the kind that strikes"] = function()
+		local source = fs.readFile("src/server/Services/MobService.luau")
+		assert(string.find(source, "Stats.of(character, mob.brain.kind).guard", 1, true))
+		assert(not string.find(source, "Stats.of(character).", 1, true))
+	end,
 	["the latest phase there is a body for is worn, none in the first"] = function()
 		local two = function(name)
 			return name == "phase2"

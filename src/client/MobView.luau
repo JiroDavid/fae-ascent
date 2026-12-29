@@ -19,6 +19,7 @@ local NightRules = require(Shared.Rules.NightSight)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -54,6 +55,8 @@ type View = {
 	yaw: number,
 	-- the clip that plays and the pose it took over from
 	clip: string,
+	-- what its marks set off (MobBeats)
+	beat: MobBeats.Moment,
 	-- the clip of the phase that lies over it, and how much of it shows on a body that a finisher moves
 	dress: string?,
 	worn: number,
@@ -181,18 +184,40 @@ end
 
 ---------------------------------------------------------------- shots
 
-type Shot = { part: BasePart, from: Vector3, velocity: Vector3, start: number, til: number, colour: Color3 }
+type Shot = {
+	part: BasePart,
+	from: Vector3,
+	velocity: Vector3,
+	start: number,
+	til: number,
+	colour: Color3,
+	last: Vector3,
+	-- a stone starts in the hand that threw it and comes onto its way from there
+	stone: boolean,
+	off: Vector3,
+	seen: number,
+}
 local shots: { Shot } = {}
 
-local function onShot(_: number, kind: string, attack: string, from: Vector3, velocity: Vector3, start: number)
+local function onShot(id: number, kind: string, attack: string, from: Vector3, velocity: Vector3, start: number)
 	local spec = Mobs[kind] and Mobs[kind].attacks[attack]
 	local shot = spec and spec.shot
 	if not shot then
 		return
 	end
 	Sfx.play("shot", { at = from })
-	local colour = MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
-	local part = Fx.neon(Vector3.one * shot.radius * 1.1, CFrame.new(from), colour, Enum.PartType.Ball)
+	local clip = MobClipIndex.get(kind, `attack_{attack}`)
+	local stone = clip ~= nil and clip.marks.grab ~= nil
+	local colour = if stone then MobBeats.STONE else MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
+	local across, now = shot.radius * 1.1, workspace:GetServerTimeNow()
+	local held = MobBeats.throw(id)
+	local part = held
+		or (
+			if stone
+				then MobBeats.stone(CFrame.new(from), across)
+				else Fx.neon(Vector3.one * across, CFrame.new(from), colour, Enum.PartType.Ball)
+		)
+	local at = from + velocity * math.max(now - start, 0)
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Position, b.Position = Vector3.new(0, shot.radius * 0.45, 0), Vector3.new(0, -shot.radius * 0.45, 0)
 	a.Parent, b.Parent = part, part
@@ -201,10 +226,18 @@ local function onShot(_: number, kind: string, attack: string, from: Vector3, ve
 	trail.Color, trail.FaceCamera = ColorSequence.new(colour), true
 	trail.Transparency = NumberSequence.new(0.35, 1)
 	trail.Parent = part
-	table.insert(
-		shots,
-		{ part = part, from = from, velocity = velocity, start = start, til = start + shot.life, colour = colour }
-	)
+	table.insert(shots, {
+		part = part,
+		from = from,
+		velocity = velocity,
+		start = start,
+		til = start + shot.life,
+		colour = colour,
+		last = from,
+		stone = stone,
+		off = if held then held:GetPivot().Position - at else Vector3.zero,
+		seen = now,
+	})
 end
 
 local solid = RaycastParams.new()
@@ -226,16 +259,24 @@ local function fly(now: number)
 	solid.FilterDescendantsInstances = filter
 	for i = #shots, 1, -1 do
 		local shot = shots[i]
-		local old = shot.part.Position
+		local old = shot.last
 		local at = shot.from + shot.velocity * math.max(now - shot.start, 0)
 		local wall = workspace:Raycast(old, at - old, solid)
 		local over = wall ~= nil or now > shot.til
 		for _, body in bodies do
 			over = over or (body - at).Magnitude < 2.6
 		end
-		shot.part.CFrame = CFrame.lookAlong(if wall then wall.Position else at, shot.velocity)
+		shot.last = at
+		local place = if wall then wall.Position else at + shot.off * math.max(1 - (now - shot.seen) / 0.2, 0)
+		local turn = if shot.stone then CFrame.Angles(-(now - shot.start) * 7, 0, 0) else CFrame.identity
+		shot.part:PivotTo(CFrame.lookAlong(place, shot.velocity) * turn)
 		if over then
-			Fx.sparks(shot.part.Position, shot.colour, 14, 18)
+			if shot.stone then
+				MobBeats.puff(place, 4.5, 14)
+				Sfx.play("slam", { at = place, volume = 0.8 })
+			else
+				Fx.sparks(place, shot.colour, 14, 18)
+			end
 			shot.part.Transparency = 1
 			Debris:AddItem(shot.part, 0.25)
 			table.remove(shots, i)
@@ -247,11 +288,13 @@ end
 
 local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart): View
 	local _, yaw = root.CFrame:ToEulerAnglesYXZ()
+	local body = MobBody.new(model:GetAttribute("Kind") :: string, model)
 	return {
 		id = id,
 		model = model,
 		data = data,
-		body = MobBody.new(model:GetAttribute("Kind") :: string, model),
+		body = body,
+		beat = { id = id, body = body, clip = "", marks = {}, length = 0, t = 0, floor = 0, held = false },
 		at = root.Position - Vector3.new(0, data.stand, 0),
 		yaw = yaw,
 		clip = "",
@@ -294,6 +337,7 @@ local function forget(model: Model)
 	if view then
 		unwarn(view, false)
 		MobHazard.forget(model)
+		MobBeats.forget(view.id)
 		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
 		views[model] = nil
@@ -406,7 +450,9 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			t = now + view.id * 0.7
 		end
 		pose = MobBody.sample(view.body, clip, MobClip.at(name, clip.length, t))
+		view.beat.marks, view.beat.length = clip.marks, clip.length
 	else
+		view.beat.marks = {}
 		local way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(look(n.push))
 		pose = wholeBody(MobPose.at({
 			state = n.state,
@@ -420,6 +466,7 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			seed = view.id * 1.3,
 		}, view.data.stand, view.data.radius))
 	end
+	view.beat.clip, view.beat.t = name, t
 	if dress then
 		pose = wear(view, pose, dress, now, 1)
 	end
@@ -569,6 +616,7 @@ local function step(
 		foot, pose = pair(view.model, view.body, foot, pose)
 	end
 	local paired = pose ~= own
+	view.beat.floor, view.beat.held = view.at.Y, paired
 	view.worn = math.clamp(view.worn + (if view.dress then dt else -dt) / DRESS, 0, 1)
 	local over = if paired and view.worn > 0 then dressOf(view) else nil
 	if over then
@@ -715,7 +763,7 @@ function MobView.start()
 		local now = workspace:GetServerTimeNow()
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local parts: { BasePart }, places: { CFrame } = {}, {}
-		local warnings = {}
+		local warnings, drawn = {}, {}
 		local night = NightSight.night()
 		for _, model in mobs:GetChildren() do
 			local id, kind = model:GetAttribute("Id"), model:GetAttribute("Kind")
@@ -743,6 +791,9 @@ function MobView.start()
 			if away < FAR then
 				swapped = swapped or detail(seen, away, low)
 				step(seen, root, now, dt, night, parts, places)
+				table.insert(drawn, seen.beat)
+			else
+				MobBeats.forget(seen.id)
 			end
 			if seen.data.boss then
 				MobHazard.edge(model, eye)
@@ -752,6 +803,9 @@ function MobView.start()
 			end
 		end
 		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+		for _, beat in drawn do
+			MobBeats.step(beat, now, dt)
+		end
 		MobWarn.edges(warnings, now)
 		MobHazard.step(now)
 		fly(now)

@@ -80,6 +80,11 @@ return {
 - A charge (`sweep`) has no hit mark: it needs `release`, and `recover` at `sweep.to`. Loop the gallop inside the clip.
 - `idle`, `walk` and `run` loop: the last key equals the first. `walk` and `run` need `stride` in marks: how many studs
   the body covers in one loop, so feet do not slide.
+- Marks that set something off (`client/MobBeats.luau`), only for a kind whose `walk` has `step1`: `step1` left foot and
+  `step2` right foot in `walk` and `run` (footfall, dust, a very small shake within 40 studs). `stroke1`, `stroke2` ... a
+  bell, a tone higher each time, and a brighter `Heart`. `grab` tears the stone out, it lies in `RightHand` until the shot
+  leaves at `hit1`. Dust under the fists needs no mark: it comes when `LeftHand` or `RightHand` goes into the ground.
+- `phase3` holds every joint that `phase2` holds, because only the latest one is worn.
 
 | Clip | Length | What |
 |---|---|---|

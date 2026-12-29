@@ -239,7 +239,7 @@ function Sfx.play(name: string, how: How?): boolean
 			silence(speaker)
 		end
 	end
-	local pitch = math.clamp((given.pitch or 1) * (1 + (roll() * 2 - 1) * cue.vary), 0.3, 3)
+	local pitch = math.clamp((given.pitch or 1) * (1 + (roll() * 2 - 1) * cue.vary), 0.12, 3)
 	local speakers: { Speaker } = {}
 	for _, one in layers do
 		local sound = SoundBanks[one.sound]

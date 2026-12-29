@@ -229,6 +229,20 @@ SoundMap.CUES = {
 		{ layer("stagger") },
 		{ far = 110, most = 2, gap = 0.1, stand = stand("chime", 0.5, 1.6) }
 	),
+	footfall = cue(
+		"World",
+		4,
+		"a great weight set down: the earth gives, a few small stones jump",
+		{ layer("slam", 0.5) },
+		{ near = 14, far = 100, most = 3, gap = 0.08, vary = 0.06, stand = stand("impact", 0.35, 0.45) }
+	),
+	toll = cue(
+		"World",
+		8,
+		"a deep bell inside a gate that rings on, every stroke a tone higher than the last",
+		{ layer("perfect") },
+		{ near = 30, far = 170, most = 6, gap = 0.1, vary = 0, stand = stand("chime", 0.6, 4) }
+	),
 	shot = cue("World", 6, "something wet leaves a throat at speed", { layer("shot", 0.8) }, { far = 110 }),
 
 	-- moving
