@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemy = require(Shared.Rules.Enemy)
@@ -16,6 +17,7 @@ local MobWire = require(Shared.Rules.MobWire)
 local Mobs = require(Shared.Data.Mobs)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -78,6 +80,9 @@ type View = {
 }
 
 local FAR = 230
+-- studs from the eye where an enemy takes its light meshes and where it gets the full ones back. Phones and low graphics
+-- have the light ones everywhere
+local LITE, FULL = 78, 70
 -- how the dead go: seconds until they fade and how long that takes. Soft ones collapse at double speed
 local FADE, SOFT_FADE, SOFT_PACE = { 0.9, 0.6 }, { 0.24, 0.16 }, 2
 -- a blow that takes all of its health jerks it this much further than one that hardly scratches it
@@ -535,6 +540,23 @@ local function step(view: View, root: BasePart, now: number, dt: number, parts: 
 	end
 end
 
+-- one body a frame at most, and never in the middle of an attack
+local function detail(view: View, away: number, low: boolean): boolean
+	local n = news[view.id]
+	if n and n.attack then
+		return false
+	end
+	local want = low or away > (if view.body.lite then FULL else LITE)
+	return MobBody.lite(view.body, want)
+end
+
+local function lowEnd(): boolean
+	local slider = GraphicsMode.robloxLevel()
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		or GraphicsMode.level == "Low"
+		or (slider >= 1 and slider <= 3)
+end
+
 ---------------------------------------------------------------- outside
 
 -- what an enemy is doing as far as this screen knows: a state of Rules/Enemy, or nil
@@ -615,7 +637,12 @@ function MobView.start()
 			news[id] = nil
 		end
 	end)
+	local low, asked = lowEnd(), 0
 	RunService.PreRender:Connect(function(dt)
+		local swapped = false
+		if os.clock() - asked > 2 then
+			low, asked = lowEnd(), os.clock()
+		end
 		local now = workspace:GetServerTimeNow()
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local parts: { BasePart }, places: { CFrame } = {}, {}
@@ -642,7 +669,9 @@ function MobView.start()
 				views[model] = view :: View
 			end
 			local seen = view :: View
-			if (seen.at - eye).Magnitude < FAR then
+			local away = (seen.at - eye).Magnitude
+			if away < FAR then
+				swapped = swapped or detail(seen, away, low)
 				step(seen, root, now, dt, parts, places)
 			end
 			if seen.data.boss then

@@ -26,6 +26,7 @@ export type Body = {
 	stand: number,
 	jointed: boolean,
 	squash: Vector3,
+	lite: boolean,
 }
 
 local MobBody = {}
@@ -53,6 +54,30 @@ local function mesh(name: string?): MeshPart?
 	local mobs = meshes and meshes:FindFirstChild("Mobs")
 	local found = name and mobs and mobs:FindFirstChild(name)
 	return if found and found:IsA("MeshPart") then found:Clone() else nil
+end
+
+-- the same parts with fewer than half the triangles (Data/CombatMeshes, <kind>_lite_<part>), for far away and phones.
+-- Says whether anything changed; a kind without light meshes keeps its full ones
+function MobBody.lite(body: Body, on: boolean): boolean
+	if not body.jointed or body.lite == on then
+		return false
+	end
+	body.lite = on
+	local changed = false
+	for name, piece in body.pieces do
+		local part = piece.part
+		local wanted = mesh(body.kind .. (if on then "_lite_" else "_") .. name)
+		if wanted and part:IsA("MeshPart") then
+			local size = part.Size
+			part:ApplyMesh(wanted)
+			part.Size = size
+			changed = true
+		end
+		if wanted then
+			wanted:Destroy()
+		end
+	end
+	return changed
 end
 
 local function ball(folder: Model, size: Vector3, colour: Color3, clear: number?): Piece
@@ -135,6 +160,7 @@ function MobBody.new(kind: string, model: Model): Body
 		stand = data.stand,
 		jointed = false,
 		squash = ONE,
+		lite = false,
 	}
 	if MobBody.ready(kind) then
 		body.jointed = true
