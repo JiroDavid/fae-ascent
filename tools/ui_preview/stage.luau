@@ -542,6 +542,8 @@ methods.GetPlayers = function()
 	return { services.Players.LocalPlayer }
 end
 methods.CreateEditableImage = function(_, options)
+	-- the published place does not allow them, so a scene can go without
+	assert(not scene.plain, "EditableImage is not accessible")
 	local size = options.Size
 	local pixels = buffer.create(size.X * size.Y * 4)
 	return {

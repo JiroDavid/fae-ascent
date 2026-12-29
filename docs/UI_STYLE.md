@@ -122,6 +122,19 @@ shows the key of the device in hand and leaves with a gold tick once the thing i
 on again after everything is learned starts over. Whoever already had a level or a finished quest starts with all of them learned. A new lesson goes to the end of
 `Lessons.ORDER`, its place there is its bit in the save attribute.
 
+## Minimap and map
+
+- Both are drawn from data of the built place, without uploads: `Rules/Chart` knows the ground every 8 studs, every tree
+  crown and every roof. `docs/WORLDGRID.md` says how to renew it.
+- The minimap (`MapImage`) is plain frames. The published place does not allow editable images, so nothing may need them.
+  Ground in soft rows, then trails and Aster's wall, crowns, roofs. Giants are nearly clear, people live under them.
+- The colours of an island are in `MapImage` (minimap) and `IslandMap` (paper of the big map). Path is always the
+  lightest tone, crowns the darkest green, roofs the colour of the race.
+- `Rules/Marks` is the one list of places for both: fields with a border (red hunts, two lines for a boss, green gathers),
+  ferry and camp signs, halls, and a gold stone for whoever has a quest (`!`) or owes a pay (tick). `MapStamp` draws them.
+  A new sort of place goes there, never into only one of the two.
+- A ferry sign turns gold when the quest leads there.
+
 ## Modules
 
 - `Theme` colours, faces and shapes. `UiGlyph` icons. `Screens` sheets and tabs, one open at a time.

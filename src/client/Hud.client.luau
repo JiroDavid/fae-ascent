@@ -14,6 +14,7 @@ local Map = require(Shared.Data.MapLayout)
 local Races = require(Shared.Data.Races)
 local Guide = require(Shared.Rules.Guide)
 local HudLayout = require(Shared.Rules.HudLayout)
+local Marks = require(Shared.Rules.Marks)
 local Flinch = require(Shared.Rules.Flinch)
 local Place = require(Shared.Rules.Place)
 local Route = require(Shared.Rules.Route)
@@ -21,6 +22,7 @@ local Progression = require(Shared.Rules.Progression)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
+local MapStamp = require(script.Parent:WaitForChild("MapStamp"))
 
 local player = Players.LocalPlayer
 local make = Theme.make
@@ -207,6 +209,25 @@ local rim = make("Frame", {
 }, chart)
 Theme.border(rim, Theme.panel, 1.2)
 local scroll = MapImage.minimap(clip, SCALE, SIZE)
+-- fields, ferries and camps. They move as one, so a step costs a single write
+local marks = make("Frame", { Name = "Marks", BackgroundTransparency = 1, ZIndex = 2 }, clip)
+local signs: { { mark: Marks.Mark, reach: number, frame: Frame } } = {}
+for _, mark in Marks.places do
+	local at = UDim2.fromOffset(mark.x * SCALE, mark.z * SCALE)
+	local across = if mark.r then mark.r * 2 * SCALE else 18
+	local frame = if mark.r
+		then MapStamp.field(marks, mark.kind, at, across, 1)
+		else MapStamp.sign(marks, mark.kind, at, across, 2)
+	if frame then
+		frame.Visible = false
+		table.insert(signs, { mark = mark, reach = VIEW + across / SCALE / 2, frame = frame })
+	end
+end
+-- the gold sign lies over the dark one when it is where you are sent
+local goalSign: Frame? = nil
+local goalMark: Marks.Mark? = nil
+local givers: { Marks.Giver } = {}
+local giverStones: { Frame } = {}
 local north = Theme.diamond(chart, UDim2.new(0.5, 0, 0, 2), 22, Theme.night, 4)
 Theme.border(north, Theme.panel, 1.2)
 local northLetter = Theme.text(chart, {
@@ -411,6 +432,21 @@ local function replan()
 	goal = if Features.Quests then Guide.target(character, root.Position.X, root.Position.Z) else nil
 	path = if goal then Route.find(root.Position.X, root.Position.Z, goal.x, goal.z) else {}
 	-- the place markers leave the quest destination to the quest beacon
+	local mark = if goal then Marks.signAt(goal.x, goal.z) else nil
+	for _, giver in givers do
+		if goal and giver.x == goal.x and giver.z == goal.z then
+			mark = nil
+		end
+	end
+	if mark ~= goalMark then
+		if goalSign then
+			goalSign:Destroy()
+		end
+		goalMark = mark
+		goalSign = if mark
+			then MapStamp.sign(marks, mark.kind, UDim2.fromOffset(mark.x * SCALE, mark.z * SCALE), 18, 3, true)
+			else nil
+	end
 	player:SetAttribute("Goal", if goal then Vector3.new(goal.x, 0, goal.z) else nil)
 end
 
@@ -418,6 +454,15 @@ local lastLevel: number? = nil
 local levelUntil = 0
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	character = snapshot.character
+	givers = if Features.Quests then Marks.givers(snapshot.character) else {}
+	for _, stone in giverStones do
+		stone:Destroy()
+	end
+	table.clear(giverStones)
+	for _, giver in givers do
+		local at = UDim2.fromOffset(giver.x * SCALE, giver.z * SCALE)
+		table.insert(giverStones, MapStamp.giver(marks, at, 17, 4, giver.ready, giver.beside))
+	end
 	local p = snapshot.character :: Progression.Profile
 	levelText.Text = tostring(p.level)
 	local ratio = math.clamp(p.xp / Progression.xpToNext(p.level), 0, 1)
@@ -490,6 +535,7 @@ RunService.PreRender:Connect(function(dt: number)
 	end
 	local position, look = root.Position, root.CFrame.LookVector
 	scroll(position.X, position.Z)
+	marks.Position = UDim2.new(0.5, -position.X * SCALE, 0.5, -position.Z * SCALE)
 	me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 
 	setHealth(hum.Health / math.max(hum.MaxHealth, 1), dt)
@@ -568,8 +614,21 @@ RunService.PreRender:Connect(function(dt: number)
 				table.insert(mobs, body.Position)
 			end
 		end
-		for _, spot in Map.npcs do
-			table.insert(npcs, Vector3.new(spot[1], 0, spot[2]))
+		for id, spot in Map.npcs do
+			local stone = Marks.signAt(spot[1], spot[2]) ~= nil
+			for _, giver in givers do
+				stone = stone or giver.npc == id
+			end
+			if not stone then
+				table.insert(npcs, Vector3.new(spot[1], 0, spot[2]))
+			end
+		end
+		for _, sign in signs do
+			local near = math.abs(sign.mark.x - position.X) < sign.reach
+				and math.abs(sign.mark.z - position.Z) < sign.reach
+			if sign.frame.Visible ~= near then
+				sign.frame.Visible = near
+			end
 		end
 		for _, other in Players:GetPlayers() do
 			local body = other ~= player
@@ -593,7 +652,13 @@ RunService.PreRender:Connect(function(dt: number)
 			shown = shown.Unit * reach
 		end
 		goalDot.Position = UDim2.fromOffset(SIZE / 2 + shown.X, SIZE / 2 + shown.Y)
-		goalDot.Visible = true
+		-- the stone of the person you are sent to is the goal already
+		local close = distance * SCALE < reach
+		local met = goalMark ~= nil and close
+		for _, giver in givers do
+			met = met or (giver.x == goal.x and giver.z == goal.z and close)
+		end
+		goalDot.Visible = not met
 		beacon.Position = Vector3.new(goal.x, floorAt(goal.x, goal.z), goal.z)
 		boardText.Text = `{goal.label}\n{math.floor(distance * 0.28)} m`
 		board.Enabled = distance > 14

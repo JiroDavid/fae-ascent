@@ -220,6 +220,37 @@ screen("map", "Map")
 screen("map_elder", "Map", function(stage)
 	stage.tap("Elderwood")
 end)
+screen("map_forge", "Map", function(stage)
+	stage.tap("Forge")
+end)
+screen("map_moon", "Map", function(stage)
+	stage.tap("Moonmere")
+end)
+for _, name in { "map", "map_elder", "map_forge", "map_moon" } do
+	local plain = table.clone(scenes.list[name])
+	plain.plain = true
+	scenes.list[name .. "_plain"] = plain
+end
+-- the minimap at one place of every sort, on every island
+for name, at in
+	{
+		mini_plaza = { 300, 60 },
+		mini_meadow = { -950, -330 },
+		mini_ridge = { -5913, -530 },
+		mini_woods = { -4760, 800 },
+		mini_cloister = { -6740, 120 },
+		mini_hollow = { -6190, 350 },
+		mini_town = { -5272, 800 },
+		mini_elderdock = { -4300, 5 },
+		mini_forgedock = { 1610, -3110 },
+		mini_forge = { 1900, -3560 },
+		mini_quarry = { 2500, -3290 },
+		mini_harbour = { 2140, 5200 },
+		mini_lake = { 2430, 3660 },
+	}
+do
+	scenes.list[name] = { scripts = { "Hud" }, attributes = FIGHT, at = at, act = send }
+end
 screen("menu", "Menu")
 screen("settings", "Menu", function(stage)
 	stage.tap("Settings")

@@ -8,10 +8,10 @@ local WorldSample = {}
 local CELL = 16
 -- the box around each island: x from, x to, z from, z to. Widen one when its island grows past it
 WorldSample.BOXES = {
-	Aster = { -1720, 1272, -660, 716 },
-	Elderwood = { -6856, -4168, -1336, 1336 },
-	Forge = { 900, 3796, -5884, -2940 },
-	Moonmere = { 700, 3900, 2876, 5820 },
+	Aster = { -1800, 1400, -660, 716 },
+	Elderwood = { -6888, -4168, -1336, 1336 },
+	Forge = { 436, 4116, -6348, -2796 },
+	Moonmere = { 524, 3964, 2876, 5820 },
 } :: { [string]: { number } }
 
 local ROCK, PATH, ROOF, TREE, WATER = 1, 2, 3, 4, 5

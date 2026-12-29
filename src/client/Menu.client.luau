@@ -13,11 +13,13 @@ local GraphicsRules = require(Shared.Rules.Graphics)
 local Controls = require(Shared.Data.Controls)
 local Lessons = require(Shared.Rules.Lessons)
 local Look = require(Shared.Rules.Look)
+local Marks = require(Shared.Rules.Marks)
 local Progression = require(Shared.Rules.Progression)
 local Net = require(Shared.Net)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local IslandMap = require(script.Parent:WaitForChild("IslandMap"))
+local MapStamp = require(script.Parent:WaitForChild("MapStamp"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
@@ -307,51 +309,41 @@ end)
 Screens.stop("Menu", menu.window)
 
 ---------------------------------------------------------------- map
-type Spot = { name: string, about: string, x: number, z: number, small: boolean?, colour: Color3, area: string? }
+type Spot = {
+	kind: Marks.Kind,
+	name: string,
+	about: string,
+	x: number,
+	z: number,
+	small: boolean?,
+	-- signs speak for themselves, the other places are numbered
+	number: number,
+	colour: Color3,
+	area: string?,
+	r: number?,
+}
 local spots: { { Spot } } = {}
 for i in IslandMap.VIEWS do
 	spots[i] = {}
 end
-local areaIds: { string } = {}
-for id in Map.areas do
-	-- the city is the sheet itself, not a place on it
-	if id ~= "town" then
-		table.insert(areaIds, id)
+local numbered: { number } = {}
+for _, entry in Marks.places do
+	local i = IslandMap.viewAt(entry.x, entry.z)
+	if entry.kind ~= "dock" and entry.kind ~= "camp" then
+		numbered[i] = (numbered[i] or 0) + 1
 	end
-end
--- hunting grounds by level, then quiet places by name
-local function firstLevel(id: string): number
-	return tonumber(string.match(Map.areas[id].levels or "", "^%d+")) or 1000
-end
-table.sort(areaIds, function(a, b)
-	local first, second = firstLevel(a), firstLevel(b)
-	return if first == second then Map.areas[a].name < Map.areas[b].name else first < second
-end)
-for _, id in areaIds do
-	local area = Map.areas[id]
-	table.insert(spots[IslandMap.viewAt(area.x, area.z)], {
-		name = area.name,
-		about = if area.boss
-			then `Boss, level {area.levels}`
-			elseif area.levels then `Enemies, level {area.levels}`
-			else "Gathering, safe",
-		x = area.x,
-		z = area.z,
-		colour = if area.levels then Theme.danger else Theme.good,
-		area = id,
+	table.insert(spots[i], {
+		number = numbered[i] or 0,
+		kind = entry.kind,
+		name = entry.name,
+		about = entry.about,
+		x = entry.x,
+		z = entry.z,
+		small = entry.kind == "hall",
+		colour = MapStamp.colour(entry.kind),
+		area = entry.area,
+		r = entry.r,
 	})
-end
-for _, dock in Map.docks do
-	table.insert(
-		spots[IslandMap.viewAt(dock.x, dock.z)],
-		{ name = dock.name, about = "Ferry", x = dock.x, z = dock.z, colour = Theme.ink }
-	)
-end
-for _, hall in Map.halls do
-	table.insert(
-		spots[IslandMap.viewAt(hall.x, hall.z)],
-		{ name = hall.name, about = "", x = hall.x, z = hall.z, small = true, colour = Theme.ink }
-	)
 end
 
 local map = Screens.sheet(gui, "Map", Vector2.new(960, 640))
@@ -381,9 +373,16 @@ local shownView = 1
 local found: { [string]: boolean } = {}
 local me: Frame? = nil
 local goal: Frame? = nil
+local giverStones: { Frame } = {}
 
-local function marker(parent: Instance, view: IslandMap.View, spot: Spot, number: number)
+local function marker(parent: Instance, view: IslandMap.View, spot: Spot)
 	local at = IslandMap.at(view, spot.x, spot.z)
+	if spot.r then
+		MapStamp.field(parent, spot.kind, at, spot.r / view.span * side, 2)
+	end
+	if MapStamp.sign(parent, spot.kind, at, if map.compact then 18 else 24, 3) then
+		return
+	end
 	if map.compact and spot.small then
 		-- eight numbers in one street would lie on top of each other
 		Theme.border(Theme.diamond(parent, at, 9, spot.colour, 2), Theme.light, 1)
@@ -395,7 +394,7 @@ local function marker(parent: Instance, view: IslandMap.View, spot: Spot, number
 		AnchorPoint = CENTRE,
 		Position = at,
 		Size = UDim2.fromOffset(24, 18),
-		Text = tostring(number),
+		Text = tostring(spot.number),
 		TextColor3 = Theme.light,
 		TextSize = if across > 20 then 15 else 13,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -414,64 +413,91 @@ local function openBoard(i: number)
 		ClipsDescendants = true,
 		Size = UDim2.fromScale(1, 1),
 	}, boardFrame)
-	IslandMap.draw(make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, board), view)
-	for number, spot in spots[i] do
-		marker(board, view, spot, number)
+	IslandMap.draw(make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, board), view, side)
+	for _, spot in spots[i] do
+		marker(board, view, spot)
 	end
 	boards[i] = board
 end
 
+-- one line of the key. The stone is filled in by the caller
+local function keyLine(order: number, name: string, about: string, tone: Color3, warn: boolean): Frame
+	local told = about ~= ""
+	local line = make("Frame", {
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, if told then 40 else 28),
+	}, key)
+	Theme.text(line, {
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -40, 0, if told then 21 else 28),
+		Text = name,
+		TextColor3 = tone,
+		TextSize = 16,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	if told then
+		Theme.text(line, {
+			FontFace = Theme.BODY,
+			Position = UDim2.fromOffset(40, 20),
+			Size = UDim2.new(1, -40, 0, 18),
+			Text = about,
+			TextColor3 = if warn then Theme.danger else Theme.soft,
+			TextSize = 14,
+		})
+	end
+	return line
+end
+
+local STONE = UDim2.new(0, 16, 0.5, 0)
 local function writeKey()
 	Rows.clear(key)
+	for _, stone in giverStones do
+		stone:Destroy()
+	end
+	table.clear(giverStones)
+	local view = IslandMap.VIEWS[shownView]
+	local p = character
+	for i, giver in if Features.Quests and p then Marks.givers(p) else {} do
+		if IslandMap.viewAt(giver.x, giver.z) == shownView then
+			local about = if giver.ready then "Your pay is waiting" else "Has a quest for you"
+			MapStamp.giver(keyLine(i - 100, giver.name, about, Theme.ink, false), STONE, 28, 1, giver.ready)
+			local at = IslandMap.at(view, giver.x, giver.z)
+			local across = if map.compact then 18 else 24
+			table.insert(giverStones, MapStamp.giver(boardFrame, at, across, 6, giver.ready, giver.beside))
+		end
+	end
 	local known, all = 0, 0
-	for number, spot in spots[shownView] do
+	for order, spot in spots[shownView] do
 		local seen = spot.area == nil or found[spot.area] == true
 		if spot.area then
 			all += 1
 			known += if seen then 1 else 0
 		end
-		local told = spot.about ~= ""
-		local line = make("Frame", {
-			BackgroundTransparency = 1,
-			LayoutOrder = number,
-			Size = UDim2.new(1, 0, 0, if told then 40 else 28),
-		}, key)
-		local plain = map.compact and spot.small == true
-		Theme.diamond(
-			line,
-			UDim2.new(0, 16, 0.5, 0),
-			if plain then 11 else 28,
-			if seen then spot.colour else Theme.soft
+		local line = keyLine(
+			order,
+			if seen then spot.name else "Not found yet",
+			spot.about,
+			if seen then Theme.ink else Theme.soft,
+			spot.colour == Theme.danger
 		)
-		Theme.text(line, {
-			AnchorPoint = CENTRE,
-			Position = UDim2.new(0, 16, 0.5, 0),
-			Size = UDim2.fromOffset(28, 18),
-			Text = if plain then "" else tostring(number),
-			TextColor3 = Theme.light,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			ZIndex = 2,
-		})
-		Theme.text(line, {
-			Position = UDim2.fromOffset(40, 0),
-			Size = UDim2.new(1, -40, 0, if told then 21 else 28),
-			Text = if seen then spot.name else "Not found yet",
-			TextColor3 = if seen then Theme.ink else Theme.soft,
-			TextSize = 16,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		if told then
+		if not MapStamp.sign(line, spot.kind, STONE, 28, 1) then
+			local plain = map.compact and spot.small == true
+			Theme.diamond(line, STONE, if plain then 11 else 28, if seen then spot.colour else Theme.soft)
 			Theme.text(line, {
-				FontFace = Theme.BODY,
-				Position = UDim2.fromOffset(40, 20),
-				Size = UDim2.new(1, -40, 0, 18),
-				Text = spot.about,
-				TextColor3 = if spot.colour == Theme.danger then Theme.danger else Theme.soft,
-				TextSize = 14,
+				AnchorPoint = CENTRE,
+				Position = STONE,
+				Size = UDim2.fromOffset(28, 18),
+				Text = if plain then "" else tostring(spot.number),
+				TextColor3 = Theme.light,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 2,
 			})
 		end
 	end
-	tally.Text = if all > 0 then `{known} of {all} places found` else "Nothing hunts here"
+	tally.Text = if all > 0
+		then `{known} of {all} {if all == 1 then "place" else "places"} found`
+		else "Nothing hunts here"
 end
 
 local showTab: (number) -> ()

@@ -183,6 +183,17 @@ local DRAW: { [string]: (Instance, Color3, Color3) -> () } = {
 		bar(parent, 4.5, -3, 6, 8, 0, colour)
 		bar(parent, -4, -1, 4, 5, 0, colour)
 	end,
+	camp = function(parent, colour, back)
+		bar(parent, -4.6, 1, 3, 18, 30, colour)
+		bar(parent, 4.6, 1, 3, 18, -30, colour)
+		bar(parent, 0, 8.4, 21, 2.6, 0, colour)
+		bar(parent, 0, 2.5, 7, 7, 45, colour)
+		bar(parent, 0, 5, 3.4, 6, 0, back)
+	end,
+	call = function(parent, colour)
+		bar(parent, 0, -4, 5, 14, 0, colour)
+		bar(parent, 0, 8, 5, 5, 0, colour)
+	end,
 	left = function(parent, colour)
 		bar(parent, 0, -4, 3, 13, 45, colour)
 		bar(parent, 0, 4, 3, 13, -45, colour)
