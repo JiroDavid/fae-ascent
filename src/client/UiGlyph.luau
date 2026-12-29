@@ -219,6 +219,43 @@ local DRAW: { [string]: (Instance, Color3, Color3) -> () } = {
 			disc(parent, x * 5 - 2, -6, 7, colour)
 		end
 	end,
+	-- low and wide with a saucer, and steam over it
+	teacup = function(parent, colour, back)
+		ring(parent, 8, 1, 8, 2.2, colour)
+		local cup = bar(parent, -1, 2, 16, 10, 0, colour)
+		make("UICorner", { CornerRadius = UDim.new(0.45, 0) }, cup)
+		bar(parent, -1, -1.5, 16, 4, 0, colour)
+		bar(parent, -1, 9, 20, 2.2, 0, colour)
+		bar(parent, -4, -7.5, 1.8, 5, 14, colour)
+		bar(parent, 2, -7.5, 1.8, 5, 14, colour)
+		bar(parent, -1, -0.8, 11, 1.4, 0, back)
+	end,
+	goblet = function(parent, colour, back)
+		local cup = bar(parent, 0, -4, 13, 13, 0, colour)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, cup)
+		bar(parent, 0, -8, 13, 5, 0, colour)
+		bar(parent, 0, 5, 2.4, 8, 0, colour)
+		bar(parent, 0, 9.5, 11, 2.2, 0, colour)
+		bar(parent, 0, -6.5, 8.5, 1.4, 0, back)
+	end,
+	bowl = function(parent, colour, back)
+		local bowl = bar(parent, 0, 3, 20, 12, 0, colour)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, bowl)
+		bar(parent, 0, -1, 20, 5, 0, colour)
+		bar(parent, 0, 9, 9, 2.4, 0, colour)
+		bar(parent, 0, 0.5, 15, 1.4, 0, back)
+		for x = -1, 1 do
+			bar(parent, x * 5, -7.5, 1.8, 5, 14, colour)
+		end
+	end,
+	bread = function(parent, colour, back)
+		local loaf = bar(parent, 0, 1, 22, 13, 0, colour)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, loaf)
+		bar(parent, 0, 5, 20, 5, 0, colour)
+		for x = -1, 1 do
+			bar(parent, x * 5.5, 0, 1.6, 6.5, 24, back)
+		end
+	end,
 	eclipse = function(parent, colour, back)
 		ring(parent, 0, 0, 20, 2, colour)
 		disc(parent, 0, 0, 11, colour)

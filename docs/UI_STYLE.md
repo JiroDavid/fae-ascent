@@ -204,3 +204,9 @@ What the player reads is short and plain, checked by `tests/words.spec.luau`.
 - B closes and stands on the cross, L1 and R1 go to the next window. The scene `pad` of the preview walks through all of it
 - pictures and names of pad buttons come from `PadSign` (RB on Xbox, R1 on PlayStation), a finger gets none
 - on a television (`GuiService:IsTenFootInterface`) `Theme.screen` keeps 5% free on every side and `Theme.view` is the size without it
+
+## Counters
+
+- each part of a price answers for itself (`Rules/Counter.costs`): tick and ink for what is there, cross and red for what is missing, missing first
+- a counter answers: the button says Bought or Made for 0.38 s and can be pressed again meanwhile, the picture jumps, the coins run (`Purse`). With Effects off or Reduced Motion nothing moves, the word stays
+- a picture of a weapon stands as far away as `Rules/PictureFit` says for its frame, also while it turns

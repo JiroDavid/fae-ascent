@@ -4,6 +4,7 @@
 -- means: strike it now, before it is done
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Mobs = require(Shared.Data.Mobs)
@@ -184,6 +185,11 @@ function MobWarn.edges(list: { Warning }, now: number)
 				y = 1
 			end
 			local wide, high = view.X / 2 - EDGE, view.Y / 2 - EDGE
+			if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+				-- most likely a television, which may hide 5% on every side. 22 is half of a large diamond
+				wide = math.min(wide, view.X * 0.45 - 22)
+				high = math.min(high, view.Y * 0.45 - 22)
+			end
 			local k = math.min(wide / math.max(math.abs(x), 1e-6), high / math.max(math.abs(y), 1e-6))
 			arrow.Position = UDim2.fromOffset(view.X / 2 + x * k, view.Y / 2 + y * k)
 			local beat = if warning.blow - now < 0.2 then 30 else 20

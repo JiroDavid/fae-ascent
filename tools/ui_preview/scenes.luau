@@ -297,6 +297,65 @@ for name, npc in { talk = "elf_weaver", smith = "blacksmith", shop = "cook" } do
 	}
 end
 
+-- the counter answers: the button says so, can be pressed again meanwhile, and says its own word again
+for name, plan in
+	{
+		bought = { "cook", "Buy", "Bought", "Carrot", "carrot" },
+		made = { "elf_weaver", "Make", "Made", "", "" },
+	}
+do
+	scenes.list[name] = {
+		scripts = ALL,
+		attributes = FIGHT,
+		act = function(stage)
+			local coins, extra = 1031, 0
+			local function snapshot()
+				send(stage, function(p)
+					p.level = 9
+					p.coins = coins
+					for _, item in { "fae_dust", "wolf_pelt", "wendigo_antler", "briar_seed", "carrot", "oni_horn" } do
+						p.inventory[item] = 9
+					end
+					if name == "bought" then
+						p.inventory.carrot = 9 + extra
+					else
+						p.weapon.upgrade = extra
+					end
+				end)
+			end
+			snapshot()
+			stage.remote("Dialogue").OnClientEvent:Fire(plan[1])
+			stage.wait(0.1)
+			stage.tap(plan[2])
+			stage.wait(0.1)
+			local function button()
+				for _, o in stage.gui:GetDescendants() do
+					if o:IsA("TextButton") and o.Name == plan[2] and o.Active and o.Text ~= plan[2] then
+						return o
+					end
+				end
+				return nil
+			end
+			for time = 1, 2 do
+				for _, o in stage.gui:GetDescendants() do
+					if o:IsA("TextButton") and o.Name == plan[2] and o.Active and o.Parent.Parent.Name == "List" then
+						o.Activated:Fire()
+						break
+					end
+				end
+				extra, coins = time, coins - 40
+				snapshot()
+				local b = button()
+				assert(b and b.Text == plan[3], `the button does not say {plan[3]}`)
+			end
+			if name == "made" then
+				stage.wait(0.6)
+				assert(not button(), "the button keeps its answer")
+			end
+		end,
+	}
+end
+
 -- what a keeper sells or makes, with the last row open: render.py warns about words that are cut off
 for _, npc in { "blacksmith", "elf_weaver", "cook", "tamsin", "selune" } do
 	for _, page in { "Buy", "Make" } do
@@ -339,18 +398,23 @@ scenes.list.drinks = {
 		local rows = {}
 		for _, id in { "ember_ale", "runewine", "hot_broth", "dewleaf_tea" } do
 			local drink = stage.shared("Data/Drinks")[id]
-			table.insert(
-				rows,
-				{
-					id = id,
-					name = drink.name,
-					price = drink.price,
-					heal = drink.heal,
-					text = drink.text,
-					kind = drink.kind,
-				}
-			)
+			table.insert(rows, {
+				id = id,
+				name = drink.name,
+				price = drink.price,
+				heal = drink.heal,
+				text = drink.text,
+				kind = drink.kind,
+			})
 		end
+		table.insert(rows, {
+			id = "round",
+			name = "A Round for the House",
+			price = 60,
+			heal = 0,
+			text = "For everybody here: 5% more damage dealt, 3% less damage taken, for 8 minutes",
+			kind = "drink",
+		})
 		stage.remote("DrinkMenu").OnClientEvent:Fire(counter, rows)
 		stage.wait(0.1)
 	end,

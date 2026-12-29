@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Counter = require(ReplicatedStorage.Shared.Rules.Counter)
+local Purse = require(script.Parent:WaitForChild("Purse"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -19,6 +21,11 @@ local resultEvent = Net.event("DrinkResult")
 local gui = Theme.screen("Drinks", 6)
 local sheet = Screens.sheet(gui, "What will it be?", Vector2.new(600, 440))
 local list = Rows.list(sheet.body, UDim2.new(), UDim2.new(1, 8, 1, 0), sheet.size.X - 6)
+
+local purse = Purse.new(sheet)
+Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot: any)
+	purse(snapshot.character.coins)
+end)
 
 local counter: BasePart? = nil
 -- Screens closes it too: when the player walks off, is hit or falls
@@ -46,9 +53,10 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 		local made = Rows.add(list, i, {
 			title = tostring(row.name),
 			about = if row.text then tostring(row.text) else nil,
+			whole = true,
 			note = `{row.price} coins, restores {row.heal} health`,
 			item = if Items[id] then id else nil,
-			glyph = if row.kind == "food" then "health" else "cup",
+			glyph = Counter.vessel(tostring(row.name), row.kind == "food"),
 			button = "Buy",
 			act = function()
 				if counter then

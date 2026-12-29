@@ -21,6 +21,7 @@ local Recipes = require(Shared.Data.Recipes)
 local Shops = require(Shared.Data.Shops)
 local Boons = require(Shared.Data.Boons)
 local NpcLines = require(Shared.Data.NpcLines)
+local Counters = require(Shared.Rules.Counter)
 local Crafting = require(Shared.Rules.Crafting)
 local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
@@ -30,6 +31,7 @@ local Tips = require(Shared.Rules.Tips)
 local Acts = require(script.Parent:WaitForChild("Acts"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
+local Purse = require(script.Parent:WaitForChild("Purse"))
 local Rows = require(script.Parent:WaitForChild("Rows"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -49,7 +51,7 @@ type Counter = {
 	shop: string?,
 	sheet: Screens.Sheet,
 	words: TextLabel,
-	purse: TextLabel,
+	purse: (coins: number) -> (),
 	list: ScrollingFrame,
 	pages: { Page },
 	page: Page,
@@ -63,6 +65,30 @@ type Counter = {
 }
 local counters: { [string]: Counter } = {}
 local talking: Counter? = nil
+
+-- what was asked for at the counter, and the answer the button gives once it has come. `have` grows by it
+type Asked = {
+	key: string,
+	id: string,
+	word: string,
+	have: (Progression.Profile) -> number,
+	before: number,
+	till: number,
+}
+local wish: Asked? = nil
+local said: { key: string, id: string, word: string, till: number, fresh: boolean }? = nil
+
+local function ask(p: Progression.Profile, key: string, id: string, word: string, have: (Progression.Profile) -> number)
+	wish = { key = key, id = id, word = word, have = have, before = have(p), till = os.clock() + 3 }
+end
+
+local function answerFor(key: string): any
+	local now = said
+	if not now or now.key ~= key or now.till <= os.clock() then
+		return nil
+	end
+	return { word = now.word, left = now.till - os.clock(), fresh = now.fresh }
+end
 
 -- the weapons of other races would only make the list long
 local function offered(p: Progression.Profile, id: string): boolean
@@ -80,13 +106,10 @@ end
 
 local function recipeRow(p: Progression.Profile, id: string): Rows.Row
 	local recipe = Recipes[id]
-	local cost = {}
-	for item, n in recipe.cost do
-		table.insert(cost, `{Items[item].name} {math.min(p.inventory[item] or 0, n)}/{n}`)
-	end
-	table.sort(cost)
-	table.insert(cost, `{recipe.coins} coins`)
-	local made = recipe.makes and Items[recipe.makes]
+	local makes = recipe.makes
+	local made = makes and Items[makes]
+	local key = makes or "upgrade"
+	local done = makes ~= nil and Crafting.owned(p, makes)
 	local held = Items[p.weapon.id]
 	local ready = Crafting.refuse(p, id) == nil
 	return {
@@ -95,12 +118,18 @@ local function recipeRow(p: Progression.Profile, id: string): Rows.Row
 			then `You need level {made.level} to use it`
 			elseif made then made.description
 			else "Your weapon gets stronger",
-		note = table.concat(cost, ", "),
-		noteColour = if ready then Theme.good else Theme.danger,
-		item = if made then recipe.makes else p.weapon.id,
+		costs = if done then nil else Counters.costs(p, id),
+		note = if done then "You own this" else nil,
+		noteColour = Theme.good,
+		own = if makes and not Crafting.single(makes) then Counters.owned(p, makes) else nil,
+		answer = answerFor(key),
+		item = makes or p.weapon.id,
 		button = "Make",
 		act = if ready
 			then function()
+				ask(p, key, id, "Made", function(now)
+					return if makes then Counters.owned(now, makes) else now.weapon.upgrade
+				end)
 				Net.event("Craft"):FireServer(id)
 				Acts.ask("forge")
 			end
@@ -199,13 +228,15 @@ function pages.Buy(c, p, add)
 		local pays = p.coins >= ware.price
 		add({
 			title = item.name,
-			about = item.description,
+			about = Counters.about(ware.item),
 			note = if owned
 				then "You own this"
 				elseif pays and boon then `{ware.price} coins. {boon.words} for {boon.kills} enemies or one boss`
 				elseif pays then `{ware.price} coins`
-				else `{ware.price} coins, you have {p.coins}`,
+				else `{ware.price} coins, {ware.price - p.coins} short`,
 			noteColour = if owned then Theme.good elseif pays then Theme.ink else Theme.danger,
+			own = if Crafting.single(ware.item) then nil else Counters.owned(p, ware.item),
+			answer = answerFor(ware.item),
 			item = ware.item,
 			button = if worn then "Take off" elseif keepsake then "Put on" elseif owned then "Owned" else "Buy",
 			act = if keepsake
@@ -213,6 +244,9 @@ function pages.Buy(c, p, add)
 					Net.event("WearKeepsake"):FireServer(ware.item)
 				end
 				elseif pays and not owned then function()
+					ask(p, ware.item, ware.item, "Bought", function(now)
+						return Counters.owned(now, ware.item)
+					end)
 					Net.event("ShopBuy"):FireServer(shopId, ware.item, 1)
 				end
 				else nil,
@@ -250,7 +284,10 @@ end
 function pages.Make(c, p, add)
 	local recipes = {}
 	for id, recipe in Recipes do
-		if recipe.npc == c.npc and offered(p, id) then
+		-- what was made a moment ago stays until its button has said so
+		local now = said
+		local fresh = now ~= nil and now.id == id and recipe.makes ~= nil and answerFor(now.key) ~= nil
+		if recipe.npc == c.npc and (fresh or offered(p, id)) then
 			table.insert(recipes, id)
 		end
 	end
@@ -281,7 +318,7 @@ local function show()
 	if not (p and c) then
 		return
 	end
-	c.purse.Text = `{p.coins} coins`
+	c.purse(p.coins)
 	local at = c.list.CanvasPosition
 	Rows.clear(c.list)
 	local order = 0
@@ -324,6 +361,9 @@ local function show()
 		end
 	end)
 	c.tops = tops
+	if said then
+		said.fresh = false
+	end
 	-- the list begins under what is said, and the sheet ends under the list
 	local size = c.words.TextSize
 	local lines = math.max(1, math.ceil(#c.words.Text * size * 0.42 / (c.sheet.size.X - 4)))
@@ -378,14 +418,7 @@ local function counterOf(npc: string): Counter
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		}),
-		purse = Theme.text(sheet.head, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -40, 0, 0),
-			Size = UDim2.new(0, 100, 1, -8),
-			TextColor3 = Theme.soft,
-			TextSize = 16,
-			TextXAlignment = Enum.TextXAlignment.Right,
-		}),
+		purse = Purse.new(sheet),
 		list = Rows.list(sheet.body, UDim2.fromOffset(0, high + 4), UDim2.new(1, 8, 1, -high - 4), sheet.size.X - 6),
 		pages = list,
 		page = "Talk",
@@ -607,11 +640,27 @@ local function refresh()
 end
 
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
-	character = snapshot.character
+	local now: Progression.Profile = snapshot.character
+	character = now
+	local open = wish
+	if open and open.till < os.clock() then
+		wish = nil
+	elseif open and open.have(now) > open.before then
+		-- it stays open: whoever pressed twice gets two answers
+		open.before = open.have(now)
+		said = { key = open.key, id = open.id, word = open.word, till = os.clock() + Purse.TIME, fresh = true }
+		if Recipes[open.id] and open.key ~= "upgrade" then
+			-- the row of a thing one can only have once goes when it has been read
+			task.delay(Purse.TIME + 0.02, show)
+		end
+	end
 	refresh()
 end)
 -- why the counter said no
 Net.event("ShopResult").OnClientEvent:Connect(function(ok: boolean, text: string?)
+	if not ok then
+		wish = nil
+	end
 	if not ok and text and talking then
 		talking.words.Text = text
 	end

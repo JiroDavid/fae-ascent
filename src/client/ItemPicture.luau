@@ -15,6 +15,7 @@ local Races = require(Shared.Data.Races)
 local ArmourDress = require(Shared.ArmourDress)
 local ItemModel = require(Shared.ItemModel)
 local KitDress = require(Shared.KitDress)
+local PictureFit = require(Shared.Rules.PictureFit)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -199,15 +200,40 @@ local function still(folder: Instance)
 	end
 end
 
--- the eye looks at middle from this side; tall is the height of what must be in the picture
-local function shoot(view: ViewportFrame, middle: Vector3, from: Vector3, tall: number, up: Vector3): Shot
+-- the eye looks at middle from this side. far: how far away it stands for a frame of this width by height, the field of
+-- view only counts from below to above, so a narrow frame would cut off the sides
+local function shootFrom(
+	view: ViewportFrame,
+	middle: Vector3,
+	from: Vector3,
+	up: Vector3,
+	far: (aspect: number) -> number
+): Shot
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = FIELD
-	local distance = tall / 2 / math.tan(math.rad(FIELD / 2))
-	camera.CFrame = CFrame.lookAt(middle + from.Unit * distance, middle, up)
+	local shot: Shot = { camera = camera, at = CFrame.identity, middle = middle, axis = Vector3.yAxis }
+	local known: number? = nil
+	local function stand()
+		local size = view.AbsoluteSize
+		local aspect = if size.X > 0 and size.Y > 0 then size.X / size.Y else 1
+		if aspect ~= known then
+			known = aspect
+			shot.at = CFrame.lookAt(middle + from.Unit * far(aspect), middle, up)
+			camera.CFrame = shot.at
+		end
+	end
+	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(stand)
+	stand()
 	camera.Parent = view
 	view.CurrentCamera = camera
-	return { camera = camera, at = camera.CFrame, middle = middle, axis = Vector3.yAxis }
+	return shot
+end
+
+-- wide and tall: what must be in the picture
+local function shoot(view: ViewportFrame, middle: Vector3, from: Vector3, wide: number, tall: number, up: Vector3): Shot
+	return shootFrom(view, middle, from, up, function(aspect)
+		return math.max(tall, wide / aspect) / 2 / math.tan(math.rad(FIELD / 2))
+	end)
 end
 
 -- his body in plain clothes of these colours, whatever he wears
@@ -235,7 +261,7 @@ end
 local function whole(view: ViewportFrame, copy: Model, folder: Folder): Shot
 	still(folder)
 	copy.Parent = view
-	return shoot(view, Vector3.new(0, 3, 0), Vector3.new(-0.45, 0.12, -1), 6.7, Vector3.yAxis)
+	return shoot(view, Vector3.new(0, 3, 0), Vector3.new(-0.45, 0.12, -1), 4.4, 6.7, Vector3.yAxis)
 end
 
 local function outfit(view: ViewportFrame, id: string): Shot?
@@ -306,7 +332,7 @@ local function belt(view: ViewportFrame, id: string): Shot?
 	end
 	copy.Parent = view
 	local size: Vector3 = high - low
-	return shoot(view, eye:PointToWorldSpace((low + high) / 2), from, math.max(size.X, size.Y) / FILL, Vector3.yAxis)
+	return shoot(view, eye:PointToWorldSpace((low + high) / 2), from, size.X / FILL, size.Y / FILL, Vector3.yAxis)
 end
 
 ---------------------------------------------------------------- weapons
@@ -340,9 +366,8 @@ local function ribbon(view: ViewportFrame, id: string, hue: Color3)
 	end
 end
 
-local function weapon(view: ViewportFrame, id: string, hue: Color3?): Shot?
+local function weapon(view: ViewportFrame, id: string, hue: Color3?, turns: boolean?): Shot?
 	local item = Items[id]
-	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, piece in ItemModel.build(id) do
 		-- the off hand sits beside the main one so both can be seen
 		local shift = CFrame.identity
@@ -358,19 +383,36 @@ local function weapon(view: ViewportFrame, id: string, hue: Color3?): Shot?
 			piece.part.Color = hue
 		end
 		piece.part.Parent = view
-		local reach = piece.part.Size.Magnitude / 2 * 0.8
-		low = low:Min(piece.part.CFrame.Position - Vector3.one * reach)
-		high = high:Max(piece.part.CFrame.Position + Vector3.one * reach)
-	end
-	if low.X == math.huge then
-		return nil
 	end
 	if hue then
 		ribbon(view, id, hue)
 	end
-	local size = high - low
-	local shot = shoot(view, (low + high) / 2, Vector3.new(1, 0.12, 0), math.max(size.Y, size.Z), Vector3.new(0, 1, -1))
+	local corners: { Vector3 } = {}
+	local low: Vector3, high: Vector3 = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, part in view:GetChildren() do
+		if part:IsA("BasePart") then
+			for i = 0, 7 do
+				local corner = Vector3.new(i % 2 - 0.5, i // 2 % 2 - 0.5, i // 4 - 0.5)
+				local at = part.CFrame:PointToWorldSpace(part.Size * corner)
+				low, high = low:Min(at), high:Max(at)
+				table.insert(corners, at)
+			end
+		end
+	end
+	if #corners == 0 then
+		return nil
+	end
+	local middle = low:Lerp(high :: Vector3, 0.5)
+	local points: { PictureFit.Vec } = {}
+	for i, at in corners do
+		local p: Vector3 = at - middle
+		points[i] = { p.X, p.Y, p.Z }
+	end
 	-- round its own length, so it never points at the eye
+	local axis = if turns then { 0, 0, 1 } else nil
+	local shot = shootFrom(view, middle, Vector3.new(1, 0.12, 0), Vector3.new(0, 1, -1), function(aspect)
+		return PictureFit.distance(points, { 1, 0.12, 0 }, { 0, 1, -1 }, FIELD, aspect, axis)
+	end)
 	shot.axis = Vector3.zAxis
 	return shot
 end
@@ -390,7 +432,8 @@ local function prop(view: ViewportFrame, id: string): Shot?
 		view,
 		Vector3.zero,
 		FROM,
-		math.max(size.Y, Vector2.new(size.X, size.Z / 2).Magnitude) * ROOM,
+		Vector2.new(size.X, size.Z / 2).Magnitude * ROOM,
+		size.Y * ROOM,
 		Vector3.yAxis
 	)
 end
@@ -414,9 +457,9 @@ return function(parent: Instance, id: string, props: { [string]: any }, turns: b
 	elseif item.kind == "armour" then
 		shot = armour(view, id)
 	elseif item.kind == "temper" then
-		shot = weapon(view, inHand(), KitDress.rgb(Keepsakes.tempers[id]))
+		shot = weapon(view, inHand(), KitDress.rgb(Keepsakes.tempers[id]), turns)
 	elseif item.weaponType then
-		shot = weapon(view, id)
+		shot = weapon(view, id, nil, turns)
 	else
 		shot = prop(view, id)
 	end

@@ -232,6 +232,11 @@ end
 
 local PRESS = TweenInfo.new(0.07)
 local BACK = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+-- no movement that is only there to look nice: Roblox's own setting or the one in the menu
+function Theme.calm(): boolean
+	return GuiService.ReducedMotionEnabled or game:GetService("Players").LocalPlayer:GetAttribute("Effects") == false
+end
+
 function Theme.tween(o: Instance, info: TweenInfo, goal: { [string]: any })
 	if GuiService.ReducedMotionEnabled then
 		for key, value in goal do
