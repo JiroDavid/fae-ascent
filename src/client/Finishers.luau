@@ -519,16 +519,18 @@ local function raceNow(): string
 	return (player:GetAttribute("Race") or "") :: string
 end
 
--- the enemy that is meant: in reach, in front of the camera, the nearest to the middle of the view
+-- the enemy that is meant: in reach, before the lens (the shoulder camera also shows one that kneels behind his
+-- shoulder, with its golden edge), the nearest to the middle of the view
 local function pick(): (Model?, FinisherMoves.Entry?, Mobs.Mob?)
 	local root = rootOf(player.Character)
 	local folder = workspace:FindFirstChild("Mobs")
 	if not root or not folder or player:GetAttribute("Armed") ~= true then
 		return nil, nil, nil
 	end
-	local look = workspace.CurrentCamera.CFrame.LookVector * FLAT
+	local lens = workspace.CurrentCamera.CFrame
+	local look = lens.LookVector * FLAT
 	look = if look.Magnitude > 0.01 then look.Unit else root.CFrame.LookVector
-	local best: Model?, bestEntry: FinisherMoves.Entry?, bestData: Mobs.Mob?, most = nil, nil, nil, 0
+	local best: Model?, bestEntry: FinisherMoves.Entry?, bestData: Mobs.Mob?, most = nil, nil, nil, -math.huge
 	for _, child in folder:GetChildren() do
 		local model = child :: Model
 		local data, target = Mobs[model:GetAttribute("Kind") :: any], rootOf(model)
@@ -542,7 +544,8 @@ local function pick(): (Model?, FinisherMoves.Entry?, Mobs.Mob?)
 		end
 		local ahead = if far > 0.5 then look:Dot((line * FLAT).Unit) else 1
 		local score = ahead + 1 - far / 20
-		if ahead > 0.2 and score > most and finishable(model, data) then
+		local seen = lens:PointToObjectSpace(target.Position).Z < -1
+		if seen and score > most and finishable(model, data) then
 			local entry = FinisherMoves.get(raceNow(), data.height, data.boss)
 			if entry then
 				best, bestEntry, bestData, most = model, entry, data, score
