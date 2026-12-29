@@ -967,7 +967,9 @@ local function buildLane(race: string, x: number, own: boolean)
 				Size = UDim2.fromOffset(130, 24),
 			})
 		end
-		ornament(head, 25, width, GOLD, 2)
+		if not COMPACT then
+			ornament(head, 25, width, GOLD, 2)
+		end
 	else
 		heading(head, {
 			Text = Races[race].name,
