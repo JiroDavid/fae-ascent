@@ -19,15 +19,19 @@ type Look = {
 	pants: Color3,
 	wear: { string },
 	colours: { [string]: Color3 },
+	-- colours of its own for one piece
+	own: { [string]: { [string]: Color3 } },
+	-- a piece cut to this share of its length, from below, so the legs are seen
+	cut: { [string]: number },
 }
 local LOOKS: { [string]: Look } = {
 	bandit = {
 		skin = rgb(186, 146, 116),
-		shirt = rgb(70, 62, 55),
-		pants = rgb(46, 43, 42),
+		shirt = rgb(98, 86, 72),
+		pants = rgb(66, 60, 56),
 		wear = {
-			"FaceFierce",
-			"HoodScarf",
+			"FaceSharp",
+			"Cowl",
 			"Harness",
 			"BuckleBelt",
 			"TatteredSkirt",
@@ -36,11 +40,11 @@ local LOOKS: { [string]: Look } = {
 			"LegWraps",
 		},
 		colours = {
-			C1 = rgb(66, 57, 49),
-			C2 = rgb(108, 31, 30),
-			C3 = rgb(52, 47, 44),
-			Wrap = rgb(98, 87, 74),
-			Leather = rgb(82, 57, 39),
+			C1 = rgb(82, 70, 58),
+			C2 = rgb(122, 32, 30),
+			C3 = rgb(58, 51, 46),
+			Wrap = rgb(124, 111, 94),
+			Leather = rgb(96, 66, 44),
 			Metal = rgb(92, 91, 92),
 			Trim = rgb(98, 84, 62),
 			Wood = rgb(74, 56, 42),
@@ -52,6 +56,8 @@ local LOOKS: { [string]: Look } = {
 			Skin = rgb(186, 146, 116),
 			Blush = rgb(170, 122, 98),
 		},
+		own = { TatteredSkirt = { C1 = rgb(72, 62, 53), C2 = rgb(92, 78, 63) } },
+		cut = { TatteredSkirt = 0.5 },
 	},
 }
 
@@ -103,26 +109,20 @@ local function sword(folder: Folder)
 	-- the back of the blade is whole, the edge (-y) is not
 	piece(Vector3.new(0.17, 0.32, 3.25), at(0.1, -2.42), STEEL, M.Metal)
 	local z = -0.85
-	for _, bit in { { 0.86, 0.26 }, { 0.42, 0.2 }, { 0.78, 0.25 }, { 0.34, 0.17 }, { 0.52, 0.23 } } do
+	for _, bit in { { 0.95, 0.24 }, { 0.4, 0.2 }, { 0.85, 0.24 }, { 0.3, 0.18 }, { 0.42, 0.22 } } do
 		local long, wide = bit[1], bit[2]
 		piece(Vector3.new(0.09, wide, long), at(-0.05 - wide / 2, z - long / 2), EDGE, M.Metal)
 		-- the lip of a notch
 		piece(
 			Vector3.new(0.09, wide * 0.8, 0.12),
-			at(-0.05 - wide * 0.4, z - long - 0.06) * CFrame.Angles(0, 0, math.pi) * CFrame.Angles(0, math.pi, 0),
+			at(-0.05 - wide * 0.4, z - long - 0.06) * CFrame.Angles(0, 0, math.pi),
 			EDGE,
 			M.Metal,
 			true
 		)
 		z -= long + 0.14
 	end
-	piece(
-		Vector3.new(0.15, 0.5, 0.55),
-		at(0.01, -4.3) * CFrame.Angles(0, 0, math.pi) * CFrame.Angles(0, math.pi, 0),
-		STEEL,
-		M.Metal,
-		true
-	)
+	piece(Vector3.new(0.15, 0.5, 0.55), at(0.01, -4.32) * CFrame.Angles(0, 0, math.pi), STEEL, M.Metal, true)
 	-- what draws the ribbon
 	local edge = Instance.new("Part")
 	edge.Name, edge.Size, edge.Transparency, edge.CastShadow = "Edge", Vector3.new(0.1, 0.3, 3.5), 1, false
@@ -145,7 +145,11 @@ local function build(kind: string, look: Look): Folder?
 	local worn, folder = Instance.new("Folder"), Instance.new("Folder")
 	local parts = NpcRigService.kit()
 	for _, piece in look.wear do
-		KitDress.piece(parts, model, worn, piece, look.colours)
+		local colours = table.clone(look.colours)
+		for key, colour in look.own[piece] or {} do
+			colours[key] = colour
+		end
+		KitDress.piece(parts, model, worn, piece, colours)
 	end
 	for limb, spot in ON do
 		local part = model:FindFirstChild(limb)
@@ -156,12 +160,22 @@ local function build(kind: string, look: Look): Folder?
 		for _, piece in worn:GetChildren() do
 			local weld = piece:FindFirstChildOfClass("Weld")
 			if piece:IsA("BasePart") and weld and weld.Part0 == part then
-				leave(folder, piece, on, place * weld.C0)
+				local at = place * weld.C0
+				local share = look.cut[string.match(piece.Name, "^[^_]+") or ""]
+				if share then
+					local tall = piece.Size.Y
+					piece.Size *= Vector3.new(1, share, 1)
+					at *= CFrame.new(0, tall * (1 - share) / 2, 0)
+				end
+				leave(folder, piece, on, at)
 			end
 		end
 		local bare = part:Clone()
 		bare.Name = limb
-		bare.Color = if string.find(limb, "Hand")
+		if bare:IsA("MeshPart") then
+			bare.TextureID = ""
+		end
+		bare.Color = if limb == "Head" or string.find(limb, "Hand")
 			then look.skin
 			elseif limb == "LowerTorso" then look.pants
 			else part.Color

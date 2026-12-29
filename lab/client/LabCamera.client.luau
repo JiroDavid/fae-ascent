@@ -1,6 +1,8 @@
 --!strict
 -- lab only: looking at moves from outside while you play them, for recordings. Set attributes on Workspace:
 --   LabView   "side", "front" or "wide" films the spot where the view was switched on, "" gives the camera back
+--             "duel" sees you and the nearest enemy from the side, LabFilm.X is how far off, LabFilm.Y how high
+--             "foe" goes along with the nearest enemy, LabFilm is where it stands from it, in the way it faces
 --             "film" goes along with you: LabFilm is where it stands from you (Vector3), LabFov its angle
 --   LabClean  true hides everything on the screen
 -- LabFrameWorst and LabFrameMean say how long frames took, in milliseconds; setting LabFrameReset starts over
@@ -50,11 +52,55 @@ RunService:BindToRenderStep("LabCameraBack", Enum.RenderPriority.First.Value, fu
 		camera.CFrame, own = own, nil
 	end
 end)
+-- the body that is nearest to you
+local function foe(p: Vector3): CFrame?
+	local mobs = workspace:FindFirstChild("Mobs")
+	local best, near = nil, 90
+	for _, model in if mobs then mobs:GetChildren() else {} do
+		local body = model:FindFirstChild("Body")
+		local chest = body and body:FindFirstChild("UpperTorso")
+		if chest and chest:IsA("BasePart") and (chest.Position - p).Magnitude < near then
+			best, near = (model :: Model):GetPivot(), (chest.Position - p).Magnitude
+		end
+	end
+	return best
+end
+
+local seat: CFrame? = nil
 RunService:BindToRenderStep("LabCamera", Enum.RenderPriority.Last.Value, function()
 	local view = VIEWS[(workspace:GetAttribute("LabView") :: string?) or ""]
 	if view and at then
 		own = camera.CFrame
 		camera.CFrame = at * CFrame.lookAt(view[1], view[2])
+	elseif
+		player.Character and (workspace:GetAttribute("LabView") == "duel" or workspace:GetAttribute("LabView") == "foe")
+	then
+		local p = player.Character:GetPivot().Position
+		local other = foe(p)
+		local off = (workspace:GetAttribute("LabFilm") :: Vector3?) or Vector3.new(13, 2, 0)
+		if other then
+			local want
+			if workspace:GetAttribute("LabView") == "foe" then
+				want = CFrame.lookAt((other * CFrame.new(off)).Position, other.Position)
+			else
+				local line = (other.Position - p) * Vector3.new(1, 0, 1)
+				local way = if line.Magnitude > 0.5 then line.Unit else Vector3.zAxis
+				local middle = Vector3.new(p.X, 3, p.Z) + line / 2
+				local side = Vector3.new(-way.Z, 0, way.X)
+				-- stays on the side it is on
+				if seat and (seat.Position - middle):Dot(side) < 0 then
+					side = -side
+				end
+				local far = math.max(off.X, line.Magnitude * 0.9)
+				want = CFrame.lookAt(middle + side * far + Vector3.new(0, off.Y, 0), middle)
+			end
+			seat = if seat and (seat.Position - want.Position).Magnitude < 40 then seat:Lerp(want, 0.12) else want
+		end
+		if seat then
+			own = camera.CFrame
+			camera.CFrame = seat
+			camera.FieldOfView = (workspace:GetAttribute("LabFov") :: number?) or 50
+		end
 	elseif workspace:GetAttribute("LabView") == "film" and player.Character then
 		own = camera.CFrame
 		local p = player.Character:GetPivot().Position
