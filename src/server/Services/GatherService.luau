@@ -9,6 +9,7 @@ local Quest = require(ReplicatedStorage.Shared.Rules.Quest)
 local Features = require(ReplicatedStorage.Shared.Features)
 local PlayerData = require(script.Parent.PlayerDataService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
+local Reach = require(script.Parent.Reach)
 local ground = require(script.Parent.Ground)
 
 local RETURN_AFTER = 20
@@ -55,6 +56,9 @@ function GatherService.start()
 		prompt.Parent = part
 		part.Parent = folder
 		prompt.Triggered:Connect(function(player)
+			if not Reach.near(player, part.Position, prompt.MaxActivationDistance) then
+				return
+			end
 			local character = PlayerData.get(player)
 			if not character or not prompt.Enabled or not Inventory.add(character, spot.item, 1) then
 				return

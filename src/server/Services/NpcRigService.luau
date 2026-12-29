@@ -23,6 +23,9 @@ local NpcRigService = {}
 local positions: { [string]: Vector3 } = {}
 local talkHandler: ((string, Player) -> ())? = nil
 
+-- studs from which somebody can be talked to
+NpcRigService.TALK = 10
+
 function NpcRigService.position(id: string): Vector3?
 	return positions[id]
 end
@@ -569,7 +572,7 @@ local function build(spec: Spec, folder: Folder)
 		prompt.Name = "TalkPrompt"
 		prompt.ActionText = "Talk"
 		prompt.ObjectText = display
-		prompt.MaxActivationDistance = 10
+		prompt.MaxActivationDistance = NpcRigService.TALK
 		prompt.RequiresLineOfSight = false
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.DPadUp
 		prompt:SetAttribute("NpcId", n.id)

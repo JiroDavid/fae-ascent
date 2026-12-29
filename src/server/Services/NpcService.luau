@@ -18,6 +18,7 @@ local PlayerData = require(script.Parent.PlayerDataService)
 local CharacterService = require(script.Parent.CharacterService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local NpcRigService = require(script.Parent.NpcRigService)
+local Reach = require(script.Parent.Reach)
 
 local REACH = 12
 
@@ -27,7 +28,8 @@ local NpcService = {}
 function NpcService.start()
 	local dialogue = Net.event("Dialogue")
 	NpcRigService.onTalk(function(id: string, player: Player)
-		if not Npcs[id] then
+		local at = NpcRigService.position(id)
+		if not Npcs[id] or not at or not Reach.near(player, at, NpcRigService.TALK) then
 			return
 		end
 		local character = PlayerData.get(player)
