@@ -88,6 +88,8 @@ type Pair = {
 	filmed: boolean,
 	-- broken off or over: both fade back into what they were doing
 	ended: number?,
+	-- since when the enemy has its body back
+	let: number?,
 }
 local own: Pair? = nil
 local byChar: { [Model]: Pair } = {}
@@ -295,8 +297,13 @@ function Finishers.victim(
 	end
 	local turned = Traverse.ease(t, 0, b.meet)
 	local share = if clip then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)
-	local last = pair.ended
 	local hum = model:FindFirstChildOfClass("Humanoid")
+	-- who lives gets up when the other one is free, even if that one stands there and touches no key: the server has let
+	-- go of him long before the last frame, and his next attack must not be drawn as somebody lying down
+	if not pair.let and pair.clock >= b.free and hum and hum.Health > 0 then
+		pair.let = os.clock()
+	end
+	local last = pair.ended or pair.let
 	-- the dead stay as they lie until they are gone
 	if last and (hum == nil or hum.Health > 0) then
 		local left = 1 - Traverse.ease(os.clock() - last, 0, EASE)

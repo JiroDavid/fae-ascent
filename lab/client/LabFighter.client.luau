@@ -91,6 +91,11 @@ RunService:BindToRenderStep("LabFighter", Enum.RenderPriority.Input.Value + 1, f
 	local attack = foe.attack and data.attacks[foe.attack]
 	if foe.state == "dead" or foe.state == "wary" then
 		move = way * 0.08
+	elseif foe.state == "pinned" then
+		-- walks out of a finisher
+		move = way * 0.12
+	elseif foe.state == "downed" or foe.state == "rise" then
+		move = if far < 9 then across * side - way * 0.3 else move
 	elseif attack and foe.state ~= "recover" then
 		local hits = attack.hits
 		if foe.done == 0 then
@@ -108,7 +113,7 @@ RunService:BindToRenderStep("LabFighter", Enum.RenderPriority.Input.Value + 1, f
 				press("Movement", "Roll")
 			end
 		end
-	elseif foe.state == "recover" or foe.state == "stagger" or foe.state == "kneel" or foe.state == "downed" then
+	elseif foe.state == "recover" or foe.state == "stagger" or foe.state == "kneel" then
 		if far > 5.5 then
 			move = way
 		else

@@ -873,7 +873,14 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		return
 	end
 	local duel = b.data.duel
-	if duel and now >= b.raise and now < b.rest and distance <= duel.guard.near and target.seen then
+	if
+		duel
+		and now >= b.raise
+		and now < b.rest
+		and now - b.start > 0.8
+		and distance <= duel.guard.near
+		and target.seen
+	then
 		b.raise = now + duel.guard.up + duel.guard.every * (0.6 + 0.8 * s.roll())
 		become(b, "guard", now, duel.guard.up)
 		return
