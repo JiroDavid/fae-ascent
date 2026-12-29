@@ -512,25 +512,26 @@ local facts = Theme.text(dock, {
 	Position = UDim2.fromOffset(548, 4),
 	Size = UDim2.fromOffset(330, 94),
 })
-if COMPACT then
-	-- an attack can have eight lines to say, so they scroll between the name and the button
+do
+	-- an attack can have eight lines to say, so they scroll. On a phone the sentence scrolls with them
+	local wide = if COMPACT then 238 else 336
 	local reader = make("ScrollingFrame", {
 		Active = true,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
-		Position = UDim2.fromOffset(12, 50),
+		Position = if COMPACT then UDim2.fromOffset(12, 50) else UDim2.fromOffset(548, 6),
 		ScrollBarImageColor3 = BRONZE,
 		ScrollBarThickness = 4,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Size = UDim2.fromOffset(238, 92),
+		Size = UDim2.fromOffset(wide, 92),
 	}, dock)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, reader)
-	for i, text in { about, facts } do
+	for i, text in if COMPACT then { about, facts } else { facts } do
 		text.AutomaticSize = Enum.AutomaticSize.Y
 		text.LayoutOrder = i
-		text.Size = UDim2.fromOffset(226, 0)
+		text.Size = UDim2.fromOffset(wide - 12, 0)
 		text.TextWrapped = true
 		text.Parent = reader
 	end
