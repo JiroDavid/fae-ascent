@@ -387,6 +387,7 @@ SoundMap.MOVES = {
 	vault_l = "mantle",
 	vault_r = "mantle",
 	push_off = "wallkick",
+	wall_up = "wallkick",
 	dash = "dash",
 	flip = "flip",
 } :: { [string]: string }
