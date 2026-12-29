@@ -9,6 +9,8 @@ local raw: { [string]: { [string]: MobClip.Raw } } = {
 	wolf = require("./MobClips/wolf") :: any,
 	wendigo = require("./MobClips/wendigo") :: any,
 	spitter = require("./MobClips/spitter") :: any,
+	bramble_witch = require("./MobClips/bramble_witch") :: any,
+	thorn_golem = require("./MobClips/thorn_golem") :: any,
 }
 local decoded: { [MobClip.Raw]: MobClip.Clip } = {}
 

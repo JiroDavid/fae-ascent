@@ -18,4 +18,6 @@ return {
 	wolf = require("./MobRigs/wolf") :: any,
 	wendigo = require("./MobRigs/wendigo") :: any,
 	spitter = require("./MobRigs/spitter") :: any,
+	bramble_witch = require("./MobRigs/bramble_witch") :: any,
+	thorn_golem = require("./MobRigs/thorn_golem") :: any,
 } :: { [string]: Rig }

@@ -120,6 +120,17 @@ function MobPose.at(m: Moment, stand: number, radius: number): Pose
 			tiltZ = 0.03 * math.sin(m.clock * 40),
 			tall = 1,
 		}
+	elseif state == "roar" then
+		-- swells up, holds and shakes
+		local up = smooth(t / 0.5)
+		return {
+			x = 0.06 * math.sin(m.clock * 47) * up,
+			y = 0,
+			z = 0,
+			tiltX = 0.22 * up,
+			tiltZ = 0.02 * math.sin(m.clock * 41) * up,
+			tall = 1 + 0.1 * up,
+		}
 	elseif state == "dead" then
 		return fallen(smooth(t / 0.45), 0)
 	end

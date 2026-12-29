@@ -97,7 +97,7 @@ return {
 						b.ready[id] = math.huge
 					end
 					for _, event in events do
-						if event.type == "hit" or event.type == "shoot" then
+						if event.type == "hit" or event.type == "shoot" or event.type == "burst" then
 							table.insert(landed, now - began)
 						elseif event.type == "sweep" and not swept then
 							swept = now - began

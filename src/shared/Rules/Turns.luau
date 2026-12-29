@@ -7,7 +7,7 @@ local Turns = {}
 Turns.MOST = { light = 1, heavy = 1, ranged = 2 } :: { [string]: number }
 Turns.GAP = 0.4
 
-type Turn = { who: any, class: string, blow: number, til: number }
+type Turn = { who: any, class: string, blow: number, last: number, til: number }
 export type Book = { [any]: { Turn } }
 
 local function open(book: Book, target: any, now: number): { Turn }
@@ -21,21 +21,31 @@ local function open(book: Book, target: any, now: number): { Turn }
 	return turns
 end
 
--- blow is when the first blow would land. A turn that nobody ends runs out a second later
-function Turns.ask(book: Book, target: any, who: any, class: string, blow: number, now: number): boolean
+-- may this one attack now, its blows landing from blow to last?
+function Turns.free(book: Book, target: any, who: any, class: string, blow: number, now: number, last: number?): boolean
 	local turns = open(book, target, now)
-	local same = 0
+	local same, over = 0, last or blow
 	for _, turn in turns do
-		if turn.who == who or math.abs(turn.blow - blow) < Turns.GAP then
+		if turn.who == who or (blow < turn.last + Turns.GAP and over > turn.blow - Turns.GAP) then
 			return false
 		end
 		same += if turn.class == class then 1 else 0
 	end
-	if same >= Turns.MOST[class] then
+	return same < Turns.MOST[class]
+end
+
+function Turns.take(book: Book, target: any, who: any, class: string, blow: number, now: number, last: number?)
+	local turns = open(book, target, now)
+	-- a turn that nobody ends runs out a second later
+	table.insert(turns, { who = who, class = class, blow = blow, last = last or blow, til = (last or blow) + 1 })
+	book[target] = turns
+end
+
+function Turns.ask(book: Book, target: any, who: any, class: string, blow: number, now: number, last: number?): boolean
+	if not Turns.free(book, target, who, class, blow, now, last) then
 		return false
 	end
-	table.insert(turns, { who = who, class = class, blow = blow, til = blow + 1 })
-	book[target] = turns
+	Turns.take(book, target, who, class, blow, now, last)
 	return true
 end
 

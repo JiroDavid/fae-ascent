@@ -76,6 +76,8 @@ function MobClip.names(m: Moment): { string }
 		return { "pinned", "kneel", "stagger" }
 	elseif state == "kneel" or state == "downed" or state == "rise" then
 		return { state }
+	elseif state == "roar" then
+		return { "roar" }
 	elseif state == "dead" then
 		return { "death", "launched" }
 	end
