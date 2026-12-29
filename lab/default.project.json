@@ -25,6 +25,9 @@
       },
       "Course": {
         "$path": "server/Course.server.luau"
+      },
+      "Spots": {
+        "$path": "server/Spots.server.luau"
       }
     },
     "StarterPlayer": {
