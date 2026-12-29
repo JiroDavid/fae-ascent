@@ -10,6 +10,7 @@ if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
 local Flinch = require(Shared.Rules.Flinch)
+local HudLayout = require(Shared.Rules.HudLayout)
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
@@ -19,6 +20,7 @@ local EVERY = 0.1
 
 local gui = Theme.screen("BossBar", 3, { Enabled = false })
 local holder = make("Frame", {
+	Name = "Boss",
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
 }, gui)
@@ -48,20 +50,26 @@ local filled = Theme.strip(stance, {
 }, true)
 
 local function arrange()
-	local compact = Theme.compact()
-	local wide = if compact then 290 else math.min(520, Theme.view().X * 0.42)
-	holder.Position = UDim2.new(0.5, 0, 0, if compact then 1 else 6)
-	holder.Size = UDim2.fromOffset(wide, 60)
+	local phone = Theme.phone()
+	local view = Theme.view()
+	local top = HudLayout.top(view.X, view.Y, { boss = true })
+	local box = top.boss :: HudLayout.Box
+	-- a low window gets a thinner blade
+	local function grow(small: number, large: number): number
+		return small + (large - small) * top.room
+	end
+	holder.Position = UDim2.new(0.5, 0, 0, if phone then 1 else box.y)
+	holder.Size = UDim2.fromOffset(if phone then 290 else box.w, if phone then 27 else box.h)
 	-- a phone has one line for it, so the name stands on the blade
-	name.Position = UDim2.fromOffset(if compact then 12 else 0, 0)
-	name.Size = UDim2.new(1, 0, 0, if compact then 19 else 24)
-	name.TextXAlignment = if compact then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
-	name.TextSize = if compact then 14 else 20
-	local top = if compact then 0 else 26
-	local high = if compact then 19 else 16
-	rim.Position, rim.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 0, high)
-	stance.Position = UDim2.new(0.2, 0, 0, top + high + 3)
-	stance.Size = UDim2.new(0.6, 0, 0, 5)
+	name.Position = UDim2.fromOffset(if phone then 12 else 0, 0)
+	name.Size = UDim2.new(1, 0, 0, if phone then 19 else grow(18, 24))
+	name.TextXAlignment = if phone then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	name.TextSize = if phone then 14 else math.floor(grow(15, 20))
+	local y = if phone then 0 else grow(20, 26)
+	local high = if phone then 19 else grow(10, 16)
+	rim.Position, rim.Size = UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, high)
+	stance.Position = UDim2.new(0.2, 0, 0, y + high + 3)
+	stance.Size = UDim2.new(0.6, 0, 0, if phone then 5 else grow(3, 5))
 end
 Theme.onDevice(arrange)
 

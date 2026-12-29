@@ -5,6 +5,8 @@ local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local HudLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.HudLayout)
+
 local rgb = Color3.fromRGB
 local Theme = {
 	-- paper and ink
@@ -291,15 +293,25 @@ function Theme.compact(): boolean
 	return Theme.view().Y - Theme.TOP_BAR < 440
 end
 
+-- windows take the arrangement of a phone in a narrow window as well, the wide one would shrink its words under 12 px
+function Theme.small(): boolean
+	return Theme.compact() or Theme.view().X < 760
+end
+
+-- the hud of a phone: a low window with a mouse keeps the desktop one, Rules/HudLayout makes it fit
+function Theme.phone(): boolean
+	return Theme.touch() and Theme.compact()
+end
+
 -- how much larger than on a phone things over the world are drawn. Roblox grows its own touch controls the same way
 function Theme.hudScale(): number
 	local view = Theme.view()
-	if Theme.compact() then
+	if not Theme.touch() then
+		return HudLayout.scale(view.X, view.Y)
+	elseif Theme.compact() then
 		return 1
-	elseif Theme.touch() then
-		return if view.Y < 700 then 1.15 else 1.5
 	end
-	return math.clamp(view.Y / 800, 1, 1.4)
+	return if view.Y < 700 then 1.15 else 1.5
 end
 
 -- calls back now and whenever the window or the kind of input changes

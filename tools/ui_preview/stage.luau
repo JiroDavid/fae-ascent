@@ -11,7 +11,10 @@ local task = require("@lune/task")
 local sceneName, deviceName, out = process.args[1], process.args[2], process.args[3]
 local scenes = require("./scenes")
 local scene = assert(scenes.list[sceneName], "no such scene")
-local device = assert(scenes.devices[deviceName], "no such device")
+local wide, tall = string.match(deviceName, "^(%d+)x(%d+)$")
+local device = if wide
+	then { width = tonumber(wide), height = tonumber(tall), side = 0, top = 58, bottom = 0, input = "KeyboardAndMouse" }
+	else assert(scenes.devices[deviceName], "no such device")
 
 local Enum = roblox.Enum :: any
 local V2, UD2 = roblox.Vector2, roblox.UDim2
@@ -806,6 +809,7 @@ local stage = {
 	wait = task.wait,
 	color = roblox.Color3.fromRGB,
 	vector = roblox.Vector3.new,
+	size = V2.new,
 	new = new,
 }
 task.wait(0.05)
@@ -886,7 +890,10 @@ for _, g in playerGui:GetChildren() do
 		table.insert(guis, dump(g))
 	end
 end
-fs.writeFile(out, serde.encode("json", { device = device, scene = sceneName, night = scene.night, guis = guis }))
+fs.writeFile(
+	out,
+	serde.encode("json", { device = device, scene = sceneName, night = scene.night, apart = scene.apart, guis = guis })
+)
 for _, problem in problems do
 	print(`PROBLEM {problem}`)
 end

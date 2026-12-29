@@ -1,0 +1,148 @@
+--!strict
+-- where the pieces of the HUD stand with a keyboard or a gamepad, for a window of any size. One place decides for all of
+-- them, so none can grow into another: the map and the skills hold the lower corners, the sword gets what is between.
+-- Every length runs on evenly with the window, so nothing jumps while somebody drags its edge.
+-- Pixels, counted from the left and from below Roblox's top bar. tests/hudlayout.spec walks through the sizes
+
+export type Box = { x: number, y: number, w: number, h: number }
+export type Keys = {
+	scale: number,
+	map: Box,
+	place: Box,
+	sword: Box,
+	swordScale: number,
+	-- the length of the sword before its scale, from the pommel to the end of the longest blade
+	swordLong: number,
+	skills: Box,
+	skillName: Box,
+	-- the count and the damage under it
+	combo: Box,
+}
+export type Shown = { boss: boolean?, step: boolean?, goal: boolean?, line: boolean? }
+export type Top = {
+	-- 0 in the lowest window, 1 from 760 px on
+	room: number,
+	boss: Box?,
+	step: Box?,
+	goal: Box?,
+	line: Box?,
+	widest: number,
+}
+
+local HudLayout = {}
+
+HudLayout.BAR = 58
+-- the folded test buttons in Studio, client/RaceSwap
+HudLayout.TESTING = { x = 8, y = 6, w = 44, h = 22 }
+HudLayout.MAP = 156
+HudLayout.SWORD, HudLayout.SWORD_HIGH = 346, 44
+HudLayout.SKILLS = { w = 196, h = 128 }
+HudLayout.COMBO = { w = 130, h = 74 }
+-- the lines at the top: heights in the lowest window and with all the room they want
+HudLayout.STEP = 34
+local BOSS, STEP, GOAL, LINE = { 36, 50 }, { 27, 34 }, { 24, 30 }, { 24, 28 }
+local SIDE, GAP = 18, 12
+-- the point of a blade reaches out of its frame, and the number of a blow stands above it
+local TIP, BLOW = 9, 26
+
+local function between(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- how large everything is drawn. Under 0.86 the letters on the stones would be smaller than 12 px
+function HudLayout.scale(wide: number, tall: number): number
+	local byHeight = if tall < 720 then tall / 720 else math.max(1, tall / 800)
+	return math.clamp(math.min(byHeight, wide / 950), 0.86, 1.4)
+end
+
+function HudLayout.keys(wide: number, tall: number): Keys
+	local floor = tall - HudLayout.BAR
+	local scale = HudLayout.scale(wide, tall)
+	local side = HudLayout.MAP * scale
+	local map = { x = SIDE, y = floor - SIDE - side, w = side, h = side }
+	-- the stone that points north stands half out of the frame
+	local above = 14 * scale
+	local place = {
+		x = SIDE,
+		y = map.y - above - 18,
+		w = math.min(240, wide / 3 - SIDE - 4),
+		h = 18,
+	}
+	local runes = HudLayout.SKILLS
+	local skills = {
+		x = wide - SIDE - runes.w * scale,
+		y = floor - 16 - runes.h * scale,
+		w = runes.w * scale,
+		h = runes.h * scale,
+	}
+	local skillName = {
+		x = wide - SIDE - 244 * scale,
+		y = floor - 16 - 126 * scale,
+		w = 240 * scale,
+		h = 20 * scale,
+	}
+	local hits = HudLayout.COMBO
+	local combo = {
+		x = wide - 22 - hits.w * scale,
+		y = floor - 16 - (134 + hits.h) * scale,
+		w = hits.w * scale,
+		h = hits.h * scale,
+	}
+	-- the sword stands in the middle of the window while it can, then in the middle of what is left, then it gets shorter
+	local swordScale = scale * 1.1
+	local from, till = map.x + map.w + GAP, skills.x - GAP
+	local long = math.min(HudLayout.SWORD, (till - from) / swordScale - TIP)
+	local across = (long + TIP) * swordScale
+	local high = HudLayout.SWORD_HIGH * swordScale
+	return {
+		scale = scale,
+		map = map,
+		place = place,
+		sword = {
+			x = math.clamp((wide - across) / 2, from, math.max(from, till - across)),
+			y = floor - 12 - high - BLOW * swordScale,
+			w = across,
+			h = high + BLOW * swordScale,
+		},
+		swordScale = swordScale,
+		swordLong = long,
+		skills = skills,
+		skillName = skillName,
+		combo = combo,
+	}
+end
+
+-- the lines at the top centre from above to below, only the ones that are there. `widths` are what their words want
+function HudLayout.top(wide: number, tall: number, shown: Shown, widths: { [string]: number }?): Top
+	local room = math.clamp((tall - 480) / 280, 0, 1)
+	local widest = wide - 160
+	local out: Top = { room = room, widest = widest }
+	local gap = between(4, 6, room)
+	local y = between(2, 6, room)
+	local function put(name: string, heights: { number }, want: number): Box
+		local w = math.min((widths and widths[name]) or want, widest)
+		local h = between(heights[1], heights[2], room)
+		local box = { x = (wide - w) / 2, y = y, w = w, h = h }
+		y += h + gap
+		return box
+	end
+	if shown.boss then
+		out.boss = put("boss", BOSS, math.min(520, wide * 0.42))
+		y += between(0, 2, room)
+	end
+	if shown.step then
+		out.step = put("step", STEP, widest)
+	end
+	-- the middle third of the window belongs to the fight: without room for both, the news takes the place of the objective
+	local low = tall / 3 - HudLayout.BAR
+	local both = between(GOAL[1], GOAL[2], room) + gap + between(LINE[1], LINE[2], room)
+	if shown.goal and not (shown.line and y + both > low) then
+		out.goal = put("goal", GOAL, widest)
+	end
+	if shown.line then
+		out.line = put("line", LINE, widest)
+	end
+	return out
+end
+
+return HudLayout

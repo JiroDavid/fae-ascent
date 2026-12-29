@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Races = require(Shared.Data.Races)
 local Combat = require(Shared.Rules.Combat)
+local HudLayout = require(Shared.Rules.HudLayout)
 local Loadout = require(Shared.Rules.Loadout)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -125,7 +126,7 @@ local cluster = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
 	BackgroundTransparency = 1,
 	Position = UDim2.new(1, -18, 1, -16),
-	Size = UDim2.fromOffset(196, 128),
+	Size = UDim2.fromOffset(HudLayout.SKILLS.w, HudLayout.SKILLS.h),
 }, gui)
 local clusterScale = make("UIScale", {}, cluster)
 local ring = make("Frame", { Name = "Ring", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
@@ -136,7 +137,7 @@ local function stoneOf(parent: GuiObject, across: number): (Frame, UIStroke)
 	stone.Name = "Stone"
 	local edge = Theme.border(stone, Theme.steel, 1.8)
 	local inner = make("Frame", {
-		Name = "Line",
+		Name = "Hairline",
 		AnchorPoint = CENTRE,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -614,11 +615,13 @@ local function arrangeTouch()
 			stone.Size = UDim2.fromOffset(wide * 0.7071, wide * 0.7071)
 		end
 	end
-	local compact = Theme.compact()
+	local compact = Theme.phone()
 	-- on a phone it fits between the top row and the runes, the total stays away
 	combo.Position = UDim2.new(1, -8, 0, if compact then 36 else 58)
 	comboScale.Scale = if compact then 0.72 else math.max(0.85, k * 0.85)
 	dealtLabel.Visible = not compact
+	dealtLabel.Position = UDim2.new(1, -124, 0, 48)
+	combo.Size = UDim2.fromOffset(130, 54)
 end
 
 local function arrangeKeys()
@@ -646,8 +649,10 @@ local function arrangeKeys()
 		slot.button.Visible = image ~= ""
 		slot.letter.Visible = image == "" and not pad
 	end
+	-- the total stands under the count here, beside it a narrow window has the enemy
 	combo.Position = UDim2.new(1, -22, 1, -16 - 134 * scale)
-	dealtLabel.Visible = true
+	combo.Size = UDim2.fromOffset(HudLayout.COMBO.w, HudLayout.COMBO.h)
+	dealtLabel.Position, dealtLabel.Visible = UDim2.new(1, -4, 0, 64), true
 	comboScale.Scale = scale
 end
 

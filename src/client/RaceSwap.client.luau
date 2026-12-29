@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Races = require(Shared.Data.Races)
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
+local HudLayout = require(Shared.Rules.HudLayout)
 local Art = require(script.Parent:WaitForChild("SkillArt"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -69,18 +70,42 @@ for i, id in ids do
 	end)
 end
 
-local open = Theme.make("TextButton", {
-	Name = "Open",
-	Text = "Race (N)",
-	Font = Enum.Font.GothamBold,
-	TextSize = 15,
-	TextColor3 = Color3.new(1, 1, 1),
-	BackgroundColor3 = Color3.fromRGB(58, 61, 76),
-	BorderSizePixel = 0,
-	Position = UDim2.new(0, 8, 0.5, -36),
-	Size = UDim2.fromOffset(80, 32),
+-- both test buttons live behind one small stone that starts folded, so a picture of the game shows the game
+local corner = Theme.make("Frame", {
+	Name = "Testing",
+	BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(124, 104),
 }, layer)
-Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, open)
+local function testButton(name: string, words: string, y: number, size: Vector2): TextButton
+	return Theme.make("TextButton", {
+		Name = name,
+		BackgroundColor3 = Theme.night,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		FontFace = Theme.LABEL,
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.fromOffset(size.X, size.Y),
+		Text = words,
+		TextColor3 = Theme.steel,
+		TextSize = 14,
+	}, corner) :: TextButton
+end
+local FOLDED = HudLayout.TESTING
+local fold = testButton("Fold", "Test", 0, Vector2.new(FOLDED.w, FOLDED.h))
+local open = testButton("Open", "Race (N)", FOLDED.h + 4, Vector2.new(120, 32))
+open.Visible = false
+local tests: { TextButton } = { open }
+fold.Activated:Connect(function()
+	local out = not open.Visible
+	fold.Text = if out then "Hide" else "Test"
+	for _, b in tests do
+		b.Visible = out
+	end
+end)
+Theme.onDevice(function()
+	-- on touch the map stands in that corner
+	corner.Position = if Theme.touch() then UDim2.new(0, 8, 0.5, -36) else UDim2.fromOffset(FOLDED.x, FOLDED.y)
+end)
 local context = Theme.make("InputContext", {}, script)
 local action = Theme.make("InputAction", { Name = "RaceSwap" }, context)
 Theme.make("InputBinding", { KeyCode = Enum.KeyCode.N }, action)
@@ -91,18 +116,9 @@ end)
 
 -- the skill tree lives in the lab while the main game has no combat
 if Features.Combat then
-	local maxed = Theme.make("TextButton", {
-		Name = "MaxTree",
-		Text = "Max skills (P)",
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		TextColor3 = Color3.fromRGB(48, 30, 8),
-		BackgroundColor3 = Color3.fromRGB(240, 190, 84),
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(116, 32),
-	}, layer)
-	Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, maxed)
+	local maxed = testButton("MaxTree", "Max skills (P)", FOLDED.h + 40, Vector2.new(120, 32))
+	maxed.Visible = false
+	table.insert(tests, maxed)
 	local most = Theme.make("InputAction", { Name = "MaxTree" }, context)
 	Theme.make("InputBinding", { KeyCode = Enum.KeyCode.P }, most)
 	Theme.make("InputBinding", { UIButton = maxed }, most)

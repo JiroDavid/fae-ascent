@@ -1,8 +1,13 @@
 --!strict
--- one big window at a time, so menus never stack and UIOpen always matches what is on screen
+-- one big window at a time, so menus never stack and UIOpen always matches what is on screen. Nothing else sets it: the
+-- movement keeps its jumps, rolls and dashes back while it is true. Walking goes on behind a window, except behind one that
+-- hides the world (Screens.still); on touch the stick is gone while any window is open
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Leave = require(ReplicatedStorage:WaitForChild("Shared").Rules.Leave)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -69,9 +74,9 @@ local HEAD, HEAD_COMPACT = 54, 40
 -- a drawn sheet with a title, its blade underneath and a close mark. `night` turns it over to the chart side
 function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: boolean?): Sheet
 	local view = Theme.view()
-	local compact = Theme.compact()
+	local compact = Theme.small()
 	if compact then
-		size = Vector2.new(math.min(view.X - 16, 720), view.Y - Theme.TOP_BAR - 8)
+		size = Vector2.new(math.min(view.X - 16, 720), math.min(view.Y - Theme.TOP_BAR - 8, 480))
 	end
 	local ink = if night then Theme.panel else Theme.ink
 	local holder = make("Frame", {
@@ -134,9 +139,11 @@ function Screens.sheet(gui: ScreenGui, title: string, size: Vector2, night: bool
 	local function fit()
 		local now = workspace.CurrentCamera.ViewportSize
 		local wide, tall = now.X, now.Y - Theme.TOP_BAR
+		-- a narrow window gives nearly all of its width, or the words get too small
+		local across = math.max(wide * 0.86, math.min(wide - 24, 760))
 		scale.Scale = if compact
-			then math.min(1, (wide - 8) / size.X, (tall - 4) / size.Y)
-			else math.clamp(math.min(wide * 0.86 / size.X, tall * 0.88 / size.Y), 0.5, 1.7)
+			then math.min(if Theme.touch() then 1 else 1.5, (wide - 8) / size.X, (tall - 4) / size.Y)
+			else math.clamp(math.min(across / size.X, tall * 0.88 / size.Y), 0.5, 1.7)
 		holder.Position = UDim2.new(0.5, 0, 0.5, -size.Y * scale.Scale / 2)
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -198,17 +205,96 @@ function Screens.tabs(sheet: Sheet, names: { string }, pick: (number) -> ()): (n
 	end
 end
 
+-- a window can belong to somebody: a part of him, or a place. It closes when the player leaves, see Rules/Leave
+export type Whose = BasePart | Vector3
+local whose: Whose? = nil
+local watch: RBXScriptConnection? = nil
+local LOOK = 0.1
+
+local function stateNow(air: number): Leave.State
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local at: Vector3? = nil
+	if typeof(whose) == "Instance" then
+		at = if whose:IsDescendantOf(workspace) then whose.Position else nil
+	else
+		at = whose :: Vector3?
+	end
+	return {
+		far = if at and root and root:IsA("BasePart") then (root.Position - at).Magnitude else nil,
+		health = if hum then hum.Health else 0,
+		most = if hum then hum.MaxHealth else 0,
+		air = if hum and hum.FloorMaterial == Enum.Material.Air and not hum.Sit then air else 0,
+	}
+end
+
+local function belong(to: Whose?)
+	if watch then
+		watch:Disconnect()
+		watch = nil
+	end
+	whose = to
+	if not to then
+		return
+	end
+	local before = stateNow(0)
+	local limit = Leave.limit(before.far)
+	local wait = 0
+	watch = RunService.Heartbeat:Connect(function(dt: number)
+		wait += dt
+		if wait < LOOK then
+			return
+		end
+		local now = stateNow(before.air + wait)
+		wait = 0
+		if Leave.why(before, now, limit) and current then
+			Screens.hide(current)
+		end
+		before = now
+	end)
+end
+
+-- windows that hide the world: nobody walks where he cannot see
+local stills: { [GuiObject]: boolean } = {}
+function Screens.still(window: GuiObject)
+	stills[window] = true
+end
+local wanted, held = false, false
+local function hold(on: boolean)
+	if wanted == on then
+		return
+	end
+	wanted = on
+	task.spawn(function()
+		-- the first window of a new player can be here before Roblox's own scripts are
+		local scripts = player:WaitForChild("PlayerScripts", 20)
+		local module = scripts and scripts:WaitForChild("PlayerModule", 20)
+		if not module or held == wanted then
+			return
+		end
+		local controls = (require :: any)(module):GetControls()
+		held = wanted
+		if held then
+			controls:Disable()
+		else
+			controls:Enable()
+		end
+	end)
+end
+
 local OPEN = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local function settle()
 	shade.Enabled = current ~= nil
+	hold(current ~= nil and stills[current] == true)
 	-- the stick and the jump button would only steal touches meant for the window
 	if Theme.touch() then
 		GuiService.TouchControlsEnabled = current == nil
 	end
 end
 
--- a locked window stays up until Screens.hide, whatever else is pressed
-function Screens.show(window: GuiObject, lock: boolean?)
+-- a locked window stays up until Screens.hide, whatever else is pressed. `to` is who or what it belongs to
+function Screens.show(window: GuiObject, lock: boolean?, to: Whose?)
 	if locked and current ~= window then
 		return
 	end
@@ -217,6 +303,7 @@ function Screens.show(window: GuiObject, lock: boolean?)
 	end
 	local fresh = current ~= window
 	current, locked = window, lock == true
+	belong(to)
 	window.Visible = true
 	player:SetAttribute("UIOpen", true)
 	settle()
@@ -235,6 +322,7 @@ function Screens.hide(window: GuiObject)
 		return
 	end
 	current, locked = nil, false
+	belong(nil)
 	window.Visible = false
 	GuiService.SelectedObject = nil
 	player:SetAttribute("UIOpen", false)

@@ -74,6 +74,24 @@ A phone in a fight covers 11% of the screen at most and nothing of the middle ha
 49 px apart, so no two 44 px targets touch each other, the jump button or the stick.
 A phone gets its own arrangement of every sheet (`sheet.compact`), not a shrunken one.
 
+## Any window
+
+With a keyboard or a gamepad `Rules/HudLayout` places every piece of the HUD, for windows from 640 x 480 to 3440 x 1440. The
+map and the skills hold the lower corners, the sword gets what is between: first it leaves the middle, then it gets shorter.
+Everything shrinks evenly down to 0.86, under that the letters on the stones could not be read. The lines at the top stand in
+one column, and the news takes the place of the objective when both would reach the middle third of the window.
+A new piece gets its box there and joins the list in `tests/hudlayout.spec.luau`, which walks through all sizes with
+everything on. Windows under 760 px wide use the arrangement of a phone (`Theme.small`), chosen when the player joins.
+
+## Windows that belong to somebody
+
+`Screens.show(window, false, whose)` with the part of a person or a place: the window closes by itself once the player is more
+than 14 studs away (at the ferry 4 more than where it was opened), is hit, falls for 0.7 s, or the other one is gone. The
+rules are in `Rules/Leave`. Bag, attributes, skills, quests, map and menu belong to nobody and stay.
+Only `Screens` sets the player attribute `UIOpen`, always true or false: no jump, roll, dash or attack starts while it is true.
+Walking goes on behind a window. Behind the skill tree and the choice of a race it does not (`Screens.still`), they hide the
+world. On touch the stick is gone while any window is open.
+
 ## Keys
 
 All of them stand in `src/shared/Data/Controls.luau`, with `docs/CONTROLS.md` for people and `tests/controls.spec.luau` to
@@ -115,10 +133,17 @@ on again after everything is learned starts over. Whoever already had a level or
 - `Rows.add(list, order, row)` for anything with a name, a line and one button. `ItemPicture` for models of items.
 - `SkillBar`, `BossBar`, `FerryMenu`, `IslandMap`: how to use each stands in its first lines.
 
+## Testing in Studio
+
+"Test" in the corner under Roblox's buttons unfolds the race swap (N) and the full skill tree (P). It starts folded and is
+never there outside Studio.
+
 ## Looking at it without Studio
 
 `BACK=picture.jpg tools/ui_preview/shots.sh "fight bag map" "phone tablet laptop gamepad"` runs the real client scripts
 against a small stand-in of the engine and writes pictures to `art/out/ui`. It warns about cut-off text, small text and
 default borders. It is no replacement for Studio: models in viewports, gamepad pictures, real touch and Roblox's own
-line breaks are not in it. Scenes are in
-`scenes.luau`. `guide` plays the first steps up to the first skill and reports a wrong line as a problem.
+line breaks are not in it. A size like
+`683x764` works in the place of a device. Scenes are in `scenes.luau`. `guide` plays the first steps up to the first skill and reports a wrong line as a problem.
+`tools/ui_preview/walk.sh "crowd dragged leave" "640x480 1000x700"` makes no pictures: it measures where the real scripts put the
+pieces and names those that touch, leave the window or stand in the middle.

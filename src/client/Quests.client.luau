@@ -546,6 +546,12 @@ Net.event("ShopResult").OnClientEvent:Connect(function(ok: boolean, text: string
 		talking.words.Text = text
 	end
 end)
+local function whereIs(npc: string): BasePart?
+	local folder = workspace:FindFirstChild("Npcs")
+	local model = folder and folder:FindFirstChild(npc)
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
 Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 	if player:GetAttribute("UIOpen") then
 		return
@@ -568,7 +574,7 @@ Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 		c.page = if bench then "Make" else c.pages[2]
 	end
 	show()
-	Screens.show(c.sheet.window)
+	Screens.show(c.sheet.window, false, whereIs(npc))
 end)
 
 task.spawn(function()

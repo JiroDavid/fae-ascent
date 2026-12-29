@@ -13,6 +13,7 @@ local Features = require(Shared.Features)
 local Map = require(Shared.Data.MapLayout)
 local Races = require(Shared.Data.Races)
 local Guide = require(Shared.Rules.Guide)
+local HudLayout = require(Shared.Rules.HudLayout)
 local Flinch = require(Shared.Rules.Flinch)
 local Place = require(Shared.Rules.Place)
 local Route = require(Shared.Rules.Route)
@@ -187,7 +188,7 @@ raceStone()
 
 -- minimap, a cut corner of the survey sheet: double frame, north mark, the name of the place on a strip
 local gui = Theme.screen("Hud", 3)
-local SIZE, VIEW = 156, 130 -- pixels across, studs from centre to edge
+local SIZE, VIEW = HudLayout.MAP, 130 -- pixels across, studs from centre to edge
 local SCALE = SIZE / (VIEW * 2)
 local chart = make("Frame", { Name = "Minimap", BackgroundTransparency = 1, Size = UDim2.fromOffset(SIZE, SIZE) }, gui)
 local chartScale = make("UIScale", {}, chart)
@@ -223,6 +224,7 @@ local place = Theme.text(gui, {
 	Size = UDim2.fromOffset(240, 18),
 	TextColor3 = Theme.white,
 	TextSize = 15,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 })
 Theme.outline(place)
 
@@ -271,9 +273,10 @@ end
 local goalDot = dot(Theme.gold, 10, 4, true)
 
 local function arrange()
-	local compact, touch, scale = Theme.compact(), Theme.touch(), Theme.hudScale()
-	swordScale.Scale = if compact then 1 else scale * (if touch then 0.95 else 1.1)
+	local compact, touch = Theme.phone(), Theme.touch()
+	swordScale.Scale = if compact then 1 else Theme.hudScale() * 0.95
 	sword.Size = UDim2.fromOffset((if compact then 162 else LONG) + GRIP, 44)
+	place.Size = UDim2.fromOffset(240, 18)
 	if compact then
 		-- beside Roblox's own buttons, which end 164 px from the left
 		sword.AnchorPoint, sword.Position = Vector2.zero, UDim2.fromOffset(180, 8)
@@ -291,10 +294,15 @@ local function arrange()
 		place.AnchorPoint, place.Position = Vector2.zero, UDim2.fromOffset(16, 26 + SIZE * chartScale.Scale)
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	else
-		sword.AnchorPoint, sword.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -12)
-		chart.AnchorPoint, chart.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -18)
-		chartScale.Scale = scale
-		place.AnchorPoint, place.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -34 - SIZE * scale)
+		local view = Theme.view()
+		local at, floor = HudLayout.keys(view.X, view.Y), view.Y - HudLayout.BAR
+		swordScale.Scale = at.swordScale
+		sword.Size = UDim2.fromOffset(at.swordLong, HudLayout.SWORD_HIGH)
+		sword.AnchorPoint, sword.Position = Vector2.new(0, 1), UDim2.new(0, at.sword.x, 1, -12)
+		chart.AnchorPoint, chart.Position = Vector2.zero, UDim2.new(0, at.map.x, 1, at.map.y - floor)
+		chartScale.Scale = at.scale
+		place.AnchorPoint, place.Position = Vector2.zero, UDim2.new(0, at.place.x, 1, at.place.y - floor)
+		place.Size = UDim2.fromOffset(at.place.w, at.place.h)
 		place.TextXAlignment = Enum.TextXAlignment.Left
 	end
 end
@@ -512,7 +520,7 @@ RunService.PreRender:Connect(function(dt: number)
 	lastHealth, lastMax = hum.Health, hum.MaxHealth
 	if now < lostTil then
 		lost.Visible = true
-		lost.Position = UDim2.new(math.clamp(share, 0.08, 0.95), 0, 0, if Theme.compact() then 74 else -5)
+		lost.Position = UDim2.new(math.clamp(share, 0.08, 0.95), 0, 0, if Theme.phone() then 74 else -5)
 	elseif lost.Visible then
 		lost.Visible = false
 	end
@@ -550,7 +558,7 @@ RunService.PreRender:Connect(function(dt: number)
 			end
 		end
 		-- a phone has no room to say all the time where you are, only when it changes
-		place.Visible = not Theme.compact() or os.clock() < math.max(placeUntil, levelUntil)
+		place.Visible = not Theme.phone() or os.clock() < math.max(placeUntil, levelUntil)
 		local mobs, npcs, others = {}, {}, {}
 		local folder = workspace:FindFirstChild("Mobs")
 		for _, model in if folder then folder:GetChildren() else {} do

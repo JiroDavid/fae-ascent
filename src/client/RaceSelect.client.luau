@@ -41,6 +41,7 @@ local waiting = false
 local gui = Theme.screen("RaceSelect", 7)
 local sheet = Screens.sheet(gui, "Choose your race", Vector2.new(920, 560))
 local window, compact = sheet.window, sheet.compact
+Screens.still(window)
 local close = sheet.head:FindFirstChild("Close") :: GuiButton
 
 local function colourOf(id: string): Color3

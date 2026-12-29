@@ -5,25 +5,27 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local NpcLines = require(ReplicatedStorage.Shared.Data.NpcLines)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Features = require(ReplicatedStorage.Shared.Features)
+local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
 
 local gui = Theme.make(
 	"ScreenGui",
-	{ Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6, Enabled = false },
+	{ Name = "NpcTalk", ResetOnSpawn = false, DisplayOrder = 6 },
 	player:WaitForChild("PlayerGui")
 )
 local box = Theme.panelFrame(gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -200),
 	Size = UDim2.fromOffset(480, 140),
+	Active = true,
+	Visible = false,
 })
 Theme.fit(gui)
 local nameLabel = Theme.text(
@@ -53,17 +55,15 @@ Theme.make("UICorner", { CornerRadius = UDim.new(0, 4) }, nextButton)
 
 local talking: Cast.Named? = nil
 local talkingName = ""
-local talkingModel: Model? = nil
 local lineIndex = 0
 local lines: { string } = {}
 
-local function closeTalk()
-	talking, talkingModel = nil, nil
-	gui.Enabled = false
-	if player:GetAttribute("UIOpen") == "npc" then
-		player:SetAttribute("UIOpen", nil)
+-- Screens closes it too: when the player walks off, is hit or falls
+box:GetPropertyChangedSignal("Visible"):Connect(function()
+	if not box.Visible then
+		talking = nil
 	end
-end
+end)
 
 local function showLine()
 	local n = talking
@@ -71,7 +71,7 @@ local function showLine()
 		return
 	end
 	if lineIndex > #lines then
-		closeTalk()
+		Screens.hide(box)
 		return
 	end
 	nameLabel.Text = talkingName .. "  -  " .. n.title
@@ -98,13 +98,13 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	if #pool == 0 then
 		return
 	end
-	local open = player:GetAttribute("UIOpen")
-	if open and open ~= "npc" then
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) or (player:GetAttribute("UIOpen") and not box.Visible) then
 		return
 	end
 	talking = n
 	talkingName = if quest and Npcs[n.id] then Npcs[n.id].name else n.name
-	talkingModel = prompt:FindFirstAncestorOfClass("Model")
 	-- the first line greets; the rest come in a fresh order each talk, at most four
 	local rest = table.clone(pool)
 	local first = table.remove(rest, 1)
@@ -117,21 +117,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		table.insert(lines, rest[i])
 	end
 	lineIndex = 1
-	player:SetAttribute("UIOpen", "npc")
-	gui.Enabled = true
+	Screens.show(box, false, root)
 	showLine()
-end)
-
-local folder = workspace:WaitForChild("Npcs")
-RunService.Heartbeat:Connect(function()
-	local model = talkingModel
-	if not talking or not model then
-		return
-	end
-	local char = player.Character
-	local me = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local r = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not me or not r or (r.Position - me.Position).Magnitude > 18 or not model:IsDescendantOf(folder) then
-		closeTalk()
-	end
 end)

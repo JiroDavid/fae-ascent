@@ -9,6 +9,7 @@ local ORDER = { Bag = 1, Attributes = 2, Skills = 3, Quests = 4, Map = 5, Menu =
 
 local gui = Theme.screen("MenuBar", 3, { ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets })
 local row = make("Frame", {
+	Name = "MenuRow",
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundTransparency = 1,
 	Position = UDim2.new(1, -6, 0, 4),

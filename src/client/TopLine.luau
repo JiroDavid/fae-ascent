@@ -1,8 +1,10 @@
 --!strict
 -- the one place for words at the top of the screen: the objective, and under it one short line at a time.
 -- A phone has no room for both, there the short line takes the place of the objective for as long as it stays
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local HudLayout = require(ReplicatedStorage:WaitForChild("Shared").Rules.HudLayout)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -37,7 +39,7 @@ local line, lineText = stripAt("Line", 28, Theme.white, 16)
 local step = stripAt("Step", 34, Theme.white, 17)
 step:ClearAllChildren()
 Theme.point(step, true)
-make("UIScale", {}, step)
+local stepScale = make("UIScale", {}, step)
 local stepOn = false
 
 type Line = { text: string, colour: Color3, seconds: number }
@@ -47,21 +49,42 @@ local showing = false
 local fighting = false
 
 local function widthOf(text: string, size: number): number
-	return math.min(#text * size * 0.47 + 34, Theme.view().X - (if Theme.compact() then 200 else 80))
+	return math.min(#text * size * 0.47 + 34, Theme.view().X - (if Theme.phone() then 200 else 160))
+end
+local function put(strip: Frame, box: HudLayout.Box?)
+	strip.Visible = box ~= nil
+	if box then
+		strip.Position = UDim2.new(0.5, 0, 0, box.y)
+		if strip ~= step then
+			strip.Size = UDim2.fromOffset(box.w, box.h)
+		end
+	end
 end
 local function arrange()
-	local compact = Theme.compact()
-	goal.Position = UDim2.new(0.5, 0, 0, if compact then 2 else 8)
-	line.Position = UDim2.new(0.5, 0, 0, if compact then 2 elseif fighting then 64 else 44)
-	goal.Size = UDim2.fromOffset(widthOf(goalText.Text, 17), if compact then 24 else 30)
-	line.Size = UDim2.fromOffset(widthOf(lineText.Text, 16), if compact then 24 else 28)
-	line.Visible = showing and not (compact and fighting)
-	step.Position = UDim2.new(0.5, 0, 0, if compact then 1 elseif fighting then 64 else 6)
-	step.Visible = stepOn and not (compact and (showing or fighting))
-	if fighting and not compact and stepOn then
-		line.Position = UDim2.new(0.5, 0, 0, 104)
+	local widths = { goal = widthOf(goalText.Text, 17), line = widthOf(lineText.Text, 16) }
+	stepScale.Scale = 1
+	if Theme.phone() then
+		-- one line for all of it
+		goal.Position, goal.Size = UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(widths.goal, 24)
+		line.Position, line.Size = UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(widths.line, 24)
+		step.Position = UDim2.new(0.5, 0, 0, 1)
+		line.Visible = showing and not fighting
+		step.Visible = stepOn and not showing and not fighting
+		goal.Visible = goalText.Text ~= "" and not stepOn and not fighting and not showing
+		return
 	end
-	goal.Visible = goalText.Text ~= "" and not stepOn and not fighting and not (compact and showing)
+	local view = Theme.view()
+	local top = HudLayout.top(view.X, view.Y, {
+		boss = fighting,
+		step = stepOn,
+		-- one thing to do at a time: a boss and a first step take the place of the objective
+		goal = goalText.Text ~= "" and not stepOn and not fighting,
+		line = showing,
+	}, widths)
+	put(step, top.step)
+	put(goal, top.goal)
+	put(line, top.line)
+	stepScale.Scale = if top.step then top.step.h / HudLayout.STEP else 1
 end
 
 -- nil takes the objective away. A finished one is gold, somebody is waiting to pay for it
@@ -87,8 +110,8 @@ function TopLine.step(caps: { Cap }?, text: string?, learned: boolean?)
 			child:Destroy()
 		end
 	end
-	local compact = Theme.compact()
-	local high = if compact then 27 else 34
+	local compact = Theme.phone()
+	local high = if compact then 27 else HudLayout.STEP
 	local size = if compact then 15 else 17
 	local x = 12
 	if learned then
@@ -157,9 +180,9 @@ function TopLine.step(caps: { Cap }?, text: string?, learned: boolean?)
 	})
 	step.Size = UDim2.fromOffset(x + wide + 10, high)
 	arrange()
-	local pop = step:FindFirstChildOfClass("UIScale") :: UIScale
-	pop.Scale = 1.06
-	Theme.tween(pop, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+	local rest = stepScale.Scale
+	stepScale.Scale = rest * 1.06
+	Theme.tween(stepScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = rest })
 end
 
 function TopLine.fight(on: boolean)
@@ -176,7 +199,7 @@ function TopLine.say(text: string, colour: Color3?, seconds: number?)
 	task.spawn(function()
 		while #waiting > 0 do
 			-- on a phone the words wait until the boss is down
-			while fighting and Theme.compact() do
+			while fighting and Theme.phone() do
 				line.Visible = false
 				task.wait(0.5)
 			end

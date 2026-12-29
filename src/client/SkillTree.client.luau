@@ -33,7 +33,7 @@ local make = Theme.make
 local CENTRE = Vector2.new(0.5, 0.5)
 local SLOTS = { "Q", "E", "R", "C", "X" }
 -- a phone shows only your own tree, with the picked skill beside it instead of below
-local COMPACT = Theme.compact()
+local COMPACT = Theme.small()
 local SIZE = if COMPACT then Vector2.new(692, 272) else Vector2.new(1240, 650)
 local SIDE, GAP = 90, 6
 local OWN = if COMPACT then 424 else SIZE.X - 8 * (SIDE + GAP)
@@ -230,6 +230,7 @@ for i = 1, 70 do
 end
 
 local window = Screens.window(gui, SIZE)
+Screens.still(window)
 window.BackgroundTransparency = 1
 local windowEdge = window:FindFirstChildOfClass("UIStroke")
 if windowEdge then

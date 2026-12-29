@@ -56,7 +56,7 @@ function FerryMenu.open(here: Map.Dock, level: number, board: (string) -> ())
 			})
 		end
 	end
-	Screens.show(sheet.window)
+	Screens.show(sheet.window, false, Vector3.new(here.post[1], here.y, here.post[2]))
 end
 
 function FerryMenu.close()

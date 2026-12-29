@@ -170,9 +170,21 @@ def text_html(p, k, w, h, name):
     return f'<div style="position:absolute;inset:0;display:flex;justify-content:{jx};align-items:{jy}"><div style="{st}%STROKE%">{body}</div></div>'
 
 
-def draw(node, px, py, w, h, k, clipbox, depth=0):
+# the pieces of the hud by their names, and where they were really drawn
+PIECES = {"Minimap", "Place", "Sword", "Runes", "Combo", "Boss", "Objective", "Line", "Step", "MenuRow", "Fold"}
+boxes_drawn = {}
+
+
+def note(p, x, y, w, h):
+    if p["Name"] in PIECES and w > 1:
+        boxes_drawn[p["Name"]] = (x, y, x + w, y + h)
+
+
+def draw(node, px, py, w, h, k, clipbox, depth=0, gx=0, gy=0):
     """px, py: top left inside the parent; w, h: final size; k: px per offset inside this node"""
     p = node["props"]
+    gx, gy = gx + px, gy + py
+    note(p, gx, gy, w, h)
     st = f"position:absolute;left:{px:.2f}px;top:{py:.2f}px;width:{w:.2f}px;height:{h:.2f}px;"
     if p["Rotation"]:
         st += f"transform:rotate({p['Rotation']}deg);"
@@ -279,7 +291,7 @@ def draw(node, px, py, w, h, k, clipbox, depth=0):
             placed.append((c, q[0] * cw + q[1] * k - a[0] * b[0], q[2] * ch + q[3] * k - a[1] * b[1], b))
     placed.sort(key=lambda e: e[0]["props"]["ZIndex"])
     for c, x, y, b in placed:
-        inner += draw(c, x + pl - ox, y + pt - oy, b[0], b[1], k * scale_of(c), None, depth + 1)
+        inner += draw(c, x + pl - ox, y + pt - oy, b[0], b[1], k * scale_of(c), None, depth + 1, gx, gy)
     if p.get("ClipsDescendants"):
         inner = f'<div style="position:absolute;inset:0;overflow:hidden;border-radius:{r:.2f}px">{inner}</div>'
     return f'<div style="{st}{bg}">{inner}</div>'
@@ -296,6 +308,24 @@ for g in sorted(tree["guis"], key=lambda g: g["props"]["DisplayOrder"]):
     x, y, w, h = AREAS["None" if p["IgnoreGuiInset"] else p["ScreenInsets"]]
     node = {"class": "stage", "children": g["children"], "props": {"Rotation": 0, "BackgroundTransparency": 1, "BorderSizePixel": 0, "Name": p["Name"]}}
     body += draw(node, x, y, w, h, scale_of(g), None)
+if tree.get("apart"):
+    boxes_drawn["RobloxButtons"] = (side, 0, side + 164, top - 4)
+    if dev["input"] != "Touch":
+        boxes_drawn["middle third"] = (W / 3, H / 3, W * 2 / 3, H * 2 / 3)
+    names = sorted(boxes_drawn)
+    for i, a in enumerate(names):
+        x0, y0, x1, y1 = boxes_drawn[a]
+        if x0 < -0.5 or y0 < -0.5 or x1 > W + 0.5 or y1 > H + 0.5:
+            warnings.append(f"OUTSIDE {a} {[round(v) for v in boxes_drawn[a]]}")
+        for b in names[i + 1:]:
+            u0, v0, u1, v1 = boxes_drawn[b]
+            if x0 < u1 - 0.5 and u0 < x1 - 0.5 and y0 < v1 - 0.5 and v0 < y1 - 0.5:
+                warnings.append(f"OVERLAP {a} and {b}")
+    print("   ", len(names), "pieces checked:", ", ".join(names))
+if out == "-":
+    for w in sorted(set(warnings)):
+        print("  ", w)
+    sys.exit()
 # Roblox's own buttons, so nothing is put under them
 bar = "".join(f'<div style="position:absolute;left:{side+12+i*52}px;top:{top-52}px;width:44px;height:44px;border-radius:22px;background:rgba(18,18,21,.75)"></div>' for i in range(3))
 if dev["input"] == "Touch":

@@ -3,18 +3,16 @@
 -- the offers it sent and asks for one.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
 local menuEvent = Net.event("DrinkMenu")
 local buyEvent = Net.event("DrinkBuy")
 local resultEvent = Net.event("DrinkResult")
-
-local CLOSE_AT = 14
 
 local gui = Theme.make(
 	"ScreenGui",
@@ -27,6 +25,7 @@ local box = Theme.panelFrame(gui, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -200),
 	Size = UDim2.fromOffset(360, 60),
+	Active = true,
 	Visible = false,
 })
 Theme.text(box, {
@@ -78,12 +77,14 @@ local counter: BasePart? = nil
 local toastToken = 0
 
 local function close()
-	counter = nil
-	box.Visible = false
-	if player:GetAttribute("UIOpen") == "drink" then
-		player:SetAttribute("UIOpen", nil)
-	end
+	Screens.hide(box)
 end
+-- Screens closes it too: when the player walks off, is hit or falls
+box:GetPropertyChangedSignal("Visible"):Connect(function()
+	if not box.Visible then
+		counter = nil
+	end
+end)
 
 closeButton.Activated:Connect(close)
 
@@ -107,8 +108,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 	if typeof(at) ~= "Instance" or not at:IsA("BasePart") or typeof(rows) ~= "table" then
 		return
 	end
-	local open = player:GetAttribute("UIOpen")
-	if open and open ~= "drink" then
+	if player:GetAttribute("UIOpen") and not box.Visible then
 		return
 	end
 	for _, ch in list:GetChildren() do
@@ -147,8 +147,7 @@ menuEvent.OnClientEvent:Connect(function(at: unknown, rows: unknown)
 	end
 	box.Size = UDim2.fromOffset(360, 42 + n * 36)
 	counter = at
-	box.Visible = true
-	player:SetAttribute("UIOpen", "drink")
+	Screens.show(box, false, at)
 end)
 
 resultEvent.OnClientEvent:Connect(function(res: unknown)
@@ -164,17 +163,5 @@ resultEvent.OnClientEvent:Connect(function(res: unknown)
 		end
 	else
 		showToast("Not served", tostring(r.text), false)
-	end
-end)
-
-RunService.Heartbeat:Connect(function()
-	local at = counter
-	if not at then
-		return
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") or not at.Parent or (root.Position - at.Position).Magnitude > CLOSE_AT then
-		close()
 	end
 end)

@@ -396,6 +396,93 @@ scenes.list.shoulder = {
 		stage.wait(0.1)
 	end,
 }
+-- the same after somebody dragged the window to 683 x 764, whatever it was before
+scenes.list.dragged = {
+	scripts = { "BossBar", "RaceSwap", table.unpack(ALL) },
+	attributes = FIGHT,
+	studio = true,
+	apart = true,
+	at = { -4822, 872 },
+	frames = 8,
+	settle = 0,
+	act = function(stage)
+		scenes.list.crowd.act(stage)
+		local width, height = stage.device.width, stage.device.height
+		for i = 1, 10 do
+			local part = i / 10
+			stage.device.width = math.round(width + (683 - width) * part)
+			stage.device.height = math.round(height + (764 - height) * part)
+			stage.workspace.CurrentCamera.ViewportSize = stage.size(stage.device.width, stage.device.height)
+			stage.wait()
+		end
+	end,
+}
+-- the window of the smith closes on whoever hops away, is hit or falls, the bag does not
+scenes.list.leave = {
+	scripts = ALL,
+	attributes = FIGHT,
+	act = function(stage)
+		send(stage)
+		local char = stage.workspace.Jiro
+		local root, hum = char.HumanoidRootPart, char.Humanoid
+		hum.FloorMaterial = stage.enum.Material.Grass
+		local npcs = stage.workspace:FindFirstChild("Npcs")
+			or stage.new("Folder", { Name = "Npcs", Parent = stage.workspace })
+		local smith = stage.new("Model", { Name = "blacksmith", Parent = npcs })
+		local home = root.Position
+		stage.new("Part", { Name = "HumanoidRootPart", Position = home + stage.vector(5, 0, 0), Parent = smith })
+		local function run(seconds)
+			for _ = 1, seconds * 10 do
+				stage.service("RunService").Heartbeat:Fire(0.1001)
+			end
+		end
+		local function open(): boolean
+			return stage.player:GetAttribute("UIOpen")
+		end
+		local function talk()
+			root.Position, hum.FloorMaterial = home, stage.enum.Material.Grass
+			stage.remote("Dialogue").OnClientEvent:Fire("blacksmith")
+			run(1)
+			assert(open() == true, "his window does not open or does not stay")
+		end
+		talk()
+		root.Position = home - stage.vector(8, 0, 0)
+		run(1)
+		assert(open() == true, "13 studs are near enough")
+		root.Position = home - stage.vector(60, -20, 0)
+		run(0.2)
+		assert(open() == false, "still open six roofs away")
+		talk()
+		stage.hurt(12)
+		run(0.2)
+		assert(open() == false, "still open after a blow")
+		talk()
+		hum.FloorMaterial = stage.enum.Material.Air
+		run(1)
+		assert(open() == false, "still open in a fall")
+		stage.press("Bag")
+		stage.hurt(12)
+		root.Position = home - stage.vector(60, 0, 0)
+		run(2)
+		assert(open() == true, "the bag belongs to nobody and stays")
+	end,
+}
+-- everything the hud can show at once, for render.py to look for pieces that touch
+scenes.list.crowd = {
+	scripts = { "BossBar", "RaceSwap", table.unpack(ALL) },
+	attributes = FIGHT,
+	studio = true,
+	apart = true,
+	at = { -4822, 872 },
+	frames = 8,
+	settle = 0,
+	act = function(stage)
+		scenes.list.boss.act(stage)
+		local line = stage.require("TopLine")
+		line.step({ { text = "Alt" }, { text = "Click" } }, "Hold to aim, then strike")
+		line.say("The gate of the Ruined Cloister is open", nil, 60)
+	end,
+}
 scenes.list.empty = {
 	scripts = {},
 	act = function(stage)
