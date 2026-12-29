@@ -160,6 +160,15 @@ function Gait.step(s: Gaits.Stride, phase: number, x: number, z: number, size: n
 	return key
 end
 
+-- how freely the arms swing and the weapon with them, 0 to 1: not where a hand is on the ground, a stick is leaned on or
+-- a tune is played, and little where the weapon is dragged
+function Gait.loose(s: Gaits.Stride): number
+	if s.paws or s.stick then
+		return 0
+	end
+	return if s.drag or s.strum or s.hover then 0.25 else 1
+end
+
 -- standing: breathing, and whatever the hands cannot leave alone
 function Gait.rest(style: Gaits.Style, now: number): any
 	local key = table.clone(style.idle)

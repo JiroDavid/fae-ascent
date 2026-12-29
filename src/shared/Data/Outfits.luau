@@ -11,6 +11,21 @@ return {
 				{ 71316205961789, "Jacket", true },
 				{ 107659474292080, "Neck", false },
 			},
+			-- soft clothes bulge over the six block body, so it wears pieces of our own kit (Keepsakes.Outfit)
+			six = {
+				shirt = { 38, 40, 48 },
+				pants = { 26, 27, 33 },
+				wear = { "Vest", "Sash", "FlowScarf", "Bracers", "Boots" },
+				colours = {
+					C1 = { 30, 31, 38 },
+					C2 = { 22, 23, 29 },
+					C3 = { 122, 28, 36 },
+					Wrap = { 64, 66, 76 },
+					Leather = { 40, 34, 34 },
+					Metal = { 150, 156, 168 },
+					Trim = { 150, 156, 168 },
+				},
+			},
 		},
 		{ name = "Sky Breaker", shirt = 0, pants = 15425685752, extras = { { 129383490770842, "Jacket", true } } },
 		{

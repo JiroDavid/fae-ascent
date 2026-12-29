@@ -145,7 +145,11 @@ end
 
 -- the pieces of a bought outfit. Shirt, trousers and skin are up to whoever owns the body
 function KitDress.outfit(parts: Parts, model: Model, folder: Instance, id: string): boolean
-	local outfit, whole = Keepsakes.outfits[id], true
+	return KitDress.wear(parts, model, folder, Keepsakes.outfits[id])
+end
+
+function KitDress.wear(parts: Parts, model: Model, folder: Instance, outfit: Keepsakes.Outfit): boolean
+	local whole = true
 	for _, piece in outfit.wear do
 		whole = KitDress.piece(parts, model, folder, piece, palette(outfit.colours)) and whole
 	end

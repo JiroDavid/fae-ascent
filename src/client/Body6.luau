@@ -26,7 +26,7 @@ type Loaded = {
 	hold: { [string]: { { any } } },
 	grip: { { number } },
 }
-type Loco = { still: number, pace: number, speed: number, ahead: number, dt: number }
+type Loco = { still: number, pace: number, speed: number, ahead: number, loose: number, dt: number }
 type Real = { instance: any, from: string, to: string, c0: CFrame, c1: CFrame }
 type Body = {
 	char: Model,
@@ -45,6 +45,8 @@ type Body = {
 	run: number,
 	act: string?,
 	acts: number,
+	-- each weapon while he walks: how it lies in the fist, and its swing behind the arm
+	carry: { [string]: { lies: CFrame, at: number, speed: number } },
 	key: string,
 	from: Pose?,
 	age: number,
@@ -388,6 +390,7 @@ function Body6.rig(char: Model): Rig?
 		idle = 0,
 		run = 0,
 		acts = 0,
+		carry = {},
 		key = "",
 		age = 0,
 		blend = 0,
@@ -478,6 +481,48 @@ local function turnsOf(body: Body): Turns
 	return out
 end
 
+-- The old steps keep the blade pointing one way, so the wrist works against the arm in every step and the weapon looks
+-- nailed to the air. Here the arms swing against the legs, the weapon lies still in the fist and goes along, and its
+-- weight comes after the arm on a spring
+local SWING, HEAVY = 0.3, 0.45
+local SETTLE, SPRING, DAMP, MOST = 1.8, 13, 0.42, 0.42
+local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
+	if share <= 0 then
+		table.clear(body.carry)
+		return
+	end
+	local cf = pose.cf
+	local both = pose.grip > 0.5
+	-- above 0 while the left leg is in front
+	local step = math.clamp(cf.LL.YVector.Z - cf.RL.YVector.Z, -1.4, 1.4)
+	local dt = math.min(loco.dt, 1 / 20)
+	for side, name in { R = "RW", L = "LW" } do
+		local sign = if side == "R" then 1 else -1
+		local limb = side .. "A"
+		local shoulder = CFrame.new(1.5 * sign, SHOULDER, 0)
+		local angle = SWING * step * sign * share * (if both then HEAVY else 1)
+		local block = shoulder * CFrame.Angles(angle, 0, 0) * shoulder:Inverse() * cf[limb]
+		local lies = cf[name]
+		cf[limb] = block
+		if lies and pose.hold[name] == side then
+			local pitch = math.atan2(block.YVector.Z, block.YVector.Y)
+			local carry = body.carry[name]
+			if not carry then
+				carry = { lies = lies, at = pitch, speed = 0 }
+				body.carry[name] = carry
+			end
+			carry.lies = carry.lies:Lerp(lies, 1 - math.exp(-dt * SETTLE))
+			carry.speed += (SPRING * SPRING * (pitch - carry.at) - 2 * DAMP * SPRING * carry.speed) * dt
+			carry.at += carry.speed * dt
+			local behind = math.clamp(carry.at - pitch, -MOST, MOST) * share
+			local turned = lies.Rotation:Lerp(carry.lies.Rotation, share)
+			local held = block * (turned + lies.Position)
+			held = CFrame.new(held.Position) * CFrame.Angles(behind, 0, 0) * held.Rotation
+			cf[name] = block:ToObjectSpace(held)
+		end
+	end
+end
+
 -- standing and sprinting have clips, walking is worked out from the old steps
 local function moving(body: Body, loco: Loco): Pose
 	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
@@ -499,7 +544,12 @@ local function moving(body: Body, loco: Loco): Pose
 		pose = if pose then blend(pose, fast, smooth(pace)) else fast
 	end
 	if not own then
-		return pose or Body6.convert(turnsOf(body))
+		local old = pose or Body6.convert(turnsOf(body))
+		swinging(body, old, loco, (1 - still) * loco.loose)
+		return old
+	end
+	if pose then
+		swinging(body, pose, loco, (1 - still) * loco.loose)
 	end
 	if still <= 0 then
 		body.idle, body.act, body.acts = 0, nil, 0

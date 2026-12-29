@@ -1,11 +1,13 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local ArmourDress = require(Shared.ArmourDress)
+local Features = require(Shared.Features)
 local Keepsakes = require(Shared.Data.Keepsakes)
 local KitDress = require(Shared.KitDress)
 local Outfits = require(Shared.Data.Outfits) :: any
 local ArmourAssets = require(script.Parent.ArmourAssets)
 local NpcRigService = require(script.Parent.NpcRigService)
+local SixBody = require(script.Parent.SixBody)
 
 local originals: { [Player]: HumanoidDescription } = {}
 game:GetService("Players").PlayerRemoving:Connect(function(p)
@@ -78,7 +80,16 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 		0, 0, 1, 1, 1, 1
 	desc.Shirt, desc.Pants, desc.GraphicTShirt =
 		if armoured then 0 else outfit.shirt, if armoured then 0 else outfit.pants, 0
-	local kit = if outfit.item then Keepsakes.outfits[outfit.item] else nil
+	-- the six block body has a set of its own where the usual clothes are soft
+	local blocky = Features.Lab and SixBody.wanted(player) ~= nil and outfit.six ~= nil
+	local kit = if armoured
+		then nil
+		elseif blocky then outfit.six
+		elseif outfit.item then Keepsakes.outfits[outfit.item]
+		else nil
+	if blocky then
+		desc.Shirt, desc.Pants = 0, 0
+	end
 	if kit then
 		shirt, pants = rgb(kit.shirt), rgb(kit.pants)
 	end
@@ -103,7 +114,7 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 		table.insert(list, { AssetId = hair.id, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false })
 	end
 	local types = Enum.AccessoryType :: any
-	for i, extra in if armoured then {} else outfit.extras do
+	for i, extra in if armoured or blocky then {} else outfit.extras do
 		local kind = extra[2]
 		if six and extra[3] then
 			continue
@@ -136,7 +147,7 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	if armoured and armour then
 		ArmourDress.put(char, folder, armour)
 	elseif kit then
-		KitDress.outfit(NpcRigService.kit(), char, folder, outfit.item)
+		KitDress.wear(NpcRigService.kit(), char, folder, kit)
 	end
 	return ok
 end
