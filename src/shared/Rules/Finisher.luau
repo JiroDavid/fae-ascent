@@ -147,4 +147,33 @@ function Finisher.along(keys: { { number } }, t: number): { number }
 	return before
 end
 
+-- the view while other enemies are close: over a shoulder from three quarters behind, so he sees them come and the blade
+-- and the finished one as well. Everything is seen from the attacker's root at his mark, { x, y, z } with -z ahead.
+-- side is where the camera is now, 1 for the right; clear says how free the line between two points is of the others,
+-- in studs, less than 0 when somebody stands in it
+Finisher.ANGLES = { 48, 40, 57 }
+function Finisher.view(
+	far: number,
+	height: number,
+	side: number,
+	clear: (from: { number }, to: { number }) -> number
+): ({ number }, { number })
+	local look = { 0, math.min((height - 5) * 0.25, 3), -far * 0.5 }
+	-- far enough back for both of them from head to foot
+	local away = math.max(8.5, math.max(height, 5.5) * 0.85 + far * 0.35)
+	local best, most = nil :: { number }?, -math.huge
+	for _, way in { side, -side } do
+		for i, degrees in Finisher.ANGLES do
+			local a = math.rad(degrees)
+			local eye = { look[1] + way * math.sin(a) * away, look[2] + away * 0.22, look[3] + math.cos(a) * away }
+			local free = math.min(clear(eye, { 0, 0, 0 }), clear(eye, { 0, look[2], -far }), 1)
+			local score = free - i * 0.05 - (if way == side then 0 else 0.25)
+			if score > most then
+				best, most = eye, score
+			end
+		end
+	end
+	return best :: { number }, look
+end
+
 return Finisher

@@ -121,4 +121,22 @@ return {
 		assert(Finisher.along(keys, -1)[2] == 1 and Finisher.along(keys, 0.5)[2] == 2)
 		assert(Finisher.along(keys, 9)[2] == 5)
 	end,
+	["in a crowd the view goes round far enough and to the side that is free"] = function()
+		local function open()
+			return 9
+		end
+		for _, height in { 3, 8, 17 } do
+			local far = 3 + height * 0.3
+			local from, look = Finisher.view(far, height, 1, open)
+			local x, z = from[1] - look[1], from[3] - look[3]
+			local degrees = math.deg(math.atan2(x, z))
+			assert(degrees >= 35 and degrees <= 60, height)
+			assert(from[3] > 2, "behind him, what comes is in view")
+			local left = Finisher.view(far, height, 1, function(a)
+				return if a[1] > 0 then -1 else 2
+			end)
+			assert(left[1] < 0, "somebody stands on the right")
+			assert(Finisher.view(far, height, -1, open)[1] < 0, "no needless way across")
+		end
+	end,
 }

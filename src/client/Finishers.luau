@@ -19,6 +19,7 @@ local Races = require(Shared.Data.Races)
 local Features = require(Shared.Features)
 local Net = require(Shared.Net)
 local BodyOwner = require(Shared.Rules.BodyOwner)
+local CameraRules = require(Shared.Rules.CameraRules)
 local Clip = require(Shared.Rules.Clip)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
@@ -48,6 +49,8 @@ local KEEP = 0.2
 -- the blade is led to the chest at most this far
 local LEAD = 1.6
 local EASE = 0.25
+-- so many others close by, and the full shots from the side wait for another time
+local CROWD = 2
 
 type Clips = { attacker: Clip.Clip?, victim: MobClip.Clip? }
 type Pair = {
@@ -313,33 +316,67 @@ local function Casts(): any
 	return casts
 end
 
--- nothing may stand between the camera and either chest, so the shots are offered in the order of how good they look.
--- ShoulderCamera.hold turns down what is blocked and what somebody who wants a calm picture should not see
-local function film(pair: Pair, root: BasePart)
-	local around = 0
+-- the other enemies close by as the attacker sees them once he is on his mark
+type Foe = { at: { number }, radius: number, half: number }
+local function crowd(pair: Pair, root: BasePart): { Foe }
+	local out: { Foe } = {}
+	local from = path(pair, pair.entry.beats.meet)
 	local mobs = workspace:FindFirstChild("Mobs")
 	for _, model in if mobs then mobs:GetChildren() else {} do
 		local other = rootOf(model :: Model)
-		if other and model ~= pair.model and (other.Position - root.Position).Magnitude < 24 then
-			around += 1
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if
+			other
+			and model ~= pair.model
+			and (not hum or hum.Health > 0)
+			and (other.Position - root.Position).Magnitude < 24
+		then
+			local p = from:PointToObjectSpace(other.Position)
+			local data = Mobs[model:GetAttribute("Kind") :: string]
+			table.insert(out, {
+				at = { p.X, p.Y, p.Z },
+				radius = if data then data.radius else 2,
+				half = if data then data.height / 2 else 2.5,
+			})
 		end
 	end
-	if around >= 2 then
-		-- in a crowd he has to see what comes, so the view only closes in
-		ShoulderCamera.fov(-8)
-		return
-	end
-	local far = pair.data.radius + pair.entry.gap
-	local size = 1 + math.max(0, pair.data.height - 6) * 0.07
-	local look = Vector3.new(0, (pair.data.height - 5) * 0.25, -far * 0.5)
-	-- never across the line between the two
-	local eye = root.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
-	local side = if eye.X < 0 then -1 else 1
+	return out
+end
+
+-- nothing may stand between the camera and either chest, so the shots are offered in the order of how good they look.
+-- ShoulderCamera.hold turns down what is blocked and what somebody who wants a calm picture should not see
+local function film(pair: Pair, root: BasePart, foes: { Foe })
 	local b = pair.entry.beats
 	local time = (b.free - pair.clock) / pair.speed
 	if pair.short then
 		time = (Finisher.when(b, b.free, true) - pair.raw) / pair.speed
 	end
+	-- never across the line between the two when both sides are as good
+	local eye = path(pair, b.meet):PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+	local side = if eye.X < 0 then -1 else 1
+	local far = pair.data.radius + pair.entry.gap
+	if #foes >= CROWD then
+		-- he has to see what comes, so the view stays behind him, but far enough round to show the blade go in
+		local from, at = Finisher.view(far, pair.data.height, side, function(a, z)
+			local least = math.huge
+			for _, foe in foes do
+				least = math.min(least, CameraRules.between(a, z, foe.at, foe.radius, foe.half))
+			end
+			return least
+		end)
+		if
+			not ShoulderCamera.hold(
+				Vector3.new(from[1], from[2], from[3]),
+				Vector3.new(at[1], at[2], at[3]),
+				time + EASE
+			)
+		then
+			ShoulderCamera.fov(-8)
+		end
+		return
+	end
+	local size = 1 + math.max(0, pair.data.height - 6) * 0.07
+	local look = Vector3.new(0, (pair.data.height - 5) * 0.25, -far * 0.5)
 	for _, from in
 		{
 			Vector3.new(side * 7.5, 1.2, 2.2),
@@ -362,9 +399,13 @@ local function effects(pair: Pair, dt: number)
 	local b, t = pair.entry.beats, pair.clock
 	local chest = pair.chest or pair.frame * Vector3.new(0, pair.data.stand, 0)
 	local colour = colourOf(pair.race)
-	if pair.mine and not pair.filmed and pair.confirmed and t >= b.meet then
-		pair.filmed = true
-		film(pair, root)
+	if pair.mine and not pair.filmed and pair.confirmed then
+		local foes = crowd(pair, root)
+		-- the view over the shoulder is a short way, it is there before the blade is in
+		if #foes >= CROWD or t >= b.meet then
+			pair.filmed = true
+			film(pair, root, foes)
+		end
 	end
 	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends
 	local moments = { b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
