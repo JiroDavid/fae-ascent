@@ -617,7 +617,7 @@ local function arrangeTouch()
 	end
 	local compact = Theme.phone()
 	-- on a phone it fits between the top row and the runes, the total stays away
-	combo.Position = UDim2.new(1, -8, 0, if compact then 36 else 58)
+	combo.Position = UDim2.new(1, -8, 0, if compact then 36 else 66)
 	comboScale.Scale = if compact then 0.72 else math.max(0.85, k * 0.85)
 	dealtLabel.Visible = not compact
 	dealtLabel.Position = UDim2.new(1, -124, 0, 48)

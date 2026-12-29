@@ -293,9 +293,10 @@ function Theme.compact(): boolean
 	return Theme.view().Y - Theme.TOP_BAR < 440
 end
 
--- windows take the arrangement of a phone in a narrow window as well, the wide one would shrink its words under 12 px
+-- windows take the arrangement of a phone in a narrow window as well, the wide one would shrink its words under 12 px,
+-- and on a small tablet its buttons under 44
 function Theme.small(): boolean
-	return Theme.compact() or Theme.view().X < 760
+	return Theme.compact() or Theme.view().X < 760 or (Theme.touch() and Theme.view().Y < 720)
 end
 
 -- the hud of a phone: a low window with a mouse keeps the desktop one, Rules/HudLayout makes it fit
