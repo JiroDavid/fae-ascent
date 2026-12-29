@@ -41,9 +41,14 @@ function Aim.holding(state: State, now: number): boolean
 	return since ~= nil and now - since <= Aim.LONGEST + GRACE
 end
 
+-- held longer than possible and never let go: it still has to be ended and paid
+function Aim.expired(state: State, now: number): boolean
+	return state.since ~= nil and not Aim.holding(state, now)
+end
+
 function Aim.begin(state: State, now: number, grace: number?): boolean
-	if state.since and Aim.holding(state, now) then
-		return true
+	if state.since then
+		return Aim.holding(state, now)
 	elseif state.rested - now > (grace or 0) then
 		return false
 	end

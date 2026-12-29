@@ -138,15 +138,34 @@ local function weaponAttack(character: Progression.Profile): number
 	return attack + character.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 end
 
+type Chain = { step: number, til: number }
+type Swing = {
+	id: string,
+	landed: boolean,
+	dropped: boolean,
+	ranked: boolean,
+	began: number,
+	pace: number,
+	-- the blows that have been dealt, and what deals one
+	struck: { [number]: boolean },
+	land: (number) -> (),
+	-- no shield before this moment (os.clock)
+	holds: number,
+	-- the combo as it was before
+	before: Chain?,
+}
+
 function CombatService.start(_mobs: Folder)
 	local useMove = Net.event("UseMove")
 	local hitFx = Net.event("HitFx")
 	local lastUsed: { [Player]: { [string]: number } } = {}
 	-- the last swing of everybody, and since when they have been holding the button
-	local swinging: { [Player]: { id: string, landed: boolean, dropped: boolean, ranked: boolean } } = {}
+	local swinging: { [Player]: Swing } = {}
 	local charging: { [Player]: number } = {}
 	-- how far everybody is in their combo
-	local chains: { [Player]: { step: number, til: number } } = {}
+	local chains: { [Player]: Chain } = {}
+	-- whose shield goes up as soon as the swing lets it
+	local raising: { [Player]: {} } = {}
 	local books: { [Player]: Limits.Book } = {}
 	local function allow(player: Player, name: string): boolean
 		local book = books[player] or {}
@@ -169,6 +188,39 @@ function CombatService.start(_mobs: Folder)
 		end
 		return out
 	end
+
+	local function lower(player: Player)
+		raising[player] = nil
+		player:SetAttribute("BlockSince", nil)
+	end
+
+	-- a roll or a finisher takes over: what the swing has not dealt yet is lost
+	local function interrupt(player: Player, grace: number)
+		lower(player)
+		AimService.stop(player)
+		local swing = swinging[player]
+		if not swing or swing.dropped then
+			return
+		end
+		swing.holds = 0
+		local t = (os.clock() - swing.began) * swing.pace
+		local drop, due = Combat.interrupt(swing.id, t, swing.struck, grace * swing.pace)
+		for _, index in due do
+			swing.struck[index] = true
+			task.spawn(swing.land, index)
+		end
+		if drop then
+			swing.dropped = true
+			chains[player] = swing.before
+		end
+	end
+	DodgeService.onRoll(function(player)
+		interrupt(player, JITTER)
+	end)
+	-- no late blow here, it could take the enemy from the finisher
+	FinisherService.onStart(function(player)
+		interrupt(player, 0)
+	end)
 
 	AimService.start({
 		foes = function()
@@ -207,8 +259,19 @@ function CombatService.start(_mobs: Folder)
 	Net.event("Cast")
 	Players.PlayerRemoving:Connect(function(player)
 		lastUsed[player], swinging[player], charging[player] = nil, nil, nil
-		chains[player], books[player] = nil, nil
+		chains[player], books[player], raising[player] = nil, nil, nil
 	end)
+	-- a new body starts with nothing in its hands
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(function()
+			lower(player)
+			swinging[player], charging[player], chains[player] = nil, nil, nil
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
 
 	task.spawn(function()
 		while true do
@@ -241,6 +304,10 @@ function CombatService.start(_mobs: Folder)
 		if not character or character.weapon.id == "" then
 			return
 		end
+		-- the kits of the races have no charged swing
+		if Loadout.kit(character.race, character.weapon.id) then
+			return
+		end
 		local now = os.clock()
 		local times = lastUsed[player] or {}
 		lastUsed[player] = times
@@ -248,9 +315,10 @@ function CombatService.start(_mobs: Folder)
 		local swing = swinging[player]
 		if swing and not swing.landed and not Combat.isSkill(swing.id) and not Moves[swing.id].charge then
 			swing.dropped = true
+			chains[player] = swing.before
 			times[swing.id], times.busyUntil, times.skillFrom = nil, nil, nil
 		end
-		player:SetAttribute("BlockSince", nil)
+		lower(player)
 		charging[player] = math.max(now, times.busyUntil or 0)
 	end)
 
@@ -282,7 +350,7 @@ function CombatService.start(_mobs: Folder)
 		if not follows then
 			return
 		end
-		player:SetAttribute("BlockSince", nil)
+		lower(player)
 		local isSkill = Combat.isSkill(id)
 		local charged = id == Weapon.charge(held)
 		local since = charging[player]
@@ -323,7 +391,9 @@ function CombatService.start(_mobs: Folder)
 		Stamina.spend(ledger, effort, os.clock())
 		-- nobody strikes while nothing can touch him
 		DodgeService.cancel(player)
+		AimService.stop(player)
 		local pace = Combat.pace(id, haste, speed)
+		local before = chains[player]
 		if comboStep then
 			chains[player] = { step = comboStep, til = os.clock() + (rule.duration + 0.9) / pace + 0.3 }
 		end
@@ -338,7 +408,18 @@ function CombatService.start(_mobs: Folder)
 		local from = origin.CFrame
 		local began = os.clock()
 		local frame = from
-		local swing = { id = id, landed = false, dropped = false, ranked = false }
+		local swing: Swing = {
+			id = id,
+			landed = false,
+			dropped = false,
+			ranked = false,
+			began = began,
+			pace = pace,
+			struck = {},
+			land = function() end,
+			holds = began + Combat.cancel(id) / pace,
+			before = before,
+		}
 		swinging[player] = swing
 		-- its dash, lunge or leap is moved by the player's own machine and is further than running
 		MoveGuard.grant(player, if isSkill then 40 else 16, rule.duration / pace + 0.5)
@@ -417,6 +498,10 @@ function CombatService.start(_mobs: Folder)
 			local targets = foes(root.Position)
 			-- one blow on one enemy, the same for swings, fields and summons. from is where it came from
 			local function wound(foe: StatusService.Foe, toward: Vector3, source: Vector3, pull: number?, stun: number?)
+				-- he fell while it was on its way, and what it drains must not wake him
+				if hum.Health <= 0 then
+					return
+				end
 				local model, targetHum = foe.model, foe.hum
 				if MobService.deflect(model, player, source) then
 					return
@@ -562,36 +647,58 @@ function CombatService.start(_mobs: Folder)
 				end
 			end
 		end
+		swing.land = land
 		for index, moment in Combat.hitTimes(id) do
 			task.wait(began + moment / pace - os.clock())
-			-- a bolt is still flying while the next swing is already on its way
-			task.spawn(land, index)
+			if not swing.struck[index] then
+				swing.struck[index] = true
+				-- a bolt is still flying while the next swing is already on its way
+				task.spawn(land, index)
+			end
 		end
 	end)
 
 	-- only a hand on a shield can raise it, what it stops is up to MobService
+	local function raise(player: Player)
+		raising[player] = nil
+		local character = PlayerData.get(player)
+		local weapon = character and Items[character.weapon.id]
+		if not weapon or weapon.weaponType ~= "sword_shield" then
+			player:SetAttribute("BlockSince", nil)
+			return
+		end
+		-- both hands are needed for the bow, or a shot would come from behind the shield
+		AimService.stop(player)
+		local now = workspace:GetServerTimeNow()
+		-- tapping the button very fast must not count as a perfect block every time
+		local rested = now - ((player:GetAttribute("BlockTried") or 0) :: number) > 0.8
+		if not player:GetAttribute("BlockSince") then
+			player:SetAttribute("BlockSince", if rested then now else now - 1)
+			player:SetAttribute("BlockTried", now)
+		end
+	end
 	Net.event("Block").OnServerEvent:Connect(function(player: Player, up: unknown)
 		if up ~= true then
-			player:SetAttribute("BlockSince", nil)
+			lower(player)
 			return
 		end
 		if not allow(player, "Block") then
 			return
 		end
-		local character = PlayerData.get(player)
-		local weapon = character and Items[character.weapon.id]
-		local since = player:GetAttribute("BlockSince")
-		if not weapon or weapon.weaponType ~= "sword_shield" then
-			player:SetAttribute("BlockSince", nil)
+		-- the client asks once and holds the key, so a shield that comes too early waits instead of staying down
+		local swing = swinging[player]
+		local left = if swing and not swing.dropped then swing.holds - os.clock() else 0
+		if left <= JITTER then
+			raise(player)
 			return
 		end
-		local now = workspace:GetServerTimeNow()
-		-- tapping the button very fast must not count as a perfect block every time
-		local rested = now - ((player:GetAttribute("BlockTried") or 0) :: number) > 0.8
-		if not since then
-			player:SetAttribute("BlockSince", if rested then now else now - 1)
-			player:SetAttribute("BlockTried", now)
-		end
+		local mine = {}
+		raising[player] = mine
+		task.delay(left, function()
+			if raising[player] == mine then
+				raise(player)
+			end
+		end)
 	end)
 
 	local function spawnDummy(at: CFrame)

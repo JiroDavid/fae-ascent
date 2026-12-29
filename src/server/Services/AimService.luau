@@ -51,6 +51,7 @@ export type Lent = {
 
 type Mind = { aim: Aim.State, times: { number } }
 local minds: { [Player]: Mind } = {}
+local release: ((Player) -> ())? = nil
 
 local function of(player: Player): Mind
 	local mind = minds[player]
@@ -69,6 +70,14 @@ local function bodyOf(player: Player): (Model?, BasePart?)
 		return char, root
 	end
 	return nil, nil
+end
+
+-- he does something else now: the aim is over and paid. Nothing when he was not aiming
+function AimService.stop(player: Player)
+	local mind = minds[player]
+	if release and mind and mind.aim.since then
+		release(player)
+	end
 end
 
 function AimService.start(lent: Lent)
@@ -93,6 +102,8 @@ function AimService.start(lent: Lent)
 		local held = Aim.finish(of(player).aim, clock())
 		Stamina.spend(lent.ledger(player), price(player, held * Aim.DRAIN), os.clock())
 	end
+
+	release = letGo
 
 	local function find(model: unknown): Foe?
 		if typeof(model) ~= "Instance" then
@@ -161,10 +172,17 @@ function AimService.start(lent: Lent)
 			return
 		end
 		if what == "begin" then
+			if Aim.expired(mind.aim, clock()) then
+				letGo(player)
+				return
+			end
 			if not lent.busy(player) and Stamina.can(lent.ledger(player), price(player, 1), os.clock()) then
 				Aim.begin(mind.aim, clock(), 0.1)
 				player:SetAttribute("BlockSince", nil)
 			end
+			return
+		end
+		if lent.busy(player) then
 			return
 		end
 		local way = Aim.WAYS[what]

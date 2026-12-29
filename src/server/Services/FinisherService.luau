@@ -59,6 +59,8 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+local begun: ((Player) -> ())? = nil
+
 local function body(char: Model?): (BasePart?, Humanoid?)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -203,6 +205,9 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	runs[player] = run
 	-- both hands are on the blade, so the shield is down
 	player:SetAttribute("BlockSince", nil)
+	if begun then
+		begun(player)
+	end
 	tell(foot, "start", run.char, model, foot, yaw, run.start, short, speed)
 	for i, blow in b.blows do
 		task.delay(math.max(0, run.start + when(run, blow.at) - t), strike, run, i)
@@ -215,6 +220,11 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 		end
 	end)
 	return true
+end
+
+-- CombatService hears of every accepted finisher through this
+function FinisherService.onStart(fn: (Player) -> ())
+	begun = fn
 end
 
 -- he is in the middle of one and can do nothing else

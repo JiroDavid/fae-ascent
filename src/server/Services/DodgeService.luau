@@ -28,6 +28,7 @@ local NEAR = 1
 
 type Mover = { roll: Dodge.State, from: Vector3?, ledger: Stamina.Ledger, times: { number } }
 local movers: { [Player]: Mover } = {}
+local rolled: ((Player) -> ())? = nil
 
 local function of(player: Player): Mover
 	local mover = movers[player]
@@ -62,6 +63,11 @@ function DodgeService.cancel(player: Player)
 	end
 end
 
+-- CombatService hears of every roll through this, it does not run in a place without a fight
+function DodgeService.onRoll(fn: (Player) -> ())
+	rolled = fn
+end
+
 -- counted with os.clock, like CombatService does
 function DodgeService.ledger(player: Player): Stamina.Ledger
 	return of(player).ledger
@@ -77,6 +83,9 @@ local function roll(player: Player, mover: Mover, root: BasePart): boolean
 	end
 	Stamina.spend(mover.ledger, cost, os.clock())
 	mover.from = root.Position
+	if rolled then
+		rolled(player)
+	end
 	return true
 end
 

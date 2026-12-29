@@ -59,6 +59,28 @@ function Combat.isLinger(moveId: string, index: number): boolean
 	return Moves[moveId].linger ~= nil and index > Combat.directHits(moveId)
 end
 
+-- a roll or a finisher cuts into a swing that began t seconds ago. struck: the blows that have landed. Answers whether the
+-- rest of it is dropped, and which blows were due so soon that they land at once: with an uneven connection the roll
+-- comes closer behind the swing than it was pressed. Waves and what lingers have left the hand with the last blow
+function Combat.interrupt(
+	moveId: string,
+	t: number,
+	struck: { [number]: boolean },
+	grace: number
+): (boolean, { number })
+	local drop, now = false, {}
+	for i, at in Combat.strikes(moveId) do
+		if struck[i] then
+			continue
+		elseif at <= t + grace then
+			table.insert(now, i)
+		else
+			drop = true
+		end
+	end
+	return drop, now
+end
+
 -- 0 is let go too early, 1 is charged, 2 is fully charged
 function Combat.chargeStage(moveId: string, held: number): number
 	local move = Moves[moveId]
