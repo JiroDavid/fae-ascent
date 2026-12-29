@@ -55,10 +55,10 @@ local routes: { Route } = {
 		island = "City of Aster",
 		start = { 257, 173.46, -166 },
 		points = {
-			{ at = { 253, 187.35, -178 }, on = "AsterPlaza" },
-			{ at = { 231, 191.9, -178 }, on = "AsterPlaza" },
-			{ at = { 255, 191.9, -186 }, on = "AsterPlaza" },
-			{ at = { 275, 198.95, -182 }, on = "AsterPlaza" },
+			{ at = { 253, 189.01, -178 }, on = "AsterPlaza" },
+			{ at = { 231, 194.11, -178 }, on = "AsterPlaza" },
+			{ at = { 255, 194.11, -186 }, on = "AsterPlaza" },
+			{ at = { 275, 202.0, -182 }, on = "AsterPlaza" },
 		},
 	},
 	-- up by the tree on one side of the shop, over the ridge and down to the ramp on the other

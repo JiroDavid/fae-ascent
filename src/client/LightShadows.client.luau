@@ -76,6 +76,9 @@ end
 
 -- lamps that RoomLamps hung up itself are its own business
 local function track(light: PointLight)
+	if light:GetAttribute("Plain") then
+		return
+	end
 	if not light:GetAttribute("RoomLamp") then
 		sort(light)
 		RoomLamps.meet(light, where(light))

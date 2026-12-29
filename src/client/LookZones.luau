@@ -273,21 +273,21 @@ LookZones.ASTER = {
 	stars = 3000,
 	-- from the city palette. Day: a strong golden sun with real shadows, a warm cream fill instead of the blue sky bounce,
 	-- a clear golden haze toward the sea and richer colour on the limestone and roofs. Night: clear deep navy air (no
-	-- purple fog), a cool silver moon fill and a stronger bloom so windows and lanterns carry. Twilight lifts the half
+	-- purple fog), a cool blue moon fill bright enough that no wall or paving goes black, and a soft bloom. Twilight lifts the half
 	-- hour after sunset, when the sun is under the horizon and the base cycle goes muddy brown
 	grade = {
 		Air = { rgb(240, 212, 172), rgb(46, 78, 132) }, AirK = { 0.55, 0.55 },
 		Decay = { rgb(228, 192, 146), rgb(40, 64, 120) }, DecayK = { 0.5, 0.45 },
 		Cloud = { rgb(255, 238, 214), rgb(58, 80, 132) }, CloudK = { 0.45, 0.5 },
-		Ambient = { rgb(200, 150, 92), rgb(196, 160, 112) }, AmbientK = { 0.4, 0.25 },
+		Ambient = { rgb(200, 150, 92), rgb(168, 180, 224) }, AmbientK = { 0.4, 0.6 },
 		Outdoor = { rgb(255, 230, 196), rgb(168, 178, 214) }, OutdoorK = { 0.38, 0.4 },
 		Top = { rgb(255, 212, 156), rgb(206, 220, 255) }, TopK = { 0.35, 0.25 },
 		Bottom = { rgb(46, 34, 24), rgb(30, 38, 58) }, BottomK = { 1, 1 },
 		Tint = { rgb(255, 242, 220), rgb(246, 240, 232) }, TintK = { 0.35, 0.35 },
-		Fill = { 0.86, 0.96 }, Brightness = { 1.12, 1.1 }, Exposure = { 0.02, 0.12 },
+		Fill = { 0.86, 1.26 }, Brightness = { 1.12, 1.34 }, Exposure = { 0.02, 0.42 },
 		Contrast = { 0.08, 0.07 }, Saturation = { 0.06, 0.06 },
-		Bloom = { 0.06, 0.0 }, BloomSize = { 0, -6 }, Threshold = { -0.12, 0.12 },
-		Density = { 1, 0.85 }, Haze = { -0.35, -1 }, Glare = { 0.1, 0 }, Offset = { 0, 0.05 },
+		Bloom = { 0.06, -0.18 }, BloomSize = { 0, -6 }, Threshold = { -0.12, 0.12 },
+		Density = { 1, 1 }, Haze = { -0.35, -0.7 }, Glare = { 0.1, 0 }, Offset = { 0, 0.05 },
 		Rays = { 0.07, 0 }, Spread = { 0.05, 0 }, Cover = { -0.1, -0.05 },
 		Diffuse = { -0.16, -0.1 }, Specular = { 0.1, 0.1 }, Shadow = { -0.04, -0.05 },
 		Twilight = { Exposure = 0.34, Fill = 1.38, Saturation = 0.04 },

@@ -142,6 +142,10 @@ local REACH = 170
 local SPACING = 15
 local fixtures: { Vector3 } = {}
 local function addFixture(at: Vector3)
+	-- the great plaza has lights of its own, client/PlazaLights
+	if ((at - PLAZA) * Vector3.new(1, 0, 1)).Magnitude < 165 then
+		return
+	end
 	for _, f in fixtures do
 		if (f - at).Magnitude < 5 then
 			return
@@ -182,15 +186,6 @@ local function gather()
 				addFixture(d.Position)
 			end
 		end
-	end
-	-- the plaza's lamp posts are baked into its floor mesh: eight on the warm band, four on the fountain dais
-	for i = 0, 7 do
-		local t = math.pi / 8 + math.pi * i / 4
-		addFixture(PLAZA + Vector3.new(math.cos(t) * 63.75, 9.2, math.sin(t) * 63.75))
-	end
-	for i = 0, 3 do
-		local t = math.pi / 8 + math.pi * i / 2
-		addFixture(PLAZA + Vector3.new(math.cos(t) * 25.8, 8.4, math.sin(t) * 25.8))
 	end
 end
 task.delay(5, gather)

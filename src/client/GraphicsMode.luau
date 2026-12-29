@@ -32,18 +32,14 @@ end
 
 local fliesOff: ParticleEmitter? = nil
 
--- the camera fireflies are the Ambience emitter with Brightness 3 and no light influence; Ambience only sets their Rate
+-- the camera fireflies are the Ambience emitter named Fireflies; Ambience sets their Rate, Size and Brightness
 local function fireflies(): ParticleEmitter?
 	local volume = workspace:FindFirstChild("Ambience")
 	if not volume then
 		return nil
 	end
-	for _, e in volume:GetChildren() do
-		if e:IsA("ParticleEmitter") and e.Brightness == 3 and e.LightInfluence == 0 then
-			return e
-		end
-	end
-	return nil
+	local e = volume:FindFirstChild("Fireflies")
+	return if e and e:IsA("ParticleEmitter") then e else nil
 end
 
 local function apply(preset: Rules.Preset)

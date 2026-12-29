@@ -346,8 +346,8 @@ Cast.named = {
 		home = "aster",
 		role = "quest",
 		-- beside the tower gate (Data/TowerGate), out of the way of whoever looks through its bars
-		pos = Vector3.new(266, 173.4, -9),
-		yaw = facing(Vector3.new(266, 0, -9), Vector3.new(300, 0, 60)),
+		pos = Vector3.new(301.5, 143.1, -315),
+		yaw = facing(Vector3.new(301.5, 0, -315), Vector3.new(306, 0, -270)),
 		lines = {},
 	},
 	{

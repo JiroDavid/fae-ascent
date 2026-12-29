@@ -221,7 +221,7 @@ Map.npcs = {
 	guide = { 300, 22 },
 	blacksmith = { 282, 30 },
 	cook = { 318, 30 },
-	tower_keeper = { 266, -9 },
+	tower_keeper = { 301.5, -315 },
 	varro = { 720.6, -217 },
 	mirelle = { -258.2, 33 },
 	osric = { 679, -50 },
@@ -319,7 +319,7 @@ Map.roads = {
 	},
 	{ { 679, -50 }, { 638, -77 }, { 626, -108 }, { 606, -126 }, { 703, -181 }, { 766, -178 } },
 	{ { 703, -181 }, { 714, -191 }, { 721, -217 } },
-	-- the Plaza North Steps, between the tower gate and the fountain
+	-- the Plaza North Steps, past the west side of the fountain
 	{
 		{ 300, 60 },
 		{ 262, 6 },

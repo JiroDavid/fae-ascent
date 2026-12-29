@@ -44,7 +44,9 @@ local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(1, 1),
 })
 
+local fliesCalm = 0
 local flies = emitter({
+	Name = "Fireflies",
 	LightEmission = 1,
 	LightInfluence = 0,
 	Brightness = 3,
@@ -251,7 +253,14 @@ RunService.PreRender:Connect(function(dt)
 			e.Rate = rate * level
 		end
 	end
-	flies.Rate = scale * dry * nightish * (70 * elder + 30 * aster + 14 * moon + 30 * sample)
+	-- in the city they are few, small and dim, or they read as snow over the plaza
+	local calm = math.round(aster * 20) / 20
+	if calm ~= fliesCalm then
+		fliesCalm = calm
+		flies.Size = NumberSequence.new(0.26 - 0.17 * calm)
+		flies.Brightness = 3 - 2 * calm
+	end
+	flies.Rate = scale * dry * nightish * (70 * elder + 5 * aster + 14 * moon + 30 * sample)
 	pollen.Rate = scale * dry * (1 - night) * (40 * elder + 14 * aster + 20 * sample)
 	embers.Rate = scale * forge * (24 + 26 * night) * (1 - 0.6 * rain)
 	ash.Rate = scale * forge * 16 * dry
