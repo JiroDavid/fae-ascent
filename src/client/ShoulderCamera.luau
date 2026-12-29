@@ -1,22 +1,55 @@
 --!strict
 -- the over-the-shoulder lock camera, on by default: V toggles the lock, the wheel steps through five zoom stops and
--- walls pull it in. Combat.client starts it in the lab, Explore.client in the main game; hits shake it through here.
+-- walls pull it in, thin things fade (CameraClear). Combat.client starts it in the lab, Explore.client in the main game.
+-- Hits shake it through here: the view only turns, never moves, and the strongest shake counts (Rules/Shake).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CameraRules = require(Shared.Rules.CameraRules)
+local Shake = require(Shared.Rules.Shake)
+local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
+
 local ShoulderCamera = {}
 
-local shake = 0
+local shake = Shake.new()
 
--- raises the shake to at least this much
+-- raises the shake to at least this much: 0.1 is a tap, 1.8 a meteor
 function ShoulderCamera.kick(amount: number)
-	shake = math.max(shake, amount)
+	Shake.add(shake, Shake.trauma(amount))
+end
+ShoulderCamera.setShake = ShoulderCamera.kick
+
+-- the same in the terms of Rules/Shake and Rules/Impact, 0 to 1
+function ShoulderCamera.trauma(amount: number)
+	Shake.add(shake, amount)
 end
 
-function ShoulderCamera.setShake(amount: number)
-	shake = amount
+-- the camera comes over the shoulder and closer while you aim
+local aiming, aimed = false, 0
+local AIM_IN = 0.2
+local AIM_FOV = -10
+function ShoulderCamera.aim(on: boolean)
+	aiming = on
+end
+
+-- how somebody who asked for a calm picture sees it: no shake, no jolts, no zooming, no filmed moves
+function ShoulderCamera.steady(): boolean
+	return Players.LocalPlayer:GetAttribute("Shake") == false or GuiService.ReducedMotionEnabled
+end
+
+-- the next thing to reach on a climb: with the mouse at rest the view drifts there. nil lets go
+local guide: Vector3? = nil
+function ShoulderCamera.guide(point: Vector3?)
+	guide = point
+end
+
+-- a look down over the edge that was just climbed, in degrees, that goes by itself
+local nod, nodShown = 0, 0
+function ShoulderCamera.nod(degrees: number)
+	nod = degrees
 end
 
 -- the view opens up by some degrees (or closes in, less than zero) in 2 to 3 frames and eases back
@@ -34,11 +67,38 @@ function ShoulderCamera.punch(pitch: number, yaw: number, roll: number)
 	joltSpeed += Vector3.new(pitch, yaw, roll) * 26
 end
 
--- films a big move from a fixed spot around the body (offset from the root, looking at look) and hands back
+-- films a big move from a fixed spot around the body (offset from the root, looking at look) and hands back.
+-- When something is in the way there it tries the other side, further round, higher and closer (Rules/CameraRules);
+-- with nowhere free the camera stays where it is. says whether it films
 type Shot = { offset: CFrame, left: number, length: number }
 local shot: Shot? = nil
-function ShoulderCamera.hold(from: Vector3, look: Vector3, time: number)
-	shot = { offset = CFrame.lookAt(from, look), left = time, length = time }
+local filming = RaycastParams.new()
+filming.FilterType = Enum.RaycastFilterType.Exclude
+filming.RespectCanCollide = true
+
+local function open(at: Vector3, place: Vector3): boolean
+	local way = place - at
+	-- a little further than the place itself, or the lens would touch the wall
+	return workspace:Raycast(at, way + way.Unit * 1.2, filming) == nil
+end
+
+function ShoulderCamera.hold(from: Vector3, look: Vector3, time: number): boolean
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not root or not root:IsA("BasePart") or ShoulderCamera.steady() then
+		return false
+	end
+	filming.FilterDescendantsInstances = CameraClear.bodies(char)
+	local target = root.CFrame * look
+	for _, at in CameraRules.shots({ from.X, from.Y, from.Z }, { look.X, look.Y, look.Z }) do
+		local offset = Vector3.new(at[1], at[2], at[3])
+		local place = root.CFrame * offset
+		if open(target, place) and open(root.Position + Vector3.new(0, 1, 0), place) then
+			shot = { offset = CFrame.lookAt(offset, look), left = time, length = time }
+			return true
+		end
+	end
+	return false
 end
 function ShoulderCamera.release()
 	if shot then
@@ -56,6 +116,7 @@ function ShoulderCamera.start()
 	local player = Players.LocalPlayer
 	local camera = workspace.CurrentCamera
 	local SHOULDER = Vector3.new(2.2, 0.9, 0)
+	local AIM_SHOULDER, AIM_DISTANCE = Vector3.new(2.8, 0.7, 0), 5
 	local locked = true
 	local offset = Vector3.zero
 
@@ -106,32 +167,58 @@ function ShoulderCamera.start()
 	-- non-collidable decor is skipped by the engine, as the loop below would skip it anyway
 	camParams.RespectCanCollide = true
 
-	-- distance from the head to the first solid thing on the way to the camera, so walls pull the camera in
+	-- distance from the head to the first real wall on the way to the camera. Bodies and thin things do not count
 	local function clearDistance(origin: Vector3, target: Vector3, char: Model): number
 		local direction = target - origin
 		local total = direction.Magnitude
 		if total < 0.01 then
 			return total
 		end
-		local ignore: { Instance } = { char }
-		local npcs = workspace:FindFirstChild("Npcs")
-		if npcs then
-			table.insert(ignore, npcs)
-		end
-		for _ = 1, 6 do
+		local ignore = CameraClear.bodies(char)
+		for _ = 1, 8 do
 			camParams.FilterDescendantsInstances = ignore
 			local hit = workspace:Raycast(origin, direction, camParams)
 			if not hit then
 				return total
 			end
 			local part = hit.Instance
-			if part:IsA("Terrain") or (part.CanCollide and part.Transparency < 0.9) then
+			if not part:IsA("BasePart") or CameraClear.solid(part) then
 				return hit.Distance
 			end
 			table.insert(ignore, part)
 		end
 		return total
 	end
+
+	-- the nearest enemy that is taller than two people, and how tall it is
+	local heights: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local function giant(root: BasePart): (BasePart?, number, number)
+		local best: BasePart?, tall, near = nil, 0, 44
+		for _, name in { "Mobs", "Dummies" } do
+			local folder = workspace:FindFirstChild(name)
+			for _, model in if folder then folder:GetChildren() else {} do
+				local body = model:FindFirstChild("HumanoidRootPart")
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				if body and body:IsA("BasePart") and hum and hum.Health > 0 and model:IsA("Model") then
+					local away = (body.Position - root.Position).Magnitude
+					if away < near then
+						local height = heights[model] or model:GetExtentsSize().Y
+						heights[model] = height
+						if height > 10 then
+							best, tall, near = body, height, away
+						end
+					end
+				end
+			end
+		end
+		return best, tall, near
+	end
+	local more, moreGoal, lifted, liftGoal, looked = 0, 0, 0, 0, 0
+
+	-- while climbing the view follows the body up a moment late, so a mantle is a rise and not a jerk
+	local CALM = { none = true, sprint = true, dash = true, roll = true, glide = true }
+	local low: number? = nil
+	local lastMouse, wasMotion = 0, "none"
 
 	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
 	local clean: CFrame? = nil
@@ -148,24 +235,82 @@ function ShoulderCamera.start()
 		if not (hum and root) then
 			return
 		end
-		shake = math.max(0, shake - dt * 3.5)
+		Shake.step(shake, dt)
+		local steady = ShoulderCamera.steady()
+		aimed = math.clamp(aimed + (if aiming then dt else -dt) / AIM_IN, 0, 1)
+		local aim = aimed * aimed * (3 - 2 * aimed)
+		local now = os.clock()
+		if now - looked > 0.2 then
+			looked = now
+			local body, height, away = giant(root)
+			moreGoal, liftGoal = 0, 0
+			if body then
+				local back, want = CameraRules.tall(height, away)
+				local rel = body.Position + Vector3.new(0, height * 0.1, 0) - camera.CFrame.Position
+				local flat = rel * Vector3.new(1, 0, 1)
+				moreGoal = back * want
+				if rel:Dot(camera.CFrame.LookVector) > 0 then
+					local pitch = math.deg(math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1)))
+					liftGoal = CameraRules.lift(flat.Magnitude, rel.Y, pitch) * want
+				end
+			end
+		end
+		more += (moreGoal - more) * CameraRules.follow(dt, 0.5)
+		lifted += ((if steady then 0 else liftGoal) - lifted) * CameraRules.follow(dt, 0.4)
 		-- ease toward the chosen zoom stop; the engine's default replicates in late, so hold the limit
 		local stopDist = ZOOM_STEPS[zoomIndex]
-		zoomDist += (stopDist - zoomDist) * math.min(1, dt * 10)
+		stopDist = if aiming
+			then math.min(stopDist, AIM_DISTANCE)
+			else math.min(stopDist + more, math.max(stopDist, CameraRules.FURTHEST))
+		zoomDist += (stopDist - zoomDist) * math.min(1, dt * (if aimed > 0 then 18 else 10))
 		if math.abs(stopDist - zoomDist) < 0.02 then
 			zoomDist = stopDist
 		end
 		if player.CameraMaxZoomDistance ~= zoomDist then
 			applyZoom(zoomDist)
 		end
-		offset = offset:Lerp(if locked then SHOULDER else Vector3.zero, math.min(1, dt * 12))
-		local rattle = if player:GetAttribute("Shake") == false then 0 else shake
-		local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2
-		camera.CFrame *= CFrame.new(
-			offset
-				+ Vector3.new(math.random() - 0.5, math.random() - 0.5, drift * 0) * rattle
-				+ Vector3.new(0, 0, drift)
-		)
+		-- aiming needs the view on the crosshair, also when the lock is off
+		local tied = locked or aiming
+		offset = offset:Lerp(if tied then SHOULDER else Vector3.zero, math.min(1, dt * 12))
+		local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2 * (1 - aim)
+		local motion = (player:GetAttribute("Motion") or "none") :: string
+		local climbing = not CALM[motion] and motion ~= "fall" and motion ~= "rise"
+		if wasMotion ~= motion then
+			if string.find(wasMotion, "mantle", 1, true) and not steady then
+				ShoulderCamera.nod(-8)
+			end
+			wasMotion = motion
+		end
+		if UserInputService:GetMouseDelta().Magnitude > 0.5 then
+			lastMouse = now
+		end
+		local target = guide
+		if target and climbing and not steady and now - lastMouse > 0.3 then
+			-- turned for good, not for a frame: the engine takes its next view from here
+			local focus = camera.Focus.Position
+			local flat = (target - focus) * Vector3.new(1, 0, 1)
+			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+			if flat.Magnitude > 2 and look.Magnitude > 0.05 then
+				local turn = math.atan2(look:Cross(flat).Y, look:Dot(flat))
+				turn = math.clamp(turn, -math.rad(60) * dt, math.rad(60) * dt)
+				camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, turn, 0) * CFrame.new(-focus) * camera.CFrame
+			end
+		end
+		camera.CFrame *= CFrame.new(offset:Lerp(AIM_SHOULDER, aim) + Vector3.new(0, 0, drift))
+		local height = root.Position.Y
+		local lag = low
+		if climbing and not steady then
+			lag = lag or height
+		end
+		if lag then
+			lag += (height - lag) * CameraRules.follow(dt, if climbing then 0.12 else 0.06)
+			lag = math.clamp(lag, height - 1.6, height + 1.6)
+			camera.CFrame += Vector3.new(0, lag - height, 0)
+			if not climbing and math.abs(lag - height) < 0.02 then
+				lag = nil
+			end
+		end
+		low = lag
 		-- the shoulder offset is applied after the engine's own wall check, so check again from the head
 		local head = root.Position + Vector3.new(0, 1.6, 0)
 		local wanted = camera.CFrame.Position
@@ -184,21 +329,26 @@ function ShoulderCamera.start()
 		end
 		local alive = hum.Health > 0
 		local ui = player:GetAttribute("UIOpen") == true
-		hum.AutoRotate = not locked or ui
+		hum.AutoRotate = not tied or ui
 		if ui then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-		elseif locked and alive then
+		elseif tied and alive then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 			if look.Magnitude > 0.01 then
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
 			end
+		elseif not locked and aimed > 0 then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
+		CameraClear.step(dt, camera.CFrame.Position, char :: Model, { head, root.Position })
 
-		local steady = player:GetAttribute("Shake") == false or GuiService.ReducedMotionEnabled
 		viewGoal *= math.exp(-dt * 9)
 		view += (viewGoal - view) * math.min(1, dt * 40)
-		local shown = if steady or math.abs(view) < 0.02 then 0 else view
+		local shown = if steady then 0 else math.clamp(view + AIM_FOV * aim, -12, 10)
+		if math.abs(shown) < 0.02 then
+			shown = 0
+		end
 		if shown ~= viewSaid then
 			viewSaid = shown
 			player:SetAttribute("FovKick", shown)
@@ -212,11 +362,21 @@ function ShoulderCamera.start()
 				shot, film = nil, nil
 			end
 		end
-		if film or (not steady and jolt.Magnitude > 0.01) then
-			clean = camera.CFrame
-			if not steady then
-				camera.CFrame *= CFrame.Angles(math.rad(jolt.X), math.rad(jolt.Y), math.rad(jolt.Z))
+		nodShown += (nod - nodShown) * CameraRules.follow(dt, 0.12)
+		nod *= math.exp(-dt * 2.4)
+		local turned = Vector3.zero
+		if not steady then
+			local x, y, z = Shake.angles(shake)
+			turned = jolt + Vector3.new(x, y, z)
+			-- a blow on top of a blow is no bigger than the biggest one
+			if turned.Magnitude > Shake.MAX then
+				turned = turned.Unit * Shake.MAX
 			end
+			turned += Vector3.new(nodShown + lifted, 0, 0)
+		end
+		if film or turned.Magnitude > 0.01 then
+			clean = camera.CFrame
+			camera.CFrame *= CFrame.Angles(math.rad(turned.X), math.rad(turned.Y), math.rad(turned.Z))
 			if film then
 				local x = math.clamp(math.min(film.left, film.length - film.left) / EASE, 0, 1)
 				camera.CFrame = camera.CFrame:Lerp(root.CFrame * film.offset, x * x * (3 - 2 * x))

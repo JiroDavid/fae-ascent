@@ -1,0 +1,143 @@
+--!strict
+-- what stands between the camera and your body: poles, rails, leaves and enemies fade, only real walls push the camera
+-- in (Rules/CameraRules.solid says which is which). ShoulderCamera asks and steps it.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CameraRules = require(Shared.Rules.CameraRules)
+
+local CameraClear = {}
+
+-- how see-through something in the way becomes, and an enemy the camera is inside of
+local CLEAR, INSIDE = 0.72, 0.8
+local EVERY = 0.05
+local LEAVES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
+local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal" }
+
+type Faded = { now: number, goal: number, til: number }
+local faded: { [BasePart]: Faded } = {}
+local leafy: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local since = 0
+
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+
+local function isLeafy(part: BasePart): boolean
+	local known = leafy[part]
+	if known == nil then
+		local name = string.lower(part.Name)
+		known = LEAVES[part.Material] == true
+		for _, word in NAMES do
+			known = known or string.find(name, word, 1, true) ~= nil
+		end
+		leafy[part] = known
+	end
+	return known
+end
+
+function CameraClear.solid(part: BasePart): boolean
+	if part:IsA("Terrain") then
+		return true
+	end
+	local s = part.Size
+	return CameraRules.solid(s.X, s.Y, s.Z, part.CanCollide, part.Transparency, isLeafy(part))
+end
+
+-- bodies never push the camera, an enemy that jumps behind you would throw the view about
+function CameraClear.bodies(char: Model): { Instance }
+	local out: { Instance } = { char }
+	for _, name in { "Npcs", "Mobs", "Dummies", "Performer" } do
+		local found = workspace:FindFirstChild(name)
+		if found then
+			table.insert(out, found)
+		end
+	end
+	return out
+end
+
+local function fade(part: BasePart, goal: number, now: number)
+	if part.Transparency >= 1 then
+		return
+	end
+	local f = faded[part]
+	if not f then
+		f = { now = 0, goal = goal, til = 0 }
+		faded[part] = f
+	end
+	f.goal, f.til = goal, now + EVERY * 2.5
+end
+
+local function look(eye: Vector3, char: Model, points: { Vector3 }, now: number)
+	local people: { Instance } = { char }
+	for _, point in points do
+		local ignore = table.clone(people)
+		local way = eye - point
+		for _ = 1, 8 do
+			params.FilterDescendantsInstances = ignore
+			local hit = workspace:Raycast(point, way, params)
+			local part = hit and hit.Instance
+			if not part or not part:IsA("BasePart") or part:IsA("Terrain") then
+				break
+			end
+			local model = part:FindFirstAncestorOfClass("Model")
+			if model and model:FindFirstChildOfClass("Humanoid") then
+				table.insert(ignore, model)
+				continue
+			elseif CameraClear.solid(part) then
+				-- the camera is already on this side of a wall
+				break
+			end
+			fade(part, CLEAR, now)
+			table.insert(ignore, part)
+		end
+	end
+	for _, name in { "Mobs", "Dummies" } do
+		local folder = workspace:FindFirstChild(name)
+		for _, model in if folder then folder:GetChildren() else {} do
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if not (model:IsA("Model") and root and root:IsA("BasePart")) then
+				continue
+			end
+			local away = (root.Position - eye).Magnitude
+			if away > 24 then
+				continue
+			end
+			local at, size = model:GetBoundingBox()
+			local rel = at:PointToObjectSpace(eye)
+			if
+				math.abs(rel.X) < size.X / 2 + 0.6
+				and math.abs(rel.Y) < size.Y / 2 + 0.6
+				and math.abs(rel.Z) < size.Z / 2 + 0.6
+			then
+				for _, part in model:GetDescendants() do
+					if part:IsA("BasePart") then
+						fade(part, INSIDE, now)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- once a frame. eye is where the camera stands, points are the parts of the body that must be seen
+function CameraClear.step(dt: number, eye: Vector3, char: Model, points: { Vector3 })
+	local now = os.clock()
+	since += dt
+	if since >= EVERY then
+		since = 0
+		look(eye, char, points, now)
+	end
+	for part, f in faded do
+		local goal = if now < f.til then f.goal else 0
+		local move = dt / 0.1
+		f.now = if goal > f.now then math.min(goal, f.now + move) else math.max(goal, f.now - move)
+		if not part.Parent then
+			faded[part] = nil
+		else
+			part.LocalTransparencyModifier = f.now
+			if f.now <= 0 and goal <= 0 then
+				faded[part] = nil
+			end
+		end
+	end
+end
+
+return CameraClear
