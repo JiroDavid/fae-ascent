@@ -177,6 +177,7 @@ local function performer(race: string, kind: string?): Model?
 			d.Anchored = d.Name == "HumanoidRootPart"
 		end
 	end
+	model.PrimaryPart = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	model:PivotTo(STAGE)
 	SixBody.fit(model, kind)
 	model.Parent = workspace

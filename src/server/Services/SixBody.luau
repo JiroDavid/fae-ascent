@@ -60,6 +60,8 @@ function SixBody.swap(player: Player, char: Model): boolean
 	end
 	local model = made :: Model
 	model.Name = player.Name
+	-- an R6 model is held by its head otherwise, and everything here goes by the root
+	model.PrimaryPart = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	model:PivotTo(char:GetPivot())
 	player.Character = model
 	model.Parent = workspace
