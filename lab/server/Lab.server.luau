@@ -262,3 +262,23 @@ Players.PlayerAdded:Connect(begin)
 for _, player in Players:GetPlayers() do
 	task.spawn(begin, player)
 end
+
+-- workspace attribute LabItems = n: n of everything in the first player's bag, every weapon and enough coins
+workspace:GetAttributeChangedSignal("LabItems"):Connect(function()
+	local n = workspace:GetAttribute("LabItems")
+	local player = Players:GetPlayers()[1]
+	local p = player and PlayerData.get(player) :: Progression.Profile?
+	if type(n) ~= "number" or not p then
+		return
+	end
+	p.coins += 5000
+	for id, item in Items do
+		if item.kind ~= "weapon" then
+			p.inventory[id] = n
+		elseif p.weapon.id ~= id then
+			p.weapons[id] = p.weapons[id] or 0
+		end
+	end
+	PlayerData.changed(player)
+	workspace:SetAttribute("LabItems", nil)
+end)
