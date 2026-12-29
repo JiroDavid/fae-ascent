@@ -1,6 +1,7 @@
 --!strict
 local Loot = require("../Data/Loot")
 local Mobs = require("../Data/Mobs")
+local Boon = require("./Boon")
 local Bounty = require("./Bounty")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
@@ -52,6 +53,7 @@ function Reward.kill(p: Progression.Profile, mobId: string, roll: (() -> number)
 	local event = { kind = "kill", target = mobId }
 	Quest.record(p, event)
 	Bounty.record(p, event)
+	Boon.kill(p, mobId)
 	return Progression.addXp(p, mob.xp), fallen
 end
 

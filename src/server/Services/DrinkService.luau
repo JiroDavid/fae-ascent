@@ -8,6 +8,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Drinks = require(ReplicatedStorage.Shared.Data.Drinks)
+local Boon = require(ReplicatedStorage.Shared.Rules.Boon)
 local Drink = require(ReplicatedStorage.Shared.Rules.Drink)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -39,6 +40,8 @@ local menuEvent: RemoteEvent
 local buyEvent: RemoteEvent
 local resultEvent: RemoteEvent
 local lastDrink: { [Player]: number } = {}
+-- when each counter poured its last round
+local rounds: { [BasePart]: number } = {}
 local requests: { [Player]: { number } } = {}
 local counters: { [BasePart]: { string } } = {}
 
@@ -116,6 +119,49 @@ local function allowed(player: Player): boolean
 	return RateLimit.allow(times, os.clock(), 6, 5)
 end
 
+local function heal(player: Player, amount: number)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 and amount > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+-- one pays, everybody in the room drinks
+local function round(player: Player, counter: BasePart)
+	local profile = PlayerData.get(player)
+	if not profile then
+		return
+	end
+	local now = os.clock()
+	local why = Drink.refuseRound(profile.coins, distanceTo(player, counter), now, rounds[counter])
+	if why or not Drink.payRound(profile) then
+		resultEvent:FireClient(player, { ok = false, text = Drink.MESSAGES[why or "coins"] })
+		return
+	end
+	rounds[counter] = now
+	AnalyticsLog.coins(player, -Drink.ROUND_PRICE, profile.coins, Drink.ROUND)
+	for _, guest in Players:GetPlayers() do
+		local save = PlayerData.get(guest)
+		if not save or distanceTo(guest, counter) > Drink.ROUND_REACH then
+			continue
+		end
+		heal(guest, Drink.ROUND_HEAL)
+		-- nobody loses the better drink he had
+		if not Boon.of(save) then
+			Boon.take(save, "round")
+		end
+		PlayerData.changed(guest)
+		resultEvent:FireClient(guest, {
+			ok = true,
+			name = if guest == player
+				then "You buy the house a round"
+				else `{player.DisplayName} buys the house a round`,
+			text = "Cups up. A little stronger and a little calmer for your next eight enemies.",
+			price = if guest == player then Drink.ROUND_PRICE else nil,
+		})
+	end
+end
+
 local function buy(player: Player, counter: unknown, id: unknown)
 	if not allowed(player) then
 		return
@@ -125,6 +171,10 @@ local function buy(player: Player, counter: unknown, id: unknown)
 	end
 	local offers = counters[counter]
 	if not offers or not counter:IsDescendantOf(workspace) then
+		return
+	end
+	if id == Drink.ROUND then
+		round(player, counter)
 		return
 	end
 	local profile = PlayerData.get(player)
@@ -144,10 +194,7 @@ local function buy(player: Player, counter: unknown, id: unknown)
 	end
 	lastDrink[player] = now
 	local row = Drinks[drinkId]
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 and row.heal > 0 then
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + row.heal)
-	end
+	heal(player, row.heal)
 	PlayerData.changed(player)
 	AnalyticsLog.coins(player, -row.price, profile.coins, row.kind)
 	resultEvent:FireClient(player, { ok = true, name = row.name, text = row.text, price = row.price })
@@ -171,7 +218,7 @@ function DrinkService.start()
 	end)
 	workspace.DescendantRemoving:Connect(function(d)
 		if d:IsA("BasePart") then
-			counters[d] = nil
+			counters[d], rounds[d] = nil, nil
 		end
 	end)
 
@@ -190,11 +237,18 @@ function DrinkService.start()
 		if distanceTo(player, counter) > Drink.REACH then
 			return
 		end
-		local rows = {}
+		local rows: { { id: string, name: string, price: number, text: string, kind: string } } = {}
 		for _, id in offers do
 			local row = Drinks[id]
 			table.insert(rows, { id = id, name = row.name, price = row.price, text = row.text, kind = row.kind })
 		end
+		table.insert(rows, {
+			id = Drink.ROUND,
+			name = "A round for the whole house",
+			price = Drink.ROUND_PRICE,
+			text = "",
+			kind = "drink",
+		})
 		menuEvent:FireClient(player, counter, rows)
 	end)
 

@@ -1,5 +1,6 @@
 --!strict
-export type Kind = "weapon" | "armour" | "material" | "food" | "quest"
+-- outfit, belt and temper are keepsakes: bought once and only for the eye, see Keepsakes
+export type Kind = "weapon" | "armour" | "material" | "food" | "quest" | "outfit" | "belt" | "temper"
 -- training weapons are free, so picking a race may swap one for another
 export type Item = {
 	name: string,
@@ -18,6 +19,8 @@ export type Item = {
 	-- food and draughts: the share of health and mana they give back
 	heal: number?,
 	mana: number?,
+	-- a drink that works until the hunt is over, a key of Boons
+	boon: string?,
 	-- coins a shop pays for one, left out for what nobody buys
 	value: number?,
 }
@@ -47,6 +50,10 @@ local function forged(tier: "iron" | "fae", name: string, weaponType: string, de
 		weaponType = weaponType,
 		tier = tier,
 	}
+end
+
+local function keepsake(kind: Kind, name: string, description: string): Item
+	return { name = name, kind = kind, description = description }
 end
 
 local Items: { [string]: Item } = {
@@ -298,6 +305,75 @@ local Items: { [string]: Item } = {
 		description = "Seeds a Briar Spitter was saving for you, steeped until they gave up. Mages swear by it.",
 		mana = 0.5,
 	},
+
+	stirrup_cup = {
+		name = "Gatewarden's Cup",
+		kind = "food",
+		description = "What Osric drinks before he opens the high quarter gate. For the arm, not for the head.",
+		boon = "stirrup",
+	},
+	mirror_tea = {
+		name = "Mirror Lake Tea",
+		kind = "food",
+		description = "Selune pours it when somebody is about to be brave. Your hands stop shaking.",
+		boon = "calm",
+	},
+
+	belt_lantern = keepsake(
+		"belt",
+		"Lantern Street Lamp",
+		"Small enough for a belt. Mira lights hers at the first bell."
+	),
+	belt_tome = keepsake(
+		"belt",
+		"Mirelle's Pocket Index",
+		"Lists every shelf of the archive but one. Mirelle paid for soup with it."
+	),
+	belt_pouches = keepsake("belt", "Lyra's Herb Pouches", "Mint on the left, and on the right she will not say."),
+	belt_orb = keepsake("belt", "Moonmere Orb", "It floats at the shoulder and faces the lake, wherever the lake is."),
+
+	outfit_quarter = keepsake(
+		"outfit",
+		"High Quarter Guard",
+		"Parade steel from Osric's gate. Dunmar took the dents out, all but one."
+	),
+	outfit_bridge = keepsake(
+		"outfit",
+		"Bridgeweaver's Cloak",
+		"Nimwe's grandmother crossed Elderwood in this cut, in wind and without a rail."
+	),
+	outfit_emberhand = keepsake(
+		"outfit",
+		"Emberhand Harness",
+		"Forge leather with Hilda's red scarf. Tamsin sews the studs on herself."
+	),
+	outfit_mirror = keepsake(
+		"outfit",
+		"Mirror Lake Mantle",
+		"Moonmere blue with a silver collar. Selune's guests wear it to watch the moon."
+	),
+
+	temper_dew = keepsake(
+		"temper",
+		"Meadowlight",
+		"Cooled in dew from the Slime Meadow. The edge stays green as spring."
+	),
+	temper_lantern = keepsake("temper", "Lantern's Oath", "Held over the lamps of Lantern Street for one whole night."),
+	temper_lake = keepsake(
+		"temper",
+		"Mirror Lake's Edge",
+		"Ondo sank it for a night. Something down there polished it."
+	),
+	temper_crucible = keepsake(
+		"temper",
+		"Crucible's Tongue",
+		"One breath in Hilda's crucible. It has not stopped talking."
+	),
+	temper_thorn = keepsake(
+		"temper",
+		"Last Light of Thorn Court",
+		"Dunmar found the colour in a root of the old court. He makes it for those who went and came back."
+	),
 
 	pip_letter = {
 		name = "Pip's Letter",

@@ -12,6 +12,8 @@ local Features = require(Shared.Features)
 local GraphicsRules = require(Shared.Rules.Graphics)
 local Controls = require(Shared.Data.Controls)
 local Lessons = require(Shared.Rules.Lessons)
+local Look = require(Shared.Rules.Look)
+local Progression = require(Shared.Rules.Progression)
 local Net = require(Shared.Net)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
@@ -106,6 +108,12 @@ local function setting(page: GuiObject, row: number, words: string, about: strin
 	return line
 end
 
+-- outfits that were not bought yet are passed over, so the save is needed here
+local character: Progression.Profile? = nil
+Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Progression.Profile })
+	character = data.character
+end)
+
 local function chooser(kind: string, list: any, row: number, about: string)
 	local line = setting(pages[1], row, kind, about)
 	local name = Theme.text(line, {
@@ -126,7 +134,9 @@ local function chooser(kind: string, list: any, row: number, about: string)
 		})
 		Glyph.draw(b, if side < 0 then "left" else "right", 18, Theme.ink, Theme.light)
 		b.Activated:Connect(function()
-			change:FireServer(kind, (Theme.number(player, kind, 1) - 1 + side) % #list + 1)
+			if character then
+				change:FireServer(kind, Look.step(character, kind, side))
+			end
 		end)
 	end
 	player:GetAttributeChangedSignal(kind):Connect(function()

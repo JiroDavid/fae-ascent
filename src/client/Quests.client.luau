@@ -17,7 +17,10 @@ local Quests = require(Shared.Data.Quests)
 local Races = require(Shared.Data.Races)
 local Recipes = require(Shared.Data.Recipes)
 local Shops = require(Shared.Data.Shops)
+local Boons = require(Shared.Data.Boons)
+local NpcLines = require(Shared.Data.NpcLines)
 local Crafting = require(Shared.Rules.Crafting)
+local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
 local Quest = require(Shared.Rules.Quest)
 local Shop = require(Shared.Rules.Shop)
@@ -39,6 +42,8 @@ local gui = Theme.screen("Quests", 6)
 type Page = "Talk" | "Buy" | "Sell" | "Make"
 type Counter = {
 	npc: string,
+	-- what was said this time when there is no work to talk about
+	greeting: string,
 	shop: string?,
 	sheet: Screens.Sheet,
 	words: TextLabel,
@@ -168,27 +173,35 @@ function pages.Talk(c, p, add)
 			end,
 		})
 	end
-	return words or Npcs[npc].greeting
+	return words or c.greeting
 end
 
 function pages.Buy(c, p, add)
 	local shopId = c.shop :: string
 	for _, ware in Shops[shopId].wares do
 		local item = Items[ware.item]
-		local owned = item.kind == "armour" and Crafting.owned(p, ware.item)
+		local owned = Crafting.owned(p, ware.item)
+		-- a keepsake can go straight on
+		local keepsake = owned and item.kind ~= "armour"
+		local worn = keepsake and Look.worn(p, ware.item)
+		local boon = Boons[item.boon or ""]
 		local pays = p.coins >= ware.price
 		add({
 			title = item.name,
 			about = item.description,
 			note = if owned
 				then "Yours already"
+				elseif pays and boon then `{ware.price} coins. {boon.words} for {boon.kills} enemies or one boss`
 				elseif pays then `{ware.price} coins`
 				else `{ware.price} coins, you have {p.coins}`,
 			noteColour = if owned then Theme.good elseif pays then Theme.ink else Theme.danger,
 			item = ware.item,
-			button = if owned then "Owned" else "Buy",
-			act = if pays and not owned
+			button = if worn then "Take off" elseif keepsake then "Put on" elseif owned then "Owned" else "Buy",
+			act = if keepsake
 				then function()
+					Net.event("WearKeepsake"):FireServer(ware.item)
+				end
+				elseif pays and not owned then function()
 					Net.event("ShopBuy"):FireServer(shopId, ware.item, 1)
 				end
 				else nil,
@@ -281,6 +294,7 @@ local function counterOf(npc: string): Counter
 	local high = if sheet.compact then 40 else 66
 	local c: Counter = {
 		npc = npc,
+		greeting = Npcs[npc].greeting,
 		shop = shopId,
 		sheet = sheet,
 		words = Theme.text(sheet.body, {
@@ -530,6 +544,10 @@ Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 	end
 	local c = counterOf(npc)
 	c.page, talking = "Talk", c
+	local lines = NpcLines.named[npc]
+	if lines and #lines > 0 then
+		c.greeting = lines[math.random(#lines)]
+	end
 	-- with no job to talk about, the counter or the workbench comes first
 	local jobs = 0
 	if character then
@@ -538,7 +556,8 @@ Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 		end)
 	end
 	if jobs == 0 and #c.pages > 1 then
-		c.page = c.pages[2]
+		local bench = c.shop ~= nil and Shops[c.shop].bench == true
+		c.page = if bench then "Make" else c.pages[2]
 	end
 	show()
 	Screens.show(c.sheet.window)

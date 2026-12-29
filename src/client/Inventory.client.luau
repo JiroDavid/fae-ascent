@@ -3,12 +3,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Boons = require(Shared.Data.Boons)
 local Items = require(Shared.Data.Items)
 local Races = require(Shared.Data.Races)
 local Recipes = require(Shared.Data.Recipes)
 local WeaponTypes = require(Shared.Data.WeaponTypes)
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
+local Boon = require(Shared.Rules.Boon)
+local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
 local Stats = require(Shared.Rules.Stats)
 local Weapon = require(Shared.Rules.Weapon)
@@ -39,11 +42,16 @@ local TABS: { Tab } = {
 		kinds = { material = "Crafting material", food = "Food" },
 		empty = "Nothing here yet. Defeat monsters and gather around the city.",
 	},
+	{
+		name = "Looks",
+		kinds = { outfit = "Outfit", belt = "On the belt", temper = "Light in the blade" },
+		empty = "Nothing to show off yet. Mira, Dunmar and Nimwe sell keepsakes, and so do Tamsin and Selune.",
+	},
 	{ name = "Story", kinds = { quest = "Story item" }, empty = "Items from story quests will be kept here." },
 }
 -- story items come from quests, which are off too; they stay in the save
 if not Features.Quests then
-	table.remove(TABS, 4)
+	table.remove(TABS, 5)
 end
 -- weapons are built and tested in the lab until combat comes back, they stay in the save meanwhile
 if not Features.Combat then
@@ -54,6 +62,7 @@ end
 local equip = if Features.Combat then Net.event("EquipWeapon") else nil
 local wear = if Features.Combat then Net.event("WearArmour") else nil
 local eat = if Features.Combat then Net.event("UseItem") else nil
+local keep = Net.event("WearKeepsake")
 local profile: Progression.Profile? = nil
 local tab = 1
 local selected: string? = nil
@@ -218,7 +227,7 @@ local function describe(p: Progression.Profile)
 		Theme.border(stage, Theme.line, 1)
 	end
 	local item = Items[id]
-	title.Text = item.name
+	title.Text = if p.weapon.id == id then Look.weaponName(p) or item.name else item.name
 	about.Text = item.description
 	local isWeapon = item.kind == "weapon"
 	use.Visible = isWeapon
@@ -238,6 +247,22 @@ local function describe(p: Progression.Profile)
 				`{math.round((item.health or 0) * 100)}% more health, {math.round((item.guard or 0) * 100)}% less damage taken`
 			use.Text = if p.armour == id then "Take off" elseif ready then "Wear" else `From level {item.level}`
 			use.Visible = wear ~= nil
+		elseif item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" then
+			kind.Text = TABS[tab].kinds[item.kind]
+			note.Text = if item.kind == "temper"
+				then "Colours the edge and the trail of any weapon you hold, and gives it this name"
+				else "Everybody can see it. It changes nothing in a fight"
+			use.Text = if Look.worn(p, id) then "Take off" else "Put on"
+			use.Visible = true
+		elseif item.boon then
+			local boon = Boons[item.boon]
+			local now, left = Boon.of(p)
+			note.Text = if now == boon
+				then `{boon.words}, for {left} more enemies`
+				else `{boon.words} for {boon.kills} enemies or one boss`
+			use.Text = "Drink"
+			use.Visible = eat ~= nil
+			ready = not (now == boon and left >= boon.kills)
 		elseif item.kind == "food" and (item.heal or item.mana) then
 			note.Text = if item.heal
 				then `Gives back {math.round(item.heal * 100)}% of your health`
@@ -250,8 +275,9 @@ local function describe(p: Progression.Profile)
 	end
 	local weaponType = WeaponTypes[item.weaponType or ""]
 	local upgrade = if p.weapon.id == id then p.weapon.upgrade else p.weapons[id] or 0
-	kind.Text =
-		`{weaponType.name}, {string.lower(weaponType.weight)}{if upgrade > 0 then `, upgraded +{upgrade}` else ""}`
+	kind.Text = `{if p.weapon.id == id and Look.hue(p) then item.name .. ", " else ""}{weaponType.name}, {string.lower(
+		weaponType.weight
+	)}{if upgrade > 0 then `, upgraded +{upgrade}` else ""}`
 	local now = stats(p, id)
 	local held = if Items[p.weapon.id] then stats(p, p.weapon.id) else now
 	for stat, bar in bars do
@@ -367,7 +393,7 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 	if item.tier and RIM[item.tier] then
 		Theme.border(Theme.diamond(b, UDim2.fromOffset(12, 12), 13, RIM[item.tier], 3), Theme.ink, 1)
 	end
-	local worn = item.kind == "armour" and p.armour == id
+	local worn = (item.kind == "armour" and p.armour == id) or Look.worn(p, id)
 	if worn or (isWeapon and p.weapon.id == id) then
 		tag(b, if worn then "Worn" else "In hand", Theme.accent, Theme.white)
 	elseif own then
@@ -425,6 +451,8 @@ use.Activated:Connect(function()
 	end
 	if item.kind == "armour" and wear then
 		wear:FireServer(if p.armour == selected then "" else selected)
+	elseif item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" then
+		keep:FireServer(selected)
 	elseif item.kind == "food" and eat then
 		eat:FireServer(selected)
 	elseif equip and p.weapon.id ~= selected and Weapon.canUse(p.race, selected :: string) then

@@ -1,6 +1,7 @@
 --!strict
 -- eating and drinking out of the bag
 local Items = require("../Data/Items")
+local Boon = require("./Boon")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
 
@@ -25,6 +26,15 @@ function Meal.eat(
 	end
 	if last and now - last < Meal.COOLDOWN then
 		return nil, "too soon"
+	end
+	if item.boon then
+		if Inventory.count(p, id) < 1 then
+			return nil, "not owned"
+		elseif not Boon.take(p, item.boon) then
+			return nil, "not needed"
+		end
+		Inventory.remove(p, id, 1)
+		return { health = 0, mana = 0 }, nil
 	end
 	local heals, fills = (item.heal or 0) > 0 and health < 1, (item.mana or 0) > 0 and mana < 1
 	if not heals and not fills then

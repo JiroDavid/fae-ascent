@@ -8,7 +8,15 @@ local ItemModel = require(Shared.ItemModel)
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local GLYPHS: { [string]: string } = { armour = "coat", quest = "scroll", food = "health", material = "star" }
+local GLYPHS: { [string]: string } = {
+	armour = "coat",
+	quest = "scroll",
+	food = "health",
+	material = "star",
+	outfit = "coat",
+	belt = "bag",
+	temper = "phoenix",
+}
 
 return function(parent: Instance, id: string, props: { [string]: any }): ViewportFrame
 	props.BackgroundTransparency = 1

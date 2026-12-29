@@ -6,13 +6,13 @@
 local Bosses = require("../src/shared/Data/Bosses")
 local Bounties = require("../src/shared/Data/Bounties")
 local Items = require("../src/shared/Data/Items")
-local Loot = require("../src/shared/Data/Loot")
 local Map = require("../src/shared/Data/MapLayout")
 local Mobs = require("../src/shared/Data/Mobs")
 local Moves = require("../src/shared/Data/Moves")
 local Quests = require("../src/shared/Data/Quests")
 local Races = require("../src/shared/Data/Races")
 local Recipes = require("../src/shared/Data/Recipes")
+local Shops = require("../src/shared/Data/Shops")
 local Skills = require("../src/shared/Data/Skills")
 local Spawns = require("../src/shared/Data/Spawns")
 local Bounty = require("../src/shared/Rules/Bounty")
@@ -78,6 +78,8 @@ export type Result = {
 	rows: { Row },
 	level: number,
 	xp: number,
+	-- on handing in the last quest, and after the last visits to the keepers
+	final: number,
 	coins: number,
 	bag: { [string]: number },
 	rank: number,
@@ -85,6 +87,11 @@ export type Result = {
 	seconds: number,
 	-- level on first setting foot in each field
 	arrival: { [string]: number },
+	-- coins in the bag on reaching each level
+	purse: { [number]: number },
+	-- keepsakes in the order he bought them, with the level, and what he drank
+	bought: { { item: string, level: number, price: number } },
+	boons: number,
 	-- levels with a skill point that nothing could be bought for
 	idle: { [number]: boolean },
 	-- where he could not go on
@@ -100,6 +107,10 @@ local REGEN = 0.01 -- the engine's own health script
 local STEP = 0.05
 local MOST_LOST = 25
 local WOLF_PACK = 2
+-- coins he keeps back for the smith and the next salve, for every level, until the story is done
+local KEEP = 15
+-- what he drinks before a boss: more arm, or a calmer hand for somebody who falls a lot
+local CUPS = { "stirrup_cup", "mirror_tea" }
 
 local function random(seed: number): () -> number
 	local state = seed * 48271 % 2147483647
@@ -120,9 +131,15 @@ type Hero = {
 	x: number,
 	z: number,
 	row: Row,
+	-- spends coins on keepsakes and drinks too
+	fancy: boolean,
 	out: Result,
 	deaths: number,
 }
+
+local function tally(h: Hero)
+	h.out.purse[h.p.level] = h.out.purse[h.p.level] or h.p.coins
+end
 
 local function life(h: Hero): number
 	return math.round(Stats.of(h.p).maxHealth * (1 + SkillTree.bonus(h.p.skills, "maxHealth")))
@@ -206,6 +223,13 @@ local function fight(h: Hero, kind: string, count: number): boolean
 	end
 	type Blow = { at: number, id: string, index: number, burn: number? }
 	local flying: { Blow } = {}
+	if boss then
+		for _, cup in CUPS do
+			if not p.boon and Meal.eat(p, cup, h.time, nil, 1, 1) then
+				h.out.boons += 1
+			end
+		end
+	end
 	local now = if boss then boss.wake else 1
 	pass(h, now)
 
@@ -330,6 +354,7 @@ local function fight(h: Hero, kind: string, count: number): boolean
 			Turns.done(book, foes[1])
 			table.remove(foes, 1)
 			Reward.kill(p, kind, roll)
+			tally(h)
 			SkillTree.fell(skills, kind)
 			h.row.kills += 1
 			local drop = Orbs.new(kind, now) :: Orbs.Drop
@@ -553,6 +578,36 @@ local function worth(h: Hero, id: string): boolean
 	return item.kind == "armour" and (item.health or 0) > (worn and worn.health or 0)
 end
 
+-- he saves for the cheapest keepsake he does not have, and buys it when he passes its keeper
+local function wish(h: Hero)
+	local p, isle = h.p, Ferry.nearest(h.x, h.z).island
+	while true do
+		local best: { shop: string, item: string, price: number }? = nil
+		for id, shop in Shops do
+			local at = Map.npcs[shop.npc]
+			if Ferry.nearest(at[1], at[2]).island ~= isle then
+				continue
+			end
+			for _, ware in shop.wares do
+				if
+					Crafting.single(ware.item)
+					and Items[ware.item].kind ~= "armour"
+					and not Crafting.owned(p, ware.item)
+					and (not best or ware.price < best.price or (ware.price == best.price and ware.item < best.item))
+				then
+					best = { shop = id, item = ware.item, price = ware.price }
+				end
+			end
+		end
+		if not best or p.coins < best.price + (if p.quests.done.the_thorn_golem then 0 else KEEP * p.level) then
+			return
+		end
+		visit(h, Shops[best.shop].npc)
+		assert(not Shop.buy(p, best.shop, best.item, 1, 5), best.item)
+		table.insert(h.out.bought, { item = best.item, level = p.level, price = best.price })
+	end
+end
+
 local function errands(h: Hero)
 	local p = h.p
 	if h.style.tends and p.quests.done.shadow_at_gate then
@@ -592,6 +647,14 @@ local function errands(h: Hero)
 		if want > 0 and p.coins >= 14 * want then
 			visit(h, npc)
 			Shop.buy(p, shop, "mint_salve", want, 5)
+		end
+		if h.fancy then
+			local cup = if shop == "mira" then CUPS[1] else CUPS[2]
+			if p.quests.done.horns_in_the_cloister and (p.inventory[cup] or 0) == 0 and p.coins >= KEEP * p.level then
+				visit(h, npc)
+				Shop.buy(p, shop, cup, 1, 5)
+			end
+			wish(h)
 		end
 	end
 	tend(h)
@@ -737,8 +800,8 @@ local function row(h: Hero, id: string): Row
 	return new
 end
 
--- day is a number of days since 1970, it decides the bounties
-function Sim.run(race: string, styleName: string, seed: number, day: number?): Result
+-- day is a number of days since 1970, it decides the bounties. thrifty: buys only what the fights ask for
+function Sim.run(race: string, styleName: string, seed: number, day: number?, thrifty: boolean?): Result
 	local p = Progression.newProfile()
 	local style = Sim.STYLES[styleName]
 	assert(Race.choose(p, race, false))
@@ -748,12 +811,16 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?): R
 		rows = {},
 		level = 1,
 		xp = 0,
+		final = 0,
 		coins = 0,
 		bag = p.inventory,
 		rank = 1,
 		deaths = 0,
 		seconds = 0,
 		arrival = {},
+		purse = {},
+		bought = {},
+		boons = 0,
 		idle = {},
 		profile = p,
 	}
@@ -769,6 +836,7 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?): R
 		row = nil :: any,
 		out = out,
 		deaths = 0,
+		fancy = not thrifty,
 	}
 	local today = (day or 20816) * 86400
 	for _, id in Quest.ORDER do
@@ -810,6 +878,7 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?): R
 		end
 		visit(h, Quest.receiver(quest))
 		assert(Quest.turnIn(p, id, Quest.receiver(quest)), id)
+		tally(h)
 		tend(h)
 		Bounty.refresh(p, today)
 		handIn(h)
@@ -826,8 +895,15 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?): R
 			break
 		end
 	end
+	-- the last purse is spent at home, with the seal in the bag
+	out.final, out.seconds, out.deaths = p.coins, h.time, h.deaths
+	if not out.stuck and h.fancy then
+		row(h, "home")
+		errands(h)
+		visit(h, "blacksmith")
+		wish(h)
+	end
 	out.level, out.xp, out.coins, out.rank = p.level, p.xp, p.coins, p.skills.rank
-	out.deaths, out.seconds = h.deaths, h.time
 	return out
 end
 

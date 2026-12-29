@@ -13,7 +13,7 @@ Shop.REACH = 12
 Shop.MOST = 20
 
 Shop.MESSAGES = {
-	unknown = "Mira does not carry that, and neither does Nimwe.",
+	unknown = "That is not on this counter.",
 	far = "Step up to the counter first.",
 	count = "One to twenty at a time, the counter is only so wide.",
 	coins = "Not enough coins. Pip and Aeris always have work.",
@@ -64,7 +64,7 @@ function Shop.buy(p: Progression.Profile, shopId: unknown, item: unknown, count:
 	if not price then
 		return "unknown"
 	end
-	if Items[id].kind == "armour" and (n > 1 or Crafting.owned(p, id)) then
+	if Crafting.single(id) and (n > 1 or Crafting.owned(p, id)) then
 		return "owned"
 	end
 	if not (p.coins >= price * n) then

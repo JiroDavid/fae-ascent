@@ -11,6 +11,11 @@ local Npcs: { [string]: Npc } = {
 		name = "Aeris the Windwarden",
 		greeting = "So you want wings. Climb the trees and learn the height first. Lessons begin soon.",
 	},
+	tamsin = {
+		name = "Old Tamsin",
+		greeting = "Three anvils I wore out, and never a strap. Look around, the leather is good.",
+	},
+	selune = { name = "Selune", greeting = "Sit. The lake is quiet tonight, and the kettle is not." },
 	elf_weaver = { name = "Nimwe the Weaver", greeting = "Every bridge up there, my family wove by hand." },
 }
 

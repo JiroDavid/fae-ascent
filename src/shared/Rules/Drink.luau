@@ -10,6 +10,9 @@ Drink.REACH = 12
 -- seconds between two drinks for one player
 Drink.COOLDOWN = 3
 Drink.MAX_OFFERS = 4
+-- a round for everybody who stands this close to the one who pays, and seconds until the counter pours the next one
+Drink.ROUND = "house_round"
+Drink.ROUND_PRICE, Drink.ROUND_REACH, Drink.ROUND_REST, Drink.ROUND_HEAL = 75, 45, 60, 15
 
 local byName: { [string]: string } = {}
 for id, row in Drinks do
@@ -61,7 +64,14 @@ function Drink.actionText(offers: { string }): string
 end
 
 -- why a purchase is refused, or nil when it may go ahead
-function Drink.refuse(coins: number, id: unknown, offers: { string }, distance: number, now: number, last: number?): string?
+function Drink.refuse(
+	coins: number,
+	id: unknown,
+	offers: { string },
+	distance: number,
+	now: number,
+	last: number?
+): string?
 	if typeof(id) ~= "string" then
 		return "unknown"
 	end
@@ -81,6 +91,24 @@ function Drink.refuse(coins: number, id: unknown, offers: { string }, distance: 
 	return nil
 end
 
+-- the same for a round. last: when this counter poured one, whoever paid
+function Drink.refuseRound(coins: number, distance: number, now: number, last: number?): string?
+	if not (distance <= Drink.REACH) then
+		return "far"
+	elseif last and now - last < Drink.ROUND_REST then
+		return "pouring"
+	end
+	return if coins >= Drink.ROUND_PRICE then nil else "coins"
+end
+
+function Drink.payRound(profile: { coins: number }): boolean
+	if not (profile.coins >= Drink.ROUND_PRICE) then
+		return false
+	end
+	profile.coins -= Drink.ROUND_PRICE
+	return true
+end
+
 -- takes the price from the character; true when it was paid
 function Drink.pay(profile: { coins: number }, id: string): boolean
 	local row = Drinks[id]
@@ -96,6 +124,7 @@ Drink.MESSAGES = {
 	far = "Step up to the counter first.",
 	cooldown = "Finish the last one first.",
 	coins = "Not enough coins.",
-}
+	pouring = "The last round is still on the tables.",
+} :: { [string]: string }
 
 return Drink

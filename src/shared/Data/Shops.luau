@@ -2,7 +2,8 @@
 -- counters that take coins, one keeper each. Coins are earned in play only, nothing here costs Robux
 -- to move a counter to somebody else, change npc to another key of Npcs
 export type Ware = { item: string, price: number }
-export type Shop = { npc: string, name: string, line: string, wares: { Ware } }
+-- bench: this keeper makes things first of all, so the talk opens there
+export type Shop = { npc: string, name: string, line: string, wares: { Ware }, bench: boolean? }
 
 local Shops: { [string]: Shop } = {
 	mira = {
@@ -16,6 +17,9 @@ local Shops: { [string]: Shop } = {
 			{ item = "copper_ore", price = 8 },
 			{ item = "slime_gel", price = 6 },
 			{ item = "street_wanderer", price = 45 },
+			{ item = "stirrup_cup", price = 25 },
+			{ item = "belt_lantern", price = 40 },
+			{ item = "belt_tome", price = 150 },
 		},
 	},
 	nimwe = {
@@ -27,6 +31,42 @@ local Shops: { [string]: Shop } = {
 			{ item = "briar_tonic", price = 16 },
 			{ item = "iron_bar", price = 12 },
 			{ item = "copper_ore", price = 9 },
+			{ item = "mirror_tea", price = 25 },
+			{ item = "belt_pouches", price = 60 },
+			{ item = "outfit_bridge", price = 320 },
+		},
+	},
+	dunmar = {
+		npc = "blacksmith",
+		name = "Dunmar's Rack",
+		line = "Pick a light and I put it in the blade. It stays yours, whatever you hold after this one.",
+		bench = true,
+		wares = {
+			{ item = "temper_dew", price = 120 },
+			{ item = "temper_lantern", price = 260 },
+			{ item = "temper_lake", price = 420 },
+			{ item = "outfit_quarter", price = 450 },
+			{ item = "temper_crucible", price = 520 },
+			{ item = "temper_thorn", price = 800 },
+		},
+	},
+	tamsin = {
+		npc = "tamsin",
+		name = "Tamsin's Peg Board",
+		line = "Everything on the board has been near a fire. That is how you know it lasts.",
+		wares = {
+			{ item = "stirrup_cup", price = 22 },
+			{ item = "outfit_emberhand", price = 380 },
+		},
+	},
+	selune = {
+		npc = "selune",
+		name = "Selune's Tea Shelf",
+		line = "Tea for the road, and a mantle for the shore. The orb chooses its own shoulder.",
+		wares = {
+			{ item = "mirror_tea", price = 22 },
+			{ item = "belt_orb", price = 260 },
+			{ item = "outfit_mirror", price = 380 },
 		},
 	},
 }

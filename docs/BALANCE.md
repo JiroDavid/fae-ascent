@@ -42,8 +42,8 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 5.0 | 2.6 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 4.7 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 8.0 | 5.2 | 3.3 | 6.0 | 0.0, 0 |
-| The Hungry Antlers | 9.0 | 5.7 | 3.8 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.6 | 8.6 | 6.5 | 1.0 | 0.0, 0 |
+| The Hungry Antlers | 9.0 | 6.0 | 3.9 | 5.0 | 0.0, 0 |
+| The Bramble Witch | 9.6 | 8.8 | 6.5 | 1.0 | 0.0, 0 |
 | The Thorn Golem | 10.0 | 11.5 | 8.2 | 1.0 | 0.0, 0 |
 | Bounties, each evening | 5.0 | 4.9 | 3.3 | 9.5 | 0.0, 0 |
 
@@ -61,9 +61,9 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 4.0 | 2.7 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 4.9 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 8.0 | 5.7 | 3.3 | 6.0 | 0.0, 0 |
-| The Hungry Antlers | 8.0 | 5.1 | 2.9 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.0 | 9.5 | 6.4 | 1.0 | 0.1, 3 |
-| The Thorn Golem | 10.0 | 13.8 | 8.6 | 1.0 | 0.3, 4 |
+| The Hungry Antlers | 8.0 | 5.5 | 3.0 | 5.0 | 0.0, 0 |
+| The Bramble Witch | 9.0 | 9.7 | 6.4 | 1.0 | 0.1, 3 |
+| The Thorn Golem | 10.0 | 13.5 | 8.5 | 1.0 | 0.2, 3 |
 
 ### poor
 
@@ -79,9 +79,9 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 4.1 | 2.7 | 1.6 | 6.0 | 0.0, 1 |
 | A Howl on the Ridge | 6.0 | 5.6 | 3.3 | 9.9 | 0.1, 1 |
 | Horns in the Cloister | 8.0 | 7.4 | 4.2 | 6.2 | 0.6, 2 |
-| The Hungry Antlers | 8.0 | 9.1 | 5.5 | 5.6 | 1.8, 4 |
-| The Bramble Witch | 9.0 | 19.0 | 10.8 | 1.0 | 3.5, 5 |
-| The Thorn Golem | 10.0 | 25.8 | 12.6 | 1.0 | 3.6, 6 |
+| The Hungry Antlers | 8.0 | 9.6 | 5.6 | 5.6 | 1.8, 4 |
+| The Bramble Witch | 9.0 | 18.9 | 10.7 | 1.0 | 3.4, 5 |
+| The Thorn Golem | 10.0 | 25.3 | 12.2 | 1.0 | 3.2, 6 |
 
 ## Every race
 
@@ -89,15 +89,15 @@ Minutes for the whole floor / fights lost.
 
 | Race | careful | average | poor |
 |---|---|---|---|
-| cindren | 56 / 0.0 | 55 / 0.0 | 74 / 7.2 |
-| felyn | 57 / 0.0 | 55 / 0.6 | 93 / 15.0 |
-| forgekin | 59 / 0.0 | 54 / 0.0 | 73 / 5.0 |
-| melodin | 57 / 0.0 | 60 / 2.0 | 91 / 14.8 |
-| noxling | 56 / 0.0 | 54 / 0.0 | 81 / 8.8 |
-| terran | 56 / 0.0 | 53 / 0.0 | 73 / 5.8 |
-| umbral | 56 / 0.0 | 55 / 0.4 | 87 / 12.4 |
-| undra | 57 / 0.0 | 53 / 0.0 | 74 / 6.4 |
-| zephyrin | 57 / 0.0 | 55 / 0.6 | 86 / 12.2 |
+| cindren | 56 / 0.0 | 55 / 0.0 | 77 / 7.4 |
+| felyn | 57 / 0.0 | 57 / 0.8 | 92 / 14.2 |
+| forgekin | 59 / 0.0 | 55 / 0.0 | 70 / 4.2 |
+| melodin | 57 / 0.0 | 58 / 1.4 | 92 / 14.6 |
+| noxling | 57 / 0.0 | 55 / 0.0 | 74 / 7.0 |
+| terran | 57 / 0.0 | 54 / 0.0 | 78 / 6.4 |
+| umbral | 57 / 0.0 | 56 / 0.4 | 88 / 12.0 |
+| undra | 57 / 0.0 | 54 / 0.0 | 72 / 5.2 |
+| zephyrin | 57 / 0.0 | 53 / 0.0 | 87 / 12.0 |
 
 ## Level on arrival
 
@@ -110,26 +110,68 @@ Minutes for the whole floor / fights lost.
 | Bramble Hollow | 10 | 9-10 | 9 | 9 |
 | Thorn Court | 10 | 10 | 10 | 10 |
 
+## Coins
+
+Coins in the bag on reaching a level, before and after the keepsakes. Before: he buys only what the fights ask for.
+After: he also drinks before a boss and saves for the cheapest keepsake he passes.
+
+| Moment | careful, before | after | average, before | after | poor, before | after |
+|---|---|---|---|---|---|---|
+| Level 2 | 15 | 15 | 15 | 15 | 15 | 15 |
+| Level 3 | 70 | 70 | 70 | 70 | 70 | 70 |
+| Level 4 | 122 | 122 | 43 | 43 | 73 | 73 |
+| Level 5 | 135 | 135 | 126 | 126 | 157 | 101 |
+| Level 6 | 228 | 168 | 203 | 203 | 243 | 183 |
+| Level 7 | - | - | - | - | - | - |
+| Level 8 | 378 | 318 | 353 | 293 | 392 | 332 |
+| Level 9 | 522 | 462 | 545 | 456 | 579 | 471 |
+| Level 10 | 909 | 488 | 854 | 595 | 925 | 640 |
+| Last quest handed in | 1997 | 1422 | 1741 | 1165 | 1812 | 1228 |
+| After a last walk past the keepers | - | 261 | - | 138 | - | 104 |
+
+A dash means that nobody got there one level at a time, or that nobody went.
+
+| Keepsake | Coins | Keeper | careful | average | poor |
+|---|---|---|---|---|---|
+| Lantern Street Lamp | 40 | Mira's Counter | 100%, level 9.5 | 100%, level 9.0 | 100%, level 9.1 |
+| Lyra's Herb Pouches | 60 | Nimwe's Basket | 100%, level 5.0 | 100%, level 6.0 | 100%, level 4.1 |
+| Meadowlight | 120 | Dunmar's Rack | 100%, level 9.8 | 100%, level 9.2 | 100%, level 9.2 |
+| Mirelle's Pocket Index | 150 | Mira's Counter | 100%, level 9.8 | 100%, level 10.0 | 100%, level 10.0 |
+| Moonmere Orb | 260 | Selune's Tea Shelf | not yet | not yet | not yet |
+| Lantern's Oath | 260 | Dunmar's Rack | 100%, level 10.0 | 100%, level 10.0 | 100%, level 10.0 |
+| Bridgeweaver's Cloak | 320 | Nimwe's Basket | 100%, level 9.2 | 100%, level 10.0 | 100%, level 9.8 |
+| Emberhand Harness | 380 | Tamsin's Peg Board | not yet | not yet | not yet |
+| Mirror Lake Mantle | 380 | Selune's Tea Shelf | not yet | not yet | not yet |
+| Mirror Lake's Edge | 420 | Dunmar's Rack | 98%, level 10.0 | 67%, level 10.0 | 96%, level 10.0 |
+| High Quarter Guard | 450 | Dunmar's Rack | not yet | not yet | not yet |
+| Crucible's Tongue | 520 | Dunmar's Rack | not yet | not yet | not yet |
+| Last Light of Thorn Court | 800 | Dunmar's Rack | not yet | not yet | not yet |
+
+All of them together cost 4160 coins. The keepers on the Forge and Moonmere are not on the way of the story, so the
+simulated player never sees them.
+
 ## Left over at the end
 
 | | careful | average | poor |
 |---|---|---|---|
-| Coins | 1997 | 1741 | 1812 |
+| Coins | 261 | 138 | 104 |
 | Rank | 3 | 3 | 3 |
 | Bristle Tusk | 2 | 2 | 2 |
-| Witch's Thorn | 2 | 2 | 2 |
+| Witch's Thorn | 0 | 0 | 0 |
 | Briar Seed | 6 | 5 | 5 |
 | Briar Tonic | 0 | 0 | 0 |
 | Carrot | 4 | 1 | 1 |
 | Copper Ore | 0 | 0 | 0 |
-| Sylvareth Dust | 9 | 8 | 9 |
-| Golem Heart | 2 | 2 | 2 |
+| Sylvareth Dust | 3 | 2 | 3 |
+| Golem Heart | 1 | 1 | 1 |
 | Forge Iron | 0 | 0 | 0 |
-| Lyra's Mint Salve | 4 | 1 | 0 |
+| Lyra's Mint Salve | 4 | 2 | 0 |
+| Mirror Lake Tea | 1 | 1 | 1 |
 | Cloister Horn | 3 | 3 | 3 |
 | Mira's Pier Stew | 1 | 0 | 0 |
 | River Fish | 3 | 0 | 0 |
 | Slime Gel | 0 | 0 | 0 |
+| Gatewarden's Cup | 0 | 0 | 0 |
 | Wendigo Antler | 4 | 3 | 3 |
 | Ridge Pelt | 7 | 3 | 2 |
 

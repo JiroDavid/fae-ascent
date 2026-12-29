@@ -7,13 +7,19 @@ local Weapon = require("./Weapon")
 
 local Crafting = {}
 
--- only one of each weapon and each suit of armour fits a character
+-- only one of each weapon, each suit of armour and each keepsake fits a character
+local SINGLE = { armour = true, outfit = true, belt = true, temper = true } :: { [string]: boolean }
+function Crafting.single(id: string): boolean
+	local item = Items[id]
+	return item ~= nil and SINGLE[item.kind] == true
+end
+
 function Crafting.owned(p: Progression.Profile, id: string): boolean
 	local item = Items[id]
 	if not item then
 		return false
 	end
-	return if item.kind == "weapon" then Weapon.owns(p, id) else item.kind == "armour" and Inventory.count(p, id) > 0
+	return if item.kind == "weapon" then Weapon.owns(p, id) else Crafting.single(id) and Inventory.count(p, id) > 0
 end
 
 -- nil when it can be made now, else why not

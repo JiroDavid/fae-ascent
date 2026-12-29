@@ -1,5 +1,6 @@
 -- nobody meets a dead end on Floor 1: the simulated player of tools/floor_sim goes all the way as every race, and what
 -- can be found, made and bought is checked for holes. The figures: lune run tools/floor_report.luau
+local Crafting = require("../src/shared/Rules/Crafting")
 local Items = require("../src/shared/Data/Items")
 local Loot = require("../src/shared/Data/Loot")
 local Map = require("../src/shared/Data/MapLayout")
@@ -110,6 +111,9 @@ return {
 				or (item.health or 0) > 0
 				or (item.heal or 0) > 0
 				or (item.mana or 0) > 0
+				or item.boon ~= nil
+				-- a keepsake is there to be looked at, see keepsakes.spec
+				or Crafting.single(id)
 			assert(good, `{id} is good for nothing`)
 		end
 	end,

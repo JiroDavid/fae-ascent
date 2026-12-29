@@ -89,7 +89,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 	local id = prompt:GetAttribute("NpcId")
 	local n = type(id) == "string" and Cast.byId[id] or nil
-	local quest = n ~= nil and n.role == "quest"
+	-- whoever is in Npcs has a sheet of his own there, with work or a counter
+	local quest = n ~= nil and Npcs[n.id] ~= nil
 	if not n or (quest and Features.Quests) then
 		return
 	end

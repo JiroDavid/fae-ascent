@@ -29,6 +29,11 @@ return {
 			pants = 7775873601,
 			extras = { { 93607024258498, "Back", false } },
 		},
+		-- bought from the keepers of the isles and made of our own meshes, see Keepsakes
+		{ name = "High Quarter Guard", shirt = 0, pants = 0, extras = {}, item = "outfit_quarter" },
+		{ name = "Bridgeweaver's Cloak", shirt = 0, pants = 0, extras = {}, item = "outfit_bridge" },
+		{ name = "Emberhand Harness", shirt = 0, pants = 0, extras = {}, item = "outfit_emberhand" },
+		{ name = "Mirror Lake Mantle", shirt = 0, pants = 0, extras = {}, item = "outfit_mirror" },
 	},
 	hairs = {
 		{ name = "My Hair", id = 0 },

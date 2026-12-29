@@ -121,7 +121,16 @@ local function restRatio(P: BasePart, name: string): (Vector3, Vector3)
 	return c, P.Size / s
 end
 
-local function dressPiece(model: Model, folder: Instance, piece: string, colours: { [string]: Color3 }): boolean
+-- a piece that hangs somewhere else than it was made for: the part, the middle of its first mesh there, and its scale
+export type Hang = { part: string, at: Vector3, scale: number }
+
+local function dressPiece(
+	model: Model,
+	folder: Instance,
+	piece: string,
+	colours: { [string]: Color3 },
+	hang: Hang?
+): boolean
 	local meshes = KitData.pieces[piece]
 	if not meshes then
 		warn("NpcRig: no kit piece " .. piece)
@@ -132,15 +141,22 @@ local function dressPiece(model: Model, folder: Instance, piece: string, colours
 	for _, m in meshes do
 		local mat: string, partName: string = m[1], m[2]
 		local source = parts[piece .. "__" .. mat .. "__" .. partName]
-		local P = model:FindFirstChild(partName) :: BasePart?
+		local onto = if hang then hang.part else partName
+		local P = model:FindFirstChild(onto) :: BasePart?
 		if source and P then
-			local c, ratio = restRatio(P, partName)
-			local offset = (Vector3.new(m[3], m[4], m[5]) - c) * ratio
+			local c, ratio = restRatio(P, onto)
+			local at, scale = Vector3.new(m[3], m[4], m[5]), 1
+			if hang then
+				local first = meshes[1]
+				scale = hang.scale
+				at = hang.at + (at - Vector3.new(first[3], first[4], first[5])) * scale
+			end
+			local offset = (at - c) * ratio
 			local p = source:Clone()
 			p:ClearAllChildren()
 			p.Name = piece .. "_" .. mat
 			p.TextureID = ""
-			p.Size = Vector3.new(m[6], m[7], m[8]) * ratio
+			p.Size = Vector3.new(m[6], m[7], m[8]) * ratio * scale
 			p.CFrame = P.CFrame * CFrame.new(offset)
 			local look = MATERIAL[mat] or MATERIAL.C1
 			p.Material = look.mat
@@ -155,6 +171,9 @@ local function dressPiece(model: Model, folder: Instance, piece: string, colours
 	end
 	return placed
 end
+
+-- players wear keepsakes from the same kit, see Wardrobe
+NpcRigService.dress = dressPiece
 
 local function rad3(a: { number }): CFrame
 	return CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))

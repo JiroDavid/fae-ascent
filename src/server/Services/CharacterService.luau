@@ -11,6 +11,7 @@ local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
 
@@ -52,7 +53,34 @@ local function edge(from: number, to: number, energy: Color3, linger: number): B
 	return blade
 end
 
-local function arm(char: Model, raceId: string, id: string, tier: string?)
+-- the work of the smith shows: every upgrade adds a glint along the edge, small enough to stay off a dark street
+local function glint(blade: BasePart, energy: Color3, upgrade: number)
+	if upgrade <= 0 then
+		return
+	end
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "Glint"
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(energy:Lerp(Color3.new(1, 1, 1), 0.6))
+	sparks.LightEmission = 0.6
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, 0.12 + 0.03 * upgrade),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparks.Lifetime = NumberRange.new(0.3, 0.6)
+	sparks.Rate = 1.2 * upgrade
+	sparks.Speed = NumberRange.new(0)
+	sparks.LockedToPart = true
+	sparks.Shape = Enum.ParticleEmitterShape.Box
+	sparks.Parent = blade
+end
+
+-- finish: what the smith did to it, the light he put in and the upgrades
+type Finish = { hue: Color3?, upgrade: number }
+
+local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
+	local hue = finish and finish.hue
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	local function attach(p: BasePart, offset: CFrame, hand: BasePart)
 		p.Anchored = false
@@ -70,11 +98,14 @@ local function arm(char: Model, raceId: string, id: string, tier: string?)
 	end
 	for _, piece in ItemModel.build(id, tier) do
 		piece.part.Name = "Weapon"
+		if hue and piece.part.Material == Enum.Material.Neon then
+			piece.part.Color = hue
+		end
 		attach(piece.part, piece.offset, if piece.left then left else right)
 	end
 	local race = Races[raceId]
 	local glow = race and race.glow
-	local energy = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
+	local energy = hue or (if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET)
 	local look = ItemModel.look(id)
 	local from, to = 0.7, 4.1
 	if look and look.edge then
@@ -82,7 +113,11 @@ local function arm(char: Model, raceId: string, id: string, tier: string?)
 	end
 	local linger = if Weapon.feel(id).pace < 1.2 then 0.17 else 0.09
 	for _, hand in if look and look.both then { right, left } elseif look and look.lefty then { left } else { right } do
-		attach(edge(from, to, energy, linger), CFrame.new(0, -0.05, -(from + to) / 2), hand)
+		local blade = edge(from, to, energy, linger)
+		-- the ribbon is drawn on every client, which reads its colour here
+		blade:SetAttribute("Hue", hue)
+		glint(blade, energy, if finish then finish.upgrade else 0)
+		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2), hand)
 	end
 end
 
@@ -130,13 +165,27 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	-- no weapon in hand while combat is out of the main game
 	local id = if Features.Combat then character.weapon.id else ""
 	local tier = previewTier[player]
-	local held = character.race .. ":" .. id .. ":" .. (tier or "")
+	local hue = Look.hue(character)
+	local upgrade = character.weapon.upgrade
+	local held = `{character.race}:{id}:{tier or ""}:{if hue then character.look.temper else ""}:{upgrade}`
 	if char:GetAttribute("Held") ~= held then
 		char:SetAttribute("Held", held)
 		disarm(char)
 		if id ~= "" then
-			arm(char, character.race, id, tier)
+			arm(char, character.race, id, tier, {
+				hue = if hue then Color3.fromRGB(hue[1], hue[2], hue[3]) else nil,
+				upgrade = upgrade,
+			})
 		end
+	end
+end
+
+local function hang(player: Player, char: Model)
+	local character = PlayerData.get(player)
+	local id = if character and (character.inventory[character.look.belt] or 0) > 0 then character.look.belt else ""
+	if char:GetAttribute("Belt") ~= id then
+		char:SetAttribute("Belt", id)
+		Wardrobe.belt(char, id)
 	end
 end
 
@@ -164,6 +213,7 @@ local function dress(player: Player, char: Model)
 	char:SetAttribute("Held", nil)
 	if char.Parent then
 		CharacterService.refresh(player)
+		hang(player, char)
 	end
 end
 
@@ -184,10 +234,11 @@ function CharacterService.start()
 	local change = Instance.new("RemoteEvent")
 	change.Name = "ChangeLook"
 	change.Parent = ReplicatedStorage
-	change.OnServerEvent:Connect(function(player: Player, kind: unknown, index: unknown)
-		local character = PlayerData.get(player)
-		if not character or busy[player] or not player.Character then
-			return
+	-- the save of somebody who may change his clothes right now
+	local function changing(player: Player): (Progression.Profile?, Model?)
+		local character, char = PlayerData.get(player), player.Character
+		if not character or busy[player] or not char then
+			return nil, nil
 		end
 		local times = lookTimes[player]
 		if not times then
@@ -195,10 +246,34 @@ function CharacterService.start()
 			lookTimes[player] = times
 		end
 		if not RateLimit.allow(times, os.clock(), 1, 1) then
+			return nil, nil
+		end
+		return character, char
+	end
+	change.OnServerEvent:Connect(function(player: Player, kind: unknown, index: unknown)
+		local character, char = changing(player)
+		if character and char and Look.choose(character, kind, index) then
+			PlayerData.changed(player)
+			dress(player, char)
+		end
+	end)
+	-- a keepsake out of the bag, on or off
+	Net.event("WearKeepsake").OnServerEvent:Connect(function(player: Player, id: unknown)
+		local character, char = changing(player)
+		if not character or not char then
 			return
 		end
-		if Look.choose(character, kind, index) then
-			dress(player, player.Character)
+		local kind = Look.wear(character, id)
+		if not kind then
+			return
+		end
+		PlayerData.changed(player)
+		if kind == "outfit" then
+			dress(player, char)
+		elseif kind == "belt" then
+			hang(player, char)
+		else
+			CharacterService.refresh(player, true)
 		end
 	end)
 end

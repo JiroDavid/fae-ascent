@@ -10,6 +10,7 @@ local Mobs = require("../src/shared/Data/Mobs")
 local Progression = require("../src/shared/Rules/Progression")
 local Quest = require("../src/shared/Rules/Quest")
 local Quests = require("../src/shared/Data/Quests")
+local Shops = require("../src/shared/Data/Shops")
 local Sim = require("./floor_sim")
 
 local SEEDS = 5
@@ -30,14 +31,17 @@ end
 table.sort(races)
 
 local runs: { [string]: { [string]: { Sim.Result } } } = {}
+-- the same people when they buy only what the fights ask for
+local thrifty: { [string]: { Sim.Result } } = {}
 local stuck, off, idle = {}, {}, {}
 for _, style in STYLES do
-	runs[style] = {}
+	runs[style], thrifty[style] = {}, {}
 	for _, race in races do
 		local list = {}
 		for seed = 1, SEEDS do
 			local r = Sim.run(race, style, seed, 20816 + seed)
 			table.insert(list, r)
+			table.insert(thrifty[style], Sim.run(race, style, seed, 20816 + seed, true))
 			if r.stuck then
 				table.insert(stuck, `{style} {race}: {r.stuck}`)
 			end
@@ -197,6 +201,86 @@ for _, field in { "meadow", "woods", "ridge", "cloister", "hollow", "court" } do
 	end
 	f("| %s | %s | %s |", Map.areas[field].name, Map.areas[field].levels :: string, table.concat(cells, " | "))
 end
+say()
+say("## Coins")
+say()
+say(
+	"Coins in the bag on reaching a level, before and after the keepsakes. Before: he buys only what the fights ask for."
+)
+say("After: he also drinks before a boss and saves for the cheapest keepsake he passes.")
+say()
+say("| Moment | careful, before | after | average, before | after | poor, before | after |")
+say("|---|---|---|---|---|---|---|")
+local function coins(name: string, of: (Sim.Result, boolean) -> number?)
+	local cells = {}
+	for _, style in STYLES do
+		for i, list in { thrifty[style], all(style) } do
+			local sum, n = 0, 0
+			for _, r in list do
+				local value = of(r, i == 1)
+				if value then
+					sum, n = sum + value, n + 1
+				end
+			end
+			table.insert(cells, if n == 0 then "-" else string.format("%.0f", sum / n))
+		end
+	end
+	f("| %s | %s |", name, table.concat(cells, " | "))
+end
+for level = 2, 10 do
+	coins(`Level {level}`, function(r)
+		return r.purse[level]
+	end)
+end
+coins("Last quest handed in", function(r)
+	return r.final
+end)
+coins("After a last walk past the keepers", function(r, before)
+	return if before then nil else r.coins
+end)
+say()
+say("A dash means that nobody got there one level at a time, or that nobody went.")
+say()
+say("| Keepsake | Coins | Keeper | careful | average | poor |")
+say("|---|---|---|---|---|---|")
+local wares = {}
+for shopId, shop in Shops do
+	for _, ware in shop.wares do
+		local kind = Items[ware.item].kind
+		if kind == "outfit" or kind == "belt" or kind == "temper" then
+			table.insert(wares, { item = ware.item, price = ware.price, shop = shopId })
+		end
+	end
+end
+table.sort(wares, function(a, b)
+	return if a.price == b.price then a.item < b.item else a.price < b.price
+end)
+local total = 0
+for _, ware in wares do
+	total += ware.price
+	local cells = {}
+	for _, style in STYLES do
+		local n, level = 0, 0
+		for _, r in all(style) do
+			for _, one in r.bought do
+				if one.item == ware.item then
+					n, level = n + 1, level + one.level
+				end
+			end
+		end
+		table.insert(
+			cells,
+			if n == 0 then "not yet" else string.format("%.0f%%, level %.1f", n / #all(style) * 100, level / n)
+		)
+	end
+	f("| %s | %d | %s | %s |", Items[ware.item].name, ware.price, Shops[ware.shop].name, table.concat(cells, " | "))
+end
+say()
+f(
+	"All of them together cost %d coins. The keepers on the Forge and Moonmere are not on the way of the story, so the",
+	total
+)
+say("simulated player never sees them.")
 say()
 say("## Left over at the end")
 say()

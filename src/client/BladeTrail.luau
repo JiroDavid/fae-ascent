@@ -125,6 +125,8 @@ end
 function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
 	local kin = Races[race or ""]
 	local glow = kin and kin.glow
+	-- a temper from the smith has a light of its own
+	local hue = blade:GetAttribute("Hue")
 	local lanes = LANES[race or ""] or LANES.other
 	if not mine and #lanes > 2 and race ~= "felyn" then
 		lanes = { lanes[#lanes - 1], lanes[#lanes] }
@@ -133,7 +135,10 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
 		rows = {},
 		strips = {},
 		lanes = lanes,
-		hue = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Color3.fromRGB(150, 70, 255),
+		hue = if typeof(hue) == "Color3"
+			then hue
+			elseif glow then Color3.fromRGB(glow[1], glow[2], glow[3])
+			else Color3.fromRGB(150, 70, 255),
 		blade = blade,
 		open = true,
 		held = false,

@@ -34,8 +34,10 @@ export type Profile = {
 	attributes: { [string]: number },
 	-- the jobs of today and of this week with their progress, see Rules/Bounty
 	bounties: Bounties,
-	-- names in Data/Outfits, empty for the first one
-	look: { outfit: string, hair: string },
+	-- names in Data/Outfits, empty for the first one. belt and temper are items, see Rules/Look
+	look: { outfit: string, hair: string, belt: string, temper: string },
+	-- the drink that still works and for how many enemies, see Rules/Boon
+	boon: { id: string, left: number }?,
 }
 
 export type Account = {
@@ -73,7 +75,7 @@ function Progression.newProfile(): Profile
 		armour = "",
 		attributes = { strength = 0, vitality = 0, spirit = 0 },
 		bounties = { day = 0, week = 0, active = {}, done = {} },
-		look = { outfit = "", hair = "" },
+		look = { outfit = "", hair = "", belt = "", temper = "" },
 	}
 end
 

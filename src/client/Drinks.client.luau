@@ -157,8 +157,11 @@ resultEvent.OnClientEvent:Connect(function(res: unknown)
 	end
 	local r = res :: any
 	if r.ok then
-		showToast(tostring(r.name) .. " (" .. tostring(r.price) .. " coins)", tostring(r.text), true)
-		close()
+		showToast(tostring(r.name) .. (if r.price then ` ({r.price} coins)` else ""), tostring(r.text), true)
+		-- somebody else paid, the menu stays where it is
+		if r.price then
+			close()
+		end
 	else
 		showToast("Not served", tostring(r.text), false)
 	end
