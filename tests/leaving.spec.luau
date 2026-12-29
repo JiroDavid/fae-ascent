@@ -220,6 +220,10 @@ return {
 			local left = saved(world, id)
 			assert(left.inventory.carrot == id and left.coins == 100 - id * 4, `player {id}`)
 		end
+		for id in people do
+			local text = server.kicked[id]
+			assert(not text or string.find(text, "server is closing"), text)
+		end
 		local after = open(world)
 		local _, p = enter(after, 3)
 		assert(p.inventory.carrot == 3 and after.kicked[3] == nil)
@@ -233,6 +237,7 @@ return {
 		local there, q = enter(second)
 		assert(q ~= p and q.inventory.carrot == 2 and q.coins == 92, "the second server has an old state")
 		assert(first.kicked[ID] and first.data.get(here) == nil, "the first server still plays")
+		assert(string.find(first.kicked[ID], "another server or device"), first.kicked[ID])
 		-- what the old server still hears changes nothing, and the pelts cannot be sold on both
 		first.send(here, "ShopSell", "mira", "wolf_pelt", 9)
 		p.coins += 1000
@@ -241,6 +246,127 @@ return {
 		local left = saved(world)
 		local worth = Items.wolf_pelt.value :: number
 		assert(left.coins == 92 + 9 * worth and not left.inventory.wolf_pelt, left.coins)
+	end,
+	["somebody who just leaves is told nothing, and a save that is taken over names the other server"] = function()
+		local world = Engine.world()
+		local server = open(world)
+		server.leave((enter(server)))
+		Engine.wait(3)
+		assert(server.kicked[ID] == nil)
+		-- the message between the servers is lost: this one finds out when it writes
+		local slow = open(world)
+		local here, p = enter(slow)
+		world.saves.PlayerData_v1[tostring(ID)].MetaData.ActiveSession = { 1, "server-99" }
+		p.level += 1
+		slow.data.changed(here)
+		Engine.til("the kick", function()
+			return slow.kicked[ID]
+		end, 60)
+		assert(string.find(slow.kicked[ID], "another server or device") and slow.data.get(here) == nil)
+	end,
+	["a crash costs nothing that hurts: it is written within seconds"] = function()
+		local moments: { [string]: (any, any, any) -> () } = {
+			level = function(server, player, p)
+				p.level += 1
+				server.data.changed(player)
+			end,
+			boss = function(server, player, p)
+				Reward.kill(p, "bramble_witch", function()
+					return 0
+				end)
+				server.data.changed(player)
+			end,
+			quest = function(server, player, p)
+				p.quests.active.tusks_on_the_path = Quests.tusks_on_the_path.count
+				server.send(player, "TurnInQuest", "tusks_on_the_path")
+			end,
+			armour = function(server, player)
+				server.send(player, "Craft", "make_shadow_rogue")
+			end,
+			blade = function(server, player)
+				server.send(player, "Craft", "bound_upgrade_1")
+			end,
+		}
+		local proof: { [string]: (any) -> any } = {
+			level = function(p)
+				return p.level == 6
+			end,
+			boss = function(p)
+				return (p.inventory.bramble_thorn or 0) > 0
+			end,
+			quest = function(p)
+				return p.quests.done.tusks_on_the_path
+			end,
+			armour = function(p)
+				return p.inventory.shadow_rogue == 1
+			end,
+			blade = function(p)
+				return p.weapon.upgrade == 1
+			end,
+		}
+		for name, happen in moments do
+			local world = Engine.world()
+			local server = open(world)
+			local player, p = enter(server)
+			ready(p)
+			server.data.changed(player)
+			Engine.wait(60)
+			local before = #world.writes
+			happen(server, player, p)
+			-- nobody leaves and nothing closes: the server is simply gone
+			Engine.wait(4)
+			local left = Engine.saved(world, ID).slots[1]
+			assert(proof[name](left), `{name} is lost`)
+			assert(#world.writes == before + 1, `{name}: {#world.writes - before} writes`)
+		end
+	end,
+	["however much happens, nobody is written more than three times a minute"] = function()
+		local world = Engine.world()
+		local server = open(world)
+		local people = {}
+		for id = 1, 6 do
+			local player, p = enter(server, id)
+			ready(p)
+			people[player] = p
+		end
+		local before = #world.writes
+		for _ = 1, 600 do
+			for player, p in people do
+				p.level += 1
+				server.data.changed(player)
+			end
+			Engine.wait(0.5)
+		end
+		local writes = #world.writes - before
+		assert(writes <= 6 * 5 * 3 + 6, `{writes} writes in 5 minutes`)
+		assert(writes >= 6 * 5 * 2, `only {writes} writes`)
+		-- coins and gel alone wait for the usual save
+		Engine.wait(40)
+		before = #world.writes
+		for _ = 1, 40 do
+			for player, p in people do
+				p.coins += 5
+				p.inventory.slime_gel = (p.inventory.slime_gel or 0) + 1
+				server.data.changed(player)
+			end
+			Engine.wait(1)
+		end
+		assert(#world.writes == before, "a slime is no reason to write")
+	end,
+	["a write that fails is made again"] = function()
+		local world = Engine.world()
+		local server = open(world)
+		local player, p = enter(server)
+		ready(p)
+		Engine.wait(30)
+		world.down = true
+		p.level = 9
+		server.data.changed(player)
+		Engine.wait(10)
+		world.down = false
+		assert(Engine.saved(world, ID).slots[1].level ~= 9)
+		Engine.wait(30)
+		assert(Engine.saved(world, ID).slots[1].level == 9, "it waited for the usual save")
 	end,
 	["somebody who leaves before his save has come locks nobody out"] = function()
 		local world = Engine.world()

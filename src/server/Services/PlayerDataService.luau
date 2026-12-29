@@ -13,9 +13,19 @@ local Bounty = require(ReplicatedStorage.Shared.Rules.Bounty)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
 local Lessons = require(ReplicatedStorage.Shared.Rules.Lessons)
+local Precious = require(ReplicatedStorage.Shared.Rules.Precious)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 
 local LOAD_FAILED = "Your save could not load. Please rejoin."
+-- by the reason ProfileStore gives for the last save. Without one another server took the save over
+local ENDED = {
+	External = "You joined Fae Ascent again on another server or device, so this one let you go. Your progress is there.",
+	Shutdown = "This server is closing. You can join another one right away.",
+}
+
+-- ProfileStore writes every 5 minutes. What hurts to lose is written after SOON seconds, and nobody more often than
+-- every GAP seconds: 3 calls a minute, where Roblox allows a server 60 and 40 more for every player (2026-12)
+local SOON, GAP = 2, 20
 
 local store = ProfileStore.New("PlayerData_v1", Progression.newAccount())
 local sessions: { [Player]: any } = {}
@@ -23,6 +33,9 @@ local graphicsTimes: { [Player]: { number } } = {}
 local lessonTimes: { [Player]: { number } } = {}
 local readyTimes: { [Player]: { number } } = {}
 local readyOwed: { [Player]: boolean } = {}
+-- owed: since when something is not written yet. began: when the last write started
+type Saving = { mark: string, owed: number?, began: number, busy: boolean }
+local saving: { [Player]: Saving } = {}
 
 local PlayerData = {}
 
@@ -34,6 +47,30 @@ end
 function PlayerData.get(player: Player): Progression.Profile?
 	local account = PlayerData.account(player)
 	return account and account.slots[account.active]
+end
+
+-- writes until the store has answered, so a call that failed is made again
+local function write(player: Player, state: Saving)
+	if state.busy then
+		return
+	end
+	state.busy = true
+	while state.owed do
+		task.wait(math.max(SOON, state.began + GAP - os.clock()))
+		local session = sessions[player]
+		if saving[player] ~= state or not (session and session:IsActive()) then
+			break
+		end
+		if state.owed then
+			if ProfileStore.IsCriticalState then
+				-- the stores are in trouble, more calls would not help them
+				state.began = os.clock()
+			else
+				session:Save()
+			end
+		end
+	end
+	state.busy = false
 end
 
 local changed: RemoteEvent
@@ -49,6 +86,11 @@ function PlayerData.changed(player: Player)
 		Bounty.refresh(character, os.time())
 	end
 	-- nothing is held while combat is out of the main game, the weapon stays in the save
+	local state, mark = saving[player], Precious.mark(account)
+	if state and state.mark ~= mark then
+		state.mark, state.owed = mark, os.clock()
+		task.spawn(write, player, state)
+	end
 	local armed = Features.Combat and character.weapon.id ~= ""
 	player:SetAttribute("Armed", armed)
 	player:SetAttribute("Level", character.level)
@@ -95,15 +137,32 @@ local function load(player: Player)
 		player:Kick(LOAD_FAILED)
 		return
 	end
+	local reason = "External"
+	session.OnLastSave:Connect(function(why: string)
+		reason = why
+	end)
 	session.OnSessionEnd:Connect(function()
-		sessions[player] = nil
-		player:Kick(LOAD_FAILED)
+		sessions[player], saving[player] = nil, nil
+		local text = ENDED[reason]
+		if text then
+			player:Kick(text)
+		end
 	end)
 	if player.Parent ~= Players then
 		session:EndSession()
 		return
 	end
 	sessions[player] = session
+	local state: Saving = { mark = Precious.mark(session.Data), began = os.clock(), busy = false }
+	saving[player] = state
+	session.OnSave:Connect(function()
+		state.began = os.clock()
+	end)
+	session.OnAfterSave:Connect(function()
+		if state.owed and state.owed <= state.began then
+			state.owed = nil
+		end
+	end)
 	-- the client's GraphicsMode reads this attribute, so the saved level is back before the menu opens
 	player:SetAttribute(Graphics.ATTRIBUTE, session.Data.settings.graphics)
 	showLessons(player, session.Data.settings)

@@ -222,7 +222,7 @@ end
 function Engine.world(): any
 	-- whoever still sleeps in the last one never wakes up
 	table.clear(sleepers)
-	return { saves = {}, rooms = {}, servers = 0 }
+	return { saves = {}, rooms = {}, servers = 0, writes = {} }
 end
 
 -- puts a save into the store as an earlier version of the game may have left it
@@ -259,6 +259,7 @@ local function dataStore(world: any, name: string): any
 	}
 	return {
 		UpdateAsync = function(_, key, change)
+			table.insert(world.writes, { key = key, at = now })
 			sleep(DELAY)
 			assert(not world.down, "the data stores are down")
 			local new = change(stored(keys[key]), info)
