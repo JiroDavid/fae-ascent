@@ -167,6 +167,13 @@ def pick():
     return c
 
 
+def net(x, y, z, aim):
+    """Both hands on the haft of the net, the left one further out; given as seen from where he stands."""
+    n = sum(v * v for v in aim) ** 0.5
+    out = tuple(p + 1.15 * v / n for p, v in zip((x, y, z), aim))
+    return dict(right=((x, y, z), aim, (0.2, 1, 0)), left=(out, aim, (-0.2, 1, 0)))
+
+
 # the pickaxe: f18 over the shoulder, f30, f66 and f102 it bites, sticks for a moment and is torn out   f120 the ore comes loose
 def mine():
     c = standing("mine", 150)
@@ -194,13 +201,14 @@ def mine():
 # at the bench: the left hand holds the piece, the hammer comes down three times, the last one hardest, and he lifts it to look
 def forge():
     c = standing("forge", 120)
-    hold = free(-0.5, -0.45, -1.5, (0.55, -0.05, -0.83), (0.1, 0.95, 0.1))
-    up, down = free(0.95, 1.0, -0.95, (0.0, 0.8, 0.6)), free(0.55, -0.1, -1.5, (-0.35, -0.12, -0.93))
+    hold = ((-0.5, -0.62, -1.36), (0.5, -0.1, -0.85), (0.1, 0.95, 0.1))
+    up, down = free(0.95, 1.0, -0.95, (0.0, 0.8, 0.6)), ((0.7, -0.52, -1.24), (-0.42, -0.3, -0.85), None)
     c.key(14, "inout", left=hold, right=up, hips=(0, -0.12, 0.05, 1, -8, 0), chest=(1, -8, 0), head=(-14, 6, 0))
     for f, deep in ((22, 0), (44, 0), (68, 5)):
-        c.key(f - 4, "inout", right=up, chest=(1 + deep, -8 - deep, 0), hips=(0, -0.1, 0.05, 1, -8, 0))
+        c.key(f - 4, "inout", right=up, left=hold, chest=(1 + deep, -8 - deep, 0), hips=(0, -0.1, 0.05, 1, -8, 0))
         c.key(f, "strike", right=down, chest=(-12 - deep, 6, 0), hips=(0, -0.2 - deep * 0.02, -0.06, -6 - deep, 2, 0), left=hold)
-        c.key(f + 5, "out", right=free(0.6, 0.12, -1.45, (-0.3, 0.15, -0.94)), chest=(-10 - deep, 5, 0))
+        c.key(f + 5, "out", right=((0.78, -0.2, -1.25), (-0.38, 0.05, -0.9), None), chest=(-10 - deep, 5, 0), left=hold)
+    c.key(76, "linear", left=hold)
     c.key(90, "inout", left=free(-0.45, 0.3, -1.4, (0.55, 0.4, -0.7), (0.1, 0.95, 0.1)), right=free(1.35, -0.7, -0.75, (0, -0.2, -0.95)),
           chest=(2, 3, 0), hips=(0, -0.08, 0, 0, 0, 0), head=(-8, 12, 4))
     c.key(102, "linear", left=free(-0.48, 0.28, -1.4, (0.55, 0.4, -0.7), (0.1, 0.95, 0.1)), head=(-8, 6, -4))
@@ -208,7 +216,7 @@ def forge():
     return c
 
 
-# at the water: crouches with both hands ready, follows it with the head, f98 strikes, f120 has it over the water, it still kicks
+# at the water: crouches with the net in both hands, follows it with the head, f98 dips, f120 has it over the water, it still kicks
 def fish():
     c = standing("fish", 156)
     c.contacts.clear()
@@ -216,21 +224,17 @@ def fish():
     c.key(134, right_foot=(0.9, 0.1, 0, -32, 24), left_foot=(-0.9, -0.2, 0, 28, 10))
     c.key(150, right_foot=STAND["right_foot"], left_foot=STAND["left_foot"])
     c.plant("right", 14, 134).plant("left", 14, 134)
-    c.key(22, "inout", hips=(0, -0.13, 0.35, -34, 0, 0), chest=(-16, 0, 0), head=(6, 0, 0),
-          right=free(0.95, -0.55, -1.55, (-0.25, -0.35, -0.9)), left=free(-0.95, -0.55, -1.55, (0.25, -0.35, -0.9)))
+    c.key(22, "inout", hips=(0, -0.13, 0.35, -34, 0, 0), chest=(-16, 0, 0), head=(6, 0, 0), **net(0.62, -1.0, -1.39, (-0.32, -0.3, -0.9)))
     for i, f in enumerate((40, 62, 80)):
         s = (1, -1, 0.4)[i]
-        c.key(f, "inout", hips=(0.12 * s, -0.52, 0.35, -35, -8 * s, 0), chest=(-17, -8 * s, 0), head=(4, -9 * s, 0))
-    c.key(90, "inout", hips=(0, -0.15, 0.45, -30, 0, 0), chest=(-10, 0, 0), right=free(1.05, -0.15, -1.45, (-0.2, 0.0, -0.95)),
-          left=free(-1.05, -0.15, -1.45, (0.2, 0.0, -0.95)), head=(8, 0, 0))
-    c.key(98, "strike", hips=(0, -0.39, 0.3, -46, 0, 0), chest=(-30, 0, 0), head=(10, 0, 0), right=free(0.36, -0.95, -1.75, (-0.15, -0.6, -0.8)),
-          left=free(-0.36, -0.95, -1.75, (0.15, -0.6, -0.8)))
-    c.key(104, "linear", hips=(0, -0.42, 0.31, -47, 0, 0), chest=(-31, 0, 0))
-    c.key(114, "out", hips=(0, -0.35, 0.25, -6, 0, 0), chest=(8, 0, 0), head=(-4, 0, 0), right=free(0.42, 0.25, -1.65, (-0.25, 0.3, -0.9)),
-          left=free(-0.42, 0.25, -1.65, (0.25, 0.3, -0.9)))
+        c.key(f, "inout", hips=(0.12 * s, -0.52, 0.35, -35, -8 * s, 0), chest=(-17, -8 * s, 0), head=(4, -9 * s, 0), **net(0.62 + 0.12 * s, -1.0, -1.39, (-0.32 + 0.12 * s, -0.32, -0.9)))
+    c.key(90, "inout", hips=(0, -0.15, 0.45, -30, 0, 0), chest=(-10, 0, 0), **net(0.62, -0.45, -1.29, (-0.32, 0.12, -0.9)), head=(8, 0, 0))
+    c.key(98, "strike", hips=(0, -0.39, 0.3, -46, 0, 0), chest=(-30, 0, 0), head=(10, 0, 0), **net(0.55, -1.25, -1.69, (-0.3, -0.45, -0.85)))
+    c.key(104, "linear", hips=(0, -0.42, 0.31, -47, 0, 0), chest=(-31, 0, 0), **net(0.55, -1.32, -1.72, (-0.3, -0.42, -0.85)))
+    c.key(114, "out", hips=(0, -0.35, 0.25, -6, 0, 0), chest=(8, 0, 0), head=(-4, 0, 0), **net(0.6, -0.35, -1.29, (-0.32, 0.3, -0.9)))
     for i, f in enumerate((119, 124, 129)):
         s = 1 if i % 2 else -1
-        c.key(f, "inout", right=free(0.42 + 0.14 * s, 0.25 + 0.08 * s, -1.62, (-0.25, 0.3, -0.9)), left=free(-0.42 + 0.14 * s, 0.25 - 0.08 * s, -1.62, (0.25, 0.3, -0.9)),
+        c.key(f, "inout", **net(0.6 + 0.06 * s, -0.32 + 0.05 * s, -1.29, (-0.32 + 0.06 * s, 0.32, -0.9)),
               chest=(7, 4 * s, 3 * s))
     c.key(144, "inout", hips=(0, -0.2, 0, -3, 0, 0), chest=(-2, 4, 0), head=(-8, 6, 0), right=free(1.3, -0.7, -0.7, (0, -0.2, -0.95)),
           left=free(-1.1, -0.7, -0.75, (0.5, -0.7, -0.5)))

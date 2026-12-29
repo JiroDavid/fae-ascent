@@ -95,9 +95,9 @@ local PROPS: { [string]: { Piece } } = {
 		-- the piece he works on, hot at the end
 		piece(0.16, 0.16, 0.9, CFrame.new(0, 0, -0.55), IRON, METAL, "free"),
 		piece(0.2, 0.18, 0.5, CFrame.new(0, 0, -1.2), HOT, Enum.Material.Neon, "free"),
-		piece(0.9, 1.35, 0.9, CFrame.new(0.05, -2.32, -2.5), WOOD, Enum.Material.Wood, "ground"),
-		piece(0.55, 0.4, 0.55, CFrame.new(0.05, -1.45, -2.5), IRON, METAL, "ground"),
-		piece(1.5, 0.35, 0.65, CFrame.new(0.05, -1.08, -2.5), IRON, METAL, "ground"),
+		piece(0.9, 1.4, 0.9, CFrame.new(0.11, -2.3, -2.4), WOOD, Enum.Material.Wood, "ground"),
+		piece(0.55, 0.4, 0.55, CFrame.new(0.11, -1.4, -2.4), IRON, METAL, "ground"),
+		piece(1.5, 0.35, 0.65, CFrame.new(0.11, -1.03, -2.4), IRON, METAL, "ground"),
 	},
 	net = {
 		rod(3.6, 0.17, CFrame.new(0, 0, -1.3), WOOD),
