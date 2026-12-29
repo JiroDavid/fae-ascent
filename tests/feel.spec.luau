@@ -124,6 +124,29 @@ return {
 			CameraRules.lift(20, 10, 0) > 0 and CameraRules.lift(5, 40, 0) == 12 and CameraRules.lift(20, -5, 0) == 0
 		)
 	end,
+	["who stands between camera and player is in the way, who fights him is not"] = function()
+		local eye, body = { 0, 4, 11 }, { 0, 1.6, 0 }
+		assert(CameraRules.between(eye, body, { 0, 4, 5 }, 2, 4) < 0)
+		assert(CameraRules.between(eye, body, { 0, 4, 11 }, 2, 4) < 0)
+		assert(CameraRules.between(eye, body, { 0, 4, -5 }, 2, 4) > CameraRules.LEAVE)
+		assert(CameraRules.between(eye, body, { 7, 4, 5 }, 2, 4) > CameraRules.LEAVE)
+		-- one that charges past at 40 studs a second is seen before it is there
+		local ahead = 40 * CameraRules.AHEAD
+		assert(CameraRules.between(eye, body, { 0, 4, -4 + ahead }, 2, 4) < CameraRules.ENTER)
+		assert(CameraRules.LEAVE > CameraRules.ENTER * 2)
+	end,
+	["a blow is drawn on the skin of a body, on the side that is seen"] = function()
+		-- a slime: the attacker and the camera stand at +z
+		local x, y, z = Impact.touch({ 0, 1.5, 0 }, 1.7, 1.5, { 0, 3, 4 }, { 1, 5, 15 })
+		assert(math.abs(math.sqrt(x * x + z * z) - 1.7) < 1e-6 and z > 1.6)
+		assert(y <= 1.5 + 1.5 * 0.6)
+		-- something tall is hit where the blade is, not at its middle
+		local _, high = Impact.touch({ 0, 8, 0 }, 3, 8, { 0, 3, 6 }, { 0, 5, 16 })
+		assert(high >= 4 and high < 8)
+		-- standing in the same place gives a place, not a broken number
+		local a, b, c = Impact.touch({ 0, 0, 0 }, 1, 2, { 0, 0, 0 }, { 0, 0, 0 })
+		assert(a == a and b == b and c == c)
+	end,
 	["a shot has other places to go to and none of them is on top of the body"] = function()
 		local shots = CameraRules.shots({ 6, 2, -5 }, { 0, 0.5, -1 })
 		assert(#shots >= 8 and shots[1][1] == 6 and shots[1][2] == 2 and shots[1][3] == -5)

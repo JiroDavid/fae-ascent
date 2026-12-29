@@ -4,13 +4,13 @@
 local Impact = {}
 
 export type Strength = "light" | "heavy" | "finisher"
-export type Feel = { least: number, most: number, trauma: number, fov: number, volume: number }
+export type Feel = { least: number, most: number, trauma: number, fov: number, punch: number, volume: number }
 
 -- frames of hit stop at 60 a second: 2 to 4, 6 to 10, at most 12
 Impact.FEEL = {
-	light = { least = 2 / 60, most = 4 / 60, trauma = 0.42, fov = 0, volume = 0.5 },
-	heavy = { least = 6 / 60, most = 10 / 60, trauma = 0.62, fov = -3, volume = 0.65 },
-	finisher = { least = 9 / 60, most = 12 / 60, trauma = 0.8, fov = -5, volume = 0.8 },
+	light = { least = 2 / 60, most = 4 / 60, trauma = 0.5, fov = -1.2, punch = 0.9, volume = 0.5 },
+	heavy = { least = 6 / 60, most = 10 / 60, trauma = 0.68, fov = -4, punch = 1.5, volume = 0.65 },
+	finisher = { least = 9 / 60, most = 12 / 60, trauma = 0.85, fov = -6, punch = 2.2, volume = 0.8 },
 } :: { [string]: Feel }
 
 -- what is left of the shake and the jolt of a kit when its blow meets only air
@@ -32,6 +32,35 @@ end
 function Impact.stop(strength: Strength, given: number?): number
 	local feel = Impact.FEEL[strength]
 	return math.clamp(given or (feel.least + feel.most) / 2, feel.least, feel.most)
+end
+
+-- where a blow meets an upright body: on its skin, between the side it came from and the side the camera sees, about as
+-- high as the blow was. The middle of the body is no use, a round enemy hides everything that is drawn in there.
+-- Points are { x, y, z }, half is half its height
+function Impact.touch(
+	centre: { number },
+	radius: number,
+	half: number,
+	from: { number },
+	eye: { number }
+): (number, number, number)
+	local function toward(p: { number }): (number, number)
+		local x, z = p[1] - centre[1], p[3] - centre[3]
+		local far = math.sqrt(x * x + z * z)
+		if far < 1e-3 then
+			return 0, 0
+		end
+		return x / far, z / far
+	end
+	local ax, az = toward(from)
+	local bx, bz = toward(eye)
+	local x, z = ax + bx * 0.8, az + bz * 0.8
+	local far = math.sqrt(x * x + z * z)
+	if far < 1e-3 then
+		x, z, far = ax, az, 1
+	end
+	local y = math.clamp(from[2] + 0.6, centre[2] - half * 0.5, centre[2] + half * 0.6)
+	return centre[1] + x / far * radius, y, centre[3] + z / far * radius
 end
 
 export type Spent = { { at: number, time: number } }

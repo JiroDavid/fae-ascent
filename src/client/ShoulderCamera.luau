@@ -296,7 +296,9 @@ function ShoulderCamera.start()
 				camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, turn, 0) * CFrame.new(-focus) * camera.CFrame
 			end
 		end
-		camera.CFrame *= CFrame.new(offset:Lerp(AIM_SHOULDER, aim) + Vector3.new(0, 0, drift))
+		-- somebody big right at the lens: over his shoulder instead of through his head
+		local aside = Vector3.new(1.4, 1.8, 0) * CameraClear.crowd * (1 - aim)
+		camera.CFrame *= CFrame.new(offset:Lerp(AIM_SHOULDER, aim) + aside + Vector3.new(0, 0, drift))
 		local height = root.Position.Y
 		local lag = low
 		if climbing and not steady then
@@ -330,7 +332,7 @@ function ShoulderCamera.start()
 		local alive = hum.Health > 0
 		local ui = player:GetAttribute("UIOpen") == true
 		hum.AutoRotate = not tied or ui
-		if ui then
+		if ui or (not tied and aimed > 0) then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		elseif tied and alive then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -338,8 +340,6 @@ function ShoulderCamera.start()
 			if look.Magnitude > 0.01 then
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
 			end
-		elseif not locked and aimed > 0 then
-			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
 		CameraClear.step(dt, camera.CFrame.Position, char :: Model, { head, root.Position })
 

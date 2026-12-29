@@ -17,8 +17,11 @@ local Net = require(Shared.Net)
 local Rules = require(Shared.Data.Moves)
 local Items = require(Shared.Data.Items)
 local Races = require(Shared.Data.Races)
+local Recipes = require(Shared.Data.Recipes)
 local Skills = require(Shared.Data.Skills)
+local Aim = require(Shared.Rules.Aim)
 local CombatRules = require(Shared.Rules.Combat)
+local Impact = require(Shared.Rules.Impact)
 local Loadout = require(Shared.Rules.Loadout)
 local Progression = require(Shared.Rules.Progression)
 local SkillTree = require(Shared.Rules.SkillTree)
@@ -26,13 +29,18 @@ local Stamina = require(Shared.Rules.Stamina)
 local Stance = require(Shared.Rules.Stance)
 local Status = require(Shared.Rules.Status)
 local Weapon = require(Shared.Rules.Weapon)
+local AimMode = require(script.Parent:WaitForChild("AimMode"))
 local Bolts = require(script.Parent:WaitForChild("Bolts"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local ComboView = require(script.Parent:WaitForChild("ComboView"))
+local ContactFx = require(script.Parent:WaitForChild("ContactFx"))
 local DamageNumbers = require(script.Parent:WaitForChild("DamageNumbers"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local HitReact = require(script.Parent:WaitForChild("HitReact"))
+local HurtView = require(script.Parent:WaitForChild("HurtView"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
@@ -111,6 +119,11 @@ local queued = false
 -- a skill pressed too early waits this long for the cancel point of the running move
 local BUFFER = 0.6
 local waiting: { slot: string, til: number }? = nil
+-- when the server lets the next move begin (os.clock), for a swing whose recovery a roll cut short
+local serverBusy = 0
+-- the click kept during a roll or a stagger is forgotten after this moment
+local queuedTil = 0
+local cutSeen: number? = nil
 -- enemies whose hit was already shown on this machine, so the server's answer only adds the number
 local shown: { [Instance]: number } = {}
 -- the skeleton of the current character and what the weapon animations last did with it
@@ -202,17 +215,40 @@ end
 
 -- how much faster the combo swings while a haste buff is on you, the server keeps the same pace
 local pace = 1
-local function haste(): number
-	local char = player.Character
-	if not char then
+local function buff(on: Instance?, stat: string): number
+	if not on then
 		return 0
 	end
-	local amountKey, endsKey = Status.key("haste")
+	local amountKey, endsKey = Status.key(stat)
 	return Status.value(
-		char:GetAttribute(amountKey) :: number?,
-		char:GetAttribute(endsKey) :: number?,
+		on:GetAttribute(amountKey) :: number?,
+		on:GetAttribute(endsKey) :: number?,
 		workspace:GetServerTimeNow()
 	)
+end
+local function haste(): number
+	return buff(player.Character, "haste")
+end
+
+-- what the server will most likely say this blow did, without the luck of a critical hit
+local function guess(id: string, index: number, model: Instance): number
+	local now = profile
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not now or not hum then
+		return 0
+	end
+	local has = {}
+	for _, stat in { "damage", "skillDamage", "comboDamage", "finisher", "execute" } do
+		has[stat] = bonus(stat :: any, id)
+	end
+	has.damage += buff(player.Character, "damage")
+	local isSkill = CombatRules.isSkill(id)
+	local last = not isSkill and Loadout.finishes(now.race, held(), id)
+	local item = Items[held()]
+	local weapon = (item and item.attack or 0) + now.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
+	local more = CombatRules.hitBonus(has, isSkill, last, hum.Health / math.max(hum.MaxHealth, 1))
+	local power, scale = Progression.stats(now.level).power, Weapon.mastery(now.race, held())
+	return math.floor(CombatRules.damage(id, power, weapon, more, scale, index) * (1 + buff(model, "expose")))
 end
 
 local function torsoOf(model: Instance): BasePart?
@@ -424,7 +460,43 @@ end
 local thrown: { til: number, stop: number }? = nil
 
 -- your own blow landing: the bolt it throws and the marks on everybody it touches, before the server has answered
-local function struck(id: string, touched: { Model })
+local function touch(
+	model: Model,
+	strength: Impact.Strength,
+	react: string?,
+	stop: number,
+	damage: number,
+	element: string?
+)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not char or not root then
+		return
+	end
+	shown[model] = os.clock()
+	HitReact.play(model, react, root.Position, stop, true)
+	local at, cut = ContactFx.play(model, char, root.Position, raceNow(), strength)
+	if not at then
+		return
+	end
+	if damage > 0 then
+		DamageNumbers.expect(model, at, damage, element, strength, cut)
+	end
+	-- the view is knocked the way the blade went
+	local seen = camera.CFrame:VectorToObjectSpace(cut)
+	local much = Impact.FEEL[strength].punch
+	ShoulderCamera.punch(seen.Y * much, -seen.X * much, -seen.X * much * 0.8)
+end
+
+-- one sound with a second, low one under everything that is more than a tap
+local function thud(strength: Impact.Strength)
+	sound(128314503038887, Impact.FEEL[strength].volume, math.random(95, 118) / 100)
+	if strength ~= "light" then
+		sound(128314503038887, Impact.FEEL[strength].volume * 0.7, math.random(52, 60) / 100)
+	end
+end
+
+local function struck(id: string, index: number, touched: { Model }, strength: Impact.Strength, stop: number)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local rule = Rules[id]
 	if not root or not rule then
@@ -432,29 +504,53 @@ local function struck(id: string, touched: { Model })
 	end
 	if rule.bolt then
 		throw(rule.bolt, root.CFrame, 0)
-		local stop = 0.05
-		for _, event in rule.timeline or {} do
-			if event.stop and event.at == "hit1" then
-				stop = event.stop
-			end
-		end
 		thrown = { til = os.clock() + 1.5, stop = stop }
 	end
 	for _, model in touched do
-		local target = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if target then
-			shown[model] = os.clock()
-			HitReact.play(model, rule.react, root.Position, 0.09, true)
-			Casts.impact(rule.kit, target.Position, root.Position, rule.react ~= "light" or rule.finisher == true)
-		end
+		touch(model, strength, rule.react, stop, guess(id, index, model), rule.element)
 	end
 	if #touched > 0 then
-		sound(128314503038887, 0.5, math.random(95, 115) / 100)
+		thud(strength)
+	end
+end
+
+-- seconds until the body is free for a swing: a roll lets go at AttackFrom (Traversal), a blow after its stagger, and
+-- the server does not take the next move before the last one was open
+local function wait(): number
+	local char = player.Character
+	local from = (char and char:GetAttribute("AttackFrom") or 0) :: number
+	local left = math.max(from, if current then 0 else serverBusy) - os.clock()
+	return if HurtView.staggered() then math.max(left, 1 / 60) else left
+end
+
+-- ends whatever is being swung, wound up or aimed: a roll, a heavy blow or a new body takes over
+local function letGo(char: Model)
+	if current and current.cast then
+		Casts.stop(current.cast)
+	end
+	setTrail(false)
+	if charge then
+		charge, spent = nil, true
+		ChargeFx.stop()
+		chargeUp:FireServer(false)
+	end
+	AimMode.drop()
+	current, link, freeze = nil, nil, 0
+	-- a raised shield keeps its two marks until the key is let go
+	if not shielding then
+		char:SetAttribute("Attacking", false)
+		char:SetAttribute("Burden", nil)
 	end
 end
 
 local function play(name: string, stage: number?): boolean
+	if Finishers.busy() then
+		return false
+	end
 	if player:GetAttribute("UIOpen") or not player:GetAttribute("Armed") then
+		return false
+	end
+	if wait() > 0 or AimMode.busy() then
 		return false
 	end
 	local move = Moves[name]
@@ -478,7 +574,7 @@ local function play(name: string, stage: number?): boolean
 	if not free and (player:GetAttribute("Mana") or 100) < (rule.mana or 0) * (1 + bonus("manaCost", id)) then
 		return false
 	end
-	if profile and not Loadout.canUse(profile.race, held(), profile.skills, id) then
+	if profile and not Loadout.canUse(profile.race, held(), profile.skills, id, profile.level) then
 		return false
 	end
 	local spend = Vitals.spend
@@ -507,12 +603,17 @@ local function play(name: string, stage: number?): boolean
 	local swings = move.keys[1].body ~= nil
 	charge = nil
 	ChargeFx.stop()
+	local times = CombatRules.strikes(id)
+	-- a little early is fine, CombatService allows for an uneven connection
+	serverBusy = os.clock() + CombatRules.open(id) / pace - 0.05
 	current = {
 		move = move,
 		stage = stage or 0,
 		open = CombatRules.open(id),
 		cancel = CombatRules.cancel(id),
-		times = CombatRules.strikes(id),
+		times = times,
+		-- from here on it is only recovery, and a roll may cut it
+		free = math.min(CombatRules.cancel(id), (times[#times] or 0) + 0.1),
 		parts = move.parts or { { move = move, at = 0, speed = 1 } },
 		part = 1,
 		landed = 0,
@@ -528,8 +629,8 @@ local function play(name: string, stage: number?): boolean
 			reach = bonus("reach", id) + (if rule.mana then 0 else Weapon.reach(held())),
 			from = stance and Rig.settle(stance),
 			worn = worn,
-			onStrike = function(_, touched)
-				struck(id, touched)
+			onStrike = function(index, touched, strength, stop)
+				struck(id, index, touched, strength, stop)
 			end,
 		})
 		else nil
@@ -581,8 +682,16 @@ local function upcoming(): (string, number)
 end
 
 local function attack()
-	if current and elapsed < current.open then
-		queued = true
+	-- an enemy that kneels in front of you is finished instead of hit
+	if Finishers.busy() or (not AimMode.busy() and Finishers.try()) then
+		return
+	end
+	if AimMode.busy() then
+		AimMode.fire("shot")
+		return
+	end
+	if (current and elapsed < current.open) or wait() > 0 then
+		queued, queuedTil = true, os.clock() + BUFFER
 		return
 	end
 	queued = false
@@ -616,6 +725,8 @@ local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ()): I
 end
 local attackKey = bind("Attack", { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.J, Enum.KeyCode.ButtonR2 }, attack)
 local shieldKey = bind("Block", { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 }, function() end)
+-- the block key aims as well for everybody who carries no shield
+local aimKey = bind("Aim", { Enum.KeyCode.LeftAlt, Enum.KeyCode.MouseMiddleButton }, function() end)
 
 local function hasShield(): boolean
 	local item = Items[held()]
@@ -623,7 +734,7 @@ local function hasShield(): boolean
 end
 -- the skill keys do nothing until an attack from the tree sits on them
 local function equipped(slot: string): string?
-	local id = profile and Loadout.moveOn(profile.race, held(), profile.skills, slot)
+	local id = profile and Loadout.moveOn(profile.race, held(), profile.skills, slot, profile.level)
 	return id and poseName(id)
 end
 for slot, keys in
@@ -636,8 +747,12 @@ for slot, keys in
 	}
 do
 	bind(slot, keys, function()
+		if slot == "E" and AimMode.busy() then
+			AimMode.fire("strike")
+			return
+		end
 		local name = equipped(slot)
-		if name and Moves[name] and not play(name) and current then
+		if name and Moves[name] and not play(name) and (current or wait() > 0) then
 			waiting = { slot = slot, til = os.clock() + BUFFER }
 		end
 	end)
@@ -654,6 +769,9 @@ end
 
 -- starts winding up, out of standing still or out of a swing that has not landed yet
 local function tryCharge(char: Model)
+	if Finishers.busy() then
+		return
+	end
 	if current and elapsed < current.open then
 		local swing = current.move
 		local rule = Rules[moveId(swing.name)]
@@ -753,12 +871,19 @@ local function stepping(pose: Rig.Pose, base: Rig.Pose, own: number): Rig.Pose
 end
 
 -- after the Animator writes Transform each frame, blend our pose over it
-RunService.PreSimulation:Connect(function(dt: number)
+local function frame(dt: number)
 	local char = player.Character
 	if not char then
 		return
 	end
 	frameTime = dt
+	local cutAt = char:GetAttribute("MoveCut") :: number?
+	if cutAt ~= cutSeen then
+		cutSeen = cutAt
+		if cutAt and rigOf == char then
+			letGo(char)
+		end
+	end
 	if rigOf ~= char then
 		worn = ClipPlayer.worn()
 		if current then
@@ -770,6 +895,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		rig, rigOf, stance, charge, link = nil, char, nil, nil, nil
 		ChargeFx.stop()
+		AimMode.drop()
+		serverBusy = 0
 		mover = Locomotion.new()
 		char.DescendantAdded:Connect(function(d)
 			-- a new race or outfit swaps the joints for new ones
@@ -815,14 +942,64 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local kit = Loadout.kit(raceNow(), held()) ~= nil
 	-- with a kit holding the button keeps the combo going, the charged swing belongs to the old weapon combos
-	if kit and pressed and heldFor >= HOLD and not queued and not charge and not airborne() then
+	local dead = walker == nil or walker.Health <= 0
+	local aims = armed == true
+		and not dead
+		and held() ~= ""
+		and (aimKey:GetState() == true or (shieldKey:GetState() == true and not hasShield()))
+	local striking = AimMode.busy()
+	if (dead or not armed or HurtView.staggered()) and striking then
+		AimMode.drop()
+	end
+	AimMode.want(aims and not Finishers.busy(), current == nil and charge == nil and wait() <= 0 and not airborne())
+	AimMode.step(dt)
+	if AimMode.busy() then
+		-- a strike owns the body, holding only slows it down, so a roll can still end it
+		char:SetAttribute("Attacking", AimMode.striking())
+		char:SetAttribute("Burden", 0.5)
+		queued, lastFight = false, os.clock()
+	elseif striking and not current then
+		char:SetAttribute("Attacking", false)
+		char:SetAttribute("Burden", nil)
+	end
+	if not current and queued then
+		if os.clock() > queuedTil then
+			queued = false
+		elseif wait() <= 0 then
+			attack()
+		end
+	end
+	local kept = waiting
+	if not current and kept and wait() <= 0 then
+		waiting = nil
+		local name = equipped(kept.slot)
+		if name and os.clock() <= kept.til then
+			play(name)
+		end
+	end
+	if
+		kit
+		and pressed
+		and heldFor >= HOLD
+		and not queued
+		and not charge
+		and not AimMode.busy()
+		and not Finishers.busy()
+		and not airborne()
+	then
 		if current then
 			queued = true
 		else
 			attack()
 		end
 	end
-	local wants = not kit and heldFor >= HOLD and not spent and walker ~= nil and walker.Health > 0 and not airborne()
+	local wants = not kit
+		and heldFor >= HOLD
+		and not spent
+		and not dead
+		and not airborne()
+		and not AimMode.busy()
+		and (current ~= nil or wait() <= 0)
 	if wants and not charge then
 		tryCharge(char)
 	end
@@ -871,7 +1048,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 	end
 	if not current then
-		local up = armed and shieldKey:GetState() == true and hasShield() and walker ~= nil and walker.Health > 0
+		local up = armed
+			and not AimMode.busy()
+			and shieldKey:GetState() == true
+			and hasShield()
+			and walker ~= nil
+			and walker.Health > 0
 		if up ~= shielding then
 			shielding, shieldTime = up, 0
 			shieldFrom = stance and Rig.settle(stance)
@@ -892,6 +1074,15 @@ RunService.PreSimulation:Connect(function(dt: number)
 			return
 		end
 		stance = nil
+		if rig then
+			local under = base or Rig.still(rig, guard)
+			local pose = HurtView.pose(rig, guard) or AimMode.pose(rig, under, dt)
+			if pose then
+				stance = pose
+				wear(Rig.solve(rig, if base and not AimMode.striking() then stepping(pose, base, planted) else pose), 1)
+				return
+			end
+		end
 		if rig and base and loco > 0 then
 			stance = base
 			wear(Rig.solve(rig, base), loco)
@@ -919,7 +1110,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if cast then
 		local going = Casts.step(cast, rig, worn, if loco > 0 then base else nil, planted, dt)
 		elapsed, lastFight = cast.time, os.clock()
-		if elapsed >= current.open and char:GetAttribute("Burden") then
+		if elapsed >= current.free and char:GetAttribute("Burden") then
 			char:SetAttribute("Burden", nil)
 		end
 		if queued and elapsed >= current.open then
@@ -992,7 +1183,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			SwingFx.pluck(root.CFrame, swing, ENERGY, 1)
 		end
 	end
-	if elapsed >= current.open and char:GetAttribute("Burden") then
+	if elapsed >= current.free and char:GetAttribute("Burden") then
 		char:SetAttribute("Burden", nil)
 	end
 	if current.landed < #current.times and elapsed >= current.times[current.landed + 1] then
@@ -1081,10 +1272,37 @@ RunService.PreSimulation:Connect(function(dt: number)
 		setTrail(false)
 		Fx.lightBlade(char, false)
 	end
+end
+
+RunService.PreSimulation:Connect(function(dt: number)
+	frame(dt)
+	-- a tap does not stop a swing, but it shows on the body that swings
+	if rig and current then
+		HurtView.bend(rig)
+	end
 end)
 
 ShoulderCamera.start()
 HitReact.start()
+HurtView.start()
+ComboView.start()
+AimMode.race = raceNow
+AimMode.landed = function(model: Model, kind: string)
+	local strength: Impact.Strength = if kind == "strike" then "finisher" else "heavy"
+	local way = Aim.WAYS[kind]
+	touch(model, strength, way.react, Impact.stop(strength), 0)
+	thud(strength)
+	ShoulderCamera.trauma(Impact.FEEL[strength].trauma)
+end
+AimMode.start()
+HurtView.onHit(function(blow)
+	ComboView.reset()
+	local char = player.Character
+	-- a heavy blow takes the body away, whatever it was doing
+	if char and blow.heavy and HurtView.staggered() then
+		letGo(char)
+	end
+end)
 
 hitFx.OnClientEvent:Connect(
 	function(
@@ -1115,15 +1333,20 @@ hitFx.OnClientEvent:Connect(
 			DamageNumbers.show(position, damage, element, model, attacker == player.UserId)
 			return
 		end
+		if attacker == player.UserId then
+			ComboView.hit()
+		end
 		if attacker == player.UserId and model and os.clock() - (shown[model] or -math.huge) < 0.6 then
 			-- this blow was already drawn when it landed on this screen
 			DamageNumbers.show(position, damage, kind, model, true, crit)
 			return
 		end
+		local by = Players:GetPlayerByUserId(attacker)
+		local body = by and by.Character
+		local from = if body then body:GetPivot().Position else position
+		local strength: Impact.Strength = if react ~= "light" or crit then "heavy" else "light"
 		if model and model:IsA("Model") then
-			local by = Players:GetPlayerByUserId(attacker)
-			local from = by and by.Character and by.Character:GetPivot().Position
-			HitReact.play(model, react, from or position)
+			HitReact.play(model, react, from, Impact.stop(strength))
 		end
 		if attacker == player.UserId and not (current and current.cast) then
 			-- heavier weapons bite for longer
@@ -1138,12 +1361,19 @@ hitFx.OnClientEvent:Connect(
 			if current and current.cast then
 				Casts.bite(current.cast, flying.stop)
 			end
-			ShoulderCamera.kick(0.25)
+			ShoulderCamera.trauma(Impact.FEEL[strength].trauma)
 		end
-		sound(128314503038887, 0.5, math.random(95, 115) / 100)
-		local by = Players:GetPlayerByUserId(attacker)
-		local from = by and by.Character and by.Character:GetPivot().Position
-		Casts.impact(by and by:GetAttribute("Race") :: any, position, from or position, crit == true or react ~= "light")
+		if attacker == player.UserId then
+			thud(strength)
+		else
+			sound(128314503038887, 0.3, math.random(95, 115) / 100)
+		end
+		local race = by and by:GetAttribute("Race") :: string?
+		if model then
+			ContactFx.play(model, body, from, race, strength, attacker ~= player.UserId)
+		else
+			Casts.impact(race, position, from, strength ~= "light")
+		end
 		DamageNumbers.show(position, damage, kind, model, attacker == player.UserId, crit)
 	end
 )
@@ -1228,6 +1458,7 @@ for i, info in
 		{ "R", "", {} },
 		{ "C", "", {} },
 		{ "X", "", {} },
+		{ "AIM", "Hold", {} },
 	} :: { any }
 do
 	local box = Instance.new("Frame")
@@ -1269,7 +1500,9 @@ do
 	tap.Text, tap.BackgroundTransparency, tap.ZIndex = "", 1, 3
 	tap.Size = UDim2.fromScale(1, 1)
 	tap.Parent = box
-	local action = context:FindFirstChild(if i == 1 then "Attack" elseif info[1] == "M2" then "Block" else info[1])
+	local action = context:FindFirstChild(
+		if i == 1 then "Attack" elseif info[1] == "M2" then "Block" elseif info[1] == "AIM" then "Aim" else info[1]
+	)
 	if action then
 		local binding = Instance.new("InputBinding")
 		binding.UIButton = tap
@@ -1283,16 +1516,21 @@ do
 		shade = shade,
 		timer = timer,
 		stroke = stroke,
+		locked = false,
 	})
 end
 local camHint = label(hud, "V: lock crosshair", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
 camHint.TextColor3 = Color3.new(1, 1, 1)
 camHint.TextStrokeTransparency = 0.3
-camHint.Text =
-	"T talk   Shift sprint   F dash   Hold click combo   Jump + click air attack   B bag   I menu   K skills   M map   V camera"
+local touching = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch
+local function hint(): string
+	local aim = if AimMode.ready() then "Hold Alt aim, then click or E   " else ""
+	return `T talk   Shift sprint   F dash   Z roll   Hold click combo   {aim}B bag   I menu   K skills   M map   V camera`
+end
+camHint.Text = hint()
 camHint.Size = UDim2.fromOffset(720, 18)
 camHint.Position = UDim2.new(0.5, -360, 1, -192)
-camHint.Visible = game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Touch
+camHint.Visible = not touching
 hud.Parent = player:WaitForChild("PlayerGui")
 
 RunService.PreRender:Connect(function()
@@ -1305,7 +1543,7 @@ RunService.PreRender:Connect(function()
 				remaining, total = left, waits[name] or 1
 			end
 		end
-		slot.shade.Size = UDim2.fromScale(1, math.clamp(remaining / total, 0, 1))
+		slot.shade.Size = UDim2.fromScale(1, if slot.locked then 1 else math.clamp(remaining / total, 0, 1))
 		slot.timer.Text = if remaining > 0.75 then string.format("%.1f", remaining) else ""
 		-- a key you cannot pay for is as dark as one that is still cooling down
 		local id = slot.names[1] and moveId(slot.names[1])
@@ -1317,7 +1555,7 @@ RunService.PreRender:Connect(function()
 				or (player:GetAttribute("Stamina") or 100)
 					< (rule.stamina or 0) * Stamina.effort((player:GetAttribute("Tireless") or 0) :: number)
 			)
-		local usable = remaining <= 0 and not poor
+		local usable = remaining <= 0 and not poor and not slot.locked
 		local big = slot.key == "X"
 		slot.stroke.Color = if not usable
 			then Color3.fromRGB(60, 50, 80)
@@ -1332,6 +1570,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	local race = Races[data.character.race]
 	local glow = race and race.glow
 	ENERGY = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
+	camHint.Text = hint()
 	local names = {}
 	for _, id in Loadout.combo(raceNow(), held()) do
 		table.insert(names, poseName(id))
@@ -1340,13 +1579,25 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	for i, slot in slots do
 		if slot.key == "M2" then
 			slot.box.Visible = hasShield()
+		elseif slot.key == "AIM" then
+			-- a button for fingers, everybody else has the key in the line above
+			slot.box.Visible = touching and AimMode.ready()
 		elseif i > 1 then
 			local name = equipped(slot.key)
 			local skill = Skills[data.character.skills.equipped[slot.key] or ""]
 			local rule = name and Rules[moveId(name)]
-			slot.box.Visible = name ~= nil
+			-- what a later level brings is shown with that level, so there is something to look forward to
+			local kit = Loadout.kit(raceNow(), held())
+			local later = if kit and not name and kit.slots[slot.key] then Loadout.UNLOCK[slot.key] else nil
+			slot.locked = later ~= nil
+			slot.title.TextColor3 = if later then Color3.new(1, 1, 1) else Color3.fromRGB(46, 48, 54)
+			slot.box.Visible = name ~= nil or later ~= nil
 			slot.names = { name }
-			slot.title.Text = if rule and rule.kit then rule.name or "" elseif skill then skill.name else ""
+			slot.title.Text = if later
+				then `Level {later}`
+				elseif rule and rule.kit then rule.name or ""
+				elseif skill then skill.name
+				else ""
 		end
 	end
 end)

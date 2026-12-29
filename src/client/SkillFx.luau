@@ -332,6 +332,11 @@ local STROKES = {
 	{ 0.2, 0.08, 0.8, 0.5 },
 }
 local PARTS = 7
+-- effects that run with a blade whose own ribbon is drawn (BladeTrail): their cut stands back behind it, or one blow
+-- would have two shapes. Casts sets it for the thread an effect starts in
+Fx.traced = setmetatable({}, { __mode = "k" }) :: { [thread]: boolean }
+local BEHIND = 0.45
+
 type Joint = { at: Attachment, width: number }
 type Band = { joints: { Joint }, beams: { Beam }, look: { number } }
 
@@ -340,7 +345,15 @@ function Fx.slash(cf: CFrame, s: Slash)
 	anchor.Transparency, anchor.Name = 1, "Slash"
 	local bands: { Band } = {}
 	local glow, clear = s.glow or 1, s.clear or 0
+	-- rings, waves and what flies off are shapes of their own
+	local back = Fx.traced[coroutine.running()] == true and not s.open and not s.travel
+	if back then
+		glow, clear = glow * 0.6, math.max(clear, BEHIND)
+	end
 	for i, look in STROKES do
+		if back and i == #STROKES then
+			break
+		end
 		local band: Band = { joints = {}, beams = {}, look = look }
 		local colour = if i == 1 then s.deep elseif i < #STROKES then s.body else s.edge
 		for k = 0, PARTS do

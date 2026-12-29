@@ -18,7 +18,10 @@ local Swings = require(Shared.Data.Swings)
 local Stance = require(Shared.Rules.Stance)
 local Clip = require(Shared.Rules.Clip)
 local Combat = require(Shared.Rules.Combat)
+local BladePath = require(Shared.Rules.BladePath)
+local Impact = require(Shared.Rules.Impact)
 local Client = script.Parent
+local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 local Bolts = require(Client:WaitForChild("Bolts"))
 local ClipPlayer = require(Client:WaitForChild("ClipPlayer"))
 local Fx = require(Client:WaitForChild("SkillFx"))
@@ -37,7 +40,12 @@ local CATCH_UP, CREEP = 0.25, 0.04
 local EARSHOT = 140
 local SOUNDS: { [string]: number } = { whoosh = 7118966167, impact = 128314503038887, chime = 8454586330 }
 local VIOLET = Color3.fromRGB(150, 70, 255)
+-- in the plain combo of these the blade itself is the main shape, so the cut of KitFx stands back behind its ribbon.
+-- The others draw something a blade does not (ink that hangs, claw marks, water, a ghost scythe, notes) and keep it
+local TRACED: { [string]: boolean } = { cindren = true, zephyrin = true, terran = true, forgekin = true }
 
+-- a stretch of the clip in which the blade leaves its ribbon
+type Cut = { ribbons: { BladeTrail.Ribbon }, from: number, to: number? }
 type Beat = { at: number, event: Moves.TimelineEvent, hit: number }
 export type Cast = {
 	id: string,
@@ -63,6 +71,9 @@ export type Cast = {
 	strikes: { number },
 	count: number,
 	touched: boolean,
+	cuts: { Cut },
+	-- where the body stood in the last frame
+	was: CFrame,
 	reach: number,
 	colour: Color3,
 	dash: { left: number, velocity: Vector3, through: boolean }?,
@@ -70,8 +81,10 @@ export type Cast = {
 	drop: number?,
 	ends: { () -> () },
 	over: boolean,
-	onStrike: ((number, { Model }) -> ())?,
+	onStrike: Strike?,
 }
+-- your own weapon landing: which hit, who is inside its area right now, how strong it is and how long it stands still
+export type Strike = (number, { Model }, Impact.Strength, number) -> ()
 export type Options = {
 	mine: boolean?,
 	-- how fast the move runs: haste times the lab's slow motion
@@ -82,8 +95,7 @@ export type Options = {
 	-- the pose the old swings start from
 	from: Rig.Pose?,
 	worn: ClipPlayer.Worn?,
-	-- your own weapon landing: which hit, and who is inside its area right now
-	onStrike: ((number, { Model }) -> ())?,
+	onStrike: Strike?,
 }
 
 local Casts = {}
@@ -142,6 +154,24 @@ function Casts.trail(char: Model, on: boolean | string)
 			trail.Enabled = if type(on) == "string" then blade == only else on
 		end
 	end
+end
+
+-- the ribbon of a clip: opened and closed by the same marks as the old strip, fed in step
+local function ribbon(cast: Cast, on: boolean | string, at: number)
+	for _, cut in cast.cuts do
+		cut.to = cut.to or at
+	end
+	if on == false then
+		return
+	end
+	local cut: Cut = { ribbons = {}, from = at }
+	local only = if type(on) == "string" then bladeIn(cast.char, on) else nil
+	for _, blade in cast.char:GetChildren() do
+		if blade.Name == "Blade" and blade:IsA("BasePart") and (type(on) ~= "string" or blade == only) then
+			table.insert(cut.ribbons, BladeTrail.open(blade, cast.rule.kit, cast.mine))
+		end
+	end
+	table.insert(cast.cuts, cut)
 end
 
 local effects: { [string]: any } = {}
@@ -240,6 +270,8 @@ local function afterImage(char: Model, colour: Color3)
 	end
 end
 
+Casts.afterImage = afterImage
+
 -- how close a dash or a step in brings you to somebody's middle: arm's length
 local ARM = 4
 
@@ -332,12 +364,24 @@ end
 local function fire(cast: Cast, beat: Beat)
 	local event, root = beat.event, cast.root
 	if event.trail ~= nil then
-		Casts.trail(cast.char, event.trail)
+		if cast.clip then
+			ribbon(cast, event.trail, beat.at)
+		else
+			Casts.trail(cast.char, event.trail)
+		end
 	end
+	-- a swing of your combo that meets only air is felt and heard less than one that lands
+	local missed = cast.mine
+		and not cast.rule.mana
+		and not cast.rule.bolt
+		and not cast.touched
+		and not event.always
+		and beat.hit > 0
+		and beat.hit <= cast.struck
 	if event.sound then
 		Casts.sound(
 			event.sound,
-			event.volume or 0.6,
+			(event.volume or 0.6) * (if missed and event.sound == "impact" then Impact.MISS else 1),
 			(event.pitch or 1) * math.sqrt(cast.speed),
 			if cast.mine then nil else root.Position
 		)
@@ -357,8 +401,15 @@ local function fire(cast: Cast, beat: Beat)
 		local race = cast.rule.kit :: string
 		local run = effectsOf(race) and effectsOf(race)[event.fx]
 		if run then
+			local c = context(cast, beat.hit)
+			local behind = cast.clip ~= nil and not cast.rule.mana and TRACED[race] == true
 			-- its own thread, so a broken effect cannot stop the fight
-			task.spawn(run, context(cast, beat.hit))
+			task.spawn(function()
+				if behind then
+					Fx.traced[coroutine.running()] = true
+				end
+				run(c)
+			end)
 		else
 			warn(`Casts: KitFx/{race} has no {event.fx}`)
 		end
@@ -366,16 +417,18 @@ local function fire(cast: Cast, beat: Beat)
 	if not cast.mine then
 		return
 	end
+	local felt = if missed then Impact.MISS else 1
 	if event.shake then
-		ShoulderCamera.kick(event.shake)
+		ShoulderCamera.kick(event.shake * felt)
 	end
 	if event.fov then
 		ShoulderCamera.fov(event.fov)
 	end
 	if event.punch then
-		ShoulderCamera.punch(event.punch[1] or 0, event.punch[2] or 0, event.punch[3] or 0)
+		ShoulderCamera.punch((event.punch[1] or 0) * felt, (event.punch[2] or 0) * felt, (event.punch[3] or 0) * felt)
 	end
-	if event.stop and (cast.touched or event.always) then
+	-- what stops for a blow that landed is decided in strikes(), by how strong it was
+	if event.stop and (event.always or (cast.touched and beat.hit == 0)) then
 		cast.hold = math.max(cast.hold, event.stop)
 	end
 	local speed, look = cast.speed, root.CFrame.LookVector
@@ -455,6 +508,8 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		strikes = Combat.strikes(id),
 		count = #hits,
 		touched = false,
+		cuts = {},
+		was = root.CFrame,
 		reach = options.reach or 0,
 		colour = colourOf(rule, rule.kit or race),
 		hang = 0,
@@ -470,6 +525,12 @@ function Casts.stop(cast: Cast)
 		return
 	end
 	cast.over = true
+	for _, cut in cast.cuts do
+		for _, one in cut.ribbons do
+			BladeTrail.shut(one)
+		end
+	end
+	table.clear(cast.cuts)
 	Casts.trail(cast.char, false)
 	for _, run in cast.ends do
 		task.spawn(run)
@@ -482,6 +543,19 @@ function Casts.stop(cast: Cast)
 	end
 end
 
+-- the hit stop a kit asks for on one of its hits
+local function asked(cast: Cast, index: number): number?
+	for _, beat in cast.beats do
+		if beat.hit == index and beat.event.stop then
+			return beat.event.stop
+		end
+	end
+	return nil
+end
+
+-- how much standing still the last second had, over all your moves
+local stopped: Impact.Spent = {}
+
 local function strikes(cast: Cast)
 	while cast.struck < #cast.strikes and cast.shown >= cast.strikes[cast.struck + 1] do
 		cast.struck += 1
@@ -491,8 +565,18 @@ local function strikes(cast: Cast)
 		if cast.mine then
 			local touched = if bolt then {} else Casts.touching(cast.id, cast.root.CFrame, cast.reach)
 			cast.touched = #touched > 0
+			local strength = Impact.strength(cast.rule.react, cast.rule.finisher, index, #cast.strikes)
+			local stop = Impact.stop(strength, asked(cast, index))
+			if cast.touched then
+				local feel = Impact.FEEL[strength]
+				cast.hold = math.max(cast.hold, Impact.allow(stopped, os.clock(), stop))
+				ShoulderCamera.trauma(feel.trauma)
+				if feel.fov ~= 0 then
+					ShoulderCamera.fov(feel.fov)
+				end
+			end
 			if cast.onStrike then
-				cast.onStrike(index, touched)
+				cast.onStrike(index, touched, strength, stop)
 			end
 		elseif bolt then
 			Bolts.fire(bolt, cast.root.CFrame, nil, bolt.reach * (1 + cast.reach))
@@ -574,6 +658,45 @@ local function smooth(x: number): number
 	return x * x * (3 - 2 * x)
 end
 
+-- the ribbons get the way the blade went since shown, when the body stood at before
+local function feed(
+	cast: Cast,
+	rig: Rig.Rig,
+	under: ClipPlayer.Turns?,
+	share: number,
+	shown: number,
+	held: boolean,
+	before: CFrame
+)
+	local clip = cast.clip
+	for i = #cast.cuts, 1, -1 do
+		local cut = cast.cuts[i]
+		for _, one in cut.ribbons do
+			if clip then
+				BladeTrail.feed(one, {
+					rig = rig,
+					clip = clip,
+					under = under,
+					share = share,
+					from = math.max(shown, cut.from),
+					to = math.min(cast.shown, cut.to or math.huge),
+					before = before,
+					now = cast.was,
+					pace = cast.pace,
+					step = if cast.mine then BladePath.STEP else BladePath.FAR_STEP,
+					held = held,
+				})
+			end
+			if cut.to then
+				BladeTrail.shut(one)
+			end
+		end
+		if cut.to then
+			table.remove(cast.cuts, i)
+		end
+	end
+end
+
 -- one frame. base is the walking or standing pose under the move, planted is 1 standing and 0 walking.
 -- false when the move is over
 function Casts.step(
@@ -588,6 +711,7 @@ function Casts.step(
 		return false
 	end
 	local run = dt * cast.pace
+	local shown, held = cast.shown, cast.hold > 0
 	cast.time += run
 	cast.age += run
 	if cast.hold > 0 then
@@ -616,6 +740,8 @@ function Casts.step(
 		break
 	until false
 	movement(cast, dt)
+	local before = cast.was
+	cast.was = cast.root.CFrame
 
 	local length = cast.rule.duration
 	if cast.shown >= length then
@@ -639,6 +765,7 @@ function Casts.step(
 	if not out then
 		return true
 	end
+	feed(cast, rig, under, 1 - own, shown, held, before)
 	if under then
 		out = ClipPlayer.blend(under, out, smooth((length - cast.shown) / BLEND_OUT))
 	end

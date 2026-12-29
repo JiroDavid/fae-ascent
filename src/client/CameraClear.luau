@@ -6,8 +6,8 @@ local CameraRules = require(Shared.Rules.CameraRules)
 
 local CameraClear = {}
 
--- how see-through something in the way becomes, and an enemy the camera is inside of
-local CLEAR, INSIDE = 0.72, 0.8
+-- how see-through something in the way becomes. A body is many layers over each other, so an enemy goes further
+local CLEAR, GHOST = 0.72, 0.94
 local EVERY = 0.05
 local LEAVES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal" }
@@ -89,6 +89,30 @@ local function look(eye: Vector3, char: Model, points: { Vector3 }, now: number)
 			table.insert(ignore, part)
 		end
 	end
+end
+
+-- an enemy that stands or runs between the camera and you
+type Foe = {
+	root: BasePart,
+	size: Vector3,
+	parts: { BasePart },
+	fresh: number,
+	at: Vector3,
+	velocity: Vector3,
+	hidden: boolean,
+	til: number,
+	now: number,
+}
+local foes: { [Model]: Foe } = {}
+-- how much enemies crowd the camera, 0 to 1. ShoulderCamera goes up and aside for it
+CameraClear.crowd = 0
+
+local function numbers(v: Vector3): { number }
+	return { v.X, v.Y, v.Z }
+end
+
+local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
+	local near = math.huge
 	for _, name in { "Mobs", "Dummies" } do
 		local folder = workspace:FindFirstChild(name)
 		for _, model in if folder then folder:GetChildren() else {} do
@@ -96,23 +120,75 @@ local function look(eye: Vector3, char: Model, points: { Vector3 }, now: number)
 			if not (model:IsA("Model") and root and root:IsA("BasePart")) then
 				continue
 			end
-			local away = (root.Position - eye).Magnitude
-			if away > 24 then
-				continue
+			local at = root.Position
+			local f = foes[model]
+			if not f then
+				if (at - eye).Magnitude > 60 then
+					continue
+				end
+				f = {
+					root = root,
+					size = Vector3.zero,
+					parts = {},
+					fresh = -math.huge,
+					at = at,
+					velocity = Vector3.zero,
+					hidden = false,
+					til = 0,
+					now = 0,
+				}
+				foes[model] = f
 			end
-			local at, size = model:GetBoundingBox()
-			local rel = at:PointToObjectSpace(eye)
-			if
-				math.abs(rel.X) < size.X / 2 + 0.6
-				and math.abs(rel.Y) < size.Y / 2 + 0.6
-				and math.abs(rel.Z) < size.Z / 2 + 0.6
-			then
+			if now - f.fresh > 0.5 then
+				-- bodies are built late and change what they wear
+				f.fresh, f.size = now, model:GetExtentsSize()
+				table.clear(f.parts)
 				for _, part in model:GetDescendants() do
 					if part:IsA("BasePart") then
-						fade(part, INSIDE, now)
+						table.insert(f.parts, part)
 					end
 				end
 			end
+			local moved = (at - f.at) / math.max(dt, 1e-3)
+			-- a jump to another place is no speed
+			f.velocity = if moved.Magnitude > 150 then Vector3.zero else f.velocity:Lerp(moved, math.min(1, dt * 20))
+			f.at = at
+			-- the size counts horns and a club held out, the middle of the body is what hides somebody
+			local half = f.size.Y / 2
+			local radius = math.min(math.max(f.size.X, f.size.Z) / 2, half * 0.8)
+			local gap = math.huge
+			for _, t in { 0, 0.5, 1 } do
+				local place = at + f.velocity * CameraRules.AHEAD * t
+				gap = math.min(gap, CameraRules.between(numbers(eye), numbers(body), numbers(place), radius, half))
+			end
+			if gap < CameraRules.ENTER then
+				f.hidden, f.til = true, now + CameraRules.STAY
+			elseif gap > CameraRules.LEAVE and now > f.til then
+				f.hidden = false
+			end
+			if f.hidden then
+				near = math.min(near, gap)
+			end
+		end
+	end
+	local crowded = math.clamp(1 - near / CameraRules.LEAVE, 0, 1)
+	local time = if crowded > CameraClear.crowd then 0.12 else 0.4
+	CameraClear.crowd += (crowded - CameraClear.crowd) * CameraRules.follow(dt, time)
+	for model, f in foes do
+		if not model.Parent or not f.root.Parent then
+			foes[model] = nil
+			continue
+		end
+		local goal = if f.hidden then GHOST else 0
+		if goal == 0 and f.now == 0 then
+			if (f.at - eye).Magnitude > 70 then
+				foes[model] = nil
+			end
+			continue
+		end
+		f.now = if goal > f.now then math.min(goal, f.now + dt / 0.07) else math.max(goal, f.now - dt / 0.25)
+		for _, part in f.parts do
+			part.LocalTransparencyModifier = f.now
 		end
 	end
 end
@@ -120,6 +196,7 @@ end
 -- once a frame. eye is where the camera stands, points are the parts of the body that must be seen
 function CameraClear.step(dt: number, eye: Vector3, char: Model, points: { Vector3 })
 	local now = os.clock()
+	watch(eye, points[1], now, dt)
 	since += dt
 	if since >= EVERY then
 		since = 0

@@ -25,6 +25,30 @@ function CameraRules.solid(
 	return size[2] >= THIN
 end
 
+-- how far the side of an upright body is from the line between the camera and the player, less than 0 is in it. Points
+-- are { x, y, z }; the last studs before the player do not count, or everybody he fights would be in the way
+local LAST = 2.5
+function CameraRules.between(eye: { number }, player: { number }, foe: { number }, radius: number, half: number): number
+	local x, y, z = player[1] - eye[1], player[2] - eye[2], player[3] - eye[3]
+	local far = math.sqrt(x * x + y * y + z * z)
+	local share = math.max(far - LAST, 0) / math.max(far, 0.01)
+	local least = math.huge
+	for i = 0, 8 do
+		local t = share * i / 8
+		local dx, dz = eye[1] + x * t - foe[1], eye[3] + z * t - foe[3]
+		local side = math.sqrt(dx * dx + dz * dz) - radius
+		local over = math.abs(eye[2] + y * t - foe[2]) - half
+		local gap = if side > 0 and over > 0 then math.sqrt(side * side + over * over) else math.max(side, over)
+		least = math.min(least, gap)
+	end
+	return least
+end
+
+-- in the way from this close on, and out of it again only from there on, so nobody flickers at the edge
+CameraRules.ENTER, CameraRules.LEAVE = 0.8, 2.4
+-- seconds an enemy stays faded at least, and how far ahead of itself a fast one is looked at
+CameraRules.STAY, CameraRules.AHEAD = 0.4, 0.25
+
 -- how much further away the camera goes for something this tall, away studs from the player, and how much it wants to:
 -- 0 not at all, 1 fully
 function CameraRules.tall(height: number, away: number): (number, number)
