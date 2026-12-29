@@ -355,8 +355,9 @@ Cast.named = {
 		title = "Elder",
 		home = "elder",
 		role = "quest",
-		pos = Vector3.new(-5272, 46.5, 823.5),
-		yaw = -1.655,
+		-- under the big tree on the street, in sight of whoever comes up from the dock
+		pos = Vector3.new(-5238.5, 47.4, 772),
+		yaw = facing(Vector3.new(-5238.5, 0, 772), Vector3.new(-5228, 0, 792)),
 		lines = {},
 	},
 	{

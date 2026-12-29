@@ -228,7 +228,7 @@ Map.npcs = {
 	bessa = { 239, -241.6 },
 	corin = { -1206.6, 539.1 },
 	-- Elderwood
-	elf_elder = { -5272, 823.5 },
+	elf_elder = { -5238.5, 772 },
 	flight_master = { -4414, 9 },
 	elf_weaver = { -5312, 784 },
 	fennick = { -5117.9, 777.3 },
