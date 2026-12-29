@@ -30,8 +30,8 @@ local SPOTS: { [string]: Spot } = {
 	boar = { x = -225, z = -340, r = 55, count = 4, ground = M.Grass, colour = rgb(86, 125, 70) },
 	wolf = { x = -75, z = -340, r = 55, count = 4, ground = M.Slate, colour = rgb(118, 124, 112) },
 	spitter = { x = 75, z = -340, r = 55, count = 4, ground = M.Ground, colour = rgb(52, 70, 48) },
-	-- one at a time, on a worn road
-	bandit = { x = 0, z = -200, r = 40, count = 1, ground = M.Slate, colour = rgb(158, 152, 140) },
+	-- one at a time, on worn stone, out of sight of the others
+	bandit = { x = 0, z = -430, r = 36, count = 1, ground = M.Slate, colour = rgb(158, 152, 140) },
 	wendigo = { x = 225, z = -340, r = 55, count = 3, ground = M.Basalt, colour = rgb(40, 38, 42) },
 }
 -- the bosses get arenas as big as on the map
