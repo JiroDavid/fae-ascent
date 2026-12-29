@@ -214,7 +214,7 @@ function Acts.start()
 	end)
 	hear("DrinkResult", function(got: any)
 		if type(got) == "table" and got.ok == true then
-			soon(if KIND[got.name] == "food" then "eat" else "drink")
+			soon(Act.meal(got.name, KIND[got.name]))
 		end
 	end)
 	hear("ShopResult", function(ok: unknown)

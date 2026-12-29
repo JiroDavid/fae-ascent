@@ -15,6 +15,8 @@ export type Spec = {
 	-- something other than his feet carries him
 	carried: boolean?,
 	prop: string?,
+	-- drawn with the clip of this one
+	clip: string?,
 }
 export type Now = {
 	alive: boolean,
@@ -32,6 +34,8 @@ export type Now = {
 
 Act.SPECS = {
 	drink = { part = "arm", hides = "free", prop = "cup" },
+	drink_tea = { part = "arm", hides = "free", prop = "bowl", clip = "drink" },
+	drink_wine = { part = "arm", hides = "free", prop = "goblet", clip = "drink" },
 	eat = { part = "arm", hides = "free", prop = "bread" },
 	take = { part = "arm", hides = "free" },
 	talk = { part = "arm", hides = "free" },
@@ -48,6 +52,28 @@ Act.SPECS = {
 	tread = { part = "body", hides = "all", carried = true },
 	climb = { part = "body", hides = "all", carried = true },
 } :: { [string]: Spec }
+
+-- out of what somebody drinks or eats this, by its name: tea and soup from a bowl, wine from a stemmed cup, the rest from
+-- a mug
+local VESSELS = {
+	{ "tea", "drink_tea" },
+	{ "broth", "drink_tea" },
+	{ "soup", "drink_tea" },
+	{ "stew", "drink_tea" },
+	{ "wine", "drink_wine" },
+	{ "sake", "drink_wine" },
+	{ "draught", "drink_wine" },
+	{ "tonic", "drink_wine" },
+}
+function Act.meal(id: string, kind: string?): string
+	local plain = string.gsub(string.lower(id), "[^%a]+", "_")
+	for _, row in VESSELS do
+		if string.find(`_{plain}_`, `_{row[1]}_`, 1, true) then
+			return row[2]
+		end
+	end
+	return if kind == "food" then "eat" else "drink"
+end
 
 -- goes on until the moment is over
 function Act.loops(name: string): boolean

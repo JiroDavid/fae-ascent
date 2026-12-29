@@ -1,4 +1,6 @@
 -- what a body does outside a fight: when it may play, what ends it, and that the clips keep what the client leans on
+local ActToolMeshes = require("../src/shared/Data/ActToolMeshes")
+local Drinks = require("../src/shared/Data/Drinks") :: any
 local Act = require("../src/shared/Rules/Act")
 local BodyOwner = require("../src/shared/Rules/BodyOwner")
 local Clip = require("../src/shared/Rules/Clip")
@@ -16,7 +18,7 @@ end
 return {
 	["every act has a clip that gives control back"] = function()
 		for name, spec in Act.SPECS do
-			local raw = assert(Clips[name], name)
+			local raw = assert(Clips[spec.clip or name], name)
 			local clip = Clip.decode(raw)
 			assert(clip.length > 0.3 and raw.marks.open < raw.length, name)
 			assert(spec.part == "arm" or spec.part == "body", name)
@@ -77,5 +79,41 @@ return {
 		-- Net.event waits for the remote: Movement.client starts the acts before it starts to pose anybody
 		local source = require("@lune/fs").readFile("src/client/Acts.luau")
 		assert(not string.find(source, "Net.event", 1, true))
+	end,
+	["tea and soup come in a bowl, wine in a cup, ale in a mug, bread in the hand"] = function()
+		local want = {
+			ember_tea = "drink_tea",
+			hot_broth = "drink_tea",
+			forest_stew = "drink_tea",
+			plum_wine = "drink_wine",
+			moon_sake = "drink_wine",
+			healing_draught = "drink_wine",
+			ember_ale = "drink",
+			coal_stout = "drink",
+			ironbread = "eat",
+			honeycake = "eat",
+		}
+		for id, row in Drinks do
+			local act = Act.meal(row.name, row.kind)
+			assert(Act.SPECS[act] and act == Act.meal(id, row.kind), id)
+			assert(want[id] == nil or want[id] == act, `{id}: {act}`)
+		end
+	end,
+	["every tool has a mesh of the kit with a place in the hand, and parts until it is loaded"] = function()
+		local source = require("@lune/fs").readFile("src/client/ActProps.luau")
+		local tools = assert(string.match(source, "local TOOLS.-\n}\n"))
+		local seen = {}
+		for mesh in string.gmatch(tools, 'mesh = "([%w_]+)"') do
+			seen[mesh] = true
+			assert(ActToolMeshes.size[mesh] and ActToolMeshes.at[mesh], mesh)
+		end
+		for mesh, size in ActToolMeshes.size do
+			assert(seen[mesh], `nobody holds {mesh}`)
+			assert(#size == 3 and math.min(size[1], size[2], size[3]) > 0, mesh)
+		end
+		for name, spec in Act.SPECS do
+			assert(not spec.prop or string.find(tools, `{spec.prop} = `, 1, true), name)
+		end
+		assert((ActToolMeshes.MODEL == 0) == (ActToolMeshes.TEXTURE == 0), "meshes without their colours are white")
 	end,
 }

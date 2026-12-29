@@ -174,6 +174,14 @@ def net(x, y, z, aim):
     return dict(right=((x, y, z), aim, (0.2, 1, 0)), left=(out, aim, (-0.2, 1, 0)))
 
 
+def haft(x, y, z, aim, flat, back=0.85):
+    """Both hands on the handle of the pickaxe, the left one at its end; they ride along with the chest. flat keeps the
+    points of the iron in the plane of the swing."""
+    n = sum(v * v for v in aim) ** 0.5
+    end = tuple(p - back * v / n for p, v in zip((x, y, z), aim))
+    return dict(right=free(x, y, z, aim, flat), left=free(*end, aim, flat))
+
+
 # the pickaxe: f18 over the shoulder, f30, f66 and f102 it bites, sticks for a moment and is torn out   f120 the ore comes loose
 def mine():
     c = standing("mine", 150)
@@ -183,16 +191,17 @@ def mine():
     c.key(144, right_foot=STAND["right_foot"], left_foot=STAND["left_foot"])
     c.plant("right", 12, 126).plant("left", 12, 126)
     c.key(8, grip=0).key(16, "inout", grip=1).key(124, grip=1).key(132, "inout", grip=0)
-    up = dict(hips=(0.08, -0.12, 0.22, 7, -26, 3), chest=(15, -20, 4), head=(-6, 6, 0), right=free(0.95, 1.55, -0.2, (0.15, 0.55, 0.82)))
-    bite = dict(hips=(0, -0.08, -0.25, -19, 6, -2), chest=(-24, 10, -3), head=(6, 0, 0), right=free(0.45, 0.0, -1.75, (-0.05, -0.12, -0.99)))
+    up = dict(hips=(0.08, -0.12, 0.22, 7, -26, 3), chest=(15, -20, 4), head=(-6, 6, 0), **haft(0.3, 1.25, -0.9, (0.45, 0.8, 0.4), (0, 0.5, -0.87)))
+    bite = dict(hips=(0, -0.08, -0.25, -19, 6, -2), chest=(-24, 10, -3), head=(6, 0, 0), **haft(0.2, 0.1, -1.6, (0.3, -0.2, -0.93), (0, -0.98, 0.2)))
     for f in (30, 66, 102):
         c.key(f - 12, "inout", **up)
         c.key(f - 8, "linear", **{**up, "hips": (0.08, -0.08, 0.26, 9, -29, 3), "chest": (18, -23, 4)})
-        c.key(f - 3, "linear", right=free(0.75, 1.55, -1.05, (0.05, 0.75, -0.6)))
+        c.key(f - 3, "linear", **haft(0.35, 1.2, -1.3, (0.15, 0.8, -0.6), (0, -0.6, -0.8)))
         c.key(f, "strike", **bite)
         c.key(f + 3, "out", hips=(0, -0.14, -0.28, -22, 8, -2), chest=(-27, 12, -3))
-        c.key(f + 9, "linear", right=free(0.45, 0.02, -1.72, (-0.05, -0.08, -0.99)), hips=(0, -0.08, -0.12, -16, 4, 0), chest=(-20, 6, 0))
-    c.key(118, "inout", hips=(0.02, -0.1, 0.05, -10, 0, 0), chest=(-8, 0, 0), head=(-10, 0, 0), right=free(0.75, -0.35, -1.45, (-0.2, 0.35, -0.9)))
+        c.key(f + 9, "linear", **haft(0.2, 0.12, -1.58, (0.3, -0.16, -0.93), (0, -0.98, 0.2)), hips=(0, -0.08, -0.12, -16, 4, 0), chest=(-20, 6, 0))
+    c.key(118, "inout", hips=(0.02, -0.1, 0.05, -10, 0, 0), chest=(-8, 0, 0), head=(-10, 0, 0), right=free(0.75, -0.35, -1.45, (-0.2, 0.35, -0.9)),
+          left=free(-1.1, -0.7, -0.75, (0.5, -0.7, -0.5)))
     c.key(126, "linear", right=free(0.8, -0.35, -1.4, (-0.2, 0.4, -0.9)))
     c.mark("blow1", 30).mark("blow2", 66).mark("blow3", 102).mark("done", 120).mark("open", 126)
     return c
@@ -216,14 +225,14 @@ def forge():
     return c
 
 
-# at the water: crouches with the net in both hands, follows it with the head, f98 dips, f120 has it over the water, it still kicks
+# at the water: crouches with the net in both hands, follows it with the head, f98 dips, f114 has it over the water, f120 holds it in both hands, it still kicks
 def fish():
-    c = standing("fish", 156)
+    c = standing("fish", 182)
     c.contacts.clear()
     c.key(14, right_foot=(0.9, 0.1, 0, -32, 24), left_foot=(-0.9, -0.2, 0, 28, 10))
-    c.key(134, right_foot=(0.9, 0.1, 0, -32, 24), left_foot=(-0.9, -0.2, 0, 28, 10))
-    c.key(150, right_foot=STAND["right_foot"], left_foot=STAND["left_foot"])
-    c.plant("right", 14, 134).plant("left", 14, 134)
+    c.key(158, right_foot=(0.9, 0.1, 0, -32, 24), left_foot=(-0.9, -0.2, 0, 28, 10))
+    c.key(174, right_foot=STAND["right_foot"], left_foot=STAND["left_foot"])
+    c.plant("right", 14, 158).plant("left", 14, 158)
     c.key(22, "inout", hips=(0, -0.13, 0.35, -34, 0, 0), chest=(-16, 0, 0), head=(6, 0, 0), **net(0.62, -1.0, -1.39, (-0.32, -0.3, -0.9)))
     for i, f in enumerate((40, 62, 80)):
         s = (1, -1, 0.4)[i]
@@ -232,11 +241,12 @@ def fish():
     c.key(98, "strike", hips=(0, -0.39, 0.3, -46, 0, 0), chest=(-30, 0, 0), head=(10, 0, 0), **net(0.55, -1.25, -1.69, (-0.3, -0.45, -0.85)))
     c.key(104, "linear", hips=(0, -0.42, 0.31, -47, 0, 0), chest=(-31, 0, 0), **net(0.55, -1.32, -1.72, (-0.3, -0.42, -0.85)))
     c.key(114, "out", hips=(0, -0.35, 0.25, -6, 0, 0), chest=(8, 0, 0), head=(-4, 0, 0), **net(0.6, -0.35, -1.29, (-0.32, 0.3, -0.9)))
-    for i, f in enumerate((119, 124, 129)):
-        s = 1 if i % 2 else -1
-        c.key(f, "inout", **net(0.6 + 0.06 * s, -0.32 + 0.05 * s, -1.29, (-0.32 + 0.06 * s, 0.32, -0.9)),
-              chest=(7, 4 * s, 3 * s))
-    c.key(144, "inout", hips=(0, -0.2, 0, -3, 0, 0), chest=(-2, 4, 0), head=(-8, 6, 0), right=free(1.3, -0.7, -0.7, (0, -0.2, -0.95)),
+    # out of the net and into both hands, where it still kicks
+    for i, f in enumerate((120, 126, 132, 138, 145, 153)):
+        s = (1, -1, 0.8, -0.8, 0.5, 0)[i]
+        c.key(f, "inout", right=free(0.5, 0.02 + 0.09 * s, -1.5, (-0.62, 0.1, -0.78), (0.2, 1, 0.1)), left=free(-0.5, 0.02 - 0.09 * s, -1.5, (0.62, 0.1, -0.78), (-0.2, 1, 0.1)),
+              chest=(4, 4 * s, 2 * s), head=(-14, 3 * s, 0))
+    c.key(170, "inout", hips=(0, -0.2, 0, -3, 0, 0), chest=(-2, 4, 0), head=(-8, 6, 0), right=free(1.3, -0.7, -0.7, (0, -0.2, -0.95)),
           left=free(-1.1, -0.7, -0.75, (0.5, -0.7, -0.5)))
     c.mark("strike", 98).mark("done", 120).mark("open", 128)
     return c
@@ -244,7 +254,7 @@ def fish():
 
 # ---------------------------------------------------------------- down, up, and stronger
 
-LIE = dict(hips=(0.1, -1.29, -0.5, -88, 12, 3), chest=(4, 6, 0), head=(4, 62, 0))
+LIE = dict(hips=(0.1, -1.29, -0.5, -88, 12, 3), chest=(6, 14, 0), head=(-2, 34, 0))
 LIE_R = ((1.55, -2.72, -2.4), (0.55, 0, -0.85), DOWN)
 LIE_L = ((-1.45, -2.72, -1.2), (-0.25, 0, -0.95), DOWN)
 FLAT = {**leg("right", (0.62, 0.04, 0.32, -10, 66)), **leg("left", (-0.85, 0.06, 0.32, 14, 66))}
@@ -256,13 +266,13 @@ KNEES = dict(right_foot=(0.6, 1.25, 0, -8, 64), left_foot=(-0.55, 1.25, 0, 8, 64
 def beaten():
     c = Move("beaten", "blade", 96)
     c.key(0, gaze=0, right_tucked=0, left_tucked=0, **STAND)
-    c.key(7, "out", hips=(0, -0.35, 0.4, -14, 10, 4), chest=(-26, 12, 6), head=(-22, 0, 0), left=free(-0.55, -0.35, -0.95, (0.8, 0.1, -0.5)),
+    c.key(7, "out", hips=(0, -0.35, 0.4, -14, 10, 4), chest=(-28, 12, 6), head=(-13, 0, 0), left=free(-0.55, -0.35, -0.95, (0.8, 0.1, -0.5)),
           right=free(1.7, -0.7, 0.1, (0.55, -0.5, -0.65)))
     c.key(5, right_foot=(0.55, 0.12, 0, -14)).key(14, right_foot=(0.7, 0.95, 0, -24, 24))
     c.key(16, "inout", hips=(0.1, -0.3, 0.55, 4, -8, -5), chest=(-6, -8, -6), head=(4, 0, 6))
     c.key(18, right_foot=(0.7, 0.95, 0, -24, 24), left_foot=(-0.55, -0.1, 0, 10, 0))
     c.key(29, "in", hips=(0.05, -0.32, 0.35, -4, -4, 3), chest=(-12, -4, 4), head=(-16, 0, -4), **KNEES)
-    c.key(33, "out", hips=(0.05, -0.38, 0.4, -9, -2, 2), chest=(-20, 0, 3), head=(-28, 0, -4), right=free(1.45, -1.25, -0.4, (0.35, -0.55, -0.75)),
+    c.key(33, "out", hips=(0.05, -0.38, 0.4, -9, -2, 2), chest=(-27, 0, 3), head=(-13, 0, -4), right=free(1.45, -1.25, -0.4, (0.35, -0.55, -0.75)),
           left=free(-1.35, -1.25, -0.3, (-0.2, -0.7, -0.6)))
     c.key(52, "linear", hips=(0.0, -0.36, 0.38, -7, 4, -4), chest=(-12, 6, -5), head=(-12, 0, 6), right=free(1.5, -1.25, -0.25, (0.4, -0.5, -0.75)),
           left=free(-1.45, -1.2, -0.2, (-0.2, -0.7, -0.6)), right_tucked=0, left_tucked=0, **KNEES)
@@ -271,7 +281,7 @@ def beaten():
     # the shins come off the ground as he tips over them
     c.key(68, right_foot=(0.6, 0.95, 0.5, -9, 70), left_foot=(-0.65, 0.95, 0.5, 10, 70))
     c.key(74, "in", left=LIE_L, right=LIE_R, **LIE, **FLAT)
-    c.key(79, "out", hips=(0.1, -1.2, -0.5, -85, 12, 3), chest=(8, 6, 0), head=(8, 58, 0))
+    c.key(79, "out", hips=(0.1, -1.2, -0.5, -85, 12, 3), chest=(9, 14, 0), head=(2, 32, 0))
     c.key(85, "in", **LIE)
     c.key(96, "linear", left=LIE_L, right=LIE_R, **LIE, **FLAT)
     c.mark("drop", 7).mark("knees", 29).mark("ground", 74)
@@ -289,7 +299,7 @@ def knocked():
           left=free(-1.4, 0.45, -1.45, (-0.2, 0.2, -0.95)), right_foot=(0.65, 2.2, 1.7, -8, 66), left_foot=(-0.7, 2.0, 1.4, 10, 66))
     c.key(12, right_tuck=FLAT["right_tuck"], left_tuck=FLAT["left_tuck"])
     c.key(30, "in", left=LIE_L, right=LIE_R, **LIE, **FLAT)
-    c.key(33, "out", hips=(0.1, -1.18, -0.5, -85, 12, 3), chest=(8, 6, 0), head=(8, 58, 0))
+    c.key(33, "out", hips=(0.1, -1.18, -0.5, -85, 12, 3), chest=(9, 14, 0), head=(2, 32, 0))
     c.key(36, "in", left=LIE_L, right=LIE_R, **LIE, **FLAT)
     c.mark("ground", 30)
     return c
@@ -301,7 +311,7 @@ def rise_up():
     c = Move("rise_up", "blade", 112)
     kneel = dict(right_foot=(0.6, 1.95, 0.22, -6, 66), left_foot=(-0.6, 1.95, 0.22, 6, 66))
     c.key(0, gaze=0, right=LIE_R, left=LIE_L, **LIE, **FLAT, **kneel)
-    c.key(12, "inout", head=(24, 20, 0), chest=(8, 2, 0), hips=(0.08, -1.26, -0.5, -86, 8, 2))
+    c.key(12, "inout", head=(12, 20, 0), chest=(12, 2, 0), hips=(0.08, -1.26, -0.5, -86, 8, 2))
     palm_r, palm_l = ((1.25, -2.72, -1.9), (0.2, 0, -0.95), DOWN), ((-1.25, -2.72, -1.8), (-0.2, 0, -0.95), DOWN)
     c.key(18, "inout", path="root", right=palm_r, left=palm_l)
     c.key(20, "linear", right_tucked=1, left_tucked=1)
