@@ -77,7 +77,7 @@ local open = Theme.make("TextButton", {
 	TextColor3 = Color3.new(1, 1, 1),
 	BackgroundColor3 = Color3.fromRGB(58, 61, 76),
 	BorderSizePixel = 0,
-	Position = UDim2.new(1, -400, 0, 8),
+	Position = UDim2.new(0, 8, 0.5, -36),
 	Size = UDim2.fromOffset(80, 32),
 }, layer)
 Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, open)
@@ -99,7 +99,7 @@ if Features.Combat then
 		TextColor3 = Color3.fromRGB(48, 30, 8),
 		BackgroundColor3 = Color3.fromRGB(240, 190, 84),
 		BorderSizePixel = 0,
-		Position = UDim2.new(1, -524, 0, 8),
+		Position = UDim2.new(0, 8, 0.5, 0),
 		Size = UDim2.fromOffset(116, 32),
 	}, layer)
 	Theme.make("UICorner", { CornerRadius = UDim.new(0, 8) }, maxed)

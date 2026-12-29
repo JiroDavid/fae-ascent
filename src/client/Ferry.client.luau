@@ -10,7 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Map = require(Shared.Data.MapLayout)
 local Ferry = require(Shared.Rules.Ferry)
 local Net = require(Shared.Net)
-local Screens = require(script.Parent:WaitForChild("Screens"))
+local FerryMenu = require(script.Parent:WaitForChild("FerryMenu"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local make = Theme.make
 
@@ -19,98 +19,19 @@ local playerGui = player:WaitForChild("PlayerGui")
 local remote = Net.event("Ferry")
 
 local MIST = Color3.fromRGB(206, 219, 226)
-local WARNING = Color3.fromRGB(190, 82, 40)
-local ROW = 76
 
 local function level(): number
 	return (player:GetAttribute("Level") :: number?) or 1
 end
 
 -- the menu
-local gui = make("ScreenGui", { Name = "Ferry", ResetOnSpawn = false, DisplayOrder = 7 }, playerGui)
-local window = Screens.window(gui, Vector2.new(460, 110 + ROW * (#Map.docks - 1)))
-Theme.text(window, {
-	Position = UDim2.fromOffset(20, 14),
-	Size = UDim2.new(1, -80, 0, 26),
-	TextSize = 22,
-	Text = "Where to?",
-})
-local note = Theme.text(window, {
-	Position = UDim2.fromOffset(20, 40),
-	Size = UDim2.new(1, -40, 0, 20),
-	Font = Enum.Font.Gotham,
-	TextSize = 14,
-	TextColor3 = Theme.soft,
-})
-local close = make("TextButton", {
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -8, 0, 8),
-	Size = UDim2.fromOffset(44, 44),
-	BackgroundTransparency = 1,
-	Font = Enum.Font.GothamBold,
-	TextSize = 20,
-	TextColor3 = Theme.soft,
-	Text = "X",
-}, window)
-close.Activated:Connect(function()
-	Screens.hide(window)
-end)
-
-local FREE = "The crossing is free, and there is always a ferry back."
-local rows: { [string]: { button: TextButton, advice: TextLabel } } = {}
 local here: Map.Dock? = nil
-for i, dock in Map.docks do
-	local button = make("TextButton", {
-		LayoutOrder = i,
-		Size = UDim2.new(1, -40, 0, ROW - 8),
-		BackgroundColor3 = Color3.fromRGB(246, 240, 227),
-		AutoButtonColor = true,
-		Text = "",
-	}, window)
-	make("UICorner", { CornerRadius = UDim.new(0, 4) }, button)
-	Theme.text(button, {
-		Position = UDim2.fromOffset(12, 7),
-		Size = UDim2.new(1, -24, 0, 18),
-		TextSize = 16,
-		Text = dock.name,
-	})
-	Theme.text(button, {
-		Position = UDim2.fromOffset(12, 26),
-		Size = UDim2.new(1, -24, 0, 16),
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
-		TextColor3 = Theme.soft,
-		Text = dock.about,
-	})
-	local advice = Theme.text(button, {
-		Position = UDim2.fromOffset(12, 44),
-		Size = UDim2.new(1, -24, 0, 16),
-		TextSize = 13,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	})
-	button.Activated:Connect(function()
-		note.Text, note.TextColor3 = "Casting off...", Theme.soft
-		remote:FireServer(dock.id)
-	end)
-	rows[dock.id] = { button = button, advice = advice }
-end
-
 local function open(dock: Map.Dock)
 	here = dock
-	note.Text, note.TextColor3 = FREE, Theme.soft
-	local shown = 0
-	for _, other in Map.docks do
-		local row = rows[other.id]
-		row.button.Visible = other ~= dock
-		if other ~= dock then
-			row.button.Position = UDim2.fromOffset(20, 74 + shown * ROW)
-			shown += 1
-			local words, warning = Ferry.advice(other, level())
-			row.advice.Text = words
-			row.advice.TextColor3 = if warning then WARNING else Theme.soft
-		end
-	end
-	Screens.show(window)
+	FerryMenu.open(dock, level(), function(id)
+		FerryMenu.say("Casting off...")
+		remote:FireServer(id)
+	end)
 end
 
 -- whoever asks for the boat rings for it: the bell swings on its hook and settles
@@ -330,9 +251,7 @@ local function begin(from: Map.Dock, to: Map.Dock)
 	if trip or not char or not (template and template:IsA("Model")) then
 		return
 	end
-	if window.Visible then
-		Screens.hide(window)
-	end
+	FerryMenu.close()
 	local boat = template:Clone()
 	for _, part in boat:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -356,7 +275,7 @@ end
 
 remote.OnClientEvent:Connect(function(what: string, a: string, b: string?)
 	if what == "refused" then
-		note.Text, note.TextColor3 = a, WARNING
+		FerryMenu.say(a, true)
 		return
 	end
 	local from, to = Ferry.dock(a), Ferry.dock(b)
@@ -376,12 +295,12 @@ end)
 -- walking off closes the menu
 RunService.Heartbeat:Connect(function()
 	local dock = here
-	if not (window.Visible and dock) then
+	if not (FerryMenu.shown() and dock) then
 		return
 	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or (root.Position - Vector3.new(dock.post[1], dock.y, dock.post[2])).Magnitude > Ferry.REACH then
-		Screens.hide(window)
+		FerryMenu.close()
 	end
 end)

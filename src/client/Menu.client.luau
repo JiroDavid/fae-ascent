@@ -208,9 +208,9 @@ local KEYS: { { any } } = {
 	{ "Bag", "B", "D-pad left" },
 	{ "Attributes", "U", nil, true },
 	{ "Skill tree", "K", "D-pad right", true },
-	{ "Quests", "O" },
+	{ "Quests", "Y" },
 	{ "Map", "M", "Select" },
-	{ "Menu", "I", "Start" },
+	{ "Menu", "G", "Start" },
 }
 local function controls()
 	local page = pages[3]
@@ -270,8 +270,9 @@ local function controls()
 end
 Theme.onDevice(controls)
 turn(1)
-local menuAction = bind("Menu", { Enum.KeyCode.I, Enum.KeyCode.ButtonStart })
-MenuBar.add("Menu", "menu", menuAction, "I")
+-- not I or O: Roblox's camera takes both to zoom, whatever our priority
+local menuAction = bind("Menu", { Enum.KeyCode.G, Enum.KeyCode.ButtonStart })
+MenuBar.add("Menu", "menu", menuAction, "G")
 menuAction.Pressed:Connect(function()
 	Screens.toggle(menu.window)
 end)

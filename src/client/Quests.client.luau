@@ -1,5 +1,5 @@
 --!strict
--- the objective line, the quest log (O) and the sheet of whoever is spoken to: talk, buy, sell, make. Off while the main game is about map design
+-- the objective line, the quest log (Y) and the sheet of whoever is spoken to: talk, buy, sell, make. Off while the main game is about map design
 -- (Features.Quests); the quest NPCs then talk through NpcTalk.client like everyone else.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -396,8 +396,8 @@ end)
 log.window:GetPropertyChangedSignal("Visible"):Connect(writeLog)
 local context = make("InputContext", {}, script)
 local action = make("InputAction", { Name = "Quests" }, context)
-make("InputBinding", { KeyCode = Enum.KeyCode.O }, action)
-MenuBar.add("Quests", "scroll", action, "O")
+make("InputBinding", { KeyCode = Enum.KeyCode.Y }, action)
+MenuBar.add("Quests", "scroll", action, "Y")
 action.Pressed:Connect(function()
 	Screens.toggle(log.window)
 end)

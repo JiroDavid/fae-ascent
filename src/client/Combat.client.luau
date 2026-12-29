@@ -36,6 +36,7 @@ local Casts = require(script.Parent:WaitForChild("Casts"))
 local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local ComboView = require(script.Parent:WaitForChild("ComboView"))
+local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
 local ContactFx = require(script.Parent:WaitForChild("ContactFx"))
 local DamageNumbers = require(script.Parent:WaitForChild("DamageNumbers"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -62,7 +63,6 @@ local camera = workspace.CurrentCamera
 local VIOLET = Color3.fromRGB(150, 70, 255)
 local ENERGY = VIOLET
 local PALE = Fx.PALE
-local GOLDEN = Color3.fromRGB(255, 196, 64)
 local profile: Progression.Profile? = nil
 local JOINTS = {
 	"Root",
@@ -1434,121 +1434,14 @@ for _, model in CollectionService:GetTagged("Burning") do
 	burning(model)
 end
 
-local hud = Instance.new("ScreenGui")
-hud.ResetOnSpawn = false
-
-local function label(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Size = size
-	l.Position = position
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = textSize
-	l.TextColor3 = Color3.fromRGB(46, 48, 54)
-	l.TextStrokeTransparency = 1
-	l.Text = text
-	l.ZIndex = 3
-	l.Parent = parent
-	return l
-end
-
-local row = Instance.new("Frame")
-row.AnchorPoint = Vector2.new(0.5, 1)
-row.Position = UDim2.new(0.5, 0, 1, -90)
-row.Size = UDim2.fromOffset(650, 80)
-row.BackgroundTransparency = 1
-row.Parent = hud
-local layout = Instance.new("UIListLayout")
-layout.FillDirection = Enum.FillDirection.Horizontal
-layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-layout.Padding = UDim.new(0, 10)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = row
-
-local slots = {}
-for i, info in
-	{
-		{ "CLICK", "Combo", {} },
-		{ "M2", "Shield", {} },
-		{ "Q", "", {} },
-		{ "E", "", {} },
-		{ "R", "", {} },
-		{ "C", "", {} },
-		{ "X", "", {} },
-		{ "AIM", "Hold", {} },
-	} :: { any }
-do
-	local box = Instance.new("Frame")
-	box.LayoutOrder = i
-	box.Size = UDim2.fromOffset(80, 80)
-	box.BackgroundColor3 = Color3.fromRGB(244, 244, 240)
-	box.BackgroundTransparency = 0.1
-	box.BorderSizePixel = 0
-	box.ClipsDescendants = true
-	box.Parent = row
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = box
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = box
-	local shade = Instance.new("Frame")
-	shade.AnchorPoint = Vector2.new(0, 1)
-	shade.Position = UDim2.fromScale(0, 1)
-	shade.Size = UDim2.fromScale(1, 0)
-	shade.BackgroundColor3 = Color3.fromRGB(12, 8, 22)
-	shade.BackgroundTransparency = 0.2
-	shade.BorderSizePixel = 0
-	shade.ZIndex = 2
-	shade.Parent = box
-	local shadeRound = Instance.new("UICorner")
-	shadeRound.CornerRadius = UDim.new(0, 20)
-	shadeRound.Parent = shade
-	label(box, info[1], UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 12), if i == 1 then 15 else 24)
-	local title = label(box, info[2], UDim2.new(1, -12, 0, 26), UDim2.new(0, 6, 1, -36), 11)
-	title.TextWrapped = true
-	box.Visible = i == 1
-	local timer = label(box, "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 30), 20)
-	timer.TextColor3 = Color3.new(1, 1, 1)
-	timer.TextStrokeTransparency = 0.1
-	-- tapping the box fires the same input action as the key
-	local tap = Instance.new("TextButton")
-	tap.Text, tap.BackgroundTransparency, tap.ZIndex = "", 1, 3
-	tap.Size = UDim2.fromScale(1, 1)
-	tap.Parent = box
-	local action = context:FindFirstChild(
-		if i == 1 then "Attack" elseif info[1] == "M2" then "Block" elseif info[1] == "AIM" then "Aim" else info[1]
-	)
-	if action then
-		local binding = Instance.new("InputBinding")
-		binding.UIButton = tap
-		binding.Parent = action
+local slots: { { key: string, names: { any } } } = {}
+for _, key in { "Attack", "Block", "Aim", "Q", "E", "R", "C", "X" } do
+	local action = context:FindFirstChild(key)
+	if action and action:IsA("InputAction") then
+		SkillBar.bind(key, action)
 	end
-	table.insert(slots, {
-		key = info[1],
-		names = info[3],
-		box = box,
-		title = title,
-		shade = shade,
-		timer = timer,
-		stroke = stroke,
-		locked = false,
-	})
+	table.insert(slots, { key = key, names = {} })
 end
-local camHint = label(hud, "V: lock crosshair", UDim2.fromOffset(200, 18), UDim2.new(0.5, -100, 1, -186), 13)
-camHint.TextColor3 = Color3.new(1, 1, 1)
-camHint.TextStrokeTransparency = 0.3
-local touching = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch
-local function hint(): string
-	local aim = if AimMode.ready() then "Hold Alt aim, then click or E   " else ""
-	return `T talk   Shift sprint   F dash   Z roll   Hold click combo   {aim}B bag   I menu   K skills   M map   V camera`
-end
-camHint.Text = hint()
-camHint.Size = UDim2.fromOffset(720, 18)
-camHint.Position = UDim2.new(0.5, -360, 1, -192)
-camHint.Visible = not touching
-hud.Parent = player:WaitForChild("PlayerGui")
 
 RunService.PreRender:Connect(function()
 	local now = os.clock()
@@ -1560,8 +1453,6 @@ RunService.PreRender:Connect(function()
 				remaining, total = left, waits[name] or 1
 			end
 		end
-		slot.shade.Size = UDim2.fromScale(1, if slot.locked then 1 else math.clamp(remaining / total, 0, 1))
-		slot.timer.Text = if remaining > 0.75 then string.format("%.1f", remaining) else ""
 		-- a key you cannot pay for is as dark as one that is still cooling down
 		local id = slot.names[1] and moveId(slot.names[1])
 		local rule = id and Rules[id]
@@ -1572,13 +1463,7 @@ RunService.PreRender:Connect(function()
 				or (player:GetAttribute("Stamina") or 100)
 					< (rule.stamina or 0) * Stamina.effort((player:GetAttribute("Tireless") or 0) :: number)
 			)
-		local usable = remaining <= 0 and not poor and not slot.locked
-		local big = slot.key == "X"
-		slot.stroke.Color = if not usable
-			then Color3.fromRGB(60, 50, 80)
-			elseif big then GOLDEN:Lerp(PALE, (math.sin(now * 6) + 1) / 2)
-			else PALE
-		slot.stroke.Thickness = if big and usable then 4 else 2.5
+		SkillBar.update(slot.key, remaining, total, not poor)
 	end
 end)
 
@@ -1587,34 +1472,19 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	local race = Races[data.character.race]
 	local glow = race and race.glow
 	ENERGY = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
-	camHint.Text = hint()
-	local names = {}
-	for _, id in Loadout.combo(raceNow(), held()) do
-		table.insert(names, poseName(id))
-	end
-	slots[1].names = names
-	for i, slot in slots do
-		if slot.key == "M2" then
-			slot.box.Visible = hasShield()
-		elseif slot.key == "AIM" then
-			-- a button for fingers, everybody else has the key in the line above
-			slot.box.Visible = touching and AimMode.ready()
-		elseif i > 1 then
-			local name = equipped(slot.key)
-			local skill = Skills[data.character.skills.equipped[slot.key] or ""]
-			local rule = name and Rules[moveId(name)]
-			-- what a later level brings is shown with that level, so there is something to look forward to
-			local kit = Loadout.kit(raceNow(), held())
-			local later = if kit and not name and kit.slots[slot.key] then Loadout.UNLOCK[slot.key] else nil
-			slot.locked = later ~= nil
-			slot.title.TextColor3 = if later then Color3.new(1, 1, 1) else Color3.fromRGB(46, 48, 54)
-			slot.box.Visible = name ~= nil or later ~= nil
-			slot.names = { name }
-			slot.title.Text = if later
-				then `Level {later}`
-				elseif rule and rule.kit then rule.name or ""
-				elseif skill then skill.name
-				else ""
+	local weapon = Items[held()]
+	SkillBar.set("Attack", { name = "Attack", icon = (weapon and weapon.weaponType) or "blade" })
+	SkillBar.set("Block", if hasShield() then { name = "Block", icon = "shield" } else nil)
+	SkillBar.set("Aim", if AimMode.ready() then { name = "Aim", icon = "aim" } else nil)
+	SkillBar.loadout(raceNow(), held(), data.character.skills, data.character.level)
+	for _, slot in slots do
+		if slot.key == "Attack" then
+			slot.names = {}
+			for _, id in Loadout.combo(raceNow(), held()) do
+				table.insert(slot.names, poseName(id))
+			end
+		elseif slot.key ~= "Block" and slot.key ~= "Aim" then
+			slot.names = { equipped(slot.key) }
 		end
 	end
 end)

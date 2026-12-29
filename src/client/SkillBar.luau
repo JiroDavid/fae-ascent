@@ -480,19 +480,50 @@ local dealtLabel = Theme.text(combo, {
 })
 Theme.outline(dealtLabel)
 
+-- every piece of it, to fade as one
+local comboPaint: { { item: Instance, property: string, rest: number } } = {}
+for _, item in combo:GetDescendants() do
+	if item:IsA("TextLabel") then
+		table.insert(comboPaint, { item = item, property = "TextTransparency", rest = item.TextTransparency })
+	elseif item:IsA("UIStroke") then
+		table.insert(comboPaint, { item = item, property = "Transparency", rest = item.Transparency })
+	elseif item:IsA("Frame") then
+		table.insert(
+			comboPaint,
+			{ item = item, property = "BackgroundTransparency", rest = item.BackgroundTransparency }
+		)
+	end
+end
+local function fadeCombo(gone: number)
+	for _, paint in comboPaint do
+		(paint.item :: any)[paint.property] = paint.rest + (1 - paint.rest) * gone
+	end
+end
+
+local FADE = 0.25
+local overAt: number? = nil
 local shown = 0
 local BUMP = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- `hot` is set from the fifth blow on, when the weapon burns too
 function SkillBar.combo(hits: number, left: number, hot: boolean?, dealt: number?)
 	-- one blow is no combo yet
 	local visible = hits >= 2 and left > 0
-	if combo.Visible ~= visible then
-		combo.Visible = visible
-	end
 	if not visible then
 		shown = 0
+		if combo.Visible then
+			local since = overAt or os.clock()
+			overAt = since
+			local gone = math.min((os.clock() - since) / FADE, 1)
+			fadeCombo(gone)
+			combo.Visible = gone < 1
+		end
 		return
 	end
+	if overAt then
+		overAt = nil
+		fadeCombo(0)
+	end
+	combo.Visible = true
 	if hits ~= shown then
 		shown = hits
 		count.Text = tostring(hits)

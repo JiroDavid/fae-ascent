@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 if require(Shared:WaitForChild("Features")).Combat then
@@ -85,19 +84,3 @@ RunService.PreSimulation:Connect(function(dt: number)
 		wear(Rig.solve(rig, goal), weight, dt)
 	end
 end)
-
-local hud = Instance.new("ScreenGui")
-hud.Name = "Controls"
-hud.ResetOnSpawn = false
-local hint = Instance.new("TextLabel")
-hint.BackgroundTransparency = 1
-hint.Font = Enum.Font.GothamBold
-hint.TextSize = 13
-hint.TextColor3 = Color3.new(1, 1, 1)
-hint.TextStrokeTransparency = 0.3
-hint.Text = "T talk   Shift sprint   F dash   B bag   I menu   M map   V camera"
-hint.Size = UDim2.fromOffset(720, 18)
-hint.Position = UDim2.new(0.5, -360, 1, -192)
-hint.Visible = UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
-hint.Parent = hud
-hud.Parent = player:WaitForChild("PlayerGui")
