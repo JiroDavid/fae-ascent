@@ -77,11 +77,15 @@ local function load(player: Player)
 		return
 	end
 	session:AddUserId(player.UserId)
-	session:Reconcile()
-	Progression.migrateAccount(session.Data)
-	-- Reconcile does not reach inside the slot list, so fill new fields per character
-	for _, character in session.Data.slots do
-		Progression.migrate(character)
+	local opened, problem = Progression.prepare(session.Data, function()
+		session:Reconcile()
+	end)
+	if not opened then
+		-- the save is untouched, and ending the session lets another server try
+		warn(`save of {player.UserId} could not be opened: {problem}`)
+		session:EndSession()
+		player:Kick(LOAD_FAILED)
+		return
 	end
 	session.OnSessionEnd:Connect(function()
 		sessions[player] = nil

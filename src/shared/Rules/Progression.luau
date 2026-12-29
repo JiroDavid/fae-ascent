@@ -88,6 +88,7 @@ function Progression.migrate(p: Profile)
 		p.version = 4
 	end
 	p.skills.rankXp = p.skills.rankXp or 0
+	p.skills.felled = p.skills.felled or {}
 	-- weapons that are not in the game leave the bag, the hand gets the race's own one back
 	if p.version < 5 then
 		for id in table.clone(p.weapons) do
@@ -160,6 +161,41 @@ function Progression.migrateAccount(a: Account)
 		raw.version = 3
 	end
 	raw.seen = raw.seen or {}
+end
+
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for key, one in value do
+		out[key] = copy(one)
+	end
+	return out
+end
+
+-- opens a save: fill puts in what is new, then everything is brought up to date. When that fails the save is again
+-- exactly as it was, because whoever ends the session writes it back. Says whether it worked, and why not
+function Progression.prepare(a: Account, fill: () -> ()): (boolean, string?)
+	local before = copy(a)
+	local ok, problem = pcall(function()
+		fill()
+		Progression.migrateAccount(a)
+		-- filling does not reach inside the slot list, so new fields come in per character
+		for _, character in a.slots do
+			Progression.migrate(character)
+		end
+		assert(type(a.slots[a.active]) == "table", "there is no character to play")
+	end)
+	if ok then
+		return true, nil
+	end
+	local raw = a :: any
+	table.clear(raw)
+	for key, value in before do
+		raw[key] = value
+	end
+	return false, tostring(problem)
 end
 
 function Progression.xpToNext(level: number): number
