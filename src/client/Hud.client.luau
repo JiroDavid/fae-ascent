@@ -17,6 +17,7 @@ local Flinch = require(Shared.Rules.Flinch)
 local Place = require(Shared.Rules.Place)
 local Route = require(Shared.Rules.Route)
 local Progression = require(Shared.Rules.Progression)
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local MapImage = require(script.Parent:WaitForChild("MapImage"))
 
@@ -411,6 +412,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	xpFill.Size = UDim2.new(ratio, -ratio * (GRIP + 80), 0, 2)
 	if lastLevel and p.level > lastLevel then
 		flash(Theme.gold, 0.9)
+		Sfx.play("level_up")
 		place.Text = `Level {p.level}`
 		levelUntil = os.clock() + 2.5
 	end

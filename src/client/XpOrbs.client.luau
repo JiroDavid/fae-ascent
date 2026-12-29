@@ -14,6 +14,7 @@ if not require(Shared:WaitForChild("Features")).Combat then
 end
 local Net = require(Shared.Net)
 local Orbs = require(Shared.Rules.Orbs)
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 type Kind = "health" | "mana" | "xp"
@@ -197,6 +198,7 @@ local function rise(kind: Kind, root: BasePart)
 end
 
 local function absorb(orb: Orb, root: BasePart)
+	Sfx.play("pickup")
 	rise(orb.kind, root)
 	if orb.kind == "xp" then
 		popup("xp", xpEach[orb.drop] or 0)

@@ -49,6 +49,7 @@ local MobView = require(script.Parent:WaitForChild("MobView"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local SkillForms = require(script.Parent:WaitForChild("SkillForms"))
 local SwingFx = require(script.Parent:WaitForChild("SwingFx"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
@@ -289,7 +290,7 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		SkillForms.play(cf, rule, 1 + bonus("reach", id), hit, #current.times)
 		if hit == 1 and rule.heal then
 			SkillForms.mend(root)
-			sound(8454586330, 0.5, 1.3)
+			Sfx.play("heal")
 		end
 		if hit == 1 and rule.guard then
 			SkillForms.guard(root, rule.element, rule.guard * effect)
@@ -499,10 +500,7 @@ end
 
 -- one sound with a second, low one under everything that is more than a tap
 local function thud(strength: Impact.Strength)
-	sound(128314503038887, Impact.FEEL[strength].volume, math.random(95, 118) / 100)
-	if strength ~= "light" then
-		sound(128314503038887, Impact.FEEL[strength].volume * 0.7, math.random(52, 60) / 100)
-	end
+	Sfx.play(`hit_{strength}`, { race = raceNow() })
 end
 
 local function struck(id: string, index: number, touched: { Model }, strength: Impact.Strength, stop: number)
@@ -1038,7 +1036,7 @@ local function frame(dt: number)
 			if stage > winding.stage then
 				winding.stage = stage
 				ChargeFx.reached(at, body.Position - Vector3.new(0, 2.8, 0), ENERGY, stage)
-				sound(8454586330, 0.35 + stage * 0.1, 1 + stage * 0.35)
+				Sfx.play(if stage >= 2 then "charge_two" else "charge_one")
 				ShoulderCamera.kick(0.15 * stage)
 			end
 			local share = winding.time / winding.stages[2]
@@ -1075,7 +1073,7 @@ local function frame(dt: number)
 			char:SetAttribute("Burden", if up then 0.45 else nil)
 			char:SetAttribute("Blocking", up)
 			if up then
-				sound(7118966167, 0.4, 0.7)
+				Sfx.play("shield_up")
 			end
 		end
 		if up and rig then
@@ -1192,7 +1190,7 @@ local function frame(dt: number)
 	end
 	if stance and not current.whoosh and t >= swing.hit - 0.1 then
 		current.whoosh = true
-		sound(7118966167, 0.6, swing.pitch)
+		Sfx.beat({ sound = "whoosh", pitch = swing.pitch }, {}, 0, swing.hit - t, 1)
 		if swing.note then
 			SwingFx.pluck(root.CFrame, swing, ENERGY, 1)
 		end
@@ -1383,7 +1381,7 @@ hitFx.OnClientEvent:Connect(
 		if attacker == player.UserId then
 			thud(strength)
 		else
-			sound(128314503038887, 0.3, math.random(95, 115) / 100)
+			Sfx.play(`hit_{strength}`, { at = position, race = by and by:GetAttribute("Race") :: string? })
 		end
 		local race = by and by:GetAttribute("Race") :: string?
 		if model then
@@ -1405,7 +1403,7 @@ Net.event("Blocked").OnClientEvent:Connect(function(from: Vector3, perfect: bool
 	way = if way.Magnitude > 0.1 then way.Unit else root.CFrame.LookVector
 	local at = root.Position + way * 2.2 + Vector3.new(0, 0.5, 0)
 	DamageNumbers.word(at + Vector3.new(0, 2, 0), if perfect then "Perfect!" else "Block", "block", perfect)
-	sound(128314503038887, 0.7, if perfect then 1.6 else 1.2)
+	Sfx.play(if perfect then "block_perfect" else "block")
 	sparks(at, if perfect then Color3.fromRGB(255, 232, 150) else PALE, if perfect then 60 else 24, 34)
 	local shove = if perfect then 0 else 22
 	root.AssemblyLinearVelocity -= way * shove

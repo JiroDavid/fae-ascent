@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Mobs = require(Shared.Data.Mobs)
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local WarnShape = require(Shared.Rules.WarnShape)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 
@@ -72,8 +73,6 @@ local function draw(warning: Warning, length: number, blow: number)
 	end
 end
 
-local SOUND = { light = { 7118966167, 0.55 }, heavy = { 8454586330, 0.5 }, ranged = { 8454586330, 1.25 } }
-
 function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warning
 	local folder = Instance.new("Folder")
 	folder.Parent = holder
@@ -102,15 +101,9 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 	if attack.style ~= "leap" then
 		draw(warning, if attack.travel then attack.travel.distance else 0, 1)
 	end
-	local cue = SOUND[if attack.style == "ranged" then "ranged" else attack.blow]
-	local sound = Instance.new("Sound")
-	sound.SoundId = `rbxassetid://{cue[1]}`
-	sound.PlaybackSpeed = cue[2] * (0.92 + math.random() * 0.16)
-	sound.Volume = 0.6
-	sound.RollOffMinDistance, sound.RollOffMaxDistance = 14, 110
-	sound.Parent = root
-	sound:Play()
-	Debris:AddItem(sound, 3)
+	local owner = Mobs[(root.Parent :: Instance):GetAttribute("Kind") :: any]
+	local what = if attack.style == "ranged" then "ranged" else attack.blow
+	Sfx.play(if owner and owner.boss and what == "heavy" then "warn_boss" else `warn_{what}`, { at = root })
 	return warning
 end
 

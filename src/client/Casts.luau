@@ -27,6 +27,7 @@ local ClipPlayer = require(Client:WaitForChild("ClipPlayer"))
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 local Rig = require(Client:WaitForChild("Rig"))
+local Sfx = require(Client:WaitForChild("Sfx"))
 local ShoulderCamera = require(Client:WaitForChild("ShoulderCamera"))
 local SkillForms = require(Client:WaitForChild("SkillForms"))
 local SwingFx = require(Client:WaitForChild("SwingFx"))
@@ -379,12 +380,9 @@ local function fire(cast: Cast, beat: Beat)
 		and beat.hit > 0
 		and beat.hit <= cast.struck
 	if event.sound then
-		Casts.sound(
-			event.sound,
-			(event.volume or 0.6) * (if missed and event.sound == "impact" then Impact.MISS else 1),
-			(event.pitch or 1) * math.sqrt(cast.speed),
-			if cast.mine then nil else root.Position
-		)
+		local strike = cast.strikes[cast.struck + 1]
+		local left = if strike then (strike - cast.shown) / cast.pace else nil
+		Sfx.beat(event, cast.rule, beat.hit, left, cast.speed, if cast.mine then nil else root.Position)
 	end
 	-- before the effect, so a dash is drawn from where it ends and an after image from where it began
 	if event.dash then

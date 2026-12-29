@@ -18,6 +18,7 @@ local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 
 -- what the server last said about an enemy. It can come before the model does
@@ -136,6 +137,17 @@ local function onState(
 	aimed: boolean
 )
 	local old = news[id]
+	if old and old.state ~= state then
+		if state == "dead" then
+			for _, view in views do
+				if view.id == id then
+					Sfx.play("voice_death", { at = at, kind = view.body.kind })
+				end
+			end
+		elseif state == "kneel" or state == "stagger" then
+			Sfx.play("stagger", { at = at })
+		end
+	end
 	news[id] = {
 		state = state,
 		start = start,
@@ -165,6 +177,7 @@ local function onShot(_: number, kind: string, attack: string, from: Vector3, ve
 	if not shot then
 		return
 	end
+	Sfx.play("shot", { at = from })
 	local colour = MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
 	local part = Fx.neon(Vector3.one * shot.radius * 1.1, CFrame.new(from), colour, Enum.PartType.Ball)
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
@@ -385,6 +398,7 @@ local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, no
 		unwarn(view, false)
 		view.warned, view.aimed = n.start, false
 		view.warning = MobWarn.new(attack, n.start, root)
+		Sfx.play("voice_attack", { at = root, kind = view.body.kind })
 	end
 	local warning = view.warning
 	if not attack then
@@ -590,6 +604,7 @@ function MobView.start()
 		player:SetAttribute("HurtBlow", blow)
 		player:SetAttribute("HurtStagger", stagger)
 		player:SetAttribute("HurtAt", os.clock())
+		Sfx.play(if blow == "heavy" then "hurt_heavy" else "hurt_light")
 	end)
 	local mobs = workspace:WaitForChild("Mobs")
 	folder = mobs

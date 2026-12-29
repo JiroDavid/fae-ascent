@@ -47,6 +47,7 @@ type Body = {
 -- players, and in the lab the performer that shows moves off
 local bodies: { [Instance]: Body } = {}
 local me = Players.LocalPlayer
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Casts: any = nil
 if Features.Combat then
 	Casts = require(script.Parent:WaitForChild("Casts"))
@@ -278,6 +279,7 @@ Net.event("Traverse").OnClientEvent
 			return
 		end
 		change(body)
+		Sfx.move(id, (char :: Model):GetPivot().Position)
 		if id == "stop" then
 			body.move = nil
 			return

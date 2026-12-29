@@ -52,18 +52,7 @@ local roll = action("Roll", { Enum.KeyCode.LeftControl, Enum.KeyCode.Z })
 -- a pad has no button left for both: L1 rolls, and dashes while the sprint stick is held in
 local evade = action("Evade", { Enum.KeyCode.ButtonL1 })
 
-local audio = Instance.new("AudioDeviceOutput")
-audio.Parent = script
-local function whoosh(speed: number, volume: number)
-	local p = Instance.new("AudioPlayer")
-	p.Asset = "rbxassetid://7118966167"
-	p.PlaybackSpeed, p.Volume = speed, volume
-	local w = Instance.new("Wire")
-	w.SourceInstance, w.TargetInstance, w.Parent = p, audio, p
-	p.Parent = script
-	p:Play()
-	Debris:AddItem(p, 3)
-end
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local function neon(size: Vector3, cf: CFrame, transparency: number): Part
 	local p = Instance.new("Part")
@@ -228,6 +217,7 @@ local function takeOff()
 	rightFoot = not rightFoot
 	once = { name = if rightFoot then "jump_r" else "jump_l", time = 0 }
 	BodyPose.cut(0.03)
+	Sfx.play("jump")
 end
 
 local function pressJump()
@@ -250,7 +240,7 @@ local function pressJump()
 		ring(root.Position, root.CFrame.RightVector, 6)
 		wallSide, usedDouble, flip = 0, false, AirPoses.FLIP
 		Traversal.send("flip")
-		whoosh(1.3, 0.5)
+		Sfx.play("wallkick")
 		return
 	end
 	local press = Traverse.press({
@@ -271,7 +261,6 @@ local function pressJump()
 		root.AssemblyLinearVelocity = Vector3.new(v.X, 62, v.Z)
 		ring(root.Position - Vector3.new(0, 2.5, 0), Vector3.yAxis, 7)
 		Traversal.send("flip")
-		whoosh(1.5, 0.5)
 	end
 end
 jump.Pressed:Connect(pressJump)
@@ -301,7 +290,6 @@ local function startDash()
 	end
 	ring(root.Position, dashDir, 8)
 	Traversal.send("dash", nil, if dashAhead then 0 else math.atan2(-dashLocal.X, -dashLocal.Z))
-	whoosh(1.8, 0.7)
 end
 dash.Pressed:Connect(startDash)
 
@@ -323,6 +311,7 @@ do
 	for i, spec in { { "DASH", dash }, { "ROLL", roll } } :: { { any } } do
 		local button = Instance.new("TextButton")
 		button.Name = spec[1]
+		button:SetAttribute("Sound", "none")
 		button.Text, button.Font, button.TextSize = spec[1], Enum.Font.GothamBold, 16
 		button.TextColor3, button.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(88, 50, 150)
 		button.AnchorPoint = Vector2.new(1, 1)
@@ -365,6 +354,9 @@ local saidHold: string? = nil
 
 local function landed(root: BasePart, hum: Humanoid, moving: boolean)
 	local hard = airTime > 0.3 and fallSpeed < -70
+	if airTime > 0.12 then
+		Sfx.play(if hard then "land_hard" else "land", { ground = Sfx.ground(root.Parent :: Model, root.Position, 6) })
+	end
 	if airTime > 0.12 then
 		dust(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
 	end

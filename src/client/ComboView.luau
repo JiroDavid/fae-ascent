@@ -10,6 +10,7 @@ local ComboCount = require(Shared.Rules.ComboCount)
 local Races = require(Shared.Data.Races)
 local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
 
 local ComboView = {}
@@ -137,6 +138,9 @@ function ComboView.start()
 			ignite(char)
 		elseif lit then
 			douse()
+		end
+		if hot and not lit then
+			Sfx.play("combo_lit")
 		end
 		lit = hot
 		BladeTrail.power = if hot then 1 else 0

@@ -21,6 +21,7 @@ local Warp = require(script.Parent:WaitForChild("Warp"))
 local Traversal = {}
 
 local player = Players.LocalPlayer
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local remote = Net.event("Traverse")
 local UP, FLAT = Vector3.yAxis, Vector3.new(1, 0, 1)
 local State = Enum.HumanoidStateType
@@ -95,6 +96,7 @@ end
 
 local function send(id: string, at: Vector3?, value: number?)
 	remote:FireServer(id, at, value)
+	Sfx.move(id)
 end
 Traversal.send = send
 

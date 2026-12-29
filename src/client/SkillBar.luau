@@ -180,6 +180,8 @@ for _, key in KEYS do
 		Text = "",
 		Visible = false,
 	}) :: TextButton
+	-- the move itself is heard, a click on top would be one too many
+	hit:SetAttribute("Sound", "none")
 	local face = make("Frame", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, hit)
 	local stone, edge = stoneOf(face, ACROSS)
 	local shade = make("Frame", {
