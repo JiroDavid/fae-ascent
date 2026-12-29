@@ -6,6 +6,7 @@ from math import cos, pi, sin
 import json
 import os
 
+import home
 import skeleton as S
 from loose import Clip as Loose, flat, swing
 
@@ -195,4 +196,5 @@ def make(joints):
     c.key(46, "out", size=(1.55, .34, 1.55), at=(0, -.25, .3), Core=(0, 0, -22))
     c.key(54, "inout", size=(1.58, .32, 1.58), at=(0, -.28, .3), Core=(0, 0, -26))
     eyes(c, (0, (0, 0, 0), "linear"), (3, SHUT, "linear"), (12, (18, 0, 0), "out"), (21, (18, 0, 0), "linear"), (28, SHUT, "in"))
+    home.slime(new, eyes)
     return None, clips

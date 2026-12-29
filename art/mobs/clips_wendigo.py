@@ -2,6 +2,7 @@
 with one arm thrown back, rakes, turns through and rakes with the other. lunge: drops on all fours, still, then leaps."""
 from math import cos, pi, sin
 
+import home
 from biped import Biped
 from hurt import reactions
 from loose import swing
@@ -132,4 +133,5 @@ def make(joints):
     # struck from behind he bows, and his antlers would plough the ground
     back = next(c for c in clips if c.name == "hit_heavy_back")
     back.key(2, "expo", head=(14, -16, 9))
+    home.wendigo(m, add, jaw, STANCE)
     return m, clips

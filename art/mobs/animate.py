@@ -72,7 +72,7 @@ def report(kind, skeleton, clips):
             print(f"    !! {k} misses its place by {v:.2f} at f{f}")
         if name.startswith(("idle", "walk", "attack", "hit")) and "charge" not in name and "pounce" not in name and "lunge" not in name and float_[0] > 0.08:
             print(f"    !! nothing on the floor at f{float_[1]}: {float_[0]:.2f}")
-        if name in ("idle", "walk", "run", "downed", "pinned"):
+        if S.loops(name):
             a, b = S.replay(raw, 0, skeleton.names)[0], S.replay(raw, last, skeleton.names)[0]
             seam = max(R.quat_angle(a[n].quat(), b[n].quat()) for n in skeleton.names)
             if seam > 0.6:

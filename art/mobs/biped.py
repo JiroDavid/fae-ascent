@@ -20,9 +20,6 @@ def _fresh(name):
     return spec, mod
 
 
-LOOPS = ("idle", "walk", "run", "downed", "pinned")
-
-
 def about(axis, degrees):
     from math import cos, radians, sin
     a, h = radians(degrees), None
@@ -124,7 +121,7 @@ class Biped:
                     a = hi
                 need.append(a)
             clip.gave = max(need)
-            need = soft(need, clip.name in LOOPS, 2, 1)
+            need = soft(need, S.loops(clip.name), 2, 1)
             for i, f in enumerate(frames):
                 if need[i] > 0.1:
                     f["RightWrist"] = turned(f, "RightWrist", about(ways[i], need[i]))["RightWrist"]
@@ -151,7 +148,7 @@ class Biped:
                         a = hi
                     need.append(a)
                     ways.append(axis)
-                need = soft(need, clip.name in LOOPS, 2, 1)
+                need = soft(need, S.loops(clip.name), 2, 1)
                 for i, f in enumerate(frames):
                     if need[i] > .1:
                         f[joint] = turned(f, joint, about(ways[i], need[i]))[joint]
@@ -159,7 +156,7 @@ class Biped:
         def lie_on_floor(clip, frames):
             """Clips that end on the ground: the body is lifted out of it, arms left to themselves."""
             body = [p for p in points if p not in ("Jaw", "Club", "Flap", "Lamp") and not p.startswith(tuple(self.skip))]
-            need = soft([max(0, -low(f, *(p for p in body if p not in self.sink)) - 0.06, *(-low(f, p) - s for p, s in self.sink.items())) for f in frames], clip.name in LOOPS, 1, 1)
+            need = soft([max(0, -low(f, *(p for p in body if p not in self.sink)) - 0.06, *(-low(f, p) - s for p, s in self.sink.items())) for f in frames], S.loops(clip.name), 1, 1)
             for i, f in enumerate(frames):
                 f["Root"] = f["Root"].at(R.add(f["Root"].p, (0, need[i], 0)))
         if weapon:
@@ -213,17 +210,17 @@ class Biped:
                 if clip.lies:
                     lie_on_floor(clip, frames)
                 if self.props and clip.lies:
-                    S.prop(skeleton, points, frames, "Neck", self.props, loop=clip.name in LOOPS)
+                    S.prop(skeleton, points, frames, "Neck", self.props, loop=S.loops(clip.name))
                 rest_on_floor(clip, frames)
                 if not weapon:
                     palms_on_floor(clip, frames)
                 if "Flap" in extras and "Flap" not in clip.loose:
                     hang(clip, frames, poses)
                 if self.props and "Flap" in extras:
-                    S.prop(skeleton, points, frames, "Flap", ("Flap",), loop=clip.name in LOOPS)
+                    S.prop(skeleton, points, frames, "Flap", ("Flap",), loop=S.loops(clip.name))
                 for joint in plumb:
                     dangle(clip, frames, joint)
-                if clip.name in LOOPS:
+                if S.loops(clip.name):
                     frames[-1] = dict(frames[0])
                 return frames
 
@@ -231,7 +228,7 @@ class Biped:
             """Something on a thread keeps pointing down, late to every start and stop, and lies down on the ground."""
             from math import pi
             up, down, pivot = next((p, c, v) for n, p, c, v in skeleton.joints if n == joint)
-            loop, n = clip.name in LOOPS, len(frames)
+            loop, n = S.loops(clip.name), len(frames)
             carry = [skeleton.pose(f)[up] for f in frames]
             pivot = skeleton.pivot[joint]
             at = [c.point(pivot) for c in carry]
@@ -259,7 +256,7 @@ class Biped:
             """The front cloth falls straight down, lags a little and never goes into a thigh."""
             from math import degrees, radians
             now, speed = None, 0
-            loop = clip.name in ("idle", "walk", "run")
+            loop = S.loops(clip.name) and not clip.lies
             seq = list(range(clip.length + 1))
             for f in (seq[:-1] + seq if loop else seq):
                 tilt = -poses[f]["hips"][3]

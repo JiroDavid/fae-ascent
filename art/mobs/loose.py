@@ -7,7 +7,6 @@ from skeleton import CF, R
 
 EASE = {"linear": lambda t: t, "in": lambda t: t ** 2.4, "out": lambda t: 1 - (1 - t) ** 2.4, "inout": lambda t: t * t * (3 - 2 * t),
         "snap": lambda t: 1 - (1 - t) ** 5, "hold": lambda t: 0}
-LOOPS = ("idle", "walk", "run", "downed", "pinned")
 REST = {"at": (0, 0, 0), "size": (1, 1, 1)}
 
 
@@ -63,7 +62,7 @@ class Clip:
 
     def frames(self):
         from math import exp, pi, sin
-        n, loop = self.length + 1, self.name in LOOPS
+        n, loop = self.length + 1, S.loops(self.name)
         names = {k for k in self.keys if k not in REST and k not in self.other} | ({k for k in self.fn(0) if k not in REST and k not in self.other} if self.fn else set())
         names |= {s[0] for s in self.springs} | {"Root"}
         size = []

@@ -2,6 +2,7 @@
 side with the jaws open, one paw up. lunge: flat on its belly, tail high, then a long leap."""
 from math import cos, pi, sin
 
+import home
 from fourleg import ZERO, Animal, reactions, step
 
 SPRINGS = (("Tail", ("Root",), 2.4, 0.28, 0.30, 24), ("Tail2", ("Root", "Tail"), 2.9, 0.22, 0.45, 30))
@@ -85,6 +86,7 @@ def make(joints):
     c.key(102, "inout", **base)
     c.mark("release", 36).mark("hit1", 57).mark("trail_on", 50).mark("trail_off", 61).mark("recover", 68)
 
+    home.wolf(m)
     reactions(m, {"Ridge": (12, 0, 0)}, dict(FL=(-.05, .35, .35, 25), FR=(.05, .05, .25, 15), BL=(-.05, -.30, .30, 15), BR=(.05, .05, .15, 10)))
     # the stones are three: the front one rises first
     def three(got, f=None):

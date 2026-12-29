@@ -2,6 +2,7 @@
 and paws the ground with the shield down, then runs; it cannot turn and ploughs to a stop."""
 from math import cos, pi, sin
 
+import home
 from fourleg import ZERO, Animal, reactions, step
 from loose import EASE
 
@@ -114,6 +115,7 @@ def make(joints):
     c = m.clip("attack_charge", 180, charge)
     c.mark("release", 60).mark("trail_on", 60).mark("trail_off", 114).mark("recover", 114)
 
+    home.boar(m)
     reactions(m, {}, dict(FL=(-.05, .30, .30, 25), FR=(.05, .05, .20, 15), BL=(-.05, -.25, .25, 15), BR=(.05, .05, .10, 10)), stiff=.6, side=-1, lie=100, drop=-2.0, fly=4.2, call=16, bow=.46)
     for c in m.clips:
         for n in list(c.keys):

@@ -11,6 +11,14 @@ import rigmath as R  # noqa: E402
 from rigmath import CF  # noqa: E402
 
 
+LOOPS = ("idle", "walk", "run", "downed", "pinned")
+
+
+def loops(name):
+    """home_: what it does at home, until somebody comes."""
+    return name in LOOPS or name.startswith("home_")
+
+
 class Skeleton:
     def __init__(self, joints):
         """joints: (name, parent, child, pivot in Blender space), parents first."""

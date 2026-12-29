@@ -94,6 +94,12 @@ function MobClip.names(m: Moment): { string }
 			return { "wake", "roar" }
 		end
 		return if m.phase and m.phase > 1 then { `roar{m.phase}`, "roar" } else { "roar" }
+	elseif state == "busy" then
+		return { `home_{m.react}`, "idle" }
+	elseif state == "alert" then
+		return { `up_{m.react}`, "up", "idle" }
+	elseif state == "leap" then
+		return { "leap", "run", "idle" }
 	elseif state == "dead" then
 		return { "death_full", "death", "launched" }
 	elseif state == "idle" and m.sleeps then
@@ -108,6 +114,11 @@ end
 
 local LOOPS =
 	{ idle = true, walk = true, run = true, downed = true, pinned = true, sleep = true, phase2 = true, phase3 = true }
+
+-- what an enemy does at home goes on until somebody comes
+local function loops(name: string): boolean
+	return (LOOPS :: any)[name] == true or string.sub(name, 1, 5) == "home_"
+end
 
 -- the clip whose joints are laid over every other one in this phase, the latest there is. Clips with the mark own hold
 -- those joints themselves
@@ -127,7 +138,7 @@ function MobClip.beats(marks: { [string]: number }, name: string, length: number
 	if to <= from or to - from > 0.5 then
 		return {}
 	end
-	local loop = (LOOPS :: any)[name] and length > 0
+	local loop = loops(name) and length > 0
 	for mark, at in marks do
 		if not string.find(mark, "%d$") then
 			continue
@@ -180,7 +191,7 @@ function MobClip.at(name: string, length: number, t: number): number
 	if length <= 0 then
 		return 0
 	end
-	return if (LOOPS :: any)[name] then math.max(t, 0) % length else math.clamp(t, 0, length)
+	return if loops(name) then math.max(t, 0) % length else math.clamp(t, 0, length)
 end
 
 return MobClip

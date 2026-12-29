@@ -4,6 +4,7 @@ import json
 import os
 from math import cos, pi, sin
 
+import home
 import skeleton as S
 from loose import Clip as Loose, flat, swing
 from fourleg import axes
@@ -71,7 +72,7 @@ def make(joints):
                     w2 = axes(R.sub(end, mid), side) * axes(R.sub(tip, knee), bend).inv()
                     frame[f"Leg{i}"] = body.rot().inv() * w1
                     frame[f"Shin{i}"] = w1.inv() * w2
-            loop = self.name in ("idle", "walk", "run", "downed", "pinned")
+            loop = S.loops(self.name)
             for joint, parts in (*((f"Leg{i}", (f"Leg{i}", f"Shin{i}")) for i in range(1, 5)), ("Stem1", ("Stem1", "Stem2")), ("Stem2", ("Stem2", "Head")), *((p, (p,)) for p in ("Head", "Petal1", "Petal2", "Petal3", "Petal4")),
                                   *((f"{s}Vine{i}", tuple(f"{s}Vine{n}" for n in range(i, min(i + 2, 4)))) for i in (1, 2, 3) for s in ("Left", "Right"))):
                 S.prop(skeleton, points, out, joint, parts, most=2.4 if "Vine" in joint else 1.2, loop=loop)
@@ -252,4 +253,5 @@ def make(joints):
     c.key(39, "out", Root=(-6, 0, -76), Stem1=(-14, 0, 6), Head=(-26, 0, 10))
     c.key(44, "in", Root=(-6, 0, -84), Stem1=(-12, 0, 2), Stem2=(-30, 0, 4))
     c.key(54, "out", Head=(-34, 0, 6), **mouth(72), **vines((-10, 10, 0), (-30, 10, 0), (-10, 0, 0)))
+    home.spitter(new, base, mouth, vines)
     return None, clips

@@ -7,7 +7,8 @@ lies on it."""
 from math import asin, atan2, cos, degrees, pi, radians, sin, sqrt
 
 import skeleton as S
-from biped import LOOPS, about
+from biped import about
+from skeleton import LOOPS
 
 N = 10
 

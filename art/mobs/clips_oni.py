@@ -2,6 +2,7 @@
 Space: +x his right, +y up, -z forward, the floor at -3, angles pitch yaw roll. One unit is 1.5 studs in the game."""
 from math import cos, pi, sin
 
+import home
 from loose import swing
 from biped import Biped
 
@@ -323,4 +324,5 @@ def make(joints):
     c.key(54, "linear", hips=(0, -1.33, -0.35, -84, 0, 4))
     for f, w in ((0, -2), (4, -34), (24, -22), (54, -14)):
         c.extra("Jaw", f, (w, 0, 0))
+    home.oni(m, add, STANCE)
     return m, clips
