@@ -264,7 +264,9 @@ return {
 				seen[key] = true
 				assert(h[1] == "Trees" or h[1] == "Flora", key)
 				local far = math.sqrt((h[3] - area.x) ^ 2 + (h[4] - area.z) ^ 2)
-				assert(far < area.r + 16, `{kind}: {key} is {math.round(far)} studs away`)
+				-- the crown of a big tree reaches 30 studs further than its stem
+				local most = area.r + (if h[1] == "Trees" then 34 else 16)
+				assert(far < most, `{kind}: {key} is {math.round(far)} studs away`)
 			end
 		end
 	end,

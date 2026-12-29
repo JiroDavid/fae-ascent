@@ -124,7 +124,7 @@ Independent of the other switches. `Map/ArenaBuild` builds Thorn Court and Bramb
 while the server starts; `docs/BOSS_ARENAS.md` says what stands where. A kit whose id is 0 in `Data/Arenas.luau` is left out with
 its colliders, so the switch does nothing before the uploads.
 - Do: put the ids into `src/shared/Data/Arenas.luau`, `"ArenasMode"` to `true`, sync.
-- Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 13 + 18 models; both
+- Check: no line that begins with `arenas:` in the output; `ServerStorage.ArenaHidden` holds 15 + 18 models; both
   bosses sleep facing the way in; walk through the gate, along the rim and out at every gap; a floor warning can be read
   over the flags and the petals; the camera does not jump at the walls.
 - Undo: `ArenasMode` to `false`, sync. The trees are back, nothing in the place was changed.

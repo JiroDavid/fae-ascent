@@ -52,6 +52,6 @@ Ids go into `src/shared/Data/Arenas.luau`, `model` for the fbx and `map` for the
 its picture with it, so `map` may stay 0 if the model arrives with its texture. A kit with `model = 0` is left out.
 
 ## What is hidden
-`Data/Arenas.luau`, `hidden`: folder, name, x, z of 12 plants and a rock in Thorn Court and 14 trees and 4 plants in Bramble
+`Data/Arenas.luau`, `hidden`: folder, name, x, z of 12 plants, 2 trees and a rock in Thorn Court and 14 trees and 4 plants in Bramble
 Hollow. The server moves them to `ServerStorage.ArenaHidden` once a kit has loaded. A line `arenas: n of m in
 ElderVibe...` means that somebody moved a tree in the place; correct its x and z.

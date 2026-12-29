@@ -32,6 +32,9 @@ Arenas.list = {
 			CourtGrowth = { model = 97437679112439, map = 79201770001292 },
 		},
 		hidden = {
+			-- these two hung over the hole in the gate
+			{ "Trees", "ETreeB", -5852.46, 891.93 },
+			{ "Trees", "ETreeD", -5855.09, 915.12 },
 			{ "Flora", "EMossRockB", -5775.72, 982.16 },
 			{ "Flora", "EFern", -5834.19, 961.23 },
 			{ "Flora", "EFern", -5782.58, 1002.43 },
