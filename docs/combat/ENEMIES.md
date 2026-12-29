@@ -164,11 +164,19 @@ rise, pinned, leash, dead`. `MobService` is the only place that touches the engi
   `breaks = "kneel"`) take a stun as impact and go to one knee when the stance is gone, and stand 35% firmer after each time.
 - **A blow that does nothing** (it roars or runs home, or somebody strikes a boss from outside of the arena) takes no health,
   sets no fire and heals nobody. `Deflect` goes to everybody close by: a pale plate, sparks back at the striker, the sound
-  `deflect`, no number.
+  `deflect`, no number. The same goes for a blow at anything but a boss from where it would never answer (`Enemy.unfair`):
+  further away than `keep`, 30 studs above or below it, or 6 past its leash and out of reach of its own blows. A burn that is
+  already lit goes on.
+- **One thing at a time.** A roll or a finisher drops what the running swing has not dealt yet (`Combat.interrupt`); a blow due
+  within 0.1 s still lands, because an uneven connection brings the roll closer. What has left the hand keeps falling. A shield
+  that comes during a swing goes up at its cancel point if the key is still held. A move, a roll, a finisher or the shield ends
+  aim mode. `DodgeService.onRoll` and `FinisherService.onStart` tell `CombatService`.
 - **Aimed shots** (`Enemy.pierce`) bring an enemy to its knee for 2 s, the same one every 18 s at most. A boss loses a tenth of
   its stance instead.
 - **Movement** (`Services/MoveGuard`, `Rules/MoveCheck`): a purse of studs per player. Whoever moves a player on the server calls
-  `MoveGuard.allow(player)`, whoever lets him go further than running calls `MoveGuard.grant(player, studs, seconds)`.
+  `MoveGuard.allow(player)` right after, whoever lets him go further than running calls `MoveGuard.grant(player, studs, seconds)`.
+  Grants pay only for what running does not cover, 120 studs at once and 24 a second. A new body is judged from the spawn, a
+  sitting one from its seat.
 
 ### A boss fight
 
