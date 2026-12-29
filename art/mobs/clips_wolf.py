@@ -19,13 +19,13 @@ def make(joints):
     m.clip("idle", 168, idle)
 
     def walk(f):
-        p = f / 54
+        p = f / 46
         t = 2 * pi * p
         feet = {paw: step(p + o, 3.6, .62, .42, 40, front=.02) for paw, o in (("BL", 0), ("FL", .75), ("BR", .5), ("FR", .25))}
         # the head hangs low and stays level while the shoulders roll
         return dict(at=(.07 * sin(t), -.24 + .05 * sin(2 * t), 0), Root=(1.5 * sin(2 * t), 4 * sin(t), 3 * sin(t)), Spine=(-3 + 2 * sin(2 * t + 1), -6 * sin(t), -5 * sin(t)), Neck=(-20 + 3 * sin(2 * t + 1.6), 2 * sin(t), 1 * sin(t)),
                     Head=(16 - 3 * sin(2 * t + 1.6), 0, 1 * sin(t)), Jaw=(-3, 0, 0), Tail=(10, 10 * sin(t + .8), 0), Ridge=(3 * sin(2 * t + 2), 0, 3 * sin(t)), **feet)
-    m.clip("walk", 54, walk).stride = 3.6
+    m.clip("walk", 46, walk).stride = 3.6
 
     def run(f):
         p = f / 32

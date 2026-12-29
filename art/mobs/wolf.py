@@ -7,7 +7,7 @@ from kit import Body, mix, noise, ramp, rgb
 from shapes import Soft, at, box, curve, join, lathe, lock, mirrored, rot, tube, turned
 
 SCALE, STAND, ATLAS = 1.0, 2.0, 1024
-LITE = {"*": .42}
+LITE = {"whole": ("eye", "nose"), "Head": .44, "*": .41}
 HIPS, SPINE, NECK, HEAD, JAW = (0, 1.25, 2.45), (0, .25, 2.55), (0, -1.35, 2.90), (0, -2.05, 3.42), (0, -2.30, 3.20)
 TAIL, TAIL2 = (0, 1.80, 2.62), (0, 2.75, 2.25)
 F_TOP, F_KNEE, F_FOOT = (.60, -1.12, 2.20), (.64, -.72, 1.38), (.64, -1.02, .46)

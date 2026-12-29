@@ -219,6 +219,8 @@ class Biped:
                     palms_on_floor(clip, frames)
                 if "Flap" in extras and "Flap" not in clip.loose:
                     hang(clip, frames, poses)
+                if self.props and "Flap" in extras:
+                    S.prop(skeleton, points, frames, "Flap", ("Flap",), loop=clip.name in LOOPS)
                 for joint in plumb:
                     dangle(clip, frames, joint)
                 if clip.name in LOOPS:

@@ -43,6 +43,7 @@ class Animal:
             self.soles[n] = [R.sub(R.add(q, (0, 0, 0)), ball) for q in self.points[n + "Foot"]]
         self.centre = R.sub((0, pivot["Spine"][1], pivot["Spine"][2]), pivot["Root"])
         self.clips, self.sinks = [], ()
+        self.gives = {}      # part -> how far it may dig in when the body lies on it
 
     def clip(self, name, length, fn=None):
         c = Clip(self, name, length, fn)
@@ -73,7 +74,7 @@ class Clip(Loose):
         for f, frame in enumerate(out):
             ride = self.value("ride", f)[0]
             if self.lies:
-                under = -a.lowest(frame, solid)
+                under = max(-a.lowest(frame, [p]) - a.gives.get(p, 0) for p in solid)
                 if under > .04:
                     frame["Root"] = frame["Root"].at(R.add(frame["Root"].p, (0, under - .04, 0)))
             else:

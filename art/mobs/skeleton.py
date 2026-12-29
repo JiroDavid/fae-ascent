@@ -45,7 +45,7 @@ def store(name, frames, marks, scale=None, planted=None):
             if quats and sum(i * j for i, j in zip(quats[-1], q)) < 0:
                 q = tuple(-c for c in q)
             quats.append(q)
-        leg = any(k in n for k in ("Hip", "Knee", "Ankle", "Front", "Back"))
+        leg = any(k in n for k in ("Hip", "Knee", "Ankle", "Front", "Back", "Leg", "Shin"))
         room = LOOSE.get(n, 0.12 if leg else 2.2 if n.startswith("Whip") else 1.5 if n.startswith("Skirt") else 0.35)
         keep = C._thin(quats, R.slerp, R.quat_angle, lambda a, b: R.quat_angle(a, b) > C.WIDEST, [room] * len(quats))
         if len(keep) == 1 and R.quat_angle(quats[0], (0, 0, 0, 1)) < 0.1:

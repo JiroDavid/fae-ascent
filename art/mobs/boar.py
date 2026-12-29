@@ -1,14 +1,15 @@
 """Bristle Boar: a wedge, all shoulder and head. It ran down a climber once and the shield never came off its brow: now it
-charges with it. Design units are studs."""
+charges with it. The tusk it broke on that shield has been replaced by the climber's own sword, and Elderwood has grown a
+yoke of mossy bark over its shoulders. Design units are studs."""
 import numpy as np
 from mathutils import Matrix
 
 from kit import Body, mix, noise, ramp, rgb
-from shapes import Soft, at, box, lathe, lock, mirrored, rot, tube, turned
-from wolf import legs
+from shapes import Soft, at, curve, lathe, lock, mirrored, rot, tube, turned
+from wolf import legs, place, stone
 
 SCALE, STAND, ATLAS = 1.0, 2.2, 1024
-LITE = {"*": .42}
+LITE = {"whole": ("eye", "blade"), "Head": .42, "*": .40}
 HIPS, SPINE, NECK, HEAD, JAW, TAIL = (0, 1.35, 2.15), (0, .45, 2.35), (0, -1.05, 2.45), (0, -1.60, 2.40), (0, -1.95, 2.00), (0, 1.98, 2.55)
 F_TOP, F_KNEE, F_FOOT = (.72, -.78, 1.85), (.74, -.52, 1.05), (.74, -.74, .42)
 B_TOP, B_KNEE, B_FOOT = (.58, 1.40, 1.85), (.62, 1.10, 1.12), (.62, 1.52, .55)
@@ -17,7 +18,29 @@ PLATE = at(0, -2.10, 3.06, rot(-50))
 
 FUR, FUR_DARK, FUR_LIGHT, BRISTLE = rgb("77503A"), rgb("4A3230"), rgb("A87A54"), rgb("2F2430")
 SNOUT, HOOF, TUSK = rgb("C08A78"), rgb("2B2730"), rgb("F0E4C8")
+BARK, BARK_DEEP, MOSS, MOSS_LIGHT = rgb("8A7460"), rgb("483A36"), rgb("55663F"), rgb("7C8C52")
 STEEL, STEEL_DEEP, RED, CREAM, GOLD = rgb("A9B2BC"), rgb("5B6474"), rgb("B23A3C"), rgb("E9DFC6"), rgb("D9A441")
+
+
+# slabs of bark on the shoulders: foot, height, width, lean back, lean out, turned to the front (as the waystones of the wolf)
+BARKS = (((.30, -.98, 3.02), 1.46, 1.30, 2, 62, 14), ((.34, -.10, 2.98), 1.36, 1.30, 14, 73, 4), ((.40, .66, 2.78), 1.02, 1.05, 26, 88, -6))
+
+
+def sword(at_, way, long):
+    """The climber's sword without its grip: guard and blade, flat towards the front, broken off slantwise."""
+    from mathutils import Vector
+    up = Vector(way).normalized()
+    front = (Vector((0, -1, 0)) - up * -up.y).normalized()
+    m = Matrix.Translation(at_) @ Matrix((up.cross(front), front, up)).transposed().to_4x4()
+    v, f = [], []
+    for z, w in ((0, .215), (long * .72, .20)):
+        v += [(-w, 0, z), (0, .075, z), (w, 0, z), (0, -.075, z)]
+    v += [(-.19, 0, long * .80), (.01, .03, long * .92), (.10, 0, long * 1.02), (.01, -.03, long * .92)]
+    for r in (0, 4):
+        f += [(r + i, r + (i + 1) % 4, r + 4 + (i + 1) % 4, r + 4 + i) for i in range(4)]
+    f += [(3, 2, 1, 0), (8, 9, 10, 11)]
+    guard = tube([(-.50, 0, .10), (-.30, 0, 0), (.30, 0, 0), (.50, 0, .10)], [.075, .10, .10, .075], 6)
+    return turned((v, f), m), turned(guard, m)
 
 
 def shield():
@@ -41,6 +64,7 @@ def body():
     b.root, b.face = (0, 0, STAND), (0, -2.2, 2.5)
     b.flinch = ["Spine", "Neck"]
     b.dense = {"Head": 1.6, "Jaw": 1.3, "Shield": 1.5}
+    tusk_root, blade_way = (.88, -3.02, 2.12), (1.05, -.10, 1)
 
     s = Soft(True)
     s.ball((0, 1.25, 2.15), (.84, .88, .82), .1)
@@ -49,8 +73,8 @@ def body():
     b.add("Body", "fur", s.mesh(.09, 320), 180)
 
     s = Soft(True)
-    s.ball((0, -.35, 2.40), (1.08, 1.15, 1.10), .1)
-    s.ball((0, -.35, 3.05), (.58, 1.0, .62), .35)
+    s.ball((0, -.35, 2.40), (1.12, 1.15, 1.10), .1)
+    s.ball((0, -.35, 3.05), (.76, 1.0, .66), .35)
     s.ball((0, .45, 2.25), (.88, .75, .86), .25)
     s.ball((.62, -.72, 2.10), (.50, .60, .78), .2)
     b.add("Chest", "fur", s.mesh(.095, 380), 180)
@@ -74,10 +98,15 @@ def body():
         b.add("Head", "ear", lock([(sx * .50, -1.62, 2.86), (sx * .88, -1.55, 3.05), (sx * 1.26, -1.36, 2.96)], .27, 4, .38, up=(0, -1, .4)), 45)
         b.add("Head", "eye", turned(lathe([(0, -.05), (.10, -.01), (.085, .04), (0, .06)], 7), at(sx * .44, -2.40, 2.47, rot(0, sx * -26, 0) @ rot(0, 0, sx * 48) @ rot(88) @ Matrix.Diagonal((1.35, .66, .9, 1)))), 60)
         # tusks: out, then up past the snout. The left one has lost its tip
-        full = [(sx * .30, -2.62, 1.92), (sx * .60, -2.86, 1.92), (sx * .74, -3.10, 2.20), (sx * .66, -3.22, 2.62)]
-        b.add("Head", "tusk", tube(full if sx < 0 else full[:3] + [(sx * .735, -3.14, 2.30)], [.15, .15, .115, 0] if sx < 0 else [.15, .15, .115, .10], 7), 50)
-        b.add("Head", "band", tube([(sx * .56, -2.83, 1.915), (sx * .65, -2.93, 1.98)], [.175, .165], 7), 30)
+        if sx < 0:
+            b.add("Head", "tusk", tube(curve([(-.30, -2.60, 1.90), (-.78, -2.86, 1.86), (-1.30, -3.02, 2.16), (-1.52, -3.10, 2.74), (-1.34, -3.16, 3.34)], 7), [.20, .23, .235, .22, .18, .11, 0], 7), 50)
+        else:
+            b.add("Head", "tusk", tube([(.30, -2.60, 1.90), (.68, -2.86, 1.92), (.94, -3.01, 2.19)], [.20, .21, .17], 7), 50)
+        b.add("Head", "band", tube([(sx * .56, -2.77, 1.90), (sx * .68, -2.86, 1.92)], [.245, .245], 7), 30)
         b.add("Head", "bristle", lock([(sx * .56, -1.95, 2.15), (sx * .84, -1.62, 1.98), (sx * .92, -1.15, 1.60)], .30, 4, .42, up=(sx, 0, 0)), 50)
+    blade, guard = sword(tusk_root, blade_way, 1.72)
+    b.add("Head", "blade", blade, 20)
+    b.add("Head", "boss", guard, 40)
     b.add("Shield", "shield", turned(shield(), PLATE), 25)
     b.add("Shield", "boss", turned(lathe([(0, -.13), (.13, -.09), (.17, 0), (.17, .05), (0, .05)], 8), PLATE @ at(0, -.16, .02, rot(90) @ rot(180))), 40)
     for x, z in ((-.50, .46), (.50, .46), (0, -.66)):
@@ -94,8 +123,15 @@ def body():
         up, back = np.cos(a), np.sin(a)
         for sx in (0, 1, -1):
             k = 1 if sx == 0 else .72
-            p = [(sx * .22, y, z - .28 - abs(sx) * .10), (sx * .36, y + back * long * .5 * k, z + up * long * .62 * k - abs(sx) * .10), (sx * .50, y + back * long * 1.15 * k, z + up * long * .80 * k - abs(sx) * .12)]
+            p = [(sx * .26, y, z - .28 - abs(sx) * .10), (sx * .52, y + back * long * .5 * k, z + up * long * .74 * k - abs(sx) * .10), (sx * .86, y + back * long * 1.0 * k, z + up * long * 1.12 * k - abs(sx) * .12)]
             b.add(part, "bristle", lock(p, w * (1 if sx == 0 else .8), 4, .5, up=(sx * .9, -.3, 1 if sx else 0) if sx else (1, 0, 0)), 50)
+    for sx in (1, -1):
+        for i, (foot, tall, wide, *how) in enumerate(BARKS):
+            slab = stone(tall, wide, place(foot, *how) @ Matrix.Diagonal((1.1, 1, 1, 1)), i)
+            b.add("Chest", "bark", slab if sx > 0 else mirrored(slab), 25)
+        # moss hangs from the front of the yoke
+        for x, z, long in ((.74, 3.18, .62), (1.02, 3.32, 1.0), (1.30, 3.46, .74)):
+            b.add("Chest", "moss", lock([(sx * x, -1.18, z), (sx * (x + .03), -1.32, z - long * .5), (sx * x, -1.26, z - long)], .17, 4, .5, up=(0, -1, 0)), 50)
     for y, z, long in ((.86, 2.92, .60), (1.28, 2.90, .46)):
         b.add("Body", "bristle", lock([(0, y, z - .16), (0, y + long * .5, z + .22), (0, y + long * 1.1, z + .16)], .30, 4, .5, up=(1, 0, 0)), 50)
 
@@ -168,6 +204,13 @@ def paint(c):
     put("hoof", HOOF)
     put("nostril", rgb("5E3438"))
     put("tusk", mix(TUSK, rgb("B79A6E"), ramp(-np.hypot(x - .3, y + 2.62), -.42, -.15)))
+    grain = noise(P * (6, 1.5, 1.5), 2.0, 31)
+    bark = mix(BARK, BARK_DEEP, ramp(grain, .48, .66) * .8)
+    grown = ramp(noise(P, 2.2, 33) + top * .22, .60, .72)
+    put("bark", mix(bark, mix(MOSS, MOSS_LIGHT, ramp(noise(P, 6, 35), .45, .7)), grown))
+    put("moss", mix(MOSS_LIGHT, MOSS, ramp(-z, -2.9, -2.4)))
+    # one half of a blade is ground bright
+    put("blade", mix(STEEL_DEEP, mix(STEEL, np.ones(3), .45), ramp(c.N[:, 0], -.12, .12) * .85 + .15 * noise(P, 5, 37)))
     put("band", mix(STEEL_DEEP, STEEL, ramp(top, .1, .7)))
     put("eye", mix(rgb("FFC24A"), HOOF, ramp(-np.hypot(x - .455, (z - 2.47) * .5), -.045, -.025) * .95))
 
@@ -188,7 +231,7 @@ def paint(c):
     put("shield", face_)
     put("boss", mix(GOLD, rgb("8A6030"), ramp(noise(P, 5, 27), .5, .8) * .6))
 
-    hard = c.mat("shield", "boss", "band", "tusk", "hoof")
+    hard = c.mat("shield", "boss", "band", "tusk", "hoof", "blade", "bark")
     eye = c.mat("eye")
     dark = mix(np.array([.36, .30, .40]), np.ones(3), .2 + .8 * np.clip(c.ao, 0, 1) ** 1.2)
     lit = out * np.where(eye[:, None], 1, dark) * np.where(eye, 1, .93 + .11 * top)[:, None]

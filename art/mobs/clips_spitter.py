@@ -72,8 +72,9 @@ def make(joints):
                     frame[f"Leg{i}"] = body.rot().inv() * w1
                     frame[f"Shin{i}"] = w1.inv() * w2
             loop = self.name in ("idle", "walk", "run", "downed", "pinned")
-            for joint, parts in (("Stem1", ("Stem1", "Stem2")), ("Stem2", ("Stem2", "Head")), *((p, (p,)) for p in ("Head", "Petal1", "Petal2", "Petal3", "Petal4", "LeftVine1", "RightVine1", "LeftVine2", "RightVine2", "LeftVine3", "RightVine3"))):
-                S.prop(skeleton, points, out, joint, parts, loop=loop)
+            for joint, parts in (*((f"Leg{i}", (f"Leg{i}", f"Shin{i}")) for i in range(1, 5)), ("Stem1", ("Stem1", "Stem2")), ("Stem2", ("Stem2", "Head")), *((p, (p,)) for p in ("Head", "Petal1", "Petal2", "Petal3", "Petal4")),
+                                  *((f"{s}Vine{i}", tuple(f"{s}Vine{n}" for n in range(i, min(i + 2, 4)))) for i in (1, 2, 3) for s in ("Left", "Right"))):
+                S.prop(skeleton, points, out, joint, parts, most=2.4 if "Vine" in joint else 1.2, loop=loop)
             if loop:
                 out[-1] = dict(out[0])
             return out
@@ -81,7 +82,7 @@ def make(joints):
     def lowest(frame):
         pose = skeleton.pose(frame)
         # the helm lies on the ground, stem, bud and vines are bent up from it afterwards
-        return min(pose["Body"].point(q)[1] for q in points["Body"]) + .04
+        return min(pose["Body"].point(q)[1] for q in points["Body"]) - .05
 
     def new(name, length, fn=None):
         c = Clip(name, length, SPRINGS, (0, 1.6, 0))
@@ -111,20 +112,20 @@ def make(joints):
         return out
 
     def walk(f):
-        p = f / 48
+        p = f / 37
         t = 2 * pi * p
         # the pot is too heavy: it rocks from one pair of roots to the other and the bud nods after it
         return dict(at=(.10 * sin(t), .02 + .05 * sin(2 * t), 0), Root=(-3 + 2 * sin(2 * t + .5), 6 * sin(t), 6 * sin(t)), Stem1=(-5, 0, -8 * sin(t - .4)), Stem2=(3 * sin(2 * t), 0, -5 * sin(t - .8)), Head=(5 * sin(2 * t - .8), 0, -3 * sin(t - 1)), **mouth(9),
-                    **vines((6 * sin(2 * t), 12 * sin(t), 0), (4, 0, 0), left=((6 * sin(2 * t), -12 * sin(t), 0), (4, 0, 0), (0, 0, 0))), **feet(p, 1.6, .55, .30, {1: 0, 4: .08, 2: .5, 3: .58}))
-    new("walk", 48, walk).stride = 1.6
+                    **vines((6 * sin(2 * t), 12 * sin(t), 0), (4, 0, 0), left=((6 * sin(2 * t), -12 * sin(t), 0), (4, 0, 0), (0, 0, 0))), **feet(p, 1.8, .50, .34, {1: 0, 4: .08, 2: .5, 3: .58}))
+    new("walk", 37, walk).stride = 1.8
 
     def run(f):
-        p = f / 34
+        p = f / 31
         g = 2 * pi * p
         air = max(0, sin(g))
         return dict(at=(0, .10 + .48 * air ** 1.2, 0), size=flat(1 + .05 * sin(g)), Root=(-7 + 9 * cos(g), 0, 0), Stem1=(-10 - 6 * cos(g), 0, 0), Stem2=(6 * cos(g - .5), 0, 0), Head=(8 + 7 * cos(g - .9), 0, 0), **mouth(6),
-                    **vines((14 * sin(g - .5), -34, 0), (6, -16, 0), (10, -10, 0)), **feet(p + .06, 3.3, .29, .55, {1: .46, 2: .40, 3: .02, 4: -.04}))
-    new("run", 34, run).stride = 3.3
+                    **vines((14 * sin(g - .5), -34, 0), (6, -16, 0), (10, -10, 0)), **feet(p + .06, 3.6, .25, .55, {1: .46, 2: .40, 3: .02, 4: -.04}))
+    new("run", 31, run).stride = 3.6
 
     # ------------------------------------------------ spit
     c = new("attack_spit", 102)
@@ -208,7 +209,7 @@ def make(joints):
 
     # ------------------------------------------------ off its roots
     curl = dict(F1=(.10, .10, .30), F2=(-.10, .10, .30), F3=(.10, -.10, .30), F4=(-.10, -.10, .30))
-    lying = dict(at=(0, -1.60, .10), spin=(1, 0, 0), ride=(1, 0, 0), Root=(84, 8, 0), Stem1=(-28, 0, 6), Stem2=(12, 0, 10), Head=(10, 10, 14), **mouth(34), **vines((10, 34, 0), (-24, 20, 0), (-10, 30, 0)), **curl)
+    lying = dict(at=(0, -1.60, .10), spin=(1, 0, 0), ride=(1, 0, 0), Root=(84, 8, 0), Stem1=(10, 0, 6), Stem2=(16, 0, 10), Head=(-14, 10, 14), **mouth(34), **vines((10, 34, 0), (-24, 20, 0), (-10, 30, 0)), **curl)
     c = new("launched", 37)
     c.key(0, **dict(base, spin=(1, 0, 0)))
     c.key(2, "linear", at=(0, .5, .06), Root=(10, 0, 0), Stem1=(-14, 0, 0), Stem2=(-14, 0, 0), Head=(-16, 0, 0), ride=(.6, 0, 0), **mouth(40), **vines((-34, 0, 0), (-20, 0, 0)))
@@ -216,7 +217,7 @@ def make(joints):
     c.key(15, "out", at=(0, 4.3, .06), Root=(48, 3, 0), Stem1=(8, 0, 0), Stem2=(10, 0, 0), Head=(12, 0, 0), **vines((34, 10, 0), (20, 0, 0), (10, 0, 0)))
     c.key(32, "in", at=(0, .10, .10), Root=(92, 8, 0), Stem1=(-20, 0, 0), Stem2=(-18, 0, 0), Head=(-20, 0, 0))
     c.key(37, "out", **lying)
-    new("downed", 90, lambda f: dict(lying, Stem2=(12 + 3 * sin(2 * pi * f / 90), 0, 10), Head=(10 + 4 * sin(2 * pi * f / 90 - .7), 10, 14), **mouth(32 + 6 * sin(2 * pi * f / 90 - .3))))
+    new("downed", 90, lambda f: dict(lying, Stem2=(16 + 3 * sin(2 * pi * f / 90), 0, 10), Head=(-14 + 4 * sin(2 * pi * f / 90 - .7), 10, 14), **mouth(32 + 6 * sin(2 * pi * f / 90 - .3))))
 
     c = new("rise", 36)
     c.key(0, **lying)

@@ -83,23 +83,23 @@ def make(joints):
         return (side * wide, swing(stride, duty, x), lift * max(0, sin(pi * x)) ** .85, turn, 34 * max(0, 1 - x * 2.4))
 
     def walk(f):
-        p = f / 60
+        p = f / 45
         t = 2 * pi * p
-        return {"hips": (.07 * sin(t), -.16 + .035 * cos(2 * t - 2.4), 0, -5, 12 * cos(t), 3 * sin(t)), "chest": (3 + 1.5 * cos(2 * t - 1.8), -15 * cos(t - .3), -5 * sin(t - .2)), "head": (0, 0, -4 + 3 * sin(t)),
+        return {"hips": (.07 * sin(t), -.24 + .035 * cos(2 * t - 2.4), 0, -5, 12 * cos(t), 3 * sin(t)), "chest": (3 + 1.5 * cos(2 * t - 1.8), -15 * cos(t - .3), -5 * sin(t - .2)), "head": (0, 0, -4 + 3 * sin(t)),
                 "right": ((1.10, -.98 + .06 * sin(2 * t), .10 - .25 * cos(t - .4)), (.35, -.35, .6)), "left": ((-1.0, -.60 + .07 * sin(2 * t - 1), -.75 + .25 * cos(t - .4)), (-.35, .5 + .2 * sin(t), -.8)),
-                "left_foot": leg(p, 2.0, .62, .22, -1, .16, 4), "right_foot": leg(p + .5, 2.0, .62, .22, 1, .16, -4)}
-    c = made("walk", 60, walk, lambda f: trail(2 * pi * f / 60, 20))
-    c.stride = 2.0
+                "left_foot": leg(p, 3.4, .52, .34, -1, .16, 4), "right_foot": leg(p + .5, 3.4, .52, .34, 1, .16, -4)}
+    c = made("walk", 45, walk, lambda f: trail(2 * pi * f / 45, 20))
+    c.stride = 3.4
 
     def run(f):
-        p = f / 36
+        p = f / 33
         t = 2 * pi * p
         # leans into it like a figurehead, the arms and everything loose behind her
         return {"hips": (.04 * sin(t), -.22 + .09 * cos(2 * t - 2.9), .05, -24, 12 * cos(t), 3 * sin(t)), "chest": (-6 + 3 * cos(2 * t - 2.4), -16 * cos(t - .4), -4 * sin(t - .3)), "head": (12, 0, 2 * sin(t)),
                 "right": ((1.35, -.55 + .06 * sin(2 * t), .95), (.25, -.10, 1)), "left": ((-1.42, -.40 + .06 * sin(2 * t), .75 + .10 * sin(t)), (-.5, .2, 1), (-.7, -.1, .6)),
-                "left_foot": leg(p, 4.2, .34, .50, -1, .16, 3), "right_foot": leg(p + .5, 4.2, .34, .50, 1, .16, -3)}
-    c = made("run", 36, run, lambda f: [(180 + 13 * sin(2 * pi * f / 36 - .8 * i), (-16 if i == 0 else -8 + 7 * sin(2 * pi * f / 36 - .9 * i))) for i in range(N)])
-    c.stride = 4.2
+                "left_foot": leg(p, 5.4, .30, .58, -1, .16, 3), "right_foot": leg(p + .5, 5.4, .30, .58, 1, .16, -3)}
+    c = made("run", 33, run, lambda f: [(180 + 13 * sin(2 * pi * f / 33 - .8 * i), (-16 if i == 0 else -8 + 7 * sin(2 * pi * f / 33 - .9 * i))) for i in range(N)])
+    c.stride = 5.4
 
     def tail(c, frame, end):
         """Back to the ring and the stance."""

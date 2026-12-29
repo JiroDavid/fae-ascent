@@ -10,7 +10,8 @@ SPRINGS = (("Tail", ("Root",), 3.2, 0.18, 0.5, 40), ("Shield", ("Root", "Spine",
 
 def make(joints):
     m = Animal("boar", joints, SPRINGS, 3.6, 5.5)
-    m.sinks = ("Head",)     # the tusk digs in when it falls
+    m.sinks = ("Head",)     # the neck holds tusk and sword out of the ground, not the whole boar
+    m.gives = {"Chest": .40}        # the bark of the yoke breaks into the ground
     base = dict(ZERO)
 
     def idle(f):

@@ -387,18 +387,35 @@ class Body:
 
     def lite(self, shares):
         """<Name>Lite.fbx: the same parts, places and colour map with fewer triangles, for a crowd. shares: part -> how
-        much stays, "*" for the rest."""
+        much stays, "*" for the rest. "whole": materials that keep every triangle, eyes and noses fall apart otherwise."""
         copies, total = [], {}
+        whole = {self.mats.index(m) for m in shares.get("whole", ())}
+
+        def only(me, kept):
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            kind = bm.faces.layers.int["kind"]
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f[kind] in whole) != kept], context="FACES")
+            bm.to_mesh(me)
+            bm.free()
+            return me
         self.lites = {}
         for part, o in self.objects.items():
             keep = shares.get(part, shares.get("*", 1))
-            work = bpy.data.objects.new("lite", o.data.copy())
+            fine = only(o.data.copy(), True)
+            work = bpy.data.objects.new("lite", only(o.data.copy(), False))
             bpy.context.scene.collection.objects.link(work)
             if keep < 1:
                 m = work.modifiers.new("d", "DECIMATE")
                 m.ratio, m.use_collapse_triangulate = keep, True
             me = bpy.data.meshes.new_from_object(work.evaluated_get(bpy.context.evaluated_depsgraph_get()))
             bpy.data.objects.remove(work)
+            if fine.polygons:
+                bm = bmesh.new()
+                bm.from_mesh(me)
+                bm.from_mesh(fine)
+                bm.to_mesh(me)
+                bm.free()
             # the game stretches a mesh to the size in the rig, so the box stays the one of the full part
             co, full = np.array([v.co for v in me.vertices]), np.array([v.co for v in o.data.vertices])
             a, b, c, d = co.min(0), co.max(0), full.min(0), full.max(0)
