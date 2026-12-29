@@ -194,12 +194,15 @@ local function hear(name: string, react: (...any) -> ())
 		local remotes = ReplicatedStorage:WaitForChild("Remotes")
 		local remote = remotes:FindFirstChild(name)
 		while not remote do
-			local made = remotes.ChildAdded:Wait()
-			remote = if made.Name == name then made else nil
+			-- looked up again: with deferred signals one wait stands for all that were added together
+			remotes.ChildAdded:Wait()
+			remote = remotes:FindFirstChild(name)
 		end
 		(remote :: RemoteEvent).OnClientEvent:Connect(react)
 	end)
 end
+
+Acts.hear = hear
 
 function Acts.start()
 	-- the lab shows one on demand
