@@ -253,7 +253,7 @@ local function guess(id: string, index: number, model: Instance): number
 	local item = Items[held()]
 	local weapon = (item and item.attack or 0) + now.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 	local more = CombatRules.hitBonus(has, isSkill, last, hum.Health / math.max(hum.MaxHealth, 1))
-	local power, scale = Stats.of(now).power, Weapon.mastery(now.race, held())
+	local power, scale = Stats.of(now, model:GetAttribute("Kind") :: string?).power, Weapon.mastery(now.race, held())
 	return math.floor(CombatRules.damage(id, power, weapon, more, scale, index) * (1 + buff(model, "expose")))
 end
 

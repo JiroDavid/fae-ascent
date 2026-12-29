@@ -558,6 +558,8 @@ function CombatService.start(_mobs: Folder)
 					return
 				end
 				local model, targetHum = foe.model, foe.hum
+				-- the strength of Rules/Mercy counts only against what the quest hunts
+				local against = Stats.of(character, model:GetAttribute("Kind") :: string?).power
 				if MobService.deflect(model, player, source) then
 					return
 				end
@@ -567,7 +569,7 @@ function CombatService.start(_mobs: Folder)
 				local bonus = Combat.hitBonus(has, isSkill, combo, left)
 				-- a cursed foe takes more from everyone
 				local exposed = 1 + StatusService.get(model, "expose")
-				local damage = math.floor(Combat.damage(id, power, attack, bonus, scale * crit * gain, index) * exposed)
+				local damage = math.floor(Combat.damage(id, against, attack, bonus, scale * crit * gain, index) * exposed)
 				if lifesteal > 0 then
 					local drained = math.min(damage, targetHum.Health) * lifesteal
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)

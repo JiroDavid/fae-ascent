@@ -104,7 +104,7 @@ Keepsakes.belts = {
 }
 
 Keepsakes.tempers = {
-	temper_dew = { 120, 232, 190 },
+	temper_dew = { 96, 224, 104 },
 	temper_lantern = { 255, 190, 90 },
 	temper_lake = { 120, 190, 255 },
 	temper_crucible = { 255, 96, 40 },
