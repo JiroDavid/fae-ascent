@@ -163,18 +163,13 @@ workspace:GetAttributeChangedSignal("LabKneel"):Connect(function()
 			best, bestAt = foe.model, foe.at
 		end
 	end
-	local hum = best and best:FindFirstChildOfClass("Humanoid")
-	if best and hum then
+	if best then
 		local way = (me - bestAt) * Vector3.new(1, 0, 1)
 		way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
 		local at = Vector3.new(bestAt.X, 0, bestAt.Z) + way * (Mobs[kind].radius + 4)
 		char:PivotTo(CFrame.lookAt(Vector3.new(at.X, 4, at.Z), Vector3.new(bestAt.X, 4, bestAt.Z)))
 		MoveGuard.allow(player)
-		hum.Health = math.min(hum.Health, hum.MaxHealth * 0.2)
-		task.wait(0.3)
-		for _ = 1, 30 do
-			MobService.hit(best, player, 0, "heavy", Vector3.new(at.X, bestAt.Y, at.Z))
-		end
+		MobService.labKneel(best, 10, 0.1)
 	end
 	workspace:SetAttribute("LabKneel", nil)
 end)

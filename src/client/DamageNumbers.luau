@@ -91,6 +91,11 @@ local function home(): ScreenGui
 	return new
 end
 
+-- the last blow may take a fraction of health that is left, nobody wants to read that
+local function whole(damage: number): string
+	return tostring(if damage > 0 then math.max(1, math.round(damage)) else 0)
+end
+
 local function sizeFor(damage: number): number
 	return math.min(14 + 4.6 * math.max(damage, 0) ^ 0.33, MAX_SIZE)
 end
@@ -209,7 +214,7 @@ function DamageNumbers.expect(
 	local size = math.clamp(math.max(sizeFor(damage), LEAST[strength] or 0), 14, MAX_SIZE)
 	-- it flies on where the blade went, a little above the cut so the sparks do not cover it
 	local start = at + Vector3.new(0, 1.3, 0) + way * 0.8
-	local new = single(start, tostring(damage), size, colours, strength ~= "light", way * 2.2 + UP)
+	local new = single(start, whole(damage), size, colours, strength ~= "light", way * 2.2 + UP)
 	new.model, new.waits = model, true
 end
 
@@ -239,7 +244,7 @@ function DamageNumbers.show(
 		for _, one in singles do
 			if one.waits and one.model == model then
 				known, one.waits = true, false
-				write(one.figure, tostring(damage))
+				write(one.figure, whole(damage))
 				if crit then
 					paint(one.figure, colours)
 					one.size = math.min(one.size * 1.25, MAX_SIZE)
@@ -253,7 +258,7 @@ function DamageNumbers.show(
 	end
 	if not known then
 		local size = sizeFor(damage) * (if crit then 1.25 elseif mine then 1 else 0.6)
-		single(scatter(position), tostring(damage), math.clamp(size, 16, MAX_SIZE), colours, crit == true, UP)
+		single(scatter(position), whole(damage), math.clamp(size, 16, MAX_SIZE), colours, crit == true, UP)
 	end
 end
 
