@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FinisherMoves = require(Shared.Data.FinisherMoves)
+local MobRigIndex = require(Shared.Data.MobRigIndex)
 local Mobs = require(Shared.Data.Mobs)
 local Races = require(Shared.Data.Races)
 local Features = require(Shared.Features)
@@ -23,9 +24,11 @@ local CameraRules = require(Shared.Rules.CameraRules)
 local Clip = require(Shared.Rules.Clip)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
+local FinisherShot = require(Shared.Rules.FinisherShot)
 local MobClip = require(Shared.Rules.MobClip)
 local Remote = require(Shared.Rules.Remote)
 local Traverse = require(Shared.Rules.Traverse)
+local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
@@ -51,7 +54,7 @@ local KEEP = 0.2
 -- the blade is led to the chest at most this far
 local LEAD = 1.6
 local EASE = 0.2
--- so many others close by, and the full shots from the side wait for another time
+-- so many others close by, and the view stays behind him if it can
 local CROWD = 2
 
 type Clips = { attacker: Clip.Clip?, victim: MobClip.Clip? }
@@ -128,17 +131,9 @@ end
 
 ---------------------------------------------------------------- where the attacker is
 
--- further off from a fat enemy, higher up on a tall one
 local function mark(pair: Pair, t: number): Vector3
-	local entry, data = pair.entry, pair.data
-	local made = Mobs[entry.made]
-	local wider = data.radius - made.radius
-	local travel = entry.travel
-	if not travel then
-		return Vector3.new(0, 0, -(data.radius + entry.gap))
-	end
-	local p = Finisher.along(travel, t)
-	return Vector3.new(p[2], p[3] * data.height / made.height, p[4] - wider)
+	local p = FinisherShot.mark(pair.entry, pair.data, Mobs[pair.entry.made], t)
+	return Vector3.new(p[1], p[2], p[3])
 end
 
 local function stood(pair: Pair): number
@@ -321,11 +316,10 @@ local function Casts(): any
 	return casts
 end
 
--- the other enemies close by as the attacker sees them once he is on his mark
+-- the other enemies close by, in the space of the pair
 type Foe = { at: { number }, radius: number, half: number }
-local function crowd(pair: Pair, root: BasePart): { Foe }
+local function crowd(pair: Pair): { Foe }
 	local out: { Foe } = {}
-	local from = path(pair, pair.entry.beats.meet)
 	local mobs = workspace:FindFirstChild("Mobs")
 	for _, model in if mobs then mobs:GetChildren() else {} do
 		local other = rootOf(model :: Model)
@@ -334,9 +328,9 @@ local function crowd(pair: Pair, root: BasePart): { Foe }
 			other
 			and model ~= pair.model
 			and (not hum or hum.Health > 0)
-			and (other.Position - root.Position).Magnitude < 24
+			and (other.Position - pair.frame.Position).Magnitude < 24
 		then
-			local p = from:PointToObjectSpace(other.Position)
+			local p = pair.frame:PointToObjectSpace(other.Position)
 			local data = Mobs[model:GetAttribute("Kind") :: string]
 			table.insert(out, {
 				at = { p.X, p.Y, p.Z },
@@ -348,50 +342,54 @@ local function crowd(pair: Pair, root: BasePart): { Foe }
 	return out
 end
 
--- nothing may stand between the camera and either chest, so the shots are offered in the order of how good they look.
--- ShoulderCamera.hold turns down what is blocked and what somebody who wants a calm picture should not see
-local function film(pair: Pair, foes: { Foe })
-	local b = pair.entry.beats
-	local time = (b.free - pair.clock) / pair.speed
-	if pair.short then
-		time = (Finisher.when(b, b.free, true) - pair.raw) / pair.speed
+-- a place from which both are seen (Rules/FinisherShot), without a wall in between and, if there is one, without
+-- another enemy in between and with a free way for the camera. Nowhere free: the camera stays where it is
+local function film(pair: Pair)
+	local b, data = pair.entry.beats, pair.data
+	local foes = crowd(pair)
+	local camera = workspace.CurrentCamera
+	local eye = pair.frame:PointToObjectSpace(camera.CFrame.Position)
+	local now = { eye.X, eye.Y, eye.Z }
+	local up = pair.lift + stood(pair)
+	local scene = FinisherShot.scene(b, pair.clips.attacker, function(t)
+		local p = mark(pair, t)
+		return { p.X, p.Y + up, p.Z }
+	end, {
+		stand = data.stand,
+		radius = data.radius,
+		height = data.height,
+		throw = pair.throw,
+		rig = MobRigIndex[pair.model:GetAttribute("Kind") :: string],
+		clip = pair.clips.victim,
+		keys = pair.entry.victim,
+	})
+	local view = camera.ViewportSize
+	-- never across the line between the two when both sides are as good. His right is -x
+	local way = if eye.X > 0 then -1 else 1
+	local shots = FinisherShot.list(scene, view.X / math.max(view.Y, 1), way, #foes >= CROWD)
+	local function world(p: { number }): Vector3
+		return pair.frame * Vector3.new(p[1], p[2], p[3])
 	end
-	-- never across the line between the two when both sides are as good
-	local eye = path(pair, b.meet):PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
-	local side = if eye.X < 0 then -1 else 1
-	local far = pair.data.radius + pair.entry.gap
-	if #foes >= CROWD then
-		-- he has to see what comes, so the view stays behind him, but far enough round to show the blade go in
-		local from, at = Finisher.view(far, pair.data.height, side, function(a, z)
-			local least = math.huge
-			for _, foe in foes do
-				least = math.min(least, CameraRules.between(a, z, foe.at, foe.radius, foe.half))
+	local points = {}
+	for _, moment in scene.marks do
+		table.insert(points, world(moment.heart))
+		table.insert(points, world(moment.chest))
+	end
+	local last = Finisher.when(b, b.free, pair.short)
+	local time = (last - pair.raw) / pair.speed + FinisherShot.EASE
+	for round = 1, 3 do
+		for _, shot in shots do
+			local free = round > 1 or not FinisherShot.crosses(scene, now, shot.from)
+			for _, foe in if round < 3 then foes else {} do
+				for _, moment in scene.marks do
+					free = free
+						and CameraRules.between(shot.from, moment.heart, foe.at, foe.radius, foe.half) > 0
+						and CameraRules.between(shot.from, moment.chest, foe.at, foe.radius, foe.half) > 0
+				end
 			end
-			return least
-		end)
-		if
-			not ShoulderCamera.hold(
-				Vector3.new(from[1], from[2], from[3]),
-				Vector3.new(at[1], at[2], at[3]),
-				time + EASE
-			)
-		then
-			ShoulderCamera.fov(-8)
-		end
-		return
-	end
-	local size = 1 + math.max(0, pair.data.height - 6) * 0.07
-	local look = Vector3.new(0, (pair.data.height - 5) * 0.25, -far * 0.5)
-	for _, from in
-		{
-			Vector3.new(side * 7.5, 1.2, 2.2),
-			Vector3.new(-side * 7.5, 1.2, 2.2),
-			Vector3.new(side * 5.5, -1, -4.5),
-			Vector3.new(side * 3.5, 5.5, 6),
-		}
-	do
-		if ShoulderCamera.hold(look + from * size, look, time + EASE) then
-			return
+			if free and ShoulderCamera.film(world(shot.from), world(shot.look), points, time) then
+				return
+			end
 		end
 	end
 end
@@ -404,13 +402,10 @@ local function effects(pair: Pair, dt: number)
 	local b, t = pair.entry.beats, pair.clock
 	local chest = pair.chest or pair.frame * Vector3.new(0, pair.data.stand, 0)
 	local colour = colourOf(pair.race)
-	if pair.mine and not pair.filmed and pair.confirmed then
-		local foes = crowd(pair, root)
-		-- the view over the shoulder is a short way, it is there before the blade is in
-		if #foes >= CROWD or t >= b.meet then
-			pair.filmed = true
-			film(pair, foes)
-		end
+	if pair.mine and not pair.filmed then
+		-- at once, so the camera is in its place before the blade goes in
+		pair.filmed = true
+		film(pair)
 	end
 	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends
 	local moments = { b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
@@ -786,6 +781,10 @@ function Finishers.start()
 	started = true
 	-- the enemies are drawn by MobView, which asks here for the ones that are held
 	(MobView :: any).pair = Finishers.victim
+	CameraClear.spare = function(model: Model): boolean
+		local pair = byModel[model]
+		return pair ~= nil and pair.ended == nil
+	end
 	local context = Instance.new("InputContext")
 	context.Parent = script
 	local key = Instance.new("InputAction")

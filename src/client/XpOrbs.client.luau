@@ -52,8 +52,6 @@ local SHAPES: { [Kind]: Shape } = {
 	mana = { mesh = "fx_drop", scale = Vector3.one * 0.42, size = Vector3.new(0.36, 0.62, 0.36) },
 	xp = { mesh = "fx_shard", scale = Vector3.new(0.62, 0.46, 0.62), size = Vector3.new(0.2, 0.6, 0.2) },
 }
--- neon brightens whatever it is given, so the part is darker than the colour it should look like
-local NEON = 0.72
 local WORDS: { [Kind]: string } = { health = "HP", mana = "MP", xp = "XP" }
 local HEIGHT: { [Kind]: number } = { xp = 3.4, health = 2.5, mana = 1.6 }
 
@@ -82,11 +80,12 @@ end
 
 local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
 	local colour, shape = COLOURS[kind], SHAPES[kind]
-	local dark = Color3.new():Lerp(colour, NEON)
 	local size = 0.85 + math.random() * 0.3
-	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, dark)
-		or Fx.neon(shape.size * size, CFrame.new(position), dark)
+	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, colour)
+		or Fx.neon(shape.size * size, CFrame.new(position), colour)
 	part.Name = "Orb"
+	-- neon turns moss into lime and amber into lemon, so only the glow round it is light
+	part.Material = Enum.Material.SmoothPlastic
 
 	-- a glow no wider than a hand, so ten in a heap stay ten things
 	local glow = Instance.new("BillboardGui")
@@ -94,7 +93,7 @@ local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: numb
 	local halo = Instance.new("ImageLabel")
 	halo.Size, halo.BackgroundTransparency = UDim2.fromScale(1, 1), 1
 	halo.Image = Fx.TEX.spark
-	halo.ImageColor3, halo.ImageTransparency = colour, 0.6
+	halo.ImageColor3, halo.ImageTransparency = colour, 0.45
 	halo.Parent = glow
 	glow.Parent = part
 

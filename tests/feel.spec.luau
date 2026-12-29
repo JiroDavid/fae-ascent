@@ -147,14 +147,6 @@ return {
 		local a, b, c = Impact.touch({ 0, 0, 0 }, 1, 2, { 0, 0, 0 }, { 0, 0, 0 })
 		assert(a == a and b == b and c == c)
 	end,
-	["a shot has other places to go to and none of them is on top of the body"] = function()
-		local shots = CameraRules.shots({ 6, 2, -5 }, { 0, 0.5, -1 })
-		assert(#shots >= 8 and shots[1][1] == 6 and shots[1][2] == 2 and shots[1][3] == -5)
-		for _, at in shots do
-			local far = math.sqrt(at[1] ^ 2 + (at[2] - 0.5) ^ 2 + (at[3] + 1) ^ 2)
-			assert(far >= CameraRules.NEAREST - 1e-6, far)
-		end
-	end,
 	["a blow is felt from the side it came from"] = function()
 		assert(Flinch.side(0, -5) == "front" and Flinch.side(0, 5) == "back")
 		assert(Flinch.side(5, 1) == "right" and Flinch.side(-5, 1) == "left")

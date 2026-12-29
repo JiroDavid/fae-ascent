@@ -67,38 +67,29 @@ function ShoulderCamera.punch(pitch: number, yaw: number, roll: number)
 	joltSpeed += Vector3.new(pitch, yaw, roll) * 26
 end
 
--- films a big move from a fixed spot around the body (offset from the root, looking at look) and hands back.
--- When something is in the way there it tries the other side, further round, higher and closer (Rules/CameraRules);
--- with nowhere free the camera stays where it is. says whether it films
-type Shot = { offset: CFrame, left: number, length: number }
+-- films a big move from a fixed place in the world and hands back. Whoever asks has chosen the place
+-- (Rules/FinisherShot); says no when a wall is between it and one of the points, or somebody wants a calm picture
+type Shot = { place: CFrame, left: number, length: number }
 local shot: Shot? = nil
 local filming = RaycastParams.new()
 filming.FilterType = Enum.RaycastFilterType.Exclude
 filming.RespectCanCollide = true
 
-local function open(at: Vector3, place: Vector3): boolean
-	local way = place - at
-	-- a little further than the place itself, or the lens would touch the wall
-	return workspace:Raycast(at, way + way.Unit * 1.2, filming) == nil
-end
-
-function ShoulderCamera.hold(from: Vector3, look: Vector3, time: number): boolean
+function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, time: number): boolean
 	local char = Players.LocalPlayer.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not char or not root or not root:IsA("BasePart") or ShoulderCamera.steady() then
+	if not char or ShoulderCamera.steady() then
 		return false
 	end
 	filming.FilterDescendantsInstances = CameraClear.bodies(char)
-	local target = root.CFrame * look
-	for _, at in CameraRules.shots({ from.X, from.Y, from.Z }, { look.X, look.Y, look.Z }) do
-		local offset = Vector3.new(at[1], at[2], at[3])
-		local place = root.CFrame * offset
-		if open(target, place) and open(root.Position + Vector3.new(0, 1, 0), place) then
-			shot = { offset = CFrame.lookAt(offset, look), left = time, length = time }
-			return true
+	for _, point in points do
+		local way = from - point
+		-- a little further than the place itself, or the lens would touch the wall
+		if workspace:Raycast(point, way + way.Unit * 1.2, filming) then
+			return false
 		end
 	end
-	return false
+	shot = { place = CFrame.lookAt(from, look), left = time, length = time }
+	return true
 end
 function ShoulderCamera.release()
 	if shot then
@@ -346,8 +337,6 @@ function ShoulderCamera.start()
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
 			end
 		end
-		CameraClear.step(dt, camera.CFrame.Position, char :: Model, { head, root.Position })
-
 		viewGoal *= math.exp(-dt * 9)
 		view += (viewGoal - view) * math.min(1, dt * 40)
 		local shown = if steady then 0 else math.clamp(view + AIM_FOV * aim, -12, 10)
@@ -384,9 +373,11 @@ function ShoulderCamera.start()
 			camera.CFrame *= CFrame.Angles(math.rad(turned.X), math.rad(turned.Y), math.rad(turned.Z))
 			if film then
 				local x = math.clamp(math.min(film.left, film.length - film.left) / EASE, 0, 1)
-				camera.CFrame = camera.CFrame:Lerp(root.CFrame * film.offset, x * x * (3 - 2 * x))
+				camera.CFrame = camera.CFrame:Lerp(film.place, x * x * (3 - 2 * x))
 			end
 		end
+		-- from where it is really seen, a filmed shot has other things in its way
+		CameraClear.step(dt, camera.CFrame.Position, char :: Model, { head, root.Position })
 	end)
 end
 

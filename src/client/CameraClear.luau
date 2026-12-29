@@ -100,6 +100,9 @@ type Foe = {
 	root: BasePart,
 	size: Vector3,
 	parts: { BasePart },
+	-- the outlines drawn round it, and those that were put out with it
+	lines: { Highlight },
+	out: { [Highlight]: boolean },
 	fresh: number,
 	at: Vector3,
 	velocity: Vector3,
@@ -108,6 +111,10 @@ type Foe = {
 	now: number,
 }
 local foes: { [Model]: Foe } = {}
+-- somebody who has to be seen whatever he stands in front of: the victim of a finisher (client/Finishers)
+CameraClear.spare = function(_: Model): boolean
+	return false
+end
 -- how much enemies crowd the camera, 0 to 1. ShoulderCamera goes up and aside for it
 CameraClear.crowd = 0
 
@@ -134,6 +141,8 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 					root = root,
 					size = Vector3.zero,
 					parts = {},
+					lines = {},
+					out = {},
 					fresh = -math.huge,
 					at = at,
 					velocity = Vector3.zero,
@@ -143,13 +152,16 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 				}
 				foes[model] = f
 			end
-			if now - f.fresh > 0.5 then
+			if now - f.fresh > (if f.hidden then 0.1 else 0.5) then
 				-- bodies are built late and change what they wear
 				f.fresh, f.size = now, model:GetExtentsSize()
 				table.clear(f.parts)
+				table.clear(f.lines)
 				for _, part in model:GetDescendants() do
 					if part:IsA("BasePart") then
 						table.insert(f.parts, part)
+					elseif part:IsA("Highlight") then
+						table.insert(f.lines, part)
 					end
 				end
 			end
@@ -165,7 +177,10 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 				local place = at + f.velocity * CameraRules.AHEAD * t
 				gap = math.min(gap, CameraRules.between(numbers(eye), numbers(body), numbers(place), radius, half))
 			end
-			if gap < CameraRules.ENTER then
+			if CameraClear.spare(model :: Model) then
+				-- solid at once, or the blow would land on a shadow
+				f.hidden, f.til, f.now = false, 0, math.min(f.now, 0.3)
+			elseif gap < CameraRules.ENTER then
 				f.hidden, f.til = true, now + CameraRules.STAY
 			elseif gap > CameraRules.LEAVE and now > f.til then
 				f.hidden = false
@@ -193,6 +208,20 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 		f.now = if goal > f.now then math.min(goal, f.now + dt / 0.07) else math.max(goal, f.now - dt / 0.25)
 		for _, part in f.parts do
 			part.LocalTransparencyModifier = f.now
+		end
+		-- an outline goes with the body it is drawn round, or it hangs in the air by itself
+		local empty = f.now > 0.4
+		if empty then
+			for _, line in f.lines do
+				if line.Enabled then
+					line.Enabled, f.out[line] = false, true
+				end
+			end
+		elseif next(f.out) then
+			for line in f.out do
+				line.Enabled = true
+			end
+			table.clear(f.out)
 		end
 	end
 end
