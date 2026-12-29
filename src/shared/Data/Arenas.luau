@@ -95,12 +95,16 @@ Arenas.list = {
 
 Arenas.homes = {
 	-- a spring at the brink that jelly has filled, with every blade thrown in for luck
-	slime = { kits = { HomeSlime = { model = 0, map = 0 } }, glow = { 104, 226, 190 }, hidden = {} },
+	slime = {
+		kits = { HomeSlime = { model = 120440990970107, map = 102377924486232 } },
+		glow = { 104, 226, 190 },
+		hidden = {},
+	},
 	-- a wallow under an uprooted tree, trunks rubbed bare, shields it ran down
-	boar = { kits = { HomeBoar = { model = 0, map = 0 } }, hidden = {} },
+	boar = { kits = { HomeBoar = { model = 133377419565312, map = 111350873793515 } }, hidden = {} },
 	-- a den under fallen waystones, blades carried home
 	wolf = {
-		kits = { HomeWolf = { model = 0, map = 0 } },
+		kits = { HomeWolf = { model = 130697431218639, map = 112112339430584 } },
 		glow = { 95, 224, 220 },
 		hidden = {
 			{ "Flora", "EBushE", -5973.8, -684.2 },
@@ -108,11 +112,14 @@ Arenas.homes = {
 		},
 	},
 	-- a sunken cart of helmets, each a flowerpot by now, among pitcher plants
-	spitter = { kits = { HomeSpitter = { model = 0, map = 0 } }, hidden = {} },
+	spitter = { kits = { HomeSpitter = { model = 110406943752302, map = 74612778166300 } }, hidden = {} },
 	-- dead birches hung with blades, and somebody who waits
-	wendigo = { kits = { HomeWendigo = { model = 0, map = 0 } }, hidden = {} },
+	wendigo = { kits = { HomeWendigo = { model = 137195265335850, map = 81434460667848 } }, hidden = {} },
 	-- a camp behind stakes: drum, banner, a rack of clubs
-	oni = { kits = { HomeOni = { model = 0, map = 0 } }, hidden = { { "Flora", "EGrass", -6687.2, 138.8 } } },
+	oni = {
+		kits = { HomeOni = { model = 86027157003504, map = 79804566520426 } },
+		hidden = { { "Flora", "EGrass", -6687.2, 138.8 } },
+	},
 } :: { [string]: Home }
 
 return Arenas
