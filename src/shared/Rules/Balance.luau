@@ -142,7 +142,7 @@ function Balance.combo(race: string): number
 	local total, time = 0, 0
 	for _, id in KitIndex.kits[race].combo do
 		total += Moves[id].multiplier
-		time += Combat.open(id)
+		time += Combat.open(id) / Combat.pace(id)
 	end
 	return total / time
 end

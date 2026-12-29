@@ -87,7 +87,7 @@ return {
 			for _, a in UNEVEN do
 				for _, b in UNEVEN do
 					local used, chain, sent = {}, nil :: { step: number, til: number }?, 0
-					local late = 0
+					local late, due = 0, 0
 					for step, id in kit.combo do
 						local at = sent + 0.1 + late
 						assert(Combat.begin(used, id, at, 0, JITTER, 0, 1), `{race} {id} came too early`)
@@ -96,13 +96,16 @@ return {
 						assert(follows, `{race} {id} does not follow`)
 						chain = { step = step, til = at + Moves[id].duration + 1.2 }
 						local times, struck = Combat.hitTimes(id), {}
-						local free = math.min(Combat.cancel(id), times[#times] + 0.1)
-						local t = free + a - late
+						-- t is in the time of the move, the rest on the clock: a heavy weapon runs slower
+						local pace = Combat.pace(id)
+						local free = math.min(Combat.cancel(id), times[#times] + 0.1) / pace
+						local t = (free + a - late) * pace
 						for i, hit in times do
 							struck[i] = hit <= t or nil
 						end
 						assert(not (Combat.interrupt(id, t, struck, JITTER)), `{race} {id} was dropped`)
-						sent += math.max(free + Dodge.EXIT, Combat.open(id) - 0.05)
+						due = math.max(sent, due) + Combat.open(id) / pace
+						sent = math.max(sent + free + Dodge.EXIT, due)
 						late = b
 					end
 				end

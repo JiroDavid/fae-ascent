@@ -84,8 +84,17 @@ local LANES: { [string]: { Lane } } = {
 	},
 	-- only the head of the hammer moves the air
 	forgekin = {
-		{ at = 0.72, wide = 0.5, clear = 0.5, tone = -0.3, glow = 0.35 },
-		{ at = 0.96, wide = 0.16, clear = 0.1, tone = 0.5, glow = 0.8, edge = true },
+		{ at = 0.74, wide = 0.5, clear = 0.55, tone = 0, glow = 0.15, colour = Color3.fromRGB(92, 100, 118) },
+		{ at = 0.86, wide = 0.3, clear = 0.3, tone = 0, glow = 0.35, colour = Color3.fromRGB(196, 206, 222) },
+		{
+			at = 0.97,
+			wide = 0.07,
+			clear = 0,
+			tone = 0,
+			glow = 0.85,
+			edge = true,
+			colour = Color3.fromRGB(255, 204, 120),
+		},
 	},
 }
 LANES.other = LANES.terran
@@ -98,7 +107,9 @@ local ROWS = 64
 -- degrees it turned or studs its tip went. mine, others
 local FINE, TURNED, GONE = { 1 / 480, 1 / 240 }, { 7, 14 }, { 3.3, 6.6 }
 -- how slowly the ribbon of a heavy weapon goes out, 1 is BladePath.LIFE
-local LINGER: { [string]: number } = { cindren = 0.5 }
+local LINGER: { [string]: number } = { cindren = 0.5, forgekin = 0.55 }
+-- what flies off the weapon: flames with embers, or only sparks
+local BURNS: { [string]: string } = { cindren = "fire", forgekin = "sparks" }
 -- soft at both sides (SkillFx.TEX.brush), so a lane is laid on wider than it looks
 local BRUSH, SOFT = "rbxassetid://136086340894632", 1.4
 
@@ -125,7 +136,7 @@ export type Ribbon = {
 	strength: number,
 	linger: number,
 	-- leaves fire behind it
-	burns: boolean,
+	burns: string?,
 	mine: boolean,
 	-- a smith's temper has a hue of its own, so the colours of the race step back
 	own: boolean,
@@ -188,7 +199,7 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
 		loud = if mine then 1 else 0,
 		strength = 1,
 		linger = LINGER[race or ""] or 1,
-		burns = race == "cindren",
+		burns = BURNS[race or ""],
 		mine = mine,
 		own = typeof(hue) == "Color3",
 		burnt = 0,
@@ -205,7 +216,7 @@ end
 local FIRES = 28
 local fires: { { at: Attachment, flame: ParticleEmitter, ember: ParticleEmitter } } = {}
 local turnOf = 0
-local function burn(place: Vector3, way: Vector3, size: number)
+local function burn(place: Vector3, way: Vector3, size: number, flames: boolean)
 	turnOf = turnOf % FIRES + 1
 	local fire = fires[turnOf]
 	if not fire or not fire.at:IsDescendantOf(workspace) then
@@ -234,8 +245,10 @@ local function burn(place: Vector3, way: Vector3, size: number)
 	fire.flame.Orientation, fire.flame.Rotation = Enum.ParticleOrientation.FacingCamera, NumberRange.new(0, 360)
 	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
 	fire.flame.TimeScale, fire.ember.TimeScale = pace, pace
-	fire.flame:Emit(1)
-	fire.ember:Emit(1)
+	if flames then
+		fire.flame:Emit(1)
+	end
+	fire.ember:Emit(if flames then 1 else 2)
 end
 
 local function add(ribbon: Ribbon, at: CFrame, size: number, age: number, speed: number)
@@ -357,7 +370,8 @@ function BladeTrail.feed(ribbon: Ribbon, f: Feed)
 							burn(
 								place.Position,
 								(point - kept.tip).Unit,
-								(0.7 + 1.1 * math.random()) * (0.6 + 1.2 * along)
+								(0.7 + 1.1 * math.random()) * (0.6 + 1.2 * along),
+								ribbon.burns == "fire"
 							)
 						end
 					end

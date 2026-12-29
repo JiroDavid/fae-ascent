@@ -116,7 +116,7 @@ function Weapon.feel(id: string): { hit: number, pace: number, range: number }
 	for _, moveId in combo do
 		local move = Moves[moveId]
 		total += move.multiplier
-		time += Combat.open(moveId)
+		time += Combat.open(moveId) / Combat.pace(moveId)
 		range = math.max(range, (if move.bolt then move.bolt.reach else move.range) * (1 + Weapon.reach(id)))
 	end
 	return { hit = total / #combo, pace = #combo / time, range = range }

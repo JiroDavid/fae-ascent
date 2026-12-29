@@ -128,6 +128,8 @@ local BUFFER = 0.6
 local waiting: { slot: string, til: number }? = nil
 -- when the server lets the next move begin (os.clock), for a swing whose recovery a roll cut short
 local serverBusy = 0
+-- when the server is through with the last swing: it counts an early one from when it was due
+local serverDue = 0
 -- the click kept during a roll or a stagger is forgotten after this moment
 local queuedTil = 0
 local cutSeen: number? = nil
@@ -614,7 +616,8 @@ local function play(name: string, stage: number?): boolean
 	ChargeFx.stop()
 	local times = CombatRules.strikes(id)
 	-- a little early is fine, CombatService allows for an uneven connection
-	serverBusy = os.clock() + CombatRules.open(id) / pace - 0.05
+	serverDue = math.max(os.clock(), serverDue) + CombatRules.open(id) / pace
+	serverBusy = serverDue
 	current = {
 		move = move,
 		stage = stage or 0,
@@ -912,7 +915,7 @@ local function frame(dt: number)
 		rig, rigOf, stance, charge, link = nil, char, nil, nil, nil
 		ChargeFx.stop()
 		AimMode.drop()
-		serverBusy = 0
+		serverBusy, serverDue = 0, 0
 		mover = Locomotion.new()
 		char.DescendantAdded:Connect(function(d)
 			-- a new race or outfit swaps the joints for new ones

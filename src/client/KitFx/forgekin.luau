@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent
+local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
@@ -318,9 +319,32 @@ local function stones(c: Context, at: CFrame, count: number, far: number, high: 
 	end
 end
 
+local function ownSwing(c: Context): boolean
+	return c.char:GetAttribute("Body6") ~= nil and c.move.clip ~= nil and string.sub(c.move.clip, 1, 2) == "m1"
+end
+
+-- the floor where the blow is meant to land, or under the head when the block body swings
+local function landing(c: Context, x: number, z: number): CFrame
+	if ownSwing(c) then
+		local at = c.cf:PointToObjectSpace(c.tip())
+		return ground(c, at.X, at.Z)
+	end
+	return ground(c, x, z)
+end
+
+-- the head as it goes through somebody: -Z is the way it travels
+local function passing(c: Context): CFrame
+	local tip = c.tip()
+	return CFrame.lookAlong(tip, BladeTrail.way(c.char) or c.cf.LookVector)
+end
+
 -- the way of the head through the air: a broad steel band with a hot edge. cf: -Z is where the head is on contact,
 -- X is the way it is going
 local function sweep(c: Context, cf: CFrame, radius: number, width: number, time: number, edge: Color3?)
+	-- the block body swings its own way, and its ribbon is drawn from the real hammer
+	if ownSwing(c) then
+		return
+	end
 	Fx.slash(cf, {
 		radius = radius * (1 + c.reach),
 		width = width,
@@ -396,7 +420,7 @@ end
 
 -- 1: straight down on the floor in front, on the right
 function forgekin.anvil(c: Context)
-	local at = ground(c, 4, -4)
+	local at = landing(c, 4, -4)
 	sweep(
 		c,
 		along(c, Vector3.new(1.5, 0.2, -1.2), Vector3.new(0.45, -0.45, -0.77), Vector3.new(0.1, -0.85, 0.45)),
@@ -408,12 +432,20 @@ function forgekin.anvil(c: Context)
 	ring(c, at, 6 * (1 + c.reach), 0.4)
 	crack(c, at * CFrame.Angles(0, rad(-25), 0), 3.4, 2.6, 0.5)
 	dust(c, at, 5, 3, 2)
+	if ownSwing(c) then
+		stones(c, at, 5, 5, 3.5, 0.8)
+	end
 end
 
 -- 2: flat, from left to right, at the height of the chest
 function forgekin.ricochet(c: Context)
 	local cf = along(c, Vector3.new(0.2, 0.4, -0.8), Vector3.new(-0.1, 0.08, -1), Vector3.new(1, -0.1, -0.1))
 	sweep(c, cf, 7.4, 3, 0.3)
+	if ownSwing(c) then
+		grind(c, passing(c), 30, 58, 18, 1.2)
+		dust(c, landing(c, 0, -5), 5, 2.6, 2)
+		return
+	end
 	grind(c, c.cf * CFrame.new(-1.6, 0.9, -6) * CFrame.Angles(rad(8), rad(-55), 0), 22, 52, 14)
 	local n = many(c, 3)
 	for i = 1, n do
@@ -449,6 +481,16 @@ end
 function forgekin.bellows(c: Context)
 	local cf = along(c, Vector3.new(0.8, -0.2, -0.9), Vector3.new(0.45, 0.05, -0.9), Vector3.new(-0.5, 0.85, -0.2))
 	sweep(c, cf, 6.8, 2.8, 0.32)
+	if ownSwing(c) then
+		local head = passing(c)
+		grind(c, head, 30, 62, 16, 1.2)
+		for i = 0, 2 do
+			later(c, i * 0.03, function()
+				steam(c, passing(c), 3, 30 - i * 5, 2.2)
+			end)
+		end
+		return
+	end
 	local at = ground(c, 1.8, -5.5)
 	for i = 0, 2 do
 		later(c, i * 0.04, function()
@@ -462,6 +504,15 @@ end
 -- 4: two raps, the second one means it
 function forgekin.tang(c: Context)
 	local second = c.index >= 2
+	if ownSwing(c) then
+		local head = passing(c)
+		local size = if second then 1.5 else 1
+		grind(c, head, if second then 34 else 20, 62, 20, size)
+		Fx.halo(head * CFrame.Angles(rad(90), 0, 0), 1.5 * size, 0.4, SPARK, 0.24, 0.35)
+		light(c, head.Position, SPARK, 8 * size, 0.2)
+		ring(c, ground(c, 0, 0), if second then 7 else 4.5, 0.4, SILVER)
+		return
+	end
 	local at = if second then ground(c, 5, -2.8) else ground(c, -3.2, -4.8)
 	local size = if second then 3.4 else 2
 	local lean = if second then 0.8 else -0.6
@@ -546,6 +597,22 @@ end
 
 -- 5: once round and out to the left, nothing stays standing
 function forgekin.kicker(c: Context)
+	if ownSwing(c) then
+		local at = landing(c, 0, -6)
+		clang(c, at, 5)
+		ring(c, at, 11 * (1 + c.reach), 0.5)
+		later(c, 0.07, function()
+			ring(c, at, 14 * (1 + c.reach), 0.5, SILVER)
+		end)
+		for i = 1, 6 do
+			crack(c, at * CFrame.Angles(0, rad(i * 60 + 20), 0) * CFrame.new(0, 0, -3), 4.2, 2, 0.8)
+		end
+		stones(c, at, 9, 8, 6, 1.1)
+		gears(c, at, 5, 6, 5, 0.8)
+		dust(c, at, 12, 5, 5)
+		light(c, at.Position + UP * 2, HOT, 14, 0.35)
+		return
+	end
 	local cf = along(c, Vector3.new(0, 0, -0.6), Vector3.new(-0.37, 0, -0.93), Vector3.new(-0.93, 0.12, 0.37))
 	sweep(c, cf, 8.4, 3.8, 0.36, HOT)
 	later(c, 0.04, function()

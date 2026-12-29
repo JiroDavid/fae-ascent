@@ -76,7 +76,7 @@ return {
 		forgekin_m1_1 = {
 			name = "Anvil",
 			clip = "m1_1",
-			multiplier = 2.8,
+			multiplier = 3.2,
 			range = 12.5,
 			shape = { kind = "arc" },
 			legs = "walk",
@@ -92,8 +92,8 @@ return {
 				{
 					at = "hit1",
 					fx = "anvil",
-					shake = 0.3,
-					stop = 0.08,
+					shake = 0.5,
+					stop = 0.13,
 					punch = { -0.9, 1.4, 0.6 },
 					pitch = 0.72,
 					sound = "impact",
@@ -106,7 +106,7 @@ return {
 		forgekin_m1_2 = {
 			name = "Ricochet",
 			clip = "m1_2",
-			multiplier = 2.7,
+			multiplier = 3.1,
 			range = 12.5,
 			shape = { kind = "arc" },
 			legs = "walk",
@@ -123,8 +123,8 @@ return {
 				{
 					at = "hit1",
 					fx = "ricochet",
-					shake = 0.25,
-					stop = 0.07,
+					shake = 0.4,
+					stop = 0.1,
 					punch = { 0, -1.5, -0.8 },
 					pitch = 0.95,
 					sound = "impact",
@@ -136,7 +136,7 @@ return {
 		forgekin_m1_3 = {
 			name = "Bellows",
 			clip = "m1_3",
-			multiplier = 3.1,
+			multiplier = 3.5,
 			range = 12.5,
 			shape = { kind = "arc" },
 			legs = "walk",
@@ -154,8 +154,8 @@ return {
 				{
 					at = "hit1",
 					fx = "bellows",
-					shake = 0.28,
-					stop = 0.07,
+					shake = 0.42,
+					stop = 0.11,
 					punch = { 1.3, 0.6, 0.6 },
 					pitch = 0.85,
 					sound = "impact",
@@ -167,7 +167,7 @@ return {
 		forgekin_m1_4 = {
 			name = "Ting, Tang",
 			clip = "m1_4",
-			multiplier = 3.6,
+			multiplier = 4.1,
 			range = 12.5,
 			shape = { kind = "sphere" },
 			legs = "clip",
@@ -184,8 +184,8 @@ return {
 				{
 					at = "hit1",
 					fx = "tang",
-					shake = 0.2,
-					stop = 0.04,
+					shake = 0.32,
+					stop = 0.07,
 					punch = { -0.5, -0.7, -0.5 },
 					sound = "chime",
 					pitch = 1.05,
@@ -195,8 +195,8 @@ return {
 				{
 					at = "hit2",
 					fx = "tang",
-					shake = 0.32,
-					stop = 0.08,
+					shake = 0.5,
+					stop = 0.13,
 					punch = { -1.1, 1, 0.8 },
 					sound = "chime",
 					pitch = 0.66,
@@ -209,7 +209,7 @@ return {
 		forgekin_m1_5 = {
 			name = "Kicker",
 			clip = "m1_5",
-			multiplier = 4.8,
+			multiplier = 5.5,
 			range = 14,
 			shape = { kind = "sphere" },
 			legs = "clip",
@@ -229,8 +229,8 @@ return {
 				{
 					at = "hit1",
 					fx = "kicker",
-					shake = 0.45,
-					stop = 0.11,
+					shake = 0.8,
+					stop = 0.19,
 					fov = 3,
 					punch = { 0, 2.2, 1.4 },
 					pitch = 0.6,

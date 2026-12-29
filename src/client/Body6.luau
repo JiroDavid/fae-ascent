@@ -10,7 +10,10 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
-local Clips6 = require(Shared.Data.Clips6)
+local Clips6: { [string]: any } = table.clone(require(Shared.Data.Clips6))
+for name, clip in require(Shared.Data.Clips6Forgekin) do
+	Clips6[name] = clip
+end
 
 type Turns = { [string]: CFrame }
 type Joint = { instance: any, c0: CFrame, c1: CFrame }
@@ -66,9 +69,16 @@ local WALKED, STRIDE = 9, 14
 -- the weapons that have clips of their own for standing, walking and sprinting. acts are played in turn after some quiet
 local OWN: { [string]: { idle: string, walk: string?, sprint: string?, acts: { string }? } } = {
 	greatsword = { idle = "idle", walk = "walk", sprint = "sprint" },
+	hammer = { idle = "forgekin_idle", walk = "forgekin_walk", sprint = "forgekin_sprint" },
 	daggers = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
 }
-local CASTS: { [string]: boolean } = { cindren = true }
+-- the races whose moves are drawn for this body, and what their clips are called before the name of the move
+local CASTS: { [string]: string } = { cindren = "", forgekin = "forgekin_" }
+local function clipOf(race: string?, name: string?): string?
+	local before = CASTS[race or ""]
+	local full = if before and name then before .. name else nil
+	return if full and Clips6[full] then full else nil
+end
 local QUIET, BETWEEN = 3, 4
 -- faster than any walk
 local RUNS = 24
@@ -464,8 +474,9 @@ end
 -- a move of a kit is at this second of its clip. own: 0 leaves the legs to under
 function Body6.cast(rig: any, race: string?, name: string?, t: number, own: number, under: Turns?)
 	local body = bodyOf(rig)
-	if body and race and CASTS[race] and Body6.has(name) then
-		body.cast = { name = name :: string, time = t, own = own, under = under }
+	local clip = clipOf(race, name)
+	if body and clip then
+		body.cast = { name = clip, time = t, own = own, under = under }
 	end
 end
 
@@ -498,11 +509,8 @@ function Body6.blade(rig: any, turns: Turns, race: string?, name: string?, t: nu
 	if not bodyOf(rig) then
 		return nil
 	end
-	local pose = if race
-			and CASTS[race]
-			and Body6.has(name)
-		then Body6.sample(name :: string, t)
-		else Body6.convert(turns)
+	local clip = clipOf(race, name)
+	local pose = if clip then Body6.sample(clip, t) else Body6.convert(turns)
 	return weapon(pose, if left then "LW" else "RW")
 end
 

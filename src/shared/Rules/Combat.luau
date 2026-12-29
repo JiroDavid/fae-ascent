@@ -186,9 +186,12 @@ end
 
 -- haste makes the plain combo swing faster, 0.25 is a quarter faster; skills keep their own pace
 -- speed is the slow motion of the lab, for everything alike
+-- a heavy weapon swings slower, by the race it belongs to
+local WEIGHT: { [string]: number } = { forgekin = 0.88 }
 function Combat.pace(moveId: string, haste: number?, speed: number?): number
 	local move = Moves[moveId]
-	return (if move and move.mana == nil then 1 + math.max(0, haste or 0) else 1) * (speed or 1)
+	local own = if move and move.mana == nil then (1 + math.max(0, haste or 0)) * (WEIGHT[move.kit or ""] or 1) else 1
+	return own * (speed or 1)
 end
 
 -- starts a move unless it is cooling down or another one is still swinging
