@@ -1,5 +1,5 @@
 --!strict
--- every weapon and item built from simple pieces, so no uploaded models are needed
+-- every weapon built from simple pieces, for a place without the uploaded models. Other items: Data/ItemMeshes
 -- weapon space: the hand is at 0, the tip points to -z, the blade is wide along y
 -- size and at are studs, turn is degrees; paint is a key of PAINT or one of wood or any colour
 export type Piece = {
@@ -21,20 +21,6 @@ local PAINT: { [string]: { [string]: { number } } } = {
 		water = { 92, 190, 255 },
 		string = { 236, 226, 200 },
 		hole = { 40, 26, 22 },
-		slime = { 110, 220, 130 },
-		shine = { 235, 255, 240 },
-		copper = { 196, 112, 62 },
-		rock = { 96, 92, 100 },
-		carrot = { 255, 140, 40 },
-		leaf = { 84, 170, 72 },
-		fish = { 120, 180, 220 },
-		fin = { 74, 124, 176 },
-		eye = { 24, 26, 34 },
-		paper = { 244, 232, 204 },
-		fold = { 206, 188, 150 },
-		wax = { 200, 52, 48 },
-		stone = { 78, 74, 96 },
-		ember = { 190, 120, 255 },
 	},
 }
 
@@ -167,58 +153,4 @@ local weapons: { [string]: Look } = {
 	},
 }
 
-local items: { [string]: Look } = {
-	slime_gel = {
-		pieces = {
-			{ size = { 2, 1.6, 2.2 }, at = { 0, 0, 0 }, paint = "slime", shape = "Ball" },
-			{ size = { 1.2, 1, 1.2 }, at = { 0, 0.4, -1.1 }, paint = "slime", shape = "Ball" },
-			{ size = { 0.4, 0.4, 0.5 }, at = { 0.8, 0.5, 0.2 }, paint = "shine", shape = "Ball" },
-		},
-	},
-	copper_ore = {
-		pieces = {
-			{ size = { 1.6, 1.8, 1.8 }, at = { 0, 0, 0 }, turn = { 25, 20, 15 }, paint = "rock" },
-			{ size = { 1.2, 1.2, 1.2 }, at = { 0.2, -0.5, -1 }, turn = { 10, 40, 30 }, paint = "rock" },
-			{ size = { 0.6, 0.7, 0.7 }, at = { 0.8, 0.4, 0 }, turn = { 45, 10, 0 }, paint = "copper" },
-			{ size = { 0.5, 0.5, 0.5 }, at = { 0.7, -0.4, -0.9 }, turn = { 30, 0, 45 }, paint = "copper" },
-			{ size = { 0.5, 0.4, 0.6 }, at = { 0.8, -0.5, 0.5 }, turn = { 10, 0, 20 }, paint = "copper" },
-		},
-	},
-	carrot = {
-		pieces = {
-			rod(0.9, 0.9, 0.3, "carrot"),
-			rod(0.8, 0.7, -0.5, "carrot"),
-			rod(0.8, 0.45, -1.2, "carrot"),
-			rod(0.7, 0.22, -1.9, "carrot"),
-			{ size = { 0.2, 0.3, 1.2 }, at = { 0, 0, -1.3 }, paint = "leaf" },
-			{ size = { 0.2, 0.3, 1.1 }, at = { 0, 0.35, -1.2 }, turn = { 35, 0, 0 }, paint = "leaf" },
-			{ size = { 0.2, 0.3, 1.1 }, at = { 0, -0.35, -1.2 }, turn = { -35, 0, 0 }, paint = "leaf" },
-		},
-	},
-	river_fish = {
-		pieces = {
-			{ size = { 0.7, 1.3, 2.6 }, at = { 0, 0, 0 }, paint = "fish", shape = "Ball" },
-			{ size = { 0.16, 0.8, 0.8 }, at = { 0, 0, 1.5 }, turn = { 45, 0, 0 }, paint = "fin" },
-			{ size = { 0.14, 0.6, 0.6 }, at = { 0, 0.55, 0.1 }, turn = { 45, 0, 0 }, paint = "fin" },
-			{ size = { 0.2, 0.24, 0.24 }, at = { 0.26, 0.15, -0.85 }, paint = "eye", shape = "Ball" },
-		},
-	},
-	pip_letter = {
-		pieces = {
-			{ size = { 0.1, 1.8, 2.6 }, at = { 0, 0, 0 }, paint = "paper" },
-			{ size = { 0.12, 0.08, 1.6 }, at = { 0.02, 0.42, -0.62 }, turn = { -35, 0, 0 }, paint = "fold" },
-			{ size = { 0.12, 0.08, 1.6 }, at = { 0.02, 0.42, 0.62 }, turn = { 35, 0, 0 }, paint = "fold" },
-			{ size = { 0.2, 0.55, 0.55 }, at = { 0.05, 0, 0 }, paint = "wax", shape = "Cylinder" },
-		},
-	},
-	gate_shard = {
-		pieces = {
-			{ size = { 0.7, 1, 2.2 }, at = { 0, 0, 0 }, turn = { 8, 0, 20 }, paint = "stone" },
-			{ size = { 0.6, 0.7, 0.7 }, at = { 0, 0.1, -1.1 }, turn = { 45, 0, 20 }, paint = "stone" },
-			{ size = { 0.5, 0.6, 1.2 }, at = { 0, -0.5, 0.5 }, turn = { -15, 0, 10 }, paint = "stone" },
-			{ size = { 0.76, 0.12, 1.6 }, at = { 0, 0, -0.1 }, turn = { 20, 0, 20 }, paint = "ember" },
-		},
-	},
-}
-
-return { PAINT = PAINT, weapons = weapons, items = items }
+return { PAINT = PAINT, weapons = weapons }

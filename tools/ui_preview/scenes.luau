@@ -204,6 +204,9 @@ screen("bag_looks", "Bag", function(stage)
 end, function(p)
 	p.inventory.belt_lantern, p.inventory.outfit_bridge, p.inventory.temper_dew = 1, 1, 1
 end)
+screen("bag_empty", "Bag", function(stage)
+	stage.tap("Looks")
+end)
 screen("skills", "Skills")
 screen("skill_pick", "Skills", function(stage)
 	for id, skill in stage.shared("Data/Skills") do

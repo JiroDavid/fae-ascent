@@ -1,7 +1,9 @@
 --!strict
--- turns a look into parts, for the player's hand on the server and for pictures in the bag
+-- turns a look into parts, for the player's hand on the server and for pictures in the bag.
+-- everything that is not a weapon is one mesh out of art/items: ItemModel.prop
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ItemMeshes = require(script.Parent.Data.ItemMeshes)
 local Items = require(script.Parent.Data.Items)
 local Looks = require(script.Parent.Data.Looks)
 local WeaponMeshes = require(script.Parent.Data.WeaponMeshes)
@@ -18,7 +20,16 @@ local ItemModel = {}
 
 function ItemModel.look(id: string): Looks.Look?
 	local item = Items[id]
-	return item and (if item.weaponType then Looks.weapons[item.weaponType] else Looks.items[id])
+	return item and item.weaponType and Looks.weapons[item.weaponType]
+end
+
+-- the model of a material, a meal, a drink or a story item, nil until the server has put it there (ItemAssets).
+-- it looks to -z and is about 2.2 studs long
+function ItemModel.prop(id: string): MeshPart?
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local folder = meshes and meshes:FindFirstChild("Items")
+	local source = folder and ItemMeshes.size[id] and folder:FindFirstChild(id)
+	return if source and source:IsA("MeshPart") then source:Clone() else nil
 end
 
 local function finish(paint: string): Enum.Material
@@ -94,7 +105,10 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 					part.TextureID = entry.texture
 				end
 			end
-			table.insert(out, { part = part, offset = GRIP * CFrame.new(entry.at[1], entry.at[2], entry.at[3]), left = left })
+			table.insert(
+				out,
+				{ part = part, offset = GRIP * CFrame.new(entry.at[1], entry.at[2], entry.at[3]), left = left }
+			)
 		end
 	end
 	return out

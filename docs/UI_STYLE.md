@@ -159,7 +159,7 @@ on again after everything is learned starts over. Whoever already had a level or
 - `TopLine.step(caps, text, learned)` is the line of the first steps, `nil` takes it away.
 - `TopLine.objective(text, finished)`, `TopLine.say(text, colour, seconds)`, `TopLine.fight(on)`.
 - `Rows.add(list, order, row)` for anything with a name, a line and one button. `ItemPicture` for models of items:
-  a weapon, an outfit or belt piece on the player's own body, a temper on the weapon in his hand. Lists show still pictures;
+  a mesh of `art/items` for materials, meals, drinks and story items (docs/ITEMS.md), a weapon, an outfit or belt piece on the player's own body, a temper on the weapon in his hand. Lists show still pictures;
   only the selected item gets `turns = true`, and a new one stops the one before it. Armour has no model yet, so it keeps its glyph.
 - A row with `pick` opens on a press (`open`): large picture, all of its text. What a thing costs is never cut off, open or not.
 - `SkillBar`, `BossBar`, `FerryMenu`, `IslandMap`: how to use each stands in its first lines.

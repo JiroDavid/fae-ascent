@@ -114,8 +114,10 @@ make("UIGridLayout", {
 }, grid)
 local empty = Theme.text(sheet.body, {
 	FontFace = Theme.QUOTE,
-	Position = UDim2.new(0, 20, 0.3, 0),
-	Size = UDim2.new(1, -SIDE - 60, 0, 66),
+	-- an empty tab has no panel at the side either, so the middle is the middle of the window
+	AnchorPoint = CENTRE,
+	Position = UDim2.fromScale(0.5, 0.45),
+	Size = UDim2.new(1, -60, 0, 66),
 	TextColor3 = Theme.soft,
 	TextSize = 16,
 	TextWrapped = true,

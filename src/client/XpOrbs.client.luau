@@ -1,6 +1,7 @@
 --!strict
 -- a slain monster leaves small things that lie around for a while, walk over them or wait until they fly to you: a leaf
--- gives health, a drop gives mana and a splinter of amber is experience. The shape alone says which one it is
+-- gives health, a drop gives mana and a splinter of amber is experience. The shape alone says which one it is.
+-- what it left for the bag springs out too, as the model the bag shows. It is in the bag already, only the eye waits
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,17 +14,22 @@ if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
 local Net = require(Shared.Net)
+local ItemModel = require(Shared.ItemModel)
+local Items = require(Shared.Data.Items)
+local Loot = require(Shared.Data.Loot)
 local Orbs = require(Shared.Rules.Orbs)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 type Kind = "health" | "mana" | "xp"
+-- item: what is in the bag, the others are orbs
 type Orb = {
 	part: BasePart,
 	at: Vector3,
 	-- turns it a little the wrong way for everybody, so ten of them do not dance in step
 	spin: number,
-	kind: Kind,
+	kind: Kind?,
+	item: string?,
 	drop: number,
 	velocity: Vector3,
 	floor: number,
@@ -52,13 +58,14 @@ local SHAPES: { [Kind]: Shape } = {
 	mana = { mesh = "fx_drop", scale = Vector3.one * 0.42, size = Vector3.new(0.36, 0.62, 0.36) },
 	xp = { mesh = "fx_shard", scale = Vector3.new(0.62, 0.46, 0.62), size = Vector3.new(0.2, 0.6, 0.2) },
 }
+local CREAM = Color3.fromRGB(240, 226, 190)
 local WORDS: { [Kind]: string } = { health = "HP", mana = "MP", xp = "XP" }
 local HEIGHT: { [Kind]: number } = { xp = 3.4, health = 2.5, mana = 1.6 }
 
 local player = Players.LocalPlayer
 local collect = Net.event("CollectOrb")
 local orbs: { Orb } = {}
-local popups: { [Kind]: Popup } = {}
+local popups: { [string]: Popup } = {}
 
 local function body(): (BasePart?, Humanoid?)
 	local char = player.Character
@@ -69,6 +76,9 @@ end
 -- how it is held while it lies there or flies: the leaf rocks flat, the drop hangs, the splinter turns on its tip
 local function pose(orb: Orb): CFrame
 	local turn = CFrame.new(orb.at) * CFrame.Angles(0, orb.age * orb.spin + orb.phase, 0)
+	if orb.item then
+		return turn
+	end
 	if orb.kind == "health" then
 		local rock = math.sin(orb.age * 2.1 + orb.phase)
 		return turn * CFrame.Angles(0.35 + rock * 0.3, 0, rock * 0.35)
@@ -78,14 +88,17 @@ local function pose(orb: Orb): CFrame
 	return turn * CFrame.Angles(0.3, 0, 0) * CFrame.new(0, -0.32, 0)
 end
 
-local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
-	local colour, shape = COLOURS[kind], SHAPES[kind]
-	local size = 0.85 + math.random() * 0.3
-	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, colour)
-		or Fx.neon(shape.size * size, CFrame.new(position), colour)
+local function launch(
+	part: BasePart,
+	position: Vector3,
+	floor: number,
+	colour: Color3,
+	size: number,
+	kind: Kind?,
+	item: string?,
+	drop: number
+)
 	part.Name = "Orb"
-	-- neon turns moss into lime and amber into lemon, so only the glow round it is light
-	part.Material = Enum.Material.SmoothPlastic
 
 	-- a glow no wider than a hand, so ten in a heap stay ten things
 	local glow = Instance.new("BillboardGui")
@@ -112,6 +125,7 @@ local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: numb
 	local orb: Orb = {
 		part = part,
 		kind = kind,
+		item = item,
 		drop = drop,
 		at = position,
 		spin = (if math.random() < 0.5 then -1 else 1) * (0.9 + math.random() * 0.8),
@@ -125,8 +139,30 @@ local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: numb
 	table.insert(orbs, orb)
 end
 
+local function spawnOrb(position: Vector3, floor: number, kind: Kind, drop: number)
+	local colour, shape = COLOURS[kind], SHAPES[kind]
+	local size = 0.85 + math.random() * 0.3
+	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, colour)
+		or Fx.neon(shape.size * size, CFrame.new(position), colour)
+	-- neon turns moss into lime and amber into lemon, so only the glow round it is light
+	part.Material = Enum.Material.SmoothPlastic
+	launch(part, position, floor, colour, size, kind, nil, drop)
+end
+
+-- half as large as it was made, so it stands out among the orbs and still fits a hand
+local function spawnItem(position: Vector3, floor: number, id: string)
+	local part = ItemModel.prop(id)
+	if not part then
+		return
+	end
+	part.Size *= 0.55
+	part.CFrame = CFrame.new(position)
+	part.Parent = workspace
+	launch(part, position, floor, CREAM, 1.5, nil, id, 0)
+end
+
 -- pickups close together count up in one popup
-local function popup(kind: Kind, amount: number)
+local function popup(kind: string, amount: number, word: string, colour: Color3, height: number)
 	local root = body()
 	if not root or amount <= 0 then
 		return
@@ -136,11 +172,11 @@ local function popup(kind: Kind, amount: number)
 	if not entry or now - entry.last > 1 then
 		local gui = Instance.new("BillboardGui")
 		gui.Adornee, gui.Size, gui.AlwaysOnTop = root, UDim2.fromOffset(180, 34), true
-		gui.StudsOffset = Vector3.new(3.4, HEIGHT[kind], 0)
+		gui.StudsOffset = Vector3.new(3.4, height, 0)
 		local label = Instance.new("TextLabel")
 		label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
 		label.Font, label.TextSize = Enum.Font.Oswald, 24
-		label.TextColor3 = COLOURS[kind]:Lerp(Color3.new(1, 1, 1), 0.25)
+		label.TextColor3 = colour:Lerp(Color3.new(1, 1, 1), 0.25)
 		label.Parent = gui
 		local stroke = Instance.new("UIStroke")
 		stroke.Color, stroke.Thickness = Color3.fromRGB(18, 20, 30), 2
@@ -164,7 +200,7 @@ local function popup(kind: Kind, amount: number)
 	end
 	entry.amount += amount
 	entry.last = now
-	entry.label.Text = `+{math.round(entry.amount)} {WORDS[kind]}`
+	entry.label.Text = `+{math.round(entry.amount)} {word}`
 	entry.label.TextSize = 29
 	TweenService:Create(entry.label, TweenInfo.new(0.18), { TextSize = 24 }):Play()
 end
@@ -172,8 +208,8 @@ end
 local xpEach: { [number]: number } = {}
 
 -- a few grains that rise along the body, no more than one handful at a time however many arrive together
-local last: { [Kind]: number } = {}
-local function rise(kind: Kind, root: BasePart)
+local last: { [string]: number } = {}
+local function rise(kind: string, root: BasePart, colour: Color3)
 	local now = os.clock()
 	if now - (last[kind] or 0) < 0.12 then
 		return
@@ -182,7 +218,7 @@ local function rise(kind: Kind, root: BasePart)
 	local at = Instance.new("Attachment")
 	at.Position = Vector3.new(0, -0.6, 0)
 	local e = Instance.new("ParticleEmitter")
-	e.Texture, e.Color = Fx.TEX.spark, ColorSequence.new(COLOURS[kind]:Lerp(Color3.new(1, 1, 1), 0.3), COLOURS[kind])
+	e.Texture, e.Color = Fx.TEX.spark, ColorSequence.new(colour:Lerp(Color3.new(1, 1, 1), 0.3), colour)
 	e.LightEmission, e.LightInfluence = 0.3, 0
 	e.Size = NumberSequence.new(0.2, 0)
 	e.Orientation, e.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1)
@@ -198,19 +234,61 @@ end
 
 local function absorb(orb: Orb, root: BasePart)
 	Sfx.play("pickup")
-	rise(orb.kind, root)
-	if orb.kind == "xp" then
-		popup("xp", xpEach[orb.drop] or 0)
+	local kind, item = orb.kind, orb.item
+	if item then
+		rise(item, root, CREAM)
+		-- one line for each sort, above those of the orbs
+		local line = 0
+		for id in popups do
+			line += if Items[id] and id ~= item then 1 else 0
+		end
+		popup(item, 1, Items[item].name, CREAM, 4.3 + line * 0.9)
+		return
+	elseif not kind then
 		return
 	end
-	collect:FireServer(orb.drop, orb.kind)
+	rise(kind, root, COLOURS[kind])
+	local function count(amount: number)
+		popup(kind, amount, WORDS[kind], COLOURS[kind], HEIGHT[kind])
+	end
+	if kind == "xp" then
+		count(xpEach[orb.drop] or 0)
+		return
+	end
+	collect:FireServer(orb.drop, kind)
 	local _, hum = body()
-	if orb.kind == "health" and hum then
-		popup("health", hum.MaxHealth * Orbs.health)
+	if kind == "health" and hum then
+		count(hum.MaxHealth * Orbs.health)
 	else
-		popup("mana", ((player:GetAttribute("MaxMana") or 100) :: number) * Orbs.mana)
+		count(((player:GetAttribute("MaxMana") or 100) :: number) * Orbs.mana)
 	end
 end
+
+-- the server says what fell with the next profile, right after it said where
+type Fell = { at: Vector3, floor: number, time: number }
+local fell: Fell? = nil
+local drops: { [string]: boolean } = {}
+for _, loot in Loot do
+	for _, drop in loot.drops do
+		drops[drop.item] = true
+	end
+end
+local had: { [string]: number }? = nil
+Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: { inventory: { [string]: number } } })
+	local now, before, from = data.character.inventory, had, fell
+	had = table.clone(now)
+	fell = nil
+	if not before or not from or os.clock() - from.time > 1.5 then
+		return
+	end
+	for id, count in now do
+		if drops[id] then
+			for _ = 1, math.min(count - (before[id] or 0), 4) do
+				spawnItem(from.at, from.floor, id)
+			end
+		end
+	end
+end)
 
 Net.event("XpFx").OnClientEvent
 	:Connect(function(position: Vector3, xp: number, drop: number, health: number, mana: number)
@@ -219,6 +297,7 @@ Net.event("XpFx").OnClientEvent
 		params.FilterDescendantsInstances = { workspace:FindFirstChild("Mobs") :: any, player.Character :: any }
 		local ground = workspace:Raycast(position + Vector3.yAxis, Vector3.new(0, -40, 0), params)
 		local floor = if ground then ground.Position.Y else position.Y - 2
+		fell = { at = position, floor = floor, time = os.clock() }
 		local count = math.clamp(math.floor(xp / 5), 4, 10)
 		xpEach[drop] = xp / count
 		task.delay(LIFETIME + 1, function()
@@ -245,7 +324,7 @@ RunService.PreRender:Connect(function(dt: number)
 		local away = if root then (root.Position - position).Magnitude else math.huge
 		if alive and not orb.chasing then
 			local near = orb.age > 0.7 and away < TOUCH
-			if near or (orb.age > orb.wait and (orb.kind == "xp" or away < PULL)) then
+			if near or (orb.age > orb.wait and (orb.kind == "xp" or orb.item or away < PULL)) then
 				orb.chasing = 0
 			end
 		end

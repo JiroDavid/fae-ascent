@@ -331,6 +331,26 @@ local function weapon(view: ViewportFrame, id: string, hue: Color3?): Shot?
 	return shot
 end
 
+---------------------------------------------------------------- everything else in a bag
+-- a little from above and from the side; art/items/build.py takes its pictures with the same numbers
+local FROM, ROOM = Vector3.new(-0.42, 0.34, -1), 1.12
+local function prop(view: ViewportFrame, id: string): Shot?
+	local part = ItemModel.prop(id)
+	if not part then
+		return nil
+	end
+	part.CFrame = CFrame.identity
+	part.Parent = view
+	local size = part.Size
+	return shoot(
+		view,
+		Vector3.zero,
+		FROM,
+		math.max(size.Y, Vector2.new(size.X, size.Z / 2).Magnitude) * ROOM,
+		Vector3.yAxis
+	)
+end
+
 return function(parent: Instance, id: string, props: { [string]: any }, turns: boolean?): ViewportFrame
 	props.BackgroundTransparency = 1
 	props.Ambient = Color3.fromRGB(170, 170, 185)
@@ -339,14 +359,18 @@ return function(parent: Instance, id: string, props: { [string]: any }, turns: b
 	local view = Theme.make("ViewportFrame", props, parent)
 	local item = Items[id]
 	local shot: Shot? = nil
-	if item.kind == "outfit" or item.kind == "belt" then
-		-- a body is lit from the front
+	if item.kind ~= "weapon" and item.kind ~= "temper" then
+		-- what looks at the eye is lit from the front
 		view.LightDirection = Vector3.new(0.5, -0.7, 1)
+	end
+	if item.kind == "outfit" or item.kind == "belt" then
 		shot = if item.kind == "outfit" then outfit(view, id) else belt(view, id)
 	elseif item.kind == "temper" then
 		shot = weapon(view, inHand(), KitDress.rgb(Keepsakes.tempers[id]))
-	else
+	elseif item.weaponType then
 		shot = weapon(view, id)
+	else
+		shot = prop(view, id)
 	end
 	if not shot then
 		-- no model of its own, so the kind is drawn instead of an empty box
