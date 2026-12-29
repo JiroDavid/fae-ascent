@@ -4,6 +4,7 @@ local Balance = require("../src/shared/Rules/Balance")
 local KitIndex = require("../src/shared/Data/KitIndex")
 local Mobs = require("../src/shared/Data/Mobs")
 local Moves = require("../src/shared/Data/Moves")
+local Progression = require("../src/shared/Rules/Progression")
 
 local races = {}
 for race in KitIndex.kits do
@@ -28,7 +29,13 @@ print()
 for kind, goal in Balance.TARGETS do
 	local need, mob = Balance.health(kind), Mobs[kind]
 	local now = if mob
-		then string.format("has %d, lasts %.1f s", mob.health, mob.health / need * goal.seconds)
+		then string.format(
+			"has %d, lasts %.1f s, damage %d fells a player without armour in %d blows",
+			mob.health,
+			mob.health / need * goal.seconds,
+			mob.damage,
+			math.ceil(Progression.stats(goal.level).maxHealth / mob.damage)
+		)
 		else "not in Mobs"
 	print(
 		string.format(

@@ -144,7 +144,14 @@ return {
 				end)
 			end
 		end
-		local wants = { iron_over_wood = 2, tusks_on_the_path = 3, howl_on_the_ridge = 5, horns_in_the_cloister = 7 }
+		local wants = {
+			iron_over_wood = 2,
+			tusks_on_the_path = 3,
+			howl_on_the_ridge = 5,
+			horns_in_the_cloister = 7,
+			the_bramble_witch = 9,
+			the_thorn_golem = 10,
+		}
 		for _, id in Quest.ORDER do
 			local quest = Quests[id]
 			if not Quest.possible(quest) then
