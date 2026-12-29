@@ -10,6 +10,7 @@ local MIDDLE = Vector3.new(300, 173.5, -25)
 local SEEN = 420
 local WARM = Color3.fromRGB(255, 200, 146)
 local AMBER = Color3.fromRGB(255, 184, 118)
+local COLD = Color3.fromRGB(112, 206, 214)
 local WATER = Color3.fromRGB(178, 216, 255)
 
 local folder = Instance.new("Folder")
@@ -56,7 +57,7 @@ end
 
 -- the fountain: cool light in the basin, one on the bowls and one on the star
 for _, at in around(8, 23, 7, 0) do
-	add(at, 28, 1.25, WATER)
+	add(at, 28, 1.05, WATER)
 end
 add(MIDDLE + Vector3.new(0, 26, 0), 34, 1.1, WATER)
 add(MIDDLE + Vector3.new(0, 50, 7), 26, 1.6, WARM)
@@ -87,6 +88,15 @@ end
 -- under the arches, so that they glow from inside
 for i, at in around(20, 148, 9, math.pi / 20) do
 	add(at, 30, 0.95, AMBER, i % 2 == 0)
+end
+
+-- the tower gate in the city wall below the north steps: cold light up the tower, one lamp on each side of the way
+local GATE = Vector3.new(311, 143.2, -327)
+add(GATE + Vector3.new(-13, 1, 13), 48, 1.9, COLD, false, GATE + Vector3.new(-3, 26, -4))
+add(GATE + Vector3.new(13, 1, 13), 48, 1.9, COLD, false, GATE + Vector3.new(3, 26, -4))
+add(GATE + Vector3.new(0, 7, 8), 20, 0.7, COLD)
+for _, out in { -1, 1 } do
+	add(GATE + Vector3.new(out * 10, 11, 28), 30, 0.7, WARM)
 end
 
 local function weak(): boolean
