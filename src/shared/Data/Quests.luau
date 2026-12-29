@@ -197,7 +197,7 @@ local Quests: { [string]: Quest } = {
 		rankXp = 30,
 		items = { fae_dust = 3, wendigo_antler = 2 },
 		offer = "The Wendigos ate Sylvareth's dust and never felt full again. Let it reach for you, then answer. Be kind and be quick.",
-		complete = "They were deer, before. Take this dust and horn to Dunmar, he can forge fae from it. She who fed them lives in the brambles.",
+		complete = "They were deer, before. Take this dust and horn across to Nimwe, she binds fae weapons with it. The one who fed them lives in the brambles.",
 	},
 	the_bramble_witch = {
 		title = "The Bramble Witch",

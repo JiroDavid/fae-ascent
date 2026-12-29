@@ -225,6 +225,7 @@ local NpcLines: {
 				"A bridge should sway a little. If it doesn't, it's only a plank with ideas.",
 				"I weave charm knots into the rails. Magic, but the modest kind.",
 				"My grandmother's knots still hold. Mine are getting there.",
+				"Dunmar hits a blade until it is sharp. I ask a leaf, and I say please.",
 			},
 		},
 		townsfolk = {

@@ -22,7 +22,7 @@ the share of a step that somebody left out is too high. The event "First time" b
 | 6 | first kill | an enemy he was paid for |
 | 7 | level 2 | first level up |
 | 8 | first quest handed in | any quest, not a bounty |
-| 9 | first forge | anything Dunmar made or sharpened |
+| 9 | first forge | a weapon or armour made, or a weapon made stronger |
 | 10 | first gather | a carrot, a fish or copper |
 | 11 | reach gate | took "The Shadow at the Gate" from Keeper Olwen |
 | 12 | first finisher | a finisher the server allowed |

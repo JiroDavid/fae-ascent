@@ -17,67 +17,67 @@ local Sim = require("./floor_sim")
 local SEEDS = 5
 local STYLES = { "careful", "average", "poor" }
 
--- the first hour with the quests, prices and drops as they were before 2026-12-30
+-- the first hour when only Dunmar could make a fae weapon or a better blade, played by the same simulated players
 local BEFORE = {
 	["follows the quests"] = {
-		["Longest stretch with nothing new, middle and worst"] = "5.5, 10.4 min",
-		["Players with a stretch over 5 minutes"] = "26 of 27",
+		["Longest stretch with nothing new, middle and worst"] = "3.8, 5.6 min",
+		["Players with a stretch over 5 minutes"] = "1 of 27",
 		["Level 3"] = "5 min",
 		["Level 5"] = "15 min",
 		["Level 6"] = "16 min",
 		["Level 7"] = "21 min",
-		["Level 8"] = "21 min",
-		["Level 9"] = "30 min",
-		["Level 10"] = "41 min",
-		["Levels 7 and 8 at the same moment"] = "27 of 27",
-		["Street Wanderer"] = "never",
+		["Level 8"] = "27 min",
+		["Level 9"] = "37 min",
+		["Level 10"] = "47 min",
+		["Levels 7 and 8 at the same moment"] = "0 of 27",
+		["Street Wanderer"] = "7 min",
 		["A weapon of iron"] = "7 min",
 		["Shadow Rogue"] = "22 min",
-		["Astral Knight"] = "never",
-		["A weapon of fae"] = "34 min",
+		["Astral Knight"] = "30 min",
+		["A weapon of fae"] = "40 min",
 		["Celestial Coat"] = "57 min",
-		["Coins after 10, 20, 30, 40, 50, 60 min"] = "16, 233, 478, 445, 875, 349",
-		["Coins earned, spent"] = "2147, 1977",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "11, 228, 210, 285, 816, 562",
+		["Coins earned, spent"] = "2172, 1610",
 	},
 	["only fights"] = {
-		["Longest stretch with nothing new, middle and worst"] = "7.1, 9.7 min",
-		["Players with a stretch over 5 minutes"] = "26 of 27",
+		["Longest stretch with nothing new, middle and worst"] = "6.2, 7.1 min",
+		["Players with a stretch over 5 minutes"] = "25 of 27",
 		["Level 3"] = "2 min",
-		["Level 5"] = "15 min",
-		["Level 6"] = "18 min",
-		["Level 7"] = "26 min",
-		["Level 8"] = "30 min",
-		["Level 9"] = "49 min",
+		["Level 5"] = "11 min",
+		["Level 6"] = "15 min",
+		["Level 7"] = "22 min",
+		["Level 8"] = "29 min",
+		["Level 9"] = "46 min",
 		["Level 10"] = "never",
 		["Levels 7 and 8 at the same moment"] = "0 of 27",
-		["Street Wanderer"] = "3 min",
-		["A weapon of iron"] = "10 min",
-		["Shadow Rogue"] = "23 min",
-		["Astral Knight"] = "51 min",
-		["A weapon of fae"] = "40 min",
+		["Street Wanderer"] = "never",
+		["A weapon of iron"] = "3 min",
+		["Shadow Rogue"] = "19 min",
+		["Astral Knight"] = "48 min",
+		["A weapon of fae"] = "39 min",
 		["Celestial Coat"] = "never",
-		["Coins after 10, 20, 30, 40, 50, 60 min"] = "3, 255, 690, 521, 456, 588",
-		["Coins earned, spent"] = "1869, 1211",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "171, 187, 652, 369, 278, 1011",
+		["Coins earned, spent"] = "2333, 1150",
 	},
 	["explores"] = {
-		["Longest stretch with nothing new, middle and worst"] = "3.0, 3.4 min",
+		["Longest stretch with nothing new, middle and worst"] = "3.1, 3.1 min",
 		["Players with a stretch over 5 minutes"] = "0 of 27",
 		["Level 3"] = "7 min",
 		["Level 5"] = "14 min",
-		["Level 6"] = "19 min",
-		["Level 7"] = "41 min",
-		["Level 8"] = "43 min",
-		["Level 9"] = "48 min",
+		["Level 6"] = "17 min",
+		["Level 7"] = "23 min",
+		["Level 8"] = "28 min",
+		["Level 9"] = "30 min",
 		["Level 10"] = "never",
 		["Levels 7 and 8 at the same moment"] = "0 of 27",
-		["Street Wanderer"] = "9 min",
+		["Street Wanderer"] = "3 min",
 		["A weapon of iron"] = "9 min",
-		["Shadow Rogue"] = "44 min",
-		["Astral Knight"] = "never",
-		["A weapon of fae"] = "55 min",
+		["Shadow Rogue"] = "26 min",
+		["Astral Knight"] = "33 min",
+		["A weapon of fae"] = "58 min",
 		["Celestial Coat"] = "never",
-		["Coins after 10, 20, 30, 40, 50, 60 min"] = "2, 217, 115, 115, 410, 465",
-		["Coins earned, spent"] = "1266, 801",
+		["Coins after 10, 20, 30, 40, 50, 60 min"] = "76, 315, 211, 143, 131, 147",
+		["Coins earned, spent"] = "1133, 984",
 	},
 } :: { [string]: { [string]: string } }
 
@@ -238,7 +238,13 @@ say(
 	"- Explores: the nearest person or place he has not seen, all four islands, quests on the way, the story after that."
 )
 say()
-say("Before are the numbers of 2026-12-29, in the same simulation.")
+say(
+	"Before is the same simulation while only Dunmar made fae weapons and better blades. Now Nimwe does it in Elderwood."
+)
+say(
+	"What is left over 5 minutes: whoever only fights has to cross to Dunmar for the Astral Knight, and whoever follows the"
+)
+say("quests has done and bought everything of Floor 1 after about 54 minutes.")
 for _, style in Hour.STYLES do
 	say()
 	f("### %s", style)

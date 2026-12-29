@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bounties = require(ReplicatedStorage.Shared.Data.Bounties)
+local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Quests = require(ReplicatedStorage.Shared.Data.Quests)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
@@ -127,7 +128,8 @@ function NpcService.start()
 		local ok = Crafting.craft(character, id)
 		if ok then
 			Quest.record(character, { kind = "craft", target = id })
-			if Recipes[id].npc == "blacksmith" then
+			local made = Recipes[id].makes
+			if not made or Items[made].kind == "weapon" or Items[made].kind == "armour" then
 				AnalyticsLog.step(player, "first forge")
 			end
 			AnalyticsLog.event(player, "Item made", 1, { "Recipe - " .. id })

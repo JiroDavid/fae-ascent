@@ -20,23 +20,36 @@ local PER_UPGRADE = 2
 
 local Recipes: { [string]: Recipe } = {}
 
-local STEPS: { { cost: { [string]: number }, coins: number } } = {
+type Step = { cost: { [string]: number }, coins: number }
+
+local function ladder(prefix: string, npc: string, steps: { Step })
+	for step, row in steps do
+		Recipes[`{prefix}_{step}`] = {
+			npc = npc,
+			cost = row.cost,
+			coins = row.coins,
+			order = step,
+			upgradeFrom = step - 1,
+			attackPerUpgrade = PER_UPGRADE,
+		}
+	end
+end
+
+ladder("sword_upgrade", "blacksmith", {
 	{ cost = { slime_gel = 3 }, coins = 10 },
 	{ cost = { boar_tusk = 2, copper_ore = 1 }, coins = 30 },
 	{ cost = { wolf_pelt = 3, iron_bar = 2 }, coins = 60 },
 	{ cost = { oni_horn = 3, wendigo_antler = 1 }, coins = 120 },
 	{ cost = { golem_heart = 1, fae_dust = 3 }, coins = 250 },
-}
-for step, row in STEPS do
-	Recipes[`sword_upgrade_{step}`] = {
-		npc = "blacksmith",
-		cost = row.cost,
-		coins = row.coins,
-		order = step,
-		upgradeFrom = step - 1,
-		attackPerUpgrade = PER_UPGRADE,
-	}
-end
+})
+-- the same steps for the same coins, from what falls in Elderwood: a blade can grow without a crossing to Aster
+ladder("bound_upgrade", "elf_weaver", {
+	{ cost = { briar_seed = 3 }, coins = 10 },
+	{ cost = { wolf_pelt = 1 }, coins = 30 },
+	{ cost = { wolf_pelt = 2, oni_horn = 1 }, coins = 60 },
+	{ cost = { oni_horn = 3, wendigo_antler = 1 }, coins = 120 },
+	{ cost = { golem_heart = 1, fae_dust = 3 }, coins = 250 },
+})
 
 local function make(id: string, npc: string, order: number, coins: number, cost: { [string]: number })
 	Recipes["make_" .. id] =
@@ -44,11 +57,11 @@ local function make(id: string, npc: string, order: number, coins: number, cost:
 end
 
 for id, item in Items do
-	-- iron can be paid for without leaving Aster, fae needs the far end of Elderwood
+	-- iron can be paid for without leaving Aster. Fae is never near a fire: Nimwe binds it where the dust falls
 	if item.kind == "weapon" and item.tier == "iron" then
 		make(id, "blacksmith", 10, 30, { iron_bar = 4, slime_gel = 5 })
 	elseif item.kind == "weapon" and item.tier == "fae" then
-		make(id, "blacksmith", 20, 150, { fae_dust = 4, wendigo_antler = 2, iron_bar = 4 })
+		make(id, "elf_weaver", 20, 150, { fae_dust = 4, wendigo_antler = 2, iron_bar = 4 })
 	end
 end
 

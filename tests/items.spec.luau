@@ -109,6 +109,27 @@ return {
 		end
 		assert(p.weapon.id == "training_greatsword")
 	end,
+	["Nimwe takes a blade all the way with what is found in Elderwood, and none of it needs a fire"] = function()
+		local away = { iron_bar = true, copper_ore = true, slime_gel = true }
+		local p = born("cindren", 10)
+		for step = 1, 5 do
+			local recipe, his = Recipes["bound_upgrade_" .. step], Recipes["sword_upgrade_" .. step]
+			assert(recipe.npc == "elf_weaver" and his.npc == "blacksmith", step)
+			assert(recipe.coins == his.coins and recipe.upgradeFrom == his.upgradeFrom, step)
+			for item in recipe.cost do
+				assert(not away[item], `{item} is not of Elderwood`)
+			end
+			pay(p, recipe)
+			assert(Crafting.craft(p, "bound_upgrade_" .. step) and p.weapon.upgrade == step, step)
+		end
+		for id, recipe in Recipes do
+			local made = recipe.makes and Items[recipe.makes]
+			if made and made.kind == "weapon" then
+				assert(recipe.npc == (if made.tier == "fae" then "elf_weaver" else "blacksmith"), id)
+			end
+		end
+		assert(Recipes.make_astral_knight.npc == "blacksmith" and Recipes.sword_upgrade_1.npc == "blacksmith")
+	end,
 	["one point a level, spent once, given back for free"] = function()
 		local p = born("cindren", 6)
 		assert(Stats.pointsLeft(p) == 5)

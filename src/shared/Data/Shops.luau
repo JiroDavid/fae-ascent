@@ -2,8 +2,8 @@
 -- counters that take coins, one keeper each. Coins are earned in play only, nothing here costs Robux
 -- to move a counter to somebody else, change npc to another key of Npcs
 export type Ware = { item: string, price: number }
--- bench: this keeper makes things first of all, so the talk opens there
-export type Shop = { npc: string, name: string, line: string, wares: { Ware }, bench: boolean? }
+-- bench: this keeper makes things first of all, so the talk opens there. making: what is said over the workbench
+export type Shop = { npc: string, name: string, line: string, wares: { Ware }, bench: boolean?, making: string? }
 
 local Shops: { [string]: Shop } = {
 	mira = {
@@ -26,6 +26,7 @@ local Shops: { [string]: Shop } = {
 		npc = "elf_weaver",
 		name = "Nimwe's Basket",
 		line = "Lyra makes the salve, I only carry it over the bridges. That is the hard part.",
+		making = "Fae dust in the grain, antler for the spine, a knot to hold them. No fire. Sylvareth would mind.",
 		wares = {
 			{ item = "mint_salve", price = 14 },
 			{ item = "briar_tonic", price = 16 },

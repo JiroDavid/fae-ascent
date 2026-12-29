@@ -59,7 +59,7 @@ local function observe(h: Sim.Hero, hour: Hour)
 	local p = h.p
 	local seen: { [string]: boolean } = {}
 	local bag: { [string]: number } = {}
-	local coins, level, upgrade = p.coins, 1, 0
+	local coins, level = p.coins, 1
 
 	local function note(kind: string, id: string)
 		local key = `{kind} {id}`
@@ -97,9 +97,9 @@ local function observe(h: Sim.Hero, hour: Hour)
 			note("weapon", p.weapon.id)
 			local tier = Items[p.weapon.id].tier :: string
 			hour.gear[tier] = hour.gear[tier] or h.time
-			if p.weapon.upgrade > upgrade then
-				upgrade = p.weapon.upgrade
-				note("upgrade", tostring(upgrade))
+			-- a new blade starts at nothing, so its steps are new again
+			if p.weapon.upgrade > 0 then
+				note("upgrade", `{tier} +{p.weapon.upgrade}`)
 			end
 		end
 		for id, n in p.inventory do
@@ -146,7 +146,8 @@ end
 -- hunts in the best field his level allows, tells every kind apart and goes home when there is something to make
 local function fightOn(h: Sim.Hero)
 	local p = h.p
-	local turn, floor, shopped = 0, 1, 0
+	-- whoever has beaten the golem does not begin again with slimes
+	local turn, floor, shopped = 0, if p.quests.done.the_thorn_golem then #FIELDS else 1, 0
 	while true do
 		-- he walks home for something to hold or wear, or once in a level
 		if p.level > shopped or (Sim.wants(h) and turn % 2 == 0) then
@@ -165,7 +166,7 @@ local function fightOn(h: Sim.Hero)
 			-- the two at the end are what is left to try himself on
 			table.insert(kinds, "bramble_witch")
 		end
-		if p.level >= 10 then
+		if p.level >= 10 or (p.inventory.bramble_thorn or 0) > 0 then
 			table.insert(kinds, "thorn_golem")
 		end
 		turn += 1

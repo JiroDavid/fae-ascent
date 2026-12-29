@@ -261,7 +261,10 @@ function pages.Make(c, p, add)
 	for _, id in recipes do
 		add(recipeRow(p, id))
 	end
-	return if #recipes == 0 then "I have nothing more to make for you." else Npcs[c.npc].greeting
+	if #recipes == 0 then
+		return "I have nothing more to make for you."
+	end
+	return c.shop and Shops[c.shop].making or Npcs[c.npc].greeting
 end
 
 -- the lowest a sheet of a talk gets

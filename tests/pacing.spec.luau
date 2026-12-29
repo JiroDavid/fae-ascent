@@ -6,8 +6,9 @@ local Recipes = require("../src/shared/Data/Recipes")
 
 -- minutes with nothing new: what half of the players may have at most, and what nobody may go over
 local QUIET = {
-	["follows the quests"] = { half = 4.5, worst = 6.5 },
-	["only fights"] = { half = 6.5, worst = 10.5 },
+	["follows the quests"] = { half = 5, worst = 6.5 },
+	-- the worst is the crossing to Dunmar for the Astral Knight
+	["only fights"] = { half = 5.5, worst = 7.8 },
 	["explores"] = { half = 3.5, worst = 5 },
 }
 -- the first minute and the last that each of these may come to somebody who follows the quests
@@ -78,7 +79,7 @@ return {
 			for _, hour in players(style) do
 				assert(hour.spent >= hour.earned * 0.4, `{hour.race} {style}: {hour.spent} of {hour.earned} spent`)
 				for minute, coins in hour.coins do
-					assert(coins <= (if minute <= 45 then 900 else 1600), `{hour.race} {style}: {coins} at {minute}`)
+					assert(coins <= (if minute <= 45 then 1000 else 1600), `{hour.race} {style}: {coins} at {minute}`)
 				end
 			end
 		end

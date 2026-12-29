@@ -42,9 +42,9 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 5.0 | 2.6 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 4.7 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 7.0 | 5.3 | 3.3 | 6.0 | 0.0, 0 |
-| The Hungry Antlers | 9.0 | 9.6 | 7.0 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.6 | 7.6 | 5.6 | 1.0 | 0.0, 0 |
-| The Thorn Golem | 10.0 | 6.8 | 3.4 | 1.0 | 0.0, 0 |
+| The Hungry Antlers | 9.0 | 9.3 | 6.7 | 5.0 | 0.0, 0 |
+| The Bramble Witch | 9.6 | 3.4 | 1.6 | 1.0 | 0.0, 0 |
+| The Thorn Golem | 10.0 | 6.7 | 3.4 | 1.0 | 0.0, 0 |
 | Bounties, each evening | 5.0 | 4.9 | 3.3 | 9.5 | 0.0, 0 |
 
 ### average
@@ -61,9 +61,9 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 4.0 | 2.7 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 4.9 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 7.0 | 5.7 | 3.3 | 6.0 | 0.0, 0 |
-| The Hungry Antlers | 8.0 | 10.1 | 7.2 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.0 | 9.4 | 6.5 | 1.0 | 0.0, 0 |
-| The Thorn Golem | 10.0 | 8.2 | 3.4 | 1.0 | 0.2, 3 |
+| The Hungry Antlers | 8.0 | 10.1 | 7.4 | 5.0 | 0.0, 0 |
+| The Bramble Witch | 9.0 | 4.0 | 1.6 | 1.0 | 0.0, 0 |
+| The Thorn Golem | 10.0 | 8.0 | 3.4 | 1.0 | 0.1, 2 |
 
 ### poor
 
@@ -78,10 +78,10 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Tusks on the Path | 3.0 | 2.7 | 1.4 | 6.0 | 0.1, 1 |
 | Frayed Ropes | 4.0 | 2.7 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 5.6 | 3.3 | 10.0 | 0.0, 1 |
-| Horns in the Cloister | 7.0 | 8.1 | 4.5 | 6.3 | 1.1, 3 |
-| The Hungry Antlers | 8.0 | 13.4 | 9.0 | 5.8 | 1.6, 4 |
-| The Bramble Witch | 9.0 | 16.1 | 8.7 | 1.0 | 3.0, 6 |
-| The Thorn Golem | 10.0 | 16.0 | 4.5 | 1.0 | 2.5, 5 |
+| Horns in the Cloister | 7.0 | 7.9 | 4.5 | 6.3 | 1.0, 3 |
+| The Hungry Antlers | 8.0 | 13.0 | 8.9 | 5.8 | 1.4, 4 |
+| The Bramble Witch | 9.0 | 11.0 | 3.8 | 1.0 | 3.0, 5 |
+| The Thorn Golem | 10.0 | 16.3 | 4.5 | 1.0 | 2.6, 5 |
 
 ## The first hour
 
@@ -93,76 +93,78 @@ rank, a weapon, an upgrade, armour, a keepsake, a thing in the bag. A fight with
 - Only fights: never takes a quest, hunts in the best field for his level, goes home to forge.
 - Explores: the nearest person or place he has not seen, all four islands, quests on the way, the story after that.
 
-Before are the numbers of 2026-12-29, in the same simulation.
+Before is the same simulation while only Dunmar made fae weapons and better blades. Now Nimwe does it in Elderwood.
+What is left over 5 minutes: whoever only fights has to cross to Dunmar for the Astral Knight, and whoever follows the
+quests has done and bought everything of Floor 1 after about 54 minutes.
 
 ### follows the quests
 
 | | before | now |
 |---|---|---|
-| Longest stretch with nothing new, middle and worst | 5.5, 10.4 min | 3.8, 5.9 min |
-| Players with a stretch over 5 minutes | 26 of 27 | 1 of 27 |
+| Longest stretch with nothing new, middle and worst | 3.8, 5.6 min | 4.7, 6.3 min |
+| Players with a stretch over 5 minutes | 1 of 27 | 11 of 27 |
 | Level 3 | 5 min | 5 min |
 | Level 5 | 15 min | 15 min |
 | Level 6 | 16 min | 16 min |
 | Level 7 | 21 min | 21 min |
-| Level 8 | 21 min | 27 min |
-| Level 9 | 30 min | 37 min |
-| Level 10 | 41 min | 46 min |
-| Levels 7 and 8 at the same moment | 27 of 27 | 0 of 27 |
-| Street Wanderer | never | 7 min |
+| Level 8 | 27 min | 27 min |
+| Level 9 | 37 min | 37 min |
+| Level 10 | 47 min | 41 min |
+| Levels 7 and 8 at the same moment | 0 of 27 | 0 of 27 |
+| Street Wanderer | 7 min | 7 min |
 | A weapon of iron | 7 min | 7 min |
 | Shadow Rogue | 22 min | 22 min |
-| Astral Knight | never | 30 min |
-| A weapon of fae | 34 min | 40 min |
-| Celestial Coat | 57 min | 57 min |
-| Coins after 10, 20, 30, 40, 50, 60 min | 16, 233, 478, 445, 875, 349 | 11, 228, 210, 177, 782, 226 |
-| Coins earned, spent | 2147, 1977 | 2172, 1964 |
+| Astral Knight | 30 min | 30 min |
+| A weapon of fae | 40 min | 37 min |
+| Celestial Coat | 57 min | 52 min |
+| Coins after 10, 20, 30, 40, 50, 60 min | 11, 228, 210, 285, 816, 562 | 11, 228, 133, 365, 1014, 234 |
+| Coins earned, spent | 2172, 1610 | 2290, 2031 |
 
 ### only fights
 
 | | before | now |
 |---|---|---|
-| Longest stretch with nothing new, middle and worst | 7.1, 9.7 min | 5.8, 9.9 min |
-| Players with a stretch over 5 minutes | 26 of 27 | 21 of 27 |
+| Longest stretch with nothing new, middle and worst | 6.2, 7.1 min | 4.8, 7.6 min |
+| Players with a stretch over 5 minutes | 25 of 27 | 12 of 27 |
 | Level 3 | 2 min | 2 min |
-| Level 5 | 15 min | 15 min |
-| Level 6 | 18 min | 19 min |
-| Level 7 | 26 min | 26 min |
-| Level 8 | 30 min | 33 min |
-| Level 9 | 49 min | 48 min |
+| Level 5 | 11 min | 12 min |
+| Level 6 | 15 min | 15 min |
+| Level 7 | 22 min | 23 min |
+| Level 8 | 29 min | 29 min |
+| Level 9 | 46 min | 46 min |
 | Level 10 | never | never |
 | Levels 7 and 8 at the same moment | 0 of 27 | 0 of 27 |
-| Street Wanderer | 3 min | 3 min |
-| A weapon of iron | 10 min | 10 min |
-| Shadow Rogue | 23 min | 23 min |
-| Astral Knight | 51 min | 50 min |
-| A weapon of fae | 40 min | 43 min |
+| Street Wanderer | never | never |
+| A weapon of iron | 3 min | 3 min |
+| Shadow Rogue | 19 min | 20 min |
+| Astral Knight | 48 min | 42 min |
+| A weapon of fae | 39 min | 35 min |
 | Celestial Coat | never | never |
-| Coins after 10, 20, 30, 40, 50, 60 min | 3, 255, 690, 521, 456, 588 | 0, 271, 251, 626, 341, 763 |
-| Coins earned, spent | 1869, 1211 | 1939, 1076 |
+| Coins after 10, 20, 30, 40, 50, 60 min | 171, 187, 652, 369, 278, 1011 | 123, 179, 584, 755, 474, 1118 |
+| Coins earned, spent | 2333, 1150 | 2409, 1268 |
 
 ### explores
 
 | | before | now |
 |---|---|---|
-| Longest stretch with nothing new, middle and worst | 3.0, 3.4 min | 2.9, 2.9 min |
+| Longest stretch with nothing new, middle and worst | 3.1, 3.1 min | 3.1, 3.1 min |
 | Players with a stretch over 5 minutes | 0 of 27 | 0 of 27 |
 | Level 3 | 7 min | 7 min |
 | Level 5 | 14 min | 14 min |
-| Level 6 | 19 min | 17 min |
-| Level 7 | 41 min | 22 min |
-| Level 8 | 43 min | 27 min |
-| Level 9 | 48 min | 29 min |
-| Level 10 | never | never |
+| Level 6 | 17 min | 17 min |
+| Level 7 | 23 min | 23 min |
+| Level 8 | 28 min | 28 min |
+| Level 9 | 30 min | 30 min |
+| Level 10 | never | 57 min |
 | Levels 7 and 8 at the same moment | 0 of 27 | 0 of 27 |
-| Street Wanderer | 9 min | 3 min |
+| Street Wanderer | 3 min | 3 min |
 | A weapon of iron | 9 min | 9 min |
-| Shadow Rogue | 44 min | 25 min |
-| Astral Knight | never | 32 min |
-| A weapon of fae | 55 min | 57 min |
+| Shadow Rogue | 26 min | 26 min |
+| Astral Knight | 33 min | 33 min |
+| A weapon of fae | 58 min | 55 min |
 | Celestial Coat | never | never |
-| Coins after 10, 20, 30, 40, 50, 60 min | 2, 217, 115, 115, 410, 465 | 62, 287, 547, 104, 104, 344 |
-| Coins earned, spent | 1266, 801 | 1285, 931 |
+| Coins after 10, 20, 30, 40, 50, 60 min | 76, 315, 211, 143, 131, 147 | 76, 315, 211, 143, 131, 1138 |
+| Coins earned, spent | 1133, 984 | 2085, 939 |
 
 ## Every race
 
@@ -170,15 +172,15 @@ Minutes for the whole floor / fights lost.
 
 | Race | careful | average | poor |
 |---|---|---|---|
-| cindren | 53 / 0.0 | 53 / 0.0 | 68 / 4.8 |
-| felyn | 54 / 0.0 | 55 / 0.4 | 80 / 13.0 |
-| forgekin | 58 / 0.0 | 56 / 0.0 | 66 / 2.4 |
-| melodin | 56 / 0.0 | 58 / 1.0 | 83 / 13.4 |
-| noxling | 55 / 0.0 | 54 / 0.0 | 73 / 7.8 |
-| terran | 56 / 0.0 | 54 / 0.0 | 74 / 7.4 |
-| umbral | 54 / 0.0 | 54 / 0.0 | 79 / 11.8 |
-| undra | 55 / 0.0 | 54 / 0.0 | 63 / 3.0 |
-| zephyrin | 54 / 0.0 | 52 / 0.0 | 77 / 10.8 |
+| cindren | 49 / 0.0 | 48 / 0.0 | 60 / 4.4 |
+| felyn | 50 / 0.0 | 49 / 0.2 | 76 / 13.2 |
+| forgekin | 53 / 0.0 | 50 / 0.0 | 58 / 2.0 |
+| melodin | 51 / 0.0 | 50 / 0.4 | 76 / 13.8 |
+| noxling | 51 / 0.0 | 49 / 0.0 | 67 / 7.0 |
+| terran | 51 / 0.0 | 48 / 0.0 | 68 / 6.8 |
+| umbral | 51 / 0.0 | 49 / 0.4 | 74 / 12.0 |
+| undra | 50 / 0.0 | 49 / 0.0 | 61 / 3.2 |
+| zephyrin | 49 / 0.0 | 48 / 0.0 | 74 / 11.6 |
 
 ## Level on arrival
 
@@ -204,26 +206,26 @@ After: he also drinks before a boss and saves for the cheapest keepsake he passe
 | Level 5 | 175 | 175 | 121 | 121 | 152 | 95 |
 | Level 6 | 268 | 208 | 198 | 198 | 237 | 177 |
 | Level 7 | 418 | 358 | 348 | 288 | 387 | 327 |
-| Level 8 | 453 | 393 | 461 | 401 | 507 | 447 |
-| Level 9 | 541 | 404 | 473 | 358 | 417 | 290 |
-| Level 10 | 761 | 443 | 656 | 533 | 719 | 588 |
-| Last quest handed in | 1877 | 1213 | 1553 | 1086 | 1614 | 1140 |
-| After a last walk past the keepers | - | 253 | - | 219 | - | 284 |
+| Level 8 | 424 | 364 | 431 | 371 | 477 | 417 |
+| Level 9 | 496 | 398 | 424 | 324 | 379 | 263 |
+| Level 10 | 659 | 393 | 620 | 514 | 688 | 550 |
+| Last quest handed in | 1746 | 1198 | 1517 | 1130 | 1588 | 1127 |
+| After a last walk past the keepers | - | 134 | - | 124 | - | 197 |
 
 A dash means that nobody got there one level at a time, or that nobody went.
 
 | Keepsake | Coins | Keeper | careful | average | poor |
 |---|---|---|---|---|---|
-| Lantern Street Lamp | 40 | Mira's Counter | 100%, level 9.0 | 100%, level 8.4 | 100%, level 8.0 |
+| Lantern Street Lamp | 40 | Mira's Counter | 100%, level 9.1 | 100%, level 8.9 | 100%, level 8.7 |
 | Lyra's Herb Pouches | 60 | Nimwe's Basket | 100%, level 5.0 | 100%, level 6.0 | 100%, level 4.0 |
-| Meadowlight | 120 | Dunmar's Rack | 100%, level 9.0 | 100%, level 10.0 | 100%, level 9.9 |
-| Mirelle's Pocket Index | 150 | Mira's Counter | 100%, level 9.5 | 100%, level 10.0 | 100%, level 10.0 |
+| Meadowlight | 120 | Dunmar's Rack | 100%, level 9.5 | 100%, level 10.0 | 100%, level 9.9 |
+| Mirelle's Pocket Index | 150 | Mira's Counter | 100%, level 9.6 | 98%, level 10.0 | 100%, level 10.0 |
 | Moonmere Orb | 260 | Selune's Tea Shelf | not yet | not yet | not yet |
-| Lantern's Oath | 260 | Dunmar's Rack | 100%, level 10.0 | 100%, level 10.0 | 100%, level 10.0 |
-| Bridgeweaver's Cloak | 320 | Nimwe's Basket | 100%, level 10.0 | 100%, level 10.0 | 98%, level 10.0 |
+| Lantern's Oath | 260 | Dunmar's Rack | 91%, level 10.0 | 98%, level 10.0 | 96%, level 10.0 |
+| Bridgeweaver's Cloak | 320 | Nimwe's Basket | 98%, level 10.0 | 100%, level 10.0 | 100%, level 10.0 |
 | Emberhand Harness | 380 | Tamsin's Peg Board | not yet | not yet | not yet |
 | Mirror Lake Mantle | 380 | Selune's Tea Shelf | not yet | not yet | not yet |
-| Mirror Lake's Edge | 420 | Dunmar's Rack | 71%, level 10.0 | not yet | 4%, level 10.0 |
+| Mirror Lake's Edge | 420 | Dunmar's Rack | 47%, level 10.0 | not yet | not yet |
 | High Quarter Guard | 450 | Dunmar's Rack | not yet | not yet | not yet |
 | Crucible's Tongue | 520 | Dunmar's Rack | not yet | not yet | not yet |
 | Last Light of Thorn Court | 800 | Dunmar's Rack | not yet | not yet | not yet |
@@ -235,26 +237,26 @@ simulated player never sees them.
 
 | | careful | average | poor |
 |---|---|---|---|
-| Coins | 253 | 219 | 284 |
+| Coins | 134 | 124 | 197 |
 | Rank | 3 | 3 | 3 |
-| Bristle Tusk | 2 | 1 | 1 |
+| Bristle Tusk | 3 | 1 | 1 |
 | Witch's Thorn | 0 | 0 | 0 |
-| Briar Seed | 3 | 2 | 2 |
+| Briar Seed | 1 | 1 | 1 |
 | Briar Tonic | 0 | 0 | 0 |
 | Carrot | 4 | 1 | 1 |
 | Copper Ore | 0 | 0 | 0 |
-| World Tree Dust | 5 | 3 | 4 |
+| World Tree Dust | 4 | 3 | 4 |
 | Golem Heart | 1 | 1 | 1 |
 | Forge Iron | 0 | 0 | 0 |
 | Lyra's Mint Salve | 4 | 2 | 0 |
 | Mirror Lake Tea | 1 | 1 | 1 |
-| Cloister Horn | 3 | 2 | 2 |
+| Cloister Horn | 1 | 1 | 2 |
 | Mira's Pier Stew | 1 | 0 | 0 |
 | River Fish | 3 | 0 | 0 |
-| Slime Gel | 0 | 0 | 0 |
+| Slime Gel | 1 | 0 | 0 |
 | Gatewarden's Cup | 0 | 0 | 0 |
-| Wendigo Antler | 5 | 4 | 4 |
-| Ridge Pelt | 8 | 3 | 3 |
+| Wendigo Antler | 4 | 4 | 4 |
+| Ridge Pelt | 2 | 0 | 0 |
 
 ## Nobody gets stuck
 

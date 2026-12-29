@@ -577,6 +577,11 @@ local function counter(npc: string): (string, string)
 	return "mira", "cook"
 end
 
+local function here(h: Hero, npc: string): boolean
+	local at = Map.npcs[npc]
+	return Ferry.nearest(at[1], at[2]).island == Ferry.nearest(h.x, h.z).island
+end
+
 -- worth the way: a better weapon or armour that can be made and used now, and the next step for the blade
 local function worth(h: Hero, id: string): boolean
 	local recipe, p = Recipes[id], h.p
@@ -587,14 +592,20 @@ local function worth(h: Hero, id: string): boolean
 		if Crafting.owned(p, recipe.makes) then
 			return false
 		end
-	elseif p.weapon.upgrade ~= recipe.upgradeFrom or Ferry.nearest(h.x, h.z).id ~= "aster" then
+	else
 		-- nobody sails for two points of attack
-		return false
+		if p.weapon.upgrade ~= recipe.upgradeFrom or not here(h, recipe.npc) then
+			return false
+		end
 	end
 	local item = recipe.makes and Items[recipe.makes]
 	if not item then
 		-- nobody feeds the last materials to a blade that is about to be put away
-		return not (Items[p.weapon.id].tier == "wood" and (p.quests.done.shadow_at_gate or h.free))
+		local tier = Items[p.weapon.id].tier
+		return not (
+			(tier == "wood" and (p.quests.done.shadow_at_gate or h.free))
+			or (tier == "iron" and recipe.cost.oni_horn ~= nil)
+		)
 	end
 	if (item.level or 1) > p.level then
 		return false
@@ -646,31 +657,76 @@ local function wants(h: Hero): boolean
 	return false
 end
 
+-- the most of each material that one recipe wants. Somebody free of the story sells what goes beyond it
+local MOST: { [string]: number } = {}
+for _, recipe in Recipes do
+	for item, n in recipe.cost do
+		MOST[item] = math.max(MOST[item] or 0, n)
+	end
+end
+
+local function sell(h: Hero)
+	local shop, keeper = "mira", "cook"
+	if h.x < -3000 then
+		shop, keeper = "nimwe", "elf_weaver"
+	end
+	local spare, worthIt = {}, 0
+	for id, n in h.p.inventory do
+		if Items[id].kind == "material" and MOST[id] and n > MOST[id] then
+			spare[id] = n - MOST[id]
+			worthIt += spare[id] * (Items[id].value or 0)
+		end
+	end
+	if worthIt == 0 then
+		return
+	end
+	visit(h, keeper)
+	for id, n in spare do
+		for left = n, 1, -Shop.MOST do
+			assert(not Shop.sell(h.p, shop, id, math.min(left, Shop.MOST), 5), id)
+		end
+	end
+end
+
 local function errands(h: Hero)
 	local p = h.p
+	if h.free then
+		sell(h)
+	end
 	if h.style.tends and (p.quests.done.shadow_at_gate or h.free) then
-		local ids = {}
-		for id in Recipes do
-			table.insert(ids, id)
-		end
-		table.sort(ids, function(a, b)
-			local one, other = Recipes[a], Recipes[b]
-			return if one.order == other.order then a < b else one.order > other.order
-		end)
-		for _, id in ids do
-			if worth(h, id) then
-				local shop, keeper = counter(Recipes[id].npc)
-				local list = shopping(p, id, shop) :: { [string]: number }
-				if next(list) then
-					visit(h, keeper)
+		while true do
+			-- what can be had here comes before what is a crossing away, then the best thing
+			local best: string? = nil
+			for id, one in Recipes do
+				if not worth(h, id) then
+					continue
 				end
-				for item, n in list do
-					assert(not Shop.buy(p, shop, item, n, 5), `{shop} refuses {n} {item}`)
+				local other = best and Recipes[best]
+				local near, far = here(h, one.npc), other and here(h, other.npc)
+				if
+					not other
+					or (near and not far)
+					or (near == far and (one.order > other.order or (one.order == other.order and id < best :: string)))
+				then
+					best = id
 				end
-				visit(h, Recipes[id].npc)
-				assert(Crafting.craft(p, id))
-				dress(h)
 			end
+			if not best then
+				break
+			end
+			local id = best :: string
+			local maker = Recipes[id].npc
+			local shop, keeper = counter(maker)
+			local list = shopping(p, id, shop) :: { [string]: number }
+			if next(list) then
+				visit(h, keeper)
+			end
+			for item, n in list do
+				assert(not Shop.buy(p, shop, item, n, 5), `{shop} refuses {n} {item}`)
+			end
+			visit(h, maker)
+			assert(Crafting.craft(p, id))
+			dress(h)
 		end
 	end
 	if h.style.tends and (p.quests.done.iron_over_wood or h.free) then
