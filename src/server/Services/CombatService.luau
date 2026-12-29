@@ -20,6 +20,7 @@ local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
+local DodgeService = require(script.Parent.DodgeService)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local StatusService = require(script.Parent.StatusService)
 local Walls = require(script.Parent.Walls)
@@ -135,8 +136,7 @@ function CombatService.start(_mobs: Folder)
 	-- the last swing of everybody, and since when they have been holding the button
 	local swinging: { [Player]: { id: string, landed: boolean, dropped: boolean } } = {}
 	local charging: { [Player]: number } = {}
-	-- the stamina moves cost, and how far everybody is in their combo
-	local ledgers: { [Player]: Stamina.Ledger } = {}
+	-- how far everybody is in their combo
 	local chains: { [Player]: { step: number, til: number } } = {}
 	local books: { [Player]: Limits.Book } = {}
 	local function allow(player: Player, name: string): boolean
@@ -171,7 +171,7 @@ function CombatService.start(_mobs: Folder)
 	Net.event("Cast")
 	Players.PlayerRemoving:Connect(function(player)
 		lastUsed[player], swinging[player], charging[player] = nil, nil, nil
-		ledgers[player], chains[player], books[player] = nil, nil, nil
+		chains[player], books[player] = nil, nil
 	end)
 
 	task.spawn(function()
@@ -269,8 +269,8 @@ function CombatService.start(_mobs: Folder)
 		if (player:GetAttribute("Mana") or 0) < cost then
 			return
 		end
-		local ledger = ledgers[player] or Stamina.new()
-		ledgers[player] = ledger
+		-- the same bar the roll spends from
+		local ledger = DodgeService.ledger(player)
 		local effort = if free then 0 else (rule.stamina or 0) * Stamina.effort(SkillTree.bonus(skills, "stamina"))
 		if not Stamina.can(ledger, effort, os.clock()) then
 			return
@@ -281,6 +281,8 @@ function CombatService.start(_mobs: Folder)
 		end
 		player:SetAttribute("Mana", (player:GetAttribute("Mana") or 0) - cost)
 		Stamina.spend(ledger, effort, os.clock())
+		-- nobody strikes while nothing can touch him
+		DodgeService.cancel(player)
 		local pace = Combat.pace(id, haste, speed)
 		if comboStep then
 			chains[player] = { step = comboStep, til = os.clock() + (rule.duration + 0.9) / pace + 0.3 }
