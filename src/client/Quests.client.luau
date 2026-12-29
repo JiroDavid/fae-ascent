@@ -3,6 +3,7 @@
 -- (Features.Quests); the quest NPCs then talk through NpcTalk.client like everyone else.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Quests then
@@ -514,7 +515,14 @@ local function refresh()
 	end
 	TopLine.objective(goal, finished)
 	MenuBar.badge("Quests", if ready > 0 then tostring(ready) else nil)
-	local tip = Tips.current(p)
+	local input = UserInputService.PreferredInput
+	local tip = Tips.current(
+		p,
+		if input == Enum.PreferredInput.Touch
+			then "touch"
+			elseif input == Enum.PreferredInput.Gamepad then "pad"
+			else "keys"
+	)
 	if tip and tip ~= lastTip then
 		TopLine.say(tip, Theme.white, 9)
 	end
