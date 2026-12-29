@@ -10,16 +10,21 @@ if not require(Shared:WaitForChild("Features")).Quests then
 end
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
+local Bounties = require(Shared.Data.Bounties)
 local Items = require(Shared.Data.Items)
 local Npcs = require(Shared.Data.Npcs)
 local Quests = require(Shared.Data.Quests)
+local Races = require(Shared.Data.Races)
 local Recipes = require(Shared.Data.Recipes)
+local Shops = require(Shared.Data.Shops)
+local Crafting = require(Shared.Rules.Crafting)
 local Progression = require(Shared.Rules.Progression)
+local Quest = require(Shared.Rules.Quest)
+local Shop = require(Shared.Rules.Shop)
 local Tips = require(Shared.Rules.Tips)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
-local ORDER = { "first_blade", "sharper_edge", "earn_supper", "shadow_at_gate" }
 local INK = Theme.panel
 local ACCENT = Theme.accent
 
@@ -88,7 +93,7 @@ local tip = label(gui, {
 local window = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -200),
-	Size = UDim2.fromOffset(440, 240),
+	Size = UDim2.fromOffset(440, 330),
 	BackgroundColor3 = INK,
 	BackgroundTransparency = 0.08,
 	Visible = false,
@@ -116,15 +121,23 @@ local body = label(window, {
 	TextColor3 = Theme.ink,
 	TextStrokeTransparency = 1,
 })
-local list = make(
-	"Frame",
-	{ BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 134), Size = UDim2.new(1, -32, 1, -144) },
-	window
-)
+local list = make("ScrollingFrame", {
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Position = UDim2.fromOffset(16, 134),
+	Size = UDim2.new(1, -24, 1, -144),
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 5,
+	ScrollBarImageColor3 = Theme.soft,
+}, window)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 
+-- what the counter is showing: nothing, its wares, or what it takes off you
+local counter: ("buy" | "sell")? = nil
+
 local function close()
-	talking = nil
+	talking, counter = nil, nil
 	window.Visible = false
 	player:SetAttribute("UIOpen", false)
 end
@@ -143,7 +156,7 @@ x.Activated:Connect(close)
 local function button(text: string, click: (() -> ())?)
 	local b = make("TextButton", {
 		Text = text,
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, -8, 0, 40),
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextWrapped = true,
@@ -156,12 +169,84 @@ local function button(text: string, click: (() -> ())?)
 	end
 end
 
-local function available(p: Progression.Profile, id: string): boolean
-	local requires = Quests[id].requires
-	return not p.quests.done[id] and not p.quests.active[id] and (requires == nil or p.quests.done[requires] == true)
+-- the weapons of other races would only make the list long
+local function offered(p: Progression.Profile, id: string): boolean
+	local recipe = Recipes[id]
+	local made = recipe.makes and Items[recipe.makes]
+	if not made then
+		return Features.Combat and p.weapon.id ~= "" and p.weapon.upgrade == recipe.upgradeFrom
+	elseif Crafting.owned(p, recipe.makes :: string) then
+		return false
+	end
+	local race = Races[p.race]
+	return made.kind ~= "weapon"
+		or (Features.Combat and race ~= nil and made.weaponType == Items[race.training].weaponType)
 end
 
-local function show()
+local function recipeButton(p: Progression.Profile, id: string)
+	local recipe = Recipes[id]
+	local cost = {}
+	for item, n in recipe.cost do
+		table.insert(cost, `{Items[item].name} {math.min(p.inventory[item] or 0, n)}/{n}`)
+	end
+	table.sort(cost)
+	table.insert(cost, `{recipe.coins} coins`)
+	local made = recipe.makes and Items[recipe.makes]
+	local held = Items[p.weapon.id]
+	local name = if made then made.name else `{if held then held.name else "Weapon"} +{p.weapon.upgrade + 1}`
+	local level = if made and (made.level or 1) > p.level then ` (from level {made.level})` else ""
+	local click = nil
+	if not Crafting.refuse(p, id) then
+		click = function()
+			Net.event("Craft"):FireServer(id)
+		end
+	end
+	button(`{name}{level}: {table.concat(cost, ", ")}`, click)
+end
+
+local show: () -> ()
+
+local function showCounter(p: Progression.Profile, shopId: string)
+	local shop = Shops[shopId]
+	title.Text = shop.name
+	button("Back", function()
+		counter = nil
+		show()
+	end)
+	if counter == "buy" then
+		for _, ware in shop.wares do
+			local item = Items[ware.item]
+			local owned = item.kind == "armour" and Crafting.owned(p, ware.item)
+			local click = nil
+			if not owned and p.coins >= ware.price then
+				click = function()
+					Net.event("ShopBuy"):FireServer(shopId, ware.item, 1)
+				end
+			end
+			local price = if owned then "yours already" else `{ware.price} coins`
+			button(`{item.name}: {price}`, click)
+		end
+		return
+	end
+	local ids = {}
+	for id in p.inventory do
+		if Items[id] and Items[id].value then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local held = math.min(p.inventory[id], Shop.MOST)
+		button(`Sell {held} {Items[id].name}: {held * (Items[id].value :: number)} coins`, function()
+			Net.event("ShopSell"):FireServer(shopId, id, held)
+		end)
+	end
+	if #ids == 0 then
+		body.Text = "Nothing in your bag that anybody on the four isles buys."
+	end
+end
+
+function show()
 	local p, npc = character, talking
 	if not (p and npc) then
 		return
@@ -173,15 +258,21 @@ local function show()
 	end
 	title.Text = Npcs[npc].name
 	body.Text = Npcs[npc].greeting
-	for _, id in ORDER do
+	local shopId = Shop.of(npc)
+	if shopId and counter then
+		body.Text = Shops[shopId].line
+		showCounter(p, shopId)
+		return
+	end
+	for _, id in Quest.ORDER do
 		local quest = Quests[id]
 		if quest.npc ~= npc then
 			continue
 		end
 		local progress = p.quests.active[id]
-		if available(p, id) then
+		if Quest.available(p, id) then
 			body.Text = quest.offer
-			button("Accept: " .. quest.title, function()
+			button(`Accept: {quest.title} ({Quest.words(quest)})`, function()
 				Net.event("AcceptQuest"):FireServer(id)
 			end)
 		elseif progress and progress >= quest.count then
@@ -194,26 +285,50 @@ local function show()
 			button(`{quest.title} ({progress}/{quest.count})`, nil)
 		end
 	end
-	for id, recipe in Recipes do
-		-- blade upgrades wait in the lab with the weapons
-		if Features.Combat and recipe.npc == npc and p.weapon.id ~= "" and p.weapon.upgrade == recipe.upgradeFrom then
-			local cost = {}
-			local ready = p.coins >= recipe.coins
-			for item, n in recipe.cost do
-				local held = p.inventory[item] or 0
-				ready = ready and held >= n
-				table.insert(cost, `{Items[item].name} {math.min(held, n)}/{n}`)
-			end
-			table.insert(cost, `{recipe.coins} coins`)
-			button(
-				`Upgrade blade: {table.concat(cost, ", ")}`,
-				if ready
-					then function()
-						Net.event("Craft"):FireServer(id)
-					end
-					else nil
-			)
+	local jobs = {}
+	for id in p.bounties.active do
+		if Bounties[id] and Bounties[id].npc == npc then
+			table.insert(jobs, id)
 		end
+	end
+	table.sort(jobs)
+	for _, id in jobs do
+		local bounty, progress = Bounties[id], p.bounties.active[id]
+		if progress >= bounty.count then
+			body.Text = bounty.complete
+			button(`Complete: {bounty.title} ({Quest.words(bounty)})`, function()
+				Net.event("TurnInQuest"):FireServer(id)
+			end)
+		else
+			local when = if bounty.weekly then "This week" else "Today"
+			-- a tap reads out what the job is
+			button(`{when}: {bounty.title} ({progress}/{bounty.count})`, function()
+				body.Text = bounty.offer
+			end)
+		end
+	end
+	if shopId then
+		button(`Buy at {Shops[shopId].name}`, function()
+			counter = "buy"
+			show()
+		end)
+		button("Sell from your bag", function()
+			counter = "sell"
+			show()
+		end)
+	end
+	local recipes = {}
+	for id, recipe in Recipes do
+		if recipe.npc == npc and offered(p, id) then
+			table.insert(recipes, id)
+		end
+	end
+	table.sort(recipes, function(one, other)
+		local first, second = Recipes[one].order, Recipes[other].order
+		return if first == second then one < other else first < second
+	end)
+	for _, id in recipes do
+		recipeButton(p, id)
 	end
 end
 
@@ -271,7 +386,7 @@ local function refresh()
 	end
 	local lines = { `QUESTS          {p.coins} coins` }
 	local nextNpc: string? = nil
-	for _, id in ORDER do
+	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
 			local complete = progress >= quest.count
@@ -281,20 +396,27 @@ local function refresh()
 			if complete or quest.kind == "craft" or quest.kind == "talk" then
 				nextNpc = nextNpc or quest.npc
 			end
-		elseif available(p, id) then
+		elseif Quest.available(p, id) then
 			table.insert(lines, "")
 			table.insert(lines, "Talk to " .. Npcs[quest.npc].name)
 			nextNpc = nextNpc or quest.npc
 		end
 	end
-	local bag = {}
-	for item, n in p.inventory do
-		table.insert(bag, `{Items[item].name} x{n}`)
+	local jobs = {}
+	for id, progress in p.bounties.active do
+		local bounty = Bounties[id]
+		if bounty then
+			local how = if progress >= bounty.count
+				then "return to " .. Npcs[bounty.npc].name
+				else `{progress}/{bounty.count}`
+			table.insert(jobs, `{bounty.title}: {how}`)
+		end
 	end
-	if #bag > 0 then
-		table.sort(bag)
+	if #jobs > 0 then
+		table.sort(jobs)
 		table.insert(lines, "")
-		table.insert(lines, table.concat(bag, ", "))
+		table.insert(lines, "BOUNTIES")
+		table.move(jobs, 1, #jobs, #lines + 1, lines)
 	end
 	tracker.Text = table.concat(lines, "\n")
 	tip.Text = Tips.current(p) or ""
@@ -310,11 +432,17 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	character = snapshot.character
 	refresh()
 end)
+-- why the counter said no
+Net.event("ShopResult").OnClientEvent:Connect(function(ok: boolean, text: string?)
+	if not ok and text and talking then
+		body.Text = text
+	end
+end)
 Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
 	if player:GetAttribute("UIOpen") then
 		return
 	end
-	talking = npc
+	talking, counter = npc, nil
 	window.Visible = true
 	player:SetAttribute("UIOpen", true)
 	show()

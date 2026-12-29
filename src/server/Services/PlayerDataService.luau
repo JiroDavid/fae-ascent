@@ -9,6 +9,7 @@ local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
+local Bounty = require(ReplicatedStorage.Shared.Rules.Bounty)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
@@ -41,6 +42,10 @@ function PlayerData.changed(player: Player)
 		return
 	end
 	local character = account.slots[account.active]
+	-- a new day brings new bounties
+	if Features.Quests then
+		Bounty.refresh(character, os.time())
+	end
 	-- nothing is held while combat is out of the main game, the weapon stays in the save
 	local armed = Features.Combat and character.weapon.id ~= ""
 	player:SetAttribute("Armed", armed)

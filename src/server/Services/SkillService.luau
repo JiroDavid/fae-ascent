@@ -7,19 +7,23 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Ranks = require(ReplicatedStorage.Shared.Data.Ranks)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local Meal = require(ReplicatedStorage.Shared.Rules.Meal)
 local Race = require(ReplicatedStorage.Shared.Rules.Race)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local PlayerData = require(script.Parent.PlayerDataService)
 local CharacterService = require(script.Parent.CharacterService)
+local AnalyticsLog = require(script.Parent.AnalyticsLog)
 
 local SkillService = {}
 
 function SkillService.start()
 	local requests: { [Player]: { number } } = {}
+	local eaten: { [Player]: number } = {}
 	Players.PlayerRemoving:Connect(function(player)
-		requests[player] = nil
+		requests[player], eaten[player] = nil, nil
 	end)
 
 	local function handle(remote: string, act: (Progression.Profile, unknown, unknown, Player) -> boolean)
@@ -49,16 +53,22 @@ function SkillService.start()
 	if not Features.Combat then
 		return
 	end
-	handle("UnlockSkill", function(character, id)
+	handle("UnlockSkill", function(character, id, _, player)
 		if type(id) ~= "string" then
 			return false
 		end
 		local ok = SkillTree.unlock(character.skills, character.race, character.level, id)
+		if ok then
+			AnalyticsLog.event(player, "Skill learned", 1, { "Skill - " .. id })
+		end
 		return ok
 	end)
 	local newGod = Net.event("NewGod")
 	handle("RankUp", function(character, _, _, player)
 		local ok = SkillTree.rankUp(character.skills, character.race)
+		if ok then
+			AnalyticsLog.event(player, "Rank reached", character.skills.rank)
+		end
 		if ok and character.skills.rank == #Ranks then
 			newGod:FireAllClients(player.DisplayName, character.race)
 		end
@@ -80,6 +90,45 @@ function SkillService.start()
 		end
 		local ok = Weapon.equip(character, id)
 		return ok
+	end)
+	-- an empty id takes the armour off
+	handle("WearArmour", function(character, id)
+		if type(id) ~= "string" then
+			return false
+		end
+		local ok = Stats.wear(character, id)
+		return ok
+	end)
+	handle("SpendPoint", function(character, name, count)
+		if type(name) ~= "string" or type(count) ~= "number" then
+			return false
+		end
+		local ok = Stats.spend(character, name, count)
+		return ok
+	end)
+	handle("ResetPoints", function(character)
+		Stats.reset(character)
+		return true
+	end)
+	handle("UseItem", function(character, id, _, player)
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if type(id) ~= "string" or not hum or hum.Health <= 0 then
+			return false
+		end
+		local mana, most = player:GetAttribute("Mana") :: number?, player:GetAttribute("MaxMana") :: number?
+		local full = if mana and most and most > 0 then mana / most else 1
+		local now = os.clock()
+		local meal = Meal.eat(character, id, now, eaten[player], hum.Health / hum.MaxHealth, full)
+		if not meal then
+			return false
+		end
+		eaten[player] = now
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * meal.health)
+		if mana and most then
+			player:SetAttribute("Mana", math.min(most, mana + most * meal.mana))
+		end
+		return true
 	end)
 	if RunService:IsStudio() then
 		handle("DevMaxTree", function(character)

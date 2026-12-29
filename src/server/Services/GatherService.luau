@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Inventory = require(ReplicatedStorage.Shared.Rules.Inventory)
+local Bounty = require(ReplicatedStorage.Shared.Rules.Bounty)
 local Quest = require(ReplicatedStorage.Shared.Rules.Quest)
 local Features = require(ReplicatedStorage.Shared.Features)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -62,6 +63,7 @@ function GatherService.start()
 			part.Transparency, part.CanCollide = 1, false
 			if Features.Quests then
 				Quest.record(character, { kind = "gather", target = spot.item })
+				Bounty.record(character, { kind = "gather", target = spot.item })
 			end
 			AnalyticsLog.step(player, "first gather")
 			PlayerData.changed(player)

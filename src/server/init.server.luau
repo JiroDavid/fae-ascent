@@ -5,10 +5,9 @@ local PlayerData = require(Services.PlayerDataService)
 local AnalyticsLog = require(Services.AnalyticsLog)
 
 PlayerData.start()
-game:GetService("Players").PlayerAdded:Connect(function(player)
-	AnalyticsLog.step(player, "join")
-end)
+AnalyticsLog.start()
 require(Services.CharacterService).start()
+require(Services.CampService).start()
 -- the client's movement waits for its remote, so it runs with and without combat
 require(Services.DodgeService).start()
 -- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back

@@ -5,10 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Features = require(ReplicatedStorage.Shared.Features)
 local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
-local Outfits = require(ReplicatedStorage.Shared.Data.Outfits) :: any
+local Look = require(ReplicatedStorage.Shared.Rules.Look)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
+local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Weapon = require(ReplicatedStorage.Shared.Rules.Weapon)
 local PlayerData = require(script.Parent.PlayerDataService)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
@@ -115,7 +116,9 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	if not (char and character and hum) or hum.Health <= 0 then
 		return
 	end
-	local maxHealth = math.round(Progression.stats(character.level).maxHealth * (1 + bonus(character, "maxHealth")))
+	-- armour and attributes wait for combat like the skills do
+	local base = if Features.Combat then Stats.of(character).maxHealth else Progression.stats(character.level).maxHealth
+	local maxHealth = math.round(base * (1 + bonus(character, "maxHealth")))
 	if hum.MaxHealth ~= maxHealth then
 		local share = if keepWounds then hum.Health / hum.MaxHealth else 1
 		hum.MaxHealth = maxHealth
@@ -145,11 +148,18 @@ end
 
 local function dress(player: Player, char: Model)
 	busy[player] = true
+	-- the save knows what to wear
+	while player.Parent and char.Parent and not PlayerData.get(player) do
+		task.wait(0.2)
+	end
+	local character = PlayerData.get(player)
+	if character then
+		for _, kind in { "Outfit", "Hair" } do
+			player:SetAttribute(kind, Look.index(character, kind))
+		end
+	end
 	Wardrobe.apply(player, char)
 	busy[player] = nil
-	while player.Parent and char.Parent and not PlayerData.get(player) do
-		task.wait(0.5)
-	end
 	disarm(char)
 	char:SetAttribute("Held", nil)
 	if char.Parent then
@@ -175,8 +185,8 @@ function CharacterService.start()
 	change.Name = "ChangeLook"
 	change.Parent = ReplicatedStorage
 	change.OnServerEvent:Connect(function(player: Player, kind: unknown, index: unknown)
-		local list = if kind == "Outfit" then Outfits.outfits elseif kind == "Hair" then Outfits.hairs else nil
-		if not list or type(index) ~= "number" or not list[index] or busy[player] or not player.Character then
+		local character = PlayerData.get(player)
+		if not character or busy[player] or not player.Character then
 			return
 		end
 		local times = lookTimes[player]
@@ -187,8 +197,9 @@ function CharacterService.start()
 		if not RateLimit.allow(times, os.clock(), 1, 1) then
 			return
 		end
-		player:SetAttribute(kind :: string, index)
-		dress(player, player.Character)
+		if Look.choose(character, kind, index) then
+			dress(player, player.Character)
+		end
 	end)
 end
 

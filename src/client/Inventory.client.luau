@@ -13,6 +13,7 @@ local ItemModel = require(Shared.ItemModel)
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
 local Progression = require(Shared.Rules.Progression)
+local Stats = require(Shared.Rules.Stats)
 local Weapon = require(Shared.Rules.Weapon)
 local Art = require(script.Parent:WaitForChild("SkillArt"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
@@ -28,6 +29,7 @@ local RIM: { [string]: Color3 } = {
 	wood = Color3.fromRGB(150, 116, 78),
 	iron = Color3.fromRGB(128, 130, 138),
 	fae = Color3.fromRGB(52, 151, 159),
+	armour = Color3.fromRGB(150, 128, 92),
 	material = Color3.fromRGB(96, 150, 110),
 	food = Color3.fromRGB(206, 150, 64),
 	quest = Color3.fromRGB(178, 112, 236),
@@ -35,6 +37,11 @@ local RIM: { [string]: Color3 } = {
 type Tab = { name: string, kinds: { [string]: string }, empty: string }
 local TABS: { Tab } = {
 	{ name = "Weapons", kinds = { weapon = "Weapon" }, empty = "No weapons yet. Pick a race to get your first one." },
+	{
+		name = "Armour",
+		kinds = { armour = "Armour" },
+		empty = "No armour yet. Mira sells a Street Wanderer coat, Nimwe and Dunmar make the rest.",
+	},
 	{
 		name = "Items",
 		kinds = { material = "Crafting material", food = "Food" },
@@ -44,15 +51,18 @@ local TABS: { Tab } = {
 }
 -- story items come from quests, which are off too; they stay in the save
 if not Features.Quests then
-	table.remove(TABS, 3)
+	table.remove(TABS, 4)
 end
 -- weapons are built and tested in the lab until combat comes back, they stay in the save meanwhile
 if not Features.Combat then
+	table.remove(TABS, 2)
 	table.remove(TABS, 1)
 end
 
 local player = Players.LocalPlayer
 local equip = if Features.Combat then Net.event("EquipWeapon") else nil
+local wear = if Features.Combat then Net.event("WearArmour") else nil
+local eat = if Features.Combat then Net.event("UseItem") else nil
 local profile: Progression.Profile? = nil
 local tab = 1
 local selected: string? = nil
@@ -279,7 +289,7 @@ local function stats(p: Progression.Profile, id: string): { [string]: number }
 	local feel = Weapon.feel(id)
 	local upgrade = if p.weapon.id == id then p.weapon.upgrade else p.weapons[id] or 0
 	local attack = (Items[id].attack or 0) + upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
-	local power = Progression.stats(p.level).power
+	local power = Stats.of(p).power
 	return {
 		Damage = math.floor(feel.hit * (power + attack) * Weapon.mastery(p.race, id)),
 		Speed = feel.pace,
@@ -307,6 +317,23 @@ local function describe(p: Progression.Profile)
 	if not isWeapon then
 		kind.Text = `{TABS[tab].kinds[item.kind]}, you have {p.inventory[id] or 0}`
 		note.Text = ""
+		local ready = true
+		if item.kind == "armour" then
+			ready = p.level >= (item.level or 1)
+			kind.Text = "Armour"
+			note.Text =
+				`{math.round((item.health or 0) * 100)}% more health, {math.round((item.guard or 0) * 100)}% less damage taken`
+			use.Text = if p.armour == id then "Take off" elseif ready then "Wear" else `From level {item.level}`
+			use.Visible = wear ~= nil
+		elseif item.kind == "food" and (item.heal or item.mana) then
+			note.Text = if item.heal
+				then `Gives back {math.round(item.heal * 100)}% of your health`
+				else `Gives back {math.round((item.mana or 0) * 100)}% of your mana`
+			use.Text = "Use"
+			use.Visible = eat ~= nil
+		end
+		use.BackgroundColor3 = if ready then Theme.accent else GREY
+		use.TextColor3 = if ready then WHITE else Art.DIM
 		return
 	end
 	local weaponType = WeaponTypes[item.weaponType or ""]
@@ -318,7 +345,7 @@ local function describe(p: Progression.Profile)
 	for stat, bar in bars do
 		-- every bar is read against the strongest thing it could be at this level
 		local full = if stat == "Damage"
-			then 2.6 * (Progression.stats(p.level).power + 18)
+			then 2.6 * (Stats.of(p).power + 42)
 			elseif stat == "Speed" then 4.4
 			else 55
 		bar.fill.Size = UDim2.fromScale(math.clamp(now[stat] / full, 0.03, 1), 1)
@@ -327,9 +354,14 @@ local function describe(p: Progression.Profile)
 		local change = now[stat] - held[stat]
 		bar.value.TextColor3 = if change > 0.05 then GOOD elseif change < -0.05 then BAD else Art.TEXT
 	end
-	local usable = Weapon.canUse(p.race, id)
+	local fits = Weapon.canUse(p.race, id)
+	local usable = fits and p.level >= Weapon.levelOf(id)
 	local using = p.weapon.id == id
-	use.Text = if using then "In hand" elseif usable then "Equip" else "Your race cannot use this"
+	use.Text = if using
+		then "In hand"
+		elseif usable then "Equip"
+		elseif fits then `From level {Weapon.levelOf(id)}`
+		else "Your race cannot use this"
 	use.BackgroundColor3 = if usable and not using then Theme.accent else GREY
 	use.TextColor3 = if usable and not using then WHITE else Art.DIM
 	note.Text = if usable and Weapon.mastery(p.race, id) < 1
@@ -416,10 +448,11 @@ local function card(p: Progression.Profile, entry: { id: string, count: number }
 		Position = UDim2.new(0, 4, 1, -32),
 		Size = UDim2.new(1, -8, 0, 28),
 	})
-	local inHand = item.kind == "weapon" and p.weapon.id == id
+	local worn = item.kind == "armour" and p.armour == id
+	local inHand = worn or (item.kind == "weapon" and p.weapon.id == id)
 	if entry.count > 1 or inHand then
 		local tag = Theme.text(b, {
-			Text = if inHand then "IN HAND" else `x{entry.count}`,
+			Text = if worn then "WORN" elseif inHand then "IN HAND" else `x{entry.count}`,
 			TextColor3 = WHITE,
 			TextSize = if inHand then 10 else 13,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -481,7 +514,15 @@ for i, entry in TABS do
 end
 use.Activated:Connect(function()
 	local p = profile
-	if equip and p and selected and p.weapon.id ~= selected and Weapon.canUse(p.race, selected) then
+	local item = if selected then Items[selected] else nil
+	if not (p and selected and item) then
+		return
+	end
+	if item.kind == "armour" and wear then
+		wear:FireServer(if p.armour == selected then "" else selected)
+	elseif item.kind == "food" and eat then
+		eat:FireServer(selected)
+	elseif equip and p.weapon.id ~= selected and Weapon.canUse(p.race, selected :: string) then
 		equip:FireServer(selected)
 	end
 end)
@@ -510,7 +551,10 @@ local function toast(id: string)
 	Theme.make("UIStroke", { Color = RIM[Items[id].tier or Items[id].kind], Thickness = 2 }, slip)
 	picture(slip, id, { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(54, 54) })
 	Theme.text(slip, {
-		Text = if Items[id].kind == "weapon" then "New weapon" else "Story item",
+		Text = if Items[id].kind == "weapon"
+			then "New weapon"
+			elseif Items[id].kind == "armour" then "New armour"
+			else "Story item",
 		TextColor3 = Art.DIM,
 		TextSize = 12,
 		Position = UDim2.fromOffset(70, 10),
@@ -548,7 +592,8 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 		now[p.weapon.id] = true
 	end
 	for id in p.inventory do
-		if Features.Quests and Items[id] and Items[id].kind == "quest" then
+		local sort = Items[id] and Items[id].kind
+		if (Features.Quests and sort == "quest") or (Features.Combat and sort == "armour") then
 			now[id] = true
 		end
 	end

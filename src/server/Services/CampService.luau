@@ -1,0 +1,98 @@
+--!strict
+-- falling in a fight costs nothing that is in the save. Whoever falls wakes up at the camp of the same island, next to
+-- the person who looks after it (Data/Camps), and not on the plaza across the sea
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Camps = require(ReplicatedStorage.Shared.Data.Camps)
+local Features = require(ReplicatedStorage.Shared.Features)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Camp = require(ReplicatedStorage.Shared.Rules.Camp)
+local AnalyticsLog = require(script.Parent.AnalyticsLog)
+local NpcRigService = require(script.Parent.NpcRigService)
+local ground = require(script.Parent.Ground)
+
+-- studs from the keeper, and how far the floor may be from his feet to count as the same floor
+local BESIDE, STEP = 7, 4
+
+local CampService = {}
+
+local fallen: { [Player]: Camps.Camp } = {}
+
+-- a free spot round the keeper on the floor he stands on, looking at him
+local function spot(camp: Camps.Camp): CFrame
+	local keeper = NpcRigService.position(camp.npc)
+	local middle = keeper or Vector3.new(camp.x, (ground(camp.x, camp.z)), camp.z)
+	for i = 0, 7 do
+		local way = CFrame.Angles(0, i * math.pi / 4, 0).LookVector
+		local above = middle + way * BESIDE + Vector3.new(0, STEP, 0)
+		local wall = workspace:Raycast(middle + Vector3.new(0, STEP, 0), way * (BESIDE + 2))
+		local floor = if wall then nil else workspace:Raycast(above, Vector3.new(0, -2 * STEP, 0))
+		if floor then
+			local feet = floor.Position + Vector3.new(0, 3.2, 0)
+			return CFrame.lookAt(feet, Vector3.new(middle.X, feet.Y, middle.Z))
+		end
+	end
+	return CFrame.new(middle + Vector3.new(0, 6, 0))
+end
+
+function CampService.start()
+	-- the lab has no camps, its own spawn is the right place there
+	if Features.Lab then
+		return
+	end
+	local woke = Net.event("WokeAtCamp")
+
+	local function onCharacter(player: Player, char: Model)
+		local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
+		if not hum then
+			return
+		end
+		hum.Died:Once(function()
+			local at = char:GetPivot().Position
+			local camp = Camp.nearest(at.X, at.Z)
+			fallen[player] = camp
+			AnalyticsLog.event(player, "Fell", 1, {
+				"Camp - " .. camp.id,
+				`Level - {player:GetAttribute("Level") or 1}`,
+			})
+			-- the camp loads while the body lies there
+			pcall(function()
+				player:RequestStreamAroundAsync(spot(camp).Position, 5)
+			end)
+		end)
+		local camp = fallen[player]
+		if not camp then
+			return
+		end
+		fallen[player] = nil
+		-- the engine puts a new body on the spawn first
+		while player.Parent and not char:IsDescendantOf(workspace) do
+			task.wait()
+		end
+		RunService.PostSimulation:Wait()
+		if char.Parent and hum.Health > 0 then
+			char:PivotTo(spot(camp))
+			woke:FireClient(player, camp.line)
+		end
+	end
+
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(function(char)
+			onCharacter(player, char)
+		end)
+		if player.Character then
+			task.spawn(onCharacter, player, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		fallen[player] = nil
+	end)
+end
+
+return CampService

@@ -35,7 +35,9 @@ function Reward.kill(p: Progression.Profile, mobId: string, roll: (() -> number)
 	if not mob then
 		return 0, {}
 	end
-	local dice: () -> number = roll or math.random
+	local dice: () -> number = roll or function()
+		return math.random()
+	end
 	local fallen: { [string]: number } = {}
 	local loot = Loot[mobId]
 	p.coins += mob.coins
