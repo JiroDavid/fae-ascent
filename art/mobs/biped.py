@@ -33,7 +33,7 @@ def about(axis, degrees):
 
 
 class Biped:
-    def __init__(self, joints, weapon=None, stance=None, sizes=None, extras=(), kind=None, ball=0.4):
+    def __init__(self, joints, weapon=None, stance=None, sizes=None, extras=(), kind=None, ball=0.4, plumb=()):
         """joints: (name, parent, child, pivot) in Blender space with the hips turning at 2.0 and the floor at 0."""
         # rigmath and clip keep their proportions in the module, so every creature gets its own copy of both
         spec, self.R = _fresh("rigmath")
@@ -56,9 +56,11 @@ class Biped:
         for name, (up, low, _, _) in list(R.JOINTS.items()):
             R.JOINTS[name] = (up, low, R.sub(p[name], middle[up]), R.sub(p[name], middle[low]))
         R.WEAPON_AT = (0, 0, 0)
+        R.FOOT = R.move(0, self.skeleton.pivot["RightAnkle"][1], 0)
         if sizes:
             R.SIZES.update(sizes)
         self.weapon, self.extras = weapon, extras
+        self.sink = {}      # part -> how far it may dig in when the body lies: antlers, horns
         with open(os.path.join(S.HERE, "work", kind + ".points.json")) as f:
             points = json.load(f)
         skeleton = self.skeleton
@@ -125,10 +127,37 @@ class Biped:
                 if need[i] > 0.1:
                     f["RightWrist"] = turned(f, "RightWrist", about(ways[i], need[i]))["RightWrist"]
 
+        def palms_on_floor(clip, frames):
+            """A free hand on the ground bends at the wrist and lies flat instead of going through."""
+            for side in ("Right", "Left"):
+                hand, joint = side + "Hand", side + "Wrist"
+                need, ways = [], []
+                for f in frames:
+                    at = skeleton.pose(f)[hand]
+                    way = R.mul(at.y, -1)
+                    axis = R.cross(way, (0, 1, 0))
+                    axis = R.unit(axis) if R.size(axis) > .12 else R.unit(at.x)
+                    a = 0
+                    if low(f, hand) < -.03:
+                        lo, hi = 0, 85
+                        for _ in range(8):
+                            a = (lo + hi) / 2
+                            if low(turned(f, joint, about(axis, a)), hand) < -.03:
+                                lo = a
+                            else:
+                                hi = a
+                        a = hi
+                    need.append(a)
+                    ways.append(axis)
+                need = soft(need, clip.name in LOOPS, 2, 1)
+                for i, f in enumerate(frames):
+                    if need[i] > .1:
+                        f[joint] = turned(f, joint, about(ways[i], need[i]))[joint]
+
         def lie_on_floor(clip, frames):
             """Clips that end on the ground: the body is lifted out of it, arms left to themselves."""
-            body = [p for p in points if p not in ("Jaw", "Club", "Flap")]
-            need = soft([max(0, -low(f, *body) - 0.06) for f in frames], clip.name in LOOPS, 1, 1)
+            body = [p for p in points if p not in ("Jaw", "Club", "Flap", "Lamp")]
+            need = soft([max(0, -low(f, *(p for p in body if p not in self.sink)) - 0.06, *(-low(f, p) - s for p, s in self.sink.items())) for f in frames], clip.name in LOOPS, 1, 1)
             for i, f in enumerate(frames):
                 f["Root"] = f["Root"].at(R.add(f["Root"].p, (0, need[i], 0)))
         if weapon:
@@ -182,11 +211,43 @@ class Biped:
                 if clip.lies:
                     lie_on_floor(clip, frames)
                 rest_on_floor(clip, frames)
+                if not weapon:
+                    palms_on_floor(clip, frames)
                 if "Flap" in extras and "Flap" not in clip.loose:
                     hang(clip, frames, poses)
+                for joint in plumb:
+                    dangle(clip, frames, joint)
                 if clip.name in LOOPS:
                     frames[-1] = dict(frames[0])
                 return frames
+
+        def dangle(clip, frames, joint, hz=1.15, calm=0.13):
+            """Something on a thread keeps pointing down, late to every start and stop, and lies down on the ground."""
+            from math import pi
+            up, down, pivot = next((p, c, v) for n, p, c, v in skeleton.joints if n == joint)
+            loop, n = clip.name in LOOPS, len(frames)
+            carry = [skeleton.pose(f)[up] for f in frames]
+            pivot = skeleton.pivot[joint]
+            at = [c.point(pivot) for c in carry]
+            w, e, v, last = 2 * pi * hz, [0, 0], [0, 0], n - 1
+            for lap in range(4 if loop else 1):
+                for i in range(n):
+                    a, b, c = ((i - 1) % last, i % last, (i + 1) % last) if loop else (max(i - 1, 0), i, min(i + 1, last))
+                    acc = [(at[a][k] - 2 * at[b][k] + at[c][k]) * 3600 for k in range(3)]
+                    acc = [max(-90, min(90, q)) for q in acc]
+                    heavy = max(.15, 1 + acc[1] / 40)
+                    for k, push in enumerate((acc[2] * 1.3, -acc[0] * 1.3)):
+                        v[k] += (push - w * w * heavy * e[k] - 2 * calm * w * v[k]) / 60
+                        v[k] = max(-9, min(9, v[k]))
+                        e[k] += v[k] / 60
+                        if abs(e[k]) > 1.25:
+                            e[k], v[k] = 1.25 * (1 if e[k] > 0 else -1), -.2 * v[k]
+                    swing = R.rx(e[0]) * R.rz(e[1])
+                    side = 1 if at[i][0] > 0 else -1
+                    for more in range(0, 31):
+                        frames[i][joint] = carry[i].rot().inv() * (R.rz(side * more * .06) * swing)
+                        if low(frames[i], down) > -.03:
+                            break
 
         def hang(clip, frames, poses):
             """The front cloth falls straight down, lags a little and never goes into a thigh."""
