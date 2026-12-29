@@ -10,7 +10,7 @@ def small():
     """hooked from behind and hauled in, one pull after the other, until it looks him in the eye"""
     p = Pair("noxling", "small", "scythe", "slime", 3.1, dict(meet=9, contact=15, hold=46, cut=50, free=67, length=96))
     v, a = p.victim, p.a
-    p.aside(boar=(40, 1.0), wolf=(40, 1.0))
+    p.aside(boar=(40, 1.3), wolf=(40, 1.0), spitter=(40, 1.15))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(10, "inout", size=(0.94, 1.12, 0.94), Top=(8, 0, 0))
     v.key(15, "linear", size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -65,15 +65,16 @@ def big():
     v.guard(0)
     v.guard(16)
     # bent over the hook, it stamps after every pull
+    up = 1 if p.tall else 0        # taller than the oni: it is pulled upright, not over him
     v.key(21, "out", hips=(0, -0.22, -0.30, -14, 0, 0), chest=(-22, 0, 0), head=(26, 0, 6), gaze=0.2)
     v.key(22, "out", right=((2.0, 0.2, 0.3), (0.6, 0.5, 0.4)), left=((-1.9, 0.3, 0.3), (-0.5, 0.6, 0.3)))
     v.key(26, right_foot=(0.70, -1.05, 0, -10, 0), left_foot=(-0.62, 0.30, 0, 14, 30))
     v.key(28, "inout", hips=(0.02, -0.26, -0.50, -4, 0, 3), chest=(-8, 0, 3), head=(10, 0, -4))
-    v.key(32, "out", hips=(-0.05, -0.36, -1.00, -18, 0, 0), chest=(-26, 0, 0), head=(30, 0, 6), right=((2.0, 0.6, 0.5), (0.6, 0.7, 0.3)), left=((-1.9, 0.0, 0.6), (-0.6, 0.2, 0.7)))
+    v.key(32, "out", hips=(-0.05, -0.36, -1.00, -18 + 10 * up, 0, 0), chest=(-26 + 14 * up, 0, 0), head=(30, 0, 6), right=((2.0, 0.6, 0.5), (0.6, 0.7, 0.3)), left=((-1.9, 0.0, 0.6), (-0.6, 0.2, 0.7)))
     v.key(37, left_foot=(-0.70, -1.85, 0, 12, 0), right_foot=(0.70, -1.05, 0, -10, 35))
-    v.key(39, "inout", hips=(-0.05, -0.40, -1.20, -8, 0, -3), chest=(-12, 0, -3), head=(14, 0, -4))
-    v.key(43, "out", hips=(-0.15, -0.62, -1.55, -24, 0, 0), chest=(-26, 0, 0), head=(34, 0, 0), right=((2.0, 0.3, 0.2), (0.6, 0.4, 0.5)), left=((-1.9, 0.5, 0.3), (-0.6, 0.6, 0.4)))
-    v.key(52, "inout", hips=(-0.15, -0.72, -1.60, -20, 0, 0), chest=(-24, 0, 0), head=(36, 0, 0))
+    v.key(39, "inout", hips=(-0.05, -0.40, -1.20, -8 + 4 * up, 0, -3), chest=(-12 + 2 * up, 0, -3), head=(14, 0, -4))
+    v.key(43, "out", hips=(-0.15, -0.62, -1.55, -24 + 16 * up, 0, 0), chest=(-26 + 16 * up, 0, 0), head=(34, 0, 0), right=((2.0, 0.3, 0.2), (0.6, 0.4, 0.5)), left=((-1.9, 0.5, 0.3), (-0.6, 0.6, 0.4)))
+    v.key(52, "inout", hips=(-0.15, -0.72, -1.60, -20 + 12 * up, 0, 0), chest=(-24 + 14 * up, 0, 0), head=(36, 0, 0))
     # over the hip and away
     v.key(52, "linear", right_foot=(0.70, -1.05, 0, -10, 45), left_foot=(-0.70, -1.85, 0, 12, 10), ride=0)
     v.key(56, "linear", hips=(-0.35, 0.75, -2.35, -40, -30, -6), chest=(-10, -10, 0), head=(20, 0, 0), ride=1, gaze=0, right_foot=(0.8, 0.5, 0.5, -20, 40), left_foot=(-0.7, 0.8, 0.4, 14, 40))
@@ -86,6 +87,9 @@ def big():
     jaw(v, (0, -2), (17, -6), (20, -36), (28, -18), (32, -36), (39, -20), (44, -34), (52, -22), (58, -40), (78, -14), (108, -24))
 
     p.go((0, 0, 0, -5.4), (18, 0, 0, -5.4), (44, 0, 0, -6.0), (108, 0, 0, -6.0))
+    if p.made == "wendigo":        # its long skull is out of the way before the blow comes
+        for f, turn in ((17, (46, 0, 0)), (21, (46, 0, 0)), (28, (46, 0, 0)), (32, (46, 0, 0)), (39, (46, 0, 0)), (43, (46, 0, 0)), (48, (46, 0, 0)), (52, (46, 0, 0))):
+            v.key(f, "inout", head=turn)
     p.guard(0)
     a.key(10, "out", hips=(0.15, -0.35, 0.25, -2, -62, -4), chest=(-2, -34, 0), head=(2, 44, 0), right=((1.8, 1.2, 0.85), (0.80, 0.50, 0.40), (-0.30, 0.10, -0.95)))
     a.key(10, left=((-0.8, 0.5, -1.5), (0.1, 0.4, -0.9)), right_foot=(0.62, 0.6, 0, -38, 30), left_foot=(-0.55, -0.75, 0, 6))

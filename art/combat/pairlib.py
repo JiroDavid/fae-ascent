@@ -37,6 +37,7 @@ KINDS = {"slime": {"radius": 1.7, "height": 3, "stand": 1.5, "rig": "slime", "ch
          "spitter": {"radius": 1.6, "height": 5, "stand": 2.5, "rig": "spitter", "chest": "Stem2"}}
 # a scene is written for one body of its size. Who else plays the part: name of the written one -> name of the other
 CAST = {}
+TALL = False        # the scene is drawn for the Wendigo, whose attacker is the one drawn for the oni
 GUEST = None        # the beast that will take the place of the victim (pairs.cast), so that a scene can suit it
 NEAR, DEEP = 0.25, 0.3       # the blade from the chest, and how much of it has to look out behind the chest's middle
 
@@ -148,6 +149,7 @@ class Pair:
         self.way = None             # keys of the travel { frame, x, y, z } in pair space, y above standing
         self._seen = None
         self.stabs, self.treads = [], []
+        self.tall = TALL or self.made == "wendigo"
         self.guest = GUEST or self.made
         self.rest = 0               # studs from the middle of the chest to the middle of a blunt head that lies on it
         self.blunt = weapon in ("hammer", "staff", "lute")      # presses on the chest instead of going through

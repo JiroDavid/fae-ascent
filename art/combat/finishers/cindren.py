@@ -31,6 +31,9 @@ def big():
     for f, w in ((0, -2), (15, -4), (18, -34), (30, -20), (38, -32), (47, -18), (54, -36), (84, -18), (104, -24)):
         v.extra("Jaw", f, (w, 0, 0))
 
+    if p.made == "wendigo":        # its long skull is out of the way before the blow comes
+        for f, turn in ((11, (40, 0, 0)), (18, (46, 0, 6)), (24, (40, 0, 0))):
+            v.key(f, "inout", head=turn)
     p.guard(0)
     # down and back, the point already looks for the way up
     a.key(7, "out", hips=(0.15, -1.0, 0.55, -18, -46, 4), chest=(-10, -26, 4), head=(6, 0, 0))
@@ -67,7 +70,7 @@ def small():
     """pinned to the ground from above, stirred like embers, scooped up and over"""
     p = Pair("cindren", "small", "greatsword", "slime", 1.9, dict(meet=9, contact=13, hold=42, cut=46, free=58, length=86), both=True)
     v, a = p.victim, p.a
-    p.aside(boar=(95, 1.15), wolf=(95, 1.0), spitter=(80, .6))
+    p.aside(boar=(95, 1.15), wolf=(95, 1.0), spitter=(80, 1.2))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.94, 1.12, 0.94), at=(0, 0, 0), Root=(3, 0, 0), Top=(8, 0, 0))
     v.key(13, "linear", size=(1.0, 0.98, 1.0), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))

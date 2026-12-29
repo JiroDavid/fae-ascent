@@ -28,6 +28,8 @@ export type Scene = {
 	moments: { Moment },
 	-- the moments at which the picture has to be right
 	marks: { Moment },
+	-- from the blow to the end of the hold: the enemy has to be seen here
+	held: { Moment },
 	look: Point,
 	size: number,
 	-- its heart is behind a gate that opens to the front, from the side its own trunk is before it
@@ -263,17 +265,24 @@ end
 -- both bodies from the start to the moment anything may follow. mark says where the attacker's root is
 function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) -> Point, enemy: Victim): Scene
 	local times = { 0, beats.meet, beats.contact, (beats.contact + beats.hold) / 2, beats.hold }
+	-- Undra swings hers round herself: what is only near the lens in between counts as well
+	for _, share in { 0.25, 0.75, 0.875 } do
+		table.insert(times, beats.contact + (beats.hold - beats.contact) * share)
+	end
 	table.insert(times, (beats.hold + beats.cut) / 2)
 	table.insert(times, beats.cut)
 	table.insert(times, (beats.cut + beats.free) / 2)
 	table.insert(times, beats.free)
-	local moments, marks = {}, {}
+	local moments, marks, held = {}, {}, {}
 	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 	for _, t in times do
 		local him, heart = attacker(clip, t, mark(t))
 		local it, chest = victim(enemy, t)
 		local moment = { t = t, attacker = him, victim = it, heart = heart, chest = chest }
 		table.insert(moments, moment)
+		if t > beats.contact and t <= beats.hold then
+			table.insert(held, moment)
+		end
 		if t == beats.contact or t == beats.cut then
 			table.insert(marks, moment)
 			for i = 1, 3 do
@@ -285,6 +294,7 @@ function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) 
 	return {
 		moments = moments,
 		marks = marks,
+		held = held,
 		look = { (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, (low[3] + high[3]) / 2 },
 		size = 1 + math.max(0, enemy.height - 6) * 0.07,
 		gate = gated(enemy),
@@ -374,6 +384,9 @@ function FinisherShot.report(scene: Scene, shot: Shot, aspect: number): Report
 		out.clear = math.min(out.clear, gap(shot.from, moment.attacker), gap(shot.from, moment.victim))
 	end
 	local e = eye(shot)
+	for _, moment in scene.held do
+		out.hidden = math.max(out.hidden, hidden(e, moment.victim, moment.attacker))
+	end
 	for _, moment in scene.marks do
 		for _, p in { moment.heart, moment.chest } do
 			local x, y = FinisherShot.point(shot, aspect, p)
@@ -391,7 +404,7 @@ end
 
 -- well inside of the three limits
 local function fine(r: Report): boolean
-	return r.clear >= 3 and r.inside <= 0.7 and r.hidden <= 0.35
+	return r.clear >= 3.1 and r.inside <= 0.7 and r.hidden <= 0.35
 end
 
 -- does the camera run through a body on the way to its place? It leaves at the start of the clip

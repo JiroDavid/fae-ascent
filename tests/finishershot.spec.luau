@@ -81,6 +81,15 @@ return {
 			assert(FinisherShot.list(scene, 4 / 3, 1, false)[1], name)
 		end)
 	end,
+	["nothing swings past the lens and the enemy is seen through the whole hold"] = function()
+		each(true, function(scene, name)
+			local shot = FinisherShot.list(scene, 16 / 9, 1, false)[1]
+			local r = FinisherShot.report(scene, shot, 16 / 9)
+			assert(r.clear >= 3, `{name}: the lens is {r.clear} from a body`)
+			assert(r.hidden <= 0.36, `{name}: {r.hidden} hidden`)
+			assert(#scene.held >= 5, name)
+		end)
+	end,
 	["the open gate of the golem is filmed from the front, past the attacker"] = function()
 		each(false, function(scene, name)
 			assert(scene.gate == (string.find(name, "giant") ~= nil), name)

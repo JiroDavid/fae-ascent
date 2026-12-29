@@ -45,14 +45,15 @@ def cast(make, kind):
             return beasts.guest(make(), kind)
         finally:
             P.GUEST = None
-    p = make()
     if kind != "wendigo":
-        return p
-    P.CAST = {"oni": "wendigo"}
+        return make()
+    P.TALL = True
     try:
+        p = make()
+        P.CAST = {"oni": "wendigo"}
         return beasts.Double(p, make())
     finally:
-        P.CAST = {}
+        P.CAST, P.TALL = {}, False
 
 
 def export(race):

@@ -14,7 +14,7 @@ def small():
     """scooped up on the shield, carried over his head like a sack of stones, and put down under it"""
     p = Pair("terran", "small", "sword_shield", "slime", 2.3, dict(meet=8, contact=16, hold=47, cut=51, free=68, length=96))
     v, a = p.victim, p.a
-    p.aside(boar=(95, 1.6), wolf=(95, 1.4))
+    p.aside(boar=(95, 2.3), wolf=(95, 1.9), spitter=(-45, 3.3))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.95, 1.10, 0.95), Top=(8, 0, 0))
     v.key(11, "linear", size=(1.10, 0.86, 1.10), at=(0, 0.1, 0), Top=(0, 0, 0))
@@ -91,6 +91,9 @@ def big():
 
     at = -4.6
     p.go((0, 0, 0, at), (12, 0, 0, at), *((f, 0, 0, at + way(f)) for f in range(18, 51, 4)), (54, 0, 0, at + far), (106, 0, 0, at + far))
+    if p.made == "wendigo":        # its long skull is out of the way before the blow comes
+        for f, turn in ((14, (44, 0, 0)), (18, (44, 0, 0)), (22, (44, 0, 0)), (26, (44, 0, 0)), (31, (44, 0, 0)), (36, (44, 0, 0))):
+            v.key(f, "inout", head=turn)
     p.guard(0)
     a.key(0, right_bend=1, left_bend=1)
     a.key(8, "out", hips=(0.1, -1.0, 0.45, -16, -40, 2), chest=(-10, -14, 2), head=(12, 26, 0), left=((-0.65, -0.1, -0.95), (0.95, 0, -0.3), (0, -1, 0)), right=((1.7, -0.9, 0.7), (0.0, 0.05, -1)))

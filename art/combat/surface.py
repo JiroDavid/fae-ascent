@@ -29,7 +29,8 @@ elif "--points" in sys.argv:
     import pairlib as P
     R = P.R
     TRUNK = {"slime": ("Body", "Top"), "wolf": ("Body", "Chest", "Neck", "Head"), "boar": ("Body", "Chest", "Neck", "Head"), "spitter": ("Body", "Stem1", "Stem2", "Head"),
-             "oni": ("UpperTorso", "LowerTorso", "Head"), "wendigo": ("UpperTorso", "LowerTorso", "Head")}
+             "oni": ("UpperTorso", "LowerTorso", "Head"), "wendigo": ("UpperTorso", "LowerTorso", "Head"),
+             "bramble_witch": ("UpperTorso", "LowerTorso", "Head")}
 
     def spread(points, n):
         points = sorted(points)

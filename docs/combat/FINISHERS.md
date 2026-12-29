@@ -138,6 +138,15 @@ python3 art/combat/surface.py thorn_golem --points                  the points f
 
 On the golem feet and hands go with the part they are on: `p.on`, `p.near`, `p.tread`, `p.grab`.
 
+In a scene of the size `big`, `p.made == "wendigo"` keys its own body (its skull goes out of the way before the blow), `p.tall` changes
+what the attacker does for it.
+
+## The camera
+
+`FinisherShot.list` tries drawn places and takes the first that is good. The lens stays 3.1 studs from both bodies, also in between
+(Undra swings hers round herself), and the enemy is seen from the blow to the end of the hold. The golem has places of
+his own (`GATE`), past the attacker and into the open gate: from the side his own trunk hides the heart.
+
 ## Another race
 
 Add `races.<race> = { small = ..., big = ..., boss = ... }` with beats, gap, `made`, `both` (two hands on the handle) and stand-in

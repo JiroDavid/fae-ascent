@@ -172,6 +172,10 @@ def feet(kind, part, out):
 
 # ---------------------------------------------------------------- the spitter
 
+# degrees for the three pieces of a vine
+BACKWARD = (-50, -35, -25)
+
+
 def plant(part, bend):
     """The spitter: the stem folds under the blow, the pot follows. bend: how far the stem hangs over in each frame."""
     from clips_spitter import mouth, vines
@@ -202,9 +206,12 @@ def plant(part, bend):
             "Head": (a * .5 + 6 * before - 30 * hit + 18 * held + 12 * fight * w1 + 28 * off - wave - 24 * lies, 14 * fight * w2, 8 * held * side + 9 * fight * w3),
             "at": (0, 0, 0), "size": (1, 1, 1), "spin": (1, 0, 0)}
         ch.update(mouth(8 + 4 * before + 44 * hit + 20 * held + 14 * fight * w3 + 40 * off + 22 * lies + 20 * thud))
+        # both vines are thrown back by the blow and stay there, or they would hang through him
+        away = smooth((f - b["meet"] + 6) / 6) * (1 - smooth((f - k - 4) / 8))
         flap = 26 * hit + 24 * fight * w1 + 34 * off + 22 * fly * w2
-        ch.update(vines((flap - 30 * up - 8 * lies, -22 * hit + 14 * fight * w2, 0), (.7 * flap - 16 * up - 20 * lies, 10 * fight * w3, 0), (.6 * flap - 8 * lies, 0, 0),
-                        left=((-.6 * flap + 40 * hit + 40 * off - 30 * up - 8 * lies, 18 * fight * w3, 0), (.5 * flap - 16 * up - 20 * lies, 0, 0), (.6 * flap, 0, 0))))
+        one, two, three = (BACK * away for BACK in BACKWARD)
+        ch.update(vines((flap - 30 * up - 8 * lies, -22 * hit + 14 * fight * w2 + one, 0), (.7 * flap - 16 * up - 20 * lies, 10 * fight * w3 + two, 0), (.6 * flap - 8 * lies, three, 0),
+                        left=((-.6 * flap + 40 * hit + 40 * off - 30 * up - 8 * lies, 18 * fight * w3 + one, 0), (.5 * flap - 16 * up - 20 * lies, two, 0), (.6 * flap, three, 0))))
         ride = max(smooth((air[f] - .25) / .5), fly, lies)
         ch["ride"] = (ride, 0, 0)
         vx, _, vz = part.speed[f]

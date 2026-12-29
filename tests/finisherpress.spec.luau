@@ -88,14 +88,15 @@ return {
 		local count = 0
 		for class, set in forgekin :: any do
 			for kind, victim in set.victims do
-				if victim.marks.rest then
+				-- the witch is rammed, not struck: there the length of the haft holds it off
+				if victim.marks.rest or kind == "bramble_witch" then
 					local deep, where = depth(FinisherMoves.races.forgekin[class], set, kind)
 					assert(deep <= DEEP, `{class} {kind}: {deep} in {where}`)
 					count += 1
 				end
 			end
 		end
-		assert(count == 6, count)
+		assert(count == 7, count)
 	end,
 	["without a mark the blade is led through the middle of the chest, as before"] = function()
 		local look, up = { 0, 0, -1 }, { 0, 1, 0 }

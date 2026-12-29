@@ -6,7 +6,7 @@ def small():
     """hooked in passing and dragged along the ground by the blade that caught it"""
     p = Pair("umbral", "small", "daggers", "slime", 2.4, dict(meet=7, contact=13, hold=42, cut=45, free=58, length=86))
     v, a = p.victim, p.a
-    p.aside(boar=(30, 1.3), wolf=(0, .8), spitter=(0, .9))
+    p.aside(boar=(38, 1.6), wolf=(0, .8), spitter=(0, .9))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(8, "inout", size=(0.94, 1.12, 0.94), Top=(10, 0, 0))
     v.key(13, "linear", size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -75,24 +75,29 @@ def big():
     v.key(104, "linear", hips=(0, -1.22, -0.35, 86, 180, 0))
     jaw(v, (0, -2), (18, -8), (21, -38), (34, -22), (42, -32), (50, -18), (55, -36), (82, -14), (104, -24))
 
+    if p.made == "wendigo":        # its long arm goes up, he comes under it
+        for f in (19, 24, 32, 42, 50):
+            v.key(f, "out", left=((-2.0, 1.6, -1.3), (-0.2, 0.8, -0.6)))
     p.go((0, 0, 0, -4.4), (10, -1.6, 0, -2.0), (20, -1.4, 0, 0.0), (52, -1.4, 0, 0.0), (66, 0, 0, 4.6), (104, 0, 0, 4.6))
+    # further from a broader back, and upright beside it
+    off = 1 if p.tall else 0
     p.guard(0)
     # past its left side, low
     a.key(5, "out", hips=(0.35, -1.10, 0.10, -36, -34, -6), chest=(-16, -16, 0), head=(20, 10, 0), left=((-1.0, -1.4, 0.1), (-0.3, -0.2, 0.93)), right=((1.8, -1.2, 0.4), (0.3, -0.1, 0.95)))
     a.key(4, left_foot=(-0.45, -0.6, 0.3, -6, 20), right_foot=(1.1, 0.1, 0.45, -30, 30)).key(10, left_foot=(1.2, -2.6, 0.5, 10, 40))
     a.key(8, right_foot=(1.9, -1.6, 0, -20, 10), hips=(1.5, -1.05, -1.6, -40, -26, -4))
-    a.key(12, "linear", hips=(2.75, -1.0, -3.9, -36, 20, 10), chest=(-14, 10, 0), left=((1.9, -1.2, -2.7), (-0.1, -0.2, 0.97)), right=((3.9, -0.9, -2.9), (0.3, 0, 0.95)))
+    a.key(12, "linear", hips=(2.75 + .35 * off, -1.0, -3.9, -36, 20, 10), chest=(-14, 10, 0), left=((1.9, -1.2, -2.7), (-0.1, -0.2, 0.97)), right=((3.9, -0.9, -2.9), (0.3, 0, 0.95)))
     a.key(12, left_foot=(2.6, -4.7, 0, 30, 10), right_foot=(3.2, -2.6, 0.7, 0, 40))
     a.key(12, gaze=0)
     a.key(68, gaze=0).key(104, gaze=1)
     # round behind its shoulder: from the front he is still seen, and so is the blade
     into = (-0.74, -0.20, 0.64)
-    a.key(16, "linear", hips=(2.95, -0.35, -5.4, -20, 80, 8), chest=(-6, 10, 0), head=(10, 10, 0), right=((3.3, 1.5, -6.2), (-0.3, 0.45, 0.6)), left=((1.7, 1.2, -6.3), (-0.5, 0.5, 0.5)))
+    a.key(16, "linear", hips=(2.95 + .40 * off, -0.35, -5.4, -20, 80, 8), chest=(-6, 10, 0), head=(10, 10, 0), right=((3.3, 1.5, -6.2), (-0.3, 0.45, 0.6)), left=((1.7, 1.2, -6.3), (-0.5, 0.5, 0.5)))
     a.key(16, right_foot=(3.3, -5.6, 0.5, 90, 40), left_foot=(2.4, -6.3, 0.5, 110, 20))
-    p.stab([(19, into, 1.55), (22, into, 1.5), (32, (-0.72, -0.26, 0.64), 1.6, 10), (42, (-0.75, -0.24, 0.62), 1.5, -8), (50, (-0.74, -0.20, 0.64), 1.55, 6)])
+    p.stab([(19, into, 1.55 + .35 * off), (22, into, 1.5 + .4 * off), (32, (-0.72, -0.26, 0.64), 1.6 + .35 * off, 10), (42, (-0.75, -0.24, 0.62), 1.5 + .4 * off, -8), (50, (-0.74, -0.20, 0.64), 1.55 + .4 * off, 6)])
     near = lambda f, x, y, z: (p.by(f, x, y, z), (-0.62, -0.62, -0.48))
-    for f, ease, turn, chest in ((19, "linear", (-12, 126, 0), (-8, -8, 0)), (24, "out", (-14, 124, 0), (-10, -10, 0)), (32, "inout", (-13, 130, 3), (-12, -6, 2)), (42, "inout", (-14, 128, 0), (-11, -6, 0)), (50, "inout", (-11, 128, 0), (-9, -4, 0))):
-        p.behind(f, turn, chest, (-1.02, 0.12, 0.98), ease, head=(4, 0, 0), left=near(f, 1.55, 1.25, 0.95))
+    for f, ease, turn, chest in ((19, "linear", (-12, 126, 0), (-8, -8, 0)), (24, "out", (-14, 124, 0), (-10 + 14 * off, -10, 0)), (32, "inout", (-13, 130, 3), (-12 + 16 * off, -6, 2)), (42, "inout", (-14, 128, 0), (-11 + 23 * off, -6, 0)), (50, "inout", (-11, 128, 0), (-9 + 23 * off, -4, 0))):
+        p.behind(f, turn, chest, (-1.02 - .08 * off, 0.12 + .08 * off, 0.98 + .12 * off), ease, head=(4, 0, 0), left=near(f, 1.55, 1.25, 0.95))
     c = p.chest(24)
     a.key(20, right_foot=(1.55, c[2] - 2.6, 1.25, 110, 30), left_foot=(2.75, c[2] - 1.2, 1.25, 140, 30))
     a.key(34, right_foot=(1.55, c[2] - 2.6, 0.9, 110, 30), left_foot=(2.75, c[2] - 1.2, 0.9, 140, 30))

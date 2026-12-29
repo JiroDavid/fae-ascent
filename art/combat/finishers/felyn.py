@@ -11,7 +11,7 @@ def small():
     """caught, rolled onto her back with it, kicked with both hind legs and batted away like a ball of wool"""
     p = Pair("felyn", "small", "claws", "slime", 2.4, dict(meet=8, contact=14, hold=44, cut=47, free=60, length=90))
     v, a = p.victim, p.a
-    p.aside(boar=(-95, .7), wolf=(-95, .7), spitter=(-80, .4))
+    p.aside(boar=(-110, 1.0), wolf=(-110, 1.0), spitter=(-80, 1.4))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(9, "inout", size=(0.92, 1.14, 0.92), Top=(8, 0, 0))
     v.key(14, "linear", size=(1, 0.98, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -89,6 +89,9 @@ def big():
     jaw(v, (0, -2), (17, -6), (20, -38), (31, -20), (35, -36), (45, -20), (49, -34), (57, -40), (68, -14), (108, -24))
 
     p.go((0, 0, 0, -5.4), (9, 0, 0, -5.4), (20, 0, 2.4, -3.0), (33, 0, 0.8, -0.5), (57, 0, 1.4, -0.1), (68, 0, 2.2, -2.8), (78, 0, 0, -4.2), (108, 0, 0, -4.2))
+    if p.made == "wendigo":        # its long skull is out of the way before the blow comes
+        for f, turn in ((8, (44, 30, 0)), (12, (50, 30, 0)), (18, (46, 30, 0)), (22, (40, 20, 0)), (32, (40, 0, 0)), (37, (40, 0, 0)), (42, (40, 0, 0)), (47, (40, 0, 0)), (53, (40, 0, 0))):
+            v.key(f, "inout", head=turn)
     p.guard(0)
     a.key(8, "out", hips=(0.1, -1.2, 0.6, -50, -8, 5), chest=(-2, 0, 0), head=(28, 0, 0), right=((1.0, -2.55, -1.55), (0.0, 0.1, -1), (0, -1, 0)), left=((-1.0, -2.55, -1.65), (0.0, 0.1, -1), (0, -1, 0)))
     a.key(10, "inout", hips=(-0.1, -1.2, 0.7, -50, 6, -5))
