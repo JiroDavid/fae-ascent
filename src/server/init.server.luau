@@ -21,6 +21,8 @@ task.spawn(require(script.Map.ForgePalette).run)
 -- before the arenas: it moves the oni's and the wendigo's homes
 if Features.NewMobs then
 	require(script.Map.CloisterHome).build()
+	require(script.Map.BoarHome).build()
+	require(script.Map.WolfHome).build()
 end
 -- the ruin and the briars round the two bosses, with or without a fight in them
 if Features.Arenas then

@@ -14,6 +14,7 @@ local ArenaData = require(script.Parent.ArenaData)
 local retry = require(script.Parent.Parent.Services.Retry)
 
 local CloisterHome = require(script.Parent.CloisterHome)
+local BoarHome = require(script.Parent.BoarHome)
 
 local ArenaBuild = {}
 
@@ -195,6 +196,11 @@ function ArenaBuild.build()
 		-- the cloister stands for the oni's old den (Map/CloisterHome); MobService waits for a folder of its name
 		if kind == "oni" and CloisterHome.den then
 			CloisterHome.den.Parent = homes
+			continue
+		end
+		-- the same for the boars' wallow (Map/BoarHome)
+		if kind == "boar" and BoarHome.den then
+			BoarHome.den.Parent = homes
 			continue
 		end
 		local glow = home.glow

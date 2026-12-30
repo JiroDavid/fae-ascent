@@ -49,7 +49,7 @@ CloisterSite.spawns = {
 	},
 	wendigo = {
 		{ -6728, LAIR, 172 },
-		{ -6740, LAIR, 191 },
+		{ -6734, LAIR, 184 },
 		{ -6750, LAIR, 165 },
 		{ -6738, LAIR, 178 },
 		{ -6757, LAIR, 171 },
