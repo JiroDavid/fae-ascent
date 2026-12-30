@@ -189,6 +189,11 @@ def build(clip):
             rim = ["Bell"] if ch["leaf"][f][0] else ["Bell", "BellLeaf"]
             root[f][1] += (-lowest(parts, rim) - root[f][1]) * min(w, 1)
 
+    # the game draws it 5.6 times as big: its lip is 12 studs up, so the whole way down is two units of a clip
+    for f in range(n):
+        if root[f][1] < 0:
+            root[f][1] = max(root[f][1] * .5, -2.1)
+
     pitch, roll = [b[0] for b in bell], [b[2] for b in bell]
     vy = rate([r[1] for r in root], loop)
     vz, vx = rate([r[2] for r in root], loop), rate([r[0] for r in root], loop)
@@ -416,66 +421,41 @@ def clap_shut(c, t, ease, y, z, gap=.62):
 
 
 def clap():
-    c = start(Clip("attack_clap", 2.2, zone=9))
-    clap_open(c, .30, "inout", 7.0, 7.4, -2.4, CUPPED)
-    clap_open(c, .66, "out", 9.0, 5.4, -6.4)
-    clap_open(c, .80, "linear", 9.5, 5.6, -6.2)
-    c.k(.66, "out", bell=(-13, 0, 0), root=(0, .5, .3)).k(.80, "linear", bell=(-15, 0, 0))
-    clap_shut(c, .933, "strike", 4.4, -8.4)
-    c.k(.933, "strike", root=(0, -.3, -.4))
-    clap_shut(c, 1.0, "out", 4.5, -8.6, 1.15)
-    clap_shut(c, 1.07, "in", 4.4, -8.5, .75)
-    clap_shut(c, 1.30, "inout", 4.3, -8.3, .9)
-    c.k(1.10, "out", bell=(15, 0, 0)).k(1.45, bell=(-8, 0, 0)).k(1.75, bell=(3, 0, 0))
-    settle(c, 1.30, 2.2)
-    return c.mark("release", .80).mark("hit1", .933).mark("trail_on", .80).mark("trail_off", 1.0).mark("recover", 1.2)
-
+    """The bell draws back while the hands go wide, and nods hard as they shut."""
+    c = start(Clip("attack_clap", 3.8, zone=9))
+    c.k(.55, "inout", bell=(-9, 0, 0), root=(0, .5, .4), flare=-4)
+    c.k(1.55, "linear", bell=(-13, 0, 0), root=(0, .65, .5), tongue=(-12, 0, 1))
+    c.k(1.80, "strike", bell=(17, 0, 0), root=(0, -.5, -.5), tongue=(24, 0, 1), flare=18)
+    c.k(2.15, "out", bell=(-8, 0, 2), tongue=(-16, 0, 1), flare=4)
+    c.k(2.55, bell=(5, 0, -1), tongue=(9, 0, .6))
+    settle(c, 2.8, 3.8)
+    return c.mark("release", 1.55).mark("hit1", 1.8).mark("stroke1", 1.8).mark("recover", 2.2)
 
 def palm():
-    c = start(Clip("attack_palm", 2.5, zone=9))
-    flat_f, flat_p = (0, -.08, -1), (0, -1, 0)
-    c.hands(.20, "out", R=hand("R", (5.2, 9.2, -2.0), (0, -.6, -1), (0, -1, .5)), L=hand("L", (-5.6, 6.4, .6)))
-    c.hands(.50, "inout", R=hand("R", (2.3, 12.6, -6.4), flat_f, flat_p))
-    c.k(.50, curlR=SPLAYED, bell=(-10, -6, -5), root=(0, .2, .2))
-    # it waits, and drums once, and waits
-    c.hands(.82, "out", R=hand("R", (2.1, 13.3, -6.8), (0, .12, -1), (0, -1, -.12)))
-    c.k(.64, curlR=(10, 46, -10, -12, -16)).k(.73, curlR=(-10, -12, 48, -10, -16)).k(.82, curlR=(-14, -14, -14, 46, 40)).k(.92, curlR=SPLAYED)
-    c.hands(1.0, "inout", R=hand("R", (2.05, 13.6, -6.6), (0, .22, -1), (0, -1, -.22)))
-    c.k(1.0, "linear", bell=(-14, -8, -7))
-    c.hands(1.117, "strike", R=hand("R", (1.3, .72, -7.6), (0, 0, -1), flat_p))
-    c.k(1.117, "strike", curlR=(-6, -10, -10, -10, -10), root=(0, -.5, -.3))
-    c.hands(1.20, "out", R=hand("R", (1.3, 1.25, -7.55), (0, -.05, -1), flat_p))
-    c.hands(1.28, "in", R=hand("R", (1.3, .72, -7.5), (0, 0, -1), flat_p))
-    c.hands(1.70, "linear", R=hand("R", (1.3, .72, -7.4), (0, 0, -1), flat_p))
-    c.k(1.70, curlR=(12, 14, 16, 18, 20))
-    c.k(1.30, "out", bell=(17, 7, 4)).k(1.62, bell=(-6, 2, 0)).k(1.90, bell=(5, 0, 0))
-    c.hands(1.98, "in", R=hand("R", (2.4, 2.6, -5.6), (0, -.8, -1), (0, -1, .8)))
-    settle(c, 1.70, 2.5)
-    return c.mark("release", 1.0).mark("hit1", 1.117).mark("shadow", .50).mark("trail_on", 1.0).mark("trail_off", 1.15).mark("recover", 1.4)
-
+    """It tips to the side of the hand that goes up, and drops with each blow: one, two."""
+    c = start(Clip("attack_palm", 4.2, zone=9))
+    c.k(.95, "inout", bell=(-10, 0, 14), root=(0, .7, 0), tongue=(10, 0, 1))
+    c.k(1.38, "linear", bell=(-12, 0, 16), root=(0, .8, 0))
+    c.k(1.60, "strike", bell=(12, 0, -8), root=(0, -.7, -.3), tongue=(-24, 0, 1), flare=14)
+    c.k(2.05, "inout", bell=(-10, 0, -16), root=(0, .7, 0), tongue=(-8, 0, 1), flare=0)
+    c.k(2.28, "linear", bell=(-12, 0, -17), root=(0, .8, 0))
+    c.k(2.50, "strike", bell=(13, 0, 9), root=(0, -.8, -.3), tongue=(24, 0, 1), flare=16)
+    c.k(2.90, "out", bell=(-7, 0, -4), tongue=(-16, 0, 1), flare=4)
+    c.k(3.35, bell=(4, 0, 2), tongue=(8, 0, .5))
+    settle(c, 3.2, 4.2)
+    return c.mark("release", 1.3).mark("shadow", .4).mark("hit1", 1.6).mark("hit2", 2.5).mark("recover", 2.9)
 
 def drag():
-    c = start(Clip("attack_drag", 2.1, zone=8))
-    flat_p = (0, -1, 0)
-    c.hands(.18, "out", R=hand("R", (7.2, 7.8, -1.2), (.2, -1, -.4)), L=hand("L", (-5.8, 7.9, .6)))
-    c.hands(.42, "in", R=hand("R", (7.6, .72, -3.6), (.45, 0, -1), flat_p))
-    c.k(.42, "in", curlR=(0, 8, 8, 8, 8), bell=(-4, -10, -14), root=(.3, -.3, 0))
-    # the fingers drum on the stone
-    for t, curl in ((.48, (0, -40, 8, 8, 8)), (.52, (0, 8, -40, 8, 8)), (.56, (0, 8, 8, -40, 8)), (.60, (0, 8, 8, 8, -40)), (.66, (0, 14, 14, 14, 14))):
-        c.k(t, "linear", curlR=curl)
-    c.hands(.70, "linear", R=hand("R", (8.4, .72, -3.3), (.7, 0, -1), flat_p))
-    c.k(.70, "linear", bell=(-4, -13, -17))
-    c.hands(.75, "in", R=hand("R", (5.6, .72, -6.4), (.35, 0, -1), flat_p))
-    c.hands(.80, "linear", R=hand("R", (1.0, .72, -8.0), (.15, 0, -1), flat_p))
-    c.hands(.86, "linear", R=hand("R", (-3.4, .72, -7.0), (.05, 0, -1), flat_p))
-    c.hands(.93, "out", R=hand("R", (-6.2, .9, -4.4), (-.1, 0, -1), flat_p), L=hand("L", (-8.0, 8.6, .8)))
-    c.k(.75, "linear", curlR=(24, 30, 32, 34, 36))
-    c.hands(1.10, "out", R=hand("R", (-6.0, 2.4, -2.6), (-.5, -.5, -1), (-.3, -1, .2)))
-    c.k(1.08, "out", bell=(6, 14, 18), root=(-.5, .1, 0)).k(1.45, bell=(-2, -6, -8)).k(1.78, bell=(1, 2, 3))
-    c.hands(1.45, R=hand("R", (0, 5.2, -5.4), (0, -1, -.4)))
-    settle(c, 1.45, 2.1)
-    return c.mark("drum", .45).mark("release", .70).mark("hit1", .80).mark("trail_on", .70).mark("trail_off", .95).mark("recover", 1.0)
-
+    """It winds round against the sweep and unwinds with it."""
+    c = start(Clip("attack_drag", 4.0, zone=8))
+    c.k(1.00, "inout", bell=(-6, -26, -12), root=(.5, .3, 0), tongue=(12, 0, 1))
+    c.k(1.55, "linear", bell=(-7, -30, -14), root=(.6, .35, 0))
+    c.k(1.80, "in", bell=(9, 0, 8), root=(0, -.6, -.2), tongue=(-20, 0, 1), flare=16)
+    c.k(2.10, "out", bell=(4, 30, 14), root=(-.5, -.2, 0), tongue=(18, 0, 1))
+    c.k(2.70, "inout", bell=(-4, 8, -7), root=(0, .1, 0), tongue=(-12, 0, .7), flare=0)
+    c.k(3.10, bell=(2, -3, 3), tongue=(5, 0, .3))
+    settle(c, 3.0, 4.0)
+    return c.mark("drum", .6).mark("release", 1.4).mark("hit1", 1.8).mark("trail_on", 1.55).mark("trail_off", 2.1).mark("recover", 2.4)
 
 def ring_pose(c, t, ease, wide=6.3, y=9.4, z=-.6, curl=SPLAYED):
     c.hands(t, ease, **both((-wide, y, z), (-.7, -.35, -.6), (.1, -.5, -1)))
@@ -483,52 +463,32 @@ def ring_pose(c, t, ease, wide=6.3, y=9.4, z=-.6, curl=SPLAYED):
 
 
 def toll():
-    c = start(Clip("attack_toll", 2.4, zone=10))
-    ring_pose(c, .30, "inout", 5.6, 8.0, -.2, CUPPED)
-    ring_pose(c, .70, "out", 6.6, 10.0, .2)
-    ring_pose(c, .86, "linear", 6.75, 10.2, .25)
-    c.k(.14, bell=(7, 0, 0)).k(.70, "inout", bell=(-35, 0, 0), root=(0, .35, .5), flare=-4)
-    c.k(.86, "linear", bell=(-38, 0, 0), tongue=(-6, 0, 1))
-    c.k(.55, tongue=(14, 0, 1)).k(.90, "linear", tongue=(-22, 0, 1))
-    c.k(1.0, "strike", bell=(30, 0, 0), root=(0, -.25, -.5), tongue=(24, 0, 1))
-    ring_pose(c, 1.0, "strike", 5.4, 7.2, -1.8, (10, 22, 26, 28, 30))
-    c.k(1.07, "linear", tongue=(20, 0, 1)).k(1.12, "out", bell=(37, 0, 0), flare=26)
-    c.k(1.40, "inout", bell=(-17, 0, 0), tongue=(-20, 0, 1)).k(1.70, bell=(10, 0, 0), tongue=(14, 0, .6), flare=0)
-    c.k(1.98, bell=(-4, 0, 0), tongue=(0, 0, 0))
-    ring_pose(c, 1.35, "inout", 5.9, 7.8, -1.2, CUPPED)
-    settle(c, 1.35, 2.4)
-    return c.mark("release", .86).mark("stroke1", 1.0).mark("hit1", 1.0).mark("recover", 1.25)
-
+    """It rears back with its hands, hangs, and strikes itself with the whole body as they land."""
+    c = start(Clip("attack_toll", 3.4, zone=10))
+    c.k(.90, "inout", bell=(-30, 0, 0), root=(0, .9, .6), tongue=(12, 0, 1), flare=-5)
+    c.k(1.35, "linear", bell=(-36, 0, 0), root=(0, 1.0, .7), tongue=(-8, 0, 1))
+    c.k(1.60, "strike", bell=(28, 0, 0), root=(0, -1.0, -.6), tongue=(24, 0, 1), flare=26)
+    c.k(1.95, "inout", bell=(-17, 0, 0), root=(0, .2, 0), tongue=(-21, 0, 1), flare=6)
+    c.k(2.35, bell=(10, 0, 0), tongue=(14, 0, .6), flare=0)
+    c.k(2.70, bell=(-4, 0, 0), tongue=(0, 0, 0))
+    settle(c, 2.6, 3.4)
+    return c.mark("release", 1.35).mark("stroke1", 1.6).mark("hit1", 1.6).mark("recover", 2.0)
 
 def under():
-    c = start(Clip("attack_under", 3.4, zone=0))
-    ring_pose(c, .16, "out", 5.4, 6.4, -.4, CUPPED)
-    c.k(.16, "inout", root=(0, -.8, 0), bell=(2, 0, 0))
-    ring_pose(c, .70, "inout", 7.0, 14.2, .5)
-    c.k(.70, "inout", root=(0, 6.6, 0), bell=(-6, 0, 0), flare=-6)
-    c.k(.84, root=(0, 7.0, 0), bell=(5, 0, -4)).k(.95, "inout", root=(0, 7.25, 0), bell=(-3, 0, 3))
-    ring_pose(c, .95, "linear", 7.4, 14.8, .6)
-    c.k(1.083, "linear", sit=0)
-    c.k(1.083, "strike", root=(0, -4.55, 0), bell=(0, 0, 0), tongue=(0, 0, 0))
-    c.k(1.10, "linear", sit=1)
-    c.hands(1.10, "strike", **both((-6.4, .72, -1.4), (-.4, 0, -1), DOWN))
-    c.k(1.10, "out", curlL=SPLAYED, curlR=SPLAYED)
-    # it bounces on its rim, then tips back and shows the clapper
-    c.k(1.17, "out", sit=0, root=(0, -3.85, 0), bell=(-3, 0, 4))
-    c.k(1.27, "in", sit=1, root=(0, -4.4, 0), bell=(1, 0, -2))
-    c.k(1.55, "out", bell=(24, 0, 3), tongue=(-24, 0, 1), sit=1)
-    c.k(1.80, bell=(20, 0, -3), tongue=(-8, 4, 1))
-    c.k(2.10, bell=(23, 0, 2), tongue=(-22, -3, 1))
-    c.k(2.45, "inout", bell=(20, 0, -1), tongue=(-16, 0, 1), sit=1, root=(0, -4.2, 0))
-    c.hands(2.35, "linear", **both((-6.4, .72, -1.4), (-.4, 0, -1), DOWN))
-    c.k(2.35, "linear", curlL=SPLAYED, curlR=SPLAYED)
-    c.hands(2.70, "inout", **both((-6.0, 2.6, -2.0), (-.2, -.6, -1), (0, -1, .5)))
-    c.k(2.60, curlL=(20, 40, 46, 48, 50), curlR=(20, 40, 46, 48, 50))
-    c.k(2.85, "in", sit=0, root=(0, -1.6, 0), bell=(-9, 0, 0))
-    settle(c, 2.85, 3.4)
-    c.k(3.12, "out", root=(0, .55, 0), bell=(6, 0, 0))
-    return c.mark("release", .95).mark("hit1", 1.083).mark("stroke1", 1.083).mark("open", 1.55).mark("recover", 2.45)
-
+    """The procession: it lurches with every stamp, then rises high for the last, which shakes it."""
+    c = start(Clip("attack_under", 7.0, zone=0))
+    for i, (at, side) in enumerate(((1.3, 1), (2.2, -1), (3.1, 1))):
+        c.k(at - .32, "inout", bell=(-9, 0, 13 * side), root=(0, .7, 0), tongue=(8 * side, 0, 1))
+        c.k(at, "strike", bell=(9, 0, -9 * side), root=(0, -.7, -.2), tongue=(-23 * side, 0, 1), flare=12)
+        c.k(at + .22, "out", bell=(-4, 0, 3 * side), flare=2)
+    c.k(4.15, "inout", bell=(-30, 0, 0), root=(0, 1.3, .6), tongue=(-10, 0, 1), flare=-6)
+    c.k(4.45, "linear", bell=(-34, 0, 0), root=(0, 1.4, .7))
+    c.k(4.70, "strike", bell=(22, 0, 0), root=(0, -1.6, -.4), tongue=(24, 0, 1), flare=28)
+    c.k(5.10, "inout", bell=(-13, 0, 4), root=(0, -1.0, 0), tongue=(-19, 0, 1), flare=6)
+    c.k(5.60, bell=(8, 0, -3), tongue=(12, 0, .5), flare=0)
+    c.k(6.10, bell=(-3, 0, 0), root=(0, -.3, 0), tongue=(0, 0, 0))
+    settle(c, 6.0, 7.0)
+    return c.mark("release", 1.0).mark("hit1", 1.3).mark("hit2", 2.2).mark("hit3", 3.1).mark("hit4", 4.7).mark("recover", 5.2)
 
 def tolls(name, seconds, strokes, releases):
     """Phase 2: the swings come one after another, each back swing seen before its ring."""

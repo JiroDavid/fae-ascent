@@ -84,6 +84,16 @@ local rows: { Row } = {
 		files = { "src/client/Finishers.luau" },
 	},
 	{
+		-- only while a new player is taught in his homeland, held down. On a pad it takes the button of the menu then
+		name = "Skip the training",
+		keys = { "Zero" },
+		pad = { "DPadRight" },
+		when = "fight",
+		ask = true,
+		shares = "the number keys pick tools, and the game has none",
+		files = { "src/client/Training.client.luau" },
+	},
+	{
 		name = "Jump",
 		keys = { "Space" },
 		pad = { "ButtonA" },

@@ -24,6 +24,8 @@ Opening.SLAM, Opening.RUNNER = 3, 6.5
 Opening.PAUSE, Opening.SHOW = 3, 9
 -- the duel is over kindly when he has not struck it for IDLE seconds or stands this far off, after at least LEAST
 Opening.LEAST, Opening.IDLE, Opening.FAR, Opening.MOST = 60, 20, 40, 150
+-- how long Pip has to say where he is going, before the training (Rules/Training)
+Opening.AWAY = 8.5
 -- he does not fall below this share of his health
 Opening.FLOOR = 0.15
 -- what the runner does of a road cutter's blow, and how long he waits between two attacks

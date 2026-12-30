@@ -435,6 +435,9 @@ local function replan()
 	end
 	-- the guide only leads through the quest chain
 	goal = if Features.Quests then Guide.target(character, root.Position.X, root.Position.Z) else nil
+	if player:GetAttribute("Training") then
+		goal = nil
+	end
 	path = if goal then Route.find(root.Position.X, root.Position.Z, goal.x, goal.z) else {}
 	-- the place markers leave the quest destination to the quest beacon
 	local mark = if goal then Marks.signAt(goal.x, goal.z) else nil

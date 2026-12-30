@@ -17,6 +17,7 @@ OUT = os.path.join(HERE, "..", "out")
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 
 import pose_biped as P  # noqa: E402
+import reach as Reach  # noqa: E402
 import skeleton as S  # noqa: E402
 
 R = P.R
@@ -54,7 +55,8 @@ def unit(v):
 
 GUARD = dict(hips=(0, -.14, 0), root=(2, -12, 0), waist=(2, 4, 0), neck=(6, 8, 0),
              grip=(.30, 5.55, -1.45), point=(.03, -.73, -.68), edge=(.72, .47, -.52), pole=(.9, -.35, .35),
-             lh=(-1.55, 4.55, .10), along=(0, -1, -.1), lpole=(-.8, -.3, .6), two=(1,))
+             lh=(-1.55, 4.55, .10), along=(0, -1, -.1), lpole=(-.8, -.3, .6), two=(1,),
+             full=(0,), air=(0,), spin=(0,))
 # phase 2: one hand, the point out to the side and low, the left arm folded behind him
 BEHIND = dict(lh=(-.30, 5.25, 1.05), along=(1, -.25, -.1), lpole=(-1, -.2, .5), two=(0,))
 GUARD2 = {**GUARD, **BEHIND, "root": (2, -30, 0), "waist": (2, -6, 0), "neck": (5, 34, 0),
@@ -66,13 +68,13 @@ EASE = {"linear": lambda x: x, "in": lambda x: x ** 2, "strike": lambda x: x ** 
 UNIT = ("point", "edge", "along", "pole", "lpole")
 SHOULDER = {"grip": (1.17, 7.9, .04), "lh": (-1.17, 7.9, .04)}
 # how many frames a part of the body runs ahead of the blade: hips, then chest, then arm, then blade
-LEAD = {"hips": 7, "root": 5, "waist": 3, "neck": 0, "grip": 1, "lh": 1}
+LEAD = {"hips": 7, "root": 5, "waist": 3, "neck": 0, "grip": 1, "lh": 1, "full": 1}
 
 
 class Move:
     def __init__(self, name, seconds, phase=1, loop=False, base=None):
         self.name, self.n, self.phase, self.loop = name, round(seconds * FPS), phase, loop
-        self.base = base or (GUARD2 if phase > 1 else GUARD)
+        self.base = {"full": (0,), "air": (0,), "spin": (0,), **(base or (GUARD2 if phase > 1 else GUARD))}
         self.keys = {c: [] for c in self.base}
         self.steps = {"r": [], "l": []}
         self.start = {s: STAND[s] for s in "rl"}
@@ -86,6 +88,9 @@ class Move:
         self.lie = None             # from this frame on the body is let down onto the floor
 
     def k(self, frame, ease="inout", **channels):
+        # a hand written without saying so is not held at full reach
+        if "grip" in channels:
+            channels.setdefault("full", (0,))
         for c, v in channels.items():
             self.keys[c].append((frame, tuple(v), ease))
         return self
@@ -186,9 +191,20 @@ def solve_frame(m, rg, f, drop=0.0):
     g = m.gone(f)
     val = lambda c: m.value(c, min(m.n, f + LEAD.get(c, 0)) if not m.loop else f)
     hips = val("hips")
-    pose = dict(hips=(hips[0], hips[1] - drop, hips[2]), root=val("root"), waist=val("waist"), neck=val("neck"),
+    root, waist, neck = val("root"), val("waist"), val("neck")
+    # the blow rings out through the body instead of stopping dead (docs/combat/study/PIPELINE.md)
+    if m.name.startswith("attack_"):
+        for name, h in m.marks.items():
+            if name.startswith("hit") and name not in m.note.get("ghost", ()):
+                root = (root[0] + ring(f, h, 5), root[1] + ring(f, h, 6), root[2])
+                waist = (waist[0] + ring(f, h + 2, 4), waist[1] + ring(f, h + 2, 5), waist[2])
+                neck = (neck[0] - ring(f, h + 3, 7), neck[1] - ring(f, h + 3, 5), neck[2])
+    pose = dict(hips=(hips[0], hips[1] - drop, hips[2]), root=root, waist=waist, neck=neck,
                 rhand=dict(grip=val("grip"), point=val("point"), edge=val("edge"), pole=val("pole")),
                 lhand=dict(wrist=val("lh"), along=val("along"), pole=val("lpole")))
+    full = val("full")[0]
+    if full > 0:
+        straighten(rg, pose, full)
     for name, keys in m.extra.items():
         pose[name] = _line(sorted(keys), f, (0, 0, 0))
     wanted = {}
@@ -203,7 +219,34 @@ def solve_frame(m, rg, f, drop=0.0):
         other = rg.solve({**pose, "lhand": dict(on=-.50, pole=(-.8, -.6, .2))})
         for j in ("LeftShoulder", "LeftElbow", "LeftWrist"):
             turns[j] = R.from_quat(R.slerp(turns[j].quat(), other[j].quat(), min(two, 1)))
+    # a leap and a full turn carry the whole body, legs and all, so they are laid over the finished pose
+    air, spin = m.value("air", f)[0], m.value("spin", f)[0]
+    if air or spin % 360:
+        root = R.ry(math.radians(spin)) * turns["Root"]
+        turns["Root"] = CF(R.add(root.p, (0, air, 0)), root.x, root.y, root.z)
     return turns, wanted
+
+
+def ring(f, at, amp, tau=10.0, half=9.0):
+    """A damped spring kicked at frame at."""
+    t = f - at
+    return 0.0 if t <= 0 else amp * math.exp(-t / tau) * math.sin(math.pi * t / half)
+
+
+def straighten(rg, pose, full):
+    """Moves the grip out along the arm, from where the shoulder really is in this pose."""
+    torso = rg.parts({"Root": P.turn(pose["root"]).at(pose["hips"]), "Waist": P.turn(pose["waist"])})["UpperTorso"]
+    hand = pose["rhand"]
+    rot = rg.hand_rot(hand["point"], hand["edge"])
+    wrist = R.add(hand["grip"], rot.turn(R.sub(rg.pivot["RightWrist"], rg.weapon["grip"])))
+    sh, el, wr = (rg.pivot["Right" + n] for n in ("Shoulder", "Elbow", "Wrist"))
+    length = R.size(R.sub(el, sh)) + R.size(R.sub(wr, el))
+    out = Reach.stretched(torso.point(sh), wrist, length, full)
+    hand["grip"] = R.add(hand["grip"], R.sub(out, wrist))
+
+
+def grounded(m, f):
+    return abs(m.value("air", f)[0]) < .01 and abs(m.value("spin", f)[0] % 360) < .5
 
 
 def ball_of(rg, parts, side):
@@ -228,7 +271,7 @@ def solve(m, rg):
             parts = rg.parts(turns)
             miss = 0.0
             for side, ((x, z), lift) in wanted.items():
-                if lift < .01:
+                if lift < .01 and grounded(m, f):
                     want = R.add(rest_ball(rg, side), (x, 0, z))
                     got = ball_of(rg, parts, side)
                     miss = max(miss, math.hypot(got[0] - want[0], got[2] - want[2]))
@@ -505,6 +548,7 @@ def measure(m, rg, frames, gone):
         for side in "rl":
             lift = m.foot(side, f)[3]
             ball = R.add(R.add(ball_of(rg, parts, side), g), R.mul(ground, f / FPS))
+            lift = lift if grounded(m, f) else 1.0
             if lift < .01 and side in last and last[side][1] < .01 and not m.note.get("skid"):
                 slide = max(slide, math.hypot(ball[0] - last[side][0][0], ball[2] - last[side][0][2]))
             last[side] = (ball, lift)
@@ -630,20 +674,20 @@ def lunge(m, r, far, deep=1.4, foot="r"):
     """The long step under a thrust: the front foot flies, the back heel rises, the server carries the body."""
     x, z, yaw = STAND[foot]
     other = "l" if foot == "r" else "r"
-    m.step(foot, r - 4, r + 6, x + .05, z - far - deep, -4, .30)
-    m.step(other, r + 4, r + 18, STAND[other][0] - .1, STAND[other][1] - far + .35, 40, .12)
-    m.move(r, r + 9, 0, -far)
-    m.heel(other, (r, 0), (r + 4, 32), (r + 18, 0))
+    m.step(foot, r - 4, r + 7, x + .05, z - far - deep, -4, .30 + far * .04)
+    m.step(other, r - 1, r + 11, STAND[other][0] - .1, STAND[other][1] - far + .35, 40, .25 + far * .03)
+    m.move(r - 2, r + 10, 0, -far)
+    m.heel(other, (r - 5, 0), (r - 1, 32), (r + 11, 0))
 
 
 # ---------------------------------------------------------------- the moves: blows
 # every strike: the wind up is held and creeps, the blade crosses in 6 frames at 60 (3 at 30), then runs on and settles
 
 # drawn back beside the eye, point at you
-DRAWN = dict(hips=(.16, -.60, .45), root=(4, -46, 0), waist=(2, -24, 0), neck=(0, 68, 0), grip=(1.55, 6.85, .55), point=(-.10, -.10, -.99),
-             edge=(0, 1, -.1), pole=(1, -.6, .3), lh=(-.55, 6.0, -1.9), along=(.25, 0, -1), lpole=(-1, -.6, .1), two=(0,))
+DRAWN = dict(hips=(.22, -1.6, .90), root=(24, -64, 3), waist=(12, -30, 2), neck=(-18, 90, 0), grip=(2.15, 6.3, 1.45), point=(-.10, -.06, -.99),
+             edge=(0, 1, -.1), pole=(1, -.6, .3), lh=(-.35, 5.6, -2.7), along=(.25, 0, -1), lpole=(-1, -.6, .1), two=(0,), full=(0,))
 # the whole body behind the point
-OUT_ = dict(hips=(-.04, -1.05, -.65), root=(16, 22, 0), waist=(9, 18, 0), neck=(-16, -36, 0), grip=(.62, 5.95, -5.05), point=(-.04, -.24, -.97),
+OUT_ = dict(full=(1,), hips=(-.04, -1.05, -.65), root=(16, 22, 0), waist=(9, 18, 0), neck=(-16, -36, 0), grip=(.62, 5.95, -5.05), point=(.05, -.10, -.994),
             edge=(0, .97, -.24), pole=(.6, -.7, .1), lh=(-2.1, 4.9, 1.2), along=(-.4, -.5, .75), lpole=(-.5, -1, .2), two=(0,))
 
 
@@ -652,7 +696,7 @@ def keep(m, pose):
     return {**pose, **BEHIND} if m.phase > 1 else pose
 
 
-def thrust_at(m, r, over=None, stop=None, far=3.6):
+def thrust_at(m, r, far=9.0):
     """One exact thrust released at frame r. Returns the frame it lands."""
     hit = r + 6
     m.k(hit, "strike", **keep(m, {k: v for k, v in OUT_.items()}))
@@ -665,7 +709,8 @@ def measure_(name, delayed=False, feint=False, phase=1):
     """The point lifts to your eye and glints, then one thrust. Delayed: it waits until you have moved."""
     q = .85 if phase > 1 else 1.0
     wind = .74 * q + (.0 if not delayed else .42) + (.45 if feint else 0)
-    m = begin(name, wind + 1.25 * q, phase)
+    # phase 2 waits for the water to strike after him
+    m = begin(name, wind + 1.25 * q + (.6 if phase > 1 else 0), phase)
     m.k(F(.10), "out", **keep(m, {"hips": (.05, -.30, .10), "grip": (1.2, 5.7, -1.7), "point": (-.02, -.25, -.97), "edge": (0, .97, -.25)}))
     m.k(F(.46 * q), "heavy", **keep(m, DRAWN))
     r = F(wind)
@@ -678,127 +723,310 @@ def measure_(name, delayed=False, feint=False, phase=1):
         m.step("r", a + 12, a + 22, .10, -.30, -10, .15)
         m.k(a + 20, "inout", **keep(m, DRAWN))
         m.mark("feint1", a)
-    creep = {**DRAWN, "hips": (.20, -.72, .58), "grip": (1.60, 6.86, .72), "root": (5, -51, 0)}
+    creep = {**DRAWN, "hips": (.26, -1.9, 1.1), "grip": (2.25, 6.0, 1.8), "root": (28, -70, 4)}
     m.k(r, "linear", **keep(m, creep))
     hit = thrust_at(m, r)
     m.mark("glint1", F(wind - .2)).mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 8)
     m.mark("recover", hit + F(.62 * q))
     m.k(hit + F(.5 * q), "linear", **keep(m, {**OUT_, "hips": (-.04, -1.0, -.62), "grip": (.62, 5.8, -4.8)}))
     m.guard(m.n)
-    m.step("r", m.n - F(.45), m.n - F(.20), .10, -3.9, -10, .25)
-    m.step("l", m.n - F(.22), m.n - 1, -.14, -3.18, 24, .2)
+    home(m, m.n - F(.45), m.n - 1, 0, -9.0, "r")
     return m
 
 
 def tides(name, delayed=False, phase=1):
-    """Hands low: thrust, cut, thrust on an even beat. Delayed: the third hangs back."""
+    """Hands low: thrust, flat cut, then all the way round into the third. Each one walks him on. Delayed: the third hangs."""
     q = .82 if phase > 1 else 1.0
     beat = .52 * q if phase > 1 else .55
     first = .68 * q
     late = .40 if delayed else 0.0
-    m = begin(name, first + 2 * beat + late + 1.25 * q, phase)
+    m = begin(name, first + 2 * beat + late + 1.25 * q + (.05 if phase > 1 else 0), phase)
     low = dict(hips=(.10, -.75, .30), root=(8, -34, 0), waist=(8, -18, 0), neck=(-4, 50, 0), grip=(1.45, 4.35, .10), point=(-.06, .04, -.998),
                edge=(0, 1, .04), pole=(.8, -.3, .6), lh=(-1.0, 4.6, -1.5), along=(.3, -.2, -1), lpole=(-1, -.6, .2), two=(1,))
     m.k(F(.42 * q), "heavy", **keep(m, low))
     r1 = F(first)
-    m.k(r1, "linear", **keep(m, {**low, "grip": (1.55, 4.3, .35), "hips": (.12, -.82, .40)}))
+    m.k(r1, "linear", **keep(m, {**low, "grip": (1.55, 4.3, .35), "hips": (.12, -.90, .46)}))
     # one: low thrust
     h1 = r1 + 6
-    m.k(h1, "strike", **keep(m, {**OUT_, "grip": (.75, 5.05, -4.7), "point": (-.03, -.10, -.995), "edge": (0, 1, -.1), "lh": (-1.6, 4.6, .6)}))
-    m.step("r", r1 - 4, r1 + 6, .12, -2.6, -6, .25)
-    m.move(r1, r1 + 9, 0, -1.6)
+    one = {**OUT_, "grip": (.75, 5.05, -4.7), "point": (.04, -.10, -.994), "edge": (0, 1, -.1), "lh": (-1.6, 4.6, .6)}
+    m.k(h1, "strike", **keep(m, one))
+    m.k(h1 + 8, "out", **keep(m, {**one, "hips": (-.05, -1.15, -.75)}))
+    m.step("r", r1 - 4, r1 + 7, .12, -4.3, -6, .35)
+    m.step("l", r1 + 2, r1 + 13, -.20, -2.4, 30, .25)
+    m.move(r1 - 2, r1 + 10, 0, -3.0)
     # two: the wrist turns, the chest opens, a flat cut from his left to his right
     r2 = F(first + beat) - 1
-    back = dict(hips=(-.20, -.75, -.20), root=(8, 34, -4), waist=(6, 30, -4), neck=(-4, -54, 0), grip=(-.95, 5.35, -1.35), point=(-.92, .06, .38),
-                edge=(.38, 0, .92), pole=(.5, -1, .1), lh=(-1.5, 4.8, -.4), along=(-.3, -.4, -.8), lpole=(-1, -.4, .3), two=(1,))
+    back = dict(hips=(-.20, -.85, -.20), root=(8, 40, -4), waist=(6, 34, -4), neck=(-4, -60, 0), grip=(-1.15, 5.45, -1.15), point=(-.90, .08, .42),
+                edge=(.42, 0, .90), pole=(.5, -1, .1), lh=(-1.5, 4.8, -.4), along=(-.3, -.4, -.8), lpole=(-1, -.4, .3), two=(1,))
     m.k(r2 - 8, "out", **keep(m, back))
-    m.k(r2, "linear", **keep(m, {**back, "root": (8, 40, -5), "grip": (-1.05, 5.4, -1.1)}))
+    m.k(r2, "linear", **keep(m, {**back, "root": (8, 48, -5), "grip": (-1.25, 5.5, -.9)}))
     h2 = r2 + 6
-    m.step("l", r2 - 6, r2 + 4, -.30, -2.3, 30, .22)
-    m.move(r2, r2 + 9, 0, -1.4)
-    m.k(h2 - 1, "strike", **keep(m, {"grip": (.75, 5.3, -3.5), "point": (.05, -.16, -.985), "edge": (1, 0, .05), "two": (1,)}))
-    m.k(h2 + 5, "out", **keep(m, {"grip": (2.85, 5.35, -1.3), "point": (.90, -.10, .42), "edge": (-.42, 0, .90), "pole": (.4, -1, .2)}))
-    m.k(h2 - 3, "in", hips=(.06, -.95, -.85), root=(13, 10, 2), waist=(11, 6, 2), neck=(-10, -12, 0))
-    m.k(h2 + 6, "out", hips=(.08, -.92, -.60), root=(10, -30, 4), waist=(6, -24, 3), neck=(-8, 48, 0))
-    # three: straight back out of the end of the cut
+    m.step("r", r2 - 4, r2 + 7, .25, -7.3, -10, .35)
+    m.step("l", r2 + 3, r2 + 13, -.35, -4.9, 34, .22)
+    m.move(r2 - 2, r2 + 10, 0, -3.0)
+    m.k(h2, "strike", **keep(m, {"grip": (.9, 5.4, -3.8), "point": (.10, -.08, -.99), "edge": (1, 0, .1), "pole": (.7, -.7, .1), "full": (1,), "two": (0,)}))
+    m.k(h2 + 6, "out", **keep(m, {"grip": (3.4, 5.5, -1.2), "point": (.93, -.02, .36), "edge": (-.36, 0, .93), "pole": (.4, -1, .2), "full": (1,), "two": (0,)}))
+    m.k(h2 - 3, "in", hips=(.06, -1.05, -.85), root=(13, 6, 2), waist=(11, 4, 2), neck=(-10, -8, 0))
+    m.k(h2 + 6, "out", hips=(.08, -.92, -.60), root=(8, -44, 4), waist=(6, -30, 3), neck=(-8, 62, 0))
+    # three: he does not come back, he goes on round to the right and the thrust comes out of the turn
     r3 = F(first + 2 * beat + late) - 1
-    m.k(r3 - 10, "inout", **keep(m, {**DRAWN, "grip": (1.75, 5.7, .35), "point": (-.06, -.06, -.996), "hips": (.14, -.80, .30)}))
-    m.k(r3, "linear", **keep(m, {**DRAWN, "grip": (1.85, 5.65, .65), "point": (-.06, -.08, -.995), "hips": (.18, -.92, .45), "root": (8, -52, 0)}))
     h3 = r3 + 6
+    turn_from, turn_to = r3 - 20, r3 + 2
+    wound = {**DRAWN, "grip": (1.75, 5.7, .35), "point": (-.06, -.06, -.996), "hips": (.14, -.95, .25)}
+    if delayed:
+        # round, and then he waits with his back half turned to you, sinking
+        turn_from, turn_to = r3 - 24, r3 + 2
+        m.k(h2 + 14, "inout", **keep(m, {**wound, "grip": (2.4, 5.6, -.2)}))
+    m.k(turn_from, "linear", spin=(0,), air=(0,))
+    m.k((turn_from + turn_to) // 2, "inout", spin=(-190,), air=(1.3,))
+    m.k(turn_to, "inout", spin=(-360,), air=(0,))
+    m.k(r3 - 8, "inout", **keep(m, wound))
+    m.k(r3, "linear", **keep(m, {**wound, "grip": (1.85, 5.65, .65), "hips": (.18, -1.15, .45), "root": (8, -52, 0)}))
     m.k(h3, "strike", **keep(m, OUT_))
-    m.k(h3 + 8, "out", **keep(m, {**OUT_, "hips": (-.06, -1.2, -.75), "grip": (.58, 5.8, -5.2)}))
-    m.step("r", r3 - 4, r3 + 6, .12, -6.9, -4, .3)
-    m.step("l", r3 + 9, r3 + 24, -.30, -4.3, 40, .12)
-    m.move(r3, r3 + 9, 0, -2.4)
-    m.heel("l", (r3, 0), (r3 + 6, 32), (r3 + 24, 0))
+    m.k(h3 + 8, "out", **keep(m, {**OUT_, "hips": (-.06, -1.25, -.8)}))
+    m.step("r", r3 - 4, r3 + 7, .12, -12.6, -4, .5)
+    m.step("l", r3 + 1, r3 + 14, -.30, -9.6, 40, .3)
+    m.move(r3 - 6, r3 + 10, 0, -5.0)
+    m.heel("l", (r3 - 4, 0), (r3 + 1, 30), (r3 + 16, 0))
     m.mark("release", r1).mark("hit1", h1).mark("hit2", h2).mark("hit3", h3).mark("trail_on", r1).mark("trail_off", h3 + 8)
     m.mark("recover", h3 + F(.62 * q))
     m.k(h3 + F(.55 * q), "linear", **keep(m, {**OUT_, "hips": (-.05, -1.05, -.66), "grip": (.62, 5.75, -4.8)}))
-    m.guard(m.n)
-    m.step("r", m.n - F(.45), m.n - F(.20), .10, -5.7, -10, .25)
-    m.step("l", m.n - F(.22), m.n - 1, -.14, -4.98, 24, .2)
+    m.guard(m.n, spin=(-360,))
+    home(m, m.n - F(.45), m.n - 1, 0, -11.0, "r")
     return m
 
 
 def ebb(name, phase=1):
-    """A full step back, sword drawn, a breath, and the long lunge."""
+    """He leaps back out of reach, lands low, and comes along the floor at you."""
     q = .85 if phase > 1 else 1.0
     wind = .90 * q
-    m = begin(name, wind + 1.45 * q, phase)
-    m.step("l", F(.06), F(.28), -.20, 3.2, 40, .35)
-    m.step("r", F(.14), F(.40), .14, 1.9, -12, .35)
-    m.move(F(.06), F(.40), 0, 2.4)
-    deep = {**DRAWN, "hips": (.20, -1.15, .65), "root": (10, -56, 0), "neck": (-4, 82, 0), "grip": (1.60, 5.9, 1.0)}
-    m.k(F(.50 * q), "heavy", **keep(m, deep))
+    m = begin(name, wind + 1.45 * q + (.3 if phase > 1 else 0), phase)
     r = F(wind)
-    m.k(r, "linear", **keep(m, {**deep, "hips": (.24, -1.32, .85), "grip": (1.65, 5.85, 1.2)}))
     hit = r + 7
-    m.k(hit, "strike", **keep(m, {**OUT_, "hips": (-.05, -1.5, -.95), "root": (22, 26, 0), "grip": (.62, 5.45, -5.5), "point": (-.03, -.20, -.98), "edge": (0, .98, -.2)}))
-    m.k(hit + 9, "out", hips=(-.08, -1.62, -1.05), grip=(.55, 5.3, -5.65))
-    # nine studs carried in eight frames: the front foot reaches, the back one is dragged up
-    m.step("r", r - 2, r + 8, .12, 2.4 - 9.0 - 2.0, -4, .35)
-    m.step("l", r + 1, r + 13, -.30, 2.4 - 9.0 + 1.0, 40, .25)
-    m.move(r, r + 10, 0, -9.0)
+    land = F(.44 * q)
+    m.step("l", F(.08), land, -.20, 6.4, 40, .2)
+    m.step("r", F(.10), land + 2, .14, 5.0, -12, .2)
+    m.move(F(.08), land, 0, 6.0)
+    m.k(F(.08), "linear", air=(0,))
+    m.k(F(.25 * q), "out", air=(2.4,), **keep(m, {"hips": (0, -1.0, .2), "grip": (1.9, 5.6, -.6), "point": (.3, -.1, -.95)}))
+    m.k(land, "in", air=(0,))
+    deep = {**DRAWN, "hips": (.20, -1.45, .65), "root": (18, -56, 0), "neck": (-10, 82, 0), "grip": (1.60, 4.9, 1.0), "lh": (-1.2, 4.2, -1.7)}
+    m.k(F(.52 * q), "heavy", **keep(m, deep))
+    m.k(r, "linear", **keep(m, {**deep, "hips": (.24, -1.7, .85), "grip": (1.70, 4.8, 1.25)}))
+    low = {**OUT_, "hips": (-.05, -1.75, -.95), "root": (26, 26, 0), "grip": (.62, 4.2, -5.5), "point": (.03, -.07, -.997), "edge": (0, .998, -.07)}
+    m.k(hit, "strike", **keep(m, low))
+    m.k(hit + 10, "out", **keep(m, {**low, "hips": (-.08, -1.85, -1.1)}))
+    # carried a long way: both feet leave the floor and he skims it
+    end = 6.0 - 16.0
+    m.k(r, "linear", air=(0,))
+    m.k(r + 5, "out", air=(.7,))
+    m.k(hit, "in", air=(0,))
+    m.step("r", r - 2, r + 8, .12, end - 2.0, -4, .35)
+    m.step("l", r, r + 10, -.30, end + 1.2, 40, .25)
+    m.move(r - 1, r + 10, 0, -16.0)
     m.heel("l", (r - 4, 0), (r + 1, 30), (r + 13, 0))
     m.drag = 1.2
     m.mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 9).mark("recover", hit + F(.80 * q))
-    m.k(hit + F(.68 * q), "linear", **keep(m, {**OUT_, "hips": (-.06, -1.45, -.9), "root": (20, 24, 0), "grip": (.62, 5.15, -5.2)}))
-    end = 2.4 - 9.0
+    m.k(hit + F(.68 * q), "linear", **keep(m, {**low, "hips": (-.06, -1.6, -.9), "root": (22, 24, 0)}))
     m.guard(m.n)
-    m.step("r", m.n - F(.45), m.n - F(.20), .10, end - .30, -10, .3)
-    m.step("l", m.n - F(.22), m.n - 1, -.14, end + .42, 24, .2)
+    home(m, m.n - F(.45), m.n - 1, 0, end, "r")
+    return m
+
+
+def spring_tide(name, phase=1):
+    """The closer: down on his haunches, up and over, and down point first where you stand."""
+    q = .85 if phase > 1 else 1.0
+    m = begin(name, 2.40 * (.88 if phase > 1 else 1.0), phase)
+    r = F(.80 * q)
+    hit = r + F(.45 if phase == 1 else .42)
+    crouch = dict(hips=(.05, -1.75, .35), root=(24, -20, 0), waist=(16, -10, 0), neck=(-26, 26, 0), grip=(2.3, 5.0, .9), point=(.35, -.05, .94),
+                  edge=(0, .96, .27), pole=(1, -.3, .4), lh=(-2.0, 4.4, -1.2), along=(-.3, -.6, -.7), lpole=(-1, -.3, .4), two=(0,))
+    m.k(F(.45 * q), "heavy", **keep(m, crouch))
+    m.k(r - 4, "linear", **keep(m, {**crouch, "hips": (.05, -1.95, .45)}))
+    top = dict(hips=(0, -1.35, 0), root=(-20, 0, 0), waist=(-14, 0, 0), neck=(20, 0, 0), grip=(.45, 9.9, .25), point=(-.02, .30, .95),
+               edge=(0, .95, -.30), pole=(1, -.1, -.3), lh=(-1.0, 8.6, -.9), along=(.3, .5, -.8), lpole=(-1, -.3, .2), two=(1,))
+    mid = r + F(.22)
+    m.k(mid, "out", full=(.9,), **keep(m, {k: v for k, v in top.items() if k != "full"}))
+    down = dict(hips=(0, -2.05, -.35), root=(30, 0, 0), waist=(18, 0, 0), neck=(-36, 0, 0), grip=(.45, 5.2, -3.9), point=(-.02, -.04, -.999),
+                edge=(0, -.99, .14), pole=(1, -.2, .1), lh=(-2.4, 4.2, .9), along=(-.6, -.4, .6), lpole=(-.8, -.6, .2), two=(0,))
+    m.k(hit - 7, "linear", **keep(m, {**top, "full": (1,)}))
+    m.k(hit, "strike", full=(1,), **keep(m, down))
+    m.k(hit + 14, "out", full=(1,), **keep(m, {**down, "hips": (0, -2.15, -.42)}))
+    m.k(r - 2, "linear", air=(0,), spin=(0,))
+    m.k(mid, "out", air=(7.0,), spin=(-200,))
+    m.k(hit - 8, "inout", air=(5.8,), spin=(-360,))
+    m.k(hit, "snap", air=(0,), spin=(-360,))
+    # ahead: what the server carries him, shortened to where you are
+    far = 28.0
+    m.step("r", r, hit, .12, -far - 1.9, -8, .2)
+    m.step("l", r + 1, hit + 1, -.30, -far + 1.9, 46, .2)
+    m.move(r - 2, hit - 1, 0, -far)
+    m.heel("l", (hit - 8, 0), (hit, 40), (hit + F(.7 * q), 30))
+    m.drag = 1.3
+    m.mark("glint1", r - F(.22)).mark("release", r).mark("hit1", hit).mark("hit2", hit + F(.20)).mark("trail_on", mid).mark("trail_off", hit + 6)
+    m.note["ghost"] = ("hit2",)
+    m.mark("recover", hit + F(.62 * q))
+    m.k(hit + F(.55 * q), "inout", full=(1,), **keep(m, {**down, "hips": (0, -1.9, -.35)}))
+    m.guard(m.n, spin=(-360,))
+    home(m, m.n - F(.45), m.n - 1, 0, -far, "r")
     return m
 
 
 def undertow(name, phase=1):
-    """The point trails on the floor behind him, scrapes, and comes up through you."""
+    """The point scrapes behind him, comes up round in a full turn, and goes down through you."""
     q = .84 if phase > 1 else 1.0
     wind = .86 * q
-    m = begin(name, wind + 1.35 * q, phase)
-    drag = dict(hips=(.20, -1.10, .25), root=(18, -44, 3), waist=(14, -24, 3), neck=(-14, 62, 0), grip=(2.05, 4.15, .35), point=(.22, -.55, .80),
-                edge=(0, .83, .56), pole=(.8, -.2, .6), lh=(-.9, 5.0, -1.7), along=(.2, -.2, -1), lpole=(-1, -.6, .2), two=(0,))
-    # out to the side and back: the point never passes under him
+    m = begin(name, wind + 1.73 * q + (.15 if phase > 1 else 0), phase)
+    drag = dict(hips=(.20, -1.25, .25), root=(20, -44, 3), waist=(14, -24, 3), neck=(-14, 62, 0), grip=(2.05, 3.95, .35), point=(.22, -.50, .84),
+                edge=(0, .86, .52), pole=(.8, -.2, .6), lh=(-.9, 5.0, -1.7), along=(.2, -.2, -1), lpole=(-1, -.6, .2), two=(0,))
     m.k(F(.18 * q), "linear", **keep(m, {"grip": (2.3, 4.7, -.8), "point": (.95, -.28, -.05), "edge": (0, .2, .98)}))
     m.k(F(.46 * q), "heavy", **keep(m, drag))
     r = F(wind)
-    m.k(r, "linear", **keep(m, {**drag, "hips": (.24, -1.28, .35), "grip": (2.10, 3.95, .60), "root": (20, -50, 4)}))
-    hit = r + 6
-    # round past his side: straight across would put the point through the floor
+    m.k(r, "linear", **keep(m, {**drag, "hips": (.24, -1.45, .35), "grip": (2.10, 3.8, .60), "root": (24, -52, 4)}))
+    h1 = r + 6
+    h2 = h1 + F(.51 if phase > 1 else .58)
     m.k(r + 2, "linear", **keep(m, {"grip": (2.25, 3.95, -.55), "point": (.94, -.33, .06), "edge": (0, .2, .98)}))
-    m.k(r + 4, "linear", **keep(m, {"grip": (1.5, 3.8, -1.9), "point": (.52, -.30, -.80), "edge": (-.2, .95, .24)}))
-    m.k(hit + 1, "linear", **keep(m, {"grip": (.50, 5.3, -3.6), "point": (-.06, .06, -.998), "edge": (0, 1, .06), "pole": (.9, -.5, .1)}))
-    m.k(hit + 9, "out", **keep(m, {"grip": (.25, 8.9, -1.5), "point": (-.22, .92, -.32), "edge": (0, .33, .95), "pole": (1, -.2, .2), "two": (0,)}))
-    m.k(hit + 1, "linear", hips=(-.06, -.75, -.50), root=(2, 16, -3), waist=(-4, 20, -3), neck=(-2, -30, 0), lh=(-2.1, 4.7, .9), along=(-.4, -.5, .8), lpole=(-.6, -1, .2))
-    m.k(hit + 14, "out", hips=(-.08, -.45, -.55), root=(-8, 24, -4), waist=(-14, 28, -4), neck=(6, -40, 0))
-    m.step("r", r - 5, r + 5, .14, -3.6, -6, .3)
-    m.step("l", r + 8, r + 22, -.3, -1.7, 38, .12)
-    m.move(r, r + 10, 0, -2.8)
-    m.heel("l", (r, 0), (r + 6, 30), (r + 22, 0))
-    m.mark("scrape1", r).mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 10).mark("recover", hit + F(.70 * q))
-    m.k(hit + F(.55 * q), "linear", **keep(m, {"hips": (-.07, -.55, -.5), "root": (-6, 22, -3), "waist": (-10, 24, -3), "neck": (4, -36, 0),
-                                               "grip": (.35, 8.6, -1.6), "point": (-.2, .9, -.38)}))
+    m.k(h1, "linear", full=(1,), **keep(m, {"grip": (.8, 5.2, -3.8), "point": (.08, .0, -.997), "edge": (0, 1, 0), "pole": (.9, -.5, .1), "two": (0,)}))
+    m.k(h1 + 10, "out", full=(1,), **keep(m, {"grip": (1.2, 10.4, -1.4), "point": (.0, .9, -.43), "edge": (0, .43, .9), "pole": (1, -.2, .2)}))
+    m.k(h1, "linear", hips=(-.06, -.75, -.50), root=(2, 16, -3), waist=(-4, 20, -3), neck=(-2, -30, 0), lh=(-2.1, 4.7, .9), along=(-.4, -.5, .8), lpole=(-.6, -1, .2))
+    m.k(h1 + 12, "out", hips=(-.08, -.30, -.40), root=(-12, 18, -4), waist=(-14, 20, -4), neck=(8, -30, 0))
+    m.k(h1, "linear", spin=(0,), air=(0,))
+    m.k((h1 + h2) // 2, "inout", spin=(-200,), air=(2.6,))
+    m.k(h2 - 8, "inout", spin=(-360,), air=(2.0,))
+    m.k(h2, "snap", spin=(-360,), air=(0,))
+    m.k(h2 - 8, "inout", full=(1,), **keep(m, {"grip": (.8, 10.3, -.6), "point": (.0, .75, .66), "edge": (0, .66, -.75), "hips": (0, -.6, 0),
+                                                "root": (-14, 0, 0), "waist": (-12, 0, 0), "neck": (12, 0, 0)}))
+    fall = dict(hips=(-.02, -1.65, -.65), root=(28, 14, 0), waist=(22, 10, 0), neck=(-30, -20, 0), grip=(.5, 4.0, -4.4), point=(.0, -.22, -.975),
+                edge=(0, -.975, .22), pole=(1, -.2, .1), two=(0,))
+    m.k(h2, "strike", full=(1,), **keep(m, fall))
+    m.k(h2 + 10, "out", full=(1,), **keep(m, {**fall, "hips": (-.03, -1.8, -.72)}))
+    m.step("r", r - 5, r + 6, .14, -5.4, -6, .35)
+    m.step("l", r + 1, r + 12, -.3, -3.4, 38, .2)
+    m.move(r - 2, r + 10, 0, -4.0)
+    m.step("r", h2 - 14, h2, .14, -10.6, -6, .3)
+    m.step("l", h2 - 12, h2 + 2, -.3, -7.9, 38, .3)
+    m.move(h2 - 16, h2 - 1, 0, -5.0)
+    m.mark("scrape1", r).mark("release", r).mark("hit1", h1).mark("hit2", h2).mark("trail_on", r).mark("trail_off", h2 + 8)
+    m.mark("recover", h2 + F(.60 * q))
+    m.k(h2 + F(.5 * q), "inout", full=(1,), **keep(m, {**fall, "hips": (-.02, -1.5, -.6)}))
+    m.guard(m.n, spin=(-360,))
+    home(m, m.n - F(.46), m.n - 1, 0, -9.0, "r")
+    return m
+
+
+def flood_line(name, phase=2):
+    """Both hands, point down: into the floor, and water runs out from it in a ring. He wrenches it, and a second goes."""
+    m = begin(name, 2.95, phase)
+    r = F(.90)
+    hit, second = F(1.05), F(1.95)
+    high = dict(hips=(0, -.3, .2), root=(-10, 0, 0), waist=(-12, 0, 0), neck=(14, 0, 0), grip=(.3, 9.6, -1.8), point=(.0, -.98, -.2),
+                edge=(0, .2, -.98), pole=(1, -.2, .2), lh=(-1.2, 8.4, -1.4), along=(.4, .3, -.9), lpole=(-1, -.3, .2), two=(1,))
+    stab = dict(hips=(0, -1.9, -.3), root=(30, 0, 0), waist=(20, 0, 0), neck=(-30, 0, 0), grip=(.3, 5.0, -4.0), point=(.0, -.94, -.34),
+                edge=(0, .34, -.94), pole=(1, -.3, .2), lh=(-1.2, 5.4, -3.2), along=(.4, -.2, -.9), lpole=(-1, -.4, .2), two=(1,))
+    m.k(F(.55), "heavy", **high)
+    m.k(r, "linear", **{**high, "grip": (.3, 10.0, -1.5), "hips": (0, -.1, .3)})
+    m.k(r - 2, "linear", air=(0,))
+    m.k(r + 4, "out", air=(1.6,))
+    m.k(hit, "in", air=(0,))
+    m.k(hit, "snap", full=(1,), **stab)
+    m.k(hit + 12, "out", full=(1,), **{**stab, "hips": (0, -2.05, -.35)})
+    # he turns the blade where it stands, rises with it, and drives it home again
+    m.k(F(1.55), "inout", full=(1,), **{**stab, "edge": (.94, .1, -.3), "root": (26, 26, 0), "waist": (16, 20, 0), "neck": (-24, -36, 0)})
+    m.k(second - 8, "inout", full=(.6,), **{**stab, "grip": (.3, 6.9, -3.2), "hips": (0, -1.1, -.1), "root": (8, -24, 0), "waist": (4, -18, 0), "neck": (-6, 34, 0)})
+    m.k(second, "strike", full=(1,), **stab)
+    m.k(second + 14, "out", full=(1,), **{**stab, "hips": (0, -2.0, -.35)})
+    m.step("r", r - 2, hit, .55, -2.0, -14, .5)
+    m.step("l", r, hit + 1, -.60, .9, 34, .4)
+    m.heel("l", (r, 0), (hit, 30), (second + 30, 30))
+    m.mark("flash1", r - F(.26)).mark("release", r).mark("hit1", hit).mark("hit2", second).mark("trail_on", r).mark("trail_off", hit + 8)
+    m.mark("recover", second + F(.55))
+    m.k(second + F(.5), "inout", full=(1,), **{**stab, "hips": (0, -1.8, -.3)})
     m.guard(m.n)
-    home(m, m.n - F(.46), m.n - 1, 0, -2.8, "r")
+    home(m, m.n - F(.42), m.n - 1, 0, 0, "r")
+    return m
+
+
+def backwash(name, phase=1):
+    """For whoever is behind him: the grip turned over, one blind turn all round, and a hop away."""
+    q = .88 if phase > 1 else 1.0
+    m = begin(name, 1.50 * q + (.25 if phase > 1 else 0), phase)
+    r = F(.55 * q)
+    hit = r + 4
+    coil = dict(hips=(0, -1.0, 0), root=(10, 30, 0), waist=(8, 26, 0), neck=(-6, -30, 0), grip=(-.9, 5.2, -1.6), point=(-.75, -.1, -.65),
+                edge=(.65, 0, -.75), pole=(.6, -.8, .1), lh=(-1.8, 5.0, -.4), along=(-.6, -.4, -.6), lpole=(-1, -.3, .3), two=(0,))
+    m.k(F(.30 * q), "heavy", **keep(m, coil))
+    m.k(r - 4, "linear", **keep(m, {**coil, "root": (12, 42, 0), "hips": (0, -1.2, .1)}))
+    wide = dict(hips=(0, -1.3, 0), root=(12, -20, 0), waist=(8, -20, 0), neck=(-8, 30, 0), grip=(3.6, 5.3, -.9), point=(.96, -.05, -.28),
+                edge=(.28, 0, .96), pole=(.3, -1, .1), lh=(-2.4, 5.2, .4), along=(-.8, -.3, .4), lpole=(-.8, -.6, .2), two=(0,))
+    m.k(r + 1, "linear", full=(1,), **keep(m, wide))
+    m.k(hit + 14, "out", full=(1,), **keep(m, {**wide, "root": (8, -34, 0)}))
+    m.k(r - 4, "linear", spin=(0,))
+    m.k(hit, "in", spin=(-180,))
+    m.k(hit + 14, "out", spin=(-360,))
+    hop = hit + 16
+    m.k(hop, "linear", air=(0,))
+    m.k(hop + 9, "out", air=(2.0,))
+    m.k(hop + 18, "in", air=(0,))
+    m.step("r", hop, hop + 17, .10, 7.7, -10, .2)
+    m.step("l", hop + 2, hop + 19, -.14, 8.42, 24, .2)
+    m.move(hop, hop + 18, 0, 8.0)
+    m.mark("release", r).mark("hit1", hit).mark("trail_on", r - 2).mark("trail_off", hit + 14).mark("recover", hop + 20)
+    m.guard(m.n, spin=(-360,))
+    return m
+
+
+def tide_step(name, phase=2):
+    """He goes down into the floor and comes up behind you with the blade already travelling."""
+    m = begin(name, 2.05, phase)
+    r = F(.95)
+    hit = F(1.05)
+    fold = dict(hips=(0, -2.0, 0), root=(30, -10, 0), waist=(20, -6, 0), neck=(-20, 12, 0), grip=(.9, 3.6, -2.0), point=(.1, -.8, -.6),
+                edge=(.0, .6, -.8), pole=(.9, -.4, .4), two=(0,))
+    m.k(F(.30), "inout", air=(0,), **keep(m, fold))
+    m.k(F(.50), "in", air=(-10.5,), **keep(m, fold))
+    m.k(F(.80), "linear", air=(-10.5,))
+    back = dict(hips=(-.20, -.95, -.20), root=(10, 44, -4), waist=(8, 36, -4), neck=(-6, -66, 0), grip=(-1.15, 5.6, -1.15), point=(-.90, .10, .42),
+                edge=(.42, 0, .90), pole=(.5, -1, .1), two=(0,))
+    m.k(F(.80), "linear", **keep(m, back))
+    m.k(F(.92), "out", air=(0,))
+    m.k(r, "linear", **keep(m, {**back, "root": (10, 52, -5)}))
+    m.k(hit, "strike", full=(1,), **keep(m, {"grip": (1.0, 5.3, -3.9), "point": (.12, -.08, -.99), "edge": (1, 0, .1), "pole": (.7, -.7, .1), "two": (0,)}))
+    m.k(hit + 7, "out", full=(1,), **keep(m, {"grip": (3.5, 5.5, -1.1), "point": (.93, -.02, .36), "edge": (-.36, 0, .93), "pole": (.4, -1, .2), "two": (0,)}))
+    m.k(hit - 3, "in", hips=(.06, -1.2, -.85), root=(14, 4, 2), waist=(12, 2, 2), neck=(-12, -6, 0))
+    m.k(hit + 9, "out", hips=(.08, -1.0, -.6), root=(8, -48, 4), waist=(6, -32, 3), neck=(-8, 66, 0))
+    m.step("r", r - 2, hit + 1, .25, -1.9, -10, .3)
+    m.mark("vanish1", F(.45)).mark("appear1", F(.80)).mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 8)
+    m.mark("recover", hit + F(.4))
+    m.k(hit + F(.35), "inout", full=(1,), **keep(m, {"grip": (3.4, 5.4, -1.0), "point": (.9, -.1, .42), "edge": (-.42, 0, .9), "two": (0,)}))
+    m.guard(m.n)
+    home(m, m.n - F(.36), m.n - 1, 0, 0, "r")
+    return m
+
+
+def retreat(m, back=8.0):
+    """He does not stand in your face: a moment after the last blow he is out again, both feet at once."""
+    last = max(at for name, at in m.marks.items() if name.startswith("hit"))
+    long_ = F(.34)
+    a = min(last + F(.42), m.n - long_ - 2)
+    b = a + long_
+    for side in "rl":
+        m.steps[side] = [step for step in m.steps[side] if step[0] < last + 6]
+    gone = m.gone(m.n)
+    for side, late in (("r", 0), ("l", 2)):
+        x, z, yaw = STAND[side]
+        m.step(side, a + late, b + late, x + gone[0], z + gone[2] + back, yaw, .2)
+    m.move(a, b, 0, back)
+    m.k(a, "linear", air=(0,))
+    m.k((a + b) // 2, "out", air=(1.6,))
+    m.k(b, "in", air=(0,))
+    return m
+
+
+def wake_of(m):
+    """Phase 2: what the blade did, black water does again half a second later. The clip only says when."""
+    at = m.marks["hit1"]
+    m.mark("wake1", at + F(.30)).mark("hit2", at + F(.55))
+    m.note["ghost"] = (*m.note.get("ghost", ()), "hit2")
     return m
 
 
@@ -814,11 +1042,11 @@ def breakwater(name, phase=1):
     m.k(13, "out", **keep(m, {**stand_, "point": (-.55, .75, -.36), "grip": (1.25, 6.7, -1.4), "hips": (.12, -.70, .40), "root": (2, -40, 2)}))
     r = F(wind)
     m.k(r, "linear", **keep(m, {**DRAWN, "grip": (1.65, 6.6, .5)}))
-    hit = thrust_at(m, r, far=3.0)
+    hit = thrust_at(m, r, far=4.5)
     m.mark("parry1", 5).mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 8).mark("recover", hit + F(.55 * q))
     m.k(hit + F(.45 * q), "linear", **keep(m, {**OUT_, "grip": (.62, 5.85, -4.8)}))
     m.guard(m.n)
-    home(m, m.n - F(.42), m.n - 1, 0, -3.0, "r")
+    home(m, m.n - F(.42), m.n - 1, 0, -4.5, "r")
     return m
 
 
@@ -828,28 +1056,28 @@ def highwater(name, delayed=False, phase=1):
     wind = .90 * q + (.45 if delayed else 0.0)
     m = begin(name, wind + 1.55 * q, phase)
     up = dict(hips=(.08, -.20, .22), root=(-10, -10, 0), waist=(-14, -6, 0), neck=(12, 14, 0), grip=(.55, 10.45, -.35), point=(-.04, .62, .78),
-              edge=(0, .78, -.62), pole=(1, -.1, -.3), lh=(-1.2, 6.2, -1.9), along=(.2, .3, -1), lpole=(-1, -.3, .2), two=(1,))
+              edge=(0, .78, -.62), pole=(1, -.1, -.3), lh=(-1.2, 6.2, -1.9), along=(.2, .3, -1), lpole=(-1, -.3, .2), two=(1,), full=(.9,))
     if phase > 1:
         up = {**up, "grip": (2.1, 10.3, .0), "root": (-8, -34, 4), "neck": (8, 40, 0), "point": (.10, .60, .79), **BEHIND}
     m.k(F(.52 * q), "heavy", **up)
     r = F(wind)
     m.k(r, "linear", **{**up, "hips": (up["hips"][0], -.14, .34), "grip": R.add(up["grip"], (0, .12, .25)), "waist": (-19, -6, 0), "point": (-.03, .44, .90)})
     hit = r + 6
-    m.k(r + 3, "in", grip=(.55, 8.3, -3.2), point=(-.02, .52, -.85), edge=(0, -.85, -.52))
-    m.k(hit, "linear", grip=(.50, 4.3, -4.5), point=(-.02, -.30, -.954), edge=(0, -.954, .30), pole=(1, -.2, .1))
-    m.k(hit + 5, "out", grip=(.45, 3.2, -4.1), point=(-.02, -.42, -.91), edge=(0, -.91, .42))
+    m.k(r + 3, "in", full=(1,), grip=(.55, 8.3, -3.2), point=(-.02, .52, -.85), edge=(0, -.85, -.52))
+    m.k(hit, "linear", full=(1,), grip=(.50, 4.3, -4.5), point=(-.02, -.17, -.985), edge=(0, -.985, .17), pole=(1, -.2, .1))
+    m.k(hit + 7, "out", full=(1,), grip=(.45, 3.2, -4.1), point=(-.02, -.24, -.97), edge=(0, -.97, .24))
     m.k(hit, "in", hips=(-.02, -1.40, -.60), root=(26, 6, 0), waist=(24, 4, 0), neck=(-28, -8, 0))
     m.k(hit + 12, "out", hips=(-.03, -1.62, -.68), root=(30, 8, 0), waist=(28, 4, 0), neck=(-32, -10, 0))
-    m.step("r", r - 8, r + 4, .14, -3.9, -6, .55)
-    m.step("l", r + 8, r + 24, -.28, -2.1, 34, .12)
-    m.move(r, r + 8, 0, -3.0)
+    m.step("r", r - 8, r + 4, .14, -5.9, -6, .7)
+    m.step("l", r - 1, r + 11, -.28, -4.1, 34, .45)
+    m.move(r - 2, r + 8, 0, -5.0)
     m.heel("l", (r, 0), (r + 6, 34), (r + 24, 0))
     m.mark("flash1", F(wind - .26)).mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 9)
     m.mark("recover", hit + F(.95 * q))
     m.k(hit + F(.72 * q), "linear", hips=(-.03, -1.55, -.64), root=(28, 8, 0), waist=(26, 4, 0), neck=(-30, -10, 0), grip=(.45, 3.25, -4.05),
-        point=(-.02, -.42, -.91), edge=(0, -.91, .42))
+        point=(-.02, -.24, -.97), edge=(0, -.97, .24), full=(1,))
     m.guard(m.n)
-    home(m, m.n - F(.50), m.n - 1, 0, -3.0, "r")
+    home(m, m.n - F(.50), m.n - 1, 0, -5.0, "r")
     return m
 
 
@@ -860,11 +1088,11 @@ def riposte(name, phase=1):
     wind = {**DRAWN, "grip": (1.75, 6.0, .15), "hips": (.12, -.6, .25), "root": (2, -36, 0), "waist": (0, -24, 0), "neck": (2, 56, 0)}
     m.k(F(.30), "heavy", **keep(m, wind))
     m.k(r, "linear", **keep(m, {**wind, "grip": (1.85, 6.0, .35)}))
-    hit = thrust_at(m, r, far=2.4)
+    hit = thrust_at(m, r, far=4.5)
     m.mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 8).mark("recover", hit + F(.45))
     m.k(hit + F(.40), "linear", **keep(m, OUT_))
     m.guard(m.n)
-    home(m, m.n - F(.40), m.n - 1, 0, -2.4, "r")
+    home(m, m.n - F(.40), m.n - 1, 0, -4.5, "r")
     return m
 
 
@@ -1137,15 +1365,20 @@ def all_moves(rg):
         salute("roar"),
         measure_("attack_measure"), measure_("attack_measure_delayed", delayed=True), tides("attack_tides"), tides("attack_tides_delayed", delayed=True),
         ebb("attack_ebb"), undertow("attack_undertow"), breakwater("attack_breakwater"), highwater("attack_highwater"), highwater("attack_highwater_delayed", delayed=True),
-        riposte("attack_riposte"), parry("parry"), backstep(),
+        riposte("attack_riposte"), spring_tide("attack_spring_tide"), backwash("attack_backwash"), parry("parry"), backstep(),
         flinch("hit_light_front", (0, 1)), flinch("hit_light_back", (0, -1)), flinch("hit_light_left", (1, 0)), flinch("hit_light_right", (-1, 0)),
         kneel(), rise(), pinned(), change(rg), overlay(),
-        measure_("attack_measure2", phase=2), measure_("attack_feint2", feint=True, phase=2), tides("attack_tides2", phase=2), ebb("attack_ebb2", phase=2),
-        undertow("attack_undertow2", phase=2), breakwater("attack_breakwater2", phase=2), highwater("attack_highwater2", phase=2),
-        riposte("attack_riposte2", phase=2), parry("parry2", phase=2),
+        wake_of(measure_("attack_measure2", phase=2)), wake_of(measure_("attack_feint2", feint=True, phase=2)), tides("attack_tides2", phase=2),
+        wake_of(ebb("attack_ebb2", phase=2)), undertow("attack_undertow2", phase=2), breakwater("attack_breakwater2", phase=2),
+        highwater("attack_highwater2", phase=2), riposte("attack_riposte2", phase=2), parry("parry2", phase=2),
+        spring_tide("attack_spring_tide2", phase=2), tide_step("attack_tide_step2"), backwash("attack_backwash2", phase=2),
+        flood_line("attack_highwater_double2"),
         death(rg, "death", .9), death(rg, "death_full", 6.0),
     ]
     for m in moves:
+        # backwash hops on its own
+        if m.name.startswith("attack_") and not m.name.startswith("attack_backwash"):
+            retreat(m, 7.0 if m.name.startswith(("attack_riposte", "attack_breakwater")) else 9.0)
         if m.name in OWN:
             m.mark("own", 0)
     return moves
@@ -1276,19 +1509,21 @@ def render(path):
         lo, hi = pts.min(0), pts.max(0)
         box = np.array([(x, y, z) for x in (lo[0] - 1, hi[0] + 1) for y in (lo[1] - 1, hi[1] + 1) for z in (0, hi[2] + 1)])
         rows = []
-        for turn, title in ((90, "from his side"), (8, "from the front")):
+        # the last one is about what somebody locked on to him sees
+        for turn, lift, title in ((90, 6, "from his side"), (8, 6, "from the front"), (28, 20, "player")):
             row = []
             for shot in clip["shots"]:
                 wear(clip, shot)
-                stage.frame(box, turn, 6, 420, 400)
+                stage.frame(box, turn, lift, 420, 400)
                 row.append(stage.titled(look.shoot(420, 400), f"{shot['t']:.2f} s" + (" HIT" if shot["hit"] else "")))
             rows += [row[:6], row[6:]]
-        stage.save([[stage.caption(f"{clip['name']}  (side above, front below)", 420 * 6, 44)]] + rows, os.path.join("aurel_clips", clip["name"]))
+        stage.save([[stage.caption(f"{clip['name']}  (side, front, player)", 420 * 6, 44)]] + rows, os.path.join("aurel_clips", clip["name"]))
 
 
 def main(args):
     rg = rig()
     solved, raws, report = [], {}, {}
+    short = []
     only = [a for a in args if not a.startswith("-")]
     for m in all_moves(rg):
         if "--only" in args and m.name not in only:
@@ -1296,6 +1531,12 @@ def main(args):
         frames, gone = solve(m, rg)
         solved.append((m, frames, gone))
         got = measure(m, rg, frames, gone)
+        if m.name.startswith("attack_"):
+            blade = {k: v for k, v in m.marks.items() if k.startswith("hit") and k not in m.note.get("ghost", ())}
+            found = Reach.check(lambda f: Reach.rig_arm(rg, frames[f]), blade, m.n)
+            got["extension"] = {k: [round(a, 3), round(b, 3)] for k, (a, b) in found.items()}
+            short += [f"{m.name}: {t}" for t in Reach.failures(found)]
+            print("  arm", m.name, " ".join(f"{k} {a * 100:.0f}/{b * 100:.0f}%" for k, (a, b) in found.items()))
         report[m.name] = dict(seconds=m.n / FPS, phase=m.phase, marks={k: round(v / FPS, 3) for k, v in m.marks.items()},
                               travel=[(a / FPS, b / FPS, dx, dz) for a, b, dx, dz in m.travel], stride=m.note.get("stride"), cloth=m.note["cloth"], **got)
         floor = " ".join(f"{p} {v:.2f}" for p, v in got["floor"].items())
@@ -1303,6 +1544,10 @@ def main(args):
         print(f"clip {m.name}: {m.n / FPS:.2f}s slide {got['slide']:.3f} tip max {got['top']:.0f} {hits}" + (f"  !! floor {floor}" if floor else "") + f"  mantle bend {max(m.note['cloth']['bend'])} through {m.note['cloth']['through']}/{len(frames)}")
         if "--dry" not in args:
             raws[m.name] = store(m, rg, frames)
+    if short:
+        print("REACH GATE, nothing written:\n  " + "\n  ".join(short))
+        if "--dry" not in args and "--force" not in args:
+            raws = {}
     if raws and "--only" not in args:
         names, size = write(raws)
         print(f"wrote {', '.join(names)}: {size} characters")

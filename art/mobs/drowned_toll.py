@@ -437,6 +437,8 @@ def creature():
     c.dense.update({f"Rag{i}": .75 for i in range(1, 6)})
     c.dense.update({f"{n}L": 1.1 for n, *_ in FINGERS})
     c.flinch = ["Bell"]
+    # it is a giant: the meshes are the same, the game draws them this much bigger
+    c.scale = 5.6
     for name, surface, colour in (("bronze", "bronze", BRONZE), ("gilt", "gold", GILT), ("iron", "iron", IRON), ("timber", "wood", TIMBER),
                                   ("rope", "cloth", ROPE), ("grip", "cloth", rgb(120, 46, 50)), ("rag", "cloth", rgb(36, 50, 74)), ("bone", "bone", BONE),
                                   ("weed", "leather", rgb(34, 52, 40)), ("flesh", "leather", SKINNED), ("claw", "horn", BONE_DARK), ("stone", "stone", STONE)):

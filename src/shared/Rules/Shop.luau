@@ -11,12 +11,16 @@ local Shop = {}
 -- studs from the keeper
 Shop.REACH = 12
 Shop.MOST = 20
+-- the light of an element for a blade is held back until the first seal boss has fallen
+Shop.SEAL = "the_thorn_golem"
+Shop.SEALED = "Sealed until the Thorn Golem falls"
 
 Shop.MESSAGES = {
 	unknown = "That is not on this counter.",
 	far = "Step up to the counter first.",
 	count = "One to twenty at a time, the counter is only so wide.",
 	coins = "Not enough coins. Pip and Aeris always have work.",
+	sealed = "That light will not hold yet. Bring down the Thorn Golem first.",
 	owned = "You own one already, and Aster has no second wardrobe.",
 	missing = "You do not have that many.",
 	unwanted = "Nobody on the four isles buys that.",
@@ -40,6 +44,10 @@ function Shop.price(shopId: string, item: string): number?
 		end
 	end
 	return nil
+end
+
+function Shop.sealed(p: Progression.Profile, item: string): boolean
+	return Items[item].kind == "temper" and not p.quests.done[Shop.SEAL]
 end
 
 -- everything may come straight from a remote, so nothing is trusted. NaN fails every comparison below
@@ -66,6 +74,9 @@ function Shop.buy(p: Progression.Profile, shopId: unknown, item: unknown, count:
 	end
 	if Crafting.single(id) and (n > 1 or Crafting.owned(p, id)) then
 		return "owned"
+	end
+	if Shop.sealed(p, id) then
+		return "sealed"
 	end
 	if not (p.coins >= price * n) then
 		return "coins"

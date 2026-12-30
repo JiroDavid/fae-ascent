@@ -27,6 +27,9 @@ RIG.points = {part: outer(points) for part, points in RIG.points.items()}
 
 GRIP, TOP, TIP = RIG.pivot["Grip"], (1.66, 7.6, -.82), (.94, 8.03, -1.68)
 HIDDEN = (0, -9, 0)
+# studs her body floats over the floor. She comes down for the coil, the vault's crouch and landing, a broken guard,
+# sleep and death: there she can be reached
+HOVER = 1.8
 # far enough that a part hung high on her is under the floor even at the top of her leap
 DEEP = (0, -30, 0)
 LIT = ("LitMantle", "LitLeft", "LitRight")
@@ -35,8 +38,13 @@ LIT = ("LitMantle", "LitLeft", "LitRight")
 # -roll the left one, +yaw turns to her left. aim: where the head of the staff points, hook: where the point of the blade
 # goes from there, both as she faces. run: where the arch of briar is (hidden far below), runrot its lean. lit: 0 or 1
 UP = dict(aim=(0, 1, 0), hook=(-.7, .1, -.75))
-STAND = dict(root=(0, 0, 0), turn=(2, 0, 0), Waist=(3, 0, 0), Neck=(2, 0, -4), RightShoulder=(-6, 0, 4), RightElbow=(-10, 0, 0),
+STAND = dict(root=(0, HOVER, 0), turn=(2, 0, 0), Waist=(3, 0, 0), Neck=(2, 0, -4), RightShoulder=(-6, 0, 4), RightElbow=(-10, 0, 0),
              LeftShoulder=(-4, 0, -3), LeftElbow=(-10, 0, 0), run=HIDDEN, runrot=(0, 0, 0), lit=(0, 0, 0), **UP)
+
+
+def up(x, y, z):
+    """A root of a pose she holds while afloat."""
+    return (x, y + HOVER, z)
 
 
 def clip(name, seconds, loop=False, stance=STAND):
@@ -91,10 +99,10 @@ def runner(m):
 def idle():
     """Still as a post in a hedge: she breathes, the crown stirs by itself, the masked head turns a moment late."""
     m = clip("idle", 3.6, True)
-    m.pose(.9, add(STAND, root=(.07, .09, 0), Waist=(-2, 3, 0), Neck=(-2, 9, 2), LeftShoulder=(-5, 0, -5), LeftElbow=(-12, 0, 0),
+    m.pose(.9, add(STAND, root=(.12, .28, 0), Waist=(-2, 3, 0), Neck=(-2, 9, 2), LeftShoulder=(-5, 0, -5), LeftElbow=(-12, 0, 0),
                    CrownLeft=(0, -4, -4), CrownRight=(0, 3, 2), Mantle=(-3, 0, 0), Skirt=(0, 2, 1), Hem=(0, -3, 0)))
-    m.pose(1.8, add(STAND, root=(0, -.04, 0), Neck=(3, 2, -3), CrownRight=(0, 6, 5), LeftElbow=(-4, 0, 0)))
-    m.pose(2.7, add(STAND, root=(-.07, .09, 0), Waist=(-2, -3, 0), Neck=(0, -10, -7), LeftShoulder=(-7, 0, -2), LeftElbow=(-18, 0, 0),
+    m.pose(1.8, add(STAND, root=(0, -.1, 0), Neck=(3, 2, -3), CrownRight=(0, 6, 5), LeftElbow=(-4, 0, 0)))
+    m.pose(2.7, add(STAND, root=(-.12, .28, 0), Waist=(-2, -3, 0), Neck=(0, -10, -7), LeftShoulder=(-7, 0, -2), LeftElbow=(-18, 0, 0),
                     CrownLeft=(0, 3, 3), Mantle=(-3, 0, 0), Skirt=(0, -2, -1), Hem=(0, 3, 0)))
     m.back(3.6)
     return m
@@ -102,8 +110,8 @@ def idle():
 
 def glide(name, seconds, speed, lean, bob, sway, arm, aim, hook):
     m = clip(name, seconds, True)
-    base = add(STAND, turn=(lean * .6, 0, 0), Waist=(lean * .4, 0, 0), Neck=(-lean * .8, 0, 0), Mantle=(-lean * .5, 0, 0),
-               Skirt=(lean * .15, 0, 0), Hem=(lean * .2, 0, 0), RightShoulder=(arm, 0, 0), LeftShoulder=(arm * 1.3, 0, -arm * .5))
+    base = add(STAND, turn=(lean * .6, 0, 0), Waist=(lean * .4, 0, 0), Neck=(-lean * .8, 0, 0), Mantle=(lean * 1.3, 0, 0),
+               Skirt=(lean * .9, 0, 0), Hem=(lean * 1.8, 0, 0), RightShoulder=(arm, 0, 0), LeftShoulder=(arm * 1.3, 0, -arm * .5))
     base.update(aim=aim, hook=hook)
     a = add(base, root=(sway, -bob, 0), turn=(0, -5, -3), Skirt=(3, 5, 2), Hem=(-4, -8, 0), LeftShoulder=(-9, 0, 0))
     b = add(base, root=(-sway, -bob, 0), turn=(0, 5, 3), Skirt=(3, -5, -2), Hem=(-4, 8, 0), LeftShoulder=(9, 0, 0))
@@ -133,12 +141,12 @@ def guard_back(m, t):
 def lash():
     """The hook is drawn far back over her right shoulder and held, then cut down the lane; the briar races along it."""
     m = clip("attack_lash", 1.7)
-    cocked = dict(root=(0, .3, .25), turn=(-8, -38, 0), Waist=(-10, -14, 0), Neck=(8, 34, 0), RightShoulder=(-150, 0, 34),
+    cocked = dict(root=up(0, .3, .25), turn=(-8, -38, 0), Waist=(-10, -14, 0), Neck=(8, 34, 0), RightShoulder=(-150, 0, 34),
                   RightElbow=(-34, 0, 0), LeftShoulder=(-78, 0, -8), LeftElbow=(-14, 0, 0), aim=(.25, .55, .8), hook=(0, .8, -.55),
                   Mantle=(-14, 8, 0), CrownLeft=(0, -12, -10), CrownRight=(0, 12, 10), Skirt=(-4, -14, 0), Hem=(0, -18, 0))
     m.pose(.36, cocked, "out")
     m.pose(.7, add(cocked, turn=(-3, -6, 0), RightShoulder=(-8, 0, 0), root=(0, .06, .05)), "inout")
-    cut = dict(root=(0, -.85, -.9), turn=(16, 20, 0), Waist=(28, 16, 0), Neck=(-30, -26, 0), RightShoulder=(-62, 0, 8),
+    cut = dict(root=up(0, -.85, -.9), turn=(16, 20, 0), Waist=(28, 16, 0), Neck=(-30, -26, 0), RightShoulder=(-62, 0, 8),
                RightElbow=(-4, 0, 0), LeftShoulder=(34, 0, -36), LeftElbow=(-30, 0, 0), aim=(-.05, -.34, -1), hook=(0, -1, .2),
                Mantle=(26, 0, 0), CrownLeft=(14, 0, -6), CrownRight=(14, 0, 6), Skirt=(12, 16, 0), Hem=(18, 24, 0))
     m.pose(.85, cut, "heavy")
@@ -157,16 +165,16 @@ def lash():
 def fan():
     """A wide mowing stroke from her right to her left, three lanes' worth: the whole body winds before it."""
     m = clip("attack_fan", 2.3)
-    wound = dict(root=(.3, -.55, .15), turn=(8, -72, 0), Waist=(14, -28, 0), Neck=(-10, 70, 0), RightShoulder=(-30, 0, 82),
+    wound = dict(root=up(.3, -.55, .15), turn=(8, -72, 0), Waist=(14, -28, 0), Neck=(-10, 70, 0), RightShoulder=(-30, 0, 82),
                  RightElbow=(-16, 0, 0), LeftShoulder=(-84, 0, 14), LeftElbow=(-24, 0, 0), aim=(.75, -.05, .66), hook=(.6, 0, -.8),
                  Mantle=(6, 22, 0), CrownLeft=(0, -16, -12), CrownRight=(0, 16, 12), Skirt=(4, -22, 0), Hem=(4, -30, 0))
     m.pose(.55, wound, "inout")
     m.pose(1.0, add(wound, turn=(0, -9, 0), Waist=(2, -5, 0), root=(0, -.08, 0)), "inout")
     m.pose(1.07, add(wound, turn=(0, -4, 0)), "linear")
-    m.pose(1.2, dict(root=(0, -.7, -.55), turn=(14, 0, 0), Waist=(20, 0, 0), Neck=(-18, 0, 0), RightShoulder=(-82, 0, 18), RightElbow=(-4, 0, 0),
+    m.pose(1.2, dict(root=up(0, -.7, -.55), turn=(14, 0, 0), Waist=(20, 0, 0), Neck=(-18, 0, 0), RightShoulder=(-82, 0, 18), RightElbow=(-4, 0, 0),
                      LeftShoulder=(-10, 0, -54), LeftElbow=(-10, 0, 0), aim=(0, -.14, -1), hook=(-1, 0, .1), Mantle=(16, -10, 0),
                      Skirt=(8, 6, 0), Hem=(10, 4, 0)), "linear")
-    done = dict(root=(-.3, -.55, -.35), turn=(10, 74, 0), Waist=(12, 30, 0), Neck=(-10, -68, 0), RightShoulder=(-72, 0, -26),
+    done = dict(root=up(-.3, -.55, -.35), turn=(10, 74, 0), Waist=(12, 30, 0), Neck=(-10, -68, 0), RightShoulder=(-72, 0, -26),
                 RightElbow=(-18, 0, 0), LeftShoulder=(30, 0, -74), LeftElbow=(-22, 0, 0), aim=(-.95, 0, -.3), hook=(.2, 0, 1),
                 Mantle=(8, -30, 0), CrownLeft=(0, 10, 8), CrownRight=(0, -10, -8), Skirt=(5, 26, 0), Hem=(6, 40, 0))
     m.pose(1.32, done, "out")
@@ -200,7 +208,7 @@ def coil():
     m.pose(1.53, dict(spun, turn=(6, 340, 0)), "linear")
     m.pose(1.8, dict(spun, turn=(8, 392, 0), root=(0, -.8, 0), Mantle=(14, -16, 0), Hem=(10, 26, 0), Skirt=(6, 12, 0),
                      RightShoulder=(-40, 0, -10), aim=(-.6, -.2, -.77)), "out")
-    m.pose(2.5, {"turn": (2, 360, 0)}, "inout")
+    m.pose(2.5, {"turn": (2, 360, 0), "root": (0, HOVER, 0)}, "inout")
     k = runner(m)
     k.key(1.14, run=lane(14, -70, -6.2), runrot=(0, -70, 0))
     k.key(1.22, "out", run=lane(14, -20, -.5), runrot=(0, -20, 0))
@@ -214,63 +222,65 @@ def coil():
 
 def thorns():
     """Against whoever stands at her skirts: she shuts like a bud, crown folding over the mask, and bursts."""
-    m = clip("attack_thorns", 1.8)
-    bud = dict(root=(0, -.95, .1), turn=(10, 0, 0), Waist=(30, 0, 0), Neck=(34, 0, 0), RightShoulder=(-46, 26, -8),
+    m = clip("attack_thorns", 1.98)
+    bud = dict(root=up(0, -.95, .1), turn=(10, 0, 0), Waist=(30, 0, 0), Neck=(34, 0, 0), RightShoulder=(-46, 26, -8),
                RightElbow=(-78, 0, 0), LeftShoulder=(-58, -30, 14), LeftElbow=(-96, 0, 0), aim=(-.35, .94, -.05), hook=(-.6, -.2, -.75),
                Mantle=(-34, 0, 0), CrownLeft=(38, 26, 26), CrownRight=(38, -26, -26), Skirt=(-6, 0, 0))
-    m.pose(.38, bud, "out")
-    m.pose(.68, add(bud, root=(0, -.16, 0), Waist=(6, 0, 0), Neck=(4, 0, 0), lit=(1, 0, 0)), "inout")
-    burst = dict(root=(0, .45, 0), turn=(-6, 0, 0), Waist=(-18, 0, 0), Neck=(-22, 0, 0), RightShoulder=(-20, 0, 96),
+    m.pose(.45, bud, "out")
+    m.pose(.86, add(bud, root=(0, -.16, 0), Waist=(6, 0, 0), Neck=(4, 0, 0), lit=(1, 0, 0)), "inout")
+    burst = dict(root=up(0, .45, 0), turn=(-6, 0, 0), Waist=(-18, 0, 0), Neck=(-22, 0, 0), RightShoulder=(-20, 0, 96),
                  RightElbow=(-4, 0, 0), LeftShoulder=(-20, 0, -100), LeftElbow=(-6, 0, 0), aim=(.62, .78, 0), hook=(.7, -.2, -.6),
                  Mantle=(26, 0, 0), CrownLeft=(-10, -26, -30), CrownRight=(-10, 26, 30), Skirt=(0, 0, 0), Hem=(14, 0, 0), lit=(1, 0, 0))
-    m.pose(.82, burst, "snap")
-    m.pose(1.1, add(burst, root=(0, -.3, 0), RightShoulder=(0, 0, -10), LeftShoulder=(0, 0, 10)), "out")
-    m.back(1.8)
+    m.pose(1.0, burst, "snap")
+    m.pose(1.28, add(burst, root=(0, -.3, 0), RightShoulder=(0, 0, -10), LeftShoulder=(0, 0, 10)), "out")
+    m.back(1.98)
     k = runner(m)
-    k.key(.72, run=lane(5, 0, -6.2), runrot=(-28, 0, 0))
-    k.key(.82, "out", run=lane(5.5, 0, -.8))
+    k.key(.9, run=lane(5, 0, -6.2), runrot=(-28, 0, 0))
+    k.key(1.0, "out", run=lane(7, 0, -.8))
     for i in range(1, 6):
-        k.key(.82 + .044 * i, run=lane(5.5, 72 * i, -.8), runrot=(-28, 72 * i, 0))
-    k.key(1.2, "linear", run=lane(5.5, 360, -1.4))
-    k.key(1.4, "in", run=lane(5.5, 360, -6.4))
-    k.key(1.44, run=HIDDEN, runrot=(0, 0, 0))
-    return m.mark("release", .7).mark("hit1", .8167).mark("recover", 1.1)
+        k.key(1.0 + .044 * i, run=lane(7, 72 * i, -.8), runrot=(-28, 72 * i, 0))
+    k.key(1.38, "linear", run=lane(7, 360, -1.4))
+    k.key(1.58, "in", run=lane(7, 360, -6.4))
+    k.key(1.62, run=HIDDEN, runrot=(0, 0, 0))
+    return m.mark("release", .87).mark("hit1", 1.0).mark("recover", 1.28)
 
 
 def vault():
     """She sinks on the planted staff, is flung over the garden, and comes down behind the hook."""
-    m = clip("attack_vault", 2.6)
+    m = clip("attack_vault", 2.9)
     crouch = dict(root=(0, -1.6, .4), turn=(18, 0, 0), Waist=(26, 0, 0), Neck=(-30, 0, 0), RightShoulder=(-58, 0, 8), RightElbow=(-40, 0, 0),
                   LeftShoulder=(30, 0, -40), LeftElbow=(-20, 0, 0), aim=(0, .86, -.5), hook=(0, -.5, -.86), Mantle=(-10, 0, 0),
                   CrownLeft=(24, 10, 10), CrownRight=(24, -10, -10), Skirt=(-10, 0, 0), Hem=(-8, 0, 0))
-    m.pose(.55, crouch, "inout")
-    m.pose(.93, add(crouch, root=(0, -.2, .1), Waist=(5, 0, 0)), "inout")
-    m.pose(1.2, dict(root=(0, 5.6, 0), turn=(14, 0, 0), Waist=(-16, 0, 0), Neck=(10, 0, 0), RightShoulder=(-168, 0, 16), RightElbow=(-26, 0, 0),
+    m.pose(.7, crouch, "inout")
+    m.pose(1.17, add(crouch, root=(0, -.2, .1), Waist=(5, 0, 0)), "inout")
+    over = dict(root=(0, 6.6, 0), turn=(14, 0, 0), Waist=(-16, 0, 0), Neck=(10, 0, 0), RightShoulder=(-168, 0, 16), RightElbow=(-26, 0, 0),
                      LeftShoulder=(-150, 0, -24), LeftElbow=(-30, 0, 0), aim=(0, .6, .8), hook=(0, .8, -.6), Mantle=(62, 0, 0),
-                     CrownLeft=(-6, -18, -20), CrownRight=(-6, 18, 20), Skirt=(32, 0, 0), Hem=(46, 0, 0)), "out")
+                     CrownLeft=(-6, -18, -20), CrownRight=(-6, 18, 20), Skirt=(32, 0, 0), Hem=(46, 0, 0))
+    m.pose(1.45, over, "out")
+    m.pose(1.6, add(over, root=(0, .25, 0), Waist=(-6, 0, 0), Hem=(8, 0, 0)), "inout")
     land = dict(root=(0, -1.5, -.5), turn=(20, 0, 0), Waist=(36, 0, 0), Neck=(-42, 0, 0), RightShoulder=(-58, 0, 6), RightElbow=(-4, 0, 0),
                 LeftShoulder=(-20, 0, -78), LeftElbow=(-18, 0, 0), aim=(0, -.46, -.9), hook=(0, -.9, .45), Mantle=(-46, 0, 0),
                 CrownLeft=(20, -6, -8), CrownRight=(20, 6, 8), Skirt=(-6, 0, 0), Hem=(-14, 0, 0))
-    m.pose(1.45, land, "heavy")
-    m.pose(1.62, add(land, root=(0, -.15, 0), Mantle=(14, 0, 0), Hem=(14, 0, 0)), "out")
-    m.pose(1.85, add(land, root=(0, .15, 0), Waist=(-6, 0, 0), Mantle=(14, 0, 0)), "inout")
-    m.back(2.6)
+    m.pose(1.75, land, "heavy")
+    m.pose(1.92, add(land, root=(0, -.15, 0), Mantle=(14, 0, 0), Hem=(14, 0, 0)), "out")
+    m.pose(2.15, add(land, root=(0, .15, 0), Waist=(-6, 0, 0), Mantle=(14, 0, 0)), "inout")
+    m.back(2.9)
     k = runner(m)
-    k.key(1.43, run=lane(5, 0, -6.2), runrot=(-18, 0, 0))
-    k.key(1.53, "out", run=lane(5.5, 0, -.5))
-    k.key(1.78, run=lane(5.5, 0, -.9))
-    k.key(2.0, "in", run=lane(5.5, 0, -6.4))
-    k.key(2.04, run=HIDDEN, runrot=(0, 0, 0))
-    return m.mark("release", .95).mark("trail_on", 1.3333).mark("hit1", 1.45).mark("trail_off", 1.5333).mark("recover", 1.7667)
+    k.key(1.73, run=lane(5, 0, -6.2), runrot=(-18, 0, 0))
+    k.key(1.83, "out", run=lane(8, 0, -.5))
+    k.key(2.08, run=lane(8, 0, -.9))
+    k.key(2.3, "in", run=lane(8, 0, -6.4))
+    k.key(2.34, run=HIDDEN, runrot=(0, 0, 0))
+    return m.mark("release", 1.2).mark("trail_on", 1.6333).mark("hit1", 1.75).mark("trail_off", 1.8333).mark("recover", 2.0667)
 
 
 def roots():
     """The staff stands, the root hand rises; three times she pulls it down and three times the ground answers."""
     m = clip("attack_roots", 3.4)
-    high = dict(root=(0, .3, .1), turn=(-4, -10, 0), Waist=(-10, -8, 0), Neck=(-6, 10, 8), RightShoulder=(-24, 0, 30), RightElbow=(-20, 0, 0),
+    high = dict(root=up(0, .3, .1), turn=(-4, -10, 0), Waist=(-10, -8, 0), Neck=(-6, 10, 8), RightShoulder=(-24, 0, 30), RightElbow=(-20, 0, 0),
                 LeftShoulder=(-162, 0, -26), LeftElbow=(-24, 0, 0), aim=(.08, 1, -.05), Mantle=(-8, 0, 0), CrownLeft=(-4, -14, -18),
                 CrownRight=(-4, 14, 18), lit=(1, 0, 0))
-    down = dict(root=(0, -1.0, -.3), turn=(14, 6, 0), Waist=(28, 8, 0), Neck=(-22, -6, 0), RightShoulder=(-20, 0, 34), RightElbow=(-24, 0, 0),
+    down = dict(root=up(0, -1.0, -.3), turn=(14, 6, 0), Waist=(28, 8, 0), Neck=(-22, -6, 0), RightShoulder=(-20, 0, 34), RightElbow=(-24, 0, 0),
                 LeftShoulder=(-46, 0, -8), LeftElbow=(-4, 0, 0), aim=(.14, .97, -.2), Mantle=(-16, 0, 0), CrownLeft=(12, 4, 4),
                 CrownRight=(12, -4, -4), lit=(1, 0, 0))
     m.pose(.75, high, "inout")
@@ -342,9 +352,9 @@ def wake():
 def roar():
     """No scream, she has no mouth: the butt of the staff strikes, the crown flares and every bud wakes."""
     m = clip("roar", 2.0)
-    m.pose(.4, dict(root=(0, .5, .1), Waist=(-8, 0, 0), Neck=(14, 0, 0), RightShoulder=(-66, 0, 12), RightElbow=(-30, 0, 0),
+    m.pose(.4, dict(root=up(0, .5, .1), Waist=(-8, 0, 0), Neck=(14, 0, 0), RightShoulder=(-66, 0, 12), RightElbow=(-30, 0, 0),
                     LeftShoulder=(-34, 26, 0), LeftElbow=(-80, 0, 0), aim=(0, 1, 0), CrownLeft=(26, 18, 18), CrownRight=(26, -18, -18)), "out")
-    flare = dict(root=(0, -.45, 0), turn=(-4, 0, 0), Waist=(-14, 0, 0), Neck=(-20, 0, 8), RightShoulder=(-24, 0, 28), RightElbow=(-10, 0, 0),
+    flare = dict(root=up(0, -.45, 0), turn=(-4, 0, 0), Waist=(-14, 0, 0), Neck=(-20, 0, 8), RightShoulder=(-24, 0, 28), RightElbow=(-10, 0, 0),
                  LeftShoulder=(-36, 0, -82), LeftElbow=(-16, 0, 0), aim=(.1, 1, -.05), Mantle=(30, 0, 0), CrownLeft=(-14, -30, -34),
                  CrownRight=(-14, 30, 34), Hem=(12, 0, 0), lit=(1, 0, 0))
     m.pose(.56, flare, "heavy")
@@ -381,6 +391,7 @@ def kneel():
 def rise():
     m = clip("rise", .6, stance=dict(STAND, **KNEEL))
     m.pose(.6, STAND, "inout")
+    answer(runner(m), .03, .1, 0, 0, .1, .2)
     return m
 
 

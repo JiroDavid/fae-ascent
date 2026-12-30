@@ -19,4 +19,6 @@ return {
 	"opening start",
 	"opening duel",
 	"opening shown",
+	"training start",
+	"training done",
 }

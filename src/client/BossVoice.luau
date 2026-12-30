@@ -60,6 +60,9 @@ local function load(kind: string, spec: BossSounds.Creature)
 			for _, id in layer.ids do
 				Sfx.load(id, bus)
 			end
+			if layer.spare then
+				Sfx.load(layer.spare, bus)
+			end
 		end
 	end
 	for _, layers in spec.cues do
@@ -99,7 +102,7 @@ local function play(body: Body, cue: string, layers: { BossSounds.Layer }, pitch
 			local pick = SoundRules.take(bags, `{body.kind}/{cue}/{i}`, #layer.ids, roll)
 			local speed = layer.pitch * pitch * (1 + (roll() * 2 - 1) * layer.spread)
 			local wait = delay + layer.offset
-			local stop = Sfx.raw(layer.ids[pick], {
+			local how = {
 				bus = if warn then "Warn" else "World",
 				at = body.at,
 				volume = layer.volume,
@@ -110,7 +113,12 @@ local function play(body: Body, cue: string, layers: { BossSounds.Layer }, pitch
 				near = if warn then spec.near * 1.5 else spec.near,
 				far = if warn then spec.far * 1.3 else spec.far,
 				duck = if warn and spec.boss and i == 1 then { to = 0.7, time = 0.5 } else nil,
-			})
+			}
+			local stop = Sfx.raw(layer.ids[pick], how)
+			-- a picked file that is not there leaves its stand-in
+			if not stop and layer.spare then
+				stop = Sfx.raw(layer.spare, how)
+			end
 			if stop then
 				table.insert(voice.stops, stop)
 				voice.til = math.max(voice.til, now + wait + layer.seconds / speed)
@@ -138,7 +146,7 @@ local function fire(body: Body, event: Rules.Event)
 		end
 		return
 	end
-	local layers = spec.cues[event.cue]
+	local layers = Rules.layers(spec, event.cue, event.attack)
 	if layers then
 		play(body, event.cue, layers, if event.cue == "mark_stroke" then Rules.ladder(event.index) else 1)
 	end
@@ -177,10 +185,16 @@ function BossVoice.step(m: any, now: number)
 	local from = b.t
 	-- a warning of an attack that was broken off must not ring on into what broke it
 	if fresh and (m.clip == "kneel" or m.clip == "stagger" or m.clip == "death" or m.clip == "death_full") then
+		local broken = false
 		for i = #b.voices, 1, -1 do
-			if string.sub(b.voices[i].cue, 1, 5) == "warn_" then
+			if string.sub(b.voices[i].cue, 1, 5) == "warn_" and b.voices[i].til > os.clock() then
 				hush({ table.remove(b.voices, i) :: any })
+				broken = true
 			end
+		end
+		-- what was gathering goes out
+		if broken then
+			fire(b, { cue = "fizzle" })
 		end
 	end
 	b.clip, b.t = m.clip, m.t

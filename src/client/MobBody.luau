@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local MobClip = require(Shared.Rules.MobClip)
 local MobEyes = require(Shared.Data.MobEyes)
+local MobLooks = require(Shared.Data.MobLooks)
 local MobRigIndex = require(Shared.Data.MobRigIndex)
 local Mobs = require(Shared.Data.Mobs)
 
@@ -70,7 +71,7 @@ end
 -- kind come in the background first, and its bodies keep what they wear until then
 local fetched: { [string]: boolean } = {}
 local function here(kind: string, lite: boolean): boolean
-	local prefix = kind .. (if lite then "_lite_" else "_")
+	local prefix = (MobLooks[kind] or kind) .. (if lite then "_lite_" else "_")
 	local known = fetched[prefix]
 	if known ~= nil then
 		return known
@@ -105,7 +106,7 @@ function MobBody.lite(body: Body, on: boolean): boolean
 	local changed = false
 	for name, piece in body.pieces do
 		local part = piece.part
-		local wanted = mesh(body.kind .. (if on then "_lite_" else "_") .. name)
+		local wanted = mesh((MobLooks[body.kind] or body.kind) .. (if on then "_lite_" else "_") .. name)
 		if wanted and part:IsA("MeshPart") then
 			local size = part.Size
 			part:ApplyMesh(wanted)

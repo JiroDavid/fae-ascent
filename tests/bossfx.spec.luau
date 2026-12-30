@@ -13,11 +13,13 @@ local rigs = {
 	ridge_wolf = require("../src/shared/Data/MobRigs/ridge_wolf"),
 	wendigo_new = require("../src/shared/Data/MobRigs/wendigo_new"),
 	briar_lurker = require("../src/shared/Data/MobRigs/briar_lurker"),
+	bramble_witch = require("../src/shared/Data/MobRigs/bramble_witch"),
+	bramble_witch_new = require("../src/shared/Data/MobRigs/bramble_witch_new"),
 	antler_king = require("../src/shared/Data/MobRigs/antler_king"),
 	assayer = require("../src/shared/Data/MobRigs/assayer"),
 	aurel = require("../src/shared/Data/MobRigs/aurel"),
 	bristle_boar = require("../src/shared/Data/MobRigs/bristle_boar"),
-	cloister_oni = require("../src/shared/Data/MobRigs/cloister_oni"),
+	cloister_oni = require("../src/shared/Data/MobRigs/cloister_oni_v2"),
 	mire_slime = require("../src/shared/Data/MobRigs/mire_slime"),
 	mire_slime_big = require("../src/shared/Data/MobRigs/mire_slime_big"),
 	drowned_toll = require("../src/shared/Data/MobRigs/drowned_toll"),
@@ -91,7 +93,7 @@ local function run(kind: string, clip: string, til: number): { any }
 end
 
 return {
-	["the same twelve creatures as the sounds, each with a rig"] = function()
+	["the same creatures as the sounds, each with a rig"] = function()
 		for kind in BossSounds.CREATURES do
 			assert(BossFx.CREATURES[kind], kind .. " has no effects")
 		end
@@ -274,7 +276,7 @@ return {
 			count += 1
 			assert(id >= 0 and id % 1 == 0, name .. " is no asset id")
 		end
-		assert(count == 20, `{count} slots`)
+		assert(count == 23, `{count} slots`)
 		for kind, spec in every() do
 			assert(not spec.motes or BossFx.TEXTURES[spec.motes], kind .. " motes have no slot")
 		end

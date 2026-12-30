@@ -3,7 +3,15 @@
 -- (account ProSoundEffects, free). Nobody has listened to them yet, see docs/combat/BOSS_SOUND.md
 -- a layer: ids are takes of the same thing (never the same one twice in a row), volume, pitch (1 is as recorded),
 -- seconds of the file that are played, offset is the delay after the cue, spread is how far the pitch may stray
-export type Layer = { ids: { number }, volume: number, pitch: number, seconds: number, offset: number, spread: number }
+export type Layer = {
+	ids: { number },
+	volume: number,
+	pitch: number,
+	seconds: number,
+	offset: number,
+	spread: number,
+	spare: number?,
+}
 -- answer is the sound every creature shares for what to do, layers is what only this attack of this creature sounds like
 export type Warn = { answer: string, layers: { Layer } }
 export type Creature = {
@@ -26,6 +34,21 @@ local function L(ids: { number }, volume: number, pitch: number, seconds: number
 	return { ids = ids, volume = volume, pitch = pitch, seconds = seconds, offset = offset, spread = spread }
 end
 
+-- a picked file, and the stand-in that plays where it is not there (not loaded, or not allowed in this place)
+local function P(
+	ids: { number },
+	spare: number,
+	volume: number,
+	pitch: number,
+	seconds: number,
+	offset: number,
+	spread: number
+): Layer
+	local layer = L(ids, volume, pitch, seconds, offset, spread)
+	layer.spare = spare
+	return layer
+end
+
 local BossSounds = {}
 
 BossSounds.ANSWERS = {
@@ -34,6 +57,159 @@ BossSounds.ANSWERS = {
 	jump = { L({ 9112775165 }, 0.9, 1.15, 0.9, 0, 0) },
 	out = { L({ 9114630466 }, 0.6, 0.75, 1.1, 0, 0) },
 } :: { [string]: { Layer } }
+
+-- the Bramble Witch, both bodies: dry briar, a whip, wood that tears. To fill in better ones, search words:
+--   warn: whip crack, briar rustle, vine creak      strike: magic burst wood, deep whoomp
+--   travel: branches rushing, root growth fast      ground: ground eruption wood, tree fall impact
+--   tail: leaves settling, twigs crackle, shimmer   fizzle: dry rustle, air release
+local function witch(steps: number): Creature
+	local warns: { [string]: Warn } = {
+		lash = {
+			answer = "dodge",
+			layers = { P({ 9113611449, 9113612888, 9113612424 }, 9126212438, 0.8, 1, 0.8, 0, 0.03) },
+		},
+		fan = { answer = "dodge", layers = { P({ 9120663217 }, 9119705888, 0.8, 1, 1.4, 0, 0.03) } },
+		coil = {
+			answer = "out",
+			layers = {
+				P({ 9126282474, 9126282061, 9126282111 }, 9120736182, 0.8, 1, 1.5, 0, 0.02),
+				L({ 9112747791 }, 0.5, 1.3, 1.2, 0, 0.02),
+			},
+		},
+		thorns = { answer = "out", layers = { L({ 9120818445 }, 0.8, 1.3, 0.7, 0, 0.04) } },
+		vault = { answer = "dodge", layers = { L({ 9118158795 }, 0.8, 0.85, 1.4, 0, 0.02) } },
+		roots = { answer = "out", layers = { L({ 9125484367 }, 0.7, 1.35, 1.1, 0, 0.03) } },
+		thicket = {
+			answer = "out",
+			layers = { L({ 9112747788 }, 0.8, 0.7, 2, 0, 0.02), L({ 9120736182 }, 0.5, 0.55, 2, 0, 0.02) },
+		},
+	}
+	return {
+		identity = "Dry briar, a whip, and wood torn open.",
+		place = "elderwood",
+		boss = true,
+		steps = steps,
+		breath = { 4, 7 },
+		ground = { lash = true, fan = true, coil = true, thorns = true, vault = true },
+		near = 28,
+		far = 160,
+		cues = {
+			idle = { L({ 9113741058, 9113741313, 9120881884 }, 0.2, 1.1, 1.8, 0, 0.04) },
+			step = { L({ 9117334307, 9117333878 }, 0.25, 0.8, 0.6, 0, 0.05) },
+			notice = { L({ 9112747578 }, 0.8, 1.2, 2, 0, 0.03), L({ 9114630597 }, 0.3, 0.9, 2.5, 0.1, 0.02) },
+			strike = { L({ 9113042060 }, 0.8, 0.9, 0.7, 0, 0.04), L({ 9120967605 }, 0.6, 1.15, 0.6, 0, 0.05) },
+			strike_lash = { P({ 9126211237 }, 9113042060, 0.85, 1, 1.7, 0, 0.03) },
+			strike_fan = { P({ 9126211237 }, 9113042060, 0.85, 0.9, 1.7, 0, 0.03) },
+			travel = { P({ 9118720738 }, 9126229280, 0.65, 1, 1.4, 0, 0.04) },
+			travel_coil = { P({ 9113581598, 9114518577 }, 9126229280, 0.8, 0.9, 2, 0, 0.02) },
+			ground = {
+				P({ 9113806729, 9119042093, 9114514963 }, 9125484700, 0.85, 1, 1.8, 0, 0.03),
+				L({ 9120967605 }, 0.7, 0.8, 1, 0.04, 0.05),
+			},
+			ground_coil = {
+				P({ 9113806729, 9119042093, 9114514963 }, 9125484700, 0.95, 0.85, 3, 0, 0.02),
+				L({ 9120967605 }, 0.8, 0.65, 1.4, 0.03, 0.04),
+				L({ 9113042060 }, 0.7, 0.6, 0.9, 0, 0.02),
+			},
+			ground_lash = {
+				P({ 9116143977, 9116143678 }, 9120967605, 0.75, 1, 2, 0, 0.04),
+				L({ 9114036511 }, 0.6, 1.1, 0.8, 0, 0.04),
+			},
+			ground_fan = {
+				P({ 9116143977, 9116143678 }, 9120967605, 0.85, 0.9, 2, 0, 0.04),
+				L({ 9114036511 }, 0.65, 0.95, 0.9, 0, 0.04),
+			},
+			tail = {
+				P({ 9114519078, 9114518560 }, 9116409574, 0.35, 1, 2.5, 0.25, 0.03),
+				L({ 9117334307, 9117333878 }, 0.35, 0.6, 1, 0.4, 0.05),
+			},
+			fizzle = { L({ 9113074084 }, 0.5, 0.75, 0.6, 0, 0.04) },
+			parried = { L({ 9116618323, 9116690113 }, 0.8, 1.1, 0.9, 0, 0.03), L({ 9117333878 }, 0.6, 1, 0.6, 0, 0.03) },
+			posture = { L({ 9120967605 }, 0.7, 0.7, 1.2, 0, 0.03), L({ 9113741313 }, 0.5, 0.8, 1.6, 0.2, 0.03) },
+			phase = { L({ 9114352428 }, 0.6, 0.9, 4, 0, 0.02), L({ 9126239755 }, 0.7, 0.6, 1.6, 0.2, 0.03) },
+			death = {
+				L({ 9113741313 }, 0.7, 0.65, 2.5, 0, 0.02),
+				L({ 9112747580 }, 0.6, 0.8, 2.5, 0.5, 0.02),
+				L({ 9114036511 }, 0.7, 0.9, 1.2, 1.7, 0.02),
+			},
+		},
+		warns = warns,
+	}
+end
+
+-- what her ground does away from her body (client/SpellFx): the roots running to a patch, a patch bursting, thorns
+-- creaking while they stand and sinking
+BossSounds.SPELLS = {
+	-- the Toll's water and bronze, and the King's skid (client/GiantFx)
+	toll_chain = { L({ 9120881884 }, 0.6, 0.55, 1.2, 0, 0.03) },
+	toll_thud = { L({ 9114036511 }, 1, 0.55, 1.4, 0, 0.03), L({ 9117823374 }, 0.9, 0.65, 2, 0.02, 0.03) },
+	toll_groan = { L({ 9113804421 }, 0.8, 0.55, 3, 0, 0.02) },
+	toll_rush = { L({ 9113605885 }, 0.9, 0.7, 2.2, 0, 0.02), L({ 9117823374 }, 0.7, 0.55, 2, 1.1, 0.02) },
+	toll_clap = { L({ 9114036511 }, 1, 1.3, 0.8, 0, 0.02), L({ 9117823374 }, 0.8, 1.1, 1.2, 0.03, 0.02) },
+	toll_slack = { L({ 9113804401 }, 0.8, 0.55, 2, 0, 0.03), L({ 9113603908 }, 0.6, 0.55, 1.5, 0.1, 0.03) },
+	king_skid = { L({ 9125484367 }, 0.8, 1.2, 1, 0, 0.03), L({ 9120967605 }, 0.6, 0.6, 1, 0.02, 0.03) },
+	-- Aurel's black water (client/ShadowFx)
+	-- under each of his other blows: a low thump and spray, only spray in the first phase
+	shadow_hit = { L({ 9119746598 }, 0.45, 0.8, 0.7, 0, 0.06), L({ 9117823374 }, 0.45, 1, 0.7, 0, 0.08) },
+	shadow_cut = { L({ 9119746598 }, 0.3, 1.1, 0.5, 0, 0.06) },
+	shadow_vanish = {
+		L({ 9118158795 }, 0.8, 0.6, 1, 0, 0.03),
+		P({ 9125577695 }, 9113603908, 0.6, 0.7, 1.3, 0.05, 0.03),
+	},
+	shadow_appear = { L({ 9119882039 }, 0.7, 0.7, 0.9, 0, 0.03), L({ 9117823374 }, 0.7, 0.9, 0.9, 0, 0.04) },
+	shadow_wake = { L({ 9120736182 }, 0.7, 0.55, 0.6, 0, 0.03) },
+	shadow_wake_hit = { L({ 9117823374 }, 0.85, 0.6, 1.4, 0, 0.04), L({ 9114036511 }, 0.6, 0.9, 1, 0, 0.03) },
+	shadow_burst = {
+		L({ 9112775165 }, 0.9, 0.8, 3, 0, 0.02),
+		L({ 9117823374 }, 0.9, 0.5, 2, 0, 0.02),
+		L({ 9114352428 }, 0.35, 0.6, 4, 0.1, 0.02),
+	},
+	crawl = { P({ 9118720738 }, 9112747791, 0.45, 1.25, 0.9, 0, 0.06) },
+	erupt = {
+		P({ 9113806729, 9119042093, 9114514963 }, 9120818445, 0.75, 1, 1.2, 0, 0.08),
+		L({ 9114036511 }, 0.45, 1.15, 0.7, 0, 0.06),
+	},
+	stand = { P({ 9126282474, 9126282061, 9126282111 }, 9112747578, 0.25, 0.8, 1.5, 0.5, 0.05) },
+	sink = { L({ 9117334307, 9117333878 }, 0.35, 0.55, 1.2, 0, 0.08) },
+} :: { [string]: { Layer } }
+
+-- what a thrown thing sounds like, by its look (client/MobShots). travel is one pass, heard where it comes closest.
+-- To fill in better ones, search words:
+--   seed launch: wet spit, throat pop, stick snap       seed travel: wet flutter whoosh, leaf swish
+--   seed impact: wet splat, seed pod crack, wood splinter     fizzle: dry rustle, muted puff
+--   glob: slime launch, mud splat       barb: branch whip, bramble swish, wood knock
+BossSounds.SHOTS = {
+	seed = {
+		launch = {
+			P({ 9116146300, 9116145908 }, 9117388761, 0.6, 1.1, 0.6, 0, 0.05),
+			L({ 9120818605 }, 0.45, 1.4, 0.35, 0.02, 0.06),
+		},
+		travel = { L({ 9113605885 }, 0.35, 1.3, 0.8, 0, 0.05) },
+		impact = {
+			L({ 9117823374 }, 0.6, 1.25, 0.8, 0, 0.05),
+			P({ 9116143678 }, 9120818605, 0.55, 1.2, 1, 0, 0.05),
+		},
+		fizzle = { P({ 9116145908 }, 9113603908, 0.35, 0.8, 0.5, 0, 0.05) },
+	},
+	glob = {
+		launch = { L({ 9117388761 }, 0.55, 0.85, 0.6, 0, 0.05) },
+		travel = { L({ 9113603908 }, 0.3, 1.1, 0.7, 0, 0.05) },
+		impact = { L({ 9117823374 }, 0.65, 0.85, 1, 0, 0.05) },
+		fizzle = { L({ 9113603908 }, 0.3, 0.6, 0.4, 0, 0.05) },
+	},
+	barb = {
+		launch = {
+			P({ 9113611449, 9113612888, 9113612424 }, 9119705888, 0.55, 1.1, 0.7, 0, 0.05),
+			L({ 9120818605 }, 0.4, 1.2, 0.35, 0.03, 0.05),
+		},
+		travel = { L({ 9119705888 }, 0.3, 0.8, 0.8, 0, 0.05) },
+		impact = {
+			P({ 9116143977 }, 9120818605, 0.7, 1, 1, 0, 0.05),
+			L({ 9117823374 }, 0.25, 1.5, 0.4, 0, 0.05),
+		},
+		fizzle = { L({ 9113603908 }, 0.25, 0.8, 0.3, 0, 0.05) },
+	},
+} :: { [string]: { [string]: { Layer } } }
 
 BossSounds.CREATURES = {
 	drowned_toll = {
@@ -336,15 +512,31 @@ BossSounds.CREATURES = {
 		boss = true,
 		steps = 2,
 		breath = { 4, 7 },
-		ground = { highwater = true },
+		ground = { highwater = true, spring_tide = true },
 		near = 26,
 		far = 150,
 		cues = {
 			idle = { L({ 9113586144, 9113585946, 9113585957 }, 0.12, 0.8, 1.6, 0, 0.03) },
 			step = { L({ 9116654063, 9116654108, 9116654207 }, 0.22, 0.75, 0.4, 0, 0.03) },
 			notice = { L({ 9116909912 }, 0.8, 0.8, 1.2, 0, 0.03), L({ 9114630597 }, 0.3, 1.3, 2.5, 0.1, 0.03) },
-			strike = { L({ 9114164475, 9114164622, 9114164739 }, 0.9, 0.8, 0.4, 0, 0.03) },
+			strike = {
+				L({ 9114164475, 9114164622, 9114164739 }, 0.9, 0.8, 0.4, 0, 0.03),
+				L({ 9116806259 }, 0.45, 1.3, 0.45, 0, 0.04),
+			},
+			travel = { P({ 9125577695 }, 9126229280, 0.6, 0.8, 1.3, 0, 0.03) },
+			fizzle = { L({ 9113603908 }, 0.4, 0.55, 0.6, 0, 0.03) },
+			ground_highwater = {
+				L({ 9119746598 }, 0.95, 0.7, 1, 0, 0.03),
+				L({ 9112775165 }, 0.6, 1.1, 1.4, 0, 0.03),
+				L({ 9117823374 }, 0.8, 0.7, 1.4, 0.02, 0.04),
+			},
+			ground_spring_tide = {
+				L({ 9114036511 }, 0.9, 0.75, 1.2, 0, 0.03),
+				L({ 9117823374 }, 0.85, 0.65, 1.6, 0, 0.04),
+				L({ 9113524447 }, 0.6, 0.7, 0.9, 0, 0.03),
+			},
 			ground = {
+				L({ 9117823374 }, 0.55, 0.85, 0.9, 0, 0.05),
 				L({ 9119746598 }, 0.8, 0.85, 0.9, 0, 0.03),
 				L({ 9113524447 }, 0.7, 0.8, 0.8, 0, 0.03),
 				L({ 9125404340 }, 0.5, 1, 1.5, 0, 0.03),
@@ -381,6 +573,9 @@ BossSounds.CREATURES = {
 			highwater = { answer = "dodge", layers = { L({ 9116801467 }, 0.9, 0.7, 1.2, 0, 0.03) } },
 			riposte = { answer = "parry", layers = { L({ 9116690113 }, 0.9, 1.5, 0.4, 0, 0.03) } },
 			feint = { answer = "parry", layers = { L({ 9119747270 }, 0.8, 1.35, 0.6, 0, 0.03) } },
+			spring_tide = { answer = "dodge", layers = { L({ 9118158795 }, 0.85, 0.7, 1.2, 0, 0.02) } },
+			backwash = { answer = "dodge", layers = { L({ 9119705888 }, 0.8, 0.65, 0.7, 0, 0.03) } },
+			tide_step = { answer = "dodge", layers = { L({ 9113605885 }, 0.8, 0.6, 1, 0, 0.03) } },
 		},
 	},
 	silk_matron = {
@@ -687,7 +882,46 @@ BossSounds.ZONES = {
 }
 
 -- every id above: name and length in whole seconds as the Creator Store gives them
+BossSounds.CREATURES.bramble_witch = witch(2)
+BossSounds.CREATURES.bramble_witch_new = witch(2)
+
+-- in his second phase a cut ends in a drip and a ring
+for _, name in { "measure", "feint", "tides", "ebb", "undertow", "highwater", "spring_tide", "tide_step", "backwash" } do
+	BossSounds.CREATURES.aurel.cues[`tail_{name}2`] = {
+		L({ 9113603908 }, 0.3, 1.5, 0.8, 0.2, 0.06),
+		L({ 9114630597 }, 0.2, 1.7, 2, 0.15, 0.02),
+	}
+end
+
 BossSounds.ASSETS = {
+	[9113611449] = { name = "Buggy Whip 1 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9113612888] = { name = "Buggy Whip 2 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9113612424] = { name = "Buggy Whip 3 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9126211237] = { name = "Whip Crack Big (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9120663217] = { name = "Whip Whompy (SFX)", creator = "ProSoundEffects", length = 3 },
+	[9126282474] = { name = "Wood Strain 1 (SFX)", creator = "ProSoundEffects", length = 6 },
+	[9126282061] = { name = "Wood Strain 2 (SFX)", creator = "ProSoundEffects", length = 6 },
+	[9126282111] = { name = "Wood Strain 3 (SFX)", creator = "ProSoundEffects", length = 5 },
+	[9118720738] = { name = "Rope Uncoil (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9113581598] = { name = "Branches Crack Foliage (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9114518577] = { name = "Leaves Burst (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9113806729] = { name = "Dirt Thud (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9114514963] = { name = "Hedge Hit (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9116143977] = { name = "Machete Brush 1 (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9116143678] = { name = "Machete Brush 2 (SFX)", creator = "ProSoundEffects", length = 2 },
+	[9114519078] = { name = "Leaves Breeze 1 (SFX)", creator = "ProSoundEffects", length = 5 },
+	[9114518560] = { name = "Leaves Breeze 2 (SFX)", creator = "ProSoundEffects", length = 4 },
+	[9116146300] = { name = "Poof Hit 1 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9116145908] = { name = "Poof Hit 2 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9125577695] = { name = "Gale (SoundLibrary GALE) (SFX)", creator = "ProSoundEffects", length = 3 },
+	[9126212438] = { name = "Whip and gust (SoundLibrary WHIP)", creator = "ProSoundEffects", length = 2 },
+	[9113042060] = { name = "Acoustic Whomps 6 (SFX)", creator = "ProSoundEffects", length = 1 },
+	[9126229280] = {
+		name = "Whoosh By Fast Airy Swooshing Whipping Thuds (SFX)",
+		creator = "ProSoundEffects",
+		length = 2,
+	},
+	[9116409574] = { name = "Magic Swirling Tone 1 (SFX)", creator = "ProSoundEffects", length = 4 },
 	[9112747578] = { name = "Beanstalk Growth 2 (SFX)", creator = "ProSoundEffects", length = 56 },
 	[9112747580] = { name = "Beanstalk Growth 1 (SFX)", creator = "ProSoundEffects", length = 56 },
 	[9112747788] = { name = "Beanstalk Growth 3 (SFX)", creator = "ProSoundEffects", length = 56 },

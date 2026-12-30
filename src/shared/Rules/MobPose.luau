@@ -166,4 +166,38 @@ function MobPose.recoil(react: string?, t: number): number
 	return math.rad(degrees) * smooth(t / 0.05) * (1 - smooth((t - 0.12) / back))
 end
 
+---------------------------------------------------------------- moving like something alive (MobView)
+
+-- a gait plays between these shares of the speed it was drawn for
+MobPose.SLOWEST, MobPose.FASTEST = 0.75, 1.3
+
+function MobPose.rate(speed: number, drawn: number): number
+	return math.clamp(speed / math.max(drawn, 0.01), MobPose.SLOWEST, MobPose.FASTEST)
+end
+
+-- walk or run for a speed, from the speeds the two were drawn for: whichever has to be bent less
+function MobPose.gait(speed: number, walk: number, run: number?): "walk" | "run"
+	return if run and speed > math.sqrt(walk * run) then "run" else "walk"
+end
+
+-- one step of a critically damped spring: where it is and how fast after dt. It gathers speed and brakes, never swings
+function MobPose.spring(x: number, v: number, goal: number, w: number, dt: number): (number, number)
+	local off = x - goal
+	local e = math.exp(-w * dt)
+	local temp = (v + w * off) * dt
+	return goal + (off + temp) * e, (v - w * temp) * e
+end
+
+-- how the whole body leans, radians: roll into a turn (more than 0 leans left, as a turn to the left wants) and pitch
+-- (more than 0 is nose up) as it sets off, down as it brakes. radius: a long body tips less or its ends go into the ground
+function MobPose.lean(speed: number, spin: number, accel: number, radius: number): (number, number)
+	local size = math.min(1, 3 / math.max(radius, 1))
+	local roll = math.clamp(speed * spin / 90, -0.17, 0.17) * size
+	local pitch = math.clamp(accel * 0.0022, -0.085, 0.085) * size
+	return roll, pitch
+end
+
+-- how far chest, neck and head together turn after somebody, and which share of that each of the three takes
+MobPose.LOOK = { yaw = math.rad(60), pitch = math.rad(22), chest = 0.2, neck = 0.5, head = 0.3 }
+
 return MobPose

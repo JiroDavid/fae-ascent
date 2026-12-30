@@ -16,7 +16,7 @@ from loose import Clip, flat  # noqa: E402
 from skeleton import C, CF, R  # noqa: E402
 
 KIND = "mire_slime"
-SIZES = {"mire_slime": 0.6, "mire_slime_big": 1.0}
+SIZES = {"mire_slime": 1.1, "mire_slime_big": 1.9}
 # the puddle of the death waits this much further down than modelled, so that a slime knocked into the air does not show it
 DEEP = 3.6
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -46,68 +46,92 @@ def still(**change):
 
 
 def idle():
+    """Never a still lump: it slumps, gathers itself up and wobbles."""
     c = clip("idle", 3.2)
-    return keys(c, (0, "inout", still()),
-                (.8, "inout", still(size=flat(1.07), Body=(2, 0, 2.5), Core=(1, 0, -3))),
-                (1.7, "inout", still(size=flat(.95), Body=(-2, 0, -1), Core=(-3, 0, 2))),
-                (2.4, "inout", still(size=flat(1.03), Body=(0, 3, -2.5), Core=(1, 0, 3))),
-                (3.2, "inout", still()))
-
-
-def creep(name, seconds, deep, high, lean, lift=0.0):
-    """It pours its front out, then drags the rest up after it."""
-    c = clip(name, seconds)
-    t = seconds
     keys(c, (0, "inout", still()),
-         (t * .3, "out", still(size=flat(.86, deep), Body=(-lean, 0, 3), Core=(lean * .6, 0, -4), at=(0, 0, -.14))),
-         (t * .5, "inout", still(size=flat(.9, deep * .96), Body=(-lean * .5, 0, 0), Core=(-lean * .3, 0, 0), at=(0, lift, -.08))),
-         (t * .75, "inout", still(size=flat(high, 1 / deep), Body=(lean * .6, 0, -3), Core=(-lean, 0, 4), at=(0, 0, .1))),
-         (t, "inout", still()))
-    return c.mark("step1", 1).mark("step2", F(t / 2))
+         (.7, "inout", still(size=flat(1.2), Body=(4, 0, 6), Core=(2, 0, -7))),
+         (1.5, "inout", still(size=flat(.8), Body=(-4, 0, -2), Core=(-7, 0, 5))),
+         (2.0, "out", still(size=flat(1.14), Body=(0, 4, -6), Core=(5, 0, 7), at=(0, .12, 0))),
+         (2.5, "inout", still(size=flat(.9), Body=(2, -4, 3), Core=(-4, 0, -3))),
+         (3.2, "inout", still()))
+    c.shake(F(1.5), .06, 3.5, 2.5)
+    return c
+
+
+def walk():
+    """It heaves its front up and out, slaps it down, and drags the rest up after it."""
+    c = clip("walk", 1.1)
+    keys(c, (0, "inout", still(size=flat(.84))),
+         (.28, "out", still(size=flat(1.34, 1.1), Body=(-14, 0, 6), Core=(10, 0, -7), at=(0, .35, -.28))),
+         (.50, "in", still(size=flat(.62, 1.45), Body=(-10, 0, 0), Core=(-10, 0, 0), at=(0, 0, -.34))),
+         (.72, "out", still(size=flat(.92, 1.1), Body=(6, 0, -4), Core=(9, 0, 5), at=(0, 0, -.05))),
+         (.92, "inout", still(size=flat(1.14, .84), Body=(12, 0, -5), Core=(-9, 0, 5), at=(0, .05, .14))),
+         (1.1, "inout", still(size=flat(.84))))
+    c.shake(F(.52), .07, 6, 7)
+    return c.mark("step1", F(.5)).mark("step2", F(.92))
+
+
+def run():
+    """Bounds: squashed down, thrown up long and thin, splatted on landing."""
+    c = clip("run", .62)
+    keys(c, (0, "inout", still(size=flat(.6, 1.1), Core=(-10, 0, 0))),
+         (.09, "out", still(size=flat(.66), Body=(8, 0, 0), Core=(-6, 0, 0), at=(0, 0, .1))),
+         (.18, "snap", still(size=flat(1.5), Body=(-20, 0, 0), Core=(16, 0, 0), at=(0, .65, -.1))),
+         (.32, "out", still(size=flat(1.1, 1.1), Body=(-6, 0, 0), Core=(4, 0, 0), at=(0, 1.35, 0))),
+         (.46, "in", still(size=flat(1.36), Body=(10, 0, 0), Core=(-14, 0, 0), at=(0, .45, 0))),
+         (.53, "snap", still(size=flat(.48, 1.15), Body=(4, 0, 0), Core=(10, 0, 0))),
+         (.62, "inout", still(size=flat(.6, 1.1), Core=(-10, 0, 0))))
+    return c.mark("step1", 1).mark("step2", F(.53))
 
 
 def bump():
     c = clip("attack_bump", 1.5)
     keys(c, (0, "inout", still()),
-         (.45, "out", still(size=flat(.78, .9), Body=(16, 0, 0), Core=(-8, 0, 0), at=(0, 0, .5))),
-         (.58, "linear", still(size=flat(.76, .9), Body=(18, 0, 0), Core=(-9, 0, 0), at=(0, 0, .55))),
-         (.70, "in", still(size=flat(1.05, 1.45), Body=(-28, 0, 0), Core=(20, 0, 0), at=(0, .15, -.9))),
-         (.85, "out", still(size=flat(.82, 1.1), Body=(-14, 0, 0), Core=(-12, 0, 0), at=(0, 0, -.45))),
+         (.45, "out", still(size=flat(.62, .8), Body=(24, 0, 0), Core=(-12, 0, 0), at=(0, 0, .75))),
+         (.58, "linear", still(size=flat(.58, .8), Body=(27, 0, 0), Core=(-13, 0, 0), at=(0, 0, .82))),
+         (.70, "in", still(size=flat(1.1, 1.95), Body=(-36, 0, 0), Core=(26, 0, 0), at=(0, .35, -1.35))),
+         (.85, "out", still(size=flat(.6, 1.3), Body=(-18, 0, 0), Core=(-16, 0, 0), at=(0, 0, -.6))),
+         (1.05, "inout", still(size=flat(1.2, .9), Body=(8, 0, 0), Core=(10, 0, 0))),
          (1.5, "inout", still()))
-    c.shake(F(.85), .09, 4.5, 5)
+    c.shake(F(.85), .14, 4.5, 4)
     return c.mark("release", F(.58)).mark("hit1", F(.70)).mark("trail_on", F(.58)).mark("trail_off", F(.8)).mark("recover", F(.9))
 
 
 def pounce():
-    """Draws itself down to a low dome, holds, and throws all of itself at you."""
+    """Draws itself down to a low dome, trembles, leaps high as a long drop and comes down flat."""
     c = clip("attack_pounce", 2.1)
     keys(c, (0, "inout", still()),
-         (.45, "out", still(size=flat(.6), Body=(6, 0, 0), Core=(0, 0, 8), at=(0, 0, .25))),
-         (.80, "inout", still(size=flat(.54), Body=(9, 0, 0), Core=(0, 0, -8), at=(0, 0, .32))),
-         (.92, "snap", still(size=flat(1.5), Body=(-16, 0, 0), Core=(14, 0, 0), at=(0, .9, -.1))),
-         (1.06, "out", still(size=flat(1.14), Body=(-6, 0, 0), Core=(4, 0, 0), at=(0, 2.1, 0))),
-         (1.25, "in", still(size=flat(.46, 1.1), Body=(-4, 0, 0), Core=(-16, 0, 0))),
-         (1.45, "out", still(size=flat(1.12), Body=(3, 0, 0), Core=(8, 0, 0))),
-         (1.65, "inout", still(size=flat(.9))),
+         (.45, "out", still(size=flat(.5), Body=(8, 0, 0), Core=(0, 0, 12), at=(0, 0, .3))),
+         (.80, "inout", still(size=flat(.4), Body=(12, 0, 0), Core=(0, 0, -12), at=(0, 0, .4))),
+         (.90, "snap", still(size=flat(1.85), Body=(-20, 0, 0), Core=(18, 0, 0), at=(0, 1.4, -.2))),
+         (1.06, "out", still(size=flat(1.15, 1.1), Body=(-6, 0, 0), Core=(6, 0, 0), at=(0, 3.9, 0))),
+         (1.18, "in", still(size=flat(1.55), Body=(8, 0, 0), Core=(-14, 0, 0), at=(0, 2.1, 0))),
+         (1.25, "linear", still(size=flat(.28, 1.15), Body=(-4, 0, 0), Core=(-20, 0, 0))),
+         (1.42, "out", still(size=flat(1.3), Body=(4, 0, 0), Core=(12, 0, 0), at=(0, .35, 0))),
+         (1.60, "inout", still(size=flat(.7))),
+         (1.82, "inout", still(size=flat(1.12))),
          (2.1, "inout", still()))
-    for t in (.5, .6, .7):
-        c.shake(F(t), .025, 12, 14)
-    c.shake(F(1.25), .12, 4.5, 5)
+    for t in (.45, .55, .65, .73):
+        c.shake(F(t), .045, 12, 14)
+    c.shake(F(1.25), .12, 4.5, 4.5)
     return c.mark("release", F(.80)).mark("hit1", F(1.25)).mark("slam1", F(1.25)).mark("recover", F(1.45))
 
 
 def slam():
-    """Rears up as tall as it can, stays there, and falls flat."""
+    """Rears up as tall as it can, hangs there, hops and falls flat: a splat all round."""
     c = clip("attack_slam", 2.3)
     keys(c, (0, "inout", still()),
-         (.4, "out", still(size=flat(.8), Body=(-6, 0, 0))),
-         (1.0, "inout", still(size=flat(1.62), Body=(14, 0, 4), Core=(-10, 0, 0), at=(0, .1, .25))),
-         (1.35, "inout", still(size=flat(1.72), Body=(17, 0, -4), Core=(-12, 0, 0), at=(0, .15, .3))),
-         (1.45, "in", still(size=flat(.36), Body=(-6, 0, 0), Core=(8, 0, 0))),
-         (1.75, "out", still(size=flat(.44), Core=(-4, 0, 0))),
+         (.4, "out", still(size=flat(.6), Body=(-8, 0, 0))),
+         (1.0, "inout", still(size=flat(1.85), Body=(18, 0, 6), Core=(-14, 0, 0), at=(0, .15, .3))),
+         (1.30, "inout", still(size=flat(2.05), Body=(22, 0, -6), Core=(-16, 0, 0), at=(0, .25, .35))),
+         (1.37, "out", still(size=flat(1.7), Body=(8, 0, 0), Core=(-8, 0, 0), at=(0, 1.2, .1))),
+         (1.45, "in", still(size=flat(.22, 1.05), Body=(-6, 0, 0), Core=(12, 0, 0))),
+         (1.62, "out", still(size=flat(.5), Core=(-10, 0, 0), at=(0, .1, 0))),
+         (1.80, "inout", still(size=flat(.34))),
+         (2.05, "inout", still(size=flat(1.18), Core=(8, 0, 0))),
          (2.3, "inout", still()))
-    c.shake(F(.7), .03, 9, 3)
-    c.shake(F(1.45), .1, 5.5, 4)
+    c.shake(F(.7), .045, 9, 3)
+    c.shake(F(1.45), .14, 5.5, 3.5)
     return c.mark("release", F(1.35)).mark("hit1", F(1.45)).mark("slam1", F(1.45)).mark("glint1", F(1.0)).mark("recover", F(1.7))
 
 
@@ -128,11 +152,11 @@ def flinch(way, side):
     """The dent goes in where the blow came and the wave runs away from it. side: (pitch, roll) it is thrown."""
     pitch, roll = side
     c = clip("hit_light_" + way, .45)
-    squeeze = flat(.88, .84) if pitch else (.86, .9, 1.22)
+    squeeze = flat(.7, .72) if pitch else (.68, .82, 1.42)
     keys(c, (0, "inout", still()),
-         (.06, "snap", still(size=squeeze, Body=(pitch * 18, 0, roll * 18), Core=(-pitch * 8, 0, -roll * 8), at=(-roll * .28, 0, pitch * .28))),
-         (.17, "out", still(size=flat(1.12, 1.1 if pitch else .9), Body=(-pitch * 7, 0, -roll * 7), Core=(pitch * 14, 0, roll * 14))),
-         (.29, "inout", still(size=flat(.95), Body=(pitch * 3, 0, roll * 3), Core=(-pitch * 7, 0, -roll * 7))),
+         (.06, "snap", still(size=squeeze, Body=(pitch * 26, 0, roll * 26), Core=(-pitch * 8, 0, -roll * 8), at=(-roll * .28, 0, pitch * .28))),
+         (.17, "out", still(size=flat(1.3, 1.16 if pitch else .84), Body=(-pitch * 7, 0, -roll * 7), Core=(pitch * 14, 0, roll * 14))),
+         (.29, "inout", still(size=flat(.84), Body=(pitch * 3, 0, roll * 3), Core=(-pitch * 7, 0, -roll * 7))),
          (.45, "inout", still()))
     return c
 
@@ -162,8 +186,8 @@ def death():
     def d(size, sink, rise, lamp, turn, body=(0, 0, 0)):
         return dict(size=size, Body=body, Core=(0, 0, 0), at=(0, 0, 0), sink=(sink,), rise=(rise,), lamp=lamp, lampturn=turn)
     keys(c, (0, "inout", d((1, 1, 1), 0, 0, (0, 0, 0), (0, 0))),
-         (.16, "out", d(flat(1.34), 0, 0, (0, .05, -.1), (-6, 0), (8, 0, 0))),
-         (.34, "in", d(flat(.46), .15, DEEP + .25, (0, -.1, -.9), (-30, 0))),
+         (.16, "out", d(flat(1.75), 0, 0, (0, .05, -.1), (-6, 0), (8, 0, 0))),
+         (.34, "in", d(flat(.24), .15, DEEP + .25, (0, -.1, -.9), (-30, 0))),
          (.55, "out", d((1.2, .8, 1.2), 1.9, DEEP + .5, (0, -.42, -1.75), (-78, 0))),
          (.72, "in", d((1, 1, 1), 3.6, DEEP + .5, (.05, -.66, -2.1), (-90, 0))),
          (.95, "out", d((1, 1, 1), 3.6, DEEP + .5, (.14, -.62, -2.35), (-90, 65))),
@@ -173,7 +197,7 @@ def death():
 
 
 def clips():
-    return [idle(), creep("walk", 1.1, 1.24, 1.14, 9), creep("run", .62, 1.34, 1.24, 14, .3), bump(), pounce(), slam(), spit(),
+    return [idle(), walk(), run(), bump(), pounce(), slam(), spit(),
             flinch("front", (1, 0)), flinch("back", (-1, 0)), flinch("left", (0, -1)), flinch("right", (0, 1)),
             stagger(), launched(), death()]
 
@@ -230,12 +254,11 @@ def rigs():
     """One set of meshes, two sizes."""
     with open(os.path.join(DATA, "MobRigs", KIND + ".luau")) as f:
         made = f.read()
-    if "-- deepened" in made:
-        raise SystemExit("run pbr.py mire_slime first: the rig is already written for both sizes")
-    made = made.replace("return {", "-- deepened and sized by art/mobs/clips_mire_slime.py\nreturn {", 1)
+    if "-- deepened" not in made:
+        made = deepen(made.replace("return {", "-- deepened and sized by art/mobs/clips_mire_slime.py\nreturn {", 1))
     for name, size in SIZES.items():
         with open(os.path.join(DATA, "MobRigs", name + ".luau"), "w", newline="\n") as f:
-            f.write(re.sub(r"\tscale = [\d.]+,", f"\tscale = {size},", deepen(made)))
+            f.write(re.sub(r"\tscale = [\d.]+,", f"\tscale = {size},", made))
 
 
 def deepen(rig):
@@ -312,7 +335,7 @@ def render(path, end):
     for page, side in (("_motion_attacks", True), ("_motion", False)):
         rows = []
         for one in (c for c in job if c["side"] == side):
-            box = np.array([(x, y, z) for x in (-3.0, 3.0) for y in (-3.4, 2.6) for z in (0, 4.4 if side else 3.6)])
+            box = np.array([(x, y, z) for x in (-3.0, 3.0) for y in (-3.4, 2.6) for z in (0, 6.0 if side else 4.2)])
             for turn, title in ((35, ""), (90, " side")) if side else ((35, ""),):
                 row = []
                 for i, shot in enumerate(one["shots"]):

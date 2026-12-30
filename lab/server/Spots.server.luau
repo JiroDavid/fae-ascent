@@ -93,7 +93,6 @@ local ROW_BOSSES = {
 	hesta = { 440, -60 },
 	dust_heir = { 580, -60 },
 	silk_matron = { 300, 80 },
-	drowned_toll = { 440, 80 },
 	red_cradle = { 580, 80 },
 	aurel = { 300, 220 },
 	slagback = { 440, 220 },
@@ -102,6 +101,11 @@ for kind, at in ROW_BOSSES do
 	if Mobs[kind] then
 		SPOTS[kind] = { x = at[1], z = at[2], r = 60, count = 1, ground = M.Slate, colour = rgb(92, 90, 84) }
 	end
+end
+-- the giant has a round floor to himself far east of everything: 72 studs, flat, ankle deep in water
+local TOLL = Vector3.new(1500, 0, 80)
+if Mobs.drowned_toll then
+	SPOTS.drowned_toll = { x = TOLL.X, z = TOLL.Z, r = 72, count = 1, ground = M.Slate, colour = rgb(64, 72, 78) }
 end
 local LOAD = Vector3.new(0, 0, -720)
 local LOAD_R = 60
@@ -132,7 +136,23 @@ end
 slab("Ground", Vector3.new(0, -1, -526), Vector3.new(620, 2, 540), M.Slate, rgb(112, 116, 108))
 slab("BossGround", Vector3.new(440, -1, 80), Vector3.new(420, 2, 420), M.Slate, rgb(112, 116, 108))
 slab("load", LOAD + Vector3.new(0, 0.1, 0), Vector3.new(LOAD_R * 2, 0.2, LOAD_R * 2), M.Slate, rgb(98, 100, 104))
+local function disc(name: string, radius: number, top: number, thick: number): Part
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Locked, part.Shape = name, true, true, Enum.PartType.Cylinder
+	part.Size = Vector3.new(thick, radius * 2, radius * 2)
+	part.CFrame = CFrame.new(TOLL + Vector3.new(0, top - thick / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	part.Parent = folder
+	return part
+end
+local floor = disc("TollFloor", 88, 0.2, 3)
+floor.Material, floor.Color = M.Slate, rgb(64, 72, 78)
+local water = disc("TollWater", 88, 0.45, 0.2)
+water.Material, water.Color, water.Transparency = M.Glass, rgb(36, 74, 92), 0.6
+water.CanCollide, water.CanQuery, water.CanTouch, water.CastShadow = false, false, false, false
 for kind, spot in SPOTS do
+	if kind == "drowned_toll" then
+		continue
+	end
 	slab(kind, Vector3.new(spot.x, 0.1, spot.z), Vector3.new(spot.r * 2, 0.2, spot.r * 2), spot.ground, spot.colour)
 end
 folder.Parent = workspace
@@ -216,6 +236,9 @@ workspace:GetAttributeChangedSignal("LabLoad"):Connect(load)
 
 workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	local name = workspace:GetAttribute("LabGoTo")
+	if name == nil then
+		return
+	end
 	local field = if type(name) == "string" then fields[name] else nil
 	local to: Vector3?
 	local look: Vector3? = nil

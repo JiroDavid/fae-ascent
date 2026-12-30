@@ -23,8 +23,10 @@ function Features.read(storage: Instance?): {
 	NpcBlocks: boolean,
 	NewMobs: boolean,
 	OpeningMode: boolean,
+	TrainingMode: boolean,
 }
 	local lab = on(storage, "LabMode")
+	local opening = on(storage, "CombatMode") and on(storage, "QuestsMode") and on(storage, "OpeningMode")
 	return {
 		Lab = lab,
 		Combat = lab or on(storage, "CombatMode"),
@@ -39,7 +41,10 @@ function Features.read(storage: Instance?): {
 		NewMobs = lab or on(storage, "NewMobs"),
 		-- the first ten minutes: the fight at the gate and the quests in their new order (Rules/Opening). The lab plays
 		-- it only when asked (workspace LabOpening)
-		OpeningMode = lab or (on(storage, "CombatMode") and on(storage, "QuestsMode") and on(storage, "OpeningMode")),
+		OpeningMode = lab or opening,
+		-- the way to his homeland between the gate and the first job (Rules/Training). The lab plays it only when asked
+		-- (workspace LabTraining)
+		TrainingMode = lab or (opening and on(storage, "TrainingMode")),
 	}
 end
 
@@ -62,5 +67,6 @@ Features.Book = state.Book
 Features.NpcBlocks = state.NpcBlocks
 Features.NewMobs = state.NewMobs
 Features.OpeningMode = state.OpeningMode
+Features.TrainingMode = state.TrainingMode
 
 return Features

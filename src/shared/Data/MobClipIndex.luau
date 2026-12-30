@@ -2,6 +2,7 @@
 -- the clips of every enemy, decoded the first time one is asked for. Which clip fits a moment: Rules/MobClip.luau
 local MobClip = require("../Rules/MobClip")
 local MobKinds = require("./MobKinds")
+local MobLooks = require("./MobLooks")
 
 local raw: { [string]: { [string]: MobClip.Raw } } = {
 	slime = require("./MobClips/slime") :: any,
@@ -34,6 +35,10 @@ for _, kind in MobKinds do
 		end
 	end
 	raw[kind] = clips
+end
+
+for kind, art in MobLooks do
+	raw[kind] = if raw[art] and next(raw[art]) then raw[art] else raw[kind]
 end
 
 local decoded: { [MobClip.Raw]: MobClip.Clip } = {}

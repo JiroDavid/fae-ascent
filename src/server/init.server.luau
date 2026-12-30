@@ -43,7 +43,11 @@ if Features.Combat then
 	require(Services.CombatService).start(mobs)
 	require(Services.FinisherService).start(require(Services.MobService))
 	if Features.OpeningMode then
-		require(Services.OpeningService).start(require(Services.MobService))
+		local training = if Features.TrainingMode then require(Services.TrainingService) else nil
+		if training then
+			training.start(require(Services.MobService))
+		end
+		require(Services.OpeningService).start(require(Services.MobService), training)
 	end
 end
 require(Services.SkillService).start()

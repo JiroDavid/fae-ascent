@@ -707,6 +707,7 @@ local function wish(h: Hero)
 					Crafting.single(ware.item)
 					and Items[ware.item].kind ~= "armour"
 					and not Crafting.owned(p, ware.item)
+					and not Shop.sealed(p, ware.item)
 					and (not best or ware.price < best.price or (ware.price == best.price and ware.item < best.item))
 				then
 					best = { shop = id, item = ware.item, price = ware.price }

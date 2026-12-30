@@ -30,6 +30,7 @@ local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local MobEnd = require(script.Parent:WaitForChild("MobEnd"))
 local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
+local MobShots = require(script.Parent:WaitForChild("MobShots"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
@@ -83,6 +84,8 @@ type View = {
 	blendAt: number,
 	blend: number,
 	stride: number,
+	-- turning on the spot, so its feet step
+	pivot: boolean?,
 	warning: MobWarn.Warning?,
 	-- what of its phase has been put on, see dressed
 	looked: string?,
@@ -229,146 +232,6 @@ local function onState(
 	}
 end
 
----------------------------------------------------------------- shots
-
-type Shot = {
-	part: BasePart,
-	from: Vector3,
-	velocity: Vector3,
-	start: number,
-	til: number,
-	colour: Color3,
-	last: Vector3,
-	-- a stone starts in the hand that threw it and comes onto its way from there
-	stone: boolean,
-	off: Vector3,
-	seen: number,
-	-- studs a second squared it falls
-	drop: number,
-	-- an arrow stays where it struck for a moment, one that is thrown high goes past bodies on the way
-	arrow: boolean,
-	lob: boolean,
-}
-local shots: { Shot } = {}
-
--- the bowman's own arrow, or a shaft of plain wood where his mesh is not in the place
-local function arrowPart(): BasePart
-	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
-	local mobs = meshes and meshes:FindFirstChild("Mobs")
-	local found = mobs and mobs:FindFirstChild("bandits_bowman_Arrow")
-	local part: BasePart
-	if found and found:IsA("MeshPart") then
-		part = found:Clone()
-	else
-		part = Instance.new("Part")
-		part.Size, part.Color = Vector3.new(0.14, 0.14, 3.4), Color3.fromRGB(96, 70, 48)
-		part.Material = Enum.Material.Wood
-	end
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-	part.Parent = workspace
-	return part
-end
-
-local function onShot(id: number, kind: string, attack: string, from: Vector3, velocity: Vector3, start: number)
-	local spec = Mobs[kind] and Mobs[kind].attacks[attack]
-	local shot = spec and spec.shot
-	if not shot then
-		return
-	end
-	Sfx.play("shot", { at = from })
-	local clip = MobClipIndex.get(kind, `attack_{attack}`)
-	local stone = clip ~= nil and clip.marks.grab ~= nil
-	local colour = if stone then MobBeats.STONE else MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
-	local across, now = shot.radius * 1.1, workspace:GetServerTimeNow()
-	local arrow = kind == "road_bowman"
-	local held = MobBeats.throw(id)
-	local part = held
-		or (if arrow then arrowPart() else nil)
-		or (
-			if stone
-				then MobBeats.stone(CFrame.new(from), across)
-				else Fx.neon(Vector3.one * across, CFrame.new(from), colour, Enum.PartType.Ball)
-		)
-	local at = from + velocity * math.max(now - start, 0)
-	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-	a.Position, b.Position = Vector3.new(0, shot.radius * 0.45, 0), Vector3.new(0, -shot.radius * 0.45, 0)
-	a.Parent, b.Parent = part, part
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1, trail.Lifetime = a, b, 0.18
-	trail.Color, trail.FaceCamera = ColorSequence.new(colour), true
-	trail.Transparency = NumberSequence.new(if arrow then 0.75 else 0.35, 1)
-	trail.Parent = part
-	table.insert(shots, {
-		part = part,
-		from = from,
-		velocity = velocity,
-		start = start,
-		til = start + shot.life,
-		drop = shot.drop or 0,
-		arrow = arrow,
-		lob = shot.lob ~= nil,
-		colour = colour,
-		last = from,
-		stone = stone,
-		off = if held then held:GetPivot().Position - at else Vector3.zero,
-		seen = now,
-	})
-end
-
-local solid = RaycastParams.new()
-solid.FilterType = Enum.RaycastFilterType.Exclude
-solid.RespectCanCollide = true
-
-local function fly(now: number)
-	if #shots == 0 then
-		return
-	end
-	local filter: { Instance } = { folder :: any }
-	local bodies: { Vector3 } = {}
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			table.insert(filter, player.Character)
-			table.insert(bodies, player.Character:GetPivot().Position)
-		end
-	end
-	solid.FilterDescendantsInstances = filter
-	for i = #shots, 1, -1 do
-		local shot = shots[i]
-		local old = shot.last
-		local flown = math.max(now - shot.start, 0)
-		local at = shot.from + shot.velocity * flown - Vector3.new(0, shot.drop * flown * flown / 2, 0)
-		local way = shot.velocity - Vector3.new(0, shot.drop * flown, 0)
-		local wall = workspace:Raycast(old, at - old, solid)
-		local over = wall ~= nil or now > shot.til
-		for _, body in if shot.lob then {} else bodies do
-			over = over or (body - at).Magnitude < 2.6
-		end
-		shot.last = at
-		local place = if wall then wall.Position else at + shot.off * math.max(1 - (now - shot.seen) / 0.2, 0)
-		local turn = if shot.stone then CFrame.Angles(-(now - shot.start) * 7, 0, 0) else CFrame.identity
-		-- the arrow's middle is behind its point, which is what flies
-		local back = if shot.arrow then way.Unit * (if wall then 1.2 else 1.7) else Vector3.zero
-		shot.part:PivotTo(CFrame.lookAlong(place - back, way) * turn)
-		if over then
-			if shot.arrow and wall then
-				-- it stands in what it struck
-				Debris:AddItem(shot.part, 1.6)
-				table.remove(shots, i)
-				continue
-			end
-			if shot.stone then
-				MobBeats.puff(place, 4.5, 14)
-				Sfx.play("slam", { at = place, volume = 0.8 })
-			else
-				Fx.sparks(place, shot.colour, 14, 18)
-			end
-			shot.part.Transparency = 1
-			Debris:AddItem(shot.part, 0.25)
-			table.remove(shots, i)
-		end
-	end
-end
-
 ---------------------------------------------------------------- one enemy
 
 local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart): View
@@ -442,6 +305,202 @@ local function forget(model: Model)
 	end
 end
 
+-- what is laid over the clips so that a body has weight and attention: speed gathered and lost, a lean into turns,
+-- eyes after the nearest player, a tail that follows late. None of it while a blow is under way
+type Motion = {
+	vx: number,
+	vz: number,
+	from: Vector3,
+	yaw: number,
+	speed: number,
+	accel: number,
+	spin: number,
+	weight: number,
+	look: number,
+	up: number,
+	lift: number,
+	tail: number,
+	tailV: number,
+	tip: number,
+	tipV: number,
+	eyes: Vector3?,
+	asked: number,
+}
+local motions: { [View]: Motion } = setmetatable({}, { __mode = "k" }) :: any
+-- the joints the layer moves, found once for every body: "chest" turns everything above the hips, "back" also carries
+-- front legs and so only bends while it walks, a number is how late a tail or a cloth follows
+type Limbs = { { name: string, part: string, late: number? } }
+local limbs: { [MobBody.Body]: Limbs } = setmetatable({}, { __mode = "k" }) :: any
+-- the turn a second in radians the turn clips were drawn for
+local TURNS =
+	{ antler_king = 0.7, silk_matron = 0.52, slagback = 0.29, red_cradle = 0.9, ridge_wolf = 2.4 } :: { [string]: number }
+-- studs from the eye up to which the layer is worked out, and in which a body looks after somebody
+local ALIVE, NOTICES = 120, 70
+
+local function motion(view: View): Motion
+	local known = motions[view]
+	if not known then
+		known = {
+			vx = 0,
+			vz = 0,
+			from = view.at,
+			yaw = view.yaw,
+			speed = 0,
+			accel = 0,
+			spin = 0,
+			weight = 0,
+			look = 0,
+			up = 0,
+			lift = 0,
+			tail = 0,
+			tailV = 0,
+			tip = 0,
+			tipV = 0,
+			eyes = nil,
+			asked = 0,
+		}
+		motions[view] = known
+	end
+	return known :: Motion
+end
+
+local function calmly(view: View, n: News): boolean
+	return n.state == "chase" or n.state == "leash" or (n.state == "idle" and not view.data.boss)
+end
+
+-- how fast it goes and turns as drawn
+local function moving(view: View, m: Motion, dt: number)
+	if dt <= 0 then
+		return
+	end
+	local step = (view.at - m.from) * Vector3.new(1, 0, 1)
+	local spun = (view.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi
+	m.from, m.yaw = view.at, view.yaw
+	if step.Magnitude > 12 then
+		m.speed, m.accel, m.spin = 0, 0, 0
+		return
+	end
+	local ease = 1 - math.exp(-10 * dt)
+	local speed = m.speed + (step.Magnitude / dt - m.speed) * ease
+	m.accel += ((speed - m.speed) / dt - m.accel) * ease
+	m.speed = speed
+	m.spin += (spun / dt - m.spin) * ease
+end
+
+local function watched(at: Vector3): Vector3?
+	local best: Vector3?, far = nil, NOTICES
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character.PrimaryPart
+		if root and (root.Position - at).Magnitude < far then
+			best, far = root.Position, (root.Position - at).Magnitude
+		end
+	end
+	return best
+end
+
+local function jointsOf(body: MobBody.Body): Limbs
+	local known = limbs[body]
+	if known then
+		return known
+	end
+	local out: Limbs = {}
+	local four = body.pieces.FrontLeftUpper ~= nil
+	for _, joint in body.joints do
+		local name = joint.name
+		if name == "Waist" then
+			table.insert(out, { name = name, part = "chest" })
+		elseif name == "Thorax" or (string.match(name, "^Spine%d*$") and name ~= "Spine1") then
+			table.insert(out, { name = name, part = "back" })
+		elseif name == "Neck" or name == "Head" then
+			table.insert(out, { name = name, part = string.lower(name) })
+		elseif
+			string.match(name, "^Tail")
+			or string.match(name, "^Veil")
+			or string.match(name, "^Feeler")
+			or string.match(name, "^Cloak")
+			or string.match(name, "^Tabard")
+			or string.match(name, "^Cape")
+			or (not four and string.match(name, "^Skirt"))
+		then
+			local depth = tonumber(string.match(name, "%d")) or 1
+			table.insert(out, { name = name, part = "tail", late = depth })
+		end
+	end
+	limbs[body] = out
+	return out
+end
+
+-- the pose with the layer on it, and the ground frame it is drawn in
+local function lively(
+	view: View,
+	n: News,
+	pose: MobBody.Pose,
+	foot: CFrame,
+	now: number,
+	dt: number
+): (MobBody.Pose, CFrame)
+	local m = motion(view)
+	local want = if calmly(view, n) then 1 else 0
+	-- away fast when a blow begins, back gently
+	m.weight += (want - m.weight) * (1 - math.exp(-(if want > m.weight then 6 else 16) * dt))
+	local w = m.weight
+	if not view.body.jointed or w < 0.02 then
+		m.lift = 0
+		return pose, foot
+	end
+	if now - m.asked > 0.3 then
+		m.asked, m.eyes = now, watched(view.at)
+	end
+	local yaw, up = 0, 0
+	local eyes = m.eyes
+	if eyes then
+		local way = eyes - (view.at + Vector3.new(0, view.data.stand, 0))
+		local off = (Enemy.facing(way.X, way.Z) - view.yaw + math.pi) % (2 * math.pi) - math.pi
+		-- what is behind it, it does not look at
+		if math.abs(off) < math.rad(130) then
+			yaw = math.clamp(off, -MobPose.LOOK.yaw, MobPose.LOOK.yaw)
+			local level = math.sqrt(way.X * way.X + way.Z * way.Z)
+			up = math.clamp(math.atan2(way.Y, level), -MobPose.LOOK.pitch, MobPose.LOOK.pitch)
+		end
+	end
+	local ease = 1 - math.exp(-7 * dt)
+	m.look += (yaw - m.look) * ease
+	m.up += (up - m.up) * ease
+	local swing = math.clamp(-m.spin * 0.22, -0.5, 0.5)
+	-- two springs one behind the other, loose enough to swing over once
+	local step = math.min(dt, 1 / 30)
+	m.tailV += ((swing - m.tail) * 70 - m.tailV * 7) * step
+	m.tail += m.tailV * step
+	m.tipV += ((m.tail * 1.5 - m.tip) * 55 - m.tipV * 5) * step
+	m.tip += m.tipV * step
+	local going = math.clamp((m.speed - 0.5) / 3, 0, 1)
+	local bend = math.clamp(m.spin * 0.1, -0.16, 0.16) * going
+	local turns = table.clone(pose.turns)
+	for _, limb in jointsOf(view.body) do
+		local turn = CFrame.identity
+		if limb.part == "chest" then
+			turn = CFrame.Angles(0, (m.look * MobPose.LOOK.chest + bend) * w, 0)
+		elseif limb.part == "back" then
+			turn = CFrame.Angles(0, (m.look * MobPose.LOOK.chest * 0.5 + bend) * going * w, 0)
+		elseif limb.part == "neck" then
+			turn = CFrame.Angles(m.up * MobPose.LOOK.neck * w, m.look * MobPose.LOOK.neck * w, 0)
+		elseif limb.part == "head" then
+			turn = CFrame.Angles(m.up * MobPose.LOOK.head * w, m.look * MobPose.LOOK.head * w, 0)
+		else
+			turn = CFrame.Angles(0, (if limb.late == 1 then m.tail else m.tip * 0.7) * w, 0)
+		end
+		turns[limb.name] = turn * (turns[limb.name] or CFrame.identity)
+	end
+	-- a quick step to the side leaves the ground
+	local own = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(Vector3.new(m.vx, 0, m.vz))
+	local hop = if math.abs(own.X) > math.max(view.data.walk * 1.8, 8) then 0.9 else 0
+	m.lift += (hop - m.lift) * (1 - math.exp(-16 * dt))
+	local roll, pitch = MobPose.lean(m.speed, m.spin, m.accel, view.data.radius)
+	foot = (foot + Vector3.new(0, m.lift * w, 0)) * CFrame.Angles(pitch * w, 0, roll * w)
+	return { turns = turns, root = pose.root, squash = pose.squash }, foot
+end
+
 local function walk(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number)
 	local t = now - n.start
 	local goal, facing, quick = view.at, n.yaw, 14
@@ -463,10 +522,25 @@ local function walk(view: View, n: News, attack: Mobs.Attack?, now: number, dt: 
 	else
 		goal = n.at
 	end
+	local m = motion(view)
 	if (goal - view.at).Magnitude > 25 then
 		view.at, view.yaw = goal, facing
+		m.vx, m.vz = 0, 0
 	else
-		view.at = view.at:Lerp(goal, 1 - math.exp(-quick * dt))
+		if quick < 45 and calmly(view, n) then
+			-- it gathers speed and has to brake; a big one takes longer over both
+			local w = if view.data.radius >= 4 then 14 else 26
+			local x, vx = MobPose.spring(view.at.X, m.vx, goal.X, w, dt)
+			local z, vz = MobPose.spring(view.at.Z, m.vz, goal.Z, w, dt)
+			m.vx, m.vz = vx, vz
+			view.at = Vector3.new(x, view.at.Y + (goal.Y - view.at.Y) * (1 - math.exp(-quick * dt)), z)
+		else
+			local was = view.at
+			view.at = was:Lerp(goal, 1 - math.exp(-quick * dt))
+			if dt > 0 then
+				m.vx, m.vz = (view.at.X - was.X) / dt, (view.at.Z - was.Z) / dt
+			end
+		end
 		view.yaw = turned(view.yaw, facing, 1 - math.exp(-12 * dt))
 	end
 end
@@ -547,8 +621,31 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		t *= SOFT_PACE
 	end
 	local name, clip = "", nil
+	-- how fast it turns on the spot: its feet have to step, it never pivots under its idle
+	local m = motion(view)
+	local spin = 0
 	if view.body.jointed then
 		local names = MobClip.names(moment)
+		if calm and speed <= 0.4 and calmly(view, n) then
+			local turning = string.sub(view.clip, 1, 4) == "turn" or view.pivot == true
+			if math.abs(m.spin) > (if turning then 0.12 else 0.3) then
+				spin = m.spin
+				table.insert(names, 1, "walk")
+				table.insert(names, 1, if spin > 0 then "turn_left" else "turn_right")
+			end
+		elseif speed > 0.4 and calm then
+			if moment.way and moment.way ~= "front" and moment.way ~= "back" and speed > 9 then
+				names = { `walk_{moment.way}`, "walk", "idle" }
+			elseif names[1] == "walk" or names[1] == "run" then
+				local slow = MobClipIndex.get(kind, "walk")
+				local fast = MobClipIndex.get(kind, "run")
+				if slow and fast and slow.marks.stride and fast.marks.stride then
+					local pick = MobPose.gait(speed, slow.marks.stride / slow.length, fast.marks.stride / fast.length)
+					names = { pick, "walk", "idle" }
+				end
+			end
+		end
+		view.pivot = spin ~= 0
 		if row then
 			local plays = attack and (attack :: any).plays
 			if plays and names[1] == `attack_{n.attack}` then
@@ -589,7 +686,7 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 	if fresh then
 		view.from, view.blendAt = view.pose, now
 		local left = calm and string.sub(view.clip, 1, 5) == "home_"
-		view.blend = SLOW[name] or HOME[n.state] or (if left then LEAVES elseif calm then 0.16 else 0.06)
+		view.blend = SLOW[name] or HOME[n.state] or (if left then LEAVES elseif calm then 0.18 else 0.1)
 		if changes or string.sub(view.clip, 1, 4) == "roar" then
 			-- a change may begin in the middle of its clip and end before it is over
 			view.blend = math.max(view.blend, 0.26)
@@ -605,8 +702,14 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 	if clip then
 		local stride = clip.marks.stride
 		if stride and calm and speed > 0 then
-			view.stride += speed * dt / stride * clip.length
+			view.stride += dt * MobPose.rate(speed, stride / clip.length)
 			t = view.stride
+		elseif spin ~= 0 and (stride or string.sub(name, 1, 4) == "turn") then
+			local rate = if stride
+				then MobPose.rate(math.abs(spin) * view.data.radius, stride / clip.length)
+				else math.clamp(math.abs(spin) / (TURNS[kind] or 0.7), MobPose.SLOWEST, 2)
+			view.stride += dt * rate
+			t = view.stride % clip.length
 		elseif calm then
 			t = now + view.id * 0.7
 			if view.data.duel then
@@ -658,7 +761,7 @@ local function slope(at: Vector3): CFrame
 	local dx = (height(SPAN, 0) - height(-SPAN, 0)) / (2 * SPAN)
 	local dz = (height(0, SPAN) - height(0, -SPAN)) / (2 * SPAN)
 	local up = Vector3.new(-dx, 1, -dz).Unit
-	local axis = Vector3.yAxis:Cross(up)
+	local axis = Vector3.new(0, 1, 0):Cross(up)
 	return if axis.Magnitude < 0.02
 		then CFrame.identity
 		else CFrame.fromAxisAngle(axis.Unit, math.min(math.asin(math.min(axis.Magnitude, 1)), 0.7))
@@ -945,6 +1048,7 @@ local function step(
 	cue(view, n, attack, root, now)
 	dressed(view, n, now)
 	walk(view, n, attack, now, dt)
+	moving(view, motion(view), dt)
 	local pose = posed(view, n, attack, now, dt)
 	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
 	seated(view, n, foot, now)
@@ -952,6 +1056,9 @@ local function step(
 	-- so everything that looks for an enemy finds it where it is drawn
 	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
 	foot = leant
+	if (view.at - workspace.CurrentCamera.CFrame.Position).Magnitude < ALIVE then
+		pose, foot = lively(view, n, pose, foot, now, dt)
+	end
 	local up = lifted[view]
 	if up and os.clock() - up.at < 0.34 then
 		foot += Vector3.new(0, up.height * math.sin(math.pi * (os.clock() - up.at) / 0.34), 0)
@@ -1211,7 +1318,7 @@ function MobView.start()
 		end
 	end)
 	Net.event("MobState").OnClientEvent:Connect(onState)
-	Net.event("MobShot").OnClientEvent:Connect(onShot);
+	Net.event("MobShot").OnClientEvent:Connect(MobShots.fire);
 	(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MobMove") :: UnreliableRemoteEvent).OnClientEvent:Connect(
 		onPlaces
 	)
@@ -1305,7 +1412,7 @@ function MobView.start()
 		MobWarn.edges(warnings, now)
 		MobHazard.step(now)
 		MobEnd.step(now, dt)
-		fly(now)
+		MobShots.step(now, folder)
 	end)
 end
 

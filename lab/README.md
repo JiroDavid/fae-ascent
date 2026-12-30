@@ -58,6 +58,7 @@ tracked, so the lab always builds from the repo alone. Nothing here is published
 | Six block people in a row, one of each role | `workspace:SetAttribute("LabNpc", true)`, `lab/server/NpcRow.server.luau`, `docs/combat/BLOCK_NPC.md` |
 | The Assayer's weighing hall, round a floor at (580, 0, 220); the pad at (36, 0.6, 40) takes you in | `lab/server/Assayer.server.luau`, `docs/combat/ASSAYER.md` |
 | Day lighting (copied from the main place, 2026-12-22) | `Lighting` in `lab/default.project.json` |
+| The training of your race with its trainer, on open ground at -120, -60 (choose a race and its weapon first; `LabFree` off, or the skill is not counted) | `workspace:SetAttribute("LabTraining", true)`, `src/server/Services/TrainingService.luau` |
 | Test panel (`]`, or the Lab button) | `lab/client/LabPanel.client.luau` (client), `lab/server/Lab.server.luau` (server) |
 
 The panel:

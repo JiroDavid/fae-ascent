@@ -15,6 +15,11 @@ export type Event = {
 	-- which stroke of the bell or of the hammer, from 1
 	index: number?,
 }
+
+-- a creature may give one attack a sound of its own for a cue: ground_coil beside ground
+function BossVoice.layers(spec: BossSounds.Creature, cue: string, attack: string?): { BossSounds.Layer }?
+	return (if attack then spec.cues[`{cue}_{attack}`] else nil) or spec.cues[cue]
+end
 export type Voice = { cue: string, rank: number, layers: number, start: number, til: number }
 
 -- layers of one creature that may sound at once
@@ -32,6 +37,9 @@ local RANK = {
 	ground = 5,
 	strike = 4,
 	guard = 4,
+	fizzle = 6,
+	travel = 4,
+	tail = 3,
 	notice = 3,
 	step = 2,
 	idle = 1,
@@ -129,19 +137,29 @@ function BossVoice.events(
 	end
 	if attack then
 		local _, name = BossVoice.warn(spec, attack)
+		local last = 0
+		for i = 1, 6 do
+			last = math.max(last, marks[`hit{i}`] or 0)
+		end
 		if crossed(marks.release, from, to) then
-			table.insert(out, { cue = "strike" })
+			table.insert(out, { cue = "strike", attack = name })
+			if BossVoice.layers(spec, "travel", name) then
+				table.insert(out, { cue = "travel", attack = name })
+			end
+		end
+		if last > 0 and crossed(last, from, to) and BossVoice.layers(spec, "tail", name) then
+			table.insert(out, { cue = "tail", attack = name })
 		end
 		if crossed(marks.release2, from, to) then
-			table.insert(out, { cue = "strike" })
+			table.insert(out, { cue = "strike", attack = name })
 		end
 		for i = 1, 6 do
 			if crossed(marks[`hit{i}`], from, to) then
 				if i > 1 and not marks[`release{i}`] then
-					table.insert(out, { cue = "strike" })
+					table.insert(out, { cue = "strike", attack = name })
 				end
 				if spec.ground[name] then
-					table.insert(out, { cue = "ground" })
+					table.insert(out, { cue = "ground", attack = name })
 				end
 			end
 		end

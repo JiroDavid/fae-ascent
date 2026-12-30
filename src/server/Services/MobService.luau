@@ -46,6 +46,8 @@ local MoveGuard = require(script.Parent.MoveGuard)
 local Walls = require(script.Parent.Walls)
 local Opening = require(ReplicatedStorage.Shared.Rules.Opening)
 local Hazards = require(script.Parent.Hazards)
+local MobHands = require(script.Parent.MobHands)
+local Hands = require(ReplicatedStorage.Shared.Rules.Hands)
 local MobWear = require(script.Parent.MobWear)
 local KnockService = require(script.Parent.KnockService)
 local ground = require(script.Parent.Ground)
@@ -149,6 +151,8 @@ type Mob = {
 	sent: Vector3,
 	sentAt: number,
 	moving: boolean,
+	-- a boss that fights with its hands
+	hands: MobHands.State?,
 }
 type Prey = { player: Player, hum: Humanoid, at: Vector3 }
 type Shot = {
@@ -606,6 +610,15 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, event: Enem
 	local shape: any = Enemy.blows(attack)[index].shape
 	local damage = mob.data.damage * (one and one.damage or attack.damage)
 	local turn = Enemy.turnOf(shape, index)
+	-- a blow of a hand lands where its mark was laid, not where the boss stands
+	local aimed = one and one.aim
+	if aimed then
+		local spot = mob.hands and mob.hands.spots[index]
+		if not spot then
+			return
+		end
+		x, z, yaw = spot.x, spot.z, spot.yaw
+	end
 	for _, victim in prey do
 		local dx, dz = victim.at.X - x, victim.at.Z - z
 		if one and one.law then
@@ -614,7 +627,11 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, event: Enem
 				wound(mob, victim, middle(mob), share, one.blow or attack.blow, nil, one.knock, nil, one.answers)
 			end
 			continue
-		elseif not Enemy.inShape(shape, yaw + turn, dx, dz, BODY) or not reaches(mob, victim) then
+		elseif
+			not Enemy.inShape(shape, yaw + turn, dx, dz, BODY)
+			-- from above no wall is in the way
+			or if aimed then math.abs(victim.at.Y - mob.y) > 30 else not reaches(mob, victim)
+		then
 			continue
 		elseif (attack.jump or (one and string.find(one.answers, "J"))) and Hazards.lifted(victim.at) then
 			continue
@@ -903,6 +920,13 @@ local function ripple(mob: Mob, attack: Mobs.Attack, event: Enemy.Event)
 	local wave = if strikes then strikes[index].ring else attack.wave
 	if wave then
 		local at = Vector3.new(b.x + (event.dx or 0), mob.y, b.z + (event.dz or 0))
+		if strikes and strikes[index].aim then
+			local spot = mob.hands and mob.hands.spots[index]
+			if not spot then
+				return
+			end
+			at = Vector3.new(spot.x, mob.y, spot.z)
+		end
 		local start = b.start + attack.hits[index]
 		local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow :: string }
 		Hazards.wave(mob, at, start, wave.speed, wave.reach, blow)
@@ -1154,6 +1178,9 @@ local fill: (field: Field) -> ()
 
 local function remove(mob: Mob)
 	mobs[mob.model] = nil
+	if mob.hands then
+		MobHands.destroy(mob.hands)
+	end
 	if mob.band then
 		Band.leave(bands, mob.band, mob, now(), false)
 	end
@@ -1165,6 +1192,8 @@ local function remove(mob: Mob)
 	end
 	mob.model:Destroy()
 end
+
+local handHit: (state: MobHands.State, side: any, player: Player, damage: number) -> boolean
 
 local function die(mob: Mob)
 	if mob.brain.state == "dead" then
@@ -1341,6 +1370,10 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		moving = false,
 	}
 	mobs[model] = mob
+	local row = (data :: any).fight
+	if mob.fight and row and row.hands then
+		mob.hands = MobHands.create(folder, model, data.health)
+	end
 	local fight = mob.fight
 	if fight and field then
 		-- the body stays inside, not only its middle
@@ -1549,6 +1582,26 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	end
 
 	local attack = b.attack and mob.data.attacks[b.attack]
+	local hands = mob.hands
+	if hands and mob.fight then
+		local after: Vector3? = nil
+		for _, one in prey do
+			if Boss.fights(mob.fight, one.player) and (not after or one.player == mob.target) then
+				after = one.at
+			end
+		end
+		MobHands.step(hands, {
+			brain = b,
+			data = mob.data,
+			arena = mob.fight.arena,
+			floor = mob.y,
+			target = after,
+			t = t,
+			send = function(kind: string, ...)
+				tell(mobHazard, mob, kind, ...)
+			end,
+		})
+	end
 	for _, event in events do
 		if event.type == "heal" then
 			if mob.fight then
@@ -1624,6 +1677,9 @@ function MobService.foes(from: Vector3?): { Foe }
 				at = Vector3.new(b.x + x, mob.y + y, b.z + z)
 			end
 			table.insert(out, { model = model, hum = mob.hum, at = at })
+			if mob.hands then
+				MobHands.foes(mob.hands, from, now(), out)
+			end
 		end
 	end
 	return out
@@ -1631,6 +1687,10 @@ end
 
 -- the root of an enemy lags behind on the server, this is where it really is. Nothing for anything else
 function MobService.position(model: Model): Vector3?
+	local hand = MobHands.of[model]
+	if hand then
+		return (model.PrimaryPart :: BasePart).Position
+	end
 	local mob = mobs[model]
 	return mob and middle(mob)
 end
@@ -1711,6 +1771,31 @@ function MobService.deflect(model: Model, player: Player, from: Vector3, react: 
 	return true
 end
 
+-- one that lands on the bell and on a hand in the same moment counts once
+local BOTH_AT_ONCE, BELL_HIGH = 0.06, 0.5
+
+-- a blow on a hand: it counts in full on the boss and fills the bar of that hand
+function handHit(state: MobHands.State, side: any, player: Player, damage: number): boolean
+	local boss = mobs[state.boss]
+	local t = now()
+	if not boss or boss.hum.Health <= 0 or t - (state.struck[player] or -1) < BOTH_AT_ONCE then
+		return false
+	end
+	local before = boss.hum.Health
+	-- no place it came from: a hand throws nobody back and the bell does not stagger from it
+	if not MobService.hit(state.boss, player, damage) then
+		return false
+	end
+	state.struck[player] = t
+	if MobHands.hit(state, side, (before - boss.hum.Health) / boss.hum.MaxHealth, t) and boss.hum.Health > 0 then
+		if Enemy.kneel(boss.brain, Hands.DOWN, t) then
+			MobHands.fell(state, t)
+			spread(boss)
+		end
+	end
+	return true
+end
+
 -- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none. False when it
 -- did nothing
 function MobService.hit(
@@ -1725,6 +1810,10 @@ function MobService.hit(
 	if not hum or hum.Health <= 0 then
 		return false
 	end
+	local hand = MobHands.of[model]
+	if hand then
+		return handHit(hand.state, hand.side, player, damage)
+	end
 	local mob = mobs[model]
 	if mob then
 		if shrugs(mob, player, from ~= nil) then
@@ -1737,6 +1826,18 @@ function MobService.hit(
 		if b.holder ~= nil and b.holder ~= player then
 			-- held for somebody's finisher: nobody else takes the kill
 			damage = math.min(damage, hum.Health - 1)
+		end
+		local hands = mob.hands
+		-- the bell hangs high and takes little: the hands are what to strike, until it lies
+		if hands and from then
+			local t = now()
+			if t - (hands.struck[player] or -1) < BOTH_AT_ONCE then
+				return false
+			end
+			hands.struck[player] = t
+			if b.state ~= "kneel" and b.state ~= "pinned" then
+				damage *= BELL_HIGH
+			end
 		end
 		if mob.fight then
 			damage = Boss.most(mob.fight, hum.Health, hum.MaxHealth, damage)

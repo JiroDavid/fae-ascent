@@ -181,8 +181,9 @@ return {
 			assert(MobClipIndex.raw[kind], `{kind} has no place for clips`)
 		end
 		for _, file in fs.readDir(CLIPS) do
-			if not string.match(file, "_%d+%.luau$") then
-				local kind = string.match(file, "^(.-)%.luau$") :: string
+			local kind = string.match(file, "^(.-)%.luau$") :: string
+			-- a kind of Data/MobLooks goes by another one's clips, its own old file stays unused
+			if not string.match(file, "_%d+%.luau$") and not require("../src/shared/Data/MobLooks")[kind] then
 				for name, clip in require(`../{CLIPS}/{kind}`) :: any do
 					assert(
 						MobClipIndex.raw[kind] and MobClipIndex.raw[kind][name] == clip,

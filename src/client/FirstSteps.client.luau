@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Features = require(Shared.Features)
@@ -14,6 +13,7 @@ local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local BossFall = require(script.Parent:WaitForChild("BossFall"))
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
+local KeyCaps = require(script.Parent:WaitForChild("KeyCaps"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
 -- it brings the shots of all races with it, a place without combat does not need them
@@ -35,53 +35,8 @@ local TICKED = 1.1
 
 ---------------------------------------------------------------- keys
 
-local NAMES: { [string]: string } = {
-	LeftShift = "Shift",
-	LeftControl = "Ctrl",
-	LeftAlt = "Alt",
-	MouseLeftButton = "Click",
-	MouseRightButton = "Right click",
-}
-type Device = "keys" | "pad" | "touch"
-local function device(): Device
-	local now = UserInputService.PreferredInput
-	return if now == Enum.PreferredInput.Touch
-		then "touch"
-		elseif now == Enum.PreferredInput.Gamepad then "pad"
-		else "keys"
-end
-
-local function actionOf(owner: string, name: string): InputAction?
-	local holder = script.Parent:FindFirstChild(owner)
-	for _, context in if holder then holder:GetChildren() else {} do
-		local action = context:IsA("InputContext") and context:FindFirstChild(name)
-		if action and action:IsA("InputAction") then
-			return action
-		end
-	end
-	return nil
-end
-
--- read from the action itself, so a line never names a key that does something else
-local function capOf(owner: string, name: string, pad: boolean): TopLine.Cap?
-	local action = actionOf(owner, name)
-	for _, binding in if action then action:GetChildren() else {} do
-		if binding:IsA("InputBinding") and binding.KeyCode.Value ~= 0 then
-			local code = binding.KeyCode
-			local ofPad = string.find(code.Name, "^Button") ~= nil or string.find(code.Name, "^DPad") ~= nil
-			if ofPad == pad then
-				local cap: TopLine.Cap = {}
-				if pad then
-					cap.code = code
-				else
-					cap.text = NAMES[code.Name] or code.Name
-				end
-				return cap
-			end
-		end
-	end
-	return nil
-end
+type Device = KeyCaps.Device
+local device, capOf = KeyCaps.device, KeyCaps.of
 
 local function firstSkill(): string?
 	for _, key in { "Q", "E", "R", "C" } do
@@ -406,6 +361,11 @@ RunService.Heartbeat:Connect(function(dt: number)
 		return
 	end
 	local matters = look(passed, char, root, hum)
+	-- the trainer has the line now (client/Training.client). What he does there is still learned
+	if player:GetAttribute("Training") then
+		shown = nil
+		return
+	end
 	if os.clock() < tickedTil then
 		return
 	end

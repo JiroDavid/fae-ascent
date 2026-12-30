@@ -64,6 +64,12 @@ export type Creature = {
 	posture: { Bit }?,
 	death: { Bit }?,
 	breath: { every: { number }, bits: { Bit } }?,
+	-- its spells fill their whole area (client/SpellFx)
+	spells: boolean?,
+	-- a shadow clings to it and its blows throw black water (client/ShadowFx)
+	shadow: boolean?,
+	-- moved by weight (client/GiantFx): "own" where that draws all of it, "too" where it adds to the bits here
+	weighty: string?,
 	-- cooling: seconds for the heat to fall to about a third
 	glow: { parts: { string }, colour: string, cooling: number }?,
 }
@@ -99,6 +105,10 @@ BossFx.TEXTURES = {
 	drop = 140076578728548,
 	cloth_4x4 = 79939771884846,
 	dust_ring = 106994844318966,
+	-- drawn by art/fx/spells.py
+	splat_ground = 128449981695843,
+	wisp_flame_4x4 = 93024662638352,
+	shadow_pool = 134366413746213,
 } :: { [string]: number }
 
 -- per creature, at once
@@ -184,6 +194,7 @@ local CREATURES: { [string]: Creature } = {
 		boss = true,
 		palette = { dust = DARKSTONE, accent = TEAL, glow = TEAL, deep = NAVY, dark = IRON, gold = GOLD },
 		body = "Bell",
+		weighty = "own",
 		parts = { "MiddleL", "MiddleR" },
 		trail = "accent",
 		weight = 0.7,
@@ -358,6 +369,7 @@ local CREATURES: { [string]: Creature } = {
 		glow = { parts = { "Lantern", "Throat" }, colour = "glow", cooling = 1.6 },
 	},
 	antler_king = {
+		weighty = "too",
 		boss = true,
 		palette = { dust = SLATE, turf = TURF, leaf = LEAF, dark = IRON, breath = GREY, bone = BONE, banner = BANNER },
 		body = "Chest",
@@ -494,7 +506,11 @@ local CREATURES: { [string]: Creature } = {
 			highwater = {},
 			riposte = {},
 			feint = {},
+			spring_tide = {},
+			backwash = {},
+			tide_step = {},
 		},
+		shadow = true,
 		marks = {
 			scrape = { sparks(6, "accent", "tip", 12) },
 			parry = { { fx = "glint", at = "tip", colour = "accent", size = 2, life = 0.12 } },
@@ -740,6 +756,48 @@ local CREATURES: { [string]: Creature } = {
 	bristle_boar = boar(TIMBER, DARKWOOD),
 	redroot_boar = boar(WINE, DARKWOOD),
 }
+-- the Bramble Witch in both bodies: the bits here are what her own body gives off, the areas are client/SpellFx's
+local function witch(parts: { string }, holders: { [string]: string }?, lit: { string }?): Creature
+	local gather = { mist(4, 1.8, "moss", "body"), chips(3, "leaf", "leaf", 3, "body") }
+	local attacks: { [string]: Attack } = {}
+	for _, name in { "lash", "fan", "coil", "thorns", "vault", "roots", "thicket" } do
+		attacks[name] = { heat = lit ~= nil, hit = { dust(4, 2.4, "tip") } }
+	end
+	return {
+		boss = true,
+		palette = { dust = TIMBER, leaf = LEAF, moss = MOSS, dark = DARKWOOD, pale = PALE, glow = EMBER },
+		body = "UpperTorso",
+		parts = parts,
+		holders = holders,
+		trail = "moss",
+		weight = 0.45,
+		spells = true,
+		gather = gather,
+		contact = { dust(4, 2, "floor") },
+		release = { mist(5, 2.2, "moss", "tip"), chips(6, "splinter", "dark", 14, "tip") },
+		attacks = attacks,
+		marks = {},
+		entrance = {
+			clip = "roar",
+			share = 0.45,
+			bits = { chips(14, "leaf", "leaf", 14, "body"), dust(12, 4, "feet"), crack(6, "feet") },
+		},
+		phase = {
+			clip = "phase2",
+			share = 0.4,
+			bits = { chips(20, "splinter", "dark", 20, "body"), mist(10, 4, "moss", "body"), dust(12, 4, "feet") },
+		},
+		death = { chips(14, "leaf", "leaf", 4, "body"), mist(6, 3, "dark", "body") },
+		glow = if lit then { parts = lit, colour = "glow", cooling = 0.7 } else nil,
+	}
+end
+CREATURES.bramble_witch = witch({ "Whip10", "Whip7" }, nil, nil)
+CREATURES.bramble_witch_new = witch(
+	{ "Staff", "LeftHand" },
+	{ Staff = "RightHand" },
+	{ "LitMantle", "LitLeft", "LitRight" }
+)
+
 BossFx.CREATURES = CREATURES
 
 -- the ordinary enemies: only what their beats do not have yet, the blow and what it throws up. No warning of their
@@ -852,6 +910,8 @@ ORDINARY.cloister_oni = ordinary(
 		swing = { hit = { dust(5, 2.5), chips(5, "chip", "turf", 14) } },
 		slam = { hit = { dust(12, 4), crack(4.5), chips(10, "chip", "turf", 18) } },
 		hold = { hit = { dust(12, 4), crack(4.5), chips(10, "chip", "turf", 18) } },
+		rend = { hit = { dust(8, 3), chips(7, "chip", "turf", 16) } },
+		leap = { hit = { dust(14, 4.5), crack(5), chips(10, "chip", "turf", 18) } },
 		charge = { still = true, release = lands(3) },
 	}
 )

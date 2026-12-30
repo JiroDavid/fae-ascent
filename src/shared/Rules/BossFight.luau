@@ -144,7 +144,8 @@ export type Row = {
 	-- how much it throws before it lets up (a light attack counts 1, a heavy one 2), and the pause then
 	rhythm: { most: number, rest: { number } },
 	-- speeds while it waits, studs a second
-	waits: { back: number, side: number },
+	-- arc: it has no steps to the side, so it circles walking forward, its body that many degrees off its target
+	waits: { back: number, side: number, arc: number?, hop: number? },
 	partner: string?,
 	-- it never moves nor turns, and looks toward -z of its field
 	fixed: boolean?,
@@ -166,6 +167,9 @@ export type Memory = {
 	restUntil: number,
 	side: number,
 	sideUntil: number,
+	-- until when it is in a quick hop to the side, and when the next true rest is due
+	hopUntil: number?,
+	nextRest: number?,
 }
 
 function BossFight.memory(): Memory
@@ -268,6 +272,30 @@ function BossFight.pause(row: Row, memory: Memory, phase: number, now: number, r
 	return rest
 end
 
+-- the whole pause after an attack in the game: the phase's own breath, which it circles through, and every 12 to 18 s
+-- one true rest of rhythm.rest on top that the players can use (docs/combat/study/HUMANOID.md, rule 14)
+function BossFight.breathe(row: Row, memory: Memory, phase: number, now: number, roll: () -> number): number
+	local own = row.phases[phase].breath
+	-- with the rest a chain that has pressed long enough earns
+	local breath = own[1] + own[2] * roll() + BossFight.pause(row, memory, phase, now, roll)
+	-- a phase that tires has its own long opening instead
+	if row.phases[phase].tire then
+		return breath
+	end
+	local due = memory.nextRest
+	if not due then
+		memory.nextRest = now + 12 + 6 * roll()
+		return breath
+	end
+	if now < due then
+		return breath
+	end
+	local rest = math.max(breath, row.rhythm.rest[1] + row.rhythm.rest[2] * roll())
+	memory.pressure, memory.streak, memory.restUntil = 0, 0, now + rest
+	memory.nextRest = now + rest + 12 + 6 * roll()
+	return rest
+end
+
 -- the chain: what the player did during or after an attack may bring the next one straight away
 function BossFight.follow(
 	row: Row,
@@ -307,17 +335,18 @@ function BossFight.waiting(
 	if distance < row.hold * 0.45 and row.waits.back > 0 then
 		return "back", row.waits.back
 	end
+	-- only what is rooted to its place stands
 	if row.waits.side <= 0 then
 		return "stand", 0
 	end
+	local hop = row.waits.hop
 	if now >= memory.sideUntil then
 		memory.sideUntil = now + 1.2 + 1.6 * roll()
-		memory.side = math.floor(roll() * 3) - 1
+		memory.side = if roll() < 0.4 then -memory.side else memory.side
+		memory.hopUntil = if hop and roll() < 0.25 then now + 0.35 else 0
 	end
-	if memory.side == 0 then
-		return "stand", 0
-	end
-	return if memory.side > 0 then "right" else "left", row.waits.side
+	local speed = if hop and now < (memory.hopUntil or 0) then hop else row.waits.side
+	return if memory.side > 0 then "right" else "left", speed
 end
 
 ---------------------------------------------------------------- where the body goes

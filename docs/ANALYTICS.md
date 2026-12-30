@@ -28,6 +28,12 @@ the share of a step that somebody left out is too high. The event "First time" b
 | 12 | first finisher | a finisher the server allowed |
 | 13 | first boss | paid for the Bramble Witch or the Thorn Golem |
 
+| 14 | opening start | he stands before the tower gate (`Rules/Opening`) |
+| 15 | opening duel | the one who fled the tower has fallen |
+| 16 | opening shown | the gate has given its hand's width |
+| 17 | training start | he stands before his trainer in his homeland (`Rules/Training`) |
+| 18 | training done | all four lessons are over. The event "Training over" has the seconds and how it ended |
+
 Once the game is public only add to the end.
 
 ## Floor 1 (funnel "Floor 1", `Data/FloorFunnel.luau`)
@@ -66,6 +72,7 @@ Field 1 is always the race.
 | Enemies defeated | how many in this minute | Enemy - (kind) | |
 | Item made | 1 | Recipe - (id) | |
 | Skill learned | 1 | Skill - (id) | |
+| Training over | seconds it took | End - (learned, skipped, fell, walked off or error) | |
 | Rank reached | the rank | | |
 
 ## Limits of the service
@@ -75,8 +82,8 @@ Field 1 is always the race.
 | Requests a minute | 120 + 20 for every player | 90 + 16; the rest waits a minute, first steps never wait |
 | Currencies | 10 | 1 |
 | Funnels | 10 | 2 |
-| Steps in a funnel | 100 | 13 and 27 |
-| Custom event names | 100 | 10 |
+| Steps in a funnel | 100 | 18 and 27 |
+| Custom event names | 100 | 11 |
 | Values of all fields | 8,000 | under 3,000 even counted as combinations |
 | Items in the economy | 100 shown by name | 84 |
 
@@ -85,7 +92,7 @@ arrive in the dashboard can only be seen on a published server: not verified yet
 
 ## Questions to ask it
 
-- Where do new players leave? The first of the 13 steps with a big drop.
+- Where do new players leave? The first of the 18 steps with a big drop.
 - Which enemy sends people away? "Fell" by enemy, next to the quest where the Floor 1 funnel drops.
 - Is the pace of `docs/BALANCE.md` real? "First time" gives the seconds to each first step.
 - Do coins pile up? The average balance and the biggest sinks, by level band.

@@ -86,7 +86,8 @@ return {
 			for _, hour in players(style) do
 				assert(hour.spent >= hour.earned * 0.4, `{hour.race} {style}: {hour.spent} of {hour.earned} spent`)
 				for minute, coins in hour.coins do
-					assert(coins <= (if minute <= 45 then 1100 else 1600), `{hour.race} {style}: {coins} at {minute}`)
+					-- the lights Dunmar keeps sealed cost over 2000, late in the hour that is what he saves for
+					assert(coins <= (if minute <= 45 then 1100 else 1800), `{hour.race} {style}: {coins} at {minute}`)
 				end
 			end
 		end

@@ -15,6 +15,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Block | MouseRightButton | ButtonL2 | combat on, every weapon (Rules/Guard) | yes |
 | Aim | LeftAlt, MouseMiddleButton | - | combat on | yes |
 | Finish | H | DPadDown | combat on, next to an enemy that kneels | yes |
+| Skip the training | Zero | DPadRight | only while the training in the homeland runs, held for a moment | |
 | Jump | Space | ButtonA | always | yes |
 | Sprint | LeftShift | ButtonL3 | always, held | |
 | Dash | F | - | always; on a pad L1 while L3 is held in | |

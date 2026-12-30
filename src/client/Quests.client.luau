@@ -228,12 +228,14 @@ function pages.Buy(c, p, add)
 		local keepsake = owned and item.kind ~= "armour"
 		local worn = keepsake and Look.worn(p, ware.item)
 		local boon = Boons[item.boon or ""]
-		local pays = p.coins >= ware.price
+		local sealed = not owned and Shop.sealed(p, ware.item)
+		local pays = not sealed and p.coins >= ware.price
 		add({
 			title = item.name,
 			about = Counters.about(ware.item),
 			note = if owned
 				then "You own this"
+				elseif sealed then Shop.SEALED
 				elseif pays and boon then `{ware.price} coins. {boon.words} for {boon.kills} enemies or one boss`
 				elseif pays then `{ware.price} coins`
 				else `{ware.price} coins, {ware.price - p.coins} short`,
@@ -548,7 +550,9 @@ local function refresh()
 		return
 	end
 	local now = Objective.of(p)
-	TopLine.objective(now.text, now.finished)
+	-- in the training of his homeland the first job waits (client/Training.client)
+	local taught = player:GetAttribute("Training") ~= nil
+	TopLine.objective(if taught then nil else now.text, now.finished)
 	MenuBar.badge("Quests", if now.ready > 0 then tostring(now.ready) else nil)
 	local input = UserInputService.PreferredInput
 	local tip = Tips.current(
@@ -558,19 +562,20 @@ local function refresh()
 			elseif input == Enum.PreferredInput.Gamepad then "pad"
 			else "keys"
 	)
-	if tip and tip ~= lastTip then
+	if tip and tip ~= lastTip and not taught then
 		TopLine.say(tip, Theme.white, 9)
 	end
-	lastTip = tip
+	lastTip = if taught then lastTip else tip
 	local npcs = workspace:FindFirstChild("Npcs")
 	local model = npcs and now.npc and npcs:FindFirstChild(now.npc)
 	marker.Adornee = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	marker.Enabled = marker.Adornee ~= nil
+	marker.Enabled = marker.Adornee ~= nil and not taught
 	TowerGate.tell(p.quests)
 	show()
 	writeLog()
 end
 
+player:GetAttributeChangedSignal("Training"):Connect(refresh)
 Net.event("ProfileChanged").OnClientEvent:Connect(function(snapshot)
 	local now: Progression.Profile = snapshot.character
 	character = now

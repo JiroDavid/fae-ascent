@@ -45,17 +45,23 @@ def build(only=None):
 def travel(name, t):
     """Studs he has been carried at t seconds, as Rules/Enemy.travelled does it."""
     a = K.ATTACKS.get(name[7:]) if name.startswith("attack_") else None
-    if not a or "travel" not in a:
+    if not a:
         return 0.0
+    more = 0.0
+    for first, last, far in a.get("bounds", []) + a.get("slides", []):
+        x = min(max((t - first) / (last - first), 0), 1)
+        more += far * x * x * (3 - 2 * x)
+    if "travel" not in a:
+        return more
     first, last, far = a["travel"]
     if "steps" in a:
         got = 0.0
         for f, l, share in a["steps"]:
             x = min(max((t - f) / (l - f), 0), 1)
             got += x * share if a["style"] == "charge" else x * x * (3 - 2 * x) * share
-        return got * far
+        return got * far + more
     x = min(max((t - first) / (last - first), 0), 1)
-    return far * (x if a["style"] == "charge" else x * x * (3 - 2 * x))
+    return far * (x if a["style"] == "charge" else x * x * (3 - 2 * x)) + more
 
 
 def measure(skeleton, model, name, raw):

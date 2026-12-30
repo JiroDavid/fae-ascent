@@ -26,6 +26,17 @@ return {
 		end
 		assert(Shop.of("guide") == nil)
 	end,
+	["the light of an element is sealed until the first seal boss has fallen, and what is owned stays"] = function()
+		assert(require("../src/shared/Data/Quests")[Shop.SEAL].reward == "golem_seal")
+		local p = rich(5000)
+		assert(Shop.buy(p, "dunmar", "temper_dew", 1, 5) == "sealed" and p.coins == 5000)
+		assert(Shop.MESSAGES.sealed)
+		assert(Shop.buy(p, "dunmar", "outfit_quarter", 1, 5) == nil)
+		p.quests.done[Shop.SEAL] = true
+		assert(Shop.buy(p, "dunmar", "temper_dew", 1, 5) == nil)
+		p.quests.done[Shop.SEAL] = nil
+		assert(Shop.buy(p, "dunmar", "temper_dew", 1, 5) == "owned")
+	end,
 	["nobody gets rich by carrying things from one counter to another"] = function()
 		local cheapest = {}
 		for _, shop in Shops do

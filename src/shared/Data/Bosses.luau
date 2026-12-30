@@ -167,15 +167,11 @@ Bosses.silk_matron = BossFight.boss(BossFights.silk_matron, {
 	roll = "get off her left side",
 })
 Bosses.drowned_toll = BossFight.boss(BossFights.drowned_toll, {
-	flick = "quick hands, keep the guard up",
-	clap = "step out from between the hands",
-	palm = "wait for the shadow to stop",
-	toll = "jump the ring",
+	palm = "two hands, one after the other",
+	under = "three rolls, then walk out",
 	drag = "jump the hand",
-	under = "roll where it comes down",
-	toll2 = "two rings, jump twice",
-	toll3 = "three rings, jump three times",
-	clap2 = "it claps again",
+	clap = "forward or back, not sideways",
+	toll = "out from under, then jump",
 })
 Bosses.red_cradle = BossFight.boss(BossFights.red_cradle, {
 	stab = "guard the leg",
@@ -207,6 +203,12 @@ Bosses.aurel = BossFight.boss(BossFights.aurel, {
 	highwater2 = "roll, no guard holds",
 	breakwater2 = "leave his blade alone",
 	riposte2 = "he answers with one hand",
+	spring_tide = "roll as he falls, jump the ring",
+	spring_tide2 = "sooner: roll, then jump",
+	backwash = "all round him, guard or roll",
+	backwash2 = "the sweep again, sooner",
+	tide_step2 = "he rises behind you",
+	highwater_double2 = "two rings run out, jump both",
 })
 -- the new body fights the same fight
 Bosses.thorn_golem_new = Bosses.thorn_golem

@@ -441,6 +441,7 @@ return {
 	["every counter sells each thing for its price and buys what has a value, with any number in the bag"] = function()
 		local play = open("noxling")
 		local p = play.p
+		p.quests.done[Shop.SEAL] = true
 		for shopId, shop in Shops do
 			for _, ware in shop.wares do
 				p.inventory[ware.item] = nil

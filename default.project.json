@@ -13,7 +13,8 @@
       "NewMobs": { "$className": "BoolValue", "$properties": { "Value": false } },
       "BossFxMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "BossSoundMode": { "$className": "BoolValue", "$properties": { "Value": false } },
-      "OpeningMode": { "$className": "BoolValue", "$properties": { "Value": false } }
+      "OpeningMode": { "$className": "BoolValue", "$properties": { "Value": false } },
+      "TrainingMode": { "$className": "BoolValue", "$properties": { "Value": false } }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" },

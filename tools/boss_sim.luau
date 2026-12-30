@@ -70,7 +70,14 @@ function Sim.blows(attack: BossFight.Attack): { Blow }
 	local sweep = attack.sweep
 	if sweep then
 		local moves = attack.moves :: { BossFight.Step }
+		local ran: number? = nil
 		for _, step in moves do
+			-- a skid straight out of a run is the same pass, not another one to answer
+			local same = step.from == ran
+			ran = step.to
+			if same or step.from >= sweep.to then
+				continue
+			end
 			local at = math.max(step.from, sweep.from) + (step.to - step.from) * 0.3
 			local shape = { kind = "strip", length = 0, half = sweep.radius }
 			table.insert(
@@ -328,7 +335,10 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 
 		local last = if #blows > 0 then blows[#blows].at else 0
 		local breath = row.phases[phase].breath
-		local pause = breath[1] + breath[2] * roll() + BossFight.pause(row, memory, phase, now + attack.duration, roll)
+		-- as Rules/Enemy takes it after an attack
+		local pause = if row.walk > 0
+			then BossFight.breathe(row, memory, phase, now + attack.duration, roll)
+			else breath[1] + breath[2] * roll() + BossFight.pause(row, memory, phase, now + attack.duration, roll)
 		local free = attack.duration - last + pause + attack.release * 0.35
 		punish(free * (if distance <= 14 then 1 else 0.5), attack.open or 1)
 		now += attack.duration + pause

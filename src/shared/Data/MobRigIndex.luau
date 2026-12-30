@@ -15,6 +15,7 @@ export type Joint = { name: string, part0: string, part1: string, c0: { number }
 export type Rig = { parts: { Part }, joints: { Joint }, scale: number?, flinch: { string }?, worn: boolean? }
 
 local MobKinds = require("./MobKinds")
+local MobLooks = require("./MobLooks")
 
 local rigs: { [string]: Rig } = {
 	slime = require("./MobRigs/slime") :: any,
@@ -35,6 +36,10 @@ for _, kind in MobKinds do
 	if ok then
 		rigs[kind] = rig
 	end
+end
+
+for kind, art in MobLooks do
+	rigs[kind] = rigs[art] or rigs[kind]
 end
 
 return rigs

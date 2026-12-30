@@ -13,6 +13,7 @@ local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local SpellFx = require(script.Parent:WaitForChild("SpellFx"))
 
 type Patch = {
 	source: number,
@@ -197,6 +198,11 @@ local LOOKS: { [string]: (Patch) -> () } = {
 }
 
 local function sprout(patch: Patch)
+	-- the Witch's thorns fill the whole patch and have their own sound there
+	if patch.ground == "thorn" and SpellFx.owns(patch.source) then
+		patch.thorns = {}
+		return
+	end
 	local look = LOOKS[patch.ground]
 	if look then
 		patch.thorns = {}

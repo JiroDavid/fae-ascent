@@ -66,6 +66,14 @@ function ShoulderCamera.guide(point: Vector3?)
 	guide = point
 end
 
+-- the server has put him somewhere else: the view looks along this way at once, and the body with it. Without it the lens
+-- keeps the way it had and turns the body straight back
+local facing: Vector3? = nil
+function ShoulderCamera.face(way: Vector3)
+	local flat = way * Vector3.new(1, 0, 1)
+	facing = if flat.Magnitude > 0.01 then flat.Unit else nil
+end
+
 -- who is low is seen from further down, or the view would start in the ceiling over him (client/Low)
 local sinkGoal, sunk = 0, 0
 function ShoulderCamera.sink(studs: number)
@@ -170,6 +178,7 @@ end
 -- its head, which stays in the picture together with the player, and whether a blow of it is coming
 export type Hall = { over: Vector3, coming: boolean }
 local hall: Hall? = nil
+local VAST_BACK, VAST_UP, VAST_TILT = 30, 6, 12
 local boss = { back = 0, up = 0, factor = 1, tilt = 0, at = nil :: BasePart?, body = {} :: { BasePart }, till = 0 }
 function ShoulderCamera.boss(
 	back: number,
@@ -337,6 +346,12 @@ function ShoulderCamera.start()
 		if clean then
 			camera.CFrame, clean = clean, nil
 		end
+		-- a film has the lens for itself, he is turned after it
+		if facing and not shot then
+			local at = camera.CFrame.Position
+			camera.CFrame = CFrame.lookAt(at, at + facing - Vector3.new(0, 0.15, 0))
+			facing = nil
+		end
 	end)
 
 	RunService:BindToRenderStep("KairoCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
@@ -388,13 +403,25 @@ function ShoulderCamera.start()
 		local roomy = if framed
 			then math.max(moreGoal, boss.back, ZOOM_STEPS[math.max(zoomIndex, 1)] * (boss.factor - 1))
 			else moreGoal
+		-- the vast tier: one that fights with its own hands (MobHands) stands five times as high as a player, so the lens
+		-- goes far back, stays up and looks up at it
+		local vast = framed ~= nil and framed.Parent ~= nil and framed.Parent:GetAttribute("HandsAt") ~= nil
+		if vast then
+			roomy = math.max(roomy, VAST_BACK - ZOOM_STEPS[math.max(zoomIndex, 1)])
+		end
 		local seat = if framed then hall else nil
 		if seat then
 			roomy = math.max(roomy, BossScene.HALL.back - ZOOM_STEPS[math.max(zoomIndex, 1)])
 		end
 		more += (roomy - more) * CameraRules.follow(dt, 0.5)
-		tilted += ((if framed then boss.tilt else 0) - tilted) * CameraRules.follow(dt, 0.5)
-		raised += ((if framed then boss.up else 0) - raised) * CameraRules.follow(dt, 0.5)
+		tilted += ((if vast then math.max(boss.tilt, VAST_TILT) elseif framed then boss.tilt else 0) - tilted) * CameraRules.follow(
+			dt,
+			0.5
+		)
+		raised += ((if vast then math.max(boss.up, VAST_UP) elseif framed then boss.up else 0) - raised) * CameraRules.follow(
+			dt,
+			0.5
+		)
 		local screen = camera.ViewportSize
 		local sideways = if framed
 			then BossScene.shoulder(zoomDist, screen.X / math.max(screen.Y, 1)) - SHOULDER.X
@@ -409,7 +436,16 @@ function ShoulderCamera.start()
 			then AIM_DISTANCE
 			else math.min(
 				stopDist + more,
-				math.max(stopDist, CameraRules.FURTHEST + (if framed then (if boss.factor > 1 then 10 else 3) else 0))
+				math.max(
+					stopDist,
+					CameraRules.FURTHEST
+						+ (
+							if vast
+								then VAST_BACK - CameraRules.FURTHEST
+								elseif framed then (if boss.factor > 1 then 10 else 3)
+								else 0
+						)
+				)
 			)
 		zoomDist, zoomSpeed =
 			CameraRules.spring(zoomDist, zoomSpeed, stopDist, if aimed > 0 then AIM_RATE else ZOOM_RATE, dt)

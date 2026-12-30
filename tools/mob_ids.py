@@ -10,7 +10,9 @@ KINDS = {
     "ridge_wolf": ("Ridge Wolf", 2.3),
     "briar_lurker": ("Briar Spitter", 2.5),
     "cloister_oni": ("Cloister Oni", 3.6),
+    "cloister_oni_v2": ("Cloister Oni", 3.45),
     "wendigo_new": ("Wild Wendigo", 3.0),
+    "wendigo_v2": ("Wendigo", 3.4),
 }
 f = R / "src/shared/Data/Creatures.luau"
 s = f.read_text()

@@ -38,6 +38,8 @@ local PIP = {
 	'Pip: "Out of the Main Gate to the Slime Meadow. Show me that arm again."',
 }
 local LEFT = 'Pip: "Let him run. It is the gate that worries me."'
+-- before the training in his homeland (client/Training.client)
+local AWAY = 'Pip: "First you see your own people. They will show you how it is held."'
 
 type Leaf = { part: BasePart, rest: CFrame, side: number, pivot: CFrame }
 type Gate = { frame: CFrame, leaves: { Leaf }, front: number, holder: Folder, model: Instance }
@@ -444,6 +446,8 @@ end
 
 remote.OnClientEvent:Connect(function(what: string, frame: CFrame, seconds: number?)
 	if what == "begin" then
+		-- he stands before the gate, looking at it
+		ShoulderCamera.face(-frame.LookVector)
 		begin(frame)
 	elseif what == "runner" then
 		burst(frame)
@@ -453,6 +457,13 @@ remote.OnClientEvent:Connect(function(what: string, frame: CFrame, seconds: numb
 		talk(PIP)
 		-- the Tally, once, after he has had his say (client/Book)
 		task.delay(9, function()
+			player:SetAttribute("OpenTally", os.clock())
+		end)
+	elseif what == "away" then
+		talk({ if seconds == 1 then LEFT else PIP[1], AWAY })
+	elseif what == "back" then
+		talk({ PIP[2] })
+		task.delay(6, function()
 			player:SetAttribute("OpenTally", os.clock())
 		end)
 	elseif what == "left" then

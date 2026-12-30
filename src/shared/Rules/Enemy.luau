@@ -166,6 +166,12 @@ Enemy.SHORE, Enemy.SEVERED = 2.5, 0.5
 -- the strike is over this long after the last blow
 local AFTER = 0.12
 local TURN = 9
+-- out of an attack nothing comes round faster than this, or its feet could not keep up
+local CALM_TURN = 6
+-- those who come at somebody from different sides
+local PACK = { wolf = true, ridge_wolf = true }
+-- so long before its pause is over a stalking one squares up to its target
+local SQUARE = 0.6
 -- a boss starts what goes one way only when the target is this far off its nose at most, in radians
 local AHEAD = math.rad(35)
 local SLIDE = 0.25
@@ -960,10 +966,39 @@ local function go(b: Brain, x: number, z: number, speed: number, s: Sense, dt: n
 	end
 	b.x += s.pushX * dt
 	b.z += s.pushZ * dt
-	b.yaw = turned(b.yaw, face or Enemy.facing(x, z), (b.data.turn or TURN) * dt)
+	b.yaw = turned(b.yaw, face or Enemy.facing(x, z), math.min(b.data.turn or TURN, CALM_TURN) * dt)
 end
 
 Enemy.go = go
+
+-- circles the one it fights without ever stepping sideways: it walks the way its body points, offset (degrees) from the
+-- target, wider when it is close. Shortly before its pause ends it comes round to face him
+local function stalk(
+	b: Brain,
+	s: Sense,
+	dx: number,
+	dz: number,
+	way: number,
+	offset: number,
+	speed: number,
+	now: number,
+	dt: number
+)
+	local toward = Enemy.facing(dx, dz)
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if math.abs(now - b.rest) < SQUARE then
+		if distance > b.data.radius + 3 then
+			go(b, dx, dz, speed * 0.5, s, dt, toward)
+		else
+			go(b, -dz * way, dx * way, speed * 0.5, s, dt, toward)
+		end
+		return
+	end
+	local close = if distance < b.data.hold * 0.7 then 1.5 else 1
+	local heading = toward - way * math.rad(math.min(offset * close, 110))
+	local fx, fz = Enemy.look(b.yaw)
+	go(b, fx, fz, speed, s, dt, heading)
+end
 
 function Enemy.turn(b: Brain, yaw: number, dt: number)
 	b.yaw = turned(b.yaw, yaw, (b.data.turn or TURN) * dt)
@@ -1101,35 +1136,49 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 			go(b, -dx, -dz, speed, s, dt, toward)
 		elseif way == "stand" then
 			go(b, 0, 0, 0, s, dt, toward)
+		elseif row.waits.arc then
+			stalk(b, s, dx, dz, side, row.waits.arc, speed, now, dt)
 		else
 			go(b, -dz * side, dx * side, speed, s, dt, toward)
 		end
 		return
 	end
 	if b.data.boss then
-		-- it does not dance: it comes closer, turns, and gives way only when it would rather fight from further off
+		-- it comes closer, prowls round, and gives way only when it would rather fight from further off
 		local hold = b.data.hold
 		if distance > hold + 1 then
 			go(b, dx, dz, if distance > hold + 14 then b.data.run else b.data.walk, s, dt)
-		elseif distance < hold * 0.4 and hold > 12 then
-			go(b, -dx, -dz, b.data.walk, s, dt, toward)
+		elseif distance < (b.data.keeps or if hold > 12 then hold * 0.4 else 0) then
+			go(b, -dx, -dz, b.data.walk * (if b.data.keeps then 1.4 else 1), s, dt, toward)
 		else
-			go(b, 0, 0, 0, s, dt, toward)
+			local way = if (b.id + now // 4) % 2 == 0 then 1 else -1
+			stalk(b, s, dx, dz, way, 65, b.data.walk * 0.7, now, dt)
 		end
 		return
 	end
 	local want = spacing(b, now)
 	if distance > want + 1 then
-		go(b, dx, dz, if distance > want + 4 then b.data.run else b.data.walk * 1.5, s, dt)
+		go(b, dx, dz, if distance > want + 4 then b.data.run else b.data.walk * 1.2, s, dt)
 	elseif want == b.data.hold and distance < want - 3 then
 		go(b, -dx, -dz, b.data.walk, s, dt, toward)
-	elseif want == b.data.hold then
-		-- waits in a circle, half of them each way, so they come from more than one side
+	else
+		-- never planted: it waits in a circle, half of them each way, so they come from more than one side
 		local turns = if duel then now // duel.circle else 0
 		local way = if (b.id + turns) % 2 == 0 then 1 else -1
-		go(b, -dz * way, dx * way, b.data.walk * (if duel then 1 else 0.7), s, dt, toward)
-	else
-		go(b, 0, 0, 0, s, dt, toward)
+		local speed = b.data.walk * (if duel then 1 else 0.9)
+		if PACK[b.kind] then
+			-- each of a pack has its own side of the target and makes for it the short way round, with a quick hop now
+			-- and then
+			local slot = b.id * 2.399963
+			local off = (slot - math.atan2(-dz, -dx) + math.pi) % (2 * math.pi) - math.pi
+			way = if math.abs(off) > 0.35
+				then (if off > 0 then -1 else 1)
+				else (if (now // 1.2 + b.id) % 2 == 0 then 1 else -1)
+			if (now + b.id * 0.7) % 3.2 < 0.3 then
+				speed = b.data.walk * 2.6
+			end
+		end
+		go(b, -dz * way, dx * way, speed, s, dt, toward)
 	end
 end
 
@@ -1284,10 +1333,14 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 	end
 	if t >= attack.duration then
 		become(b, "chase", now)
-		b.rest = now + b.breath[1] + b.breath[2] * s.roll()
 		local row = (b.data :: any).fight
-		if row and b.memory then
-			b.rest += BossFight.pause(row, b.memory, b.phase or 1, now, s.roll)
+		if row and b.memory and row.walk > 0 then
+			b.rest = now + BossFight.breathe(row, b.memory, b.phase or 1, now, s.roll)
+		else
+			b.rest = now + b.breath[1] + b.breath[2] * s.roll()
+			if row and b.memory then
+				b.rest += BossFight.pause(row, b.memory, b.phase or 1, now, s.roll)
+			end
 		end
 	end
 end

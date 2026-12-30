@@ -375,6 +375,18 @@ local Creatures: { [string]: Creature } = {
 			glow = 140113338598433,
 		},
 	},
+	cloister_oni_v2 = {
+		name = "Cloister Oni",
+		stand = 3.45,
+		model = 132148672257819,
+		maps = {
+			color = 107971456793001,
+			normal = 80684063495406,
+			roughness = 82196553621379,
+			metalness = 112619980238813,
+			glow = 126284570481327,
+		},
+	},
 	wendigo_new = {
 		name = "Wild Wendigo",
 		stand = 3.0,
@@ -384,6 +396,18 @@ local Creatures: { [string]: Creature } = {
 			normal = 90834100343034,
 			roughness = 91698441667218,
 			metalness = 124185501907458,
+		},
+	},
+	wendigo_v2 = {
+		name = "Wendigo",
+		stand = 3.4,
+		model = 75087529967882,
+		maps = {
+			color = 112665166113429,
+			normal = 122791189593172,
+			roughness = 121686081988432,
+			metalness = 89741461311255,
+			glow = 80075413260222,
 		},
 	},
 }

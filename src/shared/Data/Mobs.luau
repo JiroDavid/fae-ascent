@@ -67,6 +67,8 @@ export type Attack = {
 	armour: boolean?,
 	-- nothing is drawn on the ground: the pose and a glint on the blade say it
 	plain: boolean?,
+	-- roots break along its mark when it lands (client/RootLane)
+	roots: boolean?,
 	-- only bosses use the rest, see Data/Bosses
 	zones: Zones?,
 	-- a wave that runs out over the ground from the first blow on: jump it or roll through it
@@ -138,6 +140,8 @@ export type Mob = {
 	leash: number,
 	-- where it waits for its turn to attack
 	hold: number,
+	-- nearer than this it gives way, whatever hold says
+	keeps: number?,
 	tough: Toughness,
 	attacks: { [string]: Attack },
 	duel: Duel?,
@@ -1300,6 +1304,7 @@ local Mobs: { [string]: Mob } = {
 		hold = 15,
 		tough = { poise = 240, guard = 8, breaks = "kneel", kneel = 4, pull = 1, stun = 1 },
 		attacks = {
+			-- roots: they break along the whole of the lane or ring when it lands (client/RootLane), drawing only
 			lash = {
 				style = "melee",
 				from = 0,
@@ -1312,6 +1317,7 @@ local Mobs: { [string]: Mob } = {
 				damage = 1,
 				blow = "light",
 				shape = { kind = "strip", length = 30, half = 2.2 },
+				roots = true,
 				weight = 4,
 			},
 			fan = {
@@ -1326,6 +1332,7 @@ local Mobs: { [string]: Mob } = {
 				damage = 1.2,
 				blow = "light",
 				shape = { kind = "strip", length = 30, half = 2.2, angles = { -36, 0, 36 } },
+				roots = true,
 				weight = 3,
 			},
 			coil = {
@@ -1340,6 +1347,7 @@ local Mobs: { [string]: Mob } = {
 				damage = 1.6,
 				blow = "heavy",
 				shape = { kind = "ring", inner = 7.5, radius = 25 },
+				roots = true,
 				armour = true,
 				weight = 3,
 			},
@@ -1573,9 +1581,9 @@ Mobs.drowned_toll = BossFight.mob(BossFights.drowned_toll, {
 	drop = "toll_bronze",
 	respawn = 600,
 	orbs = { health = 12, mana = 12 },
-	sight = 36,
-	keep = 70,
-	leash = 80,
+	sight = 70,
+	keep = 100,
+	leash = 110,
 })
 Mobs.red_cradle = BossFight.mob(BossFights.red_cradle, {
 	xp = 800,
@@ -1688,13 +1696,21 @@ Mobs.thorn_golem_new = newGolem
 
 -- the slime built again (art/mobs/mire_slime.py): the old one's life and blows, and it spits. The clips are timed to
 -- these rows, the flat slam is the old quake
-local function mireSlime(name: string, stand: number, radius: number, height: number): Mob
+local function mireSlime(name: string, stand: number, radius: number, height: number, wide: number): Mob
 	local mob: any = table.clone(Mobs.slime)
 	mob.name, mob.stand, mob.radius, mob.height = name, stand, radius, height
+	-- the slime's blows at the slime's times, reaching as far as this much bigger body does
+	local bump: any = table.clone(Mobs.slime.attacks.bump)
+	bump.to, bump.shape = 5 * wide, { kind = "circle", ahead = 1.5 * wide, radius = 3.4 * wide }
+	local pounce: any = table.clone(Mobs.slime.attacks.pounce)
+	pounce.from, pounce.to, pounce.shape = 7 * wide, 14 * wide, { kind = "circle", ahead = 0, radius = 4 * wide }
+	pounce.travel = { from = pounce.travel.from, to = pounce.travel.to, distance = 14 * wide }
+	local slam: any = table.clone(Mobs.slime.attacks.quake)
+	slam.to, slam.shape = 5 * wide, { kind = "circle", ahead = 0, radius = 6.5 * wide }
 	mob.attacks = {
-		bump = Mobs.slime.attacks.bump,
-		pounce = Mobs.slime.attacks.pounce,
-		slam = Mobs.slime.attacks.quake,
+		bump = bump,
+		pounce = pounce,
+		slam = slam,
 		spit = {
 			style = "ranged",
 			from = 9,
@@ -1714,23 +1730,156 @@ local function mireSlime(name: string, stand: number, radius: number, height: nu
 	return mob
 end
 
-Mobs.mire_slime = mireSlime("Mire Slime", 0.78, 1.3, 1.7)
-Mobs.mire_slime_big = mireSlime("Great Mire Slime", 1.3, 2.1, 2.8)
+Mobs.mire_slime = mireSlime("Mire Slime", 1.43, 2.4, 3.2, 1.2)
+Mobs.mire_slime_big = mireSlime("Great Mire Slime", 2.47, 4.1, 5.5, 1.55)
 
--- the oni built again (art/mobs/cloister_oni.py): the old one's life and blows, and a smash it holds back
+-- the oni built again (art/mobs/cloister_oni_v2.py): the old one's life, its own blows (art/mobs/clips_cloister_oni_v2.py)
 local newOni: any = table.clone(Mobs.oni)
-newOni.name, newOni.stand = "Cloister Oni", 3.6
-newOni.attacks = table.clone(newOni.attacks)
-local held = table.clone(newOni.attacks.slam)
-held.track, held.release, held.hits, held.duration, held.cooldown, held.weight = 1.2, 1.47, { 1.6 }, 2.9, 11, 1
--- only the one smash throws
-held.knock = nil
-newOni.attacks.hold = held
+newOni.name, newOni.stand = "Cloister Oni", 3.45
+newOni.attacks = {
+	swing = {
+		style = "melee",
+		from = 0,
+		to = 10,
+		track = 0.45,
+		release = 0.57,
+		hits = { 0.72 },
+		duration = 1.6,
+		cooldown = 1.4,
+		damage = 1,
+		blow = "light",
+		shape = { kind = "cone", radius = 11, half = 80 },
+		travel = { from = 0.52, to = 0.76, distance = 3.5 },
+		weight = 3,
+	},
+	rend = {
+		style = "melee",
+		from = 0,
+		to = 11,
+		track = 0.55,
+		release = 0.6,
+		hits = { 0.76, 1.48 },
+		duration = 2.45,
+		cooldown = 6,
+		damage = 1.1,
+		blow = "heavy",
+		shape = { kind = "cone", radius = 10.5, half = 70 },
+		travel = {
+			from = 0.56,
+			to = 1.5,
+			distance = 7,
+			steps = { { from = 0.56, to = 0.8, share = 0.5 }, { from = 1.24, to = 1.5, share = 0.5 } },
+		},
+		armour = true,
+		weight = 1,
+	},
+	slam = {
+		style = "melee",
+		from = 0,
+		to = 11,
+		track = 0.8,
+		release = 0.98,
+		hits = { 1.12 },
+		duration = 2.4,
+		cooldown = 7,
+		damage = 1.8,
+		blow = "heavy",
+		knock = true,
+		shape = { kind = "circle", ahead = 8, radius = 5 },
+		travel = { from = 0.88, to = 1.14, distance = 3.5 },
+		armour = true,
+		weight = 2,
+	},
+	hold = {
+		style = "melee",
+		from = 0,
+		to = 11,
+		track = 1.2,
+		release = 1.48,
+		late = true,
+		hits = { 1.63 },
+		duration = 3.0,
+		cooldown = 11,
+		damage = 1.8,
+		blow = "heavy",
+		shape = { kind = "circle", ahead = 8, radius = 5 },
+		travel = { from = 1.4, to = 1.65, distance = 4 },
+		armour = true,
+		weight = 1,
+	},
+	leap = {
+		style = "leap",
+		from = 12,
+		to = 26,
+		track = 0.7,
+		release = 0.74,
+		hits = { 1.45 },
+		duration = 2.8,
+		cooldown = 9,
+		damage = 1.8,
+		blow = "heavy",
+		shape = { kind = "circle", ahead = 7, radius = 6 },
+		travel = { from = 0.74, to = 1.45, distance = 18 },
+		armour = true,
+		weight = 2,
+	},
+	charge = {
+		style = "charge",
+		from = 14,
+		to = 34,
+		track = 0.75,
+		release = 0.9,
+		hits = {},
+		duration = 2.7,
+		cooldown = 10,
+		damage = 1.6,
+		blow = "heavy",
+		shape = { kind = "circle", ahead = 0, radius = 3.6 },
+		travel = { from = 0.9, to = 1.75, distance = 42 },
+		sweep = { from = 0.9, to = 1.75, radius = 3.6 },
+		armour = true,
+		weight = 2,
+	},
+}
 Mobs.cloister_oni = newOni
 
 -- the witch built again (art/mobs/bramble_witch_new.py): the same life and blows
 local newWitch = table.clone(Mobs.bramble_witch)
 newWitch.height = 8.8
+-- she floats (art/mobs/clips_bramble_witch_new.py), and her areas are wider with a longer warning each
+newWitch.attacks = table.clone(newWitch.attacks)
+local function wider(name: string, over: { [string]: any })
+	local row: any = table.clone(newWitch.attacks[name])
+	for key, value in over do
+		row[key] = value
+	end
+	newWitch.attacks[name] = row
+end
+wider("thorns", {
+	to = 14,
+	release = 0.87,
+	hits = { 1.0 },
+	duration = 1.98,
+	shape = { kind = "circle", ahead = 0, radius = 11 },
+})
+wider("vault", {
+	release = 1.2,
+	hits = { 1.75 },
+	duration = 2.9,
+	shape = { kind = "circle", ahead = 1.5, radius = 10 },
+	travel = { from = 1.2, to = 1.75, distance = 48 },
+})
+wider("roots", {
+	shape = { kind = "circle", ahead = 0, radius = 8 },
+	zones = { at = "players", radius = 8, warn = 1.1, count = 1, ground = "thorn" },
+})
+-- a floating caster: she holds off and glides away from whoever comes near (Rules/Enemy)
+newWitch.hold = 24
+newWitch.keeps = 18
+wider("thicket", {
+	shape = { kind = "circle", ahead = 0, radius = 7.5 },
+	zones = { at = "arena", radius = 7.5, warn = 1.5, count = 12, stay = 7, ground = "thorn" },
+})
 Mobs.bramble_witch_new = newWitch
 
 -- The Assayer and the clerks it calls (Data/BossFights, docs/combat/ASSAYER.md)
@@ -1823,9 +1972,16 @@ Mobs.slagback = BossFight.mob(BossFights.slagback, {
 -- the wolf and the spitter built again (art/mobs/ridge_wolf.py, briar_lurker.py): the old numbers on the new bodies
 local ridge: any = table.clone(Mobs.wolf)
 ridge.stand = 2.3
+-- the same spring from further off
+local ridgeLunge: any = table.clone(Mobs.wolf.attacks.lunge)
+ridgeLunge.to = ridgeLunge.to + 8
+ridgeLunge.travel = { from = ridgeLunge.travel.from, to = ridgeLunge.travel.to, distance = 25 }
+-- the same snap thrown twice as far, all four paws off the ground
+local ridgeBite: any = table.clone(Mobs.wolf.attacks.bite)
+ridgeBite.travel = { from = ridgeBite.travel.from, to = ridgeBite.travel.to, distance = 5 }
 ridge.attacks = {
-	bite = Mobs.wolf.attacks.bite,
-	lunge = Mobs.wolf.attacks.lunge,
+	bite = ridgeBite,
+	lunge = ridgeLunge,
 	-- one snap, and the second while you answer the first
 	double = {
 		style = "melee",

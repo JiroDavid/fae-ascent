@@ -33,6 +33,8 @@ local remote: RemoteEvent
 local running: { [Player]: boolean } = {}
 -- handed in by the server script, only a place with combat has one
 local MobService: any
+-- the same: Services/TrainingService with Features.TrainingMode
+local TrainingService: any
 local skipped: { [Player]: boolean } = {}
 
 -- a frame as Data/TowerGate has it: at the foot of the gate, looking out of its front
@@ -109,6 +111,26 @@ local function finish(player: Player)
 	PlayerData.changed(player)
 end
 
+-- the first job is in his save by now. With Features.TrainingMode he is off to his homeland before Pip sends him out
+local function onward(player: Player, how: "done" | "left", gate: CFrame, lab: boolean)
+	-- in the lab the training is asked for on its own (workspace.LabTraining)
+	local plan = if TrainingService and not lab then TrainingService.plan(player, false) else nil
+	if not plan then
+		remote:FireClient(player, how, gate)
+		return
+	end
+	player:SetAttribute("Opening", nil)
+	remote:FireClient(player, "away", gate, if how == "left" then 1 else 0)
+	task.wait(Opening.AWAY)
+	if player.Parent ~= Players then
+		return
+	end
+	TrainingService.run(player, plan)
+	if player.Parent == Players then
+		remote:FireClient(player, "back", gate)
+	end
+end
+
 local function duel(player: Player, gate: CFrame, lab: boolean)
 	local char, root, hum = parts(player)
 	local profile = PlayerData.get(player)
@@ -169,8 +191,8 @@ local function duel(player: Player, gate: CFrame, lab: boolean)
 	if player.Parent ~= Players or foe.Health > 0 then
 		MobService.remove(model)
 		if player.Parent == Players then
-			remote:FireClient(player, "left", gate)
 			finish(player)
+			onward(player, "left", gate, lab)
 		end
 		return
 	end
@@ -196,7 +218,7 @@ local function duel(player: Player, gate: CFrame, lab: boolean)
 	if player.Parent == Players then
 		finish(player)
 		AnalyticsLog.step(player, "opening shown")
-		remote:FireClient(player, "done", gate)
+		onward(player, "done", gate, lab)
 	end
 end
 
@@ -237,8 +259,8 @@ local function watch(player: Player)
 	end
 end
 
-function OpeningService.start(mobs: any)
-	MobService = mobs
+function OpeningService.start(mobs: any, training: any)
+	MobService, TrainingService = mobs, training
 	remote = Net.event("Opening")
 	remote.OnServerEvent:Connect(function(player: Player)
 		if skipped[player] == false then

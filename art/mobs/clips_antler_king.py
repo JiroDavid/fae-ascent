@@ -43,7 +43,7 @@ ATTACKS = {
     "leap": dict(label="Leap", style="leap", phase=1, warn=0.85, release=0.85, hits=(1.55,), duration=3.10, track=0.70,
                  damage=1.6, blow="heavy", shape='{ kind = "circle", ahead = 3, radius = 7 }', reach=10, arc=360, to=48, cooldown=10, weight=3,
                  recovery=1.55, parry="no", block="no", dodge="roll off the landing", jump="yes, the ring that runs out",
-                 travel=(0.85, 1.55, 38), wave=(30, 36)),
+                 travel=(0.85, 1.55, 46), wave=(30, 36)),
     "charge_turn": dict(label="Charge, turning once", style="charge", phase=2, warn=0.90, release=0.90, hits=(), duration=5.00, track=0.80,
                         damage=1.4, blow="heavy", shape='{ kind = "strip", length = 56, half = 3.5 }', reach=56, arc=0, to=60, cooldown=12, weight=4,
                         recovery=1.10, parry="no", block="no", dodge="dodge sideways, twice", jump="no",
@@ -52,8 +52,14 @@ ATTACKS = {
                    damage=1.0, blow="heavy", shape='{ kind = "cone", radius = 14, half = 80 }', reach=14, arc=160, to=12, cooldown=7, weight=4,
                    recovery=1.35, parry="yes, both", block="yes", dodge="roll back, the second comes late", jump="yes"),
 }
+# bounds: (from, to, studs) the server carries him during a blow (Data/BossFights), all four hooves off the ground.
+# slides: the same, but on braced hooves
+for name, bounds in (("sweep", [(.60, .90, 9)]), ("feint", [(.85, 1.10, 9)]), ("rear", [(.85, 1.08, 6), (1.45, 1.74, 6)]),
+                     ("kick", [(.70, 1.00, -7)]), ("thrash", [(.45, .70, 7), (1.25, 1.52, 7)])):
+    ATTACKS[name]["bounds"] = bounds
+ATTACKS["charge"]["slides"] = [(2.40, 2.80, 8)]
 TURN = 40.0         # degrees a second the server turns him, the turn clips are drawn for it
-STRIDE = {"walk": 5.0, "run": 7.6}
+STRIDE = {"walk": 5.0, "run": 16.0}
 
 
 def lerp(a, b, w):
@@ -66,13 +72,23 @@ class Clip(fourleg.Clip):
         self.other = PAWS + ("ride", "rf", "rb", "kf")
         self.knelt = []
         self.props, self.turns, self.planted = True, 0.0, {p: (0.0, 0.0, 0.0, 0.0, 0.0) for p in PAWS}
+        self.bounds = []
         self.stood = {p: 0 for p in PAWS}
         for p in PAWS:
             self.keys[p] = [(0, "linear", self.planted[p])]
 
     def value(self, name, f):
         got = Loose.value(self, name, f)
-        return (tuple(got) + (0, 0, 0, 0, 0))[:5] if name in PAWS else got
+        up = 0.0
+        for first, last, _ in self.bounds:
+            u = (f / 60 - first) / (last - first)
+            up = max(up, sin(pi * u) if 0 < u < 1 else 0.0)
+        if name == "at" and up:
+            return (got[0], got[1] + .7 * up, got[2])
+        if name not in PAWS:
+            return got
+        x, z, lift, heel, yaw = (tuple(got) + (0, 0, 0, 0, 0))[:5]
+        return (x, z, lift + 1.5 * up, heel + 25 * up, yaw)
 
     def put(self, paw, first, last, x, z, lift=1.0, heel=30, yaw=0.0, ease="inout"):
         """Pick a hoof up at first and set it down at x, z at last. It does not move in between steps."""
@@ -245,16 +261,15 @@ def gaits(m):
                      Head=(2 - 7.0 * sin(2 * t + 1.1), 10 * sin(t - .5), 4.0 * sin(t - .7)), Jaw=(-3 - 3 * max(0, sin(2 * t)), 0, 0), Tail=(4, 14 * sin(t - .8), 0), **feet)
     m.clip("walk", 72, walk).stride = STRIDE["walk"]
 
-    def trot(f, n=44):
+    def gallop(f, n=44):
         p = f / n
-        t = 2 * pi * p
+        g = cos(2 * pi * (p - .85))      # 1: gathered, hinds under the chest; -1: stretched
         s = STRIDE["run"]
-        # diagonal pairs with a moment off the ground, knees high like a moose
-        feet = {"BL": step(p, s, .40, 1.3, 46), "FR": step(p, s, .40, 1.9, 80), "BR": step(p - .5, s, .40, 1.3, 46), "FL": step(p - .5, s, .40, 1.9, 80)}
-        up = -cos(2 * t - 2 * pi * .40)
-        return stand(at=(.12 * sin(t), -.72 + .45 * up, 0), Root=(3.6 * sin(2 * t + .5), 0, 2.6 * sin(t)), Spine=(4.4 * sin(2 * t - .6), 0, -3.6 * sin(t)),
-                     Neck=(-2 + 8 * sin(2 * t - 1.6), 0, 1.6 * sin(t)), Head=(4 - 6.5 * sin(2 * t - 2.3), 0, -1.6 * sin(t)), Jaw=(-5, 0, 0), Tail=(-18, 4 * sin(t), 0), **feet)
-    m.clip("run", 44, trot).stride = STRIDE["run"]
+        feet = {paw: step(p - o, s, .20, lift, heel, front=z) for paw, o, lift, heel, z in
+                (("BL", .02, 1.9, 50, -.7), ("BR", .14, 1.9, 50, -.7), ("FL", .45, 2.8, 78, .1), ("FR", .57, 2.8, 78, .1))}
+        return stand(at=(0, -1.15 + .65 * cos(4 * pi * (p - .42)) + .15 * g, .25 * g), Root=(10 * g - 1, 0, 2.5 * sin(2 * pi * p)), Spine=(-15 * g, 0, -2.5 * sin(2 * pi * p)),
+                     Neck=(-16 + 11 * g, 0, 2 * sin(2 * pi * p)), Head=(-5 - 6 * g, 0, 3), Jaw=(-9 - 4 * g, 0, 0), Tail=(-26 + 16 * g, 5 * sin(2 * pi * p), 0), **feet)
+    m.clip("run", 44, gallop).stride = STRIDE["run"]
 
     for name, sign in (("turn_left", 1), ("turn_right", -1)):
         n = 96
@@ -450,6 +465,7 @@ def attacks(m):
         a = ATTACKS[name]
         n = round(a["duration"] * 60)
         c = m.clip("attack_" + name, n)
+        c.bounds = a.get("bounds", [])
         beats(c, a)
         c.key(0, **stand())
         return c, n, lambda t: round(t * 60)
@@ -668,6 +684,7 @@ def attacks(m):
     c.key(F(2.20), "inout", rf=(1, 0, 0))
     pivot = stand(at=(0, -1.0, .9), Root=(24, 24, 6), Spine=(4, 18, 4), Neck=(-12, 34, 8), Head=(-10, 26, 14), Jaw=(-24, 0, 0), Tail=(20, 0, 0))
     c.key(F(2.38), "inout", **pivot, FL=(-.2, .8, 2.2, 70, 0), FR=(.2, .3, 2.7, 62, 0))
+    c.bounds = [(2.36, 2.68, 0)]
     c.key(F(2.52), "linear", rf=(1, 0, 0))
     c.key(F(2.64), "linear", FL=(-.6, -.4, 1.0, 20, 0), FR=(.5, .1, 1.0, 20, 0), rf=(0, 0, 0))
     c.key(F(2.70), "in", **ready, FL=(-.6, -.4, 0, 0, 0), FR=(.5, .1, 0, 0, 0), rf=(0, 0, 0))
@@ -701,8 +718,8 @@ def attacks(m):
           FL=(-.2, .5, 2.6, 75, 0), FR=(.2, .2, 3.0, 70, 0))
     c.key(F(.88), "linear", FL=(c.planted["FL"][0], c.planted["FL"][1], .8, 30, 0), FR=(c.planted["FR"][0], c.planted["FR"][1], .8, 30, 0), rf=(0, 0, 0))
     c.key(F(.95), "linear", rf=(1, 0, 0))
-    hold(c, "BL", F(.85), F(.93), c.planted["BL"], 0)
-    hold(c, "BR", F(.85), F(.93), c.planted["BR"], 0)
+    hold(c, "BL", F(.85), F(.91), c.planted["BL"], 0)
+    hold(c, "BR", F(.85), F(.91), c.planted["BR"], 0)
     c.key(F(.98), "linear", rb=(0, 0, 0), BL=(-.3, 1.2, 1.0, 55, 0), BR=(.3, 1.4, 1.0, 55, 0))
     c.key(F(1.06), "linear", rb=(1, 0, 0))
     c.key(F(1.20), "out", **stand(at=(0, 4.2, 0), Root=(7, 0, 0), Neck=(-4, 0, 0), Head=(-10, 0, 0), Jaw=(-30, 0, 0), Tail=(16, 0, 0)),
@@ -712,8 +729,8 @@ def attacks(m):
     c.key(F(1.42), "linear", rf=(1, 0, 0))
     fl, fr = (-.55, -1.7, 0, 0, 0), (.55, -1.5, 0, 0, 0)
     c.key(F(1.49), "linear", rf=(0, 0, 0), FL=(fl[0], fl[1], .8, 8, 0), FR=(fr[0], fr[1], .8, 8, 0))
-    hold(c, "FL", F(1.53), F(1.56), fl, 38)
-    hold(c, "FR", F(1.53), F(1.56), fr, 38)
+    hold(c, "FL", F(1.53), F(1.56), fl, 46)
+    hold(c, "FR", F(1.53), F(1.56), fr, 46)
     impact = stand(at=(0, -1.9, -.9), Root=(-9, 0, 0), Spine=(-8, 0, 0), Neck=(-30, 0, 8), Head=(-8, 0, 18), Jaw=(-34, 0, 0), Tail=(30, 0, 0))
     c.key(F(1.55), "linear", **impact)
     c.key(F(1.60), "linear", rb=(1, 0, 0))
@@ -754,3 +771,14 @@ def make(joints):
         for name in c.keys:
             c.keys[name].sort(key=lambda k: k[0])
     return m, m.clips
+
+
+def build():
+    """For clip_strip.py: the rig card, the skeleton and the clips as the game stores them."""
+    import json
+
+    import king
+    with open(king.RIG) as f:
+        card = json.load(f)
+    skeleton, _, out = king.build()
+    return card, skeleton, out

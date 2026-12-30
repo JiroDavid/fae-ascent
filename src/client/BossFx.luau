@@ -17,6 +17,9 @@ local Rules = require(Shared.Rules.BossFx)
 local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local SpellFx = require(script.Parent:WaitForChild("SpellFx"))
+local ShadowFx = require(script.Parent:WaitForChild("ShadowFx"))
+local GiantFx = require(script.Parent:WaitForChild("GiantFx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 local player = Players.LocalPlayer
@@ -46,6 +49,9 @@ type Limb = {
 }
 type Heated = { part: BasePart, color: Color3, strength: number?, applied: number }
 type Body = {
+	id: number,
+	marks: { [string]: number },
+	black: boolean?,
 	kind: string,
 	spec: BossFxData.Creature,
 	body: any,
@@ -911,12 +917,50 @@ local function slam(body: Body, attack: BossFxData.Attack?)
 	end
 end
 
+-- the moments of a creature whose spells fill their area
+local function spell(body: Body, event: Rules.Event)
+	local name = event.attack or string.match(body.clip, "^attack_(.+)$") or ""
+	if name == "" and event.cue ~= "join" then
+		return
+	end
+	local forward = ahead(body)
+	forward = Vector3.new(forward.X, 0, forward.Z)
+	local cast: SpellFx.Cast = {
+		id = body.id,
+		kind = body.kind,
+		at = centre(body),
+		floor = body.floor,
+		look = if forward.Magnitude > 0.01 then forward.Unit else Vector3.new(0, 0, -1),
+		spent = body.spent,
+		parts = {},
+	}
+	-- what she casts with, for the charge at its head
+	local staff = body.body.pieces.Staff
+	if staff then
+		cast.parts[1] = staff.part
+	end
+	if event.cue == "join" then
+		SpellFx.join(cast)
+	elseif event.cue == "gather" then
+		SpellFx.gather(cast, name, body.marks.release or 0.8)
+	elseif event.cue == "release" then
+		SpellFx.release(cast, name)
+	elseif event.cue == "hit" and (event.index or 1) == 1 then
+		SpellFx.hit(cast, name)
+	end
+end
+
 local function fire(body: Body, event: Rules.Event)
 	local attack = if event.attack then body.spec.attacks[event.attack] else nil
 	if event.cue == "glint" then
 		answer(body, event, attack)
 		return
-	elseif calm() then
+	end
+	-- also with the Effects setting off: what stands in an area is how one knows it
+	if body.spec.spells then
+		spell(body, event)
+	end
+	if calm() then
 		return
 	end
 	-- after a hit the marks of the same clip belong to the same strike
@@ -962,6 +1006,13 @@ local function ribbon(body: Body, l: Limb): BladeTrail.Ribbon
 	-- Aurel's is nearly nothing
 	if body.spec.weight <= 0.3 then
 		lanes = { { at = 0.94, wide = 0.05, clear = 0.45, tone = 0, glow = 0.2, colour = main } }
+	end
+	-- the black tide: an ink core with a cold blue violet edge at the point
+	if body.black then
+		lanes = {
+			{ at = 0.72, wide = 0.42, clear = 0.1, tone = 0, glow = 0, colour = Color3.fromRGB(10, 12, 26) },
+			{ at = 0.97, wide = 0.1, clear = 0.2, tone = 0, glow = 0.5, colour = Color3.fromRGB(122, 108, 196) },
+		}
 	end
 	local made = BladeTrail.custom(l.part, lanes, main)
 	l.ribbon, l.foot, l.point = made, nil, nil
@@ -1134,6 +1185,8 @@ function BossFx.step(m: any, now: number, dt: number)
 			drop(body)
 		end
 		body = {
+			id = m.id,
+			marks = m.marks,
 			kind = kind,
 			spec = spec,
 			body = m.body,
@@ -1152,17 +1205,48 @@ function BossFx.step(m: any, now: number, dt: number)
 			breath = now + random:NextNumber(1, 3),
 		}
 		bodies[m.id] = body
+		if spec.spells then
+			spell(body, { cue = "join" })
+		end
 	end
 	local b = body :: Body
 	local fresh = b.clip ~= m.clip or m.t < b.t - 0.1
 	local from = b.t
-	b.clip, b.t, b.floor = m.clip, m.t, m.floor
+	b.clip, b.t, b.floor, b.marks = m.clip, m.t, m.floor, m.marks
 	local camera = workspace.CurrentCamera
 	if (centre(b) - camera.CFrame.Position).Magnitude > SEEN then
 		for _, l in b.limbs do
 			shut(l)
 		end
 		return
+	end
+	if fresh and b.spec.spells and not string.match(m.clip, "^attack_") then
+		SpellFx.broken(m.id)
+	end
+	if b.spec.spells then
+		local forward = ahead(b)
+		SpellFx.float({
+			id = b.id,
+			kind = b.kind,
+			at = centre(b),
+			floor = b.floor,
+			look = Vector3.new(forward.X, 0, forward.Z),
+			spent = b.spent,
+			parts = {},
+		}, m.clip, fresh, dt)
+	end
+	if b.spec.shadow then
+		-- his second phase cuts black, so the ribbon is laid anew when it begins
+		local model = m.body.folder.Parent
+		b.black = (model ~= nil and model:GetAttribute("BossPhase") == 2) or string.match(m.clip, "2$") ~= nil
+		ShadowFx.step(m, b.spent, fresh, from, dt)
+	end
+	if b.spec.weighty then
+		GiantFx.step(m, fresh, from)
+		-- a giant's own body is hidden where its effects would be, its water is all in GiantFx
+		if b.spec.weighty == "own" then
+			return
+		end
 	end
 	limbs(b, m, if fresh then m.t else from, dt)
 	glow(b, m, dt)
@@ -1196,6 +1280,9 @@ function BossFx.forget(id: number)
 	local body = bodies[id]
 	if body then
 		drop(body)
+		SpellFx.forget(id)
+		ShadowFx.forget(id)
+		GiantFx.forget(id)
 		bodies[id] = nil
 	end
 end
