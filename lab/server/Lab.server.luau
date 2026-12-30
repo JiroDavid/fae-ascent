@@ -123,6 +123,21 @@ Net.event("LabBody").OnServerEvent:Connect(function(player: Player, kind: unknow
 	end
 end)
 
+-- the new body from the first moment on, the buttons in the panel still give the old one
+local function newBody(player: Player)
+	if player:GetAttribute("Body6") ~= nil then
+		return
+	end
+	player:SetAttribute("Body6", "lock")
+	if player.Character then
+		player:LoadCharacterAsync()
+	end
+end
+Players.PlayerAdded:Connect(newBody)
+for _, player in Players:GetPlayers() do
+	task.spawn(newBody, player)
+end
+
 -- the same light every time, or two screenshots cannot be compared
 workspace:SetAttribute("WeatherOverride", "sunny")
 workspace:SetAttribute("ClockOverride", 13)
