@@ -21,7 +21,28 @@ good looks like), `docs/combat/QUALITY_BAR.md` (the gate), `docs/combat/LESSONS.
 - A clip file stays under 180,000 characters. Do not loosen `TOLERANCE` or `PLANTED` in `art/combat/clip.py`: feet shiver.
 - Check `git status` before an export. Somebody else may have the same race open.
 
-## 1. A race's moves
+## 1. A race's moves (six block body, what players are)
+Read `docs/START_HERE.md` and `docs/combat/BLOCK_BODY.md` first. One weapon joint, arms and legs stiff, no elbows or knees.
+
+| File | Content |
+|---|---|
+| `art/combat/r6/races6/<race>_combo.py`, `_skills.py`, `_air.py` | key poses and marks (cindren's and forgekin's first clips are in `r6/moves6.py`) |
+| `art/combat/r6/races6/<race>_home.py` | weapon and stance |
+| `src/shared/Data/Clips6<Race>*.luau` | generated, never read or edited |
+| `src/shared/Data/Kits/<race>.luau` | names, numbers, key slots, timeline; it owns the times |
+| `src/client/KitFx/<race>.luau` | effects the timeline calls, `impact(at, from, heavy)` |
+
+```
+M="python3 art/combat/r6/moves6.py"
+$M --race noxling --part combo --check --gate          # exit 1 past the limits
+/mnt/e/tools/fae-py/bin/python3 art/combat/r6/moves6.py --race noxling --part combo --sheet noxling_m1_1 --views game,side --out x.jpg
+$M --race noxling --part combo --export
+~/.rokit/bin/lune run tests/run.luau
+```
+
+Then film it, pair it with a reference (`tools/pair.sh`) and hand it to the critic (`docs/combat/CRITIC.md`).
+
+### The old 15 joint clips (not for new player moves)
 Races: cindren felyn forgekin melodin noxling terran umbral undra zephyrin. Moves: `<race>_m1_1` to `_m1_4`, `_q _e _r _c _x`.
 
 | File | Content |
@@ -92,7 +113,7 @@ The contract, in short:
 - `tests/finisherpress_points.luau` is written by `python3 art/combat/surface.py <kind> --points`.
 
 ## 5. Checks that must pass
-1. The `--check` of the clip: each `!!` fixed or explained.
+1. The `--check --gate` of a block clip exits 0 (`--check` of an old kind: each `!!` fixed or explained).
 2. The sheets looked at: hit pose readable in solid black, no limb through the body, feet stand still.
 3. `~/.rokit/bin/lune run tests/run.luau`: 0 failed. Closest specs: `clips`, `kits`, `moveclips`, `pairclips`, `finisher`,
    `finisherpress`, `finishershot`, `act`, `gait` (all `tests/<name>.spec.luau`).

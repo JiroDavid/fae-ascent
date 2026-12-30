@@ -52,9 +52,9 @@ Load field 0, 0, -720. A movement course is east of the dummies (`lab/server/Cou
 One screenshot proves nothing about motion or effects.
 1. Wait at least 40 s after joining (see traps). Set the attributes, `LabClean` for a clean picture.
 2. Record with the Studio MCP `video_capture`.
-3. Make a contact sheet and look at it (the script is outside the repo, it needs ffmpeg):
-   `/mnt/e/tools/quiet-ui/sheet.sh '<windows path of the video>' <out.jpg> [fps=5] [tile=5x6] [start] [duration]`
-   For a blow use a high rate over a short stretch, for example `30 6x5 2.4 1`.
+3. Make a sheet of one event, at most 12 big tiles, and look at it: `tools/sheet.sh '<video>' <out.jpg> <start> <seconds>`
+   (a Windows path works; `CROP=w:h:x:y` cuts to the fighter, a second sheet on the hands). For a blow, 0.4 s from 4 frames
+   before contact gives every 30 fps frame. Against a reference: `tools/pair.sh`; rhythm: `tools/beat.sh`.
 4. Keep evidence in `art/out/evidence` (not in git). Say what the film shows, and "not verified" for the rest.
 
 ## Traps

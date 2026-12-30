@@ -17,8 +17,8 @@ angles, `least_roll`), `clip6.py` (Six, fist, keys), `hammer6.py`, `skills6.py`,
 
 ## Tools
     cd "/mnt/e/Roblox Games/anime-fighter/art/combat/r6"
-    P=/tmp/claude-1000/s/005083353011/scratchpad/v/bin/python3
-    $P -B moves6.py --race noxling --part combo --check            (part: combo or skills)
+    P=/mnt/e/tools/fae-py/bin/python3
+    $P -B moves6.py --race noxling --part combo --check --gate     (part: combo, skills or air; exit 1 past rule 5)
     $P -B moves6.py --race noxling --part skills --sheet noxling_q --frames 0,8,16,24,30,33,40,60 --views side,game --px 215 --fov 62 --out ../../out/work/swarm/noxling_q.jpg
     $P -B moves6.py --race noxling --part combo --export           (at the very end, writes src/shared/Data/Clips6Noxling.luau)
 Views: game (over the shoulder, what the player sees), side, front, back, left, top, threeq. LOOK at your sheets with Read

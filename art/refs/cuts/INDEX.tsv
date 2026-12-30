@@ -1,0 +1,15 @@
+# name	film	start	length	contact	crop	what to copy   (start and length in the film, contact in seconds inside the cut, - none)
+punch_jab_1	hand fight animation clean example.mp4	1	1.4	0.70	-	R6 jab: hips and whole torso go with the arm, victim's head snaps back, short white burst
+punch_heavy_1	hand fight animation clean example.mp4	4.6	1.4	0.60	-	R6 finishing punch: deep lunge, both bodies fold, smear and spark for 2 frames
+greatsword_overhead_1	/mnt/e/greatsword example.mp4	9	1.4	0.55	440:250:40:40	R6 overhead: blade far behind the head, one huge arc, lands in a low wide crouch and stays
+greatsword_overhead_2	/mnt/e/greatsword example.mp4	13.7	1.4	0.57	440:250:40:40	R6 overhead after a spin: same landing hold, trail covers the whole arc
+hammer_side_1	animation example 1.mp4	30.4	1.4	0.55	-	R6 hammer: slow pull back, head of the hammer leads the body through, big turn of the torso
+hammer_overhead_1	animation example 1.mp4	32.4	1.8	0.90	-	R6 hammer overhead: rises over the head, slams, body stays on the handle a long time
+axe_finisher_1	animation example 1.mp4	15.4	1.6	0.70	-	R6 paired hit: victim is thrown down by the blow, attacker holds low
+tsb_counter_1	tsb animations.mp4	31	1.8	0.50	-	TSB hit feedback: red screen tint, white star on the body, camera holds behind
+tsb_burst_1	tsb animations.mp4	8.6	1.6	0.35	-	TSB ultimate burst: black frames, white flash, then streaks radiating from a still body
+oriental_slash_1	/mnt/e/oriental sword mocap.mp4	3.8	1.4	0.70	-	mocap one hand slash: step in, hips first, enemy flashes white on contact
+spear_leap_1	/mnt/e/spear mocap.mp4	3	1.4	0.50	-	mocap leaping spear: whole body in the air, wide circular trail, weapon reach
+scythe_swing_1	/mnt/e/scythe mocap.mp4	187	1.4	0.70	480:360:160:0	mocap scythe: blade trails behind then overtakes, knees bend under its weight
+hammer_mocap_1	/mnt/e/hammer mocap.mp4	144.6	1.8	0.95	480:360:160:0	mocap heavy hammer: long raise and wait, fast horizontal drive, weight pulls him on
+movement_sprint_1	/mnt/e/MAX WIN ANIMATIONS.mp4	6	1.4	-	-	R6 sprint: forward lean, arms and legs in long opposite swings

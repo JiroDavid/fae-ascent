@@ -1,5 +1,7 @@
 # Making a move, from idea to playtest
 
+**Old body: the 15 joint (R15) parts of this page are not for players any more (`docs/START_HERE.md`, `BLOCK_BODY.md`). Its rules of timing, posing, kit and effects still hold.**
+
 How it all fits together is in `ARCHITECTURE.md`, what good looks like in `ANIMATION_BIBLE.md`. This page is the workflow.
 Worked example: `cindren_m1_1`, the first left click of the Cindren greatsword. Everything else is a stub that plays an old swing.
 

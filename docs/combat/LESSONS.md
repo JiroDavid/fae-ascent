@@ -2,6 +2,9 @@
 
 Both races scored 7 to 8 on still sheets. Played in the lab, the worst faults were ones no Blender sheet can show. For the next six races.
 
+Umbral and Undra were on the old 15 joint body. Players are six blocks now (`docs/START_HERE.md`): the lessons on play and effects
+hold, 16 and 17 below name tools of the old body.
+
 ## Look at it in play, early
 
 1. Play a move in the lab as soon as its clip and effect exist, before polishing it. Sheets show poses. They do not show effects, the camera, the enemy or what stays behind.
@@ -35,8 +38,8 @@ Both races scored 7 to 8 on still sheets. Played in the lab, the worst faults we
 ## Animation
 
 15. Choose the ready stance first (`stance` in the kit). Every clip starts and ends in it. Hands and blades must stand clear of the body seen from behind.
-16. Run `filmstrip.py <race> combo` before polishing single hits. The pose at `open` is where the next hit begins; its wind-up should continue that movement.
-17. Turn on `c.heels = True`. Deep lunges put the shin into the floor. If `--check` still reports more than 0.3 studs, the hips are too low: change the pose.
+16. (Old body.) Run `filmstrip.py <race> combo` before polishing single hits. The pose at `open` is where the next hit begins; its wind-up should continue that movement.
+17. (Old body.) Turn on `c.heels = True`. Deep lunges put the shin into the floor. If `--check` still reports more than 0.3 studs, the hips are too low: change the pose.
 18. Raise hips and hands together, never the hips alone, or the hands miss their places.
 19. The enemy stands behind the attacker on the screen. Small reactions are not seen; use `heavy` or `launch` on the hits that matter.
 20. Contrast between races comes from rhythm more than speed. Umbral hits in 10 to 24 frames with sharp stops. Undra takes 17 to 31 and the staff head never stops moving between hits.

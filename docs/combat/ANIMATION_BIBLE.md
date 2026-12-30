@@ -1,4 +1,5 @@
 # Animation Bible - Fae Ascent combat
+**Players and human NPCs are now six stiff blocks (`docs/START_HERE.md`): everything here about R15, elbows, knees and 15 joints is old. Timing and posing rules still hold.**
 Researched 2026-12-22. For R15 characters animated in Blender. Audience: animators, VFX builders and the reviewer agent.
 
 **Evidence labels.** [S1]... = a source in section 13. [T] = recorded in the installed Roblox skill notes (their tests and demos, not run in this game). [R] = read from this repo.

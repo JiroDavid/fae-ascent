@@ -8,3 +8,5 @@ art/out/
 *.blend1
 art/combat/out/
 __pycache__/
+art/refs/cuts/*
+!art/refs/cuts/INDEX.tsv
