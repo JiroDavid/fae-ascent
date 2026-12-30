@@ -1,10 +1,14 @@
 --!strict
--- lab only: the six block body, see client/Body6. The attribute Body6 of a player (LabBody remote) says which he gets:
+-- the six block body, see client/Body6. Everybody has "lock". In the lab the attribute Body6 of a player (LabBody remote)
+-- says which he gets:
 --   "r6"    a real R6 character. Unseen parts with the names and sizes of the R15 limbs ride on its six blocks, so
 --           armour, belts, weapons and effects that ask for a limb still find one
 --   "lock"  his R15 character, whose limbs the client holds stiff
 -- Both get a grip for each hand, an unseen part on a joint of its own, and the weapon is welded to that.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Features = require(ReplicatedStorage.Shared.Features)
 
 local SixBody = {}
 
@@ -34,6 +38,9 @@ local function unseen(name: string, size: Vector3): Part
 end
 
 function SixBody.wanted(player: Player): string?
+	if not Features.Lab then
+		return "lock"
+	end
 	local kind = player:GetAttribute("Body6")
 	return if kind == "r6" or kind == "lock" then kind else nil
 end

@@ -67,14 +67,15 @@ export type Account = {
 	seen: { [string]: boolean },
 }
 
-local MAX_LEVEL = 150
+-- of the first release, about 15 to 20 floors (Jiro, 2026-12-30)
+local MAX_LEVEL = 60
 
 local Progression = {}
 Progression.MAX_LEVEL = MAX_LEVEL
 
 function Progression.newProfile(): Profile
 	return {
-		version = 7,
+		version = 8,
 		level = 1,
 		xp = 0,
 		race = "",
@@ -151,6 +152,13 @@ function Progression.migrate(p: Profile)
 	-- race and nothing that was learned changes. The attribute points of earlier levels are there to spend
 	if p.version < 7 then
 		p.version = 7
+	end
+	-- the last level came down from 150
+	if p.version < 8 then
+		if p.level > MAX_LEVEL then
+			p.level, p.xp = MAX_LEVEL, 0
+		end
+		p.version = 8
 	end
 	SkillTree.tidy(p.skills)
 end

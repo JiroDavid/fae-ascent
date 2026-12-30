@@ -1,6 +1,6 @@
 --!strict
 -- the six block body: a torso, a head, two arms and two legs that are stiff, and the weapon on a joint of its own.
--- lab only for now. A body has it when the server gave it the attribute Body6 (server/Services/SixBody):
+-- A body has it when the server gave it the attribute Body6 (server/Services/SixBody):
 --   "r6"    a real R6 character
 --   "lock"  the R15 character, its fifteen parts held together so that they look and move like six
 -- Everything that poses bodies keeps writing fifteen joints, but into stand-ins (Body6.rig) that move nothing. Once a

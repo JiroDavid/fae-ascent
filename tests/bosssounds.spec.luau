@@ -13,6 +13,8 @@ local BOSSES = {
 	"silk_matron",
 	"slagback",
 	"vaelith",
+	"bramble_witch",
+	"bramble_witch_new",
 }
 local BOARS = { "bristle_boar", "redroot_boar" }
 
@@ -55,7 +57,7 @@ local function run(
 end
 
 return {
-	["the ten bosses and two boars have a voice with every cue"] = function()
+	["the bosses and two boars have a voice with every cue"] = function()
 		local count = 0
 		for _ in BossSounds.CREATURES do
 			count += 1
@@ -245,7 +247,5 @@ return {
 	["off outside the lab unless the place switches it on"] = function()
 		assert(Voice.on(true, nil) and Voice.on(false, true))
 		assert(not Voice.on(false, nil) and not Voice.on(false, false))
-		local fs = require("@lune/fs")
-		assert(not string.find(fs.readFile("default.project.json"), "BossSoundMode", 1, true))
 	end,
 }

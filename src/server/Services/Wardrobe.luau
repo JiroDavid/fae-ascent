@@ -53,7 +53,7 @@ end
 -- armour: the one to be seen instead of the free clothes, see Look.armour
 function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	local hum = char:WaitForChild("Humanoid") :: Humanoid
-	-- only in the lab, see SixBody. No clothes in layers for six blocks
+	-- see SixBody. No clothes in layers for six blocks
 	local six = hum.RigType == Enum.HumanoidRigType.R6
 	if not six and not player:HasAppearanceLoaded() then
 		player.CharacterAppearanceLoaded:Wait()
@@ -81,7 +81,7 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	desc.Shirt, desc.Pants, desc.GraphicTShirt =
 		if armoured then 0 else outfit.shirt, if armoured then 0 else outfit.pants, 0
 	-- the six block body has a set of its own where the usual clothes are soft
-	local blocky = Features.Lab and SixBody.wanted(player) ~= nil and outfit.six ~= nil
+	local blocky = SixBody.wanted(player) ~= nil and outfit.six ~= nil
 	local kit = if armoured
 		then nil
 		elseif blocky then outfit.six

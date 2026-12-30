@@ -114,10 +114,12 @@ return {
 		assert(SkillTree.pointsSpent(state) == 0)
 		assert(next(SkillTree.new("nobody").unlocked) == nil)
 	end,
-	["one point every two levels"] = function()
+	["points come slowly up to level ten and fast from there on"] = function()
 		assert(SkillTree.pointsEarned(1) == 0)
 		assert(SkillTree.pointsEarned(2) == 1)
-		assert(SkillTree.pointsEarned(50) == 25)
+		assert(SkillTree.pointsEarned(10) == 5)
+		assert(SkillTree.pointsEarned(11) == 6)
+		assert(SkillTree.pointsEarned(60) == 75)
 	end,
 	["every race has ten attacks, fourteen masteries and a full tree"] = function()
 		local count = {}
@@ -415,7 +417,7 @@ return {
 		end
 		assert(SkillTree.canUnlock(state, RACE, 150, "cindren_heart_of_the_first_fire"))
 	end,
-	["level 50 forces a choice but level 150 does not"] = function()
+	["half way up forces a choice but the last level does not"] = function()
 		local early, total = 0, 0
 		for _, skill in Skills do
 			if skill.race == RACE then
@@ -423,8 +425,8 @@ return {
 				early += if skill.rank <= 5 then skill.cost else 0
 			end
 		end
-		assert(early > SkillTree.pointsEarned(50))
-		assert(total <= SkillTree.pointsEarned(150))
+		assert(early > SkillTree.pointsEarned(25), `{early}`)
+		assert(total <= SkillTree.pointsEarned(Progression.MAX_LEVEL))
 	end,
 	["respec returns every point, clears the bar and keeps the rank"] = function()
 		local state = at(2)

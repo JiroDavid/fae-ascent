@@ -20,7 +20,7 @@ local ORDER = { "Q", "E", "R", "C" }
 -- the ultimate of a race has a key of its own and nothing else may sit on it
 local ULTIMATE = "X"
 local SLOTS: { [string]: boolean } = { Q = true, E = true, R = true, C = true, X = true }
-local LEVELS_PER_POINT = 2
+local LEVELS_PER_POINT, EARLY = 2, 10
 
 local skillOfMove: { [string]: string } = {}
 for id, skill in Skills do
@@ -69,7 +69,8 @@ function SkillTree.new(race: string): State
 end
 
 function SkillTree.pointsEarned(level: number): number
-	return math.floor(level / LEVELS_PER_POINT)
+	-- slow while one learns to play, then fast enough that the last level pays for the whole tree
+	return math.floor(math.min(level, EARLY) / LEVELS_PER_POINT) + math.floor(math.max(level - EARLY, 0) * 7 / 5)
 end
 
 function SkillTree.pointsSpent(state: State): number

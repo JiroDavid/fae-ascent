@@ -278,9 +278,7 @@ function dress(player: Player, char: Model)
 		-- the thing on the belt makes room for it
 		char:SetAttribute("Belt", nil)
 	end
-	if Features.Lab then
-		SixBody.fit(char, SixBody.wanted(player))
-	end
+	SixBody.fit(char, SixBody.wanted(player))
 	Wardrobe.apply(player, char, if armour ~= "" then armour else nil)
 	busy[player] = nil
 	disarm(char)
