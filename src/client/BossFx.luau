@@ -598,7 +598,8 @@ local function centre(body: Body): Vector3
 		return at
 	end
 	local _, first: any = next(body.body.pieces)
-	return first.part.Position
+	-- a body that has just been taken away has no parts left
+	return if first then first.part.Position else body.body.folder:GetPivot().Position
 end
 
 local function ahead(body: Body): Vector3

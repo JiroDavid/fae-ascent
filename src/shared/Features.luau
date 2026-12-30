@@ -56,6 +56,6 @@ Features.Routes = state.Routes
 Features.Arenas = state.Arenas
 Features.Book = state.Book
 Features.NpcBlocks = state.NpcBlocks
-Features.NewMobs = true
+Features.NewMobs = state.NewMobs
 
 return Features

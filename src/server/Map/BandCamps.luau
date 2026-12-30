@@ -5,8 +5,7 @@ local Mobs = require(Shared.Data.Mobs)
 local NewMobs = require(Shared.Data.NewMobs)
 local SpawnCheck = require(Shared.Rules.SpawnCheck)
 
-local TIMBER, DARK, STONE =
-	Color3.fromRGB(104, 74, 52), Color3.fromRGB(70, 50, 38), Color3.fromRGB(104, 102, 100)
+local TIMBER, DARK, STONE = Color3.fromRGB(104, 74, 52), Color3.fromRGB(70, 50, 38), Color3.fromRGB(104, 102, 100)
 -- half the width of a camp's field
 local FIELD = 28
 -- how far a camp may move off its point to find its flat ground
@@ -82,7 +81,13 @@ local BUILD: { [string]: (Instance, CFrame) -> () } = {
 		local rock = Enum.Material.Slate
 		part(parent, frame * CFrame.new(0, 2.2, 0) * CFrame.Angles(0.12, 0.5, 0.1), Vector3.new(6, 6, 4), STONE, rock)
 		part(parent, frame * CFrame.new(3.6, 1, 0.8) * CFrame.Angles(-0.2, 1.1, 0), Vector3.new(3, 3, 3), STONE, rock)
-		part(parent, frame * CFrame.new(-3.4, 0.7, -0.6) * CFrame.Angles(0, 0.2, 0.25), Vector3.new(2.6, 2, 3), STONE, rock)
+		part(
+			parent,
+			frame * CFrame.new(-3.4, 0.7, -0.6) * CFrame.Angles(0, 0.2, 0.25),
+			Vector3.new(2.6, 2, 3),
+			STONE,
+			rock
+		)
 	end,
 	cart = function(parent, frame)
 		local wood = Enum.Material.WoodPlanks

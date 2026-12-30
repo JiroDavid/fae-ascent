@@ -143,7 +143,7 @@ function Book.reached(p: Progression.Profile, id: string): boolean
 end
 
 function Book.place(kind: string): string
-	local field = NewMobs.field(Map.hunts, kind)
+	local field = Map.hunts[kind]
 	local area = field and Map.areas[field]
 	return if area then area.name else "somewhere far off"
 end

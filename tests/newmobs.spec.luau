@@ -62,7 +62,9 @@ return {
 		assert(Features.read(storage({ NewMobs = true }) :: any).NewMobs == true)
 		assert(Features.read(storage({ LabMode = true }) :: any).NewMobs == true)
 		local project = fs.readFile("default.project.json")
-		assert(string.find(project, '"NewMobs": { "$className": "BoolValue", "$properties": { "Value": false } }', 1, true))
+		assert(
+			string.find(project, '"NewMobs": { "$className": "BoolValue", "$properties": { "Value": false } }', 1, true)
+		)
 	end,
 	["off, the main map is as it was"] = function()
 		assert(Map.areas.toll == nil and Map.hunts.boar == "woods" and Map.hunts.bristle_boar == nil)
@@ -73,15 +75,19 @@ return {
 	end,
 	["on, the new boar has the old one's field and points and the band its road"] = function()
 		local areas, hunts = on()
-		assert(areas.toll and hunts.bristle_boar == "woods" and hunts.boar == nil)
+		assert(areas.toll and hunts.bristle_boar == "woods" and hunts.boar == "woods" and hunts.bandit == "toll")
 		assert(hunts.road_cutter == "toll" and hunts.road_bowman == "toll" and hunts.band_captain == "toll")
 		local points = NewMobs.spawns(Spawns)
 		assert(points.bristle_boar == Spawns.boar and points.boar == nil and Spawns.boar ~= nil)
-		assert(NewMobs.field(hunts, "boar") == "woods" and NewMobs.field(hunts, "bandit") == "toll")
 		for kind in hunts do
-			local camped = NewMobs.counts[kind] == "bandit"
-			assert(camped or points[kind], `{kind} lives nowhere`)
+			local old = kind == "boar" or kind == "bandit"
+			assert(old or NewMobs.counts[kind] == "bandit" or points[kind], `{kind} lives nowhere`)
 		end
+		-- harder further from the start: past Boar Woods, short of the Cloister
+		local function out(area)
+			return far(area.x, area.z, Map.spawn[1], Map.spawn[2])
+		end
+		assert(out(areas.toll) > out(areas.woods) and out(areas.toll) < out(areas.cloister))
 	end,
 	["two small camps and one with the Captain, each man with a home"] = function()
 		local captains = 0
@@ -114,7 +120,7 @@ return {
 			end
 			for j = 1, i - 1 do
 				local other = NewMobs.camps[j]
-				assert(far(camp.x, camp.z, other.x, other.z) > 80, `{camp.id} and {other.id}`)
+				assert(far(camp.x, camp.z, other.x, other.z) > 90, `{camp.id} and {other.id}`)
 			end
 		end
 		for id, area in areas do

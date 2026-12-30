@@ -55,6 +55,22 @@ for i, kind in { "bramble_witch", "thorn_golem" } do
 		colour = if i == 1 then rgb(60, 66, 46) else rgb(104, 98, 88),
 	}
 end
+-- the bosses that are rows of Data/BossFights, each in a place of its own east of the plaza
+local ROW_BOSSES = {
+	antler_king = { 300, -60 },
+	hesta = { 440, -60 },
+	dust_heir = { 580, -60 },
+	silk_matron = { 300, 80 },
+	drowned_toll = { 440, 80 },
+	red_cradle = { 580, 80 },
+	aurel = { 300, 220 },
+	slagback = { 440, 220 },
+}
+for kind, at in ROW_BOSSES do
+	if Mobs[kind] then
+		SPOTS[kind] = { x = at[1], z = at[2], r = 60, count = 1, ground = M.Slate, colour = rgb(92, 90, 84) }
+	end
+end
 local LOAD = Vector3.new(0, 0, -720)
 local LOAD_R = 60
 
@@ -82,6 +98,7 @@ local function mark(kind: string, at: Vector3, radius: number, count: number): P
 end
 
 slab("Ground", Vector3.new(0, -1, -526), Vector3.new(620, 2, 540), M.Slate, rgb(112, 116, 108))
+slab("BossGround", Vector3.new(440, -1, 80), Vector3.new(420, 2, 420), M.Slate, rgb(112, 116, 108))
 slab("load", LOAD + Vector3.new(0, 0.1, 0), Vector3.new(LOAD_R * 2, 0.2, LOAD_R * 2), M.Slate, rgb(98, 100, 104))
 for kind, spot in SPOTS do
 	slab(kind, Vector3.new(spot.x, 0.1, spot.z), Vector3.new(spot.r * 2, 0.2, spot.r * 2), spot.ground, spot.colour)

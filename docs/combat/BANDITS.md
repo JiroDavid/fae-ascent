@@ -35,13 +35,14 @@ sweeps. Parry: a perfect guard at the hit. Block: a held guard. Jump: clears it.
 | Bowman `aimed` (kneels) | 0.93 | 1.00 | 2.40 | 1.17 | arrow | yes, arrow back is not needed | yes | roll or strafe | yes |
 | Bowman `volley` (two arrows high) | 0.88 | 0.95, 1.80 | 3.00 | 1.93 | rain, 5 studs round where you stood | no | no | walk out | no |
 | Bowman `swipe` | 0.42 | 0.50 | 1.70 | 0.60, hops 9 back | 4.9, front | yes | yes | back | no |
-| Captain `cleave` | 0.92, held overhead | 1.03 | 2.90 | 1.13, stuck until 1.95 | 8.1 + 2.5, narrow | yes | heavy: breaks half a guard | to the side | no |
+| Captain `cleave` | 0.92, held overhead | 1.03 | 2.90 | 1.13, stuck until 1.95 | 8.1 + 2.5, narrow | yes | half: the guard stops half as much | to the side | no |
 | Captain `sweep` | 0.75 | 0.88 | 2.50 | 1.00 | 8.4, about 200 degrees at chest height | yes | yes | under it (roll) | yes |
 | Captain `kick` | 0.48 | 0.57 | 1.50 | 0.70 | 4.7, front | no | breaks guard | back or side | no |
 | Captain `rush` (shoulder) | 0.80 | 1.10 | 2.60 | 1.33 | 4.6 + 15 travel, 2 wide | late | yes, pushed | to the side | no |
 | Captain `whistle` | 0.55 | 0.60 (no damage) | 1.80 | 1.23 | the whole band | - | - | - | - |
 
-"no" is `guard = "ignore"` on the row, "breaks" is `guard = "break"` (a perfect block still works).
+"no" is `guard = "ignore"` on the row, "breaks" is `guard = "break"`, "half" is `guard = "half"` (a perfect block still
+works with the last two).
 
 The rows are in `Data/Mobs`. Differences from the table: the rush is a charge that starts from 7 to 10 studs and
 hurts whoever it runs into; the sweep can only be jumped, not ducked.
@@ -93,4 +94,15 @@ fight for about player level of the field or two players.
 
 `Rules/Band` holds all of the above (`tests/band.spec`); `MobService` joins a man to it, asks it before an attack and
 passes on blows, deaths and what a man senses. "Off screen" is judged by where the player's body faces, the server does
-not know the camera. The warning sound off screen and running for the leash after the captain falls are not made.
+not know the camera. An attack that starts outside the
+camera has a second, higher warning (`warn_behind`, client/MobWarn). Running for the leash after the captain falls is
+not made.
+
+## In the main map
+
+Behind `Features.NewMobs` (BoolValue `ReplicatedStorage.NewMobs`, off in the main place, on in the lab). `Data/NewMobs`
+holds the field "Toll Road" (levels 6 to 8, on the way from Elderwood Dock to Wolf Ridge) and three camps off the road:
+`toll_gate` -4964 -180 (Cutter, Bowman), `toll_ford` -4876 -364 (two Cutters), `toll_house` -4932 -444 (the full
+band). `server/Map/BandCamps` builds the fire and the cover, and moves a camp up to 24 studs if its ground is not flat.
+The same switch gives Boar Woods the `bristle_boar`. Kills of the band count as `bandit`, of the Bristle Boar as `boar`.
+The templates of the models have to be in `ReplicatedStorage.Meshes.Mobs` (`tools/creature_studio.luau`).

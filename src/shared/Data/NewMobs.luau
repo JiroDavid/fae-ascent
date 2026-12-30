@@ -14,12 +14,12 @@ NewMobs.counts = {
 	band_captain = "bandit",
 } :: { [string]: string }
 
-NewMobs.area = { name = "Toll Road", x = -4760, z = -318, r = 250, levels = "6-8" }
+NewMobs.area = { name = "Toll Road", x = -4925, z = -320, r = 180, levels = "6-8" }
 
--- off the road from Elderwood Dock to Wolf Ridge, the Captain's furthest from the dock
+-- off the road from Elderwood Dock to Wolf Ridge
 export type Camp = { id: string, x: number, z: number, men: { [string]: number } }
 NewMobs.camps = {
-	{ id = "toll_gate", x = -4592, z = -192, men = { road_cutter = 1, road_bowman = 1 } },
+	{ id = "toll_gate", x = -4964, z = -180, men = { road_cutter = 1, road_bowman = 1 } },
 	{ id = "toll_ford", x = -4876, z = -364, men = { road_cutter = 2 } },
 	{ id = "toll_house", x = -4932, z = -444, men = { road_cutter = 2, road_bowman = 1, band_captain = 1 } },
 } :: { Camp }
@@ -35,14 +35,15 @@ NewMobs.cover = {
 	{ angle = 5.0, out = 17, what = "cart" },
 }
 
+-- a hunt leads to where a kind lives. The old names stay, so that whoever wants a boar or a bandit is led there too
 function NewMobs.apply(areas: { [string]: any }, hunts: { [string]: string })
 	areas.toll = table.clone(NewMobs.area)
 	for new, old in NewMobs.replaces do
-		hunts[new], hunts[old] = hunts[old], nil
+		hunts[new] = hunts[old]
 	end
 	for _, camp in NewMobs.camps do
 		for kind in camp.men do
-			hunts[kind] = "toll"
+			hunts[kind], hunts[NewMobs.counts[kind]] = "toll", "toll"
 		end
 	end
 end
@@ -54,19 +55,6 @@ function NewMobs.spawns(spawns: { [string]: { { number } } }): { [string]: { { n
 		out[new], out[old] = out[old], nil
 	end
 	return out
-end
-
--- the field for somebody who wants this kind, or one that counts as it
-function NewMobs.field(hunts: { [string]: string }, kind: string): string?
-	if hunts[kind] then
-		return hunts[kind]
-	end
-	for new, old in NewMobs.counts do
-		if old == kind and hunts[new] then
-			return hunts[new]
-		end
-	end
-	return nil
 end
 
 return NewMobs

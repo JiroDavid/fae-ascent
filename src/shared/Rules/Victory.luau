@@ -2,6 +2,7 @@
 -- what a fallen boss brought one player, for the card on his screen. The server notes what he has, pays him the way it
 -- always does and looks again: the card never decides about a reward
 local Items = require("../Data/Items")
+local Creatures = require("../Data/Creatures")
 local Mobs = require("../Data/Mobs")
 local Progression = require("./Progression")
 
@@ -63,7 +64,10 @@ function Victory.card(
 end
 
 function Victory.title(boss: string): string
-	return `The {Mobs[boss].name} has fallen`
+	-- somebody with a name of his own (Data/Creatures has what he is called besides) is not a "the"
+	local who = Creatures[boss]
+	local name = Mobs[boss].name
+	return if who and who.epithet then `{name} has fallen` else `The {name} has fallen`
 end
 
 function Victory.times(times: number): string

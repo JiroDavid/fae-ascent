@@ -1,6 +1,5 @@
 --!strict
 local Map = require("../Data/MapLayout")
-local NewMobs = require("../Data/NewMobs")
 local Quests = require("../Data/Quests")
 local Recipes = require("../Data/Recipes")
 local Items = require("../Data/Items")
@@ -27,7 +26,7 @@ end
 -- the field of the enemy the quest wants, nil while it has no place in the world yet
 local function hunt(targets: { [string]: boolean }): Target?
 	for kind, field in Map.hunts do
-		if targets[kind] or targets[NewMobs.counts[kind] or ""] then
+		if targets[kind] then
 			return area(field)
 		end
 	end

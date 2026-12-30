@@ -59,7 +59,7 @@ function SpawnMarks.check(): { Verdict }
 	local out: { Verdict } = {}
 	for kind, list in points() do
 		local data = Mobs[kind]
-		local area = Map.areas[NewMobs.field(Map.hunts, kind) or ""]
+		local area = Map.areas[Map.hunts[kind]]
 		for _, point in list do
 			local problem, y = SpawnCheck.judge(world, point[1], point[3], data, area)
 			table.insert(out, { kind = kind, x = point[1], z = point[3], y = y, problem = problem })
