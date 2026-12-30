@@ -15,7 +15,7 @@ local IDS = {
 }
 local NEW = {
 	plaster = { Enum.Material.Plaster, 10 },
-	rooftile = { Enum.Material.ClayRoofTiles, 8 },
+	rooftile = { Enum.Material.ClayRoofTiles, 16 },
 	timber = { Enum.Material.WoodPlanks, 5 },
 	ground = { Enum.Material.Ground, 10 },
 	infected = { Enum.Material.Ground, 10 },

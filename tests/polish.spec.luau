@@ -74,16 +74,16 @@ return {
 	end,
 	["the film grade never crushes the shade or piles on contrast"] = function()
 		every(function(before, after)
-			assert(lum(after.OutdoorAmbient) >= lum(before.OutdoorAmbient) - 0.01)
-			assert(after.Ambient == before.Ambient)
+			assert(lum(after.OutdoorAmbient) >= lum(before.OutdoorAmbient) * 0.78)
+			assert(lum(after.Ambient) >= lum(before.Ambient) * 0.78)
 			assert(after.ExposureCompensation >= before.ExposureCompensation - 0.04)
 			assert(after.Contrast <= math.max(before.Contrast, Film.MAX_CONTRAST) + 1e-6)
 		end)
 	end,
-	["noon is never brighter or bloomier than without the grade"] = function()
+	["noon is hardly more exposed and never bloomier than without the grade"] = function()
 		every(function(before, after, clock)
 			if clock >= 10 and clock <= 14 then
-				assert(after.ExposureCompensation <= before.ExposureCompensation)
+				assert(after.ExposureCompensation <= before.ExposureCompensation + 0.06)
 				assert(after.BloomThreshold >= before.BloomThreshold)
 				assert(after.BloomIntensity <= before.BloomIntensity + 0.01)
 			end

@@ -1,6 +1,6 @@
 # Graphics pass (2026-12-30)
 
-Client only. Nothing in the saved place changes until the texture variants are made. Not yet seen running.
+Client only, plus the material variants saved in the main place. Seen in the main game on 2026-12-30 in all four homelands; before and after pictures in art/out/review/graphics. 56 fps with, 57 without, at one spot in Moonmere.
 
 ## Switches
 | What | How |

@@ -22,6 +22,14 @@ type Key = {
 	-- studs of clear air in front of the camera before the atmosphere starts
 	start: number,
 	density: number,
+	-- times the sunlight, times the light in the shade: the gap between the two is what gives a wall its form
+	sun: number,
+	shade: number,
+	haze: number,
+	-- how far the air goes to its own light grey blue, and the horizon offset with it
+	air: number,
+	-- degrees the sun stands lower, so that noon still throws a shadow
+	low: number,
 }
 
 local rgb = Color3.fromRGB
@@ -30,7 +38,7 @@ local NIGHT: Key = {
 	at = 0,
 	exposure = 0.02,
 	contrast = -0.02,
-	saturation = 0.02,
+	saturation = -0.12,
 	warm = rgb(170, 190, 255),
 	warmK = 0.15,
 	cool = rgb(120, 140, 220),
@@ -40,6 +48,11 @@ local NIGHT: Key = {
 	threshold = 0.2,
 	start = 60,
 	density = 1.04,
+	sun = 1,
+	shade = 1,
+	haze = 0,
+	air = 0,
+	low = 0,
 }
 
 local function key(at: number, from: Key): Key
@@ -56,7 +69,7 @@ local KEYS: { Key } = {
 		at = 6.4,
 		exposure = 0,
 		contrast = 0.02,
-		saturation = 0.03,
+		saturation = -0.16,
 		warm = rgb(255, 196, 146),
 		warmK = 0.25,
 		cool = rgb(150, 164, 220),
@@ -66,36 +79,51 @@ local KEYS: { Key } = {
 		threshold = 0,
 		start = 50,
 		density = 1.12,
+		sun = 1.1,
+		shade = 0.9,
+		haze = 0.5,
+		air = 0.3,
+		low = 0,
 	},
 	{
 		at = 12.5,
-		exposure = -0.03,
-		contrast = 0.04,
-		saturation = 0.02,
-		warm = rgb(255, 236, 206),
-		warmK = 0.2,
-		cool = rgb(164, 190, 236),
-		coolK = 0.18,
+		exposure = 0.05,
+		contrast = 0.02,
+		saturation = -0.21,
+		warm = rgb(255, 222, 170),
+		warmK = 0.6,
+		cool = rgb(150, 172, 220),
+		coolK = 0.35,
 		bloom = 0,
 		bloomSize = -2,
 		threshold = 0.08,
-		start = 140,
-		density = 1.06,
+		start = 60,
+		density = 1.12,
+		sun = 1.18,
+		shade = 0.8,
+		haze = 0.85,
+		air = 0.65,
+		low = 18,
 	},
 	{
 		at = 16.8,
-		exposure = 0,
-		contrast = 0.03,
-		saturation = 0.04,
+		exposure = 0.03,
+		contrast = 0.02,
+		saturation = -0.16,
 		warm = rgb(255, 204, 140),
-		warmK = 0.3,
+		warmK = 0.45,
 		cool = rgb(146, 168, 226),
-		coolK = 0.24,
+		coolK = 0.35,
 		bloom = 0.03,
 		bloomSize = -2,
 		threshold = -0.04,
-		start = 90,
-		density = 1.1,
+		start = 55,
+		density = 1.12,
+		sun = 1.14,
+		shade = 0.84,
+		haze = 0.6,
+		air = 0.35,
+		low = 4,
 	},
 	key(19.8, NIGHT),
 }
@@ -108,11 +136,21 @@ type Zone = {
 	saturation: number,
 	start: number,
 	density: number,
+	-- times the light in the shade, for places that stand under trees or in a crater
+	lift: number?,
 }
 
 local ZONES: { [string]: Zone } = {
 	Aster = { k = 0, saturation = 0, start = 1, density = 1 },
-	Forge = { warm = rgb(255, 170, 108), cool = rgb(150, 132, 170), k = 0.5, saturation = 0, start = 0.8, density = 1 },
+	Forge = {
+		warm = rgb(255, 170, 108),
+		cool = rgb(150, 132, 170),
+		k = 0.5,
+		saturation = 0,
+		start = 0.8,
+		density = 1,
+		lift = 1.35,
+	},
 	Elder = {
 		warm = rgb(255, 226, 150),
 		cool = rgb(120, 180, 170),
@@ -120,6 +158,7 @@ local ZONES: { [string]: Zone } = {
 		saturation = 0.01,
 		start = 0.6,
 		density = 1.08,
+		lift = 1.45,
 	},
 	Moon = {
 		warm = rgb(226, 214, 255),
@@ -172,12 +211,19 @@ local function toward(c: Color3, hue: Color3, k: number): Color3
 end
 
 Film.MAX_CONTRAST = 0.2
+Film.MAX_LATITUDE = 60
+
+local AIR_COLOR, AIR_DECAY, AIR_OFFSET = rgb(214, 217, 220), rgb(156, 178, 208), 0.15
+
+local function scaled(c: Color3, k: number): Color3
+	return Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
+end
 
 -- changes the look in place and adds AirStart. rain 0..1 takes the split and the extra contrast out again
 function Film.apply(look: Look, clock: number, weights: Weights, rain: number)
 	local grade = Film.at(clock)
 	local warm, cool = grade.warm, grade.cool
-	local saturation, start, density = 0, 0, 0
+	local saturation, start, density, lift = 0, 0, 0, 1
 	local total = 0
 	for name, w in weights do
 		local zone = ZONES[name]
@@ -189,6 +235,7 @@ function Film.apply(look: Look, clock: number, weights: Weights, rain: number)
 			saturation = mix(saturation, zone.saturation, t)
 			start = mix(start, zone.start, t)
 			density = mix(density, zone.density, t)
+			lift = mix(lift, zone.lift or 1, t)
 		end
 	end
 	if total == 0 then
@@ -198,7 +245,19 @@ function Film.apply(look: Look, clock: number, weights: Weights, rain: number)
 
 	look.ColorShift_Top = toward(look.ColorShift_Top, warm, grade.warmK * dry)
 	look.OutdoorAmbient = toward(look.OutdoorAmbient, cool, grade.coolK * dry)
-	look.ExposureCompensation += grade.exposure
+	local shade = (1 + (grade.shade - 1) * dry) * lift
+	look.OutdoorAmbient = scaled(look.OutdoorAmbient, shade)
+	look.Ambient = scaled(look.Ambient, shade)
+	look.Brightness *= 1 + (grade.sun - 1) * dry
+	if look.GeographicLatitude > 0 then
+		look.GeographicLatitude =
+			math.max(look.GeographicLatitude, math.min(Film.MAX_LATITUDE, look.GeographicLatitude + grade.low))
+	end
+	look.AirHaze += grade.haze * dry
+	look.AirColor = look.AirColor:Lerp(AIR_COLOR, grade.air * dry)
+	look.AirDecay = look.AirDecay:Lerp(AIR_DECAY, grade.air * dry)
+	look.AirOffset = mix(look.AirOffset, AIR_OFFSET, grade.air * dry)
+	look.ExposureCompensation += grade.exposure * (if grade.exposure > 0 then dry else 1)
 	look.Contrast = math.min(look.Contrast + grade.contrast * dry, math.max(look.Contrast, Film.MAX_CONTRAST))
 	look.Saturation += grade.saturation * dry + saturation
 	look.BloomIntensity = math.max(0, look.BloomIntensity + grade.bloom)

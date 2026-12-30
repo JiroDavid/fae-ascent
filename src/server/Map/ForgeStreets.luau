@@ -112,7 +112,8 @@ function ForgeStreets.begin(opts: any)
 	FOOT = {}
 	Blocks.reset()
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.street, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(132, 118, 110))
-	terrain:SetMaterialSlot(ForgeStreets.SLOT.flag, Enum.Material.Brick, "FA_stone", Color3.fromRGB(136, 120, 112))
+	-- wall stone on terrain renders black in the shade, so the plazas are cobble like the streets, a shade lighter
+	terrain:SetMaterialSlot(ForgeStreets.SLOT.flag, Enum.Material.Cobblestone, "FA_cobble", Color3.fromRGB(150, 134, 124))
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.bank, Enum.Material.Rock, "FA_rock", Color3.fromRGB(92, 86, 92))
 	-- ash ground is basalt: plain Ground read as a smooth flat surface at eye level
 	terrain:SetMaterialSlot(ForgeStreets.SLOT.ash, Enum.Material.Basalt, "", Color3.fromRGB(84, 74, 70))
