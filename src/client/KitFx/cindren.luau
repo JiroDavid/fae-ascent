@@ -982,10 +982,65 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function cindren.air1(_c: Context) end
+-- the haul: fire is flung off the far end of the blade, the way it is really going, and falls out of the air
+function cindren.air1(c: Context)
+	local cf = stroke(c, {
+		at = Vector3.new(-0.7, -0.4, -4),
+		aim = Vector3.new(-0.07, -0.05, -1),
+		way = Vector3.new(-1, 0, 0),
+	}, 9, 3, 0.26)
+	local tip = CFrame.new(c.tip()) * cf.Rotation
+	-- X of the stroke is the way of the blade, a burst goes out along -Z
+	local along = tip * CFrame.Angles(0, -math.pi / 2, 0)
+	embers(c, along, 16, 40, 20)
+	Fx.jet(along, many(c, 4), 2.2, 34, 12, 0.3)
+	splinters(c, along * CFrame.Angles(0, 0.4, 0), 4, 6, 0.6)
+end
 
--- the fall that ends on the ground
-function cindren.air2(_c: Context) end
+-- the blade splits the ground from his front foot to its point and stays in it; the push of the landing runs out to the
+-- edge of what it hits
+function cindren.air2(c: Context)
+	local floor = base(c)
+	local reach = c.move.range * (1 + c.reach)
+	local hit = floor * CFrame.new(0.2, 0, -7.2)
+	local at = ground(c, hit.Position)
+	hit = hit.Rotation + at
+	crash(c, at, 8 * (1 + c.reach), true)
+	-- the furrow, and the earth it shoves up on both sides
+	for i = 0, 2 do
+		local along = floor * CFrame.new(0.2, 0, -5 - i * 2.6)
+		crack(c, along.Rotation + ground(c, along.Position), 3.4 - i * 0.5, 1.8 - i * 0.3, 1)
+	end
+	for i = 1, many(c, 6) do
+		local side = if i % 2 == 0 then 1 else -1
+		local root = floor * CFrame.new(side * between(1.3, 2), 0, -4.2 - i * 0.95)
+		later(c, i * 0.012, function()
+			local lean = CFrame.Angles(between(-0.3, 0.2), between(-0.5, 0.5), -side * between(0.35, 0.75))
+			spike(
+				c,
+				(floor.Rotation + ground(c, root.Position) - UP * 0.25) * lean,
+				between(0.8, 1.4),
+				between(0.8, 1.9),
+				0.55 + between(0, 0.2)
+			)
+		end)
+	end
+	boulders(c, hit, 7, 1.4, 5, 0.7)
+	Fx.dust(c.floor, reach, ASH, 0.8, many(c, 12))
+	-- fire runs out of the furrow and dies at the edge
+	for i = 1, many(c, 8) do
+		later(c, 0.06 + (i % 3) * 0.03, function()
+			local out = floor
+				* CFrame.Angles(0, i * 6.28 / many(c, 8), 0)
+				* CFrame.new(0, 0, -reach * between(0.7, 0.88))
+			tongue(ground(c, out.Position), between(1.6, 2.6), 0.42)
+		end)
+	end
+	later(c, 0.05, function()
+		smoke(c, at, 8, 4, 6)
+	end)
+	embers(c, hit * CFrame.new(0, 0.5, 0) * CFrame.Angles(1.2, 0, 0), 24, 54, 46)
+	glow(c, at + UP * 3, 14, 0.3)
+end
 
 return cindren

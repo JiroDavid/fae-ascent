@@ -1402,10 +1402,157 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function undra.air1(_c: Context) end
+-- a tongue of water that shoots off along a way and thins out as it goes
+local function tongue(
+	at: Vector3,
+	way: Vector3,
+	long: number,
+	thick: number,
+	gone: number,
+	time: number,
+	colour: Color3
+)
+	local up = if math.abs(way.Y) > 0.95 then Vector3.xAxis else UP
+	local stand = CFrame.fromMatrix(at, way:Cross(up).Unit, way)
+	flow(
+		"fx_drop",
+		colour,
+		0.18,
+		stand,
+		v3(thick, long * 0.25 / 1.6, thick),
+		stand * CFrame.new(0, gone, 0),
+		v3(thick * 0.35, long / 1.6, thick * 0.35),
+		time
+	)
+end
 
--- the fall that ends on the ground
-function undra.air2(_c: Context) end
+local function tint(i: number): Color3
+	return if i % 3 == 0 then FOAM elseif i % 3 == 1 then MAIN else DEEP
+end
+
+-- a low wave that breaks away from her on all sides, over the ground as it is: taller and first in front, where the
+-- staff came down, lower and later behind her
+type Roll = { part: MeshPart, out: Vector3, tall: number, wait: number, far: number, turn: number }
+local function breakers(c: Context, land: Land, from: number, to: number, tall: number, time: number)
+	local n = if c.mine then 11 else 7
+	local rolls: { Roll } = {}
+	for i = 1, n do
+		local a = (i + between(-0.18, 0.18)) * TAU / n
+		local out = (c.cf.Rotation * CFrame.Angles(0, a, 0)).LookVector
+		local front = (out:Dot(c.cf.LookVector) + 1) / 2
+		local p = Fx.mesh("fx_wave", CFrame.new(land.centre), 0.1, if i % 2 == 0 then DEEP else MAIN, GLASS)
+		if p then
+			table.insert(rolls, {
+				part = p,
+				out = out,
+				tall = tall * (0.5 + 0.5 * front) * between(0.8, 1.1),
+				wait = 0.07 * (1 - front),
+				far = to * between(0.9, 0.97),
+				turn = between(-0.14, 0.14),
+			})
+		end
+	end
+	local function place(t: number)
+		for _, roll in rolls do
+			local x = math.clamp((t - roll.wait) / (time - 0.07), 0, 1)
+			local r = from + (roll.far - from) * (1 - (1 - x) ^ 2)
+			local fall = math.clamp((x - 0.55) / 0.45, 0, 1)
+			local at = land.point(land.centre.X + roll.out.X * r, land.centre.Z + roll.out.Z * r)
+			local high = roll.tall * math.min(0.3 + x * 3.5, 1) * (1 - 0.8 * fall)
+			local cf = CFrame.lookAlong(at - UP * 0.15, roll.out) * CFrame.Angles(0, roll.turn, 0)
+			local size = v3(r * TAU / n * 1.3 / 2.4, high / 1.54, roll.tall / 1.54 * 0.9)
+			roll.part.CFrame, roll.part.Size = Fx.fit("fx_wave", cf, size)
+			roll.part.Transparency = if x <= 0 then 1 else 0.2 + 0.8 * fall ^ 1.5
+		end
+	end
+	place(0)
+	follow(c, time, place, function()
+		for _, roll in rolls do
+			roll.part:Destroy()
+		end
+	end)
+	-- the lip is torn into drops on its way, and where it ends it leaves the ground wet
+	for i, roll in rolls do
+		later(c, roll.wait + time * 0.35, function()
+			local at = land.centre + roll.out * (from + (roll.far - from) * 0.6)
+			local lip = land.point(at.X, at.Z) + UP * roll.tall * 0.8
+			spray(CFrame.lookAlong(lip, (roll.out + UP * 0.6).Unit), few(c, 5), 24, 26, 0.65)
+		end)
+		if i % 2 == 0 then
+			later(c, roll.wait + time * 0.6, function()
+				wet(land.lie(land.centre + roll.out * roll.far * 0.85), between(4, 5.5), 1.1)
+			end)
+		end
+	end
+end
+
+-- in the air: the staff stops dead and its water does not, it goes on ahead as the bolt. A little is still carried round
+-- the way the head came
+function undra.air1(c: Context)
+	posed(c, function()
+		local tip = c.tip()
+		local ahead = c.cf.LookVector
+		local round = -c.cf.RightVector
+		Fx.burstStar(tip, 2.8, FOAM, 0.08)
+		for i = 1, few(c, 5) do
+			local off = c.cf.RightVector * between(-0.22, 0.22) + UP * between(-0.16, 0.2)
+			local way = (ahead + off).Unit
+			tongue(tip, way, between(2.2, 3.8), between(0.3, 0.55), between(3, 5.5), between(0.2, 0.32), tint(i))
+		end
+		spray(CFrame.lookAlong(tip, ahead), few(c, 16), 58, 9, 0.8)
+		spray(CFrame.lookAlong(tip, (round + ahead * 0.5 + UP * 0.1).Unit), few(c, 8), 30, 20, 0.6)
+	end)
+end
+
+-- she hangs under the raised staff, and the wet air runs together at the head of it
+function undra.brim(c: Context)
+	local n = few(c, 9)
+	for i = 1, n do
+		later(c, 0.1 * i / n, function()
+			local tip = c.tip()
+			local a = i * 2.4
+			local out = v3(math.cos(a), between(-0.5, 0.7), math.sin(a)).Unit
+			bead(tip + out * between(2.6, 4.2), tip, between(0.3, 0.5), 0.16)
+		end)
+	end
+end
+
+-- the fall that ends on the ground: the head breaks on it like a wave, a crown of water stands up there, and the wave
+-- runs out from under her to the edge of the hit
+function undra.air2(c: Context)
+	local r = c.move.range * (1 + c.reach)
+	local land = survey(c, c.floor, r)
+	breakers(c, land, 3, r, 2.9, 0.44)
+	tideline(c, land, 3, r, 1.8, 0.46)
+	posed(c, function()
+		local ahead = c.cf.LookVector
+		local at = ground(c, c.tip())
+		Fx.burstStar(at.Position + UP * 0.7, 5, FOAM, 0.08)
+		light(c, at.Position + UP * 2, 12, 0.24)
+		-- the ground gives under it and the water stands in the split
+		local split = at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, between(-0.3, 0.3), 0)
+		local crack = Fx.mesh("fx_crack", split, v3(1.5, 1, 1.9), WET, Enum.Material.SmoothPlastic)
+		if crack then
+			Fx.fade(crack, 0.5, {}, 0.7)
+		end
+		wet(at, 8, 1.3)
+		local n = few(c, 9)
+		for i = 1, n do
+			local out = CFrame.Angles(0, (i + between(-0.35, 0.35)) * TAU / n, 0).LookVector
+			local way = (UP * between(0.9, 1.8) + out * between(0.6, 1.1) + ahead * 0.45).Unit
+			local long = between(2.2, 4.6)
+			tongue(
+				at.Position + out * between(0.5, 1.2),
+				way,
+				long,
+				between(0.45, 0.9),
+				long * 0.45,
+				between(0.3, 0.46),
+				tint(i)
+			)
+		end
+		spray(CFrame.lookAlong(at.Position + UP * 0.4, (UP * 1.2 + ahead * 0.6).Unit), few(c, 24), 40, 42, 0.95)
+	end)
+end
 
 return undra

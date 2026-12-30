@@ -1147,10 +1147,34 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function terran.air1(_c: Context) end
+-- 1: from high on his right down across the front. Nothing but air under it, so the pieces fly on along the cut
+function terran.air1(c: Context)
+	local at = spot(c, 0.5, 0.4, -6.4)
+	local way = CFrame.lookAt(at, spot(c, -3.2, -1.9, -6))
+	flash(c, at, 3)
+	grit(c, way, 12, 48, 20)
+	chips(c, way, 4, 4.5, 0.5, 24)
+	puffs(c, way, 4, { size = 1, speed = 26, spread = 16, life = 0.42, clear = 0.45 })
+end
 
--- the fall that ends on the ground
-function terran.air2(_c: Context) end
+-- 2: the rim of the shield bites into the ground with all of him on it, and the floor breaks up round that place
+function terran.air2(c: Context)
+	local at = under(c, -1.4, -3.2)
+	local reach = c.move.range * (1 + c.reach)
+	flash(c, at.Position + UP * 0.9, 5.6)
+	shock(c, c.floor, reach * 0.96, 0.4)
+	-- the split runs on the way the rim stands, and a short one crosses it
+	crack(c, at * CFrame.Angles(0, rad(-32), 0), Vector3.new(2, 1, 5), 0.9)
+	crack(c, at * CFrame.Angles(0, rad(50), 0), Vector3.new(1.4, 1, 3.2), 0.8)
+	flags(c, at, 7, 2.6, 1.3, 0.35)
+	later(c, 0.06, function()
+		flags(c, base(c) * CFrame.Angles(0, 0.4, 0), 10, reach * 0.62, 1.6, 0.25)
+	end)
+	lumps(c, at, 9, 1, 7, 0.85, 4.2)
+	grit(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(65), 0, 0), 18, 50, 60)
+	dust(c, at.Position, 9, 1.7, 2.2, 28)
+	-- the leg behind him catches the rest of the weight
+	dust(c, under(c, 1.2, 1.1).Position, 4, 1, 0.8, 14)
+end
 
 return terran

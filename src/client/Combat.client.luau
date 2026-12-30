@@ -283,7 +283,14 @@ local function throw(bolt: Rules.Bolt, cf: CFrame, further: number)
 	bolt = table.clone(bolt)
 	bolt.splash *= 1 + further
 	local hit = CombatRules.aim(bolt, offsets, reach)
-	Bolts.fire(bolt, cf, if hit then targets[hit] else nil, bolt.reach * (1 + reach))
+	local char = player.Character
+	Bolts.fire(
+		bolt,
+		cf,
+		if hit then targets[hit] else nil,
+		bolt.reach * (1 + reach),
+		if char then Casts.muzzle(char, cf) else nil
+	)
 end
 
 local function impact(move: any, root: BasePart, hit: number, stage: number)

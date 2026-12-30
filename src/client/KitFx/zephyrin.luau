@@ -1265,10 +1265,74 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function zephyrin.air1(_c: Context) end
+-- a breaker of air: it leaves the blade, turns over itself close to the floor and is flat when it comes to the rim
+local function roller(from: Vector3, rim: Vector3, high: number, turns: number, width: number, time: number)
+	local cf = towards(from, rim)
+	local long = (rim - from).Magnitude
+	thread(cf, function(u)
+		local a, r = u * turns * 6.28, high * (1 - 0.75 * u)
+		local over = Vector3.new(0, r * (1 - math.cos(a)), r * math.sin(a))
+		return over - Vector3.zAxis * long * u, Vector3.xAxis + UP * 0.35
+	end, width, time, { count = 16, draw = time * 0.5, stay = 0.03 })
+end
 
--- the fall that ends on the ground
-function zephyrin.air2(_c: Context) end
+-- the ground splits where the blade went in, uneven and small: it is a needle, not a hammer
+local function split(c: Context, spot: Vector3)
+	local first = between(0, 6.28)
+	for i = 1, some(c, 4) do
+		local long = between(2.2, 4)
+		local way = CFrame.new(spot + UP * (0.05 + i * 0.01))
+			* CFrame.Angles(0, first + i * 1.57 + between(-0.4, 0.4), 0)
+		local at = way * CFrame.new(0, 0, -long * 0.45)
+		local p = Fx.mesh("fx_crack", way, Vector3.new(0.5, 1, long * 0.3), SOIL, MATTE)
+		if p then
+			local rest, size = Fx.fit("fx_crack", at, Vector3.new(between(0.8, 1.4), 1, long))
+			TweenService:Create(p, TweenInfo.new(0.06 / c.speed), { CFrame = rest, Size = size }):Play()
+			Fx.fade(p, 0.4, {}, 0.8)
+		end
+	end
+end
+
+-- in the air: once for every hit of it. The first is a prick, the second has her whole length behind it
+function zephyrin.air1(c: Context)
+	if c.index == 1 then
+		lance(c, 0.8, 0)
+	else
+		lance(c, 1.15, 1)
+		task.defer(function()
+			leaves(c, steel(c), 2, 0.9, 5)
+		end)
+	end
+end
+
+-- the fall that ends on the ground: the blade nails the wind to the floor and it rolls away to the edge of what it hits
+function zephyrin.air2(c: Context)
+	local wide = c.move.range * (1 + c.reach)
+	local floor = ground(c, 0)
+	task.defer(function()
+		local at, long = steel(c)
+		local guard = (at * CFrame.new(0, 0, long)).Position
+		-- the point is deep in the ground by now
+		local spot = Vector3.new(at.X, c.floor.Y, at.Z)
+		line(guard + UP * 7, spot, 1.1, 0.2, 0.05)
+		Fx.burstStar(spot + UP * 0.5, 3.8, PALE, 0.09)
+		light(c, spot + UP * 1.5, 11, 0.18)
+		Fx.scorch(spot, 4.5, SOIL, 1.2)
+		split(c, spot)
+		chips(c, spot + UP * 0.3, 6, 3.5)
+		local count = some(c, 10)
+		for i = 1, count do
+			local a = i * 6.28 / count + between(-0.18, 0.18)
+			local rim = floor * Vector3.new(-math.sin(a) * wide, 0.3, -math.cos(a) * wide)
+			after(c, 0.02 + (i % 3) * 0.025, function()
+				roller(spot + UP * 0.3, rim, between(0.8, 1.3), 2, between(1.1, 1.6), 0.42)
+			end)
+		end
+	end)
+	Fx.dust(c.floor, wide * 0.8, DUST, 0.7, some(c, 10))
+	after(c, 0.06, function()
+		leaves(c, floor * CFrame.new(0, 0.6, 0) * CFrame.Angles(rad(90), 0, 0), 6, wide * 0.7, 1.5, 0.8)
+	end)
+end
 
 return zephyrin

@@ -1367,9 +1367,79 @@ end
 ---------------------------------------------------------------- the two blows of a jump
 
 -- in the air: once for every hit of it
-function melodin.air1(_c: Context) end
+-- the strum throws the bowl ahead and the note leaves from its tip. The note itself is drawn by Bolts
+function melodin.air1(c: Context)
+	local tip = c.tip()
+	local at = c.cf.Rotation + tip
+	Fx.burstStar(tip + c.cf.LookVector * 0.5, 2.8, SHELL, 0.08)
+	pulse(at, 0.5, 2.6, PINK, 0.26)
+	later(c, 0.05, function()
+		pulse(at * CFrame.new(0, 0, -2.6), 0.4, 1.7, AMBER, 0.24, 0.3)
+	end)
+	local lines: { Line } = {}
+	for i = -1, 1 do
+		table.insert(lines, {
+			from = (at * CFrame.new(i * 0.25, 0, 1.4)).Position,
+			to = (at * CFrame.new(i * 1.5, i * 0.25, -between(5, 6.5))).Position,
+			colour = hue(i + 1),
+			wide = if i == 0 then 0.36 else 0.24,
+			swing = 0.4,
+		})
+	end
+	strings(lines, 0.28, 0.06, 0.8)
+	sparks(at, few(c, 7), 34, 16, PINK)
+end
 
 -- the fall that ends on the ground
-function melodin.air2(_c: Context) end
+-- the lute breaks on the stage: its strings snap up off the bowl and one ring of sound runs out along the floor
+function melodin.air2(c: Context)
+	local middle, reach = area(c)
+	local place = ground(c, bowl(c))
+	local at = c.cf.Rotation + place
+	Fx.burstStar(place + UP * 0.8, 5.5, SHELL, 0.08)
+	glow(c, place + UP * 2, PINK, 12, 0.25)
+	for i, turn in { 8, 74, -66, 146, -138 } do
+		local out = at * CFrame.Angles(0, rad(turn + between(-9, 9)), 0)
+		local long = if i == 1 then 5 else between(2.8, 4)
+		crack(out * CFrame.new(0, 0, -long * 0.42), long, between(1.5, 2.2), 0.8)
+	end
+	chips(c, at, 9, 5.5, 0.85)
+	sparks(at * CFrame.new(0, 0.6, 0) * CFrame.Angles(rad(70), 0, 0), few(c, 14), 44, 46, AMBER, 0.65, 36)
+	Fx.dust(place, 7, PETAL, 0.75, few(c, 9))
+
+	-- snapped, so they whip about more than strings that were only plucked
+	local lines: { Line } = {}
+	for i = 1, 4 do
+		local from = at * CFrame.new((i - 2.5) * 0.35, 0.5, between(-0.8, 0.8))
+		table.insert(lines, {
+			from = from.Position,
+			to = (from * CFrame.new((i - 2.5) * 1.7, between(3.2, 5), -between(0.4, 1.8))).Position,
+			up = c.cf.RightVector,
+			colour = hue(i),
+			wide = 0.26,
+			swing = 0.8,
+			nodes = 3,
+			wait = i * 0.015,
+		})
+	end
+	strings(lines, 0.42, 0.07, 0.5)
+
+	-- the wave shows how far it hits; the thinner one behind it is the echo
+	Fx.ring(middle.Position, reach, HOT, 0.5)
+	later(c, 0.09, function()
+		ripple(middle.Position, reach * 0.85, AMBER, 0.5, 0.35)
+	end)
+	-- notes hop up where the ring has just been, no two at the same distance
+	local count = few(c, 8)
+	for i = 1, count do
+		local far = reach * between(0.5, 0.85)
+		later(c, 0.04 + far * 0.012, function()
+			local out = middle * CFrame.Angles(0, rad(i * 360 / count + between(-14, 14)), 0) * CFrame.new(0, 0, -far)
+			local on = ground(c, out.Position)
+			Fx.dust(on, 2.6, PETAL, 0.5, few(c, 3))
+			note(on + UP * 0.4, on + UP * between(2.2, 3.8), between(0.85, 1.15), tone(i), 0.55, i % 2 == 0)
+		end)
+	end
+end
 
 return melodin

@@ -476,8 +476,9 @@ return {
 			element = "sound",
 			bolt = { reach = 44, speed = 90, look = "note", splash = 5 },
 			timeline = {
-				{ at = "hit1", offset = -0.1, pitch = 1.2, sound = "whoosh", trail = true },
-				{ at = "hit1", fx = "air1", shake = 0.15, sound = "impact", stop = 0.04 },
+				{ at = "hit1", offset = -0.067, pitch = 1.2, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.067, fx = "strum" },
+				{ at = "hit1", fx = "air1", punch = { -0.7, 0, 0.5 }, shake = 0.2, sound = "impact", stop = 0.04 },
 				{ at = "hit1", offset = 0.1, trail = false },
 			},
 		},
@@ -501,7 +502,15 @@ return {
 			element = "sound",
 			timeline = {
 				{ at = "hit1", offset = -0.14, pitch = 0.65, sound = "whoosh", trail = true },
-				{ at = "hit1", always = true, fx = "air2", shake = 1.1, sound = "impact", stop = 0.14 },
+				{
+					at = "hit1",
+					always = true,
+					fx = "air2",
+					punch = { -1.9, 0, 0 },
+					shake = 0.55,
+					sound = "impact",
+					stop = 0.12,
+				},
 				{ at = "hit1", offset = 0.08, trail = false },
 			},
 		},

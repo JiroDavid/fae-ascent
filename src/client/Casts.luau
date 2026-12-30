@@ -149,6 +149,20 @@ function Casts.sound(what: string | number, volume: number, pitch: number, from:
 	Debris:AddItem(source, 6)
 end
 
+-- the tip of the weapon while it points ahead of him, that is where a thrown thing leaves it
+function Casts.muzzle(char: Model, from: CFrame): Vector3?
+	for _, blade in char:GetChildren() do
+		if blade.Name == "Blade" and blade:IsA("BasePart") then
+			local tip = (blade.CFrame * CFrame.new(0, 0, -blade.Size.Z / 2)).Position
+			local at = from:PointToObjectSpace(tip)
+			if at.Z < -2 and at.Magnitude < 10 then
+				return tip
+			end
+		end
+	end
+	return nil
+end
+
 -- the strip along the blade in one hand, or in any
 local function bladeIn(char: Model, side: string?): BasePart?
 	for _, blade in char:GetChildren() do
@@ -635,7 +649,8 @@ local function strikes(cast: Cast)
 				cast.onStrike(index, touched, strength, stop)
 			end
 		elseif bolt then
-			Bolts.fire(bolt, cast.root.CFrame, nil, bolt.reach * (1 + cast.reach))
+			local from = cast.root.CFrame
+			Bolts.fire(bolt, from, nil, bolt.reach * (1 + cast.reach), Casts.muzzle(cast.char, from))
 		end
 		if not cast.rule.kit then
 			oldStrike(cast, index)

@@ -1537,10 +1537,55 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function forgekin.air1(_c: Context) end
+-- in the air: the head tears a fan of sparks off what it hits, along its own way and a little up
+function forgekin.air1(c: Context)
+	local now, soon = hammer(c, c.move.hit), hammer(c, c.move.hit + 0.02)
+	local at = if now then (now * HEAD).Position else c.cf * Vector3.new(0, 1.4, -5.8)
+	local way = if soon then (soon * HEAD).Position - at else -c.cf.RightVector
+	if way.Magnitude < 0.05 then
+		way = -c.cf.RightVector
+	end
+	local fly = CFrame.lookAlong(at, way.Unit)
+	flash(at, 3.4)
+	grind(c, fly, 26, 64, 15, 1.2)
+	grind(c, fly * CFrame.Angles(rad(20), 0, 0), 10, 34, 40, 0.8)
+	splinters(c, fly, 3, 24, 5, 0.8, 0.4)
+	light(c, at, SPARK, 9, 0.16)
+	-- the metal does not want to let go of the head: two threads hold on to it while it runs on
+	for _, pole in { NORTH, SOUTH } do
+		later(c, 0.03, function()
+			jump(c, at + UP * between(-0.6, 0.6), headNow(c), pole, 0.1)
+		end)
+	end
+end
 
--- the fall that ends on the ground
-function forgekin.air2(_c: Context) end
+-- the fall that ends on the ground: a die that closes. What is too much is pressed out flat to all sides, and the iron
+-- in the floor stands up round the head for as long as the field holds
+function forgekin.air2(c: Context)
+	local s = 1 + c.reach
+	local range = c.move.range * s
+	local at = struck(c, 1.5, -5.9)
+	slam(c, at, 4.4)
+	-- the seam of the die: sparks that never leave the floor
+	for i = 1, 6 do
+		local out = at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, rad(i * 60 + between(-8, 8)), 0)
+		grind(c, out * CFrame.Angles(rad(3), 0, 0), 6, 74, 9, 1.3)
+	end
+	rim(c, c.floor, range, 0.5, 12)
+	local first = between(0, 60)
+	for i = 1, 6 do
+		local out = at * CFrame.Angles(0, rad(first + i * 60 + between(-14, 14)), 0)
+		split(c, out * Vector3.new(0, 0, -1), out * Vector3.new(0, 0, -between(4.5, 8) * s), 1.7, 0.12, 0.9)
+	end
+	teeth(c, at, 7, 3.2 * s, 1.5, 0.35)
+	for i, pole in { NORTH, SOUTH, NORTH } do
+		later(c, 0.05 + i * 0.03, function()
+			local out = at * CFrame.Angles(0, rad(i * 120 + between(-25, 25)), 0)
+			jump(c, at.Position + UP * 1.6, under(c, out * Vector3.new(0, 0, -3.2 * s)) + UP * 0.8, pole, 0.14)
+		end)
+	end
+	stones(c, at, 7, 8, 5, 1.1)
+	splinters(c, at * CFrame.new(0, 0.5, 0), 5, 180, 7, 3.5, 0.7)
+end
 
 return forgekin

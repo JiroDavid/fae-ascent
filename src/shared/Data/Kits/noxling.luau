@@ -506,9 +506,9 @@ return {
 			element = "dark",
 			bolt = { reach = 46, speed = 85, look = "dark", splash = 5 },
 			timeline = {
-				{ at = "hit1", offset = -0.1, pitch = 0.95, sound = "whoosh", trail = true },
-				{ at = "hit1", fx = "air1", shake = 0.35, sound = "impact", stop = 0.08 },
-				{ at = "hit1", offset = 0.1, trail = false },
+				{ at = "hit1", offset = -0.08, fx = "reap", pitch = 0.95, sound = "whoosh", trail = true },
+				{ at = "hit1", fx = "air1", punch = { -0.4, 1.3, 0.8 }, shake = 0.35, sound = "impact", stop = 0.08 },
+				{ at = "hit1", offset = 0.12, fx = "rest", trail = false },
 			},
 		},
 		noxling_air2 = {
@@ -530,9 +530,17 @@ return {
 			react = "slam",
 			element = "dark",
 			timeline = {
-				{ at = "hit1", offset = -0.14, pitch = 0.7, sound = "whoosh", trail = true },
-				{ at = "hit1", always = true, fx = "air2", shake = 1, sound = "impact", stop = 0.12 },
-				{ at = "hit1", offset = 0.08, trail = false },
+				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.7, sound = "whoosh", trail = true },
+				{
+					at = "hit1",
+					always = true,
+					fx = "air2",
+					punch = { -2, 0, 0.5 },
+					shake = 0.75,
+					sound = "impact",
+					stop = 0.12,
+				},
+				{ at = "hit1", offset = 0.08, fx = "rest", trail = false },
 			},
 		},
 	},

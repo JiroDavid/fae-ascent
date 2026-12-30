@@ -432,7 +432,7 @@ return {
 			},
 		},
 		terran_air1 = {
-			name = "High Guard",
+			name = "Scarp",
 			clip = "air1",
 			parts = { { swing = "sword_shield_air1", at = 0, speed = 1 } },
 			air = true,
@@ -449,9 +449,9 @@ return {
 			react = "light",
 			element = "earth",
 			timeline = {
-				{ at = "hit1", offset = -0.1, pitch = 1, sound = "whoosh", trail = true },
-				{ at = "hit1", fx = "air1", shake = 0.35, sound = "impact", stop = 0.07 },
-				{ at = "hit1", offset = 0.1, trail = false },
+				{ at = "hit1", offset = -0.07, pitch = 0.95, sound = "whoosh", trail = true },
+				{ at = "hit1", fx = "air1", punch = { -0.8, 0.6, 0.5 }, shake = 0.3, sound = "impact", stop = 0.07 },
+				{ at = "hit1", offset = 0.07, trail = false },
 			},
 		},
 		terran_air2 = {
@@ -473,9 +473,17 @@ return {
 			react = "slam",
 			element = "earth",
 			timeline = {
-				{ at = "hit1", offset = -0.14, pitch = 0.65, sound = "whoosh", trail = true },
-				{ at = "hit1", always = true, fx = "air2", shake = 1.1, sound = "impact", stop = 0.15 },
-				{ at = "hit1", offset = 0.08, trail = false },
+				{ at = "hit1", offset = -0.17, pitch = 0.65, sound = "whoosh", trail = true },
+				{
+					at = "hit1",
+					always = true,
+					fx = "air2",
+					punch = { -1.8, 0, 0.6 },
+					shake = 0.65,
+					sound = "impact",
+					stop = 0.12,
+				},
+				{ at = "hit1", offset = 0.05, trail = false },
 			},
 		},
 	},

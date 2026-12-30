@@ -1188,10 +1188,48 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function felyn.air1(_c: Context) end
+-- the ground torn open where a paw is really dragged over it, from the hit until so many frames after
+local function dragged(c: Context, side: string, on: number)
+	local name = `felyn_{c.move.clip}`
+	if not Body6.has(name) then
+		return
+	end
+	local arm, held = if side == "left" then "LA" else "RA", if side == "left" then "LW" else "RW"
+	local points: { Vector3 }, faces: { Vector3 } = {}, {}
+	for k = 0, 5 do
+		local pose = Body6.sample(name, c.move.hit + on * k / 5 / 60)
+		local paw = pose.cf.Torso * pose.cf[arm] * pose.cf[held]
+		local at = c.cf * ((paw * Vector3.new(0, 0, -LONG)) * (1 + c.reach))
+		points[k + 1] = settle(c, at) + UP * 0.09
+		faces[k + 1] = UP
+	end
+	tear(points, faces, { width = 0.6, gap = 0.65, time = 1.15, hold = 0.6, draw = on / 60, from = 0.1, flat = true })
+end
 
--- the fall that ends on the ground
-function felyn.air2(_c: Context) end
+-- in the air, once for every hit: the right paw down across him, then the left one up out of the turn
+function felyn.air1(c: Context)
+	local side = if c.index == 1 then "right" else "left"
+	local last = claws(c, side, 2.5, 3, { gap = 0.65, width = 0.46, hold = 0.06, out = 0.8 })
+	bitten(c, c.tip(side), 2.6)
+	chips(c, last, 7, 34, 20)
+end
+
+-- down on all fours: both paws bite into the ground and are dragged apart
+function felyn.air2(c: Context)
+	for _, side in { "right", "left" } do
+		local out = if side == "right" then 1 else -1
+		claws(c, side, 2.5, 0.5, { aside = out * 0.9, gap = 0.7, width = 0.52, hold = 0.08, out = 0.5 })
+		dragged(c, side, 9)
+		local tip = c.tip(side)
+		clods(c, tip, 5, 3.4, 3, 0.6)
+		chips(c, CFrame.new(settle(c, tip) + UP * 0.3) * c.cf.Rotation * CFrame.Angles(rad(50), 0, 0), 8, 40, 34)
+		-- the earth follows the claws out to both sides
+		after(c, 0.09, function()
+			dust(c, c.tip(side), 3.4, 4)
+		end)
+	end
+	bitten(c, c.tip("right"):Lerp(c.tip("left"), 0.5), 4.5)
+	worn(c, c.floor, c.move.range * (1 + c.reach))
+end
 
 return felyn

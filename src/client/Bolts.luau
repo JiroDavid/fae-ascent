@@ -164,11 +164,11 @@ function MAKERS.note(big)
 		end
 end
 
--- flies from the caster to the target, or straight ahead until it runs out
-function Bolts.fire(bolt: Moves.Bolt, from: CFrame, target: BasePart?, reach: number)
+-- flies from the caster to the target, or straight ahead until it runs out. tip: where the weapon lets go of it
+function Bolts.fire(bolt: Moves.Bolt, from: CFrame, target: BasePart?, reach: number, tip: Vector3?)
 	local big = math.max(1, bolt.splash / 5.15)
 	local pieces, spin, land = MAKERS[bolt.look](big)
-	local start = (from * CFrame.new(0.4, 0.4, -2.2)).Position
+	local start = tip or (from * CFrame.new(0.4, 0.4, -2.2)).Position
 	local goal = if target then target.Position else (from * CFrame.new(0, 0.4, -reach)).Position
 	count += 1
 	local side = if count % 2 == 0 then 1 else -1

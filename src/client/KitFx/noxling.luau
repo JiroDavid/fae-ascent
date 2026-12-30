@@ -1515,10 +1515,72 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function noxling.air1(_c: Context) end
+-- in the air: the dark leaves the point of the hook straight ahead, and the air closes behind it
+function noxling.air1(c: Context)
+	posed(c, function()
+		local at = hook(c)
+		local ahead = c.cf.LookVector
+		Fx.burstStar(at, 3.2, BLOOM, 0.09)
+		slivers(c, CFrame.lookAlong(at, ahead), 12, 54, 9, 1.1)
+		slivers(c, CFrame.lookAlong(at, going(c)), 6, 34, 18, 0.8)
+		drawn(c, at, 8, 5, 0.2)
+		Fx.wisps(at, GRAPE, 2, 1.2, 2)
+		lamp(c, at, 8, 0.16)
+	end)
+end
 
--- the fall that ends on the ground
-function noxling.air2(_c: Context) end
+-- the ground torn from the point of the hook out to the rim of what it hits
+local function cracks(c: Context, from: Vector3, reach: number, count: number)
+	local middle = base(c)
+	for i = 1, count do
+		-- none straight behind him, that is where the camera is
+		local angle = rad(-130 + 260 * (i - 0.5) / count + between(-10, 10))
+		local goal = round(c, middle, angle, reach * between(0.78, 0.95))
+		local way = (goal - from) * Vector3.new(1, 0, 1)
+		if way.Magnitude > 2 then
+			local across = way.Unit:Cross(UP)
+			local s = stroke(c, DITCH, 0.95, 0.4)
+			local bend = 0
+			for k = 0, 5 do
+				local x = k / 5
+				local place = from:Lerp(goal, x) + across * bend
+				lay(s, ground(c, place) + UP * 0.1, across, 1.9 - 1.1 * x, 1, false, 0)
+				bend += between(-0.8, 0.8)
+			end
+			s.open = false
+		end
+	end
+end
+
+-- he folds shut round the hook and the ground gives way under it: cracks out to the rim, briar where they end, and what
+-- lay below comes up to the blade
+function noxling.air2(c: Context)
+	local reach = c.move.range * (1 + c.reach)
+	local floor = base(c)
+	posed(c, function()
+		local at = ground(c, hook(c))
+		split(c, at, 6)
+		slivers(c, CFrame.lookAlong(at + UP * 0.5, UP * 1.2 + c.cf.LookVector * 0.5), 18, 46, 38, 1.1)
+		lamp(c, at + UP * 1.5, 12, 0.2)
+		cracks(c, at, reach, some(c, 6))
+		for i = 1, some(c, 4) do
+			after(c, 0.05 + 0.03 * i, function()
+				local out = CFrame.Angles(0, rad(i * 90 + between(-30, 30)), 0).LookVector
+				soul(c, at + out * between(2, 4.5), hooked(c), 0.32, UP * between(1.5, 2.6), 0.9)
+			end)
+		end
+	end)
+	-- his own weight, where his feet come down
+	Fx.dust(c.floor, 7, DUSK, 0.7, some(c, 8))
+	closing(c.floor, reach, 0.3, 1.2)
+	local count = some(c, 6)
+	for i = 1, count do
+		after(c, between(0.03, 0.08), function()
+			local turn = floor * CFrame.Angles(0, rad(-120 + 240 * (i - 0.5) / count + between(-9, 9)), 0)
+			local root = ground(c, (turn * CFrame.new(0, 0, -reach * between(0.76, 0.92))).Position)
+			briar(c, root, root - c.floor, between(1.4, 2.6), 0.16)
+		end)
+	end
+end
 
 return noxling

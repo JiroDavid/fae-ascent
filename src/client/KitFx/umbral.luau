@@ -1142,10 +1142,60 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- in the air: once for every hit of it
-function umbral.air1(_c: Context) end
+-- in the air: once for every hit of it. The right blade down across, then the left one up out of the same turn
+function umbral.air1(c: Context)
+	local right = c.index == 1
+	local hit = if right then 10 else 17
+	blow(
+		c,
+		{
+			side = if right then "right" else "left",
+			first = hit - 2.5,
+			hit = hit,
+			last = hit + 2.5,
+			out = 1,
+			slivers = 4,
+		},
+		{ cf = chest(c) * CFrame.new(0, 0.3, -1.2), radius = 5.4, tilt = if right then 28 else -24, way = 1 }
+	)
+end
 
--- the fall that ends on the ground
-function umbral.air2(_c: Context) end
+-- the fall that ends on the ground: both blades shut like shears, and the ground opens along the same cross
+function umbral.air2(c: Context)
+	local floor, radius = area(c)
+	for i, side in { "right", "left" } do
+		blow(c, { side = side, first = 20.5, hit = 23, last = 23.5, out = 0.9, slivers = 4, stay = 0.07 }, {
+			cf = chest(c) * CFrame.new(if i == 1 then 0.8 else -0.8, 0.2, -1.4),
+			radius = 5,
+			tilt = if i == 1 then 60 else -60,
+			way = 1,
+		})
+	end
+	local point = steel(c, "right", 23):Lerp(steel(c, "left", 23), 0.5) * Vector3.new(0, 0, -LONG)
+	local at = floorAt(c, point)
+	local way = CFrame.new(at) * c.cf.Rotation
+	Fx.flare(at + UP * 0.5, PALE, 2.2, 0.08)
+	stain(c, at, 3.2, 0.8)
+	for i = -1, 1, 2 do
+		crack(way * CFrame.Angles(0, rad(i * 38 + between(-5, 5)), 0), radius * between(0.75, 0.9), 2.2, 0.35)
+	end
+	splinter(c, way + UP * 0.2, 8, 3.6, 2.6, 85)
+	Fx.dust(at, 2.6, DUSK, 0.45, some(c, 4))
+	-- low round his feet, the last of it stands where the blow ends
+	roll(
+		c,
+		floor.Position,
+		{ from = radius * 0.35, to = radius * 0.92, count = 11, size = 2.4, life = 0.6, clear = 0.48 }
+	)
+	-- splinters of the ground thrown out past the blades, uneven
+	for i = 1, some(c, 7) do
+		after(c, between(0.02, 0.07), function()
+			local out = way * CFrame.Angles(0, rad(between(-75, 75)), 0)
+			local foot = floorAt(c, out * Vector3.new(0, 0, -between(1, radius * 0.45)))
+			local to = foot + out.LookVector * between(0.6, 1.6) + UP * between(1, 2.6)
+			sliver(foot, to, between(0.5, 1.3), between(0.4, 0.8), if i % 4 == 0 then EDGE else INK, between(0.25, 0.4))
+		end)
+	end
+end
 
 return umbral
