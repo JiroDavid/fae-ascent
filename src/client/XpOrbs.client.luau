@@ -1,8 +1,7 @@
 --!strict
--- a slain monster leaves small things that lie around for a while, walk over them or wait until they fly to you: a leaf
--- gives health, a drop gives mana. The shape alone says which one it is. Experience never lies on the ground: a few
--- lights rise out of the body and go straight to whoever earned them.
--- what it left for the bag springs out too, as the model the bag shows. It is in the bag already, only the eye waits
+-- what a slain enemy gives goes straight to whoever earned it. One soft light for each thing, green for health, blue for
+-- mana, cream for experience, comes up out of the body, hangs for a breath and flows into him. Nothing bursts, bounces or
+-- lies about. What it left for the bag comes the same way, as the model the bag shows. It is in the bag already
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,40 +22,27 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 type Kind = "health" | "mana" | "xp"
--- item: what is in the bag, the others are orbs
+-- item: what is in the bag, the others are lights worth so many pieces of their kind
 type Orb = {
 	part: BasePart,
 	at: Vector3,
-	-- turns it a little the wrong way for everybody, so ten of them do not dance in step
-	spin: number,
 	kind: Kind?,
 	item: string?,
 	drop: number,
+	pieces: number,
 	velocity: Vector3,
-	floor: number,
 	age: number,
 	wait: number,
 	chasing: number?,
-	resting: boolean?,
 	phase: number,
 }
 type Popup = { gui: BillboardGui, label: TextLabel, amount: number, last: number }
 
--- how near you have to walk to pick one up, and how far away it still comes by itself later
-local TOUCH, PULL = 6.5, 60
-local LIFETIME = 18
-local GRAVITY = 75
 -- moss, moonlit water and lantern amber out of the city's own colours, never pure ones
 local COLOURS: { [Kind]: Color3 } = {
 	health = Color3.fromRGB(134, 182, 74),
 	mana = Color3.fromRGB(108, 178, 226),
 	xp = Color3.fromRGB(216, 166, 73),
-}
-type Shape = { mesh: string, scale: Vector3, size: Vector3 }
--- size is for a place without the meshes
-local SHAPES = {
-	health = { mesh = "fx_leaf", scale = Vector3.new(0.9, 0.8, 0.75), size = Vector3.new(0.4, 0.08, 0.9) },
-	mana = { mesh = "fx_drop", scale = Vector3.one * 0.42, size = Vector3.new(0.36, 0.62, 0.36) },
 }
 local CREAM = Color3.fromRGB(240, 226, 190)
 local WORDS: { [Kind]: string } = { health = "HP", mana = "MP", xp = "XP" }
@@ -73,124 +59,77 @@ local function body(): (BasePart?, Humanoid?)
 	return root, char and char:FindFirstChildOfClass("Humanoid")
 end
 
--- how it is held while it lies there or flies: the leaf rocks flat, the drop hangs, the splinter turns on its tip
-local function pose(orb: Orb): CFrame
-	local turn = CFrame.new(orb.at) * CFrame.Angles(0, orb.age * orb.spin + orb.phase, 0)
-	if orb.item then
-		return turn
-	end
-	if orb.kind == "health" then
-		local rock = math.sin(orb.age * 2.1 + orb.phase)
-		return turn * CFrame.Angles(0.35 + rock * 0.3, 0, rock * 0.35)
-	elseif orb.kind == "mana" then
-		return turn * CFrame.new(0, -0.34, 0)
-	end
-	return turn * CFrame.Angles(0.3, 0, 0) * CFrame.new(0, -0.32, 0)
-end
-
-local function launch(
-	part: BasePart,
-	position: Vector3,
-	floor: number,
-	colour: Color3,
-	size: number,
-	kind: Kind?,
-	item: string?,
-	drop: number
-): (Orb, Trail, ImageLabel)
+-- seconds they take to come up and hang there before the first leaves, and how far apart they go
+local HANG, APART = 0.45, 0.09
+-- side: -1 to 1, which way it leans out of the body. turn: its place in the row
+local function launch(part: BasePart, position: Vector3, side: number, turn: number): Orb
 	part.Name = "Orb"
-
-	-- a glow no wider than a hand, so ten in a heap stay ten things
-	local glow = Instance.new("BillboardGui")
-	glow.Size, glow.LightInfluence = UDim2.fromScale(1.1 * size, 1.1 * size), 0
-	local halo = Instance.new("ImageLabel")
-	halo.Size, halo.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-	halo.Image = Fx.TEX.spark
-	halo.ImageColor3, halo.ImageTransparency = colour, 0.45
-	halo.Parent = glow
-	glow.Parent = part
-
-	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
-	top.Position, bottom.Position = Vector3.new(0, 0.07, 0), Vector3.new(0, -0.07, 0)
-	top.Parent, bottom.Parent = part, part
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = top, bottom
-	trail.Color = ColorSequence.new(colour)
-	trail.LightEmission, trail.Lifetime, trail.FaceCamera = 0.2, 0.14, true
-	trail.Transparency, trail.WidthScale = NumberSequence.new(0.45, 1), NumberSequence.new(1, 0)
-	trail.Parent = part
-
-	local angle = math.random() * math.pi * 2
-	local out = 4 + math.random() * 7
+	local across = workspace.CurrentCamera.CFrame.RightVector
 	local orb: Orb = {
 		part = part,
-		kind = kind,
-		item = item,
-		drop = drop,
+		drop = 0,
+		pieces = 0,
 		at = position,
-		spin = (if math.random() < 0.5 then -1 else 1) * (0.9 + math.random() * 0.8),
-		velocity = Vector3.new(math.cos(angle) * out, 18 + math.random() * 10, math.sin(angle) * out),
-		floor = floor + 0.4,
+		velocity = across * side * 6 + Vector3.new(0, 11 - math.abs(side) * 2, 0),
 		age = 0,
-		wait = 3.6 + math.random() * 1.6,
+		wait = HANG + turn * APART,
 		phase = math.random() * 6,
 	}
-	part:PivotTo(pose(orb))
+	part:PivotTo(CFrame.new(position))
 	table.insert(orbs, orb)
-	return orb, trail, halo
+	return orb
 end
 
--- how long the lights hang over the body before they leave, one after the other
-local HANG, APART = 0.32, 0.06
-local function spawnLight(position: Vector3, floor: number, drop: number, turn: number)
+local function picture(parent: Instance, colour: Color3, share: number): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.AnchorPoint, label.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	label.Size, label.BackgroundTransparency = UDim2.fromScale(share, share), 1
+	label.Image, label.ImageColor3 = Fx.TEX.spark, colour
+	label.Parent = parent
+	return label
+end
+
+local function spawnLight(position: Vector3, kind: Kind, pieces: number, drop: number, side: number, turn: number)
+	local colour = COLOURS[kind]
 	local part = Instance.new("Part")
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.Size, part.Transparency = Vector3.one * 0.2, 1
-	part.CFrame = CFrame.new(position)
 	part.Parent = workspace
-	local orb, trail, halo = launch(part, position, floor, COLOURS.xp, 1.5, "xp", nil, drop)
-	-- there is no body in it, so the light itself has to carry over sunlit grass
-	halo.ImageTransparency = 0
-	local core = halo:Clone()
-	core.AnchorPoint, core.Position, core.Size =
-		Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.55, 0.55)
-	core.ImageColor3 = CREAM
-	core.Parent = halo
-	local top, bottom = trail.Attachment0 :: Attachment, trail.Attachment1 :: Attachment
-	top.Position, bottom.Position = Vector3.new(0, 0.17, 0), Vector3.new(0, -0.17, 0)
-	trail.Color = ColorSequence.new(CREAM, COLOURS.xp)
-	trail.Transparency = NumberSequence.new(0.1, 1)
+
+	local glow = Instance.new("BillboardGui")
+	glow.Size, glow.LightInfluence = UDim2.fromScale(1.3, 1.3), 0
+	-- the light itself has to carry over sunlit grass, the cream in its middle does that
+	picture(picture(glow, colour, 1), CREAM, 0.5)
+	glow.Parent = part
+
+	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Position, bottom.Position = Vector3.new(0, 0.12, 0), Vector3.new(0, -0.12, 0)
+	top.Parent, bottom.Parent = part, part
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = top, bottom
+	trail.Color = ColorSequence.new(CREAM, colour)
+	trail.LightEmission, trail.Lifetime, trail.FaceCamera = 0.3, 0.32, true
+	trail.Transparency = NumberSequence.new(0.2, 1)
 	trail.WidthScale = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.15),
 		NumberSequenceKeypoint.new(0.2, 1),
 		NumberSequenceKeypoint.new(1, 0),
 	})
-	trail.LightEmission, trail.Lifetime = 0.4, 0.3
-	local angle = turn * math.pi * 2 + math.random() * 0.6
-	orb.velocity = Vector3.new(math.cos(angle) * 7, 9 + math.random() * 3, math.sin(angle) * 7)
-	orb.wait = HANG + turn * APART * 5
+	trail.Parent = part
+
+	local orb = launch(part, position, side, turn)
+	orb.kind, orb.drop, orb.pieces = kind, drop, pieces
 end
 
-local function spawnOrb(position: Vector3, floor: number, kind: "health" | "mana", drop: number)
-	local colour, shape = COLOURS[kind], SHAPES[kind]
-	local size = 0.85 + math.random() * 0.3
-	local part: BasePart = Fx.mesh(shape.mesh, CFrame.new(position), shape.scale * size, colour)
-		or Fx.neon(shape.size * size, CFrame.new(position), colour)
-	-- neon turns moss into lime and amber into lemon, so only the glow round it is light
-	part.Material = Enum.Material.SmoothPlastic
-	launch(part, position, floor, colour, size, kind, nil, drop)
-end
-
--- half as large as it was made, so it stands out among the orbs and still fits a hand
-local function spawnItem(position: Vector3, floor: number, id: string)
+-- half as large as it was made, so it fits a hand
+local function spawnItem(position: Vector3, id: string, side: number, turn: number)
 	local part = ItemModel.prop(id)
 	if not part then
 		return
 	end
 	part.Size *= 0.55
-	part.CFrame = CFrame.new(position)
 	part.Parent = workspace
-	launch(part, position, floor, CREAM, 1.5, nil, id, 0)
+	launch(part, position, side, turn).item = id
 end
 
 -- pickups close together count up in one popup
@@ -237,7 +176,9 @@ local function popup(kind: string, amount: number, word: string, colour: Color3,
 	TweenService:Create(entry.label, TweenInfo.new(0.18), { TextSize = 24 }):Play()
 end
 
-local xpEach: { [number]: number } = {}
+local xpOf: { [number]: number } = {}
+-- how many of a thing the model that is on its way stands for
+local more: { [string]: number } = {}
 
 -- a few grains that rise along the body, no more than one handful at a time however many arrive together
 local last: { [string]: number } = {}
@@ -274,7 +215,7 @@ local function absorb(orb: Orb, root: BasePart)
 		for id in popups do
 			line += if Items[id] and id ~= item then 1 else 0
 		end
-		popup(item, 1, Items[item].name, CREAM, 4.3 + line * 0.9)
+		popup(item, more[item] or 1, Items[item].name, CREAM, 4.3 + line * 0.9)
 		return
 	elseif not kind then
 		return
@@ -284,20 +225,23 @@ local function absorb(orb: Orb, root: BasePart)
 		popup(kind, amount, WORDS[kind], COLOURS[kind], HEIGHT[kind])
 	end
 	if kind == "xp" then
-		count(xpEach[orb.drop] or 0)
+		count(xpOf[orb.drop] or 0)
+		xpOf[orb.drop] = nil
 		return
 	end
-	collect:FireServer(orb.drop, kind)
+	for _ = 1, orb.pieces do
+		collect:FireServer(orb.drop, kind)
+	end
 	local _, hum = body()
 	if kind == "health" and hum then
-		count(hum.MaxHealth * Orbs.health)
+		count(hum.MaxHealth * Orbs.health * orb.pieces)
 	else
-		count(((player:GetAttribute("MaxMana") or 100) :: number) * Orbs.mana)
+		count(((player:GetAttribute("MaxMana") or 100) :: number) * Orbs.mana * orb.pieces)
 	end
 end
 
 -- the server says what fell with the next profile, right after it said where
-type Fell = { at: Vector3, floor: number, time: number }
+type Fell = { at: Vector3, time: number }
 local fell: Fell? = nil
 local drops: { [string]: boolean } = {}
 for _, loot in Loot do
@@ -313,36 +257,29 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: { 
 	if not before or not from or os.clock() - from.time > 1.5 then
 		return
 	end
+	-- one of each sort is enough to see what it was, they go last
+	local new = {}
 	for id, count in now do
-		if drops[id] then
-			for _ = 1, math.min(count - (before[id] or 0), 4) do
-				spawnItem(from.at, from.floor, id)
-			end
+		if drops[id] and count > (before[id] or 0) then
+			table.insert(new, id)
+			more[id] = count - (before[id] or 0)
 		end
+	end
+	for i, id in new do
+		spawnItem(from.at, id, (i - (#new + 1) / 2) * 0.6, 3 + i)
 	end
 end)
 
 Net.event("XpFx").OnClientEvent
 	:Connect(function(position: Vector3, xp: number, drop: number, health: number, mana: number)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { workspace:FindFirstChild("Mobs") :: any, player.Character :: any }
-		local ground = workspace:Raycast(position + Vector3.yAxis, Vector3.new(0, -40, 0), params)
-		local floor = if ground then ground.Position.Y else position.Y - 2
-		fell = { at = position, floor = floor, time = os.clock() }
-		local count = math.clamp(math.floor(xp / 12), 3, 6)
-		xpEach[drop] = xp / count
-		task.delay(LIFETIME + 1, function()
-			xpEach[drop] = nil
-		end)
-		for i = 1, count do
-			spawnLight(position, floor, drop, i / count)
+		fell = { at = position, time = os.clock() }
+		xpOf[drop] = xp
+		spawnLight(position, "xp", 1, drop, 0, 2)
+		if health > 0 then
+			spawnLight(position, "health", health, drop, -1, 0)
 		end
-		for _ = 1, health do
-			spawnOrb(position, floor, "health", drop)
-		end
-		for _ = 1, mana do
-			spawnOrb(position, floor, "mana", drop)
+		if mana > 0 then
+			spawnLight(position, "mana", mana, drop, 1, 1)
 		end
 	end)
 
@@ -352,58 +289,27 @@ RunService.PreRender:Connect(function(dt: number)
 	for i = #orbs, 1, -1 do
 		local orb = orbs[i]
 		orb.age += dt
-		local position = orb.at
-		local away = if root then (root.Position - position).Magnitude else math.huge
-		if alive and not orb.chasing then
-			local near = orb.kind ~= "xp" and orb.age > 0.7 and away < TOUCH
-			if near or (orb.age > orb.wait and (orb.kind == "xp" or orb.item or away < PULL)) then
-				orb.chasing = 0
-			end
-		end
-		if orb.age > LIFETIME or (orb.chasing and not alive) then
+		if not alive or not root then
 			orb.part:Destroy()
 			table.remove(orbs, i)
 			continue
 		end
-		if orb.chasing and root then
-			orb.chasing += dt
-			local speed = 16 + orb.chasing * 130
-			orb.velocity = orb.velocity:Lerp((root.Position - position).Unit * speed, math.min(1, dt * 10))
-			if away < math.max(2, speed * dt * 1.5) then
+		if orb.age > orb.wait then
+			local chasing = (orb.chasing or 0) + dt
+			orb.chasing = chasing
+			local speed = 14 + chasing * 130
+			local way = root.Position - orb.at
+			orb.velocity = orb.velocity:Lerp(way.Unit * speed, math.min(1, dt * 10))
+			if way.Magnitude < math.max(2, speed * dt * 1.5) then
 				absorb(orb, root)
 				orb.part:Destroy()
 				table.remove(orbs, i)
 				continue
 			end
-			orb.at = position + orb.velocity * dt
-			orb.part:PivotTo(pose(orb))
-			continue
-		end
-		if orb.resting then
-			-- floats just above the grass so it can be seen
-			local height = orb.floor + 0.7 + math.sin(orb.age * 2.6 + orb.phase) * 0.22
-			local y = position.Y + (height - position.Y) * math.min(1, dt * 5)
-			orb.at = Vector3.new(position.X, y, position.Z)
-			orb.part:PivotTo(pose(orb))
-			-- blink out near the end so nobody runs for an orb that is about to go
-			orb.part.Transparency = if LIFETIME - orb.age < 3 and math.sin(orb.age * 14 + orb.phase) > 0 then 0.7 else 0
-			continue
-		end
-		if orb.kind == "xp" then
+		else
 			orb.velocity *= math.exp(-dt * 5)
-			orb.at = position + orb.velocity * dt
-			orb.part:PivotTo(pose(orb))
-			continue
 		end
-		orb.velocity -= Vector3.new(0, GRAVITY * dt, 0)
-		local moved = position + orb.velocity * dt
-		if moved.Y < orb.floor then
-			local up = if orb.velocity.Y < -6 then -orb.velocity.Y * 0.5 else 0
-			orb.resting = up == 0
-			orb.velocity = Vector3.new(orb.velocity.X * 0.6, up, orb.velocity.Z * 0.6)
-			moved = Vector3.new(moved.X, orb.floor, moved.Z)
-		end
-		orb.at = moved
-		orb.part:PivotTo(pose(orb))
+		orb.at += orb.velocity * dt
+		orb.part:PivotTo(CFrame.new(orb.at) * CFrame.Angles(0, orb.age * 1.2 + orb.phase, 0))
 	end
 end)
