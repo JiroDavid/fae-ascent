@@ -61,6 +61,22 @@ class Soft:
             self._room([a, b], max(r1, r2))
         return self
 
+    def limb(self, a, b, r1, r2, k=0.1, flat=1.0, cut=False):
+        """A tapered capsule squeezed side to side: flat under 1 is narrower across x than deep."""
+        a, b = np.array(a, float), np.array(b, float)
+        ba = b - a
+        n = max(ba @ ba, 1e-9)
+        s = np.array((1 / flat, 1.0, 1.0))
+
+        def f(P):
+            h = np.clip((P - a) @ ba / n, 0, 1)
+            r = r1 + (r2 - r1) * h
+            return (np.linalg.norm((P - a - h[..., None] * ba) * s, axis=-1) - r) * min(flat, 1.0)
+        self.ops.append((f, k, cut))
+        if not cut:
+            self._room([a, b], max(r1, r2) * max(flat, 1.0))
+        return self
+
     def box(self, c, half, r, k=0.1, turn=None, cut=False):
         half = np.array(half, float) - r
         m = np.array((turn or Matrix()).to_3x3().inverted())

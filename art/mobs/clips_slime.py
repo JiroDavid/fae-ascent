@@ -104,6 +104,30 @@ def make(joints):
          (99, (0, 0, 0), "out"))
     c.mark("release", 48).mark("hit1", 75).mark("recover", 86)
 
+    # it draws itself up, flattens, leaps high enough to be seen over whoever stands there, and comes down as a plate
+    c = new("attack_quake", 138)
+    c.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
+    c.key(11, "out", size=flat(1.30), Top=(-10, 0, 0))
+    c.key(28, "inout", size=flat(.52), Root=(2, 0, 0), Top=(12, 0, 0))
+    c.key(50, "linear", size=flat(.42), at=(0, 0, .15), Root=(4, 0, 0), Top=(16, 0, 0))
+    for f in range(30, 50, 2):
+        c.key(f, "linear", tremble=(0, 0, 0 if f in (30, 48) else 2.2 * (-1) ** (f // 2)))
+    c.key(56, "in", size=flat(.62), Root=(-6, 0, 0), Top=(0, 0, 0))
+    c.key(61, "linear", size=flat(1.55), at=(0, 2.2, 0), Root=(-12, 0, 0))
+    c.key(72, "out", size=flat(1.20), at=(0, 6.2, 0), Root=(0, 0, 0), Top=(10, 0, 0))
+    c.key(79, "linear", size=flat(.90), at=(0, 6.8, 0), Root=(10, 0, 0), Top=(20, 0, 0))
+    c.key(83, "in", size=flat(1.35), at=(0, 4.6, 0), Root=(0, 0, 0), Top=(-6, 0, 0))
+    c.key(87, "linear", size=flat(.30), at=(0, 0, 0), Top=(-16, 0, 0))
+    c.key(92, "out", size=flat(.26), Top=(-12, 0, 0))
+    c.key(103, "inout", size=flat(1.22), Top=(6, 0, 0))
+    c.key(114, "inout", size=flat(.84), Top=(-3, 0, 0))
+    c.key(126, "inout", size=flat(1.05), Top=(1, 0, 0))
+    c.key(138, "inout", size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
+    c.shake(87, .16, 4.0, 4.0)
+    eyes(c, (0, (0, 0, 0), "linear"), (24, SQUINT, "inout"), (55, SQUINT, "linear"), (60, (16, 0, 0), "out"), (83, (16, 0, 0), "linear"), (87, SHUT, "in"), (108, SHUT, "linear"),
+         (118, (0, 0, 0), "out"))
+    c.mark("release", 81).mark("hit1", 87).mark("recover", 108)
+
     # ------------------------------------------------ blows. way: where its body goes, x right and z back
     ways = {"front": (0, 1), "back": (0, -1), "left": (1, 0), "right": (-1, 0)}
     for side, (x, z) in ways.items():

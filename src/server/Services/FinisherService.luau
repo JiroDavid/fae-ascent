@@ -224,7 +224,7 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	}
 	runs[player] = run
 	-- both hands are on the blade, so the shield is down
-	player:SetAttribute("BlockSince", nil)
+	player:SetAttribute("BlockFrom", nil)
 	if begun then
 		begun(player)
 	end

@@ -168,8 +168,7 @@ return {
 		local p, x, z = onTheWay("the_thorn_golem")
 		local kind = "thorn_golem"
 		local before = Stats.of(p, kind)
-		assert(Mercy.fell(p, x, z) == 0 and Stats.of(p, kind).power == before.power, "the first fall is free")
-		assert(Mercy.fell(p, x, z) == 1)
+		assert(Mercy.fell(p, x, z) == 1, "the first fall already ties a knot")
 		assert(Stats.of(p, kind).power > before.power and Stats.of(p, kind).guard < before.guard)
 		assert(Mercy.line(p))
 		for _ = 1, 20 do
@@ -186,7 +185,7 @@ return {
 		for _ = 1, 4 do
 			Mercy.fell(p, x, z)
 		end
-		assert(Mercy.knots(p, "thorn_golem") == 3 and Stats.of(p, "thorn_golem").power > before.power)
+		assert(Mercy.knots(p, "thorn_golem") == 4 and Stats.of(p, "thorn_golem").power > before.power)
 		for _, other in { "slime", "bramble_witch", "nobody" } do
 			local now = Stats.of(p, other)
 			assert(now.power == before.power and now.guard == before.guard, other)

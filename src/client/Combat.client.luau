@@ -21,6 +21,7 @@ local Recipes = require(Shared.Data.Recipes)
 local Skills = require(Shared.Data.Skills)
 local Aim = require(Shared.Rules.Aim)
 local CombatRules = require(Shared.Rules.Combat)
+local Guard = require(Shared.Rules.Guard)
 local Imbue = require(Shared.Rules.Imbue)
 local Impact = require(Shared.Rules.Impact)
 local Loadout = require(Shared.Rules.Loadout)
@@ -152,6 +153,8 @@ local planted = 1
 local airUsed = 0
 -- whether the server knows the shield is up, and for how long it has been
 local shielding, shieldTime = false, 0
+-- a short guard has run out, the key has to be let go before it comes up again
+local guardSpent = false
 local shieldFrom: Rig.Pose? = nil
 -- a press longer than this is a hold, and everything about the charge it starts
 local HOLD = 0.22
@@ -776,12 +779,11 @@ local function bind(name: string, keys: { Enum.KeyCode }, callback: () -> ()): I
 end
 local attackKey = bind("Attack", { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.J, Enum.KeyCode.ButtonR2 }, attack)
 local shieldKey = bind("Block", { Enum.KeyCode.MouseRightButton, Enum.KeyCode.ButtonL2 }, function() end)
--- the block key aims as well for everybody who carries no shield
 local aimKey = bind("Aim", { Enum.KeyCode.LeftAlt, Enum.KeyCode.MouseMiddleButton }, function() end)
 
-local function hasShield(): boolean
+local function guardSpec(): Guard.Spec?
 	local item = Items[held()]
-	return item ~= nil and item.weaponType == "sword_shield"
+	return if item then Guard.of(item.weaponType) else nil
 end
 -- the skill keys do nothing until an attack from the tree sits on them
 local function equipped(slot: string): string?
@@ -995,10 +997,7 @@ local function frame(dt: number)
 	local kit = Loadout.kit(raceNow(), held()) ~= nil
 	-- with a kit holding the button keeps the combo going, the charged swing belongs to the old weapon combos
 	local dead = walker == nil or walker.Health <= 0
-	local aims = armed == true
-		and not dead
-		and held() ~= ""
-		and (aimKey:GetState() == true or (shieldKey:GetState() == true and not hasShield()))
+	local aims = armed == true and not dead and held() ~= "" and aimKey:GetState() == true
 	local striking = AimMode.busy()
 	if (dead or not armed or HurtView.staggered()) and striking then
 		AimMode.drop()
@@ -1100,18 +1099,27 @@ local function frame(dt: number)
 		end
 	end
 	if not current then
+		local spec = guardSpec()
+		local key = shieldKey:GetState() == true
+		if not key then
+			guardSpent = false
+		elseif shielding and spec and shieldTime >= spec.hold then
+			guardSpent = true
+		end
 		local up = armed
 			and not AimMode.busy()
-			and shieldKey:GetState() == true
-			and hasShield()
-			-- a roll takes the shield down, and it comes back up behind it while the key is held
+			and key
+			and spec ~= nil
+			and not guardSpent
+			-- a roll takes the guard down, and it comes back up behind it while the key is held
 			and Traversal.owner() ~= "roll"
 			and walker ~= nil
 			and walker.Health > 0
 		if up ~= shielding then
 			shielding, shieldTime = up, 0
 			shieldFrom = stance and Rig.settle(stance)
-			block:FireServer(up)
+			-- when it was pressed, the server judges a perfect block by this (Rules/Guard)
+			block:FireServer(up, workspace:GetServerTimeNow())
 			char:SetAttribute("Attacking", up)
 			char:SetAttribute("Burden", if up then 0.45 else nil)
 			char:SetAttribute("Blocking", up)
@@ -1122,7 +1130,10 @@ local function frame(dt: number)
 		if up and rig then
 			shieldTime += dt
 			local from = shieldFrom or Rig.still(rig, guard)
-			local pose = Rig.sample(rig, Swings.brace, math.min(shieldTime, Swings.brace.duration), from)
+			local brace = Swings.braces[weaponType]
+			local pose = if brace
+				then Rig.sample(rig, brace, math.min(shieldTime, brace.duration), from)
+				else Rig.still(rig, guard)
 			stance, lastFight = pose, os.clock()
 			local shown = if base then stepping(pose, base, planted) else pose
 			wear(Rig.solve(rig, shown), math.min(1, shieldTime / 0.08))
@@ -1439,6 +1450,7 @@ hitFx.OnClientEvent:Connect(
 	end
 )
 
+local SPARK = Color3.fromRGB(255, 180, 70)
 Net.event("Blocked").OnClientEvent:Connect(function(from: Vector3, perfect: boolean)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -1450,14 +1462,21 @@ Net.event("Blocked").OnClientEvent:Connect(function(from: Vector3, perfect: bool
 	local at = root.Position + way * 2.2 + Vector3.new(0, 0.5, 0)
 	DamageNumbers.word(at + Vector3.new(0, 2, 0), if perfect then "Perfect!" else "Block", "block", perfect)
 	Sfx.play(if perfect then "block_perfect" else "block")
-	sparks(at, if perfect then Color3.fromRGB(255, 232, 150) else PALE, if perfect then 60 else 24, 34)
+	-- steel on steel: thin streaks thrown back off the guard, never the burst a wound gets
+	local back = CFrame.lookAt(at, at + way)
+	for i = 1, if perfect then 5 else 2 do
+		local turn = CFrame.Angles(math.rad((i % 3) * 28 - 14), math.rad((i - 3) * 30), 0)
+		Fx.streaks(back * turn, SPARK, if perfect then 6 else 4, if perfect then 6 else 3.5)
+	end
+	sparks(at, SPARK, if perfect then 14 else 6, 30)
 	local shove = if perfect then 0 else 22
 	root.AssemblyLinearVelocity -= way * shove
-	ShoulderCamera.kick(if perfect then 1 else 0.6)
+	ShoulderCamera.kick(if perfect then 1.4 else 0.6)
 	if perfect then
-		local wave = neon(Vector3.one * 2, CFrame.new(at), PALE, Enum.PartType.Ball)
-		wave.Transparency = 0.5
-		fade(wave, 0.3, { Size = Vector3.one * 11 })
+		-- the hard stop: the attacker freezes where the guard caught it, then is thrown off by the server
+		MobView.halt(from, 0.16)
+		Fx.halo(back, 3.2, 0.45, SPARK, 0.26, 1.2)
+		Fx.flare(at, SPARK, 6, 0.14)
 	end
 end)
 
@@ -1518,7 +1537,7 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: Pr
 	ENERGY = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET
 	local weapon = Items[held()]
 	SkillBar.set("Attack", { name = "Attack", icon = (weapon and weapon.weaponType) or "blade" })
-	SkillBar.set("Block", if hasShield() then { name = "Block", icon = "shield" } else nil)
+	SkillBar.set("Block", if guardSpec() then { name = "Block", icon = "shield" } else nil)
 	SkillBar.set("Aim", if AimMode.ready() then { name = "Aim", icon = "aim" } else nil)
 	SkillBar.loadout(raceNow(), held(), data.character.skills, data.character.level)
 	for _, slot in slots do

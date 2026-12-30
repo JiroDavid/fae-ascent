@@ -4,9 +4,9 @@
 local Stamina = {}
 
 Stamina.MAX = 100
--- the same refill as Movement.client: this much a second, after resting this long
-Stamina.RATE = 32
-Stamina.REST = 0.6
+-- this much comes back a second, after resting this long. Movement.client fills its bar with the same
+Stamina.RATE = 24
+Stamina.REST = 0.8
 -- a request that arrives a moment early may borrow this much; the debt is kept, so it never adds up
 local GRACE = 4
 
@@ -19,7 +19,9 @@ end
 
 function Stamina.value(ledger: Ledger, now: number): number
 	local rested = math.max(0, now - ledger.at - Stamina.REST)
-	return if ledger.at == -math.huge then Stamina.MAX else math.min(Stamina.MAX, ledger.left + rested * Stamina.RATE * (ledger.more or 1))
+	return if ledger.at == -math.huge
+		then Stamina.MAX
+		else math.min(Stamina.MAX, ledger.left + rested * Stamina.RATE * (ledger.more or 1))
 end
 
 -- from now on it fills this many times as fast

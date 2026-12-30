@@ -302,6 +302,8 @@ return {
 		assert(big.state == "idle")
 		Enemy.daze(big, 1.5, 2)
 		Enemy.daze(big, 1.5, 3)
+		assert(big.state == "idle")
+		Enemy.daze(big, 1.5, 4)
 		assert(big.state == "kneel")
 	end,
 	["a finisher holds its victim for one player only"] = function()

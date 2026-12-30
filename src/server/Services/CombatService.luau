@@ -9,6 +9,7 @@ local Moves = require(ReplicatedStorage.Shared.Data.Moves)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local Burn = require(ReplicatedStorage.Shared.Rules.Burn)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Guard = require(ReplicatedStorage.Shared.Rules.Guard)
 local Imbue = require(ReplicatedStorage.Shared.Rules.Imbue)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
@@ -235,9 +236,12 @@ function CombatService.start(_mobs: Folder)
 		return out
 	end
 
-	local function lower(player: Player)
+	-- at: when it was let go, on the server's clock
+	local function lower(player: Player, at: number?)
 		raising[player] = nil
-		player:SetAttribute("BlockSince", nil)
+		if player:GetAttribute("BlockFrom") and not player:GetAttribute("BlockTill") then
+			player:SetAttribute("BlockTill", at or workspace:GetServerTimeNow())
+		end
 	end
 
 	-- a roll or a finisher takes over: what the swing has not dealt yet is lost
@@ -327,6 +331,8 @@ function CombatService.start(_mobs: Folder)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function()
 			lower(player)
+			-- the new body has pressed nothing yet
+			player:SetAttribute("BlockFrom", nil)
 			swinging[player], charging[player], chains[player] = nil, nil, nil
 		end)
 	end
@@ -488,6 +494,7 @@ function CombatService.start(_mobs: Folder)
 		MoveGuard.grant(player, if isSkill then 40 else 16, rule.duration / pace + 0.5, id)
 		local combo = not isSkill and Loadout.finishes(character.race, held, id)
 		local function land(index: number)
+			local ender = combo and index == #Combat.strikes(id)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not root or hum.Health <= 0 or swing.dropped then
 				return
@@ -590,7 +597,19 @@ function CombatService.start(_mobs: Folder)
 				local plain = Imbue.plain(body and body:GetAttribute("Make"), rule)
 				local kind = if plain then nil else rule.element
 				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, kind, model, crit > 1, react, plain)
-				MobService.hit(model, player, damage, react, source)
+				MobService.hit(model, player, damage, react, source, ender)
+				if Features.Book and not isSkill and not lingering then
+					require(script.Parent.RelicService).blow(
+						player,
+						character,
+						model,
+						damage,
+						left,
+						ender,
+						charged,
+						source
+					)
+				end
 				-- a skill that reached a real enemy counts once towards the rank of the race, dummies do not
 				if isSkill and not swing.ranked and MobService.position(model) then
 					swing.ranked = true
@@ -728,45 +747,52 @@ function CombatService.start(_mobs: Folder)
 		end
 	end)
 
-	-- only a hand on a shield can raise it, what it stops is up to MobService
-	local function raise(player: Player)
+	-- what a guard stops is up to MobService, it reads these attributes through Rules/Guard. said: when the key was
+	-- pressed as the client has it
+	local function raise(player: Player, said: unknown)
 		raising[player] = nil
 		local character = PlayerData.get(player)
 		local weapon = character and Items[character.weapon.id]
-		if not weapon or weapon.weaponType ~= "sword_shield" then
-			player:SetAttribute("BlockSince", nil)
+		if not weapon or not Guard.of(weapon.weaponType) then
+			player:SetAttribute("BlockFrom", nil)
 			return
 		end
-		-- both hands are needed for the bow, or a shot would come from behind the shield
+		-- both hands are needed for the bow, or a shot would come from behind the guard
 		AimService.stop(player)
-		local now = workspace:GetServerTimeNow()
-		-- tapping the button very fast must not count as a perfect block every time
-		local rested = now - ((player:GetAttribute("BlockTried") or 0) :: number) > 0.8
-		if not player:GetAttribute("BlockSince") then
-			player:SetAttribute("BlockSince", if rested then now else now - 1)
-			player:SetAttribute("BlockTried", now)
-		end
+		local state: Guard.State = {
+			from = player:GetAttribute("BlockFrom") :: number?,
+			since = player:GetAttribute("BlockSince") :: number?,
+			till = player:GetAttribute("BlockTill") :: number?,
+			dull = player:GetAttribute("BlockDull") == true,
+			tried = player:GetAttribute("BlockTried") :: number?,
+		}
+		Guard.raise(state, Guard.stamp(said, workspace:GetServerTimeNow()))
+		player:SetAttribute("BlockFrom", state.from)
+		player:SetAttribute("BlockSince", state.since)
+		player:SetAttribute("BlockTill", state.till)
+		player:SetAttribute("BlockDull", state.dull)
+		player:SetAttribute("BlockTried", state.tried)
 	end
-	Net.event("Block").OnServerEvent:Connect(function(player: Player, up: unknown)
+	Net.event("Block").OnServerEvent:Connect(function(player: Player, up: unknown, said: unknown)
 		if up ~= true then
-			lower(player)
+			lower(player, Guard.stamp(said, workspace:GetServerTimeNow()))
 			return
 		end
 		if not allow(player, "Block") then
 			return
 		end
-		-- the client asks once and holds the key, so a shield that comes too early waits instead of staying down
+		-- the client asks once and holds the key, so a guard that comes too early waits instead of staying down
 		local swing = swinging[player]
 		local left = if swing and not swing.dropped then swing.holds - os.clock() else 0
 		if left <= JITTER then
-			raise(player)
+			raise(player, said)
 			return
 		end
 		local mine = {}
 		raising[player] = mine
 		task.delay(left, function()
 			if raising[player] == mine then
-				raise(player)
+				raise(player, nil)
 			end
 		end)
 	end)

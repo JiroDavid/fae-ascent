@@ -92,6 +92,8 @@ export type Brain = {
 	cut: number?,
 	-- when he may stand behind his blade again
 	raise: number,
+	-- when the last blow of a combo can throw it down again
+	floored: number,
 }
 
 export type Sense = {
@@ -141,8 +143,11 @@ Enemy.PIERCED, Enemy.KNEEL, Enemy.PIERCE = 18, 2, 0.1
 Enemy.STUN, Enemy.STUN_REST = 3, 8
 -- impact fades when nothing hits it for this long
 Enemy.CALM = 4
--- a perfect block takes this much of the stance of a boss
-Enemy.PARRY = 0.35
+-- a perfect block takes this much of the stance of a boss. Every weapon has one, so it takes four in a row
+Enemy.PARRY = 0.25
+-- no taller than this is the size of a player: a heavy blow always slides it, and the last blow of a combo throws it down,
+-- once it has been on its feet for FLOORED seconds again
+Enemy.SMALL, Enemy.FLOORED = 6, 4.5
 -- the share of health at which an ordinary enemy can be finished
 Enemy.FINISH = 0.2
 -- it stays held this long after the one who held it is gone
@@ -207,7 +212,12 @@ function Enemy.new(kind: string, id: number, x: number, z: number, now: number, 
 		planted = 0,
 		cut = nil,
 		raise = now + 4,
+		floored = 0,
 	}
+end
+
+function Enemy.small(data: Mobs.Mob): boolean
+	return not data.boss and data.height <= Enemy.SMALL
 end
 
 function Enemy.look(yaw: number): (number, number)
@@ -413,8 +423,16 @@ function Enemy.parries(b: Brain, react: string?, fromX: number, fromZ: number, n
 end
 
 -- one blow of a player. "break" when its stance gives way, "flinch" when it only jerks, nil when it does not feel it.
--- share: how much of its whole health the blow took
-function Enemy.hit(b: Brain, react: string?, fromX: number, fromZ: number, now: number, share: number?): string?
+-- share: how much of its whole health the blow took. last: it was the last blow of a combo
+function Enemy.hit(
+	b: Brain,
+	react: string?,
+	fromX: number,
+	fromZ: number,
+	now: number,
+	share: number?,
+	last: boolean?
+): string?
 	if b.state == "dead" or b.state == "roar" then
 		return nil
 	end
@@ -433,11 +451,28 @@ function Enemy.hit(b: Brain, react: string?, fromX: number, fromZ: number, now: 
 		Enemy.pull(b, fromX, fromZ, -Enemy.KNOCK.heavy)
 		return "break"
 	end
-	local shove = Enemy.KNOCK[kind] * (1 + Enemy.WEIGHT * math.clamp(share or 0, 0, 1))
+	local heft = 1 + Enemy.WEIGHT * math.clamp(share or 0, 0, 1)
+	local shove = Enemy.KNOCK[kind] * heft
+	local small = Enemy.small(b.data)
+	local winding = b.attack and b.data.attacks[b.attack]
+	if
+		small
+		and last
+		and now >= b.floored
+		and (b.state == "stagger" or not (CONTROLLED :: any)[b.state])
+		and not (winding and winding.armour and b.state ~= "recover")
+	then
+		b.floored = now + Enemy.FLOORED
+		b.push = Enemy.facing(-dx, -dz)
+		b.side = Enemy.sideOf(b.yaw, dx, dz)
+		crumble(b, if kind == "slam" then "slam" else "launch", now)
+		Enemy.pull(b, fromX, fromZ, -Enemy.KNOCK.heavy * heft)
+		return "break"
+	end
 	local function nudge(): string
 		-- it keeps its feet but not its place. A body in the middle of a leap or a charge is not turned aside
 		if not (b.locked and b.attack) then
-			Enemy.pull(b, fromX, fromZ, -shove * Enemy.NUDGE)
+			Enemy.pull(b, fromX, fromZ, -shove * (if small and kind == "heavy" then 1 else Enemy.NUDGE))
 		end
 		return "flinch"
 	end

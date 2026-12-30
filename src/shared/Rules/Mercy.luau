@@ -8,10 +8,10 @@ local Progression = require("./Progression")
 
 local Mercy = {}
 
--- the first fall is a lesson, the knots begin with the second
-Mercy.FREE, Mercy.MOST = 1, 5
+-- the knots begin with the first fall: a player who struggles should be through by the third or fourth try
+Mercy.FREE, Mercy.MOST = 0, 5
 -- what each knot adds: a share of the power, and a share of every blow that does not land
-Mercy.POWER, Mercy.GUARD = 0.15, 0.12
+Mercy.POWER, Mercy.GUARD = 0.22, 0.2
 -- fights spill over the edge of a field
 local SPILL = 40
 

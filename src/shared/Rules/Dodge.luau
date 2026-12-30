@@ -12,7 +12,8 @@ Dodge.FROM, Dodge.TO = 0.04, 0.26
 Dodge.EXIT = 0.3
 -- from the start of one roll to the start of the next
 Dodge.COOLDOWN = 0.6
-Dodge.COST = 18
+-- three rolls in a row empty a full bar
+Dodge.COST = 28
 -- a press this long before a roll is possible is kept
 Dodge.BUFFER = 0.2
 -- how far a body may have come on the server before the roll stops protecting: uneven connections and falling included

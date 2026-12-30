@@ -17,6 +17,7 @@ local DayCycle = require(ReplicatedStorage.Shared.Rules.DayCycle)
 local Den = require(ReplicatedStorage.Shared.Rules.Den)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
 local Footing = require(ReplicatedStorage.Shared.Rules.Footing)
+local Guard = require(ReplicatedStorage.Shared.Rules.Guard)
 local Hazard = require(ReplicatedStorage.Shared.Rules.Hazard)
 local Hurt = require(ReplicatedStorage.Shared.Rules.Hurt)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
@@ -50,8 +51,8 @@ local COUNT: { [string]: number } = { slime = 12, oni = 4, bramble_witch = 1, th
 
 -- how much softer blows land while a guard from a skill is up
 local GUARD = 0.4
--- what gets through a raised shield, how fresh it has to be to parry, and how long a parried enemy is dazed
-local BLOCKED, PERFECT, PARRY = 0.2, 0.3, 1.5
+-- how long a parried enemy is dazed, what a guard lets through is in Rules/Guard
+local PARRY = 1.5
 -- half the width of a player
 local BODY = 1
 -- players this close hear of an enemy, a little further away they are forgotten again
@@ -296,6 +297,13 @@ local function reward(mob: Mob)
 			local coins = character.coins
 			local before = Victory.mark(character)
 			local levels, fallen = Reward.kill(character, kind)
+			require(script.Parent.BookService).kill(
+				player,
+				character,
+				kind,
+				fallen,
+				at - Vector3.yAxis * mob.data.stand
+			)
 			SkillTree.fell(character.skills, kind)
 			if mob.fight then
 				-- before the news of the level, so the card is there first
@@ -376,37 +384,54 @@ end
 
 ---------------------------------------------------------------- hurting players
 
--- a shield only covers the front; raised at the last moment it throws the blow back
-local function raised(player: Player, root: BasePart, from: Vector3): string?
-	local since = player:GetAttribute("BlockSince") :: number?
+-- a guard only covers the front; raised at the last moment it throws the blow back. at: when the blow landed. Answers
+-- what it did and the share of the damage that still gets through
+local function raised(player: Player, root: BasePart, from: Vector3, at: number): (string?, number)
 	local character = PlayerData.get(player)
 	local weapon = character and Items[character.weapon.id]
-	if not since or not weapon or weapon.weaponType ~= "sword_shield" then
-		return nil
+	local spec = weapon and Guard.of(weapon.weaponType)
+	if not spec then
+		return nil, 1
 	end
+	local stopped = Guard.judge(spec, {
+		from = player:GetAttribute("BlockFrom") :: number?,
+		since = player:GetAttribute("BlockSince") :: number?,
+		till = player:GetAttribute("BlockTill") :: number?,
+		dull = player:GetAttribute("BlockDull") == true,
+	}, at)
 	local line = (from - root.Position) * FLAT
-	if line.Magnitude > 0.1 and line.Unit:Dot(root.CFrame.LookVector) < 0.2 then
-		return nil
+	if not stopped or (line.Magnitude > 0.1 and line.Unit:Dot(root.CFrame.LookVector) < spec.front) then
+		return nil, 1
 	end
-	return if now() - since < PERFECT then "perfect" else "blocked"
+	return stopped, spec.through
 end
 
 -- one blow on one player. thrown: it came through the air, so a perfect block does not reach the one who sent it.
 -- knock: it can throw him to the ground
-local function wound(
+local wound
+function wound(
 	mob: Mob,
 	victim: Prey,
 	from: Vector3,
 	damage: number,
 	blow: string,
 	thrown: boolean?,
-	knock: boolean?
+	knock: boolean?,
+	late: number?
 )
 	local player, body = victim.player, victim.hum.Parent
 	local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root or victim.hum.Health <= 0 or PlayerGuard.protected(player, now()) then
+	local landed = now()
+	-- a roll is judged when the blow lands, never again after the wait below
+	if not root or victim.hum.Health <= 0 or (not late and PlayerGuard.protected(player, landed)) then
 		return
 	end
+	-- the press of a perfect block may still be on its way, stamped before the blow
+	if not late and raised(player, root, from, landed) ~= "perfect" then
+		task.delay(Guard.grace(player:GetNetworkPing()), wound, mob, victim, from, damage, blow, thrown, knock, landed)
+		return
+	end
+	landed = late or landed
 	local character = PlayerData.get(player)
 	local guard = if character then SkillTree.bonus(character.skills, "damageTaken") else 0
 	local shield = player:GetAttribute("GuardUntil") :: number?
@@ -419,7 +444,7 @@ local function wound(
 	end
 	-- his own machine throws his body back
 	MoveGuard.grant(player, 20, 1.5, "blow")
-	local stopped = raised(player, root, from)
+	local stopped, through = raised(player, root, from, landed)
 	if stopped then
 		blocked:FireClient(player, from, stopped == "perfect")
 	end
@@ -427,12 +452,13 @@ local function wound(
 		if not thrown then
 			Enemy.daze(mob.brain, PARRY, now())
 			Enemy.pull(mob.brain, victim.at.X, victim.at.Z, -6)
+			require(script.Parent.RelicService).parried(player, mob.model, victim.at)
 		end
 		return
 	end
 	local armor = StatusService.get(body, "armor")
 	local weak = StatusService.get(mob.model, "weaken")
-	local incoming = Status.incoming(damage, armor, weak, guard) * (if stopped then BLOCKED else 1)
+	local incoming = Status.incoming(damage, armor, weak, guard) * through
 	local rest = StatusService.absorb(body, incoming)
 	if rest > 0 then
 		-- CampService writes down who struck last
@@ -1317,7 +1343,14 @@ end
 
 -- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none. False when it
 -- did nothing
-function MobService.hit(model: Model, player: Player, damage: number, react: string?, from: Vector3?): boolean
+function MobService.hit(
+	model: Model,
+	player: Player,
+	damage: number,
+	react: string?,
+	from: Vector3?,
+	last: boolean?
+): boolean
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then
 		return false
@@ -1344,7 +1377,7 @@ function MobService.hit(model: Model, player: Player, damage: number, react: str
 			if damage >= hum.Health then
 				b.push = Enemy.facing(b.x - from.X, b.z - from.Z)
 			else
-				Enemy.hit(b, react, from.X, from.Z, now(), damage / hum.MaxHealth)
+				Enemy.hit(b, react, from.X, from.Z, now(), damage / hum.MaxHealth, last)
 			end
 		end
 	end

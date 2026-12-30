@@ -12,7 +12,8 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Attack | MouseLeftButton, J | ButtonR2 | combat on | yes |
 | Four skills | Q, E, R, C | ButtonX, ButtonY, ButtonB, ButtonR1 | combat on; E and Y strike while aiming | yes |
 | Ultimate | X | DPadUp | combat on | yes |
-| Block or aim | MouseRightButton, LeftAlt, MouseMiddleButton | ButtonL2 | combat on; Alt and the middle button only aim | yes |
+| Block | MouseRightButton | ButtonL2 | combat on, every weapon (Rules/Guard) | yes |
+| Aim | LeftAlt, MouseMiddleButton | - | combat on | yes |
 | Finish | H | DPadDown | combat on, next to an enemy that kneels | yes |
 | Jump | Space | ButtonA | always | yes |
 | Sprint | LeftShift | ButtonL3 | always, held | |
@@ -24,6 +25,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Sit | L | ButtonX | combat on, next to it. **E** without combat | |
 | Drink | Five | ButtonY | at a counter | |
 | Bag | B | DPadLeft | always | yes |
+| Tally | Six | - | combat on | |
 | Attributes | U | - | combat on | |
 | Skill tree | K | - | combat on | |
 | Move the skill tree | W, A, S, D | Thumbstick2 | the skill tree is open; nobody walks then | |
@@ -84,7 +86,7 @@ under 80%. It costs the same stamina and ends the same way when that runs out. T
 | ButtonR3 | zoom | the camera lock. The zoom has nowhere to go, nearest and furthest are the same |
 | Shift | mouse lock | sprint. `StarterPlayer.EnableMouseLockOption` is off in the place, leave it off |
 | 0 to 9 | pick a tool | 5 drinks. The game has no tools; the day it gets one, 5 has to move |
-| Right mouse button | turn the camera | block and aim. The camera turns without it |
+| Right mouse button | turn the camera | block. The camera turns without it |
 
 ## What was changed on 2026-12-29
 

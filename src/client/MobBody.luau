@@ -297,14 +297,27 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 				faded = part.Transparency,
 			}
 		end
-		for _, joint in rig.joints do
-			table.insert(body.joints, {
-				name = joint.name,
-				from = joint.part0,
-				to = joint.part1,
-				c0 = hinge(joint.c0, scale),
-				c1 = hinge(joint.c1, scale):Inverse(),
-			})
+		-- drawing walks them in order, so each comes after the one it hangs on, however the rig lists them
+		local known: { [string]: boolean } = { HumanoidRootPart = true }
+		local waiting = rig.joints
+		while #waiting > 0 do
+			local later = {}
+			for _, joint in waiting do
+				if not known[joint.part0] then
+					table.insert(later, joint)
+					continue
+				end
+				known[joint.part1] = true
+				table.insert(body.joints, {
+					name = joint.name,
+					from = joint.part0,
+					to = joint.part1,
+					c0 = hinge(joint.c0, scale),
+					c1 = hinge(joint.c1, scale):Inverse(),
+				})
+			end
+			assert(#later < #waiting, `{kind}: a joint hangs on nothing`)
+			waiting = later
 		end
 		addEyes(body)
 		local clothes = if rig.worn then wardrobe(kind) else nil

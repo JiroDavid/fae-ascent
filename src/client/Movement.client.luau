@@ -19,6 +19,7 @@ local Knock = require(Shared.Rules.Knock)
 local LowRules = require(Shared.Rules.Low)
 local Status = require(Shared.Rules.Status)
 local Sprint = require(Shared.Rules.Sprint)
+local StaminaRules = require(Shared.Rules.Stamina)
 local Traverse = require(Shared.Rules.Traverse)
 local Acts = require(script.Parent:WaitForChild("Acts"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
@@ -119,7 +120,7 @@ local function spend(amount: number): boolean
 		return false
 	end
 	stamina -= amount
-	rest = 0.6
+	rest = StaminaRules.REST
 	return true
 end
 Vitals.spend = spend
@@ -784,11 +785,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		+ (if wallSide ~= 0 then 18 else 0)
 	if drain > 0 then
 		stamina = math.max(0, stamina - drain * effort() * dt)
-		rest = 0.6
+		rest = StaminaRules.REST
 	else
 		rest -= dt
 		if rest <= 0 and grounded then
-			stamina = math.min(100, stamina + 32 * (if Low.stance() then LowRules.REFILL else 1) * dt)
+			local refill = StaminaRules.RATE * (if Low.stance() then LowRules.REFILL else 1)
+			stamina = math.min(StaminaRules.MAX, stamina + refill * dt)
 		end
 	end
 	if stamina ~= saidStamina then

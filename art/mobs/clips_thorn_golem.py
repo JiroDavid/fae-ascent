@@ -205,6 +205,39 @@ def make(joints):
     for f, a in ((0, 0), (30, 0), (40, -2), (88, 0), (99, 0), (102, 6), (110, -1), (120, 1), (130, 0)):
         arch(c, f, a, a * 1.2)
 
+    # hammer: begins as the pound does. Where the pound falls he lets one fist sink to the gate, looks down at you and
+    # waits with the other high, then brings both down: whoever rolled on the pound's beat is caught
+    c = new("attack_hammer", 240)
+    c.key(12, "out", hips=(0, -.66, .10, -26, 0, 0), chest=(-30, 0, 0), head=(18, 0, 0), right=((1.55, -2.10, -.75), (.1, 0, -1)), left=((-1.55, -2.10, -.75), (-.1, 0, -1)))
+    c.key(20, left_foot=(-.84, -.10, 0, 14, 0), right_foot=(.84, .10, 0, -14, 0))
+    up = dict(right=((1.62, 3.72, -.60), (-.1, .3, 1)), left=((-1.62, 3.72, -.60), (.1, .3, 1)))
+    c.key(36, "out", hips=(0, -.02, .16, 9, 0, 0), chest=(14, 0, 0), head=(-26, 0, 0), **up)
+    c.key(62, "linear", hips=(0, .0, .22, 11, 0, 1), chest=(18, 0, 1), head=(-30, 0, 0), right=((1.58, 3.72, -.30), (-.1, .2, 1)), left=((-1.58, 3.72, -.30), (.1, .2, 1)))
+    c.key(84, "inout", hips=(-.22, -.30, .10, -2, -14, 6), chest=(2, -20, 8), head=(10, 14, -4), right=((2.05, 3.55, .25), (-.1, -.1, 1)), left=((-1.05, -.55, -2.05), (.4, .1, -1)))
+    c.key(108, "linear", hips=(-.24, -.36, .14, -2, -17, 7), chest=(0, -24, 9), head=(16, 16, -5), right=((2.20, 3.62, .45), (-.1, -.2, 1)), left=((-.95, -.45, -2.10), (.4, .1, -1)))
+    c.key(126, "linear", hips=(-.26, -.40, .18, -1, -19, 8), chest=(-1, -26, 10), head=(18, 17, -6), right=((2.25, 3.68, .60), (-.1, -.3, 1)), left=((-.90, -.40, -2.10), (.4, .1, -1)))
+    c.key(135, "linear", hips=(0, .02, .28, 13, 0, -1), chest=(21, 0, -1), head=(-34, 0, 0), right=((1.55, 3.68, -.10), (-.1, .1, 1)), left=((-1.55, 3.68, -.10), (.1, .1, 1)))
+    c.key(135, right_foot=(.84, .10, 0, -14, 16), left_foot=(-.84, -.10, 0, 14, 12))
+    c.key(141, "in", hips=(0, -.18, -.20, -12, 0, 0), chest=(0, 0, 0), head=(-10, 0, 0), right=((1.35, 2.7, -2.0), (-.1, .8, -.6)), left=((-1.35, 2.7, -2.0), (.1, .8, -.6)))
+    c.key(145, left_foot=(-.90, -1.05, 0, 14, 0))
+    c.hit(147, hips=(0, -.80, -1.00, -46, 0, 0), chest=(-34, 0, 0), head=(40, 0, 0), right=((.62, GROUND, -3.85), (0, 0, -1), (0, -1, -.25)), left=((-.62, GROUND, -3.85), (0, 0, -1), (0, -1, -.25)), path="root")
+    c.key(147, right_foot=(.84, .10, 0, -14, 34))
+    c.key(151, "out", hips=(0, -.86, -1.02, -49, 0, 0), chest=(-37, 0, 0), right=((.66, GROUND, -3.85), (0, 0, -1), (0, -1, -.25)), left=((-.66, GROUND, -3.85), (0, 0, -1), (0, -1, -.25)), path="root")
+    c.key(180, "linear", hips=(0, -.88, -.98, -45, 0, 0), chest=(-34, 0, 0), head=(30, 0, 0), right=((.66, GROUND, -3.80), (0, 0, -1), (0, -1, -.25)), left=((-.66, GROUND, -3.80), (0, 0, -1), (0, -1, -.25)), path="root")
+    c.mark("release", 138).mark("trail_on", 139).mark("trail_off", 149).mark("recover", 180)
+    # one fist after the other lets go of the ground
+    c.key(198, "inout", hips=(0, -.58, -.45, -30, 8, 0), chest=(-32, 10, 0), head=(26, -8, 0), right=((1.45, -2.0, -2.2), (0, 0, -1)), left=((-1.05, GROUND, -3.05), (0, 0, -1), (0, -1, -.2)), path="root")
+    c.key(194, right_foot=(.84, .10, 0, -14, 34), left_foot=(-.90, -1.05, 0, 14, 0))
+    c.key(212, right_foot=rf)
+    c.key(218, "inout", hips=(0, -.36, -.05, -14, -2, 0), chest=(-22, -2, 0), head=(14, 2, 0), left=((-1.75, -1.85, -1.4), (-.1, 0, -1)))
+    c.key(214, left_foot=(-.90, -1.05, 0, 14, 0))
+    c.key(232, left_foot=lf)
+    c.guard(240, "inout")
+    jaw(c, (0, 2), (12, 4), (34, 26), (136, 32), (147, 4), (160, 20), (198, 10), (240, 2))
+    pods(c, (0, 2, 2), (12, 24, 0), (36, -14, 0), (60, 0, 3), (136, 0, -3), (149, 46, 0), (164, 10, 0), (188, 20, 0), (240, 2, 2))
+    for f, a in ((0, 0), (30, 0), (40, -2), (136, 0), (147, 0), (150, 6), (158, -1), (168, 1), (178, 0)):
+        arch(c, f, a, a * 1.2)
+
     # stomp: over on the left leg, right knee up to the gate, a long breath, and the sole comes down flat
     c = new("attack_stomp", 168)
     c.key(10, "out", hips=(.20, -.40, .06, -12, -8, -4), chest=(-18, -4, -3), right=((2.1, -1.5, -.2), (.2, .05, -1)))

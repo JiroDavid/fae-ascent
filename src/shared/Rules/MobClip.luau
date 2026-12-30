@@ -224,6 +224,17 @@ function MobClip.beating(marks: { [string]: number }, t: number): number
 	return if t > over then level * math.exp(-(t - over) * 3) else level
 end
 
+-- the moment of a borrowed clip that belongs to a moment of an attack (Mobs.Attack.clip), straight between the knots
+function MobClip.warp(knots: { { number } }, t: number): number
+	for i = 2, #knots do
+		local a, b = knots[i - 1], knots[i]
+		if t < b[1] then
+			return a[2] + (b[2] - a[2]) * math.max(t - a[1], 0) / (b[1] - a[1])
+		end
+	end
+	return knots[#knots][2]
+end
+
 -- where in the clip a moment is: loops start over, everything else holds its last frame
 function MobClip.at(name: string, length: number, t: number): number
 	if length <= 0 then

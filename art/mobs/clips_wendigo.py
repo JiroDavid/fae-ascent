@@ -129,6 +129,26 @@ def make(joints):
     c.mark("release", 48).mark("hit1", 75).mark("trail_on", 69).mark("trail_off", 79).mark("recover", 90)
     jaw(c, (0, 3), (17, 8), (40, 22), (52, 38), (70, 40), (76, 6), (94, 20), (138, 3))
 
+    # ------------------------------------------------ quake: up to its whole height, both arms over the antlers, then down
+    c = add(m.clip("attack_quake", 150))
+    c.guard(0)
+    c.key(8, "out", hips=(0, -.62, .20, -28, 0, 0), chest=(-30, 0, 0), head=(-8, 0, 0))
+    c.key(10, right_foot=STANCE["right_foot"], left_foot=STANCE["left_foot"])
+    c.key(20, right_foot=(.80, .20, 0, -26, 0), left_foot=(-.80, -.10, 0, 22, 0))
+    c.key(34, "out", hips=(0, -.06, .25, 8, 0, 0), chest=(20, 0, 0), head=(16, 0, 0), right=((1.70, 2.70, -.30), (.2, .9, .2), (.2, .4, -1)), left=((-1.70, 2.70, -.30), (-.2, .9, .2), (-.2, .4, -1)))
+    c.key(74, "linear", hips=(0, -.02, .34, 14, 0, 0), chest=(28, 0, 0), head=(24, 0, 12), right=((1.55, 3.05, .35), (.2, .9, .4), (.2, .3, -1)), left=((-1.55, 3.05, .35), (-.2, .9, .4), (-.2, .3, -1)))
+    c.key(84, "in", hips=(0, -.02, .05, 6, 0, 0), chest=(16, 0, 0), head=(6, 0, 0), right=((1.20, 3.10, -1.00), (.1, .9, -.4), (0, .2, -1)), left=((-1.20, 3.10, -1.00), (-.1, .9, -.4), (0, .2, -1)))
+    slam = dict(hips=(0, -1.02, -.20, -46, 0, 0), chest=(-22, 0, 0), head=(30, 0, 0), right=((.95, -2.40, -2.70), (.1, .1, -1), (0, -.5, -1)), left=((-.95, -2.40, -2.70), (-.1, .1, -1), (0, -.5, -1)))
+    c.key(90, "linear", **slam)
+    c.key(95, "out", hips=(0, -1.10, -.20, -48, 0, 0), head=(20, 0, 0))
+    c.key(114, "inout", hips=(0, -.96, -.10, -42, 0, 0), chest=(-22, 0, 0), head=(14, 0, 12))
+    c.key(114, right=((.95, -2.40, -2.60), (.1, .1, -1), (0, -.5, -1)), left=((-.95, -2.40, -2.60), (-.1, .1, -1), (0, -.5, -1)))
+    c.key(132, right_foot=(.80, .20, 0, -26, 0), left_foot=(-.80, -.10, 0, 22, 0))
+    c.key(144, right_foot=STANCE["right_foot"], left_foot=STANCE["left_foot"])
+    c.guard(150, "inout")
+    c.mark("release", 84).mark("hit1", 90).mark("trail_on", 85).mark("trail_off", 93).mark("recover", 114)
+    jaw(c, (0, 3), (30, 34), (50, 44), (74, 40), (90, 6), (100, 26), (150, 3))
+
     reactions(m, add, STANCE, wide=.90, arm=2.3, foot=.45, lie_hips=-1.45, low=-1.0)
     # struck from behind he bows, and his antlers would plough the ground
     back = next(c for c in clips if c.name == "hit_heavy_back")

@@ -1560,6 +1560,79 @@ local brace = fill({
 }, guards.sword_shield)
 Swings.brace = { name = "brace", duration = 0.12, hit = 0.1, keys = { fill({ t = 0 }, guards.sword_shield), brace } }
 
+-- a guard is the weapon put between the blow and the body, low behind it. Without one of its own a weapon
+-- only stands in its ready stance, which reads as nothing happening
+local LOW = { 0, -0.6, 0.15, -8, -8, 0 }
+local FRONT, BACK = { -0.6, -0.7 }, { 0.75, 0.7, 0, -30 }
+local function behind(kind: string, right: any, left: any, grip: number?, body: any?): any
+	local key = fill({
+		t = 0.12,
+		ease = "out",
+		body = body or LOW,
+		chest = { -10, 0, 0 },
+		right = right,
+		left = left,
+		grip = grip or 0,
+		rightFoot = BACK,
+		leftFoot = FRONT,
+	}, guards[kind])
+	return { name = "brace", duration = 0.12, hit = 0.1, keys = { fill({ t = 0 }, guards[kind]), key } }
+end
+
+Swings.braces = {
+	sword_shield = Swings.brace,
+	-- the flat of the blade across the body, the free hand under its far end
+	greatsword = behind(
+		"greatsword",
+		{ { 0.95, -0.35, -1.35 }, { -0.72, 0.69, -0.05 } },
+		{ { -0.55, 0.6, -1.45 }, ACROSS, DOWN }
+	),
+	-- the haft level between both fists, the head out to the right
+	hammer = behind(
+		"hammer",
+		{ { 0.6, 0.35, -1.45 }, { 0.98, 0.18, -0.05 } },
+		{ { -0.6, 0.2, -1.45 }, { 0.2, 0, -1 } },
+		1
+	),
+	-- the staff held level before the face, the head out to the left
+	staff = behind(
+		"staff",
+		{ { 0.65, 0.6, -1.45 }, { -0.98, 0.18, 0 }, { 0, 0, -1 } },
+		{ { -0.6, 0.5, -1.45 }, { 0.2, 0.9, -0.3 } },
+		1
+	),
+	-- the shaft stands across the body, the blade hangs over the far shoulder
+	scythe = behind(
+		"scythe",
+		{ { 0.35, 0.25, -1.45 }, { -0.42, 0.9, -0.05 }, { -0.9, -0.42, -0.1 } },
+		{ { -0.3, -0.6, -1.3 }, { 0, -0.1, -1 } },
+		1
+	),
+	blade = behind("blade", { { 0.6, 0, -1.45 }, { -0.65, 0.75, -0.1 } }, { { -0.6, 0.3, -1.35 }, ACROSS, DOWN }),
+	daggers = behind(
+		"daggers",
+		{ { 0.2, 0.3, -1.45 }, { -0.62, 0.78, -0.1 } },
+		{ { -0.2, 0.3, -1.4 }, { 0.62, 0.78, -0.1 }, { 0, 0, -1 } }
+	),
+	rapier = behind(
+		"rapier",
+		{ { 0.7, 0.05, -1.6 }, { -0.55, 0.83, -0.1 }, { 0, -1, -0.3 } },
+		nil,
+		0,
+		{ 0, -0.55, 0.1, -4, 30, 0 }
+	),
+	claws = behind(
+		"claws",
+		{ { -0.25, 0.45, -1.4 }, { -0.5, 0.86, 0 }, { 0, 0, -1 } },
+		{ { 0.25, 0.25, -1.55 }, { 0.5, 0.86, 0 }, { 0, 0, -1 } }
+	),
+	lute = behind(
+		"lute",
+		{ { 0.6, 0.45, -1.5 }, { -0.75, -0.1, -0.4 }, { -0.5, -0.8, -0.2 } },
+		{ { -1.0, 1.0, -1.2 }, { 0.8, -0.6, 0.05 }, { 0, 1, 0.1 } }
+	),
+}
+
 Swings.guards = guards
 Swings.moves = moves
 

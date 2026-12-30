@@ -184,7 +184,7 @@ function AimService.start(lent: Lent)
 			end
 			if not lent.busy(player) and Stamina.can(lent.ledger(player), price(player, 1), os.clock()) then
 				Aim.begin(mind.aim, clock(), 0.1)
-				player:SetAttribute("BlockSince", nil)
+				player:SetAttribute("BlockFrom", nil)
 			end
 			return
 		end

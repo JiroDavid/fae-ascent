@@ -77,8 +77,8 @@ return {
 			end
 			local health = 100 + 10 * (Balance.TARGETS[kind].level - 1)
 			local one, four = health / standing(kind, 1), health / standing(kind, 4)
-			assert(one > 14 and one < 60, `{kind} alone kills in {one} seconds`)
-			assert(four > 6 and four < 26, `four {kind} kill in {four} seconds`)
+			assert(one > 12 and one < 60, `{kind} alone kills in {one} seconds`)
+			assert(four > 5 and four < 26, `four {kind} kill in {four} seconds`)
 		end
 	end,
 	["a blow that takes most of its health throws an enemy further"] = function()

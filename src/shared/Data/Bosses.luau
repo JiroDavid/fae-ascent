@@ -65,7 +65,7 @@ return {
 			},
 			{
 				from = 0.3,
-				attacks = { "sweep", "pound", "boulder", "stomp", "call", "spines", "heart" },
+				attacks = { "sweep", "pound", "hammer", "boulder", "stomp", "call", "spines", "heart" },
 				breath = { 0.4, 0.5 },
 				opens = "heart",
 			},
@@ -73,6 +73,7 @@ return {
 		asks = {
 			sweep = "get behind him, he turns slowly",
 			pound = "wait: the blow comes later than the arms go up",
+			hammer = "when one fist sinks he is not done, wait for both",
 			stomp = "jump the wave, or roll through it",
 			boulder = "step aside, and do not stay far away",
 			call = "choose whom to fight first",

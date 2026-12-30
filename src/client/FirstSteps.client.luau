@@ -139,7 +139,7 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 		if on == "touch" then
 			return { { glyph = "aim" }, { glyph = SkillBar.icon("Attack") or "blade" } }, "Hold to aim, then attack"
 		end
-		return keys({ "Combat", if pad then "Block" else "Aim" }, { "Combat", "Attack" }), "Hold to aim, then attack"
+		return keys({ "Combat", "Aim" }, { "Combat", "Attack" }), "Hold to aim, then attack"
 	elseif id == "finisher" then
 		if on == "touch" then
 			return {}, "Tap the red button on the enemy to finish it"
@@ -303,8 +303,8 @@ local function look(dt: number, char: Model, root: BasePart, hum: Humanoid): { [
 	matters.roll = danger
 	matters.skill = nearest < NEAR and firstSkill() ~= nil
 	matters.aim = ahead and AimMode.ready()
-	-- somebody with a shield blocks with that button on a gamepad
-	if device() == "pad" and player:GetAttribute("WeaponType") == "sword_shield" then
+	-- a pad has no button for it, L2 is the guard
+	if device() == "pad" then
 		matters.aim = false
 	end
 	matters.finisher = finishable()

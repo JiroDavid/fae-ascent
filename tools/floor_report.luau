@@ -3,6 +3,9 @@
 local fs = require("@lune/fs")
 local Hour = require("./first_hour")
 local Balance = require("../src/shared/Rules/Balance")
+local Dodge = require("../src/shared/Rules/Dodge")
+local Enemy = require("../src/shared/Rules/Enemy")
+local Stamina = require("../src/shared/Rules/Stamina")
 local Items = require("../src/shared/Data/Items")
 local KitIndex = require("../src/shared/Data/KitIndex")
 local Map = require("../src/shared/Data/MapLayout")
@@ -152,15 +155,17 @@ f(
 )
 say("points, rank and bounties are the rules of the game. These are assumptions:")
 say()
-say("| Player | Blows that land | Blows dodged | Enemies at once | Salves | Extra |")
-say("|---|---|---|---|---|---|")
+say("| Player | Blows that land | Tries to roll | Guard up | Perfect | Enemies at once | Salves | Extra |")
+say("|---|---|---|---|---|---|---|---|")
 for _, name in STYLES do
 	local s = Sim.STYLES[name]
 	f(
-		"| %s | %d%% | %d%% | %d | %d | %s |",
+		"| %s | %d%% | %d%% | %d%% | %d%% | %d | %d | %s |",
 		name,
 		s.hit * 100,
 		s.dodge * 100,
+		s.guard * 100,
+		s.perfect * 100,
 		s.pull,
 		s.salves,
 		if s.bounties then "hunts for bounties on two days" else "hands in bounties that got done on the way"
@@ -171,9 +176,95 @@ say(
 	"Slimes are hit 1.6 times as often, wolves come at least in twos. He runs 30 studs a second, talks 10 s with everybody"
 )
 say(
-	"and sails 22 s. He hits one enemy at a time and uses no finishers, stance breaks or raised shields, so real fights"
+	"and sails 22 s. A roll costs stamina and only happens while there is some. Guard up is the share of the blows he did"
 )
-say("should be a little shorter. Looking around, reading and getting lost are not in the times.")
+say(
+	"not roll from, perfect the share of those that are thrown back. He hits one enemy at a time and uses no finishers or"
+)
+say(
+	"stance breaks, and of the delayed blows (the Golem's hammer) he waits for 50, 35 or 20% and rolls too soon from the rest. It is a yardstick and no more."
+)
+say()
+say("## Fair danger")
+say()
+say(
+	"What changed on 2026-12-30. Before: the game of the day before, where rolls cost 18 and came back 32 a second after"
+)
+say(
+	"0.6 s, only a shield could guard, a boss took 3 perfect blocks to kneel and five kinds had two attacks. Now: a roll"
+)
+say(
+	`costs {Dodge.COST}, {Stamina.RATE} a second come back after {Stamina.REST} s, every weapon guards (Rules/Guard), a boss takes {math.ceil(
+		1 / Enemy.PARRY
+	)} perfect`
+)
+say("blocks, every kind has three attacks or more, and enemies hit harder.")
+say()
+say("Tries until a boss falls, over nine races and 5 seeds. Before had the old simulated player, who never guarded.")
+say()
+say(
+	"| Player | Boss | First try, before | now | Within three, before | now | Mean, before | now | Worst, before | now |"
+)
+say("|---|---|---|---|---|---|---|---|---|---|")
+-- measured 2026-12-30 on the commit before these changes, with the same seeds
+local TRIES = {
+	careful = { the_bramble_witch = { 100, 100, 1.00, 1 }, the_thorn_golem = { 100, 100, 1.00, 1 } },
+	average = { the_bramble_witch = { 100, 100, 1.00, 1 }, the_thorn_golem = { 93, 100, 1.11, 3 } },
+	poor = { the_bramble_witch = { 16, 40, 3.87, 6 }, the_thorn_golem = { 24, 47, 3.62, 6 } },
+}
+for _, style in STYLES do
+	for _, id in { "the_bramble_witch", "the_thorn_golem" } do
+		local n, first, three, total, worst = 0, 0, 0, 0, 0
+		for _, r in all(style) do
+			for _, row in r.rows do
+				if row.id == id then
+					local tries = row.lost + 1
+					n += 1
+					first += if tries == 1 then 1 else 0
+					three += if tries <= 3 then 1 else 0
+					total += tries
+					worst = math.max(worst, tries)
+				end
+			end
+		end
+		local was = TRIES[style][id]
+		f(
+			"| %s | %s | %d%% | %.0f%% | %d%% | %.0f%% | %.2f | %.2f | %d | %d |",
+			style,
+			Quests[id].title,
+			was[1],
+			100 * first / n,
+			was[2],
+			100 * three / n,
+			was[3],
+			total / n,
+			was[4],
+			worst
+		)
+	end
+end
+say()
+say("Plain blows until somebody of the level falls, without armour or vitality.")
+say()
+say("| Enemy | Damage, before | now | Blows to fall, before | now |")
+say("|---|---|---|---|---|")
+local HIT = {
+	{ "slime", 7, 15 },
+	{ "spitter", 12, 11 },
+	{ "wolf", 13, 12 },
+	{ "boar", 15, 8 },
+	{ "bandit", 14, 11 },
+	{ "oni", 18, 10 },
+	{ "wendigo", 22, 8 },
+	{ "bramble_witch", 26, 7 },
+	{ "thorn_golem", 30, 7 },
+}
+for _, one in HIT do
+	local kind, damage, blows = one[1] :: string, one[2] :: number, one[3] :: number
+	local mob = Mobs[kind]
+	local health = Progression.stats(Balance.TARGETS[kind].level).maxHealth
+	f("| %s | %d | %d | %d | %d |", mob.name, damage, mob.damage, blows, math.ceil(health / mob.damage))
+end
 say()
 say("## Findings")
 say()
@@ -414,7 +505,7 @@ say()
 say("## Nobody gets stuck")
 say()
 f(
-	"Whoever falls on a hunt of the story gets a knot from the second fall on (`Rules/Mercy`): %d%% more power and %d%% less",
+	"Whoever falls on a hunt of the story gets a knot from the first fall on (`Rules/Mercy`): %d%% more power and %d%% less",
 	Mercy.POWER * 100,
 	Mercy.GUARD * 100
 )

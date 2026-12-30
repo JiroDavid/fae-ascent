@@ -1,8 +1,8 @@
 --!strict
 -- a player who lives through Floor 1 in the rules and data of the game, from the first word with Pip to the Golem's end.
 -- Blows, mana, drops, quests, counters and the smith are the real thing; walking, aiming and dodging are chances.
--- He strikes one enemy at a time, never staggers a boss and uses no finishers or shields held up, so real players do a
--- little better. lune run tools/floor_report.luau writes it down, tests/floor.spec.luau holds the floor to it
+-- He rolls while he has the stamina, else now and then has his guard up. He strikes one enemy at a time, never staggers a
+-- boss and uses no finishers, so real players do a little better. lune run tools/floor_report.luau writes it down, tests/floor.spec.luau holds the floor to it
 local Bosses = require("../src/shared/Data/Bosses")
 local Bounties = require("../src/shared/Data/Bounties")
 local Items = require("../src/shared/Data/Items")
@@ -19,7 +19,9 @@ local Bounty = require("../src/shared/Rules/Bounty")
 local Camp = require("../src/shared/Rules/Camp")
 local Combat = require("../src/shared/Rules/Combat")
 local Crafting = require("../src/shared/Rules/Crafting")
+local Dodge = require("../src/shared/Rules/Dodge")
 local Ferry = require("../src/shared/Rules/Ferry")
+local Guard = require("../src/shared/Rules/Guard")
 local Loadout = require("../src/shared/Rules/Loadout")
 local Meal = require("../src/shared/Rules/Meal")
 local Mercy = require("../src/shared/Rules/Mercy")
@@ -31,6 +33,7 @@ local Rank = require("../src/shared/Rules/Rank")
 local Reward = require("../src/shared/Rules/Reward")
 local Shop = require("../src/shared/Rules/Shop")
 local SkillTree = require("../src/shared/Rules/SkillTree")
+local Stamina = require("../src/shared/Rules/Stamina")
 local Stats = require("../src/shared/Rules/Stats")
 local Status = require("../src/shared/Rules/Status")
 local Turns = require("../src/shared/Rules/Turns")
@@ -39,9 +42,14 @@ local Weapon = require("../src/shared/Rules/Weapon")
 local Sim = {}
 
 export type Style = {
-	-- the share of blows that land, and of enemy blows that are dodged
+	-- the share of blows that land, and of enemy blows he tries to roll away from
 	hit: number,
 	dodge: number,
+	-- of the blows he does not roll from, the share he has his guard up for, and of those the share that are perfect
+	guard: number,
+	perfect: number,
+	-- the share of late blows he waits for, the others he rolls from too soon
+	waits: number,
 	-- how many enemies he has on him at once
 	pull: number,
 	-- goes on to the next fight with this much health, and eats below that much
@@ -55,9 +63,45 @@ export type Style = {
 	bounties: boolean,
 }
 Sim.STYLES = {
-	careful = { hit = 0.65, dodge = 0.85, pull = 1, rest = 0.85, eat = 0.5, salves = 4, tends = true, bounties = true },
-	average = { hit = 0.5, dodge = 0.6, pull = 1, rest = 0.7, eat = 0.4, salves = 2, tends = true, bounties = false },
-	poor = { hit = 0.35, dodge = 0.35, pull = 2, rest = 0.5, eat = 0.25, salves = 0, tends = true, bounties = false },
+	careful = {
+		hit = 0.65,
+		dodge = 0.85,
+		guard = 0.6,
+		perfect = 0.35,
+		waits = 0.5,
+		pull = 1,
+		rest = 0.85,
+		eat = 0.5,
+		salves = 4,
+		tends = true,
+		bounties = true,
+	},
+	average = {
+		hit = 0.5,
+		dodge = 0.6,
+		guard = 0.35,
+		perfect = 0.2,
+		waits = 0.35,
+		pull = 1,
+		rest = 0.7,
+		eat = 0.4,
+		salves = 2,
+		tends = true,
+		bounties = false,
+	},
+	poor = {
+		hit = 0.35,
+		dodge = 0.35,
+		guard = 0.2,
+		perfect = 0.05,
+		waits = 0.2,
+		pull = 2,
+		rest = 0.5,
+		eat = 0.25,
+		salves = 0,
+		tends = true,
+		bounties = false,
+	},
 } :: { [string]: Style }
 
 export type Row = {
@@ -105,6 +149,7 @@ local RUN = 30 -- studs a second on the road, between walking and sprinting
 local WINDING = 1.3
 local SAIL, TALK, RESPAWN, WORK = 22, 10, 6, 3
 local GUARD = 0.4 -- as in MobService
+local PARRY = 1.5
 local REGEN = 0.01 -- the engine's own health script
 local STEP = 0.05
 local MOST_LOST = 25
@@ -210,7 +255,7 @@ type Foe = {
 	busy: number,
 	ready: { [string]: number },
 	-- blows under way: when, how hard
-	blows: { { at: number, damage: number } },
+	blows: { { at: number, damage: number, thrown: boolean?, late: boolean? } },
 	phase: number,
 	next: string?,
 }
@@ -239,6 +284,9 @@ local function fight(h: Hero, kind: string, count: number): boolean
 		end
 	end
 	local shield, guardTil, swing = 0, 0, 1
+	local ledger = Stamina.new()
+	local thrift = Stamina.effort(bonus("stamina"))
+	local weapon = Guard.of(Items[p.weapon.id].weaponType)
 	local book: Turns.Book = {}
 	local foes: { Foe } = {}
 	for i = 1, count do
@@ -280,12 +328,15 @@ local function fight(h: Hero, kind: string, count: number): boolean
 		for _, slot in { "X", "C", "R", "E", "Q" } do
 			local id = Loadout.moveOn(p.race, p.weapon.id, skills, slot, p.level)
 			local cost = id and (Moves[id].mana or 0) * (1 + bonus("manaCost", id))
+			local effort = id and (Moves[id].stamina or 0) * thrift
 			if
 				id
 				and h.mana >= cost
+				and Stamina.can(ledger, effort :: number, now)
 				and Combat.begin(used, id, now, bonus("cooldown", id), 0, active("haste", now))
 			then
 				h.mana -= cost
+				Stamina.spend(ledger, effort :: number, now)
 				cast = id
 				break
 			end
@@ -392,14 +443,35 @@ local function fight(h: Hero, kind: string, count: number): boolean
 
 		for _, foe in foes do
 			for i = #foe.blows, 1, -1 do
+				-- a perfect block above has thrown away what was still coming
 				local blow = foe.blows[i]
+				if not blow then
+					continue
+				end
 				if blow.at <= now then
 					table.remove(foe.blows, i)
-					if roll() >= style.dodge then
+					local through = 1
+					local early = blow.late and roll() >= style.waits
+					if roll() < style.dodge and Stamina.can(ledger, Dodge.COST * thrift, now) then
+						Stamina.spend(ledger, Dodge.COST * thrift, now)
+						through = if early then 1 else 0
+					elseif weapon and roll() < style.guard then
+						through = weapon.through
+						if not early and roll() < style.perfect then
+							through = 0
+							-- thrown back: the enemy goes to its knee, a boss only loses some of its stance
+							if not boss and not blow.thrown then
+								foe.busy = math.max(foe.busy, now + PARRY)
+								table.clear(foe.blows)
+							end
+						end
+					end
+					if through > 0 then
 						local guard = bonus("damageTaken")
 							+ Stats.of(p, kind).guard
 							- (if guardTil > now then GUARD else 0)
-						local hurt = Status.incoming(blow.damage, active("armor", now), active("weaken", now), guard)
+						local hurt = through
+							* Status.incoming(blow.damage, active("armor", now), active("weaken", now), guard)
 						shield, hurt = Status.absorb(shield, hurt)
 						h.hp -= hurt
 					end
@@ -459,7 +531,10 @@ local function fight(h: Hero, kind: string, count: number): boolean
 				continue
 			end
 			for _, when in hits do
-				table.insert(foe.blows, { at = now + when, damage = mob.damage * a.damage })
+				table.insert(
+					foe.blows,
+					{ at = now + when, damage = mob.damage * a.damage, thrown = a.shot ~= nil, late = a.late }
+				)
 			end
 			foe.ready[pick] = now + a.duration + a.cooldown
 			foe.busy = now + a.duration + breath[1] + breath[2] * roll()

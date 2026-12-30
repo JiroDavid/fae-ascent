@@ -32,6 +32,8 @@ export type Attack = {
 	-- the wind up ends and the fast part begins; it stops turning after its target at track
 	track: number,
 	release: number,
+	-- begins like another attack and lands later: tools/floor_sim has players roll too soon at it
+	late: boolean?,
 	-- when the blow lands, the same moments as the marks hit1, hit2 in the clip
 	hits: { number },
 	duration: number,
@@ -63,6 +65,9 @@ export type Attack = {
 	call: { kind: string, count: number, most: number }?,
 	-- picked more often than one with less
 	weight: number,
+	-- has no clip of its own: it plays the one of another attack at other speeds. knots: { seconds into this attack,
+	-- seconds into that clip }, going back in the clip winds up again
+	clip: { of: string, knots: { { number } } }?,
 }
 
 -- somebody who fights like a person: he looks at you before he comes, waits and circles between his attacks, and
@@ -126,14 +131,13 @@ export type Mob = {
 	duel: Duel?,
 }
 
--- health follows from how long each one should last (Balance.TARGETS), damage from how long somebody of the right level
--- stands still in front of it before he falls: about 45 s for a slime down to 20 s for a wendigo, never under 8 s for a
--- group of four. tests/enemies.spec holds both
+-- health follows from how long each one should last (Balance.TARGETS). Damage follows from how many blows somebody of the
+-- right level takes before he falls: about five to eight from a hunted enemy, four or five from a boss (docs/BALANCE.md)
 local Mobs: { [string]: Mob } = {
 	slime = {
 		name = "Slime",
 		health = 127,
-		damage = 7,
+		damage = 8,
 		xp = 20,
 		coins = 5,
 		drop = "slime_gel",
@@ -181,12 +185,27 @@ local Mobs: { [string]: Mob } = {
 				travel = { from = 0.8, to = 1.25, distance = 14 },
 				weight = 1,
 			},
+			-- swells and holds, then bursts all round: walk out of it
+			quake = {
+				style = "melee",
+				from = 0,
+				to = 5,
+				track = 0.4,
+				release = 1.35,
+				hits = { 1.45 },
+				duration = 2.3,
+				cooldown = 7,
+				damage = 1.4,
+				blow = "heavy",
+				shape = { kind = "circle", ahead = 0, radius = 6.5 },
+				weight = 1,
+			},
 		},
 	},
 	oni = {
 		name = "Oni Warrior",
 		health = 1350,
-		damage = 18,
+		damage = 23,
 		xp = 70,
 		coins = 15,
 		drop = "oni_horn",
@@ -201,7 +220,7 @@ local Mobs: { [string]: Mob } = {
 		keep = 75,
 		leash = 80,
 		hold = 11,
-		tough = { poise = 45, guard = 2, breaks = "react", kneel = 2, pull = 0.35, stun = 0.3 },
+		tough = { poise = 50, guard = 2, breaks = "react", kneel = 2, pull = 0.35, stun = 0.3 },
 		attacks = {
 			swing = {
 				style = "melee",
@@ -256,7 +275,7 @@ local Mobs: { [string]: Mob } = {
 	boar = {
 		name = "Bristle Boar",
 		health = 400,
-		damage = 15,
+		damage = 19,
 		xp = 32,
 		coins = 9,
 		drop = "boar_tusk",
@@ -271,7 +290,7 @@ local Mobs: { [string]: Mob } = {
 		keep = 70,
 		leash = 80,
 		hold = 16,
-		tough = { poise = 40, guard = 1.6, breaks = "react", kneel = 1.8, pull = 0.3, stun = 0.2 },
+		tough = { poise = 50, guard = 1.6, breaks = "react", kneel = 1.8, pull = 0.3, stun = 0.2 },
 		attacks = {
 			gore = {
 				style = "melee",
@@ -305,12 +324,40 @@ local Mobs: { [string]: Mob } = {
 				armour = true,
 				weight = 4,
 			},
+			-- tusks one way and back the other: guard both or get behind it
+			thrash = {
+				style = "melee",
+				from = 0,
+				to = 6.5,
+				track = 0.5,
+				release = 0.75,
+				hits = { 0.85, 1.6 },
+				duration = 2.3,
+				cooldown = 6,
+				damage = 0.8,
+				blow = "light",
+				shape = { kind = "cone", radius = 7.5, half = 70 },
+				travel = { from = 0.72, to = 0.85, distance = 2 },
+				clip = {
+					of = "gore",
+					knots = {
+						{ 0, 0 },
+						{ 0.75, 0.55 },
+						{ 0.85, 0.65 },
+						{ 1.05, 0.9 },
+						{ 1.4, 0.5 },
+						{ 1.6, 0.65 },
+						{ 2.3, 1.4 },
+					},
+				},
+				weight = 2,
+			},
 		},
 	},
 	wolf = {
 		name = "Ridge Wolf",
 		health = 480,
-		damage = 13,
+		damage = 18,
 		xp = 34,
 		coins = 9,
 		drop = "wolf_pelt",
@@ -325,7 +372,7 @@ local Mobs: { [string]: Mob } = {
 		keep = 85,
 		leash = 95,
 		hold = 12,
-		tough = { poise = 20, guard = 1, breaks = "react", kneel = 1.5, pull = 0.1, stun = 0.1 },
+		tough = { poise = 30, guard = 1, breaks = "react", kneel = 1.5, pull = 0.1, stun = 0.1 },
 		attacks = {
 			bite = {
 				style = "melee",
@@ -357,12 +404,28 @@ local Mobs: { [string]: Mob } = {
 				travel = { from = 0.6, to = 0.95, distance = 17 },
 				weight = 3,
 			},
+			-- crouches and waits for the roll, then snaps: answer the snap, not the crouch
+			feint = {
+				style = "melee",
+				from = 0,
+				to = 6,
+				track = 1.0,
+				release = 1.25,
+				hits = { 1.35 },
+				duration = 2.1,
+				cooldown = 6,
+				damage = 1.5,
+				blow = "heavy",
+				shape = { kind = "cone", radius = 7, half = 55 },
+				travel = { from = 1.25, to = 1.35, distance = 4 },
+				weight = 2,
+			},
 		},
 	},
 	wendigo = {
 		name = "Wild Wendigo",
 		health = 1700,
-		damage = 22,
+		damage = 26,
 		xp = 90,
 		coins = 20,
 		drop = "wendigo_antler",
@@ -377,7 +440,7 @@ local Mobs: { [string]: Mob } = {
 		keep = 80,
 		leash = 90,
 		hold = 13,
-		tough = { poise = 60, guard = 2.4, breaks = "react", kneel = 2, pull = 0.4, stun = 0.4 },
+		tough = { poise = 75, guard = 2.4, breaks = "react", kneel = 2, pull = 0.4, stun = 0.4 },
 		attacks = {
 			claw = {
 				style = "melee",
@@ -410,12 +473,28 @@ local Mobs: { [string]: Mob } = {
 				armour = true,
 				weight = 3,
 			},
+			-- rears up and drives everything down round itself: get out
+			quake = {
+				style = "melee",
+				from = 0,
+				to = 8,
+				track = 0.4,
+				release = 1.4,
+				hits = { 1.5 },
+				duration = 2.5,
+				cooldown = 9,
+				damage = 1.5,
+				blow = "heavy",
+				shape = { kind = "circle", ahead = 0, radius = 10 },
+				armour = true,
+				weight = 2,
+			},
 		},
 	},
 	spitter = {
 		name = "Briar Spitter",
 		health = 280,
-		damage = 12,
+		damage = 16,
 		xp = 30,
 		coins = 8,
 		drop = "briar_seed",
@@ -430,7 +509,7 @@ local Mobs: { [string]: Mob } = {
 		keep = 70,
 		leash = 60,
 		hold = 26,
-		tough = { poise = 20, guard = 1.2, breaks = "react", kneel = 1.5, pull = 0, stun = 0 },
+		tough = { poise = 30, guard = 1.2, breaks = "react", kneel = 1.5, pull = 0, stun = 0 },
 		attacks = {
 			spit = {
 				style = "ranged",
@@ -461,13 +540,41 @@ local Mobs: { [string]: Mob } = {
 				shape = { kind = "circle", ahead = 0, radius = 8 },
 				weight = 3,
 			},
+			-- a long swell and two seeds: the second comes where a roll ends
+			volley = {
+				style = "ranged",
+				from = 12,
+				to = 48,
+				track = 1.0,
+				release = 1.15,
+				hits = { 1.25, 1.85 },
+				duration = 2.8,
+				cooldown = 8,
+				damage = 0.9,
+				blow = "light",
+				shape = { kind = "circle", ahead = 0, radius = 2 },
+				shot = { speed = 46, radius = 1.4, life = 1.6 },
+				clip = {
+					of = "spit",
+					knots = {
+						{ 0, 0 },
+						{ 1.15, 0.75 },
+						{ 1.25, 0.85 },
+						{ 1.45, 1.0 },
+						{ 1.7, 0.6 },
+						{ 1.85, 0.85 },
+						{ 2.8, 1.7 },
+					},
+				},
+				weight = 2,
+			},
 		},
 	},
 	-- a road robber with a chipped sword. Only the lab has a place for him so far
 	bandit = {
 		name = "Road Bandit",
 		health = 760,
-		damage = 14,
+		damage = 19,
 		xp = 44,
 		coins = 14,
 		drop = "iron_bar",
@@ -554,7 +661,7 @@ local Mobs: { [string]: Mob } = {
 	bramble_witch = {
 		name = "Bramble Witch",
 		health = 12900,
-		damage = 26,
+		damage = 49,
 		xp = 250,
 		coins = 250,
 		drop = "bramble_thorn",
@@ -682,7 +789,7 @@ local Mobs: { [string]: Mob } = {
 	thorn_golem = {
 		name = "Thorn Golem",
 		health = 26600,
-		damage = 30,
+		damage = 60,
 		xp = 500,
 		coins = 600,
 		drop = "golem_heart",
@@ -729,6 +836,23 @@ local Mobs: { [string]: Mob } = {
 				blow = "heavy",
 				shape = { kind = "circle", ahead = 11, radius = 8 },
 				armour = true,
+				weight = 3,
+			},
+			-- begins as the pound does and falls much later, one fist lowered meanwhile: a roll on the pound's beat is caught
+			hammer = {
+				style = "melee",
+				from = 0,
+				to = 19,
+				track = 1.6,
+				release = 2.3,
+				hits = { 2.45 },
+				duration = 4,
+				cooldown = 9,
+				damage = 1.3,
+				blow = "heavy",
+				shape = { kind = "circle", ahead = 11, radius = 8 },
+				armour = true,
+				late = true,
 				weight = 3,
 			},
 			stomp = {

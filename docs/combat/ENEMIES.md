@@ -123,6 +123,19 @@ return {
 | wendigo | `attack_lunge` | leap | 0.80 | 1.25 | 2.3 | drops to all fours, leaps |
 | spitter | `attack_spit` | ranged | 0.75 | 0.85 | 1.7 | swells, spits. The shot leaves from `Head` at 0.85 |
 | spitter | `attack_lash` | melee | 0.60 | 0.72 | 1.7 | vines sweep all round |
+| slime | `attack_quake` | melee | 1.35 | 1.45 | 2.3 | holds squashed, bursts all round, 6.5 studs: walk out |
+| boar | `attack_thrash` | melee | 0.75 | 0.85, 1.60 | 2.3 | tusks one way and back: guard both or get behind |
+| wolf | `attack_feint` | melee | 1.25 | 1.35 | 2.1 | crouches and waits, then snaps: answer the snap |
+| wendigo | `attack_quake` | melee | 1.40 | 1.50 | 2.5 | rears up and comes down, 10 studs all round: get out |
+| spitter | `attack_volley` | ranged | 1.15 | 1.25, 1.85 | 2.8 | long swell, two seeds: guard twice or keep strafing |
+
+The slime's quake, the wolf's feint and the wendigo's quake have clips of their own. The other two have none yet:
+`clip = { of, knots }` in `Mobs.luau` plays another attack's clip at other speeds (`MobClip.warp`, going back in it winds
+up again). A clip with the attack's own name takes over as soon as it is in the file.
+
+**Bodies of a player's size** (`Enemy.small`: no boss, 6 studs tall at most, so slime, spitter, wolf, boar, bandit): a
+heavy blow always slides them the whole way, and the last blow of a combo throws them down (`launched`, `downed`,
+`rise`), even out of a stagger, once in `Enemy.FLOORED` seconds. Not while an armoured attack winds up or runs.
 
 ### Bosses
 
@@ -152,6 +165,7 @@ that open to the sides) over a part `Heart` that hangs on `UpperTorso`. The hear
 |---|---|---|---|---|
 | `attack_sweep` | 0.85 | 1.00 | 2.2 | one arm from side to side, 150 degrees in front, 18 studs |
 | `attack_pound` | 1.50 | 1.65 | 3.2 | both fists up at 0.6, **held there until 1.45**, then down 11 studs ahead |
+| `attack_hammer` | 2.30 | 2.45 | 4.0 | begins as the pound, then one fist sinks and he waits before both fall: phase 3 |
 | `attack_stomp` | 1.10 | 1.25 | 2.8 | one foot, the wave leaves on the blow |
 | `attack_boulder` | 1.10 | 1.25 | 2.4 | tears a stone out of the ground, throws it. It leaves from `RightHand` |
 | `attack_call` | 1.30 | 1.50 | 2.8 | shakes seeds off his back. Phase 2 opens with it |
@@ -167,6 +181,10 @@ that open to the sides) over a part `Heart` that hangs on `UpperTorso`. The hear
 `Rules/Enemy.luau` is a pure state machine: `idle, chase, telegraph, strike, recover, stagger, kneel, launched, downed,
 rise, pinned, leash, dead`, and at home `busy, alert, leap`. `MobService` is the only place that touches the engine: one Heartbeat runs everybody.
 
+- **Guard** (`Rules/Guard.luau`): every weapon has one. Shield: 20% gets through, perfect for 0.3 s, held as long as
+  the key. The others let 40 to 60% through, are perfect for 0.18 to 0.22 s and hold 0.55 to 1 s. The client sends when
+  it pressed and let go on the server clock, believed up to 0.1 s back; a blow that is not already perfectly guarded
+  waits those 0.1 s for a press that is on its way. A perfect block dazes or, on a boss, takes a quarter of its stance.
 - **Damage frame.** Telegraph, strike and recover are one clip that began at `start` (server clock). The server hurts at
   `start + hit`; clients draw the clip at `serverNow - start`, so the drawn blow is on the same moment.
 - **Turns** (`Rules/Turns.luau`): at most one light, one heavy and two ranged attacks are aimed at one player at a time,

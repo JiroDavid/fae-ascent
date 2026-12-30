@@ -30,6 +30,8 @@ local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 local NightSight = require(script.Parent:WaitForChild("NightSight"))
 local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
+local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local DUST = Color3.fromRGB(150, 130, 105)
 
 -- what the server last said about an enemy. It can come before the model does
 type News = {
@@ -115,6 +117,7 @@ local LEAVES = 0.7
 -- studs around it in which the slope under it is felt
 local SPAN = 1.6
 local GOLD = Color3.fromRGB(255, 226, 120)
+local TINT = Color3.fromRGB(255, 228, 196)
 
 local MobView = {}
 local news: { [number]: News } = {}
@@ -155,6 +158,16 @@ local function onPlaces(data: buffer)
 	end
 end
 
+-- a body coming down has to be felt, or the fall looks like it weighs nothing
+local function thump(at: Vector3)
+	Fx.dust(at, 4.5, DUST, 0.6, 14)
+	Fx.shockDecal(at, DUST, 3.5, 0.4)
+	Sfx.play("slam", { at = at, volume = 0.6 })
+	if (at - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
+		ShoulderCamera.kick(0.7)
+	end
+end
+
 local function onState(
 	id: number,
 	state: string,
@@ -178,6 +191,8 @@ local function onState(
 			end
 		elseif state == "kneel" or state == "stagger" then
 			Sfx.play("stagger", { at = at })
+		elseif state == "downed" and (old.state == "launched" or old.state == "slammed") then
+			thump(at)
 		end
 	end
 	news[id] = {
@@ -452,6 +467,13 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			if clip then
 				name = wanted
 				break
+			end
+		end
+		local borrow = attack and attack.clip
+		if not clip and borrow then
+			clip = MobClipIndex.get(kind, `attack_{borrow.of}`)
+			if clip then
+				name, t = `attack_{borrow.of}`, MobClip.warp(borrow.knots, t)
 			end
 		end
 	end
@@ -758,6 +780,9 @@ local function detail(view: View, away: number, low: boolean): boolean
 	return MobBody.lite(view.body, want)
 end
 
+-- until when a view is frozen on screen, see MobView.halt
+local halted: { [View]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 local function lowEnd(): boolean
 	local slider = GraphicsMode.robloxLevel()
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -790,6 +815,34 @@ local function glance(view: View, from: Vector3)
 	MobHazard.glance(at, from)
 end
 
+-- the part of a body closest to a point, by its box and not its middle, or a long arm would never be it
+local function struck(body: MobBody.Body, from: Vector3): BasePart?
+	local best: BasePart?, closest = nil, math.huge
+	for _, piece in body.pieces do
+		local part = piece.part
+		local at, half = part.CFrame:PointToObjectSpace(from), part.Size / 2
+		local out = (at - at:Max(-half):Min(half)).Magnitude
+		if out < closest then
+			best, closest = part, out
+		end
+	end
+	return best
+end
+
+-- the one whose blow was thrown back stops dead for a moment, mid motion
+function MobView.halt(from: Vector3, seconds: number)
+	local nearest: View?, closest = nil, 6
+	for _, view in views do
+		local away = ((view.at - from) * Vector3.new(1, 0, 1)).Magnitude
+		if away < closest then
+			nearest, closest = view, away
+		end
+	end
+	if nearest then
+		halted[nearest] = os.clock() + seconds
+	end
+end
+
 -- the jerk of a blow the moment it touches. The server decides whether its stance breaks, that arrives as a state
 function MobView.flinch(model: Model, react: string?, from: Vector3, stop: number?, predicted: boolean?)
 	local view = views[model]
@@ -812,10 +865,21 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 	view.way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(away)
 	view.react, view.felt, view.hold = react or "light", now, stop or 0.05
 	local flash = Instance.new("Highlight")
-	flash.FillColor, flash.FillTransparency, flash.OutlineTransparency = Color3.new(1, 1, 1), 0.35, 1
-	flash.DepthMode = Enum.HighlightDepthMode.Occluded
-	flash.Adornee, flash.Parent = view.body.folder, view.body.folder
-	Debris:AddItem(flash, 0.06)
+	flash.OutlineTransparency, flash.DepthMode = 1, Enum.HighlightDepthMode.Occluded
+	if view.data.boss then
+		-- the whole of something so big turning white reads as a missing texture: only what was hit takes a tint
+		local part = struck(view.body, from)
+		if not part then
+			return
+		end
+		flash.FillColor, flash.FillTransparency = TINT, 0.3
+		flash.Adornee, flash.Parent = part, part
+		Debris:AddItem(flash, 0.12)
+	else
+		flash.FillColor, flash.FillTransparency = Color3.new(1, 1, 1), 0.35
+		flash.Adornee, flash.Parent = view.body.folder, view.body.folder
+		Debris:AddItem(flash, 0.06)
+	end
 end
 
 function MobView.start()
@@ -885,7 +949,9 @@ function MobView.start()
 			local away = (seen.at - eye).Magnitude
 			if away < FAR then
 				swapped = swapped or detail(seen, away, low)
-				step(seen, root, now, dt, night, parts, places)
+				if os.clock() >= (halted[seen] or 0) then
+					step(seen, root, now, dt, night, parts, places)
+				end
 				table.insert(drawn, seen.beat)
 			else
 				MobBeats.forget(seen.id)
