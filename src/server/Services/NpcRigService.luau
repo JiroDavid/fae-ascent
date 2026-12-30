@@ -14,6 +14,11 @@ local Looks = require(ReplicatedStorage.Shared.Data.NpcLooks) :: any
 local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
 local KitDress = require(ReplicatedStorage.Shared.KitDress)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
+local Features = require(ReplicatedStorage.Shared.Features)
+local NpcBlocks = require(ReplicatedStorage.Shared.Rules.NpcBlocks)
+local NpcTools = require(ReplicatedStorage.Shared.Data.NpcTools)
+local SixBody = require(script.Parent.SixBody)
+local NpcPlaces = require(script.Parent.NpcPlaces)
 local Townsfolk = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Weapons = require(script.Parent.Parent.Map.Weapons)
 local retry = require(script.Parent.Retry)
@@ -324,7 +329,74 @@ type Spec = {
 	faceToward: Vector3?,
 	named: Cast.Named?,
 	town: Townsfolk.Townsfolk?,
+	-- on the six block body, and what he does with it
+	six: boolean?,
+	activity: string?,
+	-- one of the lab's row: not the person of that name the quests and camps go by
+	lab: string?,
 }
+
+-- what he works with: a piece of the outfit kit or a few plain parts (Data/NpcTools), on a grip the clips move
+local function give(model: Model, folder: Instance, on: string, rows: { any }, colours: { [string]: Color3 })
+	local grip = model:FindFirstChild(on) :: BasePart
+	local function hang(p: BasePart, local_: CFrame)
+		p.CFrame = grip.CFrame * local_
+		quiet(p)
+		weld(grip, p)
+		p.Parent = folder
+	end
+	for _, row in rows do
+		local turn = row.turn or { 0, 0, 0 }
+		if row.kit then
+			local anchor = Vector3.new(row.anchor[1], row.anchor[2], row.anchor[3])
+			local placed = CFrame.new(row.at[1], row.at[2], row.at[3]) * rad3(turn)
+			local parts = loadKit()
+			for _, m in KitData.pieces[row.kit] do
+				local source = parts[row.kit .. "__" .. m[1] .. "__" .. m[2]]
+				if not source then
+					continue
+				end
+				local p = source:Clone()
+				p:ClearAllChildren()
+				p.Name, p.TextureID = "Tool", ""
+				p.Size = Vector3.new(m[6], m[7], m[8]) * row.scale
+				p.Color = colours[m[1]] or KitDress.colour(m[1])
+				p.Material = KitDress.material(m[1])
+				hang(p, placed * CFrame.new((Vector3.new(m[3], m[4], m[5]) - anchor) * row.scale))
+			end
+		else
+			local p = Instance.new("Part")
+			p.Name = "Tool"
+			p.Size = Vector3.new(row.size[1], row.size[2], row.size[3])
+			if row.shape == "Cylinder" then
+				p.Shape = Enum.PartType.Cylinder
+			end
+			p.Color = Color3.fromRGB(row.colour[1], row.colour[2], row.colour[3])
+			p.Material = Enum.Material.SmoothPlastic
+			p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+			hang(p, CFrame.new(row.at[1], row.at[2], row.at[3]) * rad3(turn))
+		end
+	end
+end
+
+-- a guard's own spear or halberd on the grip, its butt where the clip stands it
+local function shoulder(model: Model, folder: Instance, pole: any, faction: string)
+	local grip = model:FindFirstChild("RightGrip") :: BasePart
+	local ok, problem = pcall(function()
+		local low = Weapons.data(pole.kit).lo[2] * pole.s
+		local at = grip.CFrame * CFrame.new(0, 0, low + NpcTools.spearButt) * CFrame.Angles(math.rad(-90), 0, 0)
+		local placed = Weapons.place(pole.kit, at, pole.s, faction, folder)
+		for _, d in placed:GetDescendants() do
+			if d:IsA("BasePart") then
+				quiet(d)
+				weld(grip, d)
+			end
+		end
+	end)
+	if not ok then
+		warn("NpcRig: spear " .. tostring(pole.kit) .. " failed: " .. tostring(problem))
+	end
+end
 
 -- townsfolk whose look is not authored yet borrow a plain outfit in their home's colours
 local function fallbackLook(spec: Spec): any
@@ -351,11 +423,89 @@ local function fallbackLook(spec: Spec): any
 	return nil
 end
 
+-- what a ray for the floor goes through
+local function bodies(folder: Folder): { Instance }
+	local ignore: { Instance } = { folder }
+	for _, name in { "Npcs", "Townsfolk", "LabNpcs" } do
+		local other = workspace:FindFirstChild(name)
+		if other then
+			table.insert(ignore, other)
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	return ignore
+end
+
+local function ground(spec: Spec, folder: Folder): (Vector3, number)
+	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
+	local feet, yaw = spec.pos, spec.yaw
+	local groundY: number? = nil
+	-- marker names repeat across homelands (each has a TrainerPost_QuestBoard), so look inside the NPC's own
+	local scope = workspace:FindFirstChild(HOME_ROOT[spec.home] or "") or workspace
+	local marker = spec.post and scope:FindFirstChild(spec.post, true)
+	if marker and marker:IsA("BasePart") then
+		feet = marker.Position
+		if spec.postOffset then
+			feet += marker.CFrame:VectorToWorldSpace(spec.postOffset)
+		end
+		local lv = marker.CFrame.LookVector
+		if math.abs(lv.Y) < 0.9 then
+			yaw = math.atan2(-lv.X, -lv.Z)
+		end
+		local g = marker:GetAttribute("GroundY")
+		if typeof(g) == "number" then
+			groundY = g
+		end
+	end
+	if spec.faceToward then
+		local d = spec.faceToward - feet
+		yaw = math.atan2(-d.X, -d.Z)
+	end
+	local ignore = bodies(folder)
+	table.insert(ignore, marker or folder)
+	groundParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(feet + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), groundParams)
+		or workspace:Raycast(feet + Vector3.new(0, 25, 0), Vector3.new(0, -40, 0), groundParams)
+	-- a hit well off the post's surveyed ground is a prop (anvil, brazier), not the floor
+	if hit and (not groundY or math.abs(hit.Position.Y - groundY) < 1.5) then
+		feet = hit.Position
+	elseif groundY then
+		feet = Vector3.new(feet.X, groundY, feet.Z)
+	end
+	return feet, yaw
+end
+
+local function rows(entry: any): { any }
+	return if entry.kit then { entry } else entry
+end
+
 local function build(spec: Spec, folder: Folder)
 	local look = Looks[spec.id] or (spec.town and fallbackLook(spec))
 	if not look then
 		warn("NpcRig: no look for " .. spec.id)
 		return
+	end
+	local activity = spec.activity
+	local spot: any = nil
+	local job = spec.town and spec.town.job
+	if spec.six then
+		activity = activity or NpcBlocks.activity(spec.id, job)
+		local need = NpcBlocks.need(activity :: string)
+		-- somebody who walks has no post: at a stop on his round he does nothing that wants a thing under his hands
+		local walks = spec.town ~= nil and spec.town.route ~= nil
+		if need and not walks then
+			spot = NpcPlaces.take(need, (ground(spec, folder)), bodies(folder))
+			-- only the running place can say who found something
+			print(`NpcRig: {spec.id} {if spot then "at a" else "found no"} {need}`)
+		end
+		if need and not spot then
+			activity = NpcBlocks.without(activity :: string, job)
+		end
+		look = NpcBlocks.look(look, activity :: string)
 	end
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = look.skin
@@ -411,7 +561,7 @@ local function build(spec: Spec, folder: Folder)
 	for _, e in look.extras do
 		extra(m, outfit, e)
 	end
-	if spec.town and spec.town.job == "musician" then
+	if (spec.town and spec.town.job == "musician" and not spec.six) or activity == "lute" then
 		-- the kit lute is slung on the back; a player strums it held across the chest
 		local ut = m:FindFirstChild("UpperTorso") :: BasePart?
 		if ut then
@@ -433,51 +583,39 @@ local function build(spec: Spec, folder: Folder)
 	for _, w in look.weapons do
 		arm(m, outfit, w, look.faction)
 	end
+	if spec.six then
+		-- the same joints and grips as a player's block body (client/Body6), drawn only when NpcMotion says so
+		SixBody.fit(m, "lock")
+		local does = activity :: string
+		local tool = NpcBlocks.TOOL[does]
+		if tool then
+			give(m, outfit, "RightGrip", rows(NpcTools.tools[tool]), look.colours)
+		end
+		local also = NpcBlocks.ALSO[does]
+		if also then
+			give(m, outfit, "LeftGrip", rows(NpcTools.tools[also]), look.colours)
+		end
+		local worn = NpcBlocks.WORN[does]
+		if worn then
+			give(m, outfit, "UpperTorso", rows(NpcTools.worn[worn]), look.colours)
+		end
+		if look.pole then
+			shoulder(m, outfit, look.pole, look.faction)
+		end
+		m:SetAttribute("NpcClip", activity)
+		m:SetAttribute("NpcArmed", NpcBlocks.armed(look))
+		m:SetAttribute("Stage6", true)
+	end
 
-	-- the post: a marker part when the map has one, else the roster position, snapped to the ground
-	local feet, yaw = spec.pos, spec.yaw
-	local groundY: number? = nil
-	-- marker names repeat across homelands (each has a TrainerPost_QuestBoard), so look inside the NPC's own
-	local scope = workspace:FindFirstChild(HOME_ROOT[spec.home] or "") or workspace
-	local marker = spec.post and scope:FindFirstChild(spec.post, true)
-	if marker and marker:IsA("BasePart") then
-		feet = marker.Position
-		if spec.postOffset then
-			feet += marker.CFrame:VectorToWorldSpace(spec.postOffset)
-		end
-		local lv = marker.CFrame.LookVector
-		if math.abs(lv.Y) < 0.9 then
-			yaw = math.atan2(-lv.X, -lv.Z)
-		end
-		local g = marker:GetAttribute("GroundY")
-		if typeof(g) == "number" then
-			groundY = g
-		end
+	local feet, yaw = ground(spec, folder)
+	if spot then
+		feet, yaw = spot.stand, spot.yaw
+		m:SetAttribute("NpcRise", spot.rise)
+		m:SetAttribute("NpcPlaced", true)
 	end
-	if spec.faceToward then
-		local d = spec.faceToward - feet
-		yaw = math.atan2(-d.X, -d.Z)
+	if not spec.lab then
+		positions[spec.id] = feet
 	end
-	local ignore: { Instance } = { folder, m, marker or folder }
-	local other = workspace:FindFirstChild(if folder.Name == "Npcs" then "Townsfolk" else "Npcs")
-	if other then
-		table.insert(ignore, other)
-	end
-	for _, p in Players:GetPlayers() do
-		if p.Character then
-			table.insert(ignore, p.Character)
-		end
-	end
-	groundParams.FilterDescendantsInstances = ignore
-	local hit = workspace:Raycast(feet + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), groundParams)
-		or workspace:Raycast(feet + Vector3.new(0, 25, 0), Vector3.new(0, -40, 0), groundParams)
-	-- a hit well off the post's surveyed ground is a prop (anvil, brazier), not the floor
-	if hit and (not groundY or math.abs(hit.Position.Y - groundY) < 1.5) then
-		feet = hit.Position
-	elseif groundY then
-		feet = Vector3.new(feet.X, groundY, feet.Z)
-	end
-	positions[spec.id] = feet
 	root.Anchored = true
 	root.CanCollide = spec.named ~= nil
 	local lift = hum.HipHeight + root.Size.Y / 2
@@ -514,6 +652,12 @@ local function build(spec: Spec, folder: Folder)
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		m:SetAttribute("Job", spec.town and spec.town.job or "")
 	end
+	if spec.lab then
+		m:SetAttribute("NpcLab", true)
+		if not n then
+			nameTag(head, spec.lab, look.race)
+		end
+	end
 	m:SetAttribute("NpcId", spec.id)
 	m:SetAttribute("Yaw", yaw)
 	m:SetAttribute("Lift", lift)
@@ -530,6 +674,35 @@ local function folderNamed(name: string): Folder
 	nf.Name = name
 	nf.Parent = workspace
 	return nf
+end
+
+-- lab only: that person on the six block body, standing at `at` (the floor) and doing `activity`. role: for the tag
+function NpcRigService.lab(id: string, at: CFrame, activity: string?, role: string, folder: Folder)
+	local named: Cast.Named? = nil
+	for _, n in Cast.named do
+		if n.id == id then
+			named = n
+		end
+	end
+	local town: Townsfolk.Townsfolk? = nil
+	for _, t in Townsfolk do
+		if t.id == id then
+			town = t
+		end
+	end
+	assert(named or town, id)
+	local look = at.LookVector
+	build({
+		id = id,
+		home = if named then named.home else (town :: Townsfolk.Townsfolk).home,
+		pos = at.Position,
+		yaw = math.atan2(-look.X, -look.Z),
+		named = named,
+		town = town,
+		six = true,
+		activity = activity,
+		lab = role,
+	}, folder)
 end
 
 function NpcRigService.start()
@@ -549,6 +722,7 @@ function NpcRigService.start()
 					postOffset = n.postOffset,
 					faceToward = n.faceToward,
 					named = n,
+					six = Features.NpcBlocks,
 				} :: Spec,
 				folder
 			)
@@ -557,7 +731,11 @@ function NpcRigService.start()
 			local route = t.route
 			local first = route and route[1]
 			local pos = t.pos or (first and Vector3.new(first[1], first[2], first[3])) or Vector3.zero
-			task.spawn(build, { id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t } :: Spec, town)
+			task.spawn(
+				build,
+				{ id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t, six = Features.NpcBlocks } :: Spec,
+				town
+			)
 			if i % 8 == 0 then
 				task.wait(0.2)
 			end

@@ -73,7 +73,8 @@ return {
 	end,
 	["no other server service requires the combat services"] = function()
 		for _, file in fs.readDir("src/server/Services") do
-			if file == "CombatService.luau" or file == "MobService.luau" then
+			-- the relics only come with the Tally, which needs combat
+			if file == "CombatService.luau" or file == "MobService.luau" or file == "RelicService.luau" then
 				continue
 			end
 			local source = fs.readFile(`src/server/Services/{file}`)

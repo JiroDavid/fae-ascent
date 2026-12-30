@@ -10,6 +10,9 @@ local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local Manners = require(ReplicatedStorage.Shared.Data.NpcManners)
+local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
+local Features = require(ReplicatedStorage.Shared.Features)
+local BlockRules = require(ReplicatedStorage.Shared.Rules.NpcBlocks)
 local TownData = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
 local Lines = require(ReplicatedStorage.Shared.Data.NpcLines) :: any
 -- pose distances (110 / 60 at High) and the far townsfolk step rate come from the Graphics setting
@@ -69,7 +72,12 @@ type Actor = {
 	rayAt: number,
 	lastBark: number,
 	jobPauseAt: number,
+	-- a six block one is moved by client/NpcBlocks instead of the poses here
+	blocks: any,
 }
+
+-- only loaded when somebody needs it, it brings Body6 with it
+local blocks: any = nil
 
 local actors: { [Model]: Actor } = {}
 local townById: { [string]: any } = {}
@@ -131,7 +139,8 @@ local function register(m: Instance)
 			joints[jointShort[d.Name]] = d
 		end
 	end
-	local t = townById[id]
+	-- the lab's row stands where it was put, whatever that person does on the isles
+	local t = if m:GetAttribute("NpcLab") then nil else townById[id]
 	local manner = Manners.named[id]
 	local yaw = m:GetAttribute("Yaw")
 	local lift = m:GetAttribute("Lift")
@@ -172,7 +181,15 @@ local function register(m: Instance)
 		rayAt = 0,
 		lastBark = os.clock() - seed * 30,
 		jobPauseAt = os.clock() + 12 + seed * 14,
+		blocks = nil,
 	}
+	if m:GetAttribute("Body6") then
+		blocks = blocks or require(script.Parent:WaitForChild("NpcBlocks"))
+		-- the same person in the row and at home must not move in step either
+		local named = Cast.byId[id]
+		local home = if named then named.home elseif townById[id] then townById[id].home else nil
+		a.blocks = blocks.new(m, root, (seed + hash(m:GetFullName() .. tostring(root.Position))) % 1, home)
+	end
 	if t then
 		local tj = Manners.townJobs[t.job] or {}
 		a.job = tj.job and (Manners.jobs :: any)[tj.job] or nil
@@ -204,6 +221,9 @@ local function watch(folderName: string)
 end
 watch("Npcs")
 watch("Townsfolk")
+if Features.Lab then
+	watch("LabNpcs")
+end
 
 local function startGesture(a: Actor, name: string?, now: number)
 	local g = name and (Manners.gestures :: any)[name]
@@ -213,12 +233,38 @@ local function startGesture(a: Actor, name: string?, now: number)
 	end
 end
 
+-- the six block people: whose prompt was pressed, and whose window is up. Screens says UIOpen for every window
+local asked: Actor? = nil
+local askedAt = 0
+local spoken: Actor? = nil
+
+local function talkWindow(now: number)
+	local up = player:GetAttribute("UIOpen") == true
+	if asked and up then
+		spoken, asked = asked, nil
+		blocks.greet(spoken.blocks, now)
+	elseif asked and now - askedAt > 3 then
+		asked = nil
+	elseif spoken and not up then
+		blocks.nod(spoken.blocks, now)
+		spoken = nil
+	end
+	if spoken then
+		spoken.talkUntil = now + 0.2
+	end
+end
+
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 	if who ~= player then
 		return
 	end
 	local m = prompt:FindFirstAncestorOfClass("Model")
 	local a = m and actors[m]
+	if a and a.blocks then
+		-- greeted when his window is up, see talkWindow
+		asked, askedAt = a, os.clock()
+		return
+	end
 	if a then
 		local now = os.clock()
 		a.talkUntil = now + 9
@@ -339,6 +385,9 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 			if now - a.lastGreet > GREET_GAP and now - a.leftAt > 8 then
 				a.lastGreet = now
 				startGesture(a, m.greet, now)
+				if a.blocks then
+					blocks.greet(a.blocks, now)
+				end
 				local idle = Lines.quest and Lines.quest[a.id]
 				local head = a.head
 				if idle and head and #idle > 0 and now - a.lastBark > 40 then
@@ -363,7 +412,7 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 			face = true
 		end
 	end
-	if not face and not near and now - a.leftAt > 2.5 then
+	if (not face and not near and now - a.leftAt > 2.5) or (a.blocks and a.blocks.fixed) then
 		a.targetYaw = a.homeYaw
 	end
 	local diff = angleDiff(a.targetYaw, a.yaw)
@@ -373,6 +422,11 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 	end
 
 	if not pose then
+		return
+	end
+	if a.blocks then
+		local look = if me and flatDist < BlockRules.NEAR then me + Vector3.new(0, 1.5, 0) else nil
+		blocks.step(a.blocks, now, { moving = false, talking = talking, speed = 0, look = look })
 		return
 	end
 	if not a.gesture and now > a.nextGesture then
@@ -488,8 +542,24 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 	if near and not moving and d and d.Magnitude < 7 and not a.gesture and now - a.lastGreet > 40 then
 		a.lastGreet = now
 		startGesture(a, if math.random() < 0.5 then "nod" else "wave", now)
+		if a.blocks then
+			blocks.greet(a.blocks, now)
+		end
 	end
 	if not pose then
+		-- beyond the drawn ones the legs still go, as far as the old poses did
+		if
+			a.blocks
+			and moving
+			and (a.root.Position - camera.CFrame.Position).Magnitude < GraphicsMode.preset.poseFar
+		then
+			blocks.far(a.blocks, serverNow, a.speed)
+		end
+		return
+	end
+	if a.blocks then
+		local look = if me and d and d.Magnitude < 9 then me + Vector3.new(0, 1.5, 0) else nil
+		blocks.step(a.blocks, now, { moving = moving, talking = false, speed = a.speed, look = look })
 		return
 	end
 	clearAcc()
@@ -580,8 +650,19 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if me then
 		table.insert(pushFrom, me)
 	end
+	if blocks then
+		talkWindow(now)
+	end
 	local preset = GraphicsMode.preset
 	local POSE_FAR, POSE_MID, TOWN_EVERY = preset.poseFar, preset.poseMid, preset.townEvery
+	-- the block people have a limit of their own, the nearest first
+	local apart: { [Actor]: number } = {}
+	for _, a in actors do
+		if a.blocks and a.root.Parent then
+			apart[a] = (a.root.Position - eye).Magnitude
+		end
+	end
+	local chosen = BlockRules.choose(apart)
 	for _, a in actors do
 		if not a.root.Parent then
 			continue
@@ -589,12 +670,16 @@ RunService.PreSimulation:Connect(function(dt: number)
 		local dist = (a.root.Position - eye).Magnitude
 		a.tick += 1
 		local pose = dist < POSE_FAR and (dist < POSE_MID or a.tick % 2 == 0)
+		if a.blocks then
+			-- once however far off, so that a sitter does not stand until somebody walks up
+			pose = not a.blocks.drawn or (chosen[a] == true and (dist < BlockRules.FULL or a.tick % 2 == 0))
+		end
 		local step = if dist < POSE_MID then dt else dt * 2
 		if a.town then
-			if dist < 400 or a.tick % TOWN_EVERY == 0 then
+			if dist < 400 or a.tick % TOWN_EVERY == 0 or (a.blocks and not a.blocks.drawn) then
 				stepTown(a, now, step, me, pose, serverNow)
 			end
-		elseif dist < 200 then
+		elseif dist < 200 or (a.blocks and not a.blocks.drawn) then
 			stepNamed(a, now, step, me, pose)
 		end
 	end

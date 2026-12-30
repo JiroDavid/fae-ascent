@@ -55,6 +55,15 @@ local FALLBACK: { [string]: Color3 } = {
 
 local KitDress = {}
 
+-- what a material of the kit is made of when nobody gives it a colour
+function KitDress.material(mat: string): Enum.Material
+	return (MATERIAL[mat] or MATERIAL.C1).mat
+end
+
+function KitDress.colour(mat: string): Color3
+	return FALLBACK[mat] or Color3.new(1, 1, 1)
+end
+
 function KitDress.quiet(p: BasePart)
 	p.Anchored = false
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false

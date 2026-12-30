@@ -1,8 +1,9 @@
 --!strict
 -- what this place runs, read from BoolValues in ReplicatedStorage. The lab place (lab/default.project.json) has LabMode,
--- which turns combat on together with the lab's own tools. The main place (default.project.json) has four switches:
+-- which turns combat on together with the lab's own tools. The main place (default.project.json) has six switches:
 -- CombatMode (weapons, skills, mobs, status effects), QuestsMode, RoutesMode (the markers for hopping over roofs) and
--- ArenasMode (what stands round the two bosses). Every combat entry script returns early on Features.Combat == false. Quest progress stays in the saves
+-- ArenasMode (what stands round the two bosses), BookMode (Rules/Book, needs combat) and NpcBlocksMode (the people
+-- of the isles on the six block body). Every combat entry script returns early on Features.Combat == false. Quest progress stays in the saves
 -- either way. The order to switch them on: docs/MAIN_MAP_SWITCH.md
 local Features = {}
 
@@ -11,9 +12,15 @@ local function on(storage: Instance?, name: string): boolean
 	return flag ~= nil and flag:IsA("BoolValue") and flag.Value == true
 end
 
-function Features.read(
-	storage: Instance?
-): { Lab: boolean, Combat: boolean, Quests: boolean, Routes: boolean, Arenas: boolean }
+function Features.read(storage: Instance?): {
+	Lab: boolean,
+	Combat: boolean,
+	Quests: boolean,
+	Routes: boolean,
+	Arenas: boolean,
+	Book: boolean,
+	NpcBlocks: boolean,
+}
 	local lab = on(storage, "LabMode")
 	return {
 		Lab = lab,
@@ -22,6 +29,10 @@ function Features.read(
 		-- the lab has a course of its own (lab/server/Course.server.luau)
 		Routes = not lab and on(storage, "RoutesMode"),
 		Arenas = not lab and on(storage, "ArenasMode"),
+		-- the Tally, rare prizes and the slips. It counts fights, so there is none without combat
+		Book = lab or (on(storage, "CombatMode") and on(storage, "BookMode")),
+		-- the people of the isles on the six block body (docs/combat/BLOCK_NPC.md). The lab has a row of its own for them
+		NpcBlocks = on(storage, "NpcBlocksMode"),
 	}
 end
 
@@ -40,5 +51,7 @@ Features.Combat = state.Combat
 Features.Quests = state.Quests
 Features.Routes = state.Routes
 Features.Arenas = state.Arenas
+Features.Book = state.Book
+Features.NpcBlocks = state.NpcBlocks
 
 return Features
