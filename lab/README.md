@@ -76,7 +76,7 @@ The panel:
   performer (`Workspace.Performer`, between the spawn and the dummies) do it, seen the way other players are seen.
 - **Old skill tree attacks**: only used while you hold a weapon that is not your race's own.
 
-The strip on the right is always there: the nine races, slow motion (1x to 0.1x, attribute `LabSpeed` on Workspace; moves,
+The red and green buttons next to it take you to every boss and monster. The strip on the right is always there: the nine races, slow motion (1x to 0.1x, attribute `LabSpeed` on Workspace; moves,
 gravity and hit reactions slow down together) and Free casting (no cooldown, mana or stamina). The lab starts sunny at 13:00.
 Making moves: `docs/combat/AUTHORING.md`.
 

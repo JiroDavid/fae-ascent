@@ -29,6 +29,7 @@ local speedEvent = Net.event("LabSpeed")
 local freeEvent = Net.event("LabFree")
 local performEvent = Net.event("LabPerform")
 local bodyEvent = Net.event("LabBody")
+local travelEvent = Net.event("LabTravel")
 
 local TIERS = { "wood", "iron", "fae" }
 local KEYS = { "Q", "E", "R", "C" }
@@ -245,7 +246,7 @@ end)
 -- always on screen, so nothing has to be opened while testing
 local bar = Theme.make(
 	"ScreenGui",
-	{ Name = "LabBar", ResetOnSpawn = false, DisplayOrder = 3 },
+	{ Name = "LabBar", ResetOnSpawn = false, DisplayOrder = 200 },
 	player:WaitForChild("PlayerGui")
 )
 local strip = Theme.make("Frame", {
@@ -255,7 +256,7 @@ local strip = Theme.make("Frame", {
 	Size = UDim2.fromOffset(96, 540),
 }, bar)
 Theme.make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, strip)
-local function chip(name: string, text: string, colour: Color3, at: number, onClick: () -> ()): TextButton
+local function chip(name: string, text: string, colour: Color3, at: number, onClick: () -> (), into: Frame?): TextButton
 	local b = Theme.make("TextButton", {
 		Name = name,
 		Text = text,
@@ -267,7 +268,7 @@ local function chip(name: string, text: string, colour: Color3, at: number, onCl
 		BorderSizePixel = 0,
 		LayoutOrder = at,
 		Size = UDim2.fromOffset(92, 24),
-	}, strip)
+	}, into or strip)
 	Theme.make("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
 	b.Activated:Connect(onClick)
 	return b
@@ -279,6 +280,42 @@ for i, id in raceIds do
 	end)
 end
 local SLATE, ON = Color3.fromRGB(58, 64, 78), Color3.fromRGB(214, 140, 50)
+-- one click to every boss and monster
+local places = Theme.make("Frame", {
+	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -108, 0.5, 0),
+	Size = UDim2.fromOffset(96, 540),
+}, bar)
+Theme.make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, places)
+local BOSS, BEAST = Color3.fromRGB(120, 46, 46), Color3.fromRGB(52, 88, 62)
+for i, entry in
+	{
+		{ "aurel", "Aurel", BOSS },
+		{ "drowned_toll", "Drowned Toll", BOSS },
+		{ "bramble_witch_new", "Witch", BOSS },
+		{ "vaelith", "Vaelith", BOSS },
+		{ "hesta", "Hesta", BOSS },
+		{ "antler_king", "Antler King", BOSS },
+		{ "slagback", "Slagback", BOSS },
+		{ "silk_matron", "Silk Matron", BOSS },
+		{ "dust_heir", "Dust Heir", BOSS },
+		{ "red_cradle", "Red Cradle", BOSS },
+		{ "thorn_golem_new", "Thorn Golem", BOSS },
+		{ "ridge_wolf", "Wolves", BEAST },
+		{ "cloister_oni", "Oni", BEAST },
+		{ "wendigo_new", "Wendigo", BEAST },
+		{ "mire_slime", "Slime", BEAST },
+		{ "briar_lurker", "Spitter", BEAST },
+		{ "spawn", "Back to start", SLATE },
+	} :: { { any } }
+do
+	chip(`go_{entry[1]}`, entry[2], entry[3], i, function()
+		travelEvent:FireServer(entry[1])
+		-- the menu frees the mouse; it shuts again so that the fight can start
+		Screens.hide(window)
+	end, places)
+end
 local speeds: { [number]: TextButton } = {}
 for i, speed in { 1, 0.5, 0.25, 0.1 } do
 	speeds[speed] = chip(`speed{i}`, `{speed}x speed`, SLATE, 20 + i, function()

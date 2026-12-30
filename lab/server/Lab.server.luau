@@ -190,6 +190,12 @@ workspace:SetAttribute("ClockOverride", 13)
 
 -- slow motion for looking at animation: moves, falling and dummies slow down together, on every machine
 local GRAVITY = workspace.Gravity
+Net.event("LabTravel").OnServerEvent:Connect(function(_, place: unknown)
+	if type(place) == "string" and #place < 40 then
+		workspace:SetAttribute("LabGoTo", place)
+	end
+end)
+
 Net.event("LabSpeed").OnServerEvent:Connect(function(_, speed: unknown)
 	if type(speed) ~= "number" or speed ~= speed then
 		return
