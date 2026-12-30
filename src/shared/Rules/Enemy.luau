@@ -1167,6 +1167,23 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		end
 		return
 	end
+	local shy = (b.data :: any).skittish
+	if shy then
+		-- never planted: bounds away from anybody close, else sidles in short bursts, drifting to its range
+		if distance < shy then
+			go(b, -dx, -dz, b.data.run, s, dt, toward)
+		elseif distance > b.data.hold + 6 then
+			go(b, dx, dz, b.data.run, s, dt)
+		else
+			local way = if (b.id + now // 1.1) % 2 == 0 then 1 else -1
+			local far = math.max(distance, 0.01)
+			local out = math.clamp((distance - b.data.hold * 0.75) / 6, -0.8, 0.8)
+			local burst = (now + b.id * 0.37) % 1.1 < 0.5
+			local speed = if burst then b.data.run * 0.8 else b.data.walk
+			go(b, (-dz * way + dx * out) / far, (dx * way + dz * out) / far, speed, s, dt, toward)
+		end
+		return
+	end
 	local want = spacing(b, now)
 	if distance > want + 1 then
 		go(b, dx, dz, if distance > want + 4 then b.data.run else b.data.walk * 1.2, s, dt)

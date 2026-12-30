@@ -141,23 +141,60 @@ def make(m):
     new("walk", 48, gait(48, 2.0, .70, .55, 3, 6)).stride = 2.0
     new("run", 34, gait(34, 2.8, .66, .75, 9, 8)).stride = 2.8
 
+    # sidestepping: the same three legs, their tips going across
+    def aside(way):
+        def fn(f):
+            p = f / 34
+            t = 2 * pi * p
+            feet = {}
+            for leg, o in (("L", 0), ("K", 1 / 3), ("R", 2 / 3)):
+                _, z, up, _ = step(p + o, 2.4, .66, .7)
+                feet[leg] = (-way * z, 0, up)
+            return dict(at=(.08 * sin(t), -.12 + .09 * cos(3 * t), 0), Root=(2 * sin(3 * t), 0, way * 7 + 3 * sin(t)), size=flat(1 + .025 * sin(3 * t + 1)),
+                        **neck(3 * sin(3 * t - .8), 4 * sin(3 * t - 1.5), 3 * sin(3 * t - 2.2), -5 * sin(3 * t - 2.6), roll=-way * 9), open=(6, 0, 0), **feet)
+        return fn
+    new("walk_left", 34, aside(-1)).stride = 2.4
+    new("walk_right", 34, aside(1)).stride = 2.4
+
     # ------------------------------------------------ spit: the stalk coils back, the bud swells, then it is all thrown forward
-    c = new("attack_spit", 102)
+    c = new("attack_spit", 84)
     c.key(0, **base)
     c.key(7, "out", at=(0, -.06, -.08), Root=(-3, 0, 0), **neck(-9, -6, -4, 8))
     c.key(26, "inout", at=(0, -.28, .40), Root=(10, 0, 0), size=flat(.95), **neck(26, 34, -30, -40), open=(14, 0, 0), L=(-.10, .10, 0), R=(.10, .10, 0))
     c.key(33, "inout", size=flat(1.07), open=(27, 0, 0))
     c.key(38, "inout", size=flat(.98), open=(20, 0, 0))
-    c.key(45, "linear", at=(0, -.34, .52), Root=(13, 0, 0), size=flat(1.11), **neck(32, 42, -40, -48), open=(32, 0, 0))
+    c.key(45, "linear", at=(0, -.34, .70), Root=(20, 0, 0), size=flat(1.13), **neck(46, 56, -50, -58), open=(32, 0, 0))
     for f in range(30, 45, 3):
         c.key(f, "linear", Head=(-42 + 5 * (-1) ** (f // 3), 0, 0))
     c.key(49, "in", at=(0, -.06, -.20), Root=(-4, 0, 0), **neck(-6, -8, -10, 12))
     c.key(51, "linear", at=(0, -.20, -.52), Root=(-13, 0, 0), size=flat(.88), **neck(-30, -28, 16, 36), open=(68, 0, 0))
-    c.key(56, "out", at=(0, -.24, -.56), Root=(-14, 0, 0), **neck(-34, -32, 20, 42), open=(60, 0, 0))
-    c.key(70, "inout", at=(0, -.08, -.12), Root=(-3, 0, 0), size=(1, 1, 1), **neck(6, 10, -6, -8), open=(26, 0, 0), L=(0, 0, 0), R=(0, 0, 0))
-    c.key(84, "inout", **neck(-3, -4, 2, 4), open=(2, 0, 0))
-    c.key(102, "inout", **base)
+    c.key(54, "out", at=(0, -.24, -.56), Root=(-14, 0, 0), **neck(-34, -32, 20, 42), open=(60, 0, 0))
+    # the recoil: all of it goes back, off its front roots
+    c.key(64, "out", at=(0, .30, .80), Root=(24, 0, 0), size=flat(1.05), **neck(24, 26, -14, -30), open=(40, 0, 0), L=(-.3, .5, .7), R=(.3, .5, .7))
+    c.key(73, "in", at=(0, -.30, .25), Root=(-6, 0, 0), size=flat(.94), **neck(-8, -10, 4, 10), open=(20, 0, 0), L=(0, 0, 0), R=(0, 0, 0))
+    c.key(84, "inout", **base)
     c.mark("release", 45).mark("hit1", 51).mark("recover", 62)
+
+    # ------------------------------------------------ the fan: three jerks of the neck while the roots scuttle it sideways
+    def fan(f):
+        # a longer draw than the single pod: everything after it is a fifth of a second later
+        t = max(0.0, f / 60 - .2 * min(1.0, f / 60 / .9))
+        keys = ((0, 0), (.25, -.4), (.72, 1), (.84, 1), (.95, -1), (1.02, .35), (1.10, -1), (1.17, .35), (1.25, -1), (1.45, -.7), (1.65, .5), (2.0, 0))
+        for (a, u), (b, v) in zip(keys, keys[1:]):
+            if a <= t <= b:
+                k = u + (v - u) * (t - a) / (b - a)
+        back, fore = max(0.0, k), max(0.0, -k)
+        side = -1 if t < 1.02 else (1 if t > 1.17 else 0)
+        go = max(0.0, min(1.0, (t - .15) / .2, (1.85 - t) / .2))
+        feet = {}
+        for leg, o in (("L", 0), ("K", 1 / 3), ("R", 2 / 3)):
+            _, z, up, _ = step(t * 2.6 + o, 2.0, .6, .8)
+            feet[leg] = (-z * go, 0, up * go)
+        return dict(at=(0, -.16 * go - .2 * fore, .5 * back - .5 * fore), Root=(18 * back - 12 * fore, 10 * side * fore, 6 * go), size=flat(1 + .12 * back - .1 * fore),
+                    **neck(40 * back - 28 * fore, 48 * back - 26 * fore, -44 * back + 14 * fore, -50 * back + 34 * fore, yaw=16 * side * fore),
+                    open=(26 * back + 62 * fore, 0, 0), **feet)
+    c = new("attack_volley", 132, fan)
+    c.mark("release", 62).mark("hit1", 69).mark("hit2", 78).mark("hit3", 87).mark("recover", 102)
 
     # ------------------------------------------------ lash: the stalk goes down to one side and the whole bulb swings it round
     c = new("attack_lash", 102)

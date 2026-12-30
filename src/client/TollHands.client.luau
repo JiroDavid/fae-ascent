@@ -187,7 +187,7 @@ end
 local function land(at: Vector3, both: boolean)
 	local away = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
 	-- white spray over its water, the grey cloud only on a dry floor
-	if not GiantFx.splashdown(at, if both then 16 else 11) then
+	if not GiantFx.giant(at, both) then
 		Fx.dust(at, if both then 30 else 22, DUST, 1.2, if both then 14 else 9)
 	end
 	task.delay(away / SOUND, function()

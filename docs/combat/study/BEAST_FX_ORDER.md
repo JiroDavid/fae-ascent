@@ -35,3 +35,8 @@ Times are seconds into the clip. Places are on the body.
 | stab, feint | 0.55 and 1.05 | short silk skid on the 10 stud lunge | feet |
 | roll | 1.0 to 1.27 | dust and silk dragged sideways 10 studs | abdomen |
 | run (chase) | every stride | small dust puffs, only near the camera | feet |
+
+## Hesta Koll (second motion, 2026-12-30)
+
+- `leap` (new, 2.7 s): 0.45 s heat gathers on hammer and chimneys; 0.95 take-off burst from both chimneys and dust ring at her feet; a flame tail off the hammer head while airborne (0.95 to 1.45); 1.45 landing: the biggest of hers, ground crack, ring of sparks, dust wall, short shake. Stand-in entry is in Data/BossFx hesta.attacks.leap.
+- Travel steps are new: dust under the planting foot at the end of each (anvil 1.18; anvil2 1.03 and 2.00; beats 1.14 and 1.86; beats3 also 2.56; ring 1.12).

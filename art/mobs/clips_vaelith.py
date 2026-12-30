@@ -21,6 +21,7 @@ REVIEW = os.path.join(OUT, "review", "creatures", "vaelith_clips")
 import pose_biped as P  # noqa: E402
 import skeleton as S  # noqa: E402
 from untwist import untwist  # noqa: E402
+import reach  # noqa: E402
 
 R = P.R
 CF = S.CF
@@ -190,6 +191,12 @@ def solve_frame(m, rg, f, drop=0.0):
     carry = (now[0] - base[0], 0.0, now[2] - base[2])
     pose["rhand"]["grip"] = R.add(pose["rhand"]["grip"], carry)
     turns = rg.solve(pose)
+    full = max((min(1.0, (f - at + 4) / 3, (at + 11 - f) / 3) for name, at in m.marks.items() if name.startswith("hit") and m.name.startswith("attack_")), default=0.0)
+    for _ in range(3 if full > 0 else 0):
+        sh, el, wr = reach.rig_arm(rg, turns)
+        out = reach.stretched(sh, wr, R.size(R.sub(el, sh)) + R.size(R.sub(wr, el)), full)
+        pose["rhand"]["grip"] = R.add(pose["rhand"]["grip"], R.sub(out, wr))
+        turns = rg.solve(pose)
     two = m.value("two", f)[0]
     if two > 0:
         other = rg.solve({**pose, "lhand": dict(on=-.55, pole=H.turn((-.8, -.6, .2)))})
@@ -728,8 +735,8 @@ def leap():
     m.k(land, "in", hips=(0, -1.70, -.45), root=(34, 4, 0), waist=(30, 2, 0), neck=(-42, -4, 0), grip=(.35, 2.05, -2.55), point=(-.02, -.30, -.95), edge=(0, -.95, .3), pole=(1, .3, .2))
     m.k(land + 8, "out", hips=(0, -1.92, -.50), waist=(34, 2, 0), grip=(.35, 1.85, -2.5))
     for side, x, z, yaw in (("r", .35, .35, -24), ("l", -.35, -1.30, 14)):
-        m.step(side, off, land - (2 if side == "l" else 0), x, z - 9.0, yaw, 2.6 if side == "r" else 3.0)
-    m.move(off, land, 0, -9.0)
+        m.step(side, off, land - (2 if side == "l" else 0), x, z - 28.0, yaw, 2.6 if side == "r" else 3.0)
+    m.move(off, land, 0, -28.0)
     m.note["skid"] = False
     m.two = None
     m.k(0, "linear", two=(0,))
@@ -1197,6 +1204,37 @@ def farewell():
     return m
 
 
+# where he goes once the last blow is in: back and round, never a long stand in front of the player
+EXITS = {"attack_leaves": (6.0, 5.0), "attack_thrust": (-6.0, 3.0), "attack_leap": (0.0, 0.0), "attack_sidecut": (0.0, 0.0),
+         "attack_backcut": (-5.0, 3.0), "attack_riposte": (5.0, 4.0), "attack_slam": (-6.0, 4.0), "attack_roots": (6.0, 2.0),
+         "attack_flurry": (-6.0, 6.0), "attack_draw": (6.0, 4.0)}
+
+
+def away(m):
+    if m.name not in EXITS:
+        return m
+    dx, dz = EXITS[m.name]
+    last = max(at for name, at in m.marks.items() if name.startswith("hit"))
+    keep, a, b = last + F(.30), last + F(.34), last + F(.72)
+    m.n = last + F(1.0)
+    for c in m.keys:
+        m.keys[c] = [k for k in m.keys[c] if k[0] <= keep]
+    for side in "rl":
+        m.steps[side] = [step for step in m.steps[side] if step[0] < last + 6]
+        m.heels[side] = [h for h in m.heels[side] if h[0] <= keep]
+        if m.heels[side]:
+            m.heel(side, (a, 0))
+    m.travel = [t for t in m.travel if t[0] <= last + 6]
+    gone = m.gone(m.n)
+    for side, late in (("r", 0), ("l", 3)):
+        x, z, yaw = STAND[side]
+        m.step(side, a + late, b + late, x + gone[0] + dx, z + gone[2] + dz, yaw, .5)
+    m.move(a, b, dx, dz)
+    m.marks = {name: min(at, m.n - 2) for name, at in m.marks.items()}
+    m.guard(m.n)
+    return m
+
+
 def all_moves(rg):
     moves = [
         idle("idle", 3.2), idle("ready", 2.4),
@@ -1213,7 +1251,7 @@ def all_moves(rg):
         stagger(), kneel(), rise(), change(), pinned(), death("death", .9), farewell(),
         wake(rg), bind(), idle_last(), walk_last(), draw(),
     ]
-    return moves
+    return [away(m) for m in moves]
 
 
 # ---------------------------------------------------------------- out

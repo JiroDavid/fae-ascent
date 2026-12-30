@@ -118,6 +118,7 @@ Bosses.hesta = BossFight.boss(BossFights.hesta, {
 	ring = "jump the wave",
 	coals = "stand between the coals",
 	vent = "get out, then strike her back",
+	leap = "out from under her",
 	anvil2 = "roll twice",
 	beats3 = "three blows now",
 })

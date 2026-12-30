@@ -61,6 +61,8 @@ export type Attack = {
 	-- drop: studs a second squared it falls. lift: how high over the middle of the body it leaves. lob: it is thrown
 	-- high and comes down after so many seconds on the spot under the target, hurting burst studs round it
 	shot: { speed: number, radius: number, life: number, drop: number?, lift: number?, lob: number?, burst: number? }?,
+	-- degrees each shot leaves aside of where the body looks, in the order of the hits
+	fanned: { number }?,
 	-- goes over whoever is off the ground
 	jump: boolean?,
 	-- blows count half against its stance during it, without this one and a half times
@@ -1609,7 +1611,7 @@ Mobs.aurel = BossFight.mob(BossFights.aurel, {
 		breath = { 0.7, 0.7 },
 		circle = 3,
 		room = 8,
-		guard = { up = 1.6, every = 7, near = 13, broken = 5, parry = 0.5, answer = "breakwater" },
+		guard = { up = 0.8, every = 7, near = 13, broken = 5, parry = 0.5, answer = "breakwater" },
 	},
 })
 Mobs.vaelith = BossFight.mob(BossFights.vaelith, {
@@ -1626,7 +1628,7 @@ Mobs.vaelith = BossFight.mob(BossFights.vaelith, {
 		breath = { 0.55, 0.6 },
 		circle = 3,
 		room = 8,
-		guard = { up = 1.6, every = 6, near = 11, broken = 5, parry = 0.5, answer = "riposte" },
+		guard = { up = 0.8, every = 6, near = 11, broken = 5, parry = 0.5, answer = "riposte" },
 	},
 })
 Mobs.antler_king = BossFight.mob(BossFights.antler_king, {
@@ -2023,6 +2025,23 @@ Mobs.ridge_wolf = ridge
 
 -- the clips of its spit and lash keep the spitter's timing, and the volley is the same clip at other speeds
 local lurker: any = table.clone(Mobs.spitter)
+-- a nervous skirmisher: always sidling, away from anybody close (Rules/Enemy)
+lurker.skittish, lurker.walk, lurker.run = 12, 5, 13
+lurker.attacks = table.clone(lurker.attacks)
+local pod: any = table.clone(lurker.attacks.spit)
+pod.duration, pod.cooldown = 1.4, 1
+-- thrown back by its own shot, and a step aside with it
+pod.moves = { { from = 0.9, to = 1.35, ahead = -3, right = 3 } }
+local spread: any = table.clone(lurker.attacks.volley)
+spread.clip, spread.duration, spread.cooldown, spread.track = nil, 2.2, 16, 1
+spread.damage = 0.9
+spread.release, spread.hits, spread.fanned = 1.05, { 1.15, 1.3, 1.45 }, { -13, 0, 13 }
+spread.moves = { { from = 0.25, to = 2, ahead = 0, right = 9 } }
+-- cornered: a hop at him and the whole bulb swings round
+local kick: any = table.clone(lurker.attacks.lash)
+kick.damage = 1
+kick.moves = { { from = 0.45, to = 0.68, ahead = 3, right = 0 } }
+lurker.attacks.spit, lurker.attacks.volley, lurker.attacks.lash = pod, spread, kick
 Mobs.briar_lurker = lurker
 
 -- the wendigo built again (art/mobs/wendigo_v2.py): the old one's life, its own rakes and a creeping rush

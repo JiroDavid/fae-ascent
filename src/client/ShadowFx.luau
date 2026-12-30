@@ -141,7 +141,8 @@ local function burst(
 	speed: number,
 	life: number,
 	rise: number,
-	edge: boolean?
+	edge: boolean?,
+	along: Vector3?
 )
 	if calm() then
 		return
@@ -158,12 +159,19 @@ local function burst(
 	e.SpreadAngle = Vector2.new(60, 60)
 	e.Acceleration = Vector3.new(0, rise, 0)
 	e.Drag = 2.5
+	if along then
+		-- a long tongue thrown the way the blade went, not a round blot
+		part.CFrame = CFrame.lookAlong(at, (along + Vector3.new(0, 0.35, 0)).Unit)
+		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Front, Vector2.new(12, 12)
+		e.Orientation, e.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1.7)
+		e.Rotation, e.RotSpeed = NumberRange.new(0), NumberRange.new(0)
+	end
 	e:Emit(count)
 	Debris:AddItem(part, life + 0.2)
 end
 
 -- drops thrown up out of the floor, the pale ones are the spray one sees by day
-local function spray(at: Vector3, count: number, speed: number, colour: Color3, size: number)
+local function spray(at: Vector3, count: number, speed: number, colour: Color3, size: number, along: Vector3?)
 	if calm() then
 		return
 	end
@@ -179,6 +187,11 @@ local function spray(at: Vector3, count: number, speed: number, colour: Color3, 
 	e.Acceleration = Vector3.new(0, -55, 0)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.LightEmission, e.LightInfluence = if colour == INK then 0 else 0.4, 0
+	if along then
+		part.CFrame = CFrame.lookAlong(at, (along + Vector3.new(0, 0.6, 0)).Unit)
+		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Front, Vector2.new(16, 16)
+		e.Squash = NumberSequence.new(1.8)
+	end
 	e:Emit(count)
 	Debris:AddItem(part, 1)
 end
@@ -289,12 +302,12 @@ local function strike(shape: any, foot: CFrame, second: boolean, heavy: boolean,
 		task.delay(wait, function()
 			local at = point.at + Vector3.new(0, 0.4, 0)
 			if i % 2 == 0 or #points <= 8 then
-				burst(at, if second then 3 else 2, if second then 2.2 else 1.4, 7, 0.7, 4)
-				burst(at, 1, if second then 2.6 else 1.8, 6, 0.55, 3, true)
+				burst(at, 1, if second then 2.8 else 2, 18, 0.5, 0, false, point.way)
+				burst(at, 1, if second then 2.6 else 1.8, 14, 0.4, 0, true, point.way)
 			end
-			spray(at, 3, if second then 26 else 18, FOAM, 0.55)
+			spray(at, 2, if second then 30 else 22, FOAM, 0.6, point.way)
 			if second then
-				spray(at, 3, 30, INK, 0.9)
+				spray(at, 2, 34, INK, 1.1, point.way)
 			end
 		end)
 	end

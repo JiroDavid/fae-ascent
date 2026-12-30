@@ -160,6 +160,9 @@ local HAMMER: { Bit } = {
 	mist(3, 2.2, "smoke", "ChimneyR"),
 	light("glow", 9, 0.3, "floor"),
 }
+-- her blows that carry her a step: the same, with the dust under the foot she plants
+local PLANTED: { Bit } = table.clone(HAMMER)
+table.insert(PLANTED, dust(5, 2.4, "feet"))
 local BOAR_CONTACT: { Bit } = { dust(8, 2.6), chips(6, "chip", "turf", 14), chips(6, "bristle", "dark", 10, "body") }
 local function boar(body: Rgb, bark: Rgb): Creature
 	return {
@@ -269,15 +272,18 @@ local CREATURES: { [string]: Creature } = {
 		gather = { mist(3, 1.6, "smoke", "ChimneyL"), mist(3, 1.6, "smoke", "ChimneyR") },
 		contact = HAMMER,
 		attacks = {
-			anvil = { heat = true },
+			anvil = { heat = true, hit = PLANTED },
 			leap = {
 				heat = true,
 				release = { dust(8, 3, "feet"), sparks(8, "glow", "ChimneyL", 14) },
 				hit = { sparks(16, "glow", "floor", 26), dust(12, 4), crack(6) },
 			},
-			beats = { heat = true },
+			beats = { heat = true, hit = PLANTED },
 			rush = { parts = { "UpperTorso" }, release = { dust(8, 3, "feet"), sparks(10, "glow", "ChimneyL", 16) } },
-			ring = { heat = true, hit = { sparks(16, "glow", "floor", 26), dust(12, 4), crack(5) } },
+			ring = {
+				heat = true,
+				hit = { sparks(16, "glow", "floor", 26), dust(12, 4), dust(5, 2.4, "feet"), crack(5) },
+			},
 			coals = {
 				parts = { "LeftHand" },
 				heat = true,

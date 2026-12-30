@@ -678,9 +678,10 @@ local function lob(mob: Mob, attack: Mobs.Attack, prey: { Prey }, from: Vector3,
 	end
 end
 
-local function shoot(mob: Mob, attack: Mobs.Attack, prey: { Prey }, t: number)
+local function shoot(mob: Mob, attack: Mobs.Attack, prey: { Prey }, t: number, index: number)
 	local shot = attack.shot :: any
-	local fx, fz = Enemy.look(mob.brain.yaw)
+	local fanned = attack.fanned
+	local fx, fz = Enemy.look(mob.brain.yaw + math.rad(fanned and fanned[index] or 0))
 	local look = Vector3.new(fx, 0, fz)
 	local from = middle(mob) + Vector3.new(0, shot.lift or mob.data.height * 0.3, 0) + look * mob.data.radius
 	if shot.lob then
@@ -1618,7 +1619,7 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 			elseif event.type == "sweep" then
 				sweep(mob, attack, prey)
 			elseif event.type == "shoot" then
-				shoot(mob, attack, prey, t)
+				shoot(mob, attack, prey, t, event.index)
 			elseif event.type == "plant" then
 				plant(mob, attack, event.index, prey)
 			elseif event.type == "wave" then

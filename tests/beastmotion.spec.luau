@@ -114,4 +114,52 @@ return {
 		local long = MobPose.lean(10, 1, -20, 9)
 		assert(long < roll, "a long body tips less")
 	end,
+	["the Briar Lurker never plants herself, spits often and gets away from whoever is close"] = function()
+		for _, at in { 30, 8 } do
+			local b = Enemy.new("briar_lurker", 1, 0, at, 0)
+			local x, z, still, longest, last, gaps = b.x, b.z, 0, 0, nil, {}
+			local nearest, far = math.huge, 0
+			for frame = 1, 60 * 30 do
+				local now = frame / 60
+				local events = Enemy.step(
+					b,
+					{
+						target = { x = 0, z = 0, seen = true },
+						ask = function()
+							return true
+						end,
+						room = function(_, _, d)
+							return d
+						end,
+						roll = function()
+							return 0.5
+						end,
+						slow = 0,
+						pushX = 0,
+						pushZ = 0,
+					} :: any,
+					now,
+					1 / 60
+				)
+				if b.attack and b.fired == 0 and b.last == 0 then
+					if last then
+						table.insert(gaps, now - last)
+					end
+					last = now
+				end
+				local moved = math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2)
+				still = if moved < 0.01 and not b.attack then still + 1 / 60 else 0
+				longest, x, z = math.max(longest, still), b.x, b.z
+				nearest = math.min(nearest, math.sqrt(b.x ^ 2 + b.z ^ 2))
+				far = math.sqrt(b.x ^ 2 + b.z ^ 2)
+			end
+			local sum = 0
+			for _, gap in gaps do
+				sum += gap
+			end
+			assert(longest <= 0.8, `still for {longest}`)
+			assert(#gaps > 8 and sum / #gaps <= 2.4, `{#gaps} attacks, {sum / math.max(#gaps, 1)} apart`)
+			assert(far > 12, `ends {far} from him`)
+		end
+	end,
 }

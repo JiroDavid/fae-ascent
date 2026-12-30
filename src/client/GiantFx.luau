@@ -17,7 +17,7 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local player = Players.LocalPlayer
 
 local WATER = Color3.fromRGB(42, 125, 133)
-local FOAM = Color3.fromRGB(202, 228, 224)
+local FOAM = Color3.fromRGB(175, 195, 205)
 local SOIL = Color3.fromRGB(96, 72, 46)
 local DUST = Color3.fromRGB(148, 128, 100)
 local TURF = Color3.fromRGB(82, 90, 70)
@@ -84,6 +84,7 @@ type Burst = {
 	clear: number,
 	glow: number?,
 	flip: boolean?,
+	stretch: boolean?,
 }
 
 -- one throw of particles from a box, toward way
@@ -109,6 +110,11 @@ local function burst(at: Vector3, way: Vector3, area: Vector3, how: Burst)
 		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	end
 	e.LightEmission, e.LightInfluence = how.glow or 0, if how.glow then 0.3 else 1
+	if how.stretch then
+		-- thrown water is a streak along its way, never a round dot
+		e.Orientation, e.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1.6)
+		e.Rotation, e.RotSpeed = NumberRange.new(0), NumberRange.new(0)
+	end
 	e.Parent = part
 	e:Emit(how.count)
 	Debris:AddItem(part, how.life + 0.2)
@@ -135,15 +141,14 @@ local function drops(
 		speed = speed,
 		spread = spread,
 		fall = 70,
-		clear = 0.1,
-		glow = 0.25,
+		clear = 0.35,
 	})
 end
 
 local function sheets(at: Vector3, area: Vector3, count: number, size: number, speed: number, way: Vector3?)
 	burst(at, way or UP, area, {
 		picture = owned("water_splash_4x4"),
-		colour = WATER:Lerp(FOAM, 0.35),
+		colour = Color3.fromRGB(122, 148, 166):Lerp(Color3.fromRGB(175, 195, 205), 0.6),
 		count = count,
 		size = size,
 		grow = 1.3,
@@ -151,8 +156,7 @@ local function sheets(at: Vector3, area: Vector3, count: number, size: number, s
 		speed = speed,
 		spread = 15,
 		fall = 6,
-		clear = 0.15,
-		glow = 0.2,
+		clear = 0.35,
 		flip = true,
 	})
 end
@@ -218,10 +222,86 @@ local function mist(at: Vector3, size: number, count: number)
 	e.Squash = NumberSequence.new(-0.7)
 	e.Transparency = NumberSequence.new(0.68, 1)
 	e.Rotation = NumberRange.new(-8, 8)
-	e.LightEmission, e.LightInfluence = 0.3, 0.5
+	e.LightEmission, e.LightInfluence = 0, 1
 	e.Parent = part
 	e:Emit(count)
 	Debris:AddItem(part, 1.1)
+end
+
+local PALE_WATER, DEEP_WATER = Color3.fromRGB(175, 195, 205), Color3.fromRGB(122, 148, 166)
+
+-- a landing as big as he is: strands of water thrown up and out round it, gaps between them so the hand shows, one
+-- ring of foam running out over the floor and mist after it
+local function great(at: Vector3, tall: number, ring: number)
+	if calm() then
+		return
+	end
+	local climb = math.sqrt(2 * 70 * tall)
+	for i = 1, 10 do
+		local a = (i + math.random() * 0.4) / 10 * 6.283
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		local on = at + out * 8 + UP
+		local way = (UP + out * 0.32).Unit
+		local reach = 0.75 + math.random() * 0.35
+		burst(on, way, Vector3.new(1.5, 1, 1.5), {
+			picture = owned("drop"),
+			colour = if i % 3 == 0 then DEEP_WATER else PALE_WATER,
+			count = 5,
+			size = 2.6,
+			grow = 0.8,
+			life = 1.3,
+			speed = climb * reach * 1.1,
+			spread = 7,
+			fall = 70,
+			clear = 0.35,
+			stretch = true,
+		})
+		burst(on, way, Vector3.one, {
+			picture = owned("water_splash_4x4"),
+			colour = if i % 2 == 0 then DEEP_WATER else PALE_WATER,
+			count = 1,
+			size = tall * 0.24,
+			grow = 1.3,
+			life = 1,
+			speed = climb * reach * 0.75,
+			spread = 4,
+			fall = 70,
+			clear = 0.4,
+			flip = true,
+		})
+	end
+	local foam = hidden(CFrame.new(at + UP * 0.25), Vector3.new(14, 0.05, 14))
+	local picture = Instance.new("Decal")
+	picture.Texture, picture.Face = owned("dust_ring"), Enum.NormalId.Top
+	picture.Color3, picture.Transparency = PALE_WATER, 0.25
+	picture.Parent = foam
+	TweenService:Create(foam, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(ring * 2, 0.05, ring * 2),
+	}):Play()
+	TweenService:Create(picture, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(foam, 1.2)
+	task.delay(0.35, function()
+		mist(at, ring * 0.6, 10)
+	end)
+end
+
+-- a giant hand coming down, or two. False where the floor is dry: the caller draws its dust, we add the cracks
+function GiantFx.giant(at: Vector3, both: boolean): boolean
+	for _, state in states do
+		local middle = state.wet
+		if middle and state.folder.Parent and ((middle - at) * Vector3.new(1, 0, 1)).Magnitude < 110 then
+			great(at, if both then 36 else 28, if both then 48 else 40)
+			return true
+		end
+	end
+	for i = 1, 6 do
+		local a = i / 6 * 6.283
+		local on = at + Vector3.new(math.cos(a) * 9, 0.06, math.sin(a) * 9)
+		Fx.crackMark(CFrame.new(on) * CFrame.Angles(0, -a, 0), 12, 8, Color3.fromRGB(32, 30, 28), 4)
+	end
+	return false
 end
 
 -- what a landing throws up where the floor is water. False where it is dry, then the caller draws its dust
@@ -328,8 +408,7 @@ local function toll(state: State, m: any, model: Model, floor: number, from: num
 						wall(where + along * k * 6 + side * s * 6.5, side * s, 7, 8 + i, 0.15)
 					end
 				end
-				sheets(where + UP * 3, Vector3.new(12, 1, 18), 6, 9, 18)
-				drops(where + UP, Vector3.new(12, 1, 18), 50, 55, 1.2, 50)
+				great(where, 28, 40)
 				Fx.fling(CFrame.lookAlong(where + UP, UP, along), "chip", SOIL:Lerp(DUST, 0.6), 14, 14, 1.6, 65, 0.9)
 				sound("toll_thud", where)
 			end
@@ -342,8 +421,11 @@ local function toll(state: State, m: any, model: Model, floor: number, from: num
 			for _, part in low(model, ground) do
 				local where = foot(part.Position)
 				local radius = if i == 4 then 14 else 8
-				crown(where, radius, if i == 4 then 16 else 9)
-				flash(where + UP * 4, 30, 2, 0.4)
+				if i == 4 then
+					great(where, 42, 56)
+				else
+					crown(where, radius, 9)
+				end
 				if i == 4 then
 					for k = 1, 6 do
 						local a = k / 6 * 6.283
@@ -386,9 +468,8 @@ local function toll(state: State, m: any, model: Model, floor: number, from: num
 						sheets(where + UP * (3 + k * 5), Vector3.new(4, 4, 4), 3, 9 - k * 0.6, 30)
 					end)
 				end
-				drops(where + UP * 8, Vector3.new(5, 10, 5), 80, 80, 1.1, 30)
-				crown(where, 7, 7)
-				flash(where + UP * 8, 40, 3, 0.35)
+				great(where, 34, 44)
+				flash(where + UP * 8, 30, 1, 0.35)
 				sound("toll_clap", where)
 			end
 		end

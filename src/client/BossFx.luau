@@ -247,8 +247,8 @@ local function burst(
 		e.Speed, e.Lifetime = NumberRange.new(0.01), NumberRange.new(life)
 		e.Rotation, e.RotSpeed = NumberRange.new(0), NumberRange.new(0)
 		e.Size = NumberSequence.new(size)
-		e.Transparency = seq(0.25, 0.3, 0.8)
-		e.LightEmission, e.LightInfluence = 0.15, 0.7
+		e.Transparency = seq(0.35, 0.5, 0.9)
+		e.LightEmission, e.LightInfluence = 0, 1
 	elseif kind == "slash" then
 		e.Texture = picture :: string
 		e.Speed, e.Lifetime = NumberRange.new(0), NumberRange.new(life)
@@ -256,6 +256,14 @@ local function burst(
 		e.Size = seq(size * 0.85, size, size * 1.08)
 		e.Transparency = seq(0.5, 0.65, 1)
 		e.LightEmission, e.LightInfluence, e.ZOffset = 0.2, 0.3, 0.5
+		if body.spec.shadow then
+			e.Lifetime = NumberRange.new(0.2)
+			e.Transparency = seq(0, 0, 1)
+			e.Size = seq(size * 0.95, size, size * 1.04)
+			e.LightEmission, e.LightInfluence = 0, 0
+			-- the dark core lies over the violet one, which shows round it as the edge
+			e.ZOffset = if colour.R < 0.2 then 0.7 else 0.4
+		end
 	elseif kind == "mist" then
 		e.Texture = Fx.TEX.wisp
 		e.Size = seq(size * 0.4, size * 0.9, size * 1.1)
@@ -879,7 +887,8 @@ local function slash(body: Body, attack: BossFxData.Attack?)
 	local size = 9 * body.spec.weight
 	if body.spec.shadow then
 		-- his sword is too fast for the ribbon alone: a dark crescent along the plane of the swing
-		colour, size = Color3.fromRGB(34, 28, 66), 8
+		burst(body, "slash", tip(body, attack), Color3.fromRGB(126, 96, 214), 1, 8.8, 0.2, 0, picture, turn)
+		colour, size = Color3.fromRGB(12, 10, 26), 8
 	end
 	burst(body, "slash", tip(body, attack), colour, 1, size, 0.18, 0, picture, turn)
 end
@@ -1017,8 +1026,8 @@ local function ribbon(body: Body, l: Limb): BladeTrail.Ribbon
 	if body.spec.shadow then
 		local wide = if body.black then 0.26 else 0.2
 		lanes = {
-			{ at = 0.8, wide = wide, clear = 0.12, tone = 0, glow = 0, colour = Color3.fromRGB(10, 12, 26) },
-			{ at = 0.97, wide = 0.05, clear = 0.25, tone = 0, glow = 0.35, colour = Color3.fromRGB(122, 108, 196) },
+			{ at = 0.8, wide = wide, clear = 0, tone = 0, glow = 0, colour = Color3.fromRGB(10, 12, 26) },
+			{ at = 0.97, wide = 0.05, clear = 0.05, tone = 0, glow = 0.35, colour = Color3.fromRGB(122, 108, 196) },
 		}
 		main = Color3.fromRGB(122, 108, 196)
 	end
