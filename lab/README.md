@@ -55,6 +55,8 @@ tracked, so the lab always builds from the repo alone. Nothing here is published
 | 6 practice dummies (20000 HP, respawn) | marker parts `Workspace.DummySpots.Dummy1-6`, spawned by `CombatService` |
 | Slime and Oni zones | marker parts `Workspace.MobSpots.slime` / `oni` (zone = part centre, radius = half its width), floor pads `SlimePad`, `OniPad` |
 | NPC yard | `Workspace.NpcYard`; the named NPCs are walked there 3 s after they finish building |
+| Six block people in a row, one of each role | `workspace:SetAttribute("LabNpc", true)`, `lab/server/NpcRow.server.luau`, `docs/combat/BLOCK_NPC.md` |
+| The Assayer's weighing hall, round a floor at (580, 0, 220); the pad at (36, 0.6, 40) takes you in | `lab/server/Assayer.server.luau`, `docs/combat/ASSAYER.md` |
 | Day lighting (copied from the main place, 2026-12-22) | `Lighting` in `lab/default.project.json` |
 | Test panel (`]`, or the Lab button) | `lab/client/LabPanel.client.luau` (client), `lab/server/Lab.server.luau` (server) |
 

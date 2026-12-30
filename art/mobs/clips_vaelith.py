@@ -20,6 +20,7 @@ REVIEW = os.path.join(OUT, "review", "creatures", "vaelith_clips")
 
 import pose_biped as P  # noqa: E402
 import skeleton as S  # noqa: E402
+from untwist import untwist  # noqa: E402
 
 R = P.R
 CF = S.CF
@@ -242,6 +243,7 @@ def solve(m, rg):
         for turns, g in zip(frames, gone):
             turns["Root"] = turns["Root"].at(R.add(turns["Root"].p, g))
         gone = [(0.0, 0.0, 0.0)] * len(gone)
+    untwist(rg.skeleton, frames, m.loop)
     follow(m, rg, frames, gone)
     if m.planted:
         plant(m, rg, frames, gone)

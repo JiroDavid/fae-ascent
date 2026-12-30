@@ -110,6 +110,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	slagback = {
 		name = "Slagback",
+		epithet = "the Waking Heap",
 		stand = 3.2,
 		model = 135430714337238,
 		maps = {
@@ -125,11 +126,11 @@ local Creatures: { [string]: Creature } = {
 		stand = 3.0,
 		model = 73688861833487,
 		maps = {
-			color = 101888703805218,
-			normal = 82540944317671,
-			roughness = 120275041162653,
-			metalness = 103721971188527,
-			glow = 126077928871840,
+			color = 138028625317429,
+			normal = 90941969383599,
+			roughness = 127094401715819,
+			metalness = 88225562750279,
+			glow = 130997073307236,
 		},
 	},
 	silk_matron = {
@@ -206,6 +207,96 @@ local Creatures: { [string]: Creature } = {
 			normal = 128862240045762,
 			roughness = 83118347001465,
 			metalness = 120060406452274,
+		},
+	},
+	needle_drone = {
+		name = "Needle Drone",
+		stand = 3.15,
+		model = 95264040269345,
+		maps = {
+			color = 98777357499347,
+			normal = 91264169674320,
+			roughness = 112556532771759,
+			metalness = 85660823555723,
+		},
+	},
+	silk_grub = {
+		name = "Silk Grub",
+		stand = 1.12,
+		model = 95264040269345,
+		maps = {
+			color = 98777357499347,
+			normal = 91264169674320,
+			roughness = 112556532771759,
+			metalness = 85660823555723,
+		},
+	},
+	redroot_boar = {
+		name = "Redroot Boar",
+		stand = 2.508,
+		model = 128250234179463,
+		maps = {
+			color = 78013932795165,
+			normal = 100692167501198,
+			roughness = 130477305648628,
+			metalness = 138735397427975,
+		},
+	},
+	assayer = {
+		name = "The Assayer",
+		epithet = "the Last Honest Weight",
+		stand = 7.5,
+		model = 80955289079907,
+		maps = {
+			color = 98867898687149,
+			normal = 104422748011734,
+			roughness = 136348120366136,
+			metalness = 132302840195026,
+		},
+		second = {
+			parts = { "Plinth", "Beam", "PanR", "PanL" },
+			maps = {
+				color = 107960380361810,
+				normal = 128787402293219,
+				roughness = 102101732632549,
+				metalness = 85560770758189,
+			},
+		},
+	},
+	assayer_witness = {
+		name = "Witness",
+		stand = 3.5,
+		model = 132405284829234,
+		maps = {
+			color = 72574150618215,
+			normal = 115961799742429,
+			roughness = 101299697317571,
+			metalness = 125652743084092,
+			glow = 97815728377603,
+		},
+	},
+	assayer_witness_cracked = {
+		name = "Cracked Witness",
+		stand = 3.5,
+		model = 111715617010671,
+		maps = {
+			color = 80839659112198,
+			normal = 72316294440504,
+			roughness = 74768987207163,
+			metalness = 83814137881219,
+			glow = 77279541260051,
+		},
+	},
+	aurel = {
+		name = "Aurel",
+		stand = 5.06,
+		model = 109284598306371,
+		maps = {
+			color = 76055090037501,
+			normal = 138281895378049,
+			roughness = 133044546792822,
+			metalness = 99981122125165,
+			glow = 121354802998167,
 		},
 	},
 }

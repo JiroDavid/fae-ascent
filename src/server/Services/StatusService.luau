@@ -360,6 +360,7 @@ function StatusService.strike(s: Summon, target: Vector3?)
 		local beam = Instance.new("Part")
 		beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
 		beam.Material, beam.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 110)
+		beam.Name = "TurretShot"
 		beam.Size = Vector3.new(0.14, 0.14, length)
 		beam.CFrame = CFrame.lookAt(from, target) * CFrame.new(0, 0, -length / 2)
 		beam.Parent = holder()

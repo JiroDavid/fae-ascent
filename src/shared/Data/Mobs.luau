@@ -1483,10 +1483,57 @@ local Mobs: { [string]: Mob } = {
 }
 
 -- the fights that are rows (Data/BossFights)
+Mobs.silk_matron = BossFight.mob(BossFights.silk_matron, {
+	xp = 1400,
+	coins = 1400,
+	drop = "matron_silk",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 44,
+	keep = 70,
+	leash = 80,
+})
+Mobs.drowned_toll = BossFight.mob(BossFights.drowned_toll, {
+	xp = 450,
+	coins = 450,
+	drop = "toll_bronze",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 36,
+	keep = 70,
+	leash = 80,
+})
+Mobs.red_cradle = BossFight.mob(BossFights.red_cradle, {
+	xp = 800,
+	coins = 800,
+	drop = "cradle_cord",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 36,
+	keep = 70,
+	leash = 80,
+})
+Mobs.aurel = BossFight.mob(BossFights.aurel, {
+	xp = 1100,
+	coins = 1100,
+	drop = "aurel_gilt",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 34,
+	keep = 70,
+	leash = 80,
+	duel = {
+		alert = 2.4,
+		breath = { 0.7, 0.7 },
+		circle = 3,
+		room = 8,
+		guard = { up = 1.6, every = 7, near = 13, broken = 5, parry = 0.5, answer = "breakwater" },
+	},
+})
 Mobs.vaelith = BossFight.mob(BossFights.vaelith, {
 	xp = 900,
 	coins = 900,
-	drop = "fae_dust",
+	drop = "warden_bark",
 	respawn = 600,
 	orbs = { health = 12, mana = 12 },
 	sight = 34,
@@ -1499,6 +1546,36 @@ Mobs.vaelith = BossFight.mob(BossFights.vaelith, {
 		room = 8,
 		guard = { up = 1.6, every = 6, near = 11, broken = 5, parry = 0.5, answer = "riposte" },
 	},
+})
+Mobs.antler_king = BossFight.mob(BossFights.antler_king, {
+	xp = 600,
+	coins = 600,
+	drop = "crown_tine",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 44,
+	keep = 70,
+	leash = 80,
+})
+Mobs.hesta = BossFight.mob(BossFights.hesta, {
+	xp = 350,
+	coins = 350,
+	drop = "bellows_ember",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 30,
+	keep = 70,
+	leash = 80,
+})
+Mobs.dust_heir = BossFight.mob(BossFights.dust_heir, {
+	xp = 1600,
+	coins = 1600,
+	drop = "heir_glass",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 44,
+	keep = 70,
+	leash = 80,
 })
 
 -- the two boars of CREATURES.md move on the old boar's clips, so their attacks keep its timing
@@ -1529,5 +1606,92 @@ Mobs.redroot_boar = likeBoar({
 local redCharge = table.clone(Mobs.redroot_boar.attacks.charge)
 redCharge.guard = "break"
 Mobs.redroot_boar.attacks.charge = redCharge
+
+-- The Assayer and the clerks it calls (Data/BossFights, docs/combat/ASSAYER.md)
+Mobs.assayer = BossFight.mob(BossFights.assayer, {
+	xp = 1100,
+	coins = 1100,
+	drop = "assayer_essence",
+	respawn = 600,
+	orbs = { health = 12, mana = 12 },
+	sight = 34,
+	keep = 80,
+	leash = 90,
+})
+
+local function witness(name: string): any
+	local function blow(over: { [string]: any }): any
+		local out: any = { style = "melee", from = 0, to = 8, track = 0.6, damage = 1, blow = "heavy", weight = 3 }
+		for key, value in over do
+			out[key] = value
+		end
+		return out
+	end
+	return {
+		name = name,
+		health = 1500,
+		damage = 20,
+		xp = 0,
+		coins = 0,
+		drop = "fae_dust",
+		respawn = 600,
+		orbs = { health = 4, mana = 4 },
+		stand = 3.5,
+		radius = 2,
+		height = 8,
+		walk = 4,
+		run = 7,
+		turn = 4,
+		sight = 45,
+		keep = 80,
+		leash = 90,
+		hold = 7,
+		tough = { poise = 60, guard = 2, breaks = "react", kneel = 2, pull = 0.5, stun = 0.5 },
+		-- seconds it takes to step down, and the six things of which each holds one
+		entrance = 2.6,
+		holds = { "Bell", "Lamp", "Balance", "Hammer", "Bowl", "Tablet" },
+		attacks = {
+			jab = blow({
+				release = 0.55,
+				hits = { 0.72 },
+				duration = 1.8,
+				cooldown = 3,
+				track = 0.4,
+				damage = 0.7,
+				blow = "light",
+				shape = { kind = "cone", radius = 7, half = 40 },
+			}),
+			smash = blow({
+				release = 0.95,
+				hits = { 1.12 },
+				duration = 2.3,
+				cooldown = 4,
+				damage = 1.3,
+				shape = { kind = "circle", ahead = 4, radius = 4 },
+			}),
+			sweep = blow({
+				release = 0.88,
+				hits = { 1.08 },
+				duration = 2.3,
+				cooldown = 6,
+				shape = { kind = "cone", radius = 8, half = 90 },
+			}),
+		},
+	}
+end
+
+Mobs.assayer_witness = witness("Witness")
+Mobs.assayer_witness_cracked = witness("Cracked Witness")
+
+Mobs.slagback = BossFight.mob(BossFights.slagback, {
+	xp = 420,
+	coins = 320,
+	drop = "iron_bar",
+	respawn = 600,
+	orbs = { health = 8, mana = 8 },
+	sight = 34,
+	keep = 70,
+	leash = 80,
+})
 
 return Mobs

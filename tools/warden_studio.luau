@@ -72,6 +72,24 @@ for _, d in loaded:GetDescendants() do
 	end
 	part.Parent = stash
 end
+-- the new crowns, painted in their own colours (art/warden_leaves.py)
+local crowns = Data.crowns
+if crowns and crowns.model ~= 0 and crowns.olive ~= 0 and crowns.gold ~= 0 then
+	for _, d in InsertService:LoadAsset(crowns.model):GetDescendants() do
+		if d:IsA("MeshPart") then
+			local part = d:Clone()
+			local look = Instance.new("SurfaceAppearance")
+			look.AlphaMode = Enum.AlphaMode.Transparency
+			look.ColorMap = id(if part.Name:find("_gold$") then crowns.gold else crowns.olive)
+			-- fully rough, or a card seen edge on mirrors the pale sky; the wall stone's map is near enough until then
+			look.RoughnessMap = id(if (crowns.rough or 0) ~= 0 then crowns.rough else Data.maps.stone.rough)
+			look.Parent = part
+			part.Parent = stash
+		end
+	end
+else
+	warn("no ids for the new crowns: the old round ones stay")
+end
 stash.Parent = ServerStorage
 loaded:Destroy()
 print(`WardenKit: {#stash:GetChildren()} meshes, {bare} without maps. FA_bark must already be in MaterialService`)

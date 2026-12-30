@@ -2,7 +2,13 @@
 local BossFights = require("../src/shared/Data/BossFights")
 local MobClipIndex = require("../src/shared/Data/MobClipIndex")
 local BossFight = require("../src/shared/Rules/BossFight")
+local Enemy = require("../src/shared/Rules/Enemy")
+local Items = require("../src/shared/Data/Items")
+local Loot = require("../src/shared/Data/Loot")
+local MobRigIndex = require("../src/shared/Data/MobRigIndex")
+local Mobs = require("../src/shared/Data/Mobs")
 local Dodge = require("../src/shared/Rules/Dodge")
+local Enemy = require("../src/shared/Rules/Enemy")
 local Sim = require("../tools/boss_sim")
 
 local function near(a: number, b: number): boolean
@@ -174,13 +180,19 @@ return {
 			for n, phase in row.phases do
 				local roll, memory, seen = random(7), BossFight.memory(), {}
 				local last, same, rests, tired = "", 0, 0, false
+				local behind = false
+				for _, id in phase.attacks do
+					behind = behind or row.attacks[id].arcFrom ~= nil
+				end
 				for i = 1, 3000 do
 					local now = i * 10
 					local distance = 40 * roll()
+					-- somebody behind it every so often, for the blows that only answer that
+					local off = if behind and i % 4 == 0 then 180 else 0
 					local id = BossFight.choose(
 						row,
 						memory,
-						{ now = now, distance = distance, off = 0, phase = n, ready = {} },
+						{ now = now, distance = distance, off = off, phase = n, ready = {} },
 						roll
 					)
 					tired = tired or (phase.tire ~= nil and id == phase.tire.attack)
@@ -236,6 +248,32 @@ return {
 		assert(select(2, BossFight.guarded("bD", "blocked", 0.4, 1, 0.2)) == 0.7)
 	end,
 
+	["Slagback rolls over the ground his body crosses and clubs only behind him"] = function()
+		local row = BossFights.slagback
+		local roll, club = row.attacks.roll, row.attacks.club
+		local function struck(attack: any, x: number, z: number): number
+			local count = 0
+			for _, strike in attack.strikes do
+				count += if Enemy.inShape(strike.shape or attack.shape, 0, x, z, 1) then 1 else 0
+			end
+			return count
+		end
+		-- he faces -z, his right is +x
+		assert(struck(roll, 0, 0) == 1 and struck(roll, 10, -8) == 1 and struck(roll, 12, 10) == 1)
+		assert(struck(roll, -9, 0) == 0 and struck(roll, 16, 0) == 0)
+		assert(struck(club, 0, 12) == 1 and struck(club, 6, 9) == 1 and struck(club, 0, -10) == 0)
+		for n, phase in row.phases do
+			local memory, next_ = BossFight.memory(), random(3)
+			for i = 1, 500 do
+				local seen = { now = i * 30, distance = 8, off = 90, phase = n, ready = {} }
+				local id = BossFight.choose(row, memory, seen, next_)
+				assert(not id or not string.find(id, "club"), `phase {n}: {id} at 90 degrees`)
+				memory.restUntil = 0
+			end
+			assert(phase.attacks[2] and row.attacks[phase.attacks[2]].arcFrom == 110)
+		end
+	end,
+
 	["looks change at the marks of the change"] = function()
 		local row = BossFights.vaelith
 		local marks = { tear1 = 1.4, burst1 = 2.5 }
@@ -257,6 +295,7 @@ return {
 			antler_king = { 0.3, 0.6, 1 },
 			red_cradle = { 0.3, 0.6, 1 },
 			vaelith = { 0.2, 0.5, 1 },
+			slagback = { 0.3, 0.6, 1 },
 			dust_heir = { 0.08, 0.35, 4 },
 		}
 		for kind, goal in goals do
@@ -269,6 +308,173 @@ return {
 			end
 			if careful.first < average.first or average.first < careless.first then
 				table.insert(wrong, `{kind}: care does not pay`)
+			end
+		end
+		all(wrong)
+	end,
+	["every part, mark and clip a row names exists"] = function()
+		local wrong = {}
+		for kind, row in BossFights do
+			local parts = {}
+			for _, part in MobRigIndex[kind].parts do
+				parts[part.name] = true
+			end
+			for _, spec in (MobRigIndex[kind] :: any).phase2 or {} do
+				parts[string.sub(spec.mesh, #kind + 2)] = true
+			end
+			local function clip(name: string)
+				if not MobClipIndex.has(kind, name) then
+					table.insert(wrong, `{kind}: no clip {name}`)
+				end
+			end
+			local function look(one: BossFight.Look)
+				for _, list in { one.hide, one.show } do
+					for _, name in list do
+						if not parts[name] then
+							table.insert(wrong, `{kind}: no part {name}`)
+						end
+					end
+				end
+				for name in one.glow do
+					if not parts[name] then
+						table.insert(wrong, `{kind}: no part {name} to glow`)
+					end
+				end
+			end
+			for _, name in { "idle", "walk", "kneel", "pinned", "rise", "death" } do
+				clip(name)
+			end
+			clip(if MobClipIndex.has(kind, "wake") then "wake" else "up")
+			for _, phase in row.phases do
+				if phase.look then
+					look(phase.look)
+				end
+				if phase.change then
+					clip(phase.change.clip)
+				end
+				for mark, one in phase.marks or {} do
+					local drawn = phase.change and MobClipIndex.get(kind, phase.change.clip)
+					if not (drawn and (drawn.marks :: any)[mark]) then
+						table.insert(wrong, `{kind}: no mark {mark}`)
+					end
+					look(one)
+				end
+				for _, to in phase.swap or {} do
+					clip(to)
+				end
+				for _, id in phase.attacks do
+					if not row.attacks[id] then
+						table.insert(wrong, `{kind}: no attack {id}`)
+					end
+				end
+			end
+			local mob = Mobs[kind]
+			if mob then
+				local own = Loot[kind] and Loot[kind].drops[1].item
+				if not (own and Items[own] and own == mob.drop) then
+					table.insert(wrong, `{kind}: its own material {mob.drop} is not its first drop`)
+				end
+			end
+		end
+		all(wrong)
+	end,
+
+	["a whole fight from waking to death throws every attack"] = function()
+		local FRAME = 1 / 30
+		local wrong = {}
+		for kind, row in BossFights do
+			if not Mobs[kind] then
+				continue
+			end
+			local used = {}
+			for fight = 1, 6 do
+				local roll = random(fight * 7919)
+				local b = Enemy.new(kind, 1, 0, 0, 0)
+				local bound = 60 - b.data.radius
+				b.bound, b.hurt, b.allowed, b.memory = bound, true, {}, BossFight.memory()
+				local number, now = 0, 0
+				local px, pz, goalX, goalZ = 20, 0, 20, 0
+				local last: string? = nil
+				Enemy.roar(b, row.wake, now, "wake")
+				for frame = 1, 30 * 300 do
+					now += FRAME
+					local share = 1 - frame / (30 * 290)
+					local next = row.phases[number + 1]
+					if next and share <= next.from and not Enemy.attacking(b) then
+						number += 1
+						b.phase, b.breath, b.next = number, next.breath, next.opens
+						table.clear(b.allowed :: any)
+						for _, id in next.attacks do
+							(b.allowed :: any)[id] = true
+						end
+						if next.change then
+							Enemy.roar(b, next.change.time, now)
+						end
+					end
+					if frame % 60 == 0 then
+						-- at his side, behind it, or across the field
+						local a, far = roll() * 6.28, if roll() < 0.6 then 3 + roll() * 9 else roll() * 45
+						goalX = math.clamp(b.x + math.cos(a) * far, -bound, bound)
+						goalZ = math.clamp(b.z + math.sin(a) * far, -bound, bound)
+					end
+					local dx, dz = goalX - px, goalZ - pz
+					local far = math.sqrt(dx * dx + dz * dz)
+					if far > 0.5 then
+						px, pz = px + dx / far * 18 * FRAME, pz + dz / far * 18 * FRAME
+					end
+					Enemy.step(
+						b,
+						{
+							target = { x = px, z = pz, seen = true },
+							ask = function()
+								return true
+							end,
+							room = function(_, _, d)
+								return d
+							end,
+							roll = roll,
+							slow = 0,
+							pushX = 0,
+							pushZ = 0,
+						} :: any,
+						now,
+						FRAME
+					)
+					Enemy.keepIn(b)
+					if b.x ~= b.x or b.z ~= b.z then
+						table.insert(wrong, `{kind}: lost its place`)
+						break
+					end
+					if b.attack then
+						used[b.attack] = true
+						last = b.attack
+					elseif last and number > 0 then
+						local deed = ({ "parried", "healed", "fled", "hit" })[1 + math.floor(roll() * 4)]
+						local more = BossFight.follow(row, b.memory :: any, last, deed :: any, number, roll)
+						if more then
+							b.next = more
+						end
+						last = nil
+					end
+				end
+				if number ~= #row.phases then
+					table.insert(wrong, `{kind}: reached phase {number} only`)
+				end
+				Enemy.die(b, now)
+				if b.state ~= "dead" or b.attack then
+					table.insert(wrong, `{kind}: does not die`)
+				end
+			end
+			local duel = (Mobs[kind] :: any).duel
+			for id in row.attacks do
+				-- the answer of its guard is not a choice
+				local answers = duel and duel.guard.answer == id
+				for _, phase in row.phases do
+					answers = answers or phase.answer == id
+				end
+				if not used[id] and not answers then
+					table.insert(wrong, `{kind}: {id} was never thrown`)
+				end
 			end
 		end
 		all(wrong)

@@ -406,6 +406,11 @@ def idle():
     return Clip("idle", 6.0, IDLE, fn=seated_idle)
 
 
+def walk():
+    """It never walks; the game asks for the clip."""
+    return Clip("walk", 6.0, IDLE, fn=seated_idle)
+
+
 def wake():
     c = Clip("wake", 3.2, SLEEP)
     c.k(.35, "linear", head=(24, 0, 0)).mark("dust1", .35).thud(.35, .05)
@@ -464,10 +469,10 @@ def counterweight():
     c = Clip("attack_counterweight", 2.4, IDLE)
     c.k(.62, "stone", grip=(-6.6, -4.4, 22.0), way=(-.10, 1, .30), torso=(-4, -30, 0), head=(2, 28, 0), left=(5.8, -4.2, 10.4), swL=(58, 180))
     c.k(.78, "linear", grip=(-6.7, -4.2, 22.1), way=(-.10, 1, .34), swL=(66, 180), torso=(-5, -32, 0))
-    c.k(.98, "fall", grip=(-6.2, -6.6, 19.4), way=(.05, -1, -.10), torso=(20, 14, 0), head=(2, -8, 0), swL=(78, 0))
+    c.k(.98, "fall", grip=(-6.2, -7.4, 14.4), way=(.05, -1, -.50), torso=(28, 14, 0), head=(2, -8, 0), swL=(78, 0))
     c.k(.88, "linear", way=(-1, .05, .15), grip=(-7.8, -5.4, 20.6))
     c.mark("glint", .50).mark("release", .78).mark("hit1", .98).mark("trail_on", .80).mark("trail_off", 1.12).mark("recover", 1.15)
-    c.k(1.20, "out", grip=(-5.6, -7.0, 19.0), way=(.25, -1, -.12), swL=(46, 0), torso=(22, 22, 0))
+    c.k(1.20, "out", grip=(-5.6, -7.6, 14.6), way=(.25, -1, -.50), swL=(46, 0), torso=(29, 22, 0))
     c.k(1.60, "inout", swL=(20, 180))
     c.to(2.4, IDLE)
     return c
@@ -497,6 +502,7 @@ def verdict():
     c.k(2.90, "in", left=(5.0, -7.6, 13.0), along=(-.1, -1, -.3), back=(0, -.3, 1), torso=(10, -6, 0), head=(14, 0, 0))
     c.thud(2.90, .12).mark("recover", 2.90)
     c.to(3.8, IDLE)
+    c.mark("hit1", 2.7)
     return c
 
 
@@ -512,6 +518,7 @@ def court():
     c.hold(3.10, "grip", "way", "left", "along", "back", "torso")
     c.mark("lamps_out", .35).mark("release", 1.15).mark("watch_on", 1.15).mark("watch_off", 3.10).mark("recover", 3.20)
     c.to(4.2, IDLE)
+    c.mark("hit1", 3.1)
     return c
 
 
@@ -626,10 +633,10 @@ def counterweight2():
     c = Clip("attack_counterweight2", 2.5, STAND, own=True)
     c.k(.70, "stone", grip=(-9.6, -1.6, 25.6), way=(-.08, 1, .14), torso=(-8, -38, 0), head=(0, 34, 0), left=(5.2, -10.8, 23.0), along=(0, -1, 0), back=(0, 0, 1), swL=(52, 180))
     c.k(.86, "linear", grip=(-9.7, -1.3, 25.7), way=(-.08, 1, .17), swL=(62, 180))
-    c.k(1.08, "fall", grip=(-7.6, -12.0, 20.4), way=(.04, -1, -.16), torso=(24, 20, 0), head=(0, -12, 0), left=(8.0, -2.6, 20.0), swL=(76, 0))
+    c.k(1.08, "fall", grip=(-7.6, -12.6, 15.4), way=(.04, -1, -.56), torso=(36, 20, 0), head=(0, -12, 0), left=(8.0, -2.6, 20.0), swL=(76, 0))
     c.k(.97, "linear", way=(-1, 0, .05), grip=(-10.2, -7.0, 22.6))
     c.mark("glint", .55).mark("release", .86).mark("hit1", 1.08).mark("trail_on", .88).mark("trail_off", 1.22).mark("recover", 1.25).thud(1.08, .15)
-    c.k(1.32, "out", grip=(-6.8, -12.4, 20.0), way=(.16, -1, -.18), swL=(44, 0), torso=(26, 26, 0))
+    c.k(1.32, "out", grip=(-6.8, -12.8, 15.4), way=(.16, -1, -.56), swL=(44, 0), torso=(36, 26, 0))
     c.to(2.5, STAND)
     return c
 
@@ -658,6 +665,7 @@ def verdict2():
     c.k(2.90, "in", left=(5.6, -11.6, 19.0), along=(-.1, -1, -.4), back=(0, -.3, 1), torso=(18, -10, 0), head=(16, 0, 0))
     c.thud(2.90, .16).mark("recover", 2.90)
     c.to(3.8, STAND)
+    c.mark("hit1", 2.7)
     return c
 
 
@@ -671,6 +679,7 @@ def court2():
     c.hold(3.15, "grip", "way", "left", "along", "back", "torso")
     c.mark("lamps_out", .35).mark("release", 1.20).mark("watch_on", 1.20).mark("watch_off", 3.15).mark("recover", 3.25)
     c.to(4.2, STAND)
+    c.mark("hit1", 3.15)
     return c
 
 
@@ -720,7 +729,7 @@ def death2(name, seconds):
 
 
 def clips():
-    return [sleep(), idle(), wake(), roar(), pan_drop(), sweep(), counterweight(), coins(), verdict(), court(),
+    return [sleep(), idle(), walk(), wake(), roar(), pan_drop(), sweep(), counterweight(), coins(), verdict(), court(),
             kneel(), rise(), pinned(), death("death", .9), death("death_full", 4.4), stand_up(), phase2(),
             pan_drop2(), sweep2(), counterweight2(), coins2(), verdict2(), court2(), kneel2(), rise2(), pinned2(),
             death2("death2", .9), death2("death_full2", 4.4)]
@@ -824,6 +833,15 @@ def witness_clips():
     c.k(1.50, "linear", arm=(0, 0, 0), lean=22)
     c.k(2.30, "inout", arm=(0, 0, 0), lean=0, head=(0, 0), at=(0, 0, 0))
     c.mark("release", .95).mark("hit1", 1.12).mark("dust1", 1.12).mark("trail_on", .96).mark("trail_off", 1.15).mark("recover", 1.25)
+    out.append(c)
+
+    c = WClip("attack_jab", 1.8)                            # drawn back to its chest, then driven straight into you
+    c.k(.45, "stone", arm=(-34, 0, 0), lean=-9, head=(-8, 0), at=(0, .3, 0))
+    c.k(.55, "linear", arm=(-38, 0, 0), lean=-10)
+    c.k(.72, "fall", arm=(-62, 0, 0), lean=17, head=(8, 0), at=(0, -1.6, 0))
+    c.k(1.10, "linear", arm=(-58, 0, 0), lean=15)
+    c.k(1.80, "inout", arm=(0, 0, 0), lean=0, head=(0, 0), at=(0, 0, 0))
+    c.mark("release", .55).mark("hit1", .72).mark("recover", .80)
     out.append(c)
 
     c = WClip("attack_sweep", 2.3)                          # it winds round, arms level, and turns through you

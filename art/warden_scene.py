@@ -406,7 +406,7 @@ ROBLOX = {
     "gear": ("SmoothPlastic", None, (255, 255, 255)),
     "growth": ("SmoothPlastic", None, (255, 255, 255)),
     "leaf": ("SmoothPlastic", None, (214, 188, 92)),
-    "bark": ("Wood", "FA_bark", (138, 130, 124)),
+    "bark": ("Wood", "FA_bark", (210, 198, 188)),
     "crust": ("Ground", "FA_redroot_crust", (255, 255, 255)),
     "edge": ("Ground", "FA_redroot_edge", (255, 255, 255)),
     "glow": ("Neon", None, (255, 160, 80)),

@@ -428,7 +428,9 @@ function Enemy.parries(b: Brain, react: string?, fromX: number, fromZ: number, n
 	end
 	b.hurt = true
 	if b.state == "guard" then
-		b.next = duel.guard.answer
+		local row = (b.data :: any).fight
+		local phase = row and row.phases[(b :: any).phase or 1]
+		b.next = phase and phase.answer or duel.guard.answer
 		become(b, "parry", now, duel.guard.parry)
 	end
 	return true

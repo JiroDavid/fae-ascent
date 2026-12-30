@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pose_biped  # noqa: E402
 import skeleton as S  # noqa: E402
+from untwist import untwist  # noqa: E402
 
 R = pose_biped.R
 CF = S.CF
@@ -336,6 +337,7 @@ def bake(m, clip):
     rig = m.rig
     n = int(round(clip.length * FPS)) + 1
     frames = [m.solve(clip.at(i / FPS)) for i in range(n)]
+    untwist(rig.skeleton, frames, clip.loop)
     for joint, share in LAGGED.items():
         state = None
         for _ in range(2 if clip.loop else 1):
@@ -352,7 +354,7 @@ def bake(m, clip):
         for joint in LAGGED:
             rest_on_floor(rig, turns, joint)
     # where the body sinks on to the cloth the way out of the floor changes side from one frame to the next: ease it
-    if clip.name in ("overheated", "death"):
+    if clip.name == "overheated":
         for joint in ("ApronFront2", "ApronFront3", "BraidL"):
             state = None
             for i in list(range(n)) * (2 if clip.loop else 1):
@@ -834,7 +836,7 @@ def death(m):
     # and over to her left: the haft leans, the arm drops open, the head goes last
     c.key(2.20, "inout", root=(10, 0, 12), lhand=loose((-2.95, 3.00, -.40), (-.55, -.83, -.2)))
     c.key(2.60, "in", hips=(-.25, -1.42, .10), root=(18, 0, 22), waist=(50, -6, -24), neck=(42, -12, -16), ChimneyL=(6, 0, -9), ChimneyR=(14, 0, 14), Door=(0, -122, 0),
-          rhand=hand((.30, 2.55, -2.25), (-.20, -.86, -.46), (1, 0, 0), (1, -.4, .3)), lhand=loose((-3.10, .55, -.70), (-.7, -.5, -.6), world=True))
+          rhand=hand((.30, 2.55, -2.25), (-.20, -.86, -.46), (1, 0, 0), (1, .3, 0)), lhand=loose((-3.10, .55, -.70), (-.7, -.5, -.6), world=True))
     c.key(2.85, "out", waist=(46, -6, -22), neck=(46, -13, -17))
     c.key(3.60, "inout", waist=(50, -7, -24), neck=(50, -14, -18), hips=(-.27, -1.44, .10), root=(19, 0, 23))
     c.layer(pump((.85,), 20))

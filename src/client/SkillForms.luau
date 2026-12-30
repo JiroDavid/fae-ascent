@@ -989,13 +989,9 @@ function SkillForms.guard(root: BasePart, element: string, seconds: number)
 		shell:Destroy()
 	end
 	local bubble = Fx.neon(Vector3.one * 8.5, root.CFrame, ELEMENTS[element].main, Enum.PartType.Ball)
-	bubble.Material, bubble.Transparency = Enum.Material.ForceField, 0.1
+	-- only its rim, and faint: he has to be seen inside it
+	bubble.Material, bubble.Transparency = Enum.Material.ForceField, 0.82
 	shell = bubble
-	local cage = Fx.mesh("fx_shield", root.CFrame, 4.3, ELEMENTS[element].light)
-	if cage then
-		cage.Transparency = 0.75
-		cage.Parent = bubble
-	end
 	local started = os.clock()
 	local follow: RBXScriptConnection
 	follow = RunService.PreRender:Connect(function()
@@ -1008,11 +1004,7 @@ function SkillForms.guard(root: BasePart, element: string, seconds: number)
 		bubble.CFrame = root.CFrame
 		-- it flickers when it is about to go
 		local flicker = left < 1 and math.sin(left * 30) > 0
-		bubble.Transparency = if flicker then 0.7 else 0.1
-		if cage then
-			cage:PivotTo(root.CFrame * CFrame.Angles(0, os.clock() * 0.8, 0))
-			cage.Transparency = if flicker then 0.92 else 0.75
-		end
+		bubble.Transparency = if flicker then 0.95 else 0.82
 	end)
 end
 

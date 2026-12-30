@@ -93,7 +93,12 @@ return {
 			local p = hero()
 			local card = assert(beat(p, id))
 			assert(card.xp == Mobs[id].xp and card.coins == Mobs[id].coins and card.rankXp > 0, id)
-			assert(#card.items == #loot.drops, id)
+			local waiting = 0
+			for _, drop in loot.drops do
+				-- a set's trophy falls by its own odds and only behind the switch
+				waiting += if drop.pity then 1 else 0
+			end
+			assert(#card.items == #loot.drops - waiting, id)
 			assert(string.find(Victory.title(id), Mobs[id].name, 1, true))
 			for _, gain in Victory.gains(card) do
 				assert(gain.text ~= "" and (gain.kind ~= "item" or Items[gain.item]))

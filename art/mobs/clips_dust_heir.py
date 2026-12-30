@@ -20,6 +20,7 @@ REVIEW = os.path.join(OUT, "review", "creatures", "dust_heir_clips")
 
 import pose_biped as P  # noqa: E402
 import skeleton as S  # noqa: E402
+from untwist import untwist  # noqa: E402
 
 R = P.R
 CF = S.CF
@@ -96,6 +97,7 @@ class Move:
         self.start = {s: STAND[s] for s in "rl"}
         self.heels = {"r": [], "l": []}
         self.travel, self.marks, self.note = [], {}, {}
+        self.pole = None
 
     def k(self, sec, ease="inout", **channels):
         frame = F(sec)
@@ -215,6 +217,9 @@ def solve_frame(m, rg, f, drop=0.0):
         x, z, yaw, lift, heel = m.foot(side, f)
         local = (x - g[0], z - g[2])
         pose[key] = dict(x=local[0], z=local[1], yaw=yaw, lift=lift, heel=heel)
+        if m.pole:
+            # a long stride lays the shin along a level pole and the leg rolls over: the knee is led upward
+            pose[key]["pole"] = (m.pole[0] + (.06 if side == "r" else -.06), m.pole[1], m.pole[2])
         wanted[side] = (local, lift)
     hand = {}
     for side, s in (("Right", "r"), ("Left", "l")):
@@ -289,6 +294,7 @@ def solve(m, rg):
         d = max(sum(wide[at(f + j)] for j in range(-5, 6)) / 11, drops[f])
         frames.append(solve_frame(m, rg, f, d)[0])
         gone.append(m.gone(f))
+    untwist(rg.skeleton, frames, m.loop)
     follow(m, rg, frames, gone)
     return frames, gone
 
@@ -510,7 +516,7 @@ def gait(name, seconds, direction, speed, duty, high, hips, run=False, base=None
         return x0 + dx * along, z0 + dz * along, yaw, lift, heel
     m.foot = foot
     tip = lean if lean is not None else -dz * (26 if run else 3)
-    for f in range(0, T + 1, 2):
+    for f in (*range(0, T, 2), T):
         t = math.tau * f / T
         over = math.sin(t + math.tau * (.5 - duty) / 2 + .2)
         bob = math.cos(2 * t - math.tau * duty + (math.pi if run else 0))
@@ -1007,7 +1013,9 @@ def idle_low():
 
 
 def walk_low():
-    return gait("walk2", .72, (0, -1), 9.0, .52, .60, -.05, base=LOW, phase=2, lean=0)
+    m = gait("walk2", .72, (0, -1), 9.0, .52, .60, -.05, base=LOW, phase=2, lean=0)
+    m.pole = (0, 1, -.5)
+    return m
 
 
 UPRIGHT = dict(STILL, hips=(0, -.45, 0), root=(-3, 0, 0), waist=(-5, 0, 0), neck=(8, 0, 0),

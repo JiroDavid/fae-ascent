@@ -183,6 +183,8 @@ def meshes():
     out = {}
     for file, warden in (("RedrootSample", False), ("WardenSample", True)):
         data = open(os.path.join(DATA, file + ".luau")).read()
+        # the new crowns replace leaf meshes, they do not add to them: count the kit as first uploaded
+        data = data.split("\t-- leaves: begin")[0]
         for found in re.finditer(r'name = "(\w+)",\s*set = .*?tris = (\d+)', data, re.S):
             full, tris = found.group(1), int(found.group(2))
             piece = full.split("_")[0]

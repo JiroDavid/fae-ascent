@@ -57,8 +57,8 @@ only goes toward the target: sidestep, step back and the grab's return need a di
 
 | Clip | Length | Note |
 |---|---|---|
-| `idle`, `ready` | 3.2, 2.4 loop | |
-| `walk` | 1.1 loop | speed 5, stride 5.5 |
+| `idle`, `ready` | 3.2, 2.4 loop | weight shift, breath, the head searches; `idle` tips the head once and the blade lifts |
+| `walk` | 1.1 loop | speed 5, stride 5.5; hips, waist and sword work against the legs |
 | `walk_back` | 1.1 loop | speed 4, stride 4.4 |
 | `walk_left`, `walk_right` | 0.8 loop | speed 4, stride 3.2 |
 | `run` | 0.67 loop | dash in at speed 17 |

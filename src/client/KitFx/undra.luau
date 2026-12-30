@@ -794,6 +794,29 @@ end
 ---------------------------------------------------------------- Q, Healing Rain
 
 -- the head draws a slow crescent over the floor, and the floor gives its water up to it
+-- the floor stays dark and wet where the wave ran
+local function soak(c: Context, land: any, radius: number, time: number)
+	for i = 1, few(c, 11) do
+		local a, out = i * 2.4, radius * math.sqrt(i / 11) * 0.85
+		local at = land.lie(land.centre + v3(math.cos(a) * out, 0, math.sin(a) * out))
+		decal(at, Fx.TEX.scorch, WET, 3, between(radius * 0.55, radius * 0.75), time * between(0.8, 1), 0.3)
+	end
+end
+
+-- water stands up in a crown of splashes round a place
+local function crown(c: Context, centre: Vector3, radius: number, size: number)
+	local n = few(c, 9)
+	for i = 1, n do
+		local a = i / n * TAU
+		Fx.splash(
+			centre + v3(math.cos(a) * radius, 0, math.sin(a) * radius),
+			FOAM,
+			size * between(0.8, 1.2),
+			0.45 / c.speed
+		)
+	end
+end
+
 function undra.scoop(c: Context)
 	skim(c, 0.22, 2, 0.9)
 	gather(c, 14, 5, 9, 0.2, 0.36)
@@ -839,6 +862,11 @@ function undra.rainfall(c: Context)
 			foam(sky * CFrame.Angles(rad(-90), 0, 0), few(c, 14), 5, 3, 60, 1.1, v3(r * 1.3, r * 1.3, 1))
 		end)
 	end)
+	Fx.surge(c.floor, { from = 1.5, to = r * 0.95, height = 3, time = 0.65, body = MAIN, foam = FOAM })
+	later(c, 0.3, function()
+		crown(c, c.floor, r * 0.7, 4.5)
+	end)
+	soak(c, land, pool, 2.4)
 	-- it lies on the ground as the ground is, for as long as the rain keeps falling
 	tideline(c, land, 2, pool, 1.7, 0.45, if linger then linger.time else 0.6)
 	local stay = if linger then linger.time else 1.4
@@ -884,6 +912,12 @@ end
 function undra.shell(c: Context)
 	local r = c.move.range * (1 + c.reach)
 	local land = survey(c, c.floor, r)
+	Fx.surge(c.floor, { from = 2, to = r, height = 4, time = 0.55, body = MAIN, foam = FOAM })
+	crown(c, c.floor, 3, 5)
+	later(c, 0.3, function()
+		crown(c, c.floor, r * 0.85, 4)
+	end)
+	soak(c, land, r, 2.4)
 	posed(c, function()
 		local foot = ground(c, c.hand("right").Position)
 		splash(c, foot, 3.6, 3)

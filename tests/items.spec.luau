@@ -35,7 +35,7 @@ return {
 		for kind in WeaponTypes do
 			local attack = {}
 			for id, item in Items do
-				if item.weaponType == kind then
+				if item.weaponType == kind and not item.set then
 					assert(not attack[item.tier], `{kind} has two of {item.tier}`)
 					attack[item.tier] = item.attack
 					assert(HeldWeapons.types[kind][item.tier], id)
@@ -76,8 +76,7 @@ return {
 		end
 		for kind, loot in Loot do
 			local own = loot.drops[1]
-			-- a fight that is a row has no material of its own until it has its place on the map
-			if not (Mobs[kind] :: any).fight and not loot.shares then
+			if not loot.shares then
 				assert(not owner[own.item], `{kind} and {owner[own.item]} both leave {own.item}`)
 				owner[own.item] = kind
 			end
@@ -127,7 +126,7 @@ return {
 		end
 		for id, recipe in Recipes do
 			local made = recipe.makes and Items[recipe.makes]
-			if made and made.kind == "weapon" then
+			if made and made.kind == "weapon" and not made.set then
 				assert(recipe.npc == (if made.tier == "fae" then "elf_weaver" else "blacksmith"), id)
 			end
 		end

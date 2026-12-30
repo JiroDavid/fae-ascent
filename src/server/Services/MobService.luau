@@ -12,10 +12,12 @@ local Bosses = require(ReplicatedStorage.Shared.Data.Bosses)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local NewMobs = require(ReplicatedStorage.Shared.Data.NewMobs)
+local GearService = require(script.Parent.GearService)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
 local BossFight = require(ReplicatedStorage.Shared.Rules.BossFight)
+local BossLaw = require(ReplicatedStorage.Shared.Rules.BossLaw)
 local DayCycle = require(ReplicatedStorage.Shared.Rules.DayCycle)
 local Den = require(ReplicatedStorage.Shared.Rules.Den)
 local Enemy = require(ReplicatedStorage.Shared.Rules.Enemy)
@@ -119,6 +121,8 @@ type Mob = {
 	struck: { [Player]: boolean },
 	-- what somebody did during the attack, for the follow-up (Rules/BossFight)
 	deed: BossFight.Deed?,
+	-- who broke the law of the attack that runs (Rules/BossLaw)
+	law: BossLaw.State?,
 	told: number,
 	sent: Vector3,
 	sentAt: number,
@@ -315,6 +319,7 @@ local function reward(mob: Mob)
 				at - Vector3.yAxis * mob.data.stand
 			)
 			SkillTree.fell(character.skills, kind)
+			GearService.fell(player, fallen, at - Vector3.yAxis * mob.data.stand)
 			if NewMobs.counts[kind] then
 				SkillTree.fell(character.skills, NewMobs.counts[kind])
 			end
@@ -544,7 +549,13 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: numb
 	local turn = if shape.kind == "strip" then math.rad((shape.turn or 0) * (index - 1)) else 0
 	for _, victim in prey do
 		local dx, dz = victim.at.X - b.x, victim.at.Z - b.z
-		if not Enemy.inShape(shape, b.yaw + turn, dx, dz, BODY) or not reaches(mob, victim) then
+		if one and one.law then
+			if mob.law and mob.law.broke[victim.player] then
+				local share = victim.hum.MaxHealth * BossLaw.SHARE
+				wound(mob, victim, middle(mob), share, one.blow or attack.blow, nil, one.knock, nil, one.answers)
+			end
+			continue
+		elseif not Enemy.inShape(shape, b.yaw + turn, dx, dz, BODY) or not reaches(mob, victim) then
 			continue
 		elseif (attack.jump or (one and string.find(one.answers, "J"))) and Hazards.lifted(victim.at) then
 			continue
@@ -685,6 +696,19 @@ end
 -- a stronger or a weaker boss keeps the share of health it had
 local function strengthen(mob: Mob, count: number)
 	local row = (mob.data :: any).fight
+	-- in the lab the owner fights a party boss alone: LabBossScale is how many it is built for, 1 when not set
+	if row and row.solo and Features.Lab then
+		local set = workspace:GetAttribute("LabBossScale")
+		local built = if type(set) == "number" then set else 1
+		local data = Mobs[mob.brain.kind]
+		if built < row.party then
+			data = table.clone(data)
+			data.health *= row.solo.health
+			data.damage *= row.solo.damage
+		end
+		mob.data, mob.brain.data = data, data
+		count = math.max(count, built)
+	end
 	local health: number, firm: number
 	if row then
 		health, firm = BossFight.strength(row, count)
@@ -729,7 +753,8 @@ local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, 
 			phase(mob, fight)
 			-- an entrance is drawn from facing whoever woke it
 			local target = mob.sense.target
-			if target and (mob.data :: any).fight then
+			local own = (mob.data :: any).fight
+			if target and own and not (own.fixed or own.seat) then
 				b.yaw = Enemy.facing(target.x - b.x, target.z - b.z)
 			end
 			Enemy.roar(b, fight.spec.wake, t, "wake")
@@ -812,12 +837,18 @@ local function summon(mob: Mob, attack: Mobs.Attack)
 		here += if other.lord == mob and other.brain.state ~= "dead" then 1 else 0
 	end
 	local turn = math.random() * 2 * math.pi
+	local fixed = (mob.data :: any).fight and (mob.data :: any).fight.fixed
 	for i = 1, math.min(call.count, call.most - here) do
-		local a = turn + i / call.count * 2 * math.pi
+		-- one that never turns has a wall behind it: they come in front
+		local a = if fixed then -math.pi / 2 + (math.random() - 0.5) * 2.2 else turn + i / call.count * 2 * math.pi
 		local home = Vector3.new(mob.brain.homeX, mob.y, mob.brain.homeZ)
 			+ Vector3.new(math.cos(a), 0, math.sin(a)) * fight.arena * 0.6
 		local helper = spawnMob(call.kind, home, nil, 0, mob)
 		helper.brain.hurt = true
+		local entrance = (helper.data :: any).entrance
+		if entrance then
+			Enemy.roar(helper.brain, entrance, now(), "wake")
+		end
 	end
 end
 
@@ -829,6 +860,22 @@ local function feed(mob: Mob, fight: Boss.Fight)
 	model:SetAttribute("BossPhase", fight.phase)
 	model:SetAttribute("BossPlayers", fight.count)
 	model:SetAttribute("BossStance", math.round(math.clamp(b.poise / tough, 0, 1) * 50) / 50)
+end
+
+local function broke(mob: Mob, attack: Mobs.Attack, at: Vector3, t: number)
+	local b = mob.brain
+	local spot = Vector3.new(at.X, Walls.floor(at) or mob.y, at.Z)
+	tell(mobHazard, mob, "patch", b.id, { spot }, 3, t, b.start + attack.hits[#attack.hits], 0)
+end
+
+-- somebody hurt it or what it called while the attack forbids it
+local function swung(mob: Mob, player: Player)
+	local attack = mob.brain.attack and mob.data.attacks[mob.brain.attack]
+	local law, state = attack and (attack :: any).law, mob.law
+	local char = player.Character
+	if law and state and char and BossLaw.struck(state, law, player, now() - mob.brain.start) then
+		broke(mob, attack :: any, char:GetPivot().Position, now())
+	end
 end
 
 ---------------------------------------------------------------- finding the way
@@ -1073,7 +1120,11 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	local brain = Enemy.new(kind, nextId, home.X, home.Z, now())
 	-- in its own arena a boss sleeps facing the way in
 	local place = if Features.Arenas then Arenas.list[kind] else nil
-	brain.yaw = if place then place.yaw else math.random() * 2 * math.pi
+	brain.yaw = if place
+		then place.yaw
+		elseif (data :: any).fight and (data :: any).fight.fixed then 0
+		elseif (data :: any).fight and (data :: any).fight.seat then math.pi
+		else math.random() * 2 * math.pi
 	local y = ground(home.X, home.Z)
 	local model = Instance.new("Model")
 	model.Name = data.name
@@ -1094,6 +1145,17 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("Id", brain.id)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- parts of one rig of which each body shows only one
+	local holds = (data :: any).holds
+	if holds then
+		local kept, hidden = math.random(#holds), {}
+		for i, name in holds do
+			if i ~= kept then
+				table.insert(hidden, name)
+			end
+		end
+		model:SetAttribute("Hide", table.concat(hidden, ","))
+	end
 
 	local mob: Mob
 	mob = {
@@ -1176,6 +1238,7 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		model:SetAttribute("BossMarks", table.concat(marks, ","))
 		model:SetAttribute("BossMiddle", Vector3.new(home.X, y, home.Z))
 		model:SetAttribute("BossArena", field.radius)
+		strengthen(mob, 1)
 		feed(mob, fight)
 	end
 	hum.HealthChanged:Connect(function(health)
@@ -1277,6 +1340,8 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 	end
 	if b.attack ~= was then
 		table.clear(mob.struck)
+		local begun = b.attack and mob.data.attacks[b.attack]
+		mob.law = if begun and (begun :: any).law then BossLaw.new() else nil
 	end
 	if was and not Enemy.attacking(b) then
 		Turns.done(turns, mob)
@@ -1303,6 +1368,22 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 		end
 	end
 	Enemy.keepIn(b)
+	local own = (mob.data :: any).fight
+	if own and own.fixed then
+		b.x, b.z = b.homeX, b.homeZ
+	end
+	local running = b.attack and mob.data.attacks[b.attack]
+	local law = running and (running :: any).law
+	if law and mob.law and mob.fight then
+		for _, one in prey do
+			if
+				Boss.fights(mob.fight, one.player)
+				and BossLaw.seen(mob.law, law, one.player, t - b.start, one.at.X, one.at.Z)
+			then
+				broke(mob, running :: any, one.at, t)
+			end
+		end
+	end
 
 	local moved = Vector3.new(b.x - x, 0, b.z - z)
 	if events[1] and events[1].type == "heal" then
@@ -1529,6 +1610,7 @@ function MobService.hit(
 		end
 		mob.damage[player.UserId] = (mob.damage[player.UserId] or 0) + math.min(damage, hum.Health)
 		b.hurt = true
+		swung(mob.lord or mob, player)
 		if from then
 			if damage >= hum.Health then
 				b.push = Enemy.facing(b.x - from.X, b.z - from.Z)
@@ -1723,6 +1805,7 @@ local function follow(mark: Instance): Field?
 end
 
 function MobService.start(): Folder
+	GearService.start()
 	collectOrb.OnServerEvent:Connect(collect)
 	if Features.Lab then
 		MobWear.start()

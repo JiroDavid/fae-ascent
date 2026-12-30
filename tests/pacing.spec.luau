@@ -1,6 +1,7 @@
 -- the first hour has something new often enough, in the simulation of tools/first_hour. The figures are in
 -- docs/BALANCE.md: lune run tools/floor_report.luau
 local Hour = require("../tools/first_hour")
+local Gear = require("../src/shared/Data/Gear")
 local Items = require("../src/shared/Data/Items")
 local Recipes = require("../src/shared/Data/Recipes")
 
@@ -108,6 +109,12 @@ return {
 		for _, recipe in Recipes do
 			for item in recipe.cost do
 				use[item] = true
+			end
+		end
+		-- the material of a set that has no models yet is kept for it (Data/Gear)
+		for _, set in Gear.sets do
+			if not set.live then
+				use[set.material] = true
 			end
 		end
 		for id, item in Items do

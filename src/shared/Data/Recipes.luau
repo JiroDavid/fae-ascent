@@ -1,6 +1,7 @@
 --!strict
 -- what can be made and by whom. An upgrade raises the weapon in hand by one step, everything else makes an item
 -- nothing is ever used up besides the cost: an upgrade cannot fail and never destroys the weapon
+local Gear = require("./Gear")
 local Items = require("./Items")
 
 export type Recipe = {
@@ -58,10 +59,25 @@ end
 
 for id, item in Items do
 	-- iron can be paid for without leaving Aster. Fae is never near a fire: Nimwe binds it where the dust falls
-	if item.kind == "weapon" and item.tier == "iron" then
+	if item.kind == "weapon" and item.tier == "iron" and not item.set then
 		make(id, "blacksmith", 10, 30, { iron_bar = 4, slime_gel = 5 })
-	elseif item.kind == "weapon" and item.tier == "fae" then
+	elseif item.kind == "weapon" and item.tier == "fae" and not item.set then
 		make(id, "elf_weaver", 20, 150, { fae_dust = 4, wendigo_antler = 2, iron_bar = 4 })
+	end
+end
+
+-- a boss's named weapon: its material, its trophy, and what every fine weapon wants
+for _, set in Gear.sets do
+	for weaponType in Gear.TYPES do
+		local id = Gear.weapon(set, weaponType)
+		if Items[id] then
+			make(id, "blacksmith", 25, Gear.COST.coins, {
+				[set.material] = Gear.COST.material,
+				[Gear.trophy(set)] = 1,
+				fae_dust = Gear.COST.fae_dust,
+				iron_bar = Gear.COST.iron_bar,
+			})
+		end
 	end
 end
 

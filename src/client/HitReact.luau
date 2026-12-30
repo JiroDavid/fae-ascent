@@ -27,6 +27,9 @@ local RANK = { light = 1, heavy = 2, slam = 3, launch = 4 }
 
 local HitReact = {}
 local states: { [Model]: State } = {}
+-- a gust takes whoever stands round a place off his feet for a moment. Only the picture, the server moves nobody
+local LIFT = 0.34
+local lifts: { [Model]: { at: number, height: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -193,6 +196,11 @@ local function step(state: State, dt: number)
 		pose.body[1] += shiver * math.abs(state.way.Z) + shiver * 0.3
 		pose.body[3] += shiver * math.abs(state.way.X)
 	end
+	local up = lifts[state.model]
+	if up and os.clock() - up.at < LIFT then
+		pose.body = table.clone(pose.body)
+		pose.body[2] += up.height * math.sin(math.pi * (os.clock() - up.at) / LIFT)
+	end
 	for name, cf in Rig.solve(rig, pose) do
 		rig.joints[name].instance.Transform = cf
 	end
@@ -246,6 +254,15 @@ function HitReact.play(model: Model, kind: string?, from: Vector3, stop: number?
 	state.way = state.root.CFrame:VectorToObjectSpace(away)
 	state.side = -state.side
 	state.kind, state.time, state.hold = new, 0, stop or 0.05
+end
+
+function HitReact.lift(at: Vector3, radius: number, height: number)
+	for model, state in states do
+		if ((state.root.Position - at) * Vector3.new(1, 0, 1)).Magnitude <= radius then
+			lifts[model] = { at = os.clock(), height = height }
+		end
+	end
+	MobView.lift(at, radius, height)
 end
 
 function HitReact.start()

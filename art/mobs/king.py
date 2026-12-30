@@ -14,6 +14,7 @@ import animate  # noqa: E402
 import clips_antler_king as K  # noqa: E402
 import skeleton as S  # noqa: E402
 from skeleton import R  # noqa: E402
+from untwist import FOUR, untwist  # noqa: E402
 
 RIG = os.path.join(HERE, "..", "out", "creatures", "antler_king", "antler_king.rig.json")
 STORE = os.path.join(HERE, "work", "antler_king.clips.json")
@@ -32,7 +33,7 @@ def build(only=None):
         marks = dict(c.marks)
         if hasattr(c, "stride"):
             marks["stride"] = round(c.stride * card["scale"], 3)
-        raw = S.store(c.name, c.frames(), marks)
+        raw = S.store(c.name, untwist(S.Skeleton(joints), c.frames(), c.name in S.LOOPS, FOUR), marks)
         raw["miss"] = c.miss
         raw["turns"] = c.turns
         raw["scrape"] = getattr(c, "scrape", [])

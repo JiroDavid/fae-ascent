@@ -1,6 +1,6 @@
 --!strict
--- the name of a boss, large and with no box round it, in the lower third: when it wakes, with its epithet, and once more
--- when it has fallen, where a line strikes it out
+-- the name of a boss, large and with no box round it, in the lower third: when it wakes, with its epithet and at the
+-- side of it, and once more in the middle when it has fallen, where a line strikes it out
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -44,7 +44,7 @@ function BossTitle.hide()
 	end
 end
 
-function BossTitle.show(name: string, epithet: string?, struck: boolean, seconds: number)
+function BossTitle.show(name: string, epithet: string?, struck: boolean, seconds: number, aside: boolean?)
 	BossTitle.hide()
 	local screen = gui or Theme.screen("BossTitle", 3)
 	gui = screen
@@ -60,7 +60,7 @@ function BossTitle.show(name: string, epithet: string?, struck: boolean, seconds
 		Name = "Holder",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, if phone then 0.7 else 0.69),
+		Position = UDim2.fromScale(if aside then 0.27 else 0.5, if phone then 0.7 else 0.72),
 		Size = UDim2.fromOffset(math.max(wide, 320), size + 40),
 	}, screen)
 	shown = root

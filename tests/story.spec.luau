@@ -11,6 +11,7 @@ local Races = require("../src/shared/Data/Races")
 local Recipes = require("../src/shared/Data/Recipes")
 local Shops = require("../src/shared/Data/Shops")
 local Crafting = require("../src/shared/Rules/Crafting")
+local Gear = require("../src/shared/Rules/Gear")
 local Ferry = require("../src/shared/Rules/Ferry")
 local Guide = require("../src/shared/Rules/Guide")
 local Marks = require("../src/shared/Rules/Marks")
@@ -386,6 +387,10 @@ return {
 	end,
 	["every recipe is made by its maker for its price, by nobody else, and once where one is enough"] = function()
 		for id, recipe in Recipes do
+			-- the boss weapons wait behind their switch, tests/gear.spec
+			if recipe.makes and Gear.hidden(recipe.makes) then
+				continue
+			end
 			local made = recipe.makes and Items[recipe.makes]
 			local race = nil
 			for one in Races do

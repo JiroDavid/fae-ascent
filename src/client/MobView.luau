@@ -115,7 +115,7 @@ local FADE, SOFT_FADE, SOFT_PACE = { 0.9, 0.6 }, { 0.24, 0.16 }, 2
 local HARDER = 1.4
 -- seconds in which the body of a phase comes and goes, and in which a clip takes over when not at once
 local DRESS = 0.4
-local SLOW = { sleep = 0.9, wake = 0.25, death_full = 0.15 } :: { [string]: number }
+local SLOW = { sleep = 0.9, wake = 0.25, death_full = 0.15, death_full2 = 0.15 } :: { [string]: number }
 -- into what it does at home and out of it again it takes its time, unless it has noticed somebody
 local HOME = { busy = 0.6, alert = 0.14, leap = 0.14 } :: { [string]: number }
 local LEAVES = 0.7
@@ -138,6 +138,9 @@ end
 local function turned(from: number, to: number, x: number): number
 	return from + ((to - from + math.pi) % (2 * math.pi) - math.pi) * x
 end
+
+-- taken off their feet by a gust (client/HitReact.lift). Something as big as a boss stays down
+local lifted: { [View]: { at: number, height: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 ---------------------------------------------------------------- news
 
@@ -646,7 +649,8 @@ end
 local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, now: number)
 	local first = attack and (attack.hits[1] or attack.release)
 	-- one that only stands open (overheated) warns of nothing
-	local lands = attack ~= nil and (#attack.hits > 0 or attack.sweep ~= nil)
+	-- a broken rule is struck on the breaker alone, nothing on the floor to run from
+	local lands = attack ~= nil and not (attack :: any).law and (#attack.hits > 0 or attack.sweep ~= nil)
 	if attack and first and lands and view.warned ~= n.start and now < n.start + first then
 		unwarn(view, false)
 		view.warned, view.aimed = n.start, false
@@ -684,7 +688,7 @@ local function shine(view: View, on: boolean)
 	if on and not view.glow then
 		local glow = Instance.new("Highlight")
 		-- the outline says it, the body keeps its own colours
-		glow.FillColor, glow.FillTransparency = GOLD, 0.93
+		glow.FillColor, glow.FillTransparency = GOLD, 1
 		glow.OutlineColor, glow.DepthMode = GOLD, Enum.HighlightDepthMode.Occluded
 		glow.Adornee = view.body.folder
 		glow.Parent = view.body.folder
@@ -713,6 +717,43 @@ local function moonlit(view: View, n: News, attack: Mobs.Attack?, night: number,
 end
 
 -- which parts its phase shows and which glow (Data/BossFights), at the marks of the change into it
+-- the seat stands behind him at home. A change of phase and his death are drawn round it, so it is put where those
+-- clips want it: to his left as he lays his crown down, behind him as he sits for the last time
+local function seated(view: View, n: News, foot: CFrame)
+	local row = (view.data :: any).fight
+	local middle = view.model:GetAttribute("BossMiddle")
+	if not row or not row.seat or typeof(middle) ~= "Vector3" then
+		return
+	end
+	local folder = view.body.folder
+	local seat = folder:FindFirstChild("Seat") :: BasePart?
+	if not seat then
+		local meshes = game:GetService("ReplicatedStorage"):FindFirstChild("Meshes")
+		local mobs = meshes and meshes:FindFirstChild("Mobs")
+		local template = mobs and mobs:FindFirstChild(`{view.body.kind}_Seat`)
+		if not template then
+			return
+		end
+		local made = template:Clone() :: BasePart
+		made.Name, made.Parent = "Seat", folder
+		seat = made
+	end
+	local phase = view.model:GetAttribute("BossPhase")
+	local stage = view.model:GetAttribute("BossStage")
+	local spot: CFrame? = nil
+	if n.state == "dead" then
+		spot = foot * CFrame.new(0, 0, 1.6)
+	elseif n.state == "roar" and n.react ~= "wake" and phase == 2 then
+		spot = foot * CFrame.new(-3.4, 0, 1.1)
+	elseif stage ~= "on" and phase == 1 or (seat :: BasePart).Position.Magnitude < 1e-3 then
+		-- home, facing the way he sleeps
+		spot = CFrame.new(middle.X, foot.Y, middle.Z) * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 0, 1.6)
+	end
+	if spot then
+		(seat :: BasePart).CFrame = spot + Vector3.new(0, (seat :: BasePart).Size.Y / 2, 0)
+	end
+end
+
 local function dressed(view: View, n: News, now: number)
 	local row = (view.data :: any).fight
 	local phase = view.model:GetAttribute("BossPhase")
@@ -723,7 +764,17 @@ local function dressed(view: View, n: News, now: number)
 	local since = if change and n.state == "roar" and n.react ~= "wake" then now - n.start else nil
 	local clip = change and MobClipIndex.get(view.body.kind, change.clip)
 	local worn = BossFight.look(row, phase, since, clip and clip.marks :: any)
-	local key = `{table.concat(worn.hide, " ")}/{table.concat(worn.show, " ")}`
+	-- it is not there between leaving one place and striking from the other
+	local gone = false
+	local attack = if n.state == "attack" and n.attack then row.attacks[n.attack] else nil
+	for _, step in attack and attack.moves or {} do
+		local drawn = step.blink and MobClipIndex.get(view.body.kind, `attack_{n.attack}`)
+		local marks = drawn and drawn.marks :: any
+		if marks and marks.vanish1 and marks.appear1 then
+			gone = now - n.start >= marks.vanish1 and now - n.start < marks.appear1 + 0.3
+		end
+	end
+	local key = `{table.concat(worn.hide, " ")}/{table.concat(worn.show, " ")}/{gone}`
 	for name, glow in worn.glow do
 		key ..= `/{name}{glow}`
 	end
@@ -732,7 +783,7 @@ local function dressed(view: View, n: News, now: number)
 	end
 	view.looked, view.lookedOn = key, view.body
 	for name, piece in view.body.pieces do
-		local hidden = table.find(worn.hide, name) ~= nil
+		local hidden = gone or table.find(worn.hide, name) ~= nil
 		local shown = table.find(worn.show, name) ~= nil
 		if hidden or shown or piece.covered then
 			piece.covered = true
@@ -784,10 +835,15 @@ local function step(
 	walk(view, n, attack, now, dt)
 	local pose = posed(view, n, attack, now, dt)
 	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
+	seated(view, n, foot)
 	local leant = CFrame.new(view.at) * lean(view, n, dt) * CFrame.Angles(0, view.yaw, 0)
 	-- so everything that looks for an enemy finds it where it is drawn
 	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
 	foot = leant
+	local up = lifted[view]
+	if up and os.clock() - up.at < 0.34 then
+		foot += Vector3.new(0, up.height * math.sin(math.pi * (os.clock() - up.at) / 0.34), 0)
+	end
 
 	local hum = view.model:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -854,7 +910,7 @@ local function step(
 	if n.state == "dead" then
 		local t = passed(view, n, now)
 		local fade = if view.data.soft and not paired then SOFT_FADE else FADE
-		local full = if view.clip == "death_full" then MobClipIndex.get(view.body.kind, "death_full") else nil
+		local full = if string.find(view.clip, "^death_full") then MobClipIndex.get(view.body.kind, view.clip) else nil
 		if full then
 			fade = { full.length, FADE[2] }
 		elseif Ragdoll6.falls(view.id) then
@@ -933,6 +989,9 @@ local function struck(body: MobBody.Body, from: Vector3): BasePart?
 	local best: BasePart?, closest = nil, math.huge
 	for _, piece in body.pieces do
 		local part = piece.part
+		if piece.faded >= 1 then
+			continue
+		end
 		local at, half = part.CFrame:PointToObjectSpace(from), part.Size / 2
 		local out = (at - at:Max(-half):Min(half)).Magnitude
 		if out < closest then

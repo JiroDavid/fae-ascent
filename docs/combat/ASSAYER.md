@@ -2,8 +2,8 @@
 
 Clips: `src/shared/Data/MobClips/assayer.luau` and `assayer_witness.luau`, written by `art/mobs/clips_assayer.py`. Rigs:
 `MobRigs/assayer.luau` (`stand` 7.5) and `MobRigs/assayer_witness.luau`. The server fight is built from these tables. All
-times are seconds from the start of the clip, all clips 60 fps. Nothing is wired into the game yet. Reach and damage are
-not set: they need the arena and `docs/BALANCE.md`.
+times are seconds from the start of the clip, all clips 60 fps. It can be fought in the lab (`lab/server/Assayer.server.luau`). Rows: `Data/BossFights` (reach, damage, cooldowns),
+`Mobs`, `Bosses`, `Loot`, `Creatures`, `Rules/Balance`; its test is `tests/assayer.spec.luau`.
 
 ## Attacks, seated (phase 1)
 
@@ -15,8 +15,8 @@ not set: they need the arena and `docs/BALANCE.md`.
 | `attack_sweep` | beam level and low, drawn far to its right, torso wound | 1.20 | 1.48 | 3.20 | 1.45 | jump |
 | `attack_counterweight` | a pan drawn high behind its shoulder; mark `glint` 0.50 | 0.78 | 0.98 | 2.40 | 1.25 | parry |
 | `attack_coins` | gold pan raised high and tipped, shaken; mark `rattle` 1.05 | 1.00 | 1.45, 1.85, 2.25 | 3.20 | 0.90 | leave that half |
-| `attack_verdict` | the empty hand straight up, open; `bell` 0.40 | 1.30 | while held, `guard_on` 1.30 to `guard_off` 2.70 | 3.80 | 0.90 | do not attack |
-| `attack_court` | hand over its eyes, beam laid low; `lamps_out` 0.35 | 1.15 | `watch_on` 1.15 to `watch_off` 3.10 | 4.20 | 1.00 | stand still |
+| `attack_verdict` | the empty hand straight up, open; `bell` 0.40 | 1.30 | while held, `guard_on` 1.30 to `guard_off` 2.70; `hit1` 2.70 | 3.80 | 0.90 | do not attack |
+| `attack_court` | hand over its eyes, beam laid low; `lamps_out` 0.35 | 1.15 | `watch_on` 1.15 to `watch_off` 3.10; `hit1` 3.10 | 4.20 | 1.00 | stand still |
 
 ## Attacks, standing (phase 2)
 
@@ -35,6 +35,7 @@ not set: they need the arena and `docs/BALANCE.md`.
 |---|---|---|
 | `sleep`, `wake` | 5.0 loop, 3.2 | head bowed; dust, head up, the beam lifts and drops level (`stroke1` 2.55) |
 | `idle` | 6.0 loop | seated, the beam breathing |
+| `walk` | 6.0 loop | the same as `idle`: it never walks, the game asks for the clip |
 | `roar` | 2.4 | a toll, `stroke1` 1.30 |
 | `roar2` | 4.8, own | phase change. Grit 0.30, pushes up slowly to 2.75, surges upright by 3.45 (`stroke1`), settles 4.45 |
 | `phase2` | 4.0 loop | laid over `idle` and every clip without `own`: hips, legs, robe, right arm, beam |
@@ -72,13 +73,21 @@ swaps the meshes. It has no rig file and is not in `MobKinds`.
 `Skirt` (the standing robe) and `Rubble1` to `3` rest under the floor until a clip brings them up. The hall needs a solid
 floor, and a lock-on or hit test must not use them.
 
+## The fight as built
+
+- It never moves or turns. Every shape lies in front of it; the hall has a wall behind the throne.
+- Verdict and Blind Court forbid striking (`guard_on` to `guard_off`) or moving (`watch_on` to `watch_off`, a quarter of a
+  second of grace, 2.5 studs of drift). Whoever does gets a mark at his feet and at `hit1` loses 40 percent of his whole
+  health unless he rolls (`Rules/BossLaw`). Verdict and Court have no floor warning.
+- Each Verdict calls one Witness, two at most at a time (the number is chosen here, the design gives none). From half
+  health the one that comes is cracked. Witnesses have a third attack, `attack_jab` (1.8 s, warn 0.55, strike 0.72).
+- Health 24000, damage 35: in `tools/boss_sim` an average player wins 45 percent of first tries, a careful one over 90.
+
 ## What the game still needs
 
-- Rows in `Mobs.luau` and `Bosses.luau`, the rules (bell, lamps, scale, breaking a Witness), a hall, `CombatMeshes`
-  entries once the ids exist.
-- `Rules/MobClip.names` picks `kneel`, `rise`, `pinned`, `death` only by those names. In phase 2 it has to ask for
-  `<state>2` first, or the seated ones play under the standing legs.
-- `roar2` must be as long as `spec.roar` for that phase (4.8), `wake` as `spec.wake` (3.2), `death_full` as `spec.fall`
-  (4.4).
+- The uploads: `Data/Creatures` has 0 for every id of the three models.
+- Not built: rules shown harmlessly before the fight and carved over the door, two rules at once beyond Verdict leading
+  into Court, pushing a cracked Witness into a pan to drop the Assayer, the Essence's effect, the Honest Weight charm, a
+  place on the map.
 - The standing clips move the hips by the joint `Root`, not by the clip's root track, so that `phase2` can carry them over
   the seated `idle`.

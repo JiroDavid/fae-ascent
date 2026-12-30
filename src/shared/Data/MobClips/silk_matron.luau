@@ -10,11 +10,7 @@ local same = {
 }
 local clips: { [string]: any } = {
 	idle = {
-		at = {
-			Anchor1 = "##P#-O}tP###RPVtOU7Ovt#TPXUOT7Ovj#ePc`OOjOvK#iPeKOOUOvK#wPhKOPUOv7$#Ph7ORAOv-$1Pd`OWAOu`$GPVjObjOuU$IPU7OcjOuU$[PEjOljOw#$oP3jOutOz#%(O{tP$-P#U%9Om#P,-P'A%<OjUP-UP(#%WOX7P:AP+K%YOWAP;7P+U%tOPAPEAP+`&.ONtPKUP+K&EOM7PR-P,-&OOKjPUKP,t&]OI#PZ7P.U&oOD-Pb-P1U')O>jPh`P5U'<O<UPjKP87'>O<UPjAP8A'PO>tPf7P8A'RO?KPeKP87'hOIAPWjP47'sOQKPNKP0t(AP#-O}tP##",
-			Anchor2 = "##P#UP#UO}`#,Ox`Oy#P%`#6OpUOq#P(K#=Oj-OjAP)K#WOPAONUP#`#XOOUOM`P#7#hOFtOCUOv##iOF`OC-OuK#qOEUOAKOqj#wOFKOB#Op##yOG#OBUOoU$&OK-OFUOo7$.OQ`OMKOp`$5OYAOU`OsA$6OZUOW#Osj$>Of7OcjOw`$FOrKOq7O{K$OP%tP&7P#K$QP)-P)jP#j$_P<-P?KO}K$dPB-PFKO{A$sPL`PStOq`%#PLAPU#Ok7%&PK-PT#Oj-%2PBtPK-OiU%9P<-PC#OlA%=P7tP=UOnj%@P4KP97Oq-%GP+tP.7OwA%NO}AO}7P#K%[OhtOdjP0U%_OcUO^`P37%jOLAOF`P:K%tO4`O1#P<7%wO-#O*KP;U&,N^UNfKP.j&;NX`NkjOt7&HNV7NqKOdA&LNU`Ns7O`-&UNT`Nw7OWK&^NS`NzUORj&`NSAN{AOQt&fNRKN}KOP-&nNQ#O%#OOU&vNO-O'#OQ7&wNNtO'-OQ`'%NLKO(`OVK'.NJ#O)`O_-'2NI#O)tOc7'7NVjO2`OkA'FO,#ONKP#-'MOA#OZAP'U'YO`jOl`P)-'eOu-OxKP&#'gOwtOz-P%7'rP'`P&-O{j'}P+tP)KOy-(#P,#P)`Oy#(,P+jP)tOxj(6P)#P(#OzK(AP#UP#UO}`",
-			Anchor3 = "##O}tP#-O}t#*P&UOz`P%t#1P)tOw7P(j#8P-#OsUP+j#@P0-Oo#P/`#DP1UOlUP1t#NP4`OeUP8K#]P77OXtPD-#jP7-OMAPP`#zP3jOA7P``$$P2AO>UPdj$(P17O<tPgj$0P/KO;#Plj$8P.AO;-PpA$=P.7O<-Pq`$@P.AO=-Pr7$GP/7O@7PrU$NP0tODUPqA$UP3-OI`Pnj$YP4UOLjPlU$^P6#OP-Pit$eP8AOV7Pd-$mP:KO^#P[#$|P:`OiAPIU$}P:UOj#PHK%0P5KOr7P8j%;P.AOwUP.#%<P-UOx-P--%HO}tP#-O}t%SOrtP)UOuA%ZOl#P.KOp-%bOf-P3tOk#%dOd`P5KOiU%iOatP9KOf-%pO_jP>`Oat%{OajPDjO]U%}ObjPEKO]7&:Ou7P>`OfA&AOyUP8-OlK&KO}7P-KOu`&SP##P%AO|7&TP##P$AO}#&^O}KOx7P'A&gO|KOt#P*A&hO|AOs`P*U&pO{tOrjP+7&xO|#Ot7P*A'$O|UOw#P(K'&O|jOx#P'j',O}UO{KP%-'3P#AP%#O|7';P#`P*`Ow-'DO}tP0KOpt'JO|UP3`Om#'MO{`P5-Ok-'VOxAP8-Ofj'aOt#P9KOdK'cOs7P9AOdA'iOq#P8tOdt'qOo-P7#Og-'yOo#P47Ojt'{Oo7P3KOl#(%OpAP17Ont(,OrjP-jOs#(3Ov-P*7Ow#(:Oz#P&`OzU(AO}tP#-O}t",
-		},
+		at = { Anchor1 = "##P#-O}tP###RPVtOU7Ovt#TPXUOT7Ovj#ePc`OOjOvK#iPeKOOUOvK#wPhKOPUOv7$#Ph7ORAOv-$1Pd`OWAOu`$GPVjObjOuU$IPU7OcjOuU$[PEjOljOw#$oP3jOutOz#%(O{tP$-P#U%9Om#P,-P'A%<OjUP-UP(#%WOX7P:AP+K%YOWAP;7P+U%tOPAPEAP+`&.ONtPKUP+K&EOM7PR-P,-&OOKjPUKP,t&]OI#PZ7P.U&oOD-Pb-P1U')O>jPh`P5U'<O<UPjKP87'>O<UPjAP8A'PO>tPf7P8A'RO?KPeKP87'hOIAPWjP47'sOQKPNKP0t(AP#-O}tP##", Anchor2 = "##P#UP#UO}`#,Ox`Oy#P%`#6OpUOq#P(K#=Oj-OjAP)K#WOPAONUP#`#XOOUOM`P#7#hOFtOCUOv##iOF`OC-OuK#qOEUOAKOqj#wOFKOB#Op##yOG#OBUOoU$&OK-OFUOo7$.OQ`OMKOp`$5OYAOU`OsA$6OZUOW#Osj$>Of7OcjOw`$FOrKOq7O{K$OP%tP&7P#K$QP)-P)jP#j$_P<-P?KO}K$dPB-PFKO{A$sPL`PStOq`%#PLAPU#Ok7%&PK-PT#Oj-%2PBtPK-OiU%9P<-PC#OlA%=P7tP=UOnj%@P4KP97Oq-%GP+tP.7OwA%NO}AO}7P#K%[OhtOdjP0U%_OcUO^`P37%jOLAOF`P:K%tO4`O1#P<7%wO-#O*KP;U&,N^UNfKP.j&;NX`NkjOt7&HNV7NqKOdA&LNU`Ns7O`-&UNT`Nw7OWK&^NS`NzUORj&`NSAN{AOQt&fNRKN}KOP-&nNQ#O%#OOU&vNO-O'#OQ7&wNNtO'-OQ`'%NLKO(`OVK'.NJ#O)`O_-'2NI#O)tOc7'7NVjO2`OkA'FO,#ONKP#-'MOA#OZAP'U'YO`jOl`P)-'eOu-OxKP&#'gOwtOz-P%7'rP'`P&-O{j'}P+tP)KOy-(#P,#P)`Oy#(,P+jP)tOxj(6P)#P(#OzK(AP#UP#UO}`", Anchor3 = "##O}tP#-O}t#*P&UOz`P%t#1P)tOw7P(j#8P-#OsUP+j#@P0-Oo#P/`#DP1UOlUP1t#NP4`OeUP8K#]P77OXtPD-#jP7-OMAPP`#zP3jOA7P``$$P2AO>UPdj$(P17O<tPgj$0P/KO;#Plj$8P.AO;-PpA$=P.7O<-Pq`$@P.AO=-Pr7$GP/7O@7PrU$NP0tODUPqA$UP3-OI`Pnj$YP4UOLjPlU$^P6#OP-Pit$eP8AOV7Pd-$mP:KO^#P[#$|P:`OiAPIU$}P:UOj#PHK%0P5KOr7P8j%;P.AOwUP.#%<P-UOx-P--%HO}tP#-O}t%SOrtP)UOuA%ZOl#P.KOp-%bOf-P3tOk#%dOd`P5KOiU%iOatP9KOf-%pO_jP>`Oat%{OajPDjO]U%}ObjPEKO]7&:Ou7P>`OfA&AOyUP8-OlK&KO}7P-KOu`&SP##P%AO|7&TP##P$AO}#&^O}KOx7P'A&gO|KOt#P*A&hO|AOs`P*U&pO{tOrjP+7&xO|#Ot7P*A'$O|UOw#P(K'&O|jOx#P'j',O}UO{KP%-'3P#AP%#O|7';P#`P*`Ow-'DO}tP0KOpt'JO|UP3`Om#'MO{`P5-Ok-'VOxAP8-Ofj'aOt#P9KOdK'cOs7P9AOdA'iOq#P8tOdt'qOo-P7#Og-'yOo#P47Ojt'{Oo7P3KOl#(%OpAP17Ont(,OrjP-jOs#(3Ov-P*7Ow#(:Oz#P&`OzU(AO}tP#-O}t" },
 		length = 8.0,
 		fps = 60,
 		marks = {},
@@ -61,11 +57,7 @@ local clips: { [string]: any } = {
 		root = "##P##P##P###2OajP4tP-U#BOD#PDtP?t#RO)`PO#PVA#bNo7PQUPlj#oN_tPN-P|t#{NSjPFKQ-7$,NL#P;AQ3t$9NGAP,`Q5-$ENFjOy-Q0U$RNJ-OitQ&-$`NQUO]#Pr-$mN]tORtP`-$zNl`ONUPLA%,O#UOO`P:j%9O8-OUtP,`%EOLjO``P$#%MO[AOhjO|#%VOm#Os-O{K%`P##P##P##%iP4#P-tP(K%rPD`P87P0U%|PVjPB7P<-&+PhtPJ-PIK&4PwAPO#PVA&CQ1jPQUPlj&KQ;UPP-Pw-&RQC-PM-Q$-&ZQJUPH#Q+`&bQOtPB7Q0U&iQT#P;AQ3t&pQW#P3jQ5A&xQY#P*AQ4`'%QYKO{UQ1`'-QX7OqtQ,K'6QU#OgjQ$-'?QOtO^jPt`'HQHjOVUPh`'QQ@#OQKPZj'ZQ5UONjPM`'dQ)`ONUPA7'lPxtOP`P77'tPl7OTUP.U'|P^jOZAP'j()PO`ObUP##(1PA#Ok#O{U(9P2-OtAO{U(AP##P##P##",
 	},
 	sleep = {
-		at = {
-			Anchor1 = "##O{AP%KP#`",
-			Anchor2 = "##P%KP%-O|`$$O}tO}tP##%sP'jP'-O{A'#P%KP%-O|`",
-			Anchor3 = "##O{tP$tO|7#VP#jO}AP#U$$P$UO|KP$7$OP#UO}KP#K%KOy`P&tOzA%sOxKP'tOy7&EOxtP'UOy`'#O{tP$tO|7",
-		},
+		at = { Anchor1 = "##O{AP%KP#`", Anchor2 = "##P%KP%-O|`$$O}tO}tP##%sP'jP'-O{A'#P%KP%-O|`", Anchor3 = "##O{tP$tO|7#VP#jO}AP#U$$P$UO|KP$7$OP#UO}KP#K%KOy`P&tOzA%sOxKP'tOy7&EOxtP'UOy`'#O{tP$tO|7" },
 		length = 6.0,
 		fps = 60,
 		marks = {},
@@ -103,11 +95,7 @@ local clips: { [string]: any } = {
 		root = "##P##OxKP##",
 	},
 	wake = {
-		at = {
-			Anchor1 = "##O{AP%KP#`#jO{UP%7P#U#kO{`P%-P#U#uP##P##P##$4P.#Ot-OzA$AP0`OqjOy7$RP-UOtKOzU$rP#`O}KO}t%#O}UP#AP#-",
-			Anchor2 = "##P%AP%-O|`#?P#7P#7O}t#hOw7Ow`P&K#mOvtOwAP&`#rOw-OwKP&K$.O}7O}7P#A$=P'AP'7O|K$GP)#P(jO{j$KP)-P(tO{`$]P'AP'#O|-$oP$UP$KO}7%#P##P##P##",
-			Anchor3 = "##O|#P$tO|A#?P#AO}jP#7#hP+#OutP)A#oP+UOu7P)U#pP+UOu7P)K$)P&7OzUP%#$1O}7P#jO}U$8Oy`P'`O{K$COuUP,#Oxt$GOttP,`OxK$YOvjP*AOy#$rOytP&tOzK$xO{#P%jO{A%#O|7P$`O|K",
-		},
+		at = { Anchor1 = "##O{AP%KP#`#jO{UP%7P#U#kO{`P%-P#U#uP##P##P##$4P.#Ot-OzA$AP0`OqjOy7$RP-UOtKOzU$rP#`O}KO}t%#O}UP#AP#-", Anchor2 = "##P%AP%-O|`#?P#7P#7O}t#hOw7Ow`P&K#mOvtOwAP&`#rOw-OwKP&K$.O}7O}7P#A$=P'AP'7O|K$GP)#P(jO{j$KP)-P(tO{`$]P'AP'#O|-$oP$UP$KO}7%#P##P##P##", Anchor3 = "##O|#P$tO|A#?P#AO}jP#7#hP+#OutP)A#oP+UOu7P)U#pP+UOu7P)K$)P&7OzUP%#$1O}7P#jO}U$8Oy`P'`O{K$COuUP,#Oxt$GOttP,`OxK$YOvjP*AOy#$rOytP&tOzK$xO{#P%jO{A%#O|7P$`O|K" },
 		length = 3.0,
 		fps = 60,
 		marks = {},
@@ -153,11 +141,7 @@ local clips: { [string]: any } = {
 		root = "##P##OxKP###fP##OxKP###jP##OxUP$K#oP##OxtP)U#uP##OyKP3j$.P##O|KPc`$5P##O}APq`$;P##O}jPyt$AP##P##P|t$GP##P##PzK$NP##P##Pr7$VP##P##Pct$hP##P##P>-$oP##P##P0t$wP##P##P&A%#P##P##P##",
 	},
 	roar = {
-		at = {
-			Anchor1 = "##P##P##P###1P$jO|AO}U#PP0`OqjOy7#^P4AOnKOwK#_P4KOnAOwA$VP4jOn-Ow7$cP1`OpjOx`%$P$AO|jO}`%/O}jP#7P##",
-			Anchor2 = "##P##P##P###,P%#P$jO|t#2P&jP&AO|##OP&KP&KO|j#WP'7P'7O|U#`P(`P(`O|7#tP+`P+KO{-$ZP*`P*UO{K$aP*KP*-O{K$fP)tP)UO{K%#P$`P$UO}-%)P#UP#KO}j%/P##P##P##",
-			Anchor3 = "##P##P##P###.OyjP&jOzU#3OwtP(`Oy##4Ow`P(tOxt#9OwUP)-Oy##EOy#P(7Oz`#LOyAP(-O{7#QOy#P(UO{7#TOxUP)-O{##[OvtP*tOzA#gOsUP.AOxA#kOqjP0-Ow7#tOp`P1-OvK$6Or`P/7Owj$YOr7P/UOwK$cOrKP/7Ovt$gOrjP.`Ovj$tOutP+-Ow`${OxKP(AOyK%(O{KP%KO{j%/O}7P#jO}A",
-		},
+		at = { Anchor1 = "##P##P##P###1P$jO|AO}U#PP0`OqjOy7#^P4AOnKOwK#_P4KOnAOwA$VP4jOn-Ow7$cP1`OpjOx`%$P$AO|jO}`%/O}jP#7P##", Anchor2 = "##P##P##P###,P%#P$jO|t#2P&jP&AO|##OP&KP&KO|j#WP'7P'7O|U#`P(`P(`O|7#tP+`P+KO{-$ZP*`P*UO{K$aP*KP*-O{K$fP)tP)UO{K%#P$`P$UO}-%)P#UP#KO}j%/P##P##P##", Anchor3 = "##P##P##P###.OyjP&jOzU#3OwtP(`Oy##4Ow`P(tOxt#9OwUP)-Oy##EOy#P(7Oz`#LOyAP(-O{7#QOy#P(UO{7#TOxUP)-O{##[OvtP*tOzA#gOsUP.AOxA#kOqjP0-Ow7#tOp`P1-OvK$6Or`P/7Owj$YOr7P/UOwK$cOrKP/7Ovt$gOrjP.`Ovj$tOutP+-Ow`${OxKP(AOyK%(O{KP%KO{j%/O}7P#jO}A" },
 		length = 3.2,
 		fps = 60,
 		marks = { own = 0.0, cry1 = 1.05 },
@@ -202,11 +186,7 @@ local clips: { [string]: any } = {
 		root = "##P##P##P###)P##P##P%j#0P##P##P/7#9P##P##PB7#JP##P##Po##RP##P##Q&7#ZP##P##Q37#_P##P##Q6j#cP##P##Q8-$VP##P##Q8-$ZP##P##Q67$`P##P##Q/#$fP##P##P{t$xP##P##PBj%#P##P##P2U%)P##P##P'7%/P##P##P##",
 	},
 	walk = {
-		at = {
-			Anchor1 = "##O(KP^jP:`#1Ol#P07P*##<P2tOrAOvt#EP9`On#OsU#FP97OnKOsj#PP*`Oy-Oz`#QP+jOxAOz7#XP97OntOu`#fP]tON-OnU#gP_tOL#OnU#nPf7OCAOpj#tP`UOG#Ot`#vP[jOJ7Ov#$$PFAO^KOzU$&PB#Ob7O{7$+P:7OhtO|-$-P8`Oj-O|A$1P8KOi`O|7$4P:KOg#O|#$?PH`OS#OyA$DPL7OM-Ox#$JPKKOLKOw#$KPJUOMKOvt$PPC-OVKOw`$UP5tOgjOz#$VP2UOktOz`$[OyAP(7P$#$]OtUP-KP%-$cORUPN7P,-$fOLtPSUP--$iOItPVUP-K$lOIAPWKP--$yOR-POjP)`%#OPKPP`P)A%$OOAPQUP)K%'OJ7PUAP*#%0O.jPhUP.A%4N|#PoAP1K%:Nn#Ps7P6j%;NltPs#P7U%@NnKPn7P:j%ANp7Pl`P;7%GO(KP^jP:`",
-			Anchor2 = "##Oj7OjtP/j#0OujOsjP)t#1OvjOu#P)-#8P#`P#tO}K#;P'`P)`OyK#?P.#P3KOrj#DP7UPBKOh##GP>-PLAO`7#PPRjPj7ODA#QPRUPj-OD7#WPKtPb`OIj#ZPF7PZ-OP##cP57P@KOf-#fP/tP7jOm-#hP-#P3#Opt#mP)AP,KOv##uP.tP2#Oot$#PCKPAjO[j$)PRKPH-ORA$*PTUPH`OQU$/P[`PI#OQ`$4P[UPF#OWt$5PZ`PE#OYj$9PT-P@7Oc#$BP;`P1KOtU$EP2-P+jOy#$NOt`OxUP%#$OOr`OwKP%7$SOktOs`P%j$XOg-Oq7P%`$^Of7Oq7P%-$cOh7OrjP$U$hOVAOi7P%`$kOJ-OaAP&j$nO<tOW-P(7$vNwAO;7P.K$wNt-O7tP/K$}Nh#O)#P6A%$Ng#O&KP8U%*NltO'KP>A%-NtAO,UP@#%<OOUOV`P97%=ORjOY-P87%AO_#ObUP4A%GOj7OjtP/j",
-			Anchor3 = "##OpjP+AOjt#*Oq#P)jOoK#-OrjP(UOrj#4Oy-P%AOz7#;P(KO{KP&-#<P)tOzjP&t#CP37OvAP)`#IP8jOs`P)j#OP;tOr7P(`#PP=AOqKP(`#QP@tOoKP)-#UPQUOe`P*`#XP``O[#P+U#]Pt-OKKP,##dQ7#O-KP,##eQ:AO)KP+t#jQE7Nt-P,K#nQFtNmjP-j#oQF7Nm7P.A#sQ@#No`P0`#tQ=UNqAP1A#xQ0`N{UP3j#yQ,tO#jP4A$$PmjO;#P5U$+PM7OV`P2K$,PI-OZ7P1`$2P47OmKP+`$6P*AOvUP'A$AOutP-#OvU$KOm-P;tOhj$LOlAP=UOg#$WObAPSKOMK$cOYtPgUO/7$gOaUP`AO7K$jOgAPVtOAt$lOkAPOtOJA$qOu#P;KOcK$vO}#P%jO{#$yP%tOuKP,#${P(#Oo7P2`%%P+UOetP=`%&P,#Oe-P>t%*P,jOe`P@-%.P,#Oj`P<A%/P+UOlAP:j%6P&7Oy-P+#%<OzjP&KOw7%=Oy`P'KOu-%BOtAP*KOmA%GOpjP+AOjt",
-		},
+		at = { Anchor1 = "##O(KP^jP:`#1Ol#P07P*##<P2tOrAOvt#EP9`On#OsU#FP97OnKOsj#PP*`Oy-Oz`#QP+jOxAOz7#XP97OntOu`#fP]tON-OnU#gP_tOL#OnU#nPf7OCAOpj#tP`UOG#Ot`#vP[jOJ7Ov#$$PFAO^KOzU$&PB#Ob7O{7$+P:7OhtO|-$-P8`Oj-O|A$1P8KOi`O|7$4P:KOg#O|#$?PH`OS#OyA$DPL7OM-Ox#$JPKKOLKOw#$KPJUOMKOvt$PPC-OVKOw`$UP5tOgjOz#$VP2UOktOz`$[OyAP(7P$#$]OtUP-KP%-$cORUPN7P,-$fOLtPSUP--$iOItPVUP-K$lOIAPWKP--$yOR-POjP)`%#OPKPP`P)A%$OOAPQUP)K%'OJ7PUAP*#%0O.jPhUP.A%4N|#PoAP1K%:Nn#Ps7P6j%;NltPs#P7U%@NnKPn7P:j%ANp7Pl`P;7%GO(KP^jP:`", Anchor2 = "##Oj7OjtP/j#0OujOsjP)t#1OvjOu#P)-#8P#`P#tO}K#;P'`P)`OyK#?P.#P3KOrj#DP7UPBKOh##GP>-PLAO`7#PPRjPj7ODA#QPRUPj-OD7#WPKtPb`OIj#ZPF7PZ-OP##cP57P@KOf-#fP/tP7jOm-#hP-#P3#Opt#mP)AP,KOv##uP.tP2#Oot$#PCKPAjO[j$)PRKPH-ORA$*PTUPH`OQU$/P[`PI#OQ`$4P[UPF#OWt$5PZ`PE#OYj$9PT-P@7Oc#$BP;`P1KOtU$EP2-P+jOy#$NOt`OxUP%#$OOr`OwKP%7$SOktOs`P%j$XOg-Oq7P%`$^Of7Oq7P%-$cOh7OrjP$U$hOVAOi7P%`$kOJ-OaAP&j$nO<tOW-P(7$vNwAO;7P.K$wNt-O7tP/K$}Nh#O)#P6A%$Ng#O&KP8U%*NltO'KP>A%-NtAO,UP@#%<OOUOV`P97%=ORjOY-P87%AO_#ObUP4A%GOj7OjtP/j", Anchor3 = "##OpjP+AOjt#*Oq#P)jOoK#-OrjP(UOrj#4Oy-P%AOz7#;P(KO{KP&-#<P)tOzjP&t#CP37OvAP)`#IP8jOs`P)j#OP;tOr7P(`#PP=AOqKP(`#QP@tOoKP)-#UPQUOe`P*`#XP``O[#P+U#]Pt-OKKP,##dQ7#O-KP,##eQ:AO)KP+t#jQE7Nt-P,K#nQFtNmjP-j#oQF7Nm7P.A#sQ@#No`P0`#tQ=UNqAP1A#xQ0`N{UP3j#yQ,tO#jP4A$$PmjO;#P5U$+PM7OV`P2K$,PI-OZ7P1`$2P47OmKP+`$6P*AOvUP'A$AOutP-#OvU$KOm-P;tOhj$LOlAP=UOg#$WObAPSKOMK$cOYtPgUO/7$gOaUP`AO7K$jOgAPVtOAt$lOkAPOtOJA$qOu#P;KOcK$vO}#P%jO{#$yP%tOuKP,#${P(#Oo7P2`%%P+UOetP=`%&P,#Oe-P>t%*P,jOe`P@-%.P,#Oj`P<A%/P+UOlAP:j%6P&7Oy-P+#%<OzjP&KOw7%=Oy`P'KOu-%BOtAP*KOmA%GOpjP+AOjt" },
 		length = 3.6,
 		fps = 60,
 		marks = { step1 = 1.5167, step2 = 3.3167, stride = 6.0 },
@@ -253,11 +233,7 @@ local clips: { [string]: any } = {
 		root = "##PZUOKAOWU#&PS`OYtOdt#,PDtOzjP$`#0P:AP0tP6U#6P*-P?jPO-#9O|tPC-PYU#;OwKPC-P``#=Or#PA-Pet#@OijP:`Pl##BOdKP4-Po##EO[`P'#PqK#GOVUOwAPqj#JOO7OdKPpA#LOJKOU7Pn##OOCjO=jPhj#POAUO8APfU#SO;KO9KP^U#UO7UO=APW7#WO4#OCAPP-#[O-KOTjP@A#bO%tOu`P%t#fN}7P-7Ont#jNzjP8jO]`#lNz-P;7OT`#nNy`P;-OM7#pNyUP8KOFK#sNz#P07O=`#uNz`P(7O8t#xN|AOt`O3A#|O$`O_-O/U$$O'tOO#O/K$'O+jOB`O1`$*O07O:jO67$,O3UO8AO:K$.O77O8KO?U$0O;#O;-OEU$2O?#O@-OL7$6OGjOOtO[U$?O^jP$UP)-$DOl#P8`P?-$HOvtPCKPO-$LP&tPFtP]`$OP/#PDUPet$QP4KP@UPj7$TP<UP7APo#$WPDAP*-PqK$YPIKOzAPqj$]PPjOg7PpA$`PWjOPAPlU$cP_KO8APfU$ePcUO8KPaK$gPgUO;-PZK$kPnjOG-PLA$oPu#OYtP<-$uP|7OzjO|A$yQ$UP0tOjK${Q%`P6`Oat$}Q&UP:AOX`%$Q'7P;KOPt%&Q'KP:-OIj%(Q'AP67OCA%*Q'#P07O=`%,Q&AP(7O8t%/Q$`Ot`O3A%2P}AOdUO0-%5PzAOSjO/7%8PvUOFAO0`%:PsjO?KO3#%=Po-O97O87%@PijO8UO?U%CPd#O=AOHj%GPZUOKAOWU",
 	},
 	walk_back = {
-		at = {
-			Anchor1 = "##O7-PStP=t#/OjAP1AP+j#0On#P.jP*7#8P'`OzUO{j#9P)-OyUO{7#EP+AOx7OzA#ROx#P&jP%7#VOytP%UP$A#XO|AP$-P#U#_P-`OvjO{##oPZtOO-OsK#uPcKOF-OsK#wPd#OE#Os`#zPc#OE7OtA#}P`-OGKOu-$,PMAOW7Owj$1PD`O_tOxt$7P>tOd`OyK$8P>UOdjOyK$?PA#Oa#OxU$MPP-OJ`OtU$NPPUOI`OtA$VPMAOKAOu#$eP*`Ou7O|U$qOR`PO#P(`$rOO7PR7P(t$vOFAPZjP)-$zOA`P`AP(j%$OA`P`tP't%.OK7PW7P&U%6ON-PSAP'#%7OM`PS`P'-%>OCjPZAP)t%GO,7Pi-P1j%JO$`Pl7P5A%QNujPm-P=A%RNuUPlKP>A%XN|-PdjPAA%YO#KPbtPAA%`O7-PStP=t",
-			Anchor2 = "##O|AO|AP#t#2P%-P%`O|K#8P(KP*7OyK#=P-jP27Ot##HP9KPDKOdj#RPC-PS#OS##WP@7POjOTA#ZP<tPKKOWj#bP2AP<-Oft#hP)-P-7Ot`#mP#KP#jO}A#rO|-O{#P%`#uO|tO|AP$U#vO}UO}AP#U$#P/tP3-Onj$$P2UP5tOl#$+PI`PIAOVK$1P`jPUAOHj$2Pd-PV`OGA$6PojPZ-ODA$8Pt#PZ`OD`$;Px#PZAOG-$=PxjPYAOIt$APv#PUKOQ`$FPk-PMjO^K$GPh-PKtO`j$OPK7P;#Oq#$VP4UP-AOyU$WP1tP+`OzK$_P#UP#AO}t$eOptOvtP%-$fOo#OutP%A$kOg-Or#P&A$rO^jOn7P'A$wON7Oe`P)`${O?KO[UP,-$|O;UOY#P,j%-NkKO5#P6`%/NfUO/KP8K%7N_-N|tP>7%8N_`N|UP>`%@No`O)UP@#%SOajOf#P.t%TOe-OhjP-`%YOs#Ot-P(7%`O|AO|AP#t",
-			Anchor3 = "##OSUP<KOH`#(OS`P9tOPK#+OVAP7UOW-#-OY#P5`O[j#5Oi-P-7Ont#9Oq-P)-Ou`#=OxKP%UOzj#GP2UOvtP)`#RPI-OlUP.j#VPWAOdtP1K#[Pl`OW-P4A#dQ3-O;KP7##iQDAO(UP7-#nQMUNt`P6-#qQKKNqjP4j#xQGUNltP3t#yQG-NlAP4##|Q@-NpKP3t$#Q8tNujP3`$'Q'jO)#P2t$*Pt-O5UP2#$2PJAOYKP--$9P+tOu`P&#$?OuAP+`Oz7$BOojP1jOw#$FOkKP7KOsA$MOhtP=-On#$TOgKPB#Oh#$_ObKPMAOW`$eOcAPO7OQU$qOf`POUOFt$rOg`PNAOGj$yOqtP>jOZ#$zOsKP;tO^`%$Oz`P,#Ort%)P%`Ov#P,`%/P+-OdAP@t%5P.AOZ#PKK%8P/#OYjPLA%:P/#O[7PK-%@P,UOgUP?j%AP+jOj-P<j%IO|7P%tOyU%KOxKP+#Oq7%NOrAP1UOe-%ROiUP7tOV-%SOgAP9-OS7%YOZKP<tOH#%`OSUP<KOH`",
-		},
+		at = { Anchor1 = "##O7-PStP=t#/OjAP1AP+j#0On#P.jP*7#8P'`OzUO{j#9P)-OyUO{7#EP+AOx7OzA#ROx#P&jP%7#VOytP%UP$A#XO|AP$-P#U#_P-`OvjO{##oPZtOO-OsK#uPcKOF-OsK#wPd#OE#Os`#zPc#OE7OtA#}P`-OGKOu-$,PMAOW7Owj$1PD`O_tOxt$7P>tOd`OyK$8P>UOdjOyK$?PA#Oa#OxU$MPP-OJ`OtU$NPPUOI`OtA$VPMAOKAOu#$eP*`Ou7O|U$qOR`PO#P(`$rOO7PR7P(t$vOFAPZjP)-$zOA`P`AP(j%$OA`P`tP't%.OK7PW7P&U%6ON-PSAP'#%7OM`PS`P'-%>OCjPZAP)t%GO,7Pi-P1j%JO$`Pl7P5A%QNujPm-P=A%RNuUPlKP>A%XN|-PdjPAA%YO#KPbtPAA%`O7-PStP=t", Anchor2 = "##O|AO|AP#t#2P%-P%`O|K#8P(KP*7OyK#=P-jP27Ot##HP9KPDKOdj#RPC-PS#OS##WP@7POjOTA#ZP<tPKKOWj#bP2AP<-Oft#hP)-P-7Ot`#mP#KP#jO}A#rO|-O{#P%`#uO|tO|AP$U#vO}UO}AP#U$#P/tP3-Onj$$P2UP5tOl#$+PI`PIAOVK$1P`jPUAOHj$2Pd-PV`OGA$6PojPZ-ODA$8Pt#PZ`OD`$;Px#PZAOG-$=PxjPYAOIt$APv#PUKOQ`$FPk-PMjO^K$GPh-PKtO`j$OPK7P;#Oq#$VP4UP-AOyU$WP1tP+`OzK$_P#UP#AO}t$eOptOvtP%-$fOo#OutP%A$kOg-Or#P&A$rO^jOn7P'A$wON7Oe`P)`${O?KO[UP,-$|O;UOY#P,j%-NkKO5#P6`%/NfUO/KP8K%7N_-N|tP>7%8N_`N|UP>`%@No`O)UP@#%SOajOf#P.t%TOe-OhjP-`%YOs#Ot-P(7%`O|AO|AP#t", Anchor3 = "##OSUP<KOH`#(OS`P9tOPK#+OVAP7UOW-#-OY#P5`O[j#5Oi-P-7Ont#9Oq-P)-Ou`#=OxKP%UOzj#GP2UOvtP)`#RPI-OlUP.j#VPWAOdtP1K#[Pl`OW-P4A#dQ3-O;KP7##iQDAO(UP7-#nQMUNt`P6-#qQKKNqjP4j#xQGUNltP3t#yQG-NlAP4##|Q@-NpKP3t$#Q8tNujP3`$'Q'jO)#P2t$*Pt-O5UP2#$2PJAOYKP--$9P+tOu`P&#$?OuAP+`Oz7$BOojP1jOw#$FOkKP7KOsA$MOhtP=-On#$TOgKPB#Oh#$_ObKPMAOW`$eOcAPO7OQU$qOf`POUOFt$rOg`PNAOGj$yOqtP>jOZ#$zOsKP;tO^`%$Oz`P,#Ort%)P%`Ov#P,`%/P+-OdAP@t%5P.AOZ#PKK%8P/#OYjPLA%:P/#O[7PK-%@P,UOgUP?j%AP+jOj-P<j%IO|7P%tOyU%KOxKP+#Oq7%NOrAP1UOe-%ROiUP7tOV-%SOgAP9-OS7%YOZKP<tOH#%`OSUP<KOH`" },
 		length = 4.0,
 		fps = 60,
 		marks = { step1 = 1.6, step2 = 3.6, stride = 4.4 },
@@ -304,11 +280,7 @@ local clips: { [string]: any } = {
 		root = "##PZUOKAPHK#&PTAOXAPR`#*PK`Ol`P_K#-PDtOzjPfU#0P=jP,#Pl##3P6`P57Poj#5P1jP9-Pq-#9P'tP;7PqU#;P##P9-PpK#>OvUP2UPm7#AOo7P(7Ph-#FOc7OujP[-#KOVUOa`PKA#ROGUO<-P0j#VO?`O8-O{U#ZO8KO<-OkK#_O2-OGUO[-#dO+7O^-OJ7#jO$jOzjO:K#mN}KP,#O5##pN{`P57O17#sNzAP:KO/K#uNytP;KO/7#wNyUP:KO/t#zNy`P57O2U#|Nz-P/KO5A$$N{-P$-O:t$*O$#ObtOJj$0O*#OGUO``$4O/-O<-Op7$8O57O8-P%K$<O<#O<-P5U$@OCUOGUPDt$DOK`OXAPR`$JOXtOv7PdA$MO`jP(7PjA$POh#P2UPn`$SOo7P9-Pq-$UOt-P;7Pqj$WOy-P;7PqU$ZP%KP7KPoU$_P/AP,7Pj#$dP;KO{`P^t$gPBUOq7PU7$jPIKOdAPKA$mPP-OT7P@A$qPXKO=7P0j$rPZUO:KP,j$uPaAO8-O{U$yPhUO<-OkK$}PntOGUO[-%'PujO^-OJ7%-P|7OzjO:K%0Q#UP,#O5#%3Q%AP57O17%6Q&`P:KO/K%8Q'-P;KO/7%<Q'KP7KO1K%>Q'-P2UO3j%AQ&AP(7O8t%EQ$7OqKOB-%KPzAOSjOT`%NPw#OGUO``%QPs7O>AOl7%UPmKO8AO|A%XPhUO97P-U%[Pc7O>AP9K%`PZUOKAPHK",
 	},
 	turn_left = {
-		at = {
-			Anchor1 = "##OsAP,KP$j#,OsjP,7P$`#-OsAP,`P$j#>Og7P7AP&t#@Og7P7AP&t#OOntP0jP%U#POo-P0UP%U#cOl-P2`P&##vO{-P%UP#K$,Ox-P(#P$#$=P$jO|KO}`$>P$`O|UO}j$OOsAP,7P$j$POs#P,UP$j$YOsAP,KP$j",
-			Anchor2 = "##OhtOlUP)t#.O_UOe#P,##:OaUOgAP+7#AOajOgKP+U#OO^`Od#P-`#PO^tOd7P-`#WOcAOgjP,K#bOjUOn-P)j#tOh7OkjP)t#uOhKOktP)j$#On-OpjP't$,Ot#OujP&-$.OtAOv#P&-$;Op#Or#P't$COp-Or-P(#$NOqtOstP'A$YOhtOlUP)t",
-			Anchor3 = "##OsAP.jOnU#1OvKP,AOqA#7Ou`P-UOoA#=Ou-P.AOmt#EOujP-AOo`#NOvAP,7Oq`#QOuUP,tOq##ZOq#P17OkK#bOn`P37Ohj#cOn`P37Ohj#iOptP1-OkU#rOw7P*UOt##xOz-P'UOwt#|OztP&`Oy#$*O{UP%jOz#$2O}7P#tO|j$:P#UO}AP#t$@O}#P$-O|U$JOujP+`OrU$OOrtP.`OnU$QOrAP/7Omj$YOsAP.jOnU",
-		},
+		at = { Anchor1 = "##OsAP,KP$j#,OsjP,7P$`#-OsAP,`P$j#>Og7P7AP&t#@Og7P7AP&t#OOntP0jP%U#POo-P0UP%U#cOl-P2`P&##vO{-P%UP#K$,Ox-P(#P$#$=P$jO|KO}`$>P$`O|UO}j$OOsAP,7P$j$POs#P,UP$j$YOsAP,KP$j", Anchor2 = "##OhtOlUP)t#.O_UOe#P,##:OaUOgAP+7#AOajOgKP+U#OO^`Od#P-`#PO^tOd7P-`#WOcAOgjP,K#bOjUOn-P)j#tOh7OkjP)t#uOhKOktP)j$#On-OpjP't$,Ot#OujP&-$.OtAOv#P&-$;Op#Or#P't$COp-Or-P(#$NOqtOstP'A$YOhtOlUP)t", Anchor3 = "##OsAP.jOnU#1OvKP,AOqA#7Ou`P-UOoA#=Ou-P.AOmt#EOujP-AOo`#NOvAP,7Oq`#QOuUP,tOq##ZOq#P17OkK#bOn`P37Ohj#cOn`P37Ohj#iOptP1-OkU#rOw7P*UOt##xOz-P'UOwt#|OztP&`Oy#$*O{UP%jOz#$2O}7P#tO|j$:P#UO}AP#t$@O}#P$-O|U$JOujP+`OrU$OOrtP.`OnU$QOrAP/7Omj$YOsAP.jOnU" },
 		length = 2.4,
 		fps = 60,
 		marks = {},
@@ -352,11 +324,7 @@ local clips: { [string]: any } = {
 		root = "##P##OrtP###)P'AOy`P###-P*#OzUP###1P,UOwtP###:P1-OltP###@P2tOkUP###DP3UOo#P###KP3KOwtP###PP2KOz`P###TP1-OxtP###^P,UOmtP###bP*#Ok7P###gP&UOltP###pO{-OwtP###uOw`Oz`P###zOtKOwtP##$(OotOltP##$.On-OkUP##$2OmKOo#P##$9OmUOwtP##$=OnAOzUP##$BOotOxtP##$KOtKOmtP##$OOw#Ok7P##$SOy`Ol-P##$YP##OrtP##",
 	},
 	turn_right = {
-		at = {
-			Anchor1 = "##P#KO}UO}t#-P*tOw#O{`#>P(7OyUO|K#@P(`Oy-O|A#PP/AOs-OzA#bP#KO}UO}t#cP#-O}tP###uP#UO}UO}t$,OrKP-AP&U$-OrAP-KP&U$=OyjP&tP$A$>Oz#P&`P$7$OOw-P)-P%-$YP#KO}UO}t",
-			Anchor2 = "##P5KP4tOnA#-P5jP5AOn`#6P;KP:`Oj-#?P>tP>#Of`#@P>jP>#Ofj#OP7`P8-OkU#PP7KP8#Ok`#WP87P8UOjj#cP:-P9`Oi`#uP0AP/`OsK#vP0-P/KOsU$&P27P1#Or-$,P2jP1KOqU$-P2UP1AOq`$=P,#P+`OvA$FP/KP/-Os#$OP5#P4KOn-$YP5KP4tOnA",
-			Anchor3 = "##P8AOl#P*A#2P=AOgAP-t#>P=AOgjP.`#GPC7ObjP0U#OPG7O_KP0t#XPC#OcKP.##cP:-Ok#P*`#dP9KOkUP*K#lP77OljP*7#xP47OnjP*A$%P/-OsAP(`$*P-AOttP't$+P-AOttP't$1P/7Os7P(`$7P3`OoAP*A$>P7KOl-P+-$AP7jOl#P*t$KP4jOo-P)#$OP4-OojP(`$RP4UOoAP(j$YP8AOl#P*A",
-		},
+		at = { Anchor1 = "##P#KO}UO}t#-P*tOw#O{`#>P(7OyUO|K#@P(`Oy-O|A#PP/AOs-OzA#bP#KO}UO}t#cP#-O}tP###uP#UO}UO}t$,OrKP-AP&U$-OrAP-KP&U$=OyjP&tP$A$>Oz#P&`P$7$OOw-P)-P%-$YP#KO}UO}t", Anchor2 = "##P5KP4tOnA#-P5jP5AOn`#6P;KP:`Oj-#?P>tP>#Of`#@P>jP>#Ofj#OP7`P8-OkU#PP7KP8#Ok`#WP87P8UOjj#cP:-P9`Oi`#uP0AP/`OsK#vP0-P/KOsU$&P27P1#Or-$,P2jP1KOqU$-P2UP1AOq`$=P,#P+`OvA$FP/KP/-Os#$OP5#P4KOn-$YP5KP4tOnA", Anchor3 = "##P8AOl#P*A#2P=AOgAP-t#>P=AOgjP.`#GPC7ObjP0U#OPG7O_KP0t#XPC#OcKP.##cP:-Ok#P*`#dP9KOkUP*K#lP77OljP*7#xP47OnjP*A$%P/-OsAP(`$*P-AOttP't$+P-AOttP't$1P/7Os7P(`$7P3`OoAP*A$>P7KOl-P+-$AP7jOl#P*t$KP4jOo-P)#$OP4-OojP(`$RP4UOoAP(j$YP8AOl#P*A" },
 		length = 2.4,
 		fps = 60,
 		marks = {},
@@ -400,11 +368,7 @@ local clips: { [string]: any } = {
 		root = "##P##OrtP###)Oy`Oy`P###-Ow#OzUP###1OtKOwtP###:OotOltP###@On-OkUP###DOmKOo#P###KOmUOwtP###POnUOz`P###TOotOxtP###^OtKOmtP###bOw#Ok7P###gOzKOltP###pP%tOwtP###uP)AOz`P###zP,UOwtP##$(P1-OltP##$.P2tOkUP##$2P3UOo#P##$9P3KOwtP##$=P2`OzUP##$BP1-OxtP##$KP,UOmtP##$OP*#Ok7P##$SP'AOl-P##$YP##OrtP##",
 	},
 	alert = {
-		at = {
-			Anchor1 = "##P##P##P###2P$tO|AO}U#WP17Oq7Oy##xP5-Om`Ow#$(P3#OoUOx-$AP$jO|KO}U$MO}UP#KP#-",
-			Anchor2 = "##P##P##P###*P#AP#7O}t#2P$-P$#O}K#UP&UP&KO|j#aP&AP&AO|t#xP+tP+jO{##|P+tP+`O{#$'P+7P+#O{7$0P)AP)#O{U$CP#UP#UO}`$MO}AO}KP#A",
-			Anchor3 = "##P##P##P###+O}KP#UO}U#5O{UP%AO|-#IOwAP)tOyU#WOx`P(tO{##`OxjP(jO{7#xOrKP/7Owt$#Or#P/`OwK$(OqtP/jOw#$+Or#P/UOv`$9OuAP+jOw-$@OxAP(UOy#$GO{7P%`O{K$MO|tP$-O}#",
-		},
+		at = { Anchor1 = "##P##P##P###2P$tO|AO}U#WP17Oq7Oy##xP5-Om`Ow#$(P3#OoUOx-$AP$jO|KO}U$MO}UP#KP#-", Anchor2 = "##P##P##P###*P#AP#7O}t#2P$-P$#O}K#UP&UP&KO|j#aP&AP&AO|t#xP+tP+jO{##|P+tP+`O{#$'P+7P+#O{7$0P)AP)#O{U$CP#UP#UO}`$MO}AO}KP#A", Anchor3 = "##P##P##P###+O}KP#UO}U#5O{UP%AO|-#IOwAP)tOyU#WOx`P(tO{##`OxjP(jO{7#xOrKP/7Owt$#Or#P/`OwK$(OqtP/jOw#$+Or#P/UOv`$9OuAP+jOw-$@OxAP(UOy#$GO{7P%`O{K$MO|tP$-O}#" },
 		length = 2.2,
 		fps = 60,
 		marks = {},

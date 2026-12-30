@@ -576,6 +576,39 @@ end
 
 ---------------------------------------------------------------- Q: skylark thrust
 
+-- a wide crescent of wind pressed nearly flat
+local function press(cf: CFrame, radius: number, thick: number, way: number, stay: number)
+	Fx.arc(cf * CFrame.Angles(rad(-82), 0, 0), {
+		radius = radius,
+		thick = thick,
+		from = -125 * way,
+		to = 125 * way,
+		body = JADE,
+		edge = PALE,
+		clear = 0.18,
+		texture = Fx.TEX.brush,
+		draw = 0.07,
+		stay = stay,
+	})
+end
+
+-- dust pulled along the floor the way the wind goes, from here to there
+local function drag(c: Context, from: number, to: number, count: number)
+	for i = 1, some(c, count) do
+		after(c, i * 0.025, function()
+			local z = from + (to - from) * i / count
+			local at = c.floor + c.cf.LookVector * z + c.cf.RightVector * between(-1.8, 1.8)
+			dust(c, at, 3.4, 4)
+		end)
+	end
+end
+
+-- what stands this far ahead is taken off its feet for a moment
+local function toss(c: Context, ahead: number, radius: number, height: number)
+	local HitReact = require(Client:WaitForChild("HitReact")) :: any
+	HitReact.lift(c.floor + c.cf.LookVector * ahead, radius, height)
+end
+
 function zephyrin.salute(c: Context)
 	glint(c, 0.13)
 end
@@ -618,6 +651,21 @@ end
 -- she is a bird for three frames: two long wings open from her shoulders
 function zephyrin.skylark(c: Context)
 	lance(c, 1.45, 2, 6)
+	local at = c.cf.Rotation + c.floor + Vector3.new(0, 2.2, 0)
+	for i = 1, 3 do
+		after(c, i * 0.04, function()
+			local turn = CFrame.Angles(0, 0, rad(if i % 2 == 1 then 22 else -26))
+			press(
+				at * CFrame.new(0, i * 0.5 - 1, -3 - i * 4) * turn,
+				4 + i * 0.7,
+				2.2,
+				if i % 2 == 1 then 1 else -1,
+				0.16
+			)
+		end)
+	end
+	drag(c, -14, 8, 8)
+	toss(c, 3, 14, 1.8)
 	task.defer(function()
 		-- she lies flat in the air, her shoulders are an arm behind the fist
 		local back = c.cf.Rotation + (c.hand().Position + c.cf:VectorToWorldSpace(Vector3.new(-1.2, 1, 3)))
@@ -690,6 +738,14 @@ local TOUCHED = { { 1.8, 0.9 }, { 1.5, -1.6 }, { -1.3, -1.6 }, { -1.8, 0.8 }, { 
 -- every touch leaves a petal hanging where the point was, five of them make the flower
 function zephyrin.petal(c: Context)
 	lance(c, 0.8, if c.index % 2 == 1 then 1 else 0)
+	do
+		local way = if c.index % 2 == 1 then 1 else -1
+		local at = c.cf.Rotation + c.floor + Vector3.new(0, 1 + (c.index % 3) * 0.9, 0)
+		press(at * CFrame.new(0, 0, -6.5) * CFrame.Angles(0, 0, rad(way * 20)), 4.2, 1.7, way, 0.08)
+		drag(c, 2, 11, 2)
+		leaves(c, CFrame.new(c.floor + c.cf.LookVector * 7 + Vector3.new(0, 2, 0)) * c.cf.Rotation, 3, 4, 6)
+		toss(c, 7, 7, 0.8)
+	end
 	local flower = flowers[c.char]
 	if c.index == 1 or not flower then
 		if flower then
@@ -745,6 +801,11 @@ function zephyrin.bloom(c: Context)
 	local flower = flowers[c.char]
 	flowers[c.char] = nil
 	lance(c, 1.6, 2)
+	local low = c.cf.Rotation + c.floor + Vector3.new(0, 1.6, 0)
+	press(low * CFrame.new(0, 0, -7), 6.5, 3, 1, 0.2)
+	press(low * CFrame.new(0, 1.6, -7) * CFrame.Angles(0, 0, rad(-28)), 5, 2.2, -1, 0.16)
+	drag(c, 1, 14, 6)
+	toss(c, 7, 9, 2.2)
 	if flower then
 		for i, petal in flower.petals do
 			local anchor = petal.strip.anchor

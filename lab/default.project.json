@@ -32,6 +32,9 @@
       "Redroot": {
         "$path": "server/Redroot.server.luau"
       },
+      "Assayer": {
+        "$path": "server/Assayer.server.luau"
+      },
       "Warden": {
         "$path": "server/Warden.server.luau"
       },

@@ -8,6 +8,7 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Relic = require(ReplicatedStorage.Shared.Rules.Relic)
+local Gear = require(ReplicatedStorage.Shared.Rules.Gear)
 local MobService = require(script.Parent.MobService)
 local PlayerData = require(script.Parent.PlayerDataService)
 local StatusService = require(script.Parent.StatusService)
@@ -68,12 +69,22 @@ function RelicService.blow(
 	from: Vector3
 )
 	local kind, rank = carried(character)
-	if kind == "" then
+	local set = Gear.of(character.weapon.id)
+	if kind == "" and not (set and Gear.live(set.id)) then
 		return
 	end
 	local foe = against(player, model)
 	local count = Relic.chain(foe.chain, os.clock())
-	local does = Relic.blow(kind, rank, { count = count, ender = ender, heavy = ender or charged, unhurt = left >= 1 })
+	local blow = { count = count, ender = ender, heavy = ender or charged, unhurt = left >= 1 }
+	local does: Relic.Effects = if kind == "" then {} else Relic.blow(kind, rank, blow)
+	-- the set of a boss weapon works beside the relic it may carry, the stronger of the two where both do one thing
+	for trait, value in Gear.blow(character.weapon.id, blow) :: { [string]: number } do
+		(does :: any)[trait] = math.max((does :: any)[trait] or 0, value)
+	end
+	if does.root and os.clock() - foe.rooted >= Relic.ROOT_EVERY then
+		foe.rooted = os.clock()
+		MobService.shove(model, from, 0, does.root)
+	end
 	if does.bleed then
 		bleed(player, model, damage * does.bleed)
 	end

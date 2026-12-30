@@ -547,6 +547,19 @@ function terran.bash(c: Context)
 		grit(c, wing, 10, 58, 22)
 	end
 	shock(c, under(c, -0.2, -5.6).Position, 5 * far, 0.3)
+	-- the ground itself breaks: a split down the lane, stone teeth coming up on both sides of it, rubble over all of it
+	Fx.crackMark(under(c, -0.2, -9 * far), 15 * far, 9 * far, UMBER, 1.4)
+	for i = 1, many(c, 4) do
+		later(c, 0.02 + i * 0.035, function()
+			local z = -5 - i * 2.2 * far
+			for side = -1, 1, 2 do
+				local at = under(c, side * (1.4 + i * 0.7), z) * CFrame.Angles(0, rad(side * 20), rad(-side * 22))
+				menhir(c, at, 1.3 + i * 0.2, 1.6 + i * 0.45, 0, 0.55, i + side + 2)
+			end
+			local up = under(c, between(-1, 1), z) * CFrame.new(0, 0.3, 0) * CFrame.Angles(rad(75), 0, 0)
+			chips(c, up, 7, 6, 0.9, 40)
+		end)
+	end
 	crack(c, under(c, -0.2, -6), 2.4, 0.7)
 	for i = 1, 3 do
 		later(c, i * 0.03, function()

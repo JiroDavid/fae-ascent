@@ -259,7 +259,8 @@ local function look(dt: number)
 		line.OutlineTransparency = 1 - 0.75 * shown
 		line.OutlineColor = if model == now then RED else WHITE
 		-- the red comes in a moment after the grey, so it is seen
-		local fill = if model == now then 0.35 else 1
+		-- something as big as a boss keeps its own picture: the rim alone says it is the target
+		local fill = if model == now and not model:GetAttribute("BossMiddle") then 0.35 else 1
 		line.FillTransparency += math.clamp(fill - line.FillTransparency, -dt / 0.1, dt / 0.08)
 	end
 	local board, screen, bar = marker, hud, left

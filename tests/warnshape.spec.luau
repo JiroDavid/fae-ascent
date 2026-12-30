@@ -88,6 +88,10 @@ return {
 	["every part of an interior lies inside of its line"] = function()
 		for kind, mob in Mobs do
 			for id, attack in mob.attacks do
+				-- an opening that hurts nobody is never drawn
+				if #attack.hits == 0 and not attack.sweep then
+					continue
+				end
 				local travel = if attack.travel then 10 else 0
 				local loops = WarnShape.loops(attack, travel)
 				for _, face in WarnShape.faces(attack, travel) do

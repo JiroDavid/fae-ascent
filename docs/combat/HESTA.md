@@ -71,15 +71,15 @@ count 3`, Vent `circle radius 9`. Rush travel is not drawn into `root`.
 
 | Clip | Length | What |
 |---|---|---|
-| `idle` | 3.60, loop | rests on the hammer, breathes with the bellows |
+| `idle` | 3.60, loop | rests on the hammer, weight from leg to leg, searches, breathes with the bellows, lifts and drops the haft once a loop |
 | `turn` | 1.10 | steps round, the head stays behind |
 | `up` | 1.70 | notices: head first, hauls the hammer up |
 | `hit_light_front` | 0.35 | small flinch |
-| `overheated` | 2.40, loop | upright, head back, grate open |
+| `overheated` | 2.40, loop | helpless: knees buckled, chest open, head back, grate open, two heaves and one knee giving way |
 | `kneel` | 5.00 | posture broken, down by 0.42 (`down`), then breathes |
 | `rise` | 1.20 | up from the knee |
 | `pinned` | 1.00, loop | held in a finisher |
-| `death` | 3.60 | sinks over the hammer, fire out at 2.60 (`out`) |
+| `death` | 3.60 | sinks over the hammer, topples sideways at 2.60, fire out at the same mark (`out`) |
 | `roar` | 3.00 | hammer head into her own grate at 0.86, out hot at 1.74 (`heat`) |
 
 ## What needs code

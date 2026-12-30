@@ -1,7 +1,8 @@
 # Slagback (boss 9): timing
 
 Clips: `src/shared/Data/MobClips/slagback*.luau`, made by `art/mobs/clips_slagback.py`. Strips: `art/out/review/anim/slagback/`.
-Not in `Data/Mobs.luau` yet. Times are seconds from the start of the clip, distances are studs from its centre (the root).
+The fight is the `slagback` row of `Data/BossFights`, fought in the lab (`LabGoTo slagback`, ground and pillars in
+`lab/server/Slagback.server.luau`). Times are seconds from the start of the clip, distances are studs from its centre (the root).
 
 ## Attacks
 
@@ -13,7 +14,7 @@ except the radius, run length and range of slide, spit and flare, which are prop
 |---|---|---|---|---|---|---|---|---|---|---|
 | `attack_chomp` | 0.70 (glint 0.52) | 0.80 | 2.4 | 14 | front, 40 deg | 1.6 | yes | yes | yes | no |
 | `attack_club` | 1.23, late | 1.33 | 3.4 | 14 (tip peaks at 13, ball 1.3) | behind: tip sweeps 75 deg, hitbox 120 | 2.1 | no | yes | yes | yes, ball at 3 up |
-| `attack_roll` | 0.97 | 1.08, lands `thud1` 1.38 | 4.0 | 10 to each side of the root, full length | gathers to its left, goes right round to its right | 2.9 | no | no | out | no |
+| `attack_roll` | 0.97 | 1.08 and 1.38 (`thud1`) | 4.0 | 10 to each side of the root, full length | gathers to its left, goes right round to its right | 2.9 | no | no | out | no |
 | `attack_slide` | 1.17, drums 0.38 0.72 0.93 1.10 | runs `trail_on` 1.20 to `trail_off` 2.20 | 4.0 | run 30, radius 6 (proposed) | straight ahead | 1.8 | no | no | sideways | no |
 | `attack_spit` | 0.92 | 1.02, 1.38, 1.76 (lobs leave the mouth) | 3.2 | 15 to 60 (proposed) | aimed lobs | 1.4 | no | yes | keep moving | no |
 | `attack_flare` | 1.15, heat 0.20 0.60 0.95 | 1.27 | 4.2 | radius 16 (proposed) | all round | 2.9, cooling from 1.70 | no | yes | out | no |
@@ -24,6 +25,9 @@ Club and double club: only from behind and the flanks. Bearing is measured from 
 when the target is more than 110 degrees off (either side); the hit area is the sector 120 degrees off and further, out to 14.
 Never pick them for a player in front: the wind up is small from there and the tail cannot reach him. A player in front
 gets chomp, spit, slide or flare, and the server may turn first.
+
+In the roll nothing sinks more than 0.8 into the floor, so for about 0.2 s the body rides up on a pick handle or the
+plate tips. The first blow is the ground he turns on, the second the ground he lands on, both to his right.
 
 The slide has no travel in the clip, the server moves it. The roll is one full turn inside the clip: from 1.8 studs left of
 the root it lands 6 studs to the right of it at `thud1` (a dust mark), stays there as the window until 2.45, then lumbers

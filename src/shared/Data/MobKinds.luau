@@ -5,6 +5,7 @@ return {
 	"antler_king",
 	"assayer",
 	"assayer_witness",
+	"assayer_witness_cracked",
 	"aurel",
 	"band_captain",
 	"bristle_boar",

@@ -104,7 +104,8 @@ local function arrange()
 	local view = Theme.view()
 	local top = HudLayout.top(view.X, view.Y, {
 		boss = fighting,
-		step = stepOn,
+		-- a first step waits out a boss fight
+		step = stepOn and not fighting,
 		-- one thing to do at a time: a boss and a first step take the place of the objective
 		goal = goalText.Text ~= "" and not stepOn and not fighting,
 		line = showing,

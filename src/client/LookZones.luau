@@ -584,18 +584,40 @@ LookZones.ASTER = {
 	motes = rgb(255, 226, 150),
 } :: Zone
 
+-- points round an oval at height y about x, z
+local function ring(x: number, y: number, z: number, a: number, b: number, n: number): { { number } }
+	local out = {}
+	for i = 1, n do
+		local t = (i - 0.5) / n * 2 * math.pi
+		table.insert(out, { x + a * math.cos(t), y, z + b * math.sin(t) })
+	end
+	return out
+end
+
 -- a place with its own hour and air while the camera is inside it, laid over the zone and weather look (LookBlend.place).
 -- A part tagged "LookPlace" with the attribute Look naming one of these marks where: its size is the box
 LookZones.PLACES = {
 	-- the Warden's post: a hazy amber evening, a low warm sun and cool shadow, little bloom
 	Warden = {
 		clock = 17.0,
+		-- eight faint lamps at hip height round the rim, shining level toward the middle: a standing body takes them full
+		-- on, the floor only at a graze
+		fill = {
+			colour = rgb(255, 214, 178),
+			brightness = 0.9,
+			range = 60,
+			angle = 100,
+			at = ring(0, -20, 10, 46, 42, 8),
+			toward = { { 0, -20, 10 } },
+		},
 		look = {
-			Brightness = 2.5,
-			ExposureCompensation = -0.08,
+			Brightness = 1.9,
+			ExposureCompensation = -0.1,
 			ShadowSoftness = 0.2,
-			Ambient = rgb(84, 88, 108),
-			OutdoorAmbient = rgb(124, 126, 148),
+			Ambient = rgb(138, 126, 136),
+			EnvironmentDiffuseScale = 0.4,
+			EnvironmentSpecularScale = 0.5,
+			OutdoorAmbient = rgb(162, 148, 158),
 			ColorShift_Top = rgb(255, 184, 112),
 			ColorShift_Bottom = rgb(30, 34, 58),
 			AirDensity = 0.37,
@@ -610,7 +632,7 @@ LookZones.PLACES = {
 			BloomIntensity = 0.18,
 			BloomSize = 18,
 			BloomThreshold = 2.1,
-			Contrast = 0.12,
+			Contrast = 0.07,
 			Saturation = -0.16,
 			Tint = rgb(255, 236, 212),
 			RaysIntensity = 0.04,
@@ -620,12 +642,27 @@ LookZones.PLACES = {
 	-- the infected forest: a sick, cold afternoon; the red is left to the mound's own light
 	Redroot = {
 		clock = 15.6,
+		-- the same at the clearing and the three glades (Data/RedrootSample), cool and fainter
+		fill = {
+			colour = rgb(196, 220, 228),
+			brightness = 0.55,
+			range = 30,
+			angle = 100,
+			groups = {
+				{ 8, -25, 8, 17 },
+				{ 53, -25, 6, 12 },
+				{ -37, -25, 18, 12 },
+				{ 33, -25, -31, 12 },
+			},
+		},
 		look = {
-			Brightness = 1.9,
-			ExposureCompensation = -0.12,
+			Brightness = 2.1,
+			ExposureCompensation = 0.42,
 			ShadowSoftness = 0.25,
-			Ambient = rgb(72, 82, 88),
-			OutdoorAmbient = rgb(104, 122, 128),
+			Ambient = rgb(122, 128, 132),
+			EnvironmentDiffuseScale = 0.4,
+			EnvironmentSpecularScale = 0.5,
+			OutdoorAmbient = rgb(134, 150, 156),
 			ColorShift_Top = rgb(188, 208, 196),
 			ColorShift_Bottom = rgb(36, 22, 26),
 			AirDensity = 0.39,
@@ -640,7 +677,7 @@ LookZones.PLACES = {
 			BloomIntensity = 0.2,
 			BloomSize = 16,
 			BloomThreshold = 2,
-			Contrast = 0.14,
+			Contrast = 0.08,
 			Saturation = -0.12,
 			Tint = rgb(232, 244, 238),
 			RaysIntensity = 0,

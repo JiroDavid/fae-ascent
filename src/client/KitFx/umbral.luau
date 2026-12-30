@@ -446,6 +446,53 @@ local function ghost(c: Context, root: CFrame, frame: number, drift: Vector3, ti
 	end
 end
 
+-- an after picture of the body itself, ink with a violet edge, standing where root would be
+local function echo(c: Context, root: CFrame, time: number, clear: number)
+	local model = Instance.new("Model")
+	model.Name = "Echo"
+	local now = c.root.CFrame
+	for _, d in c.char:GetDescendants() do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 0.9 then
+			local p = d:Clone()
+			if not p then
+				continue
+			end
+			for _, child in p:GetChildren() do
+				if child:IsA("SpecialMesh") then
+					child.TextureId = ""
+				else
+					child:Destroy()
+				end
+			end
+			if p:IsA("MeshPart") then
+				p.TextureID = ""
+			end
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.LocalTransparencyModifier = 0
+			p.Color, p.Material, p.Transparency = INK, MATTE, clear
+			p.CFrame = root * now:ToObjectSpace(d.CFrame)
+			p.Parent = model
+			TweenService:Create(p, TweenInfo.new(time / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Transparency = 1,
+			}):Play()
+		end
+	end
+	local rim = Instance.new("Highlight")
+	rim.FillTransparency, rim.OutlineColor = 1, EDGE
+	rim.DepthMode = Enum.HighlightDepthMode.Occluded
+	rim.Parent = model
+	TweenService:Create(rim, TweenInfo.new(time / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		OutlineTransparency = 1,
+	}):Play()
+	model.Parent = workspace
+	Debris:AddItem(model, time / c.speed + 0.05)
+end
+
+-- a black crescent with a violet edge
+local function crescent(cf: CFrame, radius: number, thick: number, from: number, to: number, stay: number)
+	Fx.arc(cf, { radius = radius, thick = thick, from = from, to = to, body = INK, edge = EDGE, stay = stay })
+end
+
 -- gone for a few frames; whatever happens he is back when the move ends
 local function vanish(c: Context, time: number)
 	local hidden: { any } = {}
@@ -671,8 +718,20 @@ function umbral.pass(c: Context)
 			0.7
 		)
 	end
-	for i = 1, some(c, 2) do
-		ghost(c, line * CFrame.new(0, 0, length * i / 3), 15, line.LookVector * 1.6, 0.2 + i * 0.06, 0.45 + i * 0.12)
+	for i = 1, some(c, 3) do
+		echo(c, line * CFrame.new(0, 0, length * i / 4), 0.35 + i * 0.1, 0.1 + i * 0.12)
+	end
+	-- the beat before the cuts: the light goes off his own screen, the floor tears open behind him and every cut that is
+	-- to come stands as a hair of violet
+	night(c, 0.8)
+	local halfway = floorAt(c, line * Vector3.new(0, 0, length / 2))
+	local along = CFrame.new(halfway) * line.Rotation
+	Fx.crackMark(along, length * 1.05, 5.5, INK, 0.9)
+	Fx.crackMark(along * CFrame.new(0, 0.05, 0), length, 1.6, EDGE, 0.45)
+	for i = 1, some(c, 7) do
+		local at = line * Vector3.new(between(-3.5, 3.5), between(-0.6, 1.4), length * (i - 0.5) / 7)
+		local way = line:VectorToWorldSpace(Vector3.new(between(-1, 1), between(-1, 1), between(-0.3, 0.3)).Unit)
+		Fx.line(at - way * 2.2, at + way * 2.2, 0.16, EDGE, 0.55)
 	end
 	-- everything he went through is marked, as wide as the wound will be
 	for i = 1, some(c, 6) do
@@ -694,23 +753,29 @@ function umbral.wound(c: Context)
 	-- big ones beside and ahead of him, none where the camera stands; the ground says the rest
 	local count = if c.mine then 6 else 4
 	for i = 1, count do
-		after(c, (i - 1) * 0.02, function()
+		-- all of them in one frame, that is the blow
+		task.spawn(function()
 			local even = i % 2 == 0
 			local x = (if even then 1 else -1) * between(1.6, 4.4)
 			local at = line * CFrame.new(x, between(-0.9, 1.2), 5 - (8.5 + far) * (i - 0.5) / count)
 			local lie = at
 				* CFrame.Angles(0, rad(between(-25, 25)), rad(if even then between(25, 65) else between(-65, -25)))
-			gash(lie, between(3.4, 5.2), between(0.7, 1.1), 0.08)
+			gash(lie, between(5, 7), between(1.4, 2), 0.14)
 			splinter(c, at, 3, 2, 1, 180)
 		end)
 	end
 	for i = 1, some(c, 6) do
-		after(c, i * 0.015, function()
+		task.spawn(function()
 			local spot = floorAt(c, line * Vector3.new(between(-4.5, 4.5), 0, length * i / 6))
 			local turn = CFrame.new(spot) * line.Rotation * CFrame.Angles(0, rad(between(-35, 35)), 0)
 			crack(turn, between(2.5, 4), 1.6, 0.3)
 			sliver(spot, spot + Vector3.new(between(-0.8, 0.8), between(1.5, 3), 0), between(0.8, 1.6), 0.6, INK, 0.3)
 		end)
+	end
+	-- and two great crescents across the way he went, one high one low
+	for i, share in { 0.25, 0.7 } do
+		local at = line * CFrame.new(0, 0.2, length * share) * CFrame.Angles(0, 0, rad(if i == 1 then 35 else -40))
+		crescent(at, 4.6 + far * 0.2, 2.8, -110, 110, 0.16)
 	end
 	Fx.flare(steel(c, "right", 42) * Vector3.new(0, 0, -LONG), PALE, 1.8, 0.1)
 end
@@ -720,13 +785,14 @@ end
 -- one shadow knife with a hair of light behind it. stick: it stays in the ground for a blink before it crumbles
 local function knife(c: Context, from: Vector3, to: Vector3, time: number, stick: boolean)
 	local look = towards(from, to)
-	local scale = Vector3.new(1.1, between(1.2, 1.5), 0.5)
+	local scale = Vector3.new(1.9, between(2, 2.5), 0.8)
 	local way = to - from
 	local info = TweenInfo.new(time / c.speed, Enum.EasingStyle.Linear)
 	local blade = Fx.mesh("fx_shard", look * LAY, scale, INK, MATTE)
 	if blade then
 		TweenService:Create(blade, info, { CFrame = blade.CFrame + way }):Play()
 	end
+	Fx.line(from, from + way * 0.85, 0.9, INK, time + 0.14)
 	local tail = Fx.neon(Vector3.one * 0.05, look, EDGE)
 	tail.Transparency = 1
 	local front, back = Instance.new("Attachment"), Instance.new("Attachment")
@@ -779,6 +845,8 @@ function umbral.fan(c: Context)
 			end)
 		end
 		Fx.flare(steel(c, "left", 13) * Vector3.new(0, 0, -LONG), EDGE, 1.8, 0.08)
+		-- the sweep of the arm stays in the air as one crescent, ahead of him
+		crescent(c.cf * CFrame.new(0, -0.3, -5) * CFrame.Angles(rad(-62), 0, 0), 4.6, 2.6, -105, 105, 0.14)
 		return
 	end
 	-- both arms come down from over his head, and every knife stands in the ground of the lane that is hit
@@ -790,6 +858,10 @@ function umbral.fan(c: Context)
 			way = 1,
 		})
 	end
+	for i, turn in { 38, -38 } do
+		local at = c.cf * CFrame.new(0, 0.4, -5.5 - i) * CFrame.Angles(0, 0, rad(turn))
+		crescent(at, 3.8, 2.4, -115, 115, 0.14)
+	end
 	for i = 0, 8 do
 		local x = -1 + i / 4
 		local held = steel(c, if x < 0 then "left" else "right", 36)
@@ -797,6 +869,10 @@ function umbral.fan(c: Context)
 		local foot = floorAt(c, c.cf * Vector3.new(x * (half - 0.8), 0, -far))
 		local time = 0.12 + far * 0.004
 		knife(c, held * Vector3.new(0, 0, -LONG), foot + UP * 0.45, time, true)
+		after(c, time + 0.06, function()
+			tooth(c, CFrame.new(foot) * c.cf.Rotation, 0.7, between(1.8, 3), 0.3)
+			crack(CFrame.new(foot) * CFrame.Angles(0, between(0, 6), 0), 3.4, 2.2, 0.5)
+		end)
 		after(c, time, function()
 			Fx.scorch(foot, between(1.4, 2.2), INK, 0.6)
 			if c.mine or i % 2 == 0 then

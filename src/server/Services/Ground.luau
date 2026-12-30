@@ -16,11 +16,20 @@ local FLOORS = {
 	"Baseplate",
 	"LabSpots",
 	"Warden",
+	"LabAssayer",
 }
 
+-- in the main map the Warden's court lies inside the infected forest's folder
+local function floorOf(child: Instance): Instance?
+	if child.Name == "InfectedForest" then
+		return child:FindFirstChild("Warden")
+	end
+	return if table.find(FLOORS, child.Name) then child else nil
+end
+
 local floors: { Instance } = { workspace.Terrain }
-for _, name in FLOORS do
-	local floor = workspace:FindFirstChild(name)
+for _, child in workspace:GetChildren() do
+	local floor = floorOf(child)
 	if floor then
 		table.insert(floors, floor)
 	end
@@ -33,8 +42,9 @@ params.RespectCanCollide = true
 
 -- the lab builds its fields while the server starts, so a floor may come after this list was made
 workspace.ChildAdded:Connect(function(child: Instance)
-	if table.find(FLOORS, child.Name) then
-		table.insert(floors, child)
+	local floor = floorOf(child)
+	if floor then
+		table.insert(floors, floor)
 		params.FilterDescendantsInstances = floors
 	end
 end)

@@ -11,7 +11,9 @@ local RunService = game:GetService("RunService")
 local Features = require(ReplicatedStorage.Shared.Features)
 local FloorFunnel = require(ReplicatedStorage.Shared.Data.FloorFunnel)
 local Funnel = require(ReplicatedStorage.Shared.Data.Funnel)
+local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
+local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Tally = require(ReplicatedStorage.Shared.Rules.Tally)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -155,13 +157,24 @@ function AnalyticsLog.coins(player: Player, delta: number, balance: number, sour
 		return
 	end
 	local types = Enum.AnalyticsEconomyTransactionType
+	local mob = Mobs[source]
+	local boss = delta > 0 and mob and mob.boss
+	-- the dashboard names a hundred sources, so the bosses that are rows share one
+	if mob and (mob :: any).fight then
+		source = "boss"
+	end
+	-- so do the recipes of the boss weapons, one for every set and weapon type
+	local made = Recipes[source] and Recipes[source].makes
+	if made and Items[made].set then
+		source = "boss_gear"
+	end
 	local what = kind or (if delta > 0 then types.Gameplay.Name else types.Shop.Name)
 	local key = `{if delta > 0 then "+" else "-"}{what} {source}`
 	local mine, list = sums[player] or {}, rows[player] or {}
 	sums[player], rows[player], known[player] = mine, list, race(player)
 	Tally.add(mine, key, math.abs(delta))
 	list[key] = { source = source, kind = what, balance = balance }
-	if delta > 0 and Mobs[source] and Mobs[source].boss then
+	if boss then
 		AnalyticsLog.step(player, "first boss")
 	end
 end

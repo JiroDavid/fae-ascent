@@ -62,7 +62,7 @@ return {
 				count += 1
 				local name = `{kind} {id}`
 				assert(a.from < a.to and a.track <= a.release and a.release < a.duration, `{name} order`)
-				assert(#a.hits > 0 or a.sweep, `{name} never hurts`)
+				assert(#a.hits > 0 or a.sweep or a.open, `{name} never hurts`)
 				-- QUALITY_BAR rule 11
 				assert(Enemy.firstBlow(a) >= 0.5, `{name} comes without a warning`)
 				local last = a.release
@@ -100,7 +100,8 @@ return {
 					b.ready[other] = if other == id then 0 else math.huge
 				end
 				local away = (attack.from + attack.to) / 2
-				local s = sense({ target = { x = 0, z = -away, seen = true } })
+				local side = if (attack :: any).arcFrom then 1 else -1
+				local s = sense({ target = { x = 0, z = side * away, seen = true } })
 				local began, landed, swept = nil, {}, nil
 				run(b, s, 0, attack.duration + 3, function(_, events, now)
 					if b.attack and not began then

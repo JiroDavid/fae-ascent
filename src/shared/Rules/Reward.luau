@@ -5,6 +5,7 @@ local Boon = require("./Boon")
 local Bounty = require("./Bounty")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
+local Gear = require("./Gear")
 local Quest = require("./Quest")
 local SkillTree = require("./SkillTree")
 
@@ -43,7 +44,13 @@ function Reward.kill(p: Progression.Profile, mobId: string, roll: (() -> number)
 	local loot = Loot[mobId]
 	p.coins += mob.coins
 	for _, drop in if loot then loot.drops else { { item = mob.drop, chance = 1, count = 1 } } do
-		if dice() < drop.chance and Inventory.add(p, drop.item, drop.count) then
+		local falls
+		if drop.pity then
+			falls = Gear.live(drop.pity) and Gear.roll(p, drop.pity, dice)
+		else
+			falls = dice() < drop.chance
+		end
+		if falls and Inventory.add(p, drop.item, drop.count) then
 			fallen[drop.item] = (fallen[drop.item] or 0) + drop.count
 		end
 	end

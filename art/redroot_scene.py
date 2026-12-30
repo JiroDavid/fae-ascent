@@ -702,7 +702,7 @@ ROBLOX = {
     "edge": ("Ground", "FA_redroot_edge", (255, 255, 255)),
     "crust": ("Ground", "FA_redroot_crust", (255, 255, 255)),
     "flesh": ("Fabric", "FA_redroot_flesh", (255, 255, 255)),
-    "bark": ("Wood", "FA_bark", (138, 130, 124)),
+    "bark": ("Wood", "FA_bark", (210, 198, 188)),
     "path": ("Cobblestone", "FA_cobble", (150, 132, 116)),
     "glow": ("Neon", None, (255, 184, 104)),
     "ember": ("Neon", None, (178, 52, 48)),

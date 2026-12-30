@@ -306,7 +306,7 @@ def attacks(model):
         (3.5, "inout", there(2.0, (0, -.25, 0), 4, Spine=(0, 6, 0), Neck=(0, 4, 0), **tail(y=(8, 12, 14, 16)))),
         (4.0, "inout", there(0.0)),
     ))
-    mark(c, release=.97, hit1=1.08, thud1=1.38, recover=1.86)
+    mark(c, release=.97, hit1=1.08, hit2=1.38, thud1=1.38, recover=1.86)
 
     # slide: the fore paws drum the ground, one, one, one-two, faster; then it drops on its belly and comes
     def drum(fl=0.0, fr=0.0, k=1.0):
@@ -558,12 +558,19 @@ def finish(model, name):
         for j in ("Tail1", "Lantern", "Throat", *PLATES):
             frame.setdefault(j, CF())
     if name == "attack_roll":
+        lows, bulks = [], []
         for f, frame in enumerate(frames):
-            if value("ride", f)[0] > .5:
-                pose = sk.pose(frame)
-                # what stands higher than this at rest (pick handles, plate tips) gives or digs in: the hill rolls on its bulk
-                low = min(pose[p].point(q)[1] for p, pts in a.points.items() if p != "Lantern" for q in pts if q[1] < 6.0)
-                frame["Root"] = frame["Root"].at(R.add(frame["Root"].p, (0, -.15 - low, 0)))
+            pose = sk.pose(frame)
+            heights = [(pose[p].point(q)[1], q[1]) for p, pts in a.points.items() if p != "Lantern" for q in pts]
+            lows.append(min(y for y, _ in heights))
+            bulks.append(min(y for y, rest in heights if rest < 6.0))
+        rise = [(-.15 - bulks[f]) if value("ride", f)[0] > .5 else 0 for f in range(n)]
+        # nothing, pick handles and plate tips too, sinks more than 0.8. Frame by frame, so it never rides higher than
+        # what touches the ground makes it; the mean only fills the dips between
+        need = [rise[f] + max(0, -.75 - lows[f] - rise[f]) for f in range(n)]
+        for f, frame in enumerate(frames):
+            lift = max(need[f], sum(need[min(max(f + d, 0), n - 1)] for d in range(-2, 3)) / 5)
+            frame["Root"] = frame["Root"].at(R.add(frame["Root"].p, (0, lift, 0)))
     if name != "phase2":
         tails = [t for t in TAILS if t in a.points]
         S.prop(sk, a.points, frames, "Tail1", tails, most=1.0, loop=S.loops(name))
@@ -707,6 +714,9 @@ def main(args):
         if "club_at" in m and "club" in name:
             print("      club tip at the blows: " + ", ".join(f"{k} {v:.0f} studs/s" for k, v in m["club_at"].items()))
         clips[name] = store(model, name, frames)
+    if "death_full" in clips:
+        # it only dies the one way, the game asks for both names
+        clips["death"] = clips["death_full"]
     if "--check" not in args and not only:
         export(clips)
 

@@ -24,7 +24,7 @@ for _, spot in
 		{ "silk_grub", -13, -5, 7, 3 },
 		{ "needle_drone", 15, -6, 5, 1 },
 		{ "swallowed_bandit", 1, 9, 6, 1 },
-		{ "redroot_boar", 16, 14, 6, 2 },
+		{ "redroot_boar", 45, -6, 9, 2 },
 	}
 do
 	local x, z, half = spot[2] :: number, spot[3] :: number, spot[4] :: number

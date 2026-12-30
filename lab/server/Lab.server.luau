@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Lab then
 	return
 end
+local Gear = require(Shared.Data.Gear)
 local Items = require(Shared.Data.Items)
 local KitIndex = require(Shared.Data.KitIndex)
 local Races = require(Shared.Data.Races)
@@ -18,6 +19,7 @@ local Skills = require(Shared.Data.Skills)
 local Net = require(Shared.Net)
 local Progression = require(Shared.Rules.Progression)
 local Race = require(Shared.Rules.Race)
+local Weapon = require(Shared.Rules.Weapon)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
 local PlayerData = require(Services:WaitForChild("PlayerDataService")) :: any
@@ -321,4 +323,31 @@ workspace:GetAttributeChangedSignal("LabItems"):Connect(function()
 	end
 	PlayerData.changed(player)
 	workspace:SetAttribute("LabItems", nil)
+end)
+
+-- workspace attribute LabGear = a set of Data/Gear ("warden"): the first player gets the weapon of his race from it in
+-- the hand, and what it takes to make another
+workspace:GetAttributeChangedSignal("LabGear"):Connect(function()
+	local set = Gear.byId[tostring(workspace:GetAttribute("LabGear"))]
+	local player = Players:GetPlayers()[1]
+	local p = player and PlayerData.get(player) :: Progression.Profile?
+	if not set or not player or not p then
+		return
+	end
+	workspace:SetAttribute("LabGear", nil)
+	local race = Races[p.race]
+	local id = race and Gear.weapon(set, Items[race.training].weaponType :: string)
+	if not id or not Items[id] then
+		warn("LabGear: pick a race first, and the set's material has to be in Items")
+		return
+	end
+	p.level = math.max(p.level, set.level)
+	p.coins += Gear.COST.coins
+	p.inventory[set.material] = Gear.COST.material
+	p.inventory[Gear.trophy(set)] = 1
+	p.inventory.fae_dust, p.inventory.iron_bar = Gear.COST.fae_dust, Gear.COST.iron_bar
+	Weapon.give(p, id)
+	Weapon.equip(p, id)
+	PlayerData.changed(player)
+	CharacterService.refresh(player)
 end)

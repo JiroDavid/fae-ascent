@@ -37,8 +37,8 @@ CROWNS = {
     "ElderA": (29, 5, (9.0, 13.0), 0.35, 0.5, 1),
     "ElderB": (23, 5, (8.0, 12.0), 0.45, 0.45, 2),
     "FarTree": (14, 4, (12.0, 16.0), 0.3, 0.45, 3),
-    "Thicket": (16, 3, (6.5, 9.5), 0.2, 0.0, 4),
-    "ThicketRed": (16, 3, (6.5, 9.0), 1.0, 0.0, 5),
+    "Thicket": (16, 3, (10.0, 14.0), 0.2, 0.0, 4),
+    "ThicketRed": (16, 3, (10.0, 13.5), 1.0, 0.0, 5),
 }
 
 
@@ -168,11 +168,11 @@ def main():
 
     text = open(DATA).read()
     old = block(text)
-    ids = {k: (re.search(r"\b" + k + r" = (\d+)", old) or [0, 0])[1] for k in ("model", "olive", "gold")}
+    ids = {k: (re.search(r"\b" + k + r" = (\d+)", old) or [0, 0])[1] for k in ("model", "olive", "gold", "rough")}
     if old:
         text = text.replace(old, "")
     out = [BEGIN, "\t-- WardenLeaves.fbx and warden_leaf_{olive,gold}.png; until all three are typed in, the old crowns stand",
-           "\tcrowns = {", f"\t\tmodel = {ids['model']},", f"\t\tolive = {ids['olive']},", f"\t\tgold = {ids['gold']},", "\t\tpieces = {"]
+           "\tcrowns = {", f"\t\tmodel = {ids['model']},", f"\t\tolive = {ids['olive']},", f"\t\tgold = {ids['gold']},", f"\t\trough = {ids['rough']},", "\t\tpieces = {"]
     for name, meshes in rows.items():
         out.append(f"\t\t\t{name} = {{")
         for key, centre, size, tris in meshes:

@@ -84,6 +84,19 @@ export type Moment = {
 -- the clips that would fit a moment, the best one first; the first one that exists is played
 function MobClip.names(m: Moment): { string }
 	local state = m.state
+	-- in a later phase a body has these of its own (a boss that has stood up), the plain ones stand in
+	local phase = m.phase
+	if phase and phase > 1 then
+		if state == "kneel" or state == "rise" then
+			return { state .. phase, state }
+		elseif state == "pinned" then
+			return { `pinned{phase}`, "pinned", "kneel", "stagger" }
+		elseif state == "downed" then
+			return { "downed", `kneel{phase}`, "kneel" }
+		elseif state == "dead" then
+			return { `death_full{phase}`, "death_full", `death{phase}`, "death", "launched" }
+		end
+	end
 	if state == "telegraph" or state == "strike" or state == "recover" then
 		return if m.attack then { `attack_{m.attack}` } else {}
 	elseif state == "stagger" then
@@ -106,7 +119,7 @@ function MobClip.names(m: Moment): { string }
 		return { state }
 	elseif state == "roar" then
 		if m.react == "wake" then
-			return { "wake", "roar" }
+			return { "wake", "up", "roar" }
 		end
 		return if m.phase and m.phase > 1 then { `roar{m.phase}`, "roar" } else { "roar" }
 	elseif state == "busy" then
@@ -146,6 +159,8 @@ local LOOPS = {
 	run = true,
 	downed = true,
 	pinned = true,
+	pinned2 = true,
+	pinned3 = true,
 	sleep = true,
 	phase2 = true,
 	phase3 = true,

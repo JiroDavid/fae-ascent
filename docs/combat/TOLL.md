@@ -50,8 +50,8 @@ until 2.45 (mark `open` 1.55). It is up again at 3.40.
 
 | Clip | Length | What |
 |---|---|---|
-| `idle` | 4.0 loop | hanging |
-| `walk`, `run`, `walk_back`, `walk_left`, `walk_right` | 1.6 to 2.4 loop | drifting, the lip trails behind |
+| `idle` | 4.0 loop | hanging, hands working against each other, fingers curl in turn, the bell stirs once a loop |
+| `walk`, `run`, `walk_back`, `walk_left`, `walk_right` | 1.6 to 2.4 loop | drifting, the lip trails behind, the hands haul in turn |
 | `sleep`, `wake` | 4.0 loop, 2.8 | set down on the floor; clapper swings twice, then it rises (`stroke1..3`) |
 | `stagger`, `hit_light_front`, `hit_heavy_front` | 0.65 | the bell rings off tune |
 | `kneel`, `rise` | 5.0 held, 1.7 | posture broken: on its rim, hands limp. The finisher starts here |

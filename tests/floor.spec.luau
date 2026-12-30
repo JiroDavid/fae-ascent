@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 
 local Crafting = require("../src/shared/Rules/Crafting")
+local Gear = require("../src/shared/Data/Gear")
 local Items = require("../src/shared/Data/Items")
 local Loot = require("../src/shared/Data/Loot")
 local Map = require("../src/shared/Data/MapLayout")
@@ -103,6 +104,12 @@ return {
 		for _, quest in Quests do
 			if quest.takes then
 				use[quest.takes] = true
+			end
+		end
+		-- the material of a set that has no models yet is kept for it (Data/Gear)
+		for _, set in Gear.sets do
+			if not set.live then
+				use[set.material] = true
 			end
 		end
 		for id, item in Items do

@@ -1,4 +1,5 @@
 --!strict
+local Gear = require("./Gear")
 -- outfit, belt and temper are keepsakes: bought once and only for the eye, see Keepsakes
 export type Kind = "weapon" | "armour" | "material" | "food" | "quest" | "outfit" | "belt" | "temper"
 -- training weapons are free, so picking a race may swap one for another
@@ -23,6 +24,10 @@ export type Item = {
 	boon: string?,
 	-- coins a shop pays for one, left out for what nobody buys
 	value: number?,
+	-- a named set of a boss, a key of Data/Gear: on its weapons and its trophy
+	set: string?,
+	-- lies in the world as this other item, until it has a model of its own
+	look: string?,
 }
 
 local function wooden(name: string, weaponType: string, description: string): Item
@@ -233,6 +238,69 @@ local Items: { [string]: Item } = {
 		description = "A knot of root and stone that still beats. Dropped by the Thorn Golem in Thorn Court.",
 		value = 60,
 	},
+	matron_silk = {
+		name = "Matron Silk",
+		kind = "material",
+		description = "A hank of silk that will not cut. Dropped by the Silk Matron.",
+		look = "bramble_thorn",
+		value = 200,
+	},
+	toll_bronze = {
+		name = "Drowned Bronze",
+		kind = "material",
+		description = "A piece of the bell, still humming. Dropped by the Drowned Toll.",
+		look = "golem_heart",
+		value = 80,
+	},
+	cradle_cord = {
+		name = "Cradle Cord",
+		kind = "material",
+		description = "A length of red cord, warm to the hand. Dropped by the Red Cradle.",
+		look = "bramble_thorn",
+		value = 110,
+	},
+	aurel_gilt = {
+		name = "Aurel's Gilt",
+		kind = "material",
+		description = "A leaf of old gold, wet as if from the sea. Dropped by Aurel.",
+		look = "golem_heart",
+		value = 160,
+	},
+	warden_bark = {
+		name = "Warden's Heartwood",
+		kind = "material",
+		description = "Pale wood that grew through old armour. Dropped by Vaelith, the Fallen Warden.",
+		look = "bramble_thorn",
+		value = 120,
+	},
+	crown_tine = {
+		name = "Crown Tine",
+		kind = "material",
+		description = "A point of the broken crown, still warm. Dropped by the Antler King.",
+		look = "bramble_thorn",
+		value = 90,
+	},
+	assayer_essence = {
+		name = "Assayer Essence",
+		kind = "material",
+		description = "A grain of gold that will not lie about its weight. Dropped by The Assayer.",
+		look = "fae_dust",
+		value = 90,
+	},
+	bellows_ember = {
+		name = "Bellows Ember",
+		kind = "material",
+		description = "A coal that has not gone out since the forge fell. Dropped by Hesta Koll.",
+		look = "golem_heart",
+		value = 70,
+	},
+	heir_glass = {
+		name = "Heir Wing Glass",
+		kind = "material",
+		description = "A pane of the wing, thin as a leaf. Dropped by the Dust Heir.",
+		look = "fae_dust",
+		value = 220,
+	},
 
 	carrot = {
 		name = "Carrot",
@@ -328,5 +396,33 @@ local Items: { [string]: Item } = {
 		description = "Proof that you beat the Thorn Golem. It opens the tower gate.",
 	},
 }
+
+-- the named sets of the bosses whose material is in the game
+for _, set in Gear.sets do
+	if not (set.live and Items[set.material]) then
+		continue
+	end
+	Items[Gear.trophy(set)] = {
+		name = set.trophy,
+		kind = "material",
+		description = `The rare trophy of the {set.name} set. {set.lore}`,
+		set = set.id,
+		look = Items[set.material].look or set.material,
+		value = 200,
+	}
+	for weaponType, noun in Gear.TYPES do
+		Items[Gear.weapon(set, weaponType)] = {
+			name = set.names and set.names[weaponType] or `{set.word} {noun}`,
+			kind = "weapon",
+			description = `{set.lore} {set.effect.words}.`,
+			attack = set.attack,
+			level = set.level,
+			weaponType = weaponType,
+			-- it carries the element of the race, and lies in the hand as fae does until it has a model
+			tier = "fae",
+			set = set.id,
+		}
+	end
+end
 
 return Items

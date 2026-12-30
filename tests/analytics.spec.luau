@@ -6,6 +6,7 @@ local Drinks = require("../src/shared/Data/Drinks")
 local Engine = require("./fake/engine")
 local Funnel = require("../src/shared/Data/Funnel")
 local Mobs = require("../src/shared/Data/Mobs")
+local Items = require("../src/shared/Data/Items")
 local Quests = require("../src/shared/Data/Quests")
 local Races = require("../src/shared/Data/Races")
 local Recipes = require("../src/shared/Data/Recipes")
@@ -242,12 +243,16 @@ return {
 		-- what coins come from and go to: the dashboard shows the first hundred by name
 		local skus = {}
 		for _, set in { Mobs, Quests, Bounties } do
-			for id in set do
-				skus[id] = true
+			for id, one in set do
+				-- one that pays nothing is never named
+				if (one :: any).coins ~= 0 then
+					skus[if (one :: any).fight then "boss" else id] = true
+				end
 			end
 		end
 		for id, recipe in Recipes do
-			skus[id] = if recipe.coins > 0 then true else nil
+			local made = recipe.makes and Items[recipe.makes]
+			skus[if made and made.set then "boss_gear" else id] = if recipe.coins > 0 then true else nil
 		end
 		for _, shop in Shops do
 			for _, ware in shop.wares do

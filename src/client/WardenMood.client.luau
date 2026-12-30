@@ -3,8 +3,10 @@
 -- parts tagged "WardenFlame" (attribute Size), low mist in the "WardenMist" boxes (attribute Color) and a few leaves
 -- falling in the "WardenLeaves" boxes. Mist and leaves are off at Graphics Low; flames stay, they are the practical lights' source
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local LookZones = require(script.Parent:WaitForChild("LookZones"))
 
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -80,40 +82,153 @@ local function mist(part: BasePart)
 	extra[e] = 0.9
 end
 
--- gold and rust, one leaf in eight dark red, turning over as it falls
-local FALLING = {
-	{ Color3.fromRGB(214, 158, 56), 3.5 },
-	{ Color3.fromRGB(168, 88, 38), 2.6 },
-	{ Color3.fromRGB(124, 34, 30), 0.9 },
+-- Leaves are pictures of our own, not particles: a particle cannot fade by its distance to the camera, and a leaf
+-- passing close by the lens fills the screen
+local NEAR, CLEAR = 8, 12
+local DEPTH = 18
+local PER_BOX = 60
+
+type Leaf = {
+	at: Attachment,
+	image: ImageLabel,
+	gui: BillboardGui,
+	from: Vector3,
+	speed: number,
+	spin: number,
+	seed: number,
+	size: number,
 }
 
+local falling: { [BasePart]: { Leaf } } = {}
+local random = Random.new()
+
+local function colour(): Color3
+	local roll = random:NextNumber()
+	if roll < 0.125 then
+		return Color3.fromRGB(124, 34, 30)
+	end
+	return if roll < 0.62 then Color3.fromRGB(214, 158, 56) else Color3.fromRGB(168, 88, 38)
+end
+
+local function somewhere(part: BasePart, height: number): Vector3
+	local half = part.Size / 2
+	return Vector3.new(random:NextNumber(-half.X, half.X), -height, random:NextNumber(-half.Z, half.Z))
+end
+
 local function leaves(part: BasePart)
-	for i, kind in FALLING do
-		local e = emitter(part, 0)
-		e.Texture = LEAF
-		e.Shape = Enum.ParticleEmitterShape.Box
-		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-		e.Color = ColorSequence.new(kind[1] :: Color3)
-		e.LightInfluence = 1
-		e.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.475, 0.125),
-			NumberSequenceKeypoint.new(1, 0.475, 0.125),
+	local list: { Leaf } = {}
+	for _ = 1, PER_BOX do
+		local at = Instance.new("Attachment")
+		at.Parent = part
+		local gui = Instance.new("BillboardGui")
+		gui.Adornee = at
+		gui.LightInfluence = 1
+		gui.Enabled = false
+		local image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.Image = LEAF
+		image.ImageColor3 = colour()
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Parent = gui
+		gui.Parent = at
+		table.insert(list, {
+			at = at,
+			image = image,
+			gui = gui,
+			from = somewhere(part, random:NextNumber(0, DEPTH)),
+			speed = random:NextNumber(0.7, 1.4),
+			spin = random:NextNumber(-140, 140),
+			seed = random:NextNumber(0, 100),
+			size = random:NextNumber(0.35, 0.6),
 		})
-		-- squashed to and fro: the leaf shows its face, then its edge
-		local flips = {}
-		for k = 0, 8 do
-			table.insert(flips, NumberSequenceKeypoint.new(k / 8, if (k + i) % 2 == 0 then 0.1 else -1.1, 0.2))
+	end
+	falling[part] = list
+end
+
+RunService.RenderStepped:Connect(function(dt: number)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local now = os.clock()
+	for part, list in falling do
+		local show = GraphicsMode.level ~= "Low" and (part.Position - eye).Magnitude < 160
+		local share = if GraphicsMode.level == "Medium" then 2 else 1
+		for i, leaf in list do
+			if not show or i % share ~= 0 then
+				leaf.gui.Enabled = false
+				continue
+			end
+			local p = leaf.from + Vector3.new(0.12, -leaf.speed, 0.05) * dt
+			if p.Y < -DEPTH then
+				p = somewhere(part, 0)
+			end
+			leaf.from = p
+			local sway = Vector3.new(math.sin(now * 1.3 + leaf.seed), 0, math.cos(now * 1.1 + leaf.seed)) * 0.6
+			leaf.at.Position = p + sway
+			local far = (part.CFrame:PointToWorldSpace(leaf.at.Position) - eye).Magnitude
+			local seen = math.clamp((far - NEAR) / (CLEAR - NEAR), 0, 1)
+			leaf.gui.Enabled = seen > 0
+			if seen > 0 then
+				-- turning over: its face, then its edge
+				local turn = math.abs(math.sin(now * 2.2 + leaf.seed))
+				leaf.gui.Size = UDim2.fromScale(leaf.size, leaf.size)
+				leaf.image.Size = UDim2.fromScale(0.2 + 0.8 * turn, 1)
+				leaf.image.Rotation = (now * leaf.spin + leaf.seed * 37) % 360
+				leaf.image.ImageTransparency = 1 - seen
+			end
 		end
-		e.Squash = NumberSequence.new(flips)
-		e.Transparency = fade(1, 0, 1)
-		e.Lifetime = NumberRange.new(9, 12)
-		e.Speed = NumberRange.new(0.6, 1.4)
-		e.EmissionDirection = Enum.NormalId.Bottom
-		e.SpreadAngle = Vector2.new(35, 35)
-		e.Rotation = NumberRange.new(0, 360)
-		e.RotSpeed = NumberRange.new(-140, 140)
-		e.Acceleration = Vector3.new(0.12, -0.08, 0.05)
-		extra[e] = kind[2] :: number
+	end
+end)
+
+-- the fill lights of a place with a look (LookZones.PLACES), this client's own, so the lab and the map get them from
+-- the same tagged part
+local lit: { [string]: boolean } = {}
+local function fill(part: BasePart)
+	local own = LookZones.PLACES[part:GetAttribute("Look") :: string]
+	local spec: any = own and own.fill
+	-- once per place, even if streaming hands the part over again
+	if not spec or lit[tostring(part.Position)] then
+		return
+	end
+	lit[tostring(part.Position)] = true
+	local lamps: { { any } } = {}
+	for _, at in spec.at or {} do
+		local to = spec.toward[1]
+		table.insert(lamps, { Vector3.new(at[1], at[2], at[3]), Vector3.new(to[1], to[2], to[3]) })
+	end
+	-- three lamps round each fighting ground: x, y, z of its middle and how far out
+	for _, group in spec.groups or {} do
+		local middle = Vector3.new(group[1], group[2], group[3])
+		for k = 0, 2 do
+			local a = k / 3 * 2 * math.pi
+			table.insert(lamps, { middle + Vector3.new(math.cos(a), 0, math.sin(a)) * group[4], middle })
+		end
+	end
+	for _, lamp in lamps do
+		local holder = Instance.new("Part")
+		holder.Name = "FillLamp"
+		holder.Anchored = true
+		holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+		holder.Transparency = 1
+		holder.Size = Vector3.one * 0.2
+		holder.CFrame = CFrame.lookAt(part.CFrame:PointToWorldSpace(lamp[1]), part.CFrame:PointToWorldSpace(lamp[2]))
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Front
+		light.Angle = spec.angle
+		light.Range = spec.range
+		light.Color = spec.colour
+		light.Shadows = false
+		-- the workspace attribute FillK turns them all up or down while playing
+		local function set()
+			light.Brightness = spec.brightness * (workspace:GetAttribute("FillK") :: number? or 1)
+		end
+		set()
+		workspace:GetAttributeChangedSignal("FillK"):Connect(set)
+		light.Parent = holder
+		holder.Parent = workspace
 	end
 end
 
@@ -124,7 +239,7 @@ local function settle()
 	end
 end
 
-for tag, build in { WardenFlame = flame, WardenMist = mist, WardenLeaves = leaves } do
+for tag, build in { WardenFlame = flame, WardenMist = mist, WardenLeaves = leaves, LookPlace = fill } do
 	local function add(it: Instance)
 		if it:IsA("BasePart") then
 			build(it)

@@ -30,11 +30,29 @@ end
 
 tests["walking in does not skip the entrance at once"] = function()
 	assert(not Scene.skip(0.3, true, true, 0, false))
-	assert(Scene.skip(1.3, true, true, 0, false))
+	assert(Scene.skip(2.6, true, true, 0, false))
 	assert(Scene.skip(0.3, true, false, 0, false), "a new step skips")
 	assert(Scene.skip(0.3, true, true, 90, false), "another way skips")
 	assert(Scene.skip(0.3, false, false, 0, true), "a blow skips")
 	assert(not Scene.skip(2, false, false, 0, false))
+end
+
+tests["the entrance view ends before it can strike"] = function()
+	for _, wake in { 1.7, 1.9, 2.8, 3.5, 6.2 } do
+		local begin, hold = Scene.window(wake)
+		assert(begin >= 0 and hold >= 1.2 and begin + hold < wake, tostring(wake))
+	end
+	local begin, hold = Scene.window(6.2)
+	assert(begin + hold - 0.6 >= 5.27, "the salute is seen in full")
+end
+
+tests["its height fills the same share of the picture whatever its size"] = function()
+	local near, far = Scene.distance(7.5, 4, 70), Scene.distance(15, 8, 70)
+	assert(math.abs(far - near * 2) < 0.1)
+	assert(Scene.distance(5, 14, 70) > Scene.distance(5, 4, 70))
+	local a, da = Scene.orbit(0)
+	local b, db = Scene.orbit(1)
+	assert(math.deg(b - a) > 9 and math.deg(b - a) < 16 and db < da)
 end
 
 tests["the slow death is continuous and ends at full pace"] = function()

@@ -1,6 +1,7 @@
 --!strict
 local Items = require("../Data/Items")
 local Recipes = require("../Data/Recipes")
+local Gear = require("./Gear")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
 local Weapon = require("./Weapon")
@@ -26,6 +27,9 @@ end
 function Crafting.refuse(p: Progression.Profile, recipeId: string): string?
 	local recipe = Recipes[recipeId]
 	if not recipe then
+		return "unknown recipe"
+	end
+	if recipe.makes and Gear.hidden(recipe.makes) then
 		return "unknown recipe"
 	end
 	if recipe.makes then

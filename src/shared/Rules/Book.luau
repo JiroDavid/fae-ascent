@@ -12,6 +12,7 @@ local Races = require("../Data/Races")
 local Recipes = require("../Data/Recipes")
 local Shops = require("../Data/Shops")
 local Crafting = require("./Crafting")
+local Gear = require("./Gear")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
 local Relic = require("./Relic")
@@ -101,6 +102,11 @@ function Book.pages(p: Progression.Profile, tab: Tab): { string }
 		local y = other.attack or KINDS[other.kind] or 0
 		return if x ~= y then x < y else a < b
 	end)
+	for i = #out, 1, -1 do
+		if Gear.hidden(out[i]) then
+			table.remove(out, i)
+		end
+	end
 	return out
 end
 
@@ -234,6 +240,9 @@ function Book.carries(p: Progression.Profile, kind: string): { string }
 	local out = { `{Book.place(kind)}, defeated {p.book.felled[kind]}` }
 	local parts = {}
 	for _, drop in if Loot[kind] then Loot[kind].drops else {} do
+		if Gear.hidden(drop.item) then
+			continue
+		end
 		table.insert(parts, `{Items[drop.item].name} {percent(drop.chance)}`)
 	end
 	if #parts > 0 then

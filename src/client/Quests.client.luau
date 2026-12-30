@@ -23,6 +23,7 @@ local Boons = require(Shared.Data.Boons)
 local NpcLines = require(Shared.Data.NpcLines)
 local Counters = require(Shared.Rules.Counter)
 local Crafting = require(Shared.Rules.Crafting)
+local Gear = require(Shared.Rules.Gear)
 local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
 local Objective = require(Shared.Rules.Objective)
@@ -98,7 +99,7 @@ local function offered(p: Progression.Profile, id: string): boolean
 	local made = recipe.makes and Items[recipe.makes]
 	if not made then
 		return Features.Combat and p.weapon.id ~= "" and p.weapon.upgrade == recipe.upgradeFrom
-	elseif Crafting.owned(p, recipe.makes :: string) then
+	elseif Gear.hidden(recipe.makes :: string) or Crafting.owned(p, recipe.makes :: string) then
 		return false
 	end
 	local race = Races[p.race]

@@ -268,6 +268,29 @@ function DamageNumbers.show(
 	end
 end
 
+-- damage that goes on by itself (burning, bleeding, ticks) is added up and told now and then, small
+local OVER = 1.6
+type Sum = { total: number, told: number, waiting: boolean }
+local sums: { [any]: Sum } = setmetatable({}, { __mode = "k" }) :: any
+function DamageNumbers.over(position: Vector3, damage: number, kind: string?, model: Instance?)
+	local key: any = model or "loose"
+	local sum = sums[key]
+	if not sum then
+		sum = { total = 0, told = -math.huge, waiting = false }
+		sums[key] = sum
+	end
+	local one = sum :: Sum
+	one.total += damage
+	if one.waiting then
+		return
+	end
+	one.waiting = true
+	task.delay(math.max(0, one.told + OVER - os.clock()), function()
+		single(scatter(position), whole(one.total), 15, coloursOf(kind), false, UP * 0.5)
+		one.total, one.told, one.waiting = 0, os.clock(), false
+	end)
+end
+
 function DamageNumbers.word(position: Vector3, text: string, kind: string, loud: boolean)
 	single(scatter(position), text, if loud then 44 else 26, LOOKS[kind] or LOOKS.plain, loud, UP)
 end

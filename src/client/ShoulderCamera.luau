@@ -94,7 +94,14 @@ end
 
 -- films a big move from a fixed place in the world and hands back. Whoever asks has chosen the place
 -- (Rules/FinisherShot); says no when a wall is between it and one of the points, or somebody wants a calm picture
-type Shot = { place: CFrame, left: number, length: number, ease: number }
+type Shot = {
+	place: CFrame,
+	left: number,
+	length: number,
+	ease: number,
+	-- where the lens is this many seconds in, for a shot that moves
+	move: ((number) -> CFrame)?,
+}
 -- seconds in which a filmed shot is reached, and left again, when nobody asks otherwise
 local EASE = 0.2
 local shot: Shot? = nil
@@ -102,7 +109,14 @@ local filming = RaycastParams.new()
 filming.FilterType = Enum.RaycastFilterType.Exclude
 filming.RespectCanCollide = true
 
-function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, time: number, ease: number?): boolean
+function ShoulderCamera.film(
+	from: Vector3,
+	look: Vector3,
+	points: { Vector3 },
+	time: number,
+	ease: number?,
+	move: ((number) -> CFrame)?
+): boolean
 	local char = Players.LocalPlayer.Character
 	if not char or ShoulderCamera.steady() then
 		return false
@@ -115,7 +129,7 @@ function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, 
 			return false
 		end
 	end
-	shot = { place = CFrame.lookAt(from, look), left = time, length = time, ease = ease or EASE }
+	shot = { place = CFrame.lookAt(from, look), left = time, length = time, ease = ease or EASE, move = move }
 	return true
 end
 function ShoulderCamera.release()
@@ -497,11 +511,15 @@ function ShoulderCamera.start()
 			if film then
 				local x = math.clamp(math.min(film.left, film.length - film.left) / film.ease, 0, 1)
 				filmed = x * x * (3 - 2 * x)
+				if film.move then
+					film.place = film.move(film.length - film.left)
+				end
 				camera.CFrame = camera.CFrame:Lerp(film.place, filmed)
 			end
 		end
 		-- from where it is really seen, a filmed shot has other things in its way
-		if first > 0.5 then
+		-- a moving shot looks at an enemy, which must not be made see-through as one that stands in the way
+		if first > 0.5 or (film and film.move) then
 			CameraClear.step(dt, head, char, { head, root.Position }, true)
 		else
 			CameraClear.step(dt, camera.CFrame.Position, char, { head, root.Position })

@@ -1400,13 +1400,13 @@ hitFx.OnClientEvent:Connect(
 		end
 		if kind == "burn" then
 			Fx.lick(position)
-			DamageNumbers.show(position, damage, kind, model, attacker == player.UserId)
+			DamageNumbers.over(position, damage, kind, model)
 			return
 		end
 		local element = kind and string.match(kind, "^tick_(.+)$")
 		if element then
 			SkillForms.tick(position, element)
-			DamageNumbers.show(position, damage, element, model, attacker == player.UserId)
+			DamageNumbers.over(position, damage, element, model)
 			return
 		end
 		if attacker == player.UserId then

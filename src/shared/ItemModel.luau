@@ -29,7 +29,9 @@ end
 function ItemModel.prop(id: string): MeshPart?
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
 	local folder = meshes and meshes:FindFirstChild("Items")
-	local source = folder and ItemMeshes.size[id] and folder:FindFirstChild(id)
+	local item = Items[id]
+	local drawn = item and item.look or id
+	local source = folder and ItemMeshes.size[drawn] and folder:FindFirstChild(drawn)
 	return if source and source:IsA("MeshPart") then source:Clone() else nil
 end
 
@@ -77,11 +79,21 @@ local function carved(weaponType: string, both: boolean?, lefty: boolean?): { Bu
 end
 
 -- the Blender weapons of art/held_weapons.py with their baked maps, or nil until every mesh is in the place
-local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?): { Built }?
+-- the models of a boss's set stand in Data/SetWeapons, once it is written
+local function setRows(weaponType: string, set: string): { HeldWeapons.Mesh }?
+	local found = script.Parent.Data:FindFirstChild("SetWeapons")
+	local types = found and (require(found) :: any).types[weaponType]
+	return types and types[set]
+end
+
+local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?, own: string?): { Built }?
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
 	local folder = meshes and meshes:FindFirstChild("HeldWeapons")
 	local set = HeldWeapons.types[weaponType]
-	local entries = set and set[tier]
+	local entries: { HeldWeapons.Mesh }? = set and set[tier]
+	if own then
+		entries = setRows(weaponType, own)
+	end
 	if not folder or not entries or #entries == 0 then
 		return nil
 	end
@@ -123,6 +135,13 @@ local function plainly(id: string, tierOverride: string?): { Built }
 	end
 	local tier = tierOverride or item.tier or "any"
 	if item.weaponType then
+		-- its own model if it has one, else the one of its tier
+		if item.set and not tierOverride then
+			local own = held(item.weaponType, tier, look.both, look.lefty, item.set)
+			if own then
+				return own
+			end
+		end
 		local made = held(item.weaponType, tier, look.both, look.lefty)
 		if made then
 			return made

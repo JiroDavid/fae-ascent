@@ -28,7 +28,7 @@ Tells: the crown drops to one side (Sweep), a swing that stops in front and goes
 
 | Clip | Length | Note |
 |---|---|---|
-| idle | 7.0 loop | breathing, weight from side to side, looks about, paws once |
+| idle | 7.0 loop | breathing, weight from side to side, looks for the player, cocks and snaps the crown once, paws once |
 | walk | 1.2 loop, stride 5.0 | four beats, about 4.2 studs a second |
 | run | 0.73 loop, stride 7.6 | trot, about 10.4 studs a second |
 | turn_left, turn_right | 1.6 loop | drawn for 40 degrees a second |

@@ -38,12 +38,12 @@ Exact values are also in the clip data (`art/mobs/work/dust_heir_clips.json`).
 
 | Clip | Seconds | Note |
 |---|---|---|
-| idle | 4.0 | loop, one head tilt |
+| idle | 4.0 | loop: weight shift, breath opens the wings, head searches, one deep tilt, a needle flick |
 | walk, walk_back | 1.2 | 4.5 and 3.5 studs/s |
 | walk_left, walk_right | 0.9 | 4 studs/s; MobClip only asks for these for duel kinds |
 | run | 0.6 | 24 studs/s |
 | up | 1.9 | notices: the head first |
-| hit_light_front, back, left, right | 0.35 | |
+| hit_light_front, back, left, right | 0.35 | jolt on frame 5, wings burst open, one counter swing |
 | stagger | 0.8 | |
 | kneel | 4.5 | posture broken, fall1 at 0.33, held and breathing |
 | rise | 1.0 | |

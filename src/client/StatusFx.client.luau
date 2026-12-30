@@ -102,11 +102,13 @@ local function stonesFor(): { Stone }
 			p.Parent = holder
 			return p
 		end
-		local tone = if i % 2 == 0 then rgb(150, 118, 84) else rgb(112, 82, 56)
-		table.insert(out, {
-			plate = part(Vector3.new(0.95, 1.15, 0.2), tone, Enum.Material.Slate),
-			edge = part(Vector3.new(0.95, 0.07, 0.22), rgb(186, 104, 46), Enum.Material.Neon),
-		})
+		local tone = if i % 2 == 0 then rgb(122, 100, 80) else rgb(96, 76, 60)
+		local scale = Vector3.new(0.42 + 0.08 * (i % 3), 0.5 - 0.06 * (i % 2), 0.3)
+		local rock = FxMesh.make("fx_boulder", CFrame.new(), scale, tone, Enum.Material.Slate, holder)
+			or part(Vector3.new(0.9, 0.9, 0.5), tone, Enum.Material.Slate)
+		-- a split in it, dark with a dull warmth, no lit edge
+		local split = part(Vector3.new(0.07, 0.6, 0.62), rgb(150, 84, 44), Enum.Material.SmoothPlastic)
+		table.insert(out, { plate = rock, edge = split })
 	end
 	return out
 end
@@ -173,6 +175,8 @@ local function dress(model: Model, now: number)
 	end
 	if state.outline and strongest then
 		state.outline.OutlineColor, state.outline.FillColor = OUTLINE[strongest], OUTLINE[strongest]
+		-- a boss keeps its own picture, a rim is enough
+		state.outline.FillTransparency = if model:GetAttribute("BossMiddle") then 1 else 0.85
 	end
 	-- a shield is a bubble that thins out as it soaks up blows
 	local shield = (model:GetAttribute("Shield") or 0) :: number
@@ -194,7 +198,6 @@ local function dress(model: Model, now: number)
 		b.Color = rgb(150, 220, 255)
 		b.Parent = holder
 		state.bubble = b
-		state.cage = FxMesh.make("fx_shield", root.CFrame, 3.8, rgb(120, 200, 255), nil, holder)
 	elseif (not up or stone) and state.bubble then
 		state.bubble:Destroy()
 		state.bubble = nil
@@ -205,7 +208,8 @@ local function dress(model: Model, now: number)
 	end
 	if state.bubble then
 		local strength = math.clamp(shield / shieldMax, 0, 1)
-		state.bubble.Transparency = 0.85 - 0.3 * strength
+		-- a faint rim, it must not stand between the camera and the body
+		state.bubble.Transparency = 0.93 - 0.08 * strength
 	end
 	if state.bubble or state.stones then
 		-- it rings when it goes up and whenever it takes a blow
@@ -253,9 +257,10 @@ RunService.PreRender:Connect(function()
 					* CFrame.Angles(0, clock * 0.9 + i * math.pi * 2 / STONES, 0)
 					* CFrame.new(0, math.sin(clock * 1.7 + i * 1.3) * 0.15 - 0.3, -2.9 - 0.9 * jump)
 					* CFrame.Angles(math.rad(-8), 0, 0)
-				stone.plate.CFrame, stone.edge.CFrame = cf, cf * CFrame.new(0, 0.6, 0)
-				stone.plate.Transparency = if there then 0.1 else 1
-				stone.edge.Transparency = if there then 0.6 - 0.6 * jump else 1
+				stone.plate.CFrame = cf * CFrame.Angles(i * 0.7, i * 1.9, i * 0.4)
+				stone.edge.CFrame = cf * CFrame.Angles(0, 0, 0.5 - i * 0.23)
+				stone.plate.Transparency = if there then 0 else 1
+				stone.edge.Transparency = if there then 0.55 - 0.45 * jump else 1
 			end
 		end
 		if state.bubble and root then
@@ -682,3 +687,28 @@ for _, marker in CollectionService:GetTagged("Field") do
 		dressField(marker)
 	end
 end
+
+-- a turret's shot: the server sends a bare bar of light from the muzzle to the enemy. Here it becomes a flash at the
+-- muzzle, a tracer, and a hit that throws sparks and scorches the floor
+local function shot(beam: Instance)
+	if beam.Name ~= "TurretShot" or not beam:IsA("BasePart") then
+		return
+	end
+	beam.LocalTransparencyModifier = 1
+	local half = beam.CFrame.LookVector * beam.Size.Z / 2
+	local from, to = beam.Position - half, beam.Position + half
+	local way = CFrame.lookAt(from, to)
+	Fx.contact(from, rgb(255, 190, 90), 2.2)
+	Fx.line(from, to, 0.75, rgb(255, 170, 60), 0.16)
+	Fx.line(from, to, 0.25, rgb(255, 244, 200), 0.12)
+	Fx.fling(way, "ember", rgb(255, 150, 60), 5, 3, 0.5, 30)
+	Fx.contact(to, rgb(255, 200, 110), 3)
+	Fx.fling(way - from + to, "chip", rgb(120, 96, 76), 6, 4, 0.55, 75)
+	local floor = workspace:Raycast(to, Vector3.new(0, -10, 0), Fx.groundOnly(nil))
+	if floor then
+		Fx.crackMark(CFrame.new(floor.Position), 2.6, 2.6, rgb(46, 34, 26), 0.7)
+	end
+end
+task.spawn(function()
+	workspace:WaitForChild("Fields").ChildAdded:Connect(shot)
+end)

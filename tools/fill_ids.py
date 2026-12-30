@@ -5,6 +5,8 @@ ids = json.loads((R / "art/out/upload_ids.json").read_text())
 D = R / "src/shared/Data"
 
 def maps(prefix, ind):
+    if prefix in MAPS:
+        return "{\n" + "".join(f"{ind}\t{k} = {v},\n" for k, v in MAPS[prefix].items()) + ind + "}"
     glow = f"{prefix}_glowmask" in ids
     out = f"{{\n{ind}\tcolor = {ids[prefix + ('_colorglow' if glow else '_color')]},\n"
     for k in ("normal", "roughness", "metalness"):
@@ -20,13 +22,26 @@ KINDS = {
     "road_cutter": ("Road Cutter", 3.0, "bandits", None),
     "road_bowman": ("Road Bowman", 3.0, "bandits", None),
     "band_captain": ("Band Captain", 3.36, "bandits", None),
+    "needle_drone": ("Needle Drone", 3.15, "hive", None),
+    "silk_grub": ("Silk Grub", 1.12, "hive", None),
+    # its own chest and jaw; the rest are the bristle boar's meshes, all on that one's maps
+    "redroot_boar": ("Redroot Boar", 2.508, "redroot_boar", None),
+    "assayer": ("The Assayer", 7.5, "assayer", ("assayer_throne", r"(?!(Hips|Torso|Head|Lap|FallC|FallR|FallL|Train|Skirt|Rubble\d|(Right|Left)(UpperArm|LowerArm|Hand|UpperLeg|LowerLeg|Foot))$).*")),
+    "assayer_witness": ("Witness", 3.5, "assayer_witness", None),
+    "assayer_witness_cracked": ("Cracked Witness", 3.5, "assayer_witness_cracked", None),
+    "aurel": ("Aurel", 5.06, "aurel", None),
 }
+MAPS = {"redroot_boar": {"color": 78013932795165, "normal": 100692167501198, "roughness": 130477305648628, "metalness": 138735397427975}}
 f = D / "Creatures.luau"
 s = f.read_text()
 for kind, (name, stand, pre, second) in KINDS.items():
     if pre not in ids:
         print("no ids yet:", kind); continue
-    e = f"\t{kind} = {{\n\t\tname = \"{name}\",\n\t\tstand = {stand},\n\t\tmodel = {ids[pre]},\n\t\tmaps = {maps(pre, chr(9)*2)},\n"
+    old = re.search(rf"\t{kind} = \{{\n.*?\n\t\}},\n", s, re.S)
+    # what somebody typed in by hand stays
+    was = re.search(r"\t\tname = [^\n]*\n(\t\tepithet = [^\n]*\n)?", old[0]) if old else None
+    said = was[0] if was else f"\t\tname = \"{name}\",\n"
+    e = f"\t{kind} = {{\n{said}\t\tstand = {stand},\n\t\tmodel = {ids[pre]},\n\t\tmaps = {maps(pre, chr(9)*2)},\n"
     if second:
         rig = (D / f"MobRigs/{kind}.luau").read_text()
         parts = re.findall(r'\{\s*name = "(\w+)",\s*mesh', rig)
@@ -45,6 +60,13 @@ for m in ("floor", "stone", "gear"):
         return re.sub(r"(\w+) = \d+", lambda k: f"{k[1]} = {ids.get(f'warden_{m}_{k[1]}', 0)}", g[0])
     s = re.sub(rf"^\t\t{m} = \{{[^}}]*\}}", line, s, flags=re.M)
 s = re.sub(r"^\tmodel = \d+", f"\tmodel = {ids.get('WardenKit', 0)}", s, flags=re.M)
+f.write_text(s)
+
+f = D / "WardenSample.luau"
+s = f.read_text()
+for k, v in {"model": "WardenLeaves", "olive": "warden_leaf_olive", "gold": "warden_leaf_gold"}.items():
+    if v in ids:
+        s = re.sub(rf"(crowns = \{{[^{{]*?\b{k} = )\d+", rf"\g<1>{ids[v]}", s, flags=re.S)
 f.write_text(s)
 
 f = D / "BossFx.luau"

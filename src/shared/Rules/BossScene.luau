@@ -35,10 +35,31 @@ function BossScene.drift(off: number, rest: number, dt: number): number
 	return math.sign(off) * math.min(far - EDGE, TURN * dt)
 end
 
--- the entrance: seconds of the framed view
-BossScene.ENTRANCE = 3
--- walking in wakes it, so walking on is no wish to skip until this long
-local GRACE = 1.2
+-- the entrance: when in its waking the view goes to it and for how long. It is over before it can strike, and the end
+-- of the waking is the strongest part (the salute, the drawn blade)
+function BossScene.window(wake: number): (number, number)
+	local last = math.max(wake - 0.15, 1.2)
+	local hold = math.clamp(wake - 0.5, 1.2, 4.8)
+	return math.max(last - hold, 0), math.min(hold, last)
+end
+
+-- studs from it at which its height fills this share of the picture. A wide one is measured by its width
+local FILLS = 0.6
+function BossScene.distance(height: number, width: number, fov: number): number
+	local span = math.max(height, width * 0.6)
+	return math.max(span / (2 * math.tan(math.rad(fov) / 2) * FILLS), width / 2 + 4)
+end
+
+-- the slow way round it, x from 0 to 1: radians off its front and the share of the distance, a push in
+local ARC = math.rad(12)
+function BossScene.orbit(x: number): (number, number)
+	x = math.clamp(x, 0, 1)
+	local e = x * x * (3 - 2 * x)
+	return ARC * (e - 0.5), 1.1 - 0.15 * e
+end
+
+-- walking in wakes it, so walking on is no wish to skip until this long into the view
+local GRACE = 2.5
 -- t: seconds since it began. walked: he has been moving without a pause since then. turned: degrees he changed his way
 function BossScene.skip(t: number, moving: boolean, walked: boolean, turned: number, acting: boolean): boolean
 	if acting then

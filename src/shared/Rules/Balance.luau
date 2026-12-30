@@ -184,7 +184,18 @@ Balance.TARGETS = {
 	wendigo = { seconds = 17, level = 8, tier = "iron", upgrade = 1 },
 	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
 	thorn_golem = { seconds = 190, level = 10, tier = "fae", upgrade = 1 },
+	antler_king = { seconds = 130, level = 12, tier = "fae", upgrade = 1, contact = 0.42 },
+	hesta = { seconds = 90, level = 8, tier = "iron", upgrade = 1 },
+	dust_heir = { seconds = 220, level = 20, tier = "fae", upgrade = 3 },
+	slagback = { seconds = 100, level = 8, tier = "iron", upgrade = 1 },
+	silk_matron = { seconds = 200, level = 18, tier = "fae", upgrade = 3 },
+	drowned_toll = { seconds = 110, level = 10, tier = "fae", upgrade = 1 },
+	red_cradle = { seconds = 150, level = 14, tier = "fae", upgrade = 3 },
+	aurel = { seconds = 180, level = 17, tier = "fae", upgrade = 3 },
 	vaelith = { seconds = 170, level = 16, tier = "fae", upgrade = 3, contact = 0.42 },
+	assayer = { seconds = 170, level = 16, tier = "fae", upgrade = 3, contact = 0.42 },
+	assayer_witness = { seconds = 9, level = 16, tier = "fae", upgrade = 1 },
+	assayer_witness_cracked = { seconds = 9, level = 16, tier = "fae", upgrade = 1 },
 } :: { [string]: Target }
 -- an estimate for everything that dodges, shoves and hits back, until somebody measures it
 Balance.CONTACT = 0.5

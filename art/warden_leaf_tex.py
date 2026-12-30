@@ -26,7 +26,7 @@ def leaf(d, at, angle, length, colour):
     half = [(t * length, math.sin(math.pi * t ** 0.8) * length * 0.26) for t in (0, 0.18, 0.4, 0.62, 0.82, 1.0)]
     d.polygon([p(u, v) for u, v in half] + [p(u, -v) for u, v in half[-2:0:-1]], fill=(*colour, 255))
     d.polygon([p(u, v) for u, v in half] + [p(length * 0.5, 0)], fill=(*[int(k * 0.82) for k in colour], 255))
-    d.line([p(0, 0), p(length * 0.85, 0)], fill=(*[min(255, int(k * 1.3)) for k in colour], 255), width=3)
+    d.line([p(0, 0), p(length * 0.85, 0)], fill=(*[min(255, int(k * 1.14)) for k in colour], 255), width=2)
 
 
 def spray(colours, seed):
@@ -52,11 +52,12 @@ def spray(colours, seed):
     for start, mid, end, width in twigs:
         if width > 12:
             continue
-        for k in range(r.randint(10, 13)):
-            t = r.uniform(0.15, 1.05)
+        for k in range(r.randint(32, 37)):
+            t = r.uniform(0.1, 1.08)
             a = (start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t)
             heading = math.atan2(end[1] - start[1], end[0] - start[0])
-            leaves.append((a, heading + r.choice((-1, 1)) * r.uniform(0.3, 1.3), r.uniform(66, 108)))
+            a = (a[0] + r.uniform(-26, 26), a[1] + r.uniform(-26, 26))
+            leaves.append((a, heading + r.choice((-1, 1)) * r.uniform(0.3, 1.3), r.uniform(40, 65)))
     for start, mid, end, width in twigs:
         d.line([start, mid, end], fill=(*WOOD, 255), width=int(width), joint="curve")
     r.shuffle(leaves)
@@ -78,3 +79,5 @@ os.makedirs(OUT, exist_ok=True)
 for name, colours in SETS.items():
     spray(colours, 11 if name == "olive" else 23).save(os.path.join(OUT, f"warden_leaf_{name}.png"))
     print("leaf", name)
+# the engine needs a roughness map, or a card seen edge on mirrors the pale sky
+Image.new("RGB", (64, 64), (255, 255, 255)).save(os.path.join(OUT, "warden_leaf_rough.png"))

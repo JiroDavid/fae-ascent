@@ -20,6 +20,8 @@ export type Shape = {
 export type Ring = { speed: number, reach: number }
 export type Strike = {
 	at: number,
+	-- only lands on who broke the law of the attack (Rules/BossLaw), wherever he is
+	law: boolean?,
 	-- P perfect block, B block, D roll, J jump, W walk or run out. p and b: possible but weak. d: possible but tight
 	answers: string,
 	shape: Shape?,
@@ -48,6 +50,8 @@ export type Attack = {
 	to: number,
 	-- degrees off the nose within which it may be started, 180 when left out
 	arc: number?,
+	-- only for a target at least this many degrees off the nose, for blows behind it
+	arcFrom: number?,
 	track: number,
 	release: number,
 	duration: number,
@@ -73,6 +77,8 @@ export type Attack = {
 	-- never chosen, only as the follow-up of another one
 	onlyAfter: boolean?,
 	follow: { [string]: Follow }?,
+	-- what is forbidden while it lasts
+	law: { kind: string, from: number, to: number }?,
 }
 export type Look = { hide: { string }, show: { string }, glow: { [string]: number } }
 export type Phase = {
@@ -92,6 +98,8 @@ export type Phase = {
 	tire: { after: number, attack: string }?,
 	-- between attacks it goes back to its partner and stands there, open
 	toPartner: boolean?,
+	-- what follows a parry of its guard in this phase, when not the answer of the duel
+	answer: string?,
 }
 export type Row = {
 	name: string,
@@ -117,11 +125,17 @@ export type Row = {
 	per: number,
 	-- the players it is made for
 	party: number,
+	-- he has a seat (client/MobView): he faces one way at home and does not turn to whoever wakes him
+	seat: boolean?,
+	-- times health and damage for one who fights a party boss alone in the lab (MobService, LabBossScale)
+	solo: { health: number, damage: number }?,
 	-- how much it throws before it lets up (a light attack counts 1, a heavy one 2), and the pause then
 	rhythm: { most: number, rest: { number } },
 	-- speeds while it waits, studs a second
 	waits: { back: number, side: number },
 	partner: string?,
+	-- it never moves nor turns, and looks toward -z of its field
+	fixed: boolean?,
 	phases: { Phase },
 	attacks: { [string]: Attack },
 }
@@ -167,6 +181,9 @@ export type Seen = {
 local function fits(row: Row, memory: Memory, id: string, seen: Seen, strict: boolean): boolean
 	local attack = row.attacks[id]
 	if attack.onlyAfter or (attack.open and seen.breakable == false) then
+		return false
+	end
+	if seen.off < (attack.arcFrom or 0) then
 		return false
 	end
 	if seen.off > (attack.arc or 180) or (strict and memory.same >= 2 and BossFight.family(row, id) == memory.last) then

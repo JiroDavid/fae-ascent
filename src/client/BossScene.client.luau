@@ -1,5 +1,5 @@
 --!strict
--- what a boss fight looks like for the player, apart from the boss: the framed entrance with its name, a camera that
+-- what a boss fight looks like for the player, apart from the boss: the entrance seen from before it with its name, a camera that
 -- keeps it in the picture, a short way in when its stance breaks and at the finisher, and the quiet after its death.
 -- Which creature it is comes from its Kind, so every boss gets all of it
 local Players = game:GetService("Players")
@@ -11,6 +11,7 @@ if not require(Shared:WaitForChild("Features")).Combat then
 	return
 end
 local Net = require(Shared.Net)
+local Bosses = require(Shared.Data.Bosses)
 local Creatures = require(Shared.Data.Creatures)
 local Mobs = require(Shared.Data.Mobs)
 local BossScene = require(Shared.Rules.BossScene)
@@ -26,7 +27,16 @@ local SLACK = 20
 -- its death: the slow half second is over, the voice has been heard, then the name and the quiet
 local DIES, DEAD = 0.9, 2.4
 
-type Entrance = { at: number, walked: boolean, way: Vector3 }
+type Entrance = {
+	model: Model,
+	kind: string,
+	-- when the view goes to it, and for how long
+	at: number,
+	hold: number,
+	framed: boolean,
+	walked: boolean,
+	way: Vector3,
+}
 local entrance: Entrance? = nil
 local last: { [number]: string } = {}
 
@@ -58,24 +68,110 @@ local function named(kind: string): (string?, string?)
 	return row and row.name, creature and creature.epithet
 end
 
-local function enter(model: Model, kind: string)
+-- your own body stands between the lens and it, or in front of it: unseen while the view is on the boss
+local HIDE = "BossEntranceHide"
+local function hideSelf(on: boolean)
+	RunService:UnbindFromRenderStep(HIDE)
+	local function set(to: number)
+		local char = player.Character
+		for _, part in if char then char:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = to
+			end
+		end
+	end
+	if on then
+		RunService:BindToRenderStep(HIDE, Enum.RenderPriority.Camera.Value + 4, function()
+			set(1)
+		end)
+	else
+		set(0)
+	end
+end
+
+local function finish()
+	local scene = entrance
+	entrance = nil
+	if scene and scene.framed then
+		ShoulderCamera.release()
+		BossTitle.hide()
+		ScreenClear.show("entrance")
+		hideSelf(false)
+	end
+end
+
+-- what stays on the screen while the view is on it
+local STAY = { BossTitle = true, MobWarnings = true, DamageNumbers = true, HurtWash = true, TouchGui = true }
+-- ways round it that are tried until no wall is between
+local SIDES = { 0, 30, -30, 60, -60 }
+
+local function frame(scene: Entrance)
 	local _, root, hum = parts()
-	local body = model:FindFirstChild("HumanoidRootPart")
-	local name, epithet = named(kind)
-	if not root or not hum or not name or not body or not body:IsA("BasePart") then
+	local body = scene.model:FindFirstChild("HumanoidRootPart")
+	local row = Mobs[scene.kind]
+	local name, epithet = named(scene.kind)
+	if not root or not hum or not row or not name or not body or not body:IsA("BasePart") then
+		entrance = nil
 		return
 	end
-	BossTitle.show(name, epithet, false, BossScene.ENTRANCE)
-	local away = (root.Position - body.Position) * Vector3.new(1, 0, 1)
-	away = if away.Magnitude > 1 then away.Unit else root.CFrame.LookVector * -1
-	local high = tall(body)
-	-- behind you and a little to the side, looking up at it, so both are in it
-	local from = root.Position + away * 9 + Vector3.new(-away.Z, 0, away.X) * 3.5 + Vector3.new(0, 1.5 + high * 0.15, 0)
-	local look = body.Position:Lerp(root.Position, 0.12) + Vector3.new(0, high * 0.05, 0)
-	if ShoulderCamera.film(from, look, { root.Position + Vector3.new(0, 1.5, 0) }, BossScene.ENTRANCE, 0.6) then
-		local moving = hum.MoveDirection.Magnitude > 0.1
-		entrance = { at = os.clock(), walked = moving, way = hum.MoveDirection }
+	local high, wide = row.height, row.radius * 2
+	local floor = body.Position - Vector3.new(0, row.stand, 0)
+	local toward = (root.Position - body.Position) * Vector3.new(1, 0, 1)
+	toward = if toward.Magnitude > 1 then toward.Unit else body.CFrame.LookVector
+	local face = body.CFrame.LookVector * Vector3.new(1, 0, 1)
+	-- its own front when that is on your side, so it is seen in the face
+	local front = if face.Magnitude > 0.5 and face.Unit:Dot(toward) > 0.3 then face.Unit else toward
+	local middle = floor + Vector3.new(0, high * 0.52, 0)
+	local far = BossScene.distance(high, wide, workspace.CurrentCamera.FieldOfView)
+	local head = floor + Vector3.new(0, high * 0.8, 0)
+	local moving = hum.MoveDirection.Magnitude > 0.1
+	for _, near in { 1, 0.75 } do
+		for _, side in SIDES do
+			local function lens(elapsed: number): CFrame
+				local angle, share = BossScene.orbit(elapsed / scene.hold)
+				local way = CFrame.Angles(0, math.rad(side) + angle, 0):VectorToWorldSpace(front)
+				local from = floor + way * (far * near * share) + Vector3.new(0, math.max(high * 0.22, 1.2), 0)
+				-- looking past its left puts it right of the middle, the name stands on the other side
+				local right = CFrame.lookAt(from, middle).RightVector
+				return CFrame.lookAt(from, middle - right * (far * near * 0.3))
+			end
+			local start = lens(0)
+			if
+				ShoulderCamera.film(
+					start.Position,
+					start.Position + start.LookVector,
+					{ head, middle },
+					scene.hold,
+					0.6,
+					lens
+				)
+			then
+				scene.framed, scene.walked, scene.way, scene.at = true, moving, hum.MoveDirection, os.clock()
+				ScreenClear.hide("entrance", STAY)
+				hideSelf(true)
+				BossTitle.show(name, epithet, false, scene.hold, true)
+				return
+			end
+		end
 	end
+	-- no room for a view, or somebody who wants a calm picture: the name alone
+	entrance = nil
+	BossTitle.show(name, epithet, false, 3)
+end
+
+local function enter(model: Model, kind: string)
+	finish()
+	local boss = Bosses[kind]
+	local begin, hold = BossScene.window(if boss then boss.wake else 3)
+	entrance = {
+		model = model,
+		kind = kind,
+		at = os.clock() + begin,
+		hold = hold,
+		framed = false,
+		walked = false,
+		way = Vector3.zero,
+	}
 end
 
 local function fall(kind: string)
@@ -119,7 +215,7 @@ Net.event("MobState").OnClientEvent:Connect(function(id: number, state: string, 
 	elseif beat == "break" then
 		ShoulderCamera.push(3, 0.8)
 	else
-		entrance = nil
+		finish()
 		fall(kind)
 	end
 end)
@@ -148,19 +244,29 @@ RunService.PreRender:Connect(function(dt: number)
 		finishing = now
 	end
 	local scene = entrance
-	if scene then
+	if not scene then
+		return
+	end
+	local hurt = (player:GetAttribute("HurtAt") or -1) :: number
+	local acting = char:GetAttribute("Attacking") == true
+		or char:GetAttribute("Blocking") == true
+		or os.clock() - hurt < 0.2
+	if not scene.model.Parent then
+		finish()
+	elseif not scene.framed then
+		if acting then
+			entrance = nil
+		elseif os.clock() >= scene.at then
+			frame(scene)
+		end
+	else
 		local t, move = os.clock() - scene.at, hum.MoveDirection
 		local moving = move.Magnitude > 0.1
 		local turned = if moving and scene.way.Magnitude > 0.1
 			then math.deg(math.acos(math.clamp(move.Unit:Dot(scene.way.Unit), -1, 1)))
 			else 0
-		local acting = char:GetAttribute("Attacking") == true or char:GetAttribute("Blocking") == true
-		if BossScene.skip(t, moving, scene.walked, turned, acting) then
-			ShoulderCamera.release()
-			BossTitle.hide()
-			entrance = nil
-		elseif t >= BossScene.ENTRANCE then
-			entrance = nil
+		if BossScene.skip(t, moving, scene.walked, turned, acting) or t >= scene.hold then
+			finish()
 		end
 		scene.walked = scene.walked and moving
 	end

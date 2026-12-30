@@ -16,7 +16,7 @@ return {
 			elseif item.kind == "armour" then
 				assert(ArmourMeshes.suits[id], id)
 			else
-				assert(ItemMeshes.size[id], `{id} has no model in art/items`)
+				assert(ItemMeshes.size[item.look or id], `{id} has no model in art/items`)
 			end
 		end
 	end,
@@ -31,7 +31,7 @@ return {
 	["what enemies leave can lie on the ground"] = function()
 		for kind, loot in Loot do
 			for _, drop in loot.drops do
-				assert(ItemMeshes.size[drop.item], `{kind} leaves {drop.item}`)
+				assert(ItemMeshes.size[Items[drop.item].look or drop.item], `{kind} leaves {drop.item}`)
 			end
 		end
 	end,

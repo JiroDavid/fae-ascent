@@ -100,4 +100,110 @@ Bosses.vaelith = BossFight.boss(BossFights.vaelith, {
 	draw = "while the blade is still, do not guard, parry or leave",
 })
 
+Bosses.antler_king = BossFight.boss(BossFights.antler_king, {
+	sweep = "jump the crown or be out of its reach",
+	feint = "the first swing stops short, wait",
+	rear = "he stands a while before the hooves fall",
+	kick = "do not stand behind him",
+	roots = "jump the ring or stand in the gap",
+	charge = "step out of his lane",
+	leap = "roll off the landing, jump the ring",
+	charge_turn = "he comes back once, move twice",
+	thrash = "the second swing comes late",
+})
+Bosses.hesta = BossFight.boss(BossFights.hesta, {
+	anvil = "roll late, to a side",
+	beats = "two blows, guard both",
+	rush = "step aside",
+	ring = "jump the wave",
+	coals = "stand between the coals",
+	vent = "get out, then strike her back",
+	anvil2 = "roll twice",
+	beats3 = "three blows now",
+})
+Bosses.dust_heir = BossFight.boss(BossFights.dust_heir, {
+	needle = "two quick thrusts",
+	needle_late = "he waits, then stabs",
+	blink = "turn round, he is behind you",
+	wingcut = "jump the wing",
+	feint = "the wing drops, wait for the needle",
+	pounce = "roll as he lands",
+	veil = "get out of the dust",
+	challenge = "five blows with uneven gaps",
+})
+Bosses.assayer = BossFight.boss(BossFights.assayer, {
+	pan_drop = "walk out from under the gold",
+	sweep = "jump the beam",
+	counterweight = "give the pan back to him",
+	coins = "leave the half it pours on",
+	verdict = "lower your blade",
+	court = "stand where you are",
+	pan_drop2 = "get away from the far end",
+	sweep2 = "jump the longer beam",
+	counterweight2 = "turn the ram aside",
+	coins2 = "the rain has moved, move again",
+	verdict2 = "hold, while the cracked one walks",
+	court2 = "stand still with them coming",
+})
+
+Bosses.slagback = BossFight.boss(BossFights.slagback, {
+	chomp = "catch the jaws on your guard",
+	club = "behind it, jump the tail",
+	roll = "leave its right side, the whole length of it",
+	slide = "out to the side, never straight back",
+	spit = "keep walking",
+	flare = "out of the glow, or put a rock between",
+	club_double = "the tail comes back, jump twice",
+	flare_double = "it flares again, stay out",
+})
+
+Bosses.silk_matron = BossFight.boss(BossFights.silk_matron, {
+	stab = "roll off the blade",
+	feint = "the first blade is empty, watch the other",
+	eggs = "do not stand behind her when the tail curls",
+	shriek = "jump the ring",
+	dust = "stand between the rings",
+	roll = "get off her left side",
+})
+Bosses.drowned_toll = BossFight.boss(BossFights.drowned_toll, {
+	flick = "quick hands, keep the guard up",
+	clap = "step out from between the hands",
+	palm = "wait for the shadow to stop",
+	toll = "jump the ring",
+	drag = "jump the hand",
+	under = "roll where it comes down",
+	toll2 = "two rings, jump twice",
+	toll3 = "three rings, jump three times",
+	clap2 = "it claps again",
+})
+Bosses.red_cradle = BossFight.boss(BossFights.red_cradle, {
+	stab = "guard the leg",
+	trap = "out before the ribs shut",
+	pendulum = "jump the pod",
+	spill = "get out from under it",
+	lines = "cross the line",
+	stab2 = "the leg again, guard it",
+	trap2 = "the ribs still shut, get out",
+	lines2 = "cross it, they come quicker now",
+})
+Bosses.aurel = BossFight.boss(BossFights.aurel, {
+	measure = "one exact thrust, step aside",
+	measure_delayed = "he holds it, wait",
+	tides = "three blows, guard each",
+	tides_delayed = "the third comes late",
+	ebb = "step aside, never back",
+	undertow = "the cut comes from low, guard late",
+	highwater = "roll on the drop, no guard holds",
+	highwater_delayed = "roll on the drop, not on the flash",
+	breakwater = "do not swing at his guard",
+	riposte = "he answers a parry",
+	measure2 = "quicker now, step aside",
+	feint2 = "the first move is nothing",
+	tides2 = "three quick blows",
+	ebb2 = "aside, and sooner",
+	undertow2 = "guard it late",
+	highwater2 = "roll, no guard holds",
+	breakwater2 = "leave his blade alone",
+	riposte2 = "he answers with one hand",
+})
 return Bosses

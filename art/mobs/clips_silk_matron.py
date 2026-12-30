@@ -919,8 +919,11 @@ def kneel():
     fall_front(c, 0)
     t = .9
     for i in range(6):
-        c.k(t + .34, "inout", thorax=(81, 0, 9), body3=(1.5, 6, -3), sac=(4, 8, -6))
-        c.k(t + .68, "inout", thorax=(84, 0, 9), body3=(-.6, 6, -3), sac=(-3, 8, -6 + (8 if i % 3 == 1 else 0)))
+        # she is beaten, not dead: the abdomen heaves and the feelers still feel along the floor
+        c.k(t + .34, "inout", thorax=(76, 0, 9), body3=(6, 8, -3), body4=(9, 7, -4), sac=(14, 8, -6), head=(-2, 22, 6),
+            feeler1L=(44, 54, -20), feeler1R=(44, -34, 26))
+        c.k(t + .68, "inout", thorax=(84, 0, 9), body3=(-.6, 6, -3), body4=(0, 7, -4), sac=(-4, 8, -6 + (14 if i % 3 == 1 else 0)),
+            feeler1L=(44, 30, -20), feeler1R=(44, -56, 26))
         t += .68
     for at in (1.6, 3.1, 4.3):
         c.k(at - .14, "linear", head=(-2, 22, 6)).k(at, "snap", head=(-8, 17, 2)).k(at + .2, "inout", head=(-2, 22, 6))

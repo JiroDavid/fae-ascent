@@ -136,6 +136,7 @@ local COLOURS: { [string]: Color3 } = {
 	oni = Color3.fromRGB(150, 60, 54),
 	boar = Color3.fromRGB(112, 82, 60),
 	bristle_boar = Color3.fromRGB(122, 90, 60),
+	slagback = Color3.fromRGB(96, 90, 84),
 	redroot_boar = Color3.fromRGB(140, 47, 58),
 	wolf = Color3.fromRGB(120, 126, 138),
 	wendigo = Color3.fromRGB(196, 188, 170),
@@ -301,9 +302,34 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 				faded = part.Transparency,
 			}
 		end
+		-- the meshes of a later phase (rig.phase2) hang on the same joints, unseen until a fight shows them
+		local later2: { any } = {}
+		for name, spec in (rig :: any).phase2 or {} do
+			local part = mesh(spec.mesh)
+			for _, joint in rig.joints do
+				if joint.part1 == name and part then
+					local drawn = string.sub(spec.mesh, #kind + 2)
+					part.Name, part.Size = drawn, vector(spec.size, scale)
+					part.Transparency, part.CastShadow = 1, false
+					settle(part, folder)
+					body.pieces[drawn] = { part = part, size = part.Size, turn = nil, faded = 1 }
+					local other = table.clone(joint :: any)
+					other.part1, other.c1 = drawn, spec.c1
+					table.insert(later2, other)
+				end
+			end
+		end
+		local hide = model:GetAttribute("Hide")
+		for _, name in if type(hide) == "string" then string.split(hide, ",") else {} do
+			local piece = body.pieces[name]
+			if piece then
+				piece.faded, piece.part.Transparency, piece.part.CastShadow = 1, 1, false
+			end
+		end
 		-- drawing walks them in order, so each comes after the one it hangs on, however the rig lists them
 		local known: { [string]: boolean } = { HumanoidRootPart = true }
-		local waiting = rig.joints
+		local waiting: { any } = table.clone(rig.joints :: any)
+		table.move(later2, 1, #later2, #waiting + 1, waiting)
 		while #waiting > 0 do
 			local later = {}
 			for _, joint in waiting do
