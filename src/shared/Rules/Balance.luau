@@ -190,6 +190,7 @@ Balance.TARGETS = {
 	wendigo = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
 	wendigo_new = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
 	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
+	bramble_witch_new = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
 	thorn_golem = { seconds = 175, level = 10, tier = "fae", upgrade = 1 },
 	thorn_golem_new = { seconds = 175, level = 10, tier = "fae", upgrade = 1 },
 	antler_king = { seconds = 125, level = 13, tier = "fae", upgrade = 2, contact = 0.42 },

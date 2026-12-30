@@ -1728,6 +1728,11 @@ held.knock = nil
 newOni.attacks.hold = held
 Mobs.cloister_oni = newOni
 
+-- the witch built again (art/mobs/bramble_witch_new.py): the same life and blows
+local newWitch = table.clone(Mobs.bramble_witch)
+newWitch.height = 8.8
+Mobs.bramble_witch_new = newWitch
+
 -- The Assayer and the clerks it calls (Data/BossFights, docs/combat/ASSAYER.md)
 Mobs.assayer = BossFight.mob(BossFights.assayer, {
 	xp = 1100,

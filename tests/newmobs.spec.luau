@@ -84,7 +84,8 @@ return {
 		assert(points.slime == nil and #points.mire_slime + #points.mire_slime_big == #Spawns.slime)
 		assert(#points.mire_slime_big == #Spawns.slime // 3 and hunts.mire_slime_big == hunts.slime)
 		for kind in hunts do
-			local old = kind == "boar"
+			local old = kind == "bramble_witch"
+				or kind == "boar"
 				or kind == "bandit"
 				or kind == "thorn_golem"
 				or kind == "slime"

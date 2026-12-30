@@ -210,5 +210,6 @@ Bosses.aurel = BossFight.boss(BossFights.aurel, {
 })
 -- the new body fights the same fight
 Bosses.thorn_golem_new = Bosses.thorn_golem
+Bosses.bramble_witch_new = Bosses.bramble_witch
 
 return Bosses

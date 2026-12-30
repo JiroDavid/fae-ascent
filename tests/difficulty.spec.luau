@@ -76,7 +76,7 @@ return {
 		local last = 0
 		for _, kind in Difficulty.kinds(true) do
 			local goal, row = Balance.TARGETS[kind], BossFights[kind]
-			if kind ~= "thorn_golem_new" then
+			if kind ~= "thorn_golem_new" and kind ~= "bramble_witch_new" then
 				assert(goal.level > last, `{kind} shares its level with another`)
 			end
 			last = goal.level

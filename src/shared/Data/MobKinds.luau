@@ -28,6 +28,7 @@ return {
 	"silk_matron",
 	"swallowed_bandit",
 	"thorn_golem_new",
+	"bramble_witch_new",
 	"slagback",
 	"vaelith",
 }

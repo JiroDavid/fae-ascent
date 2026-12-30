@@ -62,6 +62,7 @@ local COUNT: { [string]: number } = {
 	oni = 4,
 	cloister_oni = 4,
 	bramble_witch = 1,
+	bramble_witch_new = 1,
 	thorn_golem = 1,
 	thorn_golem_new = 1,
 	vaelith = 1,

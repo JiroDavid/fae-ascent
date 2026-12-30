@@ -416,6 +416,7 @@ SoundMap.VOICED = { "slime", "oni", "boar", "wolf", "wendigo", "spitter", "bramb
 -- a body built again speaks with the old one's takes
 SoundMap.SAME_VOICE = {
 	thorn_golem_new = "thorn_golem",
+	bramble_witch_new = "bramble_witch",
 	ridge_wolf = "wolf",
 	briar_lurker = "spitter",
 	cloister_oni = "oni",

@@ -7,8 +7,14 @@ local Knock = require("../src/shared/Rules/Knock")
 local Mobs = require("../src/shared/Data/Mobs") :: any
 
 local V = roblox.Vector3
-local THROWS =
-	{ oni = "slam", cloister_oni = "slam", bramble_witch = "vault", thorn_golem = "heart", thorn_golem_new = "heart" }
+local THROWS = {
+	oni = "slam",
+	cloister_oni = "slam",
+	bramble_witch = "vault",
+	bramble_witch_new = "vault",
+	thorn_golem = "heart",
+	thorn_golem_new = "heart",
+}
 
 -- dry: how far the ground goes on, floor: its height, nothing for none
 local function open(how: { dry: number?, floor: number?, wet: boolean? }): (any, any, any)
@@ -71,7 +77,7 @@ return {
 				end
 			end
 		end
-		assert(count == 5)
+		assert(count == 6)
 		for _, boss in { "bramble_witch", "thorn_golem" } do
 			for name, attack in Mobs[boss].attacks do
 				assert(attack.knock or attack.damage < Mobs[boss].attacks[THROWS[boss]].damage, name)

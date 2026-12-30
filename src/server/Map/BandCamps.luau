@@ -300,7 +300,10 @@ local function fire(parent: Instance, at: Vector3)
 	local flame = Instance.new("Fire")
 	flame.Size, flame.Heat, flame.Parent = 3, 5, embers
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness, glow.Parent = Color3.fromRGB(232, 150, 80), 18, 1.2, embers
+	-- above the ring of stones, which would keep all of it in the hearth
+	local over = Instance.new("Attachment")
+	over.Position, over.Parent = Vector3.new(0, 1.9, 0), embers
+	glow.Color, glow.Range, glow.Brightness, glow.Parent = Color3.fromRGB(240, 150, 76), 22, 2, over
 	-- the fire is the one light of a camp that casts shadows
 	glow.Shadows = true
 	-- LightShadows would shrink the camp's ranges and hand the shadows about

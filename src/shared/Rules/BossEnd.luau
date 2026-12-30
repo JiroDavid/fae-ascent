@@ -60,6 +60,7 @@ BossEnd.ROWS = {
 	assayer = row("stone", 2.5, 4.9),
 	slagback = row("slag", 2.95, 4.9),
 	thorn_golem_new = row("stone", 3, 4.6),
+	bramble_witch_new = row("roots", 2.25, 4.6),
 } :: { [string]: Row }
 local OTHER = row("dust", 0.9)
 

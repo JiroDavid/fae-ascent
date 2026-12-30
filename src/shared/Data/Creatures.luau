@@ -317,6 +317,18 @@ local Creatures: { [string]: Creature } = {
 			glow = 97122682846773,
 		},
 	},
+	bramble_witch_new = {
+		name = "Bramble Witch",
+		stand = 4.2,
+		model = 78978821222626,
+		maps = {
+			color = 117983220854554,
+			normal = 92597693062690,
+			roughness = 90182662877235,
+			metalness = 102940023656714,
+			glow = 85550073504404,
+		},
+	},
 	mire_slime = {
 		name = "Mire Slime",
 		stand = 1.3,
@@ -349,6 +361,29 @@ local Creatures: { [string]: Creature } = {
 			normal = 133604757728020,
 			roughness = 72797774058888,
 			metalness = 129851414690793,
+		},
+	},
+	cloister_oni = {
+		name = "Cloister Oni",
+		stand = 3.6,
+		model = 108121762560150,
+		maps = {
+			color = 98809466945611,
+			normal = 73207591870602,
+			roughness = 108208903641123,
+			metalness = 98108986404984,
+			glow = 140113338598433,
+		},
+	},
+	wendigo_new = {
+		name = "Wild Wendigo",
+		stand = 3.0,
+		model = 130987769679090,
+		maps = {
+			color = 80571262890190,
+			normal = 90834100343034,
+			roughness = 91698441667218,
+			metalness = 124185501907458,
 		},
 	},
 }

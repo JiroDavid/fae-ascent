@@ -56,10 +56,10 @@ end
 -- the extra light at full night in the middle of a field. Under the crowns only the ambient light reaches the ground, so
 -- that takes most of it; the bloom threshold goes up with the exposure, so nothing glows wider than it did
 NightSight.LIGHT = {
-	ambient = 1.9,
-	outdoor = 1.35,
-	exposure = 0.28,
-	threshold = 0.25,
+	ambient = 1.12,
+	outdoor = 1.05,
+	exposure = 0.14,
+	threshold = 0.13,
 	-- what the light is tinted with and how much
 	color = { 104, 136, 200 },
 	tint = 0.55,

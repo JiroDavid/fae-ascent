@@ -157,7 +157,9 @@ return {
 		for _, field in { { -4716, 923 }, { -5897, -514 }, { -6714, 211 }, { -6208, 368 }, { -5824, 992 } } do
 			local with, without = at(0, field[1], field[2], true), at(0, field[1], field[2], false)
 			local more = bright(with.Ambient) / bright(without.Ambient)
-			assert(more > 1.7 and more <= light.ambient + 0.01, more)
+			assert(more > 1.05 and more <= light.ambient + 0.01, more)
+			-- the lift never washes the night out to white
+			assert(math.max(with.Ambient.R, with.Ambient.G, with.Ambient.B) < 0.9, tostring(with.Ambient))
 			assert(with.Ambient.B > with.Ambient.R and with.Ambient.B > with.Ambient.G)
 			-- night stays night: darker outside than noon in the same place
 			local noon = at(12.5, field[1], field[2], true)

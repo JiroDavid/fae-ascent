@@ -39,6 +39,12 @@ local Loot: { [string]: Loot } = {
 	wendigo_new = { rankXp = 6, shares = true, drops = { drop("wendigo_antler", 0.7), drop("fae_dust", 0.5) } },
 	wendigo = { rankXp = 6, drops = { drop("wendigo_antler", 0.7), drop("fae_dust", 0.5) } },
 	bramble_witch = { rankXp = 40, boss = true, drops = { drop("bramble_thorn", 1), drop("fae_dust", 1, 2) } },
+	bramble_witch_new = {
+		rankXp = 40,
+		boss = true,
+		shares = true,
+		drops = { drop("bramble_thorn", 1), drop("fae_dust", 1, 2) },
+	},
 	thorn_golem = { rankXp = 80, boss = true, drops = { drop("golem_heart", 1), drop("fae_dust", 1, 4) } },
 	thorn_golem_new = {
 		rankXp = 80,

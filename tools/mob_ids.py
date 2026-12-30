@@ -5,6 +5,7 @@ R = pathlib.Path(__file__).resolve().parent.parent
 ids = json.loads((R / "art/out/upload_ids.json").read_text())
 KINDS = {
     "thorn_golem_new": ("Thorn Golem", 4.9),
+    "bramble_witch_new": ("Bramble Witch", 4.2),
     "mire_slime": ("Mire Slime", 1.3),
     "ridge_wolf": ("Ridge Wolf", 2.3),
     "briar_lurker": ("Briar Spitter", 2.5),
