@@ -20,6 +20,7 @@ local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 
 type Faller = {
@@ -700,6 +701,7 @@ end
 -- a model that is gone before its end began takes the cracks with it, they hang in its body
 function MobEnd.forget(id: number)
 	before[id] = nil
+	Ragdoll6.forget(id)
 	if spares[id] then
 		spares[id].folder:Destroy()
 		spares[id] = nil

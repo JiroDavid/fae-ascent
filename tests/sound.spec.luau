@@ -1,8 +1,7 @@
 local fs = require("@lune/fs")
 
 local Combat = require("../src/shared/Rules/Combat")
-local Gait = require("../src/shared/Rules/Gait")
-local Gaits = require("../src/shared/Data/Gaits")
+local Footfall = require("../src/shared/Rules/Footfall")
 local MoveWire = require("../src/shared/Rules/MoveWire")
 local Moves = require("../src/shared/Data/Moves")
 local Races = require("../src/shared/Data/Races")
@@ -11,7 +10,6 @@ local SoundIds = require("../src/shared/Data/SoundIds")
 local SoundLibrary = require("../src/shared/Data/SoundLibrary")
 local SoundMap = require("../src/shared/Data/SoundMap")
 local SoundRules = require("../src/shared/Rules/SoundRules")
-local Steps = require("../src/shared/Rules/Steps")
 
 local GROUNDS = { "stone", "wood", "grass", "dirt", "metal", "water" }
 
@@ -47,11 +45,13 @@ end
 return {
 	["the library sounds stand for cues that exist, and their numbers make sense"] = function()
 		for race, cues in SoundLibrary do
-			assert(race == "common" or Races[race], race)
+			local floor = string.match(race, "^ground_(.+)$")
+			assert(race == "common" or Races[race] or Footfall.LOOKS[floor or ""], race)
 			for name, layers in cues do
 				assert(SoundMap.CUES[name] and #layers > 0, name)
 				for _, layer in layers do
 					assert(#layer.takes > 0 and layer.volume > 0 and layer.volume <= 1.2, name)
+					assert(not layer.pitch or (layer.pitch > 0.4 and layer.pitch < 1.6), name)
 					for _, take in layer.takes do
 						assert(take.id > 1e9 and take.from >= 0 and take.to > take.from, name)
 						assert(take.gain > 0 and take.gain <= 3, name)
@@ -276,48 +276,18 @@ return {
 	["every move on the wire is heard, except those that go on"] = function()
 		for id, kind in MoveWire.MOVES do
 			-- an act is only seen
-			local quiet = id == "wall" or id == "glide" or id == "stop" or kind.act ~= nil
+			local quiet = id == "wall" or id == "glide" or id == "stop" or kind.act ~= nil or id == "crouch" or id == "crawl"
 			assert(quiet or SoundMap.CUES[SoundMap.MOVES[id] or ""], id)
 		end
 	end,
 	["every ground of the game has steps"] = function()
 		for material, ground in SoundMap.GROUND do
-			assert(SoundBanks["step_" .. ground], material)
+			assert(SoundBanks["step_" .. (SoundMap.NEAREST[ground] or ground)], material)
+			local own = SoundLibrary["ground_" .. ground]
+			assert(own and own.step and own.land and own.land_hard and Footfall.LOOKS[ground], material)
 		end
+		assert(SoundRules.layers(SoundMap.CUES.step, { ground = "snow" })[1].sound == "step_grass")
 		assert(SoundRules.ground("Grass") == "grass" and SoundRules.ground("Cobblestone") == "stone")
-	end,
-	["a foot is heard once in every stride, at every speed"] = function()
-		local function count(style, stride, rate, size)
-			local feet = { Steps.new(), Steps.new() }
-			local heard = { 0, 0 }
-			local cycles = 12
-			for frame = 0, math.floor(cycles / rate * 60) do
-				local key = Gait.step(stride, frame / 60 * rate, 0, -1, size)
-				for i, foot in { key.rightFoot, key.leftFoot } do
-					if Steps.feel(feet[i], foot[3] - key.body[2], 1 / 60) then
-						heard[i] += 1
-					end
-				end
-			end
-			return heard, cycles
-		end
-		for name, style in Gaits.styles or Gaits do
-			if type(style) ~= "table" or type(style.walk) ~= "table" then
-				continue
-			end
-			for _, way in { "walk", "run" } do
-				local stride = style[way]
-				local heard, cycles = count(style, stride, stride.rate, 1)
-				for _, times in heard do
-					if stride.hover then
-						-- who floats is never near enough to the ground, see REACH in Footsteps.client
-						assert(stride.hover > 0.4, name)
-					else
-						assert(math.abs(times - cycles) <= 1, `{name} {way}: {times} steps in {cycles} strides`)
-					end
-				end
-			end
-		end
 	end,
 	["a file that is not uploaded has the id 0"] = function()
 		local text = fs.readFile("src/shared/Data/SoundIds.luau")

@@ -10,6 +10,7 @@ local Features = require(Shared:WaitForChild("Features"))
 local Net = require(Shared.Net)
 local Act = require(Shared.Rules.Act)
 local Aim = require(Shared.Rules.Aim)
+local AirLook = require(Shared.Rules.AirLook)
 local Clip = require(Shared.Rules.Clip)
 local Knock = require(Shared.Rules.Knock)
 local Lunge = require(Shared.Rules.Lunge)
@@ -23,6 +24,7 @@ local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local Low = require(script.Parent:WaitForChild("Low"))
 local Knocked = require(script.Parent:WaitForChild("Knocked"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -70,8 +72,13 @@ type Body = {
 	-- blends whatever comes from what the body looked like when it changed
 	from: ClipPlayer.Turns?,
 	age: number,
-	-- seconds in the air
+	-- seconds in the air, how fast he goes up or down there, the leg he jumped off, and the landing he is in
 	air: number,
+	drop: number,
+	-- seconds the server says he is low and he has not been drawn that way
+	unheard: number,
+	right: boolean,
+	land: { name: string, look: string, since: number }?,
 	finishing: boolean,
 	lying: boolean?,
 	knocked: boolean?,
@@ -84,6 +91,7 @@ type Body = {
 local bodies: { [Instance]: Body } = {}
 local me = Players.LocalPlayer
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local StepFx = require(script.Parent:WaitForChild("StepFx"))
 local Beaten = require(script.Parent:WaitForChild("Beaten"))
 local Casts: any = nil
 if Features.Combat then
@@ -306,6 +314,9 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 		body.move = move
 	end
 	local id, t = move.id, move.time
+	if id == "crouch" or id == "crawl" then
+		return if Low.show(rig, body.char, root, id, dt) then {} else nil
+	end
 	local drawn = if id == "wall" then (if move.value > 0 then "wall_run_r" else "wall_run_l") else CLIPS[id]
 	-- the clip of a dash goes ahead, to the side and back it leans on the springs
 	if drawn and MoveSampler.get(drawn, weapon).clip and (id ~= "dash" or math.abs(move.value) < 0.1) then
@@ -316,6 +327,9 @@ local function moving(body: Body, rig: Rig.Rig, root: BasePart, weapon: string?,
 			way = CFrame.Angles(0, move.value, 0).LookVector,
 			phase = t * 17,
 		}
+		if id == "dash" then
+			Body6.play(rig, AirLook.dash(move.value), t)
+		end
 		local target = AirPoses.target(if id == "flip" then "rise" else id, look)
 		return AirPoses.turns(target, 0, if id == "flip" then t / AirPoses.FLIP else 0)
 	end
@@ -360,6 +374,9 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 			planted = 1,
 			age = 0,
 			air = 0,
+			drop = 0,
+			unheard = 0,
+			right = false,
 			finishing = false,
 			heard = 0,
 			looks = ActBody.new(char),
@@ -406,6 +423,13 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		calm = os.clock() - body.fought > 3.5,
 	}, dt)
 	listen(body, root, weapon, { flat = speed, up = velocity.Y }, dt)
+	-- who comes by while he lies there has not heard him say so
+	local low = char:GetAttribute("Low")
+	body.unheard = if low and not (body.move or body.cast or #body.said > 0) and speed < 24 then body.unheard + dt else 0
+	if low and body.unheard > 0.6 then
+		body.unheard = 0
+		table.insert(body.said, { id = low, value = 0, waited = 1, before = { flat = speed, up = 0 } })
+	end
 	body.place = root.Position
 	acting(body, velocity, weapon, dt)
 	local finisher = Finishers.pose(char, rig, true)
@@ -491,12 +515,41 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	body.air = if flying or math.abs(velocity.Y) > 20 then body.air + dt else 0
 	if (before > 0.1) ~= (body.air > 0.1) then
 		change(body)
+		body.right = not body.right
+		-- the top of a jump may look like the ground, but he does not come down on it
+		if before > 0.1 and body.drop < -25 and Body6.is(rig) then
+			local name = if body.drop < -70 then "land_heavy" elseif speed > 4 then "land_run" else "land"
+			body.land = { name = name, look = if name == "land" then AirLook.land(body.drop) else name, since = os.clock() }
+		end
+	end
+	if body.air > 0 then
+		body.drop = velocity.Y
+	end
+	local land = body.land
+	if land then
+		local move, time = MoveSampler.get(land.name, weapon), os.clock() - land.since
+		local on = land.name == "land_run" or speed < 4 or (land.name == "land_heavy" and time < (move.open or 0))
+		if body.air > 0 or not on or time >= Body6.length("move_" .. land.look) then
+			body.land = nil
+		else
+			local out = MoveSampler.turns(rig, land.name, time, weapon)
+			Body6.play(rig, land.look, time)
+			for name, cf in out do
+				rig.joints[name].instance.Transform = cf
+			end
+			return
+		end
 	end
 	if body.air > 0.1 and state ~= Enum.HumanoidStateType.Climbing then
 		local way = if velocity.Y > 0 then "rise" else "fall"
 		local out = if MoveSampler.get(way, weapon).clip
 			then MoveSampler.turns(rig, way, body.air, weapon)
 			else AirPoses.turns(AirPoses.target(way, { side = 0, way = Vector3.zero, phase = 0 }), 0, 0)
+		if way == "fall" then
+			Body6.play(rig, AirLook.fall(velocity.Y), body.air)
+		elseif body.air < 0.3 then
+			Body6.play(rig, if body.right then "jump_r" else "jump_l", body.air)
+		end
 		for name, cf in out do
 			rig.joints[name].instance.Transform = cf
 		end
@@ -604,6 +657,7 @@ Net.event("Traverse").OnClientEvent:Connect(function(char: Model?, id: string, a
 		return
 	end
 	Sfx.move(id, root.Position)
+	StepFx.move(id, root, value)
 	local velocity, number = root.AssemblyLinearVelocity, value or 0
 	table.insert(body.said, {
 		id = id,
@@ -706,6 +760,18 @@ RunService.PreSimulation:Connect(function(dt: number)
 			and (root.Position - eye).Magnitude < FAR
 		then
 			pose(player, char, root, hum, dt)
+		elseif
+			char
+			and (not bodies[player] or bodies[player].char ~= char)
+			and hum
+			and hum.Health <= 0
+			and root
+			and root:IsA("BasePart")
+			and char:GetAttribute("Body6")
+			and (root.Position - eye).Magnitude < FAR
+		then
+			-- he was beaten before anybody here had seen him
+			Beaten.pose(char, root, player:GetAttribute("WeaponType") :: string?)
 		elseif bodies[player] then
 			-- dead, gone or too far to be drawn: nothing of it is picked up again later
 			local body = bodies[player]

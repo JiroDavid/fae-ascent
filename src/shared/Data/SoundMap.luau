@@ -312,6 +312,13 @@ SoundMap.CUES = {
 		{ near = 8, far = 45, most = 5, gap = 0.03, vary = 0.07 }
 	),
 
+	-- water and ladders, made of the library only
+	splash_in = cue("World", 5, "a body goes into the water, broad and heavy after a fall", {}, { far = 80, most = 2 }),
+	splash_out = cue("World", 3, "water runs off a body that comes out", {}, { far = 55, most = 2 }),
+	swim_stroke = cue("World", 2, "a hand goes into the water ahead", {}, { near = 10, far = 45, gap = 0.12, vary = 0.08 }),
+	swim_under = cue("World", 2, "arms push water back, bubbles rise", {}, { near = 10, far = 40, gap = 0.3, vary = 0.08 }),
+	ladder = cue("World", 1, "a palm and a sole on a wooden rung", {}, { near = 8, far = 40, vary = 0.08 }),
+
 	-- ui and rewards
 	ui_click = cue("UI", 5, "a small wooden tick", { layer("ui_click") }, { most = 2, gap = 0.03, vary = 0.01 }),
 	ui_hover = cue("UI", 1, "half a tick", { layer("ui_hover") }, { most = 1, gap = 0.04, vary = 0.01 }),
@@ -406,18 +413,23 @@ SoundMap.MOVES = {
 	flip = "flip",
 } :: { [string]: string }
 
--- by the name of Enum.Material, whatever is missing sounds like stone
+-- by the name of Enum.Material, of the terrain and of parts. Whatever is missing sounds like stone
 SoundMap.GROUND = {
 	Grass = "grass",
-	LeafyGrass = "grass",
-	Fabric = "grass",
-	Carpet = "grass",
-	Snow = "grass",
+	LeafyGrass = "leaves",
+	Fabric = "cloth",
+	Carpet = "cloth",
+	Leather = "cloth",
+	Snow = "snow",
 	Ground = "dirt",
-	Mud = "dirt",
-	Sand = "dirt",
-	Sandstone = "dirt",
-	Salt = "dirt",
+	Mud = "mud",
+	Sand = "sand",
+	Salt = "sand",
+	Pebble = "gravel",
+	CrackedLava = "gravel",
+	Ice = "ice",
+	Glacier = "ice",
+	Glass = "ice",
 	Wood = "wood",
 	WoodPlanks = "wood",
 	Cardboard = "wood",
@@ -426,6 +438,17 @@ SoundMap.GROUND = {
 	DiamondPlate = "metal",
 	Foil = "metal",
 	Water = "water",
+} :: { [string]: string }
+
+-- the own bank knows six grounds. A finer one that has no row in SoundLibrary takes the nearest of them
+SoundMap.NEAREST = {
+	leaves = "grass",
+	cloth = "grass",
+	snow = "grass",
+	mud = "dirt",
+	sand = "dirt",
+	gravel = "dirt",
+	ice = "stone",
 } :: { [string]: string }
 
 return SoundMap

@@ -11,6 +11,7 @@ local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local Steps = require(script.Parent:WaitForChild("Steps"))
 
 export type Moment = {
 	id: number,
@@ -235,6 +236,10 @@ function MobBeats.step(m: Moment, now: number, dt: number)
 		beats[m.id] = beat
 	end
 	if not beat.heavy then
+		local left, right = m.body.pieces.LeftFoot, m.body.pieces.RightFoot
+		if left and right and not m.held and (m.clip == "walk" or m.clip == "run") then
+			Steps.mob(m.body.folder, left.part, right.part, m.floor, dt)
+		end
 		return
 	end
 	local from = if beat.clip == m.clip and m.t >= beat.t then beat.t else m.t

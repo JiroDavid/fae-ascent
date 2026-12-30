@@ -40,6 +40,8 @@ export type Move = {
 	travel: { { number } }?,
 	-- the clip is played the other way round
 	mirrored: boolean?,
+	-- the clip of the block body that goes with it, some have one for a size of weapon
+	six: string?,
 }
 
 local function read(name: string): any
@@ -147,6 +149,8 @@ function MoveSampler.get(name: string, weapon: string?): Move
 			feet = {},
 		} :: Move
 	end
+	local own = `{name}_{size}`
+	move.six = if Body6.has("move_" .. own) then own else name
 	made[key] = move
 	return move
 end
@@ -199,7 +203,7 @@ function MoveSampler.turns(rig: Rig.Rig, name: string, t: number, weapon: string
 	local move = MoveSampler.get(name, weapon)
 	t = if move.loop then t % move.length else math.clamp(t, 0, move.length)
 	-- the block body has a clip of its own for most of them, of the same length
-	Body6.play(rig, name, t)
+	Body6.play(rig, move.six or name, t)
 	if move.clip then
 		local turns = ClipPlayer.sample(move.clip, t)
 		return if move.mirrored then mirror(turns) else turns

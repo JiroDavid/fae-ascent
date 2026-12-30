@@ -12,25 +12,33 @@ local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local AirLook = require(Shared.Rules.AirLook)
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local Dodge = require(Shared.Rules.Dodge)
 local Knock = require(Shared.Rules.Knock)
+local LowRules = require(Shared.Rules.Low)
 local Status = require(Shared.Rules.Status)
 local Sprint = require(Shared.Rules.Sprint)
 local Traverse = require(Shared.Rules.Traverse)
 local Acts = require(script.Parent:WaitForChild("Acts"))
 local AirPoses = require(script.Parent:WaitForChild("AirPoses"))
 local Beaten = require(script.Parent:WaitForChild("Beaten"))
+require(script.Parent:WaitForChild("BodyFeet"))
+require(script.Parent:WaitForChild("BodyLook"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Finishers = require(script.Parent:WaitForChild("Finishers"))
 local Knocked = require(script.Parent:WaitForChild("Knocked"))
 local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local Low = require(script.Parent:WaitForChild("Low"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+local StepFx = require(script.Parent:WaitForChild("StepFx"))
+local Steps = require(script.Parent:WaitForChild("Steps"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
+require(script.Parent:WaitForChild("BodyLean"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
 local Warp = require(script.Parent:WaitForChild("Warp"))
 
@@ -59,6 +67,8 @@ local dash = action("Dash", { Enum.KeyCode.F })
 local roll = action("Roll", { Enum.KeyCode.LeftControl, Enum.KeyCode.Z })
 -- a pad has no button left for both: L1 rolls, and dashes while the sprint stick is held in
 local evade = action("Evade", { Enum.KeyCode.ButtonL1 })
+-- a tap crouches, held it crawls. The roll key held on after a roll stays in a crouch
+local crouch = action("Crouch", { Enum.KeyCode.CapsLock })
 
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 PadKeys.start()
@@ -69,39 +79,6 @@ local function neon(size: Vector3, cf: CFrame, transparency: number): Part
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Parent = workspace
 	return p
-end
-
--- expanding ring of short segments facing along `normal`
-local function ring(at: Vector3, normal: Vector3, size: number)
-	local base = CFrame.lookAt(at, at + normal)
-	for i = 1, 24 do
-		local spoke = base * CFrame.Angles(0, 0, math.rad(i * 15))
-		local p = neon(Vector3.new(0.5, 0.18, 0.12), spoke * CFrame.new(0, 1.2, 0), 0.25)
-		local goal =
-			{ CFrame = spoke * CFrame.new(0, size, 0), Size = Vector3.new(size * 0.25, 0.04, 0.04), Transparency = 1 }
-		TweenService:Create(p, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), goal):Play()
-		Debris:AddItem(p, 0.4)
-	end
-end
-
--- a small puff at the feet instead of a ring, for what happens all the time
-local function dust(at: Vector3)
-	if player:GetAttribute("Effects") == false then
-		return
-	end
-	local holder = neon(Vector3.new(1.4, 0.1, 1.4), CFrame.new(at + Vector3.new(0, 0.1, 0)), 1)
-	local puff = Instance.new("ParticleEmitter")
-	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	puff.Color = ColorSequence.new(Color3.fromRGB(196, 190, 178))
-	puff.Transparency = NumberSequence.new(0.55, 1)
-	puff.Size = NumberSequence.new(0.5, 1.7)
-	puff.Lifetime, puff.Speed = NumberRange.new(0.2, 0.32), NumberRange.new(3, 6)
-	puff.SpreadAngle, puff.Drag = Vector2.new(75, 75), 6
-	puff.Rotation, puff.LightInfluence = NumberRange.new(0, 360), 1
-	puff.Enabled = false
-	puff.Parent = holder
-	puff:Emit(8)
-	Debris:AddItem(holder, 0.5)
 end
 
 local trails: { Trail } = {}
@@ -160,7 +137,8 @@ local wallSide, wallTime = 0, 0
 local jumpKeep = -math.huge
 -- a clip that plays once in the air, on landing or when a sprint starts, stops or turns round. way: until the clip gives
 -- control back the root goes the way of the clip along it, or the planted feet would slide; pace is how much of it
-type Once = { name: string, time: number, way: Vector3?, pace: number? }
+-- look: the clip of the block body when it is not the one of that name
+type Once = { name: string, time: number, way: Vector3?, pace: number?, look: string? }
 local once: Once? = nil
 -- the body is turned by turn_180
 local turning = false
@@ -173,6 +151,8 @@ local HAND_ON, REACH_ON = 0.9, 1.45
 -- seconds in the wall run or glide
 local holdTime = 0
 local rightFoot = false
+-- the step before was one of a roll
+local rolled = false
 local state = "none"
 local now: Traversal.Now? = nil
 
@@ -252,7 +232,7 @@ local function pressJump()
 		-- the engine gets him off a seat and up in the water
 		return
 	end
-	if at.grounded and BodyOwner.committed(claims(at.char)) then
+	if at.grounded and BodyOwner.committed(claims(at.char)) or not Low.rise(true) then
 		return
 	end
 	if Traversal.jump(at) then
@@ -266,7 +246,7 @@ local function pressJump()
 		root.AssemblyLinearVelocity = -root.CFrame.RightVector * wallSide * 38
 			+ Vector3.new(0, 55, 0)
 			+ root.CFrame.LookVector * 20
-		ring(root.Position, root.CFrame.RightVector, 6)
+		StepFx.kick(root.Position - Vector3.new(0, 1.5, 0), root.CFrame.RightVector * wallSide)
 		wallSide, usedDouble, flip = 0, false, AirPoses.FLIP
 		Traversal.send("flip")
 		Sfx.play("wallkick")
@@ -288,7 +268,7 @@ local function pressJump()
 		usedDouble, flip, once = true, AirPoses.FLIP, nil
 		local v = root.AssemblyLinearVelocity
 		root.AssemblyLinearVelocity = Vector3.new(v.X, 62, v.Z)
-		ring(root.Position - Vector3.new(0, 2.5, 0), Vector3.yAxis, 7)
+		StepFx.lift(root.Position - Vector3.new(0, 2.5, 0))
 		Traversal.send("flip")
 	end
 end
@@ -315,6 +295,7 @@ local function startDash()
 		or Finishers.busy()
 		or Traversal.blocked()
 		or os.clock() < dashReady
+		or not Low.rise()
 		or not spend(25)
 	then
 		return
@@ -330,7 +311,7 @@ local function startDash()
 	if dashAhead then
 		Traversal.face(dashDir)
 	end
-	ring(root.Position, dashDir, 8)
+	StepFx.dash(root, dashDir, Probe.stand(root, at.hum))
 	Traversal.send("dash", nil, if dashAhead then 0 else math.atan2(-dashLocal.X, -dashLocal.Z))
 end
 dash.Pressed:Connect(startDash)
@@ -340,8 +321,22 @@ local function startRoll()
 	if lying and not Traversal.blocked() then
 		lying.wish = true
 	end
+	if Traversal.blocked() or not Low.rise() then
+		return
+	end
 	Traversal.roll()
 end
+crouch.Pressed:Connect(function()
+	if not Traversal.blocked() then
+		Low.press()
+	end
+end)
+crouch.Released:Connect(Low.release)
+sprint.Pressed:Connect(function()
+	if Low.stance() and not Traversal.blocked() then
+		Low.rise()
+	end
+end)
 roll.Pressed:Connect(startRoll)
 evade.Pressed:Connect(function()
 	if PadKeys.taken(Enum.KeyCode.ButtonL1) then
@@ -384,7 +379,7 @@ end
 
 Traversal.spend = spend
 Traversal.jumpHeld = jumpHeld
-Traversal.dust = dust
+Traversal.dust = StepFx.puff
 Traversal.freed = function()
 	airTime, jumped, usedDouble, fallSpeed = 0.13, true, false, 0
 end
@@ -405,16 +400,13 @@ local saidHold: string? = nil
 local function landed(root: BasePart, hum: Humanoid, moving: boolean)
 	local hard = airTime > 0.3 and fallSpeed < -70
 	if airTime > 0.12 then
-		Sfx.play(if hard then "land_hard" else "land", { ground = Sfx.ground(root.Parent :: Model, root.Position, 6) })
-	end
-	if airTime > 0.12 then
-		dust(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
+		Steps.land(root, Probe.stand(root, hum), -fallSpeed, airTime > 0.3, true)
 	end
 	if hard then
 		once = { name = "land_heavy", time = 0 }
-		ring(root.Position - Vector3.new(0, 2.8, 0), Vector3.yAxis, 10)
 	elseif airTime > 0.12 and not moving then
-		once = { name = "land", time = 0 }
+		local blocks = (root.Parent :: Instance):GetAttribute("Body6") ~= nil
+		once = { name = "land", time = 0, look = if blocks then AirLook.land(fallSpeed) else nil }
 	elseif airTime > 0.12 and MoveSampler.get("land_run").clip then
 		-- without a drawn clip the legs start running at once, a stand-in would only make them slide
 		once = { name = "land_run", time = 0 }
@@ -488,10 +480,6 @@ local function sprints(at: Traversal.Now, flat: Vector3, dt: number)
 	if not at.grounded or at.carried or dashTime > 0 or (owner ~= "ground" and not stopping) then
 		return
 	end
-	-- those clips are drawn for the old body and would swing the weapon out of its carry
-	if at.char:GetAttribute("Body6") and Body6.strolls(weaponNow()) then
-		return
-	end
 	local look = at.root.CFrame.LookVector * FLAT
 	local along = if fast > 1 then flat.Unit else look
 	if at.sprinting and not before and fast < 8 then
@@ -535,13 +523,15 @@ local function playing(at: Traversal.Now, flat: Vector3, dt: number)
 	local fast, moving = flat.Magnitude, at.move.Magnitude > 0.1
 	local glued = it.way ~= nil and it.time < open
 	it.time += dt * s * (if runs and clip.speed and not glued then math.clamp(fast / clip.speed, 0.5, 1.25) else 1)
-	local over = it.time >= clip.length
+	local over = it.time >= (if it.look then Body6.length("move_" .. it.look) else clip.length)
 	if it.name ~= "jump_l" and it.name ~= "jump_r" then
 		if not at.grounded or at.claims.attack or at.claims.recover then
 			over = true
 		elseif runs then
 			local slow = fast < Traversal.RUNS and it.name ~= "dash"
-			over = over or (it.time >= open and (slow or not moving))
+			-- who changes his mind while he turns round is let go at once
+			local other = turning and it.way ~= nil and moving and at.move.Unit:Dot(it.way) > -0.3
+			over = over or other or (it.time >= open and (slow or not moving))
 		elseif moving then
 			-- only the hard landing holds on to the body, the others give way to the stick at once
 			over = over or it.time >= open or it.name ~= "land_heavy"
@@ -589,13 +579,14 @@ RunService.PreSimulation:Connect(function(dt: number)
 			-- the server does the same a moment later, until then nothing tips him over
 			root.Anchored = true
 		end
+		Low.reset()
 		Acts.drop()
 		Knocked.stop(char)
 		now = nil
 		return
 	end
 	local finishing = char:GetAttribute("Finisher") == true
-	local grounded = hum.FloorMaterial ~= Enum.Material.Air and not Traversal.busy() and not finishing
+	local grounded = (hum.FloorMaterial ~= Enum.Material.Air or Low.sinks()) and not Traversal.busy() and not finishing
 	local lying = not finishing and lies(char, root, hum, dt)
 	local velocity = root.AssemblyLinearVelocity
 	local flat = velocity * FLAT
@@ -608,7 +599,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	-- who runs against a wall stops at arm's length with a hand on it instead of running on the spot
 	local wall = nil
-	if grounded and moving and dashTime <= 0 and not hum.Sit then
+	if grounded and moving and dashTime <= 0 and not hum.Sit and not Low.stance() then
 		wall = Probe.wall(char, root, hum, move.Unit, if brace then 2.8 else 2.3)
 		if wall and wall.into:Dot(move.Unit) < (if brace then HAND_ON - 0.05 else HAND_ON) then
 			wall = nil
@@ -636,10 +627,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 		startDash()
 	end
 	local sprinting = (sprint:GetState() == true or far) and moving and not exhausted and not wall and not committed
+	sprinting = sprinting and not Low.stance()
 	-- a heavy swing holds you back, and so does a hard landing until its hand has left the ground
 	local down = once
 	local open = if down and down.name == "land_heavy" then MoveSampler.get("land_heavy", weaponNow()).open else nil
-	hum.WalkSpeed = (if sprinting then 36 else 18)
+	hum.WalkSpeed = (if sprinting then 36 else Low.speed() or 18)
 		* ((char:GetAttribute("Burden") or 1) :: number)
 		* (1 + ((player:GetAttribute("Swift") or 0) :: number))
 		* (1 + Status.value(
@@ -658,7 +650,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	touchHeld = held
 
-	local ladder = not Traversal.busy() and not finishing and Ladder.step(root, hum, dt)
+	local ladder = not Traversal.busy() and not finishing and Ladder.step(root, hum, dt, sprinting)
 	now = {
 		char = char,
 		root = root,
@@ -679,6 +671,30 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if busy and (finishing or not was) then
 		once, dashTime, flip = nil, 0, 0
 	end
+	local keep = roll:GetState() == true or evade:GetState() == true
+	if keep and rolled and not Traversal.busy() and sprint:GetState() ~= true then
+		Low.keep()
+	end
+	rolled = Traversal.owner() == "roll"
+	Low.step({
+		char = char,
+		root = root,
+		hum = hum,
+		-- not the one from before this step, in which the roll may have ended
+		grounded = hum.FloorMaterial ~= Enum.Material.Air or Low.sinks(),
+		may = not (busy or lying or ladder or borne or finishing or hum.Sit or hum.PlatformStand or dashTime > 0)
+			and not Acts.whole(),
+		strikes = char:GetAttribute("Attacking") == true or char:GetAttribute("Burden") ~= nil,
+		held = keep,
+	}, dt)
+	if Low.stance() then
+		once = nil
+		Traversal.settle()
+	end
+	if Low.trapped() then
+		-- the engine has its own jump on the same key
+		Traversal.lockJump(hum, true)
+	end
 
 	if busy or was or borne then
 		-- its own way: no falling is counted and the ground is new when it ends
@@ -695,7 +711,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		if airTime == 0 and velocity.Y > 20 * ((workspace:GetAttribute("LabSpeed") :: number?) or 1) then
 			jumped = true
 			takeOff()
-			dust(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
+			StepFx.puff(root.Position - Vector3.new(0, Probe.stand(root, hum), 0))
 		end
 		airTime += dt
 		fallSpeed = math.min(velocity.Y, fallSpeed * 0.9)
@@ -772,7 +788,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	else
 		rest -= dt
 		if rest <= 0 and grounded then
-			stamina = math.min(100, stamina + 32 * dt)
+			stamina = math.min(100, stamina + 32 * (if Low.stance() then LowRules.REFILL else 1) * dt)
 		end
 	end
 	if stamina ~= saidStamina then
@@ -811,7 +827,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		elseif state == "glide" then holdTime + dt
 		else 0
 
-	local hold = if state == "wall" or state == "glide" then state else nil
+	local hold: string? = if state == "wall" or state == "glide" then state else Low.stance()
 	if hold ~= saidHold then
 		if hold then
 			Traversal.send(hold, nil, if hold == "wall" then wallSide else nil)
@@ -822,7 +838,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 
 	-- not in a sprint: arms and legs that swing on the spot draw knots of string round the body
-	local fast = state == "dash" or hold ~= nil or state == "roll" or busy or flip > 0
+	local fast = state == "dash" or (hold ~= nil and not Low.stance()) or state == "roll" or busy or flip > 0
 	for _, t in trails do
 		t.Enabled = fast
 	end
@@ -896,17 +912,30 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 		if name and MoveSampler.get(name, weapon).clip then
 			return MoveSampler.turns(rig, name, time, weapon)
 		end
+		if state == "dash" then
+			Body6.play(rig, AirLook.dash(math.atan2(-dashLocal.X, -dashLocal.Z)), DASH - dashTime)
+		end
 		return AirPoses.turns(pose, 0, if flip > 0 then 1 - flip / AirPoses.FLIP else 0)
 	elseif owner == "act" then
 		return Acts.pose(rig, weapon, dt)
 	elseif owner == "air" then
 		local mine = once
 		if mine then
-			return MoveSampler.turns(rig, mine.name, mine.time, weapon)
+			local turns = MoveSampler.turns(rig, mine.name, mine.time, weapon)
+			if mine.look then
+				Body6.play(rig, mine.look, mine.time)
+			end
+			return turns
 		elseif MoveSampler.get(state, weapon).clip then
-			return MoveSampler.turns(rig, state, airTime, weapon)
+			local turns = MoveSampler.turns(rig, state, airTime, weapon)
+			if state == "fall" then
+				Body6.play(rig, AirLook.fall(fallSpeed), airTime)
+			end
+			return turns
 		end
 		return AirPoses.turns(pose, 0, 0)
+	elseif owner == "ground" and Low.pose(rig, dt) then
+		return nil
 	elseif owner == "ground" and brace and braced > 0 then
 		-- over whatever Combat has the body do
 		local turns: ClipPlayer.Turns = {}

@@ -535,6 +535,11 @@ function Traversal.roll()
 	end
 end
 
+-- the end of a landing is not shown, he stays down (client/Low)
+function Traversal.settle()
+	tail = nil
+end
+
 -- the roll key was pressed a moment ago
 function Traversal.wants(): boolean
 	return os.clock() <= rollKeep

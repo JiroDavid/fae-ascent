@@ -29,6 +29,7 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 local NightSight = require(script.Parent:WaitForChild("NightSight"))
+local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
 
 -- what the server last said about an enemy. It can come before the model does
 type News = {
@@ -697,6 +698,9 @@ local function step(
 		pose = wear(view, pose, over, now, view.worn * (1 - drawn))
 	end
 	jerk = if paired then Vector3.zero else jerk
+	if n.state == "dead" and not paired then
+		pose, jerk = Ragdoll6.mob(view.id, view.body, foot, pose, jerk, now - n.start, view.way, view.share)
+	end
 	if
 		n.state == "dead"
 		and MobEnd.draw(view.id, view.body, foot, pose, jerk, view.at, now - n.start, paired, parts, places)
@@ -718,6 +722,8 @@ local function step(
 		local full = if view.clip == "death_full" then MobClipIndex.get(view.body.kind, "death_full") else nil
 		if full then
 			fade = { full.length, FADE[2] }
+		elseif Ragdoll6.falls(view.id) then
+			fade = { Ragdoll6.LIES, FADE[2] }
 		end
 		if not view.burst then
 			view.burst = true

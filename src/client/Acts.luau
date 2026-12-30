@@ -11,8 +11,10 @@ local Drinks = require(Shared.Data.Drinks)
 local Act = require(Shared.Rules.Act)
 local ActBody = require(script.Parent:WaitForChild("ActBody"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
+local WaterFx = require(script.Parent:WaitForChild("WaterFx"))
 
 local Acts = {}
 
@@ -29,6 +31,8 @@ local waiting: { name: string, till: number }? = nil
 local asked: { name: string, till: number }? = nil
 local aboard, talkAt, talking = false, -math.huge, false
 local bodyOf: Model? = nil
+-- under water, and when that was last looked at
+local under, dived = false, 0
 
 local mark = ActBody.mark
 local looks: ActBody.Body? = nil
@@ -104,15 +108,24 @@ function Acts.step(at: At, busy: boolean, climbing: boolean, dt: number): boolea
 		stop()
 		held, aboard = nil, false
 	end
+	local swimming = at.hum:GetState() == Enum.HumanoidStateType.Swimming
+	if not swimming then
+		under = false
+	elseif os.clock() - dived > 0.12 then
+		dived, under = os.clock(), WaterFx.under(at.root.Position, under)
+	end
 	local now: Act.Now = {
 		alive = at.hum.Health > 0,
 		grounded = at.grounded,
-		moving = at.move.Magnitude > 0.1,
+		-- in the water also straight up and down
+		moving = at.move.Magnitude > 0.1 or (swimming and at.hum.MoveDirection.Magnitude > 0.1),
 		busy = busy,
 		seated = at.hum.Sit,
 		aboard = aboard,
-		swimming = at.hum:GetState() == Enum.HumanoidStateType.Swimming,
+		swimming = swimming,
+		under = under,
 		climbing = climbing,
+		over = Ladder.over(),
 		talking = talking,
 		window = player:GetAttribute("UIOpen") == true,
 	}

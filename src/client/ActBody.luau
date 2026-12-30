@@ -4,11 +4,15 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clips = require(Shared.Data.Clips.life) :: any
 local Act = require(Shared.Rules.Act)
+local Climb = require(Shared.Rules.Climb)
 local Clip = require(Shared.Rules.Clip)
 local ActProps = require(script.Parent:WaitForChild("ActProps"))
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
+local Ladder = require(script.Parent:WaitForChild("Ladder"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+require(script.Parent:WaitForChild("WaterFx"))
 
 local ActBody = {}
 
@@ -23,6 +27,8 @@ export type Body = {
 	-- the arm, chest and head of what was shown last, and how much of it
 	arm: Playing?,
 	much: number,
+	-- seconds he has not moved on a ladder
+	rested: number,
 }
 
 local ARM = { "Shoulder", "Elbow", "Wrist" }
@@ -34,7 +40,11 @@ end
 
 local clips: { [string]: Clip.Clip } = {}
 function ActBody.clip(name: string): Clip.Clip
-	local clip = clips[name] or Clip.decode(drawn(name))
+	local clip = clips[name]
+	if not clip then
+		clip = Clip.decode(drawn(name))
+		clip.length = Act.SPECS[name].length or clip.length
+	end
 	clips[name] = clip
 	return clip
 end
@@ -45,12 +55,12 @@ end
 local mark = ActBody.mark
 
 function ActBody.new(char: Model): Body
-	return { char = char, away = {}, dimmed = {}, prop = nil, propName = nil, arm = nil, much = 0 }
+	return { char = char, away = {}, dimmed = {}, prop = nil, propName = nil, arm = nil, much = 0, rested = 0 }
 end
 
 -- how fast a loop runs along with the body
 function ActBody.rate(name: string, velocity: Vector3): number
-	if name == "swim" then
+	if name == "swim" or name == "dive" then
 		return math.clamp(velocity.Magnitude / Clips.swim.speed, 0.5, 1.5)
 	elseif name == "climb" then
 		return math.clamp(math.abs(velocity.Y) * ActBody.clip("climb").length / Clips.climb.climb, 0.4, 2)
@@ -78,6 +88,14 @@ local function hold(body: Body, names: { string }, armed: boolean, lefty: boolea
 	if body.prop then
 		ActProps.move(body.prop, os.clock())
 	end
+end
+
+-- the block body has a clip of its own for what carries him, and there the weapon hangs on his back
+local function own(name: string): string
+	return if name == "climb_down" then "climb_top" else name
+end
+local function slung(body: Body, name: string): boolean
+	return body.char:GetAttribute("Body6") ~= nil and Body6.has("move_" .. own(name))
 end
 
 local function putAway(body: Body, which: string?, free: string)
@@ -125,7 +143,7 @@ function ActBody.hands(body: Body, it: Playing?, weapon: string?)
 	local left = weapon == "lute"
 	local free = if left then "Right" else "Left"
 	local spec = if it then Act.SPECS[it.name] else nil
-	putAway(body, spec and spec.hides, free .. "Hand")
+	putAway(body, if it and spec and not slung(body, it.name) then spec.hides else nil, free .. "Hand")
 	local names: { string } = {}
 	if it and spec then
 		local t, done = it.time, mark(it.name, "done") or math.huge
@@ -148,6 +166,29 @@ function ActBody.sample(it: Playing, weapon: string?): ClipPlayer.Turns
 	return if weapon == "lute" then MoveSampler.mirror(turns) else turns
 end
 
+-- seconds on one spot before he rests on it
+local RESTS = 0.09
+local function six(body: Body, rig: Rig.Rig, it: Playing, dt: number)
+	local name, time = own(it.name), it.time
+	if name == "climb" then
+		-- by the height and not by the time, so a hand that has a rung stays on it
+		local root = body.char:FindFirstChild("HumanoidRootPart")
+		local phase = if root and root:IsA("BasePart") then Ladder.phase(root.Position) else nil
+		if root and root:IsA("BasePart") and phase then
+			local slow = math.abs(root.AssemblyLinearVelocity.Y) < 3
+			body.rested = if slow then body.rested + dt else 0
+			if body.rested > RESTS then
+				name = if Climb.right(phase) then "climb_hold" else "climb_hold_l"
+			else
+				time = phase * Body6.length("move_climb")
+			end
+		end
+	elseif it.name == "climb_down" then
+		time = Climb.OVER - time
+	end
+	Body6.play(rig, name, time)
+end
+
 -- the free arm of what plays, laid over the pose the joints have now, or the pose given
 function ActBody.over(
 	body: Body,
@@ -157,6 +198,9 @@ function ActBody.over(
 	weapon: string?,
 	dt: number
 ): ClipPlayer.Turns?
+	if on and base and Act.SPECS[on.name].part == "body" then
+		six(body, rig, on, dt)
+	end
 	local want = if on and Act.SPECS[on.name].part == "arm" then on else nil
 	if want then
 		body.arm = want

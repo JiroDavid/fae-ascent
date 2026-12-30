@@ -1,12 +1,14 @@
 --!strict
 -- a body that is beaten, your own or somebody else's: it goes to its knees and falls, and the weapon drops out of the
--- hand and lies beside it. Everybody works this out from the moment it happened (BeatenAt, see BeatenService)
+-- hand and lies beside it. Everybody works this out from the moment it happened (BeatenAt, see BeatenService).
+-- The six block body falls by itself instead, see Ragdoll6
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clips = require(Shared.Data.Clips.life) :: any
 local Clip = require(Shared.Rules.Clip)
 local Rest = require(Shared.Rules.Rest)
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
+local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
 
 local Beaten = {}
 
@@ -22,6 +24,8 @@ local FALL = 0.32
 local SIDE, AHEAD, TURN = 2.3, -0.6, math.rad(14)
 -- the ground under a root, the clips are drawn with it there
 local FLOOR = -3
+-- the joints of a body that shows a pose of its own
+local NONE: ClipPlayer.Turns = {}
 
 -- the weapon leaves the hand and hangs on the root from here on
 local function release(char: Model, root: BasePart): { Piece }
@@ -79,6 +83,9 @@ function Beaten.pose(char: Model, root: BasePart, weapon: string?): ClipPlayer.T
 	end
 	local one = known :: Fallen
 	local t = os.clock() - one.began
+	if Ragdoll6.player(char, root, weapon, t) then
+		return NONE
+	end
 	-- claws are strapped to the hands
 	if t >= DROP and not one.pieces then
 		one.pieces = if weapon == "claws" then {} else release(char, root)

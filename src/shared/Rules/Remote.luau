@@ -207,6 +207,8 @@ function Remote.wrong(id: string, seen: Seen): boolean
 		return not seen.air or seen.flat < 6
 	elseif id == "glide" then
 		return not seen.air
+	elseif id == "crouch" or id == "crawl" then
+		return seen.flat > 30
 	elseif id == "hang" then
 		return (seen.away or 0) > 5 or seen.flat > 10
 	elseif id == "crouch_up" or id == "hop_land" then
@@ -215,7 +217,9 @@ function Remote.wrong(id: string, seen: Seen): boolean
 	return false
 end
 function Remote.patience(id: string): number
-	return if id == "wall" or id == "glide" or id == "hang" then 0.25 else 0.03
+	return if id == "wall" or id == "glide" or id == "hang" or id == "crouch" or id == "crawl"
+		then 0.25
+		else 0.03
 end
 
 -- how much the legs of an attack stand (1) or run along with the body that is carried (0)

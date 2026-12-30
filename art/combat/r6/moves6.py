@@ -33,20 +33,22 @@ SWORD = {
     "right_foot": (1.0, 0.8, 0, -38), "left_foot": (-0.75, -0.95, 0, 6)}
 
 
+# in both hands in front of the belly, leaning over his right shoulder: the same hold when he stands and when he walks
+LEAN = (-38, 47)
+
+
 def idle():
-    """Weight goes from one leg to the other, the shoulder lifts the blade a little with every breath."""
-    c = Six("idle", "greatsword", 168, SWORD, loop=True)
-    c.guard(0)
-    c.key(42, "inout", hips=(0.1, -0.5, 0.12, -7, -31, 3), head=(2, 3, 0),
-          right=fist("right", (0.05, -0.56, -0.84), (0.31, 0.69, 0.65), (0.7, -0.5, 0.2)),
-          left=fist("left", (0.1, -0.52, -0.86), (0.1, 0.6, -0.8)))
-    c.key(84, "inout", hips=(0.0, -0.4, 0.08, -4, -28, 1), head=(0, -3, 0),
-          right=fist("right", (0.05, -0.47, -0.88), (0.29, 0.74, 0.61), (0.7, -0.5, 0.2)),
-          left=fist("left", (0.12, -0.42, -0.92), (0.1, 0.6, -0.8)))
-    c.key(126, "inout", hips=(-0.04, -0.5, 0.08, -7, -29, 1), head=(2, -2, 0),
-          right=fist("right", (0.05, -0.55, -0.84), (0.3, 0.7, 0.65), (0.7, -0.5, 0.2)),
-          left=fist("left", (0.1, -0.5, -0.87), (0.1, 0.6, -0.8)))
-    c.guard(168, "inout")
+    """He stands ready, both fists low. The weight pulls the tip down with every breath out."""
+    from math import sin, tau
+    n = 168
+    c = Six("idle", "greatsword", n, SWORD, loop=True)
+    for f in range(0, n + 1, 4):
+        a = tau * f / n
+        breath, late, shift = sin(2 * a), sin(2 * a - 0.7), sin(a)
+        c.key(f, "linear", hips=(0.06 * shift, -0.4 + 0.05 * breath, 0.05, -7 + 1.2 * breath, -20 + 2 * shift, 1.5 * shift),
+              head=(2 - breath, 6 * sin(a + 0.6), 0), grip=1, grip_at=0.6,
+              right_foot=(0.85, 0.75, 0, -30), left_foot=(-0.7, -0.85, 0, 4),
+              right=fist("right", (-1.0 + 0.02 * shift, -0.5 + 0.035 * late, -0.88), way(LEAN[0] + 2 * shift, LEAN[1] + 2.5 * late), (0, -0.6, -0.8), 0.7))
     return c
 
 
@@ -290,7 +292,7 @@ def walk():
     """An easy jog with the sword held up in front of him in both hands."""
     return stride("walk", 32, dict(
         duty=0.34, front=-1.2, back=1.4, heel=0.7, lift=0.55, wide=0.42, high=-0.22, bounce=0.1, sway=0.07,
-        lean=6, nod=1, twist=7, turn=-5, roll=2, drag=0.9, dip=0.03, aim=4, rock=3, tip=56, swing=3.5, grip=0.6, look=3))
+        lean=6, nod=1, twist=7, turn=-5, roll=2, drag=0.9, dip=0.03, aim=LEAN[0], rock=4, tip=LEAN[1], swing=3.5, grip=0.6, look=3))
 
 
 def run():

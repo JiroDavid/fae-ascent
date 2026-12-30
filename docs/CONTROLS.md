@@ -17,8 +17,9 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Jump | Space | ButtonA | always | yes |
 | Sprint | LeftShift | ButtonL3 | always, held | |
 | Dash | F | - | always; on a pad L1 while L3 is held in | |
-| Roll | LeftControl, Z | ButtonL1 | always | yes |
-| Lock the camera | V | ButtonR3 | always; the mouse wheel zooms | |
+| Roll | LeftControl, Z | ButtonL1 | always; held on after the roll it stays in a crouch | yes |
+| Crouch, hold to crawl | CapsLock | - | always; a tap crouches until the next tap, held it crawls | |
+| Lock the camera | V | ButtonR3 | always; the mouse wheel zooms, one step closer than the closest is first person | |
 | Talk, gather, ferry | T | DPadUp | next to it | |
 | Sit | L | ButtonX | combat on, next to it. **E** without combat | |
 | Drink | Five | ButtonY | at a counter | |

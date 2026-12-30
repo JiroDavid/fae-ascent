@@ -141,7 +141,7 @@ local function sizeOf(root: BasePart, parts: { BasePart }): Vector3
 	return Vector3.new(CameraRules.size(boxes))
 end
 
-local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
+local function watch(eye: Vector3, body: Vector3, now: number, dt: number, inside: boolean)
 	local near = math.huge
 	for _, name in { "Mobs", "Dummies" } do
 		local folder = workspace:FindFirstChild(name)
@@ -193,7 +193,7 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number)
 			local half = f.size.Y / 2
 			local radius = math.min(math.max(f.size.X, f.size.Z) / 2, half * 0.8)
 			local gap = math.huge
-			for _, t in { 0, 0.5, 1 } do
+			for _, t in if inside then {} else { 0, 0.5, 1 } do
 				local place = at + f.velocity * CameraRules.AHEAD * t
 				gap = math.min(gap, CameraRules.between(numbers(eye), numbers(body), numbers(place), radius, half))
 			end
@@ -267,15 +267,31 @@ local function sights(eye: Vector3, body: Vector3): { Vector3 }
 	return out
 end
 
--- once a frame. eye is where the camera stands, points are the parts of the body that must be seen
-function CameraClear.step(dt: number, eye: Vector3, char: Model, points: { Vector3 })
+-- studs from the lens to the body from which the own weapon is in the way
+local CLOSE = 5.5
+-- once a frame. eye is where the camera stands, points are the parts of the body that must be seen. inside: it is his own
+-- eye, so nobody stands between them
+function CameraClear.step(dt: number, eye: Vector3, char: Model, points: { Vector3 }, inside: boolean?)
 	local now = os.clock()
-	watch(eye, points[1], now, dt)
+	watch(eye, points[1], now, dt, inside == true)
 	CrownFade.step(dt, eye, sights(eye, points[1]))
 	since += dt
 	if since >= EVERY then
 		since = 0
 		look(eye, char, points, now)
+	end
+	-- in a tunnel the lens is right behind him and the weapon on his back would fill the picture
+	if inside ~= true and (eye - points[#points]).Magnitude < CLOSE then
+		for _, part in char:GetChildren() do
+			if (part.Name == "Weapon" or part.Name == "Blade") and part:IsA("BasePart") then
+				local f = faded[part]
+				if f then
+					f.goal, f.til = GHOST, now + 0.1
+				elseif part.LocalTransparencyModifier < 0.99 then
+					faded[part] = { now = 0, goal = GHOST, til = now + 0.1 }
+				end
+			end
+		end
 	end
 	for part, f in faded do
 		local goal = if now < f.til then f.goal else 0

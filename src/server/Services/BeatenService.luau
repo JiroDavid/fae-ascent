@@ -29,11 +29,12 @@ local function lay(char: Model, hum: Humanoid)
 	end
 	root.Anchored = true
 	local floor = below.Position.Y + hum.HipHeight + root.Size.Y / 2
-	local height, speed = at.Y, 0
+	-- the six block body is seen falling by itself (client/Ragdoll6), its root only waits on the ground
+	local height, speed = if char:GetAttribute("Body6") then floor else at.Y, 0
 	-- a body that is tipping over already lies down straight
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	local turn = if look.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, look) else CFrame.new()
-	root.CFrame = turn + at
+	root.CFrame = turn + Vector3.new(at.X, height, at.Z)
 	while height > floor and root.Parent do
 		height, speed = Rest.fall(height, speed, floor, task.wait())
 		root.CFrame = turn + Vector3.new(at.X, height, at.Z)

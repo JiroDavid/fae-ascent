@@ -34,6 +34,9 @@ MoveWire.MOVES = {
 	flip = {},
 	wall = { hold = true, least = -1, most = 1 },
 	glide = { hold = true },
+	-- how low he is, see Rules/Low
+	crouch = { hold = true },
+	crawl = { hold = true },
 	stop = {},
 	-- the act is over
 	act_stop = { act = "" },

@@ -53,6 +53,7 @@ end
 
 local buses: { [string]: AudioFader } = {}
 local listeners: { AudioListener } = {}
+local ears: AudioEqualizer? = nil
 local holder: Folder
 
 local function build()
@@ -69,7 +70,16 @@ local function build()
 	for name, volume in SoundMap.BUSES do
 		local bus = Instance.new("AudioFader")
 		bus.Name, bus.Volume, bus.Parent = name, volume, holder
-		wire(bus, limiter)
+		if name == "World" then
+			-- open air until dull() closes it
+			local muffle = Instance.new("AudioEqualizer")
+			muffle.Parent = holder
+			wire(bus, muffle)
+			wire(muffle, limiter)
+			ears = muffle
+		else
+			wire(bus, limiter)
+		end
 		buses[name] = bus
 		-- a group of its own: nothing else in the place is heard twice through it, and it works whatever the place says
 		-- about its own listener
@@ -157,6 +167,14 @@ local function duck(to: number, time: number)
 	end)
 end
 
+-- under water the world loses its high tones. Warnings of enemies and the interface stay clear
+function Sfx.dull(on: boolean)
+	if ears then
+		local goal = if on then { HighGain = -32, MidGain = -11, LowGain = 2 } else { HighGain = 0, MidGain = 0, LowGain = 0 }
+		TweenService:Create(ears, TweenInfo.new(0.18), goal):Play()
+	end
+end
+
 -- one file, or a part of it. Returns the player and when it is over, nothing while the file is not there
 local function start(
 	file: string,
@@ -221,7 +239,8 @@ function Sfx.play(name: string, how: How?): boolean
 		return false
 	end
 	local race = SoundLibrary[given.race or ""]
-	local library = (race and race[name]) or SoundLibrary.common[name] or {}
+	local floor = SoundLibrary["ground_" .. (given.ground or "stone")] or SoundLibrary.ground_stone
+	local library = (race and race[name]) or floor[name] or SoundLibrary.common[name] or {}
 	local layers: { SoundMap.Layer } = {}
 	for _, one in if #library > 0 then {} else SoundRules.layers(cue, given) do
 		if (SoundIds.banks[SoundBanks[one.sound].bank] or 0) > 0 then
@@ -245,14 +264,16 @@ function Sfx.play(name: string, how: How?): boolean
 	local pitch = math.clamp((given.pitch or 1) * (1 + (roll() * 2 - 1) * cue.vary), 0.12, 3)
 	local speakers: { Speaker } = {}
 	for i, one in library do
-		local take = one.takes[SoundRules.take(bags, `{given.race}/{name}/{i}`, #one.takes, roll)]
+		local key = `{given.race or given.ground}/{name}/{i}`
+		local take = one.takes[SoundRules.take(bags, key, #one.takes, roll)]
+		local tuned = math.clamp(pitch * (one.pitch or 1), 0.12, 3)
 		local wait, skip = 0, 0
 		if given.contact and take.peak then
-			wait, skip = SoundRules.align(take.peak / pitch, given.contact)
+			wait, skip = SoundRules.align(take.peak / tuned, given.contact)
 		end
 		local loud = math.min(one.volume * take.gain * volume, 3)
 		local speaker =
-			start(tostring(take.id), take.id, cue, at, loud, pitch, take.from + skip * pitch, take.to, wait, now)
+			start(tostring(take.id), take.id, cue, at, loud, tuned, take.from + skip * tuned, take.to, wait, now)
 		if speaker then
 			table.insert(speakers, speaker)
 		end
@@ -371,7 +392,11 @@ local function warmLibrary(race: string)
 		end
 	end
 end
-warmLibrary("common")
+for name in SoundLibrary do
+	if name == "common" or string.sub(name, 1, 7) == "ground_" then
+		warmLibrary(name)
+	end
+end
 local function warmMine()
 	warmLibrary((player:GetAttribute("Race") :: string?) or "")
 end

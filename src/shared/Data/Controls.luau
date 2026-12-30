@@ -110,6 +110,15 @@ local rows: { Row } = {
 		files = { MOVEMENT },
 	},
 	{
+		-- a pad has no button left: the roll held down stays in a crouch there too
+		name = "Crouch, hold to crawl",
+		keys = { "CapsLock" },
+		pad = {},
+		when = "always",
+		shown = { key = "Caps Lock" },
+		files = { MOVEMENT },
+	},
+	{
 		name = "Lock the camera",
 		keys = { "V" },
 		pad = { "ButtonR3" },

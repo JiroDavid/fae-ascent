@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Dodge = require(Shared.Rules.Dodge)
+local Low = require(Shared.Rules.Low)
 local MoveWire = require(Shared.Rules.MoveWire)
 local RateLimit = require(Shared.Rules.RateLimit)
 local Stamina = require(Shared.Rules.Stamina)
@@ -139,6 +140,12 @@ function DodgeService.start()
 		end
 		if not act then
 			MoveGuard.move(player, name)
+			local char, low = player.Character :: Model, Low.SPECS[name]
+			Stamina.hurry(mover.ledger, if low then Low.REFILL else 1, os.clock())
+			-- it lasts, so whoever comes later has to see it too
+			if char:GetAttribute("Low") ~= (if low then name else nil) then
+				char:SetAttribute("Low", if low then name else nil)
+			end
 		end
 		local now = workspace:GetServerTimeNow()
 		for _, other in Players:GetPlayers() do

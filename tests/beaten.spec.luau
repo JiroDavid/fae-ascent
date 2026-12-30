@@ -70,6 +70,12 @@ return {
 		-- a server that hangs for a second
 		assert(Rest.fall(80, 100, 3, 1) == 3)
 	end,
+	["the block body falls by itself, its root waits on the ground"] = function()
+		local _, player = open(0, 80)
+		player.Character:SetAttribute("Body6", "lock")
+		local _, root = kill(player)
+		assert(root.Anchored == true and math.abs(root.CFrame.Position.Y - 3) < 1e-3)
+	end,
 	["over nothing he goes on falling, the bottom of the world ends it"] = function()
 		local _, player = open(nil)
 		local _, root = kill(player)

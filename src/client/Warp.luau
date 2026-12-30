@@ -7,6 +7,7 @@
 -- Whoever starts a warp has to sweep the way first (Probe): a warp never asks what is in it
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Traverse = require(Shared.Rules.Traverse)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -270,11 +271,45 @@ function Warp.pin(rig: Rig.Rig, turns: ClipPlayer.Turns, root: CFrame, lip: CFra
 	end
 end
 
+-- The clips of the block body have the fists on the lip where the clip has it. From when to when, and which: a warp that
+-- still bends the way of the root would pull them off
+local FISTS: { [string]: { from: number, to: number, limbs: { string } } } = {
+	hang_in = { from = 0.1, to = math.huge, limbs = { "RA", "LA" } },
+	hang_idle = { from = 0, to = math.huge, limbs = { "RA", "LA" } },
+	mantle = { from = 0, to = 11 / 60, limbs = { "RA", "LA" } },
+	vault_l = { from = 5 / 60, to = 7 / 60, limbs = { "LA" } },
+	vault_r = { from = 5 / 60, to = 7 / 60, limbs = { "RA" } },
+}
+local function fists(rig: Rig.Rig, name: string, t: number, root: CFrame, lip: CFrame, weapon: string?)
+	local hold = FISTS[name]
+	if not hold or not Body6.is(rig) then
+		return
+	end
+	local weight = math.min(smooth((t - hold.from) / 0.05 + 1), smooth((hold.to - t) / 0.06 + 1))
+	-- he hangs where hang_in has left him
+	local move = MoveSampler.get(if name == "hang_idle" then "hang_in" else name, weapon)
+	local window = move.windows[1]
+	if weight <= 0 or not window or window.target ~= "hand" or not window.at then
+		return
+	end
+	local drawn = window.at
+	if name ~= "hang_idle" then
+		drawn += (MoveSampler.travel(move, window.to)) - (MoveSampler.travel(move, t))
+	end
+	local by = (root:PointToObjectSpace(lip.Position) - drawn) * weight
+	for _, limb in hold.limbs do
+		Body6.shift(rig, limb, by)
+	end
+end
+
 -- the pose of a move t seconds into its clip, with the hands on the lip for as long as it holds on
 function Warp.pose(rig: Rig.Rig, name: string, t: number, root: CFrame, lip: CFrame?, weapon: string?): ClipPlayer.Turns
 	local turns = MoveSampler.turns(rig, name, t, weapon)
 	local move = MoveSampler.get(name, weapon)
 	local pin = move.pin
+	if lip then
+		fists(rig, name, t, root, lip, weapon)
+	end
 	if lip and pin then
 		-- the grip closes just before the contact and lets go just after the pull
 		local weight = if move.loop

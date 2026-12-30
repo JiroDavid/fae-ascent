@@ -22,7 +22,7 @@ return {
 			local clip = Clip.decode(raw)
 			assert(clip.length > 0.3 and raw.marks.open < raw.length, name)
 			assert(spec.part == "arm" or spec.part == "body", name)
-			assert((raw.loop == true) == Act.loops(name), name)
+			assert(spec.length ~= nil or (raw.loop == true) == Act.loops(name), name)
 		end
 	end,
 	["every gathering place has its own work, done when the prompt is"] = function()
@@ -58,6 +58,8 @@ return {
 			assert(Act.held(at) == name and Act.SPECS[name].carried, name)
 		end
 		assert(Act.held(now({ grounded = false, swimming = true, moving = true })) == "swim")
+		assert(Act.held(now({ grounded = false, swimming = true, moving = true, under = true })) == "dive")
+		assert(Act.held(now({ climbing = true, over = "climb_top" })) == "climb_top" and not Act.loops("climb_top"))
 		assert(
 			BodyOwner.pick({ act = true, air = true }) == "act"
 				and BodyOwner.pick({ act = true, hurt = true }) == "hurt"

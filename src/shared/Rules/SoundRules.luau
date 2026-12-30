@@ -41,7 +41,7 @@ function SoundRules.layers(cue: SoundMap.Cue, who: Who): { SoundMap.Layer }
 	local names: { [string]: string } = {
 		race = who.race or "none",
 		kind = who.kind or "none",
-		ground = who.ground or "stone",
+		ground = SoundMap.NEAREST[who.ground or ""] or who.ground or "stone",
 		contact = if who.blunt or SoundMap.BLUNT[who.race or ""] then "contact_blunt" else "contact_blade",
 	}
 	local out = {}

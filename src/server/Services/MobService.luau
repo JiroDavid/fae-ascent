@@ -445,6 +445,11 @@ local function wound(
 				player:SetAttribute("HurtBy", nil)
 			end
 		end)
+		if rest >= victim.hum.Health then
+			-- so everybody sees him fall the way he was struck (client/Ragdoll6)
+			body:SetAttribute("BeatenFrom", from)
+			body:SetAttribute("BeatenBlow", blow)
+		end
 		victim.hum:TakeDamage(math.min(rest, victim.hum.Health))
 	end
 	if not stopped then

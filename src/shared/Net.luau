@@ -33,4 +33,20 @@ function Net.event(name: string): RemoteEvent
 	return parent:WaitForChild(name) :: RemoteEvent
 end
 
+-- for what is sent all the time and may get lost: the next one makes up for it
+function Net.unreliable(name: string): UnreliableRemoteEvent
+	local parent = folder()
+	if RunService:IsServer() then
+		local existing = parent:FindFirstChild(name)
+		if existing then
+			return existing :: UnreliableRemoteEvent
+		end
+		local remote = Instance.new("UnreliableRemoteEvent")
+		remote.Name = name
+		remote.Parent = parent
+		return remote
+	end
+	return parent:WaitForChild(name) :: UnreliableRemoteEvent
+end
+
 return Net

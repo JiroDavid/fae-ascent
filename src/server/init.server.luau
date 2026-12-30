@@ -15,6 +15,7 @@ require(Services.CampService).start()
 -- the client's movement waits for its remote, so it runs with and without combat
 require(Services.DodgeService).start()
 require(Services.MoveGuard).start()
+require(Services.LookService).start()
 -- the ruin and the briars round the two bosses, with or without a fight in them
 if Features.Arenas then
 	require(script.Map.ArenaBuild).build()

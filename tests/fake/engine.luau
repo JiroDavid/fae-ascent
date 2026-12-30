@@ -402,7 +402,7 @@ function Engine.server(world: any, options: Options?): any
 			Routes = false,
 			Arenas = false,
 		},
-		Net = { event = remote },
+		Net = { event = remote, unreliable = remote },
 		CharacterService = { refresh = function() end },
 		NpcRigService = {
 			TALK = 10,

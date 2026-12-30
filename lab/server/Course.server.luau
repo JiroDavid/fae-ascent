@@ -58,4 +58,66 @@ for i = 1, 8 do
 	block(`Stair{i}`, Vector3.new(74, 0, -43 + i * 3), Vector3.new(8, 13 - i * 1.5, 3), "step")
 end
 
+-- ------------------------------------------------------------ the playground behind the course: grounds to walk on, a tunnel
+-- to crouch and one to crawl through, a ladder, a ramp and a pool
+local YARD = Vector3.new(0, 0, 34)
+local function slab(name: string, at: Vector3, size: Vector3, material: Enum.Material, colour: Color3): Part
+	local part = block(name, YARD + at, size)
+	part.Material, part.Color = material, colour
+	return part
+end
+local GROUNDS: { { any } } = {
+	{ "Grass", Enum.Material.Grass, Color3.fromRGB(92, 122, 66) },
+	{ "Sand", Enum.Material.Sand, Color3.fromRGB(212, 190, 140) },
+	{ "Snow", Enum.Material.Snow, Color3.fromRGB(235, 240, 245) },
+	{ "Wood", Enum.Material.WoodPlanks, Color3.fromRGB(140, 100, 66) },
+	{ "Stone", Enum.Material.Slate, STONE },
+	{ "Mud", Enum.Material.Mud, Color3.fromRGB(96, 74, 54) },
+	{ "Metal", Enum.Material.Metal, Color3.fromRGB(120, 124, 130) },
+}
+for i, ground in GROUNDS do
+	slab(ground[1], Vector3.new((i - 1) * 10, 0, 0), Vector3.new(10, 0.4, 16), ground[2], ground[3])
+end
+for i, gap in { 4.1, 2.6 } do
+	local x = 6 + (i - 1) * 18
+	for side = -1, 1, 2 do
+		slab(`TunnelWall{gap}`, Vector3.new(x + side * 4, 0, 22), Vector3.new(1, gap, 14), Enum.Material.Slate, STONE)
+	end
+	local lid = slab(`TunnelLid{gap}`, Vector3.new(x, 0, 22), Vector3.new(9, 1, 14), Enum.Material.WoodPlanks, WARM)
+	lid.Position += Vector3.new(0, gap, 0)
+end
+slab("LadderTower", Vector3.new(46, 0, 26), Vector3.new(8, 18, 8), Enum.Material.Slate, WARM)
+local rungs =
+	slab("Rungs", Vector3.new(46, 0, 21.8), Vector3.new(3, 18, 0.3), Enum.Material.Wood, Color3.fromRGB(110, 78, 50))
+rungs.CanCollide = false
+CollectionService:AddTag(rungs, "Ladder")
+for y = 1, 17 do
+	local rung = slab("Rung", Vector3.new(46, 0, 21.55), Vector3.new(3, 0.25, 0.3), Enum.Material.Wood, WARM)
+	rung.Position += Vector3.new(0, y - 0.1, 0)
+	rung.CanCollide = false
+end
+local ramp = slab("Ramp", Vector3.new(64, 0, 26), Vector3.new(10, 1, 24), Enum.Material.Slate, STONE)
+ramp.CFrame = CFrame.new(ORIGIN + YARD + Vector3.new(64, 4, 26)) * CFrame.Angles(math.rad(-22), 0, 0)
+-- the pool stands on the floor: steps up on one side, a board to jump from on the other
+local POOL, DEEP = Vector3.new(24, 0, 58), 14
+for _, wall in
+	{
+		{ Vector3.new(0, 0, -15), Vector3.new(44, DEEP, 2) },
+		{ Vector3.new(0, 0, 15), Vector3.new(44, DEEP, 2) },
+		{ Vector3.new(-21, 0, 0), Vector3.new(2, DEEP, 28) },
+		{ Vector3.new(21, 0, 0), Vector3.new(2, DEEP, 28) },
+	}
+do
+	slab("PoolWall", POOL + wall[1], wall[2], Enum.Material.Slate, STONE)
+end
+for i = 1, 14 do
+	slab("PoolStep", POOL + Vector3.new(-22 - i * 2, 0, 0), Vector3.new(2, DEEP - i, 10), Enum.Material.Slate, STONE)
+end
+slab("Board", POOL + Vector3.new(24, 0, 0), Vector3.new(4, DEEP + 14, 4), Enum.Material.WoodPlanks, WARM)
+workspace.Terrain:FillBlock(
+	CFrame.new(ORIGIN + YARD + POOL + Vector3.new(0, DEEP / 2 - 0.5, 0)),
+	Vector3.new(36, DEEP - 1, 24),
+	Enum.Material.Water
+)
+
 folder.Parent = workspace

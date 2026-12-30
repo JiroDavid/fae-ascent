@@ -3,9 +3,11 @@
 -- everybody. Chosen in docs/combat/SOUND_CANDIDATES.md, the loudness curves were measured in Studio.
 -- id, first and last second played, gain that brings it to the level of the others, and for swings the second after
 -- the start at which it is loudest. The seven races after forgekin are set by the numbers of the lab's SoundBoardData
--- (level, loudest moment) and not yet measured in Play
+-- (level, loudest moment) and not yet measured in Play. ground_<name> is what a foot or a body makes on that ground,
+-- the names are those of SoundMap.GROUND
 export type Take = { id: number, from: number, to: number, gain: number, peak: number? }
-export type Layer = { volume: number, takes: { Take } }
+-- pitch: the same take made to sound like something else, 1 when left out
+export type Layer = { volume: number, takes: { Take }, pitch: number? }
 export type Cues = { [string]: { Layer } }
 
 local function take(id: number, from: number, to: number, gain: number, peak: number?): Take
@@ -94,8 +96,32 @@ local STONES = {
 local ROCK, BREAK = take(9118612665, 0.09, 1.3, 0.52), take(9125869505, 0, 1.3, 1.3)
 local SHIELD = take(9119072660, 0, 0.65, 0.35)
 
-local function earth(volume: number): Layer
-	return layer(volume, take(9118686201, 0, 0.4, 3), take(9118687051, 0, 0.4, 3))
+-- feet. The store has no plain human steps, so every ground is made of two of these at a pitch of its own
+local STOMP, SOLE = take(9114523345, 0, 0.32, 3), take(9118250959, 0, 0.3, 0.8)
+local EARTH = { take(9118686201, 0, 0.4, 3), take(9118687051, 0, 0.4, 3) }
+local CRUNCH, SAND = take(9113660777, 0, 0.36, 1.3), take(9118768256, 0.18, 0.56, 3)
+local CREAK, TREAD = take(9120833128, 0.06, 0.6, 3), take(9118244756, 0.57, 1, 0.75)
+local PUDDLE, CLOTH = take(9125702803, 0, 0.5, 3), take(9113823745, 0.12, 0.42, 3)
+
+local function pitched(volume: number, pitch: number, ...: Take): Layer
+	return { volume = volume, takes = { ... }, pitch = pitch }
+end
+-- one step, and out of the same two feet at once with a body behind them, and a fall that goes to the bones.
+-- more is what only a hard landing wakes up
+local function ground(step: { Layer }, more: Layer?): Cues
+	local land, hard = {}, {}
+	for _, one in step do
+		local pitch = one.pitch or 1
+		table.insert(land, pitched(math.min(one.volume * 1.25, 1.2), pitch * 0.92, table.unpack(one.takes)))
+		table.insert(hard, pitched(math.min(one.volume * 1.6, 1.2), pitch * 0.82, table.unpack(one.takes)))
+	end
+	table.insert(land, pitched(0.4, 0.9, KNOCK))
+	table.insert(hard, pitched(0.7, 0.8, KNOCK))
+	table.insert(hard, layer(0.45, LOW))
+	if more then
+		table.insert(hard, more)
+	end
+	return { step = step, land = land, land_hard = hard }
 end
 
 return {
@@ -280,7 +306,24 @@ return {
 			layer(1, LOW),
 		},
 	},
+	ground_stone = ground({ layer(0.5, STOMP, SOLE), pitched(0.3, 1.2, table.unpack(EARTH)) }),
+	ground_wood = ground({ pitched(0.75, 1.1, KNOCK), pitched(0.3, 0.8, STOMP, SOLE) }, layer(0.6, CREAK)),
+	ground_metal = ground({ pitched(0.45, 1.1, TREAD), layer(0.3, STOMP, SOLE) }),
+	ground_ice = ground({ pitched(0.45, 1.4, STOMP, SOLE), pitched(0.2, 1.5, SAND) }),
+	ground_cloth = ground({ pitched(0.5, 0.8, table.unpack(EARTH)), layer(0.25, CLOTH) }),
+	ground_grass = ground({ pitched(0.35, 0.9, CRUNCH), pitched(0.45, 0.9, table.unpack(EARTH)) }),
+	ground_leaves = ground({ pitched(0.5, 1.15, CRUNCH), pitched(0.35, 0.9, table.unpack(EARTH)) }),
+	ground_snow = ground({ pitched(0.5, 0.62, CRUNCH), pitched(0.3, 0.7, SAND) }),
+	ground_dirt = ground({ layer(0.8, table.unpack(EARTH)) }, pitched(0.6, 0.9, GRAVEL)),
+	ground_gravel = ground({ pitched(0.65, 1.2, table.unpack(EARTH)), pitched(0.35, 1.3, SAND) }, layer(0.7, GRAVEL)),
+	ground_sand = ground({ pitched(0.5, 0.9, SAND), pitched(0.3, 0.8, table.unpack(EARTH)) }),
+	ground_mud = ground({ pitched(0.4, 0.75, PUDDLE), pitched(0.6, 0.85, table.unpack(EARTH)) }),
+	ground_water = ground({ layer(0.4, PUDDLE, table.unpack(SPLASH)) }, layer(0.5, POOL)),
 	common = {
-		step = { earth(0.8) },
+		splash_in = { layer(0.8, POOL, SPLAT), layer(0.4, table.unpack(SPLASH)) },
+		splash_out = { layer(0.6, table.unpack(SPLASH)), layer(0.25, table.unpack(STREAM)) },
+		swim_stroke = { layer(0.4, PUDDLE, table.unpack(SPLASH)) },
+		swim_under = { layer(0.4, BUBBLES, table.unpack(STREAM)), pitched(0.2, 0.8, take(9120310564, 0.1, 0.9, 0.8)) },
+		ladder = { pitched(0.3, 1.25, KNOCK), layer(0.2, CLOTH) },
 	},
 } :: { [string]: Cues }

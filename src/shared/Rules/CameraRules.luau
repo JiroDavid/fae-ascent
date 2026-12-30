@@ -87,4 +87,36 @@ function CameraRules.follow(dt: number, time: number): number
 	return 1 - math.exp(-dt / time)
 end
 
+-- one step of a spring that arrives without swinging over, exact for any dt. rate: 4.7 / rate seconds to 95 percent.
+-- Numbers and vectors alike
+function CameraRules.spring(at: any, speed: any, goal: any, rate: number, dt: number): (any, any)
+	local off = at - goal
+	local push = (speed + off * rate) * dt
+	local fade = math.exp(-rate * dt)
+	return goal + (off + push) * fade, (speed - push * rate) * fade
+end
+
+-- the same, but never further than band behind something that moves fast, and it does not swing over when that stops
+function CameraRules.trail(
+	at: number,
+	speed: number,
+	goal: number,
+	rate: number,
+	band: number,
+	dt: number
+): (number, number)
+	at, speed = CameraRules.spring(at, speed, goal, rate, dt)
+	local most = rate * band
+	if math.abs(at - goal) > band then
+		local side = math.sign(at - goal)
+		return goal + side * band, -side * most
+	end
+	return at, math.clamp(speed, -most, most)
+end
+
+-- the short way from one angle to another, in radians
+function CameraRules.turn(from: number, to: number): number
+	return (to - from + math.pi) % (2 * math.pi) - math.pi
+end
+
 return CameraRules

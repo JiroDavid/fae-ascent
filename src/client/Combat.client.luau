@@ -46,6 +46,7 @@ local FxWarm = require(script.Parent:WaitForChild("FxWarm"))
 local HitReact = require(script.Parent:WaitForChild("HitReact"))
 local HurtView = require(script.Parent:WaitForChild("HurtView"))
 local Locomotion = require(script.Parent:WaitForChild("Locomotion"))
+local Low = require(script.Parent:WaitForChild("Low"))
 local MobView = require(script.Parent:WaitForChild("MobView"))
 local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -539,7 +540,8 @@ local function wait(): number
 	local char = player.Character
 	local from = (char and char:GetAttribute("AttackFrom") or 0) :: number
 	local left = math.max(from, if current then 0 else serverBusy) - os.clock()
-	return if HurtView.staggered() then math.max(left, 1 / 60) else left
+	-- under a low ceiling there is no room for a blow, anywhere else he stands up for it at once
+	return if HurtView.staggered() or Low.trapped() then math.max(left, 1 / 60) else left
 end
 
 -- ends whatever is being swung, wound up or aimed: a roll, a heavy blow or a new body takes over
@@ -951,7 +953,7 @@ local function frame(dt: number)
 	local walker = char:FindFirstChildOfClass("Humanoid")
 	local walks = walker ~= nil and walker.MoveDirection.Magnitude > 0.05
 	planted = math.clamp(planted + (if walks then -dt else dt) * 7, 0, 1)
-	local armed = player:GetAttribute("Armed") and not player:GetAttribute("UIOpen")
+	local armed = player:GetAttribute("Armed") and not player:GetAttribute("UIOpen") and not Low.trapped()
 	if walker and walker.FloorMaterial ~= Enum.Material.Air and not (current and current.move.air) then
 		airUsed = 0
 	end

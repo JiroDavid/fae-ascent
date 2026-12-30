@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
+local Lean = require(Shared.Rules.Lean)
 local Clips6: { [string]: any } = table.clone(require(Shared.Data.Clips6))
 -- one script may not hold them all, so every race has files of its own: Clips6Noxling, Clips6NoxlingSkills
 for _, more in Shared.Data:GetChildren() do
@@ -48,6 +49,8 @@ export type Layer = {
 	still: number,
 	pace: number,
 	speed: number,
+	-- how much nearer than drawn the ground is to the root: he crouches or crawls, see client/Low
+	low: number,
 	dt: number,
 	state: { [string]: any },
 }
@@ -61,7 +64,7 @@ type Body = {
 	-- who asked to be drawn this frame, and with what
 	cast: { name: string, time: number, own: number, under: Turns? }?,
 	roll: number?,
-	play: { name: string, time: number }?,
+	play: { name: string, time: number, by: { [string]: Vector3 }? }?,
 	given: Pose?,
 	layers: { [string]: { [string]: any } },
 	lastKind: string?,
@@ -599,6 +602,17 @@ function Body6.play(rig: any, name: string, t: number): boolean
 	return true
 end
 
+-- after play: a fist of that clip (RA or LA) belongs this far from where it is drawn, in the space of the root
+function Body6.shift(rig: any, limb: string, by: Vector3)
+	local body = bodyOf(rig)
+	local play = body and body.play
+	if play then
+		local all = play.by or {}
+		all[limb] = by
+		play.by = all
+	end
+end
+
 -- a pose from somewhere else, a body that falls by itself: shown as it is this frame
 function Body6.give(rig: any, pose: Pose)
 	local body = bodyOf(rig)
@@ -656,15 +670,16 @@ local SWING, SPRINT, HEAVY = 0.45, 0.85, 0.5
 -- the weapon drops when a foot lands and comes up between the steps
 local BOUNCE = 0.5
 local SETTLE, SPRING, DAMP, MOST = 1.8, 17, 0.35, 0.6
-local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
+local function swinging(body: Body, pose: Pose, loco: Loco, share: number, aside: number)
 	if share <= 0 then
 		table.clear(body.carry)
 		return
 	end
 	local cf = pose.cf
 	local both = pose.grip > 0.5
-	-- above 0 while the left leg is in front
-	local step = math.clamp(cf.LL.YVector.Z - cf.RL.YVector.Z, -1.4, 1.4)
+	-- above 0 while the left leg is in front, as the hips see it: to the side they point elsewhere than the chest
+	local front = Vector3.new(math.sin(aside), 0, math.cos(aside))
+	local step = math.clamp((cf.LL.YVector - cf.RL.YVector):Dot(front), -1.4, 1.4)
 	local wide = math.abs(step)
 	local swing = SWING + (SPRINT - SWING) * loco.pace
 	local dt = math.min(loco.dt, 1 / 30)
@@ -703,29 +718,80 @@ local function swinging(body: Body, pose: Pose, loco: Loco, share: number)
 	end
 end
 
--- a walk is drawn straight ahead: here the feet go the other way he is going, and the body turns and leans a little that way
-local ASIDE, BACK = math.rad(32), math.rad(15)
-local function steer(pose: Pose, way: Vector3)
-	if way.Z < -0.98 then
+-- where he really goes, as seen by the body, and where his hips point for it. On a spring, so that turning round on the
+-- spot swings the hips through the front instead of flipping them
+type Way = { way: Vector3, hips: number, speed: number, back: boolean }
+local HIPS = 15
+local function heading(body: Body, loco: Loco): Way
+	local it = body.layers.steer :: any
+	local root = body.char:FindFirstChild("HumanoidRootPart")
+	local way = loco.way
+	if root and root:IsA("BasePart") then
+		-- along a wall or pushed by something he goes another way than he wants to
+		local flat = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity) * Vector3.new(1, 0, 1)
+		if flat.Magnitude > 4 then
+			way = flat.Unit
+		elseif it then
+			way = it.way
+		end
+	end
+	if not it or loco.still >= 1 then
+		local hips, back = Lean.hips(way.X, way.Z, false)
+		it = { way = way, hips = hips, speed = 0, back = back }
+		body.layers.steer = it
+	end
+	it.way = it.way:Lerp(way, 1 - math.exp(-loco.dt * 14))
+	local goal = it.hips
+	-- halfway through turning round he goes nowhere for a moment
+	if it.way.Magnitude > 0.2 then
+		goal, it.back = Lean.hips(it.way.X, it.way.Z, it.back)
+	end
+	it.hips, it.speed = Lean.spring(it.hips, it.speed, goal, HIPS, 1, loco.dt)
+	return it
+end
+
+-- walks and the sprint are drawn straight ahead: here the feet go the way he is going, the hips point there, the chest
+-- goes along by its share, the bend of the back leans that way and the head still looks where it did
+local CHEST = 0.6
+local function steer(pose: Pose, to: Way)
+	local way, hips = to.way, to.hips
+	if way.Z < -0.999 and math.abs(hips) < 0.01 then
 		return
 	end
-	local heading = math.atan2(-way.X, -way.Z)
-	if math.abs(heading) > math.pi * 0.55 then
-		heading -= math.sign(heading) * math.pi
-	end
 	local cf = pose.cf
-	local before, turn = cf.Torso, math.clamp(heading, -ASIDE, ASIDE)
-	local torso = CFrame.new(before.Position)
-		* CFrame.Angles(0, turn, 0)
-		* before.Rotation
-		* CFrame.Angles(BACK * math.max(0, way.Z), 0, 0)
-	cf.Torso = torso
-	cf.Head = CFrame.new(cf.Head.Position) * CFrame.Angles(0, -turn, 0) * cf.Head.Rotation
-	for name, side in { RL = 1, LL = -1 } do
-		local sole = before * cf[name] * Vector3.new(0, -1, 0)
-		local goal = Vector3.new(sole.X - way.X * sole.Z * 0.8, sole.Y, -way.Z * sole.Z)
-		cf[name] = leg(torso, side, CFrame.new(goal) * CFrame.Angles(0, turn, 0), 1)
+	local before = cf.Torso
+	local back = math.clamp(way.Z, 0, 1)
+	local across = CFrame.Angles(0, hips, 0).XVector
+	-- a point drawn for straight ahead: what is in front of him goes along the way, what is beside him along the hips
+	local function placed(at: Vector3): Vector3
+		return across * at.X - way * at.Z + Vector3.yAxis * at.Y
 	end
+	local up = before.UpVector
+	local bent = across * up.X + way * Lean.bend(-up.Z, way.Z)
+	up = Vector3.new(bent.X, math.sqrt(math.max(0.2, 1 - bent.X ^ 2 - bent.Z ^ 2)), bent.Z).Unit
+	local twisted = carried(-before.UpVector):Inverse() * before.Rotation
+	local torso = carried(-up) * CFrame.Angles(0, hips * CHEST, 0) * twisted
+		+ placed(before * Vector3.new(0, HIP, 0))
+		- up * HIP
+	local head = cf.Head
+	cf.Head = CFrame.new(head * Vector3.new(0, -0.5, 0))
+		* (torso.Rotation:Inverse() * before.Rotation * head.Rotation)
+		* CFrame.new(0, 0.5, 0)
+	for name, side in { RL = 1, LL = -1 } do
+		local old = cf[name]
+		local sole = placed(before * old * Vector3.new(0, -1, 0))
+		-- backwards the heels do not kick up as high
+		sole = Vector3.new(sole.X, FLOOR + (sole.Y - FLOOR) * (1 - 0.45 * back), sole.Z)
+		local turned = carried(-old.YVector):Inverse() * old.Rotation
+		local block = leg(torso, side, CFrame.new(sole), 1)
+		cf[name] = block * CFrame.Angles(0, hips * (1 - CHEST), 0) * turned
+	end
+	for name, held in pose.hold do
+		if held == "N" and cf[name] then
+			cf[name] = torso * before:Inverse() * cf[name]
+		end
+	end
+	cf.Torso = torso
 end
 
 -- standing, walking and sprinting have clips; a walk without one is worked out from the old steps
@@ -733,34 +799,42 @@ local function moving(body: Body, loco: Loco): Pose
 	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
 	local own = OWN[(owner:GetAttribute("WeaponType") :: string?) or ""]
 	local pose: Pose? = nil
-	local pace = loco.pace * loco.ahead
+	local pace = loco.pace
+	local to = heading(body, loco)
+	-- the old steps turn their hips by themselves
+	local aside = to.hips * (1 - CHEST)
 	local strolls = own and own.walk
 	body.run += loco.speed * loco.dt / (if strolls then WALKED + (STRIDE - WALKED) * smooth(pace) else STRIDE)
 	-- out of a roll he runs on as before, while the old steps still come up to speed
 	local running = loco.speed > RUNS and os.clock() - body.rolled < 0.4
 	if running then
-		pace = loco.ahead
+		pace = 1
 	end
 	local still = if running then 0 else loco.still
 	if still < 1 and (pace < 1 or not own) then
 		if strolls then
 			pose = Body6.sample(strolls, body.run % 1 * Body6.length(strolls))
-			steer(pose, loco.way)
 		else
 			pose = Body6.convert(turnsOf(body))
 		end
 	end
 	local fast = if pace > 0 and still < 1 then Body6.sample(RUN, body.run % 1 * Body6.length(RUN)) else nil
+	if fast and not strolls then
+		steer(fast, to)
+	end
 	if not own then
 		local old = pose or Body6.convert(turnsOf(body))
-		swinging(body, old, loco, (1 - still) * loco.loose * (1 - pace))
+		swinging(body, old, loco, (1 - still) * loco.loose * (1 - pace), aside)
 		return if fast then blend(old, fast, smooth(pace * (1 - still))) else old
 	end
 	if fast then
 		pose = if pose then blend(pose, fast, smooth(pace)) else fast
 	end
+	if pose and strolls then
+		steer(pose, to)
+	end
 	if pose and not strolls then
-		swinging(body, pose, loco, (1 - still) * loco.loose * (1 - pace))
+		swinging(body, pose, loco, (1 - still) * loco.loose * (1 - pace), aside)
 	end
 	if still <= 0 then
 		body.idle, body.act, body.acts = 0, nil, 0
@@ -918,12 +992,48 @@ local function empties(clip: string): boolean
 	return false
 end
 
--- a movement clip has no weapon in it: it lies in the fist as it does when he stands
-local function armed(body: Body, pose: Pose, held: string?)
+-- these clips go over into the sprint: which part of its cycle they begin and end at, or would, so that the feet are in step
+local INTO: { [string]: { number } } = {
+	move_land_run = { 0, 0.5 },
+	move_dash = { -0.59, 0.5 },
+	move_sprint_start = { -0.43, 0 },
+	move_turn_180 = { -0.21, 0.5 },
+}
+
+-- a weapon for two hands is not let go for these
+local FIRM = { "jump", "rise", "fall", "land", "crouch", "low", "sprint_st", "turn_180", "double_jump" }
+local function firm(clip: string): boolean
+	for _, name in FIRM do
+		if string.find(clip, name, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- claws are worn on the hand and always point where the arm does
+local WORN: { [string]: boolean } = { claws = true }
+-- few movement clips say where the weapon points: else it lies in the fist as it does when he stands
+local function armed(body: Body, pose: Pose, held: string?, dt: number)
 	local own = OWN[held or ""]
 	local rest = if own then Body6.sample(own.idle, 0) else Body6.convert(turnsOf(body))
+	local clip = if body.play then body.play.name else ""
+	if rest.grip > 0.5 and body.stow < 0.5 and not body.away and firm(clip) then
+		-- both hands stay on it: only its weight drags it down on the way up and lifts it on the way down
+		local state = body.layers.Hold or { at = 0 }
+		body.layers.Hold = state
+		local root = body.char:FindFirstChild("HumanoidRootPart")
+		local up = if root and root:IsA("BasePart") then root.AssemblyLinearVelocity.Y else 0
+		state.at += (math.clamp(-up / 110, -0.28, 0.34) - state.at) * (1 - math.exp(-dt * 12))
+		local pivot = CFrame.new(0, SHOULDER, 0)
+		local swing = pivot * CFrame.Angles(state.at, 0, 0) * pivot:Inverse()
+		pose.cf.RA, pose.cf.LA = swing * rest.cf.RA, swing * rest.cf.LA
+		pose.cf.RW, pose.hold.RW = rest.cf.RW, rest.hold.RW
+		pose.grip, pose.gripAt = rest.grip, rest.gripAt
+		return
+	end
 	for name, limb in { RW = "RA", LW = "LA" } do
-		if rest.cf[name] and not pose.cf[name] then
+		if rest.cf[name] and (not pose.cf[name] or WORN[held or ""]) then
 			local side = if name == "RW" then "R" else "L"
 			if rest.hold[name] == side then
 				-- as seen by the body, tilted along with the arm
@@ -1026,7 +1136,7 @@ end
 type Apply = (at: Layer, pose: Pose) -> ()
 local layers: { { name: string, apply: Apply } } = {}
 -- in this order: the lean of the body, then the feet on the ground, then the head
-local ORDER = { BodyLean = 1, BodyFeet = 2, BodyLook = 3 }
+local ORDER = { BodyLean = 1, BodyFeet = 2, BodyLook = 3, BodyLow = 4 }
 function Body6.layer(name: string, apply: Apply)
 	table.insert(layers, { name = name, apply = apply })
 	table.sort(layers, function(a, b)
@@ -1057,6 +1167,7 @@ local function layered(body: Body, pose: Pose, kind: string, clip: string?, loco
 			still = if loco then loco.still else 0,
 			pace = if loco then loco.pace else 0,
 			speed = if loco then loco.speed else 0,
+			low = ((body.layers.BodyLow or {}) :: any).drop or 0,
 			dt = dt,
 			state = state,
 		}, out)
@@ -1099,7 +1210,19 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		key, kind = cast.name, "cast"
 	elseif play and (drawn or not cast) then
 		pose = Body6.sample(play.name, play.time)
-		armed(body, pose, held)
+		if loco and play.name == "move_crouch_walk" then
+			steer(pose, heading(body, loco))
+		end
+		for limb, by in play.by or {} do
+			local before = pose.cf[limb]
+			local fist = pose.cf.Torso * before * CFrame.new(0, SHOULDER - REACH, 0) + by
+			pose.cf[limb] = nearest(before, Body6.arm(pose.cf.Torso, if limb == "RA" then 1 else -1, fist))
+		end
+		armed(body, pose, held, dt)
+		local into = INTO[play.name]
+		if into then
+			body.run = into[1] + (into[2] - into[1]) * play.time / Body6.length(play.name)
+		end
 		key, kind = play.name, "play"
 	elseif not drawn and loco and body.ground then
 		pose = moving(body, loco)

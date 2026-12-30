@@ -74,6 +74,9 @@ What works on yourself for a while stands in small stones over the sword, on a p
 rule `Rules/Lasting`): the drink with the enemies that are left, then strength, haste, armour, swiftness, guard and shield
 with their seconds. Hover or tap says what it does. A new lasting effect gets its line in the rule, nowhere else.
 
+The stamina bar beside the body (`StaminaBar`, rule `Rules/BarView`) shows only while stamina is spent or comes back, and
+not in first person, where the edge of the sword is enough.
+
 In a fight only health, mana, stamina, skills, combo, map and one objective show. Nothing opens over the middle by itself.
 A phone in a fight covers 11% of the screen at most and nothing of the middle half (measured on 800 x 360). The runes stand
 49 px apart, so no two 44 px targets touch each other, the jump button or the stick.

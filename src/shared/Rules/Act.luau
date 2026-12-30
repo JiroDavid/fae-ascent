@@ -17,6 +17,8 @@ export type Spec = {
 	prop: string?,
 	-- drawn with the clip of this one
 	clip: string?,
+	-- carried, but over after so many seconds
+	length: number?,
 }
 export type Now = {
 	alive: boolean,
@@ -27,7 +29,11 @@ export type Now = {
 	seated: boolean?,
 	aboard: boolean?,
 	swimming: boolean?,
+	-- with the head under water
+	under: boolean?,
 	climbing: boolean?,
+	-- over the edge at the top of a ladder: the name of that act
+	over: string?,
 	talking: boolean?,
 	window: boolean?,
 }
@@ -50,7 +56,10 @@ Act.SPECS = {
 	aboard = { part = "body", hides = "free", carried = true },
 	swim = { part = "body", hides = "all", carried = true },
 	tread = { part = "body", hides = "all", carried = true },
+	dive = { part = "body", hides = "all", carried = true, clip = "swim" },
 	climb = { part = "body", hides = "all", carried = true },
+	climb_top = { part = "body", hides = "all", carried = true, clip = "climb", length = 26 / 60 },
+	climb_down = { part = "body", hides = "all", carried = true, clip = "climb", length = 26 / 60 },
 } :: { [string]: Spec }
 
 -- out of what somebody drinks or eats this, by its name: tea and soup from a bowl, wine from a stemmed cup, the rest from
@@ -77,7 +86,8 @@ end
 
 -- goes on until the moment is over
 function Act.loops(name: string): boolean
-	return Act.SPECS[name].carried == true or name == "talk" or name == "look"
+	local spec = Act.SPECS[name]
+	return (spec.carried == true and not spec.length) or name == "talk" or name == "look"
 end
 
 -- what holding the prompt of a gathering place looks like
@@ -92,9 +102,9 @@ function Act.held(now: Now): string?
 	elseif now.seated then
 		return "sit"
 	elseif now.climbing then
-		return "climb"
+		return now.over or "climb"
 	elseif now.swimming then
-		return if now.moving then "swim" else "tread"
+		return if not now.moving then "tread" elseif now.under then "dive" else "swim"
 	elseif now.busy or now.moving or not now.grounded then
 		return nil
 	elseif now.window then

@@ -52,6 +52,8 @@ return {
 				continue
 			end
 			local posed = id == "stop" or id == "dash" or id == "flip" or id == "wall" or id == "glide"
+			-- client/Low draws these
+			posed = posed or id == "crouch" or id == "crawl"
 			assert(posed or MoveSet.moves[if id == "hang" then "hang_idle" else id], id)
 		end
 	end,
