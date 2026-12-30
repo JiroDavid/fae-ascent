@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Stand = require(Shared.Rules.Stand)
 local Traverse = require(Shared.Rules.Traverse)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
@@ -51,7 +52,7 @@ end
 
 -- studs from the middle of the root to the soles
 function Probe.stand(root: BasePart, hum: Humanoid): number
-	return root.Size.Y / 2 + hum.HipHeight
+	return Stand.of(hum, root)
 end
 
 local function tagged(part: Instance): boolean

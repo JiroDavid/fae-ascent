@@ -17,6 +17,7 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Rules.Guard)
 local Inventory = require(Shared.Rules.Inventory)
 local RateLimit = require(Shared.Rules.RateLimit)
+local Stand = require(Shared.Rules.Stand)
 local Stats = require(Shared.Rules.Stats)
 local Training = require(Shared.Rules.Training)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
@@ -213,7 +214,7 @@ function TrainingService.plan(player: Player, lab: boolean, asked: string?): Pla
 	if not profile or profile.weapon.id == "" or not data or not char or not root or not hum then
 		return nil
 	end
-	local from = root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)
+	local from = root.Position - Vector3.new(0, Stand.of(hum, root), 0)
 	local trainer, yard: Vector3?
 	if lab then
 		yard = Vector3.new(LAB_AT.X, Walls.floor(LAB_AT) or 0, LAB_AT.Z)
@@ -288,7 +289,7 @@ local function travel(player: Player, visit: Visit, feet: Vector3, way: Vector3,
 		if not aboard() then
 			return
 		end
-		local at = feet + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)
+		local at = feet + Vector3.new(0, Stand.of(hum, root), 0)
 		char:PivotTo(CFrame.lookAt(at, at + way))
 		visit.ashore = false
 		remote:FireClient(player, "land", feet, way)

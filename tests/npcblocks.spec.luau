@@ -9,7 +9,6 @@ for _, file in { "Clips6Npc", "Clips6NpcWork", "Clips6NpcLife" } do
 	end
 end
 local Tools = require("../src/shared/Data/NpcTools")
-local Features = require("../src/shared/Features")
 
 -- the data modules use Roblox types as globals
 local function load(path: string): any
@@ -437,23 +436,5 @@ return {
 		end
 		assert(count == Rules.MAX)
 		assert(next(Rules.choose({ Rules.FAR + 1 })) == nil)
-	end,
-	["off unless the place says so"] = function()
-		assert(Features.read(nil).NpcBlocks == false)
-		local storage = roblox.Instance.new("Folder")
-		local flag = roblox.Instance.new("BoolValue")
-		flag.Name = "NpcBlocksMode"
-		flag.Value = true
-		flag.Parent = storage
-		assert(Features.read(storage).NpcBlocks == true)
-		local project = fs.readFile("default.project.json")
-		assert(
-			string.find(
-				project,
-				'"NpcBlocksMode": { "$className": "BoolValue", "$properties": { "Value": false } }',
-				1,
-				true
-			)
-		)
 	end,
 }

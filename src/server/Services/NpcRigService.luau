@@ -1,5 +1,5 @@
 --!strict
--- builds every interactable NPC (NpcCast.named) once at start into workspace.Npcs: a blocky R15 body in the
+-- builds every interactable NPC (NpcCast.named) once at start into workspace.Npcs: a six block body in the
 -- character's colours, dressed from the NPC outfit kit (art/npc_kit.py, one upload), held and sheathed weapons from
 -- the weapon kit, a few part-built race features (horns, coral crown, tail, lute), a name tag and a Talk prompt.
 -- The ambient townsfolk (NpcTownsfolk) are built the same way into workspace.Townsfolk, without tags or prompts.
@@ -14,9 +14,9 @@ local Looks = require(ReplicatedStorage.Shared.Data.NpcLooks) :: any
 local KitData = require(ReplicatedStorage.Shared.Data.NpcKitData) :: any
 local KitDress = require(ReplicatedStorage.Shared.KitDress)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
-local Features = require(ReplicatedStorage.Shared.Features)
 local NpcBlocks = require(ReplicatedStorage.Shared.Rules.NpcBlocks)
 local NpcTools = require(ReplicatedStorage.Shared.Data.NpcTools)
+local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
 local SixBody = require(script.Parent.SixBody)
 local NpcPlaces = require(script.Parent.NpcPlaces)
 local Townsfolk = require(ReplicatedStorage.Shared.Data.NpcTownsfolk)
@@ -329,8 +329,7 @@ type Spec = {
 	faceToward: Vector3?,
 	named: Cast.Named?,
 	town: Townsfolk.Townsfolk?,
-	-- on the six block body, and what he does with it
-	six: boolean?,
+	-- what he does, see Rules/NpcBlocks
 	activity: string?,
 	-- one of the lab's row: not the person of that name the quests and camps go by
 	lab: string?,
@@ -489,24 +488,21 @@ local function build(spec: Spec, folder: Folder)
 		warn("NpcRig: no look for " .. spec.id)
 		return
 	end
-	local activity = spec.activity
 	local spot: any = nil
 	local job = spec.town and spec.town.job
-	if spec.six then
-		activity = activity or NpcBlocks.activity(spec.id, job)
-		local need = NpcBlocks.need(activity :: string)
-		-- somebody who walks has no post: at a stop on his round he does nothing that wants a thing under his hands
-		local walks = spec.town ~= nil and spec.town.route ~= nil
-		if need and not walks then
-			spot = NpcPlaces.take(need, (ground(spec, folder)), bodies(folder))
-			-- only the running place can say who found something
-			print(`NpcRig: {spec.id} {if spot then "at a" else "found no"} {need}`)
-		end
-		if need and not spot then
-			activity = NpcBlocks.without(activity :: string, job)
-		end
-		look = NpcBlocks.look(look, activity :: string)
+	local activity = spec.activity or NpcBlocks.activity(spec.id, job)
+	local need = NpcBlocks.need(activity)
+	-- somebody who walks has no post: at a stop on his round he does nothing that wants a thing under his hands
+	local walks = spec.town ~= nil and spec.town.route ~= nil
+	if need and not walks then
+		spot = NpcPlaces.take(need, (ground(spec, folder)), bodies(folder))
+		-- only the running place can say who found something
+		print(`NpcRig: {spec.id} {if spot then "at a" else "found no"} {need}`)
 	end
+	if need and not spot then
+		activity = NpcBlocks.without(activity, job)
+	end
+	look = NpcBlocks.look(look, activity)
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = look.skin
 	desc.TorsoColor = if look.bareTorso then look.skin else look.shirt
@@ -514,13 +510,10 @@ local function build(spec: Spec, folder: Folder)
 	desc.RightArmColor = desc.LeftArmColor
 	desc.LeftLegColor, desc.RightLegColor = look.pants, look.pants
 	desc.BodyTypeScale, desc.ProportionScale = 0, 0
-	desc.HeightScale = look.height
-	desc.WidthScale, desc.DepthScale = look.width, look.width
-	desc.HeadScale = 1
 	local model: Model? = nil
 	for _ = 1, 3 do
 		local ok, result = pcall(function()
-			return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+			return SixBody.make(desc)
 		end)
 		if ok then
 			model = result
@@ -548,10 +541,9 @@ local function build(spec: Spec, folder: Folder)
 			d.Anchored = false
 		end
 	end
-	for _, side in { "LeftHand", "RightHand" } do
-		(m:FindFirstChild(side) :: BasePart).Color = look.skin
-	end
-	(m:FindFirstChild("LowerTorso") :: BasePart).Color = look.pants
+	SixBody.show(m, "LeftHand", look.skin)
+	SixBody.show(m, "RightHand", look.skin)
+	SixBody.show(m, "LowerTorso", look.pants)
 	local outfit = Instance.new("Folder")
 	outfit.Name = "Outfit"
 	outfit.Parent = m
@@ -561,7 +553,7 @@ local function build(spec: Spec, folder: Folder)
 	for _, e in look.extras do
 		extra(m, outfit, e)
 	end
-	if (spec.town and spec.town.job == "musician" and not spec.six) or activity == "lute" then
+	if activity == "lute" then
 		-- the kit lute is slung on the back; a player strums it held across the chest
 		local ut = m:FindFirstChild("UpperTorso") :: BasePart?
 		if ut then
@@ -583,29 +575,26 @@ local function build(spec: Spec, folder: Folder)
 	for _, w in look.weapons do
 		arm(m, outfit, w, look.faction)
 	end
-	if spec.six then
-		-- the same joints and grips as a player's block body (client/Body6), drawn only when NpcMotion says so
-		SixBody.fit(m, "lock")
-		local does = activity :: string
-		local tool = NpcBlocks.TOOL[does]
-		if tool then
-			give(m, outfit, "RightGrip", rows(NpcTools.tools[tool]), look.colours)
-		end
-		local also = NpcBlocks.ALSO[does]
-		if also then
-			give(m, outfit, "LeftGrip", rows(NpcTools.tools[also]), look.colours)
-		end
-		local worn = NpcBlocks.WORN[does]
-		if worn then
-			give(m, outfit, "UpperTorso", rows(NpcTools.worn[worn]), look.colours)
-		end
-		if look.pole then
-			shoulder(m, outfit, look.pole, look.faction)
-		end
-		m:SetAttribute("NpcClip", activity)
-		m:SetAttribute("NpcArmed", NpcBlocks.armed(look))
-		m:SetAttribute("Stage6", true)
+	local does = activity
+	local tool = NpcBlocks.TOOL[does]
+	if tool then
+		give(m, outfit, "RightGrip", rows(NpcTools.tools[tool]), look.colours)
 	end
+	local also = NpcBlocks.ALSO[does]
+	if also then
+		give(m, outfit, "LeftGrip", rows(NpcTools.tools[also]), look.colours)
+	end
+	local worn = NpcBlocks.WORN[does]
+	if worn then
+		give(m, outfit, "UpperTorso", rows(NpcTools.worn[worn]), look.colours)
+	end
+	if look.pole then
+		shoulder(m, outfit, look.pole, look.faction)
+	end
+	m:SetAttribute("NpcClip", activity)
+	m:SetAttribute("NpcArmed", NpcBlocks.armed(look))
+	-- drawn only when NpcMotion says so
+	m:SetAttribute("Stage6", true)
 
 	local feet, yaw = ground(spec, folder)
 	if spot then
@@ -618,7 +607,7 @@ local function build(spec: Spec, folder: Folder)
 	end
 	root.Anchored = true
 	root.CanCollide = spec.named ~= nil
-	local lift = hum.HipHeight + root.Size.Y / 2
+	local lift = Stand.of(hum, root)
 	m:PivotTo(CFrame.new(feet + Vector3.new(0, lift, 0)) * CFrame.Angles(0, yaw, 0))
 
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -699,7 +688,6 @@ function NpcRigService.lab(id: string, at: CFrame, activity: string?, role: stri
 		yaw = math.atan2(-look.X, -look.Z),
 		named = named,
 		town = town,
-		six = true,
 		activity = activity,
 		lab = role,
 	}, folder)
@@ -722,7 +710,6 @@ function NpcRigService.start()
 					postOffset = n.postOffset,
 					faceToward = n.faceToward,
 					named = n,
-					six = Features.NpcBlocks,
 				} :: Spec,
 				folder
 			)
@@ -731,11 +718,7 @@ function NpcRigService.start()
 			local route = t.route
 			local first = route and route[1]
 			local pos = t.pos or (first and Vector3.new(first[1], first[2], first[3])) or Vector3.zero
-			task.spawn(
-				build,
-				{ id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t, six = Features.NpcBlocks } :: Spec,
-				town
-			)
+			task.spawn(build, { id = t.id, home = t.home, pos = pos, yaw = t.yaw or 0, town = t } :: Spec, town)
 			if i % 8 == 0 then
 				task.wait(0.2)
 			end

@@ -15,6 +15,7 @@ local Balance = require(Shared.Rules.Balance)
 local Inventory = require(Shared.Rules.Inventory)
 local Opening = require(Shared.Rules.Opening)
 local Quest = require(Shared.Rules.Quest)
+local Stand = require(Shared.Rules.Stand)
 local Stats = require(Shared.Rules.Stats)
 local AnalyticsLog = require(script.Parent.AnalyticsLog)
 local MoveGuard = require(script.Parent.MoveGuard)
@@ -141,7 +142,7 @@ local function duel(player: Player, gate: CFrame, lab: boolean)
 	local stand = (gate * CFrame.new(0, 4, -STAND)).Position
 	local floor = Walls.floor(stand)
 	if floor then
-		stand = Vector3.new(stand.X, floor + hum.HipHeight + root.Size.Y / 2, stand.Z)
+		stand = Vector3.new(stand.X, floor + Stand.of(hum, root), stand.Z)
 	end
 	char:PivotTo(CFrame.lookAt(stand, Vector3.new(door.X, stand.Y, door.Z)))
 	MoveGuard.allow(player)

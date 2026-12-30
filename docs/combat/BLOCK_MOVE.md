@@ -11,7 +11,7 @@ clips, code and sounds are our own; take no assets out of it. Study YOUR part of
     5:16 collision per stance   5:32 feet on stairs (IK)   5:56 others see it all   6:34 ragdoll on death
 
 The owner's taste: snappy, weight and gravity, clean; "when a character runs, sheath the weapon" was loved. Fast game: nothing here may slow down input or
-combat. Our R6-like body is the player's: `src/client/Body6.luau` (kind "lock"). Read its header, `finish`, `play`, `Layer`, `turn`, `leg`.
+combat. Our R6-like body is the player's: `src/client/Body6.luau` (kind "r6", a real R6 character). Read its header, `finish`, `play`, `Layer`, `turn`, `leg`.
 
 ## Hooks that are ready
 - **Clips**: `art/combat/r6/races6/move_<part>.py` with `CLIPS = {"land": f, ...}`, inside the name is `move_land` (`Six("move_land", None or "daggers", length, HOME)`).

@@ -3,11 +3,11 @@
 -- kind and leaves its pieces in ReplicatedStorage.MobBodies.<kind>; every client hangs copies of them on the blocks of
 -- the rig (client/MobBody). The CFrame of a piece is its place on the block that its attribute On names.
 -- Lab only for now, like the kinds that need it
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KitDress = require(ReplicatedStorage.Shared.KitDress)
 local NpcRigService = require(script.Parent.NpcRigService)
+local SixBody = require(script.Parent.SixBody)
 local retry = require(script.Parent.Retry)
 
 local MobWear = {}
@@ -65,11 +65,11 @@ local LOOKS: { [string]: Look } = {
 	},
 }
 
--- the pieces of an R15 body in its six blocks, the same numbers as put() in client/Body6
+-- what rides on the six blocks (RIDES in SixBody) on the blocks of the rig
 local ON: { [string]: { any } } = {
 	UpperTorso = { "UpperTorso", 0.2 },
 	LowerTorso = { "UpperTorso", -0.8 },
-	Head = { "Head", 0.086 },
+	Head = { "Head", 0 },
 }
 for _, side in { "Right", "Left" } do
 	ON[side .. "UpperArm"] = { side .. "Arm", 0.3687 }
@@ -80,8 +80,23 @@ for _, side in { "Right", "Left" } do
 	ON[side .. "Foot"] = { side .. "Leg", -0.85 }
 end
 
+-- the six blocks themselves
+local BLOCKS: { [string]: string } = {
+	Torso = "UpperTorso",
+	Head = "Head",
+	["Right Arm"] = "RightArm",
+	["Left Arm"] = "LeftArm",
+	["Right Leg"] = "RightLeg",
+	["Left Leg"] = "LeftLeg",
+}
+
 local function leave(folder: Folder, part: BasePart, on: string, at: CFrame)
-	part:ClearAllChildren()
+	for _, child in part:GetChildren() do
+		-- the head is round by the mesh in it
+		if not child:IsA("DataModelMesh") then
+			child:Destroy()
+		end
+	end
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 	part.CFrame = at
 	part:SetAttribute("On", on)
@@ -141,11 +156,14 @@ local function build(kind: string, look: Look): Folder?
 	desc.LeftLegColor, desc.RightLegColor = look.pants, look.pants
 	desc.BodyTypeScale, desc.ProportionScale = 0, 0
 	local model = retry(`MobWear: {kind}`, function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+		return SixBody.make(desc)
 	end) :: Model?
 	if not model then
 		return nil
 	end
+	SixBody.show(model, "LeftHand", look.skin)
+	SixBody.show(model, "RightHand", look.skin)
+	SixBody.show(model, "LowerTorso", look.pants)
 	local worn, folder = Instance.new("Folder"), Instance.new("Folder")
 	local parts = NpcRigService.kit()
 	for _, piece in look.wear do
@@ -178,16 +196,15 @@ local function build(kind: string, look: Look): Folder?
 				leave(folder, piece, on, at)
 			end
 		end
-		local bare = part:Clone()
-		bare.Name = limb
-		if bare:IsA("MeshPart") then
-			bare.TextureID = ""
+		if part.Transparency == 0 and not BLOCKS[limb] then
+			leave(folder, part:Clone(), on, place)
 		end
-		bare.Color = if limb == "Head" or string.find(limb, "Hand")
-			then look.skin
-			elseif limb == "LowerTorso" then look.pants
-			else part.Color
-		leave(folder, bare, on, place)
+	end
+	for name, on in BLOCKS do
+		local block = model:FindFirstChild(name)
+		if block and block:IsA("BasePart") then
+			leave(folder, block:Clone(), on, CFrame.identity)
+		end
 	end
 	model:Destroy()
 	worn:Destroy()

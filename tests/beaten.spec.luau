@@ -72,7 +72,7 @@ return {
 	end,
 	["the block body falls by itself, its root waits on the ground"] = function()
 		local _, player = open(0, 80)
-		player.Character:SetAttribute("Body6", "lock")
+		player.Character:SetAttribute("Body6", "r6")
 		local _, root = kill(player)
 		assert(root.Anchored == true and math.abs(root.CFrame.Position.Y - 3) < 1e-3)
 	end,

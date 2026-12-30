@@ -5,6 +5,7 @@
 -- Only for the block body. Movement.client steps it, OtherPlayers.client shows the others
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Rules = require(Shared.Rules.Low)
+local Stand = require(Shared.Rules.Stand)
 local Body6 = require(script.Parent:WaitForChild("Body6"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
@@ -71,7 +72,7 @@ local straight = false
 
 local function fits(it: Mine, top: number): boolean
 	local root = it.root
-	local ground = root.Position.Y - root.Size.Y / 2 - it.hum.HipHeight
+	local ground = root.Position.Y - Stand.of(it.hum, root)
 	local way = ground + top - root.Position.Y - 0.1
 	if way <= 0 then
 		return true
@@ -236,7 +237,7 @@ function Low.step(at: At, dt: number)
 	end
 	local want: Stance? = nil
 	-- lying down needs the ground, staying low only not to have left it
-	if at.may and (at.grounded or own.stance) and at.char:GetAttribute("Body6") == "lock" then
+	if at.may and (at.grounded or own.stance) and at.char:GetAttribute("Body6") ~= nil then
 		want = Rules.wants(keys, os.clock())
 	end
 	if own.stance or want then

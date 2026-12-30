@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Footfall = require(Shared.Rules.Footfall)
 local SoundRules = require(Shared.Rules.SoundRules)
+local Stand = require(Shared.Rules.Stand)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 local player = Players.LocalPlayer
@@ -334,7 +335,7 @@ local FEET: { [string]: boolean } = { roll_f = true, roll_b = true, hop = true, 
 -- what somebody else said he does (Rules/MoveWire)
 function StepFx.move(id: string, root: BasePart, value: number?)
 	local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-	local stand = root.Size.Y / 2 + (if hum then hum.HipHeight else 2)
+	local stand = if hum then Stand.of(hum, root) else 3
 	if id == "dash" then
 		StepFx.dash(root, (root.CFrame * CFrame.Angles(0, value or 0, 0)).LookVector * FLAT, stand)
 	elseif id == "flip" then

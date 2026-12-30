@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Knock = require(Shared.Rules.Knock)
+local Stand = require(Shared.Rules.Stand)
 
 local DodgeService = require(script.Parent.DodgeService)
 local MoveGuard = require(script.Parent.MoveGuard)
@@ -64,7 +65,7 @@ function KnockService.throw(player: Player, from: Vector3): boolean
 		return false
 	end
 	local at = root.Position
-	local foot = at - Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)
+	local foot = at - Vector3.new(0, Stand.of(hum, root), 0)
 	local floor = Walls.floor(foot)
 	if not floor or math.abs(foot.Y - floor) > Knock.STEP or Walls.wet(foot) then
 		return false

@@ -160,30 +160,6 @@ Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	PlayerData.changed(player)
 end)
 
--- the body: "" the R15 one everybody has, "r6" six blocks, "lock" the R15 one held like six blocks
-Net.event("LabBody").OnServerEvent:Connect(function(player: Player, kind: unknown)
-	local wanted = if kind == "r6" or kind == "lock" then kind else nil
-	if player:GetAttribute("Body6") ~= wanted then
-		player:SetAttribute("Body6", wanted)
-		player:LoadCharacterAsync()
-	end
-end)
-
--- the new body from the first moment on, the buttons in the panel still give the old one
-local function newBody(player: Player)
-	if player:GetAttribute("Body6") ~= nil then
-		return
-	end
-	player:SetAttribute("Body6", "lock")
-	if player.Character then
-		player:LoadCharacterAsync()
-	end
-end
-Players.PlayerAdded:Connect(newBody)
-for _, player in Players:GetPlayers() do
-	task.spawn(newBody, player)
-end
-
 -- the same light every time, or two screenshots cannot be compared
 workspace:SetAttribute("WeatherOverride", "sunny")
 workspace:SetAttribute("ClockOverride", 13)
@@ -227,10 +203,7 @@ local function performer(race: string, kind: string?): Model?
 	-- the proportions Wardrobe.luau gives every player, the ones the clips are drawn on
 	local desc = Instance.new("HumanoidDescription")
 	desc.BodyTypeScale, desc.ProportionScale = 0, 0
-	local model = Players:CreateHumanoidModelFromDescriptionAsync(
-		desc,
-		if kind == "r6" then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
-	)
+	local model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R6)
 	building = false
 	model.Name = "Performer"
 	model:SetAttribute("Race", race)

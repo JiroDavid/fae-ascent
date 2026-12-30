@@ -28,7 +28,6 @@ local raceEvent = Net.event("LabRace")
 local speedEvent = Net.event("LabSpeed")
 local freeEvent = Net.event("LabFree")
 local performEvent = Net.event("LabPerform")
-local bodyEvent = Net.event("LabBody")
 local travelEvent = Net.event("LabTravel")
 
 local TIERS = { "wood", "iron", "fae" }
@@ -325,16 +324,7 @@ end
 local freeChip = chip("free", "Free casting", SLATE, 30, function()
 	freeEvent:FireServer(player:GetAttribute("LabFree") ~= true)
 end)
-local bodyChips: { [string]: TextButton } = {}
-for i, entry in { { "", "Body: R15" }, { "r6", "Body: R6" }, { "lock", "Body: R15 as 6" } } do
-	bodyChips[entry[1]] = chip(`body{i}`, entry[2], SLATE, 40 + i, function()
-		bodyEvent:FireServer(entry[1])
-	end)
-end
 local function light()
-	for kind, b in bodyChips do
-		b.BackgroundColor3 = if (player:GetAttribute("Body6") or "") == kind then ON else SLATE
-	end
 	local now = (workspace:GetAttribute("LabSpeed") :: number?) or 1
 	for speed, b in speeds do
 		b.BackgroundColor3 = if math.abs(speed - now) < 1e-3 then ON else SLATE
@@ -343,7 +333,6 @@ local function light()
 end
 workspace:GetAttributeChangedSignal("LabSpeed"):Connect(light)
 player:GetAttributeChangedSignal("LabFree"):Connect(light)
-player:GetAttributeChangedSignal("Body6"):Connect(light)
 light()
 
 local opener = Theme.make("ScreenGui", { Name = "LabButton", ResetOnSpawn = false, DisplayOrder = 3 }, gui.Parent)

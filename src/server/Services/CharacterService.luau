@@ -262,7 +262,7 @@ function dress(player: Player, char: Model)
 		busy[player] = nil
 		return
 	end
-	if Features.Lab and SixBody.swap(player, char) then
+	if SixBody.swap(player, char) then
 		busy[player] = nil
 		return
 	end
@@ -292,6 +292,7 @@ end
 function CharacterService.start()
 	-- the shops show the outfits on the body of whoever looks, so the kit is needed before anybody buys one
 	task.spawn(NpcRigService.kit)
+	task.spawn(SixBody.start)
 	task.spawn(ArmourAssets.ready)
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(char)

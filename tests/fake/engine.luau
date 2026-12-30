@@ -358,6 +358,7 @@ function Engine.server(world: any, options: Options?): any
 			end,
 		},
 		ServerStorage = Instance_.new("ServerStorage"),
+		StarterPlayer = Instance_.new("StarterPlayer"),
 	}
 
 	for name, service in how.services or {} do

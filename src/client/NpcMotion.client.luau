@@ -1,15 +1,13 @@
 --!strict
--- all NPC motion on this client, no animation assets: named NPCs breathe, shift weight, fidget with their own
--- gestures, greet and turn toward a player who comes close; townsfolk walk their loops (timed by server time, so
--- every client sees them in the same place) or loop their work. Poses come from NpcManners and are written to the
--- rigs' AnimationConstraint.Transform in PreSimulation; the server rigs play no tracks, so nothing overwrites them.
+-- where the people of the isles are and what goes on, on this client: named ones greet and turn toward a player who
+-- comes close, townsfolk walk their loops (timed by server time, so every client sees them in the same place) or loop
+-- their work. All of them are six block bodies and client/NpcBlocks poses them.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
-local Manners = require(ReplicatedStorage.Shared.Data.NpcManners)
 local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local Features = require(ReplicatedStorage.Shared.Features)
 local BlockRules = require(ReplicatedStorage.Shared.Rules.NpcBlocks)
@@ -18,6 +16,7 @@ local Lines = require(ReplicatedStorage.Shared.Data.NpcLines) :: any
 -- pose distances (110 / 60 at High) and the far townsfolk step rate come from the Graphics setting
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local blocks = require(script.Parent:WaitForChild("NpcBlocks"))
 
 -- speech on the paper of the windows, above the name of whoever speaks
 local bubbles = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
@@ -32,63 +31,40 @@ local camera = workspace.CurrentCamera
 
 local NEAR, GREET_GAP = 14, 30
 local TAU = math.pi * 2
-local DEG = math.pi / 180
 
 type Seg = { a: Vector3, b: Vector3, t0: number, t1: number, pause: boolean }
 type Actor = {
 	model: Model,
 	root: BasePart,
 	head: BasePart?,
-	joints: { [string]: Instance },
 	id: string,
 	town: boolean,
-	manner: any,
-	stance: { [string]: { number } },
 	homeYaw: number,
 	yaw: number,
 	targetYaw: number,
 	lift: number,
 	seed: number,
-	pace: number,
-	gesture: any?,
-	gestureAt: number,
-	nextGesture: number,
 	lastGreet: number,
 	nearSince: number?,
 	leftAt: number,
 	talkUntil: number,
-	lookYaw: number,
-	lookPitch: number,
 	tick: number,
 	-- townsfolk
 	segs: { Seg }?,
 	period: number,
-	job: any?,
-	carry: { [string]: { number } }?,
 	speed: number,
-	gait: number,
 	groundY: number?,
 	groundOff: number,
 	rayAt: number,
 	lastBark: number,
-	jobPauseAt: number,
-	-- a six block one is moved by client/NpcBlocks instead of the poses here
-	blocks: any,
+	blocks: blocks.Actor,
 }
-
--- only loaded when somebody needs it, it brings Body6 with it
-local blocks: any = nil
 
 local actors: { [Model]: Actor } = {}
 local townById: { [string]: any } = {}
 for _, t in TownData do
 	townById[t.id] = t
 end
-local jointShort: { [string]: string } = {}
-for short, full in Manners.JOINTS do
-	jointShort[full] = short
-end
-
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true
@@ -133,73 +109,43 @@ local function register(m: Instance)
 	if type(id) ~= "string" or not root then
 		return
 	end
-	local joints: { [string]: Instance } = {}
-	for _, d in m:GetDescendants() do
-		if (d:IsA("AnimationConstraint") or d:IsA("Motor6D")) and jointShort[d.Name] then
-			joints[jointShort[d.Name]] = d
-		end
-	end
 	-- the lab's row stands where it was put, whatever that person does on the isles
 	local t = if m:GetAttribute("NpcLab") then nil else townById[id]
-	local manner = Manners.named[id]
 	local yaw = m:GetAttribute("Yaw")
 	local lift = m:GetAttribute("Lift")
 	local seed = hash(id)
+	-- the same person in the row and at home must not move in step either
+	local named = Cast.byId[id]
+	local home = if named then named.home elseif townById[id] then townById[id].home else nil
 	local a: Actor = {
 		model = m,
 		root = root,
 		head = m:FindFirstChild("Head") :: BasePart?,
-		joints = joints,
 		id = id,
 		town = t ~= nil,
-		manner = manner,
-		stance = Manners.resolveStance(manner and manner.stance or "relaxed"),
 		homeYaw = if type(yaw) == "number" then yaw else 0,
 		yaw = if type(yaw) == "number" then yaw else 0,
 		targetYaw = if type(yaw) == "number" then yaw else 0,
 		lift = if type(lift) == "number" then lift else 3,
 		seed = seed,
-		pace = (manner and manner.pace or 1) * (0.92 + seed * 0.16),
-		gesture = nil,
-		gestureAt = 0,
-		nextGesture = os.clock() + 3 + seed * 8,
 		lastGreet = -100,
 		nearSince = nil,
 		leftAt = -100,
 		talkUntil = 0,
-		lookYaw = 0,
-		lookPitch = 0,
 		tick = math.floor(seed * 7),
 		segs = nil,
 		period = 1,
-		job = nil,
-		carry = nil,
 		speed = 5,
-		gait = seed,
 		groundY = nil,
 		groundOff = 0,
 		rayAt = 0,
 		lastBark = os.clock() - seed * 30,
-		jobPauseAt = os.clock() + 12 + seed * 14,
-		blocks = nil,
+		blocks = blocks.new(m, root, (seed + hash(m:GetFullName() .. tostring(root.Position))) % 1, home),
 	}
-	if m:GetAttribute("Body6") then
-		blocks = blocks or require(script.Parent:WaitForChild("NpcBlocks"))
-		-- the same person in the row and at home must not move in step either
-		local named = Cast.byId[id]
-		local home = if named then named.home elseif townById[id] then townById[id].home else nil
-		a.blocks = blocks.new(m, root, (seed + hash(m:GetFullName() .. tostring(root.Position))) % 1, home)
-	end
 	if t then
-		local tj = Manners.townJobs[t.job] or {}
-		a.job = tj.job and (Manners.jobs :: any)[tj.job] or nil
-		a.carry = tj.carry and (Manners.carry :: any)[tj.carry] or nil
 		a.speed = t.speed or 5
 		if t.route then
 			a.segs, a.period = buildSegs(t.route, a.speed)
-		end
-		if t.job == "guard" or t.job == "noble" then
-			a.stance = Manners.resolveStance("behind")
 		end
 	end
 	actors[m] = a
@@ -229,15 +175,7 @@ if Features.TrainingMode then
 	watch("TrainingPeople")
 end
 
-local function startGesture(a: Actor, name: string?, now: number)
-	local g = name and (Manners.gestures :: any)[name]
-	if g then
-		a.gesture = g
-		a.gestureAt = now
-	end
-end
-
--- the six block people: whose prompt was pressed, and whose window is up. Screens says UIOpen for every window
+-- whose prompt was pressed, and whose window is up. Screens says UIOpen for every window
 local asked: Actor? = nil
 local askedAt = 0
 local spoken: Actor? = nil
@@ -264,16 +202,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 	local m = prompt:FindFirstAncestorOfClass("Model")
 	local a = m and actors[m]
-	if a and a.blocks then
+	if a then
 		-- greeted when his window is up, see talkWindow
 		asked, askedAt = a, os.clock()
-		return
-	end
-	if a then
-		local now = os.clock()
-		a.talkUntil = now + 9
-		startGesture(a, if now - a.lastGreet > 6 and a.manner then a.manner.greet else "talk", now)
-		a.lastGreet = now
 	end
 end)
 
@@ -281,104 +212,11 @@ local function angleDiff(a: number, b: number): number
 	return (a - b + math.pi) % TAU - math.pi
 end
 
-local acc: { [string]: { number } } = {}
-local function clearAcc()
-	for _, v in acc do
-		v[1], v[2], v[3] = 0, 0, 0
-	end
-end
-local function addTo(key: string, x: number, y: number, z: number)
-	local o = acc[key]
-	if not o then
-		o = { 0, 0, 0 }
-		acc[key] = o
-	end
-	o[1] += x
-	o[2] += y
-	o[3] += z
-end
-
-local function writePose(a: Actor)
-	for short, j in a.joints do
-		local v = acc[short]
-		local cf = if v then CFrame.Angles(v[1] * DEG, v[2] * DEG, v[3] * DEG) else CFrame.identity
-		if short == "R" then
-			local p = acc.RP
-			if p then
-				cf = CFrame.new(p[1], p[2], p[3]) * cf
-			end
-		end
-		(j :: any).Transform = cf
-	end
-end
-
--- breathing and a slow weight shift, so nobody stands frozen
-local function idleLayer(t: number, sway: number)
-	local b = math.sin(t * TAU / 4.2)
-	addTo("W", 1.4 * b, 0, 0)
-	addTo("N", -0.7 * b, 0, 0)
-	addTo("RS", 0, 0, 1.6 * b)
-	addTo("LS", 0, 0, -1.6 * b)
-	local s = math.sin(t * TAU / 9.5) * sway
-	addTo("R", 0, 2 * s, 1.8 * s)
-	addTo("RP", 0.07 * s, -0.02 * math.abs(s), 0)
-	addTo("RH", 0, -2 * s, -1.8 * s)
-	addTo("LH", 0, -2 * s, -1.8 * s)
-	addTo("W", 0, -1.2 * s, -1.4 * s)
-	if s > 0 then
-		addTo("LK", -7 * s, 0, 0)
-		addTo("LH", 3.5 * s, 0, 0)
-		addTo("LA", 3.5 * s, 0, 0)
-	else
-		addTo("RK", 7 * s, 0, 0)
-		addTo("RH", -3.5 * s, 0, 0)
-		addTo("RA", -3.5 * s, 0, 0)
-	end
-end
-
-local function lookLayer(a: Actor, target: Vector3?, dt: number, maxYaw: number)
-	local wantYaw, wantPitch = 0, 0
-	if target and a.head then
-		local rel = a.root.CFrame:PointToObjectSpace(target)
-		local flat = math.sqrt(rel.X * rel.X + rel.Z * rel.Z)
-		wantYaw = math.atan2(-rel.X, -rel.Z) / DEG
-		if math.abs(wantYaw) > 110 then
-			wantYaw = 0
-		end
-		wantYaw = math.clamp(wantYaw, -maxYaw, maxYaw)
-		local headY = a.head.Position.Y
-		wantPitch = math.clamp(math.atan2(target.Y - headY, math.max(flat, 0.5)) / DEG, -25, 25)
-	end
-	local k = math.min(1, dt * 5)
-	a.lookYaw += (wantYaw - a.lookYaw) * k
-	a.lookPitch += (wantPitch - a.lookPitch) * k
-	addTo("N", a.lookPitch * 0.8, a.lookYaw * 0.65, 0)
-	addTo("W", a.lookPitch * 0.2, a.lookYaw * 0.35, 0)
-end
-
-local function gestureLayer(a: Actor, now: number)
-	local g = a.gesture
-	if not g then
-		return
-	end
-	local t = now - a.gestureAt
-	if t >= g.length then
-		a.gesture = nil
-		return
-	end
-	Manners.sample(g, t, 1, acc)
-end
-
 local function setYaw(a: Actor, pos: Vector3)
 	a.root.CFrame = CFrame.new(pos) * CFrame.Angles(0, a.yaw, 0)
 end
 
--- read only, shared by every named NPC without a manner of its own
-local PLAIN_MANNER = { gestures = { "lookAround" }, greet = "nod", sway = 1 }
-local TALK_GESTURES = { "talk", "nod" }
-
 local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: boolean)
-	local m = a.manner or PLAIN_MANNER
 	local d = me and (me - a.root.Position) or nil
 	local flatDist = d and Vector3.new(d.X, 0, d.Z).Magnitude or math.huge
 	local near = flatDist < NEAR
@@ -388,10 +226,7 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 			a.nearSince = now
 			if now - a.lastGreet > GREET_GAP and now - a.leftAt > 8 then
 				a.lastGreet = now
-				startGesture(a, m.greet, now)
-				if a.blocks then
-					blocks.greet(a.blocks, now)
-				end
+				blocks.greet(a.blocks, now)
 				local idle = Lines.quest and Lines.quest[a.id]
 				local head = a.head
 				if idle and head and #idle > 0 and now - a.lastBark > 40 then
@@ -416,7 +251,7 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 			face = true
 		end
 	end
-	if (not face and not near and now - a.leftAt > 2.5) or (a.blocks and a.blocks.fixed) then
+	if (not face and not near and now - a.leftAt > 2.5) or a.blocks.fixed then
 		a.targetYaw = a.homeYaw
 	end
 	local diff = angleDiff(a.targetYaw, a.yaw)
@@ -428,38 +263,8 @@ local function stepNamed(a: Actor, now: number, dt: number, me: Vector3?, pose: 
 	if not pose then
 		return
 	end
-	if a.blocks then
-		local look = if me and flatDist < BlockRules.NEAR then me + Vector3.new(0, 1.5, 0) else nil
-		blocks.step(a.blocks, now, { moving = false, talking = talking, speed = 0, look = look })
-		return
-	end
-	if not a.gesture and now > a.nextGesture then
-		local list = if talking then TALK_GESTURES else m.gestures
-		startGesture(a, list[math.random(1, #list)], now)
-		a.nextGesture = now + (if talking then 2.5 else 6 + math.random() * 8) / a.pace
-	end
-	clearAcc()
-	local t = now * a.pace + a.seed * 50
-	Manners.add(a.stance, 1, acc)
-	if m.hunch then
-		addTo("W", -m.hunch, 0, 0)
-		addTo("N", m.hunch * 0.6, 0, 0)
-	end
-	if m.wide then
-		addTo("RH", 0, 0, m.wide)
-		addTo("LH", 0, 0, -m.wide)
-		addTo("RA", 0, 0, -m.wide)
-		addTo("LA", 0, 0, m.wide)
-	end
-	idleLayer(t, m.sway or 1)
-	local job = m.job and (Manners.jobs :: any)[m.job]
-	if job and not talking and not a.gesture then
-		Manners.sample(job, t, 1, acc)
-	end
-	gestureLayer(a, now)
-	local headTarget = if near and me then me + Vector3.new(0, 1.5, 0) else nil
-	lookLayer(a, headTarget, dt, 70)
-	writePose(a)
+	local look = if me and flatDist < BlockRules.NEAR then me + Vector3.new(0, 1.5, 0) else nil
+	blocks.step(a.blocks, now, { moving = false, talking = talking, speed = 0, look = look })
 end
 
 local function bark(a: Actor, now: number)
@@ -543,82 +348,19 @@ local function stepTown(a: Actor, now: number, dt: number, me: Vector3?, pose: b
 		lastBarkAny = now
 		bark(a, now)
 	end
-	if near and not moving and d and d.Magnitude < 7 and not a.gesture and now - a.lastGreet > 40 then
+	if near and not moving and d and d.Magnitude < 7 and now - a.lastGreet > 40 then
 		a.lastGreet = now
-		startGesture(a, if math.random() < 0.5 then "nod" else "wave", now)
-		if a.blocks then
-			blocks.greet(a.blocks, now)
-		end
+		blocks.greet(a.blocks, now)
 	end
 	if not pose then
 		-- beyond the drawn ones the legs still go, as far as the old poses did
-		if
-			a.blocks
-			and moving
-			and (a.root.Position - camera.CFrame.Position).Magnitude < GraphicsMode.preset.poseFar
-		then
+		if moving and (a.root.Position - camera.CFrame.Position).Magnitude < GraphicsMode.preset.poseFar then
 			blocks.far(a.blocks, serverNow, a.speed)
 		end
 		return
 	end
-	if a.blocks then
-		local look = if me and d and d.Magnitude < 9 then me + Vector3.new(0, 1.5, 0) else nil
-		blocks.step(a.blocks, now, { moving = moving, talking = false, speed = a.speed, look = look })
-		return
-	end
-	clearAcc()
-	local t = now + a.seed * 50
-	if moving then
-		a.gait += dt * a.speed / 3.4
-		local ph = a.gait * TAU
-		local sw = math.sin(ph)
-		addTo("RH", 26 * sw, 0, 0)
-		addTo("LH", -26 * sw, 0, 0)
-		addTo("RK", -6 - 34 * math.max(0, math.sin(ph + 1.3)), 0, 0)
-		addTo("LK", -6 - 34 * math.max(0, math.sin(ph + 1.3 + math.pi)), 0, 0)
-		addTo("RA", 8 * math.sin(ph - 0.5), 0, 0)
-		addTo("LA", -8 * math.sin(ph - 0.5), 0, 0)
-		addTo("RP", 0, -0.2 * math.abs(sw), 0)
-		addTo("R", 0, 5 * sw, 0)
-		addTo("W", 2, -7 * sw, 0)
-		addTo("N", 0, 2 * sw, 0)
-		if a.carry then
-			Manners.add(a.carry, 1, acc)
-			addTo("RE", 4 * math.abs(sw), 0, 0)
-			addTo("LE", 4 * math.abs(sw), 0, 0)
-		else
-			addTo("RS", -22 * sw, 0, 5)
-			addTo("LS", 22 * sw, 0, -5)
-			addTo("RE", 16 + 10 * math.max(0, -sw), 0, 0)
-			addTo("LE", 16 + 10 * math.max(0, sw), 0, 0)
-		end
-	else
-		a.gait = 0
-		Manners.add(a.stance, 1, acc)
-		idleLayer(t, 0.8)
-		if a.carry and segs then
-			Manners.add(a.carry, 1, acc)
-		end
-		local working = a.job ~= nil and not segs and not a.gesture
-		if working and now > a.jobPauseAt then
-			if now > a.jobPauseAt + 4 then
-				a.jobPauseAt = now + 14 + math.random() * 14
-			else
-				working = false
-				if not a.gesture then
-					startGesture(a, "lookAround", now)
-				end
-			end
-		end
-		if working then
-			Manners.sample(a.job, t, 1, acc)
-		elseif segs and not a.gesture and math.random() < dt * 0.3 then
-			startGesture(a, "lookAround", now)
-		end
-		gestureLayer(a, now)
-	end
-	lookLayer(a, if near and me and d and d.Magnitude < 9 then me + Vector3.new(0, 1.5, 0) else nil, dt, 55)
-	writePose(a)
+	local look = if me and d and d.Magnitude < 9 then me + Vector3.new(0, 1.5, 0) else nil
+	blocks.step(a.blocks, now, { moving = moving, talking = false, speed = a.speed, look = look })
 end
 
 local filterAt = 0
@@ -654,15 +396,13 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if me then
 		table.insert(pushFrom, me)
 	end
-	if blocks then
-		talkWindow(now)
-	end
+	talkWindow(now)
 	local preset = GraphicsMode.preset
-	local POSE_FAR, POSE_MID, TOWN_EVERY = preset.poseFar, preset.poseMid, preset.townEvery
-	-- the block people have a limit of their own, the nearest first
+	local POSE_MID, TOWN_EVERY = preset.poseMid, preset.townEvery
+	-- they have a limit of their own, the nearest first
 	local apart: { [Actor]: number } = {}
 	for _, a in actors do
-		if a.blocks and a.root.Parent then
+		if a.root.Parent then
 			apart[a] = (a.root.Position - eye).Magnitude
 		end
 	end
@@ -673,17 +413,14 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		local dist = (a.root.Position - eye).Magnitude
 		a.tick += 1
-		local pose = dist < POSE_FAR and (dist < POSE_MID or a.tick % 2 == 0)
-		if a.blocks then
-			-- once however far off, so that a sitter does not stand until somebody walks up
-			pose = not a.blocks.drawn or (chosen[a] == true and (dist < BlockRules.FULL or a.tick % 2 == 0))
-		end
+		-- once however far off, so that a sitter does not stand until somebody walks up
+		local pose = not a.blocks.drawn or (chosen[a] == true and (dist < BlockRules.FULL or a.tick % 2 == 0))
 		local step = if dist < POSE_MID then dt else dt * 2
 		if a.town then
-			if dist < 400 or a.tick % TOWN_EVERY == 0 or (a.blocks and not a.blocks.drawn) then
+			if dist < 400 or a.tick % TOWN_EVERY == 0 or not a.blocks.drawn then
 				stepTown(a, now, step, me, pose, serverNow)
 			end
-		elseif dist < 200 or (a.blocks and not a.blocks.drawn) then
+		elseif dist < 200 or not a.blocks.drawn then
 			stepNamed(a, now, step, me, pose)
 		end
 	end

@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Footfall = require(Shared.Rules.Footfall)
+local Stand = require(Shared.Rules.Stand)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local StepFx = require(script.Parent:WaitForChild("StepFx"))
@@ -167,7 +168,7 @@ local function walker(char: Model, root: BasePart, hum: Humanoid, mine: boolean,
 		return
 	end
 	local velocity = root.AssemblyLinearVelocity
-	local stand = root.Size.Y / 2 + hum.HipHeight
+	local stand = Stand.of(hum, root)
 	local flying = state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
 	if flying then
 		if body.air == 0 and velocity.Y > 20 and not mine then

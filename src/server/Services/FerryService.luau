@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Ferry = require(ReplicatedStorage.Shared.Rules.Ferry)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
+local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
 local Net = require(ReplicatedStorage.Shared.Net)
 local FerryBuild = require(script.Parent.Parent.Map.FerryBuild)
 
@@ -24,7 +25,7 @@ local function parts(char: Model): (BasePart?, Humanoid?)
 end
 
 local function standing(root: BasePart, hum: Humanoid): number
-	return hum.HipHeight + root.Size.Y / 2
+	return Stand.of(hum, root)
 end
 
 -- passengers of one dock line up along the pier instead of inside each other

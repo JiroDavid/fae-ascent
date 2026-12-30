@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Map = require(Shared.Data.MapLayout)
 local Ferry = require(Shared.Rules.Ferry)
+local Stand = require(Shared.Rules.Stand)
 local Net = require(Shared.Net)
 local CoreScreen = require(script.Parent:WaitForChild("CoreScreen"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
@@ -268,7 +269,7 @@ local function draw()
 	local hum = now.char:FindFirstChildOfClass("Humanoid")
 	if root and hum then
 		local seat = Ferry.SEATS[player.UserId % #Ferry.SEATS + 1]
-		now.char:PivotTo(boat * CFrame.new(seat[1], Ferry.DECK + hum.HipHeight + root.Size.Y / 2, seat[2]))
+		now.char:PivotTo(boat * CFrame.new(seat[1], Ferry.DECK + Stand.of(hum, root), seat[2]))
 	end
 
 	-- leaving: ahead of the bow, looking back at the shore. Arriving: behind the stern, with the island ahead

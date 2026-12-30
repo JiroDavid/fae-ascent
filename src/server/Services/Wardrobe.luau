@@ -1,7 +1,7 @@
 --!strict
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local ArmourDress = require(Shared.ArmourDress)
-local Features = require(Shared.Features)
 local Keepsakes = require(Shared.Data.Keepsakes)
 local KitDress = require(Shared.KitDress)
 local Outfits = require(Shared.Data.Outfits) :: any
@@ -10,7 +10,7 @@ local NpcRigService = require(script.Parent.NpcRigService)
 local SixBody = require(script.Parent.SixBody)
 
 local originals: { [Player]: HumanoidDescription } = {}
-game:GetService("Players").PlayerRemoving:Connect(function(p)
+Players.PlayerRemoving:Connect(function(p)
 	originals[p] = nil
 end)
 
@@ -60,7 +60,11 @@ function Wardrobe.apply(player: Player, char: Model, armour: string?): boolean
 	end
 	local original = originals[player]
 	if not original then
-		original = hum:GetAppliedDescription()
+		-- the R6 body of StarterPlayer is a blank one: his face, hair and skin come from his account
+		local ok, own = pcall(function()
+			return Players:GetHumanoidDescriptionFromUserIdAsync(math.max(player.UserId, 1))
+		end)
+		original = if ok then own else hum:GetAppliedDescription()
 		if player.Parent then
 			originals[player] = original
 		end

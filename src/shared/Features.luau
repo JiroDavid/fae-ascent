@@ -1,9 +1,8 @@
 --!strict
 -- what this place runs, read from BoolValues in ReplicatedStorage. The lab place (lab/default.project.json) has LabMode,
--- which turns combat on together with the lab's own tools. The main place (default.project.json) has six switches:
+-- which turns combat on together with the lab's own tools. The main place (default.project.json) has five switches:
 -- CombatMode (weapons, skills, mobs, status effects), QuestsMode, RoutesMode (the markers for hopping over roofs) and
--- ArenasMode (what stands round the two bosses), BookMode (Rules/Book, needs combat) and NpcBlocksMode (the people
--- of the isles on the six block body). NewMobs puts the new enemies into the main map (Data/NewMobs and the infected
+-- ArenasMode (what stands round the two bosses) and BookMode (Rules/Book, needs combat). NewMobs puts the new enemies into the main map (Data/NewMobs and the infected
 -- forest), always on in the lab. Every combat entry script returns early on Features.Combat == false. Quest progress stays in the saves
 -- either way. The order to switch them on: docs/MAIN_MAP_SWITCH.md
 local Features = {}
@@ -20,7 +19,6 @@ function Features.read(storage: Instance?): {
 	Routes: boolean,
 	Arenas: boolean,
 	Book: boolean,
-	NpcBlocks: boolean,
 	NewMobs: boolean,
 	OpeningMode: boolean,
 	TrainingMode: boolean,
@@ -36,8 +34,6 @@ function Features.read(storage: Instance?): {
 		Arenas = not lab and on(storage, "ArenasMode"),
 		-- the Tally, rare prizes and the slips. It counts fights, so there is none without combat
 		Book = lab or (on(storage, "CombatMode") and on(storage, "BookMode")),
-		-- the people of the isles on the six block body (docs/combat/BLOCK_NPC.md). The lab has a row of its own for them
-		NpcBlocks = on(storage, "NpcBlocksMode"),
 		NewMobs = lab or on(storage, "NewMobs"),
 		-- the first ten minutes: the fight at the gate and the quests in their new order (Rules/Opening). The lab plays
 		-- it only when asked (workspace LabOpening)
@@ -64,7 +60,6 @@ Features.Quests = state.Quests
 Features.Routes = state.Routes
 Features.Arenas = state.Arenas
 Features.Book = state.Book
-Features.NpcBlocks = state.NpcBlocks
 Features.NewMobs = state.NewMobs
 Features.OpeningMode = state.OpeningMode
 Features.TrainingMode = state.TrainingMode

@@ -1,8 +1,7 @@
 --!strict
 -- the six block body: a torso, a head, two arms and two legs that are stiff, and the weapon on a joint of its own.
 -- A body has it when the server gave it the attribute Body6 (server/Services/SixBody):
---   "r6"    a real R6 character
---   "lock"  the R15 character, its fifteen parts held together so that they look and move like six
+--   "r6"    a real R6 character: players, the people of the isles, the dummies
 -- Everything that poses bodies keeps writing fifteen joints, but into stand-ins (Body6.rig) that move nothing. Once a
 -- frame, after everybody has written, finish() makes six blocks out of them, or plays the move's own clip of
 -- Data/Clips6 when there is one, and writes the real joints. The rules are those of art/combat/r6/body6.py.
@@ -282,7 +281,7 @@ local function leg(torso: CFrame, side: number, foot: CFrame, air: number): CFra
 end
 
 -- ------------------------------------------------------------ fifteen into six
--- the joints of the blocky R15 body, as in art/combat/rigmath.py
+-- the fifteen joints the old clips are drawn on, as in art/combat/rigmath.py. No body has them
 local STAND: { [string]: { any } } = {
 	Root = { "HumanoidRootPart", "LowerTorso", Vector3.new(0, -1, 0), Vector3.new(0, -0.2, 0) },
 	Waist = { "LowerTorso", "UpperTorso", Vector3.new(0, 0.2, 0), Vector3.new(0, -0.8, 0) },
@@ -477,7 +476,7 @@ end
 
 -- ------------------------------------------------------------ bodies
 -- where the pieces of a real body are in a block: from the middle of the block to the middle of the piece
-local function realOf(char: Model, kind: string): { Real }?
+local function realOf(char: Model): { Real }?
 	local out: { Real } = {}
 	for _, d in char:GetDescendants() do
 		local c0: CFrame?, c1: CFrame? = nil, nil
@@ -491,7 +490,7 @@ local function realOf(char: Model, kind: string): { Real }?
 			table.insert(out, { instance = joint, from = joint.Part0.Name, to = joint.Part1.Name, c0 = c0, c1 = c1 })
 		end
 	end
-	return if #out >= (if kind == "lock" then 17 else 8) then out else nil
+	return if #out >= 8 then out else nil
 end
 
 local function standIn(char: Model): Rig
@@ -519,7 +518,7 @@ function Body6.rig(char: Model): Rig?
 	if found then
 		return found.rig
 	end
-	local real = realOf(char, kind)
+	local real = realOf(char)
 	if not real then
 		return nil
 	end
@@ -907,24 +906,9 @@ local function put(body: Body, pose: Pose)
 	local at: { [string]: CFrame } = { HumanoidRootPart = CFrame.identity }
 	at.RightGrip = weapon(pose, "RW") or torso
 	at.LeftGrip = weapon(pose, "LW") or torso * pose.cf.LA * CFrame.new(0, -0.8, 0)
-	if body.kind == "lock" then
-		at.UpperTorso, at.LowerTorso = torso * CFrame.new(0, 0.2, 0), torso * CFrame.new(0, -0.8, 0)
-		at.Head = torso * pose.cf.Head * CFrame.new(0, 0.086, 0)
-		for short, long in { R = "Right", L = "Left" } do
-			local block = torso * pose.cf[short .. "A"]
-			at[long .. "UpperArm"] = block * CFrame.new(0, 0.3687, 0)
-			at[long .. "LowerArm"] = block * CFrame.new(0, -0.2241, 0)
-			at[long .. "Hand"] = block * CFrame.new(0, -0.85, 0)
-			block = torso * pose.cf[short .. "L"]
-			at[long .. "UpperLeg"] = block * CFrame.new(0, 0.5792, 0)
-			at[long .. "LowerLeg"] = block * CFrame.new(0, -0.2009, 0)
-			at[long .. "Foot"] = block * CFrame.new(0, -0.85, 0)
-		end
-	else
-		at.Torso, at.Head = torso, torso * pose.cf.Head
-		at["Right Arm"], at["Left Arm"] = torso * pose.cf.RA, torso * pose.cf.LA
-		at["Right Leg"], at["Left Leg"] = torso * pose.cf.RL, torso * pose.cf.LL
-	end
+	at.Torso, at.Head = torso, torso * pose.cf.Head
+	at["Right Arm"], at["Left Arm"] = torso * pose.cf.RA, torso * pose.cf.LA
+	at["Right Leg"], at["Left Leg"] = torso * pose.cf.RL, torso * pose.cf.LL
 	for _, joint in body.real do
 		local a, b = at[joint.from], at[joint.to]
 		if a and b then
@@ -1217,7 +1201,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		return
 	end
 	if body.stale then
-		body.real = realOf(body.char, body.kind) or body.real
+		body.real = realOf(body.char) or body.real
 		body.stale = false
 	end
 	local given = body.given

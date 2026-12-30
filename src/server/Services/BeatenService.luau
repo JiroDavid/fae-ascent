@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rest = require(ReplicatedStorage.Shared.Rules.Rest)
+local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
 local Walls = require(script.Parent.Walls)
 
 local BeatenService = {}
@@ -28,7 +29,7 @@ local function lay(char: Model, hum: Humanoid)
 		return
 	end
 	root.Anchored = true
-	local floor = below.Position.Y + hum.HipHeight + root.Size.Y / 2
+	local floor = below.Position.Y + Stand.of(hum, root)
 	-- the six block body is seen falling by itself (client/Ragdoll6), its root only waits on the ground
 	local height, speed = if char:GetAttribute("Body6") then floor else at.Y, 0
 	-- a body that is tipping over already lies down straight

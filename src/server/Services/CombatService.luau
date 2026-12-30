@@ -25,6 +25,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local MoveGuard = require(script.Parent.MoveGuard)
 local PlayerData = require(script.Parent.PlayerDataService)
 local MobService = require(script.Parent.MobService)
+local SixBody = require(script.Parent.SixBody)
 local DodgeService = require(script.Parent.DodgeService)
 local FinisherService = require(script.Parent.FinisherService)
 local KnockService = require(script.Parent.KnockService)
@@ -798,10 +799,7 @@ function CombatService.start(_mobs: Folder)
 	end)
 
 	local function spawnDummy(at: CFrame)
-		local model = Players:CreateHumanoidModelFromDescriptionAsync(
-			Instance.new("HumanoidDescription"),
-			Enum.HumanoidRigType.R15
-		)
+		local model = SixBody.make(Instance.new("HumanoidDescription"))
 		model.Name = "Training Dummy"
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then

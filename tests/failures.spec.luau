@@ -36,6 +36,7 @@ local function people(store: any, publish: (any) -> ()): any
 		globals = { RaycastParams = RAYS },
 		stubs = {
 			NpcRigService = false,
+			SixBody = {},
 			NpcCast = {},
 			NpcLooks = {},
 			NpcKitData = {},

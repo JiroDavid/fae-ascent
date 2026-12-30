@@ -9,7 +9,6 @@
       "RoutesMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "ArenasMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "BookMode": { "$className": "BoolValue", "$properties": { "Value": false } },
-      "NpcBlocksMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "NewMobs": { "$className": "BoolValue", "$properties": { "Value": false } },
       "BossFxMode": { "$className": "BoolValue", "$properties": { "Value": false } },
       "BossSoundMode": { "$className": "BoolValue", "$properties": { "Value": false } },

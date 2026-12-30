@@ -32,6 +32,7 @@ local MobWire = require(ReplicatedStorage.Shared.Rules.MobWire)
 local Orbs = require(ReplicatedStorage.Shared.Rules.Orbs)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
 local Victory = require(ReplicatedStorage.Shared.Rules.Victory)
+local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
 local Status = require(ReplicatedStorage.Shared.Rules.Status)
@@ -595,7 +596,7 @@ local function drag(mob: Mob, victim: Prey, short: number)
 	if not root then
 		return
 	end
-	local feetAt = root.Position - Vector3.new(0, victim.hum.HipHeight + root.Size.Y / 2, 0)
+	local feetAt = root.Position - Vector3.new(0, Stand.of(victim.hum, root), 0)
 	far = math.min(far, Walls.dry(feetAt, line.Unit, far, mob.up))
 	MoveGuard.grant(victim.player, far + 4, 1, "pull")
 	pulled:FireClient(victim.player, root.Position + line.Unit * far)
