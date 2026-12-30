@@ -186,7 +186,8 @@ def local(parts, name):
     return parts["Torso"].inv() * parts[name]
 
 
-def pack(clip):
+def pack(clip, loose=1):
+    """loose: so many times further off than usual a frame may be before it gets a key."""
     frames = clip.frames()
     raw = {"length": round(clip.length / FPS, 4), "loop": clip.loop, "marks": {n: round(f / FPS, 4) for n, f in clip.marks.items()},
            "tracks": {}, "hold": {}, "grip": []}
@@ -194,7 +195,7 @@ def pack(clip):
         if name == "LW" and clip.weapon not in LEFT:
             continue
         cfs = [local(p, name) for p in frames]
-        degrees, studs = ROOM.get(name, (0.4, 0.008))
+        degrees, studs = (loose * v for v in ROOM.get(name, (0.4, 0.008)))
         holds = [p["hold"][name] for p in frames] if name in ("RW", "LW") else ["T"] * len(frames)
         runs, a = [], 0
         for f in range(1, len(frames) + 1):

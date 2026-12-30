@@ -5,6 +5,7 @@
 | `src/shared/Rules/Finisher.luau` | clock, short version, damage, which way the pair stands (tests/finisher.spec.luau) |
 | `src/shared/Data/FinisherMoves.luau` | one entry per race and size of enemy: beats, distance, stand-in poses |
 | `src/shared/Data/FinisherClips/<race>.luau` | the drawn clips. Optional, picked up as soon as the file is there |
+| `src/shared/Data/Clips6<Race>Finish.luau` | the attacker on the six block body, drawn in `art/combat/r6/races6/<race>_finish.py`. Without it the block body plays the old clip |
 | `src/server/Services/FinisherService.luau` | allows it, holds the enemy, deals the damage, tells everybody close by |
 | `src/client/Finishers.luau` | prompt, way to the mark, both poses, sparks, camera |
 
@@ -69,8 +70,8 @@ return {
 
 | Seconds | meet | contact | hold | cut | free | length | distance from the middle |
 |---|---|---|---|---|---|---|---|
-| Cindren small | 0.15 | 0.22 | 0.70 | 0.77 | 0.97 | 1.43 | 3.6 |
-| Cindren big | 0.18 | 0.25 | 0.78 | 0.87 | 1.17 | 1.73 | 5.2 |
+| Cindren small | 0.20 | 0.35 | 0.83 | 0.90 | 1.10 | 1.57 | 3.6 |
+| Cindren big | 0.20 | 0.38 | 0.92 | 1.00 | 1.17 | 1.87 | 5.2 |
 | Cindren boss | 0.20 | 0.77 | 1.33 | 1.42 | 1.90 | 2.33 | 5.2, travels |
 | Cindren giant | 0.20 | 0.73 | 1.30 | 1.38 | 1.87 | 2.37 | 8.6, travels |
 | Forgekin small | 0.15 | 0.27 | 0.73 | 0.80 | 1.03 | 1.53 | 4.3 |
@@ -106,9 +107,47 @@ return {
 | Terran boss | 0.20 | 0.37 | 0.97 | 1.05 | 1.50 | 2.13 | 5.6, travels |
 | Terran giant | 0.20 | 0.67 | 1.25 | 1.32 | 1.77 | 2.33 | 8.8, travels |
 
-The short version keeps 0.15 s of the hold and has to stay under a second: contact + (free - hold) at most 0.65 s for small and big.
+The short version keeps 0.15 s of the hold and has to stay under a second: contact + (free - hold)
+at most 0.65 s for small and big. A heavy weapon that needs a longer wind up pays for it between hold and free.
 
-## Drawing one
+## The six block body (players and people): how to redraw a race
+
+Pattern: `races6/cindren_finish.py`. The old scene in `finishers/<race>.py` stays: it gives the origin, the beats, the travel and
+the enemy. Only the attacker is new, plus the part of a human sized victim (the bandit), who has six blocks as well.
+
+1. **Beats first.** The old attackers strike too early for a wind up. `p.late(after, by)` at the top of a scene in
+   `finishers/<race>.py` moves everything behind frame `after` by `by` frames, both bodies and the travel. Cindren: 8. Set the beats
+   of the scene to match. Travel is not above 4.5 high or he leaves the picture.
+2. **`races6/<race>_finish.py`** with `HOME` (the guard, from `<race>_home.py`), `small(d)`, `big(d)`, `boss(d)`, `giant(d)` and
+   `person(v, b)`. `d` is a `pair6.Duel`, a `Heavy` of the race's weapon (`weapon=` in `Duel`), and has:
+   - `d.pair.beats`, `d.kind` (which enemy), `d.root(f)`, `d.chest(f)`; `d.nearer(f, usual)`: how much closer he has to stand.
+   - `d.sweep({frame: dict(yaw, lean, side, x, y, z, arm, lift, blade, tilt, slide, inn, on)}, edges)`: as in `heavy6`. `on=1` keeps the
+     fist where the arm has it and turns the blade so it runs through the chest, 0 is free. `depth=` for a blunt weapon: so far from
+     the fist to the chest, the body moves for it.
+   - `d.foot(side, first, last, x, z, turn, heel, up)` stands still on the ground while the root travels,
+     `d.tread(side, first, last, p.on(f, part, x, z), turn)` stands on a part of the enemy.
+3. **The style:** slow and clear pull back (8 to 20 frames), the blow in 2 to 4, contact pose at full stretch, then the hold sinks and
+   stirs but never freezes. The blade never spins: it goes the way of the arms. From above through anything low.
+4. **Look and check**, until only small warnings are left:
+
+```
+P=/mnt/e/tools/fae-py/bin/python3; cd art/combat/r6
+$P finish6.py --sheet terran:big --frames 0,11,17,20,23,30,55,60,64,80,112 --views side,game --cols 6 --out x.jpg
+$P finish6.py --check terran                 blade through the chest or blunt head on the skin, hands, feet, floor, trunks, frozen frames
+$P finish6.py --check terran:small:bandit    one of them (wolf, boar, spitter, bandit; big: oni, wendigo)
+```
+
+5. **Export both, in this order:** `python3 ../pairs.py --export terran` (enemies, entry, bandit) and `$P finish6.py --export terran`
+   (attacker), then `stylua src/shared/Data/FinisherMoves.luau`. The clip file has to stay under 200000 characters (`LOOSE` in `finish6.py`).
+   Nothing to register: `Body6` reads every `Clips6*`, the tests (`pairclips`, `finishershot`) find the race by its file.
+6. **Film every size** in the lab: workspace `LabGoTo` = kind, then `LabKneel` = kind, `LabSpeed` 0.4, key H.
+   A long rig can lie: on the boxes the blade was in the spitter, on its mesh it lay on top (`up` in `small`).
+
+In the game: `Finishers.pose` picks `finish_<size>_<kind>`, then `_bandit` for whoever fights like a person (`duel` in Mobs), then
+`finish_<size>`. The pose goes through `Body6.pair`, so nothing leans or looks on top of it. The blade is turned by at most 30
+degrees to the chest that is really there, a blunt head is moved like before. The ribbon is that of the moves, on the drawn path.
+
+## Drawing one (the old attacker, and every enemy)
 
 `art/combat/finishers/<race>.py` holds the three scenes of a race, both bodies in one place; `pairlib.py` has the tools.
 
@@ -146,6 +185,7 @@ what the attacker does for it.
 `FinisherShot.list` tries drawn places and takes the first that is good. The lens stays 3.1 studs from both bodies, also in between
 (Undra swings hers round herself), and the enemy is seen from the blow to the end of the hold. The golem has places of
 his own (`GATE`), past the attacker and into the open gate: from the side his own trunk hides the heart.
+Who jumps (root more than 1.2 up) is filmed from the side (`SIDE`) and from so far that his way through the air is in the picture.
 
 ## Another race
 

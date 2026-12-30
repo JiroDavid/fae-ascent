@@ -66,6 +66,7 @@ type Body = {
 	roll: number?,
 	play: { name: string, time: number, by: { [string]: Vector3 }? }?,
 	given: Pose?,
+	pair: { key: string, pose: Pose }?,
 	layers: { [string]: { [string]: any } },
 	lastKind: string?,
 	-- how far he turns into the way of a roll to the side
@@ -619,6 +620,38 @@ function Body6.give(rig: any, pose: Pose)
 	if body then
 		body.given = pose
 	end
+end
+
+-- the clip of a move for this body, nothing when it is an ordinary one or the move is not drawn for six blocks
+function Body6.clip(char: Model, race: string?, name: string): string?
+	return if char:GetAttribute("Body6") ~= nil then clipOf(race, name) else nil
+end
+
+-- the clip as it is written in Data/Clips6*, for whoever counts in plain numbers (Rules/FinisherShot)
+function Body6.raw(name: string): any
+	return Clips6[name]
+end
+
+-- half of a finisher: comes in and goes out like a move, but nothing leans, looks or steps on top of it, for the other
+-- body only fits to this one. key: the same for as long as it is the same finisher
+function Body6.pair(rig: any, key: string, pose: Pose)
+	local body = bodyOf(rig)
+	if body then
+		body.pair = { key = key, pose = pose }
+	end
+end
+
+-- a weapon in the space of the root
+function Body6.weapon(pose: Pose, which: string): CFrame?
+	return weapon(pose, which)
+end
+
+-- puts the weapon in the right fist somewhere else, seen from the root: the arm follows as far as it reaches
+function Body6.wield(pose: Pose, goal: CFrame)
+	local cf = pose.cf
+	local block, fist = arm(1, cf.Torso:ToObjectSpace(goal))
+	block = nearest(cf.RA, block)
+	cf.RA, cf.RW = block, block:ToObjectSpace(fist)
 end
 
 -- what is on the screen now, without the layers
@@ -1190,14 +1223,18 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		put(body, given)
 		body.shown, body.key, body.from = given, "given", nil
 		body.cast, body.roll, body.ground, body.loco, body.play, body.given = nil, nil, false, nil, nil, nil
+		body.pair = nil
 		return
 	end
 	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
 	local held = owner:GetAttribute("WeaponType") :: string?
-	local cast, loco, play = body.cast, body.loco, body.play
+	local cast, loco, play, pair = body.cast, body.loco, body.play, body.pair
 	local pose: Pose
 	local key, kind = "other", "other"
-	if rolls and body.roll and Body6.has("roll") then
+	if pair then
+		pose = pair.pose
+		key, kind = pair.key, "cast"
+	elseif rolls and body.roll and Body6.has("roll") then
 		pose = Body6.sample("roll", body.roll)
 		pose.cf.Torso = CFrame.Angles(0, body.turn, 0) * pose.cf.Torso
 		key, kind = "roll", "roll"
@@ -1260,7 +1297,8 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	body.shown = pose
 	stowing(body, kind, loco, held, dt)
 	pose = stowed(pose, body, held, kind == "ground")
-	put(body, layered(body, pose, kind, if kind == "other" then nil else key, loco, dt))
+	put(body, if pair then pose else layered(body, pose, kind, if kind == "other" then nil else key, loco, dt))
+	body.pair = nil
 	body.cast, body.roll, body.ground, body.loco, body.play = nil, nil, false, nil, nil
 end
 

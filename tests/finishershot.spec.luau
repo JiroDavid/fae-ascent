@@ -1,4 +1,6 @@
 -- every finisher is seen: both bodies are projected through the whole clip from the place the camera takes
+local fs = require("@lune/fs")
+
 local Clip = require("../src/shared/Rules/Clip")
 local Finisher = require("../src/shared/Rules/Finisher")
 local FinisherMoves = require("../src/shared/Data/FinisherMoves")
@@ -18,15 +20,30 @@ local CLIPS: { [string]: any } = {
 	forgekin = require("../src/shared/Data/FinisherClips/forgekin"),
 	umbral = require("../src/shared/Data/FinisherClips/umbral"),
 }
+-- the races that are drawn for the six block body
+local SIX: { [string]: any } = {}
+for _, file in fs.readDir("src/shared/Data") do
+	local race = string.match(file, "^Clips6(%a+)Finish%.luau$")
+	if race then
+		SIX[string.lower(race)] = (require :: any)(`../src/shared/Data/Clips6{race}Finish`)
+	end
+end
+local function sixOf(race, class, kind)
+	local before = if race == "cindren" then "" else race .. "_"
+	local all = SIX[race] or {}
+	return all[`{before}finish_{class}_{kind}`]
+		or (Mobs[kind].duel and all[`{before}finish_{class}_bandit`])
+		or all[`{before}finish_{class}`]
+end
 local SHAPES = { ["16:9"] = 16 / 9, ["4:3"] = 4 / 3, phone = 844 / 390 }
 
-local function sceneOf(race, class, entry, kind)
+local function sceneOf(race, class, entry, kind, six)
 	local data = Mobs[kind]
 	local set = CLIPS[race][class]
-	local raw = set.victims[kind]
+	local raw = set.victims[kind] or (six and Mobs[kind].duel and set.victims.bandit)
 	return FinisherShot.scene(
 		entry.beats,
-		Clip.decode(set.attackers and set.attackers[kind] or set.attacker),
+		six or Clip.decode(set.attackers and set.attackers[kind] or set.attacker),
 		function(t)
 			local p = FinisherShot.mark(entry, data, Mobs[entry.made], t)
 			return { p[1], p[2] + 3, p[3] }
@@ -53,6 +70,10 @@ local function each(all, check)
 				if kind == entry.made or (all and fits) then
 					count += 1
 					check(sceneOf(race, class, entry, kind), `{race} {class} {kind}`)
+					local six = all and sixOf(race, class, kind)
+					if six then
+						check(sceneOf(race, class, entry, kind, six), `{race} {class} {kind} six blocks`)
+					end
 				end
 			end
 		end
@@ -120,6 +141,16 @@ return {
 				assert(FinisherShot.good(FinisherShot.report(scene, shot, 16 / 9)) and shot.from[2] >= 0.8, name)
 			end
 		end)
+	end,
+	["who jumps stays in the picture"] = function()
+		for race in SIX do
+			for class, entry in FinisherMoves.races[race] do
+				local scene = sceneOf(race, class, entry, entry.made, sixOf(race, class, entry.made))
+				local shot = FinisherShot.list(scene, 16 / 9, 1, false)[1]
+				local r = FinisherShot.report(scene, shot, 16 / 9)
+				assert(r.air <= 0.85, `{race} {class}: {r.air}`)
+			end
+		end
 	end,
 	["the way of the camera does not lead through the enemy"] = function()
 		local scene = sceneOf("cindren", "big", FinisherMoves.races.cindren.big, "oni")

@@ -19,6 +19,7 @@ local Mobs = require(Shared.Data.Mobs)
 local Races = require(Shared.Data.Races)
 local Features = require(Shared.Features)
 local Net = require(Shared.Net)
+local BladePath = require(Shared.Rules.BladePath)
 local BodyOwner = require(Shared.Rules.BodyOwner)
 local CameraRules = require(Shared.Rules.CameraRules)
 local Clip = require(Shared.Rules.Clip)
@@ -29,6 +30,8 @@ local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobClip = require(Shared.Rules.MobClip)
 local Remote = require(Shared.Rules.Remote)
 local Traverse = require(Shared.Rules.Traverse)
+local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -93,6 +96,15 @@ type Pair = {
 	let: number?,
 	-- since when somebody who fights like a person flies from the last blow
 	fell: number?,
+	-- the clip of an attacker with six blocks, and what tells one of these from the next
+	six: string?,
+	-- the same clip without its race before it
+	named: string?,
+	key: string,
+	-- the ribbon of his blade while it is open, up to when it is drawn and where he was then
+	ribbons: { BladeTrail.Ribbon },
+	fed: number,
+	was: CFrame?,
 }
 local own: Pair? = nil
 local byChar: { [Model]: Pair } = {}
@@ -129,12 +141,29 @@ local function clipsOf(race: string, class: string, kind: string): Clips
 			-- a body of another build can have an attacker of its own
 			local attacker = set.attackers and set.attackers[kind] or set.attacker
 			out.attacker = attacker and Clip.decode(attacker)
-			local victim = set.victims and set.victims[kind]
+			local victims = set.victims or {}
+			local data = Mobs[kind]
+			-- everybody with six blocks can do what the bandit does
+			local victim = victims[kind] or (data and data.duel and victims.bandit)
 			out.victim = victim and MobClip.decode(victim)
 		end
 	end
 	loaded[key] = out
 	return out
+end
+
+-- an attacker with six blocks has clips of his own (Data/Clips6<Race>Finish), for a race where they are drawn: one for
+-- this enemy, one for people, or the one for the size
+local function sixOf(char: Model, race: string, class: string, kind: string): (string?, string?)
+	local data = Mobs[kind]
+	for _, name in { `finish_{class}_{kind}`, `finish_{class}_bandit`, `finish_{class}` } do
+		local fits = name ~= `finish_{class}_bandit` or (data and data.duel)
+		local clip = fits and Body6.clip(char, race, name)
+		if clip then
+			return clip, name
+		end
+	end
+	return nil, nil
 end
 
 ---------------------------------------------------------------- where the attacker is
@@ -180,6 +209,89 @@ local function ended(pair: Pair)
 		byChar[pair.char] = nil
 	end
 	pair.ended = pair.ended or os.clock()
+	for _, ribbon in pair.ribbons do
+		BladeTrail.shut(ribbon)
+	end
+	table.clear(pair.ribbons)
+end
+
+local casts: any = nil
+local function Casts(): any
+	casts = casts or require(script.Parent:WaitForChild("Casts") :: any)
+	return casts
+end
+
+-- how far the blade may be turned out of the clip to stay in the chest
+local TURN = math.rad(30)
+
+-- the six block body plays its own clip as it is drawn, the weapon with it. All that is left to do is what is different
+-- from the drawing: a chest that is not quite there, and a root that comes late (at is where it belongs)
+local function six(pair: Pair, rig: any, name: string, t: number, root: CFrame, at: CFrame)
+	local b = pair.entry.beats
+	local pose = Body6.sample(name, t)
+	local chest, held = pair.chest, Body6.weapon(pose, "RW")
+	local weight = math.min(Traverse.ease(t, b.contact - 0.02, b.contact), 1 - Traverse.ease(t, b.hold, b.cut))
+	if chest and held and weight > 0 then
+		local to = at:PointToObjectSpace(chest) - held.Position
+		local rest = pair.clips.victim and pair.clips.victim.marks.rest
+		if rest then
+			local look, up = held.LookVector, held.UpVector
+			local by = Finisher.lead({ to.X, to.Y, to.Z }, { look.X, look.Y, look.Z }, { up.X, up.Y, up.Z }, rest, LEAD)
+			Body6.wield(pose, held + Vector3.new(by[1], by[2], by[3]) * weight)
+		elseif to.Magnitude > 1 then
+			-- the fist stays and the blade turns round it
+			local axis = held.LookVector:Cross(to.Unit)
+			local angle = math.min(math.atan2(axis.Magnitude, held.LookVector:Dot(to.Unit)), TURN) * weight
+			if axis.Magnitude > 1e-4 then
+				Body6.wield(pose, CFrame.fromAxisAngle(axis.Unit, angle) * held.Rotation + held.Position)
+			end
+		end
+	end
+	local move = root:ToObjectSpace(at)
+	pose.cf.Torso = move * pose.cf.Torso
+	for which, who in pose.hold do
+		if who == "N" and pose.cf[which] then
+			pose.cf[which] = move * pose.cf[which]
+		end
+	end
+	Body6.pair(rig, pair.key, pose)
+	if pair.clips.attacker and t > pair.fed then
+		for _, ribbon in pair.ribbons do
+			BladeTrail.feed(ribbon, {
+				rig = rig,
+				clip = pair.clips.attacker,
+				race = pair.race,
+				name = pair.named,
+				under = nil,
+				share = 0,
+				from = pair.fed,
+				to = t,
+				before = pair.was or at,
+				now = at,
+				pace = pair.speed,
+				step = if pair.mine then BladePath.STEP else BladePath.FAR_STEP,
+				held = false,
+			})
+		end
+	end
+	pair.fed, pair.was = t, at
+end
+
+-- six blocks leave the ribbon of the moves, along the way the blade is drawn; other bodies the plain strip
+local function trail(pair: Pair, on: boolean)
+	for _, ribbon in pair.ribbons do
+		BladeTrail.shut(ribbon)
+	end
+	table.clear(pair.ribbons)
+	if not pair.six then
+		Casts().trail(pair.char, on)
+	elseif on then
+		for _, blade in pair.char:GetChildren() do
+			if blade.Name == "Blade" and blade:IsA("BasePart") then
+				table.insert(pair.ribbons, BladeTrail.open(blade, pair.race, pair.mine, true))
+			end
+		end
+	end
 end
 
 -- the joints of an attacker, nothing when he is not in a finisher. far: his root comes over the network a little late,
@@ -191,6 +303,15 @@ function Finishers.pose(char: Model, rig: Rig.Rig, far: boolean?): ClipPlayer.Tu
 		return nil
 	end
 	local t, b = shown(pair), pair.entry.beats
+	if pair.six and Body6.is(rig) then
+		local at = root.CFrame
+		if far then
+			local goal = path(pair, t)
+			at = at:Lerp(goal, Remote.lead(os.clock() - pair.pressed, (goal.Position - at.Position).Magnitude))
+		end
+		six(pair, rig, pair.six, t, root.CFrame, at)
+		return {}
+	end
 	local clip = pair.clips.attacker
 	local turns: ClipPlayer.Turns
 	if clip then
@@ -350,12 +471,6 @@ local function colourOf(race: string): Color3
 	return if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Fx.PALE
 end
 
-local casts: any = nil
-local function Casts(): any
-	casts = casts or require(script.Parent:WaitForChild("Casts") :: any)
-	return casts
-end
-
 -- the other enemies close by, in the space of the pair
 type Foe = { at: { number }, radius: number, half: number }
 local function crowd(pair: Pair): { Foe }
@@ -391,7 +506,7 @@ local function film(pair: Pair)
 	local eye = pair.frame:PointToObjectSpace(camera.CFrame.Position)
 	local now = { eye.X, eye.Y, eye.Z }
 	local up = pair.lift + stood(pair)
-	local scene = FinisherShot.scene(b, pair.clips.attacker, function(t)
+	local scene = FinisherShot.scene(b, if pair.six then Body6.raw(pair.six) else pair.clips.attacker, function(t)
 		local p = mark(pair, t)
 		return { p.X, p.Y + up, p.Z }
 	end, {
@@ -456,15 +571,15 @@ local function effects(pair: Pair, dt: number)
 		end
 	end
 	-- 1 the blade starts, 2 it is in, 3 it goes out, 4 the cut has landed, 5 its trail ends
-	local moments = { b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
+	local moments = { if pair.six then b.contact - 0.07 else b.meet * 0.6, b.contact, b.hold, b.cut, b.cut + 0.16 }
 	while moments[pair.next] and t >= moments[pair.next] do
 		local step = pair.next
 		pair.next += 1
 		if step == 1 or step == 3 then
-			Casts().trail(pair.char, true)
+			trail(pair, true)
 			Casts().sound("whoosh", 0.5, if step == 1 then 1.2 else 0.95, root.Position)
 		elseif step == 2 then
-			Casts().trail(pair.char, false)
+			trail(pair, false)
 			Casts().impact(pair.race, chest, root.Position, false)
 			Casts().sound("impact", 0.6, 1.1, chest)
 			if pair.mine then
@@ -479,7 +594,7 @@ local function effects(pair: Pair, dt: number)
 				ShoulderCamera.trauma(0.65)
 			end
 		else
-			Casts().trail(pair.char, false)
+			trail(pair, false)
 		end
 	end
 	-- a few motes hang round the wound while it is held
@@ -501,7 +616,7 @@ local function giveBack(pair: Pair, broken: boolean)
 	ScreenClear.show("finisher")
 	Traversal.face(nil)
 	pcall(function()
-		Casts().trail(pair.char, false)
+		trail(pair, false)
 	end)
 	pair.char:SetAttribute("Finisher", nil)
 	local root, hum = rootOf(pair.char), pair.char:FindFirstChildOfClass("Humanoid")
@@ -617,6 +732,7 @@ local function newPair(
 	local floor = Probe.floor(char, frame * Vector3.new(0, 0, -(data.radius + entry.gap)))
 	local back = -frame.LookVector
 	local middle = frame.Position + UP * math.min(data.stand, 2.5)
+	local clip, named = sixOf(char, race, class, model:GetAttribute("Kind") :: string)
 	return {
 		char = char,
 		model = model,
@@ -624,6 +740,12 @@ local function newPair(
 		race = race,
 		entry = entry,
 		clips = clipsOf(race, class, model:GetAttribute("Kind") :: string),
+		six = clip,
+		named = named,
+		ribbons = {},
+		fed = 0,
+		was = nil,
+		key = `finisher {serverNow()}`,
 		data = data,
 		frame = frame,
 		start = serverNow(),

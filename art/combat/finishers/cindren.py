@@ -4,7 +4,7 @@ from pairlib import STONE, STONE_BEATEN, Pair, gate, heartbeat, jaw
 
 def big():
     """run through from below, carried up over his head on the blade, thrown off it"""
-    p = Pair("cindren", "big", "greatsword", "oni", 2.8, dict(meet=11, contact=15, hold=47, cut=52, free=70, length=104), both=True)
+    p = Pair("cindren", "big", "greatsword", "oni", 2.8, dict(meet=12, contact=23, hold=55, cut=60, free=70, length=112), both=True).late(12, 8)
     v, a = p.victim, p.a
     v.lies = True
     v.guard(0)
@@ -68,7 +68,7 @@ def big():
 
 def small():
     """pinned to the ground from above, stirred like embers, scooped up and over"""
-    p = Pair("cindren", "small", "greatsword", "slime", 1.9, dict(meet=9, contact=13, hold=42, cut=46, free=58, length=86), both=True)
+    p = Pair("cindren", "small", "greatsword", "slime", 1.9, dict(meet=12, contact=21, hold=50, cut=54, free=66, length=94), both=True).late(11, 8)
     v, a = p.victim, p.a
     p.aside(boar=(95, 1.15), wolf=(95, 1.0), spitter=(80, 1.2))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -145,7 +145,7 @@ def boss():
     for f in (46, 50, 80, 86, 114):
         v.key(f, "inout", right_foot=down["right_foot"], left_foot=down["left_foot"])
 
-    p.go((0, 0, 0, -5.2), (12, 0, 0, -4.9), (22, 0, 0, -4.7), (40, 0, 5.0, -3.4), (46, 0, 2.6, -2.7), (84, 0, 2.6, -2.7), (99, 0, 2.6, -5.0), (112, 0, 0, -6.6), (140, 0, 0, -6.6))
+    p.go((0, 0, 0, -5.2), (12, 0, 0, -4.9), (22, 0, 0, -4.7), (39, 0, 4.4, -3.6), (46, 0, 1.7, -2.7), (84, 0, 1.7, -2.7), (97, 0, 3.0, -4.9), (112, 0, 0, -6.6), (140, 0, 0, -6.6))
     at = lambda x, y, z: p.spot(x, y, z)        # studs over the ground
     p.guard(0)
     a.key(0, left_bend=1, left_elbow=(-0.9, -0.55, 0.25))
@@ -207,7 +207,7 @@ def giant():
     heartbeat(v, (0, .4, 0), (20, .8, 6), (44, 1, 0), (47, 2, 30), (56, 1, -14), (66, 1.6, 20), (78, 1, 0), (84, 2.4, -30), (100, .3, 0), (142, 0, 0))
     jaw(v, (0, -4), (8, -26), (16, -8), (44, -10), (49, -44), (61, -20), (70, -36), (78, -16), (85, -46), (112, -14), (142, -20))
 
-    p.go((0, 0, 0, -8.6), (12, -1.2, 0, -8.0), (20, -2.6, 0.8, -5.6), (28, -2.8, 2.8, -4.4), (36, -1.0, 5.0, -4.6), (44, 0, 3.4, -4.4), (82, 0, 3.4, -4.4), (98, 0, 3.0, -6.6), (112, 0, 0, -8.6), (142, 0, 0, -8.6))
+    p.go((0, 0, 0, -8.6), (12, -1.2, 0, -8.0), (20, -3.1, 0.8, -6.1), (28, -3.4, 2.8, -5.2), (36, -1.6, 5.0, -5.4), (44, 0, 3.4, -4.6), (82, 0, 3.4, -4.6), (98, 0, 3.0, -6.6), (112, 0, 0, -8.6), (142, 0, 0, -8.6))
     at = p.spot
     fist, elbow = p.on(20, "LeftHand", -3.7, -5.4), p.on(24, "LeftLowerArm", -4.4, -3.6)
     p.guard(0)

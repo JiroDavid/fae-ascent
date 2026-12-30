@@ -154,6 +154,33 @@ class Pair:
         self.rest = 0               # studs from the middle of the chest to the middle of a blunt head that lies on it
         self.blunt = weapon in ("hammer", "staff", "lute")      # presses on the chest instead of going through
 
+    def late(self, after, by):
+        """Everything that is written from here on for a frame behind `after` happens `by` frames later: a longer pull back
+        without new numbers. beats are given as they are in the end."""
+        def shown(f):
+            return f + by if f > after and not self._real else f
+
+        def wrap(thing, name, places):
+            does = getattr(thing, name)
+
+            def call(*args, **more):
+                return does(*(shown(x) if i in places else x for i, x in enumerate(args)), **more)
+            setattr(thing, name, call)
+        self._real = False
+        for thing, name, places in ((self.victim, "key", (0,)), (self.victim, "extra", (1,)), (self.a, "key", (0,)), (self.a, "plant", (1, 2))):
+            if hasattr(thing, name):
+                wrap(thing, name, places)
+        stab = self.stab
+
+        def later(keys, *args, **more):
+            keys = [(shown(k[0]), *k[1:]) for k in keys]
+            self._real = True
+            stab(keys, *args, **more)
+            self._real = False
+            return self
+        self.stab = later
+        return self
+
     # ---- the victim
     def whip(self):
         """What the whip of the Witch does when nobody says otherwise: thrown up by the first blow, limp while she hangs there, thrown again by the last."""
@@ -462,8 +489,9 @@ def attacker_lua(p, tab):
     return [tab + line for line in out + ["},", f'root = "{C.text(raw["root"], 3)}",']]
 
 
-def pair_lua(pairs):
-    """pairs of one size: the first one gives the attacker, and a body that needs one of its own brings it (rest)."""
+def pair_lua(pairs, people=()):
+    """pairs of one size: the first one gives the attacker, and a body that needs one of its own brings it (rest).
+    people: enemies with six blocks (r6/pair6.Person), only for an attacker who has them too."""
     p = pairs[0]
     out = [f"\t{p.size} = {{", "\t\tattacker = {", *attacker_lua(p, "\t\t\t"), "\t\t},"]
     own = [q for q in pairs[1:] if q.rest and hasattr(q, "host")]
@@ -478,6 +506,8 @@ def pair_lua(pairs):
             q.seen()
             marks = {**({"rest": q.rest} if q.rest else {}), **({"own": 0} if q.made == "thorn_golem" else {})}
             out += [f"\t\t\t{q.made} = {{", *victim_lua(q.raw, "\t\t\t\t", marks), "\t\t\t},"]
+    for q in people:
+        out += q.lua("\t\t\t")
     return out + ["\t\t},", "\t},"]
 
 

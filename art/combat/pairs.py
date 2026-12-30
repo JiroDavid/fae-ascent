@@ -56,6 +56,15 @@ def cast(make, kind):
         P.CAST, P.TALL = {}, False
 
 
+def people(race):
+    """The bandit, for a race whose finishers are redrawn for the six block body (r6/races6/<race>_finish.py)."""
+    if not os.path.exists(os.path.join(HERE, "r6", "races6", race + "_finish.py")):
+        return ()
+    sys.path.append(os.path.join(HERE, "r6"))
+    import finish6
+    return [d.pair for d in finish6.scenes(race + ":small:bandit")]
+
+
 def export(race):
     import pairlib as P
     made = [m for m in load(race) if m[0].size not in DRAFT]
@@ -63,7 +72,7 @@ def export(race):
             "-- both bodies of each finisher, docs/combat/FINISHERS.md", "return {"]
     for p, _ in made:
         others = {"small": ("wolf", "boar", "spitter"), "big": ("wendigo",)}.get(p.size, ())
-        text += P.pair_lua([p] + [load(f"{race}:{p.size}:{kind}")[0][0] for kind in others])
+        text += P.pair_lua([p] + [load(f"{race}:{p.size}:{kind}")[0][0] for kind in others], people(race) if p.size == "small" else ())
     text = "\n".join(text + ["}"]) + "\n"
     assert len(text) < 180000, len(text)
     folder = os.path.join(DATA, "FinisherClips")

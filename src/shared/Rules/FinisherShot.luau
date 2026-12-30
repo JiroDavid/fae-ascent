@@ -25,6 +25,7 @@ export type Ball = { x: number, y: number, z: number, r: number }
 export type Joint = { name: string, part0: string, part1: string, c0: { number }, c1: { number } }
 export type Moment = { t: number, attacker: { Ball }, victim: { Ball }, heart: Point, chest: Point }
 export type Scene = {
+	air: { Point },
 	moments: { Moment },
 	-- the moments at which the picture has to be right
 	marks: { Moment },
@@ -167,8 +168,58 @@ function FinisherShot.player(joints: { Joint }, clip: any, t: number, root: Fram
 	return placed(joints, root, turns, 1)
 end
 
+-- a clip of the six block body as it is written in Data/Clips6*: its blocks in the space of a root at a moment
+local BLOCKS = { "Torso", "Head", "RA", "LA", "RL", "LL" }
+function FinisherShot.six(raw: any, t: number, root: Frame): { [string]: Frame }
+	local f, out = t * 60, {}
+	local function sampled(flat: { number }): Frame
+		local last = #flat - 7
+		local a = 1
+		while a < last and flat[a + 8] <= f do
+			a += 8
+		end
+		local b = math.min(a + 8, last)
+		local x = if b > a then math.clamp((f - flat[a]) / (flat[b] - flat[a]), 0, 1) else 0
+		local dot = 0
+		for i = 4, 7 do
+			dot += flat[a + i] * flat[b + i]
+		end
+		local cf, size = {}, 0
+		for i = 1, 7 do
+			local to = if i > 3 and dot < 0 then -flat[b + i] else flat[b + i]
+			cf[i] = (flat[a + i] * (1 - x) + to * x) / (if i > 3 then 10000 else 1000)
+			size += if i > 3 then cf[i] ^ 2 else 0
+		end
+		for i = 4, 7 do
+			cf[i] /= math.sqrt(size)
+		end
+		return cf
+	end
+	local torso = mul(root, sampled(raw.tracks.Torso))
+	out.Torso = torso
+	for i = 2, #BLOCKS do
+		out[BLOCKS[i]] = mul(torso, sampled(raw.tracks[BLOCKS[i]]))
+	end
+	-- the weapon in his right fist
+	local held = raw.tracks.RW
+	if held and raw.hold.RW[1][2] == "R" then
+		out.RW = mul(out.RA, sampled(held))
+	end
+	return out
+end
+local STOUT: { [string]: number } = { Torso = 1.15, Head = 0.75 }
+
 -- the attacker with his root at a place, looking at the victim
 local function attacker(clip: any, t: number, root: Point): ({ Ball }, Point)
+	if clip and clip.tracks then
+		local parts = FinisherShot.six(clip, t, { root[1], root[2], root[3], 0, 1, 0, 0 })
+		local out = {}
+		for _, name in BLOCKS do
+			local cf = parts[name]
+			table.insert(out, { x = cf[1], y = cf[2], z = cf[3], r = STOUT[name] or 0.75 })
+		end
+		return out, { parts.Torso[1], parts.Torso[2], parts.Torso[3] }
+	end
 	local parts = FinisherShot.player(PLAYER, clip, t, { root[1], root[2], root[3], 0, 1, 0, 0 })
 	local out = {}
 	for name, cf in parts do
@@ -200,7 +251,14 @@ function FinisherShot.enemy(v: Victim, t: number): ({ [string]: Frame }, { numbe
 	local p = at(v.clip.root, t)
 	local root = { p[1] * scale, p[2] * scale + v.stand, math.min(p[3] * scale, v.throw), 0, 0, 0, 1 }
 	local squash = if v.clip.scale then at(v.clip.scale, t) else { 1, 1, 1 }
-	return placed(v.rig.joints, root, posed(v.clip.joints, t), scale), squash
+	local turns = posed(v.clip.joints, t)
+	-- somebody with six blocks, whose joints move as well
+	for name, track in v.clip.at or {} do
+		local p, turn = at(track, t), turns[name] or { 0, 0, 0, 0, 0, 0, 1 }
+		turn[1], turn[2], turn[3] = p[1] * scale, p[2] * scale, p[3] * scale
+		turns[name] = turn
+	end
+	return placed(v.rig.joints, root, turns, scale), squash
 end
 
 local function victim(v: Victim, t: number): ({ Ball }, Point)
@@ -224,7 +282,7 @@ local function victim(v: Victim, t: number): ({ Ball }, Point)
 				break
 			end
 		end
-		return out, chest or { root[1], root[2], root[3] }
+		return out, chest or { 0, v.stand, 0 }
 	end
 	local a, b = v.keys[1], v.keys[#v.keys]
 	for i = 1, #v.keys - 1 do
@@ -291,7 +349,19 @@ function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) 
 			end
 		end
 	end
+	-- a jump goes higher than the two blows, so its way belongs in the picture too
+	local air = {}
+	local ground = mark(0)[2]
+	for i = 1, 24 do
+		local t = beats.meet + (beats.free - beats.meet) * i / 24
+		local root = mark(t)
+		if root[2] > ground + 1.2 then
+			local _, heart = attacker(clip, t, root)
+			table.insert(air, heart)
+		end
+	end
 	return {
+		air = air,
 		moments = moments,
 		marks = marks,
 		held = held,
@@ -375,11 +445,11 @@ local function hidden(e: Eye, who: { Ball }, by: { Ball }): number
 	return if whole > 0 then lost / whole else 1
 end
 
-export type Report = { clear: number, inside: number, hidden: number }
+export type Report = { clear: number, inside: number, hidden: number, air: number }
 -- clear: studs from the lens to the closest body in the whole clip. inside: how far out the outer chest is, 1 is the edge.
--- hidden: the larger share of a body that the other one covers
+-- air: the same for the attacker while he is off the ground. hidden: the larger share of a body that the other one covers
 function FinisherShot.report(scene: Scene, shot: Shot, aspect: number): Report
-	local out = { clear = math.huge, inside = 0, hidden = 0 }
+	local out = { clear = math.huge, inside = 0, hidden = 0, air = 0 }
 	for _, moment in scene.moments do
 		out.clear = math.min(out.clear, gap(shot.from, moment.attacker), gap(shot.from, moment.victim))
 	end
@@ -395,6 +465,10 @@ function FinisherShot.report(scene: Scene, shot: Shot, aspect: number): Report
 		out.hidden =
 			math.max(out.hidden, hidden(e, moment.attacker, moment.victim), hidden(e, moment.victim, moment.attacker))
 	end
+	for _, p in scene.air do
+		local x, y = FinisherShot.point(shot, aspect, p)
+		out.air = math.max(out.air, math.abs(x), math.abs(y))
+	end
 	return out
 end
 
@@ -402,9 +476,9 @@ function FinisherShot.good(r: Report): boolean
 	return r.clear >= FinisherShot.CLEAR and r.inside <= FinisherShot.INSIDE and r.hidden <= FinisherShot.HIDDEN
 end
 
--- well inside of the three limits
+-- well inside of the limits
 local function fine(r: Report): boolean
-	return r.clear >= 3.1 and r.inside <= 0.7 and r.hidden <= 0.35
+	return r.clear >= 3.1 and r.inside <= 0.7 and r.hidden <= 0.35 and r.air <= 0.8
 end
 
 -- does the camera run through a body on the way to its place? It leaves at the start of the clip
@@ -428,6 +502,8 @@ local BEHIND = { { 48, 13, 8.5 }, { 40, 13, 8.5 }, { 57, 13, 8.5 }, { 45, 28, 9 
 -- into an open gate, past him: here most of the heart is seen on the real meshes (docs/combat/FINISHERS.md)
 local GATE =
 	{ { 35, 12, 8.5 }, { 42, 9, 8.5 }, { 35, 22, 8.5 }, { 27, 10, 8.5 }, { 42, 20, 8.5 }, { 25, 24, 9 }, { 36, 36, 9 } }
+-- who jumps is seen from the side, rather from further off than from behind, where his back hides the blow
+local SIDE = { { 74, 9, 7.9 }, { 90, 12, 8 }, { 110, 14, 8 }, { 60, 14, 8.5 } }
 local FURTHER = { 1, 1.25, 1.55, 1.9, 2.4 }
 
 -- so many places are enough to find one without a wall in front of it
@@ -458,6 +534,8 @@ function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boo
 	local order = if crowd then { { BEHIND }, { DRAWN, ROUND } } else { { DRAWN, ROUND } }
 	if scene.gate then
 		table.insert(order, 1, { GATE })
+	elseif #scene.air > 0 and not crowd then
+		table.insert(order, 1, { SIDE })
 	end
 	for _, lists in order do
 		for _, more in FURTHER do

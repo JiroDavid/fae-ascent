@@ -1,6 +1,9 @@
 -- the drawn finishers fit their entries: both bodies as long as the beats, nobody further from his root than he may be
+local fs = require("@lune/fs")
+
 local Clip = require("../src/shared/Rules/Clip")
 local FinisherMoves = require("../src/shared/Data/FinisherMoves")
+local FinisherShot = require("../src/shared/Rules/FinisherShot")
 local MobClip = require("../src/shared/Rules/MobClip")
 local MobRigIndex = require("../src/shared/Data/MobRigIndex")
 
@@ -23,6 +26,20 @@ local KINDS = {
 	boss = { "bramble_witch" },
 	giant = { "thorn_golem" },
 }
+
+local BLOCKS = { "Torso", "Head", "RA", "LA", "RL", "LL" }
+-- the races that are drawn for the six block body, name of the clip without its race -> clip
+local SIX: { [string]: { [string]: any } } = {}
+for _, file in fs.readDir("src/shared/Data") do
+	local race = string.match(file, "^Clips6(%a+)Finish%.luau$")
+	if race then
+		local own = {}
+		for name, clip in (require :: any)(`../src/shared/Data/Clips6{race}Finish`) do
+			own[string.match(name, "finish_.*$") :: string] = clip
+		end
+		SIX[string.lower(race)] = own
+	end
+end
 
 local function each(check)
 	for race, sizes in FinisherMoves.races do
@@ -60,6 +77,45 @@ return {
 					for joint in MobClip.decode(victim).joints do
 						assert(has[joint], `{race} {class} {kind}: no joint {joint}`)
 					end
+				end
+			end
+		end
+	end,
+	["the six block body has a clip for every size and for people, as long as the entry and with every block"] = function()
+		for race, clips in SIX do
+			for class, entry in FinisherMoves.races[race] do
+				local own = 0
+				for name, clip in clips do
+					if string.match(name, "^finish_(%a+)") == class then
+						own += 1
+						assert(not clip.loop and math.abs(clip.length - entry.beats.length) < 1e-3, `{race} {name}`)
+						for _, block in BLOCKS do
+							assert(clip.tracks[block], `{race} {name} {block}`)
+						end
+						assert(clip.tracks.RW, `{race} {name}`)
+					end
+				end
+				assert(own > 0 and clips[`finish_{class}`], `{race} {class}`)
+			end
+			assert(clips.finish_small_bandit, race)
+			local victim = CLIPS[race].small.victims.bandit
+			assert(victim, `{race}: people have no part`)
+			local has = {}
+			for _, joint in MobRigIndex.bandit.joints do
+				has[joint.name] = true
+			end
+			for joint in MobClip.decode(victim).joints do
+				assert(has[joint], `{race} bandit: no joint {joint}`)
+			end
+		end
+	end,
+	["six blocks start and end at the root, on their feet, and nothing goes far into the floor"] = function()
+		for race, clips in SIX do
+			for name, clip in clips do
+				for _, t in { 0, clip.length } do
+					local at = FinisherShot.six(clip, t, { 0, 3, 0, 0, 0, 0, 1 })
+					assert(math.abs(at.Torso[1]) < 1 and math.abs(at.Torso[3]) < 1.2, `{race} {name}`)
+					assert(math.abs(at.RL[2] - 1) < 0.9 and math.abs(at.LL[2] - 1) < 0.9, `{race} {name} {at.RL[2]}`)
 				end
 			end
 		end
