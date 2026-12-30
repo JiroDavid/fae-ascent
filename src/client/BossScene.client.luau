@@ -244,10 +244,11 @@ local function watchFall(now: Falling)
 		hall = { x = face.X, z = face.Z, past = if fight.closed then 1.2 - fight.closed.front else 2 }
 	end
 	local lens, view = camera.CFrame.Position, camera.ViewportSize
+	local high = BossEnd.row(now.kind).high or row.height
 	local places = BossLast.places({
 		body = { x = start.X, z = start.Z },
 		floor = floor,
-		high = row.height,
+		high = high,
 		wide = row.radius * 2,
 		player = { x = root.Position.X, z = root.Position.Z },
 		lens = { x = lens.X, z = lens.Z },
@@ -257,8 +258,8 @@ local function watchFall(now: Falling)
 		hall = hall,
 	})
 	local points = {
-		Vector3.new(start.X, floor + row.height * 0.3, start.Z),
-		Vector3.new(start.X, floor + row.height * 0.7, start.Z),
+		Vector3.new(start.X, floor + high * 0.3, start.Z),
+		Vector3.new(start.X, floor + high * 0.7, start.Z),
 		root.Position + Vector3.new(0, 1.5, 0),
 	}
 	local began, sinks = os.clock(), math.max(BossEnd.row(now.kind).down - (os.clock() - now.began), 0.6)

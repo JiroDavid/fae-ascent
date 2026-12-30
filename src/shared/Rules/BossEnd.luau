@@ -34,7 +34,8 @@ export type Style = {
 	layers: { Layer },
 }
 -- down: seconds into the clip of its death at which it has come down. begins: at which it starts to break up
-export type Row = { style: string, down: number, begins: number }
+-- high: how high it gets while it dies, for one that fights sitting
+export type Row = { style: string, down: number, begins: number, high: number? }
 
 BossEnd.STILL, BossEnd.BREAKS = 1.5, 2
 -- what flies off is in the air for this much longer
@@ -60,6 +61,7 @@ BossEnd.ROWS = {
 	thorn_golem_new = row("stone", 3, 4.6),
 	bramble_witch_new = row("roots", 2.25, 4.6),
 } :: { [string]: Row }
+BossEnd.ROWS.assayer.high = 27
 local OTHER = row("dust", 0.9)
 
 BossEnd.STYLES = {
