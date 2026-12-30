@@ -856,10 +856,11 @@ local LET_GO = 0.62
 
 local function stowing(body: Body, kind: string, loco: Loco?, held: string?, dt: number)
 	local slot = SLOTS[held or ""]
-	local speed = OUT
+	local speed, char = OUT, body.char
 	if not slot then
 		body.away = false
-	elseif kind == "cast" then
+	elseif kind == "cast" or (kind ~= "roll" and (char:GetAttribute("Attacking") or char:GetAttribute("Blocking"))) then
+		-- not every blow is a clip of this body: those of a jump and the held one come from the old one
 		body.away, body.calm, speed = false, REST, QUICK
 	elseif kind == "ground" and loco then
 		if loco.pace > 0.5 and loco.still < 0.5 then
