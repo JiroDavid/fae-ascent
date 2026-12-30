@@ -49,6 +49,11 @@ return {
 				assert(kit.moves[id] and not Moves[id].mana and not seen[id], id)
 				seen[id] = true
 			end
+			assert(#kit.air == 2 and Moves[kit.air[2]].dive, race)
+			for _, id in kit.air do
+				assert(kit.moves[id] and Moves[id].air and not Moves[id].mana and not seen[id], id)
+				seen[id] = true
+			end
 			for _, slot in Loadout.SLOTS do
 				local id = kit.slots[slot]
 				assert(id and kit.moves[id] and not seen[id], `{race} {slot}`)
@@ -60,14 +65,14 @@ return {
 				assert(seen[id] and string.sub(id, 1, #race + 1) == race .. "_", id)
 				assert(Moves[id].kit == race, id)
 			end
-			assert(count == #kit.combo + 5, race)
+			assert(count == #kit.combo + 7, race)
 			assert(Moves[kit.combo[#kit.combo]].finisher, `{race} has no finisher`)
 		end
 	end,
 	["skills cost cooldown, mana and stamina, and ultimates cost the most"] = function()
 		each(function(id, move, _, kit)
 			assert(move.cooldown > 0 and move.name, id)
-			if table.find(kit.combo, id) then
+			if table.find(kit.combo, id) or table.find(kit.air, id) then
 				return
 			end
 			assert(move.mana > 0 and move.stamina > 0 and move.about, id)
@@ -119,7 +124,10 @@ return {
 				for name in event do
 					assert(VERBS[name], `{id} event {i}: unknown {name}`)
 				end
-				assert(type(event.trail) ~= "string" or event.trail == "left" or event.trail == "right", `{id} event {i}`)
+				assert(
+					type(event.trail) ~= "string" or event.trail == "left" or event.trail == "right",
+					`{id} event {i}`
+				)
 				local moment = Clip.moment(event.at, Combat.hitTimes(id), clip and clip.marks, move)
 				assert(moment, `{id} event {i}: nothing is called {event.at}`)
 				moment += event.offset or 0
@@ -152,7 +160,7 @@ return {
 			-- the plain combo and the charged swing of the weapon are replaced
 			assert(not Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "1"), race)
 			assert(not Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "_charge"), race)
-			assert(Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "_air1"), race)
+			assert(not Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "_air1"), race)
 		end
 		local p = born("cindren")
 		assert(Loadout.kit("cindren", "training_daggers") == nil)

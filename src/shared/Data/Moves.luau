@@ -57,6 +57,8 @@ export type Move = {
 	charge: { number }?,
 	-- when an attack in the air starts to fall
 	dive: number?,
+	-- he hangs in the air while it lasts, or until dive
+	air: boolean?,
 	-- extra hits that follow on their own after the last swing
 	waves: number?,
 	-- a share of your own health, and a share of the damage dealt

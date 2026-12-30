@@ -14,6 +14,8 @@ export type Kit = {
 	-- the kit only works with this weapon type in hand, the signature one of the race
 	weapon: string,
 	combo: { string },
+	-- the two blows of a jump: one that hangs in the air and the fall after it
+	air: { string },
 	-- Q, E, R and C are skills, X is the ultimate
 	slots: { [string]: string },
 	-- how this race stands with the weapon, see Rules/Stance; the weapon's own way when left out.

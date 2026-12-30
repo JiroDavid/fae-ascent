@@ -59,6 +59,8 @@ export type Cast = {
 	root: BasePart,
 	mine: boolean,
 	clip: Clip.Clip?,
+	-- what the ribbons ask for the arms. A move only the block body has a clip of borrows one, its blade is looked up there
+	path: Clip.Clip?,
 	parts: { { swing: string, at: number, speed: number } },
 	part: number,
 	from: Rig.Pose?,
@@ -386,7 +388,7 @@ end
 local function fire(cast: Cast, beat: Beat)
 	local event, root = beat.event, cast.root
 	if event.trail ~= nil then
-		if cast.clip then
+		if cast.path then
 			ribbon(cast, event.trail, beat.at)
 		else
 			Casts.trail(cast.char, event.trail)
@@ -429,7 +431,7 @@ local function fire(cast: Cast, beat: Beat)
 		local run = effectsOf(race) and effectsOf(race)[event.fx]
 		if run then
 			local c = context(cast, beat.hit)
-			local behind = cast.clip ~= nil and not cast.rule.mana and TRACED[race] == true
+			local behind = cast.path ~= nil and not cast.rule.mana and TRACED[race] == true
 			-- its own thread, so a broken effect cannot stop the fight
 			task.spawn(function()
 				if behind then
@@ -539,6 +541,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		root = root,
 		mine = options.mine == true,
 		clip = clip,
+		path = clip or if Body6.draws(char, rule.kit, rule.clip) then ClipIndex.get(rule.kit, "m1_1") else nil,
 		parts = parts,
 		part = 1,
 		from = options.from,
@@ -721,7 +724,7 @@ local function feed(
 	held: boolean,
 	before: CFrame
 )
-	local clip = cast.clip
+	local clip = cast.path
 	for i = #cast.cuts, 1, -1 do
 		local cut = cast.cuts[i]
 		for _, one in cut.ribbons do
@@ -821,6 +824,7 @@ function Casts.step(
 		end
 	else
 		out = swung(cast, rig, base, own)
+		Body6.cast(rig, cast.rule.kit, cast.rule.clip, cast.shown, own, under)
 	end
 	if not out then
 		return true

@@ -162,6 +162,11 @@ function Body6.has(name: string?): boolean
 	return name ~= nil and Clips6[name] ~= nil
 end
 
+-- whether this body has a clip of its own for a move of a kit
+function Body6.draws(char: Model, race: string?, name: string?): boolean
+	return char:GetAttribute("Body6") ~= nil and clipOf(race, name) ~= nil
+end
+
 -- whether this weapon is carried in a walk of its own
 function Body6.strolls(weaponType: string?): boolean
 	local own = OWN[weaponType or ""]

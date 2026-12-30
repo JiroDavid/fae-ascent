@@ -980,4 +980,12 @@ function cindren.sunbreak(c: Context)
 	end
 end
 
+---------------------------------------------------------------- the two blows of a jump
+
+-- in the air: once for every hit of it
+function cindren.air1(_c: Context) end
+
+-- the fall that ends on the ground
+function cindren.air2(_c: Context) end
+
 return cindren

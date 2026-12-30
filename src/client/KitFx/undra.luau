@@ -1400,4 +1400,12 @@ function undra.deluge(c: Context)
 	end
 end
 
+---------------------------------------------------------------- the two blows of a jump
+
+-- in the air: once for every hit of it
+function undra.air1(_c: Context) end
+
+-- the fall that ends on the ground
+function undra.air2(_c: Context) end
+
 return undra

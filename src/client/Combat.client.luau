@@ -184,6 +184,7 @@ for id, rule in Rules :: any do
 		-- a kit move draws itself, see Casts
 		Moves[poseName(id)] = {
 			kit = true,
+			air = rule.air,
 			rule = rule,
 			keys = { {} },
 			duration = rule.duration,
@@ -688,6 +689,19 @@ local function airborne(): boolean
 	return root ~= nil and hum ~= nil and hum.FloorMaterial == Enum.Material.Air and (drop(root) or math.huge) > 1.2
 end
 
+-- a blow of a jump holds him up, and the second one brings him down
+local function hanging(root: BasePart, move: any, t: number)
+	local v = root.AssemblyLinearVelocity
+	local dive = Rules[moveId(move.name)].dive
+	if not dive or t < dive then
+		root.AssemblyLinearVelocity = Vector3.new(v.X, math.clamp(v.Y, 2, 13), v.Z)
+	elseif t < move.hit then
+		-- fast enough to touch the ground together with the blow
+		current.fall = current.fall or math.clamp((drop(root) or 60) / (move.hit - t), 50, 260)
+		root.AssemblyLinearVelocity = Vector3.new(v.X, -current.fall, v.Z)
+	end
+end
+
 local function upcoming(): (string, number)
 	local names = Loadout.combo(raceNow(), held())
 	local i = (if os.clock() > comboUntil then 0 else combo) % #names + 1
@@ -709,7 +723,7 @@ local function attack()
 	end
 	queued = false
 	if airborne() then
-		local name = Weapon.air(held())[airUsed + 1]
+		local name = Loadout.air(raceNow(), held())[airUsed + 1]
 		if name and play(poseName(name)) then
 			airUsed += 1
 		end
@@ -1133,6 +1147,9 @@ local function frame(dt: number)
 	if cast then
 		local going = Casts.step(cast, rig, worn, if loco > 0 then base else nil, planted, dt)
 		elapsed, lastFight = cast.time, os.clock()
+		if move.air and cast.hold <= 0 and not cast.over then
+			hanging(root, move, cast.shown)
+		end
 		if elapsed >= current.free and char:GetAttribute("Burden") then
 			char:SetAttribute("Burden", nil)
 		end
@@ -1158,15 +1175,7 @@ local function frame(dt: number)
 		elapsed += dt * pace
 	end
 	if move.air and freeze <= 0 then
-		local v = root.AssemblyLinearVelocity
-		local dive = Rules[moveId(move.name)].dive
-		if not dive or elapsed < dive then
-			root.AssemblyLinearVelocity = Vector3.new(v.X, math.clamp(v.Y, 2, 13), v.Z)
-		elseif elapsed < move.hit then
-			-- fast enough to touch the ground together with the blow
-			current.fall = current.fall or math.clamp((drop(root) or 60) / (move.hit - elapsed), 50, 260)
-			root.AssemblyLinearVelocity = Vector3.new(v.X, -current.fall, v.Z)
-		end
+		hanging(root, move, elapsed)
 	end
 	-- the weapon swing that is playing now, a plain attack only has the one
 	local coming = current.parts[current.part + 1]

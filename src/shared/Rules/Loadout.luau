@@ -40,6 +40,12 @@ function Loadout.combo(race: string?, weaponId: string): { string }
 	return if kit then kit.combo else Weapon.combo(weaponId)
 end
 
+-- the two attacks of a jump
+function Loadout.air(race: string?, weaponId: string): { string }
+	local kit = Loadout.kit(race, weaponId)
+	return if kit then kit.air else Weapon.air(weaponId)
+end
+
 function Loadout.moveOn(race: string?, weaponId: string, skills: SkillTree.State, slot: string, level: number?): string?
 	local kit = Loadout.kit(race, weaponId)
 	if kit then
@@ -51,7 +57,7 @@ end
 -- everything a request may ask for: the combo, the air attacks, the keys and (without a kit) the charged swing
 function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State, id: string, level: number?): boolean
 	local kit = Loadout.kit(race, weaponId)
-	if table.find(Weapon.air(weaponId), id) then
+	if table.find(Loadout.air(race, weaponId), id) then
 		return true
 	end
 	if kit then

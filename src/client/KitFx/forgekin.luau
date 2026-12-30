@@ -1535,4 +1535,12 @@ function forgekin.worldsplit(c: Context)
 	light(c, at.Position + UP * 3, HOT, 14, 0.5)
 end
 
+---------------------------------------------------------------- the two blows of a jump
+
+-- in the air: once for every hit of it
+function forgekin.air1(_c: Context) end
+
+-- the fall that ends on the ground
+function forgekin.air2(_c: Context) end
+
 return forgekin

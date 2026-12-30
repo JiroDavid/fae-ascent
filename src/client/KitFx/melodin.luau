@@ -1364,4 +1364,12 @@ function melodin.finale(c: Context)
 	end)
 end
 
+---------------------------------------------------------------- the two blows of a jump
+
+-- in the air: once for every hit of it
+function melodin.air1(_c: Context) end
+
+-- the fall that ends on the ground
+function melodin.air2(_c: Context) end
+
 return melodin

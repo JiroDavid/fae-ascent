@@ -1513,4 +1513,12 @@ function noxling.black(c: Context)
 	end
 end
 
+---------------------------------------------------------------- the two blows of a jump
+
+-- in the air: once for every hit of it
+function noxling.air1(_c: Context) end
+
+-- the fall that ends on the ground
+function noxling.air2(_c: Context) end
+
 return noxling
