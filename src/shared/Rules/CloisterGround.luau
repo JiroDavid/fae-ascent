@@ -28,4 +28,10 @@ function CloisterGround.height(x: number, z: number, was: number): number
 	return was + (target - was) * weight
 end
 
+-- how full a 4 stud voxel with its underside at low is, for the ground to end at top. The engine draws the surface
+-- 2 studs above what the filling adds up to (measured: 0.3 of a voxel stands 3.2 high)
+function CloisterGround.fill(top: number, low: number): number
+	return math.clamp((top - low - 2) / 4, 0, 1)
+end
+
 return CloisterGround

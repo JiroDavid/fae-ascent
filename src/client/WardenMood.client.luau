@@ -61,8 +61,10 @@ local function flame(part: BasePart)
 
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 70)
-	light.Range = 5 + size * 2
-	light.Brightness = 1.6
+	-- a place that has no other light says how far its fires carry
+	local reach = part:GetAttribute("Reach")
+	light.Range = reach or 5 + size * 2
+	light.Brightness = if reach then 2.2 else 1.6
 	light.Shadows = false
 	light.Parent = part
 end

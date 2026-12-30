@@ -247,6 +247,18 @@ return {
 			end
 		end
 	end,
+	["the levelled ground ends where it is asked to, under the flags"] = function()
+		for top = 76, 84, 0.4 do
+			local surface = 0
+			for low = 64, 92, 4 do
+				local fill = Ground.fill(top, low)
+				if fill > 0 then
+					surface = low + 2 + 4 * fill
+				end
+			end
+			assert(math.abs(surface - top) < 0.01, `{top} came out at {surface}`)
+		end
+	end,
 	["the middle of the court is clear"] = function()
 		local clear = Site.clear
 		for x = clear.x - clear.r, clear.x + clear.r, 2 do

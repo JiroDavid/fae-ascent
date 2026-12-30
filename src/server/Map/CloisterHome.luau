@@ -47,7 +47,7 @@ local function level()
 			end
 			local top = Ground.height(x, z, hit.Position.Y)
 			for j = 1, #materials[i] do
-				local fill = math.clamp((top - (low.Y + (j - 1) * 4)) / 4, 0, 1)
+				local fill = Ground.fill(top, low.Y + (j - 1) * 4)
 				occupancy[i][j][k] = fill
 				if fill == 0 then
 					materials[i][j][k] = Enum.Material.Air
@@ -63,6 +63,10 @@ end
 local function inside(x: number, z: number): boolean
 	local rect = Site.floor
 	if x > Site.terrace[1] - 2 and x < rect[2] + 2 and z > rect[3] - 2 and z < rect[4] + 2 then
+		return true
+	end
+	local road = Site.road
+	if x > road[1] and x < road[2] and z > road[3] and z < road[4] then
 		return true
 	end
 	return (x - Site.lair.x) ^ 2 + (z - Site.lair.z) ^ 2 < (Site.lair.r - 2) ^ 2
@@ -193,6 +197,7 @@ local function atmosphere(folder: Instance)
 			false
 		)
 		holder:SetAttribute("Size", row[4])
+		holder:SetAttribute("Reach", row[5])
 		CollectionService:AddTag(holder, "WardenFlame")
 	end
 	for _, row in Site.mist do

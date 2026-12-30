@@ -14,6 +14,8 @@ CloisterSite.COURT, CloisterSite.TERRACE, CloisterSite.LAIR = COURT, TERRACE, LA
 -- x0, x1, z0, z1
 CloisterSite.court = { -6750, -6706, 96, 152 }
 CloisterSite.floor = { -6764, -6702, 93, 155 }
+-- kept free of rocks and trees, so that the way in through the gate is open
+CloisterSite.road = { -6704, -6668, 112, 136 }
 CloisterSite.terrace = { -6786, -6762, 100, 148 }
 -- broad steps from the court up to the terrace: foot, head, z0, z1
 CloisterSite.stair = { -6750, -6762, 112, 136 }
@@ -47,7 +49,7 @@ CloisterSite.spawns = {
 	},
 	wendigo = {
 		{ -6728, LAIR, 172 },
-		{ -6730, LAIR, 188 },
+		{ -6740, LAIR, 191 },
 		{ -6750, LAIR, 165 },
 		{ -6738, LAIR, 178 },
 		{ -6757, LAIR, 171 },
@@ -120,12 +122,12 @@ CloisterSite.solids = {
 -- where a piece's own middle lies from the point it is placed by, at scale 1
 CloisterSite.pivot = { Gate = { 0, 0, -50 } } :: { [string]: { number } }
 
--- the flames: x, y, z, size (client/WardenMood)
+-- the flames: x, y, z, size, how far they light (client/WardenMood)
 CloisterSite.flames = {
-	{ -6777, TERRACE + 15, 109, 1.7 },
-	{ -6777, TERRACE + 15, 139, 1.7 },
-	{ -6709.5, COURT + 8.2, 111.5, 0.7 },
-	{ -6709.5, COURT + 8.2, 136.5, 0.7 },
+	{ -6777, TERRACE + 15, 109, 1.7, 30 },
+	{ -6777, TERRACE + 15, 139, 1.7, 30 },
+	{ -6709.5, COURT + 8.2, 111.5, 0.7, 17 },
+	{ -6709.5, COURT + 8.2, 136.5, 0.7, 17 },
 }
 -- low cool mist in the lair: x, y, z, size x, y, z
 CloisterSite.mist = { { -6754, LAIR + 1.5, 188, 40, 3, 34 } }
