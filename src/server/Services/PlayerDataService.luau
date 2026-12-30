@@ -9,6 +9,7 @@ local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
+local Book = require(ReplicatedStorage.Shared.Rules.Book)
 local Bounty = require(ReplicatedStorage.Shared.Rules.Bounty)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Graphics = require(ReplicatedStorage.Shared.Rules.Graphics)
@@ -84,6 +85,12 @@ function PlayerData.changed(player: Player)
 	-- a new day brings new bounties
 	if Features.Quests then
 		Bounty.refresh(character, os.time())
+	end
+	if Features.Book then
+		local reached = Book.sync(character)
+		if reached then
+			Net.event("BookNews"):FireClient(player, "reached", reached)
+		end
 	end
 	-- nothing is held while combat is out of the main game, the weapon stays in the save
 	local state, mark = saving[player], Precious.mark(account)

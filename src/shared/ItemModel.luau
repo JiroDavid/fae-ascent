@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ItemMeshes = require(script.Parent.Data.ItemMeshes)
 local Items = require(script.Parent.Data.Items)
 local Looks = require(script.Parent.Data.Looks)
+local Relics = require(script.Parent.Data.Relics)
 local WeaponMeshes = require(script.Parent.Data.WeaponMeshes)
 local HeldWeapons = require(script.Parent.Data.HeldWeapons)
 
@@ -114,8 +115,7 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 	return out
 end
 
--- offsets are from the hand that holds the piece; tier overrides the item's own (for previews)
-function ItemModel.build(id: string, tierOverride: string?): { Built }
+local function plainly(id: string, tierOverride: string?): { Built }
 	local item, look = Items[id], ItemModel.look(id)
 	local out: { Built } = {}
 	if not item or not look then
@@ -167,6 +167,66 @@ function ItemModel.build(id: string, tierOverride: string?): { Built }
 				* CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
 			table.insert(out, { part = part, offset = offset, left = hand or look.lefty == true or piece.left == true })
 		end
+	end
+	return out
+end
+
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+local function trinket(size: Vector3, colour: Color3, material: Enum.Material): Part
+	local part = Instance.new("Part")
+	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	part.Size, part.Color, part.Material = size, colour, material
+	return part
+end
+
+-- what makes a relic of a weapon: its own metal, two wraps round the grip and a charm at the end of it
+local function relic(out: { Built }, weaponType: string, look: Looks.Look, kind: string)
+	local own = Relics[kind]
+	for _, piece in out do
+		local part = piece.part
+		if part.Material == Enum.Material.Neon then
+			part.Color = if own.glow then rgb(own.glow) else rgb(own.charm)
+		else
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
+			part.Color = rgb(own.blade)
+			part.Material = (Enum.Material :: any)[own.material]
+		end
+	end
+	local width, length, middle = 0.3, 1.2, 0
+	for _, entry in WeaponMeshes[weaponType] or {} do
+		if entry.paint == "grip" then
+			width, length, middle = math.max(entry.size[1], entry.size[2]), entry.size[3], entry.at[3]
+		end
+	end
+	width = math.min(width, 0.42) + 0.05
+	local spread = math.min(length * 0.35, 0.42)
+	for _, hand in if look.both then { false, true } else { look.lefty == true } do
+		local function add(part: Part, offset: CFrame)
+			table.insert(out, { part = part, offset = GRIP * offset, left = hand })
+		end
+		for _, z in { middle - spread, middle + spread } do
+			local wrap = trinket(Vector3.new(0.14, width, width), rgb(own.grip), Enum.Material.Fabric)
+			wrap.Shape = Enum.PartType.Cylinder
+			add(wrap, CFrame.new(0, 0, z) * CFrame.Angles(0, math.rad(90), 0))
+		end
+		local foot = middle + math.min(length / 2, 1.1)
+		add(trinket(Vector3.new(0.04, 0.42, 0.04), rgb(own.grip), Enum.Material.Fabric), CFrame.new(0, -0.3, foot))
+		add(trinket(Vector3.new(0.14, 0.24, 0.14), rgb(own.charm), Enum.Material.Marble), CFrame.new(0, -0.6, foot))
+	end
+end
+
+-- offsets are from the hand that holds the piece; tier overrides the item's own (for previews and relics).
+-- worn: the relic (Data/Relics) this weapon carries
+function ItemModel.build(id: string, tierOverride: string?, worn: string?): { Built }
+	local out = plainly(id, tierOverride)
+	local item, look = Items[id], ItemModel.look(id)
+	if worn and Relics[worn] and item and item.weaponType and look then
+		relic(out, item.weaponType, look, worn)
 	end
 	return out
 end

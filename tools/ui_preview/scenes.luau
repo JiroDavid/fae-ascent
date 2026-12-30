@@ -270,6 +270,64 @@ end)
 screen("controls", "Menu", function(stage)
 	stage.tap("Controls")
 end)
+-- the Tally: its pages, a hunt at the side, and the slips
+local function hunting(p)
+	p.book.felled = { slime = 31, boar = 12, wolf = 12 }
+	p.book.found = { slime_gel = true, boar_tusk = true, wolf_pelt = true, training_greatsword = true }
+	p.book.misses = { wolf = 12 }
+	p.book.relics = { boar = 2, slime = 5 }
+	p.book.worn = "boar"
+	p.book.pin = "relic:wolf"
+	p.armour = ""
+end
+local TALLY = table.clone(ALL)
+table.insert(TALLY, "Book")
+for name, tab in { tally = "Creatures", tally_relics = "Relics", tally_weapons = "Weapons", tally_things = "Things" } do
+	scenes.list[name] = {
+		scripts = TALLY,
+		attributes = FIGHT,
+		act = function(stage)
+			send(stage, hunting)
+			kit(stage)
+			stage.press("Tally")
+			stage.wait(0.1)
+			stage.tap(tab)
+			stage.wait(0.1)
+		end,
+	}
+end
+for name, what in
+	{
+		hunt = false,
+		find = {},
+		page = {},
+		levelup = {},
+	} :: { [string]: any }
+do
+	scenes.list[name] = {
+		scripts = TALLY,
+		attributes = FIGHT,
+		act = function(stage)
+			send(stage, hunting)
+			kit(stage)
+			if not what then
+				return
+			elseif name == "find" then
+				stage
+					.remote("BookFind").OnClientEvent
+					:Fire(stage.workspace.Jiro.HumanoidRootPart.Position, "wolf", 1, 0.04, 13)
+			elseif name == "page" then
+				stage.remote("BookNews").OnClientEvent:Fire("page", "wolf")
+			else
+				send(stage, function(p)
+					hunting(p)
+					p.level += 1
+				end)
+			end
+			stage.wait(1.6)
+		end,
+	}
+end
 scenes.list.race = {
 	scripts = ALL,
 	act = function(stage)

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Data.Items)
 local Keepsakes = require(Shared.Data.Keepsakes)
+local Relics = require(game:GetService("ReplicatedStorage").Shared.Data.Relics)
 local KitData = require(Shared.Data.NpcKitData) :: any
 local Races = require(Shared.Data.Races)
 local ArmourDress = require(Shared.ArmourDress)
@@ -366,9 +367,10 @@ local function ribbon(view: ViewportFrame, id: string, hue: Color3)
 	end
 end
 
-local function weapon(view: ViewportFrame, id: string, hue: Color3?, turns: boolean?): Shot?
+local function weapon(view: ViewportFrame, id: string, hue: Color3?, turns: boolean?, worn: string?): Shot?
 	local item = Items[id]
-	for _, piece in ItemModel.build(id) do
+	local tier = if worn then Relics[worn].side else nil
+	for _, piece in ItemModel.build(id, tier, worn) do
 		-- the off hand sits beside the main one so both can be seen
 		local shift = CFrame.identity
 		if piece.left and item.weaponType == "sword_shield" then
@@ -379,7 +381,7 @@ local function weapon(view: ViewportFrame, id: string, hue: Color3?, turns: bool
 		end
 		piece.part.CFrame = shift * piece.offset
 		piece.part.Anchored = true
-		if hue and piece.part.Material == Enum.Material.Neon then
+		if hue and not worn and piece.part.Material == Enum.Material.Neon then
 			piece.part.Color = hue
 		end
 		piece.part.Parent = view
@@ -439,7 +441,7 @@ local function prop(view: ViewportFrame, id: string, turns: boolean?): Shot?
 	end)
 end
 
-return function(parent: Instance, id: string, props: { [string]: any }, turns: boolean?): ViewportFrame
+return function(parent: Instance, id: string, props: { [string]: any }, turns: boolean?, worn: string?): ViewportFrame
 	props.BackgroundTransparency = 1
 	props.Ambient = Color3.fromRGB(170, 170, 185)
 	props.LightColor = Color3.fromRGB(255, 246, 230)
@@ -451,7 +453,10 @@ return function(parent: Instance, id: string, props: { [string]: any }, turns: b
 		-- what looks at the eye is lit from the front
 		view.LightDirection = Vector3.new(0.5, -0.7, 1)
 	end
-	if item.kind == "outfit" then
+	if worn then
+		-- the relic in the form of the weapon that id names
+		shot = weapon(view, id, nil, turns, worn)
+	elseif item.kind == "outfit" then
 		shot = outfit(view, id)
 	elseif item.kind == "belt" then
 		shot = belt(view, id)

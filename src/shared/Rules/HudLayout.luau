@@ -20,6 +20,8 @@ export type Keys = {
 	-- the stones for what lasts on yourself, and the words of one of them
 	lasting: Box,
 	lastingTip: Box,
+	-- the Tally at the right edge: the hunt, and in its place a slip (client/Slips)
+	side: Box,
 }
 export type Shown = { boss: boolean?, step: boolean?, goal: boolean?, line: boolean? }
 export type Top = {
@@ -44,6 +46,8 @@ HudLayout.MAP = 156
 HudLayout.SWORD, HudLayout.SWORD_HIGH = 346, 44
 HudLayout.SKILLS = { w = 196, h = 128 }
 HudLayout.COMBO = { w = 130, h = 74 }
+-- the box of the hunt and of a slip
+HudLayout.SIDE = { w = 260, h = 80 }
 -- one stone of client/Lasting, and how far the next one stands from it
 HudLayout.LASTING, HudLayout.LASTING_STEP, HudLayout.LASTING_MOST = 34, 44, 6
 -- the lines at the top: heights in the lowest window and with all the room they want
@@ -111,7 +115,16 @@ function HudLayout.keys(wide: number, tall: number): Keys
 		w = HudLayout.LASTING_STEP * HudLayout.LASTING_MOST * scale,
 		h = stone,
 	}
+	-- under the deepest the lines at the top can reach, and narrow enough to leave the middle third alone
+	local sideWide = math.min(HudLayout.SIDE.w * scale, wide / 3 - SIDE - 4)
+	local column = {
+		x = wide - SIDE - sideWide,
+		y = between(140, 184, math.clamp((tall - 480) / 280, 0, 1)),
+		w = sideWide,
+		h = HudLayout.SIDE.h * scale,
+	}
 	return {
+		side = column,
 		scale = scale,
 		map = map,
 		place = place,

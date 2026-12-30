@@ -29,6 +29,8 @@ local Theme = {
 	accent = rgb(172, 72, 44),
 	gold = rgb(216, 166, 73),
 	good = rgb(47, 107, 69),
+	-- the seal of the Tally's slips
+	wax = rgb(38, 116, 112),
 	health = rgb(134, 182, 74),
 	mana = rgb(108, 178, 226),
 	stamina = rgb(222, 172, 78),

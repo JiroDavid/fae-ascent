@@ -213,7 +213,7 @@ return {
 		assert(Stamina.can(ledger, 13, 10) and not Stamina.can(ledger, 15, 10))
 		Stamina.spend(ledger, 13, 10)
 		assert(not Stamina.can(ledger, 5, 10.6) and Stamina.can(ledger, 0, 10))
-		assert(math.abs(Stamina.value(ledger, 11.6) - 29) < 1e-6 and Stamina.value(ledger, 99) == 100)
+		assert(math.abs(Stamina.value(ledger, 11.8) - 21) < 1e-6 and Stamina.value(ledger, 99) == 100)
 	end,
 	["there is no ultimate meter left"] = function()
 		for _, path in

@@ -23,9 +23,13 @@ export type Row = {
 	answer: { word: string, left: number, fresh: boolean }?,
 	glyph: string?,
 	item: string?,
+	-- draws its own picture where an item's would be
+	picture: ((Frame) -> ())?,
 	-- 0 to 1, drawn as a blade under the words
 	progress: number?,
 	button: string?,
+	-- an outline in the page's ink instead of the filled red
+	quiet: boolean?,
 	-- no action means the button is flat and says why
 	act: (() -> ())?,
 	faded: boolean?,
@@ -110,7 +114,7 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 	local wide = (list:GetAttribute("Wide") or 620) :: number
 	-- an open row shows its picture large, on a phone a little less so
 	local well = if open and row.item then (if Theme.small() then 104 else 150) else 54
-	local left = if row.item then well + 12 elseif row.glyph then 58 else 14
+	local left = if row.item or row.picture then well + 12 elseif row.glyph then 58 else 14
 	local right = if row.button then 132 else 10
 	local room = wide - left - right
 	-- what it costs must always be readable, the story behind it only once somebody asks
@@ -135,7 +139,7 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 	}, list)
 	Theme.round(box, Theme.CARD)
 	Theme.border(box, if open then Theme.accent else Theme.line, if open then 2 else 1)
-	if row.item then
+	if row.item or row.picture then
 		local stage = make("Frame", {
 			BackgroundColor3 = Theme.well,
 			BorderSizePixel = 0,
@@ -144,8 +148,13 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 			Size = UDim2.new(0, well - 4, 1, -10),
 		}, box)
 		Theme.round(stage, Theme.PICTURE)
-		local picture = ItemPicture(stage, row.item, { Size = UDim2.fromScale(1, 1) }, open)
-		if answer and answer.fresh and not Theme.calm() then
+		local picture: GuiObject? = nil
+		if row.item then
+			picture = ItemPicture(stage, row.item, { Size = UDim2.fromScale(1, 1) }, open)
+		elseif row.picture then
+			row.picture(stage)
+		end
+		if picture and answer and answer.fresh and not Theme.calm() then
 			picture.Position = UDim2.fromOffset(0, 12)
 			Theme.tween(picture, JUMP, { Position = UDim2.new() })
 		end
@@ -256,7 +265,7 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 		end
 	end
 	if row.button then
-		local b = Theme.button(box, "go", {
+		local b = Theme.button(box, if row.quiet then "plain" else "go", {
 			Name = row.button,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -12, 0.5, 0),
@@ -264,7 +273,11 @@ function Rows.add(list: ScrollingFrame, order: number, row: Row): Frame
 			Text = row.button,
 			TextSize = 16,
 		})
-		Theme.enable(b, row.act ~= nil)
+		if row.quiet then
+			(b:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = Theme.ink
+		else
+			Theme.enable(b, row.act ~= nil)
+		end
 		-- it says what happened, and can be pressed again all the while
 		if answer then
 			local colour, ink = b.BackgroundColor3, b.TextColor3

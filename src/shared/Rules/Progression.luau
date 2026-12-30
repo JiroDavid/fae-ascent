@@ -14,6 +14,18 @@ export type Bounties = {
 	done: { [string]: boolean },
 }
 
+-- the Tally, see Rules/Book
+export type Book = {
+	felled: { [string]: number },
+	found: { [string]: boolean },
+	-- defeats of a kind since its rare prize last came
+	misses: { [string]: number },
+	-- the thing that is hunted, empty for none
+	pin: string,
+	relics: { [string]: number },
+	worn: string,
+}
+
 export type Profile = {
 	version: number,
 	level: number,
@@ -38,6 +50,7 @@ export type Profile = {
 	look: { outfit: string, hair: string, belt: string, temper: string },
 	-- the drink that still works and for how many enemies, see Rules/Boon
 	boon: { id: string, left: number }?,
+	book: Book,
 }
 
 export type Account = {
@@ -76,6 +89,7 @@ function Progression.newProfile(): Profile
 		attributes = { strength = 0, vitality = 0, spirit = 0 },
 		bounties = { day = 0, week = 0, active = {}, done = {} },
 		look = { outfit = "", hair = "", belt = "", temper = "" },
+		book = { felled = {}, found = {}, misses = {}, pin = "", relics = {}, worn = "" },
 	}
 end
 

@@ -174,6 +174,38 @@ on again after everything is learned starts over. Whoever already had a level or
   the zoom at which its names can be read. `tests/treeview.spec.luau` walks through the sizes.
 - `SkillBar`, `BossBar`, `FerryMenu`, `IslandMap`: how to use each stands in its first lines.
 
+## The Tally (lab only, `Features.Book`)
+
+On in the lab, in the main game with `CombatMode` and `BookMode`. Rules `Rules/Book` and `Rules/Relic`, the relics
+`Data/Relics`, server `Services/BookService` and `Services/RelicService`, screen `client/Book.client` (window on 6, the
+hunt at the right edge) and `client/Slips`.
+
+- A slip is a small sheet with a wax seal: level, new skill, relic, new page, finished hunt. It waits in the queue of
+  `TopLine` and never comes within 4 s of your own blow, while something struck you, or over a window.
+- A relic is felt first (one soft shaft of light over the body, one sound), then its slip shows the weapon turning.
+  Common drops stay as they were.
+- Buttons in the list are quiet (an outline in the page's ink); only what is pinned is filled red.
+- An enemy never met gets no button, only the place. A relic never found is `???` and a black shape.
+- For filming in the lab: `workspace:SetAttribute("LabPrize", true)` on the server makes the next relic certain.
+
+### Relics
+
+One per enemy, in the form of whatever weapon is in the hand, so its strength is that weapon's and it grows with the
+player. The same enemy gives it again for rank 2 to 5; only the trait grows. Iron relics hit plain, fae ones carry the
+element of the race. Traits answer to plain and charged blows, blocks and defeats, never to skills.
+
+| Enemy | Relic | Hits | Trait, rank 1 to 5 |
+|---|---|---|---|
+| Slime | Dewglass | element | a defeat restores 2 to 4% health |
+| Bristle Boar | Tuskwall | plain | closing and charged blows push 2 to 4 studs further |
+| Briar Spitter | Briar Needle | plain | first blow on an unhurt enemy slows it 15 to 30% for 2 s |
+| Ridge Wolf | Ridgefang | plain | every third blow in a row bleeds 12 to 24% of it over 3 s |
+| Oni Warrior | Redhorn | plain | closing and charged blows: the enemy deals 6 to 10% less for 4 s |
+| Wild Wendigo | Hollow Antler | element | closing blows: the enemy takes 4 to 8% more for 4 s |
+| Road Bandit | Tollkeeper | plain | a defeat gives 8 to 16% speed for 4 s |
+| Bramble Witch | Thornkiss | element | perfect block roots 0.5 to 0.8 s, once every 6 s per enemy |
+| Thorn Golem | Heartroot | plain | perfect block gives 8 to 16% armour for 3 s |
+
 ## Testing in Studio
 
 "Test" beside Roblox's buttons in the top bar unfolds the race swap (N) and the full skill tree (P). It starts folded and is

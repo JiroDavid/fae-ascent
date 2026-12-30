@@ -57,7 +57,12 @@ export type Moment = {
 	seconds: number?,
 	began: (() -> ())?,
 	ended: (() -> ())?,
+	-- drawn at the side (client/Slips): the lines at the top stay, and it may be drawn again after `held`
+	aside: boolean?,
+	held: (() -> boolean)?,
 }
+-- client/Slips takes the level and the skill to the side with this
+TopLine.dress = nil :: ((Moment) -> Moment)?
 local waiting: { Moment } = {}
 local current: Moment? = nil
 local running = false
@@ -215,7 +220,9 @@ end
 
 -- nobody would see it now: a scene has the screen, a phone keeps the blade of the boss there, and the card waits for it
 local function held(one: Moment): boolean
-	return ScreenClear.busy() or (fighting and (one.kind == "card" or Theme.phone()))
+	return ScreenClear.busy()
+		or (fighting and (one.kind == "card" or Theme.phone()))
+		or (one.held ~= nil and one.held())
 end
 
 -- a card that cannot be drawn must not silence the line for good
@@ -239,7 +246,7 @@ local function present(one: Moment)
 	if one.text then
 		lineText.Text, lineText.TextColor3 = one.text, one.colour or Theme.white
 		showing = true
-	else
+	elseif not one.aside then
 		carded = true
 	end
 	arrange()
@@ -259,7 +266,7 @@ local function present(one: Moment)
 			break
 		elseif one.kind ~= "card" and held(one) then
 			-- it goes on when it can be read again
-			one.seconds, one.began = math.max(left, Moments.REST), nil
+			one.seconds, one.began = math.max(left, Moments.REST), if one.aside then one.began else nil
 			again(one)
 			break
 		end
@@ -294,7 +301,8 @@ end
 
 -- one at a time, in the order of Rules/Moments
 function TopLine.moment(one: Moment)
-	Moments.add(waiting, one)
+	local dress = TopLine.dress
+	Moments.add(waiting, if dress then dress(one) else one)
 	if not running then
 		running = true
 		task.spawn(run)

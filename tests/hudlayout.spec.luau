@@ -38,6 +38,7 @@ local function pieces(wide: number, tall: number, shown)
 		skills = keys.skills,
 		combo = keys.combo,
 		lasting = keys.lasting,
+		side = keys.side,
 		lastingTip = keys.lastingTip,
 		boss = top.boss,
 		step = top.step,

@@ -471,7 +471,7 @@ function Screens.toggle(window: GuiObject)
 end
 
 -- the windows the shoulder buttons step through, in the order of the runes at the top
-local STOPS = { "Bag", "Attributes", "Skills", "Quests", "Map", "Menu" }
+local STOPS = { "Bag", "Attributes", "Skills", "Quests", "Tally", "Map", "Menu" }
 local stops: { [string]: GuiObject } = {}
 function Screens.stop(name: string, window: GuiObject)
 	stops[name] = window

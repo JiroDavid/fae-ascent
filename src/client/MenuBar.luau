@@ -9,7 +9,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
 
 local make = Theme.make
-local ORDER = { Bag = 1, Attributes = 2, Skills = 3, Quests = 4, Map = 5, Menu = 6 }
+local ORDER = { Bag = 1, Attributes = 2, Skills = 3, Quests = 4, Tally = 5, Map = 6, Menu = 7 }
 
 local gui = Theme.screen("MenuBar", 3, { ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets })
 local row = make("Frame", {
