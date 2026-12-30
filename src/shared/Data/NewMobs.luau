@@ -4,11 +4,27 @@
 local NewMobs = {}
 
 -- the new kind lives where the old one did
-NewMobs.replaces = { bristle_boar = "boar" } :: { [string]: string }
+NewMobs.replaces = {
+	bristle_boar = "boar",
+	ridge_wolf = "wolf",
+	briar_lurker = "spitter",
+	thorn_golem_new = "thorn_golem",
+	mire_slime = "slime",
+	cloister_oni = "oni",
+} :: { [string]: string }
+
+-- and every so many of those points go to a bigger one of the same kind
+NewMobs.larger = { mire_slime_big = { of = "mire_slime", every = 3 } } :: { [string]: { of: string, every: number } }
 
 -- a defeat of the first also counts as one of the second: quests, bounties, the Tally, its relic and skill trials
 NewMobs.counts = {
 	bristle_boar = "boar",
+	ridge_wolf = "wolf",
+	briar_lurker = "spitter",
+	thorn_golem_new = "thorn_golem",
+	mire_slime = "slime",
+	mire_slime_big = "slime",
+	cloister_oni = "oni",
 	road_cutter = "bandit",
 	road_bowman = "bandit",
 	band_captain = "bandit",
@@ -42,6 +58,9 @@ function NewMobs.apply(areas: { [string]: any }, hunts: { [string]: string })
 	for new, old in NewMobs.replaces do
 		hunts[new] = hunts[old]
 	end
+	for big, row in NewMobs.larger do
+		hunts[big] = hunts[row.of]
+	end
 	for _, camp in NewMobs.camps do
 		for kind in camp.men do
 			hunts[kind], hunts[NewMobs.counts[kind]] = "toll", "toll"
@@ -54,6 +73,13 @@ function NewMobs.spawns(spawns: { [string]: { { number } } }): { [string]: { { n
 	local out = table.clone(spawns)
 	for new, old in NewMobs.replaces do
 		out[new], out[old] = out[old], nil
+	end
+	for big, row in NewMobs.larger do
+		local small, large = {}, {}
+		for i, point in out[row.of] do
+			table.insert(if i % row.every == 0 then large else small, point)
+		end
+		out[row.of], out[big] = small, large
 	end
 	return out
 end

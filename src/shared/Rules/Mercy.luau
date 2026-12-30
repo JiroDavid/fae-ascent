@@ -3,6 +3,7 @@
 -- by the keeper of the camp: more power and less hurt with every fall, until the hunt is done. It counts against the
 -- enemies of that hunt and nobody else. Stats counts it in
 local Map = require("../Data/MapLayout")
+local NewMobs = require("../Data/NewMobs")
 local Quests = require("../Data/Quests")
 local Progression = require("./Progression")
 
@@ -40,9 +41,10 @@ end
 -- kind: only the knots that count against this enemy
 function Mercy.knots(p: Progression.Profile, kind: string?): number
 	local most = 0
+	local hunted = if kind then NewMobs.counts[kind] or kind else nil
 	for id, count in p.quests.falls or {} do
 		local quest = hunting(p, id)
-		if quest and (kind == nil or quest.targets[kind]) then
+		if quest and (hunted == nil or quest.targets[hunted]) then
 			most = math.max(most, count - Mercy.FREE)
 		end
 	end

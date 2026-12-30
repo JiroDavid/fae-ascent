@@ -252,6 +252,10 @@ HomeLife.homes = {
 } :: { [string]: Home }
 -- takes the place of the old boar, on the same clips
 HomeLife.homes.bristle_boar = HomeLife.homes.boar
+HomeLife.homes.mire_slime = HomeLife.homes.slime
+HomeLife.homes.cloister_oni = HomeLife.homes.oni
+HomeLife.homes.ridge_wolf = HomeLife.homes.wolf
+HomeLife.homes.briar_lurker = HomeLife.homes.spitter
 
 -- in these it lies on the ground or has its nose in it, so the body leans with the slope
 HomeLife.slope = {

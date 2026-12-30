@@ -43,7 +43,7 @@ local Creatures: { [string]: Creature } = {
 		stand = 7.0,
 		model = 124170872663230,
 		maps = {
-			color = 116322281087013,
+			color = 95967506865686,
 			normal = 128969211730988,
 			roughness = 133397932957823,
 			metalness = 127856285869078,
@@ -81,7 +81,7 @@ local Creatures: { [string]: Creature } = {
 		stand = 3.0666,
 		model = 129094688345441,
 		maps = {
-			color = 125552485525231,
+			color = 98152510594795,
 			normal = 83626424541314,
 			roughness = 83246544280901,
 			metalness = 139665889737788,
@@ -298,11 +298,57 @@ local Creatures: { [string]: Creature } = {
 		stand = 5.06,
 		model = 109284598306371,
 		maps = {
-			color = 76055090037501,
+			color = 116966098086293,
 			normal = 138281895378049,
 			roughness = 133044546792822,
 			metalness = 99981122125165,
 			glow = 121354802998167,
+		},
+	},
+	thorn_golem_new = {
+		name = "Thorn Golem",
+		stand = 4.9,
+		model = 75235694460525,
+		maps = {
+			color = 100644509421419,
+			normal = 88605778631084,
+			roughness = 110959200056033,
+			metalness = 139628658128731,
+			glow = 97122682846773,
+		},
+	},
+	mire_slime = {
+		name = "Mire Slime",
+		stand = 1.3,
+		model = 96781853938531,
+		maps = {
+			color = 97354755623605,
+			normal = 107108799045237,
+			roughness = 81171354557032,
+			metalness = 102214324067714,
+			glow = 89819757929547,
+		},
+	},
+	ridge_wolf = {
+		name = "Ridge Wolf",
+		stand = 2.3,
+		model = 79894873672005,
+		maps = {
+			color = 113552402907718,
+			normal = 132256775361829,
+			roughness = 90917592566549,
+			metalness = 98125623343138,
+		},
+	},
+	briar_lurker = {
+		name = "Briar Spitter",
+		stand = 2.5,
+		model = 70882059193331,
+		maps = {
+			color = 98131767210726,
+			normal = 133604757728020,
+			roughness = 72797774058888,
+			metalness = 129851414690793,
 		},
 	},
 }

@@ -33,8 +33,8 @@ local function builder()
 		part.Name = name
 		part.Parent = stash
 	end
-	local modules = { RedrootSample = Redroot, WardenSample = Warden }
-	local shared = {}
+	local modules = { RedrootSample = Redroot, WardenSample = Warden, Crowns = require("../src/shared/Rules/Crowns") }
+	local shared = { Rules = { Crowns = "Crowns" } }
 	function shared.WaitForChild(_, name)
 		return if modules[name] then name else shared
 	end

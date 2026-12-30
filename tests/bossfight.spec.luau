@@ -61,7 +61,18 @@ return {
 				local change = phase.change
 				if change then
 					local clip = MobClipIndex.get(kind, change.clip)
-					assert(clip and near(clip.length, change.time), `{kind} phase {i}`)
+					assert(clip and change.time <= 3, `{kind} phase {i}`)
+					local knots = change.knots
+					if knots then
+						-- it may leave out the ends of its clip, never run past them
+						assert(knots[1][1] == 0 and near(knots[#knots][1], change.time), `{kind} phase {i}`)
+						for k = 2, #knots do
+							assert(knots[k][1] > knots[k - 1][1] and knots[k][2] > knots[k - 1][2], `{kind} phase {i}`)
+						end
+						assert(knots[#knots][2] <= clip.length + 0.01, `{kind} phase {i}`)
+					else
+						assert(near(clip.length, change.time), `{kind} phase {i}`)
+					end
 				end
 			end
 		end

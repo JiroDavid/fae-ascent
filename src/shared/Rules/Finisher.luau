@@ -15,6 +15,8 @@ export type Beats = {
 	length: number,
 	-- what part of the damage lands when. The last one ends it
 	blows: { { at: number, part: number } },
+	-- seconds in which the hold is played when it is not seen in full
+	keep: number?,
 }
 
 -- studs between the two bodies' surfaces from which it may start, and how much height may lie between them
@@ -35,17 +37,23 @@ Finisher.REST = 3
 Finisher.KEEP = 0.15
 -- share of its full health that a kneeling enemy loses when it is not weak enough to die
 Finisher.HURTS, Finisher.BOSS = 0.5, 0.15
+-- races whose hold is a still picture against anything but a boss: it is played in so many seconds. Umbral drags his victim
+-- along in it, faster than this nobody sees that
+Finisher.QUICK =
+	{ cindren = 0.2, zephyrin = 0.2, felyn = 0.22, noxling = 0.2, terran = 0.2, umbral = 0.3 } :: { [string]: number }
 -- degrees the victim is turned, and degrees the attacker walks round it, before more is asked of the victim
 Finisher.TURN, Finisher.ROUND = 60, 60
 
 -- a boss this tall has to be climbed
 Finisher.GIANT = 12
+-- a tall person (the captain of the road band, 6.3) is still finished like a person
+Finisher.BIG = 6.6
 
 function Finisher.class(height: number, boss: boolean?): "small" | "big" | "boss" | "giant"
 	return if boss and height >= Finisher.GIANT
 		then "giant"
 		elseif boss then "boss"
-		elseif height >= 6 then "big"
+		elseif height >= Finisher.BIG then "big"
 		else "small"
 end
 
@@ -78,27 +86,34 @@ function Finisher.rested(broke: number?, now: number): boolean
 	return broke == nil or now - broke >= Finisher.REST
 end
 
--- how much of the clip the short version leaves out
-function Finisher.skipped(b: Beats, short: boolean): number
-	return if short then math.max(0, b.hold - b.contact - Finisher.KEEP) else 0
+-- seconds the hold is seen
+function Finisher.kept(b: Beats, short: boolean): number
+	local whole = b.hold - b.contact
+	return math.min(whole, if short then Finisher.KEEP else b.keep or whole)
 end
 
--- the moment of the clip t seconds in. The short version runs through the hold faster, so nothing jumps
+-- how much of the clip is left out
+function Finisher.skipped(b: Beats, short: boolean): number
+	return b.hold - b.contact - Finisher.kept(b, short)
+end
+
+-- the moment of the clip t seconds in. It runs through the hold faster, so nothing jumps
 function Finisher.clock(b: Beats, t: number, short: boolean): number
-	if not short or t <= b.contact then
+	local kept = Finisher.kept(b, short)
+	if t <= b.contact then
 		return t
-	elseif t < b.contact + Finisher.KEEP then
-		return b.contact + (t - b.contact) * (b.hold - b.contact) / Finisher.KEEP
+	elseif t < b.contact + kept then
+		return b.contact + (t - b.contact) * (b.hold - b.contact) / kept
 	end
 	return t + Finisher.skipped(b, short)
 end
 
 -- when a moment of the clip comes
 function Finisher.when(b: Beats, mark: number, short: boolean): number
-	if not short or mark <= b.contact then
+	if mark <= b.contact then
 		return mark
 	elseif mark < b.hold then
-		return b.contact + (mark - b.contact) * Finisher.KEEP / (b.hold - b.contact)
+		return b.contact + (mark - b.contact) * Finisher.kept(b, short) / (b.hold - b.contact)
 	end
 	return mark - Finisher.skipped(b, short)
 end

@@ -120,8 +120,11 @@ class Person:
     def __init__(self, host, kind, home, write, radius=1.1):
         for n in ("race", "size", "weapon", "gap", "beats"):
             setattr(self, n, getattr(host, n))
-        self.made, self.way = kind, None
+        self.made = kind
         self.far = radius + host.gap
+        # the game sends the attacker along the travel of the scene here too, further by the difference in radius
+        more = host.far - self.far
+        self.way = [(f, x, y, z + more) for f, x, y, z in host.way] if host.way else None
         self.home = move(0, 3, -self.far) * R.ry(R.pi)
         self.victim = clip6.Six("victim", "sword", self.beats["length"], home)
         write(self.victim, self.beats)

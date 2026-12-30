@@ -7,7 +7,9 @@
 | `src/shared/Data/FinisherClips/<race>.luau` | the drawn clips. Optional, picked up as soon as the file is there |
 | `src/shared/Data/Clips6<Race>Finish.luau` | the attacker on the six block body, drawn in `art/combat/r6/races6/<race>_finish.py`. Without it the block body plays the old clip |
 | `src/server/Services/FinisherService.luau` | allows it, holds the enemy, deals the damage, tells everybody close by |
-| `src/client/Finishers.luau` | prompt, way to the mark, both poses, sparks, camera |
+| `src/client/Finishers.luau` | prompt, way to the mark, both poses, camera, the dropped weapon |
+| `src/shared/Rules/FinisherMeet.luau` | what of each weapon strikes, where it meets the body, blows a frame or two beside the beat |
+| `src/client/FinisherFx.luau` | the blow in the one material of each race |
 
 ## Course of one
 
@@ -19,14 +21,17 @@
 4. Damage falls on `blows`. Only the last one kills. A kneeling enemy with more than 20% health loses half of its full
    health, a boss 15%.
 5. From `free` on walking, a roll or an attack takes over. An enemy that lives is let go there and gets up.
+   Flash, sound and your own number come when both bodies have been drawn at the blow, at the point where the drawn weapon
+   meets the drawn body. The loot comes out of the body 0.5 s after the last blow (`Finishers.loot`).
+   Against small and big enemies a race in `Finisher.QUICK` plays its hold in 0.2 to 0.3 s; bosses keep the whole hold.
 6. The fourth finisher within 20 s is the short version: the hold runs in 0.15 s and the tail is cut.
 
 ## Sizes
 
 | Entry | Enemies | Drawn with |
 |---|---|---|
-| `small` | lower than 6 studs: slime, boar, wolf, spitter | `slime`; the other three follow it (`beasts.py`) |
-| `big` | 6 studs and more: oni, wendigo | `oni`; the Wendigo does the same on its own bones |
+| `small` | lower than 6.6 studs (`Finisher.BIG`), so every person too: slime, boar, wolf, spitter | `slime`; the other three follow it (`beasts.py`) |
+| `big` | 6.6 studs and more: oni, wendigo | `oni`; the Wendigo does the same on its own bones |
 | `boss` | `boss = true` in `Mobs.luau` | `bramble_witch`, she ends on her knees |
 | `giant` | a boss 12 studs tall or more (`Finisher.GIANT`) | `thorn_golem`, on one knee with the gate ajar, he ends on it |
 
@@ -74,34 +79,34 @@ return {
 | Cindren big | 0.20 | 0.38 | 0.92 | 1.00 | 1.17 | 1.87 | 5.2 |
 | Cindren boss | 0.20 | 0.77 | 1.33 | 1.42 | 1.90 | 2.33 | 5.2, travels |
 | Cindren giant | 0.20 | 0.73 | 1.30 | 1.38 | 1.87 | 2.37 | 8.6, travels |
-| Forgekin small | 0.15 | 0.27 | 0.73 | 0.80 | 1.03 | 1.53 | 4.3 |
-| Forgekin big | 0.18 | 0.30 | 0.83 | 0.88 | 1.17 | 1.83 | 5.0 |
-| Forgekin boss | 0.20 | 0.37 | 0.95 | 1.02 | 1.43 | 2.03 | 5.6 |
+| Forgekin small | 0.15 | 0.33 | 0.80 | 0.87 | 1.10 | 1.60 | 4.3 |
+| Forgekin big | 0.18 | 0.35 | 0.88 | 0.93 | 1.18 | 1.88 | 5.0 |
+| Forgekin boss | 0.20 | 0.50 | 1.08 | 1.15 | 1.57 | 2.17 | 5.6 |
 | Forgekin giant | 0.20 | 0.67 | 1.23 | 1.30 | 1.77 | 2.33 | 8.8, travels |
-| Umbral small | 0.12 | 0.22 | 0.70 | 0.75 | 0.97 | 1.43 | 4.1, travels |
-| Umbral big | 0.13 | 0.32 | 0.83 | 0.90 | 1.15 | 1.73 | 4.4, travels |
+| Umbral small | 0.12 | 0.35 | 0.83 | 0.88 | 1.10 | 1.57 | 4.1, travels |
+| Umbral big | 0.13 | 0.42 | 0.93 | 1.00 | 1.13 | 1.83 | 4.4, travels |
 | Umbral boss | 0.17 | 0.67 | 1.22 | 1.28 | 1.70 | 2.20 | 5.0, travels |
 | Umbral giant | 0.17 | 0.63 | 1.20 | 1.27 | 1.77 | 2.30 | 8.6, travels |
 | Zephyrin small | 0.15 | 0.28 | 0.75 | 0.80 | 1.07 | 1.53 | 4.3, travels |
 | Zephyrin big | 0.15 | 0.32 | 0.87 | 0.92 | 1.18 | 1.77 | 5.4, travels |
 | Zephyrin boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.43 | 2.03 | 6.2, travels |
 | Zephyrin giant | 0.20 | 0.47 | 1.05 | 1.12 | 1.60 | 2.20 | 10.4, travels |
-| Felyn small | 0.13 | 0.23 | 0.73 | 0.78 | 1.00 | 1.50 | 4.1, travels |
-| Felyn big | 0.15 | 0.30 | 0.88 | 0.95 | 1.22 | 1.80 | 5.6, travels |
-| Felyn boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.43 | 2.03 | 5.8, travels |
+| Felyn small | 0.13 | 0.37 | 0.87 | 0.92 | 1.13 | 1.63 | 4.1, travels |
+| Felyn big | 0.15 | 0.40 | 0.98 | 1.05 | 1.22 | 1.90 | 5.6, travels |
+| Felyn boss | 0.20 | 0.50 | 1.08 | 1.17 | 1.57 | 2.17 | 5.8, travels |
 | Felyn giant | 0.20 | 0.70 | 1.27 | 1.33 | 1.80 | 2.33 | 8.6, travels |
 | Undra small | 0.15 | 0.25 | 0.80 | 0.85 | 1.13 | 1.60 | 4.5, travels |
 | Undra big | 0.17 | 0.28 | 0.87 | 0.93 | 1.20 | 1.80 | 5.4, travels |
 | Undra boss | 0.20 | 0.37 | 0.97 | 1.03 | 1.47 | 2.10 | 5.8, travels |
-| Undra giant | 0.20 | 0.60 | 1.17 | 1.23 | 1.73 | 2.27 | 9.0, travels |
-| Noxling small | 0.15 | 0.25 | 0.77 | 0.83 | 1.12 | 1.60 | 4.8, travels |
-| Noxling big | 0.17 | 0.30 | 0.87 | 0.93 | 1.20 | 1.80 | 5.8, travels |
-| Noxling boss | 0.20 | 0.40 | 1.00 | 1.07 | 1.50 | 2.13 | 5.6, travels |
-| Noxling giant | 0.20 | 0.53 | 1.13 | 1.20 | 1.70 | 2.30 | 8.8, travels |
-| Melodin small | 0.13 | 0.23 | 0.80 | 0.85 | 1.10 | 1.60 | 5.1, travels |
-| Melodin big | 0.15 | 0.28 | 0.88 | 0.95 | 1.22 | 1.83 | 6.0, travels |
+| Undra giant | 0.20 | 0.63 | 1.17 | 1.23 | 1.73 | 2.27 | 9.0, travels |
+| Noxling small | 0.15 | 0.38 | 0.90 | 0.97 | 1.17 | 1.73 | 4.8, travels |
+| Noxling big | 0.17 | 0.40 | 0.97 | 1.03 | 1.22 | 1.90 | 5.8, travels |
+| Noxling boss | 0.20 | 0.53 | 1.13 | 1.20 | 1.63 | 2.27 | 5.6, travels |
+| Noxling giant | 0.20 | 0.63 | 1.22 | 1.30 | 1.80 | 2.40 | 8.8, travels |
+| Melodin small | 0.13 | 0.37 | 0.85 | 0.90 | 1.13 | 1.73 | 5.1, travels |
+| Melodin big | 0.15 | 0.38 | 0.93 | 1.00 | 1.20 | 1.83 | 6.0, travels |
 | Melodin boss | 0.20 | 0.40 | 1.00 | 1.07 | 1.50 | 2.17 | 7.4, travels |
-| Melodin giant | 0.20 | 0.67 | 1.23 | 1.30 | 1.80 | 2.40 | 9.2, travels |
+| Melodin giant | 0.20 | 0.67 | 1.18 | 1.30 | 1.80 | 2.40 | 9.2, travels |
 | Terran small | 0.13 | 0.27 | 0.78 | 0.85 | 1.13 | 1.60 | 4.0, travels |
 | Terran big | 0.15 | 0.25 | 0.83 | 0.90 | 1.17 | 1.77 | 4.8, travels |
 | Terran boss | 0.20 | 0.37 | 0.97 | 1.05 | 1.50 | 2.13 | 5.6, travels |
@@ -185,6 +190,8 @@ what the attacker does for it.
 `FinisherShot.list` tries drawn places and takes the first that is good. The lens stays 3.1 studs from both bodies, also in between
 (Undra swings hers round herself), and the enemy is seen from the blow to the end of the hold. The golem has places of
 his own (`GATE`), past the attacker and into the open gate: from the side his own trunk hides the heart.
+Both bodies are in the picture from head to foot and nothing stands before the wound; who strikes in passing (Umbral, Felyn) is
+seen from ahead (`AHEAD`). `tests/finishermeet.spec` measures the weapon against the body, `tests/finishershot.spec` the picture.
 Who jumps (root more than 1.2 up) is filmed from the side (`SIDE`) and from so far that his way through the air is in the picture.
 
 ## Another race

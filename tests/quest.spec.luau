@@ -90,7 +90,8 @@ return {
 				assert(Items[item], id)
 			end
 		end
-		assert(count == #Quest.ORDER, "a quest hangs beside the chain")
+		-- the one of Features.OpeningMode is in the other order (tests/opening.spec)
+		assert(count - 1 == #Quest.ORDER, "a quest hangs beside the chain")
 	end,
 	["a hunt for something that does not exist yet is not offered"] = function()
 		local p = Progression.newProfile()

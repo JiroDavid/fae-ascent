@@ -20,6 +20,7 @@ local Loot = require(Shared.Data.Loot)
 local Orbs = require(Shared.Rules.Orbs)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local Finishers = require(script.Parent:WaitForChild("Finishers"))
 
 type Kind = "health" | "mana" | "xp"
 -- item: what is in the bag, the others are lights worth so many pieces of their kind
@@ -241,7 +242,7 @@ local function absorb(orb: Orb, root: BasePart)
 end
 
 -- the server says what fell with the next profile, right after it said where
-type Fell = { at: Vector3, time: number }
+type Fell = { at: Vector3, time: number, show: (() -> Vector3)? }
 local fell: Fell? = nil
 local drops: { [string]: boolean } = {}
 for _, loot in Loot do
@@ -265,15 +266,30 @@ Net.event("ProfileChanged").OnClientEvent:Connect(function(data: { character: { 
 			more[id] = count - (before[id] or 0)
 		end
 	end
-	for i, id in new do
-		spawnItem(from.at, id, (i - (#new + 1) / 2) * 0.6, 3 + i)
+	local function all(at: Vector3)
+		for i, id in new do
+			spawnItem(at, id, (i - (#new + 1) / 2) * 0.6, 3 + i)
+		end
+	end
+	local show = from.show
+	if show then
+		task.spawn(function()
+			all(show())
+		end)
+	else
+		all(from.at)
 	end
 end)
 
 Net.event("XpFx").OnClientEvent
 	:Connect(function(position: Vector3, xp: number, drop: number, health: number, mana: number)
-		fell = { at = position, time = os.clock() }
+		-- after a finisher it waits for the end of the picture and comes out of the body where that is drawn
+		local show = Finishers.loot(position)
+		fell = { at = position, time = os.clock(), show = show }
 		xpOf[drop] = xp
+		if show then
+			position = show()
+		end
 		spawnLight(position, "xp", 1, drop, 0, 2)
 		if health > 0 then
 			spawnLight(position, "health", health, drop, -1, 0)

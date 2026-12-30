@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HudLayout = require(Shared.Rules.HudLayout)
 local Moments = require(Shared.Rules.Moments)
+local BossFall = require(script.Parent:WaitForChild("BossFall"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -222,6 +223,7 @@ end
 -- nobody would see it now: a scene has the screen, a phone keeps the blade of the boss there, and the card waits for it
 local function held(one: Moment): boolean
 	return ScreenClear.busy()
+		or BossFall.busy()
 		or (fighting and (one.kind == "card" or Theme.phone()))
 		or (one.held ~= nil and one.held())
 end

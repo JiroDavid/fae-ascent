@@ -6,6 +6,7 @@ local Drinks = require("../src/shared/Data/Drinks")
 local Engine = require("./fake/engine")
 local Funnel = require("../src/shared/Data/Funnel")
 local Mobs = require("../src/shared/Data/Mobs")
+local NewMobs = require("../src/shared/Data/NewMobs")
 local Items = require("../src/shared/Data/Items")
 local Quests = require("../src/shared/Data/Quests")
 local Races = require("../src/shared/Data/Races")
@@ -245,7 +246,7 @@ return {
 		for _, set in { Mobs, Quests, Bounties } do
 			for id, one in set do
 				-- one that pays nothing is never named
-				if (one :: any).coins ~= 0 then
+				if (one :: any).coins ~= 0 and not NewMobs.replaces[id] then
 					skus[if (one :: any).fight then "boss" else id] = true
 				end
 			end

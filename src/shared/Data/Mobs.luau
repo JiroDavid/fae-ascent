@@ -25,6 +25,8 @@ export type Zones = {
 	count: number,
 	-- goes on hurting for this long after it burst, every half a second
 	stay: number?,
+	-- what comes out of the ground there (Rules/Hazard.GROUNDS)
+	ground: string,
 }
 
 export type Attack = {
@@ -1383,7 +1385,7 @@ local Mobs: { [string]: Mob } = {
 				damage = 1,
 				blow = "light",
 				shape = { kind = "circle", ahead = 0, radius = 5 },
-				zones = { at = "players", radius = 5, warn = 0.9, count = 1 },
+				zones = { at = "players", radius = 5, warn = 0.9, count = 1, ground = "thorn" },
 				weight = 3,
 			},
 			thicket = {
@@ -1398,7 +1400,7 @@ local Mobs: { [string]: Mob } = {
 				damage = 0.9,
 				blow = "light",
 				shape = { kind = "circle", ahead = 0, radius = 6.5 },
-				zones = { at = "arena", radius = 6.5, warn = 1.3, count = 12, stay = 7 },
+				zones = { at = "arena", radius = 6.5, warn = 1.3, count = 12, stay = 7, ground = "thorn" },
 				weight = 3,
 			},
 		},
@@ -1678,6 +1680,53 @@ local redCharge = table.clone(Mobs.redroot_boar.attacks.charge)
 redCharge.guard = "break"
 Mobs.redroot_boar.attacks.charge = redCharge
 
+-- the golem built again (art/mobs/thorn_golem_new.py): the same fight on the new body
+local newGolem = table.clone(Mobs.thorn_golem)
+newGolem.stand, newGolem.height = 4.9, 15
+Mobs.thorn_golem_new = newGolem
+
+-- the slime built again (art/mobs/mire_slime.py): the old one's life and blows, and it spits. The clips are timed to
+-- these rows, the flat slam is the old quake
+local function mireSlime(name: string, stand: number, radius: number, height: number): Mob
+	local mob: any = table.clone(Mobs.slime)
+	mob.name, mob.stand, mob.radius, mob.height = name, stand, radius, height
+	mob.attacks = {
+		bump = Mobs.slime.attacks.bump,
+		pounce = Mobs.slime.attacks.pounce,
+		slam = Mobs.slime.attacks.quake,
+		spit = {
+			style = "ranged",
+			from = 9,
+			to = 22,
+			track = 0.55,
+			release = 0.7,
+			hits = { 0.8 },
+			duration = 1.6,
+			cooldown = 8,
+			damage = 1,
+			blow = "light",
+			shape = { kind = "circle", ahead = 0, radius = 2 },
+			shot = { speed = 34, radius = 0.9, life = 1.3, drop = 24, lift = 0.2 },
+			weight = 1,
+		},
+	}
+	return mob
+end
+
+Mobs.mire_slime = mireSlime("Mire Slime", 0.78, 1.3, 1.7)
+Mobs.mire_slime_big = mireSlime("Great Mire Slime", 1.3, 2.1, 2.8)
+
+-- the oni built again (art/mobs/cloister_oni.py): the old one's life and blows, and a smash it holds back
+local newOni: any = table.clone(Mobs.oni)
+newOni.name, newOni.stand = "Cloister Oni", 3.6
+newOni.attacks = table.clone(newOni.attacks)
+local held = table.clone(newOni.attacks.slam)
+held.track, held.release, held.hits, held.duration, held.cooldown, held.weight = 1.2, 1.47, { 1.6 }, 2.9, 11, 1
+-- only the one smash throws
+held.knock = nil
+newOni.attacks.hold = held
+Mobs.cloister_oni = newOni
+
 -- The Assayer and the clerks it calls (Data/BossFights, docs/combat/ASSAYER.md)
 Mobs.assayer = BossFight.mob(BossFights.assayer, {
 	xp = 1100,
@@ -1764,5 +1813,35 @@ Mobs.slagback = BossFight.mob(BossFights.slagback, {
 	keep = 70,
 	leash = 80,
 })
+
+-- the wolf and the spitter built again (art/mobs/ridge_wolf.py, briar_lurker.py): the old numbers on the new bodies
+local ridge: any = table.clone(Mobs.wolf)
+ridge.stand = 2.3
+ridge.attacks = {
+	bite = Mobs.wolf.attacks.bite,
+	lunge = Mobs.wolf.attacks.lunge,
+	-- one snap, and the second while you answer the first
+	double = {
+		style = "melee",
+		from = 0,
+		to = 6,
+		track = 0.5,
+		-- a long crouch before it: answer the snap, not the crouch
+		release = 1.0,
+		hits = { 1.12, 1.85 },
+		duration = 2.5,
+		cooldown = 6,
+		damage = 0.75,
+		blow = "light",
+		shape = { kind = "cone", radius = 7, half = 55 },
+		travel = { from = 1.0, to = 1.12, distance = 4 },
+		weight = 2,
+	},
+}
+Mobs.ridge_wolf = ridge
+
+-- the clips of its spit and lash keep the spitter's timing, and the volley is the same clip at other speeds
+local lurker: any = table.clone(Mobs.spitter)
+Mobs.briar_lurker = lurker
 
 return Mobs

@@ -12,6 +12,7 @@ local Net = require(Shared.Net)
 local Lessons = require(Shared.Rules.Lessons)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
+local BossFall = require(script.Parent:WaitForChild("BossFall"))
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
@@ -21,6 +22,7 @@ local AimMode: any = if Features.Combat then require(script.Parent:WaitForChild(
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local remote = Net.event(Lessons.REMOTE)
+local blocked = Net.event("Blocked")
 local FLAT = Vector3.new(1, 0, 1)
 
 -- studs: walked until it counts, and how near an enemy or a warning has to be
@@ -130,6 +132,12 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 			return { { glyph = "roll" } }, words
 		end
 		return keys({ "Movement", if pad then "Evade" else "Roll" }), words
+	elseif id == "parry" then
+		local words = "Red again: raise your guard just before it lands"
+		if on == "touch" then
+			return { { glyph = "shield" } }, words
+		end
+		return keys({ "Combat", "Block" }), words
 	elseif id == "skill" then
 		local key = firstSkill() or "Q"
 		if on == "touch" then
@@ -159,6 +167,7 @@ local DONE: { [string]: string } = {
 	skill = "Skill used",
 	aim = "Aimed attack",
 	finisher = "Finished",
+	parry = "Guarded",
 }
 
 ---------------------------------------------------------------- what is learned
@@ -202,6 +211,7 @@ end)
 local last: Vector3? = nil
 local rolledAt, rolledHealth = nil :: number?, 0
 local danger = false
+local warnings = 0
 
 local function enemies(from: Vector3): (number, boolean)
 	local folder = workspace:FindFirstChild("Mobs")
@@ -284,7 +294,15 @@ local function look(dt: number, char: Model, root: BasePart, hum: Humanoid): { [
 	end
 
 	local nearest, ahead = enemies(at)
+	local before = danger
 	danger = warned(at)
+	-- the duel of the opening: the second red warning is for the guard, whether or not the first was rolled
+	local duel = player:GetAttribute("Opening") == "duel"
+	if not duel then
+		warnings = 0
+	elseif danger and not before then
+		warnings += 1
+	end
 	local rolled = rolledAt
 	if rolled and os.clock() - rolled > UNHURT then
 		rolledAt = nil
@@ -310,8 +328,17 @@ local function look(dt: number, char: Model, root: BasePart, hum: Humanoid): { [
 		matters.aim = false
 	end
 	matters.finisher = finishable()
+	if duel then
+		-- one line at a time and nothing else: attack, the roll, the guard
+		return { attack = matters.attack, roll = danger and warnings < 2, parry = danger and warnings >= 2 }
+	end
 	return matters
 end
+
+-- a blow taken on the guard, perfect or not
+blocked.OnClientEvent:Connect(function()
+	done("parry")
+end)
 
 local function watchAttack()
 	local owner = script.Parent:WaitForChild("Combat", 30)
@@ -353,7 +380,22 @@ RunService.Heartbeat:Connect(function(dt: number)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not on or player:GetAttribute("UIOpen") or not (char and root and root:IsA("BasePart") and hum) then
+	-- nothing over the gate shot of the opening or over a finisher
+	local filmed = player:GetAttribute("Opening") == "show" or (char ~= nil and char:GetAttribute("Finisher") == true)
+	if char and char:GetAttribute("Finisher") == true then
+		-- learned without its tick, which would be a line over the finisher
+		if on and not learned.finisher then
+			learned.finisher = true
+			remote:FireServer("finisher")
+		end
+	end
+	if
+		not on
+		or filmed
+		or BossFall.busy()
+		or player:GetAttribute("UIOpen")
+		or not (char and root and root:IsA("BasePart") and hum)
+	then
 		if shown then
 			shown = nil
 			TopLine.step(nil)
@@ -375,6 +417,14 @@ RunService.Heartbeat:Connect(function(dt: number)
 		end
 	end
 	local pick = Lessons.pick(learned, matters, shown, since)
+	-- in the duel a warning is taught when it comes, whether or not he has swung yet
+	if player:GetAttribute("Opening") == "duel" then
+		for _, id in { "parry", "roll" } do
+			if matters[id] and not learned[id] then
+				pick = id
+			end
+		end
+	end
 	if pick == shown and (now == shownOn or not pick) then
 		if not pick and tickedTil > 0 then
 			tickedTil = 0

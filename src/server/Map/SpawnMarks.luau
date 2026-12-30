@@ -44,6 +44,15 @@ local function points(): { [string]: { { number } } }
 		return Spawns
 	end
 	local out = NewMobs.spawns(Spawns)
+	-- without its body the bigger one gives its points back, before the smaller one is looked at
+	for big, row in NewMobs.larger do
+		if workspace:GetAttribute("StandIns") ~= true and not drawn(big) then
+			warn(`SpawnMarks: {big} has no body yet, {row.of} takes its points`)
+			local all = table.clone(out[row.of])
+			table.move(out[big], 1, #out[big], #all + 1, all)
+			out[row.of], out[big] = all, nil
+		end
+	end
 	for new, old in NewMobs.replaces do
 		if workspace:GetAttribute("StandIns") ~= true and not drawn(new) then
 			warn(`SpawnMarks: {new} has no body yet, {old} stays`)
@@ -67,6 +76,9 @@ function SpawnMarks.check(): { Verdict }
 	end
 	return out
 end
+
+-- studs east of a slime's point, so that the two are not met at once
+local MEADOW_SIDE = 14
 
 function SpawnMarks.build()
 	if workspace:FindFirstChild("MobSpots") then
@@ -94,6 +106,31 @@ function SpawnMarks.build()
 		mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = false, false, false, false
 		mark:SetAttribute("Count", 1)
 		mark.Parent = folder
+	end
+	-- the two of the second job (Data/Quests road_trouble), by the slime meadow
+	-- without their meshes they are blocks, which is still better than a job nobody can do
+	if Features.OpeningMode then
+		local world = SpawnProbe.world()
+		local placed = 0
+		for _, point in Spawns.slime do
+			local x, z = point[1] + MEADOW_SIDE, point[3]
+			local problem, y = SpawnCheck.judge(world, x, z, Mobs.road_cutter, Map.areas.meadow)
+			if not problem and y then
+				local mark = Instance.new("Part")
+				mark.Name, mark.Size, mark.Position = "road_cutter", Vector3.new(0.05, 0.05, 0.05), Vector3.new(x, y, z)
+				mark.Anchored, mark.Transparency = true, 1
+				mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = false, false, false, false
+				mark:SetAttribute("Count", 1)
+				mark.Parent = folder
+				placed += 1
+				if placed == 2 then
+					break
+				end
+			end
+		end
+		if placed < 2 then
+			warn(`SpawnMarks: only {placed} road cutters found room by the slime meadow`)
+		end
 	end
 	if Features.NewMobs then
 		require(script.Parent.BandCamps).build(folder, SpawnProbe.world(), function(kind)

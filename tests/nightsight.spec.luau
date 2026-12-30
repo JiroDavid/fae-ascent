@@ -72,4 +72,13 @@ return {
 			end
 		end
 	end,
+	["a gloomy place gets a faint cool rim by day, and the night is never made weaker by it"] = function()
+		assert(NightSight.GLOOM.Redroot and NightSight.GLOOM.Warden)
+		local fill, line = NightSight.rim("enemy", 0, 1)
+		assert(fill > 0 and fill < 0.2 and line > 0.2 and line < 0.5)
+		local nightFill, nightLine = NightSight.rim("enemy", 1)
+		local bothFill, bothLine = NightSight.rim("enemy", 1, 1)
+		assert(bothFill == nightFill and bothLine == nightLine)
+		assert(NightSight.rim("enemy", 0) == 0)
+	end,
 }

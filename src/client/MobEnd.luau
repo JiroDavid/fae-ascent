@@ -12,9 +12,13 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Arenas = require(Shared.Data.Arenas)
+local NewMobs = require(Shared.Data.NewMobs)
+local BossEnd = require(Shared.Rules.BossEnd)
 local CameraRules = require(Shared.Rules.CameraRules)
 local MobClip = require(Shared.Rules.MobClip)
 local Tumble = require(Shared.Rules.Tumble)
+local BossFall = require(script.Parent:WaitForChild("BossFall"))
+local BossFx = require(script.Parent:WaitForChild("BossFx"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
@@ -304,7 +308,7 @@ end
 
 -- the lamps of its arena sink with it and come back slowly
 local function hush(kind: string)
-	local arena = Arenas.list[kind]
+	local arena = Arenas.list[NewMobs.replaces[kind] or kind]
 	local all = workspace:FindFirstChild("BossArenas")
 	local place = arena and all and all:FindFirstChild(arena.area)
 	for _, d in if place then place:GetDescendants() else {} do
@@ -650,6 +654,242 @@ local function scatter(
 	hush(body.kind)
 end
 
+---------------------------------------------------------------- the new bosses
+
+-- how each of them breaks up is a row of Rules/BossEnd. The body stays the one that fell, so every pose fits
+type Bit = { part: BasePart, size: Vector3, clear: number, share: number, out: Vector3, emitters: { ParticleEmitter } }
+type Crumble = { bits: { [BasePart]: Bit }, on: boolean, thumped: boolean, over: boolean }
+local crumbles: { [number]: Crumble } = {}
+-- of what a style throws off, on phones and low graphics
+local WEAK = 0.4
+
+local function flecks(part: BasePart, layer: BossEnd.Layer, share: number, big: number): ParticleEmitter?
+	local picture = BossFx.texture(layer.picture)
+	if not picture then
+		return nil
+	end
+	local n = layer.n * share
+	if n < 0.5 then
+		return nil
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Enabled = picture, false
+	e.Shape, e.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	if layer.grid then
+		e.FlipbookLayout = if layer.grid == 4
+			then Enum.ParticleFlipbookLayout.Grid4x4
+			else Enum.ParticleFlipbookLayout.Grid2x2
+		if layer.film then
+			e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		else
+			e.FlipbookMode, e.FlipbookStartRandom = Enum.ParticleFlipbookMode.Loop, true
+			e.FlipbookFramerate = NumberRange.new(0)
+		end
+	end
+	local colours = layer.colours
+	local c = colours[(#part.Name + math.floor(n * 7)) % #colours + 1]
+	local colour = Color3.fromRGB(c[1], c[2], c[3])
+	e.Color = ColorSequence.new(colour, colour:Lerp(Color3.new(), 0.25))
+	local light = layer.light or 0
+	e.LightEmission, e.LightInfluence = light, 1 - light
+	local size = layer.size * big
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.6, size * 0.2),
+		NumberSequenceKeypoint.new(0.3, size, size * 0.3),
+		NumberSequenceKeypoint.new(1, size * (if layer.film then 1.5 else 0.5)),
+	})
+	local clear = layer.clear or 0
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.08, clear),
+		NumberSequenceKeypoint.new(0.65, clear),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(layer.life * 0.6, layer.life)
+	e.Speed, e.SpreadAngle = NumberRange.new(layer.speed * 0.2, layer.speed), Vector2.new(180, 180)
+	e.Acceleration, e.Drag = Vector3.new(0, layer.rise, 0), layer.drag
+	e.Rotation = if layer.spin == 0 then NumberRange.new(0) else NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-layer.spin, layer.spin)
+	e.Rate = n / 0.6
+	e.Parent = part
+	return e
+end
+
+-- the order of the pieces and what each throws off, worked out once from the pose it lies in
+local function loosen(
+	body: MobBody.Body,
+	parts: { BasePart },
+	places: { CFrame },
+	first: number,
+	plain: boolean
+): Crumble
+	local style = BossEnd.style(body.kind)
+	local out: Crumble = { bits = {}, on = true, thumped = true, over = false }
+	local own: { [BasePart]: any } = {}
+	for _, piece in body.pieces do
+		if piece.faded < 1 then
+			own[piece.part] = piece
+		end
+	end
+	local middle, count = ZERO, 0
+	local least, most = math.huge, -math.huge
+	for i = first, #parts do
+		if own[parts[i]] then
+			middle += places[i].Position
+			count += 1
+			least, most = math.min(least, places[i].Y), math.max(most, places[i].Y)
+		end
+	end
+	middle /= math.max(count, 1)
+	local far, whole = 0.1, 0.1
+	for i = first, #parts do
+		if own[parts[i]] then
+			local s = parts[i].Size
+			far = math.max(far, (places[i].Position - middle).Magnitude)
+			whole += (s.X * s.Y * s.Z) ^ 0.5
+		end
+	end
+	local big = math.clamp(far / 6, 0.8, 1.7)
+	for i = first, #parts do
+		local part = parts[i]
+		local piece = own[part]
+		if not piece then
+			continue
+		end
+		local s, off = part.Size, places[i].Position - middle
+		local height = (places[i].Y - least) / math.max(most - least, 0.1)
+		local bit: Bit = {
+			part = part,
+			size = s,
+			clear = piece.faded,
+			share = if style.order == "up"
+				then height
+				elseif style.order == "down" then 1 - height
+				else 1 - off.Magnitude / far,
+			out = if off.Magnitude > 0.1 then off.Unit * style.out else ZERO,
+			emitters = {},
+		}
+		out.bits[part] = bit
+		if plain then
+			-- all of it together and slowly, for whoever wants no effects
+			bit.share, bit.out = 0.5, ZERO
+			continue
+		end
+		local share = (s.X * s.Y * s.Z) ^ 0.5 / whole * (if low() == 2 then WEAK else 1)
+		for _, layer in style.layers do
+			local e = flecks(part, layer, share, big)
+			if e then
+				table.insert(bit.emitters, e)
+			end
+		end
+		local tint = Color3.fromRGB(style.tint[1], style.tint[2], style.tint[3])
+		local look = part:FindFirstChildOfClass("SurfaceAppearance")
+		local info = TweenInfo.new(0.7, Enum.EasingStyle.Sine)
+		if look then
+			pcall(function()
+				TweenService:Create(look, info, { Color = tint } :: any):Play()
+			end)
+		elseif not (part:IsA("MeshPart") and part.TextureID ~= "") then
+			TweenService:Create(part, info, { Color = part.Color:Lerp(tint, 0.6) }):Play()
+		end
+	end
+	return out
+end
+
+-- draws a dead boss from its last blow until nothing of it is left. t: seconds since then on the clock of its clip
+function MobEnd.boss(
+	id: number,
+	body: MobBody.Body,
+	foot: CFrame,
+	pose: MobBody.Pose,
+	jerk: Vector3,
+	t: number,
+	paired: boolean,
+	parts: { BasePart },
+	places: { CFrame }
+)
+	local first = #parts + 1
+	MobBody.place(body, foot, pose, jerk, parts, places)
+	local plan = BossEnd.row(body.kind)
+	local x = t - BossEnd.begins(body.kind, paired)
+	local mine = crumbles[id]
+	if not mine then
+		mine = { bits = {}, on = false, thumped = paired or t > plan.down, over = false }
+		crumbles[id] = mine
+	end
+	local now = mine :: Crumble
+	if not now.thumped and t >= plan.down then
+		now.thumped = true
+		-- it comes down with all its weight. Its own marks and sounds are BossFx's and BossVoice's
+		local size = math.max(body.stand, 3)
+		if not calm() then
+			for i = 1, if low() == 2 then 3 else 6 do
+				local way = CFrame.Angles(0, i * 1.05, 0).LookVector
+				MobBeats.puff(foot.Position + way * size * 0.55, math.min(size * 0.8, 5), 4)
+			end
+		end
+		local char = player.Character
+		local near = if char then 1 - (char:GetPivot().Position - foot.Position).Magnitude / 60 else 0
+		if near > 0 then
+			ShoulderCamera.trauma(math.clamp(0.3 + size * 0.035, 0.35, 0.6) * math.sqrt(near))
+		end
+	end
+	if x < 0 or now.over then
+		if now.over then
+			MobBody.fade(body, 1)
+		end
+		return
+	end
+	if x >= BossEnd.BREAKS then
+		now.over = true
+		for _, bit in now.bits do
+			for _, e in bit.emitters do
+				e.Enabled = false
+			end
+		end
+		MobBody.fade(body, 1)
+		BossFall.over()
+		return
+	end
+	if not now.on then
+		-- posed without the jerk of the last blow it lies as it will stay
+		now = loosen(body, parts, places, first, calm())
+		crumbles[id] = now
+		if not calm() then
+			hush(body.kind)
+		end
+	end
+	local style = BossEnd.style(body.kind)
+	for i = first, #parts do
+		local bit = now.bits[parts[i]]
+		if not bit then
+			continue
+		end
+		local gone = BossEnd.gone(bit.share, x)
+		for _, e in bit.emitters do
+			e.Enabled = gone > 0 and gone < 1
+		end
+		if gone > 0 then
+			local part = bit.part
+			-- it holds its shape until what comes off it hides the edge, then it goes quickly
+			part.Transparency = bit.clear + (1 - bit.clear) * math.clamp((gone - 0.25) / 0.6, 0, 1)
+			part.Size = bit.size * (1 - 0.14 * gone)
+			part.CastShadow = gone < 0.5
+			places[i] += (bit.out - Vector3.new(0, style.down, 0)) * gone * gone
+		end
+	end
+end
+
+-- something it takes off and lets fall, as Aurel his crown: a copy that comes to lie on the ground
+function MobEnd.shed(part: BasePart, stays: number)
+	local copy = part:Clone()
+	copy.Transparency, copy.LocalTransparencyModifier = 0, 0
+	local one = begin(workspace:GetServerTimeNow(), stays, 1, false)
+	copy.Parent = one.folder
+	one.fallers =
+		throw({ { part = copy, at = part.CFrame, size = part.Size } }, part.Position, 0, Random.new(7), false, 1)
+end
+
 ---------------------------------------------------------------- what MobView calls
 
 -- draws a dead body if its end is made here. at: where it died and its loot lies; t: seconds since then; paired: a
@@ -705,6 +945,7 @@ end
 -- a model that is gone before its end began takes the cracks with it, they hang in its body
 function MobEnd.forget(id: number)
 	before[id] = nil
+	crumbles[id] = nil
 	Ragdoll6.forget(id)
 	if spares[id] then
 		spares[id].folder:Destroy()

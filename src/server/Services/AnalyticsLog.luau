@@ -13,6 +13,7 @@ local FloorFunnel = require(ReplicatedStorage.Shared.Data.FloorFunnel)
 local Funnel = require(ReplicatedStorage.Shared.Data.Funnel)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
+local NewMobs = require(ReplicatedStorage.Shared.Data.NewMobs)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Tally = require(ReplicatedStorage.Shared.Rules.Tally)
@@ -157,6 +158,8 @@ function AnalyticsLog.coins(player: Player, delta: number, balance: number, sour
 		return
 	end
 	local types = Enum.AnalyticsEconomyTransactionType
+	-- a body built again is the same source as the old one
+	source = NewMobs.replaces[source] or source
 	local mob = Mobs[source]
 	local boss = delta > 0 and mob and mob.boss
 	-- the dashboard names a hundred sources, so the bosses that are rows share one

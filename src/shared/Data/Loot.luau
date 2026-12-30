@@ -13,11 +13,20 @@ end
 
 local Loot: { [string]: Loot } = {
 	slime = { rankXp = 1, drops = { drop("slime_gel", 1) } },
+	mire_slime = { rankXp = 1, shares = true, drops = { drop("slime_gel", 1) } },
+	mire_slime_big = { rankXp = 1, shares = true, drops = { drop("slime_gel", 1) } },
 	boar = { rankXp = 2, drops = { drop("boar_tusk", 0.7) } },
 	bristle_boar = { rankXp = 2, shares = true, drops = { drop("boar_tusk", 0.7) } },
 	redroot_boar = { rankXp = 4, shares = true, drops = { drop("boar_tusk", 0.9), drop("fae_dust", 0.15) } },
 	spitter = { rankXp = 2, drops = { drop("briar_seed", 0.8), drop("fae_dust", 0.1) } },
 	wolf = { rankXp = 2, drops = { drop("wolf_pelt", 0.7) } },
+	ridge_wolf = { rankXp = 2, shares = true, drops = { drop("wolf_pelt", 0.7) } },
+	briar_lurker = { rankXp = 2, shares = true, drops = { drop("briar_seed", 0.8), drop("fae_dust", 0.1) } },
+	cloister_oni = {
+		rankXp = 4,
+		shares = true,
+		drops = { drop("oni_horn", 0.6), drop("iron_bar", 0.35), drop("fae_dust", 0.2) },
+	},
 	oni = { rankXp = 4, drops = { drop("oni_horn", 0.6), drop("iron_bar", 0.35), drop("fae_dust", 0.2) } },
 	bandit = { rankXp = 3, drops = { drop("iron_bar", 0.4) } },
 	road_cutter = { rankXp = 3, shares = true, drops = { drop("iron_bar", 0.4) } },
@@ -30,6 +39,12 @@ local Loot: { [string]: Loot } = {
 	wendigo = { rankXp = 6, drops = { drop("wendigo_antler", 0.7), drop("fae_dust", 0.5) } },
 	bramble_witch = { rankXp = 40, boss = true, drops = { drop("bramble_thorn", 1), drop("fae_dust", 1, 2) } },
 	thorn_golem = { rankXp = 80, boss = true, drops = { drop("golem_heart", 1), drop("fae_dust", 1, 4) } },
+	thorn_golem_new = {
+		rankXp = 80,
+		boss = true,
+		shares = true,
+		drops = { drop("golem_heart", 1), drop("fae_dust", 1, 4) },
+	},
 	antler_king = { rankXp = 90, boss = true, drops = { drop("crown_tine", 1, 2), drop("fae_dust", 1, 5) } },
 	hesta = { rankXp = 60, boss = true, drops = { drop("bellows_ember", 1, 2), drop("fae_dust", 1, 3) } },
 	dust_heir = { rankXp = 200, boss = true, drops = { drop("heir_glass", 1, 2), drop("fae_dust", 1, 12) } },

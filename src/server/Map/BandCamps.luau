@@ -8,6 +8,7 @@ local Mobs = require(Shared.Data.Mobs)
 local NewMobs = require(Shared.Data.NewMobs)
 local TollKit = require(Shared.Data.TollKit)
 local SpawnCheck = require(Shared.Rules.SpawnCheck)
+local Crowns = require(Shared.Rules.Crowns)
 local Kit = require(script.Parent.Kit)
 
 local TIMBER, DARK, STONE = Color3.fromRGB(104, 74, 52), Color3.fromRGB(70, 50, 38), Color3.fromRGB(104, 102, 100)
@@ -61,7 +62,7 @@ local function road(x: number, z: number): (Vector3, Vector3, number)
 end
 
 local function find(world: SpawnCheck.World, camp: NewMobs.Camp): (number?, number, number)
-	local barred = #TollKit.camps[camp.id].road > 0
+	local barred = #(TollKit.camps :: any)[camp.id].road > 0
 	for _, out in NUDGE do
 		for i = 0, if out == 0 then 0 else 7 do
 			local a = i * math.pi / 4
@@ -153,8 +154,7 @@ local function place(parent: Instance, frame: CFrame, name: string)
 		local scale = if name == "Rowboat" then Vector3.one * 0.8 else Vector3.one
 		Kit.place(name, frame, parent, scale)
 		if name == "Rock" then
-			local block =
-				part(parent, frame * CFrame.new(0, 2, 0), Vector3.new(6, 4, 4.5), STONE, Enum.Material.Slate)
+			local block = part(parent, frame * CFrame.new(0, 2, 0), Vector3.new(6, 4, 4.5), STONE, Enum.Material.Slate)
 			block.Name = "Collider"
 			block.Transparency = if Kit.has(name) then 1 else 0
 		else
@@ -174,7 +174,7 @@ local function down(world: SpawnCheck.World, base: CFrame, row: { any }): CFrame
 end
 
 local function furnish(world: SpawnCheck.World, model: Instance, id: string, at: Vector3)
-	local set = TollKit.camps[id]
+	local set = (TollKit.camps :: any)[id]
 	local point, away, gap = road(at.X, at.Z)
 	-- -z of the camp's frame looks at the road
 	local facing = CFrame.lookAt(at, at - away)
@@ -228,6 +228,7 @@ end
 function BandCamps.build(spots: Instance, world: SpawnCheck.World, drawn: (string) -> boolean)
 	local folder = Instance.new("Folder")
 	folder.Name = "BandCamps"
+	folder:AddTag(Crowns.TAG)
 	local props = {}
 	for _, camp in NewMobs.camps do
 		local y, x, z = find(world, camp)

@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = require(Shared.Data.TowerGate)
+local Features = require(Shared.Features)
+local Mobs = require(Shared.Data.Mobs)
 local GateState = require(Shared.Rules.GateState)
 local ItemModel = require(Shared.ItemModel)
 local MobClipIndex = require(Shared.Data.MobClipIndex)
@@ -25,6 +27,7 @@ local REST_LEAST, REST_MOST = 9, 17
 -- how much of his clip shows: upright he fills the arch, bent as in his court he would not fit in the room
 local BENT = 0.35
 local LEAN = Vector3.new(-0.12, 0, 0)
+local SLIT = { 90, 236, 224 }
 local AJAR = math.rad(1.5)
 -- the eyes as art/mobs/thorn_golem.py has them, from the middle of the head and before his scale
 local EYE, EYE_WIDE = Vector3.new(0.215, 0.29, -0.641), 0.085
@@ -140,23 +143,31 @@ local function blacken(body: MobBody.Body)
 end
 
 local function shape(gate: Built): Shape?
-	if not MobBody.ready("thorn_golem") then
+	-- the new body where the new enemies are on, the old one while its meshes are missing
+	local kind = if Features.NewMobs and MobBody.ready("thorn_golem_new") then "thorn_golem_new" else "thorn_golem"
+	if not MobBody.ready(kind) then
 		return nil
 	end
-	local body = MobBody.new("thorn_golem", gate.holder, Data.golem.size)
+	-- the same height in the arch, whichever of the two
+	local body = MobBody.new(kind, gate.holder, Data.golem.size * Mobs.thorn_golem.height / Mobs[kind].height)
 	blacken(body)
 	local eyes = {}
-	for i = 1, 2 do
-		local eye = plain("Eye", Vector3.one * EYE_WIDE * 2 * body.scale, HOME, body.folder)
-		eye.Shape, eye.Material, eye.Transparency = Enum.PartType.Ball, Enum.Material.Neon, 0
-		eye.Color = rgb(Data.colour.eyes)
+	-- the new one has one slit across, the old one two points
+	for i = 1, if kind == "thorn_golem_new" then 1 else 2 do
+		local size = if kind == "thorn_golem_new"
+			then Vector3.new(1.25, 0.17, 0.08) * (body.scale / 0.8)
+			else Vector3.one * EYE_WIDE * 2 * body.scale
+		local eye = plain("Eye", size, HOME, body.folder)
+		eye.Material, eye.Transparency = Enum.Material.Neon, 0
+		eye.Shape = if kind == "thorn_golem_new" then Enum.PartType.Block else Enum.PartType.Ball
+		eye.Color = rgb(if kind == "thorn_golem_new" then SLIT else Data.colour.eyes)
 		eyes[i] = eye
 	end
 	return { body = body, eyes = eyes }
 end
 
 local function drawGolem(one: Shape, t: number, lean: number)
-	local clip = MobClipIndex.get("thorn_golem", "idle")
+	local clip = MobClipIndex.get(one.body.kind, "idle")
 	if not clip then
 		return
 	end
@@ -171,7 +182,10 @@ local function drawGolem(one: Shape, t: number, lean: number)
 		for i, eye in one.eyes do
 			local side = if i == 1 then 1 else -1
 			table.insert(parts, eye)
-			table.insert(places, places[head] * CFrame.new(EYE * Vector3.new(side, 1, 1) * body.scale))
+			local at = if body.kind == "thorn_golem_new"
+				then Vector3.new(0, 0.05, -body.pieces.Head.part.Size.Z / 2 - 0.02)
+				else EYE * Vector3.new(side, 1, 1) * body.scale
+			table.insert(places, places[head] * CFrame.new(at))
 		end
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
@@ -179,6 +193,11 @@ end
 
 -- the leaves give a little towards whoever stands in front, the bolt goes with them and the lock swings
 local function drawDoors(lean: number, now: number)
+	-- the opening has them (client/Opening)
+	local kit = pieces.LeafLeft.Parent
+	if kit and kit:GetAttribute("Held") then
+		return
+	end
 	local give = lean * (1 + 0.12 * math.sin(now * 31) + 0.08 * math.sin(now * 47))
 	for _, side in { -1, 1 } do
 		local leaf = if side < 0 then pieces.LeafLeft else pieces.LeafRight

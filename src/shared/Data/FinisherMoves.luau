@@ -5368,6 +5368,15 @@ FinisherMoves.races = {
 	-- end terran
 } :: { [string]: { [string]: Entry } }
 
+for race, keep in Finisher.QUICK do
+	for _, class in { "small", "big" } do
+		local entry = FinisherMoves.races[race] and FinisherMoves.races[race][class]
+		if entry then
+			entry.beats.keep = keep
+		end
+	end
+end
+
 function FinisherMoves.get(race: string?, height: number, boss: boolean?): (Entry?, string)
 	local class = Finisher.class(height, boss)
 	local own = FinisherMoves.races[race or ""]

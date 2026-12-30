@@ -66,6 +66,11 @@ function Slips.place(): (Vector2, number, number)
 	return Vector2.new(box.x, box.y), scale, box.w / scale
 end
 
+-- is a fight or a window keeping the slips back just now
+function Slips.held(): boolean
+	return held()
+end
+
 function Slips.showing(): boolean
 	return shown ~= nil
 end

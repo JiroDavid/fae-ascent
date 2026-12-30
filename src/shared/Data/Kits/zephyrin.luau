@@ -272,7 +272,7 @@ return {
 		},
 		zephyrin_e = {
 			name = "Hundred Petals",
-			about = "Five touches draw a flower in the air. The sixth goes through its heart. The petals keep turning blows aside: you take 35% less damage for 6 seconds.",
+			about = "Five quick curved cuts, then one wide cut that throws leaves everywhere. You take 35% less damage for 6 seconds.",
 			clip = "e",
 			multiplier = 4.4,
 			cooldown = 8,

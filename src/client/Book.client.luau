@@ -2,7 +2,6 @@
 -- the Tally on this screen: its window (6), the hunt at the right edge, and the moment a rare prize is found. The server
 -- keeps the state (Services/BookService), the words and numbers come from Rules/Book
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Book then
@@ -15,8 +14,11 @@ local Mobs = require(Shared.Data.Mobs)
 local Races = require(Shared.Data.Races)
 local Relics = require(Shared.Data.Relics)
 local Book = require(Shared.Rules.Book)
+local FindBeat = require(Shared.Rules.FindBeat)
+local ItemModel = require(Shared.ItemModel)
 local Progression = require(Shared.Rules.Progression)
 local Relic = require(Shared.Rules.Relic)
+local FindReveal = require(script.Parent:WaitForChild("FindReveal"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local ItemPicture = require(script.Parent:WaitForChild("ItemPicture"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
@@ -257,6 +259,25 @@ action.Pressed:Connect(function()
 end)
 Screens.stop("Tally", sheet.window)
 
+-- once by itself at the end of the opening, its first page, and away again unless it was touched (client/Opening)
+player:GetAttributeChangedSignal("OpenTally"):Connect(function()
+	if sheet.window.Visible or player:GetAttribute("UIOpen") then
+		return
+	end
+	tab = 1
+	Screens.toggle(sheet.window)
+	local used = false
+	local watch = game:GetService("UserInputService").InputBegan:Connect(function()
+		used = true
+	end)
+	task.delay(6, function()
+		watch:Disconnect()
+		if not used and sheet.window.Visible then
+			Screens.toggle(sheet.window)
+		end
+	end)
+end)
+
 ---------------------------------------------------------------- the hunt at the right edge
 local hud = Theme.screen("Hunt", 2)
 local chip = Theme.panelFrame(hud, { Name = "Hunt", Visible = false })
@@ -303,45 +324,8 @@ player:GetAttributeChangedSignal("UIOpen"):Connect(track)
 Theme.onDevice(track)
 
 ---------------------------------------------------------------- finds and news
--- one quiet shaft of light over the body, no sparks
-local function beam(at: Vector3): () -> ()
-	local holder = make("Part", {
-		Anchored = true,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		Name = "Find",
-		CFrame = CFrame.new(at),
-		Size = Vector3.one * 0.2,
-		Transparency = 1,
-	}, workspace)
-	local foot = make("Attachment", {}, holder)
-	local head = make("Attachment", { Position = Vector3.new(0, 16, 0) }, holder)
-	local light = make("Beam", {
-		Attachment0 = foot,
-		Attachment1 = head,
-		Color = ColorSequence.new(Theme.white, Theme.gold),
-		FaceCamera = true,
-		LightEmission = 0.6,
-		LightInfluence = 0,
-		Transparency = NumberSequence.new(0.25, 1),
-		Width0 = 0,
-		Width1 = 0,
-	}, holder)
-	local grow = TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	TweenService:Create(light, grow, { Width0 = 1.1, Width1 = 0.3 }):Play()
-	local gone = false
-	local function remove()
-		if gone then
-			return
-		end
-		gone = true
-		TweenService:Create(light, grow, { Width0 = 0, Width1 = 0 }):Play()
-		task.delay(0.6, holder.Destroy, holder)
-	end
-	-- a long fight holds the card back, the light does not wait for ever
-	task.delay(20, remove)
-	return remove
+local function colour(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
 Net.event("BookFind").OnClientEvent
@@ -350,22 +334,27 @@ Net.event("BookFind").OnClientEvent
 		if not own or not mob or not character then
 			return
 		end
-		local remove = beam(at)
-		Sfx.play("reward")
 		local form = inHand(character)
+		local fresh = rank == 1
+		local shown = FindReveal.show({
+			at = at,
+			pieces = ItemModel.build(form, own.side, kind),
+			colour = colour(own.shine),
+			small = not fresh,
+		})
 		-- felt first, read a moment later
 		task.delay(
-			0.8,
+			(if fresh then FindBeat.FULL else FindBeat.SMALL).card,
 			Slips.post,
 			{
 				kind = "skill",
-				caps = if rank == 1 then "RELIC FOUND" else `RELIC, RANK {rank}`,
+				caps = if fresh then "RELIC FOUND" else `RELIC, RANK {rank}`,
 				title = own.name,
 				about = `{mob.name}, {math.max(1, math.floor(chance * 100 + 0.5))}%, on defeat {tries}`,
 				item = form,
 				relic = kind,
 				seconds = 5,
-				ended = remove,
+				began = shown,
 			} :: Slips.Slip
 		)
 	end)

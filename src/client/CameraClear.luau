@@ -14,6 +14,8 @@ local EVERY = 0.05
 -- a body this wide or tall is not hidden as a whole: only the limbs that lie across the view go, and less far, or the
 -- boss would be gone whenever you stand close to him
 local GIANT, LIMB, MARGIN = 9, 0.86, 0.9
+-- a boss of any size is treated like that: he is who you have to watch. What is right at the lens goes nearly altogether
+local BOSS, TOUCHES, ROOM = 0.7, 1.6, 1.1
 local LEAVES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal", "vine", "fern" }
 
@@ -163,6 +165,21 @@ local function across(part: BasePart, eye: Vector3, body: Vector3): boolean
 	return false
 end
 
+local function gap(part: BasePart, at: Vector3): number
+	local p, half = part.CFrame:PointToObjectSpace(at), part.Size / 2
+	return (p - p:Min(half):Max(-half)).Magnitude
+end
+
+-- whether the lens would be in or at one of these
+function CameraClear.within(parts: { BasePart }, at: Vector3): boolean
+	for _, part in parts do
+		if part.Transparency < 1 and gap(part, at) < ROOM then
+			return true
+		end
+	end
+	return false
+end
+
 local function watch(eye: Vector3, body: Vector3, now: number, dt: number, inside: boolean)
 	local near = math.huge
 	for _, name in { "Mobs", "Dummies" } do
@@ -214,30 +231,41 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number, insid
 			-- the size counts horns and a club held out, the middle of the body is what hides somebody
 			local half = f.size.Y / 2
 			local radius = math.min(math.max(f.size.X, f.size.Z) / 2, half * 0.8)
-			local gap = math.huge
+			local apart = math.huge
 			for _, t in if inside then {} else { 0, 0.5, 1 } do
 				local place = at + f.velocity * CameraRules.AHEAD * t
-				gap = math.min(gap, CameraRules.between(numbers(eye), numbers(body), numbers(place), radius, half))
+				apart = math.min(apart, CameraRules.between(numbers(eye), numbers(body), numbers(place), radius, half))
 			end
 			if CameraClear.spare(model :: Model) then
 				-- solid at once, or the blow would land on a shadow
 				f.hidden, f.til, f.now = false, 0, math.min(f.now, 0.3)
+			elseif model:GetAttribute("BossMiddle") then
+				f.hidden = false
+				for _, part in if inside then {} else f.parts do
+					if part.Transparency >= 1 then
+						continue
+					elseif gap(part, eye) < TOUCHES then
+						fade(part, GHOST, now)
+					elseif apart < CameraRules.LEAVE and across(part, eye, body) then
+						fade(part, BOSS, now)
+					end
+				end
 			elseif math.max(f.size.X, f.size.Y, f.size.Z) > GIANT then
 				f.hidden = false
-				if gap < CameraRules.LEAVE then
+				if apart < CameraRules.LEAVE then
 					for _, part in f.parts do
 						if part.Transparency < 1 and across(part, eye, body) then
 							fade(part, LIMB, now)
 						end
 					end
 				end
-			elseif gap < CameraRules.ENTER then
+			elseif apart < CameraRules.ENTER then
 				f.hidden, f.til = true, now + CameraRules.STAY
-			elseif gap > CameraRules.LEAVE and now > f.til then
+			elseif apart > CameraRules.LEAVE and now > f.til then
 				f.hidden = false
 			end
 			if f.hidden then
-				near = math.min(near, gap)
+				near = math.min(near, apart)
 			end
 		end
 	end

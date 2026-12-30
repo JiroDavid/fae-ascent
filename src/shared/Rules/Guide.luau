@@ -92,7 +92,7 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 			if progress >= quest.count or quest.kind == "talk" then
 				return npc(Quest.receiver(quest))
 			elseif quest.kind == "kill" then
-				return hunt(quest.targets)
+				return if quest.hunt then area(quest.hunt) else hunt(quest.targets)
 			elseif quest.kind == "craft" then
 				return craft(p, quest)
 			elseif quest.kind == "gather" then

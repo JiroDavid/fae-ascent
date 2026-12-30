@@ -208,4 +208,7 @@ Bosses.aurel = BossFight.boss(BossFights.aurel, {
 	breakwater2 = "leave his blade alone",
 	riposte2 = "he answers with one hand",
 })
+-- the new body fights the same fight
+Bosses.thorn_golem_new = Bosses.thorn_golem
+
 return Bosses

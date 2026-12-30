@@ -154,4 +154,16 @@ function MobPose.flinch(react: string?, t: number): number
 	return size * whip(t, 7, 10) * (1 - smooth((t - 0.3) / 0.15))
 end
 
+-- what a boss does with a blow: chest and head turn away from it and come back, in radians for each of the two. Unlike
+-- the jerk it stands for a moment, or on something this heavy nobody would see it
+local RECOIL = { light = 3.2, heavy = 5.5, launch = 6, slam = 6 }
+function MobPose.recoil(react: string?, t: number): number
+	if t < 0 or t >= MobPose.FLINCH then
+		return 0
+	end
+	local degrees = (RECOIL :: any)[react or "light"] or RECOIL.light
+	local back = if degrees > RECOIL.light then 0.3 else 0.22
+	return math.rad(degrees) * smooth(t / 0.05) * (1 - smooth((t - 0.12) / back))
+end
+
 return MobPose

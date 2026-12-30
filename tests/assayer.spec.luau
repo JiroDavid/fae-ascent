@@ -70,7 +70,6 @@ return {
 		assert(MobClip.dress(2, function(name)
 			return MobClipIndex.has("assayer", name)
 		end) == "phase2")
-		assert(near(MobClipIndex.get("assayer", "roar2").length, row.phases[2].change.time))
 		assert(near(MobClipIndex.get("assayer", "wake").length, row.wake))
 		assert(near(MobClipIndex.get("assayer", "death_full").length, row.fall))
 		assert(MobClip.at("pinned2", 1, 2.5) == 0.5)

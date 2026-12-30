@@ -3,6 +3,7 @@
 -- keeps it in the picture, a short way in when its stance breaks and at the finisher, and the quiet after its death.
 -- Which creature it is comes from its Kind, so every boss gets all of it
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,8 +15,10 @@ local Net = require(Shared.Net)
 local Bosses = require(Shared.Data.Bosses)
 local Creatures = require(Shared.Data.Creatures)
 local Mobs = require(Shared.Data.Mobs)
+local BossEnd = require(Shared.Rules.BossEnd)
 local BossScene = require(Shared.Rules.BossScene)
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
+local BossFall = require(script.Parent:WaitForChild("BossFall"))
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local BossTitle = require(script.Parent:WaitForChild("BossTitle"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
@@ -25,8 +28,10 @@ local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local player = Players.LocalPlayer
 -- this far outside of its arena a boss still has something to show you
 local SLACK = 20
--- its death: the slow half second is over, the voice has been heard, then the name and the quiet
-local DIES, DEAD = 0.9, 2.4
+-- its death: it has come down and lies there, then the name and the quiet
+local DIES, DEAD = 0.65, 2.4
+-- the view on its fall gives the control back to whoever moves after this
+local HOLDS = 0.8
 
 type Entrance = {
 	model: Model,
@@ -175,13 +180,60 @@ local function enter(model: Model, kind: string)
 	}
 end
 
-local function fall(kind: string)
+-- the body stays in the picture until it is gone
+type Falling = { model: Model, till: number, filmed: number?, length: number }
+local falling: Falling? = nil
+-- prompts of the world wait as well
+local quiet = false
+
+-- its fall from the side the player already sees it from, far enough off for all of it
+local function watchFall(now: Falling, kind: string)
+	local char = parts()
+	local body, row = now.model:FindFirstChild("HumanoidRootPart"), Mobs[kind]
+	if not char or char:GetAttribute("Finisher") or not row or not body or not body:IsA("BasePart") then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local high = row.height
+	local floor = body.Position - Vector3.new(0, row.stand, 0)
+	local toward = (camera.CFrame.Position - body.Position) * Vector3.new(1, 0, 1)
+	toward = if toward.Magnitude > 1 then toward.Unit else -camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 0.05 then
+		return
+	end
+	local far = BossScene.distance(high * 1.15, row.radius * 2, camera.FieldOfView)
+	local middle, head = floor + Vector3.new(0, high * 0.4, 0), floor + Vector3.new(0, high * 0.7, 0)
+	local hold = BossEnd.row(kind).down + 1.2
+	for _, side in { 22, -22, 45, -45 } do
+		local way = CFrame.Angles(0, math.rad(side), 0):VectorToWorldSpace(toward.Unit)
+		local function lens(elapsed: number): CFrame
+			local x = math.clamp(elapsed / hold, 0, 1)
+			local from = floor + way * far * (1.06 - 0.1 * x) + Vector3.new(0, math.max(high * 0.35, 2.4), 0)
+			-- down with it as it falls
+			return CFrame.lookAt(from, middle - Vector3.new(0, high * 0.2 * x, 0))
+		end
+		local start = lens(0)
+		if
+			ShoulderCamera.film(start.Position, start.Position + start.LookVector, { head, middle }, hold, 0.55, lens)
+		then
+			now.filmed, now.length = os.clock(), hold
+			return
+		end
+	end
+end
+
+local function fall(kind: string, model: Model)
 	local name, epithet = named(kind)
-	ShoulderCamera.push(2.5, 0.5)
+	local plan = BossEnd.row(kind)
+	local time = BossEnd.begins(kind, false) + BossEnd.BREAKS + 0.4
+	local now: Falling = { model = model, till = os.clock() + time, filmed = nil, length = 0 }
+	falling = now
+	BossFall.begin(time)
+	watchFall(now, kind)
 	if not name then
 		return
 	end
-	task.delay(DIES, function()
+	task.delay(plan.down + DIES, function()
 		while ScreenClear.busy() do
 			task.wait(0.1)
 		end
@@ -217,12 +269,13 @@ Net.event("MobState").OnClientEvent:Connect(function(id: number, state: string, 
 		ShoulderCamera.push(3, 0.8)
 	else
 		finish()
-		fall(kind)
+		fall(kind, model)
 	end
 end)
 
 local wait, finishing = 0, false
 local measure, measured, size = 0, nil :: Model?, Vector3.zero
+local drawn: { BasePart } = {}
 local fight: BossFeed.Info? = nil
 RunService.PreRender:Connect(function(dt: number)
 	local char, root, hum = parts()
@@ -231,19 +284,27 @@ RunService.PreRender:Connect(function(dt: number)
 		wait = 0.2
 		fight = BossFeed.current()
 	end
-	local info = fight
-	local body = info and info.model:FindFirstChild("HumanoidRootPart")
+	local dying = falling
+	if dying and (os.clock() > dying.till or not BossFall.busy() or not dying.model.Parent) then
+		falling, dying = nil, nil
+	end
+	if quiet ~= BossFall.busy() then
+		quiet = not quiet
+		ProximityPromptService.Enabled = not quiet
+	end
+	local seen = if dying then dying.model elseif fight then fight.model else nil
+	local body = seen and seen:FindFirstChild("HumanoidRootPart")
 	if not char or not root or not hum then
 		return
 	end
-	if info and body and body:IsA("BasePart") then
+	if seen and body and body:IsA("BasePart") then
 		local back, up = BossScene.frame(tall(body), (body.Position - root.Position).Magnitude)
 		-- the body as it is posed: somebody who stands up from his throne gets taller, his root does not
 		measure -= dt
-		if measure <= 0 or measured ~= info.model then
-			measure, measured = 0.25, info.model
-			local drawn = {}
-			for _, part in info.model:GetDescendants() do
+		if measure <= 0 or measured ~= seen then
+			measure, measured = 0.25, seen
+			drawn = {}
+			for _, part in seen:GetDescendants() do
 				if part:IsA("BasePart") and part ~= body then
 					table.insert(drawn, part)
 				end
@@ -252,12 +313,23 @@ RunService.PreRender:Connect(function(dt: number)
 		end
 		local away = ((body.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 		local factor, higher, tilt = BossScene.giant(size.Y, math.max(size.X, size.Z), away)
-		ShoulderCamera.boss(back, math.max(up, higher), body, factor, tilt)
+		ShoulderCamera.boss(back, math.max(up, higher), body, factor, tilt, drawn)
 		local now = char:GetAttribute("Finisher") ~= nil
 		if now and not finishing then
 			ShoulderCamera.push(2, 1.2)
 		end
 		finishing = now
+	end
+	if dying and dying.filmed then
+		local t = os.clock() - dying.filmed
+		local acts = hum.MoveDirection.Magnitude > 0.1
+			or char:GetAttribute("Attacking") == true
+			or char:GetAttribute("Blocking") == true
+			or hum.Health <= 0
+		if t > dying.length or (t > HOLDS and acts) then
+			dying.filmed = nil
+			ShoulderCamera.release()
+		end
 	end
 	local scene = entrance
 	if not scene then

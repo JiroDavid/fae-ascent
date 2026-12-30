@@ -20,6 +20,19 @@ tests["every weapon type has a warden model beside its iron one"] = function()
 	end
 end
 
+tests["every warden mesh is on one of the two sheets, which have all their maps"] = function()
+	for _, kind in TYPES do
+		for _, row in SetWeapons.types[kind].warden do
+			local key = (SetWeapons.atlas :: any)[row.mesh]
+			local maps = key and (SetWeapons.maps :: any)[key]
+			assert(maps, row.mesh)
+			for _, map in { "color", "normal", "roughness", "metalness" } do
+				assert(type(maps[map]) == "number", `{row.mesh} {map}`)
+			end
+		end
+	end
+end
+
 tests["warden reach and width stay with the iron ones"] = function()
 	for _, kind in TYPES do
 		for i, row in SetWeapons.types[kind].warden do

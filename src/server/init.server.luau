@@ -30,9 +30,13 @@ if Features.Combat then
 	if not Features.Lab then
 		require(script.Map.SpawnMarks).build()
 	end
+	require(script.Map.InfectedBuild).share()
 	local mobs = require(Services.MobService).start()
 	require(Services.CombatService).start(mobs)
 	require(Services.FinisherService).start(require(Services.MobService))
+	if Features.OpeningMode then
+		require(Services.OpeningService).start(require(Services.MobService))
+	end
 end
 require(Services.SkillService).start()
 if Features.Book then

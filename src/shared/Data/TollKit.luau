@@ -3,33 +3,102 @@
 -- Upload art/out/toll/TollKit.fbx (one Model) and art/out/toll/tex/toll_{color,normal,rough,metal}.png, type the ids
 -- here, then run tools/toll_studio.luau in the command bar. x right, y up, -z toward the road or the fire.
 return {
-	model = 0,
+	model = 127970878807515,
 	maps = {
-		color = 0,
-		normal = 0,
-		rough = 0,
-		metal = 0,
+		color = 99386945127976,
+		normal = 109162243905477,
+		rough = 97102490416606,
+		metal = 120589481499377,
 	},
 	-- each mesh's middle from the ground point of its piece, and its solid boxes (middle, size)
 	pieces = {
-		TTent = { at = Vector3.new(0, 2.93, 0), size = Vector3.new(11.837, 6.109, 11.146), solid = { { Vector3.new(2, 1.6, 0), Vector3.new(3, 3.2, 8.6) }, { Vector3.new(-2, 1.6, 0), Vector3.new(3, 3.2, 8.6) }, { Vector3.new(0, 3.6, 1), Vector3.new(3, 3, 6.6) } } },
-		TBedroll = { at = Vector3.new(-0.02, 0.528, 0), size = Vector3.new(2.341, 1.055, 5.4), solid = {  } },
-		TTripod = { at = Vector3.new(-0.021, 3.077, -0.555), size = Vector3.new(4.215, 6.253, 3.728), solid = {  } },
-		TRack = { at = Vector3.new(-0.125, 3.43, -0.175), size = Vector3.new(7.25, 6.91, 2.155), solid = { { Vector3.new(0, 2, 0), Vector3.new(7, 4, 1.4) } } },
-		TTable = { at = Vector3.new(0, 1.971, 0.75), size = Vector3.new(5.728, 4.128, 4.4), solid = { { Vector3.new(0, 1.5, 0), Vector3.new(5.6, 2.9, 2.8) } } },
-		TCrate = { at = Vector3.new(-0.04, 1.557, 0), size = Vector3.new(3.193, 3.114, 3.275), solid = { { Vector3.new(0, 1.4, 0), Vector3.new(3, 2.8, 3) } } },
-		TBarrel = { at = Vector3.new(-0.086, 1.589, 0), size = Vector3.new(2.833, 3.179, 2.66), solid = { { Vector3.new(0, 1.5, 0), Vector3.new(2.3, 3, 2.3) } } },
-		TBanner = { at = Vector3.new(0, 6.633, 0.005), size = Vector3.new(4.8, 13.434, 2.595), solid = { { Vector3.new(0, 3, 0), Vector3.new(0.6, 6, 0.6) } } },
-		TPost = { at = Vector3.new(0.093, 3.199, -0.793), size = Vector3.new(4.913, 6.422, 3.115), solid = { { Vector3.new(0, 3.2, 0), Vector3.new(1.2, 6.4, 1.2) } } },
-		TTollBar = { at = Vector3.new(-6.062, 5.151, 0), size = Vector3.new(19.582, 10.301, 2.4), solid = { { Vector3.new(0, 2.2, 0), Vector3.new(2.6, 4.4, 2.4) } } },
-		TTollRest = { at = Vector3.new(0, 1.95, 0), size = Vector3.new(1.8, 3.923, 2.2), solid = { { Vector3.new(0, 2, 0), Vector3.new(1.2, 4, 2) } } },
-		TStakes = { at = Vector3.new(0, 2.133, -0.012), size = Vector3.new(8.4, 4.534, 3.714), solid = { { Vector3.new(0, 2, 0), Vector3.new(8.4, 4, 2.2) } } },
-		TLookout = { at = Vector3.new(-0.692, 8.682, -1.053), size = Vector3.new(8.625, 17.435, 9.381), solid = { { Vector3.new(3, 4.5, -3), Vector3.new(0.8, 9, 0.8) }, { Vector3.new(3, 4.5, 3), Vector3.new(0.8, 9, 0.8) }, { Vector3.new(-3, 4.5, -3), Vector3.new(0.8, 9, 0.8) }, { Vector3.new(-3, 4.5, 3), Vector3.new(0.8, 9, 0.8) } } },
-		TNetRack = { at = Vector3.new(0, 3.2, -0.858), size = Vector3.new(11.4, 6.406, 2.264), solid = { { Vector3.new(5, 3, 0), Vector3.new(0.6, 6, 0.6) }, { Vector3.new(0, 3, 0), Vector3.new(0.6, 6, 0.6) }, { Vector3.new(-5, 3, 0), Vector3.new(0.6, 6, 0.6) } } },
-		TGoods = { at = Vector3.new(0, 3.393, 0.729), size = Vector3.new(11.983, 6.799, 1.921), solid = {  } },
-		TRaft = { at = Vector3.new(0, 0.995, -0.008), size = Vector3.new(8.6, 2.028, 10.733), solid = { { Vector3.new(0, 0.8, 0), Vector3.new(8, 1.6, 10) } } },
-		TLamp = { at = Vector3.new(0, 2.7, -0.685), size = Vector3.new(1, 5.4, 1.796), solid = { { Vector3.new(0, 2.7, 0), Vector3.new(0.5, 5.4, 0.5) } } },
-		TLampGlow = { at = Vector3.new(0, 4.21, -1.15), size = Vector3.new(0.48, 0.56, 0.416), solid = {  } },
+		TTent = {
+			at = Vector3.new(0, 2.93, 0),
+			size = Vector3.new(11.837, 6.109, 11.146),
+			solid = {
+				{ Vector3.new(2, 1.6, 0), Vector3.new(3, 3.2, 8.6) },
+				{ Vector3.new(-2, 1.6, 0), Vector3.new(3, 3.2, 8.6) },
+				{ Vector3.new(0, 3.6, 1), Vector3.new(3, 3, 6.6) },
+			},
+		},
+		TBedroll = { at = Vector3.new(-0.02, 0.528, 0), size = Vector3.new(2.341, 1.055, 5.4), solid = {} },
+		TTripod = { at = Vector3.new(-0.021, 3.077, -0.555), size = Vector3.new(4.215, 6.253, 3.728), solid = {} },
+		TRack = {
+			at = Vector3.new(-0.125, 3.43, -0.175),
+			size = Vector3.new(7.25, 6.91, 2.155),
+			solid = { { Vector3.new(0, 2, 0), Vector3.new(7, 4, 1.4) } },
+		},
+		TTable = {
+			at = Vector3.new(0, 1.971, 0.75),
+			size = Vector3.new(5.728, 4.128, 4.4),
+			solid = { { Vector3.new(0, 1.5, 0), Vector3.new(5.6, 2.9, 2.8) } },
+		},
+		TCrate = {
+			at = Vector3.new(-0.04, 1.557, 0),
+			size = Vector3.new(3.193, 3.114, 3.275),
+			solid = { { Vector3.new(0, 1.4, 0), Vector3.new(3, 2.8, 3) } },
+		},
+		TBarrel = {
+			at = Vector3.new(-0.086, 1.589, 0),
+			size = Vector3.new(2.833, 3.179, 2.66),
+			solid = { { Vector3.new(0, 1.5, 0), Vector3.new(2.3, 3, 2.3) } },
+		},
+		TBanner = {
+			at = Vector3.new(0, 6.633, 0.005),
+			size = Vector3.new(4.8, 13.434, 2.595),
+			solid = { { Vector3.new(0, 3, 0), Vector3.new(0.6, 6, 0.6) } },
+		},
+		TPost = {
+			at = Vector3.new(0.093, 3.199, -0.793),
+			size = Vector3.new(4.913, 6.422, 3.115),
+			solid = { { Vector3.new(0, 3.2, 0), Vector3.new(1.2, 6.4, 1.2) } },
+		},
+		TTollBar = {
+			at = Vector3.new(-6.062, 5.151, 0),
+			size = Vector3.new(19.582, 10.301, 2.4),
+			solid = { { Vector3.new(0, 2.2, 0), Vector3.new(2.6, 4.4, 2.4) } },
+		},
+		TTollRest = {
+			at = Vector3.new(0, 1.95, 0),
+			size = Vector3.new(1.8, 3.923, 2.2),
+			solid = { { Vector3.new(0, 2, 0), Vector3.new(1.2, 4, 2) } },
+		},
+		TStakes = {
+			at = Vector3.new(0, 2.133, -0.012),
+			size = Vector3.new(8.4, 4.534, 3.714),
+			solid = { { Vector3.new(0, 2, 0), Vector3.new(8.4, 4, 2.2) } },
+		},
+		TLookout = {
+			at = Vector3.new(-0.692, 8.682, -1.053),
+			size = Vector3.new(8.625, 17.435, 9.381),
+			solid = {
+				{ Vector3.new(3, 4.5, -3), Vector3.new(0.8, 9, 0.8) },
+				{ Vector3.new(3, 4.5, 3), Vector3.new(0.8, 9, 0.8) },
+				{ Vector3.new(-3, 4.5, -3), Vector3.new(0.8, 9, 0.8) },
+				{ Vector3.new(-3, 4.5, 3), Vector3.new(0.8, 9, 0.8) },
+			},
+		},
+		TNetRack = {
+			at = Vector3.new(0, 3.2, -0.858),
+			size = Vector3.new(11.4, 6.406, 2.264),
+			solid = {
+				{ Vector3.new(5, 3, 0), Vector3.new(0.6, 6, 0.6) },
+				{ Vector3.new(0, 3, 0), Vector3.new(0.6, 6, 0.6) },
+				{ Vector3.new(-5, 3, 0), Vector3.new(0.6, 6, 0.6) },
+			},
+		},
+		TGoods = { at = Vector3.new(0, 3.393, 0.729), size = Vector3.new(11.983, 6.799, 1.921), solid = {} },
+		TRaft = {
+			at = Vector3.new(0, 0.995, -0.008),
+			size = Vector3.new(8.6, 2.028, 10.733),
+			solid = { { Vector3.new(0, 0.8, 0), Vector3.new(8, 1.6, 10) } },
+		},
+		TLamp = {
+			at = Vector3.new(0, 2.7, -0.685),
+			size = Vector3.new(1, 5.4, 1.796),
+			solid = { { Vector3.new(0, 2.7, 0), Vector3.new(0.5, 5.4, 0.5) } },
+		},
+		TLampGlow = { at = Vector3.new(0, 4.21, -1.15), size = Vector3.new(0.48, 0.56, 0.416), solid = {} },
 	},
 	-- piece, x, z, yaw, lift, tip: round the fire facing the road; road rows are x along it, z across it
 	camps = {
@@ -66,8 +135,7 @@ return {
 				{ "TBarrel", 18, 0, 0, 0, 0 },
 				{ "TCrate", 9, 11, 0.3, 0, 0 },
 			},
-			road = {
-			},
+			road = {},
 			cover = { "raftup", "logs", "rock", "barrels" },
 		},
 		toll_house = {
@@ -84,8 +152,7 @@ return {
 				{ "TLamp", 4, 13, -0.4, 0, 0 },
 				{ "TLamp", -8, -7, 1.2, 0, 0 },
 			},
-			road = {
-			},
+			road = {},
 			cover = { "crates", "logs", "rock", "barrels" },
 		},
 	},

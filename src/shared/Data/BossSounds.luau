@@ -253,8 +253,8 @@ BossSounds.CREATURES = {
 				answer = "parry",
 				layers = { L({ 9114559697 }, 0.9, 0.7, 0.6, 0, 0.03), L({ 9114559697 }, 0.8, 0.55, 0.6, 0.22, 0.03) },
 			},
-			rear = { answer = "out", layers = { L({ 9113625729 }, 0.9, 0.85, 1.2, 0, 0.03) } },
-			kick = { answer = "dodge", layers = { L({ 9113629672 }, 0.9, 1.3, 0.7, 0, 0.03) } },
+			rear = { answer = "parry", layers = { L({ 9113625729 }, 0.9, 0.85, 1.2, 0, 0.03) } },
+			kick = { answer = "parry", layers = { L({ 9113629672 }, 0.9, 1.3, 0.7, 0, 0.03) } },
 			roots = { answer = "out", layers = { L({ 9112747578 }, 0.9, 0.9, 1.3, 0, 0.03) } },
 			charge = {
 				answer = "dodge",
@@ -321,7 +321,7 @@ BossSounds.CREATURES = {
 				layers = { L({ 9125496397 }, 0.9, 0.55, 0.9, 0, 0.03), L({ 9120957949 }, 0.6, 0.9, 1, 0, 0.03) },
 			},
 			roots = { answer = "out", layers = { L({ 9112747788 }, 0.9, 1, 1.3, 0, 0.03) } },
-			sidecut = { answer = "jump", layers = { L({ 9117999877 }, 0.9, 0.6, 0.8, 0, 0.03) } },
+			sidecut = { answer = "parry", layers = { L({ 9117999877 }, 0.9, 0.6, 0.8, 0, 0.03) } },
 			backcut = { answer = "parry", layers = { L({ 9116904242 }, 0.9, 0.75, 0.6, 0, 0.03) } },
 			riposte = { answer = "parry", layers = { L({ 9113454109 }, 0.8, 1.3, 0.45, 0, 0.03) } },
 			-- the blade held still at the hip: one low ring, long

@@ -14,6 +14,15 @@ local GRIP = CFrame.new(0, -0.05, 0)
 -- the importer turns every model half way round
 local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 local GLOWS = { water = true, ember = true }
+-- the weapons with a flat blade: how thick (a little more than the mesh, to show on both faces) and how wide the line
+-- down a relic's is
+local BLADES: { [string]: { number } } = {
+	blade = { 0.23, 0.14 },
+	greatsword = { 0.38, 0.24 },
+	rapier = { 0.17, 0.07 },
+	daggers = { 0.2, 0.11 },
+	sword_shield = { 0.25, 0.14 },
+}
 
 export type Built = { part: BasePart, offset: CFrame, left: boolean }
 
@@ -78,7 +87,6 @@ local function carved(weaponType: string, both: boolean?, lefty: boolean?): { Bu
 	return out
 end
 
--- the Blender weapons of art/held_weapons.py with their baked maps, or nil until every mesh is in the place
 -- the models of a boss's set stand in Data/SetWeapons, once it is written
 local function setRows(weaponType: string, set: string): { HeldWeapons.Mesh }?
 	local found = script.Parent.Data:FindFirstChild("SetWeapons")
@@ -86,9 +94,12 @@ local function setRows(weaponType: string, set: string): { HeldWeapons.Mesh }?
 	return types and types[set]
 end
 
+-- the Blender weapons of art/held_weapons.py with their baked maps, or nil until every mesh is in the place
 local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?, own: string?): { Built }?
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
-	local folder = meshes and meshes:FindFirstChild("HeldWeapons")
+	-- a set's weapons are finished templates with their SurfaceAppearance (tools/weapon_studio.luau): a game script
+	-- cannot put maps on a mesh
+	local folder = meshes and meshes:FindFirstChild(if own then "SetWeapons" else "HeldWeapons")
 	local set = HeldWeapons.types[weaponType]
 	local entries: { HeldWeapons.Mesh }? = set and set[tier]
 	if own then
@@ -101,6 +112,9 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 	for _, entry in entries do
 		local source = folder:FindFirstChild(entry.mesh)
 		if not source or not source:IsA("MeshPart") then
+			return nil
+		end
+		if own and not source:FindFirstChildWhichIsA("SurfaceAppearance") then
 			return nil
 		end
 		for _, left in if both then { false, true } else { lefty == true or entry.left == true } do
@@ -211,9 +225,23 @@ local function relic(out: { Built }, weaponType: string, look: Looks.Look, kind:
 		else
 			if part:IsA("MeshPart") then
 				part.TextureID = ""
+				local skin = part:FindFirstChildWhichIsA("SurfaceAppearance")
+				if skin then
+					skin:Destroy()
+				end
 			end
 			part.Color = rgb(own.blade)
 			part.Material = (Enum.Material :: any)[own.material]
+		end
+	end
+	-- a flat blade takes a second colour down its middle, on both faces
+	local edge = look.edge
+	local wide = BLADES[weaponType]
+	if edge and wide then
+		local from, long = edge[1] + 0.2, (edge[2] - edge[1]) * 0.78
+		for _, hand in if look.both then { false, true } else { false } do
+			local line = trinket(Vector3.new(wide[1], wide[2], long), rgb(own.inlay), Enum.Material.Metal)
+			table.insert(out, { part = line, offset = GRIP * CFrame.new(0, 0, -(from + long / 2)), left = hand })
 		end
 	end
 	local width, length, middle = 0.3, 1.2, 0

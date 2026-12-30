@@ -41,6 +41,8 @@ export type Step = {
 	reach: boolean?,
 	-- degrees it may turn after its target when this step begins
 	turn: number?,
+	-- when it turns, if before it sets off: its lane has to lie there before it runs
+	aim: number?,
 	-- jumps to the far side of the target, this many studs past it, and faces it
 	blink: number?,
 }
@@ -66,7 +68,9 @@ export type Attack = {
 	strikes: { Strike },
 	moves: { Step }?,
 	sweep: { from: number, to: number, radius: number, answers: string }?,
-	zones: { at: string, radius: number, warn: number, count: number, stay: number? }?,
+	zones: { at: string, radius: number, warn: number, count: number, stay: number?, ground: string }?,
+	-- roots break out where its blows land (client/RootLane)
+	roots: boolean?,
 	armour: boolean?,
 	plain: boolean?,
 	open: number?,
@@ -82,14 +86,16 @@ export type Attack = {
 	-- what is forbidden while it lasts
 	law: { kind: string, from: number, to: number }?,
 }
+export type Change = { clip: string, time: number, knots: { { number } }? }
 export type Look = { hide: { string }, show: { string }, glow: { [string]: number } }
 export type Phase = {
 	from: number,
 	attacks: { string },
 	breath: { number },
 	opens: string?,
-	-- the clip and the time of the change into this phase. It cannot be hurt for as long
-	change: { clip: string, time: number }?,
+	-- the clip and the time of the change into this phase. It cannot be hurt for as long. knots: { seconds since it
+	-- began, seconds of the clip }, for a clip that is longer than anybody wants to wait
+	change: Change?,
 	-- marks of that clip and what they change on the body
 	marks: { [string]: Look }?,
 	-- how the body looks for as long as the phase lasts
@@ -350,6 +356,14 @@ function BossFight.blink(x: number, z: number, tx: number, tz: number, past: num
 	return tx + dx * past, tz + dz * past, -dx, -dz
 end
 
+-- until when in its clip a body that blinks is unseen. moved: the new place is known here. It is never shown in the
+-- old one, and always this long before its blow
+BossFight.SEEN = 0.45
+function BossFight.unseen(vanish: number, appear: number, hit: number, moved: boolean): number
+	local last = math.max(hit - BossFight.SEEN - 0.05, vanish)
+	return if moved then math.min(appear + 0.1, last) else last
+end
+
 ---------------------------------------------------------------- a strike against a player
 
 -- what is left of a guard's answer: Rules/Guard says "perfect" or "blocked" and the share that gets through
@@ -395,6 +409,21 @@ end
 
 ---------------------------------------------------------------- phases, party, and the rows of the old tables
 
+-- where in its clip a change is, t seconds after it began
+function BossFight.changing(change: Change, t: number): number
+	local knots = change.knots
+	if not knots then
+		return t
+	end
+	for i = 2, #knots do
+		local a, b = knots[i - 1], knots[i]
+		if t < b[1] or i == #knots then
+			return a[2] + (b[2] - a[2]) * math.clamp((t - a[1]) / (b[1] - a[1]), 0, 1)
+		end
+	end
+	return t
+end
+
 -- the look of a body in a phase. since: seconds into the change into it, nil when that is over or was not seen
 function BossFight.look(row: Row, phase: number, since: number?, markAt: { [string]: number }?): Look
 	local out: Look = { hide = {}, show = {}, glow = {} }
@@ -422,9 +451,10 @@ function BossFight.look(row: Row, phase: number, since: number?, markAt: { [stri
 		add(before.look)
 	end
 	local marks = {}
+	local played = BossFight.changing(now.change :: Change, since :: number)
 	for mark, look in now.marks or {} do
 		local at = markAt and markAt[mark]
-		if at and (since :: number) >= at then
+		if at and played >= at then
 			table.insert(marks, { at = at, look = look })
 		end
 	end

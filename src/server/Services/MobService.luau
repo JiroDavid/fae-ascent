@@ -16,6 +16,7 @@ local GearService = require(script.Parent.GearService)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
+local BossEnd = require(ReplicatedStorage.Shared.Rules.BossEnd)
 local BossFight = require(ReplicatedStorage.Shared.Rules.BossFight)
 local BossLaw = require(ReplicatedStorage.Shared.Rules.BossLaw)
 local DayCycle = require(ReplicatedStorage.Shared.Rules.DayCycle)
@@ -42,6 +43,7 @@ local StatusService = require(script.Parent.StatusService)
 local PlayerGuard = require(script.Parent.PlayerGuard)
 local MoveGuard = require(script.Parent.MoveGuard)
 local Walls = require(script.Parent.Walls)
+local Opening = require(ReplicatedStorage.Shared.Rules.Opening)
 local Hazards = require(script.Parent.Hazards)
 local MobWear = require(script.Parent.MobWear)
 local KnockService = require(script.Parent.KnockService)
@@ -52,7 +54,17 @@ local ArenaData = require(script.Parent.Parent.Map.ArenaData)
 -- parts (the lab) has only what its markers ask for: workspace.MobSpots.<kind>, attribute Count, also while it runs.
 -- A boss is alone in the middle of its field, which is its arena. Where a home stands (Data/Arenas) as many of its kind
 -- live there as have a place in Data/HomeLife, the others stay in the field
-local COUNT: { [string]: number } = { slime = 12, oni = 4, bramble_witch = 1, thorn_golem = 1, vaelith = 1 }
+local COUNT: { [string]: number } = {
+	slime = 12,
+	mire_slime = 8,
+	mire_slime_big = 4,
+	oni = 4,
+	cloister_oni = 4,
+	bramble_witch = 1,
+	thorn_golem = 1,
+	thorn_golem_new = 1,
+	vaelith = 1,
+}
 
 -- how much softer blows land while a guard from a skill is up
 local GUARD = 0.4
@@ -67,6 +79,8 @@ local ASLEEP = 230
 -- it looks this far ahead for water and edges, what is further away it sees when it gets there
 local AHEAD = 24
 local THINK, SEND = 0.15, 0.1
+-- studs an attack may be off the way the clients know
+local DRIFT = 0.25
 -- a dead body stays this long, the client lets it fall and fade
 local REMAINS = 1.7
 -- a person falls to his knees first
@@ -91,6 +105,8 @@ type Mob = {
 	fight: Boss.Fight?,
 	-- the boss that called it. It is worth nothing and goes with him
 	lord: Mob?,
+	-- the one player it fights (the duel of Rules/Opening): the others see it, and can neither hurt it nor be hurt
+	owner: Player?,
 	-- only one that lives in a home has something to do there
 	life: Den.Life?,
 	-- only one of the road band (Rules/Band)
@@ -124,6 +140,10 @@ type Mob = {
 	-- who broke the law of the attack that runs (Rules/BossLaw)
 	law: BossLaw.State?,
 	told: number,
+	-- where the clients think its attack began, and when they were told
+	toldX: number,
+	toldZ: number,
+	toldAt: number,
 	sent: Vector3,
 	sentAt: number,
 	moving: boolean,
@@ -345,7 +365,8 @@ end
 local function tellState(player: Player, mob: Mob)
 	local b = mob.brain
 	local travels = b.attack ~= nil and b.locked
-	local at = Vector3.new(if travels then b.fromX else b.x, mob.y, if travels then b.fromZ else b.z)
+	local x, z = Enemy.origin(b)
+	local at = Vector3.new(x, mob.y, z)
 	mobState:FireClient(player, b.id, b.state, b.start, at, b.yaw, b.push, b.attack, b.reach, b.react, b.side, travels)
 end
 
@@ -359,10 +380,17 @@ local function tell(remote: RemoteEvent, mob: Mob, ...: any)
 end
 
 local function spread(mob: Mob)
-	if mob.told == mob.brain.version then
+	local b, t = mob.brain, now()
+	local x, z = Enemy.origin(b)
+	-- a wall, the edge of its arena or a player it makes room for has moved it off its way: the mark has to follow
+	local off = b.attack ~= nil
+		and b.locked
+		and t - mob.toldAt > SEND
+		and (x - mob.toldX) ^ 2 + (z - mob.toldZ) ^ 2 > DRIFT * DRIFT
+	if mob.told == b.version and not off then
 		return
 	end
-	mob.told = mob.brain.version
+	mob.told, mob.toldX, mob.toldZ, mob.toldAt = b.version, x, z, t
 	for player, ids in known do
 		if ids[mob.brain.id] then
 			tellState(player, mob)
@@ -465,6 +493,8 @@ function wound(
 	-- a roll is judged when the blow lands, never again after the wait below
 	if not root or victim.hum.Health <= 0 or (not late and PlayerGuard.protected(player, landed)) then
 		return
+	elseif mob.owner and mob.owner ~= player then
+		return
 	end
 	-- the press of a perfect block may still be on its way, stamped before the blow
 	if not late and raised(player, root, from, landed, answers) ~= "perfect" then
@@ -506,6 +536,13 @@ function wound(
 	local weak = StatusService.get(mob.model, "weaken")
 	local incoming = Status.incoming(damage, armor, weak, guard) * through
 	local rest = StatusService.absorb(body, incoming)
+	if mob.owner then
+		local spared, met = Opening.spare(victim.hum.Health, victim.hum.MaxHealth, rest)
+		rest = spared
+		if met then
+			player:SetAttribute("SecondWind", ((player:GetAttribute("SecondWind") or 0) :: number) + 1)
+		end
+	end
 	if rest > 0 then
 		mob.deed = mob.deed or "hit"
 		-- CampService writes down who struck last
@@ -558,22 +595,24 @@ local function drag(mob: Mob, victim: Prey, short: number)
 	pulled:FireClient(victim.player, root.Position + line.Unit * far)
 end
 
-local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: number)
-	local b = mob.brain
+local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, event: Enemy.Event)
+	local b, index = mob.brain, event.index
+	-- where it was at the very moment of the blow, which is where the mark lay
+	local x, z, yaw = b.x + (event.dx or 0), b.z + (event.dz or 0), event.yaw or b.yaw
 	-- a row says what every blow of an attack is by itself
 	local one: any = (attack :: any).strikes and (attack :: any).strikes[index]
-	local shape: any = one and one.shape or attack.shape
+	local shape: any = Enemy.blows(attack)[index].shape
 	local damage = mob.data.damage * (one and one.damage or attack.damage)
-	local turn = if shape.kind == "strip" then math.rad((shape.turn or 0) * (index - 1)) else 0
+	local turn = Enemy.turnOf(shape, index)
 	for _, victim in prey do
-		local dx, dz = victim.at.X - b.x, victim.at.Z - b.z
+		local dx, dz = victim.at.X - x, victim.at.Z - z
 		if one and one.law then
 			if mob.law and mob.law.broke[victim.player] then
 				local share = victim.hum.MaxHealth * BossLaw.SHARE
 				wound(mob, victim, middle(mob), share, one.blow or attack.blow, nil, one.knock, nil, one.answers)
 			end
 			continue
-		elseif not Enemy.inShape(shape, b.yaw + turn, dx, dz, BODY) or not reaches(mob, victim) then
+		elseif not Enemy.inShape(shape, yaw + turn, dx, dz, BODY) or not reaches(mob, victim) then
 			continue
 		elseif (attack.jump or (one and string.find(one.answers, "J"))) and Hazards.lifted(victim.at) then
 			continue
@@ -614,7 +653,7 @@ local function lob(mob: Mob, attack: Mobs.Attack, prey: { Prey }, from: Vector3,
 			local velocity = (spot - from) / shot.lob + Vector3.new(0, shot.drop * shot.lob / 2, 0)
 			local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow :: string, answers = "" }
 			Hazards.patch(mob, spot, shot.burst, t + shot.lob, 0, blow)
-			tell(mobHazard, mob, "patch", mob.brain.id, { spot }, shot.burst, t, t + shot.lob, 0, true)
+			tell(mobHazard, mob, "patch", mob.brain.id, { spot }, shot.burst, t, t + shot.lob, 0, "arrow")
 			tell(mobShot, mob, mob.brain.id, mob.brain.kind, mob.brain.attack, from, velocity, t)
 		end
 	end
@@ -818,7 +857,7 @@ end
 -- home and well: whoever comes next finds it as it was
 local function settle(mob: Mob, fight: Boss.Fight)
 	Boss.rest(fight)
-	local place = if Features.Arenas then Arenas.list[mob.brain.kind] else nil
+	local place = if Features.Arenas then Arenas.list[NewMobs.replaces[mob.brain.kind] or mob.brain.kind] else nil
 	if place then
 		mob.brain.yaw = place.yaw
 	end
@@ -853,17 +892,18 @@ local function plant(mob: Mob, attack: Mobs.Attack, index: number, prey: { Prey 
 		table.insert(places, at)
 		Hazards.patch(mob, at, zones.radius, burst, zones.stay or 0, blow)
 	end
-	tell(mobHazard, mob, "patch", b.id, places, zones.radius, burst - zones.warn, burst, zones.stay or 0)
+	tell(mobHazard, mob, "patch", b.id, places, zones.radius, burst - zones.warn, burst, zones.stay or 0, zones.ground)
 end
 
-local function ripple(mob: Mob, attack: Mobs.Attack, index: number)
-	local strikes, b = (attack :: any).strikes, mob.brain
+local function ripple(mob: Mob, attack: Mobs.Attack, event: Enemy.Event)
+	local strikes, b, index = (attack :: any).strikes, mob.brain, event.index
 	local wave = if strikes then strikes[index].ring else attack.wave
 	if wave then
-		local at, start = Vector3.new(b.x, mob.y, b.z), b.start + attack.hits[index]
+		local at = Vector3.new(b.x + (event.dx or 0), mob.y, b.z + (event.dz or 0))
+		local start = b.start + attack.hits[index]
 		local blow = { damage = mob.data.damage * attack.damage, blow = attack.blow :: string }
 		Hazards.wave(mob, at, start, wave.speed, wave.reach, blow)
-		tell(mobHazard, mob, "wave", b.id, at, start, wave.speed, wave.reach)
+		tell(mobHazard, mob, "wave", b.id, at, start, wave.speed, wave.reach, Enemy.blows(attack)[index].shape)
 	end
 end
 
@@ -905,7 +945,7 @@ end
 local function broke(mob: Mob, attack: Mobs.Attack, at: Vector3, t: number)
 	local b = mob.brain
 	local spot = Vector3.new(at.X, Walls.floor(at) or mob.y, at.Z)
-	tell(mobHazard, mob, "patch", b.id, { spot }, 3, t, b.start + attack.hits[#attack.hits], 0)
+	tell(mobHazard, mob, "patch", b.id, { spot }, 3, t, b.start + attack.hits[#attack.hits], 0, "gold")
 end
 
 -- somebody hurt it or what it called while the attack forbids it
@@ -984,6 +1024,9 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 		chosen = Boss.pick(fight, crowd, t)
 	end
 	for _, one in prey do
+		if mob.owner and one.player ~= mob.owner then
+			continue
+		end
 		local far = ((one.at - at) * FLAT).Magnitude
 		nearest = math.min(nearest, far)
 		if fight then
@@ -1141,7 +1184,7 @@ local function die(mob: Mob)
 		dismiss(mob, die)
 	end
 	local remains = if fight
-		then math.max(REMAINS, fight.spec.fall + FADES)
+		then math.max(REMAINS, fight.spec.fall + FADES, BossEnd.remains(mob.brain.kind))
 		elseif mob.data.duel then REMAINS_DUEL
 		else REMAINS
 	task.delay(remains, remove, mob)
@@ -1159,7 +1202,7 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	nextId = nextId % 65535 + 1
 	local brain = Enemy.new(kind, nextId, home.X, home.Z, now())
 	-- in its own arena a boss sleeps facing the way in
-	local place = if Features.Arenas then Arenas.list[kind] else nil
+	local place = if Features.Arenas then Arenas.list[NewMobs.replaces[kind] or kind] else nil
 	brain.yaw = if place
 		then place.yaw
 		elseif (data :: any).fight and (data :: any).fight.fixed then 0 -- the lab is walked into from the south
@@ -1263,6 +1306,9 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		damage = {},
 		struck = {},
 		told = brain.version,
+		toldX = brain.x,
+		toldZ = brain.z,
+		toldAt = 0,
 		sent = Vector3.zero,
 		sentAt = -math.huge,
 		moving = false,
@@ -1473,7 +1519,7 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 				Band.blow(mob.band, b.attack :: string, t)
 			end
 			if event.type == "hit" then
-				strike(mob, attack, prey, event.index)
+				strike(mob, attack, prey, event)
 			elseif event.type == "sweep" then
 				sweep(mob, attack, prey)
 			elseif event.type == "shoot" then
@@ -1481,7 +1527,7 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 			elseif event.type == "plant" then
 				plant(mob, attack, event.index, prey)
 			elseif event.type == "wave" then
-				ripple(mob, attack, event.index)
+				ripple(mob, attack, event)
 			elseif event.type == "call" then
 				summon(mob, attack)
 			end
@@ -1566,7 +1612,11 @@ end
 -- goes on wherever he runs
 local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	local b, fight = mob.brain, mob.fight
-	if Enemy.immune(b) or (b.holder ~= nil and b.holder ~= player and mob.hum.Health <= 1) then
+	if
+		(mob.owner and mob.owner ~= player)
+		or Enemy.immune(b)
+		or (b.holder ~= nil and b.holder ~= player and mob.hum.Health <= 1)
+	then
 		return true
 	end
 	if not fight and not blow then
@@ -1670,13 +1720,19 @@ end
 
 function MobService.canFinish(model: Model, player: Player): boolean
 	local mob = mobs[model]
-	return mob ~= nil and Enemy.canFinish(mob.brain, player, mob.hum.Health / mob.hum.MaxHealth)
+	return mob ~= nil
+		and (mob.owner == nil or mob.owner == player)
+		and Enemy.canFinish(mob.brain, player, mob.hum.Health / mob.hum.MaxHealth)
 end
 
 -- holds an enemy for this player's finisher: it cannot act and only he can kill it. False when somebody was faster
 function MobService.reserve(model: Model, player: Player, seconds: number): boolean
 	local mob = mobs[model]
-	if not mob or not Enemy.reserve(mob.brain, player, math.clamp(seconds, 0.1, 6), now()) then
+	if
+		not mob
+		or (mob.owner and mob.owner ~= player)
+		or not Enemy.reserve(mob.brain, player, math.clamp(seconds, 0.1, 6), now())
+	then
 		return false
 	end
 	Turns.done(turns, mob)
@@ -1688,6 +1744,52 @@ function MobService.release(model: Model, player: Player)
 	local mob = mobs[model]
 	if mob and Enemy.release(mob.brain, player, now()) then
 		spread(mob)
+	end
+end
+
+-- one that is only this player's, in a body of its own numbers (same attacks, so clients draw it as ever)
+function MobService.duel(player: Player, kind: string, at: Vector3, data: Mobs.Mob): Model
+	local mob = spawnMob(kind, Vector3.new(at.X, at.Y, at.Z), nil, 0)
+	if mob.band then
+		Band.leave(bands, mob.band, mob, now(), false)
+		mob.band = nil
+	end
+	mob.owner, mob.data, mob.brain.data = player, data, data
+	mob.brain.hurt = true
+	mob.y = Walls.floor(at) or at.Y
+	mob.brain.yaw = Enemy.facing(0, 1)
+	mob.parked = middle(mob);
+	(mob.model.PrimaryPart :: BasePart).CFrame = CFrame.new(mob.parked) * CFrame.Angles(0, mob.brain.yaw, 0)
+	mob.hum.MaxHealth, mob.hum.Health = data.health, data.health
+	mob.model:SetAttribute("Owner", player.UserId)
+	return mob.model
+end
+
+-- a short act for one of those: it turns toward a place and either stumbles away from it or stands and looks
+function MobService.act(model: Model, toward: Vector3, seconds: number, thrown: number?)
+	local mob = mobs[model]
+	if not mob then
+		return
+	end
+	local b = mob.brain
+	local x, z = toward.X - b.x, toward.Z - b.z
+	if thrown then
+		b.yaw = Enemy.facing(-x, -z)
+		Enemy.stun(b, seconds, now())
+		Enemy.pull(b, toward.X, toward.Z, -thrown)
+	else
+		b.yaw = Enemy.facing(x, z)
+		Enemy.roar(b, seconds, now(), "wake")
+	end
+	b.version += 1
+	spread(mob)
+end
+
+function MobService.remove(model: Model)
+	local mob = mobs[model]
+	if mob then
+		Turns.done(turns, mob)
+		remove(mob)
 	end
 end
 

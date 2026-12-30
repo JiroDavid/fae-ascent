@@ -1,4 +1,5 @@
 --!strict
+local Features = require("../Features")
 local Items = require("../Data/Items")
 local Mobs = require("../Data/Mobs")
 local NewMobs = require("../Data/NewMobs")
@@ -11,14 +12,21 @@ local Weapon = require("./Weapon")
 
 local Quest = {}
 
--- the chain from first to last, every quest after the one it requires
-local function chain(): { string }
+function Quest.requires(quest: Quests.Quest, opening: boolean): string?
+	return if opening then quest.openingRequires or quest.requires else quest.requires
+end
+
+-- the chain from first to last, every quest after the one it requires. opening: the order of Features.OpeningMode, with
+-- the jobs beside the line at the end, so that the arrow never prefers one of them
+function Quest.chain(opening: boolean): { string }
 	local out: { string } = {}
+	local aside: { string } = {}
 	local last: string? = nil
 	repeat
 		local found: string? = nil
 		for id, quest in Quests do
-			if quest.requires == last then
+			local skipped = if opening then quest.openingSide else quest.opening
+			if not skipped and Quest.requires(quest, opening) == last then
 				assert(not found, `{id} and {found} both follow {last}`)
 				found = id
 			end
@@ -28,9 +36,16 @@ local function chain(): { string }
 			last = found
 		end
 	until not found
+	for id, quest in Quests do
+		if opening and quest.openingSide then
+			table.insert(aside, id)
+		end
+	end
+	table.sort(aside)
+	table.move(aside, 1, #aside, #out + 1, out)
 	return out
 end
-Quest.ORDER = chain()
+Quest.ORDER = Quest.chain(Features.OpeningMode)
 
 -- a hunt for something that is not in the world yet is not offered, so nobody gets stuck on it
 function Quest.possible(quest: Quests.Quest): boolean
@@ -45,12 +60,17 @@ function Quest.possible(quest: Quests.Quest): boolean
 	return false
 end
 
-function Quest.available(p: Progression.Profile, id: string): boolean
+function Quest.available(p: Progression.Profile, id: string, opening: boolean?): boolean
 	local quest = Quests[id]
-	return quest ~= nil
-		and not p.quests.done[id]
+	local new = if opening == nil then Features.OpeningMode else opening
+	if not quest or (quest.opening and (not new or p.quests.done.sharper_edge)) then
+		-- whoever was past this place before there was an opening never has to go back for it
+		return false
+	end
+	local before = Quest.requires(quest, new)
+	return not p.quests.done[id]
 		and not p.quests.active[id]
-		and (quest.requires == nil or p.quests.done[quest.requires] == true)
+		and (before == nil or p.quests.done[before] == true)
 		and Quest.possible(quest)
 end
 

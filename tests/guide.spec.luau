@@ -27,13 +27,14 @@ return {
 		local p = Progression.newProfile()
 		for id, quest in Quests do
 			assert(Map.npcs[quest.npc], `{id}: {quest.npc} has no place`)
-			if quest.kind == "kill" then
+			-- one of the opening is not in the order without its switch
+			if quest.kind == "kill" and not quest.opening then
 				p.quests = { active = { [id] = 0 }, done = {} }
 				for other in Quests do
 					p.quests.done[other] = other ~= id
 				end
 				for kind in quest.targets do
-					local field = Map.areas[Map.hunts[kind]]
+					local field = Map.areas[quest.hunt or Map.hunts[kind]]
 					assert(Guide.target(p, field.x, field.z).x == field.x, id)
 				end
 			end
@@ -43,7 +44,10 @@ return {
 		for id, quest in Quests do
 			for target in quest.targets do
 				if quest.kind == "kill" then
-					assert(Map.hunts[target], `{id}: nobody knows where a {target} lives`)
+					assert(
+						Map.hunts[target] or Map.areas[quest.hunt or ""],
+						`{id}: nobody knows where a {target} lives`
+					)
 				elseif quest.kind == "gather" then
 					local found = false
 					for _, node in Map.nodes do

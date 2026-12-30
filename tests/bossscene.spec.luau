@@ -59,10 +59,29 @@ tests["only a giant moves the camera further out"] = function()
 	local factor, up, tilt = Scene.giant(7.5, 5, 6)
 	assert(factor == 1 and up == 0 and tilt == 0)
 	local close, high, look = Scene.giant(24, 14, 8)
-	assert(math.abs(close - 1.7) < 1e-6 and high == 3 and look == 8)
+	assert(math.abs(close - 2.1) < 1e-6 and high == 3 and look == 8)
 	local far, _, level = Scene.giant(24, 14, 80)
 	assert(far < close and far > 1.3 and level == 0)
 	assert(Scene.giant(8, 20, 10) > 1, "a wide one counts as well")
+end
+
+tests["the lens stands further aside the further back it is"] = function()
+	assert(Scene.shoulder(6, 1.78) == 2.2)
+	assert(Scene.shoulder(15, 1.78) > 4 and Scene.shoulder(40, 1.78) == 5.5)
+	assert(Scene.shoulder(15, 0.6) < Scene.shoulder(15, 1.78), "a phone held upright")
+end
+
+tests["the lens is never kept inside a body"] = function()
+	local function between(a: number, b: number)
+		return function(x: number)
+			return x > a and x < b
+		end
+	end
+	assert(Scene.keep(1, between(2, 3)) == 1)
+	local near = Scene.keep(1, between(0.8, 1.3))
+	assert(near <= 0.8 and near > 0.7)
+	assert(Scene.keep(1.35, between(0.8, 1.3)) >= 1.3, "it stays on its side")
+	assert(Scene.keep(1, between(0, 2)) == Scene.NEAREST)
 end
 
 tests["the slow death is continuous and ends at full pace"] = function()

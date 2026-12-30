@@ -597,6 +597,8 @@ end
 -- a place with its own hour and air while the camera is inside it, laid over the zone and weather look (LookBlend.place).
 -- A part tagged "LookPlace" with the attribute Look naming one of these marks where: its size is the box
 LookZones.PLACES = {
+	-- both of these have very dark ground and bark. A contrast above zero cuts the darkest of it to flat black, so theirs
+	-- is below zero, and their ambient light is high
 	-- the Warden's post: a hazy amber evening, a low warm sun and cool shadow, little bloom
 	Warden = {
 		clock = 17.0,
@@ -614,8 +616,8 @@ LookZones.PLACES = {
 			Brightness = 1.9,
 			ExposureCompensation = -0.1,
 			ShadowSoftness = 0.2,
-			Ambient = rgb(138, 126, 136),
-			EnvironmentDiffuseScale = 0.4,
+			Ambient = rgb(152, 140, 150),
+			EnvironmentDiffuseScale = 0.55,
 			EnvironmentSpecularScale = 0.5,
 			OutdoorAmbient = rgb(162, 148, 158),
 			ColorShift_Top = rgb(255, 184, 112),
@@ -632,7 +634,7 @@ LookZones.PLACES = {
 			BloomIntensity = 0.18,
 			BloomSize = 18,
 			BloomThreshold = 2.1,
-			Contrast = 0.07,
+			Contrast = -0.05,
 			Saturation = -0.16,
 			Tint = rgb(255, 236, 212),
 			RaysIntensity = 0.04,
@@ -659,10 +661,10 @@ LookZones.PLACES = {
 			Brightness = 2.1,
 			ExposureCompensation = 0.42,
 			ShadowSoftness = 0.25,
-			Ambient = rgb(122, 128, 132),
-			EnvironmentDiffuseScale = 0.4,
+			Ambient = rgb(150, 154, 160),
+			EnvironmentDiffuseScale = 0.55,
 			EnvironmentSpecularScale = 0.5,
-			OutdoorAmbient = rgb(134, 150, 156),
+			OutdoorAmbient = rgb(152, 166, 172),
 			ColorShift_Top = rgb(188, 208, 196),
 			ColorShift_Bottom = rgb(36, 22, 26),
 			AirDensity = 0.39,
@@ -677,7 +679,7 @@ LookZones.PLACES = {
 			BloomIntensity = 0.2,
 			BloomSize = 16,
 			BloomThreshold = 2,
-			Contrast = 0.08,
+			Contrast = -0.07,
 			Saturation = -0.12,
 			Tint = rgb(232, 244, 238),
 			RaysIntensity = 0,

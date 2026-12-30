@@ -6,19 +6,22 @@ brown_leather (art/weapons/fetch_tex.py)."""
 import math
 import os
 
+import bmesh
 import bpy
 import numpy as np
 
 import pbr
-from mob_kit import worn
 from pbr import rgb
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAU = math.tau
 
 
-def load(path):
+def load(path, size=None):
+    """size: (width, height) to shrink to, so a source is never much finer than the sheet and does not turn to speckle."""
     im = bpy.data.images.load(path)
+    if size:
+        im.scale(*size)
     w, h = im.size
     px = np.empty(w * h * 4, np.float32)
     im.pixels.foreach_get(px)
@@ -47,7 +50,7 @@ def flatten(a):
     g = lum(a)
     soft = g
     for axis in (0, 1):
-        k = 48
+        k = soft.shape[0] // 20
         pad = np.concatenate([soft.take(range(soft.shape[axis] - k, soft.shape[axis]), axis), soft, soft.take(range(k), axis)], axis)
         total = np.cumsum(pad, axis=axis, dtype=np.float64)
         n = soft.shape[axis]
@@ -56,7 +59,7 @@ def flatten(a):
     return d / max(float(d.std()), 1e-4)
 
 
-def scratches(size=1024, count=2600, seed=5):
+def scratches(size=1024, count=1100, seed=5):
     """Thin broken lines, nearly all along v."""
     rnd = np.random.default_rng(seed)
     out = np.zeros((size, size), np.float32)
@@ -80,7 +83,8 @@ def sources():
                 leather=[os.path.join(own, f"leather_{k}.jpg") for k in ("color", "normal", "rough")])
     out = {}
     for name, (c, n, r) in sets.items():
-        colour, normal, rough = load(c), load(n), lum(load(r))
+        small = dict(bark=(160, 256), metal=(320, 320), leather=(160, 160)).get(name)
+        colour, normal, rough = load(c, small), load(n, small), lum(load(r, small))
         if name == "wood":
             # one board out of the floor of boards, mirrored so it meets itself
             w = colour.shape[1]
@@ -151,6 +155,36 @@ def boxed(P, N, frame):
     return u, v, Ud, Vd
 
 
+def edge_wear(P, part, piece, obs, width=.024, angle=28):
+    """mob_kit.worn, piece by piece: a texel only asks the hard edges of the piece it lies on, which is what makes a
+    2048 sheet bake in minutes."""
+    out = np.zeros(len(P))
+    for w, ob in enumerate(obs):
+        owner = [d.value for d in ob.data.attributes["piece"].data]
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.normal_update()
+        bm.faces.ensure_lookup_table()
+        edges = {}
+        for e in bm.edges:
+            if len(e.link_faces) == 2 and e.is_convex and e.calc_face_angle(0) > math.radians(angle):
+                edges.setdefault(owner[e.link_faces[0].index], []).append([tuple(v.co) for v in e.verts])
+        bm.free()
+        for q, ends in edges.items():
+            at = np.nonzero((part == w) & (piece == q))[0]
+            ends = np.array(ends, float)
+            a, ab = ends[:, 0], ends[:, 1] - ends[:, 0]
+            long = np.maximum((ab * ab).sum(-1), 1e-9)
+            step = max(1, 400000 // len(ends))
+            for i in range(0, len(at), step):
+                pick = at[i:i + step]
+                ap = P[pick][:, None, :] - a
+                t = np.clip((ap * ab).sum(-1) / long, 0, 1)
+                d = np.sqrt(((ap - ab * t[..., None]) ** 2).sum(-1).min(1))
+                out[pick] = np.clip(1 - d / width, 0, 1)
+    return out
+
+
 # ---------------------------------------------------------------- the maps
 
 def bake(c, obs, size, folder, name, buds, blades, src):
@@ -219,7 +253,7 @@ def bake(c, obs, size, folder, name, buds, blades, src):
         tv = V[w] / 1.15
         bark = src["bark"]
         d = sample(bark["detail"], tu, tv)
-        colour[w] = gradient_map(d, ((-2.0, rgb(30, 12, 14)), (-.8, rgb(66, 32, 28)), (0, rgb(108, 62, 46)), (.9, rgb(152, 102, 74)), (2.0, rgb(198, 158, 122))))
+        colour[w] = gradient_map(d, ((-1.8, rgb(22, 9, 11)), (-.7, rgb(46, 21, 22)), (.1, rgb(80, 40, 32)), (1.0, rgb(114, 66, 48)), (2.2, rgb(156, 108, 80))))
         rough[w] = .55 + sample(bark["rough"], tu, tv) * .35
         relief(w, bark["slope"], tu, tv, 1.35)
 
@@ -258,23 +292,25 @@ def bake(c, obs, size, folder, name, buds, blades, src):
     colour[w] *= np.clip(1 + pit[w] * .085, .72, 1.3)[:, None]
     rough[w] += (sample(plate["rough"], tu, tv) - .5) * .25
     # crisp patches of forge scale and rust, not clouds
-    lay(rgb(58, 60, 70), ramp(mid + pit * .06, .6, .66) * .75, steel)
-    lay(rgb(112, 58, 34), ramp(rust, .45, .7) * ramp(mid, .45, .55) * .8, steel | iron)
+    lay(rgb(88, 92, 106), ramp(mid + pit * .06, .6, .66) * .7, steel)
+    lay(rgb(102, 56, 36), ramp(rust, .65, .9) * ramp(mid, .54, .62) * .6, steel | iron)
     lay(rgb(34, 30, 34), ramp(-pit, .7, 1.6) * .6, iron)
     lay(rgb(54, 40, 26), ramp(mid, .52, .62) * .65, bronze)
     lay(rgb(70, 104, 86), ramp(rust, .5, .8) * .5, bronze)
     lay(rgb(128, 90, 34), ramp(-pit, .9, 1.8) * .5, gold)
 
+    # a full mirror only shows a dark sky: the steel keeps some colour of its own, as the iron tier does
+    metalness[steel] = .7
     # blade flats and honed bevels
     blade = steel & x.on(*blades)
     honed = blade & (np.abs(N[:, 1]) < .93)
-    lay(rgb(196, 202, 214), np.full(M, .72), honed)
-    rough[honed] -= .08
+    lay(rgb(236, 242, 252), np.full(M, .78), honed)
+    rough[honed] -= .13
     for p, half, z0, z1 in (("sword_shield", .1, .85, 2.55), ("greatsword", .17, 2.25, 4.65)):
         groove = steel & x.on(p)
         lay(rgb(30, 32, 40), ramp(half - np.abs(P[:, 0]), 0, .012) * ramp(P[:, 2] - z0, 0, .06) * ramp(z1 - P[:, 2], 0, .06) * .88, groove)
     cut = ramp(scratch, .3, .6)
-    lay(rgb(238, 242, 248), cut * np.where(steel, .8, .35), steel | iron)
+    lay(rgb(226, 232, 242), cut * np.where(steel, .55, .25), steel | iron)
     rough[metal] -= (cut * .12)[metal]
     slope[w] += Ud[w] * (cut[w] * .25)[:, None]
 
@@ -282,15 +318,16 @@ def bake(c, obs, size, folder, name, buds, blades, src):
     flesh = mat("bud")
     lay(rgb(74, 8, 24), ramp(mid, .48, .56) * .8, flesh)
     lay(rgb(222, 70, 58), ramp(fine, .6, .68) * .5, flesh)
-    lay(rgb(110, 82, 62), ramp(fine, .55, .66) * .45, mat("thorn"))
+    lay(rgb(72, 50, 40), ramp(fine, .55, .66) * .45, mat("thorn"))
     lay(rgb(150, 140, 116), ramp(mid, .5, .62) * .5, mat("string"))
 
     # ---- edge wear: narrow and broken, bright on metal
-    edge = worn(x, names, .024, 28)
-    chip = ramp(edge, .25, .55) * ramp(pbr.noise(P, 21.0, 83, 2), .38, .48)
+    edge = edge_wear(P, part, piece, [obs[p] for p in names])
+    chip = ramp(edge, .3, .6) * ramp(pbr.noise(P, 9.0, 83, 3), .47, .55)
     for where, value, amount in ((steel, rgb(246, 248, 252), 1.0), (iron, rgb(196, 188, 176), .95), (bronze, rgb(240, 208, 148), .95),
                                  (gold, rgb(255, 232, 160), .9), (mat("heart", "board"), rgb(226, 194, 150), .65),
-                                 (mat("root"), rgb(214, 170, 132), .55), (mat("leather", "wrap", "thorn"), rgb(170, 134, 104), .6)):
+                                 (mat("root"), rgb(152, 104, 76), .45), (mat("leather", "wrap"), rgb(150, 116, 90), .55),
+                                 (mat("thorn"), rgb(100, 72, 56), .5)):
         lay(value, chip * amount, where)
     rough[metal] -= (chip * .12)[metal]
 

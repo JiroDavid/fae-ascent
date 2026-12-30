@@ -10,6 +10,7 @@ end
 local Net = require(Shared.Net)
 local HudLayout = require(Shared.Rules.HudLayout)
 local Rule = require(Shared.Rules.Victory)
+local BossFall = require(script.Parent:WaitForChild("BossFall"))
 local BossTitle = require(script.Parent:WaitForChild("BossTitle"))
 local ItemPicture = require(script.Parent:WaitForChild("ItemPicture"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
@@ -194,7 +195,7 @@ end
 local function tell(card: Rule.Card)
 	-- first his name is struck out and the place is quiet for a moment (client/BossTitle), then what it brought
 	task.wait(1.2)
-	while ScreenClear.busy() or BossTitle.busy() do
+	while ScreenClear.busy() or BossTitle.busy() or BossFall.busy() do
 		task.wait(0.1)
 	end
 	TopLine.moment({

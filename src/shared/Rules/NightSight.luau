@@ -72,9 +72,22 @@ local RIMS: { [string]: Rim } = {
 	windup = { fill = 0.2, line = 0.8 },
 	player = { fill = 0.1, line = 0.22 },
 }
-function NightSight.rim(who: string, night: number): (number, number)
-	local rim = RIMS[who]
-	return rim.fill * night, rim.line * night
+-- the places (LookZones.PLACES) where a fight is dark red on dark red even by day, and the rim that helps there
+NightSight.GLOOM = { Redroot = true, Warden = true }
+local DIM: { [string]: Rim } = {
+	enemy = { fill = 0.12, line = 0.38 },
+	windup = { fill = 0.18, line = 0.7 },
+	player = { fill = 0.07, line = 0.22 },
+}
+-- the colour of it: cool, against the red
+NightSight.COOL = { 172, 204, 232 }
+-- studs round your own body in which a fight counts and is lit, and seconds it stays lit after it
+NightSight.NEAR, NightSight.AFTER = 40, 3
+
+-- gloom: 0 to 1, how much of the help of such a place there is
+function NightSight.rim(who: string, night: number, gloom: number?): (number, number)
+	local rim, dim, g = RIMS[who], DIM[who], gloom or 0
+	return math.max(rim.fill * night, dim.fill * g), math.max(rim.line * night, dim.line * g)
 end
 
 -- how much of the eyes shows, and how much bigger they are

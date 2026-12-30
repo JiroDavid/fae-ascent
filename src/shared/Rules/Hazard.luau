@@ -7,6 +7,9 @@ Hazard.EVERY, Hazard.LESS = 0.5, 0.3
 -- how far the feet have to be off the ground to be over a wave
 Hazard.OVER = 1
 
+-- what a patch does to the ground, each with a look of its own in client/MobHazard. arrow: nothing comes out of it
+Hazard.GROUNDS = { thorn = true, slag = true, coals = true, silk = true, gold = true, arrow = true }
+
 export type Spot = { x: number, z: number }
 
 local function inside(spot: Spot, middle: Spot, bound: number): Spot

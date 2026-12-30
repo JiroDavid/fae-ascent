@@ -16,4 +16,7 @@ return {
 	"reach gate",
 	"first finisher",
 	"first boss",
+	"opening start",
+	"opening duel",
+	"opening shown",
 }

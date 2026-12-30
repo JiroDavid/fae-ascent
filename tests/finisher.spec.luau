@@ -55,7 +55,19 @@ return {
 			assert(class == "boss" or class == "giant" or Finisher.length(b, true) <= 1, name)
 			for _, mark in { b.meet, b.contact, b.hold, b.cut, b.free } do
 				assert(near(Finisher.clock(b, Finisher.when(b, mark, true), true), mark), `{name} {mark}`)
-				assert(near(Finisher.when(b, mark, false), mark), name)
+				assert(near(Finisher.clock(b, Finisher.when(b, mark, false), false), mark), `{name} {mark}`)
+			end
+		end)
+	end,
+	["a hold that is a still picture is over in a moment, that of a boss is seen in full"] = function()
+		each(function(entry, name, class)
+			local b = entry.beats
+			local seen = Finisher.when(b, b.hold, false) - Finisher.when(b, b.contact, false)
+			local quick = Finisher.QUICK[string.match(name, "^%a+")]
+			if quick and (class == "small" or class == "big") then
+				assert(near(seen, quick) and quick <= 0.3, `{name} {seen}`)
+			else
+				assert(near(seen, b.hold - b.contact), name)
 			end
 		end)
 	end,

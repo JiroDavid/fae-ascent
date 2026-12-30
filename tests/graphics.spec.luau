@@ -235,4 +235,11 @@ return {
 			assert(#level < 50 and Graphics.parse(level) == level)
 		end
 	end,
+	["the forest and the court never crush their shadows to black"] = function()
+		for _, name in { "Redroot", "Warden" } do
+			local look = LookZones.PLACES[name].look
+			assert(look.Contrast <= 0 and look.Contrast > -0.15, name)
+			assert(look.Ambient.R >= 0.54 and look.EnvironmentDiffuseScale >= 0.5, name)
+		end
+	end,
 }

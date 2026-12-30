@@ -135,8 +135,6 @@ local function light(colour: string, size: number, life: number, at: string?): B
 end
 
 local TOLL_STROKE: { Bit } = {
-	ring(9, "accent", "feet"),
-	ring(9, "accent", "feet", 0.16),
 	mist(5, 2.4, "glow", "Bell"),
 	chips(5, "drop", "accent", 9, "Bell"),
 	light("glow", 9, 0.5, "Bell"),
@@ -263,7 +261,7 @@ local CREATURES: { [string]: Creature } = {
 			anvil = { heat = true },
 			beats = { heat = true },
 			rush = { parts = { "UpperTorso" }, release = { dust(8, 3, "feet"), sparks(10, "glow", "ChimneyL", 16) } },
-			ring = { heat = true, hit = { ring(10, "accent"), sparks(16, "glow", "floor", 26), dust(12, 4), crack(5) } },
+			ring = { heat = true, hit = { sparks(16, "glow", "floor", 26), dust(12, 4), crack(5) } },
 			coals = {
 				parts = { "LeftHand" },
 				heat = true,
@@ -381,7 +379,6 @@ local CREATURES: { [string]: Creature } = {
 				parts = { "FrontLeftFoot", "FrontRightFoot" },
 				still = true,
 				hit = {
-					{ fx = "rays", at = "feet", colour = "turf", n = 3, size = 14, life = 1.6 },
 					chips(8, "chip", "turf", 16, "feet"),
 				},
 			},
@@ -428,7 +425,6 @@ local CREATURES: { [string]: Creature } = {
 			roots = {
 				hits = {
 					{
-						{ fx = "rays", at = "feet", colour = "wood", n = 3, size = 18, life = 1.8 },
 						chips(6, "splinter", "wood", 14, "feet"),
 					},
 					{ chips(5, "splinter", "wood", 16, "front") },
@@ -549,7 +545,7 @@ local CREATURES: { [string]: Creature } = {
 			},
 			shriek = {
 				still = true,
-				hit = { ring(10, "silk", "feet"), sparks(8, "eye", "WingL", 6), sparks(8, "eye", "WingR", 6) },
+				hit = { sparks(8, "eye", "WingL", 6), sparks(8, "eye", "WingR", 6) },
 			},
 			roll = {
 				parts = { "Thorax" },
@@ -665,7 +661,6 @@ local CREATURES: { [string]: Creature } = {
 			spill = { still = true, hit = { mist(8, 3.5, "wine", "floor"), sparks(20, "spore", "floor", 8) } },
 			lines = {
 				hit = {
-					{ fx = "rays", at = "feet", colour = "dust", n = 3, size = 18, life = 2 },
 					chips(10, "bark", "bark", 12, "feet"),
 				},
 			},
@@ -781,6 +776,16 @@ local ORDINARY: { [string]: Creature } = {
 		feint = { still = true, hit = { dust(4, 1.6, "feet") } },
 		lunge = { still = true, hit = lands(2.4) },
 	}),
+	ridge_wolf = ordinary("Chest", "Head", EARTH, "pale", {
+		bite = { still = true, hit = { dust(4, 1.6, "feet") } },
+		double = { still = true, hit = { dust(4, 1.6, "feet") } },
+		lunge = { still = true, hit = lands(2.4) },
+	}),
+	briar_lurker = ordinary("Body", "Head", { dust = TIMBER, leaf = MOSS, sap = TURF }, "leaf", {
+		lash = { hit = { chips(6, "leaf", "leaf", 10, "tip"), dust(4, 1.6, "tip") } },
+		spit = { still = true, hit = { chips(8, "drop", "sap", 12, "front"), mist(3, 1.2, "sap", "front") } },
+		volley = { still = true, hit = { chips(8, "drop", "sap", 12, "front"), mist(3, 1.2, "sap", "front") } },
+	}),
 	boar = ordinary("Chest", "Head", EARTH, "pale", {
 		gore = { still = true, hit = { dust(5, 2, "tip"), chips(6, "chip", "turf", 14, "tip") } },
 		charge = { still = true, release = lands(3) },
@@ -827,6 +832,29 @@ local ORDINARY: { [string]: Creature } = {
 	}),
 }
 ORDINARY.oni.holders = { Club = "RightHand" }
+ORDINARY.mire_slime = ordinary("Body", "Lantern", { dust = TIMBER, gel = MOSS, dark = IRON }, "gel", {
+	bump = { still = true, hit = { chips(8, "drop", "gel", 12, "front") } },
+	pounce = {
+		still = true,
+		hit = { ring(6, "gel", "feet"), chips(12, "drop", "gel", 14, "feet"), dust(5, 2, "feet") },
+	},
+	slam = { still = true, hit = { ring(10, "gel", "feet"), crack(4, "feet"), chips(12, "drop", "gel", 16, "feet") } },
+	spit = { still = true, release = { chips(8, "drop", "gel", 12, "front") } },
+})
+ORDINARY.mire_slime_big = ORDINARY.mire_slime
+ORDINARY.cloister_oni = ordinary(
+	"Chest",
+	"Club",
+	{ dust = TIMBER, turf = DARKWOOD, dark = IRON, iron = GREY },
+	"iron",
+	{
+		swing = { hit = { dust(5, 2.5), chips(5, "chip", "turf", 14) } },
+		slam = { hit = { dust(12, 4), crack(4.5), chips(10, "chip", "turf", 18) } },
+		hold = { hit = { dust(12, 4), crack(4.5), chips(10, "chip", "turf", 18) } },
+		charge = { still = true, release = lands(3) },
+	}
+)
+ORDINARY.cloister_oni.holders = { Club = "RightForearm" }
 BossFx.ORDINARY = ORDINARY
 
 -- unused palette entries would let a colour creep in that nothing shows, so the tests walk every bit

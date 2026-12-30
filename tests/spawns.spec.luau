@@ -193,7 +193,8 @@ return {
 		local asked = 0
 		-- Quests also carries the ORDER list
 		for id, quest in Quests do
-			if type(quest) == "table" and quest.kind == "kill" then
+			-- those of the opening are placed by server/Map/SpawnMarks beside the meadow
+			if type(quest) == "table" and quest.kind == "kill" and not quest.opening then
 				local living = 0
 				for kind in quest.targets do
 					assert(Spawns[kind], `{id} hunts {kind}, which lives nowhere`)

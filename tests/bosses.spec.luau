@@ -3,6 +3,7 @@ local Bosses = require("../src/shared/Data/Bosses")
 local Enemy = require("../src/shared/Rules/Enemy")
 local Hazard = require("../src/shared/Rules/Hazard")
 local Map = require("../src/shared/Data/MapLayout")
+local NewMobs = require("../src/shared/Data/NewMobs")
 local Mobs = require("../src/shared/Data/Mobs")
 local Turns = require("../src/shared/Rules/Turns")
 
@@ -28,7 +29,10 @@ return {
 		for kind, spec in Bosses do
 			local mob = Mobs[kind]
 			-- a fight that is a row stands in the lab until it has its place on the map
-			assert((mob :: any).fight or Map.areas[Map.hunts[kind]].boss, `{kind} has no arena`)
+			assert(
+				(mob :: any).fight or Map.areas[Map.hunts[NewMobs.replaces[kind] or kind]].boss,
+				`{kind} has no arena`
+			)
 			local answers, used = {}, {}
 			for id, ask in spec.asks do
 				assert(mob.attacks[id], `{kind} {id}`)

@@ -8,9 +8,9 @@ local Lessons = {}
 export type Settings = { lessons: boolean, learned: { [string]: boolean } }
 
 -- in the order they are learned. The number of each in this list is its bit in the attribute: add new ones at the end
-Lessons.ORDER = { "move", "sprint", "vault", "attack", "roll", "skill", "aim", "finisher" }
+Lessons.ORDER = { "move", "sprint", "vault", "attack", "roll", "skill", "aim", "finisher", "parry" }
 -- when several matter at once the one that cannot wait comes first
-Lessons.FIRST = { "roll", "finisher", "move", "attack", "skill", "aim", "vault", "sprint" }
+Lessons.FIRST = { "roll", "parry", "finisher", "move", "attack", "skill", "aim", "vault", "sprint" }
 -- what has to be known before this one is worth a word
 Lessons.AFTER = {
 	sprint = "move",
@@ -19,6 +19,7 @@ Lessons.AFTER = {
 	skill = "attack",
 	aim = "skill",
 	finisher = "attack",
+	parry = "attack",
 } :: { [string]: string }
 
 Lessons.REMOTE = "Lesson"

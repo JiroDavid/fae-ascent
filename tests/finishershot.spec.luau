@@ -56,7 +56,8 @@ local function sceneOf(race, class, entry, kind, six)
 			rig = MobRigIndex[kind],
 			clip = raw and MobClip.decode(raw),
 			keys = entry.victim,
-		}
+		},
+		six and race
 	)
 end
 
@@ -110,6 +111,19 @@ return {
 			assert(r.hidden <= 0.36, `{name}: {r.hidden} hidden`)
 			assert(#scene.held >= 5, name)
 		end)
+	end,
+	["both bodies are in the picture from head to foot, and nothing stands before the wound"] = function()
+		for race in SIX do
+			for class, entry in FinisherMoves.races[race] do
+				for _, kind in if class == "small" then { "slime", "bandit", "road_cutter" } else { entry.made } do
+					local scene = sceneOf(race, class, entry, kind, sixOf(race, class, kind))
+					local shot = FinisherShot.list(scene, 16 / 9, 1, false)[1]
+					local r = FinisherShot.report(scene, shot, 16 / 9)
+					assert(scene.gate or r.whole <= 1, `{race} {class} {kind}: a body reaches {r.whole}`)
+					assert(scene.gate or r.veiled == 0, `{race} {class} {kind}: the wound is hidden`)
+				end
+			end
+		end
 	end,
 	["the open gate of the golem is filmed from the front, past the attacker"] = function()
 		each(false, function(scene, name)

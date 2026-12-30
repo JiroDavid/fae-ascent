@@ -123,6 +123,10 @@ export type Sense = {
 export type Event = {
 	type: "hit" | "sweep" | "shoot" | "heal" | "plant" | "burst" | "wave" | "call",
 	index: number,
+	-- of a hit: where the body was at that very moment, seen from where it is at the end of this step, and how it looked
+	dx: number?,
+	dz: number?,
+	yaw: number?,
 }
 
 local Enemy = {}
@@ -291,6 +295,117 @@ function Enemy.travelled(attack: Mobs.Attack, t: number): number
 	end
 	local x = math.clamp((t - travel.from) / (travel.to - travel.from), 0, 1)
 	return if attack.style == "charge" then x else x * x * (3 - 2 * x)
+end
+
+-- studs ahead and to the right of where the attack began, t seconds in. reach: how much of its way it takes
+function Enemy.moved(attack: Mobs.Attack, t: number, reach: number): (number, number)
+	local moves = (attack :: any).moves
+	if moves then
+		return BossFight.offset(moves, t, reach)
+	end
+	return reach * Enemy.travelled(attack, t), 0
+end
+
+export type Blow = {
+	-- it lands from at to til, one moment unless the body itself runs into people
+	at: number,
+	til: number,
+	-- when its place on the ground is settled: before that it still turns or jumps to the far side of its target
+	settled: number,
+	shape: Mobs.Shape,
+	-- only lands on who broke the law of the attack
+	law: boolean?,
+	ring: boolean?,
+	-- the letters of Rules/BossFight
+	answers: string?,
+}
+
+-- every blow of an attack in order: its hits, or the runs of a body that hurts by itself. What the server strikes with
+-- and what the client draws both come from here
+local blowsOf: { [any]: { Blow } } = setmetatable({}, { __mode = "k" }) :: any
+function Enemy.blows(attack: Mobs.Attack): { Blow }
+	local known = blowsOf[attack]
+	if known then
+		return known
+	end
+	local out: { Blow } = {}
+	local moves = (attack :: any).moves
+	local function settled(at: number): number
+		local last = 0
+		for _, step in moves or {} do
+			local when = step.aim or step.from
+			if (step.turn or step.blink) and when < at then
+				last = math.max(last, when)
+			end
+		end
+		return last
+	end
+	local sweep = attack.sweep
+	if sweep then
+		local runs = moves or { { from = sweep.from, to = sweep.to, ahead = 1 } }
+		for _, step in runs do
+			local from, til = math.max(step.from, sweep.from), math.min(step.to, sweep.to)
+			if step.ahead ~= 0 and til > from then
+				table.insert(out, {
+					at = from,
+					til = til,
+					settled = settled(from),
+					shape = attack.shape,
+					answers = (sweep :: any).answers,
+				})
+			end
+		end
+	else
+		for i, at in attack.hits do
+			local one = (attack :: any).strikes and (attack :: any).strikes[i]
+			table.insert(out, {
+				at = at,
+				til = at,
+				settled = settled(at),
+				shape = one and one.shape or attack.shape,
+				law = one and one.law,
+				ring = if one then one.ring ~= nil else i == 1 and attack.wave ~= nil,
+				answers = one and one.answers,
+			})
+		end
+	end
+	blowsOf[attack] = out
+	return out
+end
+
+-- which blow comes next, t seconds in. The last one once all have landed, nil for an attack without any
+function Enemy.nextBlow(attack: Mobs.Attack, t: number): number?
+	local blows = Enemy.blows(attack)
+	for i, blow in blows do
+		if t <= blow.til then
+			return i
+		end
+	end
+	return if #blows > 0 then #blows else nil
+end
+
+-- where a blow lands: studs ahead and to the right of where the attack began, and how far the body runs on from there
+function Enemy.landing(attack: Mobs.Attack, index: number, reach: number): (number, number, number)
+	local blow = Enemy.blows(attack)[index]
+	local ahead, right = Enemy.moved(attack, blow.at, reach)
+	return ahead, right, (Enemy.moved(attack, blow.til, reach)) - ahead
+end
+
+-- how far a blow is turned from the way the body looks, to the left. A strip that hits again lies in its own gaps
+function Enemy.turnOf(shape: Mobs.Shape, index: number): number
+	return if shape.kind == "strip" then math.rad((shape.turn or 0) * (index - 1)) else 0
+end
+
+-- where it would have begun this attack, looking the way it does. The clients count its way from there, so whatever
+-- held it back or pushed it aside moves this place and with it the mark on the ground
+function Enemy.origin(b: Brain): (number, number)
+	local attack = b.attack and b.data.attacks[b.attack]
+	if not attack or not b.locked then
+		return b.x, b.z
+	end
+	local ahead, right = Enemy.moved(attack, b.last, b.reach)
+	local fx, fz = Enemy.look(b.yaw)
+	return b.x - (fx * ahead - fz * right), b.z - (fz * ahead + fx * right)
 end
 
 -- dx, dz: from the enemy to somebody. extra is the width of that body
@@ -999,7 +1114,8 @@ local function carry(b: Brain, s: Sense, attack: any, t: number)
 	local moves = attack.moves
 	local target = s.target
 	for _, step in moves do
-		if target and b.last < step.from and t >= step.from then
+		local when = step.aim or step.from
+		if target and b.last < when and t >= when then
 			local dx, dz = target.x - b.x, target.z - b.z
 			if step.blink then
 				local x, z, fx, fz = BossFight.blink(b.x, b.z, target.x, target.z, step.blink)
@@ -1007,11 +1123,6 @@ local function carry(b: Brain, s: Sense, attack: any, t: number)
 				b.version += 1
 			elseif step.turn then
 				b.yaw = turned(b.yaw, Enemy.facing(dx, dz), math.rad(step.turn))
-				b.version += 1
-			end
-			if step.reach and b.reach == 1 then
-				local gap = if attack.style == "charge" then -Enemy.PAST else Enemy.gap(b.data)
-				b.reach = math.max(BossFight.scale(moves, math.sqrt(dx * dx + dz * dz), gap), 0.01)
 				b.version += 1
 			end
 		end
@@ -1025,39 +1136,9 @@ local function carry(b: Brain, s: Sense, attack: any, t: number)
 	b.fromX, b.fromZ = b.x - (fx * a1 - fz * r1), b.z - (fz * a1 + fx * r1)
 end
 
-local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event })
-	local attack = b.data.attacks[b.attack :: string]
-	local t = now - b.start
+-- the body goes on to where it is t seconds into its attack
+local function advance(b: Brain, s: Sense, attack: Mobs.Attack, t: number)
 	local target = s.target
-	if t < attack.track then
-		if target then
-			b.yaw = turned(b.yaw, Enemy.facing(target.x - b.x, target.z - b.z), (b.data.turn or TURN) * 0.6 * dt)
-		end
-	elseif not b.locked then
-		b.locked = true
-		b.fromX, b.fromZ = b.x, b.z
-		local travel = if (attack :: any).moves then nil else attack.travel
-		if travel then
-			local far = travel.distance
-			if target then
-				local distance = math.sqrt((target.x - b.x) ^ 2 + (target.z - b.z) ^ 2)
-				if attack.style == "charge" then
-					-- never ends on top of the one it was aimed at, it runs on behind him
-					far = math.min(distance + Enemy.PAST, far)
-				else
-					local shape = attack.shape
-					local gap = if shape.kind == "circle"
-						then shape.ahead + 1
-						elseif shape.kind == "cone" then shape.radius * 0.5
-						else 0
-					far = math.clamp(distance - math.max(gap, Enemy.gap(b.data)), 0, far)
-				end
-			end
-			local fx, fz = Enemy.look(b.yaw)
-			b.reach = s.room(fx, fz, Enemy.roomInside(b, fx, fz, far))
-		end
-		b.version += 1
-	end
 	local steps = attack.travel and attack.travel.steps
 	if b.locked and steps and target then
 		-- between the blows of a string he looks again, but turns only so far
@@ -1084,13 +1165,74 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 		local far = b.reach * Enemy.travelled(attack, t)
 		b.x, b.z = b.fromX + fx * far, b.fromZ + fz * far
 	end
+	b.last = t
+end
+
+local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event })
+	local attack = b.data.attacks[b.attack :: string]
+	local t, before = now - b.start, b.last
+	local target = s.target
+	if t < attack.track then
+		if target then
+			b.yaw = turned(b.yaw, Enemy.facing(target.x - b.x, target.z - b.z), (b.data.turn or TURN) * 0.6 * dt)
+		end
+	elseif not b.locked then
+		b.locked = true
+		b.fromX, b.fromZ = b.x, b.z
+		local moves = (attack :: any).moves
+		if moves then
+			-- with the place, not when it sets off: the mark lies there from now on
+			local ahead, right = Enemy.moved(attack, b.last, 1)
+			local fx, fz = Enemy.look(b.yaw)
+			b.fromX, b.fromZ = b.x - (fx * ahead - fz * right), b.z - (fz * ahead + fx * right)
+			if target then
+				local distance = math.sqrt((target.x - b.x) ^ 2 + (target.z - b.z) ^ 2)
+				local gap = if attack.style == "charge" then -Enemy.PAST else Enemy.gap(b.data)
+				b.reach = math.max(BossFight.scale(moves, distance, gap), 0.01)
+			end
+		end
+		local travel = if moves then nil else attack.travel
+		if travel then
+			local far = travel.distance
+			if target then
+				local distance = math.sqrt((target.x - b.x) ^ 2 + (target.z - b.z) ^ 2)
+				if attack.style == "charge" then
+					-- never ends on top of the one it was aimed at, it runs on behind him
+					far = math.min(distance + Enemy.PAST, far)
+				else
+					local shape = attack.shape
+					local gap = if shape.kind == "circle"
+						then shape.ahead + 1
+						elseif shape.kind == "cone" then shape.radius * 0.5
+						else 0
+					far = math.clamp(distance - math.max(gap, Enemy.gap(b.data)), 0, far)
+				end
+			end
+			local fx, fz = Enemy.look(b.yaw)
+			b.reach = s.room(fx, fz, Enemy.roomInside(b, fx, fz, far))
+		end
+		b.version += 1
+	end
+	-- the moment of a blow falls between two steps, and the body may turn or run on right after it
+	local spots = {}
+	for i = b.fired + 1, #attack.hits do
+		if attack.hits[i] > t then
+			break
+		end
+		advance(b, s, attack, math.max(attack.hits[i], b.last))
+		spots[i] = { x = b.x, z = b.z, yaw = b.yaw }
+	end
+	advance(b, s, attack, t)
 	local phase = Enemy.phase(attack, t)
 	if phase ~= b.state then
 		b.state = phase
 	end
-	local sweep = attack.sweep
-	if sweep and t >= sweep.from and b.last <= sweep.to then
-		table.insert(out, { type = "sweep", index = 1 } :: Event)
+	if attack.sweep then
+		for i, run in Enemy.blows(attack) do
+			if t >= run.at and before <= run.til then
+				table.insert(out, { type = "sweep", index = i } :: Event)
+			end
+		end
 	end
 	local zones = attack.zones
 	while zones and attack.hits[b.planted + 1] and t >= attack.hits[b.planted + 1] - zones.warn do
@@ -1100,16 +1242,22 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 	while attack.hits[b.fired + 1] and t >= attack.hits[b.fired + 1] do
 		b.fired += 1
 		local kind = if attack.shot then "shoot" elseif zones then "burst" else "hit"
-		table.insert(out, { type = kind, index = b.fired } :: Event)
+		local spot = spots[b.fired]
+		table.insert(
+			out,
+			{ type = kind, index = b.fired, dx = spot.x - b.x, dz = spot.z - b.z, yaw = spot.yaw } :: Event
+		)
 		local strikes = (attack :: any).strikes
 		if if strikes then strikes[b.fired].ring else b.fired == 1 and attack.wave then
-			table.insert(out, { type = "wave", index = b.fired } :: Event)
+			table.insert(
+				out,
+				{ type = "wave", index = b.fired, dx = spot.x - b.x, dz = spot.z - b.z, yaw = spot.yaw } :: Event
+			)
 		end
 		if b.fired == 1 and attack.call then
 			table.insert(out, { type = "call", index = 1 } :: Event)
 		end
 	end
-	b.last = t
 	if t >= attack.duration then
 		become(b, "chase", now)
 		b.rest = now + b.breath[1] + b.breath[2] * s.roll()

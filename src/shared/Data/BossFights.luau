@@ -74,7 +74,7 @@ local vaelith: BossFight.Row = {
 			attacks = { "leaves", "thrust", "leap", "sidecut", "backcut", "slam", "roots", "grab", "flurry" },
 			breath = { 0.35, 0.5 },
 			opens = "roots",
-			change = { clip = "roar2", time = 3.6 },
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 3, 3.6 } } },
 			marks = {
 				tear1 = { hide = { "BandUpper", "BandLower" }, show = {}, glow = {} },
 				burst1 = {
@@ -257,6 +257,7 @@ local vaelith: BossFight.Row = {
 			blow = "heavy",
 			weight = 3,
 			shape = strip(30, 1.5),
+			roots = true,
 			strikes = {
 				hit(1.22, "DJW", { shape = strip(30, 1.5, { 0 }) }),
 				hit(1.72, "DJW", { shape = strip(30, 1.5, { 28 }) }),
@@ -358,7 +359,7 @@ local antler_king: BossFight.Row = {
 			from = 0.5,
 			attacks = { "sweep", "feint", "rear", "kick", "roots", "charge_turn", "leap", "thrash" },
 			breath = { 0.45, 0.5 },
-			change = { clip = "roar2", time = 3.1 },
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 3, 3.1 } } },
 			marks = { shed = { hide = { "AntlerRight" }, show = {}, glow = {} } },
 			look = { hide = { "AntlerRight" }, show = {}, glow = {} },
 		},
@@ -438,6 +439,7 @@ local antler_king: BossFight.Row = {
 			weight = 3,
 			shape = { kind = "ring", inner = 6, radius = 20 },
 			strikes = { hit(1.1, "JW"), hit(1.8, "JW") },
+			roots = true,
 		},
 		charge = {
 			style = "charge",
@@ -486,7 +488,7 @@ local antler_king: BossFight.Row = {
 			weight = 4,
 			shape = strip(56, 3.5),
 			strikes = {},
-			moves = { go(0.9, 1.9, 40), go(2.8, 3.8, 40, { turn = 180 }) },
+			moves = { go(0.9, 1.9, 40), go(2.8, 3.8, 40, { turn = 180, aim = 2.2 }) },
 			sweep = { from = 0.95, to = 3.7, radius = 4, answers = "D" },
 		},
 		thrash = {
@@ -819,7 +821,7 @@ local hesta: BossFight.Row = {
 			weight = 3,
 			shape = circle(0, 3.5),
 			strikes = { hit(0.96, "BDW") },
-			zones = { at = "players", radius = 3.5, warn = 0.9, count = 3 },
+			zones = { at = "players", radius = 3.5, warn = 0.9, count = 3, ground = "coals" },
 		},
 		vent = {
 			style = "cast",
@@ -938,7 +940,7 @@ local dust_heir: BossFight.Row = {
 			from = 0.45,
 			attacks = { "needle", "needle_late", "blink", "feint", "pounce", "challenge" },
 			breath = { 0.25, 0.35 },
-			change = { clip = "roar2", time = 3.4 },
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 3, 3.4 } } },
 			marks = {
 				tear1 = {
 					hide = { "WingL1", "WingL1Tip", "WingL2", "WingR1", "WingR1Tip", "WingR2" },
@@ -1135,8 +1137,18 @@ local silk_matron: BossFight.Row = {
 	waits = { back = 0, side = 0 },
 	phases = {
 		{ from = 1, attacks = MATRON, breath = { 0.8, 0.7 } },
-		{ from = 0.55, attacks = MATRON_LOOSE, breath = { 0.6, 0.6 }, change = { clip = "roar2", time = 3.2 } },
-		{ from = 0.2, attacks = MATRON_LOOSE, breath = { 0.35, 0.4 }, change = { clip = "roar3", time = 3.2 } },
+		{
+			from = 0.55,
+			attacks = MATRON_LOOSE,
+			breath = { 0.6, 0.6 },
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 3, 3.2 } } },
+		},
+		{
+			from = 0.2,
+			attacks = MATRON_LOOSE,
+			breath = { 0.35, 0.4 },
+			change = { clip = "roar3", time = 3, knots = { { 0, 0 }, { 3, 3.2 } } },
+		},
 	},
 	attacks = {
 		stab = {
@@ -1231,7 +1243,7 @@ local silk_matron: BossFight.Row = {
 			weight = 3,
 			shape = circle(0, 8),
 			strikes = { hit(1.37, "DW"), hit(1.95, "DW"), hit(2.5, "DW") },
-			zones = { at = "players", radius = 8, warn = 1.2, count = 3 },
+			zones = { at = "players", radius = 8, warn = 1.2, count = 3, ground = "silk" },
 		},
 		roll = {
 			style = "melee",
@@ -1297,23 +1309,34 @@ local aurel: BossFight.Row = {
 			},
 			breath = { 0.7, 0.7 },
 			look = { hide = { "HeadBurst" }, show = {}, glow = {} },
+			-- the long death sits down on a throne that he has cut in two
+			swap = { death_full = "death" },
 		},
 		{
 			from = 0.5,
 			attacks = { "measure2", "feint2", "tides2", "ebb2", "undertow2", "highwater2" },
 			breath = { 0.4, 0.4 },
-			change = { clip = "roar2", time = 5.2 },
+			-- his hand is on the crown already. He lets it fall, the head opens, and the last breath of the clip is left out
+			change = {
+				clip = "roar2",
+				time = 3,
+				knots = { { 0, 1.1 }, { 0.95, 2.35 }, { 2.2, 4.05 }, { 3, 5 } },
+			},
 			marks = {
-				lay1 = { hide = { "Mantle1", "Mantle2", "Mantle3", "Mantle4", "Mantle5" }, show = {}, glow = {} },
+				lay1 = {
+					hide = { "Crown", "Mantle1", "Mantle2", "Mantle3", "Mantle4", "Mantle5" },
+					show = {},
+					glow = {},
+				},
 				burst1 = { hide = { "Head" }, show = { "HeadBurst" }, glow = {} },
 			},
-			-- the crown and the mantle were laid on the seat
+			-- the crown lies on the ground (MobView), the mantle is gone
 			look = {
 				hide = { "Head", "Crown", "Mantle1", "Mantle2", "Mantle3", "Mantle4", "Mantle5" },
 				show = { "HeadBurst" },
 				glow = {},
 			},
-			swap = { idle = "idle2", ready = "idle2", parry = "parry2" },
+			swap = { idle = "idle2", ready = "idle2", parry = "parry2", death_full = "death" },
 			answer = "breakwater2",
 		},
 	},
@@ -1695,6 +1718,7 @@ local lines: BossFight.Attack = {
 	weight = 4,
 	shape = strip(40, 1.2, { 9, -9 }),
 	strikes = { hit(1.02, "DW") },
+	roots = true,
 }
 
 local red_cradle: BossFight.Row = {
@@ -1857,7 +1881,8 @@ local assayer: BossFight.Row = {
 			attacks = { "pan_drop2", "sweep2", "counterweight2", "coins2", "verdict2", "court2" },
 			breath = { 0.45, 0.5 },
 			opens = "verdict2",
-			change = { clip = "roar2", time = 4.8 },
+			-- all of the rising, the settling after it is cut short
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 2.45, 3.45 }, { 3, 4.2 } } },
 			marks = { dust1 = { hide = {}, show = { "Skirt", "Rubble1", "Rubble2", "Rubble3" }, glow = {} } },
 			look = { hide = {}, show = { "Skirt", "Rubble1", "Rubble2", "Rubble3" }, glow = {} },
 		},
@@ -2015,7 +2040,7 @@ local slagback: BossFight.Row = {
 			attacks = { "chomp", "club_double", "roll", "slide", "spit", "flare_double" },
 			breath = { 0.55, 0.6 },
 			opens = "flare_double",
-			change = { clip = "roar2", time = 3.2 },
+			change = { clip = "roar2", time = 3, knots = { { 0, 0 }, { 3, 3.2 } } },
 			look = { hide = { "Plate2", "Plate3" }, show = {}, glow = {} },
 		},
 	},
@@ -2103,7 +2128,7 @@ local slagback: BossFight.Row = {
 			weight = 4,
 			shape = circle(0, 4),
 			strikes = lobs(1.02, 1.38, 1.77),
-			zones = { at = "players", radius = 4, warn = 0.9, count = 1 },
+			zones = { at = "players", radius = 4, warn = 0.9, count = 1, ground = "slag" },
 		},
 		flare = {
 			style = "cast",

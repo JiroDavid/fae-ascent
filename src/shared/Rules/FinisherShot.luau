@@ -6,6 +6,7 @@
 -- the space of a pair: the ground under the victim is 0, -z leads to the attacker, y is up
 local Clip = require("./Clip")
 local Finisher = require("./Finisher")
+local FinisherMeet = require("./FinisherMeet")
 
 local FinisherShot = {}
 
@@ -23,18 +24,24 @@ type Point = { number }
 type Frame = { number }
 export type Ball = { x: number, y: number, z: number, r: number }
 export type Joint = { name: string, part0: string, part1: string, c0: { number }, c1: { number } }
-export type Moment = { t: number, attacker: { Ball }, victim: { Ball }, heart: Point, chest: Point }
+export type Moment = { t: number, attacker: { Ball }, victim: { Ball }, bulk: { Ball }, heart: Point, chest: Point }
 export type Scene = {
 	air: { Point },
+	-- he runs past the enemy or drags it along, and that is only seen from the side
+	run: boolean,
 	moments: { Moment },
 	-- the moments at which the picture has to be right
 	marks: { Moment },
 	-- from the blow to the end of the hold: the enemy has to be seen here
 	held: { Moment },
 	look: Point,
+	-- the middle of the two blows alone
+	blows: Point,
 	size: number,
 	-- its heart is behind a gate that opens to the front, from the side its own trunk is before it
 	gate: boolean,
+	-- where the weapon meets the body at the two blows
+	wounds: { { spot: Point, moment: Moment } },
 }
 export type Shot = { from: Point, look: Point }
 
@@ -200,10 +207,17 @@ function FinisherShot.six(raw: any, t: number, root: Frame): { [string]: Frame }
 	for i = 2, #BLOCKS do
 		out[BLOCKS[i]] = mul(torso, sampled(raw.tracks[BLOCKS[i]]))
 	end
-	-- the weapon in his right fist
-	local held = raw.tracks.RW
-	if held and raw.hold.RW[1][2] == "R" then
-		out.RW = mul(out.RA, sampled(held))
+	-- what he holds, in the fist that holds it now
+	for _, name in { "RW", "LW" } do
+		local held, by = raw.tracks[name], "N"
+		for _, run in raw.hold[name] or {} do
+			if run[1] <= f then
+				by = run[2]
+			end
+		end
+		if held then
+			out[name] = mul(if by == "N" then root else out[by .. "A"], sampled(held))
+		end
 	end
 	return out
 end
@@ -242,8 +256,9 @@ export type Victim = {
 	keys: { any },
 }
 
--- the names a chest may have, the same ones the blade is led to
-local CHEST = { "Heart", "UpperTorso", "Top", "Chest", "Spine", "Stem2", "Body" }
+-- the names a chest may have, the same ones the blade is led to. The road band's is called Torso
+local CHEST = { "Heart", "UpperTorso", "Torso", "Top", "Chest", "Spine", "Stem2", "Body" }
+FinisherShot.CHEST = CHEST
 
 -- the parts of an enemy that plays its clip, and how it is squashed: that goes for the places of the parts too
 function FinisherShot.enemy(v: Victim, t: number): ({ [string]: Frame }, { number })
@@ -311,6 +326,43 @@ local function victim(v: Victim, t: number): ({ Ball }, Point)
 	return out, { cf[1], cf[2], cf[3] }
 end
 
+-- where the drawn weapon of a race meets an enemy that plays its clip, and how far it stays from it, 0 when it is in
+function FinisherShot.meet(race: string, clip: any, t: number, root: Point, v: Victim): (number, Point, string)
+	local his = FinisherShot.six(clip, t, { root[1], root[2], root[3], 0, 1, 0, 0 })
+	local parts, squash = FinisherShot.enemy(v, t)
+	local scale = v.rig.scale or 1
+	local least, spot, name = math.huge, { 0, v.stand, 0 }, ""
+	local function point(cf: Frame, p: Point): Point
+		return mul(cf, { p[1], p[2], p[3], 0, 0, 0, 1 })
+	end
+	for _, piece in FinisherMeet.WEAPON[race] or {} do
+		local held = his[piece.which]
+		if not held then
+			continue
+		end
+		local from, to = point(held, piece.from), point(held, piece.to)
+		for _, part in v.rig.parts do
+			local cf = parts[part.name]
+			if not cf or FinisherMeet.CARRIED[part.name] then
+				continue
+			end
+			cf = { cf[1] * squash[1], cf[2] * squash[2], cf[3] * squash[3], cf[4], cf[5], cf[6], cf[7] }
+			local home, size = back(cf), part.size
+			local far, on = FinisherMeet.box(
+				point(home, from),
+				point(home, to),
+				{ size[1] * scale / 2, size[2] * scale / 2, size[3] * scale / 2 }
+			)
+			far = math.max(0, far - piece.r) + (if FinisherMeet.TRUNK[part.name] then 0 else FinisherMeet.LIMB)
+			if far < least then
+				local p = point(cf, on)
+				least, spot, name = far, { p[1], p[2], p[3] }, part.name
+			end
+		end
+	end
+	return least, spot, name
+end
+
 local function gated(v: Victim): boolean
 	for _, part in if v.clip then v.rig.parts else {} do
 		if part.name == "Heart" then
@@ -320,8 +372,28 @@ local function gated(v: Victim): boolean
 	return false
 end
 
--- both bodies from the start to the moment anything may follow. mark says where the attacker's root is
-function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) -> Point, enemy: Victim): Scene
+-- the body without what is thin and hangs on it: the whips of the witch are forty parts, and nobody has to see their ends.
+-- bulk: the larger parts of the enemy
+local BULK = 20
+local function bulk(balls: { Ball }): { Ball }
+	if #balls <= BULK then
+		return balls
+	end
+	local out = table.clone(balls)
+	table.sort(out, function(a: Ball, b: Ball): boolean
+		return a.r > b.r
+	end)
+	return table.move(out, 1, BULK, 1, {})
+end
+
+-- both bodies from the start to the moment anything may follow. mark says where the attacker's root is, race whose weapon it is
+function FinisherShot.scene(
+	beats: Finisher.Beats,
+	clip: any,
+	mark: (t: number) -> Point,
+	enemy: Victim,
+	race: string?
+): Scene
 	local times = { 0, beats.meet, beats.contact, (beats.contact + beats.hold) / 2, beats.hold }
 	-- Undra swings hers round herself: what is only near the lens in between counts as well
 	for _, share in { 0.25, 0.75, 0.875 } do
@@ -332,21 +404,42 @@ function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) 
 	table.insert(times, (beats.cut + beats.free) / 2)
 	table.insert(times, beats.free)
 	local moments, marks, held = {}, {}, {}
+	local wounds = {}
 	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	local gate = gated(enemy)
+	local near, far = table.clone(low), table.clone(high)
+	local function wide(balls: { Ball })
+		for _, b in balls do
+			for i, p in { b.x, b.y, b.z } do
+				low[i], high[i] = math.min(low[i], p), math.max(high[i], p)
+			end
+		end
+	end
 	for _, t in times do
 		local him, heart = attacker(clip, t, mark(t))
 		local it, chest = victim(enemy, t)
-		local moment = { t = t, attacker = him, victim = it, heart = heart, chest = chest }
+		local moment = { t = t, attacker = him, victim = it, bulk = bulk(it), heart = heart, chest = chest }
 		table.insert(moments, moment)
 		if t > beats.contact and t <= beats.hold then
 			table.insert(held, moment)
 		end
 		if t == beats.contact or t == beats.cut then
 			table.insert(marks, moment)
-			for i = 1, 3 do
-				low[i] = math.min(low[i], heart[i], chest[i])
-				high[i] = math.max(high[i], heart[i], chest[i])
+			if race and clip and clip.tracks and enemy.clip then
+				local off, spot = FinisherShot.meet(race, clip, t, mark(t), enemy)
+				if off < 0.5 then
+					table.insert(wounds, { spot = spot, moment = moment })
+				end
 			end
+			for i = 1, 3 do
+				near[i] = math.min(near[i], heart[i], chest[i])
+				far[i] = math.max(far[i], heart[i], chest[i])
+			end
+		end
+		-- the middle of everything the two do from the blow on, or the one that is lifted leaves the picture at the top
+		if t >= beats.contact and not gate then
+			wide(him)
+			wide(moment.bulk)
 		end
 	end
 	-- a jump goes higher than the two blows, so its way belongs in the picture too
@@ -360,14 +453,18 @@ function FinisherShot.scene(beats: Finisher.Beats, clip: any, mark: (t: number) 
 			table.insert(air, heart)
 		end
 	end
+	local blows = { (near[1] + far[1]) / 2, (near[2] + far[2]) / 2, (near[3] + far[3]) / 2 }
 	return {
 		air = air,
+		run = math.abs(mark(beats.free)[3] - mark(0)[3]) > 6,
 		moments = moments,
 		marks = marks,
 		held = held,
-		look = { (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, (low[3] + high[3]) / 2 },
+		look = if gate then blows else { (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, (low[3] + high[3]) / 2 },
+		blows = blows,
 		size = 1 + math.max(0, enemy.height - 6) * 0.07,
-		gate = gated(enemy),
+		gate = gate,
+		wounds = wounds,
 	}
 end
 
@@ -445,25 +542,67 @@ local function hidden(e: Eye, who: { Ball }, by: { Ball }): number
 	return if whole > 0 then lost / whole else 1
 end
 
-export type Report = { clear: number, inside: number, hidden: number, air: number }
+export type Report = { clear: number, inside: number, hidden: number, air: number, whole: number, veiled: number }
 -- clear: studs from the lens to the closest body in the whole clip. inside: how far out the outer chest is, 1 is the edge.
--- air: the same for the attacker while he is off the ground. hidden: the larger share of a body that the other one covers
-function FinisherShot.report(scene: Scene, shot: Shot, aspect: number): Report
-	local out = { clear = math.huge, inside = 0, hidden = 0, air = 0 }
+-- air: the same for the attacker while he is off the ground. veiled: how often a body
+-- stands before the wound at a blow. whole: the same for every part of both bodies, from the moment
+-- the lens is in its place. hidden: the larger share of a body that the other one covers
+-- quick: stops as soon as it is clear that the place is no good, for the many that are tried
+function FinisherShot.report(scene: Scene, shot: Shot, aspect: number, quick: boolean?): Report
+	local out = { clear = math.huge, inside = 0, hidden = 0, air = 0, whole = 0, veiled = 0 }
 	for _, moment in scene.moments do
 		out.clear = math.min(out.clear, gap(shot.from, moment.attacker), gap(shot.from, moment.victim))
-	end
-	local e = eye(shot)
-	for _, moment in scene.held do
-		out.hidden = math.max(out.hidden, hidden(e, moment.victim, moment.attacker))
 	end
 	for _, moment in scene.marks do
 		for _, p in { moment.heart, moment.chest } do
 			local x, y = FinisherShot.point(shot, aspect, p)
 			out.inside = math.max(out.inside, math.abs(x), math.abs(y))
 		end
+	end
+	if quick and (out.clear < FinisherShot.CLEAR or out.inside > FinisherShot.INSIDE) then
+		return out
+	end
+	local e = eye(shot)
+	for _, moment in scene.moments do
+		for _, body in if moment.t >= FinisherShot.EASE then { moment.attacker, moment.bulk } else {} do
+			for _, b in body do
+				local x, y, far = seen(e, b.x, b.y, b.z)
+				local more = b.r * 0.7
+				out.whole = if far < 0.1
+					then 9
+					else math.max(
+						out.whole,
+						(math.abs(x) + more) / far / TALL / aspect,
+						(math.abs(y) + more) / far / TALL
+					)
+			end
+		end
+	end
+	for _, wound in scene.wounds do
+		local x, y, far = seen(e, wound.spot[1], wound.spot[2], wound.spot[3])
+		for _, body in { wound.moment.attacker, wound.moment.bulk } do
+			for _, b in body do
+				local bx, by, near = seen(e, b.x, b.y, b.z)
+				-- a wound on the side that is seen lies about as far away as the middle of the part it is on
+				if near > 0.1 and near < far - b.r * 0.5 then
+					local off = math.sqrt((bx - x / far * near) ^ 2 + (by - y / far * near) ^ 2)
+					if off < b.r * 0.8 then
+						out.veiled += 1
+						break
+					end
+				end
+			end
+		end
+	end
+	for _, moment in scene.held do
+		if quick and out.hidden > FinisherShot.HIDDEN then
+			return out
+		end
+		out.hidden = math.max(out.hidden, hidden(e, moment.bulk, moment.attacker))
+	end
+	for _, moment in scene.marks do
 		out.hidden =
-			math.max(out.hidden, hidden(e, moment.attacker, moment.victim), hidden(e, moment.victim, moment.attacker))
+			math.max(out.hidden, hidden(e, moment.attacker, moment.bulk), hidden(e, moment.bulk, moment.attacker))
 	end
 	for _, p in scene.air do
 		local x, y = FinisherShot.point(shot, aspect, p)
@@ -476,9 +615,13 @@ function FinisherShot.good(r: Report): boolean
 	return r.clear >= FinisherShot.CLEAR and r.inside <= FinisherShot.INSIDE and r.hidden <= FinisherShot.HIDDEN
 end
 
--- well inside of the limits
-local function fine(r: Report): boolean
-	return r.clear >= 3.1 and r.inside <= 0.7 and r.hidden <= 0.35 and r.air <= 0.8
+-- well inside of the limits. The golem is never in the picture as a whole
+local function fine(r: Report, gate: boolean): boolean
+	return r.clear >= (if gate then 3.1 else 4.4)
+		and r.inside <= 0.7
+		and r.hidden <= 0.35
+		and r.air <= 0.8
+		and (gate or r.whole <= 0.96 and r.veiled == 0)
 end
 
 -- does the camera run through a body on the way to its place? It leaves at the start of the clip
@@ -495,8 +638,8 @@ function FinisherShot.crosses(scene: Scene, from: Point, to: Point): boolean
 end
 
 -- degrees round from behind the attacker, degrees up, studs away
-local DRAWN = { { 74, 9, 7.9 }, { 129, -8, 7.2 }, { 30, 38, 8.9 } }
-local ROUND = { { 55, 14, 8.5 }, { 95, 12, 8 }, { 110, 25, 8.5 }, { 65, 32, 9 }, { 145, 20, 8.5 } }
+local DRAWN = { { 74, 9, 7.9 }, { 129, -8, 7.2 } }
+local ROUND = { { 55, 14, 8.5 }, { 95, 12, 8 }, { 110, 25, 8.5 }, { 65, 32, 9 }, { 145, 20, 8.5 }, { 30, 38, 8.9 } }
 -- while other enemies are close he has to see what comes, so the view stays behind him
 local BEHIND = { { 48, 13, 8.5 }, { 40, 13, 8.5 }, { 57, 13, 8.5 }, { 45, 28, 9 } }
 -- into an open gate, past him: here most of the heart is seen on the real meshes (docs/combat/FINISHERS.md)
@@ -504,6 +647,8 @@ local GATE =
 	{ { 35, 12, 8.5 }, { 42, 9, 8.5 }, { 35, 22, 8.5 }, { 27, 10, 8.5 }, { 42, 20, 8.5 }, { 25, 24, 9 }, { 36, 36, 9 } }
 -- who jumps is seen from the side, rather from further off than from behind, where his back hides the blow
 local SIDE = { { 74, 9, 7.9 }, { 90, 12, 8 }, { 110, 14, 8 }, { 60, 14, 8.5 } }
+-- who strikes in passing stands beside the enemy: from ahead both are seen next to each other with the arm between them
+local AHEAD = { { 150, 16, 8.5 }, { 165, 18, 8.5 }, { 135, 16, 8.5 }, { 178, 24, 9 }, { 110, 14, 8 }, { 90, 12, 8 } }
 local FURTHER = { 1, 1.25, 1.55, 1.9, 2.4 }
 
 -- so many places are enough to find one without a wall in front of it
@@ -512,7 +657,8 @@ local MOST = 12
 -- the good places, best first. way: the side the camera is on now, 1 for the attacker's right. The drawn places come
 -- first, then further round, then all of them again from further back; what only just passes goes to the end
 function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boolean): { Shot }
-	local best: { Shot }, rest: { Shot } = {}, {}
+	local best: { Shot }, rest: { { shot: Shot, worth: number, index: number } } = {}, {}
+	local plain: { [Shot]: number } = {}
 	local look = scene.look
 	local function try(place: { number }, more: number)
 		for _, turn in { way, -way } do
@@ -525,30 +671,60 @@ function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boo
 				look[3] - math.cos(a) * math.cos(up) * far,
 			}
 			local shot = { from = from, look = look }
-			local report = FinisherShot.report(scene, shot, aspect)
+			local report = FinisherShot.report(scene, shot, aspect, true)
 			if FinisherShot.good(report) then
-				table.insert(if fine(report) then best else rest, shot)
+				if fine(report, scene.gate) then
+					table.insert(best, shot)
+					plain[shot] = report.hidden + more * 0.1
+				else
+					local worse = math.clamp(report.whole, 0.96, 2) + report.veiled * 0.5 + report.hidden
+					worse += if report.hidden > 0.36 or report.clear < 3 then 2 else 0
+					local worth = if scene.gate then 0 else worse
+					table.insert(rest, { shot = shot, worth = worth, index = #rest })
+				end
 			end
 		end
 	end
 	local order = if crowd then { { BEHIND }, { DRAWN, ROUND } } else { { DRAWN, ROUND } }
 	if scene.gate then
 		table.insert(order, 1, { GATE })
+	elseif scene.run and not crowd then
+		table.insert(order, 1, { AHEAD })
 	elseif #scene.air > 0 and not crowd then
 		table.insert(order, 1, { SIDE })
 	end
-	for _, lists in order do
-		for _, more in FURTHER do
-			for _, list in lists do
-				for _, place in list do
-					if #best < MOST then
-						try(place, more)
+	local function all()
+		for _, lists in order do
+			for _, more in FURTHER do
+				for _, list in lists do
+					for _, place in list do
+						if #best < MOST then
+							try(place, more)
+						end
 					end
 				end
 			end
 		end
 	end
-	return table.move(rest, 1, #rest, #best + 1, best)
+	all()
+	-- a boss too wide for the picture: at least the blows are in the middle of it
+	if #best == 0 then
+		look = scene.blows
+		all()
+	end
+	if scene.run then
+		table.sort(best, function(a: Shot, b: Shot): boolean
+			return plain[a] < plain[b]
+		end)
+	end
+	-- none that shows everything: the one that shows the most
+	table.sort(rest, function(a, b)
+		return if a.worth == b.worth then a.index < b.index else a.worth < b.worth
+	end)
+	for _, one in rest do
+		table.insert(best, one.shot)
+	end
+	return best
 end
 
 return FinisherShot

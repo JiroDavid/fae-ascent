@@ -22,6 +22,7 @@ function Features.read(storage: Instance?): {
 	Book: boolean,
 	NpcBlocks: boolean,
 	NewMobs: boolean,
+	OpeningMode: boolean,
 }
 	local lab = on(storage, "LabMode")
 	return {
@@ -36,6 +37,9 @@ function Features.read(storage: Instance?): {
 		-- the people of the isles on the six block body (docs/combat/BLOCK_NPC.md). The lab has a row of its own for them
 		NpcBlocks = on(storage, "NpcBlocksMode"),
 		NewMobs = lab or on(storage, "NewMobs"),
+		-- the first ten minutes: the fight at the gate and the quests in their new order (Rules/Opening). The lab plays
+		-- it only when asked (workspace LabOpening)
+		OpeningMode = lab or (on(storage, "CombatMode") and on(storage, "QuestsMode") and on(storage, "OpeningMode")),
 	}
 end
 
@@ -57,5 +61,6 @@ Features.Arenas = state.Arenas
 Features.Book = state.Book
 Features.NpcBlocks = state.NpcBlocks
 Features.NewMobs = state.NewMobs
+Features.OpeningMode = state.OpeningMode
 
 return Features

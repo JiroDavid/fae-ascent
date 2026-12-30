@@ -24,6 +24,7 @@ if __name__ == "__main__" and "--" not in sys.argv:
 
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import parts_kit as K  # noqa: E402
 import pbr  # noqa: E402
@@ -145,9 +146,24 @@ def root(c, part, pts, r0, r1, seed=0, sides=6, steps=18, thorns=0, long=.15, ma
         thorn(c, part, p + away * r * .6, away + d * rnd.uniform(-.3, .5), long * rnd.uniform(.75, 1.15), max(r * .95, .034))
 
 
+def hugging(c, part, pts, r):
+    """The points of a hair of root, drawn in until it lies on whatever is already there."""
+    verts, faces = [], []
+    for piece in c.parts[part]:
+        v, f = piece["shape"]
+        faces += [tuple(i + len(verts) for i in face) for face in f]
+        verts += [tuple(p) for p in v]
+    tree = BVHTree.FromPolygons(verts, faces)
+    out = []
+    for p in curve(pts, 12):
+        near, _, _, far = tree.find_nearest(Vector(p))
+        out.append(tuple(near + (Vector(p) - near).normalized() * r * .8 if far > r * .8 else Vector(p)))
+    return out
+
+
 def rootlet(c, part, pts, seed, r=.022):
     """A hair of root off a thick one: it wanders over the surface and dives into it."""
-    root(c, part, pts, r, r * .45, seed, 4, 14)
+    root(c, part, hugging(c, part, pts, r), r, r * .45, seed, 3, 11)
 
 
 def coil(z0, z1, turns, start, rx, ry=None, cx=None, n=14):
@@ -186,7 +202,7 @@ def vine(c, part, z0, z1, amp, face, cx=None, mat="bronze", turns=2.0, thick=.02
         z = lerp(z0, z1, u)
         return at(z, math.sin(u * turns * TAU) * amp * .55 * (1 - u * .5), side)
     for side in (1, -1):
-        c.mesh(part, mat, tube([stem(i / 27, side) for i in range(28)], [thick * (1 - i / 27 * .5) for i in range(28)], 3, .7, up=(0, 1, 0)), 70)
+        c.mesh(part, mat, tube([stem(i / 23, side) for i in range(24)], [thick * (1 - i / 23 * .5) for i in range(24)], 3, .7, up=(0, 1, 0)), 70)
         for k in range(int(turns * 2)):
             u = (k + .5) / (turns * 2)
             p, s_, a = stem(u, side), -1 if k % 2 else 1, amp * (1 - u * .5)
@@ -271,13 +287,13 @@ def greatsword(c, part="greatsword"):
     grip(c, part, -1.1, .66, .14, 6, .85)
     pommel(c, part, -1.16, .16)
     rx, ry = lambda z: w(z) + .03, lambda z: w(z, 1) + .07
-    root(c, part, coil(.7, 2.75, 1.8, .05, rx, ry, n=20), .11, .018, 21, 6, 28, 3, .24)
-    root(c, part, coil(.75, 2.4, 1.7, .55, rx, ry, n=16), .078, .014, 22, 6, 26, 2, .2)
+    root(c, part, coil(.7, 2.75, 1.8, .05, rx, ry, n=20), .11, .018, 21, 6, 25, 2, .24)
+    root(c, part, coil(.75, 2.4, 1.7, .55, rx, ry, n=16), .078, .014, 22, 6, 26, 1, .2)
     root(c, part, [(-.8, -.04, .86), (-.45, -.16, .72), (-.05, -.2, .92), (.3, -.14, 1.4), (.2, -.12, 1.9)], .075, .018, 23, 6, 18, 2, .17)
     root(c, part, coil(-1.2, -1.55, 1.3, .1, lambda z: .21, lambda z: .15), .055, .012, 24, 5, 16)
-    rootlet(c, part, [(.1, -.2, .9), (-.24, -.15, 1.5), (-.08, -.17, 2.05), (.3, -.1, 2.35), (.36, -.02, 2.55)], 25, .03)
+    rootlet(c, part, [(.1, -.15, .9), (-.24, -.105, 1.5), (-.08, -.12, 2.05), (.3, -.08, 2.35), (.36, -.02, 2.55)], 25, .03)
     rootlet(c, part, [(-.3, -.1, .78), (-.62, -.07, .9), (-.82, .0, 1.0), (-.84, .02, 1.12)], 26, .03)
-    rootlet(c, part, [(.05, .2, .95), (.28, .13, 1.45), (-.02, .16, 2.0), (-.26, .08, 2.3)], 27, .027)
+    rootlet(c, part, [(.05, .15, .95), (.28, .1, 1.45), (-.02, .12, 2.0), (-.26, .06, 2.3)], 27, .027)
     bud(c, part, (.27, -.15, 1.35), (.6, -.7, .4), .1)
     bud(c, part, (-.36, .08, 2.6), (-.8, .3, .5), .07)
 
@@ -401,7 +417,7 @@ def scythe(c, part="scythe"):
     """Bramble Vigil: a reaper on a root haft, the blade grown into it and barbed along the back."""
     spin(c, part, "root", [(.08, -2.0), (.105, -.8), (.11, 2.0), (.1, 4.0)], 8)
     for k in range(2):
-        root(c, part, coil(-1.95, 4.0, 2.4, k / 2, lambda z: .088, n=30), .055, .045, 71 + k, 6, 48)
+        root(c, part, coil(-1.95, 4.0, 2.4, k / 2, lambda z: .088, n=30), .055, .045, 71 + k, 6, 40)
     spin(c, part, "iron", [(0, -2.18), (.08, -2.1), (.14, -1.98), (.12, -1.84), (.105, -1.74)], 8)
     grip(c, part, -.6, .6, .132, 5)
     bar(c, part, "root", [(.04, 0, 1.56), (.27, 0, 1.73), (.42, 0, 1.66)], [.075, .06, .058], 6, 8)
@@ -496,7 +512,7 @@ def lute(c, part="lute"):
         c.mesh(part, "string", tube([(x, .135, 3.72), (x * .8, .128, -.95)], [.017, .017], 3, 1.0, up=(0, 1, 0)), 60)
     root(c, part, [(.02, -.2, .9), (-.15, -.1, 1.5), (-.56, -.03, 2.0), (-.87, -.03, 2.55), (-.82, -.1, 3.3), (-.5, -.14, 3.85)], .085, .014, 84, 6, 27, 2, .15, out=lambda p: (p.x, -.2, 0))
     root(c, part, [(-.02, -.19, 1.1), (.18, -.16, 1.75), (.6, -.05, 2.1), (.82, .02, 2.45), (.68, .04, 2.8)], .06, .012, 85, 5, 20, 2, .12, out=lambda p: (p.x, .1, 0))
-    root(c, part, [(.0, -.19, 1.3), (-.2, -.38, 2.0), (.12, -.47, 2.7), (.42, -.37, 3.25), (.3, -.27, 3.85)], .052, .01, 86, 6, 25, 3, .13, out=lambda p: (p.x, -1, 0))
+    root(c, part, [(.0, -.19, 1.3), (-.2, -.38, 2.0), (.12, -.47, 2.7), (.42, -.37, 3.25), (.3, -.27, 3.85)], .052, .016, 86, 6, 22, 2, .13, out=lambda p: (p.x, -1, 0))
     root(c, part, [(.12, -.47, 2.7), (-.36, -.4, 3.1), (-.62, -.2, 3.45)], .036, .01, 87, 5, 12, 1, .11, out=lambda p: (p.x, -1, 0))
     rootlet(c, part, [(.0, -.21, .9), (.14, -.17, 1.45), (.34, -.3, 2.0), (.55, -.28, 2.55), (.6, -.16, 2.9)], 88, .022)
     rootlet(c, part, [(-.02, -.21, -.2), (.13, -.15, .25), (-.1, -.16, .7), (-.14, -.08, 1.0)], 89, .02)
@@ -596,7 +612,7 @@ def hammer(c, part="hammer"):
 
 BUILD = dict(sword_shield=sword_shield, shield=shield, greatsword=greatsword, daggers=daggers, rapier=rapier, claws=claws,
              staff=staff, scythe=scythe, lute=lute, hammer=hammer)
-STEEL, IRON, BRONZE, GOLD = rgb(134, 142, 158), rgb(66, 63, 68), rgb(132, 102, 66), rgb(226, 178, 78)
+STEEL, IRON, BRONZE, GOLD = rgb(188, 199, 221), rgb(66, 63, 68), rgb(132, 102, 66), rgb(226, 178, 78)
 WINE, HEART, BOARD = rgb(108, 62, 46), rgb(108, 62, 44), rgb(172, 140, 104)
 BUD, THORN = rgb(150, 26, 36), rgb(32, 24, 26)
 BLADES = ("sword_shield", "greatsword", "daggers", "rapier", "claws", "scythe")

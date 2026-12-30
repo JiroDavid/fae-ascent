@@ -101,12 +101,12 @@ Silhouettes to scale: `art/out/review/creatures/silhouettes.png`.
 
 **Answers** (same cue, same answer, on every creature)
 
-| Answer | Warning | Meaning |
-|---|---|---|
-| Parry | white glint, ring of steel | block on the beat. Assumes every race gets a parry; today only sword and shield has one |
-| Dodge | orange flash, low drum | cannot be blocked, roll or step |
-| Jump | ripple on the ground, rumble | jump or be hit |
-| Out | the body shows the area, deep tone | leave the marked ground |
+| Answer | Warning | Mark on the ground | Meaning |
+|---|---|---|---|
+| Parry | white glint, ring of steel | a thin line, hardly any fill | block on the beat. Assumes every race gets a parry; today only sword and shield has one |
+| Dodge | orange flash, low drum | a filled area with a soft edge | cannot be blocked, roll or step |
+| Jump | rumble | no fill: a low bright band runs out to the edge | jump or be hit |
+| Out | the body shows the area, deep tone | a filled area with a double edge | leave the marked ground |
 
 ### 1b. Shared kit
 

@@ -1292,9 +1292,9 @@ return {
 	-- WardenLeaves.fbx and warden_leaf_{olive,gold}.png; until all three are typed in, the old crowns stand
 	crowns = {
 		model = 114166859282618,
-		olive = 94557366685368,
-		gold = 84244984502535,
-		rough = 0,
+		olive = 93653275786859,
+		gold = 79391017944826,
+		rough = 100769496756288,
 		pieces = {
 			ElderA = {
 				{ name = "WElderA_leaf_gold", set = "leaf", material = "SmoothPlastic", color = { 255, 255, 255 }, size = { 43.745, 52.865, 64.231 }, offset = { -1.107, 73.802, 13.149 }, tris = 100, doubleSided = true },

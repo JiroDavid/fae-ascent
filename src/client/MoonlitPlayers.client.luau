@@ -22,7 +22,8 @@ RunService.PreRender:Connect(function(dt)
 			local at = root.Position
 			-- a camera close behind makes the own body see-through
 			local clear = head.LocalTransparencyModifier
-			NightSight.step(char, "player", at, night * Rules.field(at.X, at.Z), clear, dt)
+			local lift = night * Rules.field(at.X, at.Z)
+			NightSight.step(char, "player", at, lift, clear, dt, NightSight.gloom(at))
 		end
 	end
 	NightSight.sweep()

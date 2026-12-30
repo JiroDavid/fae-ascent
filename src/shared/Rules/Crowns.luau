@@ -4,6 +4,37 @@
 -- client/CrownFade measures them with this instead
 local Crowns = {}
 
+-- a folder with this tag has leaves or big wood in it, at any depth and whenever it appears: whoever builds a zone tags
+-- it. PLACES are whole folders of the workspace that are known by name as well
+Crowns.TAG = "Leaves"
+local PLACES = { "InfectedForest", "Redroot", "Warden", "BandCamps" }
+function Crowns.whole(name: string): boolean
+	return table.find(PLACES, name) ~= nil
+end
+
+-- cloth of the camps, by the names of the toll kit
+local CLOTH = { ttent = true, tbanner = true }
+-- what hangs thin in a piece of the forest kits
+local HANGING = { "web", "strand", "drip" }
+local FLESH = { bark = true, growth = true, flesh = true, crust = true }
+
+-- a mesh of the Redroot or Warden kit is called <piece>_<set>_<what>: tent cloth and hanging roots go like leaves,
+-- roots, trunks and planks are "thick"
+local function kit(name: string): string?
+	local set, what = string.match(name, "^[%a%d]+_(%a+)_([%w_]+)$")
+	if set == "props" then
+		return if what == "cloth" or what == "frays" then "leaf" elseif what == "wood" then "thick" else nil
+	elseif not set or not FLESH[set] then
+		return nil
+	end
+	for _, word in HANGING do
+		if string.sub(what :: string, 1, #word) == word then
+			return "leaf"
+		end
+	end
+	return "thick"
+end
+
 -- models that carry leaves and still have to stay whole: rocks with moss, vines on a wall, flowers at foot height. The
 -- giants are hollow, people walk about on decks inside of their crowns
 local WHOLE = {
@@ -35,7 +66,8 @@ local function has(text: string, words: { string }): boolean
 	return false
 end
 
--- "leaf", "vine" (hangs far below the crown), "wood" (the mesh with trunk and branches) or nil, by the names of the
+-- "leaf", "vine" (hangs far below the crown), "wood" (the mesh with trunk and branches), "thick" (big wood that blocks by
+-- itself, see CrownFade) or nil, by the names of the
 -- model and of the part
 function Crowns.kind(model: string, part: string): string?
 	local owner, name = string.lower(model), string.lower(part)
@@ -43,22 +75,74 @@ function Crowns.kind(model: string, part: string): string?
 		return nil
 	elseif name == "vine" then
 		return "vine"
-	elseif has(name, LEAVES) or name == "ember" then
+	elseif has(name, LEAVES) or name == "ember" or CLOTH[name] then
 		return "leaf"
 	elseif string.sub(name, 1, 4) == "bark" then
 		return "wood"
 	end
-	return nil
+	return kit(name)
+end
+
+-- how much of big wood goes when it stands between the eye and somebody
+Crowns.BIG = 0.8
+
+-- big wood beside the lens goes further, there is nothing to see of it from there
+Crowns.NEAR = 0.95
+-- studs round the eye in which big wood is in the way
+Crowns.PROBE = 3
+-- the mesh box of a plank or root with no shape of its own is mostly air: only this share of it blocks
+Crowns.CORE = 0.6
+-- places ahead of the eye, to its sides and above: what hangs there fills the picture though nobody is behind it
+Crowns.AHEAD, Crowns.ASIDE, Crowns.ABOVE = 8, 4, 2.5
+
+-- studs between two straight pieces, a to b and c to d, each point {x, y, z}. A trunk is such a piece with a girth
+function Crowns.gap(a: { number }, b: { number }, c: { number }, d: { number }): number
+	local function dot(u: { number }, v: { number }): number
+		return u[1] * v[1] + u[2] * v[2] + u[3] * v[3]
+	end
+	local u = { b[1] - a[1], b[2] - a[2], b[3] - a[3] }
+	local v = { d[1] - c[1], d[2] - c[2], d[3] - c[3] }
+	local w = { a[1] - c[1], a[2] - c[2], a[3] - c[3] }
+	local uu, uv, vv, uw, vw = dot(u, u), dot(u, v), dot(v, v), dot(u, w), dot(v, w)
+	local s, t = 0, 0
+	local cross = uu * vv - uv * uv
+	if cross > 1e-6 then
+		s = math.clamp((uv * vw - vv * uw) / cross, 0, 1)
+	end
+	if vv > 1e-6 then
+		t = math.clamp((uv * s + vw) / vv, 0, 1)
+	end
+	if uu > 1e-6 then
+		s = math.clamp((uv * t - uw) / uu, 0, 1)
+	end
+	local x, y, z = w[1] + u[1] * s - v[1] * t, w[2] + u[2] * s - v[2] * t, w[3] + u[3] * s - v[3] * t
+	return math.sqrt(x * x + y * y + z * z)
+end
+
+-- whether a point, seen from the middle of a box of these half sizes, is in it or within more of it
+function Crowns.inBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, more: number): boolean
+	return math.abs(x) <= hx + more and math.abs(y) <= hy + more and math.abs(z) <= hz + more
+end
+
+-- bushes are knee to chest high and still fill the lens when it is right at them: the longest side, the middle one and
+-- the height from which one counts
+local BUSH_LONG, BUSH_WIDE, BUSH_LOW = 3.5, 2.5, 2
+function Crowns.bush(model: string): boolean
+	return string.find(string.lower(model), "bush", 1, true) ~= nil
 end
 
 -- big enough to smother a picture. What collides is a real trunk and pushes the camera instead
-function Crowns.counts(x: number, y: number, z: number, collides: boolean): boolean
+function Crowns.counts(x: number, y: number, z: number, collides: boolean, bush: boolean?): boolean
 	if collides then
 		return false
 	end
 	local size = { x, y, z }
 	table.sort(size)
-	return size[3] >= LONG and size[2] >= WIDE and y >= LOW and size[3] <= TALLEST
+	local long, wide, low = LONG, WIDE, LOW
+	if bush then
+		long, wide, low = BUSH_LONG, BUSH_WIDE, BUSH_LOW
+	end
+	return size[3] >= long and size[2] >= wide and y >= low and size[3] <= TALLEST
 end
 
 -- how deep a point is in a crown: 0 in the middle, 1 at the skin. x, y, z from its middle, half its half size. A box
@@ -69,7 +153,7 @@ function Crowns.depth(x: number, y: number, z: number, hx: number, hy: number, h
 end
 
 -- studs a crown counts as bigger, for the eye itself and for what it looks through
-Crowns.EYE, Crowns.SIGHT = 3, 0.5
+Crowns.EYE, Crowns.SIGHT = 3, 1.2
 
 local function between(depth: number, full: number, none: number): number
 	local t = math.clamp((none - depth) / (none - full), 0, 1)

@@ -1,8 +1,10 @@
 --!strict
 -- the outline of an attack on the ground, so that what is drawn is what hurts (Rules/Enemy.inShape). Points are { x, z }
 -- in the space of the body: x to the right, -z ahead. The colours stand here too, so the tests can hold them against
--- the ground they lie on
+-- the ground they lie on. The space is that of the place the blow lands (Enemy.landing), so nothing here knows how
+-- far the body goes before
 local Mobs = require("../Data/Mobs")
+local Enemy = require("./Enemy")
 
 export type Point = { number }
 export type Loop = { Point }
@@ -10,8 +12,11 @@ export type Loop = { Point }
 export type Face =
 	{ kind: "disc", x: number, z: number, radius: number }
 	| { kind: "slice", x: number, z: number, radius: number, middle: number, half: number }
-	| { kind: "slab", angle: number, length: number, half: number }
+	| { kind: "slab", angle: number, from: number, length: number, half: number }
 	| { kind: "band", x: number, z: number, inner: number, outer: number }
+-- what a warning asks for, told by its form and not by its colour. roll: a filled area. jump: no area, a low band that
+-- runs out to the edge. out: a filled area with a double edge. parry: a thin line, the light on the weapon says the rest
+export type Form = "roll" | "jump" | "out" | "parry"
 -- one part of a face: its size, and where it lies as the twelve numbers of a CFrame
 export type Piece = { class: string, round: boolean, size: { number }, at: { number } }
 
@@ -24,6 +29,8 @@ WarnShape.FACE = { 140, 47, 58 }
 WarnShape.GOLD = { 255, 206, 96 }
 -- studs of the bright line and of the soft band inside it
 WarnShape.LINE, WarnShape.SOFT = 0.2, 0.9
+-- studs between the two edges of an area to leave, less where it is narrow
+WarnShape.DOUBLE = 0.9
 
 local function steps(radius: number, share: number): number
 	return math.clamp(math.ceil(radius * 2 * math.pi * share / 2.2), 6, 44)
@@ -52,89 +59,150 @@ local function lane(length: number, half: number, angle: number, back: number?):
 	}
 end
 
--- every closed line of an attack. travel: how far the body goes before it strikes, blow: which of its hits.
--- Nothing for a shot
--- the shape of one blow, where a row gives each its own
-local function shapeOf(attack: Mobs.Attack, blow: number?): any
-	local strikes = (attack :: any).strikes
-	local one = strikes and strikes[blow or 1]
-	return one and one.shape or attack.shape
+-- how a blow can be answered at best. The letters are those of Rules/BossFight, the rows of Data/Mobs say it with guard
+function WarnShape.form(attack: Mobs.Attack, index: number): Form
+	local blow = Enemy.blows(attack)[index]
+	if attack.sweep then
+		return "roll"
+	elseif blow.shape.kind == "ring" then
+		-- the line alone does not say which side of it is safe
+		return "out"
+	end
+	local answers = blow.answers
+	if not answers then
+		answers = if attack.jump
+			then "DJ"
+			elseif attack.style == "cast" then "DW"
+			elseif attack.guard == "ignore" then "D"
+			else "PBD"
+	end
+	local letters = answers :: string
+	return if string.find(letters, "P")
+		then "parry"
+		elseif string.find(letters, "W") then "out"
+		elseif string.find(letters, "J") then "jump"
+		else "roll"
 end
 
-function WarnShape.loops(attack: Mobs.Attack, travel: number, blow: number?): { Loop }
-	local shape = shapeOf(attack, blow)
+function WarnShape.double(attack: Mobs.Attack, index: number): number
+	local shape: any = Enemy.blows(attack)[index].shape
+	local half = if shape.kind == "strip"
+		then shape.half
+		elseif shape.kind == "ring" then (shape.radius - shape.inner) / 2
+		else shape.radius
+	return math.min(WarnShape.DOUBLE, half / 2)
+end
+
+-- every closed line of a blow. long: how far a body that runs into people goes. less: this much further in on all
+-- sides. Nothing for a shot
+function WarnShape.loops(attack: Mobs.Attack, index: number, long: number, less: number?): { Loop }
+	local shape: any = Enemy.blows(attack)[index].shape
+	local in_ = less or 0
 	if attack.sweep then
-		-- the way of a charge, round at its end
-		local wide = attack.sweep.radius
-		local out: Loop = { { -wide, 0 } }
+		local wide = attack.sweep.radius - in_
+		local out: Loop = {}
 		for i = 0, 8 do
 			local a = i / 8 * math.pi
-			table.insert(out, { -math.cos(a) * wide, -travel - math.sin(a) * wide })
+			table.insert(out, { -math.cos(a) * wide, -long - math.sin(a) * wide })
 		end
-		table.insert(out, { wide, 0 })
+		for i = 0, 8 do
+			local a = i / 8 * math.pi
+			table.insert(out, { math.cos(a) * wide, math.sin(a) * wide })
+		end
 		return { out }
 	elseif attack.style == "ranged" or attack.zones then
 		return {}
 	elseif shape.kind == "circle" then
-		return { WarnShape.round(shape.right or 0, -travel - shape.ahead, shape.radius) }
+		return { WarnShape.round(shape.right or 0, -shape.ahead, shape.radius - in_) }
 	elseif shape.kind == "ring" then
-		return { WarnShape.round(0, -travel, shape.radius), WarnShape.round(0, -travel, shape.inner) }
+		return { WarnShape.round(0, 0, shape.radius - in_), WarnShape.round(0, 0, shape.inner + in_) }
 	elseif shape.kind == "strip" then
 		local out = {}
 		for _, angle in shape.angles or { 0 } do
-			local turn = angle + (shape.turn or 0) * ((blow or 1) - 1)
-			table.insert(out, lane(shape.length, shape.half, turn, shape.back))
+			local turn = angle + math.deg(Enemy.turnOf(shape, index))
+			table.insert(out, lane(shape.length - in_, shape.half - in_, turn, (shape.back or 0) - in_))
 		end
 		return out
 	end
-	local half = math.rad((shape :: any).half)
+	-- the sides of a cone go in by moving its tip
+	local half = math.rad(shape.half)
+	local tip = if in_ > 0 then in_ / math.max(math.sin(half), 0.5) else 0
+	local radius = shape.radius - in_ - tip * math.max(math.cos(half), 0)
 	local count = steps(shape.radius, half / math.pi)
-	local out: Loop = { { 0, -travel } }
+	local out: Loop = { { 0, -tip } }
 	for i = 0, count do
 		local a = -half + i / count * 2 * half
-		table.insert(out, { math.sin(a) * shape.radius, -travel - math.cos(a) * shape.radius })
+		table.insert(out, { math.sin(a) * radius, -tip - math.cos(a) * radius })
 	end
 	return { out }
 end
 
--- the inside of the same attack
-function WarnShape.faces(attack: Mobs.Attack, travel: number, blow: number?): { Face }
-	local shape = shapeOf(attack, blow)
+-- the inside of the same blow
+function WarnShape.faces(attack: Mobs.Attack, index: number, long: number): { Face }
+	local shape: any = Enemy.blows(attack)[index].shape
 	if attack.sweep then
-		return { { kind = "slab", angle = 0, length = travel + attack.sweep.radius * 0.9, half = attack.sweep.radius } }
+		local wide = attack.sweep.radius
+		return { { kind = "slab", angle = 0, from = -wide * 0.6, length = long + wide * 0.8, half = wide } }
 	elseif attack.style == "ranged" or attack.zones then
 		return {}
 	elseif shape.kind == "circle" then
-		return { { kind = "disc", x = shape.right or 0, z = -travel - shape.ahead, radius = shape.radius } }
+		return { { kind = "disc", x = shape.right or 0, z = -shape.ahead, radius = shape.radius } }
 	elseif shape.kind == "ring" then
-		return { { kind = "band", x = 0, z = -travel, inner = shape.inner, outer = shape.radius } }
+		return { { kind = "band", x = 0, z = 0, inner = shape.inner, outer = shape.radius } }
 	end
 	local out: { Face } = {}
 	if shape.kind == "strip" then
 		for _, angle in shape.angles or { 0 } do
-			local turn = math.rad(angle + (shape.turn or 0) * ((blow or 1) - 1))
-			table.insert(out, { kind = "slab", angle = turn, length = shape.length, half = shape.half })
+			local turn = math.rad(angle) + Enemy.turnOf(shape, index)
+			local from = -(shape.back or 0)
+			table.insert(out, { kind = "slab", angle = turn, from = from, length = shape.length, half = shape.half })
 		end
 		return out
 	end
-	local cone = shape :: any
-	local count = math.ceil(cone.half * 2 / 24)
-	local step = math.rad(cone.half * 2 / count)
+	local count = math.ceil(shape.half * 2 / 24)
+	local step = math.rad(shape.half * 2 / count)
 	for i = 1, count do
 		local middle = (i - (count + 1) / 2) * step
-		table.insert(
-			out,
-			{ kind = "slice", x = 0, z = -travel, radius = cone.radius, middle = middle, half = step / 2 }
-		)
+		table.insert(out, { kind = "slice", x = 0, z = 0, radius = shape.radius, middle = middle, half = step / 2 })
 	end
 	return out
+end
+
+-- the front of a blow to jump over, on its way from the enemy to the edge: open lines, always with as many points
+function WarnShape.front(attack: Mobs.Attack, index: number, share: number): { Loop }
+	local shape: any = Enemy.blows(attack)[index].shape
+	if shape.kind == "strip" then
+		local out = {}
+		for _, angle in shape.angles or { 0 } do
+			local from = -(shape.back or 0)
+			local far = from + (shape.length - from) * share
+			local a = math.rad(angle) + Enemy.turnOf(shape, index)
+			local s, c = math.sin(a), math.cos(a)
+			table.insert(out, {
+				{ -s * far - c * shape.half, -c * far + s * shape.half },
+				{ -s * far + c * shape.half, -c * far - s * shape.half },
+			})
+		end
+		return out
+	end
+	local far = math.max(shape.radius * share, 0.3)
+	local cone = shape.kind == "cone"
+	local half = if cone then math.rad(shape.half) else math.pi
+	local count = steps(shape.radius, half / math.pi)
+	local x, z = if cone then 0 else shape.right or 0, if cone then 0 else -shape.ahead
+	local out: Loop = {}
+	for i = 0, count do
+		local a = -half + i / count * 2 * half
+		table.insert(out, { x + math.sin(a) * far, z - math.cos(a) * far })
+	end
+	return { out }
 end
 
 -- a face after this share of the time: it grows from the enemy, or from the middle, to the line
 function WarnShape.grown(face: Face, share: number): Face
 	local out = table.clone(face) :: any
 	if face.kind == "slab" then
-		out.length = face.length * share
+		out.length = face.from + (face.length - face.from) * share
 	elseif face.kind == "band" then
 		out.outer = face.inner + (face.outer - face.inner) * share
 	else
@@ -160,14 +228,14 @@ function WarnShape.pieces(face: Face): { Piece }
 			},
 		}
 	elseif face.kind == "slab" then
-		local a, long = face.angle, math.max(face.length, LEAST)
-		local c, s = math.cos(a), math.sin(a)
+		local a, long = face.angle, math.max(face.length - face.from, LEAST)
+		local c, s, far = math.cos(a), math.sin(a), face.from + long / 2
 		return {
 			{
 				class = "Part",
 				round = false,
 				size = { face.half * 2, THICK, long },
-				at = { -s * long / 2, 0, -c * long / 2, c, 0, s, 0, 1, 0, -s, 0, c },
+				at = { -s * far, 0, -c * far, c, 0, s, 0, 1, 0, -s, 0, c },
 			},
 		}
 	end
@@ -232,15 +300,18 @@ function WarnShape.inward(loops: { Loop }, index: number): number
 	return if hole then -side else side
 end
 
--- how much of the time to the next blow has gone, 0 to 1. After the first blow it starts again for the second
+-- how much of the time to the next blow has gone, 0 to 1. After the first blow it starts again for the second, from
+-- when the place of that one is settled
 function WarnShape.filled(attack: Mobs.Attack, t: number): number
 	local from = 0
-	local ends = if #attack.hits > 0 then attack.hits else { attack.sweep and attack.sweep.from or attack.release }
-	for _, hit in ends do
-		if t < hit then
-			return math.clamp((t - from) / (hit - from), 0, 1)
+	for _, blow in Enemy.blows(attack) do
+		if t < blow.at then
+			from = math.max(from, blow.settled)
+			return math.clamp((t - from) / (blow.at - from), 0, 1)
+		elseif t <= blow.til then
+			return 1
 		end
-		from = hit
+		from = blow.til
 	end
 	return 1
 end

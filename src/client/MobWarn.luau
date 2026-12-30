@@ -2,7 +2,6 @@
 -- how an attack announces itself: its shape on the ground, a red diamond over the head that also shows at the edge of
 -- the screen when the enemy is out of view, and a sound. Red always means the same: get out, roll or block. A gold diamond
 -- means: strike it now, before it is done
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
@@ -10,13 +9,16 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Mobs = require(Shared.Data.Mobs)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local BossVoice = require(script.Parent:WaitForChild("BossVoice"))
-local BossFight = require(Shared.Rules.BossFight)
+local Enemy = require(Shared.Rules.Enemy)
 local WarnShape = require(Shared.Rules.WarnShape)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
+local RootLane = require(script.Parent:WaitForChild("RootLane"))
 
 local RED = GroundMark.RIM
 local DARK = Color3.fromRGB(60, 6, 12)
 local EDGE, MOST, ARROW = 54, 3, 70
+-- seconds until the word of a turn or a jump behind him is surely here
+local LATE = 0.08
 -- an arm's attack from further off than this is not meant for you
 local NEAR = 40
 
@@ -24,12 +26,15 @@ export type Warning = {
 	attack: Mobs.Attack,
 	folder: Folder,
 	mark: GroundMark.Mark?,
+	-- how far a body that runs into people goes in the drawn blow
 	length: number,
-	-- which of its blows is drawn
+	-- which of its blows is drawn, 0 for none
 	index: number,
 	diamond: BillboardGui,
 	gem: Frame,
 	blow: number,
+	-- when the drawn blow began to show
+	since: number,
 	til: number,
 	head: Vector3,
 }
@@ -65,7 +70,6 @@ function MobWarn.start()
 	end
 end
 
--- length: how far the body will travel, known once it has aimed
 local function draw(warning: Warning, length: number, blow: number)
 	if warning.attack.plain then
 		return
@@ -75,9 +79,21 @@ local function draw(warning: Warning, length: number, blow: number)
 		warning.mark = nil
 	end
 	warning.length, warning.index = length, blow
-	local loops = WarnShape.loops(warning.attack, length, blow)
+	if blow == 0 or Enemy.blows(warning.attack)[blow].law then
+		return
+	end
+	local attack = warning.attack
+	local loops = WarnShape.loops(attack, blow, length)
 	if #loops > 0 then
-		warning.mark = GroundMark.new(warning.folder, loops, WarnShape.faces(warning.attack, length, blow))
+		local form = WarnShape.form(attack, blow)
+		warning.mark = GroundMark.new(
+			warning.folder,
+			loops,
+			WarnShape.faces(attack, blow, length),
+			form,
+			if form == "out" then WarnShape.loops(attack, blow, length, WarnShape.double(attack, blow)) else nil,
+			if form == "jump" then WarnShape.front(attack, blow, 1) else nil
+		)
 	end
 end
 
@@ -94,10 +110,11 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 		folder = folder,
 		mark = nil,
 		length = 0,
-		index = 1,
+		index = 0,
 		diamond = diamond,
 		gem = gem(diamond, UDim2.fromScale(0.5, 0.5)),
 		blow = blow,
+		since = start,
 		til = start + (if attack.sweep then attack.sweep.to else attack.hits[#attack.hits] or attack.release),
 		head = root.Position,
 	}
@@ -107,15 +124,6 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 		warning.gem.BackgroundColor3 = GroundMark.GOLD
 	end
 	diamond.Parent = folder
-	-- a leap only shows where it comes down once it has picked the place
-	if attack.style ~= "leap" then
-		local moves = (attack :: any).moves
-		local far = if moves
-			then BossFight.offset(moves, attack.duration, 1)
-			elseif attack.travel then attack.travel.distance
-			else 0
-		draw(warning, far, 1)
-	end
 	local owner = Mobs[(root.Parent :: Instance):GetAttribute("Kind") :: any]
 	local what = if attack.style == "ranged" then "ranged" else attack.blow
 	-- a creature with sounds of its own warns with them (client/BossVoice)
@@ -133,54 +141,117 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 	return warning
 end
 
--- it has aimed: the place on the ground is final
-function MobWarn.aimed(warning: Warning, length: number)
-	draw(warning, length, warning.index)
+-- the drawn blow has landed where its mark lies
+local function landed(warning: Warning)
+	local attack, mark = warning.attack, warning.mark
+	if (attack :: any).roots and mark and mark.foot then
+		RootLane.burst(attack, warning.index, mark.foot)
+	end
 end
 
--- foot: where the attack starts from, on the ground, facing its way
-function MobWarn.step(warning: Warning, foot: CFrame, head: Vector3, tall: number, now: number, start: number)
+-- a mark whose blow has landed stays for a blink. broken: it never came
+local function leave(folder: Instance, mark: GroundMark.Mark, broken: boolean)
+	local foot = mark.foot
+	if not foot then
+		folder:Destroy()
+		return
+	end
+	local time = if broken then 0.08 else 0.16
+	local shown = mark.shown
+	task.spawn(function()
+		local left = time
+		while left > 0 do
+			GroundMark.place(mark, foot :: CFrame, 1, shown * left / time)
+			left -= task.wait()
+		end
+		folder:Destroy()
+	end)
+end
+
+-- the place its next blow lands, on the ground and facing the way of the body, and how far it runs on from there. nil
+-- while nobody can know: a leap that has not picked its place, a turn or a jump behind its target still to come
+local function spot(attack: Mobs.Attack, from: CFrame, reach: number, aimed: boolean, t: number, blow: number)
+	local settled = Enemy.blows(attack)[blow].settled
+	if (attack.style == "leap" and not aimed) or (settled > 0 and t < settled + LATE) then
+		return nil, 0
+	end
+	if not aimed and not (attack :: any).moves then
+		reach = if attack.travel then attack.travel.distance else 0
+	end
+	local ahead, right, long = Enemy.landing(attack, blow, reach)
+	if not aimed then
+		-- the body has gone part of the way already
+		local gone, aside = Enemy.moved(attack, t, reach)
+		ahead, right = ahead - gone, right - aside
+	end
+	local at = from * CFrame.new(right, 0, -ahead)
+	return at + (GroundMark.floor(at.Position) - at.Position), long
+end
+
+-- from: where the attack began once it has aimed, before that the body itself, on the ground and facing its way.
+-- quiet: another ring of its own is still on the way to the player, that one comes first
+function MobWarn.step(
+	warning: Warning,
+	from: CFrame,
+	reach: number,
+	aimed: boolean,
+	head: Vector3,
+	tall: number,
+	now: number,
+	start: number,
+	quiet: boolean
+)
 	warning.head = head
 	warning.diamond.StudsOffsetWorldSpace = Vector3.new(0, tall, 0)
 	-- it swells in at once and beats right before the blow
 	local size = 0.5 * math.min(1, (now - start) / 0.12) + (if warning.blow - now < 0.14 then 0.14 else 0)
 	warning.gem.Size = UDim2.fromScale(size, size)
-	local shape = warning.attack.shape
-	if (shape.kind == "strip" and shape.turn) or (warning.attack :: any).strikes then
-		-- the next lanes lie where the gaps were
-		local blow = 1
-		for i, hit in warning.attack.hits do
-			if now - start > hit then
-				blow = math.min(i + 1, #warning.attack.hits)
-			end
+	local attack, t = warning.attack, now - start
+	local blow = Enemy.nextBlow(attack, t)
+	if attack.plain or not blow then
+		return
+	end
+	local foot, long = spot(attack, from, reach, aimed, t, blow)
+	local shown = if foot then blow else 0
+	if shown ~= warning.index then
+		-- the last blow has just landed there
+		local old = warning.mark
+		if old and warning.index > 0 and t >= Enemy.blows(attack)[warning.index].at then
+			landed(warning)
+			warning.mark = nil
+			local rest = Instance.new("Folder")
+			rest.Parent = holder
+			old.folder.Parent = rest
+			leave(rest, old, false)
 		end
-		if blow ~= warning.index then
-			draw(warning, warning.length, blow)
-		end
+		warning.since = now
+		draw(warning, long, shown)
+	elseif math.abs(long - warning.length) > 0.1 then
+		draw(warning, long, shown)
 	end
 	local mark = warning.mark
-	if mark then
-		local share = WarnShape.filled(warning.attack, now - start)
-		GroundMark.place(mark, foot, share, math.clamp((now - start) / 0.12, 0, 1))
+	if mark and foot then
+		local share = WarnShape.filled(attack, t)
+		GroundMark.place(
+			mark,
+			foot,
+			share,
+			math.clamp((now - warning.since) / 0.12, 0, 1) * (if quiet and mark.form == "jump" then 0.3 else 1),
+			if mark.form == "jump" then WarnShape.front(attack, blow, share) else nil
+		)
 	end
 end
 
-function MobWarn.stop(warning: Warning, landed: boolean)
+function MobWarn.stop(warning: Warning, done: boolean)
 	warning.diamond:Destroy()
-	local mark = warning.mark
-	if not mark or not mark.foot then
-		warning.folder:Destroy()
-		return
+	if done then
+		landed(warning)
 	end
-	local foot, time = mark.foot :: CFrame, if landed then 0.16 else 0.08
-	task.spawn(function()
-		local left = time
-		while left > 0 do
-			GroundMark.place(mark, foot, 1, left / time)
-			left -= task.wait()
-		end
+	if warning.mark then
+		leave(warning.folder, warning.mark, not done)
+	else
 		warning.folder:Destroy()
-	end)
+	end
 end
 
 -- diamonds at the edge of the screen for attackers out of view, the next blow first

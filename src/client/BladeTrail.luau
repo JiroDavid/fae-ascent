@@ -511,12 +511,19 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 			end
 			local way = places[math.min(k + 1, count)] - places[math.max(k - 1, 1)]
 			local blade = rows[k].tip - rows[k].guard
-			if way.Magnitude > 1e-3 and blade.Magnitude > 1e-3 then
+			if blade.Magnitude > 1e-3 then
 				local y = blade.Unit
 				local x = way - y * way:Dot(y)
-				if x.Magnitude > 1e-3 then
-					at.CFrame = CFrame.fromMatrix(places[k], x.Unit, y)
+				if x.Magnitude <= 1e-3 then
+					-- two looks at the same place, or a thrust straight along the blade. Left where it was, this end
+					-- would hang at the middle of the map and draw a wire through the whole picture
+					local across = rows[k].across
+					x = across - y * across:Dot(y)
+					x = if x.Magnitude > 1e-3
+						then x
+						else y:Cross(if math.abs(y.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis)
 				end
+				at.CFrame = CFrame.fromMatrix(places[k], x.Unit, y)
 			end
 		end
 		for k, beam in s.beams do

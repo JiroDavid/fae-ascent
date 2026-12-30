@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossEnd = require(Shared.Rules.BossEnd)
 local BossFight = require(Shared.Rules.BossFight)
 local Enemy = require(Shared.Rules.Enemy)
 local HomeLife = require(Shared.Data.HomeLife)
@@ -21,6 +22,7 @@ local NightRules = require(Shared.Rules.NightSight)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
+local BossSeat = require(script.Parent:WaitForChild("BossSeat"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
@@ -128,6 +130,7 @@ local TINT = Color3.fromRGB(255, 228, 196)
 local MobView = {}
 local news: { [number]: News } = {}
 local views: { [Model]: View } = {}
+local seats: { [View]: { seat: BossSeat.Seat?, asked: number, cut: number? } } = setmetatable({}, { __mode = "k" }) :: any
 local folder: Instance? = nil
 local heard = 0
 
@@ -426,6 +429,11 @@ local function forget(model: Model)
 		MobSteel.forget(view.id)
 		NightSight.forget(view.body.folder)
 		view.body.folder:Destroy()
+		local mine = seats[view]
+		if mine and mine.seat then
+			BossSeat.forget(mine.seat)
+		end
+		seats[view] = nil
 		views[model] = nil
 	end
 end
@@ -519,7 +527,8 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		way = if view.data.duel then wayOf(view.yaw, flat) else nil,
 	}
 	local row = (view.data :: any).fight
-	if row and row.waits.side > 0 then
+	-- a beast with sideways steps of its own shows them while it circles
+	if (row and row.waits.side > 0) or MobClipIndex.get(kind, "walk_left") then
 		moment.duel, moment.way = true, wayOf(view.yaw, flat)
 	end
 	if n.state == "dead" and view.data.soft then
@@ -553,6 +562,11 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 			end
 		end
 	end
+	local change = if row and moment.phase then row.phases[moment.phase].change else nil
+	local changes = change ~= nil and n.state == "roar" and n.react ~= "wake" and name == change.clip
+	if changes then
+		t = BossFight.changing(change, t)
+	end
 	-- a new clip, or the same one from its start, takes over from wherever the body was
 	local fresh = if calm then name ~= view.clip else name ~= view.clip or n.version ~= view.version
 	if attack and view.version > 0 and name == view.clip then
@@ -565,6 +579,10 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		view.from, view.blendAt = view.pose, now
 		local left = calm and string.sub(view.clip, 1, 5) == "home_"
 		view.blend = SLOW[name] or HOME[n.state] or (if left then LEAVES elseif calm then 0.16 else 0.06)
+		if changes or string.sub(view.clip, 1, 4) == "roar" then
+			-- a change may begin in the middle of its clip and end before it is over
+			view.blend = math.max(view.blend, 0.26)
+		end
 		view.clip = name
 	elseif dress ~= view.dress then
 		view.from, view.blendAt, view.blend = view.pose, now, DRESS
@@ -667,11 +685,6 @@ local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, no
 	end
 	if n.aimed and not view.aimed and view.warned == n.start then
 		view.aimed = true
-		if warning then
-			local moves = (attack :: any).moves
-			local far = if moves then BossFight.offset(moves, attack.duration, n.reach) else n.reach
-			MobWarn.aimed(warning, far)
-		end
 	end
 	if warning then
 		if now > warning.til then
@@ -681,7 +694,8 @@ local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, no
 		local from = if view.aimed then n.at else view.at
 		local yaw = if view.aimed then n.yaw else view.yaw
 		local foot = CFrame.new(from) * CFrame.Angles(0, yaw, 0)
-		MobWarn.step(warning, foot, root.Position, view.data.height * 0.5 + 1.8, now, n.start)
+		local tall, quiet = view.data.height * 0.5 + 1.8, MobHazard.coming(view.id)
+		MobWarn.step(warning, foot, n.reach, view.aimed, root.Position, tall, now, n.start, quiet)
 	end
 end
 
@@ -714,47 +728,95 @@ local function moonlit(view: View, n: News, attack: Mobs.Attack?, night: number,
 	-- CameraClear makes it see-through when it stands in the way
 	local clear = if piece then piece.part.LocalTransparencyModifier else 0
 	local who = if windup then "windup" else "enemy"
-	NightSight.step(view.body.folder, who, view.at, if alive then night else 0, clear, dt)
+	if alive and n.state ~= "idle" and n.state ~= "leash" and n.state ~= "busy" then
+		NightSight.engaged(view.at)
+	end
+	NightSight.step(
+		view.body.folder,
+		who,
+		view.at,
+		if alive then night else 0,
+		clear,
+		dt,
+		if alive then NightSight.gloom(view.at) else 0
+	)
+end
+
+-- his throne: whole behind him at home, cut as he rises, and left where it stood (BossSeat)
+local function seated(view: View, n: News, foot: CFrame, now: number)
+	local row = (view.data :: any).fight
+	if not row or not row.seat then
+		return
+	end
+	local mine = seats[view]
+	if not mine then
+		mine = { seat = nil, asked = 0, cut = nil }
+		seats[view] = mine
+	end
+	local stage = view.model:GetAttribute("BossStage")
+	local waking = n.state == "roar" and n.react == "wake"
+	if not mine.seat and now > mine.asked then
+		-- its mesh may still be on its way
+		mine.asked = now + 1
+		mine.seat = BossSeat.new(view.body.kind)
+	end
+	local seat = mine.seat
+	if not seat then
+		return
+	elseif n.state == "dead" then
+		BossSeat.fade(seat, passed(view, n, now) - BossEnd.begins(view.body.kind, false) - 1)
+	elseif stage == "asleep" and not waking then
+		if mine.cut then
+			-- nobody was left to fight him: he sits as if nothing had been
+			BossSeat.forget(seat)
+			mine.seat, mine.cut, mine.asked = nil, nil, 0
+			return
+		end
+		BossSeat.stand(seat, foot)
+	elseif waking and not mine.cut then
+		local clip = MobClipIndex.get(view.body.kind, "wake")
+		local up = clip and clip.marks.stand1 or 2
+		if now - n.start < up + 0.2 then
+			BossSeat.stand(seat, foot)
+		else
+			mine.cut = n.start + up + 0.2
+		end
+	end
+	local cut = mine.cut
+	if not cut and stage == "on" and not waking then
+		cut = 0
+		mine.cut = 0
+	end
+	if cut then
+		BossSeat.cut(seat, now - cut)
+	end
+end
+
+-- a trail of dust along the ground from where it went to where it comes up, and two glints of gold at the end of it
+local trailed: { [View]: number } = setmetatable({}, { __mode = "k" }) :: any
+local PALE = Color3.fromRGB(214, 202, 178)
+local function trail(view: View, n: News)
+	local from, to = view.at, n.at
+	local way = to - from
+	if way.Magnitude < 3 then
+		return
+	end
+	local steps = math.clamp(math.floor(way.Magnitude / 3), 2, 9)
+	for i = 0, steps do
+		task.delay(0.1 * i / steps, function()
+			local at = from + way * (i / steps)
+			MobBeats.puff(at, 1.6 + 1.4 * i / steps, 4)
+			Fx.wisps(at + Vector3.new(0, 1.6, 0), PALE, 3, 0.5, 2)
+		end)
+	end
+	local high = Vector3.new(0, view.data.height * 0.5, 0)
+	local side = look(n.yaw):Cross(Vector3.yAxis) * 1.7
+	for _, at in { to + high + side, to + high - side } do
+		Fx.burstStar(at, 2.4, GOLD, 0.24)
+	end
 end
 
 -- which parts its phase shows and which glow (Data/BossFights), at the marks of the change into it
--- the seat stands behind him at home. A change of phase and his death are drawn round it, so it is put where those
--- clips want it: to his left as he lays his crown down, behind him as he sits for the last time
-local function seated(view: View, n: News, foot: CFrame)
-	local row = (view.data :: any).fight
-	local middle = view.model:GetAttribute("BossMiddle")
-	if not row or not row.seat or typeof(middle) ~= "Vector3" then
-		return
-	end
-	local folder = view.body.folder
-	local seat = folder:FindFirstChild("Seat") :: BasePart?
-	if not seat then
-		local meshes = game:GetService("ReplicatedStorage"):FindFirstChild("Meshes")
-		local mobs = meshes and meshes:FindFirstChild("Mobs")
-		local template = mobs and mobs:FindFirstChild(`{view.body.kind}_Seat`)
-		if not template then
-			return
-		end
-		local made = template:Clone() :: BasePart
-		made.Name, made.Parent = "Seat", folder
-		seat = made
-	end
-	local phase = view.model:GetAttribute("BossPhase")
-	local stage = view.model:GetAttribute("BossStage")
-	local spot: CFrame? = nil
-	if n.state == "dead" or n.react == "wake" then
-		spot = foot * CFrame.new(0, 0, 1.6)
-	elseif n.state == "roar" and n.react ~= "wake" and phase == 2 then
-		spot = foot * CFrame.new(-3.4, 0, 1.1)
-	elseif stage ~= "on" and phase == 1 or (seat :: BasePart).Position.Magnitude < 1e-3 then
-		-- home, facing the way he sleeps
-		spot = CFrame.new(middle.X, foot.Y, middle.Z) * CFrame.Angles(0, view.yaw, 0) * CFrame.new(0, 0, 1.6)
-	end
-	if spot then
-		(seat :: BasePart).CFrame = spot + Vector3.new(0, (seat :: BasePart).Size.Y / 2, 0)
-	end
-end
-
 local function dressed(view: View, n: News, now: number)
 	local row = (view.data :: any).fight
 	local phase = view.model:GetAttribute("BossPhase")
@@ -765,14 +827,21 @@ local function dressed(view: View, n: News, now: number)
 	local since = if change and n.state == "roar" and n.react ~= "wake" then now - n.start else nil
 	local clip = change and MobClipIndex.get(view.body.kind, change.clip)
 	local worn = BossFight.look(row, phase, since, clip and clip.marks :: any)
-	-- it is not there between leaving one place and striking from the other
+	-- it is not there between leaving one place and coming up in the other, and it is seen well before it strikes
 	local gone = false
 	local attack = if n.state == "attack" and n.attack then row.attacks[n.attack] else nil
 	for _, step in attack and attack.moves or {} do
 		local drawn = step.blink and MobClipIndex.get(view.body.kind, `attack_{n.attack}`)
 		local marks = drawn and drawn.marks :: any
 		if marks and marks.vanish1 and marks.appear1 then
-			gone = now - n.start >= marks.vanish1 and now - n.start < marks.appear1 + 0.3
+			local t = now - n.start
+			-- the server says where it went the moment it has gone
+			gone = t >= marks.vanish1
+				and t < BossFight.unseen(marks.vanish1, marks.appear1, marks.hit1 or marks.appear1 + 1, n.aimed)
+			if n.aimed and trailed[view] ~= n.start and t < marks.appear1 + 0.5 then
+				trailed[view] = n.start
+				trail(view, n)
+			end
 		end
 	end
 	local veil = row.veil
@@ -792,6 +861,9 @@ local function dressed(view: View, n: News, now: number)
 	for name, piece in view.body.pieces do
 		local hidden = gone or table.find(worn.hide, name) ~= nil
 		local shown = table.find(worn.show, name) ~= nil
+		if hidden and since and name == "Crown" and piece.faded < 1 then
+			MobEnd.shed(piece.part, 25)
+		end
 		if hidden or shown or piece.covered then
 			piece.covered = true
 			piece.faded = if hidden then 1 else 0
@@ -804,6 +876,20 @@ local function dressed(view: View, n: News, now: number)
 			end)
 		end
 	end
+end
+
+-- how far a boss is bent away from the last blow, whatever it is doing: only chest and head, so no attack is broken. A
+-- blow on top of a blow goes on from where the first one has brought it
+local bent: { [View]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
+local function recoil(view: View, since: number, dt: number): Vector3
+	local was = bent[view] or Vector3.zero
+	local e = MobPose.recoil(view.react, since) * math.clamp(#view.body.flinch, 1, 2)
+	local way = view.way
+	-- struck on one side it turns to the other
+	local round = if math.abs(way.X) > 0.3 then -math.sign(way.X) elseif view.felt * 10 % 2 < 1 then 1 else -1
+	local now = was:Lerp(Vector3.new(way.Z * e, round * e * 0.6, -way.X * e), 1 - math.exp(-dt * 40))
+	bent[view] = now
+	return now
 end
 
 local function step(
@@ -842,7 +928,7 @@ local function step(
 	walk(view, n, attack, now, dt)
 	local pose = posed(view, n, attack, now, dt)
 	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
-	seated(view, n, foot)
+	seated(view, n, foot, now)
 	local leant = CFrame.new(view.at) * lean(view, n, dt) * CFrame.Angles(0, view.yaw, 0)
 	-- so everything that looks for an enemy finds it where it is drawn
 	root.CFrame = foot * CFrame.new(0, view.data.stand, 0)
@@ -862,6 +948,9 @@ local function step(
 	end
 	local since = os.clock() - view.felt
 	local jerk = Vector3.zero
+	if view.data.boss then
+		jerk = recoil(view, since, dt)
+	end
 	if since < MobPose.FLINCH + view.hold then
 		local frozen = since < view.hold
 		local e = MobPose.flinch(view.react, if frozen then math.min(since, 0.045) else since - view.hold + 0.045)
@@ -869,7 +958,9 @@ local function step(
 		if math.abs(view.sharedAt - view.felt) < 0.4 then
 			e *= 1 + HARDER * view.share
 		end
-		jerk = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
+		if not view.data.boss then
+			jerk = Vector3.new(view.way.Z * e, 0, -view.way.X * e)
+		end
 		if view.data.soft then
 			-- pressed flat along the blow and pushed out to the sides, then it swings back
 			local flat = math.clamp(e * 1.3, -0.35, 0.6)
@@ -904,6 +995,13 @@ local function step(
 		and MobEnd.draw(view.id, view.body, foot, pose, jerk, view.at, passed(view, n, now), paired, parts, places)
 	then
 		shine(view, false)
+		return
+	end
+	if n.state == "dead" and view.data.boss and view.body.jointed then
+		MobEnd.boss(view.id, view.body, foot, pose, jerk, passed(view, n, now), paired, parts, places)
+		view.steel = nil
+		shine(view, false)
+		moonlit(view, n, attack, night, now, dt)
 		return
 	end
 	MobBody.place(view.body, foot, pose, jerk, parts, places)
@@ -949,7 +1047,8 @@ end
 -- one body a frame at most, and never in the middle of an attack
 local function detail(view: View, away: number, low: boolean): boolean
 	local n = news[view.id]
-	if n and n.attack then
+	-- the pieces of a dying body are held one by one (MobEnd)
+	if n and (n.attack or n.state == "dead") then
 		return false
 	end
 	local want = low or away > (if view.body.lite then FULL else LITE)
@@ -1056,7 +1155,7 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 	away = if away.Magnitude > 0.1 then away.Unit else -look(view.yaw)
 	view.way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(away)
 	view.react, view.felt, view.hold = react or "light", now, stop or 0.05
-	if giant(view) then
+	if view.data.boss or giant(view) then
 		-- a fill over something this large, or over one of its large parts, is a flat slab: only the place that was hit
 		-- flashes and throws sparks
 		local part = struck(view.body, from)
@@ -1064,27 +1163,17 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 			local half = part.Size / 2
 			local near = part.CFrame:PointToObjectSpace(from):Max(-half):Min(half)
 			local at = part.CFrame:PointToWorldSpace(near) - away * 0.4
-			Fx.contact(at, TINT, 3.5)
-			Fx.sparks(at, TINT, 8, 22)
+			local heavy = view.react ~= "light"
+			Fx.contact(at, TINT, (if view.data.height > BossScene.GIANT then 3.5 else 2.6) * (if heavy then 1.3 else 1))
+			Fx.sparks(at, TINT, if heavy then 12 else 8, 22)
 		end
 		return
 	end
 	local flash = Instance.new("Highlight")
 	flash.OutlineTransparency, flash.DepthMode = 1, Enum.HighlightDepthMode.Occluded
-	if view.data.boss then
-		-- the whole of something so big turning white reads as a missing texture: only what was hit takes a tint
-		local part = struck(view.body, from)
-		if not part then
-			return
-		end
-		flash.FillColor, flash.FillTransparency = TINT, 0.3
-		flash.Adornee, flash.Parent = part, part
-		Debris:AddItem(flash, 0.12)
-	else
-		flash.FillColor, flash.FillTransparency = Color3.new(1, 1, 1), 0.35
-		flash.Adornee, flash.Parent = view.body.folder, view.body.folder
-		Debris:AddItem(flash, 0.06)
-	end
+	flash.FillColor, flash.FillTransparency = Color3.new(1, 1, 1), 0.35
+	flash.Adornee, flash.Parent = view.body.folder, view.body.folder
+	Debris:AddItem(flash, 0.06)
 end
 
 function MobView.start()

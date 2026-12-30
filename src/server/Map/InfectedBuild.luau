@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Data = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data")
+local Crowns = require(ReplicatedStorage:WaitForChild("Shared").Rules.Crowns)
 local Redroot = require(Data:WaitForChild("RedrootSample")) :: any
 local Warden = require(Data:WaitForChild("WardenSample")) :: any
 
@@ -34,6 +35,17 @@ local PLAIN: { [string]: Color3 } = {
 }
 -- half width of a trunk at scale 1
 local TRUNK: { [string]: number } = { Stump = 3, DeadRed = 2.4, SickTree = 2, ElderA = 3, ElderB = 2.6 }
+-- how thick a standing trunk looks, round its axis at scale 1: the camera fades what is in its way (client/CrownFade)
+local GIRTH: { [string]: number } = {
+	DeadRed = 1.8,
+	SickTree = 1.5,
+	ElderA = 2.3,
+	ElderB = 2,
+	FarTree = 1.8,
+	FarDead = 1.8,
+	Thicket = 1,
+	ThicketRed = 0.8,
+}
 -- nothing smaller than this throws a shadow
 local SMALL = 4
 
@@ -121,6 +133,39 @@ local function mesh(info: any, scale: number, bare: (any) -> boolean): BasePart?
 	return part
 end
 
+-- the run of roots that breaks out of the ground in a fight (client/RootLane): the clients clone it, so it has to lie
+-- where they can see it
+local SHARED = { VeinRunC_bark_a = true, VeinRunC_growth_a = true }
+function InfectedBuild.share()
+	if ServerStorage:FindFirstChild("RedrootKit") then
+		load("RedrootKit", 0)
+	end
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	if not meshes then
+		meshes = Instance.new("Folder")
+		meshes.Name = "Meshes"
+		meshes.Parent = ReplicatedStorage
+	end
+	if (meshes :: Instance):FindFirstChild("Roots") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Roots"
+	for _, info in Redroot.pieces.VeinRunC.meshes do
+		local part = if SHARED[info.name]
+			then mesh(info, 1, function()
+				return true
+			end)
+			else nil
+		if part then
+			part:SetAttribute("Offset", v3(info.offset, 1))
+			part.CastShadow = false
+			part.Parent = folder
+		end
+	end
+	folder.Parent = meshes
+end
+
 -- small blades and leaves as blocks would only hide the layout
 local function bareRedroot(info: any): boolean
 	return info.set == "leaf"
@@ -196,6 +241,7 @@ function InfectedBuild.redroot(origin: CFrame, options: Options): Built
 	local keep = options.keep or everything
 	local folder = Instance.new("Folder")
 	folder.Name = "Redroot"
+	CollectionService:AddTag(folder, Crowns.TAG)
 	local drawn, missing = 0, 0
 
 	for _, entry in Redroot.place do
@@ -236,6 +282,7 @@ function InfectedBuild.redroot(origin: CFrame, options: Options): Built
 			local at = base * CFrame.new(v3(box, 1) * scale) * CFrame.Angles(0, box[7], 0)
 			local solid = hidden(model, `Solid{i}`, at, size)
 			still(solid, true)
+			solid:SetAttribute("Wood", true)
 		end
 	end
 
@@ -250,6 +297,7 @@ function InfectedBuild.redroot(origin: CFrame, options: Options): Built
 			* CFrame.Angles(entry[8], 0, entry[9])
 			* CFrame.Angles(0, entry[6], 0)
 		local model = piece(folder, name)
+		local tall = 0
 		for _, info in if kit == "W" then wardenMeshes(name) else Redroot.pieces[name].meshes do
 			-- twigs and thread-thin veins are lost beyond the first layer anyway
 			if layer > 1 and (info.name:find("twigs") or info.name:find("veins")) then
@@ -261,9 +309,17 @@ function InfectedBuild.redroot(origin: CFrame, options: Options): Built
 				continue
 			end
 			part.CFrame = base * CFrame.new(v3(info.offset, 1) * scale)
+			if info.name:find("_bark_a$") then
+				tall = info.size[2] * scale
+			end
 			part.CastShadow = layer == 1 and not (small(part) or name:find("^Grass"))
 			part.Parent = model
 			drawn += 1
+		end
+		if GIRTH[name] and tall > 0 then
+			model:SetAttribute("Girth", GIRTH[name] * scale)
+			model:SetAttribute("Foot", base.Position)
+			model:SetAttribute("Top", base.Position + base.UpVector * tall)
 		end
 		if layer == 1 and TRUNK[name] then
 			local width = TRUNK[name] * scale
@@ -338,6 +394,7 @@ function InfectedBuild.warden(origin: CFrame, options: Options): Built
 	local keep = options.keep or everything
 	local folder = Instance.new("Folder")
 	folder.Name = "Warden"
+	CollectionService:AddTag(folder, Crowns.TAG)
 	local drawn, missing = 0, 0
 
 	for _, entry in Warden.place do
@@ -403,6 +460,7 @@ end
 -- one piece of the forest kit by itself, for the single roots on the way in
 function InfectedBuild.single(folder: Instance, name: string, at: CFrame, scale: number)
 	load("RedrootKit", Redroot.model)
+	CollectionService:AddTag(folder, Crowns.TAG)
 	local data = Redroot.pieces[name]
 	if not data then
 		return

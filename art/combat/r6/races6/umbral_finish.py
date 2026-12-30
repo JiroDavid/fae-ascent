@@ -50,14 +50,16 @@ def small(d):
     c, h, k, free, n = start(d)
     s = standing(d)
     drag = dict(on=1, reach=1, depth=1.82, slide=0.65)
+    # he keeps an arm and a blade away, or the fist comes out on the far side of the chest
+    wide = {"bandit": -0.9, "slime": -0.7}.get(d.kind, 0)
     twin(d, {
         0: s,
         8: dict(yaw=-40, lean=20, side=0, x=-0.1, y=-0.8, z=0.2, arm=-90, lift=0, blade=-150, tilt=5, slide=0.2, on=0, reach=0, depth=0,
                 larm=40, llift=5, lblade=20, ltilt=20, lslide=0.2),
-        c - 5: dict(yaw=-56, lean=26, y=-0.85, z=0.35, arm=-105, lift=26, blade=-168, tilt=30, slide=0.35, larm=50, llift=12),
-        c - 2: dict(yaw=-20, lean=28, y=-0.85, z=-0.4, arm=-40, lift=-6, blade=-60, tilt=-10, reach=0.4, on=0.3, depth=1.8),
-        c: dict(yaw=30, lean=28, y=-0.45, x=-1.1, z=0.3, arm=-30, lift=-22, larm=130, llift=12, lblade=160, ltilt=14, lslide=0.5, **drag),
-        c + 3: dict(yaw=36, lean=30, y=-0.45, x=-1.5, z=0.3, larm=140, llift=22),
+        c - 5: dict(yaw=-56, lean=26, x=-0.1 + wide * 0.6, y=-0.85, z=0.35, arm=-105, lift=26, blade=-168, tilt=30, slide=0.35, larm=50, llift=12),
+        c - 2: dict(yaw=-20, lean=28, x=-0.8 + wide, y=-0.85, z=-0.4, arm=-40, lift=-6, blade=-60, tilt=-10, reach=0.4, on=0.3, depth=1.8),
+        c: dict(yaw=30, lean=28, y=-0.45, x=-1.1 + wide, z=0.3, arm=-30, lift=-22, larm=130, llift=12, lblade=160, ltilt=14, lslide=0.5, **drag),
+        c + 3: dict(yaw=36, lean=30, y=-0.45, x=-1.5 + wide * 0.5, z=0.3, larm=140, llift=22),
         c + 9: dict(yaw=-34, lean=30, y=-0.45, x=-1.9, z=0, larm=20, llift=-6, lblade=10, ltilt=10),
         c + 17: dict(yaw=-52, lean=26, y=-0.55, x=-2.0, z=0, side=-4),
         h - 8: dict(yaw=-44, lean=20, y=-0.65, x=-2.0, side=3),

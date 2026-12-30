@@ -20,8 +20,34 @@ end
 -- studs further back and higher than the chosen zoom, by how tall it is and how far away it stands
 function BossScene.frame(height: number, away: number): (number, number)
 	local back = math.clamp((height - 5) * 0.8 + 1, 1, 8) + math.clamp((away - 14) * 0.08, 0, 2)
-	local up = math.clamp((height - 5) * 0.22 + 0.4, 0.4, 2.4)
+	local up = math.clamp((height - 5) * 0.2 + 1, 1, 2.4)
 	return back, up
+end
+
+-- studs the lens stands beside his back in a boss fight. The further back, the more it takes until the boss stands beside
+-- him in the picture and not behind him. aspect: width of the screen by its height, a narrow one has less room
+function BossScene.shoulder(distance: number, aspect: number): number
+	local room = math.clamp(aspect / 1.6, 0.5, 1)
+	return math.max(math.clamp(distance * 0.3, 2.2, 5.5) * room, 2.2)
+end
+
+-- the share of the way from his head to the lens at which nothing of the boss is around the lens. was: the one of the
+-- last frame, so that it stays on its side of a body and does not jump through it. blocked says whether a share is not free
+BossScene.NEAREST, BossScene.FARTHEST = 0.35, 1.4
+function BossScene.keep(was: number, blocked: (number) -> boolean): number
+	if not blocked(1) then
+		return 1
+	end
+	local from = math.clamp(was, BossScene.NEAREST, BossScene.FARTHEST)
+	for i = 0, 21 do
+		local step = i * 0.05
+		for _, share in { from - step, from + step } do
+			if share >= BossScene.NEAREST and share <= BossScene.FARTHEST and not blocked(share) then
+				return share
+			end
+		end
+	end
+	return BossScene.NEAREST
 end
 
 -- a body larger than this, in studs as it is posed, is a giant: its hit flash is local and the camera makes room
@@ -33,7 +59,7 @@ function BossScene.giant(height: number, width: number, away: number): (number, 
 	local size = math.max(height, width * 0.8)
 	local much = math.clamp((size - BossScene.GIANT) / (HUGE - BossScene.GIANT), 0, 1)
 	local near = math.clamp(1 - (away - size) / (2 * size), 0, 1)
-	return 1 + 0.7 * much * (0.6 + 0.4 * near), 3 * much, 8 * much * near
+	return 1 + 1.1 * much * (0.6 + 0.4 * near), 3 * much, 8 * much * near
 end
 
 -- with the look at rest the view follows it, slowly and only while it is at the side. Somebody who turned away from it

@@ -784,36 +784,12 @@ local function draw(body: Body, bit: BossFxData.Bit, attack: BossFxData.Attack?)
 		elseif fx == "rays" then
 			local forward = Vector3.new(ahead_.X, 0, ahead_.Z)
 			forward = if forward.Magnitude > 0.01 then forward.Unit else Vector3.new(0, 0, -1)
-			local chalk = bit.colour == "chalk"
 			for i = 1, n do
 				local spread = if n == 1 then 0 elseif n <= 3 then (i - (n + 1) / 2) * 34 else (i - 1) * 360 / n
 				local along = CFrame.Angles(0, math.rad(spread), 0):VectorToWorldSpace(forward)
-				if chalk then
-					local from = point + Vector3.new(0, 0.06, 0)
-					local picture = texture("chalk_stroke") or Fx.TEX.brush
-					strip(from, from + along * size, 1.8, colour, picture, true, bit.life or 2)
-				else
-					-- roots under the floor: it breaks in one place after the other
-					for k = 1, math.clamp(math.floor(size / 4), 1, 3) do
-						local spot = point + along * (k * 3.6)
-						after(k * 0.06, function()
-							crack(spot, 4.5, ground(body):Lerp(WHITE, 0.55), bit.life or 2)
-							burst(
-								body,
-								"puff",
-								spot + Vector3.new(0, 0.3, 0),
-								ground(body):Lerp(colour, 0.4),
-								2,
-								2,
-								0.7,
-								5,
-								nil,
-								nil,
-								along
-							)
-						end)
-					end
-				end
+				local from = point + Vector3.new(0, 0.06, 0)
+				local picture = texture("chalk_stroke") or Fx.TEX.brush
+				strip(from, from + along * size, 1.8, colour, picture, true, bit.life or 2)
 			end
 		elseif fx == "thread" then
 			local silk = texture("silk_strand")
@@ -835,10 +811,9 @@ local function draw(body: Body, bit: BossFxData.Bit, attack: BossFxData.Attack?)
 			local to = point
 			-- the next cut of the same swing starts where this one ended
 			body.began = to
-			strip(from, to, 0.22, colour, Fx.TEX.brush, false, bit.life or 0.25)
-			-- and the cut opens a moment later
+			-- the ribbon follows the blade, a straight line beside it never touched it. The cut opens a moment later
 			after(0.22, function()
-				local middle = from:Lerp(to, 0.5)
+				local middle = from:Lerp(to, 0.8)
 				burst(body, "glint", middle, colour, 1, 2, 0.1, 0)
 				burst(body, "motes", middle, colour, 6, 1, 0.3, 14)
 			end)
@@ -861,15 +836,8 @@ local function answer(body: Body, event: Rules.Event, attack: BossFxData.Attack?
 		local at = tip(body, attack)
 		burst(body, "flare", at, rgb(BossFxData.ANSWERS.dodge), 1, 4, 0.3, 0)
 		flash(at, rgb(BossFxData.ANSWERS.dodge), 8, 1.4, 0.3, nil)
-	elseif what == "jump" then
-		local c = centre(body)
-		local at = Vector3.new(c.X, body.floor + 0.12, c.Z)
-		local colour = rgb(body.spec.palette.dust)
-		burst(body, "ring", at, colour, 1, 8, 0.45, 0)
-		after(0.18, function()
-			burst(body, "ring", at, colour, 1, 8, 0.45, 0)
-		end)
 	end
+	-- a jump is told by the band on the ground alone (MobWarn): rings of light round it looked like more of them
 end
 
 local function felt(body: Body, share: number)

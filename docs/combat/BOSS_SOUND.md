@@ -139,8 +139,8 @@ A horn call through old wet wood. Place loop: `elderwood_deep`.
 |---|---|---|
 | sweep | jump | 9119228132 Slow Whoosh Beefy Airy Pass By 5 (x0.55); 9125407250 Bow Stretches Wood Creaking Ripping Tearing  (x0.7) |
 | feint | parry | 9114559697 Gavel Hit Wood Mallet Hit Wood Impacts 5 (x0.7); 9114559697 Gavel Hit Wood Mallet Hit Wood Impacts 5 (x0.55) |
-| rear | out | 9113625729 Bull Bellows 1 (x0.85) |
-| kick | dodge | 9113629672 Bull Breaths 3 (x1.3) |
+| rear | parry | 9113625729 Bull Bellows 1 (x0.85) |
+| kick | parry | 9113629672 Bull Breaths 3 (x1.3) |
 | roots | out | 9112747578 Beanstalk Growth 2 (x0.9) |
 | charge | dodge | 9114658160 Gravel Shovel And Scrape 3 (x0.8); 9114658160 Gravel Shovel And Scrape 3 (x0.8) |
 | charge_turn | dodge | 9114658160 Gravel Shovel And Scrape 3 (x0.8); 9113625922 Bull Bellows 6 (x0.9) |
@@ -172,7 +172,7 @@ A dry root creaking round a fine elven blade. Place loop: `elderwood`.
 | slam | dodge | 9120776877 Wing Flaps 1 (x0.9) |
 | leap | dodge | 9125496397 Dowel Swish Bamboo Thick Midrange Leg Kicks  (x0.55); 9120957949 Wood Scrape Dried Palm Fronds Swishing By 3 (x0.9) |
 | roots | out | 9112747788 Beanstalk Growth 3 (x1) |
-| sidecut | jump | 9117999877 Racquetball Racquet Swishes High Pitch 7 (x0.6) |
+| sidecut | parry | 9117999877 Racquetball Racquet Swishes High Pitch 7 (x0.6) |
 | backcut | parry | 9116904242 Metal Tube Swishes Single And Multiple 8 (x0.75) |
 | riposte | parry | 9113454109 Blade Scrape Slide Metal Bar Against Knife 5 (x1.3) |
 | grab | dodge | 9125407250 Bow Stretches Wood Creaking Ripping Tearing  (x0.55) |

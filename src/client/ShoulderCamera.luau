@@ -141,9 +141,10 @@ end
 
 -- a boss to keep in the picture (client/BossScene): further back and higher. It lets go by itself when nobody asks again
 -- factor: times the chosen distance, tilt: degrees looked further up (a giant)
-local boss = { back = 0, up = 0, factor = 1, tilt = 0, at = nil :: BasePart?, till = 0 }
-function ShoulderCamera.boss(back: number, up: number, at: BasePart, factor: number, tilt: number)
-	boss.back, boss.up, boss.at, boss.till = back, up, at, os.clock() + 0.5
+-- body: what is drawn of it, the lens stays out of these
+local boss = { back = 0, up = 0, factor = 1, tilt = 0, at = nil :: BasePart?, body = {} :: { BasePart }, till = 0 }
+function ShoulderCamera.boss(back: number, up: number, at: BasePart, factor: number, tilt: number, body: { BasePart })
+	boss.back, boss.up, boss.at, boss.till, boss.body = back, up, at, os.clock() + 0.5, body
 	boss.factor, boss.tilt = factor, tilt
 end
 
@@ -287,6 +288,8 @@ function ShoulderCamera.start()
 	-- the picture over the body, how much of it is filmed, and whether Roblox faded the body at a wall
 	local late, filmed, faded = 0, 0, false
 	local raised, pushed, playerYaw, rested, tilted = 0, 0, 0, 0, 0
+	-- in a boss fight: how much further aside the lens stands, and the share of its way that is free of the boss
+	local beside, kept, keptGoal = 0, 1, 1
 	local lastMouse, wasMotion = 0, "none"
 
 	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
@@ -349,6 +352,11 @@ function ShoulderCamera.start()
 		more += (roomy - more) * CameraRules.follow(dt, 0.5)
 		tilted += ((if framed then boss.tilt else 0) - tilted) * CameraRules.follow(dt, 0.5)
 		raised += ((if framed then boss.up else 0) - raised) * CameraRules.follow(dt, 0.5)
+		local screen = camera.ViewportSize
+		local sideways = if framed
+			then BossScene.shoulder(zoomDist, screen.X / math.max(screen.Y, 1)) - SHOULDER.X
+			else 0
+		beside += (sideways - beside) * CameraRules.follow(dt, 0.5)
 		local goIn = if steady or now >= pushTill then 0 else pushTo
 		pushed += (goIn - pushed) * math.min(1, dt * (if goIn > pushed then 14 else 6))
 		lifted += ((if steady then 0 else liftGoal) - lifted) * CameraRules.follow(dt, 0.4)
@@ -358,7 +366,7 @@ function ShoulderCamera.start()
 			then AIM_DISTANCE
 			else math.min(
 				stopDist + more,
-				math.max(stopDist, CameraRules.FURTHEST + (if now < boss.till then 3 else 0))
+				math.max(stopDist, CameraRules.FURTHEST + (if framed then (if boss.factor > 1 then 10 else 3) else 0))
 			)
 		zoomDist, zoomSpeed =
 			CameraRules.spring(zoomDist, zoomSpeed, stopDist, if aimed > 0 then AIM_RATE else ZOOM_RATE, dt)
@@ -446,8 +454,22 @@ function ShoulderCamera.start()
 		-- before the wall check, so neither of the two can end up inside the scenery
 		local outside = (1 - first) * (1 - aim)
 		camera.CFrame += (Vector3.new(0, raised, 0) + camera.CFrame.LookVector * pushed) * outside
-		-- the shoulder offset is applied after the engine's own wall check, so check again from the head
+		if locked then
+			camera.CFrame *= CFrame.new(beside * outside, 0, 0)
+		end
 		local head = middle + Vector3.new(0, 1.6 - sinkGoal, 0)
+		-- never in the body of a boss: nearer or further on the same line, so the aim stays where it is
+		local reach = camera.CFrame.Position - head
+		keptGoal = if framed and outside > 0.5
+			then BossScene.keep(keptGoal, function(share: number)
+				return CameraClear.within(boss.body, head + reach * share)
+			end)
+			else 1
+		kept += (keptGoal - kept) * CameraRules.follow(dt, if keptGoal == 1 then 0.45 else 0.15)
+		if math.abs(kept - 1) > 0.002 then
+			camera.CFrame += reach * (kept - 1)
+		end
+		-- the shoulder offset is applied after the engine's own wall check, so check again from the head
 		local wanted = camera.CFrame.Position
 		local full = (wanted - head).Magnitude
 		if full > 0.5 then

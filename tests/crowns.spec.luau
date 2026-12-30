@@ -28,6 +28,66 @@ return {
 		assert(Crowns.kind("ETreeA", "Vine") == "vine")
 		assert(Crowns.kind("EFir", "BarkDark") == "wood" and Crowns.kind("AParkOak", "BarkOak") == "wood")
 	end,
+	["the forest kits and the camps are known: leaves and cloth go like leaves, big wood is thick"] = function()
+		for _, pair in
+			{
+				{ "SickTree", "SickTree_leaf_leaves_dry" },
+				{ "WThicket", "WThicket_leaf_olive" },
+				{ "Tent", "Tent_props_cloth" },
+				{ "Tent", "Tent_props_frays" },
+				{ "RibArch", "RibArch_growth_webbcord" },
+				{ "Heart", "Heart_growth_drip" },
+				{ "toll_west", "TTent" },
+				{ "toll_west", "TBanner" },
+			}
+		do
+			assert(Crowns.kind(pair[1], pair[2]) == "leaf", pair[2])
+		end
+		for _, pair in
+			{
+				{ "DeadTreeA", "DeadTreeA_bark_veins" },
+				{ "Heart", "Heart_growth_aortacore" },
+				{ "Tent", "Tent_props_wood" },
+				{ "WRootsA", "WRootsA_bark_thorns" },
+				{ "SickTree", "SickTree_bark_a" },
+			}
+		do
+			assert(Crowns.kind(pair[1], pair[2]) == "thick", pair[2])
+		end
+		for _, pair in
+			{
+				{ "Signpost", "Signpost_props_boards" },
+				{ "WTower", "WTower_stone_shaft" },
+				{ "WStump", "WStump_bark_a" },
+			}
+		do
+			assert(Crowns.kind(pair[1], pair[2]) == nil, pair[2])
+		end
+		for _, name in { "Redroot", "Warden", "InfectedForest", "BandCamps" } do
+			assert(Crowns.whole(name), name)
+		end
+		assert(not Crowns.whole("AsterGarden") and Crowns.TAG == "Leaves" and Crowns.BIG > Crowns.WOOD)
+	end,
+	["a small bush counts, a tuft of the same size that is no bush does not"] = function()
+		assert(Crowns.bush("EBushE") and Crowns.bush("ABushB") and not Crowns.bush("EFern"))
+		-- the leaves of the Elderwood bush as it is built at its own size (Map/ElderVibeData)
+		assert(Crowns.counts(5.6, 2.9, 5.5, false, true) and not Crowns.counts(5.6, 2.9, 5.5, false))
+		assert(Crowns.counts(3.5, 2.9, 4.2, false, true) and not Crowns.counts(2, 1.5, 2, false, true))
+		assert(not Crowns.counts(5.6, 2.9, 5.5, true, true))
+	end,
+	["wood beside the lens goes further than wood in the way, and an eye inside of a trunk is told"] = function()
+		assert(Crowns.NEAR > Crowns.BIG and Crowns.PROBE == 3 and Crowns.CORE > 0 and Crowns.CORE < 1)
+		assert(Crowns.AHEAD > 0 and Crowns.ASIDE > 0 and Crowns.ABOVE > 0)
+		local foot, top = { 0, 0, 0 }, { 0, 40, 0 }
+		-- an eye inside of the trunk, one beside it and one well clear of it
+		assert(Crowns.gap({ 0.5, 5, 0 }, { 0.5, 5, 0 }, foot, top) < 1)
+		assert(math.abs(Crowns.gap({ 4, 5, 0 }, { 4, 5, 0 }, foot, top) - 4) < 1e-6)
+		-- a look that goes through it, one that passes beside it and one that stops short of it
+		assert(Crowns.gap({ -6, 5, 0 }, { 6, 5, 0 }, foot, top) < 1e-6)
+		assert(math.abs(Crowns.gap({ -6, 5, 3 }, { 6, 5, 3 }, foot, top) - 3) < 1e-6)
+		assert(math.abs(Crowns.gap({ -12, 5, 0 }, { -5, 5, 0 }, foot, top) - 5) < 1e-6)
+		assert(Crowns.inBox(4, 0, 0, 2, 2, 2, Crowns.PROBE) and not Crowns.inBox(6, 0, 0, 2, 2, 2, Crowns.PROBE))
+	end,
 	["walls, rocks and what grows on them stay"] = function()
 		for _, pair in
 			{

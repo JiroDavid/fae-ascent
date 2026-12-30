@@ -31,8 +31,11 @@ local SPOTS: { [string]: Spot } = {
 	bristle_boar = { x = -225, z = -340, r = 55, count = 4, ground = M.Grass, colour = rgb(86, 125, 70) },
 	-- the old kind, replaced: set LabCount_boar to compare
 	boar = { x = -385, z = -340, r = 55, count = 0, ground = M.Grass, colour = rgb(86, 125, 70) },
-	wolf = { x = -75, z = -340, r = 55, count = 4, ground = M.Slate, colour = rgb(118, 124, 112) },
-	spitter = { x = 75, z = -340, r = 55, count = 4, ground = M.Ground, colour = rgb(52, 70, 48) },
+	ridge_wolf = { x = -75, z = -340, r = 55, count = 3, ground = M.Slate, colour = rgb(118, 124, 112) },
+	briar_lurker = { x = 75, z = -340, r = 55, count = 3, ground = M.Ground, colour = rgb(52, 70, 48) },
+	-- the old wolf and spitter, replaced: set LabCount_wolf or LabCount_spitter to compare
+	wolf = { x = 385, z = -340, r = 55, count = 0, ground = M.Slate, colour = rgb(118, 124, 112) },
+	spitter = { x = -385, z = -470, r = 55, count = 0, ground = M.Ground, colour = rgb(52, 70, 48) },
 	-- one at a time, on worn stone, out of sight of the others
 	bandit = { x = 0, z = -430, r = 36, count = 1, ground = M.Slate, colour = rgb(158, 152, 140) },
 	wendigo = { x = 225, z = -340, r = 55, count = 3, ground = M.Basalt, colour = rgb(40, 38, 42) },
@@ -46,7 +49,8 @@ local CAMP = Vector3.new(-180, 0, 180)
 local BAND = { road_cutter = 2, road_bowman = 1, band_captain = 1 }
 -- the bosses get arenas as big as on the map
 for i, kind in { "bramble_witch", "thorn_golem" } do
-	SPOTS[kind] = {
+	local new = `{kind}_new`
+	SPOTS[if (Mobs :: any)[new] then new else kind] = {
 		x = if i == 1 then -120 else 120,
 		z = -520,
 		r = MapLayout.areas[MapLayout.hunts[kind]].r,
@@ -54,6 +58,18 @@ for i, kind in { "bramble_witch", "thorn_golem" } do
 		ground = if i == 1 then M.Ground else M.Slate,
 		colour = if i == 1 then rgb(60, 66, 46) else rgb(104, 98, 88),
 	}
+end
+-- the new slimes and the new oni, once they exist
+for kind, spot in
+	{
+		mire_slime = { x = -200, z = -720, r = 45, count = 3, ground = M.Ground, colour = rgb(58, 74, 60) },
+		mire_slime_big = { x = -200, z = -720, r = 45, count = 1, ground = M.Ground, colour = rgb(58, 74, 60) },
+		cloister_oni = { x = 200, z = -720, r = 45, count = 2, ground = M.Slate, colour = rgb(120, 114, 104) },
+	} :: { [string]: Spot }
+do
+	if (Mobs :: any)[kind] then
+		SPOTS[kind] = spot
+	end
 end
 -- the bosses that are rows of Data/BossFights, each in a place of its own east of the plaza
 local ROW_BOSSES = {
@@ -200,6 +216,10 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 		local middle = mob:GetAttribute("BossMiddle")
 		if mob:GetAttribute("Kind") == name and typeof(middle) == "Vector3" then
 			to = middle + Vector3.new(0, 5, workspace:GetAttribute("LabGoAway") or 40)
+		end
+		-- one that lives in a wood and has no field of its own
+		if not to and mob:GetAttribute("Kind") == name and mob:IsA("Model") then
+			to = mob:GetPivot().Position + Vector3.new(0, 2, 14)
 		end
 	end
 	if not to then

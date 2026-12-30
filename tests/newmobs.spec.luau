@@ -78,9 +78,19 @@ return {
 		assert(areas.toll and hunts.bristle_boar == "woods" and hunts.boar == "woods" and hunts.bandit == "toll")
 		assert(hunts.road_cutter == "toll" and hunts.road_bowman == "toll" and hunts.band_captain == "toll")
 		local points = NewMobs.spawns(Spawns)
+		assert(points.thorn_golem_new == Spawns.thorn_golem and points.thorn_golem == nil)
 		assert(points.bristle_boar == Spawns.boar and points.boar == nil and Spawns.boar ~= nil)
+		assert(points.cloister_oni == Spawns.oni and points.oni == nil)
+		assert(points.slime == nil and #points.mire_slime + #points.mire_slime_big == #Spawns.slime)
+		assert(#points.mire_slime_big == #Spawns.slime // 3 and hunts.mire_slime_big == hunts.slime)
 		for kind in hunts do
-			local old = kind == "boar" or kind == "bandit"
+			local old = kind == "boar"
+				or kind == "bandit"
+				or kind == "thorn_golem"
+				or kind == "slime"
+				or kind == "oni"
+				or kind == "wolf"
+				or kind == "spitter"
 			assert(old or NewMobs.counts[kind] == "bandit" or points[kind], `{kind} lives nowhere`)
 		end
 		-- harder further from the start: past Boar Woods, short of the Cloister

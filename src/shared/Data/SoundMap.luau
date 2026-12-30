@@ -413,6 +413,15 @@ SoundMap.RACES = {
 
 -- the enemies that have a voice, any other attacks without one
 SoundMap.VOICED = { "slime", "oni", "boar", "wolf", "wendigo", "spitter", "bramble_witch", "thorn_golem" }
+-- a body built again speaks with the old one's takes
+SoundMap.SAME_VOICE = {
+	thorn_golem_new = "thorn_golem",
+	ridge_wolf = "wolf",
+	briar_lurker = "spitter",
+	cloister_oni = "oni",
+	mire_slime = "slime",
+	mire_slime_big = "slime",
+} :: { [string]: string }
 
 -- races whose weapon does not cut
 SoundMap.BLUNT = { forgekin = true, melodin = true, undra = true } :: { [string]: boolean }
