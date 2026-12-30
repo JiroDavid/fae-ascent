@@ -419,6 +419,7 @@ SoundMap.SAME_VOICE = {
 	ridge_wolf = "wolf",
 	briar_lurker = "spitter",
 	cloister_oni = "oni",
+	wendigo_new = "wendigo",
 	mire_slime = "slime",
 	mire_slime_big = "slime",
 } :: { [string]: string }

@@ -11,6 +11,8 @@ NewMobs.replaces = {
 	thorn_golem_new = "thorn_golem",
 	mire_slime = "slime",
 	cloister_oni = "oni",
+	wendigo_new = "wendigo",
+	bramble_witch_new = "bramble_witch",
 } :: { [string]: string }
 
 -- and every so many of those points go to a bigger one of the same kind
@@ -25,6 +27,8 @@ NewMobs.counts = {
 	mire_slime = "slime",
 	mire_slime_big = "slime",
 	cloister_oni = "oni",
+	wendigo_new = "wendigo",
+	bramble_witch_new = "bramble_witch",
 	road_cutter = "bandit",
 	road_bowman = "bandit",
 	band_captain = "bandit",
@@ -36,7 +40,7 @@ NewMobs.area = { name = "Toll Road", x = -4925, z = -320, r = 180, levels = "6-8
 export type Camp = { id: string, x: number, z: number, men: { [string]: number } }
 NewMobs.camps = {
 	{ id = "toll_gate", x = -4841, z = -272, men = { road_cutter = 1, road_bowman = 1 } },
-	{ id = "toll_ford", x = -4876, z = -364, men = { road_cutter = 2 } },
+	{ id = "toll_crossing", x = -4876, z = -364, men = { road_cutter = 2 } },
 	{ id = "toll_house", x = -4932, z = -444, men = { road_cutter = 2, road_bowman = 1, band_captain = 1 } },
 } :: { Camp }
 

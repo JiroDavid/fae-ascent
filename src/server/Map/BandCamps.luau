@@ -15,6 +15,16 @@ local TIMBER, DARK, STONE = Color3.fromRGB(104, 74, 52), Color3.fromRGB(70, 50, 
 local LAMP = Color3.fromRGB(240, 172, 100)
 -- how close to the road's middle a camp with a toll bar may be pushed, and how far off its bar may still be its own
 local NEAR, FAR = 30, 70
+-- how far the toll bar may slide along its road to stand clear of a bridge, nearest first
+local SLIDE = { 0, 6, -6, 12, -12, 18, -18, 24, -24 }
+-- where a small lantern stands on a piece that has one, in the piece's frame: the camp's own light, each with a source
+local LANTERNS: { [string]: Vector3 } = {
+	TTable = Vector3.new(2.4, 3.2, 0.9),
+	TLookout = Vector3.new(-1.8, 9.45, 1.8),
+	TTent = Vector3.new(0, 0.45, -3.4),
+	TRack = Vector3.new(-2, 0.45, -1.2),
+	TGoods = Vector3.new(-4.8, 0.45, -0.9),
+}
 -- half the width of a camp's field
 local FIELD = 28
 -- how far a camp may move off its point to find its flat ground
@@ -61,18 +71,46 @@ local function road(x: number, z: number): (Vector3, Vector3, number)
 	return point, away, gap
 end
 
+local function isBridge(d: Instance): boolean
+	if d.Name == "Plank" or d.Name == "Deck" then
+		return true
+	end
+	local node: Instance? = d
+	while node and node ~= workspace do
+		if string.find(node.Name, "Bridge") or node.Name == "ElderwoodDockRoute" then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- is any old plankwork under or just over this patch of ground
+local function crosses(at: Vector3, frame: CFrame, wide: number, deep: number): boolean
+	local box = CFrame.new(at + Vector3.new(0, 14, 0)) * frame.Rotation
+	for _, d in workspace:GetPartBoundsInBox(box, Vector3.new(wide, 40, deep)) do
+		if isBridge(d) then
+			return true
+		end
+	end
+	return false
+end
+
 local function find(world: SpawnCheck.World, camp: NewMobs.Camp): (number?, number, number)
 	local barred = #(TollKit.camps :: any)[camp.id].road > 0
-	for _, out in NUDGE do
-		for i = 0, if out == 0 then 0 else 7 do
-			local a = i * math.pi / 4
-			local x, z = camp.x + math.cos(a) * out, camp.z + math.sin(a) * out
-			if barred and select(3, road(x, z)) < NEAR then
-				continue
-			end
-			local y = room(world, x, z)
-			if y then
-				return y, x, z
+	-- first a place clear of every bridge, then any flat one
+	for _, clear in { true, false } do
+		for _, out in NUDGE do
+			for i = 0, if out == 0 then 0 else 7 do
+				local a = i * math.pi / 4
+				local x, z = camp.x + math.cos(a) * out, camp.z + math.sin(a) * out
+				if barred and select(3, road(x, z)) < NEAR then
+					continue
+				end
+				local y = room(world, x, z)
+				if y and not (clear and crosses(Vector3.new(x, y, z), CFrame.identity, FIELD, FIELD)) then
+					return y, x, z
+				end
 			end
 		end
 	end
@@ -108,8 +146,26 @@ local function lamp(parent: Instance, frame: CFrame)
 	hang.Name, hang.Transparency = "LampLight", 1
 	hang.CanCollide, hang.CanQuery, hang.CanTouch, hang.CastShadow = false, false, false, false
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness, glow.Parent = LAMP, 10, 0.6, hang
+	glow.Color, glow.Range, glow.Brightness, glow.Parent = LAMP, 13, 0.85, hang
 	glow:AddTag("NightLight")
+	glow:SetAttribute("Plain", true)
+end
+
+local function lantern(parent: Instance, at: CFrame)
+	local iron = Color3.fromRGB(58, 54, 52)
+	for _, dy in { -0.28, 0.28 } do
+		local cap = part(parent, at * CFrame.new(0, dy, 0), Vector3.new(0.55, 0.14, 0.55), iron, Enum.Material.Metal)
+		cap.CanCollide, cap.CanQuery, cap.CastShadow = false, false, false
+	end
+	local pane = part(parent, at, Vector3.new(0.34, 0.42, 0.34), LAMP, Enum.Material.Neon)
+	pane.Name = "Lantern"
+	pane.CanCollide, pane.CanQuery, pane.CanTouch, pane.CastShadow = false, false, false, false
+	pane:SetAttribute("NightColor", LAMP)
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Parent = LAMP, 9, 0.7, pane
+	glow:AddTag("NightLight")
+	glow:SetAttribute("Plain", true)
+	pane:AddTag("NightLight")
 end
 
 -- a piece of the toll kit: its mesh where it has been uploaded, and in every case what it blocks
@@ -127,6 +183,11 @@ local function toll(parent: Instance, frame: CFrame, name: string)
 		local block = part(parent, frame * CFrame.new(box[1]), box[2], TIMBER, Enum.Material.Wood)
 		block.Name = "Collider"
 		block.Transparency = if template then 1 else 0
+	end
+	local spot = LANTERNS[name]
+	-- not on a piece that has been laid on its side
+	if spot and frame.UpVector.Y > 0.9 then
+		lantern(parent, frame * CFrame.new(spot))
 	end
 	if name ~= "TLamp" then
 		return
@@ -187,6 +248,24 @@ local function furnish(world: SpawnCheck.World, model: Instance, id: string, at:
 		else
 			local under = world.ground(point.X, point.Z) or at.Y
 			local bar = CFrame.new(point.X, under, point.Z) * facing.Rotation
+			for _, slide in SLIDE do
+				local tried = bar + bar.RightVector * slide
+				local clear = true
+				for _, row in set.road do
+					local spot = tried * CFrame.new(row[2], 0, row[3])
+					if crosses(spot.Position, spot, 9, 9) then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					bar = tried
+					if slide ~= 0 then
+						print(`BandCamps: {id}'s bar stands {slide} studs along the road, off a bridge`)
+					end
+					break
+				end
+			end
 			for _, row in set.road do
 				place(model, down(world, bar, row), row[1])
 			end
@@ -221,7 +300,11 @@ local function fire(parent: Instance, at: Vector3)
 	local flame = Instance.new("Fire")
 	flame.Size, flame.Heat, flame.Parent = 3, 5, embers
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness, glow.Parent = Color3.fromRGB(232, 150, 80), 12, 0.7, embers
+	glow.Color, glow.Range, glow.Brightness, glow.Parent = Color3.fromRGB(232, 150, 80), 18, 1.2, embers
+	-- the fire is the one light of a camp that casts shadows
+	glow.Shadows = true
+	-- LightShadows would shrink the camp's ranges and hand the shadows about
+	glow:SetAttribute("Plain", true)
 end
 
 -- marks go into MobSpots, the rest into workspace.BandCamps. drawn: has this kind a body in this place

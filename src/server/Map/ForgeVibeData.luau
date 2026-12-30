@@ -125,7 +125,7 @@ return {
 		Water = { tex = "@Glass", tile = 0, tint = { 40, 70, 78 } },
 		Glow = { tex = "", tile = 0, tint = { 255, 150, 60 } },
 		Magma = { tex = "", tile = 0, tint = { 255, 96, 24 } },
-		Rune = { tex = "", tile = 0, tint = { 170, 110, 255 } },
-		Crystal = { tex = "", tile = 0, tint = { 150, 84, 255 } },
+		Rune = { tex = "", tile = 0, tint = { 240, 118, 44 } },
+		Crystal = { tex = "", tile = 0, tint = { 214, 128, 72 } },
 	},
 }

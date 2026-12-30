@@ -3,20 +3,20 @@
 -- stand (Mobs.luau) for this rig: 3.6
 return {
 	parts = {
-		{ name = "Chest", mesh = "cloister_oni_Chest", size = { 5.0333, 3.3123, 3.0162 }, color = { 97, 47, 35 } },
-		{ name = "Head", mesh = "cloister_oni_Head", size = { 2.0192, 2.1584, 1.7937 }, color = { 78, 50, 41 } },
-		{ name = "LeftArm", mesh = "cloister_oni_LeftArm", size = { 1.5303, 2.6811, 1.3215 }, color = { 104, 49, 37 } },
-		{ name = "LeftForearm", mesh = "cloister_oni_LeftForearm", size = { 1.1075, 2.8663, 1.5154 }, color = { 72, 42, 34 } },
-		{ name = "LeftThigh", mesh = "cloister_oni_LeftThigh", size = { 1.3644, 2.4099, 1.5478 }, color = { 93, 44, 33 } },
-		{ name = "LeftShin", mesh = "cloister_oni_LeftShin", size = { 0.9725, 2.379, 1.5962 }, color = { 70, 38, 28 } },
-		{ name = "Hips", mesh = "cloister_oni_Hips", size = { 3.283, 2.5523, 2.5894 }, color = { 45, 35, 25 } },
+		{ name = "Chest", mesh = "cloister_oni_Chest", size = { 5.0333, 3.3123, 3.0162 }, color = { 93, 44, 34 } },
+		{ name = "Head", mesh = "cloister_oni_Head", size = { 2.0192, 2.1584, 1.7937 }, color = { 75, 49, 40 } },
+		{ name = "LeftArm", mesh = "cloister_oni_LeftArm", size = { 1.5303, 2.6811, 1.3215 }, color = { 100, 47, 35 } },
+		{ name = "LeftForearm", mesh = "cloister_oni_LeftForearm", size = { 1.1075, 2.8663, 1.5154 }, color = { 70, 41, 33 } },
+		{ name = "LeftThigh", mesh = "cloister_oni_LeftThigh", size = { 1.3644, 2.4099, 1.5478 }, color = { 90, 42, 31 } },
+		{ name = "LeftShin", mesh = "cloister_oni_LeftShin", size = { 0.9725, 2.379, 1.5962 }, color = { 67, 36, 27 } },
+		{ name = "Hips", mesh = "cloister_oni_Hips", size = { 3.283, 2.5523, 2.5894 }, color = { 44, 35, 25 } },
 		{ name = "SkirtFront", mesh = "cloister_oni_SkirtFront", size = { 2.4786, 2.0193, 1.256 }, color = { 81, 62, 43 } },
 		{ name = "SkirtBack", mesh = "cloister_oni_SkirtBack", size = { 2.9638, 2.354, 1.3648 }, color = { 85, 65, 45 } },
 		{ name = "Club", mesh = "cloister_oni_Club", size = { 1.26, 2.5489, 3.6452 }, color = { 56, 47, 40 } },
-		{ name = "RightArm", mesh = "cloister_oni_RightArm", size = { 1.5303, 2.6811, 1.3215 }, color = { 104, 49, 37 } },
-		{ name = "RightForearm", mesh = "cloister_oni_RightForearm", size = { 1.1075, 2.8663, 1.5154 }, color = { 72, 42, 34 } },
-		{ name = "RightThigh", mesh = "cloister_oni_RightThigh", size = { 1.3644, 2.4099, 1.5478 }, color = { 93, 44, 33 } },
-		{ name = "RightShin", mesh = "cloister_oni_RightShin", size = { 0.9725, 2.379, 1.5962 }, color = { 70, 38, 28 } },
+		{ name = "RightArm", mesh = "cloister_oni_RightArm", size = { 1.5303, 2.6811, 1.3215 }, color = { 100, 47, 35 } },
+		{ name = "RightForearm", mesh = "cloister_oni_RightForearm", size = { 1.1075, 2.8663, 1.5154 }, color = { 70, 41, 33 } },
+		{ name = "RightThigh", mesh = "cloister_oni_RightThigh", size = { 1.3644, 2.4099, 1.5478 }, color = { 90, 42, 31 } },
+		{ name = "RightShin", mesh = "cloister_oni_RightShin", size = { 0.9725, 2.379, 1.5962 }, color = { 67, 36, 27 } },
 	},
 	joints = {
 		{

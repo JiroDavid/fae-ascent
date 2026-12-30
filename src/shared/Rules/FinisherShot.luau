@@ -40,6 +40,8 @@ export type Scene = {
 	size: number,
 	-- its heart is behind a gate that opens to the front, from the side its own trunk is before it
 	gate: boolean,
+	-- the last blow
+	cut: number,
 	-- where the weapon meets the body at the two blows
 	wounds: { { spot: Point, moment: Moment } },
 }
@@ -276,6 +278,17 @@ function FinisherShot.enemy(v: Victim, t: number): ({ [string]: Frame }, { numbe
 	return placed(v.rig.joints, root, turns, scale), squash
 end
 
+-- how high the trunk is
+function FinisherShot.trunk(v: Victim, t: number): number
+	local parts, squash = FinisherShot.enemy(v, t)
+	for _, name in CHEST do
+		if parts[name] then
+			return parts[name][2] * squash[2]
+		end
+	end
+	return v.stand
+end
+
 local function victim(v: Victim, t: number): ({ Ball }, Point)
 	local out = {}
 	if v.clip then
@@ -401,8 +414,13 @@ function FinisherShot.scene(
 	end
 	table.insert(times, (beats.hold + beats.cut) / 2)
 	table.insert(times, beats.cut)
-	table.insert(times, (beats.cut + beats.free) / 2)
+	-- the last blow throws the enemy, and the furthest point of that is seldom in the middle
+	for _, share in { 0.2, 0.4, 0.6, 0.8 } do
+		table.insert(times, beats.cut + (beats.free - beats.cut) * share)
+	end
 	table.insert(times, beats.free)
+	-- the camera needs a moment to leave, and he still flies in it
+	table.insert(times, math.min(beats.free + 0.1, beats.length))
 	local moments, marks, held = {}, {}, {}
 	local wounds = {}
 	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
@@ -464,6 +482,7 @@ function FinisherShot.scene(
 		blows = blows,
 		size = 1 + math.max(0, enemy.height - 6) * 0.07,
 		gate = gate,
+		cut = beats.cut,
 		wounds = wounds,
 	}
 end
@@ -568,12 +587,14 @@ function FinisherShot.report(scene: Scene, shot: Shot, aspect: number, quick: bo
 			for _, b in body do
 				local x, y, far = seen(e, b.x, b.y, b.z)
 				local more = b.r * 0.7
+				-- what the last blow throws gets more room: he also turns, and the number goes with him
+				local room = if moment.t > scene.cut and body == moment.bulk then 1.15 else 1
 				out.whole = if far < 0.1
 					then 9
 					else math.max(
 						out.whole,
-						(math.abs(x) + more) / far / TALL / aspect,
-						(math.abs(y) + more) / far / TALL
+						room * (math.abs(x) + more) / far / TALL / aspect,
+						room * (math.abs(y) + more) / far / TALL
 					)
 			end
 		end
@@ -621,7 +642,7 @@ local function fine(r: Report, gate: boolean): boolean
 		and r.inside <= 0.7
 		and r.hidden <= 0.35
 		and r.air <= 0.8
-		and (gate or r.whole <= 0.96 and r.veiled == 0)
+		and (gate or r.whole <= 0.92 and r.veiled == 0)
 end
 
 -- does the camera run through a body on the way to its place? It leaves at the start of the clip
@@ -677,7 +698,7 @@ function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boo
 					table.insert(best, shot)
 					plain[shot] = report.hidden + more * 0.1
 				else
-					local worse = math.clamp(report.whole, 0.96, 2) + report.veiled * 0.5 + report.hidden
+					local worse = math.clamp(report.whole, 0.92, 2) + report.veiled * 0.5 + report.hidden
 					worse += if report.hidden > 0.36 or report.clear < 3 then 2 else 0
 					local worth = if scene.gate then 0 else worse
 					table.insert(rest, { shot = shot, worth = worth, index = #rest })

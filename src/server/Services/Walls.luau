@@ -18,6 +18,11 @@ params.IgnoreWater = true
 local wetParams = RaycastParams.new()
 wetParams.FilterType = Enum.RaycastFilterType.Exclude
 wetParams.RespectCanCollide = true
+-- what a blow is stopped by: not by the unseen block round the seat of a boss (Rules/BossKeep), it sits in that itself
+local blowParams = RaycastParams.new()
+blowParams.FilterType = Enum.RaycastFilterType.Exclude
+blowParams.RespectCanCollide = true
+blowParams.IgnoreWater = true
 local fresh = -math.huge
 
 local function solid(): RaycastParams
@@ -38,12 +43,18 @@ local function solid(): RaycastParams
 		end
 		params.FilterDescendantsInstances = out
 		wetParams.FilterDescendantsInstances = out
+		local keeps = workspace:FindFirstChild("BossKeeps")
+		if keeps then
+			table.insert(out, keeps)
+		end
+		blowParams.FilterDescendantsInstances = out
 	end
 	return params
 end
 
 function Walls.hit(from: Vector3, to: Vector3): RaycastResult?
-	return workspace:Raycast(from, to - from, solid())
+	solid()
+	return workspace:Raycast(from, to - from, blowParams)
 end
 
 local function blocked(from: { number }, to: { number }): boolean

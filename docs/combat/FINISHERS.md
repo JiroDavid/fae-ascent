@@ -185,6 +185,22 @@ On the golem feet and hands go with the part they are on: `p.on`, `p.near`, `p.t
 In a scene of the size `big`, `p.made == "wendigo"` keys its own body (its skull goes out of the way before the blow), `p.tall` changes
 what the attacker does for it.
 
+## Force
+
+All figures are in `src/shared/Rules/FinisherForce.luau`, held by `tests/finisherforce.spec.luau`.
+
+- The shape of the last blow is 1.05 to 1.6 times as tall as the enemy, the first 0.4 of that, with Effects off 0.6 of either.
+  It is the material of the race thrown or torn along the way the weapon went (`Fx.jet`, `billow`, `fling`, `flames`, `splash`,
+  `scorch`, and `Fx.tear`: a bundle of uneven brush hairs, soft at both ends, `Rules/Torn.luau`). No ring, no crescent, nothing
+  filled flat or outlined: `tests/finisherfx.spec.luau` runs every blow and looks for it.
+- Last blow, own finisher: 0.05 s impact frame (hard and pale, never brighter, at most one in 0.5 s), field of view -9 and a
+  0.7 stud shove along the blow, in and out within 0.15 s (`ShoulderCamera.thump`; it is the only jolt a filmed shot shows).
+  Neither with a calm camera; no impact frame with Effects off.
+- The ground answers in the material of the race: when the blow goes down or the enemy lies, always for Forgekin and Terran,
+  and again when the body lands (`FinisherForce.lands`, from the clip, at least 0.12 s after the blow, with its own `slam`).
+- Numbers show the whole blow (`FinisherForce.number`), the sums stay with `Finisher.damage`. The first is 26 px and goes when
+  the last one comes, which is 100 px in the colour of the race and stays over the body.
+
 ## The camera
 
 `FinisherShot.list` tries drawn places and takes the first that is good. The lens stays 3.1 studs from both bodies, also in between

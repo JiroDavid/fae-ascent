@@ -24,6 +24,14 @@ return {
 			color = { 255, 194, 74 },
 		},
 	},
+	wendigo_new = {
+		{
+			part = "Head",
+			at = { { -0.16, 4.715, -0.86 }, { 0.16, 4.715, -0.86 } },
+			radius = 0.05,
+			color = { 150, 205, 255 },
+		},
+	},
 	wendigo = {
 		{
 			part = "Head",

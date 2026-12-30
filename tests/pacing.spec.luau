@@ -8,8 +8,8 @@ local Recipes = require("../src/shared/Data/Recipes")
 -- minutes with nothing new: what half of the players may have at most, and what nobody may go over
 local QUIET = {
 	["follows the quests"] = { half = 5, worst = 7 },
-	-- the worst is the crossing to Dunmar for the Astral Knight
-	["only fights"] = { half = 5.5, worst = 7.8 },
+	-- the worst is the last stretch to level 10, which nobody who takes no quest should get for nothing
+	["only fights"] = { half = 5.5, worst = 10 },
 	["explores"] = { half = 3.5, worst = 5 },
 }
 -- the first minute and the last that each of these may come to somebody who follows the quests

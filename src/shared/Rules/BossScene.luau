@@ -62,6 +62,45 @@ function BossScene.giant(height: number, width: number, away: number): (number, 
 	return 1 + 1.1 * much * (0.6 + 0.4 * near), 3 * much, 8 * much * near
 end
 
+-- a giant that sits against a wall is always seen from the hall: this far back at least, and this much higher, so the
+-- marks on the floor lie under the lens and not along it
+BossScene.HALL = { back = 21, up = 4.5 }
+-- and never from steeper above than this: from right over the player's head one sees no giant. along and high: how far
+-- the lens is behind his head and over it. Returns the same distance, no steeper
+local STEEP = math.rad(38)
+function BossScene.lower(along: number, high: number): (number, number)
+	local far = math.sqrt(along * along + high * high)
+	if high <= far * math.sin(STEEP) then
+		return along, high
+	end
+	return far * math.cos(STEEP), far * math.sin(STEEP)
+end
+
+-- degrees left at the upper and lower edge of the picture
+local EDGES = 5
+-- how far the picture is turned up (more than 0) or down so that both the head of the giant and the player are in it.
+-- above and below: degrees over the horizon at which the lens has them, pitch: where it looks, half: half its field.
+-- Turning about the lens leaves its place and the aim alone
+function BossScene.both(above: number, below: number, pitch: number, half: number): number
+	local room = half - EDGES
+	local least, most = above - room, below + room
+	if least > most then
+		return (least + most) / 2 - pitch
+	end
+	return math.clamp(pitch, least, most) - pitch
+end
+
+-- while a blow of it is coming and the mouse rests, the view comes round to it at once. It never pulls against a mouse
+-- that moves
+local WAITS, NEAR, QUICK = 0.2, math.rad(30), 7
+function BossScene.face(off: number, rest: number, dt: number): number
+	local far = math.abs(off)
+	if rest < WAITS or far <= NEAR then
+		return 0
+	end
+	return math.sign(off) * (far - NEAR + 0.02) * (1 - math.exp(-dt * QUICK))
+end
+
 -- with the look at rest the view follows it, slowly and only while it is at the side. Somebody who turned away from it
 -- meant to, so the view never swings round behind him
 local REST, EDGE, BEHIND, TURN = 1.5, math.rad(38), math.rad(100), math.rad(22)

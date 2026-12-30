@@ -490,7 +490,7 @@ end
 
 -- a black crescent with a violet edge
 local function crescent(cf: CFrame, radius: number, thick: number, from: number, to: number, stay: number)
-	Fx.arc(cf, { radius = radius, thick = thick, from = from, to = to, body = INK, edge = EDGE, stay = stay })
+	Fx.crescent(cf, { radius = radius, thick = thick, from = from, to = to, body = INK, edge = EDGE, stay = stay })
 end
 
 -- gone for a few frames; whatever happens he is back when the move ends

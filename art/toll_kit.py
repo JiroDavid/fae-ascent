@@ -657,10 +657,11 @@ LAYOUT = {
         "road": [("TollBar", 0, 9.5, -ACROSS), ("TollRest", 0, -9.5, ACROSS), ("Stakes", 11.0, 9.0, 0.12), ("Stakes", 0, -15.0, ACROSS),
                  ("Table", -6.5, 12.0, 0.2), ("Barrel", -11.0, 11.0, 0), ("Banner", 5.5, 13.0, 0.1), ("Lamp", -2.8, 11.0, 0.5)],
     },
-    "toll_ford": {
-        "set": [("Raft", -13.5, -7.0, 0.7), ("Kit:Rowboat", 14.0, 1.0, 1.9), ("Kit:Rowboat", 9.0, -13.0, 2.4), ("NetRack", -4.0, 15.0, 0.15),
-                ("Goods", 9.5, 9.5, -0.75), ("Lamp", -9.0, -12.0, -0.3), ("Lamp", 2.5, 11.5, 0.6), ("Barrel", -18.0, 0.0, 0),
-                ("Crate", -9.0, 11.0, 0.3)],
+    # no water within 370 studs (Data/WorldGrid): a crossing, where a cart was stopped and stripped
+    "toll_crossing": {
+        "set": [("Kit:Cart", 11.5, 4.5, 1.9, 3.0, 1.2), ("Barrel", 6.0, 9.5, 0.3, 1.3, 1.5708), ("Barrel", 9.0, -10.0, 2.0, 1.3, 1.5708),
+                ("Crate", 10.5, 12.0, 0.7, 1.3, 1.5708), ("Crate", 12.5, -12.5, 0.6), ("Goods", -5.0, 14.0, 0.2), ("Rack", -12.0, -7.5, 0.7),
+                ("Bedroll", -7.0, 7.5, 0.9), ("Bedroll", -3.0, 9.5, 0.5), ("Lamp", -9.0, -12.0, -0.3), ("Lamp", 3.0, 12.0, 0.6)],
         "road": [],
     },
     "toll_house": {
@@ -682,12 +683,10 @@ COVERS = {
     "cart": [("Kit:Cart", 0, 0, 1.5708, 0, 0)],
     "rock": [("Kit:Rock", 0, 0, 0.5, 0, 0)],
     "logs": [("Kit:Logs", 0, 0, 0, 0, 0)],
-    # a raft stood on its side to dry
-    "raftup": [("Raft", 0, 0, 1.5708, 4.1, 1.36), ("Crate", -2.5, 2.6, 0.2, 0, 0), ("Barrel", 3.2, 2.4, 0, 0, 0)],
 }
 CAMP_COVER = {
     "toll_gate": ("crates", "stakes", "rock", "cart"),
-    "toll_ford": ("raftup", "logs", "rock", "barrels"),
+    "toll_crossing": ("barrels", "logs", "rock", "crates"),
     "toll_house": ("crates", "logs", "rock", "barrels"),
 }
 
@@ -934,14 +933,19 @@ def sheet(objs, extra, out):
 COVER_AT = ((0.4, 16), (1.9, 17), (3.5, 16), (5.0, 17))
 
 
+def full(row):
+    """name, x, y, yaw and, where given, lift and tip"""
+    return tuple(row) + (0, 0)[len(row) - 4:]
+
+
 def camp(objs, extra, cid, night, coll):
     stage(night, coll)
     lamps = []
     road_y = -38.0
-    rows = [(n, x, y, yaw) for n, x, y, yaw in LAYOUT[cid]["set"]]
-    rows += [(n, x, road_y + y, yaw) for n, x, y, yaw in LAYOUT[cid]["road"]]
-    for name, x, y, yaw in rows:
-        m = place(x, y, yaw)
+    rows = [full(r) for r in LAYOUT[cid]["set"]]
+    rows += [full((n, x, road_y + y, yaw)) for n, x, y, yaw in LAYOUT[cid]["road"]]
+    for name, x, y, yaw, lift, tip in rows:
+        m = Matrix.Translation((x, y, lift)) @ Matrix.Rotation(tip, 4, "X") @ Matrix.Rotation(yaw, 4, "Z")
         put(name, objs, extra, m, coll)
         if name == "Lamp":
             lamps.append(m @ Vector((0, -1.15, 4.2)))
@@ -1023,7 +1027,7 @@ def write(info):
         lines.append(f"\t\t{cid} = {{")
         for key in ("set", "road"):
             lines.append(f"\t\t\t{key} = {{")
-            lines += [f"\t\t\t\t{{ \"{piece(n)}\", {num(-x)}, {num(y)}, {num(yaw)}, 0, 0 }}," for n, x, y, yaw in sets[key]]
+            lines += [f"\t\t\t\t{{ \"{piece(n)}\", {num(-x)}, {num(y)}, {num(yaw)}, {num(z)}, {num(tip)} }}," for n, x, y, yaw, z, tip in map(full, sets[key])]
             lines.append("\t\t\t},")
         lines.append("\t\t\tcover = { " + ", ".join(f'"{c}"' for c in CAMP_COVER[cid]) + " },")
         lines.append("\t\t},")

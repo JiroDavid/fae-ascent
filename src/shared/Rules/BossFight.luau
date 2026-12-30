@@ -2,6 +2,8 @@
 -- the rules every boss fight shares, so that a fight is a row of Data/BossFights: which attack comes next, what each
 -- strike is and how it can be answered, where the body goes, what a phase changes. No engine types and no Mobs here,
 -- because Data/Mobs builds its boss rows out of this
+local BossKeep = require("./BossKeep")
+
 local BossFight = {}
 
 export type Shape = {
@@ -146,6 +148,8 @@ export type Row = {
 	partner: string?,
 	-- it never moves nor turns, and looks toward -z of its field
 	fixed: boolean?,
+	-- the ground beside and behind it that nobody can enter (Rules/BossKeep)
+	closed: BossKeep.Closed?,
 	phases: { Phase },
 	attacks: { [string]: Attack },
 }
@@ -479,6 +483,16 @@ function BossFight.clip(row: Row, phase: number, name: string): string
 end
 
 -- times health and times stance with this many players
+-- the line under its name when it wakes: a boss that is made for more than one says so
+local WORDS = { [2] = "two", [3] = "three", [4] = "four" }
+function BossFight.billing(row: Row?, epithet: string?): string?
+	local many = if row then WORDS[row.party] else nil
+	if not many then
+		return epithet
+	end
+	return if epithet then `{epithet}, a fight for {many}` else `A fight for {many}`
+end
+
 function BossFight.strength(row: Row, count: number): (number, number)
 	local more = math.clamp(count, 1, 8) - 1
 	return 1 + row.per * more, 1 + row.per * 0.7 * more

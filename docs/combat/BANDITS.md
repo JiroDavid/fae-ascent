@@ -102,7 +102,7 @@ not made.
 
 Behind `Features.NewMobs` (BoolValue `ReplicatedStorage.NewMobs`, off in the main place, on in the lab). `Data/NewMobs`
 holds the field "Toll Road" (levels 6 to 8, on the way from Elderwood Dock to Wolf Ridge) and three camps off the road:
-`toll_gate` -4964 -180 (Cutter, Bowman), `toll_ford` -4876 -364 (two Cutters), `toll_house` -4932 -444 (the full
-band). `server/Map/BandCamps` builds the fire and the cover, and moves a camp up to 24 studs if its ground is not flat.
+`toll_gate` -4841 -272 (Cutter, Bowman), `toll_crossing` -4876 -364 (two Cutters), `toll_house` -4932 -444 (the full
+band). `server/Map/BandCamps` builds the fire, the cover and each camp's set, and moves a camp up to 24 studs if its ground is not flat.
 The same switch gives Boar Woods the `bristle_boar`. Kills of the band count as `bandit`, of the Bristle Boar as `boar`.
 The templates of the models have to be in `ReplicatedStorage.Meshes.Mobs` (`tools/creature_studio.luau`).

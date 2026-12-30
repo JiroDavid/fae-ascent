@@ -16,6 +16,7 @@ local Bosses = require(Shared.Data.Bosses)
 local Creatures = require(Shared.Data.Creatures)
 local Mobs = require(Shared.Data.Mobs)
 local BossEnd = require(Shared.Rules.BossEnd)
+local BossFight = require(Shared.Rules.BossFight)
 local BossScene = require(Shared.Rules.BossScene)
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local BossFall = require(script.Parent:WaitForChild("BossFall"))
@@ -116,6 +117,7 @@ local function frame(scene: Entrance)
 	local body = scene.model:FindFirstChild("HumanoidRootPart")
 	local row = Mobs[scene.kind]
 	local name, epithet = named(scene.kind)
+	epithet = BossFight.billing(row and (row :: any).fight, epithet)
 	if not root or not hum or not row or not name or not body or not body:IsA("BasePart") then
 		entrance = nil
 		return
@@ -197,7 +199,12 @@ local function watchFall(now: Falling, kind: string)
 	local high = row.height
 	local floor = body.Position - Vector3.new(0, row.stand, 0)
 	local toward = (camera.CFrame.Position - body.Position) * Vector3.new(1, 0, 1)
-	toward = if toward.Magnitude > 1 then toward.Unit else -camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local fight = (row :: any).fight
+	if fight and fight.fixed then
+		-- there is a wall behind it
+		toward = body.CFrame.LookVector * Vector3.new(1, 0, 1)
+	end
+	toward = if toward.Magnitude > 0.9 then toward.Unit else -camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if toward.Magnitude < 0.05 then
 		return
 	end
@@ -274,8 +281,22 @@ Net.event("MobState").OnClientEvent:Connect(function(id: number, state: string, 
 end)
 
 local wait, finishing = 0, false
-local measure, measured, size = 0, nil :: Model?, Vector3.zero
 local drawn: { BasePart } = {}
+local function fixed(model: Instance): boolean
+	local kind = model:GetAttribute("Kind")
+	local row = if type(kind) == "string" then (Mobs :: any)[kind] else nil
+	return row ~= nil and row.fight ~= nil and row.fight.fixed == true
+end
+local function heads(model: Instance): BasePart?
+	for _, part in drawn do
+		-- a body still being built has its pieces at the middle of the world
+		if part.Name == "Head" and part:IsDescendantOf(model) and part.Position.Magnitude > 1 then
+			return part
+		end
+	end
+	return nil
+end
+local measure, measured, size = 0, nil :: Model?, Vector3.zero
 local fight: BossFeed.Info? = nil
 RunService.PreRender:Connect(function(dt: number)
 	local char, root, hum = parts()
@@ -313,7 +334,16 @@ RunService.PreRender:Connect(function(dt: number)
 		end
 		local away = ((body.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 		local factor, higher, tilt = BossScene.giant(size.Y, math.max(size.X, size.Z), away)
-		ShoulderCamera.boss(back, math.max(up, higher), body, factor, tilt, drawn)
+		-- one that sits against a wall is seen from the hall, with its head and the player in every picture
+		local hall: ShoulderCamera.Hall? = nil
+		local skull = if fixed(seen) then heads(seen) else nil
+		if skull then
+			local doing = last[(seen:GetAttribute("Id") or 0) :: number]
+			local top = skull.Position + Vector3.new(0, 1.5, 0)
+			hall = { over = top, coming = doing == "telegraph" or doing == "strike" }
+			higher = math.max(higher, BossScene.HALL.up)
+		end
+		ShoulderCamera.boss(back, math.max(up, higher), body, factor, tilt, drawn, hall)
 		local now = char:GetAttribute("Finisher") ~= nil
 		if now and not finishing then
 			ShoulderCamera.push(2, 1.2)

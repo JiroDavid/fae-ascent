@@ -123,20 +123,22 @@ return {
 			},
 			cover = { "crates", "stakes", "rock", "cart" },
 		},
-		toll_ford = {
+		toll_crossing = {
 			set = {
-				{ "TRaft", 13.5, -7, 0.7, 0, 0 },
-				{ "Rowboat", -14, 1, 1.9, 0, 0 },
-				{ "Rowboat", -9, -13, 2.4, 0, 0 },
-				{ "TNetRack", 4, 15, 0.15, 0, 0 },
-				{ "TGoods", -9.5, 9.5, -0.75, 0, 0 },
+				{ "Cart", -11.5, 4.5, 1.9, 3, 1.2 },
+				{ "TBarrel", -6, 9.5, 0.3, 1.3, 1.571 },
+				{ "TBarrel", -9, -10, 2, 1.3, 1.571 },
+				{ "TCrate", -10.5, 12, 0.7, 1.3, 1.571 },
+				{ "TCrate", -12.5, -12.5, 0.6, 0, 0 },
+				{ "TGoods", 5, 14, 0.2, 0, 0 },
+				{ "TRack", 12, -7.5, 0.7, 0, 0 },
+				{ "TBedroll", 7, 7.5, 0.9, 0, 0 },
+				{ "TBedroll", 3, 9.5, 0.5, 0, 0 },
 				{ "TLamp", 9, -12, -0.3, 0, 0 },
-				{ "TLamp", -2.5, 11.5, 0.6, 0, 0 },
-				{ "TBarrel", 18, 0, 0, 0, 0 },
-				{ "TCrate", 9, 11, 0.3, 0, 0 },
+				{ "TLamp", -3, 12, 0.6, 0, 0 },
 			},
 			road = {},
-			cover = { "raftup", "logs", "rock", "barrels" },
+			cover = { "barrels", "logs", "rock", "crates" },
 		},
 		toll_house = {
 			set = {
@@ -181,11 +183,6 @@ return {
 		},
 		logs = {
 			{ "Logs", 0, 0, 0, 0, 0 },
-		},
-		raftup = {
-			{ "TRaft", 0, 0, 1.571, 4.1, 1.36 },
-			{ "TCrate", 2.5, 2.6, 0.2, 0, 0 },
-			{ "TBarrel", -3.2, 2.4, 0, 0, 0 },
 		},
 	},
 }

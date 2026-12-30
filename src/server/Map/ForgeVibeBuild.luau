@@ -45,8 +45,8 @@ local BASE: { [string]: Enum.Material } = {
 local NEON: { [string]: Color3 } = {
 	Glow = Color3.fromRGB(255, 142, 52),
 	Magma = Color3.fromRGB(255, 88, 20),
-	Rune = Color3.fromRGB(168, 104, 255),
-	Crystal = Color3.fromRGB(146, 80, 255),
+	Rune = Color3.fromRGB(240, 118, 44),
+	Crystal = Color3.fromRGB(214, 128, 72),
 }
 local ROOFS: { [string]: { Color3 } } = {
 	neutral = { Color3.fromRGB(152, 62, 48), Color3.fromRGB(128, 50, 42), Color3.fromRGB(142, 70, 52) },
@@ -85,7 +85,7 @@ local LAMP = Color3.fromRGB(255, 150, 70)
 -- the kit anvil stands about 7 studs at piece scale; this brings its face to a smith's waist
 local ANVIL_K = 0.55
 local LAVA_LIGHT = Color3.fromRGB(255, 96, 32)
-local RUNE_LIGHT = Color3.fromRGB(170, 110, 255)
+local RUNE_LIGHT = Color3.fromRGB(255, 150, 80)
 NEON.Ember = Color3.fromRGB(255, 112, 40)
 
 local forgeKit: { [string]: MeshPart } = {}

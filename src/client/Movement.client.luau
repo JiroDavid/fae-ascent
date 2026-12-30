@@ -690,7 +690,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		local clip = MoveSampler.get("wall_run_r")
 		for _, side in WALL_SIDES do
 			local hit = workspace:Raycast(root.Position, root.CFrame.RightVector * side * 3.2, wallParams)
-			if hit and math.abs(hit.Normal.Y) < 0.2 then
+			if hit and math.abs(hit.Normal.Y) < 0.2 and hit.Instance.Name ~= "BossKeep" then
 				wallSide = side
 				wallTime += dt
 				usedDouble = false

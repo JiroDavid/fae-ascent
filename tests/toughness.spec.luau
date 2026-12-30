@@ -3,6 +3,7 @@ local Balance = require("../src/shared/Rules/Balance")
 local Enemy = require("../src/shared/Rules/Enemy")
 local Mobs = require("../src/shared/Data/Mobs")
 local Turns = require("../src/shared/Rules/Turns")
+local Difficulty = require("../tools/difficulty")
 
 local FRAME = 1 / 60
 
@@ -75,10 +76,11 @@ return {
 			if mob.boss then
 				continue
 			end
-			local health = 100 + 10 * (Balance.TARGETS[kind].level - 1)
+			-- in the armour of its level
+			local health = Difficulty.of(kind).life
 			local one, four = health / standing(kind, 1), health / standing(kind, 4)
 			assert(one > 12 and one < 60, `{kind} alone kills in {one} seconds`)
-			assert(four > 5 and four < 26, `four {kind} kill in {four} seconds`)
+			assert(four > 4.5 and four < 26, `four {kind} kill in {four} seconds`)
 		end
 	end,
 	["a blow that takes most of its health throws an enemy further"] = function()

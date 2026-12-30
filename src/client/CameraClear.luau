@@ -44,6 +44,10 @@ function CameraClear.solid(part: BasePart): boolean
 	if part:IsA("Terrain") then
 		return true
 	end
+	-- the pillars of a hall one fights in are thick, but the view must not jump in at every one of them
+	if part:HasTag("CameraFades") then
+		return false
+	end
 	local s = part.Size
 	return CameraRules.solid(s.X, s.Y, s.Z, part.CanCollide, part.Transparency, isLeafy(part))
 end
@@ -51,7 +55,7 @@ end
 -- bodies never push the camera, an enemy that jumps behind you would throw the view about
 function CameraClear.bodies(char: Model): { Instance }
 	local out: { Instance } = { char }
-	for _, name in { "Npcs", "Mobs", "Dummies", "Performer" } do
+	for _, name in { "Npcs", "Mobs", "Dummies", "Performer", "BossKeeps" } do
 		local found = workspace:FindFirstChild(name)
 		if found then
 			table.insert(out, found)
@@ -92,7 +96,11 @@ local function look(eye: Vector3, char: Model, points: { Vector3 }, now: number)
 				-- the camera is already on this side of a wall
 				break
 			end
-			if not CrownFade.hide(part, now) then
+			local around = part.Parent
+			if part.Name == "BossKeep" and around and around:IsA("BasePart") then
+				-- the unseen block in the throne of a boss (client/BossSeat)
+				fade(around, CLEAR, now)
+			elseif not CrownFade.hide(part, now) then
 				fade(part, CLEAR, now)
 			end
 			table.insert(ignore, part)

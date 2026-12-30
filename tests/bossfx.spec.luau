@@ -11,6 +11,7 @@ local rigs = {
 	oni = require("../src/shared/Data/MobRigs/oni"),
 	boar = require("../src/shared/Data/MobRigs/boar"),
 	ridge_wolf = require("../src/shared/Data/MobRigs/ridge_wolf"),
+	wendigo_new = require("../src/shared/Data/MobRigs/wendigo_new"),
 	briar_lurker = require("../src/shared/Data/MobRigs/briar_lurker"),
 	antler_king = require("../src/shared/Data/MobRigs/antler_king"),
 	assayer = require("../src/shared/Data/MobRigs/assayer"),

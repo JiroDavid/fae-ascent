@@ -842,6 +842,7 @@ ORDINARY.mire_slime = ordinary("Body", "Lantern", { dust = TIMBER, gel = MOSS, d
 	spit = { still = true, release = { chips(8, "drop", "gel", 12, "front") } },
 })
 ORDINARY.mire_slime_big = ORDINARY.mire_slime
+ORDINARY.wendigo_new = ORDINARY.wendigo
 ORDINARY.cloister_oni = ordinary(
 	"Chest",
 	"Club",

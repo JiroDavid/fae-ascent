@@ -29,6 +29,8 @@ type Single = {
 	model: Instance?,
 	waits: boolean,
 	colours: Look,
+	-- it stays on this part, so it is where the body is
+	part: BasePart?,
 }
 
 local FACE = Font.new("rbxasset://fonts/families/Guru.json")
@@ -243,6 +245,43 @@ function DamageNumbers.expect(
 	new.model, new.waits = model, true
 end
 
+-- the two numbers of a finisher. text is what the blow says it did (Rules/FinisherForce.number), so the server's answer only
+-- lets it stay (answered). The last one is as large as a number gets and has the place to itself: the first one goes
+local FIRST = 26
+function DamageNumbers.finisher(
+	model: Instance,
+	part: BasePart,
+	damage: number,
+	kind: string,
+	last: boolean,
+	up: number
+)
+	for i = #singles, 1, -1 do
+		local one = singles[i]
+		if one.model == model then
+			one.figure.holder:Destroy()
+			table.remove(singles, i)
+		end
+	end
+	local over = Vector3.new(0, up, 0)
+	local new =
+		single(part.Position + over, whole(damage), if last then MAX_SIZE else FIRST, coloursOf(kind), last, UP * 0.4)
+	new.model, new.waits, new.part = model, true, part
+	new.at = over
+	place(new.figure, part.Position + over)
+	if last then
+		new.figure.over, new.stay = 0.7, 1
+	end
+end
+
+function DamageNumbers.answered(model: Instance)
+	for _, one in singles do
+		if one.model == model then
+			one.waits = false
+		end
+	end
+end
+
 -- the server says that the blow did nothing: the number that was drawn ahead of it goes at once
 function DamageNumbers.refuse(model: Instance)
 	for i = #singles, 1, -1 do
@@ -331,7 +370,8 @@ RunService.PreRender:Connect(function(dt: number)
 		local gone = math.clamp((one.age - one.stay) / 0.35, 0, 1)
 		-- away quickly at first, like something that was knocked loose
 		local x = math.clamp(one.age / 0.85, 0, 1)
-		place(one.figure, one.at + one.drift * (1 - (1 - x) ^ 3))
+		local part = one.part
+		place(one.figure, (if part then part.Position + one.at else one.at) + one.drift * (1 - (1 - x) ^ 3))
 		settle(one.figure, dt)
 		setGone(one.figure, gone)
 		if gone >= 1 then

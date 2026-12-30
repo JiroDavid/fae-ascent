@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FxMesh = require(Shared.FxMesh)
 local Moves = require(Shared.Data.Moves)
+local Torn = require(Shared.Rules.Torn)
 -- the textures of art/fx_textures_boss.py, shared with the bosses
 local OWNED = require(Shared.Data.BossFx).TEXTURES
 
@@ -259,71 +260,67 @@ function Fx.soft(p: BasePart, color: Color3, size: number)
 	e.Parent = p
 end
 
-type Arc = {
-	radius: number,
-	thick: number,
-	-- degrees round the look of its frame, 0 is up, positive to the right
-	from: number,
-	to: number,
-	body: Color3,
-	edge: Color3?,
-	stay: number?,
-	gone: number?,
-	draw: number?,
-	clear: number?,
-	texture: string?,
-}
-
--- a solid crescent with a lit outer rim, standing in the plane across the look of cf. It is swept in, stands and goes
-function Fx.arc(cf: CFrame, a: Arc)
-	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(cf.Position), a.body)
-	anchor.Transparency, anchor.Name = 1, "Arc"
-	local STEPS = 14
-	local layers = { { colour = a.body, share = 1, out = 0, clear = a.clear or 0.04, glow = 0 } }
-	if a.edge then
-		table.insert(layers, { colour = a.edge, share = 0.22, out = 0.5, clear = 0, glow = 0.6 })
-	end
-	local beams: { { beam: Beam, k: number, clear: number } } = {}
-	for i, layer in layers do
+-- a torn stroke along a way: at gives the place and what lies across it for a share from 0 to 1. The brush picture lies on
+-- every hair, so nothing of it is ever a flat fill (Rules/Torn)
+type Tear = { hairs: { Torn.Hair }, rough: number?, draw: number?, stay: number?, gone: number?, pieces: number? }
+function Fx.tear(at: (x: number) -> (Vector3, Vector3), t: Tear)
+	local origin = at(0.5)
+	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(origin), Color3.new())
+	anchor.Transparency, anchor.Name = 1, "Tear"
+	type Piece = { beam: Beam, x: number, a: number, b: number, w0: number, w1: number }
+	local pieces: { Piece } = {}
+	for layer, hair in t.hairs do
+		local joints = Torn.joints(hair, t.rough or 0.25, math.random, t.pieces)
+		local spots: { Vector3 }, across: { Vector3 } = {}, {}
+		for k, joint in joints do
+			local place, side = at(joint.x)
+			spots[k], across[k] = place + side * joint.aside, side
+		end
 		local before: Attachment? = nil
-		local narrow = 0
-		for k = 0, STEPS do
-			local x = k / STEPS
-			local turn = math.rad(a.from + (a.to - a.from) * x)
-			local out = cf:VectorToWorldSpace(Vector3.new(math.sin(turn), math.cos(turn), 0))
-			local along = cf:VectorToWorldSpace(Vector3.new(math.cos(turn), -math.sin(turn), 0))
-			local full = a.thick * math.max(0.02, math.sin(math.pi * x)) ^ 0.8
-			local at = Instance.new("Attachment")
-			at.CFrame = CFrame.fromMatrix(out * (a.radius + full * layer.out), along, out)
-			at.Parent = anchor
-			local width = full * layer.share
+		for k, joint in joints do
+			local along = spots[math.min(k + 1, #spots)] - spots[math.max(k - 1, 1)]
+			local way = if along.Magnitude > 1e-4 then along.Unit else Vector3.xAxis
+			local y = across[k] - way * across[k]:Dot(way)
+			local point = Instance.new("Attachment")
+			point.CFrame = CFrame.fromMatrix(spots[k] - origin, way, if y.Magnitude > 1e-3 then y.Unit else across[k])
+			point.Parent = anchor
 			if before then
+				local last = joints[k - 1]
 				local beam = Instance.new("Beam")
-				beam.Attachment0, beam.Attachment1 = before, at
-				beam.FaceCamera, beam.Segments = false, 4
-				local curve = a.radius * math.rad(math.abs(a.to - a.from)) / STEPS / 3
+				beam.Attachment0, beam.Attachment1 = before, point
+				beam.FaceCamera, beam.Segments = true, 3
+				local curve = (spots[k] - spots[k - 1]).Magnitude / 3
 				beam.CurveSize0, beam.CurveSize1 = curve, curve
-				beam.Width0, beam.Width1 = narrow, width
-				beam.Color = ColorSequence.new(layer.colour)
-				beam.LightInfluence, beam.LightEmission = 0, layer.glow
-				beam.ZOffset = i * 0.1
-				if a.texture then
-					beam.Texture, beam.TextureSpeed, beam.TextureMode = a.texture, 0, Enum.TextureMode.Stretch
-				end
+				beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+				local head = hair.head or hair.colour
+				beam.Color = ColorSequence.new(hair.colour:Lerp(head, last.x ^ 2), hair.colour:Lerp(head, joint.x ^ 2))
+				local glow = hair.glow or 0
+				beam.LightEmission, beam.LightInfluence = glow, if glow > 0 then 0 else 0.3
+				beam.ZOffset = 0.5 + layer * 0.06
+				beam.Transparency = NumberSequence.new(1)
 				beam.Parent = anchor
-				table.insert(beams, { beam = beam, k = k, clear = layer.clear })
+				-- the picture is soft at both sides, so it is laid on wider than it is seen
+				table.insert(pieces, {
+					beam = beam,
+					x = (last.x + joint.x) / 2,
+					a = last.clear,
+					b = joint.clear,
+					w0 = last.wide * 1.35,
+					w1 = joint.wide * 1.35,
+				})
 			end
-			before, narrow = at, width
+			before = point
 		end
 	end
-	local draw, stay, gone = a.draw or 0.05, a.stay or 0.12, a.gone or 0.18
+	local draw, stay, gone = t.draw or 0.035, t.stay or 0.08, t.gone or 0.14
 	local passed = 0
 	local function show()
-		local reach = math.min(passed / draw, 1) * STEPS
-		local away = math.clamp((passed - draw - stay) / gone, 0, 1)
-		for _, one in beams do
-			local there = math.clamp(reach - one.k + 1, 0, 1)
-			one.beam.Transparency = NumberSequence.new(1 - (1 - one.clear) * there * (1 - away))
+		for _, one in pieces do
+			local there = Torn.there(one.x, passed, draw, stay, gone)
+			one.beam.Transparency = NumberSequence.new(1 - (1 - one.a) * there, 1 - (1 - one.b) * there)
+			-- it frays to hairs before it is gone
+			local thin = 0.35 + 0.65 * there
+			one.beam.Width0, one.beam.Width1 = one.w0 * thin, one.w1 * thin
 		end
 	end
 	show()
@@ -339,76 +336,6 @@ function Fx.arc(cf: CFrame, a: Arc)
 	end)
 end
 
-type Surge = { from: number, to: number, height: number, time: number, body: Color3, foam: Color3 }
-
--- a wave that rolls out over the ground round a place: a standing wall of water with a foam edge, highest half way
-function Fx.surge(centre: Vector3, o: Surge)
-	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(centre), o.body)
-	anchor.Transparency, anchor.Name = 1, "Surge"
-	local SIDES = 24
-	local low: { Attachment }, high: { Attachment } = {}, {}
-	local wall: { Beam }, foam: { Beam } = {}, {}
-	for k = 0, SIDES do
-		for _, list in { low, high } do
-			local at = Instance.new("Attachment")
-			at.Parent = anchor
-			list[k + 1] = at
-		end
-	end
-	for k = 1, SIDES do
-		for _, row in
-			{
-				{ list = low, into = wall, colour = o.body, glow = 0.15 },
-				{ list = high, into = foam, colour = o.foam, glow = 0.45 },
-			}
-		do
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = row.list[k], row.list[k + 1]
-			beam.FaceCamera, beam.Segments = false, 3
-			beam.Color = ColorSequence.new(row.colour)
-			beam.LightInfluence, beam.LightEmission = 0.3, row.glow
-			beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
-			beam.Parent = anchor
-			row.into[k] = beam
-		end
-	end
-	local passed = 0
-	local function show()
-		local t = math.clamp(passed / o.time, 0, 1)
-		local radius = o.from + (o.to - o.from) * (1 - (1 - t) ^ 2)
-		local tall = o.height * math.sin(math.pi * (0.12 + 0.88 * t))
-		local away = math.clamp((t - 0.6) / 0.4, 0, 1)
-		local curve = radius * math.pi * 2 / SIDES / 3
-		for k = 0, SIDES do
-			local turn = k / SIDES * math.pi * 2
-			local out = Vector3.new(math.cos(turn), 0, math.sin(turn))
-			local along = Vector3.new(-out.Z, 0, out.X)
-			-- uneven along its length, or it is a fence
-			local own = tall * (0.82 + 0.18 * math.sin(k % SIDES * 2.3 + t * 9))
-			low[k + 1].CFrame = CFrame.fromMatrix(out * radius + Vector3.yAxis * own / 2, along, Vector3.yAxis)
-			high[k + 1].CFrame = CFrame.fromMatrix(out * radius * 1.03 + Vector3.yAxis * own, along, Vector3.yAxis)
-		end
-		for k = 1, SIDES do
-			local own = tall * (0.82 + 0.18 * math.sin(k * 2.3 + t * 9))
-			wall[k].Width0, wall[k].Width1, foam[k].Width0, foam[k].Width1 = own, own, 0.7, 0.7
-			wall[k].CurveSize0, wall[k].CurveSize1, foam[k].CurveSize0, foam[k].CurveSize1 = curve, curve, curve, curve
-			wall[k].Transparency = NumberSequence.new(0.12 + 0.88 * away)
-			foam[k].Transparency = NumberSequence.new(away)
-		end
-	end
-	show()
-	local link: RBXScriptConnection
-	link = RunService.PreRender:Connect(function(dt)
-		passed += dt * pace()
-		if passed >= o.time or not anchor.Parent then
-			link:Disconnect()
-			anchor:Destroy()
-			return
-		end
-		show()
-	end)
-end
-
 type Arc = {
 	radius: number,
 	thick: number,
@@ -416,77 +343,30 @@ type Arc = {
 	from: number,
 	to: number,
 	body: Color3,
-	edge: Color3?,
+	edge: Color3,
 	stay: number?,
-	gone: number?,
-	draw: number?,
-	clear: number?,
-	texture: string?,
 }
 
--- a solid crescent with a lit outer rim, standing in the plane across the look of cf. It is swept in, stands and goes
-function Fx.arc(cf: CFrame, a: Arc)
-	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(cf.Position), a.body)
-	anchor.Transparency, anchor.Name = 1, "Arc"
-	local STEPS = 14
-	local layers = { { colour = a.body, share = 1, out = 0, clear = a.clear or 0.04, glow = 0 } }
-	if a.edge then
-		table.insert(layers, { colour = a.edge, share = 0.22, out = 0.5, clear = 0, glow = 0.6 })
+-- a crescent torn out of the air in the plane across the look of cf, with smoke of its body coming off it
+function Fx.crescent(cf: CFrame, a: Arc)
+	local middle = a.radius
+	local function at(x: number): (Vector3, Vector3)
+		local turn = math.rad(a.from + (a.to - a.from) * x)
+		local out = cf:VectorToWorldSpace(Vector3.new(math.sin(turn), math.cos(turn), 0))
+		return cf.Position + out * middle, out
 	end
-	local beams: { { beam: Beam, k: number, clear: number } } = {}
-	for i, layer in layers do
-		local before: Attachment? = nil
-		local narrow = 0
-		for k = 0, STEPS do
-			local x = k / STEPS
-			local turn = math.rad(a.from + (a.to - a.from) * x)
-			local out = cf:VectorToWorldSpace(Vector3.new(math.sin(turn), math.cos(turn), 0))
-			local along = cf:VectorToWorldSpace(Vector3.new(math.cos(turn), -math.sin(turn), 0))
-			local full = a.thick * math.max(0.02, math.sin(math.pi * x)) ^ 0.8
-			local at = Instance.new("Attachment")
-			at.CFrame = CFrame.fromMatrix(out * (a.radius + full * layer.out), along, out)
-			at.Parent = anchor
-			local width = full * layer.share
-			if before then
-				local beam = Instance.new("Beam")
-				beam.Attachment0, beam.Attachment1 = before, at
-				beam.FaceCamera, beam.Segments = false, 4
-				local curve = a.radius * math.rad(math.abs(a.to - a.from)) / STEPS / 3
-				beam.CurveSize0, beam.CurveSize1 = curve, curve
-				beam.Width0, beam.Width1 = narrow, width
-				beam.Color = ColorSequence.new(layer.colour)
-				beam.LightInfluence, beam.LightEmission = 0, layer.glow
-				beam.ZOffset = i * 0.1
-				if a.texture then
-					beam.Texture, beam.TextureSpeed, beam.TextureMode = a.texture, 0, Enum.TextureMode.Stretch
-				end
-				beam.Parent = anchor
-				table.insert(beams, { beam = beam, k = k, clear = layer.clear })
-			end
-			before, narrow = at, width
-		end
+	Fx.tear(at, {
+		hairs = Torn.bundle(a.thick * 0.7, 5, a.body, a.edge, 0, math.random),
+		stay = a.stay or 0.12,
+		gone = 0.18,
+		pieces = 12,
+	})
+	for i = 1, Fx.thin(3) do
+		local x = 0.25 + 0.2 * i
+		local place = at(x)
+		local way = at(x + 0.06) - place
+		Fx.billow(CFrame.lookAlong(place, way.Unit), a.thick * 0.7, a.body, 1, 6, 20, 0.4)
 	end
-	local draw, stay, gone = a.draw or 0.05, a.stay or 0.12, a.gone or 0.18
-	local passed = 0
-	local function show()
-		local reach = math.min(passed / draw, 1) * STEPS
-		local away = math.clamp((passed - draw - stay) / gone, 0, 1)
-		for _, one in beams do
-			local there = math.clamp(reach - one.k + 1, 0, 1)
-			one.beam.Transparency = NumberSequence.new(1 - (1 - one.clear) * there * (1 - away))
-		end
-	end
-	show()
-	local link: RBXScriptConnection
-	link = RunService.PreRender:Connect(function(dt)
-		passed += dt * pace()
-		if passed >= draw + stay + gone or not anchor.Parent then
-			link:Disconnect()
-			anchor:Destroy()
-			return
-		end
-		show()
-	end)
 end
 
 type Surge = { from: number, to: number, height: number, time: number, body: Color3, foam: Color3 }
@@ -920,6 +800,41 @@ function Fx.plume(position: Vector3, size: number, color: Color3, time: number, 
 			end
 		)
 	end
+end
+
+-- smoke, spray or dust thrown along -Z of cf: it rolls out of the blow, slows down and thins away
+function Fx.billow(
+	cf: CFrame,
+	size: number,
+	color: Color3,
+	count: number,
+	speed: number,
+	spread: number,
+	time: number,
+	clear: number?
+)
+	emit(
+		cf,
+		Fx.TEX.puff,
+		ColorSequence.new(color:Lerp(WHITE, 0.06), color),
+		count,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.3),
+			NumberSequenceKeypoint.new(0.35, size * 0.75),
+			NumberSequenceKeypoint.new(1, size),
+		}),
+		time,
+		speed,
+		function(e)
+			moving(e)
+			e.Transparency = steady(clear or 0.4)
+			e.LightEmission, e.LightInfluence = 0, 0.8
+			e.EmissionDirection = Enum.NormalId.Front
+			e.SpreadAngle = Vector2.new(spread, spread)
+			e.RotSpeed = NumberRange.new(-40, 40)
+			e.Drag = 4.5
+		end
+	)
 end
 
 -- the flash of a blow that lands: two frames of light, a ring, a few grains thrown off it

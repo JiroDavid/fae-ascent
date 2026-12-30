@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BossScene = require(Shared.Rules.BossScene)
 local CameraRules = require(Shared.Rules.CameraRules)
+local FinisherForce = require(Shared.Rules.FinisherForce)
 local Shake = require(Shared.Rules.Shake)
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local FirstPerson = require(script.Parent:WaitForChild("FirstPerson"))
@@ -92,6 +93,14 @@ function ShoulderCamera.punch(pitch: number, yaw: number, roll: number)
 	joltSpeed += Vector3.new(pitch, yaw, roll) * 26
 end
 
+-- the last blow of a finisher: the view closes in and is shoved along the blow, in and out within a sixth of a second. It is
+-- the only jolt that also reaches a filmed shot
+local thump = { along = Vector3.zero, fov = 0, age = math.huge }
+function ShoulderCamera.thump(along: Vector3, share: number)
+	thump.along = if along.Magnitude > 1e-3 then along.Unit * FinisherForce.SHOVE * share else Vector3.zero
+	thump.fov, thump.age = FinisherForce.FOV * share, 0
+end
+
 -- films a big move from a fixed place in the world and hands back. Whoever asks has chosen the place
 -- (Rules/FinisherShot); says no when a wall is between it and one of the points, or somebody wants a calm picture
 type Shot = {
@@ -141,9 +150,21 @@ end
 
 -- a boss to keep in the picture (client/BossScene): further back and higher. It lets go by itself when nobody asks again
 -- factor: times the chosen distance, tilt: degrees looked further up (a giant)
--- body: what is drawn of it, the lens stays out of these
+-- body: what is drawn of it, the lens stays out of these. hall: only for one that sits against a wall. over: the top of
+-- its head, which stays in the picture together with the player, and whether a blow of it is coming
+export type Hall = { over: Vector3, coming: boolean }
+local hall: Hall? = nil
 local boss = { back = 0, up = 0, factor = 1, tilt = 0, at = nil :: BasePart?, body = {} :: { BasePart }, till = 0 }
-function ShoulderCamera.boss(back: number, up: number, at: BasePart, factor: number, tilt: number, body: { BasePart })
+function ShoulderCamera.boss(
+	back: number,
+	up: number,
+	at: BasePart,
+	factor: number,
+	tilt: number,
+	body: { BasePart },
+	seat: Hall?
+)
+	hall = seat
 	boss.back, boss.up, boss.at, boss.till, boss.body = back, up, at, os.clock() + 0.5, body
 	boss.factor, boss.tilt = factor, tilt
 end
@@ -290,6 +311,8 @@ function ShoulderCamera.start()
 	local raised, pushed, playerYaw, rested, tilted = 0, 0, 0, 0, 0
 	-- in a boss fight: how much further aside the lens stands, and the share of its way that is free of the boss
 	local beside, kept, keptGoal = 0, 1, 1
+	-- how much the lens keeps to the hall side of a seated giant, and the degrees that bring both into the picture
+	local seated, level = 0, 0
 	local lastMouse, wasMotion = 0, "none"
 
 	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
@@ -349,6 +372,10 @@ function ShoulderCamera.start()
 		local roomy = if framed
 			then math.max(moreGoal, boss.back, ZOOM_STEPS[math.max(zoomIndex, 1)] * (boss.factor - 1))
 			else moreGoal
+		local seat = if framed then hall else nil
+		if seat then
+			roomy = math.max(roomy, BossScene.HALL.back - ZOOM_STEPS[math.max(zoomIndex, 1)])
+		end
 		more += (roomy - more) * CameraRules.follow(dt, 0.5)
 		tilted += ((if framed then boss.tilt else 0) - tilted) * CameraRules.follow(dt, 0.5)
 		raised += ((if framed then boss.up else 0) - raised) * CameraRules.follow(dt, 0.5)
@@ -411,11 +438,23 @@ function ShoulderCamera.start()
 			local moved = math.abs(CameraRules.turn(yaw, playerYaw))
 			rested = if moved > math.rad(0.15) then 0 else rested + dt
 			playerYaw = yaw
-			if framed and tied and not (steady or aiming or shot or first > 0 or char:GetAttribute("Attacking")) then
+			if
+				framed
+				and tied
+				and not (
+					steady
+					or aiming
+					or shot
+					or first > 0
+					or (char:GetAttribute("Attacking") and not (seat and seat.coming))
+				)
+			then
 				local to = (framed.Position - root.Position) * Vector3.new(1, 0, 1)
 				if to.Magnitude > 4 then
 					local off = math.atan2(way:Cross(to).Y, way:Dot(to))
-					local turn = BossScene.drift(off, rested, dt)
+					local turn = if seat and seat.coming
+						then BossScene.face(off, rested, dt)
+						else BossScene.drift(off, rested, dt)
 					if turn ~= 0 then
 						local focus = camera.Focus.Position
 						camera.CFrame = CFrame.new(focus)
@@ -460,6 +499,17 @@ function ShoulderCamera.start()
 		local head = middle + Vector3.new(0, 1.6 - sinkGoal, 0)
 		-- never in the body of a boss: nearer or further on the same line, so the aim stays where it is
 		local reach = camera.CFrame.Position - head
+		seated += ((if seat then outside else 0) - seated) * CameraRules.follow(dt, 0.4)
+		if seated > 0.001 then
+			local flat = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+			if flat.Magnitude > 0.01 then
+				local along = -reach:Dot(flat.Unit)
+				local far, high = BossScene.lower(along, reach.Y)
+				local move = (flat.Unit * (along - far) + Vector3.new(0, high - reach.Y, 0)) * seated
+				camera.CFrame += move
+				reach += move
+			end
+		end
 		keptGoal = if framed and outside > 0.5
 			then BossScene.keep(keptGoal, function(share: number)
 				return CameraClear.within(boss.body, head + reach * share)
@@ -508,7 +558,9 @@ function ShoulderCamera.start()
 		wasTied = tied and alive and not ui
 		viewGoal *= math.exp(-dt * 9)
 		view += (viewGoal - view) * math.min(1, dt * 40)
-		local shown = if steady then 0 else math.clamp(view + AIM_FOV * aim, -12, 10)
+		thump.age += dt
+		local hard = if steady then 0 else FinisherForce.punch(thump.age)
+		local shown = if steady then 0 else math.clamp(view + AIM_FOV * aim + thump.fov * hard, -12, 10)
 		if math.abs(shown) < 0.02 then
 			shown = 0
 		end
@@ -527,6 +579,21 @@ function ShoulderCamera.start()
 		end
 		nodShown += (nod - nodShown) * CameraRules.follow(dt, 0.12)
 		nod *= math.exp(-dt * 2.4)
+		local levelGoal = 0
+		if seat then
+			local lens = camera.CFrame
+			local flat = lens.LookVector * Vector3.new(1, 0, 1)
+			if flat.Magnitude > 0.01 then
+				local function seen(at: Vector3): number
+					local to = at - lens.Position
+					return math.deg(math.atan2(to.Y, to:Dot(flat.Unit)))
+				end
+				local pitch = math.deg(math.asin(math.clamp(lens.LookVector.Y, -1, 1)))
+				local below = seen(middle - Vector3.yAxis)
+				levelGoal = BossScene.both(seen(seat.over), below, pitch, camera.FieldOfView / 2) * outside
+			end
+		end
+		level += (levelGoal - level) * CameraRules.follow(dt, 0.12)
 		local turned = Vector3.zero
 		if not steady then
 			local x, y, z = Shake.angles(shake)
@@ -536,7 +603,14 @@ function ShoulderCamera.start()
 				turned = turned.Unit * Shake.MAX
 			end
 			turned = turned * (1 - 0.4 * first)
-				+ Vector3.new((nodShown + math.max(lifted, tilted * (1 - aim))) * (1 - first), 0, 0)
+				+ Vector3.new(
+					(nodShown + (if seat then 0 else math.max(lifted, tilted * (1 - aim)))) * (1 - first),
+					0,
+					0
+				)
+		end
+		if math.abs(level) > 0.01 then
+			turned += Vector3.new(level, 0, 0)
 		end
 		filmed = 0
 		if film or turned.Magnitude > 0.01 then
@@ -548,7 +622,7 @@ function ShoulderCamera.start()
 				if film.move then
 					film.place = film.move(film.length - film.left)
 				end
-				camera.CFrame = camera.CFrame:Lerp(film.place, filmed)
+				camera.CFrame = camera.CFrame:Lerp(film.place, filmed) + thump.along * hard
 			end
 		end
 		-- from where it is really seen, a filmed shot has other things in its way

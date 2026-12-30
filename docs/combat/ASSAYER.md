@@ -76,12 +76,14 @@ floor, and a lock-on or hit test must not use them.
 ## The fight as built
 
 - It never moves or turns. Every shape lies in front of it; the hall has a wall behind the throne.
+- Nobody gets beside or behind the throne: `closed` in its row makes the server put one unseen solid block there, from its
+  step to the edge of the arena (`Rules/BossKeep`, test `tests/seat.spec.luau`).
 - Verdict and Blind Court forbid striking (`guard_on` to `guard_off`) or moving (`watch_on` to `watch_off`, a quarter of a
   second of grace, 2.5 studs of drift). Whoever does gets a mark at his feet and at `hit1` loses 40 percent of his whole
   health unless he rolls (`Rules/BossLaw`). Verdict and Court have no floor warning.
 - Each Verdict calls one Witness, two at most at a time (the number is chosen here, the design gives none). From half
   health the one that comes is cracked. Witnesses have a third attack, `attack_jab` (1.8 s, warn 0.55, strike 0.72).
-- Health 24000, damage 35: in `tools/boss_sim` an average player wins 45 percent of first tries, a careful one over 90.
+- Health 24600, damage 95 (docs/combat/BALANCE.md): in `tools/boss_sim` an average player wins 42 percent of first tries, a careful one over 90.
 
 ## What the game still needs
 

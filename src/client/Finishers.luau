@@ -24,6 +24,7 @@ local CameraRules = require(Shared.Rules.CameraRules)
 local Clip = require(Shared.Rules.Clip)
 local Enemy = require(Shared.Rules.Enemy)
 local Finisher = require(Shared.Rules.Finisher)
+local FinisherForce = require(Shared.Rules.FinisherForce)
 local FinisherMeet = require(Shared.Rules.FinisherMeet)
 local FinisherShot = require(Shared.Rules.FinisherShot)
 local MobClipIndex = require(Shared.Data.MobClipIndex)
@@ -36,6 +37,7 @@ local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local FinisherFx = require(script.Parent:WaitForChild("FinisherFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobView = require(script.Parent:WaitForChild("MobView"))
 local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
@@ -124,6 +126,12 @@ type Pair = {
 	dropped: { any },
 	-- its loot has been shown
 	paid: boolean,
+	-- where each of his weapons was a moment ago, which way it went since, and which of them struck
+	tips: { [number]: Vector3 },
+	swings: { [number]: Vector3 },
+	struck: number?,
+	-- when the body comes down after the last blow, false when it does not
+	lands: number | false | nil,
 }
 local own: Pair? = nil
 local byChar: { [Model]: Pair } = {}
@@ -271,6 +279,18 @@ local function six(pair: Pair, rig: any, name: string, t: number, root: CFrame, 
 	for _, which in { "RW", "LW" } do
 		local weapon = Body6.weapon(pose, which)
 		pair.held[which] = if weapon then at * weapon else nil :: any
+	end
+	for i, piece in FinisherMeet.WEAPON[pair.race] or {} do
+		local grip = pair.held[piece.which]
+		if grip then
+			local tip = grip * Vector3.new(unpack(piece.to))
+			local before = pair.tips[i]
+			-- told by the way and not by the picture: while both stand still at the blow the way into it counts
+			if not before or (tip - before).Magnitude > 0.25 then
+				pair.swings[i] = if before then tip - before else nil :: any
+				pair.tips[i] = tip
+			end
+		end
 	end
 	pair.heldAt = t
 	local move = root:ToObjectSpace(at)
@@ -658,7 +678,7 @@ local function meeting(pair: Pair): Vector3
 			continue
 		end
 		local half = part.Size / 2
-		for _, weapon in FinisherMeet.WEAPON[pair.race] or {} do
+		for index, weapon in FinisherMeet.WEAPON[pair.race] or {} do
 			local held = pair.held[weapon.which]
 			if not held then
 				continue
@@ -673,6 +693,7 @@ local function meeting(pair: Pair): Vector3
 			far = math.max(0, far - weapon.r) + (if FinisherMeet.TRUNK[name] then 0 else FinisherMeet.LIMB)
 			if far < least then
 				least, at, on = far, part.CFrame * Vector3.new(spot[1], spot[2], spot[3]), part
+				pair.struck = index
 			end
 		end
 	end
@@ -683,6 +704,9 @@ local function meeting(pair: Pair): Vector3
 	end
 	return pair.chest or pair.frame * Vector3.new(0, pair.data.stand, 0)
 end
+
+-- a hammer and a shield always go on into the ground
+local HEAVY: { [string]: boolean } = { forgekin = true, terran = true }
 
 local function wound(pair: Pair): Vector3
 	local one = pair.wound
@@ -696,7 +720,7 @@ local function numbers(): any
 end
 
 -- your own number comes with the blow, the server's word only corrects it
-local function number(pair: Pair, index: number, at: Vector3)
+local function number(pair: Pair, index: number)
 	local blows = pair.entry.beats.blows
 	local last = index == 2
 	local hum = pair.model:FindFirstChildOfClass("Humanoid")
@@ -706,22 +730,81 @@ local function number(pair: Pair, index: number, at: Vector3)
 	local row = blows[if last then #blows else 1]
 	local damage = Finisher.damage(last, row.part, pair.health, hum.MaxHealth, pair.weak, pair.data.boss)
 	pair.health -= damage
-	if damage > 0 then
-		local way = workspace.CurrentCamera.CFrame.RightVector * 0.5
-		numbers().expect(pair.model, at, damage, if pair.race == "cindren" then "fire" else nil, "heavy", way)
+	local one, kind = pair.wound, FinisherForce.RACES[pair.race]
+	local part = if one then one.part else rootOf(pair.model)
+	if damage > 0 and part and kind then
+		local shown = FinisherForce.number(last, row.part, hum.MaxHealth, pair.weak, pair.data.boss)
+		-- over the body, not over the wound
+		numbers().finisher(pair.model, part, shown, kind.number, last, if last then 2.6 else 1.6)
+		if pair.told >= index then
+			numbers().answered(pair.model)
+		end
 	end
 end
 
 local function blow(pair: Pair, index: number, root: BasePart)
 	local at, heavy = meeting(pair), index == 2
 	local floor = Vector3.new(at.X, pair.frame.Y, at.Z)
-	if not FinisherFx.blow(pair.race, at, root.Position, floor, heavy) then
+	local height = pair.data.height
+	local swing = pair.swings[pair.struck or 1]
+	local along = if swing then swing.Unit else (at - root.Position).Unit
+	if not FinisherFx.blow(pair.race, at, root.Position, along, floor, height, heavy) then
 		Casts().impact(pair.race, at, root.Position, heavy)
 	end
-	Casts().sound("impact", if heavy then 0.9 else 0.6, if heavy then 0.85 else 1.1, at)
-	number(pair, index, at)
+	if heavy and pair.race == "umbral" then
+		FinisherFx.after(pair.char)
+	end
+	-- a blow that goes down, or into somebody who lies on the ground, goes on into it
+	local down = along.Y < -0.5 or at.Y - floor.Y < 2.2 or HEAVY[pair.race]
+	if down then
+		local size = FinisherForce.across(pair.race, height, heavy, false)
+		FinisherFx.ground(pair.race, floor, size, heavy)
+	end
+	Sfx.play(if heavy then "hit_finisher" else "hit_light", { at = at, race = pair.race })
+	number(pair, index)
 	if pair.mine then
-		ShoulderCamera.trauma(if heavy then 0.65 else 0.4)
+		local share = if heavy then 1 else FinisherForce.FIRST
+		ShoulderCamera.thump(along, share)
+		-- for whoever has no filmed picture (a wall on every side)
+		ShoulderCamera.trauma(0.65 * share)
+		if heavy and not ShoulderCamera.steady() then
+			FinisherFx.frame()
+		end
+	end
+end
+
+-- the body comes down: a beat of its own, well after the blow (Rules/FinisherForce.lands)
+local function land(pair: Pair)
+	local clip, data = pair.clips.victim, pair.data
+	if pair.lands == nil then
+		local rig = MobRigIndex[pair.model:GetAttribute("Kind") :: string]
+		pair.lands = false
+		if clip and rig then
+			local enemy = {
+				stand = data.stand,
+				radius = data.radius,
+				height = data.height,
+				throw = pair.throw,
+				rig = rig,
+				clip = clip,
+				keys = pair.entry.victim,
+			}
+			pair.lands = FinisherForce.lands(pair.hits[2], pair.entry.beats.length, function(t: number): number
+				return FinisherShot.trunk(enemy, t)
+			end) or false
+		end
+	end
+	local when = pair.lands
+	if not when or pair.clock < when then
+		return
+	end
+	pair.lands = false
+	local at = pair.chest or pair.frame.Position
+	local floor = Vector3.new(at.X, pair.frame.Y, at.Z)
+	FinisherFx.ground(pair.race, floor, FinisherForce.across(pair.race, data.height, true, false) * 0.7, false)
+	Sfx.play("slam", { at = floor, volume = 0.9 })
+	if pair.mine and not pair.ended then
+		ShoulderCamera.thump(-UP, 0.35)
 	end
 end
 
@@ -961,6 +1044,10 @@ local function newPair(
 		told = 0,
 		dropped = {},
 		paid = false,
+		tips = {},
+		swings = {},
+		struck = nil,
+		lands = nil,
 	}
 end
 
@@ -1083,11 +1170,22 @@ end
 
 local function onBlow(char: Model, model: Model, damage: number)
 	local pair = byModel[model]
-	local at = if pair then wound(pair) else model:GetPivot().Position
 	if pair then
 		pair.told += 1
 	end
-	numbers().show(at, damage, if pair and pair.race == "cindren" then "fire" else nil, model, char == player.Character)
+	if pair and pair.mine then
+		-- his own is drawn already, or comes with the blow
+		numbers().answered(model)
+		return
+	end
+	local kind = pair and FinisherForce.RACES[pair.race]
+	numbers().show(
+		if pair then wound(pair) else model:GetPivot().Position,
+		damage,
+		kind and kind.number,
+		model,
+		char == player.Character
+	)
 end
 
 ---------------------------------------------------------------- the prompt
@@ -1212,6 +1310,15 @@ function Finishers.start()
 			end
 			if not pair.ended then
 				effects(pair, dt)
+			end
+			-- he has walked on, and the dead still has to come down
+			local hum = pair.model:FindFirstChildOfClass("Humanoid")
+			local falls = pair.mine and pair.ended and pair.clock >= pair.entry.beats.free
+			if falls and (not hum or hum.Health <= 0) and pair.raw < Finisher.length(pair.entry.beats, false) then
+				tick(pair, dt)
+			end
+			if pair.next > 4 then
+				land(pair)
 			end
 			-- its body is gone, or nobody asks for it because the hook in MobView is missing
 			if not pair.model.Parent or (pair.ended and os.clock() - pair.ended > 4) then

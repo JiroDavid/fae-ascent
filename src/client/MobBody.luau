@@ -146,6 +146,7 @@ local COLOURS: { [string]: Color3 } = {
 	ridge_wolf = Color3.fromRGB(98, 104, 114),
 	briar_lurker = Color3.fromRGB(66, 104, 60),
 	wendigo = Color3.fromRGB(196, 188, 170),
+	wendigo_new = Color3.fromRGB(96, 108, 72),
 	spitter = Color3.fromRGB(96, 140, 70),
 	bramble_witch = Color3.fromRGB(96, 66, 84),
 	thorn_golem = Color3.fromRGB(98, 88, 70),

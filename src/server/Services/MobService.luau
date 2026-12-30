@@ -18,6 +18,7 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
 local BossEnd = require(ReplicatedStorage.Shared.Rules.BossEnd)
 local BossFight = require(ReplicatedStorage.Shared.Rules.BossFight)
+local BossKeep = require(ReplicatedStorage.Shared.Rules.BossKeep)
 local BossLaw = require(ReplicatedStorage.Shared.Rules.BossLaw)
 local DayCycle = require(ReplicatedStorage.Shared.Rules.DayCycle)
 local Den = require(ReplicatedStorage.Shared.Rules.Den)
@@ -1197,6 +1198,30 @@ local function die(mob: Mob)
 	end
 end
 
+-- the ground beside and behind a boss that sits against a wall is one solid block nobody gets into (Rules/BossKeep). It
+-- is made once and stays when the boss is gone, or somebody would stand in it when the next one comes
+local closedOff: { [Field]: boolean } = {}
+local function shut(field: Field, closed: BossKeep.Closed, foot: CFrame)
+	if closedOff[field] then
+		return
+	end
+	closedOff[field] = true
+	local keeps = workspace:FindFirstChild("BossKeeps")
+	if not keeps then
+		local made = Instance.new("Folder")
+		made.Name, made.Parent = "BossKeeps", workspace
+		keeps = made
+	end
+	local box = BossKeep.box(closed, field.radius)
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Transparency = "BossKeep", true, 1
+	part.CanTouch, part.CastShadow = false, false
+	part.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)
+	part.Size, part.CFrame = Vector3.new(box.wide, box.tall, box.deep), foot * CFrame.new(box.x, box.y, box.z)
+	part:AddTag("NoClimb")
+	part.Parent = keeps
+end
+
 function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord: Mob?): Mob
 	local data = Mobs[kind]
 	nextId = nextId % 65535 + 1
@@ -1325,6 +1350,12 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		model:SetAttribute("BossMarks", table.concat(marks, ","))
 		model:SetAttribute("BossMiddle", Vector3.new(home.X, y, home.Z))
 		model:SetAttribute("BossArena", field.radius)
+		-- the first bosses have no row in BossFights
+		local row = (data :: any).fight
+		local closed = row and row.closed
+		if closed then
+			shut(field, closed, CFrame.new(home.X, y, home.Z) * CFrame.Angles(0, brain.yaw, 0))
+		end
 		strengthen(mob, 1)
 		feed(mob, fight)
 	end

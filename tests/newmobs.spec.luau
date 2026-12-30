@@ -90,6 +90,7 @@ return {
 				or kind == "slime"
 				or kind == "oni"
 				or kind == "wolf"
+				or kind == "wendigo"
 				or kind == "spitter"
 			assert(old or NewMobs.counts[kind] == "bandit" or points[kind], `{kind} lives nowhere`)
 		end

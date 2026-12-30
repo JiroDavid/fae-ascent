@@ -35,6 +35,9 @@
       "Assayer": {
         "$path": "server/Assayer.server.luau"
       },
+      "HallPlan": {
+        "$path": "server/HallPlan.luau"
+      },
       "Warden": {
         "$path": "server/Warden.server.luau"
       },

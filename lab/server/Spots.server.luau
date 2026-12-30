@@ -22,6 +22,13 @@ if not require(Shared:WaitForChild("Features")).Lab then
 end
 local MapLayout = require(Shared.Data.MapLayout)
 local Mobs = require(Shared.Data.Mobs)
+
+-- one that never turns sits before a wall: whoever is brought to it comes to its front
+local function fixed(kind: any): boolean
+	local row = (Mobs :: any)[kind]
+	return row ~= nil and row.fight ~= nil and row.fight.fixed == true
+end
+
 local MoveGuard = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("MoveGuard"))
 local MobService = require(ServerScriptService.Server.Services.MobService)
 
@@ -36,9 +43,11 @@ local SPOTS: { [string]: Spot } = {
 	-- the old wolf and spitter, replaced: set LabCount_wolf or LabCount_spitter to compare
 	wolf = { x = 385, z = -340, r = 55, count = 0, ground = M.Slate, colour = rgb(118, 124, 112) },
 	spitter = { x = -385, z = -470, r = 55, count = 0, ground = M.Ground, colour = rgb(52, 70, 48) },
+	-- the old wendigo, replaced: set LabCount_wendigo to compare
+	wendigo = { x = 385, z = -470, r = 55, count = 0, ground = M.Basalt, colour = rgb(40, 38, 42) },
 	-- one at a time, on worn stone, out of sight of the others
 	bandit = { x = 0, z = -430, r = 36, count = 1, ground = M.Slate, colour = rgb(158, 152, 140) },
-	wendigo = { x = 225, z = -340, r = 55, count = 3, ground = M.Basalt, colour = rgb(40, 38, 42) },
+	wendigo_new = { x = 225, z = -340, r = 55, count = 3, ground = M.Basalt, colour = rgb(40, 38, 42) },
 	-- the band one man at a time
 	road_cutter = { x = -245, z = -430, r = 30, count = 1, ground = M.Ground, colour = rgb(96, 84, 68) },
 	road_bowman = { x = 245, z = -430, r = 30, count = 1, ground = M.Ground, colour = rgb(96, 84, 68) },
@@ -58,6 +67,10 @@ for i, kind in { "bramble_witch", "thorn_golem" } do
 		ground = if i == 1 then M.Ground else M.Slate,
 		colour = if i == 1 then rgb(60, 66, 46) else rgb(104, 98, 88),
 	}
+end
+-- the new golem out in the light, the old field lies under the trees of the forest sample
+if SPOTS.thorn_golem_new then
+	SPOTS.thorn_golem_new.x, SPOTS.thorn_golem_new.z = 440, -200
 end
 -- the new slimes and the new oni, once they exist
 for kind, spot in
@@ -202,6 +215,7 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	local name = workspace:GetAttribute("LabGoTo")
 	local field = if type(name) == "string" then fields[name] else nil
 	local to: Vector3?
+	local look: Vector3? = nil
 	if name == "camp" then
 		to = CAMP + Vector3.new(0, 4, 44)
 	elseif name == "spawn" then
@@ -215,7 +229,12 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	for _, mob in (workspace:FindFirstChild("Mobs") :: Instance):GetChildren() do
 		local middle = mob:GetAttribute("BossMiddle")
 		if mob:GetAttribute("Kind") == name and typeof(middle) == "Vector3" then
-			to = middle + Vector3.new(0, 5, workspace:GetAttribute("LabGoAway") or 40)
+			local away = workspace:GetAttribute("LabGoAway") or 40
+			to = middle + Vector3.new(0, 5, away)
+			if fixed(name) then
+				to = middle + (mob :: Model):GetPivot().LookVector * away + Vector3.new(0, 5, 0)
+				look = middle + Vector3.new(0, 5, 0)
+			end
 		end
 		-- one that lives in a wood and has no field of its own
 		if not to and mob:GetAttribute("Kind") == name and mob:IsA("Model") then
@@ -228,7 +247,8 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	for i, player in Players:GetPlayers() do
 		local char = player.Character
 		if char then
-			char:PivotTo(CFrame.new(to + Vector3.new((i - 1) * 4, 0, 0)))
+			local at = to + Vector3.new((i - 1) * 4, 0, 0)
+			char:PivotTo(if look then CFrame.lookAt(at, look) else CFrame.new(at))
 			MoveGuard.allow(player)
 		end
 	end
@@ -256,6 +276,9 @@ workspace:GetAttributeChangedSignal("LabKneel"):Connect(function()
 	if best then
 		local way = (me - bestAt) * Vector3.new(1, 0, 1)
 		way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
+		if fixed(kind) then
+			way = best:GetPivot().LookVector
+		end
 		local at = Vector3.new(bestAt.X, 0, bestAt.Z) + way * (Mobs[kind].radius + 4)
 		char:PivotTo(CFrame.lookAt(Vector3.new(at.X, 4, at.Z), Vector3.new(bestAt.X, 4, bestAt.Z)))
 		MoveGuard.allow(player)

@@ -16,6 +16,8 @@ require(Services.CampService).start()
 require(Services.DodgeService).start()
 require(Services.MoveGuard).start()
 require(Services.LookService).start()
+-- the baked Forge still holds violet glow from an older kit
+task.spawn(require(script.Map.ForgePalette).run)
 -- the ruin and the briars round the two bosses, with or without a fight in them
 if Features.Arenas then
 	require(script.Map.ArenaBuild).build()

@@ -231,7 +231,7 @@ def club(c):
 def creature():
     # hide, not orange peel: broader and much quieter than the shared skin
     for module in ("pbr", "__main__"):
-        getattr(sys.modules[module], "SURFACES", {})["hide"] = dict(rough=.62, metal=0, locks=(26, .2, .06, .018, .018, .0, 1), speck=.012)
+        getattr(sys.modules[module], "SURFACES", {})["hide"] = dict(rough=.62, metal=0, locks=None, speck=.014)
     c = Creature("CloisterOni", "cloister_oni", tuple(ROOT_AT), (0, -1.6, 5.6))
     c.flinch = ["Waist", "Neck"]
     for name, surface, colour in (("skin", "hide", SKIN), ("nail", "horn", NAIL), ("iron", "iron", IRON), ("horn", "horn", HORN),

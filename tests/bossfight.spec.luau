@@ -301,13 +301,16 @@ return {
 		local wrong = {}
 		-- the average player's first try, and the players the fight is measured with
 		local goals = {
-			hesta = { 0.3, 0.55, 1 },
+			-- the first one anybody meets
+			hesta = { 0.45, 0.75, 1 },
 			drowned_toll = { 0.3, 0.6, 1 },
 			antler_king = { 0.3, 0.6, 1 },
-			red_cradle = { 0.3, 0.6, 1 },
+			-- what comes out of the pod is not counted here
+			red_cradle = { 0.5, 0.9, 1 },
 			vaelith = { 0.2, 0.5, 1 },
 			slagback = { 0.3, 0.6, 1 },
-			dust_heir = { 0.08, 0.35, 4 },
+			aurel = { 0.1, 0.4, 1 },
+			dust_heir = { 0.2, 0.55, 4 },
 		}
 		for kind, goal in goals do
 			local count = goal[3]

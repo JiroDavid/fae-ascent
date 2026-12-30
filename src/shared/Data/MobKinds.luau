@@ -11,6 +11,7 @@ return {
 	"bristle_boar",
 	"briar_lurker",
 	"ridge_wolf",
+	"wendigo_new",
 	"cloister_oni",
 	"drowned_toll",
 	"dust_heir",

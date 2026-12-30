@@ -144,12 +144,13 @@ export type Mob = {
 }
 
 -- health follows from how long each one should last (Balance.TARGETS). Damage follows from how many blows somebody of the
--- right level takes before he falls: about five to eight from a hunted enemy, four or five from a boss (docs/BALANCE.md)
+-- right level, in the armour of that level, takes before he falls: five to eight from a hunted enemy, five to seven from
+-- a boss (tests/difficulty.spec.luau, docs/combat/BALANCE.md)
 local Mobs: { [string]: Mob } = {
 	slime = {
 		name = "Slime",
 		health = 127,
-		damage = 8,
+		damage = 13,
 		xp = 20,
 		coins = 5,
 		drop = "slime_gel",
@@ -216,10 +217,10 @@ local Mobs: { [string]: Mob } = {
 	},
 	oni = {
 		name = "Oni Warrior",
-		health = 1350,
-		damage = 23,
+		health = 880,
+		damage = 24,
 		xp = 70,
-		coins = 15,
+		coins = 13,
 		drop = "oni_horn",
 		respawn = 8,
 		orbs = { health = 4, mana = 4 },
@@ -287,7 +288,7 @@ local Mobs: { [string]: Mob } = {
 	boar = {
 		name = "Bristle Boar",
 		health = 400,
-		damage = 19,
+		damage = 20,
 		xp = 32,
 		coins = 9,
 		drop = "boar_tusk",
@@ -368,8 +369,8 @@ local Mobs: { [string]: Mob } = {
 	},
 	wolf = {
 		name = "Ridge Wolf",
-		health = 480,
-		damage = 18,
+		health = 390,
+		damage = 24,
 		xp = 34,
 		coins = 9,
 		drop = "wolf_pelt",
@@ -436,10 +437,10 @@ local Mobs: { [string]: Mob } = {
 	},
 	wendigo = {
 		name = "Wild Wendigo",
-		health = 1700,
-		damage = 26,
+		health = 970,
+		damage = 40,
 		xp = 90,
-		coins = 20,
+		coins = 16,
 		drop = "wendigo_antler",
 		respawn = 16,
 		orbs = { health = 5, mana = 5 },
@@ -506,7 +507,7 @@ local Mobs: { [string]: Mob } = {
 	spitter = {
 		name = "Briar Spitter",
 		health = 280,
-		damage = 16,
+		damage = 22,
 		xp = 30,
 		coins = 8,
 		drop = "briar_seed",
@@ -585,8 +586,8 @@ local Mobs: { [string]: Mob } = {
 	-- a road robber with a chipped sword. Only the lab has a place for him so far
 	bandit = {
 		name = "Road Bandit",
-		health = 760,
-		damage = 19,
+		health = 620,
+		damage = 26,
 		xp = 44,
 		coins = 14,
 		drop = "iron_bar",
@@ -673,8 +674,8 @@ local Mobs: { [string]: Mob } = {
 	-- the band (docs/combat/BANDITS.md): the man with the falchion. Only the lab has a camp so far
 	road_cutter = {
 		name = "Road Cutter",
-		health = 860,
-		damage = 18,
+		health = 620,
+		damage = 24,
 		xp = 44,
 		coins = 14,
 		drop = "iron_bar",
@@ -797,8 +798,8 @@ local Mobs: { [string]: Mob } = {
 	-- stays well back and runs when somebody comes close
 	road_bowman = {
 		name = "Road Bowman",
-		health = 620,
-		damage = 16,
+		health = 550,
+		damage = 37,
 		xp = 40,
 		coins = 13,
 		drop = "iron_bar",
@@ -876,8 +877,8 @@ local Mobs: { [string]: Mob } = {
 	-- whistles the others in; when he falls they lose heart
 	band_captain = {
 		name = "Band Captain",
-		health = 1950,
-		damage = 26,
+		health = 970,
+		damage = 29,
 		xp = 170,
 		coins = 60,
 		drop = "iron_bar",
@@ -992,8 +993,8 @@ local Mobs: { [string]: Mob } = {
 	-- a Road Cutter the red kept: slow, one root arm that drags its fist, hardly stopped by a light blow
 	swallowed_bandit = {
 		name = "Swallowed Bandit",
-		health = 1500,
-		damage = 24,
+		health = 880,
+		damage = 27,
 		xp = 90,
 		coins = 24,
 		drop = "iron_bar",
@@ -1067,8 +1068,8 @@ local Mobs: { [string]: Mob } = {
 	-- the Silk Matron's soldier: upright, quick, one long lance arm
 	needle_drone = {
 		name = "Needle Drone",
-		health = 900,
-		damage = 19,
+		health = 780,
+		damage = 35,
 		xp = 55,
 		coins = 16,
 		drop = "fae_dust",
@@ -1139,7 +1140,7 @@ local Mobs: { [string]: Mob } = {
 	silk_grub = {
 		name = "Silk Grub",
 		health = 230,
-		damage = 10,
+		damage = 24,
 		xp = 12,
 		coins = 3,
 		drop = "fae_dust",
@@ -1210,7 +1211,7 @@ local Mobs: { [string]: Mob } = {
 	redroot_growth = {
 		name = "Redroot Growth",
 		health = 400,
-		damage = 22,
+		damage = 49,
 		xp = 8,
 		coins = 1,
 		drop = "fae_dust",
@@ -1279,8 +1280,8 @@ local Mobs: { [string]: Mob } = {
 	},
 	bramble_witch = {
 		name = "Bramble Witch",
-		health = 12900,
-		damage = 49,
+		health = 12600,
+		damage = 54,
 		xp = 250,
 		coins = 250,
 		drop = "bramble_thorn",
@@ -1407,8 +1408,8 @@ local Mobs: { [string]: Mob } = {
 	},
 	thorn_golem = {
 		name = "Thorn Golem",
-		health = 26600,
-		damage = 60,
+		health = 24300,
+		damage = 54,
 		xp = 500,
 		coins = 600,
 		drop = "golem_heart",
@@ -1664,8 +1665,8 @@ end
 Mobs.bristle_boar = likeBoar({ stand = 2.508 })
 Mobs.redroot_boar = likeBoar({
 	name = "Redroot Boar",
-	health = 1000,
-	damage = 23,
+	health = 780,
+	damage = 38,
 	xp = 70,
 	coins = 18,
 	respawn = 20,
@@ -1750,7 +1751,7 @@ local function witness(name: string): any
 	return {
 		name = name,
 		health = 1500,
-		damage = 20,
+		damage = 65,
 		xp = 0,
 		coins = 0,
 		drop = "fae_dust",
@@ -1843,5 +1844,11 @@ Mobs.ridge_wolf = ridge
 -- the clips of its spit and lash keep the spitter's timing, and the volley is the same clip at other speeds
 local lurker: any = table.clone(Mobs.spitter)
 Mobs.briar_lurker = lurker
+
+-- the wendigo built again (art/mobs/wendigo_new.py): the same fight, a thinner and lower body
+local stalker: any = table.clone(Mobs.wendigo)
+stalker.stand = 3
+stalker.height = 8
+Mobs.wendigo_new = stalker
 
 return Mobs

@@ -151,7 +151,7 @@ end
 function Book.place(kind: string): string
 	local field = Map.hunts[kind]
 	local area = field and Map.areas[field]
-	return if area then area.name else "somewhere far off"
+	return if area then area.name else "Unknown Lands"
 end
 
 -- every enemy that can leave this thing

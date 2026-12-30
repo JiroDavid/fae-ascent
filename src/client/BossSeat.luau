@@ -5,6 +5,7 @@
 -- that into a plain block
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BossKeep = require(ReplicatedStorage:WaitForChild("Shared").Rules.BossKeep)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -13,6 +14,9 @@ export type Seat = {
 	whole: BasePart,
 	-- the dark joint the blade has left across the back
 	scar: BasePart,
+	-- nobody walks into the stones, where the lens would stand in the dark with him. A plain box, the hull of the mesh
+	-- has corners to hang on
+	block: BasePart,
 	-- where it stands, on the ground, facing his way
 	home: CFrame?,
 	landed: boolean,
@@ -57,7 +61,15 @@ function BossSeat.new(kind: string): Seat?
 	scar.Name, scar.Size = "SeatCut", Vector3.new(WIDE, 0.07, 0.42)
 	scar.Color, scar.Material = Color3.fromRGB(16, 18, 18), Enum.Material.Slate
 	scar.Anchored, scar.CanCollide, scar.CanQuery, scar.CanTouch, scar.CastShadow = true, false, false, false, false
-	return { whole = whole, scar = scar, home = nil, landed = false, lit = false }
+	local box = BossKeep.seat(BEHIND, whole.Size.X, whole.Size.Y, whole.Size.Z)
+	local block = Instance.new("Part")
+	block.Name, block.Size, block.Transparency = "BossKeep", Vector3.new(box.wide, box.tall, box.deep), 1
+	block.Anchored, block.CanTouch, block.CastShadow = true, false, false
+	block.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 1)
+	block:AddTag("NoClimb")
+	-- CameraClear finds the block with its rays and fades what it is a part of
+	block.Parent = whole
+	return { block = block, whole = whole, scar = scar, home = nil, landed = false, lit = false }
 end
 
 -- he is at home or waking. foot: where he stands
@@ -65,6 +77,7 @@ function BossSeat.stand(seat: Seat, foot: CFrame)
 	local home = foot * CFrame.new(0, 0, BEHIND)
 	seat.home = home
 	seat.whole.CFrame = home * CFrame.new(0, seat.whole.Size.Y / 2, 0)
+	seat.block.CFrame = seat.whole.CFrame
 	if not seat.whole.Parent then
 		seat.whole.Parent = folder()
 	end
@@ -115,6 +128,7 @@ end
 -- it goes with him
 function BossSeat.fade(seat: Seat, x: number)
 	seat.whole.Transparency, seat.scar.Transparency = math.clamp(x, 0, 1), math.clamp(x, 0, 1)
+	seat.block.CanCollide = x < 1
 end
 
 function BossSeat.forget(seat: Seat)

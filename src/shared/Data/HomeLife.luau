@@ -256,6 +256,8 @@ HomeLife.homes.mire_slime = HomeLife.homes.slime
 HomeLife.homes.cloister_oni = HomeLife.homes.oni
 HomeLife.homes.ridge_wolf = HomeLife.homes.wolf
 HomeLife.homes.briar_lurker = HomeLife.homes.spitter
+-- no blade to take down: the cord hangs at the old one's reach
+HomeLife.homes.wendigo_new = { rest = HomeLife.homes.wendigo.rest, slots = { HomeLife.homes.wendigo.slots[1] } }
 
 -- in these it lies on the ground or has its nose in it, so the body leans with the slope
 HomeLife.slope = {
