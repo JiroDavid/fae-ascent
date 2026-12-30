@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local Rules = ReplicatedStorage:WaitForChild("Shared").Rules
 local DayCycle = require(Rules.DayCycle)
 local Weather = require(Rules.Weather)
+local Film = require(Rules.Film)
+local Polish = require(Rules.Polish)
 local LookBlend = require(script.Parent:WaitForChild("LookBlend"))
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -119,7 +121,13 @@ local function apply()
 	local weather = Weather.sky(now, workspace:GetAttribute("WeatherOverride"))
 	local rain, spring = weather.rain, weather.spring
 	local flash = Weather.flash(now, rain)
-	local final, night, clock, named = LookBlend.compute(clockAt(), at, { rain = rain, spring = spring, flash = flash })
+	local hour = clockAt()
+	local final, night, clock, named = LookBlend.compute(hour, at, { rain = rain, spring = spring, flash = flash })
+	local polished = Polish.on(workspace:GetAttribute(Polish.ATTRIBUTE))
+	if polished then
+		-- the dockside sample is held at its own hour
+		Film.apply(final, if (named.Sample or 0) > 0.5 then clock else hour, named, rain)
+	end
 	for name, w in named do
 		local key = weightName[name]
 		if not key then
@@ -129,6 +137,7 @@ local function apply()
 		say(key, w)
 	end
 	LookBlend.write(final, clock, targets, put)
+	pcall(put, air, "StartDistance", if polished then math.floor(final.AirStart) else 0)
 	say("Night", math.floor(night * 100 + 0.5) / 100)
 	say("Dark", math.floor(LookBlend.dark(night) * 100 + 0.5) / 100)
 	say("Rain", math.floor(rain * 100 + 0.5) / 100)
