@@ -125,6 +125,56 @@ local function ground(step: { Layer }, more: Layer?): Cues
 end
 
 return {
+	-- a weapon without any magic in it (Rules/Imbue): air, what it is made of, and the body it meets
+	plain_wood = {
+		swing_light = { layer(0.7, QUICK) },
+		swing_medium = { layer(0.7, QUICK), layer(0.5, AIR) },
+		swing_heavy = { layer(0.9, AIR), layer(0.6, THICK) },
+		hit_light = { pitched(0.9, 1.2, KNOCK), layer(0.8, FLESH) },
+		hit_heavy = { layer(1, KNOCK), layer(0.8, WHOMP), layer(0.8, FLESH) },
+		hit_finisher = { pitched(1.1, 0.85, KNOCK), layer(1, WHOMP), layer(1, LOW), layer(0.8, FLESH) },
+		slam = { pitched(0.9, 0.8, KNOCK), layer(0.9, LOW) },
+	},
+	plain_iron = {
+		swing_light = { layer(0.5, table.unpack(THIN)), layer(0.5, QUICK) },
+		swing_medium = { layer(0.7, AIR), layer(0.45, table.unpack(THIN)) },
+		swing_heavy = { layer(0.9, AIR), layer(0.6, THICK), layer(0.4, table.unpack(THIN)) },
+		hit_light = { layer(0.7, STEEL), layer(0.8, FLESH), layer(0.5, SLICE) },
+		hit_heavy = { layer(0.8, CUT), layer(0.8, METAL), layer(0.8, WHOMP), layer(0.7, FLESH) },
+		hit_finisher = {
+			layer(1, CUT),
+			layer(1.1, METAL),
+			layer(1, WHOMP),
+			layer(1.1, LOW),
+			layer(0.8, FLESH),
+		},
+		slam = { layer(0.9, METAL), layer(0.5, POUND), layer(1, LOW) },
+	},
+	plain_blunt = {
+		swing_light = { layer(0.7, THICK) },
+		swing_medium = { layer(0.8, THICK), layer(0.4, AIR) },
+		swing_heavy = { layer(1, THICK), layer(0.7, AIR) },
+		hit_light = { layer(0.6, POUND), layer(0.8, FLESH), layer(0.6, KNOCK) },
+		hit_heavy = { layer(0.9, POUND), layer(0.6, METAL), layer(0.8, LOW), layer(0.7, FLESH) },
+		hit_finisher = { layer(1.2, POUND), layer(0.9, METAL), layer(1.2, LOW), layer(0.8, FLESH) },
+		slam = { layer(1, POUND), layer(1, LOW) },
+	},
+	-- wood with strings on it cannot help ringing a little
+	plain_lute = {
+		swing_light = { layer(0.7, QUICK) },
+		swing_medium = { layer(0.7, QUICK), layer(0.4, AIR) },
+		swing_heavy = { layer(0.9, AIR), layer(0.5, QUICK) },
+		hit_light = { pitched(0.8, 1.15, KNOCK), layer(0.8, FLESH), layer(0.3, table.unpack(PLUCKS)) },
+		hit_heavy = { layer(1, KNOCK), layer(0.8, WHOMP), layer(0.7, FLESH), layer(0.4, table.unpack(PLUCKS)) },
+		hit_finisher = {
+			pitched(1.1, 0.85, KNOCK),
+			layer(1, WHOMP),
+			layer(1, LOW),
+			layer(0.8, FLESH),
+			layer(0.5, table.unpack(PLUCKS)),
+		},
+		slam = { pitched(0.9, 0.8, KNOCK), layer(0.9, LOW) },
+	},
 	cindren = {
 		swing_light = { layer(0.7, table.unpack(TORCH)), layer(0.5, AIR) },
 		swing_medium = { layer(0.8, table.unpack(TORCH)), layer(0.7, AIR) },

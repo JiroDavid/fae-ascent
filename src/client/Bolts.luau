@@ -18,6 +18,7 @@ local NOTES = {
 	Color3.fromRGB(110, 214, 255),
 	Color3.fromRGB(168, 126, 255),
 }
+local WIND = Color3.fromRGB(232, 238, 240)
 local BALL = Enum.PartType.Ball
 
 type Piece = { part: BasePart, offset: CFrame }
@@ -164,10 +165,28 @@ function MAKERS.note(big)
 		end
 end
 
+-- out of a staff or a lute without magic in it: a push of air, seen only by its pale rim
+function MAKERS.air(big)
+	local pieces = {}
+	for i = -3, 3 do
+		local thick = math.cos(i / 3.8 * math.pi / 2)
+		local rim = Fx.neon(Vector3.new(0.62 * big, 0.07, 0.24 * big * thick), CFrame.identity, WIND)
+		rim.Material, rim.Transparency = Enum.Material.SmoothPlastic, 0.55
+		table.insert(
+			pieces,
+			{ part = rim, offset = CFrame.Angles(0, math.rad(i * 20), 0) * CFrame.new(0, 0, -1.5 * big) }
+		)
+	end
+	trail(pieces[4].part, SMOKE, WIND, WIND, 0.9 * big, 24, 0)
+	return pieces, Vector3.zero, function(at)
+		Fx.sparks(at, WIND, 8, 16)
+	end
+end
+
 -- flies from the caster to the target, or straight ahead until it runs out. tip: where the weapon lets go of it
-function Bolts.fire(bolt: Moves.Bolt, from: CFrame, target: BasePart?, reach: number, tip: Vector3?)
+function Bolts.fire(bolt: Moves.Bolt, from: CFrame, target: BasePart?, reach: number, tip: Vector3?, plain: boolean?)
 	local big = math.max(1, bolt.splash / 5.15)
-	local pieces, spin, land = MAKERS[bolt.look](big)
+	local pieces, spin, land = MAKERS[if plain then "air" else bolt.look](big)
 	local start = tip or (from * CFrame.new(0.4, 0.4, -2.2)).Position
 	local goal = if target then target.Position else (from * CFrame.new(0, 0.4, -reach)).Position
 	count += 1

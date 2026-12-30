@@ -7,6 +7,7 @@ local Moves = require("../src/shared/Data/Moves")
 local Races = require("../src/shared/Data/Races")
 local SoundBanks = require("../src/shared/Data/SoundBanks")
 local SoundIds = require("../src/shared/Data/SoundIds")
+local Imbue = require("../src/shared/Rules/Imbue")
 local SoundLibrary = require("../src/shared/Data/SoundLibrary")
 local SoundMap = require("../src/shared/Data/SoundMap")
 local SoundRules = require("../src/shared/Rules/SoundRules")
@@ -46,7 +47,10 @@ return {
 	["the library sounds stand for cues that exist, and their numbers make sense"] = function()
 		for race, cues in SoundLibrary do
 			local floor = string.match(race, "^ground_(.+)$")
-			assert(race == "common" or Races[race] or Footfall.LOOKS[floor or ""], race)
+			assert(
+				race == "common" or table.find(Imbue.VOICES, race) or Races[race] or Footfall.LOOKS[floor or ""],
+				race
+			)
 			for name, layers in cues do
 				assert(SoundMap.CUES[name] and #layers > 0, name)
 				for _, layer in layers do
@@ -276,7 +280,12 @@ return {
 	["every move on the wire is heard, except those that go on"] = function()
 		for id, kind in MoveWire.MOVES do
 			-- an act is only seen
-			local quiet = id == "wall" or id == "glide" or id == "stop" or kind.act ~= nil or id == "crouch" or id == "crawl"
+			local quiet = id == "wall"
+				or id == "glide"
+				or id == "stop"
+				or kind.act ~= nil
+				or id == "crouch"
+				or id == "crawl"
 			assert(quiet or SoundMap.CUES[SoundMap.MOVES[id] or ""], id)
 		end
 	end,

@@ -170,7 +170,9 @@ end
 -- under water the world loses its high tones. Warnings of enemies and the interface stay clear
 function Sfx.dull(on: boolean)
 	if ears then
-		local goal = if on then { HighGain = -32, MidGain = -11, LowGain = 2 } else { HighGain = 0, MidGain = 0, LowGain = 0 }
+		local goal = if on
+			then { HighGain = -32, MidGain = -11, LowGain = 2 }
+			else { HighGain = 0, MidGain = 0, LowGain = 0 }
 		TweenService:Create(ears, TweenInfo.new(0.18), goal):Play()
 	end
 end
@@ -326,13 +328,26 @@ function Sfx.play(name: string, how: How?): boolean
 	return true
 end
 
--- what the timeline of a kit asks for. hit is the blow the event belongs to or 0, contact the seconds until the next one
-function Sfx.beat(event: any, rule: any, hit: number, contact: number?, speed: number, at: Vector3?): boolean
+-- what the timeline of a kit asks for. hit is the blow the event belongs to or 0, contact the seconds until the next one,
+-- voice a plain weapon's own sound (Rules/Imbue) instead of the element of the race
+function Sfx.beat(
+	event: any,
+	rule: any,
+	hit: number,
+	contact: number?,
+	speed: number,
+	at: Vector3?,
+	voice: string?
+): boolean
+	if voice and event.sound == "chime" then
+		-- a chime is magic gathering
+		return false
+	end
 	local beat = SoundRules.beat(event.sound, event.pitch or 1, event.volume or 0.6, hit, rule.react, rule.ultimate)
 	return beat ~= nil
 		and Sfx.play(beat.cue, {
 			at = at,
-			race = rule.kit,
+			race = voice or rule.kit,
 			volume = beat.volume,
 			pitch = beat.pitch * math.sqrt(speed),
 			contact = if string.sub(beat.cue, 1, 5) == "swing" then contact else nil,
@@ -393,7 +408,7 @@ local function warmLibrary(race: string)
 	end
 end
 for name in SoundLibrary do
-	if name == "common" or string.sub(name, 1, 7) == "ground_" then
+	if name == "common" or string.sub(name, 1, 7) == "ground_" or string.sub(name, 1, 6) == "plain_" then
 		warmLibrary(name)
 	end
 end

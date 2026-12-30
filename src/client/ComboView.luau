@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local ComboCount = require(Shared.Rules.ComboCount)
+local Imbue = require(Shared.Rules.Imbue)
 local Races = require(Shared.Data.Races)
 local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -134,12 +135,14 @@ function ComboView.start()
 		local hits = ComboCount.value(state, now)
 		local char = player.Character
 		local hot = ComboCount.lit(state, now) and char ~= nil
-		if hot and char then
+		-- a weapon without magic does not catch fire, its combo still counts
+		local plain = char ~= nil and Imbue.plain(char:GetAttribute("Make"))
+		if hot and char and not plain then
 			ignite(char)
 		elseif lit then
 			douse()
 		end
-		if hot and not lit then
+		if hot and not lit and not plain then
 			Sfx.play("combo_lit")
 		end
 		lit = hot

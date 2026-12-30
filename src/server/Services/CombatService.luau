@@ -9,6 +9,7 @@ local Moves = require(ReplicatedStorage.Shared.Data.Moves)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local Burn = require(ReplicatedStorage.Shared.Rules.Burn)
 local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Imbue = require(ReplicatedStorage.Shared.Rules.Imbue)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local Loadout = require(ReplicatedStorage.Shared.Rules.Loadout)
@@ -584,7 +585,11 @@ function CombatService.start(_mobs: Folder)
 					hum.Health = math.min(hum.MaxHealth, hum.Health + drained)
 				end
 				local hitAt = placeOf(foe)
-				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, rule.element, model, crit > 1, react)
+				-- a weapon without magic hits without the colour of the race
+				local body = player.Character
+				local plain = Imbue.plain(body and body:GetAttribute("Make"), rule)
+				local kind = if plain then nil else rule.element
+				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, kind, model, crit > 1, react, plain)
 				MobService.hit(model, player, damage, react, source)
 				-- a skill that reached a real enemy counts once towards the rank of the race, dummies do not
 				if isSkill and not swing.ranked and MobService.position(model) then

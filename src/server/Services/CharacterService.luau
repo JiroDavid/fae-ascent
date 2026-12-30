@@ -6,6 +6,7 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
+local Imbue = require(ReplicatedStorage.Shared.Rules.Imbue)
 local Look = require(ReplicatedStorage.Shared.Rules.Look)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
@@ -19,7 +20,7 @@ local NpcRigService = require(script.Parent.NpcRigService)
 local SixBody = require(script.Parent.SixBody)
 local Wardrobe = require(script.Parent.Wardrobe) :: any
 
-local VIOLET = Color3.fromRGB(150, 70, 255)
+local VIOLET, STEEL = Color3.fromRGB(150, 70, 255), Color3.fromRGB(226, 230, 232)
 
 local function disarm(char: Model)
 	for _, child in char:GetChildren() do
@@ -85,6 +86,9 @@ type Finish = { hue: Color3?, upgrade: number }
 
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
+	-- the screens draw a plain blow by it, and an element only where there is one
+	local make = Imbue.make(tier or Items[id].tier, hue ~= nil)
+	char:SetAttribute("Make", make)
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	-- a six block body has its weapons on joints of their own. Its fist is a whole block, so the big sword is held
 	-- nearer to the pommel or the guard stands in the arm
@@ -125,6 +129,9 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	local race = Races[raceId]
 	local glow = race and race.glow
 	local energy = hue or (if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else VIOLET)
+	if make ~= "element" then
+		energy = STEEL
+	end
 	local look = ItemModel.look(id)
 	local from, to = 0.7, 4.1
 	if look and look.edge then
@@ -135,6 +142,9 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		local blade = edge(from * bigger, to * bigger, energy, linger)
 		-- the ribbon is drawn on every client, which reads its colour here
 		blade:SetAttribute("Hue", hue)
+		if make ~= "element" then
+			(blade:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = false
+		end
 		glint(blade, energy, if finish then finish.upgrade else 0)
 		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2 * bigger), hand)
 	end

@@ -98,6 +98,12 @@ Net.event("LabSkill").OnServerEvent:Connect(function(player: Player, slot: unkno
 	PlayerData.changed(player)
 end)
 
+-- highest level and every move learned: at level 1 the enemies here end a test in a few blows
+local function top(p: Progression.Profile)
+	p.level, p.xp = Progression.MAX_LEVEL, 0
+	SkillTree.max(p.skills, p.race)
+end
+
 -- a race with everything it fights with: its own weapon in hand, so its kit is on the keys at once
 Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	local p = PlayerData.get(player) :: Progression.Profile?
@@ -108,6 +114,7 @@ Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	if p.race ~= id then
 		Race.choose(p, id :: string, true)
 	end
+	top(p)
 	hold(p, race.training)
 	CharacterService.refresh(player, true)
 	player:SetAttribute("Mana", player:GetAttribute("MaxMana") or 100)
@@ -277,13 +284,16 @@ local function begin(player: Player)
 		task.wait(0.2)
 		p = PlayerData.get(player) :: Progression.Profile?
 	end
-	if not p or p.race ~= "" then
+	if not p then
 		return
 	end
-	local wanted = workspace:GetAttribute("LabRaceStart")
-	local id = if type(wanted) == "string" and Races[wanted] then wanted else "cindren"
-	Race.choose(p, id, true)
-	hold(p, Races[id].training)
+	if p.race == "" then
+		local wanted = workspace:GetAttribute("LabRaceStart")
+		local id = if type(wanted) == "string" and Races[wanted] then wanted else "cindren"
+		Race.choose(p, id, true)
+		hold(p, Races[id].training)
+	end
+	top(p)
 	CharacterService.refresh(player, true)
 	PlayerData.changed(player)
 end

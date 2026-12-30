@@ -98,6 +98,17 @@ local LANES: { [string]: { Lane } } = {
 	},
 }
 LANES.other = LANES.terran
+-- a weapon without magic: a breath of air and a pale rim
+local DUSTY, RIM = Color3.fromRGB(214, 218, 222), Color3.fromRGB(246, 246, 242)
+LANES.plain = {
+	{ at = 0.76, wide = 0.42, clear = 0.86, tone = 0, glow = 0.05, colour = DUSTY },
+	{ at = 0.96, wide = 0.08, clear = 0.68, tone = 0, glow = 0.05, edge = true, colour = RIM },
+}
+LANES.plain_claws = {
+	{ at = 0.86, wide = 0.14, clear = 0.72, tone = 0, glow = 0.05, side = -0.42, colour = RIM },
+	{ at = 0.92, wide = 0.16, clear = 0.64, tone = 0, glow = 0.05, side = 0, edge = true, colour = RIM },
+	{ at = 0.86, wide = 0.14, clear = 0.72, tone = 0, glow = 0.05, side = 0.42, colour = RIM },
+}
 
 -- a ribbon further from the eye than this is not drawn, one closer than this thins out
 local FAR, NEAR = 100, 5
@@ -174,13 +185,16 @@ local function shade(hue: Color3, tone: number): Color3
 	return hue:Lerp(WHITE, tone)
 end
 
--- mine: your own, with every lane; others get the edge and one more
-function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
+-- mine: your own, with every lane; others get the edge and one more. plain: a weapon without the element of the race
+function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: boolean?): Ribbon
 	local kin = Races[race or ""]
 	local glow = kin and kin.glow
 	-- a temper from the smith has a light of its own
 	local hue = blade:GetAttribute("Hue")
 	local lanes = LANES[race or ""] or LANES.other
+	if plain then
+		lanes = if race == "felyn" then LANES.plain_claws else LANES.plain
+	end
 	if not mine and #lanes > 2 and race ~= "felyn" then
 		lanes = { lanes[#lanes - 1], lanes[#lanes] }
 	end
@@ -199,7 +213,7 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean): Ribbon
 		loud = if mine then 1 else 0,
 		strength = 1,
 		linger = LINGER[race or ""] or 1,
-		burns = BURNS[race or ""],
+		burns = if plain then nil else BURNS[race or ""],
 		mine = mine,
 		own = typeof(hue) == "Color3",
 		burnt = 0,

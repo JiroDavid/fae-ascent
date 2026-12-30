@@ -24,6 +24,7 @@ local SIZES: { [string]: Size } = {
 }
 -- the effects of the races lie this far in front of the place they are given
 local LEAD = 0.8
+local PLAIN = Color3.fromRGB(240, 228, 204)
 
 function ContactFx.hue(race: string?): Color3
 	local kin = Races[race or ""]
@@ -87,14 +88,15 @@ local function throw(cf: CFrame, hue: Color3, size: Size, count: number, hot: bo
 end
 
 -- draws it and says where it was and which way the cut went. char is who struck, for the way of the blade; far is
--- somebody else's blow, drawn with less
+-- somebody else's blow, drawn with less; plain: the weapon has no magic in it, so nothing of the race is seen
 function ContactFx.play(
 	model: Instance,
 	char: Model?,
 	from: Vector3,
 	race: string?,
 	strength: Impact.Strength,
-	far: boolean?
+	far: boolean?,
+	plain: boolean?
 ): (Vector3?, Vector3)
 	local at = ContactFx.point(model, from)
 	local ahead = (at or from) - from
@@ -104,7 +106,7 @@ function ContactFx.play(
 	if not at then
 		return nil, cut
 	end
-	local size, hue = SIZES[strength], ContactFx.hue(race)
+	local size, hue = SIZES[strength], if plain then PLAIN else ContactFx.hue(race)
 	local eye = (workspace.CurrentCamera.CFrame.Position - at).Unit
 	-- a cut that runs away from the camera would hide its own sparks behind the enemy
 	local way = (cut + eye * 0.2 + Vector3.new(0, 0.2, 0)).Unit
@@ -121,11 +123,13 @@ function ContactFx.play(
 		line.Transparency = 0
 		-- it stands for the length of a light hit stop, or nobody sees it
 		Fx.fade(line, 0.14, { Size = Vector3.new(0.03, 0.03, size.line) }, 0.05)
-		Fx.flare(at + eye * 0.4, hue, size.flare, 0.09)
+		Fx.flare(at + eye * 0.4, hue, size.flare * (if plain then 0.6 else 1), 0.09)
 	end
 	local flat = (from - at) * Vector3.new(1, 0, 1)
 	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zero
-	Casts.impact(race, at - flat * LEAD, from, strength ~= "light")
+	if not plain then
+		Casts.impact(race, at - flat * LEAD, from, strength ~= "light")
+	end
 	return at, cut
 end
 

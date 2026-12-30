@@ -21,6 +21,7 @@ local Recipes = require(Shared.Data.Recipes)
 local Skills = require(Shared.Data.Skills)
 local Aim = require(Shared.Rules.Aim)
 local CombatRules = require(Shared.Rules.Combat)
+local Imbue = require(Shared.Rules.Imbue)
 local Impact = require(Shared.Rules.Impact)
 local Loadout = require(Shared.Rules.Loadout)
 local Progression = require(Shared.Rules.Progression)
@@ -269,7 +270,7 @@ local function torsoOf(model: Instance): BasePart?
 end
 
 -- the same choice the server makes, so the drawing flies to the enemy that gets hurt
-local function throw(bolt: Rules.Bolt, cf: CFrame, further: number)
+local function throw(bolt: Rules.Bolt, cf: CFrame, further: number, plain: boolean?)
 	local targets, offsets = {}, {}
 	for _, folder in { workspace:FindFirstChild("Mobs"), workspace:FindFirstChild("Dummies") } :: { any } do
 		for _, model in folder:GetChildren() do
@@ -290,7 +291,8 @@ local function throw(bolt: Rules.Bolt, cf: CFrame, further: number)
 		cf,
 		if hit then targets[hit] else nil,
 		bolt.reach * (1 + reach),
-		if char then Casts.muzzle(char, cf) else nil
+		if char then Casts.muzzle(char, cf) else nil,
+		plain
 	)
 end
 
@@ -484,7 +486,8 @@ local function touch(
 	react: string?,
 	stop: number,
 	damage: number,
-	element: string?
+	element: string?,
+	plain: boolean?
 )
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -498,7 +501,7 @@ local function touch(
 		-- nothing hurts it now. MobView draws how the blow glances off, a number or a cut would say it landed
 		return
 	end
-	local at, cut = ContactFx.play(model, char, root.Position, raceNow(), strength)
+	local at, cut = ContactFx.play(model, char, root.Position, raceNow(), strength, false, plain)
 	if not at then
 		return
 	end
@@ -511,9 +514,15 @@ local function touch(
 	ShoulderCamera.punch(seen.Y * much, -seen.X * much, -seen.X * much * 0.8)
 end
 
+-- how the weapon in his hand sounds when there is no magic in the blow
+local function voiceOf(who: Player): string
+	local char = who.Character
+	return Imbue.voice(char and char:GetAttribute("Make"), who:GetAttribute("WeaponType") :: string?)
+end
+
 -- one sound with a second, low one under everything that is more than a tap
-local function thud(strength: Impact.Strength)
-	Sfx.play(`hit_{strength}`, { race = raceNow() })
+local function thud(strength: Impact.Strength, plain: boolean?)
+	Sfx.play(`hit_{strength}`, { race = if plain then voiceOf(player) else raceNow() })
 end
 
 local function struck(id: string, index: number, touched: { Model }, strength: Impact.Strength, stop: number)
@@ -522,15 +531,16 @@ local function struck(id: string, index: number, touched: { Model }, strength: I
 	if not root or not rule then
 		return
 	end
+	local plain = Imbue.plain(root.Parent and root.Parent:GetAttribute("Make"), rule)
 	if rule.bolt then
-		throw(rule.bolt, root.CFrame, 0)
+		throw(rule.bolt, root.CFrame, 0, plain)
 		thrown = { til = os.clock() + 1.5, stop = stop }
 	end
 	for _, model in touched do
-		touch(model, strength, rule.react, stop, guess(id, index, model), rule.element)
+		touch(model, strength, rule.react, stop, guess(id, index, model), if plain then nil else rule.element, plain)
 	end
 	if #touched > 0 then
-		thud(strength)
+		thud(strength, plain)
 	end
 end
 
@@ -1361,7 +1371,8 @@ hitFx.OnClientEvent:Connect(
 		kind: string?,
 		model: Instance?,
 		crit: boolean?,
-		react: string?
+		react: string?,
+		plain: boolean?
 	)
 		if kind == "mend" then
 			-- your own heal is drawn when your swing lands, an ally's heal reaches you from the server
@@ -1413,14 +1424,15 @@ hitFx.OnClientEvent:Connect(
 			ShoulderCamera.trauma(Impact.FEEL[strength].trauma)
 		end
 		if attacker == player.UserId then
-			thud(strength)
+			thud(strength, plain)
 		else
-			Sfx.play(`hit_{strength}`, { at = position, race = by and by:GetAttribute("Race") :: string? })
+			local voice = by and (if plain then voiceOf(by) else by:GetAttribute("Race") :: string?)
+			Sfx.play(`hit_{strength}`, { at = position, race = voice })
 		end
 		local race = by and by:GetAttribute("Race") :: string?
 		if model then
-			ContactFx.play(model, body, from, race, strength, attacker ~= player.UserId)
-		else
+			ContactFx.play(model, body, from, race, strength, attacker ~= player.UserId, plain)
+		elseif not plain then
 			Casts.impact(race, position, from, strength ~= "light")
 		end
 		DamageNumbers.show(position, damage, kind, model, attacker == player.UserId, crit)

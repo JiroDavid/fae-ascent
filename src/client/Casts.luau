@@ -19,6 +19,7 @@ local Stance = require(Shared.Rules.Stance)
 local Clip = require(Shared.Rules.Clip)
 local Combat = require(Shared.Rules.Combat)
 local BladePath = require(Shared.Rules.BladePath)
+local Imbue = require(Shared.Rules.Imbue)
 local Impact = require(Shared.Rules.Impact)
 local Remote = require(Shared.Rules.Remote)
 local Net = require(Shared.Net)
@@ -33,6 +34,7 @@ local Rig = require(Client:WaitForChild("Rig"))
 local Sfx = require(Client:WaitForChild("Sfx"))
 local ShoulderCamera = require(Client:WaitForChild("ShoulderCamera"))
 local SkillForms = require(Client:WaitForChild("SkillForms"))
+local StepFx = require(Client:WaitForChild("StepFx"))
 local SwingFx = require(Client:WaitForChild("SwingFx"))
 local KitFx = Client:WaitForChild("KitFx")
 
@@ -83,6 +85,8 @@ export type Cast = {
 	was: CFrame,
 	reach: number,
 	colour: Color3,
+	-- how a weapon without magic sounds. With it the move shows nothing of the element (Rules/Imbue)
+	voice: string?,
 	dash: { left: number, velocity: Vector3, through: boolean }?,
 	-- somebody else's: where the server says its dashes end, who draws the body there, how far beside its root it is
 	-- drawn, and how long the clip has stood in front of a dash nobody has told of yet
@@ -200,7 +204,7 @@ local function ribbon(cast: Cast, on: boolean | string, at: number)
 	local only = if type(on) == "string" then bladeIn(cast.char, on) else nil
 	for _, blade in cast.char:GetChildren() do
 		if blade.Name == "Blade" and blade:IsA("BasePart") and (type(on) ~= "string" or blade == only) then
-			table.insert(cut.ribbons, BladeTrail.open(blade, cast.rule.kit, cast.mine))
+			table.insert(cut.ribbons, BladeTrail.open(blade, cast.rule.kit, cast.mine, cast.voice ~= nil))
 		end
 	end
 	table.insert(cast.cuts, cut)
@@ -419,11 +423,12 @@ local function fire(cast: Cast, beat: Beat)
 	if event.sound then
 		local strike = cast.strikes[cast.struck + 1]
 		local left = if strike then (strike - cast.shown) / cast.pace else nil
-		Sfx.beat(event, cast.rule, beat.hit, left, cast.speed, if cast.mine then nil else root.Position)
+		local at = if cast.mine then nil else root.Position
+		Sfx.beat(event, cast.rule, beat.hit, left, cast.speed, at, cast.voice)
 	end
 	-- before the effect, so a dash is drawn from where it ends and an after image from where it began
 	if event.dash then
-		if event.ghost ~= false then
+		if event.ghost ~= false and not cast.voice then
 			afterImage(cast.char, cast.colour)
 		end
 		if cast.mine then
@@ -440,7 +445,7 @@ local function fire(cast: Cast, beat: Beat)
 		local share = if event.push > 0 then room(root) else 1
 		cast.onDash(at.Position + at.LookVector * Remote.stepped(event.push * share), Remote.FADE / cast.speed, true)
 	end
-	if event.fx then
+	if event.fx and not cast.voice then
 		local race = cast.rule.kit :: string
 		local run = effectsOf(race) and effectsOf(race)[event.fx]
 		if run then
@@ -494,7 +499,9 @@ end
 local function oldStrike(cast: Cast, index: number)
 	local rule, cf = cast.rule, cast.root.CFrame
 	local swing = Swings.moves[cast.id]
-	if rule.form then
+	if cast.voice then
+		return
+	elseif rule.form then
 		SkillForms.play(cf, rule, 1 + cast.reach, index, cast.count)
 	elseif swing and swing.fx and (SwingFx :: any)[swing.fx] then
 		(SwingFx :: any)[swing.fx](cf, swing, cast.colour, index)
@@ -542,6 +549,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	table.sort(beats, function(a, b)
 		return a.at < b.at
 	end)
+	local make = char:GetAttribute("Make")
 	local parts = rule.parts or (if Swings.moves[id] then { { swing = id, at = 0, speed = 1 } } else {})
 	local late = options.late or 0
 	if options.onDash and Casts.dashes(id) then
@@ -577,6 +585,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		was = placed(root, options.aside),
 		reach = options.reach or 0,
 		colour = colourOf(rule, rule.kit or race),
+		voice = if Imbue.plain(make, rule) then Imbue.voice(make, weapon) else nil,
 		hang = 0,
 		ways = {},
 		onDash = options.onDash,
@@ -626,6 +635,22 @@ end
 -- how much standing still the last second had, over all your moves
 local stopped: Impact.Spent = {}
 
+-- a plain weapon that comes down on the ground throws up what lies there
+local BLOWN =
+	{ hard = false, force = 0.5, volume = 0, pitch = 1, puffs = 6, size = 1.1, bits = 8, thick = 0.5, trauma = 0 }
+local function ground(cast: Cast)
+	for _, blade in cast.char:GetChildren() do
+		if blade.Name == "Blade" and blade:IsA("BasePart") then
+			local tip = (blade.CFrame * CFrame.new(0, 0, -blade.Size.Z / 2)).Position
+			local floor = StepFx.floor(tip + Vector3.new(0, 2.5, 0), 4)
+			if floor then
+				StepFx.land(floor, Vector3.zero, BLOWN)
+				return
+			end
+		end
+	end
+end
+
 local function strikes(cast: Cast)
 	while cast.struck < #cast.strikes and cast.shown >= cast.strikes[cast.struck + 1] do
 		cast.struck += 1
@@ -650,7 +675,10 @@ local function strikes(cast: Cast)
 			end
 		elseif bolt then
 			local from = cast.root.CFrame
-			Bolts.fire(bolt, from, nil, bolt.reach * (1 + cast.reach), Casts.muzzle(cast.char, from))
+			Bolts.fire(bolt, from, nil, bolt.reach * (1 + cast.reach), Casts.muzzle(cast.char, from), cast.voice ~= nil)
+		end
+		if cast.voice then
+			ground(cast)
 		end
 		if not cast.rule.kit then
 			oldStrike(cast, index)
