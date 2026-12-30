@@ -1,4 +1,5 @@
 """Noxling, scythe: everybody else goes to the enemy. The imp hooks it and has it brought."""
+from later import done, later
 from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # an imp hangs in the air when it pulls, the feet ahead of it
@@ -8,7 +9,8 @@ HEAVE = dict(right_foot=(0.45, -1.05, 0.75, -8, 0), left_foot=(-0.45, -0.85, 1.0
 
 def small():
     """hooked from behind and hauled in, one pull after the other, until it looks him in the eye"""
-    p = Pair("noxling", "small", "scythe", "slime", 3.1, dict(meet=9, contact=15, hold=46, cut=50, free=67, length=96))
+    p = Pair("noxling", "small", "scythe", "slime", 3.1, dict(meet=9, contact=23, hold=54, cut=58, free=70, length=104))
+    later(p, 9, 8)
     v, a = p.victim, p.a
     p.aside(boar=(40, 1.3), wolf=(40, 1.0), spitter=(40, 1.15))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -54,12 +56,13 @@ def small():
     p.settle(82, 76)
     a.plant("right", 0, 16).plant("right", 26, 66).plant("left", 16, 60)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def big():
     """pulled off its feet like a fish out of water, over his head and down on its back behind him"""
-    p = Pair("noxling", "big", "scythe", "oni", 3.4, dict(meet=10, contact=18, hold=52, cut=56, free=72, length=108))
+    p = Pair("noxling", "big", "scythe", "oni", 3.4, dict(meet=10, contact=24, hold=58, cut=62, free=73, length=114))
+    later(p, 10, 6)
     v, a = p.victim, p.a
     v.lies = True
     v.guard(0)
@@ -112,12 +115,13 @@ def big():
     p.settle(94, 88)
     a.plant("right", 0, 18).plant("right", 27, 76).plant("left", 18, 36).plant("left", 42, 76)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def boss():
     """the imp takes to the air with it on the hook: three pulls, and what was big lies at his feet"""
-    p = Pair("noxling", "boss", "scythe", "bramble_witch", 3.6, dict(meet=12, contact=24, hold=60, cut=64, free=90, length=128), blows=(0.5, 0.5))
+    p = Pair("noxling", "boss", "scythe", "bramble_witch", 3.6, dict(meet=12, contact=32, hold=68, cut=72, free=98, length=136), blows=(0.5, 0.5))
+    later(p, 12, 8)
     v, a = p.victim, p.a
     v.guard(0)
     v.key(0, **KNEEL)
@@ -163,12 +167,13 @@ def boss():
     a.key(128, gaze=1)
     a.plant("right", 0, 15).plant("left", 0, 15)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def giant():
     """it rears up to shake him off its heart, and the imp on the hook hangs back until the whole mountain comes down"""
-    p = Pair("noxling", "giant", "scythe", "thorn_golem", 3.8, dict(meet=12, contact=32, hold=68, cut=72, free=102, length=138), blows=(0.4, 0.6))
+    p = Pair("noxling", "giant", "scythe", "thorn_golem", 3.8, dict(meet=12, contact=38, hold=73, cut=78, free=108, length=144), blows=(0.4, 0.6))
+    later(p, 12, 6)
     v, a = p.victim, p.a
     v.key(0, **STONE)
     v.key(14, "out", hips=(.03, -1.03, .32, -4, -4, 2), chest=(-12, -2, 3), head=(8, 0, 4), right=((2.30, .10, -.80), (.4, .7, -.6)))
@@ -221,4 +226,4 @@ def giant():
     a.info["ground"] = "none"
     a.plant("right", 0, 16).plant("left", 0, 16)
     a.within_reach(0.97)
-    return p
+    return done(p)

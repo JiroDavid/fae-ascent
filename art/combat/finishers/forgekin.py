@@ -4,12 +4,28 @@ from math import cos, radians, sin
 from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 
+def slow(p, after, by):
+    """p.late for a scene that also places him with behind(): the hammer needs a longer pull back than these beats had."""
+    p.late(after, by)
+    behind = p.behind
+
+    def later(frame, *args, **more):
+        p._real = True
+        behind(frame + by if frame > after else frame, *args, **more)
+        p._real = False
+        return p
+    p.behind = later
+    return p
+
+
 def small():
     """struck flat like a coin, turned under the hammer until the stamp takes, flipped"""
-    p = Pair("forgekin", "small", "hammer", "slime", 2.6, dict(meet=9, contact=16, hold=44, cut=48, free=62, length=92), both=True)
+    p = Pair("forgekin", "small", "hammer", "slime", 2.6, dict(meet=9, contact=20, hold=48, cut=52, free=66, length=96), both=True)
+    slow(p, 10, 4)
     v, a = p.victim, p.a
+    p.aside(boar=(95, 1.2), wolf=(95, 1.1), spitter=(80, 1.1))
     # the face of the hammer lies on it. A thick body keeps him upright, on the flat slime he bends down
-    p.rest = {"slime": 1.95, "wolf": 2.65, "boar": 2.85, "spitter": 2.25}[p.guest]
+    p.rest = {"slime": 1.95, "wolf": 2.9, "boar": 2.85, "spitter": 2.25}[p.guest]
     low = 0.6 if p.guest == "slime" else 0.1
 
     def bow(x, y, z, pitch, yaw, roll):
@@ -25,6 +41,7 @@ def small():
         return (y * .65 if p.guest == "slime" else {"wolf": .04, "boar": .32, "spitter": .35}[p.guest] + (y + .58) * .5), z
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(10, "inout", size=(0.93, 1.15, 0.93), Root=(4, 0, 0), Top=(12, 0, 0))
+    v.key(13, "inout", size=(0.93, 1.15, 0.93), Root=(4, 0, 0), Top=(12, 0, 0))
     v.key(16, "linear", size=(1.25, 0.50, 1.25), Root=(0, 0, 0), Top=(0, 0, 0))
     v.key(18, "out", size=(1.62, 0.26, 1.62), at=(0, 0, 0))
     v.key(23, "inout", size=(1.46, 0.40, 1.46), at=(0, 0, 0))
@@ -74,7 +91,8 @@ def small():
 
 def big():
     """hammered onto its back, held on the anvil with a boot, and the piston in the haft goes off"""
-    p = Pair("forgekin", "big", "hammer", "oni", 2.6, dict(meet=11, contact=18, hold=50, cut=53, free=70, length=110), both=True)
+    p = Pair("forgekin", "big", "hammer", "oni", 2.6, dict(meet=11, contact=21, hold=53, cut=56, free=71, length=113), both=True)
+    slow(p, 12, 3)
     v, a = p.victim, p.a
     v.lies = True
     p.rest = 2.6 if p.made == "wendigo" else 2.35                # the face of the hammer on its chest
@@ -154,7 +172,8 @@ def big():
 
 def boss():
     """rammed under the breastbone, the butt in the ground, and jacked up tooth by tooth until it lets go"""
-    p = Pair("forgekin", "boss", "hammer", "bramble_witch", 3.6, dict(meet=12, contact=22, hold=57, cut=61, free=86, length=122), both=False, blows=(0.5, 0.5))
+    p = Pair("forgekin", "boss", "hammer", "bramble_witch", 3.6, dict(meet=12, contact=30, hold=65, cut=69, free=94, length=130), both=False, blows=(0.5, 0.5))
+    slow(p, 13, 8)
     v, a = p.victim, p.a
     v.guard(0)
     v.key(0, **KNEEL)

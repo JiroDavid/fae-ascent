@@ -1,4 +1,5 @@
 """Felyn, claws: a cat with something in its paws. She does not stand in front of what she kills, she is on it."""
+from later import done, later
 from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 # hind legs that go with the body: drawn up under it, stretched behind it, kicking ahead
@@ -9,7 +10,8 @@ KICK = dict(right_foot=(0.55, -1.5, 0.9, 0, 0), left_foot=(-0.55, -1.5, 0.9, 0, 
 
 def small():
     """caught, rolled onto her back with it, kicked with both hind legs and batted away like a ball of wool"""
-    p = Pair("felyn", "small", "claws", "slime", 2.4, dict(meet=8, contact=14, hold=44, cut=47, free=60, length=90))
+    p = Pair("felyn", "small", "claws", "slime", 2.4, dict(meet=8, contact=22, hold=52, cut=55, free=68, length=98))
+    later(p, 8, 8)
     v, a = p.victim, p.a
     p.aside(boar=(-110, 1.0), wolf=(-110, 1.0), spitter=(-80, 1.4))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -64,12 +66,13 @@ def small():
     a.key(90, gaze=1)
     a.plant("right", 0, 10).plant("left", 0, 9)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def big():
     """ridden to the ground: she lands on its chest, falls with it and is still sitting there when it lies"""
-    p = Pair("felyn", "big", "claws", "oni", 3.2, dict(meet=9, contact=18, hold=53, cut=57, free=73, length=108))
+    p = Pair("felyn", "big", "claws", "oni", 3.2, dict(meet=9, contact=24, hold=59, cut=63, free=73, length=114))
+    later(p, 9, 6)
     v, a = p.victim, p.a
     v.lies = True
     v.guard(0)
@@ -128,12 +131,13 @@ def big():
     a.key(108, gaze=1)
     a.plant("right", 0, 11).plant("left", 0, 11)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def boss():
     """a cat on a curtain: both claws in high up, it cannot shake her off, and she tears her way down"""
-    p = Pair("felyn", "boss", "claws", "bramble_witch", 3.8, dict(meet=12, contact=22, hold=58, cut=62, free=86, length=122), blows=(0.5, 0.5))
+    p = Pair("felyn", "boss", "claws", "bramble_witch", 3.8, dict(meet=12, contact=30, hold=65, cut=70, free=94, length=130), blows=(0.5, 0.5))
+    later(p, 12, 8)
     v, a = p.victim, p.a
     v.guard(0)
     v.key(0, **KNEEL)
@@ -184,7 +188,7 @@ def boss():
     a.key(122, gaze=1)
     a.plant("right", 0, 14).plant("left", 0, 14)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def giant():

@@ -498,6 +498,10 @@ end
 local function briar(part: BasePart, name: string, i: number)
 	if part:IsA("MeshPart") then
 		part.TextureID = ""
+		local look = part:FindFirstChildOfClass("SurfaceAppearance")
+		if look then
+			look:Destroy()
+		end
 	end
 	local skirt = string.sub(name, 1, 5) == "Skirt"
 	part.Color = if skirt then PETAL else BRIAR[i % #BRIAR + 1]

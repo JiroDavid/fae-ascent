@@ -646,12 +646,14 @@ function Body6.weapon(pose: Pose, which: string): CFrame?
 	return weapon(pose, which)
 end
 
--- puts the weapon in the right fist somewhere else, seen from the root: the arm follows as far as it reaches
-function Body6.wield(pose: Pose, goal: CFrame)
+-- puts the weapon in a fist (the right one, if not told) somewhere else, seen from the root: the arm follows as far as
+-- it reaches
+function Body6.wield(pose: Pose, goal: CFrame, left: boolean?)
 	local cf = pose.cf
-	local block, fist = arm(1, cf.Torso:ToObjectSpace(goal))
-	block = nearest(cf.RA, block)
-	cf.RA, cf.RW = block, block:ToObjectSpace(fist)
+	local limb, held = if left then "LA" else "RA", if left then "LW" else "RW"
+	local block, fist = arm(if left then -1 else 1, cf.Torso:ToObjectSpace(goal))
+	block = nearest(cf[limb], block)
+	cf[limb], cf[held] = block, block:ToObjectSpace(fist)
 end
 
 -- what is on the screen now, without the layers

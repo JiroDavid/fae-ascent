@@ -184,9 +184,11 @@ def report(d):
             or not 2 <= b["cut"] - b["hold"] <= 7 or p.size in ("small", "big") and short > 48:
         out.append(f"!! the beats are outside of the contract (the short one takes {short})")
     held, blunt = range(b["contact"], b["hold"] + 1), d.weapon in ("hammer", "staff", "lute")
+    # the lute is in the left fist
+    fist = "LW" if d.weapon == "lute" else "RW"
     lines = []
     for f in held:
-        rw = frames[f]["RW"]
+        rw = frames[f][fist]
         to, aim = sub(d.chest(f), rw.p), mul(rw.z, -1)
         along = R.dot(to, aim)
         lines.append((size(sub(to, mul(aim, along))), along, f))
@@ -197,10 +199,10 @@ def report(d):
     else:
         # the head of the weapon as a box against every box of the enemy
         import draw6
-        block = max((w for w in draw6.WEAPONS[d.weapon]), key=lambda w: w[0][0] * w[0][1] * w[0][2])
+        block = max((w for w in draw6.WEAPONS.get(d.weapon) or draw6.LEFTS[d.weapon]), key=lambda w: w[0][0] * w[0][1] * w[0][2])
         rest = []
         for f in held:
-            cf = d.placed(f)["RW"] * move(*block[1])
+            cf = d.placed(f)[fist] * move(*block[1])
             rest.append((max(inside(cf, block[0], at, mul(s, .5)) for n, at, s, _ in boxes(p, f) if n in TRUNK), f))
         out.append(f"{'!! ' if max(rest)[0] > .35 else ''}the head of the weapon is {max(rest)[0]:.2f} in the body (f{max(rest)[1]}), {min(rest)[0]:.2f} at least")
     for name in ("RA", "LA", "RL", "LL"):
@@ -214,7 +216,7 @@ def report(d):
     low = min((min(q[1] for n in B.PARTS for q in clip6.corners(d.placed(f)[n], B.SIZES[n])) + 3, f) for f in range(b["length"] + 1))
     if low[0] < -0.4:
         out.append(f"!! he is {-low[0]:.2f} in the floor at f{low[1]}")
-    tips = [d.placed(f)["RW"].point((0, 0, -tip)) for f in range(b["length"] + 1)]
+    tips = [d.placed(f)[fist].point((0, 0, -tip)) for f in range(b["length"] + 1)]
     speed = [0] + [size(sub(y, x)) for x, y in zip(tips, tips[1:])]
     out.append("tip " + " ".join(f"{s:.1f}" for s in speed))
     for name in ("contact", "cut"):

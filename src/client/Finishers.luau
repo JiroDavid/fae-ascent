@@ -229,7 +229,9 @@ local TURN = math.rad(30)
 local function six(pair: Pair, rig: any, name: string, t: number, root: CFrame, at: CFrame)
 	local b = pair.entry.beats
 	local pose = Body6.sample(name, t)
-	local chest, held = pair.chest, Body6.weapon(pose, "RW")
+	-- the lute is held by its neck in the left fist, the right one plays
+	local left = pair.race == "melodin"
+	local chest, held = pair.chest, Body6.weapon(pose, if left then "LW" else "RW")
 	local weight = math.min(Traverse.ease(t, b.contact - 0.02, b.contact), 1 - Traverse.ease(t, b.hold, b.cut))
 	if chest and held and weight > 0 then
 		local to = at:PointToObjectSpace(chest) - held.Position
@@ -237,13 +239,13 @@ local function six(pair: Pair, rig: any, name: string, t: number, root: CFrame, 
 		if rest then
 			local look, up = held.LookVector, held.UpVector
 			local by = Finisher.lead({ to.X, to.Y, to.Z }, { look.X, look.Y, look.Z }, { up.X, up.Y, up.Z }, rest, LEAD)
-			Body6.wield(pose, held + Vector3.new(by[1], by[2], by[3]) * weight)
+			Body6.wield(pose, held + Vector3.new(by[1], by[2], by[3]) * weight, left)
 		elseif to.Magnitude > 1 then
 			-- the fist stays and the blade turns round it
 			local axis = held.LookVector:Cross(to.Unit)
 			local angle = math.min(math.atan2(axis.Magnitude, held.LookVector:Dot(to.Unit)), TURN) * weight
 			if axis.Magnitude > 1e-4 then
-				Body6.wield(pose, CFrame.fromAxisAngle(axis.Unit, angle) * held.Rotation + held.Position)
+				Body6.wield(pose, CFrame.fromAxisAngle(axis.Unit, angle) * held.Rotation + held.Position, left)
 			end
 		end
 	end

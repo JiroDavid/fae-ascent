@@ -1,10 +1,12 @@
 """Umbral, twin daggers: nobody has seen the blow. By the time it is felt he stands on the other side with his back turned."""
+from later import done, later
 from pairlib import BEATEN, KNEEL, SHUT, STONE, STONE_BEATEN, WIDE, Pair, eyes, gate, heartbeat, jaw, lands
 
 
 def small():
     """hooked in passing and dragged along the ground by the blade that caught it"""
-    p = Pair("umbral", "small", "daggers", "slime", 2.4, dict(meet=7, contact=13, hold=42, cut=45, free=58, length=86))
+    p = Pair("umbral", "small", "daggers", "slime", 2.4, dict(meet=7, contact=21, hold=50, cut=53, free=66, length=94))
+    later(p, 7, 8)
     v, a = p.victim, p.a
     p.aside(boar=(38, 1.6), wolf=(0, .8), spitter=(0, .9))
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
@@ -48,12 +50,13 @@ def small():
     a.key(56, left_foot=(-3.45, -10.2, 0, 24, 30))
     a.plant("left", 38, 55).plant("right", 38, 45).plant("right", 56, 86).plant("left", 66, 86)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def big():
     """gone from in front of it, then behind its shoulder with both blades in; it turns round to look for him and falls"""
-    p = Pair("umbral", "big", "daggers", "oni", 2.0, dict(meet=8, contact=19, hold=50, cut=54, free=69, length=104))
+    p = Pair("umbral", "big", "daggers", "oni", 2.0, dict(meet=8, contact=25, hold=56, cut=60, free=68, length=110))
+    later(p, 8, 6)
     v, a = p.victim, p.a
     v.lies = True
     v.guard(0)
@@ -111,7 +114,7 @@ def big():
     p.settle(68, 65, turns=1)
     a.plant("right", 42, 54).plant("left", 42, 54)
     a.within_reach(0.97)
-    return p
+    return done(p)
 
 
 def boss():

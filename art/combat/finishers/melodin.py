@@ -7,30 +7,32 @@ UP = ((-1.75, 1.5, -0.9), (0.55, 0.78, -0.15), (-0.2, 0.3, -0.9))
 
 
 def small():
-    """a drum that jumps higher on every beat until the last one is too much for it"""
-    p = Pair("melodin", "small", "lute", "slime", 3.4, dict(meet=8, contact=14, hold=48, cut=51, free=66, length=96))
+    """a drum: the lute comes down flat on it and stays, then one strum bursts it away"""
+    p = Pair("melodin", "small", "lute", "slime", 3.4, dict(meet=8, contact=22, hold=51, cut=54, free=68, length=104))
     v, a = p.victim, p.a
     v.key(0, size=(1, 1, 1), at=(0, 0, 0), Root=(0, 0, 0), Top=(0, 0, 0))
-    v.key(9, "inout", size=(0.96, 1.08, 0.96), Top=(0, 0, 10))
-    v.key(14, "linear", size=(1.0, 1.0, 1.0), Top=(0, 0, 4))
-    # beats at 14, 26 and 38: flat on the beat, up between them, the other way round every time
-    for f, up, s in ((14, 0.9, 1), (26, 1.7, -1), (38, 2.6, 1)):
-        v.key(f + 2, "out", size=(1.40, 0.56, 1.40), at=(0, 0, 0), Top=(0, 0, 0))
-        v.key(f + 4, "linear", size=(0.80, 1.44, 0.80), at=(0, 0.25, 0), Root=(0, 0, 3 * s))
-        v.key(f + 7, "out", size=(0.96, 1.08, 0.96), at=(0.25 * s, up, 0), Root=(0, 40 * s, 14 * s), Top=(0, 0, 16 * s))
-        if f < 38:
-            v.key(f + 11, "in", size=(0.90, 1.18, 0.90), at=(0, 0.2, 0), Root=(0, 0, 0), Top=(0, 0, -6 * s))
-    v.key(48, "linear", size=(1.06, 0.94, 1.06), at=(0.2, 2.75, 0), Root=(0, 60, 6), Top=(0, 0, 0))
-    v.key(51, "linear", size=(1.36, 1.26, 0.62), at=(0.1, 2.8, 0.7), Root=(-20, 30, 0))
-    v.key(60, "out", size=(0.94, 1.14, 0.94), at=(-0.6, 4.2, 3.6), Root=(-200, 20, 20))
-    v.key(66, "linear", at=(-0.8, 3.0, 4.9), Root=(-300, 14, 10))
-    v.key(71, "in", size=(0.94, 1.16, 0.94), at=(-0.95, 0.3, 5.7), Root=(-350, 10, 0))
-    v.key(74, "out", size=(1.46, 0.44, 1.46), at=(-1.0, 0, 5.85), Root=(-360, 10, 0))
-    v.key(81, "inout", size=(1.18, 0.70, 1.18), at=(-1.0, 0, 5.85), Top=(0, 0, 7))
-    v.key(96, "inout", size=(1.34, 0.54, 1.34), at=(-1.0, 0, 5.85), Root=(-360, 10, 0), Top=(8, 0, 0))
-    eyes(v, (0, (0, 0, 0)), (9, WIDE), (15, WIDE), (17, SHUT), (20, WIDE), (26, WIDE), (28, SHUT), (32, WIDE), (38, WIDE), (40, SHUT), (44, WIDE), (71, WIDE), (74, SHUT), (96, SHUT))
+    v.key(10, "inout", size=(0.96, 1.08, 0.96), Top=(0, 0, 10))
+    v.key(19, "inout", size=(0.90, 1.18, 0.90), Top=(-12, 0, 0))
+    v.key(22, "linear", size=(1.26, 0.74, 1.26), Top=(-4, 0, 0))
+    # flat under the bowl, swells against it, is driven down again
+    v.key(24, "out", size=(1.52, 0.44, 1.52), Top=(0, 0, 0))
+    v.key(29, "linear", size=(1.50, 0.46, 1.50), Top=(0, 0, 0))
+    v.key(33, "inout", size=(1.22, 0.74, 1.22), Root=(0, 0, 4))
+    v.key(38, "inout", size=(1.40, 0.56, 1.40), Root=(0, 0, -3))
+    v.key(43, "inout", size=(1.26, 0.70, 1.26), Root=(0, 0, 4))
+    v.key(51, "inout", size=(1.48, 0.46, 1.48), Root=(0, 0, 0))
+    v.key(54, "linear", size=(1.36, 1.26, 0.62), at=(0.1, 0.9, 0.5), Root=(-20, 30, 0))
+    v.key(58, "linear", size=(1.14, 1.2, 0.86), at=(-0.25, 3.4, 1.9), Root=(-100, 26, 10))
+    v.key(63, "out", size=(0.94, 1.14, 0.94), at=(-0.6, 4.2, 3.6), Root=(-200, 20, 20))
+    v.key(69, "linear", at=(-0.8, 3.0, 4.9), Root=(-300, 14, 10))
+    v.key(74, "in", size=(0.94, 1.16, 0.94), at=(-0.95, 0.3, 5.7), Root=(-350, 10, 0))
+    v.key(77, "out", size=(1.46, 0.44, 1.46), at=(-1.0, 0, 5.85), Root=(-360, 10, 0))
+    v.key(86, "inout", size=(1.18, 0.70, 1.18), at=(-1.0, 0, 5.85), Top=(0, 0, 7))
+    v.key(104, "inout", size=(1.34, 0.54, 1.34), at=(-1.0, 0, 5.85), Root=(-360, 10, 0), Top=(8, 0, 0))
+    eyes(v, (0, (0, 0, 0)), (10, WIDE), (23, WIDE), (26, SHUT), (51, SHUT), (55, WIDE), (74, WIDE), (77, SHUT), (104, SHUT))
+    p.late(10, 8)
 
-    p.go((0, 0, 0, -5.2), (96, 0, 0, -5.2))
+    p.go((0, 0, 0, -5.2), (104, 0, 0, -5.2))
     p.guard(0)
     a.key(9, "out", hips=(0.15, -0.15, 0.30, 6, -34, -6), chest=(8, -16, 6), head=(-4, 24, -4), right=((1.45, 1.75, 0.1), (0.1, 0.95, 0.25), (0, 0.2, -1)), left=PLAY)
     a.key(9, right_foot=(0.52, 0.3, 0, -24, 10), left_foot=(-0.62, -0.7, 0.3, 14, 0))
@@ -41,46 +43,51 @@ def small():
         a.key(f + 6, "out", hips=(-0.12 * s, 0.10, -0.25, 4, -10 * s, -7 * s), chest=(6, -12 * s, -6 * s), head=(-6, 0, 8 * s), left=((-1.70, 0.75, -0.9), (0.80, 0.30, -0.10), (0, 1, 0.1)))
         a.key(f, right_foot=(0.52, 0.3, 0, -24, 30 if s > 0 else 5), left_foot=(-0.55, -1.0, 0, 14, 0 if s > 0 else 25))
     a.key(48, "inout", hips=(0.1, 0.05, 0.0, 8, 4, -4), chest=(10, 6, 2), head=(-6, 0, 0), left=((-1.9, 1.2, 0.0), (0.35, 0.90, 0.2), (0, 0.2, -1)))
-    p.point([(14, 1.45, (0, -0.25, 0)), (20, 1.1, (0.1, 0.75, 0)), (26, 1.45, (0, -0.25, 0)), (32, 1.1, (0.1, 0.75, 0)), (38, 1.45, (0, -0.25, 0)), (45, 1.2, (0.1, 0.5, 0)), (48, 1.3, (0.1, 0.15, 0))])
+    p._real = True
+    p.point([(22, 1.45, (0, -0.25, 0)), (28, 1.1, (0.1, 0.75, 0)), (34, 1.45, (0, -0.25, 0)), (40, 1.1, (0.1, 0.75, 0)), (46, 1.45, (0, -0.25, 0)), (53, 1.2, (0.1, 0.5, 0)), (56, 1.3, (0.1, 0.15, 0))])
+    p._real = False
     # the last chord with everything
     a.key(51, "linear", hips=(0, -0.55, -0.65, -16, 26, 2), chest=(-12, 30, 0), head=(12, -20, 0), left=((-0.85, 0.25, -2.15), (0.55, 0.25, -0.80), (0, 1, 0.1)))
     a.key(57, "out", hips=(0, -0.75, -0.75, -20, 40, 3), chest=(-14, 34, 0), head=(14, -30, 0), right=((1.7, -0.2, 0.9), (0.7, -0.4, 0.6), (0.3, -0.6, -0.6)), left=((-0.65, 0.3, -2.25), (0.70, 0.30, -0.65), (0, 1, 0.1)))
     a.key(70, "inout", hips=(0, -0.60, -0.65, -16, 34, 3), chest=(-12, 30, 0), head=(10, -28, 0), right=((1.75, -0.1, 0.8), (0.7, -0.2, 0.6), (0.3, -0.7, -0.5)), left=((-0.75, 0.4, -2.15), (0.70, 0.40, -0.60), (0, 1, 0.1)))
     a.key(70, left_foot=(-0.55, -1.0, 0, 14, 0), right_foot=(0.52, 0.3, 0, -24, 30))
-    p.settle(84, 78)
+    p._real = True
+    p.settle(92, 86)
+    p._real = False
     a.plant("right", 0, 70).plant("left", 14, 70)
     a.within_reach(0.97)
     return p
 
 
 def big():
-    """asked to dance: it steps when she steps and lifts what she lifts, and at the end she lets go of the hand"""
-    p = Pair("melodin", "big", "lute", "oni", 3.6, dict(meet=9, contact=17, hold=53, cut=57, free=73, length=110))
+    """swung up under its ribs and held there while it hangs on the bowl, then the chord throws it on its back"""
+    p = Pair("melodin", "big", "lute", "oni", 3.6, dict(meet=9, contact=23, hold=56, cut=60, free=72, length=110))
     v, a = p.victim, p.a
     v.lies = True
     v.guard(0)
     v.guard(15)
-    v.key(19, "out", hips=(0, 0.02, 0.0, 6, 0, 0), chest=(10, 0, 0), head=(26, 0, 0), gaze=0.2, right=((2.0, 0.2, -0.9), (0.6, 0.6, -0.5)), left=((-1.9, 0.3, -1.0), (-0.4, 0.7, -0.6)))
-    # left, right, left: on the toes, the high arm goes over the head, the free leg out to the side
-    up, low = ((1.55, 2.30, -0.35), (-0.3, 0.9, -0.2)), ((2.35, -0.15, 0.3), (0.85, -0.2, 0.3))
-    for f, s in ((23, 1), (35, -1), (47, 1)):
-        flip = lambda q: tuple((-w[0], *w[1:]) for w in q)
-        v.key(f + 5, "out", hips=(0.42 * s, 0.10, 0.02, 4, 34 * s, -9 * s), chest=(8, 20 * s, -14 * s), head=(16, 0, -16 * s),
-              right=up if s > 0 else low, left=flip(low) if s > 0 else flip(up))
-        stand, free = (0.50, 0.05, 0.0, -10, 40), (1.45, 0.10, 0.45, -26, 30)
-        v.key(f + 4, "inout", right_foot=stand if s > 0 else free, left_foot=(-free[0], *free[1:3], 26, 30) if s > 0 else (-0.50, 0.05, 0.0, 10, 40))
-        v.key(f + 10, "inout", hips=(0.10 * s, -0.24, 0.02, 0, 10 * s, 0), chest=(0, 6 * s, 0), head=(8, 0, 0))
-        v.key(f + 9, "inout", right_foot=(0.62, 0.0, 0, -14, 0), left_foot=(-0.62, 0.0, 0, 14, 0))
-    v.key(57, "linear", hips=(0, 0.05, 0.45, 16, 0, 0), chest=(-14, 0, 0), head=(-20, 0, 0), ride=0.6, right=((2.1, 0.4, -1.3), (0.6, 0.4, -0.7)), left=((-2.0, 0.5, -1.4), (-0.4, 0.5, -0.8)))
-    v.key(64, "inout", hips=(0.05, 0.35, 1.7, 52, 8, 4), chest=(-10, 0, 0), head=(-12, 0, 0), ride=1, gaze=0, right_foot=(0.8, -0.8, 0.6, -20, 20), left_foot=(-0.7, -0.4, 0.4, 14, 20))
-    lands(v, 76, 0.1, 2.9, 10)
+    v.key(20, "inout", hips=(0, 0.02, 0.0, 6, 0, 0), chest=(10, 0, 0), head=(26, 0, 0), gaze=0.2, right=((2.0, 0.2, -0.9), (0.6, 0.6, -0.5)), left=((-1.9, 0.3, -1.0), (-0.4, 0.7, -0.6)))
+    v.key(23, "linear", hips=(0, 0.02, 0.05, 4, 0, 0), chest=(4, 0, 0), head=(16, 0, 0))
+    # folds round the bowl, its feet hardly carry it
+    for f, ease in ((25, "out"), (29, "linear")):
+        v.key(f, ease, hips=(0, 0.55, 0.5, -16, 0, 0), chest=(-34, 0, 0), head=(-26, 0, 4), gaze=0, right=((1.5, -0.2, -1.9), (0.1, -0.2, -1)), left=((-1.45, -0.1, -2.0), (-0.1, -0.2, -1)))
+    v.key(36, "in", hips=(0.06, 0.02, 0.36, -10, 3, 3), chest=(-20, 3, 4), head=(-4, 6, 8))
+    v.key(44, "inout", hips=(-0.06, 0.10, 0.40, -12, -3, -3), chest=(-25, -3, -4), head=(-22, -6, -6), right=((1.7, -0.7, -1.5), (0.2, -0.6, -0.8)), left=((-1.65, -0.6, -1.6), (-0.2, -0.6, -0.8)))
+    v.key(56, "inout", hips=(0, -0.10, 0.36, -10, 0, 0), chest=(-28, 0, 0), head=(-30, 0, 0))
+    v.key(60, "linear", hips=(0, 0.05, 0.55, 16, 0, 0), chest=(-4, 0, 0), head=(-20, 0, 0), ride=0.6, right=((2.1, 0.4, -1.3), (0.6, 0.4, -0.7)), left=((-2.0, 0.5, -1.4), (-0.4, 0.5, -0.8)))
+    v.key(67, "inout", hips=(0.05, 0.35, 1.7, 52, 8, 4), chest=(-10, 0, 0), head=(-12, 0, 0), ride=1, gaze=0, right_foot=(0.8, -0.8, 0.6, -20, 20), left_foot=(-0.7, -0.4, 0.4, 14, 20))
+    lands(v, 79, 0.1, 2.9, 10)
     v.key(110, "linear", hips=(0.1, -1.22, 3.1, 86, 10, 0))
-    jaw(v, (0, -2), (16, -4), (20, -30), (28, -14), (34, -30), (40, -14), (46, -32), (53, -18), (59, -40), (76, -14), (110, -24))
+    jaw(v, (0, -2), (16, -4), (21, -8), (27, -36), (40, -22), (56, -28), (62, -40), (79, -14), (110, -24))
 
-    p.go((0, 0, 0, -5.6), (57, 0, 0, -5.6), (74, 0, 0, -5.6), (110, 0, 0, -5.6))
+    p.go((0, 0, 0, -5.6), (110, 0, 0, -5.6))
     if p.made == "wendigo":        # its long skull is out of the way before the blow comes
         for f, turn in ((9, (44, 0, 0)), (15, (44, 0, 0)), (21, (44, 0, 0))):
             v.key(f, "inout", head=turn)
+        # and stays beside the lute while it hangs there
+        for f, turn in ((25, (48, 60, 0)), (29, (48, 60, 0)), (36, (44, 55, 6)), (44, (46, 50, -6)), (56, (42, 55, 0))):
+            v.key(f, "inout", head=turn)
+    p.late(10, 6)
     p.guard(0)
     # a bow, and the hand held out
     a.key(10, "out", hips=(0.1, -0.35, 0.35, -26, -24, -3), chest=(-20, -10, 4), head=(20, 10, 0), right=((1.7, -0.5, 0.5), (0.7, -0.3, 0.6), (0.2, -0.6, -0.7)), left=((-1.7, -0.1, 0.1), (0.5, -0.2, 0.8), (0, 1, 0.1)))
@@ -94,14 +101,18 @@ def big():
         if f < 47:
             a.key(f + 11, "inout", hips=(-0.05 * s, -0.40, -0.35, -4, 4 * s, 0), chest=(-2, 4 * s, 0), head=(4, 0, 0), left=PLAY)
             a.key(f + 10, right_foot=(0.45, -0.15, 0, -20, 0), left_foot=(-0.50, -0.60, 0, 14, 0))
-    p.point([(17, 1.45), (23, 1.2, (0, -0.2, 0)), (28, 1.35, (0, 0.45, 0)), (34, 1.2, (0, -0.2, 0)), (40, 1.35, (0, 0.45, 0)), (46, 1.2, (0, -0.2, 0)), (55, 1.35, (0, 0.45, 0))])
+    p._real = True
+    p.point([(23, 1.45), (29, 1.2, (0, -0.2, 0)), (34, 1.35, (0, 0.45, 0)), (40, 1.2, (0, -0.2, 0)), (46, 1.35, (0, 0.45, 0)), (52, 1.2, (0, -0.2, 0)), (61, 1.35, (0, 0.45, 0))])
+    p._real = False
     # once round herself, and the chord is behind her
     a.key(57, "linear", hips=(0, -0.10, -0.55, 0, -150, 0), chest=(4, -34, 0), head=(0, -10, 0), gaze=0, left=((1.75, 0.3, -1.1), (0.80, 0.30, -0.45), (0, 1, 0.1)))
     a.key(63, "out", hips=(0, -0.65, -0.35, -10, -300, 0), chest=(-6, -20, 0), head=(4, 0, 0), right=((1.5, 1.7, -0.3), (0.4, 0.9, -0.1), (0.3, -0.1, -0.9)), left=((-1.5, -0.4, 0.5), (0.2, -0.3, 0.9), (0, 1, 0.1)))
     a.key(76, "inout", hips=(0, -0.75, -0.25, -24, -352, 0), chest=(-20, 0, 4), head=(14, 0, 0), right=((1.75, 0.3, 0.6), (0.8, 0.1, 0.5), (0.2, -0.8, -0.4)), left=((-1.55, -0.6, -0.5), (0.7, -0.5, 0.3), (0, 1, 0.1)))
     a.key(53, right_foot=(0.7, -0.4, 0.3, -40, 20), left_foot=(-0.35, -0.55, 0, 10, 50))
-    a.key(17, gaze=1).key(80, gaze=0).key(110, gaze=1)
-    p.settle(64, 61, turns=-1)
+    a.key(17, gaze=1).key(80, gaze=0).key(104, gaze=1)
+    p._real = True
+    p.settle(70, 67, turns=-1)
+    p._real = False
     a.key(57, right_foot=(0.35, 0.05, 0.45, -170, 20), left_foot=(-0.25, -0.55, 0.05, -120, 50))
     a.plant("right", 0, 15)
     a.within_reach(0.97)
@@ -109,23 +120,26 @@ def big():
 
 
 def boss():
-    """a lullaby: it rocks, it sinks, she walks up to it on the beat and puts it out with one fingertip"""
+    """once round herself and the lute into its chest, held there while it sags, and the last chord goes right through"""
     p = Pair("melodin", "boss", "lute", "bramble_witch", 5.4, dict(meet=12, contact=24, hold=60, cut=64, free=90, length=130), blows=(0.3, 0.7))
     v, a = p.victim, p.a
     v.guard(0)
     v.key(0, **KNEEL)
     v.key(24, "inout", **{**KNEEL, "chest": (-6, 2, 2), "head": (12, 0, 2)})
-    for f, s, low in ((36, 1, 0), (48, -1, 0.5), (60, 1, 1)):
-        v.key(f, "inout", hips=(0.10 * s * (1 - low * 0.7), -0.94 - 0.02 * low, 0.20, 2, 6 * s, 5 * s * (1 - low * 0.6)), chest=(-10 - 16 * low, 8 * s * (1 - low), 14 * s * (1 - low * 0.8)), head=(4 - 26 * low, 4 * s, 18 * s * (1 - low * 0.5)), gaze=1 - low)
-    v.key(48, "inout", right=((1.95, -1.25, -0.4), (0.4, -0.8, -0.3)), left=((-1.7, -1.35, -0.6), (-0.2, -0.8, -0.5)))
-    v.key(64, "linear", hips=(0, -0.90, 0.40, 10, 0, 0), chest=(6, 0, 0), head=(20, 0, 0), right=((2.1, -0.6, -0.5), (0.7, 0.0, -0.4)), left=((-2.0, -0.6, -0.6), (-0.5, 0.0, -0.6)))
-    v.key(70, "out", hips=(0, -0.93, 0.34, 8, 0, 0), chest=(2, 0, 0), head=(22, 0, 0))
+    for f, ease in ((26, "out"), (30, "linear")):
+        v.key(f, ease, hips=(0.05, -0.98, 0.45, -6, 6, 4), chest=(-24, 8, 6), head=(-24, 4, 10), gaze=0, right=((2.2, -0.5, -0.6), (0.6, 0.2, -0.5)), left=((-1.9, -0.7, -0.8), (-0.4, 0.2, -0.7)))
+    # she folds further and further and the bowl goes down with her
+    v.key(40, "inout", hips=(0.0, -1.06, 0.40, -8, 2, 2), chest=(-34, 3, 4), head=(-20, -4, 8))
+    v.key(52, "inout", hips=(-0.04, -1.18, 0.36, -10, -3, 0), chest=(-44, -3, -3), head=(-28, 4, -6), right=((1.95, -1.25, -0.4), (0.4, -0.8, -0.3)), left=((-1.7, -1.35, -0.6), (-0.2, -0.8, -0.5)))
+    v.key(60, "inout", hips=(0, -1.22, 0.36, -10, 0, 0), chest=(-48, 0, 0), head=(-34, 0, 2))
+    v.key(64, "linear", hips=(0, -1.18, 0.40, -8, 0, 0), chest=(-40, 0, 0), head=(-30, 0, 0), right=((2.1, -0.6, -0.5), (0.7, 0.0, -0.4)), left=((-2.0, -0.6, -0.6), (-0.5, 0.0, -0.6)))
+    v.key(69, "out", hips=(0, -0.80, 0.80, 26, 0, 0), chest=(28, 0, 0), head=(34, 0, 0))
     v.key(88, "in", **{**KNEEL, "hips": (0, -0.96, 0.20, 0, -4, 2), "chest": (-34, 4, 3), "head": (-26, 6, 6)})
     v.key(130, "inout", **{**KNEEL, **BEATEN})
     v.key(96, gaze=0).key(130, gaze=1)
     jaw(v, (0, -8), (24, -8), (36, -16), (42, -8), (50, -18), (60, -10), (66, -36), (80, -20), (90, -8), (130, -18))
 
-    p.go((0, 0, 0, -7.6), (24, 0, 0, -7.6), (34, 0, 0, -7.0), (46, 0, 0, -6.0), (58, 0, 0, -5.1), (68, 0, 0, -5.1), (90, 0, 0, -6.2), (130, 0, 0, -6.2))
+    p.go((0, 0, 0, -7.6), (12, 0, 0, -7.4), (24, 0, 0, -5.3), (58, 0, 0, -5.1), (68, 0, 0, -5.1), (90, 0, 0, -6.2), (130, 0, 0, -6.2))
     p.guard(0)
     a.key(12, "out", hips=(0.15, -0.10, 0.20, 6, -30, -6), chest=(8, -14, 6), head=(-6, 20, -8), right=((1.6, 1.5, 0.2), (0.4, 0.9, 0.1), (0, 0.1, -1)), left=PLAY)
     a.key(18, "inout", hips=(0.15, -0.05, 0.25, 8, -34, -7), chest=(10, -16, 6), right=((1.55, 1.75, 0.3), (0.3, 0.95, 0.1), (0, 0.1, -1)))
@@ -158,7 +172,7 @@ def boss():
 
 
 def giant():
-    """it holds out its hand and lifts her to its heart, two chords rock it to sleep, and the third is struck right into the gate"""
+    """onto the hand it holds out, the lute rammed into its open gate, and one strum brings it down and throws her off"""
     p = Pair("melodin", "giant", "lute", "thorn_golem", 4.2, dict(meet=12, contact=40, hold=71, cut=78, free=108, length=144), blows=(0.3, 0.7))
     v, a = p.victim, p.a
     LOW, HIGH = ((.10, -2.42, -2.15), (-.1, 0, -1), (0, 1, 0)), ((.10, -2.05, -2.10), (-.1, 0, -1), (0, 1, 0))
