@@ -96,8 +96,8 @@ Arenas.list = {
 Arenas.homes = {
 	-- a spring at the brink that jelly has filled, with every blade thrown in for luck
 	slime = {
-		kits = { HomeSlime = { model = 120440990970107, map = 102377924486232 } },
-		glow = { 104, 226, 190 },
+		kits = { HomeSlime = { model = 120440990970107, map = 125011010278817 } },
+		glow = { 44, 124, 122 },
 		hidden = {},
 	},
 	-- a wallow under an uprooted tree, trunks rubbed bare, shields it ran down

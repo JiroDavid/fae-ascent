@@ -39,19 +39,26 @@ local drops = emitter(box, {
 	LightInfluence = 0.3,
 })
 local petals = emitter(box, {
-	Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	-- one petal turning over, 16 frames (art/fx/petal.py)
+	Texture = "rbxassetid://95979388063481",
+	FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4,
+	FlipbookMode = Enum.ParticleFlipbookMode.Loop,
+	FlipbookFramerate = NumberRange.new(7, 14),
+	FlipbookStartRandom = true,
 	Color = ColorSequence.new(Color3.fromRGB(255, 226, 222), Color3.fromRGB(255, 246, 240)),
-	Transparency = NumberSequence.new(0.1),
-	Size = NumberSequence.new(1.0),
+	Transparency = NumberSequence.new(0),
+	Size = NumberSequence.new(0.4),
+	-- a white petal in the sun must not burn out
+	Brightness = 0.75,
 	Lifetime = NumberRange.new(7, 10),
 	Speed = NumberRange.new(2, 5),
 	EmissionDirection = Enum.NormalId.Bottom,
 	Rotation = NumberRange.new(0, 360),
-	RotSpeed = NumberRange.new(-120, 120),
+	RotSpeed = NumberRange.new(-70, 70),
 	Acceleration = Vector3.new(4, -2, 2),
 	SpreadAngle = Vector2.new(40, 40),
-	LightEmission = 0.5,
-	LightInfluence = 0.2,
+	LightEmission = 0,
+	LightInfluence = 0.8,
 })
 
 local PETALS = {
@@ -71,7 +78,7 @@ RunService.PreRender:Connect(function()
 	local sky = Weather.sky(workspace:GetServerTimeNow(), workspace:GetAttribute("WeatherOverride"))
 	box.Position = camera.CFrame.Position + Vector3.new(0, 70, 0)
 	drops.Rate = 6000 * sky.rain
-	petals.Rate = 300 * sky.spring
+	petals.Rate = 220 * sky.spring
 	if sky.spring > 0 then
 		-- each homeland drops its own palette: gold-green leaves in Elderwood (never pink), lunar petals in Moonmere
 		local best, colour = (Lighting:GetAttribute("WAster") or 0) :: number, PETALS.Aster

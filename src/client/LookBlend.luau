@@ -284,8 +284,9 @@ function LookBlend.compute(
 
 	local rain, spring, flash = sky.rain, sky.spring, sky.flash
 	if rain > 0 then
-		final.Brightness *= 1 - 0.34 * rain * (1 - night * 0.4)
-		final.ExposureCompensation -= 0.25 * rain * (1 - night)
+		final.Brightness *= 1 - 0.28 * rain * (1 - night * 0.4)
+		-- a wet afternoon stays brighter than the night
+		final.ExposureCompensation -= 0.05 * rain * (1 - night)
 		final.AirDensity += 0.12 * rain
 		final.AirHaze += 1.3 * rain
 		final.AirGlare *= 1 - rain
