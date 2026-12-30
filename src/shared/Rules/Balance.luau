@@ -169,13 +169,22 @@ Balance.TARGETS = {
 	-- measured 2026-12-29: 60 health were gone in two swings, a slime hardly interrupts anybody
 	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0, contact = 0.8 },
 	boar = { seconds = 7, level = 3, tier = "iron", upgrade = 1 },
+	bristle_boar = { seconds = 7, level = 3, tier = "iron", upgrade = 1 },
+	redroot_boar = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
 	spitter = { seconds = 4, level = 4, tier = "iron", upgrade = 1 },
 	wolf = { seconds = 6, level = 6, tier = "iron", upgrade = 1 },
 	bandit = { seconds = 11, level = 6, tier = "iron", upgrade = 1 },
+	road_cutter = { seconds = 11, level = 6, tier = "iron", upgrade = 1 },
+	road_bowman = { seconds = 8, level = 6, tier = "iron", upgrade = 1 },
+	band_captain = { seconds = 20, level = 8, tier = "iron", upgrade = 1 },
+	swallowed_bandit = { seconds = 15, level = 8, tier = "iron", upgrade = 1 },
+	needle_drone = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
+	silk_grub = { seconds = 3, level = 6, tier = "iron", upgrade = 1 },
 	oni = { seconds = 14, level = 8, tier = "iron", upgrade = 1 },
 	wendigo = { seconds = 17, level = 8, tier = "iron", upgrade = 1 },
 	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
 	thorn_golem = { seconds = 190, level = 10, tier = "fae", upgrade = 1 },
+	vaelith = { seconds = 170, level = 16, tier = "fae", upgrade = 3, contact = 0.42 },
 } :: { [string]: Target }
 -- an estimate for everything that dodges, shoves and hits back, until somebody measures it
 Balance.CONTACT = 0.5

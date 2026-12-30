@@ -58,7 +58,7 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Vitals = require(script.Parent:WaitForChild("Vitals"))
-local neon, fade, sparks, arc, ring = Fx.neon, Fx.fade, Fx.sparks, Fx.arc, Fx.ring
+local sparks, arc, ring = Fx.sparks, Fx.arc, Fx.ring
 local strike = Net.event("UseMove")
 local hitFx = Net.event("HitFx")
 local block = Net.event("Block")
@@ -165,9 +165,9 @@ local charge: Charge? = nil
 local function afterImage(char: Model)
 	for _, p in char:GetChildren() do
 		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
-			local ghost = neon(p.Size, p.CFrame, ENERGY)
-			ghost.Transparency = 0.6
-			fade(ghost, 0.4, { Size = p.Size * 0.5 })
+			if p.Name == "Head" or p.Name == "Torso" or p.Name == "UpperTorso" or p.Name == "LeftLowerLeg" then
+				Fx.smokeAt(p.Position, ENERGY, 2.2, 0.35)
+			end
 		end
 	end
 end
@@ -362,35 +362,36 @@ local function impact(move: any, root: BasePart, hit: number, stage: number)
 		for i = 1, 7 do
 			local off = CFrame.new(math.random(-30, 30) / 14, math.random(-20, 30) / 14, 0)
 				* CFrame.Angles(0, 0, math.rad(math.random(-60, 60)))
-			local line = neon(Vector3.new(0.14, 0.14, 26), mid * off, if i % 2 == 0 then PALE else ENERGY)
-			fade(line, 0.35, { Size = Vector3.new(0.02, 0.02, 30) })
+			local at = mid * off
+			Fx.line(
+				(at * CFrame.new(0, 0, 13)).Position,
+				(at * CFrame.new(0, 0, -13)).Position,
+				0.5,
+				if i % 2 == 0 then PALE else ENERGY,
+				0.3
+			)
 		end
 		arc(cf, 6, 8, ENERGY, 2, nil, 0.35)
 		ShoulderCamera.setShake(0.5)
 	elseif move.fx == "nova" then
 		local at = cf.Position - Vector3.new(0, 2.7, 0)
-		local orb = neon(Vector3.one * 3, CFrame.new(at), PALE, Enum.PartType.Ball)
-		fade(orb, 0.55, { Size = Vector3.one * 26 })
-		local pillar = neon(
-			Vector3.new(60, 7, 7),
-			CFrame.new(at + Vector3.new(0, 30, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			ENERGY,
-			Enum.PartType.Cylinder
-		)
-		pillar.Transparency = 0.2
-		fade(pillar, 0.6, { Size = Vector3.new(80, 0.2, 0.2) })
+		Fx.contact(at + Vector3.new(0, 3, 0), ENERGY, 12)
+		Fx.line(at, at + Vector3.new(0, 34, 0), 5, ENERGY, 0.45)
 		ring(at, 19, ENERGY, 0.6)
 		task.delay(0.08, ring, at, 14, PALE, 0.5)
 		sparks(at, ENERGY, 120, 55)
 		for i = 1, 14 do
 			local dir = CFrame.new(at) * CFrame.Angles(0, math.rad(i * 360 / 14), 0)
-			local rock = neon(
-				Vector3.one * math.random(6, 16) / 10,
-				dir * CFrame.new(0, 0, -math.random(5, 9)),
-				Color3.fromRGB(70, 60, 85)
+			Fx.fling(
+				dir * CFrame.new(0, 0.4, -7) * CFrame.Angles(1, 0, 0),
+				"chip",
+				Color3.fromRGB(70, 60, 85),
+				2,
+				6,
+				0.8,
+				30,
+				0.6
 			)
-			rock.Material = Enum.Material.Slate
-			fade(rock, 0.9, { CFrame = rock.CFrame * CFrame.new(0, math.random(4, 9), -4) * CFrame.Angles(3, 2, 1) })
 		end
 		local cc = Instance.new("ColorCorrectionEffect")
 		cc.Brightness = 0.25
@@ -1365,6 +1366,10 @@ end
 AimMode.start()
 HurtView.onHit(function(blow)
 	ComboView.reset()
+	-- your own swing stands with you
+	if current then
+		freeze = math.max(freeze, blow.stop)
+	end
 	local char = player.Character
 	-- a heavy blow takes the body away, whatever it was doing
 	if char and blow.heavy and HurtView.staggered() then

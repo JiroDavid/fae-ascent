@@ -76,8 +76,11 @@ return {
 		end
 		for kind, loot in Loot do
 			local own = loot.drops[1]
-			assert(not owner[own.item], `{kind} and {owner[own.item]} both leave {own.item}`)
-			owner[own.item] = kind
+			-- a fight that is a row has no material of its own until it has its place on the map
+			if not (Mobs[kind] :: any).fight and not loot.shares then
+				assert(not owner[own.item], `{kind} and {owner[own.item]} both leave {own.item}`)
+				owner[own.item] = kind
+			end
 			for _, drop in loot.drops do
 				assert(Items[drop.item].kind == "material" and drop.chance > 0 and drop.chance <= 1, kind)
 			end

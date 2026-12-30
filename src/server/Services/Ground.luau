@@ -15,6 +15,7 @@ local FLOORS = {
 	"ForgeDock",
 	"Baseplate",
 	"LabSpots",
+	"Warden",
 }
 
 local floors: { Instance } = { workspace.Terrain }

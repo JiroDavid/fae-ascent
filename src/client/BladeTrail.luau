@@ -152,6 +152,8 @@ export type Ribbon = {
 	-- a smith's temper has a hue of its own, so the colours of the race step back
 	own: boolean,
 	burnt: number,
+	-- laid along a part that is no blade: the front edge stays where it was fed
+	free: boolean?,
 }
 
 local BladeTrail = {}
@@ -217,6 +219,34 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: b
 		mine = mine,
 		own = typeof(hue) == "Color3",
 		burnt = 0,
+	}
+	for i in lanes do
+		ribbon.strips[i] = { joints = {}, beams = {} }
+	end
+	table.insert(live, ribbon)
+	return ribbon
+end
+
+-- a ribbon with lanes of its own for something that is not a player's weapon: a boss's blade, claw or limb. It is fed
+-- with add, the part only says when it is gone
+function BladeTrail.custom(blade: BasePart, lanes: { Lane }, hue: Color3): Ribbon
+	local ribbon: Ribbon = {
+		rows = {},
+		strips = {},
+		lanes = lanes,
+		hue = hue,
+		blade = blade,
+		open = true,
+		held = false,
+		pace = 1,
+		loud = 0,
+		strength = 1,
+		linger = 1,
+		burns = nil,
+		mine = false,
+		own = false,
+		burnt = 0,
+		free = true,
 	}
 	for i in lanes do
 		ribbon.strips[i] = { joints = {}, beams = {} }
@@ -504,6 +534,13 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 	end
 end
 
+-- draws it now, for one fed after this module has drawn this frame
+function BladeTrail.flush(ribbon: Ribbon)
+	if #ribbon.rows > 0 then
+		draw(ribbon, workspace.CurrentCamera.CFrame.Position)
+	end
+end
+
 -- after the bodies were moved and before the picture is made
 RunService.PreRender:Connect(function(dt: number)
 	local eye = workspace.CurrentCamera.CFrame.Position
@@ -521,7 +558,7 @@ RunService.PreRender:Connect(function(dt: number)
 		local blade = ribbon.blade
 		if not blade.Parent then
 			ribbon.open = false
-		elseif ribbon.open and newest then
+		elseif ribbon.open and newest and not ribbon.free then
 			-- the front edge sits on the blade as it is drawn, whatever pushed the body in between
 			local size = blade.Size.Z
 			newest.real = newest.real or { newest.guard, newest.tip, newest.across }

@@ -14,8 +14,9 @@ Silhouettes to scale: `art/out/review/creatures/silhouettes.png`.
 - Serious, not cute, not gory. No big eyes, no grins, no skull piles.
 
 **Surface**
-- **Flat shading everywhere.** No smooth shading, no auto smooth, no subdivision.
-- Facets are planned planes: 0.4 to 0.9 studs on bodies up to 10 studs, 1 to 2.5 on big ones. No edge under 0.15, no long slivers.
+- **Smooth planes with hard edges, weighted normals and a baked normal map.** Smooth shade, split edges above the piece's angle (35 to 40 degrees on armour, wood and stone, 55 to 70 on organic mass), weight the normals by face area and angle. No subdivision in the game mesh.
+- Why this replaced "flat shading everywhere": both were built on the pilot's head and shoulder and compared close up and at 60 studs, day and night (`art/out/review/creatures/antler_king_shading.png`). Flat facets of 0.6 studs looked like crumpled foil and a toy: antler tines, muzzle and eye lost their shape and the planes made a patchwork. Flat shading on the same triangles as the smooth version still showed patchy triangles and pointed glints close up, and the fur read as noise. Smooth with a normal map read as fur, horn and bone.
+- The shape still comes from planned planes and edges, not from the map. No edge under 0.15, no long slivers.
 - One segment chamfer (0.06 to 0.1 studs) on armour, stone, blade and wood edges. It catches the light.
 - No noise displacement. Plates, ridges and bark come from hand written profiles.
 - Nothing floats or is pasted on (except where a spirit floats on purpose). A strap, socket or root explains every join.
@@ -42,7 +43,7 @@ Silhouettes to scale: `art/out/review/creatures/silhouettes.png`.
 - **Bosses:** own sets. One for a duellist or mid boss, two for Sootwing, three for Hullback.
 - **Mobs:** one or two sets per family, never one per kind. The upload rate limit in ENEMIES.md still counts. This replaces its "no SurfaceAppearance on enemies" line.
 - Colour: flat local colour, ambient occlusion, a light top to bottom gradient. Less painted edge light than before, roughness does that now. No baked highlights.
-- Normal: only stitching, scales, grain, hammer marks and runes. Gentle. It never fakes a shape the outline needs.
+- Normal: the rounded form of the high poly, plus locks of fur, grain, stitching, scales, hammer marks and runes. It never fakes a shape the outline needs.
 - At most 4 main surface kinds per creature.
 - No photo textures. Every surface comes from the recipes below, so all creatures match.
 
@@ -279,10 +280,10 @@ Jiro, 2026-12-30: 2 to 3 tries for most, practised MMO players may beat early on
 
 ### 6. The Antler King
 - **Story:** the oldest stag in Elderwood comes at dusk for those who hunt nothing.
-- **Silhouette:** a huge stag on long legs under a crown of antlers as wide as its body.
-- **Signature:** the antlers.
-- **Build:** 17 studs to antler tips, 9 at the shoulder, 12 long, antlers 14 wide. Deep chest, thin legs with big joints, moss beard in 4 clumps, short tail. Q rig, `Antlers` fixed to Head. Antlers are 2 curved trunks with 5 tines each, bevelled.
-- **Colours:** timber 122,90,60; moss 94,127,114; bone 236,228,212.
+- **Silhouette:** a huge old stag, humped and heavy at the neck, head carried low, one antler broken short and the other vast. A ragged mane to the knees.
+- **Signature:** the antlers, and what knights left in them: a sword and torn banners.
+- **Build:** 9 studs at the shoulder, about 17 to the antler tips, 12 long. Deep chest, hump at the withers, thin legs with big joints, split hooves, hanging moss. Q rig, `AntlerLeft` (big, barked) and `AntlerRight` (broken) on the Head.
+- **Colours:** slate brown 78,66,58; grey muzzle 160,156,150; moss 82,90,70 to 140,144,122; bone 204,196,178; banner 84,30,30. The head is an old elk skull: bare weathered bone on the muzzle and round one eye, nostril slits, a line of teeth, eyes black in deep sockets with one faint pale point.
 - **Weapon:** antlers and hooves. **Moves:** slow high steps, huge bounds, turns by rearing.
 
 | Attack | Warning | Strike | Answer |
@@ -378,11 +379,12 @@ Jiro, 2026-12-30: 2 to 3 tries for most, practised MMO players may beat early on
 - **Drop:** Toll Essence (skills echo once, weaker). Piece: Keeper's Cuffs (more mana from parries).
 
 ### 11. The Red Cradle
-- **Story:** the red built itself a nursery out of the bones of the camp it swallowed.
-- **Silhouette:** an arched spine on two thick root legs, ribs hanging down around one great sac.
-- **Signature:** the hanging sac. It is the weak point and the thing to watch.
-- **Build:** 13 studs, 12 wide. Spine arch in 5 parts, 6 rib pairs, 2 main legs plus 2 small rear roots, sac 3 x 4 on a cord. Growth smooth and wet in flat planes, real folds, no lumps. Custom rig: `Spine1-5`, `Rib*`, leg hip, knee, foot, `Cord1-2`, `Sac`.
-- **Colours:** wine 140,47,58; raw red 178,52,48; bone 236,228,212.
+- **Story:** the red built itself a nursery out of the timber of the camp it swallowed.
+- **Silhouette:** a back of braided roots bowed over on two thick root legs, wooden ribs curtained round one hanging seed pod.
+- **Signature:** the hanging pod. It is the weak point and the thing to watch.
+- **Build:** 13 studs, 12 wide (`art/mobs/red_cradle.py`, posed frames `red_cradle_stage.py`). Rig: `Spine1-5`, `Rib1-6` Left and Right, `Leg*Upper/Lower/Foot`, `RootLeft/Right`, `Cord1-2`, `Sac` (the pod's back), `SacLeft/Right` (the leaves that open), `Core` (the seed, pulses by size), `SacRootLeft/Right` (what it crawls on).
+- **Moderation rule (owner side):** roots, bark, husks, petals and wood only. No lips or slits, no glossy tubes with rounded ends, nothing that reads as an organ or a body part.
+- **Colours:** cold brown grey bark first, dark brown wine second, hot red only deep inside (the seed and the inner faces of the pod).
 - **Weapon:** legs, ribs, sac. **Moves:** lurches on two legs, swings the sac like a pendulum.
 
 | Attack | Warning | Strike | Answer |

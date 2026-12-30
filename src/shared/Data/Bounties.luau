@@ -2,6 +2,7 @@
 -- small jobs that come back: three a day and one a week, picked by Rules/Bounty from the ones that fit the level
 -- the same shape as Quests, with the levels they are offered at
 local Quests = require("./Quests")
+local Features = require("../Features")
 
 export type Bounty = Quests.Quest & { from: number, to: number, weekly: boolean? }
 
@@ -170,5 +171,10 @@ local Bounties: { [string]: Bounty } = {
 		weekly = true,
 	} :: any,
 }
+
+-- the road band is part of "anywhere"
+if Features.NewMobs then
+	Bounties.weekly_wilds.targets.bandit = true
+end
 
 return Bounties

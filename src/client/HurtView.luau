@@ -1,24 +1,33 @@
 --!strict
--- your own body being hit: a thin wash along the edges of the screen, a jolt from the side it came from and the stagger.
+-- your own body being hit: a soft wash along the edge the blow came from, a jolt from the side it came from and the stagger.
 -- The lost piece of the health bar is Hud.client's. MobView sets HurtFrom, HurtBlow, HurtStagger and HurtAt on
 -- the player when the server says so; Combat.client asks for the pose. No red picture, no blood.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BossScene = require(Shared.Rules.BossScene)
 local Flinch = require(Shared.Rules.Flinch)
+local Net = require(Shared.Net)
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local HurtView = {}
 
+-- asked late: MobView draws the enemies and has no need of this file
+local function MobView(): any
+	return require(script.Parent:WaitForChild("MobView"))
+end
+
 local player = Players.LocalPlayer
 local make = Theme.make
 
-export type Blow = { side: Flinch.Side, at: number, length: number, heavy: boolean, way: Vector3 }
+export type Blow = { side: Flinch.Side, at: number, length: number, heavy: boolean, way: Vector3, stop: number }
 local blow: Blow? = nil
 local told: { (Blow) -> () } = {}
+-- where in the flinch the body is held, the height of its snap
+local HELD = 0.05
 
 -- calls back for every blow of an enemy that reached you
 function HurtView.onHit(run: (Blow) -> ())
@@ -41,7 +50,12 @@ local function showing(): (Blow?, number)
 		return nil, 0
 	end
 	-- the curve is made for a flinch, a stagger runs through it slower
-	return b, Flinch.lean((os.clock() - b.at) * Flinch.LENGTH / b.length)
+	-- hit stop: the body stands for a moment where the blow threw it, then it goes on
+	local t = os.clock() - b.at
+	if t > HELD then
+		t = math.max(HELD, t - b.stop)
+	end
+	return b, Flinch.lean(t * Flinch.LENGTH / b.length)
 end
 
 function HurtView.shows(): boolean
@@ -116,6 +130,11 @@ local function guess(root: BasePart): Vector3
 end
 
 local washed, washPower = -math.huge, 0
+-- the edge the last blow came from, nil: all of them alike
+local washSide: Flinch.Side? = nil
+-- a perfect guard, seconds the bright rim lasts
+local guarded, GUARD = -math.huge, 0.16
+local BRIGHT = Color3.fromRGB(255, 236, 190)
 local JOLT: { [string]: { number } } =
 	{ front = { 1.5, 0, 0.3 }, back = { -1.5, 0, -0.3 }, left = { 0.3, -1.3, 1 }, right = { 0.3, 1.3, -1 } }
 
@@ -138,12 +157,18 @@ local function hit()
 		length = math.max(Flinch.LENGTH, stagger),
 		heavy = heavy,
 		way = -rel,
+		stop = BossScene.stop(heavy),
 	}
 	blow = new
+	-- whoever struck stands for the same moment
+	if typeof(from) == "Vector3" then
+		MobView().halt(from, new.stop)
+	end
 	local jolt, size = JOLT[side], if heavy then 1.6 else 1
-	ShoulderCamera.punch(jolt[1] * size, jolt[2] * size, jolt[3] * size)
-	ShoulderCamera.trauma(if heavy then 0.6 else 0.45)
-	washed, washPower = os.clock(), math.max(washPower, if heavy then 0.9 else 0.6)
+	ShoulderCamera.punch(jolt[1] * size * 1.25, jolt[2] * size * 1.25, jolt[3] * size * 1.25)
+	ShoulderCamera.trauma(if heavy then 0.45 else 0.3)
+	washed, washPower = os.clock(), math.max(washPower, if heavy then 0.62 else 0.42)
+	washSide = side
 	for _, run in told do
 		task.spawn(run, new)
 	end
@@ -158,8 +183,9 @@ function HurtView.start()
 		Enabled = false,
 	}, player:WaitForChild("PlayerGui"))
 	local edges: { Frame } = {}
-	-- thin bands, the middle of the picture stays clean
-	for _, band in { { 0, 0, 1, 0.09, 90 }, { 0, 0.91, 1, 0.09, 270 }, { 0, 0, 0.06, 1, 0 }, { 0.94, 0, 0.06, 1, 180 } } do
+	local sides: { Flinch.Side } = { "front", "back", "left", "right" }
+	-- thin bands, the middle of the picture stays clean: ahead is the top, behind the bottom
+	for _, band in { { 0, 0, 1, 0.1, 90 }, { 0, 0.9, 1, 0.1, 270 }, { 0, 0, 0.07, 1, 0 }, { 0.93, 0, 0.07, 1, 180 } } do
 		local edge = make("Frame", {
 			Position = UDim2.fromScale(band[1], band[2]),
 			Size = UDim2.fromScale(band[3], band[4]),
@@ -171,8 +197,8 @@ function HurtView.start()
 		make("UIGradient", {
 			Rotation = band[5],
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.1),
-				NumberSequenceKeypoint.new(0.4, 0.7),
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(0.35, 0.65),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}, edge)
@@ -182,6 +208,11 @@ function HurtView.start()
 	local last = 1
 
 	player:GetAttributeChangedSignal("HurtAt"):Connect(hit)
+	Net.event("Blocked").OnClientEvent:Connect(function(_: Vector3, perfect: boolean)
+		if perfect then
+			guarded = os.clock()
+		end
+	end)
 	RunService.PreRender:Connect(function()
 		local now = os.clock()
 		local char = player.Character
@@ -189,7 +220,8 @@ function HurtView.start()
 		local share = if hum then math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1) else 0
 		-- fire and poison hurt without a blow
 		if share < last - 0.004 and now - washed > 0.15 then
-			washed, washPower = now, math.max(washPower, Flinch.strength(last - share) * 0.6)
+			washed, washPower = now, math.max(washPower, Flinch.strength(last - share) * 0.45)
+			washSide = nil
 		end
 		last = share
 
@@ -197,13 +229,17 @@ function HurtView.start()
 		if wash <= 0 and now - washed > Flinch.PEAK then
 			washPower = 0
 		end
-		local on = wash > 0 and player:GetAttribute("Effects") ~= false
+		local bright = math.clamp(1 - (now - guarded) / GUARD, 0, 1)
+		local on = (wash > 0 or bright > 0) and player:GetAttribute("Effects") ~= false
 		if gui.Enabled ~= on then
 			gui.Enabled = on
 		end
 		if on then
-			for _, edge in edges do
-				edge.BackgroundTransparency = 1 - wash * washPower
+			for i, edge in edges do
+				local lean = if washSide == nil or washSide == sides[i] then 1 else 0.3
+				local hurt = wash * washPower * lean
+				edge.BackgroundColor3 = if bright * 0.7 > hurt then BRIGHT else Theme.danger
+				edge.BackgroundTransparency = 1 - math.max(hurt, bright * 0.7)
 			end
 		end
 	end)

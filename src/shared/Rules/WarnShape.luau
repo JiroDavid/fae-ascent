@@ -40,21 +40,29 @@ function WarnShape.round(x: number, z: number, radius: number): Loop
 end
 
 -- a lane of this width straight ahead, turned by an angle in degrees (to the left when more than zero)
-local function lane(length: number, half: number, angle: number): Loop
+local function lane(length: number, half: number, angle: number, back: number?): Loop
 	local a = math.rad(angle)
 	local fx, fz, rx, rz = -math.sin(a), -math.cos(a), math.cos(a), -math.sin(a)
+	local bx, bz = -fx * (back or 0), -fz * (back or 0)
 	return {
-		{ -rx * half, -rz * half },
+		{ bx - rx * half, bz - rz * half },
 		{ fx * length - rx * half, fz * length - rz * half },
 		{ fx * length + rx * half, fz * length + rz * half },
-		{ rx * half, rz * half },
+		{ bx + rx * half, bz + rz * half },
 	}
 end
 
 -- every closed line of an attack. travel: how far the body goes before it strikes, blow: which of its hits.
 -- Nothing for a shot
+-- the shape of one blow, where a row gives each its own
+local function shapeOf(attack: Mobs.Attack, blow: number?): any
+	local strikes = (attack :: any).strikes
+	local one = strikes and strikes[blow or 1]
+	return one and one.shape or attack.shape
+end
+
 function WarnShape.loops(attack: Mobs.Attack, travel: number, blow: number?): { Loop }
-	local shape = attack.shape
+	local shape = shapeOf(attack, blow)
 	if attack.sweep then
 		-- the way of a charge, round at its end
 		local wide = attack.sweep.radius
@@ -68,13 +76,14 @@ function WarnShape.loops(attack: Mobs.Attack, travel: number, blow: number?): { 
 	elseif attack.style == "ranged" or attack.zones then
 		return {}
 	elseif shape.kind == "circle" then
-		return { WarnShape.round(0, -travel - shape.ahead, shape.radius) }
+		return { WarnShape.round(shape.right or 0, -travel - shape.ahead, shape.radius) }
 	elseif shape.kind == "ring" then
 		return { WarnShape.round(0, -travel, shape.radius), WarnShape.round(0, -travel, shape.inner) }
 	elseif shape.kind == "strip" then
 		local out = {}
 		for _, angle in shape.angles or { 0 } do
-			table.insert(out, lane(shape.length, shape.half, angle + (shape.turn or 0) * ((blow or 1) - 1)))
+			local turn = angle + (shape.turn or 0) * ((blow or 1) - 1)
+			table.insert(out, lane(shape.length, shape.half, turn, shape.back))
 		end
 		return out
 	end
@@ -90,13 +99,13 @@ end
 
 -- the inside of the same attack
 function WarnShape.faces(attack: Mobs.Attack, travel: number, blow: number?): { Face }
-	local shape = attack.shape
+	local shape = shapeOf(attack, blow)
 	if attack.sweep then
 		return { { kind = "slab", angle = 0, length = travel + attack.sweep.radius * 0.9, half = attack.sweep.radius } }
 	elseif attack.style == "ranged" or attack.zones then
 		return {}
 	elseif shape.kind == "circle" then
-		return { { kind = "disc", x = 0, z = -travel - shape.ahead, radius = shape.radius } }
+		return { { kind = "disc", x = shape.right or 0, z = -travel - shape.ahead, radius = shape.radius } }
 	elseif shape.kind == "ring" then
 		return { { kind = "band", x = 0, z = -travel, inner = shape.inner, outer = shape.radius } }
 	end

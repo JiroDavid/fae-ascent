@@ -35,6 +35,20 @@ do
 	v.Parent = MaterialService
 end
 
+-- the city's own bark and cobbles (ids as in src/server/Map/VibeBuild.luau), which the lab does not build by itself.
+-- The bark borrows the planks' roughness map: moderation refused its own
+for _, spec in
+	{
+		{ "FA_bark", Enum.Material.Wood, 9.6, 121428084807014, 80870675598442, 78799864588528 },
+		{ "FA_cobble", Enum.Material.Cobblestone, 12.8, 128007284509832, 126863310189346, 92536451331079 },
+	} :: { { any } }
+do
+	local v = MaterialService:FindFirstChild(spec[1]) or Instance.new("MaterialVariant")
+	v.Name, v.BaseMaterial, v.StudsPerTile = spec[1], spec[2], spec[3]
+	v.ColorMap, v.NormalMap, v.RoughnessMap = id(spec[4]), id(spec[5]), id(spec[6])
+	v.Parent = MaterialService
+end
+
 assert(Data.model ~= 0, "no model id")
 local loaded = InsertService:LoadAsset(Data.model)
 local old = ServerStorage:FindFirstChild("RedrootKit")

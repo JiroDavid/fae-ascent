@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BossScene = require(Shared.Rules.BossScene)
 local CameraRules = require(Shared.Rules.CameraRules)
 local Shake = require(Shared.Rules.Shake)
 local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
@@ -53,7 +54,8 @@ end
 local LOCK_RATE, AIM_RATE, ZOOM_RATE, FIRST_RATE, TURN_RATE = 24, 24, 14, 20, 32
 -- the picture comes after the height of the body: how quickly, and how many studs it may be behind
 type Late = { rate: number, band: number }
-local CLIMB: Late, WALK: Late, FIGHT: Late = { rate = 17, band = 1.6 }, { rate = 22, band = 0.9 }, { rate = 45, band = 0.25 }
+local CLIMB: Late, WALK: Late, FIGHT: Late =
+	{ rate = 17, band = 1.6 }, { rate = 22, band = 0.9 }, { rate = 45, band = 0.25 }
 -- a fight goes on for this long after the last blow
 local FIGHTS = 2
 
@@ -92,13 +94,15 @@ end
 
 -- films a big move from a fixed place in the world and hands back. Whoever asks has chosen the place
 -- (Rules/FinisherShot); says no when a wall is between it and one of the points, or somebody wants a calm picture
-type Shot = { place: CFrame, left: number, length: number }
+type Shot = { place: CFrame, left: number, length: number, ease: number }
+-- seconds in which a filmed shot is reached, and left again, when nobody asks otherwise
+local EASE = 0.2
 local shot: Shot? = nil
 local filming = RaycastParams.new()
 filming.FilterType = Enum.RaycastFilterType.Exclude
 filming.RespectCanCollide = true
 
-function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, time: number): boolean
+function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, time: number, ease: number?): boolean
 	local char = Players.LocalPlayer.Character
 	if not char or ShoulderCamera.steady() then
 		return false
@@ -111,16 +115,27 @@ function ShoulderCamera.film(from: Vector3, look: Vector3, points: { Vector3 }, 
 			return false
 		end
 	end
-	shot = { place = CFrame.lookAt(from, look), left = time, length = time }
+	shot = { place = CFrame.lookAt(from, look), left = time, length = time, ease = ease or EASE }
 	return true
 end
 function ShoulderCamera.release()
 	if shot then
-		shot.left = math.min(shot.left, 0.2)
+		-- out from where it is, also when it has not arrived yet
+		shot.left = math.min(shot.left, shot.length - shot.left, shot.ease)
 	end
 end
--- seconds in which a filmed shot is reached, and left again
-local EASE = 0.2
+
+-- a boss to keep in the picture (client/BossScene): further back and higher. It lets go by itself when nobody asks again
+local boss = { back = 0, up = 0, at = nil :: BasePart?, till = 0 }
+function ShoulderCamera.boss(back: number, up: number, at: BasePart)
+	boss.back, boss.up, boss.at, boss.till = back, up, at, os.clock() + 0.5
+end
+
+-- a short way in along the look and back out again
+local pushTo, pushTill = 0, 0
+function ShoulderCamera.push(studs: number, seconds: number)
+	pushTo, pushTill = studs, os.clock() + seconds
+end
 
 local started = false
 function ShoulderCamera.start()
@@ -255,6 +270,7 @@ function ShoulderCamera.start()
 	local lowSpeed, lowRate, lowBand, fought = 0, WALK.rate, WALK.band, -math.huge
 	-- the picture over the body, how much of it is filmed, and whether Roblox faded the body at a wall
 	local late, filmed, faded = 0, 0, false
+	local raised, pushed, playerYaw, rested = 0, 0, 0, 0
 	local lastMouse, wasMotion = 0, "none"
 
 	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
@@ -286,7 +302,7 @@ function ShoulderCamera.start()
 		local owner = char:GetAttribute("BodyOwner")
 		local inside = zoomIndex == 0
 			and alive
-			and not (shot and shot.left > EASE)
+			and not (shot and shot.left > shot.ease)
 			and owner ~= "finisher"
 			and owner ~= "beaten"
 			and not ScreenClear.busy()
@@ -310,7 +326,11 @@ function ShoulderCamera.start()
 				end
 			end
 		end
-		more += (moreGoal - more) * CameraRules.follow(dt, 0.5)
+		local framed = if now < boss.till then boss.at else nil
+		more += ((if framed then math.max(moreGoal, boss.back) else moreGoal) - more) * CameraRules.follow(dt, 0.5)
+		raised += ((if framed then boss.up else 0) - raised) * CameraRules.follow(dt, 0.5)
+		local goIn = if steady or now >= pushTill then 0 else pushTo
+		pushed += (goIn - pushed) * math.min(1, dt * (if goIn > pushed then 14 else 6))
 		lifted += ((if steady then 0 else liftGoal) - lifted) * CameraRules.follow(dt, 0.4)
 		-- ease toward the chosen zoom stop; the engine's default replicates in late, so hold the limit
 		local stopDist = ZOOM_STEPS[math.max(zoomIndex, 1)]
@@ -325,13 +345,8 @@ function ShoulderCamera.start()
 		end
 		-- aiming needs the view on the crosshair, also when the lock is off
 		local tied = locked or aiming or first > 0
-		offset, offsetSpeed = CameraRules.spring(
-			offset,
-			offsetSpeed,
-			if locked or aiming then SHOULDER else Vector3.zero,
-			LOCK_RATE,
-			dt
-		)
+		offset, offsetSpeed =
+			CameraRules.spring(offset, offsetSpeed, if locked or aiming then SHOULDER else Vector3.zero, LOCK_RATE, dt)
 		local drift = ((player:GetAttribute("Rush") or 0) :: number) * 3.2 * (1 - aim)
 		local motion = (player:GetAttribute("Motion") or "none") :: string
 		local climbing = not CALM[motion] and motion ~= "fall" and motion ~= "rise"
@@ -354,6 +369,29 @@ function ShoulderCamera.start()
 				local turn = math.atan2(look:Cross(flat).Y, look:Dot(flat))
 				turn = math.clamp(turn, -math.rad(60) * dt, math.rad(60) * dt)
 				camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, turn, 0) * CFrame.new(-focus) * camera.CFrame
+			end
+		end
+		-- a boss at the side of a resting view is turned to, gently (Rules/BossScene)
+		local way = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+		if way.Magnitude > 0.05 then
+			local yaw = math.atan2(-way.X, -way.Z)
+			local moved = math.abs(CameraRules.turn(yaw, playerYaw))
+			rested = if moved > math.rad(0.15) then 0 else rested + dt
+			playerYaw = yaw
+			if framed and tied and not (steady or aiming or shot or first > 0 or char:GetAttribute("Attacking")) then
+				local to = (framed.Position - root.Position) * Vector3.new(1, 0, 1)
+				if to.Magnitude > 4 then
+					local off = math.atan2(way:Cross(to).Y, way:Dot(to))
+					local turn = BossScene.drift(off, rested, dt)
+					if turn ~= 0 then
+						local focus = camera.Focus.Position
+						camera.CFrame = CFrame.new(focus)
+							* CFrame.Angles(0, turn, 0)
+							* CFrame.new(-focus)
+							* camera.CFrame
+						playerYaw += turn
+					end
+				end
 			end
 		end
 		-- somebody big right at the lens: over his shoulder instead of through his head
@@ -380,6 +418,9 @@ function ShoulderCamera.start()
 		end
 		sunk += (sinkGoal - sunk) * CameraRules.follow(dt, 0.12)
 		camera.CFrame -= Vector3.new(0, sunk, 0)
+		-- before the wall check, so neither of the two can end up inside the scenery
+		local outside = (1 - first) * (1 - aim)
+		camera.CFrame += (Vector3.new(0, raised, 0) + camera.CFrame.LookVector * pushed) * outside
 		-- the shoulder offset is applied after the engine's own wall check, so check again from the head
 		local head = middle + Vector3.new(0, 1.6 - sinkGoal, 0)
 		local wanted = camera.CFrame.Position
@@ -454,7 +495,7 @@ function ShoulderCamera.start()
 			clean = camera.CFrame
 			camera.CFrame *= CFrame.Angles(math.rad(turned.X), math.rad(turned.Y), math.rad(turned.Z))
 			if film then
-				local x = math.clamp(math.min(film.left, film.length - film.left) / EASE, 0, 1)
+				local x = math.clamp(math.min(film.left, film.length - film.left) / film.ease, 0, 1)
 				filmed = x * x * (3 - 2 * x)
 				camera.CFrame = camera.CFrame:Lerp(film.place, filmed)
 			end

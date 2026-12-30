@@ -355,65 +355,125 @@ def layout():
     return out
 
 
-def backdrop(objs):
-    """outside the sample, for the renders only: the forest it sits in, so the horizon is not empty"""
-    r = random.Random(9)
-    col = bpy.data.collections.new("backdrop")
+def forest(objs):
+    """the forest of the lab (redroot_forest.py) out of the two kits, placed as the lab server places it, with its floor,
+    its light shafts and the lab's bare plain round everything. Returns the objects that are only air"""
+    import redroot_forest as F
+    import warden_kit as WK
+    import warden_leaves as WL
+    col = bpy.data.collections.new("forest")
     scene.collection.children.link(col)
-    far = K.Piece("far")
-    m = far.m("edge")
-    step, ext = 4, 200
-    n = 2 * ext // step
-
-    def height(x, y):
-        out = max(abs(x) - 30, abs(y) - 30, 0)
-        return -0.06 + K.smooth(2, 45, out) * (5.5 + 7 * noise.noise(Vector((x / 34, y / 34, 1.0)))) + K.smooth(0, 6, out) * 0.8 * noise.noise(Vector((x / 7, y / 7, 2.0)))
-
-    ids = [[m.vert((i * step - ext, j * step - ext, height(i * step - ext, j * step - ext) if j * step - ext > -60 else -0.06), (0.9, 0.88, 0.85)) for i in range(n + 1)] for j in range(n + 1)]
-    for j in range(n):
-        for i in range(n):
-            x, y = i * step - ext, j * step - ext
-            if x >= -30 and x + step <= 30 and y >= -30 and y + step <= 30:
+    wood = bpy.data.collections.new("wood")
+    scene.collection.children.link(wood)
+    built = WK.build_all()
+    mine = {n: K.realise(built[n], wood, MATS, ground=False) for n in F.WARDEN}
+    if "--crowns" in ARGS:
+        mine = WL.swap(built, mine, wood, MATS, material)
+    for group in mine.values():
+        for o in group.values():
+            o.hide_render = True
+    for name, X, Y, Z, yaw, size, tx, tz, layer in F.layout():
+        m = (Matrix.Translation((-X, Z, Y)) @ Matrix.Rotation(-tx, 4, "X") @ Matrix.Rotation(tz, 4, "Y")
+             @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(size, 4))
+        for key, o in (mine if name in F.WARDEN else objs)[name].items():
+            if layer > 1 and ("twigs" in key or "veins" in key):
                 continue
-            m.face([ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]], [((x + a) / 12, (y + b) / 12) for a, b in ((0, 0), (step, 0), (step, step), (0, step))])
-    K.realise(far, col, MATS, ao=False, ground=False)
-
-    def put(name, x, y, yaw, s):
-        for o in objs[name].values():
             c = o.copy()
-            c.matrix_world = Matrix.Translation((x, y, K.smooth(2, 45, max(abs(x) - 30, abs(y) - 30, 0)) * 3.5)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(s, 4)
+            c.hide_render = False
+            c.matrix_world = m
+            # as in the lab, only the first layer casts
+            c.visible_shadow = layer == 1 and not name.startswith("Grass")
             col.objects.link(c)
 
-    for i in range(95):
-        a = r.uniform(0, K.TAU)
-        d = r.uniform(48, 130)
-        x, y = math.cos(a) * d, math.sin(a) * d
-        if abs(x) < 30 and -48 < y < 0:
-            continue
-        name = r.choice(("DeadTreeA", "DeadTreeB")) if y > 5 else "SickTree"
-        if abs(x) < 26 and 20 < y < 90:
-            continue
-        put(name, x, y, to_heart(x, y), r.uniform(0.8, 1.7))
-    put("GreatMass", 58, 70, -0.9, 0.7)
-    put("RibArchLow", 26, 46, -0.4, 1.4)
-    put("RibArchLow", -42, 26, 1.2, 1.3)
-    for x, y in ((-30, 44), (26, 48), (38, 30), (-42, 32)):
-        put("MoundLarge", x, y, r.uniform(0, 6), r.uniform(1.3, 2.2))
-    for i in range(30):
-        x, y = r.uniform(-44, 44), r.uniform(30, 44)
-        put(r.choice(("TuftA", "RootKnot", "MoundSmall", "VeinRunB")), x, y, to_heart(x, y), r.uniform(0.9, 1.6))
-    for i in range(1500):
-        x, y = r.choice((-1, 1)) * r.uniform(30, 62), r.uniform(-55, 40)
-        if crust_in(x, y) < 0:
-            put(r.choice(("GrassA", "GrassB", "GrassC")), x, y, r.uniform(0, 6), r.uniform(0.9, 1.6))
-        elif i % 6 == 0:
-            put(r.choice(("RootKnot", "MoundSmall", "VeinRunB", "TuftA", "EggBed")), x, y, to_heart(x, y), r.uniform(0.6, 1.2))
-    for i in range(420):
-        x, y = r.uniform(-52, 52), r.uniform(-62, 0)
-        if abs(x) < 30 and -30 < y:
-            continue
-        if abs(x - path_x(y)) > 4:
-            put(r.choice(("GrassA", "GrassB", "GrassC")), x, y, r.uniform(0, 6), r.uniform(0.7, 1.3))
+    def plate(name, mat, points, z, tile):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([(x, y, z) for x, y in points], [], [list(range(len(points)))])
+        uv = me.uv_layers.new(name="UVMap")
+        for i, (x, y) in enumerate(points):
+            uv.data[i].uv = (x / tile, y / tile)
+        me.materials.append(mat)
+        col.objects.link(bpy.data.objects.new(name, me))
+
+    def box(cx, cz, sx, sz):
+        return [(-cx - sx / 2, cz - sz / 2), (-cx + sx / 2, cz - sz / 2), (-cx + sx / 2, cz + sz / 2), (-cx - sx / 2, cz + sz / 2)]
+
+    f = lambda kind: os.path.join(TEX, f"redroot_edge_{kind}.png")
+    loam = material("forest_floor", f("color"), f("normal"), f("rough"), tint=(214, 210, 204), vcol=False, spec=0.3)
+    leak = "--leak" in ARGS
+    plain = material("lab_plain", None, tint=(255, 0, 255) if leak else (118, 124, 112), emit=((255, 0, 255), 4.0) if leak else None, vcol=False)
+    plate("plain", plain, [(-900, -900), (900, -900), (900, 900), (-900, 900)], -0.04, 12)
+    if leak:
+        # beyond the last layer of the forest its floor is as bare as the plain: only the ground inside counts as forest
+        ring = []
+        for k in range(96):
+            a = k / 96 * math.tau
+            d = 90 / F.square(math.cos(a), math.sin(a))
+            ring.append((-math.cos(a) * d, math.sin(a) * d))
+        plate("floor", loam, ring[::-1], -0.02, 12)
+        return []
+    gx, gz, sx, sz = F.GROUND
+    plate("floor", loam, box(gx, gz, sx, sz), -0.02, 12)
+    air = []
+    for X, Y, Z, sx, sy, sz in F.MIST:
+        o = haze((-X, Z, Y), (sx, sz, sy + 4), 0.03, (150, 176, 188))
+        o.name = "haze"
+        air.append(o)
+    for x0, y0, z0, x1, y1, z1, top, foot in F.SHAFTS:
+        a, b = Vector((-x0, z0, y0)), Vector((-x1, z1, y1))
+        bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=foot / 2, radius2=top / 2, depth=(a - b).length)
+        o = bpy.context.object
+        o.location = (a + b) / 2
+        o.rotation_euler = (a - b).to_track_quat("Z", "Y").to_euler()
+        m = bpy.data.materials.new("shaft")
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        glow = nt.nodes.new("ShaderNodeEmission")
+        glow.inputs["Color"].default_value = (0.42, 0.6, 0.68, 1)
+        glow.inputs["Strength"].default_value = 0.012
+        nt.links.new(glow.outputs[0], out.inputs["Volume"])
+        o.data.materials.append(m)
+        o.name = "haze"
+        air.append(o)
+    return air
+
+
+def leak_test(name):
+    """how much of the view at eye height is bare plain or open sky: full turns from points on the walk, sky painted
+    green and the plain magenta, a band from 4 degrees below the eye to 4 above"""
+    import redroot_forest as F
+    w = bpy.data.worlds.new("flat")
+    scene.world = w
+    w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (0, 1, 0, 1)
+    bg.inputs["Strength"].default_value = 4.0
+    cam = bpy.data.cameras.new("pano")
+    cam.type = "PANO"
+    cam.panorama_type = "EQUIRECTANGULAR"
+    cam.latitude_min, cam.latitude_max = math.radians(-4), math.radians(4)
+    o = bpy.data.objects.new("pano", cam)
+    scene.collection.objects.link(o)
+    scene.camera = o
+    o.rotation_euler = (math.radians(90), 0, 0)
+    spots = [(-18, -68), (-6, -55), (2, -45), (2, -34), (0, -14), (6, 2), (-10, -12)] + [(x, z) for _, x, z in F.GLADES]
+    scene.view_settings.view_transform = "Standard"
+    paths = []
+    for i, (X, Z) in enumerate(spots):
+        o.location = (-X, Z, 5.0)
+        scene.render.resolution_x, scene.render.resolution_y = 1440, 32
+        path = os.path.join(OUT, f"leak_{i}.png")
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(path, check_existing=False)
+        px = list(im.pixels)
+        n = len(px) // 4
+        sky = sum(1 for k in range(n) if px[4 * k + 1] > 0.8 and px[4 * k] < 0.4 and px[4 * k + 2] < 0.4)
+        bare = sum(1 for k in range(n) if px[4 * k] > 0.8 and px[4 * k + 2] > 0.8 and px[4 * k + 1] < 0.4)
+        bpy.data.images.remove(im)
+        os.remove(path)
+        print(f"mob leak at ({X}, {Z}): plain {100 * bare / n:.1f} %, sky {100 * sky / n:.1f} %")
 
 
 def figure(x, y, yaw):
@@ -564,9 +624,9 @@ def light_scene(night):
             x, y = r.gauss(1, 9), r.gauss(14, 10)
             orb("ember", (x, y, abs(r.gauss(2, 7)) + 0.6), r.uniform(0.025, 0.07), (255, 150, 96), 4.0)
     else:
-        lamp("SUN", 4.6, (255, 230, 196), direction=(0.55, 0.45, -0.7), size=0.03)
-        lamp("SUN", 1.0, (170, 196, 236), direction=(-0.6, 0.5, -0.45), size=0.4)
-        lamp("SUN", 2.2, (255, 196, 180), direction=(-0.25, -0.8, -0.45), size=0.2)
+        lamp("SUN", 3.6, (226, 232, 214), direction=(0.45, 0.35, -0.75), size=0.05)
+        lamp("SUN", 1.6, (160, 190, 214), direction=(-0.6, 0.5, -0.5), size=0.5)
+        lamp("SUN", 1.4, (190, 200, 196), direction=(-0.2, -0.75, -0.55), size=0.3)
     for x, y, z, colour, day, dark, reach in LIGHTS:
         power = dark * 0.65 if night else day
         if power:
@@ -781,10 +841,7 @@ def main():
             c.hide_render = False
             c.matrix_world = m
             show.objects.link(c)
-    backdrop_objs = {n: g for n, g in objs.items()}
-    backdrop(backdrop_objs)
-    for o in bpy.data.collections["backdrop"].objects:
-        o.hide_render = False
+    wisps = forest(objs)
     figure(path_x(-26) - 3.4, -27.5, 0.0)
     total = sum(sum(K.tris(o) for o in objs[p[0]].values()) for p in placed)
     by = {}
@@ -794,6 +851,14 @@ def main():
     print(f"mob placed {len(placed)} pieces, {total} triangles; kit {sum(K.tris(o) for g in objs.values() for o in g.values())}")
 
     os.makedirs(REVIEW, exist_ok=True)
+    if "--leak" in ARGS:
+        scene.cycles.samples = 8
+        light_scene(False)
+        camera((0.0, 0.0, 5.0), (0.0, 1.0, 5.0), fov=60)
+        render(os.path.join(OUT, "leak_warm.png"), 8, 64, 32)
+        os.remove(os.path.join(OUT, "leak_warm.png"))
+        leak_test("")
+        return
     name = arg("--out", "sample")
     samples = int(arg("--samples", "48"))
     day = [v for v in arg("--views", "eye").split(",") if v]
@@ -809,7 +874,7 @@ def main():
         for v in views:
             view = VIEWS[v]
             camera(**view)
-            for a in air:
+            for a in air + wisps:
                 a.hide_render = v in ("top", "far")
             render(os.path.join(REVIEW, f"{name}_{v}_{'night' if is_night else 'day'}.png"), samples, *((900, 900) if v == "top" else (1280, 720)))
             print(f"sheet {name} {v} {'night' if is_night else 'day'}")
@@ -818,12 +883,14 @@ def main():
 
     if "--export" in ARGS:
         kept_ids()
-        for c in ("show", "backdrop"):
+        for c in ("show", "forest", "wood"):
             bpy.context.view_layer.layer_collection.children[c].exclude = True
         for g in objs.values():
             for o in g.values():
                 o.hide_render = False
         export(pieces, objs, placed)
+        import redroot_forest
+        redroot_forest.write()
 
 
 main()

@@ -364,12 +364,8 @@ local function bead(from: Vector3, to: Vector3, size: number, time: number)
 	if way.Magnitude < 0.1 then
 		return
 	end
-	local lie = CFrame.lookAt(from, to) * CFrame.Angles(rad(-90), 0, 0)
-	local p = Fx.mesh("fx_drop", lie, v3(size, size * 1.6, size), if math.random() < 0.4 then FOAM else MAIN, GLASS)
-	if p then
-		p.Transparency = 0.15
-		Fx.morph(p, "fx_drop", lie + way, v3(size * 0.3, size, size * 0.3), time)
-	end
+	local colour = if math.random() < 0.4 then FOAM else MAIN
+	Fx.fling(CFrame.lookAt(from, to), "drop", colour, 1, way.Magnitude, size * 1.6, 0, time)
 end
 
 -- water that stands up where something struck: a glint for a blink, tongues of uneven height leaning out of it, drops
@@ -377,24 +373,7 @@ end
 local function splash(c: Context, at: CFrame, wide: number, tall: number, lean: Vector3?)
 	Fx.burstStar(at.Position + UP * 0.6, wide * 0.9, FOAM, 0.08)
 	local over = lean or Vector3.zero
-	local n = few(c, math.clamp(math.ceil(wide * 1.4), 4, 9))
-	for i = 1, n do
-		local out = CFrame.Angles(0, (i + between(-0.35, 0.35)) * TAU / n, 0).LookVector
-		local way = (UP * between(1.1, 2.2) + out * between(0.5, 1.1) + over * 0.8).Unit
-		local side = way:Cross(out)
-		local stand = CFrame.fromMatrix(at.Position + out * wide * between(0.12, 0.26), side.Unit, way)
-		local high, thick = tall * between(0.45, 1) / 1.6, wide * between(0.1, 0.18)
-		flow(
-			"fx_drop",
-			if i % 3 == 0 then FOAM elseif i % 3 == 1 then MAIN else DEEP,
-			0.2,
-			stand,
-			v3(thick, high * 0.2, thick),
-			stand * CFrame.new(0, high * 0.35, 0),
-			v3(thick * 0.55, high, thick * 0.55),
-			between(0.3, 0.46)
-		)
-	end
+	Fx.splash(at.Position + over * 0.4, MAIN:Lerp(FOAM, 0.35), math.max(wide, tall) * 0.9, 0.42 / c.speed)
 	local anchor = hidden(CFrame.lookAlong(at.Position + UP * 0.4, (UP * 1.3 + over).Unit))
 	emitter(anchor, dropLook(16 + tall * 5, 38, 0.6 + wide * 0.05)):Emit(few(c, math.ceil(6 + wide * 2.4)))
 	local white = emitter(anchor, foamLook(wide * 0.42, 9 + tall, 65, 0.6))
@@ -909,9 +888,7 @@ function undra.shell(c: Context)
 		local foot = ground(c, c.hand("right").Position)
 		splash(c, foot, 3.6, 3)
 		light(c, foot.Position + UP * 2, 12, 0.28)
-		local film = Fx.neon(Vector3.one * 2, foot, MAIN, Enum.PartType.Ball)
-		film.Material, film.Transparency = Enum.Material.ForceField, 0.1
-		Fx.fade(film, 0.85, { CFrame = CFrame.new(land.centre), Size = Vector3.one * r * 2 })
+		Fx.shockDecal(land.centre, MAIN, r, 0.6 / c.speed)
 		-- both arms are thrown open: water leaves the palm as well
 		local palm = c.hand("left").Position
 		local away = v3(palm.X - c.cf.X, 0, palm.Z - c.cf.Z)
@@ -1531,10 +1508,7 @@ function undra.air2(c: Context)
 		light(c, at.Position + UP * 2, 12, 0.24)
 		-- the ground gives under it and the water stands in the split
 		local split = at * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, between(-0.3, 0.3), 0)
-		local crack = Fx.mesh("fx_crack", split, v3(1.5, 1, 1.9), WET, Enum.Material.SmoothPlastic)
-		if crack then
-			Fx.fade(crack, 0.5, {}, 0.7)
-		end
+		Fx.crackMark(split, 5, 4, WET, 0.8 / c.speed)
 		wet(at, 8, 1.3)
 		local n = few(c, 9)
 		for i = 1, n do

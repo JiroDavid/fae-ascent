@@ -52,10 +52,6 @@ local function some(c: Context, count: number): number
 	return if c.mine then count else math.ceil(count * 0.55)
 end
 
-local function finish(colour: Color3): Enum.Material?
-	return if colour == INK or colour == DUSK then MATTE else nil
-end
-
 local function towards(from: Vector3, to: Vector3): CFrame
 	local steep = math.abs((to - from).Unit.Y) > 0.98
 	return CFrame.lookAt(from, to, if steep then Vector3.xAxis else Vector3.yAxis)
@@ -67,15 +63,9 @@ local function sliver(from: Vector3, to: Vector3, length: number, width: number,
 	if way.Magnitude < 0.05 then
 		return
 	end
-	local look = towards(from, to)
-	local scale = Vector3.new(width, length / 1.4, width)
-	local shard = Fx.mesh("fx_shard", look * LAY, scale, colour, finish(colour))
-	if shard then
-		Fx.morph(shard, "fx_shard", (look + way) * LAY, scale * Vector3.new(0.2, 0.7, 0.2), time)
-	else
-		local p = Fx.neon(Vector3.new(0.14 * width, 0.14 * width, length), look, colour)
-		Fx.fade(p, time, { CFrame = look + way, Size = Vector3.new(0.03, 0.03, length) })
-	end
+	local half = way.Unit * length / 2
+	local mid = from + way * 0.6
+	Fx.line(mid - half, mid + half, width * 0.45, colour, time)
 end
 
 ---------------------------------------------------------------- where he really is
@@ -353,25 +343,8 @@ end
 
 -- the ground split open: black, and lit inside for a moment
 local function crack(at: CFrame, long: number, wide: number, stay: number)
-	for layer = 1, 2 do
-		local flat = at * CFrame.new(0, 0.05 + layer * 0.03, 0)
-		local share = if layer == 1 then 1 else 0.55
-		local small = Vector3.new(wide * 0.25 * share, 1, long * 0.15)
-		local p =
-			Fx.mesh("fx_crack", flat, small, if layer == 1 then INK else EDGE, finish(if layer == 1 then INK else EDGE))
-		if p then
-			local cf, size = Fx.fit("fx_crack", flat, Vector3.new(wide * 0.5 * share, 1, long * 0.5 * share))
-			local speed = pace()
-			TweenService:Create(p, TweenInfo.new(0.12 / speed, Enum.EasingStyle.Quart), { CFrame = cf, Size = size })
-				:Play()
-			local wait = if layer == 1 then stay else stay * 0.3
-			task.delay((0.13 + wait) / speed, function()
-				if p.Parent then
-					Fx.fade(p, 0.3, {})
-				end
-			end)
-		end
-	end
+	Fx.crackMark(at, long * 0.6, wide * 0.6, INK, stay)
+	Fx.crackMark(at * CFrame.new(0, 0.04, 0), long * 0.4, wide * 0.4, EDGE, stay * 0.3)
 end
 
 -- a tooth of black stone. It stands for a moment and goes back into the ground
@@ -447,12 +420,10 @@ local BLOCKS: { [string]: Vector3 } = {
 
 -- his own shape in ink, coming apart: on this frame of the clip, standing at root
 local function ghost(c: Context, root: CFrame, frame: number, drift: Vector3, time: number, clear: number)
+	-- ink smoke in the shape he left, one puff to a part: copies of the blocks read as boxes
 	local function piece(size: Vector3, at: CFrame)
-		local shade = Fx.neon(size * 0.98, at, INK)
-		shade.Material, shade.Transparency = MATTE, clear
-		local tilt = CFrame.Angles(between(-0.3, 0.3), between(-0.3, 0.3), between(-0.3, 0.3))
-		local goal = { CFrame = at * tilt + drift * between(0.7, 1.3), Size = size * between(0.3, 0.5), Color = DUSK }
-		Fx.fade(shade, time * between(0.8, 1), goal)
+		local high = math.max(size.X, size.Y, size.Z)
+		Fx.smokeAt(at.Position + drift * between(0.2, 0.5), INK:Lerp(DUSK, clear), high * 0.9 + 0.3, time)
 	end
 	local name = six(c)
 	if name then
@@ -843,8 +814,8 @@ end
 
 -- the bomb at the end of the raised fist, already leaking, until it is thrown
 function umbral.bomb(c: Context)
-	local ball = Fx.neon(Vector3.one * 0.4, c.hand(), INK, Enum.PartType.Ball)
-	ball.Material = MATTE
+	local ball = Fx.neon(Vector3.one * 0.4, c.hand(), INK)
+	Fx.soft(ball, EDGE, 0.9)
 	local leak = Instance.new("ParticleEmitter")
 	leak.Texture, leak.Color = Fx.TEX.wisp, ColorSequence.new(EDGE, DUSK)
 	leak.LightEmission, leak.LightInfluence = 0.2, 0
@@ -1146,18 +1117,14 @@ end
 function umbral.air1(c: Context)
 	local right = c.index == 1
 	local hit = if right then 10 else 17
-	blow(
-		c,
-		{
-			side = if right then "right" else "left",
-			first = hit - 2.5,
-			hit = hit,
-			last = hit + 2.5,
-			out = 1,
-			slivers = 4,
-		},
-		{ cf = chest(c) * CFrame.new(0, 0.3, -1.2), radius = 5.4, tilt = if right then 28 else -24, way = 1 }
-	)
+	blow(c, {
+		side = if right then "right" else "left",
+		first = hit - 2.5,
+		hit = hit,
+		last = hit + 2.5,
+		out = 1,
+		slivers = 4,
+	}, { cf = chest(c) * CFrame.new(0, 0.3, -1.2), radius = 5.4, tilt = if right then 28 else -24, way = 1 })
 end
 
 -- the fall that ends on the ground: both blades shut like shears, and the ground opens along the same cross

@@ -19,6 +19,8 @@ type Patch = {
 	burst: number,
 	til: number,
 	thorns: { BasePart }?,
+	-- nothing comes out of the ground: arrows fall on it
+	bare: boolean?,
 }
 type Wave = {
 	source: number,
@@ -42,7 +44,7 @@ local QUIET = 1.8
 
 local function onHazard(kind: string, source: number, ...: any)
 	if kind == "patch" then
-		local places: { Vector3 }, radius: number, from: number, burst: number, stay: number = ...
+		local places: { Vector3 }, radius: number, from: number, burst: number, stay: number, bare: boolean? = ...
 		for _, at in places do
 			local mark = GroundMark.new(
 				holder,
@@ -58,6 +60,7 @@ local function onHazard(kind: string, source: number, ...: any)
 				burst = burst,
 				til = burst + math.max(stay, 0.35),
 				thorns = nil,
+				bare = bare,
 			})
 		end
 	elseif kind == "wave" then
@@ -128,7 +131,11 @@ function MobHazard.step(now: number)
 			continue
 		end
 		if now >= patch.burst and not patch.thorns then
-			sprout(patch)
+			if patch.bare then
+				patch.thorns = {}
+			else
+				sprout(patch)
+			end
 		end
 		local share = math.clamp((now - patch.from) / math.max(patch.burst - patch.from, 0.01), 0, 1)
 		local shown = math.clamp((now - patch.from) / 0.12, 0, 1) * (if patch.thorns then 0.6 else 1)

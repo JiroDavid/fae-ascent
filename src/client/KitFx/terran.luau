@@ -200,33 +200,6 @@ local function grit(c: Who, at: CFrame, count: number, speed: number, spread: nu
 	Debris:AddItem(anchor, 0.6 / c.speed)
 end
 
--- pieces of stone that are thrown, tumble, fall and shrink away at the very end. One connection moves the whole lot
-type Chip = { part: BasePart, from: CFrame, to: Vector3, high: number, spin: Vector3, time: number }
-local function throw(c: Who, list: { Chip })
-	local began = os.clock()
-	local move: RBXScriptConnection
-	move = RunService.PreRender:Connect(function()
-		local live = false
-		for _, chip in list do
-			local t = (os.clock() - began) * c.speed / chip.time
-			if t >= 1 then
-				chip.part.Transparency = 1
-				continue
-			end
-			live = true
-			local at = chip.from.Position:Lerp(chip.to, t) + UP * 4 * chip.high * t * (1 - t)
-			chip.part.CFrame = CFrame.new(at) * chip.from.Rotation * CFrame.fromAxisAngle(chip.spin, t * 9)
-			chip.part.Transparency = math.max(0, (t - 0.8) * 5)
-		end
-		if not live then
-			move:Disconnect()
-			for _, chip in list do
-				chip.part:Destroy()
-			end
-		end
-	end)
-end
-
 -- a broken piece: no two are as wide, as thick or as pointed
 local function chunk(size: number, cf: CFrame, i: number): BasePart
 	local colour = TONES[i % #TONES + 1]
@@ -248,45 +221,31 @@ local function chunk(size: number, cf: CFrame, i: number): BasePart
 	return p or block(Vector3.new(1, 0.5, 0.8) * size, cf, colour)
 end
 
-local function spin(): Vector3
-	return Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit
-end
-
 -- pieces out of a stroke: at looks the way they go
 local function chips(c: Who, at: CFrame, count: number, far: number, size: number, spread: number)
-	local list = {}
-	for i = 1, many(c, count) do
-		local way = at * CFrame.Angles(rad(between(-spread, spread)), rad(between(-spread, spread)), 0)
-		local to = (way * CFrame.new(0, 0, -far * between(0.45, 1))).Position
-		local from = way * CFrame.Angles(between(-3, 3), between(-3, 3), 0)
-		table.insert(list, {
-			part = chunk(size * between(0.4, 1.1), from, i),
-			from = from,
-			to = to - UP * between(0.5, 2),
-			high = between(0.3, 1),
-			spin = spin(),
-			time = between(0.32, 0.55),
-		})
-	end
-	throw(c, list)
+	local n = many(c, count)
+	local half = math.ceil(n / 2)
+	Fx.fling(at, "chip", TONES[1], half, far, size * 1.2, math.min(spread, 80), 0.5)
+	Fx.fling(at, "chip", TONES[2], n - half, far * 0.75, size * 0.85, math.min(spread, 80), 0.45)
 end
 
 -- lumps thrown out of the ground all round a point
 local function lumps(c: Who, floor: CFrame, count: number, from: number, out: number, size: number, high: number)
-	local list, n = {}, many(c, count)
+	local n = many(c, count)
 	for i = 1, n do
 		local turn = floor * CFrame.Angles(0, (i + between(-0.4, 0.4)) * 6.28 / n, 0)
-		local start = turn * CFrame.new(0, 0, -from)
-		table.insert(list, {
-			part = chunk(size * between(0.8, 2.1), start, i),
-			from = start,
-			to = (turn * CFrame.new(0, 0, -from - out * between(0.5, 1.1))).Position,
-			high = high * between(0.45, 1),
-			spin = spin(),
-			time = between(0.5, 0.8),
-		})
+		local rise = math.atan2(high * 2, math.max(out, 1))
+		Fx.fling(
+			turn * CFrame.new(0, 0.3, -from) * CFrame.Angles(rise, 0, 0),
+			"chip",
+			TONES[i % #TONES + 1],
+			2,
+			math.max(out, high),
+			size * 1.3,
+			18,
+			0.65
+		)
 	end
-	throw(c, list)
 end
 
 -- a part that comes out of the ground, stands, and goes back in. up is where it ends, down how far below it starts
@@ -365,21 +324,10 @@ end
 -- round them. wide is how far they reach, or by how much for every side
 local function crack(c: Context, at: CFrame, wide: number | Vector3, stay: number)
 	local scale = if type(wide) == "number" then Vector3.new(wide, 1, wide) else wide
-	local far = math.max(scale.X, scale.Z)
 	Fx.scorch(at.Position, (scale.X + scale.Z) * 0.8, UMBER, stay + 0.5)
 	local turned = if type(wide) == "number" then at * CFrame.Angles(0, between(0, 6.28), 0) else at
-	for i, look in { { UMBER, 0.07, 1, stay }, { EDGE, 0.11, 0.6, 0.05 } } :: { { any } } do
-		local cf = turned * CFrame.new(0, look[2], 0)
-		local small = Vector3.new(scale.X * 0.3, 1, scale.Z * 0.3) * look[3]
-		local p = Fx.mesh("fx_crack", cf, small, look[1], if i == 1 then Enum.Material.SmoothPlastic else nil)
-		if p then
-			p.Transparency = if i == 1 then 0.1 else 0.25
-			local goal, size = Fx.fit("fx_crack", cf, Vector3.new(scale.X * look[3], 1, scale.Z * look[3]))
-			local time = (0.05 + far * 0.006) / c.speed
-			TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad), { CFrame = goal, Size = size }):Play()
-			Fx.fade(p, if i == 1 then 0.6 else 0.3, {}, look[4])
-		end
-	end
+	Fx.crackMark(turned, scale.Z, scale.X, UMBER, stay / c.speed)
+	Fx.crackMark(turned * CFrame.new(0, 0.04, 0), scale.Z * 0.6, scale.X * 0.6, EDGE, 0.05)
 end
 
 -- the push of a blow running out over the floor to where it still hits: a thin brushed line with dust behind it
@@ -481,24 +429,7 @@ function terran.delve(c: Context)
 	local far = 1 + c.reach
 	local line = CFrame.lookAt(spot(c, 1.05, -0.8, -9.2), spot(c, 1.15, -0.7, -13))
 	flash(c, line.Position, 3.2)
-	for i = 1, many(c, 5) do
-		local lies = line
-			* CFrame.Angles(0, 0, i * 1.9)
-			* CFrame.new(0, between(0.1, 0.4), between(-0.4, 0.6))
-			* CFrame.Angles(rad(between(-88, -78)), 0, 0)
-		local long = between(0.9, 1.7)
-		local p = Fx.mesh(
-			"fx_shard",
-			lies,
-			Vector3.new(between(0.5, 0.9), long, between(0.4, 0.8)),
-			TONES[i % #TONES + 1],
-			SLATE
-		)
-		if p then
-			local way = (lies.UpVector + line.LookVector * 1.5).Unit
-			Fx.fade(p, 0.26, { CFrame = p.CFrame + way * between(2, 3.6) * far, Size = p.Size * 0.5 })
-		end
-	end
+	Fx.fling(line, "splinter", TONES[1], many(c, 5), 3 * far, 1.5, 24, 0.3)
 	grit(c, line, 18, 66 * far, 9)
 	puffs(c, line, 5, { size = 1, speed = 38 * far, spread = 9, life = 0.45 })
 	-- what it pushes aside opens round the point
@@ -792,16 +723,7 @@ function terran.furrow(c: Context)
 			end
 			local along = CFrame.lookAlong((at + last) / 2, gone)
 			Fx.scorch(along.Position, 1.9, UMBER, 0.9)
-			local groove = Fx.mesh(
-				"fx_crack",
-				along * CFrame.new(0, 0.08, 0),
-				Vector3.new(0.7, 1, gone.Magnitude * 0.6 + 0.4),
-				UMBER,
-				Enum.Material.SmoothPlastic
-			)
-			if groove then
-				Fx.fade(groove, 0.5, {}, 0.6)
-			end
+			Fx.crackMark(along, gone.Magnitude * 1.2 + 0.8, 1.6, UMBER, 0.9 / c.speed)
 			chips(c, CFrame.lookAlong(at, gone) * CFrame.Angles(rad(50), 0, 0), 2, 2.8, 0.55, 32)
 			puffs(c, CFrame.lookAlong(at + UP * 0.3, gone) * CFrame.Angles(rad(40), 0, 0), 2, {
 				size = 0.8,
@@ -1130,18 +1052,8 @@ function terran.mountain(c: Context)
 	-- and stone closes over him, the shield of the kit: pieces that snap to his sides and are gone, never above his belt
 	for i = 1, many(c, 6) do
 		local turn = c.cf.Rotation * CFrame.Angles(0, i * 6.28 / many(c, 6) + 0.5, 0) + c.floor
-		local tall = between(1.8, 2.8)
-		local p = Fx.mesh(
-			"fx_boulder",
-			turn * CFrame.new(0, tall * 0.4, -4.6),
-			Vector3.new(0.9, tall * 0.62, 0.4),
-			TONES[i % 3 + 1],
-			SLATE
-		)
-		if p then
-			p.Transparency = 0.15
-			Fx.fade(p, 0.42, { CFrame = p.CFrame + turn.LookVector * -2.2, Size = p.Size * 0.8 }, 0.05)
-		end
+		local root = turn * CFrame.new(0, 0.2, -4.6) * CFrame.Angles(rad(70), math.pi, 0)
+		Fx.fling(root, "chip", TONES[i % 3 + 1], 3, 2.5, 1, 20, 0.42)
 	end
 end
 

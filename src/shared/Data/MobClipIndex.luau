@@ -1,6 +1,7 @@
 --!strict
 -- the clips of every enemy, decoded the first time one is asked for. Which clip fits a moment: Rules/MobClip.luau
 local MobClip = require("../Rules/MobClip")
+local MobKinds = require("./MobKinds")
 
 local raw: { [string]: { [string]: MobClip.Raw } } = {
 	slime = require("./MobClips/slime") :: any,
@@ -13,6 +14,28 @@ local raw: { [string]: { [string]: MobClip.Raw } } = {
 	bandit = require("./MobClips/bandit") :: any,
 	thorn_golem = require("./MobClips/thorn_golem") :: any,
 }
+
+local function soft(path: string): any
+	local ok, got = pcall(function()
+		return (require :: any)(path)
+	end)
+	return if ok then got else nil
+end
+
+for _, kind in MobKinds do
+	-- its first file brings the others with it. While that one is missing, whatever parts there are do
+	local clips = soft(`./MobClips/{kind}`)
+	if not clips then
+		clips = {}
+		for i = 2, 9 do
+			for name, clip in soft(`./MobClips/{kind}_{i}`) or {} do
+				clips[name] = clip
+			end
+		end
+	end
+	raw[kind] = clips
+end
+
 local decoded: { [MobClip.Raw]: MobClip.Clip } = {}
 
 local MobClipIndex = { raw = raw }

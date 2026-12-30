@@ -218,43 +218,14 @@ local function light(c: Context, at: Vector3, colour: Color3, range: number, tim
 end
 
 -- the ring of an anvil: a thin bright line that runs out over the floor, a steel one behind it
-local function ring(c: Context, at: CFrame, size: number, time: number, colour: Color3?)
+local function ring(_: Context, at: CFrame, size: number, time: number, colour: Color3?)
 	local flat = at * CFrame.new(0, 0.15, 0)
 	Fx.wave(flat.Position, size * 0.95, colour and IRON or HOT, colour or SPARK, WHITE, time)
-	shape(
-		c,
-		"fx2_shockring",
-		flat,
-		Vector3.new(size * 0.15, 1.4, size * 0.15),
-		flat,
-		Vector3.new(size * 0.72, 0.2, size * 0.72),
-		time * 1.2,
-		{ colour = IRON, clear = 0.5, material = METAL }
-	)
 end
 
 local function crack(c: Context, at: CFrame, long: number, wide: number, stay: number)
-	local flat = at * CFrame.new(0, 0.07, 0)
-	shape(c, "fx_crack", flat, Vector3.new(wide * 0.5, 1, long * 0.3), flat, Vector3.new(wide, 1, long), 0.4, {
-		colour = rgb(44, 46, 52),
-		material = SLATE,
-		wait = stay,
-	})
-	local over = flat * CFrame.new(0, 0.05, 0)
-	shape(
-		c,
-		"fx_crack",
-		over,
-		Vector3.new(wide * 0.3, 1, long * 0.2),
-		over,
-		Vector3.new(wide * 0.5, 1, long * 0.85),
-		0.35,
-		{
-			colour = HOT,
-			clear = if long > 5 then 0.85 else 0.25,
-			wait = stay * 0.25,
-		}
-	)
+	Fx.crackMark(at, long, wide, rgb(44, 46, 52), stay / c.speed)
+	Fx.crackMark(at * CFrame.new(0, 0.04, 0), long * 0.6, wide * 0.6, HOT, stay * 0.25 / c.speed)
 end
 
 -- something heavy thrown up in a curve that tumbles down again: gears, stones, spent shells
@@ -268,23 +239,18 @@ local function toss(
 	colour: Color3,
 	time: number
 )
-	local p = Fx.mesh(name, from, size, colour, if colour == IRON and name == "fx_boulder" then SLATE else METAL)
-	if not p then
-		return
-	end
-	local spin = Vector3.new(between(-1, 1), between(-1, 1), between(-1, 1)).Unit
-	local turn = between(7, 13)
-	Debris:AddItem(p, time / c.speed + 0.3)
-	follow(c, time, function(t)
-		local u = t / time
-		p:PivotTo(
-			(from.Rotation + from.Position + way * u + UP * (4 * high * u * (1 - u)))
-				* CFrame.fromAxisAngle(spin, t * turn)
-		)
-		p.Transparency = math.max(0, (u - 0.8) * 5)
-	end, function()
-		p:Destroy()
-	end)
+	local big = if type(size) == "number" then size else math.max(size.X, size.Y, size.Z)
+	local out = way + UP * high * 2
+	Fx.fling(
+		CFrame.lookAlong(from.Position, if out.Magnitude > 0.1 then out.Unit else UP),
+		if name == "fx_shard" or name == "fx_gear" then "splinter" else "chip",
+		colour,
+		1,
+		out.Magnitude * 0.8,
+		math.clamp(big, 0.4, 1.4),
+		10,
+		time / c.speed
+	)
 end
 
 local function gears(c: Context, at: CFrame, count: number, far: number, high: number, size: number)
@@ -370,11 +336,7 @@ end
 
 -- the hammer on the floor: a flat star, the ring, sparks that fly low to all sides and high in the middle
 local function clang(c: Context, at: CFrame, size: number)
-	local flat = at * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, between(0, 6), 0)
-	shape(c, "fx2_starburst", flat, Vector3.new(size * 0.3, 0.8, size * 0.3), flat, Vector3.new(size, 0.3, size), 0.2, {
-		colour = WHITE,
-		clear = 0.3,
-	})
+	Fx.contact(at.Position + UP * 0.6, SPARK, size * 0.8)
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(28), 0, 0), math.floor(size * 7), 26 + size * 7, 75)
 	light(c, at.Position + UP, SPARK, 6 + size * 2, 0.25)
 end
@@ -387,21 +349,7 @@ function forgekin.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local way = if flat.Magnitude > 0.1 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
 	local near = way * CFrame.new(0, 0.3, 1.2)
 	local size = if heavy then 1.5 else 1
-	local face = near * CFrame.Angles(rad(90), 0, 0)
-	for i, layer in { { SILVER, 2.1, 0.24 }, { SPARK, 1.3, 0.16 } } :: { { any } } do
-		local p = Fx.mesh("fx2_starburst", face * CFrame.Angles(0, i * 0.6, 0), 0.4 * size, layer[1])
-		if p then
-			p.Transparency = 0.1
-			local big = layer[2] * size
-			Fx.morph(
-				p,
-				"fx2_starburst",
-				face * CFrame.Angles(0, i * 0.6 + 0.3, 0),
-				Vector3.new(big, 0.4, big),
-				layer[3]
-			)
-		end
-	end
+	Fx.contact(near.Position, SPARK, 3.4 * size)
 	local anchor = Fx.neon(Vector3.one * 0.2, near * CFrame.Angles(rad(20), 0, 0), SPARK)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
@@ -621,17 +569,8 @@ function forgekin.kicker(c: Context)
 		sweep(c, cf * CFrame.new(0, -1, 0) * CFrame.Angles(0, rad(12), 0), 6.6, 2, 0.3, HOT)
 	end)
 	local hit = c.cf * CFrame.new(-2, 0.2, -6)
+	Fx.contact(hit.Position, SPARK, 3.2)
 	local face = hit * CFrame.Angles(rad(90), 0, 0)
-	shape(
-		c,
-		"fx2_starburst",
-		face,
-		0.8,
-		face * CFrame.Angles(0, 0.5, 0),
-		Vector3.new(3.2, 0.5, 3.2),
-		0.24,
-		{ colour = WHITE, clear = 0.35 }
-	)
 	Fx.halo(face * CFrame.new(0, -1.5, 0), 2.8, 0.7, SPARK, 0.36, 0.3)
 	grind(c, hit * CFrame.Angles(rad(14), rad(50), 0), 44, 78, 26, 1.3)
 	ring(c, ground(c, 0, -5), 10 * (1 + c.reach), 0.45)

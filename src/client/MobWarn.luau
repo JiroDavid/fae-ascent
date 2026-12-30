@@ -9,12 +9,16 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Mobs = require(Shared.Data.Mobs)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local BossVoice = require(script.Parent:WaitForChild("BossVoice"))
+local BossFight = require(Shared.Rules.BossFight)
 local WarnShape = require(Shared.Rules.WarnShape)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 
 local RED = GroundMark.RIM
 local DARK = Color3.fromRGB(60, 6, 12)
 local EDGE, MOST, ARROW = 54, 3, 70
+-- an arm's attack from further off than this is not meant for you
+local NEAR = 40
 
 export type Warning = {
 	attack: Mobs.Attack,
@@ -94,7 +98,7 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 		diamond = diamond,
 		gem = gem(diamond, UDim2.fromScale(0.5, 0.5)),
 		blow = blow,
-		til = start + (if attack.sweep then attack.sweep.to else attack.hits[#attack.hits]),
+		til = start + (if attack.sweep then attack.sweep.to else attack.hits[#attack.hits] or attack.release),
 		head = root.Position,
 	}
 	-- his pose and the glint on his blade are the warning
@@ -105,11 +109,27 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 	diamond.Parent = folder
 	-- a leap only shows where it comes down once it has picked the place
 	if attack.style ~= "leap" then
-		draw(warning, if attack.travel then attack.travel.distance else 0, 1)
+		local moves = (attack :: any).moves
+		local far = if moves
+			then BossFight.offset(moves, attack.duration, 1)
+			elseif attack.travel then attack.travel.distance
+			else 0
+		draw(warning, far, 1)
 	end
 	local owner = Mobs[(root.Parent :: Instance):GetAttribute("Kind") :: any]
 	local what = if attack.style == "ranged" then "ranged" else attack.blow
-	Sfx.play(if owner and owner.boss and what == "heavy" then "warn_boss" else `warn_{what}`, { at = root })
+	-- a creature with sounds of its own warns with them (client/BossVoice)
+	if not BossVoice.covers((root.Parent :: Instance):GetAttribute("Kind") :: any or "") then
+		Sfx.play(if owner and owner.boss and what == "heavy" then "warn_boss" else `warn_{what}`, { at = root })
+	end
+	local camera = workspace.CurrentCamera
+	local char = Players.LocalPlayer.Character
+	local me = if char then char:GetPivot().Position else camera.CFrame.Position
+	local _, seen = camera:WorldToViewportPoint(root.Position)
+	local reach = if what == "ranged" then ARROW else NEAR
+	if not seen and (root.Position - me).Magnitude < reach then
+		Sfx.play("warn_behind", { at = root, pitch = 1.3 })
+	end
 	return warning
 end
 
@@ -126,7 +146,7 @@ function MobWarn.step(warning: Warning, foot: CFrame, head: Vector3, tall: numbe
 	local size = 0.5 * math.min(1, (now - start) / 0.12) + (if warning.blow - now < 0.14 then 0.14 else 0)
 	warning.gem.Size = UDim2.fromScale(size, size)
 	local shape = warning.attack.shape
-	if shape.kind == "strip" and shape.turn then
+	if (shape.kind == "strip" and shape.turn) or (warning.attack :: any).strikes then
 		-- the next lanes lie where the gaps were
 		local blow = 1
 		for i, hit in warning.attack.hits do
@@ -177,7 +197,7 @@ function MobWarn.edges(list: { Warning }, now: number)
 		end
 	end
 	table.sort(hidden, function(a, b)
-		return a.blow < b.blow
+		return (a.blow :: number) < (b.blow :: number)
 	end)
 	for i, arrow in arrows do
 		local warning = hidden[i]

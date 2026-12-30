@@ -87,6 +87,10 @@ function MobClip.names(m: Moment): { string }
 	if state == "telegraph" or state == "strike" or state == "recover" then
 		return if m.attack then { `attack_{m.attack}` } else {}
 	elseif state == "stagger" then
+		-- the man they followed is down (Rules/Band)
+		if m.react == "falter" then
+			return { "falter", "stagger" }
+		end
 		local react = if m.react == "light" then "light" else "heavy"
 		return if m.react and m.side
 			then { `hit_{react}_{m.side}`, `hit_{react}_front`, "stagger" }

@@ -5,6 +5,8 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BladePath = require(Shared.Rules.BladePath)
 local MobClip = require(Shared.Rules.MobClip)
 local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
+local BossVoice = require(script.Parent:WaitForChild("BossVoice"))
+local BossFx = require(script.Parent:WaitForChild("BossFx"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -43,8 +45,13 @@ end
 
 local function happens(one: Steel, body: MobBody.Body, what: string, index: number, attack: boolean)
 	local floor = one.foot.Position.Y
+	if BossFx.covers(body.kind) then
+		-- their glints and blows are drawn there
+		return
+	end
 	if what == "foot" then
 		local leg = body.pieces[if index == 1 then "RightLeg" else "LeftLeg"]
+			or body.pieces[if index == 1 then "RL" else "LL"]
 		if leg and one.clip == "run" then
 			Fx.dust(ground((leg.part.CFrame * CFrame.new(0, -1, 0)).Position, floor), 1.6, DUST, 0.4, 2)
 		end
@@ -52,19 +59,22 @@ local function happens(one: Steel, body: MobBody.Body, what: string, index: numb
 		Fx.burstStar(tipOf(one), 2.2, Color3.fromRGB(226, 232, 244), 0.16)
 	elseif what == "hit" and attack then
 		-- the foot he puts his weight on
-		local leg = body.pieces.LeftLeg
+		local leg = body.pieces.LeftLeg or body.pieces.LL
 		if leg then
 			Fx.dust(ground((leg.part.CFrame * CFrame.new(0, -1, 0)).Position, floor), 2.6, DUST, 0.5, 4)
 		end
 	elseif what == "slam" then
-		local at = if attack then tipOf(one) else body.pieces.UpperTorso.part.Position
+		local trunk = body.pieces.UpperTorso or body.pieces.Torso
+		local at = if attack or not trunk then tipOf(one) else trunk.part.Position
 		at = ground(at, floor)
 		Fx.dust(at, if attack then 5 else 4, DUST, 0.6, if attack then 8 else 6)
 		if attack then
 			Fx.sparks(at + Vector3.new(0, 0.3, 0), SPARK, 12, 22)
 			Fx.burstStar(at + Vector3.new(0, 0.5, 0), 3.4, SPARK, 0.12)
 		end
-		Sfx.play("slam", { at = at, volume = if attack then 0.7 else 0.5 })
+		if not BossVoice.covers(body.kind) then
+			Sfx.play("slam", { at = at, volume = if attack then 0.7 else 0.5 })
+		end
 	end
 end
 
@@ -88,6 +98,10 @@ function MobSteel.step(id: number, body: MobBody.Body, name: string, clip: MobCl
 			if worn.piece.part.Name == "Edge" then
 				one.edge, one.at = worn.piece.part, worn.at
 			end
+		end
+		-- the road band's swords are parts of the rig, the point at the front end
+		if not one.edge and body.pieces.Sword then
+			one.edge = body.pieces.Sword.part
 		end
 		all[id] = one
 	end
@@ -115,7 +129,9 @@ function MobSteel.step(id: number, body: MobBody.Body, name: string, clip: MobCl
 	if not ribbon then
 		ribbon = BladeTrail.open(edge, nil, false)
 		one.ribbon, one.tip = ribbon, nil
-		Sfx.play(if attack then "swing_medium" else "swing_light", { at = edge })
+		if not BossVoice.covers(body.kind) then
+			Sfx.play(if attack then "swing_medium" else "swing_light", { at = edge })
+		end
 	end
 	local start = math.max(from, on)
 	if t <= start then

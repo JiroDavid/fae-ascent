@@ -1,7 +1,7 @@
 # The road band
 
 Three kinds, one atlas. Models `art/mobs/bandits.py`, clips `art/combat/r6/bandits6.py`, pictures
-`art/mobs/bandits_stage.py`. Drawn only: none of the three has a row in `Mobs.luau` yet.
+`art/mobs/bandits_stage.py`. Playable in the lab: `LabGoTo` `camp` (all four at a fire, -180 0 180) or one kind name (one man).
 
 | | Road Cutter | Road Bowman | Band Captain |
 |---|---|---|---|
@@ -41,12 +41,10 @@ sweeps. Parry: a perfect guard at the hit. Block: a held guard. Jump: clears it.
 | Captain `rush` (shoulder) | 0.80 | 1.10 | 2.60 | 1.33 | 4.6 + 15 travel, 2 wide | late | yes, pushed | to the side | no |
 | Captain `whistle` | 0.55 | 0.60 (no damage) | 1.80 | 1.23 | the whole band | - | - | - | - |
 
-The guard rules of today cannot make a blow unblockable: "no" and "breaks" need server work.
+"no" is `guard = "ignore"` on the row, "breaks" is `guard = "break"` (a perfect block still works).
 
-Suggested shapes for the rows of `Mobs.luau`: string cone 7/60 with the travel of the bandit; lunge strip 7.5/1.6,
-travel 14; shove cone 4.5/50, travel 0.55 to 0.65, 2; late cone 7.5/60, travel 0.90 to 1.00, 3; swipe cone 5/70,
-travel 0.60 to 0.97, 9 backwards; aimed ranged, `track` until 0.85; cleave cone 9/30, travel 0.92 to 1.03, 2.5; sweep
-cone 8/100; kick cone 5/35; rush strip 16/2, travel 0.80 to 1.20, 15.
+The rows are in `Data/Mobs`. Differences from the table: the rush is a charge that starts from 7 to 10 studs and
+hurts whoever it runs into; the sweep can only be jumped, not ducked.
 
 ## Other clips
 
@@ -56,8 +54,8 @@ cone 8/100; kick cone 5/35; rush strip 16/2, travel 0.80 to 1.20, 15.
 `rise`, `launched`, `slammed`, `downed`, `pinned` (finisher victim), `death_full`, `falter` (the Captain is down),
 `home_fire` (warms his hands), `home_talk`, `home_watch`.
 
-Needs code: `falter` is asked for by nothing yet; the homes need `fire`, `talk` and `watch` in `Data/HomeLife`; the
-arrow in the clips only shows the draw, the shot itself is the server's projectile from the bow at `hit`.
+The homes (`fire`, `talk`, `watch`) are in `Data/HomeLife`; the arrow in the clips only shows the draw, the shot
+itself is the server's projectile.
 
 ## How a fight with the band should go
 
@@ -90,3 +88,9 @@ and may run for his leash.
 
 **Numbers.** One player: a Cutter and a Bowman, or two Cutters. The full band (two Cutters, Bowman, Captain) is a camp
 fight for about player level of the field or two players.
+
+## In the code
+
+`Rules/Band` holds all of the above (`tests/band.spec`); `MobService` joins a man to it, asks it before an attack and
+passes on blows, deaths and what a man senses. "Off screen" is judged by where the player's body faces, the server does
+not know the camera. The warning sound off screen and running for the leash after the captain falls are not made.

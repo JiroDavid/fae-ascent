@@ -201,6 +201,13 @@ SoundMap.CUES = {
 		{ layer("warn_ranged", 0.8) },
 		{ vary = 0, near = 24, far = 140, gap = 0.08, stand = stand("chime", 0.6, 1.25) }
 	),
+	warn_behind = cue(
+		"Warn",
+		11,
+		"the two warning notes again and higher: the blow comes from somebody you cannot see",
+		{ layer("warn_light", 0.9) },
+		{ vary = 0, near = 40, far = 140, most = 2, gap = 0.2, stand = stand("chime", 0.6, 1.6) }
+	),
 	warn_boss = cue(
 		"Warn",
 		12,
@@ -315,8 +322,20 @@ SoundMap.CUES = {
 	-- water and ladders, made of the library only
 	splash_in = cue("World", 5, "a body goes into the water, broad and heavy after a fall", {}, { far = 80, most = 2 }),
 	splash_out = cue("World", 3, "water runs off a body that comes out", {}, { far = 55, most = 2 }),
-	swim_stroke = cue("World", 2, "a hand goes into the water ahead", {}, { near = 10, far = 45, gap = 0.12, vary = 0.08 }),
-	swim_under = cue("World", 2, "arms push water back, bubbles rise", {}, { near = 10, far = 40, gap = 0.3, vary = 0.08 }),
+	swim_stroke = cue(
+		"World",
+		2,
+		"a hand goes into the water ahead",
+		{},
+		{ near = 10, far = 45, gap = 0.12, vary = 0.08 }
+	),
+	swim_under = cue(
+		"World",
+		2,
+		"arms push water back, bubbles rise",
+		{},
+		{ near = 10, far = 40, gap = 0.3, vary = 0.08 }
+	),
 	ladder = cue("World", 1, "a palm and a sole on a wooden rung", {}, { near = 8, far = 40, vary = 0.08 }),
 
 	-- ui and rewards

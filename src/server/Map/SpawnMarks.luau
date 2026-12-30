@@ -8,6 +8,8 @@ local Shared = ReplicatedStorage.Shared
 local Map = require(Shared.Data.MapLayout)
 local MobRigIndex = require(Shared.Data.MobRigIndex)
 local Mobs = require(Shared.Data.Mobs)
+local Features = require(Shared.Features)
+local NewMobs = require(Shared.Data.NewMobs)
 local Spawns = require(Shared.Data.Spawns)
 local SpawnCheck = require(Shared.Rules.SpawnCheck)
 local SpawnProbe = require(script.Parent.SpawnProbe)
@@ -31,16 +33,34 @@ local function drawn(kind: string): boolean
 	return any
 end
 
+-- Map/InfectedForest marks its own fields, by the same rule
+SpawnMarks.drawn = drawn
+
 export type Verdict = { kind: string, x: number, z: number, y: number?, problem: string? }
+
+-- Data/Spawns, or with Features.NewMobs the new kinds on the old points, as far as they have bodies
+local function points(): { [string]: { { number } } }
+	if not Features.NewMobs then
+		return Spawns
+	end
+	local out = NewMobs.spawns(Spawns)
+	for new, old in NewMobs.replaces do
+		if workspace:GetAttribute("StandIns") ~= true and not drawn(new) then
+			warn(`SpawnMarks: {new} has no body yet, {old} stays`)
+			out[old], out[new] = out[new], nil
+		end
+	end
+	return out
+end
 
 -- every point and what is wrong with it. It changes nothing, so it can be run in Edit
 function SpawnMarks.check(): { Verdict }
 	local world = SpawnProbe.world()
 	local out: { Verdict } = {}
-	for kind, points in Spawns do
+	for kind, list in points() do
 		local data = Mobs[kind]
-		local area = Map.areas[Map.hunts[kind]]
-		for _, point in points do
+		local area = Map.areas[NewMobs.field(Map.hunts, kind) or ""]
+		for _, point in list do
 			local problem, y = SpawnCheck.judge(world, point[1], point[3], data, area)
 			table.insert(out, { kind = kind, x = point[1], z = point[3], y = y, problem = problem })
 		end
@@ -74,6 +94,11 @@ function SpawnMarks.build()
 		mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.CastShadow = false, false, false, false
 		mark:SetAttribute("Count", 1)
 		mark.Parent = folder
+	end
+	if Features.NewMobs then
+		require(script.Parent.BandCamps).build(folder, SpawnProbe.world(), function(kind)
+			return all or drawn(kind)
+		end)
 	end
 	folder.Parent = workspace
 	for kind in left do

@@ -59,6 +59,10 @@ return {
 	["only the slam of the oni and the heaviest blow of each boss throw anybody"] = function()
 		local count = 0
 		for kind, mob in Mobs do
+			-- the fights that are rows say in their timing tables what throws
+			if (mob :: any).fight then
+				continue
+			end
 			for name, attack in mob.attacks or {} do
 				if attack.knock then
 					count += 1

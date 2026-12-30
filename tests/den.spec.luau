@@ -130,6 +130,10 @@ return {
 			end
 		end
 		for kind, home in HomeLife.homes do
+			-- a camp of the lab lies on flat ground, there is nothing to walk into (tests/band.spec)
+			if not Arenas.homes[kind] then
+				continue
+			end
 			local data = Mobs[kind]
 			-- the way on foot is felt with 0.7 of the width (MobService)
 			local body = data.radius * 0.7

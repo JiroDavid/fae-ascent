@@ -2,6 +2,7 @@
 -- how one enemy thinks: a state machine without engine types. MobService feeds it what the enemy senses and does what
 -- it answers, the clients draw the clip that belongs to the state. Times are the server clock in seconds, x and z are
 -- studs, a yaw of 0 looks along -z
+local BossFight = require("./BossFight")
 local Combat = require("./Combat")
 local Mobs = require("../Data/Mobs")
 
@@ -76,6 +77,9 @@ export type Brain = {
 
 	-- the rest only changes for bosses (Rules/Boss). Which attacks it may use, all of them without this
 	allowed: { [string]: boolean }?,
+	-- only fights that are rows (Data/BossFights): the phase it is in and what it remembers
+	phase: number?,
+	memory: BossFight.Memory?,
 	-- the attack that comes next whatever else would fit
 	next: string?,
 	-- the least pause after an attack and how much chance adds
@@ -294,7 +298,8 @@ function Enemy.inShape(shape: Mobs.Shape, yaw: number, dx: number, dz: number, e
 	local fx, fz = Enemy.look(yaw)
 	local more = extra or 0
 	if shape.kind == "circle" then
-		local x, z = dx - fx * shape.ahead, dz - fz * shape.ahead
+		local right = (shape :: any).right or 0
+		local x, z = dx - fx * shape.ahead + fz * right, dz - fz * shape.ahead - fx * right
 		return x * x + z * z <= (shape.radius + more) ^ 2
 	end
 	if shape.kind == "strip" then
@@ -305,7 +310,11 @@ function Enemy.inShape(shape: Mobs.Shape, yaw: number, dx: number, dz: number, e
 		for _, angle in shape.angles or { 0 } do
 			local lx, lz = Enemy.look(yaw + math.rad(angle))
 			local along, across = dx * lx + dz * lz, dx * -lz + dz * lx
-			if along >= -more and along <= shape.length + more and math.abs(across) <= shape.half + more then
+			if
+				along >= -more - ((shape :: any).back or 0)
+				and along <= shape.length + more
+				and math.abs(across) <= shape.half + more
+			then
 				return true
 			end
 		end
@@ -348,6 +357,9 @@ local function begin(b: Brain, id: string, now: number)
 	local attack = b.data.attacks[id]
 	become(b, "telegraph", now)
 	b.attack, b.fired, b.locked, b.reach, b.last, b.planted = id, 0, false, 0, 0, 0
+	if (attack :: any).moves then
+		b.reach = 1
+	end
 	b.fromX, b.fromZ = b.x, b.z
 	b.ready[id] = now + attack.duration + attack.cooldown
 	b.speed = 0
@@ -822,6 +834,20 @@ local function choose(b: Brain, distance: number, off: number, seen: boolean, s:
 	if coming and b.data.attacks[coming] then
 		return coming
 	end
+	local row = (b.data :: any).fight
+	if row then
+		b.memory = b.memory or BossFight.memory()
+		return if seen
+			then BossFight.choose(row, b.memory :: BossFight.Memory, {
+				now = now,
+				distance = distance,
+				off = math.deg(off),
+				phase = b.phase or 1,
+				ready = b.ready,
+				breakable = now >= b.guardTill,
+			}, s.roll)
+			else nil
+	end
 	local fits: { string }, total = {}, 0
 	for id, attack in b.data.attacks do
 		local kind = attack.shape.kind
@@ -923,6 +949,22 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		become(b, "guard", now, duel.guard.up)
 		return
 	end
+	local row = (b.data :: any).fight
+	if row then
+		b.memory = b.memory or BossFight.memory()
+		local way, speed = BossFight.waiting(row, b.memory :: BossFight.Memory, distance, now, s.roll)
+		local side = if way == "right" then 1 else -1
+		if way == "in" then
+			go(b, dx, dz, speed, s, dt)
+		elseif way == "back" then
+			go(b, -dx, -dz, speed, s, dt, toward)
+		elseif way == "stand" then
+			go(b, 0, 0, 0, s, dt, toward)
+		else
+			go(b, -dz * side, dx * side, speed, s, dt, toward)
+		end
+		return
+	end
 	if b.data.boss then
 		-- it does not dance: it comes closer, turns, and gives way only when it would rather fight from further off
 		local hold = b.data.hold
@@ -950,6 +992,37 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 	end
 end
 
+-- a row moves the body in steps of its own directions, from the first tick on
+local function carry(b: Brain, s: Sense, attack: any, t: number)
+	local moves = attack.moves
+	local target = s.target
+	for _, step in moves do
+		if target and b.last < step.from and t >= step.from then
+			local dx, dz = target.x - b.x, target.z - b.z
+			if step.blink then
+				local x, z, fx, fz = BossFight.blink(b.x, b.z, target.x, target.z, step.blink)
+				b.x, b.z, b.yaw = x, z, Enemy.facing(fx, fz)
+				b.version += 1
+			elseif step.turn then
+				b.yaw = turned(b.yaw, Enemy.facing(dx, dz), math.rad(step.turn))
+				b.version += 1
+			end
+			if step.reach and b.reach == 1 then
+				local gap = if attack.style == "charge" then -Enemy.PAST else Enemy.gap(b.data)
+				b.reach = math.max(BossFight.scale(moves, math.sqrt(dx * dx + dz * dz), gap), 0.01)
+				b.version += 1
+			end
+		end
+	end
+	local a0, r0 = BossFight.offset(moves, b.last, b.reach)
+	local a1, r1 = BossFight.offset(moves, t, b.reach)
+	local fx, fz = Enemy.look(b.yaw)
+	b.x += fx * (a1 - a0) - fz * (r1 - r0)
+	b.z += fz * (a1 - a0) + fx * (r1 - r0)
+	-- where it would have begun looking this way, which is what the clients count from
+	b.fromX, b.fromZ = b.x - (fx * a1 - fz * r1), b.z - (fz * a1 + fx * r1)
+end
+
 local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event })
 	local attack = b.data.attacks[b.attack :: string]
 	local t = now - b.start
@@ -961,7 +1034,7 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 	elseif not b.locked then
 		b.locked = true
 		b.fromX, b.fromZ = b.x, b.z
-		local travel = attack.travel
+		local travel = if (attack :: any).moves then nil else attack.travel
 		if travel then
 			local far = travel.distance
 			if target then
@@ -1002,7 +1075,9 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 			end
 		end
 	end
-	if b.locked and attack.travel then
+	if (attack :: any).moves then
+		carry(b, s, attack, t)
+	elseif b.locked and attack.travel then
 		local fx, fz = Enemy.look(b.yaw)
 		local far = b.reach * Enemy.travelled(attack, t)
 		b.x, b.z = b.fromX + fx * far, b.fromZ + fz * far
@@ -1024,8 +1099,9 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 		b.fired += 1
 		local kind = if attack.shot then "shoot" elseif zones then "burst" else "hit"
 		table.insert(out, { type = kind, index = b.fired } :: Event)
-		if b.fired == 1 and attack.wave then
-			table.insert(out, { type = "wave", index = 1 } :: Event)
+		local strikes = (attack :: any).strikes
+		if if strikes then strikes[b.fired].ring else b.fired == 1 and attack.wave then
+			table.insert(out, { type = "wave", index = b.fired } :: Event)
 		end
 		if b.fired == 1 and attack.call then
 			table.insert(out, { type = "call", index = 1 } :: Event)
@@ -1035,6 +1111,10 @@ local function fight(b: Brain, s: Sense, now: number, dt: number, out: { Event }
 	if t >= attack.duration then
 		become(b, "chase", now)
 		b.rest = now + b.breath[1] + b.breath[2] * s.roll()
+		local row = (b.data :: any).fight
+		if row and b.memory then
+			b.rest += BossFight.pause(row, b.memory, b.phase or 1, now, s.roll)
+		end
 	end
 end
 

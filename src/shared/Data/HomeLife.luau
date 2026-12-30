@@ -224,7 +224,34 @@ HomeLife.homes = {
 			},
 		},
 	},
+	-- the camp of the road band, a fire in the middle. Only the lab has one so far
+	road_cutter = {
+		rest = { { -9, 6 }, { 9, 6 } },
+		slots = {
+			{ act = "fire", x = -3.2, z = 0, face = 0, way = {}, secs = { 30, 50 }, sight = 0.6, up = 0.9333 },
+			{ act = "talk", x = -7, z = 8, face = 0, way = {}, secs = { 30, 50 }, sight = 0.8, up = 0.9333 },
+			{ act = "watch", x = -2, z = -12, face = 270, way = {}, secs = { 20, 35 }, sight = 1, up = 0.9333 },
+			{ act = "watch", x = -13, z = -2, face = 180, way = {}, secs = { 20, 35 }, sight = 1, up = 0.9333 },
+		},
+	},
+	road_bowman = {
+		rest = { { 0, 12 } },
+		slots = {
+			{ act = "watch", x = 11, z = -7, face = 315, way = {}, secs = { 35, 60 }, sight = 1, up = 0.9333 },
+			{ act = "fire", x = 0, z = 3.2, face = 270, way = {}, secs = { 30, 50 }, sight = 0.6, up = 0.9333 },
+		},
+	},
+	band_captain = {
+		rest = { { 9, -1 } },
+		slots = {
+			{ act = "fire", x = 3.2, z = 0, face = 180, way = {}, secs = { 30, 50 }, sight = 0.6, up = 0.9333 },
+			{ act = "talk", x = -2.5, z = 8, face = 180, way = {}, secs = { 30, 50 }, sight = 0.8, up = 0.9333 },
+			{ act = "watch", x = 4, z = -13, face = 270, way = {}, secs = { 20, 35 }, sight = 1, up = 0.9333 },
+		},
+	},
 } :: { [string]: Home }
+-- takes the place of the old boar, on the same clips
+HomeLife.homes.bristle_boar = HomeLife.homes.boar
 
 -- in these it lies on the ground or has its nose in it, so the body leans with the slope
 HomeLife.slope = {

@@ -150,60 +150,11 @@ local function glow(c: Context, at: Vector3, range: number, time: number)
 	Debris:AddItem(anchor, time / c.speed)
 end
 
--- a mesh that appears at one size and ends at another
-local function shape(
-	name: string,
-	from: CFrame,
-	small: Vector3 | number,
-	to: CFrame,
-	big: Vector3 | number,
-	colour: Color3,
-	clear: number,
-	time: number,
-	after: number?,
-	material: Enum.Material?
-): BasePart?
-	local p = Fx.mesh(name, from, small, colour, material)
-	if p then
-		p.Transparency = clear
-		-- it opens at once and only then lets go: one curve for both would have it half gone before it is half open
-		local real, wait = time / (((workspace:GetAttribute("LabSpeed") :: number?) or 1) :: number), after or 0
-		local cf, size = Fx.fit(name, to, big)
-		TweenService:Create(
-			p,
-			TweenInfo.new(real, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, wait),
-			{ CFrame = cf, Size = size }
-		):Play()
-		TweenService:Create(
-			p,
-			TweenInfo.new(real * 0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, wait + real * 0.35),
-			{ Transparency = 1 }
-		):Play()
-		Debris:AddItem(p, real + wait)
-	end
-	return p
-end
-
 -- splinters thrown out of a stroke: black iron and a few hot ones, tumbling and falling
 local function splinters(c: Context, at: CFrame, count: number, far: number, size: number)
-	for i = 1, many(c, count) do
-		local out = at * CFrame.Angles(between(-0.5, 0.5), between(-0.7, 0.7), between(0, 6.28))
-		local s = size * between(0.5, 1)
-		local hot = i % 3 == 0
-		local to = out * CFrame.new(0, 0, -far * between(0.5, 1)) * CFrame.Angles(between(-3, 3), between(-3, 3), 0)
-		shape(
-			"fx_shard",
-			out * CFrame.Angles(-math.pi / 2, 0, 0),
-			s,
-			to - UP * between(0.5, 2),
-			s * 0.35,
-			if hot then GOLD else CHAR,
-			0,
-			between(0.3, 0.5),
-			nil,
-			if hot then nil else Enum.Material.Slate
-		)
-	end
+	-- black iron, with every third one still hot
+	Fx.fling(at, "splinter", CHAR, many(c, count), far, size * 1.3, 40, 0.42)
+	Fx.fling(at, "ember", GOLD, many(c, math.ceil(count / 3)), far * 1.1, size * 0.7, 40, 0.36)
 end
 
 -- where a stroke lies: -Z is where the blade is on contact, X the way it is going, Y the flat of the arc
@@ -267,10 +218,7 @@ end
 -- the ground gives way under a blow: a flash, fire for the big ones, dust rolling off and a burnt mark
 local function crash(c: Context, at: Vector3, size: number, fire: boolean)
 	if fire then
-		Fx.blast(at + UP * size * 0.24, size * 0.85, 0.6)
-		later(c, 0.04, function()
-			Fx.blast(at + Vector3.new(between(-0.2, 0.2), 0.14, between(-0.2, 0.2)) * size, size * 0.6, 0.7)
-		end)
+		Fx.blast(at + UP * size * 0.24, size * 0.85, 0.34)
 		Fx.burstStar(at + UP * size * 0.22, size * 1.1, HOT, 0.12)
 		Fx.scorch(at, size * 1.1, BURNT, 1.6)
 	end
@@ -307,27 +255,16 @@ local function boulders(c: Context, floor: CFrame, count: number, from: number, 
 	local n = many(c, count)
 	for i = 1, n do
 		local turn = floor * CFrame.Angles(0, (i + between(-0.3, 0.3)) * 6.28 / n, 0)
-		local s = size * between(0.5, 1)
-		local start = turn * CFrame.new(0, 0, -from)
-		local p = Fx.mesh("fx_boulder", start, s, CHAR, Enum.Material.Slate)
-		if p then
-			local time, high = between(0.55, 0.8), between(3, 6)
-			local spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit
-			local began = os.clock()
-			local move: RBXScriptConnection
-			move = RunService.PreRender:Connect(function()
-				local t = (os.clock() - began) * c.speed / time
-				if t >= 1 or not p.Parent then
-					move:Disconnect()
-					p:Destroy()
-					return
-				end
-				-- up and down again like something heavy, shrinking only at the very end
-				local lift = 4 * high * t * (1 - t)
-				p:PivotTo((turn * CFrame.new(0, lift, -from - out * t)) * CFrame.fromAxisAngle(spin, t * 7))
-				p.Transparency = math.max(0, (t - 0.8) * 5)
-			end)
-		end
+		Fx.fling(
+			turn * CFrame.new(0, 0.3, -from) * CFrame.Angles(0.8, 0, 0),
+			"chip",
+			CHAR,
+			2,
+			out,
+			size * 0.55,
+			25,
+			0.65
+		)
 	end
 end
 

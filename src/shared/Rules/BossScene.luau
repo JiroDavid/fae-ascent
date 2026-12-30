@@ -1,0 +1,68 @@
+--!strict
+-- what a boss fight does to the player's picture, without the engine: how the camera frames it, when the entrance is
+-- skipped, how hard a blow stops and how slowly it dies. client/BossScene.client.luau draws it
+local BossScene = {}
+
+export type Beat = "entrance" | "break" | "death"
+
+-- what a state of the boss means for the picture. react is "wake" on the roar that wakes it
+function BossScene.beat(state: string, react: string?): Beat?
+	if state == "roar" and react == "wake" then
+		return "entrance"
+	elseif state == "kneel" or (state == "stagger" and react == nil) then
+		return "break"
+	elseif state == "dead" then
+		return "death"
+	end
+	return nil
+end
+
+-- studs further back and higher than the chosen zoom, by how tall it is and how far away it stands
+function BossScene.frame(height: number, away: number): (number, number)
+	local back = math.clamp((height - 5) * 0.8 + 1, 1, 8) + math.clamp((away - 14) * 0.08, 0, 2)
+	local up = math.clamp((height - 5) * 0.22 + 0.4, 0.4, 2.4)
+	return back, up
+end
+
+-- with the look at rest the view follows it, slowly and only while it is at the side. Somebody who turned away from it
+-- meant to, so the view never swings round behind him
+local REST, EDGE, BEHIND, TURN = 1.5, math.rad(38), math.rad(100), math.rad(22)
+function BossScene.drift(off: number, rest: number, dt: number): number
+	local far = math.abs(off)
+	if rest < REST or far <= EDGE or far > BEHIND then
+		return 0
+	end
+	return math.sign(off) * math.min(far - EDGE, TURN * dt)
+end
+
+-- the entrance: seconds of the framed view
+BossScene.ENTRANCE = 3
+-- walking in wakes it, so walking on is no wish to skip until this long
+local GRACE = 1.2
+-- t: seconds since it began. walked: he has been moving without a pause since then. turned: degrees he changed his way
+function BossScene.skip(t: number, moving: boolean, walked: boolean, turned: number, acting: boolean): boolean
+	if acting then
+		return true
+	elseif not moving then
+		return false
+	end
+	return not walked or turned > 45 or t > GRACE
+end
+
+-- seconds a blow of a boss holds both bodies still
+function BossScene.stop(heavy: boolean): number
+	return if heavy then 8 / 60 else 4 / 60
+end
+
+-- its death starts with half a second at a third of the pace
+local SLOW, RATE = 0.5, 0.35
+function BossScene.slow(since: number): number
+	if since <= 0 then
+		return since
+	elseif since < SLOW then
+		return since * RATE
+	end
+	return since - SLOW * (1 - RATE)
+end
+
+return BossScene

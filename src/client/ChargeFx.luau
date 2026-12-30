@@ -50,13 +50,16 @@ function ChargeFx.gather(at: Vector3, colour: Color3, stage: number, share: numb
 	if magic then
 		local ball = orb
 		if not ball then
-			ball = Fx.neon(Vector3.one * 0.2, CFrame.new(at), colour, Enum.PartType.Ball)
+			ball = Fx.neon(Vector3.one * 0.2, CFrame.new(at), colour)
+			Fx.soft(ball, colour, 1.6)
 			orb = ball
 		end
-		local pulse = 1 + math.sin(os.clock() * 24) * 0.06
-		ball.Size = Vector3.one * (0.4 + math.min(1, share) * 2.2) * pulse
 		ball.CFrame = CFrame.new(at)
-		ball.Transparency = 0.2
+		local light = ball:FindFirstChild("Soft") :: ParticleEmitter?
+		if light then
+			local wide = (0.6 + math.min(1, share) * 2) * (1 + math.sin(os.clock() * 24) * 0.06)
+			light.Size = NumberSequence.new(wide * 1.3, wide * 0.5)
+		end
 	end
 	local now = os.clock()
 	if now < due then
@@ -66,12 +69,13 @@ function ChargeFx.gather(at: Vector3, colour: Color3, stage: number, share: numb
 	for _ = 1, 1 + stage do
 		local from = CFrame.new(at) * CFrame.Angles(math.random() * 6.3, math.random() * 6.3, 0)
 		local far = 2.4 + math.random() * 2 + stage * 0.6
-		local mote = Fx.neon(
-			Vector3.new(0.12, 0.12, 0.9 + stage * 0.3),
-			from * CFrame.new(0, 0, -far),
-			if math.random() < 0.3 then Fx.PALE else colour
+		Fx.line(
+			(from * CFrame.new(0, 0, -far)).Position,
+			(from * CFrame.new(0, 0, -far * 0.35)).Position,
+			0.3 + stage * 0.1,
+			if math.random() < 0.3 then Fx.PALE else colour,
+			0.2
 		)
-		Fx.fade(mote, 0.32, { CFrame = from * CFrame.new(0, 0, -0.2), Size = Vector3.new(0.03, 0.03, 0.2) })
 	end
 end
 
@@ -79,9 +83,7 @@ end
 function ChargeFx.reached(at: Vector3, floor: Vector3, colour: Color3, stage: number)
 	Fx.ring(floor, 3 + stage * 3, if stage == 2 then FULL else colour, 0.35)
 	Fx.sparks(at, colour, 14 * stage, 12 + stage * 6)
-	local pop = Fx.neon(Vector3.one, CFrame.new(at), Fx.PALE, Enum.PartType.Ball)
-	pop.Transparency = 0.3
-	Fx.fade(pop, 0.22, { Size = Vector3.one * (1.6 + stage * 1.6) })
+	Fx.contact(at, colour, 2 + stage * 1.8)
 end
 
 -- a full charge lets go with more than the weapon alone

@@ -33,6 +33,7 @@ exec(compile(_src[: -len("main()")], _path, "exec"), R)
 
 import redroot_kit as K
 import warden_kit as W
+import warden_leaves as WL
 
 scene, material, MATS = R["scene"], R["material"], R["MATS"]
 OUT = os.path.join(HERE, "out", "warden")
@@ -246,6 +247,8 @@ def motes():
     """stand-ins for the flame and leaf emitters"""
     r = random.Random(4)
     for x, y, z, size in fires():
+        # as large as the client draws them
+        size *= 1.6
         for k in range(46):
             t = r.random() ** 1.6
             spread = 0.55 * size * (1 - t * 0.8)
@@ -491,6 +494,9 @@ def export(pieces, objs, placed):
     out += ["\t},", "\t-- where leaves fall: x, y, z, size x, y, z", f"\tleaves = {{ {{ 0, 18, 0, 96, 2, 88 }} }},"]
     out += ["\t-- where he waits, and where a challenger arrives",
             f"\tboss = {{ {fmt(rb((BOSS[0], BOSS[1], 0)))} }},", f"\tentrance = {{ {fmt(rb((0, W.LAND[1] - 9, H + 3)))} }},", "}"]
+    keep = WL.block(open(DATA).read()) if os.path.exists(DATA) else ""
+    if keep:
+        out.insert(len(out) - 1, keep.rstrip("\n"))
     with open(DATA, "w", newline="\n") as f:
         f.write("\n".join(out) + "\n")
     worst = max((r for g in rows.values() for r in g), key=lambda r: r[4])
@@ -506,11 +512,12 @@ def main():
         for o in group.values():
             o.hide_render = True
     placed = layout()
-    show(objs, placed)
-    total = sum(sum(K.tris(o) for o in objs[p[0]].values()) for p in placed)
+    worn = WL.swap(pieces, objs, kit, MATS, R["material"])
+    show(worn, placed)
+    total = sum(sum(K.tris(o) for o in worn[p[0]].values()) for p in placed)
     by = {}
     for p in placed:
-        by[p[0]] = by.get(p[0], 0) + sum(K.tris(o) for o in objs[p[0]].values())
+        by[p[0]] = by.get(p[0], 0) + sum(K.tris(o) for o in worn[p[0]].values())
     print("mob cost " + " ".join(f"{n}:{v}" for n, v in sorted(by.items(), key=lambda q: -q[1])))
     print(f"mob placed {len(placed)} pieces, {total} triangles")
 

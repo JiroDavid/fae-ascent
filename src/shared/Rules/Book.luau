@@ -5,6 +5,7 @@ local Items = require("../Data/Items")
 local Loot = require("../Data/Loot")
 local Map = require("../Data/MapLayout")
 local Mobs = require("../Data/Mobs")
+local NewMobs = require("../Data/NewMobs")
 local Npcs = require("../Data/Npcs")
 local Relics = require("../Data/Relics")
 local Races = require("../Data/Races")
@@ -142,7 +143,7 @@ function Book.reached(p: Progression.Profile, id: string): boolean
 end
 
 function Book.place(kind: string): string
-	local field = Map.hunts[kind]
+	local field = NewMobs.field(Map.hunts, kind)
 	local area = field and Map.areas[field]
 	return if area then area.name else "somewhere far off"
 end
@@ -238,8 +239,9 @@ function Book.carries(p: Progression.Profile, kind: string): { string }
 	if #parts > 0 then
 		table.insert(out, table.concat(parts, ", "))
 	end
-	if Relics[kind] then
-		table.insert(out, Book.rareDrop(p, kind))
+	local relic = NewMobs.counts[kind] or kind
+	if Relics[relic] then
+		table.insert(out, Book.rareDrop(p, relic))
 	end
 	return out
 end
@@ -378,19 +380,26 @@ function Book.kill(
 	for id in fallen do
 		p.book.found[id] = true
 	end
+	local new = before == 0
+	-- a kind that counts as an older one fills that page too and may leave its relic
+	local also = NewMobs.counts[kind]
+	if also then
+		p.book.felled[also] = (p.book.felled[also] or 0) + 1
+		kind = also
+	end
 	local relic, rank = Relics[kind], Relic.rank(p, kind)
 	if not relic or rank >= Relic.RANKS then
-		return nil, before == 0
+		return nil, new
 	end
 	local misses = p.book.misses[kind] or 0
 	local chance = Book.chance(relic, misses)
 	if not force and dice() >= chance then
 		p.book.misses[kind] = misses + 1
-		return nil, before == 0
+		return nil, new
 	end
 	p.book.misses[kind] = nil
 	p.book.relics[kind] = rank + 1
-	return { relic = kind, rank = rank + 1, chance = chance, tries = misses + 1 }, before == 0
+	return { relic = kind, rank = rank + 1, chance = chance, tries = misses + 1 }, new
 end
 
 return Book

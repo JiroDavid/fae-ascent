@@ -8,18 +8,13 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FxMesh = require(Shared.FxMesh)
 local Moves = require(Shared.Data.Moves)
+-- the textures of art/fx_textures_boss.py, shared with the bosses
+local OWNED = require(Shared.Data.BossFx).TEXTURES
 
 local FEET = 2.8
 local EMBER = Color3.fromRGB(255, 112, 36)
 local GOLD = Color3.fromRGB(255, 206, 110)
 local CHAR = Color3.fromRGB(52, 34, 30)
--- flat strokes of the runes burned into the ground: x, z, width, length, turn
-local RUNES = {
-	{ { 0, 0, 0.3, 2.6, 0 }, { 0.5, -0.5, 0.3, 1.5, -45 }, { 0.5, 0.5, 0.3, 1.5, 45 } },
-	{ { -0.5, 0, 0.3, 2.6, 0 }, { 0.5, 0, 0.3, 2.6, 0 }, { 0, 0, 0.3, 1.6, 45 } },
-	{ { 0, 0, 0.3, 2.6, 0 }, { 0, -0.7, 1.7, 0.3, 0 }, { 0, 0.4, 1.1, 0.3, 0 } },
-}
-
 local Fx = {}
 Fx.PALE = Color3.fromRGB(230, 215, 255)
 -- effect textures v2, white so the emitter colour tints them (art/fx_textures_v2.py, ids in art/out/ids_weapons_v2.json)
@@ -38,6 +33,10 @@ Fx.TEX = {
 	-- hairs across a beam, the same all along it (art/fx_trail_v4.py)
 	brush = "rbxassetid://136086340894632",
 }
+
+local function owned(key: string): string
+	return "rbxassetid://" .. tostring(OWNED[key])
+end
 
 function Fx.neon(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -94,10 +93,13 @@ function Fx.sparks(position: Vector3, color: Color3, count: number, speed: numbe
 	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(position), color)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
+	-- the star pressed flat along its way is a thin line, not a star
 	e.Texture = Fx.TEX.spark
 	e.Color = ColorSequence.new(Fx.PALE, color)
 	e.LightEmission = 1
-	e.Size = NumberSequence.new(1.4, 0)
+	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+	e.Squash = NumberSequence.new(1.8)
+	e.Size = NumberSequence.new(1.2, 0)
 	e.Speed = NumberRange.new(speed * 0.4, speed)
 	e.Lifetime = NumberRange.new(0.25, 0.6)
 	e.SpreadAngle = Vector2.new(180, 180)
@@ -121,6 +123,203 @@ end
 
 Fx.fit = FxMesh.fit
 Fx.has = FxMesh.has
+
+local function pace(): number
+	-- never set in the main game
+	return (workspace:GetAttribute("LabSpeed") :: number?) or 1
+end
+
+-- the player's Effects setting: the hit is still shown, the decoration is halved
+function Fx.thin(count: number): number
+	local player = Players.LocalPlayer
+	return if player and player:GetAttribute("Effects") == false then math.ceil(count / 2) else count
+end
+
+type Kind = { key: string, grid: number?, glow: number, weight: number, flat: boolean?, squash: number? }
+local KINDS: { [string]: Kind } = {
+	chip = { key = "chip_2x2", grid = 2, glow = 0, weight = 55 },
+	splinter = { key = "splinter_2x2", grid = 2, glow = 0, weight = 50, flat = true },
+	bristle = { key = "bristle_2x2", grid = 2, glow = 0.2, weight = 40, flat = true },
+	leaf = { key = "leaf", glow = 0.1, weight = 14 },
+	ember = { key = "ember", glow = 0.8, weight = 30, flat = true, squash = 1.1 },
+	drop = { key = "drop", glow = 0.35, weight = 60, flat = true },
+}
+
+-- small things knocked off along -Z of at: they fly, fall and are gone. far is roughly how many studs they reach
+function Fx.fling(
+	at: CFrame,
+	kind: string,
+	color: Color3,
+	count: number,
+	far: number,
+	size: number,
+	spread: number?,
+	life: number?
+)
+	local k = KINDS[kind] or KINDS.chip
+	local span = life or 0.4
+	local anchor = Fx.neon(Vector3.one * 0.2, at, color)
+	anchor.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = owned(k.key)
+	if k.grid then
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookFramerate = NumberRange.new(0)
+		e.FlipbookStartRandom = true
+	end
+	e.Color = ColorSequence.new(color)
+	e.LightEmission, e.LightInfluence = k.glow, if k.glow > 0.3 then 0 else 0.7
+	-- the pictures do not fill their frame, so a grain is asked for bigger than it is seen
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 1.3),
+		NumberSequenceKeypoint.new(0.7, size),
+		NumberSequenceKeypoint.new(1, size * 0.3),
+	})
+	e.Lifetime = NumberRange.new(span * 0.6, span)
+	local speed = far / span * 2
+	e.Speed = NumberRange.new(speed * 0.45, speed)
+	e.Drag = 5
+	e.Acceleration = Vector3.new(0, -k.weight, 0)
+	e.EmissionDirection = Enum.NormalId.Front
+	local wide = spread or 40
+	e.SpreadAngle = Vector2.new(wide, wide)
+	if k.flat then
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.Squash = NumberSequence.new(k.squash or 0)
+		-- the ember is drawn on the diagonal
+		e.Rotation = NumberRange.new(if kind == "ember" then 45 else 0)
+	else
+		e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-360, 360)
+	end
+	e.ZOffset = 0.6
+	e.Rate = 0
+	e.TimeScale = pace()
+	e.Parent = anchor
+	e:Emit(Fx.thin(count))
+	Debris:AddItem(anchor, span / pace() + 0.15)
+end
+
+-- one picture standing at a place for a moment, facing the camera
+local function still(
+	at: Vector3,
+	key: string,
+	color: Color3,
+	from: number,
+	to: number,
+	life: number,
+	clear: number,
+	glow: number
+): ParticleEmitter
+	local anchor = Fx.neon(Vector3.one * 0.2, CFrame.new(at), color)
+	anchor.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color = owned(key), ColorSequence.new(color)
+	e.LightEmission, e.LightInfluence = glow, 0
+	e.Size = NumberSequence.new(from, to)
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, clear),
+		NumberSequenceKeypoint.new(0.6, clear + (1 - clear) * 0.4),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime, e.Speed = NumberRange.new(life), NumberRange.new(0.01)
+	e.Rotation = NumberRange.new(0, 360)
+	e.ZOffset = 1.2
+	e.Rate = 0
+	e.TimeScale = pace()
+	e.Parent = anchor
+	e:Emit(1)
+	Debris:AddItem(anchor, life / pace() + 0.15)
+	return e
+end
+
+-- the moment two things touch: two frames of soft light and a ring that opens out of it
+function Fx.contact(at: Vector3, color: Color3, size: number)
+	still(at, "ember", color:Lerp(Color3.new(1, 1, 1), 0.55), size * 0.9, size * 0.7, 0.05, 0.05, 0.6)
+	still(at, "dust_ring", color, size * 0.35, size * 1.25, 0.14, 0.3, 0.35)
+end
+
+-- a soft light that swells and goes, where a ball of light would stand
+function Fx.glow(at: Vector3, color: Color3, size: number, time: number)
+	still(at, "ember", color, size * 0.5, size, time, 0.45, 0.6)
+end
+
+-- hides a moving part and lets a small soft light travel in its place
+function Fx.soft(p: BasePart, color: Color3, size: number)
+	p.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Soft"
+	e.Texture, e.Color = owned("ember"), ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.2), color)
+	e.LightEmission, e.LightInfluence = 0.7, 0
+	e.Size = NumberSequence.new(size * 1.6, size * 0.6)
+	e.Transparency = NumberSequence.new(0.1, 1)
+	e.Lifetime, e.Speed = NumberRange.new(0.08), NumberRange.new(0)
+	e.LockedToPart = true
+	e.Rate = 60
+	e.TimeScale = pace()
+	e.Parent = p
+end
+
+-- a thin stroke from a to b, fading out at both ends and shrinking to nothing
+function Fx.line(a: Vector3, b: Vector3, width: number, color: Color3, time: number)
+	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(a), color)
+	anchor.Transparency = 1
+	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+	to.Position = b - a
+	from.Parent, to.Parent = anchor, anchor
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = from, to
+	beam.FaceCamera, beam.Segments = true, 8
+	beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+	beam.Color = ColorSequence.new(color)
+	beam.LightEmission, beam.LightInfluence = 0.55, 0
+	beam.Width0, beam.Width1 = width, width
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.35, 0.05),
+		NumberSequenceKeypoint.new(0.75, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Parent = anchor
+	local real = time / pace()
+	TweenService:Create(beam, TweenInfo.new(real, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Width0 = 0,
+		Width1 = 0,
+	}):Play()
+	Debris:AddItem(anchor, real + 0.05)
+end
+
+-- the ground split under a blow. at is on the floor, its -Z is where the split runs
+function Fx.crackMark(at: CFrame, long: number, wide: number, color: Color3, stay: number)
+	local big = math.max(long, wide)
+	local key = if big < 6 then "crack_small" elseif big < 11 then "crack_mid" else "crack_large"
+	local p = Fx.neon(Vector3.new(wide * 1.25, 0.05, long * 1.25), at * CFrame.new(0, 0.06, 0), color)
+	p.Transparency = 1
+	local decal = Instance.new("Decal")
+	decal.Texture, decal.Color3, decal.Face = owned(key), color, Enum.NormalId.Top
+	decal.Parent = p
+	local real = stay / pace()
+	TweenService
+		:Create(decal, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, real), {
+			Transparency = 1,
+		})
+		:Play()
+	Debris:AddItem(p, real + 0.4)
+end
+
+-- water thrown up where something lands
+function Fx.splash(at: Vector3, color: Color3, size: number, time: number)
+	local e = still(at + Vector3.new(0, size * 0.4, 0), "water_splash_4x4", color, size, size * 1.15, time, 0.1, 0.25)
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	e.Rotation = NumberRange.new(0)
+end
+
+-- soft puffs where a body was a moment ago
+function Fx.smokeAt(at: Vector3, color: Color3, size: number, time: number)
+	local e = still(at, "smoke_puff_4x4", color, size * 0.8, size * 1.2, time, 0.45, 0.15)
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+end
 
 -- one short burst from a hidden anchor; every v2 effect below is built from this, a handful of particles each
 local function emit(
@@ -154,12 +353,10 @@ local function emit(
 	if setup then
 		setup(e)
 	end
-	-- never set in the main game
-	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
-	e.TimeScale = pace
+	e.TimeScale = pace()
 	e.Parent = anchor
 	e:Emit(count)
-	Debris:AddItem(anchor, life / pace + 0.2)
+	Debris:AddItem(anchor, life / pace() + 0.2)
 end
 
 -- the star of the sword-and-star motif blooming for a moment
@@ -173,7 +370,7 @@ function Fx.flare(position: Vector3, color: Color3, size: number, time: number)
 	size = tame(size, 3)
 	emit(
 		CFrame.new(position),
-		Fx.TEX.flare,
+		owned("ember"),
 		ColorSequence.new(Color3.new(1, 1, 1), color),
 		1,
 		NumberSequence.new({
@@ -226,7 +423,7 @@ end
 function Fx.shockDecal(position: Vector3, color: Color3, size: number, time: number)
 	emit(
 		CFrame.new(position + Vector3.new(0, 0.25, 0)),
-		Fx.TEX.ring,
+		owned("dust_ring"),
 		ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color),
 		1,
 		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.2), NumberSequenceKeypoint.new(1, size * 2) }),
@@ -266,29 +463,40 @@ local function steady(clear: number): NumberSequence
 	})
 end
 
--- an explosion: white hot, then rolling fire, then soot. size is how wide it gets in studs
+-- an explosion: a small hot core, then a ring and embers that run out along the floor. size is how wide it gets in
+-- studs; the fire in the middle stays small so who fights inside it can be seen
 function Fx.blast(position: Vector3, size: number, time: number, count: number?)
-	local n = count or 1
+	time = math.min(time, 0.34)
 	emit(
 		CFrame.new(position),
 		Fx.TEX.blast,
 		ColorSequence.new(WHITE),
-		n,
+		1,
 		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size * 0.42),
-			NumberSequenceKeypoint.new(0.15, size * 0.56),
-			NumberSequenceKeypoint.new(1, size * 0.66),
+			NumberSequenceKeypoint.new(0, size * 0.18),
+			NumberSequenceKeypoint.new(0.2, size * 0.27),
+			NumberSequenceKeypoint.new(1, size * 0.3),
 		}),
-		time,
-		if n > 1 then size * 1.1 else 0.01,
+		time * 0.7,
+		0.01,
 		function(e)
 			moving(e)
-			e.Transparency = steady(0)
+			e.Transparency = steady(0.15)
 			e.LightEmission = 0.15
-			e.Drag = 6
 			e.RotSpeed = NumberRange.new(-14, 14)
 		end
 	)
+	local hit = workspace:Raycast(position + Vector3.yAxis, Vector3.new(0, -size - 2, 0), Fx.groundOnly(nil))
+	local floor = if hit then hit.Position else position - Vector3.new(0, size * 0.24, 0)
+	Fx.shockDecal(floor, EMBER, size * 0.55, time)
+	local spokes = Fx.thin(math.clamp(math.ceil(size), 4, 8)) * (count or 1)
+	local turn = math.random() * 6.28
+	for i = 1, spokes do
+		local a = turn + i * 6.28 / spokes
+		local out = Vector3.new(math.cos(a), 0.12, math.sin(a)).Unit
+		local way = CFrame.lookAlong(floor + Vector3.new(0, 0.3, 0), out)
+		Fx.fling(way, "ember", if i % 3 == 0 then GOLD else EMBER, 3, size * 0.6, 0.34, 16, 0.38)
+	end
 end
 
 -- makes an emitter that is on all the time throw the same flames
@@ -338,12 +546,12 @@ function Fx.jet(cf: CFrame, count: number, size: number, speed: number, spread: 
 		Fx.TEX.blast,
 		ColorSequence.new(WHITE),
 		count,
-		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.25), NumberSequenceKeypoint.new(1, size * 0.62) }),
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.18), NumberSequenceKeypoint.new(1, size * 0.42) }),
 		time,
 		speed,
 		function(e)
 			moving(e)
-			e.Transparency = steady(0.05)
+			e.Transparency = steady(0.25)
 			e.LightEmission = 0.3
 			e.EmissionDirection = Enum.NormalId.Front
 			e.SpreadAngle = Vector2.new(spread, spread)
@@ -414,24 +622,20 @@ function Fx.plume(position: Vector3, size: number, color: Color3, time: number, 
 	end
 end
 
--- the white splintered star of a blow that lands: there for a blink, never the same way round
+-- the flash of a blow that lands: two frames of light, a ring, a few grains thrown off it
 function Fx.burstStar(position: Vector3, size: number, color: Color3, time: number)
-	emit(
-		CFrame.new(position),
-		Fx.TEX.burst,
-		ColorSequence.new(WHITE, color),
-		1,
-		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size * 0.35),
-			NumberSequenceKeypoint.new(0.25, size * 0.6),
-			NumberSequenceKeypoint.new(1, size * 0.3),
-		}),
-		time,
-		0,
-		function(e)
-			e.ZOffset = 1.5
-			e.Transparency = steady(0)
-		end
+	size = tame(size, 4)
+	Fx.contact(position, color, size * 0.8)
+	local way = CFrame.lookAlong(position, Vector3.new(math.random() - 0.5, 0.6, math.random() - 0.5).Unit)
+	Fx.fling(
+		way,
+		"ember",
+		color,
+		math.ceil(size * 1.5),
+		size * 0.6,
+		0.16 + size * 0.025,
+		75,
+		math.max(time, 0.1) + 0.15
 	)
 end
 
@@ -487,20 +691,9 @@ function Fx.streaks(cf: CFrame, color: Color3, count: number, length: number)
 	)
 end
 
--- a hit that lands: a four-point star pops toward the camera and a flare blooms behind it
+-- a hit that lands on somebody with no drawing of its own
 function Fx.hitStar(position: Vector3, color: Color3, big: boolean?)
-	local s = if big then 1.25 else 0.8
-	Fx.flare(position, color, if big then 9 else 6, 0.22)
-	local camera = workspace.CurrentCamera
-	if not (camera and FxMesh.has("fx2_star4")) then
-		return
-	end
-	local facing = CFrame.lookAt(position, camera.CFrame.Position) * CFrame.Angles(0, 0, math.random() * 0.8 - 0.4)
-	local p = FxMesh.make("fx2_star4", facing, s * 0.35, Color3.new(1, 1, 1))
-	if p then
-		p.Transparency = 0.05
-		Fx.morph(p, "fx2_star4", facing * CFrame.Angles(0, 0, 0.6), s, 0.2)
-	end
+	Fx.contact(position, color, if big then 4.5 else 3)
 end
 
 -- a ground shock: the v2 ring mesh with its shards, and the flat ring texture under it
@@ -617,7 +810,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 		end
 		bands[i] = band
 	end
-	local pace = (workspace:GetAttribute("LabSpeed") :: number?) or 1
+	local rate = pace()
 	local draw, stay = s.draw or 0.05, s.stay or 0.06
 	local gone = math.max(s.time - draw - stay, 0.05)
 	local lean = math.rad(s.lean or 32)
@@ -667,7 +860,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 	place()
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function(dt)
-		passed += dt * pace
+		passed += dt * rate
 		if passed >= s.time or not anchor.Parent then
 			link:Disconnect()
 			anchor:Destroy()
@@ -794,14 +987,6 @@ local function flash(position: Vector3, range: number, time: number)
 	Debris:AddItem(anchor, time)
 end
 
-local function rune(at: CFrame, strokes: { { number } }, scale: number, time: number)
-	for _, s in strokes do
-		local cf = at * CFrame.new(s[1] * scale, 0, s[2] * scale) * CFrame.Angles(0, math.rad(s[5]), 0)
-		local p = Fx.neon(Vector3.new(s[3] * scale, 0.12, s[4] * scale), cf, GOLD)
-		Fx.fade(p, 0.6, { Color = EMBER }, time)
-	end
-end
-
 -- the sweep runs right to left with the blade and leaves a half circle of fire as wide as the real hit
 local function emberCleave(root: BasePart, reach: number)
 	local radius = Moves.emberCleave.range * reach
@@ -836,7 +1021,7 @@ local function flarebrand(root: BasePart, reach: number)
 		local tip = Instance.new("SpecialMesh")
 		tip.MeshType = Enum.MeshType.Sphere
 		tip.Parent = spear
-		spear.Transparency = layer[4]
+		Fx.soft(spear, layer[3], layer[1])
 		TweenService:Create(spear, travel, { CFrame = to }):Play()
 		if layer[3] == EMBER then
 			flame(spear, 3.6, 5, 220)
@@ -875,36 +1060,20 @@ local function cinderfall(root: BasePart, reach: number)
 	flash(at + Vector3.new(0, 4, 0), radius * 2.5, 0.8)
 	Fx.ring(at, radius, EMBER, 0.6)
 	task.delay(0.07, Fx.ring, at, radius * 0.75, GOLD, 0.5)
-	local ball = Fx.neon(Vector3.one * 3, CFrame.new(at), GOLD, Enum.PartType.Ball)
-	Fx.fade(ball, 0.45, { Size = Vector3.one * radius * 1.1, Color = EMBER })
+	Fx.glow(at + Vector3.yAxis, GOLD, radius * 0.45, 0.2)
 	blaze(at, 7, 45, 0.9)
 	smoke(at, 16, 9)
 	Fx.sparks(at + Vector3.yAxis, EMBER, 110, 55)
 
-	local circles = if reach > 1 then { { 0.5, 8 }, { 0.8, 14 } } else { { 0.6, 9 } }
-	for c, circle in circles do
-		for i = 1, circle[2] do
-			local out = floor * CFrame.Angles(0, math.rad(360 * i / circle[2]), 0)
-			rune(out * CFrame.new(0, 0.1, -radius * circle[1]), RUNES[(i + c) % #RUNES + 1], 1, 0.9)
-		end
-	end
-	-- the same unbroken ember ring from 24 wider ticks instead of 40 (the busiest cast, kept modest)
-	for i = 1, 24 do
-		local out = floor * CFrame.Angles(0, math.rad(15 * i), 0) * CFrame.new(0, 0.08, -radius * 0.95)
-		Fx.fade(Fx.neon(Vector3.new(radius * 0.26, 0.12, 0.3), out, EMBER), 0.6, {}, 0.8)
-	end
+	Fx.scorch(at, radius * 1.3, CHAR, 1.6)
+	Fx.crackMark(floor, radius * 1.4, radius * 1.4, EMBER, 0.7)
+	Fx.shockDecal(at, EMBER, radius * 0.9, 0.4)
 	for i = 1, 14 do
 		local out = floor * CFrame.Angles(0, math.rad(i * 360 / 14), 0)
 		task.delay(0.05 + (i % 3) * 0.05, function()
 			blaze((out * CFrame.new(0, 0, -radius * 0.9)).Position, 4.2, 8, 0.8)
 		end)
-		local rock = Fx.neon(
-			Vector3.one * math.random(7, 17) / 10,
-			out * CFrame.new(0, 0, -math.random(4, 8)),
-			if i % 2 == 0 then EMBER else CHAR
-		)
-		rock.Material = if i % 2 == 0 then Enum.Material.Neon else Enum.Material.Slate
-		Fx.fade(rock, 0.9, { CFrame = rock.CFrame * CFrame.new(0, math.random(4, 10), -5) * CFrame.Angles(3, 2, 1) })
+		Fx.fling(out * CFrame.new(0, 0.4, -4) * CFrame.Angles(0.9, 0, 0), "chip", CHAR, 2, 5, 0.7, 30, 0.6)
 	end
 end
 

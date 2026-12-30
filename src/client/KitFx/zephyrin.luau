@@ -23,7 +23,6 @@ local MOSS = Color3.fromRGB(30, 112, 72)
 local DUST = Color3.fromRGB(168, 186, 172)
 local SOIL = Color3.fromRGB(38, 52, 44)
 local STONE = Color3.fromRGB(104, 112, 106)
-local MATTE = Enum.Material.SmoothPlastic
 local UP = Vector3.yAxis
 local rad = math.rad
 
@@ -354,57 +353,20 @@ local function light(c: Context, at: Vector3, range: number, time: number)
 end
 
 -- something small on the wind: it is thrown, turns over and sinks
-local function fly(
-	c: Context,
-	name: string,
-	colour: Color3,
-	from: Vector3,
-	way: Vector3,
-	size: number,
-	time: number,
-	fall: number
-)
-	local turn = CFrame.Angles(between(-3, 3), between(-3, 3), between(-3, 3))
-	local p = Fx.mesh(name, CFrame.new(from) * turn, size, colour, MATTE)
-	if not p then
-		return
-	end
-	local half = CFrame.new(from + way * 0.75) * turn * CFrame.Angles(1.6, 0.9, 0)
-	local at, scale = Fx.fit(name, half, size)
-	local info = TweenInfo.new(time * 0.45 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(p, info, { CFrame = at, Size = scale }):Play()
-	-- when a frame is lost between the two halves it must still go
-	Debris:AddItem(p, time / c.speed + 0.5)
-	after(c, time * 0.45, function()
-		local rest = CFrame.new(from + way + Vector3.new(between(-0.6, 0.6), -fall, between(-0.6, 0.6)))
-		Fx.morph(p, name, rest * turn * CFrame.Angles(3, 2, 0.8), size * 0.5, time * 0.55)
-	end)
-end
 
 -- leaves go out round -Z of at and on along it
 local function leaves(c: Context, at: CFrame, count: number, wide: number, far: number, time: number?)
-	for i = 1, some(c, count) do
-		local out = CFrame.Angles(0, 0, rad(i * 137)) * Vector3.new(between(0.4, 1) * wide, 0, 0)
-		fly(
-			c,
-			"fx_leaf",
-			if math.random() < 0.35 then MINT else JADE,
-			at.Position,
-			at:VectorToWorldSpace(out + Vector3.new(0, 0.4, -between(0.4, 1) * far)),
-			between(0.4, 0.8),
-			(time or 0.6) * between(0.8, 1.2),
-			if time then 2.5 else 0.9
-		)
-	end
+	local n = some(c, count)
+	local half = math.ceil(n / 2)
+	local life = (time or 0.6) / c.speed
+	Fx.fling(at, "leaf", JADE, half, far, 0.55, math.clamp(wide * 14, 25, 70), life)
+	Fx.fling(at, "leaf", MINT, n - half, far * 0.8, 0.45, math.clamp(wide * 14, 25, 70), life)
 end
 
 -- crumbs of the ground where the point went into it
 local function chips(c: Context, at: Vector3, count: number, far: number)
-	for i = 1, some(c, count) do
-		local a = i * 2.4 + between(-0.4, 0.4)
-		local way = Vector3.new(math.cos(a), between(0.5, 1.2), math.sin(a)) * far * between(0.5, 1)
-		fly(c, "fx_shard", STONE, at, way, between(0.25, 0.7), 0.6, 3)
-	end
+	local up = CFrame.lookAlong(at, Vector3.new(0.01, 1, 0))
+	Fx.fling(up, "chip", STONE, some(c, count), far, 0.45, 60, 0.6)
 end
 
 ---------------------------------------------------------------- what the blade does
@@ -1278,19 +1240,7 @@ end
 
 -- the ground splits where the blade went in, uneven and small: it is a needle, not a hammer
 local function split(c: Context, spot: Vector3)
-	local first = between(0, 6.28)
-	for i = 1, some(c, 4) do
-		local long = between(2.2, 4)
-		local way = CFrame.new(spot + UP * (0.05 + i * 0.01))
-			* CFrame.Angles(0, first + i * 1.57 + between(-0.4, 0.4), 0)
-		local at = way * CFrame.new(0, 0, -long * 0.45)
-		local p = Fx.mesh("fx_crack", way, Vector3.new(0.5, 1, long * 0.3), SOIL, MATTE)
-		if p then
-			local rest, size = Fx.fit("fx_crack", at, Vector3.new(between(0.8, 1.4), 1, long))
-			TweenService:Create(p, TweenInfo.new(0.06 / c.speed), { CFrame = rest, Size = size }):Play()
-			Fx.fade(p, 0.4, {}, 0.8)
-		end
-	end
+	Fx.crackMark(CFrame.new(spot) * CFrame.Angles(0, between(0, 6.28), 0), 5, 5, SOIL, 0.8 / c.speed)
 end
 
 -- in the air: once for every hit of it. The first is a prick, the second has her whole length behind it

@@ -31,7 +31,9 @@ return {
 				if clips.idle then { "pinned", "downed", "rise", "kneel", "chase", "idle", "roar", "dead" } else {}
 			do
 				local found = false
-				for _, name in MobClip.names({ state = state }) do
+				-- a fight that is a row roars only to wake and to change phase
+				local phase = if state == "roar" and (Mobs[kind] :: any).fight then 2 else nil
+				for _, name in MobClip.names({ state = state, phase = phase }) do
 					found = found or clips[name] ~= nil
 				end
 				assert(found, `{kind} has nothing for {state}`)
@@ -44,6 +46,10 @@ return {
 		assert(MobClip.names({ state = "roar", react = "wake", phase = 1 })[1] == "wake")
 		for kind, spec in Bosses do
 			for i = 2, #spec.phases do
+				-- a row times every change by itself (bossfight.spec)
+				if (Mobs[kind] :: any).fight then
+					continue
+				end
 				local clip = MobClipIndex.raw[kind][`roar{i}`]
 				assert(not clip or math.abs(clip.length - spec.roar) < 0.02, `{kind} roar{i}`)
 			end
@@ -147,7 +153,8 @@ return {
 				local clip = clips[`phase{i}`]
 				assert(not clip or not clip.marks.own, `{kind} phase{i} cannot be its own`)
 			end
-			if clips.idle then
+			-- a row neither sleeps nor wears a dress clip: its parts change (Data/BossFights)
+			if clips.idle and not (Mobs[kind] :: any).fight then
 				for _, name in { "sleep", "wake", "roar", "phase2", "death_full" } do
 					assert(clips[name], `{kind} has no {name}`)
 				end
@@ -165,6 +172,24 @@ return {
 				end
 			end
 			assert(#fs.readFile(`{CLIPS}/{file}`) < 200000, `{file} is too long for a script`)
+		end
+	end,
+	["every creature with a rig or clips is in the indexes, the unfinished ones too"] = function()
+		for _, file in fs.readDir("src/shared/Data/MobRigs") do
+			local kind = string.match(file, "^(.-)%.luau$") :: string
+			assert(MobRigIndex[kind], `{file} is in no index, add it to Data/MobKinds`)
+			assert(MobClipIndex.raw[kind], `{kind} has no place for clips`)
+		end
+		for _, file in fs.readDir(CLIPS) do
+			if not string.match(file, "_%d+%.luau$") then
+				local kind = string.match(file, "^(.-)%.luau$") :: string
+				for name, clip in require(`../{CLIPS}/{kind}`) :: any do
+					assert(
+						MobClipIndex.raw[kind] and MobClipIndex.raw[kind][name] == clip,
+						`{file}: {name} is not in the index`
+					)
+				end
+			end
 		end
 	end,
 	["the lab kneels everybody for long enough, and no phase of a boss breaks it off"] = function()

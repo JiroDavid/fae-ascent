@@ -58,6 +58,8 @@ Reduced Motion: `Theme.tween` sets the end value at once and pulses stand still.
 - **Button that cannot be used**: flat paper, and the text says why.
 - **Boss**: its blade replaces the objective. A stone at each phase turns dark once passed. The stance grows from the
   middle and turns gold over 80%.
+- **A boss wakes or falls** (`BossTitle`, `BossScene.client`): its name large in the lower third with no box, a blade
+  under it, the epithet (`Data/Creatures`) in italic. Fallen: a line strikes it out, the world goes quiet, then the card.
 
 ## Where things are
 

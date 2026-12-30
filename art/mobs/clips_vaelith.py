@@ -506,23 +506,33 @@ def measure(m, rg, frames, gone):
 # ---------------------------------------------------------------- the moves
 
 def idle(name, seconds, phase=1, heavy=1.0, base=None):
-    """Guard: the breath, the weight going from foot to foot, and a tip that is never still."""
+    """Guard: the breath from the hips up, the weight going from foot to foot, the eyes hunting for you, and once a loop
+    the head tips and the blade comes up to meet it."""
     m = Move(name, seconds, phase, loop=True)
     base = {**GUARD, **(base or {})}
     n = m.n
 
+    amp = .35 if name == "guard" else 1.0
+
+    def step(x):
+        x = min(max(x, 0), 1)
+        return x * x * (3 - 2 * x)
+
     def add(f):
         t = math.tau * f / n
+        u = f / n
         breath, sway = math.sin(2 * t), math.sin(t)
         g = base["grip"]
+        look = math.tanh(3.0 * math.sin(t - .9))
+        tilt = amp * (step((u - .59) / .05) - step((u - .72) / .1))
         m.k(f, "linear",
-            hips=(base["hips"][0] + .27 * sway, base["hips"][1] - .09 * heavy * breath - .08 * abs(sway), base["hips"][2] + .18 * math.sin(t + 1.3)),
-            root=(base["root"][0] + 2 * breath, base["root"][1] + 5 * math.sin(t - .5), -2.5 * sway),
-            waist=(base["waist"][0] - 3.8 * heavy * math.sin(2 * t - .5), base["waist"][1] - 3 * math.sin(t - .9), 0),
-            neck=(base["neck"][0] + 1.4 * math.sin(2 * t - 1), base["neck"][1] - math.sin(t - .5) + 2 * math.sin(t - .9), 0),
-            grip=(g[0] + .12 * math.sin(t - 1), g[1] + .17 * math.sin(2 * t - 1.1), g[2] + .12 * math.sin(t + .4)),
-            point=(base["point"][0] + .14 * math.sin(3 * t), base["point"][1] + .11 * math.sin(2 * t - 1.9) + .05 * math.sin(5 * t), base["point"][2]),
-            lh=(base["lh"][0], base["lh"][1] + .15 * math.sin(2 * t - 1.6), base["lh"][2] + .06 * math.sin(t - 1)))
+            hips=(base["hips"][0] + amp * .48 * sway, base["hips"][1] - amp * (.16 * heavy * breath + .10 * abs(sway)), base["hips"][2] + amp * .22 * math.sin(t + 1.3)),
+            root=(base["root"][0] + amp * 2.5 * breath, base["root"][1] + amp * 9 * math.sin(t - .5), -amp * 5 * sway),
+            waist=(base["waist"][0] - amp * 7 * heavy * math.sin(2 * t - .5), base["waist"][1] - amp * 6 * math.sin(t - .9), amp * 3 * sway),
+            neck=(base["neck"][0] + amp * (3 * math.sin(2 * t - 1) - 6 * tilt), base["neck"][1] + amp * (13 * look - 4 * math.sin(t - .5)), 18 * tilt),
+            grip=(g[0] + amp * .22 * math.sin(t - 1), g[1] + amp * (.32 * math.sin(2 * t - 1.1) + .45 * tilt), g[2] + amp * .2 * math.sin(t + .4)),
+            point=(base["point"][0] + amp * .16 * math.sin(3 * t), base["point"][1] + amp * (.16 * math.sin(2 * t - 1.9) + .06 * math.sin(5 * t) + .34 * tilt), base["point"][2]),
+            lh=(base["lh"][0], base["lh"][1] + amp * .34 * math.sin(2 * t - 1.6), base["lh"][2] + amp * .25 * math.sin(t - 1)))
     for f in range(0, n + 1, 3):
         add(f)
     for c in ("edge", "pole", "along", "lpole", "two"):
@@ -563,14 +573,15 @@ def gait(name, seconds, direction, speed, duty, high, hips, run=False):
         # the weight goes over a foot before the other one leaves the ground
         over = math.sin(t + math.tau * (.5 - duty) / 2 + .2)
         bob = math.cos(2 * t - math.tau * duty + (math.pi if run else 0))
-        m.k(f, "linear",
-            hips=(-.16 * over if not run else -.07 * over, hips + (.16 if run else .07) * bob, -.12 * -dz),
-            root=(lean + 3, (-14 if not run else 0) - 8 * math.cos(t) * -dz - (8 * dx), -5 * dx + 2 * over),
-            waist=(3 + (8 if run else 0), 6 + 9 * math.cos(t - .4) * -dz + 4 * dx, 0),
-            neck=(2 - lean * .8, 8 + 4 * dx, 0),
-            grip=(1.62 + .05 * math.sin(t), 3.45 + .12 * math.sin(2 * t - 1), -1.35 + .10 * math.cos(t)) if not run else (2.05, 3.0 + .2 * math.sin(2 * t), .2 + .35 * math.cos(t)),
-            point=(-.18, -.20 + .04 * math.sin(2 * t - 2), -.96) if not run else (.30, -.42, .86),
-            lh=(-1.35, 3.45 + .10 * math.sin(2 * t), -.35 + .25 * math.cos(t + math.pi)) if not run else (-1.20, 3.9 + .3 * math.sin(2 * t), -.3 + 1.1 * math.cos(t + math.pi)))
+        keys = dict(
+            hips=(-.30 * over if not run else -.07 * over, hips + (.16 if run else .17) * bob, -.12 * -dz),
+            root=(lean + 3, (-14 if not run else 0) - (8 if run else 13) * math.cos(t) * -dz - (8 * dx), -(5 if run else 7) * dx + (2 if run else 4) * over),
+            waist=(3 + (8 if run else -3 * bob), 6 + (9 if run else 17) * math.cos(t - .4) * -dz + 4 * dx, 0 if run else -3 * over),
+            neck=(2 - lean * .8 + (0 if run else 4 * math.cos(2 * t - math.tau * duty - .8)), 8 + 4 * dx - (0 if run else 5 * math.cos(t - .7) * -dz), 0),
+            grip=(1.62 + .24 * math.sin(t - .5), 3.45 + .30 * math.sin(2 * t - 1.4), -1.35 + .24 * math.cos(t)) if not run else (2.05, 3.0 + .2 * math.sin(2 * t), .2 + .35 * math.cos(t)),
+            point=(-.18 + .14 * math.sin(t - 1.1), -.20 + .12 * math.sin(2 * t - 2), -.96) if not run else (.30, -.42, .86),
+            lh=(-1.48, 3.40 + .18 * math.sin(2 * t - 1), -.35 + .42 * math.cos(t + math.pi)) if not run else (-1.20, 3.9 + .3 * math.sin(2 * t), -.3 + 1.1 * math.cos(t + math.pi)))
+        m.k(f, "linear", **keys)
     m.k(0, "linear", edge=(0, .98, -.18) if not run else (0, .9, .44), pole=(.8, -.3, .5), along=(.1, -1, -.25), lpole=(-.8, -.3, .6), two=(0,))
     m.mark("step1", 1)
     m.mark("step2", T // 2 + 1)
@@ -772,8 +783,13 @@ def evade(name, dx, dz, cut):
     m.move(off, land, dx, dz)
     wind = dict(hips=(.25, -1.05, .25), root=(14, -48, 0), waist=(10, -30, 0), neck=(-8, 70, 0), grip=(2.55, 4.3, 1.05), point=(.55, -.05, .83), edge=(-.85, 0, .55), pole=(.7, -.4, .6), lh=(-.8, 4.6, -1.8), along=(.3, -.1, -1), lpole=(-1, -.6, .1))
     r = F(.78)
+    loaded = {"grip": (2.65, 4.35, 1.2), "root": (15, -52, 0)}
+    if dz > 0:
+        # the one from range: he sits back and trails the tip along the floor, so it can never be read as the side cut
+        wind.update(hips=(.25, -1.35, .45), root=(-4, -46, 0), waist=(-15, -28, 0), neck=(8, 68, 0), grip=(2.35, 2.55, 1.15), point=(.40, -.42, .81))
+        loaded = {"grip": (2.45, 2.55, 1.3), "root": (-5, -50, 0)}
     m.k(F(.55), "out", **wind)
-    m.k(r, "linear", **{**wind, "grip": (2.65, 4.35, 1.2), "root": (15, -52, 0)})
+    m.k(r, "linear", **{**wind, **loaded})
     lunge = -3.4
     m.step("l", r - 4, r + 6, -.20 + dx, -.75 + dz + lunge - .5, 10, .3)
     m.step("r", r, r + 10, .30 + dx, .45 + dz + lunge, -34, .16)

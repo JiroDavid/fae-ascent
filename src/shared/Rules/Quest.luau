@@ -1,6 +1,7 @@
 --!strict
 local Items = require("../Data/Items")
 local Mobs = require("../Data/Mobs")
+local NewMobs = require("../Data/NewMobs")
 local Quests = require("../Data/Quests")
 local Recipes = require("../Data/Recipes")
 local Inventory = require("./Inventory")
@@ -101,7 +102,9 @@ function Quest.accept(p: Progression.Profile, id: string): (boolean, string?)
 end
 
 function Quest.counts(quest: Quests.Quest, event: { kind: string, target: string }): boolean
-	return quest.kind == event.kind and quest.targets[event.target] == true
+	local also = if event.kind == "kill" then NewMobs.counts[event.target] else nil
+	return quest.kind == event.kind
+		and (quest.targets[event.target] == true or (also ~= nil and quest.targets[also] == true))
 end
 
 function Quest.record(p: Progression.Profile, event: { kind: string, target: string }): { string }

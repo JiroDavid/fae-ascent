@@ -70,7 +70,8 @@ return {
 					assert(hit > last and hit < a.duration, `{name} hits out of order`)
 					last = hit
 				end
-				if a.travel then
+				-- a row moves in steps of its own, before it has aimed too
+				if a.travel and not (a :: any).moves then
 					assert(a.travel.from >= a.track and a.travel.to < a.duration, `{name} travels before it has aimed`)
 				end
 				assert((a.style == "ranged") == (a.shot ~= nil), `{name} shot`)
@@ -83,7 +84,17 @@ return {
 	["an enemy sees, hunts, attacks and hurts on the frame the data says"] = function()
 		for kind, mob in Mobs do
 			for id, attack in mob.attacks do
+				-- never begun by itself
+				if (attack :: any).onlyAfter then
+					continue
+				end
 				local b = Enemy.new(kind, 1, 0, 0, 0)
+				-- a row only starts what its phase has
+				for i, phase in (mob :: any).fight and (mob :: any).fight.phases or {} do
+					if not b.phase and table.find(phase.attacks, id) then
+						b.phase = i
+					end
+				end
 				-- only this attack is ready
 				for other in mob.attacks do
 					b.ready[other] = if other == id then 0 else math.huge

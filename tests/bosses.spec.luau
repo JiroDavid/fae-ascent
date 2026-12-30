@@ -27,7 +27,8 @@ return {
 		end
 		for kind, spec in Bosses do
 			local mob = Mobs[kind]
-			assert(Map.areas[Map.hunts[kind]].boss, `{kind} has no arena`)
+			-- a fight that is a row stands in the lab until it has its place on the map
+			assert((mob :: any).fight or Map.areas[Map.hunts[kind]].boss, `{kind} has no arena`)
 			local answers, used = {}, {}
 			for id, ask in spec.asks do
 				assert(mob.attacks[id], `{kind} {id}`)
@@ -45,8 +46,8 @@ return {
 				end
 				assert(not phase.opens or table.find(phase.attacks, phase.opens), `{kind} opens with {phase.opens}`)
 			end
-			for id in mob.attacks do
-				assert(used[id], `{kind} never uses {id}`)
+			for id, attack in mob.attacks do
+				assert(used[id] or (attack :: any).onlyAfter, `{kind} never uses {id}`)
 			end
 		end
 	end,
@@ -153,6 +154,7 @@ return {
 				local b = Enemy.new(kind, 1, 0, 0, 0)
 				local bound = 56 - b.data.radius
 				b.bound, b.hurt, b.allowed, b.breath, b.next = bound, true, {}, phase.breath, phase.opens
+				b.phase = number
 				for _, id in phase.attacks do
 					(b.allowed :: any)[id] = true
 				end
@@ -200,7 +202,8 @@ return {
 				end
 				assert(not phase.opens or first == phase.opens, `{kind} opens with {first}`)
 				for _, id in phase.attacks do
-					assert(used[id], `{kind} phase {number} never does {id} in four minutes`)
+					-- a row has many more, bossfight.spec counts its choices
+					assert(used[id] or (b.data :: any).fight, `{kind} phase {number} never does {id} in four minutes`)
 				end
 			end
 		end

@@ -19,7 +19,6 @@ local NOTES = {
 	Color3.fromRGB(168, 126, 255),
 }
 local WIND = Color3.fromRGB(232, 238, 240)
-local BALL = Enum.PartType.Ball
 
 type Piece = { part: BasePart, offset: CFrame }
 type Flight = {
@@ -38,10 +37,6 @@ type Flight = {
 local Bolts = {}
 local flights: { Flight } = {}
 local count = 0
-
-local function between(low: number, high: number): number
-	return low + (high - low) * math.random()
-end
 
 local function trail(
 	parent: BasePart,
@@ -66,119 +61,74 @@ local function trail(
 	e.Parent = parent
 end
 
-local function hoop(at: CFrame, radius: number, colour: Color3, time: number)
-	for i = 1, 18 do
-		local spoke = at * CFrame.Angles(0, 0, math.rad(i * 20))
-		local p = Fx.neon(Vector3.new(radius * 0.12, 0.16, 0.16), spoke * CFrame.new(0, radius * 0.25, 0), colour)
-		Fx.fade(p, time, {
-			CFrame = spoke * CFrame.new(0, radius, 0),
-			Size = Vector3.new(radius * 0.36, 0.03, 0.03),
-		})
-	end
+-- a part nobody sees that carries the light and the trails of a bolt
+local function carrier(colour: Color3, size: number): Part
+	local p = Fx.neon(Vector3.one * 0.2, CFrame.identity, colour)
+	Fx.soft(p, colour, size)
+	return p
 end
 
 type Maker = (big: number) -> ({ Piece }, Vector3, (Vector3, CFrame) -> ())
 local MAKERS: { [string]: Maker } = {}
 
 function MAKERS.water(big)
-	local pieces = {}
-	local core = Fx.neon(Vector3.one * 1.1 * big, CFrame.identity, DEEP, BALL)
-	core.Transparency = 0.1
-	local shell = Fx.neon(Vector3.one * 1.7 * big, CFrame.identity, FOAM, BALL)
-	shell.Transparency = 0.72
+	local core = carrier(DEEP:Lerp(FOAM, 0.3), 1.4 * big)
 	trail(core, SMOKE, FOAM, DEEP, 1.6 * big, 60, 0.5)
 	trail(core, SPARK, Color3.new(1, 1, 1), FOAM, 0.8 * big, 26, 1)
-	table.insert(pieces, { part = core, offset = CFrame.identity })
-	table.insert(pieces, { part = shell, offset = CFrame.identity })
-	for i = 1, 3 do
-		local drop = Fx.neon(Vector3.one * 0.42 * big, CFrame.identity, FOAM, BALL)
-		local offset = CFrame.Angles(0, 0, math.rad(i * 120)) * CFrame.new(0, 1.25 * big, 0)
-		table.insert(pieces, { part = drop, offset = offset })
-	end
-	return pieces,
+	return { { part = core, offset = CFrame.identity } },
 		Vector3.new(0, 0, 9),
 		function(at)
-			Fx.burstStar(at, 5 * big, FOAM, 0.1)
-			Fx.dust(at, 4.5 * big, FOAM, 0.4, 6)
-			for _ = 1, math.floor(12 * big) do
-				local size = between(0.25, 0.6)
-				local drop =
-					Fx.neon(Vector3.one * size, CFrame.new(at), if math.random() < 0.5 then FOAM else DEEP, BALL)
-				local out = Vector3.new(between(-1, 1), between(0.2, 1.3), between(-1, 1)) * 3.6 * big
-				Fx.fade(drop, between(0.35, 0.65), { CFrame = CFrame.new(at + out), Size = Vector3.one * 0.08 })
-			end
+			Fx.contact(at, FOAM, 4 * big)
+			Fx.splash(at, DEEP:Lerp(FOAM, 0.4), 4 * big, 0.4)
+			local up = CFrame.lookAlong(at, Vector3.new(0.01, 1, 0))
+			Fx.fling(up, "drop", FOAM, math.floor(10 * big), 3.6 * big, 0.45, 75, 0.55)
 		end
 end
 
 -- a crescent torn out of the night
 function MAKERS.dark(big)
-	local pieces = {}
-	local heart = Fx.neon(Vector3.one * 0.9 * big, CFrame.identity, NIGHT, BALL)
-	heart.Material = Enum.Material.SmoothPlastic
+	local heart = carrier(VIOLET, 1.6 * big)
 	trail(heart, SMOKE, VIOLET, NIGHT, 2.2 * big, 70, 0)
 	trail(heart, SPARK, VIOLET, VIOLET, 0.9 * big, 20, 1)
-	table.insert(pieces, { part = heart, offset = CFrame.identity })
-	for i = -4, 4 do
-		local thick = math.cos(i / 4.6 * math.pi / 2)
-		local turn = CFrame.Angles(0, math.rad(i * 19), 0) * CFrame.new(0, 0, -1.7 * big)
-		local blade = Fx.neon(Vector3.new(0.66 * big, 0.14, 0.95 * big * thick), CFrame.identity, VIOLET)
-		local edge = Fx.neon(Vector3.new(0.66 * big, 0.16, 0.22 * big * thick), CFrame.identity, Fx.PALE)
-		table.insert(pieces, { part = blade, offset = turn })
-		table.insert(pieces, { part = edge, offset = turn * CFrame.new(0, 0, -0.46 * big * thick) })
-	end
-	return pieces,
+	return { { part = heart, offset = CFrame.identity } },
 		Vector3.new(0, 16, 0),
 		function(at, frame)
 			-- pulled in first, then let go
-			for i = 1, 14 do
+			for i = 1, 8 do
 				local dir = CFrame.new(at) * CFrame.Angles(math.rad(i * 77), math.rad(i * 139), 0)
-				local shard = Fx.neon(Vector3.new(0.12, 0.12, 1.8 * big), dir * CFrame.new(0, 0, -3.4 * big), VIOLET)
-				Fx.fade(shard, 0.28, { CFrame = dir, Size = Vector3.new(0.02, 0.02, 0.3) })
+				Fx.line((dir * CFrame.new(0, 0, -3.4 * big)).Position, at, 0.5, VIOLET, 0.24)
 			end
-			Fx.burstStar(at, 4.6 * big, VIOLET, 0.1)
-			Fx.dust(at, 4.5 * big, NIGHT, 0.5, 7)
-			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, 35, VIOLET, 1.2 * big, nil, 0.35)
-			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, -35, VIOLET, 1.2 * big, nil, 0.35)
-			Fx.sparks(at, VIOLET, math.floor(16 * big), 20)
+			Fx.contact(at, VIOLET, 4 * big)
+			Fx.dust(at, 4.5 * big, NIGHT, 0.4, 5)
+			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, 35, VIOLET, 1.2 * big, nil, 0.3)
+			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, -35, VIOLET, 1.2 * big, nil, 0.3)
 		end
 end
 
 function MAKERS.note(big)
 	count += 1
 	local colour = NOTES[count % #NOTES + 1]
-	local head = Fx.neon(Vector3.new(1.15, 0.85, 0.5) * big, CFrame.identity, colour, BALL)
-	head.Size = Vector3.one * 0.95 * big
-	local stem = Fx.neon(Vector3.new(0.2, 1.9, 0.2) * big, CFrame.identity, colour)
-	local flag = Fx.neon(Vector3.new(0.85, 0.26, 0.2) * big, CFrame.identity, Fx.PALE)
+	local head = carrier(colour, 0.8 * big)
+	local note = Fx.mesh("fx_note", CFrame.identity, big, colour, Enum.Material.SmoothPlastic)
+	local pieces = { { part = head :: BasePart, offset = CFrame.identity } }
+	if note then
+		table.insert(pieces, { part = note, offset = CFrame.new(0, -0.6 * big, 0) })
+	end
 	trail(head, SPARK, Color3.new(1, 1, 1), colour, 1.3 * big, 46, 1)
-	return {
-		{ part = head, offset = CFrame.new(0, -0.6 * big, 0) },
-		{ part = stem, offset = CFrame.new(0.4 * big, 0.35 * big, 0) },
-		{ part = flag, offset = CFrame.new(0.74 * big, 1.1 * big, 0) * CFrame.Angles(0, 0, -0.6) },
-	},
+	return pieces,
 		Vector3.new(0, 7, 0),
-		function(at, frame)
-			local face = CFrame.new(at) * frame.Rotation
-			hoop(face, 2.4 * big, colour, 0.35)
-			task.delay(0.07, hoop, face, 3.8 * big, NOTES[(count + 1) % #NOTES + 1], 0.4)
-			Fx.sparks(at, colour, math.floor(18 * big), 18)
+		function(at)
+			Fx.contact(at, colour, 4.5 * big)
+			Fx.sparks(at, colour, math.floor(14 * big), 18)
 		end
 end
 
--- out of a staff or a lute without magic in it: a push of air, seen only by its pale rim
+-- out of a staff or a lute without magic in it: a push of air, pale dust and no light
 function MAKERS.air(big)
-	local pieces = {}
-	for i = -3, 3 do
-		local thick = math.cos(i / 3.8 * math.pi / 2)
-		local rim = Fx.neon(Vector3.new(0.62 * big, 0.07, 0.24 * big * thick), CFrame.identity, WIND)
-		rim.Material, rim.Transparency = Enum.Material.SmoothPlastic, 0.55
-		table.insert(
-			pieces,
-			{ part = rim, offset = CFrame.Angles(0, math.rad(i * 20), 0) * CFrame.new(0, 0, -1.5 * big) }
-		)
-	end
-	trail(pieces[4].part, SMOKE, WIND, WIND, 0.9 * big, 24, 0)
-	return pieces, Vector3.zero, function(at)
+	local head = Fx.neon(Vector3.one * 0.2, CFrame.identity, WIND)
+	head.Transparency = 1
+	trail(head, SMOKE, WIND, WIND, 1.2 * big, 36, 0)
+	return { { part = head, offset = CFrame.identity } }, Vector3.zero, function(at)
 		Fx.sparks(at, WIND, 8, 16)
 	end
 end

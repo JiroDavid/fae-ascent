@@ -376,36 +376,21 @@ end
 
 -- lumps of earth thrown up in a curve, all of them moved by one loop
 local function clods(c: Context, at: Vector3, count: number, far: number, high: number, size: number, way: Vector3?)
-	local lumps: { { p: BasePart, out: Vector3, high: number, spin: Vector3, from: Vector3 } } = {}
 	local n = some(c, count)
 	for i = 1, n do
 		local turn = CFrame.Angles(0, (i + between(-0.35, 0.35)) * 6.28 / n, 0).LookVector
-		local out = turn * far * between(0.4, 1)
-		if way then
-			out = out * 0.45 + way * far * between(0.5, 1)
-		end
-		local big = size * between(0.45, 1)
-		local from = at + turn * size * 0.6
-		local scale = Vector3.new(big, big * between(0.6, 1), big * between(0.7, 1.2))
-		local p = Fx.mesh("fx_boulder", CFrame.new(from), scale, if i % 3 == 0 then VOID else rgb(62, 54, 68), SLATE)
-		if p then
-			local spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit
-			table.insert(lumps, { p = p, out = out, high = high * between(0.5, 1), spin = spin, from = from })
-		end
+		local out = turn * far + (way or Vector3.zero) * far * 0.6 + UP * high * 1.6
+		Fx.fling(
+			CFrame.lookAlong(at + turn * size * 0.6, out.Unit),
+			"chip",
+			if i % 3 == 0 then VOID else rgb(62, 54, 68),
+			1,
+			math.max(far, high),
+			size * 0.85,
+			16,
+			0.6
+		)
 	end
-	local time = 0.6
-	during(c, time, function(t)
-		local x = t / time
-		for _, l in lumps do
-			local place = l.from + l.out * x + UP * (4 * l.high * x * (1 - x))
-			l.p:PivotTo(CFrame.new(place) * CFrame.fromAxisAngle(l.spin, t * 11))
-			l.p.Transparency = math.max(0, (x - 0.8) * 5)
-		end
-	end, function()
-		for _, l in lumps do
-			l.p:Destroy()
-		end
-	end, true)
 end
 
 -- the hook in the ground: a splinter of light for three frames, then earth, and the scar stays
@@ -423,6 +408,7 @@ local function soul(c: Context, from: Vector3, to: () -> Vector3, time: number, 
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Position, b.Position = UP * 0.16 * big, UP * -0.16 * big
 	a.Parent, b.Parent = head, head
+	Fx.soft(head, BLOOM, 0.5 * big)
 	local tail = Instance.new("Trail")
 	tail.Attachment0, tail.Attachment1 = a, b
 	tail.FaceCamera, tail.LightEmission, tail.LightInfluence = true, 0.6, 0
@@ -437,7 +423,11 @@ local function soul(c: Context, from: Vector3, to: () -> Vector3, time: number, 
 		x = x * x * (1.6 - 0.6 * x)
 		head.CFrame = CFrame.new(from:Lerp(to(), x) + swing * math.sin(x * math.pi))
 	end, function()
-		Fx.fade(head, 0.17, { Size = Vector3.one * 0.05 })
+		local light = head:FindFirstChild("Soft") :: ParticleEmitter?
+		if light then
+			light.Enabled = false
+		end
+		Debris:AddItem(head, 0.17)
 	end)
 end
 

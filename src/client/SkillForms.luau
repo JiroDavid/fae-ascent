@@ -73,17 +73,17 @@ local ELEMENTS: { [string]: Element } = {
 local CRACK = rgb(34, 24, 18)
 local NOTES = { rgb(255, 120, 190), rgb(255, 205, 90), rgb(120, 220, 255), rgb(170, 130, 255) }
 
--- the Blender mesh each element throws around, and how big it is next to a plain mote
-local MOTES: { [string]: { name: string, scale: number } } = {
-	earth = { name = "fx_boulder", scale = 0.55 },
-	water = { name = "fx_drop", scale = 0.6 },
-	fire = { name = "fx_flame", scale = 0.7 },
-	wind = { name = "fx_leaf", scale = 1.5 },
-	shadow = { name = "fx_shard", scale = 1 },
-	wild = { name = "fx_shard", scale = 0.9 },
-	dark = { name = "fx_thorn", scale = 0.8 },
-	spark = { name = "fx_gear", scale = 0.5 },
-	sound = { name = "fx_note", scale = 0.9 },
+-- what each element throws around (Fx.fling)
+local MOTES: { [string]: string } = {
+	earth = "chip",
+	water = "drop",
+	fire = "ember",
+	wind = "leaf",
+	shadow = "splinter",
+	wild = "splinter",
+	dark = "bristle",
+	spark = "ember",
+	sound = "ember",
 }
 -- what grows out of the ground for each element
 local SPIKES: { [string]: string } = {
@@ -97,9 +97,6 @@ local SPIKES: { [string]: string } = {
 	spark = "fx_bolt",
 	sound = "fx_note",
 }
--- long meshes are built standing up; this lays them along the way they fly
-local LAY_FLAT: { [string]: number } = { fx_shard = math.rad(-90), fx_drop = math.rad(90), fx_thorn = math.rad(-90) }
-
 local function between(low: number, high: number): number
 	return low + (high - low) * math.random()
 end
@@ -145,96 +142,20 @@ local function flash(at: Vector3, color: Color3, range: number, time: number)
 	Debris:AddItem(anchor, time)
 end
 
-local function note(at: CFrame, to: CFrame, color: Color3, size: number, time: number)
-	for _, part in
-		{
-			{ 0.55, 0.4, 0.2, 0, 0, 0.35 },
-			{ 0.12, 1.25, 0.12, 0.24, 0.6, 0 },
-			{ 0.5, 0.16, 0.12, 0.44, 1.1, -0.6 },
-		}
-	do
-		local offset = CFrame.new(part[4] * size, part[5] * size, 0) * CFrame.Angles(0, 0, part[6])
-		local p = Fx.neon(Vector3.new(part[1], part[2], part[3]) * size, at * offset, color)
-		Fx.fade(p, time, { CFrame = to * offset })
-	end
-end
-
 -- one loose piece of the element, flying from one place to another
 local function mote(h: Hit, from: CFrame, to: CFrame, size: number, time: number)
 	local el, kind = h.el, h.kind
-	local look = MOTES[kind]
-	if look and Fx.has(look.name) then
-		local name = look.name
-		local s = size * look.scale
-		local way = if (to.Position - from.Position).Magnitude > 0.05
-			then CFrame.lookAt(from.Position, to.Position)
-			else from
-		local lay = LAY_FLAT[name]
-		local tumble = name == "fx_boulder" or name == "fx_gear"
-		local start = if lay
-			then way * CFrame.Angles(lay, 0, 0)
-			elseif tumble then from * CFrame.Angles(between(0, 6), between(0, 6), 0)
-			else from
-		local finish = if lay
-			then (way + (to.Position - from.Position)) * CFrame.Angles(lay, 0, 0)
-			elseif tumble then to * CFrame.Angles(between(1, 4), between(1, 4), between(0, 2))
-			else to
-		local color = if kind == "sound"
-			then NOTES[math.random(#NOTES)]
-			elseif kind == "earth" then el.deep:Lerp(el.main, math.random() * 0.5)
-			elseif math.random() < 0.4 then el.light
-			else el.main
-		local p = Fx.mesh(
-			name,
-			start,
-			s,
-			color,
-			if kind == "earth" then Enum.Material.Slate elseif kind == "water" then Enum.Material.Glass else nil
-		)
-		if p then
-			p.Transparency = if kind == "water" or kind == "wind" then 0.15 else 0
-			Fx.morph(p, name, finish, s * (if kind == "earth" then 0.8 else 0.35), time)
-			return
-		end
+	local way = to.Position - from.Position
+	if way.Magnitude < 0.1 then
+		return
 	end
-	if kind == "sound" then
-		note(from, to, NOTES[math.random(#NOTES)], size * 1.3, time)
-	elseif kind == "earth" then
-		local rock = Fx.neon(
-			Vector3.new(between(0.7, 1.2), between(0.6, 1), 1) * size,
-			from,
-			el.deep:Lerp(el.main, math.random() * 0.5)
-		)
-		rock.Material = Enum.Material.Slate
-		Fx.fade(rock, time, { CFrame = to * CFrame.Angles(between(1, 4), between(1, 4), 0) })
-	elseif kind == "water" then
-		local drop = Fx.neon(
-			Vector3.one * size * 0.8,
-			from,
-			if math.random() < 0.4 then el.light else el.main,
-			Enum.PartType.Ball
-		)
-		drop.Transparency = 0.15
-		Fx.fade(drop, time, { CFrame = to, Size = Vector3.one * size * 0.2 })
-	elseif kind == "shadow" or kind == "wind" or kind == "wild" then
-		-- thin blades, leaves of wind, sharp claws
-		local blade = Fx.neon(
-			Vector3.new(0.12, 0.12, 2.2) * size,
-			CFrame.lookAt(from.Position, to.Position + Vector3.new(0, 0.01, 0)),
-			if math.random() < 0.5 then el.light else el.main
-		)
-		Fx.fade(blade, time, {
-			CFrame = CFrame.lookAt(to.Position, to.Position + (to.Position - from.Position) + Vector3.new(0, 0.01, 0)),
-			Size = Vector3.new(0.03, 0.03, 2.6) * size,
-		})
-	else
-		local shard = Fx.neon(
-			Vector3.one * size * 0.7,
-			from * CFrame.Angles(1, 1, 0),
-			if math.random() < 0.5 then el.light else el.main
-		)
-		Fx.fade(shard, time, { CFrame = to * CFrame.Angles(3, 2, 1), Size = Vector3.one * 0.05 })
-	end
+	local colour = if kind == "sound"
+		then NOTES[math.random(#NOTES)]
+		elseif kind == "earth" then el.deep:Lerp(el.main, math.random() * 0.5)
+		elseif math.random() < 0.4 then el.light
+		else el.main
+	local at = CFrame.lookAt(from.Position, to.Position)
+	Fx.fling(at, MOTES[kind] or "ember", colour, 1, way.Magnitude, size * 0.9, 6, time)
 end
 
 local function scatter(h: Hit, at: CFrame, count: number, reach: number, lift: number)
@@ -313,16 +234,8 @@ local function brand(h: Hit, floor: CFrame, radius: number, time: number)
 		end
 		return
 	end
-	local n = 36
-	for i = 1, n do
-		local at = floor * CFrame.Angles(0, math.rad(i * 360 / n), 0) * CFrame.new(0, 0.1, -radius)
-		Fx.fade(Fx.neon(Vector3.new(radius * 0.14, 0.1, 0.25), at, h.el.main), 0.5, {}, time)
-	end
-	for i = 1, 8 do
-		local at = floor * CFrame.Angles(0, math.rad(i * 45), 0)
-		local spoke = Fx.neon(Vector3.new(0.18, 0.1, radius * 0.45), at * CFrame.new(0, 0.1, -radius * 0.6), h.el.light)
-		Fx.fade(spoke, 0.5, {}, time)
-	end
+	Fx.shockDecal(floor.Position, h.el.main, radius, time)
+	Fx.crackMark(up, radius * 1.3, radius * 1.3, h.el.deep:Lerp(h.el.main, 0.3), time)
 end
 
 -- something that grows out of the ground: stone, thorn, geyser or flame
@@ -538,9 +451,9 @@ function Forms.rush(h)
 	local far = h.range
 	for i = 1, 8 do
 		local off = CFrame.new(between(-h.width, h.width) * 0.6, between(-2, 2), -far * 0.4)
-		local line =
-			Fx.neon(Vector3.new(0.16, 0.16, far * 0.6), h.cf * off, if i % 2 == 0 then h.el.light else h.el.main)
-		Fx.fade(line, 0.35, { Size = Vector3.new(0.02, 0.02, far * 0.8), CFrame = h.cf * off * CFrame.new(0, 0, -3) })
+		local mid = h.cf * off * CFrame.new(0, 0, -3)
+		local half = mid.LookVector * far * 0.4
+		Fx.line(mid.Position - half, mid.Position + half, 0.45, if i % 2 == 0 then h.el.light else h.el.main, 0.3)
 	end
 	slash(h, h.width * 1.3, 90, 0)
 	local front = h.cf * CFrame.new(0, -FEET + 0.4, -far * 0.6)
@@ -555,10 +468,7 @@ function Forms.lance(h)
 	local time = 0.12 + h.range / 260
 	for _, layer in { { 0.7, 10, h.el.light, 0 }, { 1.7, 8, h.el.main, 0.45 } } :: { any } do
 		local spear = Fx.neon(Vector3.new(layer[1], layer[1], layer[2]), from, layer[3])
-		local tip = Instance.new("SpecialMesh")
-		tip.MeshType = Enum.MeshType.Sphere
-		tip.Parent = spear
-		spear.Transparency = layer[4]
+		Fx.soft(spear, layer[3], layer[1] * 1.4)
 		TweenService:Create(spear, TweenInfo.new(time, Enum.EasingStyle.Linear), { CFrame = to }):Play()
 		Debris:AddItem(spear, time)
 	end
@@ -636,12 +546,12 @@ function Forms.fan(h)
 		local from = h.cf * turn * CFrame.new(0, between(0, 0.8), -2)
 		local to = h.cf * turn * CFrame.new(0, between(-1, 1.5), -h.range)
 		mote(h, from, to, 1.3, 0.35)
-		local line =
-			Fx.neon(Vector3.new(0.08, 0.08, h.range * 0.5), from * CFrame.new(0, 0, -h.range * 0.3), h.el.light)
-		Fx.fade(
-			line,
+		Fx.line(
+			(from * CFrame.new(0, 0, -h.range * 0.15)).Position,
+			(from * CFrame.new(0, 0, -h.range * 0.85)).Position,
 			0.3,
-			{ Size = Vector3.new(0.02, 0.02, h.range * 0.8), CFrame = from * CFrame.new(0, 0, -h.range * 0.55) }
+			h.el.light,
+			0.28
 		)
 	end
 	if h.last then
@@ -667,9 +577,9 @@ function Forms.dash(h)
 	Fx.wisps((left * CFrame.new(0, 1.5, 0)).Position, h.el.deep, 6, 3, 4)
 	for i = 1, 10 do
 		local off = CFrame.new(between(-1.6, 1.6), between(-2.2, 2.2), 0)
-		local line =
-			Fx.neon(Vector3.new(0.14, 0.14, h.range * 0.9), middle * off, if i % 3 == 0 then h.el.light else h.el.main)
-		Fx.fade(line, 0.4, { Size = Vector3.new(0.02, 0.02, h.range) })
+		local mid = middle * off
+		local half = mid.LookVector * h.range * 0.48
+		Fx.line(mid.Position - half, mid.Position + half, 0.4, if i % 3 == 0 then h.el.light else h.el.main, 0.34)
 	end
 	for i = 1, 5 do
 		local at = h.cf * CFrame.new(0, 0, h.range * 0.18 * i)
@@ -721,10 +631,7 @@ end
 
 function Forms.burst(h)
 	local floor = h.cf * CFrame.new(0, -FEET, 0)
-	-- an energy shell that sweeps out through the caster, not a glowing ball over them
-	local ball = Fx.neon(Vector3.one * 3, h.cf, h.el.main, Enum.PartType.Ball)
-	ball.Material, ball.Transparency = Enum.Material.ForceField, 0.2
-	Fx.fade(ball, 0.5, { Size = Vector3.one * h.range * 1.7 })
+	Fx.contact(h.cf.Position, h.el.main, h.range * 0.9)
 	circle(h, floor.Position, h.range, 0.6)
 	brand(h, floor, h.range * 0.95, 0.7)
 	for i = 1, 12 do
@@ -813,13 +720,8 @@ function Forms.vortex(h)
 					local lift = if h.waves > 0 then (9 - i) * 1.5 else (9 - i) * 0.35
 					local from = floor * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0.3 + lift, -far)
 					local to = floor * CFrame.Angles(0, turn + 2, 0) * CFrame.new(0, 0.8 + lift * 1.4, -near)
-					local p = Fx.neon(
-						Vector3.new(0.35, 0.3, far * 0.3 + 0.6),
-						from * CFrame.Angles(0, math.rad(60), 0),
-						if i % 3 == 0 then h.el.light else h.el.main
-					)
-					p.Transparency = 0.2
-					Fx.fade(p, 0.55, { CFrame = to, Size = Vector3.new(0.05, 0.05, 0.5) })
+					local way = CFrame.lookAt(from.Position, to.Position)
+					Fx.fling(way, "ember", if i % 3 == 0 then h.el.light else h.el.main, 1, far * 0.5, 0.5, 4, 0.5)
 				end
 			end
 			puff(floor.Position, h.el, 7, 12, if h.waves > 0 then 26 else 10, h.range * 0.5)
@@ -1069,10 +971,8 @@ function SkillForms.mend(root: BasePart)
 	for i = 1, 12 do
 		local at = root.CFrame * CFrame.Angles(0, math.rad(i * 30), 0) * CFrame.new(0, -2.5, -between(1.5, 3))
 		task.delay(i * 0.03, function()
-			for _, size in { Vector3.new(0.2, 0.8, 0.2), Vector3.new(0.8, 0.2, 0.2) } do
-				local p = Fx.neon(size, at, if i % 2 == 0 then green else pale)
-				Fx.fade(p, 1, { CFrame = at * CFrame.new(0, 6, 0) })
-			end
+			local up = CFrame.lookAlong(at.Position, Vector3.new(0.01, 1, 0))
+			Fx.fling(up, "leaf", if i % 2 == 0 then green else pale, 2, 4, 0.4, 20, 0.8)
 		end)
 	end
 	flash(root.Position, green, 16, 0.8)

@@ -42,7 +42,11 @@ return {
 	["every enemy has one relic of its own, with one trait nobody else has"] = function()
 		local names, traits, count = {}, {}, 0
 		for kind in Mobs do
-			if not Loot[kind] then
+			-- its own relic and material come with its place on the map
+			if (Mobs[kind] :: any).fight then
+				continue
+			end
+			if not Loot[kind] or Loot[kind].shares then
 				continue
 			end
 			local own = Relics[kind]

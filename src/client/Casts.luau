@@ -295,18 +295,11 @@ local function context(cast: Cast, index: number): FxContext.Context
 end
 
 local function afterImage(char: Model, colour: Color3)
-	for _, p in char:GetChildren() do
-		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Name ~= "Blade" and p.Transparency < 1 then
-			local ghost = p:Clone()
-			ghost:ClearAllChildren()
-			if ghost:IsA("MeshPart") then
-				ghost.TextureID = ""
-			end
-			ghost.Anchored, ghost.CanCollide, ghost.CanQuery, ghost.CanTouch = true, false, false, false
-			ghost.CastShadow, ghost.Material, ghost.Color = false, Enum.Material.Neon, colour
-			ghost.Transparency = 0.72
-			ghost.Parent = workspace
-			Fx.fade(ghost, 0.3, { Size = p.Size * 0.85 })
+	-- soft puffs where the body was: a copy of the six blocks in Neon reads as boxes
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		for i, up in { 1.4, 0, -1.7 } do
+			Fx.smokeAt(root.Position + Vector3.new(0, up, 0), colour, if i == 2 then 3 else 2.2, 0.32)
 		end
 	end
 end

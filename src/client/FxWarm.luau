@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossFxData = require(Shared.Data.BossFx)
 local ClipIndex = require(Shared.Data.ClipIndex)
 local KitIndex = require(Shared.Data.KitIndex)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -23,6 +24,13 @@ local function pictures()
 		local image = Instance.new("ImageLabel")
 		image.Image = id
 		table.insert(list, image)
+	end
+	-- the cracks, grains and cloth of the players' and the bosses' effects: a Decal or an emitter shows nothing the
+	-- first time its picture is asked for
+	for _, id in BossFxData.TEXTURES do
+		local decal = Instance.new("Decal")
+		decal.Texture = `rbxassetid://{id}`
+		table.insert(list, decal)
 	end
 	-- the server builds the meshes in the lab, so they may still be on their way
 	local meshes = ReplicatedStorage:WaitForChild("Meshes", 30)

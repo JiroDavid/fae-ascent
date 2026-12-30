@@ -1,7 +1,6 @@
 --!strict
 -- what a left click swing looks like when it lands, by the fx name in Swings
 -- each one gets the character's frame, the swing and the colour of the race
-local Debris = game:GetService("Debris")
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 
 local DEEP = Color3.fromRGB(40, 120, 235)
@@ -20,59 +19,33 @@ local function between(low: number, high: number): number
 	return low + (high - low) * math.random()
 end
 
--- a hoop facing along the frame, pushed forward
+-- a ring of dust facing along the frame, driven forward
 local function hoop(cf: CFrame, radius: number, color: Color3, travel: number, time: number)
-	local n = 20
-	for i = 1, n do
-		local at = cf * CFrame.Angles(0, 0, math.rad(i * 360 / n)) * CFrame.new(0, radius * 0.3, 0)
-		local p = Fx.neon(Vector3.new(radius * 0.1, 0.14, 0.14), at, color)
-		Fx.fade(p, time, {
-			CFrame = at * CFrame.new(0, radius * 0.7, -travel),
-			Size = Vector3.new(radius * 0.34, 0.03, 0.03),
-		})
-	end
+	local at = (cf * CFrame.new(0, 0, -travel * 0.3)).Position
+	Fx.contact(at, color, radius * 1.1)
+	Fx.fling(cf, "ember", color, 6, travel, 0.3, 45, time)
 end
 
 local function droplets(cf: CFrame, count: number, spread: number, rise: number)
-	for _ = 1, count do
-		local size = between(0.15, 0.5)
-		local at = cf * CFrame.new(between(-spread, spread), between(-0.6, 1), between(-1, 1))
-		local p = Fx.neon(Vector3.one * size, at, if math.random() < 0.4 then FOAM else DEEP, Enum.PartType.Ball)
-		p.Transparency = 0.15
-		Fx.fade(p, between(0.4, 0.8), {
-			CFrame = at * CFrame.new(between(-2, 2), between(0, rise), between(-5, -1)),
-			Size = Vector3.one * size * 0.2,
-		})
+	for i = 1, 3 do
+		local at = cf * CFrame.new((i - 2) * spread * 0.6, 0, 0) * CFrame.Angles(math.rad(10 + rise * 4), 0, 0)
+		Fx.fling(at, "drop", if i == 2 then FOAM else DEEP, math.ceil(count / 3), 4 + rise, 0.4, 35, 0.6)
 	end
 end
 
--- an eighth note: a head, a stem and a flag, floating off
 local function note(from: CFrame, to: Vector3, color: Color3, size: number, time: number)
 	local face = from.Rotation * CFrame.Angles(0, 0, between(-0.4, 0.4))
-	local shift = to - from.Position
-	local parts = {
-		{ Vector3.new(0.55, 0.4, 0.2), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, 0.35) },
-		{ Vector3.new(0.12, 1.25, 0.12), CFrame.new(0.24, 0.6, 0) },
-		{ Vector3.new(0.5, 0.16, 0.12), CFrame.new(0.44, 1.1, 0) * CFrame.Angles(0, 0, -0.6) },
-	}
-	for _, part in parts do
-		local offset = part[2] :: CFrame
-		local at = CFrame.new(from.Position) * face * CFrame.new(offset.Position * size) * offset.Rotation
-		local p = Fx.neon((part[1] :: Vector3) * size, at, color)
-		Fx.fade(p, time, { CFrame = at + shift })
+	local p = Fx.mesh("fx_note", CFrame.new(from.Position) * face, size * 0.8, color, Enum.Material.SmoothPlastic)
+	if p then
+		p.Transparency = 0.15
+		Fx.fade(p, time, { CFrame = p.CFrame + (to - from.Position) })
 	end
 end
 
 local function dust(at: Vector3, radius: number, count: number)
-	for i = 1, count do
-		local out = CFrame.new(at) * CFrame.Angles(0, math.rad(i * 360 / count + between(-12, 12)), 0)
-		local size = between(0.4, 1.1)
-		local rock = Fx.neon(Vector3.one * size, out * CFrame.new(0, 0, -radius * 0.25), Color3.fromRGB(112, 96, 80))
-		rock.Material = Enum.Material.Slate
-		Fx.fade(rock, between(0.5, 0.9), {
-			CFrame = out * CFrame.new(0, between(1.5, 4), -radius * between(0.5, 1)) * CFrame.Angles(2, 3, 1),
-		})
-	end
+	Fx.dust(at, radius, Color3.fromRGB(150, 134, 112), 0.55, Fx.thin(math.ceil(count * 0.5)))
+	local up = CFrame.lookAlong(at + Vector3.new(0, 0.2, 0), Vector3.new(0.01, 1, 0))
+	Fx.fling(up, "chip", Color3.fromRGB(96, 80, 66), count, radius * 0.5, 0.45, 65, 0.55)
 end
 
 local function rake(cf: CFrame, radius: number, tilt: number, color: Color3)
@@ -112,10 +85,9 @@ function SwingFx.rift(cf, move, color)
 		task.delay(i * 0.025, function()
 			local at = floor * CFrame.new(between(-0.8, 0.8), 0, -4 - (far - 4) * i / n)
 			local tall = between(3, 4.5) + i * 0.35
-			local lean = CFrame.Angles(between(-0.5, 0.1), between(-0.4, 0.4), between(-0.45, 0.45))
-			local fang = Fx.neon(Vector3.new(1.5, 0.4, 1.5), at, if i % 3 == 0 then Fx.PALE else color)
-			Fx.fade(fang, 0.6, { CFrame = at * lean * CFrame.new(0, tall / 2, 0), Size = Vector3.new(0.3, tall, 0.3) })
-			Fx.sparks(at.Position, color, 10, 22)
+			local up = CFrame.lookAlong(at.Position, Vector3.new(between(-0.2, 0.2), 1, between(-0.2, 0.2)))
+			Fx.crackMark(at, 4, 3.4, color:Lerp(Color3.new(), 0.55), 0.5)
+			Fx.fling(up, "splinter", color, 4, tall, 1.1, 14, 0.4)
 			dust(at.Position, 4, 4)
 		end)
 	end
@@ -151,12 +123,7 @@ function SwingFx.tide(cf, move)
 		task.delay((i % 2) * 0.07, function()
 			local tall = between(4, 7)
 			local at = out * CFrame.new(0, 0.2, -move.radius * 0.55)
-			local jet = Fx.neon(Vector3.new(1.3, 0.4, 1.3), at, if i % 2 == 0 then DEEP else FOAM)
-			jet.Transparency = 0.2
-			Fx.fade(jet, 0.75, {
-				CFrame = out * CFrame.new(0, tall / 2, -move.radius * 0.85) * CFrame.Angles(-0.35, 0, 0),
-				Size = Vector3.new(0.25, tall, 0.25),
-			})
+			Fx.splash(at.Position, if i % 2 == 0 then DEEP else FOAM, tall * 0.55, 0.45)
 		end)
 	end
 	droplets(cf, 26, 6, 6)
@@ -198,10 +165,16 @@ end
 
 function SwingFx.pierce(cf, _, color)
 	local line = cf * CFrame.new(0, 0.2, -7)
-	for i = 1, 5 do
+	for i = 1, 3 do
 		local off = if i == 1 then CFrame.identity else CFrame.new(between(-0.6, 0.6), between(-0.5, 0.7), 0)
-		local p = Fx.neon(Vector3.new(0.14, 0.14, 9), line * off, if i == 1 then Fx.PALE else color)
-		Fx.fade(p, 0.22, { Size = Vector3.new(0.02, 0.02, 12) })
+		local mid = line * off
+		Fx.line(
+			(mid * CFrame.new(0, 0, 5)).Position,
+			(mid * CFrame.new(0, 0, -6)).Position,
+			if i == 1 then 0.9 else 0.5,
+			color,
+			0.2
+		)
 	end
 	hoop(line * CFrame.new(0, 0, -3), 1.8, color, 1.5, 0.28)
 	Fx.sparks((line * CFrame.new(0, 0, -4)).Position, color, 12, 16)
@@ -239,9 +212,7 @@ end
 -- the hand plucks the strings
 function SwingFx.pluck(cf, move)
 	local at = cf * CFrame.new(0, 0, -1.6)
-	local p = Fx.neon(Vector3.new(0.3, 0.9, 0.3), at, NOTES[move.note])
-	Fx.fade(p, 0.2, { Size = Vector3.new(0.05, 2.4, 0.05) })
-	Debris:AddItem(p, 0.3)
+	Fx.line((at * CFrame.new(0, -1, 0)).Position, (at * CFrame.new(0, 1.2, 0)).Position, 0.5, NOTES[move.note], 0.18)
 end
 
 return SwingFx

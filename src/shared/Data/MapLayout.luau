@@ -2,6 +2,8 @@
 -- Where things are in the built world (the four islands), for the minimap, the markers and the game services.
 -- Checked against the saved place on 2026-12-29. tests/maplayout.spec holds these to NpcCast, CityPlots and WorldMap.
 local WorldMap = require("./WorldMap")
+local Features = require("../Features")
+local NewMobs = require("./NewMobs")
 
 local Map = {}
 
@@ -99,6 +101,10 @@ Map.hunts = {
 	bramble_witch = "hollow",
 	thorn_golem = "court",
 } :: { [string]: string }
+
+if Features.NewMobs then
+	NewMobs.apply(Map.areas, Map.hunts)
+end
 
 -- homeland districts, used only for the area name on the minimap
 Map.homelands = {

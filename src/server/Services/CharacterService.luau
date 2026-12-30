@@ -9,6 +9,8 @@ local Races = require(ReplicatedStorage.Shared.Data.Races)
 local Imbue = require(ReplicatedStorage.Shared.Rules.Imbue)
 local Look = require(ReplicatedStorage.Shared.Rules.Look)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
+local Relic = require(ReplicatedStorage.Shared.Rules.Relic)
+local Relics = require(ReplicatedStorage.Shared.Data.Relics)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
@@ -82,7 +84,7 @@ local function glint(blade: BasePart, energy: Color3, upgrade: number)
 end
 
 -- finish: what the smith did to it, the light he put in and the upgrades
-type Finish = { hue: Color3?, upgrade: number }
+type Finish = { hue: Color3?, upgrade: number, relic: string? }
 
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
@@ -115,7 +117,7 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		weld.Parent = p
 		p.Parent = char
 	end
-	for _, piece in ItemModel.build(id, tier) do
+	for _, piece in ItemModel.build(id, tier, finish and finish.relic) do
 		piece.part.Name = "Weapon"
 		if hue and piece.part.Material == Enum.Material.Neon then
 			piece.part.Color = hue
@@ -202,8 +204,14 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	local id = if Features.Combat then character.weapon.id else ""
 	local tier = previewTier[player]
 	local hue = Look.hue(character)
+	-- a relic sets its own metal and light over the smith's
+	local relic = if Features.Book then Relic.worn(character) else ""
+	local worn = Relics[relic]
+	if worn then
+		tier, hue = tier or worn.side, worn.glow
+	end
 	local upgrade = character.weapon.upgrade
-	local held = `{character.race}:{id}:{tier or ""}:{if hue then character.look.temper else ""}:{upgrade}`
+	local held = `{character.race}:{id}:{tier or ""}:{if hue then character.look.temper else ""}:{upgrade}:{relic}`
 	if char:GetAttribute("Held") ~= held then
 		char:SetAttribute("Held", held)
 		disarm(char)
@@ -211,6 +219,7 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 			arm(char, character.race, id, tier, {
 				hue = if hue then Color3.fromRGB(hue[1], hue[2], hue[3]) else nil,
 				upgrade = upgrade,
+				relic = relic,
 			})
 		end
 	end

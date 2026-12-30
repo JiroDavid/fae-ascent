@@ -39,6 +39,8 @@ return {
 				for blow = 1, #attack.hits do
 					local loops = WarnShape.loops(attack, 0, blow)
 					assert(#loops > 0, `{kind} {id} has no line`)
+					local one = (attack :: any).strikes and (attack :: any).strikes[blow]
+					local shape: any = one and one.shape or attack.shape
 					local turn = if attack.shape.kind == "strip"
 						then math.rad((attack.shape.turn or 0) * (blow - 1))
 						else 0
@@ -54,7 +56,7 @@ return {
 									drawn = drawn or here
 								end
 							end
-							local hurts = Enemy.inShape(attack.shape, turn, x, z, 0)
+							local hurts = Enemy.inShape(shape, turn, x, z, 0)
 							count += if hurts then 1 else 0
 							-- under its own body nobody is safe from a cone, that is not drawn
 							wrong += if drawn ~= hurts and x * x + z * z > 2.3 then 1 else 0
@@ -70,7 +72,10 @@ return {
 		for kind, mob in Mobs do
 			for id, attack in mob.attacks do
 				local first = Enemy.firstBlow(attack)
-				assert(WarnShape.filled(attack, 0) == 0 and WarnShape.filled(attack, first - 1e-6) > 0.999, `{kind} {id}`)
+				assert(
+					WarnShape.filled(attack, 0) == 0 and WarnShape.filled(attack, first - 1e-6) > 0.999,
+					`{kind} {id}`
+				)
 				for _, face in WarnShape.faces(attack, 8) do
 					assert(#WarnShape.pieces(face) == #WarnShape.pieces(WarnShape.grown(face, 0)), `{kind} {id}`)
 					for _, piece in WarnShape.pieces(WarnShape.grown(face, 0.3)) do

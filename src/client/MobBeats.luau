@@ -10,6 +10,8 @@ local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local BossVoice = require(script.Parent:WaitForChild("BossVoice"))
+local BossFx = require(script.Parent:WaitForChild("BossFx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local Steps = require(script.Parent:WaitForChild("Steps"))
 
@@ -70,6 +72,13 @@ local function puff(at: Vector3, size: number, count: number)
 	-- it takes the light of the place, by night it must not shine
 	dust.LightInfluence = 1
 	dust.Rate = 0
+	local own = BossFx.texture("smoke_puff_4x4")
+	if own then
+		dust.Texture = own
+		dust.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		dust.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		dust.Rotation, dust.RotSpeed = NumberRange.new(-10, 10), NumberRange.new(-4, 4)
+	end
 	dust.Parent = spot
 	spot.Parent = workspace.Terrain
 	dust:Emit(count)
@@ -91,7 +100,9 @@ local function footfall(m: Moment, index: number)
 	local foot = piece.part.Position
 	local at = Vector3.new(foot.X, m.floor, foot.Z)
 	local run = m.clip == "run"
-	Sfx.play("footfall", { at = at, volume = if run then 1.2 else 0.9 })
+	if not BossVoice.covers(m.body.kind) then
+		Sfx.play("footfall", { at = at, volume = if run then 1.2 else 0.9 })
+	end
 	puff(at, if run then 3.4 else 2.6, if run then 9 else 6)
 	local char = Players.LocalPlayer.Character
 	if char then
@@ -208,6 +219,7 @@ local function heart(beat: Beat, m: Moment, dt: number)
 end
 
 function MobBeats.step(m: Moment, now: number, dt: number)
+	BossVoice.step(m, now)
 	local beat = beats[m.id]
 	if not beat then
 		local walk = MobClipIndex.get(m.body.kind, "walk")
@@ -235,9 +247,11 @@ function MobBeats.step(m: Moment, now: number, dt: number)
 		end
 		beats[m.id] = beat
 	end
+	BossFx.step(m, now, dt)
 	if not beat.heavy then
 		local left, right = m.body.pieces.LeftFoot, m.body.pieces.RightFoot
-		if left and right and not m.held and (m.clip == "walk" or m.clip == "run") then
+		local quiet = m.held or BossVoice.covers(m.body.kind)
+		if left and right and not quiet and (m.clip == "walk" or m.clip == "run") then
 			Steps.mob(m.body.folder, left.part, right.part, m.floor, dt)
 		end
 		return
@@ -250,19 +264,23 @@ function MobBeats.step(m: Moment, now: number, dt: number)
 			local what, index = string.match(name, "^(%a+)(%d+)$")
 			if what == "step" then
 				footfall(m, tonumber(index) :: number)
-			elseif what == "stroke" and beat.heart then
+			elseif what == "stroke" and beat.heart and not BossVoice.covers(m.body.kind) then
 				Sfx.play("toll", { at = beat.heart, pitch = MobClip.toll(tonumber(index) :: number) })
 			elseif what == "hit" then
 				blow = true
 			end
 		end
-		fists(beat, m, blow, now, dt)
+		if not BossFx.covers(m.body.kind) then
+			fists(beat, m, blow, now, dt)
+		end
 	end
 	carry(beat, m)
 	heart(beat, m, dt)
 end
 
 function MobBeats.forget(id: number)
+	BossVoice.forget(id)
+	BossFx.forget(id)
 	local beat = beats[id]
 	if beat then
 		if beat.stone then

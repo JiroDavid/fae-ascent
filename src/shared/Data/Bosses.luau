@@ -1,6 +1,9 @@
 --!strict
 -- the fights of the bosses: arena, phases and what each attack asks of a player. Their numbers and attacks stand in
 -- Mobs.luau like everybody else's, how a fight runs is Rules/Boss.luau
+local BossFights = require("./BossFights")
+local BossFight = require("../Rules/BossFight")
+
 export type Phase = {
 	-- begins when this share of its health is left
 	from: number,
@@ -23,7 +26,7 @@ export type Boss = {
 	asks: { [string]: string },
 }
 
-return {
+local Bosses: { [string]: Boss } = {
 	-- whip and roots: she fights from fifteen studs away and punishes whoever stands still or only runs back
 	bramble_witch = {
 		notice = 30,
@@ -81,4 +84,20 @@ return {
 			heart = "break his stance through the open chest, or get out in time",
 		},
 	},
-} :: { [string]: Boss }
+}
+
+Bosses.vaelith = BossFight.boss(BossFights.vaelith, {
+	leaves = "the third comes late, wait for it",
+	thrust = "step aside, never back",
+	leap = "roll as he comes down, not before",
+	sidecut = "he comes back from the side",
+	backcut = "do not follow him when he springs back",
+	riposte = "do not swing into his guard",
+	slam = "his hand stays in the ground, get behind it",
+	roots = "stand between the lines",
+	grab = "no guard holds the hand, roll",
+	flurry = "count five, the last one is wide",
+	draw = "while the blade is still, do not guard, parry or leave",
+})
+
+return Bosses

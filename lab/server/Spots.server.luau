@@ -4,7 +4,8 @@
 -- Set on workspace while it runs:
 --   LabCount_<kind>  how many of a kind live in its field, 0 for none (also slime and oni)
 --   LabLoad          so many enemies of all kinds in one field, for the load test (30)
---   LabGoTo          a kind, "load" or "spawn": puts everybody at the edge of that field
+--   LabGoTo          a kind, "camp", "load" or "spawn": puts everybody at the edge of that field. camp is the road band
+--                    at its fire: two cutters, the bowman and the captain (docs/combat/BANDITS.md)
 --   LabKneel         a kind: puts the first player in front of the nearest one, which has lost its stance and most of its
 --                    health, ready for a finisher (H)
 --   LabHome          "wolf/howl": one of the kind (two slimes for play) does what it does at home (Data/HomeLife) in the
@@ -27,13 +28,22 @@ local MobService = require(ServerScriptService.Server.Services.MobService)
 type Spot = { x: number, z: number, r: number, count: number, ground: Enum.Material, colour: Color3 }
 local M, rgb = Enum.Material, Color3.fromRGB
 local SPOTS: { [string]: Spot } = {
-	boar = { x = -225, z = -340, r = 55, count = 4, ground = M.Grass, colour = rgb(86, 125, 70) },
+	bristle_boar = { x = -225, z = -340, r = 55, count = 4, ground = M.Grass, colour = rgb(86, 125, 70) },
+	-- the old kind, replaced: set LabCount_boar to compare
+	boar = { x = -385, z = -340, r = 55, count = 0, ground = M.Grass, colour = rgb(86, 125, 70) },
 	wolf = { x = -75, z = -340, r = 55, count = 4, ground = M.Slate, colour = rgb(118, 124, 112) },
 	spitter = { x = 75, z = -340, r = 55, count = 4, ground = M.Ground, colour = rgb(52, 70, 48) },
 	-- one at a time, on worn stone, out of sight of the others
 	bandit = { x = 0, z = -430, r = 36, count = 1, ground = M.Slate, colour = rgb(158, 152, 140) },
 	wendigo = { x = 225, z = -340, r = 55, count = 3, ground = M.Basalt, colour = rgb(40, 38, 42) },
+	-- the band one man at a time
+	road_cutter = { x = -245, z = -430, r = 30, count = 1, ground = M.Ground, colour = rgb(96, 84, 68) },
+	road_bowman = { x = 245, z = -430, r = 30, count = 1, ground = M.Ground, colour = rgb(96, 84, 68) },
+	band_captain = { x = 245, z = -620, r = 30, count = 1, ground = M.Ground, colour = rgb(96, 84, 68) },
 }
+-- all of them together, at home round a fire
+local CAMP = Vector3.new(-180, 0, 180)
+local BAND = { road_cutter = 2, road_bowman = 1, band_captain = 1 }
 -- the bosses get arenas as big as on the map
 for i, kind in { "bramble_witch", "thorn_golem" } do
 	SPOTS[kind] = {
@@ -90,6 +100,29 @@ for kind, spot in SPOTS do
 	part.Parent = spots
 end
 
+slab("Camp", CAMP + Vector3.new(0, 0.1, 0), Vector3.new(56, 0.2, 56), M.Ground, rgb(92, 80, 62))
+for i = 1, 8 do
+	local a = i / 8 * 2 * math.pi
+	slab(
+		"Hearth",
+		CAMP + Vector3.new(math.cos(a) * 1.1, 0.4, math.sin(a) * 1.1),
+		Vector3.one * 0.6,
+		M.Slate,
+		rgb(84, 80, 76)
+	)
+end
+slab("Embers", CAMP + Vector3.new(0, 0.35, 0), Vector3.new(1.4, 0.3, 1.4), M.Basalt, rgb(58, 40, 32))
+local embers = folder:FindFirstChild("Embers") :: Part
+local flame = Instance.new("Fire")
+flame.Size, flame.Heat, flame.Parent = 3, 5, embers
+local glow = Instance.new("PointLight")
+glow.Color, glow.Range, glow.Brightness, glow.Parent = rgb(232, 150, 80), 12, 0.8, embers
+for kind, count in BAND do
+	local part = mark(kind, CAMP, 28, count)
+	part:SetAttribute("Home", true)
+	part.Parent = spots
+end
+
 local kinds, crowd = {}, {}
 for kind, mob in Mobs do
 	if not mob.boss then
@@ -136,12 +169,21 @@ workspace:GetAttributeChangedSignal("LabGoTo"):Connect(function()
 	local name = workspace:GetAttribute("LabGoTo")
 	local field = if type(name) == "string" then fields[name] else nil
 	local to: Vector3?
-	if name == "spawn" then
+	if name == "camp" then
+		to = CAMP + Vector3.new(0, 4, 44)
+	elseif name == "spawn" then
 		to = Vector3.new(0, 4, 40)
 	elseif name == "load" then
 		to = LOAD + Vector3.new(0, 4, LOAD_R + 6)
 	elseif field then
 		to = field.Position + Vector3.new(0, 3.5, field.Size.Z / 2 + 6)
+	end
+	-- a boss in its own place: inside its walls, a few steps from the ring it wakes in
+	for _, mob in (workspace:FindFirstChild("Mobs") :: Instance):GetChildren() do
+		local middle = mob:GetAttribute("BossMiddle")
+		if mob:GetAttribute("Kind") == name and typeof(middle) == "Vector3" then
+			to = middle + Vector3.new(0, 5, workspace:GetAttribute("LabGoAway") or 40)
+		end
 	end
 	if not to then
 		return

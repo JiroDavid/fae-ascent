@@ -3,7 +3,8 @@
 -- which turns combat on together with the lab's own tools. The main place (default.project.json) has six switches:
 -- CombatMode (weapons, skills, mobs, status effects), QuestsMode, RoutesMode (the markers for hopping over roofs) and
 -- ArenasMode (what stands round the two bosses), BookMode (Rules/Book, needs combat) and NpcBlocksMode (the people
--- of the isles on the six block body). Every combat entry script returns early on Features.Combat == false. Quest progress stays in the saves
+-- of the isles on the six block body). NewMobs puts the new enemies into the main map (Data/NewMobs and the infected
+-- forest), always on in the lab. Every combat entry script returns early on Features.Combat == false. Quest progress stays in the saves
 -- either way. The order to switch them on: docs/MAIN_MAP_SWITCH.md
 local Features = {}
 
@@ -20,6 +21,7 @@ function Features.read(storage: Instance?): {
 	Arenas: boolean,
 	Book: boolean,
 	NpcBlocks: boolean,
+	NewMobs: boolean,
 }
 	local lab = on(storage, "LabMode")
 	return {
@@ -33,6 +35,7 @@ function Features.read(storage: Instance?): {
 		Book = lab or (on(storage, "CombatMode") and on(storage, "BookMode")),
 		-- the people of the isles on the six block body (docs/combat/BLOCK_NPC.md). The lab has a row of its own for them
 		NpcBlocks = on(storage, "NpcBlocksMode"),
+		NewMobs = lab or on(storage, "NewMobs"),
 	}
 end
 
@@ -53,5 +56,6 @@ Features.Routes = state.Routes
 Features.Arenas = state.Arenas
 Features.Book = state.Book
 Features.NpcBlocks = state.NpcBlocks
+Features.NewMobs = true
 
 return Features

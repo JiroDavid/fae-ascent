@@ -14,7 +14,9 @@ export type Joint = { name: string, part0: string, part1: string, c0: { number }
 -- worn: what one sees hangs on the parts and comes from the server (Services/MobWear)
 export type Rig = { parts: { Part }, joints: { Joint }, scale: number?, flinch: { string }?, worn: boolean? }
 
-return {
+local MobKinds = require("./MobKinds")
+
+local rigs: { [string]: Rig } = {
 	slime = require("./MobRigs/slime") :: any,
 	oni = require("./MobRigs/oni") :: any,
 	boar = require("./MobRigs/boar") :: any,
@@ -24,4 +26,15 @@ return {
 	bramble_witch = require("./MobRigs/bramble_witch") :: any,
 	bandit = require("./MobRigs/bandit") :: any,
 	thorn_golem = require("./MobRigs/thorn_golem") :: any,
-} :: { [string]: Rig }
+}
+
+for _, kind in MobKinds do
+	local ok, rig = pcall(function()
+		return (require :: any)(`./MobRigs/{kind}`)
+	end)
+	if ok then
+		rigs[kind] = rig
+	end
+end
+
+return rigs

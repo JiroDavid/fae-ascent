@@ -28,6 +28,21 @@
       },
       "Spots": {
         "$path": "server/Spots.server.luau"
+      },
+      "Redroot": {
+        "$path": "server/Redroot.server.luau"
+      },
+      "Warden": {
+        "$path": "server/Warden.server.luau"
+      },
+      "Gallery": {
+        "$path": "server/Gallery.server.luau"
+      },
+      "NpcRow": {
+        "$path": "server/NpcRow.server.luau"
+      },
+      "NpcRow": {
+        "$path": "server/NpcRow.server.luau"
       }
     },
     "StarterPlayer": {
@@ -54,6 +69,9 @@
           },
           "LabQuiet": {
             "$path": "client/LabQuiet.client.luau"
+          },
+          "LabStage": {
+            "$path": "client/LabStage.client.luau"
           }
         }
       }

@@ -20,6 +20,9 @@ require(Services.LookService).start()
 if Features.Arenas then
 	require(script.Map.ArenaBuild).build()
 end
+if Features.NewMobs then
+	require(script.Map.InfectedForest).build()
+end
 -- mobs, combat and status effects are built and tested in the lab (lab/README.md) until they come back
 if Features.Combat then
 	require(Services.CombatAssets).ensure()
@@ -32,6 +35,9 @@ if Features.Combat then
 	require(Services.FinisherService).start(require(Services.MobService))
 end
 require(Services.SkillService).start()
+if Features.Book then
+	require(Services.BookService).start()
+end
 -- quest offers, hand-ins and the smith's craft; without it the quest NPCs talk through NpcTalk.client
 if Features.Quests then
 	require(Services.NpcService).start()

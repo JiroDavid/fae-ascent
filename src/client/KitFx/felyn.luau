@@ -379,41 +379,13 @@ end
 
 -- lumps of earth thrown up out of the torn ground, uneven, tumbling, and down again
 local function clods(c: Context, at: Vector3, count: number, out: number, high: number, size: number)
-	type Clod = { p: BasePart, way: Vector3, high: number, spin: Vector3, turn: number }
-	local lumps: { Clod } = {}
 	local from = settle(c, at)
 	local n = some(c, count)
 	for i = 1, n do
 		local a = (i + between(-0.4, 0.4)) * 6.28 / n
-		local s = size * between(0.4, 1)
-		local shape = Vector3.new(s, s * between(0.6, 0.9), s * between(0.8, 1.3))
-		local p = Fx.mesh("fx_boulder", CFrame.new(from), shape, EARTH, Enum.Material.Slate)
-		if p then
-			table.insert(lumps, {
-				p = p,
-				way = Vector3.new(math.cos(a), 0, math.sin(a)) * out * between(0.5, 1),
-				high = high * between(0.5, 1),
-				spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit,
-				turn = between(5, 11),
-			})
-		end
+		local way = Vector3.new(math.cos(a), high / math.max(out, 1) * 2, math.sin(a)).Unit
+		Fx.fling(CFrame.lookAlong(from, way), "chip", EARTH, 1, math.max(out, high), size * 0.8, 18, 0.55)
 	end
-	if #lumps == 0 then
-		return
-	end
-	local time = 0.55
-	drive(c, time, function(t)
-		local u = t / time
-		for _, lump in lumps do
-			local place = from + lump.way * (0.15 + u) + UP * (4 * lump.high * u * (1 - u))
-			lump.p:PivotTo(CFrame.new(place) * CFrame.fromAxisAngle(lump.spin, t * lump.turn))
-			lump.p.Transparency = math.max(0, (u - 0.8) * 5)
-		end
-	end, function()
-		for _, lump in lumps do
-			lump.p:Destroy()
-		end
-	end)
 end
 
 -- the blink of a blow that bites, two or three frames
@@ -440,37 +412,9 @@ end
 
 -- the wolf, facing -Z with its paws on the ground: each piece runs from one point to another. width, depth in studs;
 -- leg says which way it swings in a gallop
-type Limb = { mesh: string, from: Vector3, to: Vector3, wide: number, deep: number, leg: number? }
-local V = Vector3.new
-local WOLF: { Limb } = {
-	{ mesh = "fx_boulder", from = V(0, 2.5, 0.5), to = V(0, 2.55, -2.1), wide = 1.45, deep = 1.75 },
-	{ mesh = "fx_boulder", from = V(0, 2.35, 2.1), to = V(0, 2.5, -0.3), wide = 1.1, deep = 1.2 },
-	{ mesh = "fx_shard", from = V(0, 2.3, -0.9), to = V(0, 3.9, -2.9), wide = 1.1, deep = 1.4 },
-	{ mesh = "fx_boulder", from = V(0, 3.3, -2), to = V(0, 3.25, -3.15), wide = 0.95, deep = 0.85 },
-	{ mesh = "fx_shard", from = V(0, 3.2, -2.5), to = V(0, 2.85, -4.2), wide = 0.6, deep = 0.6 },
-	{ mesh = "fx_thorn", from = V(-0.32, 3.55, -2.35), to = V(-0.45, 4.4, -2.1), wide = 0.4, deep = 0.3 },
-	{ mesh = "fx_thorn", from = V(0.32, 3.55, -2.35), to = V(0.45, 4.4, -2.1), wide = 0.4, deep = 0.3 },
-	{ mesh = "fx_shard", from = V(0, 2.5, 1.7), to = V(0, 3.1, 4.3), wide = 0.7, deep = 0.7 },
-	{ mesh = "fx_shard", from = V(-0.45, 2.5, -1.4), to = V(-0.5, 0, -1.6), wide = 0.55, deep = 0.75, leg = 1 },
-	{ mesh = "fx_shard", from = V(0.45, 2.5, -1.4), to = V(0.5, 0, -1.6), wide = 0.55, deep = 0.75, leg = 0.75 },
-	{ mesh = "fx_shard", from = V(-0.45, 2.5, 1.4), to = V(-0.5, 0, 1.8), wide = 0.6, deep = 0.95, leg = -1 },
-	{ mesh = "fx_shard", from = V(0.45, 2.5, 1.4), to = V(0.5, 0, 1.8), wide = 0.6, deep = 0.95, leg = -0.75 },
-}
--- how tall, wide and deep the meshes are at scale 1; the boulder's origin is its middle, the others stand on theirs
-local TALL: { [string]: number } = { fx_boulder = 1.56, fx_shard = 1.4, fx_thorn = 1.35 }
-local WIDE: { [string]: number } = { fx_boulder = 1.64, fx_shard = 0.38, fx_thorn = 0.62 }
-
 -- a spirit beast that follows a path for a moment: at(x) is where it stands, x from 0 to 1. It bounds, stretches out
 -- in the air and gathers on the ground, and it is gone when the path is
 local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: number, bounds: number)
-	local parts: { { limb: Limb, p: BasePart } } = {}
-	for i, limb in WOLF do
-		local p = Fx.mesh(limb.mesh, at(0), 0.1, if i % 3 == 0 then GOLD else AMBER)
-		if p then
-			p.Transparency = 1
-			table.insert(parts, { limb = limb, p = p })
-		end
-	end
 	-- three soft streaks torn off its back and flanks: the run is what is seen, the body only fills it
 	local spine = Fx.neon(Vector3.one * 0.1, at(0), GOLD)
 	spine.Transparency = 1
@@ -489,8 +433,11 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 	end
 	local eyes: { BasePart } = {}
 	for _ = 1, 2 do
-		table.insert(eyes, Fx.neon(Vector3.new(0.13, 0.13, 0.4) * size, at(0), CREAM))
+		local eye = Fx.neon(Vector3.one * 0.1, at(0), CREAM)
+		Fx.soft(eye, CREAM, 0.3 * size)
+		table.insert(eyes, eye)
 	end
+	local nextPuff = 0
 	drive(c, time, function(t)
 		local x = t / time
 		local beat = x * bounds * math.pi
@@ -498,37 +445,22 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 		local place = at(x) * CFrame.new(0, up * 1.5 * size, 0) * CFrame.Angles(math.sin(2 * beat) * 0.3, 0, 0)
 		-- comes in fast, goes out slowly
 		local seen = math.min(1, x / 0.12) * math.min(1, (1 - x) / 0.35)
-		-- in the air the legs reach out to both ends, on the ground they cross under the belly
-		local swing = if bounds > 0 then 0.95 * up - 0.35 else 0
-		spine.CFrame = place
-		for _, item in parts do
-			local limb = item.limb
-			local way = limb.to - limb.from
-			if limb.leg then
-				way = CFrame.Angles(swing * limb.leg, 0, 0) * way
-			end
-			local tall = way.Magnitude
-			local origin = limb.from + (if limb.mesh == "fx_boulder" then way / 2 else Vector3.zero)
-			local y = way.Unit
-			local z = (V(0, 0.02, 1) - y * y:Dot(V(0, 0.02, 1)))
-			z = if z.Magnitude > 0.05 then z.Unit else Vector3.yAxis
-			local turned = CFrame.fromMatrix(origin * size, y:Cross(z), y, z)
-			local scale = V(limb.wide / WIDE[limb.mesh], tall / TALL[limb.mesh], limb.deep / WIDE[limb.mesh]) * size
-			item.p.CFrame, item.p.Size = Fx.fit(limb.mesh, place * turned, scale)
-			item.p.Transparency = 1 - 0.5 * seen
+		if t >= nextPuff then
+			nextPuff = t + 0.045
+			Fx.smokeAt((place * CFrame.new(0, 2.2 * size, 0.6 * size)).Position, AMBER, 2.6 * size, 0.25)
 		end
 		for i, eye in eyes do
 			eye.CFrame = place * CFrame.new((if i == 1 then -0.36 else 0.36) * size, 3.4 * size, -2.95 * size)
-			eye.Transparency = 1 - seen
+			local light = eye:FindFirstChild("Soft") :: ParticleEmitter?
+			if light then
+				light.Enabled = seen > 0.3
+			end
 		end
 	end, function()
 		-- what is left of it blows on the way it ran
 		local last = at(1)
 		chips(c, last * CFrame.new(0, 1.8 * size, 0) * CFrame.Angles(0.2, 0, 0), 7, 26, 24)
 		Debris:AddItem(spine, 0.2 / c.speed)
-		for _, item in parts do
-			item.p:Destroy()
-		end
 		for _, eye in eyes do
 			eye:Destroy()
 		end

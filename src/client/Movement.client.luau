@@ -7,8 +7,6 @@ local Body6 = require(script.Parent:WaitForChild("Body6"))
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -36,6 +34,7 @@ local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local StepFx = require(script.Parent:WaitForChild("StepFx"))
 local Steps = require(script.Parent:WaitForChild("Steps"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
@@ -73,40 +72,6 @@ local crouch = action("Crouch", { Enum.KeyCode.CapsLock })
 
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 PadKeys.start()
-
-local function neon(size: Vector3, cf: CFrame, transparency: number): Part
-	local p = Instance.new("Part")
-	p.Size, p.CFrame, p.Color, p.Material, p.Transparency = size, cf, WIND, Enum.Material.Neon, transparency
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Parent = workspace
-	return p
-end
-
-local trails: { Trail } = {}
--- runs on spawn, when the appearance loads and after an outfit change; a limb that still has its trail keeps it
-local function addTrails(char: Model)
-	table.clear(trails)
-	for _, name in { "LeftHand", "RightHand", "LeftFoot", "RightFoot" } do
-		local part = char:WaitForChild(name, 10) :: BasePart?
-		local had = part and part:FindFirstChild("MoveTrail")
-		if had and had:IsA("Trail") then
-			table.insert(trails, had)
-		elseif part then
-			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-			a0.Name, a1.Name = "MoveA0", "MoveA1"
-			a0.Position, a1.Position = Vector3.new(0.18, 0, 0), Vector3.new(-0.18, 0, 0)
-			a0.Parent, a1.Parent = part, part
-			local t = Instance.new("Trail")
-			t.Name = "MoveTrail"
-			t.Attachment0, t.Attachment1, t.Lifetime, t.LightEmission = a0, a1, 0.3, 0.8
-			t.Color = ColorSequence.new(WIND)
-			t.Transparency = NumberSequence.new(0.35, 1)
-			t.Enabled = false
-			t.Parent = part
-			table.insert(trails, t)
-		end
-	end
-end
 
 local stamina, rest = 100, 0
 local exhausted = false
@@ -838,12 +803,6 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		saidHold = hold
 	end
-
-	-- not in a sprint: arms and legs that swing on the spot draw knots of string round the body
-	local fast = state == "dash" or (hold ~= nil and not Low.stance()) or state == "roll" or busy or flip > 0
-	for _, t in trails do
-		t.Enabled = fast
-	end
 end)
 
 -- the poses that are not clips swing on springs, which gives each limb a little follow-through
@@ -1009,24 +968,6 @@ RunService.PreRender:Connect(function(dt: number)
 	if player:GetAttribute("Effects") ~= false and rush > 0.12 and math.random() < rush then
 		local angle, radius = math.random() * math.pi * 2, math.random(70, 140) / 10
 		local cf = camera.CFrame * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -22)
-		local line = neon(Vector3.new(0.05, 0.05, 6), cf, 0.55)
-		TweenService:Create(line, TweenInfo.new(0.18), { CFrame = cf * CFrame.new(0, 0, 18), Transparency = 1 }):Play()
-		Debris:AddItem(line, 0.18)
-	end
-end)
-
-player.CharacterAdded:Connect(addTrails)
-if player.Character then
-	task.spawn(addTrails, player.Character)
-end
-player.CharacterAppearanceLoaded:Connect(function(char)
-	task.wait(1)
-	addTrails(char)
-end)
-game:GetService("ReplicatedStorage"):WaitForChild("ChangeLook")
-player:GetAttributeChangedSignal("Outfit"):Connect(function()
-	task.wait(3)
-	if player.Character then
-		addTrails(player.Character)
+		Fx.line(cf.Position, (cf * CFrame.new(0, 0, 8)).Position, 0.09, WIND, 0.18)
 	end
 end)

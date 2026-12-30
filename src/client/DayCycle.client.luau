@@ -128,6 +128,13 @@ local function apply()
 		-- the dockside sample is held at its own hour
 		Film.apply(final, if (named.Sample or 0) > 0.5 then clock else hour, named, rain)
 	end
+	local places: { LookBlend.Place } = {}
+	for _, part in CollectionService:GetTagged("LookPlace") do
+		if part:IsA("BasePart") then
+			table.insert(places, { name = part:GetAttribute("Look") :: string, cframe = part.CFrame, size = part.Size })
+		end
+	end
+	clock = LookBlend.place(final, clock, at, places)
 	for name, w in named do
 		local key = weightName[name]
 		if not key then

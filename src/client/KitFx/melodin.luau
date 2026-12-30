@@ -23,7 +23,7 @@ local ROSE, HOT, CREAM, GOLD = rgb(208, 106, 132), rgb(196, 72, 106), rgb(214, 1
 local PINK, BLUSH, SHELL, AMBER = rgb(255, 116, 158), rgb(255, 170, 192), rgb(255, 232, 208), rgb(255, 194, 104)
 local WINE, PETAL, STONE = rgb(150, 44, 98), rgb(206, 168, 176), rgb(92, 78, 86)
 local WOOD = rgb(176, 122, 84)
-local NEON, SMOOTH, SLATE = Enum.Material.Neon, Enum.Material.SmoothPlastic, Enum.Material.Slate
+local SMOOTH = Enum.Material.SmoothPlastic
 local UP = Vector3.yAxis
 local rad = math.rad
 local v3 = Vector3.new
@@ -363,87 +363,19 @@ local function glow(c: Context, at: Vector3, colour: Color3, range: number, time
 	Debris:AddItem(anchor, time / c.speed)
 end
 
--- a mesh that opens at once and only then lets go
-local function shape(
-	name: string,
-	from: CFrame,
-	small: Vector3 | number,
-	to: CFrame,
-	big: Vector3 | number,
-	colour: Color3,
-	time: number,
-	wait: number,
-	material: Enum.Material,
-	clear: number?
-)
-	local p = Fx.mesh(name, from, small, colour, material)
-	if not p then
-		return
-	end
-	p.Transparency = clear or 0
-	local real, hold = time / pace(), wait / pace()
-	local cf, size = Fx.fit(name, to, big)
-	TweenService
-		:Create(p, TweenInfo.new(real, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { CFrame = cf, Size = size })
-		:Play()
-	TweenService:Create(
-		p,
-		TweenInfo.new(real * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, hold + real * 0.4),
-		{ Transparency = 1 }
-	):Play()
-	Debris:AddItem(p, real + hold + 0.05)
-end
-
 -- the floor splits under a chord and a little of its colour stands in the split
 local function crack(at: CFrame, long: number, wide: number, stay: number)
-	local flat = at * CFrame.new(0, 0.07, 0)
-	shape(
-		"fx_crack",
-		flat,
-		v3(wide * 0.5, 1, long * 0.3),
-		flat,
-		v3(wide, 1, long),
-		STONE:Lerp(Color3.new(), 0.4),
-		0.4,
-		stay,
-		SLATE
-	)
-	local over = flat * CFrame.new(0, 0.05, 0)
-	shape(
-		"fx_crack",
-		over,
-		v3(wide * 0.3, 1, long * 0.2),
-		over,
-		v3(wide * 0.5, 1, long * 0.85),
-		HOT,
-		0.35,
-		stay * 0.3,
-		NEON,
-		0.3
-	)
+	Fx.crackMark(at, long, wide, STONE:Lerp(Color3.new(), 0.55), stay)
+	Fx.crackMark(at * CFrame.new(0, 0.04, 0), long * 0.6, wide * 0.6, HOT, stay * 0.3)
 end
 
 -- chips of the floor and of painted wood that jump up and out, no two alike
 local function chips(c: Context, at: CFrame, count: number, far: number, size: number)
 	local n = few(c, count)
-	for i = 1, n do
-		local out = at * CFrame.Angles(0, rad(i * 360 / n + between(-25, 25)), 0)
-		local s = size * between(0.4, 1)
-		local reach = far * between(0.4, 1)
-		local tilt = CFrame.Angles(between(-3, 3), between(-3, 3), between(-3, 3))
-		local plank = i % 3 == 0
-		shape(
-			if plank then "fx_shard" else "fx_boulder",
-			out * CFrame.new(0, 0.2, -0.6) * tilt,
-			if plank then v3(s, s * 0.9, s * 0.4) else s * 0.8,
-			out * CFrame.new(0, between(0.4, 2.6), -reach) * tilt * CFrame.Angles(between(-3, 3), 0, between(-3, 3)),
-			s * 0.3,
-			if plank then WOOD else STONE,
-			between(0.4, 0.65),
-			0,
-			if plank then SMOOTH else SLATE
-		)
-	end
+	-- splinters of the stage boards and grit, thrown round the point
+	local up = at * CFrame.new(0, 0.2, -0.6) * CFrame.Angles(rad(55), 0, 0)
+	Fx.fling(up, "splinter", WOOD, math.ceil(n / 3), far, size * 1.1, 70, 0.55)
+	Fx.fling(up, "chip", STONE, n - math.ceil(n / 3), far * 0.8, size * 0.7, 80, 0.55)
 end
 
 -- one note hops from a to b: it pops to full size, stands for a moment and shrinks away without a fade that would
@@ -451,7 +383,7 @@ end
 local function note(from: Vector3, to: Vector3, size: number, colour: Color3, time: number, tail: boolean?)
 	size *= between(0.8, 1.15)
 	local tilt = CFrame.Angles(0, 0, between(-0.45, 0.45))
-	local p = Fx.mesh("fx_note", facing(from) * tilt, size * 0.4, colour, NEON)
+	local p = Fx.mesh("fx_note", facing(from) * tilt, size * 0.4, colour, SMOOTH)
 	if not p then
 		return
 	end
@@ -997,7 +929,7 @@ function melodin.draw(c: Context)
 	for _, beam in bow do
 		beam.Segments = 1
 	end
-	local head = Fx.mesh("fx_note", c.cf, 0.2, GOLD, NEON)
+	local head = Fx.mesh("fx_note", c.cf, 0.2, GOLD, SMOOTH)
 	local passed = 0
 	local link: RBXScriptConnection
 	local function done()
@@ -1076,7 +1008,7 @@ function melodin.arrow(c: Context)
 		},
 	}, 0.2, flight, 0.95)
 
-	local arrow = Fx.mesh("fx_note", facing(at.Position), 1.7, HOT, NEON)
+	local arrow = Fx.mesh("fx_note", facing(at.Position), 1.7, HOT, SMOOTH)
 	if arrow then
 		local there = Fx.fit("fx_note", facing(at.Position) - at.Position + at * v3(0, 0, -far), 1.7)
 		local time = flight / c.speed
@@ -1214,7 +1146,7 @@ end
 -- a heavy note that drops out of the sky with a streak behind it and bursts on the floor
 local function bomb(c: Context, floor: Vector3, size: number, colour: Color3, shine: Color3)
 	local from = floor + UP * 13
-	local p = Fx.mesh("fx_note", facing(from), size, colour, NEON)
+	local p = Fx.mesh("fx_note", facing(from), size, colour, SMOOTH)
 	if not p then
 		return
 	end

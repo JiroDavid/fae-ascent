@@ -7,7 +7,8 @@ local Hazard = require(ReplicatedStorage.Shared.Rules.Hazard)
 local Walls = require(script.Parent.Walls)
 
 export type Victim = { player: Player, hum: Humanoid, at: Vector3 }
-export type Blow = { damage: number, blow: string }
+-- answers: what a guard can do about it, the letters of Rules/BossFight
+export type Blow = { damage: number, blow: string, answers: string? }
 type Patch = { source: any, at: Vector3, radius: number, burst: number, til: number, nextTick: number, blow: Blow }
 type Wave = {
 	source: any,
@@ -42,6 +43,11 @@ function Hazards.patch(source: any, at: Vector3, radius: number, burst: number, 
 	})
 end
 
+function Hazards.lifted(at: Vector3): boolean
+	local floor = Walls.floor(at)
+	return floor == nil or at.Y - floor - STAND > Hazard.OVER
+end
+
 function Hazards.wave(source: any, at: Vector3, start: number, speed: number, reach: number, blow: Blow)
 	table.insert(waves, {
 		source = source,
@@ -68,7 +74,14 @@ end
 function Hazards.step(
 	victims: { Victim },
 	t: number,
-	touch: (source: any, victim: Victim, from: Vector3, damage: number, blow: string) -> ()
+	touch: (
+		source: any,
+		victim: Victim,
+		from: Vector3,
+		damage: number,
+		blow: string,
+		answers: string?
+	) -> ()
 )
 	for i = #patches, 1, -1 do
 		local patch = patches[i]
@@ -83,7 +96,8 @@ function Hazards.step(
 						victim,
 						patch.at,
 						patch.blow.damage * (if first then 1 else Hazard.LESS),
-						patch.blow.blow
+						patch.blow.blow,
+						patch.blow.answers
 					)
 				end
 			end
@@ -103,8 +117,7 @@ function Hazards.step(
 			end
 			wave.met[victim.player] = true
 			-- over it in a jump, or behind something solid
-			local floor = Walls.floor(victim.at)
-			local lifted = floor == nil or victim.at.Y - floor - STAND > Hazard.OVER
+			local lifted = Hazards.lifted(victim.at)
 			if not lifted and Walls.clear(wave.at, victim.at, 2) then
 				touch(wave.source, victim, wave.at, wave.blow.damage, wave.blow.blow)
 			end

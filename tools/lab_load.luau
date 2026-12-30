@@ -61,7 +61,14 @@ local function work()
 		local ok, text = pcall(HttpService.GetAsync, HttpService, BASE .. path:gsub(" ", "%%20"), true)
 		if not ok then
 			table.insert(faults, `{path}: {text}`)
-		elseif target.Source ~= text then
+			left -= 1
+			continue
+		end
+		-- a script may hold 200000 characters: the big clip files are mostly indents
+		if #text >= 190000 then
+			text = text:gsub("\n\t+", "\n")
+		end
+		if target.Source ~= text then
 			local good, why = loadstring(text)
 			if good then
 				local wrote, err = pcall(function()

@@ -13,6 +13,7 @@ local SoundBanks = require(Shared.Data.SoundBanks)
 local SoundIds = require(Shared.Data.SoundIds)
 local SoundLibrary = require(Shared.Data.SoundLibrary)
 local SoundMap = require(Shared.Data.SoundMap)
+local SoundOnsets = require(Shared.Data.SoundOnsets)
 local SoundRules = require(Shared.Rules.SoundRules)
 
 local player = Players.LocalPlayer
@@ -165,6 +166,11 @@ local function duck(to: number, time: number)
 			TweenService:Create(bus, TweenInfo.new(0.4), { Volume = SoundMap.BUSES.World }):Play()
 		end
 	end)
+end
+
+-- a moment of quiet: the world holds back to this share of itself
+function Sfx.hush(to: number, time: number)
+	duck(to, time)
 end
 
 -- under water the world loses its high tones. Warnings of enemies and the interface stay clear
@@ -368,6 +374,64 @@ function Sfx.ground(char: Model, from: Vector3, reach: number): string?
 	params.FilterDescendantsInstances = { char }
 	local hit = workspace:Raycast(from, Vector3.new(0, -reach, 0), params)
 	return if hit then SoundRules.ground(hit.Material.Name) else nil
+end
+
+-- the next three are for sounds that are not in the sound map (client/BossVoice). load makes one player ahead
+function Sfx.load(id: number, bus: string)
+	local key = `{id}/{bus}/true`
+	if not pools[key] then
+		pools[key] = { make(tostring(id), id, bus, true) }
+	end
+end
+
+export type Raw = {
+	bus: string,
+	at: Vector3,
+	volume: number,
+	pitch: number,
+	-- how much of the file is played, from where it is first heard
+	seconds: number,
+	wait: number,
+	near: number,
+	far: number,
+	duck: { to: number, time: number }?,
+}
+
+local turn = 0
+local turns: { [Speaker]: number } = {}
+-- one file at a place. Returns what stops it, nothing when it is not there or nobody would hear it
+function Sfx.raw(id: number, how: Raw): (() -> ())?
+	local distance = (how.at - workspace.CurrentCamera.CFrame.Position).Magnitude
+	if player:GetAttribute("Sfx") == false or SoundRules.gain(distance, how.near, how.far) <= 0.01 then
+		return nil
+	end
+	local cue: any = { bus = how.bus, near = how.near, far = how.far }
+	local pitch = math.clamp(how.pitch, 0.12, 3)
+	local from = SoundOnsets[id] or 0
+	local til = if how.seconds > 0 then from + how.seconds else 0
+	local speaker = start(tostring(id), id, cue, how.at, how.volume, pitch, from, til, how.wait, os.clock())
+	if not speaker then
+		return nil
+	end
+	turn += 1
+	local mine = turn
+	turns[speaker] = mine
+	if how.duck then
+		duck(how.duck.to, how.duck.time)
+	end
+	return function()
+		-- the pool may have given the player to a later sound
+		if turns[speaker] == mine then
+			silence(speaker)
+		end
+	end
+end
+
+-- a player that goes round, silent and stopped: whoever asks sets its volume and starts it
+function Sfx.loop(id: number, bus: string, pitch: number): AudioPlayer
+	local speaker = make(tostring(id), id, bus, false)
+	speaker.source.Looping, speaker.source.Volume, speaker.source.PlaybackSpeed = true, 0, pitch
+	return speaker.source
 end
 
 -- the first blow must not wait for its file: a few players of everything are made at the start

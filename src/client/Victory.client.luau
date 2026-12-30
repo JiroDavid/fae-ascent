@@ -10,6 +10,7 @@ end
 local Net = require(Shared.Net)
 local HudLayout = require(Shared.Rules.HudLayout)
 local Rule = require(Shared.Rules.Victory)
+local BossTitle = require(script.Parent:WaitForChild("BossTitle"))
 local ItemPicture = require(script.Parent:WaitForChild("ItemPicture"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -190,7 +191,12 @@ local function close()
 	ScreenClear.set(gui, false)
 end
 
-Net.event("Victory").OnClientEvent:Connect(function(card: Rule.Card)
+local function tell(card: Rule.Card)
+	-- first his name is struck out and the place is quiet for a moment (client/BossTitle), then what it brought
+	task.wait(1.2)
+	while ScreenClear.busy() or BossTitle.busy() do
+		task.wait(0.1)
+	end
 	TopLine.moment({
 		kind = "card",
 		-- behind a scene and the end of his blade it may wait, but not for the next fight
@@ -201,4 +207,5 @@ Net.event("Victory").OnClientEvent:Connect(function(card: Rule.Card)
 		end,
 		ended = close,
 	})
-end)
+end
+Net.event("Victory").OnClientEvent:Connect(tell)

@@ -322,6 +322,32 @@ function LookBlend.compute(
 	return final, night, sunClock(clock), named
 end
 
+-- studs outside a place's box over which its look fades out
+local EDGE = 24
+
+export type Place = { name: string, cframe: CFrame, size: Vector3 }
+
+-- lays the look of a place (LookZones.PLACES) over a computed one, in the measure the point is inside its box. Returns
+-- the clock the sun is drawn at
+function LookBlend.place(final: { [string]: any }, clock: number, at: Vector3, places: { Place }): number
+	for _, place in places do
+		local own = LookZones.PLACES[place.name]
+		if not own then
+			continue
+		end
+		local p, half = place.cframe:PointToObjectSpace(at), place.size / 2
+		local out = math.max(math.abs(p.X) - half.X, math.abs(p.Y) - half.Y, math.abs(p.Z) - half.Z, 0)
+		local w = ease(math.clamp(1 - out / EDGE, 0, 1))
+		if w > 0 then
+			for name, value in own.look :: { [string]: any } do
+				final[name] = mix(final[name], value, w)
+			end
+			clock = mix(clock, own.clock, w)
+		end
+	end
+	return clock
+end
+
 export type Targets = {
 	lighting: Lighting,
 	air: Atmosphere,

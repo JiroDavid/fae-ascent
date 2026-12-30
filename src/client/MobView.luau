@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossFight = require(Shared.Rules.BossFight)
 local Enemy = require(Shared.Rules.Enemy)
 local HomeLife = require(Shared.Data.HomeLife)
 local MobClip = require(Shared.Rules.MobClip)
@@ -30,6 +31,7 @@ local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
 local NightSight = require(script.Parent:WaitForChild("NightSight"))
 local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
+local BossScene = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.BossScene)
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 local DUST = Color3.fromRGB(150, 130, 105)
 
@@ -78,6 +80,9 @@ type View = {
 	blend: number,
 	stride: number,
 	warning: MobWarn.Warning?,
+	-- what of its phase has been put on, see dressed
+	looked: string?,
+	lookedOn: MobBody.Body?,
 	warned: number,
 	aimed: boolean,
 	glow: Highlight?,
@@ -227,8 +232,31 @@ type Shot = {
 	stone: boolean,
 	off: Vector3,
 	seen: number,
+	-- studs a second squared it falls
+	drop: number,
+	-- an arrow stays where it struck for a moment, one that is thrown high goes past bodies on the way
+	arrow: boolean,
+	lob: boolean,
 }
 local shots: { Shot } = {}
+
+-- the bowman's own arrow, or a shaft of plain wood where his mesh is not in the place
+local function arrowPart(): BasePart
+	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
+	local mobs = meshes and meshes:FindFirstChild("Mobs")
+	local found = mobs and mobs:FindFirstChild("bandits_bowman_Arrow")
+	local part: BasePart
+	if found and found:IsA("MeshPart") then
+		part = found:Clone()
+	else
+		part = Instance.new("Part")
+		part.Size, part.Color = Vector3.new(0.14, 0.14, 3.4), Color3.fromRGB(96, 70, 48)
+		part.Material = Enum.Material.Wood
+	end
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.Parent = workspace
+	return part
+end
 
 local function onShot(id: number, kind: string, attack: string, from: Vector3, velocity: Vector3, start: number)
 	local spec = Mobs[kind] and Mobs[kind].attacks[attack]
@@ -241,8 +269,10 @@ local function onShot(id: number, kind: string, attack: string, from: Vector3, v
 	local stone = clip ~= nil and clip.marks.grab ~= nil
 	local colour = if stone then MobBeats.STONE else MobBody.colour(kind):Lerp(Color3.fromRGB(214, 240, 120), 0.4)
 	local across, now = shot.radius * 1.1, workspace:GetServerTimeNow()
+	local arrow = kind == "road_bowman"
 	local held = MobBeats.throw(id)
 	local part = held
+		or (if arrow then arrowPart() else nil)
 		or (
 			if stone
 				then MobBeats.stone(CFrame.new(from), across)
@@ -255,7 +285,7 @@ local function onShot(id: number, kind: string, attack: string, from: Vector3, v
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1, trail.Lifetime = a, b, 0.18
 	trail.Color, trail.FaceCamera = ColorSequence.new(colour), true
-	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.Transparency = NumberSequence.new(if arrow then 0.75 else 0.35, 1)
 	trail.Parent = part
 	table.insert(shots, {
 		part = part,
@@ -263,6 +293,9 @@ local function onShot(id: number, kind: string, attack: string, from: Vector3, v
 		velocity = velocity,
 		start = start,
 		til = start + shot.life,
+		drop = shot.drop or 0,
+		arrow = arrow,
+		lob = shot.lob ~= nil,
 		colour = colour,
 		last = from,
 		stone = stone,
@@ -291,17 +324,27 @@ local function fly(now: number)
 	for i = #shots, 1, -1 do
 		local shot = shots[i]
 		local old = shot.last
-		local at = shot.from + shot.velocity * math.max(now - shot.start, 0)
+		local flown = math.max(now - shot.start, 0)
+		local at = shot.from + shot.velocity * flown - Vector3.new(0, shot.drop * flown * flown / 2, 0)
+		local way = shot.velocity - Vector3.new(0, shot.drop * flown, 0)
 		local wall = workspace:Raycast(old, at - old, solid)
 		local over = wall ~= nil or now > shot.til
-		for _, body in bodies do
+		for _, body in if shot.lob then {} else bodies do
 			over = over or (body - at).Magnitude < 2.6
 		end
 		shot.last = at
 		local place = if wall then wall.Position else at + shot.off * math.max(1 - (now - shot.seen) / 0.2, 0)
 		local turn = if shot.stone then CFrame.Angles(-(now - shot.start) * 7, 0, 0) else CFrame.identity
-		shot.part:PivotTo(CFrame.lookAlong(place, shot.velocity) * turn)
+		-- the arrow's middle is behind its point, which is what flies
+		local back = if shot.arrow then way.Unit * (if wall then 1.2 else 1.7) else Vector3.zero
+		shot.part:PivotTo(CFrame.lookAlong(place - back, way) * turn)
 		if over then
+			if shot.arrow and wall then
+				-- it stands in what it struck
+				Debris:AddItem(shot.part, 1.6)
+				table.remove(shots, i)
+				continue
+			end
 			if shot.stone then
 				MobBeats.puff(place, 4.5, 14)
 				Sfx.play("slam", { at = place, volume = 0.8 })
@@ -356,6 +399,8 @@ local function newView(model: Model, id: number, data: Mobs.Mob, root: BasePart)
 		burst = false,
 		gone = false,
 		rebuilt = 0,
+		looked = nil,
+		lookedOn = nil,
 	}
 end
 
@@ -386,7 +431,14 @@ local function walk(view: View, n: News, attack: Mobs.Attack?, now: number, dt: 
 	local goal, facing, quick = view.at, n.yaw, 14
 	if attack and view.aimed and attack.travel and t < attack.travel.to + 0.1 then
 		-- the same way the server goes, on the same clock
-		goal = n.at + look(n.yaw) * n.reach * Enemy.travelled(attack, t)
+		local moves = (attack :: any).moves
+		if moves then
+			local ahead, right = BossFight.offset(moves, t, n.reach)
+			local forward = look(n.yaw)
+			goal = n.at + forward * ahead + forward:Cross(Vector3.yAxis) * right
+		else
+			goal = n.at + look(n.yaw) * n.reach * Enemy.travelled(attack, t)
+		end
 		quick = 45
 	elseif n.spot and n.spotAt >= n.start - 0.2 then
 		local spot = n.spot
@@ -439,9 +491,15 @@ local function wayOf(yaw: number, velocity: Vector3): "front" | "back" | "left" 
 	return if own.Z > 0 then "back" else "front"
 end
 
+-- how far into its state it is drawn. A boss dies slowly at first
+local function passed(view: View, n: News, now: number): number
+	local since = now - n.start
+	return if n.state == "dead" and view.data.boss then BossScene.slow(since) else since
+end
+
 local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number): MobBody.Pose
 	local kind = view.body.kind
-	local t = now - n.start
+	local t = passed(view, n, now)
 	local flat = n.velocity * Vector3.new(1, 0, 1)
 	local calm = n.state == "idle" or n.state == "chase" or n.state == "leash"
 	local speed = if calm and now - n.spotAt < 0.35 then flat.Magnitude else 0
@@ -456,13 +514,27 @@ local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt:
 		duel = view.data.duel ~= nil,
 		way = if view.data.duel then wayOf(view.yaw, flat) else nil,
 	}
+	local row = (view.data :: any).fight
+	if row and row.waits.side > 0 then
+		moment.duel, moment.way = true, wayOf(view.yaw, flat)
+	end
 	if n.state == "dead" and view.data.soft then
 		-- small ones are gone at once, the whole clip is too long to look at
 		t *= SOFT_PACE
 	end
 	local name, clip = "", nil
 	if view.body.jointed then
-		for _, wanted in MobClip.names(moment) do
+		local names = MobClip.names(moment)
+		if row then
+			local plays = attack and (attack :: any).plays
+			if plays and names[1] == `attack_{n.attack}` then
+				names = { plays }
+			end
+			for i, wanted in names do
+				names[i] = BossFight.clip(row, moment.phase or 1, wanted)
+			end
+		end
+		for _, wanted in names do
 			clip = MobClipIndex.get(kind, wanted)
 			if clip then
 				name = wanted
@@ -573,7 +645,9 @@ end
 
 local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, now: number)
 	local first = attack and (attack.hits[1] or attack.release)
-	if attack and first and view.warned ~= n.start and now < n.start + first then
+	-- one that only stands open (overheated) warns of nothing
+	local lands = attack ~= nil and (#attack.hits > 0 or attack.sweep ~= nil)
+	if attack and first and lands and view.warned ~= n.start and now < n.start + first then
 		unwarn(view, false)
 		view.warned, view.aimed = n.start, false
 		view.warning = MobWarn.new(attack, n.start, root)
@@ -589,7 +663,9 @@ local function cue(view: View, n: News, attack: Mobs.Attack?, root: BasePart, no
 	if n.aimed and not view.aimed and view.warned == n.start then
 		view.aimed = true
 		if warning then
-			MobWarn.aimed(warning, n.reach)
+			local moves = (attack :: any).moves
+			local far = if moves then BossFight.offset(moves, attack.duration, n.reach) else n.reach
+			MobWarn.aimed(warning, far)
 		end
 	end
 	if warning then
@@ -636,6 +712,42 @@ local function moonlit(view: View, n: News, attack: Mobs.Attack?, night: number,
 	NightSight.step(view.body.folder, who, view.at, if alive then night else 0, clear, dt)
 end
 
+-- which parts its phase shows and which glow (Data/BossFights), at the marks of the change into it
+local function dressed(view: View, n: News, now: number)
+	local row = (view.data :: any).fight
+	local phase = view.model:GetAttribute("BossPhase")
+	if not row or not view.body.jointed or type(phase) ~= "number" then
+		return
+	end
+	local change = row.phases[phase].change
+	local since = if change and n.state == "roar" and n.react ~= "wake" then now - n.start else nil
+	local clip = change and MobClipIndex.get(view.body.kind, change.clip)
+	local worn = BossFight.look(row, phase, since, clip and clip.marks :: any)
+	local key = `{table.concat(worn.hide, " ")}/{table.concat(worn.show, " ")}`
+	for name, glow in worn.glow do
+		key ..= `/{name}{glow}`
+	end
+	if view.looked == key and view.lookedOn == view.body then
+		return
+	end
+	view.looked, view.lookedOn = key, view.body
+	for name, piece in view.body.pieces do
+		local hidden = table.find(worn.hide, name) ~= nil
+		local shown = table.find(worn.show, name) ~= nil
+		if hidden or shown or piece.covered then
+			piece.covered = true
+			piece.faded = if hidden then 1 else 0
+			piece.part.Transparency = piece.faded
+		end
+		local skin = worn.glow[name] and piece.part:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			pcall(function()
+				(skin :: any).EmissiveStrength = worn.glow[name]
+			end)
+		end
+	end
+end
+
 local function step(
 	view: View,
 	root: BasePart,
@@ -668,6 +780,7 @@ local function step(
 	end
 	local attack = n.attack and view.data.attacks[n.attack]
 	cue(view, n, attack, root, now)
+	dressed(view, n, now)
 	walk(view, n, attack, now, dt)
 	local pose = posed(view, n, attack, now, dt)
 	local foot = CFrame.new(view.at) * CFrame.Angles(0, view.yaw, 0)
@@ -721,11 +834,11 @@ local function step(
 	end
 	jerk = if paired then Vector3.zero else jerk
 	if n.state == "dead" and not paired then
-		pose, jerk = Ragdoll6.mob(view.id, view.body, foot, pose, jerk, now - n.start, view.way, view.share)
+		pose, jerk = Ragdoll6.mob(view.id, view.body, foot, pose, jerk, passed(view, n, now), view.way, view.share)
 	end
 	if
 		n.state == "dead"
-		and MobEnd.draw(view.id, view.body, foot, pose, jerk, view.at, now - n.start, paired, parts, places)
+		and MobEnd.draw(view.id, view.body, foot, pose, jerk, view.at, passed(view, n, now), paired, parts, places)
 	then
 		shine(view, false)
 		return
@@ -739,7 +852,7 @@ local function step(
 	shine(view, n.state == "kneel" or (n.state == "stagger" and n.react == nil))
 	moonlit(view, n, attack, night, now, dt)
 	if n.state == "dead" then
-		local t = now - n.start
+		local t = passed(view, n, now)
 		local fade = if view.data.soft and not paired then SOFT_FADE else FADE
 		local full = if view.clip == "death_full" then MobClipIndex.get(view.body.kind, "death_full") else nil
 		if full then

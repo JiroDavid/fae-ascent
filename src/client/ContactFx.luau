@@ -115,15 +115,9 @@ function ContactFx.play(
 	throw(cf, hue, size, count, false)
 	throw(cf, hue, size, math.ceil(count / 4), true)
 	if not far then
-		local line = Fx.neon(
-			Vector3.new(0.2, 0.2, size.line * 0.6),
-			CFrame.lookAlong(at + eye * 0.3, cut),
-			hue:Lerp(Color3.new(1, 1, 1), 0.7)
-		)
-		line.Transparency = 0
-		-- it stands for the length of a light hit stop, or nobody sees it
-		Fx.fade(line, 0.14, { Size = Vector3.new(0.03, 0.03, size.line) }, 0.05)
-		Fx.flare(at + eye * 0.4, hue, size.flare * (if plain then 0.6 else 1), 0.09)
+		local mid, half = at + eye * 0.3, cut * size.line * 0.5
+		Fx.line(mid - half, mid + half, size.grain * 1.2, hue:Lerp(Color3.new(1, 1, 1), 0.6), 0.14)
+		Fx.contact(at + eye * 0.4, hue, size.flare * (if plain then 2 else 3))
 	end
 	local flat = (from - at) * Vector3.new(1, 0, 1)
 	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zero

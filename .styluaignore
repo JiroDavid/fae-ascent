@@ -1,1 +1,4 @@
 src/shared/Data/Clips
+src/shared/Data/Clips6*.luau
+src/shared/Data/FinisherClips
+src/shared/Data/MobClips

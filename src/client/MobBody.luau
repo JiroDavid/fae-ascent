@@ -15,7 +15,7 @@ export type Turns = { [string]: CFrame }
 export type Pose = { turns: Turns, root: CFrame, squash: Vector3 }
 
 type Joint = { name: string, from: string, to: string, c0: CFrame, c1: CFrame }
-type Piece = { part: BasePart, size: Vector3, turn: CFrame?, faded: number }
+type Piece = { part: BasePart, size: Vector3, turn: CFrame?, faded: number, covered: boolean? }
 export type Body = {
 	kind: string,
 	folder: Model,
@@ -135,12 +135,16 @@ local COLOURS: { [string]: Color3 } = {
 	slime = Color3.fromRGB(92, 203, 156),
 	oni = Color3.fromRGB(150, 60, 54),
 	boar = Color3.fromRGB(112, 82, 60),
+	bristle_boar = Color3.fromRGB(122, 90, 60),
+	redroot_boar = Color3.fromRGB(140, 47, 58),
 	wolf = Color3.fromRGB(120, 126, 138),
 	wendigo = Color3.fromRGB(196, 188, 170),
 	spitter = Color3.fromRGB(96, 140, 70),
 	bramble_witch = Color3.fromRGB(96, 66, 84),
 	thorn_golem = Color3.fromRGB(98, 88, 70),
 	bandit = Color3.fromRGB(96, 84, 70),
+	-- also the colour of what it spits
+	silk_grub = Color3.fromRGB(214, 202, 178),
 }
 
 -- who sleeps with its eyes painted open
@@ -344,17 +348,53 @@ type Track = { times: { number }, frames: { CFrame } }
 type Loaded = { joints: { [string]: Track }, root: Track, squash: { times: { number }, sizes: { Vector3 } }? }
 local loaded: { [MobClip.Clip]: Loaded } = {}
 
-local NOWHERE = { 0, 0, 0 }
+local function between(times: { number }, frames: { CFrame }, t: number): CFrame
+	for i = 2, #times do
+		if t <= times[i] then
+			local gap = times[i] - times[i - 1]
+			return frames[i - 1]:Lerp(frames[i], if gap > 0 then math.clamp((t - times[i - 1]) / gap, 0, 1) else 1)
+		end
+	end
+	return frames[#frames]
+end
+
+local function merged(a: { number }, b: { number }): { number }
+	local all = table.clone(a)
+	table.move(b, 1, #b, #all + 1, all)
+	table.sort(all)
+	local out: { number } = {}
+	for _, t in all do
+		if #out == 0 or t - out[#out] > 1e-4 then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
 local function load(clip: MobClip.Clip): Loaded
 	local out: Loaded = { joints = {}, root = { times = clip.root.times, frames = {} }, squash = nil }
 	for name, track in clip.joints do
 		local frames = table.create(#track.values)
-		local places = clip.at[name]
 		for i, q in track.values do
-			local p = if places then places.values[i] else NOWHERE
-			frames[i] = CFrame.new(p[1], p[2], p[3], q[1], q[2], q[3], q[4])
+			frames[i] = CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4])
 		end
-		out.joints[name] = { times = track.times, frames = frames }
+		local places = clip.at[name]
+		if places then
+			-- turns and places may be keyed at different times: every time of both gets a frame
+			local moves = table.create(#places.values)
+			for i, p in places.values do
+				moves[i] = CFrame.new(p[1], p[2], p[3])
+			end
+			local times = merged(track.times, places.times)
+			local both = table.create(#times)
+			for i, t in times do
+				both[i] = CFrame.new(between(places.times, moves, t).Position)
+					* between(track.times, frames, t).Rotation
+			end
+			out.joints[name] = { times = times, frames = both }
+		else
+			out.joints[name] = { times = track.times, frames = frames }
+		end
 	end
 	for i, p in clip.root.values do
 		out.root.frames[i] = CFrame.new(p[1], p[2], p[3])

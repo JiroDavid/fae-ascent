@@ -883,6 +883,18 @@ scenes.list.boss = {
 		golem:SetAttribute("BossPhase", 2)
 	end,
 }
+-- the name of a boss as it stands over the fight when it wakes
+scenes.list.boss_wakes = {
+	scripts = scenes.list.boss.scripts,
+	attributes = FIGHT,
+	frames = 8,
+	settle = 0,
+	act = function(stage)
+		scenes.list.boss.act(stage)
+		stage.require("BossTitle").show("Vaelith", "the Fallen Warden", false, 60)
+		stage.frames(60)
+	end,
+}
 -- a boss falls: his blade runs empty and breaks, then the card, the level, the skill and the lesson, one after the other
 local function fell(names, times, upTo)
 	return function(stage)
