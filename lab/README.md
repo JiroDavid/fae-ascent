@@ -115,3 +115,5 @@ When a new combat mesh is uploaded, add it to `CombatMeshes.luau` (and, in the m
    in that system's entry points instead of `Features.Combat`. The entry points are listed above;
    `tests/features.spec.luau` checks the guards.
 4. Run `lune run tests/run.luau`, Play the main game, then remove whatever lab-only marker it needed.
+
+Before Jiro tests: run `python3 tools/lab_map.py --all`, load, save. Without `--all` only files changed lately are fetched, and an older lab file keeps its old scripts (2026-12-30: he got the R15 body that way).

@@ -35,7 +35,6 @@ export type Mover = {
 	style: Gaits.Style?,
 	update: (Mover, Rig.Rig, Now, number) -> (Rig.Pose, number),
 	-- where a dragged weapon touches the ground, as seen by the body
-	scrape: Vector3?,
 }
 
 local Locomotion = {}
@@ -129,7 +128,6 @@ local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pos
 		end
 	end
 
-	self.scrape = nil
 	if self.still >= 1 then
 		self.phase = 0.2
 		return standing(self, rig, now, dt), self.ground
@@ -148,10 +146,6 @@ local function update(self: Mover, rig: Rig.Rig, now: Now, dt: number): (Rig.Pos
 	if self.pace > 0 then
 		local fast = Rig.pose(rig, Gait.step(run, self.phase, x, z, size))
 		pose = if self.pace < 1 then Rig.blend(pose, fast, smooth(self.pace)) else fast
-		local drag = style.run.drag
-		if drag and self.pace > 0.7 and self.still <= 0 and now.grounded then
-			self.scrape = (pose.right * CFrame.new(0, 0, -drag)).Position
-		end
 	end
 	if self.still > 0 then
 		pose = Rig.blend(pose, standing(self, rig, now, dt), smooth(self.still))

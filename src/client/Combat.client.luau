@@ -146,7 +146,6 @@ local mover = Locomotion.new()
 local worn = ClipPlayer.worn()
 -- the last swing or block, after a while the battle stance is dropped
 local lastFight = -math.huge
-local scraped = 0
 -- 1 is standing with both feet planted, 0 is walking
 local planted = 1
 -- attacks made since the last time both feet were on the ground
@@ -984,11 +983,6 @@ local function frame(dt: number)
 			calm = os.clock() - lastFight > 3.5,
 		}, dt)
 		base, loco = goal, weight
-		-- a heavy blade on stone throws sparks
-		if mover.scrape and not current and not charge and os.clock() > scraped then
-			scraped = os.clock() + 0.06
-			sparks(body.CFrame * mover.scrape, Color3.fromRGB(255, 176, 84), 2, 9)
-		end
 	end
 	local pressed = armed == true and attackKey:GetState() == true
 	heldFor = if pressed then heldFor + dt else 0

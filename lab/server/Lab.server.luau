@@ -15,10 +15,12 @@ local Gear = require(Shared.Data.Gear)
 local Items = require(Shared.Data.Items)
 local KitIndex = require(Shared.Data.KitIndex)
 local Races = require(Shared.Data.Races)
+local Relics = require(Shared.Data.Relics)
 local Skills = require(Shared.Data.Skills)
 local Net = require(Shared.Net)
 local Progression = require(Shared.Rules.Progression)
 local Race = require(Shared.Rules.Race)
+local Relic = require(Shared.Rules.Relic)
 local Weapon = require(Shared.Rules.Weapon)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
@@ -104,6 +106,41 @@ end)
 local function top(p: Progression.Profile)
 	p.level, p.xp = Progression.MAX_LEVEL, 0
 	SkillTree.max(p.skills, p.race)
+end
+
+-- whoever joins has it all: level, moves, weapons, armour, outfits, relics, and health for long tests
+local HEALTH = 20
+local function everything(player: Player)
+	player:SetAttribute("LabHealth", HEALTH)
+	while player.Parent and not PlayerData.get(player) do
+		task.wait(0.2)
+	end
+	local p = PlayerData.get(player) :: Progression.Profile?
+	if not p then
+		return
+	end
+	for id, item in Items do
+		if item.kind == "weapon" then
+			if p.weapon.id ~= id then
+				p.weapons[id] = p.weapons[id] or 0
+			end
+		else
+			p.inventory[id] = math.max(p.inventory[id] or 0, 99)
+		end
+	end
+	for kind in Relics do
+		p.book.relics[kind] = Relic.RANKS
+	end
+	p.coins = math.max(p.coins, 1000000)
+	if p.race ~= "" then
+		top(p)
+	end
+	CharacterService.refresh(player)
+	PlayerData.changed(player)
+end
+Players.PlayerAdded:Connect(everything)
+for _, player in Players:GetPlayers() do
+	task.spawn(everything, player)
 end
 
 -- a race with everything it fights with: its own weapon in hand, so its kit is on the keys at once

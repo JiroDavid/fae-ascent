@@ -192,6 +192,9 @@ function CharacterService.refresh(player: Player, keepWounds: boolean?)
 	-- armour and attributes wait for combat like the skills do
 	local base = if Features.Combat then Stats.of(character).maxHealth else Progression.stats(character.level).maxHealth
 	local maxHealth = math.round(base * (1 + bonus(character, "maxHealth")))
+	if Features.Lab then
+		maxHealth *= player:GetAttribute("LabHealth") or 1
+	end
 	if hum.MaxHealth ~= maxHealth then
 		local share = if keepWounds then hum.Health / hum.MaxHealth else 1
 		hum.MaxHealth = maxHealth
