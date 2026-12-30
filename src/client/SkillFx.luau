@@ -359,11 +359,12 @@ function Fx.dust(position: Vector3, size: number, color: Color3, time: number, c
 			* CFrame.Angles(0, (i + math.random() * 0.8) * 6.28 / count, 0)
 			* CFrame.Angles(0.12 + math.random() * 0.2, 0, 0)
 			* CFrame.new(0, 0, -size * 0.12)
-		local s = size * (0.14 + math.random() * 0.1)
+		-- wide and thin, so the clouds run into each other: small and solid they are cotton balls
+		local s = size * (0.24 + math.random() * 0.16)
 		emit(
 			out,
 			Fx.TEX.puff,
-			ColorSequence.new(color:Lerp(WHITE, 0.12), color),
+			ColorSequence.new(color:Lerp(WHITE, 0.05), color:Lerp(Color3.new(), 0.12)),
 			1,
 			NumberSequence.new({
 				NumberSequenceKeypoint.new(0, s * 0.5),
@@ -374,8 +375,9 @@ function Fx.dust(position: Vector3, size: number, color: Color3, time: number, c
 			size * 3.6,
 			function(e)
 				moving(e)
-				e.Transparency = steady(0.3)
-				e.LightEmission, e.LightInfluence = 0, 0.75
+				e.Transparency = steady(0.62)
+				e.LightEmission, e.LightInfluence = 0, 0.9
+				e.Squash = NumberSequence.new(-0.35)
 				e.EmissionDirection = Enum.NormalId.Front
 				e.SpreadAngle = Vector2.zero
 				e.Rotation = NumberRange.new(-30, 30)
@@ -400,8 +402,8 @@ function Fx.plume(position: Vector3, size: number, color: Color3, time: number, 
 			size * 1.6,
 			function(e)
 				moving(e)
-				e.Transparency = steady(0.35)
-				e.LightEmission, e.LightInfluence = 0, 0.75
+				e.Transparency = steady(0.55)
+				e.LightEmission, e.LightInfluence = 0, 0.9
 				e.EmissionDirection = Enum.NormalId.Top
 				e.SpreadAngle = Vector2.new(18, 18)
 				e.Rotation = NumberRange.new(-40, 40)

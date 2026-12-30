@@ -207,7 +207,16 @@ return {
 			form = "dash",
 			timeline = {
 				{ at = "start", fx = "coil", pitch = 0.7, sound = "chime", volume = 0.18 },
-				{ at = "gone", dash = 24, fx = "rush", ghost = false, over = 0.1, pitch = 1.3, sound = "whoosh", volume = 0.8 },
+				{
+					at = "gone",
+					dash = 24,
+					fx = "rush",
+					ghost = false,
+					over = 0.1,
+					pitch = 1.3,
+					sound = "whoosh",
+					volume = 0.8,
+				},
 				{ at = "trail_on", trail = true },
 				{
 					at = "hit1",
@@ -408,7 +417,16 @@ return {
 					stop = 0.1,
 					volume = 0.7,
 				},
-				{ at = "hit2", offset = -0.167, fx = "blink", pitch = 1.5, sound = "whoosh", volume = 0.6 },
+				{
+					at = "hit2",
+					offset = -0.167,
+					fx = "blink",
+					pitch = 1.5,
+					sound = "whoosh",
+					trail = false,
+					volume = 0.6,
+				},
+				{ at = "hit2", offset = -0.05, trail = true },
 				{
 					at = "hit2",
 					fx = "strike",
@@ -418,7 +436,16 @@ return {
 					sound = "impact",
 					stop = 0.05,
 				},
-				{ at = "hit3", offset = -0.167, fx = "blink", pitch = 1.65, sound = "whoosh", volume = 0.6 },
+				{
+					at = "hit3",
+					offset = -0.167,
+					fx = "blink",
+					pitch = 1.65,
+					sound = "whoosh",
+					trail = false,
+					volume = 0.6,
+				},
+				{ at = "hit3", offset = -0.05, trail = true },
 				{
 					at = "hit3",
 					fx = "strike",

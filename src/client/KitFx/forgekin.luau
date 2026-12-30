@@ -4,13 +4,15 @@
 -- docs/combat/AUTHORING.md
 --
 -- steel is a real metal and does not glow, only sparks and thin edges do. Every blow leaves its mark where the head of
--- the hammer lies on that frame, the places come from art/combat/races/forgekin.py
+-- the hammer lies on that frame: in the abilities it is read out of the clip of the block body, the numbers beside it
+-- come from art/combat/races/forgekin.py and are for the old one
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent
 local BladeTrail = require(Client:WaitForChild("BladeTrail"))
+local Body6 = require(Client:WaitForChild("Body6"))
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
@@ -342,7 +344,7 @@ end
 -- X is the way it is going
 local function sweep(c: Context, cf: CFrame, radius: number, width: number, time: number, edge: Color3?)
 	-- the block body swings its own way, and its ribbon is drawn from the real hammer
-	if ownSwing(c) then
+	if c.char:GetAttribute("Body6") then
 		return
 	end
 	Fx.slash(cf, {
@@ -637,21 +639,255 @@ function forgekin.kicker(c: Context)
 	light(c, hit.Position, HOT, 14, 0.3)
 end
 
+---------------------------------------------------------------- what the abilities are made of
+
+local SOOT, GLOW, GREY = rgb(26, 26, 30), rgb(196, 88, 26), rgb(134, 132, 130)
+-- from the fist down the haft to the middle of the iron head
+local HEAD = CFrame.new(0, 0, -3.7)
+
+-- the hammer at a second of the move, out of the clip itself. An event runs before its frame is posed, so on a hit
+-- c.tip() is still up to five studs short of the floor
+local function hammer(c: Context, at: number): CFrame?
+	local name = if c.char:GetAttribute("Body6") and c.move.clip then `forgekin_{c.move.clip}` else nil
+	if not name or not Body6.has(name) then
+		return nil
+	end
+	local cf = Body6.sample(name, at).cf
+	return c.cf * cf.Torso * cf.RA * cf.RW
+end
+
+-- the second of the hit this event belongs to; whatever comes after the hits belongs to the last one
+local function blow(c: Context): number
+	local again = c.move.again
+	return if again and c.index ~= 1 then again[#again] else c.move.hit
+end
+
+-- the floor under the head on a hit. x and z are where the old body puts it
+local function struck(c: Context, x: number, z: number, at: number?): CFrame
+	local held = hammer(c, at or blow(c))
+	if held then
+		local head = c.cf:PointToObjectSpace((held * HEAD).Position)
+		x, z = head.X, head.Z
+	end
+	return ground(c, x, z)
+end
+
+-- the middle of the head as it is drawn now, for what follows it
+local function headNow(c: Context): Vector3
+	local tip = c.tip()
+	local haft = c.hand().Position - tip
+	return if haft.Magnitude > 1 then tip + haft.Unit else tip
+end
+
+local function under(c: Context, at: Vector3): Vector3
+	local seen = c.cf:PointToObjectSpace(at)
+	return ground(c, seen.X, seen.Z).Position
+end
+
+-- the splintered star of the hit frame, gone after four
+local function flash(at: Vector3, size: number, colour: Color3?)
+	Fx.burstStar(at, size, colour or SPARK, 0.08)
+end
+
+-- the mark of the head: black, with a heat in it that cools first
+local function dent(at: Vector3, size: number, stay: number)
+	Fx.scorch(at, size, SOOT, stay)
+	Fx.scorch(at + UP * 0.03, size * 0.5, GLOW, stay * 0.4, 0.55)
+end
+
+-- a crooked crack that runs from one point to another, piece by piece, thinner towards its end
+local function split(c: Context, from: Vector3, to: Vector3, wide: number, run: number, stay: number)
+	local way = to - from
+	if way.Magnitude < 1 then
+		return
+	end
+	local n = math.clamp(math.round(way.Magnitude / 4.5), 1, 4)
+	local side = way.Unit:Cross(UP)
+	local last = from
+	for i = 1, n do
+		local start = last
+		local goal = from + way * (i / n) + side * (if i == n then 0 else (i % 2 * 2 - 1) * between(0.4, 1))
+		last = goal
+		local function open()
+			local a, b = under(c, start), under(c, goal)
+			local long = (b - a).Magnitude
+			local lie = CFrame.lookAt((a + b) / 2, b) + UP * (0.06 + i * 0.01)
+			local w = wide * (1 - 0.5 * (i - 1) / n) * between(0.8, 1.2)
+			shape(
+				c,
+				"fx_crack",
+				lie * CFrame.new(0, 0, long * 0.4),
+				Vector3.new(w * 0.4, 1, long * 0.1),
+				lie,
+				Vector3.new(w, 1, long * 0.6),
+				0.3,
+				{ colour = SOOT, material = SLATE, wait = stay }
+			)
+			grind(c, CFrame.new(b + UP * 0.2) * CFrame.Angles(rad(80), 0, 0), 3, 26, 26, 0.7)
+		end
+		if i == 1 then
+			open()
+		else
+			later(c, run * (i - 1) / n, open)
+		end
+	end
+end
+
+-- iron that breaks off and is thrown ahead of at, open degrees to both sides
+local function splinters(c: Context, at: CFrame, count: number, open: number, far: number, high: number, size: number)
+	for i = 1, many(c, count) do
+		local out = at * CFrame.Angles(0, rad(between(-open, open)), 0)
+		toss(
+			c,
+			"fx_shard",
+			out * CFrame.Angles(between(0, 6.28), between(0, 6.28), 0),
+			out.LookVector * far * between(0.45, 1),
+			high * between(0.4, 1),
+			Vector3.new(between(0.8, 2), between(0.4, 1), between(0.8, 1.6)) * size,
+			if i % 3 == 0 then STEEL else IRON,
+			between(0.4, 0.65)
+		)
+	end
+end
+
+-- torn iron stands up out of the floor round a blow, no two alike, all leaning away from it
+local function teeth(c: Context, centre: CFrame, count: number, radius: number, tall: number, stay: number)
+	for i = 1, count do
+		local turn = centre * CFrame.Angles(0, rad(i * 360 / count + between(-16, 16)), 0)
+		local spot = under(c, (turn * CFrame.new(0, 0, -radius * between(0.8, 1.08))).Position)
+		local root = turn.Rotation
+				* CFrame.Angles(rad(-between(14, 46)), 0, 0)
+				* CFrame.Angles(0, between(0, 6.28), rad(between(-14, 14)))
+			+ spot
+			- UP * 0.2
+		local high, wide = tall * between(0.4, 1.1) / 1.4, between(1.4, 3)
+		later(c, between(0, 0.06), function()
+			shape(
+				c,
+				"fx_shard",
+				root,
+				Vector3.new(wide * 0.6, 0.1, wide * 0.6),
+				root,
+				Vector3.new(wide, high, wide * between(0.5, 0.9)),
+				0.32,
+				{ colour = if i % 3 == 0 then STEEL else IRON, material = METAL, wait = stay * between(0.7, 1.2) }
+			)
+		end)
+	end
+end
+
+-- how far a blow really hits: a thin line runs out to the edge and the dust rolls after it
+local function rim(c: Context, centre: Vector3, radius: number, time: number, puffs: number)
+	Fx.wave(centre, radius, IRON, STEEL, SPARK, time)
+	Fx.dust(centre, radius, GREY, 0.75, many(c, puffs))
+end
+
+-- the head goes into the floor: a star, sparks low to all sides and a jet of them straight up, a mark, dust
+local function slam(c: Context, at: CFrame, size: number)
+	flash(at.Position + UP * size * 0.4, size * 1.7)
+	dent(at.Position, size * 1.4, 1.1)
+	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(28), 0, 0), math.floor(size * 6), 26 + size * 7, 75)
+	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(86), 0, 0), math.floor(size * 4), 40 + size * 6, 16, 1.2)
+	Fx.dust(at.Position, size * 1.8, GREY, 0.6, many(c, 6))
+	light(c, at.Position + UP, SPARK, 6 + size * 2, 0.18)
+end
+
+-- a current that jumps over a gap: a crooked white thread in a coloured glow, bent anew every few frames
+local function jump(c: Context, a: Vector3, b: Vector3, colour: Color3, time: number)
+	local PARTS = 5
+	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(a), colour)
+	anchor.Transparency = 1
+	local joints: { Attachment } = {}
+	for k = 0, PARTS do
+		local at = Instance.new("Attachment")
+		at.Parent = anchor
+		joints[k + 1] = at
+		if k > 0 then
+			for i, look in { { 0.9, 0.5 }, { 0.3, 0.05 } } do
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = joints[k], at
+				beam.Width0, beam.Width1 = look[1], look[1]
+				beam.Transparency = NumberSequence.new(look[2])
+				beam.Color = ColorSequence.new(if i == 1 then colour else WHITE)
+				beam.FaceCamera, beam.Segments, beam.ZOffset = true, 1, i * 0.1
+				beam.LightInfluence, beam.LightEmission = 0, 0.7
+				beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+				beam.Parent = anchor
+			end
+		end
+	end
+	local wild = (b - a).Magnitude * 0.16
+	local function bend()
+		for k, at in joints do
+			local loose = if k == 1 or k == #joints then 0 else wild
+			at.WorldPosition = a:Lerp(b, (k - 1) / PARTS)
+				+ Vector3.new(between(-loose, loose), between(-loose, loose), between(-loose, loose))
+		end
+	end
+	bend()
+	local bent = 0
+	Debris:AddItem(anchor, time / c.speed + 0.3)
+	follow(c, time, function(t)
+		if t - bent > 0.04 then
+			bent = t
+			bend()
+		end
+	end, function()
+		anchor:Destroy()
+	end)
+end
+
+local function axis(at: Vector3, x: Vector3): CFrame
+	local y = (if math.abs(x.Y) > 0.9 then Vector3.xAxis else UP):Cross(x).Unit
+	return CFrame.fromMatrix(at, x, y)
+end
+
+-- a line of the field: it rises out of the floor, bends over to the head and is drawn into it
+local function fieldLine(c: Context, from: Vector3, to: () -> Vector3, colour: Color3, time: number)
+	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(from), colour)
+	anchor.Transparency = 1
+	local tail, front = Instance.new("Attachment"), Instance.new("Attachment")
+	tail.Parent, front.Parent = anchor, anchor
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = tail, front
+	beam.Color = ColorSequence.new(colour, colour:Lerp(Color3.new(1, 1, 1), 0.6))
+	beam.Transparency = NumberSequence.new(1, 0.2)
+	beam.FaceCamera, beam.Segments = true, 14
+	beam.LightInfluence, beam.LightEmission = 0, 0.6
+	beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+	local function place(t: number)
+		local u = (t / time) ^ 2
+		local head = to()
+		local at = from:Lerp(head, u)
+		local gap = head - at
+		if gap.Magnitude < 0.2 then
+			beam.Enabled = false
+			return
+		end
+		tail.WorldCFrame = axis(at, (gap.Unit + UP * 1.4 * (1 - u)).Unit)
+		front.WorldCFrame = axis(head, gap.Unit)
+		beam.CurveSize0, beam.CurveSize1 = gap.Magnitude * 0.4, gap.Magnitude * 0.3
+		beam.Width0, beam.Width1 = 0.2, 0.9 * (1 - u * 0.6)
+	end
+	place(0)
+	beam.Parent = anchor
+	Debris:AddItem(anchor, time / c.speed + 0.3)
+	follow(c, time, place, function()
+		anchor:Destroy()
+	end)
+end
+
 ---------------------------------------------------------------- Q, Anvil Drop
 
 -- the slap that sends him up
 function forgekin.spring(c: Context)
-	local at = ground(c, 5.4, -2)
-	clang(c, at, 2.4)
-	ring(c, at, 4.6, 0.35)
-	local feet = ground(c, 0, 0)
-	ring(c, feet, 5, 0.4, SILVER)
-	dust(c, feet, 6, 3, 2.5)
+	slam(c, struck(c, 5.4, -2, 0.2), 2.2)
+	Fx.dust(c.floor, 6, GREY, 0.6, many(c, 7))
 end
 
 function forgekin.quake(c: Context)
 	local s = 1 + c.reach
-	local at = ground(c, 3.6, -4.2)
+	local at = struck(c, 3.6, -4.2)
 	sweep(
 		c,
 		along(c, Vector3.new(1.4, 0.6, -1), Vector3.new(0.42, -0.4, -0.8), Vector3.new(0.1, -0.88, 0.4)),
@@ -659,23 +895,21 @@ function forgekin.quake(c: Context)
 		3.4,
 		0.32
 	)
-	clang(c, at, 3.8)
-	ring(c, at, 9 * s, 0.5)
-	later(c, 0.07, function()
-		ring(c, at, 12 * s, 0.5, SILVER)
-	end)
+	slam(c, at, 4)
+	rim(c, c.floor, c.move.range * s, 0.5, 11)
+	local first = between(0, 60)
 	for i = 1, 5 do
-		local out = at * CFrame.Angles(0, rad(i * 72 + 15), 0) * CFrame.new(0, 0, -3)
-		crack(c, out, 3.8 * s, 1.8, 0.8)
+		local out = at * CFrame.Angles(0, rad(first + i * 72 + between(-18, 18)), 0)
+		split(c, out * Vector3.new(0, 0, -0.8), out * Vector3.new(0, 0, -between(4, 7.5) * s), 1.5, 0.1, 0.8)
 	end
 	stones(c, at, 8, 7, 5, 1)
-	dust(c, at, 10, 4.5, 5)
+	splinters(c, at * CFrame.new(0, 0.5, 0), 5, 180, 6, 4, 0.7)
 end
 
 -- the hammer comes down once more, without him
 function forgekin.bounce(c: Context)
-	local at = if c.move.ultimate then ground(c, -4.7, -3.8) else ground(c, 3.6, -4.1)
-	ring(c, at, 3.6, 0.3)
+	local at = if c.move.ultimate then struck(c, -4.7, -3.8) else struck(c, 3.6, -4.1)
+	Fx.dust(at.Position, 4.5, GREY, 0.5, many(c, 5))
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(35), 0, 0), 14, 30, 70)
 end
 
@@ -699,28 +933,31 @@ function forgekin.throw(c: Context)
 	end, function()
 		core:Destroy()
 	end)
+	later(c, 0.2, function()
+		Fx.dust(to.Position, 2.4, GREY, 0.4, many(c, 4))
+		grind(c, to * CFrame.new(0, 0.3, 0) * CFrame.Angles(rad(50), 0, 0), 6, 20, 60, 0.7)
+	end)
 end
 
--- three flat gears that bite into the floor where the turret stands up
+-- the works bite into the floor and torn iron closes round them where the turret stands up
 local function nest(c: Context, at: CFrame)
-	clang(c, at, 3)
-	ring(c, at, 6, 0.4)
-	for i, way in { 1, -1, 1 } do
-		local flat = at * CFrame.new(0, 0.2 + i * 0.3, 0)
-		local size = 2.9 - i * 0.6
+	for i, way in { 1, -1 } do
+		local flat = at * CFrame.new(0, 0.15 + i * 0.25, 0) * CFrame.Angles(rad(between(-7, 7)), 0, rad(between(-7, 7)))
+		local size = 2.3 - i * 0.6
 		shape(
 			c,
 			"fx_gear",
 			flat * CFrame.Angles(0, rad(-200 * way), 0),
 			Vector3.new(0.5, 1, 0.5),
 			flat * CFrame.Angles(0, rad(60 * way), 0),
-			Vector3.new(size, 1.2, size),
-			0.7,
-			{ colour = if i == 3 then SPARK else STEEL, material = METAL }
+			Vector3.new(size, 1.6, size),
+			0.6,
+			{ colour = if i == 2 then STEEL else IRON, material = METAL }
 		)
 	end
-	grind(c, at * CFrame.new(0, 1, 0) * CFrame.Angles(rad(86), 0, 0), 18, 52, 20)
-	dust(c, at, 5, 3, 3)
+	teeth(c, at, 5, 2.1, 1.3, 0.25)
+	grind(c, at * CFrame.new(0, 1, 0) * CFrame.Angles(rad(86), 0, 0), 16, 52, 20)
+	Fx.dust(at.Position, 5, GREY, 0.6, many(c, 6))
 end
 
 function forgekin.plant(c: Context)
@@ -731,37 +968,33 @@ function forgekin.plant(c: Context)
 		2.4,
 		0.28
 	)
+	local at = struck(c, NEST[1].X, NEST[1].Z)
+	slam(c, at, 3)
 	nest(c, ground(c, NEST[1].X, NEST[1].Z))
-	crack(c, ground(c, NEST[1].X, NEST[1].Z), 4, 3.2, 0.6)
-end
-
--- thin arcs of current that jump up something and are gone
-local function current(c: Context, at: CFrame, count: number, wide: number, tall: number, colour: Color3)
-	for i = 1, many(c, count) do
-		later(c, i * 0.04, function()
-			local turn = at * CFrame.Angles(0, between(0, 6.28), 0) * CFrame.new(0, between(0, tall * 0.4), -wide)
-			shape(
-				c,
-				"fx2_bolt",
-				turn,
-				tall * 0.35,
-				turn * CFrame.new(0, tall * 0.3, 0),
-				Vector3.new(0.9, tall * 0.5, 1),
-				0.16,
-				{
-					colour = colour,
-					clear = 0.05,
-				}
-			)
-		end)
+	rim(c, c.floor, c.move.range * (1 + c.reach), 0.45, 8)
+	for i = 1, 3 do
+		local out = at * CFrame.Angles(0, rad(i * 120 + between(-25, 25)), 0)
+		split(c, out * Vector3.new(0, 0, -0.8), out * Vector3.new(0, 0, -between(3, 5)), 1.3, 0.08, 0.6)
 	end
 end
 
 function forgekin.crank(c: Context)
 	local at = ground(c, NEST[1].X, NEST[1].Z)
-	current(c, at, 6, 1.3, 2.4, SPARK)
 	local top = at * CFrame.new(0, 3.4, 0)
-	Fx.halo(top * CFrame.new(0, 0.4, 0), 1.3, 0.3, SPARK, 0.35, 0.3)
+	for i = 1, many(c, 4) do
+		later(c, i * 0.045, function()
+			local out = at * CFrame.Angles(0, between(0, 6.28), 0)
+			jump(
+				c,
+				out * Vector3.new(0, between(0.2, 1), -1.5),
+				out * Vector3.new(0, between(2.4, 3.4), -0.5),
+				SPARK,
+				0.12
+			)
+		end)
+	end
+	grind(c, top * CFrame.Angles(rad(80), 0, 0), 10, 30, 40, 0.8)
+	grind(c, CFrame.new(c.hand("left").Position) * CFrame.Angles(rad(60), 0, 0), 6, 20, 50, 0.6)
 	steam(c, top * CFrame.Angles(rad(80), 0, 0), 3, 16, 1.6)
 end
 
@@ -772,14 +1005,21 @@ local function scrap(c: Context, to: () -> Vector3, count: number, far: number)
 	for i = 1, many(c, count) do
 		local side = between(-1.9, 1.9)
 		local from = c.cf * CFrame.new(math.sin(side) * far, between(-2.6, 1), -math.cos(side) * far * 0.9 - 3)
-		local name = if i % 3 == 0 then "fx_gear" else "fx_shard"
-		local p = Fx.mesh(name, from, between(0.4, 0.8), if i % 4 == 0 then SPARK else STEEL, METAL)
+		local gear = i % 4 == 0
+		local size = Vector3.new(between(0.6, 1.5), between(0.4, 0.9), between(0.6, 1.3))
+		local p = Fx.mesh(
+			if gear then "fx_gear" else "fx_shard",
+			from,
+			if gear then between(0.35, 0.7) else size,
+			if i % 3 == 0 then IRON else STEEL,
+			METAL
+		)
 		if p then
-			local time = between(0.25, 0.42)
+			local time, spin = between(0.25, 0.42), between(9, 18)
 			Debris:AddItem(p, time / c.speed + 0.3)
 			follow(c, time, function(t)
 				local u = (t / time) ^ 2
-				p:PivotTo(CFrame.new(from.Position:Lerp(to(), u)) * CFrame.Angles(t * 16, t * 11, 0))
+				p:PivotTo(CFrame.new(from.Position:Lerp(to(), u)) * CFrame.Angles(t * spin, t * 11, 0))
 			end, function()
 				p:Destroy()
 			end)
@@ -787,79 +1027,119 @@ local function scrap(c: Context, to: () -> Vector3, count: number, far: number)
 	end
 end
 
--- rings that fall shut round the head, one after the other, as long as the pull lasts
+-- the head is caught dead in the air, and the lines of its field are drawn in from as far as it reaches
 function forgekin.attract(c: Context)
-	local head = c.tip
-	local far = 1 + c.reach
-	light(c, head(), SOUTH, 12, 0.5)
-	local n = 0
-	local next = 0
-	local function wave()
-		n += 1
-		local red = n % 2 == 0
-		local tilt = CFrame.Angles(rad(between(-26, 26)), 0, rad(between(-26, 26)))
-		Fx.halo(CFrame.new(head()) * tilt, 0.5, 0.75, if red then NORTH else SOUTH, 0.34, 7 * far)
-		scrap(c, head, 4, 9 * far)
+	local range = c.move.range * (1 + c.reach)
+	local held = hammer(c, blow(c))
+	local caught = if held then (held * HEAD).Position else c.tip()
+	local function head(): Vector3
+		return headNow(c)
 	end
-	c.cleanup(follow(c, 0.4, function(t)
-		if t >= next then
-			next += 0.085
-			wave()
+	flash(caught, 3.6, SOUTH)
+	light(c, caught, SOUTH, 12, 0.4)
+	-- the edge of the pull falls shut over the floor
+	Fx.slash(CFrame.new(c.floor + UP * 0.15), {
+		radius = 4,
+		width = 1.3,
+		from = 0,
+		to = 330,
+		deep = IRON,
+		body = SOUTH,
+		edge = SILVER,
+		time = 0.42,
+		stay = 0.2,
+		clear = 0.3,
+		lean = 14,
+		open = range / 4,
+	})
+	local n, next = 0, 0
+	c.cleanup(follow(c, 0.42, function(t)
+		if t < next then
+			return
+		end
+		next += 0.085
+		n += 1
+		for i = 1, many(c, 2) do
+			local side = if i % 2 == 0 then 1 else -1
+			local out = c.cf * CFrame.Angles(0, rad(side * between(8, 130)), 0)
+			local from = under(c, out * Vector3.new(0, 0, -range * between(0.55, 0.92))) + UP * 0.2
+			fieldLine(c, from, head, if side > 0 then NORTH else SOUTH, 0.32)
+			Fx.dust(from, 2, GREY, 0.4, 1)
+		end
+		scrap(c, head, 4, range * 0.62)
+		if n % 2 == 1 then
+			local at = head()
+			local off = Vector3.new(between(-1, 1), between(-1, 1), between(-1, 1)).Unit * 2.2
+			jump(c, at + off, at, if n % 4 == 1 then SOUTH else NORTH, 0.09)
 		end
 	end))
-	-- on the floor the lines of the field, thin, all of them pointing at him
-	for i = -2, 2 do
-		local out = c.cf * CFrame.Angles(0, rad(i * 34), 0) * CFrame.new(0, -2.8, -9 * far)
-		Fx.streaks(out * CFrame.Angles(0, rad(180), 0), if i % 2 == 0 then SOUTH else NORTH, many(c, 3), 2.4)
-	end
 end
 
 function forgekin.swap(c: Context)
-	local at = CFrame.new(c.tip())
+	local at = headNow(c)
+	-- short, he crouches right behind it
 	for i, colour in { SOUTH, NORTH } do
 		later(c, (i - 1) * 0.07, function()
-			-- lying flat round the head, on edge it would be a star right in front of the camera
-			Fx.halo(CFrame.new(c.tip()), 1.6, 0.4, colour, 0.22, 0.2)
+			flash(headNow(c), 2.6, colour)
 		end)
 	end
-	current(c, at * CFrame.new(0, -1, 0), 5, 0.8, 1.6, SILVER)
+	for i = 1, many(c, 4) do
+		later(c, i * 0.035, function()
+			local turn = c.cf.Rotation * CFrame.Angles(0, 0, i * 1.7) + at
+			jump(
+				c,
+				turn * Vector3.new(-1.3, 0, 0),
+				turn * Vector3.new(1.3, 0.3, 0),
+				if i % 2 == 0 then NORTH else SOUTH,
+				0.1
+			)
+		end)
+	end
+	grind(c, CFrame.new(at) * CFrame.Angles(rad(80), 0, 0), 8, 24, 60, 0.7)
 end
 
 -- everything he collected goes out again in front of the hammer
 function forgekin.repel(c: Context)
-	local far = 1 + c.reach
-	local line = c.cf * CFrame.new(3, -0.2, -6.4)
-	local face = line * CFrame.Angles(rad(90), 0, 0)
-	shape(
-		c,
-		"fx2_starburst",
-		face,
-		0.6,
-		face * CFrame.Angles(0, 0.4, 0),
-		Vector3.new(3.6, 0.5, 3.6),
-		0.2,
-		{ colour = WHITE, clear = 0.1 }
-	)
-	for i = 0, 3 do
-		later(c, i * 0.045, function()
-			local from = face * CFrame.new(0, -i * 1.5, 0)
-			local size = (2.4 + i * 1.1) * far
-			Fx.halo(from * CFrame.new(0, -2, 0), size * 0.7, 1, if i % 2 == 0 then NORTH else SOUTH, 0.36, 0.35)
+	local s = 1 + c.reach
+	local held = hammer(c, blow(c))
+	local head = if held then (held * HEAD).Position else c.cf:PointToWorldSpace(Vector3.new(3, -0.2, -6.4))
+	-- the face it rams with, a stud and a bit before the middle
+	local line = c.cf.Rotation + head + c.cf.LookVector * 1.2
+	local range = c.move.range * s
+	flash(line.Position, 6.5, WHITE)
+	-- the two poles leave as two bent fronts, one over the other, and die at the edge of what they hit
+	for i, colour in { NORTH, SOUTH } do
+		later(c, (i - 1) * 0.045, function()
+			Fx.slash(line * CFrame.new(0, 0, 3) * CFrame.Angles(0, 0, rad(if i == 1 then 13 else -13)), {
+				radius = 4 * s,
+				width = 1.7 - i * 0.3,
+				from = -72,
+				to = 72,
+				deep = colour:Lerp(Color3.new(), 0.5),
+				body = colour,
+				edge = WHITE,
+				time = 0.3,
+				glow = 0.7,
+				lean = 24,
+				grow = 0.5,
+				travel = line.LookVector * 6 * s,
+			})
 		end)
 	end
-	for i = 1, many(c, 12) do
-		local out = line * CFrame.Angles(rad(between(-10, 22)), rad(between(-32, 32)), 0)
-		local to = out * CFrame.new(0, 0, -between(7, 11) * far) * CFrame.Angles(between(-4, 4), between(-4, 4), 0)
-		local size = between(0.5, 1)
-		local lie = CFrame.Angles(rad(-90), 0, 0)
-		shape(c, if i % 3 == 0 then "fx_gear" else "fx_shard", out * lie, size, to * lie, size * 0.6, 0.42, {
-			colour = if i % 4 == 0 then SPARK else STEEL,
-			material = METAL,
-		})
+	splinters(c, line, 11, 30, 9 * s, 1.4, 0.8)
+	for i = -1, many(c, 2) - 1 do
+		local way = (line * CFrame.Angles(0, rad(i * 24 + 8), 0)).LookVector
+		toss(c, "fx_gear", line, way * 8 * s - UP * 1.5, 1.4, between(0.5, 0.9), STEEL, 0.5)
 	end
-	grind(c, line, 34, 84, 22, 1.2)
-	ring(c, ground(c, 1, -6), 8 * far, 0.45, SILVER)
-	light(c, line.Position, NORTH, 13, 0.3)
+	grind(c, line, 36, 84, 20, 1.2)
+	local floor = c.cf.Rotation + under(c, head)
+	for i = 1, many(c, 4) do
+		later(c, i * 0.025, function()
+			Fx.dust(under(c, floor * Vector3.new(between(-1, 1) * i, 0, -i * 1.8)), 3 + i * 0.7, GREY, 0.5, 3)
+		end)
+	end
+	Fx.wave(c.floor, range, IRON, STEEL, SILVER, 0.45)
+	light(c, line.Position, NORTH, 13, 0.25)
 end
 
 ---------------------------------------------------------------- C, Iron Plating
@@ -868,40 +1148,114 @@ function forgekin.cord(c: Context)
 	for _, side in { -1, 1 } do
 		steam(c, c.cf * CFrame.new(side * 1.1, -0.2, -0.3) * CFrame.Angles(rad(20), rad(-80 * side), 0), 4, 22, 1.8)
 	end
-	grind(c, CFrame.new(c.hand("left").Position) * c.cf.Rotation * CFrame.Angles(0, rad(80), 0), 8, 24, 30, 0.8)
+	local fist = c.hand("left").Position
+	grind(c, CFrame.new(fist) * c.cf.Rotation * CFrame.Angles(0, rad(80), 0), 8, 24, 30, 0.8)
+	-- the cord itself, from the engine at his belt to the fist, until it snaps back
+	local belt, fingers = Instance.new("Attachment"), Instance.new("Attachment")
+	local anchor = Fx.neon(Vector3.one * 0.05, CFrame.new(fist), STEEL)
+	anchor.Transparency = 1
+	belt.Parent, fingers.Parent = anchor, anchor
+	local cord = Instance.new("Beam")
+	cord.Attachment0, cord.Attachment1 = belt, fingers
+	cord.Width0, cord.Width1, cord.FaceCamera, cord.Segments = 0.14, 0.14, true, 1
+	cord.Color, cord.LightInfluence = ColorSequence.new(STEEL), 0.6
+	local function place(t: number)
+		local from = c.root.CFrame:PointToWorldSpace(Vector3.new(0.9, -0.8, -0.6))
+		belt.WorldPosition = from
+		fingers.WorldPosition = c.hand("left").Position:Lerp(from, math.clamp((t - 0.1) / 0.06, 0, 1))
+	end
+	place(0)
+	cord.Parent = anchor
+	Debris:AddItem(anchor, 0.16 / c.speed + 0.3)
+	c.cleanup(follow(c, 0.16, place, function()
+		anchor:Destroy()
+	end))
 end
 
--- where the plates lie on him, seen from his middle, and how big they are
-local PLATES: { { any } } = {
-	{ Vector3.new(-1.75, 0.95, 0), Vector3.new(1.3, 0.25, 1.4), 24 },
-	{ Vector3.new(1.75, 0.95, 0), Vector3.new(1.3, 0.25, 1.4), -24 },
-	{ Vector3.new(0, 0.2, -1.05), Vector3.new(1.7, 1.5, 0.2), 0 },
-	{ Vector3.new(0, 0, -0.62), Vector3.new(0.9, 1.3, 0.2), 0, "LeftUpperLeg" },
-	{ Vector3.new(0, 0, -0.62), Vector3.new(0.9, 1.3, 0.2), 0, "RightUpperLeg" },
-	{ Vector3.new(0, 0.3, 1.05), Vector3.new(1.7, 1.5, 0.2), 0 },
+type Plate = { at: Vector3, size: Vector3, lean: number, on: { string } }
+-- where the plates lie, seen from the piece of the body that wears them, and how big they are
+local PLATES: { Plate } = {
+	{ at = Vector3.new(-1.75, 0.95, 0), size = Vector3.new(1.3, 0.25, 1.4), lean = 24, on = { "UpperTorso" } },
+	{ at = Vector3.new(1.75, 0.95, 0), size = Vector3.new(1.3, 0.25, 1.4), lean = -24, on = { "UpperTorso" } },
+	{ at = Vector3.new(0, 0.2, -1.05), size = Vector3.new(1.7, 1.5, 0.2), lean = 0, on = { "UpperTorso" } },
+	{ at = Vector3.new(0, 0, -0.62), size = Vector3.new(0.9, 1.3, 0.2), lean = 0, on = { "LeftUpperLeg" } },
+	{ at = Vector3.new(0, 0, -0.62), size = Vector3.new(0.9, 1.3, 0.2), lean = 0, on = { "RightUpperLeg" } },
+	{ at = Vector3.new(0, 0.3, 1.05), size = Vector3.new(1.7, 1.5, 0.2), lean = 0, on = { "UpperTorso" } },
+}
+-- the block body: the shoulder plates sit on its arms and go up with them, the others lie close on the flat sides
+local PLATES6: { Plate } = {
+	{
+		at = Vector3.new(-0.1, 0.72, 0),
+		size = Vector3.new(1.3, 0.3, 1.35),
+		lean = 10,
+		on = { "LeftUpperArm", "Left Arm" },
+	},
+	{
+		at = Vector3.new(0.1, 0.72, 0),
+		size = Vector3.new(1.3, 0.3, 1.35),
+		lean = -10,
+		on = { "RightUpperArm", "Right Arm" },
+	},
+	{ at = Vector3.new(0, 0.05, -0.68), size = Vector3.new(1.7, 1.4, 0.22), lean = 0, on = { "UpperTorso", "Torso" } },
+	{
+		at = Vector3.new(0, 0, -0.64),
+		size = Vector3.new(0.85, 1.1, 0.2),
+		lean = 0,
+		on = { "LeftUpperLeg", "Left Leg" },
+	},
+	{
+		at = Vector3.new(0, 0, -0.64),
+		size = Vector3.new(0.85, 1.1, 0.2),
+		lean = 0,
+		on = { "RightUpperLeg", "Right Leg" },
+	},
+	{ at = Vector3.new(0, 0.05, 0.68), size = Vector3.new(1.7, 1.4, 0.22), lean = 0, on = { "UpperTorso", "Torso" } },
 }
 
 -- one after the other they fly in, sit down on him and are bolted on when the hammer lands
 function forgekin.fold(c: Context)
-	for i, plate in PLATES do
-		local wearer = c.char:FindFirstChild(plate[4] or "UpperTorso") :: BasePart? or c.root
-		local lie = CFrame.Angles(0, 0, rad(plate[3] :: number))
-		local home = plate[1] :: Vector3
-		local p = Fx.neon(plate[2] :: Vector3, wearer.CFrame, SILVER)
-		p.Material, p.Transparency, p.Reflectance = METAL, 1, 0.15
+	for i, plate in if c.char:GetAttribute("Body6") then PLATES6 else PLATES do
+		local wearer = c.root
+		for _, name in plate.on do
+			local found = c.char:FindFirstChild(name)
+			if found and found:IsA("BasePart") then
+				wearer = found
+				break
+			end
+		end
+		local home, lie = plate.at, CFrame.Angles(0, 0, rad(plate.lean))
+		-- a dark plate and a bright raised one on it: one box alone looks like a box
+		local layers = { Fx.neon(plate.size, wearer.CFrame, IRON) }
+		if c.mine then
+			table.insert(layers, Fx.neon(plate.size, wearer.CFrame, SILVER))
+		end
+		local thin = if plate.size.Y < plate.size.Z then Vector3.yAxis else Vector3.zAxis
+		local out = if thin == Vector3.yAxis or home.Z > 0 then 1 else -1
+		local raised = CFrame.new(thin * 0.08 * out)
+		for k, p in layers do
+			p.Material, p.Transparency, p.Reflectance = METAL, 1, if k == 2 then 0.15 else 0.05
+			if k == 2 then
+				p.Size = plate.size * 0.76 + thin * plate.size * 0.24
+			end
+			Debris:AddItem(p, 3 / c.speed)
+		end
 		local start = (i - 1) * 0.045
-		Debris:AddItem(p, 3 / c.speed)
-		local stop = follow(c, 0.75, function(t)
+		local away = Vector3.new(home.X, home.Y + 0.6, home.Z).Unit
+		c.cleanup(follow(c, 0.75, function(t)
 			local u = math.clamp((t - start) / 0.14, 0, 1)
 			local far = (1 - u) ^ 2
-			local out = Vector3.new(home.X, home.Y + 0.6, home.Z).Unit * far * 5
-			p.Transparency = 1 - u
-			p.CFrame = wearer.CFrame * CFrame.new(home + out) * lie * CFrame.Angles(far * 3, far * 4, 0)
+			local at = wearer.CFrame * CFrame.new(home + away * far * 5) * lie * CFrame.Angles(far * 3, far * 4, 0)
+			for k, p in layers do
+				p.Transparency = 1 - u
+				p.CFrame = if k == 2 then at * raised else at
+			end
 		end, function()
-			Fx.fade(p, 0.35, { Size = p.Size * 1.12 })
-		end)
-		c.cleanup(stop)
+			for _, p in layers do
+				Fx.fade(p, 0.3, {})
+			end
+		end))
 		later(c, start + 0.14, function()
+			local p = layers[1]
 			if c.mine and p.Parent then
 				grind(c, p.CFrame, 4, 16, 90, 0.6)
 			end
@@ -911,43 +1265,31 @@ end
 
 function forgekin.plated(c: Context)
 	local s = 1 + c.reach
-	local at = ground(c, 2.5, -0.4)
-	clang(c, at, 3)
+	local at = struck(c, 2.5, -0.4)
+	slam(c, at, 3)
 	local feet = ground(c, 0, 0)
-	ring(c, feet, 11 * s, 0.5, SILVER)
-	-- a wheel of steel teeth goes up out of the floor round him and sinks back
-	local n = 8
-	for i = 1, n do
-		local out = feet
-			* CFrame.Angles(0, rad(i * 360 / n + 22), 0)
-			* CFrame.new(0, 0, -5.6 * s)
-			* CFrame.Angles(rad(-18), 0, 0)
-		later(c, 0.03, function()
-			shape(
-				c,
-				"fx_rock_spike",
-				out * CFrame.new(0, -1.5, 0),
-				Vector3.new(1.3, 0.4, 0.8),
-				out,
-				Vector3.new(1.5, 0.9, 0.9),
-				0.4,
-				{
-					colour = STEEL,
-					material = METAL,
-					wait = 0.12,
-				}
-			)
-		end)
+	local range = c.move.range * s
+	rim(c, feet.Position, range, 0.5, 12)
+	-- the floor tears open round him in two uneven rows, low enough to see him behind them
+	teeth(c, feet, many(c, 6), 5.4 * s, 1.5, 0.2)
+	later(c, 0.05, function()
+		teeth(c, feet, many(c, 8), 9.5 * s, 2.1, 0.22)
+	end)
+	for i = 1, 4 do
+		local out = at * CFrame.Angles(0, rad(i * 90 + between(-28, 28)), 0)
+		split(c, out * Vector3.new(0, 0, -1), out * Vector3.new(0, 0, -between(4, 7) * s), 1.3, 0.1, 0.6)
 	end
-	grind(c, feet * CFrame.new(0, 0.5, 0) * CFrame.Angles(rad(20), 0, 0), 30, 60, 100)
-	gears(c, feet, 5, 7, 3, 0.8)
+	-- his fist closes the breastplate on the same frame
+	grind(c, c.cf * CFrame.new(0, -0.7, -1.1), 8, 26, 60, 0.7)
+	grind(c, feet * CFrame.new(0, 0.5, 0) * CFrame.Angles(rad(20), 0, 0), 26, 60, 100)
+	gears(c, feet, 4, 7, 3, 0.8)
 end
 
 ---------------------------------------------------------------- X, Worldsplitter
 
 -- the first blow: the crack runs to both sides and a turret stands up at each end
 function forgekin.wake(c: Context)
-	local at = ground(c, 3.6, -4.2)
+	local at = struck(c, 3.6, -4.2)
 	sweep(
 		c,
 		along(c, Vector3.new(1.5, 0.4, -1.1), Vector3.new(0.45, -0.42, -0.8), Vector3.new(0.1, -0.88, 0.4)),
@@ -955,17 +1297,20 @@ function forgekin.wake(c: Context)
 		3,
 		0.3
 	)
-	clang(c, at, 4)
-	ring(c, at, 8, 0.45)
-	for i, spot in NEST do
-		later(c, 0.05 + i * 0.05, function()
-			nest(c, ground(c, spot.X, spot.Z))
+	slam(c, at, 4.2)
+	stones(c, at, 5, 5, 4, 0.8)
+	for _, spot in NEST do
+		local there = ground(c, spot.X, spot.Z)
+		local run = 0.016 * (there.Position - at.Position).Magnitude
+		split(c, at.Position, there.Position, 1.7, run, 1.1)
+		later(c, run, function()
+			nest(c, there)
+			flash(there.Position + UP, 3.4)
 		end)
 	end
-	for _, spot in NEST do
-		local there = ground(c, spot.X, spot.Z).Position
-		crack(c, CFrame.lookAt(at.Position:Lerp(there, 0.5), there), (there - at.Position).Magnitude * 0.55, 2, 1.2)
-	end
+	local ahead = c.move.shape
+	local middle = ground(c, 0, if ahead and ahead.kind == "sphere" then -(ahead.ahead or 0) else 0)
+	Fx.wave(middle.Position, c.move.range * (1 + c.reach), IRON, STEEL, SPARK, 0.55)
 end
 
 -- the head and the chain of the great hammer, one per caster
@@ -1025,13 +1370,24 @@ function forgekin.reach(c: Context)
 		Debris:AddItem(link, whole / c.speed + 4)
 	end
 	-- its shadow on the floor says where it is going to land
-	local shade = CFrame.new(floor + UP * 0.12)
-	local circle = Fx.mesh("fx2_ring", shade, Vector3.new(7, 1.5, 7), HOT)
-	if circle then
-		sky.warn = circle
-		circle.Transparency = 0.6
-		Fx.morph(circle, "fx2_ring", shade, Vector3.new(4.6, 1.5, 4.6), 0.35, whole - 0.35)
-	end
+	local warn, shade = source(c, CFrame.new(floor + UP * 0.12), {
+		texture = Fx.TEX.scorch,
+		colour = ColorSequence.new(SOOT),
+		size = NumberSequence.new(3, 7),
+		life = whole,
+		speed = 0.01,
+		spread = 0,
+		glow = 0,
+	})
+	sky.warn = warn
+	shade.Lifetime, shade.Speed = NumberRange.new(whole), NumberRange.new(0.01)
+	shade.Orientation, shade.EmissionDirection = Enum.ParticleOrientation.VelocityPerpendicular, Enum.NormalId.Top
+	shade.LightInfluence, shade.RotSpeed = 1, NumberRange.new(0)
+	shade.Transparency = NumberSequence.new(0.8, 0.15)
+	shade:Emit(1)
+	Debris:AddItem(warn, whole / c.speed + 0.3)
+	-- and a line runs out once to the edge of what it hits
+	Fx.wave(floor, c.move.range * (1 + c.reach), IRON, STEEL, HOT, 0.7)
 	local FALL = 0.24
 	follow(c, whole, function(t)
 		if skies[c.char] ~= sky then
@@ -1078,13 +1434,18 @@ end
 function forgekin.haul(c: Context)
 	local hand = CFrame.new(c.hand("left").Position)
 	grind(c, hand * CFrame.Angles(rad(80), 0, 0), 14, 34, 40)
-	ring(c, ground(c, 0, 0), 5, 0.4, SILVER)
-	dust(c, ground(c, 0, 0), 4, 2.5, 2.5)
+	Fx.dust(c.floor, 5, GREY, 0.5, many(c, 6))
+end
+
+-- off the floor, up along the chain
+function forgekin.leap(c: Context)
+	Fx.dust(c.floor, 7, GREY, 0.6, many(c, 8))
+	stones(c, ground(c, 0, 0), 4, 3.5, 2.5, 0.5)
 end
 
 function forgekin.worldsplit(c: Context)
 	local s = 1 + c.reach
-	local mine = ground(c, -4.7, -3.8)
+	local mine = struck(c, -4.7, -3.8)
 	local sky = skies[c.char]
 	-- where the ring lay, even if he has turned since
 	local at = if sky then sky.floor else ground(c, 0, -AHEAD)
@@ -1095,7 +1456,19 @@ function forgekin.worldsplit(c: Context)
 		3.4,
 		0.32
 	)
-	clang(c, mine, 3.6)
+	-- his body stands before it: a second star above his shoulder line, sparks out to the free side and high up
+	slam(c, mine, 3.8)
+	flash((mine * CFrame.new(-1.6, 3, 0)).Position, 6)
+	grind(
+		c,
+		mine * CFrame.new(-0.8, 0.6, 0) * CFrame.Angles(0, rad(70), 0) * CFrame.Angles(rad(42), 0, 0),
+		20,
+		66,
+		24,
+		1.3
+	)
+	splinters(c, mine * CFrame.new(-0.5, 0.6, 0) * CFrame.Angles(0, rad(60), 0), 5, 60, 6, 6, 0.8)
+	split(c, mine.Position, at.Position, 2, 0.06, 1.3)
 	if sky then
 		sky.falling = true
 		skies[c.char] = nil
@@ -1118,55 +1491,47 @@ function forgekin.worldsplit(c: Context)
 			Debris:AddItem(link, 0.4 / c.speed + i * 0.01)
 		end
 	end
-	local flat = at * CFrame.new(0, 0.3, 0)
-	shape(
-		c,
-		"fx2_starburst",
-		flat,
-		Vector3.new(3, 1.5, 3),
-		flat,
-		Vector3.new(7 * s, 0.6, 7 * s),
-		0.24,
-		{ colour = WHITE, clear = 0.8 }
-	)
-	for i = 0, 2 do
-		later(c, i * 0.08, function()
-			ring(c, at, (10 + i * 5) * s, 0.6, if i == 1 then SILVER else SPARK)
-		end)
-	end
+	local range = c.move.range * s
+	flash(at.Position + UP * 3, 11)
+	dent(at.Position, range * 0.75, 2)
+	rim(c, at.Position, range, 0.6, 14)
+	later(c, 0.08, function()
+		Fx.wave(at.Position, range * 0.6, IRON, STEEL, SILVER, 0.45)
+	end)
 	for i = 1, 7 do
-		local out = at * CFrame.Angles(0, rad(i * 360 / 7 + 12), 0) * CFrame.new(0, 0, -8 * s)
-		crack(c, out, between(6, 8) * s, 3, 1.3)
+		local out = at * CFrame.Angles(0, rad(i * 360 / 7 + between(-16, 16)), 0)
+		split(c, out * Vector3.new(0, 0, -3), out * Vector3.new(0, 0, -range * between(0.5, 0.92)), 2.6, 0.16, 1.3)
 	end
-	-- the world splits: plates of ground stand up round the hammer
+	-- the world splits: broken plates of the ground stand up round the hammer
 	for i = 0, 6 do
 		-- none on his side, he and what he hit stay in sight
-		local out = at
-			* CFrame.Angles(0, rad((i - 3) * 38 + between(-8, 8)), 0)
-			* CFrame.new(0, -0.4, -between(7.5, 10) * s)
-		local lean = out * CFrame.Angles(rad(between(18, 34)), 0, 0)
+		local turn = at * CFrame.Angles(0, rad((i - 3) * 38 + between(-10, 10)), 0)
+		local spot = under(c, (turn * CFrame.new(0, 0, -between(7, 11) * s)).Position)
+		-- the edge away from the blow is the one that comes up
+		local lean = turn.Rotation * CFrame.Angles(rad(between(24, 58)), rad(between(-20, 20)), rad(between(-18, 18)))
+			+ spot
 		later(c, between(0, 0.07), function()
-			local wide, tall = between(1.8, 2.8), between(1.2, 2)
+			local wide = between(1.5, 2.9)
 			shape(
 				c,
-				"fx_rock_spike",
-				lean * CFrame.new(0, -2, 0),
-				Vector3.new(wide, 0.3, wide),
+				"fx_boulder",
+				lean - UP * 2.5,
+				Vector3.new(wide * 0.7, 0.3, wide * 0.6),
 				lean,
-				Vector3.new(wide, tall, wide),
+				Vector3.new(wide, between(0.4, 0.75), wide * between(0.7, 1.1)),
 				0.5,
 				{
-					colour = IRON,
+					colour = if i % 2 == 0 then IRON else rgb(58, 62, 72),
 					material = SLATE,
-					wait = 0.75,
+					wait = between(0.6, 0.9),
 				}
 			)
 		end)
 	end
 	stones(c, at, 12, 14, 9, 1.6)
-	gears(c, at, 8, 12, 8, 1.4)
+	gears(c, at, 6, 12, 8, 1.3)
 	grind(c, at * CFrame.new(0, 1, 0) * CFrame.Angles(rad(40), 0, 0), 70, 95, 80, 1.8)
-	dust(c, at, 18, 7, 12)
+	Fx.plume(at.Position, 5, GREY, 1.1, many(c, 5), 12)
 	light(c, at.Position + UP * 3, HOT, 14, 0.5)
 end
 

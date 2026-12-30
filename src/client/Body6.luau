@@ -807,10 +807,11 @@ local SLOTS: { [string]: { [string]: Slot } } = {
 	},
 	blade = { RW = { at = slung(Vector3.new(0.9, 1.1, 0.72), Vector3.new(-0.62, -0.78, 0.05), BACK_PLANE), take = 0 } },
 	rapier = { RW = { at = slung(Vector3.new(0.9, 1.1, 0.85), Vector3.new(-0.62, -0.78, 0.05), BACK_PLANE), take = 0 } },
+	-- the head hangs low: up at the shoulder it would hide his own
 	hammer = {
 		RW = {
-			at = slung(Vector3.new(-0.75, -1.25, 1.0), Vector3.new(0.5, 0.86, 0.05), Vector3.new(0.86, -0.5, 0)),
-			take = 2.4,
+			at = slung(Vector3.new(0.95, 1.25, 1.15), Vector3.new(-0.66, -0.75, 0.05), Vector3.new(0.75, -0.66, 0)),
+			take = 0,
 		},
 	},
 	scythe = {

@@ -434,7 +434,6 @@ local function circleOf(colour: Color3, spin: number): PieceLook
 	}
 end
 local PIECES: { [string]: { PieceLook } } = {
-	rain = { circleOf(rgb(90, 170, 255), 0.3) },
 	spring = { circleOf(rgb(110, 240, 220), -0.5) },
 	plague = {
 		circleOf(rgb(110, 30, 165), 0.3),
@@ -585,10 +584,14 @@ local function dressField(marker: BasePart)
 		Fx.asFlame(e, look.size)
 		e.Lifetime = NumberRange.new(0.5, look.life)
 		e.Acceleration = Vector3.zero
+	elseif kind == "rain" then
+		-- the pool that lies on the ground is the kit's own, it follows the slopes
+		disc.Transparency = 1
 	elseif kind == "smoke" then
 		e.LightEmission = 0
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
 	elseif kind == "tornado" then
+		disc.Transparency = 1
 		cloud.Size = Vector3.new(radius * 0.7, look.height, radius * 0.7)
 		e.RotSpeed = NumberRange.new(200, 360)
 		e.SpreadAngle = Vector2.new(10, 10)

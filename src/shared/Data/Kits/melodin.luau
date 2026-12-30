@@ -237,7 +237,7 @@ return {
 			open = 0.967,
 			cancel = 0.817,
 			duration = 1.433,
-			about = "Two windmills and a chord that rattles bones. You and every ally near you hit 15% harder for 12 seconds, and foes close by are knocked back.",
+			about = "One windmill and a chord that rattles bones. You and every ally near you hit 15% harder for 12 seconds, and foes close by are knocked back.",
 
 			multiplier = 2,
 			cooldown = 14,
@@ -256,7 +256,6 @@ return {
 
 			timeline = {
 				{ at = 0.05, fx = "windmill" },
-				{ at = 0.133, pitch = 0.9, sound = "whoosh", volume = 0.4 },
 				{ at = 0.333, pitch = 1.1, sound = "whoosh", volume = 0.5 },
 				{ at = "trail_on", trail = true },
 				{
@@ -300,10 +299,13 @@ return {
 
 			timeline = {
 				{ at = "trail_on", pitch = 1.3, sound = "whoosh", trail = true, volume = 0.4 },
+				{ at = "hit1", offset = -0.067, fx = "strum" },
 				{ at = "hit1", fx = "allegro", shake = 0.18, stop = 0.03 },
 				{ at = "hit1", pitch = 1, sound = "chime", volume = 0.4 },
+				{ at = "hit2", offset = -0.067, fx = "strum" },
 				{ at = "hit2", fx = "allegro", shake = 0.2, stop = 0.03 },
 				{ at = "hit2", pitch = 1.25, sound = "chime", volume = 0.4 },
+				{ at = "hit3", offset = -0.067, fx = "strum" },
 				{ at = "hit3", offset = -0.1, pitch = 1.2, sound = "whoosh", volume = 0.5 },
 				{ at = "hit3", fov = 3, fx = "allegro", punch = { 1.4, 0, 1 }, shake = 0.4, stop = 0.08 },
 				{ at = "hit3", pitch = 1.5, sound = "chime", volume = 0.55 },
@@ -337,8 +339,10 @@ return {
 
 			timeline = {
 				{ at = "windup", fx = "sway", pitch = 0.6, sound = "whoosh", volume = 0.25 },
+				{ at = "hit1", offset = -0.083, fx = "strum" },
 				{ at = "hit1", fx = "lullaby", pitch = 0.75, shake = 0.15, sound = "chime", volume = 0.45 },
 				{ at = "turn", fx = "ribbon", pitch = 0.7, sound = "whoosh", volume = 0.3 },
+				{ at = "hit2", offset = -0.083, fx = "strum" },
 				{ at = "hit2", fov = 2, fx = "lullaby", punch = { -0.8, 0, 0 }, shake = 0.25, stop = 0.06 },
 				{ at = "hit2", pitch = 0.5, sound = "chime", volume = 0.6 },
 				{ at = "hush", fx = "hush" },
@@ -415,6 +419,7 @@ return {
 				{ at = "stamp1", fx = "stamp", pitch = 1.2, shake = 0.2, sound = "impact", volume = 0.45 },
 				{ at = "stamp2", fx = "stamp", pitch = 1.35, shake = 0.25, sound = "impact", volume = 0.5 },
 				{ at = "rise", fov = -6, fx = "rise", pitch = 0.7, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.067, fx = "strum" },
 				{
 					at = "hit1",
 					always = true,
@@ -426,10 +431,14 @@ return {
 					stop = 0.06,
 					volume = 0.8,
 				},
+				{ at = "hit2", offset = -0.067, fx = "strum" },
 				{ at = "hit2", fx = "verse", pitch = 1, shake = 0.28, sound = "chime" },
+				{ at = "hit3", offset = -0.067, fx = "strum" },
 				{ at = "hit3", fx = "verse", pitch = 1.25, shake = 0.28, sound = "chime" },
+				{ at = "hit4", offset = -0.067, fx = "strum" },
 				{ at = "hit4", fx = "verse", pitch = 1.5, shake = 0.32, sound = "chime" },
 				{ at = "hit4", offset = 0.2, fov = -4, fx = "crescendo", pitch = 0.6, sound = "whoosh" },
+				{ at = "fall", fx = "plunge" },
 				{
 					at = "hit5",
 					always = true,

@@ -2,9 +2,13 @@
 -- the effects of the terran kit: cut stone, dust and one warm edge. Data/Kits/terran.luau names them (fx = "hew") and
 -- Casts.luau calls them, for your own moves and for everybody else's. How to write one: docs/combat/AUTHORING.md
 --
--- stone has corners. A stroke is a dark slab of an arc with a thin lit rim that breaks into chips, the ground answers in
--- square flagstones, and dust rolls out low. Only edges glow. Nothing here can be touched or stood on, so nobody is
--- ever shut in by a wall.
+-- stone breaks, it does not shine. A blow is a white blink of a few frames, then uneven pieces that fly and fall, a crack
+-- with a dark stain round it, and dust that rolls out low. The sword draws its own ribbon (BladeTrail), the way of the
+-- shield is drawn here. Nothing can be touched or stood on, so nobody is ever shut in by a wall.
+--
+-- a beat runs before the pose of its frame is written, so on a blow the hands still stand where they were a frame ago,
+-- and in a swing that is up to three studs. The places of contact are therefore the ones of the hit frame in
+-- art/combat/r6/races6/terran_*.py, seen from the root. What follows a hand or a foot reads the real one
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -21,8 +25,9 @@ local STONE, CLAY, UMBER = rgb(150, 118, 84), rgb(112, 82, 56), rgb(66, 50, 38)
 local DUST, SAND = rgb(176, 148, 112), rgb(210, 160, 104)
 -- the lit edge, the only thing that is neon. Darker than it looks: neon in daylight comes out about twice as bright
 local EDGE = rgb(218, 112, 42)
+local PALE = rgb(255, 236, 206)
 local SLATE, ROCK = Enum.Material.Slate, Enum.Material.Rock
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local TONES = { STONE, CLAY, STONE, UMBER, CLAY }
 local UP = Vector3.yAxis
 
 local function between(a: number, b: number): number
@@ -37,8 +42,11 @@ local function later(c: Context, time: number, run: () -> ())
 	end
 end
 
+-- the part of a context a loose piece needs
+type Who = { speed: number, mine: boolean }
+
 -- full for your own move, about half for everybody else's
-local function many(c: Context, n: number): number
+local function many(c: Who, n: number): number
 	return if c.mine then n else math.ceil(n * 0.5)
 end
 
@@ -57,6 +65,44 @@ local function ground(c: Context, at: Vector3): Vector3
 	return if hit then hit.Position else Vector3.new(at.X, c.floor.Y, at.Z)
 end
 
+-- a place seen from the root, x to his right and z behind him
+local function spot(c: Context, x: number, y: number, z: number): Vector3
+	return c.cf:PointToWorldSpace(Vector3.new(x, y, z))
+end
+
+-- the floor below such a place, looking the way he looks
+local function under(c: Context, x: number, z: number): CFrame
+	return c.cf.Rotation + ground(c, spot(c, x, 0, z))
+end
+
+-- the shield as it is held: it stands along Y, its front looks to -X
+local function shield(c: Context): CFrame
+	local grip = c.char:FindFirstChild("LeftGrip")
+	return if grip and grip:IsA("BasePart") then grip.CFrame else c.hand("left")
+end
+
+-- the corner of the shield that is lowest
+local function rim(c: Context): Vector3
+	local at = shield(c)
+	local low = at.Position
+	for y = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			local corner = at:PointToWorldSpace(Vector3.new(-0.4, y * 1.65, z * 1.05))
+			if corner.Y < low.Y then
+				low = corner
+			end
+		end
+	end
+	return low
+end
+
+-- the floor under one of his feet
+local function foot(c: Context, side: string): CFrame
+	local part = c.char:FindFirstChild(side .. "Foot")
+	local at = if part and part:IsA("BasePart") then part.Position else c.floor
+	return c.cf.Rotation + ground(c, at)
+end
+
 ---------------------------------------------------------------- materials
 
 -- a plain block of stone, nothing touches it
@@ -66,39 +112,74 @@ local function block(size: Vector3, cf: CFrame, colour: Color3, material: Enum.M
 	return p
 end
 
-local function dust(c: Context, at: Vector3, count: number, size: number, width: number, speed: number, clear: number?)
-	local anchor = block(Vector3.new(width, 0.2, width), CFrame.new(at + UP * 0.3), DUST)
+type Puffs =
+	{ size: number, speed: number, spread: number, width: number?, life: number?, clear: number?, pull: number? }
+
+-- rolling dust, thrown along -Z of at
+local function puffs(c: Who, at: CFrame, count: number, b: Puffs)
+	local width = b.width or 0.2
+	local anchor = block(Vector3.new(width, width, 0.2), at, DUST)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = SMOKE
-	e.Color = ColorSequence.new(DUST, CLAY)
-	e.LightEmission, e.LightInfluence = 0, 0.7
+	e.Texture = Fx.TEX.puff
+	e.FlipbookLayout, e.FlipbookMode = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot
+	e.FlipbookStartRandom = false
+	e.Color = ColorSequence.new(DUST:Lerp(PALE, 0.2), CLAY:Lerp(DUST, 0.4))
+	e.LightEmission, e.LightInfluence = 0, 0.75
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * 0.3),
-		NumberSequenceKeypoint.new(0.35, size * 0.85),
-		NumberSequenceKeypoint.new(1, size),
+		NumberSequenceKeypoint.new(0, b.size * 0.4, b.size * 0.15),
+		NumberSequenceKeypoint.new(0.3, b.size * 0.85, b.size * 0.25),
+		NumberSequenceKeypoint.new(1, b.size * 1.1, b.size * 0.3),
 	})
-	local thin = clear or 0.55
+	local thin = b.clear or 0.35
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, thin),
-		NumberSequenceKeypoint.new(0.4, thin + 0.15),
+		NumberSequenceKeypoint.new(0.6, thin + 0.2),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	e.Lifetime = NumberRange.new(0.45, 0.85)
-	-- it rolls out along the floor, a cloud that climbs hides the fight
-	e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Top, Vector2.new(88, 88)
-	e.Speed, e.Drag = NumberRange.new(speed * 0.4, speed), 4.5
-	e.Acceleration = UP * -5
-	e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-40, 40)
+	local life = b.life or 0.7
+	e.Lifetime = NumberRange.new(life * 0.6, life)
+	e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Front, Vector2.new(b.spread, b.spread)
+	e.Speed, e.Drag = NumberRange.new(b.speed * 0.4, b.speed), 4.5
+	e.Acceleration = UP * (b.pull or -4)
+	e.Rotation, e.RotSpeed = NumberRange.new(-180, 180), NumberRange.new(-30, 30)
 	e.TimeScale = labSpeed()
 	e.Rate = 0
 	e.Parent = anchor
 	e:Emit(many(c, count))
-	Debris:AddItem(anchor, 1 / c.speed)
+	Debris:AddItem(anchor, life / c.speed + 0.1)
+end
+
+-- dust that rolls out over the floor: a cloud that climbs hides the fight
+local function dust(c: Who, at: Vector3, count: number, size: number, width: number, speed: number, clear: number?)
+	puffs(c, CFrame.new(at + UP * 0.35) * CFrame.Angles(math.pi / 2, 0, 0), count, {
+		size = size,
+		speed = speed,
+		spread = 86,
+		width = width,
+		life = 0.85,
+		clear = clear,
+	})
+end
+
+-- the blink of the blow itself, three or four frames, and a warm light that does not leave the place
+local function flash(c: Who, at: Vector3, size: number)
+	Fx.burstStar(at, size, PALE, 0.07)
+	if not c.mine then
+		return
+	end
+	local anchor = block(Vector3.one * 0.2, CFrame.new(at), DUST)
+	anchor.Transparency = 1
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness = SAND, math.min(4 + size, 12), 1.8
+	lamp.Parent = anchor
+	local time = 0.14 / c.speed
+	TweenService:Create(lamp, TweenInfo.new(time), { Brightness = 0 }):Play()
+	Debris:AddItem(anchor, time)
 end
 
 -- grit: short dark strokes that fly out of a blow and fall like stones
-local function grit(c: Context, at: CFrame, count: number, speed: number, spread: number)
+local function grit(c: Who, at: CFrame, count: number, speed: number, spread: number)
 	local anchor = block(Vector3.one * 0.2, at, STONE)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
@@ -121,7 +202,7 @@ end
 
 -- pieces of stone that are thrown, tumble, fall and shrink away at the very end. One connection moves the whole lot
 type Chip = { part: BasePart, from: CFrame, to: Vector3, high: number, spin: Vector3, time: number }
-local function throw(c: Context, list: { Chip })
+local function throw(c: Who, list: { Chip })
 	local began = os.clock()
 	local move: RBXScriptConnection
 	move = RunService.PreRender:Connect(function()
@@ -146,43 +227,63 @@ local function throw(c: Context, list: { Chip })
 	end)
 end
 
--- chips out of a stroke: at looks the way they go
-local function chips(c: Context, at: CFrame, count: number, far: number, size: number, spread: number)
+-- a broken piece: no two are as wide, as thick or as pointed
+local function chunk(size: number, cf: CFrame, i: number): BasePart
+	local colour = TONES[i % #TONES + 1]
+	local p = if i % 3 == 0
+		then Fx.mesh(
+			"fx_shard",
+			cf,
+			Vector3.new(between(1, 1.7), between(0.6, 0.95), between(0.8, 1.4)) * size,
+			colour,
+			SLATE
+		)
+		else Fx.mesh(
+			"fx_boulder",
+			cf,
+			Vector3.new(between(0.35, 0.6), between(0.2, 0.42), between(0.3, 0.6)) * size,
+			colour,
+			SLATE
+		)
+	return p or block(Vector3.new(1, 0.5, 0.8) * size, cf, colour)
+end
+
+local function spin(): Vector3
+	return Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit
+end
+
+-- pieces out of a stroke: at looks the way they go
+local function chips(c: Who, at: CFrame, count: number, far: number, size: number, spread: number)
 	local list = {}
 	for i = 1, many(c, count) do
 		local way = at * CFrame.Angles(rad(between(-spread, spread)), rad(between(-spread, spread)), 0)
-		local s = size * between(0.5, 1)
-		local p =
-			block(Vector3.new(s, s * between(0.3, 0.6), s * between(0.6, 1)), way, if i % 2 == 0 then STONE else CLAY)
-		local to = (way * CFrame.new(0, 0, -far * between(0.5, 1))).Position
+		local to = (way * CFrame.new(0, 0, -far * between(0.45, 1))).Position
+		local from = way * CFrame.Angles(between(-3, 3), between(-3, 3), 0)
 		table.insert(list, {
-			part = p,
-			from = way,
+			part = chunk(size * between(0.4, 1.1), from, i),
+			from = from,
 			to = to - UP * between(0.5, 2),
 			high = between(0.3, 1),
-			spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit,
-			time = between(0.32, 0.5),
+			spin = spin(),
+			time = between(0.32, 0.55),
 		})
 	end
 	throw(c, list)
 end
 
 -- lumps thrown out of the ground all round a point
-local function lumps(c: Context, floor: CFrame, count: number, from: number, out: number, size: number, high: number)
+local function lumps(c: Who, floor: CFrame, count: number, from: number, out: number, size: number, high: number)
 	local list, n = {}, many(c, count)
 	for i = 1, n do
-		local turn = floor * CFrame.Angles(0, (i + between(-0.3, 0.3)) * 6.28 / n, 0)
-		local s = size * between(0.5, 1)
+		local turn = floor * CFrame.Angles(0, (i + between(-0.4, 0.4)) * 6.28 / n, 0)
 		local start = turn * CFrame.new(0, 0, -from)
-		local p = Fx.mesh("fx_boulder", start, s, if i % 3 == 0 then STONE else CLAY, SLATE)
-			or block(Vector3.one * s * 1.4, start, CLAY)
 		table.insert(list, {
-			part = p,
+			part = chunk(size * between(0.8, 2.1), start, i),
 			from = start,
-			to = (turn * CFrame.new(0, 0, -from - out * between(0.7, 1.1))).Position,
-			high = high * between(0.6, 1),
-			spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit,
-			time = between(0.55, 0.8),
+			to = (turn * CFrame.new(0, 0, -from - out * between(0.5, 1.1))).Position,
+			high = high * between(0.45, 1),
+			spin = spin(),
+			time = between(0.5, 0.8),
 		})
 	end
 	throw(c, list)
@@ -209,578 +310,568 @@ local function rise(c: Context, p: BasePart, up: CFrame, down: number, wait: num
 	Debris:AddItem(p, (wait + 0.14 + stay + gone) / c.speed)
 end
 
--- flagstones: square plates of the floor that jump up and tilt away from the blow
+-- the floor breaks round a blow: plates of all sizes jump up and lean away from it
 local function flags(c: Context, floor: CFrame, count: number, radius: number, size: number, stay: number)
 	local n = many(c, count)
 	for i = 1, n do
-		local turn = floor * CFrame.Angles(0, (i + between(-0.25, 0.25)) * 6.28 / n, 0)
-		local s = size * between(0.75, 1.15)
-		local spot = ground(c, (turn * CFrame.new(0, 0, -radius * between(0.85, 1.1))).Position)
-		local plate = block(Vector3.new(s * 1.25, s * 0.35, s), CFrame.new(spot), if i % 2 == 0 then STONE else CLAY)
-		local up = CFrame.new(spot + UP * s * 0.18)
+		local turn = floor * CFrame.Angles(0, (i + between(-0.35, 0.35)) * 6.28 / n, 0)
+		local s = size * between(0.6, 1.35)
+		local at = ground(c, (turn * CFrame.new(0, 0, -radius * between(0.78, 1.12))).Position)
+		local up = CFrame.new(at + UP * s * 0.14)
 			* turn.Rotation
-			* CFrame.Angles(rad(between(22, 40)), rad(between(-20, 20)), 0)
-		rise(c, plate, up, s, radius * 0.006, stay + between(0, 0.15))
+			* CFrame.Angles(rad(between(12, 48)), 0, rad(between(-16, 16)))
+			* CFrame.Angles(0, between(0, 6.28), 0)
+		local plate = Fx.mesh(
+			"fx_boulder",
+			up,
+			Vector3.new(between(0.55, 0.85), between(0.15, 0.26), between(0.45, 0.7)) * s,
+			TONES[i % #TONES + 1],
+			SLATE
+		) or block(Vector3.new(s * 1.25, s * 0.35, s), up, CLAY)
+		rise(c, plate, plate.CFrame, s, radius * 0.006, stay + between(0, 0.18))
 	end
 end
 
--- a crack that opens at once, glows for a moment and stays dark
-local function crack(c: Context, at: CFrame, long: number, wide: number, stay: number)
-	local size = Vector3.new(wide, 1, long)
-	local dark = Fx.mesh("fx_crack", at * CFrame.new(0, 0.06, 0), size, UMBER, Enum.Material.SmoothPlastic)
-	if dark then
-		Fx.fade(dark, 0.6, {}, stay)
-	end
-	local lit = Fx.mesh("fx_crack", at * CFrame.new(0, 0.1, 0), size * Vector3.new(0.45, 1, 0.75), EDGE)
-	if lit then
-		lit.Transparency = 0.15
-		Fx.fade(lit, 0.45, { Color = CLAY }, 0.06)
-	end
-end
-
--- a mesh that opens at once and only then lets go
-local function shape(
-	name: string,
-	from: CFrame,
-	small: Vector3,
-	to: CFrame,
-	big: Vector3,
-	colour: Color3,
-	clear: number,
-	time: number,
-	material: Enum.Material?
-): BasePart?
-	local p = Fx.mesh(name, from, small, colour, material)
-	if p then
-		p.Transparency = clear
-		local real = time / labSpeed()
-		local cf, size = Fx.fit(name, to, big)
-		TweenService
-			:Create(
-				p,
-				TweenInfo.new(real, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ CFrame = cf, Size = size }
-			)
-			:Play()
-		TweenService:Create(
-			p,
-			TweenInfo.new(real * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, real * 0.4),
-			{ Transparency = 1 }
-		):Play()
-		Debris:AddItem(p, real + 0.05)
-	end
-	return p
-end
-
--- a low wall of pushed air and grit that runs out over the floor
-local function shock(at: Vector3, size: number, time: number)
-	local flat = CFrame.new(at + UP * 0.1) * CFrame.Angles(0, between(0, 6.28), 0)
-	shape(
-		"fx2_shockring",
-		flat,
-		Vector3.new(size * 0.2, 1.3, size * 0.2),
-		flat,
-		Vector3.new(size, 0.3, size),
-		DUST,
-		0.62,
-		time,
+-- a stone as tall as a man that breaks out of the ground, with a splinter leaning on it. at: its foot
+local function menhir(c: Context, at: CFrame, wide: number, tall: number, wait: number, stay: number, i: number)
+	local lean = at * CFrame.Angles(rad(between(-7, 3)), rad(between(-18, 18)), rad(between(-7, 7)))
+	local body = lean * CFrame.new(0, tall * 0.42, 0)
+	local stone = Fx.mesh(
+		"fx_boulder",
+		body,
+		Vector3.new(wide * 0.54, tall * 0.68, wide * between(0.28, 0.38)),
+		TONES[i % 3 + 1],
+		SLATE
+	) or block(Vector3.new(wide, tall, wide * 0.5), body, STONE)
+	rise(c, stone, stone.CFrame, tall, wait, stay, 0.5)
+	local side = if i % 2 == 0 then 1 else -1
+	local root = at
+		* CFrame.new(side * wide * between(0.35, 0.5), -0.2, wide * between(-0.3, 0.1))
+		* CFrame.Angles(rad(between(-14, 4)), between(0, 6), rad(-side * between(10, 24)))
+	local low = tall * between(0.35, 0.6)
+	local splinter = Fx.mesh(
+		"fx_rock_spike",
+		root,
+		Vector3.new(wide * 0.5, low / 2.2, wide * 0.42),
+		if i % 2 == 0 then CLAY else UMBER,
 		SLATE
 	)
-	Fx.wave(flat.Position, size, UMBER, EDGE, SAND, time * 0.8)
+	if splinter then
+		rise(c, splinter, splinter.CFrame, low, wait + 0.03, stay, 0.45)
+	end
 end
 
--- where a stroke lies: aim is where the weapon is on contact, way the way it is going, both as the caster sees them
-local function stroke(
-	c: Context,
-	at: Vector3,
-	aim: Vector3,
-	way: Vector3,
-	radius: number,
-	width: number,
-	time: number
-): CFrame
-	local a = c.cf:VectorToWorldSpace(aim).Unit
-	local w = c.cf:VectorToWorldSpace(way)
-	w = (w - a * w:Dot(a)).Unit
-	local cf = CFrame.fromMatrix(c.cf:PointToWorldSpace(at), w, w:Cross(a), -a)
-	local r = radius * (1 + c.reach)
-	Fx.slash(cf, {
-		radius = r,
-		width = width * 0.75,
-		from = -95,
-		to = 40,
+-- the floor splits outward from a point: the lines run out in five frames, are warm for a moment, and a stain stays
+-- round them. wide is how far they reach, or by how much for every side
+local function crack(c: Context, at: CFrame, wide: number | Vector3, stay: number)
+	local scale = if type(wide) == "number" then Vector3.new(wide, 1, wide) else wide
+	local far = math.max(scale.X, scale.Z)
+	Fx.scorch(at.Position, (scale.X + scale.Z) * 0.8, UMBER, stay + 0.5)
+	local turned = if type(wide) == "number" then at * CFrame.Angles(0, between(0, 6.28), 0) else at
+	for i, look in { { UMBER, 0.07, 1, stay }, { EDGE, 0.11, 0.6, 0.05 } } :: { { any } } do
+		local cf = turned * CFrame.new(0, look[2], 0)
+		local small = Vector3.new(scale.X * 0.3, 1, scale.Z * 0.3) * look[3]
+		local p = Fx.mesh("fx_crack", cf, small, look[1], if i == 1 then Enum.Material.SmoothPlastic else nil)
+		if p then
+			p.Transparency = if i == 1 then 0.1 else 0.25
+			local goal, size = Fx.fit("fx_crack", cf, Vector3.new(scale.X * look[3], 1, scale.Z * look[3]))
+			local time = (0.05 + far * 0.006) / c.speed
+			TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad), { CFrame = goal, Size = size }):Play()
+			Fx.fade(p, if i == 1 then 0.6 else 0.3, {}, look[4])
+		end
+	end
+end
+
+-- the push of a blow running out over the floor to where it still hits: a thin brushed line with dust behind it
+local function shock(c: Context, at: Vector3, size: number, time: number)
+	Fx.wave(at, size, UMBER, STONE, SAND, time)
+	dust(c, at, math.ceil(5 + size * 0.5), 1 + size * 0.07, size * 0.5, 10 + size * 2.4, 0.45)
+end
+
+-- the way of the shield through the air, a band as tall as the shield with its upper rim lit. hub: the middle of the
+-- turn with the plane of the swing in XZ, 0 degrees is -Z and 90 is X
+type Band = { radius: number, tall: number, from: number, to: number, draw: number, time: number }
+local function band(hub: CFrame, b: Band)
+	-- in a thread of its own: Casts lets the cuts of this one stand back behind the ribbon of the sword, and the shield has
+	-- no ribbon
+	task.spawn(Fx.slash, hub * CFrame.new(0, b.tall / 2, 0), {
+		radius = b.radius,
+		width = b.tall,
+		from = b.from,
+		to = b.to,
 		deep = UMBER,
 		body = STONE,
-		edge = EDGE,
-		time = time,
-		stay = time * 0.3,
-		glow = 0,
+		edge = SAND,
+		time = b.time,
+		draw = b.draw,
+		stay = 0.04,
+		clear = 0.1,
+		glow = 0.15,
+		lean = 86,
+		grow = 0.03,
 	})
-	return cf
 end
 
--- what a blow of his leaves on a body: four square plates burst off it, a lit frame behind them and a puff of dust
+-- what a blow of his leaves on a body: a blink, pieces knocked out of the far side and a puff of dust
 function terran.impact(at: Vector3, from: Vector3, heavy: boolean)
-	local flat = Vector3.new(from.X - at.X, 0, from.Z - at.Z)
-	local face = (if flat.Magnitude > 0.1 then CFrame.lookAt(at, at + flat) else CFrame.new(at))
-		* CFrame.new(0, 0.3, -1.1)
-	local size = if heavy then 1.5 else 1
-	local turn = rad(between(15, 75))
-	for i = 1, 4 do
-		local arm = face * CFrame.Angles(0, 0, turn + i * math.pi / 2)
-		local plate = block(
-			Vector3.new(0.9, 0.7, 0.22) * size,
-			arm * CFrame.new(0, 0.35 * size, 0),
-			if i % 2 == 0 then STONE else CLAY
-		)
-		Fx.fade(plate, 0.3, {
-			CFrame = arm * CFrame.new(0, 2.3 * size, 0.6) * CFrame.Angles(rad(70), 0, rad(35)),
-			Size = Vector3.new(0.5, 0.35, 0.12) * size,
-		}, 0.03)
-		local rim = Fx.neon(Vector3.new(1.5, 0.1, 0.08) * size, arm * CFrame.new(0, 0.9 * size, 0.1), EDGE)
-		Fx.fade(
-			rim,
-			0.18,
-			{ CFrame = arm * CFrame.new(0, 1.9 * size, 0.1), Size = Vector3.new(2.1 * size, 0.02, 0.02) },
-			0.04
-		)
-	end
-	local puff = block(Vector3.one * 0.2, face, DUST)
-	puff.Transparency = 1
-	local e = Instance.new("ParticleEmitter")
-	e.Texture, e.Color = SMOKE, ColorSequence.new(DUST, CLAY)
-	e.LightEmission = 0
-	e.Size = NumberSequence.new(0.6 * size, 2.2 * size)
-	e.Transparency = NumberSequence.new(0.55, 1)
-	e.Lifetime, e.Speed = NumberRange.new(0.25, 0.45), NumberRange.new(4, 11)
-	e.SpreadAngle, e.Drag, e.Rate = Vector2.new(180, 180), 5, 0
-	e.Rotation = NumberRange.new(0, 360)
-	e.TimeScale = labSpeed()
-	e.Parent = puff
-	e:Emit(if heavy then 9 else 5)
-	Debris:AddItem(puff, 0.6 / labSpeed())
+	local flat = Vector3.new(at.X - from.X, 0, at.Z - from.Z)
+	local way = if flat.Magnitude > 0.1 then CFrame.lookAlong(at, flat) else CFrame.new(at)
+	local size = if heavy then 1.45 else 1
+	local who: Who = { speed = labSpeed(), mine = true }
+	Fx.burstStar(at + UP * 0.3 - way.LookVector * 0.7, 3 * size, PALE, 0.08)
+	local out = way * CFrame.new(0, 0.3, 0.3) * CFrame.Angles(rad(18), 0, 0)
+	chips(who, out, if heavy then 6 else 3, 4.5 * size, 0.55 * size, 42)
+	grit(who, out, if heavy then 14 else 8, 38 * size, 40)
+	puffs(who, out, if heavy then 5 else 3, { size = 1.1 * size, speed = 15, spread = 55, life = 0.45, clear = 0.4 })
 end
 
 ---------------------------------------------------------------- the combo
 
+local TREADS: { [string]: string } = { m1_1 = "Left", m1_3 = "Left", m1_4 = "Right", x = "Right" }
+
 -- a foot comes down
 function terran.tread(c: Context)
-	local at = (base(c) * CFrame.new(
-		if c.move.clip == "m1_4" then 0.9 elseif c.move.ultimate then 1.3 else -0.8,
-		0,
-		-1.8
-	)).Position
-	local big = if c.move.ultimate then 1.8 else 1
-	dust(c, at, 5 * big, 2.2 * big, 1.2, 12)
-	chips(c, CFrame.new(at) * CFrame.Angles(rad(75), 0, 0), 3 * big, 2 * big, 0.35, 55)
-end
-
-function terran.hew(c: Context)
-	local cf = stroke(
-		c,
-		Vector3.new(0.9, 0.5, -1.2),
-		Vector3.new(0.5, 0.24, -0.83),
-		Vector3.new(-0.06, -0.73, -0.68),
-		5.6,
-		2.8,
-		0.26
-	)
-	later(c, 0.05, function()
-		chips(c, cf * CFrame.new(1, 0, -4.2) * CFrame.Angles(0, -1, 0), 5, 4, 0.45, 25)
-	end)
-end
-
--- the shield as a door: a square leaf of stone swings shut across the front, left to right
-function terran.gate(c: Context)
-	local hinge = c.cf * CFrame.new(-0.4, 0.9, -0.6)
-	for i, layer in { { 1, STONE, 0.1, 0.26 }, { 1.06, EDGE, 0.1, 0.18 } } :: { { any } } do
-		local k = layer[1]
-		local size = if i == 1 then Vector3.new(0.3, 3.4, 3) else Vector3.new(0.12, 3.7 * k, 0.16)
-		local out = if i == 1 then -3.2 else -5
-		local leaf = block(
-			size,
-			hinge * CFrame.Angles(0, rad(38), rad(-12)) * CFrame.new(0, 0, out),
-			layer[2],
-			if i == 1 then SLATE else Enum.Material.Neon
-		)
-		leaf.Transparency = layer[3]
-		TweenService:Create(
-			leaf,
-			TweenInfo.new(0.1 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ CFrame = hinge * CFrame.Angles(0, rad(-34), rad(-12)) * CFrame.new(0, 0, out) }
-		):Play()
-		later(c, 0.09, function()
-			if leaf.Parent then
-				Fx.fade(leaf, layer[4], { Size = size * 0.7 })
-			end
-		end)
+	local clip = c.move.clip or ""
+	local at = foot(c, TREADS[clip] or "Left")
+	local big = if c.move.ultimate then 1.9 elseif clip == "m1_4" then 1.3 else 1
+	dust(c, at.Position, math.ceil(4 * big), 0.8 * big, 0.8 * big, 13 * big)
+	chips(c, at * CFrame.Angles(rad(75), 0, 0), math.ceil(2 * big), 2 * big, 0.35 * big, 55)
+	if big > 1 then
+		crack(c, at, 1.1 * big, 0.35)
 	end
-	stroke(c, Vector3.new(-0.2, 1, -0.8), Vector3.new(-0.1, 0.1, -1), Vector3.new(1, 0.15, 0), 5.2, 2.4, 0.24)
-	later(c, 0.06, function()
-		chips(c, c.cf * CFrame.new(0.8, 1, -5) * CFrame.Angles(0, rad(-60), 0), 6, 4.5, 0.55, 28)
-	end)
-	dust(c, (base(c) * CFrame.new(0, 0, -4)).Position, 4, 2.4, 2, 12)
 end
 
--- a point driven through rock: a square bore of plates opens round one line
+-- 1: over the rim and straight down in front of him; a frame later the point is in the floor
+function terran.hew(c: Context)
+	local at = spot(c, 0.2, -0.7, -7)
+	local down = CFrame.lookAt(at, spot(c, -0.7, -2.4, -8.2))
+	flash(c, at, 3.2)
+	grit(c, down, 12, 44, 22)
+	chips(c, down * CFrame.Angles(rad(35), 0, 0), 3, 4, 0.5, 26)
+	later(c, 1 / 60, function()
+		local floor = under(c, -1, -7.3)
+		crack(c, floor * CFrame.Angles(0, rad(8), 0), Vector3.new(1, 1, 2), 0.4)
+		dust(c, floor.Position, 5, 1, 0.8, 15)
+		chips(c, floor * CFrame.Angles(rad(58), 0, 0), 4, 3.2, 0.5, 34)
+	end)
+end
+
+-- 2: the shield swung shut like a door, from behind his left side to the front. He stands before the hit himself, so
+-- the band comes in from the left of him and the pieces leave to the right
+function terran.gate(c: Context)
+	band(c.cf * CFrame.new(0.1, -0.4, -1.8), {
+		radius = 4.2,
+		tall = 3.1,
+		from = -150,
+		to = 6,
+		draw = 0.035,
+		time = 0.24,
+	})
+	flash(c, spot(c, 0.2, 0.7, -6), 5)
+	local right = CFrame.lookAt(spot(c, 0.3, 0, -5.9), spot(c, 5, 1.6, -8.4))
+	chips(c, right, 7, 6, 0.75, 26)
+	grit(c, right, 14, 50, 24)
+	puffs(c, right, 6, { size = 1.4, speed = 30, spread = 20, life = 0.55 })
+	puffs(c, right * CFrame.Angles(rad(50), 0, 0), 3, { size = 1.1, speed = 20, spread = 26, life = 0.5 })
+	dust(c, under(c, -0.7, -3.4).Position, 4, 0.9, 1, 14)
+end
+
+-- 3: everything goes through the point: splinters of stone fly on along the line, as far as it hits
 function terran.delve(c: Context)
 	local far = 1 + c.reach
-	local line = CFrame.lookAt(
-		c.cf:PointToWorldSpace(Vector3.new(1.45, 0.2, -4.4)),
-		c.cf:PointToWorldSpace(Vector3.new(2, 0.9, -13))
-	)
-	for i, k in { 1, 0.45 } do
-		local ray = Fx.neon(
-			Vector3.new(0.5 * k, 0.5 * k, 8.5 * far),
-			line * CFrame.new(0, 0, -4.2 * far),
-			if i == 1 then EDGE else SAND
+	local line = CFrame.lookAt(spot(c, 1.05, -0.8, -9.2), spot(c, 1.15, -0.7, -13))
+	flash(c, line.Position, 3.2)
+	for i = 1, many(c, 5) do
+		local lies = line
+			* CFrame.Angles(0, 0, i * 1.9)
+			* CFrame.new(0, between(0.1, 0.4), between(-0.4, 0.6))
+			* CFrame.Angles(rad(between(-88, -78)), 0, 0)
+		local long = between(0.9, 1.7)
+		local p = Fx.mesh(
+			"fx_shard",
+			lies,
+			Vector3.new(between(0.5, 0.9), long, between(0.4, 0.8)),
+			TONES[i % #TONES + 1],
+			SLATE
 		)
-		ray.Transparency = 0.15
-		Fx.fade(ray, 0.2 - i * 0.03, { Size = Vector3.new(0.04, 0.04, 9.5 * far) }, 0.04)
+		if p then
+			local way = (lies.UpVector + line.LookVector * 1.5).Unit
+			Fx.fade(p, 0.26, { CFrame = p.CFrame + way * between(2, 3.6) * far, Size = p.Size * 0.5 })
+		end
 	end
-	for ring = 0, 1 do
-		later(c, ring * 0.035, function()
-			local at = line * CFrame.new(0, 0, -2.6 - ring * 3.4) * CFrame.Angles(0, 0, rad(ring * 45))
-			for i = 1, 4 do
-				local arm = at * CFrame.Angles(0, 0, i * math.pi / 2)
-				local plate =
-					block(Vector3.new(1, 0.2, 1.2), arm * CFrame.new(0, 0.5, 0), if i % 2 == 0 then STONE else CLAY)
-				Fx.fade(plate, 0.3, {
-					CFrame = arm * CFrame.new(0, 1.9 - ring * 0.5, 1) * CFrame.Angles(rad(-40), 0, 0),
-					Size = Vector3.new(0.7, 0.1, 0.6),
-				}, 0.03)
-			end
-		end)
-	end
-	grit(c, line * CFrame.new(0, 0, -4), 14, 58, 10)
+	grit(c, line, 18, 66 * far, 9)
+	puffs(c, line, 5, { size = 1, speed = 38 * far, spread = 9, life = 0.45 })
+	-- what it pushes aside opens round the point
+	puffs(c, line * CFrame.new(0, 0, -0.6), 6, { size = 0.9, speed = 15, spread = 88, life = 0.4, clear = 0.45 })
+	local floor = under(c, 1.1, -9.6 * far)
+	crack(c, floor, Vector3.new(0.9, 1, 3.2 * far), 0.4)
+	dust(c, floor.Position, 4, 0.9, 1.4, 12)
 end
 
 function terran.breach(c: Context)
 	if c.index <= 1 then
-		stroke(
-			c,
-			Vector3.new(0.6, 0.6, -1),
-			Vector3.new(0.63, 0.22, -0.75),
-			Vector3.new(0.8, 0.28, 0.53),
-			5.6,
-			2.4,
-			0.24
-		)
+		-- the backhand, from left to right and a little up
+		local at = spot(c, 2.7, 0.6, -6)
+		local way = CFrame.lookAt(at, spot(c, 6, 1.6, -4.6))
+		flash(c, at, 2.8)
+		grit(c, way, 14, 48, 20)
+		chips(c, way, 4, 4.5, 0.5, 26)
 		return
 	end
-	-- the boot: a flat sole of stone slams forward and leaves a dent in the air
-	local sole = c.cf * CFrame.new(1.05, -0.7, -3.9) * CFrame.Angles(rad(8), 0, 0)
-	for i = 0, 2 do
-		later(c, i * 0.025, function()
-			local at = sole * CFrame.new(0, 0, -i * 1.5) * CFrame.Angles(math.pi / 2, 0, 0)
-			local r = 2.6 - i * 0.6
-			Fx.halo(at, r, 0.6, if i == 0 then EDGE else SAND, 0.26, 0.25)
-		end)
-	end
-	local plate = block(Vector3.new(1.7, 2.3, 0.4), sole, STONE)
-	Fx.fade(plate, 0.28, { CFrame = sole * CFrame.new(0, 0, -4.5), Size = Vector3.new(2.6, 3.2, 0.1) }, 0.02)
-	chips(c, sole * CFrame.new(0, 0, -1), 7, 6, 0.55, 30)
-	dust(c, (base(c) * CFrame.new(1, 0, -4)).Position, 6, 2.8, 2, 14)
+	-- the boot goes through the gap, straight ahead at the height of the hip
+	local sole = CFrame.lookAt(spot(c, 0.75, 0, -4.9), spot(c, 0.75, 0.4, -9))
+	flash(c, sole.Position, 4.6)
+	chips(c, sole, 9, 7, 0.75, 34)
+	grit(c, sole, 16, 56, 26)
+	puffs(c, sole, 7, { size = 1.4, speed = 36, spread = 16, life = 0.55 })
+	puffs(c, sole, 7, { size = 1, speed = 17, spread = 88, life = 0.42, clear = 0.4 })
+	-- and the leg he stands on is pushed into the floor
+	local stand = foot(c, "Left")
+	crack(c, stand, 1.4, 0.4)
+	dust(c, stand.Position, 5, 1, 1, 16)
 end
 
--- the wheel starts: grit is ground out of the floor all the way round
+-- 5: the wheel starts. The sword leaves its ribbon, the shield its band, and dust is dragged round under them
 function terran.grind(c: Context)
-	local floor = base(c) * CFrame.new(0.3, 0.3, -1.6)
-	for i = 0, 5 do
-		later(c, i * 0.028, function()
-			local a = floor * CFrame.Angles(0, rad(20 + i * 62), 0) * CFrame.new(0, 0, -3.2)
-			grit(c, a * CFrame.Angles(rad(25), rad(90), 0), 5, 30, 18)
+	local live = true
+	c.cleanup(function()
+		live = false
+	end)
+	for i = 0, 3 do
+		later(c, i * 2 / 60, function()
+			if not live then
+				return
+			end
+			for _, at in { shield(c).Position, c.tip() } do
+				local floor = c.cf.Rotation + ground(c, at)
+				dust(c, floor.Position, 2, 0.9, 0.8, 11, 0.45)
+			end
+			grit(c, CFrame.new(c.tip()) * c.cf.Rotation * CFrame.Angles(rad(20), rad(i * 90), 0), 4, 26, 30)
 		end)
 	end
-	dust(c, floor.Position, 6, 2.8, 4, 14, 0.62)
+	-- it comes round his right side to the front and only then falls
+	later(c, 4 / 60, function()
+		if live then
+			band(c.cf * CFrame.new(0, 0.5, -1.1), {
+				radius = 4,
+				tall = 2.9,
+				from = -153,
+				to = -335,
+				draw = 0.042,
+				time = 0.24,
+			})
+		end
+	end)
 end
 
+-- and ends with the rim of the shield in the floor before him
 function terran.millstone(c: Context)
-	-- the wheel itself, a thick round of stone at the height of the shield, one lit rim, still turning as it goes
-	local hub = c.cf * CFrame.new(0.1, 0.2, -1.6)
-	local size = 6.6 * (1 + c.reach)
-	for i = 0, 2 do
-		Fx.slash(hub * CFrame.new(0, (i - 1) * 0.5, 0), {
-			radius = size * (1 - math.abs(i - 1) * 0.08),
-			width = 1.7,
-			from = 60 + i * 120,
-			to = 60 + i * 120 - 260,
-			deep = UMBER,
-			body = if i == 1 then STONE else CLAY,
-			edge = EDGE,
-			time = 0.36,
-			draw = 0.1,
-			stay = 0.06,
-			glow = 0,
-		})
-	end
-	local floor = base(c) * CFrame.new(-0.4, 0, -4.4)
-	shock(floor.Position, 6.5 * (1 + c.reach), 0.36)
-	flags(c, floor, 8, 3.1, 1.3, 0.3)
-	lumps(c, floor, 6, 1, 5, 0.6, 3)
-	dust(c, floor.Position, 10, 3.6, 4, 20)
-	chips(c, c.cf * CFrame.new(-1.6, 0.6, -5) * CFrame.Angles(0, rad(70), 0), 6, 6, 0.6, 25)
+	local far = 1 + c.reach
+	local at = under(c, -1.4, -5)
+	flash(c, at.Position + UP * 1.3, 5.4)
+	shock(c, c.floor, 11.4 * far, 0.36)
+	crack(c, at, 4.6 * far, 0.8)
+	flags(c, at, 9, 3.2 * far, 1.5, 0.3)
+	lumps(c, at, 8, 1, 6, 0.8, 3.6)
+	dust(c, at.Position, 9, 1.7, 2.5, 26)
+	grit(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(60), 0, 0), 18, 48, 60)
 end
 
 ---------------------------------------------------------------- Q, Shield Bash
 
--- the push off: the ground he stood on breaks backwards. It stays low, the camera is right behind it
+-- the push off: the ground under his back foot breaks backwards. It stays low, the camera is right behind it
 function terran.charge(c: Context)
-	local floor = base(c) * CFrame.new(0.5, 0, -0.6)
-	dust(c, floor.Position, 7, 2.6, 1.6, 14)
-	crack(c, floor, 2, 1.3, 0.5)
-	flags(c, floor, 4, 1.5, 0.8, 0.25)
+	local back = foot(c, "Right")
+	crack(c, back, 1.7, 0.5)
+	flags(c, back, 4, 1.4, 0.8, 0.2)
+	puffs(c, back * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(14), math.pi, 0), 6, {
+		size = 1.2,
+		speed = 24,
+		spread = 28,
+		life = 0.6,
+	})
+	-- he tears dust along with him
+	local live = true
+	c.cleanup(function()
+		live = false
+	end)
+	for i = 1, 3 do
+		later(c, i * 0.035, function()
+			if live then
+				dust(c, ground(c, c.root.Position), 3, 0.9, 1.4, 9, 0.45)
+			end
+		end)
+	end
 end
 
+-- shield, shoulder and man in one piece. He hides the shield completely, so the blow is seen on both sides of him and
+-- in the ground that breaks open ahead, as wide and as far as it hits
 function terran.bash(c: Context)
-	-- a wall that was not there a moment ago: his shield, twice as tall, in stone
-	local front = c.cf * CFrame.new(-0.3, 0.3, -4.6)
 	local far = 1 + c.reach
-	for i, layer in { { 1, STONE, 0.06, 0.34, 0.5 }, { 1.12, EDGE, 0.15, 0.22, 0.12 } } :: { { any } } do
-		local k = layer[1]
-		local at = front * CFrame.new(0, 0, if i == 2 then 0.25 else 0)
-		local size = Vector3.new(3.6 * k, 4.4 * k, layer[5])
-		local wall = block(size * Vector3.new(0.7, 0.7, 1), at, layer[2], if i == 1 then SLATE else Enum.Material.Neon)
-		wall.Transparency = layer[3]
-		Fx.fade(
-			wall,
-			layer[4],
-			{ CFrame = at * CFrame.new(0, 0.3, -3.5 * far), Size = size * Vector3.new(1.35, 1.3, 0.4) },
-			0.03
-		)
+	flash(c, spot(c, -0.2, 0.2, -6.4), 7)
+	for side = -1, 1, 2 do
+		local wing = CFrame.lookAt(spot(c, -0.2 + side * 1.2, -0.6, -6.2), spot(c, side * 7, 1.4, -9.4))
+		chips(c, wing, 6, 7, 0.9, 26)
+		puffs(c, wing, 6, { size = 1.7, speed = 38, spread = 18, life = 0.6 })
+		grit(c, wing, 10, 58, 22)
 	end
-	local burst = front * CFrame.new(0, 0, -0.6) * CFrame.Angles(math.pi / 2, 0, 0)
-	shape("fx_ring", burst, Vector3.new(1.2, 3, 1.2), burst, Vector3.new(5.4, 0.8, 5.4) * far, SAND, 0.15, 0.28)
-	chips(c, front * CFrame.new(0, 0, -0.5), 11, 9, 0.75, 38)
-	grit(c, front, 20, 62, 32)
-	local floor = base(c) * CFrame.new(0, 0, -4)
-	shock(floor.Position, 5 * far, 0.32)
-	for i = -1, 1 do
-		crack(c, floor * CFrame.Angles(0, rad(i * 30), 0) * CFrame.new(0, 0, -3), 4, 1.7, 0.6)
+	shock(c, under(c, -0.2, -5.6).Position, 5 * far, 0.3)
+	crack(c, under(c, -0.2, -6), 2.4, 0.7)
+	for i = 1, 3 do
+		later(c, i * 0.03, function()
+			local z = -5.4 - i * 2.1 * far
+			local wide = (1.5 + i * 1.05) * far
+			crack(c, under(c, between(-0.6, 0.6), z), Vector3.new(wide * 0.8, 1, 1.7), 0.7)
+			for side = -1, 1, 2 do
+				local at = under(c, side * wide, z) * CFrame.Angles(0, rad(-side * 38), 0)
+				flags(c, at, 2, 0.6, 1.1 + i * 0.25, 0.25)
+				puffs(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(30), 0, 0), 2, {
+					size = 1.2 + i * 0.15,
+					speed = 18,
+					spread = 24,
+				})
+			end
+		end)
 	end
-	dust(c, floor.Position, 10, 3.4, 3, 22)
 end
 
--- and up: a row of plates follows the shield
+-- and up: the ground before the shield is lifted with it
 function terran.heave(c: Context)
-	local floor = base(c)
 	for i = -1, 1 do
-		local spot = ground(c, (floor * CFrame.new(-0.4 + i * 1.7, 0, -6 - math.abs(i) * -0.6)).Position)
-		local tall = 2.8 - math.abs(i) * 0.8
-		local up = CFrame.new(spot + UP * tall * 0.35) * floor.Rotation * CFrame.Angles(rad(24), 0, rad(-i * 10))
-		rise(
-			c,
-			block(Vector3.new(1.5, tall, 0.7), up, if i == 0 then STONE else CLAY),
-			up,
-			tall,
-			math.abs(i) * 0.03,
-			0.3
-		)
+		local at = under(c, i * 1.8, -6.6 + math.abs(i) * 0.7) * CFrame.Angles(rad(14), 0, 0)
+		menhir(c, at, 1.5, 2.6 - math.abs(i) * 0.9 + between(-0.3, 0.3), math.abs(i) * 0.03, 0.28, i + 2)
 	end
-	chips(c, floor * CFrame.new(-0.4, 0.4, -5.5) * CFrame.Angles(rad(65), 0, 0), 6, 5, 0.5, 24)
+	local lift = CFrame.lookAt(spot(c, 0, 0.6, -5.6), spot(c, 0, 5, -7.6))
+	chips(c, lift, 6, 5, 0.6, 28)
+	puffs(c, lift, 4, { size = 1.2, speed = 24, spread = 20, life = 0.5 })
 end
 
 ---------------------------------------------------------------- E, Mountain's Oath
 
+-- the flat of the sword on the face of the shield
 function terran.clang(c: Context)
-	local at = c.cf * CFrame.new(-0.6, 0.5, -2.4)
-	local ring = at * CFrame.Angles(math.pi / 2, 0, 0)
-	shape("fx_ring", ring, Vector3.new(0.4, 2, 0.4), ring, Vector3.new(2.6, 0.5, 2.6), EDGE, 0.1, 0.28)
-	grit(c, at * CFrame.Angles(rad(30), 0, 0), 16, 34, 55)
+	local at = spot(c, -1.1, 0.5, -2.5)
+	flash(c, at, 2.4)
+	grit(c, CFrame.lookAt(at, spot(c, -1.6, 1.8, -5)), 18, 36, 48)
+	puffs(c, CFrame.lookAt(at, spot(c, -1.4, 0.6, -5)), 3, { size = 0.6, speed = 12, spread = 70, life = 0.35 })
 end
 
 -- stones leave the ground round him and hang there for as long as the shield is up
 function terran.vow(c: Context)
 	local floor = base(c)
-	local n = many(c, 7)
+	local n = many(c, 8)
 	for i = 1, n do
-		local a = floor * CFrame.Angles(0, (i + 0.5) * 6.28 / n, 0) * CFrame.new(0, 0, -between(3.6, 5.4))
-		local s = between(0.4, 0.8)
-		local p = Fx.mesh("fx_boulder", a * CFrame.new(0, -0.5, 0), s, if i % 2 == 0 then STONE else CLAY, SLATE)
-		if p then
-			local high = p.CFrame + UP * between(1.6, 3.4)
-			TweenService:Create(
-				p,
-				TweenInfo.new(0.26 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ CFrame = high * CFrame.Angles(0.6, 1, 0) }
-			):Play()
-			later(c, 0.265, function()
-				if p.Parent then
-					-- and they drop with it
-					Fx.fade(p, 0.14, { CFrame = high - UP * 4 })
-				end
-			end)
-			Debris:AddItem(p, 0.6 / c.speed)
-		end
+		local a = floor * CFrame.Angles(0, (i + between(0.2, 0.8)) * 6.28 / n, 0) * CFrame.new(0, 0, -between(3.4, 5.8))
+		local p = chunk(between(0.7, 1.6), a * CFrame.new(0, -0.5, 0) * CFrame.Angles(0, between(0, 6), 0), i)
+		local high = p.CFrame + UP * between(1.4, 3.8)
+		TweenService:Create(
+			p,
+			TweenInfo.new(0.26 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ CFrame = high * CFrame.Angles(between(-0.8, 0.8), between(-1, 1), 0) }
+		):Play()
+		dust(c, a.Position, 1, 0.7, 0.4, 5, 0.45)
+		later(c, 0.265, function()
+			if p.Parent then
+				-- and they drop with it
+				Fx.fade(p, 0.14, { CFrame = high - UP * 4 })
+			end
+		end)
+		Debris:AddItem(p, 0.6 / c.speed)
 	end
-	Fx.flare(c.tip(), EDGE, 3, 0.25)
+	Fx.flare(c.tip(), EDGE, 2.2, 0.2)
 end
 
--- the crest: a great shield of light and stone stands before him for a breath, and a ring of small ones round the team
+-- the shield goes into the ground on its rim, and a half circle of standing stones answers where the oath ends
 function terran.oath(c: Context)
 	local floor = base(c)
 	local reach = c.move.range * (1 + c.reach)
-	local front = floor * CFrame.new(-0.9, 0, -2.6)
-	shock(front.Position, reach * 0.95, 0.5)
-	crack(c, front * CFrame.new(0, 0, -1.6), 3.6, 2, 0.8)
-	dust(c, front.Position, 14, 4, 5, 26)
-	flags(c, front, 7, 2.6, 1.1, 0.35)
-
-	-- shields of stone, each with one lit edge, come out of the ground shoulder to shoulder and go back into it.
-	-- The ones behind him are left out, that is where the camera stands
+	local front = under(c, -1.6, -3.5)
+	flash(c, front.Position + UP * 1.4, 4.6)
+	shock(c, c.floor, reach * 0.96, 0.45)
+	crack(c, front, 3.6, 0.9)
+	flags(c, front, 7, 2.4, 1.2, 0.35)
+	grit(c, front * CFrame.new(0, 0.3, 0) * CFrame.Angles(rad(65), 0, 0), 16, 44, 60)
+	dust(c, front.Position, 8, 1.6, 2.5, 26)
+	-- the ones behind him are left out, that is where the camera stands
 	local n = if c.mine then 11 else 7
 	for i = 0, n - 1 do
 		local x = i / (n - 1)
-		local turn = floor * CFrame.Angles(0, rad(105 - 210 * x), 0)
-		local spot = ground(c, (turn * CFrame.new(0, 0, -reach * 0.62)).Position)
-		local wait = math.abs(x - 0.5) * 0.22
-		local tall = 3 - math.abs(x - 0.5) * 1.6
-		local up = CFrame.new(spot + UP * tall * 0.42) * turn.Rotation * CFrame.Angles(rad(-8), 0, 0)
-		rise(c, block(Vector3.new(2.3, tall, 0.45), up, if i % 2 == 0 then STONE else CLAY), up, tall, wait, 0.55)
-		local line = up * CFrame.new(0, tall * 0.5, 0)
-		local lit = Fx.neon(Vector3.new(2.3, 0.1, 0.5), line, EDGE)
-		rise(c, lit, line, tall, wait, 0.55)
-	end
-	-- the oath itself: one round mark in the ground, thin, that turns once and fades
-	local flat = floor * CFrame.new(0, 0.14, 0)
-	local mark = Fx.mesh("fx_rune_circle", flat, 2, EDGE)
-	if mark then
-		mark.Transparency = 0.68
-		local cf, size =
-			Fx.fit("fx_rune_circle", flat * CFrame.Angles(0, 0.7, 0), Vector3.new(reach * 0.5, 1, reach * 0.5))
-		TweenService:Create(
-			mark,
-			TweenInfo.new(0.22 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-			{ CFrame = cf, Size = size }
-		):Play()
-		Fx.fade(mark, 0.6, { Color = CLAY }, 0.4)
+		local turn = floor * CFrame.Angles(0, rad(105 - 210 * x + between(-4, 4)), 0)
+		local at = ground(c, (turn * CFrame.new(0, 0, -reach * between(0.8, 0.88))).Position)
+		local wait = 0.04 + math.abs(x - 0.5) * 0.2
+		local tall = 3.4 - math.abs(x - 0.5) * 1.8 + between(-0.6, 0.6)
+		menhir(c, turn.Rotation + at, between(1.8, 2.7), tall, wait, 0.5, i)
+		later(c, wait, function()
+			dust(c, at, 2, 1.1, 1.6, 10, 0.45)
+		end)
 	end
 end
 
 ---------------------------------------------------------------- R, Earthquake
 
--- while the leg hangs in the air, sand runs up from the floor
+-- while the leg hangs in the air, sand and pebbles run up from the floor under it
 function terran.lift(c: Context)
-	local floor = base(c) * CFrame.new(1.3, 0, -1)
-	for i = 1, many(c, 6) do
-		later(c, i * 0.035, function()
-			local at = floor * CFrame.new(between(-3, 3), 0, between(-3.5, 0.5))
-			local s = between(0.25, 0.5)
-			local p = block(Vector3.new(s, s * 0.6, s), at, if i % 2 == 0 then STONE else CLAY)
-			Fx.fade(p, 0.42, { CFrame = at * CFrame.new(0, between(1.4, 2.6), 0) * CFrame.Angles(1, 1, 0) }, 0.02)
+	local at = under(c, 1.7, -0.8)
+	for i = 1, many(c, 8) do
+		later(c, i * 0.028, function()
+			local a = at * CFrame.new(between(-2.2, 2.2), 0, between(-2.4, 1.2))
+			local p = chunk(between(0.3, 0.75), a * CFrame.Angles(0, between(0, 6), 0), i)
+			Fx.fade(p, 0.42, { CFrame = p.CFrame * CFrame.Angles(1, 1, 0) + UP * between(1.2, 2.8) }, 0.02)
 		end)
 	end
+	puffs(c, at * CFrame.new(0, 0.2, 0) * CFrame.Angles(math.pi / 2, 0, 0), 4, {
+		size = 0.8,
+		speed = 7,
+		spread = 14,
+		width = 3,
+		pull = 3,
+		clear = 0.5,
+	})
 end
 
 function terran.quake(c: Context)
-	local floor = base(c) * CFrame.new(1.2, 0, -1.6)
+	local at = under(c, 1.8, -1.1)
 	local reach = c.move.range * (1 + c.reach)
-	shock(floor.Position, reach * 0.5, 0.3)
+	flash(c, at.Position + UP * 0.8, 4.8)
+	shock(c, at.Position, reach * 0.45, 0.28)
 	later(c, 0.07, function()
-		shock(floor.Position, reach, 0.5)
+		shock(c, c.floor, reach * 0.97, 0.5)
 	end)
-	for i = 1, 7 do
-		crack(c, floor * CFrame.Angles(0, i * 0.898 + 0.2, 0) * CFrame.new(0, 0, -4.4), 5, 1.3, 0.8)
-	end
-	-- the floor goes up in rings of flagstones that run away from the foot, the far ones bigger
-	for ring = 1, 3 do
-		later(c, 0.02 + ring * 0.06, function()
-			local r = reach * (0.12 + ring * 0.24)
-			flags(c, floor * CFrame.Angles(0, ring * 0.4, 0), 5 + ring * 3, r, 1 + ring * 0.35, 0.28)
-			dust(c, floor.Position, 5, 3 + ring * 0.5, r * 1.3, 10, 0.66)
+	crack(c, at, 5, 1)
+	for i = 1, 5 do
+		later(c, 0.05 + (i % 2) * 0.03, function()
+			local out = base(c) * CFrame.Angles(0, rad(i * 72 + between(-14, 14)), 0) * CFrame.new(0, 0, -reach * 0.55)
+			crack(c, CFrame.new(ground(c, out.Position)) * out.Rotation, between(3, 4.6), 0.8)
 		end)
 	end
-	lumps(c, floor, 10, 3, 9, 0.5, 5)
-	dust(c, floor.Position, 12, 4.5, 4, 32)
-	grit(c, floor * CFrame.new(0, 0.4, 0) * CFrame.Angles(math.pi / 2, 0, 0), 24, 60, 60)
+	-- the floor goes up in rings that run away from the foot, the far ones bigger
+	for ring = 1, 3 do
+		later(c, 0.02 + ring * 0.06, function()
+			flags(
+				c,
+				base(c) * CFrame.Angles(0, ring * 0.4, 0),
+				5 + ring * 3,
+				reach * (0.14 + ring * 0.26),
+				1 + ring * 0.4,
+				0.28
+			)
+		end)
+	end
+	lumps(c, at, 11, 1.6, 9, 0.8, 5)
+	dust(c, at.Position, 10, 2, 2.4, 34)
+	grit(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(math.pi / 2, 0, 0), 24, 58, 60)
 end
 
 ---------------------------------------------------------------- C, Raise the Ramparts
 
+-- the rim is stabbed into the ground behind him
 function terran.dig(c: Context)
-	local at = base(c) * CFrame.new(-1.9, 0, 0.6)
-	chips(c, at * CFrame.Angles(rad(60), 0, 0), 5, 2.2, 0.4, 40)
-	dust(c, at.Position, 4, 2, 1, 9)
+	local at = c.cf.Rotation + ground(c, rim(c))
+	chips(c, at * CFrame.Angles(rad(62), 0, 0), 5, 2.4, 0.45, 40)
+	dust(c, at.Position, 5, 0.8, 0.6, 12)
+	crack(c, at, 1.1, 0.5)
 end
 
--- the rim ploughs: a groove follows the shield and clods jump out of it
+-- and ploughs: a groove follows it and clods jump out, until it leaves the ground
 function terran.furrow(c: Context)
 	local live = true
 	c.cleanup(function()
 		live = false
 	end)
-	local last = c.hand("left").Position
+	local last = ground(c, rim(c))
 	for i = 1, 11 do
 		later(c, i / 60, function()
-			local hand = c.hand("left").Position
-			if not live or hand.Y > c.floor.Y + 2.9 then
+			local now = rim(c)
+			if not live or now.Y > c.floor.Y + 0.5 then
 				return
 			end
-			local a, b = Vector3.new(last.X, c.floor.Y + 0.08, last.Z), Vector3.new(hand.X, c.floor.Y + 0.08, hand.Z)
-			local long = (b - a).Magnitude
-			if long > 0.2 then
-				local groove = block(Vector3.new(0.9, 0.12, long + 0.3), CFrame.lookAt((a + b) / 2, b), UMBER)
-				Fx.fade(groove, 0.5, {}, 0.6)
-				chips(c, CFrame.lookAt(b, b + (b - a)) * CFrame.Angles(rad(50), 0, 0), 2, 2.6, 0.5, 30)
-				last = hand
+			local at = ground(c, now)
+			local gone = Vector3.new(at.X - last.X, 0, at.Z - last.Z)
+			if gone.Magnitude < 0.25 then
+				return
 			end
+			local along = CFrame.lookAlong((at + last) / 2, gone)
+			Fx.scorch(along.Position, 1.9, UMBER, 0.9)
+			local groove = Fx.mesh(
+				"fx_crack",
+				along * CFrame.new(0, 0.08, 0),
+				Vector3.new(0.7, 1, gone.Magnitude * 0.6 + 0.4),
+				UMBER,
+				Enum.Material.SmoothPlastic
+			)
+			if groove then
+				Fx.fade(groove, 0.5, {}, 0.6)
+			end
+			chips(c, CFrame.lookAlong(at, gone) * CFrame.Angles(rad(50), 0, 0), 2, 2.8, 0.55, 32)
+			puffs(c, CFrame.lookAlong(at + UP * 0.3, gone) * CFrame.Angles(rad(40), 0, 0), 2, {
+				size = 0.8,
+				speed = 13,
+				spread = 34,
+				life = 0.5,
+			})
+			last = at
 		end)
 	end
 end
 
+-- the rim is ripped out up to the sky, the ground tears on from there and two walls stand up along the tear
 function terran.ramparts(c: Context)
 	local floor = base(c)
 	local area = c.move.shape
 	local long = (if area and area.kind == "line" then area.front else c.move.range) * (1 + c.reach)
-	-- the tear in the ground that opens between them
+	-- upright, round the shoulder that throws it: -88 is where it left the ground, 32 where it stops
+	band(c.cf * CFrame.new(-1, 0.6, -1.2) * CFrame.Angles(0, 0, math.pi / 2), {
+		radius = 4,
+		tall = 2,
+		from = -90,
+		to = 32,
+		draw = 0.03,
+		time = 0.26,
+	})
+	local out = under(c, -1.1, -4.4)
+	flash(c, out.Position + UP * 1.6, 4.8)
+	chips(c, out * CFrame.Angles(rad(66), 0, 0), 7, 6, 0.8, 26)
+	puffs(c, out * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(70), 0, 0), 5, { size = 1.5, speed = 34, spread = 18 })
+	-- the tear that opens between them
 	local steps = if c.mine then 6 else 4
 	for i = 1, steps do
 		local x = i / steps
 		later(c, x * 0.22, function()
-			local at = ground(c, (floor * CFrame.new(between(-0.6, 0.6), 0, -2 - (long - 5) * x)).Position)
-			crack(c, CFrame.new(at) * floor.Rotation * CFrame.Angles(0, between(-0.25, 0.25), 0), 3.6, 2.4, 0.7)
-			chips(c, CFrame.new(at) * floor.Rotation * CFrame.Angles(rad(48), 0, 0), 4, 6, 0.8, 32)
-			dust(c, at, 5, 3.6, 5, 16, 0.62)
+			local at = under(c, -1.1 * (1 - x) + between(-0.6, 0.6), -3 - (long - 6) * x)
+			crack(c, at * CFrame.Angles(0, between(-0.3, 0.3), 0), Vector3.new(between(1.6, 2.6), 1, 3.2), 0.8)
+			chips(c, at * CFrame.Angles(rad(52), 0, 0), 4, 6, 0.95, 32)
+			dust(c, at.Position, 4, 1.7, 3, 18, 0.45)
 		end)
 	end
-	-- two walls run away from him, every piece taller than the one before, with battlements and a lit top.
-	-- They stand to the sides so the road between them can be seen, and they are pictures only: nothing stops at them
-	local pieces = if c.mine then 7 else 5
+	-- the walls run away from him along both edges of what is hit, every stone taller than the one before. The road
+	-- between them stays open to the eye, and they are pictures only: nothing stops at them
+	local pieces = if c.mine then 8 else 5
 	local step = (long - 5) / pieces
 	for i = 1, pieces do
-		local wait = 0.02 + i * 0.032
-		local tall = 3 + i * 0.42
+		local wait = 0.02 + i * 0.03
 		for side = -1, 1, 2 do
-			local spot = ground(c, (floor * CFrame.new(side * (5.4 + i * 0.32), 0, -3.4 - (i - 0.5) * step)).Position)
-			local up = CFrame.new(spot)
-				* floor.Rotation
-				* CFrame.Angles(0, rad(side * -between(1, 5)), rad(-side * between(4, 9)))
-				* CFrame.new(0, tall * 0.44, 0)
-			local colour = if (i + side) % 4 == 0 then CLAY else STONE
-			local wall = block(Vector3.new(1.5, tall, step * 0.94), up, colour)
-			rise(c, wall, up, tall, wait, 0.75, 0.5)
-			for k = -1, 1, 2 do
-				local tooth = up * CFrame.new(0, tall * 0.5 + 0.35, k * step * 0.29)
-				rise(c, block(Vector3.new(1.5, 0.75, step * 0.3), tooth, colour), tooth, tall, wait, 0.75, 0.5)
-			end
-			local line = up * CFrame.new(-side * 0.78, tall * 0.5 - 0.35, 0)
-			rise(c, Fx.neon(Vector3.new(0.06, 0.1, step * 0.94), line, EDGE), line, tall, wait, 0.4, 0.5)
+			local x = side * (6.9 + between(-0.4, 0.5))
+			local at = under(c, x, -3.6 - (i - 0.5) * step + between(-0.4, 0.4))
+			local tall = 2.8 + i * 0.42 + between(-0.7, 0.7)
+			-- the broad side looks at the road
+			local stands = at * CFrame.Angles(0, rad(90), 0) * CFrame.Angles(rad(side * between(2, 9)), 0, 0)
+			menhir(c, stands, step * between(1, 1.25), tall, wait, 0.75, i + side)
 			later(c, wait, function()
-				dust(c, spot, 3, 3, 2.4, 13, 0.6)
+				dust(c, at.Position, 2, 1.5, 2, 13, 0.45)
 			end)
 		end
 	end
 	-- the last blow of it, at the far end
 	later(c, 0.25, function()
-		local far = CFrame.new(ground(c, (floor * CFrame.new(0, 0, -long + 3)).Position)) * floor.Rotation
-		shock(far.Position, 7, 0.4)
-		lumps(c, far, 7, 1, 5, 0.9, 5)
+		local far = ground(c, (floor * CFrame.new(0, 0, -long + 3)).Position)
+		shock(c, far, 7, 0.4)
+		lumps(c, CFrame.new(far) * floor.Rotation, 7, 1, 5, 1.2, 5)
 	end)
 end
 
 ---------------------------------------------------------------- X, Fall of the Mountain
 
--- a mountain made of what we have: a broad boulder with peaks on it and torn roots under it
+-- a mountain made of what we have: broad boulders, peaks that lean their own way, and torn roots under it
 type Peak = { part: BasePart, at: CFrame }
 type Hill = { model: Model, peaks: { Peak }, cf: CFrame, place: CFrame, size: number, stop: () -> (), falling: boolean }
 local hills: { [Model]: Hill } = setmetatable({}, { __mode = "k" }) :: any
@@ -792,7 +883,7 @@ local function set(hill: Hill, cf: CFrame)
 	end
 end
 
-local function under(c: Context): CFrame
+local function target(c: Context): CFrame
 	local area = c.move.shape
 	local ahead = if area and area.kind == "sphere" then area.ahead or 0 else 0
 	return c.cf.Rotation + ground(c, (c.cf * CFrame.new(0, 0, -ahead)).Position)
@@ -816,28 +907,23 @@ local function build(c: Context, place: CFrame): Hill
 		Fx.mesh("fx_boulder", CFrame.new(0, -0.6, 0), Vector3.new(5.6, 2.9, 5.2) * size, CLAY, ROCK)
 			or block(Vector3.new(10, 4.6, 9.6) * size, CFrame.new(0, -0.6, 0), CLAY, ROCK)
 	)
+	-- shoulders of rock, so it is no ball with cones on it: x, y, z, size
+	for i, p in { { -3.6, 0.4, 1.2, 2.3 }, { 3.4, 0.7, 0.4, 2.6 }, { 0.6, 0.2, -3.4, 2.2 } } do
+		local at = CFrame.new(Vector3.new(p[1], p[2], p[3]) * size) * CFrame.Angles(i, i * 2.1, 0.4)
+		add(Fx.mesh("fx_boulder", at, Vector3.new(1, 0.8, 0.9) * p[4] * size, TONES[i + 1], ROCK))
+	end
 	-- x, z, width, height of the peaks, and the same turned over for the roots
-	for i, p in
-		{
-			{ 0, 0, 5.4, 4.6 },
-			{ -2.8, 0.6, 3.8, 3 },
-			{ 2.7, -0.8, 4, 3.4 },
-			{ 0.8, 2.6, 3.4, 2.3 },
-			{ -1.1, -2.6, 3.6, 2.6 },
-		}
-	do
+	for i, p in { { 0.3, 0.2, 5.6, 4.4 }, { -2.7, 0.9, 3.9, 2.6 }, { 2.9, -0.9, 3.5, 3.3 }, { -0.6, -2.7, 3.2, 1.9 } } do
 		local at = CFrame.new(p[1] * size, 0.6 * size, p[2] * size)
-			* CFrame.Angles(rad(p[2] * 5), i * 1.3, rad(-p[1] * 5))
-		add(
-			Fx.mesh("fx_rock_spike", at, Vector3.new(p[3], p[4], p[3]) * size, if i % 2 == 0 then CLAY else STONE, ROCK)
-		)
+			* CFrame.Angles(rad(p[2] * 6), 0, rad(-p[1] * 6))
+			* CFrame.Angles(0, i * 1.3, 0)
+		local wide = Vector3.new(p[3], p[4], p[3] * 0.8) * size
+		add(Fx.mesh("fx_rock_spike", at, wide, if i % 2 == 0 then CLAY else STONE, ROCK))
 	end
-	for i, p in { { 0, 0, 3.4, 2.2 }, { -2.2, 1, 2.2, 1.4 }, { 2.1, -1, 2.4, 1.6 } } do
-		local at = CFrame.new(p[1] * size, -1.6 * size, p[2] * size) * CFrame.Angles(math.pi, i * 2, 0)
-		add(Fx.mesh("fx_rock_spike", at, Vector3.new(p[3], p[4], p[3]) * size, UMBER, ROCK))
+	for i, p in { { 0, 0, 3.4, 2.2 }, { -2.4, 1, 2.2, 1.3 }, { 2.1, -1.2, 2.6, 1.7 } } do
+		local at = CFrame.new(p[1] * size, -1.6 * size, p[2] * size) * CFrame.Angles(math.pi + 0.12 * i, i * 2, 0.15)
+		add(Fx.mesh("fx_rock_spike", at, Vector3.new(p[3], p[4], p[3] * 0.8) * size, UMBER, ROCK))
 	end
-	-- a warm seam where it was torn off
-	add(Fx.mesh("fx_ring", CFrame.new(0, -1.5, 0), Vector3.new(4.3, 3, 4) * size, EDGE))
 	model.Parent = workspace
 	local hill: Hill
 	hill = {
@@ -857,20 +943,27 @@ local function build(c: Context, place: CFrame): Hill
 	return hill
 end
 
--- both hands go under it: the ground where it will tear begins to open
+-- how he pulls at it, in seconds after sword and shield went under: the clip straightens up at these
+local PULLS = { 0.083, 0.233, 0.4, 0.567 }
+
+-- the sword as a lever and the shield as a shovel go into the ground, and it begins to open where it will tear
 function terran.grasp(c: Context)
-	local place = under(c)
-	shock(c.floor, 6, 0.4)
-	dust(c, c.floor, 8, 3, 3, 18)
+	local place = target(c)
+	for _, at in { under(c, 1.7, -6.1), under(c, -2.5, -4.3) } do
+		crack(c, at, 1.6, 0.8)
+		dust(c, at.Position, 5, 1, 0.8, 16)
+		chips(c, at * CFrame.Angles(rad(60), 0, 0), 4, 3, 0.55, 36)
+	end
+	flash(c, under(c, -0.4, -5.2).Position + UP * 0.8, 4)
 	-- it gives a little with every pull
-	for pull = 0, 3 do
-		later(c, 0.08 + pull * 0.16, function()
-			for i = 1, many(c, 4) do
-				local turn = place * CFrame.Angles(0, (i + pull * 0.3) * 1.57, 0)
-				crack(c, turn * CFrame.new(0, 0, -3 - pull * 1.2), 3 + pull, 1.5, 0.75 - pull * 0.15)
-			end
-			dust(c, place.Position, 4, 3, 9, 8, 0.65)
-			flags(c, place, 5 + pull, 3.4 + pull * 0.9, 1, 0.12)
+	for pull, wait in PULLS do
+		later(c, wait, function()
+			local wide = 3 + pull * 1.5
+			crack(c, place, wide, 0.75 - pull * 0.12)
+			flags(c, place, 4 + pull, wide * 0.8, 1.1, 0.1)
+			dust(c, place.Position, 5, 1.3, wide, 9, 0.45)
+			-- and the ground at his tools comes up with it
+			chips(c, under(c, 0, -5.6) * CFrame.Angles(rad(66), 0, 0), 2, 2.4, 0.5, 40)
 		end)
 	end
 end
@@ -880,16 +973,22 @@ function terran.uproot(c: Context)
 	if old then
 		old.stop()
 	end
-	local place = under(c)
+	local place = target(c)
 	local hill = build(c, place)
 	hills[c.char] = hill
-	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 12, 8)
+	local low, high = place * CFrame.new(0, -3, 0), place * CFrame.new(0, 12, 10)
 	set(hill, low)
 	local began = os.clock()
 	local step: RBXScriptConnection
 	local fell: number? = nil
 	local from = high
-	step = RunService.PreRender:Connect(function()
+	-- it lies on his hands: from here on it goes where they go, down with his knees and aside with his step
+	local function carried(): Vector3
+		return c.root.CFrame:PointToObjectSpace((c.hand("left").Position + c.hand("right").Position) / 2)
+	end
+	local held: Vector3? = nil
+	local off = Vector3.zero
+	step = RunService.PreRender:Connect(function(dt)
 		if not hill.model.Parent then
 			step:Disconnect()
 			return
@@ -905,16 +1004,16 @@ function terran.uproot(c: Context)
 			set(hill, from:Lerp(hill.place * CFrame.new(0, 1.2, 0), x))
 			return
 		end
-		-- up at once, a little too far, and then it sways the way he sways
+		-- up at once and a little too far
 		local x = math.min(t / 0.34, 1)
 		local lift = 1 + 2.2 * (x - 1) ^ 3 + 1.2 * (x - 1) ^ 2
-		local sway = math.clamp(t - 0.3, 0, 1)
-		set(
-			hill,
-			low:Lerp(high, lift)
-				* CFrame.new(math.sin(t * 5.2) * 0.45 * sway, math.sin(t * 7.4) * 0.3 * sway - 0.6 * sway, 0)
-				* CFrame.Angles(0, t * 0.12, math.sin(t * 5.2) * 0.035 * sway)
-		)
+		if x >= 1 then
+			local now = carried()
+			local first = held or now
+			held = first
+			off = off:Lerp(now - first, 1 - math.exp(-14 * dt * c.speed))
+		end
+		set(hill, low:Lerp(high, lift) * CFrame.new(off) * CFrame.Angles(0, t * 0.05, -off.X * 0.12))
 	end)
 	-- cut short: it is not left hanging in the sky
 	c.cleanup(function()
@@ -923,23 +1022,21 @@ function terran.uproot(c: Context)
 		end
 	end)
 
-	shock(place.Position, 13, 0.5)
-	lumps(c, place, 12, 3, 8, 1.1, 7)
-	dust(c, place.Position, 16, 6, 11, 26)
+	local reach = c.move.range * (1 + c.reach)
+	flash(c, place.Position + UP * 1.5, 8)
+	shock(c, place.Position, reach * 0.96, 0.5)
+	lumps(c, place, 12, 3, 8, 1.5, 7)
+	flags(c, place, 9, 5.6, 1.7, 0.5)
+	dust(c, place.Position, 14, 3, 9, 30)
 	-- the hole it leaves, and clods that keep dropping out of its roots
-	local hole =
-		Fx.mesh("fx_crack", place * CFrame.new(0, 0.07, 0), Vector3.new(9, 1, 9), UMBER, Enum.Material.SmoothPlastic)
-	if hole then
-		Fx.fade(hole, 0.3, {}, 1.2)
-	end
+	crack(c, place, 8.5, 1.3)
 	for i = 1, many(c, 9) do
 		later(c, 0.35 + i * 0.09, function()
 			if hills[c.char] ~= hill or hill.falling then
 				return
 			end
 			local at = hill.cf * CFrame.new(between(-3.5, 3.5), -4, between(-3, 3))
-			local s = between(0.4, 0.9)
-			local clod = block(Vector3.new(s, s * 0.7, s), at, if i % 2 == 0 then CLAY else UMBER)
+			local clod = chunk(between(0.6, 1.5), at, i)
 			local down = (at.Position.Y - place.Position.Y) / c.speed
 			TweenService:Create(
 				clod,
@@ -949,21 +1046,14 @@ function terran.uproot(c: Context)
 			Debris:AddItem(clod, 0.05 * down)
 		end)
 	end
-	-- everybody can see where it is going to come down
-	local reach = c.move.range * (1 + c.reach)
-	local flat = place * CFrame.new(0, 0.13, 0)
-	local mark = Fx.mesh("fx_ring", flat, Vector3.new(2, 1, 2), EDGE)
-	if mark then
-		mark.Transparency = 0.85
-		local cf, size = Fx.fit("fx_ring", flat, Vector3.new(reach * 0.92, 1, reach * 0.92))
-		TweenService:Create(
-			mark,
-			TweenInfo.new(1.1 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-			{ CFrame = cf, Size = size }
-		):Play()
-		Fx.fade(mark, 0.2, {}, 1.2)
-		c.cleanup(function()
-			mark:Destroy()
+	-- everybody can see where it is going to come down: its shadow lies there, and pebbles jump along the edge
+	Fx.scorch(place.Position, reach * 1.5, UMBER, 1.5)
+	for i = 1, 3 do
+		later(c, i * 0.36, function()
+			if hills[c.char] == hill then
+				flags(c, place * CFrame.Angles(0, i * 0.5, 0), 8, reach * 0.92, 0.7, 0.1)
+				dust(c, place.Position, 4, 1.4, reach * 1.2, 6, 0.5)
+			end
 		end)
 	end
 end
@@ -972,14 +1062,14 @@ function terran.fall(c: Context)
 	local hill = hills[c.char]
 	if hill then
 		-- he may have turned with it: it comes down where the blow will land
-		hill.place = under(c)
+		hill.place = target(c)
 		hill.falling = true
 	end
 end
 
 function terran.mountain(c: Context)
 	local hill = hills[c.char]
-	local place = under(c)
+	local place = target(c)
 	local reach = c.move.range * (1 + c.reach)
 	if hill then
 		hills[c.char] = nil
@@ -1008,33 +1098,50 @@ function terran.mountain(c: Context)
 		Debris:AddItem(model, 1.5 / c.speed)
 	end
 	local at = place.Position
-	shock(at, reach * 0.6, 0.35)
+	flash(c, at + UP * 2.5, 12)
+	shock(c, at, reach * 0.6, 0.35)
 	later(c, 0.08, function()
-		shock(at, reach * 0.98, 0.6)
+		shock(c, at, reach * 0.98, 0.6)
 	end)
-	for i = 1, 8 do
-		crack(c, place * CFrame.Angles(0, i * 0.785 + 0.2, 0) * CFrame.new(0, 0, -reach * 0.42), 7.4, 2.8, 1.6)
-	end
-	-- the land folds up round it in rising rings of plates
-	for ring = 1, 3 do
-		later(c, 0.03 + ring * 0.06, function()
-			local r = reach * (0.28 + ring * 0.2)
-			flags(c, place * CFrame.Angles(0, ring * 0.35, 0), 5 + ring * 2, r, 1.5 + ring * 0.3, 0.3)
+	crack(c, place, reach * 0.55, 1.7)
+	for i = 1, many(c, 6) do
+		later(c, 0.04 + (i % 3) * 0.03, function()
+			local out = place * CFrame.Angles(0, i * 6.28 / many(c, 6) + 0.2, 0) * CFrame.new(0, 0, -reach * 0.66)
+			crack(c, CFrame.new(ground(c, out.Position)) * out.Rotation, between(4, 6), 1.4)
 		end)
 	end
-	lumps(c, place, 18, 4, 13, 1.6, 9)
-	dust(c, at, 20, 8, 14, 40, 0.5)
+	-- the land folds up round it in rising rings
+	for ring = 1, 3 do
+		later(c, 0.03 + ring * 0.06, function()
+			local r = reach * (0.28 + ring * 0.21)
+			flags(c, place * CFrame.Angles(0, ring * 0.35, 0), 5 + ring * 3, r, 1.6 + ring * 0.4, 0.35)
+		end)
+	end
+	lumps(c, place, 18, 4, 13, 2, 9)
+	dust(c, at, 18, 3.6, 10, 44, 0.3)
 	later(c, 0.12, function()
-		dust(c, at, 14, 6, reach * 1.3, 16, 0.62)
+		dust(c, at, 14, 3, reach * 1.3, 16, 0.45)
 	end)
 	grit(c, place * CFrame.new(0, 1, 0) * CFrame.Angles(math.pi / 2, 0, 0), 46, 85, 65)
-	-- and stone closes over him: the shield of the kit, four plates that snap to his sides and are gone
-	for i = 1, 4 do
-		local side = CFrame.Angles(0, i * math.pi / 2 + math.pi / 4, 0)
-		local out, near = c.cf * side * CFrame.new(0, -0.4, -4.4), c.cf * side * CFrame.new(0, -0.4, -2.3)
-		local plate = block(Vector3.new(2.2, 3.4, 0.3), out, if i % 2 == 0 then STONE else CLAY)
-		plate.Transparency = 0.25
-		Fx.fade(plate, 0.4, { CFrame = near, Size = Vector3.new(1.6, 3, 0.1) }, 0.04)
+	-- sword and shield are in the floor with it
+	for _, x in { 2.8, -2.1 } do
+		dust(c, under(c, x, -5).Position, 4, 1.1, 1, 16)
+	end
+	-- and stone closes over him, the shield of the kit: pieces that snap to his sides and are gone, never above his belt
+	for i = 1, many(c, 6) do
+		local turn = c.cf.Rotation * CFrame.Angles(0, i * 6.28 / many(c, 6) + 0.5, 0) + c.floor
+		local tall = between(1.8, 2.8)
+		local p = Fx.mesh(
+			"fx_boulder",
+			turn * CFrame.new(0, tall * 0.4, -4.6),
+			Vector3.new(0.9, tall * 0.62, 0.4),
+			TONES[i % 3 + 1],
+			SLATE
+		)
+		if p then
+			p.Transparency = 0.15
+			Fx.fade(p, 0.42, { CFrame = p.CFrame + turn.LookVector * -2.2, Size = p.Size * 0.8 }, 0.05)
+		end
 	end
 end
 

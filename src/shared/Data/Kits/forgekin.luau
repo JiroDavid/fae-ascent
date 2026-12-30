@@ -259,8 +259,9 @@ return {
 			cancel = 1.2,
 			duration = 2.033,
 			timeline = {
-				{ at = "windup", sound = "whoosh", pitch = 0.95, volume = 0.4 },
+				{ at = "windup", sound = "whoosh", pitch = 0.95, volume = 0.4, trail = true },
 				{ at = "spring", fx = "spring", shake = 0.25, sound = "impact", pitch = 1.1, volume = 0.4, push = 22 },
+				{ at = "spring", offset = 0.05, trail = false },
 				{ at = "fall", sound = "whoosh", pitch = 0.55, volume = 0.6, trail = true },
 				{
 					at = "hit1",
@@ -337,6 +338,7 @@ return {
 			duration = 2.067,
 			timeline = {
 				{ at = "windup", sound = "chime", pitch = 1.6, volume = 0.2 },
+				{ at = "hit1", offset = -0.1, trail = true },
 				{
 					at = "hit1",
 					fx = "attract",
@@ -347,6 +349,7 @@ return {
 					pitch = 0.42,
 					volume = 0.7,
 				},
+				{ at = "hit1", offset = 0.05, trail = false },
 				{ at = "swap", fx = "swap", sound = "chime", pitch = 0.8, volume = 0.35 },
 				{ at = "trail_on", sound = "whoosh", pitch = 0.6, volume = 0.6, trail = true },
 				{ at = "step", push = 20 },
@@ -440,7 +443,7 @@ return {
 				{ at = "hit1", offset = 0.1, trail = false },
 				{ at = "reach", fx = "reach", fov = -6, over = 0.6, sound = "chime", pitch = 0.4, volume = 0.4 },
 				{ at = "chain", fx = "haul", shake = 0.3, sound = "impact", pitch = 0.9, volume = 0.35 },
-				{ at = "leap", sound = "whoosh", pitch = 0.8, volume = 0.5 },
+				{ at = "leap", fx = "leap", sound = "whoosh", pitch = 0.8, volume = 0.5 },
 				{ at = "fall", sound = "whoosh", pitch = 0.42, volume = 0.8, trail = true },
 				{
 					at = "hit2",

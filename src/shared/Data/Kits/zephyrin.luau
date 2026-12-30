@@ -106,7 +106,7 @@ return {
 			react = "light",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", pitch = 1.4, sound = "whoosh", volume = 0.45, push = 8, trail = true },
+				{ at = "trail_on", fx = "edge", pitch = 1.4, sound = "whoosh", volume = 0.45, push = 8, trail = true },
 				{
 					at = "hit1",
 					fx = "flick",
@@ -489,7 +489,7 @@ return {
 					always = true,
 					fov = 5,
 				},
-				{ at = "hit2", offset = -0.07, pitch = 1.15, sound = "whoosh", volume = 0.6 },
+				{ at = "hit2", offset = -0.07, fx = "edge", pitch = 1.15, sound = "whoosh", volume = 0.6 },
 				{
 					at = "hit2",
 					fx = "cross",
@@ -500,7 +500,7 @@ return {
 					stop = 0.04,
 					volume = 0.45,
 				},
-				{ at = "hit3", offset = -0.07, pitch = 1.25, sound = "whoosh", volume = 0.6 },
+				{ at = "hit3", offset = -0.07, fx = "edge", pitch = 1.25, sound = "whoosh", volume = 0.6 },
 				{
 					at = "hit3",
 					fx = "cross",

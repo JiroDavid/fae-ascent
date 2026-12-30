@@ -96,11 +96,9 @@ function MAKERS.water(big)
 	end
 	return pieces,
 		Vector3.new(0, 0, 9),
-		function(at, frame)
-			local pop = Fx.neon(Vector3.one * 1.5 * big, CFrame.new(at), FOAM, BALL)
-			pop.Transparency = 0.35
-			Fx.fade(pop, 0.3, { Size = Vector3.one * 5.5 * big })
-			hoop(CFrame.new(at) * frame.Rotation, 3.2 * big, DEEP, 0.4)
+		function(at)
+			Fx.burstStar(at, 5 * big, FOAM, 0.1)
+			Fx.dust(at, 4.5 * big, FOAM, 0.4, 6)
 			for _ = 1, math.floor(12 * big) do
 				local size = between(0.25, 0.6)
 				local drop =
@@ -136,9 +134,8 @@ function MAKERS.dark(big)
 				local shard = Fx.neon(Vector3.new(0.12, 0.12, 1.8 * big), dir * CFrame.new(0, 0, -3.4 * big), VIOLET)
 				Fx.fade(shard, 0.28, { CFrame = dir, Size = Vector3.new(0.02, 0.02, 0.3) })
 			end
-			local void = Fx.neon(Vector3.one * 0.6 * big, CFrame.new(at), NIGHT, BALL)
-			void.Material = Enum.Material.SmoothPlastic
-			Fx.fade(void, 0.42, { Size = Vector3.one * 4.6 * big })
+			Fx.burstStar(at, 4.6 * big, VIOLET, 0.1)
+			Fx.dust(at, 4.5 * big, NIGHT, 0.5, 7)
 			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, 35, VIOLET, 1.2 * big, nil, 0.35)
 			Fx.arc(CFrame.new(at) * frame.Rotation * CFrame.new(0, 0, 2), 3.6 * big, -35, VIOLET, 1.2 * big, nil, 0.35)
 			Fx.sparks(at, VIOLET, math.floor(16 * big), 20)

@@ -93,9 +93,9 @@ return {
 					fx = "heel",
 					pitch = 1.3,
 					push = 11,
-					shake = 0.3,
+					shake = 0.34,
 					sound = "impact",
-					stop = 0.065,
+					stop = 0.075,
 					volume = 0.35,
 					punch = { -1.2, 0, 0 },
 				},
@@ -234,7 +234,8 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "swirl", fx = "swirl", pitch = 0.9, sound = "whoosh", volume = 0.5 },
+				{ at = "swirl", fx = "swirl", pitch = 0.9, sound = "whoosh", trail = true, volume = 0.5 },
+				{ at = "swirl", offset = 0.24, trail = false },
 				{ at = "trail_on", pitch = 0.8, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
@@ -375,6 +376,9 @@ return {
 			timeline = {
 				{ at = 0.03, fx = "flow" },
 				{ at = "windup", fx = "tide", pitch = 0.6, sound = "whoosh", volume = 0.5 },
+				-- the two rakes over the floor
+				{ at = "trail_on", offset = 0.05, trail = true },
+				{ at = "trail_on", offset = 0.45, trail = false },
 				{ at = "rise", fov = -6, fx = "rise", pitch = 0.7, sound = "whoosh" },
 				{
 					at = "hit1",

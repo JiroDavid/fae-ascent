@@ -197,7 +197,7 @@ return {
 			react = "launch",
 			element = "earth",
 			timeline = {
-				{ at = "trail_on", fx = "grind", pitch = 0.6, sound = "whoosh" },
+				{ at = "trail_on", fx = "grind", pitch = 0.6, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 2,
@@ -209,6 +209,7 @@ return {
 					sound = "impact",
 					stop = 0.11,
 				},
+				{ at = "trail_off", trail = false },
 			},
 		},
 		terran_q = {
@@ -413,7 +414,7 @@ return {
 					stop = 0.09,
 				},
 				{ at = "load", fx = "tread", pitch = 0.65, shake = 0.35, sound = "impact", volume = 0.5 },
-				{ at = "fall", fov = -4, fx = "fall", pitch = 0.45, sound = "whoosh" },
+				{ at = "fall", fov = -4, fx = "fall", pitch = 0.45, sound = "whoosh", trail = true },
 				{
 					at = "hit2",
 					always = true,
@@ -426,6 +427,7 @@ return {
 					stop = 0.18,
 					volume = 0.95,
 				},
+				{ at = "hit2", offset = 0.05, trail = false },
 			},
 		},
 	},

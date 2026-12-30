@@ -2,13 +2,16 @@
 -- the effects of the felyn kit. Data/Kits/felyn.luau names them (fx = "rake") and Casts.luau calls them, for your own
 -- moves and for everybody else's. How to write one: docs/combat/AUTHORING.md
 --
--- the look: claws, not a blade. Every cut is a set of thin torn lines side by side that arrive one after the other and
--- come apart into slivers. Gold with a cream edge and an amber shadow. The spirit beasts are see-through and gone at once.
+-- the look: claws, not a blade. Every cut is a set of thin torn lines side by side that lie where the paw really goes:
+-- white hot for three frames, then gold, then wiped off. What stays is torn earth and dust. The spirit beasts are
+-- see-through and gone at once.
+local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent
+local Body6 = require(Client:WaitForChild("Body6"))
 local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
@@ -17,16 +20,21 @@ type Context = FxContext.Context
 local GOLD = Color3.fromRGB(220, 118, 44)
 local AMBER = Color3.fromRGB(182, 86, 14)
 local CREAM = Color3.fromRGB(212, 168, 116)
-local EARTH = Color3.fromRGB(74, 54, 36)
+local HOT = Color3.fromRGB(255, 238, 200)
+local EARTH = Color3.fromRGB(58, 42, 30)
 local DUST = Color3.fromRGB(150, 128, 96)
+local UP = Vector3.yAxis
 local rad = math.rad
--- the shard mesh stands up; this lays it along the way it flies
-local LAY = CFrame.Angles(rad(-90), 0, 0)
 
 local felyn = {}
 
 local function between(low: number, high: number): number
 	return low + (high - low) * math.random()
+end
+
+local function pace(): number
+	-- never set in the main game
+	return (workspace:GetAttribute("LabSpeed") :: number?) or 1
 end
 
 -- like task.delay, but in step with the lab's slow motion
@@ -39,155 +47,395 @@ local function some(c: Context, count: number): number
 	return if c.mine then count else math.ceil(count * 0.55)
 end
 
-local function towards(from: Vector3, to: Vector3): CFrame
-	local way = to - from
-	if way.Magnitude < 0.01 then
-		return CFrame.new(from)
-	end
-	return CFrame.lookAt(from, to, if math.abs(way.Unit.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis)
-end
-
-local function chest(c: Context): CFrame
-	return c.cf * CFrame.new(0, 0.2, 0)
-end
-
 -- the caster's facing, standing on the ground
-local function ground(c: Context, up: number): CFrame
-	return CFrame.new(c.floor + Vector3.new(0, up, 0)) * c.cf.Rotation
+local function ground(c: Context): CFrame
+	return CFrame.new(c.floor) * c.cf.Rotation
 end
 
--- runs every frame with the seconds since it began, in step with the lab's slow motion, and always stops
-local function drive(c: Context, time: number, step: (t: number) -> (), done: () -> ())
+-- the same place, set down on whatever ground is there: stairs and slopes, not only the caster's own floor
+local function settle(c: Context, at: Vector3): Vector3
+	local hit = workspace:Raycast(Vector3.new(at.X, c.floor.Y + 5, at.Z), UP * -14, Fx.groundOnly(c.char))
+	return if hit then hit.Position else Vector3.new(at.X, c.floor.Y, at.Z)
+end
+
+-- runs every frame with the seconds since it began, in step with the lab's slow motion, and always stops: when the time
+-- is over or when the function it gives back is called
+local function drive(c: Context, time: number, step: (t: number) -> (), done: () -> ()): () -> ()
 	local start = os.clock()
-	local link: RBXScriptConnection? = nil
+	local link: RBXScriptConnection
+	local function stop()
+		if link.Connected then
+			link:Disconnect()
+			done()
+		end
+	end
 	link = RunService.PreRender:Connect(function()
 		local t = (os.clock() - start) * c.speed
 		if t >= time then
-			if link then
-				link:Disconnect()
-				link = nil
-				done()
-			end
+			stop()
 			return
 		end
 		step(t)
 	end)
+	return stop
 end
 
--- a splinter along the line it flies
-local function sliver(from: Vector3, to: Vector3, length: number, width: number, colour: Color3, time: number)
-	local way = to - from
-	if way.Magnitude < 0.05 then
+local function hidden(at: CFrame): Part
+	local p = Fx.neon(Vector3.one * 0.1, at, GOLD)
+	p.Transparency = 1
+	return p
+end
+
+---------------------------------------------------------------- torn lines
+
+type Tear = {
+	-- of the middle line at its widest, the others are a little thinner
+	width: number,
+	time: number,
+	-- part of time: until it is drawn, and how long it stands before it is wiped off
+	draw: number?,
+	hold: number?,
+	-- the share of it that is there in the first picture
+	from: number?,
+	lines: number?,
+	gap: number?,
+	-- lies on the ground, dark
+	flat: boolean?,
+	-- flies this far within so many seconds
+	travel: Vector3?,
+	run: number?,
+	-- without the soft shadow under it, for somebody else's
+	plain: boolean?,
+}
+-- width, transparency, glow
+local AIR = { { 2.6, 0.58, 0.35 }, { 1, 0, 0.75 } }
+local SOIL = { { 1.7, 0.12, 0 }, { 0.5, 0.15, 0.6 } }
+local PIECES = 8
+-- the brush fades out at both sides, so a line is laid on wider than it looks
+local SOFT = 1.35
+
+-- a point and what it faces, at a share of the length of a drawn way
+local function along(points: { Vector3 }, faces: { Vector3 }, far: { number }, share: number): (Vector3, Vector3)
+	local want = share * far[#far]
+	for k = 2, #points do
+		if want <= far[k] or k == #points then
+			local x = math.clamp((want - far[k - 1]) / math.max(far[k] - far[k - 1], 1e-4), 0, 1)
+			return points[k - 1]:Lerp(points[k], x), faces[k - 1]:Lerp(faces[k], x)
+		end
+	end
+	return points[1], faces[1]
+end
+
+local function lengths(points: { Vector3 }): { number }
+	local far = { 0 }
+	for k = 2, #points do
+		far[k] = far[k - 1] + (points[k] - points[k - 1]).Magnitude
+	end
+	return far
+end
+
+-- soft lines side by side along points. faces: where the claw points there, the lines lie across that
+local function tear(points: { Vector3 }, faces: { Vector3 }, m: Tear)
+	local far = lengths(points)
+	if far[#far] < 0.1 then
 		return
 	end
-	local look = towards(from, to)
-	local scale = Vector3.new(width, length / 1.4, width)
-	local shard = Fx.mesh("fx_shard", look * LAY, scale, colour)
-	if shard then
-		Fx.morph(shard, "fx_shard", (look + way) * LAY, scale * Vector3.new(0.15, 0.6, 0.15), time)
-	else
-		local p = Fx.neon(Vector3.new(0.12 * width, 0.12 * width, length), look, colour)
-		Fx.fade(p, time, { CFrame = look + way, Size = Vector3.new(0.03, 0.03, length) })
-	end
-end
-
--- nest: the lines lie inside each other instead of side by side, for a ring seen along its axis
-type Rake = { lines: number?, gap: number?, late: number?, hold: number?, slivers: number?, nest: boolean? }
-
--- one paw: thin crescents side by side, the middle claw first and longest, each a blink later than the last.
--- tilt rolls the paw (right side up), way is 1 for right to left and -1 for left to right
-local function paw(c: Context, cf: CFrame, radius: number, tilt: number, way: number, how: Rake?)
-	local o: Rake = how or {}
-	local lines, gap, late = o.lines or 3, o.gap or 0.62, o.late or 0.012
-	local hold = o.hold or 0.08
-	local base = cf * CFrame.Angles(0, 0, rad(tilt))
+	local count = if m.flat then PIECES // 2 else PIECES
+	local lines, gap = m.lines or 3, m.gap or 0.6
+	local origin = points[1]
+	local anchor = hidden(CFrame.new(origin))
+	anchor.Name = "Claws"
+	local looks = if m.flat then SOIL else AIR
+	type Piece = { beam: Beam, at: number, late: number, wide0: number, wide1: number, layer: number, tint: Color3 }
+	local pieces: { Piece } = {}
 	for i = 1, lines do
 		local off = i - (lines + 1) / 2
-		after(c, math.abs(off) * late, function()
-			local reach = if o.nest then radius + off * gap else radius * (1 - 0.09 * math.abs(off))
-			local at = base * CFrame.new(0, if o.nest then 0 else off * gap, 0)
-			local colour = if math.abs(off) < 0.6 and not o.nest then CREAM else GOLD
-			Fx.slash(at, {
-				radius = reach,
-				width = math.clamp(reach * 0.12, 0.45, 0.85),
-				from = 86 * way,
-				to = (-70 + 8 * math.abs(off)) * way,
-				deep = AMBER,
-				body = GOLD,
-				edge = colour,
-				time = hold + 0.24,
-				stay = hold,
-				clear = if o.nest then 0.35 else 0,
-			})
-		end)
+		local aside = math.abs(off)
+		local main = i == (lines + 1) // 2
+		-- no claw begins or ends where the one next to it does
+		local first = if main then 0 else between(0.03, 0.12)
+		local last = if main then 1 else between(0.84, 0.96)
+		local joints: { Attachment }, wide: { number } = {}, {}
+		local spots: { Vector3 }, across: { Vector3 } = {}, {}
+		for k = 0, count do
+			local u = first + (last - first) * k / count
+			local p, face = along(points, faces, far, u)
+			local a, b =
+				along(points, faces, far, math.max(u - 0.04, 0)), along(points, faces, far, math.min(u + 0.04, 1))
+			local side = (b - a):Cross(face)
+			if side.Magnitude < 1e-3 then
+				side = across[k] or Vector3.xAxis
+			end
+			side = side.Unit
+			if across[k] and side:Dot(across[k]) < 0 then
+				side = -side
+			end
+			across[k + 1] = side
+			-- the paw opens in the middle of the stroke
+			spots[k + 1] = p + side * off * gap * (0.7 + 0.3 * math.sin(math.pi * u))
+			wide[k + 1] = m.width * SOFT * (1 - 0.14 * aside) * math.sin(math.pi * math.min((k / count) ^ 1.3, 1))
+		end
+		for k = 1, count + 1 do
+			local way = (spots[math.min(k + 1, count + 1)] - spots[math.max(k - 1, 1)]).Unit
+			local y = across[k] - way * across[k]:Dot(way)
+			local at = Instance.new("Attachment")
+			at.CFrame = CFrame.fromMatrix(spots[k] - origin, way, if y.Magnitude > 1e-3 then y.Unit else across[k])
+			at.Parent = anchor
+			joints[k] = at
+		end
+		for layer, look in looks do
+			if layer == 1 and m.plain and not m.flat then
+				continue
+			end
+			for k = 1, count do
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = joints[k], joints[k + 1]
+				beam.FaceCamera, beam.Segments = not m.flat, 4
+				local curve = (spots[k + 1] - spots[k]).Magnitude / 3
+				beam.CurveSize0, beam.CurveSize1 = curve, curve
+				beam.LightEmission, beam.LightInfluence = look[3], if look[3] == 0 then 1 else 0
+				beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+				beam.ZOffset = layer * 0.15
+				beam.Transparency = NumberSequence.new(1)
+				beam.Parent = anchor
+				table.insert(pieces, {
+					beam = beam,
+					at = (k - 0.5) / count,
+					late = aside * 0.14,
+					wide0 = wide[k] * look[1],
+					wide1 = wide[k + 1] * look[1],
+					layer = layer,
+					tint = if layer == 1 then (if m.flat then EARTH else AMBER) elseif main then CREAM else GOLD,
+				})
+			end
+		end
 	end
-	local count = some(c, o.slivers or 5)
-	if count == 0 then
+	local speed = pace()
+	local draw, hold = m.draw or 0.03, m.hold or 0.07
+	local rest = math.max(m.time - draw - hold, 0.05)
+	local from = m.from or 0.55
+	local passed = 0
+	local function place()
+		local head = from + (1.3 - from) * math.min(passed / draw, 1)
+		local fade = math.clamp((passed - draw - hold) / rest, 0, 1)
+		local hot = 1 - math.clamp((passed - 0.035) / 0.05, 0, 1)
+		if m.travel then
+			anchor.CFrame = CFrame.new(origin + m.travel * math.min(passed / (m.run or m.time), 1))
+		end
+		for _, piece in pieces do
+			local lit = piece.layer == 2
+			-- in the ground only the first moment glows, the torn earth stays
+			local gone = if m.flat and lit then math.clamp((passed - draw) / 0.16, 0, 1) else fade
+			local tail = if m.flat then 0 else 0.9 * gone ^ 1.4
+			local shown = if piece.at <= head - piece.late then 1 else 0
+			if tail > 0 then
+				shown *= math.clamp((piece.at - tail) / 0.25 + 0.5, 0, 1)
+			end
+			local clear = looks[piece.layer][2]
+			local see = 1 - (1 - clear) * (1 - gone ^ 1.6) * shown
+			local thin = if m.flat then 1 else 1 - 0.65 * gone
+			local beam = piece.beam
+			beam.Enabled = see < 0.99
+			beam.Transparency = NumberSequence.new(see)
+			beam.Width0, beam.Width1 = piece.wide0 * thin, piece.wide1 * thin
+			beam.Color = ColorSequence.new(if lit then piece.tint:Lerp(HOT, hot) else piece.tint)
+		end
+	end
+	place()
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function(dt)
+		passed += dt * speed
+		if passed >= m.time or not anchor.Parent then
+			link:Disconnect()
+			anchor:Destroy()
+			return
+		end
+		place()
+	end)
+end
+
+type Rake = {
+	lines: number?,
+	gap: number?,
+	width: number?,
+	hold: number?,
+	-- studs past the tips of the claws
+	out: number?,
+	-- studs to the side, seen from him: a blow straight ahead is hidden behind his own back
+	aside: number?,
+	-- how much wider than the real circle, for a turn round his own length
+	round: number?,
+}
+local LONG = 2.3
+local LOOKS = 14
+
+-- the way one paw really goes round this hit, read from the clip: from so many frames before it to so many after.
+-- Gives back where it ends and which way it is going there
+local function claws(c: Context, side: string, before: number, on: number, how: Rake?): CFrame
+	local o: Rake = how or {}
+	local again = c.move.again
+	local hit = if c.index > 1 and again then again[c.index - 1] else c.move.hit
+	local name = `felyn_{c.move.clip}`
+	local arm, held = if side == "left" then "LA" else "RA", if side == "left" then "LW" else "RW"
+	local chest = c.cf.Position
+	local points: { Vector3 }, faces: { Vector3 } = {}, {}
+	local reached = 1
+	if not Body6.has(name) then
+		return CFrame.lookAlong(c.tip(side), c.cf.LookVector)
+	end
+	for k = 0, LOOKS do
+		local frame = -before + (before + on) * k / LOOKS
+		local pose = Body6.sample(name, hit + frame / 60)
+		local paw = pose.cf.Torso * pose.cf[arm] * pose.cf[held]
+		local at = paw * Vector3.new(0, 0, -LONG - (o.out or 0.5))
+		if o.round then
+			at = Vector3.new(at.X * o.round, (at.Y + 0.2) * o.round - 0.2, at.Z)
+		end
+		at += Vector3.new(o.aside or 0, 0, 0)
+		local place = chest + c.cf:VectorToWorldSpace(at) * (1 + c.reach)
+		points[k + 1] = Vector3.new(place.X, math.max(place.Y, c.floor.Y + 0.2), place.Z)
+		faces[k + 1] = c.cf:VectorToWorldSpace(paw.LookVector)
+		if frame <= 0 then
+			reached = k + 1
+		end
+	end
+	local far = lengths(points)
+	local hold = o.hold or 0.07
+	tear(points, faces, {
+		width = o.width or 0.42,
+		time = 0.2 + hold,
+		hold = hold,
+		draw = math.max(on / 60, 0.02),
+		from = if before > 0 then far[reached] / math.max(far[#far], 0.1) else 0,
+		lines = o.lines,
+		gap = o.gap,
+		plain = not c.mine,
+	})
+	local last = points[#points]
+	local way = last - points[#points - 3]
+	return CFrame.lookAlong(last, if way.Magnitude > 0.05 then way else c.cf.LookVector)
+end
+
+-- the same torn lines standing in the air, X of cf is across them and they run down; bow bends them out to its side
+local function scar(cf: CFrame, long: number, m: Tear, bow: number?)
+	local points: { Vector3 }, faces: { Vector3 } = {}, {}
+	for k = 0, 6 do
+		local u = k / 6
+		points[k + 1] = cf * Vector3.new((bow or 0.1 * long) * 4 * u * (1 - u), (0.5 - u) * long, 0)
+		faces[k + 1] = cf.LookVector
+	end
+	tear(points, faces, m)
+end
+
+-- and torn into the ground: from a point along the way the claws went, over steps and slopes
+local function furrows(c: Context, from: CFrame, long: number, gap: number, stay: number, width: number?)
+	local points: { Vector3 }, faces: { Vector3 } = {}, {}
+	for k = 0, 3 do
+		points[k + 1] = settle(c, from * Vector3.new(0, 0, -long * k / 3)) + UP * 0.09
+		faces[k + 1] = UP
+	end
+	tear(points, faces, {
+		width = width or 0.42,
+		time = stay + 0.5,
+		hold = stay,
+		draw = 0.05,
+		from = 0.3,
+		gap = gap,
+		flat = true,
+	})
+end
+
+---------------------------------------------------------------- what flies off and what stays
+
+-- thin gold grains along -Z of cf: they fly fast, fall and go out
+local function grains(at: CFrame, count: number, speed: number, spread: number, size: number)
+	local anchor = hidden(at)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = Fx.TEX.spark
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, HOT),
+		ColorSequenceKeypoint.new(0.3, GOLD),
+		ColorSequenceKeypoint.new(1, AMBER),
+	})
+	e.Size = NumberSequence.new(0.5 * size, 0.04)
+	e.LightEmission, e.LightInfluence = 0.7, 0
+	e.Lifetime, e.Speed = NumberRange.new(0.18, 0.45), NumberRange.new(speed * 0.35, speed)
+	e.SpreadAngle, e.EmissionDirection = Vector2.new(spread, spread), Enum.NormalId.Front
+	e.Acceleration, e.Drag, e.Rate = UP * -48, 1.5, 0
+	e.Orientation, e.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1.9)
+	e.TimeScale = pace()
+	e.Parent = anchor
+	e:Emit(count)
+	Debris:AddItem(anchor, 0.5 / pace())
+end
+
+local function chips(c: Context, at: CFrame, count: number, speed: number, spread: number, size: number?)
+	grains(at, some(c, count), speed, spread, size or 1)
+end
+
+local function dust(c: Context, at: Vector3, size: number, count: number)
+	Fx.dust(settle(c, at), size, DUST, 0.7, some(c, count))
+end
+
+-- lumps of earth thrown up out of the torn ground, uneven, tumbling, and down again
+local function clods(c: Context, at: Vector3, count: number, out: number, high: number, size: number)
+	type Clod = { p: BasePart, way: Vector3, high: number, spin: Vector3, turn: number }
+	local lumps: { Clod } = {}
+	local from = settle(c, at)
+	local n = some(c, count)
+	for i = 1, n do
+		local a = (i + between(-0.4, 0.4)) * 6.28 / n
+		local s = size * between(0.4, 1)
+		local shape = Vector3.new(s, s * between(0.6, 0.9), s * between(0.8, 1.3))
+		local p = Fx.mesh("fx_boulder", CFrame.new(from), shape, EARTH, Enum.Material.Slate)
+		if p then
+			table.insert(lumps, {
+				p = p,
+				way = Vector3.new(math.cos(a), 0, math.sin(a)) * out * between(0.5, 1),
+				high = high * between(0.5, 1),
+				spin = Vector3.new(between(-1, 1), between(-1, 1), 0.3).Unit,
+				turn = between(5, 11),
+			})
+		end
+	end
+	if #lumps == 0 then
 		return
 	end
-	after(c, hold + 0.02, function()
-		for i = 1, count do
-			local turn = base * CFrame.Angles(0, rad((-46 + 92 * (i - 0.5) / count + between(-6, 6)) * way), 0)
-			local at = turn * CFrame.new(0, between(-gap, gap), -radius * between(0.84, 1))
-			local out = turn * CFrame.new(-1.4 * way, between(-1, 1), -radius * between(1.1, 1.35))
-			sliver(
-				at.Position,
-				out.Position,
-				between(0.6, 1.3),
-				between(0.35, 0.7),
-				if i % 3 == 0 then CREAM else GOLD,
-				0.25
-			)
+	local time = 0.55
+	drive(c, time, function(t)
+		local u = t / time
+		for _, lump in lumps do
+			local place = from + lump.way * (0.15 + u) + UP * (4 * lump.high * u * (1 - u))
+			lump.p:PivotTo(CFrame.new(place) * CFrame.fromAxisAngle(lump.spin, t * lump.turn))
+			lump.p.Transparency = math.max(0, (u - 0.8) * 5)
+		end
+	end, function()
+		for _, lump in lumps do
+			lump.p:Destroy()
 		end
 	end)
 end
 
--- torn marks standing in the air, facing the caster
-local function gash(at: CFrame, size: number, roll: number, time: number, hold: number, colour: Color3?)
-	local turned = at * CFrame.Angles(0, 0, rad(roll))
-	local mark = Fx.mesh("fx_claw", turned, Vector3.new(size, size * 0.5, 1), colour or CREAM)
-	if mark then
-		mark.Transparency = 0.05
-		Fx.morph(
-			mark,
-			"fx_claw",
-			turned * CFrame.new(0, -size * 0.25, 0),
-			Vector3.new(size * 0.8, size * 1.35, 0.4),
-			time,
-			hold
-		)
+-- the blink of a blow that bites, two or three frames
+local function bitten(c: Context, at: Vector3, size: number)
+	Fx.burstStar(at, size, HOT, 0.09)
+	if not c.mine or size < 4 then
 		return
 	end
-	for i = -1, 1 do
-		local line = turned * CFrame.new(i * 0.55 * size, 0, 0)
-		local p = Fx.neon(Vector3.new(0.16 * size, 1.6 * size, 0.06), line, colour or CREAM)
-		Fx.fade(p, time, { Size = Vector3.new(0.02, 2.4 * size, 0.02) }, hold)
-	end
+	local anchor = hidden(CFrame.new(at))
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = GOLD, 11, 1.8
+	light.Parent = anchor
+	TweenService:Create(light, TweenInfo.new(0.2 / c.speed), { Brightness = 0 }):Play()
+	Debris:AddItem(anchor, 0.2 / c.speed)
 end
 
--- the same place, set down on whatever ground is there: stairs and slopes, not only the caster's own floor
-local function settle(c: Context, at: CFrame): CFrame
-	local hit = workspace:Raycast(at.Position + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), Fx.groundOnly(c.char))
-	return if hit then at.Rotation + hit.Position else at
-end
-
--- the same marks torn into the ground; along is the way the claws went
-local function furrows(at: CFrame, length: number, width: number, stay: number)
-	for i = -1, 1 do
-		local line = at * CFrame.new(i * width, 0.05, 0) * CFrame.Angles(0, rad(i * -4), 0)
-		local long = length * (1 - 0.14 * math.abs(i))
-		-- torn earth stays for a moment, only the cut itself is lit
-		local dark = Fx.neon(Vector3.new(0.34, 0.05, long), line, EARTH)
-		dark.Material, dark.Transparency = Enum.Material.SmoothPlastic, 0.2
-		Fx.fade(dark, 0.4, { Size = Vector3.new(0.05, 0.03, long * 0.8) }, stay)
-		local lit = Fx.neon(Vector3.new(0.1, 0.07, long * 0.92), line, CREAM)
-		lit.Transparency = 0.1
-		Fx.fade(lit, 0.3, { Size = Vector3.new(0.02, 0.03, long) }, 0.05)
-	end
-end
-
-local function dust(c: Context, at: Vector3, count: number, size: number)
-	Fx.wisps(at + Vector3.new(0, 0.4, 0), DUST, some(c, count), size, 3)
+-- the ground that was hit, as wide as the blow: worn earth and dust that rolls to its edge
+local function worn(c: Context, at: Vector3, radius: number)
+	local floor = settle(c, at)
+	-- the picture is drawn about 1.4 times as wide as it is asked for
+	Fx.scorch(floor, radius * 1.4, EARTH, 0.9)
+	Fx.dust(floor, radius, DUST, 0.75, some(c, 12))
 end
 
 -- the wolf, facing -Z with its paws on the ground: each piece runs from one point to another. width, depth in studs;
@@ -209,8 +457,8 @@ local WOLF: { Limb } = {
 	{ mesh = "fx_shard", from = V(0.45, 2.5, 1.4), to = V(0.5, 0, 1.8), wide = 0.6, deep = 0.95, leg = -0.75 },
 }
 -- how tall, wide and deep the meshes are at scale 1; the boulder's origin is its middle, the others stand on theirs
-local TALL = { fx_boulder = 1.56, fx_shard = 1.4, fx_thorn = 1.35 }
-local WIDE = { fx_boulder = 1.64, fx_shard = 0.38, fx_thorn = 0.62 }
+local TALL: { [string]: number } = { fx_boulder = 1.56, fx_shard = 1.4, fx_thorn = 1.35 }
+local WIDE: { [string]: number } = { fx_boulder = 1.64, fx_shard = 0.38, fx_thorn = 0.62 }
 
 -- a spirit beast that follows a path for a moment: at(x) is where it stands, x from 0 to 1. It bounds, stretches out
 -- in the air and gathers on the ground, and it is gone when the path is
@@ -222,6 +470,22 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 			p.Transparency = 1
 			table.insert(parts, { limb = limb, p = p })
 		end
+	end
+	-- three soft streaks torn off its back and flanks: the run is what is seen, the body only fills it
+	local spine = Fx.neon(Vector3.one * 0.1, at(0), GOLD)
+	spine.Transparency = 1
+	for i = -1, 1 do
+		local one, two = Instance.new("Attachment"), Instance.new("Attachment")
+		one.Position = Vector3.new(i * 0.6, (if i == 0 then 3.3 else 2.4), 0.4) * size
+		two.Position = one.Position + Vector3.new(0, 0.7 * size, 0)
+		local streak = Instance.new("Trail")
+		streak.Attachment0, streak.Attachment1 = one, two
+		streak.FaceCamera, streak.Texture, streak.TextureMode = true, Fx.TEX.brush, Enum.TextureMode.Stretch
+		streak.Color = ColorSequence.new(if i == 0 then CREAM else GOLD, AMBER)
+		streak.Transparency = NumberSequence.new(0.35, 1)
+		streak.WidthScale = NumberSequence.new(1, 0.1)
+		streak.Lifetime, streak.LightEmission, streak.LightInfluence = 0.16 / c.speed, 0.6, 0
+		one.Parent, two.Parent, streak.Parent = spine, spine, spine
 	end
 	local eyes: { BasePart } = {}
 	for _ = 1, 2 do
@@ -236,6 +500,7 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 		local seen = math.min(1, x / 0.12) * math.min(1, (1 - x) / 0.35)
 		-- in the air the legs reach out to both ends, on the ground they cross under the belly
 		local swing = if bounds > 0 then 0.95 * up - 0.35 else 0
+		spine.CFrame = place
 		for _, item in parts do
 			local limb = item.limb
 			local way = limb.to - limb.from
@@ -250,7 +515,7 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 			local turned = CFrame.fromMatrix(origin * size, y:Cross(z), y, z)
 			local scale = V(limb.wide / WIDE[limb.mesh], tall / TALL[limb.mesh], limb.deep / WIDE[limb.mesh]) * size
 			item.p.CFrame, item.p.Size = Fx.fit(limb.mesh, place * turned, scale)
-			item.p.Transparency = 1 - 0.62 * seen
+			item.p.Transparency = 1 - 0.5 * seen
 		end
 		for i, eye in eyes do
 			eye.CFrame = place * CFrame.new((if i == 1 then -0.36 else 0.36) * size, 3.4 * size, -2.95 * size)
@@ -259,17 +524,8 @@ local function beast(c: Context, at: (x: number) -> CFrame, size: number, time: 
 	end, function()
 		-- what is left of it blows on the way it ran
 		local last = at(1)
-		for _ = 1, some(c, 4) do
-			local from = (last * CFrame.new(between(-0.6, 0.6), between(0.8, 2.4) * size, between(-2, 1.5) * size)).Position
-			sliver(
-				from,
-				from + last.LookVector * between(2, 4) + Vector3.new(0, between(0.3, 1.2), 0),
-				1,
-				0.45,
-				GOLD,
-				0.3
-			)
-		end
+		chips(c, last * CFrame.new(0, 1.8 * size, 0) * CFrame.Angles(0.2, 0, 0), 7, 26, 24)
+		Debris:AddItem(spine, 0.2 / c.speed)
 		for _, item in parts do
 			item.p:Destroy()
 		end
@@ -281,411 +537,501 @@ end
 
 -- what claws leave on a body: three short torn lines across it, no star
 function felyn.impact(at: Vector3, from: Vector3, heavy: boolean)
-	local look = towards(from, Vector3.new(at.X, from.Y, at.Z))
-	local near = CFrame.new(at) * look.Rotation * CFrame.new(0, between(0, 0.8), 1.1)
-	local size = if heavy then 1.45 else 0.95
+	local flat = Vector3.new(at.X - from.X, 0, at.Z - from.Z)
+	local look = if flat.Magnitude > 0.1 then CFrame.lookAlong(at, flat) else CFrame.new(at)
+	local size = if heavy then 1.45 else 1
 	local roll = between(28, 58) * (if math.random() < 0.5 then 1 else -1)
-	local tilted = near * CFrame.Angles(0, 0, rad(roll))
-	for i = -1, 1 do
-		local line = tilted * CFrame.new(i * -0.35 * size, i * 0.62 * size, 0)
-		local long = size * (if i == 0 then 4.4 else 3.3)
-		for layer, colour in { AMBER, if i == 0 then CREAM else GOLD } do
-			local wide = size * (if layer == 1 then 0.3 else 0.12)
-			local p = Fx.neon(Vector3.new(long * 0.55, wide, 0.05), line * CFrame.new(0, 0, layer * 0.04), colour)
-			p.Transparency = if layer == 1 then 0.3 else 0
-			Fx.fade(p, 0.17, { Size = Vector3.new(long * 1.2, 0.02, 0.02) }, 0.05)
-		end
-	end
-	for _ = 1, if heavy then 5 else 3 do
-		local out = near
-			* CFrame.Angles(0, 0, rad(roll + between(-35, 35)))
-			* CFrame.new(between(1.6, 2.8) * size, 0, -between(0.4, 1.6))
-		sliver(near.Position, out.Position, between(0.5, 1), 0.4, if math.random() < 0.4 then CREAM else GOLD, 0.24)
-	end
+	local near = look * CFrame.new(0, between(0.1, 0.7), 1.1) * CFrame.Angles(0, 0, rad(roll))
+	scar(near, 4.4 * size, { width = 0.36 * size, gap = 0.62 * size, time = 0.24, hold = 0.06, draw = 0.02 })
+	-- the way the claws ran, and a little out of the back
+	grains(near * CFrame.Angles(rad(-65), 0, 0), if heavy then 12 else 7, 30 * size, 22, size)
 end
 
 ---------------------------------------------------------------- the combo
 
--- high right to low left
+-- high right to low left, the claws end in the dirt
 function felyn.rake(c: Context)
-	paw(c, chest(c) * CFrame.new(0.3, 0.5, -1.3), 5.4, 40, 1)
+	local last = claws(c, "right", 2.5, 4, { out = 0.9 })
+	bitten(c, c.tip("right"), 2.4)
+	after(c, 0.04, function()
+		chips(c, last, 8, 34, 22)
+		dust(c, last.Position, 2.6, 4)
+	end)
 end
 
 -- out of the ground, straight up the left side
 function felyn.rip(c: Context)
-	paw(c, chest(c) * CFrame.new(-1.6, 0.5, -1.5), 5.6, -72, 1, { gap = 0.55 })
-	dust(c, (ground(c, 0) * CFrame.new(-1, 0, -2.5)).Position, 3, 1.4)
+	local last = claws(c, "left", 3, 4, { aside = -1.3, gap = 0.75, width = 0.46 })
+	bitten(c, c.tip("left"), 2.4)
+	chips(c, last, 8, 34, 20)
+	local from = c.cf * CFrame.new(-1.8, 0, -1.2)
+	furrows(c, from, 3, 0.4, 0.2, 0.3)
+	dust(c, from * Vector3.new(0, 0, -1.5), 2.8, 4)
 end
 
--- half a turn of the drill for each paw, the second closes the ring
+-- half a turn of the drill for each hit: both paws, two claws each, as wide as the lane it hits
 function felyn.screw(c: Context)
 	local first = c.index == 1
-	local at = chest(c) * CFrame.new(0, 0.2, -3) * CFrame.Angles(rad(90), 0, 0)
-	-- standing on edge: the ring faces the way he flies
-	paw(c, at * CFrame.Angles(0, rad(if first then 0 else 180), 0), 3.4, 0, 1, { lines = 1, slivers = 4, nest = true })
+	for _, side in { "right", "left" } do
+		local last = claws(c, side, 3, 3.5, { lines = 2, gap = 0.55, round = 1.35, width = 0.4 })
+		chips(c, last, 4, 28, 24)
+	end
 	if not first then
-		-- the other paw goes over the top at the same time and closes the ring
-		paw(c, at, 3.7, 0, 1, { lines = 1, slivers = 3, nest = true })
-		Fx.streaks(chest(c) * CFrame.new(0, 0.2, -3), GOLD, some(c, 5), 1.8)
+		bitten(c, c.cf * Vector3.new(0, 0, -8), 3)
 	end
 end
 
+-- dust where the paws touch the ground, or where he left it when they are in the air
 function felyn.paws(c: Context)
-	for _, side in { -1.2, 1.1 } do
-		dust(c, (ground(c, 0) * CFrame.new(side, 0, -2.4)).Position, 3, 1.5)
+	local low = false
+	for _, side in { "right", "left" } do
+		local tip = c.tip(side)
+		if tip.Y < c.floor.Y + 2 then
+			low = true
+			dust(c, tip, 2.6, 4)
+		end
+	end
+	if not low then
+		dust(c, c.floor, 4, 7)
+		clods(c, c.floor, 4, 2.5, 2, 0.4)
 	end
 end
 
 function felyn.scratch(c: Context)
-	local at = chest(c) * CFrame.new(0, 0.3, -1.5)
 	if c.index == 1 then
-		paw(c, at * CFrame.new(0.3, 0, 0), 4.4, 32, 1, { gap = 0.45, slivers = 2, hold = 0.06 })
+		chips(c, claws(c, "right", 2.5, 2.5, { gap = 0.5, hold = 0.05, out = 0.9 }), 4, 30, 20)
 	elseif c.index == 2 then
-		paw(c, at * CFrame.new(-0.3, 0.3, 0), 4.6, -22, -1, { gap = 0.45, slivers = 2, hold = 0.06 })
+		chips(c, claws(c, "left", 2.5, 2.5, { gap = 0.5, hold = 0.05, out = 0.9 }), 4, 30, 20)
 	else
-		paw(c, at * CFrame.new(0.2, 0.5, 0), 5.8, -36, 1, { gap = 0.7, slivers = 6 })
+		local last = claws(c, "right", 3, 3.5, { gap = 0.75, width = 0.5, out = 0.8 })
+		bitten(c, c.tip("right"), 3)
+		chips(c, last, 9, 38, 20)
 	end
 end
 
 -- both paws at once, side by side, straight down
 function felyn.maul(c: Context)
-	local reach = 1 + c.reach
-	for _, side in { -1, 1 } do
-		-- the left paw comes down a blink after the right one
-		after(c, if side == 1 then 0 else 0.045, function()
-			local at = chest(c) * CFrame.new(side * 1.7, 0.4, -1.6)
-			paw(c, at, 6 * reach, side * 81, side, { gap = 0.55, slivers = 5, hold = 0.09 })
-		end)
+	for _, side in { "right", "left" } do
+		local out = if side == "right" then 1 else -1
+		claws(c, side, 2.5, 1.5, { aside = out * 1.1, gap = 0.7, width = 0.52, hold = 0.1, out = 0.7 })
+		bitten(c, c.tip(side), 3)
 	end
 end
 
 function felyn.furrow(c: Context)
-	local at = ground(c, 0) * CFrame.new(0, 0, -5)
-	for _, side in { -1.5, 1.5 } do
-		furrows(at * CFrame.new(side, 0, 0) * CFrame.Angles(0, rad(side * -4), 0), 5, 0.5, 0.35)
+	local far = c.move.range * (1 + c.reach)
+	for _, side in { "right", "left" } do
+		local out = if side == "right" then 1 else -1
+		local tip = c.tip(side)
+		-- from where the claws went in, out to the edge of the hit
+		local from = CFrame.new(tip) * c.cf.Rotation * CFrame.Angles(0, rad(-9 * out), 0) * CFrame.new(0, 0, 1.4)
+		local long = math.max(far + c.cf:PointToObjectSpace(from.Position).Z, 3)
+		furrows(c, from, long, 0.62, 0.45, 0.55)
+		chips(c, from * CFrame.Angles(rad(50), 0, 0), 8, 36, 24)
+		dust(c, tip, 4.2, 6)
+		clods(c, tip, 4, 3, 2.6, 0.55)
 	end
-	Fx.shock(at.Position, 6 * (1 + c.reach), AMBER, 0.35)
-	dust(c, at.Position, 8, 2.4)
 end
 
 ---------------------------------------------------------------- Q: pounce
+
+-- where his toes are when he crouches: far behind him
+local TOES = { Vector3.new(0.9, 0, 2.2), Vector3.new(-0.9, 0, 1.7) }
 
 -- he digs his toes in
 function felyn.stalk(c: Context)
 	for i = 1, 3 do
 		after(c, i * 0.05, function()
-			local side = if i % 2 == 0 then -1 else 1
-			dust(c, (ground(c, 0) * CFrame.new(side * 0.9, 0, 0.6)).Position, 2, 1.1)
+			dust(c, c.cf * TOES[i % 2 + 1], 1.7, 2)
 		end)
 	end
 end
 
 function felyn.leap(c: Context)
-	local at = ground(c, 0.1)
-	dust(c, at.Position, 6, 2)
-	for _, side in { -0.8, 0.8 } do
-		furrows(at * CFrame.new(side, 0, -0.6), 2.4, 0.3, 0.25)
+	for _, toe in TOES do
+		-- pushed backwards out of the ground
+		furrows(c, c.cf * CFrame.new(toe) * CFrame.Angles(0, math.pi, 0), 2.2, 0.3, 0.3, 0.3)
+		dust(c, c.cf * toe, 3.4, 4)
 	end
+	clods(c, c.cf * Vector3.new(0, 0, 2.4), 5, 2.4, 2, 0.4)
 	-- three thin lines after him, no longer than the camera is away
-	drive(c, 0.17, function() end, function()
+	after(c, 0.13, function()
 		local now = c.root.CFrame
-		for i = -1, 1 do
-			local line = now * CFrame.new(i * 0.8, 0.8 - math.abs(i) * 0.5, 1.5)
-			local p = Fx.neon(Vector3.new(0.09, 0.09, 5), line, if i == 0 then CREAM else GOLD)
-			p.Transparency = 0.2
-			Fx.fade(p, 0.22, { CFrame = line * CFrame.new(0, 0, -2.5), Size = Vector3.new(0.02, 0.02, 2) }, 0.03)
+		local back = (c.cf.Position - now.Position)
+		local long = math.min(back.Magnitude, 5)
+		if long < 1 then
+			return
 		end
+		local points, faces = {}, {}
+		for k = 0, 2 do
+			points[k + 1] = now.Position + UP * 0.9 + back.Unit * long * (1 - k / 2)
+			faces[k + 1] = UP
+		end
+		tear(points, faces, { width = 0.26, gap = 0.95, time = 0.24, hold = 0.03, from = 1, plain = true })
 	end)
 end
 
 function felyn.pounce(c: Context)
-	local reach = 1 + c.reach
-	local at = chest(c) * CFrame.new(0.5, 0.8, -1.4)
-	paw(c, at, 6.6 * reach, 66, 1, { lines = 4, gap = 0.6, slivers = 7, hold = 0.09 })
+	for _, side in { "right", "left" } do
+		local out = if side == "right" then 1 else -1
+		claws(c, side, 2.5, 2, { aside = out * 0.9, gap = 0.7, width = 0.52, hold = 0.09, out = 0.7 })
+	end
+	bitten(c, c.tip("right"):Lerp(c.tip("left"), 0.5), 5)
+	-- everything round him is hit
+	worn(c, c.floor, c.move.range * (1 + c.reach))
 	-- the head of the beast goes through ahead of him, one bound long
-	local from = ground(c, 0) * CFrame.new(0, 0, -5.5)
+	local from = ground(c) * CFrame.new(0, 0, -5.5)
 	beast(c, function(x)
 		return from * CFrame.new(0, 0, -7 * x)
 	end, 0.75, 0.32, 1)
 end
 
+-- the claws are in the ground and he slides on behind them
 function felyn.skid(c: Context)
-	local at = ground(c, 0)
-	furrows(at * CFrame.new(0.5, 0, -2.6), 4.4, 0.42, 0.4)
-	Fx.shock(at.Position, 6 * (1 + c.reach), AMBER, 0.35)
-	dust(c, (at * CFrame.new(-1, 0, 0.6)).Position, 7, 2.2)
+	for _, side in { "right", "left" } do
+		local tip = c.tip(side)
+		furrows(c, CFrame.new(tip) * c.cf.Rotation * CFrame.new(0, 0, 1), 4.2, 0.5, 0.5, 0.5)
+		dust(c, tip, 4, 5)
+		clods(c, tip, 4, 2.8, 2.4, 0.5)
+	end
 end
 
 ---------------------------------------------------------------- E: open wounds
 
+-- hooked in from both sides
 function felyn.sink(c: Context)
-	local at = chest(c) * CFrame.new(0, 0.1, -4)
-	for _, side in { -1, 1 } do
-		gash(at * CFrame.new(side * 1, 0.1, 0) * CFrame.Angles(0, 0, rad(-side * 12)), 0.8, 0, 0.18, 0.06, GOLD)
-		for i = 1, 3 do
-			local spot = at * CFrame.new(side * 0.9, (i - 2) * 0.4, 0)
-			sliver(
-				spot.Position,
-				(spot * CFrame.new(side * between(1, 2), between(-0.6, 0.9), 2)).Position,
-				0.7,
-				0.4,
-				CREAM,
-				0.22
-			)
-		end
+	for _, side in { "right", "left" } do
+		claws(c, side, 2.2, 0.4, { gap = 0.5, width = 0.4, out = 0.2 })
+		local tip = c.tip(side)
+		bitten(c, tip, 2.6)
+		chips(c, CFrame.new(tip) * c.cf.Rotation * CFrame.Angles(rad(30), math.pi, 0), 6, 26, 40)
 	end
 end
 
--- it holds, and threads of light stretch between the claws and the wound
+-- it holds: threads stretch between the claws and where they went in, until everything opens
 function felyn.strain(c: Context)
-	for i = 1, some(c, 9) do
-		after(c, i * 0.022, function()
-			local side = if i % 2 == 0 then "left" else "right"
-			local tip = c.tip(side)
-			local out = c.root.CFrame.RightVector * (if side == "left" then -1 else 1) * between(0.8, 1.8)
-			sliver(
-				tip,
-				tip + out + Vector3.new(0, between(-0.4, 1.3), 0),
-				between(0.6, 1.1),
-				0.35,
-				if i % 3 == 0 then CREAM else GOLD,
-				0.2
-			)
+	local anchor = hidden(CFrame.new(c.cf.Position))
+	local origin = c.cf.Position
+	type Thread = { from: Attachment, to: Attachment, beam: Beam, side: string, off: Vector3, beat: number }
+	local threads: { Thread } = {}
+	for _, side in { "right", "left" } do
+		for i = -1, 1 do
+			local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+			-- the claws stand over each other in this grip
+			local off = UP * i * 0.42
+			from.Position = c.tip(side) + c.cf.LookVector * 0.5 + off * 1.5 - origin
+			beam.Attachment0, beam.Attachment1 = from, to
+			beam.FaceCamera, beam.Segments = true, 8
+			beam.LightEmission, beam.LightInfluence = 0.7, 0
+			beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+			beam.Color = ColorSequence.new(if i == 0 then CREAM else GOLD, AMBER)
+			beam.Transparency = NumberSequence.new(0.15)
+			from.Parent, to.Parent, beam.Parent = anchor, anchor, anchor
+			table.insert(threads, {
+				from = from,
+				to = to,
+				beam = beam,
+				side = side,
+				off = off,
+				beat = between(0, 6),
+			})
+		end
+	end
+	local stop = drive(c, 0.227, function(t)
+		for _, thread in threads do
+			thread.to.Position = c.tip(thread.side) + thread.off - origin
+			-- the longer it gets the thinner it is, and it trembles
+			local long = (thread.to.Position - thread.from.Position).Magnitude
+			local wide = 0.34 / (1 + 0.35 * long)
+			thread.beam.Width0, thread.beam.Width1 = wide * 1.6, wide
+			local shiver = math.sin(t * 90 + thread.beat) * 0.25
+			thread.beam.CurveSize0, thread.beam.CurveSize1 = shiver, -shiver
+		end
+	end, function()
+		anchor:Destroy()
+	end)
+	c.cleanup(stop)
+	for i = 1, 3 do
+		after(c, i * 0.06, function()
+			local tip = c.tip(if i % 2 == 0 then "left" else "right")
+			chips(c, CFrame.new(tip) * c.cf.Rotation * CFrame.Angles(rad(35), 0, 0), 3, 14, 50, 0.8)
 		end)
 	end
 end
 
 -- everything opens from the middle to both sides
 function felyn.tear(c: Context)
-	local reach = 1 + c.reach
-	local at = chest(c) * CFrame.new(0, 0.5, -1.4)
-	paw(
-		c,
-		at * CFrame.new(0.9, 0, 0) * CFrame.Angles(0, rad(-30), 0),
-		6 * reach,
-		26,
-		-1,
-		{ gap = 0.75, slivers = 6, hold = 0.1 }
-	)
-	paw(
-		c,
-		at * CFrame.new(-0.9, 0, 0) * CFrame.Angles(0, rad(30), 0),
-		6 * reach,
-		26,
-		1,
-		{ gap = 0.75, slivers = 6, hold = 0.1 }
-	)
-	gash(at * CFrame.new(0, 0.2, -3.4), 1.7, 0, 0.3, 0.1)
+	local size = 1 + c.reach
+	for _, side in { "right", "left" } do
+		local out = if side == "right" then 1 else -1
+		local last = claws(c, side, 3, 1.4, { gap = 0.7, width = 0.55, hold = 0.09, out = 0.7 })
+		chips(c, last, 8, 40, 22)
+		-- the wound itself, ahead of him, wide enough to be seen on both sides of his back
+		local from, to = Vector3.new(0.3 * out, 0.3, -6.6) * size, Vector3.new(5 * out, 1.3, -5.6) * size
+		local points, faces = {}, {}
+		for k = 0, 4 do
+			local u = k / 4
+			points[k + 1] = c.cf * (from:Lerp(to, u) + UP * 0.5 * math.sin(math.pi * u))
+			faces[k + 1] = c.cf.LookVector
+		end
+		tear(points, faces, { width = 0.6, gap = 0.85, time = 0.32, hold = 0.09, from = 0.45, plain = not c.mine })
+	end
+	bitten(c, c.cf * Vector3.new(0, 0.3, -6.4), 5)
+	dust(c, c.cf * Vector3.new(0, 0, -4), 5, 7)
 end
 
 ---------------------------------------------------------------- R: hunter's mark
 
 -- a thin line from the pointing claw to where it will go
 function felyn.aim(c: Context)
-	local at = chest(c) * CFrame.new(-0.4, 0.3, -4)
-	local far = 24 * (1 + c.reach)
-	local line = Fx.neon(Vector3.new(0.05, 0.05, 0.2), at, GOLD)
-	line.Transparency = 0.5
-	local info = TweenInfo.new(0.22 / c.speed, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	TweenService:Create(line, info, { CFrame = at * CFrame.new(0, 0, -far / 2), Size = Vector3.new(0.05, 0.05, far) })
-		:Play()
-	after(c, 0.3, function()
-		Fx.fade(line, 0.08, { Size = Vector3.new(0.01, 0.01, far) })
+	local shape = c.move.shape
+	local far = (if shape and shape.kind == "line" then shape.front else c.move.range) * (1 + c.reach)
+	local origin = c.cf.Position
+	local anchor = hidden(CFrame.new(origin))
+	local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1, beam.FaceCamera = from, to, true
+	beam.LightEmission, beam.LightInfluence = 0.6, 0
+	beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+	beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(CREAM, GOLD), 0.16, 0.1
+	from.Parent, to.Parent, beam.Parent = anchor, anchor, anchor
+	local stop = drive(c, 0.31, function(t)
+		local tip = c.tip("left")
+		local out = 1 - (1 - math.min(t / 0.2, 1)) ^ 4
+		-- level, whatever the hand does
+		local long = math.max(far + c.cf:PointToObjectSpace(tip).Z, 1) * out
+		from.Position, to.Position = tip - origin, tip + c.cf.LookVector * long - origin
+		local gone = math.clamp((t - 0.23) / 0.08, 0, 1)
+		beam.Transparency = NumberSequence.new(0.3 + 0.7 * gone, 0.55 + 0.45 * gone)
+	end, function()
+		anchor:Destroy()
 	end)
-	c.cleanup(function()
-		line:Destroy()
-	end)
+	c.cleanup(stop)
 end
 
--- an eye that opens ahead of him: two lids and a slit
+-- an eye that opens over the pointing claw: two lids and a slit
 function felyn.eyes(c: Context)
-	local at = chest(c) * CFrame.new(0, 2.6, -5)
-	local open = TweenInfo.new(0.07 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	-- opens, looks at the prey, and is gone
-	local function show(p: BasePart, goal: { [string]: any }, thin: Vector3)
-		TweenService:Create(p, open, goal):Play()
-		after(c, 0.17, function()
-			Fx.fade(p, 0.16, { Size = thin })
-		end)
-	end
-	for _, side in { -1, 1 } do
-		for half = -1, 1, 2 do
-			local lid = Fx.neon(Vector3.new(1.6, 0.07, 0.05), at * CFrame.new(half * 0.75, side * 0.08, 0), GOLD)
-			show(lid, {
-				CFrame = at * CFrame.new(half * 0.75, side * 0.42, 0) * CFrame.Angles(0, 0, rad(-half * side * 26)),
-			}, Vector3.new(1.7, 0.02, 0.05))
+	local at = c.cf * CFrame.new(0, 2.8, -5)
+	for _, lid in { 1, -1 } do
+		local points, faces = {}, {}
+		for k = 0, 8 do
+			local x = -1 + k / 4
+			-- the outer corners are drawn up a little, or it would be the eye of a man
+			points[k + 1] = at * Vector3.new(1.7 * x, lid * 0.48 * (1 - x * x) + 0.22 * math.abs(x), 0)
+			faces[k + 1] = at.LookVector
 		end
+		tear(points, faces, { width = 0.24, lines = 1, time = 0.32, hold = 0.12, draw = 0.06, from = 0.3 })
 	end
-	show(
-		Fx.neon(Vector3.new(0.12, 0.1, 0.06), at, CREAM),
-		{ Size = Vector3.new(0.16, 1.1, 0.06) },
-		Vector3.new(0.02, 1.1, 0.06)
-	)
+	scar(at, 1.15, { width = 0.4, lines = 1, time = 0.32, hold = 0.12, draw = 0.06 }, 0)
 end
 
 -- three claws of light run down the line, tearing the ground under them
 function felyn.loose(c: Context)
-	local far = 28 * (1 + c.reach)
-	local from = chest(c) * CFrame.new(0.2, 0.3, -4)
+	local shape = c.move.shape
+	local line = if shape and shape.kind == "line" then shape else nil
+	local far = (if line then line.front else c.move.range) * (1 + c.reach)
+	local half = (if line then line.halfWidth else 4) * (1 + c.reach)
 	local time = 0.2
+	claws(c, "right", 1.8, 0.5, { gap = 0.6, width = 0.5, hold = 0.09 })
+	local tip = c.tip("right")
+	bitten(c, tip, 4)
+	local start = c.cf:PointToObjectSpace(tip)
 	for i = -1, 1 do
-		after(c, math.abs(i) * 0.02, function()
-			local start = from * CFrame.new(i * 0.9, i * -0.35, 0)
-			local long = if i == 0 then 6 else 4.4
-			local info = TweenInfo.new(time / c.speed, Enum.EasingStyle.Linear)
-			for layer, colour in { AMBER, if i == 0 then CREAM else GOLD } do
-				local wide = if layer == 1 then 0.42 else 0.16
-				local p = Fx.neon(Vector3.new(wide, wide * 1.6, long), start, colour)
-				p.Transparency = if layer == 1 then 0.45 else 0.05
-				TweenService:Create(p, info, { CFrame = start * CFrame.new(i * 2.6, 0, -far) }):Play()
-				after(c, time, function()
-					Fx.fade(p, 0.16, { Size = Vector3.new(0.02, 0.02, long * 1.6) })
-				end)
-			end
-		end)
+		local long = if i == 0 then 7 else 5
+		-- they draw apart until they are as far from each other as the lane is wide
+		local from = c.cf * Vector3.new(start.X + i * 0.8, start.Y + 0.9 - i * 0.35, start.Z + 2)
+		local goal = c.cf * Vector3.new(i * half * 0.75, 0, long - far)
+		local way = (goal - from).Unit
+		tear({ from, from + way * long / 2, from + way * long }, { UP, UP, UP }, {
+			width = if i == 0 then 0.95 else 0.7,
+			lines = 1,
+			time = time + 0.14,
+			hold = time - 0.03,
+			from = 1,
+			travel = goal - from,
+			run = time,
+			plain = not c.mine,
+		})
 	end
-	paw(c, chest(c) * CFrame.new(0.9, 0.3, -0.8) * CFrame.Angles(0, rad(-25), 0), 4.2, 8, 1, { slivers = 4 })
 	local steps = if c.mine then 5 else 3
 	for i = 1, steps do
 		after(c, time * i / steps, function()
-			local along = ground(c, 0) * CFrame.new(0, 0, -4 - (far - 4) * (i - 0.4) / steps)
-			along = settle(c, along)
-			furrows(along, 3.6, 0.8, 0.25)
-			gash(along * CFrame.new(0, 3, 0), 0.7 + 0.2 * i, if i % 2 == 0 then 24 else -24, 0.2, 0.05, GOLD)
+			local x = (i - 0.5) / steps
+			local at = c.cf * CFrame.new(0, 0, -7 - (far - 9) * x)
+			furrows(c, at * CFrame.new(0, 0, 2.4), 4.8, half * (0.25 + 0.5 * x), 0.35, 0.5)
+			chips(c, CFrame.new(settle(c, at.Position)) * c.cf.Rotation * CFrame.Angles(rad(40), 0, 0), 5, 32, 34)
+			dust(c, at.Position, 3.6, 3)
 		end)
 	end
 end
 
 ---------------------------------------------------------------- C: spirit maw
 
-type Jaws = { wide: number, turn: number, aside: number, over: boolean }
+type Jaws = { shut: boolean, over: boolean }
 local jaws: { [Model]: Jaws } = setmetatable({}, { __mode = "k" }) :: any
 
 local TEETH = 9
--- the jaws stand round his arms: two bows of teeth on one hinge, and a pair of eyes above. bite and shake move them
+type Soft = { beam: Beam, clear: number }
+
+local function soft(
+	into: { Soft },
+	parent: Part,
+	from: Vector3,
+	to: Vector3,
+	wide: { number },
+	colour: Color3,
+	clear: number,
+	hook: number
+)
+	local way = (to - from).Unit
+	local one, two, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+	-- a tooth leaves the jaw leaning forward and bends back to its point
+	local lean = (way + Vector3.new(0, 0, -hook)).Unit
+	local bent = (way + Vector3.new(0, 0, hook)).Unit
+	local flat = if math.abs(way.X) > 0.7 then UP else Vector3.xAxis
+	one.CFrame = CFrame.fromMatrix(from, lean, (flat - lean * flat:Dot(lean)).Unit)
+	two.CFrame = CFrame.fromMatrix(to, bent, (flat - bent * flat:Dot(bent)).Unit)
+	beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = one, two, true, 5
+	beam.CurveSize0, beam.CurveSize1 = (to - from).Magnitude / 3, (to - from).Magnitude / 3
+	beam.Width0, beam.Width1 = wide[1], wide[2]
+	beam.LightEmission, beam.LightInfluence = 0.6, 0
+	beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
+	beam.Color, beam.Transparency = ColorSequence.new(colour), NumberSequence.new(1)
+	one.Parent, two.Parent, beam.Parent = parent, parent, parent
+	table.insert(into, { beam = beam, clear = clear })
+end
+
+-- the jaws of the beast lie round his arms and do what the arms do: the right one is the upper jaw, the left the lower.
+-- Two bows of drawn teeth and a pair of eyes above
 function felyn.maw(c: Context)
-	local mouth: Jaws = { wide = 62, turn = 0, aside = 0, over = false }
+	local mouth: Jaws = { shut = false, over = false }
 	jaws[c.char] = mouth
-	local size = 1 + c.reach
-	local teeth: { { p: BasePart, up: boolean, a: number, tall: number } } = {}
-	for row = 1, 2 do
+	local size = 1.15 * (1 + c.reach)
+	local upper, lower = hidden(c.cf), hidden(c.cf)
+	local drawn: { Soft } = {}
+	for _, up in { true, false } do
+		local jaw = if up then upper else lower
+		local side = if up then 1 else -1
+		local before: Vector3? = nil
 		for i = 1, TEETH do
 			local a = -1 + 2 * (i - 1) / (TEETH - 1)
-			-- the eye teeth are the long ones
+			-- the eye teeth are the long ones, and no two of the others are alike
 			local fang = math.abs(math.abs(a) - 0.5) < 0.05
-			local tall = if fang then 1.75 else 0.95
-			local colour = if fang then CREAM else GOLD
-			local p = Fx.mesh("fx_thorn", c.cf, 0.1, colour) or Fx.neon(Vector3.one * 0.1, c.cf, colour)
-			p.Transparency = 1
-			table.insert(teeth, { p = p, up = row == 1, a = a, tall = tall })
+			local tall = if fang then 2.7 else between(1.1, 1.7)
+			local wide = if fang then 1.25 else 0.85
+			-- a bow: far at the front teeth, near at the back ones
+			local root = Vector3.new(a * 2.9, side * 0.95, -(7.6 - 3 * a * a)) * size
+			local point = root + Vector3.new(-a * 0.3, -side * tall, 0) * size
+			if c.mine then
+				soft(drawn, jaw, root, point, { wide * 1.5 * size, 0.1 }, AMBER, 0.5, 0.35)
+			end
+			soft(drawn, jaw, root, point, { wide * 0.8 * size, 0 }, if fang then HOT else CREAM, 0.08, 0.35)
+			if before then
+				soft(drawn, jaw, before, root, { 0.75, 0.75 }, GOLD, 0.35, 0)
+			end
+			before = root
 		end
 	end
-	local eyes = {
-		Fx.neon(Vector3.new(0.9, 0.16, 0.1), c.cf, CREAM),
-		Fx.neon(Vector3.new(0.9, 0.16, 0.1), c.cf, CREAM),
-	}
-	local wide, turn, aside, last, gone = 4, 0, 0, 0, 1
-	local meshes = Fx.has("fx_thorn")
-	local function clear()
-		for _, tooth in teeth do
-			tooth.p:Destroy()
+	for _, side in { -1, 1 } do
+		local inner, outer = Vector3.new(side * 0.9, 2.3, -5.4) * size, Vector3.new(side * 2.1, 3, -4.6) * size
+		soft(drawn, upper, inner, outer, { 0.2, 0.75 }, HOT, 0.05, 0)
+	end
+	local lift, drop, turn, gone, shown, last = 10, -8, 0, 1, 1, 0
+	-- how high and how far to his left a paw is, in degrees
+	local function where(side: string): (number, number)
+		local p = c.root.CFrame:PointToObjectSpace(c.tip(side))
+		return math.deg(math.atan2(p.Y - 0.3, -p.Z)), math.deg(math.atan2(-p.X, -p.Z))
+	end
+	local stop: () -> ()
+	stop = drive(c, 1.35, function(t)
+		local step = math.min(t - last, 0.1)
+		last = t
+		local rightUp, rightTurn = where("right")
+		local leftUp, leftTurn = where("left")
+		if mouth.over then
+			lift += (40 - lift) * math.min(1, step * 14)
+		elseif mouth.shut then
+			local quick = math.min(1, step * 45)
+			lift += (-3 - lift) * quick
+			drop += (3 - drop) * quick
+			turn += (math.clamp((rightTurn + leftTurn) * 0.375, -50, 50) - turn) * math.min(1, step * 40)
+		else
+			-- the arm goes over his head to behind, the jaw must not
+			lift = math.clamp(rightUp * 0.42, 0, 56)
+			drop = math.clamp(leftUp * 0.25, -20, 0)
 		end
-		for _, eye in eyes do
-			eye:Destroy()
+		gone += ((if mouth.over then 1 else 0) - gone) * math.min(1, step * (if mouth.over then 16 else 9))
+		local hinge = c.root.CFrame * CFrame.new(0, 0.1, -0.8) * CFrame.Angles(0, rad(turn), 0)
+		upper.CFrame = hinge * CFrame.Angles(rad(lift), 0, 0)
+		lower.CFrame = hinge * CFrame.Angles(rad(drop), 0, 0)
+		if math.abs(gone - shown) > 0.01 then
+			shown = gone
+			for _, one in drawn do
+				one.beam.Transparency = NumberSequence.new(one.clear + (1 - one.clear) * gone)
+			end
 		end
+		if mouth.over and gone > 0.97 then
+			stop()
+		end
+	end, function()
+		upper:Destroy()
+		lower:Destroy()
 		if jaws[c.char] == mouth then
 			jaws[c.char] = nil
 		end
-	end
-	local began = false
+	end)
 	c.cleanup(function()
 		mouth.over = true
 	end)
-	drive(c, 1.35, function(t)
-		local step = t - last
-		last = t
-		if not began then
-			began = true
-			step = 0
-		end
-		-- opens slowly, shuts at once
-		local quick = if mouth.wide < wide then 45 else 7
-		wide += (mouth.wide - wide) * math.min(1, step * quick)
-		turn += (mouth.turn - turn) * math.min(1, step * 26)
-		aside += (mouth.aside - aside) * math.min(1, step * 26)
-		gone += ((if mouth.over then 1 else 0) - gone) * math.min(1, step * (if mouth.over then 14 else 9))
-		local hinge = c.root.CFrame * CFrame.new(aside, 0.2, -0.6) * CFrame.Angles(0, rad(turn), rad(turn * 0.35))
-		for _, tooth in teeth do
-			local side = if tooth.up then 1 else -1
-			local lift = hinge * CFrame.Angles(rad(if tooth.up then wide * 0.78 else -wide * 0.22), 0, 0)
-			-- a bow: far at the front teeth, near at the back ones
-			local reach = (7.6 - 3 * tooth.a * tooth.a) * size
-			local at = lift * CFrame.new(tooth.a * 2.9 * size, side * 0.95 * size, -reach)
-			local down = if tooth.up then at * CFrame.Angles(rad(180), 0, 0) else at
-			local scale = Vector3.new(0.95, tooth.tall * 1.15, 0.8) * size
-			if meshes then
-				tooth.p.CFrame, tooth.p.Size = Fx.fit("fx_thorn", down, scale)
-			else
-				tooth.p.CFrame = down * CFrame.new(0, tooth.tall * 0.7, 0)
-				tooth.p.Size = Vector3.new(0.35, tooth.tall * 1.4, 0.35) * size
-			end
-			tooth.p.Transparency = 0.2 + 0.8 * gone
-		end
-		for i, eye in eyes do
-			local side = if i == 1 then -1 else 1
-			local brow = hinge
-				* CFrame.Angles(rad(wide * 0.78), 0, 0)
-				* CFrame.new(side * 1.5 * size, 2.6 * size, -5 * size)
-			eye.CFrame = brow * CFrame.Angles(0, 0, rad(side * 24))
-			eye.Transparency = gone
-		end
-	end, clear)
 end
 
 function felyn.bite(c: Context)
 	local mouth = jaws[c.char]
 	if mouth then
-		mouth.wide = -6
+		mouth.shut = true
 	end
-	local at = chest(c) * CFrame.new(0, 0, -6.4 * (1 + c.reach))
-	for i = 1, some(c, 10) do
-		local out = at * CFrame.Angles(0, 0, rad(i * 36 + between(-12, 12)))
-		sliver(
-			at.Position,
-			(out * CFrame.new(between(2.6, 4.4), 0, between(0, 1.5))).Position,
-			between(0.9, 1.6),
-			0.6,
-			if i % 3 == 0 then CREAM else GOLD,
-			0.28
+	local size = 1 + c.reach
+	claws(c, "right", 2.4, 1.5, { aside = 0.9, gap = 0.7, width = 0.5, hold = 0.09 })
+	claws(c, "left", 2.4, 1.5, { aside = -1.1, gap = 0.7, width = 0.5, hold = 0.09 })
+	-- the bite closes round the prey from both sides, past his own shoulders
+	for _, side in { -1, 1 } do
+		local at = c.cf * CFrame.new(side * 3.2 * size, -0.1, -6.8 * size) * CFrame.Angles(0, 0, rad(side * 10))
+		scar(
+			at,
+			5.6 * size,
+			{ width = 0.62, gap = 0.8, time = 0.3, hold = 0.09, draw = 0.03, plain = not c.mine },
+			side * 0.9
 		)
 	end
-	Fx.shock((ground(c, 0) * CFrame.new(0, 0, -6)).Position, 7 * (1 + c.reach), AMBER, 0.35)
+	local middle = c.cf * CFrame.new(0, -0.3, -6.6 * size)
+	bitten(c, middle.Position, 5)
+	chips(c, middle * CFrame.Angles(rad(20), rad(75), 0), 7, 36, 30)
+	chips(c, middle * CFrame.Angles(rad(20), rad(-75), 0), 7, 36, 30)
+	dust(c, middle.Position, 6 * size, 8)
 end
 
+-- the whole body throws it to one side: both paws go with it
 function felyn.shake(c: Context)
 	local mouth = jaws[c.char]
-	local side = if c.index == 2 then -1 else 1
-	if mouth then
-		mouth.turn, mouth.aside = -side * 26, side * 0.8
+	local final = c.index == c.count
+	for _, side in { "right", "left" } do
+		local last = claws(c, side, 3, if final then 1.6 else 2.5, {
+			lines = if final and side == "right" then 4 else 3,
+			gap = 0.6,
+			width = if final then 0.55 else 0.44,
+			hold = if final then 0.09 else 0.06,
+			out = 0.8,
+			-- to his left, out from behind his own back
+			aside = if final then 0 else -1.3,
+		})
+		chips(c, last, if final then 8 else 5, 38, 22)
 	end
-	local at = chest(c) * CFrame.new(side * 1.5, 0.2, -5)
-	for _ = 1, some(c, 6) do
-		local way = Vector3.new(side * between(2.5, 4.5), between(-0.6, 1.6), between(-1.5, 0.5))
-		sliver(
-			at.Position,
-			(at * CFrame.new(way)).Position,
-			between(0.8, 1.4),
-			0.5,
-			if math.random() < 0.3 then CREAM else GOLD,
-			0.26
-		)
-	end
-	if c.index == c.count then
-		paw(c, chest(c) * CFrame.new(0.4, 0.8, -1.4), 6, 52, -1, { lines = 4, hold = 0.09 })
+	if final then
+		bitten(c, c.tip("right"), 4)
+		dust(c, c.tip("right"), 4.5, 6)
 		if mouth then
 			-- lets go and is gone
 			after(c, 0.05, function()
-				mouth.wide, mouth.over = 50, true
+				mouth.over = true
 			end)
 		end
 	end
@@ -728,40 +1074,41 @@ end
 local PACK = { { -5.5, -1 }, { 5.5, -1.5 }, { -9.5, -5 }, { 9.5, -5.5 } }
 
 function felyn.howl(c: Context)
-	local mouth = (c.cf * CFrame.new(0, 1.6, 0)).Position
+	local size = 1 + c.reach
+	-- the voice goes up out of the open throat and rolls the dust away from him
+	local mouth = c.cf * CFrame.new(0, 1.8, 0.3)
 	for i = 0, 2 do
 		after(c, i * 0.14, function()
-			local flat = CFrame.new(mouth) * CFrame.Angles(rad(8), 0, rad(-6 + 6 * i))
-			local ring = Fx.mesh("fx_ring", flat, Vector3.new(1, 2, 1), GOLD)
-			if ring then
-				ring.Transparency = 0.35
-				local wide = (4.6 + 1.2 * i) * (1 + c.reach)
-				Fx.morph(ring, "fx_ring", flat, Vector3.new(wide, 0.6, wide), 0.5)
-			end
+			local flat = mouth * CFrame.new(0, i * 0.7, 0) * CFrame.Angles(rad(10), 0, rad(-6 + 6 * i))
+			Fx.halo(flat, (3.4 + 1.1 * i) * size, 0.55, GOLD, 0.42, 0.2)
+			dust(c, c.floor, (5 + 1.5 * i) * size, 6)
 		end)
 	end
 	local count = if c.mine then 4 else 2
 	for i = 1, count do
 		after(c, 0.08 * i, function()
 			local spot = PACK[i]
-			local at = ground(c, 0) * CFrame.new(spot[1], 0, spot[2]) * CFrame.Angles(0, rad(spot[1] * 1.6), 0)
+			local at = ground(c) * CFrame.new(spot[1], 0, spot[2]) * CFrame.Angles(0, rad(spot[1] * 1.6), 0)
 			-- it rises out of the ground, leans back and howls along
 			beast(c, function(x)
 				local rise = math.min(1, x / 0.25)
 				return at * CFrame.new(0, -1.6 * (1 - rise), 0) * CFrame.Angles(rad(16 * rise), 0, 0)
 			end, 0.72, 0.62 - 0.06 * i, 0)
-			dust(c, at.Position, 3, 1.6)
+			dust(c, at.Position, 2.8, 4)
 		end)
 	end
 end
 
 function felyn.run(c: Context)
-	dust(c, c.floor, 8, 2.2)
+	for _, toe in TOES do
+		dust(c, c.cf * toe, 3.6, 4)
+	end
+	clods(c, c.cf * Vector3.new(0, 0, 2), 5, 2.6, 2.2, 0.45)
 	local count = if c.mine then 4 else 2
 	for i = 1, count do
 		local spot = PACK[i]
 		after(c, (i - 1) * 0.045, function()
-			local from = ground(c, 0) * CFrame.new(spot[1], 0, spot[2])
+			local from = ground(c) * CFrame.new(spot[1], 0, spot[2])
 			-- the lanes draw together towards the prey
 			beast(c, function(x)
 				local place = from * CFrame.new(-spot[1] * 0.55 * x, 0, -24 * (1 + c.reach) * x)
@@ -772,24 +1119,23 @@ function felyn.run(c: Context)
 end
 
 function felyn.chase(c: Context)
-	local reach = 1 + c.reach
-	local at = chest(c)
+	local wild: Rake = { lines = 4, gap = 0.65, width = 0.52, out = 1, hold = 0.08 }
 	if c.index == 1 then
-		paw(c, at * CFrame.new(-0.8, 0, -1.6), 6.4 * reach, 6, 1, { lines = 4, gap = 0.55 })
+		chips(c, claws(c, "right", 2, 3, wild), 9, 38, 22)
+		bitten(c, c.tip("right"), 3.4)
 	elseif c.index == 2 then
-		paw(c, at * CFrame.new(0.8, 1, -1.6), 6.6 * reach, -58, -1, { lines = 4, gap = 0.55 })
+		chips(c, claws(c, "left", 2.5, 3, wild), 9, 38, 22)
+		bitten(c, c.tip("left"), 3.4)
 	else
-		-- right to left past the front, open towards the camera
-		for i = 1, 2 do
-			after(c, (i - 1) * 0.035, function()
-				local turned = at * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, rad(-70 + 70 * i), 0)
-				paw(c, turned, 6.6 * reach, 5, 1, { gap = 0.5, slivers = 4 })
-			end)
-		end
+		-- the whirl: the right paw goes past the front, the left one comes round after it
+		chips(c, claws(c, "right", 2.8, 2.2, wild), 7, 38, 22)
+		chips(c, claws(c, "left", -1.8, 5, wild), 7, 38, 22)
+		bitten(c, c.tip("right"), 3.4)
+		dust(c, c.floor, 5.5, 8)
 	end
 	-- and one of the pack crosses from the other side
 	local side = if c.index == 2 then 1 else -1
-	local from = ground(c, 0) * CFrame.new(side * 9, 0, -8.5 * reach) * CFrame.Angles(0, rad(side * 90), 0)
+	local from = ground(c) * CFrame.new(side * 9, 0, -8.5 * (1 + c.reach)) * CFrame.Angles(0, rad(side * 90), 0)
 	beast(c, function(x)
 		return from * CFrame.new(0, 0, -17 * x)
 	end, 0.8, 0.4, 1)
@@ -797,7 +1143,7 @@ end
 
 -- the pack springs in from the rim while he falls
 function felyn.converge(c: Context)
-	local middle = ground(c, 0) * CFrame.new(0, 0, -9)
+	local middle = ground(c) * CFrame.new(0, 0, -9)
 	local ways = if c.mine then { 60, 120, -60, -120, 180 } else { 75, -75, 180 }
 	for i, way in ways do
 		after(c, i * 0.012, function()
@@ -810,37 +1156,34 @@ function felyn.converge(c: Context)
 end
 
 function felyn.kill(c: Context)
-	local reach = 1 + c.reach
-	local floor = ground(c, 0) * CFrame.new(0, 0, -5)
-	-- his own paw first, then the paw of the pack from the other side
-	paw(c, chest(c) * CFrame.new(1.8, 0.8, -1.8), 8.4 * reach, 78, 1, { gap = 0.8, slivers = 8, hold = 0.12 })
-	after(c, 0.05, function()
-		paw(c, chest(c) * CFrame.new(-2, 1, -2.4), 7.6 * reach, -62, -1, { gap = 0.7, slivers = 6, hold = 0.1 })
+	local size = 1 + c.reach
+	-- his right paw comes down out of the sky, and the paw of the pack next to it from the other side
+	claws(c, "right", 2, 1.8, { lines = 4, aside = 1.3, gap = 0.85, width = 0.72, out = 1.2, hold = 0.12 })
+	after(c, 0.035, function()
+		local at = c.cf * CFrame.new(-3.6 * size, 0.8, -7 * size) * CFrame.Angles(0, 0, rad(-24))
+		scar(at, 7.4 * size, { width = 0.75, gap = 1, time = 0.36, hold = 0.11, plain = not c.mine })
 	end)
-	gash(chest(c) * CFrame.new(0, 1.6, -6), 1.8, 10, 0.35, 0.1)
-	Fx.shock(floor.Position, 12 * reach, AMBER, 0.45)
+	local tip = c.tip("right")
+	bitten(c, tip, 7)
+	-- the claws are in the ground two frames after the hit
+	after(c, 0.03, function()
+		local floor = CFrame.new(settle(c, tip)) * c.cf.Rotation
+		worn(c, floor.Position, 10 * size)
+		clods(c, floor.Position, 10, 6.5, 5, 0.9)
+		chips(c, floor * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(70), 0, 0), 20, 58, 50, 1.3)
+	end)
 	-- the ground is torn open away from him, one paw mark after the other
+	local long = 8.5 * size
 	for i, way in { 0, 38, -38, 78, -78 } do
 		after(c, 0.03 * i, function()
-			local along = floor * CFrame.Angles(0, rad(way), 0) * CFrame.new(0, 0, -6 * reach)
-			furrows(settle(c, along), 8 * reach, 0.85, 0.6)
+			local out = CFrame.new(tip) * c.cf.Rotation * CFrame.Angles(0, rad(way + between(-5, 5)), 0)
+			local far = long * between(0.85, 1.1)
+			furrows(c, out * CFrame.new(0, 0, -1.2), far, 0.95, 0.8, 0.75)
 			if i <= 3 then
-				local spray = some(c, 4)
-				for _ = 1, spray do
-					local from = (along * CFrame.new(between(-1.2, 1.2), 0.2, between(-3, 3))).Position
-					sliver(
-						from,
-						from + along.LookVector * between(1, 3) + Vector3.new(0, between(3, 6), 0),
-						between(1, 2),
-						0.7,
-						if math.random() < 0.3 then CREAM else GOLD,
-						0.4
-					)
-				end
+				chips(c, out * CFrame.new(0, 0.4, -far * 0.6) * CFrame.Angles(rad(55), 0, 0), 6, 34, 26)
 			end
 		end)
 	end
-	dust(c, floor.Position, 14, 3.6)
 end
 
 return felyn
