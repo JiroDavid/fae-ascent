@@ -1489,6 +1489,13 @@ local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: numb
 			Enemy.apart(b, one.at.X, one.at.Z, dt)
 		end
 	end
+	if b.state == "chase" and not b.attack then
+		for _, other in mobs do
+			if math.abs(other.y - mob.y) < mob.data.height then
+				Enemy.elbow(b, other.brain, dt)
+			end
+		end
+	end
 	Enemy.keepIn(b)
 	local own = (mob.data :: any).fight
 	if own and own.fixed then

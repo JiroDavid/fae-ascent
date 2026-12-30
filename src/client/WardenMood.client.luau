@@ -3,8 +3,10 @@
 -- parts tagged "WardenFlame" (attribute Size), low mist in the "WardenMist" boxes (attribute Color) and a few leaves
 -- falling in the "WardenLeaves" boxes. Mist and leaves are off at Graphics Low; flames stay, they are the practical lights' source
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
+local DayCycle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Rules.DayCycle)
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local LookZones = require(script.Parent:WaitForChild("LookZones"))
 
@@ -13,6 +15,16 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 -- our own single leaf and ember (Data/BossFx.TEXTURES), white and grey on alpha
 local LEAF = "rbxassetid://79466350653366"
 local EMBER = "rbxassetid://104281435410746"
+
+-- fires that light a whole place, brighter the darker it is
+local far: { PointLight } = {}
+local function burn()
+	local bright = 0.5 + 1.7 * DayCycle.nightness(Lighting.ClockTime)
+	for _, light in far do
+		light.Brightness = bright
+	end
+end
+Lighting:GetPropertyChangedSignal("ClockTime"):Connect(burn)
 
 local extra: { [ParticleEmitter]: number } = {}
 
@@ -64,9 +76,16 @@ local function flame(part: BasePart)
 	-- a place that has no other light says how far its fires carry
 	local reach = part:GetAttribute("Reach")
 	light.Range = reach or 5 + size * 2
-	light.Brightness = if reach then 2.2 else 1.6
+	light.Brightness = 1.6
 	light.Shadows = false
 	light.Parent = part
+	if reach then
+		table.insert(far, light)
+		light.Destroying:Once(function()
+			table.remove(far, table.find(far, light))
+		end)
+		burn()
+	end
 end
 
 local function mist(part: BasePart)

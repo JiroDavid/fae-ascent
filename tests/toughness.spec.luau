@@ -139,4 +139,33 @@ return {
 			end
 		end
 	end,
+	["enemies who walk make room for one another, one that strikes keeps its place"] = function()
+		local pack = {}
+		for i = 1, 6 do
+			pack[i] = Enemy.new("oni", i, 0, 0, 0)
+			pack[i].state = "chase"
+		end
+		for _ = 1, 120 do
+			for _, b in pack do
+				for _, other in pack do
+					Enemy.elbow(b, other, FRAME)
+				end
+			end
+		end
+		for i, b in pack do
+			for j = i + 1, 6 do
+				local other = pack[j]
+				local far = math.sqrt((b.x - other.x) ^ 2 + (b.z - other.z) ^ 2)
+				assert(far > b.data.radius * 1.6, `{i} and {j} stand {far} from each other`)
+			end
+		end
+		local striker, walker = pack[1], pack[2]
+		striker.attack = "slam"
+		striker.x, striker.z, walker.x, walker.z = 0, 0, 0.5, 0
+		for _ = 1, 60 do
+			Enemy.elbow(striker, walker, FRAME)
+			Enemy.elbow(walker, striker, FRAME)
+		end
+		assert(striker.x == 0 and walker.x > striker.data.radius * 1.6, `the walker ends at {walker.x}`)
+	end,
 }

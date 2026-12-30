@@ -921,6 +921,30 @@ function Enemy.apart(b: Brain, x: number, z: number, dt: number)
 	b.fromZ += dz / far * step
 end
 
+-- two of them do not stand in one another. Only one that walks gives way: a blow keeps the place it was shown at
+Enemy.ELBOW = 9
+function Enemy.elbow(b: Brain, other: Brain, dt: number)
+	if b.state ~= "chase" or b.attack or b.data.boss or other.state == "dead" or other == b then
+		return
+	end
+	local dx, dz = b.x - other.x, b.z - other.z
+	local far = math.sqrt(dx * dx + dz * dz)
+	local short = (b.data.radius + other.data.radius) * 1.2 - far
+	if not (short > 0) then
+		return
+	end
+	if far < 0.05 then
+		-- exactly on top of each other: apart by their numbers, so they never choose the same way
+		local angle = b.id * 2.4
+		dx, dz, far = math.cos(angle), math.sin(angle), 1
+	end
+	-- both make half of the room when both can
+	local share = if other.state == "chase" and not other.attack and not other.data.boss then 0.5 else 1
+	local step = math.min(short * share, Enemy.ELBOW * dt)
+	b.x += dx / far * step
+	b.z += dz / far * step
+end
+
 local function away(b: Brain): number
 	return math.sqrt((b.x - b.homeX) ^ 2 + (b.z - b.homeZ) ^ 2)
 end
