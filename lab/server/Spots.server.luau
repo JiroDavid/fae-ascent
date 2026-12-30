@@ -72,6 +72,9 @@ end
 if SPOTS.thorn_golem_new then
 	SPOTS.thorn_golem_new.x, SPOTS.thorn_golem_new.z = 440, -200
 end
+if SPOTS.bramble_witch_new then
+	SPOTS.bramble_witch_new.x, SPOTS.bramble_witch_new.z, SPOTS.bramble_witch_new.colour = 300, -200, rgb(92, 116, 66)
+end
 -- the new slimes and the new oni, once they exist
 for kind, spot in
 	{
