@@ -99,7 +99,16 @@ local function play(how: any?): any
 				end,
 			},
 			NpcRigService = {
-				lab = function() end,
+				lab = function(id, at, _, _, folder)
+					t.built = (t.built or 0) + 1
+					t.stands = at
+					Engine.wait(0)
+					local model = Engine.instance("Model", id)
+					rawset(model, "Destroy", function(self)
+						self.Parent = nil
+					end)
+					model.Parent = folder
+				end,
 				position = function(id)
 					if how.empty or id == how.gone then
 						return nil
@@ -115,6 +124,9 @@ local function play(how: any?): any
 			},
 			Walls = {
 				floor = function(at)
+					if how.dais and ((at - TRAINER) * Vector3.new(1, 0, 1)).Magnitude < 32 then
+						return 60
+					end
 					return if how.sea and at.X > 1000 then nil else if at.X > 1000 then 50 else 173
 				end,
 				wet = function()
@@ -530,6 +542,26 @@ return {
 		t.finish(310)
 		t.safe()
 		assert(t.said("late") == 4 and t.profile.inventory[Training.PRIZE])
+	end,
+	["a trainer too far from the yard gets a stand-in for as long as he teaches"] = function()
+		for _, at in { 1, 30 } do
+			local t = play({ dais = true })
+			assert(t.go() and t.plan.double, "no stand-in")
+			Engine.wait(at)
+			local function there()
+				return t.server.workspace.children.TrainingPeople.children.hilda
+			end
+			assert(there() and t.built == 1)
+			local line = (t.stands.Position - t.plan.yard) * Vector3.new(1, 0, 1)
+			assert(math.abs(line.Magnitude - Training.BY) < 0.1 and line.Unit:Dot(t.plan.way) > 0.99)
+			assert(t.stands.LookVector:Dot(line.Unit) < -0.99, "he looks away")
+			t.server.send(t.player, "Training", "skip")
+			t.finish(25)
+			t.safe()
+			assert(not there(), "he is still there")
+		end
+		local near = play()
+		assert(near.go() and near.plan.double == nil)
 	end,
 	["he can skip it at any moment"] = function()
 		for _, at in { 0.2, 1, 9, 20, 60, 130, 200 } do

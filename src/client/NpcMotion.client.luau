@@ -224,6 +224,10 @@ watch("Townsfolk")
 if Features.Lab then
 	watch("LabNpcs")
 end
+if Features.TrainingMode then
+	-- the stand-ins of Services/TrainingService
+	watch("TrainingPeople")
+end
 
 local function startGesture(a: Actor, name: string?, now: number)
 	local g = name and (Manners.gestures :: any)[name]

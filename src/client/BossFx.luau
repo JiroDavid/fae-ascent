@@ -860,7 +860,7 @@ end
 -- the ink stroke of a heavy blow, turned the way the limb was going. The picture's heavy end goes down on the screen
 local function slash(body: Body, attack: BossFxData.Attack?)
 	local picture = texture("slash_arc")
-	if not picture or body.spec.weight < 0.7 or (attack and attack.still) then
+	if not picture or (body.spec.weight < 0.7 and not body.spec.shadow) or (attack and attack.still) then
 		return
 	end
 	local best: Limb? = nil
@@ -876,7 +876,12 @@ local function slash(body: Body, attack: BossFxData.Attack?)
 	local way = workspace.CurrentCamera.CFrame:VectorToObjectSpace(best.way)
 	local turn = math.deg(math.atan2(-way.Y, way.X)) - 90
 	local colour = rgb(body.spec.palette[body.spec.trail])
-	burst(body, "slash", tip(body, attack), colour, 1, 9 * body.spec.weight, 0.18, 0, picture, turn)
+	local size = 9 * body.spec.weight
+	if body.spec.shadow then
+		-- his sword is too fast for the ribbon alone: a dark crescent along the plane of the swing
+		colour, size = Color3.fromRGB(34, 28, 66), 8
+	end
+	burst(body, "slash", tip(body, attack), colour, 1, size, 0.18, 0, picture, turn)
 end
 
 -- which way along the floor the strike was going
@@ -1007,12 +1012,15 @@ local function ribbon(body: Body, l: Limb): BladeTrail.Ribbon
 	if body.spec.weight <= 0.3 then
 		lanes = { { at = 0.94, wide = 0.05, clear = 0.45, tone = 0, glow = 0.2, colour = main } }
 	end
-	-- the black tide: an ink core with a cold blue violet edge at the point
-	if body.black then
+	-- Aurel: a slash over the outer third, an ink core with a thin cold blue violet rim, no white. The second phase
+	-- cuts a little broader
+	if body.spec.shadow then
+		local wide = if body.black then 0.26 else 0.2
 		lanes = {
-			{ at = 0.72, wide = 0.42, clear = 0.1, tone = 0, glow = 0, colour = Color3.fromRGB(10, 12, 26) },
-			{ at = 0.97, wide = 0.1, clear = 0.2, tone = 0, glow = 0.5, colour = Color3.fromRGB(122, 108, 196) },
+			{ at = 0.8, wide = wide, clear = 0.12, tone = 0, glow = 0, colour = Color3.fromRGB(10, 12, 26) },
+			{ at = 0.97, wide = 0.05, clear = 0.25, tone = 0, glow = 0.35, colour = Color3.fromRGB(122, 108, 196) },
 		}
+		main = Color3.fromRGB(122, 108, 196)
 	end
 	local made = BladeTrail.custom(l.part, lanes, main)
 	l.ribbon, l.foot, l.point = made, nil, nil

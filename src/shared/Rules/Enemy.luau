@@ -1125,6 +1125,17 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		become(b, "guard", now, duel.guard.up)
 		return
 	end
+	local keeps = b.data.keeps
+	if b.data.boss and keeps then
+		-- afloat: she drifts round the player the whole time, out when he comes near, in when he leaves
+		local way = if (b.id + now // 5) % 2 == 0 then 1 else -1
+		local far = math.max(distance, 0.01)
+		local ring = (keeps + b.data.hold) / 2 + 1
+		local out = math.clamp((distance - ring) / 3, -1.4, 1.4)
+		local vx, vz = (-dz * way + dx * out) / far, (dx * way + dz * out) / far
+		go(b, vx, vz, b.data.walk * (if distance < keeps then 1.4 else 1), s, dt, toward)
+		return
+	end
 	local row = (b.data :: any).fight
 	if row then
 		b.memory = b.memory or BossFight.memory()
@@ -1148,8 +1159,8 @@ local function hunt(b: Brain, s: Sense, now: number, dt: number)
 		local hold = b.data.hold
 		if distance > hold + 1 then
 			go(b, dx, dz, if distance > hold + 14 then b.data.run else b.data.walk, s, dt)
-		elseif distance < (b.data.keeps or if hold > 12 then hold * 0.4 else 0) then
-			go(b, -dx, -dz, b.data.walk * (if b.data.keeps then 1.4 else 1), s, dt, toward)
+		elseif distance < hold * 0.4 and hold > 12 then
+			go(b, -dx, -dz, b.data.walk, s, dt, toward)
 		else
 			local way = if (b.id + now // 4) % 2 == 0 then 1 else -1
 			stalk(b, s, dx, dz, way, 65, b.data.walk * 0.7, now, dt)

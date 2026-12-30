@@ -270,6 +270,11 @@ local CREATURES: { [string]: Creature } = {
 		contact = HAMMER,
 		attacks = {
 			anvil = { heat = true },
+			leap = {
+				heat = true,
+				release = { dust(8, 3, "feet"), sparks(8, "glow", "ChimneyL", 14) },
+				hit = { sparks(16, "glow", "floor", 26), dust(12, 4), crack(6) },
+			},
 			beats = { heat = true },
 			rush = { parts = { "UpperTorso" }, release = { dust(8, 3, "feet"), sparks(10, "glow", "ChimneyL", 16) } },
 			ring = { heat = true, hit = { sparks(16, "glow", "floor", 26), dust(12, 4), crack(5) } },
@@ -315,6 +320,7 @@ local CREATURES: { [string]: Creature } = {
 		glow = { parts = { "HammerHot" }, colour = "glow", cooling = 1.4 },
 	},
 	slagback = {
+		weighty = "too",
 		boss = true,
 		palette = { dust = GREY, accent = ORANGE, glow = EMBER, dark = IRON, stone = DARKSTONE },
 		body = "Chest",
@@ -530,6 +536,7 @@ local CREATURES: { [string]: Creature } = {
 		death = {},
 	},
 	silk_matron = {
+		weighty = "too",
 		boss = true,
 		palette = { dust = PALE, accent = GOLD, silk = PALE, wood = TIMBER, dark = IRON, eye = GOLD },
 		body = "Thorax",
@@ -567,6 +574,9 @@ local CREATURES: { [string]: Creature } = {
 				parts = { "Thorax" },
 				hit = { dust(18, 6, "feet"), crack(6, "feet"), sparks(16, "dust", "body", 16) },
 			},
+			rush = {},
+			pounce = { hit = { dust(18, 6, "feet"), crack(6, "feet"), sparks(16, "dust", "body", 16) } },
+			drop = { hit = { dust(18, 7, "feet"), crack(7, "feet"), sparks(20, "dust", "body", 18) } },
 		},
 		marks = {
 			step = { dust(2, 2, "feet") },
@@ -899,8 +909,14 @@ ORDINARY.mire_slime = ordinary("Body", "Lantern", { dust = TIMBER, gel = MOSS, d
 	slam = { still = true, hit = { ring(10, "gel", "feet"), crack(4, "feet"), chips(12, "drop", "gel", 16, "feet") } },
 	spit = { still = true, release = { chips(8, "drop", "gel", 12, "front") } },
 })
+ORDINARY.mire_slime.weighty = "too"
 ORDINARY.mire_slime_big = ORDINARY.mire_slime
-ORDINARY.wendigo_new = ORDINARY.wendigo
+ORDINARY.wendigo_new = table.clone(ORDINARY.wendigo)
+ORDINARY.wendigo_new.attacks = table.clone(ORDINARY.wendigo.attacks)
+ORDINARY.wendigo_new.attacks.stalk =
+	{ parts = { "RightHand", "LeftHand" }, hit = { dust(8, 3, "floor"), chips(8, "splinter", "turf", 16, "tip") } }
+ORDINARY.wendigo.weighty = "too"
+ORDINARY.wendigo_new.weighty = "too"
 ORDINARY.cloister_oni = ordinary(
 	"Chest",
 	"Club",

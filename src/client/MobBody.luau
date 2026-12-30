@@ -300,6 +300,9 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 			if spec.material then
 				part.Material = (Enum.Material :: any)[spec.material]
 			end
+			if spec.clear then
+				part.Transparency = spec.clear
+			end
 			if spec.unseen then
 				part.Transparency, part.CastShadow = 1, false
 			end

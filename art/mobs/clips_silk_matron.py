@@ -620,9 +620,10 @@ def turning(sign, seconds):
         out = dict(root=(.15 * sign * wave(u, 1), 0, -.1 + .07 * wave(u, 4)), thorax=(3, 3 * wave(u, 1), 14 * sign), neck=(-1, 0, 9 * sign),
                    head=(-2, -5 * sign, 10 * sign), body2=(0, 0, -2.5 * sign), body3=(0, 1.5 * sign, -4 * sign + wave(u, 2)),
                    body4=(0, 2 * sign, -5 * sign + 1.5 * wave(u, 2, .2)), sac=(2 * wave(u, 2), 0, -8 * sign + 3 * wave(u, 2, .4)))
-        for name, off in GAIT.items():
+        for name in GAIT:
+            off = .5 if name in ("foreR", "midL", "hindR") else 0.0
             front = name.startswith("fore")
-            duty = .70 if front else .76
+            duty = .60
             x, y, z = LEGS[name]["tip"]
             p = (u + off) % 1
             half = arc * duty / 2
@@ -1143,15 +1144,135 @@ def roar():
     return c
 
 
+def airborne(c, keys, tuck=1.0):
+    """The server carries her here (Data/BossFights): keys are (seconds, height, ease) of the whole of her off the floor."""
+    was = c.value
+
+    def value(name, f):
+        got = was(name, f)
+        t, h = f / 60, 0.0
+        for a, b in zip(keys, keys[1:]):
+            if a[0] <= t <= b[0]:
+                h = a[1] + (b[1] - a[1]) * EASE[b[2]]((t - a[0]) / (b[0] - a[0]))
+        if h <= 0:
+            return got
+        if name == "root":
+            return (got[0], got[1], got[2] + h)
+        if name in LEGNAMES:
+            k = min(1.0, h / 4) * tuck
+            return (got[0] * (1 - .25 * k), got[1] * (1 - .15 * k), got[2] + h) + tuple(got[3:])
+        return got
+    c.value = value
+    return c
+
+
+def scuttle(c, t0, t1, hz=3.5, long=7.0):
+    """Eight legs as fast as they go, from t0 to t1, over whatever the clip has them doing."""
+    was = c.value
+
+    def value(name, f):
+        got = was(name, f)
+        t = f / 60
+        if name not in GAIT or not t0 < t < t1:
+            return got
+        w = min(1.0, (t - t0) / .12, (t1 - t) / .2)
+        to = stride_of(name, (t - t0) * hz + GAIT[name], long, .6, 3.4)
+        return tuple(a + (b - a) * w for a, b in zip(got, to))
+    c.value = value
+    return c
+
+
+REARED = dict(root=(0, .9, 0), thorax=(-22, 0, 0), neck=(-6, 0, 0), head=(28, 0, 0), wingL=(0, -60, 12), wingR=(0, 60, -12), body3=(5, 0, 0), sac=(10, 0, 0))
+LOW = dict(root=(0, -.6, -2.0), thorax=(10, 0, 0), neck=(-4, 0, 0), head=(-12, 0, 0), wingL=(0, 22, 0), wingR=(0, -22, 0), body3=(-3, 0, 0), sac=(-8, 0, 0))
+LEVEL = {n: (0, 0, 0) for n in ("root", "thorax", "neck", "head", "wingL", "wingR", "body3", "sac")}
+OPEN = dict(pole=(.4, 0, 1), blade=(.55, -.45, .7))
+
+
+def both(c, t, ease, out_, ahead, up, **more):
+    for name in ("foreL", "foreR"):
+        c.k(t, ease, **{name: spread(name, out_, ahead, up, **more)})
+
+
+def rush():
+    c = Clip("attack_rush", 3.4)
+    both(c, .06, "linear", 5.9, -11.2, 0)
+    # reared with both blades raised high: this is the warning
+    up = dict(REARED, root=(0, 2.0, 1.2), thorax=(-34, 0, 0), head=(36, 0, 0))
+    c.k(.55, "out", **up)
+    c.k(1.0, "linear", **up)
+    for name, s_ in (("foreL", 1), ("foreR", -1)):
+        aloft = dict(pole=(s_, .3, -.1), blade=(.3 * s_, -.12, 1.0))
+        c.k(.55, "out", **{name: foot(name, 10.0 * s_, -5.0, 20.0, **aloft)})
+        c.k(1.0, "linear", **{name: foot(name, 10.4 * s_, -4.4, 22.0, **aloft)})
+    c.k(1.14, "snap", **LOW)
+    c.k(1.9, "linear", **LOW)
+    both(c, 1.14, "snap", 6.4, -15.0, 3.0)
+    both(c, 1.9, "linear", 6.4, -15.0, 3.0)
+    c.k(2.3, "out", root=(0, 1.0, -1.2), thorax=(-10, 0, 0), head=(14, 0, 0), sac=(9, 0, 8))
+    both(c, 2.25, "out", 6.6, -12.4, .25)
+    c.k(2.7, "inout", **LEVEL)
+    c.mark("glint", .55).mark("release", 1.0).mark("trail_on", 1.1).mark("trail_off", 2.0).mark("recover", 2.3)
+    recover(c, 2.7, 3.4, gap=.16)
+    return scuttle(c, 1.0, 2.3)
+
+
+def pounce():
+    c = Clip("attack_pounce", 3.2)
+    both(c, .06, "linear", 5.9, -11.2, 0)
+    crouch = dict(LOW, root=(0, 1.2, -2.6), head=(8, 0, 0), sac=(14, 0, 0))
+    c.k(.6, "out", **crouch)
+    c.k(.9, "linear", **crouch)
+    # low, and the blades drawn out wide: that is the warning
+    for name, s_ in (("foreL", 1), ("foreR", -1)):
+        aloft = dict(pole=(s_, .3, -.1), blade=(.6 * s_, -.12, 1.0))
+        c.k(.6, "out", **{name: foot(name, 11.0 * s_, -7.0, 13.0, **aloft)})
+        c.k(.9, "linear", **{name: foot(name, 11.4 * s_, -6.6, 14.0, **aloft)})
+    c.k(1.2, "snap", **REARED)
+    both(c, 1.2, "snap", 10.6, -9.0, 8.0, **OPEN)
+    c.k(1.55, "in", **LOW)
+    both(c, 1.6, "strike", 3.4, -15.5, .25, pole=(1.5, .1, .5), blade=(0, -.75, -.66))
+    c.k(1.72, "out", root=(0, -.6, -2.6), thorax=(22, 0, 0), sac=(-12, 0, 0))
+    c.k(2.3, "linear", root=(0, -.5, -2.3), thorax=(20, 0, 0), sac=(-4, 0, 0))
+    both(c, 2.3, "linear", 3.4, -15.5, .25, pole=(1.5, .1, .5), blade=(0, -.75, -.66))
+    c.k(2.6, "inout", **LEVEL)
+    c.mark("glint", .5).mark("release", .9).mark("hit1", 1.6).mark("thud1", 1.6).mark("recover", 2.3)
+    recover(c, 2.6, 3.2, gap=.14)
+    return airborne(c, ((.9, 0, "linear"), (1.22, 11, "out"), (1.57, 0, "in")))
+
+
+def drop():
+    c = Clip("attack_drop", 4.0)
+    both(c, .06, "linear", 5.9, -11.2, 0)
+    # she gathers, and goes up her own thread out of reach
+    c.k(.6, "out", **dict(LOW, root=(0, .4, -2.4)))
+    c.k(.9, "linear", **dict(LOW, root=(0, .4, -2.4)))
+    hung = dict(root=(0, 0, 0), thorax=(18, 0, 0), neck=(10, 0, 0), head=(20, 0, 0), sac=(16, 0, 0), body3=(8, 0, 0), wingL=(0, 30, 0), wingR=(0, -30, 0))
+    c.k(1.4, "inout", **hung)
+    c.k(1.95, "linear", **hung)
+    both(c, 1.4, "inout", 5.0, -6.0, 4.0)
+    c.k(2.2, "in", **dict(LOW, root=(0, -.3, -3.0), thorax=(16, 0, 0)))
+    both(c, 2.2, "strike", 10.5, -13.0, .25)
+    c.k(2.34, "out", root=(0, 0, -1.6), sac=(14, 0, 0))
+    c.k(3.0, "linear", root=(0, -.3, -2.4), thorax=(14, 0, 0), sac=(-6, 0, 0))
+    both(c, 3.0, "linear", 10.5, -13.0, .25)
+    c.k(3.3, "inout", **LEVEL)
+    c.mark("glint", .5).mark("release", 1.6).mark("hit1", 2.2).mark("thud1", 2.2).mark("recover", 3.0)
+    recover(c, 3.3, 4.0, gap=.14)
+    return airborne(c, ((.9, 0, "linear"), (1.4, 30, "inout"), (1.95, 31, "linear"), (2.2, 0, "in")))
+
+
 def all_clips():
     walk = Clip("walk", 3.6, fn=drag(1, 6.0), loop=True)
     back = Clip("walk_back", 4.0, fn=drag(-1, 4.4), loop=True)
     walk.marks = {"step1": round(walk.length * .42), "step2": round(walk.length * .92), "stride": 6.0}
+    run = Clip("run", .9, fn=drag(1, 7.5), loop=True)
+    run.marks = {"step1": round(run.length * .42), "step2": round(run.length * .92), "stride": 7.5}
     back.marks = {"step1": round(back.length * .4), "step2": round(back.length * .9), "stride": 4.4}
-    lefts = Clip("turn_left", 2.4, fn=turning(-1, 2.4), loop=True)
-    rights = Clip("turn_right", 2.4, fn=turning(1, 2.4), loop=True)
-    return [Clip("idle", 8.0, fn=idle_fn, loop=True), Clip("sleep", 6.0, fn=sleep_fn, loop=True), wake(), roar(), walk, back, lefts, rights, notice(), stab(), feint(), silk(), dust(), eggs(), shriek(),
-            roll(), flinch(), kneel(), rise(), Clip("pinned", 1.6, fn=pinned_fn, loop=True), phase2(), phase3(), roar2(), roar3(),
+    lefts = Clip("turn_left", 1.2, fn=turning(-1, 1.2), loop=True)
+    rights = Clip("turn_right", 1.2, fn=turning(1, 1.2), loop=True)
+    return [Clip("idle", 8.0, fn=idle_fn, loop=True), Clip("sleep", 6.0, fn=sleep_fn, loop=True), wake(), roar(), walk, run, back, lefts, rights, notice(), airborne(stab(), ((.56, 0, "linear"), (.65, 1.0, "out"), (.74, 0, "in")), .5),
+            airborne(feint(), ((1.04, 0, "linear"), (1.13, 1.0, "out"), (1.24, 0, "in")), .5), rush(), pounce(), drop(), silk(), dust(), eggs(), shriek(),
+            airborne(roll(), ((1.0, 0, "linear"), (1.13, 2.0, "out"), (1.27, 0, "in")), .6), flinch(), kneel(), rise(), Clip("pinned", 1.6, fn=pinned_fn, loop=True), phase2(), phase3(), roar2(), roar3(),
             death("death", .9, False), death("death_full", 5.0, True)]
 
 

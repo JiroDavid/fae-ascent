@@ -33,7 +33,6 @@ type Body = {
 	folder: Model,
 	streams: { Stream },
 	holders: { Instance },
-	trails: { Trail },
 	pool: BasePart?,
 	rim: BasePart?,
 	floor: number,
@@ -364,7 +363,6 @@ local function dress(m: any): Body
 		folder = m.body.folder,
 		streams = {},
 		holders = {},
-		trails = {},
 		pool = nil,
 		rim = nil,
 		floor = m.floor,
@@ -411,34 +409,6 @@ local function dress(m: any): Body
 		stream(body, part, 3, 8, function(e)
 			flame(e, 0.55 * scale, true)
 		end).striking = 16
-		-- the cut he leaves in the air: an ink band over most of the blade and a violet edge at the point
-		local long = part.Size.Z / 2
-		local hand = pieces.RightHand and pieces.RightHand.part.Position or part.Position
-		local plus, minus = part.CFrame * Vector3.new(0, 0, long), part.CFrame * Vector3.new(0, 0, -long)
-		local way = if (plus - hand).Magnitude > (minus - hand).Magnitude then 1 else -1
-		for i, look in
-			{
-				{ from = -0.5, to = 1, colour = INK, clear = 0.05, glow = 0 },
-				{ from = 0.8, to = 1.25, colour = VIOLET, clear = 0.15, glow = 0.7 },
-			}
-		do
-			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-			a.Position = Vector3.new(0, 0, way * long * look.from)
-			b.Position = Vector3.new(0, 0, way * long * look.to)
-			a.Parent, b.Parent = part, part
-			local trail = Instance.new("Trail")
-			trail.Name = if i == 1 then "Ink" else "Edge"
-			trail.Attachment0, trail.Attachment1 = a, b
-			trail.Color = ColorSequence.new(look.colour)
-			trail.Transparency = NumberSequence.new(look.clear, 1)
-			trail.LightEmission, trail.LightInfluence = look.glow, 0
-			trail.MinLength, trail.Enabled = 0.05, false
-			trail.Parent = part
-			table.insert(body.trails, trail)
-			table.insert(body.holders, a)
-			table.insert(body.holders, b)
-			table.insert(body.holders, trail)
-		end
 	end
 	local at = Vector3.new(root.X, m.floor + 0.06, root.Z)
 	local pool, decal = disc(at, 1, poolPicture(), INK, 1)
@@ -681,10 +651,6 @@ function ShadowFx.step(m: any, spent: { BossFxRules.Spent }, fresh: boolean, fro
 		s.e.Rate = rate
 		s.e.Enabled = not off and rate > 0
 		live += if s.e.Enabled then rate * 0.6 else 0
-	end
-	for _, trail in b.trails do
-		trail.Lifetime = if second then 0.45 else 0.3
-		trail.Enabled = striking and not off
 	end
 	-- what clings to him takes its share of the particles of the creature, the bursts get the rest
 	if live > 0 and os.clock() >= b.reserved then

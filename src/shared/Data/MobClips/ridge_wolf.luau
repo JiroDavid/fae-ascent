@@ -355,7 +355,7 @@ local clips: { [string]: any } = {
 	walk = {
 		length = 0.6667,
 		fps = 60,
-		marks = { stride = 3.7 },
+		marks = { stride = 4.625 },
 		joints = {
 			Head = "#&W-P#P##.VPP#P##BT3P#P##JSsP#P##RT6P#P##gVSP#P##oW.P#P##{VrP#P#$4TTP#P#$@SsP#P#$LTWP#P#$aVuP#P#$mW-P#P#",
 			Jaw = "#&L`P#P#",
@@ -382,7 +382,7 @@ local clips: { [string]: any } = {
 	run = {
 		length = 0.5,
 		fps = 60,
-		marks = { stride = 10.0 },
+		marks = { stride = 12.5 },
 		joints = {
 			Head = "#&W^P#P##VV^P#P#$0WcP#P#$DW^P#P#",
 			Jaw = "#&EjP#P##.G/P#P##FL>P#P##NMFP#P##VMjP#P##_MFP#P##gL>P#P#$$G/P#P#$0E@P#P#$8DyP#P#$DEjP#P#",
@@ -409,7 +409,7 @@ local clips: { [string]: any } = {
 	walk_left = {
 		length = 0.6,
 		fps = 60,
-		marks = { stride = 2.6 },
+		marks = { stride = 3.25 },
 		joints = {
 			Head = "#&X[KbSn#2W4KhSg#:W#KiSf#BWUKfSi#RYaK^Ss#ZZ8K[Sv#cZ'K]Su#wWUKfSi$$W#KiSf$,W4KhSg$@YaK^Ss$HZ8K[Sv$PZ'K]Su$]X[KbSn",
 			Jaw = same[1],
@@ -436,7 +436,7 @@ local clips: { [string]: any } = {
 	walk_right = {
 		length = 0.6,
 		fps = 60,
-		marks = { stride = 2.6 },
+		marks = { stride = 3.25 },
 		joints = {
 			Head = "#&X[T>L2#2W4T8L9#:W#T7L:#BWUT:L7#RYaTBL-#ZZ8TDL*#cZ'TCL+#wWUT:L7$$W#T7L:$,W4T8L9$@YaTBL-$HZ8TDL*$PZ'TCL+$]X[T>L2",
 			Jaw = same[1],

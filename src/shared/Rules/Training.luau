@@ -90,6 +90,8 @@ export type Spot = { x: number, y: number, z: number }
 Training.WIDE = { 10, 7, 5 }
 -- studs from the trainer to the middle of the yard. At the first one he sees all of him, the others are the next best
 Training.NEAR = { 10, 11, 9 }
+-- a trainer further from the yard than this is not with him: somebody who looks the same stands so far from it then
+Training.LONELY, Training.BY = 18, 11
 local RINGS = { 13, 16, 20, 26, 33, 41 }
 local WAYS = 24
 -- the floor of the yard may differ this much from its middle, and that from where the trainer stands
@@ -163,6 +165,11 @@ function Training.spot(world: World, points: { Point }): Spot?
 		end
 	end
 	return nil
+end
+
+-- where that one stands, rather on this side of the yard
+function Training.stand(world: World, yard: Spot, toward: { x: number, z: number }): Spot?
+	return round(world, { at = yard, on = true, look = toward }, Training.BY, 2, true)
 end
 
 return Training

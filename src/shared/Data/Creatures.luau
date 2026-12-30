@@ -341,6 +341,18 @@ local Creatures: { [string]: Creature } = {
 			glow = 89819757929547,
 		},
 	},
+	mire_slime_v2 = {
+		name = "Mire Slime",
+		stand = 1.3,
+		model = 135321738952904,
+		maps = {
+			color = 122312455608166,
+			normal = 131178499820087,
+			roughness = 91422105439537,
+			metalness = 96076411045314,
+			glow = 91172371375222,
+		},
+	},
 	ridge_wolf = {
 		name = "Ridge Wolf",
 		stand = 2.3,

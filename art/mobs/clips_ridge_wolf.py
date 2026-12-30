@@ -253,6 +253,10 @@ def add(m):
     c.key(30, "inout", **base)
 
 
+# the rig's scale in Data/MobRigs/ridge_wolf.luau
+BIG = 1.25
+
+
 def build():
     """The rig card, the skeleton and the clips as the game stores them."""
     with open(os.path.join(HERE, "..", "out", "creatures", KIND, KIND + ".rig.json")) as f:
@@ -273,7 +277,7 @@ def build():
     for c in clips:
         marks = dict((n, f) for n, f in c.marks.items() if n != "stride")
         if hasattr(c, "stride"):
-            marks["stride"] = round(c.stride * card["scale"], 3)
+            marks["stride"] = round(c.stride * card["scale"] * BIG, 3)
         frames = reach(c)
         for miss in c.miss:
             for v in miss.values():

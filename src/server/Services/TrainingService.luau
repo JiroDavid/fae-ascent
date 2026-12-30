@@ -50,6 +50,8 @@ export type Plan = {
 	way: Vector3,
 	-- where he stood before, on the floor
 	from: Vector3,
+	-- where the stand-in is put when the trainer himself is too far away
+	double: Vector3?,
 	lab: boolean,
 }
 type Ending = "learned" | "skipped" | "fell" | "walked off" | "left"
@@ -76,6 +78,9 @@ local visits: { [Player]: Visit } = {}
 local requests: { [Player]: { number } } = {}
 -- the yard of a race stays where it is
 local yards: { [string]: Vector3 } = {}
+-- how many are taught by each stand-in right now
+local PEOPLE = "TrainingPeople"
+local doubles: { [string]: number } = {}
 
 local function body(player: Player): (Model?, BasePart?, Humanoid?)
 	local char = player.Character
@@ -139,6 +144,63 @@ local function yardOf(race: string, data: Trainings.Training, trainer: Vector3):
 	return yards[race]
 end
 
+local function doubleOf(yard: Vector3, trainer: Vector3): Vector3?
+	local line = (trainer - yard) * FLAT
+	if line.Magnitude <= Training.LONELY then
+		return nil
+	end
+	local spot = Training.stand(world, { x = yard.X, y = yard.Y, z = yard.Z }, { x = line.X, z = line.Z })
+	return if spot then Vector3.new(spot.x, spot.y, spot.z) else nil
+end
+
+local function clearDouble(id: string)
+	local folder = workspace:FindFirstChild(PEOPLE)
+	local model = folder and folder:FindFirstChild(id)
+	while model do
+		model:Destroy()
+		model = (folder :: Instance):FindFirstChild(id)
+	end
+end
+
+-- the same person once more, for as long as somebody is taught there. The real one stays at his post
+local function callDouble(plan: Plan)
+	local id, at = plan.data.trainer, plan.double
+	local folder = workspace:FindFirstChild(PEOPLE)
+	if not at or not folder then
+		return
+	end
+	doubles[id] = (doubles[id] or 0) + 1
+	if doubles[id] > 1 then
+		return
+	end
+	task.spawn(function()
+		local face = Vector3.new(plan.yard.X, at.Y, plan.yard.Z)
+		local ok, problem = pcall(NpcRigService.lab, id, CFrame.lookAt(at, face), "stand", "trainer", folder)
+		if not ok then
+			warn(`TrainingService: {problem}`)
+		end
+		local model = folder:FindFirstChild(id)
+		local prompt = model and model:FindFirstChild("TalkPrompt", true)
+		if prompt then
+			prompt:Destroy()
+		end
+		-- building takes a moment, everybody may have left meanwhile
+		if doubles[id] == 0 then
+			clearDouble(id)
+		end
+	end)
+end
+
+local function dropDouble(plan: Plan)
+	local id = plan.data.trainer
+	if plan.double and doubles[id] then
+		doubles[id] = math.max(doubles[id] - 1, 0)
+		if doubles[id] == 0 then
+			clearDouble(id)
+		end
+	end
+end
+
 -- everything that has to be there before he is taken anywhere. Nothing: he stays, and the game goes on without it
 function TrainingService.plan(player: Player, lab: boolean, asked: string?): Plan?
 	if not Features.TrainingMode or not MobService or visits[player] then
@@ -168,8 +230,10 @@ function TrainingService.plan(player: Player, lab: boolean, asked: string?): Pla
 		warn(`TrainingService: no clear ground for {race} near {data.trainer}`)
 		return nil
 	end
-	local line = (trainer - yard) * FLAT
+	local double = if lab then nil else doubleOf(yard, trainer)
+	local line = ((double or trainer) - yard) * FLAT
 	return {
+		double = double,
 		data = data,
 		yard = yard,
 		way = if line.Magnitude > 0.1 then line.Unit else Vector3.new(0, 0, -1),
@@ -527,6 +591,7 @@ function TrainingService.run(player: Player, plan: Plan)
 		away = nil,
 	}
 	visits[player] = visit
+	callDouble(plan)
 	player:SetAttribute(Training.ATTRIBUTE, "away")
 	local mana = (player:GetAttribute("Mana") or 0) :: number
 	-- at his level there is one skill, and nothing else costs mana
@@ -556,6 +621,7 @@ function TrainingService.run(player: Player, plan: Plan)
 		)
 	end
 	local back, problem = pcall(home, player, visit)
+	dropDouble(plan)
 	if not back then
 		warn(`TrainingService: {problem}`)
 		if player.Parent == Players then
@@ -591,7 +657,8 @@ local function survey()
 		local trainer = NpcRigService.position(data.trainer)
 		local yard = trainer and yardOf(race, data, trainer)
 		if trainer and yard then
-			print(`training {race}: {data.trainer} at {trainer}, yard {yard}, {(yard - trainer).Magnitude // 1} studs`)
+			local far, double = (yard - trainer).Magnitude // 1, doubleOf(yard, trainer)
+			print(`training {race}: {data.trainer} at {trainer}, yard {yard}, {far} studs, stand-in {double}`)
 		else
 			warn(`training {race}: {if trainer then "no clear ground near" else "nobody called"} {data.trainer}`)
 		end
@@ -601,6 +668,9 @@ end
 function TrainingService.start(mobs: any)
 	MobService = mobs
 	remote = Net.event(Training.REMOTE)
+	local people = Instance.new("Folder")
+	people.Name = PEOPLE
+	people.Parent = workspace
 	remote.OnServerEvent:Connect(function(player: Player, what: unknown)
 		local visit = visits[player]
 		local times = requests[player] or {}

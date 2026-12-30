@@ -1730,8 +1730,8 @@ local function mireSlime(name: string, stand: number, radius: number, height: nu
 	return mob
 end
 
-Mobs.mire_slime = mireSlime("Mire Slime", 1.43, 2.4, 3.2, 1.2)
-Mobs.mire_slime_big = mireSlime("Great Mire Slime", 2.47, 4.1, 5.5, 1.55)
+Mobs.mire_slime = mireSlime("Mire Slime", 1.63, 2.6, 4.2, 1.2)
+Mobs.mire_slime_big = mireSlime("Great Mire Slime", 2.8, 4.4, 6.6, 1.55)
 
 -- the oni built again (art/mobs/cloister_oni_v2.py): the old one's life, its own blows (art/mobs/clips_cloister_oni_v2.py)
 local newOni: any = table.clone(Mobs.oni)
@@ -2000,16 +2000,61 @@ ridge.attacks = {
 		weight = 2,
 	},
 }
+-- a quarter bigger than the rows above (the Elderwood grass hid it), matching the rig's scale
+local BIG = 1.25
+ridge.stand, ridge.radius, ridge.height = ridge.stand * BIG, ridge.radius * BIG, ridge.height * BIG
+for id, own in ridge.attacks do
+	local attack: any = table.clone(own)
+	attack.from, attack.to = attack.from * BIG, attack.to * BIG
+	local shape: any = table.clone(attack.shape)
+	shape.radius = shape.radius * BIG
+	if shape.ahead then
+		shape.ahead = shape.ahead * BIG
+	end
+	attack.shape = shape
+	if attack.travel then
+		local travel: any = table.clone(attack.travel)
+		travel.distance = travel.distance * BIG
+		attack.travel = travel
+	end
+	ridge.attacks[id] = attack
+end
 Mobs.ridge_wolf = ridge
 
 -- the clips of its spit and lash keep the spitter's timing, and the volley is the same clip at other speeds
 local lurker: any = table.clone(Mobs.spitter)
 Mobs.briar_lurker = lurker
 
--- the wendigo built again (art/mobs/wendigo_new.py): the same fight, a thinner and lower body
+-- the wendigo built again (art/mobs/wendigo_v2.py): the old one's life, its own rakes and a creeping rush
+-- (art/mobs/clips_wendigo_v2.py)
 local stalker: any = table.clone(Mobs.wendigo)
-stalker.stand = 3
+stalker.stand = 3.4
 stalker.height = 8
+stalker.attacks = table.clone(stalker.attacks)
+local rakes = table.clone(stalker.attacks.claw)
+rakes.shape = { kind = "cone", radius = 9, half = 70 }
+rakes.travel = {
+	from = 0.52,
+	to = 1.08,
+	distance = 4,
+	steps = { { from = 0.52, to = 0.68, share = 0.5 }, { from = 0.9, to = 1.08, share = 0.5 } },
+}
+stalker.attacks.claw = rakes
+stalker.attacks.stalk = {
+	style = "melee",
+	from = 9,
+	to = 19,
+	track = 0.8,
+	release = 0.8,
+	hits = { 1.62 },
+	duration = 2.7,
+	cooldown = 11,
+	damage = 1.2,
+	blow = "heavy",
+	shape = { kind = "cone", radius = 9, half = 75 },
+	travel = { from = 0.8, to = 1.5, distance = 14 },
+	weight = 2,
+}
 Mobs.wendigo_new = stalker
 
 return Mobs

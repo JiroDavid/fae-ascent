@@ -147,6 +147,9 @@ BossSounds.SPELLS = {
 	toll_rush = { L({ 9113605885 }, 0.9, 0.7, 2.2, 0, 0.02), L({ 9117823374 }, 0.7, 0.55, 2, 1.1, 0.02) },
 	toll_clap = { L({ 9114036511 }, 1, 1.3, 0.8, 0, 0.02), L({ 9117823374 }, 0.8, 1.1, 1.2, 0.03, 0.02) },
 	toll_slack = { L({ 9113804401 }, 0.8, 0.55, 2, 0, 0.03), L({ 9113603908 }, 0.6, 0.55, 1.5, 0.1, 0.03) },
+	slag_slide = { L({ 9125484367 }, 0.9, 0.8, 1.6, 0, 0.03), L({ 9120967605 }, 0.7, 0.55, 1.4, 0.05, 0.03) },
+	wendigo_rake = { L({ 9117334307, 9117333878 }, 0.6, 0.85, 0.6, 0, 0.06) },
+	wendigo_scream = { L({ 9113741313 }, 0.8, 1.6, 1.4, 0, 0.03), L({ 9113605885 }, 0.6, 1.7, 1, 0, 0.03) },
 	king_skid = { L({ 9125484367 }, 0.8, 1.2, 1, 0, 0.03), L({ 9120967605 }, 0.6, 0.6, 1, 0.02, 0.03) },
 	-- Aurel's black water (client/ShadowFx)
 	-- under each of his other blows: a low thump and spray, only spray in the first phase
@@ -268,7 +271,7 @@ BossSounds.CREATURES = {
 		boss = true,
 		steps = 2,
 		breath = { 2.5, 4 },
-		ground = { anvil = true, ring = true, anvil2 = true },
+		ground = { anvil = true, leap = true, ring = true, anvil2 = true },
 		near = 26,
 		far = 150,
 		cues = {
@@ -312,6 +315,7 @@ BossSounds.CREATURES = {
 		},
 		warns = {
 			anvil = { answer = "dodge", layers = { L({ 9113763820 }, 0.8, 0.8, 1, 0, 0.03) } },
+			leap = { answer = "dodge", layers = { L({ 9119705888 }, 0.9, 0.8, 1.2, 0, 0.03) } },
 			beats = { answer = "parry", layers = { L({ 9113446419 }, 0.6, 1.4, 0.5, 0, 0.03) } },
 			rush = { answer = "dodge", layers = { L({ 9114446277 }, 0.9, 0.9, 1.2, 0, 0.03) } },
 			ring = { answer = "jump", layers = { L({ 9116805687 }, 0.7, 0.9, 1, 0, 0.03) } },
@@ -633,6 +637,9 @@ BossSounds.CREATURES = {
 			},
 			shriek = { answer = "jump", layers = { L({ 9125474229 }, 0.9, 0.75, 1, 0, 0.03) } },
 			roll = { answer = "out", layers = { L({ 9120776877 }, 0.9, 0.6, 1.3, 0, 0.03) } },
+			rush = { answer = "dodge", layers = { L({ 9120776877 }, 0.9, 1.05, 1, 0, 0.03), L({ 9114876115 }, 0.6, 1.3, 0.8, 0.3, 0.03) } },
+			pounce = { answer = "jump", layers = { L({ 9125474229 }, 0.9, 1.1, 0.8, 0, 0.03), L({ 9119882039 }, 0.6, 0.6, 0.6, 0.2, 0.03) } },
+			drop = { answer = "dodge", layers = { L({ 9125406760 }, 0.9, 0.7, 1.4, 0, 0.03), L({ 9114876115 }, 0.6, 1.2, 1, 0.5, 0.03) } },
 		},
 	},
 	dust_heir = {

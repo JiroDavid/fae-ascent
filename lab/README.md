@@ -35,10 +35,15 @@ quests, drinks, food, day cycle and weather are untouched.
 
 ## Build and open
 
-From the repo root:
+**Do not build over an existing `lab/FaeLab.rbxl`.** The model templates (creatures, boss weapons, camp and arena kits) live
+only in that file, and a build wipes them (it happened on 2026-12-30). New code goes in with `tools/lab_map.py` and
+`tools/lab_load.luau`. After a build from nothing, run in Edit: `creature_studio`, `weapon_studio`, `warden_studio`,
+`redroot_studio` and `toll_studio` from `tools/`, then save.
+
+From the repo root, into a new file:
 
 ```
-rojo build lab/default.project.json -o lab/FaeLab.rbxl
+rojo build lab/default.project.json -o lab/FaeLab-new.rbxl
 ```
 
 (`rojo` from rokit, or `../tools/rojo-7.7.1/rojo.exe` on Windows.) Open `lab/FaeLab.rbxl` in Studio and press Play.

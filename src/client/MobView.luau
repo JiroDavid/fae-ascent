@@ -31,6 +31,7 @@ local MobEnd = require(script.Parent:WaitForChild("MobEnd"))
 local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
 local MobShots = require(script.Parent:WaitForChild("MobShots"))
+local GiantFx = require(script.Parent:WaitForChild("GiantFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local MobSteel = require(script.Parent:WaitForChild("MobSteel"))
 local MobWarn = require(script.Parent:WaitForChild("MobWarn"))
@@ -179,8 +180,10 @@ end
 
 -- a body coming down has to be felt, or the fall looks like it weighs nothing
 local function thump(at: Vector3)
-	Fx.dust(at, 4.5, DUST, 0.6, 14)
-	Fx.shockDecal(at, DUST, 3.5, 0.4)
+	if not GiantFx.splashdown(at, 6) then
+		Fx.dust(at, 4.5, DUST, 0.6, 14)
+		Fx.shockDecal(at, DUST, 3.5, 0.4)
+	end
 	Sfx.play("slam", { at = at, volume = 0.6 })
 	if (at - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
 		ShoulderCamera.kick(0.7)

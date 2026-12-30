@@ -9,6 +9,8 @@ export type Part = {
 	material: string?,
 	-- only the frame of a worn body, never seen
 	unseen: boolean?,
+	-- see-through by this much: gel
+	clear: number?,
 }
 export type Joint = { name: string, part0: string, part1: string, c0: { number }, c1: { number } }
 -- worn: what one sees hangs on the parts and comes from the server (Services/MobWear)

@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local GiantFx = require(script.Parent:WaitForChild("GiantFx"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
 
 -- as the meshes were built (art/mobs/clips_drowned_toll.py): where the fingers point and the palm looks, and the axis
@@ -185,7 +186,10 @@ end
 
 local function land(at: Vector3, both: boolean)
 	local away = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
-	Fx.dust(at, if both then 30 else 22, DUST, 1.2, if both then 14 else 9)
+	-- white spray over its water, the grey cloud only on a dry floor
+	if not GiantFx.splashdown(at, if both then 16 else 11) then
+		Fx.dust(at, if both then 30 else 22, DUST, 1.2, if both then 14 else 9)
+	end
 	task.delay(away / SOUND, function()
 		local near = math.clamp(1 - away / HEARD, 0, 1)
 		Sfx.play("slam", { at = at, volume = 1.5, pitch = if both then 0.5 else 0.62 })

@@ -7,6 +7,7 @@ KINDS = {
     "thorn_golem_new": ("Thorn Golem", 4.9),
     "bramble_witch_new": ("Bramble Witch", 4.2),
     "mire_slime": ("Mire Slime", 1.3),
+    "mire_slime_v2": ("Mire Slime", 1.3),
     "ridge_wolf": ("Ridge Wolf", 2.3),
     "briar_lurker": ("Briar Spitter", 2.5),
     "cloister_oni": ("Cloister Oni", 3.6),

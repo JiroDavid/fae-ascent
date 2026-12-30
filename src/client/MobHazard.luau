@@ -14,6 +14,7 @@ local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local SpellFx = require(script.Parent:WaitForChild("SpellFx"))
+local GiantFx = require(script.Parent:WaitForChild("GiantFx"))
 
 type Patch = {
 	source: number,
@@ -93,7 +94,9 @@ local function onHazard(kind: string, source: number, ...: any)
 			folder = folder,
 			bars = bars,
 		})
-		Fx.dust(at, 9, DUST, 0.5, 8)
+		if not GiantFx.splashdown(at, 9) then
+			Fx.dust(at, 9, DUST, 0.5, 8)
+		end
 	elseif kind == "clear" then
 		for _, patch in patches do
 			if patch.source == source then

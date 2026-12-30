@@ -20,6 +20,8 @@ return {
 	"hesta",
 	"mire_slime",
 	"mire_slime_big",
+	"mire_slime_big_v2",
+	"mire_slime_v2",
 	"needle_drone",
 	"red_cradle",
 	"road_bowman",

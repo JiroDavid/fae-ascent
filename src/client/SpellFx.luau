@@ -23,12 +23,13 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local player = Players.LocalPlayer
 
 local BARK, THORN = Color3.fromRGB(124, 90, 56), Color3.fromRGB(74, 62, 40)
--- the poison in her thorns: the points glow, so they read as magic and not as dark cones
-local VENOM = Color3.fromRGB(172, 220, 66)
+-- the points of her thorns turn to old gold, the same gold green gathers at her staff
+local OLD_GOLD = Color3.fromRGB(172, 142, 66)
+local VENOM = Color3.fromRGB(168, 156, 78)
 local EARTH = Color3.fromRGB(112, 84, 52)
 local MOSS, LEAF = Color3.fromRGB(94, 127, 114), Color3.fromRGB(140, 144, 122)
 local DUST = Color3.fromRGB(128, 116, 92)
-local SPORE = Color3.fromRGB(196, 204, 150)
+local SPORE = Color3.fromRGB(158, 160, 116)
 -- patches that get particles and stand sounds at once, the others only thorns and cracks
 local NEAR_PATCHES = 4
 local SEEN, FELT = 170, 60
@@ -167,26 +168,49 @@ local function thorn(out: { Thorn }, base: Vector3, tall: number, turn: number, 
 	local body = wood(wide, tall, stands, BARK:Lerp(THORN, (turn * 1.7) % 1), Enum.Material.Wood)
 	-- the mesh ends 0.52 of its width ahead of its root and bends 47 degrees there
 	local tip = Vector3.new(0, tall, -0.52 * wide * 0.8)
-	local k = 0.42
 	local bend = CFrame.Angles(math.rad(-38), 0, 0)
-	local foot = tip - bend:VectorToWorldSpace(Vector3.new(0, k * tall, -0.2 * k * wide))
-	local point = wood(wide * k, k * tall * 1.04, stands * CFrame.new(foot) * bend, VENOM, Enum.Material.Neon)
-	point.CastShadow = false
-	for _, part in { body, point } do
+	-- a point of length k of the thorn, laid over its end
+	local function cap(k: number, colour: Color3, material: Enum.Material): BasePart
+		local foot = tip - bend:VectorToWorldSpace(Vector3.new(0, k * tall, -0.2 * k * wide))
+		local made = wood(wide * k * 1.04, k * tall * 1.03, stands * CFrame.new(foot) * bend, colour, material)
+		made.CastShadow = false
+		return made
+	end
+	-- dark wood that turns to old gold over the last quarter, in two steps so there is no hard edge
+	local turning = cap(0.3, body.Color:Lerp(OLD_GOLD, 0.45), Enum.Material.Wood)
+	turning.Transparency = 0.2
+	local point = cap(0.17, OLD_GOLD, Enum.Material.Wood)
+	-- a small tight glow as it bursts out, gone while the thorn still stands
+	local glint = cap(0.12, OLD_GOLD, Enum.Material.Neon)
+	glint.Transparency = 0.6
+	TweenService
+		:Create(glint, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, wait + 0.1), {
+			Transparency = 1,
+		})
+		:Play()
+	Debris:AddItem(glint, wait + 0.45)
+	local depth = tall + 0.4
+	for _, part in { body, turning, point, glint } do
 		local up = part.CFrame
-		part.CFrame = up - Vector3.new(0, tall + 0.4, 0)
+		part.CFrame = up - Vector3.new(0, depth, 0)
 		TweenService
 			:Create(part, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, wait), {
 				CFrame = up,
 			})
 			:Play()
-		table.insert(out, { part = part, up = up, depth = tall + 0.4 })
+		if part ~= glint then
+			table.insert(out, { part = part, up = up, depth = depth })
+			-- nothing of it may stay behind, whatever becomes of the patch
+			Debris:AddItem(part, 14)
+		end
 	end
 end
 
 local function sink(list: { Thorn }, time: number)
 	for i, one in list do
-		Fx.fade(one.part, time, { CFrame = one.up - Vector3.new(0, one.depth, 0) }, (i // 2 % 4) * 0.05)
+		local wait = (i // 3 % 4) * 0.05
+		Fx.fade(one.part, time, { CFrame = one.up - Vector3.new(0, one.depth, 0), Transparency = 1 }, wait)
+		Debris:AddItem(one.part, wait + time + 0.05)
 	end
 end
 
@@ -451,9 +475,15 @@ local function charge(cast: Cast, time: number)
 	head.Parent = staff
 	for i, look in
 		{
-			{ texture = Fx.TEX.flare, colour = Color3.fromRGB(236, 208, 110), size = 4.5, rate = 14, glow = 0.9 },
-			{ texture = Fx.TEX.wisp, colour = VENOM, size = 5.5, rate = 22, glow = 0.7 },
-			{ texture = Fx.TEX.spark, colour = VENOM, size = 0.8, rate = 26, glow = 0.8 },
+			{
+				texture = Fx.TEX.flare,
+				colour = OLD_GOLD:Lerp(Color3.new(1, 1, 1), 0.25),
+				size = 3,
+				rate = 14,
+				glow = 0.5,
+			},
+			{ texture = Fx.TEX.wisp, colour = VENOM, size = 3.7, rate = 22, glow = 0.7 },
+			{ texture = Fx.TEX.spark, colour = VENOM, size = 0.55, rate = 26, glow = 0.6 },
 		}
 	do
 		local e = Instance.new("ParticleEmitter")
@@ -484,9 +514,9 @@ local function charge(cast: Cast, time: number)
 		end)
 	end
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = VENOM, 14, 0, false
+	light.Color, light.Range, light.Brightness, light.Shadows = VENOM, 10, 0, false
 	light.Parent = head
-	TweenService:Create(light, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Brightness = 3 })
+	TweenService:Create(light, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Brightness = 2 })
 		:Play()
 	task.delay(time, function()
 		TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()

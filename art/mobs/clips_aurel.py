@@ -710,7 +710,7 @@ def measure_(name, delayed=False, feint=False, phase=1):
     q = .85 if phase > 1 else 1.0
     wind = .74 * q + (.0 if not delayed else .42) + (.45 if feint else 0)
     # phase 2 waits for the water to strike after him
-    m = begin(name, wind + 1.25 * q + (.6 if phase > 1 else 0), phase)
+    m = begin(name, wind + 1.25 * q + (.6 if phase > 1 and not feint else 0), phase)
     m.k(F(.10), "out", **keep(m, {"hips": (.05, -.30, .10), "grip": (1.2, 5.7, -1.7), "point": (-.02, -.25, -.97), "edge": (0, .97, -.25)}))
     m.k(F(.46 * q), "heavy", **keep(m, DRAWN))
     r = F(wind)
@@ -800,15 +800,15 @@ def ebb(name, phase=1):
     """He leaps back out of reach, lands low, and comes along the floor at you."""
     q = .85 if phase > 1 else 1.0
     wind = .90 * q
-    m = begin(name, wind + 1.45 * q + (.3 if phase > 1 else 0), phase)
+    m = begin(name, wind + 1.45 * q, phase)
     r = F(wind)
     hit = r + 7
     land = F(.44 * q)
-    m.step("l", F(.08), land, -.20, 6.4, 40, .2)
-    m.step("r", F(.10), land + 2, .14, 5.0, -12, .2)
-    m.move(F(.08), land, 0, 6.0)
+    m.step("l", F(.08), land, -.20, 15.4, 40, .2)
+    m.step("r", F(.10), land + 2, .14, 14.0, -12, .2)
+    m.move(F(.08), land, 0, 15.0)
     m.k(F(.08), "linear", air=(0,))
-    m.k(F(.25 * q), "out", air=(2.4,), **keep(m, {"hips": (0, -1.0, .2), "grip": (1.9, 5.6, -.6), "point": (.3, -.1, -.95)}))
+    m.k(F(.25 * q), "out", air=(3.6,), **keep(m, {"hips": (0, -1.0, .2), "grip": (1.9, 5.6, -.6), "point": (.3, -.1, -.95)}))
     m.k(land, "in", air=(0,))
     deep = {**DRAWN, "hips": (.20, -1.45, .65), "root": (18, -56, 0), "neck": (-10, 82, 0), "grip": (1.60, 4.9, 1.0), "lh": (-1.2, 4.2, -1.7)}
     m.k(F(.52 * q), "heavy", **keep(m, deep))
@@ -817,13 +817,13 @@ def ebb(name, phase=1):
     m.k(hit, "strike", **keep(m, low))
     m.k(hit + 10, "out", **keep(m, {**low, "hips": (-.08, -1.85, -1.1)}))
     # carried a long way: both feet leave the floor and he skims it
-    end = 6.0 - 16.0
-    m.k(r, "linear", air=(0,))
-    m.k(r + 5, "out", air=(.7,))
+    end = 15.0 - 30.0
+    m.k(r - 6, "linear", air=(0,))
+    m.k(r + 1, "out", air=(1.4,))
     m.k(hit, "in", air=(0,))
-    m.step("r", r - 2, r + 8, .12, end - 2.0, -4, .35)
-    m.step("l", r, r + 10, -.30, end + 1.2, 40, .25)
-    m.move(r - 1, r + 10, 0, -16.0)
+    m.step("r", r - 6, hit + 3, .12, end - 2.0, -4, .35)
+    m.step("l", r - 4, hit + 5, -.30, end + 1.2, 40, .25)
+    m.move(r - 6, hit + 4, 0, -30.0)
     m.heel("l", (r - 4, 0), (r + 1, 30), (r + 13, 0))
     m.drag = 1.2
     m.mark("release", r).mark("hit1", hit).mark("trail_on", r).mark("trail_off", hit + 9).mark("recover", hit + F(.80 * q))
@@ -863,8 +863,7 @@ def spring_tide(name, phase=1):
     m.move(r - 2, hit - 1, 0, -far)
     m.heel("l", (hit - 8, 0), (hit, 40), (hit + F(.7 * q), 30))
     m.drag = 1.3
-    m.mark("glint1", r - F(.22)).mark("release", r).mark("hit1", hit).mark("hit2", hit + F(.20)).mark("trail_on", mid).mark("trail_off", hit + 6)
-    m.note["ghost"] = ("hit2",)
+    m.mark("glint1", r - F(.22)).mark("release", r).mark("hit1", hit).mark("trail_on", mid).mark("trail_off", hit + 6)
     m.mark("recover", hit + F(.62 * q))
     m.k(hit + F(.55 * q), "inout", full=(1,), **keep(m, {**down, "hips": (0, -1.9, -.35)}))
     m.guard(m.n, spin=(-360,))
@@ -1368,8 +1367,8 @@ def all_moves(rg):
         riposte("attack_riposte"), spring_tide("attack_spring_tide"), backwash("attack_backwash"), parry("parry"), backstep(),
         flinch("hit_light_front", (0, 1)), flinch("hit_light_back", (0, -1)), flinch("hit_light_left", (1, 0)), flinch("hit_light_right", (-1, 0)),
         kneel(), rise(), pinned(), change(rg), overlay(),
-        wake_of(measure_("attack_measure2", phase=2)), wake_of(measure_("attack_feint2", feint=True, phase=2)), tides("attack_tides2", phase=2),
-        wake_of(ebb("attack_ebb2", phase=2)), undertow("attack_undertow2", phase=2), breakwater("attack_breakwater2", phase=2),
+        wake_of(measure_("attack_measure2", phase=2)), measure_("attack_feint2", feint=True, phase=2), tides("attack_tides2", phase=2),
+        ebb("attack_ebb2", phase=2), undertow("attack_undertow2", phase=2), breakwater("attack_breakwater2", phase=2),
         highwater("attack_highwater2", phase=2), riposte("attack_riposte2", phase=2), parry("parry2", phase=2),
         spring_tide("attack_spring_tide2", phase=2), tide_step("attack_tide_step2"), backwash("attack_backwash2", phase=2),
         flood_line("attack_highwater_double2"),

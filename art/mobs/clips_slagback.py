@@ -110,10 +110,30 @@ def mark(c, **times):
 
 # ---------------------------------------------------------------- the clips
 
-def walking(model, name, seconds, stride):
-    """Lateral sequence, one foot in the air at a time, the whole length of it swinging from side to side."""
+def bound(c, first, last, high=1.3):
+    """The server carries it here (Data/BossFights): every paw is off the ground from first to last seconds."""
+    was = c.value
+
+    def value(name, f):
+        got = was(name, f)
+        u = (f / 60 - first) / (last - first)
+        if not 0 < u < 1:
+            return got
+        up = sin(pi * u)
+        if name == "at":
+            return (got[0], got[1] + .6 * up, got[2])
+        if name in fourleg.PAWS:
+            x, z, lift, heel = (tuple(got) + (0, 0, 0, 0))[:4]
+            return (x, z, lift + high * up, heel + 25 * up)
+        return got
+    c.value = value
+
+
+def walking(model, name, seconds, stride, duty=.74, order=(("BL", 0, .85), ("FL", .77, 1.0), ("BR", .5, .85), ("FR", .27, 1.0))):
+    """Lateral sequence, one foot in the air at a time, the whole length of it swinging from side to side. The run is the
+    same swing on diagonal pairs."""
     def fn(f, u):
-        feet = {paw: fourleg.step(u + o, stride, .74, lift, 26, .35 if paw[0] == "F" else 0) for paw, o, lift in (("BL", 0, .85), ("FL", .77, 1.0), ("BR", .5, .85), ("FR", .27, 1.0))}
+        feet = {paw: fourleg.step(u + o, stride, duty, lift, 26, .35 if paw[0] == "F" else 0) for paw, o, lift in order}
         s, late = wave(u, 1, .06), wave(u, 1, .2)
         # the weight falls onto each foot as it lands
         drop = sum(max(0, cos(2 * pi * (u - t))) ** 14 for t in (.01, .24, .51, .74))
@@ -175,6 +195,7 @@ def standing_clips(model):
                     **{n: (4.5 * wave(u, 2, .05 + i * .05), 0, (5.5 if i % 2 else -5.5) * wave(u, 2, .1 + i * .05)) for i, n in enumerate(PLATES)})
     model.clip("idle", 7.2, idle, heat=((0, .7), (1.8, 1.4), (3.6, .7), (5.4, 1.4), (7.2, .7)))
     walking(model, "walk", 2.6, 6.4)
+    walking(model, "run", 1.0, 7.0, .54, (("BL", 0, 1.3), ("FR", .02, 1.5), ("BR", .5, 1.3), ("FL", .52, 1.5)))
     turning(model, "turn_left", 1)
     turning(model, "turn_right", -1)
 
@@ -225,6 +246,7 @@ def attacks(model):
         (2.4, "inout", {}),
     ))
     mark(c, glint1=.52, release=.70, hit1=.80, recover=1.08)
+    bound(c, .62, .82)
 
     # the club, delayed: it coils, and waits, gives a twitch that is not the swing, waits, and only then lets go
     def coil(k=1.0, twitch=0.0):
@@ -250,6 +272,7 @@ def attacks(model):
         (3.4, "inout", {}),
     ))
     mark(c, release=1.24, hit1=1.34, recover=1.60)
+    bound(c, .75, 1.15, 1.1)
 
     # roll over: it gathers itself down on the side away from you, then goes right round over the plates on its back and
     # comes down on its feet again further on. finish() keeps whatever is lowest on the floor the whole way.
@@ -331,14 +354,15 @@ def attacks(model):
         (1.55, "linear", dict(flat, Root=(-2, 3, 2), **tail((-6, -3, -1, 0), (8, 10, 8, 6)))),
         (1.82, "linear", dict(flat, Root=(-2, -3, -2), **tail((-6, -3, -1, 0), (-8, -10, -8, -6)))),
         (2.08, "linear", dict(flat, Root=(-2, 2, 2), **tail((-6, -3, -1, 0), (7, 9, 7, 5)))),
-        (2.34, "out", dict(at=(0, -.85, -.4), Root=(3, 9, 6), Spine=(0, 20, 3), Neck=(0, -14, 0), Head=(0, -12, 0), Jaw=(-22, 0, 0), **tail((-4, -4, -3, -2), (-22, -28, -26, -20)),
+        (2.34, "linear", dict(flat, Root=(-2, -2, -2), **tail((-6, -3, -1, 0), (-7, -9, -7, -5)))),
+        (2.56, "out", dict(at=(0, -.85, -.4), Root=(3, 9, 6), Spine=(0, 20, 3), Neck=(0, -14, 0), Head=(0, -12, 0), Jaw=(-22, 0, 0), **tail((-4, -4, -3, -2), (-22, -28, -26, -20)),
                            **paws((-.6, -1.2, 0, 0), (-.5, -.6, 0, 0), (-.8, -.3, 0, 0), (.6, -.8, 0, 0)))),     # slews to a stop
         (2.95, "inout", dict(at=(0, -.55, 0), Root=(-2, 8, 0), Neck=(-10, -4, 0), Head=(-6, 0, 0), Jaw=(-14, 0, 0), **tail(y=(-10, -12, -10, -8)),
                              **paws((-.4, -.6, 0, 0), (.5, -.4, 0, 0), (-.4, -.1, 0, 0), (.3, -.4, 0, 0)))),
         (3.45, "inout", dict(at=(0, -.3, 0), Neck=(-6, 0, 0), **paws((0, 0, .6, 10), (.3, -.2, 0, 0)))),
         (4.0, "inout", {}),
     ))
-    mark(c, drum1=.38, drum2=.72, drum3=.93, drum4=1.10, release=1.17, trail_on=1.20, trail_off=2.20, recover=2.20)
+    mark(c, drum1=.38, drum2=.72, drum3=.93, drum4=1.10, release=1.17, trail_on=1.20, trail_off=2.40, recover=2.40)
 
     # slag spit: the throat fills from below, the head goes up; three lobs, each thrown with the whole neck
     swell = (0, -.75, -.3)
@@ -361,6 +385,7 @@ def attacks(model):
         (3.2, "inout", {}),
     ))
     mark(c, release=.92, hit1=1.02, hit2=1.38, hit3=1.76, recover=1.95)
+    bound(c, 2.05, 2.55, 1.6)
 
     # plate flare: it braces and goes still while the heat climbs the plates, shaking; then all of it goes out at once
     wide = paws((-.55, -.1, 0, 0), (.55, -.1, 0, 0), (-.5, .2, 0, 0), (.5, .2, 0, 0))
@@ -398,6 +423,7 @@ def attacks(model):
         (3.9, "inout", {}),
     ))
     mark(c, release=.82, hit1=.93, release2=1.62, hit2=1.75, recover=2.02)
+    bound(c, .40, .75, 1.1)
 
     # phase 2: two bursts, the second when the first has you running back in
     flare("attack_flare_double", 4.8, (

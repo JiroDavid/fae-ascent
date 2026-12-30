@@ -165,6 +165,9 @@ Bosses.silk_matron = BossFight.boss(BossFights.silk_matron, {
 	shriek = "jump the ring",
 	dust = "stand between the rings",
 	roll = "get off her left side",
+	rush = "step out of her line",
+	pounce = "she lands where you stand, jump the ring",
+	drop = "run from under her, then dodge late",
 })
 Bosses.drowned_toll = BossFight.boss(BossFights.drowned_toll, {
 	palm = "two hands, one after the other",
