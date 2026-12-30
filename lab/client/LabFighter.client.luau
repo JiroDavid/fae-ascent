@@ -51,11 +51,13 @@ end)
 local function nearest(p: Vector3): (Vector3?, Foe?, any)
 	local mobs = workspace:FindFirstChild("Mobs")
 	local best, far = nil, 60
+	local at = p
 	for _, model in if mobs then mobs:GetChildren() else {} do
+		-- any body: a chest if it has one, else the middle of what the server moves
 		local body = model:FindFirstChild("Body")
-		local chest = body and (body:FindFirstChild("UpperTorso") :: BasePart?)
+		local chest = (body and body:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")) :: BasePart?
 		if chest and (chest.Position - p).Magnitude < far then
-			best, far = model, (chest.Position - p).Magnitude
+			best, far, at = model, (chest.Position - p).Magnitude, chest.Position
 		end
 	end
 	if not best then
@@ -63,8 +65,7 @@ local function nearest(p: Vector3): (Vector3?, Foe?, any)
 	end
 	local id = best:GetAttribute("Id") or best:GetAttribute("MobId")
 	local kind = best:GetAttribute("Kind")
-	local chest = (best :: any).Body.UpperTorso.Position
-	return chest, foes[id :: number], Mobs[kind :: string]
+	return at, foes[id :: number], Mobs[kind :: string]
 end
 
 local strings, guards = 0, 0
@@ -82,13 +83,16 @@ RunService:BindToRenderStep("LabFighter", Enum.RenderPriority.Input.Value + 1, f
 	end
 	local now = os.clock()
 	local way = (at - root.Position) * Vector3.new(1, 0, 1)
-	local far = way.Magnitude
-	way = if far > 0.1 then way.Unit else Vector3.zAxis
+	way = if way.Magnitude > 0.1 then way else Vector3.zAxis
+	-- to the skin of a big one, not to its middle
+	local far = math.max(0, way.Magnitude - math.max(0, (data.radius or 0) - 1.5))
+	way = way.Unit
 	local across = Vector3.new(-way.Z, 0, way.X)
 	local t = now - foe.since
 	-- turned to him without a step
 	local move, hit = way * 0.08, false
 	local attack = foe.attack and data.attacks[foe.attack]
+	attack = if attack and attack.hits and #attack.hits > 0 then attack else nil
 	if foe.state == "dead" or foe.state == "wary" then
 		move = way * 0.08
 	elseif foe.state == "pinned" then

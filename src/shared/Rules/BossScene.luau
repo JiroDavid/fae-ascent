@@ -24,6 +24,18 @@ function BossScene.frame(height: number, away: number): (number, number)
 	return back, up
 end
 
+-- a body larger than this, in studs as it is posed, is a giant: its hit flash is local and the camera makes room
+BossScene.GIANT = 9
+local HUGE = 22
+-- for a giant: times the chosen camera distance, studs higher and degrees looked further up. All of it by how large it
+-- is, and the last two by how close you stand
+function BossScene.giant(height: number, width: number, away: number): (number, number, number)
+	local size = math.max(height, width * 0.8)
+	local much = math.clamp((size - BossScene.GIANT) / (HUGE - BossScene.GIANT), 0, 1)
+	local near = math.clamp(1 - (away - size) / (2 * size), 0, 1)
+	return 1 + 0.7 * much * (0.6 + 0.4 * near), 3 * much, 8 * much * near
+end
+
 -- with the look at rest the view follows it, slowly and only while it is at the side. Somebody who turned away from it
 -- meant to, so the view never swings round behind him
 local REST, EDGE, BEHIND, TURN = 1.5, math.rad(38), math.rad(100), math.rad(22)

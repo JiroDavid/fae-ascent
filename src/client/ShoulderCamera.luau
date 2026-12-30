@@ -140,9 +140,11 @@ function ShoulderCamera.release()
 end
 
 -- a boss to keep in the picture (client/BossScene): further back and higher. It lets go by itself when nobody asks again
-local boss = { back = 0, up = 0, at = nil :: BasePart?, till = 0 }
-function ShoulderCamera.boss(back: number, up: number, at: BasePart)
+-- factor: times the chosen distance, tilt: degrees looked further up (a giant)
+local boss = { back = 0, up = 0, factor = 1, tilt = 0, at = nil :: BasePart?, till = 0 }
+function ShoulderCamera.boss(back: number, up: number, at: BasePart, factor: number, tilt: number)
 	boss.back, boss.up, boss.at, boss.till = back, up, at, os.clock() + 0.5
+	boss.factor, boss.tilt = factor, tilt
 end
 
 -- a short way in along the look and back out again
@@ -284,7 +286,7 @@ function ShoulderCamera.start()
 	local lowSpeed, lowRate, lowBand, fought = 0, WALK.rate, WALK.band, -math.huge
 	-- the picture over the body, how much of it is filmed, and whether Roblox faded the body at a wall
 	local late, filmed, faded = 0, 0, false
-	local raised, pushed, playerYaw, rested = 0, 0, 0, 0
+	local raised, pushed, playerYaw, rested, tilted = 0, 0, 0, 0, 0
 	local lastMouse, wasMotion = 0, "none"
 
 	-- the engine's camera carries on from the last picture, so what was turned for one frame is turned back before it runs
@@ -341,14 +343,23 @@ function ShoulderCamera.start()
 			end
 		end
 		local framed = if now < boss.till then boss.at else nil
-		more += ((if framed then math.max(moreGoal, boss.back) else moreGoal) - more) * CameraRules.follow(dt, 0.5)
+		local roomy = if framed
+			then math.max(moreGoal, boss.back, ZOOM_STEPS[math.max(zoomIndex, 1)] * (boss.factor - 1))
+			else moreGoal
+		more += (roomy - more) * CameraRules.follow(dt, 0.5)
+		tilted += ((if framed then boss.tilt else 0) - tilted) * CameraRules.follow(dt, 0.5)
 		raised += ((if framed then boss.up else 0) - raised) * CameraRules.follow(dt, 0.5)
 		local goIn = if steady or now >= pushTill then 0 else pushTo
 		pushed += (goIn - pushed) * math.min(1, dt * (if goIn > pushed then 14 else 6))
 		lifted += ((if steady then 0 else liftGoal) - lifted) * CameraRules.follow(dt, 0.4)
 		-- ease toward the chosen zoom stop; the engine's default replicates in late, so hold the limit
 		local stopDist = ZOOM_STEPS[math.max(zoomIndex, 1)]
-		stopDist = if aiming then AIM_DISTANCE else math.min(stopDist + more, math.max(stopDist, CameraRules.FURTHEST))
+		stopDist = if aiming
+			then AIM_DISTANCE
+			else math.min(
+				stopDist + more,
+				math.max(stopDist, CameraRules.FURTHEST + (if now < boss.till then 3 else 0))
+			)
 		zoomDist, zoomSpeed =
 			CameraRules.spring(zoomDist, zoomSpeed, stopDist, if aimed > 0 then AIM_RATE else ZOOM_RATE, dt)
 		if math.abs(stopDist - zoomDist) < 0.01 and math.abs(zoomSpeed) < 0.1 then
@@ -502,7 +513,8 @@ function ShoulderCamera.start()
 			if turned.Magnitude > Shake.MAX then
 				turned = turned.Unit * Shake.MAX
 			end
-			turned = turned * (1 - 0.4 * first) + Vector3.new((nodShown + lifted) * (1 - first), 0, 0)
+			turned = turned * (1 - 0.4 * first)
+				+ Vector3.new((nodShown + math.max(lifted, tilted * (1 - aim))) * (1 - first), 0, 0)
 		end
 		filmed = 0
 		if film or turned.Magnitude > 0.01 then

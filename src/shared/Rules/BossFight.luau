@@ -24,6 +24,8 @@ export type Strike = {
 	law: boolean?,
 	-- P perfect block, B block, D roll, J jump, W walk or run out. p and b: possible but weak. d: possible but tight
 	answers: string,
+	-- whoever it takes is dragged to this many studs from the boss
+	pull: number?,
 	shape: Shape?,
 	blow: string?,
 	damage: number?,
@@ -127,6 +129,8 @@ export type Row = {
 	party: number,
 	-- he has a seat (client/MobView): he faces one way at home and does not turn to whoever wakes him
 	seat: boolean?,
+	-- parts unseen while it sleeps and wakes, and while it changes phase: what a clip cannot lay down well
+	veil: { wake: { string }, change: { string } }?,
 	-- times health and damage for one who fights a party boss alone in the lab (MobService, LabBossScale)
 	solo: { health: number, damage: number }?,
 	-- how much it throws before it lets up (a light attack counts 1, a heavy one 2), and the pause then

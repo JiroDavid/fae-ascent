@@ -15,6 +15,7 @@ local Bosses = require(Shared.Data.Bosses)
 local Creatures = require(Shared.Data.Creatures)
 local Mobs = require(Shared.Data.Mobs)
 local BossScene = require(Shared.Rules.BossScene)
+local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local BossTitle = require(script.Parent:WaitForChild("BossTitle"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
@@ -221,6 +222,7 @@ Net.event("MobState").OnClientEvent:Connect(function(id: number, state: string, 
 end)
 
 local wait, finishing = 0, false
+local measure, measured, size = 0, nil :: Model?, Vector3.zero
 local fight: BossFeed.Info? = nil
 RunService.PreRender:Connect(function(dt: number)
 	local char, root, hum = parts()
@@ -236,7 +238,21 @@ RunService.PreRender:Connect(function(dt: number)
 	end
 	if info and body and body:IsA("BasePart") then
 		local back, up = BossScene.frame(tall(body), (body.Position - root.Position).Magnitude)
-		ShoulderCamera.boss(back, up, body)
+		-- the body as it is posed: somebody who stands up from his throne gets taller, his root does not
+		measure -= dt
+		if measure <= 0 or measured ~= info.model then
+			measure, measured = 0.25, info.model
+			local drawn = {}
+			for _, part in info.model:GetDescendants() do
+				if part:IsA("BasePart") and part ~= body then
+					table.insert(drawn, part)
+				end
+			end
+			size = CameraClear.sizeOf(body, drawn)
+		end
+		local away = ((body.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
+		local factor, higher, tilt = BossScene.giant(size.Y, math.max(size.X, size.Z), away)
+		ShoulderCamera.boss(back, math.max(up, higher), body, factor, tilt)
 		local now = char:GetAttribute("Finisher") ~= nil
 		if now and not finishing then
 			ShoulderCamera.push(2, 1.2)

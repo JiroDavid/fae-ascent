@@ -138,6 +138,7 @@ local COLOURS: { [string]: Color3 } = {
 	bristle_boar = Color3.fromRGB(122, 90, 60),
 	slagback = Color3.fromRGB(96, 90, 84),
 	redroot_boar = Color3.fromRGB(140, 47, 58),
+	redroot_growth = Color3.fromRGB(140, 47, 58),
 	wolf = Color3.fromRGB(120, 126, 138),
 	wendigo = Color3.fromRGB(196, 188, 170),
 	spitter = Color3.fromRGB(96, 140, 70),
@@ -294,6 +295,14 @@ function MobBody.new(kind: string, model: Model, size: number?): Body
 				part.Transparency, part.CastShadow = 1, false
 			end
 			settle(part, folder)
+			local tint = (rig :: any).tint
+			local look = tint and part:FindFirstChildOfClass("SurfaceAppearance")
+			if look then
+				-- without the tint it only looks like a grub, without a body nothing is drawn at all
+				pcall(function()
+					(look :: any).Color = Color3.fromRGB(tint[1], tint[2], tint[3])
+				end)
+			end
 			local turn = spec.turn
 			body.pieces[spec.name] = {
 				part = part,

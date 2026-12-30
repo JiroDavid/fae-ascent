@@ -159,6 +159,7 @@ local pathing = 0
 local xpFx = Net.event("XpFx")
 local victory = Net.event("Victory")
 local blocked = Net.event("Blocked")
+local pulled = Net.event("Pulled")
 local collectOrb = Net.event("CollectOrb")
 local mobState = Net.event("MobState")
 local mobShot = Net.event("MobShot")
@@ -540,6 +541,23 @@ local function reaches(mob: Mob, victim: Prey): boolean
 	return math.abs(victim.at.Y - at.Y) < mob.data.height / 2 + 4 and Walls.clear(at, victim.at)
 end
 
+local function drag(mob: Mob, victim: Prey, short: number)
+	local line = (middle(mob) - victim.at) * FLAT
+	local far = line.Magnitude - short
+	if far <= 1 then
+		return
+	end
+	local body = victim.hum.Parent
+	local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local feetAt = root.Position - Vector3.new(0, victim.hum.HipHeight + root.Size.Y / 2, 0)
+	far = math.min(far, Walls.dry(feetAt, line.Unit, far, mob.up))
+	MoveGuard.grant(victim.player, far + 4, 1, "pull")
+	pulled:FireClient(victim.player, root.Position + line.Unit * far)
+end
+
 local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: number)
 	local b = mob.brain
 	-- a row says what every blow of an attack is by itself
@@ -562,7 +580,12 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, index: numb
 		end
 		local blow = one and one.blow or attack.blow
 		local knock = if one and one.knock then true else attack.knock
+		-- a roll that saves from the blow saves from the thread
+		local dragged = one and one.pull and not PlayerGuard.protected(victim.player, now())
 		wound(mob, victim, middle(mob), damage, blow, nil, knock, nil, one and one.answers or guardOf(attack))
+		if dragged and victim.hum.Health > 0 then
+			drag(mob, victim, one.pull)
+		end
 	end
 end
 
@@ -752,10 +775,27 @@ local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, 
 		if event == "wake" then
 			phase(mob, fight)
 			-- an entrance is drawn from facing whoever woke it
-			local target = mob.sense.target
 			local own = (mob.data :: any).fight
-			if target and own and not (own.fixed or own.seat) then
-				b.yaw = Enemy.facing(target.x - b.x, target.z - b.z)
+			if own and not own.fixed then
+				-- asleep it has no target yet: whoever stands closest woke it
+				local nearest, way = math.huge, Vector3.zero
+				for player in crowd do
+					local char = (player :: any).Character
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					if root then
+						local line = (root.Position - middle(mob)) * FLAT
+						if line.Magnitude < nearest then
+							nearest, way = line.Magnitude, line
+						end
+					end
+				end
+				if way.Magnitude > 0.1 then
+					b.yaw = Enemy.facing(way.X, way.Z)
+					b.version += 1
+					-- the camera of the entrance reads this, and the root does not follow a turn on the spot
+					local body = mob.model.PrimaryPart :: BasePart
+					body.CFrame = CFrame.new(body.Position) * CFrame.Angles(0, b.yaw, 0)
+				end
 			end
 			Enemy.roar(b, fight.spec.wake, t, "wake")
 		elseif event == "phase" then
@@ -1122,8 +1162,9 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 	local place = if Features.Arenas then Arenas.list[kind] else nil
 	brain.yaw = if place
 		then place.yaw
-		elseif (data :: any).fight and (data :: any).fight.fixed then 0
-		elseif (data :: any).fight and (data :: any).fight.seat then math.pi
+		elseif (data :: any).fight and (data :: any).fight.fixed then 0 -- the lab is walked into from the south
+
+		elseif (data :: any).fight then math.pi
 		else math.random() * 2 * math.pi
 	local y = ground(home.X, home.Z)
 	local model = Instance.new("Model")

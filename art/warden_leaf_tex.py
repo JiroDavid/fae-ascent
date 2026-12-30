@@ -72,7 +72,8 @@ def spray(colours, seed):
     rgb = Image.new("RGB", (S, S), colours[1])
     rgb.paste(im, (0, 0), im)
     out = Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
-    return out.resize((512, 512), Image.LANCZOS)
+    # channel by channel: resizing RGBA as one blacks the clear pixels, and the engine's mips drag that into the leaf edges
+    return Image.merge("RGBA", [c.resize((512, 512), Image.LANCZOS) for c in out.split()])
 
 
 os.makedirs(OUT, exist_ok=True)

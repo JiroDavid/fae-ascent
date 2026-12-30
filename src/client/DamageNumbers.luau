@@ -202,6 +202,22 @@ local function scatter(position: Vector3): Vector3
 end
 local UP = Vector3.new(0, 1.5, 0)
 
+-- blows on one body that come quickly after each other stand left and right of it in turn, or they pile up
+type Lane = { count: number, last: number }
+local lanes: { [Instance]: Lane } = setmetatable({}, { __mode = "k" }) :: any
+local function lane(model: Instance): Vector3
+	local now = os.clock()
+	local one = lanes[model]
+	if not one or now - one.last > 0.5 then
+		lanes[model] = { count = 0, last = now }
+		return Vector3.zero
+	end
+	one.count, one.last = one.count + 1, now
+	local turn = if one.count % 2 == 1 then 1 else -1
+	local row = (one.count - 1) // 2
+	return workspace.CurrentCamera.CFrame.RightVector * turn * (1.9 + 0.3 * row) + Vector3.new(0, 0.7 * row, 0)
+end
+
 local function coloursOf(kind: string?, crit: boolean?): Look
 	local colours = LOOKS[kind or "plain"] or LOOKS.plain
 	return if crit and colours == LOOKS.plain then CRIT else colours
@@ -219,8 +235,11 @@ function DamageNumbers.expect(
 	local colours = coloursOf(kind)
 	local size = math.clamp(math.max(sizeFor(damage), LEAST[strength] or 0), 14, MAX_SIZE)
 	-- it flies on where the blade went, a little above the cut so the sparks do not cover it
-	local start = at + Vector3.new(0, 1.3, 0) + way * 0.8
-	local new = single(start, whole(damage), size, colours, strength ~= "light", way * 2.2 + UP)
+	local aside = lane(model)
+	local start = at + Vector3.new(0, 1.3, 0) + way * 0.8 + aside
+	-- the ones beside the middle go straight up, or the way of the cut brings them together again
+	local drift = if aside == Vector3.zero then way * 2.2 + UP else UP
+	local new = single(start, whole(damage), size, colours, strength ~= "light", drift)
 	new.model, new.waits = model, true
 end
 
@@ -264,7 +283,9 @@ function DamageNumbers.show(
 	end
 	if not known then
 		local size = sizeFor(damage) * (if crit then 1.25 elseif mine then 1 else 0.6)
-		single(scatter(position), whole(damage), math.clamp(size, 16, MAX_SIZE), colours, crit == true, UP)
+		local aside = if model then lane(model) else Vector3.zero
+		local at = if aside == Vector3.zero then scatter(position) else position + aside
+		single(at, whole(damage), math.clamp(size, 16, MAX_SIZE), colours, crit == true, UP)
 	end
 end
 

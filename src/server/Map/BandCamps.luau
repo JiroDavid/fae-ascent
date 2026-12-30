@@ -1,11 +1,19 @@
 --!strict
--- the road band's camps in the main map (Data/NewMobs): the markers MobService fills, a fire, and cover from arrows
+-- the road band's camps in the main map (Data/NewMobs): the markers MobService fills, a fire, and what stands round it
+-- (Data/TollKit, meshes by art/toll_kit.py and the map's own). Without the toll kit the solid boxes show as plain timber
+local ServerStorage = game:GetService("ServerStorage")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Map = require(Shared.Data.MapLayout)
 local Mobs = require(Shared.Data.Mobs)
 local NewMobs = require(Shared.Data.NewMobs)
+local TollKit = require(Shared.Data.TollKit)
 local SpawnCheck = require(Shared.Rules.SpawnCheck)
+local Kit = require(script.Parent.Kit)
 
 local TIMBER, DARK, STONE = Color3.fromRGB(104, 74, 52), Color3.fromRGB(70, 50, 38), Color3.fromRGB(104, 102, 100)
+local LAMP = Color3.fromRGB(240, 172, 100)
+-- how close to the road's middle a camp with a toll bar may be pushed, and how far off its bar may still be its own
+local NEAR, FAR = 30, 70
 -- half the width of a camp's field
 local FIELD = 28
 -- how far a camp may move off its point to find its flat ground
@@ -32,11 +40,35 @@ local function room(world: SpawnCheck.World, x: number, z: number): number?
 	return y
 end
 
+-- the nearest point of any road, and the level direction square off the road toward (x, z)
+local function road(x: number, z: number): (Vector3, Vector3, number)
+	local at = Vector3.new(x, 0, z)
+	local point, away, gap = at, Vector3.zAxis, math.huge
+	for _, line in Map.roads do
+		for i = 1, #line - 1 do
+			local from = Vector3.new(line[i][1], 0, line[i][2])
+			local run = Vector3.new(line[i + 1][1], 0, line[i + 1][2]) - from
+			local t = math.clamp((at - from):Dot(run) / math.max(run:Dot(run), 1e-6), 0, 1)
+			local p = from + run * t
+			if (at - p).Magnitude < gap then
+				local square = run:Cross(Vector3.yAxis).Unit
+				point, gap = p, (at - p).Magnitude
+				away = if square:Dot(at - p) < 0 then -square else square
+			end
+		end
+	end
+	return point, away, gap
+end
+
 local function find(world: SpawnCheck.World, camp: NewMobs.Camp): (number?, number, number)
+	local barred = #TollKit.camps[camp.id].road > 0
 	for _, out in NUDGE do
 		for i = 0, if out == 0 then 0 else 7 do
 			local a = i * math.pi / 4
 			local x, z = camp.x + math.cos(a) * out, camp.z + math.sin(a) * out
+			if barred and select(3, road(x, z)) < NEAR then
+				continue
+			end
 			local y = room(world, x, z)
 			if y then
 				return y, x, z
@@ -61,44 +93,116 @@ local function drum(parent: Instance, frame: CFrame, long: number, wide: number,
 	return made
 end
 
--- frame: on the ground, facing the fire
-local BUILD: { [string]: (Instance, CFrame) -> () } = {
-	crates = function(parent, frame)
-		local wood = Enum.Material.WoodPlanks
-		part(parent, frame * CFrame.new(-2, 2, 0), Vector3.new(4, 4, 4), TIMBER, wood)
-		part(parent, frame * CFrame.new(2.2, 1.7, 0.4) * CFrame.Angles(0, 0.3, 0), Vector3.one * 3.4, TIMBER, wood)
-		part(parent, frame * CFrame.new(-1.6, 5.4, 0.1) * CFrame.Angles(0, -0.4, 0), Vector3.one * 2.8, TIMBER, wood)
-	end,
-	logs = function(parent, frame)
-		for _, at in { Vector3.new(0, 1.1, -1.1), Vector3.new(0, 1.1, 1.1), Vector3.new(0, 3, 0) } do
-			drum(parent, frame * CFrame.new(at), 10, 2.3, DARK)
+local function logs(parent: Instance, frame: CFrame)
+	for _, at in { Vector3.new(0, 1.1, -1.1), Vector3.new(0, 1.1, 1.1), Vector3.new(0, 3, 0) } do
+		drum(parent, frame * CFrame.new(at), 10, 2.3, DARK)
+	end
+	for _, side in { -5.2, 5.2 } do
+		part(parent, frame * CFrame.new(side, 2, 1.6), Vector3.new(0.8, 5, 0.8), TIMBER, Enum.Material.Wood)
+	end
+end
+
+local function lamp(parent: Instance, frame: CFrame)
+	local hang = part(parent, frame * CFrame.new(0, 4.2, -1.15), Vector3.one * 0.3, LAMP, Enum.Material.Neon)
+	hang.Name, hang.Transparency = "LampLight", 1
+	hang.CanCollide, hang.CanQuery, hang.CanTouch, hang.CastShadow = false, false, false, false
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Parent = LAMP, 10, 0.6, hang
+	glow:AddTag("NightLight")
+end
+
+-- a piece of the toll kit: its mesh where it has been uploaded, and in every case what it blocks
+local function toll(parent: Instance, frame: CFrame, name: string)
+	local data = (TollKit.pieces :: any)[name]
+	local store = ServerStorage:FindFirstChild("TollKit")
+	local template = store and store:FindFirstChild(name)
+	if template then
+		local mesh = template:Clone() :: MeshPart
+		mesh.Anchored, mesh.CanCollide, mesh.CanQuery, mesh.CanTouch = true, false, false, false
+		mesh.CFrame = frame * CFrame.new(data.at)
+		mesh.Parent = parent
+	end
+	for _, box in data.solid do
+		local block = part(parent, frame * CFrame.new(box[1]), box[2], TIMBER, Enum.Material.Wood)
+		block.Name = "Collider"
+		block.Transparency = if template then 1 else 0
+	end
+	if name ~= "TLamp" then
+		return
+	end
+	lamp(parent, frame)
+	local glow = store and store:FindFirstChild("TLampGlow")
+	if glow then
+		local pane = glow:Clone() :: MeshPart
+		pane.Anchored, pane.CanCollide, pane.CanQuery, pane.CanTouch = true, false, false, false
+		pane.CastShadow = false
+		pane.CFrame = frame * CFrame.new((TollKit.pieces :: any).TLampGlow.at)
+		pane:SetAttribute("NightColor", LAMP)
+		pane:AddTag("NightLight")
+		pane.Parent = parent
+	end
+end
+
+local function place(parent: Instance, frame: CFrame, name: string)
+	if (TollKit.pieces :: any)[name] then
+		toll(parent, frame, name)
+	elseif name == "Logs" then
+		logs(parent, frame)
+	else
+		-- the boat a size down: at its own it fills the camp
+		local scale = if name == "Rowboat" then Vector3.one * 0.8 else Vector3.one
+		Kit.place(name, frame, parent, scale)
+		if name == "Rock" then
+			local block =
+				part(parent, frame * CFrame.new(0, 2, 0), Vector3.new(6, 4, 4.5), STONE, Enum.Material.Slate)
+			block.Name = "Collider"
+			block.Transparency = if Kit.has(name) then 1 else 0
+		else
+			Kit.collide(name, frame, parent, scale)
 		end
-		for _, side in { -5.2, 5.2 } do
-			part(parent, frame * CFrame.new(side, 2, 1.6), Vector3.new(0.8, 5, 0.8), TIMBER, Enum.Material.Wood)
+	end
+end
+
+-- a row of Data/TollKit (piece, x, z, yaw, lift, tip) in a frame, set down on the ground there
+local function down(world: SpawnCheck.World, base: CFrame, row: { any }): CFrame
+	local spot = base * CFrame.new(row[2], 0, row[3])
+	local under = world.ground(spot.Position.X, spot.Position.Z) or base.Position.Y
+	return CFrame.new(spot.Position.X, under + row[5], spot.Position.Z)
+		* base.Rotation
+		* CFrame.Angles(-row[6], 0, 0)
+		* CFrame.Angles(0, row[4], 0)
+end
+
+local function furnish(world: SpawnCheck.World, model: Instance, id: string, at: Vector3)
+	local set = TollKit.camps[id]
+	local point, away, gap = road(at.X, at.Z)
+	-- -z of the camp's frame looks at the road
+	local facing = CFrame.lookAt(at, at - away)
+	for _, row in set.set do
+		place(model, down(world, facing, row), row[1])
+	end
+	if #set.road > 0 then
+		if gap > FAR then
+			warn(`BandCamps: {id} is {math.floor(gap)} from the road, it has no toll bar`)
+		else
+			local under = world.ground(point.X, point.Z) or at.Y
+			local bar = CFrame.new(point.X, under, point.Z) * facing.Rotation
+			for _, row in set.road do
+				place(model, down(world, bar, row), row[1])
+			end
 		end
-	end,
-	rock = function(parent, frame)
-		local rock = Enum.Material.Slate
-		part(parent, frame * CFrame.new(0, 2.2, 0) * CFrame.Angles(0.12, 0.5, 0.1), Vector3.new(6, 6, 4), STONE, rock)
-		part(parent, frame * CFrame.new(3.6, 1, 0.8) * CFrame.Angles(-0.2, 1.1, 0), Vector3.new(3, 3, 3), STONE, rock)
-		part(
-			parent,
-			frame * CFrame.new(-3.4, 0.7, -0.6) * CFrame.Angles(0, 0.2, 0.25),
-			Vector3.new(2.6, 2, 3),
-			STONE,
-			rock
-		)
-	end,
-	cart = function(parent, frame)
-		local wood = Enum.Material.WoodPlanks
-		part(parent, frame * CFrame.new(0, 2.3, 0), Vector3.new(8, 0.6, 4.4), TIMBER, wood)
-		for _, side in { -2.3, 2.3 } do
-			part(parent, frame * CFrame.new(0, 3.8, side), Vector3.new(8, 2.4, 0.4), TIMBER, wood)
-			drum(parent, frame * CFrame.new(-2, 1.7, side * 1.15) * CFrame.Angles(0, math.pi / 2, 0), 0.6, 3.4, DARK)
+	end
+	for i, cover in NewMobs.cover do
+		local x, z = at.X + math.cos(cover.angle) * cover.out, at.Z + math.sin(cover.angle) * cover.out
+		local under = world.ground(x, z) or at.Y
+		-- turned so that its long side faces the fire
+		local frame = CFrame.lookAt(Vector3.new(x, under, z), Vector3.new(at.X, under, at.Z))
+		for _, row in (TollKit.covers :: any)[set.cover[i]] do
+			local spot = frame * CFrame.new(row[2], row[5], row[3])
+			place(model, spot * CFrame.Angles(-row[6], 0, 0) * CFrame.Angles(0, row[4], 0), row[1])
 		end
-		part(parent, frame * CFrame.new(3.4, 1, 0), Vector3.new(0.5, 2, 0.5), DARK, Enum.Material.Wood)
-	end,
-}
+	end
+end
 
 local function fire(parent: Instance, at: Vector3)
 	for i = 1, 8 do
@@ -155,14 +259,9 @@ function BandCamps.build(spots: Instance, world: SpawnCheck.World, drawn: (strin
 	for _, camp in props do
 		local model = Instance.new("Model")
 		model.Name = camp.id
-		fire(model, Vector3.new(camp.x, camp.y, camp.z))
-		for _, cover in NewMobs.cover do
-			local x, z = camp.x + math.cos(cover.angle) * cover.out, camp.z + math.sin(cover.angle) * cover.out
-			local under = world.ground(x, z) or camp.y
-			-- turned so that its long side faces the fire
-			local frame = CFrame.lookAt(Vector3.new(x, under, z), Vector3.new(camp.x, under, camp.z))
-			BUILD[cover.what](model, frame)
-		end
+		local at = Vector3.new(camp.x, camp.y, camp.z)
+		fire(model, at)
+		furnish(world, model, camp.id, at)
 		model.Parent = folder
 	end
 	folder.Parent = workspace

@@ -162,6 +162,7 @@ local LOOPS = {
 	pinned2 = true,
 	pinned3 = true,
 	sleep = true,
+	overheated = true,
 	phase2 = true,
 	phase3 = true,
 	ready = true,

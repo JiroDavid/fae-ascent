@@ -37,6 +37,7 @@ export type Attack = {
 }
 export type Moment = { clip: string, mark: string?, share: number?, bits: { Bit } }
 export type Creature = {
+	steam: { clip: string, every: number, bits: { Bit } }?,
 	boss: boolean,
 	palette: { [string]: Rgb },
 	-- the part whose middle is "body" and whose look is "front"
@@ -227,7 +228,29 @@ local CREATURES: { [string]: Creature } = {
 	},
 	hesta = {
 		boss = true,
-		palette = { dust = DARKSTONE, accent = ORANGE, glow = EMBER, dark = IRON, smoke = GREY, timber = TIMBER },
+		palette = {
+			dust = DARKSTONE,
+			accent = ORANGE,
+			glow = EMBER,
+			dark = IRON,
+			smoke = GREY,
+			timber = TIMBER,
+			-- an opening, as the gem over an enemy
+			gold = GOLD,
+		},
+		-- while she stands overheated: the hot parts stay lit, and these come again and again
+		steam = {
+			clip = "overheated",
+			every = 0.3,
+			bits = {
+				mist(6, 3, "smoke", "ChimneyL"),
+				mist(6, 3, "smoke", "ChimneyR"),
+				sparks(10, "glow", "Door", 18),
+				sparks(5, "glow", "ChimneyL", 14),
+				light("glow", 12, 0.35, "Door"),
+				{ fx = "ring", at = "feet", colour = "gold", size = 13, life = 0.45 },
+			},
+		},
 		body = "UpperTorso",
 		embers = true,
 		parts = { "Hammer" },

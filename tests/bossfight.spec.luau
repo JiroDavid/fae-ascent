@@ -345,6 +345,9 @@ return {
 				clip(name)
 			end
 			clip(if MobClipIndex.has(kind, "wake") then "wake" else "up")
+			if row.veil then
+				look({ hide = row.veil.wake, show = row.veil.change, glow = {} })
+			end
 			for _, phase in row.phases do
 				if phase.look then
 					look(phase.look)

@@ -11,6 +11,9 @@ local CameraClear = {}
 -- how see-through something in the way becomes. A body is many layers over each other, so an enemy goes further
 local CLEAR, GHOST = 0.72, 0.94
 local EVERY = 0.05
+-- a body this wide or tall is not hidden as a whole: only the limbs that lie across the view go, and less far, or the
+-- boss would be gone whenever you stand close to him
+local GIANT, LIMB, MARGIN = 9, 0.86, 0.9
 local LEAVES = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local NAMES = { "leaf", "leaves", "foliage", "canopy", "blossom", "bush", "ivy", "petal", "vine", "fern" }
 
@@ -141,6 +144,25 @@ local function sizeOf(root: BasePart, parts: { BasePart }): Vector3
 	return Vector3.new(CameraRules.size(boxes))
 end
 
+-- how large a body is as it is posed now, in the frame of its root: wide, tall and deep
+CameraClear.sizeOf = sizeOf
+
+local function across(part: BasePart, eye: Vector3, body: Vector3): boolean
+	if (part.Position - eye).Magnitude > (body - eye).Magnitude + part.Size.Magnitude / 2 then
+		return false
+	end
+	local a, b = part.CFrame:PointToObjectSpace(eye), part.CFrame:PointToObjectSpace(body)
+	local half = part.Size / 2
+	for i = 0, 7 do
+		-- up to just before the body: what he stands against stays
+		local at = a:Lerp(b, i / 8)
+		if (at - at:Min(half):Max(-half)).Magnitude < MARGIN then
+			return true
+		end
+	end
+	return false
+end
+
 local function watch(eye: Vector3, body: Vector3, now: number, dt: number, inside: boolean)
 	local near = math.huge
 	for _, name in { "Mobs", "Dummies" } do
@@ -200,6 +222,15 @@ local function watch(eye: Vector3, body: Vector3, now: number, dt: number, insid
 			if CameraClear.spare(model :: Model) then
 				-- solid at once, or the blow would land on a shadow
 				f.hidden, f.til, f.now = false, 0, math.min(f.now, 0.3)
+			elseif math.max(f.size.X, f.size.Y, f.size.Z) > GIANT then
+				f.hidden = false
+				if gap < CameraRules.LEAVE then
+					for _, part in f.parts do
+						if part.Transparency < 1 and across(part, eye, body) then
+							fade(part, LIMB, now)
+						end
+					end
+				end
 			elseif gap < CameraRules.ENTER then
 				f.hidden, f.til = true, now + CameraRules.STAY
 			elseif gap > CameraRules.LEAVE and now > f.til then

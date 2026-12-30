@@ -26,6 +26,7 @@ local Loot: { [string]: Loot } = {
 	swallowed_bandit = { rankXp = 4, shares = true, drops = { drop("iron_bar", 0.5), drop("fae_dust", 0.15) } },
 	needle_drone = { rankXp = 3, shares = true, drops = { drop("fae_dust", 0.15) } },
 	silk_grub = { rankXp = 1, shares = true, drops = { drop("fae_dust", 0.05) } },
+	redroot_growth = { rankXp = 1, shares = true, drops = { drop("fae_dust", 0.05) } },
 	wendigo = { rankXp = 6, drops = { drop("wendigo_antler", 0.7), drop("fae_dust", 0.5) } },
 	bramble_witch = { rankXp = 40, boss = true, drops = { drop("bramble_thorn", 1), drop("fae_dust", 1, 2) } },
 	thorn_golem = { rankXp = 80, boss = true, drops = { drop("golem_heart", 1), drop("fae_dust", 1, 4) } },

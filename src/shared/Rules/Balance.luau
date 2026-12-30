@@ -180,6 +180,7 @@ Balance.TARGETS = {
 	swallowed_bandit = { seconds = 15, level = 8, tier = "iron", upgrade = 1 },
 	needle_drone = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
 	silk_grub = { seconds = 3, level = 6, tier = "iron", upgrade = 1 },
+	redroot_growth = { seconds = 3, level = 14, tier = "iron", upgrade = 1 },
 	oni = { seconds = 14, level = 8, tier = "iron", upgrade = 1 },
 	wendigo = { seconds = 17, level = 8, tier = "iron", upgrade = 1 },
 	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },

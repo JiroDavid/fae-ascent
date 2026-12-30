@@ -19,7 +19,7 @@ NewMobs.area = { name = "Toll Road", x = -4925, z = -320, r = 180, levels = "6-8
 -- off the road from Elderwood Dock to Wolf Ridge
 export type Camp = { id: string, x: number, z: number, men: { [string]: number } }
 NewMobs.camps = {
-	{ id = "toll_gate", x = -4964, z = -180, men = { road_cutter = 1, road_bowman = 1 } },
+	{ id = "toll_gate", x = -4841, z = -272, men = { road_cutter = 1, road_bowman = 1 } },
 	{ id = "toll_ford", x = -4876, z = -364, men = { road_cutter = 2 } },
 	{ id = "toll_house", x = -4932, z = -444, men = { road_cutter = 2, road_bowman = 1, band_captain = 1 } },
 } :: { Camp }
@@ -27,12 +27,13 @@ NewMobs.camps = {
 -- a camp wants flat ground this far round its middle, and no further up or down than this
 NewMobs.ROOM, NewMobs.RISE = 20, 4
 
--- what gives cover from arrows: an angle round the fire, how far out, and what stands there. The gaps are the ways in
+-- where the cover from arrows stands in every camp: an angle round the fire and how far out. What stands there is the
+-- camp's own (Data/TollKit). The gaps are the ways in
 NewMobs.cover = {
-	{ angle = 0.4, out = 16, what = "crates" },
-	{ angle = 1.9, out = 17, what = "logs" },
-	{ angle = 3.5, out = 16, what = "rock" },
-	{ angle = 5.0, out = 17, what = "cart" },
+	{ angle = 0.4, out = 16 },
+	{ angle = 1.9, out = 17 },
+	{ angle = 3.5, out = 16 },
+	{ angle = 5.0, out = 17 },
 }
 
 -- a hunt leads to where a kind lives. The old names stay, so that whoever wants a boar or a bandit is led there too

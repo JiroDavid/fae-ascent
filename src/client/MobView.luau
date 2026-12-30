@@ -23,6 +23,7 @@ local Fx = require(script.Parent:WaitForChild("SkillFx"))
 local GraphicsMode = require(script.Parent:WaitForChild("GraphicsMode"))
 local MobBeats = require(script.Parent:WaitForChild("MobBeats"))
 local MobBody = require(script.Parent:WaitForChild("MobBody"))
+local CameraClear = require(script.Parent:WaitForChild("CameraClear"))
 local MobEnd = require(script.Parent:WaitForChild("MobEnd"))
 local MobHome = require(script.Parent:WaitForChild("MobHome"))
 local MobHazard = require(script.Parent:WaitForChild("MobHazard"))
@@ -741,13 +742,13 @@ local function seated(view: View, n: News, foot: CFrame)
 	local phase = view.model:GetAttribute("BossPhase")
 	local stage = view.model:GetAttribute("BossStage")
 	local spot: CFrame? = nil
-	if n.state == "dead" then
+	if n.state == "dead" or n.react == "wake" then
 		spot = foot * CFrame.new(0, 0, 1.6)
 	elseif n.state == "roar" and n.react ~= "wake" and phase == 2 then
 		spot = foot * CFrame.new(-3.4, 0, 1.1)
 	elseif stage ~= "on" and phase == 1 or (seat :: BasePart).Position.Magnitude < 1e-3 then
 		-- home, facing the way he sleeps
-		spot = CFrame.new(middle.X, foot.Y, middle.Z) * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 0, 1.6)
+		spot = CFrame.new(middle.X, foot.Y, middle.Z) * CFrame.Angles(0, view.yaw, 0) * CFrame.new(0, 0, 1.6)
 	end
 	if spot then
 		(seat :: BasePart).CFrame = spot + Vector3.new(0, (seat :: BasePart).Size.Y / 2, 0)
@@ -773,6 +774,12 @@ local function dressed(view: View, n: News, now: number)
 		if marks and marks.vanish1 and marks.appear1 then
 			gone = now - n.start >= marks.vanish1 and now - n.start < marks.appear1 + 0.3
 		end
+	end
+	local veil = row.veil
+	if veil then
+		local waking = view.model:GetAttribute("BossStage") == "asleep" or (n.state == "roar" and n.react == "wake")
+		local under = if waking then veil.wake elseif since then veil.change else {}
+		table.move(under, 1, #under, #worn.hide + 1, worn.hide)
 	end
 	local key = `{table.concat(worn.hide, " ")}/{table.concat(worn.show, " ")}/{gone}`
 	for name, glow in worn.glow do
@@ -1001,6 +1008,19 @@ local function struck(body: MobBody.Body, from: Vector3): BasePart?
 	return best
 end
 
+local function giant(view: View): boolean
+	local root = view.model:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	local drawn = {}
+	for _, piece in view.body.pieces do
+		table.insert(drawn, piece.part)
+	end
+	local size = CameraClear.sizeOf(root, drawn)
+	return math.max(size.X, size.Y, size.Z) > BossScene.GIANT
+end
+
 -- the one whose blow was thrown back stops dead for a moment, mid motion
 function MobView.halt(from: Vector3, seconds: number)
 	local nearest: View?, closest = nil, 6
@@ -1036,6 +1056,19 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 	away = if away.Magnitude > 0.1 then away.Unit else -look(view.yaw)
 	view.way = CFrame.Angles(0, view.yaw, 0):VectorToObjectSpace(away)
 	view.react, view.felt, view.hold = react or "light", now, stop or 0.05
+	if giant(view) then
+		-- a fill over something this large, or over one of its large parts, is a flat slab: only the place that was hit
+		-- flashes and throws sparks
+		local part = struck(view.body, from)
+		if part then
+			local half = part.Size / 2
+			local near = part.CFrame:PointToObjectSpace(from):Max(-half):Min(half)
+			local at = part.CFrame:PointToWorldSpace(near) - away * 0.4
+			Fx.contact(at, TINT, 3.5)
+			Fx.sparks(at, TINT, 8, 22)
+		end
+		return
+	end
 	local flash = Instance.new("Highlight")
 	flash.OutlineTransparency, flash.DepthMode = 1, Enum.HighlightDepthMode.Occluded
 	if view.data.boss then
@@ -1118,7 +1151,14 @@ function MobView.start()
 				views[model] = view :: View
 			end
 			local seen = view :: View
-			local away = (seen.at - eye).Magnitude
+			local away = (root.Position - eye).Magnitude
+			-- a body out of sight is not posed, so it must not stand anywhere either: before its first pose all its parts
+			-- lie in the middle of the map
+			local shape = seen.body.folder
+			local home = if away < FAR then model else nil
+			if shape.Parent ~= home then
+				shape.Parent = home
+			end
 			if away < FAR then
 				swapped = swapped or detail(seen, away, low)
 				if os.clock() >= (halted[seen] or 0) then

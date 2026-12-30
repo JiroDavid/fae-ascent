@@ -334,8 +334,29 @@ local function needles(at: CFrame, count: number, speed: number, spread: number,
 	})
 end
 
+local DRIFT: { Layer } = { { wide = 1, clear = 0.6, glow = 0, colour = DUST } }
+
+-- dust that the wind pulls along the floor: a flat soft smear, never clouds
+local function smear(from: Vector3, to: Vector3, width: number, time: number)
+	local way = to - from
+	local side = way:Cross(UP)
+	if side.Magnitude < 0.1 then
+		return
+	end
+	side = side.Unit
+	local bend = between(-0.7, 0.7)
+	thread(CFrame.new(from), function(u)
+		return way * u + side * bend * math.sin(math.pi * u), side
+	end, width, time, { layers = DRIFT, count = 8, draw = 0.08, stay = 0.08 })
+end
+
+-- a few smears that leave a place the way she faces
 local function dust(c: Context, at: Vector3, size: number, count: number)
-	Fx.dust(at, size, DUST, 0.6, some(c, count))
+	for _ = 1, some(c, math.ceil(count / 2)) do
+		local way = CFrame.Angles(0, rad(between(-75, 75)), 0):VectorToWorldSpace(c.cf.LookVector)
+		local from = at + UP * 0.15 + way * 0.4
+		smear(from, from + way * size * between(0.8, 1.3), size * between(0.3, 0.45), 0.35)
+	end
 end
 
 -- one short light, small enough to stay where the blow was
@@ -499,6 +520,21 @@ local function cutting(c: Context): CFrame
 	return towards(tip, tip + (BladeTrail.way(c.char) or c.cf.LookVector))
 end
 
+local CUT: { Layer } = {
+	{ wide = 1, clear = 0.18, glow = 0.25, colour = JADE },
+	{ wide = 0.55, clear = 0.2, glow = 0.45, colour = MINT },
+	{ wide = 0.2, clear = 0, glow = 0.8, colour = PALE },
+}
+
+-- one wide curved cut in the plane across the look of cf: degrees, 0 is up and positive to the right
+local function slice(cf: CFrame, radius: number, from: number, to: number, width: number, time: number)
+	thread(cf, function(u)
+		local a = rad(from + (to - from) * u)
+		local out = Vector3.new(math.sin(a), math.cos(a), 0)
+		return out * radius, out
+	end, width, time, { layers = CUT, count = 14, draw = 0.05, stay = time * 0.4 })
+end
+
 -- what the point leaves on a body: air goes in as a needle and comes out behind him as a small whorl
 function zephyrin.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local flat = Vector3.new(at.X, from.Y, at.Z)
@@ -508,14 +544,10 @@ function zephyrin.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local size = if heavy then 1.45 else 1
 	local spot = towards(from, flat).Rotation + at + UP * 0.3
 	Fx.burstStar(at + UP * 0.3 - spot.LookVector * 0.5, 2.4 * size, PALE, 0.1)
-	line(
-		(spot * CFrame.new(0, 0, 1.2 * size)).Position,
-		(spot * CFrame.new(0, 0, -3.4 * size)).Position,
-		0.6 * size,
-		0.18,
-		0.06
-	)
-	coil(spot * CFrame.new(0, 0, -0.8), 2.4 * size, 0.3, 1.5 * size, 0.8, 0.8 * size, 0.24)
+	local turn = between(0, 360)
+	local a = rad(turn)
+	local off = CFrame.new(-math.sin(a) * 1.6 * size, -math.cos(a) * 1.6 * size, 0)
+	slice(spot * CFrame.Angles(rad(between(-25, 25)), 0, 0) * off, 2.2 * size, turn - 75, turn + 75, 0.9 * size, 0.2)
 	needles(spot * CFrame.new(0, 0, -0.8), if heavy then 12 else 6, 44 * size, 26, size)
 end
 
@@ -576,29 +608,14 @@ end
 
 ---------------------------------------------------------------- Q: skylark thrust
 
--- a wide crescent of wind pressed nearly flat
-local function press(cf: CFrame, radius: number, thick: number, way: number, stay: number)
-	Fx.arc(cf * CFrame.Angles(rad(-82), 0, 0), {
-		radius = radius,
-		thick = thick,
-		from = -125 * way,
-		to = 125 * way,
-		body = JADE,
-		edge = PALE,
-		clear = 0.18,
-		texture = Fx.TEX.brush,
-		draw = 0.07,
-		stay = stay,
-	})
-end
-
--- dust pulled along the floor the way the wind goes, from here to there
-local function drag(c: Context, from: number, to: number, count: number)
-	for i = 1, some(c, count) do
+-- long smears of dust along her lane, from this far ahead to that far
+local function drag(c: Context, from: number, to: number)
+	for i = 1, some(c, 3) do
+		local side = c.cf.RightVector * (i - 2) * 1.5
+		local low = c.floor + side + UP * 0.15
 		after(c, i * 0.025, function()
-			local z = from + (to - from) * i / count
-			local at = c.floor + c.cf.LookVector * z + c.cf.RightVector * between(-1.8, 1.8)
-			dust(c, at, 3.4, 4)
+			local look = c.cf.LookVector
+			smear(low + look * (from + i), low + look * (to - between(0, 2)), between(1.1, 1.7), 0.4)
 		end)
 	end
 end
@@ -613,58 +630,77 @@ function zephyrin.salute(c: Context)
 	glint(c, 0.13)
 end
 
--- the whole way she goes is one stroke, from where she stood to the point of the blade
+local GALE: { Layer } = {
+	{ wide = 1, clear = 0.22, glow = 0.3, colour = MINT },
+	{ wide = 0.34, clear = 0, glow = 0.75, colour = PALE },
+}
+-- side the ribbon starts on, how far it bows out and up, width
+local BLADES = { { 1, 1.8, 1.6, 2.3 }, { -1, -1.6, 0.2, 1.8 }, { 0.3, 0.6, 2.6, 1.1 } }
+
+-- the whole way she goes is one long bent blade of wind: ribbons that cross, from where she stood to where she stops
 function zephyrin.leave(c: Context)
-	dust(c, c.floor - c.cf.LookVector * 0.6, 4.6, 7)
-	local start = steel(c).Position + c.cf.LookVector * 1.5
-	local s = strip(c.cf.Rotation + start, 6, SPEAR, false)
-	local stop = start
-	local time, stands = 0.42, 0.2
-	play(time, function(t)
-		if t < stands and c.char.Parent then
-			stop = (steel(c) * CFrame.new(0, 0, 3)).Position
-		end
-		local long = math.max(-s.anchor.CFrame:PointToObjectSpace(stop).Z, 0.5)
-		local go = math.clamp((t - 0.12) / (time - 0.12), 0, 1)
-		local points, widths = {}, {}
-		for k = 1, 6 do
-			local x = (k - 1) / 5
-			points[k] = s.anchor.CFrame:PointToObjectSpace(start:Lerp(stop, 1 - (1 - 0.9 * go) * (1 - x)))
-			widths[k] = 1.1 * math.min(long / 8, 1) * (1 - 0.6 * go) * math.sin(math.pi * (0.1 + 0.9 * x) ^ 1.6)
-		end
-		lay(s, points, nil, widths, go ^ 1.5)
-	end, function()
-		s.anchor:Destroy()
-	end)
-	-- the air closes behind her, a little later than she went through it
-	for i = 1, 2 do
-		after(c, 0.02 + i * 0.03, function()
-			local at = c.cf.Rotation + start + c.cf.LookVector * (i - 1) * 7
-			-- a wall may have stopped her earlier
-			if at:PointToObjectSpace(c.tip()).Z < 0 then
-				coil(at, 6, 0.6, 1.4 + i * 0.3, 0.6, 1, 0.28)
-			end
-		end)
+	local look, right = c.cf.LookVector, c.cf.RightVector
+	local start = c.root.Position - look * 1.5
+	local stop = start + look * 3
+	local floor = c.floor
+	local ribbons = {}
+	for i = 1, #BLADES do
+		ribbons[i] = strip(CFrame.new(start), 12, GALE, false)
 	end
+	play(0.3, function(t)
+		if t < 0.12 and c.char.Parent then
+			stop = c.root.Position + look * 3
+		end
+		local fade = math.clamp((t - 0.13) / 0.17, 0, 1)
+		local tail = 0.85 * fade ^ 1.3
+		for i, s in ribbons do
+			local side, bow, high, width = table.unpack(BLADES[i])
+			local points, widths = {}, {}
+			for k = 1, 12 do
+				local x = (k - 1) / 11
+				local u = tail + (1 - tail) * x
+				local arch = math.sin(math.pi * u)
+				local out = right * (side * math.cos(math.pi * u) + bow * arch) + UP * high * arch
+				points[k] = start:Lerp(stop, u) + out - start
+				widths[k] = width * (1 - 0.6 * fade) * math.sin(math.pi * x ^ 1.2)
+			end
+			lay(s, points, nil, widths, fade ^ 1.5)
+		end
+	end, function()
+		for _, s in ribbons do
+			s.anchor:Destroy()
+		end
+	end)
+	-- once she has arrived: stretched air along the way, and the dust under it
+	after(c, 0.07, function()
+		local way = stop - start
+		for i = 1, some(c, 7) do
+			local out = right * between(-3.2, 3.2) + UP * between(-1.4, 2.4)
+			local from = between(0, 0.45)
+			line(
+				start + way * from + out,
+				start + way * (from + between(0.35, 0.55)) + out,
+				between(0.22, 0.4),
+				0.22 + i * 0.008,
+				0.05,
+				WIND
+			)
+		end
+		local long = Vector3.new(way.X, 0, way.Z)
+		for i = -1, 1 do
+			local from = Vector3.new(start.X, floor.Y + 0.15, start.Z) + right * i * 1.5
+			smear(from + long * between(0, 0.2), from + long * between(0.75, 1), between(1.2, 1.8), 0.45)
+		end
+	end)
 end
 
 -- she is a bird for three frames: two long wings open from her shoulders
 function zephyrin.skylark(c: Context)
-	lance(c, 1.45, 2, 6)
-	local at = c.cf.Rotation + c.floor + Vector3.new(0, 2.2, 0)
-	for i = 1, 3 do
-		after(c, i * 0.04, function()
-			local turn = CFrame.Angles(0, 0, rad(if i % 2 == 1 then 22 else -26))
-			press(
-				at * CFrame.new(0, i * 0.5 - 1, -3 - i * 4) * turn,
-				4 + i * 0.7,
-				2.2,
-				if i % 2 == 1 then 1 else -1,
-				0.16
-			)
-		end)
-	end
-	drag(c, -14, 8, 8)
+	lance(c, 1, 0, 6)
+	-- she stops: one clean cut across the far end
+	local far = c.cf.Rotation + c.root.Position + c.cf.LookVector * 4
+	slice(far * CFrame.Angles(rad(-20), 0, rad(-32)) * CFrame.new(0, -4.5, 0), 5.5, -75, 75, 2.4, 0.3)
+	drag(c, -12, 8)
 	toss(c, 3, 14, 1.8)
 	task.defer(function()
 		-- she lies flat in the air, her shoulders are an arm behind the fist
@@ -689,144 +725,63 @@ end
 
 ---------------------------------------------------------------- E: hundred petals
 
-type Petal = { strip: Strip, turn: number, scale: number, stop: (() -> ())? }
-type Flower = { petals: { Petal } }
-local flowers: { [Model]: Flower } = setmetatable({}, { __mode = "k" }) :: any
-
--- a petal grows along Y of its anchor and lies across the thrust, its tip bends towards her
-local function shapePetal(petal: Petal, scale: number, see: number)
-	petal.scale = scale
-	local points, across, widths = {}, {}, {}
-	for k = 1, 5 do
-		local x = (k - 1) / 4
-		points[k] = Vector3.new(0, 2.7 * x, 0.9 * x * x) * scale
-		across[k] = Vector3.xAxis
-		widths[k] = 2.3 * scale * math.sin(math.pi * x ^ 0.85)
-	end
-	lay(petal.strip, points, across, widths, see)
+-- the middle of what the combo cuts, chest high
+local function heart(c: Context): CFrame
+	return c.cf.Rotation + c.root.Position + c.cf.LookVector * 7
 end
 
-local function change(petal: Petal, time: number, run: (number) -> (), done: (() -> ())?)
-	if petal.stop then
-		petal.stop()
-	end
-	petal.stop = play(time, function(t)
-		run(t / time)
-	end, function()
-		petal.stop = nil
-		if done then
-			done()
-		end
-	end)
+-- leaves and blades of grass thrown off the outside of a cut
+local function blown(c: Context, at: CFrame, angle: number, far: number, count: number)
+	local out = at:VectorToWorldSpace(Vector3.new(math.sin(rad(angle)), math.cos(rad(angle)) + 0.2, 0).Unit)
+	local way = CFrame.lookAlong(at.Position + out * 2.5, out)
+	Fx.fling(way, "leaf", JADE, some(c, count), far, 0.55, 30, 0.6 / c.speed)
+	Fx.fling(way, "leaf", MOSS, some(c, count), far * 0.8, 0.45, 40, 0.5 / c.speed)
 end
 
-local function wither(flower: Flower)
-	for _, petal in flower.petals do
-		local scale = petal.scale
-		change(petal, 0.22, function(x)
-			shapePetal(petal, scale * (1 - 0.5 * x), x)
-		end, function()
-			petal.strip.anchor:Destroy()
-		end)
-	end
-	table.clear(flower.petals)
-end
+-- one cut for every touch: the angle it sits at, and how its plane leans so that it shows from the side as well
+local CUTS = {
+	{ angle = 40, pitch = -25, yaw = 20 },
+	{ angle = -100, pitch = 15, yaw = -30 },
+	{ angle = 160, pitch = -40, yaw = -10 },
+	{ angle = -35, pitch = 10, yaw = 35 },
+	{ angle = 95, pitch = -15, yaw = -35 },
+}
 
--- where the five touches go, to the right and up from the middle of them: see PETALS in zephyrin_skills.py
-local TOUCHED = { { 1.8, 0.9 }, { 1.5, -1.6 }, { -1.3, -1.6 }, { -1.8, 0.8 }, { 0.1, 2.6 } }
-
--- every touch leaves a petal hanging where the point was, five of them make the flower
 function zephyrin.petal(c: Context)
-	lance(c, 0.8, if c.index % 2 == 1 then 1 else 0)
-	do
-		local way = if c.index % 2 == 1 then 1 else -1
-		local at = c.cf.Rotation + c.floor + Vector3.new(0, 1 + (c.index % 3) * 0.9, 0)
-		press(at * CFrame.new(0, 0, -6.5) * CFrame.Angles(0, 0, rad(way * 20)), 4.2, 1.7, way, 0.08)
-		drag(c, 2, 11, 2)
-		leaves(c, CFrame.new(c.floor + c.cf.LookVector * 7 + Vector3.new(0, 2, 0)) * c.cf.Rotation, 3, 4, 6)
-		toss(c, 7, 7, 0.8)
-	end
-	local flower = flowers[c.char]
-	if c.index == 1 or not flower then
-		if flower then
-			wither(flower)
-		end
-		local made: Flower = { petals = {} }
-		flowers[c.char], flower = made, made
-		c.cleanup(function()
-			wither(made)
-			if flowers[c.char] == made then
-				flowers[c.char] = nil
-			end
-		end)
-	end
-	task.defer(function()
-		if flowers[c.char] ~= flower then
-			return
-		end
-		local spot = TOUCHED[c.index] or TOUCHED[1]
-		local turn = math.atan2(-spot[1], spot[2])
-		local tip = c.tip()
-		-- the low ones stay out of the floor
-		tip = Vector3.new(tip.X, math.max(tip.Y, c.floor.Y + 1.6), tip.Z)
-		local at = (c.cf.Rotation + tip) * CFrame.Angles(0, 0, turn) * CFrame.new(0, -0.9, 0)
-		local petal: Petal = { strip = strip(at, 5, WIND, true), turn = turn, scale = 0.2 }
-		table.insert(flower.petals, petal)
-		change(petal, 0.12, function(x)
-			shapePetal(petal, 0.2 + 0.8 * (1 - (1 - x) ^ 3) + 0.15 * math.sin(math.pi * x), 0)
-		end, function()
-			shapePetal(petal, 1, 0.12)
-		end)
-	end)
+	local cut = CUTS[(c.index - 1) % #CUTS + 1]
+	local at = heart(c) * CFrame.Angles(rad(cut.pitch), rad(cut.yaw), 0)
+	-- the circle of the cut sits off the middle, so it sweeps past him and not round him
+	local a = rad(cut.angle)
+	local off = CFrame.new(-math.sin(a) * 1.8, -math.cos(a) * 1.8, 0)
+	slice(at * off, 4.6, cut.angle - 70, cut.angle + 70, 2.1, 0.24)
+	blown(c, at, cut.angle, 6, 3)
+	drag(c, 2, 11)
+	toss(c, 7, 7, 0.8)
 end
 
--- the point draws its circle, and the petals turn with it and close to one flower in front of it
+-- the point draws its circle: two soft curves gather round him before the last one
 function zephyrin.circle(c: Context)
-	local flower = flowers[c.char]
-	if not flower then
-		return
-	end
-	local heart = c.cf * CFrame.new(0.1, 0.5, -10.2)
-	for _, petal in flower.petals do
-		petal.turn -= rad(72)
-		local info = TweenInfo.new(0.16 / c.speed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-		TweenService:Create(petal.strip.anchor, info, {
-			CFrame = heart * CFrame.Angles(0, 0, petal.turn) * CFrame.new(0, 0.55, 0),
-		}):Play()
+	local at = heart(c)
+	for i = 0, 1 do
+		thread(at, function(u)
+			local a = rad(i * 180 + u * 150)
+			local out = Vector3.new(math.sin(a), math.cos(a), 0)
+			return out * (5 - 2 * u), out
+		end, 1.1, 0.24, { draw = 0.1 })
 	end
 end
 
--- through the heart of it, and all petals fly
+-- the last cut goes through all of it, large, and everything is blown outward
 function zephyrin.bloom(c: Context)
-	local flower = flowers[c.char]
-	flowers[c.char] = nil
-	lance(c, 1.6, 2)
-	local low = c.cf.Rotation + c.floor + Vector3.new(0, 1.6, 0)
-	press(low * CFrame.new(0, 0, -7), 6.5, 3, 1, 0.2)
-	press(low * CFrame.new(0, 1.6, -7) * CFrame.Angles(0, 0, rad(-28)), 5, 2.2, -1, 0.16)
-	drag(c, 1, 14, 6)
-	toss(c, 7, 9, 2.2)
-	if flower then
-		for i, petal in flower.petals do
-			local anchor = petal.strip.anchor
-			local from = anchor.CFrame
-			local far, spin = 4.5 + (i % 3), rad(50 + i * 25)
-			change(petal, 0.42, function(x)
-				local out = 1 - (1 - x) ^ 2
-				anchor.CFrame = from * CFrame.new(0, far * out, -5 * out) * CFrame.Angles(-0.6 * out, spin * out, 0)
-				shapePetal(petal, 1.1 - 0.4 * x, x ^ 1.8)
-			end, function()
-				anchor:Destroy()
-			end)
-		end
-		table.clear(flower.petals)
+	local at = heart(c)
+	local tilted = at * CFrame.Angles(rad(-18), 0, rad(-25))
+	slice(tilted * CFrame.new(0, -5, 0), 7, -85, 85, 4, 0.42)
+	for i, cut in CUTS do
+		blown(c, at, cut.angle + 25, 9, if i % 2 == 0 then 3 else 4)
 	end
-	task.defer(function()
-		local at = steel(c)
-		leaves(c, at, 12, 5, 6)
-		light(c, at.Position, 11, 0.2)
-	end)
-	dust(c, c.floor + c.cf.LookVector * 3.8, 5, 6)
+	drag(c, 1, 14)
+	toss(c, 7, 9, 2.2)
+	light(c, at.Position, 11, 0.2)
 end
 
 ---------------------------------------------------------------- R: gathering gale

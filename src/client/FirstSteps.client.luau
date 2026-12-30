@@ -12,6 +12,7 @@ local Net = require(Shared.Net)
 local Lessons = require(Shared.Rules.Lessons)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
+local BossFeed = require(script.Parent:WaitForChild("BossFeed"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
 local TopLine = require(script.Parent:WaitForChild("TopLine"))
 -- it brings the shots of all races with it, a place without combat does not need them
@@ -301,7 +302,8 @@ local function look(dt: number, char: Model, root: BasePart, hum: Humanoid): { [
 	end
 	matters.attack = nearest < NEAR
 	matters.roll = danger
-	matters.skill = nearest < NEAR and firstSkill() ~= nil
+	-- a boss fight is no time to be taught, and its start would bring the line back every time
+	matters.skill = nearest < NEAR and firstSkill() ~= nil and BossFeed.current() == nil
 	matters.aim = ahead and AimMode.ready()
 	-- a pad has no button for it, L2 is the guard
 	if device() == "pad" then

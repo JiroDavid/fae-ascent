@@ -39,6 +39,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	antler_king = {
 		name = "Antler King",
+		epithet = "the Broken Crown",
 		stand = 7.0,
 		model = 124170872663230,
 		maps = {
@@ -50,6 +51,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	dust_heir = {
 		name = "Dust Heir",
+		epithet = "the Last of His Line",
 		stand = 5.45,
 		model = 98310333182524,
 		maps = {
@@ -62,6 +64,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	drowned_toll = {
 		name = "Drowned Toll",
+		epithet = "the Unanswered Bell",
 		stand = 6.0,
 		model = 138200682576100,
 		maps = {
@@ -87,6 +90,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	red_cradle = {
 		name = "Red Cradle",
+		epithet = "What the Roots Kept",
 		stand = 5.5,
 		model = 81046016926494,
 		maps = {
@@ -135,6 +139,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	silk_matron = {
 		name = "Silk Matron",
+		epithet = "Mother of the Bound Orchard",
 		stand = 5.0,
 		model = 123923061011568,
 		maps = {
@@ -289,6 +294,7 @@ local Creatures: { [string]: Creature } = {
 	},
 	aurel = {
 		name = "Aurel",
+		epithet = "the Tide Steward",
 		stand = 5.06,
 		model = 109284598306371,
 		maps = {

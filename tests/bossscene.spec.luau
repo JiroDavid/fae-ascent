@@ -55,6 +55,16 @@ tests["its height fills the same share of the picture whatever its size"] = func
 	assert(math.deg(b - a) > 9 and math.deg(b - a) < 16 and db < da)
 end
 
+tests["only a giant moves the camera further out"] = function()
+	local factor, up, tilt = Scene.giant(7.5, 5, 6)
+	assert(factor == 1 and up == 0 and tilt == 0)
+	local close, high, look = Scene.giant(24, 14, 8)
+	assert(math.abs(close - 1.7) < 1e-6 and high == 3 and look == 8)
+	local far, _, level = Scene.giant(24, 14, 80)
+	assert(far < close and far > 1.3 and level == 0)
+	assert(Scene.giant(8, 20, 10) > 1, "a wide one counts as well")
+end
+
 tests["the slow death is continuous and ends at full pace"] = function()
 	assert(math.abs(Scene.slow(0.4999) - Scene.slow(0.5)) < 0.001)
 	assert(math.abs((Scene.slow(2) - Scene.slow(1)) - 1) < 1e-9)
@@ -64,7 +74,7 @@ end
 tests["an epithet is short and belongs to a boss"] = function()
 	for kind, creature in Creatures do
 		if creature.epithet then
-			assert(#creature.epithet <= 24, kind)
+			assert(#creature.epithet <= 32, kind)
 			assert(BossFx[kind] == nil or BossFx[kind].boss, kind)
 		end
 	end

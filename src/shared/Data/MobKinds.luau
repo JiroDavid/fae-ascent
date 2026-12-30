@@ -17,6 +17,7 @@ return {
 	"road_bowman",
 	"road_cutter",
 	"redroot_boar",
+	"redroot_growth",
 	"silk_grub",
 	"silk_matron",
 	"swallowed_bandit",

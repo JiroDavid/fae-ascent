@@ -1,11 +1,13 @@
 """Vaelith's thorn-bound warden weapons: the first named set, one for each weapon type, in his steel, root wood and red
 buds. Grip, length and hit size are the iron ones of art/held_weapons.py, so clips and hit boxes stay right.
 
-    python3 art/weapons/warden_set.py [--fast] [--size 1024]      model, one atlas, FBX, meta.json
+    python3 art/weapons/fetch_tex.py                              the two sources the project did not have
+    python3 art/weapons/warden_set.py [--fast] [--size 2048]      model, two atlases, FBX, meta.json
     python3 art/mobs/glow.py ../weapons/warden                    glow mask and lifted colour map of the buds
 
 Built in kit space like held_weapons.py: the hand at the origin, the weapon along +z, edges along x, flats facing y.
-Roblox gets (kit y, kit x, -kit z). The bake is art/mobs/pbr.py, with every mesh as one "part" of one creature."""
+Roblox gets (kit y, kit x, -kit z). Every mesh is one "part" of one art/mobs/pbr.py creature; the maps are
+art/weapons/warden_bake.py."""
 import json
 import math
 import os
@@ -25,10 +27,11 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import parts_kit as K  # noqa: E402
 import pbr  # noqa: E402
-from mob_kit import worn  # noqa: E402
 from pbr import rgb  # noqa: E402
 from shapes import curve, lathe, tube  # noqa: E402
 from vaelith import strand  # noqa: E402
+sys.path.insert(0, HERE)
+import warden_bake  # noqa: E402
 
 OUT = os.path.join(ART, "out", "weapons", "warden")
 PARTS = ("sword_shield", "shield", "greatsword", "daggers", "rapier", "claws", "staff", "scythe", "lute", "hammer")
@@ -115,25 +118,36 @@ def thorn(c, part, at, way, length=.16, base=.04, mat="thorn"):
     a, w = V(*at), V(*way).normalized()
     hook = V(0, 0, 1) - w * w.z
     pts = [a - w * .02, a + w * length * .6 + hook * length * .08, a + w * length + hook * length * .35]
-    c.mesh(part, mat, tube(curve(pts, 4), [base, base * .7, base * .34, 0], 4, .8), 50)
+    c.mesh(part, mat, tube(curve(pts, 4), [base, base * .66, base * .3, 0], 5, 1.0), 50)
 
 
 def root(c, part, pts, r0, r1, seed=0, sides=6, steps=18, thorns=0, long=.15, mat="root", out=None):
-    """A grown root through the points, thick to thin, its grain along it; thorns lean away from `out`(point)."""
+    """A grown root through the points, thick to thin, running out to a point at both ends; thorns lean away from
+    `out`(point)."""
     r0, r1 = r0 * GIRTH.get(part, 1.18), r1 * GIRTH.get(part, 1.18)
-    shape, flow = strand(pts, lambda u: lerp(r0, r1, u), steps, sides, .82, .2, seed, True)
-    c.mesh(part, mat, shape, 62, flow=flow)
+
+    def radius(u):
+        return lerp(r0, r1, u) * min(1, .08 + .92 * u / .13) * min(1, (1 - u) / .3)
+    shape, _ = strand(pts, radius, steps, sides, .82, .2, seed, True)
+    c.mesh(part, mat, shape, 62)
+    c.parts[part][-1]["path"] = [tuple(p) for p in curve(pts, 96)]
+    c.parts[part][-1]["girth"] = (r0 + r1) / 2
     path = curve(pts, 40)
     rnd = random.Random(seed + 5)
     for k in range(thorns):
-        i = int((k + .6) / (thorns + .4) * 34) + rnd.randint(0, 3)
+        i = int((k + .6) / (thorns + .4) * 30) + rnd.randint(0, 3)
         p, d = Vector(path[i]), (Vector(path[i + 1]) - Vector(path[i])).normalized()
         away = Vector(out(p)) if out else V(p.x, p.y, 0)
         if away.length < 1e-3:
             away = V(1, 0, 0)
         away = (away - d * away.dot(d)).normalized()
-        r = lerp(r0, r1, i / 39)
-        thorn(c, part, p + away * r * .6, away + d * rnd.uniform(-.3, .5), long * rnd.uniform(.75, 1.15), max(r * .72, .026))
+        r = radius(i / 39)
+        thorn(c, part, p + away * r * .6, away + d * rnd.uniform(-.3, .5), long * rnd.uniform(.75, 1.15), max(r * .95, .034))
+
+
+def rootlet(c, part, pts, seed, r=.022):
+    """A hair of root off a thick one: it wanders over the surface and dives into it."""
+    root(c, part, pts, r, r * .45, seed, 4, 14)
 
 
 def coil(z0, z1, turns, start, rx, ry=None, cx=None, n=14):
@@ -155,25 +169,41 @@ def bud(c, part, at, way, size=.1):
     for k in range(3):
         d = side.copy()
         d.rotate(Matrix.Rotation(TAU * k / 3, 3, w))
-        pts = [a - w * size * .2, a + d * size * .72 + w * size * .45, a + d * size * .5 + w * size * 1.55]
-        c.mesh(part, "thorn", tube(curve(pts, 4), [size * .3, size * .24, size * .14, 0], 4, .5), 50)
+        pts = [a - w * size * .25, a + d * size * .84 + w * size * .6, a + d * size * .42 + w * size * 1.9]
+        c.mesh(part, "thorn", tube(curve(pts, 4), [size * .34, size * .34, size * .2, 0], 4, .5), 50)
     BUDS.append((part, a, w, size * 2.2))
 
 
-def vine(c, part, z0, z1, amp, face, cx=None, mat="bronze", turns=2.0):
-    """Engraving in relief: one stem winding up the flat of a blade, a curled leaf off every bend, both faces."""
+def vine(c, part, z0, z1, amp, face, cx=None, mat="bronze", turns=2.0, thick=.022):
+    """Engraving in relief: one stem winding up a blade, a curled leaf off every bend, both faces. face(z, dx) is how
+    far the metal stands out at dx from the middle line."""
     cx = cx or (lambda z: 0.0)
+
+    def at(z, dx, side):
+        return (cx(z) + dx, side * (face(z, dx) + thick * .45), z)
 
     def stem(u, side):
         z = lerp(z0, z1, u)
-        return (cx(z) + math.sin(u * turns * TAU) * amp * .55 * (1 - u * .5), side * face(z), z)
+        return at(z, math.sin(u * turns * TAU) * amp * .55 * (1 - u * .5), side)
     for side in (1, -1):
-        c.mesh(part, mat, tube([stem(i / 27, side) for i in range(28)], [.022 * (1 - i / 27 * .6) for i in range(28)], 3, .8, up=(0, 1, 0)), 70)
+        c.mesh(part, mat, tube([stem(i / 27, side) for i in range(28)], [thick * (1 - i / 27 * .5) for i in range(28)], 3, .7, up=(0, 1, 0)), 70)
         for k in range(int(turns * 2)):
             u = (k + .5) / (turns * 2)
             p, s_, a = stem(u, side), -1 if k % 2 else 1, amp * (1 - u * .5)
-            leaf = [(p[0] + s_ * .004, p[1], p[2] + .006), (p[0] + s_ * a * .55, p[1], p[2] + a * .9), (p[0] + s_ * a * .15, p[1], p[2] + a * 1.9), (p[0] - s_ * a * .25, p[1], p[2] + a * 1.45)]
-            c.mesh(part, mat, tube(curve(leaf, 8), [.012, .03, .036, .032, .024, .017, .01, 0], 3, .35, up=(0, 1, 0)), 70)
+            x0, z = p[0] - cx(p[2]), p[2]
+            leaf = [at(z + .013, x0 + s_ * .009, side), at(z + a * .9, x0 + s_ * a * .55, side), at(z + a * 1.9, x0 + s_ * a * .15, side),
+                    at(z + a * 1.45, x0 - s_ * a * .25, side)]
+            big = thick / .022
+            n, radii = (8, [.012, .03, .036, .032, .024, .017, .01, 0]) if amp > .06 else (5, [.012, .03, .028, .018, 0])
+            c.mesh(part, mat, tube(curve(leaf, n), [r * big for r in radii], 3, .3, up=(0, 1, 0)), 70)
+
+
+def fuller(z_of):
+    """The face of a blade() cross section across its fuller: z_of(z) -> (half width, half thickness)."""
+    def face(z, dx):
+        w, t = z_of(z)
+        return t * (.42 + .5 * min(1, abs(dx) / (w * .34)))
+    return face
 
 
 def grip(c, part, z0, z1, r, turns=5, squash=1.0):
@@ -205,7 +235,7 @@ def sword_shield(c, part="sword_shield"):
     w = table([(.66, .22, .075), (.9, .245, .072), (1.25, .17, .068), (1.9, .205, .062), (2.55, .255, .056), (2.9, .265, .05), (3.15, .2, .042), (3.35, .09, .03)])
     zs = [.62, .9, 1.25, 1.6, 2.0, 2.45, 2.8, 3.05, 3.25]
     blade(c, part, [(z, -w(z), w(z), w(z, 1)) for z in zs], fuller=(.8, 2.6), tip=(0, 0, 3.46))
-    vine(c, part, .95, 2.45, .075, lambda z: w(z, 1) * .55)
+    vine(c, part, .95, 2.45, .085, fuller(lambda z: (w(z), w(z, 1))), mat="gold", thick=.021)
     # two unequal leaves sweep up along the blade, a langet between them
     for s, long in ((1, .5), (-1, .36)):
         horn(c, part, "bronze", [(0, 0, .6), (s * .3, 0, .6), (s * .55, 0, .72), (s * .6, 0, .7 + long)], .1, 6, 10, .55)
@@ -217,6 +247,9 @@ def sword_shield(c, part="sword_shield"):
     root(c, part, coil(.55, 1.55, 1.1, .52, lambda z: w(z) + .012, lambda z: w(z, 1) + .035), .048, .01, 12, 5, 18, 1, .13)
     root(c, part, [(-.5, -.05, .66), (-.24, -.13, .55), (.06, -.14, .62), (.2, -.08, .84)], .062, .02, 13, 6, 12, 1, .13)
     root(c, part, coil(-.55, -.84, 1.2, .3, lambda z: .15, lambda z: .11), .04, .012, 14, 5, 14)
+    rootlet(c, part, [(.05, -.12, .66), (-.16, -.09, 1.0), (-.06, -.1, 1.4), (.14, -.07, 1.62), (.17, -.01, 1.8)], 15, .019)
+    rootlet(c, part, [(-.2, -.1, .58), (-.45, -.05, .72), (-.5, .02, .98), (-.43, .0, 1.08)], 16, .02)
+    rootlet(c, part, [(.0, .11, .6), (.14, .08, .95), (-.02, .085, 1.25), (-.13, .04, 1.45)], 17, .018)
     bud(c, part, (.2, -.1, .8), (.5, -.7, .5), .072)
     bud(c, part, (-.2, .07, 1.62), (-.8, .35, .45), .05)
 
@@ -226,7 +259,7 @@ def greatsword(c, part="greatsword"):
     w = table([(.95, .25, .1), (1.95, .24, .096), (2.05, .34, .09), (2.5, .42, .086), (3.4, .35, .078), (4.3, .42, .068), (5.0, .37, .056), (5.45, .22, .044)])
     zs = [.9, 1.45, 1.95, 2.08, 2.45, 2.95, 3.4, 3.9, 4.35, 4.8, 5.15, 5.5]
     blade(c, part, [(z, -w(z), w(z), w(z, 1)) for z in zs], fuller=(2.3, 4.7), tip=(0, 0, 5.9))
-    vine(c, part, 2.2, 4.45, .12, lambda z: w(z, 1) * .56, turns=2.5)
+    vine(c, part, 2.3, 4.55, .15, fuller(lambda z: (w(z), w(z, 1))), mat="gold", turns=2.5, thick=.038)
     for s, lift in ((1, .42), (-1, .3)):
         # the lugs of the ricasso, and the long quillons drooping then rising
         horn(c, part, "steel", [(s * .2, 0, 1.98), (s * .46, 0, 2.02), (s * .62, 0, 2.2), (s * .64, 0, 2.2 + lift)], .1, 6, 9, .45)
@@ -238,10 +271,13 @@ def greatsword(c, part="greatsword"):
     grip(c, part, -1.1, .66, .14, 6, .85)
     pommel(c, part, -1.16, .16)
     rx, ry = lambda z: w(z) + .03, lambda z: w(z, 1) + .07
-    root(c, part, coil(.7, 3.15, 2.1, .05, rx, ry, n=20), .11, .018, 21, 6, 34, 5, .24)
+    root(c, part, coil(.7, 2.75, 1.8, .05, rx, ry, n=20), .11, .018, 21, 6, 28, 3, .24)
     root(c, part, coil(.75, 2.4, 1.7, .55, rx, ry, n=16), .078, .014, 22, 6, 26, 2, .2)
     root(c, part, [(-.8, -.04, .86), (-.45, -.16, .72), (-.05, -.2, .92), (.3, -.14, 1.4), (.2, -.12, 1.9)], .075, .018, 23, 6, 18, 2, .17)
     root(c, part, coil(-1.2, -1.55, 1.3, .1, lambda z: .21, lambda z: .15), .055, .012, 24, 5, 16)
+    rootlet(c, part, [(.1, -.2, .9), (-.24, -.15, 1.5), (-.08, -.17, 2.05), (.3, -.1, 2.35), (.36, -.02, 2.55)], 25, .03)
+    rootlet(c, part, [(-.3, -.1, .78), (-.62, -.07, .9), (-.82, .0, 1.0), (-.84, .02, 1.12)], 26, .03)
+    rootlet(c, part, [(.05, .2, .95), (.28, .13, 1.45), (-.02, .16, 2.0), (-.26, .08, 2.3)], 27, .027)
     bud(c, part, (.27, -.15, 1.35), (.6, -.7, .4), .1)
     bud(c, part, (-.36, .08, 2.6), (-.8, .3, .5), .07)
 
@@ -251,7 +287,8 @@ def daggers(c, part="daggers"):
     edge = table([(.46, -.2, .15, .06), (.8, -.21, .14, .055), (1.2, -.15, .17, .048), (1.55, -.04, .23, .038), (1.82, .1, .29, .028)])
     zs = [.42, .68, .92, 1.18, 1.42, 1.64, 1.84]
     blade(c, part, [(z, edge(z, 0), edge(z, 1), edge(z, 2)) for z in zs], fuller=(.6, 1.45), tip=(.34, 0, 2.06))
-    vine(c, part, .65, 1.45, .035, lambda z: edge(z, 2) * .56, lambda z: (edge(z, 0) + edge(z, 1)) / 2, turns=1.5)
+    vine(c, part, .65, 1.45, .052, fuller(lambda z: ((edge(z, 1) - edge(z, 0)) / 2, edge(z, 2))), lambda z: (edge(z, 0) + edge(z, 1)) / 2,
+         turns=1.5, thick=.018)
     horn(c, part, "bronze", [(0, 0, .42), (-.2, 0, .42), (-.34, 0, .52), (-.38, 0, .78)], .075, 6, 9, .6)
     horn(c, part, "bronze", [(0, 0, .42), (.18, 0, .38), (.3, 0, .26), (.34, 0, .12)], .07, 6, 8, .6)
     spin(c, part, "iron", [(.09, .3), (.15, .4), (.12, .52), (0, .66)], 8, squash=.6)
@@ -260,6 +297,8 @@ def daggers(c, part="daggers"):
     root(c, part, coil(.34, 1.3, 1.3, .1, lambda z: (edge(z, 1) - edge(z, 0)) / 2 + .02, lambda z: edge(z, 2) + .035,
                        lambda z: (edge(z, 0) + edge(z, 1)) / 2), .058, .01, 31, 5, 20, 2, .12)
     root(c, part, [(.3, -.03, .2), (.16, -.11, .36), (-.08, -.11, .5), (-.14, -.07, .78)], .042, .012, 32, 5, 10, 1, .1)
+    rootlet(c, part, [(.08, -.1, .4), (-.1, -.085, .68), (.03, -.075, .95), (.12, -.04, 1.1)], 33, .015)
+    rootlet(c, part, [(-.1, .09, .46), (.08, .08, .66), (-.02, .06, .9)], 34, .015)
     bud(c, part, (.1, -.09, .42), (.55, -.7, .35), .055)
 
 
@@ -273,13 +312,17 @@ def rapier(c, part="rapier"):
     hoop = [(math.cos(TAU * i / 24) * .44, math.sin(TAU * i / 24) * .42, .68 + .07 * math.sin(TAU * i / 24 * 2)) for i in range(25)]
     c.mesh(part, "iron", tube(hoop[:-1], [.038] * 24, 5, .8, closed=True), 60)
     inner = [(math.cos(TAU * i / 18) * .25, math.sin(TAU * i / 18) * .24, .86) for i in range(19)]
-    c.mesh(part, "iron", tube(inner[:-1], [.028] * 18, 4, .9, closed=True), 60)
+    root(c, part, [(math.cos(TAU * i / 8) * .25, math.sin(TAU * i / 8) * .24, .86 + .035 * (i % 2)) for i in range(10)], .036, .024, 49, 5, 20)
     for k in range(5):
         a = TAU * (k + .25) / 5
         pts = []
         for u, r, z, turn in ((0, .06, .38, -.5), (.35, .3, .42, -.2), (.7, .44, .54, 0), (1, .42, .72, .25)):
             pts.append((math.cos(a + turn) * r, math.sin(a + turn) * r * .95, z))
         root(c, part, pts + [(math.cos(a + .55) * .25, math.sin(a + .55) * .24, .86)], .062, .02, 42 + k, 5, 12, 1 if k % 2 else 0, .12)
+    for k in range(3):
+        a = TAU * (k + .7) / 3
+        pts = [(math.cos(a + turn) * r, math.sin(a + turn) * r * .95, z) for r, z, turn in ((.12, .42, .7), (.4, .5, .25), (.43, .68, -.35), (.27, .85, -.8))]
+        root(c, part, pts, .036, .014, 55 + k, 4, 10)
     for s, z in ((1, .5), (-1, .48)):
         bar(c, part, "bronze", [(0, 0, .5), (s * .4, 0, z), (s * .66, 0, z + .08 * s)], [.055, .04, .032], 6, 8)
         spin(c, part, "bronze", [(0, -.05), (.052, 0), (0, .09)], 6, (s * .66, 0, z + .09 * s), (s, 0, .3 * s))
@@ -287,6 +330,8 @@ def rapier(c, part="rapier"):
     spin(c, part, "iron", [(.08, .36), (.13, .48), (.1, .62), (0, .76)], 8, squash=.7)
     grip(c, part, -.48, .38, .072, 5)
     pommel(c, part, -.5, .078)
+    rootlet(c, part, [(.1, -.05, .9), (-.06, -.07, 1.35), (.08, -.04, 1.75), (.04, .0, 2.0)], 58, .016)
+    rootlet(c, part, [(.42, .03, .68), (.55, .02, .5), (.66, .0, .56)], 59, .015)
     bud(c, part, (.02, -.43, .66), (0, -1, .35), .062)
 
 
@@ -320,6 +365,8 @@ def claws(c, part="claws"):
         bar(c, part, "leather", [(.42, y, -.12), (.02, y * 1.22, -.16), (-.12, y * .5, -.18)], [.07, .06, .06], 6, 8, .4, up=(0, 0, 1))
     root(c, part, [(.5, .34, -.28), (.56, -.06, -.02), (.52, -.36, .24), (.3, -.3, .46), (.1, -.14, .6), (.18, -.02, .86), (.16, .06, 1.2)], .085, .012, 51, 6, 28, 4, .16, out=lambda p: (1, p.y * .5, 0))
     root(c, part, [(.48, -.34, -.24), (.57, .1, .12), (.45, .38, .34), (.2, .5, .5), (.14, .42, .82), (.18, .44, 1.05)], .07, .012, 52, 6, 22, 3, .14, out=lambda p: (1, p.y * .5, 0))
+    rootlet(c, part, [(.54, .1, -.16), (.55, .42, .12), (.3, .56, .3), (.14, .5, .44)], 55, .02)
+    rootlet(c, part, [(.55, -.1, .1), (.5, -.46, .42), (.24, -.44, .62), (.16, -.4, .86)], 56, .018)
     bud(c, part, (.53, .02, .02), (1, -.1, .5), .07)
 
 
@@ -344,6 +391,9 @@ def staff(c, part="staff"):
     grip(c, part, -.6, .6, .138, 5)
     for k, (z, y) in enumerate(((1.35, -1), (2.9, 1))):
         root(c, part, [(.05 * y, .08 * y, z - .5), (.16 * y, .04 * y, z), (.02 * y, -.15 * y, z + .35), (-.14 * y, -.02 * y, z + .6)], .04, .01, 64 + k, 5, 14, 2, .14)
+    rootlet(c, part, coil(.7, 2.3, 1.4, .2, lambda z: .14, n=14), 66, .022)
+    rootlet(c, part, coil(2.6, 3.9, 1.2, .7, lambda z: .15, n=12), 67, .022)
+    rootlet(c, part, coil(-1.85, -.7, 1.1, .4, lambda z: .14, n=10), 68, .02)
     bud(c, part, (.15, .04, 2.92), (1, .2, .7), .065)
 
 
@@ -396,6 +446,9 @@ def scythe(c, part="scythe"):
     root(c, part, grow, .1, .012, 73, 6, 34, 4, .16, out=lambda p: (0, p.y, .4))
     root(c, part, [(-.06, -.09, 3.0), (-.14, .09, 3.55), (.1, .18, 4.02), (-.16, .13, 4.3), (-.5, -.07, 4.22), (-.86, .06, 4.14)], .072, .01, 74, 5, 26, 2, .13, out=lambda p: (0, p.y, .4))
     root(c, part, [(.1, .02, 1.9), (-.06, .12, 2.3), (-.1, -.08, 2.75), (.11, -.03, 3.2)], .04, .012, 75, 5, 14, 3, .14)
+    rootlet(c, part, coil(2.1, 3.7, 1.6, .15, lambda z: .15, n=14), 76, .022)
+    rootlet(c, part, [(.02, -.14, 3.7), (-.3, -.08, 4.02), (-.62, -.07, 4.2), (-.95, -.03, 4.28)], 77, .022)
+    rootlet(c, part, coil(.75, 1.7, 1.2, .6, lambda z: .14, n=10), 78, .02)
     bud(c, part, (-.12, -.19, 3.92), (-.4, -.75, -.3), .08)
     bud(c, part, (.13, .05, 2.4), (1, .2, .6), .055)
 
@@ -441,11 +494,13 @@ def lute(c, part="lute"):
     thorn(c, part, (0, -.38, -1.66), (0, -.5, -.6), .17, .07)
     for x in (-.072, 0, .072):
         c.mesh(part, "string", tube([(x, .135, 3.72), (x * .8, .128, -.95)], [.017, .017], 3, 1.0, up=(0, 1, 0)), 60)
-    root(c, part, [(.02, -.2, .9), (-.15, -.1, 1.5), (-.56, -.03, 2.0), (-.87, -.03, 2.55), (-.82, -.1, 3.3), (-.5, -.14, 3.85)], .085, .014, 84, 6, 30, 4, .15, out=lambda p: (p.x, -.2, 0))
+    root(c, part, [(.02, -.2, .9), (-.15, -.1, 1.5), (-.56, -.03, 2.0), (-.87, -.03, 2.55), (-.82, -.1, 3.3), (-.5, -.14, 3.85)], .085, .014, 84, 6, 27, 2, .15, out=lambda p: (p.x, -.2, 0))
     root(c, part, [(-.02, -.19, 1.1), (.18, -.16, 1.75), (.6, -.05, 2.1), (.82, .02, 2.45), (.68, .04, 2.8)], .06, .012, 85, 5, 20, 2, .12, out=lambda p: (p.x, .1, 0))
-    root(c, part, [(.0, -.21, 1.3), (-.2, -.45, 2.0), (.12, -.57, 2.7), (.42, -.46, 3.25), (.3, -.34, 3.85)], .085, .012, 86, 6, 26, 3, .13, out=lambda p: (p.x, -1, 0))
-    root(c, part, [(.12, -.57, 2.7), (-.36, -.47, 3.1), (-.62, -.23, 3.45)], .05, .01, 87, 5, 12, 1, .11, out=lambda p: (p.x, -1, 0))
-    bud(c, part, (.12, -.6, 2.72), (.1, -1, -.2), .075)
+    root(c, part, [(.0, -.19, 1.3), (-.2, -.38, 2.0), (.12, -.47, 2.7), (.42, -.37, 3.25), (.3, -.27, 3.85)], .052, .01, 86, 6, 25, 3, .13, out=lambda p: (p.x, -1, 0))
+    root(c, part, [(.12, -.47, 2.7), (-.36, -.4, 3.1), (-.62, -.2, 3.45)], .036, .01, 87, 5, 12, 1, .11, out=lambda p: (p.x, -1, 0))
+    rootlet(c, part, [(.0, -.21, .9), (.14, -.17, 1.45), (.34, -.3, 2.0), (.55, -.28, 2.55), (.6, -.16, 2.9)], 88, .022)
+    rootlet(c, part, [(-.02, -.21, -.2), (.13, -.15, .25), (-.1, -.16, .7), (-.14, -.08, 1.0)], 89, .02)
+    bud(c, part, (.12, -.49, 2.72), (.1, -.5, -.9), .06)
     bud(c, part, (-.83, .03, 2.45), (-.55, .65, .3), .08)
     bud(c, part, (.62, .08, 2.1), (.3, .8, -.4), .055)
 
@@ -486,6 +541,9 @@ def shield(c, part="shield"):
     root(c, part, [(.45, -.74, 0), (.72, -.79, .3), (1.0, -.66, .47), (1.2, -.78, .7), (1.05, -.6, 1.0)], .085, .016, 92, 6, 22, 3, .13, out=front)
     root(c, part, [(.45, -.74, 0), (.5, -.8, -.36), (.85, -.68, -.5), (1.1, -.79, -.32), (1.45, -.66, -.45)], .08, .016, 93, 6, 22, 2, .13, out=front)
     root(c, part, [(.4, -.73, .02), (0, -.76, .32), (-.35, -.66, .46), (-.3, -.75, .72), (.2, -.62, .9)], .065, .012, 94, 5, 20, 2, .12, out=front)
+    rootlet(c, part, [(-.4, -.75, -.2), (-.55, -.73, -.52), (-.2, -.72, -.68), (.1, -.69, -.72)], 95, .026)
+    rootlet(c, part, [(.0, -.79, .28), (-.6, -.72, .34), (-.85, -.7, .14), (-1.1, -.66, .3)], 96, .026)
+    rootlet(c, part, [(.85, -.71, -.48), (.7, -.73, -.74), (.3, -.69, -.82)], 97, .022)
     bud(c, part, (.45, -.72, 0), (.25, -1, .05), .12)
     bud(c, part, (1.05, -.67, .52), (.5, -.8, .5), .065)
     for x in (.38, -.38):
@@ -496,7 +554,7 @@ def shield(c, part="shield"):
 def hammer(c, part="hammer"):
     """Heartwood Maul: a billet of the old heartwood shod in iron, a blunt face and a thorn face."""
     spin(c, part, "root", [(.115, -1.05), (.135, .7), (.13, 3.3), (.14, 3.6)], 9)
-    root(c, part, coil(.75, 3.4, 1.6, .15, lambda z: .14, n=22), .068, .06, 101, 6, 34, 4, .14)
+    root(c, part, coil(.75, 3.4, 1.6, .15, lambda z: .14, n=22), .068, .06, 101, 6, 34, 2, .14)
     grip(c, part, -.7, .62, .155, 6)
     pommel(c, part, -1.08, .165)
     for z in (1.9, 3.28):
@@ -513,9 +571,12 @@ def hammer(c, part="hammer"):
     block("iron", ((-1.04, .34, .38), (-.95, .53, .58), (-.68, .555, .6), (-.6, .5, .54)))
     block("steel", ((-1.45, .03, .03), (-1.18, .18, .2), (-1.0, .34, .37)), 6)
     for x in (-.82, .82):
-        for k in range(6):
-            a = TAU * (k + .5) / 6
-            spin(c, part, "bronze", [(0, 0), (.07, .015), (.045, .06), (0, .075)], 6, (x, math.cos(a) * .545, 3.8 + math.sin(a) * .585), (0, math.cos(a), math.sin(a)))
+        ry, rz = (.575, .62) if x > 0 else (.555, .6)
+        for k in (0, 1, 3, 4, 5, 7):
+            # on the flats of the eight-sided shoe
+            a, flat_ = TAU * k / 8, math.cos(math.pi / 8) - .006
+            spin(c, part, "bronze", [(0, 0), (.07, .015), (.045, .055), (0, .07)], 6,
+                 (x, math.cos(a) * ry * flat_, 3.8 + math.sin(a) * rz * flat_), (0, math.cos(a), math.sin(a)))
     spin(c, part, "iron", [(.19, 3.42), (.22, 3.52), (.16, 3.62)], 9)
     spin(c, part, "iron", [(.15, 4.14), (.17, 4.26), (.09, 4.3), (0, 4.375)], 8)
     out = lambda p: (p.x * .2, p.y, p.z - 3.8)
@@ -524,6 +585,9 @@ def hammer(c, part="hammer"):
                (-.28 * s, -.02 * s, 4.31), (-.45 * s, -.42 * s, 3.98), (-.3 * s, -.47 * s, 3.55)]
         root(c, part, pts, .12, .02, seed, 6, 36, 4, .17, out=out)
     root(c, part, [(.1, -.12, 3.3), (.45, -.3, 3.33), (.52, -.45, 3.75), (.4, -.33, 4.2)], .065, .014, 104, 5, 16, 1, .13, out=out)
+    rootlet(c, part, coil(.8, 2.7, 1.3, .65, lambda z: .175, n=16), 105, .024)
+    rootlet(c, part, [(.0, -.19, 2.9), (-.3, -.42, 3.4), (-.12, -.55, 3.8), (-.46, -.45, 4.15), (-.62, -.35, 4.2)], 106, .025)
+    rootlet(c, part, [(.1, .2, 3.0), (.42, .38, 3.5), (.3, .53, 4.05), (.52, .4, 4.2)], 107, .025)
     bud(c, part, (.18, .5, 3.95), (.2, 1, .3), .09)
     bud(c, part, (-.3, -.5, 3.7), (-.3, -1, -.1), .07)
 
@@ -532,105 +596,27 @@ def hammer(c, part="hammer"):
 
 BUILD = dict(sword_shield=sword_shield, shield=shield, greatsword=greatsword, daggers=daggers, rapier=rapier, claws=claws,
              staff=staff, scythe=scythe, lute=lute, hammer=hammer)
-STEEL, STEEL_LIT, IRON, IRON_LIT = rgb(142, 150, 164), rgb(232, 236, 242), rgb(64, 62, 66), rgb(166, 158, 148)
-BRONZE, BRONZE_LIT = rgb(130, 102, 68), rgb(214, 178, 122)
-WINE, WINE_DEEP, WINE_LIT = rgb(116, 62, 48), rgb(48, 20, 22), rgb(196, 132, 100)
-HEART, HEART_DEEP, BOARD = rgb(108, 62, 44), rgb(46, 24, 20), rgb(176, 142, 106)
+STEEL, IRON, BRONZE, GOLD = rgb(134, 142, 158), rgb(66, 63, 68), rgb(132, 102, 66), rgb(226, 178, 78)
+WINE, HEART, BOARD = rgb(108, 62, 46), rgb(108, 62, 44), rgb(172, 140, 104)
 BUD, THORN = rgb(150, 26, 36), rgb(32, 24, 26)
+BLADES = ("sword_shield", "greatsword", "daggers", "rapier", "claws", "scythe")
 
-for _table in (pbr.SURFACES, getattr(sys.modules.get("__main__"), "SURFACES", pbr.SURFACES)):
-    _table["forged"] = dict(rough=.34, metal=1, locks=(5, .22, .10, .006, .05, .0, 1), speck=.035)
-    _table["rootwood"] = dict(rough=.72, metal=0, locks=(34, .55, .030, .022, .12, .05, 2), speck=.05)
+pbr.SURFACES["forged"] = dict(rough=.3, metal=1, locks=None)
+pbr.SURFACES["rootwood"] = dict(rough=.72, metal=0, locks=None)
 
 
 def creature():
     BUDS.clear()
     c = pbr.Creature("Warden", "warden", (0, 0, 0), (0, -1, 0))
     for name, surface, colour in (
-            ("steel", "forged", STEEL), ("iron", "forged", IRON), ("bronze", "gold", BRONZE), ("root", "rootwood", WINE),
+            ("steel", "forged", STEEL), ("iron", "forged", IRON), ("bronze", "gold", BRONZE), ("gold", "gold", GOLD), ("root", "rootwood", WINE),
             ("heart", "wood", HEART), ("board", "wood", BOARD), ("leather", "leather", rgb(62, 42, 32)),
             ("wrap", "leather", rgb(34, 26, 24)), ("thorn", "horn", THORN), ("bud", "flesh", BUD),
             ("string", "cloth", rgb(214, 204, 178)), ("void", "cloth", rgb(10, 7, 8))):
         c.material(name, surface, colour)
     for part in PARTS:
         BUILD[part](c)
-    c.paint = paint
     return c
-
-
-def paint(c):
-    P = c.P
-    n1, n2, n3 = c.noise(P, 1.7, 31, 3), c.noise(P, 5.0, 5, 3), c.noise(P, 13.0, 13, 2)
-    ramp = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1)
-
-    def lay(colour, amount, only=True):
-        a = (np.clip(amount, 0, 1) * only)[:, None]
-        c.colour[:] = c.colour * (1 - a) + np.asarray(colour) * a
-    edge = worn(c, PARTS, .055, 30) * (.55 + .45 * ramp(n2, .35, .65))
-    hollow = 1 - ramp(c.tight, .45, .95)
-
-    steel, iron, bronze = c.mat("steel"), c.mat("iron"), c.mat("bronze")
-    metal = steel | iron | bronze
-    c.metal[steel] = .78
-    c.metal[iron] = .85
-    c.shade[metal] *= .35
-    # hammer marks and old stain on the flats, the honed edge and every corner rubbed bright
-    lay(rgb(96, 102, 118), ramp(n1, .52, .74) * .45, steel)
-    lay(rgb(176, 182, 192), ramp(c.noise(P * np.array((1.0, 1.0, .25)), 7.0, 41, 2), .62, .78) * .5, steel)
-    lay(rgb(104, 46, 38), ramp(n3, .62, .76) * ramp(n1, .55, .72) * .65, steel)
-    lay(STEEL_LIT, edge * .95, steel)
-    # the honed bevels: what is steel on a blade and faces neither flat
-    honed = steel & c.on("sword_shield", "greatsword", "daggers", "rapier", "claws", "scythe") & (np.abs(c.N[:, 1]) < .93)
-    lay(STEEL_LIT, honed * (.62 + .3 * ramp(n2, .35, .65)))
-    c.rough[honed] -= .1
-    lay(rgb(34, 33, 38), ramp(n1, .45, .72) * .55 + hollow * .35, iron)
-    lay(rgb(104, 62, 40), ramp(n3, .6, .74) * ramp(n2, .5, .68) * .75, iron)
-    lay(IRON_LIT, edge * .8, iron)
-    lay(rgb(58, 44, 30), ramp(n1, .42, .7) * .7 + hollow * .4, bronze)
-    lay(rgb(62, 90, 72), ramp(n2, .66, .82) * .45, bronze)
-    lay(BRONZE_LIT, edge * .85 + ramp(n2, .55, .75) * .25, bronze)
-    scratch = c.noise(P * np.array((16.0, 16.0, 2.2)) + P[:, [2, 2, 0]] * np.array((7.0, 0, 0)), 1.0, 77, 2)
-    lay(rgb(200, 200, 204), ramp(scratch, .75, .82) * .45, steel)
-    c.rough[metal] += ((n1 - .5) * .22 + hollow * .2 - edge * .12)[metal]
-
-    wood = c.mat("root", "heart", "board")
-    live = c.mat("root")
-    # grain: long streaks, pale where bark is off, deep in the folds
-    grain = c.noise(P * np.array((9.0, 9.0, 1.3)), 1.0, 51, 3)
-    lay(WINE_DEEP, ramp(grain, .45, .7) * .75 + hollow * .45, live)
-    lay(WINE_LIT, ramp(-grain, -.42, -.28) * .7 + edge * .35, live)
-    lay(rgb(160, 120, 96), ramp(n2, .66, .8) * ramp(n1, .5, .65) * .6, live)
-    heart = c.mat("heart", "board")
-    bands = np.sin((P[:, 0] * 2.1 + P[:, 1] * 3.0 + c.noise(P, 1.1, 61, 3) * 2.4) * 9.0)
-    lay(HEART_DEEP, ramp(bands, .45, .95) * .55, c.mat("heart"))
-    lay(rgb(128, 96, 68), ramp(bands, .5, .95) * .5, c.mat("board"))
-    lay(HEART_DEEP, ramp(n1, .5, .72) * .45 + edge * -.0 + hollow * .3, heart)
-    lay(rgb(212, 180, 140), edge * .45, heart)
-
-    leather = c.mat("leather", "wrap")
-    lay(rgb(24, 16, 14), ramp(n1, .4, .65) * .7 + hollow * .4, leather)
-    lay(rgb(150, 112, 80), edge * .5 + ramp(n2, .62, .8) * .3, leather)
-
-    thorn_ = c.mat("thorn")
-    lay(rgb(150, 116, 84), edge * .4 + ramp(n2, .6, .8) * .3, thorn_)
-
-    flesh = c.mat("bud")
-    lay(rgb(70, 8, 22), ramp(n2, .45, .65) * .7 + hollow * .4, flesh)
-    lay(rgb(226, 74, 60), edge * .6, flesh)
-    # the glow: a thin seam at the heart of each bud, nothing else
-    for part, base, way, long in BUDS:
-        here = flesh & c.on(part)
-        d = P - np.array(base)
-        t = d @ np.array(way) / long
-        near = (np.linalg.norm(d, axis=1) < long * 1.25) & here
-        around = np.arctan2(d @ np.array(Vector(way).orthogonal().normalized()), d @ np.array(Vector(way).cross(Vector(way).orthogonal()).normalized()))
-        seam = ramp(np.cos(around * 3 + 1.0), .55, .95) * ramp(t, .2, .45) + ramp(t, .78, .95)
-        m = near & (seam > .05)
-        c.glow[m] = np.clip(seam[m], 0, 1)[:, None] * np.array(rgb(196, 30, 42))
-        lay(rgb(232, 66, 58), seam * .8, near)
-
-    wet = ramp(c.noise(P, 2.6, 91, 2), .6, .7) * c.mat("root", "bud", "thorn") + ramp(c.noise(P, 3.1, 92, 2), .7, .78) * metal * .8
-    c.wet[:] = np.clip(wet, 0, 1)
 
 
 # ---------------------------------------------------------------- out
@@ -674,7 +660,19 @@ def export(obs):
         o.name = part
 
 
-def make(size=1024, fast=False):
+def unwrap(obs):
+    import bpy
+    pbr.unwrap(obs, {})
+    # thousands of small islands of root and wrap: pbr's margin leaves two thirds of the sheet empty
+    pbr.select(list(obs.values()))
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=0.0007, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def make(size=2048, fast=False):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT, exist_ok=True)
@@ -685,34 +683,35 @@ def make(size=1024, fast=False):
     m = meta(obs)
     for part, row in m.items():
         print(f"set {part}: {row['tris']} tris, size {row['size']}, at {row['at']}")
-    # the long flats of the big blades and boards are seen smaller than the hilts and buds: give them a little less
-    pbr.unwrap(obs, {})
-    # thousands of small islands of root and wrap: pbr's margin leaves two thirds of the sheet empty
-    pbr.select(list(obs.values()))
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=0.0009, shape_method="CONCAVE")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    images, _, info = pbr.maps(c, obs, size, OUT)
-    area = sum(p.area for o in obs.values() for p in o.data.polygons)
-    print(f"set atlas {size}, {info['fill']:.0%} full, {size * math.sqrt(info['fill'] / area):.0f} texels a stud over {area:.0f} square studs")
-    mat = pbr.pbr_material("warden", images)
-    for o in obs.values():
-        o.data.materials.clear()
-        o.data.materials.append(mat)
-        for f in o.data.polygons:
-            f.material_index = 0
+    area = {p: sum(f.area for f in o.data.polygons) for p, o in obs.items()}
+    groups, load = dict(a=[], b=[]), dict(a=0.0, b=0.0)
+    for part in sorted(area, key=area.get, reverse=True):
+        key = min(load, key=load.get)
+        groups[key].append(part)
+        load[key] += area[part]
+    src = warden_bake.sources()
+    for key, parts in groups.items():
+        mine = {p: obs[p] for p in PARTS if p in parts}
+        unwrap(mine)
+        images, fill = warden_bake.bake(c, mine, size, OUT, f"warden_{key}", BUDS, BLADES, src)
+        print(f"set atlas {key} {size}: {', '.join(mine)}; {fill:.0%} full, {size * math.sqrt(fill / load[key]):.0f} texels a stud")
+        mat = pbr.pbr_material(f"warden_{key}", images)
+        for part, o in mine.items():
+            o.data.materials.clear()
+            o.data.materials.append(mat)
+            for f in o.data.polygons:
+                f.material_index = 0
+            m[part]["atlas"] = key
+        for im in images.values():
+            im.pack()
     if not fast:
         export(obs)
         with open(os.path.join(OUT, "meta.json"), "w", newline="\n") as f:
             json.dump(m, f, indent=1)
-    for im in images.values():
-        im.pack()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "warden.blend"), compress=True)
 
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:]
     fast = "--fast" in args
-    make(int(args[args.index("--size") + 1]) if "--size" in args else 512 if fast else 1024, fast)
+    make(int(args[args.index("--size") + 1]) if "--size" in args else 1024 if fast else 2048, fast)

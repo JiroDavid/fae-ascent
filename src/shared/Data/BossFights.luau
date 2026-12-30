@@ -1107,8 +1107,8 @@ local dust_heir: BossFight.Row = {
 
 -- docs/combat/SILK_MATRON.md. The silk thread is left out: nothing pulls a player yet
 local BLADE_END = circle(17, 3.5)
-local MATRON = { "stab", "feint", "eggs", "shriek", "roll" }
-local MATRON_LOOSE = { "stab", "feint", "eggs", "shriek", "roll", "dust" }
+local MATRON = { "stab", "feint", "eggs", "shriek", "roll", "silk" }
+local MATRON_LOOSE = { "stab", "feint", "eggs", "shriek", "roll", "dust", "silk" }
 
 local silk_matron: BossFight.Row = {
 	name = "The Silk Matron",
@@ -1171,6 +1171,21 @@ local silk_matron: BossFight.Row = {
 			weight = 3,
 			shape = BLADE_END,
 			strikes = { hit(1.22, "PBD") },
+		},
+		-- it pulls: dodged, never guarded
+		silk = {
+			style = "cast",
+			from = 14,
+			to = 45,
+			track = 0.8,
+			release = 0.95,
+			duration = 2.6,
+			cooldown = 9,
+			damage = 0.6,
+			blow = "light",
+			weight = 3,
+			shape = strip(45, 2),
+			strikes = { hit(1.05, "DW", { pull = 11 }) },
 		},
 		eggs = {
 			style = "cast",
@@ -1261,6 +1276,10 @@ local aurel: BossFight.Row = {
 	per = 0.7,
 	party = 1,
 	seat = true,
+	veil = {
+		wake = { "Mantle2", "Mantle3", "Mantle4", "Mantle5" },
+		change = { "Mantle3", "Mantle4", "Mantle5" },
+	},
 	rhythm = { most = 6, rest = { 1.4, 0.8 } },
 	waits = { back = 3.6, side = 3.4 },
 	phases = {
@@ -1284,7 +1303,10 @@ local aurel: BossFight.Row = {
 			attacks = { "measure2", "feint2", "tides2", "ebb2", "undertow2", "highwater2" },
 			breath = { 0.4, 0.4 },
 			change = { clip = "roar2", time = 5.2 },
-			marks = { burst1 = { hide = { "Head" }, show = { "HeadBurst" }, glow = {} } },
+			marks = {
+				lay1 = { hide = { "Mantle1", "Mantle2", "Mantle3", "Mantle4", "Mantle5" }, show = {}, glow = {} },
+				burst1 = { hide = { "Head" }, show = { "HeadBurst" }, glow = {} },
+			},
 			-- the crown and the mantle were laid on the seat
 			look = {
 				hide = { "Head", "Crown", "Mantle1", "Mantle2", "Mantle3", "Mantle4", "Mantle5" },
@@ -1698,10 +1720,10 @@ local red_cradle: BossFight.Row = {
 	rhythm = { most = 5, rest = { 1.4, 0.8 } },
 	waits = { back = 0, side = 0 },
 	phases = {
-		{ from = 1, attacks = { "stab", "trap", "pendulum", "spill", "lines" }, breath = { 0.6, 0.6 } },
+		{ from = 1, attacks = { "stab", "trap", "pendulum", "spill", "lines", "brood" }, breath = { 0.6, 0.6 } },
 		{
 			from = 0.5,
-			attacks = { "stab2", "trap2", "lines2" },
+			attacks = { "stab2", "trap2", "lines2", "brood" },
 			breath = { 0.3, 0.4 },
 			change = { clip = "roar", time = 2.8 },
 			swap = { kneel = "kneel2", rise = "rise2" },
@@ -1740,6 +1762,23 @@ local red_cradle: BossFight.Row = {
 			strikes = { hit(1.267, "DW") },
 		},
 		lines = lines,
+		-- the pod splits: keep off it, then kill what came out
+		brood = {
+			style = "cast",
+			from = 0,
+			to = 40,
+			track = 0.3,
+			release = 1.1,
+			duration = 3.5,
+			cooldown = 22,
+			damage = 0.5,
+			blow = "light",
+			open = 2,
+			weight = 2,
+			shape = circle(0, 8),
+			strikes = { hit(1.22, "DW") },
+			call = { kind = "redroot_growth", count = 2, most = 4 },
+		},
 		stab2 = twin(stab, "stab"),
 		trap2 = twin(trap, "trap"),
 		lines2 = twin(lines, "lines"),

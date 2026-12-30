@@ -63,6 +63,7 @@ type Body = {
 	ground: Color3?,
 	heated: { Heated },
 	breath: number,
+	vent: number,
 }
 
 type Host = { at: Attachment, emitter: ParticleEmitter, til: number }
@@ -1112,6 +1113,10 @@ local function glow(body: Body, m: any, dt: number)
 	local attack = if name then Rules.attack(body.spec, name) else nil
 	local cooled = body.heat * math.exp(-dt / spec.cooling)
 	local goal = if attack and attack.heat and not m.held then Rules.heat(m.marks, m.t, spec.cooling) else 0
+	local steam = body.spec.steam
+	if steam and m.clip == steam.clip then
+		goal = 1
+	end
 	local level = math.max(cooled, goal)
 	if calm() or string.sub(m.clip, 1, 5) == "death" then
 		level = 0
@@ -1175,6 +1180,7 @@ function BossFx.step(m: any, now: number, dt: number)
 			blow = nil,
 			ground = nil,
 			heated = {},
+			vent = 0,
 			breath = now + random:NextNumber(1, 3),
 		}
 		bodies[m.id] = body
@@ -1197,6 +1203,15 @@ function BossFx.step(m: any, now: number, dt: number)
 	end
 	for _, event in Rules.events(kind, m.clip, m.marks, m.length, from, m.t, fresh) do
 		fire(b, event)
+	end
+	local steam = b.spec.steam
+	if steam and m.clip == steam.clip and now >= b.vent then
+		b.vent = now + steam.every
+		if not calm() then
+			for _, bit in steam.bits do
+				draw(b, bit, nil)
+			end
+		end
 	end
 	local breath = b.spec.breath
 	if breath and BossVoiceRules.breathes(m.clip) and now >= b.breath then
