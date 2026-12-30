@@ -18,6 +18,10 @@ require(Services.MoveGuard).start()
 require(Services.LookService).start()
 -- the baked Forge still holds violet glow from an older kit
 task.spawn(require(script.Map.ForgePalette).run)
+-- before the arenas: it moves the oni's and the wendigo's homes
+if Features.NewMobs then
+	require(script.Map.CloisterHome).build()
+end
 -- the ruin and the briars round the two bosses, with or without a fight in them
 if Features.Arenas then
 	require(script.Map.ArenaBuild).build()

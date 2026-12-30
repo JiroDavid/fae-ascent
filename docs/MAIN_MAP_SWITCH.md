@@ -1,5 +1,9 @@
 # Switching combat and quests on in the main map
 
+> **2026-12-30:** done. The main place runs with every `...Mode` switch and `NewMobs` on (saved, not published). All enemy
+> meshes are uploaded; `tools/creature_studio.luau` and `tools/weapon_studio.luau` build them in Edit. The main place cannot
+> read localhost, so paste their code. The rest of this page is how it was before and how to undo it.
+
 Written 2026-12-29 from read-only casts in the open place and from the code. Nothing here has been played yet.
 "Checked in Edit" means casts in the saved place; "not verified" means it needs Play.
 

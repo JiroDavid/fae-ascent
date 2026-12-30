@@ -163,4 +163,13 @@ function BossScene.slow(since: number): number
 	return since - SLOW * (1 - RATE)
 end
 
+-- how far it is into its death, which runs once. since: seconds since it died. held: nil when no finisher ended it, true
+-- while one holds its body, and then the seconds since that let go
+function BossScene.dying(since: number, held: (boolean | number)?): number
+	if type(held) == "number" then
+		return math.max(held, 0)
+	end
+	return if held then 0 else BossScene.slow(since)
+end
+
 return BossScene

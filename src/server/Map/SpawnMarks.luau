@@ -12,6 +12,7 @@ local Features = require(Shared.Features)
 local NewMobs = require(Shared.Data.NewMobs)
 local Spawns = require(Shared.Data.Spawns)
 local SpawnCheck = require(Shared.Rules.SpawnCheck)
+local CloisterSite = require(Shared.Data.CloisterSite)
 local SpawnProbe = require(script.Parent.SpawnProbe)
 
 local SpawnMarks = {}
@@ -44,6 +45,10 @@ local function points(): { [string]: { { number } } }
 		return Spawns
 	end
 	local out = NewMobs.spawns(Spawns)
+	-- the cloister has its own places (Map/CloisterHome)
+	if workspace:FindFirstChild("CloisterHome") then
+		out.cloister_oni, out.wendigo_new = CloisterSite.spawns.oni, CloisterSite.spawns.wendigo
+	end
 	-- without its body the bigger one gives its points back, before the smaller one is looked at
 	for big, row in NewMobs.larger do
 		if workspace:GetAttribute("StandIns") ~= true and not drawn(big) then

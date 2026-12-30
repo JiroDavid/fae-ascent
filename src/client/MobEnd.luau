@@ -804,17 +804,16 @@ function MobEnd.boss(
 	pose: MobBody.Pose,
 	jerk: Vector3,
 	t: number,
-	paired: boolean,
 	parts: { BasePart },
 	places: { CFrame }
 )
 	local first = #parts + 1
 	MobBody.place(body, foot, pose, jerk, parts, places)
 	local plan = BossEnd.row(body.kind)
-	local x = t - BossEnd.begins(body.kind, paired)
+	local x = t - BossEnd.begins(body.kind)
 	local mine = crumbles[id]
 	if not mine then
-		mine = { bits = {}, on = false, thumped = paired or t > plan.down, over = false }
+		mine = { bits = {}, on = false, thumped = t > plan.down, over = false }
 		crumbles[id] = mine
 	end
 	local now = mine :: Crumble

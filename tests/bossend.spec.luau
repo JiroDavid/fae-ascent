@@ -1,11 +1,15 @@
 local BossEnd = require("../src/shared/Rules/BossEnd")
 local BossFight = require("../src/shared/Rules/BossFight")
 local BossScene = require("../src/shared/Rules/BossScene")
+local Finisher = require("../src/shared/Rules/Finisher")
+local FinisherMoves = require("../src/shared/Data/FinisherMoves")
+local Mobs = require("../src/shared/Data/Mobs") :: any
 local MobPose = require("../src/shared/Rules/MobPose")
 local BossFights = require("../src/shared/Data/BossFights")
 local MobClipIndex = require("../src/shared/Data/MobClipIndex")
 
 local tests = {}
+local RACES = { "melodin", "forgekin", "zephyrin", "terran", "umbral", "noxling", "felyn", "cindren", "undra" }
 
 tests["every boss lies still before it breaks up, and has a way of its own to do it"] = function()
 	for kind, row in BossEnd.ROWS do
@@ -30,6 +34,42 @@ tests["the server keeps the body until all of it is gone"] = function()
 		local clip = MobClipIndex.get(kind, name)
 		assert(clip and plan.down <= clip.length + 0.01, kind)
 		assert(BossScene.slow(BossEnd.remains(kind)) >= plan.begins + BossEnd.BREAKS, kind)
+	end
+end
+
+tests["a boss dies once: a finisher holds its death back and nothing of it runs twice"] = function()
+	assert(BossScene.dying(1, nil) == BossScene.slow(1), "without one it dies at once")
+	local last, broke = -1, 0
+	local was = false
+	for i = 0, 700 do
+		local t = i / 100
+		-- the last blow at 0, let go at 0.5
+		local x = BossScene.dying(t, if t < 0.5 then true else t - 0.5)
+		assert(x >= last, "never back")
+		assert(t >= 0.5 or x == 0)
+		last = x
+		local breaks = x >= BossEnd.begins("bramble_witch_new")
+		broke += if breaks and not was then 1 else 0
+		was = breaks
+	end
+	assert(broke == 1)
+	assert(Finisher.leaves(0) == 1 and Finisher.leaves(Finisher.HANDS) == 0)
+	assert(Finisher.leaves(0.1) > Finisher.leaves(0.2))
+end
+
+tests["after any finisher there is time for the whole fall before the server takes the body"] = function()
+	for kind in BossEnd.ROWS do
+		for _, race in RACES do
+			local entry = FinisherMoves.get(race, Mobs[kind].height, true)
+			if entry then
+				local b = entry.beats
+				local late = b.free - b.blows[#b.blows].at
+				assert(late > 0.2 and late <= 0.75, `{race} {late}`)
+				assert(BossEnd.remains(kind) >= late + BossEnd.begins(kind) + BossEnd.BREAKS + 0.3, `{kind} {race}`)
+				-- it does not stand in the finisher's pose for longer than a breath
+				assert(late + Finisher.HANDS < 1.1, race)
+			end
+		end
 	end
 end
 

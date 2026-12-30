@@ -863,6 +863,7 @@ local function settle(mob: Mob, fight: Boss.Fight)
 	if place then
 		mob.brain.yaw = place.yaw
 	end
+	mob.model:SetAttribute("BossYaw", mob.brain.yaw)
 	strengthen(mob, 1)
 	mob.brain.allowed, mob.brain.next, mob.brain.phase, mob.brain.memory = nil, nil, nil, nil
 end
@@ -1350,6 +1351,8 @@ function spawnMob(kind: string, home: Vector3, field: Field?, slot: number, lord
 		end
 		model:SetAttribute("BossMarks", table.concat(marks, ","))
 		model:SetAttribute("BossMiddle", Vector3.new(home.X, y, home.Z))
+		-- for whoever comes when he has long left his seat
+		model:SetAttribute("BossYaw", brain.yaw)
 		model:SetAttribute("BossArena", field.radius)
 		-- the first bosses have no row in BossFights
 		local row = (data :: any).fight

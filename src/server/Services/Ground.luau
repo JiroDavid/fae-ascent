@@ -19,10 +19,13 @@ local FLOORS = {
 	"LabAssayer",
 }
 
--- in the main map the Warden's court lies inside the infected forest's folder
+-- in the main map the Warden's court lies inside the infected forest's folder, and of the cloister's home only its
+-- floors count, so that nothing lands on a wall
 local function floorOf(child: Instance): Instance?
 	if child.Name == "InfectedForest" then
 		return child:FindFirstChild("Warden")
+	elseif child.Name == "CloisterHome" then
+		return child:FindFirstChild("Floors")
 	end
 	return if table.find(FLOORS, child.Name) then child else nil
 end

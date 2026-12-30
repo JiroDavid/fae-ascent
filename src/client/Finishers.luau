@@ -98,6 +98,8 @@ type Pair = {
 	ended: number?,
 	-- since when the enemy has its body back
 	let: number?,
+	-- since when a dead boss falls in its own way
+	hands: number?,
 	-- since when somebody who fights like a person flies from the last blow
 	fell: number?,
 	-- the clip of an attacker with six blocks, and what tells one of these from the next
@@ -520,15 +522,16 @@ end
 
 -- the place and pose of an enemy that is being finished; what it would do otherwise goes in and comes out for others
 -- the third: how much of its body is its own in this clip, so that the dress of its phase has to stay off it (marks.own)
+-- the fourth: for a dead boss, whether its own death may begin
 function Finishers.victim(
 	model: Model,
 	body: MobBody.Body,
 	foot: CFrame,
 	pose: MobBody.Pose
-): (CFrame, MobBody.Pose, number)
+): (CFrame, MobBody.Pose, number, boolean?)
 	local pair = byModel[model]
 	if not pair then
-		return foot, pose, 0
+		return foot, pose, 0, nil
 	end
 	local t, b = shown(pair), pair.entry.beats
 	local clip = if body.jointed then pair.clips.victim else nil
@@ -573,6 +576,23 @@ function Finishers.victim(
 			byModel[model] = nil
 		end
 	end
+	local falls: boolean? = nil
+	if pair.data.boss and body.jointed and (MobView :: any).state(model) == "dead" then
+		if not pair.hands and (pair.ended or pair.clock >= b.free) then
+			pair.hands = pair.let or os.clock()
+		end
+		local hands = pair.hands
+		falls = hands ~= nil
+		if hands then
+			local left = Finisher.leaves(os.clock() - hands)
+			share *= left
+			local fight = (pair.data :: any).fight
+			if fight and fight.fixed then
+				-- its seat is part of it
+				turned *= left
+			end
+		end
+	end
 	pair.body, pair.seenAt = body, t
 	local at = foot:Lerp(pair.frame, turned)
 	for _, name in CHEST do
@@ -582,7 +602,10 @@ function Finishers.victim(
 			break
 		end
 	end
-	return at, MobBody.blend(pose, goal, share), if clip and clip.marks.own then share else 0
+	if falls and share <= 0 then
+		return at, pose, 0, true
+	end
+	return at, MobBody.blend(pose, goal, share), if clip and clip.marks.own then share else 0, falls
 end
 
 ---------------------------------------------------------------- what it looks and sounds like
@@ -1320,8 +1343,10 @@ function Finishers.start()
 			if pair.next > 4 then
 				land(pair)
 			end
-			-- its body is gone, or nobody asks for it because the hook in MobView is missing
-			if not pair.model.Parent or (pair.ended and os.clock() - pair.ended > 4) then
+			-- its body is gone, or nobody asks for it because the hook in MobView is missing. A dead one is kept for as
+			-- long as there is a body, or that would jump back to where it stood
+			local dead = hum ~= nil and hum.Health <= 0
+			if not pair.model.Parent or (pair.ended and not dead and os.clock() - pair.ended > 4) then
 				byModel[pair.model] = nil
 			end
 		end

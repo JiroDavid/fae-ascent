@@ -38,4 +38,14 @@ function BossKeep.seat(behind: number, wide: number, tall: number, deep: number)
 	return { x = 0, y = tall / 2, z = behind, wide = wide * 0.94, tall = tall, deep = deep * 0.94 }
 end
 
+-- when the seat of such a boss was cut, nil while it is whole. woke: when he began to rise, only while he does so,
+-- up: seconds after which he stands. Somebody who joins in the middle of the fight finds it cut long ago, without the sound
+function BossKeep.cut(stage: any, woke: number?, up: number, now: number): number?
+	if woke then
+		local at = woke + up + 0.2
+		return if now >= at then at else nil
+	end
+	return if stage == "asleep" or stage == nil then nil else 0
+end
+
 return BossKeep

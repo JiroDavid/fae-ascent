@@ -41,8 +41,6 @@ BossEnd.STILL, BossEnd.BREAKS = 1.5, 2
 local AFTER = 1
 -- what the slow first half second (Rules/BossScene.slow) costs
 local LATE = 0.35
--- after a finisher it lies there already
-local HELD = 2.6
 
 local function row(style: string, down: number, begins: number?): Row
 	return { style = style, down = down, begins = math.max(begins or 0, down + BossEnd.STILL) }
@@ -418,9 +416,9 @@ function BossEnd.style(kind: string): Style
 	return BossEnd.STYLES[BossEnd.row(kind).style]
 end
 
--- seconds after its death at which it begins to break up. held: a finisher has laid it down
-function BossEnd.begins(kind: string, held: boolean): number
-	return if held then math.min(HELD, BossEnd.row(kind).begins) else BossEnd.row(kind).begins
+-- seconds into its death (Rules/BossScene.dying) at which it begins to break up
+function BossEnd.begins(kind: string): number
+	return BossEnd.row(kind).begins
 end
 
 -- how long the server keeps the body

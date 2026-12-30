@@ -141,11 +141,27 @@ function ShoulderCamera.film(
 	shot = { place = CFrame.lookAt(from, look), left = time, length = time, ease = ease or EASE, move = move }
 	return true
 end
-function ShoulderCamera.release()
+-- within: seconds, when it has to be quicker than it came
+function ShoulderCamera.release(within: number?)
 	if shot then
 		-- out from where it is, also when it has not arrived yet
 		shot.left = math.min(shot.left, shot.length - shot.left, shot.ease)
+		if within then
+			shot.left *= within / shot.ease
+			shot.ease = within
+		end
 	end
+end
+
+-- true while a film has the picture, also on its way out
+function ShoulderCamera.filming(): boolean
+	return shot ~= nil
+end
+
+-- seconds since the player himself turned the view, with whatever he turns it. A filmed shot does not count
+local hand = { rest = 0, sum = 0, pitch = 0 }
+function ShoulderCamera.rest(): number
+	return hand.rest
 end
 
 -- a boss to keep in the picture (client/BossScene): further back and higher. It lets go by itself when nobody asks again
@@ -437,6 +453,11 @@ function ShoulderCamera.start()
 			local yaw = math.atan2(-way.X, -way.Z)
 			local moved = math.abs(CameraRules.turn(yaw, playerYaw))
 			rested = if moved > math.rad(0.15) then 0 else rested + dt
+			-- a slow hand counts too, the trembling of a hand that lies on the mouse does not
+			local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
+			hand.sum = math.min(hand.sum * math.exp(-dt * 5) + moved + math.abs(pitch - hand.pitch), math.rad(0.8))
+			hand.pitch = pitch
+			hand.rest = if hand.sum > math.rad(0.4) then 0 else hand.rest + dt
 			playerYaw = yaw
 			if
 				framed

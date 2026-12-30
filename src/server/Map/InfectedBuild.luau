@@ -457,6 +457,26 @@ function InfectedBuild.warden(origin: CFrame, options: Options): Built
 	return { folder = folder, drawn = drawn, missing = missing, how = sources.WardenKit }
 end
 
+-- one piece of the court's kit by itself (Map/CloisterHome). at is the piece's own frame
+function InfectedBuild.court(folder: Instance, name: string, at: CFrame, scale: number): (number, number)
+	load("WardenKit", Warden.model)
+	CollectionService:AddTag(folder, Crowns.TAG)
+	local drawn, missing = 0, 0
+	local model = piece(folder, name)
+	for _, info in wardenMeshes(name) do
+		local part = mesh(info, scale, bareWarden)
+		if not part then
+			missing += 1
+			continue
+		end
+		part.CFrame = at * CFrame.new(v3(info.offset, 1) * scale)
+		part.CastShadow = not (small(part) or name == "Floor" or name:find("^Far"))
+		part.Parent = model
+		drawn += 1
+	end
+	return drawn, missing
+end
+
 -- one piece of the forest kit by itself, for the single roots on the way in
 function InfectedBuild.single(folder: Instance, name: string, at: CFrame, scale: number)
 	load("RedrootKit", Redroot.model)

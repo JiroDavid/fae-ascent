@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossEnd = require(Shared.Rules.BossEnd)
 local BossFight = require(Shared.Rules.BossFight)
+local BossKeep = require(Shared.Rules.BossKeep)
 local Enemy = require(Shared.Rules.Enemy)
 local HomeLife = require(Shared.Data.HomeLife)
 local MobClip = require(Shared.Rules.MobClip)
@@ -130,7 +131,10 @@ local TINT = Color3.fromRGB(255, 228, 196)
 local MobView = {}
 local news: { [number]: News } = {}
 local views: { [Model]: View } = {}
-local seats: { [View]: { seat: BossSeat.Seat?, asked: number, cut: number? } } = setmetatable({}, { __mode = "k" }) :: any
+local seats: { [View]: { seat: BossSeat.Seat?, asked: number, cut: number?, sat: number? } } = setmetatable(
+	{},
+	{ __mode = "k" }
+) :: any
 local folder: Instance? = nil
 local heard = 0
 
@@ -503,10 +507,17 @@ local function wayOf(yaw: number, velocity: Vector3): "front" | "back" | "left" 
 	return if own.Z > 0 then "back" else "front"
 end
 
--- how far into its state it is drawn. A boss dies slowly at first
+-- a dead boss in a finisher: true while that holds its body, then since when it falls in its own way
+local held: { [View]: boolean | number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- how far into its state it is drawn. A boss dies slowly at first, and from a finisher when that lets go of it
 local function passed(view: View, n: News, now: number): number
 	local since = now - n.start
-	return if n.state == "dead" and view.data.boss then BossScene.slow(since) else since
+	if n.state == "dead" and view.data.boss then
+		local by = held[view]
+		return BossScene.dying(since, if type(by) == "number" then now - by else by)
+	end
+	return since
 end
 
 local function posed(view: View, n: News, attack: Mobs.Attack?, now: number, dt: number): MobBody.Pose
@@ -759,12 +770,21 @@ local function seated(view: View, n: News, foot: CFrame, now: number)
 		-- its mesh may still be on its way
 		mine.asked = now + 1
 		mine.seat = BossSeat.new(view.body.kind)
+		-- whoever comes late has not seen him sit: the server says where that was
+		local at, yaw = view.model:GetAttribute("BossMiddle"), view.model:GetAttribute("BossYaw")
+		if mine.seat and typeof(at) == "Vector3" and type(yaw) == "number" then
+			BossSeat.stand(mine.seat, CFrame.new(at) * CFrame.Angles(0, yaw, 0))
+		end
 	end
 	local seat = mine.seat
 	if not seat then
 		return
 	elseif n.state == "dead" then
-		BossSeat.fade(seat, passed(view, n, now) - BossEnd.begins(view.body.kind, false) - 1)
+		if not mine.cut then
+			mine.cut = 0
+			BossSeat.cut(seat, now)
+		end
+		BossSeat.fade(seat, passed(view, n, now) - BossEnd.begins(view.body.kind) - 1)
 	elseif stage == "asleep" and not waking then
 		if mine.cut then
 			-- nobody was left to fight him: he sits as if nothing had been
@@ -772,21 +792,20 @@ local function seated(view: View, n: News, foot: CFrame, now: number)
 			mine.seat, mine.cut, mine.asked = nil, nil, 0
 			return
 		end
+		mine.sat = now
 		BossSeat.stand(seat, foot)
 	elseif waking and not mine.cut then
 		local clip = MobClipIndex.get(view.body.kind, "wake")
 		local up = clip and clip.marks.stand1 or 2
-		if now - n.start < up + 0.2 then
+		mine.cut = BossKeep.cut(stage, n.start, up, now)
+		if not mine.cut then
 			BossSeat.stand(seat, foot)
-		else
-			mine.cut = n.start + up + 0.2
 		end
+	elseif not mine.cut and now - (mine.sat or -9) > 1 then
+		-- his stage may be known a moment before his rising is
+		mine.cut = BossKeep.cut(stage, nil, 0, now)
 	end
 	local cut = mine.cut
-	if not cut and stage == "on" and not waking then
-		cut = 0
-		mine.cut = 0
-	end
 	if cut then
 		BossSeat.cut(seat, now - cut)
 	end
@@ -975,11 +994,17 @@ local function step(
 	end
 	-- held by a finisher, both bodies follow its clip (client/Finishers)
 	local pair, own, drawn = (MobView :: any).pair, pose, 0
+	local falls: boolean? = nil
 	if pair then
-		foot, pose, drawn = pair(view.model, view.body, foot, pose)
+		foot, pose, drawn, falls = pair(view.model, view.body, foot, pose)
 	end
 	local paired = pose ~= own
-	view.beat.floor, view.beat.held = view.at.Y, paired
+	if falls == nil then
+		held[view] = nil
+	elseif type(held[view]) ~= "number" then
+		held[view] = if falls then now else true
+	end
+	view.beat.floor, view.beat.held = view.at.Y, paired and not falls
 	view.worn = math.clamp(view.worn + (if view.dress then dt else -dt) / DRESS, 0, 1)
 	local over = if paired and view.worn > 0 then dressOf(view) else nil
 	if over then
@@ -998,7 +1023,7 @@ local function step(
 		return
 	end
 	if n.state == "dead" and view.data.boss and view.body.jointed then
-		MobEnd.boss(view.id, view.body, foot, pose, jerk, passed(view, n, now), paired, parts, places)
+		MobEnd.boss(view.id, view.body, foot, pose, jerk, passed(view, n, now), parts, places)
 		view.steel = nil
 		shine(view, false)
 		moonlit(view, n, attack, night, now, dt)

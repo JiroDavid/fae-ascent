@@ -118,6 +118,14 @@ function Finisher.when(b: Beats, mark: number, short: boolean): number
 	return mark - Finisher.skipped(b, short)
 end
 
+-- a boss that dies of one falls in its own way: from the moment the attacker is free its body goes over from the last
+-- pose of the finisher into its own death. The share of the finisher's pose, so long after that moment
+Finisher.HANDS = 0.4
+function Finisher.leaves(since: number): number
+	local x = math.clamp(since / Finisher.HANDS, 0, 1)
+	return 1 - x * x * (3 - 2 * x)
+end
+
 -- how long it takes in all; the short one also gives its tail away
 function Finisher.length(b: Beats, short: boolean): number
 	local whole = Finisher.when(b, b.length, short)

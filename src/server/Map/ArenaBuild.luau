@@ -13,6 +13,8 @@ local TowerGate = require(ReplicatedStorage.Shared.Data.TowerGate)
 local ArenaData = require(script.Parent.ArenaData)
 local retry = require(script.Parent.Parent.Services.Retry)
 
+local CloisterHome = require(script.Parent.CloisterHome)
+
 local ArenaBuild = {}
 
 local LAMP = Color3.fromRGB(255, 184, 112)
@@ -190,6 +192,11 @@ function ArenaBuild.build()
 	end
 	task.spawn(gate)
 	for kind, home in Arenas.homes do
+		-- the cloister stands for the oni's old den (Map/CloisterHome); MobService waits for a folder of its name
+		if kind == "oni" and CloisterHome.den then
+			CloisterHome.den.Parent = homes
+			continue
+		end
 		local glow = home.glow
 		local lamp = if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else LAMP
 		task.spawn(place, homes, kind, home.kits, home.hidden, lamp)
