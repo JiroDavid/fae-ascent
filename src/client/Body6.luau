@@ -34,6 +34,23 @@ type Loaded = {
 	hold: { [string]: { { any } } },
 	grip: { { number } },
 }
+-- what a layer gets, see BodyLean, BodyFeet and BodyLook: it changes the pose that is about to be shown, on top of
+-- whatever clip that is. state is a table of its own that stays with the body
+export type Layer = {
+	char: Model,
+	root: BasePart,
+	hum: Humanoid?,
+	mine: boolean,
+	-- "ground", "cast", "roll", "play" (a clip of the movement, see play) or "other"
+	kind: string,
+	clip: string?,
+	-- 1 standing, 0 on his way; 0 walking, 1 sprinting; studs a second along the ground
+	still: number,
+	pace: number,
+	speed: number,
+	dt: number,
+	state: { [string]: any },
+}
 type Loco = { still: number, pace: number, speed: number, ahead: number, loose: number, way: Vector3, dt: number }
 type Real = { instance: any, from: string, to: string, c0: CFrame, c1: CFrame }
 type Body = {
@@ -44,6 +61,9 @@ type Body = {
 	-- who asked to be drawn this frame, and with what
 	cast: { name: string, time: number, own: number, under: Turns? }?,
 	roll: number?,
+	play: { name: string, time: number }?,
+	given: Pose?,
+	layers: { [string]: { [string]: any } },
 	lastKind: string?,
 	-- how far he turns into the way of a roll to the side
 	turn: number,
@@ -511,6 +531,7 @@ function Body6.rig(char: Model): Rig?
 		run = 0,
 		acts = 0,
 		carry = {},
+		layers = {},
 		key = "",
 		age = 0,
 		blend = 0,
@@ -564,6 +585,32 @@ function Body6.roll(rig: any, clip: string, t: number)
 	if body and turn then
 		body.roll, body.turn = t, turn
 	end
+end
+
+-- a movement clip (jump_l, land, mantle, swim ...) drawn for six blocks: Clips6 has it as move_<name>. False when there
+-- is none and the old one has to do. It carries no weapon, that stays in the fist or on the back
+function Body6.play(rig: any, name: string, t: number): boolean
+	local body = bodyOf(rig)
+	local full = "move_" .. name
+	if not body or not Clips6[full] then
+		return false
+	end
+	body.play = { name = full, time = t }
+	return true
+end
+
+-- a pose from somewhere else, a body that falls by itself: shown as it is this frame
+function Body6.give(rig: any, pose: Pose)
+	local body = bodyOf(rig)
+	if body then
+		body.given = pose
+	end
+end
+
+-- what is on the screen now, without the layers
+function Body6.now(rig: any): Pose?
+	local body = bodyOf(rig)
+	return body and body.shown
 end
 
 -- what Locomotion does with this body, and that nobody drew anything over it
@@ -744,7 +791,7 @@ end
 -- settle: out of a swing into a walk, a heavy weapon is brought back and does not jump
 -- chain: a swing out of the one before it or out of a walk, whose weapon is somewhere else than where the swing begins
 local BLEND: { [string]: number } =
-	{ cast = 0.05, chain = 0.13, roll = 0.05, ground = 0.12, settle = 0.24, other = 0.08 }
+	{ cast = 0.05, chain = 0.13, roll = 0.05, play = 0.07, ground = 0.12, settle = 0.24, other = 0.08 }
 
 local function put(body: Body, pose: Pose)
 	local torso = pose.cf.Torso
@@ -859,6 +906,38 @@ local REST = 0.3
 -- the hand has the weapon up to here, after that it is free
 local LET_GO = 0.62
 
+-- both hands are busy or in the way: the weapon goes to his back for these
+local HANDS =
+	{ "mantle", "hang", "vault", "wall", "push_off", "swim", "tread", "climb", "glide", "crawl", "hop", "sit" }
+local function empties(clip: string): boolean
+	for _, name in HANDS do
+		if string.find(clip, name, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- a movement clip has no weapon in it: it lies in the fist as it does when he stands
+local function armed(body: Body, pose: Pose, held: string?)
+	local own = OWN[held or ""]
+	local rest = if own then Body6.sample(own.idle, 0) else Body6.convert(turnsOf(body))
+	for name, limb in { RW = "RA", LW = "LA" } do
+		if rest.cf[name] and not pose.cf[name] then
+			local side = if name == "RW" then "R" else "L"
+			if rest.hold[name] == side then
+				-- as seen by the body, tilted along with the arm
+				local swing = carried(-pose.cf[limb].YVector) * carried(-rest.cf[limb].YVector):Inverse()
+				local blade = swing * (rest.cf[limb] * rest.cf[name]).Rotation
+				pose.cf[name] = pose.cf[limb].Rotation:Inverse() * blade + rest.cf[name].Position
+			else
+				pose.cf[name] = rest.cf[name]
+			end
+			pose.hold[name] = rest.hold[name]
+		end
+	end
+end
+
 local function stowing(body: Body, kind: string, loco: Loco?, held: string?, dt: number)
 	local slot = SLOTS[held or ""]
 	local speed, char = OUT, body.char
@@ -867,6 +946,8 @@ local function stowing(body: Body, kind: string, loco: Loco?, held: string?, dt:
 	elseif kind == "cast" or (kind ~= "roll" and (char:GetAttribute("Attacking") or char:GetAttribute("Blocking"))) then
 		-- not every blow is a clip of this body: those of a jump and the held one come from the old one
 		body.away, body.calm, speed = false, REST, QUICK
+	elseif kind == "play" and body.play and empties(body.play.name) then
+		body.away, body.calm = true, 0
 	elseif kind == "ground" and loco then
 		if loco.pace > 0.5 and loco.still < 0.5 then
 			body.away, body.calm = true, 0
@@ -914,6 +995,75 @@ local function stowed(pose: Pose, body: Body, held: string?, ground: boolean): P
 	return out
 end
 
+-- ------------------------------------------------------------ layers
+-- turns the torso and leaves the feet where they stand (feet 1) or takes them along (0). Something on the back goes with it
+function Body6.turn(pose: Pose, torso: CFrame, feet: number)
+	local cf = pose.cf
+	local before = cf.Torso
+	for name, side in { RL = 1, LL = -1 } do
+		if feet > 0 then
+			local sole = before * cf[name] * CFrame.new(0, -1, 0)
+			local flat = CFrame.new(sole.Position) * CFrame.Angles(0, select(2, sole:ToEulerAnglesYXZ()), 0)
+			cf[name] = cf[name]:Lerp(leg(torso, side, flat, 1), feet)
+		end
+	end
+	for name, held in pose.hold do
+		if held == "N" and cf[name] then
+			cf[name] = torso * before:Inverse() * cf[name]
+		end
+	end
+	cf.Torso = torso
+end
+-- the leg whose sole is there, all in the space of the root. air: 1 for a foot that need not lie flat
+function Body6.leg(torso: CFrame, side: number, sole: CFrame, air: number): CFrame
+	return leg(torso, side, sole, air)
+end
+-- the arm whose fist is there, in the space of the root
+function Body6.arm(torso: CFrame, side: number, fist: CFrame): CFrame
+	return (arm(side, torso:ToObjectSpace(fist)))
+end
+
+type Apply = (at: Layer, pose: Pose) -> ()
+local layers: { { name: string, apply: Apply } } = {}
+-- in this order: the lean of the body, then the feet on the ground, then the head
+local ORDER = { BodyLean = 1, BodyFeet = 2, BodyLook = 3 }
+function Body6.layer(name: string, apply: Apply)
+	table.insert(layers, { name = name, apply = apply })
+	table.sort(layers, function(a, b)
+		return (ORDER[a.name] or 9) < (ORDER[b.name] or 9)
+	end)
+end
+
+local function layered(body: Body, pose: Pose, kind: string, clip: string?, loco: Loco?, dt: number): Pose
+	local root = body.char:FindFirstChild("HumanoidRootPart")
+	if #layers == 0 or not (root and root:IsA("BasePart")) then
+		return pose
+	end
+	local out: Pose =
+		{ cf = table.clone(pose.cf), hold = table.clone(pose.hold), grip = pose.grip, gripAt = pose.gripAt }
+	for _, one in layers do
+		local state = body.layers[one.name]
+		if not state then
+			state = {}
+			body.layers[one.name] = state
+		end
+		one.apply({
+			char = body.char,
+			root = root,
+			hum = body.char:FindFirstChildOfClass("Humanoid"),
+			mine = body.char == (Players.LocalPlayer and Players.LocalPlayer.Character),
+			kind = kind,
+			clip = clip,
+			still = if loco then loco.still else 0,
+			pace = if loco then loco.pace else 0,
+			speed = if loco then loco.speed else 0,
+			dt = dt,
+			state = state,
+		}, out)
+	end
+	return out
+end
+
 -- after everybody has written the stand-ins. drawn: somebody with more say than the attack and the ground poses the body
 function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	local body = bodyOf(rig)
@@ -924,7 +1074,16 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		body.real = realOf(body.char, body.kind) or body.real
 		body.stale = false
 	end
-	local cast, loco = body.cast, body.loco
+	local given = body.given
+	if given then
+		put(body, given)
+		body.shown, body.key, body.from = given, "given", nil
+		body.cast, body.roll, body.ground, body.loco, body.play, body.given = nil, nil, false, nil, nil, nil
+		return
+	end
+	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
+	local held = owner:GetAttribute("WeaponType") :: string?
+	local cast, loco, play = body.cast, body.loco, body.play
 	local pose: Pose
 	local key, kind = "other", "other"
 	if rolls and body.roll and Body6.has("roll") then
@@ -938,6 +1097,10 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 			legsOf(pose, Body6.convert(cast.under), 1 - cast.own)
 		end
 		key, kind = cast.name, "cast"
+	elseif play and (drawn or not cast) then
+		pose = Body6.sample(play.name, play.time)
+		armed(body, pose, held)
+		key, kind = play.name, "play"
 	elseif not drawn and loco and body.ground then
 		pose = moving(body, loco)
 		key, kind = "ground", "ground"
@@ -957,8 +1120,6 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	end
 	body.lastKind = kind
 	body.age += dt
-	local owner: Instance = Players:GetPlayerFromCharacter(body.char) or body.char
-	local held = owner:GetAttribute("WeaponType") :: string?
 	local from = body.from
 	if from then
 		sameSide(pose, from, held)
@@ -975,8 +1136,9 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	hold(pose)
 	body.shown = pose
 	stowing(body, kind, loco, held, dt)
-	put(body, stowed(pose, body, held, kind == "ground"))
-	body.cast, body.roll, body.ground, body.loco = nil, nil, false, nil
+	pose = stowed(pose, body, held, kind == "ground")
+	put(body, layered(body, pose, kind, if kind == "other" then nil else key, loco, dt))
+	body.cast, body.roll, body.ground, body.loco, body.play = nil, nil, false, nil, nil
 end
 
 -- draws a pose as it is, for the lab's stage

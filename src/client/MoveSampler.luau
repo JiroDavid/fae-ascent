@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MoveSet = require(Shared.Data.MoveSet)
 local Clip = require(Shared.Rules.Clip)
+local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 
@@ -197,6 +198,8 @@ end
 function MoveSampler.turns(rig: Rig.Rig, name: string, t: number, weapon: string?): ClipPlayer.Turns
 	local move = MoveSampler.get(name, weapon)
 	t = if move.loop then t % move.length else math.clamp(t, 0, move.length)
+	-- the block body has a clip of its own for most of them, of the same length
+	Body6.play(rig, name, t)
 	if move.clip then
 		local turns = ClipPlayer.sample(move.clip, t)
 		return if move.mirrored then mirror(turns) else turns

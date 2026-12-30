@@ -515,7 +515,7 @@ def main(args):
                 deep = min((q[1], f) for f, p in enumerate(frames) for q in clip6.corners(p["RW"] * R.move(0, 0, -3.7), (1.1, 2.7, 1.3)))
             print(f"{name:15} {c.length:4}  low {low[0]:.2f} f{low[1]}  tip {deep[0]:.2f} f{deep[1]}  roll in 0.1 s {spin[0]:.0f} f{spin[1]}  "
                   + "  ".join(f"{k} {v:.2f} f{f}" for k, (v, f) in worst.items() if v > 0.1))
-            wants = kit_times(race).get(name[len(named(race, "")):]) if race else None
+            wants = kit_times(race).get(name[len(named(race, "")):]) if race and race != "move" else None
             if wants:
                 hits = sorted(f for m, f in c.marks.items() if m.startswith("hit"))
                 if abs(wants[0] - c.length) > 1 or len(hits) != len(wants[1]) or any(abs(a - b) > 1 for a, b in zip(hits, wants[1])):
@@ -527,7 +527,7 @@ def main(args):
         # a script may not be longer than 200000 characters, so there are a few files
         def home(n):
             return "Forgekin" if n.startswith("forgekin_") else "Skills" if n in ("q", "e", "r", "c", "x") else ""
-        for part in (({"skills": "Skills", "air": "Air"}.get(part, ""),) if race else ("", "Skills", "Forgekin")):
+        for part in (({"skills": "Skills", "combo": ""}.get(part, part.capitalize()),) if race else ("", "Skills", "Forgekin")):
             out = OUT.replace("Clips6", "Clips6" + (race.capitalize() if race else "") + part)
             mine = [n for n in names if race or home(n) == part]
             body = text + [lua(n, pack(names[n]())) for n in mine] + ["} :: { [string]: any }", ""]
