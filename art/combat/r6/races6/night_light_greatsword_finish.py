@@ -40,7 +40,7 @@ except ImportError:
 # towards him then. eye: how high the lens looks
 SIZES = {
     "person": dict(up=8, rise=0.1, d=1.0, deep=3.6, bow=34, sink=0.6, pull=-0.9, eye=0.0, far=1.0, side=1.0),
-    "big": dict(up=24, rise=0.25, d=0.65, deep=3.4, bow=30, sink=1.6, pull=-1.6, eye=0.5, far=1.04, side=0.0),
+    "big": dict(up=24, rise=0.25, d=0.65, deep=3.4, bow=30, sink=1.6, pull=-1.6, eye=0.5, far=1.04, side=1.0),
     "giant": dict(up=40, rise=0.4, d=0.35, deep=3.2, bow=8, sink=3.6, pull=-4.0, eye=2.0, far=1.18, side=0.0),
 }
 
