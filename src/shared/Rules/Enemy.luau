@@ -98,6 +98,14 @@ export type Brain = {
 	raise: number,
 	-- when the last blow of a combo can throw it down again
 	floored: number,
+
+	-- bosses only: perfect guards in a row by each player, and his blows that came without a break
+	parries: { [any]: number },
+	pressed: { [any]: { count: number, at: number } },
+	-- until when it turns his blows aside
+	warded: { [any]: number },
+	-- no health left: on its knee until somebody finishes it (MobService lets it fall after BEATEN)
+	beaten: boolean?,
 }
 
 export type Sense = {
@@ -142,17 +150,21 @@ Enemy.WEIGHT, Enemy.NUDGE = 1.6, 0.45
 Enemy.PAST = 11
 -- air between a body and the player next to it
 Enemy.AIR = 1.4
--- how much firmer a boss stands after each time it went to its knee
+-- how much firmer an ordinary enemy that kneels stands after each time (damage never brings a boss down)
 Enemy.LEARN = 0.35
--- aimed shots: seconds until one can bring the same enemy to its knee again, how long it kneels, and the share of its
--- stance a boss loses instead
-Enemy.PIERCED, Enemy.KNEEL, Enemy.PIERCE = 18, 2, 0.1
+-- a boss goes down after this many perfect guards in a row by one player, and lies this long at least
+Enemy.PARRIES, Enemy.DOWN_LEAST = 3, 5
+-- so long a boss without health waits on its knee for the finisher before it falls by itself
+Enemy.BEATEN = 12
+-- against blows thrown without a break: the SPAM th one is turned aside, and every one for WARD seconds after. A gap of
+-- SPAM_GAP starts the count again, blows closer than SPAM_SAME are one. It gives STEP studs of ground and answers
+Enemy.SPAM, Enemy.SPAM_GAP, Enemy.SPAM_SAME, Enemy.WARD, Enemy.STEP = 5, 1.4, 0.2, 1.2, 6
+-- aimed shots: seconds until one can bring the same ordinary enemy to its knee again, and how long it kneels
+Enemy.PIERCED, Enemy.KNEEL = 18, 2
 -- seconds of stun it takes in all before it is used to it, and how long it takes to forget
 Enemy.STUN, Enemy.STUN_REST = 3, 8
 -- impact fades when nothing hits it for this long
 Enemy.CALM = 4
--- a perfect block takes this much of the stance of a boss. Every weapon has one, so it takes four in a row
-Enemy.PARRY = 0.25
 -- no taller than this is the size of a player: a heavy blow always slides it, and the last blow of a combo throws it down,
 -- once it has been on its feet for FLOORED seconds again
 Enemy.SMALL, Enemy.FLOORED = 6, 4.5
@@ -227,6 +239,10 @@ function Enemy.new(kind: string, id: number, x: number, z: number, now: number, 
 		cut = nil,
 		raise = now + 4,
 		floored = 0,
+		parries = {},
+		pressed = {},
+		warded = {},
+		beaten = nil,
 	}
 end
 
@@ -493,7 +509,7 @@ end
 
 -- a boss wakes up (why is "wake") or changes its phase. Whatever it was doing is over
 function Enemy.roar(b: Brain, seconds: number, now: number, why: string?)
-	if b.state == "dead" or b.holder ~= nil then
+	if b.state == "dead" or b.holder ~= nil or b.beaten then
 		return
 	end
 	b.slide, b.poise, b.speed, b.react = nil, 0, 0, why
@@ -502,7 +518,7 @@ function Enemy.roar(b: Brain, seconds: number, now: number, why: string?)
 end
 
 function Enemy.goHome(b: Brain, now: number)
-	if b.state ~= "dead" and b.state ~= "leash" then
+	if b.state ~= "dead" and b.state ~= "leash" and not b.beaten then
 		b.holder, b.slide, b.next = nil, nil, nil
 		become(b, "leash", now)
 	end
@@ -568,7 +584,7 @@ function Enemy.hit(
 	share: number?,
 	last: boolean?
 ): string?
-	if b.state == "dead" or b.state == "roar" then
+	if b.state == "dead" or b.state == "roar" or b.beaten then
 		return nil
 	end
 	local kind = if react and Enemy.IMPACT[react] then react else "light"
@@ -578,7 +594,7 @@ function Enemy.hit(
 		return "flinch"
 	end
 	local duel = b.data.duel
-	if duel and b.state == "guard" and kind ~= "light" and ahead(b, fromX, fromZ) then
+	if duel and not b.data.boss and b.state == "guard" and kind ~= "light" and ahead(b, fromX, fromZ) then
 		-- too heavy for the blade
 		b.push, b.side, b.react, b.poise, b.next = Enemy.facing(-dx, -dz), "front", kind, 0, nil
 		become(b, "kneel", now, duel.guard.broken)
@@ -611,8 +627,8 @@ function Enemy.hit(
 		end
 		return "flinch"
 	end
-	-- what goes on keeps the direction it began with
-	if (CONTROLLED :: any)[b.state] or now < b.guardTill then
+	-- what goes on keeps the direction it began with. A boss only ever goes down to perfect guards (Enemy.parried)
+	if b.data.boss or (CONTROLLED :: any)[b.state] or now < b.guardTill then
 		return nudge()
 	end
 	if now - b.poisedAt > Enemy.CALM then
@@ -638,7 +654,7 @@ end
 
 -- slides it towards a point, away from it when the number is less than zero. This never touches a stun
 function Enemy.pull(b: Brain, fromX: number, fromZ: number, studs: number)
-	if b.state == "pinned" or Enemy.immune(b) then
+	if b.state == "pinned" or b.beaten or Enemy.immune(b) then
 		return
 	end
 	local x, z = fromX - b.x, fromZ - b.z
@@ -656,6 +672,9 @@ function Enemy.stun(b: Brain, seconds: number, now: number)
 		return
 	end
 	local tough = b.data.tough
+	if b.data.boss then
+		return
+	end
 	if tough.stun >= 1 then
 		-- too big to be held: it counts as a push against its stance
 		if now >= b.guardTill and not (CONTROLLED :: any)[b.state] then
@@ -688,29 +707,121 @@ function Enemy.stun(b: Brain, seconds: number, now: number)
 	end
 end
 
--- a perfect block throws the blow back: to one knee, open for a finisher. A boss only loses part of its stance
+-- a perfect block throws the blow back: an ordinary enemy goes to one knee. A boss counts them (Enemy.parried)
 function Enemy.daze(b: Brain, seconds: number, now: number)
-	if b.state == "pinned" or Enemy.immune(b) then
+	if b.state == "pinned" or b.data.boss or Enemy.immune(b) then
 		return
 	end
 	local tough = b.data.tough
-	if b.data.boss then
-		b.poise += tough.poise * Enemy.PARRY
-		b.poisedAt = now
-		if b.poise >= tough.poise then
-			crumble(b, "heavy", now)
-		end
-		return
-	end
 	b.poise = 0
 	b.react, b.side = "heavy", "front"
 	become(b, "kneel", now, seconds)
 	b.guardTill = now + seconds + tough.guard
 end
 
+local DOWNED = { kneel = true, pinned = true, launched = true, downed = true, rise = true }
+
+-- one perfect guard of this player against a boss. Returns how many he has in a row now, PARRIES when this one brought it
+-- down, 0 when it does not count. Everybody starts again after a fall
+function Enemy.parried(b: Brain, who: any, now: number): number
+	if not b.data.boss or b.beaten or b.holder ~= nil or Enemy.immune(b) or (DOWNED :: any)[b.state] then
+		return 0
+	end
+	b.pressed[who], b.warded[who] = nil, nil
+	local count = (b.parries[who] or 0) + 1
+	if count < Enemy.PARRIES then
+		b.parries[who] = count
+		return count
+	end
+	table.clear(b.parries)
+	b.poise, b.slide, b.speed, b.next = 0, nil, 0, nil
+	b.react, b.side = "heavy", "front"
+	local over = math.max(b.data.tough.kneel, Enemy.DOWN_LEAST)
+	become(b, "kneel", now, over)
+	b.guardTill = now + over
+	return Enemy.PARRIES
+end
+
+-- a blow got through to him: his count starts again. True when there was one
+function Enemy.unstreak(b: Brain, who: any): boolean
+	local had = b.parries[who] ~= nil
+	b.parries[who] = nil
+	return had
+end
+
+-- the attack it answers a flood of blows with: the quickest it has for somebody next to it
+local function counter(b: Brain): string?
+	local row = (b.data :: any).fight
+	if row then
+		return BossFight.counter(row, b.phase or 1)
+	end
+	local best: string?, soonest = nil, math.huge
+	for id, attack in b.data.attacks do
+		local at = attack.hits[1]
+		if at and at < soonest and attack.from == 0 and not (b.allowed and not b.allowed[id]) then
+			best, soonest = id, at
+		end
+	end
+	return best
+end
+
+-- a blow of this player on a boss, before it counts. True: it is turned aside. A boss does not stand and take blow after
+-- blow: it gives ground and answers. x, z: where he stands
+function Enemy.wards(b: Brain, who: any, x: number, z: number, now: number): boolean
+	local attack = b.attack and b.data.attacks[b.attack]
+	-- what is down, held or bares itself takes all of it
+	if not b.data.boss or b.beaten or Enemy.immune(b) or (DOWNED :: any)[b.state] or (attack and attack.open) then
+		b.pressed[who], b.warded[who] = nil, nil
+		return false
+	end
+	if now < (b.warded[who] or 0) then
+		b.pressed[who] = { count = 0, at = now }
+		return true
+	end
+	local run = b.pressed[who]
+	if not run or now - run.at > Enemy.SPAM_GAP then
+		b.pressed[who] = { count = 1, at = now }
+		return false
+	elseif now - run.at < Enemy.SPAM_SAME then
+		return false
+	end
+	run.count, run.at = run.count + 1, now
+	if run.count < Enemy.SPAM then
+		return false
+	end
+	run.count = 0
+	b.warded[who] = now + Enemy.WARD
+	b.next = counter(b) or b.next
+	local row = (b.data :: any).fight
+	if not b.attack then
+		b.rest, b.denied = math.min(b.rest, now + 0.1), 0
+		local dx, dz = b.x - x, b.z - z
+		local far = math.sqrt(dx * dx + dz * dz)
+		if far > 0.1 and b.data.walk > 0 and not (row and row.fixed) then
+			b.slide = { x = dx / far * Enemy.STEP / SLIDE, z = dz / far * Enemy.STEP / SLIDE, left = SLIDE }
+		end
+	end
+	return true
+end
+
+-- its health is gone: it kneels, beaten, and waits to be finished. Nothing else reaches it
+function Enemy.beat(b: Brain, now: number)
+	if b.state == "dead" or b.beaten then
+		return
+	end
+	b.holder, b.slide, b.speed, b.next, b.poise = nil, nil, 0, nil, 0
+	b.react, b.side = "heavy", "front"
+	table.clear(b.parries)
+	b.beaten = true
+	if b.state ~= "kneel" then
+		become(b, "kneel", now)
+	end
+	b.till = math.huge
+end
+
 -- for the lab: to its knee whatever it was doing, for so long
 function Enemy.kneel(b: Brain, seconds: number, now: number): boolean
-	if b.state == "dead" or b.holder ~= nil then
+	if b.state == "dead" or b.holder ~= nil or b.beaten then
 		return false
 	end
 	b.poise, b.slide, b.speed, b.next = 0, nil, 0, nil
@@ -720,23 +831,10 @@ function Enemy.kneel(b: Brain, seconds: number, now: number): boolean
 	return true
 end
 
--- a shot out of aim mode finds the weak spot: to one knee, once in a while. A boss loses a small part of its stance, and
--- whoever keeps shooting only hits like with any heavy blow. True when it worked
+-- a shot out of aim mode finds the weak spot of an ordinary enemy: to one knee, once in a while. True when it worked
 function Enemy.pierce(b: Brain, now: number): boolean
-	if b.state == "pinned" or Enemy.immune(b) or now < b.pierced then
+	if b.state == "pinned" or b.data.boss or Enemy.immune(b) or now < b.pierced then
 		return false
-	end
-	if b.data.boss then
-		if (CONTROLLED :: any)[b.state] or now < b.guardTill then
-			return false
-		end
-		b.pierced = now + Enemy.PIERCED
-		b.poise += b.data.tough.poise * Enemy.PIERCE
-		b.poisedAt = now
-		if b.poise >= b.data.tough.poise then
-			crumble(b, "heavy", now)
-		end
-		return true
 	elseif (CONTROLLED :: any)[b.state] then
 		return false
 	end
@@ -747,12 +845,12 @@ end
 
 ---------------------------------------------------------------- finishers
 
--- share is how much health it has left
-function Enemy.canFinish(b: Brain, by: any, share: number): boolean
-	if Enemy.immune(b) or b.state == "launched" or (b.holder ~= nil and b.holder ~= by) then
+-- finishers are for bosses that are down, and for nothing else
+function Enemy.canFinish(b: Brain, by: any): boolean
+	if Enemy.immune(b) or (b.holder ~= nil and b.holder ~= by) then
 		return false
 	end
-	return b.state == "kneel" or (not b.data.boss and share <= Enemy.FINISH)
+	return b.data.boss == true and b.state == "kneel"
 end
 
 -- holds it for one player, so nobody else can finish it
@@ -765,12 +863,17 @@ function Enemy.reserve(b: Brain, by: any, seconds: number, now: number): boolean
 	return true
 end
 
--- lets go: it lands on its back and gets up. Never back on its knee, or a boss could be held for ever
+-- lets go: it lands on its back and gets up. Never back on its knee, or a boss could be held for ever. One without health
+-- goes back to its knee and waits (MobService ends it anyway)
 function Enemy.release(b: Brain, by: any, now: number): boolean
 	if b.holder == nil or b.holder ~= by then
 		return false
 	end
 	b.holder = nil
+	if b.beaten then
+		become(b, "kneel", now)
+		return true
+	end
 	become(b, "downed", now, Enemy.TIMES.downed)
 	b.guardTill = b.till + Enemy.TIMES.rise + b.data.tough.guard
 	return true

@@ -14,7 +14,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Ultimate | X | DPadUp | combat on | yes |
 | Block | MouseRightButton | ButtonL2 | combat on, every weapon (Rules/Guard) | yes |
 | Aim | LeftAlt, MouseMiddleButton | - | combat on | yes |
-| Finish | H | DPadDown | combat on, next to an enemy that kneels | yes |
+| Finish | E | ButtonY | combat on, next to a boss that is down (the E skill stands back meanwhile) | yes |
 | Skip the training | Zero | DPadRight | only while the training in the homeland runs, held for a moment | |
 | Jump | Space | ButtonA | always | yes |
 | Sprint | LeftShift | ButtonL3 | always, held | |

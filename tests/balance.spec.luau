@@ -96,7 +96,7 @@ return {
 		end
 		for kind, goal in Balance.TARGETS do
 			local boss = Loot[kind].boss == true
-			assert(goal.seconds >= (if boss then 60 else 2) and (boss or goal.seconds <= 20), kind)
+			assert(goal.seconds >= (if boss then 40 else 2) and (boss or goal.seconds <= 20), kind)
 			assert(Balance.health(kind) > 0, kind)
 		end
 	end,

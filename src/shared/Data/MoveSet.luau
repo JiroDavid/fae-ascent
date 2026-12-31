@@ -373,9 +373,9 @@ MoveSet.moves = {
 
 -- which size of weapon asks for its own version of a clip
 MoveSet.SIZES = {
-	base = { "blade", "rapier", "sword_shield", "lute" },
-	light = { "daggers", "claws" },
-	long = { "staff", "scythe" },
+	base = { "blade", "rapier", "sword_shield", "fan", "katana", "light_greatsword" },
+	light = { "dual_blades", "claws" },
+	long = { "umbrella", "scythe", "spear" },
 	heavy = { "greatsword", "hammer" },
 }
 

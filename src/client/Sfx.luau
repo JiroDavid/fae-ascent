@@ -353,7 +353,7 @@ function Sfx.beat(
 	return beat ~= nil
 		and Sfx.play(beat.cue, {
 			at = at,
-			race = voice or rule.kit,
+			race = voice or rule.race or rule.kit,
 			volume = beat.volume,
 			pitch = beat.pitch * math.sqrt(speed),
 			contact = if string.sub(beat.cue, 1, 5) == "swing" then contact else nil,

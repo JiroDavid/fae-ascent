@@ -75,7 +75,7 @@ return {
 		assert(not Enemy.parries(b, "light", 0, 5, 1.2) and b.state == "guard")
 		assert(not Enemy.parries(b, "heavy", 0, -5, 1.2))
 		assert(Enemy.hit(b, "heavy", 0, -5, 1.2) == "break" and b.state == "kneel")
-		assert(Enemy.canFinish(b, "a", 1), "a broken guard is no opening")
+		assert(not Enemy.canFinish(b, "a"), "no finisher on anybody but a boss")
 	end,
 	["nobody else throws blows back"] = function()
 		for kind in Mobs do

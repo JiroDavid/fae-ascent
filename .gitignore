@@ -11,3 +11,4 @@ __pycache__/
 art/refs/cuts/*
 !art/refs/cuts/INDEX.tsv
 lab/out/
+art/weapons/out/

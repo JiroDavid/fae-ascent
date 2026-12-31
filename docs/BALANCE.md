@@ -23,7 +23,7 @@ stance breaks, and of the delayed blows (the Golem's hammer) he waits for 50, 35
 
 What changed on 2026-12-30. Before: the game of the day before, where rolls cost 18 and came back 32 a second after
 0.6 s, only a shield could guard, a boss took 3 perfect blocks to kneel and five kinds had two attacks. Now: a roll
-costs 28, 24 a second come back after 0.8 s, every weapon guards (Rules/Guard), a boss takes 4 perfect
+costs 28, 24 a second come back after 0.8 s, every weapon guards (Rules/Guard), a boss takes 3 perfect
 blocks, every kind has three attacks or more, and enemies hit harder.
 
 Tries until a boss falls, over nine races and 5 seeds. Before had the old simulated player, who never guarded.
@@ -32,10 +32,10 @@ Tries until a boss falls, over nine races and 5 seeds. Before had the old simula
 |---|---|---|---|---|---|---|---|---|---|
 | careful | The Bramble Witch | 100% | 100% | 100% | 100% | 1.00 | 1.00 | 1 | 1 |
 | careful | The Thorn Golem | 100% | 100% | 100% | 100% | 1.00 | 1.00 | 1 | 1 |
-| average | The Bramble Witch | 100% | 71% | 100% | 96% | 1.00 | 1.51 | 1 | 4 |
-| average | The Thorn Golem | 93% | 56% | 100% | 100% | 1.11 | 1.67 | 3 | 3 |
-| poor | The Bramble Witch | 16% | 0% | 40% | 20% | 3.87 | 3.93 | 6 | 5 |
-| poor | The Thorn Golem | 24% | 0% | 47% | 53% | 3.62 | 3.38 | 6 | 4 |
+| average | The Bramble Witch | 100% | 13% | 100% | 56% | 1.00 | 3.07 | 1 | 5 |
+| average | The Thorn Golem | 93% | 31% | 100% | 98% | 1.11 | 2.09 | 3 | 4 |
+| poor | The Bramble Witch | 16% | 0% | 40% | 0% | 3.87 | 5.44 | 6 | 11 |
+| poor | The Thorn Golem | 24% | 0% | 47% | 7% | 3.62 | 4.27 | 6 | 6 |
 
 Plain blows until somebody of the level falls, without armour or vitality.
 
@@ -48,8 +48,8 @@ Plain blows until somebody of the level falls, without armour or vitality.
 | Road Bandit | 14 | 26 | 11 | 6 |
 | Oni Warrior | 18 | 24 | 10 | 8 |
 | Wild Wendigo | 22 | 40 | 8 | 5 |
-| Bramble Witch | 26 | 54 | 7 | 4 |
-| Thorn Golem | 30 | 54 | 7 | 4 |
+| Bramble Witch | 26 | 92 | 7 | 2 |
+| Thorn Golem | 30 | 83 | 7 | 3 |
 
 ## Findings
 
@@ -75,9 +75,9 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | Frayed Ropes | 5.0 | 2.6 | 1.6 | 6.0 | 0.0, 0 |
 | A Howl on the Ridge | 6.0 | 4.5 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 7.0 | 4.9 | 3.3 | 6.0 | 0.0, 0 |
-| The Hungry Antlers | 9.0 | 9.1 | 7.0 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.6 | 3.4 | 1.6 | 1.0 | 0.0, 0 |
-| The Thorn Golem | 10.0 | 6.7 | 3.5 | 1.0 | 0.0, 0 |
+| The Hungry Antlers | 9.0 | 9.0 | 7.0 | 5.0 | 0.0, 0 |
+| The Bramble Witch | 9.6 | 3.0 | 1.6 | 1.0 | 0.0, 0 |
+| The Thorn Golem | 10.0 | 5.4 | 3.5 | 1.0 | 0.0, 0 |
 | Bounties, each evening | 5.0 | 4.7 | 3.3 | 9.5 | 0.0, 0 |
 
 ### average
@@ -95,8 +95,8 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | A Howl on the Ridge | 6.0 | 4.8 | 3.2 | 10.0 | 0.0, 0 |
 | Horns in the Cloister | 7.0 | 5.2 | 3.3 | 6.0 | 0.0, 0 |
 | The Hungry Antlers | 8.0 | 9.3 | 7.2 | 5.0 | 0.0, 0 |
-| The Bramble Witch | 9.0 | 5.0 | 2.0 | 1.0 | 0.5, 3 |
-| The Thorn Golem | 10.0 | 9.4 | 3.8 | 1.0 | 0.7, 2 |
+| The Bramble Witch | 9.0 | 6.1 | 3.2 | 1.0 | 2.1, 4 |
+| The Thorn Golem | 10.0 | 7.3 | 4.0 | 1.0 | 1.1, 3 |
 
 ### poor
 
@@ -108,13 +108,13 @@ Mean of all races. Minutes include walking and lost fights; lost is the mean, th
 | The Shadow at the Gate | 2.0 | 0.4 | 0.2 | 0.0 | 0.0, 0 |
 | Iron over Wood | 2.0 | 2.9 | 2.2 | 4.0 | 0.0, 0 |
 | The First Crossing | 3.0 | 2.2 | 1.7 | 0.0 | 0.0, 0 |
-| Tusks on the Path | 3.0 | 2.9 | 1.5 | 6.2 | 0.4, 2 |
-| Frayed Ropes | 4.2 | 2.8 | 1.6 | 6.1 | 0.2, 1 |
-| A Howl on the Ridge | 6.0 | 6.0 | 3.8 | 9.7 | 0.6, 2 |
-| Horns in the Cloister | 7.0 | 6.3 | 4.0 | 6.1 | 0.6, 2 |
-| The Hungry Antlers | 8.0 | 11.6 | 8.8 | 5.4 | 1.7, 3 |
-| The Bramble Witch | 9.0 | 8.9 | 3.8 | 1.0 | 2.9, 4 |
-| The Thorn Golem | 10.0 | 12.9 | 4.6 | 1.0 | 2.4, 3 |
+| Tusks on the Path | 3.0 | 2.9 | 1.5 | 6.1 | 0.3, 2 |
+| Frayed Ropes | 4.1 | 2.8 | 1.6 | 6.1 | 0.2, 1 |
+| A Howl on the Ridge | 6.0 | 5.9 | 3.8 | 9.7 | 0.6, 2 |
+| Horns in the Cloister | 7.0 | 6.3 | 4.1 | 6.1 | 0.6, 2 |
+| The Hungry Antlers | 8.0 | 11.6 | 8.9 | 5.4 | 1.7, 3 |
+| The Bramble Witch | 9.0 | 9.4 | 5.0 | 1.0 | 4.4, 10 |
+| The Thorn Golem | 10.0 | 10.3 | 5.0 | 1.0 | 3.3, 5 |
 
 ## The first hour
 
@@ -134,15 +134,15 @@ quests has done and bought everything of Floor 1 after about 54 minutes.
 
 | | before | now |
 |---|---|---|
-| Longest stretch with nothing new, middle and worst | 3.8, 5.6 min | 4.1, 8.0 min |
-| Players with a stretch over 5 minutes | 1 of 27 | 10 of 27 |
+| Longest stretch with nothing new, middle and worst | 3.8, 5.6 min | 3.9, 7.2 min |
+| Players with a stretch over 5 minutes | 1 of 27 | 8 of 27 |
 | Level 3 | 5 min | 6 min |
 | Level 5 | 15 min | 15 min |
 | Level 6 | 16 min | 16 min |
 | Level 7 | 21 min | 21 min |
 | Level 8 | 27 min | 26 min |
 | Level 9 | 37 min | 36 min |
-| Level 10 | 47 min | 40 min |
+| Level 10 | 47 min | 43 min |
 | Levels 7 and 8 at the same moment | 0 of 27 | 0 of 27 |
 | Street Wanderer | 7 min | 7 min |
 | A weapon of iron | 7 min | 7 min |
@@ -150,15 +150,15 @@ quests has done and bought everything of Floor 1 after about 54 minutes.
 | Astral Knight | 30 min | 29 min |
 | A weapon of fae | 40 min | 36 min |
 | Celestial Coat | 57 min | 53 min |
-| Coins after 10, 20, 30, 40, 50, 60 min | 11, 228, 210, 285, 816, 562 | 39, 228, 141, 373, 1012, 223 |
-| Coins earned, spent | 2172, 1610 | 2188, 2051 |
+| Coins after 10, 20, 30, 40, 50, 60 min | 11, 228, 210, 285, 816, 562 | 39, 228, 141, 125, 1035, 135 |
+| Coins earned, spent | 2172, 1610 | 2197, 2069 |
 
 ### only fights
 
 | | before | now |
 |---|---|---|
-| Longest stretch with nothing new, middle and worst | 6.2, 7.1 min | 5.3, 9.7 min |
-| Players with a stretch over 5 minutes | 25 of 27 | 17 of 27 |
+| Longest stretch with nothing new, middle and worst | 6.2, 7.1 min | 5.5, 12.9 min |
+| Players with a stretch over 5 minutes | 25 of 27 | 21 of 27 |
 | Level 3 | 2 min | 2 min |
 | Level 5 | 11 min | 11 min |
 | Level 6 | 15 min | 15 min |
@@ -173,8 +173,8 @@ quests has done and bought everything of Floor 1 after about 54 minutes.
 | Astral Knight | 48 min | 39 min |
 | A weapon of fae | 39 min | 33 min |
 | Celestial Coat | never | never |
-| Coins after 10, 20, 30, 40, 50, 60 min | 171, 187, 652, 369, 278, 1011 | 117, 164, 660, 269, 343, 657 |
-| Coins earned, spent | 2333, 1150 | 1886, 1262 |
+| Coins after 10, 20, 30, 40, 50, 60 min | 171, 187, 652, 369, 278, 1011 | 117, 164, 660, 333, 287, 326 |
+| Coins earned, spent | 2333, 1150 | 1472, 1152 |
 
 ### explores
 
@@ -196,8 +196,8 @@ quests has done and bought everything of Floor 1 after about 54 minutes.
 | Astral Knight | 33 min | 48 min |
 | A weapon of fae | 58 min | 55 min |
 | Celestial Coat | never | never |
-| Coins after 10, 20, 30, 40, 50, 60 min | 76, 315, 211, 143, 131, 147 | 7, 27, 20, 288, 213, 457 |
-| Coins earned, spent | 1133, 984 | 1196, 811 |
+| Coins after 10, 20, 30, 40, 50, 60 min | 76, 315, 211, 143, 131, 147 | 7, 27, 20, 288, 239, 460 |
+| Coins earned, spent | 1133, 984 | 1182, 707 |
 
 ## Every race
 
@@ -205,15 +205,15 @@ Minutes for the whole floor / fights lost.
 
 | Race | careful | average | poor |
 |---|---|---|---|
-| cindren | 49 / 0.0 | 47 / 0.0 | 58 / 6.6 |
-| felyn | 49 / 0.0 | 52 / 2.4 | 63 / 10.2 |
-| forgekin | 51 / 0.0 | 50 / 0.2 | 62 / 9.2 |
-| melodin | 50 / 0.0 | 54 / 3.0 | 61 / 10.4 |
-| noxling | 49 / 0.0 | 50 / 0.8 | 65 / 11.0 |
-| terran | 49 / 0.0 | 47 / 0.0 | 59 / 7.6 |
-| umbral | 49 / 0.0 | 52 / 2.4 | 61 / 9.4 |
-| undra | 50 / 0.0 | 48 / 0.2 | 58 / 6.0 |
-| zephyrin | 49 / 0.0 | 51 / 1.6 | 60 / 8.8 |
+| cindren | 47 / 0.0 | 50 / 4.0 | 53 / 8.2 |
+| felyn | 47 / 0.0 | 50 / 4.4 | 60 / 11.8 |
+| forgekin | 49 / 0.0 | 49 / 2.0 | 59 / 11.6 |
+| melodin | 48 / 0.0 | 49 / 3.6 | 60 / 12.8 |
+| noxling | 47 / 0.0 | 48 / 2.2 | 60 / 12.6 |
+| terran | 48 / 0.0 | 48 / 2.0 | 56 / 9.2 |
+| umbral | 47 / 0.0 | 49 / 4.0 | 63 / 13.4 |
+| undra | 48 / 0.0 | 48 / 1.8 | 55 / 7.8 |
+| zephyrin | 47 / 0.0 | 50 / 4.4 | 62 / 13.0 |
 
 ## Level on arrival
 
@@ -236,29 +236,29 @@ After: he also drinks before a boss and saves for the cheapest keepsake he passe
 | Level 2 | 15 | 15 | 15 | 15 | 15 | 15 |
 | Level 3 | 70 | 70 | 70 | 70 | 70 | 70 |
 | Level 4 | 137 | 137 | 38 | 38 | 68 | 68 |
-| Level 5 | 175 | 175 | 121 | 121 | 152 | 101 |
+| Level 5 | 175 | 175 | 121 | 121 | 152 | 100 |
 | Level 6 | 268 | 208 | 198 | 198 | 239 | 179 |
 | Level 7 | 418 | 358 | 348 | 288 | 387 | 327 |
 | Level 8 | 407 | 347 | 416 | 356 | 457 | 397 |
-| Level 9 | 468 | 382 | 402 | 311 | 365 | 253 |
-| Level 10 | 632 | 377 | 601 | 509 | 659 | 535 |
-| Last quest handed in | 1706 | 1169 | 1474 | 1252 | 1555 | 1134 |
-| After a last walk past the keepers | - | 179 | - | 84 | - | 164 |
+| Level 9 | 468 | 382 | 402 | 311 | 367 | 255 |
+| Level 10 | 632 | 421 | 601 | 509 | 660 | 535 |
+| Last quest handed in | 1694 | 1189 | 1469 | 1254 | 1555 | 1133 |
+| After a last walk past the keepers | - | 157 | - | 82 | - | 165 |
 
 A dash means that nobody got there one level at a time, or that nobody went.
 
 | Keepsake | Coins | Keeper | careful | average | poor |
 |---|---|---|---|---|---|
-| Lantern Street Lamp | 40 | Mira's Counter | 100%, level 9.0 | 100%, level 9.3 | 100%, level 8.7 |
-| Lyra's Herb Pouches | 60 | Nimwe's Basket | 100%, level 5.0 | 100%, level 6.0 | 100%, level 4.2 |
-| Meadowlight | 120 | Dunmar's Rack | 100%, level 9.5 | 100%, level 10.0 | 100%, level 10.0 |
-| Mirelle's Pocket Index | 150 | Mira's Counter | 100%, level 9.6 | 100%, level 10.0 | 100%, level 10.0 |
+| Lantern Street Lamp | 40 | Mira's Counter | 100%, level 9.0 | 100%, level 9.3 | 100%, level 8.6 |
+| Lyra's Herb Pouches | 60 | Nimwe's Basket | 100%, level 5.0 | 100%, level 6.0 | 100%, level 4.1 |
+| Meadowlight | 120 | Dunmar's Rack | 100%, level 10.0 | 100%, level 10.0 | 100%, level 10.0 |
+| Mirelle's Pocket Index | 150 | Mira's Counter | 100%, level 9.5 | 100%, level 10.0 | 100%, level 10.0 |
 | Moonmere Orb | 260 | Selune's Tea Shelf | not yet | not yet | not yet |
-| Lantern's Oath | 260 | Dunmar's Rack | 96%, level 10.0 | 98%, level 10.0 | 98%, level 10.0 |
-| Bridgeweaver's Cloak | 320 | Nimwe's Basket | 100%, level 10.0 | 98%, level 10.0 | 100%, level 10.0 |
+| Lantern's Oath | 260 | Dunmar's Rack | 98%, level 10.0 | 98%, level 10.0 | 98%, level 10.0 |
+| Bridgeweaver's Cloak | 320 | Nimwe's Basket | 100%, level 10.0 | 100%, level 10.0 | 100%, level 10.0 |
 | Emberhand Harness | 380 | Tamsin's Peg Board | not yet | not yet | not yet |
 | Mirror Lake Mantle | 380 | Selune's Tea Shelf | not yet | not yet | not yet |
-| Mirror Lake's Edge | 420 | Dunmar's Rack | 24%, level 10.0 | 2%, level 10.0 | 4%, level 10.0 |
+| Mirror Lake's Edge | 420 | Dunmar's Rack | 24%, level 10.0 | not yet | 4%, level 10.0 |
 | High Quarter Guard | 450 | Dunmar's Rack | not yet | not yet | not yet |
 | Crucible's Tongue | 520 | Dunmar's Rack | not yet | not yet | not yet |
 | Last Light of Thorn Court | 800 | Dunmar's Rack | not yet | not yet | not yet |
@@ -270,7 +270,7 @@ simulated player never sees them.
 
 | | careful | average | poor |
 |---|---|---|---|
-| Coins | 179 | 84 | 164 |
+| Coins | 157 | 82 | 165 |
 | Rank | 3 | 3 | 3 |
 | Assayer Essence | 0 | 0 | 0 |
 | Aurel's Gilt | 0 | 0 | 0 |
@@ -290,8 +290,8 @@ simulated player never sees them.
 | Matron Silk | 0 | 0 | 0 |
 | Lyra's Mint Salve | 4 | 2 | 0 |
 | Mirror Lake Tea | 1 | 1 | 1 |
-| Cloister Horn | 2 | 2 | 1 |
-| Mira's Pier Stew | 1 | 0 | 0 |
+| Cloister Horn | 2 | 2 | 2 |
+| Mira's Pier Stew | 0 | 0 | 0 |
 | River Fish | 3 | 0 | 0 |
 | Slime Gel | 1 | 0 | 0 |
 | Gatewarden's Cup | 0 | 0 | 0 |
@@ -340,26 +340,27 @@ One average player with what he arrives with. Blows: how many of the plain ones 
 | Bristle Boar | 3 | iron +1 | 7 s | 400 | 7 s | 20 | 6 |
 | Road Bandit | 6 | iron +1 | 8 s | 620 | 8 s | 26 | 6 |
 | Needle Drone | 8 | iron +1 | 8 s | 780 | 8 s | 35 | 5 |
-| Road Cutter | 6 | iron +1 | 8 s | 620 | 8 s | 24 | 7 |
 | Redroot Boar | 8 | iron +1 | 8 s | 780 | 8 s | 38 | 5 |
+| Road Cutter | 6 | iron +1 | 8 s | 620 | 8 s | 24 | 7 |
 | Oni Warrior | 8 | iron +1 | 9 s | 880 | 9 s | 24 | 8 |
-| Cloister Oni | 8 | iron +1 | 9 s | 880 | 9 s | 24 | 8 |
 | Witness | 16 | fae +1 | 9 s | 1500 | 9 s | 65 | 4 |
+| Cloister Oni | 8 | iron +1 | 9 s | 880 | 9 s | 24 | 8 |
 | Cracked Witness | 16 | fae +1 | 9 s | 1500 | 9 s | 65 | 4 |
 | Swallowed Bandit | 8 | iron +1 | 9 s | 880 | 9 s | 27 | 7 |
 | Wild Wendigo | 8 | iron +1 | 10 s | 970 | 10 s | 40 | 5 |
-| Band Captain | 8 | iron +1 | 10 s | 970 | 10 s | 29 | 6 |
 | Wild Wendigo | 8 | iron +1 | 10 s | 970 | 10 s | 40 | 5 |
-| Hesta Koll | 8 | iron +1 | 80 s | 7800 | 80 s | 57 | 3 |
-| Aurel | 17 | fae +3 | 100 s | 18200 | 100 s | 78 | 4 |
-| Bramble Witch | 9 | fae +1 | 100 s | 12600 | 100 s | 54 | 4 |
-| Slagback | 11 | fae +1 | 105 s | 15100 | 105 s | 64 | 4 |
-| The Drowned Toll | 12 | fae +1 | 115 s | 17100 | 115 s | 72 | 3 |
-| The Antler King | 13 | fae +2 | 125 s | 16600 | 125 s | 74 | 3 |
-| Vaelith | 15 | fae +3 | 140 s | 20300 | 140 s | 69 | 4 |
-| The Assayer | 16 | fae +3 | 165 s | 24600 | 165 s | 95 | 3 |
-| Thorn Golem | 10 | fae +1 | 175 s | 24300 | 175 s | 54 | 4 |
-| Thorn Golem | 10 | fae +1 | 175 s | 24300 | 175 s | 54 | 4 |
-| The Red Cradle | 14 | fae +3 | 175 s | 29300 | 175 s | 88 | 3 |
-| The Silk Matron | 18 | fae +3 | 205 s | 38400 | 205 s | 106 | 3 |
-| The Dust Heir | 20 | fae +3 | 215 s | 42400 | 215 s | 108 | 3 |
+| Band Captain | 8 | iron +1 | 10 s | 970 | 10 s | 29 | 6 |
+| Aurel | 17 | fae +3 | 44 s | 8000 | 44 s | 179 | 2 |
+| Vaelith | 15 | fae +3 | 49 s | 7100 | 49 s | 144 | 2 |
+| Slagback | 11 | fae +1 | 50 s | 7200 | 50 s | 119 | 2 |
+| The Antler King | 13 | fae +2 | 50 s | 6600 | 50 s | 134 | 2 |
+| The Dust Heir | 20 | fae +3 | 55 s | 10800 | 55 s | 231 | 2 |
+| Hesta Koll | 8 | iron +1 | 60 s | 5800 | 60 s | 93 | 2 |
+| Bramble Witch | 9 | fae +1 | 66 s | 8200 | 65 s | 92 | 2 |
+| Bramble Witch | 9 | fae +1 | 66 s | 8200 | 65 s | 92 | 2 |
+| The Drowned Toll | 12 | fae +1 | 75 s | 11100 | 75 s | 121 | 2 |
+| Thorn Golem | 10 | fae +1 | 86 s | 12000 | 86 s | 83 | 3 |
+| Thorn Golem | 10 | fae +1 | 86 s | 12000 | 86 s | 83 | 3 |
+| The Assayer | 16 | fae +3 | 95 s | 14100 | 95 s | 150 | 2 |
+| The Silk Matron | 18 | fae +3 | 102 s | 19200 | 102 s | 160 | 2 |
+| The Red Cradle | 14 | fae +3 | 175 s | 29300 | 175 s | 150 | 2 |

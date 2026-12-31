@@ -17,8 +17,8 @@ export type Info = {
 	-- shares of health at which a new phase begins, for the marks on the bar
 	marks: { number },
 	phase: number,
-	-- 0 to 1, at 1 it goes to its knee
-	stance: number,
+	-- perfect guards this player has in a row against it, three bring it down
+	parries: number,
 	-- how many it is as strong as now
 	players: number,
 	inside: boolean,
@@ -57,7 +57,7 @@ local function read(model: Instance, eye: Vector3): Info?
 		health = hum.Health / hum.MaxHealth,
 		marks = marks,
 		phase = (model:GetAttribute("BossPhase") or 1) :: number,
-		stance = (model:GetAttribute("BossStance") or 0) :: number,
+		parries = (model:GetAttribute("Parry" .. Players.LocalPlayer.UserId) or 0) :: number,
 		players = (model:GetAttribute("BossPlayers") or 1) :: number,
 		inside = far <= arena,
 	}

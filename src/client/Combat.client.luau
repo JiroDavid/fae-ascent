@@ -17,6 +17,8 @@ local Net = require(Shared.Net)
 local Rules = require(Shared.Data.Moves)
 local Items = require(Shared.Data.Items)
 local Races = require(Shared.Data.Races)
+local Attacks = require(Shared.Data.Attacks)
+local KitIndex = require(Shared.Data.KitIndex)
 local Recipes = require(Shared.Data.Recipes)
 local Skills = require(Shared.Data.Skills)
 local Aim = require(Shared.Rules.Aim)
@@ -513,8 +515,8 @@ local function touch(
 	end
 	-- the view is knocked the way the blade went
 	local seen = camera.CFrame:VectorToObjectSpace(cut)
-	local much = Impact.FEEL[strength].punch
-	ShoulderCamera.punch(seen.Y * much, -seen.X * much, -seen.X * much * 0.8)
+	local much = Impact.FEEL[strength].punch * Impact.JOLT
+	Casts.jolt(seen.Y * much, -seen.X * much, -seen.X * much * 0.8)
 end
 
 -- how the weapon in his hand sounds when there is no magic in the blow
@@ -530,7 +532,8 @@ end
 
 local function struck(id: string, index: number, touched: { Model }, strength: Impact.Strength, stop: number)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local rule = Rules[id]
+	local race = raceNow()
+	local rule = KitIndex.tint(Rules[id], race, Attacks.elements[race or ""])
 	if not root or not rule then
 		return
 	end
@@ -732,7 +735,8 @@ end
 
 local function attack()
 	-- an enemy that kneels in front of you is finished instead of hit
-	if Finishers.busy() or (not AimMode.busy() and Finishers.try()) then
+	-- a finisher is E only (Finishers), never the attack button
+	if Finishers.busy() then
 		return
 	end
 	if AimMode.busy() then
@@ -754,7 +758,7 @@ local function attack()
 	local name, nextOne = upcoming()
 	if play(name) then
 		combo = nextOne
-		comboUntil = os.clock() + (Moves[name].duration + 0.9) / pace
+		comboUntil = os.clock() + (Moves[name].duration + require(Shared.Rules.Clip).CHAIN) / pace
 	end
 end
 
@@ -800,6 +804,9 @@ for slot, keys in
 	}
 do
 	bind(slot, keys, function()
+		if slot == "E" and Finishers.try() then
+			return
+		end
 		if slot == "E" and AimMode.busy() then
 			AimMode.fire("strike")
 			return

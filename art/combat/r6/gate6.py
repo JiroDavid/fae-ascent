@@ -43,7 +43,7 @@ def limb_tips(clip, parts):
     if not clip.weapon:
         return {}
     reach = 3.7 if clip.weapon == "hammer" else M.TIPS.get(clip.weapon, 2.2)
-    hands = ("LW",) if clip.weapon == "lute" else ("RW", "LW") if clip.weapon in ("daggers", "claws") else ("RW",)
+    hands = ("LW",) if clip.weapon == "lute" else ("RW", "LW") if clip.weapon in ("daggers", "claws", "dual_blades") else ("RW",)
     return {h: parts[h].point((0, 0, -reach)) for h in hands}
 
 

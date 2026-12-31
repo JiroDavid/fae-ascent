@@ -35,8 +35,9 @@ Finisher.OFTEN, Finisher.WITHIN = 3, 20
 Finisher.REST = 3
 -- of the held contact the short version keeps this much
 Finisher.KEEP = 0.15
--- share of its full health that a kneeling enemy loses when it is not weak enough to die
-Finisher.HURTS, Finisher.BOSS = 0.5, 0.15
+-- share of its full health that a boss loses to one. Finishers are for bosses only (Rules/Enemy.canFinish), HURTS is
+-- what the old clip tools still reckon with for others
+Finisher.HURTS, Finisher.BOSS = 0.5, 0.12
 -- races whose hold is a still picture against anything but a boss: it is played in so many seconds. Umbral drags his victim
 -- along in it, faster than this nobody sees that
 Finisher.QUICK =

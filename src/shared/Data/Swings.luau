@@ -1633,6 +1633,23 @@ Swings.braces = {
 	),
 }
 
+-- the weapons that have no swings of their own yet swing like the one they borrow from
+for new, old in require("./WeaponStandIns").moves do
+	guards[new] = guards[old]
+	charges[new] = charges[old]
+	Swings.braces[new] = Swings.braces[old]
+	local borrowed = {}
+	for id, one in moves do
+		local rest = if string.sub(id, 1, #old) == old then string.sub(id, #old + 1) else ""
+		if string.match(rest, "^%d+$") or string.match(rest, "^_air%d$") or rest == "_charge" then
+			borrowed[new .. rest] = one
+		end
+	end
+	for id, one in borrowed do
+		moves[id] = one
+	end
+end
+
 Swings.guards = guards
 Swings.moves = moves
 

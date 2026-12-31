@@ -966,7 +966,7 @@ local function finishable(model: Model, data: Mobs.Mob): boolean
 	if state == "pinned" or state == "launched" or state == "leash" or state == "dead" then
 		return false
 	end
-	return state == "kneel" or (not data.boss and hum.Health / hum.MaxHealth <= Enemy.FINISH)
+	return data.boss == true and state == "kneel"
 end
 
 local function raceNow(): string
@@ -1124,16 +1124,17 @@ local function begin(): boolean
 	return true
 end
 
--- the key: starts one, or keeps the wish for a moment. False when there is nobody to finish
+-- E: starts one, or keeps the wish for a moment. True whenever the prompt is up, so the key does nothing else then.
+-- False when there is nobody to finish
 function Finishers.try(): boolean
-	if own then
+	if Finishers.busy() then
 		return true
 	elseif begin() then
 		return true
 	end
 	if pick() then
 		pressedAt = os.clock()
-		return Traversal.busy()
+		return true
 	end
 	return false
 end
@@ -1240,9 +1241,9 @@ local function prompt(key: InputAction)
 	local function name()
 		local device = UserInputService.PreferredInput
 		label.Text = if device == Enum.PreferredInput.Gamepad
-			then "v"
+			then "Y"
 			elseif device == Enum.PreferredInput.Touch then ""
-			else "H"
+			else "E"
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(name)
 	name()
@@ -1285,14 +1286,15 @@ function Finishers.start()
 	context.Parent = script
 	local key = Instance.new("InputAction")
 	key.Name = "Finisher"
-	for _, code in { Enum.KeyCode.H, Enum.KeyCode.DPadDown } do
+	-- the same keys as the E ability, which stands back while the prompt is up (Combat.client)
+	for _, code in { Enum.KeyCode.E, Enum.KeyCode.ButtonY } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = key
 	end
 	key.Parent = context
 	key.Pressed:Connect(function()
-		if not Traversal.blocked() and not PadKeys.taken(Enum.KeyCode.DPadDown) then
+		if not Traversal.blocked() and not PadKeys.taken(Enum.KeyCode.ButtonY) then
 			Finishers.try()
 		end
 	end)

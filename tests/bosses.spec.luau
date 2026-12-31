@@ -242,22 +242,12 @@ return {
 		Enemy.roar(c, 2, 1)
 		assert(c.state == "pinned")
 	end,
-	["its stance breaks faster through the open chest, and slower every time"] = function()
-		local function blows(open: boolean, falls: number): number
-			local b = Enemy.new("thorn_golem", 1, 0, 0, 0)
-			b.falls = falls
-			if open then
-				b.state, b.attack = "telegraph", "heart"
-			end
-			for i = 1, 200 do
-				if Enemy.hit(b, "heavy", 5, 0, 10 + i * 0.1) == "break" then
-					return i
-				end
-			end
-			return 200
+	["no blow breaks the stance of a boss, the open chest only takes more"] = function()
+		local b = Enemy.new("thorn_golem", 1, 0, 0, 0)
+		b.state, b.attack = "telegraph", "heart"
+		for i = 1, 200 do
+			assert(Enemy.hit(b, "heavy", 5, 0, 10 + i * 0.1) ~= "break")
 		end
-		assert(blows(true, 0) <= blows(false, 0) / 3, `{blows(true, 0)} against {blows(false, 0)}`)
-		assert(blows(false, 3) > blows(false, 0) * 1.8)
 	end,
 	["an aimed shot brings an enemy to its knee once in a while, a boss never at once"] = function()
 		local b = Enemy.new("oni", 1, 0, 0, 0)
@@ -267,9 +257,7 @@ return {
 		assert(not Enemy.pierce(b, 12), "too soon")
 		assert(Enemy.pierce(b, 1 + Enemy.PIERCED))
 		local w = Enemy.new("bramble_witch", 1, 0, 0, 0)
-		assert(Enemy.pierce(w, 1) and w.state ~= "kneel" and w.poise > 0)
-		local before = w.poise
-		assert(not Enemy.pierce(w, 3) and w.poise == before)
+		assert(not Enemy.pierce(w, 1) and w.state ~= "kneel" and w.poise == 0)
 	end,
 	["a common swing reaches a giant from beside it, but not from afar"] = function()
 		local Combat = require("../src/shared/Rules/Combat")

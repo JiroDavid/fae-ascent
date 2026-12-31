@@ -140,7 +140,7 @@ end
 
 -- his hands: what he holds for it, and the weapon away. Nothing brings everything back
 function ActBody.hands(body: Body, it: Playing?, weapon: string?)
-	local left = weapon == "lute"
+	local left = weapon == "fan"
 	local free = if left then "Right" else "Left"
 	local spec = if it then Act.SPECS[it.name] else nil
 	putAway(body, if it and spec and not slung(body, it.name) then spec.hides else nil, free .. "Hand")
@@ -163,7 +163,7 @@ function ActBody.sample(it: Playing, weapon: string?): ClipPlayer.Turns
 	local clip = ActBody.clip(it.name)
 	local t = if drawn(it.name).loop then it.time % clip.length else math.min(it.time, clip.length)
 	local turns = ClipPlayer.sample(clip, t)
-	return if weapon == "lute" then MoveSampler.mirror(turns) else turns
+	return if weapon == "fan" then MoveSampler.mirror(turns) else turns
 end
 
 -- seconds on one spot before he rests on it
@@ -218,7 +218,7 @@ function ActBody.over(
 		return (base and base[name]) or rig.joints[name].instance.Transform
 	end
 	for _, joint in ARM do
-		local name = (if weapon == "lute" then "Right" else "Left") .. joint
+		local name = (if weapon == "fan" then "Right" else "Left") .. joint
 		out[name] = before(name):Lerp(turns[name], x)
 	end
 	for _, name in { "Waist", "Neck" } do

@@ -6,12 +6,24 @@ local Impact = {}
 export type Strength = "light" | "heavy" | "finisher"
 export type Feel = { least: number, most: number, trauma: number, fov: number, punch: number, volume: number }
 
--- frames of hit stop at 60 a second: 2 to 4, 6 to 10, at most 12
+-- frames of hit stop at 60 a second: a light hit 4, a heavy one 8 to 10, the blow that closes a combo 8 to 12
 Impact.FEEL = {
-	light = { least = 2 / 60, most = 4 / 60, trauma = 0.5, fov = -1.2, punch = 0.9, volume = 0.5 },
-	heavy = { least = 6 / 60, most = 10 / 60, trauma = 0.68, fov = -4, punch = 1.5, volume = 0.65 },
-	finisher = { least = 9 / 60, most = 12 / 60, trauma = 0.85, fov = -6, punch = 2.2, volume = 0.8 },
+	light = { least = 4 / 60, most = 4 / 60, trauma = 0.5, fov = -1.2, punch = 0.9, volume = 0.5 },
+	heavy = { least = 8 / 60, most = 10 / 60, trauma = 0.68, fov = -4, punch = 1.5, volume = 0.65 },
+	finisher = { least = 8 / 60, most = 12 / 60, trauma = 0.85, fov = -6, punch = 2.2, volume = 0.8 },
 } :: { [string]: Feel }
+
+-- the jolt of the camera along the cut: JOLT x punch degrees, all there one frame after the blow and gone at the eighth
+Impact.JOLT = 0.8
+function Impact.jolt(age: number): number
+	local f = age * 60
+	if f <= 0 or f >= 8 then
+		return 0
+	elseif f <= 1 then
+		return f
+	end
+	return ((8 - f) / 7) ^ 2
+end
 
 -- what is left of the shake and the jolt of a kit when its blow meets only air
 Impact.MISS = 0.35

@@ -135,6 +135,8 @@ export type Row = {
 	per: number,
 	-- the players it is made for
 	party: number,
+	-- its own PACE, for one that is let off more easily
+	pace: number?,
 	-- he has a seat (client/MobView): he faces one way at home and does not turn to whoever wakes him
 	seat: boolean?,
 	-- parts unseen while it sleeps and wakes, and while it changes phase: what a clip cannot lay down well
@@ -171,6 +173,14 @@ export type Memory = {
 	hopUntil: number?,
 	nextRest: number?,
 }
+
+-- how hard the fights press. The pauses after attacks and the true rests of every row are cut by PACE (Row.pace for one
+-- of its own), follow-ups come CHAIN times as often up to CHAINED, and delayed attacks are picked MIXUP times as often
+BossFight.PACE, BossFight.CHAIN, BossFight.CHAINED, BossFight.MIXUP = 0.6, 1.4, 0.95, 1.6
+
+function BossFight.pace(row: Row): number
+	return row.pace or BossFight.PACE
+end
 
 function BossFight.memory(): Memory
 	return { last = nil, same = 0, pressure = 0, streak = 0, restUntil = 0, side = 1, sideUntil = 0 }
@@ -233,7 +243,7 @@ function BossFight.choose(row: Row, memory: Memory, seen: Seen, roll: () -> numb
 	for _, id in phase.attacks do
 		if fits(row, memory, id, seen, true) then
 			local attack = row.attacks[id]
-			local weight = attack.weight
+			local weight = attack.weight * (if attack.late then BossFight.MIXUP else 1)
 			if BossFight.family(row, id) == memory.last then
 				weight *= 0.4
 			end
@@ -268,6 +278,7 @@ function BossFight.pause(row: Row, memory: Memory, phase: number, now: number, r
 		return 0
 	end
 	local rest = row.rhythm.rest[1] + row.rhythm.rest[2] * roll()
+	rest *= BossFight.pace(row)
 	memory.pressure, memory.streak, memory.restUntil = 0, 0, now + rest
 	return rest
 end
@@ -277,7 +288,7 @@ end
 function BossFight.breathe(row: Row, memory: Memory, phase: number, now: number, roll: () -> number): number
 	local own = row.phases[phase].breath
 	-- with the rest a chain that has pressed long enough earns
-	local breath = own[1] + own[2] * roll() + BossFight.pause(row, memory, phase, now, roll)
+	local breath = (own[1] + own[2] * roll()) * BossFight.pace(row) + BossFight.pause(row, memory, phase, now, roll)
 	-- a phase that tires has its own long opening instead
 	if row.phases[phase].tire then
 		return breath
@@ -290,7 +301,7 @@ function BossFight.breathe(row: Row, memory: Memory, phase: number, now: number,
 	if now < due then
 		return breath
 	end
-	local rest = math.max(breath, row.rhythm.rest[1] + row.rhythm.rest[2] * roll())
+	local rest = math.max(breath, (row.rhythm.rest[1] + row.rhythm.rest[2] * roll()) * BossFight.pace(row))
 	memory.pressure, memory.streak, memory.restUntil = 0, 0, now + rest
 	memory.nextRest = now + rest + 12 + 6 * roll()
 	return rest
@@ -307,7 +318,7 @@ function BossFight.follow(
 ): string?
 	local follow = row.attacks[last].follow
 	local next = follow and follow[deed]
-	if not next or roll() >= next.chance then
+	if not next or roll() >= math.min(next.chance * BossFight.CHAIN, BossFight.CHAINED) then
 		return nil
 	end
 	local attack = row.attacks[next.id]
@@ -347,6 +358,53 @@ function BossFight.waiting(
 	end
 	local speed = if hop and now < (memory.hopUntil or 0) then hop else row.waits.side
 	return if memory.side > 0 then "right" else "left", speed
+end
+
+-- what it answers a flood of blows with (Rules/Enemy.wards): its riposte when it has one, else the quickest blow it has
+-- for somebody next to it
+function BossFight.counter(row: Row, phase: number): string?
+	local spec = row.phases[phase]
+	if spec.answer then
+		return spec.answer
+	elseif row.attacks.riposte and phase == 1 then
+		return "riposte"
+	end
+	local best: string?, soonest = nil, math.huge
+	for _, id in spec.attacks do
+		local attack = row.attacks[id]
+		local first = attack.strikes[1]
+		if first and attack.from <= 0 and not attack.arcFrom and not attack.law and first.at < soonest then
+			best, soonest = id, first.at
+		end
+	end
+	return best
+end
+
+---------------------------------------------------------------- what is shown before a blow
+
+-- no perfect guard answers it. answers: the letters of a row, guard: of a Mobs attack
+function BossFight.unparryable(answers: string?, guard: string?): boolean
+	if answers then
+		return not string.find(string.upper(answers), "P", 1, true)
+	end
+	return guard == "ignore"
+end
+
+-- does this blow get its shape on the ground? Only the big ones, the areas and those no guard throws back. The others are
+-- read off the body
+function BossFight.marked(attack: any, blow: { shape: any, answers: string?, ring: boolean? }): boolean
+	if BossFight.unparryable(blow.answers, attack.guard) or attack.zones or blow.ring then
+		return true
+	end
+	local shape = blow.shape
+	if shape.kind == "ring" then
+		return true
+	elseif shape.kind == "circle" then
+		return shape.radius >= 7
+	elseif shape.kind == "cone" then
+		return shape.radius >= 14 or shape.half >= 120
+	end
+	return shape.length >= 24 or shape.half >= 5 or (shape.angles ~= nil and #shape.angles >= 3)
 end
 
 ---------------------------------------------------------------- where the body goes
@@ -400,6 +458,12 @@ end
 ---------------------------------------------------------------- a strike against a player
 
 -- what is left of a guard's answer: Rules/Guard says "perfect" or "blocked" and the share that gets through
+-- with two or three hits to a life, a blocked blow of a boss costs this share of what the weapon lets through
+-- (MobService.raised)
+BossFight.CHIP = 0.5
+-- share of his health that comes back every second while somebody is in a boss fight
+BossFight.MEND = 0.005
+
 function BossFight.guarded(
 	answers: string,
 	outcome: string?,

@@ -131,7 +131,7 @@ return {
 	["iron made before Dunmar asks for it counts"] = function()
 		local p = Progression.newProfile()
 		p.quests.done.shadow_at_gate = true
-		p.weapons.iron_staff = 0
+		p.weapons.iron_umbrella = 0
 		assert(Quest.accept(p, "iron_over_wood") and p.quests.active.iron_over_wood == 1)
 	end,
 	["following the chain is enough to be strong and rich enough for the next step"] = function()

@@ -48,7 +48,6 @@ local Walls = require(script.Parent.Walls)
 local Opening = require(ReplicatedStorage.Shared.Rules.Opening)
 local Hazards = require(script.Parent.Hazards)
 local MobHands = require(script.Parent.MobHands)
-local Hands = require(ReplicatedStorage.Shared.Rules.Hands)
 local MobWear = require(script.Parent.MobWear)
 local KnockService = require(script.Parent.KnockService)
 local ground = require(script.Parent.Ground)
@@ -445,7 +444,8 @@ local function raised(
 	root: BasePart,
 	from: Vector3,
 	at: number,
-	answers: string?
+	answers: string?,
+	above: boolean?
 ): (string?, number, boolean)
 	local character = PlayerData.get(player)
 	local weapon = character and Items[character.weapon.id]
@@ -460,7 +460,8 @@ local function raised(
 		dull = player:GetAttribute("BlockDull") == true,
 	}, at)
 	local line = (from - root.Position) * FLAT
-	if not stopped or (line.Magnitude > 0.1 and line.Unit:Dot(root.CFrame.LookVector) < spec.front) then
+	-- a hand out of the air has no side
+	if not stopped or (not above and line.Magnitude > 0.1 and line.Unit:Dot(root.CFrame.LookVector) < spec.front) then
 		return nil, 1, false
 	end
 	if answers then
@@ -492,7 +493,8 @@ function wound(
 	thrown: boolean?,
 	knock: boolean?,
 	late: number?,
-	answers: string?
+	answers: string?,
+	above: boolean?
 )
 	local player, body = victim.player, victim.hum.Parent
 	local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -504,9 +506,9 @@ function wound(
 		return
 	end
 	-- the press of a perfect block may still be on its way, stamped before the blow
-	if not late and raised(player, root, from, landed, answers) ~= "perfect" then
+	if not late and raised(player, root, from, landed, answers, above) ~= "perfect" then
 		local wait = Guard.grace(player:GetNetworkPing())
-		task.delay(wait, wound, mob, victim, from, damage, blow, thrown, knock, landed, answers)
+		task.delay(wait, wound, mob, victim, from, damage, blow, thrown, knock, landed, answers, above)
 		return
 	end
 	landed = late or landed
@@ -522,7 +524,11 @@ function wound(
 	end
 	-- his own machine throws his body back
 	MoveGuard.grant(player, 20, 1.5, "blow")
-	local stopped, through, held = raised(player, root, from, landed, answers)
+	local stopped, through, held = raised(player, root, from, landed, answers, above)
+	-- against a boss the guard holds better, or blocking would be as deadly as standing there
+	if stopped == "blocked" and mob.brain.data.boss then
+		through *= BossFight.CHIP
+	end
 	if held and not stopped and answers == "P" then
 		-- the guard is beaten down
 		player:SetAttribute("BlockTill", landed)
@@ -532,6 +538,22 @@ function wound(
 	end
 	if stopped == "perfect" then
 		mob.deed = "parried"
+		-- three in a row bring a boss down, its hands the same
+		if mob.brain.data.boss then
+			local count = Enemy.parried(mob.brain, player, now())
+			if count == Enemy.PARRIES then
+				for _, one in Players:GetPlayers() do
+					mob.model:SetAttribute("Parry" .. one.UserId, nil)
+				end
+				Turns.done(turns, mob)
+				if mob.hands then
+					MobHands.fell(mob.hands, now())
+				end
+				spread(mob)
+			elseif count > 0 then
+				mob.model:SetAttribute("Parry" .. player.UserId, count)
+			end
+		end
 		if not thrown then
 			Enemy.daze(mob.brain, PARRY, now())
 			Enemy.pull(mob.brain, victim.at.X, victim.at.Z, -6)
@@ -548,6 +570,14 @@ function wound(
 		rest = spared
 		if met then
 			player:SetAttribute("SecondWind", ((player:GetAttribute("SecondWind") or 0) :: number) + 1)
+		end
+	end
+	-- hit is hit, whoever threw it and whatever a shield soaked up. A block and a roll are not
+	if not stopped and incoming > 0 then
+		for _, other in mobs do
+			if Enemy.unstreak(other.brain, player) then
+				other.model:SetAttribute("Parry" .. player.UserId, nil)
+			end
 		end
 	end
 	if rest > 0 then
@@ -641,7 +671,8 @@ local function strike(mob: Mob, attack: Mobs.Attack, prey: { Prey }, event: Enem
 		local knock = if one and one.knock then true else attack.knock
 		-- a roll that saves from the blow saves from the thread
 		local dragged = one and one.pull and not PlayerGuard.protected(victim.player, now())
-		wound(mob, victim, middle(mob), damage, blow, nil, knock, nil, one and one.answers or guardOf(attack))
+		local answers = one and one.answers or guardOf(attack)
+		wound(mob, victim, middle(mob), damage, blow, nil, knock, nil, answers, aimed ~= nil)
 		if dragged and victim.hum.Health > 0 then
 			drag(mob, victim, one.pull)
 		end
@@ -885,6 +916,12 @@ local function settle(mob: Mob, fight: Boss.Fight)
 	mob.model:SetAttribute("BossYaw", mob.brain.yaw)
 	strengthen(mob, 1)
 	mob.brain.allowed, mob.brain.next, mob.brain.phase, mob.brain.memory = nil, nil, nil, nil
+	table.clear(mob.brain.parries)
+	table.clear(mob.brain.pressed)
+	table.clear(mob.brain.warded)
+	for _, player in Players:GetPlayers() do
+		mob.model:SetAttribute("Parry" .. player.UserId, nil)
+	end
 end
 
 local function plant(mob: Mob, attack: Mobs.Attack, index: number, prey: { Prey })
@@ -964,11 +1001,15 @@ end
 -- what a health bar needs, as attributes of the model beside its Humanoid (client/BossFeed)
 local function feed(mob: Mob, fight: Boss.Fight)
 	local model, b = mob.model, mob.brain
-	local tough = b.data.tough.poise
+	local most = 0
+	for _, count in b.parries do
+		most = math.max(most, count)
+	end
 	model:SetAttribute("BossStage", fight.stage)
 	model:SetAttribute("BossPhase", fight.phase)
 	model:SetAttribute("BossPlayers", fight.count)
-	model:SetAttribute("BossStance", math.round(math.clamp(b.poise / tough, 0, 1) * 50) / 50)
+	-- the best count of anybody; each player's own is Parry<UserId>
+	model:SetAttribute("BossStance", math.round(most / Enemy.PARRIES * 50) / 50)
 end
 
 local function broke(mob: Mob, attack: Mobs.Attack, at: Vector3, t: number)
@@ -1049,7 +1090,10 @@ local function think(mob: Mob, prey: { Prey }, all: { Prey }, t: number, gone: (
 	local fight, chosen = mob.fight, nil
 	if fight then
 		local crowd = crowdOf(mob, fight, all)
-		command(mob, fight, crowd, t, gone)
+		-- one that is beaten is over: nobody leaving heals it
+		if not b.beaten then
+			command(mob, fight, crowd, t, gone)
+		end
 		chosen = Boss.pick(fight, crowd, t)
 	end
 	for _, one in prey do
@@ -1471,6 +1515,37 @@ end
 
 ---------------------------------------------------------------- the loop
 
+-- while somebody stands in a boss fight the body mends slowly: BossFight.MEND instead of the engine's Health script
+local mending = 0
+local function mends(dt: number)
+	mending += dt
+	if mending < 0.5 then
+		return
+	end
+	local passed = mending
+	mending = 0
+	for _, player in Players:GetPlayers() do
+		local regen = player.Character and player.Character:FindFirstChild("Health")
+		if regen and regen:IsA("BaseScript") then
+			local fighting = false
+			for _, mob in mobs do
+				local fight = mob.fight
+				if fight and mob.brain.state ~= "dead" and not mob.brain.beaten and Boss.fights(fight, player) then
+					fighting = true
+					break
+				end
+			end
+			if regen.Enabled == fighting then
+				regen.Enabled = not fighting
+			end
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if fighting and hum and hum.Health > 0 then
+				hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * BossFight.MEND * passed)
+			end
+		end
+	end
+end
+
 local function step(mob: Mob, prey: { Prey }, all: { Prey }, t: number, dt: number)
 	local b = mob.brain
 	if b.state == "dead" then
@@ -1719,6 +1794,7 @@ local function shrugs(mob: Mob, player: Player, blow: boolean): boolean
 	if
 		(mob.owner and mob.owner ~= player)
 		or Enemy.immune(b)
+		or (b.beaten and b.holder ~= player)
 		or (b.holder ~= nil and b.holder ~= player and mob.hum.Health <= 1)
 	then
 		return true
@@ -1764,7 +1840,17 @@ function MobService.deflect(model: Model, player: Player, from: Vector3, react: 
 		tell(deflected, mob, model, from, player.UserId)
 		return true
 	end
-	if not mob or not shrugs(mob, player, true) then
+	if not mob then
+		return false
+	end
+	if not shrugs(mob, player, true) then
+		-- swing after swing on a boss is turned aside (Enemy.wards). Skills and burns come without react
+		if react and Enemy.wards(mob.brain, player, from.X, from.Z, now()) then
+			mob.brain.hurt = true
+			spread(mob)
+			tell(deflected, mob, model, from, player.UserId)
+			return true
+		end
 		return false
 	end
 	if mob.brain.state ~= "dead" then
@@ -1789,13 +1875,34 @@ function handHit(state: MobHands.State, side: any, player: Player, damage: numbe
 		return false
 	end
 	state.struck[player] = t
-	if MobHands.hit(state, side, (before - boss.hum.Health) / boss.hum.MaxHealth, t) and boss.hum.Health > 0 then
-		if Enemy.kneel(boss.brain, Hands.DOWN, t) then
-			MobHands.fell(state, t)
-			spread(boss)
-		end
-	end
+	-- a slack hand lies and takes blows, but only three perfect guards bring the bell down
+	MobHands.hit(state, side, (before - boss.hum.Health) / boss.hum.MaxHealth, t)
 	return true
+end
+
+-- no health left: it kneels and waits for somebody's E. After Enemy.BEATEN it falls by itself, so no fight can hang and
+-- nobody loses what it leaves
+local function beat(mob: Mob)
+	if mob.brain.beaten then
+		return
+	end
+	Enemy.beat(mob.brain, now())
+	Turns.done(turns, mob)
+	dismiss(mob, die)
+	local function fall(late: number)
+		if mobs[mob.model] ~= mob or mob.brain.state == "dead" then
+			return
+		end
+		-- a finisher that is under way ends it itself
+		if mob.brain.holder ~= nil and late < 8 then
+			task.delay(1, fall, late + 1)
+			return
+		end
+		mob.hum:TakeDamage(mob.hum.Health)
+		die(mob)
+	end
+	task.delay(Enemy.BEATEN, fall, 0)
+	spread(mob)
 end
 
 -- blow: what the hit does to a body (light, heavy, launch, slam) and where it came from; a burn has none. False when it
@@ -1843,6 +1950,11 @@ function MobService.hit(
 		end
 		if mob.fight then
 			damage = Boss.most(mob.fight, hum.Health, hum.MaxHealth, damage)
+		end
+		-- the last of a boss's health leaves it on its knee, only a finisher kills at once
+		if b.data.boss and b.holder ~= player and damage >= hum.Health then
+			damage = hum.Health - 1
+			beat(mob)
 		end
 		mob.damage[player.UserId] = (mob.damage[player.UserId] or 0) + math.min(damage, hum.Health)
 		b.hurt = true
@@ -2167,6 +2279,7 @@ function MobService.start(): Folder
 			step(mob, prey, watching, t, dt)
 			spread(mob)
 		end
+		mends(dt)
 		fly(prey, t, dt)
 		Hazards.step(prey, t, function(mob, victim, from, damage, blow, answers)
 			wound(mob, victim, from, damage, blow, true, nil, nil, answers)

@@ -15,6 +15,7 @@ local Recipes = require("../src/shared/Data/Recipes")
 local Shops = require("../src/shared/Data/Shops")
 local Skills = require("../src/shared/Data/Skills")
 local Spawns = require("../src/shared/Data/Spawns")
+local Enemy = require("../src/shared/Rules/Enemy")
 local Bounty = require("../src/shared/Rules/Bounty")
 local Camp = require("../src/shared/Rules/Camp")
 local Combat = require("../src/shared/Rules/Combat")
@@ -258,6 +259,8 @@ type Foe = {
 	blows: { { at: number, damage: number, thrown: boolean?, late: boolean? } },
 	phase: number,
 	next: string?,
+	-- perfect guards in a row against a boss
+	parries: number?,
 }
 
 -- true when he won. What fell is paid like the server pays it
@@ -459,14 +462,24 @@ local function fight(h: Hero, kind: string, count: number): boolean
 						through = weapon.through
 						if not early and roll() < style.perfect then
 							through = 0
-							-- thrown back: the enemy goes to its knee, a boss only loses some of its stance
-							if not boss and not blow.thrown then
+							-- thrown back: the enemy goes to its knee. A boss goes down to three in a row (Enemy.parried)
+							if boss then
+								foe.parries = (foe.parries or 0) + 1
+								if foe.parries >= Enemy.PARRIES then
+									foe.parries = 0
+									foe.busy = math.max(foe.busy, now + mob.tough.kneel)
+									table.clear(foe.blows)
+								end
+							elseif not blow.thrown then
 								foe.busy = math.max(foe.busy, now + PARRY)
 								table.clear(foe.blows)
 							end
 						end
 					end
 					if through > 0 then
+						if boss and not (weapon and through == weapon.through) then
+							foe.parries = 0
+						end
 						local guard = bonus("damageTaken")
 							+ Stats.of(p, kind).guard
 							- (if guardTil > now then GUARD else 0)

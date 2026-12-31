@@ -47,7 +47,7 @@ return {
 		assert(Guard.judge(shield, state, 10.04) == "perfect" and Guard.judge(shield, state, 10.06) == nil)
 	end,
 	["tapping is never perfect and does not renew a short guard"] = function()
-		local spec = Guard.SPECS.daggers
+		local spec = Guard.SPECS.dual_blades
 		local state = raised(10)
 		for i = 1, 6 do
 			Guard.lower(state, 10 + i * 0.2 - 0.05)

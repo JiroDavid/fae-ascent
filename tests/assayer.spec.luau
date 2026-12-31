@@ -183,9 +183,9 @@ return {
 	end,
 
 	["it can be learned in a few tries"] = function()
-		local average = Sim.score("assayer", "average", 1, 150)
-		local careful = Sim.score("assayer", "careful", 1, 150)
-		assert(average.first >= 0.2 and average.first <= 0.55, `average wins {average.first} of first tries`)
-		assert(careful.first > average.first)
+		local first = Sim.score("assayer", "first", 1, 150)
+		assert(first.tries >= 3 and first.tries <= 8, `{first.tries} tries`)
+		assert(Sim.score("assayer", "careful", 1, 150).tries < first.tries)
+		assert(Sim.wins("assayer", "spam", 1, 300) < 0.05)
 	end,
 }

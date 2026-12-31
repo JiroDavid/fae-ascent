@@ -1,6 +1,7 @@
 --!strict
 -- the kit of the cindren race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
--- times come from the marks in art/combat/races/cindren.py; a combo hit opens on the pose the next one winds up from
+-- hit, cancel and duration of the combo and the air blows are those of art/combat/r6/races6/night_greatsword.py, which
+-- also walks the body forward by itself (travel), so a push here does not move him in the combo
 return {
 	weapon = "greatsword",
 	-- planted wide with the weight low, the blade up beside the shoulder and the free fist in front
@@ -39,7 +40,7 @@ return {
 			react = "light",
 			element = "fire",
 			timeline = {
-				{ at = "trail_on", pitch = 0.72, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.1, pitch = 0.72, sound = "whoosh", trail = true },
 				{ at = "step", push = 14 },
 				{
 					at = "hit1",
@@ -51,7 +52,7 @@ return {
 					stop = 0.09,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.083, trail = false },
 			},
 		},
 		cindren_m1_2 = {
@@ -70,7 +71,7 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "step", push = 14 },
-				{ at = "trail_on", pitch = 0.82, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.1, pitch = 0.82, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "rip",
@@ -81,7 +82,7 @@ return {
 					stop = 0.09,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.117, trail = false },
 			},
 		},
 		cindren_m1_3 = {
@@ -100,7 +101,7 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "windup", pitch = 1.5, sound = "chime", volume = 0.15 },
-				{ at = "trail_on", dash = 5, over = 0.1, pitch = 1.1, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.083, pitch = 1.1, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 1,
@@ -112,7 +113,7 @@ return {
 					stop = 0.1,
 					volume = 0.4,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.083, trail = false },
 			},
 		},
 		cindren_m1_4 = {
@@ -131,7 +132,7 @@ return {
 			react = "heavy",
 			element = "fire",
 			timeline = {
-				{ at = "trail_on", pitch = 0.75, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.083, pitch = 0.75, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "wheel", punch = { 0, 1.2, 0.4 }, shake = 0.25, stop = 0.05 },
 				{ at = "hit1", offset = 0.13, pitch = 0.62, push = 12, sound = "whoosh", volume = 0.7 },
 				{
@@ -144,7 +145,7 @@ return {
 					stop = 0.11,
 					volume = 0.45,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit2", offset = 0.1, trail = false },
 			},
 		},
 		cindren_m1_5 = {
@@ -164,7 +165,7 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "windup", fx = "stoke" },
-				{ at = "trail_on", pitch = 0.6, push = 16, sound = "whoosh", trail = true, volume = 0.75 },
+				{ at = "hit1", offset = -0.1, pitch = 0.6, push = 16, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",
 					fov = 3,
@@ -177,7 +178,7 @@ return {
 					volume = 0.7,
 				},
 				{ at = "hit1", offset = 0.1, shake = 0.2 },
-				{ at = "trail_off", fx = "quench", trail = false },
+				{ at = "hit1", offset = 0.067, fx = "quench", trail = false },
 			},
 		},
 		cindren_q = {
@@ -420,7 +421,7 @@ return {
 			react = "light",
 			element = "fire",
 			timeline = {
-				{ at = "hit1", offset = -0.083, pitch = 0.65, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.3, pitch = 0.65, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "air1",
@@ -453,7 +454,8 @@ return {
 			react = "slam",
 			element = "fire",
 			timeline = {
-				{ at = 0.3, fx = "stoke" },
+				{ at = 0.1, pitch = 0.8, sound = "whoosh", trail = true },
+				{ at = 0.3, fx = "stoke", trail = false },
 				{ at = "hit1", offset = -0.1, pitch = 0.5, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",

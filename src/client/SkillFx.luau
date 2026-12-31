@@ -978,6 +978,8 @@ local STROKES = {
 	{ 0.52, 0.42, 0.6, 0.3 },
 	{ 0.2, 0.08, 0.8, 0.5 },
 }
+-- the last number: how far outside the edge it lies, as a share of the width
+local RIM = { 0.1, 0.2, 0, 0.1, 0.1 }
 -- one piece for so many degrees: longer ones show their corners
 local PIECE = 15
 -- effects that run with a blade whose own ribbon is drawn (BladeTrail): their cut stands back behind it, or one blow
@@ -1002,12 +1004,19 @@ function Fx.slash(cf: CFrame, s: Slash)
 	if back then
 		glow, clear = glow * 0.6, math.max(clear, BEHIND)
 	end
-	for i, look in STROKES do
+	-- a thin dark rim outside the bright edge, so the cut reads against a bright sky
+	local rimmed = not back and not s.open and not s.travel
+	for i = 1, #STROKES + (if rimmed then 1 else 0) do
+		local look = STROKES[i] or RIM
 		if back and i == #STROKES then
 			break
 		end
 		local band: Band = { joints = {}, beams = {}, look = look }
-		local colour = if i == 1 then s.deep elseif i < #STROKES then s.body else s.edge
+		local colour = if i == 1
+			then s.deep
+			elseif i < #STROKES then s.body
+			elseif i == #STROKES then s.edge
+			else s.deep:Lerp(Color3.new(), 0.7)
 		for k = 0, PARTS do
 			local at = Instance.new("Attachment")
 			at.Parent = anchor
@@ -1016,7 +1025,7 @@ function Fx.slash(cf: CFrame, s: Slash)
 				local beam = Instance.new("Beam")
 				beam.Attachment0, beam.Attachment1 = band.joints[k].at, at
 				beam.FaceCamera, beam.Segments = false, 5
-				beam.LightInfluence, beam.LightEmission = 0, look[3] * (if i == #STROKES then 1 else glow)
+				beam.LightInfluence, beam.LightEmission = 0, look[3] * (if i >= #STROKES then 1 else glow)
 				beam.Color, beam.ZOffset = ColorSequence.new(colour), look[4]
 				beam.Texture, beam.TextureSpeed, beam.TextureMode = Fx.TEX.brush, 0, Enum.TextureMode.Stretch
 				beam.Parent = anchor
@@ -1053,8 +1062,8 @@ function Fx.slash(cf: CFrame, s: Slash)
 				local width = s.width * band.look[1] * SOFT * thin * math.sin(math.pi * (k / PARTS) ^ 1.25)
 				band.joints[k + 1].width = width
 				across[k + 1] = ray * math.cos(lean) + Vector3.yAxis * math.sin(lean)
-				-- the outer edge stays on the circle, whatever the width
-				points[k + 1] = ray * radius - across[k + 1] * width / 2
+				-- the outer edge stays on the circle, whatever the width; the rim lies just outside it
+				points[k + 1] = ray * radius - across[k + 1] * (width / 2 - (band.look[5] or 0) * s.width)
 			end
 			for k, joint in band.joints do
 				local along = points[math.min(k + 1, PARTS + 1)] - points[math.max(k - 1, 1)]

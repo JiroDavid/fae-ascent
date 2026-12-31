@@ -66,6 +66,11 @@ for id, item in Items do
 	end
 end
 
+-- no race is handed these, so Dunmar cuts them for whoever asks
+for _, id in { "training_dual_blades", "training_spear", "training_light_greatsword" } do
+	make(id, "blacksmith", 9, 10, { slime_gel = 2 })
+end
+
 -- a boss's named weapon: its material, its trophy, and what every fine weapon wants
 for _, set in Gear.sets do
 	for weaponType in Gear.TYPES do

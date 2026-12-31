@@ -24,9 +24,23 @@ WEAPONS = {
     "staff": [((.32, .32, 6.6), (0, 0, -1.0), DARK), ((1.2, 1.1, 1.1), (0, -.1, -4.5), STEEL), ((.5, .5, .4), (0, 0, 2.2), GOLD)],
     "sword_shield": [((.2, .6, 3.6), (0, 0, -2.5), STEEL), ((.4, 1.4, .3), (0, 0, -.7), GOLD), ((.3, .3, 1.2), (0, 0, 0), DARK)],
 }
+# the newer types, drawn like the model each borrows until it has its own (docs/combat/WEAPON_TYPES.md)
+for new, old in (("katana", "sword"), ("light_greatsword", "greatsword"), ("dual_blades", "sword"), ("spear", "staff"),
+                 ("umbrella", "staff")):
+    WEAPONS[new] = WEAPONS[old]
+WEAPONS["fan"] = [((.1, 1.6, 1.6), (0, 0, -2.0), GOLD), ((.2, .2, 1.2), (0, 0, -.5), DARK)]
 # what is in the left fist, where that is not the same as in the right one
 LEFTS = {"lute": [((.66, 1.8, 2.6), (0, 0, -2.7), (190, 120, 70)), ((.24, .34, 3.4), (0, 0, .2), DARK), ((.4, .7, .7), (0, 0, 1.8), GOLD)],
          "sword_shield": SHIELD}
+LEFTS["fan"] = WEAPONS["fan"]
+# parts["open"] (flow6): only then are the umbrella and the fan drawn open or shut
+STATES = {
+    ("umbrella", True): [((.26, .26, 6.0), (0, 0, -1.9), DARK), ((3.6, 3.6, .25), (0, 0, -3.6), (190, 70, 70)),
+                         ((1.6, 1.6, .25), (0, 0, -3.95), (190, 70, 70))],
+    ("umbrella", False): [((.26, .26, 6.0), (0, 0, -1.9), DARK), ((.65, .65, 3.6), (0, 0, -3.0), (190, 70, 70))],
+    ("fan", True): [((.1, 2.8, 1.7), (0, 0, -2.0), GOLD), ((.2, .2, 1.4), (0, 0, -.5), DARK)],
+    ("fan", False): [((.24, .4, 2.5), (0, 0, -1.6), GOLD), ((.2, .2, 1.0), (0, 0, -.3), DARK)],
+}
 # degrees round the body from straight ahead of it (180 is behind), degrees up, studs away
 VIEWS = {"game": (155, 14, 15), "back": (180, 12, 15), "side": (90, 4, 15), "left": (-90, 4, 15), "front": (28, 10, 15), "top": (180, 80, 17),
          "threeq": (50, 12, 15)}
@@ -107,8 +121,10 @@ class Shot:
         self.box(parts["Head"] * move(0, .1, -.56), (.8, .3, .12), FACE)
         self.box(parts["Torso"] * move(0, .3, -.5), (.5, .5, .06), (150, 150, 170))
         for hand in ("RW", "LW"):
-            if hand == "RW" and weapon in WEAPONS or hand == "LW" and (weapon in LEFTS or weapon in ("daggers", "claws")):
-                for s, at, col in WEAPONS[weapon] if hand == "RW" else LEFTS.get(weapon) or WEAPONS[weapon]:
+            if hand == "RW" and weapon in WEAPONS or hand == "LW" and (weapon in LEFTS or weapon in ("daggers", "claws", "dual_blades")):
+                pieces = WEAPONS[weapon] if hand == "RW" else LEFTS.get(weapon) or WEAPONS[weapon]
+                pieces = STATES.get((weapon, parts.get("open")), pieces)
+                for s, at, col in pieces:
                     self.box(parts[hand] * move(*at), s, (20, 20, 24) if black else col)
 
     def done(self, label="", mark=False):

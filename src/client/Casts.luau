@@ -14,6 +14,8 @@ local HeldWeapons = require(Shared.Data.HeldWeapons)
 local KitIndex = require(Shared.Data.KitIndex)
 local Moves = require(Shared.Data.Moves)
 local Races = require(Shared.Data.Races)
+local Attacks = require(Shared.Data.Attacks)
+local WeaponStandIns = require(Shared.Data.WeaponStandIns)
 local Swings = require(Shared.Data.Swings)
 local Stance = require(Shared.Rules.Stance)
 local Clip = require(Shared.Rules.Clip)
@@ -94,6 +96,9 @@ export type Cast = {
 	onDash: ((Vector3, number, boolean?) -> ())?,
 	aside: { number }?,
 	waited: number,
+	-- the root travel drawn into the block clip and how much of it has been walked, see Rules/Clip.travel
+	travel: { number }?,
+	gone: { number },
 	-- 0 while he still runs in and his legs with him, 1 when the legs belong to the move
 	stands: number,
 	hang: number,
@@ -204,7 +209,10 @@ local function ribbon(cast: Cast, on: boolean | string, at: number)
 	local only = if type(on) == "string" then bladeIn(cast.char, on) else nil
 	for _, blade in cast.char:GetChildren() do
 		if blade.Name == "Blade" and blade:IsA("BasePart") and (type(on) ~= "string" or blade == only) then
-			table.insert(cut.ribbons, BladeTrail.open(blade, cast.rule.kit, cast.mine, cast.voice ~= nil))
+			table.insert(
+				cut.ribbons,
+				BladeTrail.open(blade, (cast.rule :: any).race or cast.rule.kit, cast.mine, cast.voice ~= nil)
+			)
 		end
 	end
 	table.insert(cast.cuts, cut)
@@ -244,7 +252,7 @@ local function tipOf(char: Model, hand: CFrame, weapon: string?, side: string?):
 	if blade then
 		return (blade.CFrame * CFrame.new(0, 0, -blade.Size.Z / 2)).Position
 	end
-	local set = HeldWeapons.types[weapon or ""]
+	local set = HeldWeapons.types[WeaponStandIns.meshes[weapon or ""] or weapon or ""]
 	local mesh = set and set.wood and set.wood[1]
 	local far = if mesh then mesh.at[3] - mesh.size[3] / 2 else -3
 	return (hand * CFrame.new(0, 0, far)).Position
@@ -259,11 +267,11 @@ end
 
 local function context(cast: Cast, index: number): FxContext.Context
 	local char, root = cast.char, cast.root
-	local kit = KitIndex.kits[cast.rule.kit or ""]
+	local kit = KitIndex.get(cast.rule.kit)
 	local weapon = kit and kit.weapon
 	local function hand(side: string?): CFrame
-		-- the lute is held by its neck in the left hand
-		local left = if side then side == "left" else weapon == "lute"
+		-- the fan is in the left hand for as long as the lute clips stand in
+		local left = if side then side == "left" else weapon == "fan"
 		local part = char:FindFirstChild(if left then "LeftHand" else "RightHand") :: BasePart?
 		return if part then part.CFrame else root.CFrame
 	end
@@ -396,6 +404,46 @@ local function room(root: BasePart): number
 	return math.clamp((ahead(root) - ARM) / 2.5, 0, 1)
 end
 
+-- the camera knocked along a cut, in degrees as ShoulderCamera.punch: there in one frame and gone in eight, which its
+-- spring is too slow for. Put on after every camera script and taken off before them
+local knock: { at: number, turn: Vector3 }? = nil
+local unknocked: CFrame? = nil
+local bound = false
+function Casts.jolt(pitch: number, yaw: number, roll: number)
+	if ShoulderCamera.steady() then
+		return
+	end
+	knock = { at = os.clock(), turn = Vector3.new(math.rad(pitch), math.rad(yaw), math.rad(roll)) }
+	if bound then
+		return
+	end
+	bound = true
+	local run = game:GetService("RunService")
+	run:BindToRenderStep("KairoJoltBack", Enum.RenderPriority.Camera.Value - 2, function()
+		if unknocked then
+			workspace.CurrentCamera.CFrame, unknocked = unknocked, nil
+		end
+	end)
+	run:BindToRenderStep("KairoJolt", Enum.RenderPriority.Camera.Value + 4, function()
+		local now = knock
+		if not now then
+			return
+		end
+		local age = os.clock() - now.at
+		local share = Impact.jolt(age)
+		if share <= 0 then
+			if age > 0.1 then
+				knock = nil
+			end
+			return
+		end
+		local camera = workspace.CurrentCamera
+		local turn = now.turn * share
+		unknocked = camera.CFrame
+		camera.CFrame *= CFrame.Angles(turn.X, turn.Y, turn.Z)
+	end)
+end
+
 local function fire(cast: Cast, beat: Beat)
 	local event, root = beat.event, cast.root
 	if event.trail ~= nil then
@@ -432,7 +480,7 @@ local function fire(cast: Cast, beat: Beat)
 			cast.onDash(cast.ways[beat.index], (event.over or 0) / cast.speed)
 		end
 	end
-	if event.push and not event.leap and cast.onDash then
+	if event.push and not event.leap and not cast.travel and cast.onDash then
 		-- everybody can work out a step in by himself, so nothing is sent for it
 		local at = placed(root, cast.aside)
 		local share = if event.push > 0 then room(root) else 1
@@ -473,12 +521,14 @@ local function fire(cast: Cast, beat: Beat)
 		cast.hold = math.max(cast.hold, event.stop)
 	end
 	local speed, look = cast.speed, root.CFrame.LookVector
+	-- a clip with root travel of its own makes its own step, the push of the kit would add a second one
+	local push = if cast.travel then nil else event.push
 	if event.leap then
-		local forward = look * (event.push or 0) * speed
+		local forward = look * (push or 0) * speed
 		root.AssemblyLinearVelocity = Vector3.new(forward.X, event.leap * speed, forward.Z)
-	elseif event.push then
-		local share = if event.push > 0 then room(root) else 1
-		root.AssemblyLinearVelocity += look * event.push * speed * share
+	elseif push then
+		local share = if push > 0 then room(root) else 1
+		root.AssemblyLinearVelocity += look * push * speed * share
 	end
 	if event.hang then
 		cast.hang, cast.drop = event.hang / speed, event.drop
@@ -519,7 +569,7 @@ function Casts.way(cast: Cast, index: number, to: Vector3)
 end
 
 function Casts.start(char: Model, id: string, weapon: string?, race: string?, options: Options): Cast?
-	local rule = Moves[id]
+	local rule = KitIndex.tint(Moves[id], race, Attacks.elements[race or ""])
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not rule or not root or not root:IsA("BasePart") then
 		return nil
@@ -542,6 +592,8 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	table.sort(beats, function(a, b)
 		return a.at < b.at
 	end)
+	local drawn = Body6.clip(char, rule.kit, rule.clip)
+	local travel: { number }? = drawn and Body6.raw(drawn).travel
 	local make = char:GetAttribute("Make")
 	local parts = rule.parts or (if Swings.moves[id] then { { swing = id, at = 0, speed = 1 } } else {})
 	local late = options.late or 0
@@ -577,9 +629,14 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		cuts = {},
 		was = placed(root, options.aside),
 		reach = options.reach or 0,
-		colour = colourOf(rule, rule.kit or race),
+		colour = colourOf(rule, (rule :: any).race or rule.kit or race),
 		voice = if Imbue.plain(make, rule) then Imbue.voice(make, weapon) else nil,
 		hang = 0,
+		travel = travel,
+		gone = {
+			if travel then Clip.travel(travel, late) else 0,
+			if travel then select(2, Clip.travel(travel, late)) else 0,
+		},
 		ways = {},
 		onDash = options.onDash,
 		aside = options.aside,
@@ -657,7 +714,12 @@ local function strikes(cast: Cast)
 			local stop = Impact.stop(strength, asked(cast, index))
 			if cast.touched then
 				local feel = Impact.FEEL[strength]
-				cast.hold = math.max(cast.hold, Impact.allow(stopped, os.clock(), stop))
+				local allowed = Impact.allow(stopped, os.clock(), stop)
+				cast.hold = math.max(cast.hold, allowed)
+				if allowed > 0 then
+					-- the picture stands on the frame of the blow, not on whatever a slow frame had reached past it
+					cast.shown = math.min(cast.shown, cast.strikes[index])
+				end
 				ShoulderCamera.trauma(feel.trauma)
 				if feel.fov ~= 0 then
 					ShoulderCamera.fov(feel.fov)
@@ -679,10 +741,42 @@ local function strikes(cast: Cast)
 	end
 end
 
+-- the root goes as far as the clip says since the last frame: not into a wall, and no nearer than arm's length to
+-- somebody ahead. Others see it because the root of its owner moves
+local function walk(cast: Cast)
+	local travel = cast.travel
+	if not travel then
+		return
+	end
+	local x, z = Clip.travel(travel, cast.shown)
+	local dx, dz = x - cast.gone[1], z - cast.gone[2]
+	cast.gone[1], cast.gone[2] = x, z
+	if cast.dash then
+		return
+	end
+	local root = cast.root
+	if dz < 0 then
+		dz = -math.min(-dz, math.max(ahead(root) - ARM, 0))
+	end
+	local step = root.CFrame:VectorToWorldSpace(Vector3.new(dx, 0, dz)) * Vector3.new(1, 0, 1)
+	if step.Magnitude < 1e-3 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances =
+		{ cast.char, workspace:FindFirstChild("Dummies") :: any, workspace:FindFirstChild("Mobs") :: any }
+	if not workspace:Raycast(root.Position, step + step.Unit * 1.5, params) then
+		root.CFrame += step
+	end
+end
+
 local function movement(cast: Cast, dt: number)
 	if not cast.mine then
 		return
 	end
+	walk(cast)
 	local root = cast.root
 	local now = cast.dash
 	if now and now.through then
@@ -849,7 +943,7 @@ function Casts.step(
 	if not rig then
 		return true
 	end
-	local own = if cast.rule.legs == "walk" then planted else cast.stands
+	local own = if cast.rule.legs == "walk" then Clip.legs(planted, cast.shown, cast.strikes) else cast.stands
 	local under = base and Rig.solve(rig, base)
 	local out: ClipPlayer.Turns?
 	if cast.clip then

@@ -45,7 +45,7 @@ local SHIELD = {
 	hold = { { -1.5, -0.6, -0.1 }, { -0.6, -0.3, -0.8 } },
 	shot = { { -1.5, -0.4, -0.1 }, { -0.7, -0.6, -0.2 } },
 }
-local BOTH = { claws = true, daggers = true, sword_shield = true }
+local BOTH = { claws = true, dual_blades = true, sword_shield = true }
 
 local function mirrored(key: any): any
 	local function hand(h: any): any
@@ -86,8 +86,8 @@ function AimPoses.key(name: string, weapon: string, up: number): any
 			key.left = { { left[1][1], left[1][2], left[1][3] + 0.8 * steep }, left[2] }
 		end
 	end
-	-- the lute is held by its neck in the left hand
-	key = if weapon == "lute" then mirrored(key) else key
+	-- the fan is in the left hand for as long as the lute clips stand in
+	key = if weapon == "fan" then mirrored(key) else key
 	key.chest = table.clone(key.chest)
 	key.chest[1] += math.clamp(up * 0.5, -20, 25)
 	return key

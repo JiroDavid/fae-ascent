@@ -10,6 +10,8 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local Lean = require(Shared.Rules.Lean)
+local AirAttack = require(Shared.Rules.AirAttack)
+local WeaponTypes = require(Shared.Data.WeaponTypes)
 local Clips6: { [string]: any } = table.clone(require(Shared.Data.Clips6))
 -- one script may not hold them all, so every race has files of its own: Clips6Noxling, Clips6NoxlingSkills
 for _, more in Shared.Data:GetChildren() do
@@ -61,13 +63,17 @@ type Body = {
 	rig: Rig,
 	real: { Real },
 	-- who asked to be drawn this frame, and with what
-	cast: { name: string, time: number, own: number, under: Turns? }?,
+	cast: { name: string, time: number, own: number, under: Turns?, kit: string?, move: string? }?,
 	roll: number?,
 	play: { name: string, time: number, by: { [string]: Vector3 }? }?,
 	given: Pose?,
 	pair: { key: string, pose: Pose }?,
 	layers: { [string]: { [string]: any } },
 	lastKind: string?,
+	-- whether he walked when last seen on the ground, the second of the clip on screen, and the way the last blow went
+	walked: boolean,
+	at: number,
+	drift: { clip: string, hips: CFrame, arms: { [string]: CFrame } }?,
 	-- how far he turns into the way of a roll to the side
 	turn: number,
 	rolled: number,
@@ -102,31 +108,34 @@ local WALKED, STRIDE = 9, 14
 local OWN: { [string]: { idle: string, walk: string?, acts: { string }? } } = {
 	greatsword = { idle = "idle", walk = "walk" },
 	hammer = { idle = "forgekin_idle", walk = "forgekin_walk" },
-	daggers = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
+	-- until they have their own: the two blades stand as the daggers did
+	dual_blades = { idle = "dagger_idle", acts = { "dagger_flip", "dagger_swap" } },
 }
--- every other weapon belongs to a race: its clips are used as soon as they are there
+-- every other weapon belongs to a race: its clips are used as soon as they are there. The second name borrows until the
+-- weapon has <type>_idle and <type>_walk of its own
 for weapon, race in
 	{
 		scythe = "noxling",
-		staff = "undra",
+		umbrella = "undra",
 		sword_shield = "terran",
-		lute = "melodin",
+		fan = "melodin",
 		rapier = "zephyrin",
 		claws = "felyn",
-		daggers = "umbral",
+		katana = "umbral",
+		spear = "undra",
+		light_greatsword = "terran",
 	}
 do
-	if Clips6[race .. "_idle"] then
-		local own = OWN[weapon] or {}
-		own.idle, own.walk = race .. "_idle", if Clips6[race .. "_walk"] then race .. "_walk" else nil
-		OWN[weapon] = own
+	local from = if Clips6[weapon .. "_idle"] then weapon else race
+	if Clips6[from .. "_idle"] then
+		OWN[weapon] = { idle = from .. "_idle", walk = if Clips6[from .. "_walk"] then from .. "_walk" else nil }
 	end
 end
--- what the clips of a race are called before the name of the move
-local BEFORE: { [string]: string } = { cindren = "" }
+if Clips6.dual_blades_idle then
+	OWN.dual_blades = { idle = "dual_blades_idle", walk = if Clips6.dual_blades_walk then "dual_blades_walk" else nil }
+end
 local function clipOf(race: string?, name: string?): string?
-	local full = if race and name then (BEFORE[race] or race .. "_") .. name else nil
-	return if full and Clips6[full] then full else nil
+	return AirAttack.clip(Clips6, race, name)
 end
 local QUIET, BETWEEN = 3, 4
 -- everybody sprints with empty hands
@@ -367,7 +376,14 @@ end
 -- Turning the short way from one pose to another may twist a weapon round its own length, which no swing does and which
 -- looks like it spins in his hands. So the way it points and its twist are blended apart, and a weapon with two like sides
 -- never twists more than a quarter
-local LIKE: { [string]: boolean } = { greatsword = true, hammer = true, daggers = true, staff = true, spear = true }
+local LIKE: { [string]: boolean } = {
+	greatsword = true,
+	light_greatsword = true,
+	hammer = true,
+	dual_blades = true,
+	umbrella = true,
+	spear = true,
+}
 local HALF = CFrame.Angles(0, 0, math.pi)
 local function twist(from: CFrame, to: CFrame): (Vector3, number, number)
 	local a, b = from.LookVector, to.LookVector
@@ -530,6 +546,8 @@ function Body6.rig(char: Model): Rig?
 		turn = 0,
 		rolled = -math.huge,
 		ground = false,
+		walked = false,
+		at = 0,
 		idle = 0,
 		run = 0,
 		acts = 0,
@@ -572,11 +590,24 @@ function Body6.is(rig: any): boolean
 end
 
 -- a move of a kit is at this second of its clip. own: 0 leaves the legs to under
+-- the spin of a jump attack: the whole body goes round the middle of its torso, arms, legs and weapon with it
+local function spun(pose: Pose, kit: string?, name: string?, clip: string, t: number)
+	-- a clip with a mark "spin" is drawn turning, the code does not turn it a second time
+	if Clips6[clip].marks.spin then
+		return
+	end
+	local pitch, yaw = AirAttack.spin(kit, name, t, Clips6[clip].marks.hit1)
+	if pitch ~= 0 or yaw ~= 0 then
+		local torso = pose.cf.Torso
+		pose.cf.Torso = CFrame.new(torso.Position) * CFrame.Angles(pitch, yaw, 0) * torso.Rotation
+	end
+end
+
 function Body6.cast(rig: any, race: string?, name: string?, t: number, own: number, under: Turns?)
 	local body = bodyOf(rig)
 	local clip = clipOf(race, name)
 	if body and clip then
-		body.cast = { name = clip, time = t, own = own, under = under }
+		body.cast = { name = clip, time = t, own = own, under = under, kit = race, move = name }
 	end
 end
 
@@ -682,6 +713,9 @@ function Body6.blade(rig: any, turns: Turns, race: string?, name: string?, t: nu
 	end
 	local clip = clipOf(race, name)
 	local pose = if clip then Body6.sample(clip, t) else Body6.convert(turns)
+	if clip then
+		spun(pose, race, name, clip, t)
+	end
 	return weapon(pose, if left then "LW" else "RW")
 end
 
@@ -897,9 +931,63 @@ local function moving(body: Body, loco: Loco): Pose
 end
 
 -- settle: out of a swing into a walk, a heavy weapon is brought back and does not jump
--- chain: a swing out of the one before it or out of a walk, whose weapon is somewhere else than where the swing begins
+-- pair: into a finisher. Into a swing see Rules/Clip.entry
 local BLEND: { [string]: number } =
-	{ cast = 0.05, chain = 0.13, roll = 0.05, play = 0.07, ground = 0.12, settle = 0.24, other = 0.08 }
+	{ cast = Clip.ENTRY, pair = 0.13, roll = 0.05, play = 0.07, ground = 0.12, settle = 0.24, other = 0.08 }
+
+-- the block body rolls an arm to the nearest quarter from nothing each frame, which now and then shows as a snap of a
+-- quarter turn. The quarter closest to the last frame looks the same, the weapon stays where it is
+local function unrolled(pose: Pose, last: Pose)
+	for limb, side in { RA = "R", LA = "L" } do
+		local before, now = last.cf[limb], pose.cf[limb]
+		if before and now then
+			local x, z = before.XVector, before.ZVector
+			local quarter = Clip.quarter(x:Dot(now.XVector), x:Dot(now.ZVector), z:Dot(now.XVector), z:Dot(now.ZVector))
+			if quarter ~= 0 then
+				local turn = QUARTERS[quarter + 1]
+				pose.cf[limb] = now * turn
+				for _, name in { "RW", "LW" } do
+					if pose.hold[name] == side and pose.cf[name] then
+						pose.cf[name] = turn:Inverse() * pose.cf[name]
+					end
+				end
+			end
+		end
+	end
+end
+
+-- how far a blow still goes on into the next one, radians
+local DRIFT_HIPS, DRIFT_ARM = math.rad(8), math.rad(10)
+local function way(from: Vector3, to: Vector3, most: number): CFrame
+	local axis = from:Cross(to)
+	local angle = math.atan2(axis.Magnitude, from:Dot(to))
+	return if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, math.min(angle, most)) else CFrame.identity
+end
+
+-- the way the blow of the clip on screen went, nothing when it was cut short before it landed or the next one is drawn
+-- to carry it on by itself (mark "carried")
+local function blowOf(before: string, at: number, clip: string)
+	if Clips6[clip].marks.carried then
+		return nil
+	end
+	local hit: number? = nil
+	for name, t in Clips6[before].marks do
+		if string.match(name, "^hit%d+$") and t <= at + 3 / 60 and t > (hit or -1) then
+			hit = t
+		end
+	end
+	if not hit then
+		return nil
+	end
+	local a, b = Body6.sample(before, hit - 3 / 60), Body6.sample(before, hit + 1 / 60)
+	local turn = b.cf.Torso.Rotation * a.cf.Torso.Rotation:Inverse()
+	local axis, angle = turn:ToAxisAngle()
+	local arms = {}
+	for _, limb in { "RA", "LA" } do
+		arms[limb] = way(-a.cf[limb].YVector, -b.cf[limb].YVector, DRIFT_ARM)
+	end
+	return { clip = clip, hips = CFrame.fromAxisAngle(axis, math.min(angle, DRIFT_HIPS)), arms = arms }
+end
 
 local function put(body: Body, pose: Pose)
 	local torso = pose.cf.Torso
@@ -965,9 +1053,18 @@ local SLOTS: { [string]: { [string]: Slot } } = {
 			take = 2.2,
 		},
 	},
-	staff = {
+	light_greatsword = {
+		RW = { at = slung(Vector3.new(0.9, 1.15, 0.78), Vector3.new(-0.65, -0.75, 0.06), BACK_PLANE), take = 0 },
+	},
+	umbrella = {
 		RW = {
 			at = slung(Vector3.new(-0.45, -0.7, 0.8), Vector3.new(0.5, 0.86, 0.03), Vector3.new(0.86, -0.5, 0)),
+			take = 1.6,
+		},
+	},
+	spear = {
+		RW = {
+			at = slung(Vector3.new(-0.45, -0.7, 0.86), Vector3.new(0.45, 0.89, 0.03), Vector3.new(0.89, -0.45, 0)),
 			take = 2.0,
 		},
 	},
@@ -975,23 +1072,37 @@ local SLOTS: { [string]: { [string]: Slot } } = {
 		RW = { at = slung(Vector3.new(0.9, 1.15, 0.68), Vector3.new(-0.62, -0.78, 0), BACK_PLANE), take = 0 },
 		LW = { at = CFrame.fromMatrix(Vector3.new(-0.1, 0, 0.62), Vector3.new(0, 0, -1), Vector3.yAxis), take = 0 },
 	},
-	lute = {
+	fan = {
 		LW = {
 			at = slung(Vector3.new(-0.75, 0.95, 1.0), Vector3.new(0.55, -0.83, 0.05), Vector3.new(0.83, 0.55, 0)),
 			take = 0,
 		},
 	},
-	daggers = {
-		RW = {
-			at = slung(Vector3.new(0.95, -0.35, 0.72), Vector3.new(-0.85, -0.5, 0.05), Vector3.new(0.5, -0.85, 0)),
-			take = 0,
-		},
+	-- crossed over the back, one hilt over each shoulder
+	dual_blades = {
+		RW = { at = slung(Vector3.new(0.9, 1.15, 0.72), Vector3.new(-0.62, -0.78, 0.05), BACK_PLANE), take = 0 },
 		LW = {
-			at = slung(Vector3.new(-0.95, -0.35, 0.92), Vector3.new(0.85, -0.5, 0.05), Vector3.new(-0.5, -0.85, 0)),
+			at = slung(Vector3.new(-0.9, 1.15, 0.9), Vector3.new(0.62, -0.78, 0.05), Vector3.new(-0.8, -0.6, 0)),
 			take = 0,
 		},
 	},
 }
+-- what is worn in a scabbard hangs where Data/WeaponTypes says
+for kind, info in WeaponTypes do
+	local sheath = info.sheath
+	if sheath then
+		SLOTS[kind] = {
+			RW = {
+				at = slung(
+					Vector3.new(unpack(sheath.at)),
+					Vector3.new(unpack(sheath.points)),
+					Vector3.new(unpack(sheath.edge))
+				),
+				take = 0,
+			},
+		}
+	end
+end
 -- seconds for putting it away, for taking it out again, and for taking it out with a blow
 local AWAY, OUT, QUICK = 0.34, 0.3, 0.09
 -- he may stop for a moment without reaching for it
@@ -1112,7 +1223,10 @@ local function stowed(pose: Pose, body: Body, held: string?, ground: boolean): P
 			local limb, side = if name == "RW" then "RA" else "LA", if name == "RW" then 1 else -1
 			local start = torso:ToObjectSpace(from)
 			-- out to the side and over the shoulder, not through the chest
-			local over = math.sin(math.pi * gone) * Vector3.new(0.75 * side, if held == "daggers" then 0 else 0.8, 0)
+			local info = WeaponTypes[held or ""]
+			-- a scabbard at the hip is not reached over the shoulder
+			local hip = info ~= nil and info.sheath ~= nil
+			local over = math.sin(math.pi * gone) * Vector3.new(0.75 * side, if hip then 0 else 0.8, 0)
 			local now = aimed(start, slot.at, gone) + start.Position:Lerp(slot.at.Position, gone) + over
 			local block = arm(side, now * CFrame.new(0, 0, -slot.take * gone))
 			block = nearest(pose.cf[limb], block)
@@ -1161,6 +1275,65 @@ function Body6.layer(name: string, apply: Apply)
 	table.sort(layers, function(a, b)
 		return (ORDER[a.name] or 9) < (ORDER[b.name] or 9)
 	end)
+end
+
+local function drifting(body: Body, pose: Pose, t: number)
+	local drift = body.drift
+	local w = Clip.drift(t)
+	if not drift or w <= 0 then
+		return
+	end
+	local torso = pose.cf.Torso
+	local hips = CFrame.new():Lerp(drift.hips, w)
+	Body6.turn(pose, CFrame.new(torso.Position) * hips * torso.Rotation, w)
+	for name, limb in { RW = "RA", LW = "LA" } do
+		if pose.hold[name] == (if name == "RW" then "R" else "L") then
+			local shoulder = CFrame.new(if limb == "RA" then 1.5 else -1.5, SHOULDER, 0)
+			local turn = CFrame.new():Lerp(drift.arms[limb], w)
+			pose.cf[limb] = shoulder * turn * shoulder:Inverse() * pose.cf[limb]
+		end
+	end
+end
+
+-- umbrella and fan are two models in the hand, one open and one shut: the meshes called ..._open and ..._closed, or
+-- parts with the attribute Form. Without them nothing happens
+local RESTS: { [string]: string } = { umbrella = "closed", fan = "open" }
+local forms: { [string]: string } = {}
+local function formOf(part: BasePart): string?
+	local said = part:GetAttribute("Form")
+	if type(said) == "string" then
+		return said
+	end
+	if not part:IsA("MeshPart") then
+		return nil
+	end
+	local found = forms[part.MeshId]
+	if not found then
+		local meshes = game:GetService("ReplicatedStorage"):FindFirstChild("Meshes")
+		for _, folder in if meshes then meshes:GetChildren() else {} do
+			for _, mesh in folder:GetChildren() do
+				if mesh:IsA("MeshPart") then
+					local open = string.find(mesh.Name, "_open") ~= nil
+					local shut = string.find(mesh.Name, "_closed") ~= nil or string.find(mesh.Name, "_shut") ~= nil
+					if open or shut then
+						forms[mesh.MeshId] = if open then "open" else "closed"
+					end
+				end
+			end
+		end
+		found = forms[part.MeshId]
+	end
+	return found
+end
+local function shaped(char: Model, form: string)
+	for _, part in char:GetChildren() do
+		if part.Name == "Weapon" and part:IsA("BasePart") then
+			local its = formOf(part)
+			if its then
+				part.Transparency = if its == form then 0 else 1
+			end
+		end
+	end
 end
 
 local function layered(body: Body, pose: Pose, kind: string, clip: string?, loco: Loco?, dt: number): Pose
@@ -1230,6 +1403,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		if cast.own < 1 and cast.under then
 			legsOf(pose, Body6.convert(cast.under), 1 - cast.own)
 		end
+		spun(pose, cast.kit, cast.move, cast.name, cast.time)
 		key, kind = cast.name, "cast"
 	elseif play and (drawn or not cast) then
 		pose = Body6.sample(play.name, play.time)
@@ -1254,10 +1428,18 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 		pose = Body6.convert(turnsOf(body))
 	end
 	if key ~= body.key then
+		body.drift = if kind == "cast"
+				and body.lastKind == "cast"
+				and not pair
+				and Clips6[body.key]
+				and Clips6[key]
+			then blowOf(body.key, body.at, key)
+			else nil
 		body.key, body.from, body.age = key, body.shown, 0
 		table.clear(body.carry)
-		body.blend = if kind == "cast" and (body.lastKind == "cast" or body.lastKind == "ground")
-			then BLEND.chain
+		body.blend = if pair and body.lastKind ~= "other"
+			then BLEND.pair
+			elseif kind == "cast" then Clip.entry(body.lastKind == "ground" and body.walked)
 			elseif kind == "ground" and body.lastKind == "cast" then BLEND.settle
 			else BLEND[kind]
 		if kind ~= "ground" then
@@ -1266,6 +1448,9 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	end
 	body.lastKind = kind
 	body.age += dt
+	if kind == "ground" then
+		body.walked = loco ~= nil and loco.still < 0.5
+	end
 	local from = body.from
 	if from then
 		sameSide(pose, from, held)
@@ -1273,8 +1458,22 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	if from and body.age < body.blend then
 		pose = blend(from, pose, smooth(body.age / body.blend))
 	end
+	local drawnClip = not pair and kind == "cast" and cast
+	if drawnClip then
+		body.at = drawnClip.time
+		if body.drift and body.drift.clip == key then
+			drifting(body, pose, drawnClip.time)
+		end
+	end
+	if body.shown and not pair then
+		unrolled(pose, body.shown)
+	end
 	if body.shown then
 		sameSide(pose, body.shown, held)
+	end
+	local rest = RESTS[held or ""]
+	if rest then
+		shaped(body.char, if drawnClip then Clip.shape(Clips6[drawnClip.name].marks, drawnClip.time, rest) else rest)
 	end
 	if key == "ground" and body.shown and not body.act then
 		steady(pose, body.shown, dt)

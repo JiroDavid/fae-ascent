@@ -291,38 +291,69 @@ return {
 			end
 		end
 	end,
-	["a boss is not stunned, pulled or thrown, and opens when its stance is gone"] = function()
+	["a boss is not stunned, pulled or thrown, and damage alone never brings it down"] = function()
 		local b = Enemy.new("oni", 1, 0, 0, 0, boss())
 		Enemy.stun(b, 2, 0)
 		Enemy.pull(b, 10, 0, 8)
 		assert(b.state == "idle" and b.slide == nil)
-		local now = 0
-		while b.state ~= "kneel" and now < 20 do
-			now += 0.5
-			Enemy.hit(b, "launch", 0, -5, now)
+		for i = 1, 200 do
+			Enemy.hit(b, "slam", 0, -5, i * 0.5, 0.1, true)
+			Enemy.stun(b, 2, i * 0.5)
+			assert(not Enemy.pierce(b, i * 0.5) and b.state ~= "kneel")
 		end
-		assert(b.state == "kneel" and now >= 2.5 and now < 5, `on its knee after {now} s`)
-		assert(Enemy.canFinish(b, "a", 0.6))
+		assert(not Enemy.canFinish(b, "a"))
 	end,
-	["a perfect block brings an ordinary enemy to its knee"] = function()
+	["a perfect block brings an ordinary enemy to its knee, with no finisher"] = function()
 		local b = Enemy.new("oni", 1, 0, 0, 0)
 		b.guardTill = 100
 		Enemy.daze(b, 1.5, 1)
-		assert(b.state == "kneel" and b.till == 2.5 and Enemy.canFinish(b, "a", 1))
-		local big = Enemy.new("oni", 1, 0, 0, 0, boss())
-		Enemy.daze(big, 1.5, 1)
-		assert(big.state == "idle")
-		Enemy.daze(big, 1.5, 2)
-		Enemy.daze(big, 1.5, 3)
-		assert(big.state == "idle")
-		Enemy.daze(big, 1.5, 4)
-		assert(big.state == "kneel")
+		assert(b.state == "kneel" and b.till == 2.5 and not Enemy.canFinish(b, "a"))
+	end,
+	["three perfect guards in a row by one player bring a boss down"] = function()
+		local b = Enemy.new("oni", 1, 0, 0, 0, boss())
+		assert(Enemy.parried(b, "a", 1) == 1 and Enemy.parried(b, "b", 2) == 1 and Enemy.parried(b, "a", 3) == 2)
+		assert(Enemy.unstreak(b, "a") and not Enemy.unstreak(b, "a"), "a hit starts his count again")
+		assert(Enemy.parried(b, "a", 4) == 1 and Enemy.parried(b, "b", 5) == 2 and b.state ~= "kneel")
+		assert(Enemy.parried(b, "b", 6) == 3 and b.state == "kneel" and b.till - 6 >= Enemy.DOWN_LEAST)
+		assert(Enemy.canFinish(b, "a") and Enemy.parried(b, "a", 7) == 0 and next(b.parries) == nil)
+		local small = Enemy.new("oni", 1, 0, 0, 0)
+		assert(Enemy.parried(small, "a", 1) == 0)
+	end,
+	["a boss turns a flood of blows aside and answers, a few in a row count"] = function()
+		local b = Enemy.new("hesta", 1, 0, 0, 0)
+		b.state = "chase"
+		for i = 1, Enemy.SPAM - 1 do
+			assert(not Enemy.wards(b, "a", 0, -5, i * 0.45), `blow {i}`)
+		end
+		assert(Enemy.wards(b, "a", 0, -5, Enemy.SPAM * 0.45) and b.next and b.slide.z > 0)
+		assert(Enemy.wards(b, "a", 0, -5, Enemy.SPAM * 0.45 + 0.3))
+		-- a breath between, and the count starts again
+		for i = 1, 20 do
+			local at = 10 + i * 0.45 + (i // 4) * Enemy.SPAM_GAP
+			assert(not Enemy.wards(b, "c", 0, -5, at), `paced blow {i}`)
+		end
+		b.state = "kneel"
+		for i = 1, 12 do
+			assert(not Enemy.wards(b, "a", 0, -5, 30 + i * 0.3), "down, it takes all of it")
+		end
+	end,
+	["without health it kneels until it is finished, and nothing else reaches it"] = function()
+		local b = Enemy.new("hesta", 1, 0, 0, 0)
+		b.state = "chase"
+		Enemy.beat(b, 1)
+		assert(b.state == "kneel" and b.beaten and Enemy.canFinish(b, "a"))
+		run(b, sense(), 1, 30)
+		Enemy.goHome(b, 31)
+		Enemy.roar(b, 2, 31)
+		assert(b.state == "kneel" and Enemy.hit(b, "slam", 5, 0, 31) == nil)
+		-- a finisher that is broken off leaves it waiting on its knee
+		assert(Enemy.reserve(b, "a", 2, 31) and Enemy.release(b, "a", 32) and b.state == "kneel" and b.beaten)
 	end,
 	["a finisher holds its victim for one player only"] = function()
 		local b = Enemy.new("oni", 1, 0, 0, 0)
-		assert(not Enemy.canFinish(b, "a", 0.5) and Enemy.canFinish(b, "a", 0.15))
+		assert(not Enemy.canFinish(b, "a"))
 		assert(Enemy.reserve(b, "a", 2, 1))
-		assert(not Enemy.reserve(b, "b", 2, 1) and not Enemy.canFinish(b, "b", 0.1))
+		assert(not Enemy.reserve(b, "b", 2, 1) and not Enemy.canFinish(b, "b"))
 		Enemy.stun(b, 5, 1)
 		Enemy.pull(b, 10, 0, 5)
 		assert(Enemy.hit(b, "launch", 5, 0, 1) == "flinch" and b.state == "pinned" and b.till == 3)

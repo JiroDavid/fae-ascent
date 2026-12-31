@@ -163,10 +163,10 @@ return {
 			assert(not Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "_air1"), race)
 		end
 		local p = born("cindren")
-		assert(Loadout.kit("cindren", "training_daggers") == nil)
-		assert(Loadout.canUse("cindren", "training_daggers", p.skills, "daggers1"))
-		assert(not Loadout.canUse("cindren", "training_daggers", p.skills, "umbral_m1_1"))
-		assert(not Loadout.canUse("cindren", "training_daggers", p.skills, "cindren_q"))
+		assert(Loadout.kit("cindren", "training_katana") == nil)
+		assert(Loadout.canUse("cindren", "training_katana", p.skills, "katana1"))
+		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "umbral_m1_1"))
+		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "cindren_q"))
 	end,
 	["the skills of a kit open one after the other, the swings are there from the start"] = function()
 		for race, kit in KitIndex.kits do

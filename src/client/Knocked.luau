@@ -72,7 +72,7 @@ function Knocked.pose(char: Model, weapon: string?): ClipPlayer.Turns?
 		return nil
 	end
 	local turns = if t < Knock.LIES then ClipPlayer.sample(fall, t) else ClipPlayer.sample(rise, t - Knock.LIES)
-	return if weapon == "lute" then MoveSampler.mirror(turns) else turns
+	return if weapon == "fan" then MoveSampler.mirror(turns) else turns
 end
 
 return Knocked

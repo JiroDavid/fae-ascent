@@ -6,6 +6,7 @@ local Features = require(ReplicatedStorage.Shared.Features)
 local ItemModel = require(ReplicatedStorage.Shared.ItemModel)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Races = require(ReplicatedStorage.Shared.Data.Races)
+local WeaponTypes = require(ReplicatedStorage.Shared.Data.WeaponTypes)
 local Imbue = require(ReplicatedStorage.Shared.Rules.Imbue)
 local Look = require(ReplicatedStorage.Shared.Rules.Look)
 local Progression = require(ReplicatedStorage.Shared.Rules.Progression)
@@ -86,6 +87,36 @@ end
 -- finish: what the smith did to it, the light he put in and the upgrades
 type Finish = { hue: Color3?, upgrade: number, relic: string? }
 
+-- the empty scabbard at the hip, where the blade goes when it is put away (client/Body6 draws that)
+local function scabbard(char: Model, sheath: { at: { number }, points: { number }, edge: { number }, long: number })
+	local torso = (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")) :: BasePart?
+	if not torso then
+		return
+	end
+	local z = -Vector3.new(unpack(sheath.points)).Unit
+	local x = Vector3.new(unpack(sheath.edge)):Cross(z).Unit
+	local place = CFrame.fromMatrix(Vector3.new(unpack(sheath.at)), x, z:Cross(x), z)
+	for _, row in
+		{
+			{ Vector3.new(0.26, 0.42, sheath.long), 0.6 + sheath.long / 2, Color3.fromRGB(34, 30, 36) },
+			{ Vector3.new(0.32, 0.5, 0.18), 0.65, Color3.fromRGB(176, 140, 86) },
+		}
+	do
+		local part = Instance.new("Part")
+		-- disarm takes it away with the weapon
+		part.Name = "Weapon"
+		part.Size, part.Color = row[1] :: Vector3, row[3] :: Color3
+		part.Material = Enum.Material.SmoothPlastic
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+		local offset = place * CFrame.new(0, 0, -(row[2] :: number))
+		part.CFrame = torso.CFrame * offset
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1, weld.C0 = torso, part, offset
+		weld.Parent = part
+		part.Parent = char
+	end
+end
+
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
 	-- the screens draw a plain blow by it, and an element only where there is one
@@ -94,11 +125,15 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	-- a six block body has its weapons on joints of their own. Its fist is a whole block, so the big sword is held
 	-- nearer to the pommel or the guard stands in the arm
-	local further, bigger = CFrame.identity, 1
+	local kind = WeaponTypes[Items[id].weaponType or ""]
+	-- only what one sees grows. How far it reaches is in Data/WeaponTypes and the moves
+	local further, bigger = CFrame.identity, kind and kind.scale or 1
 	if char:GetAttribute("Body6") then
-		further = if Items[id].weaponType == "greatsword" then CFrame.new(0, 0, -0.3) else further
-		-- a dagger is lost next to a fist that is a whole block. Only what one sees grows, not how far it reaches
-		bigger = if Items[id].weaponType == "daggers" then 1.35 else 1
+		if Items[id].weaponType == "greatsword" then
+			further = CFrame.new(0, 0, -0.35)
+		elseif Items[id].weaponType == "light_greatsword" then
+			further = CFrame.new(0, 0, -0.25)
+		end
 		right = (char:FindFirstChild("RightGrip") or right) :: BasePart
 		left = (char:FindFirstChild("LeftGrip") or left) :: BasePart
 	end
@@ -149,6 +184,9 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		end
 		glint(blade, energy, if finish then finish.upgrade else 0)
 		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2 * bigger), hand)
+	end
+	if kind and kind.sheath then
+		scabbard(char, kind.sheath)
 	end
 end
 

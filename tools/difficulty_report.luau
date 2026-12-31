@@ -7,17 +7,18 @@ local Sim = require("./boss_sim")
 
 local quick = process.args[1] == "quick"
 print(
-	"| Boss | Level | Players | Health | Damage | His life | Ordinary blows survived | Heaviest | Worst attack | Seconds | Safe time | Salves, share of his health | First try | Tries |"
+	"| Boss | Level | Players | Health | Damage | His life | Ordinary blows survived | Heaviest | Worst attack | Seconds | Safe time | Salves, share of his health | First try | Tries | Left click only wins |"
 )
-print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for _, kind in Difficulty.kinds(true) do
 	local row, party = Difficulty.of(kind), Difficulty.party(kind)
 	for _, count in if party > 1 then { 1, 2, 4 } else { 1 } do
-		local score = if BossFights[kind] and not quick then Sim.score(kind, "average", count, 400) else nil
-		local healed = "-"
+		local score = if BossFights[kind] and not quick then Sim.score(kind, "first", count, 400) else nil
+		local healed, spam = "-", "-"
 		if score and score.time > 0 then
 			local salves = score.salves * Sim.SALVE
 			healed = string.format("%.1f, %d%%", score.salves, salves / (1 + salves + Sim.MEND * score.time) * 100)
+			spam = string.format("%d%%", Sim.wins(kind, "spam", count, 400) * 100)
 		end
 		print(
 			`| {kind} | {row.level} | {count}{if count == party and party > 1 then " (made for)" else ""} | {row.health} | {row.damage}`
@@ -32,8 +33,8 @@ for _, kind in Difficulty.kinds(true) do
 					row.seconds(count),
 					(if score and score.time > 0 then score.safe else row.safe) * 100,
 					if score
-						then string.format("%s | %d%% | %.1f", healed, score.first * 100, score.tries)
-						else "- | - | -"
+						then string.format("%s | %d%% | %.1f | %s", healed, score.first * 100, score.tries, spam)
+						else "- | - | - | -"
 				)
 		)
 	end

@@ -28,12 +28,12 @@ local ELEMENTS: { [string]: string } = {
 
 local WEAPONS: { [string]: string } = {
 	cindren = "greatsword",
-	umbral = "daggers",
+	umbral = "katana",
 	zephyrin = "rapier",
 	felyn = "claws",
-	undra = "staff",
+	undra = "umbrella",
 	noxling = "scythe",
-	melodin = "lute",
+	melodin = "fan",
 	terran = "sword_shield",
 	forgekin = "hammer",
 }
@@ -606,7 +606,7 @@ local rows: { [string]: { Row } } = {
 		},
 		{
 			"Twirl",
-			"One quick spin that hits everyone around you with your lute.",
+			"One quick spin that hits everyone around you with your fan.",
 			"spin",
 			{ "lute3" },
 			{},

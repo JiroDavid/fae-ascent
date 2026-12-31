@@ -75,7 +75,7 @@ Progression.MAX_LEVEL = MAX_LEVEL
 
 function Progression.newProfile(): Profile
 	return {
-		version = 8,
+		version = 9,
 		level = 1,
 		xp = 0,
 		race = "",
@@ -109,12 +109,37 @@ local function complete(saved: any, model: any, place: string)
 	end
 end
 
+-- the daggers, the staff and the lute gave way to the katana, the umbrella and the fan
+local RENAMED = { daggers = "katana", staff = "umbrella", lute = "fan" }
+
+local function rename(id: string): string
+	local front, kind = string.match(id, "^(%a+)_(%a+)$")
+	local new = RENAMED[kind or ""]
+	return if new then `{front}_{new}` else id
+end
+
 -- brings a saved character up to the current version
 function Progression.migrate(p: Profile)
 	-- without a number nobody knows how old it is, and every step may be walked again without losing anything
 	p.version = (p.version :: number?) or 1
 	complete(p, Progression.newProfile(), "")
 	assert(p.level >= 1 and p.level < math.huge, `level is {p.level}`)
+	-- first of all, or the step to version 5 below would take a retired weapon for one that is not in the game
+	if p.version < 9 then
+		for id, upgrade in table.clone(p.weapons) do
+			local new = rename(id)
+			if new ~= id then
+				p.weapons[id] = nil
+				p.weapons[new] = math.max(upgrade, p.weapons[new] or 0)
+			end
+		end
+		local held = rename(p.weapon.id)
+		if held ~= p.weapon.id then
+			p.weapon.upgrade = math.max(p.weapon.upgrade, p.weapons[held] or 0)
+			p.weapons[held] = nil
+			p.weapon.id = held
+		end
+	end
 	-- every earlier tree had other skills, its points are handed back to spend again
 	if p.version < 4 then
 		local old = p.skills
@@ -159,6 +184,9 @@ function Progression.migrate(p: Profile)
 			p.level, p.xp = MAX_LEVEL, 0
 		end
 		p.version = 8
+	end
+	if p.version < 9 then
+		p.version = 9
 	end
 	SkillTree.tidy(p.skills)
 end

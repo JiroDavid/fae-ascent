@@ -1,6 +1,7 @@
 --!strict
 -- how hard every enemy is for the player it is made for: his level, weapon and armour are Sim.player, the numbers are
--- the real tables. The bands are what Jiro asked for on 2026-12-30, tests/difficulty.spec.luau keeps them.
+-- the real tables. The bands are what Jiro asked for on 2026-12-30 and, for bosses, 2026-12-31 (7 of 10: two or three
+-- ordinary hits kill), tests/difficulty.spec.luau keeps them.
 -- lune run tools/difficulty_report.luau prints the tables
 local BossFights = require("../src/shared/Data/BossFights")
 local Bosses = require("../src/shared/Data/Bosses")
@@ -13,7 +14,7 @@ local Sim = require("./boss_sim")
 local Difficulty = {}
 
 -- least and most. ordinary and heavy: blows he survives from full health. seconds: until it falls
-Difficulty.BOSS = { ordinary = { 4, 6 }, heavy = { 2, 3 }, seconds = { 90, 180 }, first = { 60, 100 } }
+Difficulty.BOSS = { ordinary = { 1, 2 }, heavy = { 1, 2 }, seconds = { 40, 220 }, first = { 40, 100 } }
 Difficulty.COMMON = { seconds = { 2, 5 }, falls = { 4, 8 } }
 Difficulty.TOUGH = { seconds = { 6, 10 }, falls = { 4, 8 } }
 
@@ -123,7 +124,7 @@ function Difficulty.of(kind: string): Row
 		local pause = 0
 		if boss then
 			local breath = boss.phases[math.ceil(#boss.phases / 2)].breath
-			pause = breath[1] + breath[2] / 2
+			pause = (breath[1] + breath[2] / 2) * (if row then BossFight.pace(row) else 1)
 		end
 		open += attack.weight * (attack.duration - last + pause)
 		whole += attack.weight * (attack.duration + pause)

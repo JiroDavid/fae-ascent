@@ -1,3 +1,5 @@
+local Looks = require("../src/shared/Data/Looks")
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
 local Balance = require("../src/shared/Rules/Balance")
 local Crafting = require("../src/shared/Rules/Crafting")
 local HeldWeapons = require("../src/shared/Data/HeldWeapons")
@@ -38,7 +40,9 @@ return {
 				if item.weaponType == kind and not item.set then
 					assert(not attack[item.tier], `{kind} has two of {item.tier}`)
 					attack[item.tier] = item.attack
-					assert(HeldWeapons.types[kind][item.tier], id)
+					local from = WeaponStandIns.meshes[kind] or kind
+					-- umbrella, fan and spear are built of parts, see Data/Looks
+					assert(HeldWeapons.types[from] and HeldWeapons.types[from][item.tier] or Looks.weapons[kind], id)
 				end
 			end
 			assert(attack.wood < attack.iron and attack.iron < attack.fae, kind)

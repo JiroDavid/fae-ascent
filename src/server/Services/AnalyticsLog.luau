@@ -170,6 +170,9 @@ function AnalyticsLog.coins(player: Player, delta: number, balance: number, sour
 	local made = Recipes[source] and Recipes[source].makes
 	if made and Items[made].set then
 		source = "boss_gear"
+	elseif made and Items[made].kind == "weapon" then
+		-- one row a tier: a row for every weapon type would not fit
+		source = `make_{Items[made].tier}_weapon`
 	end
 	local what = kind or (if delta > 0 then types.Gameplay.Name else types.Shop.Name)
 	local key = `{if delta > 0 then "+" else "-"}{what} {source}`

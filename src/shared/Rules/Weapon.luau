@@ -61,7 +61,7 @@ end
 -- races stay inside their own group, physical or magic
 function Weapon.canUse(race: string, id: string): boolean
 	local kind = Weapon.typeOf(id)
-	return not kind or groupOf[race] == nil or groupOf[race] == kind.group
+	return not kind or kind.group == "any" or groupOf[race] == nil or groupOf[race] == kind.group
 end
 
 function Weapon.mastery(race: string, id: string): number

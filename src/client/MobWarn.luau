@@ -10,6 +10,7 @@ local Mobs = require(Shared.Data.Mobs)
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local BossVoice = require(script.Parent:WaitForChild("BossVoice"))
 local Enemy = require(Shared.Rules.Enemy)
+local BossFight = require(Shared.Rules.BossFight)
 local WarnShape = require(Shared.Rules.WarnShape)
 local GroundMark = require(script.Parent:WaitForChild("GroundMark"))
 local RootLane = require(script.Parent:WaitForChild("RootLane"))
@@ -70,6 +71,16 @@ function MobWarn.start()
 	end
 end
 
+-- no guard answers it: the diamond is large, black at its heart and ringed, and stays so for the whole attack
+local function barred(attack: Mobs.Attack): boolean
+	for _, blow in Enemy.blows(attack) do
+		if BossFight.unparryable((blow :: any).answers, attack.guard) then
+			return true
+		end
+	end
+	return false
+end
+
 local function draw(warning: Warning, length: number, blow: number)
 	if warning.attack.plain then
 		return
@@ -83,6 +94,10 @@ local function draw(warning: Warning, length: number, blow: number)
 		return
 	end
 	local attack = warning.attack
+	-- the small ones a guard can throw back are read off the body
+	if not BossFight.marked(attack, Enemy.blows(attack)[blow] :: any) then
+		return
+	end
 	local loops = WarnShape.loops(attack, blow, length)
 	if #loops > 0 then
 		local form = WarnShape.form(attack, blow)
@@ -119,7 +134,18 @@ function MobWarn.new(attack: Mobs.Attack, start: number, root: BasePart): Warnin
 		head = root.Position,
 	}
 	-- his pose and the glint on his blade are the warning
-	diamond.Enabled = not attack.plain
+	local bars = barred(attack)
+	diamond.Enabled = not attack.plain or bars
+	if bars then
+		diamond.Size = UDim2.fromScale(3.6, 3.6)
+		warning.gem.BackgroundColor3 = DARK
+		local edge = warning.gem:FindFirstChildOfClass("UIStroke") :: UIStroke
+		edge.Color, edge.Thickness = RED, 4
+		local ring = gem(diamond, UDim2.fromScale(0.85, 0.85))
+		ring.BackgroundTransparency = 1
+		local line = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
+		line.Color, line.Thickness = RED, 2
+	end
 	if attack.open then
 		warning.gem.BackgroundColor3 = GroundMark.GOLD
 	end

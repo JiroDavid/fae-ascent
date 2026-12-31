@@ -55,15 +55,64 @@ local weapons: { [string]: Look } = {
 			{ size = { 0.46, 0.46, 0.46 }, at = { 0, 0, 1.25 }, turn = { 45, 0, 0 }, paint = "trim" },
 		},
 	},
-	daggers = {
-		both = true,
-		edge = { 0.4, 2.2 },
+	light_greatsword = {
+		edge = { 0.7, 5.6 },
 		pieces = {
-			{ size = { 0.12, 0.42, 1.5 }, at = { 0, 0, -1.2 }, paint = "main" },
-			{ size = { 0.12, 0.3, 0.3 }, at = { 0, 0, -1.95 }, turn = { 45, 0, 0 }, paint = "main" },
-			{ size = { 0.3, 0.8, 0.16 }, at = { 0, 0, -0.42 }, paint = "trim" },
-			rod(0.85, 0.24, 0, "grip"),
-			{ size = { 0.32, 0.32, 0.32 }, at = { 0, 0, 0.5 }, paint = "trim", shape = "Ball" },
+			{ size = { 0.2, 0.8, 4.5 }, at = { 0, 0, -3 }, paint = "main" },
+			{ size = { 0.2, 0.56, 0.56 }, at = { 0, 0, -5.25 }, turn = { 45, 0, 0 }, paint = "main" },
+			{ size = { 0.36, 1.5, 0.28 }, at = { 0, 0, -0.65 }, paint = "trim" },
+			rod(1.4, 0.28, 0, "grip"),
+		},
+	},
+	katana = {
+		edge = { 0.7, 4.3 },
+		pieces = {
+			{ size = { 0.12, 0.38, 3.8 }, at = { 0, 0, -2.5 }, paint = "main" },
+			{ size = { 0.12, 0.27, 0.27 }, at = { 0, 0, -4.4 }, turn = { 45, 0, 0 }, paint = "main" },
+			{ size = { 0.5, 0.6, 0.14 }, at = { 0, 0, -0.6 }, paint = "trim" },
+			rod(1.3, 0.26, 0, "grip"),
+		},
+	},
+	dual_blades = {
+		both = true,
+		edge = { 0.7, 4.3 },
+		pieces = {
+			{ size = { 0.14, 0.5, 3.4 }, at = { 0, 0, -2.4 }, paint = "main" },
+			{ size = { 0.14, 0.35, 0.35 }, at = { 0, 0, -4.1 }, turn = { 45, 0, 0 }, paint = "main" },
+			{ size = { 0.4, 0.9, 0.16 }, at = { 0, 0, -0.65 }, paint = "trim" },
+			rod(1.3, 0.28, 0, "grip"),
+		},
+	},
+	spear = {
+		edge = { 3, 6 },
+		pieces = {
+			rod(6.8, 0.24, 1.2, "grip"),
+			rod(0.5, 0.42, 4.6, "trim"),
+			{ size = { 0.14, 0.7, 1.3 }, at = { 0, 0, -5.3 }, paint = "main" },
+			{ size = { 0.14, 0.5, 0.5 }, at = { 0, 0, -5.9 }, turn = { 45, 0, 0 }, paint = "main" },
+			rod(0.4, 0.36, -2.2, "trim"),
+		},
+	},
+	umbrella = {
+		edge = { 2, 5.2 },
+		pieces = {
+			rod(6, 0.22, 1.7, "trim"),
+			rod(1.1, 0.3, 0, "grip"),
+			{ size = { 2.8, 0.9, 0.9 }, at = { 0, 0, -3 }, turn = { 0, 90, 0 }, paint = "main", shape = "Cylinder" },
+			{ size = { 1.3, 0.6, 0.6 }, at = { 0, 0, -4.9 }, turn = { 0, 90, 0 }, paint = "main", shape = "Cylinder" },
+			rod(0.25, 1, 4.4, "trim"),
+			{ size = { 0.3, 0.3, 0.3 }, at = { 0, 0, -5.7 }, paint = "trim", shape = "Ball" },
+		},
+	},
+	fan = {
+		lefty = true,
+		edge = { 0.6, 3 },
+		pieces = {
+			{ size = { 0.12, 0.34, 2.4 }, at = { 0, 0, -1.6 }, paint = "trim" },
+			{ size = { 0.06, 1, 1.5 }, at = { 0, 0.6, -2 }, turn = { 26, 0, 0 }, paint = "main" },
+			{ size = { 0.06, 1, 1.5 }, at = { 0, -0.6, -2 }, turn = { -26, 0, 0 }, paint = "main" },
+			{ size = { 0.06, 1.2, 1.2 }, at = { 0, 0, -2.6 }, paint = "main" },
+			rod(0.6, 0.24, 0, "grip"),
 		},
 	},
 	rapier = {
@@ -88,18 +137,6 @@ local weapons: { [string]: Look } = {
 			{ size = { 0.12, 0.3, 1.6 }, at = { 0.4, 0.1, -1.3 }, turn = { 0, -5, 0 }, paint = "main" },
 		},
 	},
-	staff = {
-		edge = { 2, 4.6 },
-		pieces = {
-			rod(6, 0.28, 0.9, "main"),
-			rod(0.5, 0.42, 3.4, "trim"),
-			rod(0.4, 0.42, -2, "trim"),
-			rod(1.2, 0.34, 0, "grip"),
-			{ size = { 0.9, 0.9, 0.9 }, at = { 0, 0, -4.4 }, paint = "water", shape = "Ball" },
-			{ size = { 0.2, 0.24, 1.2 }, at = { 0, 0.55, -4.1 }, turn = { -22, 0, 0 }, paint = "trim" },
-			{ size = { 0.2, 0.24, 1.2 }, at = { 0, -0.55, -4.1 }, turn = { 22, 0, 0 }, paint = "trim" },
-		},
-	},
 	scythe = {
 		edge = { 2, 4.6 },
 		pieces = {
@@ -110,20 +147,6 @@ local weapons: { [string]: Look } = {
 			{ size = { 0.14, 1.2, 0.66 }, at = { 0, -1.75, -3.83 }, turn = { -24, 0, 0 }, paint = "main" },
 			{ size = { 0.14, 1.1, 0.42 }, at = { 0, -2.5, -3.35 }, turn = { -42, 0, 0 }, paint = "main" },
 			{ size = { 0.14, 0.8, 0.2 }, at = { 0, -3.05, -2.78 }, turn = { -52, 0, 0 }, paint = "main" },
-		},
-	},
-	lute = {
-		lefty = true,
-		edge = { 1.2, 4 },
-		pieces = {
-			{ size = { 0.8, 2, 2.4 }, at = { 0, 0, -2.9 }, paint = "main", shape = "Ball" },
-			{ size = { 0.7, 1.4, 1.4 }, at = { 0, 0, -2 }, paint = "main", shape = "Ball" },
-			{ size = { 0.1, 0.7, 0.7 }, at = { 0.4, 0, -2.6 }, paint = "hole", shape = "Cylinder" },
-			{ size = { 0.12, 0.9, 0.2 }, at = { 0.4, 0, -3.5 }, paint = "trim" },
-			{ size = { 0.26, 0.34, 2.6 }, at = { 0.1, 0, -0.2 }, paint = "grip" },
-			{ size = { 0.24, 0.6, 0.8 }, at = { 0.1, 0, 1.35 }, turn = { 18, 0, 0 }, paint = "trim" },
-			{ size = { 0.05, 0.05, 4.4 }, at = { 0.46, 0.1, -1.5 }, paint = "string" },
-			{ size = { 0.05, 0.05, 4.4 }, at = { 0.46, -0.1, -1.5 }, paint = "string" },
 		},
 	},
 	sword_shield = {

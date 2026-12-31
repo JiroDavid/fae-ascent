@@ -1,0 +1,5 @@
+For the lead to upload (Image assets). Then put the ids in SlashFx.TEX in src/client/SlashFx.luau.
+Until then both use the brush we own (Fx.TEX.brush).
+
+art/fx/night31/slash_torn.png   -> SlashFx.TEX.torn  (torn trailing edge of cuts and blade ribbons)
+art/fx/night31/speed_line.png   -> SlashFx.TEX.line  (speed lines and impact spokes)

@@ -1,6 +1,6 @@
 --!strict
 -- the blade of a boss at the top of the screen: its name, its health with the piece it just lost, a stone at every
--- phase, and under it the stance that fills until it goes to its knee. Takes the place of the objective for the fight.
+-- phase, and under it the perfect guards in a row that bring it down. Takes the place of the objective for the fight.
 -- When he falls it runs empty and breaks in two, and only then the victory card comes
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,15 +44,13 @@ local track = Theme.strip(rim, {
 }, true)
 local lag = Theme.strip(track, { BackgroundColor3 = Theme.white, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, true)
 local fill = Theme.strip(track, { BackgroundColor3 = Theme.danger, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, true)
-local stance = Theme.strip(holder, { BackgroundColor3 = Theme.deep }, true)
-local filled = Theme.strip(stance, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	BackgroundColor3 = Theme.steel,
-	Position = UDim2.fromScale(0.5, 0),
-	Size = UDim2.fromScale(0, 1),
-	Visible = false,
-	ZIndex = 2,
-}, true)
+-- the perfect guards in a row: three small diamonds under the blade, the third brings it down
+local stance = make("Frame", { Name = "Parries", BackgroundTransparency = 1 }, holder)
+local pips: { Frame } = {}
+for i = 1, 3 do
+	pips[i] = Theme.diamond(stance, UDim2.new(0.5, (i - 2) * 16, 0.5, 0), 7, Theme.deep, 2)
+	Theme.border(pips[i], Theme.steel, 1)
+end
 
 local function arrange()
 	local phone = Theme.phone()
@@ -73,8 +71,8 @@ local function arrange()
 	local y = if phone then 0 else grow(20, 26)
 	local high = if phone then 19 else grow(10, 16)
 	rim.Position, rim.Size = UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, high)
-	stance.Position = UDim2.new(0.2, 0, 0, y + high + 3)
-	stance.Size = UDim2.new(0.6, 0, 0, if phone then 5 else grow(3, 5))
+	stance.Position = UDim2.new(0.2, 0, 0, y + high + 2)
+	stance.Size = UDim2.new(0.6, 0, 0, if phone then 8 else grow(8, 10))
 end
 Theme.onDevice(arrange)
 
@@ -211,11 +209,9 @@ local function look()
 		-- a phase that is over leaves a dark stone behind
 		entry.stone.BackgroundColor3 = if health <= entry.at then Theme.night else Theme.steel
 	end
-	local part = math.clamp(info.stance, 0, 1)
-	filled.Visible = part > 0.01
-	filled.Size = UDim2.fromScale(part, 1)
-	-- nearly on its knee: the last push is worth more than another dodge
-	filled.BackgroundColor3 = if part > 0.8 then Theme.gold else Theme.steel
+	for i, pip in pips do
+		pip.BackgroundColor3 = if i <= info.parries then Theme.gold else Theme.deep
+	end
 end
 RunService.PreRender:Connect(function(dt: number)
 	wait -= dt
@@ -230,7 +226,6 @@ RunService.PreRender:Connect(function(dt: number)
 	if ending then
 		ending += dt
 		health = 0
-		filled.Visible = false
 		if ending >= GONE then
 			switch(false)
 			return

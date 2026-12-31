@@ -264,10 +264,13 @@ return {
 	["whoever comes late reads the bar from the boss itself, not from what was sent before"] = function()
 		local server = fs.readFile("src/server/Services/MobService.luau")
 		local client = fs.readFile("src/client/BossFeed.luau")
-		for _, name in { "BossStage", "BossPhase", "BossPlayers", "BossStance", "BossMarks", "BossMiddle", "BossArena" } do
+		for _, name in { "BossStage", "BossPhase", "BossPlayers", "BossMarks", "BossMiddle", "BossArena" } do
 			assert(string.find(server, `SetAttribute("{name}"`, 1, true), name)
 			assert(string.find(client, `GetAttribute("{name}")`, 1, true), name)
 		end
+		-- the count of perfect guards is each player's own
+		assert(string.find(server, 'SetAttribute("Parry" ..', 1, true))
+		assert(string.find(client, 'GetAttribute("Parry" ..', 1, true))
 		assert(not string.find(client, "OnClientEvent", 1, true))
 	end,
 }

@@ -101,14 +101,14 @@ local Trainings: { [string]: Training } = {
 		yards = { MOON_SQUARES[2], MOON_SQUARES[1] },
 		hello = {
 			"You were loud on the way in. We will fix that.",
-			"Two daggers. Close, quick, gone.",
+			"One blade. Draw, cut, gone.",
 		},
 		skill = {
 			task = "Blackglass Rush: face him and go through",
 			line = "One breath in the dark, then through him. Blackglass Rush.",
 			strikes = true,
 		},
-		defend = { way = "roll", line = "Daggers stop little. When he swings, do not be there." },
+		defend = { way = "roll", line = "A thin blade stops little. When he swings, do not be there." },
 		bout = { line = "Better. Now he will try. So will you.", seconds = 28, damage = 0.4, breath = { 1.8, 1.4 } },
 		farewell = "Quiet enough. Salve, for when you are not.",
 	},
@@ -119,7 +119,7 @@ local Trainings: { [string]: Training } = {
 		dock = "moonmere",
 		yards = { MOON_SQUARES[1], MOON_SQUARES[2] },
 		hello = {
-			"Sit later. First the staff, then the tea.",
+			"Sit later. First the umbrella, then the tea.",
 			"Keep a little water between you and him, and strike through it.",
 		},
 		skill = {
@@ -206,14 +206,14 @@ local Trainings: { [string]: Training } = {
 		yards = GLADE,
 		hello = {
 			"Three strands for a rope, a song to keep the count. Ready?",
-			"Every swing of the lute is a beat. Do not rush the next.",
+			"Every swing of the fan is a beat. Do not rush the next.",
 		},
 		skill = {
 			task = "Battle Hymn: play it with him close by",
 			line = "Now the chord that rattles bones. Your Battle Hymn.",
 			strikes = false,
 		},
-		defend = { way = "guard", line = "He is off the beat. Lute up, just as he comes in." },
+		defend = { way = "guard", line = "He is off the beat. Fan up, just as he comes in." },
 		bout = { line = "In time! Now a duet with him.", seconds = 30, damage = 0.35, breath = { 2.1, 1.6 } },
 		farewell = "I will hum that all day. Take a salve with you.",
 	},

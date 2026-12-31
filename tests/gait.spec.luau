@@ -1,3 +1,4 @@
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
 local Gait = require("../src/shared/Rules/Gait")
 local Gaits = require("../src/shared/Data/Gaits")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
@@ -20,7 +21,16 @@ return {
 		for id in WeaponTypes do
 			local style = assert(Gaits.styles[id], id)
 			assert(#style.acts >= 1, id)
+			-- a borrowed weapon walks like its donor until it has a gait, see Data/WeaponStandIns
+			local donor = WeaponStandIns.moves[id]
+			if donor then
+				assert(style == Gaits.styles[donor], id)
+				continue
+			end
 			for other, theirs in Gaits.styles do
+				if WeaponStandIns.moves[other] then
+					continue
+				end
 				assert(other == id or (theirs.walk ~= style.walk and theirs.run ~= style.run), id)
 			end
 		end

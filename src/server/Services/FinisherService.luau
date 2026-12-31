@@ -158,7 +158,8 @@ local function ask(player: Player, model: unknown, pressed: unknown, yaw: unknow
 	local data = if type(kind) == "string" then Mobs[kind] else nil
 	local root, own = body(player.Character)
 	local target, character = model:FindFirstChildOfClass("Humanoid"), PlayerData.get(player)
-	if not folder or model.Parent ~= folder or not data or not root or not own or not target or runs[player] then
+	-- bosses only, and MobService.canFinish below wants it down
+	if not folder or model.Parent ~= folder or not data or not data.boss or not root or not own or not target or runs[player] then
 		return false
 	elseif not Finisher.rested(broke[player], now()) or KnockService.down(player) then
 		return false

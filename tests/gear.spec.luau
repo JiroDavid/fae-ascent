@@ -23,12 +23,12 @@ local function profile(race)
 end
 
 return {
-	["a live set has its nine weapons, a trophy and a recipe each, a waiting one only its row"] = function()
+	["a live set has its twelve weapons, a trophy and a recipe each, a waiting one only its row"] = function()
 		local count = 0
 		for _ in Gear.TYPES do
 			count += 1
 		end
-		assert(count == 9)
+		assert(count == 12)
 		for _, race in Races do
 			assert(Gear.TYPES[Items[race.training].weaponType], race.name)
 		end
@@ -108,12 +108,12 @@ return {
 	end,
 	["each live set has one effect, small, on its own blow"] = function()
 		local third = { count = 3, ender = false, heavy = false, unhurt = false }
-		assert(Rules.blow("warden_daggers", third, true).root == 0.5)
+		assert(Rules.blow("warden_katana", third, true).root == 0.5)
 		assert(
-			next(Rules.blow("warden_daggers", { count = 2, ender = true, heavy = true, unhurt = true }, true)) == nil
+			next(Rules.blow("warden_katana", { count = 2, ender = true, heavy = true, unhurt = true }, true)) == nil
 		)
-		assert(next(Rules.blow("warden_daggers", third, false)) == nil)
-		assert(next(Rules.blow("fae_daggers", third, true)) == nil)
+		assert(next(Rules.blow("warden_katana", third, false)) == nil)
+		assert(next(Rules.blow("fae_katana", third, true)) == nil)
 		for _, one in Gear.sets do
 			local value = one.effect.value
 			assert(value > 0 and (if one.effect.trait == "push" then value <= 3 else value <= 0.5), one.id)

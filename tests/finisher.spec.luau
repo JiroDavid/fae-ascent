@@ -101,7 +101,7 @@ return {
 	["a kneeling one that is not weak loses half, a boss a part of that"] = function()
 		local first = Finisher.damage(false, 0.4, 220, 220, false)
 		assert(first == 44 and Finisher.damage(true, 0.6, 176, 220, false) == 66)
-		assert(Finisher.damage(true, 0.5, 900, 1000, true, true) == 75)
+		assert(Finisher.damage(true, 0.5, 900, 1000, true, true) == 60)
 	end,
 	["the fourth in twenty seconds is short"] = function()
 		assert(not Finisher.short({ 1, 5 }, 10) and Finisher.short({ 1, 5, 9 }, 10))

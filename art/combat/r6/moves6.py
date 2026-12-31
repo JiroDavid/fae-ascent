@@ -459,7 +459,9 @@ def value(args, name, other):
     return args[args.index(name) + 1] if name in args else other
 
 
-TIPS = {"greatsword": 5.9, "daggers": 2.2, "claws": 2.2, "rapier": 5.0, "scythe": 4.6, "staff": 4.9, "sword_shield": 3.7, "lute": 4.1}
+TIPS = {"greatsword": 5.9, "daggers": 2.2, "claws": 2.2, "rapier": 5.0, "scythe": 4.6, "staff": 4.9, "sword_shield": 3.7, "lute": 4.1,
+        # where the trail ends in Data/Looks
+        "katana": 4.3, "light_greatsword": 5.6, "dual_blades": 4.3, "spear": 6.0, "umbrella": 5.2, "fan": 3.0}
 
 
 def named(race, name):

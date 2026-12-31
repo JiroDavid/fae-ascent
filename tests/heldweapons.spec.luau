@@ -2,23 +2,32 @@ local HeldWeapons = require("../src/shared/Data/HeldWeapons")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
 local Items = require("../src/shared/Data/Items")
 local Looks = require("../src/shared/Data/Looks")
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
+
+-- built of parts until they have a model, see docs/combat/WEAPON_TYPES.md
+local PARTS = { umbrella = true, fan = true, spear = true }
 
 local TIERS = { "wood", "iron", "fae" }
 
 return {
 	["every weapon type has a mesh set in every tier"] = function()
 		for kind in WeaponTypes do
+			if PARTS[kind] then
+				assert(Looks.weapons[kind] and #Looks.weapons[kind].pieces > 0, `{kind} has nothing to show`)
+				continue
+			end
+			local from = WeaponStandIns.meshes[kind] or kind
 			for _, tier in TIERS do
-				local set = HeldWeapons.types[kind] and HeldWeapons.types[kind][tier]
+				local set = HeldWeapons.types[from] and HeldWeapons.types[from][tier]
 				assert(set and #set > 0, `{kind} {tier} has no meshes`)
 			end
 		end
 	end,
 	["every item tier has meshes"] = function()
 		for id, item in Items do
-			if item.weaponType then
+			if item.weaponType and not PARTS[item.weaponType] then
 				local tier = item.tier or "wood"
-				assert(HeldWeapons.types[item.weaponType][tier], `{id} has no {tier} meshes`)
+				assert(HeldWeapons.types[WeaponStandIns.meshes[item.weaponType] or item.weaponType][tier], `{id} has no {tier} meshes`)
 			end
 		end
 	end,

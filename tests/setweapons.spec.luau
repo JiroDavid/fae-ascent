@@ -3,7 +3,7 @@
 local HeldWeapons = require("../src/shared/Data/HeldWeapons")
 local SetWeapons = require("../src/shared/Data/SetWeapons")
 
-local TYPES = { "greatsword", "sword_shield", "daggers", "rapier", "claws", "staff", "scythe", "lute", "hammer" }
+local TYPES = { "greatsword", "sword_shield", "rapier", "claws", "scythe", "hammer" }
 
 local tests = {}
 

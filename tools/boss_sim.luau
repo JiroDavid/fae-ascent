@@ -6,6 +6,8 @@ local BossFights = require("../src/shared/Data/BossFights")
 local Items = require("../src/shared/Data/Items")
 local Moves = require("../src/shared/Data/Moves")
 local Balance = require("../src/shared/Rules/Balance")
+local Enemy = require("../src/shared/Rules/Enemy")
+local Finisher = require("../src/shared/Rules/Finisher")
 local BossFight = require("../src/shared/Rules/BossFight")
 local Dodge = require("../src/shared/Rules/Dodge")
 local Stamina = require("../src/shared/Rules/Stamina")
@@ -32,13 +34,19 @@ export type Style = {
 	punish: number,
 	-- chance not to fall for a delayed blow
 	waits: number,
+	-- chance that a blow misses him although he did nothing about it
+	lucky: number?,
 }
 
 Sim.STYLES = {
 	expert = { D = 0.95, B = 0.97, J = 0.92, W = 0.95, P = 0.6, punish = 0.8, waits = 0.85 },
+	-- the first time at a boss, at the right level: between average and careful. Difficulty is tuned on this one
+	first = { D = 0.81, B = 0.84, J = 0.74, W = 0.81, P = 0.24, punish = 0.6, waits = 0.57 },
 	careful = { D = 0.88, B = 0.9, J = 0.82, W = 0.9, P = 0.3, punish = 0.55, waits = 0.7 },
 	average = { D = 0.74, B = 0.78, J = 0.66, W = 0.72, P = 0.18, punish = 0.65, waits = 0.45 },
 	careless = { D = 0.5, B = 0.5, J = 0.4, W = 0.45, P = 0.05, punish = 0.8, waits = 0.15 },
+	-- left click and nothing else: no roll, no guard, no jump, no parry
+	spam = { D = 0, B = 0, J = 0, W = 0, P = 0, punish = 1, waits = 0, lucky = 0.2 },
 } :: { [string]: Style }
 
 ---------------------------------------------------------------- what can be done against a strike
@@ -139,7 +147,7 @@ end
 function Sim.window(row: BossFight.Row, phase: number, attack: BossFight.Attack): number
 	local blows = Sim.blows(attack)
 	local last = if #blows > 0 then blows[#blows].at else attack.release
-	return attack.duration - last + row.phases[phase].breath[1]
+	return attack.duration - last + row.phases[phase].breath[1] * BossFight.pace(row)
 end
 
 -- the slowest first swing there is
@@ -166,11 +174,22 @@ function Sim.armour(level: number): string?
 		else nil
 end
 
--- share of his health that comes back every second: the engine's own health script, as in tools/floor_sim. What the
--- skills heal is left out, it differs from race to race
-Sim.MEND = 0.01
--- and what a salve gives back
+-- in a boss fight health comes back slowly (MobService, instead of the engine's 1% a second), and no salve is used
+-- there. What skills and relics heal is left out, it differs from race to race
+Sim.MEND = BossFight.MEND
 Sim.SALVE = 0.35
+-- how many salves each takes into a fight
+Sim.SALVES = 0
+-- seconds between two swings, and of a knockdown that the finisher itself takes
+local SWING, FINISHING = 0.45, 2.5
+
+-- the seconds of a free stretch in which blows count: a boss turns the SPAM th in a row aside, so whoever knows it
+-- lands one less and waits out the gap
+function Sim.counted(seconds: number): number
+	local run = (Enemy.SPAM - 1) * SWING
+	local whole = run + Enemy.SPAM_GAP
+	return seconds // whole * run + math.min(seconds % whole, run)
+end
 
 export type Player = { output: number, health: number, guard: number, attack: number, armour: string? }
 
@@ -191,10 +210,11 @@ function Sim.player(kind: string): Player
 	}
 end
 
-type One = { hp: number, salves: number, ledger: Stamina.Ledger }
+type One = { hp: number, salves: number, ledger: Stamina.Ledger, parries: number }
 
 -- salves: how many one player used. safe: the share of the fight in which he could hit without risk
-export type Result = { won: boolean, time: number, left: number, salves: number, safe: number }
+-- downs: how often three perfect guards in a row brought it down
+export type Result = { won: boolean, time: number, left: number, salves: number, safe: number, downs: number }
 
 -- learned: how much closer to never failing earlier tries have brought him
 function Sim.fight(kind: string, styleName: string, count: number, learned: number, roll: () -> number): Result
@@ -210,9 +230,9 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 	local ready: { [string]: number } = {}
 	local people: { One } = {}
 	for i = 1, count do
-		people[i] = { hp = most, salves = 2, ledger = Stamina.new() }
+		people[i] = { hp = most, salves = Sim.SALVES, ledger = Stamina.new(), parries = 0 }
 	end
-	local parries, nextId = 0, nil :: string?
+	local downs, nextId = 0, nil :: string?
 	-- a fight with a blow for behind has somebody there now and then
 	local behind = false
 	for _, attack in row.attacks do
@@ -236,9 +256,15 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 		return base + (1 - base) * learned
 	end
 	-- everybody alive hits for this long
-	local function punish(seconds: number, more: number)
-		free += math.max(seconds, 0)
-		hp -= #alive() * output * style.punish * math.max(seconds, 0) * more
+	local function punish(seconds: number, more: number, open: boolean?)
+		seconds = math.max(seconds, 0)
+		free += seconds
+		-- somebody who only clicks keeps clicking into the guard
+		local counted = if open
+			then seconds
+			elseif styleName == "spam" then Sim.counted(seconds) * 0.8
+			else Sim.counted(seconds)
+		hp -= #alive() * output * style.punish * counted * more
 	end
 
 	local function over(won: boolean, time: number): Result
@@ -248,6 +274,7 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 			left = math.max(hp / health, 0),
 			salves = used / count,
 			safe = free / time,
+			downs = downs,
 		}
 	end
 
@@ -292,7 +319,7 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 		local blows = Sim.blows(attack)
 		local plan = if #blows > 0 then Sim.plan(attack) else {}
 		local target = list[1 + math.floor(roll() * #list)]
-		local parried, struck = false, false
+		local parried, struck, down = false, false, false
 		for _, one in list do
 			local everywhere = attack.zones ~= nil or attack.strikes[1] ~= nil and attack.strikes[1].ring ~= nil
 			if one ~= target and not everywhere and roll() >= 0.25 then
@@ -304,10 +331,12 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 				local way = plan and plan[i]
 				-- the best of what he could do, and if he cannot parry he does the next thing
 				if way and string.upper(way) == "P" and roll() >= skill(way) then
-					local other = Sim.plan(attack, "P")
+					-- a roll or a step when there is one, the block costs blood
+					local other = Sim.plan(attack, "PB") or Sim.plan(attack, "P")
 					way = other and other[i] or way
 				end
-				local through = 1
+				local through = if style.lucky and roll() < style.lucky then 0 else 1
+				local guarded = false
 				if way and not (fooled and i == 1) then
 					local kind_ = string.upper(way)
 					if kind_ == "D" then
@@ -317,35 +346,58 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 						end
 					elseif kind_ == "P" then
 						through, parried = 0, true
-						parries += 1
+						one.parries += 1
 					elseif roll() < skill(way) then
-						through = if way == "b" then 0.7 elseif kind_ == "B" then 0.4 else 0
+						through = if way == "b"
+							then 0.7 * BossFight.CHIP
+							elseif kind_ == "B" then 0.4 * BossFight.CHIP
+							else 0
+						guarded = kind_ == "B"
 					end
 				end
 				-- a law is only struck home on who broke it: to him the same as failing to stand or to hold
 				if through > 0 and not (blow.law and roll() < skill("W")) then
 					one.hp -= row.damage * blow.damage * through * (1 - player.guard)
 					struck = true
+					if not guarded then
+						one.parries = 0
+					end
 				end
 				if one.hp <= 0 then
+					break
+				elseif one.parries >= Enemy.PARRIES then
+					down = true
 					break
 				end
 			end
 		end
 
-		local last = if #blows > 0 then blows[#blows].at else 0
-		local breath = row.phases[phase].breath
-		-- as Rules/Enemy takes it after an attack
-		local pause = if row.walk > 0
-			then BossFight.breathe(row, memory, phase, now + attack.duration, roll)
-			else breath[1] + breath[2] * roll() + BossFight.pause(row, memory, phase, now + attack.duration, roll)
-		local free = attack.duration - last + pause + attack.release * 0.35
-		punish(free * (if distance <= 14 then 1 else 0.5), attack.open or 1)
-		now += attack.duration + pause
-		if parries >= 4 then
-			parries = 0
-			now += row.kneel
-			punish(row.kneel, 1.3)
+		if down then
+			-- on its knee: the finisher, and what is left of the knockdown is free
+			downs += 1
+			for _, one in people do
+				one.parries = 0
+			end
+			local over = math.max(row.kneel, Enemy.DOWN_LEAST)
+			now += (blows[#blows].at * 0.6) + over
+			hp -= health * Finisher.BOSS
+			punish(over - FINISHING, 1, true)
+		else
+			local last = if #blows > 0 then blows[#blows].at else 0
+			local breath = row.phases[phase].breath
+			-- as Rules/Enemy takes it after an attack
+			local pause = if row.walk > 0
+				then BossFight.breathe(row, memory, phase, now + attack.duration, roll)
+				else (breath[1] + breath[2] * roll()) * BossFight.pace(row) + BossFight.pause(
+					row,
+					memory,
+					phase,
+					now + attack.duration,
+					roll
+				)
+			local open = attack.duration - last + pause + attack.release * 0.35
+			punish(open * (if distance <= 14 then 1 else 0.5), attack.open or 1, attack.open ~= nil)
+			now += attack.duration + pause
 		end
 		for _, one in alive() do
 			if one.salves > 0 and one.hp < most * 0.4 then
@@ -371,6 +423,20 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 	return over(false, now)
 end
 
+-- the share of fights won by somebody who learns nothing
+function Sim.wins(kind: string, styleName: string, count: number, runs: number): number
+	local state = 12345
+	local function roll(): number
+		state = (state * 48271) % 2147483647
+		return state / 2147483647
+	end
+	local won = 0
+	for _ = 1, runs do
+		won += if Sim.fight(kind, styleName, count, 0, roll).won then 1 else 0
+	end
+	return won / runs
+end
+
 export type Score = { first: number, tries: number, time: number, salves: number, safe: number }
 
 local function random(seed: number): () -> number
@@ -381,7 +447,7 @@ local function random(seed: number): () -> number
 	end
 end
 
-function Sim.score(kind: string, styleName: string, count: number, runs: number): Score
+function Sim.score(kind: string, styleName: string, count: number, runs: number, cap: number?): Score
 	local roll = random(12345)
 	local first, time, wins, tries, salves, safe = 0, 0, 0, 0, 0, 0
 	for _ = 1, runs do
@@ -394,7 +460,7 @@ function Sim.score(kind: string, styleName: string, count: number, runs: number)
 			safe += fight.safe
 		end
 		local n = 1
-		while not fight.won and n < 30 do
+		while not fight.won and n < (cap or 30) do
 			fight = Sim.fight(kind, styleName, count, math.min(0.04 * n, 0.2), roll)
 			n += 1
 		end

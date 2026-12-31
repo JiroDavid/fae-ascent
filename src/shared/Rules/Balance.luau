@@ -165,6 +165,7 @@ end
 -- contact is the share of the fight somebody really hits: the rest goes to walking up, dodging and enemies that are
 -- moved about
 export type Target = { seconds: number, level: number, tier: string, upgrade: number, contact: number? }
+-- the bosses: 2026-12-31, shorter lives because every blow of theirs counts for far more (docs/combat/NIGHT_RULES.md)
 Balance.TARGETS = {
 	-- measured 2026-12-29: 60 health were gone in two swings, a slime hardly interrupts anybody
 	slime = { seconds = 3, level = 1, tier = "wood", upgrade = 0, contact = 0.8 },
@@ -189,20 +190,20 @@ Balance.TARGETS = {
 	oni = { seconds = 9, level = 8, tier = "iron", upgrade = 1 },
 	wendigo = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
 	wendigo_new = { seconds = 10, level = 8, tier = "iron", upgrade = 1 },
-	bramble_witch = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
-	bramble_witch_new = { seconds = 100, level = 9, tier = "fae", upgrade = 1 },
-	thorn_golem = { seconds = 175, level = 10, tier = "fae", upgrade = 1 },
-	thorn_golem_new = { seconds = 175, level = 10, tier = "fae", upgrade = 1 },
-	antler_king = { seconds = 125, level = 13, tier = "fae", upgrade = 2, contact = 0.42 },
-	hesta = { seconds = 80, level = 8, tier = "iron", upgrade = 1 },
-	dust_heir = { seconds = 215, level = 20, tier = "fae", upgrade = 3 },
-	slagback = { seconds = 105, level = 11, tier = "fae", upgrade = 1 },
-	silk_matron = { seconds = 205, level = 18, tier = "fae", upgrade = 3 },
-	drowned_toll = { seconds = 115, level = 12, tier = "fae", upgrade = 1 },
+	bramble_witch = { seconds = 66, level = 9, tier = "fae", upgrade = 1 },
+	bramble_witch_new = { seconds = 66, level = 9, tier = "fae", upgrade = 1 },
+	thorn_golem = { seconds = 86, level = 10, tier = "fae", upgrade = 1 },
+	thorn_golem_new = { seconds = 86, level = 10, tier = "fae", upgrade = 1 },
+	antler_king = { seconds = 50, level = 13, tier = "fae", upgrade = 2, contact = 0.42 },
+	hesta = { seconds = 60, level = 8, tier = "iron", upgrade = 1 },
+	dust_heir = { seconds = 55, level = 20, tier = "fae", upgrade = 3 },
+	slagback = { seconds = 50, level = 11, tier = "fae", upgrade = 1 },
+	silk_matron = { seconds = 102, level = 18, tier = "fae", upgrade = 3 },
+	drowned_toll = { seconds = 75, level = 12, tier = "fae", upgrade = 1 },
 	red_cradle = { seconds = 175, level = 14, tier = "fae", upgrade = 3 },
-	aurel = { seconds = 100, level = 17, tier = "fae", upgrade = 3 },
-	vaelith = { seconds = 140, level = 15, tier = "fae", upgrade = 3, contact = 0.42 },
-	assayer = { seconds = 165, level = 16, tier = "fae", upgrade = 3, contact = 0.42 },
+	aurel = { seconds = 44, level = 17, tier = "fae", upgrade = 3 },
+	vaelith = { seconds = 49, level = 15, tier = "fae", upgrade = 3, contact = 0.42 },
+	assayer = { seconds = 95, level = 16, tier = "fae", upgrade = 3, contact = 0.42 },
 	assayer_witness = { seconds = 9, level = 16, tier = "fae", upgrade = 1 },
 	assayer_witness_cracked = { seconds = 9, level = 16, tier = "fae", upgrade = 1 },
 } :: { [string]: Target }

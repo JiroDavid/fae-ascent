@@ -1,3 +1,5 @@
+local Looks = require("../src/shared/Data/Looks")
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local AimPoses = require("../src/shared/Data/AimPoses")
@@ -5,7 +7,7 @@ local HeldWeapons = require("../src/shared/Data/HeldWeapons")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
 
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
-local BOTH = { claws = true, daggers = true }
+local BOTH = { claws = true, dual_blades = true }
 
 local function vec(v)
 	return Vector3.new(v[1], v[2], v[3])
@@ -31,9 +33,14 @@ end
 
 -- calls each with every point of what this weapon type holds, in studs from the middle of the body
 local function points(kind: string, key, each: (any) -> ())
-	for _, set in HeldWeapons.types[kind] do
+	-- borrowed models, and those built of parts, see Data/WeaponStandIns and Data/Looks
+	local models = HeldWeapons.types[WeaponStandIns.meshes[kind] or kind] or { Looks.weapons[kind].pieces }
+	for _, set in models do
 		for _, mesh in set do
-			local lefty = mesh.left == true or kind == "lute"
+			-- a part turned a quarter about y lies with its x along the weapon
+			local turned = (mesh :: any).turn
+			local size = if turned and turned[2] == 90 then { mesh.size[3], mesh.size[2], mesh.size[1] } else mesh.size
+			local lefty = mesh.left == true or kind == "fan"
 			for _, left in if BOTH[kind] then { true, false } else { lefty } do
 				local hand = handOf(if left then key.left else key.right, if left then -1 else 1)
 				for a = -1, 1 do
@@ -42,9 +49,9 @@ local function points(kind: string, key, each: (any) -> ())
 							each(
 								hand
 									* Vector3.new(
-										mesh.at[1] + a * mesh.size[1] / 2,
-										mesh.at[2] + b * mesh.size[2] / 2,
-										mesh.at[3] + c * mesh.size[3] / 2
+										mesh.at[1] + a * size[1] / 2,
+										mesh.at[2] + b * size[2] / 2,
+										mesh.at[3] + c * size[3] / 2
 									)
 							)
 						end
@@ -72,9 +79,11 @@ end
 
 return {
 	["nothing that is held lies in the middle of the picture while aiming, for all nine races"] = function()
-		local races, bad = 0, {}
+		local races, bad = {}, {}
 		for kind, spec in WeaponTypes do
-			races += if spec.race then 1 else 0
+			if spec.race then
+				races[spec.race] = true
+			end
 			for _, name in { "hold", "shot" } do
 				for _, aspect in { 4 / 3, 16 / 9, 19.5 / 9 } do
 					for up = -40, 30, 5 do
@@ -92,7 +101,11 @@ return {
 			end
 		end
 		assert(#bad == 0, table.concat(bad, "\n"))
-		assert(races == 9)
+		local count = 0
+		for _ in races do
+			count += 1
+		end
+		assert(count == 9)
 	end,
 	["a hanging weapon stays over the floor and in reach of the arm"] = function()
 		for kind in WeaponTypes do
@@ -102,7 +115,7 @@ return {
 					points(kind, key, function(point)
 						assert(point.Y > -3.02, `{kind} {name} is {-3 - point.Y} under the floor`)
 					end)
-					local side = if kind == "lute" then -1 else 1
+					local side = if kind == "fan" then -1 else 1
 					local turn = CFrame.Angles(0, math.rad(key.body[5] + key.chest[2]), 0)
 					local shoulder = turn * Vector3.new(side, 0.75, 0)
 					local hand = vec((if side == 1 then key.right else key.left)[1])

@@ -96,6 +96,10 @@ class Six(C.Clip):
             pose[name] = pose[name][0]
         return pose
 
+    def _solve(self, pose, done):
+        """done: the frames before this one. flow6.Flow looks at them."""
+        return B.solve(pose)
+
     def frames(self):
         """Every frame: the parts, and for RW and LW who holds it (R, L or N for nobody)."""
         if getattr(self, "made", None):
@@ -116,7 +120,7 @@ class Six(C.Clip):
                     for name in C.HANDS:
                         poses[f][name] = move(0, up * k, 0) * poses[f][name]
         for pose in poses:
-            parts, miss = B.solve(pose)
+            parts, miss = self._solve(pose, out)
             parts["hold"] = {"RW": "R", "LW": "L"}
             parts["grip"], parts["grip_at"] = pose["grip"], pose["grip_at"]
             self.misses.append(miss)
@@ -172,8 +176,9 @@ def low(parts):
 # parts are kept relative to the torso, a weapon relative to the arm that holds it (or the root while it flies), so a
 # blend between two clips can never pull it out of the fist
 TRACKS = ("Torso", "Head", "RA", "LA", "RL", "LL", "RW", "LW")
-# the weapons with something in the left fist: a second one, the shield, or the lute, which is held by its neck
-LEFT = ("daggers", "claws", "sword_shield", "lute")
+# the weapons with something in the left fist: a second one, the shield, or the lute, which is held by its neck. The fan
+# is there while the lute's clips stand in for it. daggers and lute stay for the scripts that still draw those clips
+LEFT = ("dual_blades", "claws", "sword_shield", "fan", "daggers", "lute")
 ROOM = {"Torso": (0.12, 0.006), "RL": (0.2, 0.01), "LL": (0.2, 0.01)}
 
 
@@ -227,6 +232,8 @@ def pack(clip, loose=1):
         if now != last:
             raw["grip"].append((f, *now))
             last = now
+    if getattr(clip, "travels", None):
+        raw["travel"] = [(a, b, round(d, 3)) for a, b, d in sorted(clip.travels)]
     return raw
 
 
@@ -238,5 +245,8 @@ def lua(name, raw):
            "\t\ttracks = {"]
     for track, flat in raw["tracks"].items():
         out.append(f"\t\t\t{track} = {{ {', '.join(map(str, flat))} }},")
-    out += ["\t\t},", "\t},"]
+    out += ["\t\t},"]
+    if "travel" in raw:
+        out.append("\t\ttravel = { " + ", ".join("{ %d, %d, %g }" % t for t in raw["travel"]) + " },")
+    out += ["\t},"]
     return "\n".join(line if line != "\t\tmarks = {  }," else "\t\tmarks = {}," for line in out)

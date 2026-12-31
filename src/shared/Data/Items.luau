@@ -64,12 +64,19 @@ end
 local Items: { [string]: Item } = {
 	starter_sword = wooden("Training Blade", "blade", "Plain, honest and a little dull. Everybody starts here."),
 	training_greatsword = wooden("Wooden Greatsword", "greatsword", "Slow, but every swing hits very hard."),
-	training_daggers = wooden("Wooden Daggers", "daggers", "A pair for quick hands. Strike often, then be gone."),
+	training_katana = wooden("Wooden Katana", "katana", "Draw, cut, put it away. Do not let them see which came first."),
+	training_dual_blades = wooden("Wooden Twin Blades", "dual_blades", "One in each hand, and neither of them waits."),
+	training_spear = wooden("Wooden Spear", "spear", "Long enough to argue from across the yard."),
+	training_light_greatsword = wooden(
+		"Wooden Light Greatsword",
+		"light_greatsword",
+		"A greatsword cut down until one arm can carry it."
+	),
 	training_rapier = wooden("Wooden Rapier", "rapier", "All point and no edge. Keeps trouble at arm's length."),
 	training_claws = wooden("Wooden Claws", "claws", "Strapped to both fists for hunters who like to get close."),
-	training_staff = wooden("Wooden Tide Staff", "staff", "The bead at the top hums when the rain is near."),
+	training_umbrella = wooden("Wooden Umbrella", "umbrella", "Keeps off the rain, and most other things."),
 	training_scythe = wooden("Wooden Scythe", "scythe", "A long slow arc that reaps a whole row at once."),
-	training_lute = wooden("Wooden Lute", "lute", "Sounds sweet. Also makes a fair club."),
+	training_fan = wooden("Wooden War Fan", "fan", "Open it to greet somebody. Shut it to disagree."),
 	training_sword_shield = wooden(
 		"Wooden Sword and Shield",
 		"sword_shield",
@@ -84,17 +91,30 @@ local Items: { [string]: Item } = {
 		"greatsword",
 		"A heavy iron sword that still smells of the forge."
 	),
-	iron_daggers = forged(
+	iron_katana = forged(
 		"iron",
-		"Lantern Street Daggers",
-		"daggers",
-		"Iron daggers, painted black so that they never shine."
+		"Lantern Street Katana",
+		"katana",
+		"An iron katana, its blade painted black so that it never shines."
+	),
+	iron_dual_blades = forged(
+		"iron",
+		"Night Market Twins",
+		"dual_blades",
+		"Two iron swords of one weight. The seller would not part them."
+	),
+	iron_spear = forged("iron", "Gate Watch Spear", "spear", "The long iron spear of the night watch."),
+	iron_light_greatsword = forged(
+		"iron",
+		"Emberhand Cleaver",
+		"light_greatsword",
+		"Forge iron, broad and short, for a smith with one hand busy."
 	),
 	iron_rapier = forged("iron", "Dockwind Rapier", "rapier", "A light iron rapier, made for the windy docks."),
 	iron_claws = forged("iron", "Bracken's Claws", "claws", "Iron claws of a forest hunter. Mind your thumbs."),
-	iron_staff = forged("iron", "Silverfin Staff", "staff", "Once a boat hook. Water still follows it."),
+	iron_umbrella = forged("iron", "Silverfin Parasol", "umbrella", "Iron ribs under oiled silk. Water still follows it."),
 	iron_scythe = forged("iron", "Archive Scythe", "scythe", "An iron scythe with old runes cut into the blade."),
-	iron_lute = forged("iron", "Silver Stag Lute", "lute", "It hung in Aster's tavern for nine winters."),
+	iron_fan = forged("iron", "Silver Stag Fan", "fan", "Iron ribs. It hung in Aster's tavern for nine winters."),
 	iron_sword_shield = forged(
 		"iron",
 		"Gatewarden's Sword and Shield",
@@ -120,17 +140,25 @@ local Items: { [string]: Item } = {
 		"greatsword",
 		"Cooled in a lake of lava. It glows before rain."
 	),
-	fae_daggers = forged("fae", "Moonmere Daggers", "daggers", "Cut from pale moonstone."),
+	fae_katana = forged("fae", "Moonmere Katana", "katana", "Folded out of pale moonstone."),
+	fae_dual_blades = forged("fae", "Twin Moon Blades", "dual_blades", "A dark one and a pale one. They hum together."),
+	fae_spear = forged("fae", "Heartwood Lance", "spear", "A branch of the great tree that grew straight and stayed sharp."),
+	fae_light_greatsword = forged(
+		"fae",
+		"Cinderwing Sword",
+		"light_greatsword",
+		"Lava cooled thin. It weighs less than it looks."
+	),
 	fae_rapier = forged("fae", "High Bough Rapier", "rapier", "Light as air. It whistles in the wind."),
 	fae_claws = forged("fae", "Rootwalker Claws", "claws", "Grown from the roots of the great tree in Elderwood."),
-	fae_staff = forged("fae", "Deep Lake Staff", "staff", "Its bead glows like something deep in a lake."),
+	fae_umbrella = forged("fae", "Deep Lake Canopy", "umbrella", "Open it and you hear rain on a deep lake."),
 	fae_scythe = forged(
 		"fae",
 		"Third Shelf Scythe",
 		"scythe",
 		"So full of magic that three books were written about it."
 	),
-	fae_lute = forged("fae", "Leaf Shrine Lute", "lute", "Made in a forest shrine. The leaves kept time."),
+	fae_fan = forged("fae", "Leaf Shrine Fan", "fan", "Made in a forest shrine. The leaves kept time."),
 	fae_sword_shield = forged("fae", "Caldera Rampart", "sword_shield", "A sword and a shield of volcanic stone."),
 	fae_hammer = forged(
 		"fae",

@@ -40,7 +40,7 @@ return {
 		assert(Shake.trauma(0.25) > 0.25 and Shake.trauma(0.25) < Shake.trauma(0.5))
 	end,
 	["hit stop grows with strength and stays in its frames"] = function()
-		local frames = { light = { 2, 4 }, heavy = { 6, 10 }, finisher = { 9, 12 } }
+		local frames = { light = { 4, 4 }, heavy = { 8, 10 }, finisher = { 8, 12 } }
 		for strength, range in frames do
 			for _, given in { false, 0, 0.05, 0.1, 9 } do
 				local stop = Impact.stop(strength, given or nil) * 60

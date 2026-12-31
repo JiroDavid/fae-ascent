@@ -43,7 +43,7 @@ return {
 		assert(Race.choose(p, "cindren", false))
 		assert(not Race.choose(p, "undra", false) and p.race == "cindren")
 		assert(not Race.choose(p, "cindren", true))
-		assert(Race.choose(p, "undra", true) and p.weapon.id == "training_staff")
+		assert(Race.choose(p, "undra", true) and p.weapon.id == "training_umbrella")
 	end,
 	["an earned weapon is never swapped away"] = function()
 		local p = Progression.newProfile()

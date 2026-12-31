@@ -13,6 +13,7 @@ local Races = require("../src/shared/Data/Races")
 local Weapon = require("../src/shared/Rules/Weapon")
 local Swings = require("../src/shared/Data/Swings")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
 
 local function weaponOf(kind)
 	for id, item in Items do
@@ -106,10 +107,10 @@ return {
 			assert(Moves[id].hit >= 0.7, id)
 		end
 	end,
-	["a greatsword is slower than a blade, which is slower than daggers, and hits harder to match"] = function()
+	["a greatsword is slower than a blade, which is slower than twin blades, and hits harder to match"] = function()
 		local great = Weapon.feel("training_greatsword")
 		local blade = Weapon.feel("starter_sword")
-		local daggers = Weapon.feel("training_daggers")
+		local daggers = Weapon.feel("training_dual_blades")
 		assert(great.pace < blade.pace * 0.65 and great.hit > blade.hit * 1.6)
 		assert(daggers.pace > blade.pace * 1.4 and daggers.hit < blade.hit * 0.7)
 		assert(Weapon.feel("training_hammer").pace < great.pace and Weapon.feel("training_hammer").hit > great.hit)
@@ -125,26 +126,30 @@ return {
 	end,
 	["a heavy weapon locks you in for longer"] = function()
 		local light, heavy = {}, {}
-		Combat.begin(light, "daggers1", 100)
+		Combat.begin(light, "dual_blades1", 100)
 		Combat.begin(heavy, "greatsword1", 100)
-		assert(Combat.begin(light, "daggers2", 100.25))
+		assert(Combat.begin(light, "dual_blades2", 100.25))
 		assert(not Combat.begin(heavy, "greatsword2", 101.1) and Combat.begin(heavy, "greatsword2", 101.2))
 	end,
 	["arriving early is forgiven but never adds up"] = function()
 		local used, now, landed = {}, 0, 0
-		local combo = Weapon.combo("training_daggers")
+		local combo = Weapon.combo("training_dual_blades")
 		while now < 10 do
 			if Combat.begin(used, combo[landed % #combo + 1], now, 0, 0.1) then
 				landed += 1
 			end
 			now += 0.01
 		end
-		local fair = 10 * Weapon.feel("training_daggers").pace
+		local fair = 10 * Weapon.feel("training_dual_blades").pace
 		assert(landed <= fair + 2, `{landed} swings, {fair} is fair`)
 	end,
 	["every weapon type has a wooden model with its own mesh names"] = function()
 		local seen = {}
 		for id in WeaponTypes do
+			-- borrowed or built of parts, see Data/WeaponStandIns and Data/Looks
+			if WeaponStandIns.meshes[id] or id == "umbrella" or id == "fan" or id == "spear" then
+				continue
+			end
 			local entries = WeaponMeshes[id]
 			assert(entries and #entries > 0, id)
 			for _, entry in entries do
@@ -155,11 +160,13 @@ return {
 		end
 	end,
 	["races stay in their own weapon group and borrow weapons at a cost"] = function()
-		assert(Weapon.canUse("cindren", "training_daggers") and not Weapon.canUse("cindren", "training_staff"))
+		assert(Weapon.canUse("cindren", "training_dual_blades") and not Weapon.canUse("cindren", "training_umbrella"))
 		assert(Weapon.canUse("undra", "training_scythe") and not Weapon.canUse("undra", "starter_sword"))
 		assert(Weapon.mastery("cindren", "training_greatsword") == 1)
-		assert(Weapon.mastery("cindren", "training_daggers") == 0.75)
-		assert(Weapon.mastery("cindren", "starter_sword") == 1 and Weapon.mastery("", "training_daggers") == 1)
+		assert(Weapon.mastery("cindren", "training_katana") == 0.75)
+		assert(Weapon.mastery("cindren", "training_dual_blades") == 1 and Weapon.mastery("undra", "training_spear") == 1)
+		assert(Weapon.canUse("undra", "training_spear") and Weapon.canUse("cindren", "training_dual_blades"))
+		assert(Weapon.mastery("cindren", "starter_sword") == 1 and Weapon.mastery("", "training_katana") == 1)
 	end,
 	["swapping weapons keeps both and their upgrades"] = function()
 		local p = cindren()
@@ -175,15 +182,15 @@ return {
 		local p = cindren()
 		assert(not Weapon.equip(p, "training_hammer") and not Weapon.equip(p, "carrot"))
 		assert(not Weapon.give(p, "carrot") and not Weapon.give(p, "nonsense"))
-		Weapon.give(p, "training_staff")
-		local ok, why = Weapon.equip(p, "training_staff")
+		Weapon.give(p, "training_umbrella")
+		local ok, why = Weapon.equip(p, "training_umbrella")
 		assert(not ok and why == "wrong group" and p.weapon.id == "training_greatsword")
 	end,
 	["changing to a race that cannot hold the weapon puts it in the bag"] = function()
 		local p = cindren()
 		Weapon.give(p, "training_hammer")
 		assert(Race.choose(p, "undra", true))
-		assert(p.weapon.id == "training_staff" and p.weapons.training_hammer == 0)
+		assert(p.weapon.id == "training_umbrella" and p.weapons.training_hammer == 0)
 	end,
 	["magic weapons throw something, every other weapon has to get close"] = function()
 		for id, kind in WeaponTypes do

@@ -95,6 +95,39 @@ local DRAW: { [string]: (Instance, Color3, Color3) -> () } = {
 		bar(t, -5, -5.5, 1.3, 8, 0, back)
 		bar(t, 5, -5.5, 1.3, 8, 0, back)
 	end,
+	katana = function(parent, colour)
+		bar(parent, 2, -3, 3, 17, 35, colour)
+		bar(parent, -3, 5, 8, 2.4, 35, colour)
+		bar(parent, -5.5, 8, 3, 6, 35, colour)
+	end,
+	light_greatsword = function(parent, colour)
+		bar(parent, 2.5, -2.5, 6, 17, 45, colour)
+		bar(parent, -3.5, 3.5, 11, 2.6, 45, colour)
+		bar(parent, -6, 6, 3, 6, 45, colour)
+	end,
+	dual_blades = function(parent, colour)
+		for side = -1, 1, 2 do
+			bar(parent, 0, -1, 2.8, 20, 40 * side, colour)
+			bar(parent, -5 * side, 5, 8, 2.2, 40 * side, colour)
+		end
+	end,
+	spear = function(parent, colour)
+		bar(parent, -1, 1, 2.2, 21, 45, colour)
+		bar(parent, 6, -6, 6, 6, 45, colour)
+	end,
+	umbrella = function(parent, colour, back)
+		disc(parent, 0, -3, 17, colour)
+		bar(parent, 0, 3, 19, 12, 0, back)
+		bar(parent, 0, 3, 2, 14, 0, colour)
+		bar(parent, -2, 10, 5, 2, 0, colour)
+	end,
+	fan = function(parent, colour)
+		for _, turn in { -52, -26, 0, 26, 52 } do
+			local a = math.rad(turn)
+			bar(parent, math.sin(a) * 7, 6 - math.cos(a) * 7, 3.6, 14, turn, colour)
+		end
+		bar(parent, 0, 7, 4, 4, 45, colour)
+	end,
 	bag = function(parent, colour, back)
 		ring(parent, 0, -6, 9, 1.8, colour)
 		local body = bar(parent, 0, 2.5, 18, 14, 0, colour)

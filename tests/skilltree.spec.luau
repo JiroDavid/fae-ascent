@@ -147,7 +147,10 @@ return {
 			if move and move.parts then
 				assert(move.mana and move.element and move.form and move.open < move.duration, id)
 				for _, part in move.parts do
-					assert(string.match(part.swing, "^(.-)%d$") == skill.weapon and Moves[part.swing], id)
+					-- the attacks of the tree still play the swings of the weapon that was there before
+					local DONOR = { katana = "daggers", umbrella = "staff", fan = "lute" }
+					local made = string.match(part.swing, "^(.-)%d$")
+					assert(made == (DONOR[skill.weapon] or skill.weapon) and Moves[part.swing], id)
 				end
 				local before = 0
 				for _, moment in Combat.hitTimes(skill.moveId) do

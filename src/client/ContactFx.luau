@@ -11,16 +11,17 @@ local Races = require(Shared.Data.Races)
 local BladeTrail = require(script.Parent:WaitForChild("BladeTrail"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 
 local ContactFx = {}
 
-type Size = { line: number, count: number, grain: number, speed: number, flare: number, time: number }
+type Size = { count: number, grain: number, speed: number, flare: number, time: number }
 -- the engine draws a particle about twice as wide as its Size, and thirty of them on one spot add up to a white ball
 -- that hides both bodies: many thin grains, never big ones
 local SIZES: { [string]: Size } = {
-	light = { line = 4.5, count = 12, grain = 0.42, speed = 38, flare = 1.1, time = 0.26 },
-	heavy = { line = 6.5, count = 18, grain = 0.52, speed = 56, flare = 1.5, time = 0.32 },
-	finisher = { line = 9, count = 26, grain = 0.62, speed = 72, flare = 2, time = 0.38 },
+	light = { count = 8, grain = 0.42, speed = 38, flare = 1.1, time = 0.22 },
+	heavy = { count = 14, grain = 0.52, speed = 56, flare = 1.5, time = 0.26 },
+	finisher = { count = 20, grain = 0.62, speed = 72, flare = 2, time = 0.3 },
 }
 -- the effects of the races lie this far in front of the place they are given
 local LEAD = 0.8
@@ -114,10 +115,19 @@ function ContactFx.play(
 	local count = if far then math.ceil(size.count / 2) else size.count
 	throw(cf, hue, size, count, false)
 	throw(cf, hue, size, math.ceil(count / 4), true)
+	local weight = SlashFx.weightOf(char, race)
+	local look = { race = race, plain = plain, weight = weight }
+	SlashFx.impact(at, cut, strength, far, look)
+	SlashFx.flash(model, look)
 	if not far then
-		local mid, half = at + eye * 0.3, cut * size.line * 0.5
-		Fx.line(mid - half, mid + half, size.grain * 1.2, hue:Lerp(Color3.new(1, 1, 1), 0.6), 0.14)
-		Fx.contact(at + eye * 0.4, hue, size.flare * (if plain then 2 else 3))
+		Fx.contact(at + eye * 0.4, hue, size.flare * (if plain then 2 else 3) * weight ^ 0.5)
+		-- straight on: the air is pushed aside round the point
+		if math.abs(cut:Dot(ahead)) > 0.85 then
+			SlashFx.ring(CFrame.lookAlong(at - cut * 1.2, cut), 1.8 * weight, look)
+		end
+		if strength ~= "light" and weight >= 1.3 then
+			SlashFx.crack(at - Vector3.new(0, 1.5, 0), 3.5 * weight, look)
+		end
 	end
 	local flat = (from - at) * Vector3.new(1, 0, 1)
 	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zero

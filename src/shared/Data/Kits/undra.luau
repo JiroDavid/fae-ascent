@@ -2,7 +2,7 @@
 -- the kit of the undra race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
 -- the healer: her blows are swept water, every skill either looks after the team or moves the crowd
 return {
-	weapon = "staff",
+	weapon = "umbrella",
 	-- upright with the weight on the back foot, the staff leans away from her and the free palm is open to the front
 	stance = {
 		ready = {
@@ -259,7 +259,7 @@ return {
 			again = { 0.717 },
 			open = 1.033,
 			duration = 1.600,
-			about = "Cast the staff out like a line, stir a whirlpool and haul everything in it back to you. Foes wade 30% slower for 4 seconds.",
+			about = "Cast the umbrella out like a line, stir a whirlpool and haul everything in it back to you. Foes wade 30% slower for 4 seconds.",
 
 			multiplier = 4.7,
 			cooldown = 10,
@@ -302,7 +302,7 @@ return {
 			again = { 1.100 },
 			open = 1.400,
 			duration = 1.933,
-			about = "Haul a wave up from behind you, then set the staff across and shove the whole sea after it. Foes are carried away twice.",
+			about = "Haul a wave up from behind you, then set the umbrella across and shove the whole sea after it. Foes are carried away twice.",
 
 			multiplier = 6.4,
 			cooldown = 13,

@@ -152,7 +152,7 @@ return {
 			local folder = Engine.instance("Folder", "Mobs")
 			folder.Parent = server.workspace
 			local boar = Engine.instance("Model", "boar")
-			boar:SetAttribute("Kind", "boar")
+			boar:SetAttribute("Kind", "hesta")
 			boar.Parent = folder
 			local hum = Engine.instance("Humanoid")
 			hum.Health, hum.MaxHealth = 40, 400
@@ -418,7 +418,7 @@ return {
 			for key in Progression.newProfile() :: any do
 				assert((one :: any)[key] ~= nil, `{key} is missing`)
 			end
-			assert(one.level == 6 and one.coins == 321 and one.weapon.id == "iron_staff" and one.weapon.upgrade == 2)
+			assert(one.level == 6 and one.coins == 321 and one.weapon.id == "iron_umbrella" and one.weapon.upgrade == 2)
 			assert(one.inventory.slime_gel == 4 and one.quests.done.first_blade)
 		end
 		check(p)

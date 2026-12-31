@@ -195,7 +195,7 @@ say(
 )
 say(
 	`costs {Dodge.COST}, {Stamina.RATE} a second come back after {Stamina.REST} s, every weapon guards (Rules/Guard), a boss takes {math.ceil(
-		1 / Enemy.PARRY
+		Enemy.PARRIES
 	)} perfect`
 )
 say("blocks, every kind has three attacks or more, and enemies hit harder.")

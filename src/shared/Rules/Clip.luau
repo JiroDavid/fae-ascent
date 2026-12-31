@@ -140,6 +140,92 @@ function Clip.span(times: { number }, t: number): (number, number, number)
 	return low, high, (t - times[low]) / (times[high] - times[low])
 end
 
+-- ------------------------------------------------------------ the block body in play (docs/combat/NIGHT_CLIENT.md)
+-- seconds a blow takes to come in from the pose on screen: from another blow or standing, and out of a walk or sprint.
+-- More eats the wind-up of a light hit
+Clip.ENTRY, Clip.ENTRY_WALK = 0.05, 0.13
+function Clip.entry(walking: boolean): number
+	return if walking then Clip.ENTRY_WALK else Clip.ENTRY
+end
+
+-- seconds after a swing is over in which a click still goes on with the combo. Later it starts again from the guard,
+-- so the next wind-up is not spent getting back to where the last blow ended
+Clip.CHAIN = 0.3
+
+-- how much the legs belong to a move that may be walked through. planted: 1 standing, 0 walking. From 8 frames before a
+-- blow to 10 after it they are the clip's, whatever he walks
+local LEGS_BEFORE, LEGS_AFTER, LEGS_IN, LEGS_OUT = 8 / 60, 10 / 60, 6 / 60, 8 / 60
+function Clip.legs(planted: number, t: number, hits: { number }): number
+	local share = planted
+	for _, hit in hits do
+		local from, to = hit - LEGS_BEFORE, hit + LEGS_AFTER
+		local x = if t < from then 1 - (from - t) / LEGS_IN elseif t > to then 1 - (t - to) / LEGS_OUT else 1
+		x = math.clamp(x, 0, 1)
+		share = math.max(share, x * x * (3 - 2 * x))
+	end
+	return share
+end
+
+-- root travel of a block clip: flat { frame, x, z, ... }, 60 frames a second, studs x 1000, how far the root is from where
+-- the move began, -z ahead. The studs at t seconds
+function Clip.travel(flat: { number }, t: number): (number, number)
+	local f = t * 60
+	local n = #flat // 3
+	if n == 0 then
+		return 0, 0
+	end
+	local i = 1
+	while i < n and flat[i * 3 + 1] <= f do
+		i += 1
+	end
+	local a = (i - 1) * 3
+	local b = if i < n then a + 3 else a
+	local x = if b > a then math.clamp((f - flat[a + 1]) / (flat[b + 1] - flat[a + 1]), 0, 1) else 0
+	return (flat[a + 2] + (flat[b + 2] - flat[a + 2]) * x) / 1000,
+		(flat[a + 3] + (flat[b + 3] - flat[a + 3]) * x) / 1000
+end
+
+-- which of its two shapes an umbrella or a fan has at t: that of the last mark spread or shut (spread2, shut2, ...) that
+-- has passed, rest when none has
+function Clip.shape(marks: { [string]: number }, t: number, rest: string): string
+	local shape, latest = rest, -1
+	for name, at in marks do
+		local is = if string.match(name, "^spread%d*$")
+			then "open"
+			elseif string.match(name, "^shut%d*$") then "closed"
+			else nil
+		if is and at <= t + 1e-6 and at > latest then
+			shape, latest = is, at
+		end
+	end
+	return shape
+end
+
+-- the dead stop between two hits: for a moment the next one still goes the way the last blow went. How much of that at
+-- t seconds into the new clip: all of it at 4 frames, none at 10
+function Clip.drift(t: number): number
+	local peak, over = 4 / 60, 10 / 60
+	if t <= 0 or t >= over then
+		return 0
+	elseif t <= peak then
+		return math.sin(math.pi / 2 * t / peak)
+	end
+	local x = (over - t) / (over - peak)
+	return x * x * (3 - 2 * x)
+end
+
+-- a square arm looks the same after a quarter turn round itself. Which quarter turn (0 to 3, about its own Y) brings it
+-- closest to how it was last seen. xx: the last X axis dot the new X axis, xz: last X dot new Z, and so on
+function Clip.quarter(xx: number, xz: number, zx: number, zz: number): number
+	local best, most = 0, xx + zz
+	for i, score in { zx - xz, -xx - zz, xz - zx } do
+		if score > most + 1e-4 then
+			best, most = i, score
+		end
+	end
+	return best
+end
+
 -- when something on the timeline of a kit happens, in seconds. hits are the times the server deals damage at, so an
 -- effect on "hit2" can never drift away from the damage; other names come from the clip's marks
 -- returns nothing when the name is unknown (a kit without a clip has no marks of its own)

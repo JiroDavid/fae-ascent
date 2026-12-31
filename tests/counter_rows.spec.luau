@@ -60,6 +60,10 @@ return {
 		local slope = math.tan(math.rad(FIELD / 2))
 		local seen = 0
 		for kind, tiers in HeldWeapons.types do
+			-- the meshes of daggers, staff and lute are kept, no item shows them any more
+			if not Looks.weapons[kind] then
+				continue
+			end
 			for tier, set in tiers do
 				local corners: { { number } } = {}
 				local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }

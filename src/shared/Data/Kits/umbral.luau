@@ -2,7 +2,7 @@
 -- the kit of the umbral race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
 -- times come from the marks in art/combat/races/umbral.py; a combo hit opens on the pose the next one winds up from
 return {
-	weapon = "daggers",
+	weapon = "katana",
 	-- lower and wider than the plain dagger guard, and both blades stand clear of the body for the camera behind it
 	stance = {
 		ready = {

@@ -9,7 +9,8 @@ local Recipes = require("../src/shared/Data/Recipes")
 local QUIET = {
 	["follows the quests"] = { half = 5, worst = 7 },
 	-- the worst is the last stretch to level 10, which nobody who takes no quest should get for nothing
-	["only fights"] = { half = 5.5, worst = 10 },
+	-- 2026-12-31: bosses that kill in three blows cost the one who takes no quest more tries at the golem
+	["only fights"] = { half = 5.5, worst = 14 },
 	["explores"] = { half = 3.5, worst = 5 },
 }
 -- the first minute and the last that each of these may come to somebody who follows the quests

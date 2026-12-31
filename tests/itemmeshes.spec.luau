@@ -5,12 +5,15 @@ local ItemMeshes = require("../src/shared/Data/ItemMeshes")
 local Items = require("../src/shared/Data/Items")
 local Keepsakes = require("../src/shared/Data/Keepsakes")
 local Loot = require("../src/shared/Data/Loot")
+local Looks = require("../src/shared/Data/Looks")
+local WeaponStandIns = require("../src/shared/Data/WeaponStandIns")
 
 return {
 	["every item has a model"] = function()
 		for id, item in Items do
 			if item.kind == "weapon" then
-				assert(HeldWeapons.types[item.weaponType][item.tier], id)
+				local from = WeaponStandIns.meshes[item.weaponType] or item.weaponType
+				assert(HeldWeapons.types[from] and HeldWeapons.types[from][item.tier] or Looks.weapons[item.weaponType], id)
 			elseif item.kind == "outfit" or item.kind == "belt" or item.kind == "temper" then
 				assert(Keepsakes.outfits[id] or Keepsakes.belts[id] or Keepsakes.tempers[id], id)
 			elseif item.kind == "armour" then

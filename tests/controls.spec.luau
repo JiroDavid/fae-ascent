@@ -106,6 +106,10 @@ local function clashes(rows: { Row }): { string }
 				if not together(a, b, pad) then
 					continue
 				end
+				-- by the owner's rule E is the finisher while its prompt shows, and the skill otherwise (2026-12-31)
+				if (a.name == "Finish" and b.name == "Four skills") or (b.name == "Finish" and a.name == "Four skills") then
+					continue
+				end
 				for _, key in if pad then a.pad else a.keys do
 					if table.find(if pad then b.pad else b.keys, key) then
 						table.insert(out, `{a.name} and {b.name} share {key}`)

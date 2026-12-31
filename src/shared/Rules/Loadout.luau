@@ -14,8 +14,8 @@ Loadout.SLOTS = { "Q", "E", "R", "C", "X" }
 Loadout.UNLOCK = { Q = 1, E = 2, R = 4, C = 7, X = 10 } :: { [string]: number }
 
 function Loadout.kit(race: string?, weaponId: string): KitIndex.Kit?
-	local item, kit = Items[weaponId], KitIndex.kits[race or ""]
-	return if item and kit and item.weaponType == kit.weapon then kit else nil
+	local item = Items[weaponId]
+	return if item then KitIndex.get(KitIndex.name(race, item.weaponType)) else nil
 end
 
 -- without a level everything is open, that is how the lab asks

@@ -76,11 +76,11 @@ local rows: { Row } = {
 	},
 	{
 		name = "Finish",
-		keys = { "H" },
-		pad = { "DPadDown" },
+		keys = { "E" },
+		pad = { "ButtonY" },
 		when = "fight",
 		quiet = true,
-		shown = { key = "H", pad = "D-pad down" },
+		shown = { key = "E", pad = "Y" },
 		files = { "src/client/Finishers.luau" },
 	},
 	{

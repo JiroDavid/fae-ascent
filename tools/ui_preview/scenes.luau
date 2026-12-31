@@ -872,7 +872,7 @@ scenes.list.boss = {
 				BossArena = 1e5,
 				BossMarks = "0.65,0.3",
 				BossPhase = 1,
-				BossStance = 0.45,
+				BossStance = 0.66,
 			}
 		do
 			golem:SetAttribute(k, v)

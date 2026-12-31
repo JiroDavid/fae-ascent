@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Features = require(ReplicatedStorage.Shared.Features)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
+local Attacks = require(ReplicatedStorage.Shared.Data.Attacks)
+local KitIndex = require(ReplicatedStorage.Shared.Data.KitIndex)
 local Moves = require(ReplicatedStorage.Shared.Data.Moves)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local Burn = require(ReplicatedStorage.Shared.Rules.Burn)
@@ -436,7 +438,7 @@ function CombatService.start(_mobs: Folder)
 		local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local cost = (Moves[id].mana or 0) * (1 + SkillTree.bonus(skills, "manaCost", id))
 		local cooldown = if isSkill then SkillTree.bonus(skills, "cooldown", id) else 0
-		local rule = Moves[id]
+		local rule = KitIndex.tint(Moves[id], character.race, Attacks.elements[character.race])
 		-- only the lab server can set these two
 		local free = Features.Lab and player:GetAttribute("LabFree") == true
 		local speed = if Features.Lab then (workspace:GetAttribute("LabSpeed") :: number?) or 1 else 1

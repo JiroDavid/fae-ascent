@@ -32,7 +32,7 @@ local Trees: { [string]: Tree } = {
 		paths = { "Knives", "Smoke", "Blood" },
 		start = { "Born in Shade", "The dark likes you. It shows you where to cut.", "critChance" },
 		twigs = {
-			{ "Quiet Steel", "Daggers that never ring.", "comboDamage" },
+			{ "Quiet Steel", "A blade that never rings.", "comboDamage" },
 			{ "Held Breath", "Run longer, gasp less.", "stamina" },
 			{ "Soft Places", "You know where armour ends.", "critChance critDamage" },
 			{ "Slipskin", "Blows land where you were.", "damageTaken" },

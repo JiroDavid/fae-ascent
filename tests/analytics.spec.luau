@@ -253,7 +253,11 @@ return {
 		end
 		for id, recipe in Recipes do
 			local made = recipe.makes and Items[recipe.makes]
-			skus[if made and made.set then "boss_gear" else id] = if recipe.coins > 0 then true else nil
+			local name = if made and made.set
+				then "boss_gear"
+				elseif made and made.kind == "weapon" then `make_{made.tier}_weapon`
+				else id
+			skus[name] = if recipe.coins > 0 then true else nil
 		end
 		for _, shop in Shops do
 			for _, ware in shop.wares do

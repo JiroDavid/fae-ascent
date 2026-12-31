@@ -9,6 +9,7 @@ local Looks = require(script.Parent.Data.Looks)
 local Relics = require(script.Parent.Data.Relics)
 local WeaponMeshes = require(script.Parent.Data.WeaponMeshes)
 local HeldWeapons = require(script.Parent.Data.HeldWeapons)
+local WeaponStandIns = require(script.Parent.Data.WeaponStandIns)
 
 local GRIP = CFrame.new(0, -0.05, 0)
 -- the importer turns every model half way round
@@ -20,7 +21,9 @@ local BLADES: { [string]: { number } } = {
 	blade = { 0.23, 0.14 },
 	greatsword = { 0.38, 0.24 },
 	rapier = { 0.17, 0.07 },
-	daggers = { 0.2, 0.11 },
+	dual_blades = { 0.23, 0.14 },
+	katana = { 0.23, 0.14 },
+	light_greatsword = { 0.38, 0.24 },
 	sword_shield = { 0.25, 0.14 },
 }
 
@@ -59,7 +62,7 @@ end
 local function carved(weaponType: string, both: boolean?, lefty: boolean?): { Built }?
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
 	local folder = meshes and meshes:FindFirstChild("WoodenWeapons")
-	local entries = WeaponMeshes[weaponType]
+	local entries = WeaponMeshes[WeaponStandIns.meshes[weaponType] or weaponType]
 	if not folder or not entries then
 		return nil
 	end
@@ -100,10 +103,15 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 	-- a set's weapons are finished templates with their SurfaceAppearance (tools/weapon_studio.luau): a game script
 	-- cannot put maps on a mesh
 	local folder = meshes and meshes:FindFirstChild(if own then "SetWeapons" else "HeldWeapons")
-	local set = HeldWeapons.types[weaponType]
+	local stand = WeaponStandIns.meshes[weaponType] or weaponType
+	local set = HeldWeapons.types[weaponType] or HeldWeapons.types[stand]
 	local entries: { HeldWeapons.Mesh }? = set and set[tier]
 	if own then
 		entries = setRows(weaponType, own)
+		-- a set's model of the weapon it stands in for. None of them fits a pair, those stay with fae
+		if not entries and not both then
+			entries = setRows(stand, own)
+		end
 	end
 	if not folder or not entries or #entries == 0 then
 		return nil
@@ -245,7 +253,7 @@ local function relic(out: { Built }, weaponType: string, look: Looks.Look, kind:
 		end
 	end
 	local width, length, middle = 0.3, 1.2, 0
-	for _, entry in WeaponMeshes[weaponType] or {} do
+	for _, entry in WeaponMeshes[WeaponStandIns.meshes[weaponType] or weaponType] or {} do
 		if entry.paint == "grip" then
 			width, length, middle = math.max(entry.size[1], entry.size[2]), entry.size[3], entry.at[3]
 		end

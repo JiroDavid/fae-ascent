@@ -18,14 +18,17 @@ export type Spec = {
 Guard.SPECS = {
 	sword_shield = { through = 0.2, perfect = 0.3, hold = math.huge, front = 0.2 },
 	greatsword = { through = 0.4, perfect = 0.2, hold = 1, front = 0.35 },
+	light_greatsword = { through = 0.45, perfect = 0.2, hold = 0.9, front = 0.35 },
 	hammer = { through = 0.4, perfect = 0.18, hold = 1, front = 0.35 },
-	staff = { through = 0.5, perfect = 0.2, hold = 0.9, front = 0.35 },
+	umbrella = { through = 0.4, perfect = 0.2, hold = 1, front = 0.3 },
+	spear = { through = 0.5, perfect = 0.2, hold = 0.9, front = 0.35 },
 	scythe = { through = 0.5, perfect = 0.2, hold = 0.8, front = 0.35 },
 	blade = { through = 0.5, perfect = 0.2, hold = 0.8, front = 0.35 },
-	lute = { through = 0.55, perfect = 0.2, hold = 0.7, front = 0.35 },
+	katana = { through = 0.5, perfect = 0.22, hold = 0.7, front = 0.35 },
+	fan = { through = 0.55, perfect = 0.22, hold = 0.7, front = 0.35 },
 	rapier = { through = 0.55, perfect = 0.22, hold = 0.6, front = 0.35 },
 	claws = { through = 0.6, perfect = 0.22, hold = 0.6, front = 0.35 },
-	daggers = { through = 0.6, perfect = 0.22, hold = 0.55, front = 0.35 },
+	dual_blades = { through = 0.55, perfect = 0.22, hold = 0.6, front = 0.35 },
 } :: { [string]: Spec }
 
 -- how much earlier than it arrived a press or a release may claim to have been made. A blow waits this long for a press

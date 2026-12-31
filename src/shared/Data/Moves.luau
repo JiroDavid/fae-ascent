@@ -2,6 +2,7 @@
 local Attacks = require("./Attacks")
 local ComboTimings = require("./ComboTimings")
 local KitIndex = require("./KitIndex")
+local WeaponStandIns = require("./WeaponStandIns")
 
 -- line offsets are in studs from the attacker: front is how far ahead it reaches, back how far behind
 export type Shape =
@@ -519,6 +520,23 @@ local Moves: { [string]: Move } = {
 }
 
 ComboTimings.fill(Moves)
+-- the plain swings of the weapons that have none of their own yet
+for new, old in WeaponStandIns.moves do
+	local borrowed = {}
+	for id, move in Moves do
+		local rest = if string.sub(id, 1, #old) == old then string.sub(id, #old + 1) else ""
+		if string.match(rest, "^%d+$") or string.match(rest, "^_air%d$") or rest == "_charge" then
+			local own = table.clone(move)
+			if WeaponStandIns.noBolt[new] then
+				own.bolt, own.element = nil, nil
+			end
+			borrowed[new .. rest] = own
+		end
+	end
+	for id, move in borrowed do
+		Moves[id] = move
+	end
+end
 Attacks.fill(Moves)
 KitIndex.fill(Moves)
 

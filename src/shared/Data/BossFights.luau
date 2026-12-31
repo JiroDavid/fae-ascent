@@ -38,10 +38,10 @@ local THIRD = cone(9, 35)
 
 local vaelith: BossFight.Row = {
 	name = "Vaelith",
-	health = 20300,
-	damage = 63,
+	health = 7100,
+	damage = 144,
 	level = 15,
-	seconds = 140,
+	seconds = 49,
 	stand = 4.1,
 	radius = 1.8,
 	height = 7.5,
@@ -332,10 +332,10 @@ local CROWN = cone(14, 80)
 
 local antler_king: BossFight.Row = {
 	name = "The Antler King",
-	health = 16200,
-	damage = 74,
+	health = 6600,
+	damage = 134,
 	level = 13,
-	seconds = 125,
+	seconds = 50,
 	stand = 7,
 	radius = 4.5,
 	height = 17,
@@ -527,10 +527,10 @@ local CRUSH = strip(10, 6.5, nil, 10)
 
 local drowned_toll: BossFight.Row = {
 	name = "The Drowned Toll",
-	health = 17100,
-	damage = 80,
+	health = 11100,
+	damage = 121,
 	level = 12,
-	seconds = 115,
+	seconds = 75,
 	stand = 6,
 	-- the bell is 36 high and 28 wide, its lip 12 over the floor
 	radius = 14,
@@ -574,8 +574,8 @@ local drowned_toll: BossFight.Row = {
 			weight = 4,
 			shape = CRUSH,
 			strikes = {
-				hand(1.6, "DW", { hand = "L", aim = "flat", warn = 1.2, open = 1.5 }),
-				hand(2.5, "DW", { hand = "R", aim = "flat", warn = 1.1, open = 1.3 }),
+				hand(1.6, "PDW", { hand = "L", aim = "flat", warn = 1.2, open = 1.5 }),
+				hand(2.5, "PDW", { hand = "R", aim = "flat", warn = 1.1, open = 1.3 }),
 			},
 		},
 		-- the procession: three stamps that follow him, then both fists, which are walked out of
@@ -593,9 +593,9 @@ local drowned_toll: BossFight.Row = {
 			weight = 3,
 			shape = circle(0, 8),
 			strikes = {
-				hand(1.3, "DW", { hand = "L", aim = "under", warn = 1, open = 0.3 }),
-				hand(2.2, "DW", { hand = "R", aim = "under", warn = 1, open = 0.3 }),
-				hand(3.1, "DW", { hand = "L", aim = "under", warn = 1, open = 0.3 }),
+				hand(1.3, "PDW", { hand = "L", aim = "under", warn = 1, open = 0.3 }),
+				hand(2.2, "PDW", { hand = "R", aim = "under", warn = 1, open = 0.3 }),
+				hand(3.1, "PDW", { hand = "L", aim = "under", warn = 1, open = 0.3 }),
 				hand(4.7, "DW", {
 					hand = "both",
 					aim = "under",
@@ -620,7 +620,7 @@ local drowned_toll: BossFight.Row = {
 			blow = "heavy",
 			weight = 3,
 			shape = cone(40, 80),
-			strikes = { hand(1.8, "J", { hand = "R", path = "sweep", warn = 1.2, open = 0.8 }) },
+			strikes = { hand(1.8, "PJ", { hand = "R", path = "sweep", warn = 1.2, open = 0.8 }) },
 		},
 		-- the clap: both hands shut on him from the sides, out of it forward or back
 		clap = {
@@ -679,10 +679,10 @@ end
 
 local hesta: BossFight.Row = {
 	name = "Hesta Koll",
-	health = 7800,
-	damage = 54,
+	health = 5800,
+	damage = 93,
 	level = 8,
-	seconds = 80,
+	seconds = 60,
 	stand = 3.07,
 	radius = 2.8,
 	height = 8,
@@ -697,6 +697,7 @@ local hesta: BossFight.Row = {
 	fall = 3.6,
 	per = 0.7,
 	party = 1,
+	pace = 0.8,
 	rhythm = { most = 6, rest = { 1.5, 0.8 } },
 	waits = { back = 0, side = 3.4, arc = 65 },
 	phases = {
@@ -902,10 +903,10 @@ end
 
 local dust_heir: BossFight.Row = {
 	name = "The Dust Heir",
-	health = 42400,
-	damage = 108,
+	health = 10800,
+	damage = 231,
 	level = 20,
-	seconds = 215,
+	seconds = 55,
 	stand = 5.45,
 	radius = 2.2,
 	height = 12,
@@ -1117,10 +1118,10 @@ local MATRON_LOOSE = { "stab", "feint", "eggs", "shriek", "roll", "dust", "silk"
 
 local silk_matron: BossFight.Row = {
 	name = "The Silk Matron",
-	health = 38400,
-	damage = 106,
+	health = 19200,
+	damage = 160,
 	level = 18,
-	seconds = 205,
+	seconds = 102,
 	stand = 5,
 	radius = 6,
 	height = 22,
@@ -1134,6 +1135,7 @@ local silk_matron: BossFight.Row = {
 	roar = 3.2,
 	fall = 5,
 	per = 0.75,
+	pace = 0.75,
 	party = 4,
 	solo = { health = 0.45, damage = 1 },
 	rhythm = { most = 6, rest = { 1.6, 0.8 } },
@@ -1314,7 +1316,7 @@ local silk_matron: BossFight.Row = {
 			armour = true,
 			weight = 4,
 			shape = circle(-8, 9, -9),
-			strikes = { hit(1.27, "DW") },
+			strikes = { hit(1.27, "PDW") },
 			-- she throws her weight a full length to one side
 			moves = { go(1, 1.27, 0, { right = -10 }) },
 		},
@@ -1326,10 +1328,10 @@ local silk_matron: BossFight.Row = {
 -- docs/combat/AUREL.md
 local aurel: BossFight.Row = {
 	name = "Aurel",
-	health = 16600,
-	damage = 78,
+	health = 8000,
+	damage = 179,
 	level = 17,
-	seconds = 100,
+	seconds = 44,
 	stand = 5.06,
 	radius = 2.4,
 	height = 11,
@@ -1946,7 +1948,7 @@ local trap: BossFight.Attack = {
 	blow = "heavy",
 	weight = 3,
 	shape = strip(5.8, 4.9, nil, 3.5),
-	strikes = { hit(1.167, "DW") },
+	strikes = { hit(1.167, "PDW") },
 }
 
 local lines: BossFight.Attack = {
@@ -1968,7 +1970,7 @@ local lines: BossFight.Attack = {
 local red_cradle: BossFight.Row = {
 	name = "The Red Cradle",
 	health = 29300,
-	damage = 88,
+	damage = 150,
 	level = 14,
 	seconds = 175,
 	stand = 5.5,
@@ -2013,7 +2015,7 @@ local red_cradle: BossFight.Row = {
 			blow = "heavy",
 			weight = 3,
 			shape = strip(8, 2.25, nil, 4.8),
-			strikes = { hit(1.083, "J") },
+			strikes = { hit(1.083, "PJ") },
 		},
 		spill = {
 			style = "cast",
@@ -2091,10 +2093,10 @@ end
 
 local assayer: BossFight.Row = {
 	name = "The Assayer",
-	health = 24600,
-	damage = 95,
+	health = 14100,
+	damage = 150,
 	level = 16,
-	seconds = 165,
+	seconds = 95,
 	stand = 7.5,
 	radius = 7,
 	height = 18,
@@ -2142,7 +2144,7 @@ local assayer: BossFight.Row = {
 			knock = true,
 			weight = 4,
 			shape = circle(12, 11, 6),
-			strikes = { hit(1.32, "DW") },
+			strikes = { hit(1.32, "PDW") },
 		}),
 		sweep = weigh("sweep", {
 			release = 1.2,
@@ -2151,7 +2153,7 @@ local assayer: BossFight.Row = {
 			damage = 1.2,
 			knock = true,
 			shape = cone(27, 85),
-			strikes = { hit(1.48, "J") },
+			strikes = { hit(1.48, "PJ") },
 		}),
 		counterweight = weigh("counterweight", {
 			release = 0.78,
@@ -2192,7 +2194,7 @@ local assayer: BossFight.Row = {
 			knock = true,
 			weight = 4,
 			shape = circle(28, 11, 4),
-			strikes = { hit(1.4, "DW") },
+			strikes = { hit(1.4, "PDW") },
 		}),
 		sweep2 = weigh("sweep", {
 			release = 1.25,
@@ -2202,7 +2204,7 @@ local assayer: BossFight.Row = {
 			knock = true,
 			weight = 4,
 			shape = cone(33, 85),
-			strikes = { hit(1.52, "J") },
+			strikes = { hit(1.52, "PJ") },
 		}),
 		counterweight2 = weigh("counterweight", {
 			release = 0.87,
@@ -2259,10 +2261,10 @@ end
 
 local slagback: BossFight.Row = {
 	name = "Slagback",
-	health = 15100,
-	damage = 64,
+	health = 7200,
+	damage = 119,
 	level = 11,
-	seconds = 105,
+	seconds = 50,
 	stand = 3.2,
 	radius = 6,
 	height = 8,
@@ -2323,7 +2325,7 @@ local slagback: BossFight.Row = {
 			late = true,
 			weight = 8,
 			shape = BEHIND,
-			strikes = { hit(1.33, "BDJ") },
+			strikes = { hit(1.33, "PBDJ") },
 			-- it backs into whoever stands behind it
 			moves = { go(0.75, 1.15, -9) },
 		},
@@ -2342,8 +2344,8 @@ local slagback: BossFight.Row = {
 			weight = 3,
 			shape = strip(4.5, 12, RIGHT, 5),
 			strikes = {
-				hit(1.08, "DW"),
-				hit(1.38, "DW", { shape = strip(12, 12, RIGHT, -6) }),
+				hit(1.08, "PDW"),
+				hit(1.38, "PDW", { shape = strip(12, 12, RIGHT, -6) }),
 			},
 		},
 		slide = {
@@ -2409,7 +2411,7 @@ local slagback: BossFight.Row = {
 			blow = "heavy",
 			weight = 8,
 			shape = BEHIND,
-			strikes = { hit(0.93, "BDJ"), hit(1.75, "BDJ") },
+			strikes = { hit(0.93, "PBDJ"), hit(1.75, "PBDJ") },
 			moves = { go(0.4, 0.75, -8) },
 		},
 		flare_double = {

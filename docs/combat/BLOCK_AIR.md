@@ -14,9 +14,30 @@ flat arcs, "looks weird" to the owner. One helper does clips AND effects of one 
 - air2: wind-up overhead or behind while he hangs (big silhouette, he hangs for a moment), then the whole body folds down after the weapon,
   legs come down first or with it, wide deep landing at the hit, weapon in the ground or at the ground, HOLD and sink, then up to HOME.
 - Together they are one phrase: air2 starts from the end of air1's blow (`start_from`), about its `open` frame.
-- Weight decides: greatsword and hammer slow and huge, daggers and claws snappy. No somersaults for the heavy weapons and the staff. Light ones
-  (umbral, felyn) may turn once, tightly, arm and weapon in one line. No weapon turning round its own length.
+- Weight decides: greatsword and hammer slow and huge, daggers and claws snappy. The jump attack of the greatsword SPINS (Jiro
+  2026-12-31, this replaces the older "no somersaults"), see below. No weapon turning round its own length.
 - Make it that race's character: read the kit's combo and abilities so it does not repeat one of them.
+
+## The spinning jump attack
+Why it was lost: until 2026-12-30 (commits 7fba9d1 and 55f76fc) a jump attack was the old swing `<weapon>_air1` of
+`Data/ComboPoses.luau`, and several of those spun: greatsword one somersault forwards (keys 0.26 to 0.78 s, `fx = "wheel"`), claws
+two somersaults, daggers two turns round, staff one turn. The kit moves that replaced them draw block clips. Those of umbral and
+felyn turn once by themselves, those of the greatsword and the staff (now umbrella) did not turn at all.
+
+What the game does now: `Rules/AirAttack.spin` turns the whole torso (legs, arms and weapon go with it) on top of `air1`, in
+`client/Body6` for the drawing and the ribbon. cindren and light_greatsword: one somersault forwards, 0.1 s to 0.1 s after `hit1`
+(never under 0.32 s). undra and spear: one turn to the right, 0.04 s to `hit1` (never under 0.26 s). `tests/airattack.spec.luau`
+holds that, and fails when a jump attack is drawn with a clip of the ground combo.
+
+It is a stopgap: a stiff pose rolled over. For a clip that is drawn spinning (`r6/races6/<race>_air.py`):
+- Tuck: both legs drawn up hard while he is upside down (about a quarter to three quarters of the turn), then one leg shoots out
+  behind as the blow lands. The body should look small in the roll and long at `hit1`.
+- The blade stays out in the plane of the turn (ahead and behind, not sideways), arm and blade one line, so the ribbon draws a wheel.
+- The turn starts out of a short coil, is fastest just before `hit1` and is over 0.1 s after it, with a small overshoot and settle.
+- Whole turns only, so that `air2` (`start_from`) and the landing begin upright.
+- Root height stays with the code (no `y` above +0.5). In the clip the turn goes into `hips` (pitch for a somersault, `turns=1` on
+  the closing guard for a yaw turn, as in `umbral_air.py`).
+- Then delete that kit's line in `AirAttack.spins`, or he turns twice.
 
 ## Files, only yours
 - `art/combat/r6/races6/<race>_air.py`: `CLIPS = {"air1": f, "air2": f}`. Clip names inside: `<race>_air1` (cindren: only `air1`, `air2`).

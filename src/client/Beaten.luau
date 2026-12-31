@@ -98,7 +98,7 @@ function Beaten.pose(char: Model, root: BasePart, weapon: string?): ClipPlayer.T
 		one.still = x >= 1
 	end
 	local turns = ClipPlayer.sample(clip, math.min(t, clip.length))
-	return if weapon == "lute" then MoveSampler.mirror(turns) else turns
+	return if weapon == "fan" then MoveSampler.mirror(turns) else turns
 end
 
 return Beaten

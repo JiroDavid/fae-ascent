@@ -1108,6 +1108,10 @@ style(
 	}
 )
 
+for new, old in require("./WeaponStandIns").moves do
+	styles[new] = styles[new] or styles[old]
+end
+
 -- the style of a weapon with the standing around of one race: idle, breath and acts of a kit's stance, see Data/Kits.
 -- Walking and running stay those of the weapon
 function Gaits.variant(from: Style, guard: any, stance: any): Style

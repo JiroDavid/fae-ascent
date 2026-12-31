@@ -573,7 +573,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	if wall then
 		local hand = root.Position
-			+ root.CFrame.RightVector * (if weaponNow() == "lute" then 0.75 else -0.75)
+			+ root.CFrame.RightVector * (if weaponNow() == "fan" then 0.75 else -0.75)
 			+ Vector3.new(0, 0.6, 0)
 		brace = { at = hand + wall.into * (wall.at - hand):Dot(wall.into), into = wall.into }
 		local fight = BodyOwner.fight(char:GetAttribute("Attacking"), char:GetAttribute("Burden"))
@@ -903,7 +903,7 @@ local function draw(owner: BodyOwner.Owner, rig: Rig.Rig, dt: number): ClipPlaye
 		for name, joint in rig.joints do
 			turns[name] = joint.instance.Transform
 		end
-		local side = if weapon == "lute" then "Right" else "Left"
+		local side = if weapon == "fan" then "Right" else "Left"
 		local cf = at.root.CFrame
 		local x = braced * braced * (3 - 2 * braced)
 		Warp.press(rig, turns, side, cf:PointToObjectSpace(brace.at), cf:VectorToObjectSpace(brace.into), x)

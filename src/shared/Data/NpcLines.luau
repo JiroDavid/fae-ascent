@@ -69,7 +69,7 @@ local NpcLines: {
 				"Umbral learn to vanish before they learn to strike. I teach Blackglass Rush: one breath in the dark, then straight through them.",
 				"The moon-blade in the stone chooses its bearer. It has not chosen in a long while.",
 				"You were loud on the stair.",
-				"Two daggers. No speeches.",
+				"One cut. No speeches.",
 				"Magic hides you from eyes. Discipline hides you from ears.",
 				"Blade and shadow together. Call it irregular. I call it finished.",
 				"Watch the lanterns. Where their light ends, you begin.",

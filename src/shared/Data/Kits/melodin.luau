@@ -3,7 +3,7 @@
 -- the bard: every blow falls on a beat of 0.5 s or on the half between two, also from one combo hit to the next.
 -- Her skills are songs: two lift the team, one puts foes to sleep, one is an arrow
 return {
-	weapon = "lute",
+	weapon = "fan",
 	-- half way into a dance step: weight on the right hip, the left heel up and ready to tap.
 	-- art/combat/races/melodin.py has the same numbers
 	stance = {
@@ -356,7 +356,7 @@ return {
 			open = 1.100,
 			cancel = 1.033,
 			duration = 1.800,
-			about = "The lute becomes a bow. One held breath, one note, and it flies through every foe in its way.",
+			about = "The fan becomes a bow. One held breath, one note, and it flies through every foe in its way.",
 
 			multiplier = 4.6,
 			cooldown = 10,

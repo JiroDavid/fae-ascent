@@ -96,8 +96,8 @@ local LIKE: { [string]: { name: string, mirrored: boolean } } = {
 
 function MoveSampler.get(name: string, weapon: string?): Move
 	local size = SIZE[weapon or ""] or "base"
-	-- the lute is in the left hand
-	local left = weapon == "lute"
+	-- the fan is in the left hand for as long as the lute clips stand in
+	local left = weapon == "fan"
 	local key = `{name}:{size}:{left}`
 	local found = made[key]
 	if found then

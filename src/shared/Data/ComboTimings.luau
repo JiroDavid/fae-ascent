@@ -109,6 +109,9 @@ ComboTimings.ORDER = {
 	claws = { 1, 2, 3, 5, 4, 6, 7 },
 	daggers = { 1, 3, 6, 7, 2, 5, 4, 8 },
 } :: { [string]: { number } }
+for new, old in require("./WeaponStandIns").moves do
+	ComboTimings.ORDER[new] = ComboTimings.ORDER[old]
+end
 
 -- no swing makes you wait much longer for the next one than the first of its weapon does
 -- it gives up damage for that, so nothing gets stronger over time
@@ -117,6 +120,9 @@ local function tighten(moves: { [string]: any })
 		return move.open - (if move.again then move.again[#move.again] else move.hit)
 	end
 	for kind, order in ComboTimings.ORDER do
+		if not moves[kind .. 1] then
+			continue
+		end
 		local most = rest(moves[kind .. 1]) * 1.25 + 0.02
 		for _, i in order do
 			local move = moves[kind .. i]

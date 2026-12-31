@@ -59,12 +59,12 @@ return {
 			local pause = BossFight.breathe(row, memory, 1, now, function()
 				return 0.5
 			end)
-			if pause > 1.5 then
+			if pause > 1 then
 				rests += 1
 				assert(now - last >= 12, "two rests close together")
 				last = now
 			else
-				assert(math.abs(pause - 1) < 1e-6, "the row's own breath")
+				assert(math.abs(pause - BossFight.PACE) < 1e-6, "the row's own breath")
 			end
 			now += 3 + pause
 		end

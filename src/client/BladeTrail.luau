@@ -12,6 +12,7 @@ local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 
 -- one lane of the ribbon. at: where along the blade its middle is, 0 the guard and 1 the tip; wide: share of the
 -- blade's length; clear: how see-through at its best; tone: -1 dark, 0 the hue of the race, 1 nearly white;
@@ -25,6 +26,8 @@ type Lane = {
 	side: number?,
 	edge: boolean?,
 	colour: Color3?,
+	-- ragged: uneven width, and it breaks up before the rest is gone
+	torn: boolean?,
 }
 
 local WHITE, INK = Color3.new(1, 1, 1), Color3.fromRGB(16, 12, 28)
@@ -110,15 +113,44 @@ LANES.plain_claws = {
 	{ at = 0.86, wide = 0.14, clear = 0.72, tone = 0, glow = 0.05, side = 0.42, colour = RIM },
 }
 
+-- laid round the lanes of a race: the thin dark rim outside, the torn edge that trails on the inner side, and at
+-- High two loose hairs past the tip
+local RIMMED: Lane = { at = 1.07, wide = 0.05, clear = 0.2, tone = -0.85, glow = 0 }
+local TRAILING: Lane = { at = 0.3, wide = 0.34, clear = 0.45, tone = -0.35, glow = 0.15, torn = true }
+local HAIRS: { Lane } = {
+	{ at = 1.16, wide = 0.032, clear = 0.25, tone = 0.3, glow = 0.8, edge = true, torn = true },
+	{ at = 1.3, wide = 0.022, clear = 0.5, tone = 0, glow = 0.6, torn = true },
+}
+local PLAIN_RIM: Lane = { at = 1.04, wide = 0.04, clear = 0.7, tone = 0, glow = 0, colour = Color3.fromRGB(58, 56, 60) }
+
+local function dressed(lanes: { Lane }, race: string?, plain: boolean?): { Lane }
+	local level = SlashFx.level()
+	if level == "Low" or race == "felyn" then
+		return lanes
+	end
+	local out: { Lane } = if plain then { PLAIN_RIM } else { RIMMED, TRAILING }
+	for _, lane in lanes do
+		table.insert(out, lane)
+	end
+	if level == "High" and not plain then
+		for _, lane in HAIRS do
+			table.insert(out, lane)
+		end
+	end
+	return out
+end
+
 -- a ribbon further from the eye than this is not drawn, one closer than this thins out
 local FAR, NEAR = 100, 5
 -- the longest a ribbon can get: a whole life at normal speed, with room for a slow swing
 local ROWS = 64
+-- a piece is seen this much longer than BladePath.LIFE says, so a ribbon stands about a quarter of a second
+local STAND = math.max(1, 0.25 / BladePath.LIFE)
 -- the six block swings are so fast that the blade is looked at more often, and a piece is kept for every so many
 -- degrees it turned or studs its tip went. mine, others
 local FINE, TURNED, GONE = { 1 / 480, 1 / 240 }, { 7, 14 }, { 3.3, 6.6 }
 -- how slowly the ribbon of a heavy weapon goes out, 1 is BladePath.LIFE
-local LINGER: { [string]: number } = { cindren = 0.5, forgekin = 0.55 }
+local LINGER: { [string]: number } = { cindren = 0.88, forgekin = 0.88 }
 -- what flies off the weapon: flames with embers, or only sparks
 local BURNS: { [string]: string } = { cindren = "fire", forgekin = "sparks" }
 -- soft at both sides (SkillFx.TEX.brush), so a lane is laid on wider than it looks
@@ -132,6 +164,8 @@ type Row = {
 	moving: number,
 	loose: boolean?,
 	real: { Vector3 }?,
+	-- what makes the torn lanes uneven here
+	seed: number,
 }
 type Strip = { joints: { Attachment }, beams: { Beam } }
 export type Ribbon = {
@@ -154,6 +188,8 @@ export type Ribbon = {
 	burnt: number,
 	-- laid along a part that is no blade: the front edge stays where it was fed
 	free: boolean?,
+	-- SlashFx.weight of the weapon
+	weight: number?,
 }
 
 local BladeTrail = {}
@@ -200,6 +236,9 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: b
 	if not mine and #lanes > 2 and race ~= "felyn" then
 		lanes = { lanes[#lanes - 1], lanes[#lanes] }
 	end
+	if mine then
+		lanes = dressed(lanes, race, plain)
+	end
 	local ribbon: Ribbon = {
 		rows = {},
 		strips = {},
@@ -219,6 +258,7 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: b
 		mine = mine,
 		own = typeof(hue) == "Color3",
 		burnt = 0,
+		weight = SlashFx.weightOf(blade.Parent :: Model?, race),
 	}
 	for i in lanes do
 		ribbon.strips[i] = { joints = {}, beams = {} }
@@ -303,6 +343,7 @@ local function add(ribbon: Ribbon, at: CFrame, size: number, age: number, speed:
 		across = at.RightVector,
 		age = age,
 		moving = BladePath.moving(speed),
+		seed = math.random(),
 	})
 	if #rows > ROWS then
 		table.remove(rows, 1)
@@ -452,22 +493,34 @@ function BladeTrail.shut(ribbon: Ribbon)
 	ribbon.open, ribbon.held = false, false
 end
 
+-- attachments and beams of ribbons that are gone, for the next one
+local idle: { joints: { Attachment }, beams: { Beam } } = { joints = {}, beams = {} }
+
 local function strip(ribbon: Ribbon, i: number, count: number)
 	local s, lane = ribbon.strips[i], ribbon.lanes[i]
 	local parent = home()
 	for k = #s.joints + 1, count do
-		local at = Instance.new("Attachment")
-		at.Parent = parent
-		s.joints[k] = at
+		local at = table.remove(idle.joints)
+		if not at or not at.Parent then
+			at = Instance.new("Attachment")
+			at.Parent = parent
+		end
+		s.joints[k] = at :: Attachment
 		if k > 1 then
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = s.joints[k - 1], at
-			beam.FaceCamera, beam.Segments = false, 3
-			beam.LightInfluence, beam.LightEmission = if lane.glow > 0 then 0 else 0.4, lane.glow
-			beam.ZOffset = i * 0.12
-			beam.Texture, beam.TextureSpeed, beam.TextureMode = BRUSH, 0, Enum.TextureMode.Stretch
-			beam.Parent = parent
-			s.beams[k - 1] = beam
+			local beam = table.remove(idle.beams)
+			if not beam or not beam.Parent then
+				beam = Instance.new("Beam")
+				beam.Parent = parent
+			end
+			local made = beam :: Beam
+			made.Enabled = false
+			made.Attachment0, made.Attachment1 = s.joints[k - 1], s.joints[k]
+			made.FaceCamera, made.Segments = false, 3
+			made.LightInfluence, made.LightEmission = if lane.glow > 0 then 0 else 0.4, lane.glow
+			made.ZOffset = i * 0.12
+			made.Texture = if lane.torn then SlashFx.TEX.torn else BRUSH
+			made.TextureSpeed, made.TextureMode = 0, Enum.TextureMode.Stretch
+			s.beams[k - 1] = made
 		end
 	end
 	return s, lane
@@ -475,12 +528,21 @@ end
 
 local function drop(ribbon: Ribbon)
 	for _, s in ribbon.strips do
-		for _, at in s.joints do
-			-- a beam without its ends draws nothing, but it would stay in the world
-			at:Destroy()
-		end
 		for _, beam in s.beams do
-			beam:Destroy()
+			-- a beam left enabled between ends that are used again would draw a wire across the picture
+			beam.Enabled = false
+			if #idle.beams < 600 then
+				table.insert(idle.beams, beam)
+			else
+				beam:Destroy()
+			end
+		end
+		for _, at in s.joints do
+			if #idle.joints < 600 then
+				table.insert(idle.joints, at)
+			else
+				at:Destroy()
+			end
 		end
 	end
 end
@@ -489,21 +551,32 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 	local rows = ribbon.rows
 	local count = #rows
 	local power = ribbon.loud * BladeTrail.power
-	for i in ribbon.lanes do
+	-- a heavy weapon leaves a wider ribbon
+	local heft = 0.7 + 0.3 * (ribbon.weight or 1)
+	for i, own in ribbon.lanes do
 		local s, lane = strip(ribbon, i, count)
-		local places, widths, sees, colours = {}, {}, {}, {}
+		local places, widths, sees, colours, broken = {}, {}, {}, {}, {}
 		local body = if lane.colour and not ribbon.own then lane.colour else shade(ribbon.hue, lane.tone)
 		for k, row in rows do
 			local blade = row.tip - row.guard
 			local along = lane.at
+			local uneven = (row.seed * (i * 7.31)) % 1
 			places[k] = row.guard + blade * along + row.across * (lane.side or 0)
-			local old = BladePath.old(row.age, along)
+			local age = row.age / STAND
+			if own.torn then
+				age *= 1 + 0.9 * uneven
+			end
+			local old = BladePath.old(age, along)
 			-- the tail runs out to a point
-			widths[k] = blade.Magnitude * lane.wide * SOFT * (1 + 0.2 * power) * (1 - 0.7 * old)
-			local see = BladePath.see(row.age, along, lane.clear)
+			widths[k] = blade.Magnitude * lane.wide * SOFT * heft * (1 + 0.2 * power) * (1 - 0.85 * old ^ 1.5)
+			if own.torn then
+				widths[k] *= 0.3 + 1.3 * uneven
+				broken[k] = uneven < 0.3 and old > 0.25
+			end
+			local see = BladePath.see(age, along, lane.clear)
 			local near = math.clamp(((places[k] - eye).Magnitude - 2.5) / (NEAR - 2.5), 0, 1)
 			sees[k] = 1 - (1 - see) * near * row.moving * ribbon.strength
-			colours[k] = if lane.edge then body:Lerp(WHITE, BladePath.hot(row.age)) else body
+			colours[k] = if lane.edge then body:Lerp(WHITE, BladePath.hot(age)) else body
 		end
 		for k, at in s.joints do
 			if k > count then
@@ -527,7 +600,7 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 			end
 		end
 		for k, beam in s.beams do
-			local on = k < count and math.min(sees[k], sees[k + 1]) < 0.99
+			local on = k < count and math.min(sees[k], sees[k + 1]) < 0.99 and not broken[k]
 			beam.Enabled = on
 			if on then
 				local curve = (places[k + 1] - places[k]).Magnitude / 3
@@ -558,7 +631,7 @@ RunService.PreRender:Connect(function(dt: number)
 		for _, row in rows do
 			row.age += more
 		end
-		while rows[1] and rows[1].age >= BladePath.LIFE do
+		while rows[1] and rows[1].age >= BladePath.LIFE * STAND do
 			table.remove(rows, 1)
 		end
 		local newest = rows[#rows]

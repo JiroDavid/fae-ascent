@@ -32,8 +32,8 @@ local Races: { [string]: Race } = {
 		colour = { 62, 60, 78 },
 		glow = { 128, 108, 214 },
 		order = 2,
-		weapon = "Twin daggers",
-		training = "training_daggers",
+		weapon = "Katana",
+		training = "training_katana",
 		stats = { strength = 12, vitality = 8, agility = 14, spirit = 7 },
 	},
 	zephyrin = {
@@ -65,8 +65,8 @@ local Races: { [string]: Race } = {
 		colour = { 62, 138, 220 },
 		glow = { 72, 160, 255 },
 		order = 5,
-		weapon = "Tide staff",
-		training = "training_staff",
+		weapon = "Umbrella",
+		training = "training_umbrella",
 		stats = { strength = 6, vitality = 10, agility = 9, spirit = 15 },
 	},
 	noxling = {
@@ -87,8 +87,8 @@ local Races: { [string]: Race } = {
 		colour = { 232, 124, 172 },
 		glow = { 255, 110, 186 },
 		order = 7,
-		weapon = "Lute",
-		training = "training_lute",
+		weapon = "War fan",
+		training = "training_fan",
 		stats = { strength = 7, vitality = 10, agility = 10, spirit = 13 },
 	},
 	terran = {

@@ -199,7 +199,7 @@ return {
 				local b = Enemy.new(kind, 1, 0, 0, 0)
 				b.state = state
 				assert(Enemy.kneel(b, 10, 1) and b.state == "kneel" and b.till == 11, `{kind} {state}`)
-				assert(Enemy.canFinish(b, "me", 0.2))
+				assert(Enemy.canFinish(b, "me") == (data.boss == true))
 				local s: any = { slow = 0, pushX = 0, pushZ = 0, roll = math.random }
 				for t = 1, 10.9, 0.1 do
 					Enemy.step(b, s, t, 0.1)

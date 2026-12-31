@@ -16,6 +16,8 @@ armour of that level. Calculated on 2026-12-30 from the tables of the game by `l
 Seconds are for one player who really strikes half of the time (`Balance.CONTACT`, 42% against the Antler King, Vaelith
 and the Assayer). A party boss is measured with the players it is made for.
 
+> 2026-12-31: the boss rules and numbers changed again, see NIGHT_RULES.md. The boss table below is the older state.
+
 ## Bosses, before and after
 
 In the order he meets them. Blows are those he survives from full health, ordinary / heaviest. First try and tries are

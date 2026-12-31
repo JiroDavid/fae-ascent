@@ -297,34 +297,60 @@ return {
 		assert(table.find(done.hide, "Head") and not table.find(done.hide, "HeadBroken"))
 	end,
 
-	["a few tries for most, one for the practised, harder further on"] = function()
+	-- 7 of 10: the first time a boss takes a few tries, the first one fewer, and nobody wins by clicking
+	["a few tries for a first timer, and left click alone nearly always loses"] = function()
 		local wrong = {}
-		-- the average player's first try, and the players the fight is measured with
-		local goals = {
-			-- the first one anybody meets
-			hesta = { 0.45, 0.75, 1 },
-			drowned_toll = { 0.3, 0.6, 1 },
-			antler_king = { 0.3, 0.6, 1 },
-			-- what comes out of the pod is not counted here
-			red_cradle = { 0.5, 0.9, 1 },
-			vaelith = { 0.2, 0.5, 1 },
-			slagback = { 0.3, 0.6, 1 },
-			aurel = { 0.1, 0.4, 1 },
-			dust_heir = { 0.2, 0.55, 4 },
-		}
-		for kind, goal in goals do
-			local count = goal[3]
-			local careful = Sim.score(kind, "careful", count, 150)
-			local average = Sim.score(kind, "average", count, 150)
-			local careless = Sim.score(kind, "careless", count, 150)
-			if average.first < goal[1] or average.first > goal[2] then
-				table.insert(wrong, `{kind}: average wins {average.first} of first tries`)
+		for kind, row in BossFights do
+			local count = row.party
+			-- the Silk Matron and the Assayer have tests of their own for some of this
+			local first = Sim.score(kind, "first", count, 100, 16)
+			local low, high = if kind == "hesta" then 2.5 else 3, if kind == "hesta" then 6 else 8
+			if first.tries < low or first.tries > high then
+				table.insert(wrong, `{kind}: a first timer needs {first.tries} tries`)
 			end
-			if careful.first < average.first or average.first < careless.first then
+			if Sim.score(kind, "careful", count, 100, 16).tries > first.tries then
 				table.insert(wrong, `{kind}: care does not pay`)
+			end
+			local spam = Sim.wins(kind, "spam", count, 200)
+			if spam > 0.05 then
+				table.insert(wrong, `{kind}: left click alone wins {spam}`)
 			end
 		end
 		all(wrong)
+	end,
+	["every blow has a wind up and an answer, and every boss gives blows to parry"] = function()
+		local wrong = {}
+		for kind, row in BossFights do
+			for n, phase in row.phases do
+				local parried, whole = 0, 0
+				for _, id in phase.attacks do
+					local attack = row.attacks[id]
+					local open = false
+					for _, blow in Sim.blows(attack) do
+						if blow.at < 0.35 or blow.answers == "" then
+							table.insert(wrong, `{kind} {id}: at {blow.at}, answers "{blow.answers}"`)
+						end
+						open = open or not BossFight.unparryable(blow.answers, nil)
+					end
+					whole += attack.weight
+					parried += if open then attack.weight else 0
+				end
+				if parried / whole < 0.25 then
+					table.insert(wrong, `{kind} phase {n}: only {parried} of {whole} can be parried`)
+				end
+			end
+		end
+		all(wrong)
+	end,
+	["only the big, the areas and what no guard answers lie on the ground"] = function()
+		local small = { shape = { kind = "cone", radius = 9, half = 70 }, answers = "PBD" }
+		local attack: any = {}
+		assert(not BossFight.marked(attack, small))
+		assert(BossFight.marked(attack, { shape = small.shape, answers = "D" }) and BossFight.unparryable("BD", nil))
+		assert(BossFight.marked(attack, { shape = { kind = "circle", ahead = 0, radius = 12 }, answers = "PBD" }))
+		assert(BossFight.marked(attack, { shape = small.shape, answers = "PBD", ring = true }))
+		assert(BossFight.marked({ guard = "ignore" }, { shape = small.shape }))
+		assert(not BossFight.marked({ guard = "break" }, { shape = small.shape }))
 	end,
 	["every part, mark and clip a row names exists"] = function()
 		local wrong = {}

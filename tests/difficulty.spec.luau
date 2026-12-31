@@ -22,13 +22,14 @@ return {
 			if not inside(heavy, Difficulty.BOSS.heavy) then
 				table.insert(wrong, `{kind}: he survives {heavy} of its heaviest`)
 			end
-			if row.worst > 0.75 then
+			-- every blow is answerable, but a whole chain nobody answers may kill (2026-12-31)
+			if row.worst > 1.9 then
 				table.insert(wrong, `{kind}: one whole attack takes {row.worst} of his health`)
 			end
 		end
 		assert(#wrong == 0, table.concat(wrong, "\n"))
 	end,
-	["a boss lasts a minute and a half to three, the first one less"] = function()
+	["a boss lasts its health in well over half a minute of nothing but striking"] = function()
 		local wrong = {}
 		for i, kind in Difficulty.kinds(true) do
 			local seconds = Difficulty.of(kind).seconds(Difficulty.party(kind))
@@ -48,10 +49,10 @@ return {
 			end
 		end
 	end,
-	["a third of a boss fight at least is time to strike"] = function()
+	["a quarter of a boss fight at least is time to strike"] = function()
 		for _, kind in Difficulty.kinds(true) do
 			local safe = Difficulty.of(kind).safe
-			assert(safe > 0.33 and safe < 0.85, `{kind}: {safe}`)
+			assert(safe > 0.25 and safe < 0.8, `{kind}: {safe}`)
 		end
 	end,
 	["common enemies fall quickly, tough ones take a moment, both hurt"] = function()

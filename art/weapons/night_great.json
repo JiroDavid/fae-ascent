@@ -1,0 +1,743 @@
+{
+ "about": "Longer greatswords and scythe, night 31. Made by art/weapons/night_great*.py. Not uploaded.",
+ "space": "size and at are in the game's weapon space (studs): hand at 0, the tip toward -z, the edge along y. at is the bounding box centre from the hand. pivot is the hand (0,0,0). grip and tip are points in that space.",
+ "upload_note": "the upload tool only takes files under art/out: copy art/weapons/out/night_great there first",
+ "meshes": {
+  "HW_greatsword_wood": {
+   "type": "greatsword",
+   "tier": "wood",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.52,
+    2.1,
+    8.82
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -2.69
+   ],
+   "mean": [
+    0.0003,
+    0.0018,
+    1.1426
+   ],
+   "tris": 3622,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -7.1
+   ],
+   "butt": [
+    0,
+    0,
+    1.72
+   ],
+   "length": 8.82,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     0.9
+    ],
+    "ricasso": [
+     0,
+     0,
+     -1.4
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_greatsword_wood.png"
+   }
+  },
+  "HW_greatsword_iron": {
+   "type": "greatsword",
+   "tier": "iron",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.4681,
+    2.698,
+    8.918
+   ],
+   "at": [
+    0.0007,
+    0.0,
+    -2.641
+   ],
+   "mean": [
+    -0.0007,
+    -0.0069,
+    1.4317
+   ],
+   "tris": 5534,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -7.1
+   ],
+   "butt": [
+    0,
+    0,
+    1.818
+   ],
+   "length": 8.918,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     0.9
+    ],
+    "ricasso": [
+     0,
+     0,
+     -1.4
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_greatsword_iron.png"
+   }
+  },
+  "HW_greatsword_fae": {
+   "type": "greatsword",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.541,
+    2.78,
+    8.8974
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -2.6513
+   ],
+   "mean": [
+    0.0,
+    -0.0037,
+    0.8972
+   ],
+   "tris": 4796,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -7.1
+   ],
+   "butt": [
+    0,
+    0,
+    1.797
+   ],
+   "length": 8.897,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     0.9
+    ],
+    "ricasso": [
+     0,
+     0,
+     -1.4
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_greatsword_fae.png"
+   }
+  },
+  "HW_greatsword_fae_Glow": {
+   "type": "greatsword",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.1728,
+    0.108,
+    0.0935
+   ],
+   "at": [
+    0.0,
+    0.0,
+    1.5868
+   ],
+   "mean": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "tris": 48,
+   "glow": "Neon, HeldWeapons.GLOW, no map"
+  },
+  "HW_greatsword_warden": {
+   "type": "greatsword",
+   "tier": "warden",
+   "export": "art/weapons/out/night_great/NightWarden.fbx",
+   "size": [
+    1.0578,
+    2.7431,
+    8.904
+   ],
+   "at": [
+    0.0284,
+    0.0044,
+    -2.648
+   ],
+   "mean": [
+    -0.0445,
+    -0.0112,
+    0.9497
+   ],
+   "tris": 4493,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -7.1
+   ],
+   "butt": [
+    0,
+    0,
+    1.804
+   ],
+   "length": 8.904,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     0.9
+    ],
+    "ricasso": [
+     0,
+     0,
+     -1.4
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/night_warden_colorglow.png",
+    "normal": "art/weapons/out/night_great/night_warden_normal.png",
+    "roughness": "art/weapons/out/night_great/night_warden_roughness.png",
+    "metalness": "art/weapons/out/night_great/night_warden_metalness.png",
+    "glow": "art/weapons/out/night_great/night_warden_glowmask.png"
+   }
+  },
+  "HW_light_greatsword_wood": {
+   "type": "light_greatsword",
+   "tier": "wood",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.3402,
+    1.25,
+    7.1013
+   ],
+   "at": [
+    0.0002,
+    0.08,
+    -2.5994
+   ],
+   "mean": [
+    -0.0005,
+    -0.0653,
+    1.5128
+   ],
+   "tris": 2080,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.15
+   ],
+   "butt": [
+    0,
+    0,
+    0.951
+   ],
+   "length": 7.101,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_light_greatsword_wood.png"
+   }
+  },
+  "HW_light_greatsword_iron": {
+   "type": "light_greatsword",
+   "tier": "iron",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.362,
+    1.4609,
+    7.3467
+   ],
+   "at": [
+    -0.0008,
+    0.0332,
+    -2.5266
+   ],
+   "mean": [
+    0.0008,
+    -0.0188,
+    1.4204
+   ],
+   "tris": 3572,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.2
+   ],
+   "butt": [
+    0,
+    0,
+    1.147
+   ],
+   "length": 7.347,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_light_greatsword_iron.png"
+   }
+  },
+  "HW_light_greatsword_fae": {
+   "type": "light_greatsword",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.4185,
+    1.6123,
+    7.4157
+   ],
+   "at": [
+    0.0,
+    0.1089,
+    -2.4921
+   ],
+   "mean": [
+    -0.0,
+    -0.1122,
+    0.9923
+   ],
+   "tris": 3116,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.2
+   ],
+   "butt": [
+    0,
+    0,
+    1.216
+   ],
+   "length": 7.416,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_light_greatsword_fae.png"
+   }
+  },
+  "HW_light_greatsword_fae_Glow": {
+   "type": "light_greatsword",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.184,
+    0.115,
+    0.0996
+   ],
+   "at": [
+    0.0,
+    0.0,
+    0.9915
+   ],
+   "mean": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "tris": 48,
+   "glow": "Neon, HeldWeapons.GLOW, no map"
+  },
+  "HW_light_greatsword_warden": {
+   "type": "light_greatsword",
+   "tier": "warden",
+   "export": "art/weapons/out/night_great/NightWarden.fbx",
+   "size": [
+    0.6373,
+    1.6166,
+    7.334
+   ],
+   "at": [
+    0.0191,
+    0.0993,
+    -2.533
+   ],
+   "mean": [
+    -0.0262,
+    -0.0957,
+    1.075
+   ],
+   "tris": 2870,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.2
+   ],
+   "butt": [
+    0,
+    0,
+    1.134
+   ],
+   "length": 7.334,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/night_warden_colorglow.png",
+    "normal": "art/weapons/out/night_great/night_warden_normal.png",
+    "roughness": "art/weapons/out/night_great/night_warden_roughness.png",
+    "metalness": "art/weapons/out/night_great/night_warden_metalness.png",
+    "glow": "art/weapons/out/night_great/night_warden_glowmask.png"
+   }
+  },
+  "HW_scythe_wood": {
+   "type": "scythe",
+   "tier": "wood",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.52,
+    4.8548,
+    8.3906
+   ],
+   "at": [
+    0.0,
+    -1.5674,
+    -1.6953
+   ],
+   "mean": [
+    -0.0,
+    0.6554,
+    -0.8107
+   ],
+   "tris": 4726,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -3.995,
+    -3.55
+   ],
+   "butt": [
+    0,
+    0,
+    2.5
+   ],
+   "length": 8.391,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     1.1
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_scythe_wood.png"
+   },
+   "head": [
+    0,
+    0,
+    -5.3
+   ]
+  },
+  "HW_scythe_iron": {
+   "type": "scythe",
+   "tier": "iron",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.5136,
+    5.6054,
+    8.7345
+   ],
+   "at": [
+    0.0,
+    -1.4877,
+    -1.8673
+   ],
+   "mean": [
+    -0.0,
+    0.481,
+    -0.6258
+   ],
+   "tris": 6500,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -4.29,
+    -3.55
+   ],
+   "butt": [
+    0,
+    0,
+    2.5
+   ],
+   "length": 8.735,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     1.1
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_scythe_iron.png"
+   },
+   "head": [
+    0,
+    0,
+    -5.3
+   ]
+  },
+  "HW_scythe_fae": {
+   "type": "scythe",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.66,
+    5.8891,
+    8.8029
+   ],
+   "at": [
+    0.0,
+    -1.4446,
+    -1.9014
+   ],
+   "mean": [
+    -0.0,
+    0.2605,
+    -1.3599
+   ],
+   "tris": 5692,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -4.389,
+    -3.55
+   ],
+   "butt": [
+    0,
+    0,
+    2.5
+   ],
+   "length": 8.803,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     1.1
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/HW_scythe_fae.png"
+   },
+   "head": [
+    0,
+    0,
+    -5.3
+   ]
+  },
+  "HW_scythe_fae_Glow": {
+   "type": "scythe",
+   "tier": "fae",
+   "export": "art/weapons/out/night_great/NightGreat.fbx",
+   "size": [
+    0.683,
+    0.17,
+    0.1472
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -5.32
+   ],
+   "mean": [
+    0.0,
+    -0.0,
+    -0.0
+   ],
+   "tris": 48,
+   "glow": "Neon, HeldWeapons.GLOW, no map"
+  },
+  "HW_scythe_warden": {
+   "type": "scythe",
+   "tier": "warden",
+   "export": "art/weapons/out/night_great/NightWarden.fbx",
+   "size": [
+    0.8284,
+    5.66,
+    8.7164
+   ],
+   "at": [
+    -0.1204,
+    -1.49,
+    -1.8582
+   ],
+   "mean": [
+    0.1184,
+    1.221,
+    -0.5386
+   ],
+   "tris": 4818,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -4.32,
+    -3.55
+   ],
+   "butt": [
+    0,
+    0,
+    2.5
+   ],
+   "length": 8.716,
+   "hands": {
+    "main": [
+     0,
+     0,
+     -0.0
+    ],
+    "off": [
+     0,
+     0,
+     1.1
+    ]
+   },
+   "maps": {
+    "color": "art/weapons/out/night_great/night_warden_colorglow.png",
+    "normal": "art/weapons/out/night_great/night_warden_normal.png",
+    "roughness": "art/weapons/out/night_great/night_warden_roughness.png",
+    "metalness": "art/weapons/out/night_great/night_warden_metalness.png",
+    "glow": "art/weapons/out/night_great/night_warden_glowmask.png"
+   },
+   "head": [
+    0,
+    0,
+    -5.3
+   ]
+  }
+ },
+ "looks_edge": {
+  "greatsword": [
+   0.8,
+   7.0
+  ],
+  "light_greatsword": [
+   0.7,
+   6.1
+  ],
+  "scythe": [
+   2.6,
+   5.7
+  ]
+ }
+}

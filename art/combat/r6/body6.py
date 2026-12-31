@@ -42,14 +42,26 @@ def spun(cf, a):
     return cf * R.ry(a)
 
 
-def arm(torso, side, goal, before=None):
-    """goal: where the fist should be, turned like the weapon. The block, the fist, and how far it missed."""
+def arm(torso, side, goal, before=None, turn=radians(12)):
+    """goal: where the fist should be, turned like the weapon. The block, the fist, and how far it missed.
+    before: the block of the frame before, in torso space. With it the block is carried on from there and only creeps
+    (turn radians at most) to the nearest side of the fist, so it never snaps a quarter round."""
     s = 1 if side == "R" else -1
     joint = torso.point((1.5 * s, SHOULDER, 0))
     way = sub(goal.p, joint)
     far = size(way)
     way = unit(way) if far > 0.05 else torso.turn((0, -1, 0))
     slide = clamp(far - REACH, *SLIDE)
+    if before is not None:
+        was = torso.rot() * before.rot()
+        cf = carried(was.turn((0, -1, 0)), way) * was
+        h = cf.back(goal.z)
+        flat = sqrt(h[0] ** 2 + h[2] ** 2)
+        a = (atan2(h[0], h[2]) + pi / 4) % (pi / 2) - pi / 4
+        cf = spun(cf, clamp(a * clamp((flat - 0.3) / 0.3, 0, 1), -turn, turn))
+        mid = add(joint, mul(way, slide + 0.5))
+        fist = add(joint, mul(way, slide + REACH))
+        return cf.at(mid), goal.at(fist), size(sub(fist, goal.p))
     cf = torso.rot() * carried((0, -1, 0), torso.back(way))
     # the block turns round its own length until a side of the fist lies along the handle, never more than an eighth
     h = cf.back(goal.z)
@@ -94,17 +106,18 @@ def head(torso, pose):
     return torso * move(0, 1, 0) * turn * move(0, 0.5, 0)
 
 
-def solve(pose):
+def solve(pose, before=None, turn=radians(12)):
     """Parts in the space of the root: the six blocks, and RW and LW, what is in the right and the left fist."""
     out, miss = {}, {}
     torso = pose.get("torso") or R.motion(pose["hips"])
     out["Torso"], out["Head"] = torso, head(torso, pose)
-    out["RA"], out["RW"], miss["RA"] = arm(torso, "R", pose["right"])
+    before = before or {}
+    out["RA"], out["RW"], miss["RA"] = arm(torso, "R", pose["right"], before.get("RA"), turn)
     left = pose["left"]
     if pose["grip"] > 0:
         at = out["RW"].point((0, 0, pose["grip_at"]))
         left = R.blend(left, out["RW"].at(at), pose["grip"])
-    out["LA"], out["LW"], miss["LA"] = arm(torso, "L", left)
+    out["LA"], out["LW"], miss["LA"] = arm(torso, "L", left, before.get("LA"), turn)
     whole = torso * move(0, 0, 0)
     for side, name in (("R", "right_foot"), ("L", "left_foot")):
         sole = R.sole(pose[name], (pose["ride"], whole))

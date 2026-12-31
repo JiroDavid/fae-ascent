@@ -34,11 +34,11 @@ local Bosses: { [string]: Boss } = {
 		roar = 2,
 		fall = 2.8,
 		phases = {
-			{ from = 1, attacks = { "lash", "thorns", "vault", "roots", "coil" }, breath = { 0.6, 0.6 } },
+			{ from = 1, attacks = { "lash", "thorns", "vault", "roots", "coil" }, breath = { 0.36, 0.36 } },
 			{
 				from = 0.5,
 				attacks = { "lash", "fan", "thorns", "vault", "roots", "coil", "thicket" },
-				breath = { 0.35, 0.5 },
+				breath = { 0.21, 0.3 },
 				opens = "thicket",
 			},
 		},
@@ -59,17 +59,17 @@ local Bosses: { [string]: Boss } = {
 		roar = 2.6,
 		fall = 4.5,
 		phases = {
-			{ from = 1, attacks = { "sweep", "pound", "boulder", "stomp" }, breath = { 0.8, 0.6 } },
+			{ from = 1, attacks = { "sweep", "pound", "boulder", "stomp" }, breath = { 0.48, 0.36 } },
 			{
 				from = 0.65,
 				attacks = { "sweep", "pound", "boulder", "stomp", "call", "spines" },
-				breath = { 0.6, 0.6 },
+				breath = { 0.36, 0.36 },
 				opens = "call",
 			},
 			{
 				from = 0.3,
 				attacks = { "sweep", "pound", "hammer", "boulder", "stomp", "call", "spines", "heart" },
-				breath = { 0.4, 0.5 },
+				breath = { 0.24, 0.3 },
 				opens = "heart",
 			},
 		},

@@ -108,7 +108,7 @@ local function tell(id: string, on: Device): ({ TopLine.Cap }?, string)
 		if on == "touch" then
 			return {}, "Tap the red button on the enemy to finish it"
 		end
-		return keys({ "Finishers", "Finisher" }), "It is almost defeated: finish it"
+		return keys({ "Finishers", "Finisher" }), "It is down: finish it"
 	end
 	return nil, ""
 end
