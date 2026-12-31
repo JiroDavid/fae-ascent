@@ -431,8 +431,10 @@ function CombatService.start(_mobs: Folder)
 			return
 		end
 		local gain, further = Combat.chargeGain(id, stage)
-		local scale = Weapon.mastery(character.race, held)
-		local attack = weaponAttack(character)
+		-- the lab's fair fight: any weapon for the look, the damage of the tier the enemy is made for
+		local fair = if Features.Lab then player:GetAttribute("LabAttack") :: number? else nil
+		local scale = if fair then 1 else Weapon.mastery(character.race, held)
+		local attack = fair or weaponAttack(character)
 		local times = lastUsed[player] or {}
 		lastUsed[player] = times
 		local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -601,7 +603,7 @@ function CombatService.start(_mobs: Folder)
 				local kind = if plain then nil else rule.element
 				tell(hitFx, hitAt, player, hitAt, damage, player.UserId, kind, model, crit > 1, react, plain)
 				MobService.hit(model, player, damage, react, source, ender)
-				if Features.Book and not isSkill and not lingering then
+				if Features.Book and not fair and not isSkill and not lingering then
 					require(script.Parent.RelicService).blow(
 						player,
 						character,

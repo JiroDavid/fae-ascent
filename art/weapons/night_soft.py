@@ -147,9 +147,9 @@ def warden_parts(c, W, G):
         mid = (G.STICKS - 1) / 2
         step = G.SPREAD * 2 / (G.STICKS - 1)
 
-        def placed(k, a, y):
+        def placed(a, y):
             ca, sa = math.cos(a), math.sin(a)
-            return lambda x, yy, z: (x * ca + z * sa, y + yy, -x * sa + z * ca)
+            return lambda x, yy, z: (x * ca + (z - G.RIVET) * sa, y + yy, G.RIVET - x * sa + (z - G.RIVET) * ca)
 
         def leaf(at, mat, outline, thick):
             n = len(outline)
@@ -160,42 +160,44 @@ def warden_parts(c, W, G):
 
         for i in range(G.STICKS):
             k = i - mid
-            a = math.radians(k * (step if is_open else .35))
+            outer = i in (0, G.STICKS - 1)
+            a = math.radians((k * step if outer else k * G.LEAF_STEP) if is_open else k * .35)
             y = k * (.02 if is_open else .056)
-            at = placed(k, a, y)
-            if i in (0, G.STICKS - 1):
+            at = placed(a, y)
+            if outer:
                 s = -1 if i == 0 else 1
-                leaf(at, "steel", [(x * s, z) for x, z in ((-.11, -.55), (.11, -.55), (.13, .6), (.11, 1.6), (.3, 2.45), (.2, 2.9),
-                                                          (.0, G.TIP + .15), (-.11, 2.8), (-.11, .6))] if is_open else [(x * s * 1.5, z) for x, z in ((-.11, -.55), (.11, -.55), (.13, .6), (.11, 1.6), (.3, 2.45), (.2, 2.9), (.0, G.TIP + .15), (-.11, 2.8), (-.11, .6))], .11)
+                wide = 1 if is_open else 1.5
+                outline = ((-.11, -.55), (.11, -.55), (.13, .6), (.11, 1.6), (.3, 2.45), (.2, 2.9), (.0, 3.4), (-.11, 2.8), (-.11, .6))
+                leaf(at, "steel", [(x * s * wide, G.guard_z(z) + (.06 if z > 3 else 0)) for x, z in outline], .11)
                 for yy in (-.08, .08):
-                    W.bar(c, part, "root", [at(0, yy, .3), at(.09 * s, yy, 1.1), at(-.02 * s, yy, 1.9), at(.13 * s, yy, 2.55)],
+                    W.bar(c, part, "root", [at(0, yy, .5), at(.09 * s, yy, 1.15), at(-.02 * s, yy, 1.8), at(.13 * s, yy, 2.4)],
                           [.07, .055, .04, .015], 5, 14)
-                for z, long in ((1.55, .34), (2.15, .28)):
+                for z, long in ((1.45, .34), (2.0, .28)):
                     W.thorn(c, part, at(.1 * s, 0, z), tuple(V(at(s, 0, .55)) - V(at(0, 0, 0))), long, .065)
                 continue
-            half = .43 if is_open else .34
-            r0, r1 = 1.4, G.TIP - .12 if is_open else G.TIP + .62 - .12 * abs(k)
-            W.bar(c, part, "root", [at(0, 0, 0), at(.03, 0, .8), at(0, 0, r0 + .25)], [.065, .05, .04], 6, 8)
-            jag = G.feather(r0, r1, half)
-            jag = [(x * (1.14 if j % 2 else .88), z) if 2 < j < len(jag) - 3 and x else (x, z) for j, (x, z) in enumerate(jag)]
+            half = .37 if is_open else .2
+            r0, r1 = 1.12, G.TIP if is_open else G.TIP + .1 - .07 * abs(k)
+            W.bar(c, part, "root", [at(0, 0, G.RIVET - .1), at(.02, 0, .9), at(0, 0, r0 + .3)], [.065, .05, .04], 6, 8)
+            jag = G.quill(r0, r1, half)
+            jag = [(x * (1.1 if j % 2 else .9), z) if 2 < j < len(jag) - 3 and x else (x, z) for j, (x, z) in enumerate(jag)]
             leaf(at, "string", jag, .032)
-            leaf(at, "veil", G.feather(r1 - .85, r1 + .06, half * .8), .048)
+            leaf(at, "veil", G.quill(r0, r1 + .05, half, .55, 8), .048)
             for side in (-1, 1):
                 W.bar(c, part, "root", [at(0, side * .028, r0), at(0, side * .028, r1 - .4)], [.032, .012], 4, 5)
             W.thorn(c, part, at(0, 0, r1), tuple(V(at(0, 0, 1)) - V(at(0, 0, 0))), .2, .045)
         if is_open:
-            for R, mat, rad in ((1.22, "root", .055), (1.47, "bronze", .035)):
-                pts = [(math.sin(math.radians(q)) * R, 0, math.cos(math.radians(q)) * R)
+            for R, mat, rad in ((.62, "root", .055), (.87, "bronze", .035)):
+                pts = [(math.sin(math.radians(q)) * R, 0, G.RIVET + math.cos(math.radians(q)) * R)
                        for q in (lerp(-G.SPREAD, G.SPREAD, j / 12) for j in range(13))]
                 W.bar(c, part, mat, pts, [rad, rad * 1.2, rad], 6, 30)
         else:
-            W.band(c, part, 1.5, .31, .07, "bronze")
+            W.band(c, part, 1.45, .31, .07, "bronze")
         W.spin(c, part, "root", [(.13, -.6), (.17, -.4), (.165, .42), (.12, .52)], 10, squash=1.3)
         W.grip(c, part, -.52, .42, .175, 4, 1.3)
         W.band(c, part, -.57, .22, .07, "bronze")
-        W.spin(c, part, "iron", [(0, -.29), (.19, -.26), (.24, 0), (.19, .26), (0, .29)], 10, (0, 0, .58), (0, 1, 0))
+        W.spin(c, part, "iron", [(0, -.29), (.19, -.26), (.24, 0), (.19, .26), (0, .29)], 10, (0, 0, G.RIVET), (0, 1, 0))
         for yy in (-1, 1):
-            W.bud(c, part, (0, yy * .27, .58), (0, yy, 0), .12)
+            W.bud(c, part, (0, yy * .27, G.RIVET), (0, yy, 0), .12)
         W.spin(c, part, "veil", [(.05, -1.55), (.15, -1.48), (.1, -1.1), (.05, -.82)], 8)
         W.spin(c, part, "wrap", [(.035, -.86), (.035, -.55)], 5)
 

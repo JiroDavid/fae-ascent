@@ -13,10 +13,10 @@ H.PAL["cloth_tide"] = (62, 138, 220)
 
 # ---------------------------------------------------------------- the canopy
 
-APEX, DROP, RADIUS, RIBS, SEGS = 4.78, 1.3, 2.3, 8, 4
+APEX, DROP, RADIUS, RIBS, SEGS = 4.78, 1.3, 2.12, 8, 4
 
 
-def canopy(theta, t, scallop=0.13):
+def canopy(theta, t, scallop=0.2):
     """A point of the open canopy: theta round the shaft, t 0 at the apex and 1 at the rim; ribs at k * 45 degrees."""
     sag = math.sin(math.pi * ((theta / TAU * RIBS) % 1.0))
     r = RADIUS * math.sin(t * 1.36) / math.sin(1.36)
@@ -57,10 +57,10 @@ def slab(grid, normals, thick, loop=False):
     return verts, faces
 
 
-RIM = 0.8
+RIM = 0.76
 
 
-def dome(t0, t1, rows, thick, lift=0.0, scallop=0.13, cols=RIBS * SEGS):
+def dome(t0, t1, rows, thick, lift=0.0, scallop=0.2, cols=RIBS * SEGS):
     ts = [lerp(t0, t1, i / rows) for i in range(rows + 1)]
     grid, ns = [], []
     for t in ts:
@@ -170,7 +170,7 @@ def point(p, tier, base, way, face):
         p.gem("wood_dark", 0.11, 0.1, 8, along(base + way.normalized() * 0.06, way))
     else:
         mat = "metal_forged" if tier == "iron" else "metal_gold"
-        p.prism(mat, leaf_shape(0.46 if tier == "iron" else 0.56, 0.12 if tier == "iron" else 0.15), 0.07,
+        p.prism(mat, leaf_shape(0.58 if tier == "iron" else 0.66, 0.15 if tier == "iron" else 0.18), 0.07,
                 along(base, way, face), dome=0.02)
 
 
@@ -180,7 +180,7 @@ def umbrella_open(tier):
     wood = tier == "wood"
     umbrella_handle(p, tier)
     umbrella_tip(p, tier)
-    scallop = 0.06 if wood else 0.14
+    scallop = 0.12 if wood else 0.22
     # the canopy and its rim band are one skin in two colours, so the band can never cut through the cloth
     p.add("cloth_linen", *dome(0.07, RIM, 5, 0.05, scallop=scallop))
     p.add("wood_dark" if wood else "cloth_red", *dome(RIM, 1.0, 2, 0.05, scallop=scallop))
@@ -189,8 +189,12 @@ def umbrella_open(tier):
         for inside in (False, True):
             p.add("metal_gold", *crescent_patch(math.radians(-112), 0.5, 0.48, 0.02, 0.07 if inside else 0.028, inside))
         p.add("cloth_red", *dome(0.1, 0.24, 2, 0.022, lift=0.018, scallop=scallop))
-    elif tier == "iron":
-        p.add("cloth_red", *dome(0.08, 0.2, 2, 0.022, lift=0.018, scallop=scallop))
+    else:
+        # one crescent off centre, outside and in, so the plain tiers are still this umbrella and no other
+        moon = "wood_dark" if wood else "cloth_red"
+        for inside in (False, True):
+            p.add(moon, *crescent_patch(math.radians(-112), 0.5, 0.52, 0.02, 0.07 if inside else 0.028, inside))
+        p.add(moon, *dome(0.08, 0.2, 2, 0.022, lift=0.018, scallop=scallop))
     ribmat = "wood_haft" if wood else m["fit"]
     rr = 0.055 if wood else 0.035
     for k in range(RIBS):
@@ -284,7 +288,30 @@ def add_cap_gem(p, tier):
 
 STICKS = 9
 SPREAD = 75.0       # degrees either side
-TIP = 3.25
+TIP = 3.0           # the same reach open and shut
+RIVET = 0.5         # every stick turns about this point, in both states
+LEAF_STEP = 19.0    # degrees between the leaves of the open fan
+
+
+def swung(a, y=0.0):
+    """A stick turned `a` radians about the rivet, its layer `y` off the middle plane."""
+    return T(0, y, RIVET) @ roty(a) @ T(0, 0, -RIVET)
+
+
+def guard_z(z):
+    """The guard sticks' heights: from just under the rivet, so no tails cross over the grip, to TIP."""
+    return lerp(0.22, TIP - 0.04, (z + 0.55) / 3.8)
+
+
+def quill(r0, r1, half, u0=0.0, n=14):
+    """A long leaf from r0 to its point at r1, widest near 0.7: neighbours close into one crescent at the top."""
+    def width(u):
+        if u < 0.7:
+            return half * (0.2 + 0.8 * math.sin(u / 0.7 * math.pi / 2) ** 1.4)
+        return half * max(1 - ((u - 0.7) / 0.3) ** 1.7, 0.0) ** 0.8
+    us = [lerp(u0, 1.0, i / n) for i in range(n)]
+    side = [(width(u), lerp(r0, r1, u)) for u in us]
+    return side + [(0.0, r1)] + [(-x, z) for x, z in reversed(side)]
 
 
 def feather(r0, r1, half, blunt=False, n=9):
@@ -309,22 +336,22 @@ def guard_blade(p, tier, M, mirror, closed):
     if tier == "wood":
         out = [(-0.11, -0.5), (0.11, -0.5), (0.14, 0.6), (0.16, 2.2), (0.19, 2.8), (0.13, 3.02), (0.0, 3.08), (-0.13, 3.02),
                (-0.16, 2.6), (-0.11, 0.6)]
-        p.prism("wood_oak", [(x, z) for x, z in out], 0.11, M, bevel=0.12)
-        for z in (1.2, 2.3):
+        p.prism("wood_oak", [(x, guard_z(z)) for x, z in out], 0.11, M, bevel=0.12)
+        for z in (1.3, 2.2):
             p.box("cloth_leather", (0.36, 0.15, 0.1), (0, 0, z), M, bevel=0.02)
         return
     body = [(-0.1, -0.55), (0.1, -0.55), (0.12, 0.6), (0.11, 1.6), (0.2, 2.45), (0.17, 2.85), (0.0, TIP + 0.05), (-0.1, 2.8),
             (-0.1, 0.6)]
     edge = [(0.075, 1.55), (0.11, 1.6), (0.3, 2.42), (0.24, 2.9), (0.015, TIP + 0.12), (0.14, 2.8), (0.14, 2.4)]
     main = "metal_forged" if tier == "iron" else "metal_gold"
-    p.prism(main, [(x * s, z) for x, z in body], 0.1, M, bevel=0.1)
-    p.prism("metal_forgededge" if tier == "iron" else "metal_edge", [(x * s, z) for x, z in edge], 0.055, M, bevel=0.2)
+    p.prism(main, [(x * s, guard_z(z)) for x, z in body], 0.1, M, bevel=0.1)
+    p.prism("metal_forgededge" if tier == "iron" else "metal_edge", [(x * s, guard_z(z)) for x, z in edge], 0.055, M, bevel=0.2)
     for y in (-0.06, 0.06):
         if tier == "fae":
-            p.tube("metal_cream", [M @ V(0, y * 0.9, 0.6), M @ V(0.04 * s, y * 0.9, 2.5)], [0.026, 0.012], 4)
-            p.star("metal_gold", 0.13, 0.045, 4, 0.035, 0.02, M @ T(0.04 * s, y * 0.95, 2.55))
+            p.tube("metal_cream", [M @ V(0, y * 0.9, 0.9), M @ V(0.04 * s, y * 0.9, 2.35)], [0.026, 0.012], 4)
+            p.star("metal_gold", 0.13, 0.045, 4, 0.035, 0.02, M @ T(0.04 * s, y * 0.95, 2.4))
         else:
-            p.tube("metal_forgedful", [M @ V(0, y * 0.85, 0.7), M @ V(0.03 * s, y * 0.85, 2.45)], [0.024, 0.012], 4)
+            p.tube("metal_forgedful", [M @ V(0, y * 0.85, 0.95), M @ V(0.03 * s, y * 0.85, 2.3)], [0.024, 0.012], 4)
 
 
 def fan(tier, is_open):
@@ -335,58 +362,52 @@ def fan(tier, is_open):
     step = SPREAD * 2 / (STICKS - 1)
     for i in range(STICKS):
         k = i - mid
-        a = math.radians(k * step) if is_open else math.radians(k * 0.35)
+        outer = i in (0, STICKS - 1)
+        a = math.radians((k * step if outer else k * LEAF_STEP) if is_open else k * 0.35)
         # every stick a layer of its own: what overlaps never shares a plane
         y = k * 0.018 if is_open else k * 0.056
-        M = T(0, y, 0) @ roty(a)
-        if i in (0, STICKS - 1):
+        M = swung(a, y)
+        if outer:
             sign = -1 if i == 0 else 1
             # folded, the blades show their whole width: broader, so the shut fan reads at a distance
-            guard_blade(p, tier, T(0, y * (1 if is_open else 1.18), 0) @ roty(a) @ Matrix.Diagonal((1 if is_open else 1.5, 1, 1, 1)), sign, not is_open)
+            guard_blade(p, tier, swung(a, y * (1 if is_open else 1.18)) @ Matrix.Diagonal((1 if is_open else 1.5, 1, 1, 1)), sign, not is_open)
             continue
-        half = (0.43 if not wood else 0.45) if is_open else 0.34
-        # folded, the leaves stand out past the blades as a bud
-        r0, r1 = 1.4, TIP - 0.2 if is_open else TIP + 0.62 - 0.12 * abs(k)
+        half = 0.37 if is_open else 0.2
+        r0, r1 = 1.12, TIP if is_open else TIP + 0.1 - 0.07 * abs(k)
         rib = "wood_haft" if wood else m["fit"]
-        p.tube(rib, [M @ V(0, 0, 0.0), M @ V(0, 0, r0 + 0.25)], [0.062 if wood else 0.045, 0.042 if wood else 0.032], 5)
-        cloth = "cloth_linen"
-        p.prism(cloth, feather(r0, r1, half, wood), 0.03, M)
-        if wood:
-            # the training fan: the end of each leaf dipped red
-            p.prism("cloth_red", [(x * 0.99, z) for x, z in feather(r1 - 0.42, r1 + 0.02, half * 0.86, True)], 0.044, M)
-        else:
-            # the rose end of each leaf, a pale vein through the pink, and the rib running up it
-            tip = [(x * 0.99, z) for x, z in feather(r1 - 0.85, r1 + 0.035, half * 0.8)]
-            p.prism("cloth_rose", tip, 0.044, M)
+        p.tube(rib, [M @ V(0, 0, RIVET - 0.1), M @ V(0, 0, r0 + 0.3)], [0.062 if wood else 0.045, 0.042 if wood else 0.032], 5)
+        p.prism("cloth_linen", quill(r0, r1, half), 0.03, M)
+        # the outer third of each leaf dyed: red on the training fan, rose above it
+        p.prism("cloth_red" if wood else "cloth_rose", [(x * 0.985, z) for x, z in quill(r0, r1 + 0.02, half, 0.6, 8)], 0.044, M)
+        if not wood:
             vein = "metal_gold" if tier == "fae" else "metal_iron"
             for s in (-1, 1) if is_open else ():
-                p.tube(vein, [M @ V(0, s * 0.026, r0), M @ V(0, s * 0.026, r1 - 0.35)], [0.024, 0.01], 4)
+                p.tube(vein, [M @ V(0, s * 0.026, r0), M @ V(0, s * 0.026, r1 - 0.4)], [0.024, 0.01], 4)
             if tier == "fae":
-                p.gem("metal_gold", 0.075, 0.07, 6, M @ T(0, 0, r1 + 0.05))
-    # harp bands: cords that cross the open ribs
+                p.gem("metal_gold", 0.075, 0.07, 6, M @ T(0, 0, r1 + 0.04))
+    # harp bands: cords that cross the open ribs under the leaves
     if is_open:
-        for R, mat, rad in ((1.22, "cloth_cord" if wood else m["trim"], 0.03), (1.46, "cloth_red", 0.04)):
-            pts = [V(math.sin(math.radians(q)) * R, 0, math.cos(math.radians(q)) * R)
-                   for q in (lerp(-SPREAD, SPREAD, j / 32) for j in range(25))]
+        for R, mat, rad in ((0.62, "cloth_cord" if wood else m["trim"], 0.03), (0.86, "cloth_red", 0.04)):
+            pts = [V(math.sin(math.radians(q)) * R, 0, RIVET + math.cos(math.radians(q)) * R)
+                   for q in (lerp(-SPREAD, SPREAD, j / 24) for j in range(25))]
             p.tube(mat, pts, [rad] * len(pts), 4)
     else:
-        for z in (1.5,):
-            p.torus("cloth_red", 0.3, 0.04, 20, 5, T(0, 0, z))
+        p.torus("cloth_red", 0.3, 0.04, 20, 5, T(0, 0, 1.45))
     # the handle and the rivet: identical in both states
     p.lathe(m["core"], [(0.13, -0.6), (0.155, -0.5), (0.155, 0.42), (0.12, 0.5)], 10, squash=1.45)
     H.grip(p, tier, -0.52, 0.42, 0.165, 3, squash=1.4)
     H.collar(p, m["fit"], -0.56, 0.2, 0.06)
     d = 0.27 if is_open else 0.36
     disc = [(0.0, -d), (0.17, -d + 0.02), (0.21, 0.0), (0.17, d - 0.02), (0.0, d)]
-    p.lathe(m["fit"], disc, 12, T(0, 0, 0.58) @ rotx(math.pi / 2))
+    p.lathe(m["fit"], disc, 12, T(0, 0, RIVET) @ rotx(math.pi / 2))
     for y, a in ((-1, math.pi / 2), (1, -math.pi / 2)):
         if tier == "fae":
-            p.star("metal_gold", 0.34, 0.11, 4, 0.04, 0.03, T(0, y * d, 0.58))
-            p.gem("Glow", 0.085, 0.06, 6, T(0, y * (d + 0.06), 0.58) @ rotx(a))
+            p.star("metal_gold", 0.34, 0.11, 4, 0.04, 0.03, T(0, y * d, RIVET))
+            p.gem("Glow", 0.085, 0.06, 6, T(0, y * (d + 0.06), RIVET) @ rotx(a))
         elif tier == "iron":
-            p.gem("metal_iron", 0.1, 0.07, 8, T(0, y * (d + 0.015), 0.58) @ rotx(a))
+            p.gem("metal_iron", 0.1, 0.07, 8, T(0, y * (d + 0.015), RIVET) @ rotx(a))
         else:
-            p.gem("wood_oak", 0.1, 0.08, 8, T(0, y * (d + 0.015), 0.58) @ rotx(a))
+            p.gem("wood_oak", 0.1, 0.08, 8, T(0, y * (d + 0.015), RIVET) @ rotx(a))
     p.torus(m["fit"], 0.11, 0.035, 14, 5, T(0, 0, -0.7) @ rotx(math.pi / 2))
     tassel(p, (0, 0, -0.8), "cloth_red" if wood else "cloth_rose", 0.6 if wood else 0.8)
     return p

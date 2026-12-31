@@ -27,6 +27,8 @@ export type Entry = {
 	travel: { { number } }?,
 	attacker: any,
 	victim: { VictimKey },
+	-- a boss finisher by weapon kit (Data/FinisherKits, Rules/FinisherShot.Kit). Entries of a race have none
+	kit: any?,
 }
 
 -- the guard of the weapon, held. Only seen when the clip file of a race is missing
@@ -5375,6 +5377,44 @@ for race, keep in Finisher.QUICK do
 			entry.beats.keep = keep
 		end
 	end
+end
+
+-- boss finishers by weapon kit, two versions and three sizes each (docs/combat/FINISH_GUIDE.md). A kit that is here goes
+-- before the race's entry, for every race that holds the weapon
+FinisherMoves.kits = {
+	greatsword = require("./FinisherKits/greatsword"),
+} :: { [string]: { [string]: { [string]: any } } }
+
+-- a boss under this is met face to face, under Finisher.GIANT it is a big one
+FinisherMoves.PERSON = 9
+-- health at which a boss is beaten and waits for the last one (MobService leaves it 1)
+FinisherMoves.BEATEN = 1.5
+
+function FinisherMoves.size(height: number): string
+	return if height >= Finisher.GIANT then "giant" elseif height >= FinisherMoves.PERSON then "big" else "person"
+end
+
+-- weapon: the player's WeaponType. health: of the boss. nil when this kit has none, then get() is the one
+function FinisherMoves.pick(weapon: string?, height: number, health: number): (Entry?, string)
+	local kit = FinisherMoves.kits[weapon or ""]
+	local version = if health <= FinisherMoves.BEATEN then "kill" else "break"
+	local size = FinisherMoves.size(height)
+	local found = kit and kit[version] and kit[version][size]
+	if not found then
+		return nil, `{version} {size}`
+	end
+	local beats = found.beats :: Finisher.Beats
+	return {
+		beats = beats,
+		-- only for the server's check of the floor and the walls, the mark itself comes from the wound
+		gap = 6,
+		made = "vaelith",
+		both = true,
+		attacker = still(beats.length),
+		victim = { { t = 0, at = { 0, 0, 0 }, turn = { 0, 0, 0 } }, { t = beats.length } },
+		kit = found,
+	},
+		`{version} {size}`
 end
 
 function FinisherMoves.get(race: string?, height: number, boss: boolean?): (Entry?, string)

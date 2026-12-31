@@ -15,9 +15,13 @@ local KitIndex = require(Shared.Data.KitIndex)
 local Races = require(Shared.Data.Races)
 local Skills = require(Shared.Data.Skills)
 local Net = require(Shared.Net)
+local Loadout = require(Shared.Rules.Loadout)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+
+-- every key at every level, as on the server
+Loadout.everything = true
 
 local player = Players.LocalPlayer
 local weaponEvent = Net.event("LabWeapon")
@@ -27,6 +31,7 @@ local clockEvent = Net.event("LabClock")
 local raceEvent = Net.event("LabRace")
 local speedEvent = Net.event("LabSpeed")
 local freeEvent = Net.event("LabFree")
+local fairEvent = Net.event("LabFair")
 local performEvent = Net.event("LabPerform")
 local travelEvent = Net.event("LabTravel")
 
@@ -324,15 +329,46 @@ end
 local freeChip = chip("free", "Free casting", SLATE, 30, function()
 	freeEvent:FireServer(player:GetAttribute("LabFree") ~= true)
 end)
+local fairChip = chip("fair", "Fair fight", SLATE, 31, function()
+	fairEvent:FireServer(player:GetAttribute("LabFair") ~= true)
+end)
+-- the weapons no race button puts in the hand
+for i, entry in
+	{
+		{ "iron_light_greatsword", "Light GS" },
+		{ "iron_dual_blades", "Dual blades" },
+		{ "iron_spear", "Spear" },
+	}
+do
+	chip(`hold_{entry[1]}`, entry[2], SLATE, 31 + i, function()
+		weaponEvent:FireServer(entry[1], "iron")
+	end)
+end
+local tries = Theme.make("TextLabel", {
+	Name = "Tries",
+	Text = "",
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	TextColor3 = Color3.new(1, 1, 1),
+	TextStrokeTransparency = 0.4,
+	BackgroundTransparency = 1,
+	LayoutOrder = 40,
+	Size = UDim2.fromOffset(92, 20),
+}, strip)
 local function light()
 	local now = (workspace:GetAttribute("LabSpeed") :: number?) or 1
 	for speed, b in speeds do
 		b.BackgroundColor3 = if math.abs(speed - now) < 1e-3 then ON else SLATE
 	end
 	freeChip.BackgroundColor3 = if player:GetAttribute("LabFree") == true then ON else SLATE
+	fairChip.BackgroundColor3 = if player:GetAttribute("LabFair") == true then ON else SLATE
+	local go = player:GetAttribute("LabTries") :: number?
+	tries.Text = if go then `Try {go}` else ""
 end
 workspace:GetAttributeChangedSignal("LabSpeed"):Connect(light)
 player:GetAttributeChangedSignal("LabFree"):Connect(light)
+player:GetAttributeChangedSignal("LabFair"):Connect(light)
+player:GetAttributeChangedSignal("LabTries"):Connect(light)
 light()
 
 local opener = Theme.make("ScreenGui", { Name = "LabButton", ResetOnSpawn = false, DisplayOrder = 3 }, gui.Parent)

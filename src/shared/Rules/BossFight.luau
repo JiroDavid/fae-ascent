@@ -463,6 +463,8 @@ end
 BossFight.CHIP = 0.5
 -- share of his health that comes back every second while somebody is in a boss fight
 BossFight.MEND = 0.005
+-- a second wind: when the boss changes phase, everybody still standing gets this share of his health back
+BossFight.WIND = 0.35
 
 function BossFight.guarded(
 	answers: string,

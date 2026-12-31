@@ -183,7 +183,7 @@ return {
 		},
 		cindren_q = {
 			name = "Ember Cleave",
-			about = "A wide greatsword sweep that sets everything in front of you burning.",
+			about = "Lunge low and reap with one arm. Everything in front of you is set burning.",
 			clip = "q",
 			multiplier = 1.9,
 			cooldown = 5,
@@ -202,7 +202,7 @@ return {
 			form = "sweep",
 			timeline = {
 				{ at = "start", fx = "stoke" },
-				{ at = "trail_on", pitch = 0.8, push = 22, sound = "whoosh", trail = true, volume = 0.75 },
+				{ at = "trail_on", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",
 					fov = 3,
@@ -219,7 +219,7 @@ return {
 		},
 		cindren_e = {
 			name = "Furnace Road",
-			about = "A line of eruptions races ahead. The heat melts armour: foes take 20% more damage for 6 seconds.",
+			about = "Run with the point ploughing the ground, then flick a line of eruptions ahead. The heat melts armour: foes take 20% more damage for 6 seconds.",
 			clip = "e",
 			multiplier = 4.7,
 			cooldown = 14,
@@ -239,16 +239,9 @@ return {
 			form = "spikes",
 			timeline = {
 				{ at = "windup", fx = "stoke" },
-				{
-					at = "scrape",
-					pitch = 0.5,
-					shake = 0.15,
-					sound = "whoosh",
-					trail = true,
-					volume = 0.5,
-				},
-				{ at = "step", push = 18 },
-				{ at = "hit1", fx = "plough", offset = 0.02 },
+				-- the drag: sparks and a glowing groove while the point is on the ground
+				{ at = 0.17, fx = "plough", pitch = 0.5, shake = 0.15, sound = "whoosh", trail = true, volume = 0.5 },
+				{ at = 0.45, fx = "plough" },
 				{ at = "hit1", offset = -0.06, pitch = 0.8, sound = "whoosh" },
 				{
 					at = "hit1",
@@ -306,7 +299,7 @@ return {
 		},
 		cindren_c = {
 			name = "Cinderfall",
-			about = "Leap up and bring the greatsword down in a burst of molten runes. Whoever stands under it is stunned for 1 second.",
+			about = "Leap up and drive the point of the greatsword into the ground in a burst of molten runes. Whoever stands near it is stunned for 1 second.",
 			clip = "c",
 			multiplier = 4.6,
 			cooldown = 12,
@@ -346,7 +339,7 @@ return {
 		},
 		cindren_x = {
 			name = "Falling Sun",
-			about = "Call a burning sun out of the sky. Its crater burns for 6 seconds and the blaze fills you: you hit 25% harder for 12 seconds.",
+			about = "Spin up into the air, call a burning sun and cut it down. Its crater burns for 6 seconds and the blaze fills you: you hit 25% harder for 12 seconds.",
 			clip = "x",
 			ultimate = true,
 			multiplier = 6.786,

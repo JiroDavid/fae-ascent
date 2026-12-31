@@ -748,4 +748,220 @@ function FinisherShot.list(scene: Scene, aspect: number, way: number, crowd: boo
 	return best
 end
 
+---------------------------------------------------------------- boss finishers by weapon kit (docs/combat/FINISH_GUIDE.md)
+-- The clip of the attacker is the same for every boss. It says where the wound is and where the blade takes it, and the
+-- boss is drawn so that the wound is there: leaned and lifted to the height of the blade, then carried along with it.
+-- All in the space of the pair. The attacker stands at his mark and looks along +z
+
+type Row = { [string]: number }
+export type Kit = {
+	clip: string,
+	-- the wound at the blow, in the space of the attacker's root (3 above his floor)
+	wound: Point,
+	-- where the wound goes from there while the blade is in it, the turn the boss has then, and after the release
+	lock: { Row },
+	held: { Row },
+	freed: { Row },
+	camera: { any },
+	events: { any },
+}
+export type Plan = { lean: number, rise: number, mark: Point, wound: Point }
+
+-- a boss leans at most so far back or towards him, is lifted so far and sunk at most this share of its height
+FinisherShot.LEAN = { -12, 38 }
+FinisherShot.LIFT, FinisherShot.SINK = 3, 0.3
+-- what a blade may go into, the best first
+local SOFT = { "Heart", "UpperTorso", "Chest", "Torso", "Top", "Spine", "Body", "Bell", "Head", "Neck", "LowerTorso" }
+FinisherShot.SOFT = SOFT
+
+local function eased(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function turn(q: Frame, p: Point): Point
+	local out = mul({ 0, 0, 0, q[4], q[5], q[6], q[7] }, { p[1], p[2], p[3], 0, 0, 0, 1 })
+	return { out[1], out[2], out[3] }
+end
+
+-- where the skin of a box is on the side toward looks to, as seen from its middle
+function FinisherShot.surface(cf: Frame, size: Point, toward: Point): Point
+	local d = turn({ 0, 0, 0, -cf[4], -cf[5], -cf[6], cf[7] }, toward)
+	local far = math.huge
+	for i = 1, 3 do
+		if math.abs(d[i]) > 1e-4 then
+			far = math.min(far, size[i] / 2 / math.abs(d[i]))
+		end
+	end
+	local p = turn(cf, { d[1] * far, d[2] * far, d[3] * far })
+	return { cf[1] + p[1], cf[2] + p[2], cf[3] + p[3] }
+end
+
+-- the boss as it is drawn, its wound at p (from its foot, -z towards the attacker): how it leans and where he stands
+function FinisherShot.plan(kit: Kit, p: Point, height: number): Plan
+	local high, far = p[2], -p[3]
+	local want = kit.wound[2] + 3
+	local lean, off = 0, math.huge
+	for degrees = FinisherShot.LEAN[1], FinisherShot.LEAN[2] do
+		local a = math.rad(degrees)
+		local miss = math.abs(high * math.cos(a) - far * math.sin(a) - want) + math.abs(degrees) * 0.004
+		if miss < off then
+			lean, off = degrees, miss
+		end
+	end
+	local a = math.rad(lean)
+	local y = high * math.cos(a) - far * math.sin(a)
+	local rise = math.clamp(want - y, -FinisherShot.SINK * height, FinisherShot.LIFT)
+	local wound = { p[1], y + rise, -(high * math.sin(a) + far * math.cos(a)) }
+	return { lean = lean, rise = rise, wound = wound, mark = { p[1] + kit.wound[1], 0, wound[3] + kit.wound[3] } }
+end
+
+-- which part of a boss he goes for: parts by name as they are drawn, seen from its foot
+function FinisherShot.wound(
+	kit: Kit,
+	parts: { [string]: { cf: Frame, size: Point } },
+	height: number
+): (string?, Point?, Plan?)
+	local best: string?, point: Point?, plan: Plan?, least = nil, nil, nil, math.huge
+	for rank, name in SOFT do
+		local part = parts[name]
+		if part then
+			local p = FinisherShot.surface(part.cf, part.size, { 0, 0, -1 })
+			local made = FinisherShot.plan(kit, p, height)
+			local score = math.abs(made.wound[2] - kit.wound[2] - 3) + rank * 0.15
+			if score < least then
+				best, point, plan, least = name, p, made, score
+			end
+		end
+	end
+	return best, point, plan
+end
+
+local function sampled(rows: { Row }, t: number, field: string): number
+	local a = rows[1]
+	if not a then
+		return 0
+	elseif t <= a.t then
+		return a[field]
+	end
+	for i = 2, #rows do
+		local b = rows[i]
+		if t < b.t then
+			return a[field] + (b[field] - a[field]) * eased((t - a.t) / (b.t - a.t))
+		end
+		a = b
+	end
+	return a[field]
+end
+
+local function faced(lean: number, yaw: number, roll: number): Frame
+	return mul(mul(turned(0, yaw, 0), turned(-lean, 0, 0)), turned(0, 0, roll))
+end
+
+-- the straight offset of the wound while the blade has it
+local function carried(kit: Kit, t: number): Point
+	return { -sampled(kit.lock, t, "x"), sampled(kit.lock, t, "y"), -sampled(kit.lock, t, "z") }
+end
+
+export type Struck = { at: Point, lean: number, yaw: number, roll: number, head: number, chest: number }
+
+local function held(kit: Kit, plan: Plan, beats: Finisher.Beats, p: Point, t: number): Struck
+	local x = eased(t / beats.contact)
+	local at = math.max(t, beats.contact)
+	local lean = plan.lean * x + sampled(kit.held, at, "lean")
+	local yaw, roll = sampled(kit.held, at, "yaw"), sampled(kit.held, at, "roll")
+	local q = faced(lean, yaw, roll)
+	local r = turn(q, p)
+	local d = if t > beats.contact then carried(kit, t) else { 0, 0, 0 }
+	return {
+		at = {
+			(plan.wound[1] + d[1] - r[1]) * x,
+			(plan.wound[2] + d[2] - r[2]) * x,
+			(plan.wound[3] + d[3] - r[3]) * x,
+		},
+		lean = lean,
+		yaw = yaw,
+		roll = roll,
+		head = sampled(kit.held, at, "head"),
+		chest = sampled(kit.held, at, "chest"),
+	}
+end
+
+-- the boss at a moment. p: its wound from its foot as it is drawn now (the same all along unless its own pose moves).
+-- Gives where its foot is, how it is turned (a frame), and what head and chest add to their joints, in degrees
+function FinisherShot.struck(
+	kit: Kit,
+	plan: Plan,
+	beats: Finisher.Beats,
+	p: Point,
+	t: number
+): (Frame, number, number)
+	local now = held(kit, plan, beats, p, math.min(t, beats.hold))
+	if t > beats.hold and kit.freed[1] then
+		local from = now.at
+		local rows: { Row } = {
+			{
+				t = beats.hold,
+				x = from[1],
+				y = from[2],
+				z = from[3],
+				lean = now.lean,
+				yaw = now.yaw,
+				roll = now.roll,
+				head = now.head,
+				chest = now.chest,
+			},
+		}
+		for _, key in kit.freed do
+			local row = table.clone(key)
+			-- home: how much of the way it was dragged it has given up again
+			row.x = key.x + from[1] * (1 - key.home)
+			row.z = key.z + from[3] * (1 - key.home)
+			table.insert(rows, row)
+		end
+		now = {
+			at = { sampled(rows, t, "x"), sampled(rows, t, "y"), sampled(rows, t, "z") },
+			lean = sampled(rows, t, "lean"),
+			yaw = sampled(rows, t, "yaw"),
+			roll = sampled(rows, t, "roll"),
+			head = sampled(rows, t, "head"),
+			chest = sampled(rows, t, "chest"),
+		}
+	end
+	local q = faced(now.lean, now.yaw, now.roll)
+	return { now.at[1], now.at[2], now.at[3], q[4], q[5], q[6], q[7] }, now.head, now.chest
+end
+
+-- a place in the space of the attacker's root, in that of the pair
+function FinisherShot.from(plan: Plan, p: Point): Point
+	return { plan.mark[1] - p[1], p[2] + 3, plan.mark[3] - p[3] }
+end
+
+-- the lens of the clip at a moment. side: 1 for his right, -1 mirrored. wide: times as far off, for a big boss
+function FinisherShot.lens(kit: Kit, plan: Plan, t: number, side: number, wide: number): Shot
+	local keys = kit.camera
+	local a, b = keys[1], keys[1]
+	for i = 1, #keys do
+		a, b = keys[i], keys[i + 1] or keys[i]
+		if t < b.t then
+			break
+		end
+	end
+	local x = if b.cut or b.t <= a.t then (if t >= b.t then 1 else 0) else eased((t - a.t) / (b.t - a.t))
+	local from, look = {}, {}
+	for i = 1, 3 do
+		look[i] = a.look[i] + (b.look[i] - a.look[i]) * x
+		from[i] = look[i] + (a.from[i] + (b.from[i] - a.from[i]) * x - look[i]) * wide
+	end
+	from[1], look[1] = from[1] * side, look[1] * side
+	local eye = FinisherShot.from(plan, from)
+	eye[2] = math.max(eye[2], LOW)
+	return { from = eye, look = FinisherShot.from(plan, look) }
+end
+
+-- how much further off the lens is for a tall boss
+function FinisherShot.wide(height: number): number
+	return math.clamp((height / 8) ^ 0.6, 1, 1.9)
+end
+
 return FinisherShot

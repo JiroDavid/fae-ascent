@@ -20,12 +20,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import beasts
 import body6 as B
+import flow6
 import clip as C
 import clip6
 import heavy6
 import pairlib as P
 import pairs
 import rigmath as R
+from flow6 import Flow
 from heavy6 import Heavy, least_roll, smooth, way
 from rigmath import add, sub, mul, move, size, unit
 
@@ -259,3 +261,56 @@ def report(d):
 
 def host(race, size_, kind=""):
     return pairs.load(f"{race}:{size_}" + (f":{kind}" if kind else ""))[0][0]
+
+
+# ---------------------------------------------------------------- boss finishers by weapon kit (docs/combat/FINISH_GUIDE.md)
+# A Cut is the attacker alone. Where the boss is drawn is worked out in the game from the path of the wound (lock), so one
+# clip fits every boss: client/Finishers and Rules/FinisherShot.
+flow6.FEEL["cut"] = dict(lead=(3, 1.5), lag=(-1, -2), over=dict(yaw=0, arm=0, blade=0, y=0.1), back=0.5, strike=6,
+                         creep=0.0)
+# frames of 60
+BEATS = ("meet", "contact", "hold", "cut", "free", "length")
+
+
+class Cut(Flow):
+    def __init__(self, kit, version, size, weapon, home, tip, beats, parts=(0.4, 0.6)):
+        """kit: the weapon type, version "break" or "kill", size "person", "big" or "giant". tip: studs from the fist to
+        the point. beats: frames by name. hold is the frame the weapon starts to leave the body, cut the second blow."""
+        super().__init__(f"finishcut_{kit}_{version}_{size}", weapon, beats["length"], home, feel="cut", free=False)
+        self.kit, self.version, self.size, self.tip, self.beats, self.parts = kit, version, size, tip, beats, parts
+        # frame: studs of blade inside the body
+        self.depth = []
+        # frame: turn of the boss while the blade has it (lean: its top towards the attacker), head and chest joints
+        self.boss_held = []
+        # after the release: frame, at (x, z beside where it was let go, y above standing), turn, home (0..1 back to where
+        # it knelt)
+        self.boss_free = []
+        # frame, from, look in the space of the attacker's root; cut: the picture jumps here instead of travelling
+        self.camera = []
+        self.events = []
+        for n in BEATS:
+            self.mark(n, beats[n])
+
+    def held(self, frame, lean=0, yaw=0, roll=0, head=0, chest=0):
+        self.boss_held.append((frame, dict(lean=lean, yaw=yaw, roll=roll, head=head, chest=chest)))
+
+    def freed(self, frame, at=(0, 0, 0), lean=0, yaw=0, roll=0, head=0, chest=0, home=0):
+        self.boss_free.append((frame, dict(x=at[0], y=at[1], z=at[2], lean=lean, yaw=yaw, roll=roll, head=head,
+                                           chest=chest, home=home)))
+
+    def lens(self, frame, at, look, cut=False):
+        self.camera.append((frame, at, look, cut))
+
+    def event(self, frame, what):
+        self.events.append((frame, what))
+
+    def point(self, f):
+        """Where in the body the blade says the wound is at a frame, seen from the root."""
+        return self.frames()[f]["RW"].point((0, 0, -(self.tip - smooth(self.depth, f))))
+
+    def lock(self, step=2):
+        """[(frame, offset of the wound from where it was at contact)] while the blade has it."""
+        a, z = self.beats["contact"], self.beats["hold"]
+        base = self.point(a)
+        frames = sorted({*range(a, z + 1, step), z})
+        return base, [(f, sub(self.point(f), base)) for f in frames]

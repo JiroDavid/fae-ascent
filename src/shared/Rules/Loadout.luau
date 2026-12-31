@@ -18,9 +18,12 @@ function Loadout.kit(race: string?, weaponId: string): KitIndex.Kit?
 	return if item then KitIndex.get(KitIndex.name(race, item.weaponType)) else nil
 end
 
--- without a level everything is open, that is how the lab asks
+-- the lab turns this on: every key works whatever the level
+Loadout.everything = false
+
+-- without a level everything is open
 function Loadout.open(slot: string, level: number?): boolean
-	return level == nil or level >= (Loadout.UNLOCK[slot] or math.huge)
+	return Loadout.everything or level == nil or level >= (Loadout.UNLOCK[slot] or math.huge)
 end
 
 -- the keys of a kit that opened on the way from one level to another

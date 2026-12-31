@@ -23,8 +23,8 @@ sys.dont_write_bytecode = True
 
 # name -> (grip points in kit z: right hand, then where the second hand goes), (tip in kit x, z)
 POINTS = {
-    "katana": dict(grip=[0.0, -0.55], tip=(-0.4, 4.4)),
-    "katana_sheath": dict(grip=[0.0], tip=(-0.4, 4.62), mouth=0.74),
+    "katana": dict(grip=[0.0, -0.55], tip=(-0.59, 5.2)),
+    "katana_sheath": dict(grip=[0.0], tip=(-0.59, 5.36), mouth=0.74),
     "dual_blades": dict(grip=[0.0], tip=(-0.1, 4.2)),
     "dual_blades_off": dict(grip=[0.0], tip=(0.1, 4.2)),
     "spear": dict(grip=[0.0, 1.95], tip=(0.0, 5.5)),
@@ -105,14 +105,15 @@ def bound(p, z0, z1, r, core, band, n):
 
 # ============================================================================== katana
 
-KAT_Z0, KAT_TIP = 0.72, 4.4
-KAT_HALF = 0.222
+KAT_Z0, KAT_TIP = 0.72, 5.2
+KAT_HALF = 0.15
+KAT_POINT = 0.925       # where the small point starts, along the blade
 
 
 def kat_bend(z):
     """How far the katana leans to its spine at this height (kit x, negative)."""
     u = min(max((z - KAT_Z0) / (KAT_TIP - KAT_Z0), 0), 1.06)
-    return -0.40 * u ** 1.7
+    return -0.50 * u ** 2
 
 
 def katana(tier):
@@ -120,47 +121,46 @@ def katana(tier):
     p = Piece(f"HW_katana_{tier}")
     m = H["MATS"][tier]
     L = KAT_TIP - KAT_Z0
-    half = KAT_HALF + (0.02 if tier == "wood" else 0)
+    half = KAT_HALF + (0.015 if tier == "wood" else 0)
 
     def w(u):
-        base = interp([(0, half), (0.55, half * 0.9), (0.8, half * 1.02), (0.86, half), (1.0, 0.0)], u)
-        if u > 0.86:
-            base = half * (1 - ((u - 0.86) / 0.14) ** 1.7) ** 0.8
-        return base
+        if u <= KAT_POINT:
+            return interp([(0, half), (0.6, half * 0.9), (KAT_POINT, half * 0.86)], u)
+        return half * 0.86 * max(1 - ((u - KAT_POINT) / (1 - KAT_POINT)) ** 1.8, 0.0) ** 0.8
 
     def cx(u):
         z = KAT_Z0 + L * u
         # the point sits towards the spine: the edge sweeps up to meet it
-        return kat_bend(z) - (max(half - w(u), 0) * 0.55 if u > 0.86 else 0)
+        return kat_bend(z) - (max(half * 0.86 - w(u), 0) * 0.7 if u > KAT_POINT else 0)
     if tier == "wood":
-        p.blade(L, w, lambda u: 0.085 - 0.015 * u, z0=KAT_Z0, n=26, e=0.2, single=True, flat=m["flat"],
+        p.blade(L, w, lambda u: 0.072 - 0.016 * u, z0=KAT_Z0, n=56, e=0.2, single=True, flat=m["flat"],
                 edge="wood_haft", ful="wood_dark", cx=cx)
         for z in (1.02, 1.24):
             p.box("cloth_linen", (half * 2.14, 0.2, 0.11), (kat_bend(z), 0, z), bevel=0.02)
     else:
-        p.blade(L, w, lambda u: 0.062 - 0.022 * u, z0=KAT_Z0, n=40, e=0.42 if tier == "iron" else 0.46, single=True,
+        p.blade(L, w, lambda u: 0.056 - 0.02 * u, z0=KAT_Z0, n=64, e=0.42 if tier == "iron" else 0.46, single=True,
                 flat=m["flat"], edge=m["edge"], ful=m["ful"], cx=cx,
-                fuller=lambda u: (0.05, 0.02) if 0.04 < u < 0.7 else None)
+                fuller=lambda u: (0.034, 0.018) if 0.04 < u < 0.7 else None)
     # habaki, the collar that seats the blade
     hab = {"wood": "cloth_leather", "iron": "metal_iron", "fae": "metal_gold"}[tier]
-    p.box(hab, (half * 2.16, 0.21 if tier == "wood" else 0.16, 0.2), (0, 0, KAT_Z0 + 0.06), bevel=0.035, seg=2)
+    p.box(hab, (half * 2.3, 0.19 if tier == "wood" else 0.15, 0.2), (0, 0, KAT_Z0 + 0.06), bevel=0.035, seg=2)
     # the guard: a moon ring with a crescent left standing inside it
     gz = 0.66
     if tier == "wood":
-        p.lathe(m["fit"], [(0.0, gz - 0.07), (0.34, gz - 0.07), (0.39, gz - 0.02), (0.39, gz + 0.03), (0.33, gz + 0.07), (0.0, gz + 0.07)], 12)
+        p.lathe(m["fit"], [(0.0, gz - 0.06), (0.26, gz - 0.06), (0.3, gz - 0.02), (0.3, gz + 0.03), (0.25, gz + 0.06), (0.0, gz + 0.06)], 12)
         for a in (0.5, 2.6, 3.7, 5.8):
-            p.lathe("metal_iron", [(0.0, -0.09), (0.04, -0.08), (0.04, 0.08), (0.0, 0.09)], 6, T(math.cos(a) * 0.26, math.sin(a) * 0.26, gz))
+            p.lathe("metal_iron", [(0.0, -0.09), (0.04, -0.08), (0.04, 0.08), (0.0, 0.09)], 6, T(math.cos(a) * 0.2, math.sin(a) * 0.2, gz))
     else:
         metal = m["fit"]
-        p.torus(metal, 0.39, 0.055, 32, 8, T(0, 0, gz))
-        arc(p, metal, (-0.05, 0, gz), 0.235, math.radians(50), math.radians(310), belly(0.24), lambda u: 0.085, plane="xy")
+        p.torus(metal, 0.3, 0.046, 32, 8, T(0, 0, gz))
+        arc(p, metal, (-0.04, 0, gz), 0.18, math.radians(50), math.radians(310), belly(0.18), lambda u: 0.085, plane="xy")
         p.lathe(metal, [(0.0, gz - 0.07), (0.13, gz - 0.065), (0.13, gz + 0.065), (0.0, gz + 0.07)], 14)
-        p.box(metal, (0.34, 0.1, 0.085), (0.24, 0, gz), bevel=0.02)
+        p.box(metal, (0.26, 0.1, 0.085), (0.18, 0, gz), bevel=0.02)
         if tier == "fae":
-            p.torus("metal_cream", 0.39, 0.022, 32, 6, T(0, 0, gz + 0.052))
+            p.torus("metal_cream", 0.3, 0.02, 32, 6, T(0, 0, gz + 0.052))
             for a in range(4):
                 an = a * TAU / 4 + TAU / 8
-                p.star("metal_gold", 0.1, 0.035, 4, 0.05, 0.02, T(math.cos(an) * 0.43, math.sin(an) * 0.43, gz) @ rotx(math.pi / 2))
+                p.star("metal_gold", 0.1, 0.035, 4, 0.05, 0.02, T(math.cos(an) * 0.33, math.sin(an) * 0.33, gz) @ rotx(math.pi / 2))
     # grip: fuchi, dark wrap, kashira
     z0, z1 = -0.8, 0.58
     r = 0.122
@@ -200,10 +200,10 @@ def katana_sheath(tier):
     p = Piece(f"HW_katana_sheath_{tier}")
     body = {"wood": "wood_dark", "iron": "paint_shade", "fae": "paint_shade"}[tier]
     fit = {"wood": "cloth_linen", "iron": "metal_iron", "fae": "metal_gold"}[tier]
-    z0, z1 = 0.74, 4.56
+    z0, z1 = 0.74, 5.34
 
     def ring(z, a, b, n=14):
-        return [(kat_bend(z) - (0.04 if z > 3.6 else 0) * (z - 3.6) + math.cos(k / n * TAU) * a, math.sin(k / n * TAU) * b, z) for k in range(n)]
+        return [(kat_bend(z) + math.cos(k / n * TAU) * a, math.sin(k / n * TAU) * b, z) for k in range(n)]
 
     def loft(mat, rows, steps=1):
         rings = []
@@ -213,29 +213,29 @@ def katana_sheath(tier):
                 rings.append(ring(za + (zb - za) * t, a + (c - a) * t, b + (d - b) * t))
         rings.append(ring(*rows[-1]))
         p.rings(mat, rings, True, True)
-    loft(body, [(z0, 0.268, 0.12), (1.6, 0.26, 0.115), (2.6, 0.252, 0.11), (3.6, 0.248, 0.108), (4.2, 0.22, 0.1), (z1, 0.135, 0.085)], 5)
+    loft(body, [(z0, 0.196, 0.1), (2.0, 0.188, 0.095), (3.4, 0.18, 0.092), (4.6, 0.17, 0.09), (5.05, 0.155, 0.084), (z1, 0.092, 0.066)], 6)
     # mouth, end cap
-    loft(fit, [(z0 - 0.02, 0.298, 0.145), (z0 + 0.16, 0.293, 0.14)])
-    loft(fit, [(z1 - 0.34, 0.235, 0.115), (z1 - 0.1, 0.19, 0.11), (z1 + 0.07, 0.07, 0.06)])
+    loft(fit, [(z0 - 0.02, 0.224, 0.124), (z0 + 0.16, 0.22, 0.12)])
+    loft(fit, [(z1 - 0.34, 0.176, 0.099), (z1 - 0.1, 0.14, 0.092), (z1 + 0.06, 0.05, 0.046)])
     if tier == "wood":
-        for z in (1.5, 2.6, 3.5):
-            loft("cloth_linen", [(z, 0.277, 0.134), (z + 0.16, 0.275, 0.132)])
+        for z in (1.6, 3.0, 4.2):
+            loft("cloth_linen", [(z, 0.205, 0.112), (z + 0.16, 0.203, 0.11)])
     else:
         for z in (1.28, 1.95):
-            loft(fit, [(z, 0.282, 0.138), (z + 0.09, 0.28, 0.136)])
+            loft(fit, [(z, 0.21, 0.115), (z + 0.09, 0.208, 0.113)])
     # sageo: the violet cord bound under the mouth, a knot and two hanging ends
     cord = "cloth_leather" if tier == "wood" else "paint_violet"
     for i in range(5):
         z = 1.38 + i * 0.105
-        loft(cord, [(z, 0.284, 0.14), (z + 0.075, 0.284, 0.14)])
-    p.box(fit, (0.14, 0.1, 0.24), (kat_bend(1.6) + 0.3, 0, 1.64), bevel=0.04)
+        loft(cord, [(z, 0.214, 0.118), (z + 0.075, 0.214, 0.118)])
+    p.box(fit, (0.14, 0.1, 0.24), (kat_bend(1.6) + 0.22, 0, 1.64), bevel=0.04)
     for dx, ln, y in ((0.1, 1.25, -0.06), (-0.06, 0.95, 0.06)):
-        x = kat_bend(1.7) + 0.3
+        x = kat_bend(1.7) + 0.22
         p.tube(cord, H["bez"]((x, y, 1.68), (x + 0.42 + dx, y, 1.9), (x + 0.2 + dx, y, 1.68 + ln), 9), [0.045] * 9 + [0.02], 6)
     if tier == "fae":
-        for z in (2.55, 3.2, 3.85):
+        for z in (2.7, 3.55, 4.4):
             for y in (-1, 1):
-                p.star("metal_gold", 0.16 - (z - 2.55) * 0.04, 0.05, 4, 0.03, 0.02, T(kat_bend(z), y * 0.115, z))
+                p.star("metal_gold", 0.14 - (z - 2.7) * 0.02, 0.045, 4, 0.03, 0.02, T(kat_bend(z), y * 0.094, z))
     return p
 
 
@@ -345,7 +345,7 @@ def spear(tier):
         for z in (3.34, 3.5, 3.66):
             p.lathe("cloth_linen", [(0.175, z - 0.05), (0.2, z), (0.175, z + 0.05)], 10)
         # rag strips where the tassel would hang
-        strands(p, "cloth_linen", 3.34, 0.14, 0.3, 0.75, 9, 0.055, jag=0.4)
+        strands(p, "cloth_linen", 3.42, 0.14, 0.28, 0.46, 9, 0.05, jag=0.35)
         return p
     p.blade(L, w, lambda u: 0.085 - 0.045 * u, z0=z0, n=34, e=0.36, flat=m["flat"], edge=m["edge"], ful=m["ful"],
             fuller=lambda u: (0.07, 0.035) if 0.05 < u < 0.68 else None)
@@ -363,9 +363,9 @@ def spear(tier):
             p.gem("Glow", 0.065, 0.05, 6, T(0, y * 0.205, 3.66) @ rotx(a))
     # the tassel: what makes a twirl readable
     main = "cloth_red"
-    p.lathe(main, [(0.2, 2.86), (0.27, 3.04), (0.23, 3.2), (0.15, 3.36)], 14)
-    strands(p, main, 3.3, 0.19, 0.36, 1.08, 20, 0.052, jag=0.42)
-    strands(p, "cloth_linen" if tier == "fae" else main, 3.3, 0.15, 0.25, 0.98, 11, 0.05, turn=0.2, jag=0.3)
+    p.lathe(main, [(0.16, 3.2), (0.23, 3.3), (0.21, 3.42), (0.15, 3.52)], 14)
+    strands(p, main, 3.42, 0.18, 0.31, 0.55, 20, 0.046, jag=0.36)
+    strands(p, "cloth_linen" if tier == "fae" else main, 3.42, 0.15, 0.23, 0.48, 11, 0.044, turn=0.2, jag=0.3)
     return p
 
 

@@ -77,7 +77,15 @@ The panel:
 - **Old skill tree attacks**: only used while you hold a weapon that is not your race's own.
 
 The red and green buttons next to it take you to every boss and monster. The strip on the right is always there: the nine races, slow motion (1x to 0.1x, attribute `LabSpeed` on Workspace; moves,
-gravity and hit reactions slow down together) and Free casting (no cooldown, mana or stamina). The lab starts sunny at 13:00.
+gravity and hit reactions slow down together) and Free casting (no cooldown, mana or stamina), Fair fight, and Light GS / Dual blades / Spear (the weapons no race
+button gives). The lab starts sunny at 13:00.
+
+**Fair fight** (orange, on by default): a boss or monster button makes your health, armour, attributes and damage those
+of the player that fight is made for (`Balance.TARGETS`, `src/shared/Rules/FairFight.luau`), with no relic or drink and
+2 mint salves instead of the other food. Every weapon and move still works; the weapon in hand is only looks, damage is
+the fair tier's. Dying puts you back at the same arena, whole, with the enemy reset, and counts `Try N`. Free casting
+goes off when you enter; you may turn it on. "Back to start" or turning the chip off gives the level 60 test body back.
+Walking to a boss without the buttons does not change anything.
 Making moves: `docs/combat/AUTHORING.md`.
 
 The rest of the game's own tools work as usual: K skill tree, N race swap, P max skills, B bag, F fly.

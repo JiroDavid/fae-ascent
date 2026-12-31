@@ -1269,8 +1269,11 @@ local function die(mob: Mob)
 	local field, slot = mob.field, mob.slot
 	if field then
 		task.delay(math.max(mob.data.respawn, remains), function()
-			field.used[slot] = nil
-			fill(field)
+			-- unless it has been taken out of its field meanwhile, and another stands there already
+			if mob.field == field then
+				field.used[slot] = nil
+				fill(field)
+			end
 		end)
 	end
 end
@@ -1511,6 +1514,30 @@ local function resize(field: Field, count: number)
 		end
 	end
 	fill(field)
+end
+
+-- the lab only: those of a kind are made anew in their fields, whole and asleep
+function MobService.labReset(kind: string)
+	if not Features.Lab then
+		return
+	end
+	local emptied: { [Field]: boolean } = {}
+	for _, mob in table.clone(mobs) do
+		local field = mob.field
+		if field and mob.brain.kind == kind then
+			field.used[mob.slot] = nil
+			mob.field = nil
+			if mob.fight then
+				dismiss(mob, die)
+			end
+			Turns.done(turns, mob)
+			remove(mob)
+			emptied[field] = true
+		end
+	end
+	for field in emptied do
+		fill(field)
+	end
 end
 
 ---------------------------------------------------------------- the loop

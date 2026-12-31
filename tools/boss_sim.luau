@@ -2,9 +2,12 @@
 -- the new bosses against players who answer as well as their style lets them. The attack that comes, the phases, the
 -- rests and the follow-ups are Rules/BossFight; where people stand and whether an answer works are chances.
 -- lune run tools/boss_report.luau prints the table
+local Bosses = require("../src/shared/Data/Bosses")
 local BossFights = require("../src/shared/Data/BossFights")
 local Items = require("../src/shared/Data/Items")
+local Mobs = require("../src/shared/Data/Mobs")
 local Moves = require("../src/shared/Data/Moves")
+local Boss = require("../src/shared/Rules/Boss")
 local Balance = require("../src/shared/Rules/Balance")
 local Enemy = require("../src/shared/Rules/Enemy")
 local Finisher = require("../src/shared/Rules/Finisher")
@@ -48,6 +51,54 @@ Sim.STYLES = {
 	-- left click and nothing else: no roll, no guard, no jump, no parry
 	spam = { D = 0, B = 0, J = 0, W = 0, P = 0, punish = 1, waits = 0, lucky = 0.2 },
 } :: { [string]: Style }
+
+---------------------------------------------------------------- the bosses without a row
+
+-- what a guard leaves of an attack of Data/Mobs (MobService.guardOf), with a roll or a step on top
+local ANSWERS = { ignore = "DW", ["break"] = "PDW", half = "PbDW" } :: { [string]: string }
+
+-- the Witch and the Golem are rows of Data/Mobs and Data/Bosses, not of Data/BossFights: the same fight in the shape of
+-- a row. Their helpers and what lingers on the ground are left out, so they are a little harder than this says
+local made: { [string]: any } = {}
+function Sim.row(kind: string): any
+	if BossFights[kind] then
+		return BossFights[kind]
+	end
+	if not made[kind] then
+		local mob, boss = Mobs[kind], Bosses[kind]
+		local attacks = {}
+		for id, one in mob.attacks do
+			local answers = ANSWERS[one.guard or ""] or "PBDW"
+			local strikes = {}
+			for i, at in one.hits do
+				local ring = i == 1 and one.wave or nil
+				strikes[i] = { at = at, answers = if ring then answers .. "J" else answers, ring = ring }
+			end
+			local attack = table.clone(one :: any)
+			attack.strikes = strikes
+			attacks[id] = attack
+		end
+		made[kind] = {
+			health = mob.health,
+			damage = mob.damage,
+			per = Boss.HEALTH,
+			party = 1,
+			walk = mob.walk,
+			run = mob.run,
+			hold = mob.hold,
+			kneel = mob.tough.kneel,
+			wake = boss.wake,
+			roar = boss.roar,
+			waits = { back = mob.walk, side = mob.walk },
+			rhythm = { most = math.huge, rest = { 0, 0 } },
+			phases = boss.phases,
+			attacks = attacks,
+			-- Rules/Enemy takes their pause as it stands, without PACE
+			plain = true,
+		}
+	end
+	return made[kind]
+end
 
 ---------------------------------------------------------------- what can be done against a strike
 
@@ -218,7 +269,7 @@ export type Result = { won: boolean, time: number, left: number, salves: number,
 
 -- learned: how much closer to never failing earlier tries have brought him
 function Sim.fight(kind: string, styleName: string, count: number, learned: number, roll: () -> number): Result
-	local row = BossFights[kind]
+	local row = Sim.row(kind)
 	local style = Sim.STYLES[styleName]
 	local player = Sim.player(kind)
 	local output, most = player.output, player.health
@@ -293,6 +344,9 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 		local coming = row.phases[phase + 1]
 		if coming and hp / health <= coming.from then
 			phase += 1
+			for _, one in list do
+				one.hp = math.min(most, one.hp + most * (row.wind or BossFight.WIND))
+			end
 			now += if coming.change then coming.change.time else row.roar
 			nextId = coming.opens
 			continue
@@ -386,7 +440,9 @@ function Sim.fight(kind: string, styleName: string, count: number, learned: numb
 			local last = if #blows > 0 then blows[#blows].at else 0
 			local breath = row.phases[phase].breath
 			-- as Rules/Enemy takes it after an attack
-			local pause = if row.walk > 0
+			local pause = if row.plain
+				then breath[1] + breath[2] * roll()
+				elseif row.walk > 0
 				then BossFight.breathe(row, memory, phase, now + attack.duration, roll)
 				else (breath[1] + breath[2] * roll()) * BossFight.pace(row) + BossFight.pause(
 					row,

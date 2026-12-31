@@ -22,12 +22,18 @@ local Progression = require(Shared.Rules.Progression)
 local Race = require(Shared.Rules.Race)
 local Relic = require(Shared.Rules.Relic)
 local Weapon = require(Shared.Rules.Weapon)
+local FairFight = require(Shared.Rules.FairFight)
+local Loadout = require(Shared.Rules.Loadout)
 local SkillTree = require(Shared.Rules.SkillTree)
 local Services = ServerScriptService:WaitForChild("Server"):WaitForChild("Services")
 local PlayerData = require(Services:WaitForChild("PlayerDataService")) :: any
 local CharacterService = require(Services:WaitForChild("CharacterService")) :: any
 local CombatService = require(Services:WaitForChild("CombatService")) :: any
 local SixBody = require(Services:WaitForChild("SixBody")) :: any
+local MobService = require(Services:WaitForChild("MobService")) :: any
+
+-- every key at every level, the fair fight puts him far below the top
+Loadout.everything = true
 
 local TIERS = { wood = true, iron = true, fae = true }
 -- where the named NPCs stand, in rows of seven behind the spawn, facing the middle of the lab
@@ -80,7 +86,10 @@ Net.event("LabSkill").OnServerEvent:Connect(function(player: Player, slot: unkno
 	if not skill or skill.race ~= p.race then
 		return
 	end
-	if not p.skills.unlocked[id] then
+	if player:GetAttribute("LabAttack") then
+		-- in a fair fight he keeps his level
+		p.skills.unlocked[id] = true
+	elseif not p.skills.unlocked[id] then
 		-- the whole tree costs more points than a lower level has
 		p.level, p.xp = Progression.MAX_LEVEL, 0
 		SkillTree.max(p.skills, p.race)
@@ -110,6 +119,109 @@ end
 
 -- whoever joins has it all: level, moves, weapons, armour, outfits, relics, and health for long tests
 local HEALTH = 20
+
+-- Fair fight (on until he turns it off): at a boss or monster his health, defence and damage are those of the player
+-- the fight is made for. LabFoe is where he last travelled, LabTries counts the goes at it, LabAttack says it is in
+-- force and what his weapon is worth
+local kept: { [Player]: FairFight.Kept } = {}
+
+-- full health and mana once CharacterService has put the new numbers on him
+local function whole(player: Player)
+	CharacterService.refresh(player)
+	PlayerData.changed(player)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		hum.Health = hum.MaxHealth
+	end
+	task.delay(0.4, function()
+		player:SetAttribute("Mana", player:GetAttribute("MaxMana") or 100)
+	end)
+end
+
+local function enter(player: Player, p: Progression.Profile, kind: string)
+	if not kept[player] then
+		kept[player] = FairFight.keep(p)
+		player:SetAttribute("LabFree", nil)
+	end
+	FairFight.apply(p, kind)
+	player:SetAttribute("LabHealth", 1)
+	player:SetAttribute("LabAttack", FairFight.attack(kind))
+	whole(player)
+end
+
+local function leave(player: Player)
+	local was = kept[player]
+	local p = PlayerData.get(player) :: Progression.Profile?
+	if not was or not p then
+		return
+	end
+	kept[player] = nil
+	FairFight.restore(p, was)
+	top(p)
+	player:SetAttribute("LabHealth", HEALTH)
+	player:SetAttribute("LabAttack", nil)
+	whole(player)
+end
+
+-- a new go at where he last went: his numbers, the enemy whole again, and there he stands
+local function attempt(player: Player)
+	local p = PlayerData.get(player) :: Progression.Profile?
+	local kind = player:GetAttribute("LabFoe") :: string?
+	if not p or p.race == "" or not kind or player:GetAttribute("LabFair") ~= true then
+		return
+	end
+	enter(player, p, kind)
+	MobService.labReset(kind)
+	workspace:SetAttribute("LabGoTo", kind)
+end
+
+Net.event("LabFair").OnServerEvent:Connect(function(player: Player, on: unknown)
+	player:SetAttribute("LabFair", on == true)
+	if on == true then
+		player:SetAttribute("LabTries", if player:GetAttribute("LabFoe") then 1 else nil)
+		attempt(player)
+	else
+		player:SetAttribute("LabTries", nil)
+		leave(player)
+	end
+end)
+
+local function watch(player: Player)
+	player:SetAttribute("LabFair", true)
+	local fell = false
+	local function came(char: Model)
+		local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
+		if not hum then
+			return
+		end
+		hum.Died:Once(function()
+			if player:GetAttribute("LabAttack") and player:GetAttribute("LabFoe") then
+				fell = true
+				player:SetAttribute("LabTries", ((player:GetAttribute("LabTries") :: number?) or 1) + 1)
+			end
+		end)
+		if fell then
+			fell = false
+			-- the engine sets the new body on the spawn and the game dresses it first
+			task.wait(1)
+			if player.Character == char then
+				attempt(player)
+			end
+		end
+	end
+	player.CharacterAdded:Connect(came)
+	if player.Character then
+		task.spawn(came, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(watch)
+for _, player in Players:GetPlayers() do
+	task.spawn(watch, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	kept[player] = nil
+end)
+
 local function everything(player: Player)
 	player:SetAttribute("LabHealth", HEALTH)
 	while player.Parent and not PlayerData.get(player) do
@@ -132,7 +244,7 @@ local function everything(player: Player)
 		p.book.relics[kind] = Relic.RANKS
 	end
 	p.coins = math.max(p.coins, 1000000)
-	if p.race ~= "" then
+	if p.race ~= "" and not kept[player] then
 		top(p)
 	end
 	CharacterService.refresh(player)
@@ -153,7 +265,12 @@ Net.event("LabRace").OnServerEvent:Connect(function(player: Player, id: unknown)
 	if p.race ~= id then
 		Race.choose(p, id :: string, true)
 	end
-	top(p)
+	local foe = player:GetAttribute("LabFoe") :: string?
+	if kept[player] and foe then
+		FairFight.apply(p, foe)
+	else
+		top(p)
+	end
 	hold(p, race.training)
 	CharacterService.refresh(player, true)
 	player:SetAttribute("Mana", player:GetAttribute("MaxMana") or 100)
@@ -166,10 +283,23 @@ workspace:SetAttribute("ClockOverride", 13)
 
 -- slow motion for looking at animation: moves, falling and dummies slow down together, on every machine
 local GRAVITY = workspace.Gravity
-Net.event("LabTravel").OnServerEvent:Connect(function(_, place: unknown)
-	if type(place) == "string" and #place < 40 then
-		workspace:SetAttribute("LabGoTo", place)
+Net.event("LabTravel").OnServerEvent:Connect(function(player: Player, place: unknown)
+	if type(place) ~= "string" or #place >= 40 then
+		return
 	end
+	if FairFight.knows(place) then
+		player:SetAttribute("LabFoe", place)
+		player:SetAttribute("LabTries", if player:GetAttribute("LabFair") == true then 1 else nil)
+		if player:GetAttribute("LabFair") == true then
+			attempt(player)
+			return
+		end
+	else
+		player:SetAttribute("LabFoe", nil)
+		player:SetAttribute("LabTries", nil)
+		leave(player)
+	end
+	workspace:SetAttribute("LabGoTo", place)
 end)
 
 Net.event("LabSpeed").OnServerEvent:Connect(function(_, speed: unknown)

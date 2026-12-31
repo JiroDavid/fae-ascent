@@ -1,5 +1,6 @@
 """Writes the greatsword's clips into the game: idle, walk, m1_1..5 into Data/Clips6.luau (whatever else is in that file,
-the sprint, the roll and the dagger clips, is kept word for word) and air1, air2 into Data/Clips6CindrenAir.luau.
+the sprint, the roll and the dagger clips, is kept word for word), air1, air2 into Data/Clips6CindrenAir.luau and
+the abilities q e r c x (night_greatsword_skills.py) into Data/Clips6Skills.luau. Never run skills6.py after this.
 Never run `moves6.py --export` or cindren_air.py afterwards: they would put the old greatsword clips back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_greatsword_export.py
@@ -11,6 +12,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_greatsword as G
+import night_greatsword_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
@@ -53,3 +55,4 @@ def write(file, clips, keep):
 
 write("Clips6.luau", MINE, True)
 write("Clips6CindrenAir.luau", AIR, False)
+write("Clips6Skills.luau", S.CLIPS, False)

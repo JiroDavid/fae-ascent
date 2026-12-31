@@ -65,7 +65,7 @@ local function refresh()
 		return
 	end
 	local spare = Stats.pointsLeft(p)
-	MenuBar.badge("Attributes", if spare > 0 then tostring(spare) else nil)
+	MenuBar.badge("Attributes", if spare >= 1 then tostring(math.floor(spare)) else nil)
 	if not sheet.window.Visible then
 		return
 	end
