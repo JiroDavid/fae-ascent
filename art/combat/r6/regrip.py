@@ -12,11 +12,11 @@ import hold6
 DATA = os.path.join(HERE, "..", "..", "..", "src", "shared", "Data")
 BOTH = (("RA", "RW"), ("LA", "LW"))
 HOW = {
-    "greatsword": dict(roll=1.2, bend=1),
-    # across the fist and left behind by the hand, never along the arm (owner, 2026-12-31, after ay1kzR9n5CA)
-    "dual_blades": dict(limbs=BOTH, low=80, high=115, rest=95, follow=.3, easy=.4, length=4.5, trail=1, edge=1, roll=5, bend=3),
-    # two hands (owner, 2026-12-31)
-    "katana": dict(two=.75, like=False, length=5.1, roll=1.2, bend=1),
+    "greatsword": dict(grip=1, roll=1.2, bend=1),
+    # backhanded: across the fist, left behind by the hand, never along the arm (owner, 2026-12-31, after ay1kzR9n5CA)
+    "dual_blades": dict(limbs=BOTH, low=80, high=115, rest=95, follow=.12, easy=.4, length=4.5, trail=.6, edge=1, roll=4, bend=3, grip=-1, sure=200),
+    # two hands, the usual way round (owner, 2026-12-31)
+    "katana": dict(grip=1, two=.75, like=False, length=5.1, roll=1.2, bend=1),
 }
 FILES = {"greatsword": ("Clips6", "Clips6Skills"), "dual_blades": ("Clips6DualBlades", "Clips6DualBladesSkills"),
          "katana": ("Clips6Umbral", "Clips6UmbralSkills")}

@@ -54,5 +54,5 @@ Order: gate, then read the `contact` lines, then strips in game **and** side vie
 The bodies were fine, the weapons were not: placed apart from the arm, they turned 450 to 1100 degrees inside the fist in one blow.
 - The blade turns in the hand about the wrist only, 20 to 105 degrees from the arm. Everything else comes from the arm.
 - Edge first in the cut. The handle may roll in the wind-up, slowly.
-- Dual blades: across the fist, left behind by the hand, never along the arm. Katana: two hands.
+- Dual blades only: backhanded, across the fist, left behind by the hand, never along the arm. Katana: two hands, the usual way round (`grip` in `regrip.py`).
 - New clips go through `hold6.py` (`regrip.py`) and are measured before anybody looks at them.

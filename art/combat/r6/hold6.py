@@ -127,7 +127,7 @@ SHOULDER, REACH, IN, OUT, PALM = 0.5, 1.3, -0.35, 0.7, 0.8     # as in Body6.lua
 BOXES = (((0, 0, 0), (1.05, 1.05, .6)), ((0, 1.5, 0), (.65, .65, .65)))
 
 
-def angles(tp, tm, fist, A, blade, hits, low, high, rest, follow, easy, length, roll, bend, trail, edge):
+def angles(tp, tm, fist, A, blade, hits, low, high, rest, follow, easy, length, roll, bend, trail, edge, grip, sure):
     """The roll of the arm and the angle of the wrist, every frame, found together over the whole clip."""
     n = len(fist)
     ph, th = np.radians(np.arange(0, 360, 5)), np.radians(np.arange(low, high + 1, 5))
@@ -152,6 +152,15 @@ def angles(tp, tm, fist, A, blade, hits, low, high, rest, follow, easy, length, 
         for mid, half in BOXES:
             deep = np.min(np.array(half) - np.abs(at - np.array(mid)), -1)
             cost = cost + 25 * np.clip(deep, 0, .4) / .4
+    # which side of the fist it comes out of. The thumb is ahead of a hanging arm and on top of one held out
+    if grip:
+        down = -np.einsum("nji,nj->ni", tm, A[:, :, 1])
+        thumb = np.stack([0 * down[:, 0], -down[:, 2], down[:, 1]], -1)
+        thumb = thumb - down * (thumb * down).sum(1, keepdims=True)
+        clear = np.linalg.norm(thumb, axis=1)
+        out = np.stack([-np.sin(ph), 0 * ph, -np.cos(ph)], -1)
+        lies = np.einsum("nij,pj,ni->np", A, out, np.einsum("nij,nj->ni", tm, norm(thumb))) * grip
+        cost = cost + (clear[:, None] * sure * np.maximum(0, .5 - lies) ** 2)[:, :, None] * np.sin(th)
     # the edge goes first, not the flat of the blade
     fast = np.clip(np.linalg.norm(speed, axis=1) / (length * .12), 0, 1)
     flat_side = np.stack([np.cos(ph), 0 * ph, -np.sin(ph)], -1)
@@ -186,11 +195,11 @@ def angles(tp, tm, fist, A, blade, hits, low, high, rest, follow, easy, length, 
 
 
 def solve(tp, tm, ap, am, wp, wm, hits, low=20, high=105, rest=70, follow=1.0, easy=.12, length=7.0, roll=.35, bend=.6,
-          trail=0, edge=6, two=0, like=True, side=1):
+          trail=0, edge=6, two=0, like=True, grip=0, sure=60, side=1):
     """low, high: how far the wrist goes. rest: where it likes to be. follow: how much the drawn blade counts, easy: how
-    much the rest does. trail: held the other way round. two: the left hand holds on this far down the handle.
+    much the rest does. grip: 1 the usual way, -1 backhanded, 0 either. trail: held the other way round. two: the left hand holds on this far down the handle.
     Returns arm (position, matrix) in the torso, weapon matrix in the arm and how well the left hand reaches (0 to 1)."""
-    how = (low, high, rest, follow, easy, length, roll, bend, trail, edge)
+    how = (low, high, rest, follow, easy, length, roll, bend, trail, edge, grip, sure)
     arm = tm @ am
     blade = -(arm @ wm)[:, :, 2]
     fist0 = ap + np.einsum("nij,nj->ni", am, wp)                # in the torso
