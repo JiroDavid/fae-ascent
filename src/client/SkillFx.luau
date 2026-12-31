@@ -526,7 +526,7 @@ local function emit(
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Lifetime = NumberRange.new(life * 0.8, life)
-	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.Speed = NumberRange.new(math.min(speed * 0.5, speed), math.max(speed * 0.5, speed))
 	e.Rotation = NumberRange.new(0, 360)
 	e.SpreadAngle = Vector2.new(180, 180)
 	e.Rate = 0
