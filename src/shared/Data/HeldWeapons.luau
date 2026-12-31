@@ -335,4 +335,434 @@ HeldWeapons.edges.spear = { 3, 5.5 }
 HeldWeapons.edges.umbrella = { 2, 5.6 }
 HeldWeapons.edges.fan = { 0.6, 3.2 }
 
+HeldWeapons.night.greatsword = {
+	wood = {
+		{
+			mesh = "HW_greatsword_wood_n31",
+			size = { 0.52, 2.1, 8.82 },
+			at = { 0, 0, -2.69 },
+			texture = "rbxassetid://96165003456133",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_greatsword_iron_n31",
+			size = { 0.4681, 2.698, 8.918 },
+			at = { 0.0007, 0, -2.641 },
+			texture = "rbxassetid://135748606399052",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_greatsword_fae_n31",
+			size = { 0.541, 2.78, 8.8974 },
+			at = { 0, 0, -2.6513 },
+			texture = "rbxassetid://90692948146579",
+			full = true,
+		},
+		{
+			mesh = "HW_greatsword_fae_Glow_n31",
+			size = { 0.1728, 0.108, 0.0935 },
+			at = { 0, 0, 1.5868 },
+			glow = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.light_greatsword = {
+	wood = {
+		{
+			mesh = "HW_light_greatsword_wood_n31",
+			size = { 0.3402, 1.25, 7.1013 },
+			at = { 0.0002, 0.08, -2.5994 },
+			texture = "rbxassetid://80725794428420",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_light_greatsword_iron_n31",
+			size = { 0.362, 1.4609, 7.3467 },
+			at = { -0.0008, 0.0332, -2.5266 },
+			texture = "rbxassetid://91299261298774",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_light_greatsword_fae_n31",
+			size = { 0.4185, 1.6123, 7.4157 },
+			at = { 0, 0.1089, -2.4921 },
+			texture = "rbxassetid://94248498612290",
+			full = true,
+		},
+		{
+			mesh = "HW_light_greatsword_fae_Glow_n31",
+			size = { 0.184, 0.115, 0.0996 },
+			at = { 0, 0, 0.9915 },
+			glow = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.scythe = {
+	wood = {
+		{
+			mesh = "HW_scythe_wood_n31",
+			size = { 0.52, 4.8548, 8.3906 },
+			at = { 0, -1.5674, -1.6953 },
+			texture = "rbxassetid://82851955224880",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_scythe_iron_n31",
+			size = { 0.5136, 5.6054, 8.7345 },
+			at = { 0, -1.4877, -1.8673 },
+			texture = "rbxassetid://103033368072404",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_scythe_fae_n31",
+			size = { 0.66, 5.8891, 8.8029 },
+			at = { 0, -1.4446, -1.9014 },
+			texture = "rbxassetid://109693896070824",
+			full = true,
+		},
+		{
+			mesh = "HW_scythe_fae_Glow_n31",
+			size = { 0.683, 0.17, 0.1472 },
+			at = { 0, 0, -5.32 },
+			glow = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.katana = {
+	wood = {
+		{
+			mesh = "HW_katana_wood_n31",
+			size = { 0.6, 0.9016, 6.2 },
+			at = { 0, -0.1508, -2.1 },
+			texture = "rbxassetid://116117574517660",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_katana_iron_n31",
+			size = { 0.692, 0.9372, 7 },
+			at = { 0, -0.1226, -1.7 },
+			texture = "rbxassetid://86842994412410",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_katana_fae_n31",
+			size = { 0.692, 0.9372, 7 },
+			at = { 0, -0.1226, -1.7 },
+			texture = "rbxassetid://73481077403846",
+			full = true,
+		},
+		{
+			mesh = "HW_katana_fae_Glow_n31",
+			size = { 0.385, 0.14, 0.1212 },
+			at = { 0, 0, -0.56 },
+			glow = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.dual_blades = {
+	wood = {
+		{
+			mesh = "HW_dual_blades_wood_n31",
+			size = { 0.27, 0.8817, 4.9862 },
+			at = { 0, 0.1237, -1.7069 },
+			texture = "rbxassetid://129074438677619",
+			full = true,
+		},
+		{
+			mesh = "HW_dual_blades_off_wood_n31",
+			size = { 0.27, 0.8817, 5.1722 },
+			at = { 0, -0.1237, -1.6139 },
+			texture = "rbxassetid://90708986165596",
+			left = true,
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_dual_blades_iron_n31",
+			size = { 0.27, 0.8817, 5.1477 },
+			at = { 0, 0.1237, -1.6261 },
+			texture = "rbxassetid://110545976329375",
+			full = true,
+		},
+		{
+			mesh = "HW_dual_blades_off_iron_n31",
+			size = { 0.27, 0.8817, 5.1722 },
+			at = { 0, -0.1237, -1.6139 },
+			texture = "rbxassetid://87536967141089",
+			left = true,
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_dual_blades_fae_n31",
+			size = { 0.27, 0.8874, 5.2047 },
+			at = { 0, 0.1266, -1.5976 },
+			texture = "rbxassetid://86507957098229",
+			full = true,
+		},
+		{
+			mesh = "HW_dual_blades_fae_Glow_n31",
+			size = { 0.2805, 0.13, 1.5569 },
+			at = { 0, 0, 0.0822 },
+			glow = true,
+			full = true,
+		},
+		{
+			mesh = "HW_dual_blades_off_fae_n31",
+			size = { 0.27, 0.8874, 5.1722 },
+			at = { 0, -0.1266, -1.6139 },
+			texture = "rbxassetid://122338769742712",
+			left = true,
+			full = true,
+		},
+		{
+			mesh = "HW_dual_blades_off_fae_Glow_n31",
+			size = { 0.2805, 0.13, 0.1126 },
+			at = { 0, 0, -0.64 },
+			glow = true,
+			left = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.spear = {
+	wood = {
+		{
+			mesh = "HW_spear_wood_n31",
+			size = { 0.6245, 1.19, 8.48 },
+			at = { -0.0006, 0, -1.26 },
+			texture = "rbxassetid://113718316035126",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_spear_iron_n31",
+			size = { 0.6331, 1.6186, 8.52 },
+			at = { -0.0024, 0, -1.24 },
+			texture = "rbxassetid://125207109841879",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_spear_fae_n31",
+			size = { 0.6331, 1.6186, 8.52 },
+			at = { -0.0024, 0, -1.24 },
+			texture = "rbxassetid://83147357706541",
+			full = true,
+		},
+		{
+			mesh = "HW_spear_fae_Glow_n31",
+			size = { 0.455, 0.13, 0.1126 },
+			at = { 0, 0, -3.66 },
+			glow = true,
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.umbrella = {
+	wood = {
+		{
+			mesh = "HW_umbrella_wood_n31",
+			size = { 1.1795, 1.3497, 7.6 },
+			at = { 0, 0.0851, -1.76 },
+			texture = "rbxassetid://85527336712529",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_umbrella_wood_open_n31",
+			size = { 4.2599, 4.2599, 7.6 },
+			at = { 0, 0, -1.76 },
+			texture = "rbxassetid://112060573064246",
+			form = "open",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_umbrella_iron_n31",
+			size = { 1.4063, 1.4931, 7.96 },
+			at = { 0, 0.0434, -1.77 },
+			texture = "rbxassetid://97452021917611",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_umbrella_iron_open_n31",
+			size = { 4.9531, 4.9531, 7.96 },
+			at = { 0, 0, -1.77 },
+			texture = "rbxassetid://99963212606306",
+			form = "open",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_umbrella_fae_n31",
+			size = { 1.512, 1.576, 8.02 },
+			at = { 0, 0.032, -1.8 },
+			texture = "rbxassetid://131376161726718",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_umbrella_fae_Glow_n31",
+			size = { 0.524, 0.17, 0.1472 },
+			at = { 0, 0, -4.8 },
+			glow = true,
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_umbrella_fae_open_n31",
+			size = { 5.0732, 5.0732, 8.02 },
+			at = { 0, 0, -1.8 },
+			texture = "rbxassetid://81232001787289",
+			form = "open",
+			full = true,
+		},
+		{
+			mesh = "HW_umbrella_fae_open_Glow_n31",
+			size = { 0.524, 0.17, 0.1472 },
+			at = { 0, 0, -4.8 },
+			glow = true,
+			form = "open",
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.night.fan = {
+	wood = {
+		{
+			mesh = "HW_fan_wood_n31",
+			size = { 0.822, 0.6834, 4.9 },
+			at = { 0, -0.0017, -0.8 },
+			texture = "rbxassetid://97969463284428",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_fan_wood_open_n31",
+			size = { 0.642, 4.7001, 4.8 },
+			at = { 0, 0, -0.75 },
+			texture = "rbxassetid://120348067856043",
+			form = "open",
+			full = true,
+		},
+	},
+	iron = {
+		{
+			mesh = "HW_fan_iron_n31",
+			size = { 0.813, 0.68, 5.1 },
+			at = { 0, 0, -0.7 },
+			texture = "rbxassetid://138100953915617",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_fan_iron_open_n31",
+			size = { 0.633, 4.91, 5 },
+			at = { 0, 0, -0.65 },
+			texture = "rbxassetid://131257457852239",
+			form = "open",
+			full = true,
+		},
+	},
+	fae = {
+		{
+			mesh = "HW_fan_fae_n31",
+			size = { 0.82, 0.68, 5.1215 },
+			at = { 0, 0, -0.7107 },
+			texture = "rbxassetid://134843178301940",
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_fan_fae_Glow_n31",
+			size = { 0.894, 0.17, 0.1472 },
+			at = { 0, 0, -0.5 },
+			glow = true,
+			form = "closed",
+			full = true,
+		},
+		{
+			mesh = "HW_fan_fae_open_n31",
+			size = { 0.64, 4.91, 5.0215 },
+			at = { 0, 0, -0.6608 },
+			texture = "rbxassetid://81126332982310",
+			form = "open",
+			full = true,
+		},
+		{
+			mesh = "HW_fan_fae_open_Glow_n31",
+			size = { 0.714, 0.17, 0.1472 },
+			at = { 0, 0, -0.5 },
+			glow = true,
+			form = "open",
+			full = true,
+		},
+	},
+}
+
+HeldWeapons.sheaths.wood = {
+	{
+		mesh = "HW_katana_sheath_wood_n31",
+		size = { 0.2418, 1.2527, 4.68 },
+		at = { 0, -0.0226, -3.06 },
+		texture = "rbxassetid://72927868360099",
+		full = true,
+	},
+}
+
+HeldWeapons.sheaths.iron = {
+	{
+		mesh = "HW_katana_sheath_iron_n31",
+		size = { 0.2418, 1.2527, 4.68 },
+		at = { 0, -0.0226, -3.06 },
+		texture = "rbxassetid://76419542093678",
+		full = true,
+	},
+}
+
+HeldWeapons.sheaths.fae = {
+	{
+		mesh = "HW_katana_sheath_fae_n31",
+		size = { 0.258, 1.2527, 4.68 },
+		at = { 0, -0.0226, -3.06 },
+		texture = "rbxassetid://139326342598178",
+		full = true,
+	},
+}
+
 return HeldWeapons

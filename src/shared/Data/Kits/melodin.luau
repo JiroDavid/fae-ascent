@@ -4,6 +4,7 @@
 -- Her skills are songs: two lift the team, one puts foes to sleep, one is an arrow
 return {
 	weapon = "fan",
+	-- the block body clips of the fan: art/combat/r6/races6/night_fan.py
 	-- half way into a dance step: weight on the right hip, the left heel up and ready to tap.
 	-- art/combat/races/melodin.py has the same numbers
 	stance = {
@@ -100,12 +101,12 @@ return {
 		melodin_m1_1 = {
 			name = "Downbeat",
 			clip = "m1_1",
-			hit = 0.233,
-			open = 0.467,
-			cancel = 0.367,
-			duration = 0.767,
+			hit = 0.267,
+			open = 0.500,
+			cancel = 0.433,
+			duration = 0.867,
 			multiplier = 1.3,
-			cooldown = 0.467,
+			cooldown = 0.500,
 			range = 11,
 			shape = { kind = "arc" },
 			burden = 0.6,
@@ -114,6 +115,7 @@ return {
 			element = "sound",
 
 			timeline = {
+				{ at = "spread1", pitch = 1.8, sound = "whoosh", volume = 0.3 },
 				{ at = "trail_on", pitch = 1.25, sound = "whoosh", trail = true, volume = 0.45 },
 				{ at = "hit1", fx = "downbeat", push = 8, shake = 0.22, stop = 0.05, punch = { -0.7, 0, 0.7 } },
 				{ at = "hit1", pitch = 1, sound = "chime", volume = 0.35 },
@@ -125,8 +127,8 @@ return {
 			clip = "m1_2",
 			hit = 0.267,
 			open = 0.500,
-			cancel = 0.417,
-			duration = 0.833,
+			cancel = 0.433,
+			duration = 0.867,
 			multiplier = 1.45,
 			cooldown = 0.500,
 			range = 12,
@@ -137,6 +139,7 @@ return {
 			element = "sound",
 
 			timeline = {
+				{ at = "shut1", pitch = 1.9, sound = "impact", volume = 0.18 },
 				{ at = "trail_on", pitch = 1.1, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "backbeat", push = 9, shake = 0.26, stop = 0.055, punch = { 0.8, 0.8, -0.5 } },
 				{ at = "hit1", pitch = 1.125, sound = "chime", volume = 0.35 },
@@ -148,8 +151,8 @@ return {
 			clip = "m1_3",
 			hit = 0.267,
 			open = 0.500,
-			cancel = 0.417,
-			duration = 0.867,
+			cancel = 0.433,
+			duration = 0.967,
 			multiplier = 1.6,
 			cooldown = 0.500,
 			range = 14,
@@ -164,6 +167,7 @@ return {
 				{ at = "hit1", fx = "cue", push = 13, shake = 0.3, stop = 0.065, punch = { 0, -1, 0 } },
 				{ at = "hit1", pitch = 1.25, sound = "chime", volume = 0.35 },
 				{ at = "hit1", pitch = 1.4, sound = "impact", volume = 0.3 },
+				{ at = "catch1", pitch = 1.6, sound = "impact", volume = 0.22 },
 				{ at = "trail_off", offset = 0.05, trail = false },
 			},
 		},
@@ -172,11 +176,11 @@ return {
 			clip = "m1_4",
 			hit = 0.267,
 			again = { 0.517 },
-			open = 0.800,
-			cancel = 0.700,
-			duration = 1.100,
+			open = 0.750,
+			cancel = 0.667,
+			duration = 1.267,
 			multiplier = 2.3,
-			cooldown = 0.800,
+			cooldown = 0.750,
 			range = 12,
 			shape = { kind = "sphere" },
 			burden = 0.35,
@@ -197,15 +201,15 @@ return {
 		melodin_m1_5 = {
 			name = "Encore",
 			clip = "m1_5",
-			hit = 0.467,
+			hit = 0.517,
 			open = 0.833,
 			cancel = 0.767,
-			duration = 1.400,
+			duration = 1.533,
 			finisher = true,
 			multiplier = 3.2,
 			cooldown = 0.833,
 			range = 22.678,
-			-- the lute breaks the floor and the chord runs on ahead
+			-- the fan comes down and the chord runs on ahead
 			shape = { kind = "line", back = 1, front = 22, halfWidth = 5.5 },
 			burden = 0.25,
 			legs = "clip",

@@ -114,6 +114,29 @@ def azimuth(v):
     return degrees(atan2(-v[0], -v[2]))
 
 
+def contact(c, parts, hand, reach, h):
+    """What the eye gets on the hit frame: arm and blade in one line, where the tip is, how much blade shows from behind."""
+    p = parts[h]
+    blade, arm = R.unit(R.mul(p[hand].z, -1)), R.unit(R.mul(p["RA" if hand == "RW" else "LA"].y, -1))
+    tip = p[hand].point((0, 0, -reach))
+    text = (f"H {h}: arm to blade {angle(blade, arm):.0f} deg, blade azimuth {azimuth(blade):.0f} (+ his left), "
+            f"tip y {tip[1]:.2f}")
+    try:
+        import draw6 as D
+        shapes = D.WEAPONS.get(c.weapon)
+        if shapes:
+            # the weapon painted in a colour nothing else has, then counted: what the body hides is not there
+            D.WEAPONS["_seen"] = [(s, at, (255, 0, 255)) for s, at, _ in shapes]
+            shot = D.Shot(150, "game", fov=52)
+            shot.floor(moved(c, h))
+            shot.body(p, "_seen")
+            seen = (shot.im[..., 0] > 90) & (shot.im[..., 2] > 90) & (shot.im[..., 1] < 20)
+            text += f", weapon seen from behind {int(seen.sum()) // 40}"
+    except ImportError:
+        pass
+    return text
+
+
 def measure(c, feel, until):
     """[(line, passed or None, numbers)]. until: the cancel frame, a hold past the recover mark is not judged."""
     frames = c.frames()
@@ -123,6 +146,8 @@ def measure(c, feel, until):
     main = hands[0]
     out = []
     heavy = feel == "heavy"
+    for h in hits:
+        out.append(("contact", None, contact(c, frames, main, reach, h)))
 
     yaw = unwrapped([azimuth(R.mul(p["Torso"].z, -1)) for p in frames])
     fist = unwrapped([azimuth(R.sub(p[main].p, p["Torso"].p)) for p in frames])
@@ -160,7 +185,9 @@ def measure(c, feel, until):
     limit = 10 if heavy else 6
     out.append(("frozen", best <= limit, f"longest {best} f from f{start} ({limit})"))
 
-    if hits:
+    if getattr(c, "standing", False):
+        out.append(("step and travel", None, "the clip says it is meant to stand (c.standing)"))
+    elif hits:
         h = hits[0]
         a, b = max(0, h - 6), min(n - 1, h + 2)
         root = moved(c, b) - moved(c, a)
@@ -250,6 +277,10 @@ def check(clips, race, args):
     for (name, c), until in zip(clips, at):
         show(name, measure(c, feel_of(c, args), until))
     for i in range(len(clips) - 1):
+        # abilities and air moves listed side by side are not a combo: a seam is judged only where one is meant
+        follows = getattr(clips[i + 1][1], "seam", None) or all(re.search(r"m1_\d$", clips[j][0]) for j in (i, i + 1))
+        if not follows:
+            continue
         show(f"{clips[i][0]}>{clips[i + 1][0]}"[-18:], seam(clips[i][1], clips[i + 1][1], at[i]))
     print(f"flow gate: {len(clips)} clips, {failed} lines failed")
     return 1 if failed else 0

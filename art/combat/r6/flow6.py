@@ -73,10 +73,15 @@ class Flow(Heavy):
         self.state, self.seam, self.carry, self.first_blocks = {}, None, {}, None
         self.blows, self.spinlist, self.travels, self.steps, self.shapes = [], [], [], [], []
         self.turned, self.turn_after = 0, 0
+        # one clip's own numbers in place of its FEEL row: lead (hips, fist) in frames, creep in degrees a frame (0.15
+        # where a hold may not slide the blade off the line of the blow). Never write into FEEL: every clip shares it
+        self.lead, self.creep = None, None
 
     # ---------------------------------------------------------------- chaining
-    def start_from(self, other, frame, carry=True):
-        """Begins where the other clip is at that frame (use its cancel frame) and carries its motion on for a few frames."""
+    def start_from(self, other, frame, carry=True, upright=False):
+        """Begins where the other clip is at that frame (use its cancel frame) and carries its motion on for a few frames.
+        upright: a blade handed over as 'behind, gone over the top' (tilt past 90) is counted from the front instead, so
+        rows with a tilt under 90 do not take it the long way round."""
         pose = other.sample(frame, resolved=False)
         before = other.sample(max(0, frame - 2), resolved=False)
         for name, value in pose.items():
@@ -94,6 +99,12 @@ class Flow(Heavy):
             now[n] -= turns
         h = pose["hips"]
         self.key(0, pin=True, hips=(*h[:4], h[4] - 360 * round(h[4] / 360), h[5]))
+        if upright:
+            for l in ("", "l"):
+                if now[l + "tilt"] > 90:
+                    now[l + "blade"], now[l + "tilt"] = now[l + "blade"] + 180, 180 - now[l + "tilt"]
+                    speed[l + "tilt"] = -speed[l + "tilt"]
+                now[l + "blade"] -= 360 * round(now[l + "blade"] / 360)
         self.seam = now
         blows = getattr(other, "blows", None)
         last = blows[-1][1] if blows else {}
@@ -244,7 +255,10 @@ class Flow(Heavy):
                 after = next((r[n] for f, r in sorted(rows.items()) if n in r), start[n])
                 rows[first][n] = near(start[n], after) if n in ANGLES else start[n]
         tracks = {n: [(f, r[n]) for f, r in sorted(rows.items()) if n in r] for n in FIELDS}
-        feel = FEEL[self.feel]
+        feel = dict(FEEL[self.feel])
+        feel["lead"] = self.lead or feel["lead"]
+        if self.creep is not None:
+            feel["creep"] = self.creep
         blows = sorted(blows)
         frames = range(first, last + 1)
 

@@ -343,7 +343,60 @@ local function look(m: Moment, weight: number)
 	return { race = m.race, plain = m.plain, weight = weight }
 end
 
+-- the dual blades: one cut through the wound, across the view. turn: degrees from level, long: studs
+local function twinLine(m: Moment, turn: number, long: number, weight: number)
+	local lens = workspace.CurrentCamera.CFrame
+	local d = lens.RightVector * math.cos(rad(turn)) + lens.UpVector * math.sin(rad(turn))
+	local side = lens.LookVector:Cross(d).Unit
+	local mid = m.wound - lens.LookVector * 0.9
+	SlashFx.path(
+		{ mid - d * long / 2, mid + side * long * 0.08, mid + d * long / 2 },
+		{ side, side, side },
+		0.9 * weight,
+		look(m, weight)
+	)
+end
+
 local BEATS: { [string]: (Moment) -> () } = {
+	-- dual blades (FinisherKits/dual_blades). The leap in: a ring from each edge
+	twin_ring = function(m)
+		local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			SlashFx.ring(CFrame.lookAlong(root.Position + UP * 0.6, UP), 3.8, look(m, 0.8))
+			SlashFx.ring(CFrame.lookAlong(root.Position - UP * 0.6, UP), 3, look(m, 0.6))
+		end
+	end,
+	twin_cross = function(m)
+		twinLine(m, 36, 9, 1.3)
+		twinLine(m, -36, 9, 1.3)
+	end,
+	-- one of the hacks, every other one the other way
+	twin_cut = function(m)
+		local turn = (if math.random() < 0.5 then -1 else 1) * (20 + math.random() * 40)
+		twinLine(m, turn, 7, 0.9)
+		SlashFx.impact(m.wound, workspace.CurrentCamera.CFrame.RightVector, "light", not m.mine, look(m, 1))
+		SlashFx.flash(m.model, look(m, 0.8))
+	end,
+	-- both torn out to opposite sides
+	twin_tear = function(m)
+		twinLine(m, 32, 12, 1.55)
+		twinLine(m, 26, 10, 1.1)
+		SlashFx.impact(m.wound, -m.along, "heavy", not m.mine, look(m, 1.4))
+		SlashFx.speedLines(m.wound, -m.along, look(m, 1.4))
+	end,
+	twin_kick = function(m)
+		SlashFx.impact(m.wound, m.along, "heavy", not m.mine, look(m, 1.1))
+		Fx.dust(m.floor, 4, rgb(168, 150, 126), 0.4, 6)
+	end,
+	-- every cut he left in it opens at once
+	twin_star = function(m)
+		for i = 0, 7 do
+			twinLine(m, i * 22.5 + (if i % 2 == 0 then 6 else -6), 8 + (i % 3) * 2, 1.1)
+		end
+		SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.55))
+		SlashFx.flash(m.model, look(m, 1.55))
+		SlashFx.crack(m.floor, math.clamp(m.size * 0.5, 5, 9), look(m, 1.3))
+	end,
 	-- the skip in: what he leaves behind him
 	dash = function(m)
 		SlashFx.after(m.char, { race = m.race, plain = m.plain, copies = 3, apart = 0.03 })
@@ -392,7 +445,80 @@ local BEATS: { [string]: (Moment) -> () } = {
 		SlashFx.crack(m.floor, math.clamp(m.size * 0.45, 5, 8), look(m, 1.2))
 		Fx.dust(m.floor, 5, rgb(168, 150, 126), 0.6, 9)
 	end,
+	-- forgekin's hammer: the thruster in the head lights while it hangs behind him
+	ignite = function(m)
+		local hand = (m.char:FindFirstChild("Right Arm") or m.char:FindFirstChild("RightHand")) :: BasePart?
+		if not hand then
+			return
+		end
+		local head = hand.Position + m.along * 3.75
+		local out = CFrame.lookAlong(head, (m.along + UP * 0.2).Unit)
+		if not m.plain then
+			Fx.jet(out, 6, 3.4, 16, 14, 0.3)
+			Fx.flames(head, 1.8, 0.35, 2, 1)
+		end
+		Fx.fling(out, "ember", if m.plain then rgb(232, 232, 236) else rgb(255, 170, 70), 10, 3, 0.3, 40, 0.45)
+	end,
+	-- the second strike rings like a bell: rings that leave the anvil one after another
+	toll = function(m)
+		local at = CFrame.lookAlong(m.floor + UP * 0.25, UP)
+		local wide = math.clamp(m.size * 0.55, 5, 10)
+		for i = 1, 3 do
+			task.delay((i - 1) * 0.11 / speed(), function()
+				SlashFx.ring(at, wide * (0.55 + 0.3 * i), look(m, 1.4 - 0.3 * i))
+			end)
+		end
+		Fx.fling(at, "ember", if m.plain then rgb(232, 232, 236) else rgb(255, 150, 48), 24, wide, 0.4, 70, 0.6)
+	end,
 }
+
+-- zephyrin's rapier (races6/night_rapier_finish): the five points of her star, right and up from the wound, in the order
+-- they are pricked, so that the lines from one to the next draw it
+local STAR = { { 0, 1 }, { 0.59, -0.81 }, { -0.95, 0.31 }, { 0.95, 0.31 }, { -0.59, -0.81 } }
+local function starred(m: Moment, i: number): (Vector3, Vector3)
+	local flat = Vector3.new(m.along.X, 0, m.along.Z)
+	local way = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+	local wide = if m.size >= 12 then 1.5 elseif m.size >= 9 then 1.15 else 0.9
+	local at = m.wound - way * 0.5 + way:Cross(UP) * (STAR[i][1] * wide) + UP * (STAR[i][2] * wide)
+	return at, way
+end
+for i = 1, 5 do
+	BEATS[`star{i}`] = function(m)
+		local at, way = starred(m, i)
+		SlashFx.thrust(CFrame.lookAlong(at - way * 4, way), 4.6, look(m, 0.8))
+		SlashFx.impact(at, way, "light", not m.mine, look(m, 0.9))
+	end
+end
+-- the salute: a star of light on the hilt
+BEATS.glint = function(m)
+	local hand = (m.char:FindFirstChild("Right Arm") or m.char:FindFirstChild("RightHand")) :: BasePart?
+	if hand then
+		SlashFx.impact(hand.Position + UP * 1.6, UP, "light", true, look(m, 0.6))
+	end
+end
+-- the second lunge through the same point
+BEATS.pierce = function(m)
+	SlashFx.thrust(CFrame.lookAlong(m.wound - m.along * 5, m.along), 8, look(m, 1.4))
+	SlashFx.impact(m.wound, m.along, "heavy", not m.mine, look(m, 1.4))
+	SlashFx.flash(m.model, look(m, 1.2))
+end
+-- the blade is flicked clear
+BEATS.flick = function(m)
+	SlashFx.speedLines(m.wound - m.along * 1.5, UP * 0.5 - m.along, look(m, 0.9))
+end
+-- the five points go off, and the star stands between them for a moment
+BEATS.burst = function(m)
+	for i = 1, 5 do
+		local a, way = starred(m, i)
+		local b = starred(m, i % 5 + 1)
+		local side = (b - a):Cross(way).Unit
+		SlashFx.path({ a - way * 0.4, b - way * 0.4 }, { side, side }, 0.35, look(m, 1.2))
+		SlashFx.impact(a, a - m.wound, "light", not m.mine, look(m, 1.1))
+	end
+	SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.55))
+	SlashFx.flash(m.model, look(m, 1.55))
+	Fx.dust(m.floor, 4, rgb(168, 186, 172), 0.5, 9)
+end
 
 -- false when nothing is drawn for this beat
 function FinisherFx.beat(what: string, m: Moment): boolean

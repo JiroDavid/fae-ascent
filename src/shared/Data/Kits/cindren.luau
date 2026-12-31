@@ -40,7 +40,7 @@ return {
 			react = "light",
 			element = "fire",
 			timeline = {
-				{ at = "hit1", offset = -0.1, pitch = 0.72, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.72, sound = "whoosh", trail = true },
 				{ at = "step", push = 14 },
 				{
 					at = "hit1",
@@ -71,7 +71,7 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "step", push = 14 },
-				{ at = "hit1", offset = -0.1, pitch = 0.82, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.82, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "rip",
@@ -132,9 +132,9 @@ return {
 			react = "heavy",
 			element = "fire",
 			timeline = {
-				{ at = "hit1", offset = -0.083, pitch = 0.75, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.083, fx = "reap", pitch = 0.75, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "wheel", punch = { 0, 1.2, 0.4 }, shake = 0.25, stop = 0.05 },
-				{ at = "hit1", offset = 0.13, pitch = 0.62, push = 12, sound = "whoosh", volume = 0.7 },
+				{ at = "hit1", offset = 0.13, fx = "reap", pitch = 0.62, push = 12, sound = "whoosh", volume = 0.7 },
 				{
 					at = "hit2",
 					fx = "wheel",
@@ -165,7 +165,16 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "windup", fx = "stoke" },
-				{ at = "hit1", offset = -0.1, pitch = 0.6, push = 16, sound = "whoosh", trail = true, volume = 0.75 },
+				{
+					at = "hit1",
+					offset = -0.1,
+					fx = "reap",
+					pitch = 0.6,
+					push = 16,
+					sound = "whoosh",
+					trail = true,
+					volume = 0.75,
+				},
 				{
 					at = "hit1",
 					fov = 3,
@@ -202,7 +211,7 @@ return {
 			form = "sweep",
 			timeline = {
 				{ at = "start", fx = "stoke" },
-				{ at = "trail_on", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.75 },
+				{ at = "trail_on", fx = "reap", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",
 					fov = 3,
@@ -214,7 +223,7 @@ return {
 					stop = 0.09,
 				},
 				{ at = "trail_off", trail = false },
-				{ at = "recover", fx = "quench" },
+				{ at = 0.733, fx = "quench" },
 			},
 		},
 		cindren_e = {
@@ -242,7 +251,7 @@ return {
 				-- the drag: sparks and a glowing groove while the point is on the ground
 				{ at = 0.17, fx = "plough", pitch = 0.5, shake = 0.15, sound = "whoosh", trail = true, volume = 0.5 },
 				{ at = 0.45, fx = "plough" },
-				{ at = "hit1", offset = -0.06, pitch = 0.8, sound = "whoosh" },
+				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.8, sound = "whoosh" },
 				{
 					at = "hit1",
 					fov = 4,
@@ -294,7 +303,7 @@ return {
 				},
 				{ at = "hit1", offset = 0.05, pitch = 1.25, sound = "chime", volume = 0.5 },
 				{ at = "trail_off", trail = false },
-				{ at = "land", fx = "alight", pitch = 0.6, shake = 0.2, sound = "impact", volume = 0.25 },
+				{ at = 0.867, fx = "alight", pitch = 0.6, shake = 0.2, sound = "impact", volume = 0.25 },
 			},
 		},
 		cindren_c = {
@@ -319,9 +328,9 @@ return {
 			form = "slam",
 			timeline = {
 				{ at = "leap", dash = 9, fx = "spring", over = 0.4, pitch = 0.9, shake = 0.2, sound = "whoosh" },
-				{ at = 0.383, fx = "somersault", pitch = 0.7, sound = "whoosh" },
+				{ at = 0.383, pitch = 0.7, sound = "whoosh" },
 				{ at = "apex", fov = -3, fx = "glint", pitch = 1.4, sound = "chime", volume = 0.35 },
-				{ at = "trail_on", pitch = 1.1, sound = "whoosh", trail = true, volume = 0.75 },
+				{ at = "trail_on", fx = "reap", pitch = 1.1, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",
 					always = true,
@@ -380,7 +389,7 @@ return {
 				{ at = "hit1", offset = 0.06, pitch = 0.55, sound = "chime", volume = 0.6 },
 				{ at = "trail_off", trail = false },
 				{ at = "fall", fov = -6, fx = "sunfall", pitch = 0.4, sound = "whoosh", volume = 0.8 },
-				{ at = "hit2", offset = -0.12, pitch = 0.9, sound = "whoosh" },
+				{ at = "hit2", offset = -0.12, fx = "reap", pitch = 0.9, sound = "whoosh" },
 				{
 					at = "hit2",
 					always = true,
@@ -415,6 +424,7 @@ return {
 			element = "fire",
 			timeline = {
 				{ at = "hit1", offset = -0.3, pitch = 0.65, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.1, fx = "reap" },
 				{
 					at = "hit1",
 					fx = "air1",
@@ -449,7 +459,7 @@ return {
 			timeline = {
 				{ at = 0.1, pitch = 0.8, sound = "whoosh", trail = true },
 				{ at = 0.3, fx = "stoke", trail = false },
-				{ at = "hit1", offset = -0.1, pitch = 0.5, sound = "whoosh", trail = true, volume = 0.75 },
+				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.5, sound = "whoosh", trail = true, volume = 0.75 },
 				{
 					at = "hit1",
 					always = true,

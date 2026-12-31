@@ -15,9 +15,9 @@ local SetWeapons = {
 	model = 126977424516909,
 	-- the night meshes come in models of their own; a sheet of the same key is painted on them
 	models = {
-		blades = 0,
-		soft = 0,
-		great = 0,
+		blades = 107924976327817,
+		soft = 72896422519428,
+		great = 128953849166226,
 	},
 	maps = {
 		a = {
@@ -35,25 +35,25 @@ local SetWeapons = {
 			glow = 97735190350627,
 		},
 		blades = {
-			color = 0,
-			normal = 0,
-			roughness = 0,
-			metalness = 0,
-			glow = 0,
+			color = 95072494543967,
+			normal = 124596464077209,
+			roughness = 91152908425040,
+			metalness = 82897292605971,
+			glow = 105185335727749,
 		},
 		soft = {
-			color = 0,
-			normal = 0,
-			roughness = 0,
-			metalness = 0,
-			glow = 0,
+			color = 133745793892121,
+			normal = 115143860072242,
+			roughness = 118527246363332,
+			metalness = 118776639326044,
+			glow = 76282607344678,
 		},
 		great = {
-			color = 0,
-			normal = 0,
-			roughness = 0,
-			metalness = 0,
-			glow = 0,
+			color = 107461872233246,
+			normal = 133186294140674,
+			roughness = 139002293879188,
+			metalness = 132837998861825,
+			glow = 73127352057923,
 		},
 	},
 	-- which sheet a mesh is painted on

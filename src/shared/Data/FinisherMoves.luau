@@ -5382,7 +5382,10 @@ end
 -- boss finishers by weapon kit, two versions and three sizes each (docs/combat/FINISH_GUIDE.md). A kit that is here goes
 -- before the race's entry, for every race that holds the weapon
 FinisherMoves.kits = {
+	rapier = require("./FinisherKits/rapier"),
+	dual_blades = require("./FinisherKits/dual_blades"),
 	greatsword = require("./FinisherKits/greatsword"),
+	hammer = require("./FinisherKits/hammer"),
 } :: { [string]: { [string]: { [string]: any } } }
 
 -- a boss under this is met face to face, under Finisher.GIANT it is a big one

@@ -62,6 +62,7 @@ class Two(Flow):
     def __init__(self, name, length, feel="heavy", floor=(0, 10000), lead=None):
         super().__init__(name, "greatsword", length, STANCE, feel=feel)
         self.floor_frames, self.heaves, self.lead, self.hips_first, self.arch = floor, [], lead, [], []
+        self.alive = []
 
     def sweep(self, *args, **more):
         """A level reap needs the hips further ahead of the blade than a chop (self.lead: hips, fist, in frames)."""
@@ -74,6 +75,16 @@ class Two(Flow):
 
     def heave(self, start, end, sink=0.25, back=4.5):
         self.heaves.append((start, end, sink, back))
+        self.made = None
+        return self
+
+    def live(self, start, end, keys=None, turn=1.0):
+        """A held end pose that moves where the game camera (behind him) sees it: it turns, rolls, sways and sinks. A nod
+        alone is lost from behind. keys: (frames after start, yaw, roll, lean, x, y), added to the pose. turn: the share of
+        the yaw and the sway, less where the point is in the ground."""
+        span = end - start
+        got = [k for k in (keys or HOLD) if k[0] < span - 8]
+        self.alive = [(start + k[0], k[1] * turn, k[2], k[3], k[4] * turn, k[5]) for k in got] + [(end, 0, 0, 0, 0, 0)]
         self.made = None
         return self
 
@@ -108,6 +119,15 @@ class Two(Flow):
                 for name in ("right", "left"):
                     pose[name] = new * (torso.inv() * pose[name])
                 torso = new
+        if self.alive and self.alive[0][0] < frame < self.alive[-1][0]:
+            yaw, roll, lean, x, y = (smooth([(k[0], k[i]) for k in self.alive], frame) for i in range(1, 6))
+            h = pose["hips"]
+            turned = R.ry(radians(yaw)) * torso.rot() * R.rz(radians(roll)) * R.rx(-radians(lean))
+            pose["hips"] = (h[0] + x, h[1] + y, h[2], *(degrees(a) for a in R.to_euler(turned)))
+            new = R.motion(pose["hips"])
+            for name in ("right", "left"):
+                pose[name] = new * (torso.inv() * pose[name])
+            torso = new
         g = pose["grip"]
         if g > 0:
             loc = torso.inv() * pose["right"]
@@ -127,6 +147,11 @@ class Two(Flow):
                 k = sqrt(1 - y * y)
                 pose["right"] = (B.carried(d, (flat[0] * k, y, flat[2] * k)) * r.rot()).at(r.p)
         return pose
+
+
+# the hold of a last blow: overshoot at +3, thrown back by +10, then he sinks and heaves from side to side
+HOLD = ((0, 0, 0, 0, 0, 0), (3, 0, 0, 7, 0, -0.14), (10, -8, 5, -10, 0.05, 0.14), (20, 10, -9, 8, -0.22, -0.3),
+        (31, -10, 9, -8, 0.22, 0.04), (42, 10, -8, 9, -0.2, -0.34), (53, -8, 8, -7, 0.18, -0.02), (64, 7, -6, 8, -0.14, -0.3))
 
 
 # after a blow: he is driven past it, thrown back off it, then sinks under the weight and heaves (frame, lean, studs)
@@ -251,11 +276,11 @@ def m1_2():
     c.sweep({
         0: {},
         4: P(96, 30, 8, (0.0, -0.4, -1.6), x=-0.2, y=-1.45, z=-0.85, blade=80, tilt=-7),
-        9: P(94, 24, 10, (-0.1, -0.7, -0.95), x=-0.25, y=-1.5, z=-0.8, blade=166, tilt=-9),
-        20: P(112, 19, 12, (-0.55, -0.72, -0.85), x=-0.25, y=-1.68, z=-0.45, blade=174, tilt=-6),
+        6: P(90, 26, 9, (-0.15, -0.6, -1.15), x=-0.2, y=-1.45, z=-0.95, blade=150, tilt=-10),
+        20: P(116, 19, 14, (-0.95, -0.55, -0.45), x=-0.25, y=-1.68, z=-0.4, blade=168, tilt=15),
         23: P(80, 18, 8, (-0.2, -0.3, -1.7), y=-1.45, z=-0.6, blade=120, tilt=-4),
         25: P(36, 18, 4, (-0.15, -0.3, -1.95), y=-1.2, z=-0.8, blade=92, tilt=-2),
-        29: P(-26, 8, -4, (0.1, -0.15, -1.45), x=0, y=-0.8, z=-1.5, blade=-6, tilt=14),
+        29: L(-50, 8, -40, 16, side=-4, bend=14, far=1.9, x=0, y=-0.8, z=-1.5, blade=-38, tilt=18),
         34: P(-78, -8, -10, (0.45, 0.6, -1.2), x=0.2, y=-0.35, z=-1.3, blade=-104, tilt=46),
         52: P(-90, -13, -12, (0.55, 0.95, -0.95), y=-0.55, z=-1.2, blade=-128, tilt=56)}, blows=(29,))
     c.key(20, head=(14, 0, 0))
@@ -283,7 +308,7 @@ def m1_3():
 
     def lance(lean, y):
         back = 31 - lean
-        return L(-50, lean, -23, -1 + 0.5 * back, bend=8, far=2.0, x=0, y=y, z=-1.65, blade=-23, tilt=0.8 * back)
+        return L(-64, lean, -42, 7 + 0.5 * back, bend=8, far=2.0, x=0, y=y, z=-1.65, blade=-42, tilt=6 + 0.8 * back)
 
     c.sweep({
         0: {},
@@ -291,7 +316,7 @@ def m1_3():
         18: P(-98, -9, 0, (0.8, 0.4, -0.8), y=-0.95, z=0.4, blade=-12, tilt=12),
         28: P(-110, -14, 4, (1.0, 0.15, -0.55), x=0.25, y=-1.2, z=0.8, blade=-4, tilt=3),
         32: P(-86, 6, 2, (0.8, 0.1, -0.9), y=-1.05, z=0.0, blade=-4, tilt=1),
-        **settle(36, 66, lance, 31, -1.28)}, blows=(36,))
+        **settle(36, 66, lance, 31, -1.28)}, blows=(36,), edges={f: (0, 1, 0) for f in (36, 44, 52)})
     c.mark("windup", 16)
     c.mark("step", 29)
     c.mark("trail_on", 31)
@@ -300,6 +325,7 @@ def m1_3():
     c.guard(94, "inout")
     c.step("right_foot", 5, 16, (1.0, 1.5, 0, -72), 0.5)
     c.step("right_foot", 29, 37, (0.8, -2.5, 0, 4), 0.45)
+    c.step("left_foot", 29, 37, (-0.6, 1.8, 0, 10), 0.3)
     c.travel(29, 38, 3.4)
     c.mark("cancel", 50)
     return c
@@ -309,20 +335,20 @@ def m1_4():
     """Millstone: two whole turns to the right, hips first. A leaping reap at the chest, then one that skims the floor."""
     c = Two("m1_4", 106)
     # the second turn: the hips are round before the blade is (a few frames ahead, then they wait for it)
-    c.hips_first = [(21, 0), (24, -12), (28, 0), (32, -90), (37, 0), (42, 0)]
+    c.hips_first = [(19, 0), (22, -12), (26, 0), (30, -90), (35, 0), (42, 0)]
     c.start_from(m1_3(), 50)
     flip_over(c)
     c.key(0, grip=1, grip_at=0.65)
     front = (0.0, -0.2, -1.5)
     c.sweep({
         0: {},
-        9: P(72, 10, 6, (-0.15, -0.65, -0.95), x=-0.15, y=-1.45, z=-0.35, blade=162, tilt=-6),
-        21: P(100, 22, 12, (-0.55, -0.72, -0.85), x=-0.25, y=-1.72, z=0.0, blade=174, tilt=-8),
-        27: P(45, 12, -4, front, x=0, y=-0.7, z=-0.6, blade=-6, tilt=2),
+        8: P(72, 12, 8, (-0.2, -0.62, -1.1), x=-0.15, y=-1.45, z=-0.6, blade=152, tilt=-10),
+        21: P(118, 20, 14, (-0.95, -0.55, -0.45), x=-0.25, y=-1.7, z=0.05, blade=170, tilt=15),
+        27: L(14, 12, -38, 2, side=-4, bend=14, x=0, y=-0.7, z=-0.6, blade=-38, tilt=4),
         31: P(-70, 12, -6, front, blade=-88, tilt=6),
         34: P(-70, 12, -8, front, y=0.2, z=-0.7, blade=-140, tilt=10),
         38: dict(yaw=-200),
-        42: P(-290, 30, 4, front, y=-1.4, z=-1.0, blade=-350, tilt=-4),
+        42: L(-388, 28, -398, -6, side=4, bend=14, y=-1.35, z=-1.0, blade=-398, tilt=-2),
         48: P(-450, 30, 12, (0.1, -0.4, -1.4), y=-1.45, z=-1.0, blade=-456, tilt=0),
         55: P(-456, 22, 10, (0.1, -0.35, -1.35), y=-1.3, z=-1.0, blade=-474, tilt=6),
         66: P(-462, 30, 10, (0.1, -0.45, -1.35), y=-1.55, z=-1.0, blade=-488, tilt=0)}, blows=(27, 42))
@@ -361,27 +387,29 @@ def m1_5():
 
     c.sweep({
         0: {},
-        12: P(-38, 30, 4, (0.3, -0.6, -1.25), x=0.1, y=-1.6, z=-0.7, blade=-136, tilt=-6),
-        17: P(-24, 22, 2, (0.45, 0.0, -1.5), blade=-150, tilt=34),
-        23: P(-8, 2, 0, (0.3, 1.2, -1.1), x=0, y=-0.3, z=-0.4, blade=-172, tilt=62),
-        34: P(-58, -24, 0, (0.35, 1.8, -0.4), y=1.9, z=-0.3, blade=-180, tilt=56),
-        39: P(-72, -34, 0, (0.4, 1.75, -0.2), y=2.35, z=-0.4, blade=-180, tilt=24),
-        43: P(-68, 8, 0, (0.3, 1.6, -0.9), y=0.9, z=-0.8, blade=-202, tilt=108),
-        **settle(46, 90, felled, 52, -1.25),
-        100: P(-18, 14, 0, (0.3, -0.35, -1.25), y=-0.8, z=-0.5, blade=-156, tilt=140)}, blows=(46,))
+        12: P(-40, 28, 4, (0.5, -0.6, -1.2), x=0.1, y=-1.55, z=-0.6, blade=-156, tilt=-8),
+        22: P(-30, 12, 2, (0.45, 0.5, -1.45), y=-0.8, blade=-172, tilt=-26),
+        31: P(-40, -6, 0, (0.35, 1.6, -0.8), x=0, y=0.9, z=-0.35, blade=-180, tilt=-22),
+        37: P(-60, -24, 0, (0.35, 1.8, -0.45), y=2.0, z=-0.3, blade=-180, tilt=34),
+        40: P(-72, -34, 0, (0.4, 1.75, -0.2), y=2.3, z=-0.4, blade=-180, tilt=66),
+        43: P(-68, 8, 0, (0.3, 1.6, -0.9), y=0.9, z=-0.8, blade=-202, tilt=118),
+        **settle(46, 90, felled, 52, -0.7),
+        100: P(-18, 14, 0, (0.3, -0.35, -1.25), y=-0.8, z=-0.5, blade=-156, tilt=140)}, blows=(46,),
+        edges={f: (0, 1, 0) for f in (46, 50, 56)})
     c.key(34, head=(-14, 0, 0))
     c.key(50, "out", head=(6, 0, 0))
     c.key(57, head=(-12, 0, 0))
     c.key(68, head=(8, 0, 0))
     c.key(80, head=(-10, 0, 0))
+    c.live(46, 101)
     c.mark("windup", 24)
-    c.mark("trail_on", 40)
+    c.mark("trail_on", 36)
     c.mark("trail_off", 50)
     c.mark("recover", 80)
     c.guard(111, "inout")
     c.step("left_foot", 4, 13, (-0.95, -0.9, 0, 0), 0.3)
-    c.step("right_foot", 27, 45, (1.1, -2.15, 0, 0), 1.6)
-    c.step("left_foot", 29, 46, (-1.0, 1.4, 0, 35), 1.9)
+    c.step("right_foot", 27, 45, (1.0, -0.65, 0, 0), 1.6)
+    c.step("left_foot", 29, 46, (-1.0, 1.7, 0, 35), 1.9)
     c.travel(31, 47, 3.8)
     c.mark("cancel", 65)
     return c
@@ -490,6 +518,7 @@ def air2():
     c.key(10, head=(0, 0, 0))
     c.key(31, head=(-10, 0, 0))
     c.key(47, "out", head=(12, 0, 0))
+    c.live(43, 92, turn=0.8)
     c.mark("trail_on", 6)
     c.mark("hit1", 43)
     c.mark("trail_off", 49)
