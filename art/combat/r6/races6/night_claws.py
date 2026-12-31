@@ -137,8 +137,8 @@ def m1_1():
         0: {},
         6: K(-78, 24, -10, -1.2, 0.35, (-58, 16, 0.2), (8, -8, 0.1), x=0.2),
         10: K(16, 42, 6, -1.5, -0.85, (-82, -14, 0.7), (96, -6, 0.3), x=0.0),
-        14: K(72, 40, 12, -1.52, -0.95, (-6, -12, 0.65), (112, 16, 0.3), x=-0.15),
-        25: K(80, 36, 10, -1.42, -0.9, (8, -14, 0.45), (100, 24, 0.2), x=-0.15)}, blows=(10,))
+        14: K(46, 40, 12, -1.52, -0.95, (46, -4, 0.7), (112, 40, 0.5), x=-0.15),
+        25: K(54, 34, 10, -1.42, -0.9, (48, 4, 0.55), (98, 52, 0.4), x=-0.15)}, blows=(10,))
     c.step("right_foot", 3, 10, (0.95, -1.15, 0, 6), 0.45)
     c.step("left_foot", 7, 14, (-1.15, 0.45, 0, 34), 0.3)
     c.travel(5, 11, 1.9)
@@ -160,7 +160,8 @@ def m1_2():
         6: K(74, 50, 6, -1.6, -0.65, (30, -30, 0.1), (78, -48, 0.45), x=-0.15),
         11: K(2, 6, -4, -0.7, -1.0, (-88, -24, 0.5), (26, 16, 0.7), x=0.0),
         15: K(-42, -14, -10, -0.2, -1.05, (-108, -42, 0.5), (34, 72, 0.7), x=0.1),
-        28: K(-52, -18, -11, -0.3, -1.0, (-114, -46, 0.3), (40, 84, 0.55), x=0.1)}, blows=(11,))
+        21: K(-34, -2, -8, -0.55, -1.0, (-100, -36, 0.4), (30, 62, 0.6), x=0.1),
+        28: K(-50, -15, -11, -0.35, -1.0, (-114, -46, 0.3), (40, 80, 0.55), x=0.1)}, blows=(11,))
     c.step("left_foot", 3, 11, (-0.9, -1.2, 0, -12), 0.5)
     c.step("right_foot", 8, 16, (0.95, 0.35, 0, -48), 0.3)
     c.travel(5, 12, 2.5)
@@ -298,6 +299,8 @@ def m1_3():
 def m1_4():
     """Frenzy: reared up like an angry cat, right slap, left slap, then he drops on to his haunches and whirls once round."""
     c = new("m1_4", 66)
+    # the kit plays the whirl half as fast again as it is drawn: the hips have to lead by that much more here
+    c.lead = (3.8, 0.3)
     c.start_from(m1_3(), 32, carry=False)
     c.sweep({
         0: {},
@@ -309,7 +312,7 @@ def m1_4():
         32: K(-118, 30, -10, -1.3, -0.9, (-78, -8, 0.7), (88, 10, 0.6)),
         38: K(-270, 34, -6, -1.4, -0.95, (-84, -12, 0.7), (92, -8, 0.6)),
         45: K(-372, 40, -4, -1.55, -0.95, (-76, -18, 0.6), (58, -22, 0.55)),
-        52: K(-384, 36, -3, -1.4, -0.9, (-84, -12, 0.45), (48, -26, 0.45))}, blows=(9, 16, 32))
+        52: K(-384, 36, -3, -1.4, -0.9, (-84, -12, 0.45), (48, -26, 0.45))}, blows=(9, 16, 31))
     c.step("right_foot", 2, 9, (0.95, -1.1, 0, 4), 0.35)
     c.step("left_foot", 6, 12, (-1.0, 0.35, 0, 24), 0.2)
     c.step("left_foot", 13, 17, (-0.9, -1.0, 0, -8), 0.35)
@@ -398,7 +401,7 @@ def air1():
         22: D(0, 20, -22, 580, 0.35, -0.45, OUT_R, OUT_L),
         26: D(0, 16, -10, 700, 0.25, -0.35, OUT_R, OUT_L),
         AIR1_END: spun,
-        38: {**spun, "yaw": 720 - 4, "pitch": 24, "cy": -0.5}}, 0, 38, lag=3.3)
+        38: {**spun, "yaw": 720 - 4, "pitch": 24, "cy": -0.5}}, 0, 38, lag=3.9)
     c.standing = True
     c.key(0, ride=0, gaze=1, right_foot=HOME["right_foot"], left_foot=HOME["left_foot"])
     c.key(6, "out", ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
@@ -484,7 +487,7 @@ def walk():
     """He stalks: hips low, shoulders rolling against them, the paws reaching in turn almost to the floor."""
     n = 34
     c = M.stride("walk", n, dict(
-        weapon=WEAPON, home=HOME, duty=0.4, front=-1.4, back=1.45, heel=0.75, lift=0.55, wide=0.55, high=-0.72,
+        weapon=WEAPON, home=HOME, duty=0.34, front=-1.4, back=1.45, heel=0.75, lift=0.55, wide=0.55, high=-0.35,
         bounce=0.11, sway=0.14, lean=30, nod=2, twist=13, turn=-4, roll=5, drag=0.8, dip=0, aim=0, rock=0, tip=0,
         swing=0, grip=0, look=8))
     c.__class__ = Still
@@ -501,7 +504,63 @@ def walk():
     return c
 
 
-COMBO = {"m1_1": m1_1, "m1_2": m1_2, "m1_3": m1_3, "m1_4": m1_4, "m1_5": m1_5}
-AIR = {"air1": air1, "air2": air2}
+# ---------------------------------------------------------------- on to the kit's clock
+class Timed:
+    """A drawn clip played on the times of the kit. They have to stay the ones of the 15 joint clips in Data/Clips
+    (tests/kits.spec), so the drawing is stretched between its blows. knots: (frame played, frame drawn)."""
+
+    def __init__(self, source, knots):
+        self.src, self.knots = source, knots
+        self.name, self.weapon, self.length, self.loop = source.name, source.weapon, knots[-1][0], False
+        self.feel, self.standing, self.seam = source.feel, getattr(source, "standing", False), source.seam
+        self.marks = {n: int(round(self.played(f))) for n, f in source.marks.items()}
+        self.travels = [(self.played(a), self.played(b), d) for a, b, d in source.travels]
+        self.made = None
+
+    def drawn(self, f):
+        return self._map(f, 0, 1)
+
+    def played(self, f):
+        return self._map(f, 1, 0)
+
+    def _map(self, f, a, b):
+        for p, q in zip(self.knots, self.knots[1:]):
+            if f <= q[a]:
+                return p[b] + (f - p[a]) * (q[b] - p[b]) / (q[a] - p[a])
+        return self.knots[-1][b]
+
+    def moved(self, f):
+        return self.src.moved(self.drawn(f))
+
+    def sample(self, f, resolved=True):
+        return self.src.sample(self.drawn(f), resolved)
+
+    def frames(self):
+        if self.made:
+            return self.made
+        drawn, self.made = self.src.frames(), []
+        for f in range(self.length + 1):
+            t = self.drawn(f)
+            i = int(t)
+            x, a, b = t - i, drawn[i], drawn[min(i + 1, len(drawn) - 1)]
+            out = dict(a if x < 0.5 else b)
+            for k in (*B.PARTS, "RW", "LW"):
+                out[k] = R.from_quat(R.slerp(a[k].quat(), b[k].quat(), x), add(mul(a[k].p, 1 - x), mul(b[k].p, x)))
+            self.made.append(out)
+        return self.made
+
+
+def timed(draw, *knots):
+    return lambda: Timed(draw(), knots)
+
+
+COMBO = {
+    "m1_1": timed(m1_1, (0, 0), (9, 10), (16, 17), (34, 40)),
+    "m1_2": timed(m1_2, (0, 0), (10, 11), (18, 19), (38, 44)),
+    "m1_3": timed(m1_3, (0, 0), (14, 13), (17, 15.3), (21, 21), (30, 32), (56, 58)),
+    "m1_4": timed(m1_4, (0, 0), (7, 9), (12, 16), (21, 30), (30, 43), (52, 66)),
+    "m1_5": timed(m1_5, (0, 0), (27, 28), (45, 46), (78, 82)),
+}
+AIR = {"air1": timed(air1, (0, 0), (13, 16), (22, 24), (28, 28), (43, 44)), "air2": timed(air2, (0, 0), (24, 24), (61, 62))}
 OTHERS = {"idle": idle, "walk": walk, **AIR}
 CLIPS = COMBO

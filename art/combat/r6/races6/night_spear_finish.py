@@ -15,31 +15,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
-import draw6 as D
 import rigmath as R
-from clip6 import fist
-from heavy6 import way, smooth
+from heavy6 import smooth
 from pair6 import Cut
 
-TIP, BUTT = 5.5, 3.0
-
-D.WEAPONS["spear"] = [((.24, .24, TIP - 1.4 + BUTT), (0, 0, (BUTT - (TIP - 1.4)) / 2), D.DARK),
-                      ((.14, .6, 1.4), (0, 0, -(TIP - .7)), D.STEEL), ((.42, .42, .35), (0, 0, -(TIP - 1.5)), D.GOLD),
-                      ((.36, .36, .4), (0, 0, BUTT - .2), D.GOLD)]
-
-# side on, left foot leading, the shaft diagonal and the point low ahead (docs/combat/motion/spear.md). Used until
-# night_spear.py says otherwise
-FALLBACK = {
-    "hips": (0.05, -0.45, 0.05, -6, -48, 0), "head": (0, 0, 0),
-    "right": fist("right", (-0.2, -0.75, -0.35), way(6, -24), (0, -0.9, -0.4), 0.1),
-    "left": fist("left", (0.6, -0.4, -0.7), way(6, -24)),
-    "right_foot": (1.0, 0.8, 0, -55), "left_foot": (-0.7, -1.1, 0, -8),
-    "grip": 1, "grip_at": -2.0}
-try:
-    from night_spear import STANCE
-except ImportError:
-    STANCE = FALLBACK
-HOLD_AT = STANCE.get("grip_at", -2.0)
+# the stance, the reach and the drawing of the weapon are the moveset's
+from night_spear import STANCE, TIP, BUTT  # noqa: F401
+HOLD_AT = STANCE["grip_at"]
 
 # up: how far the point climbs into the boss (degrees). rise: how high the fist is then. heave: how much of the lift this
 # size gets (a giant is not lifted, it is pried)
@@ -119,9 +101,9 @@ def drive(c, s):
     # the front hand lets go and the rear arm goes out to its end
     c.hands(k - 1, False, at=-1.9, over=2)
     c.event(2, "dash")
-    c.event(9, "wheel")
+    c.event(9, "spearWheel")
     c.event(k - 13, "plant")
-    c.event(k, "pierce")
+    c.event(k, "spearPierce")
     c.event(k, "contact")
     return rows
 
@@ -134,8 +116,9 @@ def camera(c, *more):
     c.lens(b["contact"], (10.4, -1.7, -1.0), (0, -0.2, -4.8), cut=True)
     for f, at, look in more:
         c.lens(f, at, look)
-    c.lens(b["cut"] + 4, (12.6, -0.6, 1.4), (0, -0.2, -3.8))
-    c.lens(b["length"], (13.0, -0.3, 2.6), (0, -0.4, -3.4))
+    z = -3.0 if c.version == "kill" else 0
+    c.lens(b["cut"] + 8, (12.6, -0.8, 1.4 + z), (0, -0.2, -3.8 + z))
+    c.lens(b["length"], (13.0, -0.3, 2.6 + z), (0, -0.4, -3.4 + z))
 
 
 def settle(c, rows, last):
@@ -172,8 +155,8 @@ def breaking(size):
         out + 4: dict(yaw=-44, lean=8, side=0, x=0.1, y=-0.9, z=-0.4, arm=-60, lift=-10, blade=24, tilt=up * 0.5, slide=0.2),
         out + 8: dict(yaw=-50, lean=6, y=-0.15, z=-0.6, arm=-60, lift=-4, blade=-60, tilt=6, slide=0.6),
         cut + 9: dict(yaw=10, lean=8, y=-0.15, z=-1.5, arm=30, lift=-12, blade=46, tilt=-6, slide=0.6),
-        cut + 16: dict(yaw=-34, lean=18, y=-1.3, z=-1.55, arm=-62, lift=-10, blade=176, tilt=18, slide=0.6),
-        b["free"]: dict(yaw=-38, lean=14, y=-1.2, z=-1.45, arm=-66, lift=-14, blade=184, tilt=14, slide=0.55),
+        cut + 16: dict(yaw=-34, lean=18, y=-1.3, z=-1.55, arm=-62, lift=-10, blade=176, tilt=44, slide=0.6),
+        b["free"]: dict(yaw=-38, lean=14, y=-1.2, z=-1.45, arm=-66, lift=-14, blade=184, tilt=52, slide=0.55),
     })
     c.spin(out + 7, cut + 8, turns=1, arm=-34, lift=-6, air=0.9, land=((1.1, 0.5, 0, -40), (-0.9, -1.8, 0, 6)))
     c.sweep(rows, edges={k: (1, 0, 0), k + 44: (1, 0, 0)}, blows=(k,))
@@ -208,7 +191,7 @@ def breaking(size):
     c.freed(b["length"], at=(1.6 * h, 0, 1.4 * h), lean=-30 * h, head=-10, home=1)
     camera(c, (k + 26, (10.0, -2.0, -1.4), (0, -0.1, -5.0)), (k + 44, (10.4, -2.1, -0.8), (0, 0.8, -4.8)),
            (out, (11.2, -1.2, 0.0), (0, 0.2, -4.4)))
-    for f, what in ((k + 6, "sink"), (k + 32, "lever"), (out, "rip"), (cut, "wheel"), (cut, "reap"), (cut + 30, "stagger")):
+    for f, what in ((k + 6, "sink"), (k + 32, "spearLever"), (out, "rip"), (cut, "spearWheel"), (cut, "spearReap"), (cut + 30, "stagger")):
         c.event(f, what)
     c.events.sort()
     return c
@@ -218,10 +201,9 @@ def killing(size):
     s = SIZES[size]
     up, h, rise = s["up"], s["heave"], s["rise"]
     c = Pole("spear", "kill", size, "spear", STANCE, TIP,
-            dict(meet=12, contact=40, hold=128, cut=145, free=166, length=192))
+             dict(meet=12, contact=40, hold=86, cut=130, free=154, length=194))
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
-    kick = k + 56
     c.guard(0)
     rows = drive(c, s)
     rows.update({
@@ -230,78 +212,73 @@ def killing(size):
         k + 12: dict(yaw=-10, lean=26, x=-1, y=-1.25, z=-4.8, arm=36, lift=-22, tilt=up - 2, slide=0.3, inn=16),
         k + 20: dict(yaw=-14, lean=30, y=-1.05, z=-5.9, arm=38, lift=-20, tilt=up - 2, x=-1.3),
         k + 28: dict(yaw=-10, lean=28, y=-1.35, z=-7.1, arm=36, lift=-24, tilt=up - 2, x=-1.5),
-        # the butt goes down to the floor behind him and takes the weight
-        k + 36: dict(yaw=-6, lean=14, x=-1.65, y=-1.45, z=-7.6, arm=32, lift=-32, tilt=up + 14 * h, slide=0.5),
-        k + 40: dict(yaw=-4, lean=8, y=-1.5, z=-7.65, lift=-30, tilt=up + 16 * h, arm=30, x=-1.8),
-        # up the pole: the hips swing through under the hands and out ahead, feet first
-        k + 48: dict(yaw=-2, lean=-20, x=-1.9, y=0.6, z=-8.5, arm=20, lift=-26, tilt=up + 20 * h, slide=0.7),
-        kick - 2: dict(yaw=0, lean=-40, y=1.6, z=-10.2, arm=10, lift=-24, tilt=up + 24 * h, slide=0.7, x=-1.6, inn=22),
-        kick: dict(yaw=0, lean=-48, y=1.55, z=-11, arm=8, lift=-20, tilt=up + 18 * h, x=-1.6, slide=0.7, inn=22),
-        kick + 6: dict(yaw=-2, lean=-46, y=1.45, z=-11.25, lift=-20, tilt=up + 16 * h, x=-1.9, arm=8),
-        # off again and down into a low stance, still holding the end of it
-        kick + 16: dict(yaw=-14, lean=10, x=-2.45, y=-0.3, z=-9.7, arm=38, lift=-30, tilt=up + 6 * h, slide=0.4, inn=14),
-        kick + 22: dict(yaw=-18, lean=26, y=-1.65, z=-9.1, arm=40, lift=-34, tilt=up + 4 * h, x=-2.7),
-        out - 4: dict(yaw=-12, lean=34, y=-1.5, z=-8.7, arm=36, lift=-26, tilt=up, slide=0.55, x=-2.9),
-        out: dict(yaw=-10, lean=36, y=-1.55, z=-8.8, arm=34, lift=-26, tilt=up, x=-2.9),
-        # hauled out: the whole body back off it
-        out + 3: dict(yaw=-56, lean=-10, x=0.15, y=-0.75, z=-2.0, arm=-80, lift=-6, tilt=up * 0.6, slide=0.3),
-        cut - 9: dict(yaw=-56, lean=6, y=-0.35, z=-1.7, arm=-64, lift=-30, blade=-70, tilt=-10, slide=0.6),
-        cut + 8: dict(yaw=14, lean=4, y=-0.35, z=-1.9, arm=20, lift=30, blade=40, tilt=30, slide=0.6),
-        cut + 14: dict(yaw=22, lean=0, y=-0.6, z=-1.9, arm=26, lift=46, blade=60, tilt=44),
+        # one heave that sets the boss on its heels
+        k + 36: dict(yaw=-10, lean=14, x=-1.6, y=-1.6, z=-7.3, arm=34, lift=-40, tilt=up + 4 * h, slide=0.5),
+        out: dict(yaw=-14, lean=2, x=-1.6, y=-0.9, z=-7.0, arm=34, lift=-20, blade=0, tilt=up + 14 * h),
+        # torn out: the whole body back off it
+        out + 3: dict(yaw=-50, lean=-10, x=0.1, y=-0.8, z=-4.6, arm=-70, lift=-4, tilt=up * 0.5, slide=0.3, inn=0),
+        # the point to the floor ahead of him, and he goes up over it
+        out + 9: dict(yaw=-10, lean=34, y=-1.45, z=-4.0, arm=6, lift=-24, blade=0, tilt=-20, slide=0.6),
+        out + 14: dict(yaw=-20, lean=10, x=0.1, y=0.3, z=-4.6, arm=-20, lift=10, tilt=-30),
+        cut - 12: dict(yaw=-30, lean=-8, y=1.8, z=-5.2, arm=-10, lift=55, blade=0, tilt=60, slide=0.6),
+        # the top of it: everything arched back, the spear behind his heels
+        cut - 6: dict(yaw=-44, lean=-22, y=2.2, z=-5.3, arm=-14, lift=80, blade=0, tilt=132, slide=0.65, inn=18),
+        cut - 3: dict(yaw=-20, lean=0, y=1.0, z=-5.2, lift=62, tilt=84, inn=14),
+        # the crescent: it all comes down on one line
+        cut: dict(yaw=30, lean=32, x=0, y=-1.25, z=-5.1, arm=0, lift=-14, blade=0, tilt=2, slide=0.7, inn=10),
+        cut + 6: dict(yaw=34, lean=36, y=-1.35, z=-5.2, lift=-20, tilt=-2),
+        cut + 14: dict(yaw=30, lean=28, y=-1.2, z=-5.1, lift=-18, tilt=-1),
         # the pose that stays: the spear stood upright at his side, the butt on the floor
-        b["free"]: dict(yaw=-24, lean=2, side=0, x=0.05, y=-0.5, z=-1.6, arm=-8, lift=-6, blade=10, tilt=80, slide=0.3, inn=0),
+        b["free"]: dict(yaw=-30, lean=2, x=0.05, y=-0.5, z=-4.5, arm=-10, lift=-6, blade=10, tilt=80, slide=0.3, inn=0),
     })
-    c.spin(cut - 7, cut + 7, turns=1, arm=-30, lift=4, air=1.3, land=((1.1, 0.0, 0, -40), (-0.9, -2.2, 0, 6)))
-    c.sweep(rows, edges={k: (1, 0, 0), k + 40: (1, 0, 0), kick + 22: (1, 0, 0)}, blows=(k,))
+    c.spin(out + 16, cut - 14, turns=1, arm=-30, lift=20, air=2.2, land=((0.8, -5.4, 2.0, -20), (-0.7, -6.6, 2.4, 0)))
+    c.sweep(rows, edges={k: (1, 0, 0), out: (1, 0, 0), cut: (0, -1, 0)}, blows=(k,))
     feet(c, k + 8, (1.1, 0.2, 0, -60), (-0.7, -2.8, 0, 0))
-    # three short driving steps
-    feet(c, k + 12, (0.15, -2.6, 0.8, -40), (-1.75, -5.6, 0, 0), "out")
-    feet(c, k + 16, (-0.05, -3.6, 0, -40), (-1.95, -5.6, 0, 0), "in")
-    feet(c, k + 20, (-0.25, -3.9, 0, -40), (-2.15, -6.6, 0.8, 0), "out")
-    feet(c, k + 24, (-0.35, -4.2, 0, -40), (-2.25, -7.6, 0, 0), "in")
-    feet(c, k + 29, (-0.4, -5.6, 0, -50), (-2.35, -7.9, 0, 0), "in")
-    feet(c, k + 42, (-0.7, -6.2, 0, -50), (-2.65, -8.5, 0, 0))
-    # both boots leave the floor together and hit as one
-    feet(c, k + 48, (-1.2, -9.2, 1.6, -10), (-2.6, -9.6, 1.9, 0), "out")
-    feet(c, kick - 3, (-1.05, -10.5, 2.9, 0), (-2.25, -10.8, 3.3, 0), "out")
-    feet(c, kick, (-1.1, -11.9, 3.2, 0), (-2.25, -12, 3.7, 0), "in")
-    feet(c, kick + 6, (-1.35, -12, 3.1, 0), (-2.55, -12.1, 3.6, 0))
-    feet(c, kick + 14, (-1.4, -10, 2.0, -20), (-3.3, -10.8, 2.3, 0), "out")
-    feet(c, kick + 22, (-1.5, -7.7, 0, -55), (-3.65, -10.5, 0, 5), "in")
-    feet(c, out - 2, (-1.7, -7.2, 0, -55), (-3.85, -10, 0, 5))
-    feet(c, out + 3, (1.2, 0.0, 0, -45), (-0.9, -2.2, 0, 6), "inout")
+    # short driving steps
+    feet(c, k + 12, (0.15, -3.0, 0.8, -40), (-1.75, -5.4, 0, 0), "out")
+    feet(c, k + 16, (0.0, -4.0, 0, -40), (-1.9, -5.8, 0, 0), "in")
+    feet(c, k + 20, (-0.2, -4.2, 0, -40), (-2.2, -6.9, 0.8, 0), "out")
+    feet(c, k + 24, (-0.3, -4.5, 0, -40), (-2.3, -7.6, 0, 0), "in")
+    feet(c, k + 29, (-0.4, -5.9, 0, -50), (-2.3, -8.0, 0, 0), "in")
+    feet(c, out, (-0.4, -5.9, 0, -50), (-2.3, -8.0, 0, 0))
+    feet(c, out + 6, (1.1, -3.0, 0.6, -45), (-0.9, -5.0, 0.2, 0), "out")
+    feet(c, out + 11, (1.1, -3.0, 0, -45), (-0.9, -4.8, 0, 0), "in")
+    # down again out of the air into a long lunge
+    feet(c, cut - 8, (0.8, -4.6, 2.4, -20), (-0.7, -5.8, 2.8, 0))
+    feet(c, cut, (1.2, -3.1, 0, -55), (-0.8, -7.1, 0, 0), "in")
+    feet(c, cut + 18, (1.2, -3.1, 0, -55), (-0.8, -7.1, 0, 0))
+    feet(c, b["free"], (1.1, -3.5, 0, -45), (-0.8, -5.5, 0, -5), "inout")
     c.hands(k + 12, True, at=-2.2, over=5)
-    c.hands(out, True, at=-2.2)
-    c.hands(cut - 8, False, over=3)
+    c.hands(out + 9, True, at=-2.2)
+    c.hands(out + 16, False, over=3)
+    c.hands(cut - 6, True, at=-1.9, over=5)
     settle(c, rows, b["free"])
 
-    c.depth = [(k, 2.4), (k + 6, 3.0), (k + 28, 3.2), (k + 40, 3.0), (kick - 2, 2.9), (kick + 2, 4.3), (kick + 10, 4.0),
-               (out - 4, 3.6), (out, 3.4)]
-    c.pin([(k, 0, 0), (k + 8, 0, -0.5), (k + 12, 0, -0.7), (k + 20, 0, -1.8), (k + 29, 0, -3.0), (kick - 2, 0, -3.0),
-           (kick + 3, 0, -4.0), (kick + 10, 0, -3.8), (out, 0, -3.4)])
+    c.depth = [(k, 2.4), (k + 6, 3.0), (k + 28, 3.2), (k + 36, 3.3), (out, 3.0)]
+    c.pin([(k, 0, 0), (k + 8, 0, -0.5), (k + 12, 0, -0.7), (k + 20, 0, -1.8), (k + 29, 0, -3.0), (out, 0, -3.0)])
     c.held(k, lean=0)
     c.held(k + 3, lean=12, head=-18, chest=10)
     c.held(k + 10, lean=6, head=-4, chest=8)
     # driven back on its heels, head thrown forward by every step
     c.held(k + 18, lean=10, head=-20, chest=-6)
     c.held(k + 26, lean=4, roll=5 * h, head=-6, chest=6)
-    c.held(k + 40, lean=-14 * h, head=26, chest=14)
-    c.held(kick - 1, lean=-12 * h, head=24, chest=14)
-    c.held(kick + 3, lean=-30 * h, head=-30, chest=-12)
-    c.held(kick + 10, lean=-24 * h, head=30, chest=14)
-    c.held(kick + 22, lean=-6 * h, head=-20, chest=-8)
-    c.held(out, lean=4, head=-30, chest=-14)
-    c.freed(out + 6, at=(0, 0.3, -0.7), lean=20, head=-30, chest=-18)
-    c.freed(cut, at=(0, 0.1, -0.7), lean=22, head=-34, chest=-18)
-    c.freed(cut + 5, at=(0.8 * h, 0.9 * h, 0.4), lean=-24 * h, yaw=-30 * h, roll=-14 * h, head=34, chest=18)
-    c.freed(cut + 17, at=(0.9 * h, 0.5 * h, 0.8), lean=-28 * h, yaw=-34 * h, roll=-12 * h, head=30, chest=14)
-    c.freed(cut + 31, at=(1.0, -0.5 - 1.6 * (1 - h), 0.8), lean=18, yaw=-30 * h, head=-24, chest=-14, home=1)
-    c.freed(cut + 36, at=(1.0, -0.2 - 1.6 * (1 - h), 0.8), lean=12, yaw=-30 * h, head=-12, chest=-8, home=1)
-    c.freed(b["length"], at=(0.6, -0.3 - 1.4 * (1 - h), 0.3), lean=10, yaw=-20 * h, head=-28, chest=-14, home=1)
-    camera(c, (k + 30, (11.4, -1.6, -5.0), (0, -0.2, -8.6)), (kick - 4, (12.6, 0.0, -6.0), (0, 0.6, -9.2)),
-           (kick + 22, (11.8, -1.6, -4.4), (0, -0.3, -8.2)), (out, (12.0, -1.2, -2.4), (0, -0.2, -6.0)))
-    for f, what in ((k + 6, "sink"), (k + 16, "drive"), (k + 24, "drive"), (k + 36, "butt"), (k + 46, "vault"),
-                    (kick, "kick"), (kick + 22, "stagger"), (out, "rip"), (cut, "wheel"), (cut, "reap"), (cut + 31, "fall")):
+    c.held(k + 36, lean=10, head=-26, chest=-12)
+    c.held(out, lean=-14 * h, head=26, chest=14)
+    # dragged upright after the point, sways, and its head follows him up
+    c.freed(out + 5, at=(0, 0.3 * h, 0.5), lean=16, head=-20, chest=-10)
+    c.freed(out + 20, at=(0, 0, 0.2), lean=-4 * h, roll=5 * h, head=-14, chest=-6)
+    c.freed(cut - 4, at=(0, 0, 0), lean=-14 * h, roll=-4 * h, head=30, chest=12)
+    # split from above: folded, the knees, one bounce, and it stays slumped
+    c.freed(cut + 3, at=(0, -0.3, 0.9), lean=34, head=-36, chest=-20)
+    c.freed(cut + 12, at=(0, -0.6 - 1.6 * (1 - h), 1.5), lean=24, roll=8 * h, head=-10, chest=-6)
+    c.freed(cut + 22, at=(0, -0.7 - 1.6 * (1 - h), 1.7), lean=30, roll=10 * h, head=-30, chest=-16, home=1)
+    c.freed(cut + 28, at=(0, -0.4 - 1.6 * (1 - h), 1.7), lean=22, roll=8 * h, head=-14, chest=-8, home=1)
+    c.freed(b["length"], at=(0, -0.5 - 1.4 * (1 - h), 1.7), lean=16, roll=6 * h, head=-28, chest=-14, home=1)
+    camera(c, (k + 30, (11.4, -1.6, -5.0), (0, -0.2, -8.6)), (out, (11.6, -1.4, -4.6), (0, -0.1, -8.6)),
+           (cut - 12, (13.4, -1.8, -2.4), (0, 1.6, -7.6)), (cut - 1, (11.2, -1.6, -3.4), (0, -0.2, -8.4)))
+    for f, what in ((k + 6, "sink"), (k + 16, "spearDrive"), (k + 24, "spearDrive"), (out, "rip"), (out + 10, "spearButt"),
+                    (out + 16, "spearVault"), (cut - 18, "spearWheel"), (cut, "slam"), (cut, "spearFall"),
+                    (cut + 22, "fall")):
         c.event(f, what)
     c.events.sort()
     return c

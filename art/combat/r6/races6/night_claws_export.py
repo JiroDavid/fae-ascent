@@ -1,6 +1,6 @@
 """Writes the claws' clips into the game: felyn_idle, felyn_walk, felyn_m1_1..5 into Data/Clips6Felyn.luau and felyn_air1,
-felyn_air2 into Data/Clips6FelynAir.luau. Never run `moves6.py --export` for felyn_combo or felyn_air afterwards: that
-would put the old clips back. The skills (Clips6FelynSkills.luau) are not touched.
+felyn_air2 into Data/Clips6FelynAir.luau, felyn_q e r c x (night_claws_skills.py) into Data/Clips6FelynSkills.luau.
+Never run `moves6.py --export` for felyn_combo, felyn_air or felyn_skills afterwards: that would put the old clips back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_claws_export.py
 """
@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_claws as N
+import night_claws_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
@@ -21,7 +22,7 @@ def block(name, clip):
     text = lua(name, raw)
     if getattr(clip, "travels", None):
         # the form Rules/Clip.travel reads: flat frame, x, z in thousandths of a stud, -z ahead
-        last = min(clip.length, max(b for _, b, _ in clip.travels) + 2)
+        last = int(min(clip.length, round(max(b for _, b, _ in clip.travels)) + 2))
         flat = []
         for f in [*range(0, last, 2), last]:
             flat += [f, 0, -round(clip.moved(f) * 1000)]
@@ -46,3 +47,4 @@ def write(file, clips):
 
 write("Clips6Felyn.luau", {"idle": N.idle, "walk": N.walk, **N.COMBO})
 write("Clips6FelynAir.luau", N.AIR)
+write("Clips6FelynSkills.luau", S.CLIPS)

@@ -22,14 +22,14 @@ from pair6 import Cut
 from night_hammer import STANCE, HEAD_AT, BUTT
 
 # from the fist to the middle of the head, and from there to the face that strikes (Data/WeaponMeshes)
-HEAD, FACE = HEAD_AT, 1.6
+HEAD, FACE = HEAD_AT, 1.45
 TIP = HEAD
 # lift, tilt: how high the first strike goes. air: how high he fires himself for the second. high: the same strike, how much
 # the arms stay up when it lands. back: how far the boss is thrown over
 SIZES = {
-    "person": dict(lift=-4, tilt=6, air=0.9, high=0, back=1.0),
-    "big": dict(lift=12, tilt=24, air=1.9, high=12, back=0.75),
-    "giant": dict(lift=26, tilt=42, air=3.0, high=24, back=0.45),
+    "person": dict(lift=-4, tilt=6, air=0.9, high=0, back=1.0, fore=0.3),
+    "big": dict(lift=12, tilt=24, air=1.9, high=12, back=0.75, fore=0.9),
+    "giant": dict(lift=26, tilt=42, air=3.0, high=24, back=0.45, fore=2.8),
 }
 RIGHT, LEFT = STANCE["right_foot"], STANCE["left_foot"]
 
@@ -37,6 +37,8 @@ RIGHT, LEFT = STANCE["right_foot"], STANCE["left_foot"]
 class Smith(Cut):
     """A Cut whose point is the striking face, and whose wound goes its own way while the head is off the boss."""
     path = ()
+    # the boss's skin is held this far past the head along the haft: more for a giant, or its overhang swallows the head
+    fore = 0.0
 
     def head(self, f):
         return self.frames()[f]["RW"].point((0, 0, -HEAD))
@@ -45,7 +47,8 @@ class Smith(Cut):
         """The face of the head at a frame, on the side that led at the blow."""
         hand = self.frames()[blow]["RW"]
         side = 1 if dot(hand.y, sub(self.head(blow), self.head(blow - 1))) >= 0 else -1
-        return add(self.head(f), mul(self.frames()[f]["RW"].y, side * FACE))
+        now = self.frames()[f]["RW"]
+        return add(self.head(f), add(mul(now.y, side * FACE), mul(now.z, -self.fore)))
 
     def point(self, f):
         return self.face(f, self.beats["contact"])
@@ -72,6 +75,9 @@ def first_strike(c, s, k):
         0: {},
         8: dict(yaw=-46, lean=18, side=0, x=0.1, y=-0.75, z=0.05, arm=20, lift=-34, blade=-128, tilt=-14, slide=0.25, inn=0),
         plant: dict(yaw=-56, lean=16, x=0.2, y=-1.05, z=0.2, arm=20, lift=-40, blade=-146, tilt=-13, slide=0.3),
+        # the smith's tap: up off the floor once, and dropped
+        plant + 5: dict(yaw=-56, lean=8, y=-0.85, arm=16, lift=-16, blade=-146, tilt=16),
+        plant + 9: dict(yaw=-64, lean=18, y=-1.15, arm=18, lift=-42, blade=-150, tilt=-14),
         # it lies on the floor behind him and he is wound away from it: the whole tell
         coil: dict(yaw=-68, lean=8, side=-6, x=0.3, y=-1.12, z=0.45, arm=10, lift=-38, blade=-160, tilt=-10, slide=0.3),
         coil + 3: dict(yaw=-62, lean=16, side=-4, y=-1.18, z=0.15, arm=18, lift=-40, blade=-142, tilt=-13),
@@ -88,6 +94,7 @@ def first_strike(c, s, k):
     c.hands(plant, True, at=BUTT, over=8)
     c.event(2, "dash")
     c.event(plant, "plant")
+    c.event(plant + 9, "tap")
     c.event(k, "contact")
     return rows
 
@@ -119,6 +126,7 @@ def breaking(size):
     lift, tilt, air, high, back = (s[n] for n in ("lift", "tilt", "air", "high", "back"))
     c = Smith("hammer", "break", size, "hammer", STANCE, TIP,
               dict(meet=12, contact=38, hold=90, cut=92, free=118, length=146))
+    c.fore = s["fore"]
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
     c.guard(0)
@@ -211,11 +219,12 @@ def killing(size):
     lift, tilt, air, high, back = (s[n] for n in ("lift", "tilt", "air", "high", "back"))
     c = Smith("hammer", "kill", size, "hammer", STANCE, TIP,
               dict(meet=12, contact=40, hold=137, cut=139, free=164, length=190))
+    c.fore = s["fore"]
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
     c.guard(0)
     rows = first_strike(c, s, k)
-    top = 2.9 + air
+    top = 3.6 + air
     rows.update({
         k + 3: dict(yaw=35, lean=-3, y=-0.75, z=-1.4, arm=2, lift=lift + 5, blade=8, tilt=tilt + 6, slide=0.62, inn=8),
         k + 9: dict(yaw=36, lean=-4, y=-0.85, z=-1.4, lift=lift + 7, blade=8, tilt=tilt + 9),
@@ -268,9 +277,9 @@ def killing(size):
     c.path = [
         (k, (0, 0, 0)), (k + 3, at(k + 3)), (k + 9, at(k + 9)),
         # tossed up and hanging there, turning slowly, while he goes up after it
-        (k + 20, add(at(k + 9), (0, toss * back, -1.3))),
-        (k + 40, add(at(k + 9), (0, (toss + 0.6) * back, -1.6))),
-        (k + 70, add(at(k + 9), (0, toss * 0.6 * back, -1.6))),
+        (k + 20, add(at(k + 9), (0, toss * back, -1.8))),
+        (k + 40, add(at(k + 9), (0, (toss + 0.6) * back, -2.6))),
+        (k + 70, add(at(k + 9), (0, toss * 0.6 * back, -2.4))),
         (cut - 9, add(land, (0, 2.0, 0.2))),
         (cut - 3, add(land, (0, 0.8, 0))),
         (out, add(land, (0, 0.25, 0))),

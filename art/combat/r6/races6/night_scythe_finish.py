@@ -51,9 +51,9 @@ STANCE, STANCE_FROM = stance()
 # at: degrees the haft points up at the bite. reach: how high the fist is then. heave: how much of the drag, the lift and
 # the throw this size gets (a giant is bowed, hardly moved)
 SIZES = {
-    "person": dict(up=40, rise=0.0, heave=1.0),
-    "big": dict(up=52, rise=0.15, heave=0.7),
-    "giant": dict(up=64, rise=0.3, heave=0.35),
+    "person": dict(up=50, rise=0.1, heave=1.0, drag=0.8),
+    "big": dict(up=60, rise=0.25, heave=0.7, drag=0.4),
+    "giant": dict(up=72, rise=0.4, heave=0.35, drag=0.1),
 }
 
 
@@ -153,17 +153,19 @@ def spin(c, out, cut, land):
     c.key(cut - 2, "in", ride=0, gaze=1, right_foot=land[0], left_foot=land[1])
 
 
-def level(rows, k, cut):
-    """Edge pins: down at the bite; from the reap on the crescent lies flat, leading the way it swings."""
+def level(rows, k, out, cut):
+    """Edge pins: down all the while it is in the boss (rolled over, the point swings studs away); from the reap on the
+    crescent lies flat, leading the way it swings."""
     pins = {f: way(r["blade"] + 90, 8) for f, r in rows.items() if f >= cut and "blade" in r}
-    return {k: EDGE_DOWN, **pins}
+    return {**{f: EDGE_DOWN for f in rows if k <= f <= out}, **pins}
 
 
 def breaking(size):
     s = SIZES[size]
     up, h, rise = s["up"], s["heave"], s["rise"]
-    # how much of the drag: the boss comes with the point, a giant only half as far
-    q = 0.5 + 0.5 * h
+    # how much of the drag: a bigger boss is all round the hook and would swallow him, it is bowed rather than moved
+    q = s["drag"]
+    m = lambda bit, far: bit + (far - bit) * q
     c = Reap("break", size, dict(meet=12, contact=38, hold=86, cut=104, free=126, length=150))
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
@@ -174,17 +176,17 @@ def breaking(size):
         k + 7: dict(yaw=20, lean=35, side=-5, y=-1.2 + rise, z=-1.6, lift=up - 30, tilt=up - 4),
         k + 12: dict(yaw=14, lean=33, y=-1.25 + rise, z=-1.55, lift=up - 31, tilt=up - 4),
         # first yank: one hand at the full length of arm and haft, the free one thrown at the boss, hips gone away from it
-        k + 20: dict(yaw=-44 * q, lean=-16, side=6, x=0.15, y=-1.4 + rise, z=-1.55 + 0.3 * q, arm=14, lift=up - 40,
+        k + 17: dict(yaw=m(14, -44), lean=-16, side=6, x=0.15, y=-1.4 + rise, z=-1.55 + 0.3 * q, arm=m(-2, 14), lift=up - 40,
                      blade=-6, tilt=up - 11, slide=0.7, inn=0, larm=55, llift=2, lslide=0.5),
-        k + 29: dict(yaw=-50 * q, lean=-19, y=-1.45 + rise, z=-1.55 + 0.35 * q, arm=17, lift=up - 42, blade=-7,
+        k + 29: dict(yaw=m(14, -50), lean=-19, y=-1.45 + rise, z=-1.55 + 0.35 * q, arm=m(-2, 17), lift=up - 42, blade=-7,
                      tilt=up - 12, larm=62, llift=6),
         # it digs its heels in: a breath forward, the left hand back on the haft
-        k + 34: dict(yaw=-18, lean=8, side=0, y=-1.3 + rise, z=-1.5, arm=0, lift=up - 34, blade=-2, tilt=up - 7, inn=12,
+        k + 31: dict(yaw=-18, lean=10, side=0, y=-1.3 + rise, z=-1.5, arm=0, lift=up - 34, blade=-2, tilt=up - 7, inn=12,
                      larm=10, llift=-20),
         # second yank: laid out flat behind the haft
-        k + 42: dict(yaw=-66 * q, lean=-34, side=14, x=0.25, y=-1.65 + rise, z=-1.55 + 0.75 * q, arm=26, lift=up - 40,
+        k + 40: dict(yaw=m(10, -66), lean=-34, side=14, x=0.25, y=-1.65 + rise, z=-1.55 + 0.75 * q, arm=m(-2, 26), lift=up - 40,
                      blade=-8, tilt=up - 17, slide=0.7, inn=0, larm=80, llift=10),
-        out: dict(yaw=-72 * q, lean=-37, side=15, y=-1.7 + rise, z=-1.55 + 0.85 * q, arm=30, lift=up - 41, blade=-8,
+        out: dict(yaw=m(8, -72), lean=-37, side=15, y=-1.7 + rise, z=-1.55 + 0.85 * q, arm=m(-2, 30), lift=up - 41, blade=-8,
                   tilt=up - 18, larm=88, llift=14),
         # torn out through it and the whole body goes with the pull, once round
         out + 4: dict(yaw=10, lean=4, side=0, x=0.05, y=-0.45, z=-0.6, arm=-10, lift=6, blade=70, tilt=12, slide=0.6,
@@ -195,16 +197,16 @@ def breaking(size):
         # the harvest: one hand, everything long, flat across it
         cut: dict(yaw=384, lean=24, side=-10, x=-0.15, y=-1.4, z=-1.4, arm=-10, lift=up * 0.4 - 14, blade=362,
                   tilt=up * 0.45 - 2, slide=0.7, inn=4, larm=115, llift=4, lslide=0.4),
-        cut + 6: dict(yaw=428, lean=26, side=-12, y=-1.5, z=-1.45, arm=26, lift=-12, blade=470, tilt=8, larm=140,
+        cut + 6: dict(yaw=428, lean=26, side=-12, y=-1.5, z=-1.45, arm=26, lift=2, blade=470, tilt=26, larm=140,
                       llift=14),
-        cut + 16: dict(yaw=440, lean=25, y=-1.55, z=-1.45, arm=30, lift=-13, blade=492, tilt=6),
-        b["free"]: dict(yaw=434, lean=20, side=-8, y=-1.45, z=-1.35, arm=26, lift=-15, blade=484, tilt=5, larm=130,
+        cut + 16: dict(yaw=440, lean=25, y=-1.55, z=-1.45, arm=30, lift=6, blade=492, tilt=36),
+        b["free"]: dict(yaw=434, lean=20, side=-8, y=-1.45, z=-1.35, arm=26, lift=4, blade=484, tilt=34, larm=130,
                         llift=0),
         # it is brought round the outside, clear of the floor
         b["length"] - 10: dict(yaw=366, lean=8, side=0, x=0.05, y=-0.55, z=-0.2, arm=10, lift=-28, blade=384, tilt=6,
                                slide=0.2, inn=0, larm=10, llift=-55, lslide=0.0),
     })
-    c.reap(rows, level(rows, k, cut), (k,))
+    c.reap(rows, level(rows, k, out, cut), (k,))
     spin(c, out, cut, ((1.25, 0.7, 0, -60), (-0.9, -2.5, 0, 25)))
     feet(c, k + 14, (1.15, 1.0, 0, -48), (-0.7, -2.6, 0, 6))
     # one long step back with each yank
@@ -237,7 +239,7 @@ def breaking(size):
     c.freed(cut + 30, at=(2.2 * h, 0.5 * h, 1.3 * h), lean=-12 * h, roll=8 * h, yaw=40 * h, head=14, chest=8, home=1)
     c.freed(b["length"], at=(0.8 * h, 0, 1.4 * h), lean=-24 * h, yaw=10 * h, head=-12, home=1)
     camera(c, (k + 20, (10.5, -1.4, -1.0), (0, 0.0, -4.6)), (out - 4, (9.0, -1.9, -1.2), (0, 0.1, -4.6)))
-    for f, what in ((k + 8, "sink"), (k + 19, "hook"), (k + 41, "hook"), (out, "rip"), (cut - 6, "moon"),
+    for f, what in ((k + 8, "sink"), (k + 19, "reapHook"), (k + 41, "reapHook"), (out, "rip"), (cut - 6, "reapMoon"),
                     (cut + 18, "stagger")):
         c.event(f, what)
     c.events.sort()
@@ -247,7 +249,8 @@ def breaking(size):
 def killing(size):
     s = SIZES[size]
     up, h, rise = s["up"], s["heave"], s["rise"]
-    q = 0.5 + 0.5 * h
+    q = s["drag"]
+    m = lambda bit, far: bit + (far - bit) * q
     c = Reap("kill", size, dict(meet=12, contact=40, hold=128, cut=150, free=172, length=190))
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
@@ -256,23 +259,23 @@ def killing(size):
     rows.update({
         k + 7: dict(yaw=20, lean=35, side=-5, y=-1.2 + rise, z=-1.6, lift=up - 30, tilt=up - 4),
         k + 13: dict(yaw=14, lean=33, y=-1.25 + rise, z=-1.55, lift=up - 31, tilt=up - 4),
-        k + 22: dict(yaw=-56 * q, lean=-27, side=10, x=0.2, y=-1.55 + rise, z=-1.55 + 0.6 * q, arm=20, lift=up - 40,
+        k + 22: dict(yaw=m(14, -56), lean=-27, side=10, x=0.2, y=-1.55 + rise, z=-1.55 + 0.6 * q, arm=m(-2, 20), lift=up - 40,
                      blade=-7, tilt=up - 14, slide=0.7, inn=0, larm=70, llift=8, lslide=0.5),
         # he sinks under the haft to get beneath the weight
         k + 33: dict(yaw=-30, lean=18, side=0, x=0.1, y=-1.75 + rise, z=-0.7, arm=6, lift=up - 46, blade=-3,
                      tilt=up - 14, slide=0.5, inn=18, larm=0, llift=-30),
         # and levers it up, both arms over the head, up on his toes
-        k + 47: dict(yaw=-4, lean=-10, side=-4, x=0.0, y=-0.3, z=-0.9, arm=-4, lift=42 + up * 0.2, blade=0,
+        k + 47: dict(yaw=-4, lean=-10, side=-4, x=0.0, y=-0.3, z=-0.9, arm=-4, lift=m(up - 30, 42 + up * 0.2), blade=0,
                      tilt=up + 8 * h, slide=0.7, inn=20),
-        k + 55: dict(yaw=2, lean=-14, y=-0.2, z=-0.8, lift=46 + up * 0.2, tilt=up + 11 * h, inn=22),
+        k + 55: dict(yaw=2, lean=-14, y=-0.2, z=-0.8, lift=m(up - 28, 46 + up * 0.2), tilt=up + 11 * h, inn=22),
         # down like a flail
-        k + 62: dict(yaw=10, lean=34, side=-6, y=-1.55, z=-1.6, arm=0, lift=up * 0.3 - 22, blade=2,
-                     tilt=max(8, up - 34), slide=0.7, inn=8),
-        k + 70: dict(yaw=12, lean=38, y=-1.65, z=-1.65, lift=up * 0.3 - 24, tilt=max(7, up - 35)),
+        k + 62: dict(yaw=10, lean=34, side=-6, y=-1.55, z=-1.6, arm=0, lift=up * 0.5 - 24, blade=2,
+                     tilt=up - 14, slide=0.7, inn=8),
+        k + 70: dict(yaw=12, lean=38, y=-1.65, z=-1.65, lift=up * 0.5 - 26, tilt=up - 15),
         # a boot on it, and he leans out flat against the hook
-        k + 80: dict(yaw=-52 * q, lean=-28, side=12, x=0.2, y=-1.1, z=-1.55 + 0.65 * q, arm=20, lift=-6 + up * 0.2,
+        k + 80: dict(yaw=m(10, -52), lean=-28, side=12, x=0.2, y=-1.1, z=-1.55 + 0.65 * q, arm=m(-2, 20), lift=-6 + up * 0.2,
                      blade=-7, tilt=max(10, up - 30), slide=0.7, inn=0, larm=75, llift=6),
-        out: dict(yaw=-76 * q, lean=-40, side=17, x=0.3, y=-1.3, z=-1.55 + 0.85 * q, arm=28, lift=-8 + up * 0.2,
+        out: dict(yaw=m(8, -76), lean=-40, side=17, x=0.3, y=-1.3, z=-1.55 + 0.85 * q, arm=m(-2, 28), lift=-8 + up * 0.2,
                   blade=-8, tilt=max(10, up - 31), slide=0.7, larm=90, llift=14),
         # the rip throws him up and round
         out + 4: dict(yaw=10, lean=-4, side=0, x=0.05, y=-0.1, z=-0.6, arm=-10, lift=26, blade=72, tilt=38, slide=0.6,
@@ -282,16 +285,16 @@ def killing(size):
         # landed: the reap, laid almost flat behind it
         cut: dict(yaw=388, lean=34, side=-14, x=-0.2, y=-1.6, z=-1.55, arm=-10, lift=up * 0.4 - 16, blade=362,
                   tilt=up * 0.45 - 4, slide=0.7, inn=4, larm=120, llift=6, lslide=0.4),
-        cut + 6: dict(yaw=434, lean=34, side=-14, y=-1.5, z=-1.6, arm=28, lift=-6, blade=474, tilt=10, larm=145,
+        cut + 6: dict(yaw=434, lean=34, side=-14, y=-1.5, z=-1.6, arm=28, lift=4, blade=474, tilt=28, larm=145,
                       llift=20),
-        cut + 16: dict(yaw=448, lean=32, y=-1.55, z=-1.6, arm=32, lift=-8, blade=497, tilt=8),
+        cut + 16: dict(yaw=448, lean=32, y=-1.55, z=-1.6, arm=32, lift=8, blade=497, tilt=38),
         # and he stands up into it, the back to the boss half turned, while it falls
-        b["free"]: dict(yaw=436, lean=8, side=-6, y=-0.9, z=-1.0, arm=30, lift=-16, blade=488, tilt=6, larm=110,
+        b["free"]: dict(yaw=436, lean=8, side=-6, y=-0.9, z=-1.0, arm=30, lift=6, blade=488, tilt=36, larm=110,
                         llift=-20),
         b["length"] - 10: dict(yaw=366, lean=8, side=0, x=0.05, y=-0.55, z=-0.2, arm=10, lift=-28, blade=384, tilt=6,
                                slide=0.2, inn=0, larm=10, llift=-55, lslide=0.0),
     })
-    c.reap(rows, level(rows, k, cut), (k,))
+    c.reap(rows, level(rows, k, out, cut), (k,))
     spin(c, out, cut, ((1.3, 0.8, 0, -60), (-0.9, -2.7, 0, 25)))
     feet(c, k + 15, (1.15, 1.0, 0, -48), (-0.7, -2.6, 0, 6))
     feet(c, k + 20, (1.25, 1.85, 0.45, -60), (-0.7, -2.6, 0, 6), "out")
@@ -334,8 +337,8 @@ def killing(size):
     c.freed(b["length"], at=(0.3 * h, -0.3 - 1.4 * (1 - h), 0), lean=16, roll=5, yaw=18 * h, head=-28, chest=-14, home=1)
     camera(c, (k + 22, (10.5, -1.4, -1.0), (0, 0.0, -4.6)), (k + 52, (11.0, -2.1, -0.6), (0, 1.0, -4.6)),
            (k + 68, (9.5, -1.0, -2.2), (0, -0.7, -5.2)), (out - 4, (9.0, -1.7, -1.4), (0, -0.2, -4.6)))
-    for f, what in ((k + 8, "sink"), (k + 20, "hook"), (k + 44, "haul"), (k + 62, "slam"), (k + 80, "hook"),
-                    (out, "rip"), (cut - 6, "moon"), (cut + 27, "fall")):
+    for f, what in ((k + 8, "sink"), (k + 20, "reapHook"), (k + 44, "haul"), (k + 62, "slam"), (k + 80, "reapHook"),
+                    (out, "rip"), (cut - 6, "reapMoon"), (cut + 27, "fall")):
         c.event(f, what)
     c.events.sort()
     return c

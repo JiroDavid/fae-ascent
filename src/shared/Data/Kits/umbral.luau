@@ -1,6 +1,7 @@
 --!strict
 -- the kit of the umbral race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
--- times come from the marks in art/combat/races/umbral.py; a combo hit opens on the pose the next one winds up from
+-- times come from the marks in art/combat/races/umbral.py; a combo hit opens on the pose the next one winds up from.
+-- the block clips (art/combat/r6/races6/night_katana.py) keep the same hit times and lengths
 return {
 	weapon = "katana",
 	-- lower and wider than the plain dagger guard, and both blades stand clear of the body for the camera behind it
@@ -184,11 +185,13 @@ return {
 					volume = 0.55,
 				},
 				{ at = "trail_off", trail = false },
+				-- the guard of the scabbard, when the blade is let fall home
+				{ at = 1, pitch = 1.9, sound = "chime", volume = 0.18 },
 			},
 		},
 		umbral_q = {
 			name = "Blackglass Rush",
-			about = "Step straight through your foes. The wound opens a heartbeat after you have passed.",
+			about = "Sheathe, vanish and draw through your foes. The wound opens when the guard clicks home.",
 			clip = "q",
 			multiplier = 3,
 			cooldown = 6,
@@ -247,8 +250,8 @@ return {
 			},
 		},
 		umbral_e = {
-			name = "Knife Fan",
-			about = "Throw a fan of thin blades. Every fan opens a new bleed, up to three at once.",
+			name = "Night Petals",
+			about = "A low cut throws a fan of blades, a spin in the air throws a wider one. Every fan adds a bleed, up to three.",
 			clip = "e",
 			multiplier = 3.2,
 			cooldown = 8,
@@ -471,6 +474,8 @@ return {
 					volume = 0.85,
 				},
 				{ at = "trail_off", trail = false },
+				-- the guard of the scabbard, long after the plunge
+				{ at = 2.93, pitch = 1.7, sound = "chime", volume = 0.2 },
 			},
 		},
 		umbral_air1 = {

@@ -303,16 +303,16 @@ def m1_4():
     """Coil: one arm out, two turns to the left. A flat cut at the waist, then the second comes up into a crane."""
     c = Spear("spear_m1_4", 71)
     c.lead = (4, 2)
-    c.hips_first = [(7, 0), (13, 34), (19, 56), (23, 0), (27, 24), (31, 18), (36, 0)]
+    c.hips_first = [(7, 0), (13, 34), (19, 72), (23, 0), (27, 24), (31, 18), (36, 0)]
     take(c, m1_3(), 28)
     if c.seam["blade"] > -60:
         c.seam["blade"] -= 360
     out = (2.9, 0.1, -0.6)
     c.sweep({
         0: {},
-        4: P(14, 6, 0, (2.7, 1.1, -1.2), blade=-220, tilt=28),
+        4: P(48, 6, 0, (2.8, 1.0, -1.3), blade=-208, tilt=22),
         9: P(-72, 16, -8, (2.6, -0.3, 0.2), x=0.1, y=-1.3, z=-0.4, blade=-196, tilt=-8),
-        19: P(28, 16, -8, (2.9, 0.1, -0.9), x=0, y=-1.0, z=-1.2, blade=-28, tilt=-2),
+        18: P(28, 16, -8, (2.9, 0.1, -0.9), x=0, y=-1.0, z=-1.2, blade=-40, tilt=-2),
         25: P(222, 14, -4, out, y=-1.25, z=-1.2, blade=166, tilt=-14),
         31: P(382, 4, 8, (2.6, 0.4, -1.1), y=-0.75, z=-1.3, blade=322, tilt=14),
         36: P(446, -4, 10, (1.6, 0.9, -1.1), y=-0.45, z=-1.3, blade=405, tilt=40),
@@ -347,7 +347,7 @@ def m1_5():
 
     def gate(lean, y):
         back = 30 - lean
-        return P(-106, lean, -8, (0.7, 1.0, -1.0), x=0, y=y, z=-1.6, blade=308, tilt=-37 + 0.6 * back)
+        return P(-90, lean, -8, (0.7, 1.0, -1.0), x=0, y=y, z=-1.6, blade=308, tilt=-37 + 0.6 * back)
 
     c.sweep({
         0: {},
@@ -355,7 +355,7 @@ def m1_5():
         13: P(30, -2, 0, (0.7, 1.7, -0.8), y=-0.2, z=-0.6, blade=190, tilt=16),
         18: P(-10, -8, 0, (0.9, 1.8, -0.5), y=0.55, z=-0.7, blade=310, tilt=30),
         23: P(-66, -20, 0, (1.3, 1.6, 0.1), x=0.1, y=0.9, z=-0.6, blade=360, tilt=78),
-        26: P(-74, -22, 0, (1.3, 1.6, 0.1), y=0.8, z=-0.8, blade=352, tilt=56),
+        26: P(-58, -22, 0, (1.3, 1.6, 0.1), y=0.8, z=-0.8, blade=364, tilt=56),
         **settle(31, 49, gate, 20, -1.4),
         59: P(-60, 4, 0, (1.0, 0.3, -1.1), y=-0.95, z=-1.3, blade=354, tilt=44),
         70: P(-62, 6, 0, (0.9, 0.0, -1.0), y=-0.8, z=-1.0, blade=356, tilt=36)}, blows=(31,))
@@ -464,7 +464,7 @@ def air2():
         18: dict(pitch=352, yaw=40, cy=0.9, arm=10, lift=40, baz=40, bel=50, slide=0.4),
         23: dict(pitch=338, yaw=130, cy=1.3, cz=0.1, arm=20, lift=100, baz=40, bel=72, slide=0.5),
         27: dict(pitch=330, yaw=280, cy=1.55, cz=0.3, arm=30, lift=108, baz=50, bel=66, slide=0.45),
-        30: dict(pitch=346, yaw=272, cy=1.3, cz=-0.2, arm=45, lift=90, baz=62, bel=10),
+        30: dict(pitch=346, yaw=272, cy=1.3, cz=-0.2, arm=54, lift=100, baz=62, bel=10),
         34: dict(pitch=390, yaw=292, cy=-1.3, cz=-1.0, arm=40, lift=94, slide=0.4, baz=36, bel=-27),
         38: dict(pitch=394, yaw=292, cy=-1.5, cz=-1.05, arm=40, lift=92, baz=36, bel=-29),
         45: dict(pitch=386, yaw=294, cy=-1.3, cz=-1.0, arm=40, lift=96, baz=36, bel=-27),

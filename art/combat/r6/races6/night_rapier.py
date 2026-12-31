@@ -65,7 +65,7 @@ def T(yaw, lean, az, el, l, side=0, bend=4, far=1.95, **rest):
 
 # ---------------------------------------------------------------- the guard: side on and low, the point leads, the free
 # hand curled high behind her
-GUARD = P(58, 8, (2.35, -0.25, -0.55), -12, 6, (-2.1, 1.5, 0.55), x=0, y=-0.72, z=0.2)
+GUARD = P(58, 8, (2.4, -0.25, -0.5), -26, 9, (-2.75, 0.55, 0.45), x=0, y=-0.72, z=0.2)
 FRONT, BACK = (0.35, -1.25, 0, -4), (-0.5, 1.15, 0, 74)
 
 
@@ -84,7 +84,7 @@ def _pose(row, **more):
 STANCE = {**_pose(GUARD), "head": (0, 0, 0), "right_foot": FRONT, "left_foot": BACK}
 
 
-TIP, FLOOR_TIP = 5.0, -2.9
+TIP, FLOOR_TIP = 5.0, -2.5
 
 
 class Blade(Flow):
@@ -126,8 +126,8 @@ def idle():
     for f in range(0, n + 1, 3):
         a = tau * f / n
         bounce, late, ring = sin(2 * a), sin(2 * a - 1.0), a
-        row = P(58 + 3.5 * sin(a), 8 + 2 * late, (2.35, -0.25 + 0.14 * late, -0.55 - 0.1 * sin(a)),
-                -12 + 7 * cos(ring), 6 + 7 * sin(ring), (-2.1 + 0.1 * sin(a), 1.5 + 0.22 * sin(2 * a - 1.8), 0.55),
+        row = P(58 + 3.5 * sin(a), 8 + 2 * late, (2.4, -0.25 + 0.14 * late, -0.5 - 0.1 * sin(a)),
+                -26 + 7 * cos(ring), 9 + 7 * sin(ring), (-2.75 + 0.1 * sin(a), 0.55 + 0.28 * sin(2 * a - 1.8), 0.45),
                 x=0.05 * sin(a), y=-0.72 + 0.11 * bounce, z=0.2 + 0.12 * sin(a - 0.8))
         c.key(f, "linear", head=(2 - 2 * bounce, 0, 0), right_foot=FRONT, left_foot=BACK, **_pose(row))
     return c
@@ -146,28 +146,29 @@ def walk():
         sink, rock = cos(2 * (a - 0.36 * pi) - 0.9), sin(a - 0.5)
         go = way(128 + 12 * cos(a), -18 - 6 * sink)
         c.key(f, "linear", grip=0,
-              right=fist("right", way(-30 + 5 * rock, -38 - 4 * sink), way(-6 + 5 * rock, 10 - 6 * sink), (0, -1, 0), 0.1),
+              right=fist("right", way(-30 + 5 * rock, -38 - 4 * sink), way(-24 + 5 * rock, 14 - 6 * sink), (0, -1, 0), 0.1),
               left=fist("left", go, go, None, 0.15))
     return c
 
 
 # ---------------------------------------------------------------- the combo
 def m1_1():
-    """First Touch: she shrinks onto the back leg with the point already on him, then one straight line from heel to tip."""
+    """First Touch: the chest winds right round, the fist behind the hip, then one straight line from heel to tip."""
     c = rapier("zephyrin_m1_1", 34)
     c.guard(0)
     back = (-2.45, 0.2, 0.95)
 
-    def lunge(y, lean, yaw=78, el=3):
-        return T(yaw, lean, -27, el, (-3.0, 0.15, 0.15), x=0, y=y, z=-1.05)
+    def lunge(y, lean, az=-40, el=4, yaw=72):
+        return T(yaw, lean, az, el, (-3.0, 0.15, 0.15), x=0, y=y, z=-1.05)
 
     c.sweep({
         0: {},
-        4: P(2, -5, (2.15, -0.35, 0.55), -14, 2, (-1.3, 0.65, -1.45), x=0.15, y=-1.0, z=0.7),
-        6: P(-8, -7, (2.1, -0.3, 0.75), -16, 1, (-1.15, 0.75, -1.5), x=0.15, y=-1.05, z=0.75),
+        4: P(-46, -3, (2.3, -0.75, 0.95), -46, 2, (-2.2, 0.55, -1.25), x=0.2, y=-1.0, z=0.7),
+        5: P(-54, -4, (2.3, -0.8, 1.05), -50, 1, (-2.3, 0.55, -1.2), x=0.2, y=-1.05, z=0.75),
         9: lunge(-1.12, 22),
-        15: lunge(-1.2, 25, 81, 1),
-        24: T(72, 16, -22, -6, back, bend=18, far=1.6, x=0, y=-0.95, z=-0.5),
+        12: lunge(-1.2, 26, -41, 3, 75),
+        16: T(62, 17, -30, -10, back, bend=24, far=1.55, x=0, y=-0.88, z=-0.55),
+        23: P(50, 10, (2.2, -0.55, -0.35), -34, -4, (-2.6, 0.45, 0.6), x=0, y=-0.62, z=-0.15),
         34: GUARD}, blows=(9,))
     c.step("right_foot", 4, 9, (0.35, -1.95, 0, 0), 0.55)
     c.step("left_foot", 6, 12, (-0.55, 1.5, 0, 80), 0.2)
@@ -177,17 +178,17 @@ def m1_1():
 
 
 def m1_2():
-    """Crosswind: the point is rolled round to her left hip and torn flat across everything in front to far out right."""
+    """Crosswind: the point is drawn out wide on her right and torn flat across everything to past her left side."""
     c = rapier("zephyrin_m1_2", 40)
     c.start_from(m1_1(), 15)
     c.sweep({
         0: {},
-        4: P(104, 16, (1.15, -0.55, -1.3), 56, -14, (-2.6, 0.3, 0.3), x=-0.1, y=-1.25, z=-0.4),
-        7: P(114, 14, (0.8, -0.35, -1.3), 112, -12, (-2.5, 0.1, 0.7), side=6, x=-0.15, y=-1.3, z=-0.3),
-        11: T(14, 10, -24, 4, (-2.9, 0.1, 0.2), x=0, y=-0.95, z=-0.9),
-        15: T(-48, 4, -108, 22, (-2.9, 0.75, -0.4), side=-9, x=0.1, y=-0.62, z=-0.9),
-        18: T(-54, 3, -118, 27, (-2.85, 0.95, -0.45), side=-11, x=0.1, y=-0.6, z=-0.9),
-        27: T(-38, 4, -96, 16, (-2.6, 0.85, -0.2), side=-6, bend=15, far=1.7, y=-0.75, z=-0.6),
+        4: P(-20, 12, (2.6, -0.2, 0.55), -100, -6, (-1.5, 0.2, -1.5), x=0.1, y=-1.2, z=-0.3),
+        7: P(-34, 14, (2.6, -0.1, 0.7), -128, -4, (-1.3, 0.2, -1.55), side=-6, x=0.15, y=-1.3, z=-0.3),
+        11: T(72, 9, 56, 15, (-2.6, 0.1, 0.9), x=0, y=-0.95, z=-0.9),
+        14: T(92, 4, 80, 22, (-2.6, 0.4, 1.0), side=7, x=-0.1, y=-0.7, z=-0.9),
+        18: T(98, 6, 88, 14, (-2.6, 0.5, 1.0), side=8, x=-0.1, y=-0.9, z=-0.85),
+        27: T(80, 12, 52, -8, (-2.6, 0.6, 0.4), side=4, bend=18, far=1.65, y=-0.8, z=-0.5),
         40: GUARD}, blows=(11,))
     c.step("left_foot", 4, 11, (-0.6, -1.75, 0, -6), 0.55)
     c.step("right_foot", 11, 17, (0.95, 0.75, 0, -55), 0.2)
@@ -197,25 +198,28 @@ def m1_2():
 
 
 def m1_3():
-    """Passata: she falls out from under his guard, head below her shoulders, slides in and the point comes up."""
+    """Passata: she folds under his guard, head low, the blade level beside her, slides in and the point comes up."""
     c = rapier("zephyrin_m1_3", 45)
     c.start_from(m1_2(), 18)
 
-    def under(yaw, lean, el, y, z, far=2.0):
-        return T(yaw, lean, -27, el, (-2.55, -0.85, 0.55), bend=3, far=far, x=0, y=y, z=z)
+    def under(yaw, lean, az, el, y, z, far=2.0):
+        return T(yaw, lean, az, el, (-2.55, -0.85, 0.55), bend=3, far=far, x=0, y=y, z=z)
 
     c.sweep({
         0: {},
-        6: P(-18, 34, (2.0, -0.75, 0.15), -92, -10, (-0.95, -0.9, -1.55), x=0.1, y=-1.5, z=0.1),
-        10: P(-8, 40, (1.95, -0.8, 0.6), -84, -26, (-0.85, -0.95, -1.6), x=0.15, y=-1.65, z=0.25),
-        14: under(68, 38, 26, -1.4, -0.95),
-        18: under(77, 37, 35, -1.3, -1.05),
-        23: under(79, 36, 39, -1.28, -1.05),
-        33: under(66, 24, 22, -1.0, -0.6, 1.75),
+        6: P(-24, 52, (2.75, -0.3, 0.1), -36, 1, (-1.3, -0.5, -1.55), x=0.15, y=-1.45, z=0.15),
+        9: P(-34, 60, (2.8, -0.25, 0.45), -42, -1, (-1.2, -0.5, -1.6), x=0.2, y=-1.55, z=0.3),
+        14: under(68, 38, 34, 24, -1.35, -0.95),
+        17: under(80, 37, 42, 34, -1.25, -1.05),
+        23: under(66, 26, 32, 14, -0.85, -0.8, 1.7),
+        32: P(40, 14, (2.3, -0.2, -0.6), 4, 6, (-2.5, -0.3, 0.6), x=0, y=-0.8, z=-0.3),
         45: GUARD}, blows=(14,))
     c.step("right_foot", 6, 14, (0.45, -2.05, 0, 4), 0.3)
     c.step("left_foot", 11, 19, (-0.65, 1.6, 0, 84), 0.4)
     c.travel(8, 17, 3.8)
+    c.key(0, head=(0, 0, 0))
+    c.key(8, "inout", head=(-22, 0, 0))
+    c.key(15, "inout", head=(0, 0, 0))
     marks(c, windup=9, trail_on=10, trail_off=18, cancel=23, recover=28)
     return c
 
@@ -225,23 +229,24 @@ def m1_4():
     c = rapier("zephyrin_m1_4", 50)
     c.start_from(m1_3(), 23)
 
-    def high(yaw, y):
-        return T(yaw, 2, -24, 17, (-2.7, 0.0, 0.8), x=0, y=y, z=-0.75)
+    def high(yaw, y, el):
+        return T(yaw, 0, -42, el, (-2.7, 0.0, 0.8), x=0, y=y, z=-0.75)
 
-    def low(yaw, lean, y):
-        return T(yaw, lean, -34, -6, (-2.2, 1.75, 0.45), side=6, x=0, y=y, z=-1.1)
+    def low(yaw, lean, az, el, y):
+        return T(yaw, lean, az, el, (-2.2, 1.75, 0.45), side=6, x=0, y=y, z=-1.1)
 
     c.sweep({
         0: {},
-        6: P(-6, -6, (2.15, 0.85, 0.35), -14, -6, (-1.25, 0.2, -1.45), x=0.15, y=-0.7, z=0.35),
-        8: P(-10, -8, (2.15, 0.95, 0.5), -16, -8, (-1.2, 0.2, -1.45), x=0.15, y=-0.66, z=0.4),
-        12: high(62, -0.38),
-        13: high(64, -0.38),
-        17: P(-2, 2, (2.1, -0.65, 0.65), -10, 20, (-1.35, 0.9, -1.35), x=0.15, y=-1.05, z=0.3),
-        19: P(-8, 4, (2.1, -0.65, 0.75), -12, 22, (-1.3, 1.0, -1.35), x=0.15, y=-1.12, z=0.35),
-        22: low(84, 28, -1.3),
-        29: low(88, 31, -1.38),
-        39: T(74, 20, -26, -14, (-2.4, 1.3, 0.6), bend=16, far=1.65, y=-1.05, z=-0.55),
+        6: P(-6, -6, (2.2, -0.1, 0.7), -30, 0, (-1.25, 0.2, -1.45), x=0.15, y=-0.75, z=0.35),
+        9: P(-14, -8, (2.2, -0.15, 0.95), -36, -2, (-1.2, 0.2, -1.45), x=0.15, y=-0.7, z=0.45),
+        12: high(46, -0.3, 19),
+        14: high(48, -0.3, 19),
+        17: P(-4, 2, (2.2, -0.65, 0.7), -6, 14, (-1.35, 0.9, -1.35), x=0.15, y=-1.05, z=0.3),
+        19: P(-10, 4, (2.2, -0.7, 0.85), 0, 12, (-1.3, 1.0, -1.35), x=0.15, y=-1.12, z=0.35),
+        22: low(48, 32, -54, -11, -1.2),
+        26: low(52, 35, -52, -12, -1.32),
+        32: T(62, 18, -48, -4, (-2.4, 1.2, 0.6), bend=14, far=1.7, y=-0.95, z=-0.7),
+        40: P(68, 12, (2.3, -0.5, -0.45), -30, 0, (-2.6, 0.9, 0.5), x=0, y=-0.8, z=-0.2),
         50: GUARD}, blows=(12, 22))
     c.step("left_foot", 3, 9, (-0.55, 0.85, 0, 70), 0.3)
     c.step("right_foot", 8, 12, (0.35, -1.5, 0, 0), 0.5)
@@ -255,32 +260,33 @@ def m1_4():
 
 
 def m1_5():
-    """Arabesque: a whole turn with the blade out flat, down to the floor on her left, and ripped up to the sky; she
-    goes up after it on one toe, the other leg behind, one line from the heel to the point."""
+    """Arabesque: a whole turn with the blade out flat, down to the floor on her left, and ripped up to the sky; the
+    blow lands at the top, on her toes, one line from the back heel to the point."""
     c = rapier("zephyrin_m1_5", 75)
     c.start_from(m1_4(), 29)
-    c.spin(5, 21, turns=-1, arm=-62, lift=4, air=0.45, feet=((0.55, -0.1, 0.25, 0), (-0.75, 0.55, 0.9, 30)),
+    c.spin(5, 21, turns=-1, arm=-66, lift=17, air=0.45, feet=((0.55, -0.1, 0.25, 0), (-0.75, 0.55, 0.9, 30)),
            land=((0.6, -1.5, 0, -8), (-0.7, 0.9, 0, 40)))
 
     def sky(yaw, lean, az, el, y, side):
-        return T(yaw, lean, az, el, (-2.35, -1.25, 0.75), side=side, bend=2, far=2.0, x=0, y=y, z=-0.75)
+        return T(yaw, lean, az, el, (-2.35, -1.3, 0.85), side=side, bend=1, far=2.05, x=0, y=y, z=-0.85)
 
     c.sweep({
         0: {},
-        5: P(60, 14, (2.5, -0.2, -0.7), -20, 0, (-2.5, 0.6, 0.3), x=0, y=-1.05, z=-0.3),
+        5: P(60, 14, (2.5, -0.2, -0.7), -20, 4, (-2.5, 0.6, 0.3), x=0, y=-1.05, z=-0.3),
         21: P(40, 18, (1.6, -0.6, -1.2), 40, -10, (-2.7, 0.4, 0.2), x=0, y=-1.3, z=-0.2),
-        25: P(70, 26, (0.55, -0.8, -1.2), 100, -24, (-2.7, 0.55, 0.5), side=8, x=-0.15, y=-1.55, z=-0.15),
-        29: T(4, 4, -28, 14, (-2.8, -0.2, 0.4), x=0, y=-0.8, z=-0.7),
-        34: sky(-44, -12, -62, 76, 0.05, -12),
-        42: sky(-52, -16, -70, 83, 0.18, -15),
-        50: T(-28, 14, -80, -14, (-2.6, 0.9, 0.5), side=4, bend=6, x=0, y=-1.2, z=-0.6),
-        60: T(-20, 16, -74, -18, (-2.6, 1.1, 0.6), side=5, bend=10, far=1.8, x=0, y=-1.3, z=-0.55),
+        25: P(72, 28, (0.6, -0.75, -1.2), 100, -20, (-2.7, 0.55, 0.5), side=8, x=-0.15, y=-1.5, z=-0.2),
+        29: sky(-14, -6, -42, 75, 0.05, -6),
+        33: sky(-24, -10, -50, 84, 0.18, -10),
+        38: sky(-16, -3, -56, 68, -0.22, -5),
+        47: T(-2, 14, -56, -4, (-2.6, 0.7, 0.5), side=3, bend=4, x=0, y=-0.95, z=-0.65),
+        54: T(-22, 24, -82, -16, (-2.6, 1.2, 0.6), side=8, bend=12, far=1.75, x=0, y=-1.38, z=-0.5),
+        63: P(34, 14, (2.5, -0.4, -0.4), -44, -4, (-2.7, 0.7, 0.5), x=0, y=-0.95, z=-0.2),
         75: GUARD}, blows=(29,))
-    c.step("right_foot", 27, 32, (0.45, -0.95, 0, -20), 0.15)
-    c.step("left_foot", 27, 35, (-0.7, 1.9, 1.5, 55), 0.3)
+    c.step("right_foot", 24, 29, (0.45, -1.05, 0, -10), 0.2)
+    c.step("left_foot", 23, 30, (-0.6, 1.55, 0.35, 45), 0.3)
     c.step("left_foot", 43, 50, (-0.7, 1.3, 0, 70), 0.3)
-    c.travel(23, 33, 2.6)
-    marks(c, windup=25, trail_on=8, trail_off=35, cancel=46, recover=62)
+    c.travel(22, 30, 2.6)
+    marks(c, windup=25, trail_on=8, trail_off=33, cancel=46, recover=62)
     return c
 
 
@@ -293,8 +299,12 @@ def whirl(c, rows, first, last):
     (la, le) are as the torso sees them, so they go round with it however it turns."""
     tracks = {n: [(f, r[n]) for f, r in sorted(rows.items()) if n in r] or [(first, 0)] for n in AIR}
     path = []
+    drag = [(first, 0), (first + 4, 1), (last - 6, 1), (last, 0)]
     for f in range(first, last + 1):
         v = {n: smooth(tracks[n], f) for n in AIR}
+        w, spun = smooth(drag, f), smooth(tracks["yaw"], f)
+        v["arm"] += clamp((smooth(tracks["yaw"], f - 1.0) - spun) * w, -50, 50)
+        v["baz"] += clamp((smooth(tracks["yaw"], f - 2.2) - spun) * w, -95, 95)
         turn = R.ry(radians(v["yaw"])) * R.rx(-radians(v["pitch"])) * R.rz(radians(v["roll"]))
         ang = tuple(degrees(a) for a in R.to_euler(turn))
         off = R.motion((0, 0, 0, *ang)).p
@@ -316,6 +326,7 @@ def whirl(c, rows, first, last):
 
 
 TUCK = ((0.5, -0.7, 1.6, 0), (-0.55, 0.45, 1.15, 0))
+KNEES = ((0.65, -1.15, 1.9, 0), (-0.7, -0.35, 1.65, 0))
 
 
 def air1():
@@ -332,14 +343,16 @@ def air1():
         12: dict(yaw=236, roll=-16, cy=0.3, arm=-80, lift=-6, baz=-128, bel=-8, la=100, le=18),
         16: dict(yaw=418, pitch=-4, roll=10, cy=0.75, arm=-72, lift=28, baz=-82, bel=30, la=105, le=-32),
         20: dict(yaw=600, roll=14, cy=1.0, arm=-78, lift=34, baz=-126, bel=38, la=100, le=-36),
-        25: dict(yaw=735, pitch=2, roll=4, cy=0.6, arm=-60, lift=20, slide=0.4, baz=-70, bel=26, la=130, le=10),
-        32: dict(yaw=776, pitch=8, roll=0, cy=-0.4, cz=0.1, arm=-57, lift=-42, slide=0.0, baz=-70, bel=8, la=137, le=55),
-    }, 3, 32)
+        24: dict(yaw=730, pitch=4, roll=4, cy=0.3, arm=-60, lift=14, slide=0.4, baz=-84, bel=20, la=125, le=0),
+        30: dict(yaw=778, pitch=24, roll=0, cy=-1.3, cz=-0.1, arm=-100, lift=-22, slide=0.3, baz=-120, bel=4, la=95, le=14),
+        34: dict(yaw=782, pitch=28, cy=-1.4, arm=-108, lift=-24, baz=-130, bel=2, la=92, le=8),
+    }, 3, 34)
     c.key(2, ride=0, gaze=1, right_foot=FRONT, left_foot=BACK)
-    c.key(7, "out", ride=1, gaze=0.2, right_foot=TUCK[0], left_foot=TUCK[1])
-    c.key(20, ride=1, gaze=0.2, right_foot=TUCK[0], left_foot=TUCK[1])
-    c.key(27, "inout", ride=1, gaze=1, right_foot=(0.45, -0.95, 0.7, 0), left_foot=(-0.55, 0.8, 0.45, 40))
-    c.key(33, ride=0, right_foot=(0.4, -1.3, 0.1, 0), left_foot=(-0.55, 1.1, 0.1, 70))
+    c.key(5, "out", ride=1, gaze=0.2, right_foot=KNEES[0], left_foot=KNEES[1])
+    c.key(17, ride=1, gaze=0.2, right_foot=KNEES[0], left_foot=KNEES[1])
+    c.key(24, "inout", ride=1, gaze=1, right_foot=(0.5, -0.9, 0.9, 0), left_foot=(-0.6, 0.8, 0.7, 40))
+    c.key(30, "in", ride=0, right_foot=(0.65, -1.35, 0, -5), left_foot=(-0.8, 1.15, 0, 62))
+    c.key(34, ride=0, right_foot=(0.65, -1.35, 0, -5), left_foot=(-0.8, 1.15, 0, 62))
     c.spins_marked = True
     marks(c, spin=5, trail_on=5, hit1=8, hit2=16, trail_off=21, cancel=22, recover=30)
     c.guard(42, "inout")
@@ -362,17 +375,18 @@ def air2():
         15: dict(pitch=392, yaw=base - 15, cy=1.3, arm=-30, lift=10, baz=-10, bel=-55, la=160, le=40),
         17: dict(pitch=380, yaw=base - 5, cy=1.3, lift=5, bel=-68),
         21: dict(pitch=400, yaw=base + 200, cy=0.6, cz=-0.4, arm=-25, lift=-25, slide=0.7, baz=-12, bel=-74),
-        25: dict(pitch=382, yaw=base + 380, cy=-1.25, cz=-1.0, arm=-48, lift=-4, slide=0.7, baz=-44, bel=-1, la=135, le=40),
-        29: dict(pitch=390, yaw=base + 388, cy=-1.5, cz=-1.05, lift=-8, bel=-2, la=130, le=48),
-        40: dict(pitch=388, yaw=base + 390, cy=-1.45, lift=-6, bel=0),
-        54: dict(pitch=368, yaw=base + 418, cy=-0.75, cz=0.1, arm=-57, lift=-40, slide=0.0, baz=-70, bel=8, la=137, le=55),
+        25: dict(pitch=382, yaw=base + 380, cy=-1.15, cz=-1.0, arm=-48, lift=-4, slide=0.7, baz=-44, bel=-1, la=135, le=40),
+        31: dict(pitch=400, yaw=base + 392, cy=-1.42, cz=-1.1, arm=-30, lift=-8, bel=-44, baz=-20, la=130, le=48),
+        37: dict(pitch=394, yaw=base + 394, cy=-1.2, cz=-0.9, lift=-8, bel=-34, la=115, le=30),
+        46: dict(pitch=374, yaw=base + 408, cy=-0.75, cz=-0.2, arm=-70, lift=-22, slide=0.2, baz=-100, bel=14, la=100, le=10),
+        54: dict(pitch=368, yaw=base + 418, cy=-0.55, cz=0.1, arm=-57, lift=-40, slide=0.0, baz=-70, bel=8, la=137, le=55),
     }, 2, 54)
     c.key(2, ride=1, gaze=0.3, right_foot=TUCK[0], left_foot=TUCK[1])
     c.key(12, ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
     c.key(17, "out", ride=1, gaze=0.5, right_foot=(0.45, 0.3, 0.3, 0), left_foot=(-0.5, -0.4, 1.3, 0))
     c.key(21, ride=1, right_foot=(0.45, 0.2, 0.3, 0), left_foot=(-0.5, -0.3, 1.2, 0))
     c.key(25, "in", ride=0, gaze=1, right_foot=(0.7, -1.9, 0, -10), left_foot=(-0.85, 1.55, 0, 55))
-    c.key(46, right_foot=(0.7, -1.9, 0, -10), left_foot=(-0.85, 1.55, 0, 55))
+    c.key(37, right_foot=(0.7, -1.9, 0, -10), left_foot=(-0.85, 1.55, 0, 55))
     c.key(63, "inout", right_foot=FRONT, left_foot=BACK)
     marks(c, spin=4, windup=14, trail_on=4, hit1=25, trail_off=29, cancel=34, recover=46)
     c.guard(63, "inout")

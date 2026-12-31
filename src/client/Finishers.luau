@@ -1515,7 +1515,7 @@ local function prompt(key: InputAction)
 		end
 		gui.Enabled = target ~= nil
 		if data then
-			gui.StudsOffsetWorldSpace = Vector3.new(0, data.height * 0.5 + 1.4, 0)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, data.height * 0.28 + 1.2, 0)
 		end
 	end)
 end

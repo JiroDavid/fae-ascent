@@ -1,5 +1,6 @@
-"""Writes Undra's idle, walk and combo into Data/Clips6Undra.luau and the two air blows into Data/Clips6UndraAir.luau.
-Never run the old undra_combo.py / undra_air.py export afterwards: it would put the staff clips back.
+"""Writes Undra's idle, walk and combo into Data/Clips6Undra.luau, the two air blows into Data/Clips6UndraAir.luau and the
+five abilities into Data/Clips6UndraSkills.luau.
+Never run the old undra_combo.py / undra_air.py / undra_skills.py export afterwards: it would put the staff clips back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_umbrella_export.py
 """
@@ -9,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_umbrella as G
+import night_umbrella_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
@@ -47,3 +49,4 @@ def write(file, clips):
 
 write("Clips6Undra.luau", {**G.LOOPS, **G.CLIPS})
 write("Clips6UndraAir.luau", G.AIRS)
+write("Clips6UndraSkills.luau", S.CLIPS)

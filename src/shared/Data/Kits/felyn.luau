@@ -1,6 +1,8 @@
 --!strict
 -- the kit of the felyn race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
--- times come from the marks in art/combat/races/felyn.py; a combo hit opens on the pose the next one winds up from
+-- times come from the marks in art/combat/races/felyn.py; the block clips of the combo and the air blows keep them
+-- (art/combat/r6/races6/night_claws.py), and name their trails and landings in seconds here
+-- the abilities are drawn in night_claws_skills.py on these hit times, their other moments are in seconds too
 return {
 	weapon = "claws",
 	stance = {
@@ -93,7 +95,7 @@ return {
 			react = "light",
 			element = "wild",
 			timeline = {
-				{ at = "trail_on", pitch = 1.35, push = 14, sound = "whoosh", trail = "right", volume = 0.45 },
+				{ at = 0.083, pitch = 1.35, push = 14, sound = "whoosh", trail = "right", volume = 0.45 },
 				{
 					at = "hit1",
 					fx = "rake",
@@ -104,7 +106,7 @@ return {
 					stop = 0.045,
 					volume = 0.3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.217, trail = false },
 			},
 		},
 		felyn_m1_2 = {
@@ -122,7 +124,7 @@ return {
 			react = "light",
 			element = "wild",
 			timeline = {
-				{ at = "trail_on", pitch = 1.5, push = 12, sound = "whoosh", trail = "left", volume = 0.45 },
+				{ at = 0.1, pitch = 1.5, push = 12, sound = "whoosh", trail = "left", volume = 0.45 },
 				{
 					at = "hit1",
 					fx = "rip",
@@ -133,7 +135,7 @@ return {
 					stop = 0.045,
 					volume = 0.3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.233, trail = false },
 			},
 		},
 		felyn_m1_3 = {
@@ -153,7 +155,7 @@ return {
 			element = "wild",
 			timeline = {
 				{ at = 0.133, pitch = 1.05, push = 30, sound = "whoosh", volume = 0.55 },
-				{ at = "trail_on", trail = true },
+				{ at = 0.167, trail = true },
 				{
 					at = "hit1",
 					fx = "screw",
@@ -174,8 +176,8 @@ return {
 					stop = 0.05,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
-				{ at = "land", fx = "paws", pitch = 0.75, sound = "impact", volume = 0.16 },
+				{ at = 0.4, trail = false },
+				{ at = 0.417, fx = "paws", pitch = 0.75, sound = "impact", volume = 0.16 },
 			},
 		},
 		felyn_m1_4 = {
@@ -194,7 +196,7 @@ return {
 			react = "light",
 			element = "wild",
 			timeline = {
-				{ at = "trail_on", pitch = 1.6, push = 8, sound = "whoosh", trail = true, volume = 0.4 },
+				{ at = 0.067, pitch = 1.6, push = 8, sound = "whoosh", trail = true, volume = 0.4 },
 				{
 					at = "hit1",
 					fx = "scratch",
@@ -226,7 +228,7 @@ return {
 					stop = 0.055,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.4, trail = false },
 			},
 		},
 		felyn_m1_5 = {
@@ -245,8 +247,8 @@ return {
 			react = "slam",
 			element = "wild",
 			timeline = {
-				{ at = "windup", pitch = 0.8, sound = "chime", volume = 0.12 },
-				{ at = "trail_on", pitch = 0.9, push = 24, sound = "whoosh", trail = true, volume = 0.7 },
+				{ at = 0.2, pitch = 0.8, sound = "chime", volume = 0.12 },
+				{ at = 0.35, pitch = 0.9, push = 24, sound = "whoosh", trail = true, volume = 0.7 },
 				{
 					at = "hit1",
 					fov = 2,
@@ -258,8 +260,8 @@ return {
 					stop = 0.1,
 					volume = 0.6,
 				},
-				{ at = "land", offset = 0.017, fx = "furrow" },
-				{ at = "trail_off", trail = false },
+				{ at = 0.45, offset = 0.017, fx = "furrow" },
+				{ at = 0.55, trail = false },
 			},
 		},
 		felyn_q = {
@@ -282,9 +284,9 @@ return {
 			element = "wild",
 			form = "slam",
 			timeline = {
-				{ at = "windup", fx = "stalk", pitch = 0.6, sound = "chime", volume = 0.14 },
+				{ at = 0.083, fx = "stalk", pitch = 0.6, sound = "chime", volume = 0.14 },
 				{
-					at = "leap",
+					at = 0.233,
 					dash = 11,
 					fx = "leap",
 					ghost = false,
@@ -293,7 +295,7 @@ return {
 					sound = "whoosh",
 					volume = 0.75,
 				},
-				{ at = "trail_on", trail = true },
+				{ at = 0.333, trail = true },
 				{
 					at = "hit1",
 					fov = 3,
@@ -305,13 +307,13 @@ return {
 					stop = 0.09,
 					volume = 0.6,
 				},
-				{ at = "land", offset = -0.02, fx = "skid", pitch = 0.7, push = 12, sound = "impact", volume = 0.25 },
-				{ at = "trail_off", trail = false },
+				{ at = 0.467, offset = -0.02, fx = "skid", pitch = 0.7, push = 12, sound = "impact", volume = 0.25 },
+				{ at = 0.483, trail = false },
 			},
 		},
 		felyn_e = {
 			name = "Open Wounds",
-			about = "Sink both claws in, set a foot against the prey and tear. Leaves deep cuts, two bleeds can run at once.",
+			about = "Sink both claws in, plant a foot on the prey and flip off backwards, tearing as you go. Leaves deep cuts, two bleeds can run at once.",
 			clip = "e",
 			multiplier = 2.4,
 			cooldown = 8,
@@ -342,8 +344,8 @@ return {
 					stop = 0.05,
 					volume = 0.4,
 				},
-				{ at = "stuck", offset = 0.04, fx = "strain", trail = false },
-				{ at = "trail_on", pitch = 0.85, sound = "whoosh", trail = true, volume = 0.7 },
+				{ at = 0.283, offset = 0.04, fx = "strain", trail = false },
+				{ at = 0.45, pitch = 0.85, sound = "whoosh", trail = true, volume = 0.7 },
 				{
 					at = "hit2",
 					fov = 4,
@@ -356,12 +358,12 @@ return {
 					volume = 0.65,
 				},
 				{ at = "hit2", offset = 0.02, push = -20 },
-				{ at = "trail_off", trail = false },
+				{ at = 0.633, trail = false },
 			},
 		},
 		felyn_r = {
 			name = "Hunter's Mark",
-			about = "Take aim along one claw and loose the other. Everything in the line is prey: for 8 seconds it takes 20% more damage from everyone and hits 30% softer.",
+			about = "Take aim along one claw and throw the other like a spear. Everything in the line is prey: for 8 seconds it takes 20% more damage from everyone and hits 30% softer.",
 			clip = "r",
 			multiplier = 5.9,
 			cooldown = 14,
@@ -379,9 +381,9 @@ return {
 			element = "wild",
 			form = "lance",
 			timeline = {
-				{ at = "draw", fx = "aim", pitch = 0.55, sound = "whoosh", volume = 0.3 },
-				{ at = "full", fx = "eyes", fov = -3, pitch = 1.5, sound = "chime", volume = 0.25 },
-				{ at = "trail_on", pitch = 1.45, sound = "whoosh", trail = "right", volume = 0.8 },
+				{ at = 0.133, fx = "aim", pitch = 0.55, sound = "whoosh", volume = 0.3 },
+				{ at = 0.267, fx = "eyes", fov = -3, pitch = 1.5, sound = "chime", volume = 0.25 },
+				{ at = 0.383, pitch = 1.45, sound = "whoosh", trail = "right", volume = 0.8 },
 				{
 					at = "hit1",
 					always = true,
@@ -394,7 +396,7 @@ return {
 					stop = 0.09,
 					volume = 0.55,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.55, trail = false },
 			},
 		},
 		felyn_c = {
@@ -419,8 +421,8 @@ return {
 			form = "burst",
 			stun = 0.6,
 			timeline = {
-				{ at = "maw", fx = "maw", pitch = 0.45, sound = "chime", volume = 0.3 },
-				{ at = "trail_on", pitch = 0.75, sound = "whoosh", volume = 0.8 },
+				{ at = 0.133, fx = "maw", pitch = 0.45, sound = "chime", volume = 0.3 },
+				{ at = 0.433, pitch = 0.75, sound = "whoosh", volume = 0.8 },
 				{
 					at = "hit1",
 					fov = 4,
@@ -454,7 +456,7 @@ return {
 					stop = 0.07,
 					volume = 0.5,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.967, trail = false },
 			},
 		},
 		felyn_x = {
@@ -480,10 +482,10 @@ return {
 			form = "wave",
 			timeline = {
 				{ at = "start", offset = 0.05, fx = "dusk", pitch = 0.45, sound = "chime", volume = 0.45 },
-				{ at = "howl", fov = -6, fx = "howl", pitch = 0.4, sound = "whoosh", volume = 0.9 },
-				{ at = "coil", fx = "paws", pitch = 0.7, sound = "impact", volume = 0.25 },
+				{ at = 0.45, fov = -6, fx = "howl", pitch = 0.4, sound = "whoosh", volume = 0.9 },
+				{ at = 0.933, fx = "paws", pitch = 0.7, sound = "impact", volume = 0.25 },
 				{
-					at = "run",
+					at = 1.067,
 					dash = 5,
 					fx = "run",
 					ghost = false,
@@ -492,7 +494,7 @@ return {
 					sound = "whoosh",
 					volume = 0.8,
 				},
-				{ at = "trail_on", trail = true },
+				{ at = 1.133, trail = true },
 				{
 					at = "hit1",
 					always = true,
@@ -536,7 +538,7 @@ return {
 					stop = 0.06,
 					volume = 0.6,
 				},
-				{ at = "peak", offset = -0.1, fov = -4, fx = "paws", pitch = 0.6, sound = "whoosh", volume = 0.5 },
+				{ at = 2.167, offset = -0.1, fov = -4, fx = "paws", pitch = 0.6, sound = "whoosh", volume = 0.5 },
 				{
 					at = "hit4",
 					offset = -0.18,
@@ -560,7 +562,7 @@ return {
 					stop = 0.18,
 					volume = 0.85,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 2.45, trail = false },
 			},
 		},
 		felyn_air1 = {

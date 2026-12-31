@@ -1,6 +1,8 @@
 --!strict
 -- the kit of the zephyrin race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
 -- times come from the marks in art/combat/races/zephyrin.py; a combo hit opens on the pose the next one winds up from
+-- the block clips are art/combat/r6/races6/night_rapier.py (combo, air) and night_rapier_skills.py (Q E R C X). Their
+-- timeline events count from the hit or are seconds of the block clip (the named marks are those of the 15 joint clips)
 return {
 	weapon = "rapier",
 	stance = {
@@ -78,7 +80,7 @@ return {
 			react = "light",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", pitch = 1.55, sound = "whoosh", volume = 0.45, push = 14, trail = true },
+				{ at = "hit1", offset = -0.05, pitch = 1.55, sound = "whoosh", volume = 0.45, push = 14, trail = true },
 				{
 					at = "hit1",
 					fx = "touch",
@@ -89,7 +91,7 @@ return {
 					stop = 0.05,
 					volume = 0.3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.05, trail = false },
 			},
 		},
 		zephyrin_m1_2 = {
@@ -107,18 +109,18 @@ return {
 			react = "light",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", fx = "edge", pitch = 1.4, sound = "whoosh", volume = 0.45, push = 8, trail = true },
+				{ at = "hit1", offset = -0.067, fx = "edge", pitch = 1.4, sound = "whoosh", volume = 0.45, push = 8, trail = true },
 				{
 					at = "hit1",
 					fx = "flick",
 					pitch = 1.45,
-					punch = { 0.6, -0.6, -0.5 },
+					punch = { 0.6, 0.6, 0.5 },
 					shake = 0.1,
 					sound = "impact",
 					stop = 0.05,
 					volume = 0.3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.067, trail = false },
 			},
 		},
 		zephyrin_m1_3 = {
@@ -136,7 +138,7 @@ return {
 			react = "light",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", pitch = 1.2, sound = "whoosh", volume = 0.5, push = 14, trail = true },
+				{ at = "hit1", offset = -0.067, pitch = 1.2, sound = "whoosh", volume = 0.5, push = 14, trail = true },
 				{
 					at = "hit1",
 					fx = "under",
@@ -147,7 +149,7 @@ return {
 					stop = 0.06,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.067, trail = false },
 			},
 		},
 		zephyrin_m1_4 = {
@@ -166,7 +168,7 @@ return {
 			react = "light",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", pitch = 1.45, sound = "whoosh", volume = 0.45, push = 10, trail = true },
+				{ at = "hit1", offset = -0.05, pitch = 1.45, sound = "whoosh", volume = 0.45, push = 10, trail = true },
 				{
 					at = "hit1",
 					fx = "two",
@@ -188,7 +190,7 @@ return {
 					stop = 0.05,
 					volume = 0.35,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit2", offset = 0.05, trail = false },
 			},
 		},
 		zephyrin_m1_5 = {
@@ -208,8 +210,8 @@ return {
 			element = "wind",
 			timeline = {
 				{ at = "start", offset = 0.08, fx = "turn", pitch = 1.1, sound = "whoosh", volume = 0.4 },
-				{ at = "windup", pitch = 1.5, sound = "chime", volume = 0.14 },
-				{ at = "trail_on", pitch = 1.15, sound = "whoosh", volume = 0.7, push = 26, trail = true },
+				{ at = "hit1", offset = -0.07, pitch = 1.5, sound = "chime", volume = 0.14 },
+				{ at = "hit1", offset = -0.35, pitch = 1.15, sound = "whoosh", volume = 0.7, push = 26, trail = true },
 				{
 					at = "hit1",
 					fx = "arabesque",
@@ -221,7 +223,7 @@ return {
 					volume = 0.55,
 					fov = 2,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = "hit1", offset = 0.1, trail = false },
 			},
 		},
 		zephyrin_q = {
@@ -243,9 +245,9 @@ return {
 			react = "heavy",
 			element = "wind",
 			timeline = {
-				{ at = "salute", fx = "salute", pitch = 1.6, sound = "chime", volume = 0.2 },
+				{ at = 0.083, fx = "salute", pitch = 1.6, sound = "chime", volume = 0.2 },
 				{
-					at = "gone",
+					at = 0.25,
 					dash = 16,
 					fx = "leave",
 					ghost = false,
@@ -266,13 +268,13 @@ return {
 					volume = 0.55,
 					fov = 3,
 				},
-				{ at = "land", fx = "land", pitch = 0.9, sound = "impact", volume = 0.18 },
-				{ at = "trail_off", trail = false },
+				{ at = 0.5, fx = "land", pitch = 0.9, sound = "impact", volume = 0.18 },
+				{ at = 0.483, trail = false },
 			},
 		},
 		zephyrin_e = {
 			name = "Hundred Petals",
-			about = "Five quick curved cuts, then one wide cut that throws leaves everywhere. You take 35% less damage for 6 seconds.",
+			about = "Five quick thrusts, then one wide cut that throws leaves everywhere. You take 35% less damage for 6 seconds.",
 			clip = "e",
 			multiplier = 4.4,
 			cooldown = 8,
@@ -290,7 +292,7 @@ return {
 			react = "heavy",
 			element = "wind",
 			timeline = {
-				{ at = "trail_on", pitch = 1.6, sound = "whoosh", volume = 0.4, trail = true },
+				{ at = 0.15, pitch = 1.6, sound = "whoosh", volume = 0.4, trail = true },
 				{
 					at = "hit1",
 					fx = "petal",
@@ -350,7 +352,7 @@ return {
 					stop = 0.02,
 					volume = 0.28,
 				},
-				{ at = "windup", fx = "circle", pitch = 1.3, sound = "chime", volume = 0.18 },
+				{ at = 0.85, fx = "circle", pitch = 1.3, sound = "chime", volume = 0.18 },
 				{ at = "hit6", offset = -0.06, pitch = 1.05, push = 24, sound = "whoosh", volume = 0.75 },
 				{
 					at = "hit6",
@@ -363,7 +365,7 @@ return {
 					volume = 0.6,
 					fov = 3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 1.1, trail = false },
 			},
 		},
 		zephyrin_r = {
@@ -388,7 +390,7 @@ return {
 			react = "heavy",
 			element = "wind",
 			timeline = {
-				{ at = "open", fx = "gather", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.6 },
+				{ at = 0.083, fx = "gather", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.6 },
 				{ at = "hit1", offset = -0.1, pitch = 1.2, sound = "whoosh", volume = 0.6 },
 				{
 					at = "hit1",
@@ -413,12 +415,12 @@ return {
 					volume = 0.65,
 					fov = 3,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.85, trail = false },
 			},
 		},
 		zephyrin_c = {
 			name = "Cyclone",
-			about = "Wind a storm up from the ground and send it off. For 5 seconds it rolls ahead, pulls foes in and tears at them.",
+			about = "Wheel the point over your head to wind up a storm, then cast it off. For 5 seconds it rolls ahead, pulls foes in and tears at them.",
 			clip = "c",
 			linger = { kind = "tornado", drift = 2.5, every = 0.5, pull = 6, radius = 9, share = 0.75, time = 5 },
 			multiplier = 7.8,
@@ -435,8 +437,8 @@ return {
 			react = "launch",
 			element = "wind",
 			timeline = {
-				{ at = "windup", pitch = 0.6, sound = "whoosh", volume = 0.4 },
-				{ at = "trail_on", fx = "wind", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.7 },
+				{ at = 0.1, pitch = 0.6, sound = "whoosh", volume = 0.4 },
+				{ at = 0.133, fx = "wind", pitch = 0.8, sound = "whoosh", trail = true, volume = 0.7 },
 				{ at = "hit1", offset = -0.08, pitch = 1, sound = "whoosh", volume = 0.8 },
 				{
 					at = "hit1",
@@ -450,7 +452,7 @@ return {
 					always = true,
 					fov = 4,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.617, trail = false },
 			},
 		},
 		zephyrin_x = {
@@ -474,9 +476,9 @@ return {
 			react = "slam",
 			element = "wind",
 			timeline = {
-				{ at = "salute", fov = -6, fx = "heaven", pitch = 0.7, sound = "chime", volume = 0.5 },
-				{ at = "lift", fx = "lift", pitch = 0.7, sound = "whoosh", trail = true, volume = 0.7 },
-				{ at = "peak", fx = "peak", pitch = 1.2, sound = "chime", volume = 0.45 },
+				{ at = 0.083, fov = -6, fx = "heaven", pitch = 0.7, sound = "chime", volume = 0.5 },
+				{ at = 0.7, fx = "lift", pitch = 0.7, sound = "whoosh", trail = true, volume = 0.7 },
+				{ at = 1.167, fx = "peak", pitch = 1.2, sound = "chime", volume = 0.45 },
 				{ at = "hit1", offset = -0.1, pitch = 0.75, sound = "whoosh", volume = 0.9 },
 				{
 					at = "hit1",
@@ -512,7 +514,7 @@ return {
 					stop = 0.04,
 					volume = 0.45,
 				},
-				{ at = "still", fov = -5, fx = "still", pitch = 1.5, sound = "chime", volume = 0.3 },
+				{ at = 2.483, fov = -5, fx = "still", pitch = 1.5, sound = "chime", volume = 0.3 },
 				{
 					at = "hit4",
 					offset = -0.06,
@@ -535,7 +537,7 @@ return {
 					always = true,
 					fov = 7,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 2.85, trail = false },
 			},
 		},
 		zephyrin_air1 = {
@@ -579,7 +581,7 @@ return {
 					stop = 0.05,
 					volume = 0.4,
 				},
-				{ at = "hit2", offset = 0.05, trail = false },
+				{ at = "hit2", offset = 0.083, trail = false },
 			},
 		},
 		zephyrin_air2 = {
@@ -601,7 +603,7 @@ return {
 			react = "slam",
 			element = "wind",
 			timeline = {
-				{ at = "hit1", offset = -0.14, pitch = 0.95, sound = "whoosh", volume = 0.75, trail = true },
+				{ at = "hit1", offset = -0.33, pitch = 0.95, sound = "whoosh", volume = 0.75, trail = true },
 				{
 					at = "hit1",
 					always = true,

@@ -59,7 +59,7 @@ class U(Flow):
                 # quick away and quick home, a beat of hanging at the far end
                 u = x + 0.6 * sin(tau * x) / tau
                 base = add(mul(first.p, 1 - x), mul(last.p, x))
-                at = add(base, (side * sin(tau * u), -0.5 * sin(tau * u / 2), -ahead * sin(tau * u / 2)))
+                at = add(base, (side * sin(tau * u), -0.2 * sin(tau * u / 2), -ahead * sin(tau * u / 2)))
                 turned = R.from_quat(R.slerp(first.quat(), last.quat(), x), at)
                 out[f]["RW"] = turned * R.rz(tau * 3 * x)
         return out
@@ -235,7 +235,7 @@ def m1_4():
     c.shut(0)
     c.open(5)
     up = dict(blade=-16, tilt=54)
-    c.spin(24, 40, turns=1, arm=-80, lift=8, air=0.7, feet=((0.6, -0.3, 0.2, 0), (-0.85, 0.3, 1.5, 0)))
+    c.spin(22, 34, turns=1, arm=-80, lift=8, air=0.7, feet=((0.6, -0.3, 0.2, 0), (-0.85, 0.3, 1.5, 0)))
     c.sweep({
         0: {},
         7: dict(yaw=-92, lean=14, side=-8, x=0.15, y=-1.10, z=-0.1, arm=-10, lift=-30, slide=0.5, inn=0, blade=-128, tilt=-6),
@@ -248,7 +248,7 @@ def m1_4():
         56: P(-40, 8, side=-3, hand=(0.8, -0.2, -1.0), y=-0.94, z=-0.4, blade=-36, tilt=34),
     })
     c.toss(17, 44, "R", "R", 0, 3, axis=(0, 0, 1))
-    c.ring = (17, 44, 5.0, 7.0)
+    c.ring = (17, 44, 7.5, 5.5)
     c.travel(6, 15, 1.7)
     marks(c, trail_on=9, hit1=14, hit2=36, trail_off=44, cancel=48, recover=56)
     c.guard(76, "inout")
@@ -270,7 +270,7 @@ def m1_5():
     c.twirl(32, 60, "R", 3, axis=(0, 0, 1))
     c.sweep({
         0: {},
-        11: dict(yaw=-66, lean=34, side=4, x=0.05, y=-1.32, z=0.2, arm=44, lift=-14, slide=0.3, inn=0, blade=58, tilt=10,
+        11: dict(yaw=-66, lean=34, side=4, x=0.05, y=-1.32, z=0.2, arm=44, lift=-14, slide=0.3, inn=0, blade=30, tilt=36,
                  larm=62, llift=-34, lslide=0.2),
         19: dict(yaw=-108, lean=8, side=-6, x=0.1, y=-0.5, z=0.3, arm=-10, lift=10, slide=0.2, blade=-150, tilt=40,
                  larm=40, llift=4),

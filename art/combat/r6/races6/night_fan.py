@@ -145,40 +145,40 @@ def face(az, el):
 
 # ---------------------------------------------------------------- the combo
 # hits fall on a beat grid of 15 frames: m1_1 lands at 16, and from the start of the string 16, 46, 76, 106(+15), 166
-OPEN_AT = (30, 30, 30, 45)
+OPEN_AT = (28, 30, 30, 48)
 
 
 def m1_1():
     """Downbeat: the fan snaps open behind her left ear and cuts flat across at head height as she lunges."""
-    c = Fan("m1_1", 52)
+    c = Fan("m1_1", 46)
     c.lead = (2.7, 1.8)
     c.guard(0)
     c.shut(2)
-    c.spread(7)
+    c.spread(6)
     c.sweep({
         0: {},
-        5: K(8, 0, -0.55, 0.1, a=(30, 0), b=(70, 35), l=(10, -20)),
-        10: K(58, -9, -0.62, 0.4, side=6, a=(68, 36), b=(112, 50), l=(-30, -6), ls=0.3),
-        11: dict(tilt=58, lift=42),
-        16: K(-30, 15, -0.95, -0.45, side=-5, a=(-8, 2), b=(-10, 3), s=0.65, l=(150, -16), ls=0.3),
-        23: K(-58, 17, -1.05, -0.55, side=-9, a=(-38, -4), b=(-50, -4), s=0.6, l=(165, 4), ls=0.3),
-        29: K(-50, 8, -0.72, -0.5, side=-3, a=(-42, 16), b=(-54, 34), s=0.5, l=(140, -22), ls=0.2),
-        40: K(-64, 16, -1.02, -0.5, side=-8, a=(-46, -18), b=(-70, -12), s=0.4, l=(155, 2)),
-    }, edges={10: (0, 1, 0), 16: face(-40, 3), 23: face(-108, -4)}, blows=(16,))
-    c.step("right_foot", 7, 14, (0.85, -1.9, 0, 12), 0.5)
-    c.step("left_foot", 17, 24, (-0.75, 0.55, 0, 45), 0.12)
-    c.travel(8, 17, 2.0)
-    c.mark("trail_on", 11)
-    c.mark("trail_off", 21)
+        4: K(8, 0, -0.55, 0.1, a=(30, 0), b=(70, 35), l=(10, -20)),
+        8: K(58, -9, -0.62, 0.4, side=6, a=(68, 36), b=(112, 50), l=(-30, -6), ls=0.3),
+        9: dict(tilt=58, lift=42),
+        14: K(-30, 15, -0.95, -0.45, side=-5, a=(-8, 2), b=(-10, 3), s=0.65, l=(150, -16), ls=0.3),
+        21: K(-58, 17, -1.05, -0.55, side=-9, a=(-38, -4), b=(-50, -4), s=0.6, l=(165, 4), ls=0.3),
+        27: K(-50, 8, -0.72, -0.5, side=-3, a=(-42, 16), b=(-54, 34), s=0.5, l=(140, -22), ls=0.2),
+        38: K(-64, 16, -1.02, -0.5, side=-8, a=(-46, -18), b=(-70, -12), s=0.4, l=(155, 2)),
+    }, edges={8: (0, 1, 0), 14: face(-40, 3), 21: face(-108, -4)}, blows=(14,))
+    c.step("right_foot", 6, 12, (0.85, -1.9, 0, 12), 0.5)
+    c.step("left_foot", 15, 22, (-0.75, 0.55, 0, 45), 0.12)
+    c.travel(7, 15, 2.0)
+    c.mark("trail_on", 9)
+    c.mark("trail_off", 19)
     c.mark("cancel", OPEN_AT[0])
-    c.mark("recover", 36)
-    c.guard(52, "inout")
+    c.mark("recover", 32)
+    c.guard(46, "inout")
     return c
 
 
 def m1_2():
     """Rimshot: shut, hauled back to the hip in a deep sit, then shoulder, arm and fan in one line, tall and narrow."""
-    c = Fan("m1_2", 52)
+    c = Fan("m1_2", 50)
     c.start_from(m1_1(), OPEN_AT[0])
     c.shut(4)
     c.sweep({
@@ -196,14 +196,14 @@ def m1_2():
     c.mark("trail_off", 20)
     c.mark("cancel", OPEN_AT[1])
     c.mark("recover", 36)
-    c.guard(52, "inout")
+    c.guard(50, "inout")
     return c
 
 
 def m1_3():
     """Turnaround: a whole pirouette on one foot, and out of it the open fan is flung like a disc and comes back."""
     prev = m1_2()
-    c = Fan("m1_3", 58)
+    c = Fan("m1_3", 52)
     c.lead = (3, 2.6)
     c.start_from(prev, OPEN_AT[1])
     c.spread(5)
@@ -220,25 +220,25 @@ def m1_3():
     }, edges={5: (0, 1, 0), 8: (0, 1, 0), 11: (0, 1, 0.2), 15: (1, 0.35, 0)}, blows=(16,))
     r0, l0 = after(prev, OPEN_AT[1], "right_foot"), after(prev, OPEN_AT[1], "left_foot")
     # she goes round on the right foot with the left knee up, then throws her weight onto it
-    c.track("ride", [(0, 0), (3, 0), (5, 1), (9, 1), (12, 0), (58, 0)])
+    c.track("ride", [(0, 0), (3, 0), (5, 1), (9, 1), (12, 0), (52, 0)])
     c.travel(9, 16, 1.2)
     c.track("right_foot", [(0, r0), (5, foot(0.45, -0.05, 0.4)), (9, foot(0.45, 0.0, 0.45)), (13, foot(0.85, 0.3, 0, -45)),
-                           (16, foot(0.85, 1.0, 0, -45)), (40, None), (50, HOME_R), (58, None)])
+                           (16, foot(0.85, 1.0, 0, -45)), (40, None), (46, HOME_R), (52, None)])
     c.track("left_foot", [(0, l0), (5, foot(-0.3, 0.1, 1.2, 0)), (9, foot(-0.4, -0.2, 1.3, 0)), (13, foot(-0.65, -2.45, 0, -8)),
-                          (16, foot(-0.65, -2.45, 0, -8)), (42, None), (52, HOME_L), (58, None)])
+                          (16, foot(-0.65, -2.45, 0, -8)), (42, None), (48, HOME_L), (52, None)])
     c.toss(13, 28, "R", "R", 0.2, 2, (1, 0, 0), (2.8, 0, -8))
     c.mark("trail_on", 12)
     c.mark("trail_off", 27)
     c.mark("cancel", OPEN_AT[2])
     c.mark("recover", 42)
-    c.guard(58, "inout", turns=-1)
+    c.guard(52, "inout", turns=-1)
     return c
 
 
 def m1_4():
     """Trill: she ducks under, and the fan goes round in a standing wheel, up through them twice, into a crane."""
     prev = m1_3()
-    c = Fan("m1_4", 76)
+    c = Fan("m1_4", 66)
     c.start_from(prev, OPEN_AT[2])
     wheel = {
         0: {},
@@ -260,50 +260,50 @@ def m1_4():
     c.travel(10, 17, 2.1)
     c.travel(27, 32, 0.8)
     c.track("right_foot", [(0, r0), (6, None), (15, foot(0.75, -2.0, 0, 8)), (28, None), (34, foot(0.4, -0.75, 0, -15)),
-                           (60, None), (70, HOME_R), (76, None)])
+                           (52, None), (62, HOME_R), (66, None)])
     c.track("left_foot", [(0, l0), (10, None), (22, foot(-0.7, 0.55, 0, 40, 20)), (26, None), (30, foot(-0.75, -1.9, 0, 10)),
-                          (32, None), (38, foot(-0.45, -1.25, 1.55, 0)), (52, foot(-0.45, -1.25, 1.5, 0)), (62, HOME_L), (76, None)])
+                          (32, None), (38, foot(-0.45, -1.25, 1.55, 0)), (52, foot(-0.45, -1.25, 1.5, 0)), (60, HOME_L), (66, None)])
     c.mark("trail_on", 11)
     c.mark("trail_off", 35)
     c.mark("cancel", OPEN_AT[3])
-    c.mark("recover", 58)
-    c.guard(76, "inout", turns=0)
+    c.mark("recover", 52)
+    c.guard(66, "inout", turns=0)
     return c
 
 
 def m1_5():
     """Encore: she spins up off the floor, hangs with the fan doubled back over her head and drops it into a crane lunge."""
     prev = m1_4()
-    c = Fan("m1_5", 92)
+    c = Fan("m1_5", 84)
     c.start_from(prev, OPEN_AT[3])
     c.sweep({
         0: {},
-        12: K(-48, 24, -1.3, 0.15, a=(-55, -55), b=(-95, -20), l=(30, -5), ls=0.4),
-        18: K(90, 4, 0.4, 0.0, a=(-70, 40), b=(-80, 30), l=(70, 10), ls=0.4),
-        23: K(262, -14, 1.55, -0.2, side=5, a=(-35, 110), b=(-10, 140), s=0.4, l=(25, 45), ls=0.3),
-        27: K(300, -22, 1.6, -0.3, a=(-30, 118), b=(-5, 162), s=0.4, l=(10, 40), ls=0.3),
-        31: K(326, 40, -1.45, -0.9, side=-4, a=(-10, -12), b=(-18, -10), s=0.7, l=(150, 25), ls=0.4),
-        37: K(312, 46, -1.6, -0.95, side=-6, a=(-12, -24), b=(-24, -10), s=0.65, l=(165, 40), ls=0.4),
-        45: K(320, 30, -1.12, -0.9, side=-2, a=(-20, 8), b=(-34, 34), s=0.5, l=(135, -8), ls=0.3),
-        52: K(314, 43, -1.62, -0.95, side=-7, a=(-12, -24), b=(-22, -12), s=0.65, l=(168, 34), ls=0.4),
-        64: K(310, 34, -1.3, -0.9, side=-4, a=(-16, -12), b=(-32, 12), s=0.55, l=(150, 16), ls=0.3),
-    }, edges={31: face(-60, -10), 52: face(-60, -8)}, blows=(31,))
+        10: K(-48, 24, -1.3, 0.15, a=(-55, -55), b=(-95, -20), l=(30, -5), ls=0.4),
+        16: K(90, 4, 0.4, 0.0, a=(-70, 40), b=(-80, 30), l=(70, 10), ls=0.4),
+        20: K(262, -14, 1.55, -0.2, side=5, a=(-35, 110), b=(-10, 140), s=0.4, l=(25, 45), ls=0.3),
+        24: K(300, -22, 1.6, -0.3, a=(-30, 118), b=(-5, 162), s=0.4, l=(10, 40), ls=0.3),
+        28: K(326, 40, -1.45, -0.9, side=-4, a=(-10, -12), b=(-18, -10), s=0.7, l=(150, 25), ls=0.4),
+        34: K(312, 46, -1.6, -0.95, side=-6, a=(-12, -24), b=(-24, -10), s=0.65, l=(165, 40), ls=0.4),
+        42: K(320, 30, -1.12, -0.9, side=-2, a=(-20, 8), b=(-34, 34), s=0.5, l=(135, -8), ls=0.3),
+        49: K(314, 43, -1.62, -0.95, side=-7, a=(-12, -24), b=(-22, -12), s=0.65, l=(168, 34), ls=0.4),
+        58: K(310, 34, -1.3, -0.9, side=-4, a=(-16, -12), b=(-32, 12), s=0.55, l=(150, 16), ls=0.3),
+    }, edges={28: face(-60, -10), 49: face(-60, -8)}, blows=(28,))
     r0, l0 = after(prev, OPEN_AT[3], "right_foot"), after(prev, OPEN_AT[3], "left_foot")
-    c.track("ride", [(0, 0), (11, 0), (15, 1), (25, 1), (29, 0), (92, 0)])
-    c.travel(22, 31, 2.6)
-    c.track("right_foot", [(0, r0), (9, foot(0.65, -0.3, 0, -20)), (13, foot(0.5, -0.1, 0.15, 0)), (18, foot(0.6, 0.5, 1.0, 0)),
-                           (26, foot(0.75, 1.3, 1.2, 0)), (31, foot(0.95, 1.05, 0, -55, 30)), (62, None),
-                           (80, HOME_R), (92, None)])
-    c.track("left_foot", [(0, l0), (9, foot(-0.65, -0.7, 0, 0)), (13, foot(-0.55, -0.4, 0.3, 0)), (18, foot(-0.6, -1.0, 1.5, 0)),
-                          (26, foot(-0.65, -1.5, 1.7, 0)), (31, foot(-0.75, -2.75, 0, 8)), (64, None),
-                          (82, HOME_L), (92, None)])
-    c.shut(43)
-    c.spread(58)
+    c.track("ride", [(0, 0), (9, 0), (13, 1), (22, 1), (26, 0), (84, 0)])
+    c.travel(19, 28, 2.6)
+    c.track("right_foot", [(0, r0), (8, foot(0.65, -0.3, 0, -20)), (12, foot(0.5, -0.1, 0.15, 0)), (16, foot(0.6, 0.5, 1.0, 0)),
+                           (23, foot(0.75, 1.3, 1.2, 0)), (28, foot(0.95, 1.05, 0, -55, 30)), (56, None),
+                           (73, HOME_R), (84, None)])
+    c.track("left_foot", [(0, l0), (8, foot(-0.65, -0.7, 0, 0)), (12, foot(-0.55, -0.4, 0.3, 0)), (16, foot(-0.6, -1.0, 1.5, 0)),
+                          (23, foot(-0.65, -1.5, 1.7, 0)), (28, foot(-0.75, -2.75, 0, 8)), (58, None),
+                          (75, HOME_L), (84, None)])
+    c.shut(40)
+    c.spread(52)
     c.mark("windup", 8)
-    c.mark("trail_on", 24)
-    c.mark("trail_off", 36)
-    c.mark("recover", 62)
-    c.guard(92, "inout", turns=1)
+    c.mark("trail_on", 21)
+    c.mark("trail_off", 33)
+    c.mark("recover", 56)
+    c.guard(84, "inout", turns=1)
     return c
 
 

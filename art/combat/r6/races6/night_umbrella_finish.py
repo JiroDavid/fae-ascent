@@ -7,7 +7,7 @@
     the umbrella overhead and floats up with it, shuts it over the boss's head, falls point first like a drop, opens it
     while it is in, and drifts down with it on her shoulder while everything comes apart behind.
 
-Events "bloom", "burst" and "furl" open and shut the canopy in the game (client/FinisherFx).
+Events "um_open", "um_burst" and "um_shut" open and shut the canopy in the game (client/FinisherFx).
 Seen from the attacker's root (-z ahead, x his right, floor at y -3). yaw and blade: 0 ahead, 90 left."""
 import os
 import sys
@@ -24,9 +24,9 @@ from rigmath import sub
 TIP = 4.9
 # up: how far the point climbs at contact (degrees). lift: how high she floats. heave: how much of a boss can be levered
 SIZES = {
-    "person": dict(up=10, lift=3.4, heave=1.0),
-    "big": dict(up=24, lift=4.2, heave=0.7),
-    "giant": dict(up=38, lift=5.0, heave=0.35),
+    "person": dict(up=10, lift=4.8, heave=1.0, back=0.0),
+    "big": dict(up=24, lift=5.6, heave=0.7, back=1.5),
+    "giant": dict(up=38, lift=6.4, heave=0.35, back=8.0),
 }
 EDGE = (0.0, -1.0, 0.0)
 
@@ -119,8 +119,8 @@ def opening(c, s, contact, turned):
     c.open(bloom)
     c.shut(furl)
     c.event(2, "dash")
-    c.event(bloom, "bloom")
-    c.event(furl, "furl")
+    c.event(bloom, "um_open")
+    c.event(furl, "um_shut")
     c.event(contact, "step")
     c.event(contact, "contact")
     return rows, bloom, furl
@@ -168,11 +168,11 @@ def breaking(size):
         out + 3: aim(-58, -12, 0, up * 0.6, -0.15, -20, lean=8, y=-1.0, z=-0.2, **wide(-58, 30, -5)),
         cut - 2: aim(-40, -6, 0, up * 0.6, 0.1, lean=10, y=-1.05, z=-0.25, **wide(-40, 100, -10)),
         # and opened against the wound: both arms thrown into it
-        cut: aim(30, up * 0.6, 0, up * 0.8, 0.7, lean=12, y=-1.0, z=-1.0, **line(30, -6)),
-        cut + 3: aim(36, up * 0.6 + 8, 0, up + 4, 0.7, lean=-4, y=-0.55, z=-0.55, **line(36, -10)),
+        cut: aim(30, up * 0.6, 0, up * 0.8, 0.35, lean=8, y=-1.0, z=0.3, **line(30, -6)),
+        cut + 3: aim(36, up * 0.6 + 8, 0, up + 4, 0.45, lean=-6, y=-0.55, z=0.55, **line(36, -10)),
         # the burst carries her: she rides back under the canopy, weightless
-        cut + 9: aim(12, 48, 0, 68, 0.55, lean=-12, y=0.7, z=0.55, **wide(12, 100, -5, 0.5)),
-        cut + 16: aim(-4, 66, -160, 86, 0.55, lean=-4, y=0.55, z=0.8, **wide(-4, 95, -12, 0.5)),
+        cut + 9: aim(12, 48, 0, 68, 0.55, lean=-12, y=0.7, z=1.0, **wide(12, 100, -5, 0.5)),
+        cut + 16: aim(-4, 66, -160, 86, 0.55, lean=-4, y=0.55, z=1.15, **wide(-4, 95, -12, 0.5)),
         cut + 22: aim(-20, -16, -168, 62, 0.1, -55, lean=12, y=-1.05, z=0.6, **wide(-20, 80, -30)),
         # lands and holds, the open parasol on her shoulder, looking back over the free one
         b["free"]: aim(48, -34, -158, 40, 0.0, -20, lean=0, y=-0.3, z=0.35, **wide(48, 110, -48)),
@@ -218,8 +218,8 @@ def breaking(size):
            (cut - 3, (10.0, -0.2, 3.6), (0, 0.3, -4.2)), (cut + 6, (10.6, -0.4, 3.8), (0, 1.2, -3.8)),
            (cut + 16, (12.0, -0.4, 2.6), (0, 1.5, -3.2)),
            (b["length"], (11.0, -0.4, 3.0), (0, -0.2, -3.6)))
-    for f, what in ((k + 18, "sink"), (k + 28, "twist"), (out - 8, "haul"), (out, "rip"), (cut, "burst"),
-                    (cut + 20, "stagger"), (b["free"] + 8, "furl")):
+    for f, what in ((k + 18, "sink"), (k + 28, "twist"), (out - 8, "haul"), (out, "rip"), (cut, "um_burst"),
+                    (cut + 20, "stagger"), (b["free"] + 8, "um_shut")):
         c.event(f, what)
     c.events.sort()
     return c
@@ -250,13 +250,13 @@ def _killing(size, shift):
         out + 26: aim(18, 85, -160, 87, 0.7, lean=2, y=lift, z=-1.7, **wide(18, 90, -4, 0.6)),
         cut - 17: aim(34, 85, -178, 87, 0.7, lean=4, y=lift + 0.25, z=-2.6, **wide(34, 92, -8, 0.6)),
         # shut: the point turns over, both hands on it, knees to the chest
-        cut - 11: aim(6, 56, -10, 30, 0.5, lean=6, y=lift + 0.35, z=-2.7, **wide(6, 20, 40)),
-        cut - 6: aim(-22, 62, 0, -58, 0.45, lean=-12, y=lift + 0.5, z=-2.4, **wide(-22, 0, 50)),
+        cut - 11: aim(6, 56, -10, 30, 0.5, lean=6, y=lift + 0.35 + sy * 0.15, z=-2.7 + sz * 0.3, **wide(6, 20, 40)),
+        cut - 6: aim(-22, 62, 0, -46, 0.45, lean=-12, y=lift + 0.5 + sy * 0.5, z=-2.4 + sz * 0.65, **wide(-22, 0, 50)),
         # and she falls like a drop
-        cut: aim(10, -12, 0, -62, 0.45, lean=30, y=lift - 1.6 + sy, z=-3.1 + sz, **line(10, 40)),
-        cut + 5: aim(14, -22, 0, -64, 0.4, lean=40, y=lift - 2.15 + sy, z=-3.2 + sz, **line(14, 52)),
+        cut: aim(10, -8, 0, -48, 0.55, lean=30, y=lift - 1.6 + sy, z=-3.1 + sz, **line(10, 40)),
+        cut + 5: aim(14, -18, 0, -50, 0.5, lean=40, y=lift - 2.15 + sy, z=-3.2 + sz, **line(14, 52)),
         # it opens in the wound
-        cut + 9: aim(10, -14, 0, -62, 0.5, lean=30, y=lift - 1.8 + sy, z=-3.0 + sz, **line(10, 46)),
+        cut + 9: aim(10, -10, 0, -48, 0.55, lean=30, y=lift - 1.8 + sy, z=-3.0 + sz, **line(10, 46)),
         # pushes off and drifts down under it
         cut + 16: aim(-6, 72, 0, 84, 0.65, lean=-12, y=lift - 0.4, z=-1.1, **wide(-6, 100, 0, 0.6)),
         cut + 23: aim(-8, 62, -160, 82, 0.55, lean=-4, y=lift * 0.3, z=0.2, **wide(-8, 95, -15, 0.5)),
@@ -274,10 +274,10 @@ def _killing(size, shift):
     feet(c, cut - 17, (0.6, -3.6, lift + tuck + 0.3, 0), (-0.6, -2.0, lift + 0.15, 20))
     # the legs follow the body wherever the fall was moved to
     ty, tz = lift - 1.6 + sy, -3.1 + sz
-    feet(c, cut - 9, (0.65, tz - 0.1, lift + 1.5 + sy * 0.4, 0), (-0.65, tz + 1.1, lift + 1.2 + sy * 0.4, 15), "inout")
+    feet(c, cut - 9, (0.65, -3.0 + sz * 0.45, lift + 1.5 + sy * 0.3, 0), (-0.65, -1.8 + sz * 0.45, lift + 1.2 + sy * 0.3, 15), "inout")
     feet(c, cut, (0.75, tz + 0.2, max(0.0, ty + 0.3), -10), (-0.75, tz + 1.1, max(0.0, ty + 0.9), 30), "in")
     feet(c, cut + 9, (0.75, tz + 0.2, max(0.0, ty), -10), (-0.75, tz + 1.1, max(0.0, ty + 0.6), 30))
-    feet(c, cut + 16, (0.6, -1.2, lift * 0.75, 0), (-0.7, 0.3, lift * 0.55, 30), "out")
+    feet(c, cut + 16, (0.6, -1.2, lift - 0.2, 0), (-0.7, 0.3, lift - 0.8, 30), "out")
     feet(c, cut + 23, (0.6, -0.2, lift * 0.3 + 0.5, 0), (-0.7, 1.0, lift * 0.3, 40))
     feet(c, b["free"], (0.8, -0.3, 0, -40), (-0.85, 1.1, 0, 20), "in")
     c.hands(k, False)
@@ -318,21 +318,26 @@ def _killing(size, shift):
     c.freed(b["free"] + 13, at=(0, -0.45 - 1.0 * (1 - h), 1.2 * h), lean=20, head=-14, chest=-8, home=1)
     c.freed(b["length"], at=(0, -0.6 - 1.0 * (1 - h), 1.0 * h), lean=22, head=-30, chest=-16, home=1)
     high = lift * 0.55
-    camera(c, (k + 34, (7.6, -1.6, -2.6), (0, -0.1, -5.6)), (out, (8.6, -2.1, -1.2), (0, 0.6, -5.2)),
-           (out + 9, (12.2, -1.5, 0.6), (0, high + 1.2, -4.0)),
-           (out + 24, (13.2, -1.4, 0.0), (0, high + 0.3, -4.0)), (cut - 10, (13.4, -0.2, -1.0), (0, high + 0.4, -4.6)),
-           (cut + 2, (9.2, -1.4, -2.4), (0, 0.6, -5.6)), (cut + 12, (10.0, -1.4, -1.4), (0, 1.0, -5.2)),
-           (b["free"], (10.4, -1.5, 3.4), (0, -0.2, -3.2)), (b["length"], (10.6, -1.3, 4.0), (0, -0.4, -3.2)))
-    for f, what in ((k + 18, "sink"), (k + 28, "twist"), (out - 10, "haul"), (out, "rip"), (out + 6, "bloom"),
-                    (cut - 14, "furl"), (cut, "slam"), (cut + 9, "burst"), (b["free"] + 9, "fall"),
-                    (b["free"] + 12, "furl")):
+    # a giant's shoulder stands in the way from the side: the lens goes round behind her for the float and the drop
+    back = s["back"]
+    camera(c, (k + 34, (7.6, -1.6, -2.6), (0, -0.1, -5.6)), (out, (8.6, -2.1, -1.2 + back * 0.3), (0, 0.6, -5.2)),
+           (out + 9, (13.4, -1.5, 1.0 + back), (0, high + 1.2, -4.0)),
+           (out + 24, (15.0, -1.2, 0.2 + back), (0, high + 0.5, -4.0)),
+           (cut - 10, (15.0, 0.2, -1.0 + back), (0, high + 0.6, -4.6)),
+           (cut + 2, (11.0, -1.0, -2.4 + back), (0, 1.4, -5.4)),
+           (cut + 9, (12.4, -1.2, -0.6 + back), (0, 2.6, -4.8)),
+           (cut + 17, (14.0, -0.8, 1.0 + back * 0.6), (0, high + 1.4, -3.4)),
+           (b["free"], (10.4, -1.5, 3.4 + back * 0.3), (0, -0.2, -3.2)), (b["length"], (10.6, -1.3, 4.0), (0, -0.4, -3.2)))
+    for f, what in ((k + 18, "sink"), (k + 28, "twist"), (out - 10, "haul"), (out, "rip"), (out + 6, "um_open"),
+                    (cut - 14, "um_shut"), (cut, "slam"), (cut + 9, "um_burst"), (b["free"] + 9, "fall"),
+                    (b["free"] + 12, "um_shut")):
         c.event(f, what)
     c.events.sort()
     return c
 
 
 # where the point has to come down: beside the wound as the boss is let go of (y up, z towards her is positive)
-DROP = {"person": (0.3, -0.2), "big": (0.6, -0.2), "giant": (1.0, -0.2)}
+DROP = {"person": (0.0, -0.2), "big": (0.4, -0.2), "giant": (0.8, -0.2)}
 
 
 def killing(size):

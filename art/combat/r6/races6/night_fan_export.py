@@ -1,6 +1,7 @@
 """Writes Melodin's fan clips into the game: idle, walk, m1_1..5 into Data/Clips6Melodin.luau and air1, air2 into
-Data/Clips6MelodinAir.luau (both wholly: the lute clips they held are gone). Never run melodin_combo.py, melodin_air.py
-or `moves6.py --export --race melodin` for these two afterwards.
+Data/Clips6MelodinAir.luau, q e r c x (night_fan_skills.py) into Data/Clips6MelodinSkills.luau, all three wholly: the
+lute clips they held are gone. Never run melodin_combo.py, melodin_air.py, melodin_skills.py or
+`moves6.py --export --race melodin` for these afterwards.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_fan_export.py
 """
@@ -10,13 +11,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_fan as F
+import night_fan_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
 
 
 def block(name, clip):
-    raw = pack(clip)
+    # the finale is long and turns the whole time: thinned harder, or the file passes the 200000 a script may hold
+    raw = pack(clip, 2.2 if name == "x" else 1)
     raw.pop("travel", None)
     text = lua("melodin_" + name, raw)
     if getattr(clip, "travels", None):
@@ -45,3 +48,4 @@ def write(file, clips):
 
 write("Clips6Melodin.luau", {"idle": F.idle, "walk": F.walk, **F.COMBO})
 write("Clips6MelodinAir.luau", F.AIR)
+write("Clips6MelodinSkills.luau", S.CLIPS)

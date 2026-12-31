@@ -1,5 +1,6 @@
 """Writes the rapier's clips into the game: idle, walk, m1_1..5 into Data/Clips6Zephyrin.luau and air1, air2 into
-Data/Clips6ZephyrinAir.luau. Never run `moves6.py --export --race zephyrin` for combo or air afterwards.
+Data/Clips6ZephyrinAir.luau and q e r c x (night_rapier_skills.py) into Data/Clips6ZephyrinSkills.luau. Never run
+`moves6.py --export --race zephyrin` or `skills6.py` for zephyrin afterwards: they would put the old clips back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_rapier_export.py
 """
@@ -9,10 +10,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_rapier as N
+import night_rapier_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
-FILES = {"Clips6Zephyrin.luau": {"idle": N.idle, "walk": N.walk, **N.COMBO}, "Clips6ZephyrinAir.luau": N.AIRS}
+FILES = {"Clips6Zephyrin.luau": {"idle": N.idle, "walk": N.walk, **N.COMBO}, "Clips6ZephyrinAir.luau": N.AIRS,
+         "Clips6ZephyrinSkills.luau": S.CLIPS}
 
 
 def block(name, clip):

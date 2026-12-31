@@ -2,14 +2,14 @@
 -- the effects of the terran kit: cut stone, dust and one warm edge. Data/Kits/terran.luau names them (fx = "hew") and
 -- Casts.luau calls them, for your own moves and for everybody else's. How to write one: docs/combat/AUTHORING.md
 --
--- stone breaks, it does not shine. A blow is a white blink of a few frames, then uneven pieces that fly and fall, a crack
--- with a dark stain round it, and dust that rolls out low. The sword draws its own ribbon (BladeTrail), the way of the
--- shield is drawn here. Nothing can be touched or stood on, so nobody is ever shut in by a wall.
+-- stone breaks, it does not shine. Every blow lays a wide layered slash (SlashFx) on the way the drawn sword or shield
+-- goes, read out of the block clip itself, in the race's colour (pale for wood and iron), and after it come uneven pieces,
+-- a split in the floor and dust that rolls out low. Nothing outlasts the blow by more than 0.3 s, only the ground of an
+-- ability that leaves a field behind it (a move with `linger`). Nothing can be touched or stood on.
 --
--- a beat runs before the pose of its frame is written, so on a blow the hands still stand where they were a frame ago,
--- and in a swing that is up to three studs. The places of contact are therefore the ones of the hit frame in
--- art/combat/r6/races6/terran_*.py, seen from the root. What follows a hand or a foot reads the real one
+-- frame numbers are game frames of art/combat/r6/races6/night_sword_shield.py and night_sword_shield_skills.py
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -18,7 +18,32 @@ local Fx = require(Client:WaitForChild("SkillFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clip = require(Shared.Rules.Clip)
+local Imbue = require(Shared.Rules.Imbue)
+local Body6 = require(Client:WaitForChild("Body6"))
+local SlashFx = require(Client:WaitForChild("SlashFx"))
+
 local terran = {}
+
+-- the fx of the plain blows also have something to show with a wooden or iron sword, for Casts to ask
+terran.plain = {
+	hew = true,
+	gate = true,
+	delve = true,
+	breach = true,
+	grind = true,
+	millstone = true,
+	whirl = true,
+	air1 = true,
+	tumble = true,
+	air2 = true,
+}
+
+-- the longest anything stays
+local LAST = 0.3
+-- from the hand to the point of the sword, and how wide a cut is: the outer half of the blade and a little more
+local TIP, WIDE = 3.6, 2.6
 
 local rgb, rad = Color3.fromRGB, math.rad
 local STONE, CLAY, UMBER = rgb(150, 118, 84), rgb(112, 82, 56), rgb(66, 50, 38)
@@ -103,6 +128,80 @@ local function foot(c: Context, side: string): CFrame
 	return c.cf.Rotation + ground(c, at)
 end
 
+---------------------------------------------------------------- the drawn sword and shield
+
+local function look(c: Context, time: number?): SlashFx.Look
+	local player = Players:GetPlayerFromCharacter(c.char)
+	local race = (c.move :: any).race or (player and player:GetAttribute("Race")) or "terran"
+	return {
+		race = race,
+		weight = SlashFx.weight("sword_shield", race),
+		plain = Imbue.plain(c.char:GetAttribute("Make"), c.move),
+		time = time,
+	}
+end
+
+-- the sword ("RW") or the shield ("LW") on a frame of the clip, as seen on the frame `asked`, which is now. Without a
+-- clip it is where the hand is
+local function drawn(c: Context, which: string, frame: number, asked: number): CFrame
+	local name = "terran_" .. (c.move.clip or "")
+	if Body6.has(name) then
+		local at = Body6.weapon(Body6.sample(name, frame / 60), which)
+		if at then
+			local travel = Body6.raw(name).travel
+			local x, z = 0, 0
+			if travel then
+				local x0, z0 = Clip.travel(travel, asked / 60)
+				local x1, z1 = Clip.travel(travel, frame / 60)
+				x, z = x1 - x0, z1 - z0
+			end
+			return c.cf * CFrame.new(x, 0, z) * at
+		end
+	end
+	return if which == "LW" then shield(c) else c.hand()
+end
+
+local function point(c: Context, frame: number, asked: number): Vector3
+	return (drawn(c, "RW", frame, asked) * CFrame.new(0, 0, -TIP)).Position
+end
+
+local function face(c: Context, frame: number, asked: number): Vector3
+	return drawn(c, "LW", frame, asked).Position
+end
+
+-- a place, looking the way something went from one place to another
+local function onward(from: Vector3, to: Vector3): CFrame
+	local way = to - from
+	return if way.Magnitude > 1e-3 then CFrame.lookAlong(to, way) else CFrame.new(to)
+end
+
+-- a layered slash along the way the point of the sword, or the top of the shield, goes from frame a to frame b. It
+-- shows when the clip gets to the middle of that way
+local function sweep(c: Context, which: string, a: number, b: number, asked: number, width: number, time: number?)
+	local places: { Vector3 }, out: { Vector3 } = {}, {}
+	for k = 0, (b - a) * 2 do
+		local at = drawn(c, which, a + k / 2, asked)
+		local way = if which == "LW" then at.UpVector else at.LookVector
+		local place = at.Position + way * (if which == "LW" then 1.65 else TIP)
+		local last = places[#places]
+		if not last or (place - last).Magnitude > 0.15 then
+			table.insert(places, place)
+			table.insert(out, way)
+		end
+	end
+	local l = look(c, time or 0.24)
+	l.wait = math.max(0, (a + b) / 2 - 3 - asked) / 60
+	SlashFx.path(places, out, width, l)
+end
+
+local function cut(c: Context, a: number, b: number, asked: number, width: number?, time: number?)
+	sweep(c, "RW", a, b, asked, width or WIDE, time)
+end
+
+local function board(c: Context, a: number, b: number, asked: number, width: number?, time: number?)
+	sweep(c, "LW", a, b, asked, width or 2.8, time)
+end
+
 ---------------------------------------------------------------- materials
 
 -- a plain block of stone, nothing touches it
@@ -137,7 +236,7 @@ local function puffs(c: Who, at: CFrame, count: number, b: Puffs)
 		NumberSequenceKeypoint.new(0.6, thin + 0.2),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	local life = b.life or 0.7
+	local life = math.min(b.life or LAST, LAST)
 	e.Lifetime = NumberRange.new(life * 0.6, life)
 	e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Front, Vector2.new(b.spread, b.spread)
 	e.Speed, e.Drag = NumberRange.new(b.speed * 0.4, b.speed), 4.5
@@ -157,7 +256,7 @@ local function dust(c: Who, at: Vector3, count: number, size: number, width: num
 		speed = speed,
 		spread = 86,
 		width = width,
-		life = 0.85,
+		life = LAST,
 		clear = clear,
 	})
 end
@@ -171,7 +270,7 @@ local function flash(c: Who, at: Vector3, size: number)
 	local anchor = block(Vector3.one * 0.2, CFrame.new(at), DUST)
 	anchor.Transparency = 1
 	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Range, lamp.Brightness = SAND, math.min(4 + size, 12), 1.8
+	lamp.Color, lamp.Range, lamp.Brightness = SAND, math.min(4 + size, 9), 1.2
 	lamp.Parent = anchor
 	local time = 0.14 / c.speed
 	TweenService:Create(lamp, TweenInfo.new(time), { Brightness = 0 }):Play()
@@ -189,7 +288,7 @@ local function grit(c: Who, at: CFrame, count: number, speed: number, spread: nu
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.Squash = NumberSequence.new(1.6)
 	e.Size = NumberSequence.new(0.42, 0.05)
-	e.Lifetime = NumberRange.new(0.25, 0.5)
+	e.Lifetime = NumberRange.new(0.18, LAST)
 	e.Speed, e.SpreadAngle = NumberRange.new(speed * 0.4, speed), Vector2.new(spread, spread)
 	e.EmissionDirection = Enum.NormalId.Front
 	e.Acceleration, e.Drag = UP * -70, 1
@@ -197,7 +296,7 @@ local function grit(c: Who, at: CFrame, count: number, speed: number, spread: nu
 	e.Rate = 0
 	e.Parent = anchor
 	e:Emit(many(c, count))
-	Debris:AddItem(anchor, 0.6 / c.speed)
+	Debris:AddItem(anchor, 0.35 / c.speed)
 end
 
 -- a broken piece: no two are as wide, as thick or as pointed
@@ -225,8 +324,8 @@ end
 local function chips(c: Who, at: CFrame, count: number, far: number, size: number, spread: number)
 	local n = many(c, count)
 	local half = math.ceil(n / 2)
-	Fx.fling(at, "chip", TONES[1], half, far, size * 1.2, math.min(spread, 80), 0.5)
-	Fx.fling(at, "chip", TONES[2], n - half, far * 0.75, size * 0.85, math.min(spread, 80), 0.45)
+	Fx.fling(at, "chip", TONES[1], half, far, size * 1.2, math.min(spread, 80), LAST)
+	Fx.fling(at, "chip", TONES[2], n - half, far * 0.75, size * 0.85, math.min(spread, 80), 0.26)
 end
 
 -- lumps thrown out of the ground all round a point
@@ -243,7 +342,7 @@ local function lumps(c: Who, floor: CFrame, count: number, from: number, out: nu
 			math.max(out, high),
 			size * 1.3,
 			18,
-			0.65
+			LAST
 		)
 	end
 end
@@ -251,12 +350,13 @@ end
 -- a part that comes out of the ground, stands, and goes back in. up is where it ends, down how far below it starts
 local function rise(c: Context, p: BasePart, up: CFrame, down: number, wait: number, stay: number, sink: number?)
 	p.CFrame = up * CFrame.new(0, -down, 0)
+	stay = math.min(stay, 0.12)
 	TweenService:Create(
 		p,
 		TweenInfo.new(0.11 / c.speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, wait / c.speed),
 		{ CFrame = up }
 	):Play()
-	local gone = sink or 0.4
+	local gone = math.min(sink or 0.15, 0.18)
 	later(c, wait + 0.12 + stay, function()
 		if p.Parent then
 			TweenService:Create(
@@ -324,7 +424,13 @@ end
 -- round them. wide is how far they reach, or by how much for every side
 local function crack(c: Context, at: CFrame, wide: number | Vector3, stay: number)
 	local scale = if type(wide) == "number" then Vector3.new(wide, 1, wide) else wide
-	Fx.scorch(at.Position, (scale.X + scale.Z) * 0.8, UMBER, stay + 0.5)
+	-- only an ability that leaves a field behind it may leave its splits on the floor
+	if not c.move.linger then
+		SlashFx.crack(at.Position, math.max(scale.X, scale.Z) * 1.3, look(c))
+		return
+	end
+	stay = math.min(stay, 1)
+	Fx.scorch(at.Position, (scale.X + scale.Z) * 0.8, UMBER, stay)
 	local turned = if type(wide) == "number" then at * CFrame.Angles(0, between(0, 6.28), 0) else at
 	Fx.crackMark(turned, scale.Z, scale.X, UMBER, stay / c.speed)
 	Fx.crackMark(turned * CFrame.new(0, 0.04, 0), scale.Z * 0.6, scale.X * 0.6, EDGE, 0.05)
@@ -332,32 +438,8 @@ end
 
 -- the push of a blow running out over the floor to where it still hits: a thin brushed line with dust behind it
 local function shock(c: Context, at: Vector3, size: number, time: number)
-	Fx.wave(at, size, UMBER, STONE, SAND, time)
+	Fx.wave(at, size, UMBER, STONE, SAND, math.min(time, LAST))
 	dust(c, at, math.ceil(5 + size * 0.5), 1 + size * 0.07, size * 0.5, 10 + size * 2.4, 0.45)
-end
-
--- the way of the shield through the air, a band as tall as the shield with its upper rim lit. hub: the middle of the
--- turn with the plane of the swing in XZ, 0 degrees is -Z and 90 is X
-type Band = { radius: number, tall: number, from: number, to: number, draw: number, time: number }
-local function band(hub: CFrame, b: Band)
-	-- in a thread of its own: Casts lets the cuts of this one stand back behind the ribbon of the sword, and the shield has
-	-- no ribbon
-	task.spawn(Fx.slash, hub * CFrame.new(0, b.tall / 2, 0), {
-		radius = b.radius,
-		width = b.tall,
-		from = b.from,
-		to = b.to,
-		deep = UMBER,
-		body = STONE,
-		edge = SAND,
-		time = b.time,
-		draw = b.draw,
-		stay = 0.04,
-		clear = 0.1,
-		glow = 0.15,
-		lean = 86,
-		grow = 0.03,
-	})
 end
 
 -- what a blow of his leaves on a body: a blink, pieces knocked out of the far side and a puff of dust
@@ -370,12 +452,12 @@ function terran.impact(at: Vector3, from: Vector3, heavy: boolean)
 	local out = way * CFrame.new(0, 0.3, 0.3) * CFrame.Angles(rad(18), 0, 0)
 	chips(who, out, if heavy then 6 else 3, 4.5 * size, 0.55 * size, 42)
 	grit(who, out, if heavy then 14 else 8, 38 * size, 40)
-	puffs(who, out, if heavy then 5 else 3, { size = 1.1 * size, speed = 15, spread = 55, life = 0.45, clear = 0.4 })
+	puffs(who, out, if heavy then 5 else 3, { size = 1.1 * size, speed = 15, spread = 55, life = 0.25, clear = 0.4 })
 end
 
 ---------------------------------------------------------------- the combo
 
-local TREADS: { [string]: string } = { m1_1 = "Left", m1_3 = "Left", m1_4 = "Right", x = "Right" }
+local TREADS: { [string]: string } = { m1_1 = "Left", m1_3 = "Right", m1_4 = "Right", x = "Right" }
 
 -- a foot comes down
 function terran.tread(c: Context)
@@ -389,120 +471,111 @@ function terran.tread(c: Context)
 	end
 end
 
--- 1: over the rim and straight down in front of him; a frame later the point is in the floor
+-- 1: out wide, over and down across the front; three frames later the point is in the floor
 function terran.hew(c: Context)
-	local at = spot(c, 0.2, -0.7, -7)
-	local down = CFrame.lookAt(at, spot(c, -0.7, -2.4, -8.2))
+	cut(c, 12, 19, 15, WIDE + 0.2)
+	local at = point(c, 16, 15)
+	local down = onward(point(c, 14, 15), at)
 	flash(c, at, 3.2)
 	grit(c, down, 12, 44, 22)
 	chips(c, down * CFrame.Angles(rad(35), 0, 0), 3, 4, 0.5, 26)
-	later(c, 1 / 60, function()
-		local floor = under(c, -1, -7.3)
-		crack(c, floor * CFrame.Angles(0, rad(8), 0), Vector3.new(1, 1, 2), 0.4)
+	later(c, 3 / 60, function()
+		local floor = c.cf.Rotation + ground(c, point(c, 18, 15))
+		crack(c, floor, 1.6, 0.3)
 		dust(c, floor.Position, 5, 1, 0.8, 15)
 		chips(c, floor * CFrame.Angles(rad(58), 0, 0), 4, 3.2, 0.5, 34)
 	end)
 end
 
--- 2: the shield swung shut like a door, from behind his left side to the front. He stands before the hit himself, so
--- the band comes in from the left of him and the pieces leave to the right
+-- 2: the shield, left behind him by the hew, is swung round at the height of a head and stops like a door. The sword
+-- goes back the other way for the next blow
 function terran.gate(c: Context)
-	band(c.cf * CFrame.new(0.1, -0.4, -1.8), {
-		radius = 4.2,
-		tall = 3.1,
-		from = -150,
-		to = 6,
-		draw = 0.035,
-		time = 0.24,
-	})
-	flash(c, spot(c, 0.2, 0.7, -6), 5)
-	local right = CFrame.lookAt(spot(c, 0.3, 0, -5.9), spot(c, 5, 1.6, -8.4))
-	chips(c, right, 7, 6, 0.75, 26)
-	grit(c, right, 14, 50, 24)
-	puffs(c, right, 6, { size = 1.4, speed = 30, spread = 20, life = 0.55 })
-	puffs(c, right * CFrame.Angles(rad(50), 0, 0), 3, { size = 1.1, speed = 20, spread = 26, life = 0.5 })
-	dust(c, under(c, -0.7, -3.4).Position, 4, 0.9, 1, 14)
+	board(c, 9, 17, 15, 3)
+	cut(c, 9, 15, 15, WIDE * 0.7, 0.2)
+	local at = face(c, 15, 15)
+	flash(c, at, 5)
+	local away = onward(face(c, 13, 15), at)
+	chips(c, away, 7, 6, 0.75, 26)
+	grit(c, away, 14, 50, 24)
+	puffs(c, away, 6, { size = 1.4, speed = 30, spread = 20 })
+	dust(c, ground(c, at), 4, 0.9, 1, 14)
 end
 
 -- 3: everything goes through the point: splinters of stone fly on along the line, as far as it hits
 function terran.delve(c: Context)
 	local far = 1 + c.reach
-	local line = CFrame.lookAt(spot(c, 1.05, -0.8, -9.2), spot(c, 1.15, -0.7, -13))
+	cut(c, 14, 20, 18, WIDE - 0.4)
+	local hand = drawn(c, "RW", 19, 18)
+	-- the thrust itself is hidden behind the body, the rings round it are not
+	SlashFx.thrust(hand, 9 * far, look(c, 0.24))
+	local line = hand * CFrame.new(0, 0, -TIP)
 	flash(c, line.Position, 3.2)
-	Fx.fling(line, "splinter", TONES[1], many(c, 5), 3 * far, 1.5, 24, 0.3)
+	Fx.fling(line, "splinter", TONES[1], many(c, 5), 3 * far, 1.5, 24, 0.28)
 	grit(c, line, 18, 66 * far, 9)
-	puffs(c, line, 5, { size = 1, speed = 38 * far, spread = 9, life = 0.45 })
+	puffs(c, line, 5, { size = 1, speed = 38 * far, spread = 9 })
 	-- what it pushes aside opens round the point
-	puffs(c, line * CFrame.new(0, 0, -0.6), 6, { size = 0.9, speed = 15, spread = 88, life = 0.4, clear = 0.45 })
-	local floor = under(c, 1.1, -9.6 * far)
-	crack(c, floor, Vector3.new(0.9, 1, 3.2 * far), 0.4)
+	puffs(c, line * CFrame.new(0, 0, -0.6), 6, { size = 0.9, speed = 15, spread = 88, clear = 0.45 })
+	local floor = c.cf.Rotation + ground(c, line.Position)
+	crack(c, floor, Vector3.new(0.9, 1, 3.2 * far), 0.3)
 	dust(c, floor.Position, 4, 0.9, 1.4, 12)
 end
 
 function terran.breach(c: Context)
 	if c.index <= 1 then
-		-- the backhand, from left to right and a little up
-		local at = spot(c, 2.7, 0.6, -6)
-		local way = CFrame.lookAt(at, spot(c, 6, 1.6, -4.6))
+		-- ripped up off the floor behind him to the sky
+		cut(c, 11, 18, 15, WIDE + 0.2)
+		local at = point(c, 15, 15)
+		local way = onward(point(c, 13, 15), at)
 		flash(c, at, 2.8)
 		grit(c, way, 14, 48, 20)
 		chips(c, way, 4, 4.5, 0.5, 26)
+		dust(c, ground(c, point(c, 10, 15)), 4, 0.9, 0.8, 12)
 		return
 	end
-	-- the boot goes through the gap, straight ahead at the height of the hip
-	local sole = CFrame.lookAt(spot(c, 0.75, 0, -4.9), spot(c, 0.75, 0.4, -9))
-	flash(c, sole.Position, 4.6)
-	chips(c, sole, 9, 7, 0.75, 34)
-	grit(c, sole, 16, 56, 26)
-	puffs(c, sole, 7, { size = 1.4, speed = 36, spread = 16, life = 0.55 })
-	puffs(c, sole, 7, { size = 1, speed = 17, spread = 88, life = 0.42, clear = 0.4 })
-	-- and the leg he stands on is pushed into the floor
+	-- and without a stop round over his head and flat through the height of a neck
+	cut(c, 23, 31, 26, WIDE + 0.5, 0.28)
+	local at = point(c, 27, 26)
+	local way = onward(point(c, 25, 26), at)
+	flash(c, at, 4.6)
+	chips(c, way, 9, 7, 0.75, 34)
+	grit(c, way, 16, 56, 26)
+	puffs(c, way, 7, { size = 1.4, speed = 36, spread = 16 })
 	local stand = foot(c, "Left")
-	crack(c, stand, 1.4, 0.4)
+	crack(c, stand, 1.4, 0.3)
 	dust(c, stand.Position, 5, 1, 1, 16)
 end
 
--- 5: the wheel starts. The sword leaves its ribbon, the shield its band, and dust is dragged round under them
+-- 5: the leap and the turn in the air, dust is dragged round under the sword
 function terran.grind(c: Context)
 	local live = true
 	c.cleanup(function()
 		live = false
 	end)
+	-- the wheel in the air, drawn in two halves as the sword gets there
+	cut(c, 11, 18, 10, WIDE, 0.22)
+	cut(c, 17, 24, 10, WIDE, 0.22)
 	for i = 0, 3 do
-		later(c, i * 2 / 60, function()
+		later(c, (10 + i * 4) / 60, function()
 			if not live then
 				return
 			end
-			for _, at in { shield(c).Position, c.tip() } do
-				local floor = c.cf.Rotation + ground(c, at)
-				dust(c, floor.Position, 2, 0.9, 0.8, 11, 0.45)
-			end
-			grit(c, CFrame.new(c.tip()) * c.cf.Rotation * CFrame.Angles(rad(20), rad(i * 90), 0), 4, 26, 30)
+			local tip = c.tip()
+			dust(c, ground(c, tip), 2, 0.9, 0.8, 11, 0.45)
+			grit(c, CFrame.new(tip) * c.cf.Rotation * CFrame.Angles(rad(20), rad(i * 90), 0), 4, 26, 30)
 		end)
 	end
-	-- it comes round his right side to the front and only then falls
-	later(c, 4 / 60, function()
-		if live then
-			band(c.cf * CFrame.new(0, 0.5, -1.1), {
-				radius = 4,
-				tall = 2.9,
-				from = -153,
-				to = -335,
-				draw = 0.042,
-				time = 0.24,
-			})
-		end
-	end)
 end
 
--- and ends with the rim of the shield in the floor before him
+-- and ends low, reaping along the floor while the shield is punched to the sky
 function terran.millstone(c: Context)
 	local far = 1 + c.reach
-	local at = under(c, -1.4, -5)
-	flash(c, at.Position + UP * 1.3, 5.4)
-	shock(c, c.floor, 11.4 * far, 0.36)
-	crack(c, at, 4.6 * far, 0.8)
-	flags(c, at, 9, 3.2 * far, 1.5, 0.3)
+	cut(c, 24, 31, 28, WIDE + 0.6, 0.28)
+	local at = c.cf.Rotation + ground(c, point(c, 30, 28))
+	flash(c, at.Position + UP * 0.8, 5.4)
+	Fx.flare(face(c, 29, 28) + UP * 1.6, SlashFx.colours(look(c).race, look(c).plain).body, 2, 0.12)
+	shock(c, c.floor, 11.4 * far, 0.3)
+	crack(c, at, 4.6 * far, 0.3)
+	flags(c, at, 9, 3.2 * far, 1.5, 0.1)
 	lumps(c, at, 8, 1, 6, 0.8, 3.6)
 	dust(c, at.Position, 9, 1.7, 2.5, 26)
 	grit(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(60), 0, 0), 18, 48, 60)
@@ -519,7 +592,6 @@ function terran.charge(c: Context)
 		size = 1.2,
 		speed = 24,
 		spread = 28,
-		life = 0.6,
 	})
 	-- he tears dust along with him
 	local live = true
@@ -539,51 +611,39 @@ end
 -- in the ground that breaks open ahead, as wide and as far as it hits
 function terran.bash(c: Context)
 	local far = 1 + c.reach
-	flash(c, spot(c, -0.2, 0.2, -6.4), 7)
+	local front = face(c, 20, 20)
+	flash(c, front, 7)
+	SlashFx.ring(CFrame.lookAlong(front + c.cf.LookVector * 0.6, c.cf.LookVector), 4.5, look(c))
 	for side = -1, 1, 2 do
 		local wing = CFrame.lookAt(spot(c, -0.2 + side * 1.2, -0.6, -6.2), spot(c, side * 7, 1.4, -9.4))
+		SlashFx.speedLines(wing.Position, c.cf.LookVector, look(c))
 		chips(c, wing, 6, 7, 0.9, 26)
-		puffs(c, wing, 6, { size = 1.7, speed = 38, spread = 18, life = 0.6 })
+		puffs(c, wing, 6, { size = 1.7, speed = 38, spread = 18 })
 		grit(c, wing, 10, 58, 22)
 	end
 	shock(c, under(c, -0.2, -5.6).Position, 5 * far, 0.3)
 	-- the ground itself breaks: a split down the lane, stone teeth coming up on both sides of it, rubble over all of it
-	Fx.crackMark(under(c, -0.2, -9 * far), 15 * far, 9 * far, UMBER, 1.4)
+	crack(c, under(c, -0.2, -9 * far), 7 * far, 0.3)
 	for i = 1, many(c, 4) do
-		later(c, 0.02 + i * 0.035, function()
+		later(c, 0.02 + i * 0.025, function()
 			local z = -5 - i * 2.2 * far
 			for side = -1, 1, 2 do
 				local at = under(c, side * (1.4 + i * 0.7), z) * CFrame.Angles(0, rad(side * 20), rad(-side * 22))
-				menhir(c, at, 1.3 + i * 0.2, 1.6 + i * 0.45, 0, 0.55, i + side + 2)
+				menhir(c, at, 1.3 + i * 0.2, 1.6 + i * 0.45, 0, 0.1, i + side + 2)
 			end
 			local up = under(c, between(-1, 1), z) * CFrame.new(0, 0.3, 0) * CFrame.Angles(rad(75), 0, 0)
 			chips(c, up, 7, 6, 0.9, 40)
-		end)
-	end
-	crack(c, under(c, -0.2, -6), 2.4, 0.7)
-	for i = 1, 3 do
-		later(c, i * 0.03, function()
-			local z = -5.4 - i * 2.1 * far
-			local wide = (1.5 + i * 1.05) * far
-			crack(c, under(c, between(-0.6, 0.6), z), Vector3.new(wide * 0.8, 1, 1.7), 0.7)
-			for side = -1, 1, 2 do
-				local at = under(c, side * wide, z) * CFrame.Angles(0, rad(-side * 38), 0)
-				flags(c, at, 2, 0.6, 1.1 + i * 0.25, 0.25)
-				puffs(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(30), 0, 0), 2, {
-					size = 1.2 + i * 0.15,
-					speed = 18,
-					spread = 24,
-				})
-			end
 		end)
 	end
 end
 
 -- and up: the ground before the shield is lifted with it
 function terran.heave(c: Context)
+	board(c, 27, 34, 28)
+	cut(c, 36, 45, 28)
 	for i = -1, 1 do
 		local at = under(c, i * 1.8, -6.6 + math.abs(i) * 0.7) * CFrame.Angles(rad(14), 0, 0)
-		menhir(c, at, 1.5, 2.6 - math.abs(i) * 0.9 + between(-0.3, 0.3), math.abs(i) * 0.03, 0.28, i + 2)
+		menhir(c, at, 1.5, 2.6 - math.abs(i) * 0.9 + between(-0.3, 0.3), math.abs(i) * 0.03, 0.1, i + 2)
 	end
 	local lift = CFrame.lookAt(spot(c, 0, 0.6, -5.6), spot(c, 0, 5, -7.6))
 	chips(c, lift, 6, 5, 0.6, 28)
@@ -592,16 +652,20 @@ end
 
 ---------------------------------------------------------------- E, Mountain's Oath
 
--- the flat of the sword on the face of the shield
+-- the sword knocks on the face of the shield
 function terran.clang(c: Context)
-	local at = spot(c, -1.1, 0.5, -2.5)
+	cut(c, 8, 14, 13, WIDE - 0.6, 0.2)
+	local at = face(c, 13, 13) + c.cf.LookVector * 0.4
 	flash(c, at, 2.4)
-	grit(c, CFrame.lookAt(at, spot(c, -1.6, 1.8, -5)), 18, 36, 48)
-	puffs(c, CFrame.lookAt(at, spot(c, -1.4, 0.6, -5)), 3, { size = 0.6, speed = 12, spread = 70, life = 0.35 })
+	grit(c, onward(point(c, 10, 13), at), 18, 36, 48)
+	puffs(c, onward(point(c, 10, 13), at), 3, { size = 0.6, speed = 12, spread = 70, life = 0.25 })
 end
 
 -- stones leave the ground round him and hang there for as long as the shield is up
 function terran.vow(c: Context)
+	-- the sword whirled once over his head
+	cut(c, 18, 26, 24, WIDE - 0.4, 0.24)
+	cut(c, 25, 33, 24, WIDE - 0.4, 0.24)
 	local floor = base(c)
 	local n = many(c, 8)
 	for i = 1, n do
@@ -610,17 +674,17 @@ function terran.vow(c: Context)
 		local high = p.CFrame + UP * between(1.4, 3.8)
 		TweenService:Create(
 			p,
-			TweenInfo.new(0.26 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			TweenInfo.new(0.17 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ CFrame = high * CFrame.Angles(between(-0.8, 0.8), between(-1, 1), 0) }
 		):Play()
 		dust(c, a.Position, 1, 0.7, 0.4, 5, 0.45)
-		later(c, 0.265, function()
+		later(c, 0.175, function()
 			if p.Parent then
 				-- and they drop with it
-				Fx.fade(p, 0.14, { CFrame = high - UP * 4 })
+				Fx.fade(p, 0.12, { CFrame = high - UP * 4 })
 			end
 		end)
-		Debris:AddItem(p, 0.6 / c.speed)
+		Debris:AddItem(p, 0.32 / c.speed)
 	end
 	Fx.flare(c.tip(), EDGE, 2.2, 0.2)
 end
@@ -629,10 +693,11 @@ end
 function terran.oath(c: Context)
 	local floor = base(c)
 	local reach = c.move.range * (1 + c.reach)
-	local front = under(c, -1.6, -3.5)
+	board(c, 34, 42, 40, 3)
+	local front = c.cf.Rotation + ground(c, face(c, 40, 40))
 	flash(c, front.Position + UP * 1.4, 4.6)
 	shock(c, c.floor, reach * 0.96, 0.45)
-	crack(c, front, 3.6, 0.9)
+	crack(c, front, 3.6, 0.3)
 	flags(c, front, 7, 2.4, 1.2, 0.35)
 	grit(c, front * CFrame.new(0, 0.3, 0) * CFrame.Angles(rad(65), 0, 0), 16, 44, 60)
 	dust(c, front.Position, 8, 1.6, 2.5, 26)
@@ -644,7 +709,7 @@ function terran.oath(c: Context)
 		local at = ground(c, (turn * CFrame.new(0, 0, -reach * between(0.8, 0.88))).Position)
 		local wait = 0.04 + math.abs(x - 0.5) * 0.2
 		local tall = 3.4 - math.abs(x - 0.5) * 1.8 + between(-0.6, 0.6)
-		menhir(c, turn.Rotation + at, between(1.8, 2.7), tall, wait, 0.5, i)
+		menhir(c, turn.Rotation + at, between(1.8, 2.7), tall, wait, 0.12, i)
 		later(c, wait, function()
 			dust(c, at, 2, 1.1, 1.6, 10, 0.45)
 		end)
@@ -660,7 +725,7 @@ function terran.lift(c: Context)
 		later(c, i * 0.028, function()
 			local a = at * CFrame.new(between(-2.2, 2.2), 0, between(-2.4, 1.2))
 			local p = chunk(between(0.3, 0.75), a * CFrame.Angles(0, between(0, 6), 0), i)
-			Fx.fade(p, 0.42, { CFrame = p.CFrame * CFrame.Angles(1, 1, 0) + UP * between(1.2, 2.8) }, 0.02)
+			Fx.fade(p, 0.26, { CFrame = p.CFrame * CFrame.Angles(1, 1, 0) + UP * between(1.2, 2.8) }, 0.02)
 		end)
 	end
 	puffs(c, at * CFrame.new(0, 0.2, 0) * CFrame.Angles(math.pi / 2, 0, 0), 4, {
@@ -676,7 +741,10 @@ end
 function terran.quake(c: Context)
 	local at = under(c, 1.8, -1.1)
 	local reach = c.move.range * (1 + c.reach)
+	cut(c, 33, 40, 38, WIDE + 0.4, 0.26)
+	board(c, 34, 40, 38)
 	flash(c, at.Position + UP * 0.8, 4.8)
+	flash(c, point(c, 38, 38), 3)
 	shock(c, at.Position, reach * 0.45, 0.28)
 	later(c, 0.07, function()
 		shock(c, c.floor, reach * 0.97, 0.5)
@@ -718,6 +786,7 @@ end
 
 -- and ploughs: a groove follows it and clods jump out, until it leaves the ground
 function terran.furrow(c: Context)
+	cut(c, 22, 31, 25, WIDE, 0.26)
 	local live = true
 	c.cleanup(function()
 		live = false
@@ -735,8 +804,8 @@ function terran.furrow(c: Context)
 				return
 			end
 			local along = CFrame.lookAlong((at + last) / 2, gone)
-			Fx.scorch(along.Position, 1.9, UMBER, 0.9)
-			Fx.crackMark(along, gone.Magnitude * 1.2 + 0.8, 1.6, UMBER, 0.9 / c.speed)
+			Fx.scorch(along.Position, 1.9, UMBER, LAST)
+			Fx.crackMark(along, gone.Magnitude * 1.2 + 0.8, 1.6, UMBER, 0.02)
 			chips(c, CFrame.lookAlong(at, gone) * CFrame.Angles(rad(50), 0, 0), 2, 2.8, 0.55, 32)
 			puffs(c, CFrame.lookAlong(at + UP * 0.3, gone) * CFrame.Angles(rad(40), 0, 0), 2, {
 				size = 0.8,
@@ -754,15 +823,8 @@ function terran.ramparts(c: Context)
 	local floor = base(c)
 	local area = c.move.shape
 	local long = (if area and area.kind == "line" then area.front else c.move.range) * (1 + c.reach)
-	-- upright, round the shoulder that throws it: -88 is where it left the ground, 32 where it stops
-	band(c.cf * CFrame.new(-1, 0.6, -1.2) * CFrame.Angles(0, 0, math.pi / 2), {
-		radius = 4,
-		tall = 2,
-		from = -90,
-		to = 32,
-		draw = 0.03,
-		time = 0.26,
-	})
+	-- the rim torn out up to the sky
+	board(c, 30, 38, 36, 3.2, 0.28)
 	local out = under(c, -1.1, -4.4)
 	flash(c, out.Position + UP * 1.6, 4.8)
 	chips(c, out * CFrame.Angles(rad(66), 0, 0), 7, 6, 0.8, 26)
@@ -790,7 +852,7 @@ function terran.ramparts(c: Context)
 			local tall = 2.8 + i * 0.42 + between(-0.7, 0.7)
 			-- the broad side looks at the road
 			local stands = at * CFrame.Angles(0, rad(90), 0) * CFrame.Angles(rad(side * between(2, 9)), 0, 0)
-			menhir(c, stands, step * between(1, 1.25), tall, wait, 0.75, i + side)
+			menhir(c, stands, step * between(1, 1.25), tall, wait, 0.12, i + side)
 			later(c, wait, function()
 				dust(c, at.Position, 2, 1.5, 2, 13, 0.45)
 			end)
@@ -903,6 +965,12 @@ function terran.grasp(c: Context)
 	end
 end
 
+-- once round as he rips it up
+function terran.wrench(c: Context)
+	cut(c, 66, 72, 66, WIDE, 0.22)
+	cut(c, 71, 78, 66, WIDE + 0.4, 0.26)
+end
+
 function terran.uproot(c: Context)
 	local old = hills[c.char]
 	if old then
@@ -994,6 +1062,7 @@ function terran.uproot(c: Context)
 end
 
 function terran.fall(c: Context)
+	cut(c, 141, 150, 140, WIDE, 0.26)
 	local hill = hills[c.char]
 	if hill then
 		-- he may have turned with it: it comes down where the blow will land
@@ -1014,25 +1083,27 @@ function terran.mountain(c: Context)
 		local model = hill.model:Clone()
 		hill.stop()
 		model.Parent = workspace
-		for i, child in model:GetChildren() do
+		for _, child in model:GetChildren() do
 			if child:IsA("BasePart") then
 				local settled = child.CFrame - UP * 0.6
 				local lean = settled * CFrame.Angles(between(-0.12, 0.12), 0, between(-0.12, 0.12))
-				TweenService:Create(child, TweenInfo.new(0.1 / c.speed), { CFrame = lean }):Play()
-				later(c, 0.42 + i * 0.03, function()
+				TweenService:Create(child, TweenInfo.new(0.05 / c.speed), { CFrame = lean }):Play()
+				later(c, 0.06, function()
 					if child.Parent then
 						TweenService:Create(
 							child,
-							TweenInfo.new(0.55 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+							TweenInfo.new(0.24 / c.speed, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 							{ CFrame = lean - UP * 11 }
 						):Play()
 					end
 				end)
 			end
 		end
-		Debris:AddItem(model, 1.5 / c.speed)
+		Debris:AddItem(model, 0.32 / c.speed)
 	end
 	local at = place.Position
+	cut(c, 151, 158, 156, WIDE + 0.8, 0.3)
+	board(c, 150, 158, 156, 3.4, 0.3)
 	flash(c, at + UP * 2.5, 12)
 	shock(c, at, reach * 0.6, 0.35)
 	later(c, 0.08, function()
@@ -1072,28 +1143,38 @@ end
 
 ---------------------------------------------------------------- the two blows of a jump
 
--- 1: from high on his right down across the front. Nothing but air under it, so the pieces fly on along the cut
+-- 1: once round like a flung stone. The event a few frames before the hit draws the first half of the turn
+function terran.whirl(c: Context)
+	cut(c, 9, 14, 12, WIDE, 0.2)
+end
+
 function terran.air1(c: Context)
-	local at = spot(c, 0.5, 0.4, -6.4)
-	local way = CFrame.lookAt(at, spot(c, -3.2, -1.9, -6))
+	cut(c, 13, 19, 16, WIDE + 0.3, 0.26)
+	local at = point(c, 16, 16)
+	local way = onward(point(c, 15, 16), at)
 	flash(c, at, 3)
 	grit(c, way, 12, 48, 20)
 	chips(c, way, 4, 4.5, 0.5, 24)
-	puffs(c, way, 4, { size = 1, speed = 26, spread = 16, life = 0.42, clear = 0.45 })
+	puffs(c, way, 4, { size = 1, speed = 26, spread = 16, clear = 0.45 })
 end
 
--- 2: the rim of the shield bites into the ground with all of him on it, and the floor breaks up round that place
+-- 2: head over heels with the sword leading the wheel
+function terran.tumble(c: Context)
+	cut(c, 20, 27, 20, WIDE, 0.22)
+end
+
+-- and down behind the shield, the sword slammed beside it
 function terran.air2(c: Context)
-	local at = under(c, -1.4, -3.2)
+	cut(c, 27, 33, 30, WIDE + 0.6, 0.28)
+	board(c, 26, 32, 30)
+	local at = c.cf.Rotation + ground(c, point(c, 31, 30))
 	local reach = c.move.range * (1 + c.reach)
 	flash(c, at.Position + UP * 0.9, 5.6)
-	shock(c, c.floor, reach * 0.96, 0.4)
-	-- the split runs on the way the rim stands, and a short one crosses it
-	crack(c, at * CFrame.Angles(0, rad(-32), 0), Vector3.new(2, 1, 5), 0.9)
-	crack(c, at * CFrame.Angles(0, rad(50), 0), Vector3.new(1.4, 1, 3.2), 0.8)
-	flags(c, at, 7, 2.6, 1.3, 0.35)
+	shock(c, c.floor, reach * 0.96, 0.3)
+	crack(c, at, 4, 0.3)
+	flags(c, at, 7, 2.6, 1.3, 0.1)
 	later(c, 0.06, function()
-		flags(c, base(c) * CFrame.Angles(0, 0.4, 0), 10, reach * 0.62, 1.6, 0.25)
+		flags(c, base(c) * CFrame.Angles(0, 0.4, 0), 10, reach * 0.62, 1.6, 0.1)
 	end)
 	lumps(c, at, 9, 1, 7, 0.85, 4.2)
 	grit(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(65), 0, 0), 18, 50, 60)

@@ -23,18 +23,18 @@ TIP = 5.9 * SCALE
 # the lift this size gets (a giant is not lifted, it is dragged). depth: studs of blade in the body at the blow (half a
 # stud more once he has leaned on it). flat: how far over backwards the slam lays it
 SIZES = {
-    "person": dict(up=26, rise=0.15, heave=1.0, depth=2.7, flat=70),
-    "big": dict(up=36, rise=0.3, heave=0.6, depth=2.4, flat=60),
-    "giant": dict(up=50, rise=0.45, heave=0.2, depth=2.8, flat=14),
+    "person": dict(up=26, rise=0.15, heave=1.0, depth=2.7, flat=30, topple=78, sink=0.4),
+    "big": dict(up=36, rise=0.3, heave=0.6, depth=2.4, flat=26, topple=78, sink=0.4),
+    "giant": dict(up=50, rise=0.45, heave=0.2, depth=2.8, flat=0, topple=44, sink=-0.6),
 }
 # the lens: (from, look) over the sword shoulder, at the blow, and drawn back for the end
 LENS = {
-    "person": dict(open=((8.0, 2.2, 10.5), (-0.5, -0.2, -3.5)), hit=((12.0, -0.6, 0.4), (0, -0.5, -4.8)),
-                   high=((13.5, -1.2, 0.5), (0, 0.6, -4.8)), end=((15.0, 0.4, 4.0), (0, -0.6, -4.5))),
-    "big": dict(open=((8.5, 2.6, 11.0), (-0.5, 0.2, -4.0)), hit=((12.5, -0.7, 0.4), (0, -0.1, -5.4)),
-                high=((14.0, -1.3, 0.5), (0, 1.0, -5.4)), end=((15.5, 0.4, 4.0), (0, -0.2, -5.2))),
-    "giant": dict(open=((10.0, 1.0, 12.0), (-0.5, 1.4, -5.0)), hit=((17.0, -1.4, 1.5), (0, 2.6, -6.2)),
-                  high=((18.0, -1.6, 1.5), (0, 3.0, -6.2)), end=((19.0, -0.6, 4.0), (0, 2.2, -6.0))),
+    "person": dict(open=((13.0, 1.8, 3.0), (-0.3, 0.3, -2.4)), hit=((10.0, -0.7, -0.2), (0, -0.6, -4.8)),
+                   high=((12.0, -1.3, 0.2), (0, 0.6, -4.8)), end=((14.5, 0.8, -1.8), (0, -0.1, -4.2))),
+    "big": dict(open=((14.0, 1.6, 3.0), (-0.3, -0.1, -2.8)), hit=((10.8, -0.8, -0.2), (0, -0.2, -5.4)),
+                high=((14.0, -1.3, 0.5), (0, 1.0, -5.4)), end=((15.0, 0.9, -1.8), (0, 0.1, -4.8))),
+    "giant": dict(open=((17.0, -0.6, 3.5), (-0.3, 1.8, -3.8)), hit=((17.0, -1.4, 1.5), (0, 2.6, -6.2)),
+                  high=((18.0, -1.6, 1.5), (0, 3.0, -6.2)), end=((20.0, -0.6, -0.5), (0, 2.4, -5.8))),
 }
 DASH = dict(right_foot=(0.95, 0.4, 0.55, -20), left_foot=(-0.8, -0.7, 0.75, 0))
 
@@ -173,11 +173,11 @@ def breaking(size):
     })
     c.sweep(rows, edges={k: (0, -1, 0), k + 17: (0, -1, 0), k + 26: (1, 0.1, 0), out: (1, 0.1, 0)}, blows=(k,))
     held_front(c, k + 26)
-    feet(c, k + 34, (0.9, -2.3, 0.7, -25), (-0.75, -2.75, 0, 6), "out")
-    feet(c, k + 40, (1.0, -3.2, 0, -30), (-0.75, -2.9, 0.5, 0), "in")
-    feet(c, out - 4, (1.0, -3.6, 0, -30), (-0.5, -6.0, 2.0, 0), "out")
-    feet(c, out, (1.0, -3.6, 0, -30), (-0.4, -6.5, 2.1, 0), "out")
-    feet(c, out + 3, (1.15, -1.6, 0.6, -50), (-0.8, -4.2, 1.0, 0), "out")
+    feet(c, k + 34, (1.0, 0.7, 0, -48), (-0.8, -2.9, 0.7, 0), "out")
+    feet(c, k + 40, (0.9, -0.8, 0.7, -20), (-0.85, -3.5, 0, 25), "in")
+    feet(c, out - 4, (0.75, -6.0, 2.0, 0), (-0.95, -3.6, 0, 30), "out")
+    feet(c, out, (0.65, -6.75, 2.1, 0), (-0.95, -3.6, 0, 30), "out")
+    feet(c, out + 3, (1.0, -4.2, 1.0, -20), (-0.9, -2.0, 0.6, 20), "out")
     feet(c, cut + 2, (1.15, 0.4, 0, -60), (-0.95, -2.5, 0, 10), "in")
     feet(c, b["free"], (1.15, 0.4, 0, -60), (-0.95, -2.5, 0, 10))
     c.hands(k + 34, False, over=6)
@@ -222,8 +222,8 @@ def killing(size):
     high = dict(yaw=10, lean=-18, side=0, x=0, y=-0.2, z=-1.0, arm=0, lift=22 + 46 * h + up * 0.3, blade=2,
                 tilt=up + 8 + 24 * h, slide=0.65, inn=24)
     # the slam: flat on the floor under a crouch (a giant is only dragged down to its knees)
-    low = dict(yaw=2, lean=40, side=0, x=0.05, y=-1.35 if not giant else -1.1, z=-1.8, arm=-2,
-               lift=8 if not giant else 14, blade=4, tilt=-9 if not giant else up - 26, slide=0.5, inn=10)
+    low = dict(yaw=2, lean=34, side=0, x=0.05, y=-1.3 if not giant else -1.1, z=-1.8, arm=-4,
+               lift=40 if not giant else 22, blade=4, tilt=-15 if not giant else up - 10, slide=0.45, inn=12)
     rows.update({
         k + 26: dict(yaw=12, lean=34, side=0, x=0.05, y=-1.4 + s["rise"], z=-1.75, arm=0, lift=up * 0.8 - 14, blade=4,
                      tilt=up - 3, slide=0.45, inn=8),
@@ -235,8 +235,8 @@ def killing(size):
         118: dict(high, lean=-22, y=-0.15, tilt=high["tilt"] + 4),
         # down in five frames
         123: low,
-        126: dict(low, lean=38, y=low["y"] + 0.18),
-        out: dict(low, lean=47, y=low["y"] - 0.1, z=-1.9),
+        126: dict(low, lean=29, y=low["y"] + 0.18),
+        out: dict(low, lean=39, y=low["y"] - 0.1, z=-1.9),
         # torn out: one arc straight up and back over the shoulder, the point passing high behind him
         out + 3: dict(yaw=-18, lean=6, side=0, x=0.05, y=-0.8, z=-1.0, arm=-20, lift=24, blade=-4, tilt=30, slide=0.6, inn=14),
         cut: dict(yaw=-36, lean=-16, side=0, x=0.1, y=-0.4, z=-0.3, arm=-16, lift=72, blade=-24, tilt=110, slide=0.55, inn=26),
@@ -273,13 +273,14 @@ def killing(size):
     c.held(127, lean=-flat - 2, head=10, chest=4)
     c.held(out, lean=-flat, head=-6)
     # dragged up after the blade, gets as far as its knees, and goes over on to its back for good
-    drop = 0 if giant else 0.0
-    c.freed(out + 5, at=(0, 1.0, 0), lean=-flat * 0.5, head=26, chest=16, home=0.3)
-    c.freed(150, at=(0, drop, 0.4), lean=10, head=-30, chest=-18, home=1)
-    c.freed(157, at=(0, drop, 0.7), lean=-6, roll=6 * h, head=14, chest=6, home=1)
-    c.freed(168, at=(0, 0.5 if not giant else -0.6, 2.4), lean=-84 if not giant else -40, head=-18, chest=-8, home=1)
-    c.freed(171, at=(0, 1.0 if not giant else -0.2, 2.5), lean=-76 if not giant else -35, head=16, home=1)
-    c.freed(b["length"], at=(0, 0.5 if not giant else -0.6, 2.5), lean=-84 if not giant else -40, head=-4, home=1)
+    topple, sink = s["topple"], s["sink"]
+    c.freed(out + 5, at=(0, 1.0, 0), lean=-flat * 0.4, head=26, chest=16, home=0.3)
+    c.freed(150, at=(0, 0, 0.4), lean=8, head=-30, chest=-18, home=1)
+    c.freed(156, at=(0, 0, 0.6), lean=-6, roll=6 * h, head=14, chest=6, home=1)
+    # and goes over on to its back and stays there
+    c.freed(169, at=(0, sink + 1.2, 1.4), lean=-topple, roll=8, head=-30, chest=-12, home=1)
+    c.freed(172, at=(0, sink + 1.65, 1.4), lean=8 - topple, roll=8, head=14, home=1)
+    c.freed(b["length"], at=(0, sink + 1.2, 1.4), lean=-topple, roll=8, head=-20, chest=-8, home=1)
     lens(c, size, ((0, "open", False), (k - 8, "open", False), (k, "hit", True), (k + 36, "hit", False),
                    (108, "high", False), (118, "high", False), (124, "hit", False), (out - 2, "hit", False),
                    (cut + 8, "end", False), (b["length"], "end", False)))

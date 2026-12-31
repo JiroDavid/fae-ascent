@@ -2,11 +2,11 @@
 
 The fan is in the RIGHT fist, the left hand is free. Shut it is a point, open it is a sweep (docs/combat/motion/fan.md).
 
-    break ("Last Verse"): skip in, a whole pirouette, coil with two fingers by the chin, one dead straight thrust with the
-    shut fan, snap it open inside, lift the boss on it, sweep it out upward, turn her back and snap it shut: the click
-    is the second blow.
-    kill ("Curtain Call"): the same thrust and bloom, the open fan is torn out low, thrown round the boss like a saw while
-    she turns below it, caught overhead, shown, and snapped shut: it drops on the click.
+    break ("Last Verse"): skip in, a pirouette, a deep held coil, a four stud lunge with the shut fan, push, twist, snap
+    it open inside, recoil, lift the boss on it, sweep it out, turn her back and snap it shut with the arm thrown out
+    level: the click is the second blow.
+    kill ("Curtain Call"): the same thrust and bloom, the open fan is torn out low, thrown so that it crosses the boss
+    three times while she waits low under it, caught, and snapped shut with her back to it: it falls away from her.
 
     cd art/combat/r6
     /mnt/e/tools/fae-py/bin/python3 -B finish6.py --kit fan [--check | --film DIR]
@@ -28,16 +28,17 @@ TIP = 3.2
 from night_fan import STANCE
 
 # up: how far the fan climbs into the boss (degrees). rise: how high the fist is then. heave: how much of the lift this
-# size gets. ring, high: the way of the thrown fan round the boss
+# size gets. ring: how far out to the sides the thrown fan goes. high: the height it crosses the boss at. eye, gaze: the
+# lens goes up and looks higher by this much
 SIZES = {
-    "person": dict(up=12, rise=0.1, heave=1.0, ring=3.0, deep=1.0, high=1.9),
-    "big": dict(up=28, rise=0.3, heave=0.7, ring=3.9, deep=0.8, high=3.6),
-    "giant": dict(up=44, rise=0.45, heave=0.35, ring=5.2, deep=0.32, high=5.0),
+    "person": dict(up=12, rise=0.0, heave=1.0, ring=3.0, high=0.1, eye=0.0, gaze=0.0, back=1.0, round=(1.0, 0.0)),
+    "big": dict(up=28, rise=0.12, heave=0.7, ring=4.0, high=1.2, eye=1.0, gaze=0.6, back=1.08, round=(0.72, 3.0)),
+    "giant": dict(up=44, rise=0.22, heave=0.4, ring=4.6, high=2.2, eye=3.2, gaze=1.6, back=1.15, round=(0.5, 6.0)),
 }
 
 
 class Fan(Cut):
-    """A Cut whose fan can leave her hand and fly a ring round the boss."""
+    """A Cut whose fan can leave her hand and cross the boss three times."""
     orbit = None
 
     def shape(self, frame, spread):
@@ -52,33 +53,57 @@ class Fan(Cut):
             return self.made
         out = super().frames()
         if self.orbit:
-            a, b, ring, deep, high = self.orbit
+            a, first, b, ring, high, eye = self.orbit
             start, end = out[a]["RW"], out[b]["RW"]
-            middle = (0.2, high, -3.4 - ring * deep)
+            # crosses in front of the boss at first, first + 8 and first + 16, out to a side between them
+            last = first + 16
+            chest = (0.8, -7.6)
+            near = (eye[0] - chest[0], eye[2] - chest[1])
+            long = (near[0] ** 2 + near[1] ** 2) ** 0.5
+            near = (near[0] / long, near[1] / long)
+            across = (near[1], -near[0])
+
+            def path(f):
+                swing = sin(pi * (f - first) / 8)
+                bow = 2.4 - 0.8 * abs(swing)
+                return (chest[0] + near[0] * bow + across[0] * ring * swing, high + 0.35 * abs(swing),
+                        chest[1] + near[1] * bow + across[1] * ring * swing)
             for f in range(a + 1, b):
-                x = (f - a) / (b - a)
-                turn = 2 * pi * x
-                # out to her right, round behind it, home from its left
-                at = (middle[0] + ring * sin(turn), middle[1] + 0.8 * sin(2 * turn), middle[2] + ring * deep * cos(turn))
-                hand = tuple(p + (q - p) * x for p, q in zip(start.p, end.p))
-                w = min(1.0, min(x, 1 - x) / 0.24)
-                w = w * w * (3 - 2 * w)
-                flat = R.ry(-2 * pi * 9 * x) * R.rz(pi / 2)
-                held = start if x < 0.5 else end
-                middle_of_fan = tuple(p + (q - p) * w for p, q in zip(hand, at))
+                if f < first:
+                    x = (f - a) / (first - a)
+                    at, w = path(first), x * x * (3 - 2 * x)
+                    held = start
+                elif f <= last:
+                    at, w, held = path(f), 1.0, start
+                else:
+                    x = (b - f) / (b - last)
+                    at, w = path(last), x * x * (3 - 2 * x)
+                    held = end
+                hand = start.p if f < first else end.p
+                middle = tuple(p + (q - p) * w for p, q in zip(hand, at))
+                # the disc is turned 55 degrees up out of the floor towards the lens, and spins in that plane
+                to = (eye[0] - at[0], eye[2] - at[2])
+                far = (to[0] ** 2 + to[1] ** 2) ** 0.5
+                lie, stand = sin(0.96), cos(0.96)
+                n = (to[0] / far * lie, stand, to[1] / far * lie)
+                u = R.unit(R.cross((0, 1, 0), n))
+                v = R.cross(n, u)
+                turn = 2 * pi * (f - a) / 7
+                z = tuple(p * cos(turn) + q * sin(turn) for p, q in zip(u, v))
+                flat = R.CF((0, 0, 0), n, R.cross(z, n), z)
                 cf = R.from_quat(R.slerp(held.quat(), flat.quat(), w), (0, 0, 0))
                 # it turns round its own middle, not round the grip
-                grip = tuple(p - q * w for p, q in zip(middle_of_fan, cf.turn((0, 0, -1.6))))
+                grip = tuple(p - q * w for p, q in zip(middle, cf.turn((0, 0, -1.6))))
                 out[f]["RW"] = cf.at(grip)
                 out[f]["hold"]["RW"] = "N"
         self.flown = self.made = out
         return out
 
 
-def pose(yaw, lean, y, z, arm, lift, blade, tilt, larm=None, llift=None, x=0.0, slide=0.2, side=0, inn=0):
+def pose(yaw, lean, y, z, arm, lift, blade, tilt, larm=None, llift=None, x=0.0, slide=0.15, side=0, inn=0):
     row = dict(yaw=yaw, lean=lean, side=side, x=x, y=y, z=z, arm=arm, lift=lift, blade=blade, tilt=tilt, slide=slide, inn=inn)
     if larm is not None:
-        row.update(larm=larm, llift=llift, lblade=yaw + larm, ltilt=llift, lslide=0.15)
+        row.update(larm=larm, llift=llift, lblade=yaw + larm, ltilt=llift, lslide=0.1)
     return row
 
 
@@ -86,138 +111,172 @@ def feet(c, frame, right, left, ease=None):
     c.key(frame, ease, right_foot=right, left_foot=left)
 
 
-def drive(c, s, spin=True):
-    """To the blow and into the bloom: the skip, the pirouette, the coil, the thrust, snap."""
+def drive(c, s):
+    """To the blow and into the bloom: the skip, the pirouette, the coil, the lunge, push, twist, snap."""
     up, rise, k = s["up"], s["rise"], c.beats["contact"]
     open_at = k + 20
+    deep = pose(-66, 18, -1.0 + rise, 1.5, -88, -14, -170, -6, 66, 6, slide=0.2)
     rows = {
         0: {},
-        6: pose(-44, 16, -0.55, -0.1, -40, -25, -135, 4, 80, -15, slide=0.3),
-        11: pose(-30, 8, -0.3, -0.1, -20, -5, -60, 8, 85, 0, slide=0.4),
-        k - 10: pose(-34, 6, -0.85, 0.2, -38, -20, -20, up * 0.5, 45, -20),
-        # coil: the fan drawn back past the hip, two fingers of the other hand by the chin
-        k - 5: pose(-64, 0, -1.1, 0.7, -52, -32, -4, up, 30, 8, x=0.22, slide=-0.2),
-        k - 2: pose(-22, 10, -1.12, -0.4, -30, -22, 0, up, 70, 8, slide=0.2),
-        # one line from the back hand through the shoulders to the end of the fan
-        k: pose(58, 24, -1.12 + rise, -1.6, -58, -4 + up * 0.8, 0, up, 124, 16, x=-0.08, slide=0.7, inn=6),
-        k + 8: pose(63, 29, -1.2 + rise, -1.8, -62, -6 + up * 0.8, 0, up, 122, 22, x=-0.1, slide=0.7, inn=6),
-        open_at - 4: pose(66, 31, -1.28 + rise, -1.85, -65, -8 + up * 0.8, 1, up - 2, 118, 26, x=-0.12, slide=0.7, inn=6),
-        # the wrist rolls, the fan bursts open inside and she is pushed half a step off it
-        open_at + 3: pose(44, 17, -1.15 + rise, -1.5, -40, -4 + up * 0.8, -3, up + 4, 100, 30, slide=0.45),
+        6: pose(-40, 12, -0.5, 0.3, -40, -25, -135, 4, 80, -15),
+        # coil, held: her back half turned, the fan far behind the hip, the free hand at the boss
+        k - 15: pose(-60, 16, -0.95 + rise, 1.3, -85, -18, -165, -8, 62, 4, slide=0.2),
+        k - 9: deep,
+        k - 4: deep,
+        k - 2: pose(-16, 22, -0.9 + rise, -0.7, -55, -14, -40, up * 0.6, 90, 4),
+        # one line from the back foot through hip and shoulder to the end of the fan, the chest turned to the lens
+        k: pose(32, 22, -0.55 + rise, -2.4, -32, -5 + up * 0.8, 0, up, 132, 6, x=-0.1, inn=4),
+        k + 2: pose(32, 24, -0.57 + rise, -2.5, -32, -5 + up * 0.8, 0, up, 130, 10, x=-0.1, inn=4),
+        # the shoulder goes into it, the hips sink
+        k + 10: pose(46, 28, -0.7 + rise, -3.05, -46, -9 + up * 0.8, 0, up, 122, 20, x=-0.1, slide=0.25, inn=6),
+        k + 14: pose(40, 28, -0.72 + rise, -3.1, -40, -9 + up * 0.8, 2, up - 6, 118, 24, x=-0.1, slide=0.25, inn=6),
+        open_at - 1: pose(38, 26, -0.72 + rise, -3.1, -38, -9 + up * 0.8, 1, up - 4, 116, 26, x=-0.1, slide=0.25, inn=6),
+        # the fan bursts open and she is thrown back off it
+        open_at + 3: pose(6, -4, -0.55 + rise, -2.0, -8, up * 0.8, -3, up + 8, 100, 40, slide=0.25),
     }
     feet(c, 0, STANCE["right_foot"], STANCE["left_foot"])
-    feet(c, 7, (0.65, 0.2, 0.7, -20), (-0.55, -0.5, 1.5, 0), "out")
     c.key(0, gaze=1, head=STANCE["head"])
-    if spin:
-        # the pirouette: a whole turn to the right, one knee up, the fan held out
-        c.spin(13, 27, turns=-1, arm=-75, lift=4, air=0.6, feet=((0.4, 0.1, 1.05, 0), (-0.55, 0.1, 2.1, 0)),
-               land=((0.95, 0.65, 0, -50), (-0.6, -1.0, 0, 0)))
-    feet(c, k - 3, (0.95, 0.8, 0, -50), (-0.6, -1.2, 0, 0))
-    feet(c, k - 1, (0.95, 0.85, 0, -45), (-0.5, -2.3, 0.6, 0), "out")
-    feet(c, k + 1, (1.0, 0.9, 0, -20), (-0.4, -2.9, 0, 18), "in")
-    feet(c, open_at, (1.0, 0.9, 0, -20), (-0.4, -2.9, 0, 18))
-    # she lands with it open and snaps it shut into the pirouette
+    feet(c, 3, (0.7, 0.4, 0, -40), (-0.5, -0.75, 0, 10))
+    # the pirouette: a whole turn to the right, one knee up, the fan held out
+    c.spin(k - 29, k - 19, turns=-1, arm=-75, lift=4, air=0.6, feet=((0.7, 0.9, 1.05, 0), (-0.55, 0.1, 2.1, 0)),
+           land=((0.95, 1.6, 0.45, -60), (-0.6, -0.1, 0.45, -10)))
+    feet(c, k - 11, (0.95, 1.6, 0, -60), (-0.6, -0.1, 0, -10))
+    feet(c, k - 4, (0.95, 1.6, 0, -60), (-0.6, -0.1, 0, -10))
+    # four studs in four frames, both boots off the floor on the way
+    feet(c, k - 3, (0.95, 1.9, 0.6, -40), (-0.55, -1.0, 0.8, 0), "out")
+    feet(c, k - 1, (0.9, 0.3, 0.6, -30), (-0.45, -3.3, 0.6, 8))
+    feet(c, k, (0.9, -1.35, 0, -30), (-0.45, -3.6, 0, 10), "in")
+    feet(c, k + 2, (0.9, -1.35, 0, -30), (-0.45, -3.6, 0, 10))
+    feet(c, k + 6, (0.9, -1.8, 0.45, -30), (-0.45, -3.95, 0.45, 10))
+    feet(c, k + 10, (0.9, -2.1, 0, -30), (-0.45, -4.2, 0, 10))
+    feet(c, open_at - 1, (0.9, -2.1, 0, -30), (-0.45, -4.2, 0, 10))
+    feet(c, open_at + 2, (0.9, -1.2, 0.6, -30), (-0.45, -3.4, 0.6, 10), "out")
+    feet(c, open_at + 5, (0.9, -0.9, 0, -30), (-0.45, -3.2, 0, 10))
     c.shape(0, True)
     c.shape(c.beats["meet"], False)
     c.shape(open_at, True)
     c.event(2, "dash")
-    c.event(k - 8, "plant")
+    c.event(k - 14, "plant")
     c.event(k, "step")
     c.event(k, "contact")
-    c.event(k + 10, "sink")
+    c.event(k + 4, "sink")
+    c.event(k + 14, "twist")
     c.event(open_at, "bloom")
-    c.event(open_at, "twist")
     return rows
 
 
-def camera(c, *more):
-    """Low and from her fan side. One cut, at the blow. more: (frame, from, look)."""
-    b = c.beats
-    c.lens(0, (11.0, -0.9, 2.4), (0, 0.0, -3.6))
-    c.lens(b["contact"] - 1, (9.4, -1.3, 0.8), (0, -0.3, -3.8))
-    c.lens(b["contact"], (8.0, -1.6, -0.8), (0, -0.3, -4.2), cut=True)
+def lift_of(s):
+    """Both arms up and on her toes, the boss off the floor on the open fan."""
+    up, h = s["up"], s["heave"]
+    return pose(0, -10, -0.1, -2.4, -4, 36 * h + up * 0.6, 0, up * 0.6 + 30 * h, 24, 68, slide=0.25, inn=6)
+
+
+def lens(c, s, f, at, look, cut=False):
+    """A shot written for a person sized boss, raised and drawn back for the larger ones."""
+    if c.beats["contact"] <= f <= c.beats["hold"] + 4:
+        at = (at[0] * s["round"][0], at[1], at[2] + s["round"][1])
+    far = tuple(look[i] + (at[i] - look[i]) * s["back"] for i in range(3))
+    c.lens(f, (far[0], far[1] + s["eye"], far[2]), (look[0], look[1] + s["gaze"], look[2]), cut=cut)
+
+
+def camera(c, s, *more):
+    """Low, behind her fan shoulder. One cut, at the blow, to her side and ahead of her. more: (frame, from, look)."""
+    k = c.beats["contact"]
+    lens(c, s, 0, (9.4, -0.7, 5.8), (0, -0.5, -2.8))
+    lens(c, s, k - 16, (10.4, -1.3, 1.4), (0, -0.6, -0.8))
+    lens(c, s, k - 1, (9.8, -1.3, 0.0), (0, -0.6, -2.4))
+    lens(c, s, k, (9.0, -1.4, -4.2), (0, -0.4, -5.4), cut=True)
     for f, at, look in more:
-        c.lens(f, at, look)
-    c.lens(b["length"], (11.0, -0.4, 2.8), (0, -0.4, -3.4))
+        lens(c, s, f, at, look)
 
 
-def settle(c, last):
-    """Back into the stance, the turns given up the way she was going."""
+def settle(c, last, turns):
+    """Back into the stance."""
     n = c.beats["length"]
     c.mark("recover", last)
-    c.guard(n, "inout", turns=-1)
+    c.guard(n, "inout", turns=turns)
     r, l = STANCE["right_foot"], STANCE["left_foot"]
-    feet(c, n - 4, (*r[:3], r[3] - 360, *r[4:]), (*l[:3], l[3] - 360, *l[4:]), "inout")
+    feet(c, last + 2, (-1.0, -0.7, 0.6, -200), (1.0, -1.1, 0.6, -165), "out")
+    feet(c, last + 5, (-0.6, -0.4, 1.1, -200), (0.2, -1.0, 1.1, -170))
+    feet(c, last + 9, (0.3, 0.2, 0.9, -200), (-0.9, -1.0, 0.7, -170), "inout")
+    feet(c, n - 4, r, l, "inout")
     c.key(n, gaze=1, head=STANCE["head"])
+
+
+def stuck(c, s):
+    """The boss from the blow to the bloom, the same in both."""
+    h, k = s["heave"], c.beats["contact"]
+    c.depth = [(k, 1.1), (k + 2, 1.15), (k + 10, 1.75), (k + 14, 1.8), (k + 20, 1.7), (k + 23, 1.0), (k + 30, 1.0),
+               (k + 44, 0.9)]
+    c.held(k, lean=0)
+    # it jerks, head thrown back, then folds over the push
+    c.held(k + 3, lean=-8, head=36, chest=16)
+    c.held(k + 8, lean=-2, head=24, chest=12)
+    c.held(k + 13, lean=9, head=-18, chest=-8)
+    c.held(k + 16, lean=6, head=14, chest=6, roll=8, yaw=6)
+    c.held(k + 20, lean=9, head=-8, chest=-4)
+    c.held(k + 23, lean=-12 * h, head=36, chest=18, roll=5 * h)
+    c.held(k + 30, lean=8, head=-16, chest=-8)
+    # lifted: the arch is in the chest and head, the body stays nearly upright so its legs do not swing over her
+    c.held(k + 44, lean=-9 * h, head=38, chest=22, yaw=-6 * h)
 
 
 def breaking(size):
     s = SIZES[size]
     up, h, rise = s["up"], s["heave"], s["rise"]
     c = Fan("fan", "break", size, "fan", STANCE, TIP,
-            dict(meet=12, contact=38, hold=92, cut=116, free=126, length=150))
+            dict(meet=12, contact=38, hold=92, cut=116, free=130, length=150))
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
     c.guard(0)
     rows = drive(c, s)
     rows.update({
-        # down into the knees under it
-        k + 32: pose(20, 16, -1.5 + rise, -1.75, -16, -30 + up * 0.8, -4, up - 6, 75, -10, slide=0.4),
-        # and up: on one leg, both arms climbing, the boss riding the open fan
-        out - 8: pose(12, -6, -0.3, -2.1, -8, 16 * h + up * 0.7, 0, up + 9 * h, 140, 42, slide=0.7, inn=8),
-        out - 2: pose(8, -8, -0.22, -2.1, -6, 19 * h + up * 0.7, 0, up + 11 * h, 146, 48, slide=0.7, inn=8),
-        out: pose(4, -8, -0.25, -2.0, -6, 19 * h + up * 0.7, 0, up + 11 * h, 146, 46, slide=0.7, inn=8),
+        k + 30: pose(14, 16, -0.95 + rise, -2.2, -14, -22 + up * 0.8, -4, up - 6, 75, -10, slide=0.25),
+        k + 46: lift_of(s),
+        out: lift_of(s),
         # swept out and up, and the turn carries her round
-        out + 4: pose(-48, -6, -0.5, -1.0, -8, 62, -14, 84, 110, 10, slide=0.65),
-        out + 10: pose(-150, 6, -0.75, -0.85, -40, 28, -176, 34, 60, -30, slide=0.6),
-        # her back to it, the open fan up beside her face, the other hand on her hip
-        cut - 8: pose(-196, -5, -0.42, -0.75, -46, 34, -214, 74, 112, -52, slide=0.35, side=5),
-        cut - 3: pose(-200, -7, -0.34, -0.75, -50, 40, -222, 80, 112, -52, slide=0.35, side=6),
-        # click
-        cut: pose(-192, 6, -0.66, -0.75, -28, 16, -196, 58, 108, -56, slide=0.3, side=-3),
-        b["free"]: pose(-196, 5, -0.62, -0.75, -30, 18, -200, 60, 108, -56, slide=0.3, side=-3),
+        out + 4: pose(-52, -4, -0.45, -1.7, -20, 40, -74, 40, 100, 10),
+        out + 10: pose(-140, 6, -0.8, -1.1, -66, 14, -200, 10, 60, -30),
+        # back to it, the fan arm thrown straight out level to the side, the other hand on her hip
+        cut - 7: pose(-150, 2, -0.8, -0.9, -90, 6, -238, 8, 44, -55, slide=0.2),
+        cut: pose(-152, 6, -0.92, -0.9, -90, 0, -242, 0, 44, -55, slide=0.25),
+        b["free"]: pose(-153, 7, -0.98, -0.9, -90, 0, -243, 0, 44, -55, slide=0.25),
     })
-    c.sweep(rows, edges={k: (1, 0, 0), k + 16: (1, 0, 0), k + 23: (0, 1, 0), out: (0, 1, 0), cut: (0, -1, 0)},
-            blows=(k,))
-    feet(c, k + 30, (1.05, 0.8, 0, -30), (-0.45, -2.6, 0, 14))
-    feet(c, out - 8, (0.85, -0.9, 0, -30), (-0.5, -3.0, 1.7, 0), "out")
-    feet(c, out, (0.85, -0.9, 0, -30), (-0.5, -3.0, 1.7, 0))
-    feet(c, out + 5, (0.7, -0.6, 0.6, -100), (-0.5, -1.8, 0.8, -110))
-    feet(c, out + 12, (0.55, -1.3, 0, -200), (-0.75, -0.6, 0.8, -190))
-    feet(c, cut - 8, (0.55, -1.3, 0, -200), (-0.4, -0.55, 0.45, -215))
-    feet(c, b["free"], (0.55, -1.3, 0, -200), (-0.4, -0.55, 0.45, -215))
+    c.sweep(rows, edges={k: (1, 0, 0), k + 12: (1, 0, 0), k + 15: (0.3, 1, 0), k + 23: (0, 1, 0), out: (0, 1, 0),
+                         cut: (0, 1, 0)}, blows=(k,))
+    feet(c, k + 30, (0.9, -0.9, 0, -30), (-0.45, -3.2, 0, 10))
+    feet(c, k + 34, (0.8, -1.2, 0.5, -30), (-0.45, -3.2, 0.4, 10))
+    feet(c, k + 40, (0.7, -1.8, 0, -30), (-0.45, -3.1, 0, 10))
+    feet(c, out, (0.7, -1.8, 0, -30), (-0.45, -3.1, 0, 10))
+    feet(c, out + 4, (0.5, -1.0, 0.7, -100), (-0.6, -2.2, 0.6, -90))
+    feet(c, out + 9, (-0.6, -0.7, 0.7, -170), (0.6, -1.6, 0.7, -150))
+    feet(c, out + 14, (-1.1, -0.6, 0, -200), (1.0, -1.1, 0, -165))
+    feet(c, b["free"], (-1.1, -0.6, 0, -200), (1.0, -1.1, 0, -165))
     # she does not look: chin down, the face a little away
     c.key(out, gaze=1, head=(0, 0, 0))
-    c.key(cut - 6, "inout", gaze=0.55, head=(6, 0, -8))
-    c.key(cut - 2, gaze=0.3, head=(-4, 16, -10))
-    c.key(cut + 2, "out", gaze=0.7, head=(14, -22, 6))
-    c.key(b["free"], gaze=0.7, head=(12, -20, 6))
+    c.key(cut - 6, "inout", gaze=0.3, head=(-4, -10, -6))
+    c.key(cut, gaze=0.2, head=(-10, 0, 0))
+    c.key(cut + 3, "out", gaze=0.3, head=(6, -6, 6))
+    c.key(b["free"], gaze=0.3, head=(6, -6, 6))
     c.shape(cut, False)
-    c.shape(b["length"] - 8, True)
-    settle(c, b["free"])
+    c.shape(b["length"] - 6, True)
+    settle(c, b["free"], 0)
 
-    c.depth = [(k, 1.1), (k + 8, 1.4), (k + 16, 1.9), (k + 24, 0.9), (k + 32, 0.9), (out - 8, 1.0), (out, 1.0)]
-    c.held(k, lean=0)
-    c.held(k + 3, lean=11, head=-16, chest=9)
-    c.held(k + 10, lean=7, head=-6, chest=7)
-    c.held(k + 18, lean=3, head=10, chest=8)
-    # the bloom goes off inside it
-    c.held(k + 23, lean=-12 * h, head=30, chest=16, roll=5 * h)
-    c.held(k + 32, lean=8, head=-20, chest=-8)
-    c.held(out - 8, lean=-10 * h, head=30, chest=14, yaw=-6 * h)
-    c.held(out, lean=-11 * h, head=34, chest=16, yaw=-8 * h)
-    # thrown up off the sweep, hangs while she turns away, and the click drops it
-    c.freed(out + 6, at=(0, 1.5 * h, 0.9 * h), lean=-24 * h, yaw=14 * h, roll=8 * h, head=28, chest=16)
-    c.freed(cut - 4, at=(0, 1.9 * h, 1.5 * h), lean=-30 * h, yaw=22 * h, roll=10 * h, head=36, chest=18)
-    c.freed(cut, at=(0, 1.9 * h, 1.5 * h), lean=-30 * h, yaw=22 * h, roll=10 * h, head=36, chest=18)
-    c.freed(cut + 4, at=(0, 0.6 * h, 1.6 * h), lean=18, yaw=10 * h, head=-38, chest=-22, home=0.4)
-    c.freed(cut + 9, at=(0, -0.6, 1.6 * h), lean=26, head=-30, chest=-18, home=0.8)
-    c.freed(cut + 14, at=(0, -0.1, 1.6 * h), lean=16, head=-14, chest=-8, home=1)
-    c.freed(cut + 24, at=(0, -0.3, 1.5 * h), lean=20, head=-24, chest=-12, home=1)
-    c.freed(b["length"], at=(0, 0, 1.0 * h), lean=8, head=-10, home=1)
-    camera(c, (k + 22, (7.4, -1.6, -1.4), (0, -0.1, -4.4)), (out - 8, (8.8, -2.1, -1.0), (0, 0.9, -4.2)),
-           (out + 12, (10.2, -1.4, -0.4), (0, 0.6, -3.6)), (cut - 1, (9.0, -1.2, 1.8), (0, 0.4, -3.0)))
-    for f, what in ((out - 14, "haul"), (out, "rip"), (cut, "click"), (cut + 9, "stagger")):
+    stuck(c, s)
+    c.held(out, lean=-10 * h, head=40, chest=22, yaw=-8 * h)
+    # whipped round the way the fan leaves, still turning as it falls, and the click buckles it: down and away from her
+    c.freed(out + 6, at=(-0.7 * h, 1.7 * h, 1.0 * h), lean=-12 * h, yaw=-48, roll=-8 * h, head=30, chest=16)
+    c.freed(out + 14, at=(-0.9 * h, 1.5 * h, 1.5 * h), lean=-18 * h, yaw=-74, roll=-10 * h, head=34, chest=18)
+    c.freed(cut - 2, at=(-1.0 * h, 0.5 * h, 1.8 * h), lean=-22 * h, yaw=-98, roll=-6 * h, head=20, chest=10)
+    c.freed(cut + 2, at=(-1.0 * h, -0.4, 1.9 * h), lean=10, yaw=-108, head=-38, chest=-22, home=0.2)
+    c.freed(cut + 14, at=(-0.6 * h, -0.5, 2.2 * h), lean=-58, yaw=-112, roll=8, head=20, chest=12, home=0.25)
+    c.freed(cut + 18, at=(-0.6 * h, -0.2, 2.2 * h), lean=-50, yaw=-112, roll=8, head=-6, home=0.25)
+    c.freed(cut + 22, at=(-0.6 * h, -0.5, 2.2 * h), lean=-58, yaw=-112, roll=8, head=14, chest=6, home=0.25)
+    c.freed(b["length"], at=(-0.6 * h, -0.5, 2.2 * h), lean=-56, yaw=-112, roll=8, head=8, home=0.25)
+    camera(c, s, (k + 20, (8.8, -1.6, -4.6), (0, -0.3, -5.6)), (out - 8, (9.8, -2.0, -1.2), (0, 0.5, -4.7)),
+           (out + 12, (9.0, -1.0, 1.6), (0, 0.1, -4.2)), (cut - 6, (7.4, -0.9, 4.0), (-0.3, -0.5, -3.8)),
+           (b["free"], (7.2, -1.1, 3.8), (-0.3, -0.6, -3.8)), (b["length"], (10.6, -0.3, 6.6), (0, -0.6, -3.0)))
+    for f, what in ((out - 14, "haul"), (out, "rip"), (cut, "click"), (cut + 12, "stagger")):
         c.event(f, what)
     c.events.sort()
     return c
@@ -227,89 +286,83 @@ def killing(size):
     s = SIZES[size]
     up, h, rise = s["up"], s["heave"], s["rise"]
     c = Fan("fan", "kill", size, "fan", STANCE, TIP,
-            dict(meet=12, contact=40, hold=84, cut=150, free=168, length=192))
+            dict(meet=12, contact=40, hold=84, cut=150, free=172, length=192))
     b = c.beats
     k, out, cut = b["contact"], b["hold"], b["cut"]
-    throw, catch = 100, 136
+    throw, first, catch = 103, 111, 136
     c.guard(0)
     rows = drive(c, s)
+    low = pose(-68, 6, -0.9, -1.9, -92, 6, -160, 12, 92, 6, slide=0.2)
     rows.update({
-        k + 32: pose(30, 18, -1.45 + rise, -1.5, -26, -24 + up * 0.8, -2, up - 3, 90, 4, slide=0.5),
-        out - 4: pose(16, 4, -0.8, -1.5, -14, up * 0.8 + 6 * h, 0, up + 10 * h, 120, 30, slide=0.6),
-        out: pose(10, 2, -0.7, -1.5, -10, up * 0.8 + 6 * h, 0, up + 11 * h, 124, 32, slide=0.6),
+        k + 30: pose(16, 16, -0.95 + rise, -2.2, -16, -20 + up * 0.8, -3, up - 4, 80, -6, slide=0.25),
+        out: lift_of(s),
         # torn out low and behind her: the wind up of the throw
-        out + 5: pose(-52, 14, -1.15, -0.8, -48, -30, -150, -8, 45, 0, slide=0.5),
-        throw - 6: pose(-84, 10, -1.3, -0.4, -72, -20, -196, 0, 25, 6, slide=0.5),
+        out + 7: pose(-60, 14, -1.0, -1.7, -68, -18, -160, -6, 50, 0),
+        throw - 4: pose(-80, 12, -1.0, -1.5, -82, -12, -190, 2, 34, 6),
         # the throw: the whole arm along the line it leaves on
-        throw: pose(34, 18, -0.95, -1.2, -52, 6, -14, 8, 128, 0, slide=0.7),
-        throw + 8: pose(52, 14, -0.9, -1.2, -44, 10, 6, 12, 110, 8, slide=0.55),
-        # she turns under it, arms wide
-        throw + 24: pose(-20, -4, -0.6, -1.0, -76, 10, -96, 12, 96, 14, slide=0.5),
-        # the arm goes up for it and waits
-        catch - 4: pose(-4, -10, -0.34, -0.9, -12, 62, -6, 70, 134, -24, slide=0.65, inn=8),
-        catch: pose(-8, -6, -0.55, -0.85, -12, 52, -10, 62, 130, -30, slide=0.55, inn=8),
-        # shows it open to the boss, then turns the face away
-        catch + 7: pose(-30, 4, -0.5, -0.9, 8, 14, -24, 46, 112, -44, slide=0.55),
-        cut - 3: pose(-52, -4, -0.4, -0.85, 22, 24, -40, 70, 118, -48, slide=0.45, side=5),
-        cut: pose(-42, 10, -0.95, -0.85, 2, -2, -30, 46, 136, 6, slide=0.6, side=-4),
-        b["free"]: pose(-54, 13, -1.08, -0.85, 8, -6, -40, 52, 138, 14, slide=0.6, side=-4),
+        throw: pose(30, 18, -0.9, -2.0, -32, 8, -2, 12, 126, 0, slide=0.25),
+        # low under it, arms wide
+        first: low,
+        catch - 8: low,
+        # the arm goes up for it
+        catch - 3: pose(-6, -6, -0.7, -1.7, -18, 46, -12, 60, 118, -20, slide=0.25, inn=8),
+        catch: pose(-8, -4, -0.85, -1.6, -14, 40, -16, 52, 112, -26, slide=0.25, inn=8),
+        # turns her back on it
+        cut - 5: pose(-150, 2, -0.85, -1.0, -90, 6, -238, 8, 44, -55, slide=0.2),
+        cut: pose(-152, 8, -1.02, -1.0, -90, -2, -242, -2, 44, -55, slide=0.25),
+        b["free"]: pose(-154, 10, -1.08, -1.0, -90, -2, -244, -2, 44, -55, slide=0.25),
     })
-    # the second turn, while the fan is away
-    c.spin(throw + 12, catch - 14, turns=1, arm=-80, lift=8, air=0.7, feet=((0.4, 0.1, 1.05, 0), (-0.55, 0.1, 2.1, 0)),
-           land=((0.95, -0.2, 0, -35), (-0.7, -2.2, 0, 6)))
-    c.sweep(rows, edges={k: (1, 0, 0), k + 16: (1, 0, 0), k + 23: (0, 1, 0), out: (0, 1, 0), catch: (0, -1, 0)},
-            blows=(k,))
-    feet(c, k + 32, (1.05, 0.8, 0, -35), (-0.45, -2.8, 0, 16))
-    feet(c, out, (1.0, 0.6, 0, -35), (-0.5, -2.6, 0, 16))
-    feet(c, out + 4, (1.0, 0.6, 0, -40), (-0.7, -1.9, 0.6, 0), "out")
-    feet(c, out + 8, (1.0, 0.6, 0, -45), (-0.8, -1.3, 0, 6), "in")
-    feet(c, throw - 6, (1.0, 0.6, 0, -45), (-0.8, -1.3, 0, 6))
-    feet(c, throw - 3, (0.95, 0.3, 0, -30), (-0.6, -2.0, 0.7, 0), "out")
-    feet(c, throw, (0.95, 0.3, 0, -20), (-0.55, -2.4, 0, 14), "in")
-    feet(c, throw + 8, (0.95, 0.3, 0, -20), (-0.55, -2.4, 0, 14))
-    feet(c, catch - 4, (0.95, -0.2, 0, -35), (-0.7, -2.2, 0, 6))
-    feet(c, cut - 6, (0.95, -0.2, 0, -35), (-0.7, -2.2, 0, 6))
-    feet(c, cut - 3, (0.95, -0.2, 0, -35), (-0.5, -1.4, 0.9, -10), "out")
-    feet(c, cut, (0.95, -0.2, 0, -35), (-0.7, -2.4, 0, 0), "in")
-    feet(c, b["free"], (0.95, -0.2, 0, -35), (-0.7, -2.4, 0, 0))
+    c.sweep(rows, edges={k: (1, 0, 0), k + 12: (1, 0, 0), k + 15: (0.3, 1, 0), k + 23: (0, 1, 0), out: (0, 1, 0),
+                         catch: (0, -1, 0)}, blows=(k,))
+    feet(c, k + 30, (0.9, -0.9, 0, -30), (-0.45, -3.2, 0, 10))
+    feet(c, out, (0.9, -0.9, 0, -30), (-0.45, -3.1, 0, 10))
+    feet(c, out + 4, (1.0, -0.4, 0.5, -40), (-0.7, -2.8, 0.6, 0))
+    feet(c, out + 8, (1.0, -0.2, 0, -50), (-0.8, -2.6, 0, 6))
+    feet(c, throw - 4, (1.0, -0.2, 0, -50), (-0.8, -2.6, 0, 6))
+    feet(c, throw - 2, (1.0, -0.6, 0.6, -30), (-0.7, -3.0, 0.5, 8))
+    feet(c, throw, (1.0, -0.8, 0, -20), (-0.6, -3.3, 0, 12), "in")
+    feet(c, throw + 2, (1.0, -0.8, 0, -20), (-0.6, -3.3, 0, 12))
+    feet(c, first - 3, (1.3, -1.2, 0.6, -40), (-1.2, -2.5, 0.6, 20))
+    feet(c, first, (1.4, -1.4, 0, -40), (-1.3, -2.4, 0, 20))
+    feet(c, catch, (1.4, -1.4, 0, -40), (-1.3, -2.4, 0, 20))
+    feet(c, catch + 4, (0.2, -1.6, 0.8, -110), (-1.0, -1.4, 0.5, -100))
+    feet(c, cut - 7, (-1.15, -0.75, 0.5, -200), (1.1, -1.3, 0.4, -165))
+    feet(c, cut - 5, (-1.2, -0.7, 0, -200), (1.1, -1.3, 0, -165))
+    feet(c, b["free"], (-1.2, -0.7, 0, -200), (1.1, -1.3, 0, -165))
     c.key(catch, gaze=1, head=(-10, 0, 0))
-    c.key(catch + 7, "inout", gaze=1, head=(0, 0, 0))
-    c.key(cut - 3, "inout", gaze=0.3, head=(-6, -26, -10))
-    c.key(cut + 3, "out", gaze=0.5, head=(12, -30, 6))
-    c.key(b["free"], gaze=0.5, head=(10, -28, 6))
+    c.key(cut - 6, "inout", gaze=0.3, head=(-6, -10, -6))
+    c.key(cut, gaze=0.2, head=(-10, 0, 0))
+    c.key(cut + 3, "out", gaze=0.25, head=(4, -6, 6))
+    c.key(b["free"], gaze=0.25, head=(4, -6, 6))
     c.shape(cut, False)
-    c.shape(b["length"] - 8, True)
-    c.orbit = (throw, catch, s["ring"], s["deep"], s["high"])
-    settle(c, b["free"])
+    c.shape(b["length"] - 6, True)
+    # the lens of the passes, which the disc is turned to
+    c.orbit = (throw, first, catch, s["ring"], s["high"], (9.6, -0.8 + s["eye"], -0.6))
+    settle(c, b["free"], 0)
 
-    c.depth = [(k, 1.1), (k + 8, 1.4), (k + 16, 1.9), (k + 24, 0.9), (k + 32, 1.2), (out - 4, 1.0), (out, 1.0)]
-    c.held(k, lean=0)
-    c.held(k + 3, lean=11, head=-16, chest=9)
-    c.held(k + 10, lean=7, head=-6, chest=7)
-    c.held(k + 18, lean=3, head=10, chest=8)
-    c.held(k + 23, lean=-14 * h, head=32, chest=16, roll=6 * h)
-    c.held(k + 32, lean=8, head=-22, chest=-10)
-    c.held(out, lean=-14 * h, head=26, chest=14)
-    # torn open: it sags back, the fan goes round it and its head goes after the sound, and it cannot close its guard
-    c.freed(out + 6, at=(0, 0.3 * h, 0.9 * h), lean=-16 * h, roll=8 * h, head=24, chest=14)
-    c.freed(throw, at=(0, 0, 1.0 * h), lean=12 * h, head=-20, chest=-10)
-    c.freed(throw + 9, at=(-0.3, 0.1, 1.0 * h), lean=4, yaw=24 * h, roll=-9 * h, head=10, chest=12)
-    c.freed(throw + 19, at=(0, 0.5 * h, 1.1 * h), lean=-18 * h, roll=4 * h, head=36, chest=16)
-    c.freed(throw + 29, at=(0.3, 0.1, 1.1 * h), lean=2, yaw=-24 * h, roll=10 * h, head=6, chest=-8)
-    c.freed(catch + 6, at=(0, 0, 1.1 * h), lean=10, head=-18, chest=-8, home=0.3)
-    c.freed(cut, at=(0, 0.25, 1.1 * h), lean=-6 * h, head=16, chest=10, home=0.3)
-    # the click: everything it was cut with opens at once, and the knees give
-    c.freed(cut + 3, at=(0, 0.7 * h, 1.3 * h), lean=-22 * h, head=34, chest=18, home=0.4)
-    c.freed(cut + 9, at=(0, 0.6 * h, 1.3 * h), lean=-20 * h, head=-10, chest=-6, home=0.5)
-    c.freed(cut + 20, at=(0, -1.5 - 1.0 * (1 - h), 0.9 * h), lean=36, roll=8 * h, head=-38, chest=-18, home=1)
-    c.freed(cut + 25, at=(0, -1.1 - 1.0 * (1 - h), 0.9 * h), lean=28, roll=6 * h, head=-14, chest=-10, home=1)
-    c.freed(b["length"], at=(0, -1.3 - 1.0 * (1 - h), 0.8 * h), lean=32, roll=7 * h, head=-28, chest=-14, home=1)
-    far = 9.4 + s["ring"] * 0.8
-    camera(c, (k + 22, (7.4, -1.6, -1.4), (0, -0.1, -4.4)), (out, (10.6, -1.5, -0.2), (0, 0.2, -4.0)),
-           (throw + 8, (far, -0.6, 0.6), (0, 0.8, -5.2)), (catch - 6, (far, -0.8, 0.8), (0, 0.8, -4.8)),
-           (cut - 2, (8.4, -1.6, -0.4), (0, 0.3, -3.6)), (cut + 6, (10.4, -0.8, 1.6), (0, 0.0, -4.0)))
-    for f, what in ((k + 36, "haul"), (out, "rip"), (throw + 11, "saw"), (throw + 19, "saw"), (throw + 27, "saw"),
-                    (cut, "click"), (cut + 20, "fall")):
+    stuck(c, s)
+    c.held(out, lean=-10 * h, head=40, chest=22, yaw=-6 * h)
+    # torn open: it sags, every pass of the fan throws it, and it cannot close its guard
+    c.freed(out + 6, at=(0, 0.4 * h, 1.2 * h), lean=-12 * h, roll=8 * h, head=24, chest=14)
+    c.freed(throw, at=(0, 0, 1.3 * h), lean=12 * h, head=-20, chest=-10)
+    for f, way in ((first, 1), (first + 8, -1), (first + 16, 1)):
+        c.freed(f - 1, at=(0, 0, 1.3 * h), lean=6, head=-8, chest=-4)
+        c.freed(f + 3, at=(-0.35 * way, 0.45 * h, 1.6 * h), lean=-16 * h, yaw=26 * way, roll=-10 * way, head=34, chest=18)
+    c.freed(catch + 6, at=(0, 0, 1.4 * h), lean=10, head=-18, chest=-8, home=0.2)
+    c.freed(cut, at=(0, 0, 1.4 * h), lean=4, head=-6, home=0.2)
+    # the click: everything it was cut with opens at once, and it goes over backwards, away from her
+    c.freed(cut + 4, at=(0, 0.5 * h, 1.7 * h), lean=-18, head=38, chest=20, home=0.25)
+    c.freed(cut + 9, at=(0, -0.3, 2.0 * h), lean=-36, head=26, chest=12, home=0.25)
+    c.freed(cut + 16, at=(0, -0.6, 2.3 * h), lean=-70, roll=8, head=22, chest=12, home=0.3)
+    c.freed(cut + 20, at=(0, -0.3, 2.3 * h), lean=-62, roll=8, head=-6, home=0.3)
+    c.freed(cut + 25, at=(0, -0.6, 2.3 * h), lean=-70, roll=8, head=14, chest=6, home=0.3)
+    c.freed(b["length"], at=(0, -0.6, 2.3 * h), lean=-68, roll=8, head=8, home=0.3)
+    camera(c, s, (k + 20, (8.8, -1.6, -4.6), (0, -0.3, -5.6)), (out - 4, (10.0, -2.0, -1.2), (0, 0.4, -4.6)),
+           (throw - 4, (11.0, -1.0, 0.0), (0, 0.0, -2.8)), (first - 3, (9.6, -0.8, -0.6), (0, 0.0, -4.6)),
+           (catch - 4, (9.6, -0.8, -0.6), (0, 0.0, -4.4)), (cut - 4, (7.4, -0.9, 4.0), (-0.3, -0.5, -3.8)),
+           (b["free"], (7.2, -1.1, 3.8), (-0.3, -0.6, -3.8)), (b["length"], (10.6, -0.2, 7.0), (0, -0.6, -3.4)))
+    for f, what in ((k + 34, "haul"), (out, "rip"), (first, "saw"), (first + 8, "saw"), (first + 16, "saw"),
+                    (cut, "click"), (cut + 16, "fall")):
         c.event(f, what)
     c.events.sort()
     return c

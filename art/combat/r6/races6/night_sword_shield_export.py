@@ -1,6 +1,6 @@
-"""Writes the Terran's idle, walk and combo into Data/Clips6Terran.luau and the two air blows into
-Data/Clips6TerranAir.luau. Never run terran_combo.py, terran_air.py or moves6.py --export afterwards: they would put the
-old clips back.
+"""Writes the Terran's idle, walk and combo into Data/Clips6Terran.luau, the two air blows into Data/Clips6TerranAir.luau
+and the five abilities into Data/Clips6TerranSkills.luau. Never run terran_combo.py, terran_air.py, terran_skills.py or
+moves6.py --export afterwards: they would put the old clips back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_sword_shield_export.py
 """
@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_sword_shield as G
+import night_sword_shield_skills as K
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
@@ -21,7 +22,7 @@ def block(name, clip):
     text = lua(name, raw)
     if getattr(clip, "travels", None):
         # the form Rules/Clip.travel reads: flat frame, x, z in thousandths of a stud, -z ahead
-        last = min(clip.length, max(b for _, b, _ in clip.travels) + 2)
+        last = min(clip.length, round(max(b for _, b, _ in clip.travels)) + 2)
         flat = []
         for f in range(0, last + 1, 2):
             flat += [f, 0, -round(clip.moved(f) * 1000)]
@@ -47,3 +48,4 @@ def write(file, clips):
 
 write("Clips6Terran.luau", {"idle": G.idle, "walk": G.walk, **G.COMBO})
 write("Clips6TerranAir.luau", G.AIRS)
+write("Clips6TerranSkills.luau", K.CLIPS)

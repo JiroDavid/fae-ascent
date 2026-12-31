@@ -1,5 +1,6 @@
 """Writes Forgekin's hammer into the game: idle, walk, m1_1..5 into Data/Clips6Forgekin.luau, air1 and air2 into
-Data/Clips6ForgekinAir.luau. Never run `moves6.py --export` or forgekin_air.py afterwards: they bring the old ones back.
+Data/Clips6ForgekinAir.luau, q e r c x
+(night_hammer_skills.py) into Data/Clips6ForgekinSkills.luau. Never run `moves6.py --export` or forgekin_air.py afterwards: they bring the old ones back.
 
     /mnt/e/tools/fae-py/bin/python3 -B art/combat/r6/races6/night_hammer_export.py
 """
@@ -9,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import night_hammer as H
+import night_hammer_skills as S
 from clip6 import pack, lua
 
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data")
@@ -44,3 +46,4 @@ def write(file, makers):
 
 write("Clips6Forgekin.luau", [H.idle, H.walk, *H.COMBO.values()])
 write("Clips6ForgekinAir.luau", [H.air1, H.air2])
+write("Clips6ForgekinSkills.luau", list(S.CLIPS.values()))

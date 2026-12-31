@@ -83,7 +83,9 @@ local function steel(c: Context, side: string, frame: number, root: CFrame?): CF
 		return if (tip - hand).Magnitude > 0.1 then towards(hand, tip) else CFrame.new(hand) * c.cf.Rotation
 	end
 	local cf = Body6.sample(name, frame / 60).cf
-	local limb, held = if side == "left" then cf.LA else cf.RA, if side == "left" then cf.LW else cf.RW
+	-- the katana has no left blade, its strokes all leave the right hand
+	local left = side == "left" and cf.LW ~= nil
+	local limb, held = if left then cf.LA else cf.RA, if left then cf.LW else cf.RW
 	return (root or c.cf) * cf.Torso * limb * held
 end
 

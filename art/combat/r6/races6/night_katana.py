@@ -151,7 +151,7 @@ def m1_1():
         0: dict(SAYA),
         5: dict(yaw=52, lean=18, side=-4, x=0, y=-1.0, z=0.15, arm=40, lift=-24, blade=188, tilt=-20, slide=0.65, inn=0, **SAYA),
         9: dict(yaw=66, lean=22, side=-5, y=-1.15, z=0.25, arm=70, lift=-18, blade=196, tilt=-9, slide=0.7, **SAYA),
-        11: dict(yaw=22, lean=17, y=-1.15, z=-0.5, arm=35, lift=-12, blade=80, tilt=2, slide=0.7, larm=10, llift=-48),
+        11: dict(yaw=22, lean=17, y=-1.15, z=-0.5, arm=35, lift=-12, blade=80, tilt=8, slide=0.7, larm=10, llift=-48),
         12: dict(yaw=-26, lean=16, side=0, y=-1.12, z=-0.8, arm=-2, lift=-3, blade=-36, tilt=0, slide=0.7,
                  larm=52, llift=-38, lslide=0.3),
         15: dict(yaw=-58, lean=12, side=5, y=-1.05, z=-0.95, arm=-48, lift=4, blade=-108, tilt=5, larm=82, llift=-28, lslide=0.4),
@@ -208,7 +208,7 @@ def m1_3():
         8: dict(yaw=12, lean=2, y=-0.45, z=-0.8, arm=-58, lift=58, blade=132, tilt=12, slide=0.55, larm=80, llift=-6),
         11: dict(yaw=-128, lean=6, side=0, y=0.25, z=-0.9, arm=-70, lift=42, blade=-18, tilt=14, slide=0.7, larm=84, llift=6),
         14: dict(yaw=-286, lean=12, y=0.1, z=-1.0, arm=-58, lift=38, blade=-205, tilt=30, slide=0.65, larm=70, llift=0),
-        17: dict(yaw=-388, lean=30, side=6, y=-1.2, z=-1.1, arm=-6, lift=-24, blade=-397, tilt=-21, slide=0.7,
+        17: dict(yaw=-388, lean=30, side=6, y=-1.2, z=-1.1, arm=22, lift=-24, blade=-397, tilt=-21, slide=0.7,
                  larm=80, llift=-20, lslide=0.5),
         20: dict(yaw=-404, lean=32, side=9, y=-1.42, z=-1.1, arm=-34, lift=-38, blade=-448, tilt=-14, slide=0.6,
                  larm=96, llift=-6),
@@ -296,7 +296,7 @@ def m1_5():
                  larm=70, llift=-30, lslide=0.3),
         53: dict(yaw=14, lean=-2, side=0, y=-0.6, z=-0.3, arm=-8, lift=74, blade=-370, tilt=62, slide=0.45, **SAYA),
         59: dict(yaw=18, lean=6, y=-0.75, z=0, arm=0, lift=-20, blade=-468, tilt=10, slide=0.5, **SAYA),
-        66: dict(yaw=30, lean=20, side=-4, y=-1.05, arm=62, lift=-30, blade=-561, tilt=-16, slide=0.65, **SAYA),
+        66: dict(yaw=30, lean=20, side=-4, y=-1.05, arm=62, lift=-38, blade=-561, tilt=-16, slide=0.65, **SAYA),
         76: dict(yaw=28, lean=18, side=-3, y=-1.0, arm=62, lift=-30, blade=-565, tilt=-17, slide=0.65, **SAYA)}, blows=(24,))
     c.key(0, ride=0, gaze=1, right_foot=(0.55, -2.45, 0, 2), left_foot=(-0.9, 1.35, 0, 65))
     feet(c, ((10, (0.9, -0.9, 0, -30), (-0.9, 0.9, 0, 30), 0),
@@ -424,8 +424,68 @@ def air2():
     return c
 
 
-COMBO = {"m1_1": m1_1, "m1_2": m1_2, "m1_3": m1_3, "m1_4": m1_4, "m1_5": m1_5}
+# ---------------------------------------------------------------- the kit's times
+# The clips above are drawn at their own pace and then laid onto the hit times and lengths of Data/Kits/umbral, which the
+# old clips of the game fix (tests/kits.spec). (frame on screen, frame as drawn): the contacts and the takeovers are knots
+TIMES = {
+    "m1_1": ((0, 0), (10, 12), (17, 19), (34, 46)),
+    "m1_2": ((0, 0), (11, 10), (19, 19), (38, 46)),
+    "m1_3": ((0, 0), (15, 17), (24, 25), (50, 60)),
+    "m1_4": ((0, 0), (10, 10), (23, 25), (30, 32), (56, 58)),
+    "m1_5": ((0, 0), (24, 24), (42, 42), (74, 90))}
+
+
+def along(knots, x, back=False):
+    pairs = [(b, a) for a, b in knots] if back else knots
+    for (a, p), (b, q) in zip(pairs, pairs[1:]):
+        if x <= b:
+            return p + (q - p) * (x - a) / (b - a)
+    return pairs[-1][1]
+
+
+class Timed:
+    """A drawn clip on the screen's clock, with all that the gate, the film and the export ask of a clip."""
+
+    def __init__(self, clip, knots):
+        self.clip, self.knots, self.length = clip, knots, knots[-1][0]
+        self.name, self.weapon, self.loop, self.feel = clip.name, clip.weapon, clip.loop, clip.feel
+        self.seam = clip.seam
+        self.marks = {n: int(round(along(knots, f, True))) for n, f in clip.marks.items()}
+        self.travels = [(along(knots, a, True), along(knots, b, True), d) for a, b, d in clip.travels]
+        self.made = None
+
+    def moved(self, f):
+        return self.clip.moved(along(self.knots, f))
+
+    def sample(self, f, resolved=True):
+        return self.clip.sample(along(self.knots, f), resolved)
+
+    def frames(self):
+        if self.made:
+            return self.made
+        drawn, out = self.clip.frames(), []
+        for f in range(self.length + 1):
+            at = along(self.knots, f)
+            i = int(at)
+            a, b, x = drawn[i], drawn[min(i + 1, len(drawn) - 1)], at - i
+            near = b if x > 0.5 else a
+            parts = dict(near)
+            if a["hold"] == b["hold"]:
+                for k in B.PARTS + ("RW", "LW"):
+                    parts[k] = R.from_quat(R.slerp(a[k].quat(), b[k].quat(), x), add(mul(a[k].p, 1 - x), mul(b[k].p, x)))
+            out.append(parts)
+        self.misses = [{k: 0.0 for k in ("RA", "LA", "RL", "LL")} for _ in out]
+        self.made = out
+        return out
+
+
+def timed(name, make):
+    return lambda: Timed(make(), TIMES[name])
+
+
+DRAWN = {"m1_1": m1_1, "m1_2": m1_2, "m1_3": m1_3, "m1_4": m1_4, "m1_5": m1_5}
+COMBO = {n: timed(n, make) for n, make in DRAWN.items()}
 OTHERS = {"idle": idle, "walk": walk, "air1": air1, "air2": air2}
 CLIPS = COMBO
 # the frame the next hit takes over at, the same as cancel in the kit
-CANCELS = (19, 19, 25, 32, 42)
+CANCELS = (17, 19, 24, 30, 42)

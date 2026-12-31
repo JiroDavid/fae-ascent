@@ -139,11 +139,25 @@ local WORDS: { { string } } = {
 
 -- learning an attack also trains the kit: a lot when it is the same move by name, a little for the rest of its branch
 local TRAINS_OWN, TRAINS_BRANCH = 0.1, 0.04
--- a kit move sits on the branch of the attack it is named after. These have none, or would leave a branch empty
+-- a kit move sits on the branch of its attack (KIT_ROWS). These have none, or would leave a branch empty
 local KIT_PATHS: { [string]: { [string]: number } } = {
 	felyn = { C = 3 },
 	umbral = { Q = 3 },
 	zephyrin = { R = 3 },
+}
+
+-- which attack of the tree (its row in Data/Attacks) each key of the kit is. By key and not by name, so a move can be
+-- renamed without breaking the tree
+local KIT_ROWS: { [string]: { [string]: number } } = {
+	cindren = { Q = 1, E = 8, R = 6, C = 4, X = 10 },
+	felyn = { Q = 1, E = 4, R = 8, X = 10 },
+	forgekin = { Q = 1, E = 5, R = 8, C = 3, X = 10 },
+	melodin = { Q = 3, E = 8, R = 7, C = 4, X = 10 },
+	noxling = { Q = 1, E = 6, R = 8, C = 3, X = 10 },
+	terran = { Q = 1, E = 7, R = 6, C = 8, X = 10 },
+	umbral = { Q = 2, E = 4, R = 5, C = 8, X = 10 },
+	undra = { Q = 2, E = 3, R = 4, C = 7, X = 10 },
+	zephyrin = { Q = 1, E = 4, R = 5, C = 8, X = 10 },
 }
 
 local function kitOf(race: string, list: { any }): ({ { string } }, { [string]: string })
@@ -152,11 +166,10 @@ local function kitOf(race: string, list: { any }): ({ { string } }, { [string]: 
 	for _, slot in { "Q", "E", "R", "C", "X" } do
 		local id = kit.slots[slot]
 		local path = (KIT_PATHS[race] or {})[slot]
-		for i, row in list do
-			if row[1] == kit.moves[id].name then
-				named[row[1]] = id
-				path = path or (if i == #list then 2 else (i - 1) % 3 + 1)
-			end
+		local i = (KIT_ROWS[race] or {})[slot]
+		if i then
+			named[list[i][1]] = id
+			path = path or (if i == #list then 2 else (i - 1) % 3 + 1)
 		end
 		assert(path, `{id} is on no branch of its tree`)
 		table.insert(onPath[path], id)

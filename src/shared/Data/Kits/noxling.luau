@@ -1,6 +1,6 @@
 --!strict
 -- the kit of the noxling race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
--- times come from the marks in art/combat/races/noxling.py; a combo hit opens on the pose the next one winds up from
+-- combo and air times and trails follow art/combat/r6/races6/night_scythe.py; skills art/combat/r6/races6/night_scythe_skills.py; a combo hit opens on the pose the next one winds up from
 return {
 	weapon = "scythe",
 	stance = {
@@ -104,7 +104,7 @@ return {
 			react = "light",
 			element = "dark",
 			timeline = {
-				{ at = "trail_on", fx = "reap", pitch = 0.78, push = 9, sound = "whoosh", trail = true },
+				{ at = 0.333, fx = "reap", pitch = 0.78, push = 9, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "beckon",
@@ -115,7 +115,7 @@ return {
 					stop = 0.08,
 					volume = 0.35,
 				},
-				{ at = "trail_off", fx = "rest", trail = false },
+				{ at = 0.6, fx = "rest", trail = false },
 			},
 		},
 		noxling_m1_2 = {
@@ -133,7 +133,7 @@ return {
 			react = "light",
 			element = "dark",
 			timeline = {
-				{ at = "trail_on", fx = "reap", pitch = 0.7, push = 9, sound = "whoosh", trail = true },
+				{ at = 0.3, fx = "reap", pitch = 0.7, push = 9, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "exhume",
@@ -144,7 +144,7 @@ return {
 					stop = 0.08,
 					volume = 0.4,
 				},
-				{ at = "trail_off", fx = "rest", trail = false },
+				{ at = 0.567, fx = "rest", trail = false },
 			},
 		},
 		noxling_m1_3 = {
@@ -164,7 +164,7 @@ return {
 			element = "dark",
 			pull = 4,
 			timeline = {
-				{ at = "trail_on", fx = "reap", pitch = 0.66, sound = "whoosh", trail = true },
+				{ at = 0.4, fx = "reap", pitch = 0.66, sound = "whoosh", trail = true },
 				{
 					at = "bite",
 					fx = "harrow",
@@ -189,7 +189,7 @@ return {
 					stop = 0.08,
 					volume = 0.4,
 				},
-				{ at = "trail_off", fx = "rest", trail = false },
+				{ at = 0.95, fx = "rest", trail = false },
 			},
 		},
 		noxling_m1_4 = {
@@ -207,7 +207,7 @@ return {
 			react = "heavy",
 			element = "dark",
 			timeline = {
-				{ at = "trail_on", fx = "reap", pitch = 0.72, sound = "whoosh", trail = true },
+				{ at = 0.267, fx = "reap", pitch = 0.72, sound = "whoosh", trail = true },
 				{ at = "hit1", offset = -0.1, pitch = 0.95, push = 10, sound = "whoosh", volume = 0.45 },
 				{
 					at = "hit1",
@@ -219,7 +219,7 @@ return {
 					stop = 0.1,
 					volume = 0.45,
 				},
-				{ at = "trail_off", fx = "rest", trail = false },
+				{ at = 0.8, fx = "rest", trail = false },
 			},
 		},
 		noxling_m1_5 = {
@@ -239,7 +239,7 @@ return {
 			element = "dark",
 			timeline = {
 				{ at = "windup", fx = "toll", pitch = 0.5, sound = "chime", volume = 0.3 },
-				{ at = "trail_on", fx = "reap", pitch = 0.55, sound = "whoosh", trail = true },
+				{ at = 0.6, fx = "reap", pitch = 0.55, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 2,
@@ -252,7 +252,7 @@ return {
 					stop = 0.15,
 					volume = 0.6,
 				},
-				{ at = "trail_off", fx = "rest", trail = false },
+				{ at = 0.867, fx = "rest", trail = false },
 			},
 		},
 		noxling_q = {
@@ -294,7 +294,7 @@ return {
 		},
 		noxling_e = {
 			name = "Gravepull",
-			about = "Plant the scythe, reach down and bring the dead up by the hands. Close your fist and they drag every foe around you to the blade.",
+			about = "Stand the scythe in the ground and rip the dead up with your claw. Then slam the blade out and they drag every foe around you in with it.",
 			clip = "e",
 			multiplier = 5.5,
 			cooldown = 12,
@@ -339,7 +339,7 @@ return {
 		},
 		noxling_r = {
 			name = "Withering Hex",
-			about = "Drive the haft into the ground, circle it once with a claw on the floor and pull the hex up. For 8 seconds foes inside hit 35% softer and move 30% slower, and for 6 they take 15% more damage.",
+			about = "Drive the haft into the ground, run one circle round it with a claw on the floor and pull the hex up. For 8 seconds foes inside hit 35% softer and move 30% slower, and for 6 they take 15% more damage.",
 			clip = "r",
 			multiplier = 4.6,
 			cooldown = 14,
@@ -389,7 +389,7 @@ return {
 		},
 		noxling_c = {
 			name = "Soul Sip",
-			about = "One reap as wide as you can reach, then lean back and drink what it opened. Heals you for 50% of the damage.",
+			about = "One backhand reap as wide as you can reach, then lay the scythe across your shoulders and drink what it opened. Heals you for 50% of the damage.",
 			clip = "c",
 			multiplier = 3.7,
 			cooldown = 8,
@@ -424,7 +424,7 @@ return {
 		},
 		noxling_x = {
 			name = "Black Eclipse",
-			about = "Draw the ring that puts the moon out, hook it and pull it down on them. A blight stays for 6 seconds, and everything caught takes 30% more damage and hits 30% softer.",
+			about = "Whirl the ring that puts the moon out, hook it and fall on them with the blade. A blight stays for 6 seconds, and everything caught takes 30% more damage and hits 30% softer.",
 			clip = "x",
 			ultimate = true,
 			multiplier = 6.84,
@@ -506,9 +506,9 @@ return {
 			element = "dark",
 			bolt = { reach = 46, speed = 85, look = "dark", splash = 5 },
 			timeline = {
-				{ at = "hit1", offset = -0.08, fx = "reap", pitch = 0.95, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.22, fx = "reap", pitch = 0.95, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "air1", punch = { -0.4, 1.3, 0.8 }, shake = 0.35, sound = "impact", stop = 0.08 },
-				{ at = "hit1", offset = 0.12, fx = "rest", trail = false },
+				{ at = "hit1", offset = 0.33, fx = "rest", trail = false },
 			},
 		},
 		noxling_air2 = {
@@ -530,7 +530,7 @@ return {
 			react = "slam",
 			element = "dark",
 			timeline = {
-				{ at = "hit1", offset = -0.1, fx = "reap", pitch = 0.7, sound = "whoosh", trail = true },
+				{ at = "hit1", offset = -0.46, fx = "reap", pitch = 0.7, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					always = true,
@@ -540,7 +540,7 @@ return {
 					sound = "impact",
 					stop = 0.12,
 				},
-				{ at = "hit1", offset = 0.08, fx = "rest", trail = false },
+				{ at = "hit1", offset = 0.1, fx = "rest", trail = false },
 			},
 		},
 	},

@@ -196,7 +196,7 @@ def walk():
 # ---------------------------------------------------------------- the combo
 def m1_1():
     """Anvil: the head drops behind his right heel, goes up and over in one wheel, and he folds into the floor."""
-    c = Smith("m1_1", 100)
+    c = Smith("m1_1", 94)
     c.guard(0)
     c.key(0, grip=1, grip_at=BUTT)
 
@@ -205,57 +205,57 @@ def m1_1():
 
     c.sweep({
         0: {},
-        11: P(-76, 10, -8, (0.85, -0.55, -0.9), x=0.25, y=-1.15, z=0.3, blade=-152, tilt=-14),
-        18: P(-50, -6, -4, (0.55, 0.75, -0.95), y=-0.8, z=0.45, blade=-178, tilt=30),
-        23: P(-22, -22, 0, (0.3, 1.65, -0.55), x=0, y=-0.4, z=0.45, blade=-190, tilt=36),
-        27: P(-28, 2, 0, (0.3, 1.6, -1.0), y=-0.7, z=-0.4, blade=-204, tilt=108),
-        **settle(30, 72, down, 47, -1.55),
-        84: P(-30, 18, 0, (0.35, -0.3, -1.35), y=-0.9, z=-0.7, blade=-190, tilt=190)}, blows=(30,))
-    c.key(23, head=(-12, 0, 0))
-    c.key(33, "out", head=(16, 0, 0))
-    c.key(41, head=(0, 0, 0))
-    c.key(55, head=(12, 0, 0))
-    marks(c, windup=18, step=25, trail_on=24, trail_off=34, recover=72)
-    c.guard(100, "inout")
-    c.step("right_foot", 20, 29, (1.0, -2.1, 0, -8), 0.8)
-    c.travel(21, 31, 2.6)
-    c.mark("cancel", 54)
-    c.heave(54, 82, 0.1, 3)
+        13: P(-76, 10, -8, (0.85, -0.55, -0.9), x=0.25, y=-1.15, z=0.3, blade=-152, tilt=-14),
+        22: P(-50, -6, -4, (0.55, 0.75, -0.95), y=-0.8, z=0.45, blade=-178, tilt=30),
+        28: P(-22, -22, 0, (0.3, 1.65, -0.55), x=0, y=-0.4, z=0.45, blade=-190, tilt=36),
+        32: P(-28, 2, 0, (0.3, 1.6, -1.0), y=-0.7, z=-0.4, blade=-204, tilt=108),
+        **settle(36, 73, down, 47, -1.55),
+        82: P(-30, 18, 0, (0.35, -0.3, -1.35), y=-0.9, z=-0.7, blade=-190, tilt=190)}, blows=(36,))
+    c.key(28, head=(-12, 0, 0))
+    c.key(39, "out", head=(16, 0, 0))
+    c.key(47, head=(0, 0, 0))
+    c.key(61, head=(12, 0, 0))
+    marks(c, windup=22, step=30, trail_on=29, trail_off=40, recover=73)
+    c.guard(94, "inout")
+    c.step("right_foot", 24, 35, (1.0, -2.1, 0, -8), 0.8)
+    c.travel(25, 37, 2.6)
+    c.mark("cancel", 60)
+    c.heave(60, 81, 0.1, 3)
     return c
 
 
 def m1_2():
     """Ricochet: the floor throws the head back, he rides it past his right heel and scoops it up over his left shoulder."""
-    c = Smith("m1_2", 96, lead=(6.5, 3))
-    c.start_from(m1_1(), 54)
+    c = Smith("m1_2", 90, lead=(6.5, 3))
+    c.start_from(m1_1(), 60)
     flip_over(c)
     c.key(0, grip=1, grip_at=BUTT)
     c.sweep({
         0: {},
-        6: P(-56, 26, -4, (0.4, -0.45, -1.45), x=0.15, y=-1.2, z=-0.8, blade=-62, tilt=2),
-        13: P(-92, 22, -12, (0.85, -0.7, -1.0), x=0.3, y=-1.5, z=-0.35, blade=-156, tilt=-20),
-        18: P(-74, 24, -8, (0.6, -0.75, -1.4), x=0.1, y=-1.55, z=-0.8, blade=-106, tilt=-22),
-        22: L(-58, 16, -30, 4, bend=8, x=0, y=-1.05, z=-1.4, blade=-30, tilt=6),
-        27: P(-6, -4, 8, (-0.1, 0.35, -1.55), x=-0.2, y=-0.55, z=-1.4, blade=74, tilt=36),
-        34: P(52, -16, 12, (-0.5, 1.05, -1.0), x=-0.25, y=-0.35, z=-1.25, blade=118, tilt=52),
-        46: P(70, -10, 10, (-0.6, 0.9, -0.95), y=-0.6, z=-1.2, blade=134, tilt=44),
-        60: P(74, -13, 11, (-0.6, 0.95, -0.95), y=-0.5, blade=138, tilt=48)}, blows=(22,))
-    c.key(13, head=(14, 14, 0))
-    c.key(30, "out", head=(-10, -6, 0))
-    marks(c, windup=12, step=16, trail_on=15, trail_off=30, recover=66)
-    c.guard(96, "inout")
-    c.step("left_foot", 12, 21, (-1.0, -2.2, 0, -16), 0.65)
-    c.step("right_foot", 23, 33, (1.1, 0.4, 0, -60), 0.15)
-    c.travel(14, 24, 2.9)
-    c.mark("cancel", 48)
-    c.heave(48, 78, 0.14, 4)
+        8: P(-56, 26, -4, (0.4, -0.45, -1.45), x=0.15, y=-1.2, z=-0.8, blade=-62, tilt=2),
+        17: P(-92, 22, -12, (0.85, -0.7, -1.0), x=0.3, y=-1.5, z=-0.35, blade=-156, tilt=-20),
+        24: P(-74, 24, -8, (0.6, -0.75, -1.4), x=0.1, y=-1.55, z=-0.8, blade=-106, tilt=-22),
+        29: L(-58, 16, -30, 4, bend=8, x=0, y=-1.05, z=-1.4, blade=-30, tilt=6),
+        34: P(-6, -4, 8, (-0.1, 0.35, -1.55), x=-0.2, y=-0.55, z=-1.4, blade=74, tilt=36),
+        41: P(52, -16, 12, (-0.5, 1.05, -1.0), x=-0.25, y=-0.35, z=-1.25, blade=118, tilt=52),
+        52: P(70, -10, 10, (-0.6, 0.9, -0.95), y=-0.6, z=-1.2, blade=134, tilt=44),
+        63: P(74, -13, 11, (-0.6, 0.95, -0.95), y=-0.5, blade=138, tilt=48)}, blows=(29,))
+    c.key(17, head=(14, 14, 0))
+    c.key(37, "out", head=(-10, -6, 0))
+    marks(c, windup=16, step=21, trail_on=20, trail_off=37, recover=68)
+    c.guard(90, "inout")
+    c.step("left_foot", 16, 28, (-1.0, -2.2, 0, -16), 0.65)
+    c.step("right_foot", 30, 40, (1.1, 0.4, 0, -60), 0.15)
+    c.travel(22, 31, 3.0)
+    c.mark("cancel", 54)
+    c.heave(54, 76, 0.14, 4)
     return c
 
 
 def m1_3():
     """Bellows: the weight carries him round, one whole level turn at the waist with the arms as long as they go."""
-    c = Smith("m1_3", 100, lead=(6, 3))
-    c.start_from(m1_2(), 48)
+    c = Smith("m1_3", 92, lead=(6, 3))
+    c.start_from(m1_2(), 54)
     flip_over(c)
     c.key(0, grip=1, grip_at=BUTT)
     out = (0.05, -0.15, -1.65)
@@ -263,31 +263,31 @@ def m1_3():
         0: {},
         7: P(92, 8, 10, (-0.3, 0.1, -1.2), x=-0.2, y=-1.0, z=-0.5, blade=148, tilt=24),
         14: P(150, 16, 12, (-0.1, -0.35, -1.35), x=0, y=-1.35, z=-0.4, blade=154, tilt=4),
-        20: P(212, 8, 8, out, y=-1.05, z=-0.5, blade=160, tilt=-2),
-        26: P(268, 4, -4, out, y=-0.9, z=-0.9, blade=206, tilt=2),
-        32: L(294, 14, 322, -3, bend=6, x=0, y=-1.15, z=-1.3, blade=322, tilt=-3),
-        37: P(338, 16, -10, out, x=0.2, y=-1.2, z=-1.2, blade=416, tilt=8),
-        44: P(398, 12, -12, (0.6, 0.0, -1.3), x=0.25, y=-1.25, z=-1.15, blade=482, tilt=30),
-        64: P(418, 10, -12, (0.75, 0.15, -1.15), y=-1.15, blade=506, tilt=40)}, blows=(32,))
+        19: P(212, 8, 8, out, y=-1.05, z=-0.5, blade=160, tilt=-2),
+        25: P(268, 4, -4, out, y=-0.9, z=-0.9, blade=206, tilt=2),
+        31: L(294, 14, 322, -3, bend=6, x=0, y=-1.15, z=-1.3, blade=322, tilt=-3),
+        36: P(338, 16, -10, out, x=0.2, y=-1.2, z=-1.2, blade=416, tilt=8),
+        42: P(398, 12, -12, (0.6, 0.0, -1.3), x=0.25, y=-1.25, z=-1.15, blade=482, tilt=30),
+        61: P(418, 10, -12, (0.75, 0.15, -1.15), y=-1.15, blade=506, tilt=40)}, blows=(31,))
     c.key(14, head=(6, 30, 0))
-    c.key(20, head=(0, -40, 0))
-    c.key(32, "out", head=(8, 0, 0))
-    marks(c, windup=12, scrape=15, step=24, trail_on=18, trail_off=40, recover=68)
-    c.guard(100, "inout", turns=1)
+    c.key(19, head=(0, -40, 0))
+    c.key(31, "out", head=(8, 0, 0))
+    marks(c, windup=12, scrape=15, step=23, trail_on=17, trail_off=39, recover=64)
+    c.guard(92, "inout", turns=1)
     c.step("left_foot", 6, 14, (-0.8, -0.6, 0, 40), 0.3)
-    c.step("right_foot", 16, 28, (0.9, -0.9, 0, 0), 1.0)
-    c.step("left_foot", 24, 33, (-1.2, 0.9, 0, 40), 0.6)
-    c.step("right_foot", 34, 40, (1.15, -1.5, 0, -20), 0.2)
-    c.travel(22, 34, 3.0)
-    c.mark("cancel", 56)
-    c.heave(56, 80, 0.14, 4)
+    c.step("right_foot", 16, 27, (0.9, -0.9, 0, 0), 1.0)
+    c.step("left_foot", 23, 32, (-1.2, 0.9, 0, 40), 0.6)
+    c.step("right_foot", 33, 39, (1.15, -1.5, 0, -20), 0.2)
+    c.travel(21, 33, 3.0)
+    c.mark("cancel", 54)
+    c.heave(54, 75, 0.14, 4)
     return c
 
 
 def m1_4():
     """Ting, tang: a flick along the floor that throws the head up over him, and with no reset it comes straight down."""
-    c = Smith("m1_4", 108, lead=(6, 3))
-    c.start_from(m1_3(), 56)
+    c = Smith("m1_4", 100, lead=(6, 3))
+    c.start_from(m1_3(), 54)
     flip_over(c)
     c.key(0, grip=1, grip_at=BUTT)
 
@@ -296,41 +296,41 @@ def m1_4():
 
     c.sweep({
         0: {},
-        6: P(116, 26, 10, (-0.3, -0.6, -1.1), x=-0.2, y=-1.55, z=-0.7, blade=158, tilt=-22),
-        13: P(102, 30, 10, (-0.2, -0.75, -1.15), x=-0.2, y=-1.65, z=-0.6, blade=114, tilt=-22),
-        17: P(52, 30, 4, (0.0, -0.7, -1.45), y=-1.5, z=-0.8, blade=82, tilt=-22),
-        20: L(36, 14, 70, 10, bend=8, x=0, y=-1.05, z=-1.0, blade=70, tilt=10),
-        26: P(16, -6, -4, (0.35, 0.95, -1.25), x=0.15, y=-0.45, z=-0.8, blade=44, tilt=46),
-        31: P(-20, -20, -4, (0.3, 1.85, -0.95), x=0.1, y=-0.35, z=-0.6, blade=10, tilt=128),
+        7: P(116, 26, 10, (-0.3, -0.6, -1.1), x=-0.2, y=-1.55, z=-0.7, blade=158, tilt=-22),
+        14: P(102, 30, 10, (-0.2, -0.75, -1.15), x=-0.2, y=-1.65, z=-0.6, blade=114, tilt=-22),
+        19: P(52, 30, 4, (0.0, -0.7, -1.45), y=-1.5, z=-0.8, blade=82, tilt=-22),
+        22: L(36, 14, 70, 10, bend=8, x=0, y=-1.05, z=-1.0, blade=70, tilt=10),
+        27: P(16, -6, -4, (0.35, 0.95, -1.25), x=0.15, y=-0.45, z=-0.8, blade=34, tilt=36),
+        32: P(-20, -20, -4, (0.3, 1.85, -0.95), x=0.1, y=-0.35, z=-0.6, blade=10, tilt=128),
         37: P(30, -10, 0, (0.45, 1.85, -1.55), y=-0.4, z=-0.8, blade=40, tilt=92),
-        40: P(44, 16, 0, (0.1, 1.6, -1.4), y=-0.8, z=-1.0, blade=66, tilt=66),
-        **settle(42, 84, down, 52, -1.65),
-        94: P(24, 18, 0, (0.3, -0.3, -1.35), y=-0.9, z=-0.6, blade=60, tilt=-20)}, blows=(20, 42))
-    c.key(13, head=(16, 0, 0))
-    c.key(29, head=(-14, 0, 0))
-    c.key(45, "out", head=(18, 0, 0))
-    c.key(55, head=(2, 0, 0))
+        39: P(44, 16, 0, (0.1, 1.6, -1.4), y=-0.8, z=-1.0, blade=66, tilt=66),
+        **settle(41, 79, down, 52, -1.65),
+        88: P(24, 18, 0, (0.3, -0.3, -1.35), y=-0.9, z=-0.6, blade=60, tilt=-20)}, blows=(22, 41))
+    c.key(14, head=(16, 0, 0))
+    c.key(30, head=(-14, 0, 0))
+    c.key(44, "out", head=(18, 0, 0))
+    c.key(53, head=(2, 0, 0))
     # his fists slide together for the hold, the head is far out to his left
     c.key(38, grip_at=BUTT)
-    c.key(44, "inout", grip_at=0.45)
-    c.key(82, grip_at=0.45)
-    c.key(100, "inout", grip_at=BUTT)
-    marks(c, windup=12, step=16, trail_on=13, trail_off=46, recover=82)
-    c.guard(108, "inout")
-    c.step("left_foot", 10, 19, (-0.95, -2.0, 0, -10), 0.5)
-    c.step("right_foot", 31, 41, (1.05, -2.0, 0, -14), 1.0)
-    c.step("left_foot", 43, 50, (-1.3, 0.3, 0, 50), 0.2)
-    c.travel(12, 21, 3.2)
-    c.travel(35, 44, 2.8)
-    c.mark("cancel", 66)
-    c.heave(66, 90, 0.1, 3)
+    c.key(43, "inout", grip_at=0.45)
+    c.key(77, grip_at=0.45)
+    c.key(93, "inout", grip_at=BUTT)
+    marks(c, windup=13, step=18, trail_on=14, trail_off=45, recover=77)
+    c.guard(100, "inout")
+    c.step("left_foot", 11, 21, (-0.95, -2.0, 0, -10), 0.5)
+    c.step("right_foot", 32, 40, (1.05, -2.0, 0, -14), 1.0)
+    c.step("left_foot", 42, 48, (-1.3, 0.3, 0, 50), 0.2)
+    c.travel(15, 24, 3.2)
+    c.travel(35, 43, 2.8)
+    c.mark("cancel", 63)
+    c.heave(63, 84, 0.1, 3)
     return c
 
 
 def m1_5():
     """Kicker: down on one knee, wound to his left, then the thruster takes him up and round and everything lands."""
-    c = Smith("m1_5", 134, lead=(3, 1.5))
-    c.start_from(m1_4(), 66)
+    c = Smith("m1_5", 128, lead=(3, 1.5))
+    c.start_from(m1_4(), 63)
     flip_over(c)
     c.key(0, grip=1, grip_at=0.45)
     c.key(12, "inout", grip_at=BUTT)
@@ -342,36 +342,36 @@ def m1_5():
         0: {},
         4: P(28, 32, 2, (0.2, -0.5, -1.4), x=0, y=-1.45, z=-0.9, blade=56, tilt=-16),
         10: P(36, 26, 4, (-0.05, -0.55, -1.5), x=-0.1, y=-1.5, z=-0.8, blade=58, tilt=-18),
-        19: P(70, 22, 8, (-0.2, -0.55, -1.4), x=-0.2, y=-1.7, z=-0.4, blade=116, tilt=-14),
-        29: P(84, 26, 10, (-0.3, -0.65, -1.3), x=-0.25, y=-1.9, z=-0.25, blade=128, tilt=-6),
-        36: P(34, 16, 0, (0.0, -0.2, -1.6), x=0, y=-0.9, z=-0.6, blade=56, tilt=2),
-        42: P(-158, -4, -8, (0.1, 0.1, -1.6), y=0.8, z=-0.8, blade=-155, tilt=14),
-        48: P(-370, -26, 0, (0.3, 1.7, -0.5), y=1.95, z=-0.8, blade=-470, tilt=34),
-        51: P(-402, 8, 0, (0.3, 1.6, -1.0), y=0.9, z=-1.0, blade=-565, tilt=112),
-        **settle(54, 100, felled, 53, -1.6),
-        112: P(-396, 14, 0, (0.3, -0.2, -1.3), y=-0.9, z=-0.6, blade=-520, tilt=160),
-        122: P(-384, 4, 0, (0.5, -0.1, -1.1), y=-0.6, z=-0.2, blade=-500, tilt=150)}, blows=(54,))
-    c.key(19, head=(14, -20, 0))
-    c.key(46, head=(-16, 0, 0))
-    c.key(58, "out", head=(18, 0, 0))
-    c.key(70, head=(-4, 0, 0))
-    c.key(88, head=(12, 0, 0))
-    marks(c, rack=12, ignite=29, windup=30, trail_on=32, trail_off=58, recover=104)
-    c.guard(134, "inout", turns=-1)
+        18: P(70, 22, 8, (-0.2, -0.55, -1.4), x=-0.2, y=-1.7, z=-0.4, blade=116, tilt=-14),
+        28: P(84, 26, 10, (-0.3, -0.65, -1.3), x=-0.25, y=-1.9, z=-0.25, blade=128, tilt=-6),
+        35: P(34, 16, 0, (0.0, -0.2, -1.6), x=0, y=-0.9, z=-0.6, blade=56, tilt=2),
+        40: P(-130, -4, -8, (0.1, 0.1, -1.6), y=0.8, z=-0.8, blade=-155, tilt=14),
+        46: P(-370, -26, 0, (0.3, 1.7, -0.5), y=1.95, z=-0.8, blade=-470, tilt=34),
+        49: P(-402, 8, 0, (0.3, 1.6, -1.0), y=0.9, z=-1.0, blade=-565, tilt=112),
+        **settle(52, 98, felled, 53, -1.6),
+        108: P(-396, 14, 0, (0.3, -0.2, -1.3), y=-0.9, z=-0.6, blade=-520, tilt=160),
+        117: P(-384, 4, 0, (0.5, -0.1, -1.1), y=-0.6, z=-0.2, blade=-500, tilt=150)}, blows=(52,))
+    c.key(18, head=(14, -20, 0))
+    c.key(44, head=(-16, 0, 0))
+    c.key(56, "out", head=(18, 0, 0))
+    c.key(69, head=(-4, 0, 0))
+    c.key(87, head=(12, 0, 0))
+    marks(c, rack=12, ignite=28, windup=29, trail_on=31, trail_off=56, recover=101)
+    c.guard(128, "inout", turns=-1)
     c.step("right_foot", 4, 12, (1.1, 1.5, 0, -55), 0.4)
-    c.step("left_foot", 16, 23, (-0.95, -1.2, 0, 20), 0.3)
-    c.step("right_foot", 33, 42, (0.8, -0.4, 0, 0), 1.9)
-    c.step("left_foot", 34, 45, (-0.8, 0.3, 0, 0), 2.0)
-    c.step("right_foot", 45, 53, (1.15, -2.3, 0, -8), 1.6)
-    c.step("left_foot", 46, 54, (-1.2, 1.2, 0, 34), 1.5)
-    c.key(31, ride=0, gaze=1)
-    c.key(36, "inout", ride=1, gaze=0)
-    c.key(48, ride=1, gaze=0)
-    c.key(53, "inout", ride=0, gaze=1)
-    c.travel(40, 56, 4.2)
-    c.mark("cancel", 76)
-    c.heave(16, 32, 0.12, 7)
-    c.heave(76, 102, 0.1, 3)
+    c.step("left_foot", 15, 22, (-0.95, -1.2, 0, 20), 0.3)
+    c.step("right_foot", 32, 40, (0.8, -0.4, 0, 0), 1.9)
+    c.step("left_foot", 33, 43, (-0.8, 0.3, 0, 0), 2.0)
+    c.step("right_foot", 43, 51, (1.15, -2.3, 0, -8), 1.6)
+    c.step("left_foot", 44, 52, (-1.2, 1.2, 0, 34), 1.5)
+    c.key(30, ride=0, gaze=1)
+    c.key(35, "inout", ride=1, gaze=0)
+    c.key(46, ride=1, gaze=0)
+    c.key(51, "inout", ride=0, gaze=1)
+    c.travel(39, 54, 4.2)
+    c.mark("cancel", 80)
+    c.heave(15, 31, 0.12, 7)
+    c.heave(76, 100, 0.1, 3)
     return c
 
 
@@ -417,24 +417,24 @@ def air1():
     c.key(0, grip=1, grip_at=BUTT)
     whirl(c, {
         2: dict(pitch=0, yaw=-30, roll=2, cx=0, cy=-0.4, cz=0, arm=-10, lift=-24, slide=0.4, baz=-110, bel=0, inn=0),
-        9: dict(pitch=18, yaw=-72, roll=-8, cy=0.3, arm=-40, lift=-20, slide=0.3, baz=-150, bel=12),
-        15: dict(pitch=10, yaw=80, roll=12, cy=1.05, arm=-20, lift=-4, slide=0.55, baz=-140, bel=2, inn=6),
-        23: dict(pitch=6, yaw=330, roll=16, cy=1.3, arm=-24, lift=0, slide=0.6, baz=-112, bel=-4),
-        31: dict(pitch=-4, yaw=530, roll=10, cy=1.15, arm=-30, lift=2, slide=0.65, baz=-90, bel=2),
-        38: dict(pitch=8, yaw=704, roll=-6, cy=0.7, cz=-0.4, arm=8, lift=-12, slide=0.7, baz=26, bel=-14),
-        44: dict(pitch=14, yaw=768, roll=-16, cy=0.35, cz=-0.45, arm=44, lift=-14, baz=82, bel=-16),
-        52: dict(pitch=10, yaw=776, roll=-10, cy=-0.1, cz=-0.3, arm=48, lift=-20, slide=0.5, baz=102, bel=-12),
-        62: dict(pitch=4, yaw=712, roll=0, cy=-0.45, cz=-0.1, arm=-16, lift=-34, slide=0.3, baz=-70, bel=-6),
-    }, 2, 62)
+        8: dict(pitch=18, yaw=-72, roll=-8, cy=0.3, arm=-40, lift=-20, slide=0.3, baz=-150, bel=12),
+        13: dict(pitch=10, yaw=80, roll=12, cy=1.05, arm=-20, lift=-4, slide=0.55, baz=-140, bel=2, inn=6),
+        20: dict(pitch=6, yaw=330, roll=16, cy=1.3, arm=-24, lift=0, slide=0.6, baz=-112, bel=-4),
+        27: dict(pitch=-4, yaw=530, roll=10, cy=1.15, arm=-30, lift=2, slide=0.65, baz=-90, bel=2),
+        33: dict(pitch=8, yaw=704, roll=-6, cy=0.7, cz=-0.4, arm=8, lift=-12, slide=0.7, baz=26, bel=-14),
+        40: dict(pitch=14, yaw=768, roll=-16, cy=0.35, cz=-0.45, arm=44, lift=-14, baz=82, bel=-16),
+        49: dict(pitch=10, yaw=776, roll=-10, cy=-0.1, cz=-0.3, arm=48, lift=-20, slide=0.5, baz=102, bel=-12),
+        61: dict(pitch=4, yaw=712, roll=0, cy=-0.45, cz=-0.1, arm=-16, lift=-34, slide=0.3, baz=-70, bel=-6),
+    }, 2, 61)
     c.key(2, ride=0, gaze=1, right_foot=STANCE["right_foot"], left_foot=STANCE["left_foot"])
-    c.key(12, "inout", ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
-    c.key(23, ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
-    c.key(38, "out", ride=1, gaze=0, right_foot=(1.2, 1.4, 0.9, 0), left_foot=(-1.1, -1.0, 0.5, 0))
-    c.key(48, ride=1, gaze=1, right_foot=(1.1, 0.9, 0.6, -20), left_foot=(-1.0, -1.0, 0.5, 0))
-    c.key(58, ride=0, right_foot=STANCE["right_foot"], left_foot=STANCE["left_foot"])
-    c.key(9, head=(8, 30, 0))
-    c.key(38, "out", head=(6, 0, 0))
-    marks(c, windup=9, spin=12, trail_on=12, hit1=38, trail_off=46, recover=56)
+    c.key(11, "inout", ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
+    c.key(20, ride=1, gaze=0, right_foot=TUCK[0], left_foot=TUCK[1])
+    c.key(33, "out", ride=1, gaze=0, right_foot=(1.2, 1.4, 0.9, 0), left_foot=(-1.1, -1.0, 0.5, 0))
+    c.key(44, ride=1, gaze=1, right_foot=(1.1, 0.9, 0.6, -20), left_foot=(-1.0, -1.0, 0.5, 0))
+    c.key(56, ride=0, right_foot=STANCE["right_foot"], left_foot=STANCE["left_foot"])
+    c.key(8, head=(8, 30, 0))
+    c.key(33, "out", head=(6, 0, 0))
+    marks(c, windup=8, spin=11, trail_on=11, hit1=33, trail_off=42, recover=54)
     c.guard(72, "inout")
     return c
 

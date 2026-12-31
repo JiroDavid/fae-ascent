@@ -102,7 +102,7 @@ local BLOWS: { [string]: (Blow) -> () } = {
 			local after = b.out + b.out.LookVector * s * 0.25
 			Fx.billow(after, s * 0.55, rgb(58, 46, 42), if big then 6 else 2, s * 3.2, 26, 0.75, 0.45)
 		end)
-		Fx.scorch(b.floor, s * 1.1, rgb(38, 26, 22), if big then 2.2 else 1)
+		Fx.scorch(b.floor, s * 1.1, rgb(30, 30, 31), if big then 2.2 else 1)
 		if big then
 			Fx.scorch(b.floor + UP * 0.03, s * 0.7, rgb(255, 104, 30), 0.35, 0.6)
 		end
@@ -267,7 +267,7 @@ function FinisherFx.ground(race: string, floor: Vector3, size: number, hard: boo
 	local crack = g.crack
 	if crack then
 		local turned = CFrame.new(floor) * CFrame.Angles(0, math.random() * 6.28, 0)
-		Fx.crackMark(turned, size * 1.1, size * 1.1, rgb(38, 30, 26), 0.9)
+		Fx.crackMark(turned, size * 1.1, size * 1.1, rgb(31, 31, 32), 0.9)
 		if crack ~= g.dust and race ~= "terran" then
 			-- it glows for a moment and stays as a dark split
 			Fx.crackMark(turned * CFrame.new(0, 0.03, 0), size * 1.05, size * 1.05, crack, 0.2)
@@ -358,6 +358,27 @@ local function twinLine(m: Moment, turn: number, long: number, weight: number)
 end
 
 local BEATS: { [string]: (Moment) -> () } = {
+	-- light greatsword (FinisherKits/light_greatsword). The weight goes in behind the blade
+	lg_lean = function(m)
+		SlashFx.ring(CFrame.lookAlong(m.wound - m.along * 0.3, m.along), 2, look(m, 0.9))
+		SlashFx.flash(m.model, look(m, 0.9))
+	end,
+	-- the wrist wrenches over inside it
+	lg_wrench = function(m)
+		SlashFx.impact(m.wound - m.along * 0.4, -m.along, "heavy", not m.mine, look(m, 0.9))
+		SlashFx.flash(m.model, look(m, 1.2))
+		local out = CFrame.lookAlong(m.wound, UP - m.along * 0.5)
+		Fx.fling(out, if m.plain then "chip" else "ember", SlashFx.colours(m.race, m.plain).body, if low() then 5 else 12, 8, 0.28, 45, 0.5)
+		Fx.dust(m.floor, 3, rgb(168, 150, 126), 0.4, 6)
+	end,
+	-- overhead and down through head and shoulder
+	lg_cleave = function(m)
+		twinLine(m, 52, 12, 1.5)
+		SlashFx.impact(m.wound + UP, -UP, "heavy", not m.mine, look(m, 1.4))
+		SlashFx.flash(m.model, look(m, 1.2))
+		SlashFx.speedLines(m.wound, -UP, look(m, 1.2))
+		Fx.dust(m.floor, 4, rgb(168, 150, 126), 0.4, 8)
+	end,
 	-- dual blades (FinisherKits/dual_blades). The leap in: a ring from each edge
 	twin_ring = function(m)
 		local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -370,10 +391,19 @@ local BEATS: { [string]: (Moment) -> () } = {
 		twinLine(m, 36, 9, 1.3)
 		twinLine(m, -36, 9, 1.3)
 	end,
-	-- one of the hacks, every other one the other way
-	twin_cut = function(m)
-		local turn = (if math.random() < 0.5 then -1 else 1) * (20 + math.random() * 40)
-		twinLine(m, turn, 7, 0.9)
+	-- the three big cuts of the left blade: high diagonal, low rising, the wide cross
+	twin_high = function(m)
+		twinLine(m, -38, 10, 1.15)
+		SlashFx.impact(m.wound, workspace.CurrentCamera.CFrame.RightVector, "light", not m.mine, look(m, 1))
+		SlashFx.flash(m.model, look(m, 0.8))
+	end,
+	twin_rise = function(m)
+		twinLine(m, 34, 10, 1.15)
+		SlashFx.impact(m.wound, workspace.CurrentCamera.CFrame.RightVector, "light", not m.mine, look(m, 1))
+		SlashFx.flash(m.model, look(m, 0.8))
+	end,
+	twin_wide = function(m)
+		twinLine(m, -10, 13, 1.35)
 		SlashFx.impact(m.wound, workspace.CurrentCamera.CFrame.RightVector, "light", not m.mine, look(m, 1))
 		SlashFx.flash(m.model, look(m, 0.8))
 	end,
@@ -383,10 +413,6 @@ local BEATS: { [string]: (Moment) -> () } = {
 		twinLine(m, 26, 10, 1.1)
 		SlashFx.impact(m.wound, -m.along, "heavy", not m.mine, look(m, 1.4))
 		SlashFx.speedLines(m.wound, -m.along, look(m, 1.4))
-	end,
-	twin_kick = function(m)
-		SlashFx.impact(m.wound, m.along, "heavy", not m.mine, look(m, 1.1))
-		Fx.dust(m.floor, 4, rgb(168, 150, 126), 0.4, 6)
 	end,
 	-- every cut he left in it opens at once
 	twin_star = function(m)
@@ -445,6 +471,17 @@ local BEATS: { [string]: (Moment) -> () } = {
 		SlashFx.crack(m.floor, math.clamp(m.size * 0.45, 5, 8), look(m, 1.2))
 		Fx.dust(m.floor, 5, rgb(168, 150, 126), 0.6, 9)
 	end,
+	-- forgekin's hammer is knocked on the floor once, as a smith knocks on his anvil
+	tap = function(m)
+		local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local at = root.CFrame:PointToWorldSpace(Vector3.new(3, 0, 2.5))
+			at = Vector3.new(at.X, m.floor.Y + 0.1, at.Z)
+			local ember = if m.plain then rgb(232, 232, 236) else rgb(255, 170, 70)
+			Fx.fling(CFrame.lookAlong(at, UP), "ember", ember, 8, 2.5, 0.25, 70, 0.35)
+			Fx.dust(at, 1.6, rgb(150, 134, 120), 0.3, 4)
+		end
+	end,
 	-- forgekin's hammer: the thruster in the head lights while it hangs behind him
 	ignite = function(m)
 		local hand = (m.char:FindFirstChild("Right Arm") or m.char:FindFirstChild("RightHand")) :: BasePart?
@@ -502,8 +539,8 @@ BEATS.pierce = function(m)
 	SlashFx.impact(m.wound, m.along, "heavy", not m.mine, look(m, 1.4))
 	SlashFx.flash(m.model, look(m, 1.2))
 end
--- the blade is flicked clear
-BEATS.flick = function(m)
+-- the blade is whipped clear
+BEATS.whip = function(m)
 	SlashFx.speedLines(m.wound - m.along * 1.5, UP * 0.5 - m.along, look(m, 0.9))
 end
 -- the five points go off, and the star stands between them for a moment
@@ -518,6 +555,397 @@ BEATS.burst = function(m)
 	SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.55))
 	SlashFx.flash(m.model, look(m, 1.55))
 	Fx.dust(m.floor, 4, rgb(168, 186, 172), 0.5, 9)
+end
+
+-- the katana's kit (races6/night_katana_finish.py). The umbral draw it in their own ink, others in their slash
+local function inked(m: Moment, from: Vector3, to: Vector3, wide: number)
+	if m.race ~= "umbral" then
+		SlashFx.path({ from, to }, { m.along, m.along }, wide, look(m, 1))
+		return
+	end
+	local side = (to - from):Cross(workspace.CurrentCamera.CFrame.LookVector)
+	side = if side.Magnitude > 1e-3 then side.Unit else UP
+	Fx.tear(function(x: number): (Vector3, Vector3)
+		return from:Lerp(to, x), side
+	end, { hairs = Torn.bundle(wide * 0.35, 3, INK, RIM, 0, math.random), rough = 0.3, stay = 0.14, gone = 0.14 })
+end
+
+-- the passing cut before the blade is driven back
+BEATS.draw = function(m)
+	local way = m.along:Cross(UP)
+	way = if way.Magnitude > 1e-3 then way.Unit else Vector3.xAxis
+	inked(m, m.wound - way * 4.5, m.wound + way * 4.5, 2.2)
+end
+-- the whole length pulled out through it
+BEATS.drag = function(m)
+	SlashFx.impact(m.wound, -m.along, "heavy", not m.mine, look(m, 1.2))
+	SlashFx.speedLines(m.wound, m.along:Cross(UP), look(m, 1.2))
+end
+BEATS.flick = function(m)
+	local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		Fx.dust(Vector3.new(root.Position.X, m.floor.Y + 0.05, root.Position.Z), 2.2, rgb(120, 112, 130), 0.3, 4)
+	end
+end
+-- the guard meets the scabbard, and what was cut opens: three lines through the wound, one after another
+BEATS.noto = function(m)
+	local held = m.char:FindFirstChild("Weapon") :: BasePart?
+	if held then
+		SlashFx.ring(CFrame.lookAlong(held.Position, held.CFrame.LookVector), 1.1, look(m, 0.5))
+	end
+	local lens = workspace.CurrentCamera.CFrame
+	local long = math.clamp(m.size * 0.55, 4, 8)
+	for i, turned in { 28, -36, 84 } do
+		task.delay((i - 1) * 0.07 / speed(), function()
+			local way = lens.RightVector * math.cos(rad(turned)) + lens.UpVector * math.sin(rad(turned))
+			local middle = m.wound - lens.LookVector
+			inked(m, middle - way * long, middle + way * long, 1.8)
+		end)
+	end
+end
+
+-- melodin's war fan (races6/night_fan_finish): what the fan cut opens like a fan, torn ribs spread from one root across
+-- the view. tilt: degrees the whole spread is turned. long: studs of a rib
+local function ribbed(m: Moment, count: number, long: number, tilt: number)
+	local lens = workspace.CurrentCamera.CFrame
+	local root = m.wound - lens.LookVector * 1.1
+	for i = 1, Fx.thin(count) do
+		local a = rad(tilt + 15 + 150 * (i - 1) / math.max(1, count - 1))
+		local ray = lens.RightVector * math.cos(a) + lens.UpVector * math.sin(a)
+		local side = ray:Cross(lens.LookVector)
+		local hairs: { Torn.Hair } = {
+			{
+				colour = if m.plain then rgb(226, 228, 236) else rgb(222, 84, 152),
+				head = if m.plain then rgb(255, 255, 255) else rgb(255, 190, 218),
+				wide = long * 0.11,
+				clear = 0.15,
+				glow = 0.2,
+			},
+			{
+				colour = if m.plain then rgb(255, 255, 255) else rgb(240, 200, 120),
+				wide = long * 0.035,
+				from = 0.2,
+				to = 0.9,
+				glow = 0.45,
+			},
+		}
+		Fx.tear(function(x: number): (Vector3, Vector3)
+			return root + ray * (long * (0.12 + 0.88 * x)), side
+		end, { hairs = hairs, rough = 0.3, stay = 0.16, gone = 0.14, pieces = 4 })
+	end
+end
+
+-- the fan snaps open inside it
+BEATS.bloom = function(m)
+	ribbed(m, 7, math.clamp(m.size * 0.45, 3.4, 6.5), 0)
+	SlashFx.impact(m.wound, UP, "heavy", not m.mine, look(m, 1.3))
+	SlashFx.flash(m.model, look(m, 1.2))
+end
+-- she snaps it shut with her back to it: everything it was cut with opens at once
+BEATS.click = function(m)
+	local long = math.clamp(m.size * 0.6, 4.5, 8.5)
+	ribbed(m, 9, long, 0)
+	task.delay(0.08 / speed(), function()
+		ribbed(m, 7, long * 0.65, 180)
+	end)
+	SlashFx.impact(m.wound, -UP, "finisher", not m.mine, look(m, 1.55))
+	SlashFx.flash(m.model, look(m, 1.55))
+	Fx.dust(m.floor, 5, rgb(214, 176, 186), 0.6, 10)
+end
+-- the thrown fan bites as it goes round
+BEATS.saw = function(m)
+	local held = m.char:FindFirstChild("Weapon") :: BasePart?
+	if held then
+		local way = held.Position - m.wound
+		way = if way.Magnitude > 1e-3 then way.Unit else UP
+		SlashFx.speedLines(held.Position, way:Cross(UP), look(m, 0.9))
+		SlashFx.impact(held.Position, way:Cross(UP), "light", not m.mine, look(m, 1))
+	end
+end
+
+-- felyn's claws (races6/night_claws_finish): three torn lines through the wound for every swipe, the other way each time
+local raked = 0
+BEATS.rake = function(m)
+	raked += 1
+	local lens = workspace.CurrentCamera.CFrame
+	local turned = rad(if raked % 2 == 0 then 38 else -38)
+	local way = lens.RightVector * math.cos(turned) + lens.UpVector * math.sin(turned)
+	local side = way:Cross(lens.LookVector)
+	local long = math.clamp(m.size * 0.5, 3.6, 6.5)
+	local middle = m.wound - lens.LookVector * 1.1
+	for i = -1, 1 do
+		local hairs: { Torn.Hair } = {
+			{
+				colour = if m.plain then rgb(226, 228, 236) else rgb(214, 104, 30),
+				head = if m.plain then rgb(255, 255, 255) else rgb(255, 214, 150),
+				wide = long * (if i == 0 then 0.075 else 0.055),
+				clear = 0.1,
+				glow = 0.3,
+			},
+			{
+				colour = if m.plain then rgb(255, 255, 255) else rgb(255, 244, 224),
+				wide = long * 0.022,
+				from = 0.3,
+				glow = 0.6,
+			},
+		}
+		local from = middle + side * (i * long * 0.17) - way * (long * 0.5)
+		Fx.tear(function(x: number): (Vector3, Vector3)
+			return from + way * (long * x) + side * (math.sin(x * math.pi) * long * 0.07), side
+		end, { hairs = hairs, rough = 0.5, draw = 0.03, stay = 0.12, gone = 0.08 })
+	end
+	Fx.fling(CFrame.lookAlong(m.wound, way), "chip", rgb(158, 134, 104), if low() then 3 else 7, 6, 0.24, 40, 0.4)
+	local Sfx = require(script.Parent:WaitForChild("Sfx")) :: any
+	Sfx.play("hit_light", { at = m.wound, race = m.race })
+end
+
+---------------------------------------------------------------- the umbrella's canopy (FinisherKits/umbrella)
+-- Body6 holds a paired clip's umbrella shut, so a kit's finisher opens it itself: a copy of the open mesh rides on the
+-- one in the hand, and the furled one is hidden under it until it is shut again
+do
+	local canopies: { [Model]: { parts: { BasePart }, hidden: { BasePart } } } = setmetatable({}, { __mode = "k" }) :: any
+
+	local function formOf(part: BasePart): string?
+		local said = part:GetAttribute("Form")
+		if type(said) == "string" then
+			return said
+		end
+		if not part:IsA("MeshPart") then
+			return nil
+		end
+		local meshes = game:GetService("ReplicatedStorage"):FindFirstChild("Meshes")
+		for _, mesh in if meshes then meshes:GetDescendants() else {} do
+			if mesh:IsA("MeshPart") and mesh.MeshId == part.MeshId then
+				if string.find(mesh.Name, "_open") then
+					return "open"
+				elseif string.find(mesh.Name, "_closed") or string.find(mesh.Name, "_shut") then
+					return "closed"
+				end
+			end
+		end
+		return nil
+	end
+
+	local function shut(char: Model)
+		local made = canopies[char]
+		if not made then
+			return
+		end
+		canopies[char] = nil
+		for _, part in made.parts do
+			part:Destroy()
+		end
+		for _, part in made.hidden do
+			part.LocalTransparencyModifier = 0
+		end
+	end
+
+	local function open(char: Model)
+		shut(char)
+		local made: { parts: { BasePart }, hidden: { BasePart } } = { parts = {}, hidden = {} }
+		local closed = {}
+		for _, part in char:GetChildren() do
+			if part.Name ~= "Weapon" or not part:IsA("BasePart") then
+				continue
+			end
+			local form = formOf(part)
+			if form == "closed" then
+				table.insert(closed, part)
+			elseif form == "open" then
+				local copy = part:Clone()
+				for _, child in copy:GetChildren() do
+					if not (child:IsA("SpecialMesh") or child:IsA("SurfaceAppearance")) then
+						child:Destroy()
+					end
+				end
+				copy.Name, copy.Transparency, copy.Anchored = "Canopy", 0, false
+				copy.CFrame = part.CFrame
+				local weld = Instance.new("Weld")
+				weld.Part0, weld.Part1 = part, copy
+				weld.Parent = copy
+				copy.Parent = char
+				table.insert(made.parts, copy)
+			end
+		end
+		-- without an open mesh the furled one stays
+		if #made.parts == 0 then
+			return
+		end
+		for _, part in closed do
+			part.LocalTransparencyModifier = 1
+			table.insert(made.hidden, part)
+		end
+		canopies[char] = made
+		-- a finisher that is broken off may not leave it open
+		task.delay(3.5 / speed(), function()
+			if canopies[char] == made then
+				shut(char)
+			end
+		end)
+	end
+
+	-- the middle of the canopy, ahead of the hand along the shaft
+	local function crown(m: Moment): Vector3
+		local made = canopies[m.char]
+		return if made then made.parts[1].Position else m.wound - m.along * 1.5
+	end
+
+	local function water(m: Moment, at: Vector3, out: Vector3, count: number, wide: number)
+		if m.race ~= "undra" or low() then
+			return
+		end
+		for i, blue in { rgb(70, 154, 218), rgb(222, 242, 250), rgb(34, 98, 170) } do
+			local way = CFrame.lookAlong(at, out)
+			Fx.fling(way, "drop", blue, count, wide * (0.8 + 0.25 * i), 0.3, 70, 0.6)
+		end
+	end
+
+	BEATS.um_open = function(m)
+		open(m.char)
+		local at = crown(m)
+		SlashFx.ring(CFrame.lookAlong(at, m.along), 2.6, look(m, 0.9))
+		water(m, at, m.along, 5, 2.5)
+	end
+	BEATS.um_shut = function(m)
+		local at = crown(m)
+		shut(m.char)
+		water(m, at, -m.along, 3, 1.5)
+	end
+	-- it opens in the wound or against it: the biggest water of the clip
+	BEATS.um_burst = function(m)
+		open(m.char)
+		SlashFx.ring(CFrame.lookAlong(m.wound - m.along * 0.5, m.along), 5, look(m, 1.55))
+		SlashFx.ring(CFrame.lookAlong(m.floor + UP * 0.2, UP), 6, look(m, 1))
+		SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.55))
+		if m.race == "undra" then
+			Fx.splash(m.floor, rgb(176, 218, 240), math.clamp(m.size * 0.6, 5, 10), 0.6)
+		end
+		water(m, m.wound, UP - m.along, 14, 6)
+	end
+end
+
+-- the spear: everything it does is a long line or a wheel
+local function underfoot(m: Moment): Vector3?
+	local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root and Vector3.new(root.Position.X, m.floor.Y, root.Position.Z)
+end
+
+-- the pole goes round over him
+BEATS.spearWheel = function(m)
+	local foot = underfoot(m)
+	if foot then
+		SlashFx.ring(CFrame.lookAlong(foot + UP * 5.4, UP), 5, look(m, 0.9))
+	end
+end
+
+-- one needle of light from behind the hands and out through the far side
+BEATS.spearPierce = function(m)
+	SlashFx.thrust(CFrame.lookAlong(m.wound - m.along * 7, m.along), 12, look(m, 1.55))
+	SlashFx.speedLines(m.wound + m.along * 1.5, m.along, look(m, 1.4))
+end
+
+BEATS.spearLever = function(m)
+	SlashFx.speedLines(m.wound, UP, look(m, 1.4))
+	local foot = underfoot(m)
+	if foot then
+		SlashFx.crack(foot, 5, look(m, 1))
+		Fx.dust(foot + UP * 0.05, 4, rgb(168, 150, 126), 0.5, 8)
+	end
+end
+
+-- the flat of the whole pole, taken round at the waist
+BEATS.spearReap = function(m)
+	local foot = underfoot(m)
+	if foot then
+		SlashFx.ring(CFrame.lookAlong(foot + UP * 2.6, UP), 6.5, look(m, 1.4))
+	end
+	SlashFx.impact(m.wound, m.along:Cross(UP), "heavy", not m.mine, look(m, 1.4))
+	SlashFx.flash(m.model, look(m, 1.2))
+end
+
+BEATS.spearDrive = function(m)
+	local foot = underfoot(m)
+	if foot then
+		Fx.dust(foot + UP * 0.05, 4, rgb(168, 150, 126), 0.45, 8)
+	end
+	Fx.dust(m.floor, 3, rgb(168, 150, 126), 0.4, 6)
+end
+
+-- the butt bites into the floor
+BEATS.spearButt = function(m)
+	local foot = underfoot(m)
+	if foot then
+		SlashFx.crack(foot, 4.5, look(m, 1.1))
+		SlashFx.ring(CFrame.lookAlong(foot + UP * 0.2, UP), 2.6, look(m, 0.7))
+	end
+end
+
+BEATS.spearVault = function(m)
+	SlashFx.after(m.char, { race = m.race, plain = m.plain, copies = 3, apart = 0.04 })
+	local foot = underfoot(m)
+	if foot then
+		SlashFx.speedLines(foot + UP * 2, UP + m.along, look(m, 1.2))
+	end
+end
+
+-- the falling crescent: one line from high over him down into it
+BEATS.spearFall = function(m)
+	SlashFx.thrust(CFrame.lookAlong(m.wound + UP * 8 - m.along * 3, m.along * 3 - UP * 8), 11, look(m, 1.55))
+	SlashFx.speedLines(m.wound, -UP, look(m, 1.55))
+	SlashFx.flash(m.model, look(m, 1.55))
+end
+
+-- the terran's sword and shield (finish_kits/sword_shield): the sword is the chisel, the shield the mallet, and the
+-- rock answers every blow on the pommel
+do
+	local Sfx = require(script.Parent:WaitForChild("Sfx"))
+	local STONE = { rgb(112, 82, 56), rgb(150, 118, 84), rgb(66, 50, 38) }
+
+	local function knock(m: Moment, hard: number)
+		-- the shield rings on the hilt, a little behind the wound
+		local hilt = m.wound - m.along * 2.4
+		SlashFx.impact(hilt, m.along, "heavy", not m.mine, look(m, 1.1 * hard))
+		SlashFx.impact(m.wound, m.along, "heavy", not m.mine, look(m, 1.2 * hard))
+		SlashFx.flash(m.model, look(m, hard))
+		local on = CFrame.lookAlong(m.wound, m.along)
+		Fx.fling(on, "chip", STONE[2], if low() then 4 else math.floor(9 * hard), 6 * hard, 0.7, 65, 0.6)
+		Fx.dust(m.floor, 4 * hard, rgb(176, 148, 112), 0.5, if low() then 4 else 8)
+		spikes(m.floor, 2.6 * hard, 2 * hard, if low() then 3 else 6, STONE, 0.3)
+		Sfx.play("hit_light", { at = hilt, race = m.race })
+	end
+
+	BEATS.keyKnock = function(m)
+		knock(m, 1)
+	end
+	BEATS.keyDrive = function(m)
+		knock(m, 1.45)
+	end
+	-- the face of the shield throws it off the blade
+	BEATS.keyShove = function(m)
+		SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.4))
+		SlashFx.speedLines(m.wound, m.along, look(m, 1.4))
+		Fx.fling(CFrame.lookAlong(m.wound, m.along), "splinter", STONE[1], if low() then 4 else 10, 7, 0.6, 70, 0.55)
+		Fx.dust(m.floor, 6, rgb(176, 148, 112), 0.6, if low() then 5 else 10)
+		Sfx.play("hit_finisher", { at = m.wound, race = m.race })
+	end
+end
+
+-- the scythe (races6/night_scythe_finish.py): the yank drags dust and the dark back along the haft
+BEATS.reapHook = function(m)
+	local back = -Vector3.new(m.along.X, 0, m.along.Z)
+	if back.Magnitude > 0.1 then
+		SlashFx.speedLines(m.wound, back.Unit, look(m, 1.3))
+		Fx.dust(m.floor + back.Unit * 1.5, 4.5, rgb(88, 74, 100), 0.45, 7)
+	end
+	Fx.wisps(m.wound, SlashFx.hue(m.race), 4, 1.2, 4)
+end
+-- the turn into the last reap leaves him behind, and the dark gathers on the blade
+BEATS.reapMoon = function(m)
+	SlashFx.after(m.char, { race = m.race, plain = m.plain, copies = 4, apart = 0.025 })
+	local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		Fx.wisps(root.Position, SlashFx.hue(m.race), 6, 1.4, 6)
+	end
 end
 
 -- false when nothing is drawn for this beat

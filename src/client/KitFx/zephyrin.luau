@@ -2,24 +2,35 @@
 -- the effects of the zephyrin kit. Data/Kits/zephyrin.luau names them (fx = "touch") and Casts.luau calls them, for your
 -- own moves and for everybody else's. How to write one: docs/combat/AUTHORING.md
 --
--- the look: air drawn with a fine soft brush. A thrust goes away from the camera and is hardly seen, so a lance of light
--- lies on the real blade and wind screws forward round it. A cut is the ribbon of the blade, and the air it tore loose
--- flies on. What is left over is dust and a few leaves. Lines are bright and narrow, nothing glows wide.
+-- the look: air drawn with a fine soft brush, in the race's green. Every blow has a wide layered cut (SlashFx) on the
+-- way the point really goes, drawn at contact out of the clip of the block body (art/combat/r6/races6/night_rapier*.py),
+-- and a thrust lays a lance of light on the steel with rings round it, because it is hidden behind the body. A plain
+-- blade (wood, iron) has the same shapes in pale steel and none of the wind. Nothing but the fields of an ability is
+-- seen longer than 0.3 s.
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Imbue = require(Shared.Rules.Imbue)
+
 local Client = script.Parent.Parent
+local Body6 = require(Client:WaitForChild("Body6"))
 local BladeTrail = require(Client:WaitForChild("BladeTrail"))
 local Fx = require(Client:WaitForChild("SkillFx"))
+local SlashFx = require(Client:WaitForChild("SlashFx"))
 local FxContext = require(Client:WaitForChild("FxContext"))
 type Context = FxContext.Context
 
-local JADE = Color3.fromRGB(56, 184, 112)
-local MINT = Color3.fromRGB(150, 240, 184)
-local PALE = Color3.fromRGB(226, 255, 236)
-local MOSS = Color3.fromRGB(30, 112, 72)
+local RACE = SlashFx.colours("zephyrin")
+local STEEL = SlashFx.colours("zephyrin", true)
+local JADE = RACE.body:Lerp(RACE.deep, 0.5)
+local MINT = RACE.body
+local PALE = RACE.core
+local MOSS = RACE.deep
+-- the longest anything that is not a field of an ability is seen
+local MOST = SlashFx.MOST
 local DUST = Color3.fromRGB(168, 186, 172)
 local SOIL = Color3.fromRGB(38, 52, 44)
 local STONE = Color3.fromRGB(104, 112, 106)
@@ -103,6 +114,12 @@ local SPEAR: { Layer } = {
 	{ wide = 0.5, clear = 0.2, glow = 0.65, colour = MINT },
 	{ wide = 0.22, clear = 0, glow = 0.95, colour = PALE },
 }
+-- the same stroke off a blade with no magic in it
+local BARE: { Layer } = {
+	{ wide = 1, clear = 0.6, glow = 0.05, colour = STEEL.deep },
+	{ wide = 0.5, clear = 0.25, glow = 0.1, colour = STEEL.body },
+	{ wide = 0.22, clear = 0, glow = 0.4, colour = STEEL.core },
+}
 -- far away or in the background
 local HAZE: { Layer } = {
 	{ wide = 1, clear = 0.66, glow = 0.2, colour = MOSS },
@@ -174,6 +191,7 @@ type Run = { layers: { Layer }?, count: number?, draw: number?, stay: number? }
 local function thread(cf: CFrame, path: Path, width: number, time: number, run: Run?)
 	local look: Run = run or {}
 	local count = look.count or 12
+	time = math.min(time, MOST)
 	local s = strip(cf, count, look.layers or WIND, true)
 	local draw, stay = look.draw or 0.05, look.stay or 0.03
 	local gone = math.max(time - draw - stay, 0.05)
@@ -226,6 +244,7 @@ end
 
 -- a straight soft line that is pointed at both ends, thins out and is gone
 local function line(from: Vector3, to: Vector3, width: number, time: number, stay: number, layers: { Layer }?)
+	time = math.min(time, MOST)
 	local cf = towards(from, to)
 	local long = (to - from).Magnitude
 	local s = strip(cf, 5, layers or SPEAR, false)
@@ -247,14 +266,23 @@ end
 
 -- streaks that start wide round at and close to one point far ahead: a line that goes straight away from the camera has
 -- no length on the screen, these have
-local function rays(at: CFrame, count: number, wide: number, back: number, ahead: number, width: number, time: number)
+local function rays(
+	at: CFrame,
+	count: number,
+	wide: number,
+	back: number,
+	ahead: number,
+	width: number,
+	time: number,
+	layers: { Layer }?
+)
 	local first = between(0, 6.28)
 	for i = 1, count do
 		local a = first + i * 6.28 / count + between(-0.35, 0.35)
 		local out = Vector3.new(math.cos(a), math.sin(a), 0) * wide * between(0.6, 1.1)
 		local from = at * CFrame.new(out + Vector3.zAxis * back * between(0.4, 1))
 		local to = at * CFrame.new(out * 0.12 - Vector3.zAxis * ahead * between(0.6, 1))
-		line(from.Position, to.Position, width * between(0.6, 1.2), time * between(0.8, 1.1), 0.05, WIND)
+		line(from.Position, to.Position, width * between(0.6, 1.2), time * between(0.8, 1.1), 0.05, layers or WIND)
 	end
 end
 
@@ -281,6 +309,7 @@ type Burst = {
 }
 
 local function burst(at: CFrame, count: number, b: Burst)
+	local long = math.min(b.life, MOST)
 	local anchor = Fx.neon(b.area or Vector3.one * 0.2, at, JADE)
 	anchor.Transparency = 1
 	local e = Instance.new("ParticleEmitter")
@@ -293,7 +322,7 @@ local function burst(at: CFrame, count: number, b: Burst)
 		NumberSequenceKeypoint.new(0.65, clear + (1 - clear) * 0.25),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	e.Lifetime, e.Speed = NumberRange.new(b.life * 0.5, b.life), NumberRange.new(b.speed * 0.4, b.speed)
+	e.Lifetime, e.Speed = NumberRange.new(long * 0.5, long), NumberRange.new(b.speed * 0.4, b.speed)
 	e.SpreadAngle, e.EmissionDirection = Vector2.new(b.spread, b.spread), Enum.NormalId.Front
 	e.Drag, e.Acceleration = b.drag or 0, UP * (b.pull or 0)
 	if b.squash then
@@ -311,7 +340,7 @@ local function burst(at: CFrame, count: number, b: Burst)
 	local speed = pace()
 	e.TimeScale, e.Rate, e.Parent = speed, 0, anchor
 	e:Emit(count)
-	Debris:AddItem(anchor, b.life / speed + 0.1)
+	Debris:AddItem(anchor, long / speed + 0.02)
 end
 
 local GREEN = ColorSequence.new({
@@ -321,10 +350,10 @@ local GREEN = ColorSequence.new({
 })
 
 -- hairs of air thrown on along -Z of at
-local function needles(at: CFrame, count: number, speed: number, spread: number, size: number)
+local function needles(at: CFrame, count: number, speed: number, spread: number, size: number, bare: boolean?)
 	burst(at, count, {
 		texture = Fx.TEX.spark,
-		colour = GREEN,
+		colour = if bare then ColorSequence.new(STEEL.core, STEEL.body) else GREEN,
 		size = NumberSequence.new(0.42 * size, 0.04),
 		life = 0.3,
 		speed = speed,
@@ -355,7 +384,7 @@ local function dust(c: Context, at: Vector3, size: number, count: number)
 	for _ = 1, some(c, math.ceil(count / 2)) do
 		local way = CFrame.Angles(0, rad(between(-75, 75)), 0):VectorToWorldSpace(c.cf.LookVector)
 		local from = at + UP * 0.15 + way * 0.4
-		smear(from, from + way * size * between(0.8, 1.3), size * between(0.3, 0.45), 0.35)
+		smear(from, from + way * size * between(0.8, 1.3), size * between(0.3, 0.45), 0.28)
 	end
 end
 
@@ -379,7 +408,7 @@ end
 local function leaves(c: Context, at: CFrame, count: number, wide: number, far: number, time: number?)
 	local n = some(c, count)
 	local half = math.ceil(n / 2)
-	local life = (time or 0.6) / c.speed
+	local life = math.min(time or MOST, MOST) / c.speed
 	Fx.fling(at, "leaf", JADE, half, far, 0.55, math.clamp(wide * 14, 25, 70), life)
 	Fx.fling(at, "leaf", MINT, n - half, far * 0.8, 0.45, math.clamp(wide * 14, 25, 70), life)
 end
@@ -387,7 +416,7 @@ end
 -- crumbs of the ground where the point went into it
 local function chips(c: Context, at: Vector3, count: number, far: number)
 	local up = CFrame.lookAlong(at, Vector3.new(0.01, 1, 0))
-	Fx.fling(up, "chip", STONE, some(c, count), far, 0.45, 60, 0.6)
+	Fx.fling(up, "chip", STONE, some(c, count), far, 0.45, 60, MOST / c.speed)
 end
 
 ---------------------------------------------------------------- what the blade does
@@ -403,12 +432,12 @@ end
 
 -- a thrust: a bright lance lies on the steel as long as the blow stands, then it leaves the blade forwards. Wind screws
 -- on round it and opens, that is what is seen of it from behind
-local function lance(c: Context, size: number, coils: number, reach: number?)
+local function lance(c: Context, size: number, coils: number, reach: number?, bare: boolean?)
 	-- the body takes the pose of this frame right after its effects were called
 	task.defer(function()
 		local at, long = steel(c)
 		local ahead = reach or beyond(c, at.Position)
-		local s = strip(at, 7, SPEAR, false)
+		local s = strip(at, 7, if bare then BARE else SPEAR, false)
 		local ride = 0.05 + 0.03 * size
 		local time = ride + 0.16
 		local function place(t: number)
@@ -430,10 +459,11 @@ local function lance(c: Context, size: number, coils: number, reach: number?)
 		play(time, place, function()
 			s.anchor:Destroy()
 		end)
-		Fx.burstStar(at.Position, 2.3 * size, PALE, 0.09)
-		needles(at, some(c, math.ceil(7 * size)), 62, 8, size)
-		rays(at, some(c, 6), 2.3 * size, 4.5, ahead, 0.5 * size, 0.2)
-		for i = 1, coils do
+		Fx.burstStar(at.Position, 2.3 * size, if bare then STEEL.core else PALE, 0.09)
+		needles(at, some(c, math.ceil(7 * size)), 62, 8, size, bare)
+		rays(at, some(c, 6), 2.3 * size, 4.5, ahead, 0.5 * size, 0.2, if bare then BARE else nil)
+		-- wind is the race's, a plain blade has none
+		for i = 1, if bare then 0 else coils do
 			after(c, 0.018 * i, function()
 				local from = steel(c) * CFrame.new(0, 0, 2 - i * 0.7)
 				coil(from, ahead + 1.5, 0.5 * size, (1.4 + 0.7 * i) * size, 0.55, 1.2 * size, 0.2 + 0.04 * i)
@@ -467,7 +497,8 @@ local function wake(c: Context, seconds: number, look: Wake)
 	c.cleanup(function()
 		live = false
 	end)
-	play(seconds + look.time, function(t)
+	local fly = math.min(look.time, MOST)
+	play(seconds + fly, function(t)
 		if t < seconds and live and not freed then
 			local tip = (steel(c) * CFrame.new(0, 0, 0.3)).Position
 			local last = points[#points]
@@ -481,7 +512,7 @@ local function wake(c: Context, seconds: number, look: Wake)
 		if #points < 3 then
 			return
 		end
-		local go = if freed then math.clamp((t - freed) / look.time, 0, 1) else 0
+		local go = if freed then math.clamp((t - freed) / fly, 0, 1) else 0
 		local out = 1 - (1 - go) ^ 2
 		local places, across, widths = {}, {}, {}
 		for k = 1, count do
@@ -551,6 +582,62 @@ function zephyrin.impact(at: Vector3, from: Vector3, heavy: boolean)
 	needles(spot * CFrame.new(0, 0, -0.8), if heavy then 12 else 6, 44 * size, 26, size)
 end
 
+---------------------------------------------------------------- where the point goes
+
+local function plain(c: Context): boolean
+	return Imbue.plain(c.char:GetAttribute("Make"), c.move)
+end
+
+local function lookOf(c: Context): SlashFx.Look
+	return { race = "zephyrin", plain = plain(c), weight = SlashFx.weightOf(c.char, "zephyrin") }
+end
+
+local function clipName(c: Context): string?
+	local name = "zephyrin_" .. (c.move.clip or "")
+	return if c.char:GetAttribute("Body6") and Body6.has(name) then name else nil
+end
+
+-- the clip frame of the hit this event is on
+local function contact(c: Context): number
+	local at = if c.index > 1 and c.move.again then c.move.again[c.index - 1] else c.move.hit
+	return math.floor((at or 0) * 60 + 0.5)
+end
+
+-- the fist on a frame of the clip, -Z towards the point
+local function fist(c: Context, name: string, frame: number): CFrame
+	local cf = Body6.sample(name, frame / 60).cf
+	return c.cf * cf.Torso * cf.RA * cf.RW
+end
+
+-- the wide layered cut over the outer half of the blade's way, from `before` frames ahead of contact to `after` past it
+local function swept(c: Context, before: number, past: number, wide: number?)
+	local name = clipName(c)
+	if not name then
+		return
+	end
+	local long = (c.tip() - c.hand().Position).Magnitude
+	local hit = contact(c)
+	local places: { Vector3 }, out: { Vector3 } = {}, {}
+	for half = (hit - before) * 2, (hit + past) * 2 do
+		local hand = fist(c, name, half / 2)
+		table.insert(places, hand.Position + hand.LookVector * long)
+		table.insert(out, hand.LookVector)
+	end
+	SlashFx.path(places, out, long * 0.55 * (wide or 1), lookOf(c))
+end
+
+-- a thrust: from behind the blade is hidden by the body, so wide rings stand round its way
+local function pierce(c: Context, size: number)
+	local name = clipName(c)
+	local long = (c.tip() - c.hand().Position).Magnitude
+	local hand = if name then fist(c, name, contact(c)) else (steel(c))
+	local from = if name then hand.Position else c.hand().Position
+	local cf = CFrame.lookAlong(from, if name then hand.LookVector else (c.tip() - from).Unit)
+	local look = lookOf(c)
+	SlashFx.thrust(cf, long + 3 * size, look)
+	SlashFx.ring(cf * CFrame.new(0, 0, -long * 0.8), 2.4 * size, look)
+end
+
 ---------------------------------------------------------------- the combo
 
 -- a cut begins: Crosswind, and the two of the ultimate
@@ -563,46 +650,61 @@ function zephyrin.edge(c: Context)
 end
 
 function zephyrin.touch(c: Context)
-	lance(c, 1, 1)
+	pierce(c, 1)
+	lance(c, 1, 1, nil, plain(c))
 end
 
--- up out of the lunge, from low on the left to high on the right
+-- the flat wind cut across
 function zephyrin.flick(c: Context)
+	swept(c, 2, 3)
+	local bare = plain(c)
 	task.defer(function()
 		local cut = cutting(c)
-		Fx.burstStar(cut.Position, 2.2, PALE, 0.09)
-		needles(cut, some(c, 12), 50, 14, 1)
-		leaves(c, cut, 2, 0.8, 4)
+		Fx.burstStar(cut.Position, 2.2, if bare then STEEL.core else PALE, 0.09)
+		needles(cut, some(c, 12), 50, 14, 1, bare)
+		if not bare then
+			leaves(c, cut, 2, 0.8, 4)
+		end
 	end)
 end
 
 -- from under the guard: dust jumps off the floor where she drops, and the line climbs
 function zephyrin.under(c: Context)
-	lance(c, 1.1, 1)
+	swept(c, 3, 3)
+	pierce(c, 1.1)
+	lance(c, 1.1, 1, nil, plain(c))
 	dust(c, c.floor + c.cf.LookVector * 3.2, 4.2, 6)
 end
 
 function zephyrin.two(c: Context)
-	if c.index == 1 then
-		lance(c, 0.85, 0)
-	else
-		lance(c, 1.2, 1)
-	end
+	local size = if c.index == 1 then 0.85 else 1.2
+	pierce(c, size)
+	lance(c, size, if c.index == 1 then 0 else 1, nil, plain(c))
 end
 
 -- once round on one foot: the point winds a thread of air over her head
 function zephyrin.turn(c: Context)
-	wake(c, 0.22, { width = 0.7, time = 0.24, grow = 0.12 })
+	local bare = plain(c)
+	wake(c, 0.22, { width = 1.2, time = 0.2, grow = 0.12, layers = if bare then BARE else nil })
+	if not bare then
+		SlashFx.after(c.char, { race = "zephyrin", copies = 2, apart = 0.06 })
+	end
 	dust(c, c.floor + c.cf.LookVector * 0.9, 2.6, 4)
 end
 
+-- down to the floor and ripped up to the sky: the widest cut of the five
 function zephyrin.arabesque(c: Context)
-	lance(c, 1.65, 2)
-	task.defer(function()
-		local at = steel(c)
-		leaves(c, at, 6, 2.4, 6)
-		light(c, at.Position, 10, 0.18)
-	end)
+	local bare = plain(c)
+	swept(c, 3, 5, 1.4)
+	pierce(c, 1.5)
+	lance(c, 1.65, 2, nil, bare)
+	if not bare then
+		task.defer(function()
+			local at = steel(c)
+			leaves(c, at, 6, 2.4, 6)
+			light(c, at.Position, 10, 0.18)
+		end)
+	end
 	dust(c, c.floor + c.cf.LookVector * 2.7, 5, 6)
 end
 
@@ -615,7 +717,7 @@ local function drag(c: Context, from: number, to: number)
 		local low = c.floor + side + UP * 0.15
 		after(c, i * 0.025, function()
 			local look = c.cf.LookVector
-			smear(low + look * (from + i), low + look * (to - between(0, 2)), between(1.1, 1.7), 0.4)
+			smear(low + look * (from + i), low + look * (to - between(0, 2)), between(1.1, 1.7), 0.28)
 		end)
 	end
 end
@@ -696,6 +798,7 @@ end
 
 -- she is a bird for three frames: two long wings open from her shoulders
 function zephyrin.skylark(c: Context)
+	pierce(c, 1.4)
 	lance(c, 1, 0, 6)
 	-- she stops: one clean cut across the far end
 	local far = c.cf.Rotation + c.root.Position + c.cf.LookVector * 4
@@ -711,7 +814,7 @@ function zephyrin.skylark(c: Context)
 				local way = back:VectorToWorldSpace(Vector3.new(side * math.cos(lift), math.sin(lift), 0.55).Unit)
 				local over = back:VectorToWorldSpace(Vector3.new(-side * math.sin(lift), math.cos(lift), 0))
 				local root = back:PointToWorldSpace(Vector3.new(side * 0.9, -i * 0.15, i * 0.35))
-				Fx.feather(root, way, over, long, 1.1 - i * 0.18, 0.42, { MOSS, if i == 1 then MINT else JADE, PALE })
+				Fx.feather(root, way, over, long, 1.1 - i * 0.18, 0.28, { MOSS, if i == 1 then MINT else JADE, PALE })
 			end
 		end
 		leaves(c, steel(c), 6, 2.6, 6)
@@ -734,8 +837,8 @@ end
 local function blown(c: Context, at: CFrame, angle: number, far: number, count: number)
 	local out = at:VectorToWorldSpace(Vector3.new(math.sin(rad(angle)), math.cos(rad(angle)) + 0.2, 0).Unit)
 	local way = CFrame.lookAlong(at.Position + out * 2.5, out)
-	Fx.fling(way, "leaf", JADE, some(c, count), far, 0.55, 30, 0.6 / c.speed)
-	Fx.fling(way, "leaf", MOSS, some(c, count), far * 0.8, 0.45, 40, 0.5 / c.speed)
+	Fx.fling(way, "leaf", JADE, some(c, count), far, 0.55, 30, MOST / c.speed)
+	Fx.fling(way, "leaf", MOSS, some(c, count), far * 0.8, 0.45, 40, 0.26 / c.speed)
 end
 
 -- one cut for every touch: the angle it sits at, and how its plane leans so that it shows from the side as well
@@ -753,7 +856,9 @@ function zephyrin.petal(c: Context)
 	-- the circle of the cut sits off the middle, so it sweeps past him and not round him
 	local a = rad(cut.angle)
 	local off = CFrame.new(-math.sin(a) * 1.8, -math.cos(a) * 1.8, 0)
-	slice(at * off, 4.6, cut.angle - 70, cut.angle + 70, 2.1, 0.24)
+	swept(c, 2, 3)
+	-- and its echo on whoever stands in front
+	slice(at * off, 4.6, cut.angle - 70, cut.angle + 70, 1.5, 0.24)
 	blown(c, at, cut.angle, 6, 3)
 	drag(c, 2, 11)
 	toss(c, 7, 7, 0.8)
@@ -774,8 +879,9 @@ end
 -- the last cut goes through all of it, large, and everything is blown outward
 function zephyrin.bloom(c: Context)
 	local at = heart(c)
+	swept(c, 3, 4, 1.6)
 	local tilted = at * CFrame.Angles(rad(-18), 0, rad(-25))
-	slice(tilted * CFrame.new(0, -5, 0), 7, -85, 85, 4, 0.42)
+	slice(tilted * CFrame.new(0, -5, 0), 7, -85, 85, 4, MOST)
 	for i, cut in CUTS do
 		blown(c, at, cut.angle + 25, 9, if i % 2 == 0 then 3 else 4)
 	end
@@ -856,6 +962,7 @@ end
 function zephyrin.release(c: Context)
 	local wide = c.move.range * (1 + c.reach)
 	local axis = ground(c, 0)
+	swept(c, 2, 4, 1.3)
 	task.defer(function()
 		local cut = cutting(c)
 		Fx.burstStar(cut.Position, 4, PALE, 0.1)
@@ -877,8 +984,8 @@ function zephyrin.release(c: Context)
 			)
 		end)
 	end
-	Fx.dust(c.floor, wide * 0.8, DUST, 0.7, some(c, 12))
-	leaves(c, axis * CFrame.new(0, 1, 0) * CFrame.Angles(rad(90), 0, 0), 12, wide * 0.55, 3, 0.9)
+	Fx.dust(c.floor, wide * 0.8, DUST, MOST, some(c, 12))
+	leaves(c, axis * CFrame.new(0, 1, 0) * CFrame.Angles(rad(90), 0, 0), 12, wide * 0.55, 3)
 end
 
 ---------------------------------------------------------------- C: cyclone
@@ -903,6 +1010,7 @@ function zephyrin.send(c: Context)
 	local far = if shape and shape.kind == "sphere" then shape.ahead or 13 else 13
 	local wide = c.move.range * (1 + c.reach)
 	local start = ground(c, 0) * CFrame.new(0.6, 0, -4)
+	swept(c, 3, 3, 1.3)
 	lance(c, 1.3, 2)
 	local TIME = 0.42
 	-- the same green as the one that stays (StatusFx)
@@ -923,7 +1031,7 @@ function zephyrin.send(c: Context)
 		after(c, i * 0.075, function()
 			local x = 1 - (1 - i * 0.075 / TIME) ^ 2
 			local at = start * CFrame.new(0, 0, -(far - 4) * x)
-			Fx.dust(at.Position, 2.4 + 2.6 * x, DUST, 0.5, some(c, 3))
+			Fx.dust(at.Position, 2.4 + 2.6 * x, DUST, MOST, some(c, 3))
 			for k = 1, some(c, 2) do
 				local a = i * 1.9 + k * 3.14
 				swirl(at, { a, 0.8 + x, 0.3 }, { a + 4.5, 1.4 + 3.4 * x, 2 + 8 * x }, 1.1, 0.34)
@@ -1031,9 +1139,9 @@ function zephyrin.heaven(c: Context)
 		shown = open
 	end, function()
 		e.Enabled = false
-		Debris:AddItem(cloud, 1.4 / math.min(c.speed, 1))
-		play(0.55, function(t)
-			local x = t / 0.55
+		Debris:AddItem(cloud, MOST / math.min(c.speed, 1))
+		play(MOST, function(t)
+			local x = t / MOST
 			local out = 1 + 0.9 * (1 - (1 - x) ^ 2)
 			for _, arm in arms do
 				local points = {}
@@ -1089,6 +1197,7 @@ end
 function zephyrin.plunge(c: Context)
 	local reach = 1 + c.reach
 	local middle = ground(c, 0) * CFrame.new(0, 0, -AHEAD)
+	pierce(c, 1.6)
 	lance(c, 1.5, 1, 3)
 	task.defer(function()
 		local tip = c.tip()
@@ -1107,13 +1216,13 @@ function zephyrin.plunge(c: Context)
 				{ count = 16 }
 			)
 		end
-		Fx.scorch(spot, 8, SOIL, 1.5)
-		Fx.scorch(spot + UP * 0.03, 4, MOSS, 0.5, 0.4)
+		SlashFx.crack(spot, 8, lookOf(c))
+		Fx.scorch(spot + UP * 0.03, 4, MOSS, MOST, 0.4)
 		chips(c, spot + UP * 0.3, 8, 5)
 		light(c, spot + UP * 2, 14, 0.25)
 	end)
-	Fx.dust(middle.Position, WIDE * 0.85 * reach, DUST, 0.8, some(c, 12))
-	leaves(c, middle * CFrame.new(0, 1.5, 0) * CFrame.Angles(rad(90), 0, 0), 10, 9, 6, 0.9)
+	Fx.dust(middle.Position, WIDE * 0.85 * reach, DUST, MOST, some(c, 12))
+	leaves(c, middle * CFrame.new(0, 1.5, 0) * CFrame.Angles(rad(90), 0, 0), 10, 9, 6)
 	-- hit1 at f94, still at f149
 	local count = some(c, 14)
 	for i = 1, count do
@@ -1140,6 +1249,7 @@ end
 
 -- the two cuts on the ground; edge draws the wind that carries them on through the storm
 function zephyrin.cross(c: Context)
+	swept(c, 3, 3, 1.4)
 	task.defer(function()
 		local cut = cutting(c)
 		Fx.burstStar(cut.Position, 3.6, PALE, 0.1)
@@ -1179,6 +1289,7 @@ end
 function zephyrin.eye(c: Context)
 	local reach = 1 + c.reach
 	local middle = ground(c, 0) * CFrame.new(0, 0, -AHEAD)
+	pierce(c, 2.2)
 	task.defer(function()
 		local at = steel(c)
 		-- to the far edge of what it hits
@@ -1214,8 +1325,8 @@ function zephyrin.eye(c: Context)
 		for i = 1, 6 do
 			after(c, i * 0.018, function()
 				local spot = (floor * CFrame.new(0, 0, -11 - (far - 4) * (i - 1) / 5)).Position
-				Fx.scorch(spot, between(4, 5.5), SOIL, 1.6)
-				Fx.dust(spot, 3 + i * 0.5, DUST, 0.7, some(c, 3))
+				Fx.scorch(spot, between(4, 5.5), SOIL, MOST)
+				Fx.dust(spot, 3 + i * 0.5, DUST, MOST, some(c, 3))
 				if i % 2 == 0 then
 					chips(c, spot + UP * 0.3, 3, 4)
 				end
@@ -1236,35 +1347,38 @@ function zephyrin.eye(c: Context)
 				{ draw = 0.12 }
 			)
 		end
-		Fx.dust(middle.Position, WIDE * 0.85 * reach, DUST, 0.9, some(c, 12))
-		leaves(c, middle * CFrame.new(0, 3, 0) * CFrame.Angles(rad(90), 0, 0), 16, 12, 5, 1.5)
+		Fx.dust(middle.Position, WIDE * 0.85 * reach, DUST, MOST, some(c, 12))
+		leaves(c, middle * CFrame.new(0, 3, 0) * CFrame.Angles(rad(90), 0, 0), 16, 12, 5)
 	end)
 end
 
 ---------------------------------------------------------------- the two blows of a jump
 
 -- a breaker of air: it leaves the blade, turns over itself close to the floor and is flat when it comes to the rim
-local function roller(from: Vector3, rim: Vector3, high: number, turns: number, width: number, time: number)
+local function roller(
+	from: Vector3,
+	rim: Vector3,
+	high: number,
+	turns: number,
+	width: number,
+	time: number,
+	layers: { Layer }?
+)
 	local cf = towards(from, rim)
 	local long = (rim - from).Magnitude
 	thread(cf, function(u)
 		local a, r = u * turns * 6.28, high * (1 - 0.75 * u)
 		local over = Vector3.new(0, r * (1 - math.cos(a)), r * math.sin(a))
 		return over - Vector3.zAxis * long * u, Vector3.xAxis + UP * 0.35
-	end, width, time, { count = 16, draw = time * 0.5, stay = 0.03 })
+	end, width, time, { count = 16, draw = time * 0.5, stay = 0.03, layers = layers })
 end
 
--- the ground splits where the blade went in, uneven and small: it is a needle, not a hammer
-local function split(c: Context, spot: Vector3)
-	Fx.crackMark(CFrame.new(spot) * CFrame.Angles(0, between(0, 6.28), 0), 5, 5, SOIL, 0.8 / c.speed)
-end
-
--- in the air: once for every hit of it. The first is a prick, the second has her whole length behind it
+-- in the air: once for every hit of it. Two flat turns, the second with her whole length behind it
 function zephyrin.air1(c: Context)
-	if c.index == 1 then
-		lance(c, 0.8, 0)
-	else
-		lance(c, 1.15, 1)
+	local bare = plain(c)
+	swept(c, 3, 3, if c.index == 1 then 1 else 1.3)
+	lance(c, if c.index == 1 then 0.8 else 1.15, if c.index == 1 then 0 else 1, nil, bare)
+	if c.index > 1 and not bare then
 		task.defer(function()
 			leaves(c, steel(c), 2, 0.9, 5)
 		end)
@@ -1275,30 +1389,36 @@ end
 function zephyrin.air2(c: Context)
 	local wide = c.move.range * (1 + c.reach)
 	local floor = ground(c, 0)
+	local bare = plain(c)
+	swept(c, 4, 3, 1.3)
 	task.defer(function()
 		local at, long = steel(c)
 		local guard = (at * CFrame.new(0, 0, long)).Position
 		-- the point is deep in the ground by now
 		local spot = Vector3.new(at.X, c.floor.Y, at.Z)
-		line(guard + UP * 7, spot, 1.1, 0.2, 0.05)
-		Fx.burstStar(spot + UP * 0.5, 3.8, PALE, 0.09)
-		light(c, spot + UP * 1.5, 11, 0.18)
-		Fx.scorch(spot, 4.5, SOIL, 1.2)
-		split(c, spot)
+		line(guard + UP * 7, spot, 1.1, 0.2, 0.05, if bare then BARE else nil)
+		Fx.burstStar(spot + UP * 0.5, 3.8, if bare then STEEL.core else PALE, 0.09)
+		if not bare then
+			light(c, spot + UP * 1.5, 11, 0.18)
+		end
+		SlashFx.crack(spot, 5.5, lookOf(c))
 		chips(c, spot + UP * 0.3, 6, 3.5)
 		local count = some(c, 10)
 		for i = 1, count do
 			local a = i * 6.28 / count + between(-0.18, 0.18)
 			local rim = floor * Vector3.new(-math.sin(a) * wide, 0.3, -math.cos(a) * wide)
 			after(c, 0.02 + (i % 3) * 0.025, function()
-				roller(spot + UP * 0.3, rim, between(0.8, 1.3), 2, between(1.1, 1.6), 0.42)
+				local layers = if bare then BARE else nil
+				roller(spot + UP * 0.3, rim, between(0.8, 1.3), 2, between(1.1, 1.6), MOST, layers)
 			end)
 		end
 	end)
-	Fx.dust(c.floor, wide * 0.8, DUST, 0.7, some(c, 10))
-	after(c, 0.06, function()
-		leaves(c, floor * CFrame.new(0, 0.6, 0) * CFrame.Angles(rad(90), 0, 0), 6, wide * 0.7, 1.5, 0.8)
-	end)
+	Fx.dust(c.floor, wide * 0.8, DUST, MOST, some(c, 10))
+	if not bare then
+		after(c, 0.06, function()
+			leaves(c, floor * CFrame.new(0, 0.6, 0) * CFrame.Angles(rad(90), 0, 0), 6, wide * 0.7, 1.5)
+		end)
+	end
 end
 
 return zephyrin

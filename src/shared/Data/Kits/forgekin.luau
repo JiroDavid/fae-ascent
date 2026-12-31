@@ -119,6 +119,7 @@ return {
 			cancel = 0.85,
 			duration = 1.5,
 			timeline = {
+				{ at = "windup", fx = "scrape" },
 				{ at = "step", push = 14 },
 				{ at = "trail_on", sound = "whoosh", pitch = 0.74, volume = 0.6, trail = true },
 				{
@@ -149,7 +150,7 @@ return {
 			cancel = 0.867,
 			duration = 1.533,
 			timeline = {
-				{ at = "scrape", fx = "scrape", sound = "impact", pitch = 1.6, volume = 0.12 },
+				{ at = "scrape", sound = "impact", pitch = 1.6, volume = 0.12 },
 				{ at = "step", push = 12 },
 				{ at = "trail_on", sound = "whoosh", pitch = 0.7, volume = 0.6, trail = true },
 				{
@@ -243,7 +244,7 @@ return {
 		},
 		forgekin_q = {
 			name = "Anvil Drop",
-			about = "Slap the floor, fly, and let gravity do the rest.",
+			about = "Vault off your hammer, ride it down and drive it into the floor.",
 			clip = "q",
 			multiplier = 2.3,
 			cooldown = 5,
@@ -281,7 +282,7 @@ return {
 		},
 		forgekin_e = {
 			name = "Spark Turret",
-			about = "Hammer a turret into the ground and crank it up. It shoots the nearest foe for 12 seconds.",
+			about = "Toss a core, fell the hammer sideways on to it and pump it awake. It shoots the nearest foe for 12 seconds.",
 			clip = "e",
 			multiplier = 4.6,
 			cooldown = 10,
@@ -318,7 +319,7 @@ return {
 		},
 		forgekin_r = {
 			name = "Magnet Core",
-			about = "Throw the switch and all their armour flies to you. Swap the poles and send it back.",
+			about = "Hold the hammer high and all their armour flies to you. Swap the poles and ram it back.",
 			clip = "r",
 			multiplier = 6.44,
 			cooldown = 14,
@@ -409,7 +410,7 @@ return {
 		},
 		forgekin_x = {
 			name = "Worldsplitter",
-			about = "One blow plants two turrets. Then haul a hammer the size of a house out of the sky and bring it down. The turrets fire for 12 seconds.",
+			about = "Rip the floor open and two turrets rise. Then raise your hammer, call down one the size of a house and flip it into the ground. The turrets fire for 12 seconds.",
 			clip = "x",
 			multiplier = 8.74,
 			cooldown = 60,
@@ -479,6 +480,7 @@ return {
 			react = "light",
 			element = "spark",
 			timeline = {
+				{ at = "spin", fx = "wheel" },
 				{ at = "hit1", offset = -0.1, pitch = 0.6, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
@@ -512,6 +514,7 @@ return {
 			react = "slam",
 			element = "spark",
 			timeline = {
+				{ at = "spin", fx = "wheel" },
 				{ at = "hit1", offset = -0.6, pitch = 0.8, sound = "whoosh", volume = 0.3 },
 				{ at = "hit1", offset = -0.14, pitch = 0.36, sound = "whoosh", trail = true },
 				{

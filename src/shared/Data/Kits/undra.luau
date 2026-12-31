@@ -27,12 +27,12 @@ return {
 		undra_m1_1 = {
 			name = "Ebb",
 			clip = "m1_1",
-			hit = 0.283,
-			open = 0.500,
-			cancel = 0.417,
-			duration = 0.867,
-			multiplier = 1.5,
-			cooldown = 0.500,
+			hit = 0.300,
+			open = 0.550,
+			cancel = 0.467,
+			duration = 0.833,
+			multiplier = 1.68,
+			cooldown = 0.550,
 			range = 13,
 			shape = { kind = "arc" },
 			burden = 0.5,
@@ -42,20 +42,20 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "trail_on", pitch = 1.15, sound = "whoosh", trail = true },
+				{ at = 0.217, pitch = 1.15, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "ebb", push = 9, shake = 0.22, stop = 0.05, punch = { 0.5, 0.8, -0.6 } },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.367, offset = 0.05, trail = false },
 			},
 		},
 		undra_m1_2 = {
 			name = "Backwash",
 			clip = "m1_2",
-			hit = 0.317,
-			open = 0.533,
-			cancel = 0.450,
-			duration = 0.933,
-			multiplier = 1.6,
-			cooldown = 0.533,
+			hit = 0.267,
+			open = 0.583,
+			cancel = 0.500,
+			duration = 0.900,
+			multiplier = 1.78,
+			cooldown = 0.583,
 			range = 13,
 			shape = { kind = "arc" },
 			burden = 0.5,
@@ -65,20 +65,20 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "trail_on", pitch = 1.05, sound = "whoosh", trail = true },
+				{ at = 0.183, pitch = 1.05, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "backwash", push = 9, shake = 0.24, stop = 0.05, punch = { 0, -1, 0.5 } },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.367, offset = 0.05, trail = false },
 			},
 		},
 		undra_m1_3 = {
 			name = "Heel",
 			clip = "m1_3",
-			hit = 0.333,
-			open = 0.550,
-			cancel = 0.467,
-			duration = 0.967,
-			multiplier = 1.75,
-			cooldown = 0.550,
+			hit = 0.400,
+			open = 0.683,
+			cancel = 0.600,
+			duration = 1.033,
+			multiplier = 2.25,
+			cooldown = 0.683,
 			range = 12,
 			shape = { kind = "line", back = 0, front = 12, halfWidth = 5 },
 			burden = 0.4,
@@ -88,7 +88,7 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "trail_on", pitch = 0.95, sound = "whoosh", trail = true },
+				{ at = 0.283, pitch = 0.95, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "heel",
@@ -100,19 +100,19 @@ return {
 					volume = 0.35,
 					punch = { -1.2, 0, 0 },
 				},
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.483, offset = 0.05, trail = false },
 			},
 		},
 		undra_m1_4 = {
 			name = "Eddy",
 			clip = "m1_4",
-			hit = 0.317,
-			again = { 0.517 },
-			open = 0.783,
-			cancel = 0.717,
-			duration = 1.183,
-			multiplier = 2.2,
-			cooldown = 0.783,
+			hit = 0.233,
+			again = { 0.600 },
+			open = 0.883,
+			cancel = 0.800,
+			duration = 1.267,
+			multiplier = 2.46,
+			cooldown = 0.883,
 			range = 12,
 			shape = { kind = "sphere" },
 			burden = 0.35,
@@ -122,23 +122,23 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "trail_on", pitch = 1.1, sound = "whoosh", trail = true },
+				{ at = 0.15, pitch = 1.1, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "eddy", push = 8, shake = 0.2, stop = 0.03 },
 				{ at = "hit2", offset = -0.08, pitch = 1.3, sound = "whoosh" },
 				{ at = "hit2", fx = "eddy", shake = 0.3, stop = 0.06, punch = { 0.3, 1.2, -0.8 } },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.733, offset = 0.05, trail = false },
 			},
 		},
 		undra_m1_5 = {
 			name = "Breaker",
 			clip = "m1_5",
-			hit = 0.517,
-			open = 0.800,
-			cancel = 0.750,
-			duration = 1.400,
+			hit = 0.533,
+			open = 0.983,
+			cancel = 0.900,
+			duration = 1.467,
 			finisher = true,
-			multiplier = 3.1,
-			cooldown = 0.800,
+			multiplier = 3.72,
+			cooldown = 0.983,
 			range = 16,
 			shape = { kind = "line", back = 0, front = 16, halfWidth = 4 },
 			burden = 0.3,
@@ -150,8 +150,8 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "windup", fx = "crest", pitch = 1.2, sound = "whoosh", volume = 0.4 },
-				{ at = "trail_on", pitch = 0.85, sound = "whoosh", trail = true },
+				{ at = 0.3, fx = "crest", pitch = 1.2, sound = "whoosh", volume = 0.4 },
+				{ at = 0.433, pitch = 0.85, sound = "whoosh", trail = true },
 				-- a bolt touches nobody at the moment it leaves, so the stop is told to happen anyway
 				{
 					at = "hit1",
@@ -165,7 +165,7 @@ return {
 					sound = "impact",
 					stop = 0.12,
 				},
-				{ at = "trail_off", offset = 0.06, trail = false },
+				{ at = 0.617, offset = 0.06, trail = false },
 			},
 		},
 		undra_q = {
@@ -174,7 +174,7 @@ return {
 			hit = 0.533,
 			open = 0.900,
 			duration = 1.467,
-			about = "Lift the water off the floor and let it fall as rain. It heals you and every ally at once, then 3% a second for 6 seconds, and hurts foes who stand in it.",
+			about = "Scoop the water up and send the umbrella over your head. Rain falls under it: it heals you and every ally at once, then 3% a second for 6 seconds, and hurts foes who stand in it.",
 
 			multiplier = 3,
 			cooldown = 13,
@@ -194,8 +194,8 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "scoop", fx = "scoop", pitch = 0.8, sound = "whoosh", volume = 0.5 },
-				{ at = "trail_on", pitch = 1.2, sound = "whoosh", trail = true },
+				{ at = 0.233, fx = "scoop", pitch = 0.8, sound = "whoosh", volume = 0.5 },
+				{ at = 0.333, pitch = 1.2, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 2,
@@ -206,7 +206,7 @@ return {
 					sound = "chime",
 					stop = 0.05,
 				},
-				{ at = "trail_off", trail = false },
+				{ at = 0.633, trail = false },
 			},
 		},
 		undra_e = {
@@ -215,7 +215,7 @@ return {
 			hit = 0.567,
 			open = 0.933,
 			duration = 1.500,
-			about = "Turn once, fold up and throw your arms wide. A shell of water shoves foes away and leaves you and your allies in bubbles that soak up 20% of your health, with 15% less damage taken for 5 seconds.",
+			about = "Turn once, duck under the canopy and burst up with your arms wide. A shell of water shoves foes away and leaves you and your allies in bubbles that soak up 20% of your health, with 15% less damage taken for 5 seconds.",
 
 			multiplier = 2.8,
 			cooldown = 14,
@@ -235,9 +235,9 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "swirl", fx = "swirl", pitch = 0.9, sound = "whoosh", trail = true, volume = 0.5 },
-				{ at = "swirl", offset = 0.24, trail = false },
-				{ at = "trail_on", pitch = 0.8, sound = "whoosh", trail = true },
+				{ at = 0.167, fx = "swirl", pitch = 0.9, sound = "whoosh", trail = true, volume = 0.5 },
+				{ at = 0.4, trail = false },
+				{ at = 0.45, pitch = 0.8, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 3,
@@ -249,7 +249,7 @@ return {
 					stop = 0.08,
 				},
 				{ at = "hit1", offset = 0.05, pitch = 0.8, sound = "chime", volume = 0.45 },
-				{ at = "trail_off", trail = false },
+				{ at = 0.617, trail = false },
 			},
 		},
 		undra_r = {
@@ -259,7 +259,7 @@ return {
 			again = { 0.717 },
 			open = 1.033,
 			duration = 1.600,
-			about = "Cast the umbrella out like a line, stir a whirlpool and haul everything in it back to you. Foes wade 30% slower for 4 seconds.",
+			about = "Cast the umbrella out. It spins on its point and stirs a whirlpool, then you haul everything in it back to you. Foes wade 30% slower for 4 seconds.",
 
 			multiplier = 4.7,
 			cooldown = 10,
@@ -277,9 +277,9 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "trail_on", pitch = 1.1, sound = "whoosh", trail = true },
+				{ at = 0.2, pitch = 1.1, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "cast", push = 10, shake = 0.25, stop = 0.04 },
-				{ at = "whirl", fx = "whirl" },
+				{ at = 0.367, fx = "whirl" },
 				{ at = "hit2", offset = -0.07, pitch = 0.7, sound = "whoosh" },
 				{
 					at = "hit2",
@@ -292,7 +292,7 @@ return {
 					sound = "impact",
 					stop = 0.09,
 				},
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.783, offset = 0.05, trail = false },
 			},
 		},
 		undra_c = {
@@ -302,7 +302,7 @@ return {
 			again = { 1.100 },
 			open = 1.400,
 			duration = 1.933,
-			about = "Haul a wave up from behind you, then set the umbrella across and shove the whole sea after it. Foes are carried away twice.",
+			about = "Dig the open umbrella in behind you and heave up a wave, then set the shaft across and shove the whole sea after it. Foes are carried away twice.",
 
 			multiplier = 6.4,
 			cooldown = 13,
@@ -319,8 +319,8 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "windup", fx = "ebbing" },
-				{ at = "trail_on", pitch = 0.75, sound = "whoosh", trail = true },
+				{ at = 0.217, fx = "ebbing" },
+				{ at = 0.467, pitch = 0.75, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "swell",
@@ -332,7 +332,7 @@ return {
 					stop = 0.05,
 					volume = 0.5,
 				},
-				{ at = "gather", fx = "ebbing", trail = false },
+				{ at = 0.783, fx = "ebbing", trail = false },
 				{ at = "hit2", offset = -0.08, pitch = 0.65, sound = "whoosh", trail = true },
 				{
 					at = "hit2",
@@ -345,7 +345,7 @@ return {
 					sound = "impact",
 					stop = 0.12,
 				},
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 1.15, offset = 0.05, trail = false },
 			},
 		},
 		undra_x = {
@@ -355,7 +355,7 @@ return {
 			again = { 2.600 },
 			open = 2.967,
 			duration = 3.500,
-			about = "Gather the tide, rise with it under the moon and bring it down. Every ally near you heals 30% and is shielded for 15% of your health; foes are stunned, then drowned.",
+			about = "Throw the umbrella to the moon, leap after it and bring the tide down. Every ally near you heals 30% and is shielded for 15% of your health; foes are stunned, then drowned.",
 
 			ultimate = true,
 			multiplier = 9.5,
@@ -376,11 +376,11 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = "windup", fx = "tide", pitch = 0.6, sound = "whoosh", volume = 0.5 },
+				{ at = 0.2, fx = "tide", pitch = 0.6, sound = "whoosh", volume = 0.5 },
 				-- the two rakes over the floor
-				{ at = "trail_on", offset = 0.05, trail = true },
-				{ at = "trail_on", offset = 0.45, trail = false },
-				{ at = "rise", fov = -6, fx = "rise", pitch = 0.7, sound = "whoosh" },
+				{ at = 0.317, trail = true },
+				{ at = 0.75, trail = false },
+				{ at = 1.033, fov = -6, fx = "rise", pitch = 0.7, sound = "whoosh" },
 				{
 					at = "hit1",
 					always = true,
@@ -392,8 +392,8 @@ return {
 					stop = 0.06,
 					trail = true,
 				},
-				{ at = "wheel", fx = "wheel", pitch = 1, sound = "whoosh", volume = 0.5 },
-				{ at = "fall", fov = -4, pitch = 0.6, sound = "whoosh" },
+				{ at = 1.8, fx = "wheel", pitch = 1, sound = "whoosh", volume = 0.5 },
+				{ at = 2.5, fov = -4, pitch = 0.6, sound = "whoosh" },
 				{
 					at = "hit2",
 					always = true,
@@ -406,7 +406,7 @@ return {
 					stop = 0.18,
 					volume = 0.9,
 				},
-				{ at = "trail_off", offset = 0.06, trail = false },
+				{ at = 2.667, offset = 0.06, trail = false },
 			},
 		},
 		undra_air1 = {

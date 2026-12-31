@@ -1,7 +1,8 @@
 --!strict
 -- the kit of the melodin race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
 -- the bard: every blow falls on a beat of 0.5 s or on the half between two, also from one combo hit to the next.
--- Her skills are songs: two lift the team, one puts foes to sleep, one is an arrow
+-- Her skills are songs: two lift the team, one puts foes to sleep, one is a note thrown down a line
+-- the ability clips of the fan: art/combat/r6/races6/night_fan_skills.py
 return {
 	weapon = "fan",
 	-- the block body clips of the fan: art/combat/r6/races6/night_fan.py
@@ -101,12 +102,12 @@ return {
 		melodin_m1_1 = {
 			name = "Downbeat",
 			clip = "m1_1",
-			hit = 0.267,
-			open = 0.500,
-			cancel = 0.433,
-			duration = 0.867,
+			hit = 0.233,
+			open = 0.467,
+			cancel = 0.367,
+			duration = 0.767,
 			multiplier = 1.3,
-			cooldown = 0.500,
+			cooldown = 0.467,
 			range = 11,
 			shape = { kind = "arc" },
 			burden = 0.6,
@@ -115,11 +116,11 @@ return {
 			element = "sound",
 
 			timeline = {
-				{ at = "spread1", pitch = 1.8, sound = "whoosh", volume = 0.3 },
-				{ at = "trail_on", pitch = 1.25, sound = "whoosh", trail = true, volume = 0.45 },
+				{ at = 0.100, pitch = 1.8, sound = "whoosh", volume = 0.3 },
+				{ at = 0.150, pitch = 1.25, sound = "whoosh", trail = true, volume = 0.45 },
 				{ at = "hit1", fx = "downbeat", push = 8, shake = 0.22, stop = 0.05, punch = { -0.7, 0, 0.7 } },
 				{ at = "hit1", pitch = 1, sound = "chime", volume = 0.35 },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.317, trail = false },
 			},
 		},
 		melodin_m1_2 = {
@@ -127,8 +128,8 @@ return {
 			clip = "m1_2",
 			hit = 0.267,
 			open = 0.500,
-			cancel = 0.433,
-			duration = 0.867,
+			cancel = 0.417,
+			duration = 0.833,
 			multiplier = 1.45,
 			cooldown = 0.500,
 			range = 12,
@@ -139,11 +140,11 @@ return {
 			element = "sound",
 
 			timeline = {
-				{ at = "shut1", pitch = 1.9, sound = "impact", volume = 0.18 },
-				{ at = "trail_on", pitch = 1.1, sound = "whoosh", trail = true },
+				{ at = 0.067, pitch = 1.9, sound = "impact", volume = 0.18 },
+				{ at = 0.200, pitch = 1.1, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "backbeat", push = 9, shake = 0.26, stop = 0.055, punch = { 0.8, 0.8, -0.5 } },
 				{ at = "hit1", pitch = 1.125, sound = "chime", volume = 0.35 },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.383, trail = false },
 			},
 		},
 		melodin_m1_3 = {
@@ -151,8 +152,8 @@ return {
 			clip = "m1_3",
 			hit = 0.267,
 			open = 0.500,
-			cancel = 0.433,
-			duration = 0.967,
+			cancel = 0.417,
+			duration = 0.867,
 			multiplier = 1.6,
 			cooldown = 0.500,
 			range = 14,
@@ -163,12 +164,12 @@ return {
 			element = "sound",
 
 			timeline = {
-				{ at = "trail_on", pitch = 1.3, sound = "whoosh", trail = true },
+				{ at = 0.467, pitch = 1.6, sound = "impact", volume = 0.22 },
+				{ at = 0.200, pitch = 1.3, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "cue", push = 13, shake = 0.3, stop = 0.065, punch = { 0, -1, 0 } },
 				{ at = "hit1", pitch = 1.25, sound = "chime", volume = 0.35 },
 				{ at = "hit1", pitch = 1.4, sound = "impact", volume = 0.3 },
-				{ at = "catch1", pitch = 1.6, sound = "impact", volume = 0.22 },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.500, trail = false },
 			},
 		},
 		melodin_m1_4 = {
@@ -176,11 +177,11 @@ return {
 			clip = "m1_4",
 			hit = 0.267,
 			again = { 0.517 },
-			open = 0.750,
-			cancel = 0.667,
-			duration = 1.267,
+			open = 0.800,
+			cancel = 0.700,
+			duration = 1.100,
 			multiplier = 2.3,
-			cooldown = 0.750,
+			cooldown = 0.800,
 			range = 12,
 			shape = { kind = "sphere" },
 			burden = 0.35,
@@ -189,22 +190,22 @@ return {
 			element = "sound",
 
 			timeline = {
-				{ at = "trail_on", pitch = 1.05, sound = "whoosh", trail = true },
+				{ at = 0.183, pitch = 1.05, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "twirl", push = 7, shake = 0.2, stop = 0.03 },
 				{ at = "hit1", pitch = 1.333, sound = "chime", volume = 0.3 },
 				{ at = "hit2", offset = -0.08, pitch = 1.3, sound = "whoosh", volume = 0.45 },
 				{ at = "hit2", fx = "twirl", shake = 0.32, stop = 0.06, punch = { -1, 0, -0.8 } },
 				{ at = "hit2", pitch = 1.5, sound = "chime", volume = 0.4 },
-				{ at = "trail_off", offset = 0.05, trail = false },
+				{ at = 0.633, trail = false },
 			},
 		},
 		melodin_m1_5 = {
 			name = "Encore",
 			clip = "m1_5",
-			hit = 0.517,
+			hit = 0.467,
 			open = 0.833,
 			cancel = 0.767,
-			duration = 1.533,
+			duration = 1.400,
 			finisher = true,
 			multiplier = 3.2,
 			cooldown = 0.833,
@@ -217,8 +218,8 @@ return {
 			element = "sound",
 
 			timeline = {
-				{ at = "windup", fx = "hush_before", pitch = 0.8, sound = "whoosh", volume = 0.35 },
-				{ at = "trail_on", pitch = 0.85, sound = "whoosh", trail = true },
+				{ at = 0.133, fx = "hush_before", pitch = 0.8, sound = "whoosh", volume = 0.35 },
+				{ at = 0.350, pitch = 0.85, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					always = true,
@@ -232,7 +233,7 @@ return {
 					stop = 0.1,
 				},
 				{ at = "hit1", pitch = 0.75, sound = "chime", volume = 0.55 },
-				{ at = "trail_off", offset = 0.06, trail = false },
+				{ at = 0.567, trail = false },
 			},
 		},
 		melodin_q = {
@@ -242,7 +243,7 @@ return {
 			open = 0.967,
 			cancel = 0.817,
 			duration = 1.433,
-			about = "One windmill and a chord that rattles bones. You and every ally near you hit 15% harder for 12 seconds, and foes close by are knocked back.",
+			about = "One windmill and the fan snaps open with a chord that rattles bones. You and every ally near you hit 15% harder for 12 seconds, and foes close by are knocked back.",
 
 			multiplier = 2,
 			cooldown = 14,
@@ -285,7 +286,7 @@ return {
 			again = { 0.483, 0.983 },
 			open = 1.267,
 			duration = 1.717,
-			about = "A jig and a leap with both heels clicked. You and every ally near you swing 25% faster and run 15% faster for 10 seconds, and the tune heals each of you by 10%.",
+			about = "A low cut, a high one and a cartwheel. You and every ally near you swing 25% faster and run 15% faster for 10 seconds, and the tune heals each of you by 10%.",
 
 			multiplier = 2.3,
 			cooldown = 14,
@@ -326,7 +327,7 @@ return {
 			open = 1.750,
 			cancel = 1.583,
 			duration = 2.083,
-			about = "Three slow steps of a waltz. Everyone who hears the last chord falls asleep on their feet for 2.5 seconds, and hits 25% softer for 6.",
+			about = "Two slow sweeps along the floor, then the fan shuts before her lips. Everyone who hears the last chord falls asleep on their feet for 2.5 seconds, and hits 25% softer for 6.",
 
 			multiplier = 2.8,
 			cooldown = 15,
@@ -354,13 +355,13 @@ return {
 			},
 		},
 		melodin_c = {
-			name = "Arrow of Song",
+			name = "Flying Note",
 			clip = "c",
 			hit = 0.633,
 			open = 1.100,
 			cancel = 1.033,
 			duration = 1.800,
-			about = "The fan becomes a bow. One held breath, one note, and it flies through every foe in its way.",
+			about = "One held breath, then the singing fan is thrown. It flies through every foe in its way and comes home to her hand.",
 
 			multiplier = 4.6,
 			cooldown = 10,
@@ -376,7 +377,7 @@ return {
 
 			timeline = {
 				{ at = 0.05, pitch = 1.2, sound = "whoosh", volume = 0.4 },
-				{ at = "draw", fov = -4, fx = "draw", pitch = 1.5, sound = "chime", volume = 0.3 },
+				{ at = "draw", fov = -4, fx = "hush_before", pitch = 1.5, sound = "chime", volume = 0.3 },
 				{ at = "trail_on", trail = true },
 				{
 					at = "hit1",
@@ -402,7 +403,7 @@ return {
 			again = { 2.000, 2.250, 2.500, 3.000 },
 			open = 3.467,
 			duration = 4.033,
-			about = "Every song she knows at once. The first chord heals you and every ally near you by 30%, makes you hit 25% harder and swing 25% faster for 12 seconds. Then the notes rain, and the last chord comes down with her.",
+			about = "Every song she knows at once. The first chord heals you and every ally near you by 30%, makes you hit 25% harder and swing 25% faster for 12 seconds. Then the notes rain, she throws the fan high, and the last chord comes down with her.",
 
 			ultimate = true,
 			multiplier = 9.2,

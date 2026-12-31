@@ -48,7 +48,7 @@ def q():
         30: P(62, 26, 10, (-0.1, -0.3, -1.35), y=-1.55, z=-1.1, blade=112, tilt=10),
         36: P(50, 6, 4, (-0.1, 0.0, -1.35), y=-0.85, z=-0.85, blade=104, tilt=34),
         43: P(34, -3, 0, (0.15, 0.1, -1.45), y=-0.45, z=-0.6, blade=128, tilt=44),
-        50: P(8, 10, 2, (0.35, -0.1, -1.6), y=-0.9, z=-0.4, blade=120, tilt=56)}, blows=(18,))
+        50: P(8, 10, 2, (0.35, -0.1, -1.6), y=-0.9, z=-0.4, blade=120, tilt=56)}, blows=(18,), edges={f: (0, 1, 0) for f in (26, 34, 42)})
     c.key(12, head=(4, 0, 0))
     c.key(22, "out", head=(8, 0, 0))
     for name, f in dict(windup=9, trail_on=12, step=13, trail_off=26, recover=44).items():
@@ -58,12 +58,16 @@ def q():
     c.step("right_foot", 10, 17, (0.85, -2.5, 0, 12), 0.6)
     c.step("left_foot", 17, 23, (-1.05, 1.1, 0, 55), 0.1)
     c.travel(10, 20, 4.0)
+    # up out of the lunge: the feet come in under him
+    c.step("right_foot", 30, 39, (0.9, -0.9, 0, 0), 0.4)
+    c.step("left_foot", 33, 43, (-0.85, 0.15, 0, 20), 0.35)
     return c
 
 
 def e():
     """Furnace Road: he runs with the point carving the floor behind him, plants, and flicks the whole road into the sky."""
     c = begin("e", 114)
+    c.hips_first = [(36, 0), (41, 36), (47, 0)]
     run = dict(arm=-62, lift=-38, slide=0.45, inn=0, larm=20, llift=-20, lslide=0.3)
     c.sweep({
         0: {},
@@ -154,7 +158,7 @@ def cinder():
         **settle(48, 84, lambda lean, y: L(-44, lean, -14, -52, bend=22, far=1.52, y=y, z=-0.7, blade=-14, tilt=-52 - (lean - 36) / 2),
                  37, -1.25),
         90: dict(yaw=-16, lean=10, y=-0.75, z=-0.4, arm=14, lift=16, blade=-20, tilt=8, slide=0.3, inn=12, larm=50, llift=-30, lslide=0.2),
-        102: dict(yaw=-24, lean=2, y=-0.55, z=-0.1, arm=24, lift=10, blade=-100, tilt=46, slide=0.1, inn=4)}, blows=(48,))
+        102: dict(yaw=-24, lean=2, y=-0.55, z=-0.1, arm=24, lift=10, blade=-100, tilt=46, slide=0.1, inn=4)}, blows=(48,), edges={f: (0, 1, 0) for f in (48, 62, 76)})
     feet(c, [(3, HOME["right_foot"], HOME["left_foot"], 0),
              (10, (1.05, 0.7, 0, -30), (-0.85, -0.85, 0, 6), 0),
              (16, (1.05, 0.7, 0, -30), (-0.85, -0.85, 0, 6), 0),
