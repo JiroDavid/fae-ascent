@@ -23,7 +23,8 @@ verdict have not been judged. Nothing below was judged in motion by me; frames a
 9. **Blade seen from behind:** put contact 30 to 35 deg to his right (azimuth -33 now on m1_1, m1_5), not straight ahead.
 
 ## What cost time
-- Grip released "because a square arm cannot follow": most of the combo read one-handed. Pull the hands in instead.
+- Grip released "because a square arm cannot follow": most of the combo read one-handed. Bring the right hand over only as far as the left arm is too short
+  (`hold6.py`, `two`): pulling both hands in folds the arms and looks stiff (owner, 2026-12-31).
 - Contact placed straight ahead (azimuth 0, as the first critic asked): the body hid the blade. See line 9.
 - Contact keys not checked in numbers: blade level at the waist on H, on the floor only after the hit stop.
 - Tip 3 studs under the floor in `x`; no floor limit yet.
@@ -48,3 +49,10 @@ Order: gate, then read the `contact` lines, then strips in game **and** side vie
 - Seams are now judged only between `m1_N` hits or clips made with `start_from`.
 - The gate cannot judge silhouette, dead-looking holds or order in a vertical chop. Look.
 - One-pose numbers (pitch, head height, feet, grip gap, depth in body): `races6/night_greatsword_look.py check [clip]`.
+
+## The weapon belongs to the hand (owner, 2026-12-31)
+The bodies were fine, the weapons were not: placed apart from the arm, they turned 450 to 1100 degrees inside the fist in one blow.
+- The blade turns in the hand about the wrist only, 20 to 105 degrees from the arm. Everything else comes from the arm.
+- Edge first in the cut. The handle may roll in the wind-up, slowly.
+- Dual blades: across the fist, left behind by the hand, never along the arm. Katana: two hands.
+- New clips go through `hold6.py` (`regrip.py`) and are measured before anybody looks at them.
