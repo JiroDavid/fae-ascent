@@ -1,4 +1,5 @@
 -- the weapon types of 2026-12-31: what they borrow, the shared kits and the way old saves go over to them
+local fs = require("@lune/fs")
 local Items = require("../src/shared/Data/Items")
 local KitIndex = require("../src/shared/Data/KitIndex")
 local ClipIndex = require("../src/shared/Data/ClipIndex")
@@ -47,8 +48,13 @@ return {
 				count += 1
 				assert(Moves[id] == move and move.kit == name and string.sub(id, 1, #name + 1) == name .. "_", id)
 				assert(not move.element and not move.heal and not move.shield and not move.linger, id)
-				for _, event in move.timeline do
-					assert(not event.fx, id)
+				for i, event in move.timeline do
+					local path = `src/client/KitFx/{name}.luau`
+					assert(
+						not event.fx
+							or (fs.isFile(path) and string.find(fs.readFile(path), `{name}.{event.fx}`, 1, true)),
+						`{id} event {i}: no effect {event.fx}`
+					)
 				end
 				assert(ClipIndex.get(name, move.clip) == ClipIndex.get(kit.stand, move.clip), id)
 				local tinted = KitIndex.tint(move, "undra", "water")
@@ -64,7 +70,10 @@ return {
 			assert(WeaponTypes[new], new)
 			assert(Moves[new .. "1"].duration == Moves[old .. "1"].duration, new)
 			assert(Moves[new .. "_charge"] and Moves[new .. "_air2"], new)
-			assert((Moves[new .. "1"].bolt == nil) == (WeaponStandIns.noBolt[new] or Moves[old .. "1"].bolt == nil), new)
+			assert(
+				(Moves[new .. "1"].bolt == nil) == (WeaponStandIns.noBolt[new] or Moves[old .. "1"].bolt == nil),
+				new
+			)
 		end
 	end,
 	["the smith cuts the wooden weapons no race is handed"] = function()

@@ -12,6 +12,21 @@ local Race = require("../src/shared/Rules/Race")
 local Stamina = require("../src/shared/Rules/Stamina")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
 
+local AirAttack = require("../src/shared/Rules/AirAttack")
+
+-- every player is six blocks, so what he sees are the clips of Data/Clips6*
+local Clips6 = {}
+for _, file in fs.readDir("src/shared/Data") do
+	local part = string.match(file, "^(Clips6%a*)%.luau$")
+	for name, clip in if part then (require :: any)(`../src/shared/Data/{part}`) else {} do
+		Clips6[name] = clip
+	end
+end
+local function seen(kit, name)
+	local own = AirAttack.clip(Clips6, kit, name)
+	return if own then Clips6[own] else ClipIndex.get(kit, name)
+end
+
 local FRAME = 1 / 60 + 1e-3
 local REACTS = { light = true, heavy = true, launch = true, slam = true }
 local VERBS = {}
@@ -96,7 +111,7 @@ return {
 	end,
 	["animation and damage agree within one frame"] = function()
 		each(function(id, move, race)
-			local clip = ClipIndex.get(race, move.clip)
+			local clip = seen(race, move.clip)
 			if not clip then
 				-- until it is drawn the old swings stand in
 				assert(move.parts and #move.parts > 0, `{id} has neither a clip nor parts`)
@@ -115,9 +130,28 @@ return {
 			assert(not clip.marks["hit" .. #strikes + 1], `{id}: the clip hits more often than the kit`)
 		end)
 	end,
+	["the clips of the shared weapons agree with their damage and know every moment"] = function()
+		for name, kit in KitIndex.extra do
+			for id, move in kit.moves do
+				local clip = seen(name, move.clip)
+				assert(clip, id)
+				assert(
+					math.abs(clip.length - move.duration) <= FRAME,
+					`{id}: clip {clip.length} s, move {move.duration} s`
+				)
+				local hits = Combat.hitTimes(id)
+				for i, event in move.timeline do
+					assert(
+						Clip.moment(event.at, hits, clip.marks, move),
+						`{id} event {i}: nothing is called {event.at}`
+					)
+				end
+			end
+		end
+	end,
 	["every timeline event happens, does something known and finds its effect"] = function()
 		each(function(id, move, race)
-			local clip = ClipIndex.get(race, move.clip)
+			local clip = seen(race, move.clip)
 			local source = fs.readFile(`src/client/KitFx/{race}.luau`)
 			assert(move.timeline and #move.timeline > 0, id)
 			for i, event in move.timeline do

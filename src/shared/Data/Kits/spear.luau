@@ -1,6 +1,6 @@
 --!strict
--- the kit of the spear: the numbers are those of the undra kit (Kits/borrow), the clips are its own
--- (Data/Clips6Spear from art/combat/r6/races6/night_spear.py) and every hit keeps the borrowed frame. The timelines
+-- the kit of the spear: the damage is that of the undra kit (Kits/borrow), the clips are its own
+-- (Data/Clips6Spear from art/combat/r6/races6/night_spear.py) and the combo has the times of those clips. The timelines
 -- here put trail and sound on the drawn blow (docs/combat/WEAPON_TYPES.md)
 local Borrow = require("./borrow")
 
@@ -20,14 +20,26 @@ return Borrow.kit({
 	weapon = "spear",
 	moves = {
 		m1_1 = {
+			hit = 0.283,
+			open = 0.550,
+			cancel = 0.467,
+			duration = 0.867,
 			name = "Probe",
 			timeline = blow(0.1, 0.1, 1.15, { push = 9, shake = 0.22, stop = 0.05, punch = { -0.6, 0.8, -0.4 } }),
 		},
 		m1_2 = {
+			hit = 0.317,
+			open = 0.583,
+			cancel = 0.500,
+			duration = 0.933,
 			name = "Return",
 			timeline = blow(0.05, 0.067, 1.05, { push = 9, shake = 0.24, stop = 0.05, punch = { 0, 0, -1.1 } }),
 		},
 		m1_3 = {
+			hit = 0.333,
+			open = 0.683,
+			cancel = 0.600,
+			duration = 0.967,
 			name = "Butt Strike",
 			timeline = blow(0.1, 0.083, 0.95, {
 				pitch = 1.3,
@@ -40,6 +52,11 @@ return Borrow.kit({
 			}),
 		},
 		m1_4 = {
+			hit = 0.317,
+			again = { 0.517 },
+			open = 0.850,
+			cancel = 0.767,
+			duration = 1.183,
 			name = "Coiling Turn",
 			timeline = {
 				{ at = "hit1", offset = -0.117, pitch = 1.1, sound = "whoosh", trail = true },
@@ -50,6 +67,10 @@ return Borrow.kit({
 			},
 		},
 		m1_5 = {
+			hit = 0.517,
+			open = 1.050,
+			cancel = 0.967,
+			duration = 1.400,
 			name = "Gate Piercer",
 			timeline = {
 				-- the wheel over his head is heard before the fall
@@ -101,7 +122,15 @@ return Borrow.kit({
 				{ at = 0.13, pitch = 0.8, sound = "impact", volume = 0.3 },
 				{ at = 0.22, pitch = 1.2, sound = "whoosh", volume = 0.5 },
 				{ at = "hit1", offset = -0.1, pitch = 0.95, sound = "whoosh", trail = true },
-				{ at = "hit1", fov = 2, pitch = 0.9, punch = { -1, 0, -0.6 }, shake = 0.4, sound = "impact", stop = 0.08 },
+				{
+					at = "hit1",
+					fov = 2,
+					pitch = 0.9,
+					punch = { -1, 0, -0.6 },
+					shake = 0.4,
+					sound = "impact",
+					stop = 0.08,
+				},
 				{ at = "hit1", offset = 0.17, trail = false },
 			},
 		},

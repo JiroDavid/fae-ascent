@@ -45,6 +45,7 @@ local NORTH, SOUTH = SPARK, SlashFx.hue("forgekin")
 local WEIGHT = SlashFx.weight("hammer", "forgekin")
 -- the longest anything of a blow is seen
 local MOST = 0.3
+local GREY = rgb(134, 132, 130)
 local SHOWER = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, WHITE),
 	ColorSequenceKeypoint.new(0.3, SPARK),
@@ -431,6 +432,13 @@ local function split_floor(c: Context, at: Vector3, size: number)
 	SlashFx.crack(at, size, { race = "forgekin", weight = WEIGHT, plain = isPlain(c), stay = MOST })
 end
 
+-- iron on stone: a short flash and a low fan of sparks
+local function clang(c: Context, at: CFrame, size: number)
+	Fx.contact(at.Position + UP * 0.6, SPARK, size * 0.6)
+	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(28), 0, 0), math.floor(size * 7), 26 + size * 7, 75)
+	light(c, at.Position + UP, SPARK, 6 + size, 0.25)
+end
+
 ---------------------------------------------------------------- the combo
 
 -- 1: over the top and down into the floor
@@ -595,7 +603,7 @@ end
 
 ---------------------------------------------------------------- what the abilities are made of
 
-local SOOT, GLOW, GREY = rgb(26, 26, 30), rgb(196, 88, 26), rgb(134, 132, 130)
+local SOOT, GLOW = rgb(26, 26, 30), rgb(196, 88, 26)
 -- the middle of the head as it is drawn now, for what follows it
 local function headNow(c: Context): Vector3
 	local tip = c.tip()

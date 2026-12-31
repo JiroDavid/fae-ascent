@@ -575,10 +575,13 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		return nil
 	end
 	local clip = ClipIndex.get(rule.kit, rule.clip)
+	local drawn = Body6.clip(char, rule.kit, rule.clip)
+	-- the clip that is seen says when: the effects of a move that was drawn anew came at the moments of the old one
+	local marks = if drawn then Body6.raw(drawn).marks else clip and clip.marks
 	local hits = Combat.hitTimes(id)
 	local beats: { Beat } = {}
 	for index, event in rule.timeline or {} do
-		local at = Clip.moment(event.at, hits, clip and clip.marks, rule)
+		local at = Clip.moment(event.at, hits, marks, rule)
 		if at then
 			local hit = if type(event.at) == "string" then tonumber(string.match(event.at, "^hit(%d+)$")) else nil
 			table.insert(
@@ -592,7 +595,6 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	table.sort(beats, function(a, b)
 		return a.at < b.at
 	end)
-	local drawn = Body6.clip(char, rule.kit, rule.clip)
 	local travel: { number }? = drawn and Body6.raw(drawn).travel
 	local make = char:GetAttribute("Make")
 	local parts = rule.parts or (if Swings.moves[id] then { { swing = id, at = 0, speed = 1 } } else {})
