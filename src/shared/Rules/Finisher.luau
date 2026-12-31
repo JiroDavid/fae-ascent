@@ -181,7 +181,8 @@ function Finisher.ways(facing: number, line: number): { number }
 	local turn, round = math.rad(Finisher.TURN), math.rad(Finisher.ROUND)
 	local rest = off - math.clamp(off, -turn, turn)
 	local out = { wrap(line - math.clamp(rest, -round, round)), wrap(line) }
-	for _, degrees in { 30, -30, 60, -60, 90, -90 } do
+	-- all the way round in the end: E must find a side wherever there is one
+	for _, degrees in { 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 } do
 		table.insert(out, wrap(line + math.rad(degrees)))
 	end
 	return out

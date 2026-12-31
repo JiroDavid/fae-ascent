@@ -16,6 +16,8 @@ local GearService = require(script.Parent.GearService)
 local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Boss = require(ReplicatedStorage.Shared.Rules.Boss)
+local Combat = require(ReplicatedStorage.Shared.Rules.Combat)
+local Loadout = require(ReplicatedStorage.Shared.Rules.Loadout)
 local BossEnd = require(ReplicatedStorage.Shared.Rules.BossEnd)
 local BossFight = require(ReplicatedStorage.Shared.Rules.BossFight)
 local BossKeep = require(ReplicatedStorage.Shared.Rules.BossKeep)
@@ -541,7 +543,14 @@ function wound(
 		-- three in a row bring a boss down, its hands the same
 		if mob.brain.data.boss then
 			local count = Enemy.parried(mob.brain, player, now())
+			-- the prompt is only shown to who may (client/Finishers)
+			if mob.brain.took[player] then
+				mob.model:SetAttribute("Part" .. player.UserId, true)
+			end
 			if count == Enemy.PARRIES then
+				mob.model:SetAttribute("FinishFirst", player.UserId)
+				mob.model:SetAttribute("FinishFirstTill", now() + Enemy.FIRST)
+				mob.model:SetAttribute("FinishAnyone", nil)
 				for _, one in Players:GetPlayers() do
 					mob.model:SetAttribute("Parry" .. one.UserId, nil)
 				end
@@ -859,8 +868,8 @@ end
 
 local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, t: number, gone: (Mob) -> ())
 	local b = mob.brain
-	-- it gets up from its knee for the next phase, because until that begins nothing hurts it
-	local free = (b.state == "kneel" or not Enemy.controlled(b)) and b.state ~= "roar"
+	-- a knockdown runs to its end and takes the finisher first, the next phase begins after it
+	local free = Enemy.mayChange(b)
 	local share = mob.hum.Health / mob.hum.MaxHealth
 	for _, event in Boss.step(fight, crowd, b.hurt, free, share, t) do
 		if event == "wake" then
@@ -891,6 +900,15 @@ local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, 
 			Enemy.roar(b, fight.spec.wake, t, "wake")
 		elseif event == "phase" then
 			Turns.done(turns, mob)
+			-- the second wind (BossFight.WIND): whoever still stands in the fight gets some health back
+			local wind = (mob.data :: any).fight and (mob.data :: any).fight.wind or (fight.spec :: any).wind or BossFight.WIND
+			for who, one in crowd do
+				local char = (who :: any).Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if wind > 0 and hum and hum.Health > 0 and one.alive and Boss.fights(fight, who) then
+					hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * wind)
+				end
+			end
 			phase(mob, fight)
 			-- a row times every change by its own clip
 			local row = (mob.data :: any).fight
@@ -919,8 +937,13 @@ local function settle(mob: Mob, fight: Boss.Fight)
 	table.clear(mob.brain.parries)
 	table.clear(mob.brain.pressed)
 	table.clear(mob.brain.warded)
+	table.clear(mob.brain.took)
+	mob.brain.first, mob.brain.anyone = nil, nil
+	mob.model:SetAttribute("FinishFirst", nil)
+	mob.model:SetAttribute("FinishAnyone", nil)
 	for _, player in Players:GetPlayers() do
 		mob.model:SetAttribute("Parry" .. player.UserId, nil)
+		mob.model:SetAttribute("Part" .. player.UserId, nil)
 	end
 end
 
@@ -1861,7 +1884,9 @@ end
 -- true when the blow does nothing, and everybody close by sees and hears that it glanced off
 -- react: what the blow would do to a body. A light one can be thrown back by somebody behind his blade
 function MobService.deflect(model: Model, player: Player, from: Vector3, react: string?): boolean
-	local mob = mobs[model]
+	-- a blow on a hand is a blow on its boss, the flood too
+	local hand = MobHands.of[model]
+	local mob = mobs[if hand then hand.state.boss else model]
 	if mob and not shrugs(mob, player, true) and Enemy.parries(mob.brain, react, from.X, from.Z, now()) then
 		spread(mob)
 		tell(deflected, mob, model, from, player.UserId)
@@ -1872,7 +1897,14 @@ function MobService.deflect(model: Model, player: Player, from: Vector3, react: 
 	end
 	if not shrugs(mob, player, true) then
 		-- swing after swing on a boss is turned aside (Enemy.wards). Skills and burns come without react
-		if react and Enemy.wards(mob.brain, player, from.X, from.Z, now()) then
+		local character = PlayerData.get(player)
+		local rhythm = if react and character and character.weapon.id ~= ""
+			then Combat.rhythm(
+				Loadout.combo(character.race, character.weapon.id),
+				StatusService.get(player.Character, "haste")
+			)
+			else nil
+		if react and Enemy.wards(mob.brain, player, from.X, from.Z, now(), rhythm) then
 			mob.brain.hurt = true
 			spread(mob)
 			tell(deflected, mob, model, from, player.UserId)
@@ -1975,7 +2007,8 @@ function MobService.hit(
 				damage *= BELL_HIGH
 			end
 		end
-		if mob.fight then
+		-- the finisher goes through the threshold of a phase, which begins once he is up (Enemy.mayChange)
+		if mob.fight and b.holder ~= player then
 			damage = Boss.most(mob.fight, hum.Health, hum.MaxHealth, damage)
 		end
 		-- the last of a boss's health leaves it on its knee, only a finisher kills at once
@@ -1984,6 +2017,9 @@ function MobService.hit(
 			beat(mob)
 		end
 		mob.damage[player.UserId] = (mob.damage[player.UserId] or 0) + math.min(damage, hum.Health)
+		if b.data.boss and mob.damage[player.UserId] >= hum.MaxHealth * Enemy.PART then
+			model:SetAttribute("Part" .. player.UserId, true)
+		end
 		b.hurt = true
 		swung(mob.lord or mob, player)
 		if from then
@@ -2006,7 +2042,7 @@ function MobService.canFinish(model: Model, player: Player): boolean
 	local mob = mobs[model]
 	return mob ~= nil
 		and (mob.owner == nil or mob.owner == player)
-		and Enemy.canFinish(mob.brain, player, mob.hum.Health / mob.hum.MaxHealth)
+		and Enemy.canFinish(mob.brain, player, now(), (mob.damage[player.UserId] or 0) / mob.hum.MaxHealth)
 end
 
 -- holds an enemy for this player's finisher: it cannot act and only he can kill it. False when somebody was faster
@@ -2084,6 +2120,7 @@ function MobService.labKneel(model: Model, seconds: number, share: number?): boo
 		return false
 	end
 	local t = now()
+	mob.model:SetAttribute("FinishAnyone", true)
 	if not Enemy.kneel(mob.brain, math.max(seconds, 8), t) then
 		return false
 	end

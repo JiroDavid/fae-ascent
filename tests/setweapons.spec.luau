@@ -49,4 +49,60 @@ tests["warden reach and width stay with the iron ones"] = function()
 	end
 end
 
+tests["night meshes have their own names, sheets and both shapes"] = function()
+	for _, group in { SetWeapons.night, HeldWeapons.night } do
+		for kind, tiers in group do
+			for tier, rows in tiers do
+				local shapes: { [string]: boolean } = {}
+				local left = false
+				for _, row in rows do
+					assert(string.find(row.mesh, "_n31$"), row.mesh)
+					assert(row.full, row.mesh)
+					shapes[row.form or ""] = true
+					left = left or row.left == true
+				end
+				if kind == "umbrella" or kind == "fan" then
+					assert(shapes.open and shapes.closed, `{kind} {tier} lacks a shape`)
+				elseif kind == "dual_blades" then
+					assert(left, `{kind} {tier} has no left blade`)
+				end
+			end
+		end
+	end
+	for _, tiers in SetWeapons.night do
+		for _, row in tiers.warden do
+			assert(SetWeapons.maps[SetWeapons.atlas[row.mesh]], row.mesh)
+		end
+	end
+end
+
+tests["night meshes reach as far as their swing trail"] = function()
+	for kind, tiers in HeldWeapons.night do
+		for tier, rows in tiers do
+			local tip = rows[1].size[3] / 2 - rows[1].at[3]
+			assert(math.abs(tip - HeldWeapons.edges[kind][2]) < 1.2, `{kind} {tier} tip {tip}`)
+		end
+	end
+end
+
+tests["every night mesh in hand can be rebuilt in the lab"] = function()
+	local CombatMeshes = require("../src/shared/Data/CombatMeshes")
+	local known: { [string]: boolean } = {}
+	for _, entry in CombatMeshes.list do
+		known[entry.name] = true
+	end
+	for _, tiers in HeldWeapons.night do
+		for _, rows in tiers do
+			for _, row in rows do
+				assert(known[row.mesh], row.mesh)
+			end
+		end
+	end
+	for _, rows in HeldWeapons.sheaths do
+		for _, row in rows do
+			assert(known[row.mesh], row.mesh)
+		end
+	end
+end
+
 return tests

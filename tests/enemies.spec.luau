@@ -341,7 +341,7 @@ return {
 		local b = Enemy.new("hesta", 1, 0, 0, 0)
 		b.state = "chase"
 		Enemy.beat(b, 1)
-		assert(b.state == "kneel" and b.beaten and Enemy.canFinish(b, "a"))
+		assert(b.state == "kneel" and b.beaten and Enemy.canFinish(b, "a", 1, 0.5))
 		run(b, sense(), 1, 30)
 		Enemy.goHome(b, 31)
 		Enemy.roar(b, 2, 31)

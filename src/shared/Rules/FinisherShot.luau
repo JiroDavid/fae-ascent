@@ -797,6 +797,31 @@ function FinisherShot.surface(cf: Frame, size: Point, toward: Point): Point
 	return { cf[1] + p[1], cf[2] + p[2], cf[3] + p[3] }
 end
 
+-- the first of the boxes a straight line meets on its way to the boss (along +z), at this height and side
+function FinisherShot.skin(parts: { [string]: { cf: Frame, size: Point } }, x: number, y: number): number?
+	local near: number? = nil
+	for _, part in parts do
+		local cf, size = part.cf, part.size
+		local back_ = { 0, 0, 0, -cf[4], -cf[5], -cf[6], cf[7] }
+		local from = turn(back_, { x - cf[1], y - cf[2], -100 - cf[3] })
+		local way = turn(back_, { 0, 0, 1 })
+		local enter, leave = -math.huge, math.huge
+		for i = 1, 3 do
+			local half = size[i] / 2
+			if math.abs(way[i]) > 1e-6 then
+				local a, b = (-half - from[i]) / way[i], (half - from[i]) / way[i]
+				enter, leave = math.max(enter, math.min(a, b)), math.min(leave, math.max(a, b))
+			elseif math.abs(from[i]) > half then
+				enter, leave = math.huge, -math.huge
+			end
+		end
+		if enter <= leave and (not near or enter - 100 < near) then
+			near = enter - 100
+		end
+	end
+	return near
+end
+
 -- the boss as it is drawn, its wound at p (from its foot, -z towards the attacker): how it leans and where he stands
 function FinisherShot.plan(kit: Kit, p: Point, height: number): Plan
 	local high, far = p[2], -p[3]
@@ -804,9 +829,12 @@ function FinisherShot.plan(kit: Kit, p: Point, height: number): Plan
 	local lean, off = 0, math.huge
 	for degrees = FinisherShot.LEAN[1], FinisherShot.LEAN[2] do
 		local a = math.rad(degrees)
-		local miss = math.abs(high * math.cos(a) - far * math.sin(a) - want) + math.abs(degrees) * 0.004
-		if miss < off then
-			lean, off = degrees, miss
+		local at = high * math.cos(a) - far * math.sin(a)
+		local by = math.clamp(want - at, -FinisherShot.SINK * height, FinisherShot.LIFT)
+		-- sinking is cheaper than leaning: a giant that leans far hangs over the one who is striking it
+		local cost = math.abs(want - at - by) + math.abs(degrees) * 0.04 + math.abs(by) * 0.3
+		if cost < off then
+			lean, off = degrees, cost
 		end
 	end
 	local a = math.rad(lean)
@@ -827,6 +855,8 @@ function FinisherShot.wound(
 		local part = parts[name]
 		if part then
 			local p = FinisherShot.surface(part.cf, part.size, { 0, 0, -1 })
+			-- what is seen there may be something else that stands before it: the weapon enters where that begins
+			p[3] = math.min(p[3], FinisherShot.skin(parts, p[1], p[2]) or p[3])
 			local made = FinisherShot.plan(kit, p, height)
 			local score = math.abs(made.wound[2] - kit.wound[2] - 3) + rank * 0.15
 			if score < least then
@@ -889,13 +919,7 @@ end
 
 -- the boss at a moment. p: its wound from its foot as it is drawn now (the same all along unless its own pose moves).
 -- Gives where its foot is, how it is turned (a frame), and what head and chest add to their joints, in degrees
-function FinisherShot.struck(
-	kit: Kit,
-	plan: Plan,
-	beats: Finisher.Beats,
-	p: Point,
-	t: number
-): (Frame, number, number)
+function FinisherShot.struck(kit: Kit, plan: Plan, beats: Finisher.Beats, p: Point, t: number): (Frame, number, number)
 	local now = held(kit, plan, beats, p, math.min(t, beats.hold))
 	if t > beats.hold and kit.freed[1] then
 		local from = now.at
@@ -954,14 +978,14 @@ function FinisherShot.lens(kit: Kit, plan: Plan, t: number, side: number, wide: 
 		from[i] = look[i] + (a.from[i] + (b.from[i] - a.from[i]) * x - look[i]) * wide
 	end
 	from[1], look[1] = from[1] * side, look[1] * side
-	local eye = FinisherShot.from(plan, from)
-	eye[2] = math.max(eye[2], LOW)
-	return { from = eye, look = FinisherShot.from(plan, look) }
+	local seat = FinisherShot.from(plan, from)
+	seat[2] = math.max(seat[2], LOW)
+	return { from = seat, look = FinisherShot.from(plan, look) }
 end
 
 -- how much further off the lens is for a tall boss
 function FinisherShot.wide(height: number): number
-	return math.clamp((height / 8) ^ 0.6, 1, 1.9)
+	return math.clamp((height / 8) ^ 0.3, 1, 1.3)
 end
 
 return FinisherShot

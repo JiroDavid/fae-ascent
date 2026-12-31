@@ -27,6 +27,7 @@ local Finisher = require(Shared.Rules.Finisher)
 local FinisherForce = require(Shared.Rules.FinisherForce)
 local FinisherMeet = require(Shared.Rules.FinisherMeet)
 local FinisherShot = require(Shared.Rules.FinisherShot)
+local Imbue = require(Shared.Rules.Imbue)
 local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobClip = require(Shared.Rules.MobClip)
 local Remote = require(Shared.Rules.Remote)
@@ -43,6 +44,7 @@ local PadKeys = require(script.Parent:WaitForChild("PadKeys"))
 local Probe = require(script.Parent:WaitForChild("Probe"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local ShoulderCamera = require(script.Parent:WaitForChild("ShoulderCamera"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 local ScreenClear = require(script.Parent:WaitForChild("ScreenClear"))
 local Traversal = require(script.Parent:WaitForChild("Traversal"))
 local Warp = require(script.Parent:WaitForChild("Warp"))
@@ -134,6 +136,13 @@ type Pair = {
 	struck: number?,
 	-- when the body comes down after the last blow, false when it does not
 	lands: number | false | nil,
+	-- a finisher by weapon kit (entry.kit): where the boss is put and where he stands, the part the weapon is in and the
+	-- place on it, the foot the boss was drawn at, how many of the clip's beats have been seen
+	plan: FinisherShot.Plan?,
+	part: BasePart?,
+	spot: Vector3?,
+	foot: CFrame?,
+	beat: number,
 }
 local own: Pair? = nil
 local byChar: { [Model]: Pair } = {}
@@ -183,7 +192,16 @@ end
 
 -- an attacker with six blocks has clips of his own (Data/Clips6<Race>Finish), for a race where they are drawn: one for
 -- this enemy, one for people, or the one for the size
-local function sixOf(char: Model, race: string, class: string, kind: string): (string?, string?)
+local function sixOf(
+	char: Model,
+	race: string,
+	class: string,
+	kind: string,
+	entry: FinisherMoves.Entry
+): (string?, string?)
+	if entry.kit then
+		return entry.kit.clip, entry.kit.clip
+	end
 	local data = Mobs[kind]
 	for _, name in { `finish_{class}_{kind}`, `finish_{class}_bandit`, `finish_{class}` } do
 		local fits = name ~= `finish_{class}_bandit` or (data and data.duel)
@@ -197,6 +215,25 @@ end
 
 ---------------------------------------------------------------- where the attacker is
 
+-- the finisher of this weapon on this boss: by the kit where one is drawn for it, else the race's
+local function entryOf(
+	who: Player,
+	char: Model,
+	race: string,
+	model: Model,
+	data: Mobs.Mob
+): (FinisherMoves.Entry?, string)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum and char:GetAttribute("Body6") ~= nil then
+		local weapon = who:GetAttribute("WeaponType") :: string?
+		local entry = FinisherMoves.pick(weapon, data.height, hum.Health)
+		if entry and Body6.has(entry.kit.clip) then
+			return entry, Finisher.class(data.height, data.boss)
+		end
+	end
+	return FinisherMoves.get(race, data.height, data.boss)
+end
+
 local function mark(pair: Pair, t: number): Vector3
 	local p = FinisherShot.mark(pair.entry, pair.data, Mobs[pair.entry.made], t)
 	return Vector3.new(p[1], p[2], p[3])
@@ -208,7 +245,9 @@ local function stood(pair: Pair): number
 end
 
 local function path(pair: Pair, t: number): CFrame
-	local at = pair.frame * mark(pair, t) + UP * (pair.lift + stood(pair))
+	local plan = pair.plan
+	local place = if plan then Vector3.new(plan.mark[1], 0, plan.mark[3]) else mark(pair, t)
+	local at = pair.frame * place + UP * (pair.lift + stood(pair))
 	local goal = pair.frame.Rotation * CFrame.Angles(0, math.pi, 0) + at
 	local x = Traverse.ease(t, 0, pair.entry.beats.meet)
 	return if x >= 1 then goal else pair.from:Lerp(goal, x)
@@ -262,7 +301,7 @@ local function six(pair: Pair, rig: any, name: string, t: number, root: CFrame, 
 	local left = pair.race == "melodin"
 	local chest, held = pair.chest, Body6.weapon(pose, if left then "LW" else "RW")
 	local weight = math.min(Traverse.ease(t, b.contact - 0.02, b.contact), 1 - Traverse.ease(t, b.hold, b.cut))
-	if chest and held and weight > 0 then
+	if chest and held and weight > 0 and not pair.entry.kit then
 		local to = at:PointToObjectSpace(chest) - held.Position
 		local rest = pair.clips.victim and pair.clips.victim.marks.rest
 		if rest then
@@ -520,6 +559,96 @@ local function takeUp(pair: Pair)
 	table.clear(pair.dropped)
 end
 
+---------------------------------------------------------------- the boss under a weapon kit
+
+local function frameOf(cf: CFrame): { number }
+	local axis, angle = cf:ToAxisAngle()
+	local v = axis * math.sin(angle / 2)
+	return { cf.X, cf.Y, cf.Z, v.X, v.Y, v.Z, math.cos(angle / 2) }
+end
+
+-- which part of the boss the weapon goes into, from how it is drawn now, and with it where the attacker stands
+local function aim(pair: Pair, body: MobBody.Body, foot: CFrame)
+	local parts: { [string]: { cf: { number }, size: { number } } } = {}
+	for name, piece in body.pieces do
+		local part = piece.part
+		if not FinisherMeet.CARRIED[name] and piece.faded < 1 then
+			local size = part.Size
+			parts[name] = { cf = frameOf(foot:ToObjectSpace(part.CFrame)), size = { size.X, size.Y, size.Z } }
+		end
+	end
+	local name, point, plan = FinisherShot.wound(pair.entry.kit, parts, pair.data.height)
+	if name and point and plan then
+		local part = body.pieces[name].part
+		pair.part, pair.plan = part, plan
+		pair.spot = part.CFrame:PointToObjectSpace(foot * Vector3.new(point[1], point[2], point[3]))
+		pair.foot = foot
+	end
+end
+
+-- the joints that answer a blow, by the part they carry
+local TRUNKS = { UpperTorso = true, Torso = true, Chest = true, Top = true }
+
+-- where the boss stands and how it holds itself, so that its wound is where the blade is. nil while nothing of it is drawn
+local function struck(
+	pair: Pair,
+	body: MobBody.Body,
+	foot: CFrame,
+	pose: MobBody.Pose,
+	t: number
+): (CFrame?, MobBody.Pose)
+	if not pair.plan then
+		aim(pair, body, foot)
+	end
+	local plan, part, spot, last = pair.plan, pair.part, pair.spot, pair.foot
+	if not plan or not part or not spot or not last then
+		return nil, pose
+	end
+	local b = pair.entry.beats
+	-- told by how it was drawn a moment ago, so a pose that moves on its own does not slip off the blade
+	local now = last:PointToObjectSpace(part.CFrame * spot)
+	local frame, head, chest = FinisherShot.struck(pair.entry.kit, plan, b, { now.X, now.Y, now.Z }, t)
+	local target = pair.frame * CFrame.new(unpack(frame))
+	-- both stand still at the blow and shake with it
+	if t > b.contact and t < b.contact + 0.13 then
+		target += pair.frame.LookVector * math.sin((t - b.contact) * 380) * 0.05
+	end
+	local turns = table.clone(pose.turns)
+	for _, joint in body.joints do
+		local by = if joint.to == "Head" then head elseif TRUNKS[joint.to] then chest else 0
+		if by ~= 0 then
+			turns[joint.name] = (turns[joint.name] or CFrame.identity) * CFrame.Angles(math.rad(by), 0, 0)
+		end
+	end
+	return target, { turns = turns, root = pose.root, squash = pose.squash }
+end
+
+-- the wound as the blade has it now, in the world
+local function pierced(pair: Pair, t: number): Vector3
+	local plan, root = pair.plan, pair.from
+	if not plan then
+		return root.Position
+	end
+	local kit, b = pair.entry.kit, pair.entry.beats
+	local at = math.clamp(t, b.contact, b.hold)
+	local lock = kit.lock
+	local a, z = lock[1], lock[1]
+	for i = 1, #lock do
+		a, z = lock[i], lock[i + 1] or lock[i]
+		if at < z.t then
+			break
+		end
+	end
+	local x = if z.t > a.t then math.clamp((at - a.t) / (z.t - a.t), 0, 1) else 0
+	local p = {
+		kit.wound[1] + a.x + (z.x - a.x) * x,
+		kit.wound[2] + a.y + (z.y - a.y) * x,
+		kit.wound[3] + a.z + (z.z - a.z) * x,
+	}
+	local q = FinisherShot.from(plan, p)
+	return pair.frame * Vector3.new(q[1], q[2], q[3]) + UP * pair.lift
+end
+
 -- the place and pose of an enemy that is being finished; what it would do otherwise goes in and comes out for others
 -- the third: how much of its body is its own in this clip, so that the dress of its phase has to stay off it (marks.own)
 -- the fourth: for a dead boss, whether its own death may begin
@@ -536,7 +665,11 @@ function Finishers.victim(
 	local t, b = shown(pair), pair.entry.beats
 	local clip = if body.jointed then pair.clips.victim else nil
 	local goal: MobBody.Pose
-	if clip then
+	local target: CFrame? = nil
+	local kit = pair.entry.kit ~= nil and body.jointed
+	if kit then
+		target, goal = struck(pair, body, foot, pose, t)
+	elseif clip then
 		goal = MobBody.sample(body, clip, t)
 		if goal.root.Z > pair.throw then
 			goal.root += Vector3.new(0, 0, pair.throw - goal.root.Z)
@@ -558,7 +691,7 @@ function Finishers.victim(
 		end
 	end
 	local turned = Traverse.ease(t, 0, b.meet)
-	local share = if clip then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)
+	local share = if clip or kit then turned else Traverse.ease(t, b.contact - 0.02, b.contact + 0.04)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	-- who lives gets up when the other one is free, even if that one stands there and touches no key: the server has let
 	-- go of him long before the last frame, and his next attack must not be drawn as somebody lying down
@@ -587,15 +720,20 @@ function Finishers.victim(
 			local left = Finisher.leaves(os.clock() - hands)
 			share *= left
 			local fight = (pair.data :: any).fight
-			if fight and fight.fixed then
+			-- under a kit it may stand leaned or sunk, and its death begins upright
+			if kit or fight and fight.fixed then
 				-- its seat is part of it
 				turned *= left
 			end
 		end
 	end
 	pair.body, pair.seenAt = body, t
-	local at = foot:Lerp(pair.frame, turned)
-	for _, name in CHEST do
+	local at = foot:Lerp(target or pair.frame, turned)
+	if kit then
+		pair.foot = at
+		pair.chest = pierced(pair, t)
+	end
+	for _, name in if kit then {} else CHEST do
 		local piece = body.pieces[name]
 		if piece then
 			pair.chest = piece.part.Position
@@ -693,6 +831,11 @@ local STAY = { DamageNumbers = true, MobWarnings = true, ScreenEffects = true, H
 
 -- where the weapon and the body meet as they were drawn last, else the chest
 local function meeting(pair: Pair): Vector3
+	if pair.plan and pair.part then
+		local at = pierced(pair, pair.clock)
+		pair.wound = { part = pair.part, at = pair.part.CFrame:PointToObjectSpace(at) }
+		return at
+	end
 	local body = pair.body
 	local least, at, on = math.huge, nil :: Vector3?, nil :: BasePart?
 	for name, piece in if body then body.pieces else {} do
@@ -849,16 +992,93 @@ function Finishers.loot(position: Vector3): (() -> Vector3)?
 	return nil
 end
 
+-- the ribbon of the rip: along the way the point went
+local function ripped(pair: Pair, root: BasePart)
+	local b, name = pair.entry.beats, pair.six :: string
+	local places, out = {}, {}
+	for i = 0, 8 do
+		local weapon = Body6.weapon(Body6.sample(name, b.hold + (b.cut - b.hold) * i / 8), "RW")
+		if weapon then
+			local at = root.CFrame * weapon
+			-- the outer part of the blade draws it
+			table.insert(places, at * Vector3.new(0, 0, -6))
+			table.insert(out, at.LookVector)
+		end
+	end
+	local plain = Imbue.plain(pair.char:GetAttribute("Make"))
+	SlashFx.path(places, out, 3, { race = pair.race, plain = plain, weight = 1.55 })
+end
+
+-- the beats of a kit's clip as they come
+local function beats(pair: Pair, root: BasePart)
+	local list = pair.entry.kit.events
+	while pair.plan and list[pair.beat] and pair.clock >= list[pair.beat].t do
+		local what = list[pair.beat].what
+		pair.beat += 1
+		local at = pierced(pair, pair.clock)
+		local weapon = pair.held.RW
+		FinisherFx.beat(what, {
+			char = pair.char,
+			model = pair.model,
+			race = pair.race,
+			plain = Imbue.plain(pair.char:GetAttribute("Make")),
+			mine = pair.mine,
+			wound = at,
+			floor = Vector3.new(at.X, pair.frame.Y, at.Z),
+			along = if weapon then weapon.LookVector else -pair.frame.LookVector,
+			size = pair.data.height,
+		})
+		if what == "rip" then
+			ripped(pair, root)
+		elseif what == "slam" and pair.mine then
+			ShoulderCamera.thump(-UP, 1)
+			Sfx.play("slam", { at = at })
+		elseif what == "twist" then
+			Sfx.play("hit_light", { at = at, race = pair.race })
+		end
+	end
+end
+
+-- the drawn lens of a kit's clip, on whichever side of him there is room
+local function filmKit(pair: Pair)
+	local kit, plan, b = pair.entry.kit, pair.plan :: FinisherShot.Plan, pair.entry.beats
+	local wide = FinisherShot.wide(pair.data.height)
+	local function lens(side: number, t: number): (Vector3, Vector3)
+		local shot = FinisherShot.lens(kit, plan, t, side, wide)
+		local up = UP * pair.lift
+		return pair.frame * Vector3.new(unpack(shot.from)) + up, pair.frame * Vector3.new(unpack(shot.look)) + up
+	end
+	local time = (Finisher.when(b, b.free, pair.short) - pair.raw) / pair.speed + FinisherShot.EASE
+	local points = { pierced(pair, b.contact), path(pair, b.contact).Position }
+	for _, side in { 1, -1 } do
+		local from, look = lens(side, pair.clock)
+		local filmed = ShoulderCamera.film(from, look, points, time, nil, function(_: number): CFrame
+			return CFrame.lookAt(lens(side, pair.clock))
+		end)
+		if filmed then
+			return
+		end
+	end
+end
+
 local function effects(pair: Pair, dt: number)
 	local root = rootOf(pair.char)
 	if not root then
 		return
 	end
 	local b, t = pair.entry.beats, pair.clock
-	if pair.mine and not pair.filmed then
+	if pair.entry.kit then
+		beats(pair, root)
+	end
+	-- a kit's lens is placed from the wound, which is known once the boss has been drawn
+	if pair.mine and not pair.filmed and (not pair.entry.kit or pair.plan) then
 		-- at once, so the camera is in its place before the blade goes in
 		pair.filmed = true
-		film(pair)
+		if pair.plan then
+			filmKit(pair)
+		else
+			film(pair)
+		end
 		if player:GetAttribute("UIOpen") ~= true then
 			ScreenClear.hide("finisher", STAY)
 		end
@@ -957,7 +1177,24 @@ local function stateOf(model: Model): string?
 	return if ask then ask(model) else nil
 end
 
+-- enemies the key is let through for a moment: no side had room, or the server said no
+local shut: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local SHUT = 2
+
+-- has he the finisher of this one? The server says who took part and who is first (MobService)
+local function due(model: Model): boolean
+	if model:GetAttribute("FinishAnyone") ~= true and model:GetAttribute("Part" .. player.UserId) ~= true then
+		return false
+	end
+	local first = model:GetAttribute("FinishFirst")
+	local till = (model:GetAttribute("FinishFirstTill") or 0) :: number
+	return first == nil or first == player.UserId or workspace:GetServerTimeNow() >= till
+end
+
 local function finishable(model: Model, data: Mobs.Mob): boolean
+	if (shut[model] or 0) > os.clock() or not due(model) then
+		return false
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 or byModel[model] then
 		return false
@@ -1000,7 +1237,7 @@ local function pick(): (Model?, FinisherMoves.Entry?, Mobs.Mob?)
 		local score = ahead + 1 - far / 20
 		local seen = lens:PointToObjectSpace(target.Position).Z < -1
 		if seen and score > most and finishable(model, data) then
-			local entry = FinisherMoves.get(raceNow(), data.height, data.boss)
+			local entry = entryOf(player, player.Character :: Model, raceNow(), model, data)
 			if entry then
 				best, bestEntry, bestData, most = model, entry, data, score
 			end
@@ -1022,17 +1259,23 @@ local function newPair(
 	local floor = Probe.floor(char, frame * Vector3.new(0, 0, -(data.radius + entry.gap)))
 	local back = -frame.LookVector
 	local middle = frame.Position + UP * math.min(data.stand, 2.5)
-	local clip, named = sixOf(char, race, class, model:GetAttribute("Kind") :: string)
+	local clip, named = sixOf(char, race, class, model:GetAttribute("Kind") :: string, entry)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	local health, most = if hum then hum.Health else 0, if hum then hum.MaxHealth else 1
 	local contact, cut = FinisherMeet.when(race, class, entry.beats.contact, entry.beats.cut)
+	-- a clip by kit lands where its own beats say
+	if entry.kit then
+		contact, cut = entry.beats.contact, entry.beats.cut
+	end
 	return {
 		char = char,
 		model = model,
 		mine = false,
 		race = race,
 		entry = entry,
-		clips = clipsOf(race, class, model:GetAttribute("Kind") :: string),
+		clips = if entry.kit
+			then { attacker = nil, victim = nil }
+			else clipsOf(race, class, model:GetAttribute("Kind") :: string),
 		six = clip,
 		named = named,
 		ribbons = {},
@@ -1071,6 +1314,11 @@ local function newPair(
 		swings = {},
 		struck = nil,
 		lands = nil,
+		plan = nil,
+		part = nil,
+		spot = nil,
+		foot = nil,
+		beat = 1,
 	}
 end
 
@@ -1106,6 +1354,8 @@ local function begin(): boolean
 		end
 	end
 	if not way then
+		-- no room anywhere: the prompt goes and the key is the ability again
+		shut[model] = os.clock() + SHUT
 		return false
 	end
 	local class = Finisher.class(data.height, data.boss)
@@ -1163,7 +1413,7 @@ local function onStart(
 		return
 	end
 	local race = (owner:GetAttribute("Race") or "") :: string
-	local entry, class = FinisherMoves.get(race, data.height, data.boss)
+	local entry, class = entryOf(owner, char, race, model, data)
 	if not entry then
 		return
 	end
@@ -1307,6 +1557,7 @@ function Finishers.start()
 			end
 			if what == "refused" then
 				if own and not (own :: Pair).confirmed then
+					shut[(own :: Pair).model] = os.clock() + SHUT
 					giveBack(own :: Pair, true)
 				end
 			elseif what == "stop" then

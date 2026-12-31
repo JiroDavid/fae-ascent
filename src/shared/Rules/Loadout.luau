@@ -57,6 +57,21 @@ function Loadout.moveOn(race: string?, weaponId: string, skills: SkillTree.State
 	return SkillTree.moveOn(skills, slot)
 end
 
+-- the key a skill sits on, nil for a swing. Cooldowns are kept by it too (Rules/Combat.begin), or changing the weapon
+-- would give a second set
+function Loadout.key(race: string?, weaponId: string, skills: SkillTree.State, id: string): string?
+	if not Combat.isSkill(id) then
+		return nil
+	end
+	local kit = Loadout.kit(race, weaponId)
+	for _, slot in Loadout.SLOTS do
+		if (if kit then kit.slots[slot] else SkillTree.moveOn(skills, slot)) == id then
+			return slot
+		end
+	end
+	return nil
+end
+
 -- everything a request may ask for: the combo, the air attacks, the keys and (without a kit) the charged swing
 function Loadout.canUse(race: string?, weaponId: string, skills: SkillTree.State, id: string, level: number?): boolean
 	local kit = Loadout.kit(race, weaponId)

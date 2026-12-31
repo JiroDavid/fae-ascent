@@ -194,6 +194,18 @@ function Combat.pace(moveId: string, haste: number?, speed: number?): number
 	return own * (speed or 1)
 end
 
+-- the longest it takes from the blow of one swing of a combo to the blow of the next, pressed as soon as it may be.
+-- Read from the moves as they are now
+function Combat.rhythm(combo: { string }, haste: number?): number
+	local most = 0
+	for i, id in combo do
+		local after = combo[i % #combo + 1]
+		local apart = (Combat.open(id) - Moves[id].hit) / Combat.pace(id, haste)
+		most = math.max(most, apart + Moves[after].hit / Combat.pace(after, haste))
+	end
+	return most
+end
+
 -- starts a move unless it is cooling down or another one is still swinging
 -- grace forgives a request that arrives early, but the next one counts from when this was due, so it never adds up
 -- a skill may start from the cancel point of the move before it, a swing of the combo waits until it opens
@@ -205,7 +217,8 @@ function Combat.begin(
 	cooldownBonus: number?,
 	grace: number?,
 	haste: number?,
-	speed: number?
+	speed: number?,
+	key: string?
 ): boolean
 	local move = Moves[moveId]
 	if not move then
@@ -220,10 +233,18 @@ function Combat.begin(
 	if used[moveId] then
 		start = math.max(start, used[moveId] + move.cooldown * (1 + (cooldownBonus or 0)) / pace)
 	end
+	-- the key it sits on cools down as well, whatever weapon puts a skill there next
+	local shared = key and "key " .. key
+	if shared and used[shared] then
+		start = math.max(start, used[shared])
+	end
 	if start - now > (grace or 0) then
 		return false
 	end
 	used[moveId] = start
+	if shared then
+		used[shared] = start + move.cooldown * (1 + (cooldownBonus or 0)) / pace
+	end
 	used.busyUntil = start + Combat.open(moveId) / pace
 	used.skillFrom = start + Combat.cancel(moveId) / pace
 	return true

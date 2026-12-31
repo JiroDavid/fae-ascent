@@ -38,10 +38,10 @@ local THIRD = cone(9, 35)
 
 local vaelith: BossFight.Row = {
 	name = "Vaelith",
-	health = 7100,
+	health = 9000,
 	damage = 144,
 	level = 15,
-	seconds = 49,
+	seconds = 62,
 	stand = 4.1,
 	radius = 1.8,
 	height = 7.5,
@@ -56,6 +56,7 @@ local vaelith: BossFight.Row = {
 	fall = 6.4,
 	per = 0.7,
 	party = 1,
+	wind = 0.35,
 	rhythm = { most = 6, rest = { 1.2, 0.6 } },
 	waits = { back = 6, side = 7, hop = 18 },
 	phases = {
@@ -332,10 +333,10 @@ local CROWN = cone(14, 80)
 
 local antler_king: BossFight.Row = {
 	name = "The Antler King",
-	health = 6600,
+	health = 7400,
 	damage = 134,
 	level = 13,
-	seconds = 50,
+	seconds = 55,
 	stand = 7,
 	radius = 4.5,
 	height = 17,
@@ -350,6 +351,7 @@ local antler_king: BossFight.Row = {
 	fall = 5,
 	per = 0.7,
 	party = 1,
+	wind = 0.5,
 	rhythm = { most = 6, rest = { 1.4, 0.8 } },
 	waits = { back = 0, side = 4.2, arc = 65 },
 	phases = {
@@ -527,10 +529,10 @@ local CRUSH = strip(10, 6.5, nil, 10)
 
 local drowned_toll: BossFight.Row = {
 	name = "The Drowned Toll",
-	health = 11100,
+	health = 12000,
 	damage = 121,
 	level = 12,
-	seconds = 75,
+	seconds = 80,
 	stand = 6,
 	-- the bell is 36 high and 28 wide, its lip 12 over the floor
 	radius = 14,
@@ -682,7 +684,7 @@ local hesta: BossFight.Row = {
 	health = 5800,
 	damage = 93,
 	level = 8,
-	seconds = 60,
+	seconds = 59,
 	stand = 3.07,
 	radius = 2.8,
 	height = 8,
@@ -903,10 +905,10 @@ end
 
 local dust_heir: BossFight.Row = {
 	name = "The Dust Heir",
-	health = 10800,
-	damage = 231,
+	health = 11200,
+	damage = 241,
 	level = 20,
-	seconds = 55,
+	seconds = 56,
 	stand = 5.45,
 	radius = 2.2,
 	height = 12,
@@ -922,6 +924,7 @@ local dust_heir: BossFight.Row = {
 	per = 0.75,
 	party = 4,
 	solo = { health = 0.45, damage = 0.62 },
+	wind = 0.35,
 	rhythm = { most = 8, rest = { 1, 0.6 } },
 	waits = { back = 3.5, side = 4, hop = 22 },
 	partner = "silk_matron",
@@ -1118,10 +1121,10 @@ local MATRON_LOOSE = { "stab", "feint", "eggs", "shriek", "roll", "dust", "silk"
 
 local silk_matron: BossFight.Row = {
 	name = "The Silk Matron",
-	health = 19200,
-	damage = 160,
+	health = 13800,
+	damage = 230,
 	level = 18,
-	seconds = 102,
+	seconds = 73,
 	stand = 5,
 	radius = 6,
 	height = 22,
@@ -1328,10 +1331,10 @@ local silk_matron: BossFight.Row = {
 -- docs/combat/AUREL.md
 local aurel: BossFight.Row = {
 	name = "Aurel",
-	health = 8000,
+	health = 10800,
 	damage = 179,
 	level = 17,
-	seconds = 44,
+	seconds = 59,
 	stand = 5.06,
 	radius = 2.4,
 	height = 11,
@@ -1351,6 +1354,8 @@ local aurel: BossFight.Row = {
 		wake = { "Mantle2", "Mantle3", "Mantle4", "Mantle5" },
 		change = { "Mantle3", "Mantle4", "Mantle5" },
 	},
+	pace = 0.9,
+	wind = 0.65,
 	rhythm = { most = 10, rest = { 1.6, 0.6 } },
 	waits = { back = 9, side = 6, hop = 14 },
 	phases = {
@@ -1969,10 +1974,10 @@ local lines: BossFight.Attack = {
 
 local red_cradle: BossFight.Row = {
 	name = "The Red Cradle",
-	health = 29300,
-	damage = 150,
+	health = 18800,
+	damage = 225,
 	level = 14,
-	seconds = 175,
+	seconds = 112,
 	stand = 5.5,
 	radius = 4.5,
 	height = 13,
@@ -1987,6 +1992,7 @@ local red_cradle: BossFight.Row = {
 	fall = 4.6,
 	per = 0.9,
 	party = 2,
+	pace = 0.35,
 	rhythm = { most = 5, rest = { 1.4, 0.8 } },
 	waits = { back = 0, side = 0 },
 	phases = {
@@ -2093,10 +2099,10 @@ end
 
 local assayer: BossFight.Row = {
 	name = "The Assayer",
-	health = 14100,
-	damage = 150,
+	health = 12800,
+	damage = 160,
 	level = 16,
-	seconds = 95,
+	seconds = 85,
 	stand = 7.5,
 	radius = 7,
 	height = 18,
@@ -2261,10 +2267,10 @@ end
 
 local slagback: BossFight.Row = {
 	name = "Slagback",
-	health = 7200,
+	health = 7900,
 	damage = 119,
 	level = 11,
-	seconds = 50,
+	seconds = 54,
 	stand = 3.2,
 	radius = 6,
 	height = 8,
@@ -2279,6 +2285,7 @@ local slagback: BossFight.Row = {
 	fall = 4.6,
 	per = 0.7,
 	party = 1,
+	wind = 0.35,
 	rhythm = { most = 6, rest = { 1.5, 0.8 } },
 	waits = { back = 0, side = 3.2, arc = 65 },
 	phases = {

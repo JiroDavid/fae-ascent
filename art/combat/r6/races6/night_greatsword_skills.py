@@ -11,13 +11,15 @@ in point first (C), a corkscrew into the air, the sun held up and dragged down (
 Lengths and hit frames are fixed: the kit has to agree with the old clips of Data/Clips/cindren.
 """
 import night_greatsword as G
-from flow6 import Flow
 
 HOME = G.STANCE
 
 
-def begin(name, length, feel="heavy"):
-    c = Flow(name, "greatsword", length, HOME, feel=feel)
+P, L, settle = G.P, G.L, G.settle
+
+
+def begin(name, length, feel="heavy", lead=None):
+    c = G.Two(name, length, feel=feel, lead=lead)
     c.guard(0)
     c.key(0, grip=1, grip_at=0.65)
     return c
@@ -30,40 +32,40 @@ def feet(c, rows):
 
 
 def q():
-    """Ember Cleave: the blade dragged out behind him, a long low lunge, one arm flings it flat across everything."""
+    """Ember Cleave: the blade dragged out behind him, a long low lunge, both arms fling it flat across everything."""
     c = begin("q", 61)
-    c.hands(3, False, over=3)
+    # the hips are round ahead of the blade
+    c.hips_first = [(14, 0), (15, 25), (19, 0)]
+    front = (0.05, -0.3, -1.45)
     c.sweep({
         0: {},
-        8: dict(yaw=-76, lean=14, side=-6, x=0.2, y=-1.15, z=0.35, arm=-4, lift=-30, blade=-158, tilt=4, slide=0.4, inn=0,
-                larm=-30, llift=4, lslide=0.4),
-        12: dict(yaw=-88, lean=16, y=-1.3, z=0.45, arm=-8, blade=-176, tilt=-6, larm=-40),
-        18: dict(yaw=10, lean=32, side=2, x=0, y=-1.55, z=-1.2, arm=-30, lift=-10, blade=-40, tilt=-8, slide=0.7,
-                 larm=118, llift=-8),
-        24: dict(yaw=78, lean=28, side=10, y=-1.5, z=-1.15, arm=34, lift=-4, blade=100, tilt=0, larm=150, llift=-16),
-        36: dict(yaw=88, lean=26, side=10, y=-1.5, z=-1.1, arm=42, lift=-2, blade=118, tilt=6, slide=0.65, larm=156,
-                 llift=-22),
-        48: dict(yaw=20, lean=10, side=2, y=-0.9, z=-0.4, arm=24, lift=10, blade=150, tilt=56, slide=0.4, larm=60,
-                 llift=-30, lslide=0.2)}, blows=(18,))
-    c.key(48, grip=0)
-    c.key(59, "inout", grip=1)
-    c.key(56, grip=0)
+        8: P(-84, 16, -6, (0.95, -0.65, -0.8), x=0.2, y=-1.25, z=0.35, blade=-152, tilt=-4),
+        12: P(-98, 20, -6, (1.05, -0.7, -0.65), y=-1.45, z=0.45, blade=-172, tilt=-8),
+        18: L(-68, 34, -30, -10, bend=4, far=1.85, x=0, y=-1.52, z=-1.2, blade=-30, tilt=-10),
+        20: L(-62, 34, -28, -10, side=4, bend=4, far=1.85, y=-1.52, z=-1.2, blade=20, tilt=-8),
+        22: L(-36, 31, 16, -10, side=8, bend=10, y=-1.52, z=-1.15, blade=104, tilt=-2),
+        26: P(48, 30, 10, front, y=-1.5, z=-1.15, blade=112, tilt=0),
+        29: P(70, 36, 10, (-0.1, -0.35, -1.35), y=-1.8, z=-1.1, blade=120, tilt=-4),
+        32: P(64, 26, 10, (-0.1, -0.2, -1.35), y=-1.45, z=-1.05, blade=96, tilt=14),
+        37: P(50, 8, 6, (-0.1, 0.0, -1.35), y=-0.95, z=-0.85, blade=100, tilt=30),
+        43: P(36, 0, 2, (0.15, 0.1, -1.45), y=-0.7, z=-0.6, blade=128, tilt=40),
+        50: P(8, 10, 2, (0.35, -0.1, -1.6), y=-0.9, z=-0.4, blade=120, tilt=56)}, blows=(18,))
     c.key(12, head=(4, 0, 0))
     c.key(22, "out", head=(8, 0, 0))
-    for name, f in dict(windup=9, trail_on=12, step=13, trail_off=26, recover=36).items():
+    for name, f in dict(windup=9, trail_on=12, step=13, trail_off=26, recover=44).items():
         c.mark(name, f)
     c.guard(61, "inout")
     c.step("left_foot", 3, 9, (-0.8, -0.7, 0, 10), 0.25)
     c.step("right_foot", 10, 17, (0.85, -2.5, 0, 12), 0.6)
     c.step("left_foot", 17, 23, (-1.05, 1.1, 0, 55), 0.1)
     c.travel(10, 20, 4.0)
+    c.heave(24, 48, 0.2, 4)
     return c
 
 
 def e():
     """Furnace Road: he runs with the point carving the floor behind him, plants, and flicks the whole road into the sky."""
     c = begin("e", 114)
-    c.hands(3, False, over=3)
     run = dict(arm=-62, lift=-38, slide=0.45, inn=0, larm=20, llift=-20, lslide=0.3)
     c.sweep({
         0: {},
@@ -75,13 +77,12 @@ def e():
         44: dict(yaw=2, lean=18, side=0, x=0, y=-1.15, z=-1.75, arm=-16, lift=-20, blade=-4, tilt=-8, slide=0.7, inn=4,
                  larm=50, llift=-20),
         50: dict(yaw=16, lean=-8, y=-0.35, z=-1.35, arm=-4, lift=52, blade=8, tilt=70, larm=108, llift=-14),
-        56: dict(yaw=22, lean=-18, y=0.05, z=-0.8, arm=-2, lift=88, blade=12, tilt=100, slide=0.65, larm=124, llift=-24),
-        70: dict(yaw=22, lean=-15, y=-0.15, z=-0.8, arm=-2, lift=86, blade=10, tilt=104, slide=0.6, larm=126, llift=-30),
-        82: dict(yaw=2, lean=-4, y=-0.55, z=-0.55, arm=6, lift=48, blade=-24, tilt=132, slide=0.45, larm=84, llift=-34),
-        96: dict(yaw=-16, lean=8, y=-0.75, z=-0.2, arm=20, lift=14, blade=-78, tilt=112, slide=0.3, larm=36, llift=-30)},
+        **settle(44 + 12, 80, lambda lean, y: dict(yaw=22, lean=lean, y=y, z=-0.8, arm=-2, lift=88 + (lean + 16), blade=12,
+                                                  tilt=100 - (lean + 16), slide=0.65, larm=124, llift=-24 + 2 * (lean + 16)),
+                 -16, 0.0),
+        92: dict(yaw=2, lean=-4, y=-0.55, z=-0.55, arm=6, lift=40, blade=-30, tilt=122, slide=0.45, larm=84, llift=-34),
+        100: dict(yaw=-16, lean=8, y=-0.75, z=-0.2, arm=20, lift=14, blade=-78, tilt=112, slide=0.3, larm=36, llift=-30)},
         blows=(44,))
-    c.key(105, grip=0)
-    c.key(112, "inout", grip=1)
     c.key(18, head=(-14, 0, 0))
     c.key(38, head=(-8, 0, 0))
     c.key(56, "out", head=(-16, 0, 0))
@@ -94,44 +95,43 @@ def e():
     c.step("right_foot", 29, 37, (1.05, 0.9, 0, -40), 0.6)
     c.step("left_foot", 37, 43, (-0.85, -1.8, 0, 0), 0.5)
     c.travel(5, 47, 8.0)
+    c.heave(52, 90, 0.3, 6)
     return c
 
 
 def r():
-    """Phoenix Breath: curled small round the upright blade, then thrown wide open and lifted off the floor."""
-    c = begin("r", 113)
+    """Phoenix Breath: curled small round the upright blade, then ripped round in a flat turn in the air and down wide."""
+    c = begin("r", 113, lead=(6, 3))
+    wide = ((1.2, 0.5, 0, -30), (-1.2, -1.0, 0, 8))
+    # no step() in this clip: it would write the feet itself and drop the split of the turn
+    c.key(4, right_foot=HOME["right_foot"], left_foot=HOME["left_foot"])
+    c.key(12, left_foot=(-0.7, -0.5, 0, 8))
+    c.spin(33, 47, turns=1, arm=-5, lift=2, feet=((1.4, 0.8, 1.0, -15), (-1.4, -0.8, 1.0, 10)), land=wide)
+    c.arch = [(29, 0), (37, 28), (44, 28), (51, 0)]
+    c.hips_first = [(32, 0), (36, 22), (40, 26), (46, 0)]
+
+    c.key(30, grip_at=0.65)
+    c.key(37, grip_at=0.55)
+    c.key(48, grip_at=0.55)
+    c.key(56, grip_at=0.65)
+
+    def planted(lean, y):
+        return P(6, lean, 0, (1.15, -0.75, -1.55), y=y, z=0.0, blade=8, tilt=76)
+
     c.sweep({
         0: {},
-        14: dict(yaw=-4, lean=24, side=0, x=0, y=-1.3, z=0.0, arm=2, lift=-22, blade=-6, tilt=88, slide=0.1, inn=34,
-                 larm=-34, llift=-20, lslide=0.2),
-        28: dict(yaw=-6, lean=36, y=-1.6, z=0.1, lift=-28, tilt=94, inn=36, larm=-36, llift=-24),
-        36: dict(yaw=-6, lean=38, y=-1.7, z=0.1, lift=-30, blade=-10, tilt=96, larm=-38, llift=-26),
-        39: dict(yaw=-2, lean=16, y=-0.8, arm=-40, lift=-6, blade=-48, tilt=62, slide=0.4, inn=6, larm=50, llift=-6),
-        42: dict(yaw=0, lean=-18, y=0.7, z=0.0, arm=-86, lift=6, blade=-90, tilt=8, slide=0.7, inn=0, larm=86, llift=10,
-                 lslide=0.6),
-        54: dict(yaw=0, lean=-28, y=1.9, z=0.15, arm=-96, lift=34, blade=-100, tilt=38, larm=96, llift=38),
-        68: dict(yaw=0, lean=-20, y=1.2, z=0.1, arm=-92, lift=24, blade=-98, tilt=30, slide=0.6, larm=92, llift=26),
-        77: dict(yaw=-4, lean=12, y=-1.35, z=0.0, arm=-62, lift=-24, blade=-112, tilt=-8, slide=0.4, larm=62, llift=-24,
-                 lslide=0.3),
-        90: dict(yaw=-14, lean=10, y=-1.15, arm=-40, lift=-10, blade=-120, tilt=20, larm=30, llift=-35, lslide=0.2)},
-        blows=(42,))
-    c.hands(4, False, over=4)
-    c.key(104, grip=0)
-    c.key(111, "inout", grip=1)
-    feet(c, [(3, HOME["right_foot"], HOME["left_foot"], 0),
-             (13, (0.7, 0.35, 0, -12), (-0.7, -0.5, 0, 8), 0),
-             (37, (0.7, 0.35, 0, -12), (-0.7, -0.5, 0, 8), 0),
-             (42, (0.65, 0.3, 0.45, -10), (-0.65, -0.3, 0.6, 5), 0),
-             (54, (0.55, 0.9, 1.6, 0), (-0.55, 0.2, 2.3, 0), 0),
-             (68, (0.8, 0.6, 0.9, -15), (-0.8, -0.5, 1.3, 0), 0),
-             (76, (1.2, 0.7, 0, -30), (-1.05, -0.85, 0, 6), 0),
-             (96, (1.2, 0.7, 0, -30), (-1.05, -0.85, 0, 6), 0)])
+        14: P(-4, 24, 0, (0.15, -0.5, -1.45), x=0, y=-1.3, z=0.0, blade=-6, tilt=62),
+        28: P(-12, 36, 0, (0.15, -0.6, -1.45), y=-1.6, z=0.1, blade=-6, tilt=60),
+        35: P(-30, 40, 0, (0.3, -0.6, -1.45), y=-1.75, z=0.1, blade=-30, tilt=48),
+        42: P(0, -4, 0, (0.3, 0.3, -1.5), y=1.3, z=0.0, blade=-40, tilt=2),
+        50: P(0, -2, 0, (0.3, 0.3, -1.5), y=1.5, z=0.1, blade=-40, tilt=0),
+        **settle(57, 96, planted, 30, -1.48)}, blows=(42,))
     c.key(14, head=(12, 0, 0))
     c.key(34, head=(24, 0, 0))
-    c.key(45, "out", head=(-26, 0, 0))
-    c.key(66, head=(-18, 0, 0))
-    c.key(82, head=(8, 0, 0))
-    for name, f in dict(windup=20, trail_on=36, trail_off=54, recover=66, land=77).items():
+    c.key(43, "out", head=(-26, 0, 0))
+    c.key(57, head=(10, 0, 0))
+    c.key(82, head=(4, 0, 0))
+    for name, f in dict(windup=20, trail_on=32, trail_off=50, recover=84, land=52).items():
         c.mark(name, f)
     c.guard(113, "inout")
     return c
@@ -140,12 +140,8 @@ def r():
 def cinder():
     """Cinderfall: up with the sword turned point down over his head, and the whole of him drives it into the ground."""
     c = begin("c", 116)
-    c.hands(3, False, over=3)
-    c.key(12, grip=0)
-    c.key(20, "inout", grip=1, grip_at=0.25)
-    c.key(43, "linear", grip=1, grip_at=0.25)
-    c.key(48, "inout", grip=0)
-    c.key(90, grip=0)
+    c.key(20, "inout", grip_at=0.5)
+    c.key(90, grip_at=0.5)
     c.key(102, "inout", grip=1, grip_at=0.65)
     c.sweep({
         0: {},
@@ -153,11 +149,10 @@ def cinder():
         18: dict(yaw=-22, lean=6, side=0, x=0, y=0.2, z=-0.1, arm=0, lift=20, blade=-58, tilt=-6, inn=24),
         26: dict(yaw=-10, lean=-6, y=3.9, z=0.1, arm=4, lift=76, blade=-14, tilt=-34, slide=0.35, inn=41),
         36: dict(yaw=2, lean=-20, y=5.6, z=0.2, arm=4, lift=106, blade=0, tilt=-42, slide=0.35, inn=47),
-        42: dict(yaw=4, lean=-24, y=5.5, z=0.2, lift=112, tilt=-42, larm=10, llift=80),
+        42: dict(yaw=4, lean=-24, y=5.5, z=0.2, lift=104, tilt=-42, larm=10, llift=80),
         45: dict(yaw=2, lean=6, y=3.0, z=-0.4, lift=76, tilt=-66, inn=42),
-        48: dict(yaw=12, lean=16, y=-0.9, z=-0.6, arm=-30, lift=36, blade=-46, tilt=-56, slide=0.55, inn=22, larm=112, llift=20, lslide=0.4),
-        54: dict(yaw=18, lean=24, y=-1.35, z=-0.7, arm=-38, lift=22, blade=-52, tilt=-50, inn=24, larm=128, llift=-4),
-        74: dict(yaw=16, lean=23, y=-1.3, z=-0.7, arm=-38, lift=24, blade=-52, tilt=-51, inn=25, larm=134, llift=-16),
+        **settle(48, 84, lambda lean, y: L(-44, lean, -14, -52, bend=22, far=1.52, y=y, z=-0.7, blade=-14, tilt=-52 - (lean - 36) / 2),
+                 37, -1.25),
         90: dict(yaw=-16, lean=10, y=-0.75, z=-0.4, arm=14, lift=16, blade=-20, tilt=8, slide=0.3, inn=12, larm=50, llift=-30, lslide=0.2),
         102: dict(yaw=-24, lean=2, y=-0.55, z=-0.1, arm=24, lift=10, blade=-100, tilt=46, slide=0.1, inn=4)}, blows=(48,))
     feet(c, [(3, HOME["right_foot"], HOME["left_foot"], 0),
@@ -173,62 +168,67 @@ def cinder():
     c.key(34, head=(20, 0, 0))
     c.key(50, "out", head=(16, 0, 0))
     c.key(76, head=(12, 0, 0))
-    for name, f in dict(windup=9, leap=16, apex=39, trail_on=42, trail_off=52, recover=72).items():
+    for name, f in dict(windup=9, leap=16, apex=39, trail_on=42, trail_off=52, recover=80).items():
         c.mark(name, f)
     c.guard(116, "inout")
     return c
 
 
 def x():
-    """Falling Sun: two turns screw him up into the air, the sword holds the sun up there, then he hauls it down."""
+    """Falling Sun: two turns screw him up into the air, he lifts the sun, wheels once under it, arches further and
+    further back and hauls it down. The times of the two blows are the kit's and Data/Clips/cindren's."""
     c = begin("x", 218)
-    c.hands(8, False)
-    c.spin(18, 56, turns=2, arm=-72, lift=2)
+    c.spin(18, 56, turns=2, arm=-45, lift=2)
+    # the second wheel, under the lifted sun: the blade out and high, the legs flung apart
+    c.spin(74, 104, turns=1, arm=-40, lift=34, feet=((1.5, 1.1, 2.2, -15), (-1.5, -1.0, 2.4, 10)),
+           land=((0.7, 0.6, 2.6, 0), (-0.7, -0.5, 3.2, 0)))
+    up = (0.2, 1.75, -0.55)
+
+    def crater(lean, y):
+        back = 46 - lean
+        return L(-50, lean, -33, -14 + 0.5 * back, bend=5, y=y, z=-1.3, blade=-33, tilt=-14 + back)
+
     c.sweep({
         0: {},
-        12: dict(yaw=-70, lean=22, side=-8, x=0.15, y=-1.45, z=0.3, arm=-14, lift=-30, blade=-158, tilt=-4, slide=0.4, inn=0,
-                 larm=-40, llift=0, lslide=0.4),
-        18: dict(yaw=-78, lean=20, y=-1.5, z=0.3, arm=-72, lift=-4, blade=-154, tilt=-4, larm=60, llift=-10),
-        34: dict(yaw=-50, lean=4, side=0, x=0, y=0.3, z=0.0, blade=-122, tilt=2, larm=95, llift=4),
-        56: dict(yaw=-24, lean=0, y=2.4, arm=-70, lift=8, blade=-94, tilt=10, larm=80, llift=10),
-        62: dict(yaw=-16, lean=-6, y=3.0, arm=-30, lift=52, blade=-60, tilt=52, slide=0.6, larm=50, llift=-20),
-        67: dict(yaw=-8, lean=-14, y=3.6, arm=-4, lift=92, blade=-10, tilt=92, slide=0.7, larm=34, llift=-46, lslide=0.3),
-        88: dict(yaw=-4, lean=-17, y=4.1, z=0.1, lift=94, blade=0, tilt=94, larm=82, llift=-4),
-        108: dict(yaw=-12, lean=-20, y=4.4, lift=98, tilt=98, larm=104, llift=24),
-        122: dict(yaw=-62, lean=-26, side=-8, y=4.5, z=0.3, arm=16, lift=112, blade=-44, tilt=150, slide=0.3, inn=36),
-        130: dict(yaw=-72, lean=-22, y=4.2, z=0.3, arm=22, lift=108, blade=-62, tilt=150, inn=40),
-        134: dict(yaw=-30, lean=6, side=-4, y=2.4, z=-0.4, arm=10, lift=84, blade=-24, tilt=110, slide=0.45, inn=42),
-        138: dict(yaw=34, lean=38, side=4, y=-1.35, z=-1.3, arm=14, lift=2, blade=80, tilt=-7, slide=0.6, inn=26),
-        145: dict(yaw=62, lean=46, side=8, y=-1.6, z=-1.35, arm=18, lift=-10, blade=114, tilt=-16, inn=28),
-        172: dict(yaw=68, lean=43, side=8, y=-1.55, z=-1.3, arm=22, lift=-10, blade=122, tilt=-15, slide=0.5, inn=30),
-        192: dict(yaw=10, lean=16, side=0, y=-0.95, z=-0.6, arm=30, lift=4, blade=70, tilt=50, slide=0.3, inn=0),
-        206: dict(yaw=-24, lean=-2, y=-0.55, z=-0.1, arm=20, lift=8, blade=-80, tilt=62, slide=0.1)}, blows=(67, 138))
-    c.key(60, grip=0)
-    c.key(108, "linear", grip=0)
-    c.key(118, "inout", grip=1, grip_at=0.35)
-    c.key(178, grip_at=0.35)
-    c.key(176, "linear", grip=1)
-    c.key(182, "inout", grip=0)
-    c.key(200, grip=0)
-    c.key(210, "inout", grip=1)
+        12: P(-76, 24, -8, (0.95, -0.65, -0.8), x=0.15, y=-1.5, z=0.3, blade=-158, tilt=-6),
+        18: P(-78, 20, -6, (0.7, -0.4, -1.1), y=-1.5, z=0.3, blade=-154, tilt=-4),
+        34: P(-50, 4, 0, (0.2, -0.1, -1.4), x=0, y=0.3, z=0.0, blade=-122, tilt=2),
+        56: P(-28, 0, 0, (0.2, 0.0, -1.4), y=2.4, blade=-84, tilt=10),
+        62: P(-18, -4, 0, (0.2, 0.9, -1.3), y=3.0, blade=-50, tilt=52),
+        67: P(-12, -12, 0, up, y=3.6, blade=-10, tilt=92),
+        74: P(-18, -8, 0, (0.3, 1.5, -1.1), y=3.5, blade=-20, tilt=72),
+        88: P(-22, -10, 0, (0.3, 1.4, -1.1), y=4.8, blade=-20, tilt=60),
+        106: P(-24, -14, -2, (0.2, 1.75, -0.7), y=3.8, blade=-12, tilt=104),
+        118: P(-44, -23, -5, (0.35, 1.8, -0.55), y=4.4, blade=-28, tilt=140),
+        130: P(-62, -31, -8, (0.55, 1.7, -0.5), y=4.8, z=0.3, blade=-40, tilt=168),
+        133: P(-56, -20, -8, (0.6, 1.75, -1.35), y=4.1, z=0.3, blade=-46, tilt=150),
+        135: P(-64, 6, -4, (0.45, 1.5, -1.4), y=2.4, z=-0.4, blade=-30, tilt=106),
+        **settle(138, 182, crater, 46, -1.42),
+        192: P(-10, 16, 0, (0.2, -0.3, -1.3), y=-0.95, z=-0.6, blade=40, tilt=40),
+        206: P(-24, -2, 0, (0.4, -0.2, -1.2), y=-0.55, z=-0.1, blade=-80, tilt=62)}, blows=(67, 138))
+    c.key(108, grip_at=0.65)
+    c.key(118, "inout", grip=1, grip_at=0.5)
+    c.key(178, grip_at=0.5)
+    c.key(190, "inout", grip_at=0.65)
     feet(c, [(3, HOME["right_foot"], HOME["left_foot"]),
              (11, (1.15, 0.9, 0, -45), (-0.9, -0.9, 0, 0)),
-             (67, (0.55, 0.2, 2.6, 0), (-0.55, -0.4, 3.7, 0), 1),
-             (90, (0.6, 0.5, 3.2, 0), (-0.6, -0.4, 4.4, 0), 1),
-             (108, (0.6, 0.6, 3.4, 0), (-0.6, -0.4, 4.6, 0), 1),
-             (124, (0.7, 1.5, 4.6, 0), (-0.7, 0.9, 5.0, 0), 1),
-             (131, (0.7, 1.4, 4.2, 0), (-0.7, 0.8, 4.6, 0), 1),
+             (67, (0.55, 0.2, 2.6, 0), (-0.55, -0.4, 3.6, 0), 1),
+             (118, (1.0, 1.5, 2.0, 0), (-1.0, -1.2, 2.4, 0), 1),
+             (130, (1.3, 2.3, 1.8, 0), (-1.3, -1.8, 1.6, 0), 1),
+             (134, (1.0, 1.4, 2.4, 0), (-1.0, -0.6, 2.8, 0), 1),
              (137, (1.2, 1.3, 0, -20), (-1.0, -2.3, 0, 5), 0),
              (178, (1.2, 1.3, 0, -20), (-1.0, -2.3, 0, 5), 0)])
     c.key(14, head=(8, 0, 0))
     c.key(67, head=(-28, 0, 0))
-    c.key(108, head=(-24, 0, 0))
-    c.key(140, "out", head=(14, 0, 0))
-    c.key(172, head=(10, 0, 0))
-    for name, f in dict(windup=16, trail_on=28, fall=112, trail_off=146, recover=172).items():
+    c.key(84, head=(6, 0, 0))
+    c.key(130, head=(-28, 0, 0))
+    c.key(141, "out", head=(14, 0, 0))
+    c.key(149, head=(-8, 0, 0))
+    c.key(163, head=(12, 0, 0))
+    c.key(175, head=(-4, 0, 0))
+    for name, f in dict(windup=16, trail_on=28, fall=112, trail_off=146, recover=180).items():
         c.mark(name, f)
     c.guard(218, "inout")
     return c
-
 
 CLIPS = {"q": q, "e": e, "r": r, "c": cinder, "x": x}

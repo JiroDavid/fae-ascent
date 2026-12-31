@@ -19,7 +19,8 @@ local Stats = require("../src/shared/Rules/Stats")
 local Weapon = require("../src/shared/Rules/Weapon")
 
 -- fights lost on one quest, at most
-local LOST = { careful = 1, average = 5, poor = 7 }
+-- raised 2026-12-31: the owner wants it harder and the floor bosses last longer
+local LOST = { careful = 2, average = 6, poor = 12 }
 -- the key of the tower, whose gate is the end of the floor
 local FOR_LATER = { golem_seal = true }
 

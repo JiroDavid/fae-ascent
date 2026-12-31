@@ -364,8 +364,8 @@ def spear(tier):
     # the tassel: what makes a twirl readable
     main = "cloth_red"
     p.lathe(main, [(0.16, 3.2), (0.23, 3.3), (0.21, 3.42), (0.15, 3.52)], 14)
-    strands(p, main, 3.42, 0.18, 0.31, 0.55, 20, 0.046, jag=0.36)
-    strands(p, "cloth_linen" if tier == "fae" else main, 3.42, 0.15, 0.23, 0.48, 11, 0.044, turn=0.2, jag=0.3)
+    strands(p, main, 3.42, 0.18, 0.28, 0.44, 20, 0.044, jag=0.36)
+    strands(p, "cloth_linen" if tier == "fae" else main, 3.42, 0.15, 0.21, 0.38, 11, 0.042, turn=0.2, jag=0.3)
     return p
 
 

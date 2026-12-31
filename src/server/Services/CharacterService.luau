@@ -88,7 +88,11 @@ end
 type Finish = { hue: Color3?, upgrade: number, relic: string? }
 
 -- the empty scabbard at the hip, where the blade goes when it is put away (client/Body6 draws that)
-local function scabbard(char: Model, sheath: { at: { number }, points: { number }, edge: { number }, long: number })
+local function scabbard(
+	char: Model,
+	sheath: { at: { number }, points: { number }, edge: { number }, long: number },
+	meshes: { ItemModel.Built }
+)
 	local torso = (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")) :: BasePart?
 	if not torso then
 		return
@@ -96,6 +100,24 @@ local function scabbard(char: Model, sheath: { at: { number }, points: { number 
 	local z = -Vector3.new(unpack(sheath.points)).Unit
 	local x = Vector3.new(unpack(sheath.edge)):Cross(z).Unit
 	local place = CFrame.fromMatrix(Vector3.new(unpack(sheath.at)), x, z:Cross(x), z)
+	local function wear(part: BasePart, offset: CFrame)
+		-- disarm takes it away with the weapon
+		part.Name = "Weapon"
+		part.Anchored = false
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+		part.CFrame = torso.CFrame * offset
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1, weld.C0 = torso, part, offset
+		weld.Parent = part
+		part.Parent = char
+	end
+	-- the drawn one shares the space of its katana, so it sits where the blade is put away
+	for _, piece in meshes do
+		wear(piece.part, place * piece.offset)
+	end
+	if #meshes > 0 then
+		return
+	end
 	for _, row in
 		{
 			{ Vector3.new(0.26, 0.42, sheath.long), 0.6 + sheath.long / 2, Color3.fromRGB(34, 30, 36) },
@@ -103,17 +125,9 @@ local function scabbard(char: Model, sheath: { at: { number }, points: { number 
 		}
 	do
 		local part = Instance.new("Part")
-		-- disarm takes it away with the weapon
-		part.Name = "Weapon"
 		part.Size, part.Color = row[1] :: Vector3, row[3] :: Color3
 		part.Material = Enum.Material.SmoothPlastic
-		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
-		local offset = place * CFrame.new(0, 0, -(row[2] :: number))
-		part.CFrame = torso.CFrame * offset
-		local weld = Instance.new("Weld")
-		weld.Part0, weld.Part1, weld.C0 = torso, part, offset
-		weld.Parent = part
-		part.Parent = char
+		wear(part, place * CFrame.new(0, 0, -(row[2] :: number)))
 	end
 end
 
@@ -128,8 +142,16 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	local kind = WeaponTypes[Items[id].weaponType or ""]
 	-- only what one sees grows. How far it reaches is in Data/WeaponTypes and the moves
 	local further, bigger = CFrame.identity, kind and kind.scale or 1
+	local pieces = ItemModel.build(id, tier, finish and finish.relic)
+	-- a mesh made at full size is neither grown nor slid along the fist
+	local full = pieces[1] ~= nil and pieces[1].full == true
+	if full then
+		bigger = 1
+	end
 	if char:GetAttribute("Body6") then
-		if Items[id].weaponType == "greatsword" then
+		if full then
+			further = CFrame.identity
+		elseif Items[id].weaponType == "greatsword" then
 			further = CFrame.new(0, 0, -0.35)
 		elseif Items[id].weaponType == "light_greatsword" then
 			further = CFrame.new(0, 0, -0.25)
@@ -152,7 +174,7 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		weld.Parent = p
 		p.Parent = char
 	end
-	for _, piece in ItemModel.build(id, tier, finish and finish.relic) do
+	for _, piece in pieces do
 		piece.part.Name = "Weapon"
 		if hue and piece.part.Material == Enum.Material.Neon then
 			piece.part.Color = hue
@@ -171,8 +193,9 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 	end
 	local look = ItemModel.look(id)
 	local from, to = 0.7, 4.1
-	if look and look.edge then
-		from, to = look.edge[1], look.edge[2]
+	local run = ItemModel.edge(id, pieces)
+	if run then
+		from, to = run[1], run[2]
 	end
 	local linger = if Weapon.feel(id).pace < 1.2 then 0.17 else 0.09
 	for _, hand in if look and look.both then { right, left } elseif look and look.lefty then { left } else { right } do
@@ -186,7 +209,7 @@ local function arm(char: Model, raceId: string, id: string, tier: string?, finis
 		attach(blade, CFrame.new(0, -0.05, -(from + to) / 2 * bigger), hand)
 	end
 	if kind and kind.sheath then
-		scabbard(char, kind.sheath)
+		scabbard(char, kind.sheath, ItemModel.sheath(id, tier))
 	end
 end
 

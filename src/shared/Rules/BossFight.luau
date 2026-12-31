@@ -135,8 +135,10 @@ export type Row = {
 	per: number,
 	-- the players it is made for
 	party: number,
-	-- its own PACE, for one that is let off more easily
+	-- its own PACE, for one that is let off more or less easily
 	pace: number?,
+	-- its second wind (BossFight.WIND)
+	wind: number?,
 	-- he has a seat (client/MobView): he faces one way at home and does not turn to whoever wakes him
 	seat: boolean?,
 	-- parts unseen while it sleeps and wakes, and while it changes phase: what a clip cannot lay down well
@@ -463,8 +465,9 @@ end
 BossFight.CHIP = 0.5
 -- share of his health that comes back every second while somebody is in a boss fight
 BossFight.MEND = 0.005
--- a second wind: when the boss changes phase, everybody still standing gets this share of his health back
-BossFight.WIND = 0.35
+-- a second wind: when the boss changes phase, everybody still standing gets back this share of his health. A row of
+-- Data/BossFights or Data/Bosses says its own, none without one
+BossFight.WIND = 0
 
 function BossFight.guarded(
 	answers: string,
@@ -661,6 +664,7 @@ function BossFight.boss(row: Row, asks: { [string]: string }?): any
 		notice = row.notice,
 		wake = row.wake,
 		roar = row.roar,
+		wind = row.wind,
 		fall = row.fall,
 		phases = phases,
 		asks = asks or {},

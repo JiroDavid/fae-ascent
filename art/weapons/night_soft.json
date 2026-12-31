@@ -1,6 +1,6 @@
 {
  "space": "kit space of held_weapons.py turned for Roblox: x = kit y, y = kit x, z = -kit z; the tip on -z",
- "note": "pivot and grip are the hand (0,0,0) in every mesh and both states; place a MeshPart at GRIP * CFrame.new(at)",
+ "note": "pivot and grip are the hand (0,0,0) in every mesh and both states; place a MeshPart at GRIP * CFrame.new(at). The fan sticks turn about a rivet 0.5 studs towards the tip, the same in both states",
  "meshes": {
   "HW_umbrella_wood": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
@@ -42,8 +42,8 @@
   "HW_umbrella_wood_open": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
-    4.616,
-    4.616,
+    4.2599,
+    4.2599,
     7.6
    ],
    "at": [
@@ -51,11 +51,11 @@
     0.0,
     -1.76
    ],
-   "tris": 4830,
+   "tris": 5566,
    "mean": [
-    -0.0,
-    0.0259,
-    -0.6722
+    -0.0687,
+    -0.0052,
+    -0.9553
    ],
    "pivot": [
     0,
@@ -80,19 +80,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.822,
-    0.7692,
-    5.54
+    0.6834,
+    4.9
    ],
    "at": [
     0.0,
-    0.0,
-    -1.12
+    -0.0017,
+    -0.8
    ],
-   "tris": 3300,
+   "tris": 3412,
    "mean": [
     0.0,
-    0.0027,
-    -0.1848
+    0.0041,
+    -0.3515
    ],
    "pivot": [
     0,
@@ -107,7 +107,7 @@
    "tip": [
     0,
     0,
-    -3.89
+    -3.25
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_wood.png"
@@ -117,19 +117,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.642,
-    5.9501,
-    4.72
+    4.7001,
+    4.8
    ],
    "at": [
     0.0,
     0.0,
-    -0.71
+    -0.75
    ],
-   "tris": 3500,
+   "tris": 3612,
    "mean": [
     -0.0,
-    -0.0385,
-    -0.0951
+    0.0013,
+    -0.1285
    ],
    "pivot": [
     0,
@@ -144,7 +144,7 @@
    "tip": [
     0,
     0,
-    -3.07
+    -3.15
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_wood_open.png"
@@ -153,20 +153,20 @@
   "HW_umbrella_iron": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
-    1.2477,
-    1.4139,
+    1.4063,
+    1.4931,
     7.96
    ],
    "at": [
     0.0,
-    0.0831,
+    0.0434,
     -1.77
    ],
-   "tris": 5126,
+   "tris": 5128,
    "mean": [
-    -0.0,
-    -0.043,
-    0.2531
+    0.0,
+    -0.0034,
+    0.2553
    ],
    "pivot": [
     0,
@@ -190,8 +190,8 @@
   "HW_umbrella_iron_open": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
-    5.129,
-    5.129,
+    4.9531,
+    4.9531,
     7.96
    ],
    "at": [
@@ -199,11 +199,11 @@
     0.0,
     -1.77
    ],
-   "tris": 5540,
+   "tris": 5896,
    "mean": [
-    0.0,
-    0.0368,
-    -0.7321
+    -0.0647,
+    0.0084,
+    -0.8491
    ],
    "pivot": [
     0,
@@ -228,19 +228,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.813,
-    1.018,
-    5.755
+    0.68,
+    5.1
    ],
    "at": [
     0.0,
     0.0,
-    -1.0275
+    -0.7
    ],
-   "tris": 3568,
+   "tris": 3792,
    "mean": [
     0.0,
-    0.0021,
-    -0.0235
+    0.002,
+    -0.3371
    ],
    "pivot": [
     0,
@@ -255,7 +255,7 @@
    "tip": [
     0,
     0,
-    -3.905
+    -3.25
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_iron.png"
@@ -265,19 +265,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.633,
-    6.5181,
-    4.935
+    4.91,
+    5.0
    ],
    "at": [
     0.0,
     0.0,
-    -0.6175
+    -0.65
    ],
-   "tris": 3992,
+   "tris": 4216,
    "mean": [
     -0.0,
-    -0.0327,
-    -0.0845
+    0.0018,
+    -0.1951
    ],
    "pivot": [
     0,
@@ -292,7 +292,7 @@
    "tip": [
     0,
     0,
-    -3.085
+    -3.15
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_iron_open.png"
@@ -301,20 +301,20 @@
   "HW_umbrella_fae": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
-    1.3799,
-    1.5099,
+    1.512,
+    1.576,
     8.02
    ],
    "at": [
     0.0,
-    0.065,
+    0.032,
     -1.8
    ],
    "tris": 4916,
    "mean": [
     -0.0,
-    -0.0396,
-    -0.0155
+    -0.0066,
+    -0.0122
    ],
    "pivot": [
     0,
@@ -373,8 +373,8 @@
   "HW_umbrella_fae_open": {
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
-    5.2791,
-    5.2791,
+    5.0732,
+    5.0732,
     8.02
    ],
    "at": [
@@ -384,9 +384,9 @@
    ],
    "tris": 5748,
    "mean": [
-    -0.0732,
-    -0.0079,
-    -1.1732
+    -0.0669,
+    -0.0054,
+    -1.1804
    ],
    "pivot": [
     0,
@@ -446,19 +446,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.82,
-    1.018,
-    5.8015
+    0.68,
+    5.1215
    ],
    "at": [
     0.0,
     0.0,
-    -1.0508
+    -0.7107
    ],
-   "tris": 3274,
+   "tris": 3498,
    "mean": [
-    -0.0002,
+    0.0002,
     0.0011,
-    -0.4004
+    -0.6647
    ],
    "pivot": [
     0,
@@ -473,7 +473,7 @@
    "tip": [
     0,
     0,
-    -3.9516
+    -3.2715
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_fae.png"
@@ -489,7 +489,7 @@
    "at": [
     0.0,
     0.0,
-    -0.58
+    -0.5
    ],
    "tris": 48,
    "mean": [
@@ -510,7 +510,7 @@
    "tip": [
     0,
     0,
-    -0.6536
+    -0.5736
    ],
    "glow": true
   },
@@ -518,19 +518,19 @@
    "file": "art/weapons/out/night_soft/NightSoft.fbx",
    "size": [
     0.64,
-    6.5181,
-    4.9815
+    4.91,
+    5.0215
    ],
    "at": [
     0.0,
     0.0,
-    -0.6407
+    -0.6608
    ],
-   "tris": 3696,
+   "tris": 3924,
    "mean": [
     0.0,
-    -0.0358,
-    -0.2589
+    0.0009,
+    -0.3968
    ],
    "pivot": [
     0,
@@ -545,7 +545,7 @@
    "tip": [
     0,
     0,
-    -3.1315
+    -3.1715
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/HW_fan_fae_open.png"
@@ -561,7 +561,7 @@
    "at": [
     0.0,
     0.0,
-    -0.58
+    -0.5
    ],
    "tris": 48,
    "mean": [
@@ -582,7 +582,7 @@
    "tip": [
     0,
     0,
-    -0.6536
+    -0.5736
    ],
    "glow": true
   },
@@ -630,8 +630,8 @@
   "HW_umbrella_warden_open": {
    "file": "art/weapons/out/night_soft/NightSoftWarden.fbx",
    "size": [
-    5.7851,
-    5.7851,
+    5.4251,
+    5.4251,
     7.63
    ],
    "at": [
@@ -639,11 +639,11 @@
     0.0,
     -1.695
    ],
-   "tris": 7749,
+   "tris": 7730,
    "mean": [
     0.0011,
-    0.0134,
-    -1.4726
+    0.0133,
+    -1.4756
    ],
    "pivot": [
     0,
@@ -672,19 +672,19 @@
    "file": "art/weapons/out/night_soft/NightSoftWarden.fbx",
    "size": [
     1.2,
-    1.0194,
-    5.62
+    0.8446,
+    4.95
    ],
    "at": [
     0.0,
     0.0,
-    -1.26
+    -0.925
    ],
-   "tris": 3994,
+   "tris": 4291,
    "mean": [
     0.0,
-    0.0025,
-    -0.2801
+    0.0018,
+    -0.5396
    ],
    "pivot": [
     0,
@@ -699,7 +699,7 @@
    "tip": [
     0,
     0,
-    -4.07
+    -3.4
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/warden_soft_colorglow.png",
@@ -713,19 +713,19 @@
    "file": "art/weapons/out/night_soft/NightSoftWarden.fbx",
    "size": [
     1.2,
-    6.5683,
-    4.88
+    5.3265,
+    4.85
    ],
    "at": [
     0.0,
     0.0,
-    -0.89
+    -0.875
    ],
-   "tris": 4830,
+   "tris": 4940,
    "mean": [
-    0.0001,
-    0.0019,
-    -0.0532
+    -0.0,
+    0.0013,
+    -0.2305
    ],
    "pivot": [
     0,
@@ -740,7 +740,7 @@
    "tip": [
     0,
     0,
-    -3.33
+    -3.3
    ],
    "maps": {
     "color": "art/weapons/out/night_soft/warden_soft_colorglow.png",

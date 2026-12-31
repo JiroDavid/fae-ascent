@@ -22,6 +22,8 @@ export type Boss = {
 	-- seconds its death takes (clip death_full). The body stays that long
 	fall: number,
 	phases: { Phase },
+	-- the second wind of its fighters at a change of phase (BossFight.WIND)
+	wind: number?,
 	-- what a player has to do about each attack. No two of a boss ask the same
 	asks: { [string]: string },
 }
@@ -33,6 +35,7 @@ local Bosses: { [string]: Boss } = {
 		wake = 2.4,
 		roar = 2,
 		fall = 2.8,
+		wind = 0.3,
 		phases = {
 			{ from = 1, attacks = { "lash", "thorns", "vault", "roots", "coil" }, breath = { 0.36, 0.36 } },
 			{
@@ -58,6 +61,7 @@ local Bosses: { [string]: Boss } = {
 		wake = 3,
 		roar = 2.6,
 		fall = 4.5,
+		wind = 0.45,
 		phases = {
 			{ from = 1, attacks = { "sweep", "pound", "boulder", "stomp" }, breath = { 0.48, 0.36 } },
 			{

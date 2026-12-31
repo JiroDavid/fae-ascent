@@ -300,20 +300,29 @@ return {
 	-- 7 of 10: the first time a boss takes a few tries, the first one fewer, and nobody wins by clicking
 	["a few tries for a first timer, and left click alone nearly always loses"] = function()
 		local wrong = {}
-		for kind, row in BossFights do
-			local count = row.party
+		local kinds = { "bramble_witch", "thorn_golem" }
+		for kind in BossFights do
+			table.insert(kinds, kind)
+		end
+		for _, kind in kinds do
+			local count = Sim.row(kind).party
 			-- the Silk Matron and the Assayer have tests of their own for some of this
-			local first = Sim.score(kind, "first", count, 100, 16)
-			local low, high = if kind == "hesta" then 2.5 else 3, if kind == "hesta" then 6 else 8
+			local first = Sim.score(kind, "first", count, 400, 30)
+			local low, high = if kind == "hesta" then 3 else 4, if kind == "hesta" then 4 else 6
 			if first.tries < low or first.tries > high then
 				table.insert(wrong, `{kind}: a first timer needs {first.tries} tries`)
 			end
-			if Sim.score(kind, "careful", count, 100, 16).tries > first.tries then
+			if Sim.score(kind, "careful", count, 400, 30).tries > first.tries then
 				table.insert(wrong, `{kind}: care does not pay`)
 			end
 			local spam = Sim.wins(kind, "spam", count, 200)
 			if spam > 0.05 then
 				table.insert(wrong, `{kind}: left click alone wins {spam}`)
+			end
+			local time = first.time
+			local shortest, longest = if kind == "hesta" then 60 else 80, if kind == "hesta" then 90 else 150
+			if time < shortest or time > longest then
+				table.insert(wrong, `{kind}: a win takes {time} seconds`)
 			end
 		end
 		all(wrong)

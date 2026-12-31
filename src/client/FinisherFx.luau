@@ -13,6 +13,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FinisherForce = require(Shared.Rules.FinisherForce)
 local Torn = require(Shared.Rules.Torn)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 
 local FinisherFx = {}
 
@@ -320,6 +321,86 @@ function FinisherFx.blow(
 		floor = floor,
 	})
 	return race ~= "melodin" and race ~= "forgekin"
+end
+
+---------------------------------------------------------------- the beats of a boss finisher by weapon kit
+
+-- wound: where the weapon is in the boss. floor: the ground under the wound. along: the way the weapon points.
+-- size: of the boss, studs. plain: wood and iron
+export type Moment = {
+	char: Model,
+	model: Model,
+	race: string,
+	plain: boolean,
+	mine: boolean,
+	wound: Vector3,
+	floor: Vector3,
+	along: Vector3,
+	size: number,
+}
+
+local function look(m: Moment, weight: number)
+	return { race = m.race, plain = m.plain, weight = weight }
+end
+
+local BEATS: { [string]: (Moment) -> () } = {
+	-- the skip in: what he leaves behind him
+	dash = function(m)
+		SlashFx.after(m.char, { race = m.race, plain = m.plain, copies = 3, apart = 0.03 })
+	end,
+	plant = function(m)
+		local root = m.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local foot = Vector3.new(root.Position.X, m.floor.Y, root.Position.Z)
+			SlashFx.ring(CFrame.lookAlong(foot + UP * 0.2, UP), 3.6, look(m, 0.8))
+			Fx.dust(foot + UP * 0.05, 3, rgb(168, 150, 126), 0.4, 6)
+		end
+	end,
+	-- the blade goes in: on top of the race's own blow
+	contact = function(m)
+		SlashFx.impact(m.wound, m.along, "finisher", not m.mine, look(m, 1.55))
+		SlashFx.flash(m.model, look(m, 1.55))
+	end,
+	sink = function(m)
+		SlashFx.ring(CFrame.lookAlong(m.wound - m.along * 0.6, m.along), 2.2, look(m, 0.6))
+	end,
+	twist = function(m)
+		SlashFx.impact(m.wound, m.along:Cross(UP), "heavy", not m.mine, look(m, 1.2))
+		SlashFx.flash(m.model, look(m, 1))
+	end,
+	haul = function(m)
+		SlashFx.speedLines(m.wound, UP + m.along * 0.3, look(m, 1.4))
+		SlashFx.crack(m.floor, 4, look(m, 1))
+	end,
+	slam = function(m)
+		SlashFx.crack(
+			m.floor,
+			math.clamp(m.size * 0.6, 6, 11),
+			{ race = m.race, plain = m.plain, weight = 1.55, stay = 1.2 }
+		)
+		SlashFx.impact(m.wound, -UP, "finisher", not m.mine, look(m, 1.55))
+		Fx.dust(m.floor, 7, rgb(168, 150, 126), 0.7, 12)
+	end,
+	rip = function(m)
+		SlashFx.impact(m.wound, -m.along, "heavy", not m.mine, look(m, 1.4))
+		SlashFx.speedLines(m.wound, -m.along, look(m, 1.55))
+	end,
+	stagger = function(m)
+		Fx.dust(m.floor, 4, rgb(168, 150, 126), 0.4, 6)
+	end,
+	fall = function(m)
+		SlashFx.crack(m.floor, math.clamp(m.size * 0.45, 5, 8), look(m, 1.2))
+		Fx.dust(m.floor, 5, rgb(168, 150, 126), 0.6, 9)
+	end,
+}
+
+-- false when nothing is drawn for this beat
+function FinisherFx.beat(what: string, m: Moment): boolean
+	local draw = BEATS[what]
+	if draw then
+		draw(m)
+	end
+	return draw ~= nil
 end
 
 -- where somebody was when he struck, for a race that is gone before it is felt

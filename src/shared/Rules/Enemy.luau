@@ -106,6 +106,10 @@ export type Brain = {
 	warded: { [any]: number },
 	-- no health left: on its knee until somebody finishes it (MobService lets it fall after BEATEN)
 	beaten: boolean?,
+	-- who has thrown a blow of his back, who has the finisher first and until when, and the lab's: anybody may
+	took: { [any]: boolean },
+	first: { who: any, till: number }?,
+	anyone: boolean?,
 }
 
 export type Sense = {
@@ -154,11 +158,17 @@ Enemy.AIR = 1.4
 Enemy.LEARN = 0.35
 -- a boss goes down after this many perfect guards in a row by one player, and lies this long at least
 Enemy.PARRIES, Enemy.DOWN_LEAST = 3, 5
+-- the one whose guards brought it down has this long to himself for the finisher
+Enemy.FIRST = 2
+-- so much of its health in his own blows is a part in the fight, as one perfect guard is. Without either no finisher
+Enemy.PART = 0.02
 -- so long a boss without health waits on its knee for the finisher before it falls by itself
 Enemy.BEATEN = 12
 -- against blows thrown without a break: the SPAM th one is turned aside, and every one for WARD seconds after. A gap of
 -- SPAM_GAP starts the count again, blows closer than SPAM_SAME are one. It gives STEP studs of ground and answers
 Enemy.SPAM, Enemy.SPAM_GAP, Enemy.SPAM_SAME, Enemy.WARD, Enemy.STEP = 5, 1.4, 0.2, 1.2, 6
+-- the gap is never shorter than the rhythm of the weapon (Rules/Combat.rhythm) and this breath on top
+Enemy.SPAM_BREATH = 0.6
 -- aimed shots: seconds until one can bring the same ordinary enemy to its knee again, and how long it kneels
 Enemy.PIERCED, Enemy.KNEEL = 18, 2
 -- seconds of stun it takes in all before it is used to it, and how long it takes to forget
@@ -243,6 +253,9 @@ function Enemy.new(kind: string, id: number, x: number, z: number, now: number, 
 		pressed = {},
 		warded = {},
 		beaten = nil,
+		took = {},
+		first = nil,
+		anyone = nil,
 	}
 end
 
@@ -728,6 +741,7 @@ function Enemy.parried(b: Brain, who: any, now: number): number
 		return 0
 	end
 	b.pressed[who], b.warded[who] = nil, nil
+	b.took[who] = true
 	local count = (b.parries[who] or 0) + 1
 	if count < Enemy.PARRIES then
 		b.parries[who] = count
@@ -739,6 +753,7 @@ function Enemy.parried(b: Brain, who: any, now: number): number
 	local over = math.max(b.data.tough.kneel, Enemy.DOWN_LEAST)
 	become(b, "kneel", now, over)
 	b.guardTill = now + over
+	b.first, b.anyone = { who = who, till = now + Enemy.FIRST }, nil
 	return Enemy.PARRIES
 end
 
@@ -765,9 +780,16 @@ local function counter(b: Brain): string?
 	return best
 end
 
+-- may a phase change or the like take it now? A knockdown runs to its end first, with the finisher in it
+function Enemy.mayChange(b: Brain): boolean
+	return not Enemy.controlled(b) and b.state ~= "roar"
+end
+
 -- a blow of this player on a boss, before it counts. True: it is turned aside. A boss does not stand and take blow after
--- blow: it gives ground and answers. x, z: where he stands
-function Enemy.wards(b: Brain, who: any, x: number, z: number, now: number): boolean
+-- blow: it gives ground and answers. x, z: where he stands. rhythm: the longest his weapon takes from one blow to the
+-- next, so a slow one is counted as well as a quick one
+function Enemy.wards(b: Brain, who: any, x: number, z: number, now: number, rhythm: number?): boolean
+	local gap = math.max(Enemy.SPAM_GAP, (rhythm or 0) + Enemy.SPAM_BREATH)
 	local attack = b.attack and b.data.attacks[b.attack]
 	-- what is down, held or bares itself takes all of it
 	if not b.data.boss or b.beaten or Enemy.immune(b) or (DOWNED :: any)[b.state] or (attack and attack.open) then
@@ -779,7 +801,7 @@ function Enemy.wards(b: Brain, who: any, x: number, z: number, now: number): boo
 		return true
 	end
 	local run = b.pressed[who]
-	if not run or now - run.at > Enemy.SPAM_GAP then
+	if not run or now - run.at > gap then
 		b.pressed[who] = { count = 1, at = now }
 		return false
 	elseif now - run.at < Enemy.SPAM_SAME then
@@ -790,7 +812,7 @@ function Enemy.wards(b: Brain, who: any, x: number, z: number, now: number): boo
 		return false
 	end
 	run.count = 0
-	b.warded[who] = now + Enemy.WARD
+	b.warded[who] = now + Enemy.WARD * gap / Enemy.SPAM_GAP
 	b.next = counter(b) or b.next
 	local row = (b.data :: any).fight
 	if not b.attack then
@@ -812,7 +834,7 @@ function Enemy.beat(b: Brain, now: number)
 	b.holder, b.slide, b.speed, b.next, b.poise = nil, nil, 0, nil, 0
 	b.react, b.side = "heavy", "front"
 	table.clear(b.parries)
-	b.beaten = true
+	b.beaten, b.first = true, nil
 	if b.state ~= "kneel" then
 		become(b, "kneel", now)
 	end
@@ -828,6 +850,7 @@ function Enemy.kneel(b: Brain, seconds: number, now: number): boolean
 	b.react, b.side = "heavy", "front"
 	become(b, "kneel", now, seconds)
 	b.guardTill = now + seconds + b.data.tough.guard
+	b.first, b.anyone = nil, true
 	return true
 end
 
@@ -845,12 +868,18 @@ end
 
 ---------------------------------------------------------------- finishers
 
--- finishers are for bosses that are down, and for nothing else
-function Enemy.canFinish(b: Brain, by: any): boolean
+-- finishers are for bosses that are down, and for nothing else. dealt: the share of its health he has taken himself.
+-- now: while the first right of another runs he has to wait
+function Enemy.canFinish(b: Brain, by: any, now: number?, dealt: number?): boolean
 	if Enemy.immune(b) or (b.holder ~= nil and b.holder ~= by) then
 		return false
+	elseif not b.data.boss or b.state ~= "kneel" then
+		return false
+	elseif not (b.anyone or b.took[by] or (dealt or 0) >= Enemy.PART) then
+		return false
 	end
-	return b.data.boss == true and b.state == "kneel"
+	local first = b.first
+	return not (first and now and first.who ~= by and now < first.till)
 end
 
 -- holds it for one player, so nobody else can finish it

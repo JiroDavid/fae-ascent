@@ -15,6 +15,8 @@ local GRIP = CFrame.new(0, -0.05, 0)
 -- the importer turns every model half way round
 local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 local GLOWS = { water = true, ember = true }
+-- which shape an umbrella or a fan has when nothing moves it
+local RESTS: { [string]: string } = { umbrella = "closed", fan = "open" }
 -- the weapons with a flat blade: how thick (a little more than the mesh, to show on both faces) and how wide the line
 -- down a relic's is
 local BLADES: { [string]: { number } } = {
@@ -27,7 +29,8 @@ local BLADES: { [string]: { number } } = {
 	sword_shield = { 0.25, 0.14 },
 }
 
-export type Built = { part: BasePart, offset: CFrame, left: boolean }
+-- full: a mesh made at full size, which WeaponTypes.scale must leave alone
+export type Built = { part: BasePart, offset: CFrame, left: boolean, full: boolean? }
 
 local ItemModel = {}
 
@@ -91,33 +94,27 @@ local function carved(weaponType: string, both: boolean?, lefty: boolean?): { Bu
 end
 
 -- the models of a boss's set stand in Data/SetWeapons, once it is written
-local function setRows(weaponType: string, set: string): { HeldWeapons.Mesh }?
+local function setData(): any
 	local found = script.Parent.Data:FindFirstChild("SetWeapons")
-	local types = found and (require(found) :: any).types[weaponType]
-	return types and types[set]
+	return found and require(found) :: any
 end
 
--- the Blender weapons of art/held_weapons.py with their baked maps, or nil until every mesh is in the place
-local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?, own: string?): { Built }?
+local function folderOf(own: string?): Instance?
 	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
 	-- a set's weapons are finished templates with their SurfaceAppearance (tools/weapon_studio.luau): a game script
 	-- cannot put maps on a mesh
-	local folder = meshes and meshes:FindFirstChild(if own then "SetWeapons" else "HeldWeapons")
-	local stand = WeaponStandIns.meshes[weaponType] or weaponType
-	local set = HeldWeapons.types[weaponType] or HeldWeapons.types[stand]
-	local entries: { HeldWeapons.Mesh }? = set and set[tier]
-	if own then
-		entries = setRows(weaponType, own)
-		-- a set's model of the weapon it stands in for. None of them fits a pair, those stay with fae
-		if not entries and not both then
-			entries = setRows(stand, own)
-		end
-	end
+	return meshes and meshes:FindFirstChild(if own then "SetWeapons" else "HeldWeapons")
+end
+
+-- the parts of these rows, or nil unless every one of their templates is in the place
+local function assemble(entries: { HeldWeapons.Mesh }?, both: boolean?, lefty: boolean?, own: string?): { Built }?
+	local folder = folderOf(own)
 	if not folder or not entries or #entries == 0 then
 		return nil
 	end
-	local out: { Built } = {}
-	for _, entry in entries do
+	local sources: { MeshPart } = {}
+	local paired = false
+	for i, entry in entries do
 		local source = folder:FindFirstChild(entry.mesh)
 		if not source or not source:IsA("MeshPart") then
 			return nil
@@ -125,8 +122,14 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 		if own and not source:FindFirstChildWhichIsA("SurfaceAppearance") then
 			return nil
 		end
-		for _, left in if both then { false, true } else { lefty == true or entry.left == true } do
-			local part = source:Clone()
+		sources[i] = source
+		paired = paired or entry.left == true
+	end
+	local out: { Built } = {}
+	for i, entry in entries do
+		-- a pair with a mesh of its own for the left hand is not doubled
+		for _, left in if both and not paired then { false, true } else { lefty == true or entry.left == true } do
+			local part = sources[i]:Clone()
 			part.Anchored = false
 			part.Size = Vector3.new(entry.size[1], entry.size[2], entry.size[3])
 			if entry.glow then
@@ -140,13 +143,40 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 					part.TextureID = entry.texture
 				end
 			end
-			table.insert(
-				out,
-				{ part = part, offset = GRIP * CFrame.new(entry.at[1], entry.at[2], entry.at[3]), left = left }
-			)
+			if entry.form then
+				-- client/Body6 shows one shape at a time; a picture shows the one it rests in
+				part:SetAttribute("Form", entry.form)
+				part.Transparency = if entry.form == RESTS[entry.mesh:match("^HW_(%a+)") or ""] then 0 else 1
+			end
+			table.insert(out, {
+				part = part,
+				offset = GRIP * CFrame.new(entry.at[1], entry.at[2], entry.at[3]),
+				left = left,
+				full = entry.full,
+			})
 		end
 	end
 	return out
+end
+
+-- the Blender weapons with their baked maps, or nil until every mesh is in the place. The newest mesh first, then the
+-- old one, then that of the weapon it stands in for
+local function held(weaponType: string, tier: string, both: boolean?, lefty: boolean?, own: string?): { Built }?
+	local data = if own then setData() else HeldWeapons :: any
+	if not data then
+		return nil
+	end
+	local key = own or tier
+	local stand = WeaponStandIns.meshes[weaponType] or weaponType
+	local function from(set: any): { Built }?
+		return set and assemble(set[key], both, lefty, own)
+	end
+	local made = from(data.night[weaponType]) or from(data.types[weaponType])
+	-- none of a set's old models fits a pair, those stay with fae
+	if not made and stand ~= weaponType and not (own and both) then
+		made = from(data.types[stand])
+	end
+	return made
 end
 
 local function plainly(id: string, tierOverride: string?): { Built }
@@ -243,7 +273,7 @@ local function relic(out: { Built }, weaponType: string, look: Looks.Look, kind:
 		end
 	end
 	-- a flat blade takes a second colour down its middle, on both faces
-	local edge = look.edge
+	local edge = if out[1] and out[1].full then HeldWeapons.edges[weaponType] else look.edge
 	local wide = BLADES[weaponType]
 	if edge and wide then
 		local from, long = edge[1] + 0.2, (edge[2] - edge[1]) * 0.78
@@ -273,6 +303,29 @@ local function relic(out: { Built }, weaponType: string, look: Looks.Look, kind:
 		add(trinket(Vector3.new(0.04, 0.42, 0.04), rgb(own.grip), Enum.Material.Fabric), CFrame.new(0, -0.3, foot))
 		add(trinket(Vector3.new(0.14, 0.24, 0.14), rgb(own.charm), Enum.Material.Marble), CFrame.new(0, -0.6, foot))
 	end
+end
+
+-- the katana's scabbard as meshes, offsets as if the katana were in the hand. Empty until they are uploaded
+function ItemModel.sheath(id: string, tierOverride: string?): { Built }
+	local item = Items[id]
+	if not item or item.weaponType ~= "katana" then
+		return {}
+	end
+	if item.set and not tierOverride then
+		local data = setData()
+		local own = data and assemble(data.sheaths[item.set], false, false, item.set)
+		if own then
+			return own
+		end
+	end
+	return assemble(HeldWeapons.sheaths[tierOverride or item.tier or "wood"], false, false) or {}
+end
+
+-- where the trail runs along a weapon that was built as these pieces
+function ItemModel.edge(id: string, pieces: { Built }): { number }?
+	local item, look = Items[id], ItemModel.look(id)
+	local full = pieces[1] and pieces[1].full
+	return (full and item and HeldWeapons.edges[item.weaponType or ""]) or (look and look.edge)
 end
 
 -- offsets are from the hand that holds the piece; tier overrides the item's own (for previews and relics).

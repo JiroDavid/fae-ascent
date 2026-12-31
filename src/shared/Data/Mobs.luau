@@ -1286,8 +1286,8 @@ local Mobs: { [string]: Mob } = {
 	},
 	bramble_witch = {
 		name = "Bramble Witch",
-		health = 8200,
-		damage = 92,
+		health = 11500,
+		damage = 100,
 		xp = 250,
 		coins = 250,
 		drop = "bramble_thorn",
@@ -1418,8 +1418,8 @@ local Mobs: { [string]: Mob } = {
 	},
 	thorn_golem = {
 		name = "Thorn Golem",
-		health = 12000,
-		damage = 83,
+		health = 20000,
+		damage = 108,
 		xp = 500,
 		coins = 600,
 		drop = "golem_heart",

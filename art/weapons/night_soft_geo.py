@@ -288,7 +288,8 @@ def add_cap_gem(p, tier):
 
 STICKS = 9
 SPREAD = 75.0       # degrees either side
-TIP = 3.0           # the same reach open and shut
+TIP = 3.1           # the same reach open and shut
+LEAF_FOOT = 1.42    # the leaves start here: bare harp strings below
 RIVET = 0.5         # every stick turns about this point, in both states
 LEAF_STEP = 19.0    # degrees between the leaves of the open fan
 
@@ -340,9 +341,9 @@ def guard_blade(p, tier, M, mirror, closed):
         for z in (1.3, 2.2):
             p.box("cloth_leather", (0.36, 0.15, 0.1), (0, 0, z), M, bevel=0.02)
         return
-    body = [(-0.1, -0.55), (0.1, -0.55), (0.12, 0.6), (0.11, 1.6), (0.2, 2.45), (0.17, 2.85), (0.0, TIP + 0.05), (-0.1, 2.8),
+    body = [(-0.1, -0.55), (0.1, -0.55), (0.12, 0.6), (0.11, 1.6), (0.17, 2.45), (0.14, 2.85), (0.0, TIP + 0.05), (-0.1, 2.8),
             (-0.1, 0.6)]
-    edge = [(0.075, 1.55), (0.11, 1.6), (0.3, 2.42), (0.24, 2.9), (0.015, TIP + 0.12), (0.14, 2.8), (0.14, 2.4)]
+    edge = [(0.075, 1.55), (0.11, 1.6), (0.23, 2.42), (0.19, 2.9), (0.015, TIP + 0.12), (0.14, 2.8), (0.14, 2.4)]
     main = "metal_forged" if tier == "iron" else "metal_gold"
     p.prism(main, [(x * s, guard_z(z)) for x, z in body], 0.1, M, bevel=0.1)
     p.prism("metal_forgededge" if tier == "iron" else "metal_edge", [(x * s, guard_z(z)) for x, z in edge], 0.055, M, bevel=0.2)
@@ -370,15 +371,15 @@ def fan(tier, is_open):
         if outer:
             sign = -1 if i == 0 else 1
             # folded, the blades show their whole width: broader, so the shut fan reads at a distance
-            guard_blade(p, tier, swung(a, y * (1 if is_open else 1.18)) @ Matrix.Diagonal((1 if is_open else 1.5, 1, 1, 1)), sign, not is_open)
+            guard_blade(p, tier, swung(a, y * (1 if is_open else 1.18)) @ Matrix.Diagonal((1 if is_open else 1.25, 1, 1, 1)), sign, not is_open)
             continue
         half = 0.37 if is_open else 0.2
-        r0, r1 = 1.12, TIP if is_open else TIP + 0.1 - 0.07 * abs(k)
+        r0, r1 = LEAF_FOOT, TIP if is_open else TIP + 0.1 - 0.07 * abs(k)
         rib = "wood_haft" if wood else m["fit"]
         p.tube(rib, [M @ V(0, 0, RIVET - 0.1), M @ V(0, 0, r0 + 0.3)], [0.062 if wood else 0.045, 0.042 if wood else 0.032], 5)
         p.prism("cloth_linen", quill(r0, r1, half), 0.03, M)
         # the outer third of each leaf dyed: red on the training fan, rose above it
-        p.prism("cloth_red" if wood else "cloth_rose", [(x * 0.985, z) for x, z in quill(r0, r1 + 0.02, half, 0.6, 8)], 0.044, M)
+        p.prism("cloth_red" if wood else "cloth_rose", [(x * 1.06, z) for x, z in quill(r0, r1 + 0.05, half, 0.56, 8)], 0.044, M)
         if not wood:
             vein = "metal_gold" if tier == "fae" else "metal_iron"
             for s in (-1, 1) if is_open else ():
@@ -387,7 +388,7 @@ def fan(tier, is_open):
                 p.gem("metal_gold", 0.075, 0.07, 6, M @ T(0, 0, r1 + 0.04))
     # harp bands: cords that cross the open ribs under the leaves
     if is_open:
-        for R, mat, rad in ((0.62, "cloth_cord" if wood else m["trim"], 0.03), (0.86, "cloth_red", 0.04)):
+        for R, mat, rad in ((0.5, "cloth_cord" if wood else m["trim"], 0.03), (0.78, "cloth_red", 0.04)):
             pts = [V(math.sin(math.radians(q)) * R, 0, RIVET + math.cos(math.radians(q)) * R)
                    for q in (lerp(-SPREAD, SPREAD, j / 24) for j in range(25))]
             p.tube(mat, pts, [rad] * len(pts), 4)

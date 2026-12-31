@@ -457,7 +457,11 @@ function CombatService.start(_mobs: Folder)
 			return
 		end
 		local haste = StatusService.get(player.Character, "haste")
-		if not origin or not Combat.begin(times, id, os.clock(), cooldown, JITTER, haste, speed) then
+		local key = Loadout.key(character.race, held, skills, id)
+		if free and key then
+			times["key " .. key] = nil
+		end
+		if not origin or not Combat.begin(times, id, os.clock(), cooldown, JITTER, haste, speed, key) then
 			return
 		end
 		player:SetAttribute("Mana", (player:GetAttribute("Mana") or 0) - cost)

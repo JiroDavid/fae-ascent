@@ -166,9 +166,11 @@ def warden_parts(c, W, G):
             at = placed(a, y)
             if outer:
                 s = -1 if i == 0 else 1
-                wide = 1 if is_open else 1.5
-                outline = ((-.11, -.55), (.11, -.55), (.13, .6), (.11, 1.6), (.3, 2.45), (.2, 2.9), (.0, 3.4), (-.11, 2.8), (-.11, .6))
-                leaf(at, "steel", [(x * s * wide, G.guard_z(z) + (.06 if z > 3 else 0)) for x, z in outline], .11)
+                wide = 1 if is_open else 1.25
+                outline = ((-.11, -.55), (.11, -.55), (.13, .6), (.11, 1.6), (.22, 2.45), (.16, 2.9), (.0, 3.4), (-.11, 2.8), (-.11, .6))
+                leaf(at, "nightsteel", [(x * s * wide, G.guard_z(z) + (.06 if z > 3 else 0)) for x, z in outline], .11)
+                edge = ((.06, 1.5), (.13, 1.6), (.3, 2.42), (.22, 2.9), (.01, 3.43), (.12, 2.8), (.13, 2.4))
+                leaf(at, "nightedge", [(x * s * wide, G.guard_z(z) + (.06 if z > 3 else 0)) for x, z in edge], .07)
                 for yy in (-.08, .08):
                     W.bar(c, part, "root", [at(0, yy, .5), at(.09 * s, yy, 1.15), at(-.02 * s, yy, 1.8), at(.13 * s, yy, 2.4)],
                           [.07, .055, .04, .015], 5, 14)
@@ -176,7 +178,7 @@ def warden_parts(c, W, G):
                     W.thorn(c, part, at(.1 * s, 0, z), tuple(V(at(s, 0, .55)) - V(at(0, 0, 0))), long, .065)
                 continue
             half = .37 if is_open else .2
-            r0, r1 = 1.12, G.TIP if is_open else G.TIP + .1 - .07 * abs(k)
+            r0, r1 = G.LEAF_FOOT, G.TIP if is_open else G.TIP + .1 - .07 * abs(k)
             W.bar(c, part, "root", [at(0, 0, G.RIVET - .1), at(.02, 0, .9), at(0, 0, r0 + .3)], [.065, .05, .04], 6, 8)
             jag = G.quill(r0, r1, half)
             jag = [(x * (1.1 if j % 2 else .9), z) if 2 < j < len(jag) - 3 and x else (x, z) for j, (x, z) in enumerate(jag)]
@@ -186,7 +188,7 @@ def warden_parts(c, W, G):
                 W.bar(c, part, "root", [at(0, side * .028, r0), at(0, side * .028, r1 - .4)], [.032, .012], 4, 5)
             W.thorn(c, part, at(0, 0, r1), tuple(V(at(0, 0, 1)) - V(at(0, 0, 0))), .2, .045)
         if is_open:
-            for R, mat, rad in ((.62, "root", .055), (.87, "bronze", .035)):
+            for R, mat, rad in ((.5, "root", .055), (.78, "bronze", .035)):
                 pts = [(math.sin(math.radians(q)) * R, 0, G.RIVET + math.cos(math.radians(q)) * R)
                        for q in (lerp(-G.SPREAD, G.SPREAD, j / 12) for j in range(13))]
                 W.bar(c, part, mat, pts, [rad, rad * 1.2, rad], 6, 30)
@@ -213,7 +215,9 @@ def warden(args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     W.BUDS.clear()
     c = pbr.Creature("WardenSoft", "warden", (0, 0, 0), (0, -1, 0))
+    pbr.SURFACES["night"] = dict(pbr.SURFACES["forged"], rough=.55, metal=.35)
     for name, surface, colour in (
+            ("nightsteel", "night", rgb(58, 64, 82)), ("nightedge", "night", rgb(146, 158, 180)),
             ("steel", "forged", W.STEEL), ("iron", "forged", W.IRON), ("bronze", "gold", W.BRONZE), ("gold", "gold", W.GOLD),
             ("root", "rootwood", W.WINE), ("leather", "leather", rgb(62, 42, 32)), ("wrap", "leather", rgb(34, 26, 24)),
             ("thorn", "horn", W.THORN), ("bud", "flesh", W.BUD), ("veil", "cloth", rgb(122, 40, 46)),
@@ -281,7 +285,7 @@ def warden(args):
 def listing():
     rel = os.path.relpath(OUT, os.path.dirname(ART)).replace("\\", "/")
     out = {"space": "kit space of held_weapons.py turned for Roblox: x = kit y, y = kit x, z = -kit z; the tip on -z",
-           "note": "pivot and grip are the hand (0,0,0) in every mesh and both states; place a MeshPart at GRIP * CFrame.new(at)",
+           "note": "pivot and grip are the hand (0,0,0) in every mesh and both states; place a MeshPart at GRIP * CFrame.new(at). The fan sticks turn about a rivet 0.5 studs towards the tip, the same in both states",
            "meshes": {}}
     for meta_file, fbx in (("meta.json", "NightSoft.fbx"), ("meta_warden.json", "NightSoftWarden.fbx")):
         with open(os.path.join(OUT, meta_file)) as f:

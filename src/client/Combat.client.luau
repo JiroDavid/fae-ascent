@@ -605,7 +605,10 @@ local function play(name: string, stage: number?): boolean
 	end
 	-- the lab can switch every price off
 	local free = player:GetAttribute("LabFree") == true
-	if not free and os.clock() < (ready[name] or 0) then
+	-- the key cools down too, or another weapon would bring a second set (Rules/Combat.begin)
+	local key = profile and Loadout.key(profile.race, held(), profile.skills, id)
+	local shared = key and "key " .. key
+	if not free and os.clock() < math.max(ready[name] or 0, shared and ready[shared] or 0) then
 		return false
 	end
 	if not free and (player:GetAttribute("Mana") or 100) < (rule.mana or 0) * (1 + bonus("manaCost", id)) then
@@ -634,6 +637,9 @@ local function play(name: string, stage: number?): boolean
 	pace = CombatRules.pace(id, haste(), Casts.speed())
 	waits[name] = rule.cooldown * (if rule.mana then 1 + bonus("cooldown", id) else 1) / pace
 	ready[name] = os.clock() + waits[name]
+	if shared then
+		ready[shared], waits[shared] = ready[name], waits[name]
+	end
 	if move.fire then
 		Fx.lightBlade(char, true)
 	end
@@ -1516,6 +1522,10 @@ RunService.PreRender:Connect(function()
 	local now = os.clock()
 	for _, slot in slots do
 		local remaining, total = 0, 1
+		local shared = "key " .. slot.key
+		if (ready[shared] or 0) > now then
+			remaining, total = ready[shared] - now, waits[shared] or 1
+		end
 		for _, name in slot.names do
 			local left = (ready[name] or 0) - now
 			if left > remaining then

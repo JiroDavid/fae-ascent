@@ -52,7 +52,7 @@ def katana(c, part="katana"):
     W.grip(c, part, -.8, .56, .11, 5, .85)
     W.pommel(c, part, -.84, .11)
     half_x = lambda z: half(z) + .012
-    W.root(c, part, W.coil(.8, 2.9, 1.6, .5, half_x, lambda z: half(z, 1) + .04, N.kat_bend), .058, .016, 51, 5, 30, 4, .17)
+    W.root(c, part, W.coil(.8, 4.1, 2.3, .5, half_x, lambda z: half(z, 1) + .04, N.kat_bend, 26), .062, .022, 51, 5, 44, 6, .19)
     W.root(c, part, [(-.26, -.07, .7), (-.09, -.11, .58), (.13, -.1, .68), (.18, -.05, .92)], .045, .016, 52, 5, 12, 1, .11)
     W.rootlet(c, part, [(-.1, -.07, 2.4), (-.3, -.06, 3.0), (-.3, -.05, 3.4), (-.45, -.02, 3.9)], 53, .02)
     W.bud(c, part, (.13, -.1, .84), (.55, -.7, .4), .066)
@@ -103,7 +103,7 @@ def dual(c, part, left):
     else:
         W.pommel(c, part, -.64, .1)
     rx = lambda z: edge(z) + .012
-    W.root(c, part, W.coil(.75, 2.2, 1.4, .0 if left else .5, rx, lambda z: edge(z, 1) + .04, cx), .056, .01, 61 + left, 5, 24, 3, .14)
+    W.root(c, part, W.coil(.75, 3.2, 1.9, .0 if left else .5, rx, lambda z: edge(z, 1) + .04, cx, 22), .062, .018, 61 + left, 5, 36, 5, .18)
     W.root(c, part, [(-s * .3, -.05, .5), (-s * .1, -.12, .62), (s * .14, -.11, .8), (s * .18, -.06, 1.05)], .046, .012, 63 + left, 5, 12, 1, .1)
     W.rootlet(c, part, [(0, .1, .8), (s * .14, .085, 1.2), (-s * .05, .08, 1.55), (-s * .14, .05, 1.8)], 65 + left, .018)
     W.bud(c, part, (s * .13, -.11, .72), (s * .55, -.7, .35), .06)
@@ -129,8 +129,8 @@ def spear(c, part="spear"):
     for i in range(20):
         a = TAU * i / 20
         d = W.V(math.cos(a), math.sin(a), 0)
-        ln = .56 - .2 * (i * 7 % 4) / 3
-        pts = [d * .18 + W.V(0, 0, 3.42), d * .32 + W.V(0, 0, 3.32), d * .32 + W.V(0, 0, 3.15), d * .3 + W.V(0, 0, 3.42 - ln)]
+        ln = .45 - .16 * (i * 7 % 4) / 3
+        pts = [d * .18 + W.V(0, 0, 3.42), d * .29 + W.V(0, 0, 3.33), d * .29 + W.V(0, 0, 3.2), d * .27 + W.V(0, 0, 3.42 - ln)]
         c.mesh(part, "tassel", tube(curve(pts, 7), [.045, .058, .058, .052, .04, .028, .01], 5, 1.0), 60)
     W.root(c, part, W.coil(.62, 1.45, 1.5, .0, lambda z: .15, lambda z: .15), .05, .012, 71, 5, 22, 2, .14)
     W.root(c, part, W.coil(-2.55, -.6, 2.6, .25, lambda z: .148, lambda z: .148, None, 26), .05, .012, 72, 5, 40, 4, .12)
@@ -141,10 +141,12 @@ def spear(c, part="spear"):
 
 
 def creature():
+    # forged, but satin: a polished dark blade flashes white in the sun and reads as washed out again
+    pbr.SURFACES["night"] = dict(pbr.SURFACES["forged"], rough=.55, metal=.35)
     W.BUDS.clear()
     c = pbr.Creature("NightWarden", "night_warden", (0, 0, 0), (0, -1, 0))
     for name, surface, colour in (
-            ("steel", "forged", W.STEEL), ("nightsteel", "forged", rgb(58, 64, 82)), ("nightedge", "forged", rgb(146, 158, 180)), ("iron", "forged", W.IRON), ("bronze", "gold", W.BRONZE), ("gold", "gold", W.GOLD),
+            ("steel", "forged", W.STEEL), ("nightsteel", "night", rgb(58, 64, 82)), ("nightedge", "night", rgb(146, 158, 180)), ("iron", "forged", W.IRON), ("bronze", "gold", W.BRONZE), ("gold", "gold", W.GOLD),
             ("root", "rootwood", W.WINE), ("heart", "wood", W.HEART), ("leather", "leather", rgb(62, 42, 32)),
             ("wrap", "leather", rgb(34, 26, 24)), ("thorn", "horn", W.THORN), ("bud", "flesh", W.BUD),
             ("tassel", "cloth", rgb(140, 47, 58)),

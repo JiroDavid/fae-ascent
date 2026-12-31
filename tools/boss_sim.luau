@@ -89,6 +89,7 @@ function Sim.row(kind: string): any
 			kneel = mob.tough.kneel,
 			wake = boss.wake,
 			roar = boss.roar,
+			wind = boss.wind,
 			waits = { back = mob.walk, side = mob.walk },
 			rhythm = { most = math.huge, rest = { 0, 0 } },
 			phases = boss.phases,

@@ -183,9 +183,9 @@ def shoot(tiers, views):
                 x = R.unit(R.cross(edge, z))
                 put(f"HW_katana_sheath_{tier}", held(t * R.CF((-1.15, -0.65, -0.55), x, R.cross(z, x), z)))
             if "hold" in views:
-                look((0.4, 0.3, 0), 20, 10, 17, 40, (760, 760))
+                look((0.9, 0.3, 0.3), 20, 10, 20, 40, (760, 760))
                 render(f"hold_{kind}_{tier}")
-                look((0.4, 0, 0), 162, 14, 17, 40, (760, 760))
+                look((0.8, 0, 0.3), 162, 14, 20, 40, (760, 760))
                 render(f"back_{kind}_{tier}")
             if "far" in views:
                 # 30 studs on a 1080p screen at the game's 70 degrees: the middle 270 x 270 of the picture, as it is

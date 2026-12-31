@@ -139,6 +139,14 @@ function Progression.migrate(p: Profile)
 			p.weapons[held] = nil
 			p.weapon.id = held
 		end
+		-- what he hunts and what the Tally knows him to have go along
+		p.book.pin = rename(p.book.pin)
+		for id in table.clone(p.book.found) do
+			local new = rename(id)
+			if new ~= id then
+				p.book.found[id], p.book.found[new] = nil, true
+			end
+		end
 	end
 	-- every earlier tree had other skills, its points are handed back to spend again
 	if p.version < 4 then

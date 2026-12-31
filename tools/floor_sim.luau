@@ -499,6 +499,7 @@ local function fight(h: Hero, kind: string, count: number): boolean
 				local following = boss.phases[foe.phase + 1]
 				if following and foe.hp / mob.health <= following.from then
 					foe.phase += 1
+					h.hp = math.min(maxHealth, h.hp + maxHealth * (boss.wind or 0))
 					phase = following
 					foe.busy = now + boss.roar
 					foe.next = following.opens
