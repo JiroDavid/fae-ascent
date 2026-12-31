@@ -1311,6 +1311,14 @@ function MobView.flinch(model: Model, react: string?, from: Vector3, stop: numbe
 	Debris:AddItem(flash, 0.06)
 end
 
+function MobView.lift(at: Vector3, radius: number, height: number)
+	for _, view in views do
+		if not view.data.boss and ((view.at - at) * Vector3.new(1, 0, 1)).Magnitude <= radius then
+			lifted[view] = { at = os.clock(), height = height }
+		end
+	end
+end
+
 function MobView.start()
 	MobWarn.start()
 	MobHazard.start()
