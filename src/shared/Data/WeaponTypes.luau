@@ -7,6 +7,8 @@ export type WeaponType = {
 	group: "physical" | "magic" | "any",
 	-- the race this is the signature weapon of, left out for shared weapons
 	race: string?,
+	-- nobody but that race may hold it
+	only: boolean?,
 	reach: number,
 	weight: string,
 	-- held in the left hand
@@ -67,6 +69,7 @@ local WeaponTypes: { [string]: WeaponType } = {
 		name = "War fan",
 		group = "magic",
 		race = "melodin",
+		only = true,
 		reach = -0.05,
 		weight = "Light",
 	},

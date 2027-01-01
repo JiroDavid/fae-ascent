@@ -168,6 +168,14 @@ return {
 		assert(Weapon.canUse("undra", "training_spear") and Weapon.canUse("cindren", "training_dual_blades"))
 		assert(Weapon.mastery("cindren", "starter_sword") == 1 and Weapon.mastery("", "training_katana") == 1)
 	end,
+	["the fan belongs to the melodin alone"] = function()
+		for _, id in { "training_fan", "iron_fan", "fae_fan" } do
+			assert(Weapon.canUse("melodin", id), id)
+			for _, race in { "undra", "noxling", "cindren" } do
+				assert(not Weapon.canUse(race, id), race)
+			end
+		end
+	end,
 	["swapping weapons keeps both and their upgrades"] = function()
 		local p = cindren()
 		Inventory.add(p, "slime_gel", 3)

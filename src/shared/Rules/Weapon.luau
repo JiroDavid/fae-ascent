@@ -58,9 +58,12 @@ function Weapon.reach(id: string): number
 	return if kind then kind.reach else 0
 end
 
--- races stay inside their own group, physical or magic
+-- races stay inside their own group, physical or magic, and some weapons belong to one race alone
 function Weapon.canUse(race: string, id: string): boolean
 	local kind = Weapon.typeOf(id)
+	if kind and kind.only and groupOf[race] and race ~= kind.race then
+		return false
+	end
 	return not kind or kind.group == "any" or groupOf[race] == nil or groupOf[race] == kind.group
 end
 

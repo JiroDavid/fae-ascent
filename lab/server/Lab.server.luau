@@ -72,6 +72,10 @@ Net.event("LabWeapon").OnServerEvent:Connect(function(player: Player, id: unknow
 	if not item or item.kind ~= "weapon" or not TIERS[tier] then
 		return
 	end
+	local kind = Weapon.typeOf(id)
+	if kind and kind.only and not Weapon.canUse(p.race, id) then
+		return
+	end
 	hold(p, id)
 	CharacterService.previewTier(player, if tier == item.tier then nil else tier)
 	PlayerData.changed(player)
