@@ -8,7 +8,7 @@ return Borrow.kit({
 	kit = require("./umbral"),
 	weapon = "dual_blades",
 	moves = {
-		-- times are frames of art/combat/r6/races6/night_dual_blades.py, whose clips are Data/Clips6DualBlades. the combo opens
+		-- times are frames of art/combat/r6/races6/daggers_new.py, whose clips are Data/Clips6DualBlades. the combo opens
 		-- add up to the same 142 frames as before and the multipliers are untouched, so damage a second is unchanged
 		m1_1 = {
 			name = "Left Cut",
@@ -33,7 +33,7 @@ return Borrow.kit({
 			},
 		},
 		m1_2 = {
-			name = "Right Cut",
+			name = "Cross Cut",
 			hit = 8 / 60,
 			open = 20 / 60,
 			cooldown = 20 / 60,
@@ -87,7 +87,7 @@ return Borrow.kit({
 			again = { 19 / 60 },
 			timeline = {
 				{ at = "hit1", offset = -1 / 60, fx = "bite" },
-				{ at = "hit2", offset = -1 / 60, fx = "stab" },
+				{ at = "hit2", offset = -1 / 60, fx = "chop" },
 				{ at = 8 / 60, sound = "whoosh", trail = true, volume = 0.5, pitch = 1.25 },
 				{
 					at = "hit1",
@@ -196,7 +196,7 @@ return Borrow.kit({
 				{ at = 28 / 60, trail = false },
 			},
 		},
-		-- the abilities are night_dual_blades_skills.py, clips Data/Clips6DualBladesSkills. multipliers, cooldowns, range and
+		-- the abilities are daggers_new.py too, clips Data/Clips6DualBladesSkills. multipliers, cooldowns, range and
 		-- the number of blows are the borrowed ones, so damage a second is unchanged
 		q = {
 			name = "Passing Star",
