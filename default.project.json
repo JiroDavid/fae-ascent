@@ -1,5 +1,6 @@
 {
   "name": "anime-fighter",
+  "servePlaceIds": [76221032336433],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
