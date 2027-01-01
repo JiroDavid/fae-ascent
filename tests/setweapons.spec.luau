@@ -56,7 +56,7 @@ tests["night meshes have their own names, sheets and both shapes"] = function()
 				local shapes: { [string]: boolean } = {}
 				local left = false
 				for _, row in rows do
-					assert(string.find(row.mesh, "_n31$"), row.mesh)
+					assert(string.find(row.mesh, "_%a%d%d$"), row.mesh)
 					assert(row.full, row.mesh)
 					shapes[row.form or ""] = true
 					left = left or row.left == true

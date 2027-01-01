@@ -15,9 +15,11 @@ local SetWeapons = {
 	model = 126977424516909,
 	-- the night meshes come in models of their own; a sheet of the same key is painted on them
 	models = {
-		blades = 107924976327817,
+		daggers = 127968705716497,
 		soft = 72896422519428,
 		great = 128953849166226,
+		blades = 107924976327817,
+		straight = 86418398516837,
 	},
 	maps = {
 		a = {
@@ -34,12 +36,12 @@ local SetWeapons = {
 			metalness = 82953630884421,
 			glow = 97735190350627,
 		},
-		blades = {
-			color = 95072494543967,
-			normal = 124596464077209,
-			roughness = 91152908425040,
-			metalness = 82897292605971,
-			glow = 105185335727749,
+		daggers = {
+			color = 92387062180868,
+			normal = 134829158127776,
+			roughness = 138254476068365,
+			metalness = 77481263923619,
+			glow = 129539351514295,
 		},
 		soft = {
 			color = 133745793892121,
@@ -55,6 +57,20 @@ local SetWeapons = {
 			metalness = 132837998861825,
 			glow = 73127352057923,
 		},
+		blades = {
+			color = 95072494543967,
+			normal = 124596464077209,
+			roughness = 91152908425040,
+			metalness = 82897292605971,
+			glow = 105185335727749,
+		},
+		straight = {
+			color = 127365481556638,
+			normal = 127876128060911,
+			roughness = 123519536567316,
+			metalness = 122013930849903,
+			glow = 139336331678944,
+		},
 	},
 	-- which sheet a mesh is painted on
 	atlas = {
@@ -68,18 +84,18 @@ local SetWeapons = {
 		HW_scythe_warden = "b",
 		HW_lute_warden = "b",
 		HW_hammer_warden = "b",
-		HW_dual_blades_warden_n31 = "blades",
-		HW_dual_blades_off_warden_n31 = "blades",
+		HW_dual_blades_warden_d27 = "daggers",
+		HW_dual_blades_off_warden_d27 = "daggers",
 		HW_fan_warden_n31 = "soft",
 		HW_fan_warden_open_n31 = "soft",
 		HW_greatsword_warden_n31 = "great",
 		HW_katana_warden_n31 = "blades",
 		HW_katana_sheath_warden_n31 = "blades",
 		HW_light_greatsword_warden_n31 = "great",
-		HW_scythe_warden_n31 = "great",
-		HW_spear_warden_n31 = "blades",
-		HW_umbrella_warden_n31 = "soft",
-		HW_umbrella_warden_open_n31 = "soft",
+		HW_scythe_warden_s01 = "straight",
+		HW_spear_warden_d27 = "daggers",
+		HW_umbrella_warden_s01 = "straight",
+		HW_umbrella_warden_open_s01 = "straight",
 	},
 	types = {} :: { [string]: { [string]: { Mesh } } },
 	night = {} :: { [string]: { [string]: { Mesh } } },
@@ -144,15 +160,15 @@ SetWeapons.types.hammer = {
 SetWeapons.night.dual_blades = {
 	warden = {
 		{
-			mesh = "HW_dual_blades_warden_n31",
-			size = { 0.5253, 0.907, 5.14 },
-			at = { -0.0344, 0.1335, -1.63 },
+			mesh = "HW_dual_blades_warden_d27",
+			size = { 0.3772, 0.9874, 3.3 },
+			at = { -0.0021, 0.0355, -0.9 },
 			full = true,
 		},
 		{
-			mesh = "HW_dual_blades_off_warden_n31",
-			size = { 0.5076, 0.9445, 5.168 },
-			at = { -0.0074, -0.1148, -1.616 },
+			mesh = "HW_dual_blades_off_warden_d27",
+			size = { 0.3772, 0.9874, 3.3 },
+			at = { -0.0021, -0.0355, -0.9 },
 			left = true,
 			full = true,
 		},
@@ -208,34 +224,29 @@ SetWeapons.night.light_greatsword = {
 
 SetWeapons.night.scythe = {
 	warden = {
-		{
-			mesh = "HW_scythe_warden_n31",
-			size = { 0.8284, 5.66, 8.7164 },
-			at = { -0.1204, -1.49, -1.8582 },
-			full = true,
-		},
+		{ mesh = "HW_scythe_warden_s01", size = { 0.884, 6.0895, 9.1414 }, at = { 0, -1.4848, -2.0707 }, full = true },
 	},
 }
 
 SetWeapons.night.spear = {
 	warden = {
-		{ mesh = "HW_spear_warden_n31", size = { 0.7281, 1.5176, 8.54 }, at = { -0.0164, 0, -1.25 }, full = true },
+		{ mesh = "HW_spear_warden_d27", size = { 0.3286, 0.6667, 8.5 }, at = { -0.0014, 0.0337, -1.25 }, full = true },
 	},
 }
 
 SetWeapons.night.umbrella = {
 	warden = {
 		{
-			mesh = "HW_umbrella_warden_n31",
-			size = { 1.86, 1.86, 7.63 },
-			at = { 0, 0, -1.695 },
+			mesh = "HW_umbrella_warden_s01",
+			size = { 1.2, 1.2, 7.6 },
+			at = { 0, 0, -1.8 },
 			form = "closed",
 			full = true,
 		},
 		{
-			mesh = "HW_umbrella_warden_open_n31",
-			size = { 5.4251, 5.4251, 7.63 },
-			at = { 0, 0, -1.695 },
+			mesh = "HW_umbrella_warden_open_s01",
+			size = { 7.6, 7.6, 7.6 },
+			at = { 0, 0, -1.8 },
 			form = "open",
 			full = true,
 		},

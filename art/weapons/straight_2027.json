@@ -1,0 +1,492 @@
+{
+ "space": "x = kit y, y = kit x, z = -kit z; the hand at 0, the tip on -z",
+ "note": "pivot and grip are the hand (0,0,0); place a MeshPart at GRIP * CFrame.new(at). Not uploaded",
+ "meshes": {
+  "HW_scythe_wood": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.4425,
+    5.24,
+    8.595
+   ],
+   "at": [
+    -0.0008,
+    -1.9,
+    -1.7975
+   ],
+   "tris": 2154,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.095
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_scythe_wood_s01.png"
+   }
+  },
+  "HW_umbrella_wood": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.9,
+    0.9,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 2114,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_wood_s01.png"
+   }
+  },
+  "HW_umbrella_wood_open": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    6.2,
+    6.2,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 1936,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_wood_open_s01.png"
+   }
+  },
+  "HW_scythe_iron": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.54,
+    5.88,
+    8.7154
+   ],
+   "at": [
+    0.0,
+    -1.58,
+    -1.8577
+   ],
+   "tris": 2374,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.2154
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_scythe_iron_s01.png"
+   }
+  },
+  "HW_umbrella_iron": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    1.08,
+    1.08,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 2728,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_iron_s01.png"
+   }
+  },
+  "HW_umbrella_iron_open": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    6.8,
+    6.8,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 3544,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_iron_open_s01.png"
+   }
+  },
+  "HW_scythe_fae": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.462,
+    5.5895,
+    9.34
+   ],
+   "at": [
+    0.0,
+    -1.7348,
+    -2.17
+   ],
+   "tris": 3621,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.84
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_scythe_fae_s01.png"
+   }
+  },
+  "HW_scythe_fae_Glow": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.52,
+    0.17,
+    0.17
+   ],
+   "at": [
+    0.0,
+    -0.09,
+    -5.21
+   ],
+   "tris": 16,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.295
+   ],
+   "glow": true
+  },
+  "HW_umbrella_fae": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    1.17,
+    1.17,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 2984,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_fae_s01.png"
+   }
+  },
+  "HW_umbrella_fae_Glow": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.28,
+    0.28,
+    0.1
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -5.1
+   ],
+   "tris": 32,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.15
+   ],
+   "glow": true
+  },
+  "HW_umbrella_fae_open": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    7.4,
+    7.4,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 4720,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/HW_umbrella_fae_open_s01.png"
+   }
+  },
+  "HW_umbrella_fae_open_Glow": {
+   "file": "art/out/straight_weapons/Straight2027.fbx",
+   "size": [
+    0.28,
+    0.28,
+    0.1
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -5.1
+   ],
+   "tris": 32,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.15
+   ],
+   "glow": true
+  },
+  "HW_scythe_warden": {
+   "file": "art/out/straight_weapons/Straight2027Warden.fbx",
+   "size": [
+    0.884,
+    6.0895,
+    9.1414
+   ],
+   "at": [
+    0.0,
+    -1.4848,
+    -2.0707
+   ],
+   "tris": 4494,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -6.6414
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/straight_warden_colorglow.png",
+    "normal": "art/out/straight_weapons/straight_warden_normal.png",
+    "roughness": "art/out/straight_weapons/straight_warden_roughness.png",
+    "metalness": "art/out/straight_weapons/straight_warden_metalness.png",
+    "glow": "art/out/straight_weapons/straight_warden_glowmask.png"
+   }
+  },
+  "HW_umbrella_warden": {
+   "file": "art/out/straight_weapons/Straight2027Warden.fbx",
+   "size": [
+    1.2,
+    1.2,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 3414,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/straight_warden_colorglow.png",
+    "normal": "art/out/straight_weapons/straight_warden_normal.png",
+    "roughness": "art/out/straight_weapons/straight_warden_roughness.png",
+    "metalness": "art/out/straight_weapons/straight_warden_metalness.png",
+    "glow": "art/out/straight_weapons/straight_warden_glowmask.png"
+   }
+  },
+  "HW_umbrella_warden_open": {
+   "file": "art/out/straight_weapons/Straight2027Warden.fbx",
+   "size": [
+    7.6,
+    7.6,
+    7.6
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.8
+   ],
+   "tris": 6167,
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "grip": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0,
+    -5.6
+   ],
+   "maps": {
+    "color": "art/out/straight_weapons/straight_warden_colorglow.png",
+    "normal": "art/out/straight_weapons/straight_warden_normal.png",
+    "roughness": "art/out/straight_weapons/straight_warden_roughness.png",
+    "metalness": "art/out/straight_weapons/straight_warden_metalness.png",
+    "glow": "art/out/straight_weapons/straight_warden_glowmask.png"
+   }
+  }
+ }
+}

@@ -112,13 +112,15 @@ def main():
     for kind in TYPES:
         for part in [kind, *EXTRA.get(kind, [])]:
             out.append(f'\t\tHW_{part}_warden = "{meta[part]["atlas"]}",')
-    out += [f'\t\t{m["name"]}{night_weapons.SUFFIX} = "{m["group"]}",' for m in rows]
+    out += [f'\t\t{m["model"]} = "{m["group"]}",' for m in rows]
     out += ["\t},", "\ttypes = {} :: { [string]: { [string]: { Mesh } } },",
             "\tnight = {} :: { [string]: { [string]: { Mesh } } },", "\tsheaths = {} :: { [string]: { Mesh } },", "}", ""]
     for kind in TYPES:
         out += [f"SetWeapons.types.{kind} = {{", "\twarden = {"]
         for part in [kind, *EXTRA.get(kind, [])]:
             m = meta[part]
+            if f"HW_{part}_warden" in night_weapons.RESIZED:
+                m = dict(zip(("size", "at"), night_weapons.RESIZED[f"HW_{part}_warden"]))
             size, at = (", ".join(num(v) for v in m[k]) for k in ("size", "at"))
             left = ", left = true" if part == "shield" else ""
             out.append(f'\t\t{{ mesh = "HW_{part}_warden", size = {{ {size} }}, at = {{ {at} }}{left} }},')

@@ -26,6 +26,9 @@ def num(x):
 
 def entry(name, m, ids, left):
     tex = ids.get(name + ".png", {}).get("assetId")
+    if name in night_weapons.RESIZED:
+        size, at = night_weapons.RESIZED[name]
+        m = {**m, "size": size, "at": at}
     parts = [f'mesh = "{name}"', "size = { " + ", ".join(num(v) for v in m["size"]) + " }",
              "at = { " + ", ".join(num(v) for v in m["at"]) + " }"]
     if m.get("glow"):

@@ -64,7 +64,7 @@ local function meshIds()
 		return
 	end
 	local out: { [string]: any } = {}
-	for _, name in { "NightBlades.fbx", "NightGreat.fbx", "NightSoft.fbx" } do
+	for _, name in { "NightBlades.fbx", "NightGreat.fbx", "NightSoft.fbx", "Straight2027.fbx", "Daggers2027.fbx" } do
 		local row = HttpService:JSONDecode(text)[name]
 		local asset = if type(row) == "table" then row.assetId else row
 		if not asset or tonumber(asset) == 0 then
@@ -142,7 +142,7 @@ for _, row in rows do
 		waiting += 1
 		continue
 	end
-	local source = load((Data.models or {})[key] or Data.model)[(string.gsub(row.mesh, "_n31$", ""))]
+	local source = load((Data.models or {})[key] or Data.model)[(string.gsub(row.mesh, "_%a%d%d$", ""))]
 	if not source then
 		table.insert(lost, row.mesh)
 		continue

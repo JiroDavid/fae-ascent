@@ -1,0 +1,664 @@
+{
+ "space": "weapon space of Looks.luau: hand at 0, tip to -z, right blade's sharp edge +y. The left dagger is mirrored (sharp edge -y), as the night 31 left mesh is.",
+ "looks_edge": {
+  "dual_blades": [
+   0.5,
+   2.55
+  ],
+  "spear": [
+   3.6,
+   5.5
+  ]
+ },
+ "meshes": {
+  "HW_dual_blades_wood": {
+   "type": "dual_blades",
+   "tier": "wood",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.1914,
+    0.8875,
+    3.3
+   ],
+   "at": [
+    0.0,
+    0.0238,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -0.42,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2132,
+   "mean": [
+    -0.0,
+    0.0018,
+    0.0096
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_wood.png"
+   }
+  },
+  "HW_dual_blades_off_wood": {
+   "type": "dual_blades_off",
+   "tier": "wood",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.1914,
+    0.8875,
+    3.3
+   ],
+   "at": [
+    0.0,
+    -0.0238,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.42,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2116,
+   "mean": [
+    -0.0,
+    -0.0055,
+    0.0187
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_off_wood.png"
+   }
+  },
+  "HW_spear_wood": {
+   "type": "spear",
+   "tier": "wood",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.3079,
+    0.5771,
+    8.5
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.25
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.0,
+    -5.5
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ],
+    [
+     0,
+     0,
+     -1.95
+    ]
+   ],
+   "tris": 3500,
+   "mean": [
+    0.0,
+    0.0,
+    -0.8502
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_spear_wood.png"
+   }
+  },
+  "HW_dual_blades_iron": {
+   "type": "dual_blades",
+   "tier": "iron",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.316,
+    0.8932,
+    3.3
+   ],
+   "at": [
+    0.0,
+    0.0466,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -0.4,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2156,
+   "mean": [
+    0.0,
+    -0.0354,
+    0.2094
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_iron.png"
+   }
+  },
+  "HW_dual_blades_off_iron": {
+   "type": "dual_blades_off",
+   "tier": "iron",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.316,
+    0.8932,
+    3.3
+   ],
+   "at": [
+    0.0,
+    -0.0466,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.4,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2144,
+   "mean": [
+    0.0,
+    0.0358,
+    0.1995
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_off_iron.png"
+   }
+  },
+  "HW_spear_iron": {
+   "type": "spear",
+   "tier": "iron",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.3246,
+    0.58,
+    8.5
+   ],
+   "at": [
+    -0.0,
+    0.0,
+    -1.25
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.0,
+    -5.5
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ],
+    [
+     0,
+     0,
+     -1.95
+    ]
+   ],
+   "tris": 4932,
+   "mean": [
+    0.0,
+    -0.0,
+    -0.5444
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_spear_iron.png"
+   }
+  },
+  "HW_dual_blades_fae": {
+   "type": "dual_blades",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.276,
+    0.8578,
+    3.3
+   ],
+   "at": [
+    0.0,
+    -0.0311,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -0.46,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2086,
+   "mean": [
+    0.0,
+    0.0477,
+    0.3
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_fae.png"
+   }
+  },
+  "HW_dual_blades_fae_Glow": {
+   "type": "dual_blades",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.316,
+    0.652,
+    2.9192
+   ],
+   "at": [
+    0.0,
+    0.0208,
+    -0.8359
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -0.46,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 816,
+   "mean": [
+    0.0,
+    0.0217,
+    -0.1883
+   ],
+   "maps": {},
+   "glow": true
+  },
+  "HW_dual_blades_off_fae": {
+   "type": "dual_blades_off",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.276,
+    0.8578,
+    3.3
+   ],
+   "at": [
+    0.0,
+    0.0311,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.46,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 2154,
+   "mean": [
+    0.0,
+    -0.0414,
+    0.254
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_dual_blades_off_fae.png"
+   }
+  },
+  "HW_dual_blades_off_fae_Glow": {
+   "type": "dual_blades_off",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.316,
+    0.652,
+    2.9196
+   ],
+   "at": [
+    0.0,
+    -0.02,
+    -0.8361
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.46,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 860,
+   "mean": [
+    0.0,
+    -0.0118,
+    -0.243
+   ],
+   "maps": {},
+   "glow": true
+  },
+  "HW_spear_fae": {
+   "type": "spear",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.3246,
+    0.68,
+    8.5
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -1.25
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.0,
+    -5.5
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ],
+    [
+     0,
+     0,
+     -1.95
+    ]
+   ],
+   "tris": 5620,
+   "mean": [
+    -0.0,
+    -0.0,
+    -0.7395
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/std/HW_spear_fae.png"
+   }
+  },
+  "HW_spear_fae_Glow": {
+   "type": "spear",
+   "tier": "fae",
+   "file": "art/out/dagger_weapons/std/Daggers2027.fbx",
+   "size": [
+    0.256,
+    0.6122,
+    1.4854
+   ],
+   "at": [
+    0.0,
+    0.0,
+    -4.6077
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.0,
+    -5.5
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ],
+    [
+     0,
+     0,
+     -1.95
+    ]
+   ],
+   "tris": 784,
+   "mean": [
+    -0.0,
+    0.0,
+    0.2402
+   ],
+   "maps": {},
+   "glow": true
+  },
+  "HW_dual_blades_warden": {
+   "type": "dual_blades",
+   "tier": "warden",
+   "file": "art/out/dagger_weapons/warden/Daggers2027Warden.fbx",
+   "size": [
+    0.3772,
+    0.9874,
+    3.3
+   ],
+   "at": [
+    -0.0021,
+    0.0355,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    -0.42,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 3857,
+   "mean": [
+    0.0021,
+    -0.0135,
+    0.1519
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/warden/daggers_warden_colorglow.png",
+    "normal": "art/out/dagger_weapons/warden/daggers_warden_normal.png",
+    "roughness": "art/out/dagger_weapons/warden/daggers_warden_roughness.png",
+    "metalness": "art/out/dagger_weapons/warden/daggers_warden_metalness.png",
+    "glow": "art/out/dagger_weapons/warden/daggers_warden_glowmask.png"
+   }
+  },
+  "HW_dual_blades_off_warden": {
+   "type": "dual_blades_off",
+   "tier": "warden",
+   "file": "art/out/dagger_weapons/warden/Daggers2027Warden.fbx",
+   "size": [
+    0.3772,
+    0.9874,
+    3.3
+   ],
+   "at": [
+    -0.0021,
+    -0.0355,
+    -0.9
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.42,
+    -2.55
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ]
+   ],
+   "tris": 3767,
+   "mean": [
+    0.0021,
+    0.0128,
+    0.1533
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/warden/daggers_warden_colorglow.png",
+    "normal": "art/out/dagger_weapons/warden/daggers_warden_normal.png",
+    "roughness": "art/out/dagger_weapons/warden/daggers_warden_roughness.png",
+    "metalness": "art/out/dagger_weapons/warden/daggers_warden_metalness.png",
+    "glow": "art/out/dagger_weapons/warden/daggers_warden_glowmask.png"
+   }
+  },
+  "HW_spear_warden": {
+   "type": "spear",
+   "tier": "warden",
+   "file": "art/out/dagger_weapons/warden/Daggers2027Warden.fbx",
+   "size": [
+    0.3286,
+    0.6667,
+    8.5
+   ],
+   "at": [
+    -0.0014,
+    0.0337,
+    -1.25
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ],
+   "tip": [
+    0,
+    0.0,
+    -5.5
+   ],
+   "grip": [
+    [
+     0,
+     0,
+     -0.0
+    ],
+    [
+     0,
+     0,
+     -1.95
+    ]
+   ],
+   "tris": 6067,
+   "mean": [
+    0.0019,
+    -0.03,
+    -0.9953
+   ],
+   "maps": {
+    "color": "art/out/dagger_weapons/warden/daggers_warden_colorglow.png",
+    "normal": "art/out/dagger_weapons/warden/daggers_warden_normal.png",
+    "roughness": "art/out/dagger_weapons/warden/daggers_warden_roughness.png",
+    "metalness": "art/out/dagger_weapons/warden/daggers_warden_metalness.png",
+    "glow": "art/out/dagger_weapons/warden/daggers_warden_glowmask.png"
+   }
+  }
+ }
+}
