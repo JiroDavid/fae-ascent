@@ -7,7 +7,7 @@
 -- a split in the floor and dust that rolls out low. Nothing outlasts the blow by more than 0.3 s, only the ground of an
 -- ability that leaves a field behind it (a move with `linger`). Nothing can be touched or stood on.
 --
--- frame numbers are game frames of art/combat/r6/races6/night_sword_shield.py and night_sword_shield_skills.py
+-- frame numbers are game frames of art/combat/r6/races6/sword_shield_new.py
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -167,6 +167,12 @@ end
 
 local function face(c: Context, frame: number, asked: number): Vector3
 	return drawn(c, "LW", frame, asked).Position
+end
+
+-- the top of the rim of the shield
+local function edge(c: Context, frame: number, asked: number): Vector3
+	local at = drawn(c, "LW", frame, asked)
+	return at.Position + at.UpVector * 1.65
 end
 
 -- a place, looking the way something went from one place to another
@@ -457,7 +463,7 @@ end
 
 ---------------------------------------------------------------- the combo
 
-local TREADS: { [string]: string } = { m1_1 = "Left", m1_3 = "Right", m1_4 = "Right", x = "Right" }
+local TREADS: { [string]: string } = { m1_1 = "Left", m1_3 = "Left", m1_4 = "Left", x = "Right" }
 
 -- a foot comes down
 function terran.tread(c: Context)
@@ -473,14 +479,14 @@ end
 
 -- 1: out wide, over and down across the front; three frames later the point is in the floor
 function terran.hew(c: Context)
-	cut(c, 12, 19, 15, WIDE + 0.2)
-	local at = point(c, 16, 15)
-	local down = onward(point(c, 14, 15), at)
+	cut(c, 10, 17, 13, WIDE + 0.2)
+	local at = point(c, 14, 13)
+	local down = onward(point(c, 12, 13), at)
 	flash(c, at, 3.2)
 	grit(c, down, 12, 44, 22)
 	chips(c, down * CFrame.Angles(rad(35), 0, 0), 3, 4, 0.5, 26)
 	later(c, 3 / 60, function()
-		local floor = c.cf.Rotation + ground(c, point(c, 18, 15))
+		local floor = c.cf.Rotation + ground(c, point(c, 16, 13))
 		crack(c, floor, 1.6, 0.3)
 		dust(c, floor.Position, 5, 1, 0.8, 15)
 		chips(c, floor * CFrame.Angles(rad(58), 0, 0), 4, 3.2, 0.5, 34)
@@ -490,22 +496,22 @@ end
 -- 2: the shield, left behind him by the hew, is swung round at the height of a head and stops like a door. The sword
 -- goes back the other way for the next blow
 function terran.gate(c: Context)
-	board(c, 9, 17, 15, 3)
-	cut(c, 9, 15, 15, WIDE * 0.7, 0.2)
-	local at = face(c, 15, 15)
+	board(c, 7, 15, 13, 3)
+	cut(c, 7, 13, 13, WIDE * 0.7, 0.2)
+	local at = face(c, 13, 13)
 	flash(c, at, 5)
-	local away = onward(face(c, 13, 15), at)
+	local away = onward(face(c, 11, 13), at)
 	chips(c, away, 7, 6, 0.75, 26)
 	grit(c, away, 14, 50, 24)
 	puffs(c, away, 6, { size = 1.4, speed = 30, spread = 20 })
 	dust(c, ground(c, at), 4, 0.9, 1, 14)
 end
 
--- 3: everything goes through the point: splinters of stone fly on along the line, as far as it hits
+-- 3: the shield goes up like a roof and everything goes through the point under it: splinters of stone fly on along the line, as far as it hits
 function terran.delve(c: Context)
 	local far = 1 + c.reach
-	cut(c, 14, 20, 18, WIDE - 0.4)
-	local hand = drawn(c, "RW", 19, 18)
+	cut(c, 12, 18, 16, WIDE - 0.4)
+	local hand = drawn(c, "RW", 17, 16)
 	-- the thrust itself is hidden behind the body, the rings round it are not
 	SlashFx.thrust(hand, 9 * far, look(c, 0.24))
 	local line = hand * CFrame.new(0, 0, -TIP)
@@ -520,22 +526,23 @@ function terran.delve(c: Context)
 	dust(c, floor.Position, 4, 0.9, 1.4, 12)
 end
 
+-- 4: a cross from below. The sword is ripped up from his left to his right, then the rim of the shield the other way
 function terran.breach(c: Context)
 	if c.index <= 1 then
 		-- ripped up off the floor behind him to the sky
-		cut(c, 11, 18, 15, WIDE + 0.2)
-		local at = point(c, 15, 15)
-		local way = onward(point(c, 13, 15), at)
+		cut(c, 9, 16, 13, WIDE + 0.2)
+		local at = point(c, 13, 13)
+		local way = onward(point(c, 11, 13), at)
 		flash(c, at, 2.8)
 		grit(c, way, 14, 48, 20)
 		chips(c, way, 4, 4.5, 0.5, 26)
-		dust(c, ground(c, point(c, 10, 15)), 4, 0.9, 0.8, 12)
+		dust(c, ground(c, point(c, 8, 13)), 4, 0.9, 0.8, 12)
 		return
 	end
-	-- and without a stop round over his head and flat through the height of a neck
-	cut(c, 23, 31, 26, WIDE + 0.5, 0.28)
-	local at = point(c, 27, 26)
-	local way = onward(point(c, 25, 26), at)
+	-- the shield lies on its side, so it is the top of its rim that tears the guard open
+	board(c, 19, 27, 23, 3.2, 0.28)
+	local at = edge(c, 23, 23)
+	local way = onward(edge(c, 21, 23), at)
 	flash(c, at, 4.6)
 	chips(c, way, 9, 7, 0.75, 34)
 	grit(c, way, 16, 56, 26)
@@ -552,10 +559,10 @@ function terran.grind(c: Context)
 		live = false
 	end)
 	-- the wheel in the air, drawn in two halves as the sword gets there
-	cut(c, 11, 18, 10, WIDE, 0.22)
-	cut(c, 17, 24, 10, WIDE, 0.22)
+	cut(c, 12, 18, 12, WIDE, 0.22)
+	cut(c, 17, 23, 12, WIDE, 0.22)
 	for i = 0, 3 do
-		later(c, (10 + i * 4) / 60, function()
+		later(c, i * 3 / 60, function()
 			if not live then
 				return
 			end
@@ -566,13 +573,14 @@ function terran.grind(c: Context)
 	end
 end
 
--- and ends low, reaping along the floor while the shield is punched to the sky
+-- and ends low: the shield comes down in front of him with all of him behind it, the sword still going round
 function terran.millstone(c: Context)
 	local far = 1 + c.reach
-	cut(c, 24, 31, 28, WIDE + 0.6, 0.28)
-	local at = c.cf.Rotation + ground(c, point(c, 30, 28))
+	cut(c, 21, 28, 25, WIDE + 0.6, 0.28)
+	board(c, 20, 26, 25)
+	local at = c.cf.Rotation + ground(c, face(c, 26, 25))
 	flash(c, at.Position + UP * 0.8, 5.4)
-	Fx.flare(face(c, 29, 28) + UP * 1.6, SlashFx.colours(look(c).race, look(c).plain).body, 2, 0.12)
+	Fx.flare(face(c, 26, 25) + UP * 1.6, SlashFx.colours(look(c).race, look(c).plain).body, 2, 0.12)
 	shock(c, c.floor, 11.4 * far, 0.3)
 	crack(c, at, 4.6 * far, 0.3)
 	flags(c, at, 9, 3.2 * far, 1.5, 0.1)

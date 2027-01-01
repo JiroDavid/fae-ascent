@@ -26,8 +26,8 @@ local UP = Vector3.yAxis
 local rad = math.rad
 -- the shard mesh stands up; this lays it along the way it flies
 local LAY = CFrame.Angles(rad(-90), 0, 0)
--- from the fist to the point of a dagger
-local LONG = 2.1
+-- from the fist to the point of the katana
+local LONG = 5.1
 -- the brush fades out at both sides, so a stroke is laid on wider than it looks
 local SOFT = 1.35
 
