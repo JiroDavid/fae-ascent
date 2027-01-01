@@ -40,7 +40,7 @@ local function points(kind: string, key, each: (any) -> ())
 			-- a part turned a quarter about y lies with its x along the weapon
 			local turned = (mesh :: any).turn
 			local size = if turned and turned[2] == 90 then { mesh.size[3], mesh.size[2], mesh.size[1] } else mesh.size
-			local lefty = mesh.left == true or kind == "fan"
+			local lefty = mesh.left == true
 			for _, left in if BOTH[kind] then { true, false } else { lefty } do
 				local hand = handOf(if left then key.left else key.right, if left then -1 else 1)
 				for a = -1, 1 do
@@ -115,7 +115,7 @@ return {
 					points(kind, key, function(point)
 						assert(point.Y > -3.02, `{kind} {name} is {-3 - point.Y} under the floor`)
 					end)
-					local side = if kind == "fan" then -1 else 1
+					local side = 1
 					local turn = CFrame.Angles(0, math.rad(key.body[5] + key.chest[2]), 0)
 					local shoulder = turn * Vector3.new(side, 0.75, 0)
 					local hand = vec((if side == 1 then key.right else key.left)[1])

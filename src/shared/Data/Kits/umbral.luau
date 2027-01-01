@@ -185,8 +185,8 @@ return {
 					volume = 0.55,
 				},
 				{ at = "trail_off", trail = false },
-				-- the guard of the scabbard, when the blade is let fall home
-				{ at = 1, pitch = 1.9, sound = "chime", volume = 0.18 },
+				-- the blade is flicked clean
+				{ at = 0.85, pitch = 1.9, sound = "whoosh", volume = 0.25 },
 			},
 		},
 		umbral_q = {

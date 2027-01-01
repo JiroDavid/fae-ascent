@@ -9,7 +9,6 @@ local Clips = require(Shared.Data.Clips.life) :: any
 local Clip = require(Shared.Rules.Clip)
 local Knock = require(Shared.Rules.Knock)
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
-local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 
 local Knocked = {}
 
@@ -72,7 +71,7 @@ function Knocked.pose(char: Model, weapon: string?): ClipPlayer.Turns?
 		return nil
 	end
 	local turns = if t < Knock.LIES then ClipPlayer.sample(fall, t) else ClipPlayer.sample(rise, t - Knock.LIES)
-	return if weapon == "fan" then MoveSampler.mirror(turns) else turns
+	return turns
 end
 
 return Knocked

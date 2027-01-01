@@ -276,8 +276,8 @@ local function look(dt: number)
 end
 
 local function handOf(char: Model, race: string): Vector3
-	-- the lute is held in the left hand, she throws with the right one; the others throw past their weapon
-	local hand = char:FindFirstChild(if race == "melodin" then "RightHand" else "LeftHand")
+	-- thrown past the weapon
+	local hand = char:FindFirstChild("LeftHand")
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart
 	return if hand and hand:IsA("BasePart") then hand.Position else root.Position
 end

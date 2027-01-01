@@ -96,22 +96,18 @@ local LIKE: { [string]: { name: string, mirrored: boolean } } = {
 
 function MoveSampler.get(name: string, weapon: string?): Move
 	local size = SIZE[weapon or ""] or "base"
-	-- the fan is in the left hand for as long as the lute clips stand in
-	local left = weapon == "fan"
-	local key = `{name}:{size}:{left}`
+	local left = false
+	local key = `{name}:{size}`
 	local found = made[key]
 	if found then
 		return found
 	end
 	local spec = MoveSet.moves[name]
-	-- in the mirror the left roll is the right one
-	local twin = if left then string.gsub(name, "_([lr])$", { l = "_r", r = "_l" }) else name
-	local from = if base[twin] then twin else name
-	local raw = (sized[size] and sized[size][from]) or base[from]
+	local raw = (sized[size] and sized[size][name]) or base[name]
 	local like = LIKE[name]
 	if not raw and like then
 		raw = (sized[size] and sized[size][like.name]) or base[like.name]
-		left = left ~= like.mirrored
+		left = like.mirrored
 	end
 	local move: Move
 	if raw then

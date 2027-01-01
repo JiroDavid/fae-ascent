@@ -134,7 +134,7 @@ end
 local function arm(char: Model, raceId: string, id: string, tier: string?, finish: Finish?)
 	local hue = finish and finish.hue
 	-- the screens draw a plain blow by it, and an element only where there is one
-	local make = Imbue.make(tier or Items[id].tier, hue ~= nil)
+	local make = Imbue.make(tier or Items[id].tier, hue ~= nil, Items[id].weaponType)
 	char:SetAttribute("Make", make)
 	local right, left = char:WaitForChild("RightHand") :: BasePart, char:WaitForChild("LeftHand") :: BasePart
 	-- a six block body has its weapons on joints of their own. Its fist is a whole block, so the big sword is held

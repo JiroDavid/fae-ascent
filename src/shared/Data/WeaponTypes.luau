@@ -69,8 +69,6 @@ local WeaponTypes: { [string]: WeaponType } = {
 		race = "melodin",
 		reach = -0.05,
 		weight = "Light",
-		-- the clips that stand in were drawn for the lute, in the left hand. Off once Melodin's are redrawn
-		lefty = true,
 	},
 	rapier = {
 		name = "Rapier",

@@ -270,9 +270,7 @@ local function context(cast: Cast, index: number): FxContext.Context
 	local kit = KitIndex.get(cast.rule.kit)
 	local weapon = kit and kit.weapon
 	local function hand(side: string?): CFrame
-		-- the fan is in the left hand for as long as the lute clips stand in
-		local left = if side then side == "left" else weapon == "fan"
-		local part = char:FindFirstChild(if left then "LeftHand" else "RightHand") :: BasePart?
+		local part = char:FindFirstChild(if side == "left" then "LeftHand" else "RightHand") :: BasePart?
 		return if part then part.CFrame else root.CFrame
 	end
 	return {

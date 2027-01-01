@@ -7,7 +7,6 @@ local Clips = require(Shared.Data.Clips.life) :: any
 local Clip = require(Shared.Rules.Clip)
 local Rest = require(Shared.Rules.Rest)
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
-local MoveSampler = require(script.Parent:WaitForChild("MoveSampler"))
 local Ragdoll6 = require(script.Parent:WaitForChild("Ragdoll6"))
 
 local Beaten = {}
@@ -98,7 +97,7 @@ function Beaten.pose(char: Model, root: BasePart, weapon: string?): ClipPlayer.T
 		one.still = x >= 1
 	end
 	local turns = ClipPlayer.sample(clip, math.min(t, clip.length))
-	return if weapon == "fan" then MoveSampler.mirror(turns) else turns
+	return turns
 end
 
 return Beaten

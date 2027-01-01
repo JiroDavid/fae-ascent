@@ -6,8 +6,11 @@ local Imbue = {}
 
 export type Make = "wood" | "iron" | "element"
 
-function Imbue.make(tier: string?, tempered: boolean): Make
-	if tempered or tier == "fae" then
+-- the fan is magic from the first one on (owner, 2027-01-01)
+local ALWAYS: { [string]: boolean } = { fan = true }
+
+function Imbue.make(tier: string?, tempered: boolean, weapon: string?): Make
+	if tempered or tier == "fae" or ALWAYS[weapon or ""] then
 		return "element"
 	end
 	return if tier == "iron" then "iron" else "wood"

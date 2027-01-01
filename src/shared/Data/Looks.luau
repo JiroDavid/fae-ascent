@@ -105,7 +105,6 @@ local weapons: { [string]: Look } = {
 		},
 	},
 	fan = {
-		lefty = true,
 		edge = { 0.6, 3 },
 		pieces = {
 			{ size = { 0.12, 0.34, 2.4 }, at = { 0, 0, -1.6 }, paint = "trim" },

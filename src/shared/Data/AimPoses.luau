@@ -86,8 +86,6 @@ function AimPoses.key(name: string, weapon: string, up: number): any
 			key.left = { { left[1][1], left[1][2], left[1][3] + 0.8 * steep }, left[2] }
 		end
 	end
-	-- the fan is in the left hand for as long as the lute clips stand in
-	key = if weapon == "fan" then mirrored(key) else key
 	key.chest = table.clone(key.chest)
 	key.chest[1] += math.clamp(up * 0.5, -20, 25)
 	return key

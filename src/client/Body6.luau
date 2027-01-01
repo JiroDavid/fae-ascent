@@ -1073,8 +1073,8 @@ local SLOTS: { [string]: { [string]: Slot } } = {
 		LW = { at = CFrame.fromMatrix(Vector3.new(-0.1, 0, 0.62), Vector3.new(0, 0, -1), Vector3.yAxis), take = 0 },
 	},
 	fan = {
-		LW = {
-			at = slung(Vector3.new(-0.75, 0.95, 1.0), Vector3.new(0.55, -0.83, 0.05), Vector3.new(0.83, 0.55, 0)),
+		RW = {
+			at = slung(Vector3.new(0.75, 0.95, 1.0), Vector3.new(-0.55, -0.83, 0.05), Vector3.new(-0.83, 0.55, 0)),
 			take = 0,
 		},
 	},
