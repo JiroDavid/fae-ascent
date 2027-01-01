@@ -72,6 +72,10 @@ function AimPoses.key(name: string, weapon: string, up: number): any
 	local key = table.clone(KEYS[name])
 	if name ~= "strike" then
 		local at, aim, push = key.right[1], key.right[2], key.right[3]
+		-- the great head is tall: it trails rolled on to its long side, off the floor and out of the picture
+		if weapon == "hammer" then
+			at, aim, push = { at[1] - 0.1, at[2], math.min(at[3] + 0.1, 0.45) }, { -0.3, 0.15, 0.5 }, { 1, 0, 0 }
+		end
 		-- seen from above a long one would come up from below, so it lies across the back
 		local steep = math.clamp((-up - 5) / 15, 0, 1)
 		-- and seen from below its end would stand up into the picture

@@ -340,8 +340,8 @@ end
 ---------------------------------------------------------------- the drawn hammer
 
 -- from the fist down the haft to the middle of the iron head, and to its far end
-local HEAD = CFrame.new(0, 0, -3.7)
-local FAR = CFrame.new(0, 0, -4.2)
+local HEAD = CFrame.new(0, 0, -4.9)
+local FAR = CFrame.new(0, 0, -5.6)
 
 local function clipName(c: Context): string?
 	local name = if c.char:GetAttribute("Body6") and c.move.clip then `forgekin_{c.move.clip}` else nil
@@ -441,9 +441,9 @@ end
 
 ---------------------------------------------------------------- the combo
 
--- 1: over the top and down into the floor
+-- the wheel vault (3): over the top and down into the floor
 function forgekin.anvil(c: Context)
-	arc(c, 29, 36, 36, 3.2, 0.28)
+	arc(c, 34, 46, 46, 3.2, 0.28)
 	local at = struck(c, 3.2, -6.4)
 	split_floor(c, at.Position, 5)
 	if not isPlain(c) then
@@ -474,18 +474,18 @@ function forgekin.scrape(c: Context)
 	end)
 end
 
--- 2: scooped up off the floor, low right to high left
+-- 2: the turn goes on and the head comes up hard
 function forgekin.ricochet(c: Context)
-	arc(c, 24, 34, 29, 3, 0.26)
+	arc(c, 14, 28, 22, 3, 0.26)
 	dustCloud(struck(c, 3, -5).Position, 3, GREY, many(c, 4))
 	if not isPlain(c) then
 		grind(c, passing(c), 26, 58, 18, 1.2)
 	end
 end
 
--- 3: one whole level turn, and the bellows blow after it
+-- 1: the chain sweep, and the bellows blow after it
 function forgekin.bellows(c: Context)
-	arc(c, 24, 36, 31, 3, 0.28)
+	arc(c, 19, 30, 26, 3, 0.28)
 	if isPlain(c) then
 		return
 	end
@@ -498,20 +498,9 @@ function forgekin.bellows(c: Context)
 	end
 end
 
--- 4: a flick up, and with no reset it comes straight down
+-- 4: torn out backwards and scooped up, the head carries him off the floor
 function forgekin.tang(c: Context)
-	local second = c.index >= 2
-	if second then
-		arc(c, 31, 41, 41, 3.4, 0.28)
-		local at = struck(c, -4.5, -3.8)
-		split_floor(c, at.Position, 5.5)
-		if not isPlain(c) then
-			clang(c, at, 3.4)
-			ring(c, at * CFrame.new(0, 0.7, 0), 4.5, 0.28, SILVER)
-		end
-		return
-	end
-	arc(c, 16, 26, 22, 2.6, 0.24)
+	arc(c, 13, 24, 18, 2.6, 0.24)
 	if not isPlain(c) then
 		local head = passing(c)
 		grind(c, head, 20, 62, 20, 1)
@@ -584,7 +573,7 @@ end
 
 -- 5: the whole turn in the air comes down on one spot
 function forgekin.kicker(c: Context)
-	arc(c, 44, 53, 52, 3.8, MOST)
+	arc(c, 38, 44, 44, 3.8, MOST)
 	local at = struck(c, 3.2, -6.2)
 	split_floor(c, at.Position, 9)
 	if isPlain(c) then
@@ -1458,17 +1447,17 @@ end
 -- the level turns of the first and the somersaults of the second, each piece as the head gets to it
 function forgekin.wheel(c: Context)
 	if c.move.clip == "air1" then
-		arc(c, 11, 19, 11, 2.6, 0.22)
-		arc(c, 19, 27, 11, 2.6, 0.22, 8 / 60)
+		arc(c, 10, 24, 11, 2.6, 0.22)
+		arc(c, 26, 38, 11, 2.6, 0.22, 15 / 60)
 	else
-		arc(c, 9, 17, 8, 2.8, 0.22, 1 / 60)
-		arc(c, 17, 25, 8, 2.8, 0.22, 9 / 60)
+		arc(c, 14, 24, 12, 2.8, 0.22, 2 / 60)
+		arc(c, 24, 34, 12, 2.8, 0.22, 12 / 60)
 	end
 end
 
 -- in the air: the head tears a fan of sparks off what it hits, along its own way and a little up
 function forgekin.air1(c: Context)
-	arc(c, 27, 36, 33, 3.2, 0.28)
+	arc(c, 17, 26, 24, 3.2, 0.28)
 	if isPlain(c) then
 		return
 	end
@@ -1497,7 +1486,7 @@ end
 function forgekin.air2(c: Context)
 	local s = 1 + c.reach
 	local range = c.move.range * s
-	arc(c, 40, 46, 46, 3.8, MOST)
+	arc(c, 42, 48, 48, 3.8, MOST)
 	local at = struck(c, 2.5, -6)
 	split_floor(c, at.Position, 9)
 	if isPlain(c) then

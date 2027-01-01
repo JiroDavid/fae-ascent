@@ -140,27 +140,27 @@ HeldWeapons.types.hammer = {
 	wood = {
 		{
 			mesh = "HW_hammer_wood",
-			size = { 1.32, 2.3, 5.7825 },
-			at = { 0, 0, -1.5787 },
+			size = { 1.7, 3.6, 7.3 },
+			at = { 0, 0, -2.159 },
 			texture = "rbxassetid://86032025176808",
 		},
 	},
 	iron = {
 		{
 			mesh = "HW_hammer_iron",
-			size = { 1.1456, 2.7, 5.9425 },
-			at = { 0, -0.1, -1.4037 },
+			size = { 1.6, 3.6, 7.4 },
+			at = { 0, -0.13, -1.979 },
 			texture = "rbxassetid://105550163283403",
 		},
 	},
 	fae = {
 		{
 			mesh = "HW_hammer_fae",
-			size = { 1.272, 2.8, 6.4075 },
-			at = { 0, -0.15, -1.5462 },
+			size = { 1.7, 3.65, 7.5 },
+			at = { 0, -0.2, -2.32 },
 			texture = "rbxassetid://130958709824023",
 		},
-		{ mesh = "HW_hammer_fae_Glow", size = { 0.24, 0.15, 0.1299 }, at = { 0, 0, 1.365 }, glow = true },
+		{ mesh = "HW_hammer_fae_Glow", size = { 0.32, 0.195, 0.152 }, at = { 0, 0, 1.087 }, glow = true },
 	},
 }
 

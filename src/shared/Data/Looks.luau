@@ -163,7 +163,7 @@ local weapons: { [string]: Look } = {
 		},
 	},
 	hammer = {
-		edge = { 2.6, 4.6 },
+		edge = { 3.5, 6.0 },
 		pieces = {
 			rod(4.8, 0.32, 1.3, "grip"),
 			{ size = { 1.25, 2.5, 1.35 }, at = { 0, 0, -3.8 }, paint = "main" },

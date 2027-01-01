@@ -1043,7 +1043,7 @@ local SLOTS: { [string]: { [string]: Slot } } = {
 	-- the head hangs low: up at the shoulder it would hide his own
 	hammer = {
 		RW = {
-			at = slung(Vector3.new(0.95, 1.25, 1.15), Vector3.new(-0.66, -0.75, 0.05), Vector3.new(0.75, -0.66, 0)),
+			at = slung(Vector3.new(1.2, 2.2, 1.45), Vector3.new(-0.72, -0.69, 0.05), Vector3.new(0.69, -0.72, 0)),
 			take = 0,
 		},
 	},

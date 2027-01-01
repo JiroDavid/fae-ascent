@@ -137,7 +137,7 @@ SetWeapons.types.lute = {
 
 SetWeapons.types.hammer = {
 	warden = {
-		{ mesh = "HW_hammer_warden", size = { 1.417, 2.7, 6.1089 }, at = { 0.0243, -0.1, -1.4795 } },
+		{ mesh = "HW_hammer_warden", size = { 1.9, 3.6, 7.55 }, at = { 0.033, -0.13, -1.98 } },
 	},
 }
 
