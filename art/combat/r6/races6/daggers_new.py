@@ -9,8 +9,10 @@ over to his left, all may pass 360), and for each hand the way the arm points an
 elevation), azimuth + to his left. Three spaces: W the world, 0 is the target. Y as the chest looks, upright. B the torso
 itself, for a body that tumbles. Everything is kept as the torso sees it, so the arms go along with the body.
 
-Backhanded: the blade comes out of the little finger's side, 55 to 150 degrees from the arm (never in line with it), and the hand
-leads it. Sharp edge: +Y of the right dagger, -Y of the left one (the left mesh is the mirrored one).
+The grip is the film's, for each hand by itself (table in jinwoo.md). Forward is the rule: the blade comes out of the thumb's side
+and goes on from the arm, up to 60 degrees off its line. Backhanded (fold): out of the little finger's side and back along
+the forearm, 125 to 140 degrees from the arm, opening to about 90 in a cut; more would put the blade inside the square arm. Going from one
+to the other the dagger swings round in the fist over four frames or more, never on a hit. Sharp edge: +Y of the right dagger, -Y of the left one (the left mesh is the mirrored one).
 """
 import os
 import re
@@ -29,12 +31,20 @@ import katana_two as K
 from rigmath import CF
 
 TIP, POMMEL, FLOOR = 2.55, 0.75, -2.9
-LOW, HIGH = 42, 150
+WRIST, BACK = 60, (88, 150)     # forward: at most so far off the line of the arm. backhanded: between these
 SPRING = 0.3                    # how much of a swing runs on past the row it ends on before it settles
 STEEL, EDGE, GOLD, DARK = (150, 34, 46), (255, 244, 236), (206, 160, 70), (52, 40, 44)
-D.WEAPONS["dual_blades"] = [((.12, .36, 1.75), (0, -.05, -1.45), STEEL), ((.16, .16, 1.9), (0, .17, -1.5), EDGE),
-                            ((.09, .2, .4), (0, .1, -2.35), EDGE), ((.2, .7, .16), (0, 0, -.45), GOLD),
-                            ((.2, .22, 1.0), (0, 0, .12), DARK), ((.26, .26, .16), (0, 0, .67), GOLD)]
+
+
+def belly(i):
+    """The middle of the curved blade, i studs from the hand, towards the sharp edge: full in the lower half, the tip swept to the spine."""
+    return .1 * sin(pi * min(1, max(0, (i - .45) / 1.3))) - .43 * max(0, (i - 1.2) / 1.35) ** 1.7
+
+
+CUTS = np.linspace(.5, TIP, 12)
+D.WEAPONS["dual_blades"] = ([((.1, .1 + .36 * (1 - ((i - .5) / 2.3) ** 2.2), .2), (0, belly(i), -i), STEEL) for i in CUTS]
+                            + [((.14, .1, .2), (0, belly(i) + .02 + .18 * (1 - ((i - .5) / 2.3) ** 2.2), -i), EDGE) for i in CUTS]
+                            + [((.2, .8, .14), (0, 0, -.43), GOLD), ((.2, .22, 1.0), (0, 0, .12), DARK), ((.24, .3, .16), (0, -.04, .67), GOLD)])
 D.LEFTS["dual_blades"] = [(s, (x, -y, z), c) for s, (x, y, z), c in D.WEAPONS["dual_blades"]]
 D.VIEWS["film"] = (172, 30, 15)
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -64,14 +74,36 @@ def T(az, el):
     return ("B", az, el)
 
 
+def fold(bend, space, az, el):
+    """The blade so many degrees from the arm, leaning to that side of it. From 88 on it is the backhanded grip."""
+    return ("F", bend, (space, az, el))
+
+
+def natural(arm, steel):
+    """A forward wrist: half as bent as it was drawn."""
+    off = np.arccos(np.clip(arm @ steel, -1, 1))
+    flat = steel - arm * (steel @ arm)
+    if np.linalg.norm(flat) < 1e-6:
+        return steel
+    goal = min(.5 * off + radians(3), off, radians(WRIST - 4))
+    return arm * cos(goal) + K.norm(flat) * sin(goal)
+
+
 def P(yaw, lean, tip, y, right, left, z=0.0, x=0.0, **more):
     """right, left: (arm, blade) or (arm, blade, studs from shoulder to fist)."""
     t = turned(yaw, lean, tip)
     row = {**REST, "yaw": yaw, "lean": lean, "tip": tip, "x": x, "y": y, "z": z, **more}
+    def seen(space, az, el):
+        v = aim(az + (yaw if space == "Y" else 0), el)
+        return v if space == "B" else np.array(t.back(tuple(v)))
     for s, what in (("R", right), ("L", left)):
-        for name, (space, az, el) in (("a", what[0]), ("b", what[1])):
-            v = aim(az + (yaw if space == "Y" else 0), el)
-            row[s + name] = v if space == "B" else np.array(t.back(tuple(v)))
+        arm = row[s + "a"] = seen(*what[0])
+        if what[1][0] == "F":
+            lean_to, bend = seen(*what[1][2]), radians(what[1][1])
+            row[s + "b"] = arm * cos(bend) + K.norm(lean_to - arm * (lean_to @ arm)) * sin(bend)
+            row[s + "g"] = float(what[1][1] >= BACK[0])
+        else:
+            row[s + "b"], row[s + "g"] = natural(arm, seen(*what[1])), 0.0
         row[s + "f"] = what[2] if len(what) > 2 else 1.6
     return row
 
@@ -144,7 +176,7 @@ class Dance:
         self.rows = rows
         self.num = {}
         keys = sorted(rows)
-        for k in BODY + ("Rf", "Lf"):
+        for k in BODY + ("Rf", "Lf", "Rg", "Lg"):
             self.num[k] = curve([(f, rows[f][k]) for f in keys if k in rows[f]], length, SPRING if k in ("yaw", "lean", "tip", "y") else 0)
         self.way = {}
         for k in ("Ra", "Rb", "La", "Lb"):
@@ -311,7 +343,8 @@ class Dance:
                 place[f] = joint + arm * np.clip(v[s + "f"][f], B.REACH + B.SLIDE[0], B.REACH + B.SLIDE[1])
                 off = degrees(np.arccos(np.clip(arm @ steel, -1, 1)))
                 self.bend[s][f] = off
-                goal = min(HIGH, max(LOW, off))
+                held = v[s + "g"][f]
+                goal = min(WRIST, off) if held < .02 else min(BACK[1], max(BACK[0], off)) if held > .98 else off
                 if goal != off:
                     flat = K.norm(steel - arm * (steel @ arm))
                     steel = arm * cos(radians(goal)) + flat * sin(radians(goal))
@@ -351,8 +384,8 @@ class Dance:
 
 # ---------------------------------------------------------------- how he stands
 # nearly upright, the weight on the right leg, the left shoulder forward: the right dagger low by the thigh, the left one
-# loosely in front of his belly
-READY = P(-34, 9, -5, -.3, (Y(-108, -66), Y(-94, 0), 1.4), (Y(30, -36), Y(92, 30), 1.35), x=.16, z=.05, look=6)
+# loosely in front, its point up and out to the left where it is seen from behind (film 11.15 and 15.0)
+READY = P(-24, 9, -5, -.3, (Y(-112, -62), Y(-80, 0), 1.45), (Y(82, -36), Y(74, 50), 1.5), x=.16, z=.05, look=6)
 STAND = {"R": (.8, .6, 0, -46), "L": (-.9, -.8, 0, 14)}
 
 
@@ -364,9 +397,9 @@ def idle():
     for f in range(0, n + 1, 5):
         a = 2 * pi * f / n
         b, late, s = sin(2 * a), sin(2 * a - .9), sin(a)
-        rows[f] = P(-34 + 4 * s, 9 + 1.6 * b, -5 - 2.5 * s, -.32 + .05 * b,
-                    (Y(-108 + 5 * sin(a - .7), -66 + 3 * late), Y(-94 + 8 * sin(a - 1.2), -7 * late), 1.4),
-                    (Y(30 - 5 * sin(a - .5), -36 - 5 * late), Y(92 + 10 * sin(a - 1), 30 + 14 * sin(a - .6)), 1.35), x=.16 + .1 * s, z=.05, look=6 - 4 * s)
+        rows[f] = P(-24 + 4 * s, 9 + 1.6 * b, -5 - 2.5 * s, -.32 + .05 * b,
+                    (Y(-112 + 5 * sin(a - .7), -62 + 3 * late), Y(-80 + 12 * sin(a - 1.2), -10 * late), 1.45),
+                    (Y(82 - 5 * sin(a - .5), -36 - 5 * late), Y(74 + 16 * sin(a - 1), 50 + 18 * sin(a - .6)), 1.5), x=.16 + .1 * s, z=.05, look=6 - 4 * s)
     return Dance("idle", n, rows, {"R": [(0, *STAND["R"])], "L": [(0, *STAND["L"])]}, loop=True, home=False)
 
 
@@ -379,9 +412,9 @@ def walk():
         a = 2 * pi * f / n
         ahead, dip = cos(a), cos(2 * a - 1.2)
         h = old.sample(f)["hips"]
-        rows[f] = P(h[4] * .8 - 16, 15 + 1.5 * dip, -2 * ahead, h[1] + .12,
-                    (Y(-122 + 16 * ahead, -68 - 3 * dip), Y(-100 + 8 * ahead, -2 - 6 * dip), 1.35),
-                    (Y(32 + 10 * ahead, -40 - 4 * dip), Y(92 + 8 * ahead, 24 - 8 * dip), 1.35), z=h[2] + .05, x=h[0], look=3)
+        rows[f] = P(h[4] * .8 - 12, 15 + 1.5 * dip, -2 * ahead, h[1] + .12,
+                    (Y(-120 + 16 * ahead, -62 - 3 * dip), Y(-92 + 8 * ahead, -2 - 8 * dip), 1.45),
+                    (Y(78 + 12 * ahead, -36 - 4 * dip), Y(76 + 8 * ahead, 44 - 12 * dip), 1.5), z=h[2] + .05, x=h[0], look=3)
     c = Dance("walk", n, rows, {"R": [(0, *STAND["R"])], "L": [(0, *STAND["L"])]}, loop=True, home=False)
     fr, legs = c.frames(), old.frames()
     for p, q in zip(fr, legs):
@@ -418,20 +451,32 @@ def through(row, at):
     for s, side in (("R", 1), ("L", -1)):
         fist = np.array(t.point((1.5 * side, B.SHOULDER, 0))) + np.array(t.turn(tuple(row[s + "a"]))) * row[s + "f"]
         row[s + "b"] = np.array(t.back(tuple(K.norm(np.array([at[0], at[1], -at[2]]) - fist))))
+        row[s + "g"] = float(row[s + "a"] @ row[s + "b"] < cos(radians(80)))
     return row
+
+
+def arms(az, el):
+    """Both fists the same way in front of him, drawn in over each other's side."""
+    return (W(az, el), W(90, 0), 2.0), (W(-az, el), W(-90, 0), 2.0)
+
+
+def meet(row, up, ahead):
+    """Both blades through one point in front of his middle."""
+    return through(row, (0, up, ahead))
 
 
 def m1_2():
     """He drops away to his left under his own arms, and both blades come in from outside and cross at the target's chest, past his
     right shoulder. Then turned away: the left arm wrapped across his chest, the right one trailing low behind."""
-    meet = (.9, .25, 3.85)
-    low, high = (W(-10, -35), W(40, 20), 2.0), (W(-30, 45), W(-80, 10), 2.0)
+    point, later = (1.1, .2, 4.4), (1.1, .05, 4.3)
+    low, high = (W(10, -2), W(40, 20), 2.0), (W(-27, 24), W(-80, 10), 2.0)
     return Dance("m1_2", 46, {
-        4: P(8, 36, 10, -1.3, (Y(-104, -14), Y(-164, -6), 1.9), (Y(96, 30), Y(140, 60), 1.9), z=.1, x=-.2),
-        6: P(-4, 38, 8, -1.2, (W(-58, -32), W(-112, -6), 1.95), (W(24, 54), W(84, 62), 1.95), z=-.4, x=-.35),
-        8: through(P(-20, 40, 4, -1.1, low, high, z=-.75, x=-.35), meet),
-        9: through(P(-21, 41, 4, -1.12, low, high, z=-.78, x=-.35), meet),
-        11: P(-34, 34, 0, -1.1, (W(-62, -40), W(-52, 24), 1.9), (W(-48, 20), W(-82, 62), 1.8), z=-.7, x=-.3),
+        4: P(8, 36, 10, -1.3, (Y(-104, -14), Y(-164, -6), 1.9), (Y(96, 30), Y(140, 60), 1.9), z=.1, x=-.1),
+        6: P(6, 37, 8, -1.2, (W(-50, -24), W(-104, -6), 1.95), (W(30, 48), W(84, 62), 1.95), z=-.4),
+        8: through(P(0, 36, 4, -1.1, low, high, z=-.75, x=.2), point),
+        9: through(P(-3, 37, 4, -1.12, (W(14, 2), W(40, 20), 2.0), (W(-30, 20), W(-80, 10), 2.0), z=-.78, x=.2), later),
+        11: P(-26, 34, 0, -1.1, (W(-34, -16), W(-20, 20), 1.95), (W(-50, 16), W(-84, 50), 1.8), z=-.7, x=.05),
+        12: P(-38, 31, -3, -1.12, (W(-96, -32), W(-90, 0), 1.95), (W(-62, 12), W(-84, 62), 1.65), z=-.65, x=-.1),
         14: P(-50, 28, -6, -1.15, (Y(-160, -26), Y(-200, 4), 1.95), (Y(-24, 8), Y(-30, 72), 1.5), z=-.55, x=-.3),
         26: P(-54, 31, -7, -1.22, (Y(-164, -28), Y(-204, 2), 1.9), (Y(-26, 4), Y(-34, 66), 1.45), z=-.5, x=-.3)},
         {"R": [(1, "stay"), (7, 1.0, -1.4, 0, -14)], "L": [(4, "stay"), (11, -1.5, .95, 0, 50)]},
@@ -487,9 +532,9 @@ def m1_5():
         15: P(-6, 398, -4, 1.5, (T(-92, 20), T(-146, 12), 2.0), (T(92, 20), T(146, 12), 2.0), z=-.2, mid=1, gaze=.5),
         20: P(-16, 420, -8, 1.0, (T(-100, 28), T(-154, 18), 2.0), (T(100, 28), T(154, 18), 2.0), z=-.3, mid=.6),
         22: P(-6, 418, -4, .15, (W(-44, 58), W(-64, 4), 2.0), (W(44, 58), W(64, 4), 2.0), z=-.5),
-        23: P(0, 414, 0, -.6, (W(-16, 52), W(2, -4), 2.0), (W(16, 52), W(-2, -4), 2.0), z=-.7),
-        24: P(0, 411, 0, -1.15, (W(2, 40), W(62, 26), 2.0), (W(-2, 40), W(-62, 26), 2.0), z=-.85),
-        26: P(0, 413, 0, -1.3, (W(6, 36), W(70, 24), 2.0), (W(-6, 36), W(-70, 24), 2.0), z=-.9),
+        23: P(0, 414, 0, -.6, (W(-16, 52), W(60, 66), 2.0), (W(16, 52), W(-60, 66), 2.0), z=-.7),
+        24: meet(P(0, 411, 0, -1.15, *arms(17, 45), z=-.85), 1.3, 3.6),
+        26: meet(P(0, 413, 0, -1.3, *arms(28, 36), z=-.9), .55, 3.6),
         28: P(6, 415, 4, -1.35, (W(-18, 26), W(-20, 86), 2.0), (W(36, 6), W(40, 68), 2.0), z=-.9),
         31: P(16, 416, 10, -1.42, (W(-40, 38), W(-98, 50), 2.0), (W(96, 8), W(152, 12), 2.0), z=-.9),
         34: P(20, 418, 12, -1.48, (W(-44, 42), W(-104, 54), 2.0), (W(106, 12), W(162, 14), 2.0), z=-.9),
@@ -521,9 +566,10 @@ def air1():
         14: P(345, 34, 18, .35, (W(-18, 8), W(-76, 14), 2.0), (Y(100, 6), Y(160, 8), 2.0), z=-.4, mid=1, gaze=.3),
         16: P(392, 30, 8, .3, (W(52, -10), W(-8, -6), 1.95), (Y(104, 20), Y(162, 20), 2.0), z=-.4, mid=1, gaze=.5),
         19: P(364, 34, 0, .5, (W(-62, 50), W(-86, 0), 2.0), (W(62, 50), W(86, 0), 2.0), z=-.3, mid=1),
-        21: P(360, 46, 0, .2, (W(-16, 52), W(6, 0), 2.0), (W(16, 52), W(-6, 0), 2.0), z=-.5, mid=1),
-        22: P(360, 50, 0, .0, (W(2, 40), W(62, 26), 2.0), (W(-2, 40), W(-62, 26), 2.0), z=-.6, mid=1),
-        24: P(360, 50, 0, -.1, (W(6, 36), W(70, 24), 2.0), (W(-6, 36), W(-70, 24), 2.0), z=-.6, mid=1),
+        21: P(360, 46, 0, .2, (W(-12, 40), W(60, 50), 2.0), (W(12, 40), W(-60, 50), 2.0), z=-.5, mid=1),
+        22: meet(P(360, 50, 0, .0, *arms(21, 14), z=-.6, mid=1), 1.6, 3.35),
+        24: meet(P(360, 50, 0, -.1, *arms(30, 4), z=-.6, mid=1), .85, 3.3),
+        26: P(346, 40, -3, -.3, (W(-40, -24), W(-20, 20), 1.95), (W(-6, 0), W(-50, 30), 1.95), z=-.45, mid=.7),
         28: P(326, 26, -6, -.5, (Y(-140, -42), Y(-104, 10), 1.8), (Y(-26, -40), Y(-84, -4), 1.8), z=-.3, mid=.4),
         32: P(318, 30, -8, -.95, (Y(-146, -46), Y(-108, 4), 1.75), (Y(-30, -46), Y(-88, -8), 1.75), z=-.15)},
         {"R": [(5, (.8, -2.5, -.9)), (10, (1.0, -2.5, -1.0)), (14, (1.1, -2.2, .6)), (19, (.8, -2.0, 1.2)), (23, (.9, -2.4, -.9)), (31, 1.4, .8, 0, -50)],
@@ -535,18 +581,19 @@ def air2():
     """Straight up with one arm high, over in a tight ball, hanging laid out over the target with the arms back like wings,
     and down behind both daggers. He lands on one hand like a cat, the other arm flung up behind him."""
     def ball(lean, y):
-        return P(0, lean, 0, y, (T(-46, -24), T(-120, -10), 1.4), (T(46, -24), T(120, -10), 1.4), mid=1, gaze=0)
+        return P(0, lean, 0, y, (T(-46, -24), fold(128, "B", -120, 30), 1.4), (T(46, -24), fold(128, "B", 120, 30), 1.4), mid=1, gaze=0)
     return Dance("air2", 54, {
-        4: P(-10, -14, -6, .7, (Y(-30, 74), Y(-150, 50), 2.0), (Y(110, -40), Y(168, -10), 1.8), mid=1, gaze=.5),
-        6: P(-6, -4, -4, 1.3, (Y(-40, 76), Y(-150, 46), 2.0), (Y(104, -10), Y(164, 0), 1.8), mid=1, gaze=.3),
+        2: P(4, 20, 3, .1, (W(-50, -50), W(-60, 0), 1.9), (W(10, 30), fold(95, "W", 90, 20), 1.9), mid=1, gaze=.5),
+        4: P(10, -14, 6, .7, (Y(-110, -40), Y(-168, -10), 1.8), (Y(30, 74), fold(128, "Y", 110, -20), 2.0), mid=1, gaze=.5),
+        6: P(6, -4, 4, 1.3, (Y(-104, -10), fold(110, "Y", -150, -60), 1.8), (Y(40, 76), fold(128, "Y", 110, -20), 2.0), mid=1, gaze=.3),
         9: ball(120, 1.8), 12: ball(265, 1.95),
-        15: P(-4, 412, 0, 1.75, (T(-100, 26), T(-154, 14), 2.0), (T(100, 26), T(154, 14), 2.0), mid=1, gaze=.5),
-        19: P(-10, 428, -4, 1.1, (T(-106, 36), T(-160, 18), 2.0), (T(106, 36), T(160, 18), 2.0), mid=1, gaze=.5, z=-.1),
-        22: P(-2, 424, 0, -.1, (W(-14, 46), W(6, -22), 2.0), (W(14, 46), W(-6, -22), 2.0), mid=.6, z=-.3),
-        24: P(2, 420, 0, -1.25, (W(2, 28), W(62, 26), 2.0), (W(-2, 28), W(-62, 26), 2.0), z=-.5),
-        26: P(14, 422, 8, -1.5, (W(-24, 14), W(-30, 76), 2.0), (W(44, -20), W(40, 40), 1.95), z=-.6),
-        29: P(34, 424, 16, -1.62, (Y(-130, 42), Y(-146, 100), 2.0), (W(80, -44), W(140, -14), 1.9), z=-.6),
-        40: P(32, 421, 15, -1.52, (Y(-128, 38), Y(-144, 94), 1.95), (W(78, -42), W(138, -12), 1.85), z=-.5)},
+        15: P(-4, 412, 0, 1.75, (T(-100, 26), fold(112, "W", 0, -85), 2.0), (T(100, 26), fold(112, "W", 0, -85), 2.0), mid=1, gaze=.5),
+        19: P(-10, 428, -4, 1.1, (T(-106, 36), fold(112, "W", 0, -85), 2.0), (T(106, 36), fold(112, "W", 0, -85), 2.0), mid=1, gaze=.5, z=-.1),
+        22: P(-2, 424, 0, -.1, (W(-4, 66), fold(104, "W", 0, -60), 2.0), (W(4, 66), fold(104, "W", 0, -60), 2.0), mid=.6, z=-.3),
+        24: meet(P(2, 420, 0, -1.25, *arms(23, 49), z=-.5), -1, 3),
+        26: P(10, 422, 6, -1.5, (W(-44, 26), fold(106, "W", -90, -60), 2.0), (W(50, 6), fold(104, "W", 90, -40), 1.95), z=-.6),
+        29: P(34, 424, 16, -1.62, (Y(-120, 42), fold(112, "W", 0, -80), 2.0), (W(66, -36), fold(104, "W", 0, -10), 1.9), z=-.6),
+        40: P(32, 421, 15, -1.52, (Y(-118, 38), fold(112, "W", 0, -80), 1.95), (W(64, -34), fold(104, "W", 0, -8), 1.85), z=-.5)},
         {"R": [(4, (.6, -2.9, -.5)), (9, TUCK[0]), (12, TUCK[0]), (16, (.8, -2.0, -1.0)), (20, (.9, -2.1, -.9)), (24, 1.6, -.9, 0, -40), (28, 1.95, .55, 0, -50)],
          "L": [(4, (-.7, -1.7, 1.1)), (9, TUCK[1]), (12, TUCK[1]), (16, (-.8, -2.4, -.6)), (20, (-.9, -1.9, 1.0)), (24, -1.2, -1.5, 0, 24)]},
         after=(air1(), 24), hits=(24,), trail_on=9, trail_off=28, land=24, cancel=34, recover=42)
@@ -560,14 +607,16 @@ def q():
     """Passing Star: sunk low with the daggers wrapped round his hip, gone as one flat line, a low slide past them with his back to it.
     Still. Then the arms cross and tear apart, and what he passed comes open."""
     return Dance("q", 74, {
-        5: P(-78, 50, -12, -1.35, (Y(-122, 0), Y(176, 10), 1.8), (Y(-16, -36), Y(-92, -4), 1.6), z=.15),
-        9: P(-86, 56, -14, -1.5, (Y(-124, 6), Y(176, 14), 1.8), (Y(-20, -38), Y(-96, -6), 1.6), z=.25),
-        10: P(-60, 66, -8, -1.15, (Y(-116, 8), Y(-172, 10), 1.9), (Y(14, -26), Y(-14, 52), 1.8), z=0),
-        12: P(-10, 78, 0, -.75, (T(-100, 10), T(-156, 4), 2.0), (T(100, 10), T(156, 4), 2.0), z=-.5, gaze=.9),
-        17: P(0, 82, 0, -.7, (T(-94, 6), T(-148, 2), 2.0), (T(94, 6), T(148, 2), 2.0), z=-.6, gaze=.9),
-        19: P(40, 62, 8, -1.1, (Y(-110, 14), Y(-166, 14), 2.0), (Y(56, -8), Y(112, 2), 2.0), z=-.5),
-        23: P(78, 44, 12, -1.5, (Y(-140, 30), Y(-196, 34), 2.0), (Y(6, -34), Y(60, -8), 1.95), z=-.3, look=20),
-        35: P(74, 41, 11, -1.44, (Y(-138, 26), Y(-194, 32), 1.95), (Y(8, -34), Y(62, -8), 1.9), z=-.25, look=16),
+        2: P(-50, 26, -8, -.8, (Y(-40, -50), Y(-30, 0), 1.45), (Y(40, -36), Y(20, 10), 1.5), z=.1),
+        5: P(-78, 50, -12, -1.35, (Y(46, 4), fold(130, "Y", -20, -60), 1.4), (Y(-16, -36), Y(-92, -4), 1.6), z=.15),
+        9: P(-86, 56, -14, -1.5, (Y(50, 8), fold(130, "Y", -20, -60), 1.4), (Y(-20, -38), Y(-96, -6), 1.6), z=.25),
+        10: P(-60, 66, -8, -1.15, (Y(20, 6), fold(118, "Y", -30, -60), 1.7), (Y(14, -26), Y(-14, 52), 1.8), z=0),
+        12: P(-10, 78, 0, -.75, (T(-56, 12), fold(100, "B", 0, -50), 1.95), (T(100, 10), T(156, 4), 2.0), z=-.5, gaze=.9),
+        17: P(0, 82, 0, -.7, (T(-94, 6), fold(92, "B", 0, -20), 2.0), (T(94, 6), T(148, 2), 2.0), z=-.6, gaze=.9),
+        19: P(40, 62, 8, -1.1, (Y(-90, 10), fold(110, "Y", 0, -50), 1.9), (Y(56, -8), Y(112, 2), 2.0), z=-.5),
+        21: P(62, 52, 10, -1.35, (Y(-24, 8), fold(120, "Y", -60, -60), 1.75), (Y(28, -24), Y(84, -2), 2.0), z=-.4, look=12),
+        23: P(78, 44, 12, -1.5, (Y(44, 14), fold(130, "Y", -50, -50), 1.45), (Y(6, -34), Y(60, -8), 1.95), z=-.3, look=20),
+        35: P(74, 41, 11, -1.44, (Y(46, 10), fold(130, "Y", -50, -50), 1.4), (Y(8, -34), Y(62, -8), 1.9), z=-.25, look=16),
         39: P(44, 30, 4, -1.2, (Y(48, 12), Y(-16, 46), 1.8), (Y(-48, 24), Y(16, 56), 1.8), z=-.2),
         41: P(36, 20, 2, -.9, (Y(52, 16), Y(-16, 46), 1.9), (Y(-52, 28), Y(16, 56), 1.9), z=-.2),
         43: P(16, 2, -2, -.5, (Y(-30, 20), Y(-84, 40), 2.0), (Y(30, 20), Y(84, 40), 2.0), z=-.2),
@@ -594,9 +643,9 @@ def e():
         25: ball(-120, 1.2), 28: ball(-240, 1.5),
         31: P(360, -326, 0, 1.2, (T(-88, 40), T(-136, 24), 2.0), (T(88, 40), T(136, 24), 2.0), mid=1, gaze=.5, z=.1),
         33: P(360, -316, 0, .7, (W(-46, 58), W(-64, 4), 2.0), (W(46, 58), W(64, 4), 2.0), mid=.7, z=-.1),
-        35: P(360, -310, 0, -.55, (W(-16, 52), W(6, 0), 2.0), (W(16, 52), W(-6, 0), 2.0), z=-.5),
-        36: P(360, -309, 0, -1.1, (W(2, 40), W(62, 26), 2.0), (W(-2, 40), W(-62, 26), 2.0), z=-.7),
-        38: P(360, -307, 0, -1.3, (W(6, 36), W(70, 24), 2.0), (W(-6, 36), W(-70, 24), 2.0), z=-.75),
+        35: P(360, -310, 0, -.55, (W(-12, 40), W(60, 50), 2.0), (W(12, 40), W(-60, 50), 2.0), z=-.5),
+        36: meet(P(360, -309, 0, -1.1, *arms(13, 26), z=-.7), .8, 4.1),
+        38: meet(P(360, -307, 0, -1.3, *arms(24, 18), z=-.75), .1, 4.0),
         40: P(368, -312, -4, -1.3, (W(14, 4), W(20, 60), 1.95), (W(40, 20), W(50, 82), 2.0), z=-.75),
         43: P(392, -318, -12, -1.35, (Y(0, -34), Y(-82, 4), 1.9), (Y(140, 24), Y(120, 82), 1.95), z=-.65),
         54: P(394, -321, -11, -1.26, (Y(2, -36), Y(-80, 2), 1.85), (Y(142, 20), Y(122, 78), 1.9), z=-.6)},
@@ -609,8 +658,9 @@ def r():
     """Ring of Steel: wound up tight, a low sweep round on one hand's height, rising without a break into a slanted wheel in the air,
     and dead still in a wide split."""
     return Dance("r", 72, {
-        5: P(-70, 44, -8, -1.3, (Y(-122, 4), Y(178, 8), 1.8), (Y(-30, 2), Y(-100, 22), 1.7), z=.1),
-        9: P(-96, 52, -12, -1.5, (Y(-126, 10), Y(174, 12), 1.8), (Y(-34, 4), Y(-106, 22), 1.7), z=.1),
+        5: P(-70, 44, -8, -1.3, (Y(-122, 4), Y(178, 8), 1.8), (Y(-34, 6), fold(130, "Y", 40, -60), 1.55), z=.1),
+        9: P(-96, 52, -12, -1.5, (Y(-126, 10), Y(174, 12), 1.8), (Y(-30, 6), Y(-60, 40), 1.7), z=.1),
+        7: {**P(-84, 48, -10, -1.42, (Y(-125, 8), Y(176, 11), 1.8), (Y(-36, 8), fold(130, "Y", 40, -60), 1.55), z=.1)},
         12: P(30, 40, 4, -1.5, (Y(-90, -14), Y(-146, -8), 2.0), (Y(90, -10), Y(34, -4), 2.0)),
         16: P(215, 36, 10, -1.45, (Y(-90, -10), Y(-146, -4), 2.0), (Y(90, -6), Y(34, 0), 2.0)),
         19: P(345, 30, 20, -.9, (Y(-90, 4), Y(-146, 8), 2.0), (Y(90, 0), Y(34, 4), 2.0), gaze=.2, mid=.3),
@@ -618,8 +668,8 @@ def r():
         26: P(640, 44, 40, .9, (T(-88, 10), T(-144, 8), 2.0), (T(88, -6), T(36, -6), 2.0), mid=1, gaze=0),
         30: P(790, 36, 26, .5, (T(-88, 10), T(-144, 10), 2.0), (T(88, -4), T(40, 20), 2.0), mid=1, gaze=0),
         34: P(742, 24, 8, -1.1, (Y(-40, 6), Y(-30, 64), 1.8), (Y(40, 4), Y(30, 66), 1.8)),
-        38: P(722, 10, 2, -.75, (Y(34, 24), Y(80, 62), 1.45), (Y(-34, 16), Y(-80, 62), 1.65), nod=8),
-        50: P(720, 8, 2, -.68, (Y(34, 22), Y(78, 64), 1.45), (Y(-34, 14), Y(-78, 64), 1.65), nod=6)},
+        38: meet(P(722, 10, 2, -.75, (Y(26, 24), Y(90, 0), 1.6), (Y(-26, 20), Y(-90, 0), 1.6), nod=8), 1.3, 1.75),
+        50: meet(P(720, 8, 2, -.68, (Y(26, 22), Y(90, 0), 1.6), (Y(-26, 18), Y(-90, 0), 1.6), nod=6), 1.35, 1.7)},
         {"R": [(6, 1.3, .9, 0, -60), (10, "stay"), (13, (1.9, -1.5, .4)), (18, (2.0, -1.7, .4)), (23, (1.2, -2.5, -.9)), (29, (1.3, -2.5, -.8)), (34, 1.25, .35, 0, -40)],
          "L": [(5, -1.0, -1.0, 0, 0), (11, -.9, -.9, 0, 60), (18, (-.9, -2.4, .3)), (23, (-1.0, -2.6, .6)), (29, (-1.2, -2.5, .8)), (34, -1.1, -.7, 0, 20)]},
         hits=(22,), trail_on=11, trail_off=38, windup=8, recover=54)
@@ -660,7 +710,7 @@ def x():
     """Sixteen Stars: a cross in front of him, chest to the sky and both daggers thrown up and caught, down on one hand like a cat. In
     with left, right and the cross; round low, round in the air; up over everybody, hanging laid out, and the cross driven down."""
     def hang(y, lean=424):
-        return P(720, lean, 0, y, (T(-104, 32), T(-158, 16), 2.0), (T(104, 32), T(158, 16), 2.0), mid=1, gaze=.5, z=-.6)
+        return P(720, lean, 0, y, (T(-104, 32), fold(112, "W", 0, -85), 2.0), (T(104, 32), fold(112, "W", 0, -85), 2.0), mid=1, gaze=.5, z=-.6)
     return Dance("x", 196, {
         9: P(-8, 40, 0, -1.3, (Y(52, 2), Y(-14, 36), 1.85), (Y(-52, 14), Y(14, 46), 1.85), z=.1),
         14: P(-8, 44, 0, -1.4, (Y(56, 2), Y(-12, 36), 1.85), (Y(-56, 14), Y(12, 46), 1.85), z=.1),
@@ -668,15 +718,15 @@ def x():
         22: P(-4, -24, 0, -.3, (Y(-88, 34), Y(-88, 88), 2.0), (Y(88, 34), Y(88, 88), 2.0), z=.1, nod=-14),
         34: P(-4, -22, 0, -.35, (Y(-96, 20), Y(-130, 78), 2.0), (Y(96, 20), Y(130, 78), 2.0), z=.1, nod=-14),
         38: P(-10, -4, -2, -.7, (Y(-104, 2), Y(-160, 20), 1.95), (Y(100, 2), Y(158, 20), 1.95), z=.1),
-        46: P(50, 60, 12, -1.65, (Y(-130, 42), Y(-146, 100), 2.0), (Y(34, -46), Y(96, -16), 1.85), z=.05),
-        52: P(54, 62, 13, -1.72, (Y(-118, 46), Y(-178, 36), 2.0), (Y(30, -46), Y(92, -16), 1.85), z=.15),
+        46: P(50, 60, 12, -1.65, (Y(-116, 42), fold(122, "W", 0, -85), 2.0), (Y(34, -46), Y(96, -16), 1.85), z=.05),
+        52: P(54, 62, 13, -1.72, (Y(-112, 46), fold(122, "W", 0, -85), 2.0), (Y(30, -46), Y(92, -16), 1.85), z=.15),
         57: P(-4, 34, 0, -.9, (Y(-106, 10), Y(-164, 18), 1.95), (W(0, 10), W(54, 24), 2.0), z=-.4),
         59: P(-40, 28, -12, -.95, (Y(-90, 24), Y(-146, 30), 1.95), (W(-44, 24), W(6, 46), 2.0), z=-.45),
         63: P(4, 38, 0, -1.1, (W(0, 6), W(-54, 26), 2.0), (Y(100, 20), Y(156, 26), 1.95), z=-.5),
         65: P(30, 36, 8, -1.1, (W(34, 4), W(-18, 38), 2.0), (Y(84, 30), Y(140, 36), 1.95), z=-.5),
         67: P(-14, 42, -2, -1.05, (W(-46, 34), W(-58, 86), 2.0), (W(46, 38), W(58, 90), 2.0), z=-.5),
-        70: P(0, 48, 0, -1.15, (W(2, 40), W(62, 26), 2.0), (W(-2, 40), W(-62, 26), 2.0), z=-.75),
-        72: P(0, 50, 0, -1.3, (W(6, 36), W(70, 24), 2.0), (W(-6, 36), W(-70, 24), 2.0), z=-.8),
+        70: meet(P(0, 48, 0, -1.15, *arms(16, 41), z=-.75), 1.3, 3.6),
+        72: meet(P(0, 50, 0, -1.3, *arms(28, 32), z=-.8), .55, 3.6),
         76: P(-40, 40, -6, -1.3, (Y(-98, 16), Y(-156, 22), 2.0), (Y(70, 0), Y(128, 10), 1.95), z=-.6),
         80: P(-78, 46, -8, -1.45, (Y(-100, -4), Y(-156, 2), 2.0), (Y(84, -8), Y(28, -2), 2.0), z=-.4),
         85: P(110, 40, 6, -1.45, (Y(-90, -12), Y(-146, -6), 2.0), (Y(90, -10), Y(34, -4), 2.0), z=-.4),
@@ -687,15 +737,15 @@ def x():
         109: P(770, 46, 20, -1.3, (W(60, -34), W(4, -40), 1.9), (Y(114, 38), Y(174, 32), 1.95), z=-.5),
         115: P(752, 64, 8, -1.75, (Y(-118, 14), Y(-178, 16), 1.85), (Y(114, 24), Y(174, 24), 1.9), z=-.3),
         119: P(716, 10, -4, .6, (Y(-30, 74), Y(-150, 50), 2.0), (Y(110, -40), Y(168, -10), 1.8), z=-.4, mid=.7, gaze=.5),
-        122: P(720, 100, 0, 2.2, (T(-46, -24), T(-120, -10), 1.4), (T(46, -24), T(120, -10), 1.4), z=-.5, mid=1, gaze=0),
-        126: P(720, 270, 0, 2.9, (T(-46, -24), T(-120, -10), 1.4), (T(46, -24), T(120, -10), 1.4), z=-.5, mid=1, gaze=0),
+        122: P(720, 100, 0, 2.2, (T(-46, -24), fold(128, "B", -120, 30), 1.4), (T(46, -24), fold(128, "B", 120, 30), 1.4), z=-.5, mid=1, gaze=0),
+        126: P(720, 270, 0, 2.9, (T(-46, -24), fold(128, "B", -120, 30), 1.4), (T(46, -24), fold(128, "B", 120, 30), 1.4), z=-.5, mid=1, gaze=0),
         130: hang(2.9, 414), 134: hang(2.3),
-        136: P(720, 420, 0, .6, (W(-16, 50), W(8, -20), 2.0), (W(16, 50), W(-8, -20), 2.0), z=-.7, mid=.6),
-        138: P(720, 417, 0, -1.15, (W(2, 34), W(62, 26), 2.0), (W(-2, 34), W(-62, 26), 2.0), z=-.9),
-        141: P(722, 421, 0, -1.5, (W(6, 30), W(70, 24), 2.0), (W(-6, 30), W(-70, 24), 2.0), z=-.95),
-        145: P(744, 420, 12, -1.6, (W(-44, 14), W(-58, 74), 2.0), (W(56, -24), W(72, 36), 1.95), z=-.9),
-        150: P(752, 422, 16, -1.66, (Y(-116, 46), Y(-176, 36), 2.0), (W(80, -44), W(140, -14), 1.9), z=-.85),
-        170: P(750, 419, 15, -1.56, (Y(-128, 38), Y(-144, 94), 1.95), (W(78, -42), W(138, -12), 1.85), z=-.8),
+        136: P(720, 420, 0, .6, (W(-4, 66), fold(104, "W", 0, -60), 2.0), (W(4, 66), fold(104, "W", 0, -60), 2.0), z=-.7, mid=.6),
+        138: meet(P(720, 417, 0, -1.15, *arms(16, 25), z=-.9), -1.5, 3.8),
+        141: P(722, 421, 0, -1.5, (W(-30, 22), fold(104, "W", -90, -60), 2.0), (W(34, 10), fold(104, "W", 90, -50), 2.0), z=-.95),
+        145: P(738, 420, 10, -1.6, (W(-62, 34), fold(108, "W", -60, -80), 2.0), (W(60, -14), fold(104, "W", 60, -40), 1.95), z=-.9),
+        150: P(752, 422, 16, -1.66, (Y(-116, 46), fold(112, "W", 0, -80), 2.0), (W(66, -36), fold(104, "W", 0, -10), 1.9), z=-.85),
+        170: P(750, 419, 15, -1.56, (Y(-118, 38), fold(112, "W", 0, -80), 1.95), (W(64, -34), fold(104, "W", 0, -8), 1.85), z=-.8),
         182: P(704, 380, 0, -.85, (Y(-88, -6), Y(-146, 20), 1.7), (Y(60, -26), Y(118, 10), 1.65), z=-.1)},
         {"R": [(7, 1.25, .9, 0, -50), (53, "stay"), (62, 1.2, -1.3, 0, -20), (76, "stay"), (83, (1.9, -1.6, .4)), (89, 1.7, .6, 0, -40), (94, "stay"), (98, (1.0, -2.5, -1.0)), (102, (1.3, -2.5, -1.1)), (106, (2.1, -2.1, .2)), (110, 1.8, .7, 0, -45), (117, "stay"),
                  (120, (.6, -2.9, -.4)), (123, TUCK[0]), (127, TUCK[0]), (131, (.9, -2.0, -1.0)), (135, (1.0, -1.9, 1.4)), (138, 1.3, -1.5, 0, -16), (144, "stay"), (150, 1.9, .5, 0, -50)],
@@ -716,10 +766,10 @@ def clips():
 def crossing(p):
     """Where the two blades come closest to each other, and how close."""
     best = (9, None)
-    for i in np.linspace(.45, TIP, 22):
-        a = np.array(p["RW"].point((0, 0, -i)))
-        for j in np.linspace(.45, TIP, 22):
-            b = np.array(p["LW"].point((0, 0, -j)))
+    for i in np.linspace(.5, TIP, 30):
+        a = np.array(p["RW"].point((0, belly(i), -i)))
+        for j in np.linspace(.5, TIP, 30):
+            b = np.array(p["LW"].point((0, -belly(j), -j)))
             d = np.linalg.norm(a - b)
             if d < best[0]:
                 best = (d, (a + b) / 2)
@@ -730,11 +780,12 @@ def deep(p):
     """How far the blades are inside his own body."""
     out = []
     for s in "RL":
-        for i in np.linspace(.3, TIP, 10):
-            at = p[s + "W"].point((0, 0, -i))
-            for name in ("Torso", "Head", "RL", "LL"):
+        for i in np.linspace(.6, TIP, 12):
+            at = p[s + "W"].point((0, belly(i) * (1 if s == "R" else -1), -i))
+            # the fist sits in the middle of a square arm: a folded blade is free of its own arm a little way past the guard
+            for name in ("Torso", "Head", "RL", "LL", "LA" if s == "R" else "RA") + (("RA" if s == "R" else "LA",) if i > .8 else ()):
                 q = p[name].inv().point(at)
-                d = min(h / 2 - abs(c) for h, c in zip(B.SIZES[name], q))
+                d = min(h / 2 - abs(c) for h, c in zip(B.SIZES.get(name, (1, 2, 1)), q))
                 if d > .12:
                     out.append((s, name, round(d, 1)))
     return max(out, key=lambda o: o[2]) if out else None
@@ -750,9 +801,11 @@ def check(only=None):
         line = []
         for s in "RL":
             b = c.bend[s]
-            out = [f for f in range(len(fr)) if not LOW - 12 <= b[f] <= HIGH + 12]
+            g = c.num[s + "g"]
+            back = [f for f in range(len(fr)) if g[f] > .98]
+            out = [f for f in range(len(fr)) if g[f] < .02 and b[f] > WRIST + 15]
             turn = [R.quat_angle((a[s + "A"].inv() * a[s + "W"]).quat(), (q[s + "A"].inv() * q[s + "W"]).quat()) for a, q in zip(fr, fr[1:])]
-            line.append(f"{s} bend {b.min():.0f}-{b.max():.0f} off at {out[:1] + out[-1:]} ({len(out)}) in hand {sum(turn):.0f} most {max(turn):.0f}@{int(np.argmax(turn))}")
+            line.append(f"{s} forward {b[g < .02].min():.0f}-{min(WRIST, b[g < .02].max()):.0f} back f{back[:1] + back[-1:]} {b[back].min() if back else 0:.0f}-{b[back].max() if back else 0:.0f} off at {out[:1] + out[-1:]} ({len(out)}) in hand {sum(turn):.0f} most {max(turn):.0f}@{int(np.argmax(turn))}")
         ys = [p["Torso"].p[1] for p in fr]
         floor = [(f, round(low(p), 1)) for f, p in enumerate(fr) if low(p) < -3.25]
         inside = {}
@@ -771,7 +824,7 @@ def check(only=None):
         for h in c.hits:
             p = fr[h]
             near, at = crossing(p)
-            tips = [tuple(np.round(p[s + "W"].point((0, 0, -TIP)), 1).tolist()) for s in "RL"]
+            tips = [tuple(np.round(p[s + "W"].point((0, -.43 if s == "R" else .43, -TIP)), 1).tolist()) for s in "RL"]
             fist = [np.linalg.norm(np.array(fr[h][s + "W"].p) - np.array(fr[h - 2][s + "W"].p)) / 2 for s in "RL"]
             print(f"      hit f{h} tips R {tips[0]} L {tips[1]} blades {near:.2f} apart at {np.round(at, 1).tolist()} fists {fist[0]:.1f} {fist[1]:.1f} a frame"
                   f" bend {c.bend['R'][h]:.0f} {c.bend['L'][h]:.0f}")
