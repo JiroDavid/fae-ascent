@@ -19,6 +19,8 @@ return Borrow.kit({
 	from = "undra",
 	kit = require("./undra"),
 	weapon = "spear",
+	-- the umbrella throws water, a spear does not
+	drop = { "bolt" },
 	moves = {
 		m1_1 = {
 			multiplier = 2.7,
@@ -135,11 +137,9 @@ return Borrow.kit({
 			finisher = true,
 			range = 16,
 			shape = { kind = "line", back = 0, front = 16, halfWidth = 4 },
-			bolt = { look = "water", reach = 52, speed = 95, splash = 9 },
 			burden = 0.3,
 			react = "heavy",
 			legs = "clip",
-			-- one hit only: every hit of a move with a bolt would send one
 			hit = 0.867,
 			open = 1.25,
 			cancel = 1.2,
@@ -170,7 +170,6 @@ return Borrow.kit({
 			cooldown = 0.56,
 			range = 12,
 			shape = { kind = "arc" },
-			bolt = { look = "water", reach = 52, speed = 95, splash = 5 },
 			burden = 0.85,
 			react = "light",
 			legs = "clip",

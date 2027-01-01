@@ -28,6 +28,8 @@ export type Spec = {
 	weapon: string,
 	-- only this race fights with it as a kit, left out for a shared weapon
 	race: string?,
+	-- fields the weapon does not take over, besides those of the race
+	drop: { string }?,
 	moves: { [string]: any },
 }
 
@@ -41,6 +43,9 @@ function Borrow.kit(spec: Spec): any
 	for id, move in source.moves do
 		local own = table.clone(move)
 		for _, field in THEIRS do
+			own[field] = nil
+		end
+		for _, field in spec.drop or {} do
 			own[field] = nil
 		end
 		local timeline = {}
