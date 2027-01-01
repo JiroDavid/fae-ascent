@@ -30,7 +30,7 @@ local rad = math.rad
 local v3 = Vector3.new
 
 -- studs from the fist along the shaft: the ferrule and the middle of the canopy
-local TIP, HEAD = 5.4, 3.6
+local TIP, HEAD = 5.6, 3.6
 -- longest anything is seen that is not a field
 local GONE = SlashFx.MOST
 
@@ -756,17 +756,13 @@ function undra.crest(c: Context)
 	end
 end
 
--- Breaker: down the longest lunge into the ground, the canopy thrown open ahead, a second pump of water after it
+-- Breaker: the closed umbrella comes down the longest lunge into the ground
 function undra.breaker(c: Context)
 	sweep(c, 26, 35, 32, 3.6, GONE)
 	local tip = along(c, 33, 32, TIP)
 	local foot = v3(tip.X, c.floor.Y, tip.Z)
 	SlashFx.crack(foot, 6, look(c))
 	SlashFx.speedLines(tip, c.cf.LookVector, look(c))
-	disc(c, 33, 32, 5, 0.26)
-	cue(c, 32, 48, function()
-		disc(c, 48, 32, 3.6, 0.2)
-	end)
 	if wetted(c) then
 		local at = ground(c, foot)
 		splash(c, at, 6 * (1 + c.reach), 5, c.cf.LookVector * 0.6)

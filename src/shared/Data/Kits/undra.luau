@@ -48,31 +48,8 @@ return {
 			},
 		},
 		undra_m1_2 = {
-			name = "Backwash",
-			clip = "m1_2",
-			hit = 0.267,
-			open = 0.583,
-			cancel = 0.500,
-			duration = 0.900,
-			multiplier = 1.78,
-			cooldown = 0.583,
-			range = 13,
-			shape = { kind = "arc" },
-			burden = 0.5,
-			legs = "walk",
-			react = "light",
-			element = "water",
-
-			timeline = {
-				{ at = 0.03, fx = "flow" },
-				{ at = 0.183, pitch = 1.05, sound = "whoosh", trail = true },
-				{ at = "hit1", fx = "backwash", push = 9, shake = 0.24, stop = 0.05, punch = { 0, -1, 0.5 } },
-				{ at = 0.367, offset = 0.05, trail = false },
-			},
-		},
-		undra_m1_3 = {
 			name = "Heel",
-			clip = "m1_3",
+			clip = "m1_2",
 			hit = 0.400,
 			open = 0.683,
 			cancel = 0.600,
@@ -88,7 +65,7 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = 0.283, pitch = 0.95, sound = "whoosh", trail = true },
+				{ at = 0.317, pitch = 0.95, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fx = "heel",
@@ -100,7 +77,30 @@ return {
 					volume = 0.35,
 					punch = { -1.2, 0, 0 },
 				},
-				{ at = 0.483, offset = 0.05, trail = false },
+				{ at = 0.467, offset = 0.05, trail = false },
+			},
+		},
+		undra_m1_3 = {
+			name = "Backwash",
+			clip = "m1_3",
+			hit = 0.267,
+			open = 0.583,
+			cancel = 0.500,
+			duration = 0.900,
+			multiplier = 1.78,
+			cooldown = 0.583,
+			range = 13,
+			shape = { kind = "arc" },
+			burden = 0.5,
+			legs = "walk",
+			react = "light",
+			element = "water",
+
+			timeline = {
+				{ at = 0.03, fx = "flow" },
+				{ at = 0.15, pitch = 1.05, sound = "whoosh", trail = true },
+				{ at = "hit1", fx = "backwash", push = 9, shake = 0.24, stop = 0.05, punch = { 0, -1, 0.5 } },
+				{ at = 0.35, offset = 0.05, trail = false },
 			},
 		},
 		undra_m1_4 = {
@@ -122,7 +122,7 @@ return {
 
 			timeline = {
 				{ at = 0.03, fx = "flow" },
-				{ at = 0.15, pitch = 1.1, sound = "whoosh", trail = true },
+				{ at = 0.117, pitch = 1.1, sound = "whoosh", trail = true },
 				{ at = "hit1", fx = "eddy", push = 8, shake = 0.2, stop = 0.03 },
 				{ at = "hit2", offset = -0.08, pitch = 1.3, sound = "whoosh" },
 				{ at = "hit2", fx = "eddy", shake = 0.3, stop = 0.06, punch = { 0.3, 1.2, -0.8 } },
@@ -151,7 +151,7 @@ return {
 			timeline = {
 				{ at = 0.03, fx = "flow" },
 				{ at = 0.3, fx = "crest", pitch = 1.2, sound = "whoosh", volume = 0.4 },
-				{ at = 0.433, pitch = 0.85, sound = "whoosh", trail = true },
+				{ at = 0.45, pitch = 0.85, sound = "whoosh", trail = true },
 				-- a bolt touches nobody at the moment it leaves, so the stop is told to happen anyway
 				{
 					at = "hit1",
@@ -165,7 +165,7 @@ return {
 					sound = "impact",
 					stop = 0.12,
 				},
-				{ at = 0.617, offset = 0.06, trail = false },
+				{ at = 0.65, offset = 0.06, trail = false },
 			},
 		},
 		undra_q = {
@@ -195,7 +195,7 @@ return {
 			timeline = {
 				{ at = 0.03, fx = "flow" },
 				{ at = 0.233, fx = "scoop", pitch = 0.8, sound = "whoosh", volume = 0.5 },
-				{ at = 0.333, pitch = 1.2, sound = "whoosh", trail = true },
+				{ at = 0.283, pitch = 1.2, sound = "whoosh", trail = true },
 				{
 					at = "hit1",
 					fov = 2,
