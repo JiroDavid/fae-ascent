@@ -194,3 +194,11 @@ Read:
 Video, in `/mnt/e/Roblox Games/anime-refs/2027-01-01/` (YouTube ids): `wk-ThuWZpaE`, `-DtwMYIyZn0`, `U9KztTgoKXI`, `e4eowxKpNlA`, `HErQRdeOBi0`. Ours: `art/out/work/grip-2027-01-01/katana.mp4`.
 
 Gaps: most teaching videos (kendo tenouchi, noto, five-guard demonstrations) returned HTTP 403 and were **not seen**. The seen clips are small or distant, so hand detail on the tsuka comes from text, not footage. Yoko and tsuki were not measured on video; their timings are guesses.
+
+## 9. What the first redraw got wrong (measured against Jiro's oriental sword mocap, 2027-01-01)
+Method and code: `art/combat/r6/races6/katana_two.py` (rows, the edge follows the swing by itself, check, film, export).
+- Two hands only to the contact. After it the left lets go, the sword arm is straight and the body turns on behind it. Glued hands fold both arms and stop the swing short.
+- The free arm goes straight back out of its shoulder, against the blade. Thrown towards the camera it hides the body.
+- Feet 1.7 to 2.1 studs ahead and behind, hips 1.2 to 1.6 down. Every hit has its own height: deep split, tallest reach, deeper split, long thrust, leap.
+- The finished pose is held: cancels at 22, 23, 29, 35, 46 frames (were 17, 19, 24, 30, 42), damage raised by the same share.
+- Seen in Play. Still weak: from behind, the thrust is partly hidden by the body.

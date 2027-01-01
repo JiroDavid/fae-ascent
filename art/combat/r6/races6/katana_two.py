@@ -32,6 +32,8 @@ D.WEAPONS["katana"][2] = ((.1, .3, 1.4), (0, -.2, -4.4), OLD.EDGE_WHITE)
 SCABBARD = OLD.SCABBARD
 SAYA = fist("left", OLD.MOUTH_WAY, (0, -0.3, 0.95), (0, -1, 0), OLD.MOUTH_SLIDE)
 BACK = ("way", 150, -38)       # the free arm thrown back, the line against the blade
+SIDE = ("way", 88, -34)        # on the way there and back, clear of the chest
+REAR = ("way", 182, -6)       # straight back out of the shoulder, against a blade that went round to his left
 FRONT = ("way", -12, -8)       # in front of the chest, on its way to the handle
 # r u f: the fist. az el: the blade. yaw lean side: the torso. x y z: the hips
 NUM = ("r", "u", "f", "az", "el", "yaw", "lean", "side", "x", "y", "z", "nod")
@@ -96,6 +98,11 @@ class Cut(Flow):
             v = self.values(f)
             self.key(f, "linear", hips=(v["x"], v["y"], v["z"], -v["lean"], v["yaw"], v["side"]), head=(v["nod"], 0, 0),
                      gaze=1, ride=0)
+        if after:
+            # the feet stand where the clip before left them
+            after[0].frames()
+            was = after[0].sample(after[1])
+            self.key(0, right_foot=was["right_foot"], left_foot=was["left_foot"])
         for i, h in enumerate(hits):
             self.mark(f"hit{i + 1}", h)
 
@@ -243,104 +250,105 @@ def idle():
 
 
 def m1_1():
-    """Kesa: over the right shoulder and down across him to the left hip."""
-    c = Cut("m1_1", 34, {
-        3: dict(r=.75, u=.55, f=1.1, az=-70, el=68, yaw=-16, lean=1, y=-.3),
-        6: dict(r=1.0, u=.95, f=.85, az=-142, el=52, yaw=-40, lean=-3, side=-3, y=-.38, z=.1),
-        7: dict(r=1.0, u=.95, f=.9, az=-138, el=48, yaw=-38),
-        8: dict(r=.8, u=.65, f=1.2, az=-88, el=40, yaw=-24),
-        10: dict(r=.25, u=.15, f=1.4, az=-12, el=4, yaw=8, lean=14, side=2, y=-.75, z=-.3, nod=4),
-        12: dict(r=.05, u=-.25, f=1.15, az=38, el=-16, yaw=34, lean=19, side=5, y=-.95, z=-.42),
-        14: dict(r=0, u=-.3, f=1.05, az=50, el=-20, yaw=42, lean=20, side=6, y=-1.0, z=-.45, nod=6),
-        22: dict(r=0, u=-.28, f=1.05, az=52, el=-19, yaw=44, lean=18, y=-.95, z=-.42, nod=5)},
-        [(0, 1), (4, 0), (9, 1)], [(0, FRONT)], hits=(10,))
+    """Kesa: over the right shoulder and down across him. Both hands to the contact, then the left lets go and the body
+    turns on behind a straight arm."""
+    c = Cut("m1_1", 42, {
+        3: dict(r=.75, u=.6, f=1.1, az=-70, el=68, yaw=-22, lean=0, y=-.25),
+        6: dict(r=1.05, u=1.05, f=.8, az=-142, el=50, yaw=-50, lean=-6, side=-4, y=-.3, z=.2, nod=-3),
+        7: dict(r=1.05, u=1.05, f=.85, az=-138, el=46, yaw=-48),
+        8: dict(r=.85, u=.75, f=1.2, az=-90, el=38, yaw=-30),
+        10: dict(r=.35, u=.15, f=1.5, az=-12, el=4, yaw=10, lean=15, side=2, y=-.9, z=-.4, nod=4),
+        12: dict(r=.7, u=-.25, f=1.6, az=12, el=-12, yaw=52, lean=20, side=5, y=-1.15, z=-.55),
+        14: dict(r=.95, u=-.3, f=1.75, az=24, el=-15, yaw=76, lean=21, side=7, y=-1.25, z=-.6, nod=6),
+        27: dict(r=.98, u=-.24, f=1.78, az=30, el=-12, yaw=82, lean=19, side=7, y=-1.18, z=-.58, nod=5)},
+        [(0, 1), (4, 0), (9, 1), (12, 0), (34, 1)], [(0, FRONT), (5, SIDE), (11, REAR), (27, SIDE), (33, FRONT)], hits=(10,))
     c.travel(5, 11, 2.2)
-    step(c, ("right", 5, 10, (.6, -1.6, 0, 0), .35), ("left", 22, 30, (*FEET["left_foot"][:2], 0, 16), .15),
-         ("right", 24, 33, (*FEET["right_foot"][:2], 0, -4), .2))
-    return marks(c, trail_on=8, trail_off=15, recover=22)
+    step(c, ("right", 4, 10, (.7, -1.95, 0, 4), .4), ("left", 9, 14, (-.75, 1.75, 0, 50), .1),
+         ("left", 29, 36, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 32, 40, (*FEET["right_foot"][:2], 0, -4), .25))
+    return marks(c, trail_on=8, trail_off=16, recover=27)
 
 
 def m1_2():
-    """Gyaku kesa: back up the line it came down, and he stands up into it."""
-    c = Cut("m1_2", 38, {
-        4: dict(r=-.05, u=-.4, f=.95, az=66, el=-22, yaw=56, lean=23, side=6, y=-1.15, z=-.4, nod=8),
-        6: dict(r=0, u=-.4, f=1.0, az=72, el=-24, yaw=54, lean=22, y=-1.18),
-        11: dict(r=.4, u=.25, f=1.45, az=14, el=6, yaw=4, lean=6, side=0, y=-.55, z=-.4, nod=0),
-        13: dict(r=1.1, u=.95, f=1.1, az=-46, el=34, yaw=-34, lean=-3, side=-4, y=-.25),
-        16: dict(r=1.25, u=1.1, f=1.0, az=-66, el=42, yaw=-48, lean=-6, side=-6, y=-.15, z=-.4, nod=-5),
-        25: dict(r=1.25, u=1.1, f=1.0, az=-70, el=44, yaw=-51, lean=-7, y=-.18, z=-.38)},
-        [(0, 1), (11, 0), (30, 1)], [(0, FRONT), (11, BACK), (26, FRONT)], after=(m1_1(), 17), hits=(11,))
-    c.key(0, right_foot=(.6, -1.6, 0, 0), left_foot=(-.62, 1.9, 0, 30))
-    c.travel(4, 12, 1.9)
-    step(c, ("left", 4, 11, (-.6, -1.2, 0, 6), .35), ("right", 9, 15, (.75, .75, .1, -35), .15),
-         ("left", 25, 32, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 29, 37, (*FEET["right_foot"][:2], 0, -4), .25))
-    return marks(c, trail_on=9, trail_off=15, recover=25)
+    """Gyaku kesa: back up the line it came down. From the lowest he goes to his tallest, one line from the toe to the tip."""
+    c = Cut("m1_2", 44, {
+        4: dict(r=.35, u=-.45, f=1.3, az=52, el=-20, yaw=78, lean=25, side=7, y=-1.35, z=-.5, nod=8),
+        6: dict(r=.25, u=-.42, f=1.3, az=58, el=-22, yaw=70, lean=24, side=6, y=-1.38, z=-.5),
+        11: dict(r=.45, u=.25, f=1.5, az=14, el=6, yaw=4, lean=6, side=0, y=-.6, z=-.45, nod=0),
+        13: dict(r=1.6, u=1.1, f=1.45, az=-38, el=36, yaw=-40, lean=-6, side=-6, y=-.12),
+        16: dict(r=2.05, u=1.55, f=1.25, az=-54, el=50, yaw=-62, lean=-11, side=-9, y=.05, z=-.4, nod=-8),
+        29: dict(r=2.05, u=1.6, f=1.2, az=-59, el=53, yaw=-67, lean=-12, side=-9, y=.02, z=-.38, nod=-7)},
+        [(0, 0), (6, 1), (12, 0), (36, 1)], [(0, REAR), (1, SIDE), (12, BACK), (31, FRONT)], after=(m1_1(), 22), hits=(11,))
+    c.travel(4, 12, 2.0)
+    step(c, ("left", 4, 11, (-.55, -1.35, 0, 4), .4), ("right", 9, 15, (.8, 1.05, .2, -40), .15),
+         ("left", 31, 38, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 34, 42, (*FEET["right_foot"][:2], 0, -4), .25))
+    return marks(c, trail_on=9, trail_off=16, recover=29)
 
 
 def m1_3():
-    """Yoko: from the high right the hands fall to his side, and the blade goes level through everything at the belt."""
-    c = Cut("m1_3", 50, {
-        5: dict(r=1.3, u=.5, f=.85, az=-96, el=30, yaw=-66, lean=4, side=-4, y=-.6, z=-.2, nod=2),
-        9: dict(r=1.15, u=-.05, f=.95, az=-86, el=6, yaw=-84, lean=12, side=-3, y=-1.1, z=-.1, nod=5),
-        11: dict(r=1.1, u=-.1, f=1.05, az=-82, el=2, yaw=-78, lean=13, y=-1.15),
-        13: dict(r=.8, u=-.05, f=1.3, az=-50, el=1, yaw=-40),
-        15: dict(r=.25, u=0, f=1.4, az=-16, el=1, yaw=2, lean=13, side=0, y=-1.2, z=-.45),
-        18: dict(r=-.05, u=-.05, f=1.1, az=46, el=0, yaw=62, lean=14, side=4, y=-1.22, z=-.5),
-        21: dict(r=-.1, u=-.05, f=1.0, az=58, el=-1, yaw=74, lean=15, side=5, y=-1.24),
-        32: dict(r=-.1, u=-.05, f=1.0, az=60, el=-3, yaw=77, lean=14, y=-1.18, z=-.48, nod=4)},
-        [(0, 0), (13, 1)], [(0, BACK), (4, FRONT)], after=(m1_2(), 19), hits=(15,))
-    c.key(0, right_foot=(.75, .75, .1, -35), left_foot=(-.6, -1.2, 0, 6))
-    c.travel(7, 16, 2.6)
-    step(c, ("right", 5, 15, (.95, -1.5, 0, 12), .45), ("left", 11, 18, (-1.0, 1.35, 0, 62), .15),
-         ("left", 33, 42, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 38, 48, (*FEET["right_foot"][:2], 0, -4), .25))
-    return marks(c, trail_on=12, trail_off=20, recover=32)
+    """Yoko: he falls out of the reach into a deep split, and the blade goes level all the way round him."""
+    c = Cut("m1_3", 58, {
+        5: dict(r=1.7, u=.7, f=1.0, az=-88, el=30, yaw=-82, lean=2, side=-5, y=-.55, z=-.1, nod=0),
+        9: dict(r=1.35, u=-.05, f=1.0, az=-82, el=6, yaw=-100, lean=13, side=-4, y=-1.25, z=.05, nod=5),
+        11: dict(r=1.25, u=-.08, f=1.1, az=-78, el=2, yaw=-94, lean=14, y=-1.3, z=.05),
+        13: dict(r=.85, u=-.05, f=1.4, az=-46, el=1, yaw=-46),
+        15: dict(r=.45, u=0, f=1.5, az=-16, el=1, yaw=4, lean=13, side=0, y=-1.35, z=-.5),
+        17: dict(r=.9, u=.05, f=1.7, az=8, el=2, yaw=58, lean=13, side=4, y=-1.4, z=-.55),
+        20: dict(r=1.1, u=.1, f=1.75, az=22, el=4, yaw=96, lean=12, side=7, y=-1.42, z=-.6, nod=2),
+        36: dict(r=1.12, u=.14, f=1.76, az=28, el=6, yaw=102, lean=10, side=7, y=-1.36, z=-.58, nod=2)},
+        [(0, 0), (13, 1), (16, 0), (48, 1)], [(0, BACK), (4, FRONT), (9, SIDE), (15, REAR), (38, SIDE), (44, FRONT)], after=(m1_2(), 23),
+        hits=(15,))
+    c.travel(7, 16, 2.8)
+    step(c, ("right", 5, 15, (1.0, -1.95, 0, 14), .55), ("left", 10, 18, (-1.05, 1.9, 0, 72), .15),
+         ("left", 38, 47, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 43, 54, (*FEET["right_foot"][:2], 0, -4), .25))
+    return marks(c, trail_on=12, trail_off=22, recover=36)
 
 
 def m1_4():
-    """Kiri-age and tsuki: a short cut back up across him, the hilt is drawn to the hip, one still moment, and the point."""
-    c = Cut("m1_4", 56, {
-        4: dict(r=-.1, u=-.35, f=.95, az=70, el=-16, yaw=70, lean=18, y=-1.25),
-        6: dict(r=0, u=-.3, f=1.05, az=70, el=-15, yaw=64, lean=18, y=-1.22),
-        10: dict(r=.35, u=.15, f=1.4, az=10, el=8, yaw=14, lean=8, side=0, y=-.8, z=-.3),
-        12: dict(r=.7, u=.45, f=1.15, az=-32, el=24, yaw=-14, lean=2, y=-.6),
-        17: dict(r=.95, u=-.15, f=.7, az=10, el=4, yaw=-40, lean=8, side=-3, y=-.95, z=.15),
-        20: dict(r=.98, u=-.18, f=.62, az=12, el=3, yaw=-43, lean=10, y=-1.02, z=.2),
-        23: dict(r=.55, u=.3, f=1.72, az=-34, el=1, yaw=14, lean=20, side=2, y=-1.1, z=-.75, nod=4),
-        26: dict(r=.5, u=.3, f=1.76, az=-37, el=1, yaw=17, lean=23, y=-1.16, z=-.85),
-        40: dict(r=.5, u=.28, f=1.68, az=-37, el=0, yaw=16, lean=21, y=-1.12, z=-.8, nod=5)},
-        [(0, 1)], after=(m1_3(), 24), hits=(10, 23))
-    c.key(0, right_foot=(.95, -1.5, 0, 12), left_foot=(-1.0, 1.35, 0, 62))
-    c.travel(3, 11, 2.2)
-    c.travel(20, 25, 3.2)
-    step(c, ("left", 3, 10, (-.75, .9, 0, 40), .2), ("right", 11, 16, (.7, -.3, 0, -10), .2),
-         ("right", 19, 23, (.55, -2.0, 0, 0), .3), ("left", 42, 50, (*FEET["left_foot"][:2], 0, 16), .2),
-         ("right", 46, 55, (*FEET["right_foot"][:2], 0, -4), .25))
-    return marks(c, trail_on=7, trail_off=27, recover=40)
+    """A backhand out of the turn, the hilt is caught at the hip, one still moment, and the long low thrust."""
+    c = Cut("m1_4", 64, {
+        4: dict(r=.85, u=-.05, f=1.65, az=42, el=-4, yaw=104, lean=15, side=6, y=-1.45, nod=4),
+        6: dict(r=.75, u=0, f=1.7, az=40, el=-3, yaw=88, lean=14, y=-1.35),
+        10: dict(r=.9, u=.25, f=1.8, az=4, el=5, yaw=10, lean=7, side=0, y=-.75, z=-.35, nod=0),
+        12: dict(r=2.0, u=.55, f=1.5, az=-44, el=14, yaw=-36, lean=-2, side=-4, y=-.45),
+        14: dict(r=2.1, u=.4, f=1.1, az=-50, el=16, yaw=-52, lean=-1, side=-4, y=-.5, z=0),
+        18: dict(r=1.1, u=-.2, f=.62, az=10, el=4, yaw=-58, lean=10, side=-4, y=-1.1, z=.3),
+        20: dict(r=1.1, u=-.22, f=.58, az=14, el=3, yaw=-60, lean=12, y=-1.2, z=.35),
+        23: dict(r=.75, u=.25, f=1.85, az=-30, el=1, yaw=14, lean=24, side=3, y=-1.35, z=-.95, nod=6),
+        26: dict(r=.75, u=.25, f=1.88, az=-33, el=1, yaw=20, lean=28, y=-1.45, z=-1.1, nod=7),
+        44: dict(r=.72, u=.24, f=1.8, az=-33, el=0, yaw=19, lean=26, side=3, y=-1.4, z=-1.05, nod=7)},
+        [(0, 0), (17, 1)], [(0, REAR), (3, SIDE), (13, FRONT)], after=(m1_3(), 29), hits=(10, 23))
+    c.travel(3, 11, 2.0)
+    c.travel(20, 25, 3.4)
+    step(c, ("left", 3, 10, (-.8, .9, 0, 40), .2), ("right", 11, 16, (.75, -.2, 0, -20), .25),
+         ("right", 19, 23, (.55, -2.5, 0, 0), .35), ("left", 21, 25, (-.7, 1.95, 0, 45), .05),
+         ("left", 46, 55, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 51, 62, (*FEET["right_foot"][:2], 0, -4), .25))
+    return marks(c, trail_on=7, trail_off=27, recover=44)
 
 
 def m1_5():
-    """Shomen and chiburi: all the way over his head, a breath, the cut that drops him, and the blade is flicked clean."""
-    c = Cut("m1_5", 74, {
-        7: dict(r=.55, u=.75, f=1.3, az=-28, el=66, yaw=2, lean=2, y=-.5, z=-.3, nod=-2),
-        13: dict(r=.75, u=1.45, f=.8, az=-28, el=128, yaw=-8, lean=-9, y=-.05, z=.15, nod=-8),
-        20: dict(r=.75, u=1.5, f=.75, az=-28, el=142, yaw=-10, lean=-11, y=0, z=.2, nod=-8),
-        24: dict(r=.5, u=.3, f=1.5, az=-38, el=6, yaw=6, lean=22, y=-1.05, z=-.6, nod=6),
-        26: dict(r=.5, u=-.1, f=1.25, az=-40, el=-14, yaw=10, lean=27, y=-1.4, z=-.75, nod=8),
-        43: dict(r=.5, u=-.1, f=1.22, az=-40, el=-12, yaw=11, lean=25, y=-1.34, z=-.7, nod=8),
-        49: dict(r=.85, u=.55, f=1.2, az=-34, el=42, yaw=4, lean=10, y=-.75, z=-.35, nod=0),
-        54: dict(r=1.25, u=-.2, f=.95, az=-72, el=-20, yaw=-8, lean=9, y=-.6, z=-.15, nod=2),
-        61: dict(r=1.25, u=-.22, f=.95, az=-74, el=-21, yaw=-9, lean=8, y=-.5, z=-.1, nod=2)},
-        [(0, 1), (9, 0), (23, 1), (46, 0), (69, 1)], [(0, FRONT), (47, "saya"), (62, FRONT)],
-        after=(m1_4(), 30), hits=(24,))
-    c.key(0, right_foot=(.55, -2.0, 0, 0), left_foot=(-.75, 3.6, 0, 40))
-    c.travel(18, 25, 1.6)
-    step(c, ("left", 3, 11, (-.65, .9, 0, 25), .3), ("right", 18, 24, (.7, -1.75, 0, 0), .6),
-         ("left", 43, 51, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 47, 56, (*FEET["right_foot"][:2], 0, -4), .2))
-    return marks(c, windup=10, trail_on=20, trail_off=30, flick=52, recover=61)
+    """Shomen: he leaves the floor with the blade down his back, hangs, and comes down through it into the deepest split.
+    Then it is flicked clean."""
+    c = Cut("m1_5", 84, {
+        7: dict(r=.55, u=.75, f=1.3, az=-28, el=60, yaw=4, lean=10, y=-1.05, z=-.5, nod=-2),
+        13: dict(r=.8, u=1.55, f=.75, az=-28, el=126, yaw=-10, lean=-12, y=.75, z=.05, nod=-8),
+        19: dict(r=.8, u=1.6, f=.65, az=-28, el=146, yaw=-13, lean=-16, y=1.15, z=.1, nod=-8),
+        21: dict(r=.8, u=1.55, f=.75, az=-29, el=136, yaw=-11, lean=-10, y=.85, z=0),
+        24: dict(r=.55, u=.3, f=1.6, az=-38, el=6, yaw=8, lean=25, y=-1.05, z=-.7, nod=6),
+        26: dict(r=.55, u=-.1, f=1.45, az=-42, el=-13, yaw=12, lean=32, y=-1.6, z=-.9, nod=10),
+        48: dict(r=.55, u=-.1, f=1.42, az=-42, el=-11, yaw=13, lean=29, y=-1.52, z=-.85, nod=9),
+        55: dict(r=.95, u=.6, f=1.3, az=-34, el=44, yaw=2, lean=10, y=-.75, z=-.35, nod=0),
+        60: dict(r=2.0, u=-.5, f=1.2, az=-50, el=-16, yaw=-14, lean=8, y=-.55, z=-.1, nod=2),
+        70: dict(r=2.0, u=-.5, f=1.15, az=-52, el=-17, yaw=-15, lean=7, y=-.45, z=-.05, nod=2)},
+        [(0, 1), (9, 0), (23, 1), (53, 0), (79, 1)], [(0, FRONT), (54, "saya"), (71, FRONT)],
+        after=(m1_4(), 35), hits=(24,))
+    c.travel(10, 25, 2.2)
+    step(c, ("left", 3, 10, (-.65, .6, 0, 20), .25), ("right", 10, 24, (.75, -2.1, 0, 2), 1.5), ("left", 11, 25, (-.8, 1.9, 0, 45), 1.3),
+         ("left", 50, 58, (*FEET["left_foot"][:2], 0, 16), .2), ("right", 54, 64, (*FEET["right_foot"][:2], 0, -4), .2))
+    return marks(c, windup=10, trail_on=21, trail_off=30, flick=58, recover=70)
 
 
 COMBO = {"m1_1": m1_1, "m1_2": m1_2, "m1_3": m1_3, "m1_4": m1_4, "m1_5": m1_5}
-CANCELS = (17, 19, 24, 30, 42)
+CANCELS = (22, 23, 29, 35, 46)
 ALL = {"idle": idle, **COMBO}
 OUT = os.path.join(HERE, "..", "..", "..", "out", "work", "moves-2027-01-01", "katana")
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data", "Clips6Umbral.luau")
