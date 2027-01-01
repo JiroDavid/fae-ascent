@@ -1,7 +1,7 @@
 --!strict
 -- the kit of the umbral race: numbers, keys and timeline. How to fill it in: docs/combat/AUTHORING.md
 -- times come from the marks in art/combat/races/umbral.py; a combo hit opens on the pose the next one winds up from.
--- the block clips (art/combat/r6/races6/night_katana.py) keep the same hit times and lengths
+-- the block clips are art/combat/r6/races6/katana_two.py and katana_skills_new.py
 return {
 	weapon = "katana",
 	-- lower and wider than the plain dagger guard, and both blades stand clear of the body for the camera behind it
@@ -199,11 +199,11 @@ return {
 			stamina = 15,
 			range = 28.636,
 			shape = { kind = "line", back = 4, front = 28, halfWidth = 6 },
-			hit = 0.283,
-			again = { 0.7 },
-			open = 0.9,
-			cancel = 0.8,
-			duration = 1.233,
+			hit = 0.3,
+			again = { 0.8 },
+			open = 1,
+			cancel = 0.9,
+			duration = 1.433,
 			legs = "clip",
 			react = "heavy",
 			dash = 24,
@@ -487,11 +487,11 @@ return {
 			cooldown = 0.4,
 			range = 9,
 			shape = { kind = "sphere" },
-			hit = 0.16,
-			again = { 0.28 },
+			hit = 0.167,
+			again = { 0.3 },
 			open = 0.4,
 			cancel = 0.38,
-			duration = 0.62,
+			duration = 0.667,
 			burden = 0.8,
 			legs = "clip",
 			react = "light",

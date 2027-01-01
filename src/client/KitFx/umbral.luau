@@ -5,7 +5,7 @@
 -- the look: ink, not light. A blow is a brush stroke of ink that lies on the way the dagger really went, with one thin
 -- violet rim that is bright for three frames; then it is wiped off and breaks into slivers. Nothing glows wide.
 -- Where a blade is comes out of the clip of the block body itself, so the frames below are those of
--- art/combat/r6/races6/umbral_combo.py and umbral_skills.py.
+-- art/combat/r6/races6/katana_two.py and katana_skills_new.py.
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -678,7 +678,7 @@ end
 
 function umbral.rush(c: Context)
 	began[c.char] = c.cf
-	ghost(c, c.cf, 11, c.cf.LookVector * 1.5, 0.45, 0.25)
+	ghost(c, c.cf, 12, c.cf.LookVector * 1.5, 0.45, 0.25)
 	roll(c, c.floor, { from = 0.8, to = 4, count = 6, size = 2, life = 0.5, clear = 0.5 })
 	vanish(c, 0.08)
 end
@@ -701,7 +701,7 @@ function umbral.pass(c: Context)
 	local line, length = trailOf(c, now)
 	blow(
 		c,
-		{ side = "right", first = 14.5, hit = 17, last = 20, out = 1.6, slivers = 6 },
+		{ side = "right", first = 15.5, hit = 18, last = 21, out = 1.6, slivers = 6 },
 		{ cf = now * CFrame.new(0, 0.3, 0.5), radius = 5.2, tilt = 6, way = -1 },
 		now
 	)
@@ -748,7 +748,7 @@ function umbral.wound(c: Context)
 	began[c.char] = nil
 	blow(
 		c,
-		{ side = "right", first = 39.5, hit = 42, last = 44, out = 0.7, slivers = 3 },
+		{ side = "right", first = 42, hit = 46, last = 48, out = 0.7, slivers = 3 },
 		{ cf = chest(c) * CFrame.new(0.8, 0, -0.6), radius = 3.6, tilt = 60, way = -1 }
 	)
 	local far = c.move.range * c.reach
@@ -779,7 +779,7 @@ function umbral.wound(c: Context)
 		local at = line * CFrame.new(0, 0.2, length * share) * CFrame.Angles(0, 0, rad(if i == 1 then 35 else -40))
 		crescent(at, 4.6 + far * 0.2, 2.8, -110, 110, 0.16)
 	end
-	Fx.flare(steel(c, "right", 42) * Vector3.new(0, 0, -LONG), PALE, 1.8, 0.1)
+	Fx.flare(steel(c, "right", 48) * Vector3.new(0, 0, -0.6), PALE, 1.8, 0.1)
 end
 
 ---------------------------------------------------------------- E: knife fan
@@ -920,7 +920,7 @@ function umbral.bomb(c: Context)
 			drop()
 			return
 		end
-		ball.CFrame = c.hand() * CFrame.new(0, -0.55, 0)
+		ball.CFrame = c.hand() * CFrame.new(0, 0, 1.2)
 		ball.Size = Vector3.one * math.min(0.4 + passed * 6, 1)
 	end)
 	c.cleanup(drop)
@@ -1194,7 +1194,7 @@ end
 -- in the air: once for every hit of it. The right blade down across, then the left one up out of the same turn
 function umbral.air1(c: Context)
 	local right = c.index == 1
-	local hit = if right then 10 else 17
+	local hit = if right then 10 else 18
 	blow(c, {
 		side = if right then "right" else "left",
 		first = hit - 2.5,
