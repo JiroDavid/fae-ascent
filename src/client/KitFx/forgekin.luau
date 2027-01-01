@@ -443,8 +443,8 @@ end
 
 -- the wheel vault (3): over the top and down into the floor
 function forgekin.anvil(c: Context)
-	arc(c, 34, 46, 46, 3.2, 0.28)
-	local at = struck(c, 3.2, -6.4)
+	arc(c, 42, 50, 50, 3.2, 0.28)
+	local at = struck(c, 4.6, -5.7)
 	split_floor(c, at.Position, 5)
 	if not isPlain(c) then
 		clang(c, at, 3.2)
@@ -485,7 +485,7 @@ end
 
 -- 1: the chain sweep, and the bellows blow after it
 function forgekin.bellows(c: Context)
-	arc(c, 19, 30, 26, 3, 0.28)
+	arc(c, 17, 30, 24, 3, 0.28)
 	if isPlain(c) then
 		return
 	end
@@ -500,7 +500,7 @@ end
 
 -- 4: torn out backwards and scooped up, the head carries him off the floor
 function forgekin.tang(c: Context)
-	arc(c, 13, 24, 18, 2.6, 0.24)
+	arc(c, 14, 27, 20, 2.6, 0.24)
 	if not isPlain(c) then
 		local head = passing(c)
 		grind(c, head, 20, 62, 20, 1)
@@ -555,7 +555,7 @@ function forgekin.ignite(c: Context)
 	end)
 	light(c, last, HOT, 10, 0.4)
 	local behind = -c.cf.LookVector
-	follow(c, c.move.hit - 0.4667 + 0.05, function()
+	follow(c, c.move.hit - 0.2 + 0.05, function()
 		local tip = c.tip()
 		local moved = tip - last
 		if moved.Magnitude > 0.15 then
@@ -568,13 +568,13 @@ function forgekin.ignite(c: Context)
 		Debris:AddItem(anchor, MOST / math.min(c.speed, 1))
 	end)
 	-- the turn in the air under the thruster, drawn as the head goes through it
-	arc(c, 33, 44, 28, 2.6, 0.24, 5 / 60)
+	arc(c, 13, 25, 12, 2.6, 0.24, 5 / 60)
 end
 
 -- 5: the whole turn in the air comes down on one spot
 function forgekin.kicker(c: Context)
-	arc(c, 38, 44, 44, 3.8, MOST)
-	local at = struck(c, 3.2, -6.2)
+	arc(c, 42, 48, 48, 3.8, MOST)
+	local at = struck(c, 2.1, -6.9)
 	split_floor(c, at.Position, 9)
 	if isPlain(c) then
 		dustCloud(at.Position, 9, GREY, many(c, 8))
@@ -809,7 +809,7 @@ end
 function forgekin.quake(c: Context)
 	local s = 1 + c.reach
 	arc(c, 38, 48, 48, 3.4, MOST)
-	local at = struck(c, 2.6, -5.3)
+	local at = struck(c, 0, -3.4)
 	slam(c, at, 4)
 	rim(c, c.floor, c.move.range * s, 0.5, 11)
 	local first = between(0, 60)
@@ -826,7 +826,7 @@ function forgekin.bounce(c: Context)
 	if not c.move.ultimate then
 		arc(c, 62, 68, 67, 2.6, 0.2)
 	end
-	local at = if c.move.ultimate then struck(c, -4.7, -3.8) else struck(c, 3.6, -4.1)
+	local at = if c.move.ultimate then struck(c, -4.7, -3.8) else struck(c, 3.2, -5.8)
 	dustCloud(at.Position, 4.5, GREY, many(c, 5))
 	grind(c, at * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(35), 0, 0), 14, 30, 70)
 end
@@ -1184,7 +1184,7 @@ end
 function forgekin.plated(c: Context)
 	local s = 1 + c.reach
 	arc(c, 42, 48, 47, 3.4, 0.28)
-	local at = struck(c, 2.5, -0.4)
+	local at = struck(c, 3.6, -6.2)
 	slam(c, at, 3)
 	local feet = ground(c, 0, 0)
 	local range = c.move.range * s
@@ -1209,7 +1209,7 @@ end
 -- the first blow: the crack runs to both sides and a turret stands up at each end
 function forgekin.wake(c: Context)
 	arc(c, 39, 50, 46, 3.4, MOST)
-	local at = struck(c, 1.9, -6.4)
+	local at = struck(c, 1.7, -7.3)
 	slam(c, at, 4.2)
 	stones(c, at, 5, 5, 4, 0.8)
 	for _, spot in NEST do
@@ -1358,11 +1358,11 @@ end
 
 function forgekin.worldsplit(c: Context)
 	local s = 1 + c.reach
-	local mine = struck(c, -6.4, -2.9)
+	local mine = struck(c, -6.5, -4.4)
 	local sky = skies[c.char]
 	-- where the ring lay, even if he has turned since
 	local at = if sky then sky.floor else ground(c, 0, -AHEAD)
-	arc(c, 136, 148, 148, 3.8, MOST)
+	arc(c, 141, 148, 148, 3.8, MOST)
 	-- his body stands before it: a second star above his shoulder line, sparks out to the free side and high up
 	slam(c, mine, 3.8)
 	flash((mine * CFrame.new(-1.6, 3, 0)).Position, 6)
@@ -1450,8 +1450,8 @@ function forgekin.wheel(c: Context)
 		arc(c, 10, 24, 11, 2.6, 0.22)
 		arc(c, 26, 38, 11, 2.6, 0.22, 15 / 60)
 	else
-		arc(c, 14, 24, 12, 2.8, 0.22, 2 / 60)
-		arc(c, 24, 34, 12, 2.8, 0.22, 12 / 60)
+		arc(c, 14, 24, 14, 2.8, 0.22)
+		arc(c, 24, 34, 14, 2.8, 0.22, 10 / 60)
 	end
 end
 
@@ -1487,7 +1487,7 @@ function forgekin.air2(c: Context)
 	local s = 1 + c.reach
 	local range = c.move.range * s
 	arc(c, 42, 48, 48, 3.8, MOST)
-	local at = struck(c, 2.5, -6)
+	local at = struck(c, -4.5, -6.1)
 	split_floor(c, at.Position, 9)
 	if isPlain(c) then
 		return
