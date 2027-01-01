@@ -333,7 +333,7 @@ def walk():
 # ---------------------------------------------------------------- the string
 def m1_1():
     """Ebb, the coil thrust. The canopy rolls out over her right shoulder and far behind, her side to the foe and the free
-    arm out at him; it shuts as she sinks on the back leg, comes round low and shoots out with the rear leg in one line,
+    arm out at him; it shuts before it is between her and the camera, she sinks on the back leg, it comes round low and shoots out with the rear leg in one line,
     blooms on the touch and kicks up."""
     c = U("m1_1", 50, {
         4: row(to=(-104, 42), ra=(-46, 0, 1.7), la=(30, -30, 1.5), yaw=-44, lean=-6, side=-5, y=.02, z=.05, wb=105),
@@ -346,7 +346,7 @@ def m1_1():
         28: row(to=(-4, 26), ra=(-52, 16, 1.9), la=(138, -8, 1.9), yaw=40, lean=10, side=3, y=-.52, z=-.62, nod=0),
         36: row(to=(-50, 66), ra=(-20, 14, 1.7), la=(100, -36, 1.7), yaw=6, lean=0, side=-2, y=-.25, z=-.4),
         43: row(to=(-112, 68), ra=(-2, -6, 1.5), la=(56, -58, 1.5), yaw=-18, lean=-4, y=-.08, z=-.1, wb=112)},
-        shapes=((0, True), (10, False), (20, True)), hits=(18,), canopy=((0, 10, 1), (20, 44, 2)))
+        shapes=((0, True), (5, False), (20, True)), hits=(18,), canopy=((0, 5, .5), (20, 44, 2)))
     c.travel(13, 19, 2.0)
     # the left foot is the front one all through: rear heel, hip, shoulder, arm and umbrella are one side and one line
     step(c, ("right", 2, 9, (.5, .8, 0, -50), .2), ("left", 5, 12, (-.5, -.85, 0, 0), .2),
