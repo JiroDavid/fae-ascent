@@ -249,6 +249,23 @@ def idle():
     return Cut("idle", n, rows, [(0, 1)], loop=True)
 
 
+def walk():
+    """The guard carried forward: the sword in front of him in both hands, hardly moving, the legs do the work."""
+    old, n = OLD.walk(), 32
+    rows = {}
+    for f in range(0, n + 1, 2):
+        a = 2 * np.pi * f / n
+        bob, sway = np.cos(2 * a - 2.9), np.cos(a - .5)
+        hips = old.sample(f)["hips"]
+        rows[f] = {**HOME, "u": HOME["u"] - .04 * bob, "el": HOME["el"] + 1.5 * bob, "az": HOME["az"] - 3 * sway,
+                   "yaw": HOME["yaw"] + 4 * sway, "lean": 9, "x": hips[0], "y": hips[1], "z": hips[2]}
+    c = Cut("walk", n, rows, [(0, 1)], loop=True, home=False)
+    for f in range(n + 1):
+        pose = old.sample(f)
+        c.key(f, "linear", right_foot=pose["right_foot"], left_foot=pose["left_foot"])
+    return marks(c, **old.marks)
+
+
 def m1_1():
     """Kesa: over the right shoulder and down across him. Both hands to the contact, then the left lets go and the body
     turns on behind a straight arm."""
@@ -349,7 +366,7 @@ def m1_5():
 
 COMBO = {"m1_1": m1_1, "m1_2": m1_2, "m1_3": m1_3, "m1_4": m1_4, "m1_5": m1_5}
 CANCELS = (22, 23, 29, 35, 46)
-ALL = {"idle": idle, **COMBO}
+ALL = {"idle": idle, "walk": walk, **COMBO}
 OUT = os.path.join(HERE, "..", "..", "..", "out", "work", "moves-2027-01-01", "katana")
 DATA = os.path.join(HERE, "..", "..", "..", "..", "src", "shared", "Data", "Clips6Umbral.luau")
 
@@ -391,7 +408,7 @@ def film(step=2, views=("game", "side"), px=230):
         fr = c.frames()
         cells = []
         for view in views:
-            for f in range(0, min(c.length, 20 if name == "idle" else 999) + 1, 10 if name == "idle" else step):
+            for f in range(0, min(c.length, 20 if name == "idle" else 999) + 1, 10 if name == "idle" else 4 if name == "walk" else step):
                 s = D.Shot(px, view, fov=54)
                 s.floor(c.moved(f))
                 s.body(fr[f], "katana")
@@ -439,7 +456,7 @@ def export():
     def old(file):
         return subprocess.run(["git", "-C", root, "show", f"be64eb1~1:src/shared/Data/{file}"], capture_output=True, text=True,
                               check=True).stdout
-    text = rolled(old("Clips6Umbral.luau"), ["umbral_walk"])
+    text = old("Clips6Umbral.luau")
     for name, make in ALL.items():
         text, n = re.subn(r"\n\tumbral_%s = \{\n.*?\n\t\}," % name, lambda _: "\n" + block("umbral_" + name, make()), text, flags=re.S)
         assert n == 1, name
