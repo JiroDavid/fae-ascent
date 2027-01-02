@@ -71,7 +71,7 @@ return {
 	["every borrowed weapon has its plain swings"] = function()
 		for new, old in WeaponStandIns.moves do
 			assert(WeaponTypes[new], new)
-			assert(Moves[new .. "1"].duration == Moves[old .. "1"].duration, new)
+			assert(Moves[old .. "1"].drawn or Moves[new .. "1"].duration == Moves[old .. "1"].duration, new)
 			assert(Moves[new .. "_charge"] and Moves[new .. "_air2"], new)
 			assert(
 				(Moves[new .. "1"].bolt == nil) == (WeaponStandIns.noBolt[new] or Moves[old .. "1"].bolt == nil),

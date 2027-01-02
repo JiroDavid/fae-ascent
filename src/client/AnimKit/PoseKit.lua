@@ -224,6 +224,14 @@ function PoseKit.motion(attack)
 	local state, frames = {}, {}
 	local dt = 1 / 60 / SUBSTEPS
 	local pull, lastBlade = Vector3.new(), nil
+	-- added to the kit: a later click of a chain goes on with the speed and the swing of the one before it. Without
+	-- that every part started at rest a few frames ahead, and the body jumped between two clicks
+	local carried = nil
+	if attack.before then
+		PoseKit.motion(attack.before)
+		carried = attack.before._carry
+		pull, lastBlade = carried.pull, carried.lastBlade
+	end
 	for step = 0, last * SUBSTEPS do
 		local f = step / SUBSTEPS
 		local now = PoseKit.sample(attack, f)
@@ -250,7 +258,10 @@ function PoseKit.motion(attack)
 			end
 			local st = state[name]
 			if not st then
-				st = { pos = target, vel = target * 0, prev = target }
+				local was = carried and carried.state[name]
+				st = if was
+					then { pos = was.pos, vel = was.vel, prev = target }
+					else { pos = target, vel = target * 0, prev = target }
 				state[name] = st
 			end
 			local w, damp = feel[group][1] * 2 * math.pi, feel[group][2]
@@ -278,6 +289,13 @@ function PoseKit.motion(attack)
 			out.root += flat * 0.045 * feel.mass - Vector3.new(out.blade.X, 0, out.blade.Z) * 0.22 * feel.mass
 			out.tilt += (side * 7 - pullSide * 0.9) * feel.mass
 			out.lean += (-ahead2 * 5) * feel.mass
+		end
+		if step == (attack.cancel or last) * SUBSTEPS then
+			local copy = {}
+			for name, st in state do
+				copy[name] = { pos = st.pos, vel = st.vel }
+			end
+			attack._carry = { state = copy, pull = pull, lastBlade = lastBlade }
 		end
 		if step % SUBSTEPS == 0 then
 			-- breathing, so a held pose is never frozen

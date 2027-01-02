@@ -147,6 +147,10 @@ local RUN = "run"
 -- faster than any walk
 local RUNS = 24
 
+-- seconds a click of the anim-kit takes to come in from any other pose, and how late it may follow the click before it
+-- and still go on from exactly where that one was
+local KIT_ENTRY, SEAM = 0.1, 0.06
+
 local Body6 = {}
 
 local bodies: { [Model]: Body } = {}
@@ -1447,10 +1451,16 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 				and not Clips6[key].make
 			then blowOf(body.key, body.at, key)
 			else nil
+		local last = if body.lastKind == "cast" then body.key else nil
 		body.key, body.from, body.age = key, body.shown, 0
 		table.clear(body.carry)
 		body.blend = if pair and body.lastKind ~= "other"
 			then BLEND.pair
+			elseif kind == "cast" and Clips6[key] and Clips6[key].make then (if Clips6[key].after == last
+					and last ~= nil
+					and body.at <= Clips6[last].cancel + SEAM
+				then 0
+				else KIT_ENTRY)
 			elseif kind == "cast" then Clip.entry(body.lastKind == "ground" and body.walked)
 			elseif kind == "ground" and body.lastKind == "cast" then BLEND.settle
 			else BLEND[kind]
@@ -1494,7 +1504,7 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 	body.shown = pose
 	stowing(body, kind, loco, held, dt)
 	pose = stowed(pose, body, held, kind == "ground")
-	put(body, if pair then pose else layered(body, pose, kind, if kind == "other" then nil else key, loco, dt))
+	put(body, if pair then pose else layered(body, pose, if drawnClip and Clips6[key] and Clips6[key].make then "kit" else kind, if kind == "other" then nil else key, loco, dt))
 	body.pair = nil
 	body.cast, body.roll, body.ground, body.loco, body.play = nil, nil, false, nil, nil
 end

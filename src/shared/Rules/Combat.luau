@@ -190,7 +190,7 @@ end
 local WEIGHT: { [string]: number } = { forgekin = 0.88 }
 function Combat.pace(moveId: string, haste: number?, speed: number?): number
 	local move = Moves[moveId]
-	local own = if move and move.mana == nil then (1 + math.max(0, haste or 0)) * (WEIGHT[move.kit or ""] or 1) else 1
+	local own = if move and move.mana == nil then (1 + math.max(0, haste or 0)) * (if move.drawn then 1 else WEIGHT[move.kit or ""] or 1) else 1
 	return own * (speed or 1)
 end
 

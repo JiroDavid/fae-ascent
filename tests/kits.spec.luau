@@ -112,6 +112,10 @@ return {
 	end,
 	["animation and damage agree within one frame"] = function()
 		each(function(id, move, race)
+			-- the anim-kit draws those, see kitswing.spec
+			if move.drawn then
+				return
+			end
 			local clip = seen(race, move.clip)
 			if not clip then
 				-- until it is drawn the old swings stand in
@@ -134,6 +138,9 @@ return {
 	["the clips of the shared weapons agree with their damage and know every moment"] = function()
 		for name, kit in KitIndex.extra do
 			for id, move in kit.moves do
+				if move.drawn then
+					continue
+				end
 				local clip = seen(name, move.clip)
 				assert(clip, id)
 				assert(
@@ -165,7 +172,8 @@ return {
 				)
 				local moment = Clip.moment(event.at, Combat.hitTimes(id), clip and clip.marks, move)
 				assert(moment, `{id} event {i}: nothing is called {event.at}`)
-				moment += event.offset or 0
+				-- a whoosh that is due before the click sounds at once
+				moment = if move.drawn then math.max(0, moment + (event.offset or 0)) else moment + (event.offset or 0)
 				assert(moment >= 0 and moment <= math.max(move.duration, Combat.hitTimes(id)[#Combat.hitTimes(id)]), id)
 				assert(
 					not event.fx or string.find(source, `function {race}.{event.fx}(`, 1, true),

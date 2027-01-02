@@ -2,6 +2,7 @@
 local Attacks = require("./Attacks")
 local ComboTimings = require("./ComboTimings")
 local KitIndex = require("./KitIndex")
+local KitTimings = require("./KitTimings")
 local WeaponStandIns = require("./WeaponStandIns")
 
 -- line offsets are in studs from the attacker: front is how far ahead it reaches, back how far behind
@@ -58,6 +59,8 @@ export type Move = {
 	charge: { number }?,
 	-- when an attack in the air starts to fall
 	dive: number?,
+	-- a step of the anim-kit, which keeps its own time (Data/KitTimings)
+	drawn: boolean?,
 	-- he hangs in the air while it lasts, or until dive
 	air: boolean?,
 	-- extra hits that follow on their own after the last swing
@@ -539,5 +542,7 @@ for new, old in WeaponStandIns.moves do
 end
 Attacks.fill(Moves)
 KitIndex.fill(Moves)
+KitTimings.fill(Moves, { "blade1", "blade5", "blade3", "blade2", "blade4", "blade6" })
+ComboTimings.ORDER.blade = { 1, 5, 4, 6 }
 
 return Moves

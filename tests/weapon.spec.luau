@@ -3,6 +3,7 @@ local Combat = require("../src/shared/Rules/Combat")
 local Crafting = require("../src/shared/Rules/Crafting")
 local Inventory = require("../src/shared/Rules/Inventory")
 local Items = require("../src/shared/Data/Items")
+local Loadout = require("../src/shared/Rules/Loadout")
 local Moves = require("../src/shared/Data/Moves")
 local Orbs = require("../src/shared/Rules/Orbs")
 local Progression = require("../src/shared/Rules/Progression")
@@ -46,12 +47,16 @@ return {
 		for id in WeaponTypes do
 			local weapon = weaponOf(id)
 			local combo = Weapon.combo(weapon)
-			assert(#combo >= 6 and combo[1] == id .. 1 and Swings.guards[id], id)
+			assert(#combo >= (if id == "blade" then 4 else 6) and combo[1] == id .. 1 and Swings.guards[id], id)
 			assert(Weapon.finishes(weapon, combo[#combo]) and not Weapon.finishes(weapon, combo[1]), id)
 			local every = table.move(Weapon.air(weapon), 1, 2, #combo + 1, table.clone(combo))
 			table.insert(every, Weapon.charge(weapon))
 			for _, moveId in every do
 				local move, swing = Moves[moveId], Swings.moves[moveId]
+				-- two types borrow the old swings of the blade, and none of those is seen any more
+				if move.drawn or WeaponStandIns.moves[id] == "blade" then
+					continue
+				end
 				assert(swing and swing.duration == move.duration and swing.hit == move.hit, moveId)
 				local last = 0
 				for i, key in swing.keys do
@@ -93,9 +98,9 @@ return {
 			for _, moveId in combo do
 				assert(Moves[moveId] and not seen[moveId], moveId)
 				seen[moveId] = true
-				assert(rest(moveId) <= rest(combo[1]) * 1.25 + 0.04, moveId)
+				assert(Moves[moveId].drawn or rest(moveId) <= rest(combo[1]) * 1.25 + 0.04, moveId)
 			end
-			assert(not Moves[id .. #combo + 1], id)
+			assert(id == "blade" or not Moves[id .. #combo + 1], id)
 		end
 	end,
 	["a swing that hits twice shares its damage"] = function()
@@ -112,8 +117,10 @@ return {
 		local blade = Weapon.feel("starter_sword")
 		local daggers = Weapon.feel("training_dual_blades")
 		assert(great.pace < blade.pace * 0.65 and great.hit > blade.hit * 1.6)
-		assert(daggers.pace > blade.pace * 1.4 and daggers.hit < blade.hit * 0.7)
-		assert(Weapon.feel("training_hammer").pace < great.pace and Weapon.feel("training_hammer").hit > great.hit)
+		-- the paces are those of the anim-kit
+		assert(daggers.pace > blade.pace * 1.15 and daggers.hit < blade.hit)
+		local hammer = Weapon.feel("training_hammer")
+		assert(hammer.pace < blade.pace * 0.65 and hammer.hit > blade.hit * 1.6)
 	end,
 	["no weapon deals far more damage over time than another"] = function()
 		for id, item in Items do
@@ -133,7 +140,7 @@ return {
 	end,
 	["arriving early is forgiven but never adds up"] = function()
 		local used, now, landed = {}, 0, 0
-		local combo = Weapon.combo("training_dual_blades")
+		local combo = Loadout.combo("umbral", "training_dual_blades")
 		while now < 10 do
 			if Combat.begin(used, combo[landed % #combo + 1], now, 0, 0.1) then
 				landed += 1

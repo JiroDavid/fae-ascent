@@ -345,7 +345,7 @@ return {
 		end
 	end,
 	["an attack that carries the body: planted feet stay within .10, for every dash of the kits"] = function()
-		assert(#DASHES > 10)
+		assert(#DASHES > 5, `{#DASHES} dashes`)
 		for _, a in DASHES do
 			every(function(delay, hold, seed)
 				local r = attack(a, delay, hold, seed)

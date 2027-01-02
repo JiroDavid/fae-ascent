@@ -490,7 +490,8 @@ return function(PoseKit)
 		if step.land then
 			events[step.land] = "land"
 		end
-		step._attack = { weight = set.weight, keys = keys, events = events, cancel = step.cancel, step = step }
+		local before = if i > 1 then M1.attack(weapon, i - 1) else nil
+		step._attack = { before = before, weight = set.weight, keys = keys, events = events, cancel = step.cancel, step = step }
 		return step._attack
 	end
 

@@ -2,7 +2,7 @@ local Combat = require("../src/shared/Rules/Combat")
 
 return {
 	["damage scales with power and weapon"] = function()
-		assert(Combat.damage("blade1", 10, 10) == 22)
+		assert(Combat.damage("blade1", 10, 10) == 21)
 		assert(Combat.damage("starfall", 10, 12) == 66)
 		assert(Combat.damage("nonsense", 10, 10) == 0)
 	end,

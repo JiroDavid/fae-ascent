@@ -63,6 +63,7 @@ type Beat = { at: number, event: Moves.TimelineEvent, hit: number, index: number
 export type Cast = {
 	-- the marks of a move of the anim-kit, the next one of them, and their colour
 	looks: { any },
+	drawn: boolean,
 	look: number,
 	hue: Color3,
 	id: string,
@@ -641,6 +642,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 				else nil,
 		looks = if swing then swing.looks else {},
 		look = 1,
+		drawn = swing ~= nil,
 		hue = colourOf({} :: any, race),
 		parts = parts,
 		part = 1,
@@ -749,7 +751,7 @@ local function strikes(cast: Cast)
 				local feel = Impact.FEEL[strength]
 				local allowed = Impact.allow(stopped, os.clock(), stop)
 				cast.hold = math.max(cast.hold, allowed)
-				if allowed > 0 then
+				if allowed > 0 and not cast.drawn then
 					-- the picture stands on the frame of the blow, not on whatever a slow frame had reached past it
 					cast.shown = math.min(cast.shown, cast.strikes[index])
 				end
@@ -954,12 +956,20 @@ function Casts.step(
 		run, cast.waited = Remote.hold(run, coming.at - 1e-4 - cast.shown, cast.waited, dt)
 	end
 	local shown, held = cast.shown, cast.hold > 0
-	cast.time += run
 	cast.age += run
-	if cast.hold > 0 then
+	if cast.drawn then
+		-- a blow holds the whole move for a moment and nothing has to be caught up, so every click is seen to its end
+		-- before the next one begins
+		local go = if cast.hold > 0 then run * CREEP else run
+		cast.hold -= run
+		cast.time += go
+		cast.shown = cast.time
+	elseif cast.hold > 0 then
+		cast.time += run
 		cast.hold -= run
 		cast.shown += run * CREEP
 	else
+		cast.time += run
 		cast.shown += run
 		if cast.shown < cast.time then
 			cast.shown = math.min(cast.time, cast.shown + run * CATCH_UP)

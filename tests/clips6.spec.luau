@@ -45,7 +45,8 @@ return {
 		local kit = require("../src/shared/Data/Kits/cindren")
 		for name in COMBO do
 			local move = kit.moves[`cindren_{name}`] or kit.moves[name]
-			if move then
+			-- the anim-kit draws the left click now and keeps its own time, see kitswing.spec
+			if move and not move.drawn then
 				assert(math.abs(move.duration - Clips6[name].length) < 0.02, name)
 			end
 			assert(not Clips6[name].loop, name)
@@ -65,7 +66,7 @@ return {
 			local kit = require(`../src/shared/Data/Kits/{race}`)
 			for id, move in kit.moves do
 				local clip = Clips6[`{race}_{move.clip}`]
-				if clip then
+				if clip and not move.drawn then
 					assert(not clip.loop and math.abs(move.duration - clip.length) < 0.02, id)
 					assert(not move.hit or math.abs(move.hit - clip.marks.hit1) < 0.02, id)
 				end

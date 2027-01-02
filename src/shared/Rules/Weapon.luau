@@ -1,6 +1,7 @@
 --!strict
 local Items = require("../Data/Items")
 local ComboTimings = require("../Data/ComboTimings")
+local KitTimings = require("../Data/KitTimings")
 local Moves = require("../Data/Moves")
 local WeaponTypes = require("../Data/WeaponTypes")
 local Combat = require("./Combat")
@@ -115,7 +116,15 @@ end
 -- what the bag screen shows: average damage multiplier of a swing, swings a second and how far it reaches
 function Weapon.feel(id: string): { hit: number, pace: number, range: number }
 	local total, time, range = 0, 0, 0
+	local item = Items[id]
+	local steps = KitTimings.combos[item and item.weaponType or ""]
 	local combo = Weapon.combo(id)
+	if steps then
+		combo = {}
+		for _, step in steps do
+			table.insert(combo, step.id)
+		end
+	end
 	for _, moveId in combo do
 		local move = Moves[moveId]
 		total += move.multiplier

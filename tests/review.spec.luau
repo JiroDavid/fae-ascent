@@ -35,8 +35,8 @@ return {
 	["2 a roll before the blow drops the swing"] = function()
 		local drop, now = Combat.interrupt("cindren_m1_1", 0.2, {}, JITTER)
 		assert(drop and #now == 0)
-		-- two blows, the first has landed
-		drop, now = Combat.interrupt("cindren_m1_4", 0.4, { true }, 0)
+		-- three blows, the first has landed
+		drop, now = Combat.interrupt("zephyrin_m1_4", 0.13, { true }, 0)
 		assert(drop and #now == 0)
 	end,
 	["2 whoever rolls when his own machine lets him never loses a blow, at any connection"] = function()
