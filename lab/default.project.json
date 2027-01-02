@@ -78,6 +78,9 @@
           },
           "LabStage": {
             "$path": "client/LabStage.client.luau"
+          },
+          "KitPreview": {
+            "$path": "client/KitPreview.client.luau"
           }
         }
       }
