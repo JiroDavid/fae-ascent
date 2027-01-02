@@ -4,6 +4,7 @@ local Mobs = require("../src/shared/Data/Mobs")
 local NewMobs = require("../src/shared/Data/NewMobs")
 local Quests = require("../src/shared/Data/Quests")
 local Races = require("../src/shared/Data/Races")
+local Recipes = require("../src/shared/Data/Recipes")
 local SideQuests = require("../src/shared/Data/SideQuests")
 local Sights = require("../src/shared/Data/Sights")
 local Trainings = require("../src/shared/Data/Trainings")
@@ -99,6 +100,63 @@ return {
 		for item, label in found do
 			assert(label ~= "Slag Flats" and label ~= "Moonlit Shore", `{item}: {label}`)
 		end
+	end,
+	["somebody with a bounty to take back is never just a talker"] = function()
+		local p = climber("umbral", 8)
+		for _, id in Quest.ORDER do
+			p.quests.done[id] = true
+		end
+		assert(not Quest.business(p, "guide"))
+		p.bounties.active.daily_meadow = 1
+		assert(Quest.business(p, require("../src/shared/Data/Bounties").daily_meadow.npc))
+	end,
+	["an upgrade further up the ladder is led to step by step"] = function()
+		for step = 0, 2 do
+			local p = climber("umbral", 9)
+			p.weapon.upgrade, p.coins = step, 5000
+			assert(Quest.accept(p, "show_me_the_edge"))
+			for _, prefix in { "sword_upgrade", "bound_upgrade" } do
+				local recipe = Recipes[`{prefix}_{step + 1}`]
+				for item, n in recipe.cost do
+					p.inventory[item] = n
+				end
+			end
+			local docks = { Map.npcs.blacksmith, Map.npcs.elf_weaver }
+			local there = false
+			for _, at in docks do
+				local target = Guide.target(p, at[1], at[2]) :: any
+				there = there or (target.x == at[1] and target.z == at[2])
+			end
+			assert(there, `nobody is pointed out at +{step}`)
+		end
+	end,
+	["the canal is reached from Mirror Lake, and standing there is no reason for a ferry"] = function()
+		local p = climber("terran", 12)
+		for id, quest in Quests do
+			if quest.kind == "visit" and quest.targets.willow_canal then
+				p.quests.active[id], p.quests.follow = 0, id
+				p.quests.seen = { [id] = {} }
+				for target in quest.targets do
+					p.quests.seen[id][target] = if target ~= "willow_canal" then true else nil
+				end
+				local spawn = Guide.target(p, Map.spawn[1], Map.spawn[2]) :: any
+				assert(string.find(spawn.label, "Mirror Lake"), spawn.label)
+				local canal = Sights.willow_canal
+				assert((Guide.target(p, canal.x, canal.z) :: any).label == canal.name)
+				return
+			end
+		end
+		error("nobody asks for the canal")
+	end,
+	["a field that is gone leaves no arrow, and no error"] = function()
+		local p = climber("cindren", 14)
+		p.quests.active.cindren_5, p.quests.follow = 0, "cindren_5"
+		assert(not Map.areas.slag and Guide.target(p, 0, 0) == nil)
+	end,
+	["the marker stands over nobody while the line says to fight"] = function()
+		local p = climber("cindren", 6)
+		p.quests.active.four_bows, p.quests.follow = 0, "four_bows"
+		assert(Objective.of(p).text and Objective.of(p).npc == nil)
 	end,
 	["a job opens with its level and only for its race"] = function()
 		local p = climber("umbral", 3)

@@ -148,10 +148,17 @@ local pages: { [Page]: (Counter, Progression.Profile, (Rows.Row) -> ()) -> strin
 function pages.Talk(c, p, add)
 	local npc = c.npc
 	local words: string? = nil
+	-- what is finished is spoken of first, then the story before everything beside it
+	local thanked = false
+	local function speak(text: string, finished: boolean)
+		if not words or (finished and not thanked) then
+			words, thanked = text, finished
+		end
+	end
 	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if quest.npc == npc and Quest.available(p, id) then
-			words = quest.offer
+			speak(quest.offer, false)
 			add({
 				title = quest.title,
 				about = quest.task,
@@ -163,7 +170,7 @@ function pages.Talk(c, p, add)
 				end,
 			})
 		elseif Quest.receiver(quest) == npc and progress and progress >= quest.count then
-			words = quest.complete
+			speak(quest.complete, true)
 			add({
 				title = quest.title,
 				about = quest.task,
@@ -176,7 +183,7 @@ function pages.Talk(c, p, add)
 				end,
 			})
 		elseif quest.npc == npc and progress then
-			words = quest.offer
+			speak(quest.offer, false)
 			add({
 				title = quest.title,
 				about = quest.task,
@@ -200,7 +207,7 @@ function pages.Talk(c, p, add)
 		local when = if bounty.weekly then "This week" else "Today"
 		local finished = progress >= bounty.count
 		if finished then
-			words = bounty.complete
+			speak(bounty.complete, true)
 		end
 		add({
 			title = bounty.title,
@@ -515,8 +522,8 @@ local function writeLog()
 			logList,
 			order,
 			if after
-				then `{Fames.tiers[at].name}. Fame {fame} of {after.fame} to {after.name}`
-				else `{Fames.tiers[at].name}. Fame {fame}`
+				then `Fame {fame}: {Fames.tiers[at].name}. Next at {after.fame}: {after.name}`
+				else `Fame {fame}: {Fames.tiers[at].name}`
 		)
 	end
 	for _, id in Quest.ORDER do

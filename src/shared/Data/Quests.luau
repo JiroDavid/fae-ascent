@@ -346,7 +346,7 @@ chapter("the_quiet_lake", "cold_furnaces", {
 	xp = 200,
 	rankXp = 10,
 	offer = "Moonmere Harbour, the teahouse. Wipe your feet or she will look at you. I would rather fight an oni.",
-	complete = "You wiped your feet. Hilda warned you, then. Yes, the lake leans as well. Sit. This will take one cup, and then somebody will need you.",
+	complete = "You wiped your feet. Hilda warned you, then. Yes, the lake leans as well. Sit. This will take one cup, and then Nerin needs you at Mirror Lake.",
 })
 chapter("howls_over_the_lake", "the_quiet_lake", {
 	title = "Howls over the Lake",
@@ -358,7 +358,7 @@ chapter("howls_over_the_lake", "the_quiet_lake", {
 	coins = 120,
 	xp = 1200,
 	rankXp = 35,
-	offer = "Wolves on the north shore, since the fall. Frogs stopped singing. I cannot sleep without frogs. Take the ferry to Mirror Lake. Eight will do.",
+	offer = "Wolves on the north shore, since the fall. Frogs stopped singing. I cannot sleep without frogs. Follow the shore from this pier. Eight will do.",
 	complete = "Listen. One frog. That is a start. You have a name in the harbour now, you know. They asked me how tall you are. I lied.",
 })
 chapter("the_pale_shore", "howls_over_the_lake", {

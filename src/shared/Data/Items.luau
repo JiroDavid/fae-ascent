@@ -318,7 +318,7 @@ local Items: { [string]: Item } = {
 	bellows_ember = {
 		name = "Bellows Ember",
 		kind = "material",
-		description = "A coal that has not gone out since the forge fell. Dropped by Hesta Koll.",
+		description = "A coal that has not gone out since her mine closed. Dropped by Hesta Koll.",
 		look = "golem_heart",
 		value = 70,
 	},

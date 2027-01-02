@@ -278,7 +278,7 @@ Cast.named = {
 		yaw = 2.138,
 		lines = {
 			"Welcome to the high quarter. Keep the peace and the peace keeps you.",
-			"Travellers from every homeland pass this gate. Forge, wood and moon, all one city here.",
+			"Forge, wood and moon, they all pass this gate. They used to come to trade. Now they come to climb.",
 		},
 	},
 	{

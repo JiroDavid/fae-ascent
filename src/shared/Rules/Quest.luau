@@ -1,5 +1,6 @@
 --!strict
 local Features = require("../Features")
+local Bounties = require("../Data/Bounties")
 local Items = require("../Data/Items")
 local Map = require("../Data/MapLayout")
 local Mobs = require("../Data/Mobs")
@@ -168,6 +169,11 @@ end
 function Quest.business(p: Progression.Profile, npc: string): boolean
 	for id, shop in Shops do
 		if shop.npc == npc and not Shop.closed(p, id) then
+			return true
+		end
+	end
+	for id in p.bounties.active do
+		if Bounties[id] and Bounties[id].npc == npc then
 			return true
 		end
 	end

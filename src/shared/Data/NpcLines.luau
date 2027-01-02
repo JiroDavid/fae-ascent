@@ -127,7 +127,7 @@ local NpcLines: {
 			},
 			osric = {
 				"Welcome to the high quarter. Keep the peace and the peace keeps you.",
-				"Travellers from every homeland pass this gate. Forge, wood and moon, all one city here.",
+				"Forge, wood and moon, they all pass this gate. They used to come to trade. Now they come to climb.",
 				"Gold and white banners up there mean the castle. Stand a bit straighter near them.",
 				"Stone walls, steady gate, sore knees. Two out of three are by design.",
 				"Mages get a bow from the guard. Swordsmen get a nod. I give everyone the nod.",
@@ -210,7 +210,7 @@ local NpcLines: {
 			},
 			tower_keeper = {
 				"Old locks have moods. This one is sulking.",
-				"I have watched this gate longer than some towers have stood.",
+				"Thirty years I watched this gate for nobody. Then the Tower fell behind it.",
 				"Rune or blade, the dark is not impressed by either on its own.",
 				"Keep your lantern trimmed. Shadows are very patient.",
 			},
@@ -455,7 +455,7 @@ local NpcLines: {
 				name = "Jory",
 				barks = {
 					"Hear ye! Fresh bread in the square!",
-					"News! The wind is westerly!",
+					"News! Another climber back from the Tower!",
 					"Hear ye! Lost cat, answers to Sir.",
 				},
 			},

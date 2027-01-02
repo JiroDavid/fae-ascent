@@ -31,6 +31,7 @@ local CharacterService = require(Services:WaitForChild("CharacterService")) :: a
 local CombatService = require(Services:WaitForChild("CombatService")) :: any
 local SixBody = require(Services:WaitForChild("SixBody")) :: any
 local MobService = require(Services:WaitForChild("MobService")) :: any
+local NpcRigService = require(Services:WaitForChild("NpcRigService")) :: any
 
 -- every key at every level, the fair fight puts him far below the top
 Loadout.everything = true
@@ -393,6 +394,7 @@ local function bringNpcs()
 			local at = YARD
 				+ Vector3.new(column * YARD_STEP, if type(lift) == "number" then lift else 3, line * YARD_STEP)
 			m:PivotTo(CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
+			NpcRigService.moved(m.Name, at)
 			local look = (Vector3.new(0, at.Y, 0) - at).Unit
 			m:SetAttribute("Yaw", math.atan2(-look.X, -look.Z))
 			-- NpcMotion.client reads the home facing when a model arrives, so hand it over again

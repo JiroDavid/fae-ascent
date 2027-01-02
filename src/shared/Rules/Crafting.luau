@@ -23,6 +23,15 @@ function Crafting.owned(p: Progression.Profile, id: string): boolean
 	return if item.kind == "weapon" then Weapon.owns(p, id) else Crafting.single(id) and Inventory.count(p, id) > 0
 end
 
+-- an upgrade needs the steps below it first: the one that is next for the weapon in hand
+function Crafting.nextStep(p: Progression.Profile, recipeId: string): string
+	local from = Recipes[recipeId].upgradeFrom
+	if not from or p.weapon.upgrade >= from then
+		return recipeId
+	end
+	return (string.gsub(recipeId, "%d+$", tostring(p.weapon.upgrade + 1)))
+end
+
 -- nil when it can be made now, else why not
 function Crafting.refuse(p: Progression.Profile, recipeId: string): string?
 	local recipe = Recipes[recipeId]

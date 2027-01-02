@@ -2,10 +2,11 @@
 -- places worth a walk. Whoever stands within r of the middle, and not on another floor, has seen one
 -- (server/Services/SightService). Heights and the way on foot from the dock were measured in the built place on
 -- 2027-01-02, all but the lighthouse, the caldera and the east knoll of Moonmere, which nobody can walk to
-export type Sight = { name: string, island: string, x: number, y: number, z: number, r: number }
+-- dock: where to go ashore for it, when another dock is nearer across the water
+export type Sight = { name: string, island: string, x: number, y: number, z: number, r: number, dock: string? }
 
-local function at(island: string, name: string, x: number, y: number, z: number, r: number): Sight
-	return { name = name, island = island, x = x, y = y, z = z, r = r }
+local function at(island: string, name: string, x: number, y: number, z: number, r: number, dock: string?): Sight
+	return { name = name, island = island, x = x, y = y, z = z, r = r, dock = dock }
 end
 
 return {
@@ -29,6 +30,6 @@ return {
 	moon_temple = at("Moonmere", "Moon Temple", 2640, 55, 5440, 36),
 	sea_stacks = at("Moonmere", "Eastern Shore", 2940, 10, 5260, 45),
 	causeway = at("Moonmere", "Causeway Gate", 1976, 9, 3694, 40),
-	willow_canal = at("Moonmere", "Willow Canal", 1545, 10, 4468, 40),
+	willow_canal = at("Moonmere", "Willow Canal", 1545, 10, 4468, 40, "lake"),
 	academy_isle = at("Moonmere", "Academy Isle", 2355, 12, 4370, 40),
 } :: { [string]: Sight }

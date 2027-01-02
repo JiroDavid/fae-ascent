@@ -34,6 +34,11 @@ local function hunt(targets: { [string]: boolean }): Target?
 	return nil
 end
 
+-- a job can outlive its field: the switch that brought it may be off again
+local function field(quest: Quests.Quest): Target?
+	return if quest.hunt and Map.areas[quest.hunt] then area(quest.hunt) else hunt(quest.targets)
+end
+
 local function nearestNode(fx: number, fz: number, targets: { [string]: boolean }): Target
 	local best, closest = Map.nodes[1], math.huge
 	for _, node in Map.nodes do
@@ -49,7 +54,7 @@ end
 function Guide.source(item: string): Target
 	for _, shop in Shops do
 		for _, ware in shop.wares do
-			if ware.item == item and Map.npcs[shop.npc] then
+			if not shop.daily and ware.item == item and Map.npcs[shop.npc] then
 				return npc(shop.npc)
 			end
 		end
@@ -99,7 +104,8 @@ end
 -- to the smith once everything is in the bag, before that to the first thing that is missing
 local function craft(p: Progression.Profile, quest: Quests.Quest): Target
 	local wanted: string? = nil
-	for id in quest.targets do
+	for target in quest.targets do
+		local id = Crafting.nextStep(p, target)
 		if not Crafting.refuse(p, id) then
 			return npc(Recipes[id].npc)
 		end
@@ -127,7 +133,7 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 			elseif quest.kind == "talk" then
 				return nearest(p, id, fx, fz, npc)
 			elseif quest.kind == "kill" then
-				return if quest.hunt then area(quest.hunt) else hunt(quest.targets)
+				return field(quest)
 			elseif quest.kind == "craft" then
 				return craft(p, quest)
 			elseif quest.kind == "gather" then
@@ -139,7 +145,7 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 			elseif quest.kind == "buy" then
 				return Guide.source(next(quest.targets) :: string)
 			elseif quest.kind == "parry" then
-				return if quest.hunt then area(quest.hunt) else hunt(quest.targets)
+				return field(quest)
 			end
 			return npc(quest.npc)
 		elseif Quest.available(p, id) then
@@ -149,13 +155,23 @@ local function goal(p: Progression.Profile, fx: number, fz: number): Target?
 	return nil
 end
 
+-- the dock of a shore. At a sight that lies nearer to one across the water, its own
+local function landing(x: number, z: number): Map.Dock
+	for _, place in Sights do
+		if place.dock and (place.x - x) ^ 2 + (place.z - z) ^ 2 <= place.r ^ 2 then
+			return Ferry.dock(place.dock) :: Map.Dock
+		end
+	end
+	return Ferry.nearest(x, z)
+end
+
 -- where the player should head next, or nil when the story is done for now. Across the sea that is the ferry
 function Guide.target(p: Progression.Profile, fx: number, fz: number): Target?
 	local target = goal(p, fx, fz)
 	if not target then
 		return nil
 	end
-	local here, there = Ferry.nearest(fx, fz), Ferry.nearest(target.x, target.z)
+	local here, there = landing(fx, fz), landing(target.x, target.z)
 	if here == there then
 		return target
 	end

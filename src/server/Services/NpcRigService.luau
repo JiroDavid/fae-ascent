@@ -37,6 +37,11 @@ function NpcRigService.position(id: string): Vector3?
 	return positions[id]
 end
 
+-- the lab stands them in its yard, they have to answer there
+function NpcRigService.moved(id: string, at: Vector3)
+	positions[id] = at
+end
+
 -- NpcService registers this before start so quest NPC prompts reach it
 function NpcRigService.onTalk(fn: (string, Player) -> ())
 	talkHandler = fn

@@ -179,7 +179,7 @@ local SideQuests: { [string]: any } = {
 	}),
 	what_the_red_eats = side({
 		title = "What the Red Eats",
-		task = "Defeat Silk Grubs in the Red Forest south of Boar Woods",
+		task = "Defeat Silk Grubs in the Red Forest west of Boar Woods",
 		npc = "lyra",
 		level = 9,
 		requires = "first_crossing",
@@ -188,7 +188,7 @@ local SideQuests: { [string]: any } = {
 		count = 6,
 		coins = 60,
 		xp = 420,
-		offer = "Something red comes up through the ground south of Boar Woods, and no herb of mine will hold it. Thin out the grubs. Touch nothing.",
+		offer = "Something red comes up through the ground west of Boar Woods, and no herb of mine will hold it. Thin out the grubs. Touch nothing.",
 		complete = "No red on your boots? Show me. Show me properly. It follows one root, and that root runs out under the sea.",
 	}),
 	-- the Forge

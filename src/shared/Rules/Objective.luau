@@ -60,8 +60,10 @@ function Objective.of(p: Progression.Profile): Objective
 				now.npc = now.npc or maker(quest)
 			end
 		elseif Quest.available(p, id) then
-			now.text = now.text or `Talk to {Npcs[quest.npc].name}`
-			now.npc = now.npc or quest.npc
+			-- the marker belongs to what the line says
+			if not now.text then
+				now.text, now.npc = `Talk to {Npcs[quest.npc].name}`, quest.npc
+			end
 		end
 	end
 	-- a bounty that is done comes before one that is not

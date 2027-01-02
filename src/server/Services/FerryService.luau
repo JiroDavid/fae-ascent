@@ -92,7 +92,11 @@ local function sail(player: Player, char: Model, root: BasePart, hum: Humanoid, 
 	if aboard() then
 		land(player, char, to)
 		local character = Features.Quests and PlayerData.get(player)
-		if character and #Quest.record(character, { kind = "sail", target = to.id }) > 0 then
+		if
+			character
+			and #Quest.record(character, { kind = "sail", target = if to.id == "lake" then "moonmere" else to.id })
+				> 0
+		then
 			PlayerData.changed(player)
 		end
 	elseif root.Parent and hum.Health > 0 then

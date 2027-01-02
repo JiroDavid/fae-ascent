@@ -545,7 +545,7 @@ function wound(
 		local character = Features.Quests and PlayerData.get(player)
 		if character then
 			local field = Visit.field(victim.at.X, victim.at.Z)
-			if #Quest.record(character, { kind = "parry", target = mob.kind, field = field }) > 0 then
+			if #Quest.record(character, { kind = "parry", target = mob.brain.kind, field = field }) > 0 then
 				PlayerData.changed(player)
 			end
 		end
@@ -910,7 +910,9 @@ local function command(mob: Mob, fight: Boss.Fight, crowd: { [any]: Boss.One }, 
 		elseif event == "phase" then
 			Turns.done(turns, mob)
 			-- the second wind (BossFight.WIND): whoever still stands in the fight gets some health back
-			local wind = (mob.data :: any).fight and (mob.data :: any).fight.wind or (fight.spec :: any).wind or BossFight.WIND
+			local wind = (mob.data :: any).fight and (mob.data :: any).fight.wind
+				or (fight.spec :: any).wind
+				or BossFight.WIND
 			for who, one in crowd do
 				local char = (who :: any).Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1907,7 +1909,9 @@ function MobService.deflect(model: Model, player: Player, from: Vector3, react: 
 	if not shrugs(mob, player, true) then
 		-- swing after swing on a boss is turned aside (Enemy.wards). Skills and burns come without react
 		local character = PlayerData.get(player)
-		local rhythm = if react and character and character.weapon.id ~= ""
+		local rhythm = if react
+				and character
+				and character.weapon.id ~= ""
 			then Combat.rhythm(
 				Loadout.combo(character.race, character.weapon.id),
 				StatusService.get(player.Character, "haste")
