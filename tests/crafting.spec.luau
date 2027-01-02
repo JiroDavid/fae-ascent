@@ -5,7 +5,7 @@ local Crafting = require("../src/shared/Rules/Crafting")
 return {
 	["craft needs materials and takes them once"] = function()
 		local p = Progression.newProfile()
-		p.weapon.id = "starter_sword"
+		p.weapon.id = "training_greatsword"
 		p.coins = 10
 		assert(not Crafting.craft(p, "sword_upgrade_1") and p.coins == 10)
 		Inventory.add(p, "slime_gel", 3)
@@ -18,7 +18,7 @@ return {
 		Inventory.add(p, "slime_gel", 3)
 		p.coins = 10
 		assert(not Crafting.craft(p, "sword_upgrade_1"))
-		p.weapon.id = "starter_sword"
+		p.weapon.id = "training_greatsword"
 		p.coins = 9
 		assert(not Crafting.craft(p, "sword_upgrade_1") and Inventory.count(p, "slime_gel") == 3)
 		assert(not Crafting.craft(p, "nonsense"))

@@ -117,7 +117,7 @@ return {
 		for _, one in Gear.sets do
 			local value = one.effect.value
 			assert(value > 0 and (if one.effect.trait == "push" then value <= 3 else value <= 0.5), one.id)
-			assert(one.attack >= Items.fae_blade.attack and one.attack <= Items.fae_blade.attack * 1.2, one.id)
+			assert(one.attack >= Items.fae_katana.attack and one.attack <= Items.fae_katana.attack * 1.2, one.id)
 		end
 	end,
 	["the smith offers a set weapon only to the race that holds its kind, and the server tells of a trophy"] = function()

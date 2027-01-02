@@ -5,6 +5,7 @@ local Graphics = require("./Graphics")
 local Lessons = require("./Lessons")
 local Races = require("../Data/Races")
 local SkillTree = require("./SkillTree")
+local WeaponTypes = require("../Data/WeaponTypes")
 
 export type Bounties = {
 	-- the day and the week the lists were made for
@@ -83,7 +84,7 @@ Progression.MAX_LEVEL = MAX_LEVEL
 
 function Progression.newProfile(): Profile
 	return {
-		version = 9,
+		version = 10,
 		level = 1,
 		xp = 0,
 		race = "",
@@ -118,6 +119,7 @@ local function complete(saved: any, model: any, place: string)
 end
 
 -- the daggers, the staff and the lute gave way to the katana, the umbrella and the fan
+local BLADES: { [string]: string } = { starter_sword = "training", iron_blade = "iron", fae_blade = "fae" }
 local RENAMED = { daggers = "katana", staff = "umbrella", lute = "fan" }
 
 local function rename(id: string): string
@@ -175,7 +177,7 @@ function Progression.migrate(p: Profile)
 		end
 		if p.weapon.id ~= "" and not Items[p.weapon.id] then
 			local race = Races[p.race]
-			local own = if race then race.training else "starter_sword"
+			local own = if race then race.training else ""
 			p.weapon.id = own
 			p.weapon.upgrade = math.max(p.weapon.upgrade, best, p.weapons[own] or 0)
 			p.weapons[own] = nil
@@ -203,6 +205,47 @@ function Progression.migrate(p: Profile)
 	end
 	if p.version < 9 then
 		p.version = 9
+	end
+	-- the plain blade is gone, and every weapon belongs to one race. A blade becomes the weapon of his race in the same
+	-- tier with its upgrades, and a weapon of somebody else goes from the hand into the bag
+	if p.version < 10 then
+		local race = Races[p.race]
+		local own = if race then race.training else ""
+		local function swapped(id: string): string
+			local tier = BLADES[id]
+			return if tier then (if own == "" then "" else (string.gsub(own, "^training", tier))) else id
+		end
+		for id, upgrade in table.clone(p.weapons) do
+			local new = swapped(id)
+			if new ~= id then
+				p.weapons[id] = nil
+				if new == p.weapon.id then
+					p.weapon.upgrade = math.max(p.weapon.upgrade, upgrade)
+				elseif new ~= "" then
+					p.weapons[new] = math.max(upgrade, p.weapons[new] or 0)
+				end
+			end
+		end
+		local held = swapped(p.weapon.id)
+		if held ~= p.weapon.id then
+			p.weapon.upgrade = math.max(p.weapon.upgrade, p.weapons[held] or 0)
+			p.weapons[held] = nil
+			p.weapon.id = held
+		end
+		local item = Items[held]
+		local kind = item and WeaponTypes[item.weaponType or ""]
+		if race and kind and kind.race ~= p.race then
+			p.weapons[held] = p.weapon.upgrade
+			p.weapon.id, p.weapon.upgrade = own, p.weapons[own] or 0
+			p.weapons[own] = nil
+		end
+		for id in BLADES do
+			p.book.found[id] = nil
+			if p.book.pin == id then
+				p.book.pin = ""
+			end
+		end
+		p.version = 10
 	end
 	SkillTree.tidy(p.skills)
 end

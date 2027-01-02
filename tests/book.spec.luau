@@ -61,10 +61,8 @@ return {
 			assert(not names[item.name], `{item.name} can be had another way`)
 		end
 	end,
-	["a fae relic carries an element and an iron one hits plain"] = function()
+	["a fae relic has a light of its own and an iron one has none"] = function()
 		for kind, own in Relics do
-			local make = Imbue.make(own.side, own.glow ~= nil)
-			assert((make == "element") == (own.side == "fae"), kind)
 			assert((own.glow ~= nil) == (own.side == "fae"), kind)
 		end
 	end,
@@ -192,7 +190,7 @@ return {
 	end,
 	["only a real page that is not done can be pinned"] = function()
 		local p = hunter()
-		for _, bad in { "nothing", "wolf", "pip_letter", "iron_blade", "relic:wolf", "relic:nothing", 7 :: any } do
+		for _, bad in { "nothing", "wolf", "pip_letter", "iron_katana", "relic:wolf", "relic:nothing", 7 :: any } do
 			assert(not Book.pin(p, bad), tostring(bad))
 		end
 		Book.kill(p, "wolf", {}, never)

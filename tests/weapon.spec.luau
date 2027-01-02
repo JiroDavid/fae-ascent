@@ -47,7 +47,7 @@ return {
 		for id in WeaponTypes do
 			local weapon = weaponOf(id)
 			local combo = Weapon.combo(weapon)
-			assert(#combo >= (if id == "blade" then 4 else 6) and combo[1] == id .. 1 and Swings.guards[id], id)
+			assert(#combo >= 6 and combo[1] == id .. 1 and Swings.guards[id], id)
 			assert(Weapon.finishes(weapon, combo[#combo]) and not Weapon.finishes(weapon, combo[1]), id)
 			local every = table.move(Weapon.air(weapon), 1, 2, #combo + 1, table.clone(combo))
 			table.insert(every, Weapon.charge(weapon))
@@ -100,7 +100,7 @@ return {
 				seen[moveId] = true
 				assert(Moves[moveId].drawn or rest(moveId) <= rest(combo[1]) * 1.25 + 0.04, moveId)
 			end
-			assert(id == "blade" or not Moves[id .. #combo + 1], id)
+			assert(not Moves[id .. #combo + 1], id)
 		end
 	end,
 	["a swing that hits twice shares its damage"] = function()
@@ -114,7 +114,7 @@ return {
 	end,
 	["a greatsword is slower than a blade, which is slower than twin blades, and hits harder to match"] = function()
 		local great = Weapon.feel("training_greatsword")
-		local blade = Weapon.feel("starter_sword")
+		local blade = Weapon.feel("training_sword_shield")
 		local daggers = Weapon.feel("training_dual_blades")
 		assert(great.pace < blade.pace * 0.65 and great.hit > blade.hit * 1.6)
 		-- the paces are those of the anim-kit
@@ -166,14 +166,17 @@ return {
 			end
 		end
 	end,
-	["races stay in their own weapon group and borrow weapons at a cost"] = function()
-		assert(Weapon.canUse("cindren", "training_dual_blades") and not Weapon.canUse("cindren", "training_umbrella"))
-		assert(Weapon.canUse("undra", "training_scythe") and not Weapon.canUse("undra", "starter_sword"))
-		assert(Weapon.mastery("cindren", "training_greatsword") == 1)
-		assert(Weapon.mastery("cindren", "training_katana") == 0.75)
-		assert(Weapon.mastery("cindren", "training_dual_blades") == 1 and Weapon.mastery("undra", "training_spear") == 1)
-		assert(Weapon.canUse("undra", "training_spear") and Weapon.canUse("cindren", "training_dual_blades"))
-		assert(Weapon.mastery("cindren", "starter_sword") == 1 and Weapon.mastery("", "training_katana") == 1)
+	["a weapon belongs to one race and nobody else holds it"] = function()
+		for id, item in Items do
+			if item.kind == "weapon" then
+				local owner = WeaponTypes[item.weaponType].race
+				for race in Races do
+					assert(Weapon.canUse(race, id) == (race == owner), `{race} {id}`)
+				end
+			end
+		end
+		assert(WeaponTypes.dual_blades.race == "umbral" and WeaponTypes.spear.race == "zephyrin")
+		assert(not WeaponTypes.blade and not Items.starter_sword)
 	end,
 	["the fan belongs to the melodin alone"] = function()
 		for _, id in { "training_fan", "iron_fan", "fae_fan" } do
@@ -188,9 +191,9 @@ return {
 		Inventory.add(p, "slime_gel", 3)
 		p.coins = 10
 		assert(Crafting.craft(p, "sword_upgrade_1"))
-		assert(Weapon.give(p, "training_hammer") and not Weapon.give(p, "training_hammer"))
-		assert(Weapon.equip(p, "training_hammer") and p.weapon.upgrade == 0)
-		assert(p.weapons.training_greatsword == 1 and not p.weapons.training_hammer)
+		assert(Weapon.give(p, "training_light_greatsword") and not Weapon.give(p, "training_light_greatsword"))
+		assert(Weapon.equip(p, "training_light_greatsword") and p.weapon.upgrade == 0)
+		assert(p.weapons.training_greatsword == 1 and not p.weapons.training_light_greatsword)
 		assert(Weapon.equip(p, "training_greatsword") and p.weapon.upgrade == 1)
 	end,
 	["only owned, usable weapons can be equipped"] = function()
@@ -199,7 +202,7 @@ return {
 		assert(not Weapon.give(p, "carrot") and not Weapon.give(p, "nonsense"))
 		Weapon.give(p, "training_umbrella")
 		local ok, why = Weapon.equip(p, "training_umbrella")
-		assert(not ok and why == "wrong group" and p.weapon.id == "training_greatsword")
+		assert(not ok and why == "wrong race" and p.weapon.id == "training_greatsword")
 	end,
 	["changing to a race that cannot hold the weapon puts it in the bag"] = function()
 		local p = cindren()

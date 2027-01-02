@@ -3,12 +3,9 @@
 -- reach is a fraction, 0.1 is 10% further
 export type WeaponType = {
 	name: string,
-	-- "any" is for the shared weapons every race may hold
-	group: "physical" | "magic" | "any",
-	-- the race this is the signature weapon of, left out for shared weapons
-	race: string?,
-	-- nobody but that race may hold it
-	only: boolean?,
+	group: "physical" | "magic",
+	-- nobody but this race may hold it (owner, 2027-01-02). A race may have more than one
+	race: string,
 	reach: number,
 	weight: string,
 	-- held in the left hand
@@ -21,7 +18,6 @@ export type WeaponType = {
 }
 
 local WeaponTypes: { [string]: WeaponType } = {
-	blade = { name = "Blade", group = "physical", reach = 0, weight = "Medium" },
 	greatsword = {
 		name = "Greatsword",
 		group = "physical",
@@ -69,7 +65,6 @@ local WeaponTypes: { [string]: WeaponType } = {
 		name = "War fan",
 		group = "magic",
 		race = "melodin",
-		only = true,
 		reach = -0.05,
 		weight = "Light",
 	},
@@ -95,8 +90,8 @@ local WeaponTypes: { [string]: WeaponType } = {
 		weight = "Light",
 		sheath = { at = { -1.15, -0.65, -0.55 }, points = { 0, -0.3, 0.95 }, edge = { 0, 1, 0 }, long = 4 },
 	},
-	dual_blades = { name = "Dual blades", group = "any", reach = 0, weight = "Light" },
-	spear = { name = "Spear", group = "any", reach = 0.2, weight = "Medium" },
+	dual_blades = { name = "Dual blades", group = "physical", race = "umbral", reach = 0, weight = "Light" },
+	spear = { name = "Spear", group = "physical", race = "zephyrin", reach = 0.2, weight = "Medium" },
 }
 
 return WeaponTypes

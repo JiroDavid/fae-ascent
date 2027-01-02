@@ -80,7 +80,25 @@ local PLAIN: Colours = {
 	elemental = false,
 }
 
+-- what a cut is drawn in: the hue of the race, deep enough to hold against a bright sky, where the lighter glow of
+-- Data/Races turns white (owner, 2027-01-02: no white slashes)
+local CUT: { [string]: Color3 } = {
+	cindren = Color3.fromRGB(255, 96, 20),
+	umbral = Color3.fromRGB(122, 58, 255),
+	zephyrin = Color3.fromRGB(36, 214, 112),
+	felyn = Color3.fromRGB(255, 172, 20),
+	undra = Color3.fromRGB(36, 130, 255),
+	noxling = Color3.fromRGB(168, 36, 236),
+	melodin = Color3.fromRGB(255, 64, 164),
+	terran = Color3.fromRGB(214, 122, 34),
+	forgekin = Color3.fromRGB(84, 138, 216),
+}
+
 function SlashFx.hue(race: string?): Color3
+	local cut = CUT[race or ""]
+	if cut then
+		return cut
+	end
 	local kin = Races[race or ""]
 	local glow = kin and kin.glow
 	return if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Color3.fromRGB(150, 70, 255)
@@ -95,7 +113,7 @@ function SlashFx.colours(race: string?, plain: boolean?): Colours
 	local body = if own then own[2] else hue
 	local deep = if own then own[3] else hue:Lerp(BLACK, 0.4)
 	return {
-		core = if own then own[1] else hue:Lerp(WHITE, 0.75),
+		core = if own then own[1] else hue:Lerp(WHITE, 0.45),
 		body = body,
 		deep = deep,
 		rim = deep:Lerp(BLACK, 0.7),

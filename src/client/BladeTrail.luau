@@ -7,7 +7,6 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Clip = require(Shared.Rules.Clip)
 local BladePath = require(Shared.Rules.BladePath)
-local Races = require(Shared.Data.Races)
 local Body6 = require(script.Parent:WaitForChild("Body6"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
@@ -87,8 +86,8 @@ local LANES: { [string]: { Lane } } = {
 	},
 	-- only the head of the hammer moves the air
 	forgekin = {
-		{ at = 0.74, wide = 0.5, clear = 0.55, tone = 0, glow = 0.15, colour = Color3.fromRGB(92, 100, 118) },
-		{ at = 0.86, wide = 0.3, clear = 0.3, tone = 0, glow = 0.35, colour = Color3.fromRGB(196, 206, 222) },
+		{ at = 0.74, wide = 0.5, clear = 0.55, tone = 0, glow = 0.15, colour = Color3.fromRGB(44, 72, 122) },
+		{ at = 0.86, wide = 0.3, clear = 0.3, tone = 0, glow = 0.35, colour = Color3.fromRGB(84, 138, 216) },
 		{
 			at = 0.97,
 			wide = 0.07,
@@ -180,6 +179,8 @@ export type Ribbon = {
 	loud: number,
 	strength: number,
 	linger: number,
+	size: number,
+	heat: number,
 	-- leaves fire behind it
 	burns: string?,
 	mine: boolean,
@@ -223,18 +224,35 @@ local function shade(hue: Color3, tone: number): Color3
 	return hue:Lerp(WHITE, tone)
 end
 
+-- the lanes above were drawn for a dark scene: by day their light adds up to white. HEAT is how white an edge starts
+local PALE, LIGHT, HEAT = 0.35, 0.5, 0.25
+local deepened: { [any]: { Lane } } = {}
+local function deep(lanes: { Lane }): { Lane }
+	local out = deepened[lanes]
+	if not out then
+		out = {}
+		for i, lane in lanes do
+			local one = table.clone(lane)
+			one.tone = if lane.tone > 0 then lane.tone * PALE elseif lane.tone <= -1 then -0.45 else lane.tone
+			one.glow = lane.glow * LIGHT
+			out[i] = one
+		end
+		deepened[lanes] = out
+	end
+	return out
+end
+
 -- mine: your own, with every lane; others get the edge and one more. plain: a weapon without the element of the race
 -- claws: three nails instead of one edge, left out it goes by the race
-function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: boolean?, claws: boolean?): Ribbon
+function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: boolean?, claws: boolean?, size: number?): Ribbon
 	local nails = if claws == nil then race == "felyn" else claws
-	local kin = Races[race or ""]
-	local glow = kin and kin.glow
 	-- a temper from the smith has a light of its own
 	local hue = blade:GetAttribute("Hue")
 	local lanes = if nails then LANES.felyn elseif race == "felyn" then LANES.other else LANES[race or ""] or LANES.other
 	if plain then
 		lanes = if nails then LANES.plain_claws else LANES.plain
 	end
+	lanes = deep(lanes)
 	if not mine and #lanes > 2 and not nails then
 		lanes = { lanes[#lanes - 1], lanes[#lanes] }
 	end
@@ -247,8 +265,7 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: b
 		lanes = lanes,
 		hue = if typeof(hue) == "Color3"
 			then hue
-			elseif glow then Color3.fromRGB(glow[1], glow[2], glow[3])
-			else Color3.fromRGB(150, 70, 255),
+			else SlashFx.hue(race),
 		blade = blade,
 		open = true,
 		held = false,
@@ -260,6 +277,8 @@ function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: b
 		mine = mine,
 		own = typeof(hue) == "Color3",
 		burnt = 0,
+		size = size or 1,
+		heat = HEAT,
 		weight = SlashFx.weightOf(blade.Parent :: Model?, race),
 	}
 	for i in lanes do
@@ -288,6 +307,8 @@ function BladeTrail.custom(blade: BasePart, lanes: { Lane }, hue: Color3): Ribbo
 		mine = false,
 		own = false,
 		burnt = 0,
+		size = 1,
+		heat = 1,
 		free = true,
 	}
 	for i in lanes do
@@ -561,7 +582,8 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 		local body = if lane.colour and not ribbon.own then lane.colour else shade(ribbon.hue, lane.tone)
 		for k, row in rows do
 			local blade = row.tip - row.guard
-			local along = lane.at
+			-- a bigger one reaches out past the tip and stays off the hands
+			local along = lane.at * (1 + (ribbon.size - 1) * 0.5)
 			local uneven = (row.seed * (i * 7.31)) % 1
 			places[k] = row.guard + blade * along + row.across * (lane.side or 0)
 			local age = row.age / STAND
@@ -570,7 +592,7 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 			end
 			local old = BladePath.old(age, along)
 			-- the tail runs out to a point
-			widths[k] = blade.Magnitude * lane.wide * SOFT * heft * (1 + 0.2 * power) * (1 - 0.85 * old ^ 1.5)
+			widths[k] = blade.Magnitude * lane.wide * ribbon.size * SOFT * heft * (1 + 0.2 * power) * (1 - 0.85 * old ^ 1.5)
 			if own.torn then
 				widths[k] *= 0.3 + 1.3 * uneven
 				broken[k] = uneven < 0.3 and old > 0.25
@@ -578,7 +600,7 @@ local function draw(ribbon: Ribbon, eye: Vector3)
 			local see = BladePath.see(age, along, lane.clear)
 			local near = math.clamp(((places[k] - eye).Magnitude - 2.5) / (NEAR - 2.5), 0, 1)
 			sees[k] = 1 - (1 - see) * near * row.moving * ribbon.strength
-			colours[k] = if lane.edge then body:Lerp(WHITE, BladePath.hot(age)) else body
+			colours[k] = if lane.edge then body:Lerp(WHITE, BladePath.hot(age) * ribbon.heat) else body
 		end
 		for k, at in s.joints do
 			if k > count then

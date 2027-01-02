@@ -62,7 +62,6 @@ local Quests: { [string]: Quest } = {
 		coins = 20,
 		xp = 0,
 		rankXp = 5,
-		gives = "starter_sword",
 		offer = "Ever since the Tower fell, things come out of the grass. Main Gate, Slime Meadow, three slimes. Every climber starts there. Follow the road.",
 		reward = "pip_letter",
 		complete = "All three? You have the look, you know. Take Dunmar this letter. He only works for climbers I write about.",

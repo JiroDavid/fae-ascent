@@ -9,11 +9,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 if not require(Shared:WaitForChild("Features")).Lab then
 	return
 end
-local Races = require(Shared.Data.Races)
 local WeaponTypes = require(Shared.Data.WeaponTypes)
 local Net = require(Shared.Net)
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Kit = script.Parent:WaitForChild("AnimKit")
 local PoseKit = require(Kit:WaitForChild("PoseKit"))
@@ -28,7 +28,7 @@ local player = Players.LocalPlayer
 local weaponEvent = Net.event("LabWeapon")
 local raceEvent = Net.event("LabRace")
 
-local ORDER = { "blade", "greatsword", "light_greatsword", "katana", "rapier", "claws", "umbrella", "scythe", "fan",
+local ORDER = { "greatsword", "light_greatsword", "katana", "rapier", "claws", "umbrella", "scythe", "fan",
 	"sword_shield", "hammer", "dual_blades" }
 local MOVES = { "daggerDance", "daggerPhantom", "scytheStorm", "rapierWaltz", "umbrellaTempest", "katanaIaido" }
 -- where the enemy is taken to stand, studs ahead: the showpieces are drawn for 6
@@ -39,18 +39,16 @@ local function speed(): number
 end
 
 local function hue(): Color3
-	local race = Races[player:GetAttribute("Race") or ""]
-	local glow = race and race.glow
-	return if glow then Color3.fromRGB(glow[1], glow[2], glow[3]) else Color3.fromRGB(190, 220, 255)
+	return SlashFx.hue(player:GetAttribute("Race") :: string?)
 end
 
 local function hold(weaponType: string)
 	if player:GetAttribute("WeaponType") == weaponType then
 		return
 	end
-	-- a fan and a shield are only given to their own race
+	-- a weapon is only given to its own race
 	local kind = WeaponTypes[weaponType]
-	if kind.only and player:GetAttribute("Race") ~= kind.race then
+	if player:GetAttribute("Race") ~= kind.race then
 		raceEvent:FireServer(kind.race)
 		task.wait(1)
 	end

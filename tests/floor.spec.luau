@@ -51,7 +51,6 @@ local function sources(): { [string]: string }
 	for _, race in Races do
 		out[race.training] = "the race"
 	end
-	out.starter_sword = "first_blade"
 	return out
 end
 

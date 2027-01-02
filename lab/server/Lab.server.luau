@@ -55,6 +55,12 @@ local function hold(p: Progression.Profile, id: string)
 	p.weapon = { id = id, upgrade = upgrade }
 end
 
+-- highest level and every move learned: at level 1 the enemies here end a test in a few blows
+local function top(p: Progression.Profile)
+	p.level, p.xp = Progression.MAX_LEVEL, 0
+	SkillTree.max(p.skills, p.race)
+end
+
 local function weaponOfType(weaponType: string): string?
 	for id, item in Items do
 		if item.kind == "weapon" and item.weaponType == weaponType then
@@ -74,8 +80,11 @@ Net.event("LabWeapon").OnServerEvent:Connect(function(player: Player, id: unknow
 		return
 	end
 	local kind = Weapon.typeOf(id)
-	if kind and kind.only and not Weapon.canUse(p.race, id) then
-		return
+	-- a weapon belongs to a race, so the race comes along
+	if kind and not Weapon.canUse(p.race, id) then
+		Race.choose(p, kind.race, true)
+		top(p)
+		CharacterService.refresh(player, true)
 	end
 	hold(p, id)
 	CharacterService.previewTier(player, if tier == item.tier then nil else tier)
@@ -116,11 +125,6 @@ Net.event("LabSkill").OnServerEvent:Connect(function(player: Player, slot: unkno
 	PlayerData.changed(player)
 end)
 
--- highest level and every move learned: at level 1 the enemies here end a test in a few blows
-local function top(p: Progression.Profile)
-	p.level, p.xp = Progression.MAX_LEVEL, 0
-	SkillTree.max(p.skills, p.race)
-end
 
 -- whoever joins has it all: level, moves, weapons, armour, outfits, relics, and health for long tests
 local HEALTH = 20

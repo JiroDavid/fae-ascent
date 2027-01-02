@@ -542,7 +542,6 @@ for new, old in WeaponStandIns.moves do
 end
 Attacks.fill(Moves)
 KitIndex.fill(Moves)
-KitTimings.fill(Moves, { "blade1", "blade5", "blade3", "blade2", "blade4", "blade6" })
-ComboTimings.ORDER.blade = { 1, 5, 4, 6 }
+KitTimings.fill(Moves)
 
 return Moves

@@ -209,16 +209,6 @@ local function plainly(id: string, tierOverride: string?): { Built }
 	if made then
 		return made
 	end
-	-- the training blade has a real model in Jiro's place
-	local meshes = ReplicatedStorage:FindFirstChild("Meshes")
-	local katana = meshes and meshes:FindFirstChild("Katana")
-	if item.weaponType == "blade" and katana and katana:IsA("MeshPart") then
-		local part = katana:Clone()
-		part.Size = katana.Size * (4.8 / katana.Size.X)
-		local offset = GRIP * CFrame.new(0, 0, -1.7) * CFrame.Angles(0, math.rad(-90), 0)
-		table.insert(out, { part = part, offset = offset, left = false })
-		return out
-	end
 	for _, hand in if look.both then { false, true } else { false } do
 		for _, piece in look.pieces do
 			local part = Instance.new("Part")

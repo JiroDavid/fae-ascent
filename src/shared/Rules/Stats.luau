@@ -17,9 +17,9 @@ Stats.NAMES = { strength = "Strength", vitality = "Vitality", spirit = "Spirit" 
 Stats.PER_POINT = { strength = 1, vitality = 8, spirit = 5 } :: { [string]: number }
 Stats.PER_UPGRADE = Recipes.sword_upgrade_1.attackPerUpgrade
 Stats.ATTACK = {
-	wood = Items.starter_sword.attack :: number,
-	iron = Items.iron_blade.attack :: number,
-	fae = Items.fae_blade.attack :: number,
+	wood = Items.training_katana.attack :: number,
+	iron = Items.iron_katana.attack :: number,
+	fae = Items.fae_katana.attack :: number,
 } :: { [string]: number }
 
 function Stats.power(level: number, strength: number): number

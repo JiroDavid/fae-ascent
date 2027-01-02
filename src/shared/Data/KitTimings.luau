@@ -85,12 +85,6 @@ KitTimings.combos = {
 		{ id = "undra_m1_4", hits = { 11, 17 }, cancel = 28, recover = 16 },
 		{ id = "undra_m1_5", hits = { 20 }, cancel = 40, recover = 22 },
 	},
-	blade = {
-		{ id = "blade1", hits = { 8 }, cancel = 21, recover = 16 },
-		{ id = "blade5", hits = { 8 }, cancel = 20, recover = 16 },
-		{ id = "blade4", hits = { 9 }, cancel = 21, recover = 16 },
-		{ id = "blade6", hits = { 16 }, cancel = 38, recover = 20 },
-	},
 } :: { [string]: { Step } }
 
 -- the older timing swung a hammer at this pace
@@ -130,8 +124,7 @@ local function rate(moves: { [string]: any }, combo: { string }): number
 	return damage / time
 end
 
--- old: the combo of the plain blade before. The kits still name theirs themselves
-function KitTimings.fill(moves: { [string]: any }, old: { string })
+function KitTimings.fill(moves: { [string]: any })
 	for weapon, steps in KitTimings.combos do
 		local kit: any = nil
 		for _, list in { KitIndex.kits, KitIndex.extra } do
@@ -141,7 +134,7 @@ function KitTimings.fill(moves: { [string]: any }, old: { string })
 				end
 			end
 		end
-		local before = math.min(MOST, rate(moves, if kit then kit.combo else old) * (SLOWER[weapon] or 1))
+		local before = math.min(MOST, rate(moves, kit.combo) * (SLOWER[weapon] or 1))
 		local damage, frames, ids = 0, 0, {}
 		for _, step in steps do
 			damage += moves[step.id].multiplier

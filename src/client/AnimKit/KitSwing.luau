@@ -8,6 +8,7 @@ local KitTimings = require(Shared.Data.KitTimings)
 local Moves = require(Shared.Data.Moves)
 local PoseKit = require(script.Parent:WaitForChild("PoseKit"))
 local KitShape = require(script.Parent:WaitForChild("KitShape"))
+local KitStance = require(script.Parent:WaitForChild("KitStance"))
 local M1 = require(script.Parent:WaitForChild("M1"))(PoseKit)
 
 local KitSwing = {}
@@ -55,7 +56,7 @@ local function build(id, weaponType, index)
 			end
 		end
 		if mark and not string.match(mark[2], "^rapier/") and not string.match(mark[2], "pierce") then
-			table.insert(cuts, { math.max(0, at - 0.08), at + 0.09 })
+			table.insert(cuts, { math.max(0, at - 0.1), at + 0.13 })
 		end
 	end
 	local raw = {
@@ -99,11 +100,12 @@ end
 
 -- puts the clips in the place of the old ones
 function KitSwing.fill(clips)
+	KitStance.fill(clips, M1)
 	for weaponType, steps in KitTimings.combos do
 		local before = nil
 		for index, step in steps do
 			local rule = Moves[step.id]
-			local name = if weaponType == "blade" then "blade_" .. step.id else AirAttack.clip(clips, rule.kit, rule.clip)
+			local name = AirAttack.clip(clips, rule.kit, rule.clip)
 			if name then
 				clips[name] = build(step.id, weaponType, index)
 				-- the clip this one goes on from without a seam
@@ -116,16 +118,6 @@ end
 -- what belongs to a move that is drawn by the kit: looks (the marks it leaves) and cuts (when the blade leaves its trail)
 function KitSwing.of(id)
 	return swings[id]
-end
-
--- a move of the plain blade as if it came from a kit
-function KitSwing.plain(id)
-	return swings[id] ~= nil and Moves[id].kit == nil
-end
-function KitSwing.rule(id, rule, race)
-	local own = table.clone(rule)
-	own.kit, own.clip, own.race, own.legs = "blade", id, race, "walk"
-	return own
 end
 
 return KitSwing

@@ -181,8 +181,8 @@ function Impact.play(name, origin, opts)
 				b.Color = ColorSequence.new(Color3.fromRGB(22, 18, 16))
 				b.LightEmission, b.LightInfluence = 0, 1
 			else
-				b.Color = ColorSequence.new(if line.kind == "core" then Color3.new(1, 1, 1) else color)
-				b.LightEmission, b.LightInfluence = 1, 0
+				b.Color = ColorSequence.new(if line.kind == "core" then color:Lerp(Color3.new(1, 1, 1), 0.12) else color)
+				b.LightEmission, b.LightInfluence = 0.3, 0
 				b.ZOffset = 0.05
 			end
 			b.Parent = part

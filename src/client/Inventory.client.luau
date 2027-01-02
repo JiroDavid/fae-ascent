@@ -218,7 +218,7 @@ local function stats(p: Progression.Profile, id: string): { [string]: number }
 	local attack = (Items[id].attack or 0) + upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 	local power = Stats.of(p).power
 	return {
-		Damage = math.floor(feel.hit * (power + attack) * Weapon.mastery(p.race, id)),
+		Damage = math.floor(feel.hit * (power + attack)),
 		Speed = feel.pace,
 		Reach = feel.range,
 	}
@@ -324,10 +324,7 @@ local function describe(p: Progression.Profile)
 			elseif fits then `From level {Weapon.levelOf(id)}`
 			else "Your race cannot use this"
 	)
-	note.Text = if usable and Weapon.mastery(p.race, id) < 1
-		then "Not your race's weapon: 25% less damage"
-		elseif using then ""
-		else "The red line is the weapon in your hand"
+	note.Text = if using then "" else "The red line is the weapon in your hand"
 end
 
 -- the weapon a race is made for comes first, then what it can use at all

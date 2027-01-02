@@ -433,7 +433,7 @@ function CombatService.start(_mobs: Folder)
 		local gain, further = Combat.chargeGain(id, stage)
 		-- the lab's fair fight: any weapon for the look, the damage of the tier the enemy is made for
 		local fair = if Features.Lab then player:GetAttribute("LabAttack") :: number? else nil
-		local scale = if fair then 1 else Weapon.mastery(character.race, held)
+		local scale = 1
 		local attack = fair or weaponAttack(character)
 		local times = lastUsed[player] or {}
 		lastUsed[player] = times

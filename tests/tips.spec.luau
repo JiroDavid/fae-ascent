@@ -43,7 +43,7 @@ return {
 		for device, words in want do
 			for i, step in STEPS do
 				local p = Progression.newProfile()
-				p.weapon.id = "starter_sword"
+				p.weapon.id = "training_greatsword"
 				step(p)
 				local tip = Tips.current(p, device :: any) or ""
 				assert(string.find(tip, words[i], 1, true), `{device} {i}: {tip}`)
@@ -57,7 +57,7 @@ return {
 	["tips follow what the player is doing"] = function()
 		local p = Progression.newProfile()
 		assert(string.find(Tips.current(p) or "", "Pip", 1, true))
-		p.weapon.id = "starter_sword"
+		p.weapon.id = "training_greatsword"
 		p.quests.active.first_blade = 0
 		assert(string.find(Tips.current(p) or "", "attack", 1, true))
 		p.quests.active.first_blade = 3

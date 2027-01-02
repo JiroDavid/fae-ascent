@@ -144,7 +144,7 @@ function AimService.start(lent: Lent)
 		local crit =
 			Combat.critical(SkillTree.bonus(skills, "critChance"), SkillTree.bonus(skills, "critDamage"), math.random())
 		local bonus = SkillTree.bonus(skills, "damage") + lent.boost(player.Character, "damage")
-		local scale = Weapon.mastery(character.race, character.weapon.id) * crit
+		local scale = crit
 		-- the lab's fair fight, as in CombatService
 		local fair = if Features.Lab then player:GetAttribute("LabAttack") :: number? else nil
 		if fair then

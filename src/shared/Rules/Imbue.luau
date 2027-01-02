@@ -1,19 +1,12 @@
 --!strict
--- when the element of a race shows. An ability always has it, that is his own magic. A plain blow has only what the
--- weapon has: steel and iron cut the air and nothing else, a fae weapon or one a smith has put a light in burns, freezes
--- or rings with every swing. CharacterService writes what is in his hand on the body (attribute Make)
+-- every weapon belongs to a race, and every blow shows it, whatever the weapon is made of (owner, 2027-01-02: steel left
+-- white cuts, which he does not want). CharacterService writes what is in his hand on the body (attribute Make)
 local Imbue = {}
 
 export type Make = "wood" | "iron" | "element"
 
--- the fan is magic from the first one on (owner, 2027-01-01)
-local ALWAYS: { [string]: boolean } = { fan = true }
-
-function Imbue.make(tier: string?, tempered: boolean, weapon: string?): Make
-	if tempered or tier == "fae" or ALWAYS[weapon or ""] then
-		return "element"
-	end
-	return "iron"
+function Imbue.make(_tier: string?, _tempered: boolean, _weapon: string?): Make
+	return "element"
 end
 
 type Rule = { mana: number?, ultimate: boolean? }

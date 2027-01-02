@@ -23,7 +23,7 @@ local SETS = { outfit = Keepsakes.outfits, belt = Keepsakes.belts, temper = Keep
 local function somebody(coins)
 	local p = Progression.newProfile()
 	p.level, p.coins = 10, coins or 0
-	p.weapon.id = "iron_blade"
+	p.weapon.id = "iron_katana"
 	return p
 end
 
@@ -104,7 +104,7 @@ return {
 		assert(Look.wear(p, "belt_lantern") == "belt" and Look.worn(p, "belt_lantern"))
 		assert(Look.wear(p, "belt_lantern") == "belt" and p.look.belt == "")
 		assert(Shop.sell(p, "mira", "belt_lantern", 1, 5) == "unwanted")
-		for _, bad in { "nonsense", "iron_blade", "carrot", 5, {}, false } do
+		for _, bad in { "nonsense", "iron_katana", "carrot", 5, {}, false } do
 			assert(Look.wear(p, bad) == nil, tostring(bad))
 		end
 	end,
@@ -129,16 +129,16 @@ return {
 	["a temper names the weapon in hand, whichever it is, and adds nothing to a blow"] = function()
 		local p = somebody()
 		local before = Stats.of(p)
-		assert(Look.weaponName(p) == Items.iron_blade.name and Look.hue(p) == nil)
+		assert(Look.weaponName(p) == Items.iron_katana.name and Look.hue(p) == nil)
 		Inventory.add(p, "temper_dew", 1)
 		assert(Look.wear(p, "temper_dew") == "temper" and #Look.hue(p) == 3)
 		assert(Look.weaponName(p) == Items.temper_dew.name)
-		p.weapon.id = "fae_blade"
+		p.weapon.id = "fae_katana"
 		assert(Look.weaponName(p) == Items.temper_dew.name)
 		local after = Stats.of(p)
 		assert(after.power == before.power and after.guard == before.guard and after.maxHealth == before.maxHealth)
 		p.look.temper = "gone"
-		assert(Look.hue(p) == nil and Look.weaponName(p) == Items.fae_blade.name)
+		assert(Look.hue(p) == nil and Look.weaponName(p) == Items.fae_katana.name)
 	end,
 	["a drink lasts for one hunt, and a boss is one"] = function()
 		local p = somebody()

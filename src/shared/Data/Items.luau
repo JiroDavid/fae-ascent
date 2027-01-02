@@ -63,7 +63,6 @@ local function keepsake(kind: Kind, name: string, description: string): Item
 end
 
 local Items: { [string]: Item } = {
-	starter_sword = steel("Steel Blade", "blade", "Plain, honest and a little dull. Everybody starts here."),
 	training_greatsword = steel("Steel Greatsword", "greatsword", "Slow, but every swing hits very hard."),
 	training_katana = steel("Steel Katana", "katana", "Draw, cut, put it away. Do not let them see which came first."),
 	training_dual_blades = steel("Steel Twin Blades", "dual_blades", "One in each hand, and neither of them waits."),
@@ -85,7 +84,6 @@ local Items: { [string]: Item } = {
 	),
 	training_hammer = steel("Steel Hammer", "hammer", "The heaviest thing in the yard. Aim first."),
 
-	iron_blade = forged("iron", "Aster Guard Blade", "blade", "The plain iron sword of the city guards."),
 	iron_greatsword = forged(
 		"iron",
 		"Emberhand Greatsword",
@@ -129,12 +127,6 @@ local Items: { [string]: Item } = {
 		"An iron hammer. The first one wore out, and so did three anvils."
 	),
 
-	fae_blade = forged(
-		"fae",
-		"Sylvareth Blade",
-		"blade",
-		"Cut from a leaf of the great tree in Elderwood. It never rusts."
-	),
 	fae_greatsword = forged(
 		"fae",
 		"Caldera Greatsword",

@@ -2,7 +2,6 @@ local fs = require("@lune/fs")
 local Combat = require("../src/shared/Rules/Combat")
 local KitIndex = require("../src/shared/Data/KitIndex")
 local KitTimings = require("../src/shared/Data/KitTimings")
-local Loadout = require("../src/shared/Rules/Loadout")
 local Moves = require("../src/shared/Data/Moves")
 
 local NAMES = {
@@ -29,21 +28,14 @@ return {
 		end
 	end,
 	["a click of the game is a step of the kit"] = function()
-		for weapon, steps in KitTimings.combos do
-			for i, step in steps do
+		for _, steps in KitTimings.combos do
+			for _, step in steps do
 				local times = Combat.strikes(step.id)
 				assert(#times == #step.hits and Moves[step.id].drawn, step.id)
 				for n, f in step.hits do
 					assert(math.abs(times[n] - f / 60) < 1e-6, `{step.id} {n}`)
 				end
 				assert(math.abs(Combat.open(step.id) - step.cancel / 60) < 1e-6, step.id)
-			end
-			if weapon == "blade" then
-				local combo = Loadout.combo("cindren", "starter_sword")
-				for i, step in steps do
-					assert(combo[i] == step.id, step.id)
-				end
-				assert(#combo == #steps)
 			end
 		end
 	end,

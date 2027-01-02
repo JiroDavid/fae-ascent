@@ -14,7 +14,6 @@ local SPINED = Vector3.yAxis
 -- flyCentre: the middle of a thrown weapon. edgeAxis: what goes first, where that is not the edge: the hammer has a
 -- spike on that side and hits with the blunt face
 KitShape.weapons = {
-	blade = { kit = "blade", length = 4.3 },
 	greatsword = { kit = "greatsword", length = 7.1, offhand = 1.25, edgeAxis = SPINED },
 	light_greatsword = { kit = "lightGreatsword", length = 6.2, offhand = 0.95, edgeAxis = SPINED },
 	katana = { kit = "katana", length = 5.2, offhand = 1.05, edgeAxis = SPINED },

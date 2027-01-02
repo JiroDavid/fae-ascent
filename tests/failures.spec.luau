@@ -230,7 +230,7 @@ return {
 				PlayerDataService = {
 					get = function()
 						return {
-							weapon = { id = "starter_sword", upgrade = 0 },
+							weapon = { id = "training_greatsword", upgrade = 0 },
 							race = "terran",
 							skills = {},
 							level = 1,

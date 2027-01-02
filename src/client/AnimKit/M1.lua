@@ -393,7 +393,8 @@ return function(PoseKit)
 
 	---------------------------------------------------------------- 11. dual blades (light): left, right, both
 	do
-		local ready = { root = V(0, -0.55, 0), lean = 18, twist = 18, tilt = 0, arm = V(0.7, -0.5, 0.5), off = V(-0.65, -0.4, 0.7), blade = V(0.3, 0.3, 1), edge = V(0, -1, 0), blade2 = V(-0.3, 0.3, 1), edge2 = V(0, -1, 0), rf = V(0.8, -3, -1.0), lf = V(-0.7, -3, 1.1) }
+		-- changed: both fists in front of the chest and the blades backhanded, out of the bottom of the fists
+		local ready = { root = V(0, -0.6, 0), lean = 20, twist = 14, tilt = 0, arm = V(-0.3, -0.5, 0.85), off = V(0.2, -0.15, 1), blade = V(0.85, -0.3, 0.45), edge = V(0.45, 0, 0.9), blade2 = V(-0.85, -0.2, 0.5), edge2 = V(-0.45, 0, 0.9), rf = V(0.8, -3, -1.0), lf = V(-0.7, -3, 1.1) }
 		local restL = { off = V(-0.6, -0.55, 0.45), blade2 = V(-0.6, 0.2, 0.8) }
 		local one = tweak(forehand({ w = 3, h = 6, c = 15, from = 0.55, to = -0.35, deep = 0.7 }), nil, restL)
 		local two = mirror(tweak(forehand({ w = 4, h = 7, c = 16, from = 0.1, to = 0.3, deep = 0.7 }), nil, restL))

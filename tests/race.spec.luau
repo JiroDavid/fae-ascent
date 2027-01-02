@@ -47,7 +47,7 @@ return {
 	end,
 	["an earned weapon is never swapped away"] = function()
 		local p = Progression.newProfile()
-		Items.test_relic = { name = "Relic", attack = 50, weaponType = "spear" }
+		Items.test_relic = { name = "Relic", attack = 50, weaponType = "greatsword" }
 		p.weapon.id = "test_relic"
 		local ok = Race.choose(p, "cindren", false)
 		Items.test_relic = nil

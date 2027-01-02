@@ -275,7 +275,7 @@ local function newBeam(part, a0, a1, z)
 	local b = Instance.new("Beam")
 	b.Attachment0, b.Attachment1 = a0, a1
 	b.FaceCamera = true
-	b.LightEmission, b.LightInfluence = 1, 0
+	b.LightEmission, b.LightInfluence = 0.3, 0 -- 1 in the kit, which adds up to white by day
 	b.Segments = 12
 	b.ZOffset = z
 	b.Enabled = false
@@ -357,7 +357,10 @@ end
 function SlashBurst.play(name, origin, opts)
 	opts = opts or {}
 	local color = ColorSequence.new(opts.color or Color3.fromRGB(190, 220, 255))
-	local white = ColorSequence.new(Color3.new(1, 1, 1))
+	-- added to the kit: nothing is white, the heart of a cut and its afterline are paler shades of the race
+	local base = opts.color or Color3.fromRGB(190, 220, 255)
+	local heart = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.3))
+	local after = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.1))
 	for _, slash in SlashBurst.layout(name, opts.scale or 1, opts.rng or Random.new(), opts.mirror, opts.turn) do
 		local rig = table.remove(pool)
 		if not rig then
@@ -368,7 +371,7 @@ function SlashBurst.play(name, origin, opts)
 		end
 		rig.part.CFrame = origin * slash.cframe
 		for k = 1, 2 do
-			rig.glow[k].Color, rig.core[k].Color = color, white
+			rig.glow[k].Color, rig.core[k].Color = color, if slash.ghost then after else heart
 		end
 		table.insert(live, { rig = rig, slash = slash, age = 0 })
 	end

@@ -54,7 +54,7 @@ local function character(version: number): any
 		race = "cindren",
 		coins = 415,
 		inventory = { slime_gel = 7, copper_ore = 2, river_fish = 1, gate_shard = 1 },
-		weapon = { id = "starter_sword", upgrade = 1 },
+		weapon = { id = "training_greatsword", upgrade = 1 },
 		quests = {
 			active = { shadow_at_gate = 0 },
 			done = { first_blade = true, sharper_edge = true, earn_supper = true },
@@ -63,7 +63,7 @@ local function character(version: number): any
 	}
 	if version >= 2 then
 		p.weapon = { id = "training_greatsword", upgrade = 1 }
-		p.weapons = { training_hammer = 1, starter_sword = 0 }
+		p.weapons = { training_hammer = 1, training_light_greatsword = 0 }
 		p.skills = {
 			unlocked = { cindren_emberblood = true, cindren_ember_cleave = true },
 			equipped = { Q = "cindren_ember_cleave" },
@@ -153,7 +153,7 @@ return {
 	end,
 	["a save from a newer game keeps what this one does not know"] = function()
 		local p = character(7)
-		p.version, p.wings = 9, { colour = "gold" }
+		p.version, p.wings = 11, { colour = "gold" }
 		local a = account(3, { p })
 		a.version, a.house = 12, { rooms = 3 }
 		local after, ok = open(a)

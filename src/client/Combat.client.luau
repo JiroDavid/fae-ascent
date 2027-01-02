@@ -39,7 +39,6 @@ local Bolts = require(script.Parent:WaitForChild("Bolts"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
 local Body6 = require(script.Parent:WaitForChild("Body6"))
-local KitSwing = (require :: any)(script.Parent:WaitForChild("AnimKit"):WaitForChild("KitSwing"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local ComboView = require(script.Parent:WaitForChild("ComboView"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
@@ -218,13 +217,6 @@ for id, rule in Rules :: any do
 	end
 end
 
-for id, rule in Rules :: any do
-	if KitSwing.plain(id) then
-		Moves[poseName(id)] =
-			{ kit = true, rule = rule, keys = { {} }, duration = rule.duration, hit = rule.hit, burden = 0.35 }
-	end
-end
-
 local function held(): string
 	return if profile then profile.weapon.id else ""
 end
@@ -271,8 +263,8 @@ local function guess(id: string, index: number, model: Instance): number
 	local item = Items[held()]
 	local weapon = (item and item.attack or 0) + now.weapon.upgrade * Recipes.sword_upgrade_1.attackPerUpgrade
 	local more = CombatRules.hitBonus(has, isSkill, last, hum.Health / math.max(hum.MaxHealth, 1))
-	local power, scale = Stats.of(now, model:GetAttribute("Kind") :: string?).power, Weapon.mastery(now.race, held())
-	return math.floor(CombatRules.damage(id, power, weapon, more, scale, index) * (1 + buff(model, "expose")))
+	local power = Stats.of(now, model:GetAttribute("Kind") :: string?).power
+	return math.floor(CombatRules.damage(id, power, weapon, more, 1, index) * (1 + buff(model, "expose")))
 end
 
 local function torsoOf(model: Instance): BasePart?
@@ -1010,7 +1002,7 @@ local function frame(dt: number)
 	if not pressed then
 		spent = false
 	end
-	local kit = Loadout.kit(raceNow(), held()) ~= nil or weaponType == "blade"
+	local kit = Loadout.kit(raceNow(), held()) ~= nil
 	-- with a kit holding the button keeps the combo going, the charged swing belongs to the old weapon combos
 	local dead = walker == nil or walker.Health <= 0
 	local aims = armed == true and not dead and held() ~= "" and aimKey:GetState() == true

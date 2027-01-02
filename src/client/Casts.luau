@@ -41,6 +41,7 @@ local SwingFx = require(Client:WaitForChild("SwingFx"))
 local KitFx = Client:WaitForChild("KitFx")
 local AnimKit = Client:WaitForChild("AnimKit")
 local KitSwing = (require :: any)(AnimKit:WaitForChild("KitSwing"))
+local SlashFx = require(script.Parent:WaitForChild("SlashFx"))
 local SlashBurst = (require :: any)(AnimKit:WaitForChild("SlashBurst"))
 local KitImpact = (require :: any)(AnimKit:WaitForChild("Impact"))
 
@@ -206,6 +207,8 @@ function Casts.trail(char: Model, on: boolean | string)
 	end
 end
 
+-- how much wider the trail of the left click is than the strip of its blade
+local TRAIL = 1.45
 -- the ribbon of a clip: opened and closed by the same marks as the old strip, fed in step
 local function ribbon(cast: Cast, on: boolean | string, at: number)
 	for _, cut in cast.cuts do
@@ -225,7 +228,8 @@ local function ribbon(cast: Cast, on: boolean | string, at: number)
 					(cast.rule :: any).race or cast.rule.kit,
 					cast.mine,
 					cast.voice ~= nil,
-					cast.rule.kit == "felyn"
+					cast.rule.kit == "felyn",
+					if cast.drawn then TRAIL else 1
 				)
 			)
 		end
@@ -588,9 +592,6 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		return nil
 	end
 	local swing = if char:GetAttribute("Body6") ~= nil then KitSwing.of(id) else nil
-	if swing and KitSwing.plain(id) then
-		rule = KitSwing.rule(id, rule, race)
-	end
 	local clip = ClipIndex.get(rule.kit, rule.clip)
 	local drawn = Body6.clip(char, rule.kit, rule.clip)
 	-- the clip that is seen says when: the effects of a move that was drawn anew came at the moments of the old one
@@ -643,7 +644,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		looks = if swing then swing.looks else {},
 		look = 1,
 		drawn = swing ~= nil,
-		hue = colourOf({} :: any, race),
+		hue = SlashFx.hue(race),
 		parts = parts,
 		part = 1,
 		from = options.from,
@@ -922,6 +923,8 @@ end
 
 -- what a blow of the anim-kit leaves in the air where the enemy stands: cuts for a blade, rings for a blunt weapon
 local FRONT = 4.5
+-- how much larger than in the kit (owner: bigger slashes)
+local MARK, RING = 1.6, 1.3
 local function leave(cast: Cast)
 	local look = cast.looks[cast.look]
 	while look and cast.shown >= look.at do
@@ -929,9 +932,14 @@ local function leave(cast: Cast)
 		local spot = placed(cast.root, cast.aside) * CFrame.new(0, 0.2, -FRONT)
 		if look.impact then
 			local at = if look.name == "swing" then spot else spot * CFrame.new(0, -3.15, 0)
-			KitImpact.play(look.name, at, { color = cast.hue, scale = look.scale })
+			KitImpact.play(look.name, at, { color = cast.hue, scale = look.scale * RING })
 		else
-			SlashBurst.play(look.name, spot, { color = cast.hue, scale = look.scale, mirror = look.mirror, turn = look.turn })
+			SlashBurst.play(look.name, spot, {
+				color = cast.hue,
+				scale = look.scale * MARK,
+				mirror = look.mirror,
+				turn = look.turn,
+			})
 		end
 		look = cast.looks[cast.look]
 	end

@@ -7,16 +7,6 @@ local WeaponTypes = require("../Data/WeaponTypes")
 local Combat = require("./Combat")
 local Progression = require("./Progression")
 
--- another race's signature weapon hits 25% softer
-local BORROWED = 0.75
-
-local groupOf: { [string]: string } = {}
-for _, kind in WeaponTypes do
-	if kind.race then
-		groupOf[kind.race] = kind.group
-	end
-end
-
 local Weapon = {}
 
 function Weapon.typeOf(id: string): WeaponTypes.WeaponType?
@@ -59,18 +49,10 @@ function Weapon.reach(id: string): number
 	return if kind then kind.reach else 0
 end
 
--- races stay inside their own group, physical or magic, and some weapons belong to one race alone
+-- every weapon belongs to one race. Whoever has none yet may hold anything
 function Weapon.canUse(race: string, id: string): boolean
 	local kind = Weapon.typeOf(id)
-	if kind and kind.only and groupOf[race] and race ~= kind.race then
-		return false
-	end
-	return not kind or kind.group == "any" or groupOf[race] == nil or groupOf[race] == kind.group
-end
-
-function Weapon.mastery(race: string, id: string): number
-	local kind = Weapon.typeOf(id)
-	return if kind and kind.race and race ~= "" and kind.race ~= race then BORROWED else 1
+	return not kind or race == "" or kind.race == race
 end
 
 function Weapon.owns(p: Progression.Profile, id: string): boolean
@@ -100,7 +82,7 @@ function Weapon.equip(p: Progression.Profile, id: string): (boolean, string?)
 		return false, "not owned"
 	end
 	if not Weapon.canUse(p.race, id) then
-		return false, "wrong group"
+		return false, "wrong race"
 	end
 	if p.level < Weapon.levelOf(id) then
 		return false, "level too low"

@@ -102,7 +102,7 @@ local function button(parent: Instance, text: string, x: number, width: number, 
 end
 
 -- weapons: every weapon item in every tier
-heading("Weapons (any race can hold any weapon here)")
+heading("Weapons (each one brings its race along)")
 local weapons = {}
 for id, item in Items do
 	if item.kind == "weapon" then

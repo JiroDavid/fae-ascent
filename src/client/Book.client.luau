@@ -140,7 +140,7 @@ end
 local function inHand(p: Progression.Profile): string
 	local held = Items[p.weapon.id]
 	local race = Races[p.race]
-	return if held and held.weaponType then p.weapon.id elseif race then race.training else "starter_sword"
+	return if held and held.weaponType then p.weapon.id elseif race then race.training else "training_greatsword"
 end
 
 local function relicPicture(at: Frame, p: Progression.Profile, kind: string, rank: number)

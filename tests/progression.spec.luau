@@ -27,14 +27,14 @@ return {
 		local p = Progression.newProfile()
 		p.version, p.skills, p.race, p.level, p.coins = 1, nil, "cindren", 12, 80
 		Progression.migrate(p)
-		assert(p.version == 9 and p.level == 12 and p.coins == 80)
+		assert(p.version == 10 and p.level == 12 and p.coins == 80)
 		assert(p.skills.unlocked.cindren_emberblood and p.skills.rank == 1)
 	end,
 	["a save from before weapons and skills existed still loads"] = function()
 		local p = Progression.newProfile() :: any
 		p.version, p.weapons, p.skills, p.race, p.coins = 1, nil, nil, "cindren", 40
 		Progression.migrate(p)
-		assert(p.version == 9 and p.coins == 40 and next(p.weapons) == nil)
+		assert(p.version == 10 and p.coins == 40 and next(p.weapons) == nil)
 		assert(p.skills.unlocked.cindren_emberblood)
 	end,
 	["weapons that were taken out leave the bag and the hand"] = function()
@@ -63,7 +63,7 @@ return {
 		p.skills.unlocked.cindren_hearthguard = true
 		p.skills.equipped.Q = "cindren_hearthguard"
 		Progression.migrate(p)
-		assert(p.version == 9 and p.skills.rank == 4 and p.skills.rankXp == 30)
+		assert(p.version == 10 and p.skills.rank == 4 and p.skills.rankXp == 30)
 		assert(not p.skills.unlocked.cindren_hearthguard and p.skills.equipped.Q == nil)
 		assert(p.skills.unlocked.cindren_emberblood)
 	end,
@@ -108,7 +108,7 @@ return {
 		local p: any = Progression.newProfile()
 		p.version, p.level, p.xp = 7, 150, 12
 		Progression.migrate(p)
-		assert(p.version == 9 and p.level == Progression.MAX_LEVEL and p.xp == 0)
+		assert(p.version == 10 and p.level == Progression.MAX_LEVEL and p.xp == 0)
 	end,
 	["version 7 fills in what is new and loses nothing"] = function()
 		local p = Progression.newProfile() :: any
@@ -122,7 +122,7 @@ return {
 		p.skills.unlocked.cindren_ember_cleave = true
 		p.skills.equipped.Q = "cindren_ember_cleave"
 		Progression.migrate(p)
-		assert(p.version == 9 and p.level == 12 and p.xp == 33 and p.coins == 210)
+		assert(p.version == 10 and p.level == 12 and p.xp == 33 and p.coins == 210)
 		assert(p.inventory.slime_gel == 4 and p.inventory.gate_shard == 1 and p.weapons.training_hammer == 1)
 		assert(p.weapon.id == "training_greatsword" and p.weapon.upgrade == 1)
 		assert(p.quests.done.first_blade and p.quests.done.shadow_at_gate)

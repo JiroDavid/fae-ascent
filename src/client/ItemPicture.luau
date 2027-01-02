@@ -346,7 +346,7 @@ local function inHand(): string
 		return id
 	end
 	local race = Races[tostring(player:GetAttribute("Race"))]
-	return if race then race.training else "starter_sword"
+	return if race then race.training else "training_greatsword"
 end
 
 -- the ribbon a cut leaves, as a fan of thin plates: beams are not drawn in a picture

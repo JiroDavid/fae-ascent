@@ -31,7 +31,7 @@ end
 return {
 	["accepting the first quest gives the sword"] = function()
 		local p = Progression.newProfile()
-		assert(Quest.accept(p, "first_blade") and p.weapon.id == "starter_sword")
+		assert(Quest.accept(p, "first_blade"))
 		assert(not Quest.accept(p, "first_blade"))
 	end,
 	["turn in pays once"] = function()
@@ -123,7 +123,7 @@ return {
 			end
 		end
 		local p = Progression.newProfile()
-		p.weapon.id = "starter_sword"
+		p.weapon.id = "training_greatsword"
 		for _, id in Quest.FIRST do
 			if id == "first_crossing" then
 				break
