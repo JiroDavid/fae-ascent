@@ -49,6 +49,9 @@ return {
 		{ name = "Bridgeweaver's Cloak", shirt = 0, pants = 0, extras = {}, item = "outfit_bridge" },
 		{ name = "Emberhand Harness", shirt = 0, pants = 0, extras = {}, item = "outfit_emberhand" },
 		{ name = "Mirror Lake Mantle", shirt = 0, pants = 0, extras = {}, item = "outfit_mirror" },
+		{ name = "Night Guard", shirt = 0, pants = 0, extras = {}, item = "outfit_night_guard" },
+		{ name = "Cloak of the Still Road", shirt = 0, pants = 0, extras = {}, item = "outfit_night_bridge" },
+		{ name = "Cold Forge Harness", shirt = 0, pants = 0, extras = {}, item = "outfit_night_harness" },
 	},
 	hairs = {
 		{ name = "My Hair", id = 0 },

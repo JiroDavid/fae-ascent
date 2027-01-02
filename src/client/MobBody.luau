@@ -10,6 +10,7 @@ local MobClip = require(Shared.Rules.MobClip)
 local MobEyes = require(Shared.Data.MobEyes)
 local MobLooks = require(Shared.Data.MobLooks)
 local MobRigIndex = require(Shared.Data.MobRigIndex)
+local NewMobs = require(Shared.Data.NewMobs)
 local Mobs = require(Shared.Data.Mobs)
 
 export type Turns = { [string]: CFrame }
@@ -157,6 +158,7 @@ local COLOURS: { [string]: Color3 } = {
 	-- also the colour of what it spits
 	silk_grub = Color3.fromRGB(214, 202, 178),
 }
+NewMobs.dress(COLOURS)
 
 -- who sleeps with its eyes painted open
 local LIDS: { [string]: Color3 } = { wolf = Color3.fromRGB(42, 46, 66) }

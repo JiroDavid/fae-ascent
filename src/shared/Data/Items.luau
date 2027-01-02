@@ -390,6 +390,13 @@ local Items: { [string]: Item } = {
 	outfit_emberhand = keepsake("outfit", "Emberhand Harness", "Smith's leather with a red scarf."),
 	outfit_mirror = keepsake("outfit", "Mirror Lake Mantle", "Night blue with a silver collar."),
 
+	belt_cold_lantern = keepsake("belt", "Cold Lantern", "It burns blue and gives no warmth. Somebody carried it far up."),
+	belt_black_tome = keepsake("belt", "Tome with No Title", "Nine chapters. The tenth has been cut out with care."),
+	outfit_night_guard = keepsake("outfit", "Night Guard", "Gate armour dyed black. No dent, and no name inside."),
+	outfit_night_bridge = keepsake("outfit", "Cloak of the Still Road", "A weaver's cloak in the colour of no wind."),
+	outfit_night_harness = keepsake("outfit", "Cold Forge Harness", "Smith's leather that never stood by a fire."),
+	temper_bone = keepsake("temper", "Pale Shore", "Your blade shines like a bone under the moon."),
+	temper_dusk = keepsake("temper", "Last Light Down", "The colour of the sky behind the Tower."),
 	temper_dew = keepsake("temper", "Meadowlight", "Cooled in morning dew. Your blade shines green."),
 	temper_lantern = keepsake(
 		"temper",

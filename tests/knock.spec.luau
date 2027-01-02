@@ -5,6 +5,7 @@ local Clips = require("../src/shared/Data/Clips/life") :: any
 local Engine = require("./fake/engine")
 local Knock = require("../src/shared/Rules/Knock")
 local Mobs = require("../src/shared/Data/Mobs") :: any
+local NewMobs = require("../src/shared/Data/NewMobs")
 
 local V = roblox.Vector3
 local THROWS = {
@@ -15,6 +16,7 @@ local THROWS = {
 	thorn_golem = "heart",
 	thorn_golem_new = "heart",
 }
+NewMobs.dress(THROWS)
 
 -- dry: how far the ground goes on, floor: its height, nothing for none
 local function open(how: { dry: number?, floor: number?, wet: boolean? }): (any, any, any)
@@ -77,7 +79,7 @@ return {
 				end
 			end
 		end
-		assert(count == 6)
+		assert(count == 7)
 		for _, boss in { "bramble_witch", "thorn_golem" } do
 			for name, attack in Mobs[boss].attacks do
 				assert(attack.knock or attack.damage < Mobs[boss].attacks[THROWS[boss]].damage, name)

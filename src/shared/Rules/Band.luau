@@ -2,6 +2,7 @@
 -- how the road band fights together (docs/combat/BANDITS.md): where each man stands, whose turn it is, the captain's
 -- whistle, what happens when he falls and how the bowman gets away. No engine types. MobService tells it who joined,
 -- asks it before an attack and passes on what a man senses; everything else it does through the brains
+local NewMobs = require("../Data/NewMobs")
 local Enemy = require("./Enemy")
 local Turns = require("./Turns")
 
@@ -23,7 +24,7 @@ Band.FALTER = 2.5
 -- the bowman draws again this long after his hop
 Band.BREATH = 2
 
-local ROLES = { road_cutter = "cutter", road_bowman = "bowman", band_captain = "captain" }
+local ROLES = NewMobs.dress({ road_cutter = "cutter", road_bowman = "bowman", band_captain = "captain" })
 local ARROWS = { aimed = true, volley = true }
 local HELD = { late = true, cleave = true }
 -- what a man may still begin behind the player's back

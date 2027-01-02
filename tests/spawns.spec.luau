@@ -2,6 +2,7 @@ local fs = require("@lune/fs")
 local Map = require("../src/shared/Data/MapLayout")
 local MobRigIndex = require("../src/shared/Data/MobRigIndex")
 local Mobs = require("../src/shared/Data/Mobs")
+local Quest = require("../src/shared/Rules/Quest")
 local Quests = require("../src/shared/Data/Quests") :: any
 local Spawns = require("../src/shared/Data/Spawns")
 local SpawnCheck = require("../src/shared/Rules/SpawnCheck")
@@ -194,7 +195,7 @@ return {
 		-- Quests also carries the ORDER list
 		for id, quest in Quests do
 			-- those of the opening are placed by server/Map/SpawnMarks beside the meadow
-			if type(quest) == "table" and quest.kind == "kill" and not quest.opening then
+			if type(quest) == "table" and quest.kind == "kill" and not quest.opening and Quest.possible(quest) then
 				local living = 0
 				for kind in quest.targets do
 					assert(Spawns[kind], `{id} hunts {kind}, which lives nowhere`)

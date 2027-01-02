@@ -64,8 +64,8 @@ return {
 		assert(order[4] == "iron_over_wood" and order[5] == "first_crossing")
 		assert(order[#order] == "shadow_at_gate" and order[#order - 1] == "earn_supper")
 		local count = 0
-		for _ in Quests do
-			count += 1
+		for _, quest in Quests do
+			count += if quest.line then 0 else 1
 		end
 		assert(#order == count, "a quest is lost")
 		assert(not table.find(Quest.chain(false), "road_trouble") and #Quest.chain(false) == count - 1)

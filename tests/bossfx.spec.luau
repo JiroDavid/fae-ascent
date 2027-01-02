@@ -1,6 +1,7 @@
 local BossFx = require("../src/shared/Data/BossFx")
 local BossSounds = require("../src/shared/Data/BossSounds")
 local MobClipIndex = require("../src/shared/Data/MobClipIndex")
+local NewMobs = require("../src/shared/Data/NewMobs")
 local Rules = require("../src/shared/Rules/BossFx")
 
 local rigs = {
@@ -31,6 +32,7 @@ local rigs = {
 	slagback = require("../src/shared/Data/MobRigs/slagback"),
 	vaelith = require("../src/shared/Data/MobRigs/vaelith"),
 }
+NewMobs.dress(rigs :: any)
 
 local function parts(kind: string): { [string]: boolean }
 	local out = {}

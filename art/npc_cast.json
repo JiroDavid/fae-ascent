@@ -2889,6 +2889,102 @@
     ]
    },
    "race": "Undra"
+  },
+  {
+   "id": "broker",
+   "faction": "aster",
+   "width": 0.94,
+   "height": 0.98,
+   "skin": [
+    168,
+    150,
+    142
+   ],
+   "shirt": [
+    44,
+    42,
+    52
+   ],
+   "pants": [
+    30,
+    29,
+    36
+   ],
+   "wear": [
+    "FaceSharp",
+    "Cowl",
+    "HairSwept",
+    "FlowScarf",
+    "Vest",
+    "Sash",
+    "Gloves",
+    "Boots",
+    "Pouches"
+   ],
+   "colours": {
+    "C1": [
+     36,
+     34,
+     44
+    ],
+    "C2": [
+     28,
+     28,
+     36
+    ],
+    "C3": [
+     58,
+     52,
+     72
+    ],
+    "Leather": [
+     46,
+     38,
+     36
+    ],
+    "Metal": [
+     120,
+     112,
+     96
+    ],
+    "Trim": [
+     150,
+     132,
+     92
+    ],
+    "Glow": [
+     150,
+     206,
+     255
+    ],
+    "Hair": [
+     40,
+     36,
+     44
+    ],
+    "Eye": [
+     150,
+     206,
+     255
+    ],
+    "Ink": [
+     20,
+     20,
+     28
+    ],
+    "Paper": [
+     200,
+     206,
+     220
+    ],
+    "Wrap": [
+     64,
+     60,
+     72
+    ]
+   },
+   "weapons": [],
+   "race": "Umbral"
   }
  ],
  "townsfolk": {

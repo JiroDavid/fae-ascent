@@ -281,7 +281,7 @@ for _, style in STYLES do
 	say()
 	say("| Quest | Level | Minutes | Walking | Kills | Fights lost |")
 	say("|---|---|---|---|---|---|")
-	local ids = table.clone(Quest.ORDER)
+	local ids = table.clone(Quest.FIRST)
 	if style == "careful" then
 		table.insert(ids, "bounties")
 	end

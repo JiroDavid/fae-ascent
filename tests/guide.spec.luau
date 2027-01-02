@@ -3,6 +3,7 @@ local Guide = require("../src/shared/Rules/Guide")
 local Route = require("../src/shared/Rules/Route")
 local Combat = require("../src/shared/Rules/Combat")
 local Map = require("../src/shared/Data/MapLayout")
+local Quest = require("../src/shared/Rules/Quest")
 local Quests = require("../src/shared/Data/Quests")
 
 return {
@@ -28,7 +29,7 @@ return {
 		for id, quest in Quests do
 			assert(Map.npcs[quest.npc], `{id}: {quest.npc} has no place`)
 			-- one of the opening is not in the order without its switch
-			if quest.kind == "kill" and not quest.opening then
+			if quest.kind == "kill" and not quest.opening and Quest.possible(quest) then
 				p.quests = { active = { [id] = 0 }, done = {} }
 				for other in Quests do
 					p.quests.done[other] = other ~= id
@@ -43,7 +44,7 @@ return {
 	["every quest target that is hunted or gathered has a place on the map"] = function()
 		for id, quest in Quests do
 			for target in quest.targets do
-				if quest.kind == "kill" then
+				if quest.kind == "kill" and Quest.possible(quest) then
 					assert(
 						Map.hunts[target] or Map.areas[quest.hunt or ""],
 						`{id}: nobody knows where a {target} lives`

@@ -79,6 +79,45 @@ Keepsakes.outfits = {
 			Trim = { 130, 118, 220 },
 		},
 	},
+	outfit_night_guard = {
+		shirt = { 40, 42, 52 },
+		pants = { 26, 27, 34 },
+		wear = { "Breastplate", "Pauldrons", "Tabard", "BuckleBelt", "Bracers", "Boots" },
+		colours = {
+			C1 = { 34, 36, 46 },
+			C3 = { 58, 56, 74 },
+			Metal = { 92, 96, 112 },
+			Trim = { 150, 156, 176 },
+			Wrap = { 58, 60, 74 },
+			Leather = { 34, 31, 36 },
+			Glow = { 150, 206, 255 },
+		},
+	},
+	outfit_night_bridge = {
+		shirt = { 58, 60, 74 },
+		pants = { 30, 32, 42 },
+		wear = { "Cloak", "Vest", "Sash", "Bracers", "LegWraps" },
+		colours = {
+			C1 = { 44, 50, 66 },
+			C2 = { 24, 25, 33 },
+			C3 = { 92, 96, 112 },
+			Wrap = { 58, 60, 74 },
+			Leather = { 34, 31, 36 },
+			Metal = { 92, 96, 112 },
+			Trim = { 150, 156, 176 },
+		},
+	},
+	outfit_night_harness = {
+		shirt = { 30, 31, 38 },
+		pants = { 28, 27, 32 },
+		wear = { "Harness", "PauldronBig", "FlowScarf", "StudBelt", "Gloves", "Boots" },
+		colours = {
+			C3 = { 74, 84, 110 },
+			Leather = { 34, 31, 36 },
+			Metal = { 92, 96, 112 },
+			Trim = { 150, 156, 176 },
+		},
+	},
 }
 
 Keepsakes.belts = {
@@ -101,9 +140,22 @@ Keepsakes.belts = {
 		piece = "OrbCharm",
 		colours = { Metal = { 172, 180, 204 }, Ink = { 36, 40, 78 }, Glow = { 150, 206, 255 } },
 	},
+	belt_cold_lantern = {
+		piece = "Lantern",
+		colours = { Metal = { 64, 58, 60 }, Glow = { 150, 206, 255 } },
+		hang = { part = HIP, at = { -1.16, 1.85, 0.3 }, scale = 0.65 },
+		light = true,
+	},
+	belt_black_tome = {
+		piece = "Tome",
+		colours = { Leather = { 30, 30, 38 }, Metal = { 150, 156, 176 }, Trim = { 150, 156, 176 } },
+		hang = { part = HIP, at = { 1.2, 1.95, 0.1 }, scale = 0.6 },
+	},
 }
 
 Keepsakes.tempers = {
+	temper_bone = { 232, 226, 210 },
+	temper_dusk = { 150, 112, 236 },
 	temper_dew = { 96, 224, 104 },
 	temper_lantern = { 255, 190, 90 },
 	temper_lake = { 120, 190, 255 },

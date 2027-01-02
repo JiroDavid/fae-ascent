@@ -4,6 +4,7 @@
 -- all times are seconds from the start of the attack's clip, all lengths are studs
 
 local BossFights = require("./BossFights")
+local NewMobs = require("./NewMobs")
 local BossFight = require("../Rules/BossFight")
 
 -- circle: round a point ahead of the body. cone: in front of the body, half is half the angle in degrees.
@@ -2075,5 +2076,16 @@ stalker.attacks.stalk = {
 	weight = 2,
 }
 Mobs.wendigo_new = stalker
+
+-- the same fights for higher levels, in the fields of Forge and Moonmere (Data/NewMobs)
+local function stronger(kind: string, name: string, health: number, damage: number, xp: number, coins: number)
+	local mob = table.clone(Mobs[NewMobs.like[kind]])
+	mob.name, mob.health, mob.damage, mob.xp, mob.coins = name, health, damage, xp, coins
+	Mobs[kind] = mob
+end
+stronger("slag_oni", "Slag Oni", 1300, 32, 110, 20)
+stronger("ore_thief", "Ore Thief", 1150, 41, 100, 22)
+stronger("moon_wolf", "Moon Wolf", 790, 46, 95, 18)
+stronger("pale_wendigo", "Pale Wendigo", 1580, 59, 130, 26)
 
 return Mobs

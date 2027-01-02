@@ -12,6 +12,7 @@ if not require(Shared:WaitForChild("Features")).Quests then
 end
 local Net = require(Shared.Net)
 local Features = require(Shared.Features)
+local Fames = require(Shared.Data.Fames)
 local Bounties = require(Shared.Data.Bounties)
 local Items = require(Shared.Data.Items)
 local Npcs = require(Shared.Data.Npcs)
@@ -23,6 +24,7 @@ local Boons = require(Shared.Data.Boons)
 local NpcLines = require(Shared.Data.NpcLines)
 local Counters = require(Shared.Rules.Counter)
 local Crafting = require(Shared.Rules.Crafting)
+local Fame = require(Shared.Rules.Fame)
 local Gear = require(Shared.Rules.Gear)
 local Look = require(Shared.Rules.Look)
 local Progression = require(Shared.Rules.Progression)
@@ -31,6 +33,7 @@ local Quest = require(Shared.Rules.Quest)
 local Shop = require(Shared.Rules.Shop)
 local Tips = require(Shared.Rules.Tips)
 local Acts = require(script.Parent:WaitForChild("Acts"))
+local Callers = require(script.Parent:WaitForChild("Callers"))
 local Glyph = require(script.Parent:WaitForChild("UiGlyph"))
 local MenuBar = require(script.Parent:WaitForChild("MenuBar"))
 local Purse = require(script.Parent:WaitForChild("Purse"))
@@ -221,24 +224,33 @@ end
 
 function pages.Buy(c, p, add)
 	local shopId = c.shop :: string
+	if Shop.closed(p, shopId) then
+		return Shop.MESSAGES.stranger
+	end
+	local off = Fames.tiers[Fame.tier(Fame.of(p))].off
 	for _, ware in Shops[shopId].wares do
+		if not Shop.out(shopId, ware.item, math.floor(workspace:GetServerTimeNow())) then
+			continue
+		end
 		local item = Items[ware.item]
+		local price = Shop.cost(p, shopId, ware.item) :: number
 		local owned = Crafting.owned(p, ware.item)
 		-- a keepsake can go straight on
 		local keepsake = owned and item.kind ~= "armour"
 		local worn = keepsake and Look.worn(p, ware.item)
 		local boon = Boons[item.boon or ""]
 		local sealed = not owned and Shop.sealed(p, ware.item)
-		local pays = not sealed and p.coins >= ware.price
+		local pays = not sealed and p.coins >= price
 		add({
 			title = item.name,
 			about = Counters.about(ware.item),
 			note = if owned
 				then "You own this"
 				elseif sealed then Shop.SEALED
-				elseif pays and boon then `{ware.price} coins. {boon.words} for {boon.kills} enemies or one boss`
-				elseif pays then `{ware.price} coins`
-				else `{ware.price} coins, {ware.price - p.coins} short`,
+				elseif pays and boon then `{price} coins. {boon.words} for {boon.kills} enemies or one boss`
+				elseif pays and price < ware.price then `{price} coins, {off}% off for your name`
+				elseif pays then `{price} coins`
+				else `{price} coins, {price - p.coins} short`,
 			noteColour = if owned then Theme.good elseif pays then Theme.ink else Theme.danger,
 			own = if Crafting.single(ware.item) then nil else Counters.owned(p, ware.item),
 			answer = answerFor(ware.item),
@@ -464,7 +476,7 @@ local function writeLog()
 		order += 1
 		Rows.add(logList, order, row)
 	end
-	if logPage == 2 then
+	if logPage == 3 then
 		local ids = {}
 		for id in p.bounties.active do
 			if Bounties[id] then
@@ -493,9 +505,25 @@ local function writeLog()
 		end
 		return
 	end
+	local story = logPage == 1
+	if story then
+		local fame = Fame.of(p)
+		local at = Fame.tier(fame)
+		local after = Fames.tiers[at + 1]
+		order += 1
+		Rows.heading(
+			logList,
+			order,
+			if after
+				then `{Fames.tiers[at].name}. Fame {fame} of {after.fame} to {after.name}`
+				else `{Fames.tiers[at].name}. Fame {fame}`
+		)
+	end
 	for _, id in Quest.ORDER do
 		local quest, progress = Quests[id], p.quests.active[id]
-		if progress then
+		if (quest.line == nil) ~= story then
+			continue
+		elseif progress then
 			local finished = progress >= quest.count
 			add({
 				title = quest.title,
@@ -506,6 +534,10 @@ local function writeLog()
 				noteColour = if finished then Theme.good else nil,
 				glyph = "scroll",
 				progress = progress / quest.count,
+				button = if p.quests.follow == id then "Following" else "Follow",
+				act = function()
+					Net.event("FollowQuest"):FireServer(if p.quests.follow == id then "" else id)
+				end,
 			})
 		elseif Quest.available(p, id) then
 			add({ title = quest.title, about = `{Npcs[quest.npc].name} wants to talk to you`, glyph = "scroll" })
@@ -513,12 +545,12 @@ local function writeLog()
 	end
 	for i = #Quest.ORDER, 1, -1 do
 		local id = Quest.ORDER[i]
-		if p.quests.done[id] then
+		if p.quests.done[id] and (Quests[id].line == nil) == story then
 			add({ title = Quests[id].title, note = "Finished", glyph = "check", faded = true })
 		end
 	end
 end
-markLog = Screens.tabs(log, { "Story", "Bounties" }, function(i: number)
+markLog = Screens.tabs(log, { "Story", "Islands and race", "Bounties" }, function(i: number)
 	logPage = i
 	writeLog()
 end)
@@ -543,7 +575,13 @@ local marker = make("BillboardGui", {
 Theme.border(Theme.diamond(marker, UDim2.fromScale(0.5, 0.5), 40, Theme.gold), Theme.deep, 2)
 Glyph.draw(marker, "scroll", 18, Theme.ink, Theme.gold, 2)
 
+Callers.rumour = function(): string?
+	return if character then Fame.talk(character, math.random()) else nil
+end
+
 local lastTip: string? = nil
+-- how well known he was when last looked at, nil before the first look
+local known: number? = nil
 local function refresh()
 	local p = character
 	if not p then
@@ -554,6 +592,14 @@ local function refresh()
 	local taught = player:GetAttribute("Training") ~= nil
 	TopLine.objective(if taught then nil else now.text, now.finished)
 	MenuBar.badge("Quests", if now.ready > 0 then tostring(now.ready) else nil)
+	local tier = Fame.tier(Fame.of(p))
+	if known and tier > known then
+		TopLine.say(`People talk about you: {Fames.tiers[tier].name}`, Theme.gold, 6)
+		if known < Fame.MARKET and tier >= Fame.MARKET then
+			TopLine.say("Somebody in an alley at the harbour of Aster has asked for you", Theme.white, 8)
+		end
+	end
+	known = tier
 	local input = UserInputService.PreferredInput
 	local tip = Tips.current(
 		p,
@@ -571,6 +617,9 @@ local function refresh()
 	marker.Adornee = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	marker.Enabled = marker.Adornee ~= nil and not taught
 	TowerGate.tell(p.quests)
+	for npc in Npcs do
+		Callers.quiet[npc] = not Quest.business(p, npc)
+	end
 	show()
 	writeLog()
 end
@@ -609,7 +658,7 @@ local function whereIs(npc: string): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 Net.event("Dialogue").OnClientEvent:Connect(function(npc: string)
-	if player:GetAttribute("UIOpen") then
+	if player:GetAttribute("UIOpen") or Callers.quiet[npc] then
 		return
 	end
 	local c = counterOf(npc)

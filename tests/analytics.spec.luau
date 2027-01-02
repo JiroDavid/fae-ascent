@@ -247,7 +247,8 @@ return {
 			for id, one in set do
 				-- one that pays nothing is never named
 				if (one :: any).coins ~= 0 and not NewMobs.replaces[id] then
-					skus[if (one :: any).fight then "boss" else id] = true
+					local line = (one :: any).line
+					skus[if (one :: any).fight then "boss" elseif line then `{line}_quest` else id] = true
 				end
 			end
 		end
@@ -261,7 +262,7 @@ return {
 		end
 		for _, shop in Shops do
 			for _, ware in shop.wares do
-				skus[ware.item] = true
+				skus[if shop.daily and not Items[ware.item].value then "market" else ware.item] = true
 			end
 		end
 		for _, drink in Drinks do
@@ -275,8 +276,8 @@ return {
 		end
 	end,
 	["the floor is counted from the race to the last quest, taken and finished"] = function()
-		assert(#FloorFunnel == 1 + 2 * #Quest.ORDER and #FloorFunnel <= 100)
-		assert(FloorFunnel[#FloorFunnel] == "finish the_thorn_golem")
+		assert(#FloorFunnel == 1 + 2 * #Quest.STORY and #FloorFunnel <= 100)
+		assert(FloorFunnel[#FloorFunnel] == "finish the_last_warden")
 		assert(sent("floor", '"choose race"') and sent("floor", '"take " .. id') and sent("floor", '"finish " .. id'))
 	end,
 	["a fall says which enemy it was and at what level"] = function()

@@ -5,6 +5,7 @@
 local BossFight = require("./BossFight")
 local Combat = require("./Combat")
 local Mobs = require("../Data/Mobs")
+local NewMobs = require("../Data/NewMobs")
 
 export type State =
 	"idle"
@@ -191,7 +192,7 @@ local TURN = 9
 -- out of an attack nothing comes round faster than this, or its feet could not keep up
 local CALM_TURN = 6
 -- those who come at somebody from different sides
-local PACK = { wolf = true, ridge_wolf = true }
+local PACK = NewMobs.dress({ wolf = true, ridge_wolf = true } :: { [string]: boolean })
 -- so long before its pause is over a stalking one squares up to its target
 local SQUARE = 0.6
 -- a boss starts what goes one way only when the target is this far off its nose at most, in radians

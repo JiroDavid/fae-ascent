@@ -340,6 +340,17 @@ Cast.named = {
 		lines = {},
 	},
 	{
+		id = "broker",
+		name = "",
+		title = "No Sign",
+		home = "aster",
+		role = "quest",
+		-- the alley beside the harbour warehouse, in the shade of the wall
+		pos = Vector3.new(-876, 109.8, 76),
+		yaw = facing(Vector3.new(-876, 0, 76), Vector3.new(-868, 0, 110)),
+		lines = {},
+	},
+	{
 		id = "tower_keeper",
 		name = "",
 		title = "Tower Keeper",

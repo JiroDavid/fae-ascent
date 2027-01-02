@@ -3,6 +3,7 @@
 local Items = require("../Data/Items")
 local Shops = require("../Data/Shops")
 local Crafting = require("./Crafting")
+local Fame = require("./Fame")
 local Inventory = require("./Inventory")
 local Progression = require("./Progression")
 
@@ -23,6 +24,7 @@ Shop.MESSAGES = {
 	sealed = "That light will not hold yet. Bring down the Thorn Golem first.",
 	owned = "You own one already, and Aster has no second wardrobe.",
 	missing = "You do not have that many.",
+	stranger = "You have no name I have heard. Come back when people talk.",
 	unwanted = "Nobody on the four isles buys that.",
 } :: { [string]: string }
 
@@ -44,6 +46,34 @@ function Shop.price(shopId: string, item: string): number?
 		end
 	end
 	return nil
+end
+
+-- is this ware out today. Taken from the date in UTC, so every server lays out the same. The list moves on by half of
+-- what lies out, so each ware stays two days
+function Shop.out(shopId: string, item: string, now: number?): boolean
+	local shop = Shops[shopId]
+	if not shop.daily then
+		return true
+	end
+	local day = math.floor((now or os.time()) / 86400)
+	local first = day * (shop.daily // 2)
+	for i = 0, shop.daily - 1 do
+		if shop.wares[(first + i) % #shop.wares + 1].item == item then
+			return true
+		end
+	end
+	return false
+end
+
+-- what it costs him: less for somebody with a name, but not where nobody writes anything down
+function Shop.cost(p: Progression.Profile, shopId: string, item: string): number?
+	local price = Shop.price(shopId, item)
+	return if price and not Shops[shopId].daily then Fame.price(p, price) else price
+end
+
+-- the keeper does not sell to everybody
+function Shop.closed(p: Progression.Profile, shopId: string): boolean
+	return Shops[shopId].daily ~= nil and Fame.tier(Fame.of(p)) < Fame.MARKET
 end
 
 function Shop.sealed(p: Progression.Profile, item: string): boolean
@@ -68,9 +98,11 @@ function Shop.buy(p: Progression.Profile, shopId: unknown, item: unknown, count:
 		return problem
 	end
 	local id, n = item :: string, count :: number
-	local price = Shop.price(shopId :: string, id)
-	if not price then
+	local price = Shop.cost(p, shopId :: string, id)
+	if not price or not Shop.out(shopId :: string, id) then
 		return "unknown"
+	elseif Shop.closed(p, shopId :: string) then
+		return "stranger"
 	end
 	if Crafting.single(id) and (n > 1 or Crafting.owned(p, id)) then
 		return "owned"
@@ -92,6 +124,9 @@ function Shop.sell(p: Progression.Profile, shopId: unknown, item: unknown, count
 	local problem = plain(shopId, item, count, distance)
 	if problem then
 		return problem
+	end
+	if Shop.closed(p, shopId :: string) then
+		return "stranger"
 	end
 	local id, n = item :: string, count :: number
 	local value = Items[id].value

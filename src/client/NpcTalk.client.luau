@@ -10,6 +10,7 @@ local Cast = require(ReplicatedStorage.Shared.Data.NpcCast)
 local NpcLines = require(ReplicatedStorage.Shared.Data.NpcLines)
 local Npcs = require(ReplicatedStorage.Shared.Data.Npcs)
 local Features = require(ReplicatedStorage.Shared.Features)
+local Callers = require(script.Parent:WaitForChild("Callers"))
 local Screens = require(script.Parent:WaitForChild("Screens"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -91,7 +92,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	local n = type(id) == "string" and Cast.byId[id] or nil
 	-- whoever is in Npcs has a sheet of his own there, with work or a counter
 	local quest = n ~= nil and Npcs[n.id] ~= nil
-	if not n or (quest and Features.Quests) then
+	if not n or (quest and Features.Quests and not Callers.quiet[n.id]) then
 		return
 	end
 	local pool = NpcLines.named[n.id] or (if quest then NpcLines.quest[n.id] else nil) or n.lines
@@ -115,6 +116,11 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	lines = { first :: string }
 	for i = 1, math.min(3, #rest) do
 		table.insert(lines, rest[i])
+	end
+	local rumour = if Callers.rumour and n.id ~= "broker" then Callers.rumour() else nil
+	if rumour then
+		table.insert(lines, 2, rumour)
+		lines[5] = nil
 	end
 	lineIndex = 1
 	Screens.show(box, false, root)

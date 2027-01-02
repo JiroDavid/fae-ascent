@@ -6,6 +6,7 @@
 local BossFights = require("../src/shared/Data/BossFights")
 local Bosses = require("../src/shared/Data/Bosses")
 local Mobs = require("../src/shared/Data/Mobs")
+local NewMobs = require("../src/shared/Data/NewMobs")
 local Balance = require("../src/shared/Rules/Balance")
 local Boss = require("../src/shared/Rules/Boss")
 local BossFight = require("../src/shared/Rules/BossFight")
@@ -36,6 +37,7 @@ Difficulty.HARD = {
 	boar = true,
 	bristle_boar = true,
 } :: { [string]: boolean }
+NewMobs.dress(Difficulty.HARD)
 
 type Blow = { damage: number, weight: number }
 

@@ -3,6 +3,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Map = require("../src/shared/Data/MapLayout")
+local NewMobs = require("../src/shared/Data/NewMobs")
 local WorldMap = require("../src/shared/Data/WorldMap")
 local Ferry = require("../src/shared/Rules/Ferry")
 local Route = require("../src/shared/Rules/Route")
@@ -22,9 +23,13 @@ local function door(plot)
 	local d = plot.size.Y / 2
 	return plot.position.X - math.sin(plot.yaw) * d, plot.position.Z - math.cos(plot.yaw) * d
 end
+-- with the switch on, so that every field there can be is looked at
+local areas, hunts = table.clone(Map.areas), table.clone(Map.hunts)
+NewMobs.apply(areas, hunts)
 local fields = {}
-for id, area in Map.areas do
-	if id ~= "town" then
+for id, area in areas do
+	-- the toll road is three camps by the way and no field, tests/newmobs.spec holds them
+	if id ~= "town" and id ~= "toll" then
 		fields[id] = area
 	end
 end
@@ -106,23 +111,34 @@ return {
 			end
 		end
 	end,
-	["the fields get harder further from the start"] = function()
-		local order = {}
+	["the fields of an island get harder further from the start"] = function()
+		local islands, count = {}, 0
 		for id, area in fields do
-			local low = area.levels and not area.boss and tonumber(string.match(area.levels, "^%d+"))
+			-- the Red Forest lies off the road, behind a border of its own
+			local low = area.levels and not area.boss and id ~= "redroot" and tonumber(string.match(area.levels, "^%d+"))
 			if low then
-				table.insert(order, { id = id, low = low, far = gap(area.x, area.z, Map.spawn[1], Map.spawn[2]) })
+				local island = Ferry.nearest(area.x, area.z).island
+				islands[island] = islands[island] or {}
+				table.insert(
+					islands[island],
+					{ id = id, low = low, far = gap(area.x, area.z, Map.spawn[1], Map.spawn[2]) }
+				)
+				count += 1
 			end
 		end
-		table.sort(order, function(a, b)
-			return a.low < b.low
-		end)
-		assert(#order == 4, #order)
-		for i = 2, #order do
-			assert(order[i].far > order[i - 1].far, `{order[i].id} is nearer than {order[i - 1].id}`)
+		assert(count == 6, count)
+		for _, name in { "City of Aster", "Elderwood", "The Forge", "Moonmere" } do
+			local order = islands[name]
+			assert(order, `nothing to hunt on {name}`)
+			table.sort(order, function(a, b)
+				return a.low < b.low
+			end)
+			for i = 2, #order do
+				assert(order[i].far > order[i - 1].far, `{order[i].id} is nearer than {order[i - 1].id}`)
+			end
 		end
-		for kind, field in Map.hunts do
-			assert(Map.areas[field] and Map.areas[field].levels, `{kind} lives in {field}`)
+		for kind, field in hunts do
+			assert(areas[field] and areas[field].levels, `{kind} lives in {field}`)
 		end
 	end,
 	["dummies stand on the Barracks Yard, clear of the ring"] = function()

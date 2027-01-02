@@ -2,6 +2,7 @@ local Progression = require("../src/shared/Rules/Progression")
 local Quest = require("../src/shared/Rules/Quest")
 local Quests = require("../src/shared/Data/Quests")
 local Crafting = require("../src/shared/Rules/Crafting")
+local Ferry = require("../src/shared/Rules/Ferry")
 local Guide = require("../src/shared/Rules/Guide")
 local Map = require("../src/shared/Data/MapLayout")
 local Tips = require("../src/shared/Rules/Tips")
@@ -12,6 +13,7 @@ local Npcs = require("../src/shared/Data/Npcs")
 local Race = require("../src/shared/Rules/Race")
 local Recipes = require("../src/shared/Data/Recipes")
 local Reward = require("../src/shared/Rules/Reward")
+local Sights = require("../src/shared/Data/Sights")
 local Shop = require("../src/shared/Rules/Shop")
 
 local function kill(p, times)
@@ -75,8 +77,8 @@ return {
 		assert(p.quests.active.shadow_at_gate == 1)
 		assert(Quest.turnIn(p, "shadow_at_gate", "tower_keeper"))
 	end,
-	["the chain is one line from Pip to the tower"] = function()
-		assert(Quest.ORDER[1] == "first_blade" and Quest.ORDER[#Quest.ORDER] == "the_thorn_golem")
+	["the story is one line from Pip to the stairs of the Tower"] = function()
+		assert(Quest.FIRST[1] == "first_blade" and Quest.FIRST[#Quest.FIRST] == "the_thorn_golem")
 		local count = 0
 		for id, quest in Quests do
 			count += 1
@@ -85,17 +87,22 @@ return {
 				assert(quest.kind ~= "craft" or Recipes[target], id)
 				assert(quest.kind ~= "gather" or Items[target], id)
 				assert(quest.kind ~= "kill" or Loot[target], id)
+				assert(quest.kind ~= "visit" or Sights[target], id)
+				assert(quest.kind ~= "sail" or Ferry.dock(target), id)
+				assert(quest.kind ~= "talk" or (Npcs[target] and Map.npcs[target]), id)
+				assert(quest.kind ~= "buy" or Items[target], id)
 			end
 			for item in quest.items or {} do
 				assert(Items[item], id)
 			end
 		end
 		-- the one of Features.OpeningMode is in the other order (tests/opening.spec)
+		assert(Quest.STORY[#Quest.STORY] == "the_last_warden")
 		assert(count - 1 == #Quest.ORDER, "a quest hangs beside the chain")
 	end,
 	["a hunt for something that does not exist yet is not offered"] = function()
 		local p = Progression.newProfile()
-		for _, id in Quest.ORDER do
+		for _, id in Quest.FIRST do
 			if not Quest.possible(Quests[id]) then
 				assert(not Mobs[next(Quests[id].targets)], id)
 				p.quests.done[Quests[id].requires] = true
@@ -105,7 +112,7 @@ return {
 	end,
 	["nobody is sent to Elderwood before the ferry has been explained"] = function()
 		local crossed = false
-		for _, id in Quest.ORDER do
+		for _, id in Quest.FIRST do
 			local quest = Quests[id]
 			local away = Map.npcs[quest.npc][1] < -3000
 			assert(crossed or not away, `{id} is across the sea`)
@@ -117,7 +124,7 @@ return {
 		end
 		local p = Progression.newProfile()
 		p.weapon.id = "starter_sword"
-		for _, id in Quest.ORDER do
+		for _, id in Quest.FIRST do
 			if id == "first_crossing" then
 				break
 			end
@@ -153,7 +160,7 @@ return {
 			the_bramble_witch = 9,
 			the_thorn_golem = 10,
 		}
-		for _, id in Quest.ORDER do
+		for _, id in Quest.FIRST do
 			local quest = Quests[id]
 			if not Quest.possible(quest) then
 				break

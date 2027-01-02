@@ -4,6 +4,7 @@
 local Bounties = require("../Data/Bounties")
 local Npcs = require("../Data/Npcs")
 local Quests = require("../Data/Quests")
+local Recipes = require("../Data/Recipes")
 local Progression = require("./Progression")
 local Quest = require("./Quest")
 
@@ -16,9 +17,32 @@ local function asked(quest: Quests.Quest, progress: number): string
 	return if quest.count > 1 then `{quest.task}, {progress} of {quest.count}` else quest.task
 end
 
+-- the first by name who still has to be asked, so that the marker does not jump about
+local function asking(p: Progression.Profile, id: string, quest: Quests.Quest): string?
+	local best: string? = nil
+	for target in quest.targets do
+		if Quest.wants(p, id, target) and (not best or target < best) then
+			best = target
+		end
+	end
+	return best
+end
+
+local function maker(quest: Quests.Quest): string?
+	local best: string? = nil
+	for target in quest.targets do
+		if Recipes[target].npc == quest.npc then
+			return quest.npc
+		elseif not best or target < best then
+			best = target
+		end
+	end
+	return if best then Recipes[best].npc else nil
+end
+
 function Objective.of(p: Progression.Profile): Objective
 	local now: Objective = { text = nil, finished = false, npc = nil, ready = 0 }
-	for _, id in Quest.ORDER do
+	for _, id in Quest.order(p) do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
 			local receiver = Quest.receiver(quest)
@@ -28,8 +52,12 @@ function Objective.of(p: Progression.Profile): Objective
 				now.finished = complete
 				now.text = if complete then `Return to {Npcs[receiver].name}` else asked(quest, progress)
 			end
-			if complete or quest.kind == "craft" or quest.kind == "talk" then
+			if complete then
 				now.npc = now.npc or receiver
+			elseif quest.kind == "talk" then
+				now.npc = now.npc or asking(p, id, quest)
+			elseif quest.kind == "craft" then
+				now.npc = now.npc or maker(quest)
 			end
 		elseif Quest.available(p, id) then
 			now.text = now.text or `Talk to {Npcs[quest.npc].name}`

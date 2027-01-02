@@ -129,7 +129,7 @@ return {
 	end,
 	["what a quest takes has been handed over by an earlier one"] = function()
 		local had = {}
-		for _, id in Quest.ORDER do
+		for _, id in Quest.STORY do
 			local quest = Quests[id]
 			assert(not quest.takes or had[quest.takes], `{id} takes {quest.takes}`)
 			if quest.reward then

@@ -4,6 +4,8 @@
 --
 -- a layer is one sound of a bank. {race}, {kind}, {ground} and {contact} are filled in by who plays it, a layer that
 -- does not exist is left out
+local NewMobs = require("./NewMobs")
+
 export type Layer = { sound: string, volume: number }
 export type Cue = {
 	-- what one should hear
@@ -424,6 +426,7 @@ SoundMap.SAME_VOICE = {
 	mire_slime = "slime",
 	mire_slime_big = "slime",
 } :: { [string]: string }
+NewMobs.dress(SoundMap.SAME_VOICE)
 
 -- races whose weapon does not cut
 SoundMap.BLUNT = { forgekin = true, melodin = true, undra = true } :: { [string]: boolean }

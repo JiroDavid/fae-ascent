@@ -9,7 +9,10 @@ local Map = require(ReplicatedStorage.Shared.Data.MapLayout)
 local Ferry = require(ReplicatedStorage.Shared.Rules.Ferry)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
+local Quest = require(ReplicatedStorage.Shared.Rules.Quest)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerDataService)
 local FerryBuild = require(script.Parent.Parent.Map.FerryBuild)
 
 local FerryService = {}
@@ -88,6 +91,10 @@ local function sail(player: Player, char: Model, root: BasePart, hum: Humanoid, 
 	end
 	if aboard() then
 		land(player, char, to)
+		local character = Features.Quests and PlayerData.get(player)
+		if character and #Quest.record(character, { kind = "sail", target = to.id }) > 0 then
+			PlayerData.changed(player)
+		end
 	elseif root.Parent and hum.Health > 0 then
 		-- whoever fell aboard stays where he lies
 		root.Anchored = false

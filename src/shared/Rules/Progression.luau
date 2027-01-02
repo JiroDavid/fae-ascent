@@ -37,7 +37,15 @@ export type Profile = {
 	weapon: { id: string, upgrade: number },
 	weapons: { [string]: number },
 	-- falls: how often somebody fell on a hunt of the story, see Rules/Mercy
-	quests: { active: { [string]: number }, done: { [string]: boolean }, falls: { [string]: number }? },
+	-- follow: the job the arrow leads to before any other
+	quests: {
+		active: { [string]: number },
+		done: { [string]: boolean },
+		falls: { [string]: number }?,
+		follow: string?,
+		-- what has been seen of a job that wants several places or people, each of them once
+		seen: { [string]: { [string]: boolean } }?,
+	},
 	discovered: { [string]: boolean },
 	skills: SkillTree.State,
 	-- the armour that is worn, it stays in the inventory

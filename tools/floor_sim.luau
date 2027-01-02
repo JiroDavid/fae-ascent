@@ -1037,7 +1037,7 @@ function Sim.run(race: string, styleName: string, seed: number, day: number?, th
 	h.fancy = not thrifty
 	local p, style, out = h.p, h.style, h.out
 	local today = (day or 20816) * 86400
-	for _, id in Quest.ORDER do
+	for _, id in Quest.FIRST do
 		local quest = Quests[id]
 		local mark = row(h, id)
 		errands(h)

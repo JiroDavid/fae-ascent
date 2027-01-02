@@ -6,7 +6,8 @@ local files = fs.readDir("tests")
 table.sort(files)
 for _, file in files do
 	local name = string.match(file, "^(.*%.spec)%.luau$")
-	if not name then
+	-- lune run tests/run quest story: only these
+	if not name or (#process.args > 0 and not table.find(process.args, (string.gsub(name, "%.spec$", "")))) then
 		continue
 	end
 	local ok, spec = pcall(require, "./" .. name)

@@ -14,7 +14,9 @@ local Funnel = require(ReplicatedStorage.Shared.Data.Funnel)
 local Items = require(ReplicatedStorage.Shared.Data.Items)
 local Mobs = require(ReplicatedStorage.Shared.Data.Mobs)
 local NewMobs = require(ReplicatedStorage.Shared.Data.NewMobs)
+local Quests = require(ReplicatedStorage.Shared.Data.Quests)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
+local Shops = require(ReplicatedStorage.Shared.Data.Shops)
 local RateLimit = require(ReplicatedStorage.Shared.Rules.RateLimit)
 local Tally = require(ReplicatedStorage.Shared.Rules.Tally)
 local PlayerData = require(script.Parent.PlayerDataService)
@@ -55,6 +57,13 @@ local function race(player: Player): string
 		return known[player] or "none"
 	end
 	return if character.race ~= "" then character.race else "none"
+end
+
+local MARKET: { [string]: boolean } = {}
+for _, shop in Shops do
+	for _, ware in if shop.daily then shop.wares else {} do
+		MARKET[ware.item] = Items[ware.item].value == nil
+	end
 end
 
 -- levels in bands, so that all fields together stay far below the 8,000 values Roblox tells apart
@@ -165,6 +174,15 @@ function AnalyticsLog.coins(player: Player, delta: number, balance: number, sour
 	-- the dashboard names a hundred sources, so the bosses that are rows share one
 	if mob and (mob :: any).fight then
 		source = "boss"
+	end
+	-- and the jobs beside the story, which the event "Quest finished" still tells apart
+	local job = Quests[source]
+	if job and job.line then
+		source = `{job.line}_quest`
+	end
+	-- what only the counter without a sign sells
+	if MARKET[source] then
+		source = "market"
 	end
 	-- so do the recipes of the boss weapons, one for every set and weapon type
 	local made = Recipes[source] and Recipes[source].makes

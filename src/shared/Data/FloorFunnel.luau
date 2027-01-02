@@ -4,7 +4,7 @@
 local Quest = require("../Rules/Quest")
 
 local steps: { string } = { "choose race" }
-for _, id in Quest.ORDER do
+for _, id in Quest.STORY do
 	table.insert(steps, "take " .. id)
 	table.insert(steps, "finish " .. id)
 end

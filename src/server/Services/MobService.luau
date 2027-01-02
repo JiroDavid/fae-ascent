@@ -32,8 +32,10 @@ local Hurt = require(ReplicatedStorage.Shared.Rules.Hurt)
 local Limits = require(ReplicatedStorage.Shared.Rules.Limits)
 local MobWire = require(ReplicatedStorage.Shared.Rules.MobWire)
 local Orbs = require(ReplicatedStorage.Shared.Rules.Orbs)
+local Quest = require(ReplicatedStorage.Shared.Rules.Quest)
 local Reward = require(ReplicatedStorage.Shared.Rules.Reward)
 local Victory = require(ReplicatedStorage.Shared.Rules.Victory)
+local Visit = require(ReplicatedStorage.Shared.Rules.Visit)
 local Stand = require(ReplicatedStorage.Shared.Rules.Stand)
 local SkillTree = require(ReplicatedStorage.Shared.Rules.SkillTree)
 local Stats = require(ReplicatedStorage.Shared.Rules.Stats)
@@ -540,6 +542,13 @@ function wound(
 	end
 	if stopped == "perfect" then
 		mob.deed = "parried"
+		local character = Features.Quests and PlayerData.get(player)
+		if character then
+			local field = Visit.field(victim.at.X, victim.at.Z)
+			if #Quest.record(character, { kind = "parry", target = mob.kind, field = field }) > 0 then
+				PlayerData.changed(player)
+			end
+		end
 		-- three in a row bring a boss down, its hands the same
 		if mob.brain.data.boss then
 			local count = Enemy.parried(mob.brain, player, now())

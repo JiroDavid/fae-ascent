@@ -138,6 +138,13 @@ function NpcService.start()
 	end)
 
 	-- buying and selling, see Rules/Shop. The client only names what it wants, never a price
+	Net.event("FollowQuest").OnServerEvent:Connect(function(player: Player, id: unknown)
+		local character = PlayerData.get(player)
+		if allowed(player) and character and Quest.follow(character, id) then
+			PlayerData.changed(player)
+		end
+	end)
+
 	local result = Net.event("ShopResult")
 	local function trade(remote: string, act: (Progression.Profile, unknown, unknown, unknown, number) -> string?)
 		Net.event(remote).OnServerEvent:Connect(function(player: Player, shopId: unknown, item: unknown, count: unknown)
@@ -151,6 +158,11 @@ function NpcService.start()
 			if problem then
 				result:FireClient(player, false, Shop.MESSAGES[problem] or Shop.MESSAGES.unknown)
 				return
+			end
+			if remote == "ShopBuy" then
+				for _ = 1, count :: number do
+					Quest.record(character, { kind = "buy", target = item :: string })
+				end
 			end
 			AnalyticsLog.coins(player, character.coins - coins, character.coins, item :: string, SHOP)
 			result:FireClient(player, true)

@@ -217,7 +217,13 @@ end
 local function story(race: string)
 	local play = open(race)
 	local server = play.server
-	for i, id in Quest.ORDER do
+	-- only the story: what stands beside it has tests of its own (tests/sidequests.spec)
+	for id, quest in Quests do
+		if not table.find(Quest.FIRST, id) then
+			play.p.quests.done[id] = true
+		end
+	end
+	for i, id in Quest.FIRST do
 		local quest, p = Quests[id], play.p
 		local to = Quest.receiver(quest)
 		-- before it is taken: the giver has the marker, the arrow and the line, and nothing further on can be had
@@ -227,11 +233,11 @@ local function story(race: string)
 		assert(lead.x == at[1] and lead.label == Npcs[quest.npc].name, `{id}: the arrow leads to {lead.label}`)
 		local now = Objective.of(p)
 		assert(now.text == `Talk to {Npcs[quest.npc].name}` and now.npc == quest.npc and not now.finished, id)
-		for j = i + 1, #Quest.ORDER do
-			go(play, Quests[Quest.ORDER[j]].npc)
-			send(play, "AcceptQuest", Quest.ORDER[j])
+		for j = i + 1, #Quest.FIRST do
+			go(play, Quests[Quest.FIRST[j]].npc)
+			send(play, "AcceptQuest", Quest.FIRST[j])
 		end
-		assert(next(p.quests.active) == nil, `after {Quest.ORDER[i - 1]} something else than {id} can be taken`)
+		assert(next(p.quests.active) == nil, `after {Quest.FIRST[i - 1]} something else than {id} can be taken`)
 		-- work that nobody has asked for yet
 		if quest.kind ~= "craft" then
 			events(play, quest)
@@ -443,12 +449,17 @@ return {
 		local p = play.p
 		p.quests.done[Shop.SEAL] = true
 		for shopId, shop in Shops do
+			-- the counter without a sign is in tests/fame.spec
+			if shop.daily then
+				continue
+			end
 			for _, ware in shop.wares do
 				p.inventory[ware.item] = nil
-				p.coins = ware.price
+				local cost = Shop.cost(p, shopId, ware.item)
+				p.coins = cost
 				go(play, if shop.npc == "cook" then "elf_weaver" else "cook")
 				send(play, "ShopBuy", shopId, ware.item, 1)
-				assert(p.coins == ware.price, `{shopId} sells from afar`)
+				assert(p.coins == cost, `{shopId} sells from afar`)
 				go(play, shop.npc)
 				send(play, "ShopBuy", shopId, ware.item, 1)
 				assert(p.coins == 0 and p.inventory[ware.item] == 1, `{shopId}: {ware.item}`)

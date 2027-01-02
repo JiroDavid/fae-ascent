@@ -57,6 +57,7 @@ end
 -- quest offers, hand-ins and the smith's craft; without it the quest NPCs talk through NpcTalk.client
 if Features.Quests then
 	require(Services.NpcService).start()
+	require(Services.SightService).start()
 end
 require(Services.GatherService).start()
 require(Services.ForgeHazard).start()

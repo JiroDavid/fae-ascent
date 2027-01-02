@@ -19,6 +19,7 @@ local MobClipIndex = require(Shared.Data.MobClipIndex)
 local MobPose = require(Shared.Rules.MobPose)
 local MobWire = require(Shared.Rules.MobWire)
 local Mobs = require(Shared.Data.Mobs)
+local NewMobs = require(Shared.Data.NewMobs)
 local NightRules = require(Shared.Rules.NightSight)
 local Net = require(Shared.Net)
 local Fx = require(script.Parent:WaitForChild("SkillFx"))
@@ -335,8 +336,8 @@ local motions: { [View]: Motion } = setmetatable({}, { __mode = "k" }) :: any
 type Limbs = { { name: string, part: string, late: number? } }
 local limbs: { [MobBody.Body]: Limbs } = setmetatable({}, { __mode = "k" }) :: any
 -- the turn a second in radians the turn clips were drawn for
-local TURNS =
-	{ antler_king = 0.7, silk_matron = 0.52, slagback = 0.29, red_cradle = 0.9, ridge_wolf = 2.4 } :: { [string]: number }
+local TURNS: { [string]: number } =
+	NewMobs.dress({ antler_king = 0.7, silk_matron = 0.52, slagback = 0.29, red_cradle = 0.9, ridge_wolf = 2.4 })
 -- studs from the eye up to which the layer is worked out, and in which a body looks after somebody
 local ALIVE, NOTICES = 120, 70
 

@@ -9,6 +9,12 @@ local NpcLines: {
 } =
 	{
 		named = {
+			broker = {
+				"Nice alley. Quiet. I would keep walking, if I were you.",
+				"Everything here was carried down by somebody. I do not ask who, or why they stopped.",
+				"The merchants call this stealing. They mean that I am cheaper.",
+				"Forty went up alone. I have thirty-nine of their belts.",
+			},
 			hilda = {
 				"Mind the sparks. Every blade on this street was quenched in the mountain's own fire.",
 				"Cindren blood runs hot. I teach Ember Cleave: put the forge's heat into the edge, then let it go.",

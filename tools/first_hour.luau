@@ -221,7 +221,7 @@ end
 
 -- somebody with a job for him stands close by, with the mark over his head
 local function offered(h: Sim.Hero): boolean
-	for _, id in Quest.ORDER do
+	for _, id in Quest.FIRST do
 		local at = Map.npcs[Quests[id].npc]
 		if Quest.available(h.p, id) and (at[1] - h.x) ^ 2 + (at[2] - h.z) ^ 2 < NOTICES ^ 2 then
 			return true
@@ -251,7 +251,7 @@ local function explore(h: Sim.Hero, today: number)
 				Sim.tend(h)
 			end
 		end
-		for _, id in Quest.ORDER do
+		for _, id in Quest.FIRST do
 			if Quests[id].npc == npc and Quest.available(p, id) then
 				assert(Quest.accept(p, id))
 			end
@@ -262,7 +262,7 @@ local function explore(h: Sim.Hero, today: number)
 		local id = story(h)
 		local quest = id and Quests[id]
 		if not id or not quest then
-			for _, one in Quest.ORDER do
+			for _, one in Quest.FIRST do
 				if
 					Quest.available(p, one)
 					and Ferry.nearest(Map.npcs[Quests[one].npc][1], Map.npcs[Quests[one].npc][2])
@@ -367,7 +367,7 @@ local function explore(h: Sim.Hero, today: number)
 		if not onward() then
 			local quest = if id then Quests[id] else nil
 			if not quest then
-				for _, one in Quest.ORDER do
+				for _, one in Quest.FIRST do
 					if Quest.available(p, one) then
 						quest = Quests[one]
 						Sim.visit(h, Quests[one].npc)

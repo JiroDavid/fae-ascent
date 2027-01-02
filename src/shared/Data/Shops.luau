@@ -2,8 +2,17 @@
 -- counters that take coins, one keeper each. Coins are earned in play only, nothing here costs Robux
 -- to move a counter to somebody else, change npc to another key of Npcs
 export type Ware = { item: string, price: number }
+-- daily: only so many of the wares lie out on one day, the same on every server
 -- bench: this keeper makes things first of all, so the talk opens there. making: what is said over the workbench
-export type Shop = { npc: string, name: string, line: string, wares: { Ware }, bench: boolean?, making: string? }
+export type Shop = {
+	npc: string,
+	name: string,
+	line: string,
+	wares: { Ware },
+	bench: boolean?,
+	making: string?,
+	daily: number?,
+}
 
 local Shops: { [string]: Shop } = {
 	mira = {
@@ -68,6 +77,23 @@ local Shops: { [string]: Shop } = {
 			{ item = "mirror_tea", price = 22 },
 			{ item = "belt_orb", price = 260 },
 			{ item = "outfit_mirror", price = 380 },
+		},
+	},
+	-- a counter without a sign. It opens for a known name only (Rules/Fame), and knows no discount
+	market = {
+		npc = "broker",
+		name = "No Sign",
+		line = "What climbers carry down and nobody asks about. Other things tomorrow. No names, yours I know already.",
+		daily = 4,
+		wares = {
+			{ item = "fae_dust", price = 30 },
+			{ item = "belt_cold_lantern", price = 450 },
+			{ item = "belt_black_tome", price = 450 },
+			{ item = "outfit_night_guard", price = 900 },
+			{ item = "outfit_night_bridge", price = 900 },
+			{ item = "outfit_night_harness", price = 900 },
+			{ item = "temper_bone", price = 1200 },
+			{ item = "temper_dusk", price = 1200 },
 		},
 	},
 }

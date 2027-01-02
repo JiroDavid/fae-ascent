@@ -4,7 +4,9 @@
 -- the rig before its scale, from the ground under it and facing -z: { x, y, z }
 export type Eye = { part: string, at: { { number } }, radius: number, color: { number } }
 
-return {
+local NewMobs = require("./NewMobs")
+
+local eyes = {
 	boar = {
 		{ part = "Head", at = { { -0.44, 2.47, -2.4 }, { 0.44, 2.47, -2.4 } }, radius = 0.1, color = { 255, 194, 74 } },
 	},
@@ -53,3 +55,5 @@ return {
 		{ part = "Head", at = { { 0, 3.86, -0.72 } }, radius = 0.2, color = { 167, 200, 100 } },
 	},
 } :: { [string]: { Eye } }
+
+return NewMobs.dress(eyes)

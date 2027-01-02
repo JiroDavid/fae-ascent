@@ -6,6 +6,7 @@ local Items = require("../Data/Items")
 local Loot = require("../Data/Loot")
 local Npcs = require("../Data/Npcs")
 local Shops = require("../Data/Shops")
+local Sights = require("../Data/Sights")
 local Crafting = require("./Crafting")
 local Ferry = require("./Ferry")
 local Progression = require("./Progression")
@@ -45,7 +46,7 @@ local function nearestNode(fx: number, fz: number, targets: { [string]: boolean 
 end
 
 -- who sells an ingredient, or the field of the enemy that leaves it behind
-local function source(item: string): Target
+function Guide.source(item: string): Target
 	for _, shop in Shops do
 		for _, ware in shop.wares do
 			if ware.item == item and Map.npcs[shop.npc] then
@@ -53,14 +54,46 @@ local function source(item: string): Target
 			end
 		end
 	end
+	-- several enemies may leave the same thing behind: the easiest field will do
+	local field, least = "meadow", math.huge
 	for kind, loot in Loot do
 		for _, drop in loot.drops do
-			if drop.item == item and Map.hunts[kind] then
-				return area(Map.hunts[kind])
+			local id = Map.hunts[kind]
+			if drop.item == item and id then
+				local low = tonumber(string.match(Map.areas[id].levels or "", "^%d+")) or 0
+				if low < least or (low == least and id < field) then
+					field, least = id, low
+				end
 			end
 		end
 	end
-	return area("meadow")
+	return area(field)
+end
+
+-- the nearest of several places or people that a job still wants
+local function nearest(p: Progression.Profile, id: string, fx: number, fz: number, place: (string) -> Target): Target?
+	local best: Target? = nil
+	local closest = math.huge
+	for target in Quests[id].targets do
+		if Quest.wants(p, id, target) then
+			local at = place(target)
+			local d = (at.x - fx) ^ 2 + (at.z - fz) ^ 2
+			if d < closest then
+				best, closest = at, d
+			end
+		end
+	end
+	return best
+end
+
+local function sight(id: string): Target
+	local place = Sights[id]
+	return { x = place.x, z = place.z, label = place.name }
+end
+
+local function dock(id: string): Target
+	local to = Ferry.dock(id) :: Map.Dock
+	return { x = to.x, z = to.z, label = to.name }
 end
 
 -- to the smith once everything is in the bag, before that to the first thing that is missing
@@ -68,7 +101,7 @@ local function craft(p: Progression.Profile, quest: Quests.Quest): Target
 	local wanted: string? = nil
 	for id in quest.targets do
 		if not Crafting.refuse(p, id) then
-			return npc(quest.npc)
+			return npc(Recipes[id].npc)
 		end
 		-- of several recipes the first by name, so the arrow does not jump about
 		if not wanted or id < wanted then
@@ -82,21 +115,31 @@ local function craft(p: Progression.Profile, quest: Quests.Quest): Target
 			missing = item
 		end
 	end
-	return if missing then source(missing) else area("meadow")
+	return if missing then Guide.source(missing) else area("meadow")
 end
 
 local function goal(p: Progression.Profile, fx: number, fz: number): Target?
-	for _, id in Quest.ORDER do
+	for _, id in Quest.order(p) do
 		local quest, progress = Quests[id], p.quests.active[id]
 		if progress then
-			if progress >= quest.count or quest.kind == "talk" then
+			if progress >= quest.count then
 				return npc(Quest.receiver(quest))
+			elseif quest.kind == "talk" then
+				return nearest(p, id, fx, fz, npc)
 			elseif quest.kind == "kill" then
 				return if quest.hunt then area(quest.hunt) else hunt(quest.targets)
 			elseif quest.kind == "craft" then
 				return craft(p, quest)
 			elseif quest.kind == "gather" then
 				return nearestNode(fx, fz, quest.targets)
+			elseif quest.kind == "visit" then
+				return nearest(p, id, fx, fz, sight)
+			elseif quest.kind == "sail" then
+				return nearest(p, id, fx, fz, dock)
+			elseif quest.kind == "buy" then
+				return Guide.source(next(quest.targets) :: string)
+			elseif quest.kind == "parry" then
+				return if quest.hunt then area(quest.hunt) else hunt(quest.targets)
 			end
 			return npc(quest.npc)
 		elseif Quest.available(p, id) then

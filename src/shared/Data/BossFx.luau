@@ -7,6 +7,8 @@
 -- (the end of the limb that strikes), floor (the ground under it), feet (the ground under the body), body, front, or the
 -- name of a part of the rig (its upper end). colour: a key of the creature's palette
 
+local NewMobs = require("./NewMobs")
+
 export type Rgb = { number }
 export type Bit = {
 	fx: string,
@@ -938,7 +940,7 @@ ORDINARY.cloister_oni = ordinary(
 	}
 )
 ORDINARY.cloister_oni.holders = { Club = "RightForearm" }
-BossFx.ORDINARY = ORDINARY
+BossFx.ORDINARY = NewMobs.dress(ORDINARY)
 
 -- unused palette entries would let a colour creep in that nothing shows, so the tests walk every bit
 BossFx.COLOURS = {
