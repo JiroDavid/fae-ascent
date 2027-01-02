@@ -5,13 +5,13 @@ local Moves = require("../src/shared/Data/Moves")
 local SoundLibrary = require("../src/shared/Data/SoundLibrary")
 
 return {
-	["wood and iron are plain, fae and tempered weapons are not"] = function()
-		assert(Imbue.make("wood", false) == "wood" and Imbue.make("iron", false) == "iron")
+	["steel and iron are plain, fae and tempered weapons are not"] = function()
+		assert(Imbue.make("wood", false) == "iron" and Imbue.make("iron", false) == "iron")
 		assert(Imbue.make("fae", false) == "element" and Imbue.make("wood", true) == "element")
 	end,
 	["the fan has its magic from the first one on"] = function()
 		assert(Imbue.make("wood", false, "fan") == "element" and Imbue.make("iron", false, "fan") == "element")
-		assert(Imbue.make("wood", false, "katana") == "wood")
+		assert(Imbue.make("wood", false, "katana") == "iron")
 	end,
 	["a plain weapon keeps its combo and jump attacks plain, every ability keeps its element"] = function()
 		for race, kit in KitIndex.kits do

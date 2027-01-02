@@ -30,7 +30,8 @@ export type Item = {
 	look: string?,
 }
 
-local function wooden(name: string, weaponType: string, description: string): Item
+-- plain steel, what everybody starts with. The tier keeps its old name "wood", the saves and the numbers know it by that
+local function steel(name: string, weaponType: string, description: string): Item
 	return {
 		name = name,
 		kind = "weapon",
@@ -42,7 +43,7 @@ local function wooden(name: string, weaponType: string, description: string): It
 	}
 end
 
--- what each tier hits for and from which level it can be held. A wooden blade raised to +5 matches fresh iron
+-- what each tier hits for and from which level it can be held. A steel blade raised to +5 matches fresh iron
 local TIERS = { iron = { attack = 20, level = 3 }, fae = { attack = 32, level = 8 } }
 
 local function forged(tier: "iron" | "fae", name: string, weaponType: string, description: string): Item
@@ -62,27 +63,27 @@ local function keepsake(kind: Kind, name: string, description: string): Item
 end
 
 local Items: { [string]: Item } = {
-	starter_sword = wooden("Training Blade", "blade", "Plain, honest and a little dull. Everybody starts here."),
-	training_greatsword = wooden("Wooden Greatsword", "greatsword", "Slow, but every swing hits very hard."),
-	training_katana = wooden("Wooden Katana", "katana", "Draw, cut, put it away. Do not let them see which came first."),
-	training_dual_blades = wooden("Wooden Twin Blades", "dual_blades", "One in each hand, and neither of them waits."),
-	training_spear = wooden("Wooden Spear", "spear", "Long enough to argue from across the yard."),
-	training_light_greatsword = wooden(
-		"Wooden Light Greatsword",
+	starter_sword = steel("Steel Blade", "blade", "Plain, honest and a little dull. Everybody starts here."),
+	training_greatsword = steel("Steel Greatsword", "greatsword", "Slow, but every swing hits very hard."),
+	training_katana = steel("Steel Katana", "katana", "Draw, cut, put it away. Do not let them see which came first."),
+	training_dual_blades = steel("Steel Twin Blades", "dual_blades", "One in each hand, and neither of them waits."),
+	training_spear = steel("Steel Spear", "spear", "Long enough to argue from across the yard."),
+	training_light_greatsword = steel(
+		"Steel Light Greatsword",
 		"light_greatsword",
 		"A greatsword cut down until one arm can carry it."
 	),
-	training_rapier = wooden("Wooden Rapier", "rapier", "All point and no edge. Keeps trouble at arm's length."),
-	training_claws = wooden("Wooden Claws", "claws", "Strapped to both fists for hunters who like to get close."),
-	training_umbrella = wooden("Wooden Umbrella", "umbrella", "Keeps off the rain, and most other things."),
-	training_scythe = wooden("Wooden Scythe", "scythe", "A long slow arc that reaps a whole row at once."),
-	training_fan = wooden("Wooden War Fan", "fan", "Open it to greet somebody. Shut it to disagree."),
-	training_sword_shield = wooden(
-		"Wooden Sword and Shield",
+	training_rapier = steel("Steel Rapier", "rapier", "All point and no edge. Keeps trouble at arm's length."),
+	training_claws = steel("Steel Claws", "claws", "Strapped to both fists for hunters who like to get close."),
+	training_umbrella = steel("Steel Umbrella", "umbrella", "Keeps off the rain, and most other things."),
+	training_scythe = steel("Steel Scythe", "scythe", "A long slow arc that reaps a whole row at once."),
+	training_fan = steel("Steel War Fan", "fan", "Open it to greet somebody. Shut it to disagree."),
+	training_sword_shield = steel(
+		"Steel Sword and Shield",
 		"sword_shield",
-		"A steady blade and a board to stand behind."
+		"A steady blade and a shield to stand behind."
 	),
-	training_hammer = wooden("Wooden Hammer", "hammer", "The heaviest thing in the yard. Aim first."),
+	training_hammer = steel("Steel Hammer", "hammer", "The heaviest thing in the yard. Aim first."),
 
 	iron_blade = forged("iron", "Aster Guard Blade", "blade", "The plain iron sword of the city guards."),
 	iron_greatsword = forged(

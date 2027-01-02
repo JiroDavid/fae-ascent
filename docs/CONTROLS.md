@@ -42,6 +42,7 @@ a window has it. Nothing here has been pressed on a real gamepad yet: **not veri
 | Up, down, faster | Space, E, LeftControl, Q, LeftShift | - | while flying, Studio only; the fight does not get these keys then | |
 | Test panel | RightBracket | - | lab only | |
 | Sound board | Semicolon | - | lab only | |
+| Kit moves, last one again | Quote, Comma | - |
 
 ## A pad has too few buttons
 

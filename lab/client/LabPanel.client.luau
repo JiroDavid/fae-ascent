@@ -35,7 +35,7 @@ local fairEvent = Net.event("LabFair")
 local performEvent = Net.event("LabPerform")
 local travelEvent = Net.event("LabTravel")
 
-local TIERS = { "wood", "iron", "fae" }
+local TIERS = { "iron", "fae" }
 local KEYS = { "Q", "E", "R", "C" }
 local WIDTH, HEIGHT = 760, 560
 

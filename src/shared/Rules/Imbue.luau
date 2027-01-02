@@ -1,6 +1,6 @@
 --!strict
 -- when the element of a race shows. An ability always has it, that is his own magic. A plain blow has only what the
--- weapon has: wood and iron cut the air and nothing else, a fae weapon or one a smith has put a light in burns, freezes
+-- weapon has: steel and iron cut the air and nothing else, a fae weapon or one a smith has put a light in burns, freezes
 -- or rings with every swing. CharacterService writes what is in his hand on the body (attribute Make)
 local Imbue = {}
 
@@ -13,7 +13,7 @@ function Imbue.make(tier: string?, tempered: boolean, weapon: string?): Make
 	if tempered or tier == "fae" or ALWAYS[weapon or ""] then
 		return "element"
 	end
-	return if tier == "iron" then "iron" else "wood"
+	return "iron"
 end
 
 type Rule = { mana: number?, ultimate: boolean? }

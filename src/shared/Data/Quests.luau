@@ -134,7 +134,7 @@ local Quests: { [string]: Quest } = {
 		complete = "Stone and roots, then. A Thorn Golem came down with the Tower. That shard fell when it breathed. Keep it.",
 	},
 	iron_over_wood = {
-		title = "Iron over Wood",
+		title = "An Edge from the Forge",
 		task = "Make an iron weapon at Dunmar the Smith",
 		npc = "blacksmith",
 		requires = "shadow_at_gate",
@@ -146,7 +146,7 @@ local Quests: { [string]: Quest } = {
 		xp = 120,
 		rankXp = 10,
 		items = { slime_gel = 3 },
-		offer = "Olwen told me what you saw. Nobody climbs past a Golem holding a stick. Bring Forge iron and gel. Mira sells the bars.",
+		offer = "Olwen told me what you saw. Nobody climbs past a Golem holding a practice blade. Bring Forge iron and gel. Mira sells the bars.",
 		complete = "Ember Gate iron, that. Gel left over, the next edge wants it. Pip has a letter from Elderwood for you, and he keeps losing it.",
 	},
 	first_crossing = {

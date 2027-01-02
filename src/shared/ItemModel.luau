@@ -32,6 +32,12 @@ local BLADES: { [string]: { number } } = {
 -- full: a mesh made at full size, which WeaponTypes.scale must leave alone
 export type Built = { part: BasePart, offset: CFrame, left: boolean, full: boolean? }
 
+-- the first tier is plain steel (owner, 2027-01-02: no wooden weapons any more). It is still called "wood" in the saves
+-- and the numbers, and borrows the iron models until it has simple ones of its own
+local function modelTier(tier: string): string
+	return if tier == "wood" then "iron" else tier
+end
+
 local ItemModel = {}
 
 function ItemModel.look(id: string): Looks.Look?
@@ -166,7 +172,7 @@ local function held(weaponType: string, tier: string, both: boolean?, lefty: boo
 	if not data then
 		return nil
 	end
-	local key = own or tier
+	local key = own or modelTier(tier)
 	local stand = WeaponStandIns.meshes[weaponType] or weaponType
 	local function from(set: any): { Built }?
 		return set and assemble(set[key], both, lefty, own)
@@ -318,7 +324,7 @@ function ItemModel.sheath(id: string, tierOverride: string?): { Built }
 			return own
 		end
 	end
-	return assemble(HeldWeapons.sheaths[tierOverride or item.tier or "wood"], false, false) or {}
+	return assemble(HeldWeapons.sheaths[modelTier(tierOverride or item.tier or "wood")], false, false) or {}
 end
 
 -- where the trail runs along a weapon that was built as these pieces

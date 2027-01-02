@@ -28,7 +28,7 @@ local make = Theme.make
 local CENTRE = Vector2.new(0.5, 0.5)
 -- the metal of a thing, as the stone in the corner of its plate
 local RIM: { [string]: Color3 } = {
-	wood = Color3.fromRGB(150, 116, 78),
+	wood = Color3.fromRGB(176, 180, 186),
 	iron = Color3.fromRGB(128, 130, 138),
 	fae = Color3.fromRGB(52, 151, 159),
 }

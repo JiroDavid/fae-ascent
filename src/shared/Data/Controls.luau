@@ -320,6 +320,14 @@ local rows: { Row } = {
 		only = "lab",
 		files = { "lab/client/SoundBoard.client.luau" },
 	},
+	{
+		name = "Kit moves, last one again",
+		keys = { "Quote", "Comma" },
+		pad = {},
+		when = "always",
+		only = "lab",
+		files = { "lab/client/KitPreview.client.luau" },
+	},
 }
 
 local Controls = {}
