@@ -22,6 +22,10 @@ for _, more in Shared.Data:GetChildren() do
 	end
 end
 
+-- the left click of the anim-kit takes the place of the older drawings
+local KitSwing = (require :: any)(script.Parent:WaitForChild("AnimKit"):WaitForChild("KitSwing"))
+KitSwing.fill(Clips6)
+
 type Turns = { [string]: CFrame }
 type Joint = { instance: any, c0: CFrame, c1: CFrame }
 type Rig = { joints: { [string]: Joint }, keys: { [any]: any }, sides: { [any]: number } }
@@ -156,6 +160,11 @@ local function load(name: string): Loaded
 	end
 	local raw = Clips6[name]
 	local out: Loaded = { length = raw.length, loop = raw.loop, tracks = {}, hold = raw.hold, grip = raw.grip }
+	if raw.make then
+		out.tracks = raw.make()
+		loaded[name] = out
+		return out
+	end
 	for track, flat in raw.tracks do
 		local times, frames = {}, {}
 		for i = 1, #flat, 8 do
@@ -1433,6 +1442,9 @@ function Body6.finish(rig: any, dt: number, drawn: boolean, rolls: boolean)
 				and not pair
 				and Clips6[body.key]
 				and Clips6[key]
+				-- these overshoot and settle by themselves
+				and not Clips6[body.key].make
+				and not Clips6[key].make
 			then blowOf(body.key, body.at, key)
 			else nil
 		body.key, body.from, body.age = key, body.shown, 0

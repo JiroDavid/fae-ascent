@@ -39,6 +39,7 @@ local Bolts = require(script.Parent:WaitForChild("Bolts"))
 local Casts = require(script.Parent:WaitForChild("Casts"))
 local ChargeFx = require(script.Parent:WaitForChild("ChargeFx"))
 local Body6 = require(script.Parent:WaitForChild("Body6"))
+local KitSwing = (require :: any)(script.Parent:WaitForChild("AnimKit"):WaitForChild("KitSwing"))
 local ClipPlayer = require(script.Parent:WaitForChild("ClipPlayer"))
 local ComboView = require(script.Parent:WaitForChild("ComboView"))
 local SkillBar = require(script.Parent:WaitForChild("SkillBar"))
@@ -214,6 +215,13 @@ for id, rule in Rules :: any do
 			stop = 0.08,
 			burden = 0.35,
 		}
+	end
+end
+
+for id, rule in Rules :: any do
+	if KitSwing.plain(id) then
+		Moves[poseName(id)] =
+			{ kit = true, rule = rule, keys = { {} }, duration = rule.duration, hit = rule.hit, burden = 0.35 }
 	end
 end
 
@@ -1002,7 +1010,7 @@ local function frame(dt: number)
 	if not pressed then
 		spent = false
 	end
-	local kit = Loadout.kit(raceNow(), held()) ~= nil
+	local kit = Loadout.kit(raceNow(), held()) ~= nil or weaponType == "blade"
 	-- with a kit holding the button keeps the combo going, the charged swing belongs to the old weapon combos
 	local dead = walker == nil or walker.Health <= 0
 	local aims = armed == true and not dead and held() ~= "" and aimKey:GetState() == true

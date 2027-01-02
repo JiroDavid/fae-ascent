@@ -36,17 +36,18 @@ return function(PoseKit)
 	--       at the start and end of the cut (-1 low, 1 high), deep = how low the body sits }
 	-- Every block returns keys without a starting pose.
 
+	-- the two flat cuts coil and follow through about 12 degrees further than in the kit as it came (owner: wider)
 	-- right to left
 	local function forehand(o)
 		local a, b, d = o.from or 0.2, o.to or -0.1, o.deep or 0.5
 		local rf, lf = stance(o.lead or "R", o.long)
 		local two = o.two
 		return {
-			{ f = o.w, ease = "out", root = V(0.1, -d, -0.3), lean = 4, twist = -58, tilt = 0, arm = if two then V(0.35, -0.55 + a * 0.6, 0.2) else V(0.95, -0.15 + a * 0.6, -0.15), blade = V(0.8, a, -0.65), edge = V(0.6, 0, 0.8) },
+			{ f = o.w, ease = "out", root = V(0.1, -d, -0.3), lean = 4, twist = -68, tilt = 0, arm = if two then V(0.35, -0.55 + a * 0.6, 0.2) else V(0.95, -0.15 + a * 0.6, -0.15), blade = V(0.7, a, -0.9), edge = V(0.6, 0, 0.8) },
 			{ f = o.h, ease = o.ease or "in", root = V(0, -d - 0.1, 0.5), lean = 14, twist = 2, arm = if two then V(-0.15, -0.35 + (a + b) * 0.2, 1) else V(0.15, -0.05 + (a + b) * 0.2, 1), blade = V(0.2, (a + b) * 0.35, 1), edge = V(-1, (b - a) * 0.6, 0), rf = rf, lf = lf },
 			{ f = o.h + 2, ease = "linear", twist = 38, arm = if two then V(-0.78, -0.3 + b * 0.4, 0.6) else V(-0.55, -0.15 + b * 0.5, 0.8), blade = V(-0.85, b, 0.5), edge = V(-0.5, 0, -0.85) },
-			{ f = o.h + 5, ease = "out", root = V(-0.15, -d, 0.4), lean = 10, twist = 58, arm = if two then V(-0.93, -0.3 + b * 0.5, 0.05) else V(-0.85, -0.2 + b * 0.6, 0.4), blade = V(-1, b * 1.1, -0.3), edge = V(0.3, 0, -1) },
-			{ f = o.c, ease = "out", twist = 61, lean = 8 },
+			{ f = o.h + 5, ease = "out", root = V(-0.15, -d, 0.4), lean = 10, twist = 70, arm = if two then V(-0.93, -0.3 + b * 0.5, 0.05) else V(-0.85, -0.2 + b * 0.6, 0.4), blade = V(-0.9, b * 1.1, -0.65), edge = V(0.55, 0, -0.8) },
+			{ f = o.c, ease = "out", twist = 73, lean = 8 },
 		}
 	end
 
@@ -56,11 +57,11 @@ return function(PoseKit)
 		local rf, lf = stance(o.lead or "L", o.long)
 		local two = o.two
 		return {
-			{ f = o.w, ease = "out", root = V(-0.1, -d, -0.25), lean = 6, twist = 64, tilt = 0, arm = if two then V(-0.9, -0.35 + a * 0.4, 0.05) else V(-0.85, -0.2 + a * 0.5, 0.35), blade = V(-0.95, a, -0.45), edge = V(-0.45, 0, 0.9) },
+			{ f = o.w, ease = "out", root = V(-0.1, -d, -0.25), lean = 6, twist = 74, tilt = 0, arm = if two then V(-0.9, -0.35 + a * 0.4, 0.05) else V(-0.85, -0.2 + a * 0.5, 0.35), blade = V(-0.85, a, -0.7), edge = V(-0.65, 0, 0.8) },
 			{ f = o.h, ease = o.ease or "in", root = V(0, -d - 0.1, 0.5), lean = 14, twist = 12, arm = if two then V(-0.3, -0.35 + (a + b) * 0.2, 1) else V(0, -0.05 + (a + b) * 0.2, 1), blade = V(-0.15, (a + b) * 0.35, 1), edge = V(1, (b - a) * 0.6, 0), rf = rf, lf = lf },
 			{ f = o.h + 2, ease = "linear", twist = -28, arm = if two then V(0.2, -0.4 + b * 0.4, 0.9) else V(0.6, -0.1 + b * 0.5, 0.75), blade = V(0.85, b, 0.5), edge = V(0.5, 0, -0.85) },
-			{ f = o.h + 5, ease = "out", root = V(0.15, -d, 0.35), lean = 8, twist = -52, arm = if two then V(0.3, -0.5 + b * 0.6, 0.45) else V(0.95, -0.15 + b * 0.6, 0.1), blade = V(1, b * 1.1, -0.3), edge = V(-0.3, 0, -1) },
-			{ f = o.c, ease = "out", twist = -55, lean = 6 },
+			{ f = o.h + 5, ease = "out", root = V(0.15, -d, 0.35), lean = 8, twist = -64, arm = if two then V(0.3, -0.5 + b * 0.6, 0.45) else V(0.95, -0.15 + b * 0.6, 0.1), blade = V(0.9, b * 1.1, -0.65), edge = V(-0.55, 0, -0.8) },
+			{ f = o.c, ease = "out", twist = -67, lean = 6 },
 		}
 	end
 

@@ -39,6 +39,10 @@ local SkillForms = require(Client:WaitForChild("SkillForms"))
 local StepFx = require(Client:WaitForChild("StepFx"))
 local SwingFx = require(Client:WaitForChild("SwingFx"))
 local KitFx = Client:WaitForChild("KitFx")
+local AnimKit = Client:WaitForChild("AnimKit")
+local KitSwing = (require :: any)(AnimKit:WaitForChild("KitSwing"))
+local SlashBurst = (require :: any)(AnimKit:WaitForChild("SlashBurst"))
+local KitImpact = (require :: any)(AnimKit:WaitForChild("Impact"))
 
 local player = Players.LocalPlayer
 
@@ -57,6 +61,10 @@ type Cut = { ribbons: { BladeTrail.Ribbon }, from: number, to: number? }
 -- index is its place in the timeline of the kit
 type Beat = { at: number, event: Moves.TimelineEvent, hit: number, index: number }
 export type Cast = {
+	-- the marks of a move of the anim-kit, the next one of them, and their colour
+	looks: { any },
+	look: number,
+	hue: Color3,
 	id: string,
 	rule: Moves.Move,
 	char: Model,
@@ -578,6 +586,10 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	if not rule or not root or not root:IsA("BasePart") then
 		return nil
 	end
+	local swing = if char:GetAttribute("Body6") ~= nil then KitSwing.of(id) else nil
+	if swing and KitSwing.plain(id) then
+		rule = KitSwing.rule(id, rule, race)
+	end
 	local clip = ClipIndex.get(rule.kit, rule.clip)
 	local drawn = Body6.clip(char, rule.kit, rule.clip)
 	-- the clip that is seen says when: the effects of a move that was drawn anew came at the moments of the old one
@@ -585,6 +597,11 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 	local hits = Combat.hitTimes(id)
 	local beats: { Beat } = {}
 	for index, event in rule.timeline or {} do
+		if swing then
+			-- effects, dashes and the trail of the older drawing do not fit this one
+			event = table.clone(event)
+			event.fx, event.dash, event.trail = nil, nil, nil
+		end
 		local at = Clip.moment(event.at, hits, marks, rule)
 		if at then
 			local hit = if type(event.at) == "string" then tonumber(string.match(event.at, "^hit(%d+)$")) else nil
@@ -595,6 +612,10 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		else
 			warn(`Casts: {id} has nothing called {event.at}`)
 		end
+	end
+	for _, cut in if swing then swing.cuts else {} do
+		table.insert(beats, { at = cut[1], event = { at = cut[1], trail = true }, hit = 0, index = 0 })
+		table.insert(beats, { at = cut[2], event = { at = cut[2], trail = false }, hit = 0, index = 0 })
 	end
 	table.sort(beats, function(a, b)
 		return a.at < b.at
@@ -614,7 +635,13 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		root = root,
 		mine = options.mine == true,
 		clip = clip,
-		path = clip or if Body6.draws(char, rule.kit, rule.clip) then ClipIndex.get(rule.kit, "m1_1") else nil,
+		path = clip
+			or if Body6.draws(char, rule.kit, rule.clip)
+				then ClipIndex.get(rule.kit, "m1_1") or ClipIndex.get("cindren", "m1_1")
+				else nil,
+		looks = if swing then swing.looks else {},
+		look = 1,
+		hue = colourOf({} :: any, race),
 		parts = parts,
 		part = 1,
 		from = options.from,
@@ -891,6 +918,23 @@ local function feed(
 	end
 end
 
+-- what a blow of the anim-kit leaves in the air where the enemy stands: cuts for a blade, rings for a blunt weapon
+local FRONT = 4.5
+local function leave(cast: Cast)
+	local look = cast.looks[cast.look]
+	while look and cast.shown >= look.at do
+		cast.look += 1
+		local spot = placed(cast.root, cast.aside) * CFrame.new(0, 0.2, -FRONT)
+		if look.impact then
+			local at = if look.name == "swing" then spot else spot * CFrame.new(0, -3.15, 0)
+			KitImpact.play(look.name, at, { color = cast.hue, scale = look.scale })
+		else
+			SlashBurst.play(look.name, spot, { color = cast.hue, scale = look.scale, mirror = look.mirror, turn = look.turn })
+		end
+		look = cast.looks[cast.look]
+	end
+end
+
 -- one frame. base is the walking or standing pose under the move, planted is 1 standing and 0 walking.
 -- false when the move is over
 function Casts.step(
@@ -938,6 +982,7 @@ function Casts.step(
 		break
 	until false
 	movement(cast, dt)
+	leave(cast)
 	local before = cast.was
 	cast.was = placed(cast.root, cast.aside)
 
