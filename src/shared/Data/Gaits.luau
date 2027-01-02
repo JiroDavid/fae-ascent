@@ -1133,11 +1133,8 @@ function Gaits.variant(from: Style, guard: any, stance: any): Style
 	return out
 end
 
--- the weapon decides, because its weight does; only a Felyn drops to all fours
-function Gaits.of(weaponType: string?, race: string?): Style
-	if weaponType == "claws" and race ~= "felyn" then
-		return styles.fists
-	end
+-- the weapon decides, the same for every race
+function Gaits.of(weaponType: string?): Style
 	return styles[weaponType or "blade"] or styles.blade
 end
 

@@ -72,7 +72,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local motion = player:GetAttribute("Motion")
 	local goal, weight = mover:update(rig, {
-		style = Gaits.of(nil, player:GetAttribute("Race") :: string?),
+		style = Gaits.of(nil),
 		guard = Swings.guards.blade,
 		way = body.CFrame:VectorToObjectSpace(walker.MoveDirection) * Vector3.new(1, 0, 1),
 		speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude,

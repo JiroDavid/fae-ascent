@@ -36,8 +36,8 @@ return {
 		end
 	end,
 	["only a felyn runs on all fours"] = function()
-		assert(Gaits.of("claws", "felyn").run.paws and not Gaits.of("claws", "umbral").run.paws)
-		assert(Gaits.of(nil, "") == Gaits.styles.blade)
+		assert(Gaits.of("claws").run.paws)
+		assert(Gaits.of(nil) == Gaits.styles.blade)
 	end,
 	["steps never jump, not even where a cycle starts over"] = function()
 		each(function(name, stride, x, z)

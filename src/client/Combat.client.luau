@@ -974,7 +974,7 @@ local function frame(dt: number)
 	end
 	rig = rig or Rig.new(char)
 	local weaponType = Weapon.typeOf(held()) and Items[held()].weaponType
-	local guard = Stance.guard(weaponType, raceNow())
+	local guard = Stance.guard(weaponType)
 	local walker = char:FindFirstChildOfClass("Humanoid")
 	local walks = walker ~= nil and walker.MoveDirection.Magnitude > 0.05
 	planted = math.clamp(planted + (if walks then -dt else dt) * 7, 0, 1)
@@ -987,7 +987,7 @@ local function frame(dt: number)
 	if rig and walker and body and walker.Health > 0 then
 		local motion = player:GetAttribute("Motion")
 		local goal, weight = mover:update(rig, {
-			style = Stance.style(weaponType, raceNow()),
+			style = Stance.style(weaponType),
 			guard = guard,
 			way = body.CFrame:VectorToObjectSpace(walker.MoveDirection) * Vector3.new(1, 0, 1),
 			speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude,

@@ -211,7 +211,13 @@ local function ribbon(cast: Cast, on: boolean | string, at: number)
 		if blade.Name == "Blade" and blade:IsA("BasePart") and (type(on) ~= "string" or blade == only) then
 			table.insert(
 				cut.ribbons,
-				BladeTrail.open(blade, (cast.rule :: any).race or cast.rule.kit, cast.mine, cast.voice ~= nil)
+				BladeTrail.open(
+					blade,
+					(cast.rule :: any).race or cast.rule.kit,
+					cast.mine,
+					cast.voice ~= nil,
+					cast.rule.kit == "felyn"
+				)
 			)
 		end
 	end
@@ -612,7 +618,7 @@ function Casts.start(char: Model, id: string, weapon: string?, race: string?, op
 		parts = parts,
 		part = 1,
 		from = options.from,
-		guard = Stance.guard(weapon, race),
+		guard = Stance.guard(weapon),
 		snapshot = options.worn and ClipPlayer.snapshot(options.worn),
 		pace = options.pace or 1,
 		speed = Casts.speed(),

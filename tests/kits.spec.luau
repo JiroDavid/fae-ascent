@@ -13,6 +13,7 @@ local Stamina = require("../src/shared/Rules/Stamina")
 local WeaponTypes = require("../src/shared/Data/WeaponTypes")
 
 local AirAttack = require("../src/shared/Rules/AirAttack")
+local Stance = require("../src/shared/Rules/Stance")
 
 -- every player is six blocks, so what he sees are the clips of Data/Clips6*
 local Clips6 = {}
@@ -197,10 +198,35 @@ return {
 			assert(not Loadout.canUse(race, p.weapon.id, p.skills, kit.weapon .. "_air1"), race)
 		end
 		local p = born("cindren")
-		assert(Loadout.kit("cindren", "training_katana") == nil)
-		assert(Loadout.canUse("cindren", "training_katana", p.skills, "katana1"))
-		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "umbral_m1_1"))
-		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "cindren_q"))
+		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "katana1"))
+		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "katana_charge"))
+		assert(not Loadout.canUse("cindren", "training_katana", p.skills, "umbral_q"))
+	end,
+	["a weapon swings the same in every hand, the abilities are those of the race"] = function()
+		for race, own in KitIndex.kits do
+			local p = born(race)
+			for kind, holder in KitIndex.kits do
+				local id = Races[kind].training
+				local kit = Loadout.kit(race, id)
+				assert(kit.combo == holder.combo and kit.air == holder.air, `{race} {id}`)
+				assert(Stance.guard(holder.weapon) ~= nil and Stance.style(holder.weapon) ~= nil, id)
+				for _, slot in Loadout.SLOTS do
+					assert(kit.slots[slot] == own.slots[slot], `{race} {id} {slot}`)
+					assert(Loadout.canUse(race, id, p.skills, own.slots[slot]), `{race} {id} {slot}`)
+				end
+				for _, list in { kit.combo, kit.air } do
+					for _, move in list do
+						assert(Loadout.canUse(race, id, p.skills, move), `{race} {id} {move}`)
+						local rule = KitIndex.tint(Moves[move], race, "test")
+						assert(rule.clip == Moves[move].clip and rule.multiplier == Moves[move].multiplier, move)
+						assert((rule == Moves[move]) == (race == kind), move)
+						for _, event in if race == kind then {} else rule.timeline do
+							assert(not event.fx, move)
+						end
+					end
+				end
+			end
+		end
 	end,
 	["the skills of a kit open one after the other, the swings are there from the start"] = function()
 		for race, kit in KitIndex.kits do

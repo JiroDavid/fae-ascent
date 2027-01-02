@@ -1,6 +1,8 @@
 --!strict
--- which move sits on which key. A race holding its own signature weapon fights with its kit (src/shared/Data/Kits):
--- a combo, four skills and an ultimate. With any other weapon in hand the old weapon combo and the skill tree decide.
+-- which move sits on which key. The weapon decides the combo and the air attacks, the same for every race that holds it.
+-- The race decides the four skills and the ultimate (src/shared/Data/Kits). Dual blades, spear and light
+-- greatsword have skills of their own in Data/Kits, but nobody gets them (owner, 2027-01-02).
+-- Only a weapon without a kit, the plain blade, has the old combo and the skill tree.
 local Items = require("../Data/Items")
 local KitIndex = require("../Data/KitIndex")
 local Combat = require("./Combat")
@@ -15,7 +17,11 @@ Loadout.UNLOCK = { Q = 1, E = 2, R = 4, C = 7, X = 10 } :: { [string]: number }
 
 function Loadout.kit(race: string?, weaponId: string): KitIndex.Kit?
 	local item = Items[weaponId]
-	return if item then KitIndex.get(KitIndex.name(race, item.weaponType)) else nil
+	if not item then
+		return nil
+	end
+	local own = KitIndex.kits[race or ""]
+	return if own and own.weapon == item.weaponType then own else KitIndex.mixed(race, item.weaponType)
 end
 
 -- the lab turns this on: every key works whatever the level

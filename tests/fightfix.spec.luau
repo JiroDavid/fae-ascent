@@ -87,15 +87,15 @@ return {
 		local skills = SkillTree.new("cindren")
 		local own = Loadout.kit("cindren", "training_greatsword") :: any
 		local other = Loadout.kit("cindren", "training_spear") :: any
-		assert(own and other and own.slots.Q ~= other.slots.Q)
+		assert(own and other and own.slots.Q == other.slots.Q)
 		assert(Loadout.key("cindren", "training_greatsword", skills, own.slots.Q) == "Q")
 		assert(Loadout.key("cindren", "training_spear", skills, other.slots.Q) == "Q")
 		assert(Loadout.key("cindren", "training_spear", skills, other.combo[1]) == nil)
 		local used: { [string]: number } = {}
 		local cool = Moves[own.slots.Q].cooldown
 		assert(Combat.begin(used, own.slots.Q, 100, 0, 0, 0, 1, "Q"))
-		assert(not Combat.begin(used, other.slots.Q, 100 + cool - 0.5, 0, 0, 0, 1, "Q"), "same key")
-		assert(Combat.begin(used, other.slots.Q, 100 + cool + 0.1, 0, 0, 0, 1, "Q"))
+		assert(not Combat.begin(used, "spear_q", 100 + cool - 0.5, 0, 0, 0, 1, "Q"), "same key")
+		assert(Combat.begin(used, "spear_q", 100 + cool + 0.1, 0, 0, 0, 1, "Q"))
 		local server = source("src/server/Services/CombatService.luau")
 		assert(string.find(server, "JITTER, haste, speed, key)", 1, true))
 	end,

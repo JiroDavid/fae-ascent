@@ -27,18 +27,21 @@ return {
 			end
 		end
 	end,
-	["every race may fight with the shared kits, and only a cindren with the light greatsword's"] = function()
+	["the shared weapons and the light greatsword swing alike for everybody, with the abilities of the race"] = function()
 		for race in Races do
-			for _, kind in { "dual_blades", "spear" } do
+			for _, kind in { "dual_blades", "spear", "light_greatsword" } do
 				local p = born(race)
 				local id = "training_" .. kind
 				local kit = Loadout.kit(race, id)
-				assert(kit == KitIndex.extra[kind], `{race} {kind}`)
+				assert(
+					kit.combo == KitIndex.extra[kind].combo and kit.slots == KitIndex.kits[race].slots,
+					`{race} {kind}`
+				)
+				assert(not Loadout.canUse(race, id, p.skills, KitIndex.extra[kind].slots.Q), `{race} {kind}`)
 				assert(Loadout.combo(race, id)[1] == kind .. "_m1_1", kind)
 				assert(Loadout.canUse(race, id, p.skills, kit.slots.Q, 1), race)
 				assert(not Loadout.canUse(race, id, p.skills, kind .. "1", 1), race)
 			end
-			assert((Loadout.kit(race, "training_light_greatsword") ~= nil) == (race == "cindren"), race)
 		end
 	end,
 	["a shared kit has whole moves of its own, the clips of its donor and the element of the hand"] = function()

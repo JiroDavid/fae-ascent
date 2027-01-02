@@ -123,9 +123,9 @@ local HAIRS: { Lane } = {
 }
 local PLAIN_RIM: Lane = { at = 1.04, wide = 0.04, clear = 0.7, tone = 0, glow = 0, colour = Color3.fromRGB(58, 56, 60) }
 
-local function dressed(lanes: { Lane }, race: string?, plain: boolean?): { Lane }
+local function dressed(lanes: { Lane }, nails: boolean, plain: boolean?): { Lane }
 	local level = SlashFx.level()
-	if level == "Low" or race == "felyn" then
+	if level == "Low" or nails then
 		return lanes
 	end
 	local out: { Lane } = if plain then { PLAIN_RIM } else { RIMMED, TRAILING }
@@ -224,20 +224,22 @@ local function shade(hue: Color3, tone: number): Color3
 end
 
 -- mine: your own, with every lane; others get the edge and one more. plain: a weapon without the element of the race
-function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: boolean?): Ribbon
+-- claws: three nails instead of one edge, left out it goes by the race
+function BladeTrail.open(blade: BasePart, race: string?, mine: boolean, plain: boolean?, claws: boolean?): Ribbon
+	local nails = if claws == nil then race == "felyn" else claws
 	local kin = Races[race or ""]
 	local glow = kin and kin.glow
 	-- a temper from the smith has a light of its own
 	local hue = blade:GetAttribute("Hue")
-	local lanes = LANES[race or ""] or LANES.other
+	local lanes = if nails then LANES.felyn elseif race == "felyn" then LANES.other else LANES[race or ""] or LANES.other
 	if plain then
-		lanes = if race == "felyn" then LANES.plain_claws else LANES.plain
+		lanes = if nails then LANES.plain_claws else LANES.plain
 	end
-	if not mine and #lanes > 2 and race ~= "felyn" then
+	if not mine and #lanes > 2 and not nails then
 		lanes = { lanes[#lanes - 1], lanes[#lanes] }
 	end
 	if mine then
-		lanes = dressed(lanes, race, plain)
+		lanes = dressed(lanes, nails, plain)
 	end
 	local ribbon: Ribbon = {
 		rows = {},

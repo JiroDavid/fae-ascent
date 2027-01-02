@@ -410,8 +410,8 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	local speed = flat.Magnitude
 	local state = hum:GetState()
 	local goal, weight = body.mover:update(rig, {
-		style = Stance.style(weapon, race),
-		guard = Stance.guard(weapon, race),
+		style = Stance.style(weapon),
+		guard = Stance.guard(weapon),
 		way = if speed > 1.5 then root.CFrame:VectorToObjectSpace(flat.Unit) else Vector3.zero,
 		speed = speed,
 		sprint = speed > 27,
@@ -425,7 +425,11 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 	listen(body, root, weapon, { flat = speed, up = velocity.Y }, dt)
 	-- who comes by while he lies there has not heard him say so
 	local low = char:GetAttribute("Low")
-	body.unheard = if low and not (body.move or body.cast or #body.said > 0) and speed < 24 then body.unheard + dt else 0
+	body.unheard = if low
+			and not (body.move or body.cast or #body.said > 0)
+			and speed < 24
+		then body.unheard + dt
+		else 0
 	if low and body.unheard > 0.6 then
 		body.unheard = 0
 		table.insert(body.said, { id = low, value = 0, waited = 1, before = { flat = speed, up = 0 } })
@@ -519,7 +523,8 @@ local function draw(player: Instance, char: Model, root: BasePart, hum: Humanoid
 		-- the top of a jump may look like the ground, but he does not come down on it
 		if before > 0.1 and body.drop < -25 and Body6.is(rig) then
 			local name = if body.drop < -70 then "land_heavy" elseif speed > 4 then "land_run" else "land"
-			body.land = { name = name, look = if name == "land" then AirLook.land(body.drop) else name, since = os.clock() }
+			body.land =
+				{ name = name, look = if name == "land" then AirLook.land(body.drop) else name, since = os.clock() }
 		end
 	end
 	if body.air > 0 then
